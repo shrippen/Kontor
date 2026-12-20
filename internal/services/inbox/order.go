@@ -12,7 +12,6 @@ import (
 	"go.senan.xyz/natcmp"
 
 	"kontor/internal/model"
-	"kontor/internal/paths"
 	"kontor/internal/wrkit"
 )
 
@@ -38,8 +37,8 @@ func sortTracks(tracks []model.Track) {
 	}
 	slices.SortFunc(tracks, func(a, b model.Track) int {
 		return cmp.Or(
-			cmp.Compare(paths.Number(a.Tags, model.TagDisc), paths.Number(b.Tags, model.TagDisc)),
-			cmp.Compare(paths.Number(a.Tags, model.TagTrack), paths.Number(b.Tags, model.TagTrack)),
+			cmp.Compare(wrkit.Number(a.Tags, model.TagDisc), wrkit.Number(b.Tags, model.TagDisc)),
+			cmp.Compare(wrkit.Number(a.Tags, model.TagTrack), wrkit.Number(b.Tags, model.TagTrack)),
 		)
 	})
 }
@@ -48,7 +47,7 @@ func sortTracks(tracks []model.Track) {
 func numbered(tracks []model.Track) bool {
 	seen := map[[2]int]bool{}
 	for _, track := range tracks {
-		number := [2]int{paths.Number(track.Tags, model.TagDisc), paths.Number(track.Tags, model.TagTrack)}
+		number := [2]int{wrkit.Number(track.Tags, model.TagDisc), wrkit.Number(track.Tags, model.TagTrack)}
 		if number[1] == 0 || seen[number] {
 			return false
 		}
@@ -88,7 +87,7 @@ func against(track model.Track, release []model.ReleaseTrack, i int) string {
 		if wrkit.Get(track.Tags, name) == "" {
 			continue
 		}
-		is, should := paths.Number(track.Tags, name), paths.Number(want.Tags, name)
+		is, should := wrkit.Number(track.Tags, name), wrkit.Number(want.Tags, name)
 		if is != 0 && should != 0 && is != should {
 			return fmt.Sprintf("has %s %d, the release %d", name, is, should)
 		}

@@ -1,0 +1,34 @@
+package wrkit
+
+import (
+	"strconv"
+	"strings"
+
+	"kontor/internal/model"
+)
+
+// Year reads the year of a date tag ("2001-04-02"), or 0.
+func Year(tags model.Tags, name string) int {
+	date := Get(tags, name)
+	if len(date) < 4 {
+		return 0
+	}
+	year, err := strconv.Atoi(date[:4])
+	if err != nil {
+		return 0
+	}
+	return year
+}
+
+// Number reads "3" or "3/12"; a missing number is 1 for discs, else 0.
+func Number(tags model.Tags, name string) int {
+	first, _, _ := strings.Cut(Get(tags, name), "/")
+	n, err := strconv.Atoi(strings.TrimSpace(first))
+	if err == nil {
+		return n
+	}
+	if name == model.TagDisc {
+		return 1
+	}
+	return 0
+}

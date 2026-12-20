@@ -2,7 +2,6 @@ package paths
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -53,11 +52,11 @@ func all(name string) func(model.Tags) string {
 
 // number has two digits, as in beets.
 func number(name string) func(model.Tags) string {
-	return func(tags model.Tags) string { return fmt.Sprintf("%02d", Number(tags, name)) }
+	return func(tags model.Tags) string { return fmt.Sprintf("%02d", wrkit.Number(tags, name)) }
 }
 
 func year(name string) func(model.Tags) string {
-	return func(tags model.Tags) string { return fmt.Sprintf("%04d", yearOf(tags, name)) }
+	return func(tags model.Tags) string { return fmt.Sprintf("%04d", wrkit.Year(tags, name)) }
 }
 
 func various(tags model.Tags) string {
@@ -75,32 +74,4 @@ func read(tags model.Tags) values {
 		out[name] = strings.ReplaceAll(norm.NFC.String(get(tags)), "/", "_")
 	}
 	return out
-}
-
-// Year is the release year, or 0.
-func Year(tags model.Tags) int { return yearOf(tags, model.TagDate) }
-
-func yearOf(tags model.Tags, name string) int {
-	date := wrkit.Get(tags, name)
-	if len(date) < 4 {
-		return 0
-	}
-	year, err := strconv.Atoi(date[:4])
-	if err != nil {
-		return 0
-	}
-	return year
-}
-
-// Number reads "3" or "3/12"; a missing number is 1 for discs, else 0.
-func Number(tags model.Tags, name string) int {
-	first, _, _ := strings.Cut(wrkit.Get(tags, name), "/")
-	n, err := strconv.Atoi(strings.TrimSpace(first))
-	if err == nil {
-		return n
-	}
-	if name == model.TagDisc {
-		return 1
-	}
-	return 0
 }
