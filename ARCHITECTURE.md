@@ -16,8 +16,8 @@ All under `internal/` unless the path starts elsewhere.
 
 | Path | Its one task |
 |---|---|
-| `cmd/kontor/` | The program: opens the database, wires the parts, lists the background runs, starts the server. Decides nothing. |
-| `cmd/kontor/cli.go` | The command line, a second way to work besides the pages: each command calls one service and prints its answer. |
+| `cmd/kontor/` | The program: opens the database, wires the parts, lists the background runs, starts the server. Decides nothing; how the command line prints a change is listed under "Known deviations". |
+| `cmd/kontor/cli.go` | The command line, a second way to work besides the pages. Each command for the work (preview, show, apply, undo, retry, changes, adopt) calls one service and prints its answer; `serve`, `healthcheck` and `version` run the program. |
 | `web/` | Pages, forms, live progress. A page reads only what is already in the database. |
 | `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `structure`, `lyrics`, `health`, `watch`, `fetch`, `history`. Two are shared by all: `jobs` and `change`. |
 | `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. |
@@ -42,9 +42,8 @@ All under `internal/` unless the path starts elsewhere.
 ## Layers
 
 ```
- cmd/kontor ─► web            cmd/kontor (command line)
-                │                │
-                ├────────────────┘
+ cmd/kontor ─► web, command line
+                │
              services ───────────────► match · paths · plan · checks · lrc
                 │                      (pure: no disk, no network, no clock)
      ┌──────────┼────────────┐                     │
@@ -69,8 +68,9 @@ edit, cover, lyrics, moving folders, undo):
 ```
 
 - Each block uses only the blocks its arrow points to, plus `model`, `settings`,
-  `i18n`. Nothing reaches up. `web` and the command line never touch repos, files or
-  drivers; both work through the services.
+  `i18n`. Nothing reaches up. `web` and the commands never touch repos, files or
+  drivers; both work through the services. Only wiring the parts in `cmd/kontor` creates
+  them.
 - A page never waits for disk or network. What needs them is a run in `jobs`; its
   result arrives as live progress.
 - Only `services/change` uses `files/apply`. No other code creates, moves, changes or
@@ -126,6 +126,8 @@ edit, cover, lyrics, moving folders, undo):
 
 ## Known deviations
 
+- The command line prints a change itself (`printChange` in `cmd/kontor/cli.go`). When the
+  pages show changes, that display moves into a service both use (AUDIT.md, finding 3).
 - Phase 0 built only the first blocks. Missing: `jobs` (until then `services/change` runs
   one change at a time under a lock of its own; the limit of one request per second to
   MusicBrainz holds per process), the topics under `services/` except
