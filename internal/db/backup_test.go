@@ -155,3 +155,21 @@ func TestBackupThroughLink(t *testing.T) {
 		t.Errorf("copy: %v %v", info.Mode(), err)
 	}
 }
+
+// The part is owner-only from its first byte, not only when finished:
+// even a copy that fails leaves a part no one else could read.
+func TestPartOwnerOnly(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Close() // the copy fails after the part is made
+
+	part := filepath.Join(t.TempDir(), "kontor-2026-12-20.db"+partExt)
+	if err := copyTo(d, part); err == nil {
+		t.Fatal("copy from a closed database")
+	}
+	if info, err := os.Stat(part); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("part: %v %v", info, err)
+	}
+}
