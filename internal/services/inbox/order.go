@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -28,9 +29,9 @@ const (
 	// "The Harbour" and "Harbour" are, "Harbour" and "Open Sea" are not.
 	likeTitle = 0.7
 
-	// clearly is how much more alike another track must be to speak against
-	// a place that number and length allow. "Harbour [1994 Demo]" is a bit
-	// more like "Harbour" than like "Harbour (demo)", which says nothing.
+	// clearly is how much more alike a title unlike both must be to speak
+	// against a place: "Open Sea (2011 Remaster)" is not "Open Sea (live)",
+	// but far more that than "Harbour (live)".
 	clearly = 0.4
 )
 
@@ -101,7 +102,7 @@ func against(track model.Track, release []model.ReleaseTrack, i int) string {
 
 	own := likeness(title(track.Tags), title(want.Tags))
 	for j, other := range release {
-		if like := likeness(title(track.Tags), title(other.Tags)); like > own+clearly {
+		if like := likeness(title(track.Tags), title(other.Tags)); (like >= likeTitle && like > own) || like > own+clearly {
 			return fmt.Sprintf("is called %q like track %d of the release, not track %d", title(track.Tags), j+1, i+1)
 		}
 	}
@@ -140,26 +141,61 @@ func title(tags model.Tags) string { return wrkit.Get(tags, model.TagTitle) }
 // and punctuation do not count.
 //
 // Files often carry more than the title, "Harbour (2011 Remaster)" or "Duo -
-// Harbour". So a title that is whole inside the other counts at least as
-// likeTitle, and the more of the other it fills, the more.
+// Harbour". So a title whose words are all in the other counts at least as
+// likeTitle, and the more of the other it fills, the more: "Harbour [1994
+// Demo]" is more "Harbour (demo)" than "Harbour". A word may be cut short,
+// "Instr." for "Instrumental".
 func likeness(a, b string) float64 {
 	left, right := words(a), words(b)
-	short, long := strings.Join(left, " "), strings.Join(right, " ")
-	if len(short) > len(long) {
-		short, long = long, short
-	}
-	if short == "" {
+	if len(left) == 0 || len(right) == 0 {
 		return 0
 	}
-	if strings.Contains(" "+long+" ", " "+short+" ") {
-		return likeTitle + (1-likeTitle)*float64(len(short))/float64(len(long))
+	inLeft, inRight := within(right, left), within(left, right)
+	switch {
+	case inLeft && inRight:
+		return 1
+	case inLeft:
+		return likeTitle + (1-likeTitle)*float64(letterCount(right))/float64(letterCount(left))
+	case inRight:
+		return likeTitle + (1-likeTitle)*float64(letterCount(left))/float64(letterCount(right))
 	}
 	return likePairs(strings.Join(left, ""), strings.Join(right, ""))
 }
 
+// shortest is the length from which a word may stand for a longer one.
+const shortest = 3
+
+// within tells whether every word of some is in all, maybe cut short.
+func within(some, all []string) bool {
+	for _, word := range some {
+		found := slices.ContainsFunc(all, func(other string) bool {
+			short, long := word, other
+			if len(short) > len(long) {
+				short, long = long, short
+			}
+			return word == other || (len(short) >= shortest && strings.HasPrefix(long, short))
+		})
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+func letterCount(words []string) (n int) {
+	for _, word := range words {
+		n += len([]rune(word))
+	}
+	return n
+}
+
+// credit is a bracket that names where a track is from or who joins in:
+// "(From Night Ferry)", "[feat. Al]". It says nothing about the track.
+var credit = regexp.MustCompile(`(?i)[(\[]\s*(from|feat\.?|ft\.?|featuring|with|aus)\s[^)\]]*[)\]]`)
+
 // words are the runs of letters and digits, in lower case.
 func words(text string) []string {
-	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+	return strings.FieldsFunc(strings.ToLower(credit.ReplaceAllString(text, " ")), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r)
 	})
 }
