@@ -265,7 +265,7 @@ func TestSignInThrottled(t *testing.T) {
 	for range 5 {
 		post()
 	}
-	if code, body := post(); code != http.StatusTooManyRequests || !strings.Contains(body, "quarter of an hour") {
+	if code, body := post(); code != http.StatusTooManyRequests || !strings.Contains(body, "Try again later") {
 		t.Errorf("throttled: %d", code)
 	}
 }

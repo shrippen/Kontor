@@ -69,4 +69,4 @@ signin.go: Sign in
 signin.wrong: The password is wrong.
 signin.none: No password is set yet. Set one on the server with "kontor password".
 signin.out: Sign out
-signin.throttled: Too many wrong passwords. Try again in a quarter of an hour.
+signin.throttled: Too many wrong passwords in the last quarter of an hour. Try again later.
