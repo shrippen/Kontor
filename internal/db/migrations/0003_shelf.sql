@@ -5,3 +5,8 @@ CREATE TABLE covers (
     color  TEXT NOT NULL,
     thumb  BLOB NOT NULL
 );
+
+-- What lists show of an album's tracks, so they need not read them all.
+ALTER TABLE albums ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE albums ADD COLUMN instrumental INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE albums ADD COLUMN bit_depth INTEGER NOT NULL DEFAULT 0;

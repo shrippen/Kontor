@@ -45,6 +45,7 @@ var allowed = map[string][]string{
 	"internal/wrkit":  {},
 
 	"internal/model":    {},
+	"internal/i18n":     {},
 	"internal/settings": {},
 	"internal/arch":     {},
 	"internal/testkit":  {"internal/..."},

@@ -2,3 +2,4 @@
 # never grow; a raised or new entry needs its reason in the PR. Rewrite with --update.
 # Lines: exclude<TAB>glob | path<TAB>function or - for the file<TAB>metric=value ...
 exclude	skizzen/*
+exclude	internal/web/static/kante/*

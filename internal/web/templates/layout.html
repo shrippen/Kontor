@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{t .Lang .Title}} · Kontor</title>
+<script>if(matchMedia("(prefers-color-scheme: light)").matches)document.documentElement.dataset.theme="light"</script>
+<link rel="stylesheet" href="/static/kante/fonts.css">
+<link rel="stylesheet" href="/static/kante/shrippen.css">
+<link rel="stylesheet" href="/static/kontor.css">
+</head>
+<body>
+<nav class="nav brand-on" aria-label="{{t .Lang "nav.label"}}"><div class="nav-inner">
+  <a class="nav-brand" href="/">Kontor</a>
+  <div class="nav-links">{{template "navlinks" .}}</div>
+</div></nav>
+<main id="view">{{template "page" .}}</main>
+<nav class="bottom-nav" aria-label="{{t .Lang "nav.label"}}">{{template "navlinks" .}}</nav>
+</body>
+</html>

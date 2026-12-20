@@ -1,0 +1,38 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "nav.library"}}</h1>
+<p class="sub">{{t $l "wall.found" (num $l .Found)}}</p></div></div>
+
+<div class="filter-layout">
+  <details class="filter-fold" open><summary class="btn btn-outline btn-sm">{{t $l "wall.filter"}}</summary>
+  <aside class="facets">
+    {{template "facets" (list $l "wall.decade" .Decades)}}
+    {{template "facets" (list $l "wall.quality" .Qualities)}}
+    {{template "facets" (list $l "wall.words" .Words)}}
+  </aside></details>
+
+  <div class="stack">
+    <form class="btn-row" method="get" action="/bibliothek">
+      {{if .Query.Decade}}<input type="hidden" name="jahrzehnt" value="{{.Query.Decade}}">{{end}}
+      {{if .Query.Quality}}<input type="hidden" name="qualitaet" value="{{.Query.Quality}}">{{end}}
+      {{if .Query.Words}}<input type="hidden" name="texte" value="{{.Query.Words}}">{{end}}
+      {{if .List}}<input type="hidden" name="ansicht" value="liste">{{end}}
+      <label class="search"><span class="sr-only">{{t $l "wall.search"}}</span><input class="input" type="search" name="q" placeholder="{{t $l "wall.search"}}" value="{{.Query.Text}}"></label>
+      <label><span class="sr-only">{{t $l "wall.sort"}}</span><select class="select" name="sortierung">{{range $o := list "added" "year" "artist"}}<option value="{{$o}}"{{if eq $o (str $.Data.Query.Order)}} selected{{end}}>{{t $l (print "sort." $o)}}</option>{{end}}</select></label>
+      <button class="btn btn-outline btn-sm">{{t $l "wall.apply"}}</button>
+      <div class="seg" role="group"><button name="ansicht" value="" aria-pressed="{{not .List}}">{{t $l "wall.covers"}}</button><button name="ansicht" value="liste" aria-pressed="{{.List}}">{{t $l "wall.list"}}</button></div>
+    </form>
+
+    {{if not .Cards}}<p>{{t $l "wall.none"}}</p>
+    {{else if .List}}
+    <div class="table-wrap"><table class="table"><thead><tr><th>{{t $l "col.album"}}</th><th>{{t $l "col.artist"}}</th><th class="num">{{t $l "col.year"}}</th><th class="num">{{t $l "col.tracks"}}</th><th>{{t $l "wall.quality"}}</th><th>{{t $l "wall.words"}}</th></tr></thead><tbody>
+    {{range .Cards}}<tr><td><a href="{{albumURL .Folder}}">{{.Title}}</a></td><td>{{.Artist}}</td><td class="num">{{if .Year}}{{.Year}}{{end}}</td><td class="num">{{.Tracks}}</td><td>{{t $l (print "value." .Quality)}}</td><td>{{t $l (print "value." .Words)}}</td></tr>{{end}}
+    </tbody></table></div>
+    {{else}}
+    <div class="cover-wall">{{range .Cards}}<a class="cover{{if not .Color}} is-missing{{end}}" href="{{albumURL .Folder}}">{{template "art" .}}{{if and .Expected (lt .Tracks .Expected)}}<em>{{t $l "wall.incomplete"}}</em>{{end}}<b>{{.Title}}</b><small>{{.Artist}}{{if .Year}} · {{.Year}}{{end}}</small></a>{{end}}</div>
+    {{end}}
+    <nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{if .Back}}<a class="btn btn-outline btn-sm" href="{{.Back}}">{{t $l "wall.back"}}</a>{{end}}{{if .More}}<a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "wall.more"}}</a>{{end}}</nav>
+  </div>
+</div>
+{{end}}{{end}}
+
+{{define "facets"}}{{$l := index . 0}}<div><h2 class="h-label">{{t $l (index . 1)}}</h2><ul class="filter-list">{{range index . 2}}<li><a href="{{.Link}}"{{if .On}} aria-current="true"{{end}}>{{facetName $l .Value}}<small>{{num $l .Count}}</small></a></li>{{end}}</ul></div>{{end}}

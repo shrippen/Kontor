@@ -16,7 +16,7 @@ type Albums struct{ db *sql.DB }
 func NewAlbums(d *sql.DB) *Albums { return &Albums{db: d} }
 
 const albumCols = `folder, artist, title, comment, year, original_year, type, label, country, genre,
-	release_id, codec, cover, length_ms, tracks, expected, lyrics, problems`
+	release_id, codec, cover, length_ms, tracks, expected, lyrics, synced, instrumental, bit_depth, problems`
 
 // Get returns the album in a folder; sql.ErrNoRows if there is none.
 func (r *Albums) Get(folder string) (model.Album, error) {
@@ -146,9 +146,9 @@ func putAlbum(tx *sql.Tx, entry model.Entry) error {
 	if err := dropAlbum(tx, a.Folder); err != nil {
 		return err
 	}
-	if _, err := tx.Exec("INSERT INTO albums ("+albumCols+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	if _, err := tx.Exec("INSERT INTO albums ("+albumCols+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		a.Folder, a.Artist, a.Title, a.Comment, a.Year, a.OriginalYear, a.Type, a.Label, a.Country, a.Genre,
-		a.ReleaseID, a.Codec, a.Cover, a.Length.Milliseconds(), a.Tracks, a.Expected, a.Lyrics, a.Problems); err != nil {
+		a.ReleaseID, a.Codec, a.Cover, a.Length.Milliseconds(), a.Tracks, a.Expected, a.Lyrics, a.Synced, a.Instrumental, a.BitDepth, a.Problems); err != nil {
 		return err
 	}
 
@@ -207,7 +207,7 @@ func scanAlbum(row scanner) (model.Album, error) {
 	var a model.Album
 	var length int64
 	err := row.Scan(&a.Folder, &a.Artist, &a.Title, &a.Comment, &a.Year, &a.OriginalYear, &a.Type, &a.Label, &a.Country, &a.Genre,
-		&a.ReleaseID, &a.Codec, &a.Cover, &length, &a.Tracks, &a.Expected, &a.Lyrics, &a.Problems)
+		&a.ReleaseID, &a.Codec, &a.Cover, &length, &a.Tracks, &a.Expected, &a.Lyrics, &a.Synced, &a.Instrumental, &a.BitDepth, &a.Problems)
 	a.Length = time.Duration(length) * time.Millisecond
 	return a, err
 }

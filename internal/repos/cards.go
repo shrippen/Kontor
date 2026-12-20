@@ -1,0 +1,121 @@
+package repos
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"kontor/internal/model"
+)
+
+// ErrNoAlbum means the catalogue has no album in that folder.
+var ErrNoAlbum = errors.New("no such album")
+
+// Cards returns every album as lists show it.
+func (r *Albums) Cards() ([]model.Card, error) {
+	// Instrumental: what the lyrics say, or the marks from beets if they
+	// name more tracks; mostly they name the same.
+	rows, err := r.db.Query(`SELECT a.folder, a.artist, a.title, a.year, a.tracks, a.expected, a.problems,
+		a.lyrics, a.codec, a.cover, coalesce(c.color, ''), coalesce(n.added, 0), a.synced, a.bit_depth,
+		max(a.instrumental, coalesce(i.marked, 0))
+		FROM albums a LEFT JOIN covers c USING (folder) LEFT JOIN album_notes n USING (folder)
+		LEFT JOIN (SELECT folder, count(*) AS marked FROM track_notes WHERE instrumental = 1 GROUP BY folder) i USING (folder)`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []model.Card
+	for rows.Next() {
+		var c model.Card
+		var added int64
+		if err := rows.Scan(&c.Folder, &c.Artist, &c.Title, &c.Year, &c.Tracks, &c.Expected, &c.Problems,
+			&c.Lyrics, &c.Codec, &c.Cover, &c.Color, &added, &c.Synced, &c.BitDepth, &c.Instrumental); err != nil {
+			return nil, err
+		}
+		if added > 0 {
+			c.Added = time.Unix(added, 0)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// Thumb returns the small cover of an album; empty if there is none.
+func (r *Albums) Thumb(folder string) ([]byte, error) {
+	var thumb []byte
+	err := r.db.QueryRow("SELECT thumb FROM covers WHERE folder = ?", folder).Scan(&thumb)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return thumb, err
+}
+
+// Entry returns an album with its tracks, their tags and its other files.
+func (r *Albums) Entry(folder string) (model.Entry, error) {
+	album, err := r.Get(folder)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.Entry{}, ErrNoAlbum
+	}
+	if err != nil {
+		return model.Entry{}, err
+	}
+
+	entry := model.Entry{Album: album}
+	if entry.Tracks, err = r.tracks(folder); err != nil {
+		return entry, err
+	}
+	entry.Others, err = r.others(folder)
+	return entry, err
+}
+
+func (r *Albums) tracks(folder string) ([]model.TrackRow, error) {
+	rows, err := r.db.Query(`SELECT t.name, t.disc, t.track, t.title, t.artist, t.length_ms, t.codec, t.bitrate,
+		t.sample_rate, t.bit_depth, t.pictures, t.lyrics, t.problem, coalesce(f.size, 0), coalesce(g.tags, '{}')
+		FROM tracks t LEFT JOIN track_tags g ON g.track_id = t.id
+		LEFT JOIN files f ON f.folder = t.folder AND f.name = t.name
+		WHERE t.folder = ? ORDER BY t.disc, t.track, t.name`, folder)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []model.TrackRow
+	for rows.Next() {
+		var t model.TrackRow
+		var length int64
+		var tags string
+		if err := rows.Scan(&t.Name, &t.Disc, &t.Number, &t.Title, &t.Artist, &length, &t.Audio.Codec, &t.Audio.Bitrate,
+			&t.Audio.SampleRate, &t.Audio.BitDepth, &t.Pictures, &t.Lyrics, &t.Problem, &t.Size, &tags); err != nil {
+			return nil, err
+		}
+		t.Length = time.Duration(length) * time.Millisecond
+		if err := json.Unmarshal([]byte(tags), &t.Tags); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+func (r *Albums) others(folder string) ([]model.File, error) {
+	rows, err := r.db.Query(`SELECT name, size, changed FROM files
+		WHERE folder = ?1 AND name NOT IN (SELECT name FROM tracks WHERE folder = ?1) ORDER BY name`, folder)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []model.File
+	for rows.Next() {
+		var f model.File
+		var changed int64
+		if err := rows.Scan(&f.Name, &f.Size, &changed); err != nil {
+			return nil, err
+		}
+		f.Changed = time.Unix(0, changed)
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}

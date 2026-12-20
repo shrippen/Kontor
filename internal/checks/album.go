@@ -85,8 +85,15 @@ func album(folder model.Folder) model.Album {
 			out.Problems++
 			continue
 		}
-		if kind := lyrics(track.Tags); kind != model.LyricsNone && kind != model.LyricsInstrumental {
+		out.BitDepth = max(out.BitDepth, track.Audio.BitDepth)
+		switch lyrics(track.Tags) {
+		case model.LyricsSynced:
+			out.Synced++
 			out.Lyrics++
+		case model.LyricsPlain:
+			out.Lyrics++
+		case model.LyricsInstrumental:
+			out.Instrumental++
 		}
 		if out.Codec == "" {
 			out.Codec = track.Audio.Codec
