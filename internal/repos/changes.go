@@ -113,11 +113,12 @@ func (r *Changes) Unfinished() ([]int64, error) {
 	return out, rows.Err()
 }
 
-// FolderBusy returns an interrupted change that touches the folder, or 0.
+// FolderBusy returns a change of the folder that has not come to an end, or
+// 0. A stuck one counts: its retry must not meet files of a later change.
 func (r *Changes) FolderBusy(folder string) (int64, error) {
 	var id int64
-	err := r.db.QueryRow("SELECT id FROM changes WHERE folder = ? AND state IN (?, ?) ORDER BY id LIMIT 1",
-		folder, model.StateRunning, model.StateReverting).Scan(&id)
+	err := r.db.QueryRow("SELECT id FROM changes WHERE folder = ? AND state IN (?, ?, ?) ORDER BY id LIMIT 1",
+		folder, model.StateRunning, model.StateReverting, model.StateStuck).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}

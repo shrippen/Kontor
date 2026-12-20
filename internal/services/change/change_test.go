@@ -628,3 +628,47 @@ func TestFirstLibrary(t *testing.T) {
 		t.Errorf("adopted: %v", err)
 	}
 }
+
+// An import is stuck and the owner clears the folder and imports the album
+// again. The files are the same as the first import's, so its retry would
+// take them away: the first must be ended before.
+func TestStuckComesFirst(t *testing.T) {
+	w := newWorld(t)
+	first := w.planned(t, ".flac")
+	second := w.plannedAs(t, ".flac", "new", first.Folder)
+
+	crash(t, func() { _ = w.service(w.failing(2, testkit.FailCrashBefore, nil)).Apply(first.ID) })
+	odd := w.path(first.Steps[1].To)
+	testkit.Audio(t, odd, model.Tags{"TITLE": {"someone else's"}})
+	_ = w.good().Repair()
+	if state := w.state(t, first.ID); state != model.StateStuck {
+		t.Fatalf("state %s", state)
+	}
+	if err := os.RemoveAll(filepath.Dir(odd)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := w.good().Apply(second.ID); !errors.Is(err, change.ErrUnfinished) {
+		t.Errorf("second import: %v", err)
+	}
+	if err := w.good().Retry(first.ID); err != nil {
+		t.Errorf("retry: %v", err)
+	}
+	if err := w.good().Apply(second.ID); err != nil {
+		t.Errorf("second import after the retry: %v", err)
+	}
+	if _, err := w.good().Undo(second.ID); err != nil {
+		t.Errorf("undo: %v", err)
+	}
+}
+
+// Adopt must not take an empty mount point for the known library.
+func TestAdoptRefusesEmptyMount(t *testing.T) {
+	w := newWorld(t)
+	if err := os.Remove(filepath.Join(w.folders[model.RootLibrary], apply.MarkName)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Adopt(); !errors.Is(err, change.ErrLibrary) {
+		t.Errorf("got %v", err)
+	}
+}

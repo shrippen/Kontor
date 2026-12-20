@@ -38,7 +38,7 @@ var (
 	// to, e.g. the empty mount point of a disk that is not there.
 	ErrLibrary = errors.New("this is not the library Kontor knows; is it mounted?")
 	// ErrUnfinished means an earlier change of the same album is still open.
-	ErrUnfinished = errors.New("an interrupted change of this album comes first")
+	ErrUnfinished = errors.New("an earlier change of this album comes first")
 	// ErrCatalogue means the change is done, but the album it leaves behind
 	// cannot be read into the catalogue.
 	ErrCatalogue = errors.New("the change is done, but the folder cannot be read")
@@ -173,20 +173,21 @@ func (s *Service) begin() (unlock func(), err error) {
 	return unlock, nil
 }
 
-// free makes sure no interrupted change is left for the folder.
+// free makes sure no interrupted or stuck change is left for the folder.
 func (s *Service) free(folder string) error {
 	busy, err := s.changes.FolderBusy(folder)
 	if err != nil {
 		return err
 	}
 	if busy != 0 {
-		return fmt.Errorf("%w: change %d", ErrUnfinished, busy)
+		return fmt.Errorf("%w; see \"kontor show %d\", then \"kontor retry %d\"", ErrUnfinished, busy, busy)
 	}
 	return nil
 }
 
 // Adopt makes the folder that is there now the known library: the first
-// time if it is empty, or when the mark got lost.
+// time if it is empty, or when the mark got lost. A library that had music
+// and is empty now is an empty mount point.
 func (s *Service) Adopt() error {
 	unlock, err := s.writer.Lock()
 	if err != nil {
@@ -201,10 +202,19 @@ func (s *Service) Adopt() error {
 	if mark != "" {
 		return s.changes.SetLibrary(mark)
 	}
-	if mark, err = s.changes.Library(); err != nil {
+
+	known, err := s.changes.Library()
+	if err != nil {
 		return err
 	}
-	return s.mark(mark)
+	empty, err := scan.Empty(s.folders, model.RootLibrary)
+	if err != nil {
+		return err
+	}
+	if known != "" && empty {
+		return ErrLibrary
+	}
+	return s.mark(known)
 }
 
 // mark writes the mark, a new one if it is "".
@@ -276,7 +286,12 @@ func (s *Service) repairLocked() error {
 			errs = append(errs, s.takeBack(change))
 			continue
 		}
-		errs = append(errs, s.run(change))
+		err = s.run(change)
+		if errors.Is(err, ErrCatalogue) {
+			slog.Warn("an interrupted change is done now", "change", id, "err", err)
+			continue
+		}
+		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }

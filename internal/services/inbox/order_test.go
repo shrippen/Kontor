@@ -37,6 +37,14 @@ func TestCheckOrder(t *testing.T) {
 	right := same("", "")
 	right = []model.Track{titled(right[0], "The Harbour"), titled(right[1], "Open sea!")}
 
+	called := func(numberA, titleA, numberB, titleB string) []model.Track {
+		tracks := same(numberA, numberB)
+		return []model.Track{titled(tracks[0], titleA), titled(tracks[1], titleB)}
+	}
+	discs := []model.Track{track("CD1/01", "", "1", 100), track("CD2/01", "", "1", 200)}
+	twoDiscs := release(names, 100, 200)
+	twoDiscs[1].Tags["DISCNUMBER"], twoDiscs[1].Tags["TRACKNUMBER"] = []string{"2"}, []string{"1"}
+
 	for name, c := range map[string]struct {
 		tracks  []model.Track
 		release []model.ReleaseTrack
@@ -55,6 +63,15 @@ func TestCheckOrder(t *testing.T) {
 		"other disc":               {[]model.Track{track("a", "2", "1", 100)}, release(names, 100), ErrOrder},
 		"a bit like another":       {[]model.Track{titled(track("a", "", "1", 100), "Sea view"), titled(track("b", "", "2", 100), "Open Sea")}, release(names, 100, 100), nil},
 		"unknown titles":           {[]model.Track{titled(track("a", "", "1", 100), "港"), titled(track("b", "", "2", 100), "海")}, release(names, 100, 100), nil},
+		"swapped with addition":    {called("1", "Open Sea (2011 Remaster)", "2", "Harbour (2011 Remaster)"), release(names, 100, 100), ErrOrder},
+		"swapped with artist":      {called("1", "Test Duo - Open Sea", "2", "Test Duo - Harbour"), release(names, 100, 100), ErrOrder},
+		"right with addition":      {called("1", "Harbour (2011 Remaster)", "2", "Open Sea - Live at Sea"), release(names, 100, 100), nil},
+		"bare with addition":       {called("", "Harbour (2011 Remaster)", "", "02 Open Sea"), release(names, 100, 100), nil},
+		"one title in the other":   {called("1", "Sea (Remaster)", "2", "Open Sea (Remaster)"), release([]string{"Sea", "Open Sea"}, 100, 100), nil},
+		"the other way round":      {called("1", "Open Sea (Remaster)", "2", "Sea (Remaster)"), release([]string{"Sea", "Open Sea"}, 100, 100), ErrOrder},
+		"longer title wins":        {called("1", "Open Sea (Remaster)", "2", "?"), release([]string{"Sea", "Open Sea"}, 100, 100), ErrOrder},
+		"shorter than the release": {called("1", "Open Sea", "2", "Harbour"), release([]string{"Harbour (live in Oslo)", "Open Sea (live in Oslo)"}, 100, 100), ErrOrder},
+		"discs without number":     {discs, twoDiscs, nil},
 		"own tags":                 {bare, make([]model.ReleaseTrack, 2), nil},
 	} {
 		if err := checkOrder(c.tracks, c.release); !errors.Is(err, c.want) {

@@ -84,6 +84,10 @@ func against(track model.Track, release []model.ReleaseTrack, i int) string {
 	}
 
 	for _, name := range []string{model.TagDisc, model.TagTrack} {
+		// Without a tag, Number assumes disc 1.
+		if wrkit.Get(track.Tags, name) == "" {
+			continue
+		}
 		is, should := paths.Number(track.Tags, name), paths.Number(want.Tags, name)
 		if is != 0 && should != 0 && is != should {
 			return fmt.Sprintf("has %s %d, the release %d", name, is, should)
@@ -127,17 +131,40 @@ func near(a, b time.Duration) bool { return (a - b).Abs() <= maxDrift }
 
 func title(tags model.Tags) string { return wrkit.Get(tags, model.TagTitle) }
 
-// likeness compares two titles by their pairs of letters: 1 is the same, 0
-// has nothing in common. Case and punctuation do not count.
+// likeness compares two titles: 1 is the same, 0 has nothing in common. Case
+// and punctuation do not count.
+//
+// Files often carry more than the title, "Harbour (2011 Remaster)" or "Duo -
+// Harbour". So a title that is whole inside the other counts at least as
+// likeTitle, and the more of the other it fills, the more.
 func likeness(a, b string) float64 {
-	a, b = letters(a), letters(b)
-	if a == "" || b == "" {
+	left, right := words(a), words(b)
+	short, long := strings.Join(left, " "), strings.Join(right, " ")
+	if len(short) > len(long) {
+		short, long = long, short
+	}
+	if short == "" {
 		return 0
 	}
+	if strings.Contains(" "+long+" ", " "+short+" ") {
+		return likeTitle + (1-likeTitle)*float64(len(short))/float64(len(long))
+	}
+	return likePairs(strings.Join(left, ""), strings.Join(right, ""))
+}
+
+// words are the runs of letters and digits, in lower case.
+func words(text string) []string {
+	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r)
+	})
+}
+
+// likePairs counts the pairs of letters both texts have, for other
+// spellings: "Open Sea" and "Opensea".
+func likePairs(a, b string) float64 {
 	if a == b {
 		return 1
 	}
-
 	left, right := pairs(a), pairs(b)
 	count := map[[2]rune]int{}
 	for _, pair := range left {
@@ -151,15 +178,6 @@ func likeness(a, b string) float64 {
 		}
 	}
 	return 2 * float64(common) / float64(max(len(left)+len(right), 1))
-}
-
-func letters(text string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) || unicode.IsNumber(r) {
-			return unicode.ToLower(r)
-		}
-		return -1
-	}, text)
 }
 
 func pairs(text string) (out [][2]rune) {
