@@ -13,6 +13,7 @@ Kontor ist gut wartbar. Das Repo ist klein, und welcher Teil welchen benutzen da
 
 ## Funde
 ### 1. Das Wissen über die Personenlisten in MP3-Tags steht in zwei Bausteinen, und ARCHITECTURE.md nennt es bei keinem.
+Behoben: #4
 MP3-Dateien (und WAV, AIFF) können Listen von Mitwirkenden mit ihrer Rolle enthalten, etwa „Produzent: …“. Die Bibliothek, die Kontor zum Schreiben der Tags benutzt, verliert solche Listen, wenn sie eine Rolle nicht kennt. Deshalb prüft Kontor vor jedem Schreiben, ob eine Rolle verloren ginge. Das Lesen der Rollen aus der Datei steht im Baustein, der laut ARCHITECTURE.md nur den Klang einer Datei prüft. Welche Rolle zu welchem Tag gehört und wie Namen verglichen werden, steht im Baustein, der Dateien schreibt. Lernt die Bibliothek eine neue Rolle oder kommt ein Format dazu, muss man an beiden Stellen ändern, und keine Beschreibung sagt einem, wo man suchen muss. Der schreibende Baustein trägt damit eine zweite Aufgabe und ist schon die größte Programmdatei. Vorschlag: Rollen lesen, Rollen zu Tags zuordnen und den Vergleich an einer Stelle bündeln, neben dem Lesen der Rollen, und die Zeile in ARCHITECTURE.md entsprechend ergänzen. Aufwand klein, Risiko gering (Tests für Rollen und für den Abbruch bei verlorener Rolle sind vorhanden). Beleg: `internal/files/audio/people.go:13-49`, `internal/files/apply/apply.go:284-338`, `ARCHITECTURE.md:27`.
 
 ### 2. Tag-Namen folgen nicht der eigenen Regel „ein Name, den zwei Stellen brauchen, steht einmal fest“.

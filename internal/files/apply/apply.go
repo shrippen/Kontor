@@ -13,7 +13,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"go.senan.xyz/taglib"
@@ -274,67 +273,11 @@ func differing(path string, tags model.Tags) (string, error) {
 		return "", err
 	}
 	for name, values := range tags {
-		if !sameValues(name, now[name], values) {
+		if !audio.SameValues(name, now[name], values) {
 			return name, nil
 		}
 	}
 	return "", nil
-}
-
-// peopleTags maps the roles TagLib knows in ID3's lists of people to their
-// tags. Any other role of TMCL is "PERFORMER:" and the role.
-var peopleTags = map[string]string{
-	"arranger": "ARRANGER",
-	"dj-mix":   "DJMIXER",
-	"engineer": "ENGINEER",
-	"mix":      "MIXER",
-	"producer": "PRODUCER",
-}
-
-const performer = "PERFORMER:"
-
-// sameValues compares two tags. ID3 writes several people as one text,
-// "Bob, Al", and TagLib takes that apart again: the same people.
-func sameValues(name string, a, b []string) bool {
-	if slices.Equal(a, b) {
-		return true
-	}
-	isPeople := strings.HasPrefix(name, performer)
-	for _, tag := range peopleTags {
-		isPeople = isPeople || tag == name
-	}
-	return isPeople && slices.Equal(people(a), people(b))
-}
-
-func people(values []string) (out []string) {
-	for person := range strings.SplitSeq(strings.Join(values, ","), ",") {
-		out = append(out, strings.TrimSpace(person))
-	}
-	return out
-}
-
-// checkPeople makes sure no role is lost that the change does not remove.
-func checkPeople(from, half string, tags model.Tags) error {
-	before, err := audio.Roles(from)
-	if err != nil {
-		return err
-	}
-	after, err := audio.Roles(half)
-	if err != nil {
-		return err
-	}
-	for _, role := range before {
-		tag, known := peopleTags[role]
-		if !known {
-			tag = performer + strings.ToUpper(role)
-		}
-		values, changes := tags[tag]
-		if removed := changes && len(values) == 0; removed || slices.Contains(after, role) {
-			continue
-		}
-		return fmt.Errorf("%w: %q", ErrPeople, role)
-	}
-	return nil
 }
 
 func copyTagged(from, to string, tags model.Tags) error {
@@ -368,8 +311,12 @@ func prepare(from, half string, tags model.Tags) error {
 	if differs != "" {
 		return fmt.Errorf("%w: %s", ErrVerify, differs)
 	}
-	if err := checkPeople(from, half, tags); err != nil {
+	lost, err := audio.LostRole(from, half, tags)
+	if err != nil {
 		return err
+	}
+	if lost != "" {
+		return fmt.Errorf("%w: %q", ErrPeople, lost)
 	}
 	if err := syncFile(half); err != nil {
 		return err
