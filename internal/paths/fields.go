@@ -30,9 +30,9 @@ var fields = map[string]func(model.Tags) string{
 	"composer":      tag("COMPOSER"),
 	"country":       tag(model.TagReleaseCountry),
 	"disc":          number(model.TagDisc),
-	"disctitle":     tag("DISCSUBTITLE"),
+	"disctitle":     tag(model.TagDiscSubtitle),
 	"disctotal":     number("DISCTOTAL"),
-	"genre":         tag(model.TagGenre),
+	"genre":         tag("GENRE"),
 	"label":         tag("LABEL"),
 	"mb_albumid":    tag(model.TagReleaseID),
 	"media":         tag("MEDIA"),
@@ -61,7 +61,7 @@ func year(name string) func(model.Tags) string {
 }
 
 func various(tags model.Tags) string {
-	if wrkit.Get(tags, model.TagAlbumArtistID) == variousArtistsID || wrkit.Get(tags, model.TagAlbumArtist) == variousArtists {
+	if wrkit.Get(tags, "MUSICBRAINZ_ALBUMARTISTID") == variousArtistsID || wrkit.Get(tags, model.TagAlbumArtist) == variousArtists {
 		return "1"
 	}
 	return ""
