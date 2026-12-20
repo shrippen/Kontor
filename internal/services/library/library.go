@@ -126,19 +126,37 @@ func (s *Service) again() (map[string]bool, error) {
 // keeps those that differ for the maintenance page. All albums each time,
 // as the rules may have changed since the last scan.
 func (s *Service) want() error {
-	wanted := map[string]string{}
+	wanted := map[string]model.Wanted{}
+	taken := map[string]bool{} // folders albums are in
+	wishes := map[string]int{} // how many albums want a folder
 	err := s.albums.FirstTracks(func(folder, name string, tags model.Tags) error {
+		taken[folder] = true
 		track, err := s.rules.Track(tags, path.Ext(name))
-		if err != nil {
-			return nil // tags missing: the page names those albums by other hints
+		if errors.Is(err, paths.ErrTags) {
+			wanted[folder] = model.Wanted{NoPath: true}
+			return nil
 		}
-		if dir := path.Dir(track); dir != folder {
-			wanted[folder] = dir
+		if err != nil {
+			return err
+		}
+		dir := path.Dir(track)
+		wishes[dir]++
+		if dir != folder {
+			wanted[folder] = model.Wanted{Path: dir}
 		}
 		return nil
 	})
 	if err != nil {
 		return err
+	}
+
+	// A folder another album is in, or several want, is no proposal: two
+	// editions beets kept apart with %aunique want the same name until
+	// Kontor tells them apart (S-06).
+	for folder, w := range wanted {
+		if w.Path != "" && (taken[w.Path] || wishes[w.Path] > 1) {
+			delete(wanted, folder)
+		}
 	}
 	return s.albums.SetWanted(wanted)
 }

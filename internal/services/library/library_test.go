@@ -10,8 +10,6 @@ import (
 	"image/color"
 	"image/draw"
 	imgpng "image/png"
-	"kontor/internal/paths"
-	"kontor/internal/settings"
 	"maps"
 	"os"
 	"path"
@@ -24,8 +22,10 @@ import (
 	"kontor/internal/db"
 	"kontor/internal/files"
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
 
@@ -448,5 +448,31 @@ func TestHints(t *testing.T) {
 	want := map[string]string{"ann/[2001] Two": "case Ann/[2001] Two", "Ann/Three": "folder Ann/[2001] Three"}
 	if !maps.Equal(got, want) {
 		t.Errorf("folder hints %v, want %v", got, want)
+	}
+}
+
+// Two editions beets keeps apart (%aunique) want the same folder by the
+// rules here: neither is proposed to move onto the other. An album whose
+// tags make no path is named as such.
+func TestHintsClashAndNoPath(t *testing.T) {
+	w := newWorld(t)
+	tags := model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"One"}, "DATE": {"2001"}, "TITLE": {"Song"}, "MUSICBRAINZ_ALBUMID": {"x"}}
+	w.audio(t, "Ann/[2001] One/1.flac", tags)
+	w.audio(t, "Ann/[2001] One [2]/1.flac", tags)
+	w.audio(t, "Bo/Two/1.flac", model.Tags{"ARTIST": {"Bo"}, "ALBUM": {"Two"}, "DATE": {"2001"}, "MUSICBRAINZ_ALBUMID": {"y"}})
+	w.scan(t, library.Result{Albums: 3, Read: 3})
+
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.HintKind{}
+	for _, h := range hints {
+		if h.Kind == model.HintCase || h.Kind == model.HintFolder || h.Kind == model.HintNoPath {
+			got[h.Card.Folder] = h.Kind
+		}
+	}
+	if want := map[string]model.HintKind{"Bo/Two": model.HintNoPath}; !maps.Equal(got, want) {
+		t.Errorf("hints %v, want %v", got, want)
 	}
 }

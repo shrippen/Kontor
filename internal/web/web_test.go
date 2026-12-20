@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"io"
-	"kontor/internal/paths"
-	"kontor/internal/settings"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -20,9 +18,11 @@ import (
 
 	"kontor/internal/db"
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/library"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
 	"kontor/internal/web"
 )
@@ -107,7 +107,7 @@ func TestPages(t *testing.T) {
 		{"/bibliothek?q=fog", "en", []string{"1 albums", "Fog &amp; Sea"}},
 		{"/bibliothek?seite=100000000000000000", "de", []string{"2 Alben"}},
 		{"/wartung", "de", []string{"Wartung", "Jahr fehlt oder unplausibel", "Kein Cover", "?art=cover"}},
-		{"/wartung?art=year", "en", []string{"Year missing or unlikely", "Quiet"}},
+		{"/wartung?art=year", "en", []string{"Year missing or unlikely", "Quiet", `data-label="Album"`, "cards-sm"}},
 		{"/wartung?art=gibtsnicht", "de", []string{"Wartung"}},
 		{album, "de", []string{"Harbour", "Mitlaufend"}},
 		{album + "?reiter=texte", "de", []string{"0:12", "Fog on the water"}},

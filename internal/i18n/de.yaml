@@ -96,3 +96,5 @@ hint.mixed: Gemischte Formate
 hint.mixed.text: "Die Titel liegen in verschiedenen Formaten vor. Vorschlag: eine Fassung behalten."
 hint.noid: Ohne MusicBrainz-ID
 hint.noid.text: "Ohne ID kann Kontor die Tags nicht prüfen. Vorschlag: das Album über den Eingang zuordnen."
+hint.nopath: Tags reichen nicht für den Pfad
+hint.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Albumkünstler. Vorschlag: die Tags aus MusicBrainz übernehmen."

@@ -38,8 +38,8 @@ func (r *Albums) FirstTracks(each func(folder, name string, tags model.Tags) err
 	return rows.Err()
 }
 
-// SetWanted replaces the folders the path rules want (folder: wanted).
-func (r *Albums) SetWanted(wanted map[string]string) error {
+// SetWanted replaces where the path rules want albums (by folder).
+func (r *Albums) SetWanted(wanted map[string]model.Wanted) error {
 	tx, err := r.db.Begin()
 	if err != nil {
 		return err
@@ -49,29 +49,30 @@ func (r *Albums) SetWanted(wanted map[string]string) error {
 	if _, err := tx.Exec("DELETE FROM wanted"); err != nil {
 		return err
 	}
-	for folder, path := range wanted {
-		if _, err := tx.Exec("INSERT INTO wanted (folder, path) VALUES (?, ?)", folder, path); err != nil {
+	for folder, w := range wanted {
+		if _, err := tx.Exec("INSERT INTO wanted (folder, path) VALUES (?, ?)", folder, w.Path); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
 }
 
-// Wanted returns the folders the path rules want (folder: wanted).
-func (r *Albums) Wanted() (map[string]string, error) {
+// Wanted returns where the path rules want albums (by folder); an album
+// missing wants to stay where it is.
+func (r *Albums) Wanted() (map[string]model.Wanted, error) {
 	rows, err := r.db.Query("SELECT folder, path FROM wanted")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	out := map[string]string{}
+	out := map[string]model.Wanted{}
 	for rows.Next() {
 		var folder, path string
 		if err := rows.Scan(&folder, &path); err != nil {
 			return nil, err
 		}
-		out[folder] = path
+		out[folder] = model.Wanted{Path: path, NoPath: path == ""}
 	}
 	return out, rows.Err()
 }

@@ -25,6 +25,8 @@ func TestHints(t *testing.T) {
 		{good, "Ann/[2001] One", nil},
 		{good, "ANN/[2001] One", []model.HintKind{model.HintCase}},
 		{good, "Ann/[2001] One (Deluxe)", []model.HintKind{model.HintFolder}},
+		{with(func(c *model.Card) { c.Folder = "Bjo\u0308rk/[2001] Post" }), "Bj\u00f6rk/[2001] Post", nil},
+		{with(func(c *model.Card) { c.Cover = model.CoverNone }), "ANN/[2001] One", []model.HintKind{model.HintCase, model.HintCover}},
 		{with(func(c *model.Card) { c.Tracks = 8 }), "", []model.HintKind{model.HintTracks}},
 		{with(func(c *model.Card) { c.Problems = 1 }), "", []model.HintKind{model.HintUnreadable}},
 		{with(func(c *model.Card) { c.Cover = model.CoverNone }), "", []model.HintKind{model.HintCover}},
@@ -34,14 +36,25 @@ func TestHints(t *testing.T) {
 		{with(func(c *model.Card) { c.ReleaseID = "" }), "", []model.HintKind{model.HintNoID}},
 	} {
 		var got []model.HintKind
-		for _, h := range Hints(c.card, c.want) {
+		for _, h := range Hints(c.card, model.Wanted{Path: c.want}) {
 			got = append(got, h.Kind)
 			if h.Card.Folder != c.card.Folder {
 				t.Errorf("hint for %s", h.Card.Folder)
+			}
+			if folderKind := h.Kind == model.HintCase || h.Kind == model.HintFolder; folderKind != (h.Want != "") {
+				t.Errorf("%s carries want %q", h.Kind, h.Want)
 			}
 		}
 		if !slices.Equal(got, c.kind) {
 			t.Errorf("%+v want %q: %v, want %v", c.card, c.want, got, c.kind)
 		}
+	}
+}
+
+func TestHintsNoPath(t *testing.T) {
+	c := model.Card{Folder: "Bo/Two", Year: 2001, Cover: model.CoverFile, ReleaseID: "y"}
+	hints := Hints(c, model.Wanted{NoPath: true})
+	if len(hints) != 1 || hints[0].Kind != model.HintNoPath || hints[0].Want != "" {
+		t.Errorf("hints %+v", hints)
 	}
 }

@@ -3,6 +3,8 @@ package checks
 import (
 	"strings"
 
+	"golang.org/x/text/unicode/norm"
+
 	"kontor/internal/model"
 )
 
@@ -11,20 +13,24 @@ import (
 const earliestYear = 1900
 
 // Hints proposes the maintenance an album needs, in the order of
-// model.HintKinds. want is the folder the path rules want for it, "" when
-// they could not say.
-func Hints(c model.Card, want string) []model.Hint {
+// model.HintKinds; want is where the path rules want it.
+func Hints(c model.Card, want model.Wanted) []model.Hint {
 	var out []model.Hint
-	add := func(kind model.HintKind) { out = append(out, model.Hint{Kind: kind, Card: c, Want: want}) }
+	add := func(kind model.HintKind) { out = append(out, model.Hint{Kind: kind, Card: c}) }
 
 	// Folders: a difference only in capitals is its own kind, as it is
-	// often a spelling the owner chose and is renamed differently.
+	// often a spelling the owner chose and is renamed differently. Names
+	// equal but for their Unicode form ("ö" as one or two code points)
+	// look the same and are left alone.
+	folder, path := norm.NFC.String(c.Folder), norm.NFC.String(want.Path)
 	switch {
-	case want == "" || want == c.Folder:
-	case strings.EqualFold(want, c.Folder):
-		add(model.HintCase)
+	case want.NoPath:
+		add(model.HintNoPath)
+	case path == "" || path == folder:
+	case strings.EqualFold(path, folder):
+		out = append(out, model.Hint{Kind: model.HintCase, Card: c, Want: want.Path})
 	default:
-		add(model.HintFolder)
+		out = append(out, model.Hint{Kind: model.HintFolder, Card: c, Want: want.Path})
 	}
 
 	if c.Tracks < c.Expected {
