@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"testing"
+
+	"go.senan.xyz/taglib"
 
 	"kontor/internal/db"
 	"kontor/internal/files"
@@ -53,7 +56,11 @@ func (w world) planned(t *testing.T, ext string) model.Change {
 
 	var wishes []plan.Wish
 	for i, track := range found.Tracks {
-		wishes = append(wishes, plan.Wish{Track: track, Path: fmt.Sprintf("Artist/[2018] Album/01.%02d%s", i+1, ext),
+		sum, err := scan.SumAt(w.folders, track.Place)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Path: fmt.Sprintf("Artist/[2018] Album/01.%02d%s", i+1, ext),
 			Tags: model.Tags{"ALBUM": {"Album"}, "ALBUMARTIST": {"Artist"}, "DATE": {"2018"}}})
 	}
 	planned, err := plan.Import("new", wishes)
@@ -254,5 +261,231 @@ func TestNoSecondRun(t *testing.T) {
 		if _, err := w.good().Undo(id); !errors.Is(err, change.ErrState) {
 			t.Errorf("undo %d: %v", id, err)
 		}
+	}
+}
+
+func (w world) path(at model.Place) string { return filepath.Join(w.folders[at.Root], at.Rel) }
+
+func (w world) failing(at int, how testkit.FailHow, then *testkit.Failing) *testkit.Failing {
+	return &testkit.Failing{Writer: apply.New(w.folders, apply.Writable), Folders: w.folders, At: at, How: how, Then: then}
+}
+
+// Edits of things the import never touched count as well: a tag it did not
+// set, and a whole other file with the same tags.
+func TestUndoSeesEveryEdit(t *testing.T) {
+	for name, edit := range map[string]func(t *testing.T, path string){
+		"other tag": func(t *testing.T, path string) {
+			if err := taglib.WriteTags(path, model.Tags{"LYRICS": {"typed by hand"}}, 0); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"other audio": func(t *testing.T, path string) {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data[len(data)-1] ^= 0xff
+			if err := os.WriteFile(path, data, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		w := newWorld(t)
+		planned := w.planned(t, ".flac")
+		if err := w.good().Apply(planned.ID); err != nil {
+			t.Fatal(err)
+		}
+		edit(t, w.path(planned.Steps[2].To))
+		library := w.library(t)
+
+		if _, err := w.good().Undo(planned.ID); !errors.Is(err, change.ErrChanged) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if got := w.library(t); !maps.Equal(got, library) {
+			t.Errorf("%s: library changed", name)
+		}
+	}
+}
+
+// FLAC keeps its size when a tag changes, and the tag is not one the import
+// sets: the preview is out of date all the same.
+func TestApplySeesEveryEdit(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	if err := taglib.WriteTags(w.path(planned.Steps[0].From), model.Tags{"TITLE": {"new title 1"}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Apply(planned.ID); !errors.Is(err, change.ErrChanged) {
+		t.Errorf("got %v", err)
+	}
+}
+
+// The source of the last track vanishes while the first is copied: what is
+// there already must go again.
+func TestLostSourceTakesAllBack(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	library := w.library(t)
+
+	losing := &losingWriter{Writer: apply.New(w.folders, apply.Writable), lose: w.path(planned.Steps[2].From)}
+	if err := w.service(losing).Apply(planned.ID); !errors.Is(err, change.ErrChanged) {
+		t.Errorf("got %v", err)
+	}
+	if state := w.state(t, planned.ID); state != model.StateFailed {
+		t.Errorf("state %s", state)
+	}
+	if got := w.library(t); !maps.Equal(got, library) {
+		t.Errorf("library differs: %v", got)
+	}
+}
+
+type losingWriter struct {
+	*apply.Writer
+	lose string
+}
+
+func (l *losingWriter) Do(step model.Step) error {
+	_ = os.Remove(l.lose)
+	return l.Writer.Do(step)
+}
+
+// Dying while a failed import is taken back: the next start goes on taking
+// back, and does not turn around.
+func TestCrashWhileTakingBack(t *testing.T) {
+	for _, how := range []testkit.FailHow{testkit.FailCrashBefore, testkit.FailCrashAfter} {
+		for at := 3; at < 5; at++ {
+			w := newWorld(t)
+			planned := w.planned(t, ".flac")
+			library := w.library(t)
+
+			// Steps 0 and 1 work, 2 fails, 3 and 4 take back.
+			failing := w.failing(2, testkit.FailError, &testkit.Failing{At: at, How: how})
+			crash(t, func() { _ = w.service(failing).Apply(planned.ID) })
+			if err := w.good().Repair(); err != nil {
+				t.Fatal(err)
+			}
+			if state := w.state(t, planned.ID); state != model.StateFailed {
+				t.Errorf("crash %d at %d: state %s", how, at, state)
+			}
+			if got := w.library(t); !maps.Equal(got, library) {
+				t.Errorf("crash %d at %d: library differs: %v", how, at, got)
+			}
+		}
+	}
+}
+
+// An undo is a change like any other, with the same promises.
+func TestUndoFailsAndCrashes(t *testing.T) {
+	for at := range tracks {
+		for _, how := range []testkit.FailHow{testkit.FailError, testkit.FailCrashBefore, testkit.FailCrashAfter} {
+			w := newWorld(t)
+			planned := w.planned(t, ".flac")
+			empty := w.library(t)
+			if err := w.good().Apply(planned.ID); err != nil {
+				t.Fatal(err)
+			}
+			full := w.library(t)
+
+			service := w.service(w.failing(at, how, nil))
+			if how == testkit.FailError {
+				if _, err := service.Undo(planned.ID); !errors.Is(err, testkit.ErrFail) {
+					t.Errorf("undo: %v", err)
+				}
+				if got := w.library(t); !maps.Equal(got, full) {
+					t.Errorf("step %d: failed undo left %v", at, got)
+				}
+				if _, err := w.good().Undo(planned.ID); err != nil {
+					t.Errorf("step %d: second undo: %v", at, err)
+				}
+			} else {
+				crash(t, func() { _, _ = service.Undo(planned.ID) })
+				if err := w.good().Repair(); err != nil {
+					t.Errorf("repair: %v", err)
+				}
+			}
+			if got := w.library(t); !maps.Equal(got, empty) {
+				t.Errorf("step %d, %d: library differs: %v", at, how, got)
+			}
+			if state := w.state(t, planned.ID); state != model.StateUndone {
+				t.Errorf("step %d, %d: state %s", at, how, state)
+			}
+		}
+	}
+}
+
+// A file someone else put into the folder blocks taking back one track. The
+// others go, and once the owner has cleared it up a retry ends it.
+func TestStuckCanBeRetried(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	library := w.library(t)
+
+	crash(t, func() { _ = w.service(w.failing(2, testkit.FailCrashBefore, nil)).Apply(planned.ID) })
+	odd := w.path(planned.Steps[0].To)
+	testkit.Audio(t, odd, model.Tags{"TITLE": {"someone else's"}})
+
+	if err := w.good().Repair(); !errors.Is(err, change.ErrChanged) {
+		t.Errorf("repair: %v", err)
+	}
+	if state := w.state(t, planned.ID); state != model.StateStuck {
+		t.Fatalf("state %s", state)
+	}
+	if got := w.library(t); len(got) != 4 {
+		t.Errorf("only the odd file may stay: %v", got)
+	}
+
+	if err := os.Remove(odd); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Retry(planned.ID); err != nil {
+		t.Errorf("retry: %v", err)
+	}
+	if state := w.state(t, planned.ID); state != model.StateFailed {
+		t.Errorf("state %s", state)
+	}
+	if got := w.library(t); !maps.Equal(got, library) {
+		t.Errorf("library differs: %v", got)
+	}
+}
+
+// Nothing else may write before an interrupted change is finished.
+func TestApplyRepairsFirst(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	crash(t, func() { _ = w.service(w.failing(1, testkit.FailCrashBefore, nil)).Apply(planned.ID) })
+
+	if err := w.good().Apply(999); !errors.Is(err, repos.ErrNoChange) {
+		t.Errorf("got %v", err)
+	}
+	if state := w.state(t, planned.ID); state != model.StateApplied {
+		t.Errorf("state %s", state)
+	}
+}
+
+// The library is not mounted: its folder is there, but empty.
+func TestEmptyMountIsNoLibrary(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	crash(t, func() { _ = w.service(w.failing(1, testkit.FailCrashBefore, nil)).Apply(planned.ID) })
+
+	root := w.folders[model.RootLibrary]
+	if err := errors.Join(os.Rename(root, root+".away"), os.Mkdir(root, 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Repair(); !errors.Is(err, change.ErrLibrary) {
+		t.Errorf("repair: %v", err)
+	}
+	if got := w.library(t); len(got) != 1 {
+		t.Errorf("wrote into the empty folder: %v", got)
+	}
+
+	if err := errors.Join(os.Remove(root), os.Rename(root+".away", root)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Repair(); err != nil {
+		t.Errorf("mounted again: %v", err)
+	}
+	if state := w.state(t, planned.ID); state != model.StateApplied {
+		t.Errorf("state %s", state)
 	}
 }

@@ -68,12 +68,15 @@ func TestRelease(t *testing.T) {
 		}
 	}
 
-	// No barcode on the release: an old one goes. No genre: the old one stays.
-	if values, known := tags["BARCODE"]; !known || len(values) != 0 {
-		t.Errorf("barcode %v %v", values, known)
+	// What the release does not say stays: these must not be in the proposal.
+	for _, name := range []string{"BARCODE", "GENRE", "LABEL", "CATALOGNUMBER", "ISRC", "COMPOSER", "REMIXER", "CONDUCTOR"} {
+		if values, known := tags[name]; known {
+			t.Errorf("%s would become %q", name, values)
+		}
 	}
-	if _, known := tags["GENRE"]; known {
-		t.Error("genre would be removed")
+	// But "no subtitle" is said by leaving it out.
+	if values, known := tags["DISCSUBTITLE"]; !known || len(values) != 0 {
+		t.Errorf("an old subtitle would stay: %v", values)
 	}
 }
 

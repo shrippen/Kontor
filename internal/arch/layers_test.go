@@ -31,7 +31,8 @@ var allowed = map[string][]string{
 
 	"internal/files":       {},
 	"internal/files/scan":  {"internal/files"},
-	"internal/files/apply": {"internal/files", "internal/files/scan"},
+	"internal/files/audio": {},
+	"internal/files/apply": {"internal/files", "internal/files/audio", "internal/files/scan"},
 
 	"internal/drivers/musicbrainz": {"internal/wrkit"},
 

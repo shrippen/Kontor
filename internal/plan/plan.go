@@ -20,6 +20,7 @@ var ErrPlan = errors.New("cannot plan")
 // Wish is a track and what it should become.
 type Wish struct {
 	Track model.Track
+	Sum   string     // hash of the file
 	Path  string     // below the library
 	Tags  model.Tags // see model.Tags: empty removes, absent keeps
 }
@@ -51,12 +52,12 @@ func Import(title string, wishes []Wish) (model.Change, error) {
 
 		before, after := Diff(wish.Track.Tags, wish.Tags)
 		change.Steps = append(change.Steps, model.Step{
-			Kind:   model.StepCopy,
-			From:   wish.Track.Place,
-			To:     model.Place{Root: model.RootLibrary, Rel: wish.Path},
-			Size:   wish.Track.Size,
-			Before: before,
-			After:  after,
+			Kind:    model.StepCopy,
+			From:    wish.Track.Place,
+			To:      model.Place{Root: model.RootLibrary, Rel: wish.Path},
+			FromSum: wish.Sum,
+			Before:  before,
+			After:   after,
 		})
 	}
 	return change, nil
@@ -117,13 +118,9 @@ func Reverse(change model.Change) model.Change {
 
 // ReverseStep is the step that takes one step of change id back.
 func ReverseStep(id int64, step model.Step) model.Step {
-	switch step.Kind {
-	case model.StepCopy:
-		trash := model.Place{Root: model.RootTrash, Rel: path.Join(fmt.Sprint(id), step.To.Rel)}
-		return model.Step{Kind: model.StepMove, From: step.To, To: trash, Before: step.After}
-	case model.StepMove:
-		return model.Step{Kind: model.StepMove, From: step.To, To: step.From, Before: step.Before}
-	default:
-		return model.Step{Kind: model.StepTags, From: step.To, To: step.From, Before: step.After, After: step.Before}
+	back := step.From
+	if step.Kind == model.StepCopy {
+		back = model.Place{Root: model.RootTrash, Rel: path.Join(fmt.Sprint(id), step.To.Rel)}
 	}
+	return model.Step{Kind: model.StepMove, From: step.To, To: back, FromSum: step.ToSum}
 }

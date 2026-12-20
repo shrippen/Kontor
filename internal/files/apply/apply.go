@@ -2,8 +2,7 @@
 // It carries out one step at a time and tells which state a step is in, so
 // a change can be finished after a crash. Each step is atomic:
 //
-//	copy  From ─► .kontor-name ─► tags ─► read back ─► rename to To
-//	tags  file ─► .kontor-name ─► tags ─► read back ─► rename over file
+//	copy  From ─► .kontor-name ─► tags ─► read tags and sound back ─► rename to To
 //	move  rename, never over an existing file
 package apply
 
@@ -15,12 +14,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 
 	"go.senan.xyz/taglib"
 	"golang.org/x/sys/unix"
 
 	"kontor/internal/files"
+	"kontor/internal/files/audio"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 )
@@ -29,12 +30,19 @@ const (
 	dirMode  = 0o755
 	fileMode = 0o644
 	lockName = ".lock"
+
+	probeName = scan.TempPrefix + "probe"
 )
+
+// MarkName is the file that marks the library as the one Kontor knows.
+const MarkName = ".kontor-library"
 
 var (
 	ErrReadOnly = errors.New("read-only mode: no music file is changed")
 	ErrExists   = errors.New("target exists")
 	ErrVerify   = errors.New("tags read back differ from the tags written")
+	ErrSound    = errors.New("writing the tags damaged the sound (disk full?)")
+	ErrFolder   = errors.New("music folder is not there")
 )
 
 // Mode is the read-only switch.
@@ -51,7 +59,8 @@ type Status string
 const (
 	Before  Status = "before"  // not yet done
 	After   Status = "after"   // done
-	Foreign Status = "foreign" // neither: someone else changed the files
+	Lost    Status = "lost"    // not done, and From is gone or another file
+	Foreign Status = "foreign" // To is there, but not from this step
 )
 
 // Writer carries out steps below its folders.
@@ -65,15 +74,15 @@ func New(folders files.Folders, mode Mode) *Writer {
 	return &Writer{folders: folders, mode: mode}
 }
 
-// Lock makes this the only writer, also against another Kontor process.
-// It waits for its turn.
+// Lock makes this the only writer, also against another Kontor process. It
+// waits for its turn, then makes sure the folders are fit to write in.
 func (w *Writer) Lock() (unlock func(), err error) {
 	if w.mode == ReadOnly {
 		return nil, ErrReadOnly
 	}
 
 	trash := w.folders[model.RootTrash]
-	if err := os.MkdirAll(trash, dirMode); err != nil {
+	if err := os.Mkdir(trash, dirMode); err != nil && !errors.Is(err, fs.ErrExist) {
 		return nil, err
 	}
 	file, err := os.OpenFile(filepath.Join(trash, lockName), os.O_CREATE|os.O_RDWR, fileMode)
@@ -84,8 +93,49 @@ func (w *Writer) Lock() (unlock func(), err error) {
 		file.Close()
 		return nil, fmt.Errorf("lock: %w", err)
 	}
+	if err := w.probe(); err != nil {
+		file.Close()
+		return nil, err
+	}
 	// Closing the file gives the lock back.
 	return func() { file.Close() }, nil
+}
+
+// probe checks that all folders are there and that a file can go from the
+// library to the trash by renaming, which undo relies on.
+func (w *Writer) probe() error {
+	for root, dir := range w.folders {
+		info, err := os.Stat(dir)
+		if err != nil || !info.IsDir() {
+			return fmt.Errorf("%w: %s (%s)", ErrFolder, dir, root)
+		}
+	}
+
+	from := filepath.Join(w.folders[model.RootLibrary], probeName)
+	to := filepath.Join(w.folders[model.RootTrash], probeName)
+	if err := os.WriteFile(from, nil, fileMode); err != nil {
+		return err
+	}
+	if err := os.Rename(from, to); err != nil {
+		_ = os.Remove(from)
+		return fmt.Errorf("library and trash must share a file system: %w", err)
+	}
+	return os.Remove(to)
+}
+
+// Mark reads the mark that tells this library from an empty mount point or
+// another library, or "" if there is none yet.
+func (w *Writer) Mark() (string, error) {
+	mark, err := os.ReadFile(filepath.Join(w.folders[model.RootLibrary], MarkName))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	return strings.TrimSpace(string(mark)), err
+}
+
+// SetMark writes the mark.
+func (w *Writer) SetMark(mark string) error {
+	return os.WriteFile(filepath.Join(w.folders[model.RootLibrary], MarkName), []byte(mark+"\n"), fileMode)
 }
 
 // Status compares the files of a step with what it expects.
@@ -94,11 +144,6 @@ func (w *Writer) Status(step model.Step) (Status, error) {
 	if err != nil {
 		return "", err
 	}
-
-	if step.Kind == model.StepTags {
-		return tagStatus(from, step)
-	}
-
 	fromThere, err := exists(from)
 	if err != nil {
 		return "", err
@@ -108,14 +153,53 @@ func (w *Writer) Status(step model.Step) (Status, error) {
 		return "", err
 	}
 
-	// A copy leaves From behind, a move does not.
-	if toThere && (step.Kind == model.StepCopy || !fromThere) {
-		return expect(After, to, step, After)
+	if toThere {
+		// A copy leaves From behind, a move does not.
+		if step.Kind == model.StepMove && fromThere {
+			return Foreign, nil
+		}
+		return choose(After, Foreign)(w.arrived(step, from, to))
 	}
-	if fromThere && !toThere {
-		return expect(Before, from, step, Before)
+	if !fromThere {
+		return Lost, nil
 	}
-	return Foreign, nil
+	return choose(Before, Lost)(hasSum(from, step.FromSum))
+}
+
+func choose(yes, no Status) func(bool, error) (Status, error) {
+	return func(fits bool, err error) (Status, error) {
+		if err != nil {
+			return "", err
+		}
+		if fits {
+			return yes, nil
+		}
+		return no, nil
+	}
+}
+
+// arrived tells whether To is what the step wrote. After a crash its hash
+// may be missing: then tags and sound must do.
+func (w *Writer) arrived(step model.Step, from, to string) (bool, error) {
+	switch {
+	case step.ToSum != "":
+		return hasSum(to, step.ToSum)
+	case step.Kind == model.StepMove || len(step.After) == 0:
+		return hasSum(to, step.FromSum)
+	}
+
+	fits, err := holds(to, step.After)
+	if !fits || err != nil {
+		// What cannot be read is not ours.
+		return false, nil
+	}
+	fits, err = sameSound(from, to)
+	return fits && err == nil, nil
+}
+
+// Sum returns the hash of a whole file.
+func (w *Writer) Sum(place model.Place) (string, error) {
+	return scan.SumAt(w.folders, place)
 }
 
 // Do carries out one step.
@@ -133,8 +217,6 @@ func (w *Writer) Do(step model.Step) error {
 		err = copyTagged(from, to, step.After)
 	case model.StepMove:
 		err = w.move(step.From.Root, from, to)
-	case model.StepTags:
-		err = retag(from, step.After)
 	default:
 		err = fmt.Errorf("unknown step %q", step.Kind)
 	}
@@ -169,58 +251,18 @@ func (w *Writer) ends(step model.Step) (from, to string, err error) {
 	return from, to, nil
 }
 
-// expect returns want if the file fits the step, else Foreign. The size is
-// known only for an untouched From and for a copy without new tags.
-func expect(want Status, path string, step model.Step, side Status) (Status, error) {
-	tags := step.Before
-	sameSize := side == Before
-	if side == After && step.Kind == model.StepCopy {
-		tags = step.After
-		sameSize = len(step.After) == 0
-	}
-
-	if sameSize && step.Size > 0 {
-		info, err := os.Stat(path)
-		if err != nil {
-			return "", err
-		}
-		if info.Size() != step.Size {
-			return Foreign, nil
-		}
-	}
-
-	fits, err := holds(path, tags)
-	if err != nil {
-		return "", err
-	}
-	if !fits {
-		return Foreign, nil
-	}
-	return want, nil
+func hasSum(path, want string) (bool, error) {
+	got, err := scan.Sum(path)
+	return err == nil && got == want, err
 }
 
-func tagStatus(path string, step model.Step) (Status, error) {
-	there, err := exists(path)
+func sameSound(a, b string) (bool, error) {
+	soundA, err := audio.Sum(a)
 	if err != nil {
-		return "", err
+		return false, err
 	}
-	if !there {
-		return Foreign, nil
-	}
-
-	for _, side := range []struct {
-		status Status
-		tags   model.Tags
-	}{{After, step.After}, {Before, step.Before}} {
-		fits, err := holds(path, side.tags)
-		if err != nil {
-			return "", err
-		}
-		if fits {
-			return side.status, nil
-		}
-	}
-	return Foreign, nil
+	soundB, err := audio.Sum(b)
+	return err == nil && soundA == soundB, err
 }
 
 // holds tells whether the file has exactly these values for these tags.
@@ -245,31 +287,16 @@ func copyTagged(from, to string, tags model.Tags) error {
 		return err
 	}
 	half := temp(to)
-	if err := prepare(from, half, fileMode, tags); err != nil {
+	if err := prepare(from, half, tags); err != nil {
 		return err
 	}
 	return rename(half, to)
 }
 
-func retag(path string, tags model.Tags) error {
-	info, err := os.Stat(path)
-	if err != nil {
-		return err
-	}
-	half := temp(path)
-	if err := prepare(path, half, info.Mode().Perm(), tags); err != nil {
-		return err
-	}
-	if err := os.Rename(half, path); err != nil {
-		return err
-	}
-	return syncDir(filepath.Dir(path))
-}
-
 // prepare writes a complete, checked copy with the new tags. TagLib writes
 // into the file itself, so it must never get the original.
-func prepare(from, half string, mode fs.FileMode, tags model.Tags) error {
-	if err := copyFile(from, half, mode); err != nil {
+func prepare(from, half string, tags model.Tags) error {
+	if err := copyFile(from, half); err != nil {
 		return err
 	}
 	if len(tags) == 0 {
@@ -286,17 +313,29 @@ func prepare(from, half string, mode fs.FileMode, tags model.Tags) error {
 	if !fits {
 		return ErrVerify
 	}
-	return syncFile(half)
+	if err := syncFile(half); err != nil {
+		return err
+	}
+
+	// TagLib says nothing when the disk is full.
+	fits, err = sameSound(from, half)
+	if err != nil {
+		return err
+	}
+	if !fits {
+		return ErrSound
+	}
+	return nil
 }
 
-func copyFile(from, to string, mode fs.FileMode) error {
+func copyFile(from, to string) error {
 	in, err := os.Open(from)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
 
-	out, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+	out, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, fileMode)
 	if err != nil {
 		return err
 	}

@@ -61,15 +61,15 @@ func TestImportRefuses(t *testing.T) {
 	}
 }
 
-// Taking a step back twice gives the step again, for what is not a copy.
+// Taking a move back twice gives the move again.
 func TestReverseTwice(t *testing.T) {
 	a, b := model.Place{Root: model.RootLibrary, Rel: "a"}, model.Place{Root: model.RootLibrary, Rel: "b"}
-	for _, step := range []model.Step{
-		{Kind: model.StepMove, From: a, To: b, Before: model.Tags{"TITLE": {"x"}}},
-		{Kind: model.StepTags, From: a, To: a, Before: model.Tags{"TITLE": {"x"}}, After: model.Tags{"TITLE": {"y"}}},
-	} {
-		if got := ReverseStep(1, ReverseStep(1, step)); !reflect.DeepEqual(got, step) {
-			t.Errorf("got %+v, want %+v", got, step)
-		}
+	step := model.Step{Kind: model.StepMove, From: a, To: b, FromSum: "x", ToSum: "x"}
+	back := ReverseStep(1, step)
+	back.ToSum = "x"
+	got := ReverseStep(1, back)
+	got.ToSum = "x"
+	if !reflect.DeepEqual(got, step) {
+		t.Errorf("got %+v, want %+v", got, step)
 	}
 }

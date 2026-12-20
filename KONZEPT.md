@@ -228,7 +228,7 @@ Python kommt nur ins Spiel, wenn ein Plugin es braucht, wie plugin.
 
 | Phase | Ergebnis | Fertig, wenn |
 |---|---|---|
-| 0 Gerüst (gebaut, Image noch ungetestet) | Go-Dienst, wrtag eingebunden, Container, CI | Ein Testalbum wird eingelesen, importiert und zurückgenommen |
+| 0 Gerüst (gebaut) | Go-Dienst, wrtag eingebunden, Container, CI | Ein Testalbum wird eingelesen, importiert und zurückgenommen |
 | 1 Sammlung lesen | Regal, Bibliothek, Albumseite, Umzug aus beets; nichts wird geschrieben | Alle 6.614 Alben sind da, Abweichungen zur `library.db` sind erklärt |
 | 2 Eingang | Alle vier Ordner, Import, Verlauf, Rückgängig. Ersetzt beets-flask | Die echte Inbox läuft zwei Wochen über Kontor, kein Datenverlust |
 | 3 Warteplatz | Erneut suchen, Quellen, Eintragshilfe | Ein Album aus `prepare` ist eingetragen und importiert |

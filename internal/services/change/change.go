@@ -1,13 +1,15 @@
 // Package change is the only way to alter music files.
 //
 //	Preview ─► Apply ─┬─► applied ─► Undo (a change like any other)
-//	                  └─► a step fails ─► all steps taken back ─► failed
+//	                  └─► a step fails ─► reverting ─┬─► failed (as before)
+//	                                                 └─► stuck ─► Retry
 //
 // Files are altered before the log says so. After a crash the files
 // themselves tell how far a change got, and Repair finishes it.
 package change
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -31,12 +33,20 @@ var (
 	ErrTaken = errors.New("the library has this folder already")
 	// ErrState means the change is not in the state the action needs.
 	ErrState = errors.New("not possible in this state")
+	// ErrLibrary means the folder is not the library these changes belong
+	// to, e.g. the empty mount point of a disk that is not there.
+	ErrLibrary = errors.New("this is not the library Kontor knows; is it mounted?")
+	// ErrUnfinished means an earlier change could not be finished.
+	ErrUnfinished = errors.New("an interrupted change comes first")
 )
 
 // Writer is what carries out steps (files/apply); tests let it fail.
 type Writer interface {
 	Lock() (unlock func(), err error)
+	Mark() (string, error)
+	SetMark(mark string) error
 	Status(model.Step) (apply.Status, error)
+	Sum(model.Place) (string, error)
 	Do(model.Step) error
 	Clean(model.Step) error
 }
@@ -73,7 +83,7 @@ func (s *Service) List(limit int) ([]model.Change, error) { return s.changes.Lis
 
 // Apply carries out a planned change, all of it or nothing.
 func (s *Service) Apply(id int64) error {
-	unlock, err := s.writer.Lock()
+	unlock, err := s.begin()
 	if err != nil {
 		return err
 	}
@@ -84,7 +94,7 @@ func (s *Service) Apply(id int64) error {
 
 // Undo takes an applied change back and returns the change that did it.
 func (s *Service) Undo(id int64) (model.Change, error) {
-	unlock, err := s.writer.Lock()
+	unlock, err := s.begin()
 	if err != nil {
 		return model.Change{}, err
 	}
@@ -105,22 +115,101 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 	return reverse, s.applyLocked(reverse.ID)
 }
 
-// Repair finishes the changes a crash interrupted. It runs at the start,
-// before anything else may write.
-func (s *Service) Repair() error {
-	ids, err := s.changes.Running()
-	if err != nil || len(ids) == 0 {
-		return err
-	}
-
-	unlock, err := s.writer.Lock()
+// Retry goes on taking back a stuck change, once the owner has removed what
+// was in the way.
+func (s *Service) Retry(id int64) error {
+	unlock, err := s.begin()
 	if err != nil {
 		return err
 	}
 	defer unlock()
 
-	// Read again: another process may have been at work until now.
-	if ids, err = s.changes.Running(); err != nil {
+	change, err := s.changes.Get(id)
+	if err != nil {
+		return err
+	}
+	if change.State != model.StateStuck {
+		return fmt.Errorf("retry change %d (%s): %w", id, change.State, ErrState)
+	}
+	return s.takeBack(change)
+}
+
+// Repair finishes the changes a crash interrupted. It runs at the start; any
+// other writing repairs first by itself.
+func (s *Service) Repair() error {
+	ids, err := s.changes.Unfinished()
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+
+	unlock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	return s.repairLocked()
+}
+
+// begin locks and leaves nothing interrupted behind. A change that ends
+// stuck does not block the others, one that is still open does.
+func (s *Service) begin() (unlock func(), err error) {
+	if unlock, err = s.lock(); err != nil {
+		return nil, err
+	}
+
+	repaired := s.repairLocked()
+	left, err := s.changes.Unfinished()
+	if err == nil && len(left) > 0 {
+		err = fmt.Errorf("%w (%d): %w", ErrUnfinished, left[0], repaired)
+	}
+	if err != nil {
+		unlock()
+		return nil, err
+	}
+	return unlock, nil
+}
+
+// lock waits for other writers and makes sure this is the right library. The
+// first time it marks the library.
+func (s *Service) lock() (unlock func(), err error) {
+	if unlock, err = s.writer.Lock(); err != nil {
+		return nil, err
+	}
+	if err := s.identify(); err != nil {
+		unlock()
+		return nil, err
+	}
+	return unlock, nil
+}
+
+func (s *Service) identify() error {
+	known, err := s.changes.Library()
+	if err != nil {
+		return err
+	}
+	found, err := s.writer.Mark()
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case known != "" && known != found:
+		return ErrLibrary
+	case known != "":
+		return nil
+	case found == "":
+		found = rand.Text()
+		if err := s.writer.SetMark(found); err != nil {
+			return err
+		}
+	}
+	return s.changes.SetLibrary(found)
+}
+
+func (s *Service) repairLocked() error {
+	ids, err := s.changes.Unfinished()
+	if err != nil {
 		return err
 	}
 
@@ -129,6 +218,10 @@ func (s *Service) Repair() error {
 		change, err := s.changes.Get(id)
 		if err != nil {
 			return err
+		}
+		if change.State == model.StateReverting {
+			errs = append(errs, s.takeBack(change))
+			continue
 		}
 		errs = append(errs, s.run(change))
 	}
@@ -180,11 +273,12 @@ func (s *Service) check(change model.Change) error {
 // run does what is left of a running change. The log is not trusted: the
 // files say which steps are done.
 func (s *Service) run(change model.Change) error {
-	for seq, step := range change.Steps {
+	for seq := range change.Steps {
+		step := &change.Steps[seq]
 		if err := s.advance(step); err != nil {
-			return s.takeBack(change, err)
+			return s.giveUp(change, err)
 		}
-		if err := s.changes.MarkDone(change.ID, seq); err != nil {
+		if err := s.changes.MarkDone(change.ID, seq, step.ToSum); err != nil {
 			return err
 		}
 	}
@@ -196,31 +290,59 @@ func (s *Service) run(change model.Change) error {
 	return s.changes.Finish(change, album)
 }
 
-func (s *Service) advance(step model.Step) error {
-	status, err := s.writer.Status(step)
+// advance does a step if needed and notes the hash of what is there now.
+func (s *Service) advance(step *model.Step) error {
+	status, err := s.writer.Status(*step)
 	if err != nil {
 		return err
 	}
 	switch status {
-	case apply.After:
-		return nil
 	case apply.Before:
-		return s.writer.Do(step)
+		if err := s.writer.Do(*step); err != nil {
+			return err
+		}
+	case apply.After:
 	default:
-		return fmt.Errorf("%w: %s", ErrChanged, step.To)
+		return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
 	}
+
+	step.ToSum, err = s.writer.Sum(step.To)
+	return err
 }
 
-// takeBack reverses what a failed change did. If that fails too, the change
-// is stuck and needs the owner.
-func (s *Service) takeBack(change model.Change, cause error) error {
-	for _, step := range slices.Backward(change.Steps) {
-		if err := s.reverse(change.ID, step); err != nil {
-			both := fmt.Errorf("%w; taking it back failed: %w", cause, err)
-			return errors.Join(both, s.changes.SetState(change.ID, model.StateStuck, both.Error()))
-		}
+// giveUp turns a change around. From here on it only goes back, also after
+// a crash.
+func (s *Service) giveUp(change model.Change, cause error) error {
+	change.Note = cause.Error()
+	if err := s.changes.SetState(change.ID, model.StateReverting, change.Note); err != nil {
+		return errors.Join(cause, err)
 	}
-	return errors.Join(cause, s.changes.SetState(change.ID, model.StateFailed, cause.Error()))
+	return errors.Join(cause, s.takeBack(change))
+}
+
+// takeBack reverses every step that was done, also if one of them cannot
+// be. What cannot be reversed stays, and the change is stuck until the owner
+// asks for a retry. An error of the disk leaves the change as it is: the
+// next repair tries again.
+func (s *Service) takeBack(change model.Change) error {
+	var blocked, broken []error
+	for _, step := range slices.Backward(change.Steps) {
+		err := s.reverse(change.ID, step)
+		if errors.Is(err, ErrChanged) {
+			blocked = append(blocked, err)
+			continue
+		}
+		broken = append(broken, err)
+	}
+	if err := errors.Join(broken...); err != nil {
+		return err
+	}
+
+	if len(blocked) == 0 {
+		return s.changes.SetState(change.ID, model.StateFailed, change.Note)
+	}
+	why := errors.Join(blocked...)
+	return errors.Join(why, s.changes.SetState(change.ID, model.StateStuck, why.Error()))
 }
 
 func (s *Service) reverse(id int64, step model.Step) error {
@@ -229,12 +351,17 @@ func (s *Service) reverse(id int64, step model.Step) error {
 		return err
 	}
 	switch status {
-	case apply.Before:
+	case apply.Before, apply.Lost:
 		return s.writer.Clean(step)
 	case apply.After:
+		if step.ToSum == "" {
+			if step.ToSum, err = s.writer.Sum(step.To); err != nil {
+				return err
+			}
+		}
 		return s.writer.Do(plan.ReverseStep(id, step))
 	default:
-		return fmt.Errorf("%w: %s", ErrChanged, step.To)
+		return fmt.Errorf("%w: %s is in the way", ErrChanged, step.To)
 	}
 }
 

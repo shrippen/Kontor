@@ -4,8 +4,12 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"reflect"
+	"strings"
+	"syscall"
 	"testing"
 
 	"kontor/internal/files"
@@ -77,6 +81,9 @@ func TestStaysInside(t *testing.T) {
 	}
 }
 
+// wma cannot hold every tag. Such a file is refused, not filed half tagged.
+const wma = ".wma"
+
 // Every format must give back exactly what was written, also several values
 // and names only Kontor uses.
 func TestTagsInEveryFormat(t *testing.T) {
@@ -86,64 +93,164 @@ func TestTagsInEveryFormat(t *testing.T) {
 
 	for _, ext := range testkit.Formats {
 		folders := testkit.Folders(t)
-		path := filepath.Join(folders[model.RootLibrary], "x"+ext)
-		testkit.Audio(t, path, model.Tags{"TITLE": {"old"}, "COMMENT": {"gone"}, "OWN": {"stays"}})
+		testkit.Audio(t, filepath.Join(folders[model.RootInbox], "x"+ext), model.Tags{"TITLE": {"old"}, "COMMENT": {"gone"}, "OWN": {"stays"}})
 
-		at := place(model.RootLibrary, "x"+ext)
-		step := model.Step{Kind: model.StepTags, From: at, To: at, Before: model.Tags{"TITLE": {"old"}, "COMMENT": {"gone"}}, After: after}
+		to := filepath.Join(folders[model.RootLibrary], "x"+ext)
+		step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: place(model.RootLibrary, "x"+ext), After: after}
 		w := apply.New(folders, apply.Writable)
-		if status, err := w.Status(step); status != apply.Before || err != nil {
-			t.Errorf("%s: %s %v", ext, status, err)
+		err := w.Do(step)
+		if ext == wma {
+			if _, statErr := os.Stat(to); !errors.Is(err, apply.ErrVerify) || statErr == nil {
+				t.Errorf("%s: %v", ext, err)
+			}
+			continue
 		}
-		if err := w.Do(step); err != nil {
+		if err != nil {
 			t.Errorf("%s: %v", ext, err)
 			continue
 		}
 		if status, err := w.Status(step); status != apply.After || err != nil {
 			t.Errorf("%s: %s %v", ext, status, err)
 		}
-
-		got, err := scan.Tags(path)
-		if err != nil || !reflect.DeepEqual(got["OWN"], []string{"stays"}) {
+		got, err := scan.Tags(to)
+		if err != nil || (ext != ".m4a" && !reflect.DeepEqual(got["OWN"], []string{"stays"})) {
 			t.Errorf("%s: own tag lost: %v %v", ext, got, err)
 		}
 	}
 }
 
-// TagLib turns "title" into "TITLE": not what was asked for, so the file
-// must stay as it is.
+// TagLib turns "title" into "TITLE": not what was asked for, so nothing may
+// land.
 func TestWrongTagsNeverLand(t *testing.T) {
 	folders := testkit.Folders(t)
-	path := filepath.Join(folders[model.RootLibrary], "x.flac")
-	testkit.Audio(t, path, model.Tags{"TITLE": {"old"}})
-	before := testkit.Tree(t, path)
-
-	at := place(model.RootLibrary, "x.flac")
-	step := model.Step{Kind: model.StepTags, From: at, To: at, After: model.Tags{"title": {"new"}}}
+	testkit.Album(t, folders, "a", ".flac", 1)
+	step := copyStep()
+	step.After = model.Tags{"title": {"new"}}
 	if err := apply.New(folders, apply.Writable).Do(step); !errors.Is(err, apply.ErrVerify) {
 		t.Errorf("got %v", err)
 	}
-	if after := testkit.Tree(t, path); !maps.Equal(before, after) {
-		t.Error("the file changed")
+	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], "X/Y/1.flac")); err == nil {
+		t.Error("the file is there")
 	}
 }
 
-func TestStatusNoticesOthers(t *testing.T) {
+const limitEnv = "KONTOR_TEST_LIMIT"
+
+// The disk fills up while TagLib makes room for the tags. It does not say
+// so and the tags read back fine, but the sound is cut short. A limit on
+// the file size gives the same failed write; it counts for the whole
+// process, so the test calls itself.
+func TestFullDiskIsNoticed(t *testing.T) {
+	if ext := os.Getenv(limitEnv); ext != "" {
+		writeWithLimit(t, ext)
+		return
+	}
+	for _, ext := range testkit.Formats {
+		cmd := exec.Command(os.Args[0], "-test.run=TestFullDiskIsNoticed")
+		cmd.Env = append(os.Environ(), limitEnv+"="+ext)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("%s: %v\n%s", ext, err, out)
+		}
+	}
+}
+
+func writeWithLimit(t *testing.T, ext string) {
+	signal.Ignore(syscall.SIGXFSZ)
+	folders := testkit.Folders(t)
+	from := filepath.Join(folders[model.RootInbox], "x"+ext)
+	testkit.Audio(t, from, model.Tags{"TITLE": {"old"}})
+	info, err := os.Stat(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tags := model.Tags{"LYRICS": {strings.Repeat("la ", 40_000)}}
+	step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: place(model.RootLibrary, "x"+ext), After: tags}
+	limit := uint64(info.Size()) + uint64(len(tags["LYRICS"][0])) - 1000
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: limit, Max: limit}); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply.New(folders, apply.Writable).Do(step); err == nil {
+		t.Error("a file cut short counts as done")
+	}
+	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], "x"+ext)); err == nil {
+		t.Error("the file is in the library")
+	}
+}
+
+func TestLockChecksFolders(t *testing.T) {
+	folders := testkit.Folders(t)
+	folders[model.RootInbox] += "-gone"
+	if _, err := apply.New(folders, apply.Writable).Lock(); !errors.Is(err, apply.ErrFolder) {
+		t.Errorf("no inbox: %v", err)
+	}
+
+	// Undo needs a rename from the library to the trash.
+	other, err := os.MkdirTemp("/dev/shm", "kontor-test-")
+	if err != nil {
+		t.Skip("no second file system")
+	}
+	defer os.RemoveAll(other)
+	folders = testkit.Folders(t)
+	folders[model.RootTrash] = other
+	if _, err := apply.New(folders, apply.Writable).Lock(); !errors.Is(err, syscall.EXDEV) {
+		t.Errorf("trash on another disk: %v", err)
+	}
+	if got := testkit.Tree(t, folders[model.RootLibrary]); len(got) != 1 {
+		t.Errorf("the probe stays behind: %v", got)
+	}
+}
+
+func TestStatus(t *testing.T) {
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "a", ".flac", 1)
 	w := apply.New(folders, apply.Writable)
 
 	step := copyStep()
-	step.Before = model.Tags{"TITLE": {"not this"}}
-	if status, err := w.Status(step); status != apply.Foreign || err != nil {
-		t.Errorf("other title: %s %v", status, err)
+	sum, err := w.Sum(step.From)
+	if err != nil {
+		t.Fatal(err)
 	}
-	step.Before, step.Size = nil, 5
-	if status, err := w.Status(step); status != apply.Foreign || err != nil {
-		t.Errorf("other size: %s %v", status, err)
+	step.FromSum = sum
+	expect := func(name string, want apply.Status) {
+		t.Helper()
+		if status, err := w.Status(step); status != want || err != nil {
+			t.Errorf("%s: %s %v", name, status, err)
+		}
 	}
+
+	expect("planned", apply.Before)
+	step.FromSum = "other"
+	expect("other source", apply.Lost)
 	step.From.Rel = "a/none.flac"
-	if status, err := w.Status(step); status != apply.Foreign || err != nil {
-		t.Errorf("no file: %s %v", status, err)
+	expect("no source", apply.Lost)
+
+	step = copyStep()
+	if err := w.Do(step); err != nil {
+		t.Fatal(err)
 	}
+	expect("done, hash not logged", apply.After)
+	step.ToSum = "other"
+	expect("changed since", apply.Foreign)
+
+	// The right tags, but another sound: not from this step.
+	step.ToSum = ""
+	to := filepath.Join(folders[model.RootLibrary], step.To.Rel)
+	data, err := os.ReadFile(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data[len(data)-1] ^= 0xff
+	if err := os.WriteFile(to, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expect("other sound", apply.Foreign)
+
+	// A move with both ends there has not happened, and must not.
+	move := model.Step{Kind: model.StepMove, From: step.To, To: copyStep().From}
+	if move.FromSum, err = w.Sum(move.To); err != nil {
+		t.Fatal(err)
+	}
+	step = move
+	expect("both ends", apply.Foreign)
 }

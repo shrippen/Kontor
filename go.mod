@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/ncruces/go-sqlite3 v0.38.2
+	go.senan.xyz/natcmp v0.1.2
 	go.senan.xyz/taglib v0.15.1
 	go.senan.xyz/wrtag v0.34.1-0.20261215120044-dca13454de3b
 	golang.org/x/sys v0.51.0
@@ -23,5 +24,4 @@ require (
 	github.com/ncruces/julianday v1.0.0 // indirect
 	github.com/sergi/go-diff v1.4.5 // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect
-	go.senan.xyz/natcmp v0.1.2 // indirect
 )
