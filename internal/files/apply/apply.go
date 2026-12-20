@@ -39,7 +39,7 @@ var (
 	ErrReadOnly = errors.New("read-only mode: no music file is changed")
 	ErrExists   = errors.New("target exists")
 	ErrVerify   = errors.New("tags read back differ from the tags written")
-	ErrSound    = errors.New("writing the tags damaged the sound (disk full?)")
+	errSound    = errors.New("writing the tags damaged the sound (disk full?)")
 	ErrPeople   = errors.New("a role in the list of people would be lost")
 	ErrFolder   = errors.New("music folder is not there")
 )
@@ -328,7 +328,7 @@ func prepare(from, half string, tags model.Tags) error {
 		return err
 	}
 	if !fits {
-		return ErrSound
+		return errSound
 	}
 	return nil
 }

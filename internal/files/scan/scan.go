@@ -27,8 +27,8 @@ var audioExts = map[string]bool{
 	".wma": true, ".wv": true,
 }
 
-// IsAudio tells by the extension whether a file carries tags.
-func IsAudio(name string) bool { return audioExts[strings.ToLower(filepath.Ext(name))] }
+// isAudio tells by the extension whether a file carries tags.
+func isAudio(name string) bool { return audioExts[strings.ToLower(filepath.Ext(name))] }
 
 // Tags reads the tags of one audio file, every name as it is in the file.
 func Tags(abs string) (model.Tags, error) {
@@ -107,7 +107,7 @@ func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 		if err != nil {
 			return err
 		}
-		if !IsAudio(abs) {
+		if !isAudio(abs) {
 			out.Others = append(out.Others, rel)
 			return nil
 		}

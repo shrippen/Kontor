@@ -38,9 +38,9 @@ var (
 	ErrLibrary = errors.New("this is not the library Kontor knows; is it mounted?")
 	// ErrUnfinished means an earlier change of the same album is still open.
 	ErrUnfinished = errors.New("an earlier change of this album comes first")
-	// ErrCatalogue means the change is done, but the album it leaves behind
+	// errCatalogue means the change is done, but the album it leaves behind
 	// cannot be read into the catalogue.
-	ErrCatalogue = errors.New("the change is done, but the folder cannot be read")
+	errCatalogue = errors.New("the change is done, but the folder cannot be read")
 	// ErrNewLibrary means it is not clear that the empty folder is meant.
 	ErrNewLibrary = errors.New("the library is empty; if that is right, run \"kontor adopt\" once")
 )
@@ -298,7 +298,7 @@ func (s *Service) repairLocked() error {
 			continue
 		}
 		err = s.run(change)
-		if errors.Is(err, ErrCatalogue) {
+		if errors.Is(err, errCatalogue) {
 			slog.Warn("an interrupted change is done now", "change", id, "err", err)
 			continue
 		}
@@ -371,7 +371,7 @@ func (s *Service) run(change model.Change) error {
 		return err
 	}
 	if unread != nil {
-		return fmt.Errorf("%w: %w", ErrCatalogue, unread)
+		return fmt.Errorf("%w: %w", errCatalogue, unread)
 	}
 	return nil
 }

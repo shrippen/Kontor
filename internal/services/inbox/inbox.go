@@ -16,11 +16,11 @@ import (
 	"kontor/internal/services/change"
 )
 
-// ErrCount means folder and release differ in their number of tracks.
-var ErrCount = errors.New("number of tracks differs")
+// errCount means folder and release differ in their number of tracks.
+var errCount = errors.New("number of tracks differs")
 
-// ErrEmpty means the folder holds no audio file.
-var ErrEmpty = errors.New("no audio files")
+// errEmpty means the folder holds no audio file.
+var errEmpty = errors.New("no audio files")
 
 // Service previews imports.
 type Service struct {
@@ -55,7 +55,7 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 		return Preview{}, err
 	}
 	if len(found.Tracks) == 0 {
-		return Preview{}, fmt.Errorf("%w: %s", ErrEmpty, folder)
+		return Preview{}, fmt.Errorf("%w: %s", errEmpty, folder)
 	}
 	sortTracks(found.Tracks)
 
@@ -64,7 +64,7 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 		return Preview{}, err
 	}
 	if len(release.Tracks) != len(found.Tracks) {
-		return Preview{}, fmt.Errorf("%w: folder %d, release %d", ErrCount, len(found.Tracks), len(release.Tracks))
+		return Preview{}, fmt.Errorf("%w: folder %d, release %d", errCount, len(found.Tracks), len(release.Tracks))
 	}
 
 	if err := checkOrder(found.Tracks, release.Tracks); err != nil {
