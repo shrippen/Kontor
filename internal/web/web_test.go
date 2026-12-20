@@ -78,6 +78,7 @@ func TestPages(t *testing.T) {
 		{"/bibliothek", "de", []string{"2 Alben", "Fog &amp; Sea", "Quiet"}},
 		{"/bibliothek?ansicht=liste&texte=instrumental", "de", []string{"1 Alben", "Quiet"}},
 		{"/bibliothek?q=fog", "en", []string{"1 albums", "Fog &amp; Sea"}},
+		{"/bibliothek?seite=100000000000000000", "de", []string{"2 Alben"}},
 		{album, "de", []string{"Harbour", "Mitlaufend"}},
 		{album + "?reiter=texte", "de", []string{"0:12", "Fog on the water"}},
 		{album + "?reiter=tags", "de", []string{"ALBUMARTIST", "Ann"}},

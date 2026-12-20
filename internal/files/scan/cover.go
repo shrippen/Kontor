@@ -54,6 +54,10 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 // bigPixels is where a picture counts as big: 4000 × 4000.
 const bigPixels = 4000 * 4000
 
+// hugePixels is where a picture is not decoded at all: 64 MP. More is no
+// cover but a mistake, and would take gigabytes.
+const hugePixels = 8000 * 8000
+
 // bigTurn lets one big picture be decoded at a time.
 var bigTurn sync.Mutex
 
@@ -64,7 +68,11 @@ var errNoPicture = errors.New("no picture read from the track")
 func thumb(data []byte) model.Cover {
 	// A 8000 px cover takes half a GB once decoded; with a reader per core
 	// several at once would run out of memory, so big ones take turns.
-	if size, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil && size.Width*size.Height > bigPixels {
+	size, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || size.Width*size.Height > hugePixels {
+		return model.Cover{}
+	}
+	if size.Width*size.Height > bigPixels {
 		bigTurn.Lock()
 		defer bigTurn.Unlock()
 	}

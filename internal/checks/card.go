@@ -10,7 +10,7 @@ import (
 const cdDepth = 16
 
 // lossless are the formats that keep the sound whole, as TagLib names them.
-var lossless = []string{"flac", "alac", "pcm", "wav", "aiff", "ape", "wavpack", "tta", "shorten", codecDSD}
+var lossless = []string{"flac", "alac", "pcm", "wav", "aiff", "ape", "wavpack", "tta", "shorten", "wma9lossless", codecDSD}
 
 // codecDSD is one-bit sound at a high rate (DSF, DSDIFF): always hi-res.
 const codecDSD = "dsd"
