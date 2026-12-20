@@ -26,18 +26,16 @@ func (p Place) String() string { return string(p.Root) + ":" + p.Rel }
 // "remove this tag"; a name that is absent stays as it is.
 type Tags map[string][]string
 
-// Tag names more than one block needs, spelled as wrkit normalizes them. A
-// name only one block uses stays there, as text.
+// Tag names more than one block needs (testkit counts), spelled as wrkit
+// normalizes them. A name only one block uses stays there, as text.
 const (
 	TagAlbum          = "ALBUM"
 	TagAlbumArtist    = "ALBUMARTIST"
 	TagAlbumComment   = "MUSICBRAINZ_ALBUMCOMMENT"
 	TagArtist         = "ARTIST"
 	TagDate           = "DATE"
-	TagCompilation    = "COMPILATION"
 	TagDisc           = "DISCNUMBER"
 	TagDiscSubtitle   = "DISCSUBTITLE"
-	TagGenre          = "GENRE"
 	TagOriginalDate   = "ORIGINALDATE"
 	TagReleaseCountry = "RELEASECOUNTRY"
 	TagReleaseID      = "MUSICBRAINZ_ALBUMID"

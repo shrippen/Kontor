@@ -53,13 +53,13 @@ func Album(t *testing.T, folders files.Folders, folder, ext string, n int) {
 	dir := filepath.Join(folders[model.RootInbox], folder)
 	for i := 1; i <= n; i++ {
 		Audio(t, filepath.Join(dir, fmt.Sprintf("track %d%s", i, ext)), model.Tags{
-			"ALBUM":       {"old album"},
-			"ALBUMARTIST": {"Old Artist"},
-			"ARTIST":      {"Old Artist"},
-			"TITLE":       {fmt.Sprintf("old title %d", i)},
-			"TRACKNUMBER": {fmt.Sprint(i)},
-			"DATE":        {"1999"},
-			"COMMENT":     {"keep me"},
+			model.TagAlbum:       {"old album"},
+			model.TagAlbumArtist: {"Old Artist"},
+			model.TagArtist:      {"Old Artist"},
+			model.TagTitle:       {fmt.Sprintf("old title %d", i)},
+			model.TagTrack:       {fmt.Sprint(i)},
+			model.TagDate:        {"1999"},
+			"COMMENT":            {"keep me"},
 		})
 	}
 	check(t, os.WriteFile(filepath.Join(dir, "cover.jpg"), []byte("picture"), 0o644))

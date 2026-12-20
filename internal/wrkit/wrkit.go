@@ -104,7 +104,7 @@ func mediaTracks(rel *musicbrainz.Release, media *musicbrainz.Media) []model.Rel
 
 // describing are the tags whose absence says something: without a comment it
 // is the plain edition, and an old "remastered" must go.
-var describing = []string{model.TagAlbumComment, model.TagCompilation, model.TagDiscSubtitle}
+var describing = []string{model.TagAlbumComment, "COMPILATION", model.TagDiscSubtitle}
 
 // trackTags is wrtag's WriteRelease plus what Kontor needs on top.
 func trackTags(rel *musicbrainz.Release, media *musicbrainz.Media, trk *musicbrainz.Track) model.Tags {
