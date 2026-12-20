@@ -146,3 +146,37 @@ func TestRetryAfter(t *testing.T) {
 		t.Errorf("asked again after %v, Retry-After said 1s", waited)
 	}
 }
+
+// A connection that breaks in the middle of the answer is tried again too.
+func TestReleaseAfterCutBody(t *testing.T) {
+	count := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		count++
+		if count == 1 {
+			w.Header().Set("Content-Length", "100000")
+			w.Write([]byte(`{"id":`))
+			conn, _, _ := w.(http.Hijacker).Hijack()
+			conn.Close()
+			return
+		}
+		w.Write([]byte(sample(t)))
+	}))
+	t.Cleanup(srv.Close)
+	c := New(srv.URL+"/", "test")
+	c.pause = time.Millisecond
+	c.limiter = rate.NewLimiter(rate.Inf, 1)
+
+	if _, err := c.Release(context.Background(), id); err != nil {
+		t.Errorf("after a cut answer: %v", err)
+	}
+}
+
+// What waiting cannot change, such as an unknown scheme, is asked once.
+func TestNoRetryForWrongAddress(t *testing.T) {
+	c := New("ftp://example.invalid/", "test")
+	c.pause = time.Hour // a second try would hang the test
+	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	if _, err := c.Release(context.Background(), id); err == nil {
+		t.Error("ftp answered")
+	}
+}

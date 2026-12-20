@@ -122,7 +122,7 @@
 | A-09 | Ein Docker-Image für amd64 und arm64; PUID und PGID | M | 0 |
 | A-10 | Zugangsdaten nie unverschlüsselt in Log, Sicherung oder Export | M | 1 |
 | A-11 | Oberfläche aus Kante, bedienbar mit Tastatur und am Handy | M | 1 |
-| A-12 | Andere Dienste: Anfragegrenzen einhalten, bei Ausfall mit wachsendem Abstand wiederholen (gebaut für MusicBrainz: eine Anfrage je Sekunde; bei 429, 5xx und abgebrochener Verbindung bis zu fünf Versuche mit wachsendem Abstand, mindestens so lang wie `Retry-After`, höchstens eine Minute) | M | 1 |
+| A-12 | Andere Dienste: Anfragegrenzen einhalten, bei Ausfall mit wachsendem Abstand wiederholen (gebaut für MusicBrainz: eine Anfrage je Sekunde; bei 429, 5xx und Netzfehlern (keine Verbindung, DNS, Zeitüberschreitung, abgebrochene Antwort) bis zu fünf Versuche mit wachsendem Abstand, mindestens so lang wie `Retry-After`, höchstens eine Minute; eine falsche Adresse oder ein ungültiges Zertifikat nur einmal) | M | 1 |
 | A-13 | Dokumentierte HTTP-API | S | 5 |
 
 ## Nicht dabei

@@ -5,9 +5,11 @@ package musicbrainz
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -120,17 +122,18 @@ func (c *Client) once(ctx context.Context, address string) ([]byte, error) {
 	req.Header.Set("User-Agent", c.agent)
 
 	resp, err := c.http.Do(req)
-	if err != nil && ctx.Err() == nil {
-		return nil, &busyError{err: err}
-	}
 	if err != nil {
-		return nil, err
+		return nil, dropped(ctx, err)
 	}
 	defer resp.Body.Close()
 
 	switch {
 	case resp.StatusCode == http.StatusOK:
-		return io.ReadAll(resp.Body)
+		data, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return nil, dropped(ctx, err)
+		}
+		return data, nil
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, ErrNotFound
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError:
@@ -147,4 +150,24 @@ func retryAfter(resp *http.Response) time.Duration {
 		return 0
 	}
 	return min(time.Duration(seconds)*time.Second, longestWait)
+}
+
+// dropped makes a network failure busy, so it is tried again; what waiting
+// cannot change (a wrong address, a bad certificate) and a cancel are not.
+func dropped(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return err
+	}
+	var opErr *net.OpError
+	var dnsErr *net.DNSError
+	var netErr net.Error // *url.Error is one too, so only its Timeout counts
+	var badCert *tls.CertificateVerificationError
+	switch {
+	case errors.As(err, &badCert):
+		return err
+	case errors.As(err, &opErr), errors.As(err, &dnsErr), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF),
+		errors.As(err, &netErr) && netErr.Timeout():
+		return &busyError{err: err}
+	}
+	return err
 }
