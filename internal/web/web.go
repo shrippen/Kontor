@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"kontor/internal/i18n"
+	"kontor/internal/services/auth"
 	"kontor/internal/services/library"
 )
 
@@ -35,12 +36,13 @@ const coverAge = "private, max-age=3600"
 
 type server struct {
 	library *library.Service
+	auth    *auth.Service
 	pages   map[string]*template.Template
 }
 
 // Handler returns all routes.
-func Handler(lib *library.Service) http.Handler {
-	s := &server{library: lib, pages: parse()}
+func Handler(lib *library.Service, signIn *auth.Service) http.Handler {
+	s := &server{library: lib, auth: signIn, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -57,13 +59,16 @@ func Handler(lib *library.Service) http.Handler {
 	mux.HandleFunc("GET /bibliothek", s.wall)
 	mux.HandleFunc("GET /album/{folder...}", s.album)
 	mux.HandleFunc("GET /cover/{folder...}", s.cover)
-	return mux
+	mux.HandleFunc("GET "+signInPath, s.signInPage)
+	mux.HandleFunc("POST "+signInPath, s.signIn)
+	mux.HandleFunc("POST /abmelden", s.signOut)
+	return s.guard(mux)
 }
 
 // parse reads every page together with the frame around it.
 func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"regal", "bibliothek", "album"} {
+	for _, page := range []string{"regal", "bibliothek", "album", "anmelden"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
 	}
@@ -79,6 +84,12 @@ type view struct {
 }
 
 func (s *server) render(w http.ResponseWriter, r *http.Request, page, title string, data any) {
+	s.renderAs(w, r, http.StatusOK, page, title, data)
+}
+
+// renderAs is render with another status; the status goes out after the
+// headers, else the browser gets gzip without being told.
+func (s *server) renderAs(w http.ResponseWriter, r *http.Request, status int, page, title string, data any) {
 	lang := i18n.Pick(r.Header.Get("Accept-Language"))
 	var out strings.Builder
 	err := s.pages[page].Execute(&out, view{Lang: lang, Page: page, Title: title, Data: data})
@@ -89,12 +100,14 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, page, title stri
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Vary", "Accept-Encoding")
 	if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		w.WriteHeader(status)
 		io.WriteString(w, out.String())
 		return
 	}
 
 	// The shelf is 1.3 MB of spines for 6,600 albums, 0.2 MB packed.
 	w.Header().Set("Content-Encoding", "gzip")
+	w.WriteHeader(status)
 	packed := gzip.NewWriter(w)
 	io.WriteString(packed, out.String())
 	packed.Close()

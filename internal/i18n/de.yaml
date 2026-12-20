@@ -63,3 +63,10 @@ tab.dateien: Dateien
 lyrics.1: Text
 lyrics.2: Mitlaufend
 lyrics.3: Instrumental
+signin.title: Anmelden
+signin.password: Passwort
+signin.go: Anmelden
+signin.wrong: Das Passwort stimmt nicht.
+signin.none: Es ist noch kein Passwort gesetzt. Setze es auf dem Server mit „kontor password“.
+signin.out: Abmelden
+signin.throttled: Zu viele falsche Passwörter in der letzten Viertelstunde. Versuch es später wieder.

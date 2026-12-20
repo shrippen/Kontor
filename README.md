@@ -29,6 +29,9 @@ als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen un
 | `kontor adopt` | Diese Bibliothek gilt: einmal bei einer leeren, oder wenn ihre Datei `.kontor-library` fehlt; schreibt diese Datei in die Bibliothek, darum nur mit `read_only: false` |
 | `kontor scan` | Neues und Geändertes in der Bibliothek einlesen |
 | `kontor beets <library.db>` | Aufnahmedatum, Quelle und Instrumental-Kennzeichen aus beets übernehmen, Abweichungen zeigen |
+| `kontor password` | Passwort für die Seiten setzen (zweimal, nicht angezeigt; meldet alle ab); im Container `docker exec -it <Name> kontor password` |
+
+Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern in einer Viertelstunde lehnt Kontor jede Anmeldung ab, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.
 
 Solange `kontor serve` läuft, legt Kontor einmal am Tag eine Kopie von `kontor.db` in `backups/` neben die Datei und behält die letzten sieben. Die Kopien liegen auf derselben Platte; außer Haus sichert sie die eigene Sicherung des Servers.
 

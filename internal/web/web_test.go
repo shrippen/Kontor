@@ -2,10 +2,12 @@ package web_test
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/auth"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 	"kontor/internal/web"
@@ -48,15 +51,37 @@ func site(t *testing.T) *httptest.Server {
 	if _, err := service.Scan(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(web.Handler(service))
+	return serve(t, d, service)
+}
+
+// password is the owner's password in the tests.
+const password = "harbour lights"
+
+// serve starts the pages, with a sign-in the requests of get carry.
+func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
+	t.Helper()
+	signIn := auth.New(repos.NewAuth(d))
+	if err := signIn.SetPassword(password); err != nil {
+		t.Fatal(err)
+	}
+	token, err := signIn.SignIn(password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(web.Handler(lib, signIn))
 	t.Cleanup(server.Close)
+	tokens[server] = token
 	return server
 }
+
+// tokens holds each server's sign-in.
+var tokens = map[*httptest.Server]string{}
 
 func get(t *testing.T, server *httptest.Server, path, lang string) (int, string) {
 	t.Helper()
 	req, _ := http.NewRequest(http.MethodGet, server.URL+path, nil)
 	req.Header.Set("Accept-Language", lang)
+	req.AddCookie(&http.Cookie{Name: "kontor_session", Value: tokens[server]})
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -137,8 +162,7 @@ func TestSpeed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	server := httptest.NewServer(web.Handler(library.New(albums, repos.NewMark(d), testkit.Folders(t))))
-	defer server.Close()
+	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t)))
 	for _, path := range []string{"/", "/?farbe=words", "/bibliothek", "/bibliothek?ansicht=liste&sortierung=artist", "/bibliothek?q=album%2012"} {
 		get(t, server, path, "de") // warm up
 		start := time.Now()
@@ -149,5 +173,99 @@ func TestSpeed(t *testing.T) {
 		if took, budget := time.Since(start), pageBudget*raceSlowdown; took > budget {
 			t.Errorf("%s took %v, more than %v", path, took, budget)
 		}
+	}
+}
+
+// Without a sign-in only the sign-in page, styles and the sign of life
+// answer; a wrong password lets no one in.
+func TestSignIn(t *testing.T) {
+	server := site(t)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	try := func(method, path string, body url.Values, cookie string) *http.Response {
+		t.Helper()
+		req, _ := http.NewRequest(method, server.URL+path, strings.NewReader(body.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if cookie != "" {
+			req.AddCookie(&http.Cookie{Name: "kontor_session", Value: cookie})
+		}
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res
+	}
+
+	for path, want := range map[string]int{"/": http.StatusSeeOther, "/bibliothek": http.StatusSeeOther,
+		"/cover/Ann/x": http.StatusSeeOther, "/anmelden": http.StatusOK, "/healthz": http.StatusOK, "/static/kontor.css": http.StatusOK} {
+		if got := try(http.MethodGet, path, nil, "").StatusCode; got != want {
+			t.Errorf("%s without sign-in: %d, want %d", path, got, want)
+		}
+	}
+	if got := try(http.MethodGet, "/", nil, "made-up").StatusCode; got != http.StatusSeeOther {
+		t.Errorf("made-up token: %d", got)
+	}
+	if got := try(http.MethodPost, "/anmelden", url.Values{"passwort": {"wrong one!"}}, "").StatusCode; got != http.StatusUnauthorized {
+		t.Errorf("wrong password: %d", got)
+	}
+
+	res := try(http.MethodPost, "/anmelden", url.Values{"passwort": {password}}, "")
+	var token string
+	for _, c := range res.Cookies() {
+		if c.Name == "kontor_session" && c.HttpOnly {
+			token = c.Value
+		}
+	}
+	if res.StatusCode != http.StatusSeeOther || token == "" {
+		t.Fatalf("sign-in: %d, token %q", res.StatusCode, token)
+	}
+	if got := try(http.MethodGet, "/", nil, token).StatusCode; got != http.StatusOK {
+		t.Errorf("signed in: %d", got)
+	}
+	try(http.MethodPost, "/abmelden", nil, token)
+	if got := try(http.MethodGet, "/", nil, token).StatusCode; got != http.StatusSeeOther {
+		t.Errorf("after signing out: %d", got)
+	}
+}
+
+// A wrong password shows its message, also to a browser that takes gzip.
+func TestSignInWrong(t *testing.T) {
+	server := site(t)
+	req, _ := http.NewRequest(http.MethodPost, server.URL+"/anmelden", strings.NewReader("passwort=wrong+one%21"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept-Language", "en")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	if res.StatusCode != http.StatusUnauthorized || !strings.Contains(string(body), "The password is wrong.") {
+		t.Errorf("%d %s: %.60q", res.StatusCode, res.Header.Get("Content-Type"), body)
+	}
+}
+
+// Too many wrong passwords answer 429 and say when to try again.
+func TestSignInThrottled(t *testing.T) {
+	server := site(t)
+	post := func() (int, string) {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, server.URL+"/anmelden", strings.NewReader("passwort=wrong+one%21"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Accept-Language", "en")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(body)
+	}
+
+	for range 5 {
+		post()
+	}
+	if code, body := post(); code != http.StatusTooManyRequests || !strings.Contains(body, "Try again later") {
+		t.Errorf("throttled: %d", code)
 	}
 }
