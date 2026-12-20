@@ -44,7 +44,7 @@ func New(folders files.Folders, mb *musicbrainz.Client, changes *change.Service,
 // Preview is what an import would do.
 type Preview struct {
 	Change model.Change
-	Others []string // files in the folder that would not come along
+	Others []model.File // files in the folder that would not come along
 }
 
 // Preview plans the import of an inbox folder as a MusicBrainz release.

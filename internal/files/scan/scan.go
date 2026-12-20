@@ -2,8 +2,10 @@
 package scan
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -95,50 +97,175 @@ func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 		return out, err
 	}
 
+	var names []model.File
 	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
-		if err != nil {
+		if err != nil || entry.IsDir() || isTemp(entry) {
 			return err
 		}
-		if entry.IsDir() || strings.HasPrefix(entry.Name(), TempPrefix) {
-			return nil
-		}
-
 		rel, err := filepath.Rel(dir, abs)
 		if err != nil {
 			return err
 		}
-		if !isAudio(abs) {
-			out.Others = append(out.Others, rel)
+		file, err := describe(rel, entry)
+		names = append(names, file)
+		return err
+	})
+	if err != nil {
+		return out, err
+	}
+
+	out = read(dir, place, names)
+	for _, track := range out.Tracks {
+		if track.Problem != "" {
+			return out, fmt.Errorf("%s: %s", track.Place, track.Problem)
+		}
+	}
+	return out, nil
+}
+
+// Here reads one folder without its subfolders, as the catalogue sees it.
+func Here(folders files.Folders, place model.Place) (model.Folder, error) {
+	dir, err := folders.Abs(place)
+	if err != nil {
+		return model.Folder{}, err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return model.Folder{}, err
+	}
+
+	var names []model.File
+	for _, entry := range entries {
+		if entry.IsDir() || isTemp(entry) {
+			continue
+		}
+		file, err := describe(entry.Name(), entry)
+		if err != nil {
+			return model.Folder{}, err
+		}
+		names = append(names, file)
+	}
+	return read(dir, place, names), nil
+}
+
+// List names the files of every folder below a root that holds audio
+// files, without opening them. Hidden folders are left out.
+func List(ctx context.Context, folders files.Folders, root model.Root) (map[string][]model.File, error) {
+	base, err := folders.Abs(model.Place{Root: root, Rel: "."})
+	if err != nil {
+		return nil, err
+	}
+
+	out := map[string][]model.File{}
+	err = filepath.WalkDir(base, func(abs string, entry fs.DirEntry, err error) error {
+		if err := errors.Join(err, ctx.Err()); err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if abs != base && strings.HasPrefix(entry.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if isTemp(entry) {
 			return nil
 		}
 
-		track, err := readTrack(abs, entry)
+		folder, err := filepath.Rel(base, filepath.Dir(abs))
 		if err != nil {
 			return err
 		}
-		track.Place = model.Place{Root: place.Root, Rel: filepath.Join(place.Rel, rel)}
-		out.Tracks = append(out.Tracks, track)
-		return nil
+		file, err := describe(entry.Name(), entry)
+		out[folder] = append(out[folder], file)
+		return err
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+
+	for folder, list := range out {
+		if !hasAudio(list) {
+			delete(out, folder)
+		}
+	}
+	return out, nil
 }
 
-func readTrack(abs string, entry fs.DirEntry) (model.Track, error) {
+// Read opens the audio files among the names List found. A file that cannot
+// be read keeps its place and says so in Problem.
+func Read(folders files.Folders, place model.Place, names []model.File) (model.Folder, error) {
+	dir, err := folders.Abs(place)
+	if err != nil {
+		return model.Folder{}, err
+	}
+	return read(dir, place, names), nil
+}
+
+func read(dir string, place model.Place, names []model.File) model.Folder {
+	out := model.Folder{Place: place}
+	for _, file := range names {
+		if !isAudio(file.Name) {
+			out.Others = append(out.Others, file)
+			continue
+		}
+
+		track, err := readTrack(filepath.Join(dir, file.Name))
+		if err != nil {
+			track.Problem = err.Error()
+		}
+		track.Place = model.Place{Root: place.Root, Rel: filepath.Join(place.Rel, file.Name)}
+		track.Size, track.Changed = file.Size, file.Changed
+		out.Tracks = append(out.Tracks, track)
+	}
+	return out
+}
+
+func readTrack(abs string) (model.Track, error) {
 	// TagLib only says "invalid file" to a name in an old encoding.
 	if !utf8.ValidString(abs) {
 		return model.Track{}, fmt.Errorf("the name of %q is not UTF-8, rename it", abs)
 	}
-	info, err := entry.Info()
+	tags, err := taglib.ReadTags(abs)
 	if err != nil {
-		return model.Track{}, err
-	}
-	tags, err := Tags(abs)
-	if err != nil {
-		return model.Track{}, err
+		return model.Track{}, fmt.Errorf("read tags: %w", err)
 	}
 	props, err := taglib.ReadProperties(abs)
 	if err != nil {
-		return model.Track{}, fmt.Errorf("read length of %s: %w", abs, err)
+		return model.Track{Tags: tags}, fmt.Errorf("read length: %w", err)
 	}
-	return model.Track{Size: info.Size(), Length: props.Length, Tags: tags}, nil
+
+	codec := props.Format
+	if props.InnerCodec != "" {
+		codec = props.InnerCodec
+	}
+	return model.Track{
+		Length: props.Length,
+		Audio: model.Audio{
+			Codec:      strings.ToLower(codec),
+			Bitrate:    int(props.BitRate),
+			SampleRate: int(props.SampleRate),
+			BitDepth:   int(props.BitDepth),
+		},
+		Pictures: len(props.Images),
+		Tags:     tags,
+	}, nil
+}
+
+func describe(name string, entry fs.DirEntry) (model.File, error) {
+	info, err := entry.Info()
+	if err != nil {
+		return model.File{}, err
+	}
+	return model.File{Name: name, Size: info.Size(), Changed: info.ModTime()}, nil
+}
+
+func isTemp(entry fs.DirEntry) bool { return strings.HasPrefix(entry.Name(), TempPrefix) }
+
+func hasAudio(list []model.File) bool {
+	for _, file := range list {
+		if isAudio(file.Name) {
+			return true
+		}
+	}
+	return false
 }

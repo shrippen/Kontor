@@ -31,14 +31,14 @@ var fields = map[string]func(model.Tags) string{
 	"disc":          number(model.TagDisc),
 	"disctitle":     tag(model.TagDiscSubtitle),
 	"disctotal":     number("DISCTOTAL"),
-	"genre":         tag("GENRE"),
-	"label":         tag("LABEL"),
+	"genre":         tag(model.TagGenre),
+	"label":         tag(model.TagLabel),
 	"mb_albumid":    tag(model.TagReleaseID),
 	"media":         tag("MEDIA"),
 	"original_year": year(model.TagOriginalDate),
 	"title":         tag(model.TagTitle),
 	"track":         number(model.TagTrack),
-	"tracktotal":    number("TRACKTOTAL"),
+	"tracktotal":    number(model.TagTrackTotal),
 	"year":          year(model.TagDate),
 }
 

@@ -2,31 +2,196 @@ package repos
 
 import (
 	"database/sql"
+	"encoding/json"
+	"time"
 
+	"kontor/internal/db"
 	"kontor/internal/model"
 )
 
-// Albums reads the catalogue.
+// Albums is the catalogue: what the last scan found.
 type Albums struct{ db *sql.DB }
 
 // NewAlbums returns the store on d.
 func NewAlbums(d *sql.DB) *Albums { return &Albums{db: d} }
 
+const albumCols = `folder, artist, title, comment, year, original_year, type, label, country, genre,
+	release_id, codec, cover, length_ms, tracks, expected, lyrics, problems`
+
 // Get returns the album in a folder; sql.ErrNoRows if there is none.
 func (r *Albums) Get(folder string) (model.Album, error) {
-	album := model.Album{Folder: folder}
-	err := r.db.QueryRow("SELECT artist, title, year, type, release_id, tracks FROM albums WHERE folder = ?", folder).
-		Scan(&album.Artist, &album.Title, &album.Year, &album.Type, &album.ReleaseID, &album.Tracks)
-	return album, err
+	return scanAlbum(r.db.QueryRow("SELECT "+albumCols+" FROM albums WHERE folder = ?", folder))
 }
 
-func putAlbum(tx *sql.Tx, folder string, album *model.Album) error {
-	if album == nil {
-		_, err := tx.Exec("DELETE FROM albums WHERE folder = ?", folder)
+// All returns every album, by artist, year and title.
+func (r *Albums) All() ([]model.Album, error) {
+	rows, err := r.db.Query("SELECT " + albumCols + " FROM albums ORDER BY artist, year, title, folder")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []model.Album
+	for rows.Next() {
+		album, err := scanAlbum(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, album)
+	}
+	return out, rows.Err()
+}
+
+// Broken returns the folders with files that could not be read.
+func (r *Albums) Broken() ([]string, error) {
+	rows, err := r.db.Query("SELECT folder FROM albums WHERE problems > 0")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []string
+	for rows.Next() {
+		var folder string
+		if err := rows.Scan(&folder); err != nil {
+			return nil, err
+		}
+		out = append(out, folder)
+	}
+	return out, rows.Err()
+}
+
+// Files returns what the last scan saw, per folder.
+func (r *Albums) Files() (map[string][]model.File, error) {
+	rows, err := r.db.Query("SELECT folder, name, size, changed FROM files ORDER BY folder, name")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string][]model.File{}
+	for rows.Next() {
+		var folder string
+		var file model.File
+		var changed int64
+		if err := rows.Scan(&folder, &file.Name, &file.Size, &changed); err != nil {
+			return nil, err
+		}
+		file.Changed = time.Unix(0, changed)
+		out[folder] = append(out[folder], file)
+	}
+	return out, rows.Err()
+}
+
+// Put replaces these albums in one transaction.
+func (r *Albums) Put(entries []model.Entry) error {
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		for _, entry := range entries {
+			if err := putAlbum(tx, entry); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// Drop removes the albums of folders that are gone. What only Kontor knows
+// about them stays: the folder may come back.
+func (r *Albums) Drop(folders []string) error {
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		for _, folder := range folders {
+			if err := dropAlbum(tx, folder); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// Note stores what only Kontor knows, replacing what it knew before.
+func (r *Albums) Note(notes []model.Note) error {
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		for _, note := range notes {
+			if _, err := tx.Exec("INSERT OR REPLACE INTO album_notes (folder, added, source) VALUES (?, ?, ?)",
+				note.Folder, note.Added.Unix(), note.Source); err != nil {
+				return err
+			}
+			for _, name := range note.Instrumental {
+				if _, err := tx.Exec("INSERT OR REPLACE INTO track_notes (folder, name, instrumental) VALUES (?, ?, 1)",
+					note.Folder, name); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func dropAlbum(tx *sql.Tx, folder string) error {
+	_, err := tx.Exec("DELETE FROM albums WHERE folder = ?", folder)
+	return err
+}
+
+func putAlbum(tx *sql.Tx, entry model.Entry) error {
+	a := entry.Album
+	if err := dropAlbum(tx, a.Folder); err != nil {
 		return err
 	}
-	_, err := tx.Exec(`INSERT OR REPLACE INTO albums (folder, artist, title, year, type, release_id, tracks)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		folder, album.Artist, album.Title, album.Year, album.Type, album.ReleaseID, album.Tracks)
+	if _, err := tx.Exec("INSERT INTO albums ("+albumCols+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		a.Folder, a.Artist, a.Title, a.Comment, a.Year, a.OriginalYear, a.Type, a.Label, a.Country, a.Genre,
+		a.ReleaseID, a.Codec, a.Cover, a.Length.Milliseconds(), a.Tracks, a.Expected, a.Lyrics, a.Problems); err != nil {
+		return err
+	}
+
+	for _, file := range entry.Others {
+		if err := putFile(tx, a.Folder, file); err != nil {
+			return err
+		}
+	}
+	for _, track := range entry.Tracks {
+		if err := putTrack(tx, a.Folder, track); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func putFile(tx *sql.Tx, folder string, file model.File) error {
+	_, err := tx.Exec("INSERT INTO files (folder, name, size, changed) VALUES (?, ?, ?, ?)",
+		folder, file.Name, file.Size, file.Changed.UnixNano())
 	return err
+}
+
+func putTrack(tx *sql.Tx, folder string, t model.TrackRow) error {
+	if err := putFile(tx, folder, model.File{Name: t.Name, Size: t.Size, Changed: t.Changed}); err != nil {
+		return err
+	}
+
+	res, err := tx.Exec(`INSERT INTO tracks (folder, name, disc, track, title, artist, length_ms, codec, bitrate,
+		sample_rate, bit_depth, pictures, lyrics, problem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		folder, t.Name, t.Disc, t.Number, t.Title, t.Artist, t.Length.Milliseconds(),
+		t.Audio.Codec, t.Audio.Bitrate, t.Audio.SampleRate, t.Audio.BitDepth, t.Pictures, t.Lyrics, t.Problem)
+	if err != nil {
+		return err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return err
+	}
+
+	tags, err := json.Marshal(t.Tags)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec("INSERT INTO track_tags (track_id, tags) VALUES (?, ?)", id, string(tags))
+	return err
+}
+
+func scanAlbum(row scanner) (model.Album, error) {
+	var a model.Album
+	var length int64
+	err := row.Scan(&a.Folder, &a.Artist, &a.Title, &a.Comment, &a.Year, &a.OriginalYear, &a.Type, &a.Label, &a.Country, &a.Genre,
+		&a.ReleaseID, &a.Codec, &a.Cover, &length, &a.Tracks, &a.Expected, &a.Lyrics, &a.Problems)
+	a.Length = time.Duration(length) * time.Millisecond
+	return a, err
 }

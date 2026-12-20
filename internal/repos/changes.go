@@ -167,8 +167,8 @@ func (r *Changes) SetLibrary(mark string) error {
 }
 
 // Finish marks a change applied and brings the catalogue up to date, in one
-// transaction. Without an album the folder is gone.
-func (r *Changes) Finish(change model.Change, album *model.Album) error {
+// transaction. Without an entry the folder is gone.
+func (r *Changes) Finish(change model.Change, entry *model.Entry) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		if _, err := tx.Exec("UPDATE changes SET state = ?, note = '' WHERE id = ?", model.StateApplied, change.ID); err != nil {
 			return err
@@ -178,7 +178,10 @@ func (r *Changes) Finish(change model.Change, album *model.Album) error {
 				return err
 			}
 		}
-		return putAlbum(tx, change.Folder, album)
+		if entry == nil {
+			return dropAlbum(tx, change.Folder)
+		}
+		return putAlbum(tx, *entry)
 	})
 }
 

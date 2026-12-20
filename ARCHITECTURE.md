@@ -26,11 +26,11 @@ All under `internal/` unless the path starts elsewhere.
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags) and the lists of people that ID3 keeps apart. |
 | `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. |
-| `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, Discogs, Navidrome, Apprise; local programs (ffmpeg, keyfinder); `plugin` (start a plugin, speak JSON lines, stop it). |
+| `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, Discogs, Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder); `plugin` (start a plugin, speak JSON lines, stop it). |
 | `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
 | `paths/` | Pure: the rules of `kontor.yaml` + tags + the names already taken = path. No rule is built in. |
 | `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove). |
-| `checks/` | Pure: an album's state = findings (incomplete, no cover, foreign files ...). |
+| `checks/` | Pure: an album's files = its entry in the catalogue and its findings (incomplete, no cover, foreign files ...). |
 | `lrc/` | Pure: read, shift and write lyric lines with times. |
 | `wrkit/` | Pure: what Kontor borrows from wrtag's calculations, in Kontor's own types (tags a release would write, similarity), and reading values from tags (a year, a track number). |
 | `model/`, `settings/`, `i18n/`, `crypto/` | Types and names every block may use; `kontor.yaml`; texts; encryption of secrets. |
@@ -125,8 +125,9 @@ edit, cover, lyrics, moving folders, undo):
 - Phase 0 built only the first blocks. Missing: `jobs` (until then `services/change` runs
   one change at a time under a lock of its own; the limit of one request per second to
   MusicBrainz holds per process), the topics under `services/` except
-  `inbox`, `match` (until then files and tracks are assigned by order; count, lengths,
-  numbers and titles must not speak against it), `checks`, `lrc`, `i18n`, `crypto`, `plugins/`, and the steps tags, picture
+  `inbox` and `library`, `match` (until then files and tracks are assigned by order; count, lengths,
+  numbers and titles must not speak against it), the findings in
+  `checks`, `lrc`, `i18n`, `crypto`, `plugins/`, and the steps tags, picture
   and side file.
 - `paths` cannot yet tell two albums with the same folder name apart (beets' `%aunique`);
   `services/change` refuses the second one.

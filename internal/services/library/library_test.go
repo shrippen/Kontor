@@ -1,0 +1,220 @@
+package library_test
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"kontor/internal/db"
+	"kontor/internal/files"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+type world struct {
+	folders files.Folders
+	db      *sql.DB
+	albums  *repos.Albums
+	library *library.Service
+}
+
+func newWorld(t *testing.T) world {
+	t.Helper()
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders, albums := testkit.Folders(t), repos.NewAlbums(d)
+	return world{folders: folders, db: d, albums: albums, library: library.New(albums, folders)}
+}
+
+func (w world) path(rel string) string { return filepath.Join(w.folders[model.RootLibrary], rel) }
+
+func (w world) audio(t *testing.T, rel string, tags model.Tags) {
+	t.Helper()
+	testkit.Audio(t, w.path(rel), tags)
+}
+
+func (w world) scan(t *testing.T, want library.Result) {
+	t.Helper()
+	before := testkit.Tree(t, w.folders[model.RootLibrary])
+	got, err := w.library.Scan(context.Background())
+	if err != nil || got != want {
+		t.Errorf("got %+v %v, want %+v", got, err, want)
+	}
+	if !maps.Equal(before, testkit.Tree(t, w.folders[model.RootLibrary])) {
+		t.Error("the scan changed the library")
+	}
+}
+
+func (w world) count(t *testing.T, table string) (n int) {
+	t.Helper()
+	if err := w.db.QueryRow("SELECT count(*) FROM " + table).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestScanFollowsTheFiles(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}, "ALBUMARTIST": {"A"}})
+	w.audio(t, "A/One/2.flac", model.Tags{"ALBUM": {"One"}})
+	w.audio(t, "B/Two/1.mp3", model.Tags{"ALBUM": {"Two"}})
+	w.audio(t, ".trash/Old/1.mp3", model.Tags{"ALBUM": {"Old"}})
+	if err := os.WriteFile(w.path("A/artist.jpg"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+	w.scan(t, library.Result{Albums: 2})
+
+	// A new cover, a changed tag (FLAC keeps its size), a folder gone.
+	if err := os.WriteFile(w.path("A/One/cover.jpg"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 2, Read: 1})
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"Uno"}, "ALBUMARTIST": {"A"}})
+	if err := os.RemoveAll(w.path("B")); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 1, Read: 1, Gone: 1})
+
+	album, err := w.albums.Get("A/One")
+	if err != nil || album.Title != "Uno" || album.Tracks != 2 || album.Cover != model.CoverFile {
+		t.Errorf("%+v %v", album, err)
+	}
+	if files, tracks, tags := w.count(t, "files"), w.count(t, "tracks"), w.count(t, "track_tags"); files != 3 || tracks != 2 || tags != 2 {
+		t.Errorf("left over: %d files, %d tracks, %d tags", files, tracks, tags)
+	}
+}
+
+// One broken file must neither stop the scan nor vanish from it.
+func TestScanKeepsBrokenFiles(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}})
+	if err := os.WriteFile(w.path("A/One/2.flac"), []byte("not music"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if album, err := w.albums.Get("A/One"); err != nil || album.Tracks != 2 || album.Problems != 1 || album.Title != "One" {
+		t.Errorf("%+v %v", album, err)
+	}
+}
+
+// The network was away for a moment: the next scan must look again, although
+// size and date of the file are the same.
+func TestScanTriesAgain(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}})
+	if err := os.Chmod(w.path("A/One/1.flac"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.library.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(w.path("A/One/1.flac"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if album, err := w.albums.Get("A/One"); err != nil || album.Problems != 0 || album.Title != "One" {
+		t.Errorf("%+v %v", album, err)
+	}
+}
+
+func TestScanStops(t *testing.T) {
+	w := newWorld(t)
+	for i := range 30 {
+		w.audio(t, fmt.Sprintf("A/%d/1.opus", i), model.Tags{"ALBUM": {"x"}})
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := w.library.Scan(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("got %v", err)
+	}
+	w.scan(t, library.Result{Albums: 30, Read: 30})
+}
+
+// An empty library is a disk that is not there, not a collection sold.
+func TestScanRefusesEmptyLibrary(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if err := os.RemoveAll(w.path("A")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.library.Scan(context.Background()); !errors.Is(err, library.ErrEmpty) {
+		t.Errorf("got %v", err)
+	}
+	if w.count(t, "albums") != 1 {
+		t.Error("the catalogue is gone")
+	}
+}
+
+func beetsFile(t *testing.T) string {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "library.db")
+	d, err := sql.Open("sqlite3", "file:"+file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	_, err = d.Exec(`
+CREATE TABLE albums (id INTEGER PRIMARY KEY, added REAL, albumartist TEXT, album TEXT, year INTEGER, mb_albumid TEXT);
+CREATE TABLE items (id INTEGER PRIMARY KEY, path BLOB, album_id INTEGER);
+CREATE TABLE album_attributes (entity_id INTEGER, key TEXT, value TEXT);
+CREATE TABLE item_attributes (entity_id INTEGER, key TEXT, value TEXT);
+INSERT INTO albums VALUES (1, 1771065473.07, 'A', 'One', 2001, 'ID-1'), (2, 1771065999, 'C', 'Three', 2003, NULL), (3, 1771065999, 'D', 'Four', 2004, NULL), (4, 1771065999, '', 'Two', 0, NULL);
+INSERT INTO items VALUES (1, cast('A/One/1.flac' AS BLOB), 1), (2, cast('A/One/2.flac' AS BLOB), 1), (3, cast('C/Three/1.mp3' AS BLOB), 2), (4, cast('/inbox/auto/1/1.mp3' AS BLOB), 3), (5, cast('b/TWO/1.mp3' AS BLOB), 4);
+INSERT INTO album_attributes VALUES (2, 'data_source', 'Discogs');
+INSERT INTO item_attributes VALUES (1, 'data_source', 'MusicBrainz'), (2, 'lyrics_instrumental', '1'), (3, 'lyrics_instrumental', '0');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+func TestFromBeets(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}, "ALBUMARTIST": {"A"}, "DATE": {"2002"}, "MUSICBRAINZ_ALBUMID": {"id-1"}})
+	w.audio(t, "B/Two/1.mp3", model.Tags{"ALBUM": {"Two"}})
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+
+	file := beetsFile(t)
+	got, err := w.library.FromBeets(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []library.Difference{
+		{Folder: "A/One", What: "tracks", Beets: "2", Kontor: "1"},
+		{Folder: "A/One", What: "year", Beets: "2001", Kontor: "2002"},
+		{Folder: "C/Three", What: "only in beets"},
+		{Folder: "/inbox/auto/1", What: "outside the library"},
+		{Folder: "B/Two", What: "folder", Beets: "b/TWO", Kontor: "B/Two"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %+v", got)
+	}
+
+	var added int64
+	var source, instrumental string
+	if err := w.db.QueryRow(`SELECT added, source, (SELECT group_concat(folder || '/' || name) FROM track_notes)
+		FROM album_notes WHERE folder = 'A/One'`).Scan(&added, &source, &instrumental); err != nil {
+		t.Fatal(err)
+	}
+	if added != 1771065473 || source != "MusicBrainz" || instrumental != "A/One/2.flac" {
+		t.Errorf("%d %s %s", added, source, instrumental)
+	}
+	// Twice is as good as once.
+	if _, err := w.library.FromBeets(file); err != nil || w.count(t, "album_notes") != 3 {
+		t.Errorf("second run: %v", err)
+	}
+}
