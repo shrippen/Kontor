@@ -596,7 +596,7 @@ func (b *blockedWriter) Status(step model.Step) (apply.Status, error) {
 func TestFirstLibrary(t *testing.T) {
 	w := newWorld(t)
 	planned := w.planned(t, ".flac")
-	mark := filepath.Join(w.folders[model.RootLibrary], apply.MarkName)
+	mark := filepath.Join(w.folders[model.RootLibrary], scan.MarkName)
 	forget := func() {
 		t.Helper()
 		if _, err := w.db.Exec("DELETE FROM meta"); err != nil {
@@ -667,7 +667,7 @@ func TestStuckComesFirst(t *testing.T) {
 // Adopt must not take an empty mount point for the known library.
 func TestAdoptRefusesEmptyMount(t *testing.T) {
 	w := newWorld(t)
-	if err := os.Remove(filepath.Join(w.folders[model.RootLibrary], apply.MarkName)); err != nil {
+	if err := os.Remove(filepath.Join(w.folders[model.RootLibrary], scan.MarkName)); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.good().Adopt(); !errors.Is(err, change.ErrLibrary) {

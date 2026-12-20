@@ -75,7 +75,7 @@ func Tree(t *testing.T, dir string) map[string]string {
 		if err != nil {
 			return err
 		}
-		if entry.Name() == apply.MarkName {
+		if entry.Name() == scan.MarkName {
 			return nil
 		}
 		if entry.IsDir() {
