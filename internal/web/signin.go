@@ -27,12 +27,7 @@ func (s *server) guard(next http.Handler) http.Handler {
 			}
 		}
 
-		cookie, _ := r.Cookie(cookieName)
-		token := ""
-		if cookie != nil {
-			token = cookie.Value
-		}
-		ok, err := s.auth.SignedIn(token)
+		ok, err := s.signedIn(r)
 		if err != nil {
 			s.fail(w, err)
 			return
@@ -54,7 +49,28 @@ type signInData struct {
 	NoPassword bool
 }
 
+// signedIn tells whether the request carries a valid sign-in.
+func (s *server) signedIn(r *http.Request) (bool, error) {
+	cookie, _ := r.Cookie(cookieName)
+	if cookie == nil {
+		return s.auth.SignedIn("")
+	}
+	return s.auth.SignedIn(cookie.Value)
+}
+
+// signInPage sends who is signed in already to the shelf, as the page
+// would offer them nothing.
 func (s *server) signInPage(w http.ResponseWriter, r *http.Request) {
+	in, err := s.signedIn(r)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if in {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+
 	has, err := s.auth.HasPassword()
 	if err != nil {
 		s.fail(w, err)
