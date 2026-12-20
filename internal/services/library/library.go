@@ -126,11 +126,18 @@ func (s *Service) again() (map[string]bool, error) {
 // keeps those that differ for the maintenance page. All albums each time,
 // as the rules may have changed since the last scan.
 func (s *Service) want() error {
-	wanted := map[string]model.Wanted{}
-	taken := map[string]bool{} // folders albums are in
-	wishes := map[string]int{} // how many albums want a folder
-	err := s.albums.FirstTracks(func(folder, name string, tags model.Tags) error {
+	folders, err := s.albums.Folders()
+	if err != nil {
+		return err
+	}
+	taken := map[string]bool{} // folders albums are in, read or not
+	for _, folder := range folders {
 		taken[folder] = true
+	}
+
+	wanted := map[string]model.Wanted{}
+	wishes := map[string]int{} // how many albums want a folder
+	err = s.albums.FirstTracks(func(folder, name string, tags model.Tags) error {
 		track, err := s.rules.Track(tags, path.Ext(name))
 		if errors.Is(err, paths.ErrTags) {
 			wanted[folder] = model.Wanted{NoPath: true}

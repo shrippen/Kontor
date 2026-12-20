@@ -42,6 +42,11 @@ func (r *Albums) All() ([]model.Album, error) {
 	return out, rows.Err()
 }
 
+// Folders returns the folder of every album.
+func (r *Albums) Folders() ([]string, error) {
+	return r.folders("SELECT folder FROM albums")
+}
+
 // Broken returns the folders with files that could not be read.
 func (r *Albums) Broken() ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE problems > 0")

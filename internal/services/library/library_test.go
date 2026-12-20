@@ -476,3 +476,32 @@ func TestHintsClashAndNoPath(t *testing.T) {
 		t.Errorf("hints %v, want %v", got, want)
 	}
 }
+
+// Tags that make a nameless folder ("..") are no reason to fail the scan,
+// and a folder whose album cannot be read is still taken.
+func TestHintsNamelessAndUnreadable(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "Odd/1.flac", model.Tags{"ALBUMARTIST": {".."}, "ALBUM": {"One"}, "DATE": {"2001"}, "TITLE": {"Song"}})
+	w.audio(t, "Ann/One/1.flac", model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"One"}, "DATE": {"2001"}, "TITLE": {"Song"}})
+	if err := os.MkdirAll(w.path("Ann/[2001] One"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(w.path("Ann/[2001] One/1.flac"), []byte("not flac"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 3, Read: 3})
+
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.HintKind{}
+	for _, h := range hints {
+		if h.Kind == model.HintCase || h.Kind == model.HintFolder || h.Kind == model.HintNoPath {
+			got[h.Card.Folder] = h.Kind
+		}
+	}
+	if want := map[string]model.HintKind{"Odd": model.HintNoPath}; !maps.Equal(got, want) {
+		t.Errorf("hints %v, want %v", got, want)
+	}
+}

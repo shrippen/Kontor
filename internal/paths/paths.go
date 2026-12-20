@@ -156,7 +156,7 @@ func (r *Rules) build(rule rule, have values, ext string) (string, error) {
 
 		name := r.clean(part.text(have), extension)
 		if name == extension || name == "." || name == ".." {
-			return "", fmt.Errorf("%w: gives a folder or file without a name", ErrRule)
+			return "", fmt.Errorf("%w: they give a folder or file without a name", ErrTags)
 		}
 		names[i] = name
 	}
