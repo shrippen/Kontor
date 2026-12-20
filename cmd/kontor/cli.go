@@ -40,7 +40,9 @@ const usage = `usage:
   kontor apply <change>              carry out a planned change
   kontor undo <change>               take an applied change back
   kontor retry <change>              go on taking back a stuck change
-  kontor changes                     list the latest changes`
+  kontor changes                     list the latest changes
+  kontor adopt                       this is the library: once for an empty one,
+                                     or if its file .kontor-library is gone`
 
 var errUsage = errors.New(usage)
 
@@ -116,17 +118,35 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer a.db.Close()
 
-	switch command := args[0]; {
-	case command == "serve" && len(args) == 1:
+	return a.do(ctx, out, args[0], args[1:])
+}
+
+// do runs a command that needs the database.
+func (a *app) do(ctx context.Context, out io.Writer, command string, args []string) error {
+	switch len(args) {
+	case 0:
+		return a.plain(ctx, out, command)
+	case 1:
+		if command == "preview" {
+			return a.preview(ctx, out, args[0], "")
+		}
+		return a.onChange(out, command, args[0])
+	}
+	if command == "preview" && len(args) == 2 {
+		return a.preview(ctx, out, args[0], args[1])
+	}
+	return errUsage
+}
+
+// plain handles the commands without arguments.
+func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
+	switch command {
+	case "serve":
 		return a.serve(ctx)
-	case command == "changes" && len(args) == 1:
+	case "changes":
 		return a.list(out)
-	case command == "preview" && len(args) == 2:
-		return a.preview(ctx, out, args[1], "")
-	case command == "preview" && len(args) == 3:
-		return a.preview(ctx, out, args[1], args[2])
-	case len(args) == 2:
-		return a.onChange(out, command, args[1])
+	case "adopt":
+		return a.changes.Adopt()
 	}
 	return errUsage
 }

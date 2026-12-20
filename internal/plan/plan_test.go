@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/settings"
@@ -61,13 +62,23 @@ func TestImportRefuses(t *testing.T) {
 	}
 }
 
+// A new database counts from 1 again, the trash is the old one.
+func TestTrashNames(t *testing.T) {
+	step := model.Step{Kind: model.StepCopy, To: model.Place{Root: model.RootLibrary, Rel: "a/1.flac"}}
+	one := ReverseStep(model.Change{ID: 1, Created: time.Unix(1000, 0)}, step)
+	two := ReverseStep(model.Change{ID: 1, Created: time.Unix(2000, 0)}, step)
+	if one.To == two.To || one.To.Root != model.RootTrash {
+		t.Errorf("%s and %s", one.To, two.To)
+	}
+}
+
 // Taking a move back twice gives the move again.
 func TestReverseTwice(t *testing.T) {
 	a, b := model.Place{Root: model.RootLibrary, Rel: "a"}, model.Place{Root: model.RootLibrary, Rel: "b"}
 	step := model.Step{Kind: model.StepMove, From: a, To: b, FromSum: "x", ToSum: "x"}
-	back := ReverseStep(1, step)
+	back := ReverseStep(model.Change{ID: 1}, step)
 	back.ToSum = "x"
-	got := ReverseStep(1, back)
+	got := ReverseStep(model.Change{ID: 1}, back)
 	got.ToSum = "x"
 	if !reflect.DeepEqual(got, step) {
 		t.Errorf("got %+v, want %+v", got, step)

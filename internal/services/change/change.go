@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -36,8 +37,13 @@ var (
 	// ErrLibrary means the folder is not the library these changes belong
 	// to, e.g. the empty mount point of a disk that is not there.
 	ErrLibrary = errors.New("this is not the library Kontor knows; is it mounted?")
-	// ErrUnfinished means an earlier change could not be finished.
-	ErrUnfinished = errors.New("an interrupted change comes first")
+	// ErrUnfinished means an earlier change of the same album is still open.
+	ErrUnfinished = errors.New("an interrupted change of this album comes first")
+	// ErrCatalogue means the change is done, but the album it leaves behind
+	// cannot be read into the catalogue.
+	ErrCatalogue = errors.New("the change is done, but the folder cannot be read")
+	// ErrNewLibrary means it is not clear that the empty folder is meant.
+	ErrNewLibrary = errors.New("the library is empty; if that is right, run \"kontor adopt\" once")
 )
 
 // Writer is what carries out steps (files/apply); tests let it fail.
@@ -104,6 +110,9 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 	if err != nil {
 		return change, err
 	}
+	if err := s.free(change.Folder); err != nil {
+		return change, err
+	}
 	if change.State != model.StateApplied || change.Kind == model.ChangeUndo {
 		return change, fmt.Errorf("undo %s %d (%s): %w", change.Kind, id, change.State, ErrState)
 	}
@@ -151,23 +160,62 @@ func (s *Service) Repair() error {
 	return s.repairLocked()
 }
 
-// begin locks and leaves nothing interrupted behind. A change that ends
-// stuck does not block the others, one that is still open does.
+// begin locks and repairs. What cannot be repaired now blocks only its own
+// album, see free.
 func (s *Service) begin() (unlock func(), err error) {
 	if unlock, err = s.lock(); err != nil {
 		return nil, err
 	}
 
-	repaired := s.repairLocked()
-	left, err := s.changes.Unfinished()
-	if err == nil && len(left) > 0 {
-		err = fmt.Errorf("%w (%d): %w", ErrUnfinished, left[0], repaired)
-	}
-	if err != nil {
-		unlock()
-		return nil, err
+	if err := s.repairLocked(); err != nil {
+		slog.Error("an interrupted change was not finished, see \"kontor changes\"", "err", err)
 	}
 	return unlock, nil
+}
+
+// free makes sure no interrupted change is left for the folder.
+func (s *Service) free(folder string) error {
+	busy, err := s.changes.FolderBusy(folder)
+	if err != nil {
+		return err
+	}
+	if busy != 0 {
+		return fmt.Errorf("%w: change %d", ErrUnfinished, busy)
+	}
+	return nil
+}
+
+// Adopt makes the folder that is there now the known library: the first
+// time if it is empty, or when the mark got lost.
+func (s *Service) Adopt() error {
+	unlock, err := s.writer.Lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	mark, err := s.writer.Mark()
+	if err != nil {
+		return err
+	}
+	if mark != "" {
+		return s.changes.SetLibrary(mark)
+	}
+	if mark, err = s.changes.Library(); err != nil {
+		return err
+	}
+	return s.mark(mark)
+}
+
+// mark writes the mark, a new one if it is "".
+func (s *Service) mark(mark string) error {
+	if mark == "" {
+		mark = rand.Text()
+	}
+	if err := s.writer.SetMark(mark); err != nil {
+		return err
+	}
+	return s.changes.SetLibrary(mark)
 }
 
 // lock waits for other writers and makes sure this is the right library. The
@@ -198,13 +246,18 @@ func (s *Service) identify() error {
 		return ErrLibrary
 	case known != "":
 		return nil
-	case found == "":
-		found = rand.Text()
-		if err := s.writer.SetMark(found); err != nil {
-			return err
-		}
+	case found != "":
+		return s.changes.SetLibrary(found)
 	}
-	return s.changes.SetLibrary(found)
+
+	empty, err := scan.Empty(s.folders, model.RootLibrary)
+	if err != nil {
+		return err
+	}
+	if empty {
+		return ErrNewLibrary
+	}
+	return s.mark("")
 }
 
 func (s *Service) repairLocked() error {
@@ -235,6 +288,9 @@ func (s *Service) applyLocked(id int64) error {
 	}
 	if change.State != model.StatePlanned {
 		return fmt.Errorf("apply change %d (%s): %w", id, change.State, ErrState)
+	}
+	if err := s.free(change.Folder); err != nil {
+		return err
 	}
 	if err := s.check(change); err != nil {
 		return err
@@ -283,11 +339,15 @@ func (s *Service) run(change model.Change) error {
 		}
 	}
 
-	album, err := s.album(change.Folder)
-	if err != nil {
+	// A broken file of someone else must not keep the change open.
+	album, unread := s.album(change.Folder)
+	if err := s.changes.Finish(change, album); err != nil {
 		return err
 	}
-	return s.changes.Finish(change, album)
+	if unread != nil {
+		return fmt.Errorf("%w: %w", ErrCatalogue, unread)
+	}
+	return nil
 }
 
 // advance does a step if needed and notes the hash of what is there now.
@@ -327,8 +387,8 @@ func (s *Service) giveUp(change model.Change, cause error) error {
 func (s *Service) takeBack(change model.Change) error {
 	var blocked, broken []error
 	for _, step := range slices.Backward(change.Steps) {
-		err := s.reverse(change.ID, step)
-		if errors.Is(err, ErrChanged) {
+		err := s.reverse(change, step)
+		if errors.Is(err, ErrChanged) || errors.Is(err, apply.ErrExists) {
 			blocked = append(blocked, err)
 			continue
 		}
@@ -345,7 +405,7 @@ func (s *Service) takeBack(change model.Change) error {
 	return errors.Join(why, s.changes.SetState(change.ID, model.StateStuck, why.Error()))
 }
 
-func (s *Service) reverse(id int64, step model.Step) error {
+func (s *Service) reverse(change model.Change, step model.Step) error {
 	status, err := s.writer.Status(step)
 	if err != nil {
 		return err
@@ -359,7 +419,7 @@ func (s *Service) reverse(id int64, step model.Step) error {
 				return err
 			}
 		}
-		return s.writer.Do(plan.ReverseStep(id, step))
+		return s.writer.Do(plan.ReverseStep(change, step))
 	default:
 		return fmt.Errorf("%w: %s is in the way", ErrChanged, step.To)
 	}

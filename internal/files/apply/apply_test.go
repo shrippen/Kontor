@@ -1,6 +1,7 @@
 package apply_test
 
 import (
+	"encoding/binary"
 	"errors"
 	"maps"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -246,6 +248,14 @@ func TestStatus(t *testing.T) {
 	}
 	expect("other sound", apply.Foreign)
 
+	// Only people may come apart at a comma.
+	step.After = model.Tags{"ALBUM": {"One, Two"}}
+	if err := os.Remove(to); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Audio(t, to, model.Tags{"ALBUM": {"One", "Two"}})
+	expect("comma in an album", apply.Foreign)
+
 	// A move with both ends there has not happened, and must not.
 	move := model.Step{Kind: model.StepMove, From: step.To, To: copyStep().From}
 	if move.FromSum, err = w.Sum(move.To); err != nil {
@@ -253,4 +263,108 @@ func TestStatus(t *testing.T) {
 	}
 	step = move
 	expect("both ends", apply.Foreign)
+}
+
+// credits is an ID3v2.4 tag with one list of roles and people.
+func credits(frame string, list ...string) []byte {
+	text := append([]byte{3}, strings.Join(list, "\x00")...)
+	size := func(n int) []byte { return []byte{0, 0, byte(n >> 7), byte(n & 0x7f)} }
+	body := slices.Concat([]byte(frame), size(len(text)), []byte{0, 0}, text)
+	return slices.Concat([]byte{'I', 'D', '3', 4, 0, 0}, size(len(body)), body)
+}
+
+// withCredits writes a file that has nothing but this tag.
+func withCredits(t *testing.T, path string, tag []byte) {
+	t.Helper()
+	testkit.Audio(t, path, nil)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Ext(path) == ".wav" {
+		if len(tag)%2 == 1 {
+			tag = append(tag, 0)
+		}
+		data = append(data, 'I', 'D', '3', ' ', byte(len(tag)), byte(len(tag)>>8), 0, 0)
+		data = append(data, tag...)
+		binary.LittleEndian.PutUint32(data[4:], uint32(len(data)-8))
+	} else {
+		data = append(tag, data...)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TagLib drops the whole list of people if it does not know one of the
+// roles, and does not say so.
+func TestPeopleStay(t *testing.T) {
+	for _, ext := range []string{".mp3", ".wav"} {
+		for _, c := range []struct {
+			name string
+			tag  []byte
+			want error
+		}{
+			{"known roles", credits("TIPL", "producer", "Bob", "mix", "Al"), nil},
+			{"unknown role", credits("TIPL", "producer", "Bob", "mastering", "Al"), apply.ErrPeople},
+			{"players", credits("TMCL", "guitar", "Bob"), nil},
+		} {
+			folders := testkit.Folders(t)
+			withCredits(t, filepath.Join(folders[model.RootInbox], "x"+ext), c.tag)
+			to := place(model.RootLibrary, "x"+ext)
+			step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: to, After: model.Tags{"TITLE": {"new"}}}
+
+			if err := apply.New(folders, apply.Writable).Do(step); !errors.Is(err, c.want) {
+				t.Errorf("%s %s: %v", ext, c.name, err)
+			}
+			if _, err := os.Stat(filepath.Join(folders[to.Root], to.Rel)); (err == nil) != (c.want == nil) {
+				t.Errorf("%s %s: in the library: %v", ext, c.name, err == nil)
+			}
+		}
+	}
+}
+
+// ID3 keeps several producers as one text with commas.
+func TestSeveralProducers(t *testing.T) {
+	for _, ext := range testkit.Formats {
+		if ext == wma {
+			continue
+		}
+		folders := testkit.Folders(t)
+		testkit.Audio(t, filepath.Join(folders[model.RootInbox], "x"+ext), nil)
+		step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: place(model.RootLibrary, "x"+ext),
+			After: model.Tags{"PRODUCER": {"Bob, Al"}, "ENGINEER": {"Cy", "Di"}}}
+		w := apply.New(folders, apply.Writable)
+		if err := w.Do(step); err != nil {
+			t.Errorf("%s: %v", ext, err)
+			continue
+		}
+		if status, err := w.Status(step); status != apply.After || err != nil {
+			t.Errorf("%s: %s %v", ext, status, err)
+		}
+	}
+}
+
+// The artist's folder is a link the owner made: it stays.
+func TestLinksStay(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "a", ".flac", 1)
+	library := folders[model.RootLibrary]
+	if err := errors.Join(os.Mkdir(filepath.Join(library, "Real"), 0o755), os.Symlink("Real", filepath.Join(library, "X"))); err != nil {
+		t.Fatal(err)
+	}
+
+	w, step := apply.New(folders, apply.Writable), copyStep()
+	if err := w.Do(step); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Do(model.Step{Kind: model.StepMove, From: step.To, To: place(model.RootTrash, "1.flac")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(library, "X")); err != nil {
+		t.Error("the link is gone")
+	}
+	if _, err := os.Stat(filepath.Join(library, "Real", "Y")); err == nil {
+		t.Error("the empty album folder stays")
+	}
 }

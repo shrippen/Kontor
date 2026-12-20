@@ -83,9 +83,9 @@ edit, cover, lyrics, moving folders, undo):
 - A topic says what it wants as a "state wanted"; only `plan` turns that into steps.
 - Undo is a change like any other: the reverse steps, checked against the files as
   they are now. If a file is no longer exactly what the change wrote, it is refused.
-- Unfinished changes are repaired before anything else may write. A change that failed only
-  goes back, also after a crash. The library carries a mark, so an empty mount point is not
-  taken for it.
+- Unfinished changes are repaired before anything else may write; one that cannot be repaired
+  now blocks its own album only. A change that failed only goes back, also after a crash. The
+  library carries a mark, so an empty mount point is not taken for it.
 - Only `jobs` starts background work. A run locks every folder it will touch; two runs
   never hold the same folder. The list of runs is in `cmd/kontor/jobs.go`.
 - The pure blocks do no I/O and take the time as input. Folder names need to know which
@@ -125,8 +125,8 @@ edit, cover, lyrics, moving folders, undo):
 - Phase 0 built only the first blocks. Missing: `jobs` (until then `services/change` runs
   one change at a time under a lock of its own; the limit of one request per second to
   MusicBrainz holds per process), the topics under `services/` except
-  `inbox`, `match` (until then files and tracks are assigned by order; their count must be
-  equal and their lengths must fit), `checks`, `lrc`, `i18n`, `crypto`, `plugins/`, and the steps tags, picture
+  `inbox`, `match` (until then files and tracks are assigned by order; count, lengths,
+  numbers and titles must not speak against it), `checks`, `lrc`, `i18n`, `crypto`, `plugins/`, and the steps tags, picture
   and side file.
 - `paths` cannot yet tell two albums with the same folder name apart (beets' `%aunique`);
   `services/change` refuses the second one.

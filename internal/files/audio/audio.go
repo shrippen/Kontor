@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -80,7 +81,7 @@ func (s source) at(pos int64, n int) ([]byte, error) {
 
 // add hashes the bytes from start to end, which must exist.
 func (s source) add(out hash.Hash, start, end int64) error {
-	if start >= end || end > s.size {
+	if start < 0 || start >= end || end > s.size {
 		return errBroken
 	}
 	_, err := io.Copy(out, io.NewSectionReader(s.file, start, end-start))
@@ -223,21 +224,32 @@ func (s source) mp4(out hash.Hash) error {
 	return nil
 }
 
-// chunks: RIFF and AIFF, chunks of name and size, padded to even sizes.
+// chunks hashes the chunk of that name.
 func (s source) chunks(out hash.Hash, order binary.ByteOrder, sound string) error {
+	start, length, err := s.chunk(order, sound)
+	if err != nil {
+		return err
+	}
+	return s.add(out, start, start+length)
+}
+
+// chunk finds the first chunk of one of the names in a RIFF or AIFF file:
+// name and size, then the data, padded to an even size. Without one, start
+// is -1.
+func (s source) chunk(order binary.ByteOrder, names ...string) (start, length int64, err error) {
 	const fileHead, chunkHead = 12, 8
 	for pos := int64(fileHead); pos+chunkHead <= s.size; {
 		head, err := s.at(pos, chunkHead)
 		if err != nil {
-			return err
+			return 0, 0, err
 		}
 		length := int64(order.Uint32(head[4:]))
-		if string(head[:4]) == sound {
-			return s.add(out, pos+chunkHead, pos+chunkHead+length)
+		if slices.Contains(names, string(head[:4])) {
+			return pos + chunkHead, length, nil
 		}
 		pos += chunkHead + length + length%2
 	}
-	return errBroken
+	return -1, 0, nil
 }
 
 // asfData starts the object with the sound in a WMA file.

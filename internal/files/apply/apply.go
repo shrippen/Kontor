@@ -15,7 +15,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 
 	"go.senan.xyz/taglib"
 	"golang.org/x/sys/unix"
@@ -42,6 +41,7 @@ var (
 	ErrExists   = errors.New("target exists")
 	ErrVerify   = errors.New("tags read back differ from the tags written")
 	ErrSound    = errors.New("writing the tags damaged the sound (disk full?)")
+	ErrPeople   = errors.New("a role in the list of people would be lost")
 	ErrFolder   = errors.New("music folder is not there")
 )
 
@@ -188,12 +188,11 @@ func (w *Writer) arrived(step model.Step, from, to string) (bool, error) {
 		return hasSum(to, step.FromSum)
 	}
 
-	fits, err := holds(to, step.After)
-	if !fits || err != nil {
-		// What cannot be read is not ours.
+	// What cannot be read is not ours.
+	if differs, err := differing(to, step.After); differs != "" || err != nil {
 		return false, nil
 	}
-	fits, err = sameSound(from, to)
+	fits, err := sameSound(from, to)
 	return fits && err == nil, nil
 }
 
@@ -265,21 +264,77 @@ func sameSound(a, b string) (bool, error) {
 	return err == nil && soundA == soundB, err
 }
 
-// holds tells whether the file has exactly these values for these tags.
-func holds(path string, tags model.Tags) (bool, error) {
+// differing names a tag that has other values in the file, or "".
+func differing(path string, tags model.Tags) (string, error) {
 	if len(tags) == 0 {
-		return true, nil
+		return "", nil
 	}
 	now, err := scan.Tags(path)
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	for name, values := range tags {
-		if !slices.Equal(now[name], values) {
-			return false, nil
+		if !sameValues(name, now[name], values) {
+			return name, nil
 		}
 	}
-	return true, nil
+	return "", nil
+}
+
+// peopleTags maps the roles TagLib knows in ID3's lists of people to their
+// tags. Any other role of TMCL is "PERFORMER:" and the role.
+var peopleTags = map[string]string{
+	"arranger": "ARRANGER",
+	"dj-mix":   "DJMIXER",
+	"engineer": "ENGINEER",
+	"mix":      "MIXER",
+	"producer": "PRODUCER",
+}
+
+const performer = "PERFORMER:"
+
+// sameValues compares two tags. ID3 writes several people as one text,
+// "Bob, Al", and TagLib takes that apart again: the same people.
+func sameValues(name string, a, b []string) bool {
+	if slices.Equal(a, b) {
+		return true
+	}
+	isPeople := strings.HasPrefix(name, performer)
+	for _, tag := range peopleTags {
+		isPeople = isPeople || tag == name
+	}
+	return isPeople && slices.Equal(people(a), people(b))
+}
+
+func people(values []string) (out []string) {
+	for person := range strings.SplitSeq(strings.Join(values, ","), ",") {
+		out = append(out, strings.TrimSpace(person))
+	}
+	return out
+}
+
+// checkPeople makes sure no role is lost that the change does not remove.
+func checkPeople(from, half string, tags model.Tags) error {
+	before, err := audio.Roles(from)
+	if err != nil {
+		return err
+	}
+	after, err := audio.Roles(half)
+	if err != nil {
+		return err
+	}
+	for _, role := range before {
+		tag, known := peopleTags[role]
+		if !known {
+			tag = performer + strings.ToUpper(role)
+		}
+		values, changes := tags[tag]
+		if removed := changes && len(values) == 0; removed || slices.Contains(after, role) {
+			continue
+		}
+		return fmt.Errorf("%w: %q", ErrPeople, role)
+	}
+	return nil
 }
 
 func copyTagged(from, to string, tags model.Tags) error {
@@ -306,19 +361,22 @@ func prepare(from, half string, tags model.Tags) error {
 	if err := taglib.WriteTags(half, tags, 0); err != nil {
 		return err
 	}
-	fits, err := holds(half, tags)
+	differs, err := differing(half, tags)
 	if err != nil {
 		return err
 	}
-	if !fits {
-		return ErrVerify
+	if differs != "" {
+		return fmt.Errorf("%w: %s", ErrVerify, differs)
+	}
+	if err := checkPeople(from, half, tags); err != nil {
+		return err
 	}
 	if err := syncFile(half); err != nil {
 		return err
 	}
 
 	// TagLib says nothing when the disk is full.
-	fits, err = sameSound(from, half)
+	fits, err := sameSound(from, half)
 	if err != nil {
 		return err
 	}
@@ -360,11 +418,12 @@ func (w *Writer) move(root model.Root, from, to string) error {
 	return w.prune(root, filepath.Dir(from))
 }
 
-// prune removes the folders that became empty, up to the root.
+// prune removes the folders that became empty, up to the root. A link to a
+// folder stays.
 func (w *Writer) prune(root model.Root, dir string) error {
 	for dir != w.folders[root] {
-		err := os.Remove(dir)
-		if errors.Is(err, syscall.ENOTEMPTY) || errors.Is(err, syscall.EEXIST) {
+		err := unix.Rmdir(dir)
+		if errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, unix.EEXIST) || errors.Is(err, unix.ENOTDIR) {
 			return nil
 		}
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {

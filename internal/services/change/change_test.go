@@ -36,7 +36,11 @@ func newWorld(t *testing.T) world {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
-	return world{folders: testkit.Folders(t), db: d}
+	w := world{folders: testkit.Folders(t), db: d}
+	if err := w.good().Adopt(); err != nil {
+		t.Fatal(err)
+	}
+	return w
 }
 
 func (w world) service(writer change.Writer) *change.Service {
@@ -48,8 +52,13 @@ func (w world) good() *change.Service { return w.service(apply.New(w.folders, ap
 // planned stores an import of three tracks, with new tags.
 func (w world) planned(t *testing.T, ext string) model.Change {
 	t.Helper()
-	testkit.Album(t, w.folders, "new", ext, tracks)
-	found, err := scan.Folder(w.folders, model.Place{Root: model.RootInbox, Rel: "new"})
+	return w.plannedAs(t, ext, "new", "Artist/[2018] Album")
+}
+
+func (w world) plannedAs(t *testing.T, ext, from, to string) model.Change {
+	t.Helper()
+	testkit.Album(t, w.folders, from, ext, tracks)
+	found, err := scan.Folder(w.folders, model.Place{Root: model.RootInbox, Rel: from})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,10 +69,10 @@ func (w world) planned(t *testing.T, ext string) model.Change {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Path: fmt.Sprintf("Artist/[2018] Album/01.%02d%s", i+1, ext),
+		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Path: fmt.Sprintf("%s/01.%02d%s", to, i+1, ext),
 			Tags: model.Tags{"ALBUM": {"Album"}, "ALBUMARTIST": {"Artist"}, "DATE": {"2018"}}})
 	}
-	planned, err := plan.Import("new", wishes)
+	planned, err := plan.Import(from, wishes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -487,5 +496,135 @@ func TestEmptyMountIsNoLibrary(t *testing.T) {
 	}
 	if state := w.state(t, planned.ID); state != model.StateApplied {
 		t.Errorf("state %s", state)
+	}
+}
+
+// A broken file that came into the folder later stays there, but must not
+// keep the undo from ending.
+func TestUndoNextToBrokenFile(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	if err := w.good().Apply(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	odd := filepath.Join(w.folders[model.RootLibrary], planned.Folder, "bonus.flac")
+	if err := os.WriteFile(odd, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := w.good().Undo(planned.ID)
+	if state := w.state(t, planned.ID); state != model.StateUndone {
+		t.Errorf("state %s: %v", state, err)
+	}
+	if got := w.library(t); len(got) != 4 {
+		t.Errorf("only the broken file may stay: %v", got)
+	}
+}
+
+// Something is in the trash where the file should go: the change is stuck
+// and can be retried, it does not stay open.
+func TestTrashInTheWay(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	stored, err := w.good().Get(planned.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	odd := w.path(plan.ReverseStep(stored, stored.Steps[0]).To)
+	testkit.Audio(t, odd, model.Tags{"TITLE": {"old"}})
+	library := w.library(t)
+
+	if err := w.service(w.failing(1, testkit.FailError, nil)).Apply(planned.ID); !errors.Is(err, apply.ErrExists) {
+		t.Errorf("got %v", err)
+	}
+	if state := w.state(t, planned.ID); state != model.StateStuck {
+		t.Errorf("state %s", state)
+	}
+	if err := os.Remove(odd); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Retry(planned.ID); err != nil {
+		t.Error(err)
+	}
+	if got := w.library(t); !maps.Equal(got, library) {
+		t.Errorf("library differs: %v", got)
+	}
+}
+
+// A change that cannot end now must not block the other albums.
+func TestOthersGoOn(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	other := w.plannedAs(t, ".flac", "other", "Artist/[2019] Other")
+	same := w.plannedAs(t, ".flac", "same", planned.Folder)
+	crash(t, func() { _ = w.service(w.failing(0, testkit.FailCrashBefore, nil)).Apply(planned.ID) })
+
+	blocked := &blockedWriter{Writer: apply.New(w.folders, apply.Writable), folder: planned.Folder}
+	if err := w.service(blocked).Apply(other.ID); err != nil {
+		t.Errorf("other album: %v", err)
+	}
+	if err := w.service(blocked).Apply(same.ID); !errors.Is(err, change.ErrUnfinished) {
+		t.Errorf("same album: %v", err)
+	}
+	if state := w.state(t, other.ID); state != model.StateApplied {
+		t.Errorf("other album: state %s", state)
+	}
+	if state := w.state(t, planned.ID); state != model.StateReverting {
+		t.Errorf("state %s", state)
+	}
+	if err := w.good().Repair(); err != nil || w.state(t, planned.ID) != model.StateFailed {
+		t.Errorf("later repair: %v", err)
+	}
+}
+
+// blockedWriter has a disk error in one folder.
+type blockedWriter struct {
+	*apply.Writer
+	folder string
+}
+
+func (b *blockedWriter) Status(step model.Step) (apply.Status, error) {
+	if filepath.Dir(step.To.Rel) == b.folder {
+		return "", testkit.ErrFail
+	}
+	return b.Writer.Status(step)
+}
+
+// On the very first write an empty folder may be a mount point: ask.
+func TestFirstLibrary(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	mark := filepath.Join(w.folders[model.RootLibrary], apply.MarkName)
+	forget := func() {
+		t.Helper()
+		if _, err := w.db.Exec("DELETE FROM meta"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	forget()
+	if err := os.Remove(mark); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Apply(planned.ID); !errors.Is(err, change.ErrNewLibrary) {
+		t.Errorf("empty: %v", err)
+	}
+	testkit.Audio(t, filepath.Join(w.folders[model.RootLibrary], "Someone/Album/1.flac"), nil)
+	if err := w.good().Apply(planned.ID); err != nil {
+		t.Errorf("not empty: %v", err)
+	}
+
+	// The mark got lost: refused, until the owner says it is the one.
+	if err := os.Remove(mark); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.good().Undo(planned.ID); !errors.Is(err, change.ErrLibrary) {
+		t.Errorf("no mark: %v", err)
+	}
+	if err := w.good().Adopt(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.good().Undo(planned.ID); err != nil {
+		t.Errorf("adopted: %v", err)
 	}
 }

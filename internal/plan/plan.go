@@ -101,7 +101,7 @@ func Merge(now, want model.Tags) model.Tags {
 }
 
 // Reverse takes a change back: last step first. A copied file goes to the
-// trash, below the number of the change.
+// trash, below a name for the change.
 func Reverse(change model.Change) model.Change {
 	out := model.Change{
 		Kind:   model.ChangeUndo,
@@ -111,16 +111,22 @@ func Reverse(change model.Change) model.Change {
 		Undoes: change.ID,
 	}
 	for _, step := range slices.Backward(change.Steps) {
-		out.Steps = append(out.Steps, ReverseStep(change.ID, step))
+		out.Steps = append(out.Steps, ReverseStep(change, step))
 	}
 	return out
 }
 
-// ReverseStep is the step that takes one step of change id back.
-func ReverseStep(id int64, step model.Step) model.Step {
+// trashName tells the changes apart, also those of an older database that
+// counted from 1 as well.
+func trashName(change model.Change) string {
+	return fmt.Sprintf("%s-%d", change.Created.UTC().Format("20060102-150405"), change.ID)
+}
+
+// ReverseStep is the step that takes one step of a change back.
+func ReverseStep(change model.Change, step model.Step) model.Step {
 	back := step.From
 	if step.Kind == model.StepCopy {
-		back = model.Place{Root: model.RootTrash, Rel: path.Join(fmt.Sprint(id), step.To.Rel)}
+		back = model.Place{Root: model.RootTrash, Rel: path.Join(trashName(change), step.To.Rel)}
 	}
 	return model.Step{Kind: model.StepMove, From: step.To, To: back, FromSum: step.ToSum}
 }

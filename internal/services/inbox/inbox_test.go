@@ -1,7 +1,6 @@
 package inbox
 
 import (
-	"errors"
 	"testing"
 	"time"
 
@@ -35,34 +34,6 @@ func TestSortTracks(t *testing.T) {
 		sortTracks(tracks)
 		if got := names(tracks); got != want {
 			t.Errorf("got %s, want %s", got, want)
-		}
-	}
-}
-
-func TestCheckOrder(t *testing.T) {
-	release := func(seconds ...int) (out []model.ReleaseTrack) {
-		for _, s := range seconds {
-			out = append(out, model.ReleaseTrack{Length: time.Duration(s) * time.Second, Tags: model.Tags{"TITLE": {"x"}}})
-		}
-		return out
-	}
-	numbered := []model.Track{track("a", "", "1", 100), track("b", "", "2", 200)}
-	bare := []model.Track{track("a", "", "", 100), track("b", "", "", 200)}
-
-	for name, c := range map[string]struct {
-		tracks  []model.Track
-		release []model.ReleaseTrack
-		want    error
-	}{
-		"fits":                 {numbered, release(103, 198), nil},
-		"swapped":              {numbered, release(200, 100), ErrOrder},
-		"bare, lengths fit":    {bare, release(100, 200), nil},
-		"bare, no lengths":     {bare, release(0, 0), ErrOrder},
-		"numbered, no lengths": {numbered, release(0, 0), nil},
-		"own tags":             {bare, make([]model.ReleaseTrack, 2), nil},
-	} {
-		if err := checkOrder(c.tracks, c.release); !errors.Is(err, c.want) {
-			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

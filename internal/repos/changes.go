@@ -113,6 +113,17 @@ func (r *Changes) Unfinished() ([]int64, error) {
 	return out, rows.Err()
 }
 
+// FolderBusy returns an interrupted change that touches the folder, or 0.
+func (r *Changes) FolderBusy(folder string) (int64, error) {
+	var id int64
+	err := r.db.QueryRow("SELECT id FROM changes WHERE folder = ? AND state IN (?, ?) ORDER BY id LIMIT 1",
+		folder, model.StateRunning, model.StateReverting).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
+}
+
 // SetState moves a change on; note says why it failed.
 func (r *Changes) SetState(id int64, state model.ChangeState, note string) error {
 	_, err := r.db.Exec("UPDATE changes SET state = ?, note = ? WHERE id = ?", state, note, id)

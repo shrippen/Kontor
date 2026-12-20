@@ -34,6 +34,9 @@ func config(t *testing.T, folders files.Folders, readOnly bool) {
 		t.Fatal(err)
 	}
 	t.Setenv(configEnv, dir)
+	if !readOnly {
+		kontor(t, "adopt") // the library is empty
+	}
 }
 
 func kontor(t *testing.T, args ...string) string {

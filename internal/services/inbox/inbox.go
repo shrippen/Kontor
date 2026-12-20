@@ -2,15 +2,10 @@
 package inbox
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
-	"time"
-
-	"go.senan.xyz/natcmp"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
@@ -23,9 +18,6 @@ import (
 
 // ErrCount means folder and release differ in their number of tracks.
 var ErrCount = errors.New("number of tracks differs")
-
-// ErrOrder means it is not safe to say which file is which track.
-var ErrOrder = errors.New("cannot tell which file is which track")
 
 // ErrEmpty means the folder holds no audio file.
 var ErrEmpty = errors.New("no audio files")
@@ -107,59 +99,4 @@ func (s *Service) proposal(ctx context.Context, found model.Folder, releaseID st
 		return s.mb.Release(ctx, releaseID)
 	}
 	return model.Release{Tracks: make([]model.ReleaseTrack, len(found.Tracks))}, nil
-}
-
-// sortTracks puts the files in playing order: by their numbers, or by name
-// if those are missing or there twice ("2" comes before "10").
-func sortTracks(tracks []model.Track) {
-	if !numbered(tracks) {
-		slices.SortFunc(tracks, func(a, b model.Track) int { return natcmp.Compare(a.Place.Rel, b.Place.Rel) })
-		return
-	}
-	slices.SortFunc(tracks, func(a, b model.Track) int {
-		return cmp.Or(
-			cmp.Compare(paths.Number(a.Tags, model.TagDisc), paths.Number(b.Tags, model.TagDisc)),
-			cmp.Compare(paths.Number(a.Tags, model.TagTrack), paths.Number(b.Tags, model.TagTrack)),
-		)
-	})
-}
-
-// numbered tells whether disc and track numbers put the files in order.
-func numbered(tracks []model.Track) bool {
-	seen := map[[2]int]bool{}
-	for _, track := range tracks {
-		number := [2]int{paths.Number(track.Tags, model.TagDisc), paths.Number(track.Tags, model.TagTrack)}
-		if number[1] == 0 || seen[number] {
-			return false
-		}
-		seen[number] = true
-	}
-	return true
-}
-
-// maxDrift is how far the length of a file may be from the release.
-// Editions differ by a few seconds.
-const maxDrift = 7 * time.Second
-
-// checkOrder compares lengths, so that tags do not land on another track.
-// Where the release has no lengths, the files must be numbered.
-func checkOrder(tracks []model.Track, release []model.ReleaseTrack) error {
-	sure := numbered(tracks)
-	for i, track := range tracks {
-		want := release[i]
-		if want.Tags == nil {
-			continue // the file keeps its own tags
-		}
-		if want.Length == 0 {
-			if sure {
-				continue
-			}
-			return fmt.Errorf("%w: no track numbers, and the release has no lengths", ErrOrder)
-		}
-		if drift := (track.Length - want.Length).Abs(); drift > maxDrift {
-			return fmt.Errorf("%w: %s lasts %s, track %d of the release %s", ErrOrder, track.Place,
-				track.Length.Round(time.Second), i+1, want.Length.Round(time.Second))
-		}
-	}
-	return nil
 }

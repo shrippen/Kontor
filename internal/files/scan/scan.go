@@ -64,6 +64,20 @@ func Sum(abs string) (string, error) {
 	return hex.EncodeToString(sum.Sum(nil)), nil
 }
 
+// Empty tells whether a root has no visible file or folder.
+func Empty(folders files.Folders, root model.Root) (bool, error) {
+	entries, err := os.ReadDir(folders[root])
+	if err != nil {
+		return false, err
+	}
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), ".") {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
 // Exists tells whether there is a file or folder at the place.
 func Exists(folders files.Folders, place model.Place) (bool, error) {
 	abs, err := folders.Abs(place)
