@@ -1,0 +1,297 @@
+// Package library keeps the catalogue in step with the music files.
+package library
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"maps"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+
+	"kontor/internal/checks"
+	"kontor/internal/drivers/beets"
+	"kontor/internal/files"
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+)
+
+// ErrNoScan means the catalogue is empty: beets' folders could not be
+// matched to the disk's spelling.
+var ErrNoScan = errors.New("the catalogue is empty; run kontor scan first")
+
+// ErrEmpty means a library that had albums has none now.
+var ErrEmpty = errors.New("no music in the library; is it mounted?")
+
+// batch is how many albums go into one transaction.
+const batch = 100
+
+// Service reads the library. It never changes a music file.
+type Service struct {
+	albums  *repos.Albums
+	folders files.Folders
+}
+
+// New returns the service.
+func New(albums *repos.Albums, folders files.Folders) *Service {
+	return &Service{albums: albums, folders: folders}
+}
+
+// Result counts what a scan did.
+type Result struct {
+	Albums int // in the library now
+	Read   int // new or changed
+	Gone   int
+}
+
+// Scan reads every album that is new, has changed since the last time or
+// could not be read then.
+// Stopped halfway, the next scan goes on from there.
+func (s *Service) Scan(ctx context.Context) (Result, error) {
+	now, err := scan.List(ctx, s.folders, model.RootLibrary)
+	if err != nil {
+		return Result{}, err
+	}
+	before, err := s.albums.Files()
+	if err != nil {
+		return Result{}, err
+	}
+
+	if len(now) == 0 && len(before) > 0 {
+		return Result{}, ErrEmpty
+	}
+
+	// What could not be read may have been the network: look again.
+	broken, err := s.albums.Broken()
+	if err != nil {
+		return Result{}, err
+	}
+
+	var changed, gone []string
+	for folder, list := range now {
+		if slices.Contains(broken, folder) || !same(before[folder], list) {
+			changed = append(changed, folder)
+		}
+	}
+	for folder := range before {
+		if _, ok := now[folder]; !ok {
+			gone = append(gone, folder)
+		}
+	}
+	slices.Sort(changed)
+
+	result := Result{Albums: len(now), Read: len(changed), Gone: len(gone)}
+	if err := s.readAll(ctx, changed, now); err != nil {
+		return result, err
+	}
+	return result, s.albums.Drop(gone)
+}
+
+// readAll opens the files of many albums at once and stores them in
+// batches:
+//
+//	folders ─► workers read files ─► one writer ─► kontor.db
+func (s *Service) readAll(ctx context.Context, folders []string, files map[string][]model.File) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+
+	todo, done := make(chan string), make(chan model.Entry)
+	go func() {
+		defer close(todo)
+		for _, folder := range folders {
+			select {
+			case todo <- folder:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+
+	var workers sync.WaitGroup
+	for range runtime.NumCPU() {
+		workers.Go(func() {
+			for folder := range todo {
+				found, err := scan.Read(s.folders, model.Place{Root: model.RootLibrary, Rel: folder}, files[folder])
+				if err != nil {
+					cancel(err)
+					return
+				}
+				done <- checks.Entry(found)
+			}
+		})
+	}
+	go func() {
+		workers.Wait()
+		close(done)
+	}()
+
+	// After an error the rest is taken in but not stored, so no worker hangs.
+	if err := s.store(done, len(folders)); err != nil {
+		cancel(err)
+		for range done {
+		}
+	}
+	return context.Cause(ctx)
+}
+
+func (s *Service) store(done <-chan model.Entry, total int) error {
+	stored := 0
+	var pending []model.Entry
+	flush := func() error {
+		err := s.albums.Put(pending)
+		stored += len(pending)
+		pending = pending[:0]
+		slog.Info("library read", "albums", stored, "of", total)
+		return err
+	}
+
+	for entry := range done {
+		pending = append(pending, entry)
+		if len(pending) < batch {
+			continue
+		}
+		if err := flush(); err != nil {
+			return err
+		}
+	}
+	if len(pending) == 0 {
+		return nil
+	}
+	return flush()
+}
+
+// same tells whether a folder is as the catalogue knows it.
+func same(before, now []model.File) bool {
+	if len(before) != len(now) {
+		return false
+	}
+	byName := make(map[string]model.File, len(before))
+	for _, file := range before {
+		byName[file.Name] = file
+	}
+	for _, file := range now {
+		known, ok := byName[file.Name]
+		if !ok || known.Size != file.Size || !known.Changed.Equal(file.Changed) {
+			return false
+		}
+	}
+	return true
+}
+
+// Difference is an album beets and the catalogue do not agree on.
+type Difference struct {
+	Folder string
+	What   string // "only in beets", "tracks" …
+	Beets  string
+	Kontor string
+}
+
+// FromBeets takes over what only the library.db of beets knows, and reports
+// where it differs from the files. Run it after a scan.
+func (s *Service) FromBeets(file string) ([]Difference, error) {
+	known, err := beets.Read(file)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.albums.All()
+	if err != nil {
+		return nil, err
+	}
+	if len(all) == 0 {
+		return nil, ErrNoScan
+	}
+
+	known = inLibrary(known, all)
+	// Of two albums in one folder the first keeps its notes; compare
+	// reports the second.
+	notes := make([]model.Note, 0, len(known))
+	noted := map[string]bool{}
+	for _, album := range known {
+		if !album.Outside && !noted[album.Note.Folder] {
+			notes = append(notes, album.Note)
+			noted[album.Note.Folder] = true
+		}
+	}
+	if err := s.albums.Note(notes); err != nil {
+		return nil, err
+	}
+	return compare(known, all), nil
+}
+
+// inLibrary gives each album of beets the folder it has on disk. beets may
+// know it in another case ("AIR" for "Air"), which a disk on the network
+// does not tell apart.
+func inLibrary(known []beets.Album, all []model.Album) []beets.Album {
+	exact := make(map[string]bool, len(all))
+	byCase := make(map[string]string, len(all))
+	for _, album := range all {
+		exact[album.Folder] = true
+		byCase[strings.ToLower(album.Folder)] = album.Folder
+	}
+
+	out := slices.Clone(known)
+	for i, album := range out {
+		folder, found := byCase[strings.ToLower(album.Note.Folder)]
+		if album.Outside || exact[album.Note.Folder] || !found {
+			continue
+		}
+		out[i].BeetsFolder, out[i].Note.Folder = album.Note.Folder, folder
+	}
+	return out
+}
+
+func compare(known []beets.Album, all []model.Album) []Difference {
+	have := make(map[string]model.Album, len(all))
+	for _, album := range all {
+		have[album.Folder] = album
+	}
+
+	var out []Difference
+	seen := map[string]bool{}
+	for _, theirs := range known {
+		folder := theirs.Note.Folder
+		if theirs.Outside {
+			out = append(out, Difference{Folder: folder, What: "outside the library"})
+			continue
+		}
+		if seen[folder] {
+			out = append(out, Difference{Folder: folder, What: "several albums in beets"})
+			continue
+		}
+		seen[folder] = true
+		ours, ok := have[folder]
+		if !ok {
+			out = append(out, Difference{Folder: folder, What: "only in beets"})
+			continue
+		}
+		delete(have, folder)
+		if theirs.BeetsFolder != "" {
+			out = append(out, Difference{Folder: folder, What: "folder", Beets: theirs.BeetsFolder, Kontor: folder})
+		}
+		out = append(out, fieldDiffs(theirs, ours)...)
+	}
+	for _, folder := range slices.Sorted(maps.Keys(have)) {
+		out = append(out, Difference{Folder: folder, What: "only on disk"})
+	}
+	return out
+}
+
+func fieldDiffs(theirs beets.Album, ours model.Album) []Difference {
+	var out []Difference
+	for _, field := range []struct{ what, theirs, ours string }{
+		{"tracks", strconv.Itoa(theirs.Tracks), strconv.Itoa(ours.Tracks)},
+		{"artist", theirs.Artist, ours.Artist},
+		{"title", theirs.Title, ours.Title},
+		{"year", strconv.Itoa(theirs.Year), strconv.Itoa(ours.Year)},
+		{"release", strings.ToLower(theirs.ReleaseID), strings.ToLower(ours.ReleaseID)},
+	} {
+		if field.theirs != field.ours {
+			out = append(out, Difference{Folder: ours.Folder, What: field.what, Beets: field.theirs, Kontor: field.ours})
+		}
+	}
+	return out
+}

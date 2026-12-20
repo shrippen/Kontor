@@ -17,13 +17,13 @@ import (
 	"slices"
 	"time"
 
+	"kontor/internal/checks"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
-	"kontor/internal/wrkit"
 )
 
 var (
@@ -366,8 +366,8 @@ func (s *Service) run(change model.Change) error {
 	}
 
 	// A broken file of someone else must not keep the change open.
-	album, unread := s.album(change.Folder)
-	if err := s.changes.Finish(change, album); err != nil {
+	entry, unread := s.entry(change.Folder)
+	if err := s.changes.Finish(change, entry); err != nil {
 		return err
 	}
 	if unread != nil {
@@ -451,24 +451,15 @@ func (s *Service) reverse(change model.Change, step model.Step) error {
 	}
 }
 
-// album reads the catalogue row of a folder from its files; nil if gone.
-func (s *Service) album(folder string) (*model.Album, error) {
-	found, err := scan.Folder(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
+// entry reads the catalogue entry of a folder from its files; nil if gone.
+func (s *Service) entry(folder string) (*model.Entry, error) {
+	found, err := scan.Here(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	if errors.Is(err, fs.ErrNotExist) || (err == nil && len(found.Tracks) == 0) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-
-	tags := found.Tracks[0].Tags
-	return &model.Album{
-		Folder:    folder,
-		Artist:    wrkit.Get(tags, model.TagAlbumArtist),
-		Title:     wrkit.Get(tags, model.TagAlbum),
-		Year:      wrkit.Year(tags, model.TagDate),
-		Type:      wrkit.Get(tags, model.TagReleaseType),
-		ReleaseID: wrkit.Get(tags, model.TagReleaseID),
-		Tracks:    len(found.Tracks),
-	}, nil
+	entry := checks.Entry(found)
+	return &entry, nil
 }

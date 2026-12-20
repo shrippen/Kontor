@@ -22,6 +22,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/library"
 	"kontor/internal/settings"
 )
 
@@ -42,7 +43,10 @@ const usage = `usage:
   kontor retry <change>              go on taking back a stuck change
   kontor changes                     list the latest changes
   kontor adopt                       this is the library: once for an empty one,
-                                     or if its file .kontor-library is gone`
+                                     or if its file .kontor-library is gone
+  kontor scan                        read what is new in the library
+  kontor beets <library.db>          take over what only beets knows, and
+                                     list where it differs from the files`
 
 var errUsage = errors.New(usage)
 
@@ -52,6 +56,7 @@ type app struct {
 	db      *sql.DB
 	changes *change.Service
 	inbox   *inbox.Service
+	library *library.Service
 }
 
 func configDir() string {
@@ -83,7 +88,7 @@ func open() (*app, error) {
 	folders := set.Folders()
 	changes := change.New(repos.NewChanges(d), apply.New(folders, mode), folders)
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
-	return &app{set: set, db: d, changes: changes, inbox: inbox.New(folders, mb, changes, rules)}, nil
+	return &app{set: set, db: d, changes: changes, inbox: inbox.New(folders, mb, changes, rules), library: library.New(repos.NewAlbums(d), folders)}, nil
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {
@@ -127,8 +132,11 @@ func (a *app) do(ctx context.Context, out io.Writer, command string, args []stri
 	case 0:
 		return a.plain(ctx, out, command)
 	case 1:
-		if command == "preview" {
+		switch command {
+		case "preview":
 			return a.preview(ctx, out, args[0], "")
+		case "beets":
+			return a.beets(out, args[0])
 		}
 		return a.onChange(out, command, args[0])
 	}
@@ -147,6 +155,10 @@ func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
 		return a.list(out)
 	case "adopt":
 		return a.changes.Adopt()
+	case "scan":
+		result, err := a.library.Scan(ctx)
+		fmt.Fprintf(out, "%d albums, %d read, %d gone\n", result.Albums, result.Read, result.Gone)
+		return err
 	}
 	return errUsage
 }
@@ -195,8 +207,19 @@ func (a *app) preview(ctx context.Context, out io.Writer, folder, release string
 		return err
 	}
 	printChange(out, found.Change)
-	for _, name := range found.Others {
-		fmt.Fprintf(out, "stays behind: %s\n", name)
+	for _, file := range found.Others {
+		fmt.Fprintf(out, "stays behind: %s\n", file.Name)
+	}
+	return nil
+}
+
+func (a *app) beets(out io.Writer, file string) error {
+	differences, err := a.library.FromBeets(file)
+	if err != nil {
+		return err
+	}
+	for _, d := range differences {
+		fmt.Fprintf(out, "%s\t%s\t%s\t%s\n", d.What, d.Folder, d.Beets, d.Kontor)
 	}
 	return nil
 }

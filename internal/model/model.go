@@ -36,27 +36,50 @@ const (
 	TagDate           = "DATE"
 	TagDisc           = "DISCNUMBER"
 	TagDiscSubtitle   = "DISCSUBTITLE"
+	TagGenre          = "GENRE"
+	TagLabel          = "LABEL"
+	TagLyrics         = "LYRICS"
 	TagOriginalDate   = "ORIGINALDATE"
 	TagReleaseCountry = "RELEASECOUNTRY"
 	TagReleaseID      = "MUSICBRAINZ_ALBUMID"
 	TagReleaseType    = "RELEASETYPE"
 	TagTitle          = "TITLE"
 	TagTrack          = "TRACKNUMBER"
+	TagTrackTotal     = "TRACKTOTAL"
 )
 
 // Track is an audio file as it lies on disk.
 type Track struct {
-	Place  Place
-	Size   int64
-	Length time.Duration
-	Tags   Tags
+	Place    Place
+	Size     int64
+	Changed  time.Time
+	Length   time.Duration
+	Audio    Audio
+	Pictures int
+	Tags     Tags
+	Problem  string // why it cannot be read, or ""
 }
 
-// Folder is what a scan found: the audio files and the names of the rest.
+// Audio is the technical side of a track.
+type Audio struct {
+	Codec      string // as TagLib names it, e.g. "flac", "mpeg"
+	Bitrate    int    // kbit/s
+	SampleRate int    // Hz
+	BitDepth   int    // 0 for lossy formats
+}
+
+// File is any file in an album folder, by its name there.
+type File struct {
+	Name    string
+	Size    int64
+	Changed time.Time
+}
+
+// Folder is what a scan found: the audio files and the rest.
 type Folder struct {
 	Place  Place
 	Tracks []Track
-	Others []string
+	Others []File
 }
 
 // Release is a proposal for the tags of an album, e.g. from MusicBrainz.
@@ -71,13 +94,70 @@ type ReleaseTrack struct {
 	Tags   Tags
 }
 
-// Album is a row of the catalogue, read from the files.
+// TrackRow is a track in the catalogue.
+type TrackRow struct {
+	Track
+	Name   string // of the file
+	Disc   int
+	Number int
+	Title  string
+	Artist string
+	Lyrics LyricsKind
+}
+
+// Entry is an album in the catalogue with all its files.
+type Entry struct {
+	Album  Album
+	Tracks []TrackRow
+	Others []File
+}
+
+// Note is what only Kontor knows about an album; the files do not say it.
+type Note struct {
+	Folder       string
+	Added        time.Time
+	Source       string   // where its tags came from, e.g. "MusicBrainz"
+	Instrumental []string // names of the files without singing
+}
+
+// LyricsKind says what lyrics a track has.
+type LyricsKind int
+
+const (
+	LyricsNone         LyricsKind = iota
+	LyricsPlain                   // text only
+	LyricsSynced                  // lines with times
+	LyricsInstrumental            // the text says only that there is no singing
+)
+
+// CoverKind says where an album's cover is.
+type CoverKind string
+
+const (
+	CoverNone     CoverKind = ""
+	CoverFile     CoverKind = "file"
+	CoverEmbedded CoverKind = "embedded"
+)
+
+// Album is a row of the catalogue, read from the files. A folder with
+// audio files is an album.
 type Album struct {
-	Folder    string
-	Artist    string
-	Title     string
-	Year      int
-	Type      string
-	ReleaseID string
-	Tracks    int
+	Folder       string
+	Artist       string
+	Title        string
+	Comment      string // "limited edition"
+	Year         int
+	OriginalYear int
+	Type         string // all types, e.g. "album; soundtrack"
+	Label        string
+	Country      string
+	Genre        string
+	ReleaseID    string
+	Codec        string // "mixed" if the tracks differ
+	Cover        CoverKind
+	Length       time.Duration
+	Tracks       int
+	Expected     int // tracks the album should have; 0: the tags do not say
+	Lyrics       int // tracks with lyrics
+	Problems     int // tracks that cannot be read
 }
