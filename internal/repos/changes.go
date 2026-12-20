@@ -115,10 +115,21 @@ func (r *Changes) Unfinished() ([]int64, error) {
 
 // FolderBusy returns a change of the folder that has not come to an end, or
 // 0. A stuck one counts: its retry must not meet files of a later change.
-func (r *Changes) FolderBusy(folder string) (int64, error) {
+func (r *Changes) FolderBusy(folder string) (id int64, state model.ChangeState, err error) {
+	err = r.db.QueryRow("SELECT id, state FROM changes WHERE folder = ? AND state IN (?, ?, ?) ORDER BY id LIMIT 1",
+		folder, model.StateRunning, model.StateReverting, model.StateStuck).Scan(&id, &state)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, "", nil
+	}
+	return id, state, err
+}
+
+// Later returns a change that wrote the same folder after this one and still
+// stands, or 0.
+func (r *Changes) Later(change model.Change) (int64, error) {
 	var id int64
-	err := r.db.QueryRow("SELECT id FROM changes WHERE folder = ? AND state IN (?, ?, ?) ORDER BY id LIMIT 1",
-		folder, model.StateRunning, model.StateReverting, model.StateStuck).Scan(&id)
+	err := r.db.QueryRow("SELECT id FROM changes WHERE folder = ? AND id > ? AND kind <> ? AND state = ? ORDER BY id LIMIT 1",
+		change.Folder, change.ID, model.ChangeUndo, model.StateApplied).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}

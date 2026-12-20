@@ -117,6 +117,14 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 		return change, fmt.Errorf("undo %s %d (%s): %w", change.Kind, id, change.State, ErrState)
 	}
 
+	later, err := s.changes.Later(change)
+	if err != nil {
+		return change, err
+	}
+	if later != 0 {
+		return change, fmt.Errorf("%w: the album is from change %d now", ErrChanged, later)
+	}
+
 	reverse, err := s.Preview(plan.Reverse(change))
 	if err != nil {
 		return reverse, err
@@ -175,14 +183,18 @@ func (s *Service) begin() (unlock func(), err error) {
 
 // free makes sure no interrupted or stuck change is left for the folder.
 func (s *Service) free(folder string) error {
-	busy, err := s.changes.FolderBusy(folder)
+	busy, state, err := s.changes.FolderBusy(folder)
 	if err != nil {
 		return err
 	}
-	if busy != 0 {
+	switch {
+	case busy == 0:
+		return nil
+	case state == model.StateStuck:
 		return fmt.Errorf("%w; see \"kontor show %d\", then \"kontor retry %d\"", ErrUnfinished, busy, busy)
+	default:
+		return fmt.Errorf("%w; see \"kontor show %d\", the next command tries again", ErrUnfinished, busy)
 	}
-	return nil
 }
 
 // Adopt makes the folder that is there now the known library: the first
