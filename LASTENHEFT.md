@@ -114,7 +114,7 @@
 | A-01 | Vor jeder Änderung an Dateien eine Vorschau, außer in `auto` bei sicherem Treffer | M | 2 |
 | A-02 | Verlauf aller Änderungen mit Rückgängig, außer eine spätere Änderung betrifft dasselbe; Papierkorb mit einstellbarer Frist | M | 2 |
 | A-03 | Nach einem Abbruch (Strom, Neustart) kein halb geändertes Album | M | 2 |
-| A-04 | `kontor.db` täglich sichern; Verzeichnis aus den Dateien neu aufbaubar | M | 1 |
+| A-04 | `kontor.db` täglich sichern; Verzeichnis aus den Dateien neu aufbaubar (Sicherung gebaut: `backups/` neben `kontor.db`, 7 Tage) | M | 1 |
 | A-05 | Seiten unter 300 ms bei voller Größe, gemessen in der CI | M | 1 |
 | A-06 | Keine Ansicht wartet auf Netz oder Platte; Fortschritt erscheint von selbst | M | 1 |
 | A-07 | Navidrome nur die betroffenen Ordner scannen lassen | M | 2 |

@@ -1,0 +1,175 @@
+package db
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+)
+
+// One copy a day, the last keepDays stay, each readable and only the
+// owner's.
+func TestBackup(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if _, err := d.Exec("INSERT INTO meta (name, value) VALUES ('mark', 'x')"); err != nil {
+		t.Fatal(err)
+	}
+
+	dir := filepath.Join(t.TempDir(), "backups")
+	start := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	for day := range keepDays + 2 {
+		for hour := range 2 {
+			if err := Backup(d, dir, start.AddDate(0, 0, day).Add(time.Duration(hour)*time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	copies, _ := filepath.Glob(filepath.Join(dir, "*"))
+	if len(copies) != keepDays || filepath.Base(copies[0]) != "kontor-2026-12-03.db" {
+		t.Fatalf("copies %v", copies)
+	}
+	info, err := os.Stat(copies[0])
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v %v", info.Mode(), err)
+	}
+
+	again, err := Open(copies[len(copies)-1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	var mark string
+	if err := again.QueryRow("SELECT value FROM meta WHERE name = 'mark'").Scan(&mark); err != nil || mark != "x" {
+		t.Errorf("copy: %q %v", mark, err)
+	}
+}
+
+// A copy that fails leaves nothing behind, and stray parts of copies
+// broken off on other days go too; only names with a date count.
+func TestBackupLeavesNoParts(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	dir := filepath.Join(t.TempDir(), "backups")
+	day := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+
+	// A folder in place of the copy's part makes VACUUM INTO fail.
+	part := filepath.Join(dir, "kontor-2026-12-20.db.part")
+	if err := os.MkdirAll(filepath.Join(part, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"kontor-2026-12-01.db.part", "kontor-2026-12-01.db.part-journal", "kontor-own-copy.db", "kontor-2099-01-01.db", "notes.part", "kontor-2026-12-01.db-journal"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Backup(d, dir, day); err == nil {
+		t.Error("no error")
+	}
+	if err := os.RemoveAll(part); err != nil {
+		t.Fatal(err)
+	}
+	if err := Backup(d, dir, day); err != nil {
+		t.Fatal(err)
+	}
+
+	left, _ := os.ReadDir(dir)
+	var names []string
+	for _, e := range left {
+		names = append(names, e.Name())
+	}
+	if !slices.Equal(names, []string{"kontor-2026-12-01.db-journal", "kontor-2026-12-20.db", "kontor-2099-01-01.db", "kontor-own-copy.db", "notes.part"}) {
+		t.Errorf("left %v", names)
+	}
+}
+
+// Only the owner may read kontor.db: it will hold the password's hash.
+func TestOpenOwnerOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for _, name := range []string{path, path + "-wal"} {
+		if info, err := os.Stat(name); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v %v", filepath.Base(name), info.Mode(), err)
+		}
+	}
+}
+
+// Just after midnight away from UTC the day's new copy counts already.
+func TestBackupAfterMidnight(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	dir := filepath.Join(t.TempDir(), "backups")
+	berlin := time.FixedZone("CET", 3600)
+	for day := range keepDays + 1 {
+		if err := Backup(d, dir, time.Date(2026, 12, 1+day, 0, 30, 0, 0, berlin)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if copies, _ := os.ReadDir(dir); len(copies) != keepDays {
+		t.Errorf("%d copies", len(copies))
+	}
+}
+
+// backups as a link to someone's folder: the folder keeps its rights.
+func TestBackupThroughLink(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	shared := t.TempDir()
+	if err := os.Chmod(shared, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "backups")
+	if err := os.Symlink(shared, link); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Backup(d, link, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(shared); err != nil || info.Mode().Perm() != 0o755 {
+		t.Errorf("shared folder: %v %v", info.Mode(), err)
+	}
+	copies, _ := filepath.Glob(filepath.Join(shared, "*.db"))
+	if len(copies) != 1 {
+		t.Fatalf("copies %v", copies)
+	}
+	if info, err := os.Stat(copies[0]); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("copy: %v %v", info.Mode(), err)
+	}
+}
+
+// The part is owner-only from its first byte, not only when finished:
+// even a copy that fails leaves a part no one else could read.
+func TestPartOwnerOnly(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Close() // the copy fails after the part is made
+
+	part := filepath.Join(t.TempDir(), "kontor-2026-12-20.db"+partExt)
+	if err := copyTo(d, part); err == nil {
+		t.Fatal("copy from a closed database")
+	}
+	if info, err := os.Stat(part); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("part: %v %v", info, err)
+	}
+}

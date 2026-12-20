@@ -28,6 +28,7 @@ import (
 
 const (
 	dbName    = "kontor.db"
+	backupDir = "backups"
 	listLimit = 50
 )
 
@@ -54,6 +55,7 @@ var errUsage = errors.New(usage)
 type app struct {
 	set     settings.Settings
 	db      *sql.DB
+	backups string
 	changes *change.Service
 	inbox   *inbox.Service
 	library *library.Service
@@ -88,7 +90,7 @@ func open() (*app, error) {
 	folders := set.Folders()
 	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, mode), folders)
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
-	return &app{set: set, db: d, changes: changes, inbox: inbox.New(folders, mb, changes, rules), library: library.New(repos.NewAlbums(d), folders)}, nil
+	return &app{set: set, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: inbox.New(folders, mb, changes, rules), library: library.New(repos.NewAlbums(d), folders)}, nil
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {

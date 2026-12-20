@@ -5,9 +5,11 @@ package db
 import (
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
+	"os"
 	"slices"
 
 	_ "github.com/ncruces/go-sqlite3/driver"
@@ -28,6 +30,15 @@ func Open(path string) (*sql.DB, error) {
 	if err := migrate(d); err != nil {
 		d.Close()
 		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+
+	// Only the owner may read it: it holds the password's hash. Reading
+	// in WAL mode has made the -wal and -shm files by now.
+	for _, name := range []string{path, path + "-wal", path + "-shm"} {
+		if err := os.Chmod(name, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			d.Close()
+			return nil, err
+		}
 	}
 	return d, nil
 }

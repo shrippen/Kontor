@@ -30,6 +30,8 @@ als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen un
 | `kontor scan` | Neues und Geändertes in der Bibliothek einlesen |
 | `kontor beets <library.db>` | Aufnahmedatum, Quelle und Instrumental-Kennzeichen aus beets übernehmen, Abweichungen zeigen |
 
+Solange `kontor serve` läuft, legt Kontor einmal am Tag eine Kopie von `kontor.db` in `backups/` neben die Datei und behält die letzten sieben. Die Kopien liegen auf derselben Platte; außer Haus sichert sie die eigene Sicherung des Servers.
+
 Entwickeln: `make check`, `make build`.
 
 Lizenz: GPL-3.0, wie [wrtag](https://github.com/sentriz/wrtag), auf dem Kontor aufbaut.
