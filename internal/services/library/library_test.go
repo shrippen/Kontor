@@ -367,10 +367,13 @@ func (w world) color(t *testing.T, folder string) string {
 	var c string
 	err := w.db.QueryRow("SELECT color FROM covers WHERE folder = ?", folder).Scan(&c)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "none"
+		return "unread"
 	}
 	if err != nil {
 		t.Fatal(err)
+	}
+	if c == "" {
+		return "none"
 	}
 	return c
 }
@@ -394,5 +397,21 @@ func TestScanReadsCovers(t *testing.T) {
 		if got := w.color(t, folder); got != want {
 			t.Errorf("%s: colour %s, want %s", folder, got, want)
 		}
+	}
+}
+
+// After migration 0003 no album has a cover row and its new counts are 0:
+// the next scan reads every album again, those without a cover too.
+func TestScanAfterShelfMigration(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/Bare/1.flac", model.Tags{"ALBUM": {"Bare"}, "LYRICS": {"[00:01.00]la"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if _, err := w.db.Exec("DELETE FROM covers; UPDATE albums SET synced = 0"); err != nil {
+		t.Fatal(err)
+	}
+
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if album, err := w.albums.Get("A/Bare"); err != nil || album.Synced != 1 {
+		t.Errorf("synced %+v %v", album.Synced, err)
 	}
 }

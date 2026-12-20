@@ -1,5 +1,7 @@
 -- Catalogue: a small copy of each album's cover and the colour most of it
--- has, for the shelf and the cover wall. No row: not read yet.
+-- has, for the shelf and the cover wall; empty for an album without one.
+-- No row: not read yet, so the next scan reads every album again and fills
+-- the new columns below.
 CREATE TABLE covers (
     folder TEXT PRIMARY KEY REFERENCES albums(folder) ON DELETE CASCADE,
     color  TEXT NOT NULL,

@@ -47,9 +47,10 @@ func (r *Albums) Broken() ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE problems > 0")
 }
 
-// Uncovered returns the folders whose cover is not read yet.
+// Uncovered returns the folders whose cover is not read yet: those whose
+// picture failed, and after migration 0003 all.
 func (r *Albums) Uncovered() ([]string, error) {
-	return r.folders("SELECT folder FROM albums WHERE cover != '' AND folder NOT IN (SELECT folder FROM covers)")
+	return r.folders("SELECT folder FROM albums WHERE folder NOT IN (SELECT folder FROM covers)")
 }
 
 func (r *Albums) folders(query string) ([]string, error) {

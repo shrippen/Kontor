@@ -155,10 +155,12 @@ func (s *Service) readAll(ctx context.Context, folders []string, files map[strin
 }
 
 // entry sums a folder up for the catalogue, with its cover. A cover that
-// cannot be read is left out and read again next time.
+// cannot be read is left out and read again next time; an album without a
+// picture gets an empty one, so a row in covers means "read".
 func (s *Service) entry(found model.Folder) model.Entry {
 	entry := checks.Entry(found)
 	if entry.Album.Cover == model.CoverNone {
+		entry.Cover = &model.Cover{}
 		return entry
 	}
 
