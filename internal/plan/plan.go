@@ -50,7 +50,7 @@ func Import(title string, wishes []Wish) (model.Change, error) {
 		}
 		taken[key] = true
 
-		before, after := Diff(wish.Track.Tags, wish.Tags)
+		before, after := diff(wish.Track.Tags, wish.Tags)
 		change.Steps = append(change.Steps, model.Step{
 			Kind:    model.StepCopy,
 			From:    wish.Track.Place,
@@ -63,9 +63,9 @@ func Import(title string, wishes []Wish) (model.Change, error) {
 	return change, nil
 }
 
-// Diff returns the tags that change, with their old and new values. Another
+// diff returns the tags that change, with their old and new values. Another
 // spelling of a wanted tag ("YEAR" next to "DATE") is removed.
-func Diff(now, want model.Tags) (before, after model.Tags) {
+func diff(now, want model.Tags) (before, after model.Tags) {
 	before, after = model.Tags{}, model.Tags{}
 
 	for name, values := range want {
@@ -84,7 +84,7 @@ func Diff(now, want model.Tags) (before, after model.Tags) {
 
 // Merge returns the tags a file has after the wish.
 func Merge(now, want model.Tags) model.Tags {
-	_, after := Diff(now, want)
+	_, after := diff(now, want)
 
 	out := maps.Clone(now)
 	if out == nil {
