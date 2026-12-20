@@ -147,4 +147,11 @@ func TestBackupThroughLink(t *testing.T) {
 	if info, err := os.Stat(shared); err != nil || info.Mode().Perm() != 0o755 {
 		t.Errorf("shared folder: %v %v", info.Mode(), err)
 	}
+	copies, _ := filepath.Glob(filepath.Join(shared, "*.db"))
+	if len(copies) != 1 {
+		t.Fatalf("copies %v", copies)
+	}
+	if info, err := os.Stat(copies[0]); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("copy: %v %v", info.Mode(), err)
+	}
 }

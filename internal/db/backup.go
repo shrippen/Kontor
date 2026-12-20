@@ -67,11 +67,15 @@ func write(d *sql.DB, path string) error {
 	return err
 }
 
+// copyTo makes the part owner-only before SQLite writes into it, so it is
+// never readable by others, also in a folder open to them.
 func copyTo(d *sql.DB, part string) error {
-	if _, err := d.Exec("VACUUM INTO ?", part); err != nil {
+	f, err := os.OpenFile(part, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
 		return err
 	}
-	if err := os.Chmod(part, 0o600); err != nil {
+	f.Close()
+	if _, err := d.Exec("VACUUM INTO ?", part); err != nil {
 		return err
 	}
 	return os.Rename(part, part[:len(part)-len(partExt)])
