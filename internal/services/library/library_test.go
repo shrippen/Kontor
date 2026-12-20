@@ -116,9 +116,7 @@ func TestScanKeepsBrokenFiles(t *testing.T) {
 func TestScanTriesAgain(t *testing.T) {
 	w := newWorld(t)
 	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}})
-	if err := os.Chmod(w.path("A/One/1.flac"), 0); err != nil {
-		t.Fatal(err)
-	}
+	lock(t, w.path("A/One/1.flac"))
 	if _, err := w.library.Scan(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -286,5 +284,17 @@ INSERT INTO item_attributes VALUES (3, 'lyrics_instrumental', '1');`))
 	var instrumental string
 	if err := w.db.QueryRow("SELECT coalesce(group_concat(folder || '/' || name), '') FROM track_notes").Scan(&instrumental); err != nil || instrumental != "S/CD1/2.flac" {
 		t.Errorf("instrumental %q %v", instrumental, err)
+	}
+}
+
+// lock makes a file unreadable, as a network disk that is away for a moment.
+// root reads it anyway (the CI runs as root), so there the test is skipped.
+func lock(t *testing.T, path string) {
+	t.Helper()
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a locked file")
+	}
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
 	}
 }
