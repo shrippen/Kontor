@@ -25,7 +25,7 @@ func TestEntry(t *testing.T) {
 	})
 
 	want := model.Album{Folder: "A/B", Artist: "A", Title: "B", Year: 2001, OriginalYear: 1999, Type: "album; live",
-		Codec: codecMixed, Cover: model.CoverFile, Length: 2 * time.Minute, Tracks: 3, Expected: 22, Lyrics: 2, Problems: 1}
+		Codec: codecMixed, Cover: model.CoverFile, Length: 2 * time.Minute, Tracks: 3, Expected: 22, Lyrics: 2, Synced: 1, Problems: 1}
 	if entry.Album != want {
 		t.Errorf("got %+v\nwant %+v", entry.Album, want)
 	}

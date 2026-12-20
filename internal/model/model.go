@@ -107,9 +107,59 @@ type TrackRow struct {
 
 // Entry is an album in the catalogue with all its files.
 type Entry struct {
-	Album  Album
-	Tracks []TrackRow
-	Others []File
+	Album   Album
+	Tracks  []TrackRow
+	Others  []File
+	Picture Place  // where the cover is: a picture file or a track; Rel "" if none
+	Cover   *Cover // nil until read, and when reading failed
+}
+
+// Card is what a list of albums shows of one: the shelf, the cover wall.
+type Card struct {
+	Folder       string
+	Artist       string
+	Title        string
+	Year         int
+	Tracks       int
+	Expected     int
+	Problems     int
+	Lyrics       int // tracks with lyrics
+	Synced       int // of them with times
+	Instrumental int // tracks marked instrumental
+	Codec        string
+	BitDepth     int // the highest of its tracks; 0 for lossy formats
+	Cover        CoverKind
+	Color        string // of the cover; "" if none was read
+	Added        time.Time
+	Quality      Quality
+	Words        Words
+}
+
+// Quality says how an album's sound is stored.
+type Quality string
+
+const (
+	QualityHiRes    Quality = "hires"    // lossless, more than 16 bit
+	QualityLossless Quality = "lossless" // lossless, CD
+	QualityLossy    Quality = "lossy"
+	QualityMixed    Quality = "mixed"
+)
+
+// Words says how far an album's lyrics reach.
+type Words string
+
+const (
+	WordsSynced       Words = "synced"       // every sung track, with times
+	WordsText         Words = "text"         // every sung track
+	WordsInstrumental Words = "instrumental" // nothing is sung
+	WordsPartial      Words = "partial"
+	WordsMissing      Words = "missing"
+)
+
+// Cover is the small copy of an album's cover that pages show.
+type Cover struct {
+	Color string // the colour most of it has, "#a0b1c2"; "" if no picture could be made
+	Thumb []byte // JPEG
 }
 
 // Note is what only Kontor knows about an album; the files do not say it.
@@ -159,5 +209,8 @@ type Album struct {
 	Tracks       int
 	Expected     int // tracks the album should have; 0: the tags do not say
 	Lyrics       int // tracks with lyrics
+	Synced       int // of them with times
+	Instrumental int // tracks whose lyrics say "instrumental"
+	BitDepth     int // the highest of its tracks; 0 for lossy formats
 	Problems     int // tracks that cannot be read
 }

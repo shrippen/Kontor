@@ -20,6 +20,7 @@ var timed = regexp.MustCompile(`(?m)^\s*\[\d+:\d{2}([.:]\d+)?\]`)
 // Entry is what the catalogue keeps of a folder.
 func Entry(folder model.Folder) model.Entry {
 	out := model.Entry{Album: album(folder), Others: folder.Others}
+	out.Picture, _ = picture(folder)
 	for _, track := range folder.Tracks {
 		out.Tracks = append(out.Tracks, model.TrackRow{
 			Track:  light(track),
@@ -84,8 +85,15 @@ func album(folder model.Folder) model.Album {
 			out.Problems++
 			continue
 		}
-		if kind := lyrics(track.Tags); kind != model.LyricsNone && kind != model.LyricsInstrumental {
+		out.BitDepth = max(out.BitDepth, track.Audio.BitDepth)
+		switch lyrics(track.Tags) {
+		case model.LyricsSynced:
+			out.Synced++
 			out.Lyrics++
+		case model.LyricsPlain:
+			out.Lyrics++
+		case model.LyricsInstrumental:
+			out.Instrumental++
 		}
 		if out.Codec == "" {
 			out.Codec = track.Audio.Codec
@@ -133,15 +141,29 @@ func coverName(files []model.File) string {
 }
 
 func cover(folder model.Folder) model.CoverKind {
-	if coverName(folder.Others) != "" {
+	_, ok := picture(folder)
+	switch {
+	case !ok:
+		return model.CoverNone
+	case coverName(folder.Others) != "":
 		return model.CoverFile
+	default:
+		return model.CoverEmbedded
+	}
+}
+
+// picture is where the cover is: the cover file, else the first track with
+// a picture inside.
+func picture(folder model.Folder) (model.Place, bool) {
+	if name := coverName(folder.Others); name != "" {
+		return model.Place{Root: folder.Place.Root, Rel: path.Join(folder.Place.Rel, name)}, true
 	}
 	for _, track := range folder.Tracks {
 		if track.Pictures > 0 {
-			return model.CoverEmbedded
+			return track.Place, true
 		}
 	}
-	return model.CoverNone
+	return model.Place{}, false
 }
 
 // expected adds up the totals of the discs that are there: "3 of 12" on

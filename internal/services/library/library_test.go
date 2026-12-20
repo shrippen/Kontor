@@ -1,16 +1,23 @@
 package library_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	imgpng "image/png"
 	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"go.senan.xyz/taglib"
 
 	"kontor/internal/db"
 	"kontor/internal/files"
@@ -340,5 +347,71 @@ func TestScanTakesMark(t *testing.T) {
 	w.scan(t, library.Result{Albums: 1, Read: 1})
 	if mark, err := repos.NewMark(w.db).Get(); err != nil || mark != "abc" {
 		t.Errorf("mark %q %v", mark, err)
+	}
+}
+
+// png returns a picture of one colour, wider than high.
+func png(t *testing.T, c color.RGBA) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 300, 200))
+	draw.Draw(img, img.Bounds(), &image.Uniform{C: c}, image.Point{}, draw.Src)
+	var out bytes.Buffer
+	if err := imgpng.Encode(&out, img); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+func (w world) color(t *testing.T, folder string) string {
+	t.Helper()
+	var c string
+	err := w.db.QueryRow("SELECT color FROM covers WHERE folder = ?", folder).Scan(&c)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "unread"
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c == "" {
+		return "none"
+	}
+	return c
+}
+
+func TestScanReadsCovers(t *testing.T) {
+	w := newWorld(t)
+	red, blue := color.RGBA{R: 200, G: 30, B: 20, A: 255}, color.RGBA{R: 20, G: 40, B: 160, A: 255}
+
+	w.audio(t, "A/File/1.flac", model.Tags{"ALBUM": {"File"}})
+	if err := os.WriteFile(w.path("A/File/cover.png"), png(t, red), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.audio(t, "A/Inside/1.flac", model.Tags{"ALBUM": {"Inside"}})
+	if err := taglib.WriteImage(w.path("A/Inside/1.flac"), png(t, blue)); err != nil {
+		t.Fatal(err)
+	}
+	w.audio(t, "A/Bare/1.flac", model.Tags{"ALBUM": {"Bare"}})
+
+	w.scan(t, library.Result{Albums: 3, Read: 3})
+	for folder, want := range map[string]string{"A/File": "#c81e14", "A/Inside": "#1428a0", "A/Bare": "none"} {
+		if got := w.color(t, folder); got != want {
+			t.Errorf("%s: colour %s, want %s", folder, got, want)
+		}
+	}
+}
+
+// After migration 0003 no album has a cover row and its new counts are 0:
+// the next scan reads every album again, those without a cover too.
+func TestScanAfterShelfMigration(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/Bare/1.flac", model.Tags{"ALBUM": {"Bare"}, "LYRICS": {"[00:01.00]la"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if _, err := w.db.Exec("DELETE FROM covers; UPDATE albums SET synced = 0"); err != nil {
+		t.Fatal(err)
+	}
+
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if album, err := w.albums.Get("A/Bare"); err != nil || album.Synced != 1 {
+		t.Errorf("synced %+v %v", album.Synced, err)
 	}
 }

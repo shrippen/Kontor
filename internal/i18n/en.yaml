@@ -1,0 +1,65 @@
+nav.label: Main navigation
+nav.shelf: Shelf
+nav.library: Library
+shelf.sum: "%s albums, %s tracks, by decade."
+shelf.label: Albums by decade
+shelf.tint: Colour by
+shelf.decade: "%s: show %s albums"
+shelf.noyear: no year
+shelf.howto: A spine is an album, as wide as its number of tracks, in the colour of its cover. Grey means no cover.
+shelf.health: State of the collection
+shelf.recent: Added lately
+tint.cover: Cover
+tint.quality: Quality
+tint.words: Lyrics
+value.hires: Hi-res
+value.lossless: Lossless
+value.lossy: Lossy
+value.mixed: Mixed
+value.synced: Synced
+value.text: Text
+value.instrumental: Instrumental
+value.partial: Partly
+value.missing: Missing
+health.lossless: Lossless
+health.words: Lyrics or instrumental
+health.complete: Complete
+health.cover: With cover
+wall.found: "%s albums"
+wall.filter: Filter
+wall.decade: Decade
+wall.quality: Quality
+wall.words: Lyrics
+wall.search: Album or artist
+wall.sort: Sort
+wall.apply: Show
+wall.covers: Covers
+wall.list: List
+wall.none: No album fits this choice.
+wall.incomplete: incomplete
+wall.pages: Pages
+wall.back: Back
+wall.more: Next
+sort.added: Newly added
+sort.year: Year
+sort.artist: Artist
+col.album: Album
+col.artist: Artist
+col.year: Year
+col.tracks: Tracks
+col.no: No.
+col.title: Title
+col.length: Length
+col.tag: Tag
+col.value: Value
+album.tracks: "%s tracks"
+album.broken: unreadable
+album.nolyrics: This track has no lyrics.
+album.tagsof: "Tags of %s"
+tab.titel: Tracks
+tab.texte: Lyrics
+tab.tags: Tags
+tab.dateien: Files
+lyrics.1: Text
+lyrics.2: Synced
+lyrics.3: Instrumental

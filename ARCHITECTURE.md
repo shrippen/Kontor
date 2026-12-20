@@ -127,7 +127,7 @@ edit, cover, lyrics, moving folders, undo):
   MusicBrainz holds per process), the topics under `services/` except
   `inbox` and `library`, `match` (until then files and tracks are assigned by order; count, lengths,
   numbers and titles must not speak against it), the findings in
-  `checks`, `lrc`, `i18n`, `crypto`, `plugins/`, and the steps tags, picture
+  `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags, picture
   and side file.
 - `paths` cannot yet tell two albums with the same folder name apart (beets' `%aunique`);
   `services/change` refuses the second one.

@@ -14,9 +14,9 @@
 |---|---|---|---|
 | L-01 | Alle Musikdateien einlesen; Änderungen von außen beim Abgleich erkennen (gebaut: `kontor scan`, erstmals 68 min, danach 34 s) | M | 1 |
 | L-02 | Aus der beets-`library.db` Aufnahmedatum, Quelle und Instrumental-Kennzeichen übernehmen (gebaut: `kontor beets`) | M | 1 |
-| L-03 | Regal: alle Alben nach Jahrzehnt, färbbar nach Cover, Qualität, Lyrics | M | 1 |
-| L-04 | Bibliothek als Coverwand und Liste; filtern, sortieren, suchen | M | 1 |
-| L-05 | Albumseite mit Titeln, Lyrics, Tags, Dateien, Verlauf | M | 1 |
+| L-03 | Regal: alle Alben nach Jahrzehnt, färbbar nach Cover, Qualität, Lyrics (gebaut) | M | 1 |
+| L-04 | Bibliothek als Coverwand und Liste; filtern, sortieren, suchen (gebaut, ohne Auswahl für Sammelaktionen) | M | 1 |
+| L-05 | Albumseite mit Titeln, Lyrics, Tags, Dateien, Verlauf (gebaut ohne Verlauf) | M | 1 |
 | L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes | M | 5 |
 | L-07 | Auswahl über viele Alben, gemeinsame Aktionen | M | 4 |
 | L-08 | Auswertung: Formate, Jahre, Genres, Zuwachs | K | 4 |
@@ -115,7 +115,7 @@
 | A-02 | Verlauf aller Änderungen mit Rückgängig, außer eine spätere Änderung betrifft dasselbe; Papierkorb mit einstellbarer Frist | M | 2 |
 | A-03 | Nach einem Abbruch (Strom, Neustart) kein halb geändertes Album | M | 2 |
 | A-04 | `kontor.db` täglich sichern; Verzeichnis aus den Dateien neu aufbaubar (Sicherung gebaut: `backups/` neben `kontor.db`, 7 Tage) | M | 1 |
-| A-05 | Seiten unter 300 ms bei voller Größe, gemessen in der CI | M | 1 |
+| A-05 | Seiten unter 300 ms bei voller Größe, gemessen von `make check` (gebaut: `TestSpeed`, 7.000 Alben; die CI läuft mit Race-Detector und prüft nur grob, mit dem Zehnfachen) | M | 1 |
 | A-06 | Keine Ansicht wartet auf Netz oder Platte; Fortschritt erscheint von selbst | M | 1 |
 | A-07 | Navidrome nur die betroffenen Ordner scannen lassen | M | 2 |
 | A-08 | Anmeldung mit Passwort (M), über OIDC (S) | M/S | 1/5 |

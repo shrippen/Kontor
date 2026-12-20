@@ -16,7 +16,7 @@ Stand: Phase 0, 20.12.2026. Vorerst privat, Lizenz GPL-3.0.
 
 ## Ausprobieren
 
-Phase 0 läuft auf der Kommandozeile, noch ohne Oberfläche. Einstellungen: `kontor.example.yaml`
+`kontor serve` zeigt die Sammlung im Browser (Regal, Bibliothek, Albumseite), sonst arbeitet Kontor auf der Kommandozeile. Einstellungen: `kontor.example.yaml`
 als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen und Tags. Solange `read_only: true` gilt, ändert Kontor keine Musikdatei.
 
 | Befehl | Aufgabe |
@@ -32,6 +32,6 @@ als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen un
 
 Solange `kontor serve` läuft, legt Kontor einmal am Tag eine Kopie von `kontor.db` in `backups/` neben die Datei und behält die letzten sieben. Die Kopien liegen auf derselben Platte; außer Haus sichert sie die eigene Sicherung des Servers.
 
-Entwickeln: `make check`, `make build`.
+Entwickeln: `make check`, `make build`. Die Oberfläche kommt aus [Kante](https://git.arianw.de/shrippen/Kante); `tools/sync-kante.sh <Kante/docs/v1>` holt einen neuen Stand ins Programm.
 
 Lizenz: GPL-3.0, wie [wrtag](https://github.com/sentriz/wrtag), auf dem Kontor aufbaut.

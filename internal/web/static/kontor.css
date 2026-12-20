@@ -1,0 +1,18 @@
+/* Layout of Kontor's pages. Colours, type and parts come from Kante;
+   this file only places them. */
+main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem;outline:none}
+.sub{margin:.2rem 0 0;color:var(--fg3);font-size:.92rem}
+.stack{display:flex;flex-direction:column;gap:1.1rem;min-width:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.8rem;margin-top:2rem;align-items:start}
+.filter-layout{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2rem;margin-top:1.4rem}
+.facets{display:flex;flex-direction:column;gap:1.2rem}
+.hero-album{margin:-1.6rem calc(50% - 50vw) 1.6rem}
+.shelf{margin-top:1.4rem}
+@media(min-width:861px){.filter-fold>summary{display:none}}
+@media(max-width:860px){
+  .filter-fold>summary{width:max-content;list-style:none}
+  .filter-fold[open]>summary{margin-bottom:1rem}
+  .filter-layout{grid-template-columns:minmax(0,1fr)}
+  .facets{flex-flow:row wrap}.facets>div{flex:1 1 9rem}
+}
+@media(max-width:640px){.nav-links{display:none}}

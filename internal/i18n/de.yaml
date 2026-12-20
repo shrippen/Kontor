@@ -1,0 +1,65 @@
+nav.label: Hauptnavigation
+nav.shelf: Regal
+nav.library: Bibliothek
+shelf.sum: "%s Alben, %s Titel, geordnet nach Jahrzehnt."
+shelf.label: Alben je Jahrzehnt
+shelf.tint: Färben nach
+shelf.decade: "%s: %s Alben zeigen"
+shelf.noyear: ohne Jahr
+shelf.howto: Ein Rücken ist ein Album, so breit wie seine Titelzahl, in der Farbe seines Covers. Grau heißt ohne Cover.
+shelf.health: Zustand der Sammlung
+shelf.recent: Zuletzt eingelagert
+tint.cover: Cover
+tint.quality: Qualität
+tint.words: Liedtexte
+value.hires: Hi-Res
+value.lossless: Verlustfrei
+value.lossy: Verlustbehaftet
+value.mixed: Gemischt
+value.synced: Mitlaufend
+value.text: Text
+value.instrumental: Instrumental
+value.partial: Teilweise
+value.missing: Fehlen
+health.lossless: Verlustfrei
+health.words: Liedtexte oder instrumental
+health.complete: Vollständig
+health.cover: Mit Cover
+wall.found: "%s Alben"
+wall.filter: Filter
+wall.decade: Jahrzehnt
+wall.quality: Qualität
+wall.words: Liedtexte
+wall.search: Album oder Künstler
+wall.sort: Sortieren
+wall.apply: Zeigen
+wall.covers: Cover
+wall.list: Liste
+wall.none: Kein Album passt zu dieser Auswahl.
+wall.incomplete: unvollständig
+wall.pages: Seiten
+wall.back: Zurück
+wall.more: Weiter
+sort.added: Neu eingelagert
+sort.year: Jahr
+sort.artist: Künstler
+col.album: Album
+col.artist: Künstler
+col.year: Jahr
+col.tracks: Titel
+col.no: Nr.
+col.title: Titel
+col.length: Länge
+col.tag: Tag
+col.value: Wert
+album.tracks: "%s Titel"
+album.broken: nicht lesbar
+album.nolyrics: Dieser Titel hat keinen Liedtext.
+album.tagsof: "Tags von %s"
+tab.titel: Titel
+tab.texte: Liedtexte
+tab.tags: Tags
+tab.dateien: Dateien
+lyrics.1: Text
+lyrics.2: Mitlaufend
+lyrics.3: Instrumental

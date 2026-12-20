@@ -1,0 +1,279 @@
+package web
+
+import (
+	"fmt"
+	"hash/fnv"
+	"html"
+	"html/template"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
+	"kontor/internal/model"
+	"kontor/internal/services/library"
+)
+
+// recentCount is how many albums "lately added" shows.
+const recentCount = 8
+
+// pageSize is how many covers the wall shows at once.
+const pageSize = 96
+
+// spineGap is added to each album's tracks, so a single is still a spine.
+const spineGap = 6
+
+// Tints colour the spines of the shelf; "cover" takes each cover's colour.
+var tints = map[string]map[string]string{
+	"quality": {string(model.QualityHiRes): "var(--cyan)", string(model.QualityLossless): "var(--aqua)",
+		string(model.QualityLossy): "var(--orange)", string(model.QualityMixed): "var(--purple)"},
+	"words": {string(model.WordsSynced): "var(--aqua)", string(model.WordsText): "var(--cyan)",
+		string(model.WordsInstrumental): "var(--fg3)", string(model.WordsPartial): "var(--yellow)", string(model.WordsMissing): "var(--orange)"},
+}
+
+// legendOrder keeps the legend in a meaningful order, best first.
+var legendOrder = map[string][]string{
+	"quality": {string(model.QualityHiRes), string(model.QualityLossless), string(model.QualityMixed), string(model.QualityLossy)},
+	"words":   {string(model.WordsSynced), string(model.WordsText), string(model.WordsInstrumental), string(model.WordsPartial), string(model.WordsMissing)},
+}
+
+// noCover colours a spine whose album has no cover.
+const noCover = "var(--bg2)"
+
+type board struct {
+	Decade int
+	Count  int
+	Spines template.HTML // one link per album; written here, as a template took 80 ms for all
+}
+
+type swatch struct{ Key, Color string }
+
+type share struct {
+	Key     string
+	Percent int
+}
+
+type shelfData struct {
+	Albums, Tracks int
+	Tint           string
+	Boards         []board
+	Legend         []swatch
+	Health         []share
+	Recent         []model.Card
+}
+
+func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
+	cards, err := s.library.Cards()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
+	tint := r.URL.Query().Get("farbe")
+	if _, ok := tints[tint]; !ok {
+		tint = "cover"
+	}
+	data := shelfData{Albums: len(cards), Tint: tint, Boards: boards(cards, tint), Health: health(cards)}
+	for _, c := range cards {
+		data.Tracks += c.Tracks
+	}
+	for _, key := range legendOrder[tint] {
+		data.Legend = append(data.Legend, swatch{Key: key, Color: tints[tint][key]})
+	}
+	recent := library.Find(cards, library.Query{Order: library.ByAdded})
+	data.Recent = recent[:min(recentCount, len(recent))]
+	s.render(w, r, "regal", "nav.shelf", data)
+}
+
+// boards puts the albums on one board per decade, oldest first; albums
+// without a year go last.
+func boards(cards []model.Card, tint string) []board {
+	byDecade := map[int][]model.Card{}
+	for _, c := range library.Find(cards, library.Query{Order: library.ByYear}) {
+		d := library.Decade(c.Year)
+		byDecade[d] = append(byDecade[d], c)
+	}
+
+	sums, widest := map[int]int{}, 1
+	for d, cs := range byDecade {
+		for _, c := range cs {
+			sums[d] += c.Tracks + spineGap
+		}
+		widest = max(widest, sums[d])
+	}
+
+	decades := slices.Sorted(func(yield func(int) bool) {
+		for d := range byDecade {
+			if !yield(d) {
+				return
+			}
+		}
+	})
+	if len(decades) > 0 && decades[0] == library.NoYear {
+		decades = append(decades[1:], library.NoYear)
+	}
+
+	var out []board
+	for _, d := range decades {
+		var spines strings.Builder
+		for _, c := range byDecade[d] {
+			width := float64(c.Tracks+spineGap) / float64(widest) * 100
+			fmt.Fprintf(&spines, `<a href="%s" tabindex="-1" title="%s" style="--c:%s;--w:%.3f%%;--h:%d%%"></a>`,
+				html.EscapeString(albumPath(c.Folder)), html.EscapeString(c.Artist+" – "+c.Title),
+				html.EscapeString(spineColor(c, tint)), width, spineHeight(c.Folder))
+		}
+		out = append(out, board{Decade: d, Count: len(byDecade[d]), Spines: template.HTML(spines.String())})
+	}
+	return out
+}
+
+func spineColor(c model.Card, tint string) string {
+	switch tint {
+	case "quality":
+		return tints[tint][string(c.Quality)]
+	case "words":
+		return tints[tint][string(c.Words)]
+	}
+	if c.Color == "" {
+		return noCover
+	}
+	return c.Color
+}
+
+// spineHeight gives every album its own height, the same on every visit:
+// 72 to 100 % from its folder's name.
+func spineHeight(folder string) int {
+	h := fnv.New32a()
+	h.Write([]byte(folder))
+	return 72 + int(h.Sum32()%29)
+}
+
+// health says what share of the collection is in good order.
+func health(cards []model.Card) []share {
+	var lossless, words, complete, covered int
+	for _, c := range cards {
+		if c.Quality == model.QualityHiRes || c.Quality == model.QualityLossless {
+			lossless++
+		}
+		if c.Words != model.WordsPartial && c.Words != model.WordsMissing {
+			words++
+		}
+		if c.Expected == 0 || c.Tracks >= c.Expected {
+			complete++
+		}
+		if c.Color != "" {
+			covered++
+		}
+	}
+	pct := func(n int) int { return n * 100 / max(len(cards), 1) }
+	return []share{{"health.lossless", pct(lossless)}, {"health.words", pct(words)}, {"health.complete", pct(complete)}, {"health.cover", pct(covered)}}
+}
+
+// facet is a value to filter by, with how many albums have it.
+type facet struct {
+	Value string
+	Count int
+	On    bool
+	Link  string
+}
+
+type wallData struct {
+	Query     library.Query
+	List      bool
+	Found     int
+	Cards     []model.Card
+	Decades   []facet
+	Qualities []facet
+	Words     []facet
+	More      string // link to the next page, or ""
+	Back      string
+}
+
+func (s *server) wall(w http.ResponseWriter, r *http.Request) {
+	cards, err := s.library.Cards()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
+	params := r.URL.Query()
+	decade, _ := strconv.Atoi(params.Get("jahrzehnt"))
+	q := library.Query{Text: params.Get("q"), Decade: decade, Quality: model.Quality(params.Get("qualitaet")),
+		Words: model.Words(params.Get("texte")), Order: library.Order(params.Get("sortierung"))}
+	found := library.Find(cards, q)
+	page, _ := strconv.Atoi(params.Get("seite"))
+	page = min(max(page, 0), len(found)/pageSize) // a made-up big page would overflow
+
+	data := wallData{Query: q, List: params.Get("ansicht") == "liste", Found: len(found)}
+	data.Cards = found[min(page*pageSize, len(found)):min((page+1)*pageSize, len(found))]
+	if (page+1)*pageSize < len(found) {
+		data.More = with(params, "seite", strconv.Itoa(page+1))
+	}
+	if page > 0 {
+		data.Back = with(params, "seite", strconv.Itoa(page-1))
+	}
+	data.Decades, data.Qualities, data.Words = facets(cards, params)
+	s.render(w, r, "bibliothek", "nav.library", data)
+}
+
+// facets counts the albums per decade, quality and reach of lyrics.
+func facets(cards []model.Card, params url.Values) (decades, qualities, words []facet) {
+	byDecade, byQuality, byWords := map[int]int{}, map[string]int{}, map[string]int{}
+	for _, c := range cards {
+		byDecade[library.Decade(c.Year)]++
+		byQuality[string(c.Quality)]++
+		byWords[string(c.Words)]++
+	}
+
+	for _, d := range slices.Backward(slices.Sorted(func(yield func(int) bool) {
+		for d := range byDecade {
+			if !yield(d) {
+				return
+			}
+		}
+	})) {
+		decades = append(decades, toggle(params, "jahrzehnt", strconv.Itoa(d), byDecade[d]))
+	}
+	for _, key := range legendOrder["quality"] {
+		qualities = append(qualities, toggle(params, "qualitaet", key, byQuality[key]))
+	}
+	for _, key := range legendOrder["words"] {
+		words = append(words, toggle(params, "texte", key, byWords[key]))
+	}
+	return decades, qualities, words
+}
+
+// toggle makes a facet whose link sets the value, or takes it away if set.
+func toggle(params url.Values, key, value string, count int) facet {
+	on := params.Get(key) == value
+	next := value
+	if on {
+		next = ""
+	}
+	f := facet{Value: value, Count: count, On: on, Link: with(without(params, "seite"), key, next)}
+	return f
+}
+
+func with(params url.Values, key, value string) string {
+	out := url.Values{}
+	for k, v := range params {
+		out[k] = slices.Clone(v)
+	}
+	if value == "" {
+		out.Del(key)
+	} else {
+		out.Set(key, value)
+	}
+	return "?" + out.Encode()
+}
+
+func without(params url.Values, key string) url.Values {
+	out := url.Values{}
+	for k, v := range params {
+		if k != key {
+			out[k] = v
+		}
+	}
+	return out
+}

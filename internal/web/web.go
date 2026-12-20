@@ -1,19 +1,125 @@
-// Package web serves the pages. So far only the sign of life.
+// Package web serves the pages. A page reads only what the catalogue
+// holds; nothing waits for the music folders or the network.
 package web
 
 import (
+	"compress/gzip"
+	"embed"
+	"errors"
+	"html/template"
 	"io"
+	"io/fs"
+	"log/slog"
 	"net/http"
+	"strings"
+
+	"kontor/internal/i18n"
+	"kontor/internal/services/library"
 )
 
 // HealthPath answers while the server runs.
 const HealthPath = "/healthz"
 
+//go:embed templates/*.html
+var templateFiles embed.FS
+
+//go:embed static
+var static embed.FS
+
+// staticAge lets browsers keep styles, scripts and fonts for a day.
+const staticAge = "public, max-age=86400"
+
+// coverAge lets browsers keep a small cover for an hour; a new scan may
+// change it.
+const coverAge = "private, max-age=3600"
+
+type server struct {
+	library *library.Service
+	pages   map[string]*template.Template
+}
+
 // Handler returns all routes.
-func Handler() http.Handler {
+func Handler(lib *library.Service) http.Handler {
+	s := &server{library: lib, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
 	})
+
+	files, _ := fs.Sub(static, "static")
+	assets := http.FileServerFS(files)
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", staticAge)
+		assets.ServeHTTP(w, r)
+	})))
+
+	mux.HandleFunc("GET /{$}", s.shelf)
+	mux.HandleFunc("GET /bibliothek", s.wall)
+	mux.HandleFunc("GET /album/{folder...}", s.album)
+	mux.HandleFunc("GET /cover/{folder...}", s.cover)
 	return mux
+}
+
+// parse reads every page together with the frame around it.
+func parse() map[string]*template.Template {
+	out := map[string]*template.Template{}
+	for _, page := range []string{"regal", "bibliothek", "album"} {
+		t := template.New("layout.html").Funcs(funcs)
+		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
+	}
+	return out
+}
+
+// view is what every page gets: its language, which page it is, its data.
+type view struct {
+	Lang  i18n.Lang
+	Page  string
+	Title string
+	Data  any
+}
+
+func (s *server) render(w http.ResponseWriter, r *http.Request, page, title string, data any) {
+	lang := i18n.Pick(r.Header.Get("Accept-Language"))
+	var out strings.Builder
+	err := s.pages[page].Execute(&out, view{Lang: lang, Page: page, Title: title, Data: data})
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Vary", "Accept-Encoding")
+	if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		io.WriteString(w, out.String())
+		return
+	}
+
+	// The shelf is 1.3 MB of spines for 6,600 albums, 0.2 MB packed.
+	w.Header().Set("Content-Encoding", "gzip")
+	packed := gzip.NewWriter(w)
+	io.WriteString(packed, out.String())
+	packed.Close()
+}
+
+func (s *server) fail(w http.ResponseWriter, err error) {
+	if errors.Is(err, library.ErrNoAlbum) {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	slog.Error("page", "err", err)
+	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+}
+
+func (s *server) cover(w http.ResponseWriter, r *http.Request) {
+	thumb, err := s.library.Thumb(r.PathValue("folder"))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if len(thumb) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", coverAge)
+	w.Write(thumb)
 }
