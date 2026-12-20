@@ -32,6 +32,8 @@ type Album struct {
 }
 
 // beets keeps data_source as a flexible field, per album or per track.
+// Sorted by path, the tracks of one folder come together, also those added
+// to it later.
 const query = `
 SELECT cast(i.path AS TEXT), a.id, a.added, a.albumartist, a.album, a.year, coalesce(a.mb_albumid, ''),
        coalesce(aa.value, ia.value, ''), coalesce(ii.value, '0')
@@ -40,7 +42,7 @@ SELECT cast(i.path AS TEXT), a.id, a.added, a.albumartist, a.album, a.year, coal
   LEFT JOIN album_attributes aa ON aa.entity_id = a.id AND aa.key = 'data_source'
   LEFT JOIN item_attributes ia ON ia.entity_id = i.id AND ia.key = 'data_source'
   LEFT JOIN item_attributes ii ON ii.entity_id = i.id AND ii.key = 'lyrics_instrumental'
- ORDER BY a.id, i.id`
+ ORDER BY a.id, cast(i.path AS TEXT)`
 
 const instrumental = "1"
 

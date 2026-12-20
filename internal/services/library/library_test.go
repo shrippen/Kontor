@@ -267,3 +267,24 @@ INSERT INTO item_attributes VALUES (4, 'lyrics_instrumental', '1');`)
 		t.Errorf("notes %d, added %d, instrumental %s", notes, added, instrumental)
 	}
 }
+
+// A track added later to the first folder of an album keeps its mark.
+func TestFromBeetsAlternating(t *testing.T) {
+	w := newWorld(t)
+	for _, rel := range []string{"S/CD1/1.flac", "S/CD1/2.flac", "S/CD2/1.flac"} {
+		w.audio(t, rel, model.Tags{"ALBUM": {"S"}})
+	}
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+
+	got, err := w.library.FromBeets(beetsWith(t, `
+INSERT INTO albums VALUES (1, 100, '', 'S', 0, NULL);
+INSERT INTO items VALUES (1, cast('S/CD1/1.flac' AS BLOB), 1), (2, cast('S/CD2/1.flac' AS BLOB), 1), (3, cast('S/CD1/2.flac' AS BLOB), 1);
+INSERT INTO item_attributes VALUES (3, 'lyrics_instrumental', '1');`))
+	if err != nil || len(got) != 0 {
+		t.Errorf("differences %+v %v", got, err)
+	}
+	var instrumental string
+	if err := w.db.QueryRow("SELECT coalesce(group_concat(folder || '/' || name), '') FROM track_notes").Scan(&instrumental); err != nil || instrumental != "S/CD1/2.flac" {
+		t.Errorf("instrumental %q %v", instrumental, err)
+	}
+}
