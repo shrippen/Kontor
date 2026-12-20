@@ -11,7 +11,7 @@ func TestClientOf(t *testing.T) {
 	proxies := []string{"10.0.0.2"}
 	cases := []struct{ remote, forwarded, want string }{
 		{"192.0.2.1:5000", "", "192.0.2.1"},
-		{"192.0.2.1:5001", "198.51.100.7", "192.0.2.1"},           // not a proxy: header ignored
+		{"192.0.2.1:5001", "198.51.100.7", "192.0.2.1"},            // not a proxy: header ignored
 		{"10.0.0.2:4000", "1.2.3.4, 198.51.100.7", "198.51.100.7"}, // the proxy's own entry
 		{"10.0.0.2:4000", "", "10.0.0.2"},
 		{"[2001:db8:1:2:aaaa::1]:80", "", "2001:db8:1:2::"},
