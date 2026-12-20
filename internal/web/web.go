@@ -37,13 +37,12 @@ const coverAge = "private, max-age=3600"
 type server struct {
 	library *library.Service
 	auth    *auth.Service
-	proxies []string // whose X-Forwarded-For names the client
 	pages   map[string]*template.Template
 }
 
 // Handler returns all routes.
-func Handler(lib *library.Service, signIn *auth.Service, proxies []string) http.Handler {
-	s := &server{library: lib, auth: signIn, proxies: proxies, pages: parse()}
+func Handler(lib *library.Service, signIn *auth.Service) http.Handler {
+	s := &server{library: lib, auth: signIn, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")

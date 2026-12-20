@@ -17,17 +17,12 @@ func newService(t *testing.T) *Service {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
-	s := New(repos.NewAuth(d))
-	s.wait = 0
-	return s
+	return New(repos.NewAuth(d))
 }
-
-// owner is the address the owner signs in from.
-const owner = "192.0.2.1"
 
 func TestSignIn(t *testing.T) {
 	s := newService(t)
-	if _, err := s.SignIn(owner, "anything at all"); !errors.Is(err, ErrNoPassword) {
+	if _, err := s.SignIn("anything at all"); !errors.Is(err, ErrNoPassword) {
 		t.Errorf("no password: %v", err)
 	}
 	if err := s.SetPassword("short"); !errors.Is(err, errShort) {
@@ -36,11 +31,11 @@ func TestSignIn(t *testing.T) {
 	if err := s.SetPassword("fog on the elbe"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SignIn(owner, "fog on the Elbe"); !errors.Is(err, ErrWrong) {
+	if _, err := s.SignIn("fog on the Elbe"); !errors.Is(err, ErrWrong) {
 		t.Errorf("wrong: %v", err)
 	}
 
-	token, err := s.SignIn(owner, "fog on the elbe")
+	token, err := s.SignIn("fog on the elbe")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,68 +61,76 @@ func TestSignIn(t *testing.T) {
 	}
 }
 
-// Guesses sent at once do not queue: one is checked, the others are
-// turned away at once, and only the one checked costs its wait.
-func TestGuessesAtOnce(t *testing.T) {
+// After failLimit wrong passwords within failWindow every sign-in is turned
+// away, the right password too, until the window has passed (as in Andon).
+func TestThrottle(t *testing.T) {
 	s := newService(t)
-	s.wait = 200 * time.Millisecond
 	if err := s.SetPassword("fog on the elbe"); err != nil {
 		t.Fatal(err)
 	}
+	start := time.Now()
+	s.now = func() time.Time { return start }
 
-	const guesses = 4
-	errs := make(chan error, guesses)
-	for range guesses {
-		go func() {
-			_, err := s.SignIn(owner, "not the password")
-			errs <- err
-		}()
-	}
-	busy, wrong := 0, 0
-	for range guesses {
-		switch err := <-errs; {
-		case errors.Is(err, ErrBusy):
-			busy++
-		case errors.Is(err, ErrWrong):
-			wrong++
+	for i := range failLimit {
+		if _, err := s.SignIn("not the password"); !errors.Is(err, ErrWrong) {
+			t.Fatalf("guess %d: %v", i, err)
 		}
 	}
-	if busy != guesses-1 || wrong != 1 {
-		t.Errorf("%d busy, %d wrong of %d", busy, wrong, guesses)
+	if _, err := s.SignIn("fog on the elbe"); !errors.Is(err, ErrThrottled) {
+		t.Errorf("right password while throttled: %v", err)
+	}
+
+	s.now = func() time.Time { return start.Add(failWindow) }
+	if _, err := s.SignIn("fog on the elbe"); err != nil {
+		t.Errorf("after the window: %v", err)
 	}
 }
 
-// Someone guessing without pause from elsewhere does not keep the owner out.
-func TestOwnerAmidGuesses(t *testing.T) {
+// A sign-in clears the failures before it.
+func TestSignInClears(t *testing.T) {
+	s := newService(t)
+	if err := s.SetPassword("fog on the elbe"); err != nil {
+		t.Fatal(err)
+	}
+	for range failLimit - 1 {
+		s.SignIn("not the password")
+	}
+	if _, err := s.SignIn("fog on the elbe"); err != nil {
+		t.Fatal(err)
+	}
+	for i := range failLimit {
+		if _, err := s.SignIn("not the password"); !errors.Is(err, ErrWrong) {
+			t.Fatalf("guess %d after a sign-in: %v", i, err)
+		}
+	}
+}
+
+// Guesses sent at once are booked before they are checked, so a burst
+// cannot pass the limit before the first failure counts.
+func TestGuessesAtOnce(t *testing.T) {
 	s := newService(t)
 	if err := s.SetPassword("fog on the elbe"); err != nil {
 		t.Fatal(err)
 	}
 
-	stop := make(chan struct{})
-	defer close(stop)
-	for range 2 {
+	const guesses = 3 * failLimit
+	errs := make(chan error, guesses)
+	for range guesses {
 		go func() {
-			for {
-				select {
-				case <-stop:
-					return
-				default:
-					s.SignIn("203.0.113.9", "not the password")
-				}
-			}
+			_, err := s.SignIn("not the password")
+			errs <- err
 		}()
 	}
-	time.Sleep(100 * time.Millisecond) // the guesses are under way
-
-	for try := range 5 {
-		if _, err := s.SignIn(owner, "fog on the elbe"); err == nil {
-			return
-		} else if !errors.Is(err, ErrBusy) {
-			t.Fatal(err)
+	wrong := 0
+	for range guesses {
+		switch err := <-errs; {
+		case errors.Is(err, ErrWrong):
+			wrong++
+		case !errors.Is(err, ErrThrottled):
+			t.Errorf("guess: %v", err)
 		}
-		t.Logf("try %d busy", try)
-		time.Sleep(50 * time.Millisecond)
 	}
-	t.Error("the owner stays out while someone guesses")
+	if wrong != failLimit {
+		t.Errorf("%d of %d guesses checked, want %d", wrong, guesses, failLimit)
+	}
 }

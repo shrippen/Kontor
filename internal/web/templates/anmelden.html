@@ -4,7 +4,7 @@
   {{if .NoPassword}}<p role="alert">{{t $l "signin.none"}}</p>
   {{else}}
   {{if .Wrong}}<p role="alert">{{t $l "signin.wrong"}}</p>{{end}}
-  {{if .Busy}}<p role="alert">{{t $l "signin.busy"}}</p>{{end}}
+  {{if .Throttled}}<p role="alert">{{t $l "signin.throttled"}}</p>{{end}}
   <label class="field"><span>{{t $l "signin.password"}}</span><input class="input" type="password" name="passwort" autocomplete="current-password" required autofocus></label>
   <button class="btn btn-primary">{{t $l "signin.go"}}</button>
   {{end}}

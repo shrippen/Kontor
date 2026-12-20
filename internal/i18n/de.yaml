@@ -69,4 +69,4 @@ signin.go: Anmelden
 signin.wrong: Das Passwort stimmt nicht.
 signin.none: Es ist noch kein Passwort gesetzt. Setze es auf dem Server mit „kontor password“.
 signin.out: Abmelden
-signin.busy: Gerade wird eine andere Anmeldung geprüft. Versuch es gleich noch einmal.
+signin.throttled: Zu viele falsche Passwörter. Versuch es in einer Viertelstunde wieder.

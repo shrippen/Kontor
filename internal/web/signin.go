@@ -49,7 +49,7 @@ func (s *server) guard(next http.Handler) http.Handler {
 const formLimit = 4 << 10
 
 type signInData struct {
-	Busy       bool
+	Throttled  bool
 	Wrong      bool
 	NoPassword bool
 }
@@ -65,9 +65,9 @@ func (s *server) signInPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
-	token, err := s.auth.SignIn(clientOf(r, s.proxies), r.PostFormValue("passwort"))
-	if errors.Is(err, auth.ErrBusy) {
-		s.renderAs(w, r, http.StatusTooManyRequests, "anmelden", "signin.title", signInData{Busy: true})
+	token, err := s.auth.SignIn(r.PostFormValue("passwort"))
+	if errors.Is(err, auth.ErrThrottled) {
+		s.renderAs(w, r, http.StatusTooManyRequests, "anmelden", "signin.title", signInData{Throttled: true})
 		return
 	}
 	if errors.Is(err, auth.ErrWrong) || errors.Is(err, auth.ErrNoPassword) {

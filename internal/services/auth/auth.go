@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -23,10 +24,14 @@ const minLength = 10
 // Lasting is how long a sign-in holds.
 const Lasting = 30 * 24 * time.Hour
 
-// wrongWait slows down guessing: each wrong password costs a second.
-const wrongWait = time.Second
+// After failLimit wrong passwords within failWindow every sign-in is turned
+// away until the window has passed, as in Andon for one account.
+const (
+	failLimit  = 5
+	failWindow = 15 * time.Minute
+)
 
-// checksAtOnce caps the bcrypt checks running together, whoever sends them.
+// checksAtOnce bounds the bcrypt checks running together; more wait.
 const checksAtOnce = 4
 
 // tokenBytes is the length of a sign-in token: 256 bits.
@@ -37,9 +42,8 @@ var (
 	errShort = fmt.Errorf("the password needs at least %d characters", minLength)
 	// ErrWrong means the password does not fit.
 	ErrWrong = errors.New("wrong password")
-	// ErrBusy means a sign-in from the same place, or too many from
-	// everywhere, are being checked; try again shortly.
-	ErrBusy = errors.New("another sign-in is being checked")
+	// ErrThrottled means too many wrong passwords lately; try again later.
+	ErrThrottled = errors.New("too many wrong passwords; try again later")
 	// ErrNoPassword means none is set; kontor password sets one.
 	ErrNoPassword = errors.New("no password set; run kontor password")
 )
@@ -47,18 +51,16 @@ var (
 // Service checks passwords and sign-ins.
 type Service struct {
 	repo *repos.Auth
-	wait time.Duration
 	now  func() time.Time
 
-	mu       sync.Mutex
-	checking map[string]bool // clients with a guess under way
-	slots    chan struct{}   // bcrypt checks under way, at most checksAtOnce
+	mu    sync.Mutex
+	fails []time.Time   // wrong passwords, and guesses being checked
+	slots chan struct{} // bcrypt checks running, at most checksAtOnce
 }
 
 // New returns the service.
 func New(repo *repos.Auth) *Service {
-	return &Service{repo: repo, wait: wrongWait, now: time.Now,
-		checking: map[string]bool{}, slots: make(chan struct{}, checksAtOnce)}
+	return &Service{repo: repo, now: time.Now, slots: make(chan struct{}, checksAtOnce)}
 }
 
 // SetPassword replaces the password and signs everyone out.
@@ -79,9 +81,8 @@ func (s *Service) HasPassword() (bool, error) {
 	return hash != "", err
 }
 
-// SignIn checks the password sent from client (an address) and returns a
-// new token for the cookie.
-func (s *Service) SignIn(client, password string) (string, error) {
+// SignIn checks the password and returns a new token for the cookie.
+func (s *Service) SignIn(password string) (string, error) {
 	hash, err := s.repo.Password()
 	if err != nil {
 		return "", err
@@ -90,21 +91,13 @@ func (s *Service) SignIn(client, password string) (string, error) {
 		return "", ErrNoPassword
 	}
 
-	// One guess at a time per client, each wrong one costing its wait:
-	// one sent meanwhile is turned away at once, so no queue grows, and
-	// guessing from one place does not keep the owner out elsewhere.
-	if !s.begin(client) {
-		return "", ErrBusy
+	if !s.book() {
+		return "", ErrThrottled
 	}
-	defer s.end(client)
-	ok, err := s.check(hash, password)
-	if err != nil {
-		return "", err
-	}
-	if !ok {
-		time.Sleep(s.wait)
+	if !s.check(hash, password) {
 		return "", ErrWrong
 	}
+	s.clear()
 
 	raw := make([]byte, tokenBytes)
 	if _, err := rand.Read(raw); err != nil {
@@ -118,33 +111,31 @@ func (s *Service) SignIn(client, password string) (string, error) {
 	return token, s.repo.AddSession(digest(token), now)
 }
 
-// begin marks a guess from client as under way, unless one already is.
-func (s *Service) begin(client string) bool {
+// book counts a guess as wrong before it is checked, so a burst cannot pass
+// the limit before the first failure counts; false when the limit is reached.
+func (s *Service) book() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.checking[client] {
+	now := s.now()
+	s.fails = slices.DeleteFunc(s.fails, func(at time.Time) bool { return now.Sub(at) >= failWindow })
+	if len(s.fails) >= failLimit {
 		return false
 	}
-	s.checking[client] = true
+	s.fails = append(s.fails, now)
 	return true
 }
 
-func (s *Service) end(client string) {
+// clear forgets the failures once the owner is in.
+func (s *Service) clear() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.checking, client)
+	s.fails = nil
 }
 
-// check compares in one of the free slots, so many places guessing at once
-// cannot take the whole machine; with none free it is ErrBusy.
-func (s *Service) check(hash, password string) (bool, error) {
-	select {
-	case s.slots <- struct{}{}:
-	default:
-		return false, ErrBusy
-	}
+func (s *Service) check(hash, password string) bool {
+	s.slots <- struct{}{}
 	defer func() { <-s.slots }()
-	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil, nil
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
 }
 
 // SignedIn tells whether a token belongs to a sign-in that still holds.

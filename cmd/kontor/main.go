@@ -48,7 +48,7 @@ func (a *app) serve(ctx context.Context) error {
 
 	go a.backup(ctx)
 
-	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(a.library, a.auth, a.set.Proxies), ReadHeaderTimeout: headerTimeout}
+	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(a.library, a.auth), ReadHeaderTimeout: headerTimeout}
 	failed := make(chan error, 1)
 	go func() { failed <- server.ListenAndServe() }()
 	slog.Info("kontor runs", "version", version, "listen", a.set.Listen, "read_only", a.set.ReadOnly)

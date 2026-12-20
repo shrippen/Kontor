@@ -64,11 +64,11 @@ func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 	if err := signIn.SetPassword(password); err != nil {
 		t.Fatal(err)
 	}
-	token, err := signIn.SignIn("test", password)
+	token, err := signIn.SignIn(password)
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(web.Handler(lib, signIn, nil))
+	server := httptest.NewServer(web.Handler(lib, signIn))
 	t.Cleanup(server.Close)
 	tokens[server] = token
 	return server
@@ -242,5 +242,30 @@ func TestSignInWrong(t *testing.T) {
 	body, _ := io.ReadAll(res.Body)
 	if res.StatusCode != http.StatusUnauthorized || !strings.Contains(string(body), "The password is wrong.") {
 		t.Errorf("%d %s: %.60q", res.StatusCode, res.Header.Get("Content-Type"), body)
+	}
+}
+
+// Too many wrong passwords answer 429 and say when to try again.
+func TestSignInThrottled(t *testing.T) {
+	server := site(t)
+	post := func() (int, string) {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, server.URL+"/anmelden", strings.NewReader("passwort=wrong+one%21"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Accept-Language", "en")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(body)
+	}
+
+	for range 5 {
+		post()
+	}
+	if code, body := post(); code != http.StatusTooManyRequests || !strings.Contains(body, "quarter of an hour") {
+		t.Errorf("throttled: %d", code)
 	}
 }
