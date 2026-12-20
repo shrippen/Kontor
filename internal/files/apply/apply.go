@@ -143,11 +143,11 @@ func (w *Writer) Status(step model.Step) (Status, error) {
 	if err != nil {
 		return "", err
 	}
-	fromThere, err := exists(from)
+	fromThere, err := files.Exists(from)
 	if err != nil {
 		return "", err
 	}
-	toThere, err := exists(to)
+	toThere, err := files.Exists(to)
 	if err != nil {
 		return "", err
 	}
@@ -386,7 +386,7 @@ func (w *Writer) prune(root model.Root, dir string) error {
 func rename(from, to string) error {
 	err := unix.Renameat2(unix.AT_FDCWD, from, unix.AT_FDCWD, to, unix.RENAME_NOREPLACE)
 	if errors.Is(err, unix.EINVAL) || errors.Is(err, unix.ENOSYS) {
-		there, checkErr := exists(to)
+		there, checkErr := files.Exists(to)
 		if checkErr != nil {
 			return checkErr
 		}
@@ -406,14 +406,6 @@ func rename(from, to string) error {
 
 func temp(path string) string {
 	return filepath.Join(filepath.Dir(path), scan.TempPrefix+filepath.Base(path))
-}
-
-func exists(path string) (bool, error) {
-	_, err := os.Lstat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	return err == nil, err
 }
 
 func syncFile(path string) error {

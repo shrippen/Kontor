@@ -5,6 +5,8 @@ package files
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -50,4 +52,14 @@ func inside(root, abs string) error {
 		return nil
 	}
 	return nil
+}
+
+// Exists tells whether there is a file or folder at abs; a link counts as
+// itself, not as what it points to.
+func Exists(abs string) (bool, error) {
+	_, err := os.Lstat(abs)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
 }

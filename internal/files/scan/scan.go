@@ -4,7 +4,6 @@ package scan
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -84,11 +83,7 @@ func Exists(folders files.Folders, place model.Place) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	_, err = os.Lstat(abs)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	return err == nil, err
+	return files.Exists(abs)
 }
 
 // Folder reads an album folder with its subfolders (CD1, Scans). An audio
