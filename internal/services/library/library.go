@@ -20,6 +20,10 @@ import (
 	"kontor/internal/repos"
 )
 
+// ErrNoScan means the catalogue is empty: beets' folders could not be
+// matched to the disk's spelling.
+var ErrNoScan = errors.New("the catalogue is empty; run kontor scan first")
+
 // ErrEmpty means a library that had albums has none now.
 var ErrEmpty = errors.New("no music in the library; is it mounted?")
 
@@ -197,12 +201,19 @@ func (s *Service) FromBeets(file string) ([]Difference, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(all) == 0 {
+		return nil, ErrNoScan
+	}
 
 	known = inLibrary(known, all)
+	// Of two albums in one folder the first keeps its notes; compare
+	// reports the second.
 	notes := make([]model.Note, 0, len(known))
+	noted := map[string]bool{}
 	for _, album := range known {
-		if !album.Outside {
+		if !album.Outside && !noted[album.Note.Folder] {
 			notes = append(notes, album.Note)
+			noted[album.Note.Folder] = true
 		}
 	}
 	if err := s.albums.Note(notes); err != nil {
@@ -240,12 +251,18 @@ func compare(known []beets.Album, all []model.Album) []Difference {
 	}
 
 	var out []Difference
+	seen := map[string]bool{}
 	for _, theirs := range known {
 		folder := theirs.Note.Folder
 		if theirs.Outside {
 			out = append(out, Difference{Folder: folder, What: "outside the library"})
 			continue
 		}
+		if seen[folder] {
+			out = append(out, Difference{Folder: folder, What: "several albums in beets"})
+			continue
+		}
+		seen[folder] = true
 		ours, ok := have[folder]
 		if !ok {
 			out = append(out, Difference{Folder: folder, What: "only in beets"})

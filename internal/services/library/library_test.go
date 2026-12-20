@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -161,6 +162,16 @@ func TestScanRefusesEmptyLibrary(t *testing.T) {
 
 func beetsFile(t *testing.T) string {
 	t.Helper()
+	return beetsWith(t, `
+INSERT INTO albums VALUES (1, 1771065473.07, 'A', 'One', 2001, 'ID-1'), (2, 1771065999, 'C', 'Three', 2003, NULL), (3, 1771065999, 'D', 'Four', 2004, NULL), (4, 1771065999, '', 'Two', 0, NULL);
+INSERT INTO items VALUES (1, cast('A/One/1.flac' AS BLOB), 1), (2, cast('A/One/2.flac' AS BLOB), 1), (3, cast('C/Three/1.mp3' AS BLOB), 2), (4, cast('/inbox/auto/1/1.mp3' AS BLOB), 3), (5, cast('b/TWO/1.mp3' AS BLOB), 4);
+INSERT INTO album_attributes VALUES (2, 'data_source', 'Discogs');
+INSERT INTO item_attributes VALUES (1, 'data_source', 'MusicBrainz'), (2, 'lyrics_instrumental', '1'), (3, 'lyrics_instrumental', '0');`)
+}
+
+// beetsWith makes a library.db of beets with rows.
+func beetsWith(t *testing.T, rows string) string {
+	t.Helper()
 	file := filepath.Join(t.TempDir(), "library.db")
 	d, err := sql.Open("sqlite3", "file:"+file)
 	if err != nil {
@@ -171,11 +182,7 @@ func beetsFile(t *testing.T) string {
 CREATE TABLE albums (id INTEGER PRIMARY KEY, added REAL, albumartist TEXT, album TEXT, year INTEGER, mb_albumid TEXT);
 CREATE TABLE items (id INTEGER PRIMARY KEY, path BLOB, album_id INTEGER);
 CREATE TABLE album_attributes (entity_id INTEGER, key TEXT, value TEXT);
-CREATE TABLE item_attributes (entity_id INTEGER, key TEXT, value TEXT);
-INSERT INTO albums VALUES (1, 1771065473.07, 'A', 'One', 2001, 'ID-1'), (2, 1771065999, 'C', 'Three', 2003, NULL), (3, 1771065999, 'D', 'Four', 2004, NULL), (4, 1771065999, '', 'Two', 0, NULL);
-INSERT INTO items VALUES (1, cast('A/One/1.flac' AS BLOB), 1), (2, cast('A/One/2.flac' AS BLOB), 1), (3, cast('C/Three/1.mp3' AS BLOB), 2), (4, cast('/inbox/auto/1/1.mp3' AS BLOB), 3), (5, cast('b/TWO/1.mp3' AS BLOB), 4);
-INSERT INTO album_attributes VALUES (2, 'data_source', 'Discogs');
-INSERT INTO item_attributes VALUES (1, 'data_source', 'MusicBrainz'), (2, 'lyrics_instrumental', '1'), (3, 'lyrics_instrumental', '0');`)
+CREATE TABLE item_attributes (entity_id INTEGER, key TEXT, value TEXT);` + rows)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,6 +191,9 @@ INSERT INTO item_attributes VALUES (1, 'data_source', 'MusicBrainz'), (2, 'lyric
 
 func TestFromBeets(t *testing.T) {
 	w := newWorld(t)
+	if _, err := w.library.FromBeets(beetsFile(t)); !errors.Is(err, library.ErrNoScan) {
+		t.Errorf("before a scan: %v", err)
+	}
 	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}, "ALBUMARTIST": {"A"}, "DATE": {"2002"}, "MUSICBRAINZ_ALBUMID": {"id-1"}})
 	w.audio(t, "B/Two/1.mp3", model.Tags{"ALBUM": {"Two"}})
 	w.scan(t, library.Result{Albums: 2, Read: 2})
@@ -216,5 +226,44 @@ func TestFromBeets(t *testing.T) {
 	// Twice is as good as once.
 	if _, err := w.library.FromBeets(file); err != nil || w.count(t, "album_notes") != 3 {
 		t.Errorf("second run: %v", err)
+	}
+}
+
+// An album in two folders gives each its notes; two albums in one folder
+// are reported, and the first keeps its date.
+func TestFromBeetsFolders(t *testing.T) {
+	w := newWorld(t)
+	for _, rel := range []string{"S/CD1/1.flac", "S/CD1/2.flac", "S/CD2/1.flac", "S/CD2/2.flac", "Q/Both/1.flac", "Q/Both/2.flac"} {
+		w.audio(t, rel, model.Tags{"ALBUM": {path.Dir(rel)}})
+	}
+	w.scan(t, library.Result{Albums: 3, Read: 3})
+
+	file := beetsWith(t, `
+INSERT INTO albums VALUES (1, 100, '', 'S/CD1', 0, NULL), (2, 200, '', 'Q/Both', 0, NULL), (3, 300, '', 'Q/Both', 0, NULL);
+INSERT INTO items VALUES (1, cast('S/CD1/1.flac' AS BLOB), 1), (2, cast('S/CD1/2.flac' AS BLOB), 1),
+  (3, cast('S/CD2/1.flac' AS BLOB), 1), (4, cast('S/CD2/2.flac' AS BLOB), 1),
+  (5, cast('Q/Both/1.flac' AS BLOB), 2), (6, cast('Q/Both/2.flac' AS BLOB), 3);
+INSERT INTO item_attributes VALUES (4, 'lyrics_instrumental', '1');`)
+	got, err := w.library.FromBeets(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []library.Difference{
+		{Folder: "S/CD2", What: "title", Beets: "S/CD1", Kontor: "S/CD2"},
+		{Folder: "Q/Both", What: "tracks", Beets: "1", Kontor: "2"},
+		{Folder: "Q/Both", What: "several albums in beets"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %+v", got)
+	}
+
+	var notes, added int64
+	var instrumental string
+	if err := w.db.QueryRow(`SELECT (SELECT count(*) FROM album_notes), (SELECT added FROM album_notes WHERE folder = 'Q/Both'),
+		(SELECT group_concat(folder || '/' || name) FROM track_notes)`).Scan(&notes, &added, &instrumental); err != nil {
+		t.Fatal(err)
+	}
+	if notes != 3 || added != 200 || instrumental != "S/CD2/2.flac" {
+		t.Errorf("notes %d, added %d, instrumental %s", notes, added, instrumental)
 	}
 }

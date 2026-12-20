@@ -15,10 +15,11 @@ import (
 	"kontor/internal/model"
 )
 
-// ErrAbsolute means that beets does not store paths below the library.
-var ErrAbsolute = errors.New("beets keeps only absolute paths here, expected them below the library")
+// errAbsolute means that beets does not store paths below the library.
+var errAbsolute = errors.New("beets keeps only absolute paths here, expected them below the library")
 
-// Album is an album as beets knows it.
+// Album is an album as beets knows it, in one folder: an album of beets in
+// two folders gives two.
 type Album struct {
 	Note        model.Note
 	Outside     bool   // not in the library: Folder is an absolute path
@@ -59,7 +60,7 @@ func Read(file string) ([]Album, error) {
 	defer rows.Close()
 
 	var out []Album
-	last, inside := int64(-1), false
+	lastID, lastFolder, inside := int64(-1), "", false
 	for rows.Next() {
 		var track, source, sung string
 		var id int64
@@ -68,12 +69,13 @@ func Read(file string) ([]Album, error) {
 		if err := rows.Scan(&track, &id, &added, &album.Artist, &album.Title, &album.Year, &album.ReleaseID, &source, &sung); err != nil {
 			return nil, err
 		}
-		if id != last {
+		folder := path.Dir(track)
+		if id != lastID || folder != lastFolder {
 			album.Outside = path.IsAbs(track)
 			inside = inside || !album.Outside
-			album.Note = model.Note{Folder: path.Dir(track), Added: time.Unix(int64(added), 0), Source: source}
+			album.Note = model.Note{Folder: folder, Added: time.Unix(int64(added), 0), Source: source}
 			out = append(out, album)
-			last = id
+			lastID, lastFolder = id, folder
 		}
 		now := &out[len(out)-1]
 		now.Tracks++
@@ -82,7 +84,7 @@ func Read(file string) ([]Album, error) {
 		}
 	}
 	if len(out) > 0 && !inside {
-		return nil, ErrAbsolute
+		return nil, errAbsolute
 	}
 	return out, rows.Err()
 }
