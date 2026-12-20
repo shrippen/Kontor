@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.senan.xyz/taglib"
@@ -563,7 +564,8 @@ func TestOthersGoOn(t *testing.T) {
 	if err := w.service(blocked).Apply(other.ID); err != nil {
 		t.Errorf("other album: %v", err)
 	}
-	if err := w.service(blocked).Apply(same.ID); !errors.Is(err, change.ErrUnfinished) {
+	// Retry is for stuck changes only; this one the next command tries.
+	if err := w.service(blocked).Apply(same.ID); !errors.Is(err, change.ErrUnfinished) || strings.Contains(err.Error(), "kontor retry") {
 		t.Errorf("same album: %v", err)
 	}
 	if state := w.state(t, other.ID); state != model.StateApplied {
@@ -648,7 +650,7 @@ func TestStuckComesFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := w.good().Apply(second.ID); !errors.Is(err, change.ErrUnfinished) {
+	if err := w.good().Apply(second.ID); !errors.Is(err, change.ErrUnfinished) || !strings.Contains(err.Error(), "kontor retry") {
 		t.Errorf("second import: %v", err)
 	}
 	if err := w.good().Retry(first.ID); err != nil {
