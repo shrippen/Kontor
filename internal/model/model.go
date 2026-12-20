@@ -107,9 +107,17 @@ type TrackRow struct {
 
 // Entry is an album in the catalogue with all its files.
 type Entry struct {
-	Album  Album
-	Tracks []TrackRow
-	Others []File
+	Album   Album
+	Tracks  []TrackRow
+	Others  []File
+	Picture Place  // where the cover is: a picture file or a track; Rel "" if none
+	Cover   *Cover // nil until read, and when reading failed
+}
+
+// Cover is the small copy of an album's cover that pages show.
+type Cover struct {
+	Color string // the colour most of it has, "#a0b1c2"; "" if no picture could be made
+	Thumb []byte // JPEG
 }
 
 // Note is what only Kontor knows about an album; the files do not say it.

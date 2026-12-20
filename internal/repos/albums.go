@@ -44,7 +44,16 @@ func (r *Albums) All() ([]model.Album, error) {
 
 // Broken returns the folders with files that could not be read.
 func (r *Albums) Broken() ([]string, error) {
-	rows, err := r.db.Query("SELECT folder FROM albums WHERE problems > 0")
+	return r.folders("SELECT folder FROM albums WHERE problems > 0")
+}
+
+// Uncovered returns the folders whose cover is not read yet.
+func (r *Albums) Uncovered() ([]string, error) {
+	return r.folders("SELECT folder FROM albums WHERE cover != '' AND folder NOT IN (SELECT folder FROM covers)")
+}
+
+func (r *Albums) folders(query string) ([]string, error) {
+	rows, err := r.db.Query(query)
 	if err != nil {
 		return nil, err
 	}
@@ -143,6 +152,13 @@ func putAlbum(tx *sql.Tx, entry model.Entry) error {
 		return err
 	}
 
+	if c := entry.Cover; c != nil {
+		// A picture that could not be made is stored empty, so it is not read again.
+		thumb := append([]byte{}, c.Thumb...)
+		if _, err := tx.Exec("INSERT INTO covers (folder, color, thumb) VALUES (?, ?, ?)", a.Folder, c.Color, thumb); err != nil {
+			return err
+		}
+	}
 	for _, file := range entry.Others {
 		if err := putFile(tx, a.Folder, file); err != nil {
 			return err

@@ -78,10 +78,18 @@ func (s *Service) Scan(ctx context.Context) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	uncovered, err := s.albums.Uncovered()
+	if err != nil {
+		return Result{}, err
+	}
+	again := map[string]bool{}
+	for _, folder := range append(broken, uncovered...) {
+		again[folder] = true
+	}
 
 	var changed, gone []string
 	for folder, list := range now {
-		if slices.Contains(broken, folder) || !same(before[folder], list) {
+		if again[folder] || !same(before[folder], list) {
 			changed = append(changed, folder)
 		}
 	}
@@ -128,7 +136,7 @@ func (s *Service) readAll(ctx context.Context, folders []string, files map[strin
 					cancel(err)
 					return
 				}
-				done <- checks.Entry(found)
+				done <- s.entry(found)
 			}
 		})
 	}
@@ -144,6 +152,23 @@ func (s *Service) readAll(ctx context.Context, folders []string, files map[strin
 		}
 	}
 	return context.Cause(ctx)
+}
+
+// entry sums a folder up for the catalogue, with its cover. A cover that
+// cannot be read is left out and read again next time.
+func (s *Service) entry(found model.Folder) model.Entry {
+	entry := checks.Entry(found)
+	if entry.Album.Cover == model.CoverNone {
+		return entry
+	}
+
+	cover, err := scan.Cover(s.folders, entry.Picture)
+	if err != nil {
+		slog.Warn("cover", "folder", found.Place.Rel, "err", err)
+		return entry
+	}
+	entry.Cover = &cover
+	return entry
 }
 
 func (s *Service) store(done <-chan model.Entry, total int) error {
