@@ -5,12 +5,15 @@ package musicbrainz
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,9 +28,11 @@ const (
 	DefaultURL = "https://musicbrainz.org/ws/2/"
 	interval   = time.Second
 
-	attempts  = 5
-	timeout   = 30 * time.Second
-	releaseIn = "recordings artist-credits labels release-groups genres aliases recording-level-rels artist-rels isrcs work-level-rels work-rels"
+	attempts = 5
+	// longestWait caps a Retry-After, so a wrong one cannot stop Kontor.
+	longestWait = time.Minute
+	timeout     = 30 * time.Second
+	releaseIn   = "recordings artist-credits labels release-groups genres aliases recording-level-rels artist-rels isrcs work-level-rels work-rels"
 )
 
 var (
@@ -73,19 +78,33 @@ func (c *Client) Release(ctx context.Context, id string) (model.Release, error) 
 	return wrkit.ParseRelease(data)
 }
 
-// get tries again while the service is busy; it often is for a moment.
+// busyError is a busy service or a dropped connection, with the wait the
+// service asked for (Retry-After), if any.
+type busyError struct {
+	err   error
+	after time.Duration
+}
+
+func (e *busyError) Error() string                      { return e.err.Error() }
+func (e *busyError) Unwrap() error                      { return e.err }
+func (e *busyError) wait(d time.Duration) time.Duration { return max(d, e.after) }
+
+// get tries again while the service is busy or the network gone; both often
+// are for a moment. The wait grows with each try, and is at least what
+// the service asked for.
 func (c *Client) get(ctx context.Context, address string) ([]byte, error) {
 	var data []byte
 	var err error
+	var busy *busyError
 	for attempt := range attempts {
 		if attempt > 0 {
 			select {
 			case <-ctx.Done():
 				return nil, ctx.Err()
-			case <-time.After(time.Duration(attempt) * c.pause):
+			case <-time.After(busy.wait(time.Duration(attempt) * c.pause)):
 			}
 		}
-		if data, err = c.once(ctx, address); !errors.Is(err, errBusy) {
+		if data, err = c.once(ctx, address); !errors.As(err, &busy) {
 			return data, err
 		}
 	}
@@ -104,18 +123,51 @@ func (c *Client) once(ctx context.Context, address string) ([]byte, error) {
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, dropped(ctx, err)
 	}
 	defer resp.Body.Close()
 
 	switch {
 	case resp.StatusCode == http.StatusOK:
-		return io.ReadAll(resp.Body)
+		data, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return nil, dropped(ctx, err)
+		}
+		return data, nil
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, ErrNotFound
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError:
-		return nil, fmt.Errorf("%w (status %d)", errBusy, resp.StatusCode)
+		return nil, &busyError{err: fmt.Errorf("%w (status %d)", errBusy, resp.StatusCode), after: retryAfter(resp)}
 	default:
 		return nil, fmt.Errorf("MusicBrainz answered %d", resp.StatusCode)
 	}
+}
+
+// retryAfter reads Retry-After in seconds; 0 when absent or not seconds.
+func retryAfter(resp *http.Response) time.Duration {
+	seconds, err := strconv.Atoi(resp.Header.Get("Retry-After"))
+	if err != nil || seconds < 0 {
+		return 0
+	}
+	return min(time.Duration(seconds)*time.Second, longestWait)
+}
+
+// dropped makes a network failure busy, so it is tried again; what waiting
+// cannot change (a wrong address, a bad certificate) and a cancel are not.
+func dropped(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return err
+	}
+	var opErr *net.OpError
+	var dnsErr *net.DNSError
+	var netErr net.Error // *url.Error is one too, so only its Timeout counts
+	var badCert *tls.CertificateVerificationError
+	switch {
+	case errors.As(err, &badCert):
+		return err
+	case errors.As(err, &opErr), errors.As(err, &dnsErr), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF),
+		errors.As(err, &netErr) && netErr.Timeout():
+		return &busyError{err: err}
+	}
+	return err
 }

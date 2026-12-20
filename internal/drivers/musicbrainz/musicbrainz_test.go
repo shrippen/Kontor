@@ -98,3 +98,85 @@ func TestReleaseErrors(t *testing.T) {
 		t.Errorf("bad id: %v", err)
 	}
 }
+
+// A dropped connection is tried again like a busy server: the network
+// often is gone only for a moment (A-12).
+func TestReleaseAfterDrop(t *testing.T) {
+	count := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		count++
+		if count == 1 {
+			conn, _, _ := w.(http.Hijacker).Hijack()
+			conn.Close()
+			return
+		}
+		w.Write([]byte(sample(t)))
+	}))
+	t.Cleanup(srv.Close)
+	c := New(srv.URL+"/", "test")
+	c.pause = time.Millisecond
+	c.limiter = rate.NewLimiter(rate.Inf, 1)
+
+	if _, err := c.Release(context.Background(), id); err != nil {
+		t.Errorf("after a dropped connection: %v", err)
+	}
+}
+
+// A busy server's Retry-After is kept, so Kontor does not ask too early.
+func TestRetryAfter(t *testing.T) {
+	var asked []time.Time
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, time.Now())
+		if len(asked) == 1 {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Write([]byte(sample(t)))
+	}))
+	t.Cleanup(srv.Close)
+	c := New(srv.URL+"/", "test")
+	c.pause = time.Millisecond
+	c.limiter = rate.NewLimiter(rate.Inf, 1)
+
+	if _, err := c.Release(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if waited := asked[1].Sub(asked[0]); waited < time.Second {
+		t.Errorf("asked again after %v, Retry-After said 1s", waited)
+	}
+}
+
+// A connection that breaks in the middle of the answer is tried again too.
+func TestReleaseAfterCutBody(t *testing.T) {
+	count := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		count++
+		if count == 1 {
+			w.Header().Set("Content-Length", "100000")
+			w.Write([]byte(`{"id":`))
+			conn, _, _ := w.(http.Hijacker).Hijack()
+			conn.Close()
+			return
+		}
+		w.Write([]byte(sample(t)))
+	}))
+	t.Cleanup(srv.Close)
+	c := New(srv.URL+"/", "test")
+	c.pause = time.Millisecond
+	c.limiter = rate.NewLimiter(rate.Inf, 1)
+
+	if _, err := c.Release(context.Background(), id); err != nil {
+		t.Errorf("after a cut answer: %v", err)
+	}
+}
+
+// What waiting cannot change, such as an unknown scheme, is asked once.
+func TestNoRetryForWrongAddress(t *testing.T) {
+	c := New("ftp://example.invalid/", "test")
+	c.pause = time.Hour // a second try would hang the test
+	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	if _, err := c.Release(context.Background(), id); err == nil {
+		t.Error("ftp answered")
+	}
+}
