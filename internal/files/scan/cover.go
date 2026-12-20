@@ -8,6 +8,7 @@ import (
 	"image/jpeg"
 	_ "image/png" // covers come as JPEG, PNG or WebP
 	"os"
+	"sync"
 
 	"go.senan.xyz/taglib"
 	"golang.org/x/image/draw"
@@ -50,11 +51,23 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 	return thumb(data), nil
 }
 
+// bigPixels is where a picture counts as big: 4000 × 4000.
+const bigPixels = 4000 * 4000
+
+// bigTurn lets one big picture be decoded at a time.
+var bigTurn sync.Mutex
+
 // errNoPicture means a track gave no picture although it has one.
 var errNoPicture = errors.New("no picture read from the track")
 
 // thumb cuts the middle square out of a picture and makes it small.
 func thumb(data []byte) model.Cover {
+	// A 8000 px cover takes half a GB once decoded; with a reader per core
+	// several at once would run out of memory, so big ones take turns.
+	if size, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil && size.Width*size.Height > bigPixels {
+		bigTurn.Lock()
+		defer bigTurn.Unlock()
+	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return model.Cover{}

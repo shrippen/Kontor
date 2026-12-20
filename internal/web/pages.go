@@ -173,7 +173,6 @@ func health(cards []model.Card) []share {
 // facet is a value to filter by, with how many albums have it.
 type facet struct {
 	Value string
-	Label string
 	Count int
 	On    bool
 	Link  string
@@ -204,7 +203,7 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 		Words: model.Words(params.Get("texte")), Order: library.Order(params.Get("sortierung"))}
 	found := library.Find(cards, q)
 	page, _ := strconv.Atoi(params.Get("seite"))
-	page = max(page, 0)
+	page = min(max(page, 0), len(found)/pageSize) // a made-up big page would overflow
 
 	data := wallData{Query: q, List: params.Get("ansicht") == "liste", Found: len(found)}
 	data.Cards = found[min(page*pageSize, len(found)):min((page+1)*pageSize, len(found))]

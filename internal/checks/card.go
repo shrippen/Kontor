@@ -10,7 +10,10 @@ import (
 const cdDepth = 16
 
 // lossless are the formats that keep the sound whole, as TagLib names them.
-var lossless = []string{"flac", "alac", "pcm", "wav", "aiff", "ape", "wavpack"}
+var lossless = []string{"flac", "alac", "pcm", "wav", "aiff", "ape", "wavpack", "tta", "shorten", codecDSD}
+
+// codecDSD is one-bit sound at a high rate (DSF, DSDIFF): always hi-res.
+const codecDSD = "dsd"
 
 // Quality says how an album's sound is stored.
 func Quality(c model.Card) model.Quality {
@@ -19,7 +22,7 @@ func Quality(c model.Card) model.Quality {
 		return model.QualityMixed
 	case !isLossless(c.Codec):
 		return model.QualityLossy
-	case c.BitDepth > cdDepth:
+	case c.BitDepth > cdDepth, c.Codec == codecDSD:
 		return model.QualityHiRes
 	default:
 		return model.QualityLossless

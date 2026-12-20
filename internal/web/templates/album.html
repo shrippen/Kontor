@@ -9,7 +9,7 @@
 </header>
 
 <div class="stack">
-  <div class="tabs" role="tablist">{{range .Tabs}}<a role="tab" href="?reiter={{.}}" aria-selected="{{eq . $.Data.Tab}}">{{t $l (print "tab." .)}}</a>{{end}}</div>
+  <div class="tabs" role="tablist">{{range .Tabs}}<a role="tab" href="?reiter={{.}}&amp;titel={{$.Data.Track}}" aria-selected="{{eq . $.Data.Tab}}">{{t $l (print "tab." .)}}</a>{{end}}</div>
 
   {{if eq .Tab "titel"}}
   <div class="table-wrap"><table class="table"><thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "col.title"}}</th><th>{{t $l "col.artist"}}</th><th>{{t $l "wall.words"}}</th><th class="num">{{t $l "col.length"}}</th></tr></thead><tbody>
@@ -17,10 +17,11 @@
   </tbody></table></div>
 
   {{else if eq .Tab "texte"}}
-  <form method="get" class="btn-row"><input type="hidden" name="reiter" value="texte"><label><span class="sr-only">{{t $l "col.title"}}</span><select class="select" name="titel">{{range $i, $tr := .Entry.Tracks}}<option value="{{$i}}"{{if eq $i $.Data.Track}} selected{{end}}>{{$tr.Number}} · {{$tr.Title}}</option>{{end}}</select></label><button class="btn btn-outline btn-sm">{{t $l "wall.apply"}}</button></form>
-  {{if .Lyrics}}<div class="lyrics">{{range .Lyrics}}<button type="button"><span class="num">{{.Time}}</span><span>{{.Text}}</span></button>{{end}}</div>{{else}}<p>{{t $l "album.nolyrics"}}</p>{{end}}
+  {{template "pick" (list $l .)}}
+  {{if .Lyrics}}<div class="lyrics">{{range .Lyrics}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}</div>{{else}}<p>{{t $l "album.nolyrics"}}</p>{{end}}
 
   {{else if eq .Tab "tags"}}
+  {{template "pick" (list $l .)}}
   <p class="sub">{{t $l "album.tagsof" (index .Entry.Tracks .Track).Name}}</p>
   <div class="table-wrap"><table class="table"><thead><tr><th>{{t $l "col.tag"}}</th><th>{{t $l "col.value"}}</th></tr></thead><tbody>
   {{range .Tags}}<tr><td class="num">{{.Name}}</td><td>{{.Value}}</td></tr>{{end}}
@@ -33,3 +34,5 @@
 {{end}}{{end}}
 
 {{define "tree"}}{{$path := index . 0}}{{$files := index . 1}}{{if $path}}<li><span class="dir">{{index $path 0}}/</span><ul>{{template "tree" (list (rest $path) $files)}}</ul></li>{{else}}{{range $files}}<li>{{.}}</li>{{end}}{{end}}{{end}}
+
+{{define "pick"}}{{$l := index . 0}}{{$d := index . 1}}<form method="get" class="btn-row"><input type="hidden" name="reiter" value="{{$d.Tab}}"><label><span class="sr-only">{{t $l "col.title"}}</span><select class="select" name="titel">{{range $i, $tr := $d.Entry.Tracks}}<option value="{{$i}}"{{if eq $i $d.Track}} selected{{end}}>{{$tr.Number}} · {{$tr.Title}}</option>{{end}}</select></label><button class="btn btn-outline btn-sm">{{t $l "wall.apply"}}</button></form>{{end}}

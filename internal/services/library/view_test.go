@@ -27,7 +27,7 @@ func TestFind(t *testing.T) {
 		want []string
 	}{
 		"all, newest first": {library.Query{}, []string{"a", "c", "b"}},
-		"by artist":         {library.Query{Order: library.ByArtist}, []string{"a", "b", "c"}},
+		"by artist":         {library.Query{Order: "artist"}, []string{"a", "b", "c"}},
 		"by year":           {library.Query{Order: library.ByYear}, []string{"c", "b", "a"}},
 		"text":              {library.Query{Text: "fog"}, []string{"c", "b"}},
 		"nineties":          {library.Query{Decade: 1990}, []string{"b"}},

@@ -35,7 +35,7 @@ type Order string
 const (
 	ByAdded  Order = "added"  // newest first
 	ByYear   Order = "year"   // oldest first
-	ByArtist Order = "artist" // then year
+	byArtist Order = "artist" // then year
 )
 
 // Query picks albums out of a list. Empty fields pick all.
@@ -63,7 +63,7 @@ func Find(cards []model.Card, q Query) []model.Card {
 	switch q.Order {
 	case ByYear:
 		slices.SortFunc(found, func(a, b keyed) int { return cmp.Or(cmp.Compare(a.Year, b.Year), byName(a, b)) })
-	case ByArtist:
+	case byArtist:
 		slices.SortFunc(found, byName)
 	default:
 		slices.SortFunc(found, func(a, b keyed) int { return cmp.Or(b.Added.Compare(a.Added), byName(a, b)) })
