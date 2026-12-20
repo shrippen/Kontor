@@ -3,6 +3,7 @@ package db
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -46,5 +47,61 @@ func TestBackup(t *testing.T) {
 	var mark string
 	if err := again.QueryRow("SELECT value FROM meta WHERE name = 'mark'").Scan(&mark); err != nil || mark != "x" {
 		t.Errorf("copy: %q %v", mark, err)
+	}
+}
+
+// A copy that fails leaves nothing behind, and stray parts of copies
+// broken off on other days go too; only names with a date count.
+func TestBackupLeavesNoParts(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	dir := filepath.Join(t.TempDir(), "backups")
+	day := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+
+	// A folder in place of the copy's part makes VACUUM INTO fail.
+	part := filepath.Join(dir, "kontor-2026-12-20.db.part")
+	if err := os.MkdirAll(filepath.Join(part, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"kontor-2026-12-01.db.part", "kontor-2026-12-01.db.part-journal", "kontor-own-copy.db", "kontor-2099-01-01.db"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Backup(d, dir, day); err == nil {
+		t.Error("no error")
+	}
+	if err := os.RemoveAll(part); err != nil {
+		t.Fatal(err)
+	}
+	if err := Backup(d, dir, day); err != nil {
+		t.Fatal(err)
+	}
+
+	left, _ := os.ReadDir(dir)
+	var names []string
+	for _, e := range left {
+		names = append(names, e.Name())
+	}
+	if !slices.Equal(names, []string{"kontor-2026-12-20.db", "kontor-2099-01-01.db", "kontor-own-copy.db"}) {
+		t.Errorf("left %v", names)
+	}
+}
+
+// Only the owner may read kontor.db: it will hold the password's hash.
+func TestOpenOwnerOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for _, name := range []string{path, path + "-wal"} {
+		if info, err := os.Stat(name); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v %v", filepath.Base(name), info.Mode(), err)
+		}
 	}
 }

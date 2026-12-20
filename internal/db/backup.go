@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -19,6 +20,7 @@ const (
 	copyExt    = ".db"
 	copyDay    = "2006-01-02"
 	partExt    = ".part"
+	journalExt = "-journal"
 )
 
 // Backup writes the day's copy of the database into dir, once a day, and
@@ -35,32 +37,65 @@ func Backup(d *sql.DB, dir string, now time.Time) error {
 			return err
 		}
 	}
-	return prune(dir)
+	return prune(dir, now)
 }
 
 // write copies into a .part file and renames it, so a copy that exists is
-// whole.
+// whole. A copy that fails (disk full) is removed at once, so it does not
+// keep the disk full for kontor.db.
 func write(d *sql.DB, path string) error {
 	part := path + partExt
-	os.Remove(part)
+	removeParts(part)
+	err := copyTo(d, part)
+	if err != nil {
+		removeParts(part)
+	}
+	return err
+}
+
+func copyTo(d *sql.DB, part string) error {
 	if _, err := d.Exec("VACUUM INTO ?", part); err != nil {
 		return err
 	}
 	if err := os.Chmod(part, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(part, path)
+	return os.Rename(part, part[:len(part)-len(partExt)])
 }
 
-// prune removes the oldest copies; the date in the name sorts them.
-func prune(dir string) error {
-	copies, err := filepath.Glob(filepath.Join(dir, copyPrefix+"*"+copyExt))
-	if err != nil || len(copies) <= keepDays {
+// removeParts removes a part and the journal SQLite keeps beside it.
+func removeParts(part string) {
+	os.Remove(part)
+	os.Remove(part + journalExt)
+}
+
+// prune removes parts left by a copy broken off, and all but the last
+// keepDays copies. Only names with a date up to now count: the owner's own
+// files stay, and a copy from a clock that ran ahead does not take a place.
+func prune(dir string, now time.Time) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
 		return err
 	}
+
+	var copies []string
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasSuffix(name, partExt) || strings.HasSuffix(name, partExt+journalExt) {
+			os.Remove(filepath.Join(dir, name))
+			continue
+		}
+		day, ok := strings.CutPrefix(strings.TrimSuffix(name, copyExt), copyPrefix)
+		date, err := time.Parse(copyDay, day)
+		if !ok || !strings.HasSuffix(name, copyExt) || err != nil || date.After(now) {
+			continue
+		}
+		copies = append(copies, name)
+	}
+
 	slices.Sort(copies)
-	for _, old := range copies[:len(copies)-keepDays] {
-		if err := os.Remove(old); err != nil {
+	for _, old := range copies[:max(len(copies)-keepDays, 0)] {
+		if err := os.Remove(filepath.Join(dir, old)); err != nil {
 			return err
 		}
 	}
