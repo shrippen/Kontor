@@ -11,11 +11,11 @@
 </head>
 <body>
 <nav class="nav brand-on" aria-label="{{t .Lang "nav.label"}}"><div class="nav-inner">
-  <a class="nav-brand" href="/">Kontor</a>
+  {{if eq .Page "anmelden"}}<span class="nav-brand">Kontor</span>{{else}}<a class="nav-brand" href="/">Kontor</a>
   <div class="nav-links">{{template "navlinks" .}}</div>
-  {{if ne .Page "anmelden"}}<form method="post" action="/abmelden"><button class="btn btn-quiet btn-sm">{{t .Lang "signin.out"}}</button></form>{{end}}
+  <form method="post" action="/abmelden"><button class="btn btn-quiet btn-sm">{{t .Lang "signin.out"}}</button></form>{{end}}
 </div></nav>
 <main id="view">{{template "page" .}}</main>
-<nav class="bottom-nav" aria-label="{{t .Lang "nav.label"}}">{{template "navlinks" .}}</nav>
+{{if ne .Page "anmelden"}}<nav class="bottom-nav" aria-label="{{t .Lang "nav.label"}}">{{template "navlinks" .}}</nav>{{end}}
 </body>
 </html>

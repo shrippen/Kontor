@@ -121,6 +121,15 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// The sign-in page links to no page that needs a sign-in.
+func TestSignInPageLinks(t *testing.T) {
+	server := site(t)
+	code, body := get(t, server, "/anmelden", "de")
+	if code != http.StatusOK || strings.Contains(body, `href="/bibliothek"`) || strings.Contains(body, `href="/"`) {
+		t.Errorf("/anmelden: %d, links to pages behind the sign-in", code)
+	}
+}
+
 func TestMissing(t *testing.T) {
 	server := site(t)
 	for path, want := range map[string]int{
