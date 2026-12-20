@@ -145,8 +145,9 @@ func TestSpeed(t *testing.T) {
 		if code, _ := get(t, server, path, "de"); code != http.StatusOK {
 			t.Errorf("%s: %d", path, code)
 		}
-		if took := time.Since(start); took > pageBudget {
-			t.Errorf("%s took %v, more than %v", path, took, pageBudget)
+		// CI runs with the race detector; the budget grows with it.
+		if took, budget := time.Since(start), pageBudget*raceSlowdown; took > budget {
+			t.Errorf("%s took %v, more than %v", path, took, budget)
 		}
 	}
 }
