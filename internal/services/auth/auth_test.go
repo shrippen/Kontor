@@ -3,7 +3,6 @@ package auth
 import (
 	"errors"
 	"path/filepath"
-	"sync"
 	"testing"
 	"time"
 
@@ -64,26 +63,31 @@ func TestSignIn(t *testing.T) {
 	}
 }
 
-// Guesses sent at once wait for each other: n wrong ones take n waits.
-func TestWrongInTurn(t *testing.T) {
+// Guesses sent at once do not queue: one is checked, the others are
+// turned away at once, and only the one checked costs its wait.
+func TestGuessesAtOnce(t *testing.T) {
 	s := newService(t)
-	s.wait = 50 * time.Millisecond
+	s.wait = 200 * time.Millisecond
 	if err := s.SetPassword("fog on the elbe"); err != nil {
 		t.Fatal(err)
 	}
 
 	const guesses = 4
 	start := time.Now()
-	var wg sync.WaitGroup
+	errs := make(chan error, guesses)
 	for range guesses {
-		wg.Add(1)
 		go func() {
-			defer wg.Done()
-			s.SignIn("not the password")
+			_, err := s.SignIn("not the password")
+			errs <- err
 		}()
 	}
-	wg.Wait()
-	if took := time.Since(start); took < guesses*s.wait {
-		t.Errorf("%d guesses took %v, want at least %v", guesses, took, guesses*s.wait)
+	busy := 0
+	for range guesses {
+		if errors.Is(<-errs, ErrBusy) {
+			busy++
+		}
+	}
+	if took := time.Since(start); busy == 0 || took > 2*s.wait {
+		t.Errorf("%d of %d busy, took %v", busy, guesses, took)
 	}
 }

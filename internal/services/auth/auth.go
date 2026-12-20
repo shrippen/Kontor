@@ -34,6 +34,8 @@ var (
 	errShort = fmt.Errorf("the password needs at least %d characters", minLength)
 	// ErrWrong means the password does not fit.
 	ErrWrong = errors.New("wrong password")
+	// ErrBusy means another sign-in is being checked; try again shortly.
+	ErrBusy = errors.New("another sign-in is being checked")
 	// ErrNoPassword means none is set; kontor password sets one.
 	ErrNoPassword = errors.New("no password set; run kontor password")
 )
@@ -79,9 +81,11 @@ func (s *Service) SignIn(password string) (string, error) {
 		return "", ErrNoPassword
 	}
 
-	// Guesses sent at once queue here: n wrong ones take n seconds, and
-	// only one bcrypt runs at a time.
-	s.turn.Lock()
+	// One guess at a time: one sent while another is checked or waits
+	// is turned away at once, so no queue grows and only one bcrypt runs.
+	if !s.turn.TryLock() {
+		return "", ErrBusy
+	}
 	defer s.turn.Unlock()
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		time.Sleep(s.wait)

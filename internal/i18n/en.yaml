@@ -69,3 +69,4 @@ signin.go: Sign in
 signin.wrong: The password is wrong.
 signin.none: No password is set yet. Set one on the server with "kontor password".
 signin.out: Sign out
+signin.busy: Another sign-in is being checked. Try again in a moment.
