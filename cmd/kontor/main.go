@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"kontor/internal/db"
 	"kontor/internal/web"
 )
 
@@ -26,6 +27,7 @@ const (
 	headerTimeout = 10 * time.Second
 	stopTimeout   = 20 * time.Second
 	healthTimeout = 4 * time.Second
+	backupLook    = time.Hour
 )
 
 func main() {
@@ -43,6 +45,8 @@ func (a *app) serve(ctx context.Context) error {
 	if err := a.changes.Repair(); err != nil {
 		slog.Error("repair unfinished changes", "err", err)
 	}
+
+	go a.backup(ctx)
 
 	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(), ReadHeaderTimeout: headerTimeout}
 	failed := make(chan error, 1)
@@ -82,4 +86,21 @@ func healthy(ctx context.Context, listen string) error {
 		return errors.New(resp.Status)
 	}
 	return nil
+}
+
+// backup copies kontor.db once a day while the server runs (A-04). It looks
+// each hour, so a server started at night still makes the day's copy.
+func (a *app) backup(ctx context.Context) {
+	tick := time.NewTicker(backupLook)
+	defer tick.Stop()
+	for {
+		if err := db.Backup(a.db, a.backups, time.Now()); err != nil {
+			slog.Error("backup kontor.db", "dir", a.backups, "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
