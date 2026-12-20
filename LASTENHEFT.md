@@ -115,7 +115,7 @@
 | A-02 | Verlauf aller Änderungen mit Rückgängig, außer eine spätere Änderung betrifft dasselbe; Papierkorb mit einstellbarer Frist | M | 2 |
 | A-03 | Nach einem Abbruch (Strom, Neustart) kein halb geändertes Album | M | 2 |
 | A-04 | `kontor.db` täglich sichern; Verzeichnis aus den Dateien neu aufbaubar (Sicherung gebaut: `backups/` neben `kontor.db`, 7 Tage) | M | 1 |
-| A-05 | Seiten unter 300 ms bei voller Größe, gemessen in der CI (gebaut: `TestSpeed`, 7.000 Alben) | M | 1 |
+| A-05 | Seiten unter 300 ms bei voller Größe, gemessen von `make check` (gebaut: `TestSpeed`, 7.000 Alben; die CI läuft mit Race-Detector und prüft nur grob, mit dem Zehnfachen) | M | 1 |
 | A-06 | Keine Ansicht wartet auf Netz oder Platte; Fortschritt erscheint von selbst | M | 1 |
 | A-07 | Navidrome nur die betroffenen Ordner scannen lassen | M | 2 |
 | A-08 | Anmeldung mit Passwort (M), über OIDC (S) | M/S | 1/5 |
