@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"kontor/internal/i18n"
+	"kontor/internal/services/auth"
 	"kontor/internal/services/library"
 )
 
@@ -35,12 +36,13 @@ const coverAge = "private, max-age=3600"
 
 type server struct {
 	library *library.Service
+	auth    *auth.Service
 	pages   map[string]*template.Template
 }
 
 // Handler returns all routes.
-func Handler(lib *library.Service) http.Handler {
-	s := &server{library: lib, pages: parse()}
+func Handler(lib *library.Service, signIn *auth.Service) http.Handler {
+	s := &server{library: lib, auth: signIn, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -57,13 +59,16 @@ func Handler(lib *library.Service) http.Handler {
 	mux.HandleFunc("GET /bibliothek", s.wall)
 	mux.HandleFunc("GET /album/{folder...}", s.album)
 	mux.HandleFunc("GET /cover/{folder...}", s.cover)
-	return mux
+	mux.HandleFunc("GET "+signInPath, s.signInPage)
+	mux.HandleFunc("POST "+signInPath, s.signIn)
+	mux.HandleFunc("POST /abmelden", s.signOut)
+	return s.guard(mux)
 }
 
 // parse reads every page together with the frame around it.
 func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"regal", "bibliothek", "album"} {
+	for _, page := range []string{"regal", "bibliothek", "album", "anmelden"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
 	}

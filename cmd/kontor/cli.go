@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
 	"errors"
@@ -20,10 +21,13 @@ import (
 	"kontor/internal/paths"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
+	"kontor/internal/services/auth"
 	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
 	"kontor/internal/settings"
+
+	"golang.org/x/term"
 )
 
 const (
@@ -47,7 +51,9 @@ const usage = `usage:
                                      or if its file .kontor-library is gone
   kontor scan                        read what is new in the library
   kontor beets <library.db>          take over what only beets knows, and
-                                     list where it differs from the files`
+                                     list where it differs from the files
+  kontor password                    set the password for the pages; signs
+                                     everyone out`
 
 var errUsage = errors.New(usage)
 
@@ -59,6 +65,7 @@ type app struct {
 	changes *change.Service
 	inbox   *inbox.Service
 	library *library.Service
+	auth    *auth.Service
 }
 
 func configDir() string {
@@ -90,7 +97,8 @@ func open() (*app, error) {
 	folders := set.Folders()
 	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, mode), folders)
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
-	return &app{set: set, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: inbox.New(folders, mb, changes, rules), library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders)}, nil
+	return &app{set: set, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: inbox.New(folders, mb, changes, rules), library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders),
+		auth: auth.New(repos.NewAuth(d))}, nil
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {
@@ -157,6 +165,8 @@ func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
 		return a.list(out)
 	case "adopt":
 		return a.changes.Adopt()
+	case "password":
+		return a.password(out)
 	case "scan":
 		result, err := a.library.Scan(ctx)
 		fmt.Fprintf(out, "%d albums, %d read, %d gone\n", result.Albums, result.Read, result.Gone)
@@ -261,5 +271,46 @@ func printTag(out io.Writer, name string, before, after []string) {
 		fmt.Fprintf(out, "    + %s: %q\n", name, will)
 	default:
 		fmt.Fprintf(out, "    ~ %s: %q becomes %q\n", name, was, will)
+	}
+}
+
+// password asks for the new password twice. On a terminal it is not shown;
+// piped in, it is the first two lines.
+func (a *app) password(out io.Writer) error {
+	read := readLine(bufio.NewReader(os.Stdin))
+	fmt.Fprint(out, "New password: ")
+	first, err := read()
+	if err != nil {
+		return err
+	}
+	fmt.Fprint(out, "\nOnce more: ")
+	second, err := read()
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(out)
+	if first != second {
+		return errors.New("the two passwords differ")
+	}
+	if err := a.auth.SetPassword(first); err != nil {
+		return err
+	}
+	fmt.Fprintln(out, "Password set.")
+	return nil
+}
+
+// readLine reads a line without showing it, if stdin is a terminal.
+func readLine(in *bufio.Reader) func() (string, error) {
+	return func() (string, error) {
+		fd := int(os.Stdin.Fd())
+		if term.IsTerminal(fd) {
+			line, err := term.ReadPassword(fd)
+			return string(line), err
+		}
+		line, err := in.ReadString('\n')
+		if err != nil && line == "" {
+			return "", err
+		}
+		return strings.TrimRight(line, "\r\n"), nil
 	}
 }

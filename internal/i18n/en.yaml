@@ -63,3 +63,9 @@ tab.dateien: Files
 lyrics.1: Text
 lyrics.2: Synced
 lyrics.3: Instrumental
+signin.title: Sign in
+signin.password: Password
+signin.go: Sign in
+signin.wrong: The password is wrong.
+signin.none: No password is set yet. Set one on the server with "kontor password".
+signin.out: Sign out
