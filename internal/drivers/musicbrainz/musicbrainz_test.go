@@ -98,3 +98,51 @@ func TestReleaseErrors(t *testing.T) {
 		t.Errorf("bad id: %v", err)
 	}
 }
+
+// A dropped connection is tried again like a busy server: the network
+// often is gone only for a moment (A-12).
+func TestReleaseAfterDrop(t *testing.T) {
+	count := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		count++
+		if count == 1 {
+			conn, _, _ := w.(http.Hijacker).Hijack()
+			conn.Close()
+			return
+		}
+		w.Write([]byte(sample(t)))
+	}))
+	t.Cleanup(srv.Close)
+	c := New(srv.URL+"/", "test")
+	c.pause = time.Millisecond
+	c.limiter = rate.NewLimiter(rate.Inf, 1)
+
+	if _, err := c.Release(context.Background(), id); err != nil {
+		t.Errorf("after a dropped connection: %v", err)
+	}
+}
+
+// A busy server's Retry-After is kept, so Kontor does not ask too early.
+func TestRetryAfter(t *testing.T) {
+	var asked []time.Time
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, time.Now())
+		if len(asked) == 1 {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Write([]byte(sample(t)))
+	}))
+	t.Cleanup(srv.Close)
+	c := New(srv.URL+"/", "test")
+	c.pause = time.Millisecond
+	c.limiter = rate.NewLimiter(rate.Inf, 1)
+
+	if _, err := c.Release(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if waited := asked[1].Sub(asked[0]); waited < time.Second {
+		t.Errorf("asked again after %v, Retry-After said 1s", waited)
+	}
+}
