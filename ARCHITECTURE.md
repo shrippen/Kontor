@@ -17,6 +17,7 @@ All under `internal/` unless the path starts elsewhere.
 | Path | Its one task |
 |---|---|
 | `cmd/kontor/` | The program: opens the database, wires the parts, lists the background runs, starts the server. Decides nothing. |
+| `cmd/kontor/cli.go` | The command line, a second way to work besides the pages: each command calls one service and prints its answer. |
 | `web/` | Pages, forms, live progress. A page reads only what is already in the database. |
 | `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `structure`, `lyrics`, `health`, `watch`, `fetch`, `history`. Two are shared by all: `jobs` and `change`. |
 | `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. |
@@ -41,8 +42,9 @@ All under `internal/` unless the path starts elsewhere.
 ## Layers
 
 ```
- cmd/kontor ─► web
-                │
+ cmd/kontor ─► web            cmd/kontor (command line)
+                │                │
+                ├────────────────┘
              services ───────────────► match · paths · plan · checks · lrc
                 │                      (pure: no disk, no network, no clock)
      ┌──────────┼────────────┐                     │
@@ -67,7 +69,8 @@ edit, cover, lyrics, moving folders, undo):
 ```
 
 - Each block uses only the blocks its arrow points to, plus `model`, `settings`,
-  `i18n`. Nothing reaches up. `web` never touches repos, files or drivers.
+  `i18n`. Nothing reaches up. `web` and the command line never touch repos, files or
+  drivers; both work through the services.
 - A page never waits for disk or network. What needs them is a run in `jobs`; its
   result arrives as live progress.
 - Only `services/change` uses `files/apply`. No other code creates, moves, changes or
@@ -108,6 +111,7 @@ edit, cover, lyrics, moving folders, undo):
 | Change | Touch |
 |---|---|
 | A new page or form | Route and template in `web/`, the logic in the service of its topic |
+| A new command | A case in `cmd/kontor/cli.go` and a line in its usage, the logic in the service of its topic; a way to show a result that pages need too goes into the service |
 | A new kind of change to music files | A "state wanted" builder in `plan/` with a test, started through `services/change`. A sixth step needs the owner's yes |
 | A new step while taking in an album (genres, key, loudness) | A driver that delivers the values, a field in the "state wanted", the call in `services/inbox` |
 | A new health check | A function in `checks/`, its texts in both catalogs, a test; data that needs disk or network is gathered by `services/health` |
