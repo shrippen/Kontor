@@ -269,3 +269,15 @@ func hasAudio(list []model.File) bool {
 	}
 	return false
 }
+
+// MarkName is the file that marks the library as the one Kontor knows.
+const MarkName = ".kontor-library"
+
+// Mark reads the library's mark; "" if it has none.
+func Mark(folders files.Folders) (string, error) {
+	mark, err := os.ReadFile(filepath.Join(folders[model.RootLibrary], MarkName))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	return strings.TrimSpace(string(mark)), err
+}

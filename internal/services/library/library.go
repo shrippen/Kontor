@@ -24,6 +24,10 @@ import (
 // matched to the disk's spelling.
 var ErrNoScan = errors.New("the catalogue is empty; run kontor scan first")
 
+// ErrNotLibrary means the folder lacks the mark Kontor gave its library:
+// another disk, or one not mounted, in its place.
+var ErrNotLibrary = errors.New("this is not the library Kontor knows: is it mounted? If its file .kontor-library is gone, run kontor adopt (with read_only: false, as it writes that file)")
+
 // ErrEmpty means a library that had albums has none now.
 var ErrEmpty = errors.New("no music in the library; is it mounted?")
 
@@ -33,12 +37,13 @@ const batch = 100
 // Service reads the library. It never changes a music file.
 type Service struct {
 	albums  *repos.Albums
+	marks   *repos.Mark
 	folders files.Folders
 }
 
 // New returns the service.
-func New(albums *repos.Albums, folders files.Folders) *Service {
-	return &Service{albums: albums, folders: folders}
+func New(albums *repos.Albums, marks *repos.Mark, folders files.Folders) *Service {
+	return &Service{albums: albums, marks: marks, folders: folders}
 }
 
 // Result counts what a scan did.
@@ -52,6 +57,9 @@ type Result struct {
 // could not be read then.
 // Stopped halfway, the next scan goes on from there.
 func (s *Service) Scan(ctx context.Context) (Result, error) {
+	if err := s.identify(); err != nil {
+		return Result{}, err
+	}
 	now, err := scan.List(ctx, s.folders, model.RootLibrary)
 	if err != nil {
 		return Result{}, err
@@ -294,4 +302,26 @@ func fieldDiffs(theirs beets.Album, ours model.Album) []Difference {
 		}
 	}
 	return out
+}
+
+// identify makes sure the folder is the library Kontor marked. A catalogue
+// that knows no mark yet takes the one the folder carries, which writes
+// only to kontor.db, so a read-only library is guarded from then on too.
+func (s *Service) identify() error {
+	known, err := s.marks.Get()
+	if err != nil {
+		return err
+	}
+	found, err := scan.Mark(s.folders)
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case known == "" && found != "":
+		return s.marks.Set(found)
+	case known != found:
+		return ErrNotLibrary
+	}
+	return nil
 }

@@ -35,7 +35,7 @@ func newWorld(t *testing.T) world {
 	}
 	t.Cleanup(func() { d.Close() })
 	folders, albums := testkit.Folders(t), repos.NewAlbums(d)
-	return world{folders: folders, db: d, albums: albums, library: library.New(albums, folders)}
+	return world{folders: folders, db: d, albums: albums, library: library.New(albums, repos.NewMark(d), folders)}
 }
 
 func (w world) path(rel string) string { return filepath.Join(w.folders[model.RootLibrary], rel) }
@@ -302,5 +302,43 @@ INSERT INTO item_attributes VALUES (3, 'lyrics_instrumental', '1'), (6, 'lyrics_
 	var instrumental string
 	if err := w.db.QueryRow("SELECT coalesce(group_concat(folder || '/' || name ORDER BY folder), '') FROM track_notes").Scan(&instrumental); err != nil || instrumental != "S/CD1/2.flac,T/c.flac" {
 		t.Errorf("instrumental %q %v", instrumental, err)
+	}
+}
+
+// A library Kontor has marked is read only while it carries the mark: a
+// disk with other music in its place leaves the catalogue alone.
+func TestScanChecksMark(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if err := repos.NewMark(w.db).Set("abc"); err != nil {
+		t.Fatal(err)
+	}
+	w.audio(t, "B/Two/1.flac", model.Tags{"ALBUM": {"Two"}})
+
+	if _, err := w.library.Scan(context.Background()); !errors.Is(err, library.ErrNotLibrary) {
+		t.Errorf("without the mark: %v", err)
+	}
+	if n := w.count(t, "albums"); n != 1 {
+		t.Errorf("%d albums after a refused scan", n)
+	}
+
+	if err := os.WriteFile(w.path(".kontor-library"), []byte("abc\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 2, Read: 1})
+}
+
+// A fresh catalogue on a marked library takes the mark over, so the
+// next scan is guarded too (no change needed, and so read-only as well).
+func TestScanTakesMark(t *testing.T) {
+	w := newWorld(t)
+	if err := os.WriteFile(w.path(".kontor-library"), []byte("abc\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if mark, err := repos.NewMark(w.db).Get(); err != nil || mark != "abc" {
+		t.Errorf("mark %q %v", mark, err)
 	}
 }

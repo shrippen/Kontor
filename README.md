@@ -26,7 +26,7 @@ als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen un
 | `kontor undo <Nr>` | Zurücknehmen; geht nicht, wenn eine Datei seitdem geändert wurde |
 | `kontor retry <Nr>` | Festgefahrene Änderung weiter zurücknehmen, nachdem das Hindernis weg ist |
 | `kontor changes` | Verlauf |
-| `kontor adopt` | Diese Bibliothek gilt: einmal bei einer leeren, oder wenn ihre Datei `.kontor-library` fehlt |
+| `kontor adopt` | Diese Bibliothek gilt: einmal bei einer leeren, oder wenn ihre Datei `.kontor-library` fehlt; schreibt diese Datei in die Bibliothek, darum nur mit `read_only: false` |
 | `kontor scan` | Neues und Geändertes in der Bibliothek einlesen |
 | `kontor beets <library.db>` | Aufnahmedatum, Quelle und Instrumental-Kennzeichen aus beets übernehmen, Abweichungen zeigen |
 

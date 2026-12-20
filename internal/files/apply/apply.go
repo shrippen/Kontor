@@ -13,7 +13,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"go.senan.xyz/taglib"
 	"golang.org/x/sys/unix"
@@ -31,9 +30,6 @@ const (
 
 	probeName = scan.TempPrefix + "probe"
 )
-
-// MarkName is the file that marks the library as the one Kontor knows.
-const MarkName = ".kontor-library"
 
 var (
 	ErrReadOnly = errors.New("read-only mode: no music file is changed")
@@ -124,17 +120,11 @@ func (w *Writer) probe() error {
 
 // Mark reads the mark that tells this library from an empty mount point or
 // another library, or "" if there is none yet.
-func (w *Writer) Mark() (string, error) {
-	mark, err := os.ReadFile(filepath.Join(w.folders[model.RootLibrary], MarkName))
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
-	}
-	return strings.TrimSpace(string(mark)), err
-}
+func (w *Writer) Mark() (string, error) { return scan.Mark(w.folders) }
 
 // SetMark writes the mark.
 func (w *Writer) SetMark(mark string) error {
-	return os.WriteFile(filepath.Join(w.folders[model.RootLibrary], MarkName), []byte(mark+"\n"), fileMode)
+	return os.WriteFile(filepath.Join(w.folders[model.RootLibrary], scan.MarkName), []byte(mark+"\n"), fileMode)
 }
 
 // Status compares the files of a step with what it expects.
