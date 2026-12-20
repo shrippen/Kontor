@@ -70,3 +70,9 @@ signin.wrong: Das Passwort stimmt nicht.
 signin.none: Es ist noch kein Passwort gesetzt. Setze es auf dem Server mit „kontor password“.
 signin.out: Abmelden
 signin.throttled: Zu viele falsche Passwörter in der letzten Viertelstunde. Versuch es später wieder.
+scan.of: "Liest die Bibliothek ein: %s von %s Alben"
+scan.done: Eingelesen.
+scan.reload: Seite neu laden
+scan.failed: "Einlesen gescheitert: %s"
+scan.looking: Sucht nach Neuem in der Bibliothek …
+scan.lost: Der Server antwortet nicht mehr auf die Frage nach dem Stand.

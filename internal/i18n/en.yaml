@@ -70,3 +70,9 @@ signin.wrong: The password is wrong.
 signin.none: No password is set yet. Set one on the server with "kontor password".
 signin.out: Sign out
 signin.throttled: Too many wrong passwords in the last quarter of an hour. Try again later.
+scan.of: "Reading the library: %s of %s albums"
+scan.done: Read.
+scan.reload: Reload the page
+scan.failed: "Reading failed: %s"
+scan.looking: Looking for what is new in the library …
+scan.lost: The server no longer answers how far the scan is.

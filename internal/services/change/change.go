@@ -240,6 +240,21 @@ func (s *Service) mark(mark string) error {
 	return s.marks.Set(mark)
 }
 
+// Alone runs fn while no change runs, in this process or another: a scan
+// that reads the library while an import moves it would drop the album.
+// Read-only, no change runs, and fn runs at once.
+func (s *Service) Alone(fn func() error) error {
+	unlock, err := s.writer.Lock()
+	if errors.Is(err, apply.ErrReadOnly) {
+		return fn()
+	}
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return fn()
+}
+
 // lock waits for other writers and makes sure this is the right library. The
 // first time it marks the library.
 func (s *Service) lock() (unlock func(), err error) {

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -84,7 +85,7 @@ func (w *Writer) Lock() (unlock func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := unix.Flock(int(file.Fd()), unix.LOCK_EX); err != nil {
+	if err := wait(file); err != nil {
 		file.Close()
 		return nil, fmt.Errorf("lock: %w", err)
 	}
@@ -94,6 +95,17 @@ func (w *Writer) Lock() (unlock func(), err error) {
 	}
 	// Closing the file gives the lock back.
 	return func() { file.Close() }, nil
+}
+
+// wait takes the lock on file, and says once when another run holds it:
+// a scan of the whole library can take an hour.
+func wait(file *os.File) error {
+	err := unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB)
+	if !errors.Is(err, unix.EWOULDBLOCK) {
+		return err
+	}
+	slog.Info("Kontor waits until its other run (a scan or a change) is done")
+	return unix.Flock(int(file.Fd()), unix.LOCK_EX)
 }
 
 // probe checks that all folders are there and that a file can go from the

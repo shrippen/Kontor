@@ -15,6 +15,7 @@
   <div class="nav-links">{{template "navlinks" .}}</div>
   <form method="post" action="/abmelden"><button class="btn btn-quiet btn-sm">{{t .Lang "signin.out"}}</button></form>{{end}}
 </div></nav>
+{{if ne .Page "anmelden"}}{{template "scan" .}}{{end}}
 <main id="view">{{template "page" .}}</main>
 {{if ne .Page "anmelden"}}<nav class="bottom-nav" aria-label="{{t .Lang "nav.label"}}">{{template "navlinks" .}}</nav>{{end}}
 </body>

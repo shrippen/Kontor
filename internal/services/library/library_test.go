@@ -415,3 +415,50 @@ func TestScanAfterShelfMigration(t *testing.T) {
 		t.Errorf("synced %+v %v", album.Synced, err)
 	}
 }
+
+// Pages read how far a scan is while it runs, and how the last one ended.
+func TestProgress(t *testing.T) {
+	w := newWorld(t)
+	if p := w.library.Progress(); p.Running || !p.Ended.IsZero() {
+		t.Errorf("before any scan: %+v", p)
+	}
+	for i := range 3 {
+		w.audio(t, fmt.Sprintf("A/%d/1.flac", i), model.Tags{"ALBUM": {"x"}})
+	}
+
+	// The scan runs beside; this side reads its progress until it ends.
+	scanned := make(chan error, 1)
+	go func() {
+		_, err := w.library.Scan(context.Background())
+		scanned <- err
+	}()
+	for p := w.library.Progress(); p.Ended.IsZero(); p = w.library.Progress() {
+		if p.Read > p.Total {
+			t.Errorf("read %d of %d", p.Read, p.Total)
+		}
+	}
+	if err := <-scanned; err != nil {
+		t.Fatal(err)
+	}
+
+	p := w.library.Progress()
+	if p.Running || p.Read != 3 || p.Total != 3 || p.Ended.IsZero() || p.Result.Albums != 3 || p.Err != "" {
+		t.Errorf("after a scan: %+v", p)
+	}
+}
+
+// A failed scan leaves its reason for the pages.
+func TestProgressAfterFailure(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if err := os.RemoveAll(w.path("A")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.library.Scan(context.Background()); !errors.Is(err, library.ErrEmpty) {
+		t.Fatal(err)
+	}
+	if p := w.library.Progress(); p.Running || p.Err != library.ErrEmpty.Error() {
+		t.Errorf("after a failed scan: %+v", p)
+	}
+}

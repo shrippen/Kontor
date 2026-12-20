@@ -1,8 +1,10 @@
 package apply_test
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
+	"log/slog"
 	"maps"
 	"os"
 	"os/exec"
@@ -13,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
@@ -366,5 +369,38 @@ func TestLinksStay(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(library, "Real", "Y")); err == nil {
 		t.Error("the empty album folder stays")
+	}
+}
+
+// Who waits for the lock says so once: kontor apply beside a long scan
+// would look stuck.
+func TestLockSaysItWaits(t *testing.T) {
+	folders := testkit.Folders(t)
+	first, second := apply.New(folders, apply.Writable), apply.New(folders, apply.Writable)
+	unlock, err := first.Lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	defer slog.SetDefault(before)
+
+	got := make(chan error, 1)
+	go func() {
+		unlock2, err := second.Lock()
+		if err == nil {
+			unlock2()
+		}
+		got <- err
+	}()
+	time.Sleep(100 * time.Millisecond)
+	unlock()
+	if err := <-got; err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(log.String(), "waits") {
+		t.Errorf("log: %q", log.String())
 	}
 }
