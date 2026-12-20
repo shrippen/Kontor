@@ -66,7 +66,7 @@ func TestBackupLeavesNoParts(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(part, "x"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"kontor-2026-12-01.db.part", "kontor-2026-12-01.db.part-journal", "kontor-own-copy.db", "kontor-2099-01-01.db"} {
+	for _, name := range []string{"kontor-2026-12-01.db.part", "kontor-2026-12-01.db.part-journal", "kontor-own-copy.db", "kontor-2099-01-01.db", "notes.part"} {
 		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +86,7 @@ func TestBackupLeavesNoParts(t *testing.T) {
 	for _, e := range left {
 		names = append(names, e.Name())
 	}
-	if !slices.Equal(names, []string{"kontor-2026-12-20.db", "kontor-2099-01-01.db", "kontor-own-copy.db"}) {
+	if !slices.Equal(names, []string{"kontor-2026-12-20.db", "kontor-2099-01-01.db", "kontor-own-copy.db", "notes.part"}) {
 		t.Errorf("left %v", names)
 	}
 }
@@ -103,5 +103,24 @@ func TestOpenOwnerOnly(t *testing.T) {
 		if info, err := os.Stat(name); err != nil || info.Mode().Perm() != 0o600 {
 			t.Errorf("%s: %v %v", filepath.Base(name), info.Mode(), err)
 		}
+	}
+}
+
+// Just after midnight away from UTC the day's new copy counts already.
+func TestBackupAfterMidnight(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	dir := filepath.Join(t.TempDir(), "backups")
+	berlin := time.FixedZone("CET", 3600)
+	for day := range keepDays + 1 {
+		if err := Backup(d, dir, time.Date(2026, 12, 1+day, 0, 30, 0, 0, berlin)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if copies, _ := os.ReadDir(dir); len(copies) != keepDays {
+		t.Errorf("%d copies", len(copies))
 	}
 }

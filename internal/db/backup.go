@@ -28,7 +28,12 @@ const (
 // copy while others read and write. The copy holds the password's hash, so
 // only the owner may read it.
 func Backup(d *sql.DB, dir string, now time.Time) error {
+	// A folder that was there before keeps its rights; a copy being
+	// written must not be readable by others for a moment.
 	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
 		return err
 	}
 	path := filepath.Join(dir, copyPrefix+now.Format(copyDay)+copyExt)
@@ -81,16 +86,15 @@ func prune(dir string, now time.Time) error {
 	var copies []string
 	for _, e := range entries {
 		name := e.Name()
-		if strings.HasSuffix(name, partExt) || strings.HasSuffix(name, partExt+journalExt) {
+		base := strings.TrimSuffix(strings.TrimSuffix(name, journalExt), partExt)
+		date, ok := dated(base, now.Location())
+		switch {
+		case !ok:
+		case base != name:
 			os.Remove(filepath.Join(dir, name))
-			continue
+		case !date.After(now):
+			copies = append(copies, name)
 		}
-		day, ok := strings.CutPrefix(strings.TrimSuffix(name, copyExt), copyPrefix)
-		date, err := time.Parse(copyDay, day)
-		if !ok || !strings.HasSuffix(name, copyExt) || err != nil || date.After(now) {
-			continue
-		}
-		copies = append(copies, name)
 	}
 
 	slices.Sort(copies)
@@ -100,4 +104,16 @@ func prune(dir string, now time.Time) error {
 		}
 	}
 	return nil
+}
+
+// dated reads the day out of a copy's name, kontor-2026-12-20.db, in the
+// zone the names were written in.
+func dated(name string, zone *time.Location) (time.Time, bool) {
+	day, ok := strings.CutPrefix(name, copyPrefix)
+	day, isCopy := strings.CutSuffix(day, copyExt)
+	if !ok || !isCopy {
+		return time.Time{}, false
+	}
+	date, err := time.ParseInLocation(copyDay, day, zone)
+	return date, err == nil
 }
