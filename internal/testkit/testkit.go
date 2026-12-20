@@ -1,0 +1,146 @@
+// Package testkit helps tests: sample albums, a picture of a folder tree,
+// and a writer that fails on demand. Not part of the program.
+package testkit
+
+import (
+	"crypto/sha256"
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"go.senan.xyz/taglib"
+
+	"kontor/internal/files"
+	"kontor/internal/files/apply"
+	"kontor/internal/model"
+)
+
+//go:embed testdata/silence.*
+var samples embed.FS
+
+// Formats are the audio formats there is a sample of: one second of silence.
+var Formats = []string{".flac", ".mp3", ".m4a", ".opus"}
+
+// Folders creates the three music folders in a temporary place.
+func Folders(t *testing.T) files.Folders {
+	t.Helper()
+	base := t.TempDir()
+	folders := files.Folders{}
+	for _, root := range []model.Root{model.RootInbox, model.RootLibrary, model.RootTrash} {
+		folders[root] = filepath.Join(base, string(root))
+		check(t, os.Mkdir(folders[root], 0o755))
+	}
+	return folders
+}
+
+// Audio writes a silent file with these tags.
+func Audio(t *testing.T, path string, tags model.Tags) {
+	t.Helper()
+	data, err := samples.ReadFile("testdata/silence" + filepath.Ext(path))
+	check(t, err)
+	check(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	check(t, os.WriteFile(path, data, 0o644))
+	check(t, taglib.WriteTags(path, tags, taglib.Clear))
+}
+
+// Album writes an album of n tracks and a cover into the inbox.
+func Album(t *testing.T, folders files.Folders, folder, ext string, n int) {
+	t.Helper()
+	dir := filepath.Join(folders[model.RootInbox], folder)
+	for i := 1; i <= n; i++ {
+		Audio(t, filepath.Join(dir, fmt.Sprintf("track %d%s", i, ext)), model.Tags{
+			"ALBUM":       {"old album"},
+			"ALBUMARTIST": {"Old Artist"},
+			"ARTIST":      {"Old Artist"},
+			"TITLE":       {fmt.Sprintf("old title %d", i)},
+			"TRACKNUMBER": {fmt.Sprint(i)},
+			"DATE":        {"1999"},
+			"COMMENT":     {"keep me"},
+		})
+	}
+	check(t, os.WriteFile(filepath.Join(dir, "cover.jpg"), []byte("picture"), 0o644))
+}
+
+// Tree maps every file and folder below dir to a hash of its content.
+func Tree(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	check(t, filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			out[path] = "folder"
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		out[path] = fmt.Sprintf("%x", sha256.Sum256(data))
+		return err
+	}))
+	return out
+}
+
+// ErrFail is what a failing writer reports.
+var ErrFail = errors.New("writer fails on purpose")
+
+// Crash is the panic value of a writer that dies.
+const Crash = "writer dies on purpose"
+
+// FailHow says what happens at the chosen step.
+type FailHow int
+
+const (
+	FailError       FailHow = iota // the step returns an error and leaves half a file
+	FailCrashBefore                // the program dies before the step
+	FailCrashHalf                  // it dies while the new file is half written
+	FailCrashAfter                 // it dies after the step, before the log knows
+)
+
+// Failing lets step number At (from 0) fail once.
+type Failing struct {
+	*apply.Writer
+	Folders files.Folders
+	At      int
+	How     FailHow
+	count   int
+}
+
+// Do carries out the step or fails.
+func (f *Failing) Do(step model.Step) error {
+	now := f.count
+	f.count++
+	if now != f.At {
+		return f.Writer.Do(step)
+	}
+
+	switch f.How {
+	case FailError:
+		f.half(step)
+		return ErrFail
+	case FailCrashHalf:
+		f.half(step)
+	case FailCrashAfter:
+		if err := f.Writer.Do(step); err != nil {
+			return err
+		}
+	}
+	panic(Crash)
+}
+
+// half leaves what an interrupted copy leaves.
+func (f *Failing) half(step model.Step) {
+	to := filepath.Join(f.Folders[step.To.Root], step.To.Rel)
+	_ = os.MkdirAll(filepath.Dir(to), 0o755)
+	_ = os.WriteFile(filepath.Join(filepath.Dir(to), ".kontor-"+filepath.Base(to)), []byte("half"), 0o644)
+}
+
+func check(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}

@@ -1,0 +1,181 @@
+# Lastenheft
+
+**M** Muss, **S** Soll, **K** Kann. „Phase“ wie in [KONZEPT.md](KONZEPT.md).
+
+## Rahmen
+
+- Ein Nutzer, ein Server, eine Bibliothek, Navidrome als Musikserver.
+- Größe: 150.000 Titel, 10.000 Alben, 2.500 Ordner im Eingang.
+- Browser auf Desktop und Handy. Deutsch und Englisch. Dunkel und hell.
+
+## Sammlung
+
+| Nr. | Anforderung | Prio | Phase |
+|---|---|---|---|
+| L-01 | Alle Musikdateien einlesen; Änderungen von außen beim Abgleich erkennen | M | 1 |
+| L-02 | Aus der beets-`library.db` Aufnahmedatum, Quelle und Instrumental-Kennzeichen übernehmen | M | 1 |
+| L-03 | Regal: alle Alben nach Jahrzehnt, färbbar nach Cover, Qualität, Lyrics | M | 1 |
+| L-04 | Bibliothek als Coverwand und Liste; filtern, sortieren, suchen | M | 1 |
+| L-05 | Albumseite mit Titeln, Lyrics, Tags, Dateien, Verlauf | M | 1 |
+| L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes | M | 5 |
+| L-07 | Auswahl über viele Alben, gemeinsame Aktionen | M | 4 |
+| L-08 | Auswertung: Formate, Jahre, Genres, Zuwachs | K | 4 |
+
+## Eingang
+
+| Nr. | Anforderung | Prio | Phase |
+|---|---|---|---|
+| E-01 | `auto`: importiert selbst bei sicherem Treffer, sonst wartet das Album auf eine Wahl | M | 2 |
+| E-02 | `preview`: zeigt Treffer und Plan, ändert nichts | M | 2 |
+| E-03 | `bootleg`: einlagern mit vorhandenen Tags, ohne Suche, gekennzeichnet | M | 2 |
+| E-04 | `prepare`: Warteplatz, siehe unten | M | 3 |
+| E-05 | Schwelle für „sicher“ einstellbar, Standard 95 % | M | 2 |
+| E-06 | Neue Ordner selbst erkennen; erst anfassen, wenn 60 s nichts mehr geschrieben wurde | M | 2 |
+| E-07 | Bis zu fünf Treffer, Unterschiede je Titel sichtbar; andere ID oder URL eingeben | M | 2 |
+| E-08 | Dateien und Titel nach Name, Länge und Nummer zuordnen, von Hand änderbar | M | 2 |
+| E-09 | Unvollständige Alben importieren können, Fehlendes merken | M | 2 |
+| E-10 | Vorhandenes Album: behalten, ersetzen, zusammenführen; vorher Qualität und Titelzahl vergleichen | M | 2 |
+| E-11 | Mehrere Ordner zugleich importieren, verschieben, löschen | M | 2 |
+| E-12 | Ordner mit mehreren Alben oder Einzeltiteln erkennen und teilen | S | 2 |
+| E-13 | Beschädigte Dateien vor dem Import melden | S | 2 |
+| E-14 | `.lrc`, `.elrc`, `.cue`, `.log` und Cover mitnehmen; unbekannte Dateien nie löschen | M | 2 |
+| E-15 | Dateien im Browser hochladen | S | 2 |
+| E-16 | Fingerabdruck (AcoustID), wenn Tags fehlen | S | 3 |
+| E-17 | Beim Import ergänzen, wie bisher in beets: Genres von Last.fm (bis 5), Lyrics, Lautheit (ffmpeg), Tonart (keyfinder) | S | 2 |
+| E-18 | Beim Import aufräumen, abschaltbar: Kommentar leeren, eingebettetes Cover entfernen, Cover als `cover.*` | M | 2 |
+| E-19 | IDs von Discogs, Bandcamp, Spotify, Deezer, Beatport, Tidal aus MusicBrainz übernehmen | S | 2 |
+
+## Warteplatz und Eintragshilfe
+
+| Nr. | Anforderung | Prio | Phase |
+|---|---|---|---|
+| W-01 | Selbst wieder suchen, Abstand einstellbar; „jetzt suchen“ jederzeit | M | 3 |
+| W-02 | Quell-URL am Album speichern und in MusicBrainz danach suchen | M | 3 |
+| W-03 | Melden, wenn ein Treffer da ist | M | 3 |
+| W-04 | Album nach `bootleg` geben, wenn es nie einen Eintrag geben wird | M | 3 |
+| H-01 | Angaben aus Dateien: Titel, Künstler, Längen, Discs, Cover | M | 3 |
+| H-02 | Harmony mit URL oder Barcode öffnen | M | 3 |
+| H-03 | VGMdb per Bookmarklet, mit Originalschrift, Umschrift und Katalognummer | M | 3 |
+| H-04 | Discogs über die API | S | 3 |
+| H-05 | Quellen nebeneinander, Wahl je Feld, von Hand änderbar | M | 3 |
+| H-06 | Vorher auf vorhandene Einträge prüfen | M | 3 |
+| H-07 | MusicBrainz-Formular ausgefüllt öffnen, Quelle im Bearbeitungskommentar | M | 3 |
+| H-08 | Nach dem Absenden die neue ID übernehmen und importieren | M | 3 |
+| H-09 | Kontor sendet nie selbst etwas an MusicBrainz ab | M | 3 |
+
+## Pflege
+
+| Nr. | Anforderung | Prio | Phase |
+|---|---|---|---|
+| T-01 | Tags ändern, einzeln und für viele Alben | M | 4 |
+| T-02 | Mit MusicBrainz abgleichen, Feld für Feld übernehmen | M | 4 |
+| T-03 | Einzelne Felder vor dem Abgleich schützen | M | 4 |
+| T-04 | Schreibweisen von Künstlern und Genres zusammenführen | S | 4 |
+| C-01 | Cover suchen, vergleichen, ersetzen; als Datei und eingebettet | M | 4 |
+| C-02 | Künstlerbilder verwalten (`artist.jpg`) | S | 4 |
+| Y-01 | Lyrics suchen; unsichere Treffer erst nach deinem Ja | M | 4 |
+| Y-02 | Text und Zeiten ändern, alle Zeiten verschieben | M | 4 |
+| Y-03 | Speichern in der Datei, als `.lrc` oder beides | M | 4 |
+| Y-04 | Als instrumental markieren, dann keine Suche mehr | M | 4 |
+| Y-05 | Wortgenaue Lyrics (`.elrc`) erhalten | S | 4 |
+| S-01 | Pfadregeln in der Schreibweise von beets, mit Bedingungen je Feld (gebaut); in der Oberfläche änderbar | M | 0/4 |
+| S-05 | Tag-Regeln: nur füllen, nie anfassen, immer leeren (gebaut); in der Oberfläche änderbar | M | 0/4 |
+| S-06 | `%aunique` unterscheidet gleichnamige Alben | M | 2 |
+| S-02 | Regel an echten Alben vorab ansehen, Zahl der betroffenen Ordner | M | 4 |
+| S-03 | Umzug als Plan, unterbrechbar, vollständig umkehrbar | M | 4 |
+| S-04 | Ordnerbaum ansehen; leere Ordner und fremde Dateien finden | M | 4 |
+| Z-01 | Zustand: unvollständig, ohne Cover, ohne Jahr, Dubletten, doppelte Schreibweisen | M | 4 |
+| Z-02 | Dateien auf Lesbarkeit prüfen, in Ruhezeiten | S | 4 |
+| Z-03 | Seit dem Import geänderte MusicBrainz-Einträge zeigen | S | 4 |
+| Z-04 | Lautheit (ReplayGain, R128) mit ffmpeg nachberechnen | S | 4 |
+| Z-05 | Vorhandene MP3-Alben in besserer Qualität suchen | K | 5 |
+
+## Nachschub
+
+| Nr. | Anforderung | Prio | Phase |
+|---|---|---|---|
+| B-01 | Künstler beobachten; Vorschläge aus Bibliothek und Navidrome-Favoriten | M | 5 |
+| B-02 | Profil: Arten, ab Datum, Qualität, melden / nachfragen / sofort holen | M | 5 |
+| B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden | M | 5 |
+| B-04 | Meldungen über Apprise oder Webhook | S | 5 |
+| B-05 | Labels und Reihen beobachten, etwa für Spielemusik | S | 5 |
+| P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert | M | 5 |
+| P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität | M | 5 |
+| P-03 | Reihenfolge der Quellen; schlägt eine fehl, folgt die nächste | M | 5 |
+| P-04 | Warteschlange mit Fortschritt, Anhalten, Wiederholen; Grenze je Plugin | M | 5 |
+| P-05 | Vor der Übergabe Titelzahl, Längen und Lesbarkeit prüfen; Durchgefallenes mit Begründung zurückhalten | M | 5 |
+| P-06 | Einzelnes Album oder URL von Hand holen | M | 5 |
+| P-07 | Nie laden, was schon in gleicher oder besserer Qualität da ist | M | 5 |
+
+## Allgemein
+
+| Nr. | Anforderung | Prio | Phase |
+|---|---|---|---|
+| A-01 | Vor jeder Änderung an Dateien eine Vorschau, außer in `auto` bei sicherem Treffer | M | 2 |
+| A-02 | Verlauf aller Änderungen mit Rückgängig, außer eine spätere Änderung betrifft dasselbe; Papierkorb mit einstellbarer Frist | M | 2 |
+| A-03 | Nach einem Abbruch (Strom, Neustart) kein halb geändertes Album | M | 2 |
+| A-04 | `kontor.db` täglich sichern; Verzeichnis aus den Dateien neu aufbaubar | M | 1 |
+| A-05 | Seiten unter 300 ms bei voller Größe, gemessen in der CI | M | 1 |
+| A-06 | Keine Ansicht wartet auf Netz oder Platte; Fortschritt erscheint von selbst | M | 1 |
+| A-07 | Navidrome nur die betroffenen Ordner scannen lassen | M | 2 |
+| A-08 | Anmeldung mit Passwort (M), über OIDC (S) | M/S | 1/5 |
+| A-09 | Ein Docker-Image für amd64 und arm64; PUID und PGID | M | 0 |
+| A-10 | Zugangsdaten nie unverschlüsselt in Log, Sicherung oder Export | M | 1 |
+| A-11 | Oberfläche aus Kante, bedienbar mit Tastatur und am Handy | M | 1 |
+| A-12 | Andere Dienste: Anfragegrenzen einhalten, bei Ausfall mit wachsendem Abstand wiederholen | M | 1 |
+| A-13 | Dokumentierte HTTP-API | S | 5 |
+
+## Nicht dabei
+
+Player, Playlists, Videos, Hörbücher, Podcasts, mehrere Nutzer mit eigenen Bibliotheken,
+Schreiben in die Datenbank von Navidrome, Umgehen von Cloudflare oder Kopierschutz.
+
+## Entschieden
+
+| Frage | Antwort (20.12.2026) |
+|---|---|
+| Name | Kontor |
+| Unterbau | wrtag, Go |
+| Sichtbarkeit | vorerst privat; GPL-3.0 |
+| `auto` | importiert selbst, wenn die Übereinstimmung hoch genug ist |
+| `bootleg` | unverändert einlagern |
+| `prepare` | Warteplatz |
+| `preview` | nur Vorschau |
+| `backup` | gibt es für Kontor nicht |
+| Ordnerstruktur | die heutige, siehe unten; Vorhandenes zieht nicht von selbst um |
+| Startseite | Regal |
+| Tags | nur aus MusicBrainz, keine andere Quelle schreibt Tags |
+| Regeln | Pfade, Ersetzungen und Tag-Regeln stehen in `kontor.yaml`, nichts ist fest eingebaut |
+
+## Ordnerregeln
+
+Voreinstellung in `kontor.example.yaml`, aus der beets-Konfiguration. Gemessen an der Bibliothekskopie: 4.464 Alben entsprechen genau,
+526 mit Zusatz wie `[Remastered]`, 1.582 Soundtracks liegen nicht unter `Soundtracks`, 42
+weichen sonst ab.
+
+| Art | Pfad |
+|---|---|
+| Album | `Albumkünstler/[Jahr] Album[ [Zusatz]]/Disc.Nr - Titel` |
+| Verschiedene | `Various Artists/[Jahr] Album[ [Zusatz]]/Disc.Nr Künstler - Titel` |
+| Soundtrack | `Soundtracks/[Jahr] Album/Disc.Nr ` zwei Leerzeichen, dann `Künstler - Titel` |
+
+- Gleicher Ordnername für zwei Alben: Zusatz aus Art, Jahr, Land oder Label, wie `%aunique`.
+- Im Pfad wird `_`: führender und schließender Punkt, Steuerzeichen, `/`, `<>:"?*|`. Aus è–ë wird
+  e, aus ì–ï i, aus â–æ a, aus ò–ö und ø o.
+
+Neue Soundtracks liegen damit unter `Soundtracks` (Bedingung `albumtypes: soundtrack`).
+
+## Offen
+
+Bis du anders entscheidest, gilt die Annahme.
+
+| Nr. | Frage | Annahme | Nötig vor |
+|---|---|---|---|
+| O-2 | Wo landen Alben aus `bootleg`? | In der normalen Ordnerstruktur, gekennzeichnet | Phase 2 |
+| O-3 | Lyrics in der Datei, als `.lrc` oder beides? | Beides | Phase 4 |
+| O-6 | Bricht eine Änderung mitten im Album ab: zu Ende führen oder zurücknehmen? | Zu Ende führen; geht das nicht, zurücknehmen; geht auch das nicht, Album sperren und melden | Phase 2 |
+| O-7 | Was geschieht nach dem Import mit dem Ordner im Eingang? | Bleibt als „eingelagert“ markiert, wandert nach einer Frist in den Papierkorb | Phase 2 |
+| O-8 | Tags, die MusicBrainz nicht liefert: behalten oder entfernen? | Behalten; nur eine Liste wird geleert (Kommentar) | Phase 2 |
+| O-9 | Angaben, die nur Kontor kennt (bootleg, instrumental, Quelle), auch in die Dateien schreiben? | Ja, wenn das Album ohnehin geschrieben wird | Phase 2 |
+| O-10 | Ein neues Album macht einen vorhandenen Ordnernamen mehrdeutig: umbenennen oder melden? | Nur melden | Phase 2 |
+| O-5 | Wen zuerst beobachten? | Vorschlagsliste ab 3 Alben (563), du hakst ab | Phase 5 |

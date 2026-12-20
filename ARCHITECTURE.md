@@ -1,0 +1,128 @@
+# Architecture
+
+How this repository is meant to be built. Where the code differs today is listed under
+"Known deviations". Change this file in the PR that changes the structure.
+
+## What it does
+
+Kontor keeps one music collection in order for one user, next to Navidrome: it takes in
+folders from the inbox, tags and files them, fetches new releases through plugins, and
+maintains tags, covers, lyrics and folders. The music files are the truth; every change to
+them is planned, shown, logged and can be taken back.
+
+## Building blocks
+
+All under `internal/` unless the path starts elsewhere.
+
+| Path | Its one task |
+|---|---|
+| `cmd/kontor/` | The program: opens the database, wires the parts, lists the background runs, starts the server. Decides nothing. |
+| `web/` | Pages, forms, live progress. A page reads only what is already in the database. |
+| `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `structure`, `lyrics`, `health`, `watch`, `fetch`, `history`. Two are shared by all: `jobs` and `change`. |
+| `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. |
+| `services/change/` | The only way to alter music files: preview, apply, undo, repair after a crash. |
+| `repos/` | The SQL, per topic, and the transaction. |
+| `db/` | Opening the database, migrations, backup. |
+| `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
+| `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. |
+| `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, Discogs, Navidrome, Apprise; local programs (ffmpeg, keyfinder); `plugin` (start a plugin, speak JSON lines, stop it). |
+| `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
+| `paths/` | Pure: the rules of `kontor.yaml` + tags + the names already taken = path. No rule is built in. |
+| `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove). |
+| `checks/` | Pure: an album's state = findings (incomplete, no cover, foreign files ...). |
+| `lrc/` | Pure: read, shift and write lyric lines with times. |
+| `wrkit/` | Pure: what Kontor borrows from wrtag's calculations, in Kontor's own types (tags a release would write, similarity). |
+| `model/`, `settings/`, `i18n/`, `crypto/` | Types and names every block may use; `kontor.yaml`; texts; encryption of secrets. |
+| `arch/` | The test that keeps the blocks apart. |
+| `testkit/` | Help for tests: sample albums, a writer that fails at step n. |
+| `plugins/` | Plugins as programs of their own (plugin). They share no code with Kontor and are not in the image. |
+
+## Layers
+
+```
+ cmd/kontor ─► web
+                │
+             services ───────────────► match · paths · plan · checks · lrc
+                │                      (pure: no disk, no network, no clock)
+     ┌──────────┼────────────┐                     │
+     ▼          ▼            ▼                     ▼
+   repos      files       drivers ─────────────► wrkit ─► wrtag
+     │     scan │ apply      │
+     ▼          ▼            ▼
+    db     music folders   network, programs, plugins
+```
+
+Every change to music files takes the same road, whatever asked for it (import, tag
+edit, cover, lyrics, moving folders, undo):
+
+```
+ scan ─► state now ─┐
+                    ├─► plan ─► change (steps, each with before and after)
+ state wanted ──────┘             │ stored, shown as preview
+                                  ▼
+ jobs: lock folders ─► check "before" still holds ─► per step: apply, mark done
+                                  ▼
+ one transaction: catalogue updated, change marked applied ─► tell Navidrome
+```
+
+- Each block uses only the blocks its arrow points to, plus `model`, `settings`,
+  `i18n`. Nothing reaches up. `web` never touches repos, files or drivers.
+- A page never waits for disk or network. What needs them is a run in `jobs`; its
+  result arrives as live progress.
+- Only `services/change` uses `files/apply`. No other code creates, moves, changes or
+  deletes anything in inbox, library or trash. A plugin writes only into its own
+  staging folder.
+- `files/apply` knows five steps: copy, move, tags, picture, side file. It never
+  overwrites and never deletes a file; what must go is moved to the trash. Only folders
+  it left empty are removed. It never alters a file in place: it changes a copy and
+  swaps it in. It refuses any path outside the configured folders, and everything while
+  the read-only switch is on.
+- A change covers one album and is all or nothing. Everything it needs (cover image,
+  lyrics, loudness) is fetched before the preview; applying needs no network.
+- A topic says what it wants as a "state wanted"; only `plan` turns that into steps.
+- Undo is a change like any other: the reverse steps, checked against the files as
+  they are now. If a later change touched the same fields or files, it is refused.
+- After a start, unfinished changes are repaired before anything else may write.
+- Only `jobs` starts background work. A run locks every folder it will touch; two runs
+  never hold the same folder. The list of runs is in `cmd/kontor/jobs.go`.
+- The pure blocks do no I/O and take the time as input. Folder names need to know which
+  names are taken: the service reads that from `repos` and passes it in.
+- An album is described by its tags. A MusicBrainz release is only a proposal for tags;
+  an album from `bootleg` proposes its own tags. No block asks "is this a bootleg";
+  a check that needs a MusicBrainz ID says so and is skipped without one.
+- wrtag is used only by `wrkit`, `files` and `drivers`. Its finished import
+  (`ProcessDir`), its file operations, its path format and its addons are never used.
+- A table is either catalogue (rebuilt from the files at any time) or record (the only
+  copy: history, waiting place, rules, watch list, runs). Each migration says which.
+- A name two places need (kind of run, setting, tag field, state) is a constant in
+  `model` or `settings`, defined once.
+- Secrets are stored encrypted through `crypto` only; never in `kontor.yaml` or a log.
+- `internal/arch` proves this on each test run: a list says for every block what it
+  may use, and a block missing from the list fails the test.
+
+## Where new things go
+
+| Change | Touch |
+|---|---|
+| A new page or form | Route and template in `web/`, the logic in the service of its topic |
+| A new kind of change to music files | A "state wanted" builder in `plan/` with a test, started through `services/change`. A sixth step needs the owner's yes |
+| A new step while taking in an album (genres, key, loudness) | A driver that delivers the values, a field in the "state wanted", the call in `services/inbox` |
+| A new health check | A function in `checks/`, its texts in both catalogs, a test; data that needs disk or network is gathered by `services/health` |
+| A new outside service or local program | A package in `drivers/` that returns Kontor's types; a secret through `crypto` |
+| A new folder rule | `kontor.yaml`, no code |
+| A new field or function for rules | `paths/` with a test, and the list in `kontor.example.yaml` |
+| A new plugin command | `drivers/plugin/`, the protocol version, the description in `plugins/` |
+| A new table or column | A migration in `db/migrations` marked catalogue or record, its functions in `repos/` |
+| A new background run | The work in the service of its topic, its name in `model/`, an entry in `cmd/kontor/jobs.go` |
+| A design element that is missing | Kante first, then here; no colour or font outside Kante |
+| A new wrtag version | `go.mod`; only `wrkit`, `files`, `drivers` may need changes |
+
+## Known deviations
+
+- Phase 0 built only the first blocks. Missing: `jobs` (until then `services/change` runs
+  one change at a time under a lock of its own), the topics under `services/` except
+  `inbox`, `match` (until then files and tracks are assigned by order and their numbers
+  must be equal), `checks`, `lrc`, `i18n`, `crypto`, `plugins/`, and the steps picture
+  and side file.
+- `paths` cannot yet tell two albums with the same folder name apart (beets' `%aunique`);
+  `services/change` refuses the second one.

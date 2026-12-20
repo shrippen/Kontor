@@ -1,0 +1,18 @@
+{
+  "id": "11111111-2222-3333-4444-555555555555",
+  "title": "Night Ferry", "country": "JP", "date": "2018-05-04", "barcode": "", "disambiguation": "limited",
+  "artist-credit": [{"name": "Test Duo", "joinphrase": "", "artist": {"id": "aaaaaaaa-2222-3333-4444-555555555555", "name": "Test Duo"}}],
+  "release-group": {"id": "bbbbbbbb-2222-3333-4444-555555555555", "title": "Night Ferry", "primary-type": "Album", "secondary-types": ["Soundtrack"], "first-release-date": "2017"},
+  "label-info": [],
+  "media": [
+    {"position": 1, "format": "CD", "title": "", "track-count": 2, "tracks": [
+      {"id": "cccccccc-0001-3333-4444-555555555555", "position": 1, "number": "1", "title": "Harbour", "length": 1000,
+       "artist-credit": [{"name": "Test Duo", "joinphrase": "", "artist": {"id": "aaaaaaaa-2222-3333-4444-555555555555", "name": "Test Duo"}}],
+       "recording": {"id": "dddddddd-0001-3333-4444-555555555555", "title": "Harbour"}},
+      {"id": "cccccccc-0002-3333-4444-555555555555", "position": 2, "number": "2", "title": "Open Sea", "length": 1000,
+       "artist-credit": [{"name": "Test Duo", "joinphrase": "", "artist": {"id": "aaaaaaaa-2222-3333-4444-555555555555", "name": "Test Duo"}}],
+       "recording": {"id": "dddddddd-0002-3333-4444-555555555555", "title": "Open Sea"}}]},
+    {"position": 2, "format": "DVD-Video", "title": "", "track-count": 1, "tracks": [
+      {"id": "cccccccc-0003-3333-4444-555555555555", "position": 1, "number": "1", "title": "Film", "recording": {"id": "dddddddd-0003-3333-4444-555555555555", "title": "Film"}}]}
+  ]
+}

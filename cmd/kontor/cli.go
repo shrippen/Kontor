@@ -1,0 +1,193 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+
+	"kontor/internal/db"
+	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/files/apply"
+	"kontor/internal/model"
+	"kontor/internal/paths"
+	"kontor/internal/plan"
+	"kontor/internal/repos"
+	"kontor/internal/services/change"
+	"kontor/internal/services/inbox"
+	"kontor/internal/settings"
+)
+
+const (
+	dbName    = "kontor.db"
+	listLimit = 50
+)
+
+const usage = `usage:
+  kontor serve                       run the server
+  kontor healthcheck                 exit 0 if the server answers
+  kontor version
+  kontor preview <folder> [release]  plan the import of an inbox folder, as a
+                                     MusicBrainz release or with its own tags
+  kontor show <change>               list the steps of a change
+  kontor apply <change>              carry out a planned change
+  kontor undo <change>               take an applied change back
+  kontor changes                     list the latest changes`
+
+var errUsage = errors.New(usage)
+
+// app is everything wired together.
+type app struct {
+	set     settings.Settings
+	db      *sql.DB
+	changes *change.Service
+	inbox   *inbox.Service
+}
+
+func configDir() string {
+	if dir := os.Getenv(configEnv); dir != "" {
+		return dir
+	}
+	return defaultConfig
+}
+
+func open() (*app, error) {
+	dir := configDir()
+	set, err := settings.Load(dir)
+	if err != nil {
+		return nil, err
+	}
+	rules, err := readRules(set)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", settings.FileName, err)
+	}
+	d, err := db.Open(filepath.Join(dir, dbName))
+	if err != nil {
+		return nil, err
+	}
+
+	mode := apply.Writable
+	if set.ReadOnly {
+		mode = apply.ReadOnly
+	}
+	folders := set.Folders()
+	changes := change.New(repos.NewChanges(d), apply.New(folders, mode), folders)
+	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
+	return &app{set: set, db: d, changes: changes, inbox: inbox.New(folders, mb, changes, rules)}, nil
+}
+
+func readRules(set settings.Settings) (inbox.Rules, error) {
+	byPath, err := paths.New(set.Paths)
+	if err != nil {
+		return inbox.Rules{}, err
+	}
+	byTag, err := plan.NewTagRules(set.Tags)
+	return inbox.Rules{Paths: byPath, Tags: byTag}, err
+}
+
+func run(ctx context.Context, args []string, out io.Writer) error {
+	if len(args) == 0 {
+		return errUsage
+	}
+	switch args[0] {
+	case "version":
+		fmt.Fprintln(out, version)
+		return nil
+	case "healthcheck":
+		// Docker asks every few seconds: leave the database alone.
+		set, err := settings.Load(configDir())
+		if err != nil {
+			return err
+		}
+		return healthy(ctx, set.Listen)
+	}
+
+	a, err := open()
+	if err != nil {
+		return err
+	}
+	defer a.db.Close()
+
+	switch command := args[0]; {
+	case command == "serve" && len(args) == 1:
+		return a.serve(ctx)
+	case command == "changes" && len(args) == 1:
+		return a.list(out)
+	case command == "preview" && len(args) == 2:
+		return a.preview(ctx, out, args[1], "")
+	case command == "preview" && len(args) == 3:
+		return a.preview(ctx, out, args[1], args[2])
+	case len(args) == 2:
+		return a.onChange(out, command, args[1])
+	}
+	return errUsage
+}
+
+// onChange handles the commands that name a change by its number.
+func (a *app) onChange(out io.Writer, command, number string) error {
+	id, err := strconv.ParseInt(number, 10, 64)
+	if err != nil {
+		return errUsage
+	}
+
+	switch command {
+	case "show":
+		found, err := a.changes.Get(id)
+		if err != nil {
+			return err
+		}
+		printChange(out, found)
+		return nil
+	case "apply":
+		if err := a.changes.Apply(id); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "change %d applied\n", id)
+		return nil
+	case "undo":
+		reverse, err := a.changes.Undo(id)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "change %d taken back by change %d\n", id, reverse.ID)
+		return nil
+	}
+	return errUsage
+}
+
+func (a *app) preview(ctx context.Context, out io.Writer, folder, release string) error {
+	found, err := a.inbox.Preview(ctx, folder, release)
+	if err != nil {
+		return err
+	}
+	printChange(out, found.Change)
+	for _, name := range found.Others {
+		fmt.Fprintf(out, "stays behind: %s\n", name)
+	}
+	return nil
+}
+
+func (a *app) list(out io.Writer) error {
+	changes, err := a.changes.List(listLimit)
+	if err != nil {
+		return err
+	}
+	for _, c := range changes {
+		fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s\n", c.ID, c.Created.Format("2006-01-02 15:04"), c.Kind, c.State, c.Title)
+	}
+	return nil
+}
+
+func printChange(out io.Writer, c model.Change) {
+	fmt.Fprintf(out, "change %d: %s %q, %s\n", c.ID, c.Kind, c.Title, c.State)
+	if c.Note != "" {
+		fmt.Fprintf(out, "  %s\n", c.Note)
+	}
+	for _, step := range c.Steps {
+		fmt.Fprintf(out, "  %s %s\n    to %s (%d tags change)\n", step.Kind, step.From, step.To, len(step.After))
+	}
+}

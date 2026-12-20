@@ -1,0 +1,120 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/files"
+	"kontor/internal/model"
+	"kontor/internal/services/inbox"
+	"kontor/internal/testkit"
+)
+
+func config(t *testing.T, folders files.Folders, readOnly bool) {
+	t.Helper()
+	dir := t.TempDir()
+	example, err := os.ReadFile("../../kontor.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The rules of the example, with the folders of the test.
+	_, rules, _ := strings.Cut(string(example), "paths:")
+	text := fmt.Sprintf("inbox: %s\nlibrary: %s\ntrash: %s\nread_only: %v\npaths:%s",
+		folders[model.RootInbox], folders[model.RootLibrary], folders[model.RootTrash], readOnly, rules)
+	if err := os.WriteFile(filepath.Join(dir, "kontor.yaml"), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(configEnv, dir)
+}
+
+func kontor(t *testing.T, args ...string) string {
+	t.Helper()
+	var out bytes.Buffer
+	if err := run(context.Background(), args, &out); err != nil {
+		t.Fatalf("%v: %v", args, err)
+	}
+	return out.String()
+}
+
+// Phase 0: a test album is read, imported and taken back.
+func TestAlbumThereAndBack(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "new album", ".mp3", 2)
+	config(t, folders, false)
+	library := testkit.Tree(t, folders[model.RootLibrary])
+
+	preview := kontor(t, "preview", "new album")
+	if !strings.Contains(preview, "Old Artist/[1999] old album/01.02 - old title 2.mp3") || !strings.Contains(preview, "stays behind: cover.jpg") {
+		t.Errorf("preview:\n%s", preview)
+	}
+	if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
+		t.Error("the preview wrote")
+	}
+
+	kontor(t, "apply", "1")
+	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], "Old Artist/[1999] old album/01.02 - old title 2.mp3")); err != nil {
+		t.Error(err)
+	}
+
+	kontor(t, "undo", "1")
+	if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
+		t.Errorf("library differs: %v", got)
+	}
+	if list := kontor(t, "changes"); !strings.Contains(list, "undone") || !strings.Contains(list, "undo\tapplied") {
+		t.Errorf("history:\n%s", list)
+	}
+}
+
+// The same with the tags of a MusicBrainz release.
+func TestImportAsRelease(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "new album", ".flac", 2)
+	config(t, folders, false)
+
+	data, err := os.ReadFile("../../internal/drivers/musicbrainz/testdata/release.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write(data) }))
+	defer srv.Close()
+
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	rules, err := readRules(a.set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, rules)
+
+	found, err := a.inbox.Preview(context.Background(), "new album", "11111111-2222-3333-4444-555555555555")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.changes.Apply(found.Change.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], "Soundtracks/[2018] Night Ferry/01.02  Test Duo - Open Sea.flac")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestUsage(t *testing.T) {
+	config(t, testkit.Folders(t), true)
+	for _, args := range [][]string{{}, {"nonsense"}, {"apply"}, {"apply", "x"}, {"nonsense", "1"}, {"preview"}} {
+		if err := run(context.Background(), args, &bytes.Buffer{}); err != errUsage {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+}

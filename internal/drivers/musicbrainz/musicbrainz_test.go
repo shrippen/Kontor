@@ -1,0 +1,97 @@
+package musicbrainz
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"reflect"
+	"testing"
+	"time"
+
+	"golang.org/x/time/rate"
+
+	"kontor/internal/wrkit"
+)
+
+const id = "11111111-2222-3333-4444-555555555555"
+
+// server answers with these states in turn, then with the sample release.
+func server(t *testing.T, body string, states ...int) *Client {
+	t.Helper()
+	count := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/release/"+id || r.UserAgent() != "kontor/test" {
+			t.Errorf("asked %s as %s", r.URL.Path, r.UserAgent())
+		}
+		count++
+		if count <= len(states) {
+			w.WriteHeader(states[count-1])
+			return
+		}
+		w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+
+	c := New(srv.URL+"/", "test")
+	c.pause = time.Millisecond
+	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	return c
+}
+
+func sample(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile("testdata/release.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestRelease(t *testing.T) {
+	rel, err := server(t, sample(t), http.StatusServiceUnavailable, http.StatusTooManyRequests).Release(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rel.Tracks) != 2 {
+		t.Fatalf("%d tracks: the DVD does not count", len(rel.Tracks))
+	}
+
+	tags := rel.Tracks[1].Tags
+	for name, want := range map[string][]string{
+		"TITLE": {"Open Sea"}, "TRACKNUMBER": {"2"}, "ALBUM": {"Night Ferry"}, "DATE": {"2018-05-04"}, "ORIGINALDATE": {"2017"},
+		"RELEASECOUNTRY": {"JP"}, "RELEASETYPE": {"album", "soundtrack"}, "MUSICBRAINZ_ALBUMCOMMENT": {"limited"},
+	} {
+		if !reflect.DeepEqual(tags[name], want) {
+			t.Errorf("%s: %q, want %q", name, tags[name], want)
+		}
+	}
+
+	// No barcode on the release: an old one goes. No genre: the old one stays.
+	if values, known := tags["BARCODE"]; !known || len(values) != 0 {
+		t.Errorf("barcode %v %v", values, known)
+	}
+	if _, known := tags["GENRE"]; known {
+		t.Error("genre would be removed")
+	}
+}
+
+func TestReleaseErrors(t *testing.T) {
+	busy := http.StatusServiceUnavailable
+	for name, c := range map[string]struct {
+		client *Client
+		want   error
+	}{
+		"unknown":   {server(t, "", http.StatusNotFound), ErrNotFound},
+		"busy":      {server(t, "", busy, busy, busy, busy, busy), errBusy},
+		"no tracks": {server(t, `{"id":"x","media":[]}`), wrkit.ErrNoTracks},
+	} {
+		if _, err := c.client.Release(context.Background(), id); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := server(t, "").Release(context.Background(), "../artist/x"); !errors.Is(err, ErrID) {
+		t.Errorf("bad id: %v", err)
+	}
+}

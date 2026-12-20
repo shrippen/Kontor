@@ -1,0 +1,60 @@
+# Copy to the config folder as kontor.yaml.
+
+# Inbox, library and trash in one volume: the trash must be on the file
+# system of the library, and none of the folders inside another.
+inbox: /mnt/blackmesa/Audio/MusicInbox
+library: /mnt/blackmesa/Audio/Music
+trash: /mnt/blackmesa/Audio/.kontor-trash
+
+# While this is on, Kontor changes no music file.
+read_only: true
+
+listen: ":8080"
+
+# Folder and file names, written as in beets. The first rule that fits
+# counts; the last has no "when". "when" names fields and a text each must
+# contain, upper and lower case alike.
+#
+# Fields:    $album $albumartist $albumdisambig $albumtype (the first)
+#            $albumtypes (all) $artist $catalognum $comp (1 for various
+#            artists) $composer $country $disc $disctitle $disctotal $genre
+#            $label $mb_albumid $media $original_year $title $track
+#            $tracktotal $year
+# Functions: %if{x,then,else} %title{} %upper{} %lower{} %left{x,n}
+#            %right{x,n}; %aunique{} is accepted but does nothing yet
+# Literal:   $$ $% $, $}
+#
+# Changing a rule moves nothing: it counts for new albums only.
+paths:
+  rules:
+    - when: { albumtypes: soundtrack }
+      path: 'Soundtracks/%if{year,[$year] }$album%aunique{album,albumdisambig label catalognum releasegroupdisambig,[]}/$disc.$track %if{$albumartist=artist, $artist -} $title'
+    - when: { comp: "1" }
+      path: 'Various Artists/%if{year,[$year] }$album%aunique{albumartist album albumdisambig,albumtype year albumdisambig country label}%if{$albumdisambig, [%title{$albumdisambig}]}/$disc.$track $artist - $title'
+    - path: '$albumartist/%if{year,[$year] }$album%aunique{albumartist album albumdisambig,albumtype year albumdisambig country label}%if{$albumdisambig, [%title{$albumdisambig}]}/$disc.$track - $title'
+
+  # Regular expressions, applied in this order to every name. A "/" inside a
+  # tag always becomes "_".
+  replace:
+    - { find: '^\.', put: _ }
+    - { find: '[\x00-\x1f]', put: _ }
+    - { find: '[<>:"\?\*\|]', put: _ }
+    - { find: '[\xE8-\xEB]', put: e }
+    - { find: '[\xEC-\xEF]', put: i }
+    - { find: '[\xE2-\xE6]', put: a }
+    - { find: '[\xF2-\xF6]', put: o }
+    - { find: '[\xF8]', put: o }
+    - { find: '\.$', put: _ }
+    - { find: '\s+$', put: '' }
+
+  # Longest name in bytes, with the extension.
+  max_name: 200
+
+# Tags come from MusicBrainz. What it does not know stays in the file.
+tags:
+  # Filled only where the file has none.
+  keep: [GENRE]
+  # Never touched.
+  ignore: [GENRES]
+  # Always cleared.
+  remove: [COMMENT]

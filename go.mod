@@ -1,0 +1,27 @@
+module kontor
+
+go 1.27.5
+
+require (
+	github.com/ncruces/go-sqlite3 v0.38.2
+	go.senan.xyz/taglib v0.15.1
+	go.senan.xyz/wrtag v0.34.1-0.20261215120044-dca13454de3b
+	golang.org/x/sys v0.51.0
+	golang.org/x/text v0.45.0
+	golang.org/x/time v0.16.0
+	gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c
+)
+
+require (
+	github.com/KarpelesLab/reflink v1.0.2 // indirect
+	github.com/araddon/dateparse v0.0.0-20210429162001-6b43995a97de // indirect
+	github.com/argusdusty/treelock v0.0.0-20180405040243-bde644eb4b53 // indirect
+	github.com/goccy/go-yaml v1.19.2 // indirect
+	github.com/google/shlex v0.0.0-20191202100458-e7afc7fbc510 // indirect
+	github.com/gosimple/unidecode v1.0.1 // indirect
+	github.com/ncruces/go-sqlite3-wasm/v6 v6.7.35401 // indirect
+	github.com/ncruces/julianday v1.0.0 // indirect
+	github.com/sergi/go-diff v1.4.5 // indirect
+	github.com/tetratelabs/wazero v1.12.0 // indirect
+	go.senan.xyz/natcmp v0.1.2 // indirect
+)

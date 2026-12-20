@@ -1,0 +1,192 @@
+// Package paths computes where a track belongs from its tags and the
+// owner's rules (kontor.yaml). Pure. No rule is built in.
+package paths
+
+import (
+	"errors"
+	"fmt"
+	"path"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+
+	"kontor/internal/model"
+	"kontor/internal/settings"
+)
+
+var (
+	// ErrTags means a tag the path needs is missing.
+	ErrTags = errors.New("tags missing for the path")
+	// ErrRule means the rules in the settings make no sense.
+	ErrRule = errors.New("path rule")
+)
+
+const (
+	// defaultMaxName is beets' limit for a name in bytes. File systems allow
+	// 255; maxMaxName leaves room for the prefix of half written files.
+	defaultMaxName = 200
+	maxMaxName     = 240
+)
+
+// Rules are the owner's path rules, checked and ready to use.
+type Rules struct {
+	rules   []rule
+	replace []replacement
+	maxName int
+}
+
+type rule struct {
+	when  map[string]string // field: text it must contain, in small letters
+	parts []nodes           // one per folder, the file name last
+}
+
+type replacement struct {
+	find *regexp.Regexp
+	put  string
+}
+
+// New checks the rules, so a typing error shows at the start and not in
+// the middle of an import.
+func New(set settings.Paths) (*Rules, error) {
+	out := &Rules{maxName: set.MaxName}
+	if out.maxName == 0 {
+		out.maxName = defaultMaxName
+	}
+	if out.maxName < 0 || out.maxName > maxMaxName {
+		return nil, fmt.Errorf("%w: max_name must be 1 to %d", ErrRule, maxMaxName)
+	}
+
+	for _, r := range set.Replace {
+		find, err := regexp.Compile(r.Find)
+		if err != nil {
+			return nil, fmt.Errorf("%w: replace: %w", ErrRule, err)
+		}
+		if strings.Contains(r.Put, "/") {
+			return nil, fmt.Errorf("%w: replace %q puts in a /", ErrRule, r.Find)
+		}
+		out.replace = append(out.replace, replacement{find: find, put: r.Put})
+	}
+
+	for i, r := range set.Rules {
+		compiled, err := compile(r)
+		if err != nil {
+			return nil, fmt.Errorf("%w %d (%s): %w", ErrRule, i+1, r.Path, err)
+		}
+		out.rules = append(out.rules, compiled)
+	}
+	return out, checkOrder(out.rules)
+}
+
+// checkOrder wants exactly one rule without a condition, at the end: the
+// first rule that fits counts.
+func checkOrder(rules []rule) error {
+	for i, r := range rules {
+		isLast := i == len(rules)-1
+		if isLast != (len(r.when) == 0) {
+			return fmt.Errorf("%w %d: the last rule, and only the last, has no \"when\"", ErrRule, i+1)
+		}
+	}
+	if len(rules) == 0 {
+		return fmt.Errorf("%w: paths.rules is empty, see kontor.example.yaml", ErrRule)
+	}
+	return nil
+}
+
+func compile(set settings.PathRule) (rule, error) {
+	out := rule{when: map[string]string{}}
+	for name, text := range set.When {
+		if _, ok := fields[name]; !ok {
+			return rule{}, fmt.Errorf("unknown field %s", name)
+		}
+		if text == "" {
+			return rule{}, fmt.Errorf("%s: what should it contain?", name)
+		}
+		out.when[name] = strings.ToLower(text)
+	}
+
+	for _, part := range strings.Split(set.Path, "/") {
+		if strings.TrimSpace(part) == "" {
+			return rule{}, errors.New("a folder without a name")
+		}
+		parsed, err := parse(part)
+		if err != nil {
+			return rule{}, err
+		}
+		out.parts = append(out.parts, parsed)
+	}
+	if len(out.parts) < 2 {
+		return rule{}, errors.New("an album needs a folder: folder/file")
+	}
+	return out, nil
+}
+
+// Track returns the path below the library, e.g. for ext ".flac".
+func (r *Rules) Track(tags model.Tags, ext string) (string, error) {
+	have := read(tags)
+	for _, need := range []string{"albumartist", "album", "title"} {
+		if have[need] == "" {
+			return "", fmt.Errorf("%w: %s", ErrTags, need)
+		}
+	}
+
+	for _, rule := range r.rules {
+		if rule.fits(have) {
+			return r.build(rule, have, ext)
+		}
+	}
+	return "", fmt.Errorf("%w: none fits", ErrRule)
+}
+
+func (r rule) fits(have values) bool {
+	for name, text := range r.when {
+		if !strings.Contains(strings.ToLower(have[name]), text) {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *Rules) build(rule rule, have values, ext string) (string, error) {
+	names := make([]string, len(rule.parts))
+	for i, part := range rule.parts {
+		extension := ""
+		if i == len(rule.parts)-1 {
+			extension = ext
+		}
+
+		name := r.clean(part.text(have), extension)
+		if name == extension || name == "." || name == ".." {
+			return "", fmt.Errorf("%w: gives a folder or file without a name", ErrRule)
+		}
+		names[i] = name
+	}
+	return path.Join(names...), nil
+}
+
+// clean turns one name into what may lie on disk. A cut can leave a space
+// or dot at the end, so the replacements run again after it.
+func (r *Rules) clean(name, ext string) string {
+	name = r.replaced(name)
+	if len(name)+len(ext) > r.maxName {
+		name = r.replaced(cut(name, r.maxName-len(ext)))
+	}
+	return name + ext
+}
+
+func (r *Rules) replaced(s string) string {
+	for _, each := range r.replace {
+		s = each.find.ReplaceAllString(s, each.put)
+	}
+	return s
+}
+
+// cut shortens s to at most n bytes without splitting a character.
+func cut(s string, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}

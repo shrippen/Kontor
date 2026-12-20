@@ -1,0 +1,109 @@
+/* Layout and the proposed new parts (shelf, cover wall, album hero, path blocks, lyrics lines).
+   Colours and type are Kante roles; only cover art brings its own colours, as data.
+   Before the app uses a new part, it moves to Kante. */
+main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 2rem;outline:none}
+.note{max-width:var(--max-w-wide);margin:0 auto;padding:0 var(--gutter) 6rem;color:var(--fg3);font-size:.82rem}
+.nav-brand{opacity:1!important;transform:none!important}
+.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.sub{margin:.2rem 0 0;color:var(--fg3);font-size:.92rem}
+.stack{display:flex;flex-direction:column;gap:1.1rem;min-width:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.8rem;margin-top:2rem;align-items:start}
+.art{display:block;width:100%;aspect-ratio:1;background:var(--bg-hard)}
+.art svg{display:block;width:100%;height:100%}
+.h-label{margin:0 0 .8rem}
+
+/* Shelf: one board per decade, one spine per album */
+.shelf{margin:1.4rem 0 0;padding:1.2rem 1.2rem .9rem;background:var(--bg-panel);clip-path:var(--cut-shape);--cut:22px}
+.shelf-tools{display:flex;flex-wrap:wrap;gap:.8rem 1.4rem;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.board{display:grid;grid-template-columns:3.6rem minmax(0,1fr) 3.4rem;gap:.7rem;align-items:end}
+.board+.board{margin-top:.55rem}
+.board>button{background:none;border:0;padding:0 0 .25rem;text-align:left;cursor:pointer;color:var(--fg2);font-family:var(--font-heading);font-weight:700;font-size:1.25rem}
+.board>button:hover{color:var(--fg0)}
+.board>button:focus-visible{outline:2px solid var(--focus)}
+.board>.num{padding-bottom:.35rem;text-align:right;font-size:.74rem;color:var(--fg3)}
+.spines{display:flex;align-items:flex-end;height:3.5rem;border-bottom:5px solid var(--bg2)}
+.spines i{flex:none;background:var(--c);box-shadow:inset -1px 0 0 rgb(0 0 0/.45),inset 1px 0 0 rgb(255 255 255/.12);cursor:pointer;transition:transform .12s}
+.spines i:hover{transform:translateY(-9px)}
+.spines i.lean{transform:rotate(5deg);transform-origin:0 100%;margin-right:3px}
+.shelf .legend{margin-top:.9rem}
+.tip{position:fixed;z-index:70;display:flex;gap:.7rem;align-items:center;width:max-content;max-width:18rem;padding:.5rem;background:var(--bg1);border-top:2px solid var(--cyan);pointer-events:none;font-size:.84rem;line-height:1.35}
+.tip[hidden]{display:none}
+.tip .art{width:3.6rem;flex:none}.tip small{color:var(--fg3)}
+
+/* Cover wall */
+.wall-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,10.5rem),1fr));gap:1.3rem 1rem}
+.cover{position:relative;display:block;color:inherit;text-decoration:none;min-width:0}
+.cover:hover{text-decoration:none}
+.cover .art{transition:transform .16s}
+.cover:hover .art{transform:translateY(-4px)}
+.cover:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
+.cover b,.cover small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cover b{margin-top:.55rem;font-weight:500;font-size:.92rem;color:var(--fg0)}
+.cover small{font-size:.8rem;color:var(--fg3)}
+.cover em{position:absolute;right:0;top:0;padding:.1rem .45rem;background:var(--bg-void);color:var(--fg1);font:500 .68rem var(--font-mono)}
+.cover.is-missing .art{opacity:.28;filter:grayscale(1)}
+.cover.is-missing em{color:var(--warn)}
+.cell{position:relative;min-width:0}
+.cell>.check{position:absolute;left:.5rem;top:.5rem;z-index:2;padding:.2rem;background:var(--bg-void)}
+.cell:has(input:checked) .art{outline:3px solid var(--cyan)}
+.strip-covers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}
+.facets{display:flex;flex-direction:column;gap:1.2rem}
+.bulk-bar{position:sticky;bottom:1rem;z-index:5;margin-top:1.2rem}
+
+/* Album page: the cover lights the head */
+.hero-album{position:relative;isolation:isolate;overflow:hidden;margin:-1.6rem calc(50% - 50vw) 1.6rem;padding:2.6rem 0 1.8rem;background:#141312;color:#ebdbb2}
+.hero-album>.glow{position:absolute;inset:-30%;z-index:-2;filter:blur(48px) saturate(1.4);opacity:1}
+.hero-album>.glow .art{width:100%;height:100%;aspect-ratio:auto}
+.hero-album>.glow svg{width:100%;height:100%}
+.hero-album::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgb(20 19 18/.3),rgb(20 19 18/.62))}
+.hero-in{display:grid;grid-template-columns:minmax(9rem,17rem) minmax(0,1fr);gap:2rem;align-items:end;max-width:var(--max-w-wide);margin:0 auto;padding:0 var(--gutter)}
+.hero-in>.art{box-shadow:0 18px 50px rgb(0 0 0/.55)}
+.hero-in h1{margin:0;color:#fbf1c7;font-family:var(--font-heading);font-weight:700;font-size:clamp(2rem,5.5vw,3.9rem);line-height:.98;overflow-wrap:anywhere}
+.hero-in p{margin:.5rem 0 0;color:#ebdbb2}
+.hero-in .btn-row{margin-top:1.2rem}
+.hero-in .btn-outline{--bc:#a89984;color:#ebdbb2}
+.hero-in .btn-outline:hover{--bc:#fbf1c7;background-color:rgb(20 19 18/.6)}
+.hero-in .btn-primary{background-color:#141312;color:#fbf1c7}
+
+/* Lyrics */
+.lyrics{display:grid;gap:.1rem;max-width:44rem}
+.lyrics button{display:grid;grid-template-columns:4.6rem minmax(0,1fr);gap:.8rem;align-items:baseline;width:100%;padding:.4rem .6rem;border:0;background:none;color:var(--fg3);text-align:left;font:inherit;font-size:1.18rem;cursor:pointer}
+.lyrics button:hover{background:var(--tint-1)}
+.lyrics button:focus-visible{outline:2px solid var(--focus)}
+.lyrics button>.num{font-size:.76rem}
+.lyrics [aria-current="true"]{color:var(--fg0);background:var(--cyan-tint);box-shadow:inset 3px 0 0 var(--cyan)}
+
+/* Intake */
+.entry>:is(b,small:nth-of-type(1)){text-align:start!important;font-family:var(--font-sans)!important}
+.entry>:is(span.num,small:nth-of-type(2)){text-align:end!important}
+.entry{grid-template-columns:3rem minmax(0,1fr) auto!important;column-gap:.8rem!important}
+.entry>.art{grid-row:1/3}
+.entry>b{grid-column:2}.entry>span:not(.art){grid-column:3;grid-row:1}.entry>small:nth-of-type(1){grid-column:2}.entry>small:nth-of-type(2){grid-column:3}
+.versus{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:1rem;align-items:center;max-width:34rem}
+.versus figure{margin:0}.versus figcaption{margin-top:.5rem;font-size:.84rem;color:var(--fg2)}
+.versus>b{font:700 1.5rem var(--font-heading);color:var(--fg3)}
+
+/* Structure: path blocks and tree */
+.path-blocks{display:flex;flex-wrap:wrap;gap:3px;align-items:stretch;font-family:var(--font-mono);font-size:.84rem}
+.path-blocks>span{padding:.45rem .7rem;background:var(--bg1);color:var(--fg1);border-bottom:3px solid var(--c,var(--bg2))}
+.path-blocks>i{align-self:center;padding:0 .2rem;font-style:normal;color:var(--fg3)}
+.dirtree{margin:0;padding:0;list-style:none;font-family:var(--font-mono);font-size:.82rem;line-height:1.9;overflow-wrap:anywhere}
+.dirtree ul{margin:0 0 0 .5rem;padding:0 0 0 1.1rem;list-style:none;border-left:1px solid var(--bg2)}
+.dirtree .dir{color:var(--fg0)}
+.meter{display:flex;gap:2px;height:1.5rem}.meter>i{background:var(--c);width:var(--p);min-width:3px}
+.finds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:1rem}
+.find{display:flex;flex-direction:column;gap:.5rem;padding:1rem 1.1rem 1.1rem;background:var(--bg-panel);clip-path:var(--cut-shape);--cut:14px}
+.find>b{font:700 2.6rem/1 var(--font-heading);color:var(--fg0)}
+.find>strong{color:var(--fg1);font-weight:500}
+.find>p{margin:0;flex:1;color:var(--fg3);font-size:.86rem}
+
+@media(min-width:861px){.filter-fold>summary{display:none}}
+@media(max-width:860px){.filter-fold>summary{width:max-content;list-style:none}.filter-fold[open]>summary{margin-bottom:1rem}.filter-layout{grid-template-columns:minmax(0,1fr)}.facets{flex-flow:row wrap}.facets>div{flex:1 1 9rem}}
+@media(max-width:640px){
+  .nav-links{display:none}
+  .hero-in{grid-template-columns:minmax(0,1fr);gap:1.2rem}.hero-in>.art{width:min(62%,15rem)}
+  .board{grid-template-columns:2.6rem minmax(0,1fr) 2.2rem;gap:.4rem}.board>button{font-size:1rem}
+  .spines{height:2.7rem}.shelf{padding:1rem .8rem .8rem}
+  .bulk-bar{bottom:4.6rem}
+}
+@media(prefers-reduced-motion:reduce){.cover .art,.spines i{transition:none}}

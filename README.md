@@ -1,0 +1,31 @@
+# Kontor
+
+Verwaltet eine Musiksammlung im Ganzen: neue Musik annehmen und taggen, fehlende Releases
+holen, Tags, Cover, Lyrics und Ordner pflegen. Ein Container, gedacht neben Navidrome. Go, auf
+Grundlage von [wrtag](https://github.com/sentriz/wrtag).
+
+Stand: Phase 0, 20.12.2026. Vorerst privat, Lizenz GPL-3.0.
+
+| Datei | Inhalt |
+|---|---|
+| [KONZEPT.md](KONZEPT.md) | Warum, Abläufe, Technik, Plugins, Phasen, Risiken |
+| [LASTENHEFT.md](LASTENHEFT.md) | Anforderungen mit Nummer und Priorität, Entscheidungen |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Bausteine, Schichten, wohin Neues gehört (Englisch) |
+| [DESIGN.md](DESIGN.md) | Ansichten und Bedienung |
+| [skizzen/index.html](skizzen/index.html) | Klickbare Skizze (im Browser öffnen, Daten erfunden) |
+
+## Ausprobieren
+
+Phase 0 läuft auf der Kommandozeile, noch ohne Oberfläche. Einstellungen: `kontor.example.yaml`
+als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen und Tags. Solange `read_only: true` gilt, ändert Kontor keine Musikdatei.
+
+| Befehl | Aufgabe |
+|---|---|
+| `kontor preview <Ordner> [Release-ID]` | Import planen, mit MusicBrainz oder den eigenen Tags |
+| `kontor apply <Nr>` | Plan ausführen |
+| `kontor undo <Nr>` | Zurücknehmen |
+| `kontor changes` | Verlauf |
+
+Entwickeln: `make check`, `make build`.
+
+Lizenz: GPL-3.0, wie [wrtag](https://github.com/sentriz/wrtag), auf dem Kontor aufbaut.

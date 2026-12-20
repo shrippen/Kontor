@@ -1,0 +1,81 @@
+// Package db opens kontor.db and applies migrations. SQLite runs in WAL
+// mode: pages read while a run writes. The driver needs no cgo.
+package db
+
+import (
+	"database/sql"
+	"embed"
+	"fmt"
+	"io/fs"
+	"net/url"
+	"slices"
+
+	_ "github.com/ncruces/go-sqlite3/driver"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+const pragmas = "_pragma=busy_timeout(5000)&_pragma=journal_mode(wal)&_pragma=synchronous(full)&_pragma=foreign_keys(on)&_txlock=immediate"
+
+// Open opens the database, creating it if needed, and brings it up to date.
+func Open(path string) (*sql.DB, error) {
+	dsn := (&url.URL{Scheme: "file", OmitHost: true, Path: path, RawQuery: pragmas}).String()
+	d, err := sql.Open("sqlite3", dsn)
+	if err != nil {
+		return nil, err
+	}
+	if err := migrate(d); err != nil {
+		d.Close()
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	return d, nil
+}
+
+// migrate runs every file newer than the database. user_version counts the
+// files already run.
+func migrate(d *sql.DB) error {
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		return err
+	}
+	slices.Sort(names)
+
+	// In one transaction, so two processes starting together do not collide.
+	return Tx(d, func(tx *sql.Tx) error {
+		var version int
+		if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+			return err
+		}
+		if version > len(names) {
+			return fmt.Errorf("database version %d is newer than this program (%d)", version, len(names))
+		}
+
+		for _, name := range names[version:] {
+			script, err := migrations.ReadFile(name)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(string(script)); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+		}
+		_, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(names)))
+		return err
+	})
+}
+
+// Tx runs fn as one unit: all of it or nothing.
+func Tx(d *sql.DB, fn func(*sql.Tx) error) error {
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	// After a commit this does nothing.
+	defer tx.Rollback()
+
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

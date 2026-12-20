@@ -1,0 +1,7 @@
+.git
+config
+skizzen
+*.md
+*.db
+*.db-wal
+*.db-shm

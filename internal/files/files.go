@@ -1,0 +1,53 @@
+// Package files knows the folders Kontor works in. Reading is in scan,
+// writing in apply.
+package files
+
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"kontor/internal/model"
+)
+
+// ErrOutside means a path leaves the folders Kontor may touch.
+var ErrOutside = errors.New("path outside the configured folders")
+
+// Folders maps each root to its absolute path.
+type Folders map[model.Root]string
+
+// Abs returns the real path of a place. It refuses "../x" and a link that
+// leads out of the root.
+func (f Folders) Abs(place model.Place) (string, error) {
+	root, ok := f[place.Root]
+	if !ok || !filepath.IsLocal(place.Rel) {
+		return "", fmt.Errorf("%w: %s", ErrOutside, place)
+	}
+
+	abs := filepath.Join(root, place.Rel)
+	if err := inside(root, abs); err != nil {
+		return "", fmt.Errorf("%w: %s", err, place)
+	}
+	return abs, nil
+}
+
+// inside follows the links of the part of the path that exists already.
+func inside(root, abs string) error {
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return err
+	}
+
+	for dir := abs; len(dir) >= len(root); dir = filepath.Dir(dir) {
+		resolved, err := filepath.EvalSymlinks(dir)
+		if err != nil {
+			continue
+		}
+		if resolved != realRoot && !strings.HasPrefix(resolved, realRoot+string(filepath.Separator)) {
+			return ErrOutside
+		}
+		return nil
+	}
+	return nil
+}

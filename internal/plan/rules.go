@@ -1,0 +1,62 @@
+package plan
+
+import (
+	"fmt"
+	"maps"
+
+	"kontor/internal/model"
+	"kontor/internal/settings"
+	"kontor/internal/wrkit"
+)
+
+// TagRules say how a proposal meets the tags a file has already.
+type TagRules struct {
+	byName map[string]tagRule
+}
+
+type tagRule int
+
+const (
+	ruleKeep   tagRule = iota + 1 // only fill it where the file has none
+	ruleIgnore                    // never touch it
+	ruleRemove                    // always clear it
+)
+
+// NewTagRules checks the lists of the settings.
+func NewTagRules(set settings.Tags) (TagRules, error) {
+	out := TagRules{byName: map[string]tagRule{}}
+	for _, list := range []struct {
+		rule  tagRule
+		names []string
+	}{{ruleKeep, set.Keep}, {ruleIgnore, set.Ignore}, {ruleRemove, set.Remove}} {
+		for _, name := range list.names {
+			name = wrkit.NormKey(name)
+			if _, twice := out.byName[name]; twice || name == "" {
+				return TagRules{}, fmt.Errorf("tag rules: %q is empty or there twice", name)
+			}
+			out.byName[name] = list.rule
+		}
+	}
+	return out, nil
+}
+
+// Wish turns a proposal into what the file should become.
+func (r TagRules) Wish(now, proposal model.Tags) model.Tags {
+	out := maps.Clone(proposal)
+	if out == nil {
+		out = model.Tags{}
+	}
+	for name, rule := range r.byName {
+		switch rule {
+		case ruleIgnore:
+			delete(out, name)
+		case ruleKeep:
+			if wrkit.Get(now, name) != "" {
+				delete(out, name)
+			}
+		case ruleRemove:
+			out[name] = nil
+		}
+	}
+	return out
+}
