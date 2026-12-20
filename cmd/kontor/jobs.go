@@ -32,11 +32,5 @@ func (a *app) rescan(ctx context.Context) {
 // scan reads the library while no change runs (ARCHITECTURE: two runs never
 // hold the same folder).
 func (a *app) scan(ctx context.Context) (library.Result, error) {
-	var result library.Result
-	err := a.changes.Alone(func() error {
-		var err error
-		result, err = a.library.Scan(ctx)
-		return err
-	})
-	return result, err
+	return a.library.ScanWithin(ctx, a.changes.Alone)
 }

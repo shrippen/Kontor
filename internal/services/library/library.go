@@ -58,8 +58,19 @@ type Result struct {
 // could not be read then.
 // Stopped halfway, the next scan goes on from there.
 func (s *Service) Scan(ctx context.Context) (Result, error) {
+	return s.ScanWithin(ctx, func(scan func() error) error { return scan() })
+}
+
+// ScanWithin is Scan run inside within, which may refuse it, e.g. while it
+// cannot take a lock; the pages learn why from Progress all the same.
+func (s *Service) ScanWithin(ctx context.Context, within func(scan func() error) error) (Result, error) {
 	s.progress.start()
-	result, err := s.scan(ctx)
+	var result Result
+	err := within(func() error {
+		var err error
+		result, err = s.scan(ctx)
+		return err
+	})
 	s.progress.end(result, err)
 	return result, err
 }

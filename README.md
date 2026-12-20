@@ -27,7 +27,7 @@ als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen un
 | `kontor retry <Nr>` | Festgefahrene Änderung weiter zurücknehmen, nachdem das Hindernis weg ist |
 | `kontor changes` | Verlauf |
 | `kontor adopt` | Diese Bibliothek gilt: einmal bei einer leeren, oder wenn ihre Datei `.kontor-library` fehlt; schreibt diese Datei in die Bibliothek, darum nur mit `read_only: false` |
-| `kontor scan` | Neues und Geändertes in der Bibliothek einlesen; `kontor serve` tut das selbst beim Start und alle `scan_every` (Voreinstellung 6h) |
+| `kontor scan` | Neues und Geändertes in der Bibliothek einlesen; `kontor serve` tut das selbst beim Start und alle `scan_every` (Voreinstellung 6h). Solange ein Scan läuft, warten `apply`, `undo`, `retry` und `adopt` und sagen das |
 | `kontor beets <library.db>` | Aufnahmedatum, Quelle und Instrumental-Kennzeichen aus beets übernehmen, Abweichungen zeigen |
 | `kontor password` | Passwort für die Seiten setzen (zweimal, nicht angezeigt; meldet alle ab); im Container `docker exec -it <Name> kontor password` |
 

@@ -151,3 +151,25 @@ func TestServeScans(t *testing.T) {
 		t.Errorf("after start: %+v", p)
 	}
 }
+
+// A scan that cannot even take the lock, as the library is not there,
+// leaves its reason for the pages.
+func TestServeScanWithoutLibrary(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	if err := os.RemoveAll(folders[model.RootLibrary]); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := a.scan(context.Background()); err == nil {
+		t.Fatal("scanned without a library")
+	}
+	if p := a.library.Progress(); p.Err == "" || p.Ended.IsZero() {
+		t.Errorf("progress: %+v", p)
+	}
+}
