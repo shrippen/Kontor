@@ -672,3 +672,27 @@ func TestAdoptRefusesEmptyMount(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+// The owner deleted the folder by hand and imported the album again: the
+// files are the second import's now, undoing the first must not take them.
+func TestUndoLeavesLaterImport(t *testing.T) {
+	w := newWorld(t)
+	first := w.planned(t, ".flac")
+	if err := w.good().Apply(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(w.folders[model.RootLibrary], first.Folder)); err != nil {
+		t.Fatal(err)
+	}
+	second := w.planned(t, ".flac")
+	if err := w.good().Apply(second.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := w.good().Undo(first.ID); !errors.Is(err, change.ErrChanged) {
+		t.Errorf("first: %v", err)
+	}
+	if _, err := w.good().Undo(second.ID); err != nil {
+		t.Errorf("second: %v", err)
+	}
+}

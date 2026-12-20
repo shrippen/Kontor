@@ -27,6 +27,11 @@ const (
 	// likeTitle is how alike two titles must be to mean the same track:
 	// "The Harbour" and "Harbour" are, "Harbour" and "Open Sea" are not.
 	likeTitle = 0.7
+
+	// clearly is how much more alike another track must be to speak against
+	// a place that number and length allow. "Harbour [1994 Demo]" is a bit
+	// more like "Harbour" than like "Harbour (demo)", which says nothing.
+	clearly = 0.4
 )
 
 // sortTracks puts the files in playing order: by their numbers, or by name
@@ -96,7 +101,7 @@ func against(track model.Track, release []model.ReleaseTrack, i int) string {
 
 	own := likeness(title(track.Tags), title(want.Tags))
 	for j, other := range release {
-		if like := likeness(title(track.Tags), title(other.Tags)); like >= likeTitle && like > own {
+		if like := likeness(title(track.Tags), title(other.Tags)); like > own+clearly {
 			return fmt.Sprintf("is called %q like track %d of the release, not track %d", title(track.Tags), j+1, i+1)
 		}
 	}
