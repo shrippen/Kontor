@@ -26,7 +26,7 @@ var ErrNoScan = errors.New("the catalogue is empty; run kontor scan first")
 
 // ErrNotLibrary means the folder lacks the mark Kontor gave its library:
 // another disk, or one not mounted, in its place.
-var ErrNotLibrary = errors.New("this is not the library Kontor knows: is it mounted? If its file .kontor-library is gone, run kontor adopt")
+var ErrNotLibrary = errors.New("this is not the library Kontor knows: is it mounted? If its file .kontor-library is gone, run kontor adopt (with read_only: false, as it writes that file)")
 
 // ErrEmpty means a library that had albums has none now.
 var ErrEmpty = errors.New("no music in the library; is it mounted?")
