@@ -104,7 +104,8 @@ edit, cover, lyrics, moving folders, undo):
   `model` or `settings`, defined once.
 - Secrets are stored encrypted through `crypto` only; never in `kontor.yaml` or a log.
 - `internal/arch` proves this on each test run: a list says for every block what it
-  may use, and a block missing from the list fails the test.
+  may use, and a block missing from the list fails the test. Inside `cmd/kontor` wiring and
+  commands share one package, so there the test cannot tell them apart.
 
 ## Where new things go
 
