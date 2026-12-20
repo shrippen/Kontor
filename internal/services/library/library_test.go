@@ -112,17 +112,33 @@ func TestScanKeepsBrokenFiles(t *testing.T) {
 }
 
 // The network was away for a moment: the next scan must look again, although
-// size and date of the file are the same.
+// size and date of the file are the same. Zeros in place of the file stand
+// for the read that failed; root reads locked files, so rights would not do.
 func TestScanTriesAgain(t *testing.T) {
 	w := newWorld(t)
+	path := w.path("A/One/1.flac")
 	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}})
-	lock(t, w.path("A/One/1.flac"))
-	if _, err := w.library.Scan(context.Background()); err != nil {
+	good, err := os.ReadFile(path)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(w.path("A/One/1.flac"), 0o644); err != nil {
+	info, err := os.Stat(path)
+	if err != nil {
 		t.Fatal(err)
 	}
+	put := func(data []byte) {
+		t.Helper()
+		if err := os.WriteFile(path, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	put(make([]byte, len(good)))
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	put(good)
 	w.scan(t, library.Result{Albums: 1, Read: 1})
 	if album, err := w.albums.Get("A/One"); err != nil || album.Problems != 0 || album.Title != "One" {
 		t.Errorf("%+v %v", album, err)
@@ -269,32 +285,22 @@ INSERT INTO item_attributes VALUES (4, 'lyrics_instrumental', '1');`)
 // A track added later to the first folder of an album keeps its mark.
 func TestFromBeetsAlternating(t *testing.T) {
 	w := newWorld(t)
-	for _, rel := range []string{"S/CD1/1.flac", "S/CD1/2.flac", "S/CD2/1.flac"} {
-		w.audio(t, rel, model.Tags{"ALBUM": {"S"}})
+	for _, rel := range []string{"S/CD1/1.flac", "S/CD1/2.flac", "S/CD2/1.flac", "T/a.flac", "T/b/1.flac", "T/c.flac"} {
+		w.audio(t, rel, model.Tags{"ALBUM": {rel[:1]}})
 	}
-	w.scan(t, library.Result{Albums: 2, Read: 2})
+	w.scan(t, library.Result{Albums: 4, Read: 4})
 
+	// T/b sorts between T/a and T/c: a folder inside the album's folder.
 	got, err := w.library.FromBeets(beetsWith(t, `
-INSERT INTO albums VALUES (1, 100, '', 'S', 0, NULL);
-INSERT INTO items VALUES (1, cast('S/CD1/1.flac' AS BLOB), 1), (2, cast('S/CD2/1.flac' AS BLOB), 1), (3, cast('S/CD1/2.flac' AS BLOB), 1);
-INSERT INTO item_attributes VALUES (3, 'lyrics_instrumental', '1');`))
+INSERT INTO albums VALUES (1, 100, '', 'S', 0, NULL), (2, 100, '', 'T', 0, NULL);
+INSERT INTO items VALUES (1, cast('S/CD1/1.flac' AS BLOB), 1), (2, cast('S/CD2/1.flac' AS BLOB), 1), (3, cast('S/CD1/2.flac' AS BLOB), 1),
+  (4, cast('T/a.flac' AS BLOB), 2), (5, cast('T/b/1.flac' AS BLOB), 2), (6, cast('T/c.flac' AS BLOB), 2);
+INSERT INTO item_attributes VALUES (3, 'lyrics_instrumental', '1'), (6, 'lyrics_instrumental', '1');`))
 	if err != nil || len(got) != 0 {
 		t.Errorf("differences %+v %v", got, err)
 	}
 	var instrumental string
-	if err := w.db.QueryRow("SELECT coalesce(group_concat(folder || '/' || name), '') FROM track_notes").Scan(&instrumental); err != nil || instrumental != "S/CD1/2.flac" {
+	if err := w.db.QueryRow("SELECT coalesce(group_concat(folder || '/' || name ORDER BY folder), '') FROM track_notes").Scan(&instrumental); err != nil || instrumental != "S/CD1/2.flac,T/c.flac" {
 		t.Errorf("instrumental %q %v", instrumental, err)
-	}
-}
-
-// lock makes a file unreadable, as a network disk that is away for a moment.
-// root reads it anyway (the CI runs as root), so there the test is skipped.
-func lock(t *testing.T, path string) {
-	t.Helper()
-	if os.Geteuid() == 0 {
-		t.Skip("root reads a locked file")
-	}
-	if err := os.Chmod(path, 0); err != nil {
-		t.Fatal(err)
 	}
 }

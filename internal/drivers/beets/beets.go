@@ -32,8 +32,6 @@ type Album struct {
 }
 
 // beets keeps data_source as a flexible field, per album or per track.
-// Sorted by path, the tracks of one folder come together, also those added
-// to it later.
 const query = `
 SELECT cast(i.path AS TEXT), a.id, a.added, a.albumartist, a.album, a.year, coalesce(a.mb_albumid, ''),
        coalesce(aa.value, ia.value, ''), coalesce(ii.value, '0')
@@ -42,7 +40,7 @@ SELECT cast(i.path AS TEXT), a.id, a.added, a.albumartist, a.album, a.year, coal
   LEFT JOIN album_attributes aa ON aa.entity_id = a.id AND aa.key = 'data_source'
   LEFT JOIN item_attributes ia ON ia.entity_id = i.id AND ia.key = 'data_source'
   LEFT JOIN item_attributes ii ON ii.entity_id = i.id AND ii.key = 'lyrics_instrumental'
- ORDER BY a.id, cast(i.path AS TEXT)`
+ ORDER BY a.id, i.id`
 
 const instrumental = "1"
 
@@ -61,8 +59,14 @@ func Read(file string) ([]Album, error) {
 	}
 	defer rows.Close()
 
+	// One entry per album and folder, in whatever order the tracks come.
+	type key struct {
+		id     int64
+		folder string
+	}
 	var out []Album
-	lastID, lastFolder, inside := int64(-1), "", false
+	at := map[key]int{}
+	inside := false
 	for rows.Next() {
 		var track, source, sung string
 		var id int64
@@ -71,15 +75,15 @@ func Read(file string) ([]Album, error) {
 		if err := rows.Scan(&track, &id, &added, &album.Artist, &album.Title, &album.Year, &album.ReleaseID, &source, &sung); err != nil {
 			return nil, err
 		}
-		folder := path.Dir(track)
-		if id != lastID || folder != lastFolder {
+		k := key{id, path.Dir(track)}
+		if _, ok := at[k]; !ok {
 			album.Outside = path.IsAbs(track)
 			inside = inside || !album.Outside
-			album.Note = model.Note{Folder: folder, Added: time.Unix(int64(added), 0), Source: source}
+			album.Note = model.Note{Folder: k.folder, Added: time.Unix(int64(added), 0), Source: source}
+			at[k] = len(out)
 			out = append(out, album)
-			lastID, lastFolder = id, folder
 		}
-		now := &out[len(out)-1]
+		now := &out[at[k]]
 		now.Tracks++
 		if sung == instrumental {
 			now.Note.Instrumental = append(now.Note.Instrumental, path.Base(track))
