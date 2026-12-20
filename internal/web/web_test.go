@@ -135,6 +135,18 @@ func TestSignInPageLinks(t *testing.T) {
 	}
 }
 
+// After the scan the pages show no progress, and /stand says how it ended.
+func TestScanState(t *testing.T) {
+	server := site(t)
+	if _, body := get(t, server, "/", "de"); strings.Contains(body, "data-scan") {
+		t.Error("progress shown while nothing runs")
+	}
+	code, body := get(t, server, "/stand", "de")
+	if code != http.StatusOK || !strings.Contains(body, `"running":false`) || !strings.Contains(body, `"total":2`) {
+		t.Errorf("/stand: %d %s", code, body)
+	}
+}
+
 func TestMissing(t *testing.T) {
 	server := site(t)
 	for path, want := range map[string]int{

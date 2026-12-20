@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
@@ -119,5 +120,34 @@ func TestUsage(t *testing.T) {
 		if err := run(context.Background(), args, &bytes.Buffer{}); err != errUsage {
 			t.Errorf("%v: %v", args, err)
 		}
+	}
+}
+
+// The server reads the library when it starts, without kontor scan.
+func TestServeScans(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	testkit.Audio(t, filepath.Join(folders[model.RootLibrary], "Ann/One/1.flac"), model.Tags{"ALBUM": {"One"}})
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		a.rescan(ctx)
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for a.library.Progress().Ended.IsZero() && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	<-stopped
+
+	if p := a.library.Progress(); p.Result.Albums != 1 || p.Err != "" {
+		t.Errorf("after start: %+v", p)
 	}
 }
