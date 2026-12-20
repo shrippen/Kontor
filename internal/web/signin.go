@@ -62,8 +62,7 @@ func (s *server) signInPage(w http.ResponseWriter, r *http.Request) {
 func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 	token, err := s.auth.SignIn(r.PostFormValue("passwort"))
 	if errors.Is(err, auth.ErrWrong) || errors.Is(err, auth.ErrNoPassword) {
-		w.WriteHeader(http.StatusUnauthorized)
-		s.render(w, r, "anmelden", "signin.title", signInData{Wrong: errors.Is(err, auth.ErrWrong), NoPassword: errors.Is(err, auth.ErrNoPassword)})
+		s.renderAs(w, r, http.StatusUnauthorized, "anmelden", "signin.title", signInData{Wrong: errors.Is(err, auth.ErrWrong), NoPassword: errors.Is(err, auth.ErrNoPassword)})
 		return
 	}
 	if err != nil {

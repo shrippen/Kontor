@@ -8,6 +8,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -15,8 +17,8 @@ import (
 	"kontor/internal/repos"
 )
 
-// MinLength is the shortest password Kontor accepts.
-const MinLength = 10
+// minLength is the shortest password Kontor accepts.
+const minLength = 10
 
 // Lasting is how long a sign-in holds.
 const Lasting = 30 * 24 * time.Hour
@@ -28,8 +30,8 @@ const wrongWait = time.Second
 const tokenBytes = 32
 
 var (
-	// ErrShort means a new password is shorter than MinLength.
-	ErrShort = errors.New("the password needs at least 10 characters")
+	// errShort means a new password is shorter than minLength.
+	errShort = fmt.Errorf("the password needs at least %d characters", minLength)
 	// ErrWrong means the password does not fit.
 	ErrWrong = errors.New("wrong password")
 	// ErrNoPassword means none is set; kontor password sets one.
@@ -39,6 +41,7 @@ var (
 // Service checks passwords and sign-ins.
 type Service struct {
 	repo *repos.Auth
+	turn sync.Mutex // one guess at a time, so each wrong one costs its wait
 	wait time.Duration
 	now  func() time.Time
 }
@@ -50,8 +53,8 @@ func New(repo *repos.Auth) *Service {
 
 // SetPassword replaces the password and signs everyone out.
 func (s *Service) SetPassword(password string) error {
-	if len([]rune(password)) < MinLength {
-		return ErrShort
+	if len([]rune(password)) < minLength {
+		return errShort
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
@@ -75,6 +78,11 @@ func (s *Service) SignIn(password string) (string, error) {
 	if hash == "" {
 		return "", ErrNoPassword
 	}
+
+	// Guesses sent at once queue here: n wrong ones take n seconds, and
+	// only one bcrypt runs at a time.
+	s.turn.Lock()
+	defer s.turn.Unlock()
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		time.Sleep(s.wait)
 		return "", ErrWrong

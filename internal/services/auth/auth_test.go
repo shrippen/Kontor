@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ func TestSignIn(t *testing.T) {
 	if _, err := s.SignIn("anything at all"); !errors.Is(err, ErrNoPassword) {
 		t.Errorf("no password: %v", err)
 	}
-	if err := s.SetPassword("short"); !errors.Is(err, ErrShort) {
+	if err := s.SetPassword("short"); !errors.Is(err, errShort) {
 		t.Errorf("short: %v", err)
 	}
 	if err := s.SetPassword("fog on the elbe"); err != nil {
@@ -60,5 +61,29 @@ func TestSignIn(t *testing.T) {
 	}
 	if ok, _ := s.SignedIn(token); ok {
 		t.Error("sign-in holds after a new password")
+	}
+}
+
+// Guesses sent at once wait for each other: n wrong ones take n waits.
+func TestWrongInTurn(t *testing.T) {
+	s := newService(t)
+	s.wait = 50 * time.Millisecond
+	if err := s.SetPassword("fog on the elbe"); err != nil {
+		t.Fatal(err)
+	}
+
+	const guesses = 4
+	start := time.Now()
+	var wg sync.WaitGroup
+	for range guesses {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.SignIn("not the password")
+		}()
+	}
+	wg.Wait()
+	if took := time.Since(start); took < guesses*s.wait {
+		t.Errorf("%d guesses took %v, want at least %v", guesses, took, guesses*s.wait)
 	}
 }

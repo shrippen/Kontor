@@ -227,3 +227,20 @@ func TestSignIn(t *testing.T) {
 		t.Errorf("after signing out: %d", got)
 	}
 }
+
+// A wrong password shows its message, also to a browser that takes gzip.
+func TestSignInWrong(t *testing.T) {
+	server := site(t)
+	req, _ := http.NewRequest(http.MethodPost, server.URL+"/anmelden", strings.NewReader("passwort=wrong+one%21"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept-Language", "en")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	if res.StatusCode != http.StatusUnauthorized || !strings.Contains(string(body), "The password is wrong.") {
+		t.Errorf("%d %s: %.60q", res.StatusCode, res.Header.Get("Content-Type"), body)
+	}
+}
