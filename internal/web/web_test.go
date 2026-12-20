@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"io"
+	"kontor/internal/paths"
+	"kontor/internal/settings"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -47,7 +49,7 @@ func site(t *testing.T) *httptest.Server {
 		t.Fatal(err)
 	}
 
-	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders)
+	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
 	if _, err := service.Scan(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -104,6 +106,9 @@ func TestPages(t *testing.T) {
 		{"/bibliothek?ansicht=liste&texte=instrumental", "de", []string{"1 Alben", "Quiet"}},
 		{"/bibliothek?q=fog", "en", []string{"1 albums", "Fog &amp; Sea"}},
 		{"/bibliothek?seite=100000000000000000", "de", []string{"2 Alben"}},
+		{"/wartung", "de", []string{"Wartung", "Jahr fehlt oder unplausibel", "Kein Cover", "?art=cover"}},
+		{"/wartung?art=year", "en", []string{"Year missing or unlikely", "Quiet"}},
+		{"/wartung?art=gibtsnicht", "de", []string{"Wartung"}},
 		{album, "de", []string{"Harbour", "Mitlaufend"}},
 		{album + "?reiter=texte", "de", []string{"0:12", "Fog on the water"}},
 		{album + "?reiter=tags", "de", []string{"ALBUMARTIST", "Ann"}},
@@ -162,8 +167,8 @@ func TestSpeed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t)))
-	for _, path := range []string{"/", "/?farbe=words", "/bibliothek", "/bibliothek?ansicht=liste&sortierung=artist", "/bibliothek?q=album%2012"} {
+	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
+	for _, path := range []string{"/", "/?farbe=words", "/bibliothek", "/bibliothek?ansicht=liste&sortierung=artist", "/bibliothek?q=album%2012", "/wartung", "/wartung?art=noid"} {
 		get(t, server, path, "de") // warm up
 		start := time.Now()
 		if code, _ := get(t, server, path, "de"); code != http.StatusOK {
@@ -268,4 +273,14 @@ func TestSignInThrottled(t *testing.T) {
 	if code, body := post(); code != http.StatusTooManyRequests || !strings.Contains(body, "Try again later") {
 		t.Errorf("throttled: %d", code)
 	}
+}
+
+// rules are path rules as beets names folders.
+func rules(t *testing.T) *paths.Rules {
+	t.Helper()
+	r, err := paths.New(settings.Paths{Rules: []settings.PathRule{{Path: "$albumartist/[$year] $album/$title"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
 }

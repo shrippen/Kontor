@@ -10,6 +10,8 @@ import (
 	"image/color"
 	"image/draw"
 	imgpng "image/png"
+	"kontor/internal/paths"
+	"kontor/internal/settings"
 	"maps"
 	"os"
 	"path"
@@ -42,7 +44,11 @@ func newWorld(t *testing.T) world {
 	}
 	t.Cleanup(func() { d.Close() })
 	folders, albums := testkit.Folders(t), repos.NewAlbums(d)
-	return world{folders: folders, db: d, albums: albums, library: library.New(albums, repos.NewMark(d), folders)}
+	rules, err := paths.New(settings.Paths{Rules: []settings.PathRule{{Path: "$albumartist/[$year] $album/$title"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return world{folders: folders, db: d, albums: albums, library: library.New(albums, repos.NewMark(d), folders, rules)}
 }
 
 func (w world) path(rel string) string { return filepath.Join(w.folders[model.RootLibrary], rel) }
@@ -413,5 +419,34 @@ func TestScanAfterShelfMigration(t *testing.T) {
 	w.scan(t, library.Result{Albums: 1, Read: 1})
 	if album, err := w.albums.Get("A/Bare"); err != nil || album.Synced != 1 {
 		t.Errorf("synced %+v %v", album.Synced, err)
+	}
+}
+
+// After a scan the page proposes what the albums need: here a folder the
+// rules spell with other capitals, and one the rules want elsewhere.
+func TestHints(t *testing.T) {
+	w := newWorld(t)
+	tags := func(artist, album string) model.Tags {
+		return model.Tags{"ALBUMARTIST": {artist}, "ALBUM": {album}, "DATE": {"2001"}, "TITLE": {"Song"},
+			"MUSICBRAINZ_ALBUMID": {"x"}}
+	}
+	w.audio(t, "Ann/[2001] One/1.flac", tags("Ann", "One"))
+	w.audio(t, "ann/[2001] Two/1.flac", tags("Ann", "Two"))
+	w.audio(t, "Ann/Three/1.flac", tags("Ann", "Three"))
+	w.scan(t, library.Result{Albums: 3, Read: 3})
+
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, h := range hints {
+		if h.Kind == model.HintCase || h.Kind == model.HintFolder {
+			got[h.Card.Folder] = string(h.Kind) + " " + h.Want
+		}
+	}
+	want := map[string]string{"ann/[2001] Two": "case Ann/[2001] Two", "Ann/Three": "folder Ann/[2001] Three"}
+	if !maps.Equal(got, want) {
+		t.Errorf("folder hints %v, want %v", got, want)
 	}
 }

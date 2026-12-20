@@ -1,0 +1,23 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
+<p class="sub">{{if .Hints}}{{t $l "upkeep.sum" (num $l .Hints) (num $l .Albums)}}{{else}}{{t $l "upkeep.none"}}{{end}}</p></div></div>
+
+<p class="sub">{{t $l "upkeep.readonly"}}</p>
+<ul class="finds">{{range .Findings}}
+  <li class="find"{{if eq .Kind $.Data.Kind}} aria-current="true"{{end}}><b>{{num $l .Count}}</b><strong>{{t $l (print "hint." .Kind)}}</strong>
+    <p>{{t $l (print "hint." .Kind ".text")}}</p>
+    <div><a class="btn btn-outline btn-sm" href="/wartung?art={{.Kind}}">{{t $l "upkeep.show"}}</a></div></li>
+{{end}}</ul>
+
+{{if .Kind}}
+<section><h2 class="h-label">{{t $l (print "hint." .Kind)}}</h2>
+  <div class="table-wrap"><table class="table stack">
+    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th>{{if .Rows}}{{if (index .Rows 0).Want}}<th>{{t $l "upkeep.is"}}</th><th>{{t $l "upkeep.want"}}</th>{{end}}{{end}}</tr></thead>
+    <tbody>{{range .Rows}}<tr><td><a href="{{albumURL .Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td>{{.Card.Artist}}</td>
+      {{if .Want}}<td><span class="path-blocks">{{range $i, $p := parts .Card.Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>
+      <td><span class="path-blocks">{{range $i, $p := parts .Want}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>{{end}}</tr>{{end}}</tbody>
+  </table></div>
+  {{if .More}}<nav class="btn-row"><a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "upkeep.more"}}</a></nav>{{end}}
+</section>
+{{end}}
+{{end}}{{end}}

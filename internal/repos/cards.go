@@ -18,7 +18,7 @@ func (r *Albums) Cards() ([]model.Card, error) {
 	// name more tracks; mostly they name the same.
 	rows, err := r.db.Query(`SELECT a.folder, a.artist, a.title, a.year, a.tracks, a.expected, a.problems,
 		a.lyrics, a.codec, a.cover, coalesce(c.color, ''), coalesce(n.added, 0), a.synced, a.bit_depth,
-		max(a.instrumental, coalesce(i.marked, 0))
+		max(a.instrumental, coalesce(i.marked, 0)), a.release_id
 		FROM albums a LEFT JOIN covers c USING (folder) LEFT JOIN album_notes n USING (folder)
 		LEFT JOIN (SELECT folder, count(*) AS marked FROM track_notes WHERE instrumental = 1 GROUP BY folder) i USING (folder)`)
 	if err != nil {
@@ -31,7 +31,7 @@ func (r *Albums) Cards() ([]model.Card, error) {
 		var c model.Card
 		var added int64
 		if err := rows.Scan(&c.Folder, &c.Artist, &c.Title, &c.Year, &c.Tracks, &c.Expected, &c.Problems,
-			&c.Lyrics, &c.Codec, &c.Cover, &c.Color, &added, &c.Synced, &c.BitDepth, &c.Instrumental); err != nil {
+			&c.Lyrics, &c.Codec, &c.Cover, &c.Color, &added, &c.Synced, &c.BitDepth, &c.Instrumental, &c.ReleaseID); err != nil {
 			return nil, err
 		}
 		if added > 0 {

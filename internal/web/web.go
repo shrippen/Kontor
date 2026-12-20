@@ -57,6 +57,7 @@ func Handler(lib *library.Service, signIn *auth.Service) http.Handler {
 
 	mux.HandleFunc("GET /{$}", s.shelf)
 	mux.HandleFunc("GET /bibliothek", s.wall)
+	mux.HandleFunc("GET /wartung", s.upkeep)
 	mux.HandleFunc("GET /album/{folder...}", s.album)
 	mux.HandleFunc("GET /cover/{folder...}", s.cover)
 	mux.HandleFunc("GET "+signInPath, s.signInPage)
@@ -68,7 +69,7 @@ func Handler(lib *library.Service, signIn *auth.Service) http.Handler {
 // parse reads every page together with the frame around it.
 func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"regal", "bibliothek", "album", "anmelden"} {
+	for _, page := range []string{"regal", "bibliothek", "album", "anmelden", "wartung"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
 	}

@@ -1,0 +1,47 @@
+package checks
+
+import (
+	"slices"
+	"testing"
+
+	"kontor/internal/model"
+)
+
+func TestHints(t *testing.T) {
+	good := model.Card{Folder: "Ann/[2001] One", Year: 2001, Tracks: 10, Expected: 10, Codec: "flac",
+		Cover: model.CoverFile, ReleaseID: "x"}
+	with := func(change func(*model.Card)) model.Card {
+		c := good
+		change(&c)
+		return c
+	}
+
+	for _, c := range []struct {
+		card model.Card
+		want string
+		kind []model.HintKind
+	}{
+		{good, "", nil},
+		{good, "Ann/[2001] One", nil},
+		{good, "ANN/[2001] One", []model.HintKind{model.HintCase}},
+		{good, "Ann/[2001] One (Deluxe)", []model.HintKind{model.HintFolder}},
+		{with(func(c *model.Card) { c.Tracks = 8 }), "", []model.HintKind{model.HintTracks}},
+		{with(func(c *model.Card) { c.Problems = 1 }), "", []model.HintKind{model.HintUnreadable}},
+		{with(func(c *model.Card) { c.Cover = model.CoverNone }), "", []model.HintKind{model.HintCover}},
+		{with(func(c *model.Card) { c.Year = 0 }), "", []model.HintKind{model.HintYear}},
+		{with(func(c *model.Card) { c.Year = 1 }), "", []model.HintKind{model.HintYear}},
+		{with(func(c *model.Card) { c.Codec = codecMixed }), "", []model.HintKind{model.HintMixed}},
+		{with(func(c *model.Card) { c.ReleaseID = "" }), "", []model.HintKind{model.HintNoID}},
+	} {
+		var got []model.HintKind
+		for _, h := range Hints(c.card, c.want) {
+			got = append(got, h.Kind)
+			if h.Card.Folder != c.card.Folder {
+				t.Errorf("hint for %s", h.Card.Folder)
+			}
+		}
+		if !slices.Equal(got, c.kind) {
+			t.Errorf("%+v want %q: %v, want %v", c.card, c.want, got, c.kind)
+		}
+	}
+}

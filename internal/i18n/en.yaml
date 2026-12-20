@@ -70,3 +70,29 @@ signin.wrong: The password is wrong.
 signin.none: No password is set yet. Set one on the server with "kontor password".
 signin.out: Sign out
 signin.throttled: Too many wrong passwords in the last quarter of an hour. Try again later.
+nav.upkeep: Upkeep
+upkeep.sum: "%s proposals for %s albums."
+upkeep.none: Nothing to do.
+upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."
+upkeep.show: Show
+upkeep.more: More
+upkeep.album: Album
+upkeep.artist: Artist
+upkeep.is: Folder now
+upkeep.want: Folder by the rules
+hint.case: Folder spelt differently
+hint.case.text: "The folder differs from the path rules only in capitals. Proposal: rename it as the tags spell it."
+hint.folder: Folder does not fit the rules
+hint.folder.text: "The path rules want another folder. Proposal: move it, with a preview."
+hint.tracks: Tracks missing
+hint.tracks.text: "The album has fewer tracks than its tags count. Proposal: look for the missing ones or keep it as incomplete."
+hint.unreadable: Files cannot be read
+hint.unreadable.text: "At least one track cannot be read. Proposal: check the file or get it again."
+hint.cover: No cover
+hint.cover.text: "Neither a picture file nor a picture in the tracks. Proposal: fetch the cover from MusicBrainz."
+hint.year: Year missing or unlikely
+hint.year.text: "No year, or one before 1900. Proposal: take the date from MusicBrainz."
+hint.mixed: Mixed formats
+hint.mixed.text: "The tracks come in different formats. Proposal: keep one version."
+hint.noid: No MusicBrainz ID
+hint.noid.text: "Without an ID Kontor cannot check the tags. Proposal: match the album through the inbox."

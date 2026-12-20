@@ -130,6 +130,7 @@ type Card struct {
 	BitDepth     int // the highest of its tracks; 0 for lossy formats
 	Cover        CoverKind
 	Color        string // of the cover; "" if none was read
+	ReleaseID    string // MusicBrainz; "" if the tags name none
 	Added        time.Time
 	Quality      Quality
 	Words        Words
@@ -213,4 +214,28 @@ type Album struct {
 	Instrumental int // tracks whose lyrics say "instrumental"
 	BitDepth     int // the highest of its tracks; 0 for lossy formats
 	Problems     int // tracks that cannot be read
+}
+
+// HintKind names a piece of maintenance an album may need (L-09).
+type HintKind string
+
+const (
+	HintCase       HintKind = "case"       // the folder differs from the rules only in capitals
+	HintFolder     HintKind = "folder"     // the path rules want another folder
+	HintTracks     HintKind = "tracks"     // tracks are missing
+	HintUnreadable HintKind = "unreadable" // a track cannot be read
+	HintCover      HintKind = "cover"      // no cover
+	HintYear       HintKind = "year"       // no year, or one before 1900
+	HintMixed      HintKind = "mixed"      // tracks in different formats
+	HintNoID       HintKind = "noid"       // no MusicBrainz ID, so tags cannot be checked
+)
+
+// HintKinds are all kinds, in the order the maintenance page shows them.
+var HintKinds = []HintKind{HintCase, HintFolder, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID}
+
+// Hint proposes one piece of maintenance for an album.
+type Hint struct {
+	Kind HintKind
+	Card Card
+	Want string // the folder the rules want, for HintCase and HintFolder
 }

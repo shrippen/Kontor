@@ -70,3 +70,29 @@ signin.wrong: Das Passwort stimmt nicht.
 signin.none: Es ist noch kein Passwort gesetzt. Setze es auf dem Server mit „kontor password“.
 signin.out: Abmelden
 signin.throttled: Zu viele falsche Passwörter in der letzten Viertelstunde. Versuch es später wieder.
+nav.upkeep: Wartung
+upkeep.sum: "%s Vorschläge für %s Alben."
+upkeep.none: Nichts zu tun.
+upkeep.readonly: "Kontor zeigt die Vorschläge nur. Ändern wird es erst mit Vorschau, Schritt für Schritt bestätigt."
+upkeep.show: Zeigen
+upkeep.more: Weitere
+upkeep.album: Album
+upkeep.artist: Künstler
+upkeep.is: Ordner jetzt
+upkeep.want: Ordner nach den Regeln
+hint.case: Ordner nur anders geschrieben
+hint.case.text: "Der Ordner weicht von den Pfadregeln nur in Groß- und Kleinschreibung ab. Vorschlag: umbenennen, so wie die Tags es schreiben."
+hint.folder: Ordner passt nicht zu den Regeln
+hint.folder.text: "Die Pfadregeln wollen einen anderen Ordner. Vorschlag: verschieben, mit Vorschau."
+hint.tracks: Titel fehlen
+hint.tracks.text: "Das Album hat weniger Titel, als die Tags zählen. Vorschlag: die fehlenden suchen oder das Album als unvollständig führen."
+hint.unreadable: Dateien nicht lesbar
+hint.unreadable.text: "Mindestens ein Titel lässt sich nicht lesen. Vorschlag: die Datei prüfen oder neu holen."
+hint.cover: Kein Cover
+hint.cover.text: "Weder Bilddatei noch Bild in den Titeln. Vorschlag: das Cover von MusicBrainz holen."
+hint.year: Jahr fehlt oder unplausibel
+hint.year.text: "Kein Jahr, oder eines vor 1900. Vorschlag: das Datum aus MusicBrainz übernehmen."
+hint.mixed: Gemischte Formate
+hint.mixed.text: "Die Titel liegen in verschiedenen Formaten vor. Vorschlag: eine Fassung behalten."
+hint.noid: Ohne MusicBrainz-ID
+hint.noid.text: "Ohne ID kann Kontor die Tags nicht prüfen. Vorschlag: das Album über den Eingang zuordnen."
