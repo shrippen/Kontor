@@ -59,7 +59,7 @@ func TestRoles(t *testing.T) {
 		if err := os.WriteFile(path, c.data, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := Roles(path); err != nil || !reflect.DeepEqual(got, c.want) {
+		if got, err := roles(path); err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q %v", name, got, err)
 		}
 	}

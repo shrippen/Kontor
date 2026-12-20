@@ -8,15 +8,17 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf16"
+
+	"kontor/internal/model"
 )
 
 // peopleFrames are the ID3v2 frames that hold pairs of role and person.
 var peopleFrames = []string{"TIPL", "TMCL", "IPLS", "IPL"}
 
-// Roles returns the roles a file names in its ID3v2 lists of people, in
+// roles returns the roles a file names in its ID3v2 lists of people, in
 // lower case. TagLib hides such a list, and drops it on writing, if it does
 // not know one of the roles. Formats without ID3v2 have none.
-func Roles(path string) ([]string, error) {
+func roles(path string) ([]string, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -181,4 +183,62 @@ func fromUTF16(data []byte) string {
 		units = append(units, order.Uint16(data))
 	}
 	return strings.ReplaceAll(string(utf16.Decode(units)), "\ufeff", "")
+}
+
+// peopleTags maps the roles TagLib knows in ID3's lists of people to their
+// tags. Any other role of TMCL is "PERFORMER:" and the role.
+var peopleTags = map[string]string{
+	"arranger": "ARRANGER",
+	"dj-mix":   "DJMIXER",
+	"engineer": "ENGINEER",
+	"mix":      "MIXER",
+	"producer": "PRODUCER",
+}
+
+const performer = "PERFORMER:"
+
+// SameValues compares two tags. ID3 writes several people as one text,
+// "Bob, Al", and TagLib takes that apart again: the same people.
+func SameValues(name string, a, b []string) bool {
+	if slices.Equal(a, b) {
+		return true
+	}
+	isPeople := strings.HasPrefix(name, performer)
+	for _, tag := range peopleTags {
+		isPeople = isPeople || tag == name
+	}
+	return isPeople && slices.Equal(people(a), people(b))
+}
+
+func people(values []string) (out []string) {
+	for person := range strings.SplitSeq(strings.Join(values, ","), ",") {
+		out = append(out, strings.TrimSpace(person))
+	}
+	return out
+}
+
+// LostRole returns a role that the file from names and the file to, which
+// got these tags, does not, or "". A role that the tags remove does not
+// count.
+func LostRole(from, to string, tags model.Tags) (string, error) {
+	before, err := roles(from)
+	if err != nil {
+		return "", err
+	}
+	after, err := roles(to)
+	if err != nil {
+		return "", err
+	}
+	for _, role := range before {
+		tag, known := peopleTags[role]
+		if !known {
+			tag = performer + strings.ToUpper(role)
+		}
+		values, changes := tags[tag]
+		if removed := changes && len(values) == 0; removed || slices.Contains(after, role) {
+			continue
+		}
+		return role, nil
+	}
+	return "", nil
 }
