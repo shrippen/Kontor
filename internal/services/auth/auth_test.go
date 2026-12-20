@@ -22,9 +22,12 @@ func newService(t *testing.T) *Service {
 	return s
 }
 
+// owner is the address the owner signs in from.
+const owner = "192.0.2.1"
+
 func TestSignIn(t *testing.T) {
 	s := newService(t)
-	if _, err := s.SignIn("anything at all"); !errors.Is(err, ErrNoPassword) {
+	if _, err := s.SignIn(owner, "anything at all"); !errors.Is(err, ErrNoPassword) {
 		t.Errorf("no password: %v", err)
 	}
 	if err := s.SetPassword("short"); !errors.Is(err, errShort) {
@@ -33,11 +36,11 @@ func TestSignIn(t *testing.T) {
 	if err := s.SetPassword("fog on the elbe"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SignIn("fog on the Elbe"); !errors.Is(err, ErrWrong) {
+	if _, err := s.SignIn(owner, "fog on the Elbe"); !errors.Is(err, ErrWrong) {
 		t.Errorf("wrong: %v", err)
 	}
 
-	token, err := s.SignIn("fog on the elbe")
+	token, err := s.SignIn(owner, "fog on the elbe")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,21 +76,58 @@ func TestGuessesAtOnce(t *testing.T) {
 	}
 
 	const guesses = 4
-	start := time.Now()
 	errs := make(chan error, guesses)
 	for range guesses {
 		go func() {
-			_, err := s.SignIn("not the password")
+			_, err := s.SignIn(owner, "not the password")
 			errs <- err
 		}()
 	}
-	busy := 0
+	busy, wrong := 0, 0
 	for range guesses {
-		if errors.Is(<-errs, ErrBusy) {
+		switch err := <-errs; {
+		case errors.Is(err, ErrBusy):
 			busy++
+		case errors.Is(err, ErrWrong):
+			wrong++
 		}
 	}
-	if took := time.Since(start); busy == 0 || took > 2*s.wait {
-		t.Errorf("%d of %d busy, took %v", busy, guesses, took)
+	if busy != guesses-1 || wrong != 1 {
+		t.Errorf("%d busy, %d wrong of %d", busy, wrong, guesses)
 	}
+}
+
+// Someone guessing without pause from elsewhere does not keep the owner out.
+func TestOwnerAmidGuesses(t *testing.T) {
+	s := newService(t)
+	if err := s.SetPassword("fog on the elbe"); err != nil {
+		t.Fatal(err)
+	}
+
+	stop := make(chan struct{})
+	defer close(stop)
+	for range 2 {
+		go func() {
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					s.SignIn("203.0.113.9", "not the password")
+				}
+			}
+		}()
+	}
+	time.Sleep(100 * time.Millisecond) // the guesses are under way
+
+	for try := range 5 {
+		if _, err := s.SignIn(owner, "fog on the elbe"); err == nil {
+			return
+		} else if !errors.Is(err, ErrBusy) {
+			t.Fatal(err)
+		}
+		t.Logf("try %d busy", try)
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Error("the owner stays out while someone guesses")
 }

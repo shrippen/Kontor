@@ -11,6 +11,11 @@ read_only: true
 
 listen: ":8080"
 
+# Reverse proxies in front of Kontor (their addresses). Only from them is
+# X-Forwarded-For believed; it names who signs in, so guessing from one
+# place does not keep the owner out. Empty: Kontor is reached directly.
+proxies: []
+
 # Folder and file names, written as in beets. The first rule that fits
 # counts; the last has no "when". "when" names fields and a text each must
 # contain, upper and lower case alike.

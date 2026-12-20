@@ -26,8 +26,11 @@ type Settings struct {
 	// ReadOnly keeps every music file as it is. On until switched off.
 	ReadOnly bool   `yaml:"read_only"`
 	Listen   string `yaml:"listen"`
-	Paths    Paths  `yaml:"paths"`
-	Tags     Tags   `yaml:"tags"`
+	// Proxies are the addresses of reverse proxies in front of Kontor;
+	// from them X-Forwarded-For names the client (sign-in limits).
+	Proxies []string `yaml:"proxies"`
+	Paths   Paths    `yaml:"paths"`
+	Tags    Tags     `yaml:"tags"`
 }
 
 // Paths are the rules for folder and file names (package paths).

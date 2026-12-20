@@ -64,11 +64,11 @@ func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 	if err := signIn.SetPassword(password); err != nil {
 		t.Fatal(err)
 	}
-	token, err := signIn.SignIn(password)
+	token, err := signIn.SignIn("test", password)
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(web.Handler(lib, signIn))
+	server := httptest.NewServer(web.Handler(lib, signIn, nil))
 	t.Cleanup(server.Close)
 	tokens[server] = token
 	return server
