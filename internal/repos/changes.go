@@ -4,6 +4,8 @@ package repos
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"time"
 
 	"kontor/internal/db"
@@ -51,15 +53,21 @@ func addStep(tx *sql.Tx, id int64, seq int, step model.Step) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(`INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, size, before, after)
+	_, err = tx.Exec(`INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, seq, step.Kind, step.From.Root, step.From.Rel, step.To.Root, step.To.Rel, step.Size, string(before), string(after))
+		id, seq, step.Kind, step.From.Root, step.From.Rel, step.To.Root, step.To.Rel, step.FromSum, string(before), string(after))
 	return err
 }
 
-// Get returns one change with its steps; sql.ErrNoRows if there is none.
+// ErrNoChange means there is no change of this number.
+var ErrNoChange = errors.New("no such change")
+
+// Get returns one change with its steps.
 func (r *Changes) Get(id int64) (model.Change, error) {
 	change, err := scanChange(r.db.QueryRow("SELECT "+changeCols+" FROM changes WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return change, fmt.Errorf("%w: %d", ErrNoChange, id)
+	}
 	if err != nil {
 		return change, err
 	}
@@ -86,9 +94,9 @@ func (r *Changes) List(limit int) ([]model.Change, error) {
 	return out, rows.Err()
 }
 
-// Running returns the numbers of the changes a crash interrupted.
-func (r *Changes) Running() ([]int64, error) {
-	rows, err := r.db.Query("SELECT id FROM changes WHERE state = ? ORDER BY id", model.StateRunning)
+// Unfinished returns the numbers of the changes a crash interrupted.
+func (r *Changes) Unfinished() ([]int64, error) {
+	rows, err := r.db.Query("SELECT id FROM changes WHERE state IN (?, ?) ORDER BY id", model.StateRunning, model.StateReverting)
 	if err != nil {
 		return nil, err
 	}
@@ -105,15 +113,45 @@ func (r *Changes) Running() ([]int64, error) {
 	return out, rows.Err()
 }
 
+// FolderBusy returns a change of the folder that has not come to an end, or
+// 0. A stuck one counts: its retry must not meet files of a later change.
+func (r *Changes) FolderBusy(folder string) (int64, error) {
+	var id int64
+	err := r.db.QueryRow("SELECT id FROM changes WHERE folder = ? AND state IN (?, ?, ?) ORDER BY id LIMIT 1",
+		folder, model.StateRunning, model.StateReverting, model.StateStuck).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
+}
+
 // SetState moves a change on; note says why it failed.
 func (r *Changes) SetState(id int64, state model.ChangeState, note string) error {
 	_, err := r.db.Exec("UPDATE changes SET state = ?, note = ? WHERE id = ?", state, note, id)
 	return err
 }
 
-// MarkDone logs that a step is on disk.
-func (r *Changes) MarkDone(id int64, seq int) error {
-	_, err := r.db.Exec("UPDATE steps SET done = 1 WHERE change_id = ? AND seq = ?", id, seq)
+// MarkDone logs that a step is on disk, and the hash of what it wrote.
+func (r *Changes) MarkDone(id int64, seq int, sum string) error {
+	_, err := r.db.Exec("UPDATE steps SET to_sum = ? WHERE change_id = ? AND seq = ?", sum, id, seq)
+	return err
+}
+
+const metaLibrary = "library"
+
+// Library returns the mark of the library these changes belong to, or "".
+func (r *Changes) Library() (string, error) {
+	var mark string
+	err := r.db.QueryRow("SELECT value FROM meta WHERE name = ?", metaLibrary).Scan(&mark)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return mark, err
+}
+
+// SetLibrary stores the mark.
+func (r *Changes) SetLibrary(mark string) error {
+	_, err := r.db.Exec("INSERT OR REPLACE INTO meta (name, value) VALUES (?, ?)", metaLibrary, mark)
 	return err
 }
 
@@ -134,7 +172,7 @@ func (r *Changes) Finish(change model.Change, album *model.Album) error {
 }
 
 func (r *Changes) steps(id int64) ([]model.Step, error) {
-	rows, err := r.db.Query(`SELECT kind, from_root, from_rel, to_root, to_rel, size, before, after, done
+	rows, err := r.db.Query(`SELECT kind, from_root, from_rel, to_root, to_rel, from_sum, to_sum, before, after
 		FROM steps WHERE change_id = ? ORDER BY seq`, id)
 	if err != nil {
 		return nil, err
@@ -146,7 +184,7 @@ func (r *Changes) steps(id int64) ([]model.Step, error) {
 		var step model.Step
 		var before, after string
 		if err := rows.Scan(&step.Kind, &step.From.Root, &step.From.Rel, &step.To.Root, &step.To.Rel,
-			&step.Size, &before, &after, &step.Done); err != nil {
+			&step.FromSum, &step.ToSum, &before, &after); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(before), &step.Before); err != nil {

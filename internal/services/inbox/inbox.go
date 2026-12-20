@@ -2,13 +2,10 @@
 package inbox
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
@@ -70,6 +67,10 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 		return Preview{}, fmt.Errorf("%w: folder %d, release %d", ErrCount, len(found.Tracks), len(release.Tracks))
 	}
 
+	if err := checkOrder(found.Tracks, release.Tracks); err != nil {
+		return Preview{}, err
+	}
+
 	wishes := make([]plan.Wish, 0, len(found.Tracks))
 	for i, track := range found.Tracks {
 		want := s.rules.Tags.Wish(track.Tags, release.Tracks[i].Tags)
@@ -77,7 +78,11 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 		if err != nil {
 			return Preview{}, fmt.Errorf("%s: %w", track.Place, err)
 		}
-		wishes = append(wishes, plan.Wish{Track: track, Path: path, Tags: want})
+		sum, err := scan.SumAt(s.folders, track.Place)
+		if err != nil {
+			return Preview{}, err
+		}
+		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Path: path, Tags: want})
 	}
 
 	planned, err := plan.Import(filepath.Base(folder), wishes)
@@ -94,15 +99,4 @@ func (s *Service) proposal(ctx context.Context, found model.Folder, releaseID st
 		return s.mb.Release(ctx, releaseID)
 	}
 	return model.Release{Tracks: make([]model.ReleaseTrack, len(found.Tracks))}, nil
-}
-
-// sortTracks puts the files in playing order: disc, track, then name.
-func sortTracks(tracks []model.Track) {
-	slices.SortFunc(tracks, func(a, b model.Track) int {
-		return cmp.Or(
-			cmp.Compare(paths.Number(a.Tags, model.TagDisc), paths.Number(b.Tags, model.TagDisc)),
-			cmp.Compare(paths.Number(a.Tags, model.TagTrack), paths.Number(b.Tags, model.TagTrack)),
-			strings.Compare(a.Place.Rel, b.Place.Rel),
-		)
-	})
 }

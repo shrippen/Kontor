@@ -24,14 +24,15 @@ var allowed = map[string][]string{
 	"internal/web": {"internal/services/..."},
 
 	"internal/services/change": {"internal/repos", "internal/files", "internal/files/scan", "internal/files/apply", "internal/paths", "internal/plan", "internal/wrkit"},
-	"internal/services/inbox":  {"internal/services/change", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/paths", "internal/plan"},
+	"internal/services/inbox":  {"internal/services/change", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/paths", "internal/plan", "internal/wrkit"},
 
 	"internal/repos": {"internal/db"},
 	"internal/db":    {},
 
 	"internal/files":       {},
 	"internal/files/scan":  {"internal/files"},
-	"internal/files/apply": {"internal/files", "internal/files/scan"},
+	"internal/files/audio": {},
+	"internal/files/apply": {"internal/files", "internal/files/audio", "internal/files/scan"},
 
 	"internal/drivers/musicbrainz": {"internal/wrkit"},
 

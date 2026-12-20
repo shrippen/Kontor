@@ -50,7 +50,9 @@ paths:
   # Longest name in bytes, with the extension.
   max_name: 200
 
-# Tags come from MusicBrainz. What it does not know stays in the file.
+# Tags come from MusicBrainz. What it does not know stays in the file. Only
+# an old edition comment, disc subtitle or compilation mark goes, because
+# their absence means something.
 tags:
   # Filled only where the file has none.
   keep: [GENRE]

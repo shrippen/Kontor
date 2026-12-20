@@ -2,12 +2,16 @@
 package scan
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"go.senan.xyz/taglib"
 
@@ -34,6 +38,44 @@ func Tags(abs string) (model.Tags, error) {
 		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
 	}
 	return tags, nil
+}
+
+// SumAt returns the hash of the file at a place.
+func SumAt(folders files.Folders, place model.Place) (string, error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return "", err
+	}
+	return Sum(abs)
+}
+
+// Sum returns the hash of a whole file.
+func Sum(abs string) (string, error) {
+	file, err := os.Open(abs)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+
+	sum := sha256.New()
+	if _, err := io.Copy(sum, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
+}
+
+// Empty tells whether a root has no visible file or folder.
+func Empty(folders files.Folders, root model.Root) (bool, error) {
+	entries, err := os.ReadDir(folders[root])
+	if err != nil {
+		return false, err
+	}
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), ".") {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // Exists tells whether there is a file or folder at the place.
@@ -87,6 +129,10 @@ func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 }
 
 func readTrack(abs string, entry fs.DirEntry) (model.Track, error) {
+	// TagLib only says "invalid file" to a name in an old encoding.
+	if !utf8.ValidString(abs) {
+		return model.Track{}, fmt.Errorf("the name of %q is not UTF-8, rename it", abs)
+	}
 	info, err := entry.Info()
 	if err != nil {
 		return model.Track{}, err

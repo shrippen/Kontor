@@ -19,11 +19,17 @@ CREATE TABLE steps (
     from_rel  TEXT NOT NULL,
     to_root   TEXT NOT NULL,
     to_rel    TEXT NOT NULL,
-    size      INTEGER NOT NULL,
+    from_sum  TEXT NOT NULL,
+    to_sum    TEXT NOT NULL DEFAULT '',
     before    TEXT NOT NULL,
     after     TEXT NOT NULL,
-    done      INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (change_id, seq)
+) WITHOUT ROWID;
+
+-- Record: single values, e.g. the mark of the library (services/change).
+CREATE TABLE meta (
+    name  TEXT PRIMARY KEY,
+    value TEXT NOT NULL
 ) WITHOUT ROWID;
 
 -- Catalogue: rebuilt from the files at any time.

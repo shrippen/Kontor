@@ -13,17 +13,18 @@ const (
 // ChangeState is where a change stands:
 //
 //	planned ─► running ─► applied ─► undone
-//	              ├─► failed   taken back, nothing changed
-//	              └─► stuck    neither finished nor taken back
+//	              └─► reverting ─► failed   taken back, nothing changed
+//	                      └─► stuck ─► reverting (on demand)
 type ChangeState string
 
 const (
-	StatePlanned ChangeState = "planned"
-	StateRunning ChangeState = "running"
-	StateApplied ChangeState = "applied"
-	StateUndone  ChangeState = "undone"
-	StateFailed  ChangeState = "failed"
-	StateStuck   ChangeState = "stuck"
+	StatePlanned   ChangeState = "planned"
+	StateRunning   ChangeState = "running"
+	StateReverting ChangeState = "reverting"
+	StateApplied   ChangeState = "applied"
+	StateUndone    ChangeState = "undone"
+	StateFailed    ChangeState = "failed"
+	StateStuck     ChangeState = "stuck" // something in the way; see Note
 )
 
 // Change is a plan for one album and, once applied, its log entry.
@@ -45,16 +46,16 @@ type StepKind string
 const (
 	StepCopy StepKind = "copy" // From to To, with the tags changed on the way
 	StepMove StepKind = "move" // From to To
-	StepTags StepKind = "tags" // From and To are the same file
 )
 
 // Step alters one file. Before and After hold only the tags that change.
+// The sums are hashes of the whole file.
 type Step struct {
-	Kind   StepKind
-	From   Place
-	To     Place
-	Size   int64 // of From when planned; 0: not known
-	Before Tags
-	After  Tags
-	Done   bool
+	Kind    StepKind
+	From    Place
+	To      Place
+	FromSum string // of From when planned
+	ToSum   string // of To once the step is done, else ""
+	Before  Tags
+	After   Tags
 }

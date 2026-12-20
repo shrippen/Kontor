@@ -5,6 +5,7 @@ package wrkit
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,18 +53,16 @@ func ParseRelease(data []byte) (model.Release, error) {
 		return model.Release{}, err
 	}
 	for _, track := range out.Tracks {
-		track.Tags[model.TagDate] = oneOrNone(when.Release)
-		track.Tags[model.TagOriginalDate] = oneOrNone(when.Group.First)
+		setDate(track.Tags, model.TagDate, when.Release)
+		setDate(track.Tags, model.TagOriginalDate, when.Group.First)
 	}
 	return out, nil
 }
 
-// oneOrNone is the tag for a value; without one the tag goes.
-func oneOrNone(value string) []string {
-	if value == "" {
-		return nil
+func setDate(tags model.Tags, name, date string) {
+	if date != "" {
+		tags[name] = []string{date}
 	}
-	return []string{value}
 }
 
 func fromRelease(rel *musicbrainz.Release) (model.Release, error) {
@@ -103,17 +102,22 @@ func mediaTracks(rel *musicbrainz.Release, media *musicbrainz.Media) []model.Rel
 	return out
 }
 
-// trackTags is wrtag's WriteRelease plus what Kontor needs on top. Tags the
-// release has no value for come back empty, which means "remove".
+// describing are the tags whose absence says something: without a comment it
+// is the plain edition, and an old "remastered" must go.
+var describing = []string{model.TagAlbumComment, "COMPILATION", "DISCSUBTITLE"}
+
+// trackTags is wrtag's WriteRelease plus what Kontor needs on top.
 func trackTags(rel *musicbrainz.Release, media *musicbrainz.Media, trk *musicbrainz.Track) model.Tags {
 	tags := model.Tags{}
 	wrtag.WriteRelease(tags, rel, musicbrainz.AnyLabelInfo(rel), musicbrainz.AnyGenres(rel), media, trk)
 
-	tags[model.TagReleaseCountry] = oneOrNone(rel.Country)
+	if rel.Country != "" {
+		tags[model.TagReleaseCountry] = []string{rel.Country}
+	}
 
-	// MusicBrainz often has no genres: keep the ones the file has.
-	for _, name := range []string{model.TagGenre, model.TagGenres} {
-		if len(tags[name]) == 0 {
+	// What the release does not say stays in the file.
+	for name, values := range tags {
+		if len(values) == 0 && !slices.Contains(describing, name) {
 			delete(tags, name)
 		}
 	}

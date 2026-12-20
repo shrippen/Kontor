@@ -6,9 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 
 	"kontor/internal/db"
 	"kontor/internal/drivers/musicbrainz"
@@ -36,7 +39,10 @@ const usage = `usage:
   kontor show <change>               list the steps of a change
   kontor apply <change>              carry out a planned change
   kontor undo <change>               take an applied change back
-  kontor changes                     list the latest changes`
+  kontor retry <change>              go on taking back a stuck change
+  kontor changes                     list the latest changes
+  kontor adopt                       this is the library: once for an empty one,
+                                     or if its file .kontor-library is gone`
 
 var errUsage = errors.New(usage)
 
@@ -112,17 +118,35 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer a.db.Close()
 
-	switch command := args[0]; {
-	case command == "serve" && len(args) == 1:
+	return a.do(ctx, out, args[0], args[1:])
+}
+
+// do runs a command that needs the database.
+func (a *app) do(ctx context.Context, out io.Writer, command string, args []string) error {
+	switch len(args) {
+	case 0:
+		return a.plain(ctx, out, command)
+	case 1:
+		if command == "preview" {
+			return a.preview(ctx, out, args[0], "")
+		}
+		return a.onChange(out, command, args[0])
+	}
+	if command == "preview" && len(args) == 2 {
+		return a.preview(ctx, out, args[0], args[1])
+	}
+	return errUsage
+}
+
+// plain handles the commands without arguments.
+func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
+	switch command {
+	case "serve":
 		return a.serve(ctx)
-	case command == "changes" && len(args) == 1:
+	case "changes":
 		return a.list(out)
-	case command == "preview" && len(args) == 2:
-		return a.preview(ctx, out, args[1], "")
-	case command == "preview" && len(args) == 3:
-		return a.preview(ctx, out, args[1], args[2])
-	case len(args) == 2:
-		return a.onChange(out, command, args[1])
+	case "adopt":
+		return a.changes.Adopt()
 	}
 	return errUsage
 }
@@ -147,6 +171,12 @@ func (a *app) onChange(out io.Writer, command, number string) error {
 			return err
 		}
 		fmt.Fprintf(out, "change %d applied\n", id)
+		return nil
+	case "retry":
+		if err := a.changes.Retry(id); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "change %d taken back\n", id)
 		return nil
 	case "undo":
 		reverse, err := a.changes.Undo(id)
@@ -188,6 +218,23 @@ func printChange(out io.Writer, c model.Change) {
 		fmt.Fprintf(out, "  %s\n", c.Note)
 	}
 	for _, step := range c.Steps {
-		fmt.Fprintf(out, "  %s %s\n    to %s (%d tags change)\n", step.Kind, step.From, step.To, len(step.After))
+		fmt.Fprintf(out, "  %s %s\n    to %s\n", step.Kind, step.From, step.To)
+		for _, name := range slices.Sorted(maps.Keys(step.After)) {
+			printTag(out, name, step.Before[name], step.After[name])
+		}
+	}
+}
+
+// printTag marks a new tag with "+", a removed one with "-" and a changed
+// one with "~".
+func printTag(out io.Writer, name string, before, after []string) {
+	was, will := strings.Join(before, "; "), strings.Join(after, "; ")
+	switch {
+	case will == "":
+		fmt.Fprintf(out, "    - %s: %q\n", name, was)
+	case was == "":
+		fmt.Fprintf(out, "    + %s: %q\n", name, will)
+	default:
+		fmt.Fprintf(out, "    ~ %s: %q becomes %q\n", name, was, will)
 	}
 }

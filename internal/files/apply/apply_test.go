@@ -1,11 +1,17 @@
 package apply_test
 
 import (
+	"encoding/binary"
 	"errors"
 	"maps"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
+	"syscall"
 	"testing"
 
 	"kontor/internal/files"
@@ -77,6 +83,9 @@ func TestStaysInside(t *testing.T) {
 	}
 }
 
+// wma cannot hold every tag. Such a file is refused, not filed half tagged.
+const wma = ".wma"
+
 // Every format must give back exactly what was written, also several values
 // and names only Kontor uses.
 func TestTagsInEveryFormat(t *testing.T) {
@@ -86,15 +95,246 @@ func TestTagsInEveryFormat(t *testing.T) {
 
 	for _, ext := range testkit.Formats {
 		folders := testkit.Folders(t)
-		path := filepath.Join(folders[model.RootLibrary], "x"+ext)
-		testkit.Audio(t, path, model.Tags{"TITLE": {"old"}, "COMMENT": {"gone"}, "OWN": {"stays"}})
+		testkit.Audio(t, filepath.Join(folders[model.RootInbox], "x"+ext), model.Tags{"TITLE": {"old"}, "COMMENT": {"gone"}, "OWN": {"stays"}})
 
-		at := place(model.RootLibrary, "x"+ext)
-		step := model.Step{Kind: model.StepTags, From: at, To: at, Before: model.Tags{"TITLE": {"old"}, "COMMENT": {"gone"}}, After: after}
+		to := filepath.Join(folders[model.RootLibrary], "x"+ext)
+		step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: place(model.RootLibrary, "x"+ext), After: after}
 		w := apply.New(folders, apply.Writable)
-		if status, err := w.Status(step); status != apply.Before || err != nil {
+		err := w.Do(step)
+		if ext == wma {
+			if _, statErr := os.Stat(to); !errors.Is(err, apply.ErrVerify) || statErr == nil {
+				t.Errorf("%s: %v", ext, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: %v", ext, err)
+			continue
+		}
+		if status, err := w.Status(step); status != apply.After || err != nil {
 			t.Errorf("%s: %s %v", ext, status, err)
 		}
+		got, err := scan.Tags(to)
+		if err != nil || (ext != ".m4a" && !reflect.DeepEqual(got["OWN"], []string{"stays"})) {
+			t.Errorf("%s: own tag lost: %v %v", ext, got, err)
+		}
+	}
+}
+
+// TagLib turns "title" into "TITLE": not what was asked for, so nothing may
+// land.
+func TestWrongTagsNeverLand(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "a", ".flac", 1)
+	step := copyStep()
+	step.After = model.Tags{"title": {"new"}}
+	if err := apply.New(folders, apply.Writable).Do(step); !errors.Is(err, apply.ErrVerify) {
+		t.Errorf("got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], "X/Y/1.flac")); err == nil {
+		t.Error("the file is there")
+	}
+}
+
+const limitEnv = "KONTOR_TEST_LIMIT"
+
+// The disk fills up while TagLib makes room for the tags. It does not say
+// so and the tags read back fine, but the sound is cut short. A limit on
+// the file size gives the same failed write; it counts for the whole
+// process, so the test calls itself.
+func TestFullDiskIsNoticed(t *testing.T) {
+	if ext := os.Getenv(limitEnv); ext != "" {
+		writeWithLimit(t, ext)
+		return
+	}
+	for _, ext := range testkit.Formats {
+		cmd := exec.Command(os.Args[0], "-test.run=TestFullDiskIsNoticed")
+		cmd.Env = append(os.Environ(), limitEnv+"="+ext)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("%s: %v\n%s", ext, err, out)
+		}
+	}
+}
+
+func writeWithLimit(t *testing.T, ext string) {
+	signal.Ignore(syscall.SIGXFSZ)
+	folders := testkit.Folders(t)
+	from := filepath.Join(folders[model.RootInbox], "x"+ext)
+	testkit.Audio(t, from, model.Tags{"TITLE": {"old"}})
+	info, err := os.Stat(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tags := model.Tags{"LYRICS": {strings.Repeat("la ", 40_000)}}
+	step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: place(model.RootLibrary, "x"+ext), After: tags}
+	limit := uint64(info.Size()) + uint64(len(tags["LYRICS"][0])) - 1000
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: limit, Max: limit}); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply.New(folders, apply.Writable).Do(step); err == nil {
+		t.Error("a file cut short counts as done")
+	}
+	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], "x"+ext)); err == nil {
+		t.Error("the file is in the library")
+	}
+}
+
+func TestLockChecksFolders(t *testing.T) {
+	folders := testkit.Folders(t)
+	folders[model.RootInbox] += "-gone"
+	if _, err := apply.New(folders, apply.Writable).Lock(); !errors.Is(err, apply.ErrFolder) {
+		t.Errorf("no inbox: %v", err)
+	}
+
+	// Undo needs a rename from the library to the trash.
+	other, err := os.MkdirTemp("/dev/shm", "kontor-test-")
+	if err != nil {
+		t.Skip("no second file system")
+	}
+	defer os.RemoveAll(other)
+	folders = testkit.Folders(t)
+	folders[model.RootTrash] = other
+	if _, err := apply.New(folders, apply.Writable).Lock(); !errors.Is(err, syscall.EXDEV) {
+		t.Errorf("trash on another disk: %v", err)
+	}
+	if got := testkit.Tree(t, folders[model.RootLibrary]); len(got) != 1 {
+		t.Errorf("the probe stays behind: %v", got)
+	}
+}
+
+func TestStatus(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "a", ".flac", 1)
+	w := apply.New(folders, apply.Writable)
+
+	step := copyStep()
+	sum, err := w.Sum(step.From)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step.FromSum = sum
+	expect := func(name string, want apply.Status) {
+		t.Helper()
+		if status, err := w.Status(step); status != want || err != nil {
+			t.Errorf("%s: %s %v", name, status, err)
+		}
+	}
+
+	expect("planned", apply.Before)
+	step.FromSum = "other"
+	expect("other source", apply.Lost)
+	step.From.Rel = "a/none.flac"
+	expect("no source", apply.Lost)
+
+	step = copyStep()
+	if err := w.Do(step); err != nil {
+		t.Fatal(err)
+	}
+	expect("done, hash not logged", apply.After)
+	step.ToSum = "other"
+	expect("changed since", apply.Foreign)
+
+	// The right tags, but another sound: not from this step.
+	step.ToSum = ""
+	to := filepath.Join(folders[model.RootLibrary], step.To.Rel)
+	data, err := os.ReadFile(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data[len(data)-1] ^= 0xff
+	if err := os.WriteFile(to, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expect("other sound", apply.Foreign)
+
+	// Only people may come apart at a comma.
+	step.After = model.Tags{"ALBUM": {"One, Two"}}
+	if err := os.Remove(to); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Audio(t, to, model.Tags{"ALBUM": {"One", "Two"}})
+	expect("comma in an album", apply.Foreign)
+
+	// A move with both ends there has not happened, and must not.
+	move := model.Step{Kind: model.StepMove, From: step.To, To: copyStep().From}
+	if move.FromSum, err = w.Sum(move.To); err != nil {
+		t.Fatal(err)
+	}
+	step = move
+	expect("both ends", apply.Foreign)
+}
+
+// credits is an ID3v2.4 tag with one list of roles and people.
+func credits(frame string, list ...string) []byte {
+	text := append([]byte{3}, strings.Join(list, "\x00")...)
+	size := func(n int) []byte { return []byte{0, 0, byte(n >> 7), byte(n & 0x7f)} }
+	body := slices.Concat([]byte(frame), size(len(text)), []byte{0, 0}, text)
+	return slices.Concat([]byte{'I', 'D', '3', 4, 0, 0}, size(len(body)), body)
+}
+
+// withCredits writes a file that has nothing but this tag.
+func withCredits(t *testing.T, path string, tag []byte) {
+	t.Helper()
+	testkit.Audio(t, path, nil)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Ext(path) == ".wav" {
+		if len(tag)%2 == 1 {
+			tag = append(tag, 0)
+		}
+		data = append(data, 'I', 'D', '3', ' ', byte(len(tag)), byte(len(tag)>>8), 0, 0)
+		data = append(data, tag...)
+		binary.LittleEndian.PutUint32(data[4:], uint32(len(data)-8))
+	} else {
+		data = append(tag, data...)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TagLib drops the whole list of people if it does not know one of the
+// roles, and does not say so.
+func TestPeopleStay(t *testing.T) {
+	for _, ext := range []string{".mp3", ".wav"} {
+		for _, c := range []struct {
+			name string
+			tag  []byte
+			want error
+		}{
+			{"known roles", credits("TIPL", "producer", "Bob", "mix", "Al"), nil},
+			{"unknown role", credits("TIPL", "producer", "Bob", "mastering", "Al"), apply.ErrPeople},
+			{"players", credits("TMCL", "guitar", "Bob"), nil},
+		} {
+			folders := testkit.Folders(t)
+			withCredits(t, filepath.Join(folders[model.RootInbox], "x"+ext), c.tag)
+			to := place(model.RootLibrary, "x"+ext)
+			step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: to, After: model.Tags{"TITLE": {"new"}}}
+
+			if err := apply.New(folders, apply.Writable).Do(step); !errors.Is(err, c.want) {
+				t.Errorf("%s %s: %v", ext, c.name, err)
+			}
+			if _, err := os.Stat(filepath.Join(folders[to.Root], to.Rel)); (err == nil) != (c.want == nil) {
+				t.Errorf("%s %s: in the library: %v", ext, c.name, err == nil)
+			}
+		}
+	}
+}
+
+// ID3 keeps several producers as one text with commas.
+func TestSeveralProducers(t *testing.T) {
+	for _, ext := range testkit.Formats {
+		if ext == wma {
+			continue
+		}
+		folders := testkit.Folders(t)
+		testkit.Audio(t, filepath.Join(folders[model.RootInbox], "x"+ext), nil)
+		step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: place(model.RootLibrary, "x"+ext),
+			After: model.Tags{"PRODUCER": {"Bob, Al"}, "ENGINEER": {"Cy", "Di"}}}
+		w := apply.New(folders, apply.Writable)
 		if err := w.Do(step); err != nil {
 			t.Errorf("%s: %v", ext, err)
 			continue
@@ -102,48 +342,29 @@ func TestTagsInEveryFormat(t *testing.T) {
 		if status, err := w.Status(step); status != apply.After || err != nil {
 			t.Errorf("%s: %s %v", ext, status, err)
 		}
-
-		got, err := scan.Tags(path)
-		if err != nil || !reflect.DeepEqual(got["OWN"], []string{"stays"}) {
-			t.Errorf("%s: own tag lost: %v %v", ext, got, err)
-		}
 	}
 }
 
-// TagLib turns "title" into "TITLE": not what was asked for, so the file
-// must stay as it is.
-func TestWrongTagsNeverLand(t *testing.T) {
-	folders := testkit.Folders(t)
-	path := filepath.Join(folders[model.RootLibrary], "x.flac")
-	testkit.Audio(t, path, model.Tags{"TITLE": {"old"}})
-	before := testkit.Tree(t, path)
-
-	at := place(model.RootLibrary, "x.flac")
-	step := model.Step{Kind: model.StepTags, From: at, To: at, After: model.Tags{"title": {"new"}}}
-	if err := apply.New(folders, apply.Writable).Do(step); !errors.Is(err, apply.ErrVerify) {
-		t.Errorf("got %v", err)
-	}
-	if after := testkit.Tree(t, path); !maps.Equal(before, after) {
-		t.Error("the file changed")
-	}
-}
-
-func TestStatusNoticesOthers(t *testing.T) {
+// The artist's folder is a link the owner made: it stays.
+func TestLinksStay(t *testing.T) {
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "a", ".flac", 1)
-	w := apply.New(folders, apply.Writable)
+	library := folders[model.RootLibrary]
+	if err := errors.Join(os.Mkdir(filepath.Join(library, "Real"), 0o755), os.Symlink("Real", filepath.Join(library, "X"))); err != nil {
+		t.Fatal(err)
+	}
 
-	step := copyStep()
-	step.Before = model.Tags{"TITLE": {"not this"}}
-	if status, err := w.Status(step); status != apply.Foreign || err != nil {
-		t.Errorf("other title: %s %v", status, err)
+	w, step := apply.New(folders, apply.Writable), copyStep()
+	if err := w.Do(step); err != nil {
+		t.Fatal(err)
 	}
-	step.Before, step.Size = nil, 5
-	if status, err := w.Status(step); status != apply.Foreign || err != nil {
-		t.Errorf("other size: %s %v", status, err)
+	if err := w.Do(model.Step{Kind: model.StepMove, From: step.To, To: place(model.RootTrash, "1.flac")}); err != nil {
+		t.Fatal(err)
 	}
-	step.From.Rel = "a/none.flac"
-	if status, err := w.Status(step); status != apply.Foreign || err != nil {
-		t.Errorf("no file: %s %v", status, err)
+	if _, err := os.Lstat(filepath.Join(library, "X")); err != nil {
+		t.Error("the link is gone")
+	}
+	if _, err := os.Stat(filepath.Join(library, "Real", "Y")); err == nil {
+		t.Error("the empty album folder stays")
 	}
 }

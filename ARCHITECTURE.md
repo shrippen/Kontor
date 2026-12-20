@@ -24,6 +24,7 @@ All under `internal/` unless the path starts elsewhere.
 | `repos/` | The SQL, per topic, and the transaction. |
 | `db/` | Opening the database, migrations, backup. |
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
+| `files/audio/` | Hashing the sound of a file without its tags, to prove that writing tags left it whole. |
 | `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. |
 | `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, Discogs, Navidrome, Apprise; local programs (ffmpeg, keyfinder); `plugin` (start a plugin, speak JSON lines, stop it). |
 | `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
@@ -72,7 +73,7 @@ edit, cover, lyrics, moving folders, undo):
 - Only `services/change` uses `files/apply`. No other code creates, moves, changes or
   deletes anything in inbox, library or trash. A plugin writes only into its own
   staging folder.
-- `files/apply` knows five steps: copy, move, tags, picture, side file. It never
+- `files/apply` is to know five steps: copy, move, tags, picture, side file. It never
   overwrites and never deletes a file; what must go is moved to the trash. Only folders
   it left empty are removed. It never alters a file in place: it changes a copy and
   swaps it in. It refuses any path outside the configured folders, and everything while
@@ -81,8 +82,10 @@ edit, cover, lyrics, moving folders, undo):
   lyrics, loudness) is fetched before the preview; applying needs no network.
 - A topic says what it wants as a "state wanted"; only `plan` turns that into steps.
 - Undo is a change like any other: the reverse steps, checked against the files as
-  they are now. If a later change touched the same fields or files, it is refused.
-- After a start, unfinished changes are repaired before anything else may write.
+  they are now. If a file is no longer exactly what the change wrote, it is refused.
+- Unfinished changes are repaired before anything else may write; one that cannot be repaired
+  now blocks its own album only. A change that failed only goes back, also after a crash. The
+  library carries a mark, so an empty mount point is not taken for it.
 - Only `jobs` starts background work. A run locks every folder it will touch; two runs
   never hold the same folder. The list of runs is in `cmd/kontor/jobs.go`.
 - The pure blocks do no I/O and take the time as input. Folder names need to know which
@@ -120,9 +123,10 @@ edit, cover, lyrics, moving folders, undo):
 ## Known deviations
 
 - Phase 0 built only the first blocks. Missing: `jobs` (until then `services/change` runs
-  one change at a time under a lock of its own), the topics under `services/` except
-  `inbox`, `match` (until then files and tracks are assigned by order and their numbers
-  must be equal), `checks`, `lrc`, `i18n`, `crypto`, `plugins/`, and the steps picture
+  one change at a time under a lock of its own; the limit of one request per second to
+  MusicBrainz holds per process), the topics under `services/` except
+  `inbox`, `match` (until then files and tracks are assigned by order; count, lengths,
+  numbers and titles must not speak against it), `checks`, `lrc`, `i18n`, `crypto`, `plugins/`, and the steps tags, picture
   and side file.
 - `paths` cannot yet tell two albums with the same folder name apart (beets' `%aunique`);
   `services/change` refuses the second one.

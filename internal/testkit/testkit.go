@@ -22,8 +22,8 @@ import (
 //go:embed testdata/silence.*
 var samples embed.FS
 
-// Formats are the audio formats there is a sample of: one second of silence.
-var Formats = []string{".flac", ".mp3", ".m4a", ".opus"}
+// Formats are the audio formats there is a sample of: silence.
+var Formats = []string{".flac", ".mp3", ".m4a", ".opus", ".ogg", ".wma", ".wav", ".aiff"}
 
 // Folders creates the three music folders in a temporary place.
 func Folders(t *testing.T) files.Folders {
@@ -65,13 +65,17 @@ func Album(t *testing.T, folders files.Folders, folder, ext string, n int) {
 	check(t, os.WriteFile(filepath.Join(dir, "cover.jpg"), []byte("picture"), 0o644))
 }
 
-// Tree maps every file and folder below dir to a hash of its content.
+// Tree maps every file and folder below dir to a hash of its content. The
+// mark of the library is left out.
 func Tree(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
 	check(t, filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if entry.Name() == apply.MarkName {
+			return nil
 		}
 		if entry.IsDir() {
 			out[path] = "folder"
@@ -100,12 +104,14 @@ const (
 	FailCrashAfter                 // it dies after the step, before the log knows
 )
 
-// Failing lets step number At (from 0) fail once.
+// Failing lets step number At (from 0) fail once. Steps that take back
+// count on.
 type Failing struct {
 	*apply.Writer
 	Folders files.Folders
 	At      int
 	How     FailHow
+	Then    *Failing // how a later step fails, if not nil
 	count   int
 }
 
@@ -113,11 +119,17 @@ type Failing struct {
 func (f *Failing) Do(step model.Step) error {
 	now := f.count
 	f.count++
+	if now != f.At && f.Then != nil && now == f.Then.At {
+		return f.fail(step, f.Then.How)
+	}
 	if now != f.At {
 		return f.Writer.Do(step)
 	}
+	return f.fail(step, f.How)
+}
 
-	switch f.How {
+func (f *Failing) fail(step model.Step, how FailHow) error {
+	switch how {
 	case FailError:
 		f.half(step)
 		return ErrFail
