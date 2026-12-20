@@ -59,13 +59,14 @@ type Writer interface {
 // Service previews, applies and takes back changes.
 type Service struct {
 	changes *repos.Changes
+	marks   *repos.Mark
 	writer  Writer
 	folders files.Folders
 }
 
 // New returns the service.
-func New(changes *repos.Changes, writer Writer, folders files.Folders) *Service {
-	return &Service{changes: changes, writer: writer, folders: folders}
+func New(changes *repos.Changes, mark *repos.Mark, writer Writer, folders files.Folders) *Service {
+	return &Service{changes: changes, marks: mark, writer: writer, folders: folders}
 }
 
 // Preview checks a plan against the files and stores it. No file changes.
@@ -211,10 +212,10 @@ func (s *Service) Adopt() error {
 		return err
 	}
 	if mark != "" {
-		return s.changes.SetLibrary(mark)
+		return s.marks.Set(mark)
 	}
 
-	known, err := s.changes.Library()
+	known, err := s.marks.Get()
 	if err != nil {
 		return err
 	}
@@ -236,7 +237,7 @@ func (s *Service) mark(mark string) error {
 	if err := s.writer.SetMark(mark); err != nil {
 		return err
 	}
-	return s.changes.SetLibrary(mark)
+	return s.marks.Set(mark)
 }
 
 // lock waits for other writers and makes sure this is the right library. The
@@ -253,7 +254,7 @@ func (s *Service) lock() (unlock func(), err error) {
 }
 
 func (s *Service) identify() error {
-	known, err := s.changes.Library()
+	known, err := s.marks.Get()
 	if err != nil {
 		return err
 	}
@@ -268,7 +269,7 @@ func (s *Service) identify() error {
 	case known != "":
 		return nil
 	case found != "":
-		return s.changes.SetLibrary(found)
+		return s.marks.Set(found)
 	}
 
 	empty, err := scan.Empty(s.folders, model.RootLibrary)

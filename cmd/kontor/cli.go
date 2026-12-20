@@ -81,7 +81,7 @@ func open() (*app, error) {
 		mode = apply.ReadOnly
 	}
 	folders := set.Folders()
-	changes := change.New(repos.NewChanges(d), apply.New(folders, mode), folders)
+	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, mode), folders)
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
 	return &app{set: set, db: d, changes: changes, inbox: inbox.New(folders, mb, changes, rules)}, nil
 }
