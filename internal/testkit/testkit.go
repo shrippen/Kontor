@@ -16,6 +16,7 @@ import (
 
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
 )
 
@@ -145,9 +146,12 @@ func (f *Failing) fail(step model.Step, how FailHow) error {
 
 // half leaves what an interrupted copy leaves.
 func (f *Failing) half(step model.Step) {
-	to := filepath.Join(f.Folders[step.To.Root], step.To.Rel)
+	to, err := f.Folders.Abs(step.To)
+	if err != nil {
+		panic(err)
+	}
 	_ = os.MkdirAll(filepath.Dir(to), 0o755)
-	_ = os.WriteFile(filepath.Join(filepath.Dir(to), ".kontor-"+filepath.Base(to)), []byte("half"), 0o644)
+	_ = os.WriteFile(filepath.Join(filepath.Dir(to), scan.TempPrefix+filepath.Base(to)), []byte("half"), 0o644)
 }
 
 func check(t *testing.T, err error) {
