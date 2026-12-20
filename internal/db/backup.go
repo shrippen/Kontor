@@ -28,21 +28,30 @@ const (
 // copy while others read and write. The copy holds the password's hash, so
 // only the owner may read it.
 func Backup(d *sql.DB, dir string, now time.Time) error {
-	// A folder that was there before keeps its rights; a copy being
-	// written must not be readable by others for a moment.
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	if err := os.Chmod(dir, 0o700); err != nil {
-		return err
-	}
+	closed := closeDir(dir)
+
 	path := filepath.Join(dir, copyPrefix+now.Format(copyDay)+copyExt)
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		if err := write(d, path); err != nil {
-			return err
+			return errors.Join(closed, err)
 		}
 	}
-	return prune(dir, now)
+	return errors.Join(closed, prune(dir, now))
+}
+
+// closeDir makes a folder that was there before owner-only, so a copy is
+// not readable by others while it is written. A link is left alone: the
+// folder it points to is not Kontor's. If the rights cannot be changed the
+// copy is made all the same, and the error reported.
+func closeDir(dir string) error {
+	info, err := os.Lstat(dir)
+	if err != nil || info.Mode()&fs.ModeSymlink != 0 || info.Mode().Perm()&0o077 == 0 {
+		return err
+	}
+	return os.Chmod(dir, 0o700)
 }
 
 // write copies into a .part file and renames it, so a copy that exists is
@@ -86,11 +95,14 @@ func prune(dir string, now time.Time) error {
 	var copies []string
 	for _, e := range entries {
 		name := e.Name()
-		base := strings.TrimSuffix(strings.TrimSuffix(name, journalExt), partExt)
+		base, isPart := strings.CutSuffix(name, partExt+journalExt)
+		if !isPart {
+			base, isPart = strings.CutSuffix(name, partExt)
+		}
 		date, ok := dated(base, now.Location())
 		switch {
 		case !ok:
-		case base != name:
+		case isPart:
 			os.Remove(filepath.Join(dir, name))
 		case !date.After(now):
 			copies = append(copies, name)

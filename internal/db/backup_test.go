@@ -66,7 +66,7 @@ func TestBackupLeavesNoParts(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(part, "x"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"kontor-2026-12-01.db.part", "kontor-2026-12-01.db.part-journal", "kontor-own-copy.db", "kontor-2099-01-01.db", "notes.part"} {
+	for _, name := range []string{"kontor-2026-12-01.db.part", "kontor-2026-12-01.db.part-journal", "kontor-own-copy.db", "kontor-2099-01-01.db", "notes.part", "kontor-2026-12-01.db-journal"} {
 		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +86,7 @@ func TestBackupLeavesNoParts(t *testing.T) {
 	for _, e := range left {
 		names = append(names, e.Name())
 	}
-	if !slices.Equal(names, []string{"kontor-2026-12-20.db", "kontor-2099-01-01.db", "kontor-own-copy.db", "notes.part"}) {
+	if !slices.Equal(names, []string{"kontor-2026-12-01.db-journal", "kontor-2026-12-20.db", "kontor-2099-01-01.db", "kontor-own-copy.db", "notes.part"}) {
 		t.Errorf("left %v", names)
 	}
 }
@@ -122,5 +122,29 @@ func TestBackupAfterMidnight(t *testing.T) {
 	}
 	if copies, _ := os.ReadDir(dir); len(copies) != keepDays {
 		t.Errorf("%d copies", len(copies))
+	}
+}
+
+// backups as a link to someone's folder: the folder keeps its rights.
+func TestBackupThroughLink(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	shared := t.TempDir()
+	if err := os.Chmod(shared, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "backups")
+	if err := os.Symlink(shared, link); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Backup(d, link, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(shared); err != nil || info.Mode().Perm() != 0o755 {
+		t.Errorf("shared folder: %v %v", info.Mode(), err)
 	}
 }
