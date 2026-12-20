@@ -7,10 +7,11 @@ require (
 	go.senan.xyz/natcmp v0.1.2
 	go.senan.xyz/taglib v0.15.1
 	go.senan.xyz/wrtag v0.34.1-0.20261215120044-dca13454de3b
+	golang.org/x/image v0.49.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
 	golang.org/x/time v0.16.0
-	gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c
+	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (
@@ -24,5 +25,4 @@ require (
 	github.com/ncruces/julianday v1.0.0 // indirect
 	github.com/sergi/go-diff v1.4.5 // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect
-	golang.org/x/image v0.49.0 // indirect
 )
