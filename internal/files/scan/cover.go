@@ -2,6 +2,7 @@ package scan
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -35,6 +36,11 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 	var data []byte
 	if isAudio(abs) {
 		data, err = taglib.ReadImage(abs)
+		// The track was chosen for its picture; nothing back means TagLib
+		// could not open it (gone, locked, network away).
+		if err == nil && len(data) == 0 {
+			err = errNoPicture
+		}
 	} else {
 		data, err = os.ReadFile(abs)
 	}
@@ -43,6 +49,9 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 	}
 	return thumb(data), nil
 }
+
+// errNoPicture means a track gave no picture although it has one.
+var errNoPicture = errors.New("no picture read from the track")
 
 // thumb cuts the middle square out of a picture and makes it small.
 func thumb(data []byte) model.Cover {
