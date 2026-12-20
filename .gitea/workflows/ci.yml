@@ -29,6 +29,10 @@ jobs:
       - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
       - run: go test -race ./...
+      # The race detector slows pages down, so the page budget (A-05,
+      # 300 ms) is measured once more without it.
+      - name: Page speed
+        run: go test -count=1 -run TestSpeed ./internal/web/
       - name: Build for both platforms
         run: |
           for arch in amd64 arm64; do
