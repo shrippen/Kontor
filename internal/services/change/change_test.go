@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"go.senan.xyz/taglib"
 
@@ -696,5 +697,35 @@ func TestUndoLeavesLaterImport(t *testing.T) {
 	}
 	if _, err := w.good().Undo(second.ID); err != nil {
 		t.Errorf("second: %v", err)
+	}
+}
+
+// A run beside the changes, such as a scan, waits for them and they for
+// it; read-only, no change runs, so it needs no lock.
+func TestAlone(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+
+	applied := make(chan error, 1)
+	err := w.good().Alone(func() error {
+		go func() { applied <- w.good().Apply(planned.ID) }()
+		select {
+		case err := <-applied:
+			t.Errorf("applied while alone: %v", err)
+		case <-time.After(200 * time.Millisecond):
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-applied; err != nil {
+		t.Errorf("apply after: %v", err)
+	}
+
+	ran := false
+	readOnly := w.service(apply.New(w.folders, apply.ReadOnly))
+	if err := readOnly.Alone(func() error { ran = true; return nil }); err != nil || !ran {
+		t.Errorf("read-only: ran %v, %v", ran, err)
 	}
 }

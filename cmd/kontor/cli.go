@@ -168,7 +168,7 @@ func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
 	case "password":
 		return a.password(out)
 	case "scan":
-		result, err := a.library.Scan(ctx)
+		result, err := a.scan(ctx)
 		fmt.Fprintf(out, "%d albums, %d read, %d gone\n", result.Albums, result.Read, result.Gone)
 		return err
 	}

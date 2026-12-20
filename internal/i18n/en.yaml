@@ -75,3 +75,4 @@ scan.done: Read.
 scan.reload: Reload the page
 scan.failed: "Reading failed: %s"
 scan.looking: Looking for what is new in the library …
+scan.lost: The server no longer answers how far the scan is.

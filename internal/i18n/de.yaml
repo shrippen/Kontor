@@ -75,3 +75,4 @@ scan.done: Eingelesen.
 scan.reload: Seite neu laden
 scan.failed: "Einlesen gescheitert: %s"
 scan.looking: Sucht nach Neuem in der Bibliothek …
+scan.lost: Der Server antwortet nicht mehr auf die Frage nach dem Stand.

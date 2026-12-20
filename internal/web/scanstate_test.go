@@ -15,7 +15,7 @@ func TestScanStrip(t *testing.T) {
 		state library.Progress
 		want  []string
 	}{
-		{library.Progress{Running: true, Read: 300, Total: 941}, []string{"data-scan", "300 von 941", "--p:31%", "/static/kontor.js"}},
+		{library.Progress{Running: true, Read: 300, Total: 941}, []string{"data-scan", "300 von 941", "--p:31%", "/static/kontor.js", `data-failed="Einlesen gescheitert: %s"`, "data-lost="}},
 		{library.Progress{Running: true}, []string{"is-indeterminate", "Sucht nach Neuem"}},
 		{library.Progress{Err: "no music in the library; is it mounted?"}, []string{"callout", "is it mounted?"}},
 	} {

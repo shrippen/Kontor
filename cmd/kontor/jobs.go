@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"time"
+
+	"kontor/internal/services/library"
 )
 
 // rescan reads what changed in the library when the server starts and then
@@ -12,7 +14,7 @@ func (a *app) rescan(ctx context.Context) {
 	tick := time.NewTicker(a.set.ScanEvery)
 	defer tick.Stop()
 	for {
-		result, err := a.library.Scan(ctx)
+		result, err := a.scan(ctx)
 		if err != nil && ctx.Err() == nil {
 			slog.Error("scan the library", "err", err)
 		}
@@ -25,4 +27,16 @@ func (a *app) rescan(ctx context.Context) {
 		case <-tick.C:
 		}
 	}
+}
+
+// scan reads the library while no change runs (ARCHITECTURE: two runs never
+// hold the same folder).
+func (a *app) scan(ctx context.Context) (library.Result, error) {
+	var result library.Result
+	err := a.changes.Alone(func() error {
+		var err error
+		result, err = a.library.Scan(ctx)
+		return err
+	})
+	return result, err
 }

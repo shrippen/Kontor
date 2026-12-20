@@ -1,24 +1,47 @@
 // While a scan runs, ask the server how far it is every two seconds and
-// move the bar; when it is done, offer to reload the page (A-06).
+// move the bar; when it is done, offer to reload the page (A-06). A scan
+// that failed says why; when the server cannot be asked (signed out,
+// restarted), the strip says so instead of standing still.
 (function () {
   const strip = document.querySelector("[data-scan]");
   if (!strip) return;
   const track = strip.querySelector(".progress-bar");
   const bar = track.querySelector("i");
   const text = strip.querySelector("[data-scan-text]");
+  const reload = strip.querySelector("[data-scan-reload]");
   const lang = document.documentElement.lang;
 
+  function stop(message, tier) {
+    track.classList.remove("is-indeterminate");
+    text.textContent = message;
+    reload.hidden = false;
+    if (tier) bar.dataset.tier = tier;
+  }
+
+  async function ask() {
+    const res = await fetch("/stand", { cache: "no-store", redirect: "error" });
+    if (!res.ok) throw new Error(res.status);
+    return res.json();
+  }
+
   async function look() {
-    const res = await fetch("/stand", { cache: "no-store" });
-    if (!res.ok) return;
-    const state = await res.json();
-    track.classList.toggle("is-indeterminate", state.running && !state.total);
-    if (!state.running) {
-      text.textContent = strip.dataset.done;
-      bar.style.setProperty("--p", "100%");
-      strip.querySelector("[data-scan-reload]").hidden = false;
+    let state;
+    try {
+      state = await ask();
+    } catch (e) {
+      stop(strip.dataset.lost, "yellow");
       return;
     }
+    if (state.err) {
+      stop(strip.dataset.failed.replace("%s", state.err), "red");
+      return;
+    }
+    if (!state.running) {
+      bar.style.setProperty("--p", "100%");
+      stop(strip.dataset.done);
+      return;
+    }
+    track.classList.toggle("is-indeterminate", !state.total);
     const p = state.total ? Math.floor(state.read * 100 / state.total) : 0;
     bar.style.setProperty("--p", p + "%");
     if (state.total) text.textContent = strip.dataset.of.replace("%r", state.read.toLocaleString(lang)).replace("%t", state.total.toLocaleString(lang));
