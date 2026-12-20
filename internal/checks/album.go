@@ -84,7 +84,7 @@ func album(folder model.Folder) model.Album {
 			out.Problems++
 			continue
 		}
-		if lyrics(track.Tags) != model.LyricsNone {
+		if kind := lyrics(track.Tags); kind != model.LyricsNone && kind != model.LyricsInstrumental {
 			out.Lyrics++
 		}
 		if out.Codec == "" {
@@ -102,11 +102,20 @@ func lyrics(tags model.Tags) model.LyricsKind {
 	switch {
 	case strings.TrimSpace(text) == "":
 		return model.LyricsNone
+	case instrumental(text):
+		return model.LyricsInstrumental
 	case timed.MatchString(text):
 		return model.LyricsSynced
 	default:
 		return model.LyricsPlain
 	}
+}
+
+// instrumental tells lyrics that only say there is no singing:
+// "[Instrumental]", "(instrumental)", "[00:00.00]Instrumental".
+func instrumental(text string) bool {
+	bare := strings.Trim(timed.ReplaceAllString(text, ""), " \t\n[]()♫")
+	return strings.EqualFold(bare, "instrumental")
 }
 
 // coverName finds the cover among the files of an album, or "".

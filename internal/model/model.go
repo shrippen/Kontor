@@ -124,9 +124,10 @@ type Note struct {
 type LyricsKind int
 
 const (
-	LyricsNone   LyricsKind = iota
-	LyricsPlain             // text only
-	LyricsSynced            // lines with times
+	LyricsNone         LyricsKind = iota
+	LyricsPlain                   // text only
+	LyricsSynced                  // lines with times
+	LyricsInstrumental            // the text says only that there is no singing
 )
 
 // CoverKind says where an album's cover is.

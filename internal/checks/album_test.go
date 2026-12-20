@@ -73,3 +73,23 @@ func TestCover(t *testing.T) {
 		}
 	}
 }
+
+// Lyrics that only say "instrumental" (21,700 tracks in the real library)
+// are no lyrics.
+func TestLyricsKind(t *testing.T) {
+	for text, want := range map[string]model.LyricsKind{
+		"":                            model.LyricsNone,
+		"la la":                       model.LyricsPlain,
+		"[00:01.00]la la":             model.LyricsSynced,
+		"[Instrumental]":              model.LyricsInstrumental,
+		" INSTRUMENTAL ":              model.LyricsInstrumental,
+		"(instrumental)":              model.LyricsInstrumental,
+		"[00:00.00][Instrumental]":    model.LyricsInstrumental,
+		"♫ [Instrumental] ♫":          model.LyricsInstrumental,
+		"Instrumental break, then la": model.LyricsPlain,
+	} {
+		if got := lyrics(model.Tags{model.TagLyrics: {text}}); got != want {
+			t.Errorf("%q: %d, want %d", text, got, want)
+		}
+	}
+}
