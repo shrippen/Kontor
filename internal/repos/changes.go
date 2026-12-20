@@ -148,24 +148,6 @@ func (r *Changes) MarkDone(id int64, seq int, sum string) error {
 	return err
 }
 
-const metaLibrary = "library"
-
-// Library returns the mark of the library these changes belong to, or "".
-func (r *Changes) Library() (string, error) {
-	var mark string
-	err := r.db.QueryRow("SELECT value FROM meta WHERE name = ?", metaLibrary).Scan(&mark)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	return mark, err
-}
-
-// SetLibrary stores the mark.
-func (r *Changes) SetLibrary(mark string) error {
-	_, err := r.db.Exec("INSERT OR REPLACE INTO meta (name, value) VALUES (?, ?)", metaLibrary, mark)
-	return err
-}
-
 // Finish marks a change applied and brings the catalogue up to date, in one
 // transaction. Without an entry the folder is gone.
 func (r *Changes) Finish(change model.Change, entry *model.Entry) error {

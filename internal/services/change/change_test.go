@@ -45,7 +45,7 @@ func newWorld(t *testing.T) world {
 }
 
 func (w world) service(writer change.Writer) *change.Service {
-	return change.New(repos.NewChanges(w.db), writer, w.folders)
+	return change.New(repos.NewChanges(w.db), repos.NewMark(w.db), writer, w.folders)
 }
 
 func (w world) good() *change.Service { return w.service(apply.New(w.folders, apply.Writable)) }
