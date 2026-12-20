@@ -26,7 +26,7 @@ var ErrNoScan = errors.New("the catalogue is empty; run kontor scan first")
 
 // ErrNotLibrary means the folder lacks the mark Kontor gave its library:
 // another disk, or one not mounted, in its place.
-var ErrNotLibrary = errors.New("this is not the library Kontor knows; is it mounted?")
+var ErrNotLibrary = errors.New("this is not the library Kontor knows: is it mounted? If its file .kontor-library is gone, run kontor adopt")
 
 // ErrEmpty means a library that had albums has none now.
 var ErrEmpty = errors.New("no music in the library; is it mounted?")
@@ -304,18 +304,23 @@ func fieldDiffs(theirs beets.Album, ours model.Album) []Difference {
 	return out
 }
 
-// identify makes sure the folder is the library Kontor marked, if it has
-// marked one yet (kontor adopt or the first change).
+// identify makes sure the folder is the library Kontor marked. A catalogue
+// that knows no mark yet takes the one the folder carries, which writes
+// only to kontor.db, so a read-only library is guarded from then on too.
 func (s *Service) identify() error {
 	known, err := s.marks.Get()
-	if err != nil || known == "" {
+	if err != nil {
 		return err
 	}
 	found, err := scan.Mark(s.folders)
 	if err != nil {
 		return err
 	}
-	if found != known {
+
+	switch {
+	case known == "" && found != "":
+		return s.marks.Set(found)
+	case known != found:
 		return ErrNotLibrary
 	}
 	return nil

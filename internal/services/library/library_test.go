@@ -328,3 +328,17 @@ func TestScanChecksMark(t *testing.T) {
 	}
 	w.scan(t, library.Result{Albums: 2, Read: 1})
 }
+
+// A fresh catalogue on a marked library takes the mark over, so the
+// next scan is guarded too (no change needed, and so read-only as well).
+func TestScanTakesMark(t *testing.T) {
+	w := newWorld(t)
+	if err := os.WriteFile(w.path(".kontor-library"), []byte("abc\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if mark, err := repos.NewMark(w.db).Get(); err != nil || mark != "abc" {
+		t.Errorf("mark %q %v", mark, err)
+	}
+}
