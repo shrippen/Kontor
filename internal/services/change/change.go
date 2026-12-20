@@ -21,7 +21,6 @@ import (
 	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
-	"kontor/internal/paths"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/wrkit"
@@ -467,7 +466,7 @@ func (s *Service) album(folder string) (*model.Album, error) {
 		Folder:    folder,
 		Artist:    wrkit.Get(tags, model.TagAlbumArtist),
 		Title:     wrkit.Get(tags, model.TagAlbum),
-		Year:      paths.Year(tags),
+		Year:      wrkit.Year(tags, model.TagDate),
 		Type:      wrkit.Get(tags, model.TagReleaseType),
 		ReleaseID: wrkit.Get(tags, model.TagReleaseID),
 		Tracks:    len(found.Tracks),

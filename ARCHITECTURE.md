@@ -32,7 +32,7 @@ All under `internal/` unless the path starts elsewhere.
 | `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove). |
 | `checks/` | Pure: an album's state = findings (incomplete, no cover, foreign files ...). |
 | `lrc/` | Pure: read, shift and write lyric lines with times. |
-| `wrkit/` | Pure: what Kontor borrows from wrtag's calculations, in Kontor's own types (tags a release would write, similarity). |
+| `wrkit/` | Pure: what Kontor borrows from wrtag's calculations, in Kontor's own types (tags a release would write, similarity), and reading values from tags (a year, a track number). |
 | `model/`, `settings/`, `i18n/`, `crypto/` | Types and names every block may use; `kontor.yaml`; texts; encryption of secrets. |
 | `arch/` | The test that keeps the blocks apart. |
 | `testkit/` | Help for tests: sample albums, a writer that fails at step n. |
