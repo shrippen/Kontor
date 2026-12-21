@@ -33,7 +33,7 @@
 | E-05 | Schwelle für „sicher“ einstellbar, Standard 95 % | M | 2 |
 | E-06 | Neue Ordner selbst erkennen; erst anfassen, wenn 60 s nichts mehr geschrieben wurde (begonnen: der Server sieht alle 30 s in `auto` und `preview` nach, sucht ruhige neue oder geänderte Ordner und speichert die Treffer; Eigentümer 21.12.2026: nur diese beiden) | M | 2 |
 | E-07 | Bis zu fünf Treffer, Unterschiede je Titel sichtbar; andere ID oder URL eingeben (begonnen: `kontor search` sucht und bewertet bis zu fünf Treffer gegen die Tags, `kontor preview` nimmt ID oder Adresse; Seite fehlt) | M | 2 |
-| E-08 | Dateien und Titel nach Name, Länge und Nummer zuordnen, von Hand änderbar | M | 2 |
+| E-08 | Dateien und Titel nach Name, Länge und Nummer zuordnen, von Hand änderbar; die beste Zuordnung über alle Dateien und Titel zugleich, nicht der Reihe nach (Eigentümer 21.12.2026, Idee aus music-magic) | M | 2 |
 | E-09 | Unvollständige Alben importieren können, Fehlendes merken | M | 2 |
 | E-10 | Vorhandenes Album: behalten, ersetzen, zusammenführen; vorher Qualität und Titelzahl vergleichen | M | 2 |
 | E-11 | Mehrere Ordner zugleich importieren, verschieben, löschen | M | 2 |
@@ -41,7 +41,7 @@
 | E-13 | Beschädigte Dateien vor dem Import melden | S | 2 |
 | E-14 | `.lrc`, `.elrc`, `.cue`, `.log` und Cover mitnehmen; unbekannte Dateien nie löschen | M | 2 |
 | E-15 | Dateien im Browser hochladen | S | 2 |
-| E-16 | Fingerabdruck (AcoustID), wenn Tags fehlen | S | 3 |
+| E-16 | Fingerabdruck (AcoustID), wenn Tags fehlen; auch als Hinweis für die Zuordnung (E-08) und für Alben aus `prepare` (Eigentümer 21.12.2026: übernehmen) | S | 3 |
 | E-17 | Beim Import ergänzen, wie bisher in beets: Genres von Last.fm (bis 5), Lyrics, Lautheit (ffmpeg), Tonart (keyfinder) | S | 2 |
 | E-18 | Beim Import aufräumen, abschaltbar: Kommentar leeren, eingebettetes Cover entfernen, Cover als `cover.*` | M | 2 |
 | E-19 | IDs von Discogs, Bandcamp, Spotify, Deezer, Beatport, Tidal aus MusicBrainz übernehmen | S | 2 |
@@ -74,9 +74,10 @@
 | T-04 | Schreibweisen von Künstlern und Genres zusammenführen | S | 4 |
 | C-01 | Cover suchen, vergleichen, ersetzen; als Datei und eingebettet | M | 4 |
 | C-02 | Künstlerbilder verwalten (`artist.jpg`) | S | 4 |
-| Y-01 | Lyrics suchen; unsichere Treffer erst nach deinem Ja | M | 4 |
+| C-03 | Hat das Cover Art Archive kein Bild, das Cover über die ISRC eines Titels bei Deezer suchen (Eigentümer 21.12.2026, Idee aus music-magic) | S | 4 |
+| Y-01 | Lyrics suchen; unsichere Treffer erst nach deinem Ja. Quellen (Eigentümer 21.12.2026): LRCLIB, Genius, Musixmatch aus wrtag; lrc.red, lrcmux, Unison als neue Quellen im wrtag-Fork; KuGou, NetEase, QQ, Genie, stixoi, lyrics.ovh als Plugins. Kontor wählt: synchron vor Klartext, Länge ±3 s, passendes Album. Beim Import und als Wartungsvorschlag | M | 4 |
 | Y-02 | Text und Zeiten ändern, alle Zeiten verschieben | M | 4 |
-| Y-03 | Speichern in der Datei, als `.lrc` oder beides | M | 4 |
+| Y-03 | Speichern als `.lrc` neben der Datei (Eigentümer 21.12.2026; nicht im Tag) | M | 4 |
 | Y-04 | Als instrumental markieren, dann keine Suche mehr | M | 4 |
 | Y-05 | Wortgenaue Lyrics (`.elrc`) erhalten | S | 4 |
 | S-01 | Pfadregeln in der Schreibweise von beets, mit Bedingungen je Feld (gebaut); in der Oberfläche änderbar | M | 0/4 |
@@ -86,6 +87,7 @@
 | S-03 | Umzug als Plan, unterbrechbar, vollständig umkehrbar | M | 4 |
 | S-04 | Ordnerbaum ansehen; leere Ordner und fremde Dateien finden (begonnen: Wartung zeigt Ordner, die nur Liedtexte, Bilder und dergleichen halten, mit Zahl der Dateien, nur lesend) | M | 4 |
 | Z-01 | Zustand: unvollständig, ohne Cover, ohne Jahr, Dubletten, doppelte Schreibweisen | M | 4 |
+| Z-06 | Doppelte Titel über den Fingerabdruck (AcoustID) finden, auch bei anderen Tags oder Formaten (Eigentümer 21.12.2026, Idee aus music-magic) | S | 4 |
 | Z-02 | Dateien auf Lesbarkeit prüfen, in Ruhezeiten | S | 4 |
 | Z-03 | Seit dem Import geänderte MusicBrainz-Einträge zeigen | S | 4 |
 | Z-04 | Lautheit (ReplayGain, R128) mit ffmpeg nachberechnen | S | 4 |
@@ -125,6 +127,7 @@
 | A-11 | Oberfläche aus Kante, bedienbar mit Tastatur und am Handy | M | 1 |
 | A-12 | Andere Dienste: Anfragegrenzen einhalten, bei Ausfall mit wachsendem Abstand wiederholen (gebaut für MusicBrainz: eine Anfrage je Sekunde; bei 429, 5xx und Netzfehlern (keine Verbindung, DNS, Zeitüberschreitung, abgebrochene Antwort) bis zu fünf Versuche mit wachsendem Abstand, mindestens so lang wie `Retry-After`, höchstens eine Minute; eine falsche Adresse oder ein ungültiges Zertifikat nur einmal) | M | 1 |
 | A-13 | Dokumentierte HTTP-API | S | 5 |
+| A-14 | Antworten anderer Dienste merken, auch „nichts gefunden“, mit einstellbarer Frist; vor Ablauf nicht neu fragen (Eigentümer 21.12.2026, Idee aus music-magic) | M | 2 |
 
 ## Nicht dabei
 
