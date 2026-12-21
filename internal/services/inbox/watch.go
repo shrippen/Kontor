@@ -26,13 +26,18 @@ const (
 	every = 10 * time.Minute
 )
 
-// searched are the inbox folders whose albums are looked up on their own:
-// bootleg never is (E-03), prepare later on a slower beat (E-04).
-var searched = []string{"auto", "preview"}
+// searched are the inbox folders whose albums are looked up on their own;
+// prepare later on a slower beat (E-04).
+var searched = []string{autoLane, previewLane}
+
+// listed are the inbox folders whose albums the inbox page shows: bootleg
+// is never searched, its albums keep their own tags (E-03).
+var listed = append(slices.Clone(searched), bootlegLane)
 
 // Pass searches each album folder in auto and preview that is new or
 // written to since its last search, once it has been quiet, and stores
-// up to five releases; folders gone from the inbox are forgotten. In
+// up to five releases; one in bootleg it stores unsearched. Folders gone
+// from the inbox are forgotten. In
 // mode AlsoImport it then imports what is sure in auto. now is the time
 // to measure quiet against.
 func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
@@ -85,7 +90,8 @@ const (
 	AlsoImport
 )
 
-// Watch searches new albums in auto and preview until ctx ends: at
+// Watch searches new albums in auto and preview, and lists those in
+// bootleg, until ctx ends: at
 // start, settle after the last write, and every so often; in mode
 // AlsoImport it then imports what is sure in auto.
 func (s *Service) Watch(ctx context.Context, mode Mode) {
@@ -124,7 +130,8 @@ func pace(ctx context.Context, changes <-chan struct{}, wait, beat time.Duration
 	}
 }
 
-// writes signals each write below auto and preview.
+// writes signals each write below auto and preview; bootleg is listed
+// on the beat only (owner, E-06).
 func (s *Service) writes(ctx context.Context) (<-chan struct{}, error) {
 	var roots []string
 	for _, lane := range searched {
@@ -148,6 +155,9 @@ func same(last, now model.Found) bool {
 // (busy, gone, refusing) is only logged, so the next run tries again.
 func (s *Service) store(ctx context.Context, found model.Found, now time.Time) error {
 	found.Searched = now
+	if isBootleg(found.Folder) {
+		return s.matches.Set(found) // listed, never searched
+	}
 	candidates, err := s.Search(ctx, found.Folder)
 	switch {
 	case ctx.Err() != nil:
@@ -162,7 +172,7 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 	return s.matches.Set(found)
 }
 
-// units gives each album folder below auto and preview what it holds:
+// units gives each album folder below auto, preview and bootleg what it holds:
 // "auto/Ann - Fog/CD2/01.flac" counts for "auto/Ann - Fog". bare counts
 // too: a cover still being copied.
 func units(albums, bare map[string][]model.File) map[string]model.Found {
@@ -202,7 +212,7 @@ func latest(a, b time.Time) time.Time {
 
 func unitOf(folder string) (string, bool) {
 	parts := strings.SplitN(folder, "/", 3)
-	if len(parts) < 2 || !slices.Contains(searched, parts[0]) {
+	if len(parts) < 2 || !slices.Contains(listed, parts[0]) {
 		return "", false
 	}
 	return parts[0] + "/" + parts[1], true

@@ -28,7 +28,7 @@
 |---|---|---|---|
 | E-01 | `auto`: importiert selbst bei sicherem Treffer, sonst wartet das Album auf eine Wahl (gebaut: nach jeder Suche, einmal je Ordner, nicht bei „nur lesen“; ein fehlgeschlagener oder zurückgenommener Import wartet auf dich; der Ordner bleibt als „eingelagert“ im Eingang, O-7; die Frist bis zum Papierkorb fehlt) | M | 2 |
 | E-02 | `preview`: zeigt Treffer und Plan, ändert nichts | M | 2 |
-| E-03 | `bootleg`: einlagern mit vorhandenen Tags, ohne Suche, gekennzeichnet | M | 2 |
+| E-03 | `bootleg`: einlagern mit vorhandenen Tags, ohne Suche, gekennzeichnet (Eigentümer 21.12.2026: Kennzeichen `RELEASESTATUS=bootleg`, eingelagert erst nach deiner Bestätigung; gebaut: die Seite „Eingang“ listet sie, `kontor preview` und `apply` lagern ein; Bestätigen auf der Seite fehlt) | M | 2 |
 | E-04 | `prepare`: Warteplatz, siehe unten | M | 3 |
 | E-05 | Schwelle für „sicher“ einstellbar, Standard 95 % (gebaut: `sure` in `kontor.yaml`, von 80 bis 100) | M | 2 |
 | E-06 | Neue Ordner selbst erkennen; erst anfassen, wenn 60 s nichts mehr geschrieben wurde (gebaut: der Server bemerkt Schreiben in `auto` und `preview` über inotify (Eigentümer 21.12.2026), sucht 65 s nach dem letzten Schreiben ruhige neue oder geänderte Ordner und speichert die Treffer; alle 10 min sieht er trotzdem nach, für Netzlaufwerke, auf denen inotify nichts meldet; Eigentümer 21.12.2026: nur diese beiden Ordner) | M | 2 |

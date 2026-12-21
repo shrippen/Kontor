@@ -592,6 +592,7 @@ func TestInboxPage(t *testing.T) {
 		{Folder: "preview/Sea", Candidates: []model.Candidate{{Title: "Sea", Artist: "Bo", Match: 70}}},
 		{Folder: "preview/Cy", Problem: "no audio files"},
 		{Folder: "preview/Dun", Candidates: []model.Candidate{{Title: "Dun", Artist: "Cy", Match: 94.6}}},
+		{Folder: "bootleg/Live"},
 	}
 	for _, f := range found {
 		if err := matches.Set(f); err != nil {
@@ -601,7 +602,7 @@ func TestInboxPage(t *testing.T) {
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 
 	_, body := get(t, server, "/eingang", "de")
-	for _, want := range []string{"Für 4 Ordner", "Fog – Ann (2001)", "97 %", ">sicher<", "Sea – Bo", ">wählen<", "no audio files", `data-label="Weitere">1<`, `94 % <span class="pill" data-state="warn">`} {
+	for _, want := range []string{"5 Ordner in auto", "Bootleg: behält seine Tags", "kontor preview bootleg/Live", "Fog – Ann (2001)", "97 %", ">sicher<", "Sea – Bo", ">wählen<", "no audio files", `data-label="Weitere">1<`, `94 % <span class="pill" data-state="warn">`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%q missing:\n%s", want, body)
 		}

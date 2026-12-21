@@ -42,6 +42,7 @@ const (
 	TagOriginalDate   = "ORIGINALDATE"
 	TagReleaseCountry = "RELEASECOUNTRY"
 	TagReleaseID      = "MUSICBRAINZ_ALBUMID"
+	TagReleaseStatus  = "RELEASESTATUS"
 	TagReleaseType    = "RELEASETYPE"
 	TagTitle          = "TITLE"
 	TagTrack          = "TRACKNUMBER"

@@ -49,7 +49,7 @@ Kleinkunst. Der Warteplatz ist deshalb eine Hauptfunktion.
 | `auto` | Importiert von selbst, wenn der Treffer sicher ist. Sonst wartet das Album auf deine Wahl |
 | `preview` | Zeigt nur, was geschehen würde |
 | `prepare` | Warteplatz: sucht regelmäßig erneut, bietet Eintragshilfe |
-| `bootleg` | Wird eingelagert, wie es ist. Keine Suche, keine geänderten Tags |
+| `bootleg` | Wird eingelagert, wie es ist, nach deiner Bestätigung. Keine Suche; als einziges Tag kommt `RELEASESTATUS=bootleg` dazu |
 
 ```
  MusicInbox/auto ──► Treffer suchen ──┬─ sicher ─────────────► Plan ──► Import
