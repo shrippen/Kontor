@@ -21,7 +21,7 @@ const (
 // Assign finds which file is which track: order[i] is the file for track
 // i of the release. It weighs number, title (or file name) and length of
 // every file against every track and takes the assignment with the most
-// in its favour over all files at once. It refuses, with ErrOrder, when
+// in its favour over all files at once. It refuses, with errOrder, when
 // that assignment pairs a file with a track something speaks against, or
 // a pair that nothing settles.
 //
@@ -32,7 +32,7 @@ const (
 // Tracks without tags (the album keeps its own) keep the order given.
 func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
 	if len(files) != len(release) {
-		return nil, fmt.Errorf("%w: %d files, %d tracks", ErrOrder, len(files), len(release))
+		return nil, fmt.Errorf("%w: %d files, %d tracks", errOrder, len(files), len(release))
 	}
 
 	inOrder := numbered(files)
@@ -50,10 +50,10 @@ func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
 			continue
 		}
 		if why := against(files[f], release, t); why != "" {
-			return nil, fmt.Errorf("%w: %s %s", ErrOrder, files[f].Place, why)
+			return nil, fmt.Errorf("%w: %s %s", errOrder, files[f].Place, why)
 		}
 		if !settled(files[f], release, t, inOrder) {
-			return nil, fmt.Errorf("%w: %s has no track number, and neither title nor length settle it", ErrOrder, files[f].Place)
+			return nil, fmt.Errorf("%w: %s has no track number, and neither title nor length settle it", errOrder, files[f].Place)
 		}
 	}
 	return order, nil

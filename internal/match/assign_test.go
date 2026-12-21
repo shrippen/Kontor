@@ -52,45 +52,45 @@ func TestAssign(t *testing.T) {
 		want    error
 	}{
 		"fits":                                        {numbered, release(names, 103, 198), nil},
-		"other lengths":                               {numbered, release(names, 200, 100), ErrOrder},
+		"other lengths":                               {numbered, release(names, 200, 100), errOrder},
 		"numbered, no lengths":                        {numbered, release(names, 0, 0), nil},
 		"bare, lengths fit":                           {bare, release(names, 100, 200), nil},
-		"bare, no lengths":                            {bare, release(names, 0, 0), ErrOrder},
-		"bare, lengths alike":                         {same("", ""), release(names, 100, 102), ErrOrder},
+		"bare, no lengths":                            {bare, release(names, 0, 0), errOrder},
+		"bare, lengths alike":                         {same("", ""), release(names, 100, 102), errOrder},
 		"bare, titles fit":                            {right, release(names, 100, 102), nil},
 		"bare, titles swapped":                        {swapped("", ""), release(names, 100, 100), nil},
-		"numbered, titles swapped":                    {swapped("1", "2"), release(names, 100, 100), ErrOrder},
-		"other numbers":                               {same("5", "9"), release(names, 100, 100), ErrOrder},
-		"other disc":                                  {[]model.Track{track("a", "2", "1", 100)}, release(names, 100), ErrOrder},
+		"numbered, titles swapped":                    {swapped("1", "2"), release(names, 100, 100), errOrder},
+		"other numbers":                               {same("5", "9"), release(names, 100, 100), errOrder},
+		"other disc":                                  {[]model.Track{track("a", "2", "1", 100)}, release(names, 100), errOrder},
 		"a bit like another":                          {[]model.Track{titled(track("a", "", "1", 100), "Sea view"), titled(track("b", "", "2", 100), "Open Sea")}, release(names, 100, 100), nil},
 		"unknown titles":                              {[]model.Track{titled(track("a", "", "1", 100), "港"), titled(track("b", "", "2", 100), "海")}, release(names, 100, 100), nil},
-		"swapped with addition":                       {called("1", "Open Sea (2011 Remaster)", "2", "Harbour (2011 Remaster)"), release(names, 100, 100), ErrOrder},
-		"swapped with artist":                         {called("1", "Test Duo - Open Sea", "2", "Test Duo - Harbour"), release(names, 100, 100), ErrOrder},
+		"swapped with addition":                       {called("1", "Open Sea (2011 Remaster)", "2", "Harbour (2011 Remaster)"), release(names, 100, 100), errOrder},
+		"swapped with artist":                         {called("1", "Test Duo - Open Sea", "2", "Test Duo - Harbour"), release(names, 100, 100), errOrder},
 		"right with addition":                         {called("1", "Harbour (2011 Remaster)", "2", "Open Sea - Live at Sea"), release(names, 100, 100), nil},
 		"bare with addition":                          {called("", "Harbour (2011 Remaster)", "", "02 Open Sea"), release(names, 100, 100), nil},
 		"one title in the other":                      {called("1", "Sea (Remaster)", "2", "Open Sea (Remaster)"), release([]string{"Sea", "Open Sea"}, 100, 100), nil},
-		"the other way round":                         {called("1", "Open Sea (Remaster)", "2", "Sea (Remaster)"), release([]string{"Sea", "Open Sea"}, 100, 100), ErrOrder},
-		"longer title wins":                           {called("1", "Open Sea (Remaster)", "2", "?"), release([]string{"Sea", "Open Sea"}, 100, 100), ErrOrder},
-		"shorter than the release":                    {called("1", "Open Sea", "2", "Harbour"), release([]string{"Harbour (live in Oslo)", "Open Sea (live in Oslo)"}, 100, 100), ErrOrder},
+		"the other way round":                         {called("1", "Open Sea (Remaster)", "2", "Sea (Remaster)"), release([]string{"Sea", "Open Sea"}, 100, 100), errOrder},
+		"longer title wins":                           {called("1", "Open Sea (Remaster)", "2", "?"), release([]string{"Sea", "Open Sea"}, 100, 100), errOrder},
+		"shorter than the release":                    {called("1", "Open Sea", "2", "Harbour"), release([]string{"Harbour (live in Oslo)", "Open Sea (live in Oslo)"}, 100, 100), errOrder},
 		"discs without number":                        {discs, twoDiscs, nil},
-		"version swapped: Harbour (demo)":             {called("1", "Harbour (demo)", "2", "Harbour"), release([]string{"Harbour", "Harbour (demo)"}, 100, 100), ErrOrder},
-		"version swapped, no lengths: Harbour (demo)": {called("1", "Harbour (demo)", "2", "Harbour"), release([]string{"Harbour", "Harbour (demo)"}, 0, 0), ErrOrder},
-		"version swapped: Harbour (instrumental)":     {called("1", "Harbour (instrumental)", "2", "Harbour"), release([]string{"Harbour", "Harbour (instrumental)"}, 100, 100), ErrOrder},
-		"version swapped, no lengths: Harbour (instrumental)": {called("1", "Harbour (instrumental)", "2", "Harbour"), release([]string{"Harbour", "Harbour (instrumental)"}, 0, 0), ErrOrder},
-		"version swapped: Harbour (reprise)":                  {called("1", "Harbour (reprise)", "2", "Harbour"), release([]string{"Harbour", "Harbour (reprise)"}, 100, 100), ErrOrder},
-		"version swapped, no lengths: Harbour (reprise)":      {called("1", "Harbour (reprise)", "2", "Harbour"), release([]string{"Harbour", "Harbour (reprise)"}, 0, 0), ErrOrder},
-		"version swapped: Harbour (mono)":                     {called("1", "Harbour (mono)", "2", "Harbour"), release([]string{"Harbour", "Harbour (mono)"}, 100, 100), ErrOrder},
-		"version swapped, no lengths: Harbour (mono)":         {called("1", "Harbour (mono)", "2", "Harbour"), release([]string{"Harbour", "Harbour (mono)"}, 0, 0), ErrOrder},
-		"version swapped: Harbour (Remix)":                    {called("1", "Harbour (Remix)", "2", "Harbour"), release([]string{"Harbour", "Harbour (Remix)"}, 100, 100), ErrOrder},
-		"version swapped, no lengths: Harbour (Remix)":        {called("1", "Harbour (Remix)", "2", "Harbour"), release([]string{"Harbour", "Harbour (Remix)"}, 0, 0), ErrOrder},
-		"demo with year swapped":                              {called("1", "Harbour [1994 Demo]", "2", "Harbour"), release([]string{"Harbour", "Harbour (demo)"}, 100, 100), ErrOrder},
-		"parts swapped":                                       {called("1", "Harbour Part 2", "2", "Harbour Part 1"), release([]string{"Harbour Part 1", "Harbour Part 2"}, 100, 100), ErrOrder},
-		"swapped: Seasons":                                    {called("1", "Seasons", "2", "Sea"), release([]string{"Sea", "Seasons"}, 100, 100), ErrOrder},
-		"swapped: Lovers":                                     {called("1", "Lovers", "2", "Love"), release([]string{"Love", "Lovers"}, 100, 100), ErrOrder},
-		"swapped: 港インスト":                                      {called("1", "港インスト", "2", "港"), release([]string{"港", "港インスト"}, 100, 100), ErrOrder},
-		"swapped: Harbour (With Strings)":                     {called("1", "Harbour (With Strings)", "2", "Harbour"), release([]string{"Harbour", "Harbour (With Strings)"}, 100, 100), ErrOrder},
-		"swapped: Harbour (feat. Al)":                         {called("1", "Harbour (feat. Al)", "2", "Harbour"), release([]string{"Harbour", "Harbour (feat. Al)"}, 100, 100), ErrOrder},
-		"swapped: Harbour (From the Film)":                    {called("1", "Harbour (From the Film)", "2", "Harbour"), release([]string{"Harbour", "Harbour (From the Film)"}, 100, 100), ErrOrder},
+		"version swapped: Harbour (demo)":             {called("1", "Harbour (demo)", "2", "Harbour"), release([]string{"Harbour", "Harbour (demo)"}, 100, 100), errOrder},
+		"version swapped, no lengths: Harbour (demo)": {called("1", "Harbour (demo)", "2", "Harbour"), release([]string{"Harbour", "Harbour (demo)"}, 0, 0), errOrder},
+		"version swapped: Harbour (instrumental)":     {called("1", "Harbour (instrumental)", "2", "Harbour"), release([]string{"Harbour", "Harbour (instrumental)"}, 100, 100), errOrder},
+		"version swapped, no lengths: Harbour (instrumental)": {called("1", "Harbour (instrumental)", "2", "Harbour"), release([]string{"Harbour", "Harbour (instrumental)"}, 0, 0), errOrder},
+		"version swapped: Harbour (reprise)":                  {called("1", "Harbour (reprise)", "2", "Harbour"), release([]string{"Harbour", "Harbour (reprise)"}, 100, 100), errOrder},
+		"version swapped, no lengths: Harbour (reprise)":      {called("1", "Harbour (reprise)", "2", "Harbour"), release([]string{"Harbour", "Harbour (reprise)"}, 0, 0), errOrder},
+		"version swapped: Harbour (mono)":                     {called("1", "Harbour (mono)", "2", "Harbour"), release([]string{"Harbour", "Harbour (mono)"}, 100, 100), errOrder},
+		"version swapped, no lengths: Harbour (mono)":         {called("1", "Harbour (mono)", "2", "Harbour"), release([]string{"Harbour", "Harbour (mono)"}, 0, 0), errOrder},
+		"version swapped: Harbour (Remix)":                    {called("1", "Harbour (Remix)", "2", "Harbour"), release([]string{"Harbour", "Harbour (Remix)"}, 100, 100), errOrder},
+		"version swapped, no lengths: Harbour (Remix)":        {called("1", "Harbour (Remix)", "2", "Harbour"), release([]string{"Harbour", "Harbour (Remix)"}, 0, 0), errOrder},
+		"demo with year swapped":                              {called("1", "Harbour [1994 Demo]", "2", "Harbour"), release([]string{"Harbour", "Harbour (demo)"}, 100, 100), errOrder},
+		"parts swapped":                                       {called("1", "Harbour Part 2", "2", "Harbour Part 1"), release([]string{"Harbour Part 1", "Harbour Part 2"}, 100, 100), errOrder},
+		"swapped: Seasons":                                    {called("1", "Seasons", "2", "Sea"), release([]string{"Sea", "Seasons"}, 100, 100), errOrder},
+		"swapped: Lovers":                                     {called("1", "Lovers", "2", "Love"), release([]string{"Love", "Lovers"}, 100, 100), errOrder},
+		"swapped: 港インスト":                                      {called("1", "港インスト", "2", "港"), release([]string{"港", "港インスト"}, 100, 100), errOrder},
+		"swapped: Harbour (With Strings)":                     {called("1", "Harbour (With Strings)", "2", "Harbour"), release([]string{"Harbour", "Harbour (With Strings)"}, 100, 100), errOrder},
+		"swapped: Harbour (feat. Al)":                         {called("1", "Harbour (feat. Al)", "2", "Harbour"), release([]string{"Harbour", "Harbour (feat. Al)"}, 100, 100), errOrder},
+		"swapped: Harbour (From the Film)":                    {called("1", "Harbour (From the Film)", "2", "Harbour"), release([]string{"Harbour", "Harbour (From the Film)"}, 100, 100), errOrder},
 		"own tags":                                            {bare, make([]model.ReleaseTrack, 2), nil},
 	} {
 		if _, err := Assign(c.tracks, c.release); !errors.Is(err, c.want) {
@@ -124,7 +124,31 @@ func TestAssignAll(t *testing.T) {
 func TestAssignRefuses(t *testing.T) {
 	files := []model.Track{titled(track("01", "", "", 100), "Harbour"), titled(track("02", "", "", 900), "Open Sea")}
 	_, err := Assign(files, release([]string{"Harbour", "Open Sea"}, 100, 200))
-	if !errors.Is(err, ErrOrder) {
-		t.Fatalf("got %v, want ErrOrder", err)
+	if !errors.Is(err, errOrder) {
+		t.Fatalf("got %v, want errOrder", err)
+	}
+}
+
+// A file without a title tag goes by its name, but only in its favour: a
+// name that starts with the album, here also the title track, must not
+// count against the file (review of 4934da5).
+func TestAssignFileNames(t *testing.T) {
+	files := []model.Track{track("Open Sea - 01 - Open Sea.flac", "", "", 100), track("Open Sea - 02 - Fog.flac", "", "", 200)}
+	order, err := Assign(files, release([]string{"Open Sea", "Fog"}, 100, 200))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(order); got != "[0 1]" {
+		t.Errorf("order %s, want [0 1]", got)
+	}
+
+	// By name alone, with lengths alike: "02 Harbour" and "01 Fog".
+	files = []model.Track{track("CD1/01 Fog.flac", "", "", 100), track("CD1/02 Harbour.flac", "", "", 100)}
+	order, err = Assign(files, release([]string{"Harbour", "Fog"}, 100, 100))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(order); got != "[1 0]" {
+		t.Errorf("order %s, want [1 0]", got)
 	}
 }

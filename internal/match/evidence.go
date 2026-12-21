@@ -14,8 +14,8 @@ import (
 	"kontor/internal/wrkit"
 )
 
-// ErrOrder means it is not safe to say which file is which track.
-var ErrOrder = errors.New("cannot tell which file is which track")
+// errOrder means it is not safe to say which file is which track.
+var errOrder = errors.New("cannot tell which file is which track")
 
 const (
 	// maxDrift is how far the length of a file may be from the release.
@@ -45,10 +45,12 @@ func against(track model.Track, release []model.ReleaseTrack, i int) string {
 		}
 	}
 
-	own := likeness(named(track), title(want.Tags))
+	// Only a title tag speaks against a track; a file name often starts
+	// with the album, which may be a title too ("Open Sea - 02 - Fog").
+	own := likeness(title(track.Tags), title(want.Tags))
 	for j, other := range release {
-		if like := likeness(named(track), title(other.Tags)); like >= likeTitle && like > own {
-			return fmt.Sprintf("is called %q like track %d of the release, not track %d", named(track), j+1, i+1)
+		if like := likeness(title(track.Tags), title(other.Tags)); like >= likeTitle && like > own {
+			return fmt.Sprintf("is called %q like track %d of the release, not track %d", title(track.Tags), j+1, i+1)
 		}
 	}
 	return ""

@@ -11,3 +11,11 @@ func TestPercent(t *testing.T) {
 		}
 	}
 }
+
+func TestSure(t *testing.T) {
+	for match, want := range map[float64]bool{94.6: false, 95: true, 100: true} {
+		if got := Sure(match); got != want {
+			t.Errorf("Sure(%v) = %v, want %v", match, got, want)
+		}
+	}
+}
