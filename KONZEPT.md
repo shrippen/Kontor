@@ -83,7 +83,7 @@ Kontor sammelt die Angaben, du wählst je Feld, ein Klick öffnet das gefüllte 
 |---|---|
 | Tags | Einzeln und für viele Alben ändern; Abgleich mit MusicBrainz, Feld für Feld |
 | Cover | Cover Art Archive, Ordner, eigenes Bild; als Datei und eingebettet |
-| Lyrics | Suchen bei LRCLIB, ansehen, Zeilen und Zeiten ändern, verschieben; in der Datei und als `.lrc` |
+| Lyrics | Suchen bei mehreren Quellen (LASTENHEFT Y-01), ansehen, Zeilen und Zeiten ändern, verschieben; als `.lrc` neben der Datei |
 | Ordner | Regeln je Art (Album, Soundtrack, Verschiedene, ohne MusicBrainz), Vorschau an echten Alben, Umzug als Plan |
 | Künstler | Schreibweisen zusammenführen, Diskografie mit Lücken |
 | Zustand | Unvollständig, ohne Cover, ohne Jahr, Dubletten, beschädigt, fremde Dateien, Änderungen in MusicBrainz |
@@ -117,7 +117,7 @@ Bricht ein Umzug ab, macht Kontor beim Start anhand des Protokolls weiter oder z
 
 ### Was von wrtag kommt
 
-wrtag wird als Go-Modul eingebunden (geprüft: Stand nach v0.34.0), nicht geforkt.
+wrtag wird als Go-Modul eingebunden, aus dem Fork github.com/shrippen/wrtag (Branch `kontor`); jede Änderung dort ist ein eigener Branch mit Test und geht nach dem Ja des Eigentümers upstream.
 
 | Paket | Wofür |
 |---|---|
@@ -125,8 +125,8 @@ wrtag wird als Go-Modul eingebunden (geprüft: Stand nach v0.34.0), nicht gefork
 | `musicbrainz` | Typen eines Releases. Die Anfragen stellt Kontor selbst: fünf Treffer, URL-Beziehungen, Diskografien, Wiederholung bei Ausfall |
 | `WriteRelease`, `Differ` | Tags aus einem Release, Ähnlichkeit zweier Texte. Die Wertung „sicher“ rechnet Kontor |
 
-Nicht benutzt: `pathformat` (siehe unten) und `lyrics` (liefert nur einen Text ohne Auswahl und
-kein Instrumental-Kennzeichen; Kontor fragt LRCLIB selbst).
+Nicht benutzt: `pathformat` (siehe unten). Von `lyrics` nur die Quellen (`Source`): sie liefern
+einen Text ohne Auswahl und ohne Instrumental-Kennzeichen; die Auswahl trifft Kontor (Y-01).
 
 **`ProcessDir`, der fertige Import von wrtag, wird nicht benutzt.** Er passt nicht zu einer
 Sammlung, in der nichts verloren gehen darf:
