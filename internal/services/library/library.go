@@ -179,16 +179,9 @@ func (s *Service) want() error {
 			continue
 		}
 
-		// A soundtrack beside its artist: the special rule was not
-		// followed, perhaps on purpose. Listed apart from real mistakes.
-		when, general, err := s.rules.Special(f.tags, path.Ext(f.name), among, f.folder)
-		if err != nil && !errors.Is(err, paths.ErrTags) {
+		when, err := s.escaped(f, among)
+		if err != nil {
 			return err
-		}
-		// No name by the general rule, or another folder: a plain mistake.
-		// "ann/Fog" for "Ann/Fog" still escaped only the special rule.
-		if err != nil || !strings.EqualFold(path.Dir(general), f.folder) {
-			when = ""
 		}
 		wanted[f.folder] = model.Wanted{Path: dir, Rule: when}
 	}
@@ -201,6 +194,22 @@ func (s *Service) want() error {
 		}
 	}
 	return s.albums.SetWanted(wanted)
+}
+
+// escaped is the condition of the special rule an album did not follow,
+// perhaps on purpose, e.g. a soundtrack beside its artist: when the
+// general rule wants it where it is. "" otherwise, also when the general
+// rule gives no name; then it is a plain mistake. "ann/Fog" for
+// "Ann/Fog" still escaped only the special rule.
+func (s *Service) escaped(f first, among *paths.Catalogue) (string, error) {
+	when, general, err := s.rules.Special(f.tags, path.Ext(f.name), among, f.folder)
+	if errors.Is(err, paths.ErrTags) {
+		return "", nil
+	}
+	if err != nil || !strings.EqualFold(path.Dir(general), f.folder) {
+		return "", err
+	}
+	return when, nil
 }
 
 // first is the first readable track of an album.
