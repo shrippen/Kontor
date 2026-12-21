@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,6 +80,26 @@ func TestRelease(t *testing.T) {
 	// But "no subtitle" is said by leaving it out.
 	if values, known := tags["DISCSUBTITLE"]; !known || len(values) != 0 {
 		t.Errorf("an old subtitle would stay: %v", values)
+	}
+}
+
+// The address of a release on musicbrainz.org does as well as its ID
+// (E-07), as copied from the browser.
+func TestReleaseByAddress(t *testing.T) {
+	for _, address := range []string{
+		"https://musicbrainz.org/release/" + id,
+		"https://musicbrainz.org/release/" + id + "/",
+		"http://musicbrainz.org/release/" + id + "?tab=details",
+		"https://musicbrainz.org/release/" + id + "/cover-art",
+		"  " + strings.ToUpper(id) + "\n",
+	} {
+		if _, err := server(t, sample(t)).Release(context.Background(), address); err != nil {
+			t.Errorf("%q: %v", address, err)
+		}
+	}
+	// Not a release: an artist's address is refused.
+	if _, err := server(t, "").Release(context.Background(), "https://musicbrainz.org/artist/"+id); !errors.Is(err, ErrID) {
+		t.Errorf("artist: %v", err)
 	}
 }
 

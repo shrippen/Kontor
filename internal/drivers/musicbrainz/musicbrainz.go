@@ -63,9 +63,10 @@ func New(base, version string) *Client {
 	}
 }
 
-// Release fetches one release as a proposal for tags.
+// Release fetches one release as a proposal for tags. id may also be the
+// release's address on musicbrainz.org.
 func (c *Client) Release(ctx context.Context, id string) (model.Release, error) {
-	id = strings.ToLower(id)
+	id = releaseID(id)
 	if !idFormat.MatchString(id) {
 		return model.Release{}, fmt.Errorf("%w: %q", ErrID, id)
 	}
@@ -76,6 +77,24 @@ func (c *Client) Release(ctx context.Context, id string) (model.Release, error) 
 		return model.Release{}, fmt.Errorf("release %s: %w", id, err)
 	}
 	return wrkit.ParseRelease(data)
+}
+
+// releaseID takes the ID out of an address such as
+// https://musicbrainz.org/release/<id>/cover-art or ...?tab=details;
+// anything else
+// is taken as an ID.
+func releaseID(text string) string {
+	text = strings.ToLower(strings.TrimSpace(text))
+	address, err := url.Parse(text)
+	if err != nil || address.Host == "" {
+		return text
+	}
+	kind, rest, _ := strings.Cut(strings.Trim(address.Path, "/"), "/")
+	if kind != "release" {
+		return text
+	}
+	id, _, _ := strings.Cut(rest, "/") // e.g. <id>/cover-art
+	return id
 }
 
 // busyError is a busy service or a dropped connection, with the wait the
