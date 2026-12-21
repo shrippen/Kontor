@@ -4,13 +4,13 @@
 
 <p class="sub">{{t $l "upkeep.readonly"}}</p>
 <ul class="finds">{{range .Findings}}
-  <li class="find"{{if eq .Kind $.Data.Kind}} aria-current="true"{{end}}><b>{{num $l .Count}}</b><strong>{{t $l (print "hint." .Kind)}}</strong>
+  <li class="find"><b>{{num $l .Count}}</b><strong>{{t $l (print "hint." .Kind)}}</strong>
     <p>{{t $l (print "hint." .Kind ".text")}}</p>
-    <div><a class="btn btn-outline btn-sm" href="/wartung?art={{.Kind}}">{{t $l "upkeep.show"}}</a></div></li>
+    <div>{{if eq .Kind $.Data.Kind}}<a class="btn btn-sm" href="/wartung?art={{.Kind}}#liste" aria-current="true">{{else}}<a class="btn btn-outline btn-sm" href="/wartung?art={{.Kind}}#liste">{{end}}{{t $l "upkeep.show"}}</a></div></li>
 {{end}}</ul>
 
 {{if .Kind}}
-<section><h2 class="h-label">{{t $l (print "hint." .Kind)}}</h2>
+<section id="liste"><h2 class="h-label">{{t $l (print "hint." .Kind)}}</h2>
   {{$folders := or (eq .Kind "case") (eq .Kind "folder")}}
   <div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th>{{if $folders}}<th>{{t $l "upkeep.is"}}</th><th>{{t $l "upkeep.want"}}</th>{{end}}</tr></thead>
