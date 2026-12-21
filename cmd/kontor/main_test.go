@@ -346,7 +346,7 @@ func TestRefreshInbox(t *testing.T) {
 	ctx := context.Background()
 
 	// Just written: not yet.
-	if err := a.inbox.Refresh(ctx, time.Now()); err != nil {
+	if err := a.inbox.Pass(ctx, time.Now(), inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	if searches != 0 {
@@ -354,7 +354,7 @@ func TestRefreshInbox(t *testing.T) {
 	}
 
 	later := time.Now().Add(2 * time.Minute)
-	if err := a.inbox.Refresh(ctx, later); err != nil {
+	if err := a.inbox.Pass(ctx, later, inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	found := stored(t, matches)
@@ -369,7 +369,7 @@ func TestRefreshInbox(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(folders[model.RootInbox], "preview/other")); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.inbox.Refresh(ctx, later.Add(time.Minute)); err != nil {
+	if err := a.inbox.Pass(ctx, later.Add(time.Minute), inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	if searches != 2 {
@@ -433,17 +433,17 @@ func TestRefreshKeptTimes(t *testing.T) {
 	ctx := context.Background()
 
 	copied(1, 3)
-	if err := a.inbox.Refresh(ctx, time.Now()); err != nil {
+	if err := a.inbox.Pass(ctx, time.Now(), inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	if searches != 0 {
 		t.Fatal("searched a copy still running")
 	}
-	if err := a.inbox.Refresh(ctx, time.Now().Add(2*time.Minute)); err != nil {
+	if err := a.inbox.Pass(ctx, time.Now().Add(2*time.Minute), inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	copied(4, 13)
-	if err := a.inbox.Refresh(ctx, time.Now().Add(2*time.Minute)); err != nil {
+	if err := a.inbox.Pass(ctx, time.Now().Add(2*time.Minute), inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	if searches != 2 {
@@ -477,14 +477,14 @@ func TestRefreshBusy(t *testing.T) {
 	a, matches := refresher(t, folders, srv)
 	later := time.Now().Add(2 * time.Minute)
 
-	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+	if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	if found := stored(t, matches); len(found) != 0 {
 		t.Fatalf("stored while busy: %+v", found)
 	}
 	busy = false
-	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+	if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	if c := stored(t, matches)["auto/new album"].Candidates; len(c) != 1 || c[0].Unscored != "" {
@@ -547,7 +547,7 @@ func TestRefreshUnreadable(t *testing.T) {
 	searches := 0
 	a, matches := refresher(t, folders, counting(t, &searches))
 
-	if err := a.inbox.Refresh(context.Background(), time.Now().Add(2*time.Minute)); err != nil {
+	if err := a.inbox.Pass(context.Background(), time.Now().Add(2*time.Minute), inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	if found := stored(t, matches)["auto/bad"]; found.Problem == "" {
@@ -576,11 +576,11 @@ func TestRefreshRefused(t *testing.T) {
 	a, matches := refresher(t, folders, srv)
 	later := time.Now().Add(2 * time.Minute)
 
-	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+	if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	refused = false
-	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+	if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	if found := stored(t, matches)["auto/new album"]; len(found.Candidates) != 1 || found.Problem != "" {
@@ -609,11 +609,11 @@ func TestRefreshScoreRefused(t *testing.T) {
 	a, matches := refresher(t, folders, srv)
 	later := time.Now().Add(2 * time.Minute)
 
-	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+	if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	refused = false
-	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+	if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	if c := stored(t, matches)["auto/new album"].Candidates; len(c) != 1 || c[0].Unscored != "" {

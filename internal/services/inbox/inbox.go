@@ -36,6 +36,13 @@ type folderError struct{ err error }
 func (e *folderError) Error() string { return e.err.Error() }
 func (e *folderError) Unwrap() error { return e.err }
 
+// outsideError is a failure to get the release from outside (MusicBrainz
+// busy, the network gone): trying later may work.
+type outsideError struct{ err error }
+
+func (e *outsideError) Error() string { return e.err.Error() }
+func (e *outsideError) Unwrap() error { return e.err }
+
 // Service previews imports.
 type Service struct {
 	folders files.Folders
@@ -76,7 +83,7 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 
 	release, err := s.proposal(ctx, found, releaseID)
 	if err != nil {
-		return Preview{}, err
+		return Preview{}, &outsideError{err}
 	}
 	if len(release.Tracks) != len(found.Tracks) {
 		return Preview{}, fmt.Errorf("%w: folder %d, release %d", errCount, len(found.Tracks), len(release.Tracks))

@@ -11,8 +11,9 @@ import (
 // Result is an inbox folder with what its last search found.
 type Result struct {
 	model.Found
-	Percent int  // the best release's match, cut to whole percent: 94.6 is 94
-	Sure    bool // match.Sure: high enough to import without asking
+	Percent int               // the best release's match, cut to whole percent: 94.6 is 94
+	Sure    bool              // match.Sure: high enough to import without asking
+	Import  model.ChangeState // its import, once one was carried out or began; "" before
 }
 
 // Results lists what the background search found for the folders in auto
@@ -29,6 +30,9 @@ func (s *Service) Results() ([]Result, error) {
 		if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 			r.Percent = match.Percent(f.Candidates[0].Match)
 			r.Sure = match.Sure(f.Candidates[0].Match)
+		}
+		if _, r.Import, err = s.changes.Tried(f.Folder); err != nil {
+			return nil, err
 		}
 		out = append(out, r)
 	}

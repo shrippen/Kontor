@@ -33,6 +33,8 @@ var (
 	ErrTaken = errors.New("the library has this folder already")
 	// ErrState means the change is not in the state the action needs.
 	ErrState = errors.New("not possible in this state")
+	// ErrImported means another import took these inbox files already.
+	ErrImported = errors.New("this album was imported already")
 	// ErrLibrary means the folder is not the library these changes belong
 	// to, e.g. the empty mount point of a disk that is not there.
 	ErrLibrary = errors.New("this is not the library Kontor knows; is it mounted?")
@@ -83,6 +85,54 @@ func (s *Service) Preview(change model.Change) (model.Change, error) {
 
 // Get returns one change with its steps.
 func (s *Service) Get(id int64) (model.Change, error) { return s.changes.Get(id) }
+
+// once refuses an import of inbox files another import took already and
+// whose album is still in the library: an old preview must not bring the
+// album in a second time. Once the owner removed that album by hand, it
+// may come in again.
+func (s *Service) once(change model.Change) error {
+	if change.Kind != model.ChangeImport {
+		return nil
+	}
+	folders, err := s.changes.Imported(change)
+	if err != nil {
+		return err
+	}
+	for _, folder := range folders {
+		there, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
+		if err != nil {
+			return err
+		}
+		if there {
+			return fmt.Errorf("%w: %s", ErrImported, folder)
+		}
+	}
+	return nil
+}
+
+// Unwritable says whether err is about the library as a whole (not the
+// known one, not mounted, read-only), not about one album.
+func Unwritable(err error) bool {
+	return errors.Is(err, ErrLibrary) || errors.Is(err, ErrNewLibrary) ||
+		errors.Is(err, apply.ErrFolder) || errors.Is(err, apply.ErrReadOnly)
+}
+
+// Writable says whether a change may run now: the library is the known
+// one and no other writer holds it long.
+func (s *Service) Writable() error {
+	unlock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	unlock()
+	return nil
+}
+
+// Tried returns the latest import from an inbox folder that was carried
+// out or began to be, and its state, or 0.
+func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
+	return s.changes.Tried(folder)
+}
 
 // List returns the newest changes first.
 func (s *Service) List(limit int) ([]model.Change, error) { return s.changes.List(limit) }
@@ -335,6 +385,9 @@ func (s *Service) applyLocked(id int64) error {
 		return err
 	}
 	if err := s.check(change); err != nil {
+		return err
+	}
+	if err := s.once(change); err != nil {
 		return err
 	}
 

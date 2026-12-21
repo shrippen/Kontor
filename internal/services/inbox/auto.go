@@ -1,0 +1,106 @@
+package inbox
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"kontor/internal/match"
+	"kontor/internal/model"
+	"kontor/internal/services/change"
+)
+
+// autoLane is the inbox folder whose sure albums import themselves (E-01).
+const autoLane = "auto"
+
+// importSure imports each album in auto whose best release is sure, as
+// that release, once. It takes only a folder that holds what it held at
+// its search and has been quiet since (E-06). A folder imported before,
+// or whose import was undone, waits for the owner; so does one whose
+// import failed on the album: the reason is stored as its problem until
+// the folder changes. A failure to reach MusicBrainz is tried again on
+// the next pass. The folder stays in the inbox (LASTENHEFT O-7).
+func (s *Service) importSure(ctx context.Context, now time.Time, current map[string]model.Found) error {
+	found, err := s.matches.All()
+	if err != nil {
+		return err
+	}
+	for _, f := range ready(found, current, now) {
+		id, _, err := s.changes.Tried(f.Folder)
+		if err != nil {
+			return err
+		}
+		if id != 0 {
+			continue
+		}
+
+		// Before each album: the library not mounted is no album's
+		// fault, and a preview made then would be left behind.
+		if err := s.changes.Writable(); err != nil {
+			return err
+		}
+		if err := s.importOne(ctx, f); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ready returns the stored searches in auto that are sure, without a
+// problem, and still match the folder, which has been quiet.
+func ready(found, current map[string]model.Found, now time.Time) []model.Found {
+	var out []model.Found
+	for _, folder := range slices.Sorted(maps.Keys(found)) {
+		f := found[folder]
+		unit, ok := current[folder]
+		switch {
+		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", !isSure(f):
+		case !ok, !same(f, unit), now.Sub(unit.Changed) < quiet:
+		default:
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// isSure says whether the best release of a search is sure.
+func isSure(f model.Found) bool {
+	return len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" && match.Sure(f.Candidates[0].Match)
+}
+
+// importOne imports one album as its best release. What fails on the
+// album is stored as its problem; ctx ending and a library that cannot
+// be written stop the pass.
+func (s *Service) importOne(ctx context.Context, f model.Found) error {
+	release := f.Candidates[0].ReleaseID
+	err := s.importAs(ctx, f.Folder, release)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case change.Unwritable(err):
+		return err
+	case err == nil:
+		slog.Info("album imported", "folder", f.Folder, "release", release)
+		return nil
+	case errors.As(err, new(*outsideError)) && !lasting(err):
+		slog.Warn("import a sure album; trying again later", "folder", f.Folder, "err", err)
+		return nil
+	}
+
+	slog.Warn("import a sure album", "folder", f.Folder, "release", release, "err", err)
+	f.Problem = "import: " + err.Error()
+	return s.matches.Set(f)
+}
+
+// importAs plans the import of a folder as a release and carries it out.
+func (s *Service) importAs(ctx context.Context, folder, releaseID string) error {
+	p, err := s.Preview(ctx, folder, releaseID)
+	if err != nil {
+		return err
+	}
+	return s.changes.Apply(p.Change.ID)
+}

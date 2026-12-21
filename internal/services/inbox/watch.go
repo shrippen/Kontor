@@ -30,19 +30,29 @@ const (
 // bootleg never is (E-03), prepare later on a slower beat (E-04).
 var searched = []string{"auto", "preview"}
 
-// Refresh searches each album folder in auto and preview that is new or
+// Pass searches each album folder in auto and preview that is new or
 // written to since its last search, once it has been quiet, and stores
-// up to five releases; folders gone from the inbox are forgotten. now
-// is the time to measure quiet against.
-func (s *Service) Refresh(ctx context.Context, now time.Time) error {
+// up to five releases; folders gone from the inbox are forgotten. In
+// mode AlsoImport it then imports what is sure in auto. now is the time
+// to measure quiet against.
+func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
+	current, err := s.refresh(ctx, now)
+	if err != nil || mode != AlsoImport {
+		return err
+	}
+	return s.importSure(ctx, now, current)
+}
+
+// refresh does the search and returns what each folder holds now.
+func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.Found, error) {
 	albums, bare, err := scan.List(ctx, s.folders, model.RootInbox)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	current := units(albums, bare)
 	stored, err := s.matches.All()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	for _, folder := range slices.Sorted(maps.Keys(current)) {
@@ -51,7 +61,7 @@ func (s *Service) Refresh(ctx context.Context, now time.Time) error {
 			continue
 		}
 		if err := s.store(ctx, unit, now); err != nil {
-			return err
+			return nil, err
 		}
 	}
 
@@ -61,18 +71,30 @@ func (s *Service) Refresh(ctx context.Context, now time.Time) error {
 			gone = append(gone, folder)
 		}
 	}
-	return s.matches.Drop(gone)
+	return current, s.matches.Drop(gone)
 }
 
+// Mode says whether Watch also imports.
+type Mode int
+
+const (
+	// OnlySearch searches and imports nothing, as while the read-only
+	// switch is on: an import would fail and wait for the owner.
+	OnlySearch Mode = iota
+	// AlsoImport imports what is sure in auto after each search (E-01).
+	AlsoImport
+)
+
 // Watch searches new albums in auto and preview until ctx ends: at
-// start, settle after the last write, and every so often.
-func (s *Service) Watch(ctx context.Context) {
+// start, settle after the last write, and every so often; in mode
+// AlsoImport it then imports what is sure in auto.
+func (s *Service) Watch(ctx context.Context, mode Mode) {
 	changes, err := s.writes(ctx)
 	if err != nil {
 		slog.Warn("watch the inbox; looking every "+every.String()+" only", "err", err)
 	}
 	pace(ctx, changes, settle, every, func() {
-		if err := s.Refresh(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		if err := s.Pass(ctx, time.Now(), mode); err != nil && ctx.Err() == nil {
 			slog.Error("search the inbox", "err", err)
 		}
 	})

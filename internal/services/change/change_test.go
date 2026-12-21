@@ -729,3 +729,26 @@ func TestAlone(t *testing.T) {
 		t.Errorf("read-only: ran %v, %v", ran, err)
 	}
 }
+
+// The owner removed the first import by hand and imported the album again
+// elsewhere: an old preview of the first must not bring it in a third
+// time.
+func TestImportOnceAfterRemoval(t *testing.T) {
+	w := newWorld(t)
+	first := w.plannedAs(t, ".flac", "new", "A/[2018] One")
+	old := w.plannedAs(t, ".flac", "new", "A/[2018] One")
+	if err := w.good().Apply(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(w.folders[model.RootLibrary], "A")); err != nil {
+		t.Fatal(err)
+	}
+	second := w.plannedAs(t, ".flac", "new", "B/[2018] Two")
+	if err := w.good().Apply(second.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := w.good().Apply(old.ID); !errors.Is(err, change.ErrImported) {
+		t.Errorf("old preview: %v, want ErrImported", err)
+	}
+}

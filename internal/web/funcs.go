@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"kontor/internal/i18n"
+	"kontor/internal/model"
 )
 
 var funcs = template.FuncMap{
@@ -26,6 +27,20 @@ var funcs = template.FuncMap{
 	"decade":    decade,
 	"parts":     func(path string) []string { return strings.Split(path, "/") },
 	"percent":   percent,
+	"pill":      pill,
+}
+
+// pill is the Kante state of a change's pill (`.pill[data-state]`).
+func pill(state model.ChangeState) string {
+	switch state {
+	case model.StateApplied:
+		return "applied"
+	case model.StateUndone:
+		return "off"
+	case model.StateRunning, model.StateReverting:
+		return "run"
+	}
+	return "failed"
 }
 
 // decade names a board of the shelf: "1990", or "no year".
