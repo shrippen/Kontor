@@ -182,10 +182,12 @@ func (s *Service) want() error {
 		// A soundtrack beside its artist: the special rule was not
 		// followed, perhaps on purpose. Listed apart from real mistakes.
 		when, general, err := s.rules.Special(f.tags, path.Ext(f.name), among, f.folder)
-		if err != nil {
+		if err != nil && !errors.Is(err, paths.ErrTags) {
 			return err
 		}
-		if path.Dir(general) != f.folder {
+		// No name by the general rule, or another folder: a plain mistake.
+		// "ann/Fog" for "Ann/Fog" still escaped only the special rule.
+		if err != nil || !strings.EqualFold(path.Dir(general), f.folder) {
 			when = ""
 		}
 		wanted[f.folder] = model.Wanted{Path: dir, Rule: when}

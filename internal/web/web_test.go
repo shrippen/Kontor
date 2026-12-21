@@ -442,10 +442,14 @@ func TestUpkeepRule(t *testing.T) {
 	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.flac"), score)
 	testkit.Audio(t, filepath.Join(lib, "Odd/Fog/01.flac"), with(score, "ALBUM", "Sea"))
 	testkit.Audio(t, filepath.Join(lib, "Bo/Wrong/01.flac"), model.Tags{"ALBUM": {"Sky"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}})
+	// Capitals aside, Cy/dew is where the general rule wants it. Nameless
+	// has no name for the general rule; that must not stop the scan.
+	testkit.Audio(t, filepath.Join(lib, "Cy/dew/01.flac"), with(with(score, "ALBUMARTIST", "Cy"), "ALBUM", "Dew"))
+	testkit.Audio(t, filepath.Join(lib, "Nameless/Rain/01.flac"), with(with(score, "ALBUMARTIST", " "), "ALBUM", "Rain"))
 	r, err := paths.New(settings.Paths{Rules: []settings.PathRule{
 		{When: map[string]string{"albumtypes": "soundtrack"}, Path: "Soundtracks/$album/$title"},
 		{Path: "$albumartist/$album/$title"},
-	}})
+	}, Replace: []settings.Replacement{{Find: `\s+$`, Put: ""}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +460,7 @@ func TestUpkeepRule(t *testing.T) {
 
 	server := serve(t, d, service)
 	_, rule := get(t, server, "/wartung?art=rule", "de")
-	for _, want := range []string{"Sonderregel nicht befolgt", "<span>Soundtracks</span>", "<code>albumtypes: soundtrack</code>"} {
+	for _, want := range []string{"Sonderregel nicht befolgt", "<span>Soundtracks</span>", "<code>albumtypes: soundtrack</code>", "<span>dew</span>"} {
 		if !strings.Contains(rule, want) {
 			t.Errorf("rule: no %q", want)
 		}
