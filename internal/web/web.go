@@ -63,6 +63,7 @@ func Handler(lib *library.Service, signIn *auth.Service) http.Handler {
 	mux.HandleFunc("GET "+signInPath, s.signInPage)
 	mux.HandleFunc("POST "+signInPath, s.signIn)
 	mux.HandleFunc("POST /abmelden", s.signOut)
+	mux.HandleFunc("GET /stand", s.scanState)
 	return s.guard(mux)
 }
 
@@ -82,6 +83,7 @@ type view struct {
 	Page  string
 	Title string
 	Data  any
+	Scan  library.Progress
 }
 
 func (s *server) render(w http.ResponseWriter, r *http.Request, page, title string, data any) {
@@ -93,7 +95,7 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, page, title stri
 func (s *server) renderAs(w http.ResponseWriter, r *http.Request, status int, page, title string, data any) {
 	lang := i18n.Pick(r.Header.Get("Accept-Language"))
 	var out strings.Builder
-	err := s.pages[page].Execute(&out, view{Lang: lang, Page: page, Title: title, Data: data})
+	err := s.pages[page].Execute(&out, view{Lang: lang, Page: page, Title: title, Data: data, Scan: s.library.Progress()})
 	if err != nil {
 		s.fail(w, err)
 		return

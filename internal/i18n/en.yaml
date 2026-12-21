@@ -98,3 +98,9 @@ hint.noid: No MusicBrainz ID
 hint.noid.text: "Without an ID Kontor cannot check the tags. Proposal: match the album through the inbox."
 hint.nopath: Tags not enough for the path
 hint.nopath.text: "The path rules miss a tag, the album artist for one. Proposal: take the tags from MusicBrainz."
+scan.of: "Reading the library: %s of %s albums"
+scan.done: Read.
+scan.reload: Reload the page
+scan.failed: "Reading failed: %s"
+scan.looking: Looking for what is new in the library …
+scan.lost: The server no longer answers how far the scan is.

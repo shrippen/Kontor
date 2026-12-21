@@ -126,6 +126,32 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// The sign-in page links to no page that needs a sign-in.
+func TestSignInPageLinks(t *testing.T) {
+	server := site(t)
+	res, err := http.Get(server.URL + "/anmelden") // without the test's sign-in
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	if res.StatusCode != http.StatusOK || strings.Contains(string(body), `href="/bibliothek"`) || strings.Contains(string(body), `href="/"`) {
+		t.Errorf("/anmelden: %d, links to pages behind the sign-in", res.StatusCode)
+	}
+}
+
+// After the scan the pages show no progress, and /stand says how it ended.
+func TestScanState(t *testing.T) {
+	server := site(t)
+	if _, body := get(t, server, "/", "de"); strings.Contains(body, "data-scan") {
+		t.Error("progress shown while nothing runs")
+	}
+	code, body := get(t, server, "/stand", "de")
+	if code != http.StatusOK || !strings.Contains(body, `"running":false`) || !strings.Contains(body, `"total":2`) {
+		t.Errorf("/stand: %d %s", code, body)
+	}
+}
+
 func TestMissing(t *testing.T) {
 	server := site(t)
 	for path, want := range map[string]int{
@@ -226,6 +252,9 @@ func TestSignIn(t *testing.T) {
 	}
 	if got := try(http.MethodGet, "/", nil, token).StatusCode; got != http.StatusOK {
 		t.Errorf("signed in: %d", got)
+	}
+	if res := try(http.MethodGet, "/anmelden", nil, token); res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/" {
+		t.Errorf("sign-in page when signed in: %d to %q", res.StatusCode, res.Header.Get("Location"))
 	}
 	try(http.MethodPost, "/abmelden", nil, token)
 	if got := try(http.MethodGet, "/", nil, token).StatusCode; got != http.StatusSeeOther {

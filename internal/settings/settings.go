@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -16,6 +17,13 @@ import (
 
 // FileName is the settings file in the config folder.
 const FileName = "kontor.yaml"
+
+const (
+	defaultScanEvery = 6 * time.Hour
+	// shortestScanEvery keeps scans from running back to back: one over
+	// the network takes a minute even when nothing changed.
+	shortestScanEvery = 10 * time.Minute
+)
 
 // Settings is the content of kontor.yaml.
 type Settings struct {
@@ -26,8 +34,10 @@ type Settings struct {
 	// ReadOnly keeps every music file as it is. On until switched off.
 	ReadOnly bool   `yaml:"read_only"`
 	Listen   string `yaml:"listen"`
-	Paths    Paths  `yaml:"paths"`
-	Tags     Tags   `yaml:"tags"`
+	// ScanEvery is how often the server reads what changed in the library.
+	ScanEvery time.Duration `yaml:"scan_every"`
+	Paths     Paths         `yaml:"paths"`
+	Tags      Tags          `yaml:"tags"`
 }
 
 // Paths are the rules for folder and file names (package paths).
@@ -58,7 +68,7 @@ type Tags struct {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080"}
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery}
 	path := filepath.Join(configDir, FileName)
 
 	file, err := os.Open(path)
@@ -87,9 +97,12 @@ func (s Settings) Folders() map[model.Root]string {
 	}
 }
 
-// check refuses folders that lie in one another: a trash inside the library
-// would be scanned as music.
+// check refuses folders that lie in one another, as a trash inside the
+// library would be scanned as music, and scans back to back.
 func (s Settings) check() error {
+	if s.ScanEvery < shortestScanEvery {
+		return fmt.Errorf("scan_every: at least %v, got %v", shortestScanEvery, s.ScanEvery)
+	}
 	folders := s.Folders()
 	for root, path := range folders {
 		if !filepath.IsAbs(path) {

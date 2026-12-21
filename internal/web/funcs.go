@@ -25,6 +25,7 @@ var funcs = template.FuncMap{
 	"rest":      func(items []string) []string { return items[1:] },
 	"decade":    decade,
 	"parts":     func(path string) []string { return strings.Split(path, "/") },
+	"percent":   percent,
 }
 
 // decade names a board of the shelf: "1990", or "no year".

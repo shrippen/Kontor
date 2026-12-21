@@ -2,3 +2,13 @@
 
 {{define "art"}}<span class="cover-art"{{if .Color}} style="--c:{{css .Color}}"{{end}}>{{if .Color}}<img src="{{coverURL .Folder}}" alt="" loading="lazy" decoding="async">{{end}}</span>{{end}}
 
+{{/* scan shows a running scan under the nav, or why the last one failed. */}}
+{{define "scan"}}{{with .Scan}}{{if .Running}}
+<div class="scan-strip" data-scan aria-live="polite" data-of="{{t $.Lang "scan.of" "%r" "%t"}}" data-done="{{t $.Lang "scan.done"}}" data-failed="{{t $.Lang "scan.failed" "%s"}}" data-lost="{{t $.Lang "scan.lost"}}">
+  <div class="detail-progress"><div class="progress-bar{{if not .Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Read .Total}}%"></i></div>
+  <span><span data-scan-text>{{if .Total}}{{t $.Lang "scan.of" (num $.Lang .Read) (num $.Lang .Total)}}{{else}}{{t $.Lang "scan.looking"}}{{end}}</span> <a href="" data-scan-reload hidden>{{t $.Lang "scan.reload"}}</a></span></div>
+</div>
+<script src="/static/kontor.js" defer></script>
+{{else if .Err}}
+<div class="scan-strip"><div class="callout callout-warn">{{t $.Lang "scan.failed" .Err}}</div></div>
+{{end}}{{end}}{{end}}

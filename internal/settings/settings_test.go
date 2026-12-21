@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func load(t *testing.T, text string) (Settings, error) {
@@ -23,15 +24,24 @@ func TestLoad(t *testing.T) {
 	if !set.ReadOnly {
 		t.Error("writes without being asked to")
 	}
+	if set.ScanEvery != 6*time.Hour {
+		t.Errorf("scan_every %v", set.ScanEvery)
+	}
+
+	set, err = load(t, "inbox: /a/in\nlibrary: /a/lib/\ntrash: /a/library-trash\nscan_every: 30m\n")
+	if err != nil || set.ScanEvery != 30*time.Minute {
+		t.Errorf("scan_every 30m: %v %v", set.ScanEvery, err)
+	}
 }
 
 func TestLoadRefuses(t *testing.T) {
 	for name, text := range map[string]string{
-		"empty":         "",
-		"relative":      "inbox: in\nlibrary: /lib\ntrash: /trash\n",
-		"trash inside":  "inbox: /in\nlibrary: /lib\ntrash: /lib/trash\n",
-		"same folder":   "inbox: /lib\nlibrary: /lib\ntrash: /trash\n",
-		"unknown field": "inbox: /in\nlibrary: /lib\ntrash: /trash\nreadonly: false\n",
+		"empty":          "",
+		"relative":       "inbox: in\nlibrary: /lib\ntrash: /trash\n",
+		"trash inside":   "inbox: /in\nlibrary: /lib\ntrash: /lib/trash\n",
+		"same folder":    "inbox: /lib\nlibrary: /lib\ntrash: /trash\n",
+		"unknown field":  "inbox: /in\nlibrary: /lib\ntrash: /trash\nreadonly: false\n",
+		"scan too often": "inbox: /in\nlibrary: /lib\ntrash: /trash\nscan_every: 10s\n",
 	} {
 		if _, err := load(t, text); err == nil {
 			t.Errorf("%s: accepted", name)

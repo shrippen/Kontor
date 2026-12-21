@@ -38,10 +38,11 @@ const batch = 100
 
 // Service reads the library. It never changes a music file.
 type Service struct {
-	albums  *repos.Albums
-	marks   *repos.Mark
-	folders files.Folders
-	rules   *paths.Rules
+	albums   *repos.Albums
+	marks    *repos.Mark
+	folders  files.Folders
+	rules    *paths.Rules
+	progress progress
 }
 
 // New returns the service; rules say where an album belongs.
@@ -60,6 +61,24 @@ type Result struct {
 // could not be read then.
 // Stopped halfway, the next scan goes on from there.
 func (s *Service) Scan(ctx context.Context) (Result, error) {
+	return s.ScanWithin(ctx, func(scan func() error) error { return scan() })
+}
+
+// ScanWithin is Scan run inside within, which may refuse it, e.g. while it
+// cannot take a lock; the pages learn why from Progress all the same.
+func (s *Service) ScanWithin(ctx context.Context, within func(scan func() error) error) (Result, error) {
+	s.progress.start()
+	var result Result
+	err := within(func() error {
+		var err error
+		result, err = s.scan(ctx)
+		return err
+	})
+	s.progress.end(result, err)
+	return result, err
+}
+
+func (s *Service) scan(ctx context.Context) (Result, error) {
 	if err := s.identify(); err != nil {
 		return Result{}, err
 	}
@@ -93,6 +112,7 @@ func (s *Service) Scan(ctx context.Context) (Result, error) {
 		}
 	}
 	slices.Sort(changed)
+	s.progress.reading(0, len(changed))
 
 	result := Result{Albums: len(now), Read: len(changed), Gone: len(gone)}
 	if err := s.readAll(ctx, changed, now); err != nil {
@@ -261,6 +281,7 @@ func (s *Service) store(done <-chan model.Entry, total int) error {
 		stored += len(pending)
 		pending = pending[:0]
 		slog.Info("library read", "albums", stored, "of", total)
+		s.progress.reading(stored, total)
 		return err
 	}
 

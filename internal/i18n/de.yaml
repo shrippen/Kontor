@@ -98,3 +98,9 @@ hint.noid: Ohne MusicBrainz-ID
 hint.noid.text: "Ohne ID kann Kontor die Tags nicht prüfen. Vorschlag: das Album über den Eingang zuordnen."
 hint.nopath: Tags reichen nicht für den Pfad
 hint.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Albumkünstler. Vorschlag: die Tags aus MusicBrainz übernehmen."
+scan.of: "Liest die Bibliothek ein: %s von %s Alben"
+scan.done: Eingelesen.
+scan.reload: Seite neu laden
+scan.failed: "Einlesen gescheitert: %s"
+scan.looking: Sucht nach Neuem in der Bibliothek …
+scan.lost: Der Server antwortet nicht mehr auf die Frage nach dem Stand.
