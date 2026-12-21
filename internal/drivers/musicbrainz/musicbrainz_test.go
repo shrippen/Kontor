@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"reflect"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	"golang.org/x/time/rate"
 
+	"kontor/internal/model"
 	"kontor/internal/wrkit"
 )
 
@@ -178,5 +180,54 @@ func TestNoRetryForWrongAddress(t *testing.T) {
 	c.limiter = rate.NewLimiter(rate.Inf, 1)
 	if _, err := c.Release(context.Background(), id); err == nil {
 		t.Error("ftp answered")
+	}
+}
+
+// Search asks for album and artist as phrases, at most five releases, and
+// returns them in MusicBrainz' order with what tells them apart.
+func TestSearch(t *testing.T) {
+	data, err := os.ReadFile("testdata/search.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asked url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/release" {
+			t.Errorf("asked %s", r.URL.Path)
+		}
+		asked = r.URL.Query()
+		w.Write(data)
+	}))
+	t.Cleanup(srv.Close)
+	c := New(srv.URL+"/", "test")
+	c.limiter = rate.NewLimiter(rate.Inf, 1)
+
+	found, err := c.Search(context.Background(), model.Query{Artist: `Ann "the" Bo`, Album: "Fog & Sea", Tracks: 11})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := asked.Get("query"), `release:"Fog & Sea" AND artist:"Ann \"the\" Bo" AND tracks:11`; got != want {
+		t.Errorf("query %s, want %s", got, want)
+	}
+	if asked.Get("limit") != "5" || asked.Get("fmt") != "json" {
+		t.Errorf("asked %v", asked)
+	}
+
+	want := []model.Candidate{
+		{ReleaseID: "aaaaaaaa-0000-0000-0000-000000000001", Title: "Fog & Sea", Artist: "Ann & Bo", Year: 1994, Country: "DE",
+			Label: "Harbour Records", CatalogNumber: "FS-1", Format: "CD", Tracks: 11, Score: 100},
+		{ReleaseID: "aaaaaaaa-0000-0000-0000-000000000002", Title: "Fog & Sea", Artist: "Ann", Year: 2001,
+			Format: "Digital Media", Tracks: 13, Score: 87},
+	}
+	if !reflect.DeepEqual(found, want) {
+		t.Errorf("found %+v\nwant %+v", found, want)
+	}
+}
+
+// Without album or artist there is nothing to search.
+func TestSearchNeedsNames(t *testing.T) {
+	c := New("http://127.0.0.1:1/", "test")
+	if _, err := c.Search(context.Background(), model.Query{Album: "One"}); !errors.Is(err, ErrQuery) {
+		t.Errorf("got %v", err)
 	}
 }

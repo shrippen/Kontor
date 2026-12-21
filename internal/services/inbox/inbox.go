@@ -14,6 +14,7 @@ import (
 	"kontor/internal/paths"
 	"kontor/internal/plan"
 	"kontor/internal/services/change"
+	"kontor/internal/wrkit"
 )
 
 // errCount means folder and release differ in their number of tracks.
@@ -91,6 +92,27 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 	}
 	planned, err = s.changes.Preview(planned)
 	return Preview{Change: planned, Others: found.Others}, err
+}
+
+// Search finds the releases an inbox folder may be, by the album artist
+// (else the artist), the album and the number of its tracks. Nothing
+// changes.
+func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate, error) {
+	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	if err != nil {
+		return nil, err
+	}
+	if len(found.Tracks) == 0 {
+		return nil, fmt.Errorf("%w: %s", errEmpty, folder)
+	}
+
+	tags := found.Tracks[0].Tags
+	artist := wrkit.Get(tags, model.TagAlbumArtist)
+	if artist == "" {
+		artist = wrkit.Get(tags, model.TagArtist)
+	}
+	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
+	return s.mb.Search(ctx, query)
 }
 
 // proposal asks MusicBrainz, or lets the album propose its own tags.

@@ -88,6 +88,25 @@ type Release struct {
 	Tracks []ReleaseTrack
 }
 
+// Query is what a search for a release knows of an inbox folder.
+type Query struct {
+	Artist, Album string
+	Tracks        int // 0: unknown
+}
+
+// Candidate is a release a search found, with what tells it apart.
+type Candidate struct {
+	ReleaseID     string
+	Title, Artist string
+	Year          int
+	Country       string
+	Label         string
+	CatalogNumber string
+	Format        string // e.g. "CD" or "CD + DVD"
+	Tracks        int
+	Score         int // MusicBrainz' own, 0 to 100
+}
+
 // ReleaseTrack is the proposal for one track, in playing order.
 type ReleaseTrack struct {
 	Length time.Duration
