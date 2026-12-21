@@ -292,7 +292,8 @@ type Stray struct {
 
 // Plain counts an album's plain lyrics (.txt, which Navidrome shows):
 // Convert of them are the only lyrics of their track and become .lrc,
-// Spare lie beside a .lrc or belong to no track and can go (Y-06).
+// Spare lie beside a .lrc (or other lyrics Navidrome prefers) and can go
+// (Y-06).
 type Plain struct {
 	Convert int
 	Spare   int

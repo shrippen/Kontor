@@ -116,7 +116,7 @@ hint.bare.text: "Im Ordner liegen nur Reste wie Liedtexte oder Bilder, kein Albu
 hint.lyrics: Liedtexte am alten Ort
 hint.lyrics.text: "Liedtexte eines Albums liegen noch im Ordner, aus dem es verschoben wurde; Navidrome findet sie dort nicht. Zugeordnet nach CD und Titelnummer. Vorschlag: neben die Titel verschieben, mit Vorschau; wo schon ein Liedtext liegt, erst vergleichen."
 hint.plain: Liedtexte als .txt
-hint.plain.text: "Navidrome zeigt eine .txt neben einem Titel als dessen Liedtext, ohne Zeiten. Vorschlag: wo sie der einzige Liedtext ist, in eine .lrc umwandeln; neben einer .lrc, die Navidrome vorzieht, oder ohne Titel kann sie in den Papierkorb, nie vor der Umwandlung."
+hint.plain.text: "Navidrome zeigt eine .txt neben einem Titel als dessen Liedtext, ohne Zeiten. Vorschlag: wo sie der einzige Liedtext ist, in eine .lrc umwandeln; neben einer .lrc, die Navidrome vorzieht, kann sie in den Papierkorb, nie vor der Umwandlung. Eine .txt ohne Musik zeigt „Ordner ohne Musik“."
 hint.nopath: Tags reichen nicht für den Pfad
 hint.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Albumkünstler. Vorschlag: die Tags aus MusicBrainz übernehmen."
 scan.of: "Liest die Bibliothek ein: %s von %s Alben"

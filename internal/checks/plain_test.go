@@ -15,10 +15,12 @@ func TestPlains(t *testing.T) {
 		return out
 	}
 	albums := map[string][]model.File{
-		// Fog: 01 only .txt, 02 .txt and .lrc, 03 a .txt of no track,
-		// notes.txt is no lyric.
+		// Fog: 01 only .txt, 02 .txt and .lrc, 04 .txt and .elrc (which
+		// Navidrome prefers too). 03's .txt lost its track's name: maybe
+		// its only lyrics, so never spare. notes.txt is no lyric.
 		"Ann/Fog": files("01.01 - A.flac", "01.01 - A.txt", "01.02 - B.flac", "01.02 - B.txt", "01.02 - B.lrc",
-			"01.03 - Gone.txt", "notes.txt", "cover.jpg"),
+			"01.03 - Fog (Live).flac", "01.03 - Fog.txt", "01.04 - D.flac", "01.04 - D.elrc", "01.04 - D.txt",
+			"notes.txt", "cover.jpg"),
 		"Ann/Sea": files("01.01 - A.flac", "01.01 - A.lrc", "info.txt"),
 	}
 

@@ -10,11 +10,16 @@ import (
 // plainExt is the lyrics format Navidrome reads as plain text.
 const plainExt = ".txt"
 
+// hidingExts are the lyrics Navidrome reads before a .txt of the same name
+// (its default lyricspriority).
+var hidingExts = map[string]bool{".ttml": true, ".yaml": true, ".yml": true, ".elrc": true, ".lrc": true, ".srt": true}
+
 // Plains counts the plain lyrics of each album folder (Y-06). A .txt
-// counts when it has a track's name ("01.03 - Fog.flac" and
-// "01.03 - Fog.txt"), as Navidrome reads it, or a track's place
-// ("01.03 - ..."): other text files (notes) are left alone. A .lrc of the
-// same name hides it in Navidrome, so it is spare. Folders without plain lyrics are left
+// counts only with a track's name ("01.03 - Fog.flac" and
+// "01.03 - Fog.txt"), as Navidrome reads it; other text files (notes, a
+// .txt whose track was renamed) are left alone, as they may be the only
+// lyrics. A .lrc (or other lyrics Navidrome prefers) of the same name
+// hides it, so it is spare. Folders without plain lyrics are left
 // out.
 func Plains(albums map[string][]model.File) map[string]model.Plain {
 	out := map[string]model.Plain{}
@@ -27,12 +32,12 @@ func Plains(albums map[string][]model.File) map[string]model.Plain {
 }
 
 func plain(files []model.File) model.Plain {
-	tracks, lrc := map[string]bool{}, map[string]bool{}
+	tracks, hidden := map[string]bool{}, map[string]bool{}
 	for _, f := range files {
 		ext := strings.ToLower(filepath.Ext(f.Name))
 		switch {
-		case ext == lyricExt:
-			lrc[stem(f.Name)] = true
+		case hidingExts[ext]:
+			hidden[stem(f.Name)] = true
 		case !leftoverExts[ext]:
 			tracks[stem(f.Name)] = true // not a leftover kind: a track
 		}
@@ -41,15 +46,14 @@ func plain(files []model.File) model.Plain {
 	var p model.Plain
 	for _, f := range files {
 		name := stem(f.Name)
-		if !strings.EqualFold(filepath.Ext(f.Name), plainExt) {
+		if !strings.EqualFold(filepath.Ext(f.Name), plainExt) || !tracks[name] {
 			continue
 		}
-		switch {
-		case tracks[name] && !lrc[name]:
-			p.Convert++
-		case tracks[name] || place.MatchString(name):
+		if hidden[name] {
 			p.Spare++
+			continue
 		}
+		p.Convert++
 	}
 	return p
 }

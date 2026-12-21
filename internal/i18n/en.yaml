@@ -116,7 +116,7 @@ hint.bare.text: "The folder holds only leftovers such as lyrics or pictures, no 
 hint.lyrics: Lyrics left behind
 hint.lyrics.text: "Lyrics of an album still lie in the folder it was moved from; Navidrome does not find them there. Matched by disc and track number. Proposal: move them beside the tracks, with a preview; where one already lies, compare first."
 hint.plain: Lyrics as .txt
-hint.plain.text: "Navidrome shows a .txt beside a track as its lyrics, without times. Proposal: where it is the only lyrics, turn it into a .lrc; beside a .lrc, which Navidrome prefers, or without a track, it can go to the trash, never before the conversion."
+hint.plain.text: "Navidrome shows a .txt beside a track as its lyrics, without times. Proposal: where it is the only lyrics, turn it into a .lrc; beside a .lrc, which Navidrome prefers, it can go to the trash, never before the conversion. A .txt without music shows as a folder without music."
 hint.nopath: Tags not enough for the path
 hint.nopath.text: "The path rules miss a tag, the album artist for one. Proposal: take the tags from MusicBrainz."
 scan.of: "Reading the library: %s of %s albums"
