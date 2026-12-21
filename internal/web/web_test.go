@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -313,4 +314,55 @@ func rules(t *testing.T) *paths.Rules {
 		t.Fatal(err)
 	}
 	return r
+}
+
+// The copies of one release share their title: the list tells them apart
+// by folder and format.
+func TestUpkeepTwins(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	lib := folders[model.RootLibrary]
+	tags := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Harbour"}, "MUSICBRAINZ_ALBUMID": {"rel-1"}}
+	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.flac"), tags)
+	testkit.Audio(t, filepath.Join(lib, "Ann/Fog (MP3)/01.mp3"), tags)
+	testkit.Audio(t, filepath.Join(lib, "Zed/Fog/01.mp3"), tags)
+	big := model.Tags{"ALBUM": {"Big"}, "ALBUMARTIST": {"Cy"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-big"}}
+	testkit.Audio(t, filepath.Join(lib, "Cy/Big/CD1/01.flac"), with(big, "DISCNUMBER", "1"))
+	testkit.Audio(t, filepath.Join(lib, "Cy/Big/CD2/01.flac"), with(big, "DISCNUMBER", "2"))
+	half := model.Tags{"ALBUM": {"Half"}, "ALBUMARTIST": {"Cy"}, "MUSICBRAINZ_ALBUMID": {"rel-half"}}
+	testkit.Audio(t, filepath.Join(lib, "Cy/Half/CD1/01.flac"), with(half, "TITLE", "One"))
+	testkit.Audio(t, filepath.Join(lib, "Cy/Half/CD2/01.flac"), with(half, "TITLE", "Two"))
+	testkit.Audio(t, filepath.Join(lib, "Bo/Sea/01.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-2"}})
+	testkit.Audio(t, filepath.Join(lib, "Bo/Sea (2)/01.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-2"}})
+	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	if _, err := service.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := get(t, serve(t, d, service), "/wartung?art=twin", "de")
+	for _, want := range []string{"Doppelt", "<span>Fog (MP3)</span>", `data-label="Format">mpeg`, `data-label="Format">flac`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q", want)
+		}
+	}
+	if strings.Contains(body, "CD1") || strings.Contains(body, "Half") {
+		t.Error("disc folders of one release listed as copies")
+	}
+
+	// The copies of one release stand together: Zed/Fog follows Ann/Fog.
+	sea, zed := strings.Index(body, "<span>Sea</span>"), strings.Index(body, "<span>Zed</span>")
+	if sea < zed {
+		t.Error("Bo/Sea between the copies of Fog")
+	}
+}
+
+// with is tags with one more value.
+func with(tags model.Tags, name, value string) model.Tags {
+	out := maps.Clone(tags)
+	out[name] = []string{value}
+	return out
 }

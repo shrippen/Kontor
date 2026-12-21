@@ -47,6 +47,31 @@ func (r *Albums) Folders() ([]string, error) {
 	return r.folders("SELECT folder FROM albums")
 }
 
+// Contents returns what each album holds, one line per track ("1.02
+// Title"), for the albums whose release lies in another folder too.
+func (r *Albums) Contents() (map[string]string, error) {
+	rows, err := r.db.Query(`SELECT folder, group_concat(disc || '.' || track || ' ' || title, char(10)) FROM
+		(SELECT folder, disc, track, title FROM tracks WHERE folder IN
+			(SELECT folder FROM albums WHERE release_id IN
+				(SELECT release_id FROM albums WHERE release_id <> '' GROUP BY release_id HAVING count(*) > 1))
+		ORDER BY folder, disc, track, title)
+		GROUP BY folder`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]string{}
+	for rows.Next() {
+		var folder, content string
+		if err := rows.Scan(&folder, &content); err != nil {
+			return nil, err
+		}
+		out[folder] = content
+	}
+	return out, rows.Err()
+}
+
 // Broken returns the folders with files that could not be read.
 func (r *Albums) Broken() ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE problems > 0")
