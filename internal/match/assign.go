@@ -68,7 +68,7 @@ func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
 			return nil, fmt.Errorf("%w: %s %s", errOrder, files[f].Place, why)
 		}
 		if !settled(files[f], release, t, inOrder) {
-			return nil, fmt.Errorf("%w: %s neither its number nor title nor length settle it", errOrder, files[f].Place)
+			return nil, fmt.Errorf("%w: nothing settles %s: neither its number nor its title nor its length", errOrder, files[f].Place)
 		}
 	}
 	return order, nil
@@ -78,7 +78,9 @@ func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
 // can be trusted. With several CDs every file names its CD. On each CD
 // the numbers show where the gaps are (the highest is above the count of
 // files) or the CD is whole: files numbered 1..k of more titles may be
-// numbered anew.
+// numbered anew. It still guesses: files renumbered and then one lost
+// (1-4, 6-10 of 12), or CD 2 tagged as disc 1, are placed wrongly. Such
+// an album never imports itself; the owner sees each file in the preview.
 func numbersHold(files []model.Track, release []model.ReleaseTrack) bool {
 	have, want, high := map[int]int{}, map[int]int{}, map[int]int{}
 	for _, track := range release {
