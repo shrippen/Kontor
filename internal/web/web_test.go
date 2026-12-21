@@ -480,3 +480,40 @@ func TestUpkeepRule(t *testing.T) {
 		t.Error("folder: the soundtrack listed")
 	}
 }
+
+// Lyrics left in Soundtracks/Fog after the album moved to Ann/Fog are
+// proposed for Ann/Fog, one of them where a lyric already lies.
+func TestUpkeepLyrics(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	lib := folders[model.RootLibrary]
+	fog := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}}
+	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.01 - A.flac"), fog)
+	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.02 - B.flac"), with(fog, "TITLE", "B"))
+	testkit.Audio(t, filepath.Join(lib, "Soundtracks/Sky/01.01 X.flac"), model.Tags{"ALBUM": {"Sky"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"X"}})
+	for _, name := range []string{"Ann/Fog/01.01 - A.lrc", "Soundtracks/Fog/01.01  Ann - A.lrc", "Soundtracks/Fog/01.02  Ann - B.lrc", "Soundtracks/Fog/cover.jpg"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(lib, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(lib, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	if _, err := service.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	server := serve(t, d, service)
+	_, body := get(t, server, "/wartung?art=lyrics", "de")
+	for _, want := range []string{"Liedtexte am alten Ort", `href="/album/Ann/Fog"`, "<span>Soundtracks</span><i>/</i><span>Fog</span>",
+		`data-label="Liedtexte">2<`, `data-label="Schon vorhanden">1<`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q:\n%s", want, body)
+		}
+	}
+}

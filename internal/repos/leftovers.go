@@ -1,5 +1,7 @@
 package repos
 
+import "kontor/internal/model"
+
 // SetLeftovers replaces the folders without music and their file counts.
 func (r *Albums) SetLeftovers(rest map[string]int) error {
 	tx, err := r.db.Begin()
@@ -35,6 +37,46 @@ func (r *Albums) Leftovers() (map[string]int, error) {
 			return nil, err
 		}
 		out[folder] = n
+	}
+	return out, rows.Err()
+}
+
+// SetStrays replaces the lyrics left in folders without music.
+func (r *Albums) SetStrays(strays map[string]model.Stray) error {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec("DELETE FROM strays"); err != nil {
+		return err
+	}
+	for folder, s := range strays {
+		if _, err := tx.Exec("INSERT INTO strays (folder, album, lyrics, taken) VALUES (?, ?, ?, ?)",
+			folder, s.Album, s.Lyrics, s.Taken); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// Strays returns the lyrics left in folders without music, by folder.
+func (r *Albums) Strays() (map[string]model.Stray, error) {
+	rows, err := r.db.Query("SELECT folder, album, lyrics, taken FROM strays")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]model.Stray{}
+	for rows.Next() {
+		var folder string
+		var s model.Stray
+		if err := rows.Scan(&folder, &s.Album, &s.Lyrics, &s.Taken); err != nil {
+			return nil, err
+		}
+		out[folder] = s
 	}
 	return out, rows.Err()
 }

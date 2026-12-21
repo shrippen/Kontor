@@ -83,6 +83,9 @@ upkeep.want: Soll-Ordner
 upkeep.format: Format
 upkeep.tracks: Titel
 upkeep.files: Dateien
+upkeep.from: Alter Ordner
+upkeep.lyrics: Liedtexte
+upkeep.taken: Schon vorhanden
 hint.case: Ordner nur anders geschrieben
 hint.case.text: "Der Ordner weicht von den Pfadregeln nur in Groß- und Kleinschreibung ab. Vorschlag: umbenennen, so wie die Tags es schreiben."
 hint.folder: Ordner passt nicht zu den Regeln
@@ -108,6 +111,8 @@ hint.twin: Doppelt
 hint.twin.text: "Dasselbe MusicBrainz-Release liegt mit denselben Titeln in mehreren Ordnern. Vorschlag: prüfen, ob es Kopien sind, dann die bessere Fassung behalten."
 hint.bare: Ordner ohne Musik
 hint.bare.text: "Im Ordner liegen nur Reste wie Liedtexte oder Bilder, kein Album. Oft bleibt das nach einem Umzug zurück. Vorschlag: prüfen und in den Papierkorb."
+hint.lyrics: Liedtexte am alten Ort
+hint.lyrics.text: "Liedtexte eines Albums liegen noch im Ordner, aus dem es verschoben wurde; Navidrome findet sie dort nicht. Zugeordnet nach CD und Titelnummer. Vorschlag: neben die Titel verschieben, mit Vorschau; wo schon ein Liedtext liegt, erst vergleichen."
 hint.nopath: Tags reichen nicht für den Pfad
 hint.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Albumkünstler. Vorschlag: die Tags aus MusicBrainz übernehmen."
 scan.of: "Liest die Bibliothek ein: %s von %s Alben"
