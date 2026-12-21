@@ -81,7 +81,11 @@ func fromRelease(rel *musicbrainz.Release) (model.Release, error) {
 	return out, nil
 }
 
-// mediaTracks proposes the tags of one disc. Video discs are left out.
+// dataTrack is MusicBrainz' title for the data part of an enhanced CD.
+const dataTrack = "[data track]"
+
+// mediaTracks proposes the tags of one disc. Video discs are left out,
+// and so are a video and a data track on an audio disc, as in wrtag.
 func mediaTracks(rel *musicbrainz.Release, media *musicbrainz.Media) []model.ReleaseTrack {
 	if strings.Contains(media.Format, "DVD") || strings.Contains(media.Format, "Blu-ray") {
 		return nil
@@ -94,6 +98,9 @@ func mediaTracks(rel *musicbrainz.Release, media *musicbrainz.Media) []model.Rel
 
 	out := make([]model.ReleaseTrack, 0, len(tracks))
 	for i := range tracks {
+		if tracks[i].Recording.Video || tracks[i].Title == dataTrack {
+			continue
+		}
 		out = append(out, model.ReleaseTrack{
 			Length: time.Duration(tracks[i].Length) * time.Millisecond,
 			Tags:   trackTags(rel, media, &tracks[i]),
