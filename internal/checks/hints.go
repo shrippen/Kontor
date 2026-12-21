@@ -84,32 +84,59 @@ func Twins(cards []model.Card, contents map[string]string) []model.Hint {
 }
 
 // Clashes names every album whose release ID another folder carries with
-// other tracks: one of them is tagged as a release it is not, e.g. a
-// stray track next to the whole album.
+// another title at the same place (disc and number): one of them is
+// tagged as a release it is not. Halves on CD1 and CD2, a copy of
+// single tracks and a track without a number are none. contents holds
+// each folder's tracks, one "disc.number title" per line.
 func Clashes(cards []model.Card, contents map[string]string) []model.Hint {
-	albums := map[string][]model.Card{}    // release ID → its albums
-	tracks := map[string]map[string]bool{} // release ID → their contents
+	albums := map[string][]model.Card{} // release ID → its albums
 	var ids []string
 	for _, c := range cards {
-		content, ok := contents[c.Folder]
-		if c.ReleaseID == "" || !ok {
+		if _, ok := contents[c.Folder]; c.ReleaseID == "" || !ok {
 			continue
 		}
-		if tracks[c.ReleaseID] == nil {
+		if len(albums[c.ReleaseID]) == 0 {
 			ids = append(ids, c.ReleaseID)
-			tracks[c.ReleaseID] = map[string]bool{}
 		}
 		albums[c.ReleaseID] = append(albums[c.ReleaseID], c)
-		tracks[c.ReleaseID][content] = true
 	}
 
 	var out []model.Hint
 	for _, id := range ids {
-		if len(tracks[id]) < 2 {
-			continue
-		}
-		for _, c := range albums[id] {
+		for _, c := range clashing(albums[id], contents) {
 			out = append(out, model.Hint{Kind: model.HintClash, Card: c})
+		}
+	}
+	return out
+}
+
+// clashing returns the albums of one release that hold another title at
+// a place another of them holds too.
+func clashing(albums []model.Card, contents map[string]string) []model.Card {
+	titles := map[string]map[string]bool{} // place → titles there
+	places := make([]map[string]string, len(albums))
+	for i, c := range albums {
+		places[i] = map[string]string{}
+		for _, line := range strings.Split(contents[c.Folder], "\n") {
+			place, title, _ := strings.Cut(line, " ")
+			if strings.HasSuffix(place, ".0") {
+				continue // no track number: no place to compare
+			}
+			places[i][place] = title
+			if titles[place] == nil {
+				titles[place] = map[string]bool{}
+			}
+			titles[place][title] = true
+		}
+	}
+
+	var out []model.Card
+	for i, c := range albums {
+		for place := range places[i] {
+			if len(titles[place]) > 1 {
+				out = append(out, c)
+				break
+			}
 		}
 	}
 	return out

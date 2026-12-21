@@ -336,6 +336,10 @@ func TestUpkeepTwins(t *testing.T) {
 	half := model.Tags{"ALBUM": {"Half"}, "ALBUMARTIST": {"Cy"}, "MUSICBRAINZ_ALBUMID": {"rel-half"}}
 	testkit.Audio(t, filepath.Join(lib, "Cy/Half/CD1/01.flac"), with(half, "TITLE", "One"))
 	testkit.Audio(t, filepath.Join(lib, "Cy/Half/CD2/01.flac"), with(half, "TITLE", "Two"))
+	dot := model.Tags{"ALBUM": {"Dot"}, "ALBUMARTIST": {"Di"}, "MUSICBRAINZ_ALBUMID": {"rel-dot"}, "TRACKNUMBER": {"1"}}
+	testkit.Audio(t, filepath.Join(lib, "Di/Dot/01.flac"), with(dot, "TITLE", "Right"))
+	testkit.Audio(t, filepath.Join(lib, "Di/Dot/02.flac"), with(with(dot, "TITLE", "Next"), "TRACKNUMBER", "2"))
+	testkit.Audio(t, filepath.Join(lib, "Di/Dot (other)/01.flac"), with(dot, "TITLE", "Wrong"))
 	testkit.Audio(t, filepath.Join(lib, "Bo/Sea/01.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-2"}})
 	testkit.Audio(t, filepath.Join(lib, "Bo/Sea (2)/01.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-2"}})
 	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
@@ -354,13 +358,16 @@ func TestUpkeepTwins(t *testing.T) {
 		t.Error("disc folders of one release listed as copies")
 	}
 
-	// The halves carry one ID with other tracks: a clash, with the
-	// number of tracks to tell which is which.
+	// Halves on CD1 and CD2 are no clash; another title at the same
+	// place is, with the number of tracks to tell which is which.
 	_, clash := get(t, server, "/wartung?art=clash", "de")
-	for _, want := range []string{"Gleiche ID, andere Titel", "<span>CD1</span>", "<span>CD2</span>", `data-label="Titel">1`} {
+	for _, want := range []string{"Gleiche ID, andere Titel", "<span>Dot</span>", `data-label="Titel">2`} {
 		if !strings.Contains(clash, want) {
 			t.Errorf("clash: no %q", want)
 		}
+	}
+	if strings.Contains(clash, "CD1") {
+		t.Error("clash: halves listed")
 	}
 
 	// The copies of one release stand together: Zed/Fog follows Ann/Fog.

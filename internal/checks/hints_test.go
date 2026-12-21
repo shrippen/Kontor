@@ -85,8 +85,9 @@ func TestTwins(t *testing.T) {
 	}
 }
 
-// One release ID on folders with other tracks is a tag error: one of
-// them carries the ID of another release. Copies are no clash.
+// One release ID on folders with another title at the same place is a
+// tag error. Copies, halves on CD1 and CD2, and a copy of single tracks
+// are none.
 func TestClashes(t *testing.T) {
 	cards := []model.Card{
 		{Folder: "Ann/One", ReleaseID: "a"},
@@ -94,8 +95,15 @@ func TestClashes(t *testing.T) {
 		{Folder: "Cy/Big", ReleaseID: "c"},
 		{Folder: "Cy/Big (Expanded)", ReleaseID: "c"},
 		{Folder: "Cy/Rest", ReleaseID: "c"},
+		{Folder: "Di/Half/CD1", ReleaseID: "d"},
+		{Folder: "Di/Half/CD2", ReleaseID: "d"},
+		{Folder: "Ed/Whole", ReleaseID: "e"},
+		{Folder: "Ed/Stray", ReleaseID: "e"},
 	}
-	contents := map[string]string{"Ann/One": "1.1 A", "Ann/One (2)": "1.1 A", "Cy/Big": "1.1 A", "Cy/Big (Expanded)": "1.1 A\n1.2 B", "Cy/Rest": "2.1 C"}
+	contents := map[string]string{"Ann/One": "1.1 A", "Ann/One (2)": "1.1 A",
+		"Cy/Big": "1.1 A\n1.2 B", "Cy/Big (Expanded)": "1.1 A\n1.2 X", "Cy/Rest": "2.1 C",
+		"Di/Half/CD1": "1.1 A", "Di/Half/CD2": "2.1 B",
+		"Ed/Whole": "1.1 A\n1.2 B", "Ed/Stray": "1.2 B"}
 	var got []string
 	for _, h := range Clashes(cards, contents) {
 		if h.Kind != model.HintClash {
@@ -103,7 +111,7 @@ func TestClashes(t *testing.T) {
 		}
 		got = append(got, h.Card.Folder)
 	}
-	if want := []string{"Cy/Big", "Cy/Big (Expanded)", "Cy/Rest"}; !slices.Equal(got, want) {
+	if want := []string{"Cy/Big", "Cy/Big (Expanded)"}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
