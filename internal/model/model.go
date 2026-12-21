@@ -73,6 +73,7 @@ type File struct {
 	Name    string
 	Size    int64
 	Changed time.Time
+	Touched time.Time // the last write of any kind, also one that kept Changed (cp -p)
 }
 
 // Folder is what a scan found: the audio files and the rest.
@@ -108,6 +109,18 @@ type Candidate struct {
 	Score         int     // MusicBrainz' own, 0 to 100
 	Match         float64 // Kontor's, the folder's tags against the release, 0 to 100
 	Unscored      string  // why there is no Match, e.g. "release has no audio tracks"; "" when scored
+}
+
+// Found is what a search found for an inbox folder: up to five releases,
+// best first, or the Problem that stopped it.
+type Found struct {
+	Folder     string
+	Changed    time.Time // the last write to any of its files when it was searched
+	Files      int       // how many files it held then
+	Bytes      int64     // and their size
+	Searched   time.Time
+	Candidates []Candidate
+	Problem    string // e.g. "no audio files"; "" when searched
 }
 
 // ReleaseTrack is the proposal for one track, in playing order.

@@ -1,0 +1,67 @@
+package repos
+
+import (
+	"database/sql"
+	"encoding/json"
+	"time"
+
+	"kontor/internal/model"
+)
+
+// Matches holds what the last search found for each inbox folder.
+type Matches struct{ db *sql.DB }
+
+// NewMatches returns the store on d.
+func NewMatches(d *sql.DB) *Matches { return &Matches{db: d} }
+
+// Set stores, or replaces, what a search found for one folder.
+func (r *Matches) Set(f model.Found) error {
+	candidates, err := json.Marshal(f.Candidates)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec(`INSERT OR REPLACE INTO matches (folder, changed, files, bytes, searched, candidates, problem)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, f.Folder, f.Changed.UnixNano(), f.Files, f.Bytes, f.Searched.UnixNano(), candidates, f.Problem)
+	return err
+}
+
+// All returns what was found, by folder.
+func (r *Matches) All() (map[string]model.Found, error) {
+	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem FROM matches")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]model.Found{}
+	for rows.Next() {
+		var f model.Found
+		var changed, searched int64
+		var candidates string
+		if err := rows.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(candidates), &f.Candidates); err != nil {
+			return nil, err
+		}
+		f.Changed, f.Searched = time.Unix(0, changed), time.Unix(0, searched)
+		out[f.Folder] = f
+	}
+	return out, rows.Err()
+}
+
+// Drop forgets the folders that left the inbox.
+func (r *Matches) Drop(folders []string) error {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	for _, folder := range folders {
+		if _, err := tx.Exec("DELETE FROM matches WHERE folder = ?", folder); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}

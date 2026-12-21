@@ -31,7 +31,7 @@
 | E-03 | `bootleg`: einlagern mit vorhandenen Tags, ohne Suche, gekennzeichnet | M | 2 |
 | E-04 | `prepare`: Warteplatz, siehe unten | M | 3 |
 | E-05 | Schwelle für „sicher“ einstellbar, Standard 95 % | M | 2 |
-| E-06 | Neue Ordner selbst erkennen; erst anfassen, wenn 60 s nichts mehr geschrieben wurde | M | 2 |
+| E-06 | Neue Ordner selbst erkennen; erst anfassen, wenn 60 s nichts mehr geschrieben wurde (begonnen: der Server sieht alle 30 s in `auto` und `preview` nach, sucht ruhige neue oder geänderte Ordner und speichert die Treffer; Eigentümer 21.12.2026: nur diese beiden) | M | 2 |
 | E-07 | Bis zu fünf Treffer, Unterschiede je Titel sichtbar; andere ID oder URL eingeben (begonnen: `kontor search` sucht und bewertet bis zu fünf Treffer gegen die Tags, `kontor preview` nimmt ID oder Adresse; Seite fehlt) | M | 2 |
 | E-08 | Dateien und Titel nach Name, Länge und Nummer zuordnen, von Hand änderbar | M | 2 |
 | E-09 | Unvollständige Alben importieren können, Fehlendes merken | M | 2 |

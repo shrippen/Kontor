@@ -16,6 +16,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/plan"
+	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/wrkit"
 )
@@ -26,11 +27,20 @@ var errCount = errors.New("number of tracks differs")
 // errEmpty means the folder holds no audio file.
 var errEmpty = errors.New("no audio files")
 
+// folderError is a search that failed on the folder itself (no audio, a
+// file not readable), not on MusicBrainz: it fails again until the folder
+// changes.
+type folderError struct{ err error }
+
+func (e *folderError) Error() string { return e.err.Error() }
+func (e *folderError) Unwrap() error { return e.err }
+
 // Service previews imports.
 type Service struct {
 	folders files.Folders
 	mb      *musicbrainz.Client
 	changes *change.Service
+	matches *repos.Matches
 	rules   Rules
 }
 
@@ -41,8 +51,8 @@ type Rules struct {
 }
 
 // New returns the service.
-func New(folders files.Folders, mb *musicbrainz.Client, changes *change.Service, rules Rules) *Service {
-	return &Service{folders: folders, mb: mb, changes: changes, rules: rules}
+func New(folders files.Folders, mb *musicbrainz.Client, changes *change.Service, matches *repos.Matches, rules Rules) *Service {
+	return &Service{folders: folders, mb: mb, changes: changes, matches: matches, rules: rules}
 }
 
 // Preview is what an import would do.
@@ -103,10 +113,10 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate, error) {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
-		return nil, err
+		return nil, &folderError{err}
 	}
 	if len(found.Tracks) == 0 {
-		return nil, fmt.Errorf("%w: %s", errEmpty, folder)
+		return nil, &folderError{fmt.Errorf("%w: %s", errEmpty, folder)}
 	}
 
 	tags := found.Tracks[0].Tags
@@ -131,6 +141,9 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 		release, err := s.mb.Release(ctx, c.ReleaseID)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
+		}
+		if err != nil && !lasting(err) {
+			return nil, err // a score missing only for now would be kept
 		}
 		if err != nil {
 			slog.Warn("score release", "id", c.ReleaseID, "err", err)
@@ -157,4 +170,11 @@ func (s *Service) proposal(ctx context.Context, found model.Folder, releaseID st
 		return s.mb.Release(ctx, releaseID)
 	}
 	return model.Release{Tracks: make([]model.ReleaseTrack, len(found.Tracks))}, nil
+}
+
+// lasting says whether a release fails to load for good: MusicBrainz does
+// not know it (merged away) or it has no audio tracks. Any other failure
+// (busy, refused, gone) may be over at the next try.
+func lasting(err error) bool {
+	return errors.Is(err, musicbrainz.ErrNotFound) || errors.Is(err, wrkit.ErrNoTracks)
 }
