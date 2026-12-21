@@ -86,6 +86,7 @@ type Folder struct {
 type Release struct {
 	ID     string
 	Tracks []ReleaseTrack
+	Source []byte // the service's answer, for scoring; nil when none
 }
 
 // Query is what a search for a release knows of an inbox folder.
