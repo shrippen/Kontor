@@ -333,10 +333,10 @@ func TestUpkeepTwins(t *testing.T) {
 	big := model.Tags{"ALBUM": {"Big"}, "ALBUMARTIST": {"Cy"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-big"}}
 	testkit.Audio(t, filepath.Join(lib, "Cy/Big/CD1/01.flac"), with(big, "DISCNUMBER", "1"))
 	testkit.Audio(t, filepath.Join(lib, "Cy/Big/CD2/01.flac"), with(big, "DISCNUMBER", "2"))
-	half := model.Tags{"ALBUM": {"Half"}, "ALBUMARTIST": {"Cy"}, "MUSICBRAINZ_ALBUMID": {"rel-half"}}
+	half := model.Tags{"ALBUM": {"Half"}, "ALBUMARTIST": {"Cy"}, "MUSICBRAINZ_ALBUMID": {"rel-half"}, "TRACKNUMBER": {"1"}}
 	testkit.Audio(t, filepath.Join(lib, "Cy/Half/CD1/01.flac"), with(half, "TITLE", "One"))
 	testkit.Audio(t, filepath.Join(lib, "Cy/Half/CD2/01.flac"), with(half, "TITLE", "Two"))
-	dot := model.Tags{"ALBUM": {"Dot"}, "ALBUMARTIST": {"Di"}, "MUSICBRAINZ_ALBUMID": {"rel-dot"}, "TRACKNUMBER": {"1"}}
+	dot := model.Tags{"ALBUM": {"Dot"}, "ALBUMARTIST": {"Di"}, "MUSICBRAINZ_ALBUMID": {"rel-dot"}, "TRACKNUMBER": {"1"}, "DISCNUMBER": {"1"}}
 	testkit.Audio(t, filepath.Join(lib, "Di/Dot/01.flac"), with(dot, "TITLE", "Right"))
 	testkit.Audio(t, filepath.Join(lib, "Di/Dot/02.flac"), with(with(dot, "TITLE", "Next"), "TRACKNUMBER", "2"))
 	testkit.Audio(t, filepath.Join(lib, "Di/Dot (other)/01.flac"), with(dot, "TITLE", "Wrong"))

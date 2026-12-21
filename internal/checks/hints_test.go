@@ -99,11 +99,19 @@ func TestClashes(t *testing.T) {
 		{Folder: "Di/Half/CD2", ReleaseID: "d"},
 		{Folder: "Ed/Whole", ReleaseID: "e"},
 		{Folder: "Ed/Stray", ReleaseID: "e"},
+		{Folder: "Fy/CD1", ReleaseID: "f"},
+		{Folder: "Fy/CD2", ReleaseID: "f"},
+		{Folder: "Gu/One", ReleaseID: "g"},
+		{Folder: "Gu/One (2)", ReleaseID: "g"},
 	}
 	contents := map[string]string{"Ann/One": "1.1 A", "Ann/One (2)": "1.1 A",
 		"Cy/Big": "1.1 A\n1.2 B", "Cy/Big (Expanded)": "1.1 A\n1.2 X", "Cy/Rest": "2.1 C",
 		"Di/Half/CD1": "1.1 A", "Di/Half/CD2": "2.1 B",
-		"Ed/Whole": "1.1 A\n1.2 B", "Ed/Stray": "1.2 B"}
+		"Ed/Whole": "1.1 A\n1.2 B", "Ed/Stray": "1.2 B",
+		// Disc 0: the files name no disc, so places cannot be compared.
+		"Fy/CD1": "0.1 One", "Fy/CD2": "0.1 Two",
+		// Spaces and capitals are no other title.
+		"Gu/One": "1.1 Nessun dorma", "Gu/One (2)": "1.1  Nessun Dorma"}
 	var got []string
 	for _, h := range Clashes(cards, contents) {
 		if h.Kind != model.HintClash {

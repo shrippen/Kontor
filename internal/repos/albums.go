@@ -47,11 +47,13 @@ func (r *Albums) Folders() ([]string, error) {
 	return r.folders("SELECT folder FROM albums")
 }
 
-// Contents returns what each album holds, one line per track ("1.02
-// Title"), for the albums whose release lies in another folder too.
+// Contents returns what each album holds, one line per track ("1.2
+// Title"; disc 0 when the file names none), for the albums whose release
+// lies in another folder too.
 func (r *Albums) Contents() (map[string]string, error) {
 	rows, err := r.db.Query(`SELECT folder, group_concat(disc || '.' || track || ' ' || title, char(10)) FROM
-		(SELECT folder, disc, track, title FROM tracks WHERE folder IN
+		(SELECT folder, CASE WHEN json_extract(g.tags, '$.DISCNUMBER') IS NULL THEN 0 ELSE disc END AS disc, track, title
+		FROM tracks t LEFT JOIN track_tags g ON g.track_id = t.id WHERE folder IN
 			(SELECT folder FROM albums WHERE release_id IN
 				(SELECT release_id FROM albums WHERE release_id <> '' GROUP BY release_id HAVING count(*) > 1))
 		ORDER BY folder, disc, track, title)

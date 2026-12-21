@@ -86,8 +86,8 @@ func Twins(cards []model.Card, contents map[string]string) []model.Hint {
 // Clashes names every album whose release ID another folder carries with
 // another title at the same place (disc and number): one of them is
 // tagged as a release it is not. Halves on CD1 and CD2, a copy of
-// single tracks and a track without a number are none. contents holds
-// each folder's tracks, one "disc.number title" per line.
+// single tracks and a track without disc or number are none. contents
+// holds each folder's tracks, one "disc.number title" per line.
 func Clashes(cards []model.Card, contents map[string]string) []model.Hint {
 	albums := map[string][]model.Card{} // release ID → its albums
 	var ids []string
@@ -119,9 +119,10 @@ func clashing(albums []model.Card, contents map[string]string) []model.Card {
 		places[i] = map[string]string{}
 		for _, line := range strings.Split(contents[c.Folder], "\n") {
 			place, title, _ := strings.Cut(line, " ")
-			if strings.HasSuffix(place, ".0") {
-				continue // no track number: no place to compare
+			if strings.HasPrefix(place, "0.") || strings.HasSuffix(place, ".0") {
+				continue // no disc or track number: no place to compare
 			}
+			title = strings.ToLower(strings.TrimSpace(title)) // "Nessun Dorma" is "nessun dorma"
 			places[i][place] = title
 			if titles[place] == nil {
 				titles[place] = map[string]bool{}
