@@ -240,6 +240,7 @@ func (s *Service) Hints() ([]model.Hint, error) {
 		return nil, err
 	}
 	out = append(out, checks.Twins(cards, contents)...)
+	out = append(out, checks.Clashes(cards, contents)...)
 
 	rest, err := s.albums.Leftovers()
 	if err != nil {
