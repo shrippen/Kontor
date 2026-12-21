@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
@@ -53,9 +54,20 @@ type Service struct {
 	changes *change.Service
 	matches *repos.Matches
 	rules   Rules
-	asks    chan ask    // owner's requests to store an album, served by Watch
-	writing atomic.Bool // Watch serves asks: it runs in mode AlsoImport
-	storing sync.Mutex  // one import at a time, whoever asks
+	asks    chan ask         // owner's requests to store an album, served by Watch
+	writing atomic.Bool      // Watch serves asks: it runs in mode AlsoImport
+	storing sync.Mutex       // one import at a time, whoever asks
+	clock   func() time.Time // for tests; nil is time.Now
+}
+
+// SetClock replaces the time that asks measure quiet against; for tests.
+func (s *Service) SetClock(now func() time.Time) { s.clock = now }
+
+func (s *Service) now() time.Time {
+	if s.clock == nil {
+		return time.Now()
+	}
+	return s.clock()
 }
 
 // Rules are the owner's, from the settings.

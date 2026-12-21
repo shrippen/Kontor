@@ -149,6 +149,7 @@ func autoApp(t *testing.T, albums ...string) (*app, files.Folders, *repos.Matche
 	}
 	matches := repos.NewMatches(a.db)
 	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, matches, rules)
+	a.inbox.SetClock(func() time.Time { return time.Now().Add(2 * time.Minute) })
 	return a, folders, matches
 }
 
@@ -522,7 +523,36 @@ func TestAskTwice(t *testing.T) {
 	if n := carried(t, a); n != 2 {
 		t.Errorf("%d imports, want 2 (the album once, the bootleg)", n)
 	}
-	if len(list) > 3 {
-		t.Errorf("%d changes stored, want at most 3: the second ask of an album plans nothing", len(list))
+	if len(list) != 2 {
+		t.Errorf("%d changes stored, want 2: the second ask of an album plans nothing", len(list))
+	}
+	// A second try, refused by the change service, would leave its reason.
+	if p := stored(t, matches)["preview/new album"].Problem; p != "" {
+		t.Errorf("the album has the problem %q: the second ask was tried", p)
+	}
+}
+
+// An ask for a folder written to since its search stores nothing (E-06);
+// the ask after it, another album, tells that the first was served.
+func TestAskStale(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/new album", "bootleg/live")
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"preview/new album": 80})
+	watching(t, a)
+
+	extra := filepath.Join(folders[model.RootInbox], "preview/new album/booklet.pdf")
+	if err := os.WriteFile(extra, []byte("pdf"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.inbox.Ask("preview/new album", "11111111-2222-3333-4444-555555555555"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.inbox.Ask("bootleg/live", ""); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the last ask", func() bool { return done(t, a) >= 1 })
+
+	if id, _, err := a.changes.Tried("preview/new album"); err != nil || id != 0 {
+		t.Errorf("folder written to since its search: import %d tried (%v), want none", id, err)
 	}
 }

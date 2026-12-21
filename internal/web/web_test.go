@@ -33,6 +33,9 @@ import (
 )
 
 // site serves a catalogue of two albums, one with a cover and lyrics.
+// writesWait is how long a test waits for Watch to take asks.
+const writesWait = 5 * time.Second
+
 func site(t *testing.T) *httptest.Server {
 	t.Helper()
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
@@ -676,8 +679,10 @@ func TestInboxStoreForm(t *testing.T) {
 	done := make(chan struct{})
 	go func() { in.Watch(ctx, inbox.AlsoImport); close(done) }()
 	t.Cleanup(func() { cancel(); <-done })
-	for !in.Writes() {
-		time.Sleep(time.Millisecond)
+	for deadline := time.Now().Add(writesWait); !in.Writes(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for Watch to take asks")
+		}
 	}
 
 	_, body = get(t, server, "/eingang", "de")
@@ -703,12 +708,16 @@ func TestInboxStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
-	if err := repos.NewMatches(d).Set(model.Found{Folder: "bootleg/Live"}); err != nil {
-		t.Fatal(err)
-	}
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "bootleg/Live", ".flac", 2)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders)
+
+	// The search stores what the folder holds; the clock says it is quiet.
+	later := time.Now().Add(2 * time.Minute)
+	in.SetClock(func() time.Time { return later })
+	if err := in.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
+		t.Fatal(err)
+	}
 	form := url.Values{"folder": {"bootleg/Live"}}
 
 	if got := post(t, server, "/eingang/einlagern", form, "same-origin"); got != http.StatusConflict {
@@ -719,8 +728,10 @@ func TestInboxStore(t *testing.T) {
 	done := make(chan struct{})
 	go func() { in.Watch(ctx, inbox.AlsoImport); close(done) }()
 	t.Cleanup(func() { cancel(); <-done })
-	for !in.Writes() {
-		time.Sleep(time.Millisecond)
+	for deadline := time.Now().Add(writesWait); !in.Writes(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for Watch to take asks")
+		}
 	}
 
 	if got := post(t, server, "/eingang/einlagern", form, "cross-site"); got != http.StatusForbidden {

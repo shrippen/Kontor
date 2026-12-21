@@ -80,14 +80,32 @@ func (s *Service) serve(ctx context.Context) {
 	}
 }
 
-// take imports one asked album, if its search is still stored.
+// take imports one asked album, if its search is still stored and the
+// folder still holds what it held then and has been quiet (E-06); else
+// the ask is dropped and the page shows the form again.
 func (s *Service) take(ctx context.Context, a ask) {
-	found, err := s.matches.All()
-	f, ok := found[a.folder]
-	if err == nil && ok {
-		err = s.importOnce(ctx, f, a.release)
-	}
+	err := s.takeAsked(ctx, a)
 	if err != nil && ctx.Err() == nil {
 		slog.Error("store an album", "folder", a.folder, "err", err)
 	}
+}
+
+func (s *Service) takeAsked(ctx context.Context, a ask) error {
+	s.storing.Lock()
+	defer s.storing.Unlock()
+
+	found, err := s.matches.All()
+	f, ok := found[a.folder]
+	if err != nil || !ok {
+		return err
+	}
+	current, err := s.holding(ctx)
+	if err != nil {
+		return err
+	}
+	if !settled(f, current, s.now()) {
+		slog.Warn("ask dropped: folder changed or not quiet", "folder", a.folder)
+		return nil
+	}
+	return s.importLocked(ctx, f, a.release)
 }

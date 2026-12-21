@@ -47,7 +47,11 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 func (s *Service) importOnce(ctx context.Context, f model.Found, release string) error {
 	s.storing.Lock()
 	defer s.storing.Unlock()
+	return s.importLocked(ctx, f, release)
+}
 
+// importLocked is importOnce with storing held.
+func (s *Service) importLocked(ctx context.Context, f model.Found, release string) error {
 	id, _, err := s.changes.Tried(f.Folder)
 	if err != nil {
 		return err
@@ -70,15 +74,21 @@ func ready(found, current map[string]model.Found, now time.Time, sure int) []mod
 	var out []model.Found
 	for _, folder := range slices.Sorted(maps.Keys(found)) {
 		f := found[folder]
-		unit, ok := current[folder]
 		switch {
 		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", !isSure(f, sure):
-		case !ok, !same(f, unit), now.Sub(unit.Changed) < quiet:
+		case !settled(f, current, now):
 		default:
 			out = append(out, f)
 		}
 	}
 	return out
+}
+
+// settled says whether a folder still holds what its search saw and has
+// been quiet (E-06).
+func settled(f model.Found, current map[string]model.Found, now time.Time) bool {
+	unit, ok := current[f.Folder]
+	return ok && same(f, unit) && now.Sub(unit.Changed) >= quiet
 }
 
 // isSure says whether the best release of a search is sure.
