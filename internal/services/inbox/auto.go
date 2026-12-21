@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"kontor/internal/files/scan"
 	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
@@ -42,7 +41,7 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 		if err != nil {
 			return err
 		}
-		if planned.ID != 0 || !s.whole(f) {
+		if planned.ID != 0 {
 			continue
 		}
 		if err := s.importOnce(ctx, f, f.Candidates[0].ReleaseID); err != nil {
@@ -50,15 +49,6 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 		}
 	}
 	return nil
-}
-
-// whole says whether the best release has as many tracks as the folder
-// has music files. A search stored before Missing existed reads as
-// Missing 0; its release and the folder tell whether it lacks tracks
-// (E-09). What cannot be read waits.
-func (s *Service) whole(f model.Found) bool {
-	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: f.Folder})
-	return err == nil && len(found.Tracks) == f.Candidates[0].Tracks
 }
 
 // importOnce imports a folder as a release unless an import of it was

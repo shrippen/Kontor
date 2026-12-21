@@ -29,6 +29,10 @@ import (
 // errCount means the folder has more tracks than the release.
 var errCount = errors.New("number of tracks differs")
 
+// errLacking means the folder lacks tracks of the release; only the
+// owner may import such an album (E-09).
+var errLacking = errors.New("tracks lack")
+
 // errEmpty means the folder holds no audio file.
 var errEmpty = errors.New("no audio files")
 
@@ -97,9 +101,8 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 	if err != nil {
 		return Preview{}, &outsideError{err}
 	}
-	// A release with more tracks is an album that lacks some (E-09).
-	if len(release.Tracks) < len(found.Tracks) {
-		return Preview{}, fmt.Errorf("%w: folder %d, release %d", errCount, len(found.Tracks), len(release.Tracks))
+	if err := checkCount(len(found.Tracks), len(release.Tracks), origin); err != nil {
+		return Preview{}, err
 	}
 
 	// Without a release each file keeps its own tags: nothing to assign.
@@ -145,6 +148,20 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 	}
 	planned, err = s.changes.Preview(planned, origin)
 	return Preview{Change: planned, Others: left}, err
+}
+
+// checkCount refuses a folder with more tracks than the release (a file
+// without a place) and, for the automatic import, one with fewer: it takes
+// whole albums only, and the folder may have lost a file since the search
+// that called it sure (E-09).
+func checkCount(files, tracks int, origin model.ChangeOrigin) error {
+	if tracks < files {
+		return fmt.Errorf("%w: folder %d, release %d", errCount, files, tracks)
+	}
+	if origin == model.OriginAuto && tracks != files {
+		return fmt.Errorf("%w: %d of %d", errLacking, tracks-files, tracks)
+	}
+	return nil
 }
 
 // sidesOf reads the files of an inbox folder that come along.

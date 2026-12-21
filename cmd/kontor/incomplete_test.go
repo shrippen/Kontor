@@ -127,7 +127,8 @@ func TestImportLacking(t *testing.T) {
 }
 
 // A search stored before Missing existed reads as Missing 0. The album
-// still lacks a track: 3 titles for 2 files. It must not import itself.
+// still lacks a track: 3 titles for 2 files. It must not import itself;
+// the import refuses it and the folder shows why.
 func TestImportOldSearchWaits(t *testing.T) {
 	a, folders, matches := autoApp(t, "auto/new album")
 	withFading(t, a, folders, lackingServer(t), 1000)
@@ -144,6 +145,60 @@ func TestImportOldSearchWaits(t *testing.T) {
 	}
 	if n := carried(t, a); n != 0 {
 		t.Errorf("%d imports of 2 files for 3 titles, want 0", n)
+	}
+	if p := stored(t, matches)["auto/new album"].Problem; !strings.Contains(p, "lack") {
+		t.Errorf("problem %q, want one that says tracks lack", p)
+	}
+}
+
+// A release of a CD and a DVD counts its CD only: 2 files of 2 audio
+// tracks are whole, and a sure match imports itself and shows as sure.
+func TestImportWithDVD(t *testing.T) {
+	a, _, matches := autoApp(t, "auto/new album")
+	later := searchAll(t, a)
+
+	f := stored(t, matches)["auto/new album"]
+	if len(f.Candidates) == 0 || f.Candidates[0].Missing != 0 {
+		t.Fatalf("stored %+v, want Missing 0", f.Candidates)
+	}
+	f.Candidates[0].Match = 100
+	if err := matches.Set(f); err != nil {
+		t.Fatal(err)
+	}
+	results, err := a.inbox.Results()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 1 || !results[0].Sure {
+		t.Errorf("results %+v, want one sure", results)
+	}
+
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	if n := carried(t, a); n != 1 {
+		t.Errorf("%d imports, want 1", n)
+	}
+}
+
+// A folder that lost a file since its search is not imported by the
+// automatic import, but the owner may import what is left.
+func TestPreviewAutoChecksCount(t *testing.T) {
+	a, folders, _ := autoApp(t, "auto/new album")
+	if err := os.Remove(filepath.Join(folders[model.RootInbox], "auto/new album/track 2.flac")); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Audio(t, filepath.Join(folders[model.RootInbox], "auto/new album/track 1.flac"), model.Tags{
+		model.TagAlbum: {"old album"}, model.TagArtist: {"Old Artist"}, model.TagTitle: {"Harbour"}, model.TagTrack: {"1"},
+	})
+	withFading(t, a, folders, lackingServer(t), 1000)
+
+	_, err := a.inbox.Preview(context.Background(), "auto/new album", lackingRelease, model.OriginAuto)
+	if err == nil || !strings.Contains(err.Error(), "lack") {
+		t.Errorf("auto: %v, want an error that says tracks lack", err)
+	}
+	if _, err := a.inbox.Preview(context.Background(), "auto/new album", lackingRelease, model.OriginOwner); err != nil {
+		t.Errorf("owner: %v", err)
 	}
 }
 

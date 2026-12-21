@@ -139,3 +139,49 @@ func TestOpenOldSteps(t *testing.T) {
 		t.Errorf("content column: %v", err)
 	}
 }
+
+// A database at 0012 loses its stored searches: those made before Missing
+// existed would read as complete, so each folder is searched again.
+func TestOpenOldMatches(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	before := slices.Index(names, "migrations/0013_research.sql")
+	if before < 0 {
+		t.Fatal("no migration 0013_research.sql")
+	}
+	for _, name := range names[:before] {
+		script, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(string(script)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+	for _, s := range []string{fmt.Sprintf("PRAGMA user_version = %d", before),
+		"INSERT INTO matches (folder, changed, files, bytes, searched, candidates, problem) VALUES ('auto/A', 1, 2, 3, 4, '[{\"Tracks\":3}]', '')"} {
+		if _, err := old.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	var n int
+	if err := d.QueryRow("SELECT count(*) FROM matches").Scan(&n); err != nil || n != 0 {
+		t.Errorf("%d stored searches %v, want none", n, err)
+	}
+}

@@ -239,10 +239,13 @@ func TestAssignLackingNumbers(t *testing.T) {
 		release []model.ReleaseTrack
 		want    string
 	}{
-		"CD 2 only, same lengths":   {cd2(100, 200, 300), twoCDs, "error"},
-		"CD 2 only, no lengths":     {cd2(100, 200, 300), noLengths, "error"},
-		"CD 2 only, titles":         {named, twoCDs, "[-1 -1 -1 0 1 2]"},
-		"10 of 12, gap, no lengths": {gapped(10), noLengths12(), "error"},
+		"CD 2 only, same lengths":           {cd2(100, 200, 300), twoCDs, "error"},
+		"CD 2 only, no lengths":             {cd2(100, 200, 300), noLengths, "error"},
+		"CD 2 only, titles":                 {named, twoCDs, "[-1 -1 -1 0 1 2]"},
+		"10 of 12, gap, disc 1, no lengths": {onDisc(gapped(10), "1"), noLengths12(), "error"},
+		"gap shown by the numbers":          {[]model.Track{track("x1", "", "1", 0), track("x3", "", "3", 0)}, release([]string{"Harbour", "Open Sea", "Fog"}, 0, 0, 0), "[0 -1 1]"},
+		"CD 2 with disc, whole":             {onDisc(cd2(100, 200, 300), "2"), twoCDs, "[-1 -1 -1 0 1 2]"},
+		"10 of 12, gap, no lengths":         {gapped(10), noLengths12(), "error"},
 	} {
 		order, err := Assign(c.files, c.release)
 		got := fmt.Sprint(order)
@@ -256,6 +259,14 @@ func TestAssignLackingNumbers(t *testing.T) {
 			t.Errorf("%s: %s, want %s", name, got, c.want)
 		}
 	}
+}
+
+// onDisc names the CD of every file.
+func onDisc(files []model.Track, disc string) []model.Track {
+	for _, file := range files {
+		file.Tags["DISCNUMBER"] = []string{disc}
+	}
+	return files
 }
 
 func twelveRelease() []model.ReleaseTrack {

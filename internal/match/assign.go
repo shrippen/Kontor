@@ -35,7 +35,7 @@ const NoFile = -1
 // Fewer files than tracks is an album that lacks some (E-09): each file
 // still gets its own track, the others are NoFile. Then a number settles
 // nothing alone (the folder may be one CD of two, or lack a track in the
-// middle), unless the file names its CD and the release has one.
+// middle), unless the numbers show the gaps (numbersHold).
 // More files than tracks is refused.
 // Tracks without tags (the album keeps its own) keep the order given.
 func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
@@ -68,22 +68,32 @@ func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
 			return nil, fmt.Errorf("%w: %s %s", errOrder, files[f].Place, why)
 		}
 		if !settled(files[f], release, t, inOrder) {
-			return nil, fmt.Errorf("%w: %s has no track number, and neither title nor length settle it", errOrder, files[f].Place)
+			return nil, fmt.Errorf("%w: %s neither its number nor title nor length settle it", errOrder, files[f].Place)
 		}
 	}
 	return order, nil
 }
 
 // numbersHold tells whether the track numbers of files that lack tracks
-// can be trusted: every file names its CD and the release has just one.
+// can be trusted. With several CDs every file names its CD. On each CD
+// the numbers show where the gaps are (the highest is above the count of
+// files) or the CD is whole: files numbered 1..k of more titles may be
+// numbered anew.
 func numbersHold(files []model.Track, release []model.ReleaseTrack) bool {
+	have, want, high := map[int]int{}, map[int]int{}, map[int]int{}
 	for _, track := range release {
-		if wrkit.Number(track.Tags, model.TagDisc) > 1 {
-			return false
-		}
+		want[wrkit.Number(track.Tags, model.TagDisc)]++
 	}
 	for _, file := range files {
-		if wrkit.Get(file.Tags, model.TagDisc) == "" {
+		disc := wrkit.Number(file.Tags, model.TagDisc)
+		if len(want) > 1 && wrkit.Get(file.Tags, model.TagDisc) == "" {
+			return false
+		}
+		have[disc]++
+		high[disc] = max(high[disc], wrkit.Number(file.Tags, model.TagTrack))
+	}
+	for disc, n := range have {
+		if n != want[disc] && high[disc] <= n {
 			return false
 		}
 	}
