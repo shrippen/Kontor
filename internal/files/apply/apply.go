@@ -4,6 +4,7 @@
 //
 //	copy  From ─► .kontor-name ─► tags ─► read tags and sound back ─► rename to To
 //	move  rename, never over an existing file
+//	write content ─► .kontor-name ─► rename to To
 package apply
 
 import (
@@ -141,6 +142,9 @@ func (w *Writer) SetMark(mark string) error {
 
 // Status compares the files of a step with what it expects.
 func (w *Writer) Status(step model.Step) (Status, error) {
+	if step.Kind == model.StepWrite {
+		return w.written(step)
+	}
 	from, to, err := w.ends(step)
 	if err != nil {
 		return "", err
@@ -165,6 +169,23 @@ func (w *Writer) Status(step model.Step) (Status, error) {
 		return Lost, nil
 	}
 	return choose(Before, Lost)(hasSum(from, step.FromSum))
+}
+
+// written is Status of a write step: it has no source, FromSum is the hash
+// of the content.
+func (w *Writer) written(step model.Step) (Status, error) {
+	to, err := w.folders.Abs(step.To)
+	if err != nil {
+		return "", err
+	}
+	there, err := files.Exists(to)
+	if err != nil {
+		return "", err
+	}
+	if !there {
+		return Before, nil
+	}
+	return choose(After, Foreign)(hasSum(to, step.FromSum))
 }
 
 func choose(yes, no Status) func(bool, error) (Status, error) {
@@ -217,6 +238,8 @@ func (w *Writer) Do(step model.Step) error {
 		err = copyTagged(from, to, step.After)
 	case model.StepMove:
 		err = w.move(step.From.Root, from, to)
+	case model.StepWrite:
+		err = writeNew(to, step.Content)
 	default:
 		err = fmt.Errorf("unknown step %q", step.Kind)
 	}
@@ -333,6 +356,21 @@ func prepare(from, half string, tags model.Tags) error {
 		return errSound
 	}
 	return nil
+}
+
+// writeNew writes the content to a temporary file and renames it to to.
+func writeNew(to, content string) error {
+	if err := os.MkdirAll(filepath.Dir(to), dirMode); err != nil {
+		return err
+	}
+	half := temp(to)
+	if err := os.WriteFile(half, []byte(content), fileMode); err != nil {
+		return err
+	}
+	if err := syncFile(half); err != nil {
+		return err
+	}
+	return rename(half, to)
 }
 
 func copyFile(from, to string) error {

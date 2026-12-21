@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"time"
+)
 
 // ChangeKind says what asked for a change.
 type ChangeKind string
@@ -53,12 +57,14 @@ type Change struct {
 type StepKind string
 
 const (
-	StepCopy StepKind = "copy" // From to To, with the tags changed on the way
-	StepMove StepKind = "move" // From to To
+	StepCopy  StepKind = "copy"  // From to To, with the tags changed on the way
+	StepMove  StepKind = "move"  // From to To
+	StepWrite StepKind = "write" // a new file at To with Content; From is To
 )
 
 // Step alters one file. Before and After hold only the tags that change.
-// The sums are hashes of the whole file.
+// The sums are hashes of the whole file. A write step has From == To, the
+// content fetched before the preview, and its hash (ContentSum) as FromSum.
 type Step struct {
 	Kind    StepKind
 	From    Place
@@ -67,4 +73,11 @@ type Step struct {
 	ToSum   string // of To once the step is done, else ""
 	Before  Tags
 	After   Tags
+	Content string // of a write step, else ""
+}
+
+// ContentSum is the hash of a file with this content, as scan.Sum gives it.
+func ContentSum(content string) string {
+	sum := sha256.Sum256([]byte(content))
+	return hex.EncodeToString(sum[:])
 }

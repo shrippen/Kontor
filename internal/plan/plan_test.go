@@ -57,7 +57,7 @@ func TestImportRefuses(t *testing.T) {
 		for _, path := range paths {
 			wishes = append(wishes, Wish{Path: path})
 		}
-		if _, err := Import("x", wishes, nil); !errors.Is(err, ErrPlan) {
+		if _, err := Import("x", wishes, nil, nil); !errors.Is(err, ErrPlan) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -71,7 +71,7 @@ func TestImportSides(t *testing.T) {
 		{From: inbox("x/Folder.JPG"), Sum: "c", Path: "A/B/cover.jpg"},
 	}
 
-	change, err := Import("x", wishes, sides)
+	change, err := Import("x", wishes, sides, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestImportRefusesSides(t *testing.T) {
 		"track's name": {{Path: "A/B/song.flac"}},
 		"two sides":    {{Path: "A/B/cover.jpg"}, {Path: "A/B/Cover.jpg"}},
 	} {
-		if _, err := Import("x", wishes, sides); !errors.Is(err, ErrPlan) {
+		if _, err := Import("x", wishes, sides, nil); !errors.Is(err, ErrPlan) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -134,5 +134,49 @@ func TestReverseTwice(t *testing.T) {
 	got.ToSum = "x"
 	if !reflect.DeepEqual(got, step) {
 		t.Errorf("got %+v, want %+v", got, step)
+	}
+}
+
+func TestImportWritten(t *testing.T) {
+	wishes := []Wish{{Track: model.Track{Place: model.Place{Root: model.RootInbox, Rel: "x/1.flac"}}, Sum: "t", Path: "A/B/1.flac"}}
+	sides := []Side{{Path: "A/B/cover.jpg"}}
+	written := []Written{{Path: "A/B/1.lrc", Content: "[00:01.00]hi"}}
+
+	change, err := Import("x", wishes, sides, written)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []model.StepKind
+	for _, step := range change.Steps {
+		got = append(got, step.Kind)
+	}
+	if want := []model.StepKind{model.StepCopy, model.StepCopy, model.StepWrite}; !slices.Equal(got, want) {
+		t.Fatalf("kinds %v, want %v", got, want)
+	}
+	step := change.Steps[2]
+	if step.From != step.To || step.To.Root != model.RootLibrary || step.To.Rel != "A/B/1.lrc" ||
+		step.Content != "[00:01.00]hi" || step.FromSum != model.ContentSum(step.Content) {
+		t.Errorf("write step: %+v", step)
+	}
+
+	// The written file goes to the trash like a copy, last step first.
+	back := Reverse(change)
+	if first := back.Steps[0]; first.Kind != model.StepMove || first.From != step.To || first.To.Root != model.RootTrash {
+		t.Errorf("reverse: %+v", first)
+	}
+}
+
+func TestImportRefusesWritten(t *testing.T) {
+	wishes := []Wish{{Path: "A/B/Song.flac"}}
+	sides := []Side{{Path: "A/B/Song.lrc"}}
+	for name, written := range map[string][]Written{
+		"other folder": {{Path: "A/C/Song.lrc"}},
+		"side's name":  {{Path: "A/B/song.LRC"}},
+		"track's name": {{Path: "A/B/song.flac"}},
+		"two files":    {{Path: "A/B/a.lrc"}, {Path: "A/B/A.lrc"}},
+	} {
+		if _, err := Import("x", wishes, sides, written); !errors.Is(err, ErrPlan) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

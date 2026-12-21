@@ -136,7 +136,7 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 		sides = append(sides, plan.Side{From: from, Sum: sum, Path: side.to})
 	}
 
-	planned, err := plan.Import(filepath.Base(folder), wishes, sides)
+	planned, err := plan.Import(filepath.Base(folder), wishes, sides, nil)
 	if err != nil {
 		return Preview{}, err
 	}

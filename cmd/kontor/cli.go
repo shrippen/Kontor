@@ -298,7 +298,11 @@ func printChange(out io.Writer, c model.Change) {
 		fmt.Fprintf(out, "  %s\n", c.Note)
 	}
 	for _, step := range change.View(c) {
-		fmt.Fprintf(out, "  %s %s\n    to %s\n", step.Kind, step.From, step.To)
+		if step.Kind == model.StepWrite {
+			fmt.Fprintf(out, "  %s %s\n", step.Kind, step.To)
+		} else {
+			fmt.Fprintf(out, "  %s %s\n    to %s\n", step.Kind, step.From, step.To)
+		}
 		for _, tag := range step.Tags {
 			printTag(out, tag)
 		}

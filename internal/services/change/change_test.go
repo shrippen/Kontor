@@ -90,7 +90,7 @@ func (w world) plannedWith(t *testing.T, ext, from, to string, withSide bool) mo
 		}
 		sides = append(sides, plan.Side{From: place, Sum: sum, Path: to + "/cover.jpg"})
 	}
-	planned, err := plan.Import(from, wishes, sides)
+	planned, err := plan.Import(from, wishes, sides, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

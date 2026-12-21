@@ -133,8 +133,7 @@ edit, cover, lyrics, moving folders, undo):
   one change at a time under a lock of its own; the limit of one request per second to
   MusicBrainz holds per process), the topics under `services/` except
   `inbox` and `library`, the findings in
-  `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags, picture
-  and side file.
+  `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags and picture.
 - Until `jobs` exists, `services/inbox` has a queue of its own for the owner's requests (preview, store)
   (`asks`, in memory, lost on restart) and a second goroutine in `Watch` that serves it.
 - `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
