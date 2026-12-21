@@ -39,3 +39,24 @@ func TestStrays(t *testing.T) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
+
+// An album of the same name is not the one the lyrics came from when the
+// titles differ; a lyric twice in the old folder counts once.
+func TestStraysTitles(t *testing.T) {
+	albums := map[string][]model.File{
+		"Bo/[0000] Live": files("01.01 - Rain.flac", "01.02 - Snow.flac"),
+		"Cy/Fog":         files("01.01 - A.flac", "01.01 - A.lrc"),
+	}
+	bare := map[string][]model.File{
+		"Ann/[0000] Live":     files("01.01  Ann - Sun.lrc", "01.02  Ann - Moon.lrc"),
+		"Soundtracks/Fog":     files("01.01  Cy - A.lrc"),
+		"Soundtracks/Fog/Alt": files("01.01  Cy - a.lrc"),
+	}
+	rest := map[string]int{"Ann/[0000] Live": 2, "Soundtracks/Fog": 2}
+
+	got := Strays(rest, albums, bare)
+	want := map[string]model.Stray{"Soundtracks/Fog": {Album: "Cy/Fog", Lyrics: 1, Taken: 1}}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}

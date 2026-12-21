@@ -20,9 +20,9 @@ var place = regexp.MustCompile(`^(\d+)\.(\d+)`)
 // Strays finds the lyrics a move left behind and the album they belong
 // to (S-04): a leftover folder whose name only one album folder has, e.g.
 // "Soundtracks/[1962] Dr. No" and "John Barry/[1962] Dr. No". A lyric
-// belongs to the audio file with the same disc and track; Taken counts
-// those that already have one. albums holds every album's files, bare
-// the files of the folders without music.
+// belongs to the audio file with the same disc, track and title. Lyrics
+// counts those tracks, Taken the ones that already have a lyric. albums
+// holds every album's files, bare the files of the folders without music.
 func Strays(rest map[string]int, albums, bare map[string][]model.File) map[string]model.Stray {
 	byName := map[string][]string{} // last folder name → album folders
 	for folder := range albums {
@@ -35,31 +35,36 @@ func Strays(rest map[string]int, albums, bare map[string][]model.File) map[strin
 		if len(owners) != 1 {
 			continue
 		}
-		stray := model.Stray{Album: owners[0]}
+		album := albums[owners[0]]
+		tracks := map[string]bool{} // audio files with a lyric here
 		for folder, list := range bare {
 			if folder != top && !strings.HasPrefix(folder, top+"/") {
 				continue
 			}
 			for _, file := range list {
-				count(&stray, file.Name, albums[stray.Album])
+				if track := owner(file.Name, album); track != "" {
+					tracks[track] = true
+				}
 			}
 		}
-		if stray.Lyrics > 0 {
-			out[top] = stray
+		if len(tracks) > 0 {
+			out[top] = model.Stray{Album: owners[0], Lyrics: len(tracks), Taken: taken(tracks, album)}
 		}
 	}
 	return out
 }
 
-// count adds one lyric file to the stray if exactly one audio file of the
-// album has its disc and track; a lyric, note or picture there is none.
-func count(stray *model.Stray, name string, album []model.File) {
+// owner is the audio file of the album a lyric file belongs to: the only
+// one with its disc and track, and its title at the end of the lyric's
+// name ("01.04  Byron Lee - Jump Up.lrc" for "01.04 - Jump Up.flac").
+// "" when none fits; a lyric, note or picture there is no audio file.
+func owner(name string, album []model.File) string {
 	if !strings.EqualFold(filepath.Ext(name), lyricExt) {
-		return
+		return ""
 	}
 	disc, track, ok := discTrack(name)
 	if !ok {
-		return
+		return ""
 	}
 
 	var match string
@@ -69,22 +74,40 @@ func count(stray *model.Stray, name string, album []model.File) {
 			continue
 		}
 		if match != "" {
-			return // two files at one place: which one is unclear
+			return "" // two files at one place: which one is unclear
 		}
 		match = file.Name
 	}
-	if match == "" {
-		return
-	}
 
-	stray.Lyrics++
-	side := strings.TrimSuffix(match, filepath.Ext(match)) + lyricExt
+	lyric, title := strings.ToLower(stem(name)), strings.ToLower(titleOf(match))
+	if match == "" || title == "" || !strings.HasSuffix(lyric, title) {
+		return ""
+	}
+	return match
+}
+
+// taken counts the audio files that already have a lyric beside them.
+func taken(tracks map[string]bool, album []model.File) int {
+	names := make(map[string]bool, len(album))
 	for _, file := range album {
-		if file.Name == side {
-			stray.Taken++
-			return
+		names[file.Name] = true
+	}
+	n := 0
+	for track := range tracks {
+		if names[stem(track)+lyricExt] {
+			n++
 		}
 	}
+	return n
+}
+
+// stem is a file name without its extension.
+func stem(name string) string { return strings.TrimSuffix(name, filepath.Ext(name)) }
+
+// titleOf is the title in a track's file name: "Jump Up" in
+// "01.04 - Jump Up.flac".
+func titleOf(name string) string {
+	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(place.ReplaceAllString(stem(name), "")), "-"))
 }
 
 func discTrack(name string) (disc, track int, ok bool) {
