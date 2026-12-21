@@ -552,3 +552,25 @@ func TestProgressAfterFailure(t *testing.T) {
 		t.Errorf("after a failed scan: %+v", p)
 	}
 }
+
+// Midway through a scan the album may already lie where the old proposal
+// wanted it: the page proposes no move onto a folder in the catalogue.
+func TestHintsMidScan(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "Ann/Three/1.flac", model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"Three"}, "DATE": {"2001"}, "TITLE": {"Song"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+
+	// What a scan stores first when the owner moved the folder outside.
+	if err := w.albums.Put([]model.Entry{{Album: model.Album{Folder: "Ann/[2001] Three"}}}); err != nil {
+		t.Fatal(err)
+	}
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range hints {
+		if h.Kind == model.HintFolder || h.Kind == model.HintCase {
+			t.Errorf("%s: move to %s, where an album is", h.Card.Folder, h.Want)
+		}
+	}
+}

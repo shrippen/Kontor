@@ -200,9 +200,19 @@ func (s *Service) Hints() ([]model.Hint, error) {
 		return nil, err
 	}
 
+	// A scan midway may have stored an album where an older proposal
+	// wanted another: no move onto a folder in the catalogue.
+	taken := make(map[string]bool, len(cards))
+	for _, c := range cards {
+		taken[c.Folder] = true
+	}
 	var out []model.Hint
 	for _, c := range cards {
-		out = append(out, checks.Hints(c, wanted[c.Folder])...)
+		want := wanted[c.Folder]
+		if taken[want.Path] {
+			want = model.Wanted{}
+		}
+		out = append(out, checks.Hints(c, want)...)
 	}
 	return out, nil
 }
