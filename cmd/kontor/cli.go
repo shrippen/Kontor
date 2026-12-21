@@ -217,7 +217,7 @@ func (a *app) onChange(out io.Writer, command, number string) error {
 }
 
 func (a *app) preview(ctx context.Context, out io.Writer, folder, release string) error {
-	found, err := a.inbox.Preview(ctx, folder, release)
+	found, err := a.inbox.Preview(ctx, folder, release, model.OriginOwner)
 	if err != nil {
 		return err
 	}

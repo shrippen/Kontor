@@ -80,8 +80,8 @@ type Preview struct {
 }
 
 // Preview plans the import of an inbox folder as a MusicBrainz release.
-// Without a release the album keeps the tags it has.
-func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Preview, error) {
+// Without a release the album keeps the tags it has. origin says who asked.
+func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin) (Preview, error) {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return Preview{}, err
@@ -129,7 +129,7 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 	if err != nil {
 		return Preview{}, err
 	}
-	planned, err = s.changes.Preview(planned)
+	planned, err = s.changes.Preview(planned, origin)
 	return Preview{Change: planned, Others: found.Others}, err
 }
 

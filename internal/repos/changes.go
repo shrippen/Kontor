@@ -18,15 +18,15 @@ type Changes struct{ db *sql.DB }
 // NewChanges returns the store on d.
 func NewChanges(d *sql.DB) *Changes { return &Changes{db: d} }
 
-const changeCols = "id, kind, title, folder, state, note, coalesce(undoes, 0), created"
+const changeCols = "id, kind, title, folder, state, note, coalesce(undoes, 0), created, origin"
 
 // Add stores a planned change and returns its number.
 func (r *Changes) Add(change model.Change) (int64, error) {
 	var id int64
 	err := db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
-		res, err := tx.Exec("INSERT INTO changes (kind, title, folder, state, undoes, created) VALUES (?, ?, ?, ?, ?, ?)",
-			change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix())
+		res, err := tx.Exec("INSERT INTO changes (kind, title, folder, state, undoes, created, origin) VALUES (?, ?, ?, ?, ?, ?, ?)",
+			change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin)
 		if err != nil {
 			return err
 		}
@@ -199,7 +199,7 @@ type scanner interface{ Scan(dest ...any) error }
 func scanChange(row scanner) (model.Change, error) {
 	var change model.Change
 	var created int64
-	err := row.Scan(&change.ID, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created)
+	err := row.Scan(&change.ID, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin)
 	change.Created = time.Unix(created, 0)
 	return change, err
 }
@@ -225,13 +225,14 @@ func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err e
 // it needs the root, the folder with its "/" and the same again.
 const fromFolder = "EXISTS (SELECT 1 FROM steps s WHERE s.change_id = c.id AND s.from_root = ? AND substr(s.from_rel, 1, length(?)) = ?)"
 
-// Planned returns the newest import from an inbox folder that is only
-// planned, or 0.
+// Planned returns the newest import of the owner from an inbox folder that
+// is only planned, or 0. What the automatic import left planned does not
+// count.
 func (r *Changes) Planned(folder string) (int64, error) {
 	prefix := folder + "/"
 	var id int64
-	err := r.db.QueryRow("SELECT c.id FROM changes c WHERE c.kind = ? AND c.state = ? AND "+fromFolder+" ORDER BY c.id DESC LIMIT 1",
-		model.ChangeImport, model.StatePlanned, model.RootInbox, prefix, prefix).Scan(&id)
+	err := r.db.QueryRow("SELECT c.id FROM changes c WHERE c.kind = ? AND c.state = ? AND c.origin = ? AND "+fromFolder+" ORDER BY c.id DESC LIMIT 1",
+		model.ChangeImport, model.StatePlanned, model.OriginOwner, model.RootInbox, prefix, prefix).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}

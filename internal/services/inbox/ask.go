@@ -207,7 +207,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 	if err != nil || id != 0 {
 		return err
 	}
-	_, err = s.Preview(ctx, f.Folder, release)
+	_, err = s.Preview(ctx, f.Folder, release, model.OriginOwner)
 	if err != nil || f.Problem == "" {
 		return s.outcome(ctx, f, "preview", err, retryNever)
 	}

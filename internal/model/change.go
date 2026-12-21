@@ -10,6 +10,14 @@ const (
 	ChangeUndo   ChangeKind = "undo"
 )
 
+// ChangeOrigin says who asked for a change.
+type ChangeOrigin string
+
+const (
+	OriginOwner ChangeOrigin = "owner" // a preview of the owner, the command line, an undo
+	OriginAuto  ChangeOrigin = "auto"  // the automatic import's own try
+)
+
 // ChangeState is where a change stands:
 //
 //	planned ─► running ─► applied ─► undone
@@ -31,6 +39,7 @@ const (
 type Change struct {
 	ID      int64
 	Kind    ChangeKind
+	Origin  ChangeOrigin
 	Title   string
 	Folder  string // the library folder it touches
 	State   ChangeState

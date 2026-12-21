@@ -69,7 +69,7 @@ func TestImportSureHeldByPreview(t *testing.T) {
 	later := searchAll(t, a)
 	makeSure(t, matches, map[string]float64{"auto/new album": 100})
 
-	own, err := a.inbox.Preview(ctx, "auto/new album", "")
+	own, err := a.inbox.Preview(ctx, "auto/new album", "", model.OriginOwner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,6 +316,29 @@ func TestImportSureLibraryGone(t *testing.T) {
 	}
 }
 
+// What a failed automatic import leaves planned is no preview of the
+// owner's: once the library is back, the next pass plans anew and stores.
+func TestImportSureAfterLibraryBack(t *testing.T) {
+	a, folders, matches := autoApp(t, "auto/a")
+	later := searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"auto/a": 100})
+	srv := counting(t, new(int))
+	withFading(t, a, folders, srv, 2)
+
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); !errors.Is(err, apply.ErrFolder) {
+		t.Fatalf("pass: %v, want the library gone", err)
+	}
+	withFading(t, a, folders, srv, 1000)
+	for range 3 {
+		if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := carried(t, a); n != 1 {
+		t.Errorf("%d imports after the library came back, want 1", n)
+	}
+}
+
 // otherRelease is a second release of the test data, under another name,
 // so its album goes to another folder.
 const otherRelease = "99999999-2222-3333-4444-555555555555"
@@ -410,7 +433,7 @@ func TestBootleg(t *testing.T) {
 		t.Errorf("bootleg/live listed %v, searched %+v", ok, b.Candidates)
 	}
 
-	p, err := a.inbox.Preview(ctx, "bootleg/live", "")
+	p, err := a.inbox.Preview(ctx, "bootleg/live", "", model.OriginOwner)
 	if err != nil {
 		t.Fatal(err)
 	}

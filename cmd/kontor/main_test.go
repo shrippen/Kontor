@@ -106,7 +106,7 @@ func TestImportAsRelease(t *testing.T) {
 	}
 	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, repos.NewMatches(a.db), rules)
 
-	found, err := a.inbox.Preview(context.Background(), "new album", "11111111-2222-3333-4444-555555555555")
+	found, err := a.inbox.Preview(context.Background(), "new album", "11111111-2222-3333-4444-555555555555", model.OriginOwner)
 	if err != nil {
 		t.Fatal(err)
 	}

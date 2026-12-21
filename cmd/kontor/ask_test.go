@@ -339,6 +339,7 @@ func TestPreviewHoldsAuto(t *testing.T) {
 		t.Fatal(err)
 	}
 	planned(t, a, "auto/new album", 0)
+	waitFor(t, "the problem lifted", func() bool { return stored(t, matches)["auto/new album"].Problem == "" })
 	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
 		t.Fatal(err)
 	}

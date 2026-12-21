@@ -26,7 +26,9 @@ const (
 // its search and has been quiet since (E-06). A folder imported before,
 // or whose import was undone, waits for the owner; so does one whose
 // import failed on the album: the reason is stored as its problem until
-// the folder changes. A failure to reach MusicBrainz is tried again on
+// the folder changes. So does one with a preview of the owner's (planned
+// by an ask, origin owner): it waits for "Einlagern" or a new plan; what
+// an import of its own left planned does not hold it. A failure to reach MusicBrainz is tried again on
 // the next pass. The folder stays in the inbox (LASTENHEFT O-7).
 func (s *Service) importSure(ctx context.Context, now time.Time, current map[string]model.Found) error {
 	found, err := s.matches.All()
@@ -34,7 +36,7 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 		return err
 	}
 	for _, f := range ready(found, current, now, s.rules.Sure) {
-		// The owner asked for a preview: the folder waits for "Einlagern".
+		// A preview of the owner holds the folder: it waits for "Einlagern".
 		planned, err := s.changes.Planned(f.Folder)
 		if err != nil {
 			return err
@@ -147,7 +149,7 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 
 // importAs plans the import of a folder as a release and carries it out.
 func (s *Service) importAs(ctx context.Context, folder, releaseID string) error {
-	p, err := s.Preview(ctx, folder, releaseID)
+	p, err := s.Preview(ctx, folder, releaseID, model.OriginAuto)
 	if err != nil {
 		return err
 	}
