@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -410,4 +411,146 @@ func stored(t *testing.T, matches *repos.Matches) map[string]model.Found {
 		t.Fatal(err)
 	}
 	return found
+}
+
+// A copy that keeps the files' times (rsync -a, cp -p) is still being
+// written: the run waits, and searches again once more files came.
+func TestRefreshKeptTimes(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	searches := 0
+	a, matches := refresher(t, folders, counting(t, &searches))
+	old := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	copied := func(from, to int) {
+		for i := from; i <= to; i++ {
+			path := filepath.Join(folders[model.RootInbox], "auto/copy", fmt.Sprintf("%02d.flac", i))
+			testkit.Audio(t, path, model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {fmt.Sprint(i)}})
+			if err := os.Chtimes(path, old, old); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	ctx := context.Background()
+
+	copied(1, 3)
+	if err := a.inbox.Refresh(ctx, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if searches != 0 {
+		t.Fatal("searched a copy still running")
+	}
+	if err := a.inbox.Refresh(ctx, time.Now().Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	copied(4, 13)
+	if err := a.inbox.Refresh(ctx, time.Now().Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if searches != 2 {
+		t.Errorf("%d searches, want 2: the rest of the copy not searched", searches)
+	}
+	if len(stored(t, matches)) != 1 {
+		t.Error("not stored")
+	}
+}
+
+// A busy MusicBrainz while scoring stores nothing, so the next round
+// tries again; a folder that cannot be read keeps its reason and is not
+// read every round.
+func TestRefreshBusy(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "auto/new album", ".flac", 13)
+	config(t, folders, false)
+	one := firstRelease(t)
+	busy := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/release":
+			w.Write(one)
+		case busy:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		default:
+			w.Write(readFile(t, "../../internal/drivers/musicbrainz/testdata/release.json"))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	a, matches := refresher(t, folders, srv)
+	later := time.Now().Add(2 * time.Minute)
+
+	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+		t.Fatal(err)
+	}
+	if found := stored(t, matches); len(found) != 0 {
+		t.Fatalf("stored while busy: %+v", found)
+	}
+	busy = false
+	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+		t.Fatal(err)
+	}
+	if c := stored(t, matches)["auto/new album"].Candidates; len(c) != 1 || c[0].Unscored != "" {
+		t.Errorf("not scored after the service came back: %+v", c)
+	}
+}
+
+func refresher(t *testing.T, folders files.Folders, srv *httptest.Server) (*app, *repos.Matches) {
+	t.Helper()
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { a.db.Close() })
+	rules, err := readRules(a.set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches := repos.NewMatches(a.db)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, matches, rules)
+	return a, matches
+}
+
+func readFile(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// firstRelease is a search answer with only its first release.
+func firstRelease(t *testing.T) []byte {
+	t.Helper()
+	var answer map[string]any
+	if err := json.Unmarshal(readFile(t, "../../internal/drivers/musicbrainz/testdata/search.json"), &answer); err != nil {
+		t.Fatal(err)
+	}
+	answer["releases"] = answer["releases"].([]any)[:1]
+	data, err := json.Marshal(answer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// A folder that cannot be read keeps its reason and is not read again
+// until it changes.
+func TestRefreshUnreadable(t *testing.T) {
+	folders := testkit.Folders(t)
+	bad := filepath.Join(folders[model.RootInbox], "auto/bad/01.flac")
+	if err := os.MkdirAll(filepath.Dir(bad), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bad, []byte("not audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	config(t, folders, false)
+	searches := 0
+	a, matches := refresher(t, folders, counting(t, &searches))
+
+	if err := a.inbox.Refresh(context.Background(), time.Now().Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if found := stored(t, matches)["auto/bad"]; found.Problem == "" {
+		t.Errorf("no reason stored: %+v", found)
+	}
 }

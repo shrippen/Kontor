@@ -107,6 +107,13 @@ func (e *busyError) Error() string                      { return e.err.Error() }
 func (e *busyError) Unwrap() error                      { return e.err }
 func (e *busyError) wait(d time.Duration) time.Duration { return max(d, e.after) }
 
+// IsBusy says whether err is a busy service or a dropped connection, which
+// a later try may not meet.
+func IsBusy(err error) bool {
+	var busy *busyError
+	return errors.As(err, &busy)
+}
+
 // get tries again while the service is busy or the network gone; both often
 // are for a moment. The wait grows with each try, and is at least what
 // the service asked for.

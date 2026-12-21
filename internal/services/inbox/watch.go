@@ -2,13 +2,13 @@ package inbox
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"maps"
 	"slices"
 	"strings"
 	"time"
 
+	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 )
@@ -30,76 +30,92 @@ func (s *Service) Refresh(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	newest := units(albums, bare)
+	current := units(albums, bare)
 	stored, err := s.matches.All()
 	if err != nil {
 		return err
 	}
 
-	for _, folder := range slices.Sorted(maps.Keys(newest)) {
-		changed := newest[folder]
-		if now.Sub(changed) < quiet || stored[folder].Changed.Equal(changed) {
+	for _, folder := range slices.Sorted(maps.Keys(current)) {
+		unit := current[folder]
+		if now.Sub(unit.Changed) < quiet || same(stored[folder], unit) {
 			continue
 		}
-		if err := s.store(ctx, folder, changed, now); err != nil {
+		if err := s.store(ctx, unit, now); err != nil {
 			return err
 		}
 	}
 
 	var gone []string
 	for folder := range stored {
-		if _, ok := newest[folder]; !ok {
+		if _, ok := current[folder]; !ok {
 			gone = append(gone, folder)
 		}
 	}
 	return s.matches.Drop(gone)
 }
 
-// store searches one folder and keeps what it found. A folder without
-// audio keeps that reason. Any other failure, mostly MusicBrainz busy or
-// gone, is logged and not stored, so the next run tries again.
-func (s *Service) store(ctx context.Context, folder string, changed, now time.Time) error {
-	found := model.Found{Folder: folder, Changed: changed, Searched: now}
-	candidates, err := s.Search(ctx, folder)
+// same says whether a folder holds what it held at its last search: no
+// write since, and as many files of the same size (a file deleted).
+func same(last, now model.Found) bool {
+	return last.Changed.Equal(now.Changed) && last.Files == now.Files && last.Bytes == now.Bytes
+}
+
+// store searches one folder and keeps what it found, or why it found
+// nothing, until the folder changes. A busy or gone MusicBrainz is only
+// logged, so the next run tries again.
+func (s *Service) store(ctx context.Context, found model.Found, now time.Time) error {
+	found.Searched = now
+	candidates, err := s.Search(ctx, found.Folder)
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
-	case errors.Is(err, errEmpty):
-		found.Problem = err.Error()
-	case err != nil:
-		slog.Warn("search inbox folder", "folder", folder, "err", err)
+	case musicbrainz.IsBusy(err):
+		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
 		return nil
+	case err != nil:
+		found.Problem = err.Error() // e.g. no audio files, a file not readable
 	}
 	found.Candidates = candidates
 	return s.matches.Set(found)
 }
 
-// units gives each album folder below auto and preview the time its
-// newest file was written: "auto/Ann - Fog/CD2/01.flac" counts for
-// "auto/Ann - Fog". bare counts too: a cover still being copied.
-func units(albums, bare map[string][]model.File) map[string]time.Time {
-	out := map[string]time.Time{}
+// units gives each album folder below auto and preview what it holds:
+// "auto/Ann - Fog/CD2/01.flac" counts for "auto/Ann - Fog". bare counts
+// too: a cover still being copied.
+func units(albums, bare map[string][]model.File) map[string]model.Found {
+	out := map[string]model.Found{}
 	for _, list := range []map[string][]model.File{albums, bare} {
 		for folder, files := range list {
-			unit, ok := unitOf(folder)
+			name, ok := unitOf(folder)
 			if !ok {
 				continue
 			}
+			unit := out[name]
+			unit.Folder = name
 			for _, f := range files {
-				if f.Changed.After(out[unit]) {
-					out[unit] = f.Changed
-				}
+				unit.Changed = latest(unit.Changed, f.Touched)
+				unit.Files++
+				unit.Bytes += f.Size
 			}
+			out[name] = unit
 		}
 	}
 
 	// A folder that only holds no music is no album to search.
-	for unit := range out {
-		if !holdsAudio(unit, albums) {
-			delete(out, unit)
+	for name := range out {
+		if !holdsAudio(name, albums) {
+			delete(out, name)
 		}
 	}
 	return out
+}
+
+func latest(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }
 
 func unitOf(folder string) (string, bool) {

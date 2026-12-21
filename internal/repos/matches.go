@@ -20,14 +20,14 @@ func (r *Matches) Set(f model.Found) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec(`INSERT OR REPLACE INTO matches (folder, changed, searched, candidates, problem)
-		VALUES (?, ?, ?, ?, ?)`, f.Folder, f.Changed.UnixNano(), f.Searched.UnixNano(), candidates, f.Problem)
+	_, err = r.db.Exec(`INSERT OR REPLACE INTO matches (folder, changed, files, bytes, searched, candidates, problem)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, f.Folder, f.Changed.UnixNano(), f.Files, f.Bytes, f.Searched.UnixNano(), candidates, f.Problem)
 	return err
 }
 
 // All returns what was found, by folder.
 func (r *Matches) All() (map[string]model.Found, error) {
-	rows, err := r.db.Query("SELECT folder, changed, searched, candidates, problem FROM matches")
+	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem FROM matches")
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func (r *Matches) All() (map[string]model.Found, error) {
 		var f model.Found
 		var changed, searched int64
 		var candidates string
-		if err := rows.Scan(&f.Folder, &changed, &searched, &candidates, &f.Problem); err != nil {
+		if err := rows.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(candidates), &f.Candidates); err != nil {

@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 	"unicode/utf8"
 
 	"go.senan.xyz/taglib"
@@ -269,7 +271,7 @@ func describe(name string, entry fs.DirEntry) (model.File, error) {
 	if err != nil {
 		return model.File{}, err
 	}
-	return model.File{Name: name, Size: info.Size(), Changed: info.ModTime()}, nil
+	return model.File{Name: name, Size: info.Size(), Changed: info.ModTime(), Touched: touched(info)}, nil
 }
 
 func isTemp(entry fs.DirEntry) bool { return strings.HasPrefix(entry.Name(), TempPrefix) }
@@ -293,4 +295,14 @@ func Mark(folders files.Folders) (string, error) {
 		return "", nil
 	}
 	return strings.TrimSpace(string(mark)), err
+}
+
+// touched is the inode's change time: it moves with every write, also one
+// that sets the modification time back, as rsync -a and cp -p do.
+func touched(info fs.FileInfo) time.Time {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return info.ModTime()
+	}
+	return time.Unix(stat.Ctim.Sec, stat.Ctim.Nsec)
 }

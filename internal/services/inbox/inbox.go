@@ -134,6 +134,9 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		if musicbrainz.IsBusy(err) {
+			return nil, err // a score missing only for now would be kept
+		}
 		if err != nil {
 			slog.Warn("score release", "id", c.ReleaseID, "err", err)
 			candidates[i].Unscored = err.Error()

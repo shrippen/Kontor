@@ -73,6 +73,7 @@ type File struct {
 	Name    string
 	Size    int64
 	Changed time.Time
+	Touched time.Time // the last write of any kind, also one that kept Changed (cp -p)
 }
 
 // Folder is what a scan found: the audio files and the rest.
@@ -114,7 +115,9 @@ type Candidate struct {
 // best first, or the Problem that stopped it.
 type Found struct {
 	Folder     string
-	Changed    time.Time // the newest file's time when it was searched
+	Changed    time.Time // the last write to any of its files when it was searched
+	Files      int       // how many files it held then
+	Bytes      int64     // and their size
 	Searched   time.Time
 	Candidates []Candidate
 	Problem    string // e.g. "no audio files"; "" when searched
