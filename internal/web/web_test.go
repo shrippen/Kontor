@@ -325,7 +325,10 @@ func TestUpkeepBare(t *testing.T) {
 	folders := testkit.Folders(t)
 	lib := folders[model.RootLibrary]
 	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.flac"), model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}})
-	for _, name := range []string{"Ann/Old/01.lrc", "Ann/Old/cover.jpg", "Ann/Old/Scans/back.jpg", "Ann/Fog/Scans/front.jpg", "Ann/artist.jpg"} {
+	// Music Kontor cannot read is no leftover: Ann/SACD and Bob are not
+	// listed, Bob not even for his lyrics.
+	for _, name := range []string{"Ann/Old/01.lrc", "Ann/Old/cover.jpg", "Ann/Old/Scans/back.jpg", "Ann/Fog/Scans/front.jpg", "Ann/artist.jpg",
+		"Ann/SACD/01.dsf", "Bob/Live/01.mka", "Bob/Lyrics/01.lrc"} {
 		path := filepath.Join(lib, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
@@ -338,7 +341,8 @@ func TestUpkeepBare(t *testing.T) {
 	if _, err := service.Scan(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	server := serve(t, d, service)
+	// What a scan found is in the catalogue: a restart shows it at once.
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)))
 
 	_, body := get(t, server, "/wartung", "de")
 	if !strings.Contains(body, "Ordner ohne Musik") || !strings.Contains(body, "für 1 Alben") {
@@ -348,7 +352,7 @@ func TestUpkeepBare(t *testing.T) {
 	if !strings.Contains(body, "<span>Old</span>") || !strings.Contains(body, `data-label="Dateien">3<`) {
 		t.Errorf("Ann/Old with 3 files not listed:\n%s", body)
 	}
-	if strings.Contains(body, "Scans") || strings.Contains(body, "<span>Fog</span>") {
+	if strings.Contains(body, "Scans") || strings.Contains(body, "<span>Fog</span>") || strings.Contains(body, "SACD") || strings.Contains(body, "<span>Bob</span>") {
 		t.Error("a folder in or above an album listed")
 	}
 }

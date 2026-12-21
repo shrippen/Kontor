@@ -43,9 +43,6 @@ type Service struct {
 	folders  files.Folders
 	rules    *paths.Rules
 	progress progress
-
-	mu   sync.Mutex
-	rest map[string]int // folders without music and their files, from the last scan
 }
 
 // New returns the service; rules say where an album belongs.
@@ -85,13 +82,10 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 	if err := s.identify(); err != nil {
 		return Result{}, err
 	}
-	now, rest, err := scan.List(ctx, s.folders, model.RootLibrary)
+	now, bare, err := scan.List(ctx, s.folders, model.RootLibrary)
 	if err != nil {
 		return Result{}, err
 	}
-	s.mu.Lock()
-	s.rest = rest
-	s.mu.Unlock()
 	before, err := s.albums.Files()
 	if err != nil {
 		return Result{}, err
@@ -127,7 +121,10 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 	if err := s.albums.Drop(gone); err != nil {
 		return result, err
 	}
-	return result, s.want()
+	if err := s.want(); err != nil {
+		return result, err
+	}
+	return result, s.albums.SetLeftovers(checks.Leftovers(slices.Collect(maps.Keys(now)), bare))
 }
 
 // again names the albums to read whether they changed or not: what could
@@ -221,12 +218,11 @@ func (s *Service) Hints() ([]model.Hint, error) {
 		out = append(out, checks.Hints(c, want)...)
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for folder, n := range s.rest {
-		out = append(out, model.Hint{Kind: model.HintBare, Card: model.Card{Folder: folder}, Files: n})
+	rest, err := s.albums.Leftovers()
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	return append(out, checks.Bare(rest)...), nil
 }
 
 // readAll opens the files of many albums at once and stores them in
