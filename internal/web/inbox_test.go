@@ -81,7 +81,7 @@ func TestInboxPreviewForm(t *testing.T) {
 	for _, album := range []string{"preview/Sea", "preview/Cy", "bootleg/Live"} {
 		testkit.Album(t, folders, album, ".flac", 2)
 	}
-	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 
 	_, body := get(t, server, "/eingang", "de")
 	if strings.Contains(body, previewForm) || strings.Contains(body, storeForm) {
@@ -123,6 +123,16 @@ func searchedNow(t *testing.T, d *sql.DB) {
 	}
 }
 
+// sungLyrics knows the lyrics of the first song of a test album only.
+type sungLyrics struct{}
+
+func (sungLyrics) Find(_ context.Context, _, title string, _ time.Duration) (string, error) {
+	if title != "old title 1" {
+		return "", nil
+	}
+	return "la la", nil
+}
+
 // inboxWith serves two bootleg albums, searched, and returns the pages and
 // the inbox.
 func inboxWith(t *testing.T) (*httptest.Server, *inbox.Service) {
@@ -135,7 +145,7 @@ func inboxWith(t *testing.T) (*httptest.Server, *inbox.Service) {
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "bootleg/Live", ".flac", 2)
 	testkit.Album(t, folders, "bootleg/Many", ".flac", 5)
-	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, sungLyrics{})
 
 	// The search stores what the folder holds; the clock says it is quiet.
 	if err := in.Pass(context.Background(), time.Now().Add(2*time.Minute), inbox.OnlySearch); err != nil {
@@ -182,7 +192,7 @@ func TestInboxPlanShown(t *testing.T) {
 		t.Fatalf("preview: %d, want 303", got)
 	}
 	body := pageHas(t, server, storeForm)
-	for _, want := range []string{"<details", "RELEASESTATUS", ">neu<", "bootleg", "track 1.flac", ">Einlagern<", "Vorschau für: Live", `<details class="fold" open>`} {
+	for _, want := range []string{"<details", "RELEASESTATUS", ">neu<", "bootleg", "track 1.flac", ">Einlagern<", "neu: <code>", ".lrc</code>", "Vorschau für: Live", `<details class="fold" open>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%q missing from the plan:\n%s", want, body)
 		}
@@ -191,8 +201,8 @@ func TestInboxPlanShown(t *testing.T) {
 	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Many"}}, "same-origin"); got != http.StatusSeeOther {
 		t.Fatalf("preview of many: %d, want 303", got)
 	}
-	if body := pageHas(t, server, "Vorschau: 6 Dateien"); !strings.Contains(body, `<details class="fold"><summary>Vorschau: 6`) {
-		t.Errorf("a plan of six files (five tracks, the cover) is not folded:\n%s", body)
+	if body := pageHas(t, server, "Vorschau: 7 Dateien"); !strings.Contains(body, `<details class="fold"><summary>Vorschau: 7`) {
+		t.Errorf("a plan of seven files (five tracks, lyrics, the cover) is not folded:\n%s", body)
 	}
 }
 

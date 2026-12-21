@@ -50,6 +50,7 @@ func (e *outsideError) Unwrap() error { return e.err }
 type Service struct {
 	folders files.Folders
 	mb      *musicbrainz.Client
+	lyrics  Lyrics // nil: no lyrics are asked for
 	changes *change.Service
 	matches *repos.Matches
 	rules   Rules
@@ -69,8 +70,8 @@ type Rules struct {
 }
 
 // New returns the service.
-func New(folders files.Folders, mb *musicbrainz.Client, changes *change.Service, matches *repos.Matches, rules Rules) *Service {
-	return &Service{folders: folders, mb: mb, changes: changes, matches: matches, rules: rules, asks: make(chan ask, askQueue), previews: map[string]int{}}
+func New(folders files.Folders, mb *musicbrainz.Client, lyrics Lyrics, changes *change.Service, matches *repos.Matches, rules Rules) *Service {
+	return &Service{folders: folders, mb: mb, lyrics: lyrics, changes: changes, matches: matches, rules: rules, asks: make(chan ask, askQueue), previews: map[string]int{}}
 }
 
 // Preview is what an import would do.
@@ -126,22 +127,36 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 	}
 
 	come, left := withSides(wishes, found.Others, folder)
-	sides := make([]plan.Side, 0, len(come))
-	for _, side := range come {
-		from := model.Place{Root: model.RootInbox, Rel: filepath.Join(folder, side.file.Name)}
-		sum, err := scan.SumAt(s.folders, from)
-		if err != nil {
-			return Preview{}, err
-		}
-		sides = append(sides, plan.Side{From: from, Sum: sum, Path: side.to})
+	sides, err := s.sidesOf(folder, come)
+	if err != nil {
+		return Preview{}, err
 	}
 
-	planned, err := plan.Import(filepath.Base(folder), wishes, sides, nil)
+	written, err := s.lyricsFor(ctx, wishes, come)
+	if err != nil {
+		return Preview{}, err
+	}
+
+	planned, err := plan.Import(filepath.Base(folder), wishes, sides, written)
 	if err != nil {
 		return Preview{}, err
 	}
 	planned, err = s.changes.Preview(planned, origin)
 	return Preview{Change: planned, Others: left}, err
+}
+
+// sidesOf reads the files of an inbox folder that come along.
+func (s *Service) sidesOf(folder string, come []sideFile) ([]plan.Side, error) {
+	sides := make([]plan.Side, 0, len(come))
+	for _, side := range come {
+		from := model.Place{Root: model.RootInbox, Rel: filepath.Join(folder, side.file.Name)}
+		sum, err := scan.SumAt(s.folders, from)
+		if err != nil {
+			return nil, err
+		}
+		sides = append(sides, plan.Side{From: from, Sum: sum, Path: side.to})
+	}
+	return sides, nil
 }
 
 // Search finds the releases an inbox folder may be, by the album artist

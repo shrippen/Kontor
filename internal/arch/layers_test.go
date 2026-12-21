@@ -40,6 +40,7 @@ var allowed = map[string][]string{
 
 	"internal/drivers/beets":       {},
 	"internal/drivers/musicbrainz": {"internal/wrkit"},
+	"internal/drivers/lyrics":      {},
 
 	"internal/checks": {"internal/wrkit"},
 	"internal/match":  {"internal/wrkit"},

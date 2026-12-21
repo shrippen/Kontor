@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"kontor/internal/db"
+	"kontor/internal/drivers/lyrics"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files/apply"
 	"kontor/internal/match"
@@ -98,7 +99,11 @@ func open() (*app, error) {
 	folders := set.Folders()
 	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, mode), folders)
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
-	return &app{set: set, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: inbox.New(folders, mb, changes, repos.NewMatches(d), rules), library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
+	var words inbox.Lyrics
+	if set.Lyrics {
+		words = lyrics.New(nil)
+	}
+	return &app{set: set, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: inbox.New(folders, mb, words, changes, repos.NewMatches(d), rules), library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
 		auth: auth.New(repos.NewAuth(d))}, nil
 }
 
