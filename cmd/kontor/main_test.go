@@ -114,9 +114,87 @@ func TestImportAsRelease(t *testing.T) {
 	}
 }
 
+// search asks MusicBrainz with the folder's tags and lists what it found,
+// one release a line; nothing in the inbox changes.
+func TestSearch(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "new album", ".flac", 2)
+	config(t, folders, false)
+	before := testkit.Tree(t, folders[model.RootInbox])
+
+	data, err := os.ReadFile("../../internal/drivers/musicbrainz/testdata/search.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var query string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.Query().Get("query")
+		w.Write(data)
+	}))
+	defer srv.Close()
+
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	rules, err := readRules(a.set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, rules)
+
+	var out bytes.Buffer
+	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := `release:"old album" AND artist:"Old Artist" tracks:2`; query != want {
+		t.Errorf("query %s, want %s", query, want)
+	}
+	for _, want := range []string{
+		"aaaaaaaa-0000-0000-0000-000000000001\t100\tAnn & Bo – Fog & Sea\t1994 DE CD, 11 tracks, Harbour Records FS-1",
+		"aaaaaaaa-0000-0000-0000-000000000002\t87\tAnn – Fog & Sea\t2001 Digital Media, 13 tracks",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %q in\n%s", want, out.String())
+		}
+	}
+	if !maps.Equal(before, testkit.Tree(t, folders[model.RootInbox])) {
+		t.Error("the inbox changed")
+	}
+}
+
+// An empty answer says so, rather than printing nothing.
+func TestSearchNothing(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "new album", ".flac", 2)
+	config(t, folders, false)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{"releases":[]}`)) }))
+	defer srv.Close()
+
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	rules, err := readRules(a.set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, rules)
+
+	var out bytes.Buffer
+	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "no release found\n" {
+		t.Errorf("printed %q", out.String())
+	}
+}
+
 func TestUsage(t *testing.T) {
 	config(t, testkit.Folders(t), true)
-	for _, args := range [][]string{{}, {"nonsense"}, {"apply"}, {"apply", "x"}, {"nonsense", "1"}, {"preview"}} {
+	for _, args := range [][]string{{}, {"nonsense"}, {"apply"}, {"apply", "x"}, {"nonsense", "1"}, {"preview"}, {"search"}, {"search", "a", "b"}} {
 		if err := run(context.Background(), args, &bytes.Buffer{}); err != errUsage {
 			t.Errorf("%v: %v", args, err)
 		}
