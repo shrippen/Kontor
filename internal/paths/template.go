@@ -13,10 +13,18 @@ import (
 //	$album  ${album}        a field
 //	%if{$year,[$year] }     a function; arguments may nest
 //	$$  $%  $,  $}          the character itself
-type node interface{ text(fields values) string }
+type node interface{ text(s scope) string }
 
 // values are the fields of one track, ready for a path.
 type values map[string]string
+
+// scope is what a template is filled from: the track's fields and, for
+// %aunique, the other albums.
+type scope struct {
+	have  values
+	among *Catalogue // nil: no other album known
+	self  string     // the album's folder in among; "" for a new one
+}
 
 type (
 	literal string
@@ -28,21 +36,21 @@ type (
 	nodes []node
 )
 
-func (l literal) text(values) string   { return string(l) }
-func (f fieldOf) text(v values) string { return v[string(f)] }
+func (l literal) text(scope) string   { return string(l) }
+func (f fieldOf) text(s scope) string { return s.have[string(f)] }
 
-func (c callOf) text(v values) string {
+func (c callOf) text(s scope) string {
 	args := make([]string, len(c.args))
 	for i, arg := range c.args {
-		args[i] = arg.text(v)
+		args[i] = arg.text(s)
 	}
-	return c.do.run(args)
+	return c.do.run(args, s)
 }
 
-func (n nodes) text(v values) string {
+func (n nodes) text(s scope) string {
 	var out strings.Builder
 	for _, part := range n {
-		out.WriteString(part.text(v))
+		out.WriteString(part.text(s))
 	}
 	return out.String()
 }
@@ -50,7 +58,12 @@ func (n nodes) text(v values) string {
 // function is a %name{…} with the number of arguments it takes.
 type function struct {
 	min, max int
-	run      func(args []string) string
+	run      func(args []string, s scope) string
+}
+
+// plain is a function that needs only its arguments.
+func plain(run func(args []string) string) func([]string, scope) string {
+	return func(args []string, _ scope) string { return run(args) }
 }
 
 func (f function) check(name string, got int) error {
@@ -61,15 +74,13 @@ func (f function) check(name string, got int) error {
 }
 
 var functions = map[string]function{
-	"if":    {2, 3, choose},
-	"title": {1, 1, func(a []string) string { return capWords(a[0]) }},
-	"upper": {1, 1, func(a []string) string { return strings.ToUpper(a[0]) }},
-	"lower": {1, 1, func(a []string) string { return strings.ToLower(a[0]) }},
-	"left":  {2, 2, func(a []string) string { r := []rune(a[0]); return string(r[:count(a[1], len(r))]) }},
-	"right": {2, 2, func(a []string) string { r := []rune(a[0]); return string(r[len(r)-count(a[1], len(r)):]) }},
-	// Telling albums of the same name apart needs the catalogue (phase 2).
-	// Until then a second album for a folder is refused, not mixed in.
-	"aunique": {0, 3, func([]string) string { return "" }},
+	"if":      {2, 3, plain(choose)},
+	"title":   {1, 1, plain(func(a []string) string { return capWords(a[0]) })},
+	"upper":   {1, 1, plain(func(a []string) string { return strings.ToUpper(a[0]) })},
+	"lower":   {1, 1, plain(func(a []string) string { return strings.ToLower(a[0]) })},
+	"left":    {2, 2, plain(func(a []string) string { r := []rune(a[0]); return string(r[:count(a[1], len(r))]) })},
+	"right":   {2, 2, plain(func(a []string) string { r := []rune(a[0]); return string(r[len(r)-count(a[1], len(r)):]) })},
+	"aunique": {0, 3, aunique},
 }
 
 // choose is %if: an empty text and the number 0 count as no.
@@ -187,7 +198,13 @@ func (p *parser) call() (node, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%%%s: %w", name, err)
 	}
-	return callOf{do: do, args: args}, do.check(name, len(args))
+	if err := do.check(name, len(args)); err != nil {
+		return nil, err
+	}
+	if name == "aunique" {
+		err = checkAunique(args)
+	}
+	return callOf{do: do, args: args}, err
 }
 
 // args reads "{a,b}".
