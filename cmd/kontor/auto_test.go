@@ -149,7 +149,6 @@ func autoApp(t *testing.T, albums ...string) (*app, files.Folders, *repos.Matche
 	}
 	matches := repos.NewMatches(a.db)
 	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, matches, rules)
-	a.inbox.SetClock(func() time.Time { return time.Now().Add(2 * time.Minute) })
 	return a, folders, matches
 }
 

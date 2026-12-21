@@ -103,7 +103,9 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 	if err != nil {
 		return err
 	}
-	if !settled(f, current, s.now()) {
+	// A search is stored only once its folder was quiet (refresh), so the
+	// same files still there mean it has been quiet since.
+	if unit, ok := current[f.Folder]; !ok || !same(f, unit) {
 		slog.Warn("ask dropped: folder changed or not quiet", "folder", a.folder)
 		return nil
 	}

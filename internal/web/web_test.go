@@ -32,10 +32,10 @@ import (
 	"kontor/internal/web"
 )
 
-// site serves a catalogue of two albums, one with a cover and lyrics.
 // writesWait is how long a test waits for Watch to take asks.
 const writesWait = 5 * time.Second
 
+// site serves a catalogue of two albums, one with a cover and lyrics.
 func site(t *testing.T) *httptest.Server {
 	t.Helper()
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
@@ -714,7 +714,6 @@ func TestInboxStore(t *testing.T) {
 
 	// The search stores what the folder holds; the clock says it is quiet.
 	later := time.Now().Add(2 * time.Minute)
-	in.SetClock(func() time.Time { return later })
 	if err := in.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
