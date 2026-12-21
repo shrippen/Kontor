@@ -333,6 +333,9 @@ func TestUpkeepTwins(t *testing.T) {
 	big := model.Tags{"ALBUM": {"Big"}, "ALBUMARTIST": {"Cy"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-big"}}
 	testkit.Audio(t, filepath.Join(lib, "Cy/Big/CD1/01.flac"), with(big, "DISCNUMBER", "1"))
 	testkit.Audio(t, filepath.Join(lib, "Cy/Big/CD2/01.flac"), with(big, "DISCNUMBER", "2"))
+	half := model.Tags{"ALBUM": {"Half"}, "ALBUMARTIST": {"Cy"}, "MUSICBRAINZ_ALBUMID": {"rel-half"}}
+	testkit.Audio(t, filepath.Join(lib, "Cy/Half/CD1/01.flac"), with(half, "TITLE", "One"))
+	testkit.Audio(t, filepath.Join(lib, "Cy/Half/CD2/01.flac"), with(half, "TITLE", "Two"))
 	testkit.Audio(t, filepath.Join(lib, "Bo/Sea/01.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-2"}})
 	testkit.Audio(t, filepath.Join(lib, "Bo/Sea (2)/01.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-2"}})
 	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
@@ -346,7 +349,7 @@ func TestUpkeepTwins(t *testing.T) {
 			t.Errorf("no %q", want)
 		}
 	}
-	if strings.Contains(body, "CD1") {
+	if strings.Contains(body, "CD1") || strings.Contains(body, "Half") {
 		t.Error("disc folders of one release listed as copies")
 	}
 

@@ -47,10 +47,15 @@ func (r *Albums) Folders() ([]string, error) {
 	return r.folders("SELECT folder FROM albums")
 }
 
-// Discs returns each folder's disc numbers, e.g. "1,2".
-func (r *Albums) Discs() (map[string]string, error) {
-	rows, err := r.db.Query(`SELECT folder, group_concat(disc) FROM
-		(SELECT DISTINCT folder, disc FROM tracks ORDER BY folder, disc) GROUP BY folder`)
+// Contents returns what each album holds, one line per track ("1.02
+// Title"), for the albums whose release lies in another folder too.
+func (r *Albums) Contents() (map[string]string, error) {
+	rows, err := r.db.Query(`SELECT folder, group_concat(disc || '.' || track || ' ' || title, char(10)) FROM
+		(SELECT folder, disc, track, title FROM tracks WHERE folder IN
+			(SELECT folder FROM albums WHERE release_id IN
+				(SELECT release_id FROM albums WHERE release_id <> '' GROUP BY release_id HAVING count(*) > 1))
+		ORDER BY folder, disc, track, title)
+		GROUP BY folder`)
 	if err != nil {
 		return nil, err
 	}
@@ -58,11 +63,11 @@ func (r *Albums) Discs() (map[string]string, error) {
 
 	out := map[string]string{}
 	for rows.Next() {
-		var folder, discs string
-		if err := rows.Scan(&folder, &discs); err != nil {
+		var folder, content string
+		if err := rows.Scan(&folder, &content); err != nil {
 			return nil, err
 		}
-		out[folder] = discs
+		out[folder] = content
 	}
 	return out, rows.Err()
 }

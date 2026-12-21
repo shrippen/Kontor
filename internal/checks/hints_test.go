@@ -72,9 +72,9 @@ func TestTwins(t *testing.T) {
 		{Folder: "Cy/Big/CD2", ReleaseID: "c"},
 	}
 	// The halves of one release on disc folders are no copies.
-	discs := map[string]string{"Ann/One": "1", "Ann/One (2)": "1", "Cy/Big/CD1": "1", "Cy/Big/CD2": "2"}
+	contents := map[string]string{"Ann/One": "1.01 A", "Ann/One (2)": "1.01 A", "Cy/Big/CD1": "1.01 A", "Cy/Big/CD2": "1.01 B"}
 	var got []string
-	for _, h := range Twins(cards, discs) {
+	for _, h := range Twins(cards, contents) {
 		if h.Kind != model.HintTwin {
 			t.Errorf("%s: kind %s", h.Card.Folder, h.Kind)
 		}
