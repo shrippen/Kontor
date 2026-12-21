@@ -74,7 +74,7 @@ nav.upkeep: Upkeep
 nav.inbox: Inbox
 inbox.sum: "%s folders in auto, preview and bootleg; only auto and preview are searched."
 inbox.none: No folder in auto, preview and bootleg has been quiet yet.
-inbox.readonly: The search runs in the background, 65 s after the last write to a folder; if MusicBrainz cannot be reached, it tries again later. This page only shows what it stored; a folder not yet quiet, or not yet answered by MusicBrainz, is missing here. Folders in bootleg show unsearched, within 10 minutes of being quiet. Kontor imports a sure album in auto by itself, once; the folder stays in the inbox, marked as stored. With the read-only switch on, nothing is imported.
+inbox.readonly: "The search runs in the background, 65 s after the last write to a folder; if MusicBrainz cannot be reached, it tries again later. This page only shows what it stored; a folder not yet quiet, or not yet answered by MusicBrainz, is missing here. Folders in bootleg show unsearched, within 10 minutes of being quiet. Kontor imports a sure album in auto by itself, once; the folder stays in the inbox, marked as stored. You store any other album with \"Store\": Kontor queues it and imports it in the background. While it waits, the row still shows the form; after a restart the request is gone. The state shows once the import has begun. With the read-only switch on, nothing is stored and there is no button."
 inbox.folder: Folder
 inbox.best: Best match
 inbox.match: Match
@@ -83,7 +83,9 @@ inbox.sure: sure
 inbox.choose: choose
 inbox.problem: Problem
 inbox.nothing: Nothing found
-inbox.bootleg: "Bootleg: keeps its tags and gets RELEASESTATUS=bootleg. Store it with \"kontor preview %s\", then \"kontor apply <number>\"."
+inbox.store: Store
+inbox.release: Choose a release
+inbox.bootleg: "Bootleg: keeps its tags and gets RELEASESTATUS=bootleg. It is stored only once you confirm with the button."
 inbox.import.applied: stored
 inbox.import.undone: undone
 inbox.import.running: importing

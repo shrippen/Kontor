@@ -18,6 +18,8 @@ import (
 	"go.senan.xyz/taglib"
 
 	"kontor/internal/db"
+	"kontor/internal/files"
+	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/repos"
@@ -29,6 +31,9 @@ import (
 	"kontor/internal/testkit"
 	"kontor/internal/web"
 )
+
+// writesWait is how long a test waits for Watch to take asks.
+const writesWait = 5 * time.Second
 
 // site serves a catalogue of two albums, one with a cover and lyrics.
 func site(t *testing.T) *httptest.Server {
@@ -65,6 +70,13 @@ const password = "harbour lights"
 // serve starts the pages, with a sign-in the requests of get carry.
 func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 	t.Helper()
+	server, _ := serveInbox(t, d, lib, testkit.Folders(t))
+	return server
+}
+
+// serveInbox is serve on these folders, also giving the inbox the pages use.
+func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Folders) (*httptest.Server, *inbox.Service) {
+	t.Helper()
 	signIn := auth.New(repos.NewAuth(d))
 	if err := signIn.SetPassword(password); err != nil {
 		t.Fatal(err)
@@ -73,12 +85,15 @@ func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	changes := change.New(repos.NewChanges(d), repos.NewMark(d), nil, testkit.Folders(t))
-	in := inbox.New(testkit.Folders(t), nil, changes, repos.NewMatches(d), inbox.Rules{Sure: 95})
+	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, apply.Writable), folders)
+	if err := changes.Adopt(); err != nil {
+		t.Fatal(err)
+	}
+	in := inbox.New(folders, nil, changes, repos.NewMatches(d), inbox.Rules{Paths: rules(t), Sure: 95})
 	server := httptest.NewServer(web.Handler(lib, in, signIn))
 	t.Cleanup(server.Close)
 	tokens[server] = token
-	return server
+	return server, in
 }
 
 // tokens holds each server's sign-in.
@@ -602,9 +617,139 @@ func TestInboxPage(t *testing.T) {
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 
 	_, body := get(t, server, "/eingang", "de")
-	for _, want := range []string{"5 Ordner in auto", "Bootleg: behält seine Tags", "kontor preview bootleg/Live", "Fog – Ann (2001)", "97 %", ">sicher<", "Sea – Bo", ">wählen<", "no audio files", `data-label="Weitere">1<`, `94 % <span class="pill" data-state="warn">`} {
+	for _, want := range []string{"5 Ordner in auto", "Bootleg: behält seine Tags", "Fog – Ann (2001)", "97 %", ">sicher<", "Sea – Bo", ">wählen<", "no audio files", `data-label="Weitere">1<`, `94 % <span class="pill" data-state="warn">`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%q missing:\n%s", want, body)
 		}
 	}
+}
+
+// post sends a form with the sign-in, and the headers a browser adds.
+func post(t *testing.T, server *httptest.Server, path string, form url.Values, site string) int {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, server.URL+path, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if site != "" {
+		req.Header.Set("Sec-Fetch-Site", site)
+	}
+	req.AddCookie(&http.Cookie{Name: "kontor_session", Value: tokens[server]})
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	return res.StatusCode
+}
+
+// storeForm is the form of one inbox row: it posts to the store route.
+const storeForm = `action="/eingang/einlagern"`
+
+// Each folder without an import or a problem gets a form to store it: a
+// choice of its releases, best first, or only the button from bootleg.
+// None for a stored folder, a problem, or with the read-only switch on.
+func TestInboxStoreForm(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	matches := repos.NewMatches(d)
+	for _, f := range []model.Found{
+		{Folder: "preview/Sea", Candidates: []model.Candidate{{ReleaseID: "rel-1", Title: "Sea", Artist: "Bo", Year: 2001, Format: "CD", Match: 97.5}, {ReleaseID: "rel-2", Title: "Sea (Live)", Artist: "Bo", Match: 60}}},
+		{Folder: "preview/Cy", Problem: "no audio files"},
+		{Folder: "bootleg/Live"},
+	} {
+		if err := matches.Set(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	folders := testkit.Folders(t)
+	for _, album := range []string{"preview/Sea", "preview/Cy", "bootleg/Live"} {
+		testkit.Album(t, folders, album, ".flac", 2)
+	}
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders)
+
+	_, body := get(t, server, "/eingang", "de")
+	if strings.Contains(body, storeForm) {
+		t.Errorf("a form while the read-only switch is on:\n%s", body)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { in.Watch(ctx, inbox.AlsoImport); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	for deadline := time.Now().Add(writesWait); !in.Writes(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for Watch to take asks")
+		}
+	}
+
+	_, body = get(t, server, "/eingang", "de")
+	for _, want := range []string{`name="folder" value="preview/Sea"`, `name="folder" value="bootleg/Live"`, `<option value="rel-1">Sea – Bo (2001) · CD · 97 %</option>`, `<option value="rel-2">Sea (Live) – Bo · 60 %</option>`, ">Einlagern<"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%q missing:\n%s", want, body)
+		}
+	}
+	if n := strings.Count(body, storeForm); n != 2 {
+		t.Errorf("%d forms, want 2 (preview/Sea, bootleg/Live; not preview/Cy with a problem):\n%s", n, body)
+	}
+	if strings.Count(body, "<select") != 1 {
+		t.Errorf("bootleg offers a choice:\n%s", body)
+	}
+}
+
+// The form queues the import and shows the page again; the album's
+// state then shows. A form from another site is refused, and so is a
+// store while the read-only switch is on.
+func TestInboxStore(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "bootleg/Live", ".flac", 2)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders)
+
+	// The search stores what the folder holds; the clock says it is quiet.
+	later := time.Now().Add(2 * time.Minute)
+	if err := in.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
+		t.Fatal(err)
+	}
+	form := url.Values{"folder": {"bootleg/Live"}}
+
+	if got := post(t, server, "/eingang/einlagern", form, "same-origin"); got != http.StatusConflict {
+		t.Errorf("store with the read-only switch on: %d, want 409", got)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { in.Watch(ctx, inbox.AlsoImport); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	for deadline := time.Now().Add(writesWait); !in.Writes(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for Watch to take asks")
+		}
+	}
+
+	if got := post(t, server, "/eingang/einlagern", form, "cross-site"); got != http.StatusForbidden {
+		t.Errorf("form from another site: %d, want 403", got)
+	}
+	if got := post(t, server, "/eingang/einlagern", url.Values{"folder": {"bootleg/Nope"}}, "same-origin"); got != http.StatusBadRequest {
+		t.Errorf("unknown folder: %d, want 400", got)
+	}
+	if got := post(t, server, "/eingang/einlagern", form, "same-origin"); got != http.StatusSeeOther {
+		t.Fatalf("store: %d, want 303", got)
+	}
+
+	// The background run takes the ask: the row shows the album stored.
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, body := get(t, server, "/eingang", "de"); strings.Contains(body, ">eingelagert<") {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Error("the asked import left no trace on the page")
 }

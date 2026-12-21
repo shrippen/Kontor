@@ -50,11 +50,10 @@ func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 
 // refresh does the search and returns what each folder holds now.
 func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.Found, error) {
-	albums, bare, err := scan.List(ctx, s.folders, model.RootInbox)
+	current, err := s.holding(ctx)
 	if err != nil {
 		return nil, err
 	}
-	current := units(albums, bare)
 	stored, err := s.matches.All()
 	if err != nil {
 		return nil, err
@@ -79,6 +78,15 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 	return current, s.matches.Drop(gone)
 }
 
+// holding scans the inbox and returns what each folder holds now.
+func (s *Service) holding(ctx context.Context) (map[string]model.Found, error) {
+	albums, bare, err := scan.List(ctx, s.folders, model.RootInbox)
+	if err != nil {
+		return nil, err
+	}
+	return units(albums, bare), nil
+}
+
 // Mode says whether Watch also imports.
 type Mode int
 
@@ -93,8 +101,20 @@ const (
 // Watch searches new albums in auto and preview, and lists those in
 // bootleg, until ctx ends: at
 // start, settle after the last write, and every so often; in mode
-// AlsoImport it then imports what is sure in auto.
+// AlsoImport it then imports what is sure in auto, and what the owner
+// asks for (Ask), in a second goroutine.
 func (s *Service) Watch(ctx context.Context, mode Mode) {
+	if mode == AlsoImport {
+		s.writing.Store(true)
+		defer s.writing.Store(false)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			s.serve(ctx)
+		}()
+		defer func() { <-done }()
+	}
+
 	changes, err := s.writes(ctx)
 	if err != nil {
 		slog.Warn("watch the inbox; looking every "+every.String()+" only", "err", err)

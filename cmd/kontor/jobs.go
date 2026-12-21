@@ -38,8 +38,9 @@ func (a *app) scan(ctx context.Context) (library.Result, error) {
 
 // watchInbox searches new albums in auto and preview (E-06) while the
 // server runs, and imports what is sure in auto (E-01) unless the
-// read-only switch is on. The search only reads; an import takes the
-// lock of services/change.
+// read-only switch is on; the same run stores what the owner asks for on
+// the inbox page. The search only reads; an import takes the lock of
+// services/change.
 func (a *app) watchInbox(ctx context.Context) {
 	mode := inbox.AlsoImport
 	if a.set.ReadOnly {

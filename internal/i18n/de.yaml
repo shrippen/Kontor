@@ -74,7 +74,7 @@ nav.upkeep: Wartung
 nav.inbox: Eingang
 inbox.sum: "%s Ordner in auto, preview und bootleg; gesucht wird nur in auto und preview."
 inbox.none: In auto, preview und bootleg liegt noch kein Ordner, der schon ruht.
-inbox.readonly: Die Suche läuft im Hintergrund, 65 s nach dem letzten Schreiben in einen Ordner; ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gespeichert hat; ein Ordner, der noch nicht ruht oder den MusicBrainz noch nicht beantwortet hat, fehlt hier. Ordner in bootleg erscheinen ungesucht, innerhalb von 10 Minuten, nachdem sie ruhen. Ein sicheres Album in auto importiert Kontor selbst, einmal; der Ordner bleibt im Eingang und gilt als eingelagert. Ist der Schalter „nur lesen“ an, wird nichts importiert.
+inbox.readonly: "Die Suche läuft im Hintergrund, 65 s nach dem letzten Schreiben in einen Ordner; ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gespeichert hat; ein Ordner, der noch nicht ruht oder den MusicBrainz noch nicht beantwortet hat, fehlt hier. Ordner in bootleg erscheinen ungesucht, innerhalb von 10 Minuten, nachdem sie ruhen. Ein sicheres Album in auto importiert Kontor selbst, einmal; der Ordner bleibt im Eingang und gilt als eingelagert. Jedes andere Album lagerst du mit „Einlagern“ ein: Kontor reiht es ein und importiert es im Hintergrund. Solange es wartet, zeigt die Zeile weiter das Formular; nach einem Neustart ist der Auftrag weg. Der Zustand erscheint, sobald der Import begonnen hat. Ist der Schalter „nur lesen“ an, wird nichts eingelagert und es gibt keinen Knopf."
 inbox.folder: Ordner
 inbox.best: Bester Fund
 inbox.match: Übereinstimmung
@@ -83,7 +83,9 @@ inbox.sure: sicher
 inbox.choose: wählen
 inbox.problem: Problem
 inbox.nothing: Nichts gefunden
-inbox.bootleg: "Bootleg: behält seine Tags und bekommt RELEASESTATUS=bootleg. Einlagern mit „kontor preview %s“, dann „kontor apply <Nummer>“."
+inbox.store: Einlagern
+inbox.release: Treffer wählen
+inbox.bootleg: "Bootleg: behält seine Tags und bekommt RELEASESTATUS=bootleg. Einlagern erst nach deiner Bestätigung mit dem Knopf."
 inbox.import.applied: eingelagert
 inbox.import.undone: zurückgenommen
 inbox.import.running: wird importiert

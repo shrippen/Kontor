@@ -137,6 +137,8 @@ edit, cover, lyrics, moving folders, undo):
   `inbox` and `library`, the findings in
   `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags, picture
   and side file.
+- Until `jobs` exists, `services/inbox` has a queue of its own for the owner's store requests
+  (`asks`, in memory, lost on restart) and a second goroutine in `Watch` that serves it.
 - `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
   maintenance page); `services/inbox` computes a new album's path without it, and
   `services/change` refuses a second album for a folder.

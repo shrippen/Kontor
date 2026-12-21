@@ -34,24 +34,38 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 		return err
 	}
 	for _, f := range ready(found, current, now, s.rules.Sure) {
-		id, _, err := s.changes.Tried(f.Folder)
-		if err != nil {
-			return err
-		}
-		if id != 0 {
-			continue
-		}
-
-		// Before each album: the library not mounted is no album's
-		// fault, and a preview made then would be left behind.
-		if err := s.changes.Writable(); err != nil {
-			return err
-		}
-		if err := s.importOne(ctx, f); err != nil {
+		if err := s.importOnce(ctx, f, f.Candidates[0].ReleaseID); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// importOnce imports a folder as a release unless an import of it was
+// tried before. One import runs at a time, so the owner's ask and a pass
+// never take the same folder twice.
+func (s *Service) importOnce(ctx context.Context, f model.Found, release string) error {
+	s.storing.Lock()
+	defer s.storing.Unlock()
+	return s.importLocked(ctx, f, release)
+}
+
+// importLocked is importOnce with storing held.
+func (s *Service) importLocked(ctx context.Context, f model.Found, release string) error {
+	id, _, err := s.changes.Tried(f.Folder)
+	if err != nil {
+		return err
+	}
+	if id != 0 {
+		return nil
+	}
+
+	// Before each album: the library not mounted is no album's
+	// fault, and a preview made then would be left behind.
+	if err := s.changes.Writable(); err != nil {
+		return err
+	}
+	return s.importOne(ctx, f, release)
 }
 
 // ready returns the stored searches in auto that are sure, without a
@@ -60,10 +74,9 @@ func ready(found, current map[string]model.Found, now time.Time, sure int) []mod
 	var out []model.Found
 	for _, folder := range slices.Sorted(maps.Keys(found)) {
 		f := found[folder]
-		unit, ok := current[folder]
 		switch {
 		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", !isSure(f, sure):
-		case !ok, !same(f, unit), now.Sub(unit.Changed) < quiet:
+		case !settled(f, current, now):
 		default:
 			out = append(out, f)
 		}
@@ -71,16 +84,22 @@ func ready(found, current map[string]model.Found, now time.Time, sure int) []mod
 	return out
 }
 
+// settled says whether a folder still holds what its search saw and has
+// been quiet (E-06).
+func settled(f model.Found, current map[string]model.Found, now time.Time) bool {
+	unit, ok := current[f.Folder]
+	return ok && same(f, unit) && now.Sub(unit.Changed) >= quiet
+}
+
 // isSure says whether the best release of a search is sure.
 func isSure(f model.Found, sure int) bool {
 	return len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" && match.Sure(f.Candidates[0].Match, sure)
 }
 
-// importOne imports one album as its best release. What fails on the
-// album is stored as its problem; ctx ending and a library that cannot
-// be written stop the pass.
-func (s *Service) importOne(ctx context.Context, f model.Found) error {
-	release := f.Candidates[0].ReleaseID
+// importOne imports one album as a release, or with its own tags when
+// release is empty. What fails on the album is stored as its problem;
+// ctx ending and a library that cannot be written stop the pass.
+func (s *Service) importOne(ctx context.Context, f model.Found, release string) error {
 	err := s.importAs(ctx, f.Folder, release)
 	switch {
 	case ctx.Err() != nil:
@@ -91,11 +110,11 @@ func (s *Service) importOne(ctx context.Context, f model.Found) error {
 		slog.Info("album imported", "folder", f.Folder, "release", release)
 		return nil
 	case errors.As(err, new(*outsideError)) && !lasting(err):
-		slog.Warn("import a sure album; trying again later", "folder", f.Folder, "err", err)
+		slog.Warn("import an album; trying again later", "folder", f.Folder, "err", err)
 		return nil
 	}
 
-	slog.Warn("import a sure album", "folder", f.Folder, "release", release, "err", err)
+	slog.Warn("import an album", "folder", f.Folder, "release", release, "err", err)
 	f.Problem = "import: " + err.Error()
 	return s.matches.Set(f)
 }
