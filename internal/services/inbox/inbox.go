@@ -27,6 +27,14 @@ var errCount = errors.New("number of tracks differs")
 // errEmpty means the folder holds no audio file.
 var errEmpty = errors.New("no audio files")
 
+// folderError is a search that failed on the folder itself (no audio, a
+// file not readable), not on MusicBrainz: it fails again until the folder
+// changes.
+type folderError struct{ err error }
+
+func (e *folderError) Error() string { return e.err.Error() }
+func (e *folderError) Unwrap() error { return e.err }
+
 // Service previews imports.
 type Service struct {
 	folders files.Folders
@@ -105,10 +113,10 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate, error) {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
-		return nil, err
+		return nil, &folderError{err}
 	}
 	if len(found.Tracks) == 0 {
-		return nil, fmt.Errorf("%w: %s", errEmpty, folder)
+		return nil, &folderError{fmt.Errorf("%w: %s", errEmpty, folder)}
 	}
 
 	tags := found.Tracks[0].Tags

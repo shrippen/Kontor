@@ -2,13 +2,13 @@ package inbox
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
 	"strings"
 	"time"
 
-	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 )
@@ -61,20 +61,20 @@ func same(last, now model.Found) bool {
 	return last.Changed.Equal(now.Changed) && last.Files == now.Files && last.Bytes == now.Bytes
 }
 
-// store searches one folder and keeps what it found, or why it found
-// nothing, until the folder changes. A busy or gone MusicBrainz is only
-// logged, so the next run tries again.
+// store searches one folder and keeps what it found, or why the folder
+// cannot be searched, until the folder changes. A failure of MusicBrainz
+// (busy, gone, refusing) is only logged, so the next run tries again.
 func (s *Service) store(ctx context.Context, found model.Found, now time.Time) error {
 	found.Searched = now
 	candidates, err := s.Search(ctx, found.Folder)
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
-	case musicbrainz.IsBusy(err):
+	case errors.As(err, new(*folderError)):
+		found.Problem = err.Error() // e.g. no audio files, a file not readable
+	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
 		return nil
-	case err != nil:
-		found.Problem = err.Error() // e.g. no audio files, a file not readable
 	}
 	found.Candidates = candidates
 	return s.matches.Set(found)

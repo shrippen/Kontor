@@ -554,3 +554,36 @@ func TestRefreshUnreadable(t *testing.T) {
 		t.Errorf("no reason stored: %+v", found)
 	}
 }
+
+// A MusicBrainz that refuses for a while (403) is no reason of the
+// folder's: the next round searches again.
+func TestRefreshRefused(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "auto/new album", ".flac", 13)
+	config(t, folders, false)
+	refused := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case refused:
+			w.WriteHeader(http.StatusForbidden)
+		case r.URL.Path == "/release":
+			w.Write(firstRelease(t))
+		default:
+			w.Write(readFile(t, "../../internal/drivers/musicbrainz/testdata/release.json"))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	a, matches := refresher(t, folders, srv)
+	later := time.Now().Add(2 * time.Minute)
+
+	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+		t.Fatal(err)
+	}
+	refused = false
+	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+		t.Fatal(err)
+	}
+	if found := stored(t, matches)["auto/new album"]; len(found.Candidates) != 1 || found.Problem != "" {
+		t.Errorf("not searched again: %+v", found)
+	}
+}
