@@ -40,8 +40,10 @@ const usage = `usage:
   kontor serve                       run the server
   kontor healthcheck                 exit 0 if the server answers
   kontor version
+  kontor search <folder>             find the releases an inbox folder may be
   kontor preview <folder> [release]  plan the import of an inbox folder, as a
-                                     MusicBrainz release or with its own tags
+                                     MusicBrainz release (ID or address) or
+                                     with its own tags
   kontor show <change>               list the steps of a change
   kontor apply <change>              carry out a planned change
   kontor undo <change>               take an applied change back
@@ -145,6 +147,8 @@ func (a *app) do(ctx context.Context, out io.Writer, command string, args []stri
 		switch command {
 		case "preview":
 			return a.preview(ctx, out, args[0], "")
+		case "search":
+			return a.search(ctx, out, args[0])
 		case "beets":
 			return a.beets(out, args[0])
 		}
@@ -223,6 +227,48 @@ func (a *app) preview(ctx context.Context, out io.Writer, folder, release string
 		fmt.Fprintf(out, "stays behind: %s\n", file.Name)
 	}
 	return nil
+}
+
+// search prints one release a line: ID, MusicBrainz' score, Kontor's
+// match, name, what tells it apart.
+func (a *app) search(ctx context.Context, out io.Writer, folder string) error {
+	found, err := a.inbox.Search(ctx, folder)
+	if err != nil {
+		return err
+	}
+	if len(found) == 0 {
+		fmt.Fprintln(out, "no release found")
+		return nil
+	}
+	for _, c := range found {
+		match := fmt.Sprintf("%.0f %%", c.Match)
+		if c.Unscored != "" {
+			match = "–"
+		}
+		fmt.Fprintf(out, "%s\t%d\t%s\t%s – %s\t%s\n", c.ReleaseID, c.Score, match, c.Artist, c.Title, details(c))
+	}
+	return nil
+}
+
+// details is e.g. "1994 DE CD, 11 tracks, Harbour Records FS-1".
+func details(c model.Candidate) string {
+	var first []string
+	if c.Year > 0 {
+		first = append(first, strconv.Itoa(c.Year))
+	}
+	for _, part := range []string{c.Country, c.Format} {
+		if part != "" {
+			first = append(first, part)
+		}
+	}
+	out := strings.Join(first, " ") + fmt.Sprintf(", %d tracks", c.Tracks)
+	if label := strings.TrimSpace(c.Label + " " + c.CatalogNumber); label != "" {
+		out += ", " + label
+	}
+	if c.Unscored != "" {
+		out += ", not scored: " + c.Unscored
+	}
+	return out
 }
 
 func (a *app) beets(out io.Writer, file string) error {

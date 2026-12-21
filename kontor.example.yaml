@@ -24,7 +24,7 @@ scan_every: 6h
 #            $label $mb_albumid $media $original_year $title $track
 #            $tracktotal $year
 # Functions: %if{x,then,else} %title{} %upper{} %lower{} %left{x,n}
-#            %right{x,n}; %aunique{} is accepted but does nothing yet
+#            %right{x,n} %aunique{keys,disambiguators,brackets} as in beets
 # Literal:   $$ $% $, $}
 #
 # Changing a rule moves nothing: it counts for new albums only.

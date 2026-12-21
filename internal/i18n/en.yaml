@@ -79,7 +79,8 @@ upkeep.more: More
 upkeep.album: Album
 upkeep.artist: Artist
 upkeep.is: Folder now
-upkeep.want: Folder by the rules
+upkeep.want: Folder wanted
+upkeep.format: Format
 upkeep.files: Files
 hint.case: Folder spelt differently
 hint.case.text: "The folder differs from the path rules only in capitals. Proposal: rename it as the tags spell it."
@@ -97,6 +98,8 @@ hint.mixed: Mixed formats
 hint.mixed.text: "The tracks come in different formats. Proposal: keep one version."
 hint.noid: No MusicBrainz ID
 hint.noid.text: "Without an ID Kontor cannot check the tags. Proposal: match the album through the inbox."
+hint.twin: Twice
+hint.twin.text: "The same MusicBrainz release lies in several folders with the same tracks. Proposal: check whether they are copies, then keep the better one."
 hint.bare: Folder without music
 hint.bare.text: "The folder holds only leftovers such as lyrics or pictures, no album. A move often leaves them behind. Proposal: check and move to the trash."
 hint.nopath: Tags not enough for the path

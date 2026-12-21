@@ -158,37 +158,55 @@ func (s *Service) want() error {
 		taken[folder] = true
 	}
 
+	firsts, among, err := s.firstTracks()
+	if err != nil {
+		return err
+	}
 	wanted := map[string]model.Wanted{}
 	wishes := map[string]int{} // how many albums want a folder
-	err = s.albums.FirstTracks(func(folder, name string, tags model.Tags) error {
-		track, err := s.rules.Track(tags, path.Ext(name))
+	for _, f := range firsts {
+		track, err := s.rules.TrackAmong(f.tags, path.Ext(f.name), among, f.folder)
 		if errors.Is(err, paths.ErrTags) {
-			wanted[folder] = model.Wanted{NoPath: true}
-			return nil
+			wanted[f.folder] = model.Wanted{NoPath: true}
+			continue
 		}
 		if err != nil {
 			return err
 		}
 		dir := path.Dir(track)
 		wishes[dir]++
-		if dir != folder {
-			wanted[folder] = model.Wanted{Path: dir}
+		if dir != f.folder {
+			wanted[f.folder] = model.Wanted{Path: dir}
 		}
-		return nil
-	})
-	if err != nil {
-		return err
 	}
 
 	// A folder another album is in, or several want, is no proposal: two
-	// editions beets kept apart with %aunique want the same name until
-	// Kontor tells them apart (S-06).
+	// albums %aunique cannot tell apart would end up in one.
 	for folder, w := range wanted {
 		if w.Path != "" && (taken[w.Path] || wishes[w.Path] > 1) {
 			delete(wanted, folder)
 		}
 	}
 	return s.albums.SetWanted(wanted)
+}
+
+// first is the first readable track of an album.
+type first struct {
+	folder, name string
+	tags         model.Tags
+}
+
+// firstTracks reads the first track of every album, and puts them all in
+// a catalogue for %aunique: an album's path depends on the others.
+func (s *Service) firstTracks() ([]first, *paths.Catalogue, error) {
+	var out []first
+	among := paths.NewCatalogue()
+	err := s.albums.FirstTracks(func(folder, name string, tags model.Tags) error {
+		out = append(out, first{folder: folder, name: name, tags: tags})
+		among.Add(folder, tags)
+		return nil
+	})
+	return out, among, err
 }
 
 // Hints proposes the maintenance each album needs (L-09), from the
@@ -217,6 +235,11 @@ func (s *Service) Hints() ([]model.Hint, error) {
 		}
 		out = append(out, checks.Hints(c, want)...)
 	}
+	contents, err := s.albums.Contents()
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, checks.Twins(cards, contents)...)
 
 	rest, err := s.albums.Leftovers()
 	if err != nil {

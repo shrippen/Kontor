@@ -86,6 +86,28 @@ type Folder struct {
 type Release struct {
 	ID     string
 	Tracks []ReleaseTrack
+	Source []byte // the service's answer, for scoring; nil when none
+}
+
+// Query is what a search for a release knows of an inbox folder.
+type Query struct {
+	Artist, Album string
+	Tracks        int // 0: unknown
+}
+
+// Candidate is a release a search found, with what tells it apart.
+type Candidate struct {
+	ReleaseID     string
+	Title, Artist string
+	Year          int
+	Country       string
+	Label         string
+	CatalogNumber string
+	Format        string // e.g. "CD" or "CD + DVD"
+	Tracks        int
+	Score         int     // MusicBrainz' own, 0 to 100
+	Match         float64 // Kontor's, the folder's tags against the release, 0 to 100
+	Unscored      string  // why there is no Match, e.g. "release has no audio tracks"; "" when scored
 }
 
 // ReleaseTrack is the proposal for one track, in playing order.
@@ -229,11 +251,12 @@ const (
 	HintYear       HintKind = "year"       // no year, or one before 1900
 	HintMixed      HintKind = "mixed"      // tracks in different formats
 	HintNoID       HintKind = "noid"       // no MusicBrainz ID, so tags cannot be checked
+	HintTwin       HintKind = "twin"       // the same MusicBrainz release in another folder too
 	HintBare       HintKind = "bare"       // a folder without music, not an album
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID, HintBare}
+var HintKinds = []HintKind{HintCase, HintFolder, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID, HintTwin, HintBare}
 
 // Wanted is where the path rules want an album, as the scan found it.
 type Wanted struct {

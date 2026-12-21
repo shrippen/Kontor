@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"net/http"
 	"slices"
 	"strconv"
@@ -57,13 +58,19 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, "wartung", "nav.upkeep", data)
 		return
 	}
-	slices.SortFunc(rows, func(a, b model.Hint) int { return strings.Compare(a.Card.Folder, b.Card.Folder) })
+	// By folder; the copies of one release stand together.
+	slices.SortFunc(rows, func(a, b model.Hint) int {
+		if kind == model.HintTwin {
+			return cmp.Or(strings.Compare(a.Card.ReleaseID, b.Card.ReleaseID), strings.Compare(a.Card.Folder, b.Card.Folder))
+		}
+		return strings.Compare(a.Card.Folder, b.Card.Folder)
+	})
 	start, _ := strconv.Atoi(r.URL.Query().Get("ab"))
 	start = min(max(start, 0), len(rows))
 	end := min(start+upkeepRows, len(rows))
 	data.Kind, data.Rows = kind, rows[start:end]
 	if end < len(rows) {
-		data.More = "/wartung?art=" + string(kind) + "&ab=" + strconv.Itoa(end)
+		data.More = "/wartung?art=" + string(kind) + "&ab=" + strconv.Itoa(end) + "#liste"
 	}
 	s.render(w, r, "wartung", "nav.upkeep", data)
 }

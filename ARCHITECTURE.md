@@ -17,7 +17,7 @@ All under `internal/` unless the path starts elsewhere.
 | Path | Its one task |
 |---|---|
 | `cmd/kontor/` | The program: opens the database, wires the parts, lists the background runs, starts the server. Decides nothing; how the command line prints a change is listed under "Known deviations". |
-| `cmd/kontor/cli.go` | The command line, a second way to work besides the pages. Each command for the work (preview, show, apply, undo, retry, changes, adopt) calls one service and prints its answer; `serve`, `healthcheck` and `version` run the program. |
+| `cmd/kontor/cli.go` | The command line, a second way to work besides the pages. Each command for the work (search, preview, show, apply, undo, retry, changes, adopt) calls one service and prints its answer; `serve`, `healthcheck` and `version` run the program. |
 | `web/` | Pages, forms, live progress. A page reads only what is already in the database. |
 | `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `structure`, `lyrics`, `health`, `watch`, `fetch`, `history`, `auth` (the password and who is signed in). Two are shared by all: `jobs` and `change`. |
 | `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. |
@@ -137,5 +137,6 @@ edit, cover, lyrics, moving folders, undo):
   numbers and titles must not speak against it), the findings in
   `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags, picture
   and side file.
-- `paths` cannot yet tell two albums with the same folder name apart (beets' `%aunique`);
-  `services/change` refuses the second one.
+- `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
+  maintenance page); `services/inbox` computes a new album's path without it, and
+  `services/change` refuses a second album for a folder.

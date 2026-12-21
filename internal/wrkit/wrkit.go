@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -52,6 +53,7 @@ func ParseRelease(data []byte) (model.Release, error) {
 	if err != nil {
 		return model.Release{}, err
 	}
+	out.Source = data
 	for _, track := range out.Tracks {
 		setDate(track.Tags, model.TagDate, when.Release)
 		setDate(track.Tags, model.TagOriginalDate, when.Group.First)
@@ -81,17 +83,12 @@ func fromRelease(rel *musicbrainz.Release) (model.Release, error) {
 	return out, nil
 }
 
-// mediaTracks proposes the tags of one disc. Video discs are left out.
+// dataTrack is MusicBrainz' title for the data part of an enhanced CD.
+const dataTrack = "[data track]"
+
+// mediaTracks proposes the tags of one disc.
 func mediaTracks(rel *musicbrainz.Release, media *musicbrainz.Media) []model.ReleaseTrack {
-	if strings.Contains(media.Format, "DVD") || strings.Contains(media.Format, "Blu-ray") {
-		return nil
-	}
-
-	tracks := media.Tracks
-	if media.Pregap != nil {
-		tracks = append([]musicbrainz.Track{*media.Pregap}, tracks...)
-	}
-
+	tracks, skipped := audioTracks(media)
 	out := make([]model.ReleaseTrack, 0, len(tracks))
 	for i := range tracks {
 		out = append(out, model.ReleaseTrack{
@@ -99,7 +96,40 @@ func mediaTracks(rel *musicbrainz.Release, media *musicbrainz.Media) []model.Rel
 			Tags:   trackTags(rel, media, &tracks[i]),
 		})
 	}
+
+	// wrtag's total counts what was left out: 4 for 2 songs, a video and
+	// a data track. The album would look incomplete.
+	if skipped > 0 {
+		total := strconv.Itoa(media.TrackCount - skipped)
+		for _, track := range out {
+			track.Tags[model.TagTrackTotal] = []string{total}
+		}
+	}
 	return out
+}
+
+// audioTracks are the tracks of one disc that can be files, with the
+// number left out. Video discs are left out, and so are a video and a
+// data track on an audio disc, as in wrtag's releaseTracks, which is not
+// exported.
+func audioTracks(media *musicbrainz.Media) ([]musicbrainz.Track, int) {
+	if strings.Contains(media.Format, "DVD") || strings.Contains(media.Format, "Blu-ray") {
+		return nil, 0
+	}
+
+	tracks := media.Tracks
+	if media.Pregap != nil {
+		tracks = append([]musicbrainz.Track{*media.Pregap}, tracks...)
+	}
+
+	out := make([]musicbrainz.Track, 0, len(tracks))
+	for _, track := range tracks {
+		if track.Recording.Video || track.Title == dataTrack {
+			continue
+		}
+		out = append(out, track)
+	}
+	return out, len(tracks) - len(out)
 }
 
 // describing are the tags whose absence says something: without a comment it

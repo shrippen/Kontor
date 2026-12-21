@@ -120,8 +120,15 @@ func compile(set settings.PathRule) (rule, error) {
 	return out, nil
 }
 
-// Track returns the path below the library, e.g. for ext ".flac".
+// Track returns the path below the library, e.g. for ext ".flac", as if
+// no other album were there (%aunique gives nothing).
 func (r *Rules) Track(tags model.Tags, ext string) (string, error) {
+	return r.TrackAmong(tags, ext, nil, "")
+}
+
+// TrackAmong is Track among the albums of a catalogue; self is the
+// album's own folder there, "" for one not in it.
+func (r *Rules) TrackAmong(tags model.Tags, ext string, among *Catalogue, self string) (string, error) {
 	have := read(tags)
 	for _, need := range []string{"albumartist", "album", "title"} {
 		if have[need] == "" {
@@ -131,7 +138,7 @@ func (r *Rules) Track(tags model.Tags, ext string) (string, error) {
 
 	for _, rule := range r.rules {
 		if rule.fits(have) {
-			return r.build(rule, have, ext)
+			return r.build(rule, scope{have: have, among: among, self: self}, ext)
 		}
 	}
 	return "", fmt.Errorf("%w: none fits", ErrRule)
@@ -146,7 +153,7 @@ func (r rule) fits(have values) bool {
 	return true
 }
 
-func (r *Rules) build(rule rule, have values, ext string) (string, error) {
+func (r *Rules) build(rule rule, s scope, ext string) (string, error) {
 	names := make([]string, len(rule.parts))
 	for i, part := range rule.parts {
 		extension := ""
@@ -154,7 +161,7 @@ func (r *Rules) build(rule rule, have values, ext string) (string, error) {
 			extension = ext
 		}
 
-		name := r.clean(part.text(have), extension)
+		name := r.clean(part.text(s), extension)
 		if name == extension || name == "." || name == ".." {
 			return "", fmt.Errorf("%w: a folder or file without a name", ErrTags)
 		}

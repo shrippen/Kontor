@@ -53,3 +53,32 @@ func Hints(c model.Card, want model.Wanted) []model.Hint {
 	}
 	return out
 }
+
+// Twins names every album whose MusicBrainz release lies in another
+// folder too with the same tracks: the halves of a release on CD1 and
+// CD2 are no copies. contents holds each folder's tracks as one text.
+func Twins(cards []model.Card, contents map[string]string) []model.Hint {
+	folders := map[string][]model.Card{} // release ID and tracks → albums
+	var ids []string
+	for _, c := range cards {
+		if c.ReleaseID == "" {
+			continue
+		}
+		id := c.ReleaseID + "\n" + contents[c.Folder]
+		if len(folders[id]) == 0 {
+			ids = append(ids, id)
+		}
+		folders[id] = append(folders[id], c)
+	}
+
+	var out []model.Hint
+	for _, id := range ids {
+		if len(folders[id]) < 2 {
+			continue
+		}
+		for _, c := range folders[id] {
+			out = append(out, model.Hint{Kind: model.HintTwin, Card: c})
+		}
+	}
+	return out
+}
