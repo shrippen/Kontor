@@ -104,7 +104,9 @@ type Candidate struct {
 	CatalogNumber string
 	Format        string // e.g. "CD" or "CD + DVD"
 	Tracks        int
-	Score         int // MusicBrainz' own, 0 to 100
+	Score         int     // MusicBrainz' own, 0 to 100
+	Match         float64 // Kontor's, the folder's tags against the release, 0 to 100
+	Unscored      string  // why there is no Match, e.g. "release has no audio tracks"; "" when scored
 }
 
 // ReleaseTrack is the proposal for one track, in playing order.
