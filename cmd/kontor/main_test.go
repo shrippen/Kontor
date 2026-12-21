@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -126,8 +127,16 @@ func TestSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	release, err := os.ReadFile("../../internal/drivers/musicbrainz/testdata/release.json")
+	if err != nil {
+		t.Fatal(err)
+	}
 	var query string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/release" {
+			w.Write(release) // each found release, to compare with the folder
+			return
+		}
 		query = r.URL.Query().Get("query")
 		w.Write(data)
 	}))
@@ -152,12 +161,18 @@ func TestSearch(t *testing.T) {
 		t.Errorf("query %s, want %s", query, want)
 	}
 	for _, want := range []string{
-		"aaaaaaaa-0000-0000-0000-000000000001\t100\tAnn & Bo – Fog & Sea\t1994 DE CD, 11 tracks, Harbour Records FS-1",
-		"aaaaaaaa-0000-0000-0000-000000000002\t87\tAnn – Fog & Sea\t2001 Digital Media, 13 tracks",
+		"aaaaaaaa-0000-0000-0000-000000000001\t100\t",
+		"\tAnn & Bo – Fog & Sea\t1994 DE CD, 11 tracks, Harbour Records FS-1",
+		"aaaaaaaa-0000-0000-0000-000000000002\t87\t",
+		"\tAnn – Fog & Sea\t2001 Digital Media, 13 tracks",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("no %q in\n%s", want, out.String())
 		}
+	}
+	// Kontor's own score, from the tags, e.g. "\t31 %\t".
+	if !regexp.MustCompile(`(?m)^aaaaaaaa-0000-0000-0000-000000000001\t100\t\d+ %\t`).MatchString(out.String()) {
+		t.Errorf("no score of the tags in\n%s", out.String())
 	}
 	if !maps.Equal(before, testkit.Tree(t, folders[model.RootInbox])) {
 		t.Error("the inbox changed")

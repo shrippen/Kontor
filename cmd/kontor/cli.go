@@ -228,7 +228,8 @@ func (a *app) preview(ctx context.Context, out io.Writer, folder, release string
 	return nil
 }
 
-// search prints one release a line: ID, score, name, what tells it apart.
+// search prints one release a line: ID, MusicBrainz' score, Kontor's
+// match, name, what tells it apart.
 func (a *app) search(ctx context.Context, out io.Writer, folder string) error {
 	found, err := a.inbox.Search(ctx, folder)
 	if err != nil {
@@ -239,7 +240,7 @@ func (a *app) search(ctx context.Context, out io.Writer, folder string) error {
 		return nil
 	}
 	for _, c := range found {
-		fmt.Fprintf(out, "%s\t%d\t%s – %s\t%s\n", c.ReleaseID, c.Score, c.Artist, c.Title, details(c))
+		fmt.Fprintf(out, "%s\t%d\t%.0f %%\t%s – %s\t%s\n", c.ReleaseID, c.Score, c.Match, c.Artist, c.Title, details(c))
 	}
 	return nil
 }

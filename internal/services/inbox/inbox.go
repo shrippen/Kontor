@@ -2,10 +2,12 @@
 package inbox
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
@@ -95,8 +97,8 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 }
 
 // Search finds the releases an inbox folder may be, by the album artist
-// (else the artist), the album and the number of its tracks. Nothing
-// changes.
+// (else the artist), the album and the number of its tracks, best match
+// with the folder's tags first. Nothing changes.
 func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate, error) {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
@@ -112,7 +114,26 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 		artist = wrkit.Get(tags, model.TagArtist)
 	}
 	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
-	return s.mb.Search(ctx, query)
+	candidates, err := s.mb.Search(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+
+	// Each release against the folder's tags, in playing order.
+	sortTracks(found.Tracks)
+	have := make([]model.Tags, len(found.Tracks))
+	for i, track := range found.Tracks {
+		have[i] = track.Tags
+	}
+	for i, c := range candidates {
+		release, err := s.mb.Release(ctx, c.ReleaseID)
+		if err != nil {
+			return nil, err
+		}
+		candidates[i].Match, _ = wrkit.Similarity(have, release)
+	}
+	slices.SortStableFunc(candidates, func(a, b model.Candidate) int { return cmp.Compare(b.Match, a.Match) })
+	return candidates, nil
 }
 
 // proposal asks MusicBrainz, or lets the album propose its own tags.
