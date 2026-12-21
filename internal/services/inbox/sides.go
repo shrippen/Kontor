@@ -68,9 +68,10 @@ func withSides(wishes []plan.Wish, others []model.File, folder string) (come []s
 		ext := strings.ToLower(path.Ext(file.Name))
 		switch {
 		case !dirs[path.Dir(filepath.ToSlash(file.Name))]:
+		case strings.HasPrefix(path.Base(filepath.ToSlash(file.Name)), "."): // AppleDouble "._album.cue"
 		case lyricExts[ext]:
 			wish, ok := byKey[wrkit.NameKey(filepath.ToSlash(file.Name))]
-			if ok && take(file, strings.TrimSuffix(wish.Path, path.Ext(wish.Path))+path.Ext(file.Name)) {
+			if ok && take(file, strings.TrimSuffix(wish.Path, path.Ext(wish.Path))+ext) {
 				continue
 			}
 		case albumExts[ext]:

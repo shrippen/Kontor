@@ -22,6 +22,7 @@ func TestWithSides(t *testing.T) {
 		"album.cue", "CD2/album.cue", "rip.log", // the second cue is taken already
 		"front.png", "Folder.JPG", "cover.gif", "Scans/cover.jpg", // Folder wins, the others stay
 		"notes.txt", "Scans/rip.log", "x.pdf",
+		"._album.cue", "CD2/._02 x.lrc", // hidden: stay
 	}
 	var others []model.File
 	for _, name := range names {
@@ -34,7 +35,7 @@ func TestWithSides(t *testing.T) {
 		got[side.file.Name] = side.to
 	}
 	want := map[string]string{
-		"01 CAFÉ.LRC":   "A/B/01.01 - Cafe.LRC",
+		"01 CAFÉ.LRC":   "A/B/01.01 - Cafe.lrc",
 		"CD2/02 x.elrc": "A/B/02.02 - X.elrc",
 		"album.cue":     "A/B/album.cue",
 		"rip.log":       "A/B/rip.log",
@@ -48,7 +49,7 @@ func TestWithSides(t *testing.T) {
 	for _, file := range left {
 		stay = append(stay, file.Name)
 	}
-	wantStay := []string{"02 x.lrc", "01 other.lrc", "CD2/album.cue", "front.png", "cover.gif", "Scans/cover.jpg", "notes.txt", "Scans/rip.log", "x.pdf"}
+	wantStay := []string{"02 x.lrc", "01 other.lrc", "CD2/album.cue", "front.png", "cover.gif", "Scans/cover.jpg", "notes.txt", "Scans/rip.log", "x.pdf", "._album.cue", "CD2/._02 x.lrc"}
 	if !slices.Equal(stay, wantStay) {
 		t.Errorf("stay behind: %v", stay)
 	}
@@ -72,5 +73,16 @@ func TestCoverOrder(t *testing.T) {
 		if len(come) != 1 || come[0].file.Name != want {
 			t.Errorf("%v: %v, want %s", names, come, want)
 		}
+	}
+}
+
+// A track named in NFD finds its lyrics named in NFC.
+func TestLyricsUnicodeForm(t *testing.T) {
+	nfd, nfc := "01 Cafe\u0301", "01 Caf\u00e9"
+	wishes := []plan.Wish{{Track: model.Track{Place: model.Place{Rel: "in/" + nfd + ".flac"}}, Path: "A/B/01.flac"}}
+
+	come, left := withSides(wishes, []model.File{{Name: nfc + ".lrc"}}, "in")
+	if len(come) != 1 || come[0].to != "A/B/01.lrc" || len(left) != 0 {
+		t.Errorf("come %v, left %v", come, left)
 	}
 }
