@@ -61,13 +61,16 @@ func Handler(lib *library.Service, in *inbox.Service, signIn *auth.Service) http
 	mux.HandleFunc("GET /bibliothek", s.wall)
 	mux.HandleFunc("GET /wartung", s.upkeep)
 	mux.HandleFunc("GET /eingang", s.inboxPage)
+	mux.HandleFunc("POST /eingang/einlagern", s.store)
 	mux.HandleFunc("GET /album/{folder...}", s.album)
 	mux.HandleFunc("GET /cover/{folder...}", s.cover)
 	mux.HandleFunc("GET "+signInPath, s.signInPage)
 	mux.HandleFunc("POST "+signInPath, s.signIn)
 	mux.HandleFunc("POST /abmelden", s.signOut)
 	mux.HandleFunc("GET /stand", s.scanState)
-	return s.guard(mux)
+
+	// A form from another site must not store albums with the owner's cookie.
+	return http.NewCrossOriginProtection().Handler(s.guard(mux))
 }
 
 // parse reads every page together with the frame around it.
@@ -122,6 +125,14 @@ func (s *server) renderAs(w http.ResponseWriter, r *http.Request, status int, pa
 func (s *server) fail(w http.ResponseWriter, err error) {
 	if errors.Is(err, library.ErrNoAlbum) {
 		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	switch {
+	case errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull):
+		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
 	slog.Error("page", "err", err)

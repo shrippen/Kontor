@@ -14,7 +14,15 @@ type Result struct {
 	Percent int               // the best release's match, cut to whole percent: 94.6 is 94
 	Sure    bool              // match.Sure with the setting: high enough to import without asking
 	Import  model.ChangeState // its import, once one was carried out or began; "" before
+	Askable bool              // the owner may store it now (Ask): Watch writes, no import, no problem, something to store
+	Choices []Choice          // the releases to choose from, best first, when Askable
 	Bootleg bool              // from bootleg: never searched, keeps its own tags (E-03)
+}
+
+// Choice is a release the owner may store a folder as.
+type Choice struct {
+	model.Candidate
+	Percent int // its match, cut to whole percent
 }
 
 // Results lists what the background search found for the folders in auto
@@ -34,6 +42,12 @@ func (s *Service) Results() ([]Result, error) {
 		}
 		if _, r.Import, err = s.changes.Tried(f.Folder); err != nil {
 			return nil, err
+		}
+		r.Askable = s.Writes() && r.Import == "" && f.Problem == "" && (r.Bootleg || len(f.Candidates) > 0)
+		if r.Askable {
+			for _, c := range f.Candidates {
+				r.Choices = append(r.Choices, Choice{Candidate: c, Percent: match.Percent(c.Match)})
+			}
 		}
 		out = append(out, r)
 	}

@@ -93,8 +93,20 @@ const (
 // Watch searches new albums in auto and preview, and lists those in
 // bootleg, until ctx ends: at
 // start, settle after the last write, and every so often; in mode
-// AlsoImport it then imports what is sure in auto.
+// AlsoImport it then imports what is sure in auto, and what the owner
+// asks for (Ask), in a second goroutine.
 func (s *Service) Watch(ctx context.Context, mode Mode) {
+	if mode == AlsoImport {
+		s.writing.Store(true)
+		defer s.writing.Store(false)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			s.serve(ctx)
+		}()
+		defer func() { <-done }()
+	}
+
 	changes, err := s.writes(ctx)
 	if err != nil {
 		slog.Warn("watch the inbox; looking every "+every.String()+" only", "err", err)

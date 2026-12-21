@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
@@ -51,6 +53,9 @@ type Service struct {
 	changes *change.Service
 	matches *repos.Matches
 	rules   Rules
+	asks    chan ask    // owner's requests to store an album, served by Watch
+	writing atomic.Bool // Watch serves asks: it runs in mode AlsoImport
+	storing sync.Mutex  // one import at a time, whoever asks
 }
 
 // Rules are the owner's, from the settings.
@@ -62,7 +67,7 @@ type Rules struct {
 
 // New returns the service.
 func New(folders files.Folders, mb *musicbrainz.Client, changes *change.Service, matches *repos.Matches, rules Rules) *Service {
-	return &Service{folders: folders, mb: mb, changes: changes, matches: matches, rules: rules}
+	return &Service{folders: folders, mb: mb, changes: changes, matches: matches, rules: rules, asks: make(chan ask, askQueue)}
 }
 
 // Preview is what an import would do.
