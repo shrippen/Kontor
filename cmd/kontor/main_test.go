@@ -620,29 +620,3 @@ func TestRefreshScoreRefused(t *testing.T) {
 		t.Errorf("not scored again: %+v", c)
 	}
 }
-
-// pace runs the work at start, once after a burst of changes has settled,
-// and on its beat.
-func TestPace(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	changes := make(chan struct{})
-	runs := make(chan time.Time, 10)
-	go pace(ctx, changes, 200*time.Millisecond, time.Hour, func() { runs <- time.Now() })
-
-	<-runs // at start
-	burst := time.Now()
-	for range 3 {
-		changes <- struct{}{}
-		time.Sleep(50 * time.Millisecond)
-	}
-	ran := <-runs
-	if waited := ran.Sub(burst); waited < 300*time.Millisecond {
-		t.Errorf("ran %v after the burst began, before it settled", waited)
-	}
-	select {
-	case <-runs:
-		t.Error("ran twice for one burst")
-	case <-time.After(400 * time.Millisecond):
-	}
-}

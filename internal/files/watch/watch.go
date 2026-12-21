@@ -16,7 +16,8 @@ import (
 // Changes sends a signal on the returned channel whenever a file or
 // folder below one of roots is created, written, moved or removed. A
 // burst of changes may come as one signal. A root that does not exist is
-// skipped. inotify does not see what another machine writes into a
+// skipped with a warning and not watched later (nor one deleted and made
+// again). inotify does not see what another machine writes into a
 // network mount (SMB, NFS); the caller needs another way for that.
 func Changes(ctx context.Context, roots []string) (<-chan struct{}, error) {
 	w, err := fsnotify.NewWatcher()
@@ -24,7 +25,12 @@ func Changes(ctx context.Context, roots []string) (<-chan struct{}, error) {
 		return nil, err
 	}
 	for _, root := range roots {
-		if err := addTree(w, root); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		err := addTree(w, root)
+		if errors.Is(err, fs.ErrNotExist) {
+			slog.Warn("watch: folder missing, not watched", "path", root)
+			continue
+		}
+		if err != nil {
 			w.Close()
 			return nil, err
 		}
