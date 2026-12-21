@@ -232,7 +232,11 @@ func (s *Service) Hints() ([]model.Hint, error) {
 		}
 		out = append(out, checks.Hints(c, want)...)
 	}
-	return append(out, checks.Twins(cards)...), nil
+	discs, err := s.albums.Discs()
+	if err != nil {
+		return nil, err
+	}
+	return append(out, checks.Twins(cards, discs)...), nil
 }
 
 // readAll opens the files of many albums at once and stores them in

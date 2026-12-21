@@ -47,6 +47,26 @@ func (r *Albums) Folders() ([]string, error) {
 	return r.folders("SELECT folder FROM albums")
 }
 
+// Discs returns each folder's disc numbers, e.g. "1,2".
+func (r *Albums) Discs() (map[string]string, error) {
+	rows, err := r.db.Query(`SELECT folder, group_concat(disc) FROM
+		(SELECT DISTINCT folder, disc FROM tracks ORDER BY folder, disc) GROUP BY folder`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]string{}
+	for rows.Next() {
+		var folder, discs string
+		if err := rows.Scan(&folder, &discs); err != nil {
+			return nil, err
+		}
+		out[folder] = discs
+	}
+	return out, rows.Err()
+}
+
 // Broken returns the folders with files that could not be read.
 func (r *Albums) Broken() ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE problems > 0")

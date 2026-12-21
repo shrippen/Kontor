@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -328,6 +329,12 @@ func TestUpkeepTwins(t *testing.T) {
 	tags := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Harbour"}, "MUSICBRAINZ_ALBUMID": {"rel-1"}}
 	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.flac"), tags)
 	testkit.Audio(t, filepath.Join(lib, "Ann/Fog (MP3)/01.mp3"), tags)
+	testkit.Audio(t, filepath.Join(lib, "Zed/Fog/01.mp3"), tags)
+	big := model.Tags{"ALBUM": {"Big"}, "ALBUMARTIST": {"Cy"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-big"}}
+	testkit.Audio(t, filepath.Join(lib, "Cy/Big/CD1/01.flac"), with(big, "DISCNUMBER", "1"))
+	testkit.Audio(t, filepath.Join(lib, "Cy/Big/CD2/01.flac"), with(big, "DISCNUMBER", "2"))
+	testkit.Audio(t, filepath.Join(lib, "Bo/Sea/01.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-2"}})
+	testkit.Audio(t, filepath.Join(lib, "Bo/Sea (2)/01.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-2"}})
 	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
 	if _, err := service.Scan(context.Background()); err != nil {
 		t.Fatal(err)
@@ -339,4 +346,20 @@ func TestUpkeepTwins(t *testing.T) {
 			t.Errorf("no %q", want)
 		}
 	}
+	if strings.Contains(body, "CD1") {
+		t.Error("disc folders of one release listed as copies")
+	}
+
+	// The copies of one release stand together: Zed/Fog follows Ann/Fog.
+	sea, zed := strings.Index(body, "<span>Sea</span>"), strings.Index(body, "<span>Zed</span>")
+	if sea < zed {
+		t.Error("Bo/Sea between the copies of Fog")
+	}
+}
+
+// with is tags with one more value.
+func with(tags model.Tags, name, value string) model.Tags {
+	out := maps.Clone(tags)
+	out[name] = []string{value}
+	return out
 }
