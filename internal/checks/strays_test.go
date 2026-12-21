@@ -41,14 +41,14 @@ func TestStrays(t *testing.T) {
 }
 
 // An album of the same name is not the one the lyrics came from when the
-// titles differ; a lyric twice in the old folder counts once.
+// titles differ, also when one ends the other ("Up", "Jump Up"); a lyric twice in the old folder counts once.
 func TestStraysTitles(t *testing.T) {
 	albums := map[string][]model.File{
-		"Bo/[0000] Live": files("01.01 - Rain.flac", "01.02 - Snow.flac"),
+		"Bo/[0000] Live": files("01.01 - Rain.flac", "01.02 - Snow.flac", "01.03 - Up.flac"),
 		"Cy/Fog":         files("01.01 - A.flac", "01.01 - A.lrc"),
 	}
 	bare := map[string][]model.File{
-		"Ann/[0000] Live":     files("01.01  Ann - Sun.lrc", "01.02  Ann - Moon.lrc"),
+		"Ann/[0000] Live":     files("01.01  Ann - Sun.lrc", "01.02  Ann - Moon.lrc", "01.03  Ann - Jump Up.lrc"),
 		"Soundtracks/Fog":     files("01.01  Cy - A.lrc"),
 		"Soundtracks/Fog/Alt": files("01.01  Cy - a.lrc"),
 	}

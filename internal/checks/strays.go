@@ -79,8 +79,9 @@ func owner(name string, album []model.File) string {
 		match = file.Name
 	}
 
-	lyric, title := strings.ToLower(stem(name)), strings.ToLower(titleOf(match))
-	if match == "" || title == "" || !strings.HasSuffix(lyric, title) {
+	// The whole title: "Up" is not "Jump Up".
+	lyric, title := strings.ToLower(titleOf(name)), strings.ToLower(titleOf(match))
+	if match == "" || title == "" || (lyric != title && !strings.HasSuffix(lyric, " - "+title)) {
 		return ""
 	}
 	return match
