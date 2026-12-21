@@ -172,7 +172,7 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 	return s.matches.Set(found)
 }
 
-// units gives each album folder below auto and preview what it holds:
+// units gives each album folder below auto, preview and bootleg what it holds:
 // "auto/Ann - Fog/CD2/01.flac" counts for "auto/Ann - Fog". bare counts
 // too: a cover still being copied.
 func units(albums, bare map[string][]model.File) map[string]model.Found {
