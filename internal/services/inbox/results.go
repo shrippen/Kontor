@@ -6,6 +6,7 @@ import (
 
 	"kontor/internal/match"
 	"kontor/internal/model"
+	"kontor/internal/services/change"
 )
 
 // Result is an inbox folder with what its last search found.
@@ -14,8 +15,11 @@ type Result struct {
 	Percent int               // the best release's match, cut to whole percent: 94.6 is 94
 	Sure    bool              // match.Sure with the setting: high enough to import without asking
 	Import  model.ChangeState // its import, once one was carried out or began; "" before
-	Askable bool              // the owner may store it now (Ask): Watch writes, no import, no problem, something to store
+	Askable bool              // the owner may ask for a preview now (AskPreview): Watch writes, no import, no problem
 	Choices []Choice          // the releases to choose from, best first, when Askable
+	PlanID  int64             // the newest preview of its import, when Askable, else 0 (AskStore)
+	Plan    []change.StepView // what that preview does, file by file
+	Stale   bool              // the folder changed after the preview: a new one is needed
 	Bootleg bool              // from bootleg: never searched, keeps its own tags (E-03)
 }
 
@@ -43,14 +47,27 @@ func (s *Service) Results() ([]Result, error) {
 		if _, r.Import, err = s.changes.Tried(f.Folder); err != nil {
 			return nil, err
 		}
-		r.Askable = s.Writes() && r.Import == "" && f.Problem == "" && (r.Bootleg || len(f.Candidates) > 0)
+		r.Askable = s.Writes() && r.Import == ""
 		if r.Askable {
-			for _, c := range f.Candidates {
-				r.Choices = append(r.Choices, Choice{Candidate: c, Percent: match.Percent(c.Match)})
+			if err := s.offer(&r); err != nil {
+				return nil, err
 			}
 		}
 		out = append(out, r)
 	}
 	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
 	return out, nil
+}
+
+// offer fills what an askable folder shows: the releases to choose from
+// and the newest preview of its import.
+func (s *Service) offer(r *Result) error {
+	for _, c := range r.Candidates {
+		r.Choices = append(r.Choices, Choice{Candidate: c, Percent: match.Percent(c.Match)})
+	}
+	planned, err := s.changes.Planned(r.Folder)
+	r.PlanID = planned.ID
+	r.Plan = change.View(planned)
+	r.Stale = planned.ID != 0 && stale(r.Found, planned)
+	return err
 }

@@ -100,22 +100,29 @@ func isSure(f model.Found, sure int) bool {
 // release is empty. What fails on the album is stored as its problem;
 // ctx ending and a library that cannot be written stop the pass.
 func (s *Service) importOne(ctx context.Context, f model.Found, release string) error {
-	err := s.importAs(ctx, f.Folder, release)
+	return s.outcome(ctx, f, "import", s.importAs(ctx, f.Folder, release))
+}
+
+// outcome handles the end of the work "what" on one album. ctx ending and
+// a library that cannot be written stop the pass. A failure to reach
+// MusicBrainz is tried again later. What else fails on the album is stored
+// as its problem.
+func (s *Service) outcome(ctx context.Context, f model.Found, what string, err error) error {
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case change.Unwritable(err):
 		return err
 	case err == nil:
-		slog.Info("album imported", "folder", f.Folder, "release", release)
+		slog.Info("album "+what+" done", "folder", f.Folder)
 		return nil
 	case errors.As(err, new(*outsideError)) && !lasting(err):
-		slog.Warn("import an album; trying again later", "folder", f.Folder, "err", err)
+		slog.Warn(what+" an album; trying again later", "folder", f.Folder, "err", err)
 		return nil
 	}
 
-	slog.Warn("import an album", "folder", f.Folder, "release", release, "err", err)
-	f.Problem = "import: " + err.Error()
+	slog.Warn(what+" an album", "folder", f.Folder, "err", err)
+	f.Problem = what + ": " + err.Error()
 	return s.matches.Set(f)
 }
 

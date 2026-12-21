@@ -4,71 +4,121 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"slices"
+	"strings"
 
 	"kontor/internal/model"
 )
 
-// askQueue is how many requests wait for the import that runs.
+// askQueue is how many requests wait for the one that runs.
 const askQueue = 16
 
 var (
 	// ErrNoFolder means no search of the folder is stored.
 	ErrNoFolder = errors.New("no such folder in auto, preview or bootleg")
-	// ErrNoRelease means the release is not one the search found.
-	ErrNoRelease = errors.New("not a release found for this folder")
+	// ErrNoRelease means no release was given, or one for a bootleg.
+	ErrNoRelease = errors.New("a release is needed, and none for a bootleg")
+	// ErrNoPlan means the change is not the folder's newest preview, the
+	// folder changed since, or it was stored before.
+	ErrNoPlan = errors.New("not the latest preview of this folder, or stored already")
 	// ErrReadOnly means nothing is stored now: the read-only switch is on.
 	ErrReadOnly = errors.New("storing is off")
 	// ErrFull means too many requests wait.
 	ErrFull = errors.New("too many albums wait to be stored")
 )
 
-// ask is the owner's request to store a folder as a release; an empty
-// release keeps the tags the album has (bootleg).
-type ask struct{ folder, release string }
+// askKind is what the owner asks for.
+type askKind int
+
+const (
+	askPreview askKind = iota // plan the import and keep the plan
+	askStore                  // carry out a plan the owner saw
+)
+
+// ask is the owner's request: a preview of a folder as a release (empty:
+// as it is, from bootleg), or the storing of a planned change.
+type ask struct {
+	kind            askKind
+	folder, release string
+	change          int64
+}
 
 // Writes says whether albums can be stored now: Watch runs in mode
 // AlsoImport.
 func (s *Service) Writes() bool { return s.writing.Load() }
 
-// Ask queues the import of a folder in auto, preview or bootleg as one of
-// the releases its search found; from bootleg, with no release, as it is
-// (E-03). It only queues: Watch imports, one album after the other.
-func (s *Service) Ask(folder, release string) error {
+// AskPreview queues the plan of a folder in auto, preview or bootleg as a
+// release, one the search found or one the owner names (an ID or an
+// address); from bootleg, with no release, as it is (E-03). It only
+// queues: Watch plans, one album after the other.
+func (s *Service) AskPreview(folder, release string) error {
+	release = strings.TrimSpace(release)
 	if !s.Writes() {
 		return ErrReadOnly
 	}
-	found, err := s.matches.All()
+	if _, err := s.known(folder); err != nil {
+		return err
+	}
+	if isBootleg(folder) != (release == "") {
+		return ErrNoRelease
+	}
+	return s.enqueue(ask{kind: askPreview, folder: folder, release: release})
+}
+
+// AskStore queues the import of the plan the owner saw. It refuses a change
+// that is not the folder's newest preview, and a folder stored before.
+func (s *Service) AskStore(folder string, id int64) error {
+	if !s.Writes() {
+		return ErrReadOnly
+	}
+	f, err := s.known(folder)
 	if err != nil {
 		return err
 	}
+	tried, _, err := s.changes.Tried(folder)
+	if err != nil {
+		return err
+	}
+	planned, err := s.changes.Planned(folder)
+	if err != nil {
+		return err
+	}
+	if tried != 0 || id == 0 || planned.ID != id || stale(f, planned) {
+		return ErrNoPlan
+	}
+	return s.enqueue(ask{kind: askStore, folder: folder, change: id})
+}
+
+// known returns the stored search of the folder.
+func (s *Service) known(folder string) (model.Found, error) {
+	found, err := s.matches.All()
+	if err != nil {
+		return model.Found{}, err
+	}
 	f, ok := found[folder]
 	if !ok {
-		return ErrNoFolder
+		return f, ErrNoFolder
 	}
-	if !offers(f, release) {
-		return ErrNoRelease
-	}
+	return f, nil
+}
 
+// stale says whether the folder was written to after the preview was made,
+// as far as the stored search knows: a write shows there only once the
+// folder has been quiet and searched again. Created counts whole seconds.
+func stale(f model.Found, planned model.Change) bool {
+	return f.Changed.Unix() > planned.Created.Unix()
+}
+
+func (s *Service) enqueue(a ask) error {
 	select {
-	case s.asks <- ask{folder, release}:
+	case s.asks <- a:
 		return nil
 	default:
 		return ErrFull
 	}
 }
 
-// offers says whether a folder may be stored as this release: one of the
-// candidates, or none from bootleg, which is never searched.
-func offers(f model.Found, release string) bool {
-	if isBootleg(f.Folder) {
-		return release == ""
-	}
-	return release != "" && slices.ContainsFunc(f.Candidates, func(c model.Candidate) bool { return c.ReleaseID == release })
-}
-
-// serve imports what the owner asked, one album after the other, until
-// ctx ends. Failures are handled as in a pass.
+// serve does what the owner asked, one album after the other, until ctx
+// ends. Failures are handled as in a pass.
 func (s *Service) serve(ctx context.Context) {
 	for {
 		select {
@@ -80,13 +130,13 @@ func (s *Service) serve(ctx context.Context) {
 	}
 }
 
-// take imports one asked album, if its search is still stored and the
-// folder still holds what it held then and has been quiet (E-06); else
-// the ask is dropped and the page shows the form again.
+// take does one ask, if its search is still stored and the folder still
+// holds what it held then and has been quiet (E-06); else the ask is
+// dropped and the page shows the form again.
 func (s *Service) take(ctx context.Context, a ask) {
 	err := s.takeAsked(ctx, a)
 	if err != nil && ctx.Err() == nil {
-		slog.Error("store an album", "folder", a.folder, "err", err)
+		slog.Error("serve an ask", "folder", a.folder, "err", err)
 	}
 }
 
@@ -109,5 +159,51 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 		slog.Warn("ask dropped: folder changed or not quiet", "folder", a.folder)
 		return nil
 	}
-	return s.importLocked(ctx, f, a.release)
+	if a.kind == askPreview {
+		return s.previewLocked(ctx, f, a.release)
+	}
+	return s.storeLocked(ctx, f, a.change)
+}
+
+// previewLocked plans an import and keeps the plan, unless the folder was
+// imported before. What fails on the album is stored as its problem.
+func (s *Service) previewLocked(ctx context.Context, f model.Found, release string) error {
+	id, _, err := s.changes.Tried(f.Folder)
+	if err != nil || id != 0 {
+		return err
+	}
+	_, err = s.Preview(ctx, f.Folder, release)
+	if err != nil || f.Problem == "" {
+		return s.outcome(ctx, f, "preview", err)
+	}
+
+	// A plan that works lifts the problem an earlier try left.
+	f.Problem = ""
+	if err := s.matches.Set(f); err != nil {
+		return err
+	}
+	return s.outcome(ctx, f, "preview", nil)
+}
+
+// storeLocked carries out the plan the owner saw, if it is still the
+// newest and the folder was not imported meanwhile.
+func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) error {
+	tried, _, err := s.changes.Tried(f.Folder)
+	if err != nil || tried != 0 {
+		return err
+	}
+	planned, err := s.changes.Planned(f.Folder)
+	if err != nil {
+		return err
+	}
+	if planned.ID != id || stale(f, planned) {
+		slog.Warn("ask dropped: not the latest preview, or the folder changed since", "folder", f.Folder, "change", id)
+		return nil
+	}
+
+	// Before each album, as in importLocked.
+	if err := s.changes.Writable(); err != nil {
+		return err
+	}
+	return s.outcome(ctx, f, "import", s.changes.Apply(id))
 }

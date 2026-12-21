@@ -1,0 +1,191 @@
+package web_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"kontor/internal/db"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/inbox"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+const (
+	previewForm = `action="/eingang/vorschau"`
+	storeForm   = `action="/eingang/einlagern"`
+	// pageWait is how long a test waits for the background run to show on the page.
+	pageWait = 5 * time.Second
+)
+
+// changeField finds the number of the preview in the page's store form.
+var changeField = regexp.MustCompile(`name="change" value="(\d+)"`)
+
+// watching runs Watch in mode AlsoImport until the test ends, once it takes asks.
+func watching(t *testing.T, in *inbox.Service) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { in.Watch(ctx, inbox.AlsoImport); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	for deadline := time.Now().Add(writesWait); !in.Writes(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for Watch to take asks")
+		}
+	}
+}
+
+// pageHas polls the inbox page until it holds want, and returns its body.
+func pageHas(t *testing.T, server *httptest.Server, want string) string {
+	t.Helper()
+	var body string
+	for deadline := time.Now().Add(pageWait); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if _, body = get(t, server, "/eingang", "de"); strings.Contains(body, want) {
+			return body
+		}
+	}
+	t.Fatalf("timed out waiting for %q on the page:\n%s", want, body)
+	return ""
+}
+
+// Each folder without an import or a problem gets a form for the preview:
+// a choice of its releases, best first, and a field for another ID or
+// address; from bootleg only the button. A folder with a problem keeps its
+// form, so another ID can be tried. None with the read-only switch on.
+func TestInboxPreviewForm(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	matches := repos.NewMatches(d)
+	for _, f := range []model.Found{
+		{Folder: "preview/Sea", Candidates: []model.Candidate{{ReleaseID: "rel-1", Title: "Sea", Artist: "Bo", Year: 2001, Format: "CD", Match: 97.5}, {ReleaseID: "rel-2", Title: "Sea (Live)", Artist: "Bo", Match: 60}}},
+		{Folder: "preview/Cy", Problem: "no audio files"},
+		{Folder: "bootleg/Live"},
+	} {
+		if err := matches.Set(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	folders := testkit.Folders(t)
+	for _, album := range []string{"preview/Sea", "preview/Cy", "bootleg/Live"} {
+		testkit.Album(t, folders, album, ".flac", 2)
+	}
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders)
+
+	_, body := get(t, server, "/eingang", "de")
+	if strings.Contains(body, previewForm) || strings.Contains(body, storeForm) {
+		t.Errorf("a form while the read-only switch is on:\n%s", body)
+	}
+
+	watching(t, in)
+	_, body = get(t, server, "/eingang", "de")
+	for _, want := range []string{`name="folder" value="preview/Sea"`, `name="folder" value="bootleg/Live"`, `<option value="rel-1">Sea – Bo (2001) · CD · 97 %</option>`, `<option value="rel-2">Sea (Live) – Bo · 60 %</option>`, ">Vorschau<", `name="other"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%q missing:\n%s", want, body)
+		}
+	}
+	if n := strings.Count(body, previewForm); n != 3 {
+		t.Errorf("%d forms, want 3 (preview/Sea, preview/Cy with its problem, bootleg/Live):\n%s", n, body)
+	}
+	if strings.Count(body, "<select") != 1 || strings.Count(body, `name="other"`) != 2 {
+		t.Errorf("bootleg offers a choice or a field:\n%s", body)
+	}
+	if strings.Contains(body, storeForm) {
+		t.Errorf("a store button before any preview:\n%s", body)
+	}
+}
+
+// The preview form queues the plan; the page then lists the changes with
+// a button for exactly that plan, which queues the import. A form from
+// another site is refused, and so is any of it while the read-only
+// switch is on.
+func TestInboxPreviewStore(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "bootleg/Live", ".flac", 2)
+	testkit.Album(t, folders, "bootleg/Many", ".flac", 5)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders)
+
+	// The search stores what the folder holds; the clock says it is quiet.
+	later := time.Now().Add(2 * time.Minute)
+	if err := in.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
+		t.Fatal(err)
+	}
+	form := url.Values{"folder": {"bootleg/Live"}}
+
+	if got := post(t, server, "/eingang/vorschau", form, "same-origin"); got != http.StatusConflict {
+		t.Errorf("preview with the read-only switch on: %d, want 409", got)
+	}
+	if got := post(t, server, "/eingang/einlagern", url.Values{"folder": {"bootleg/Live"}, "change": {"1"}}, "same-origin"); got != http.StatusConflict {
+		t.Errorf("store with the read-only switch on: %d, want 409", got)
+	}
+
+	watching(t, in)
+	if got := post(t, server, "/eingang/vorschau", form, "cross-site"); got != http.StatusForbidden {
+		t.Errorf("form from another site: %d, want 403", got)
+	}
+	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Nope"}}, "same-origin"); got != http.StatusBadRequest {
+		t.Errorf("unknown folder: %d, want 400", got)
+	}
+	if got := post(t, server, "/eingang/vorschau", form, "same-origin"); got != http.StatusSeeOther {
+		t.Fatalf("preview: %d, want 303", got)
+	}
+
+	// The background run plans: the page lists the changes and offers the plan.
+	body := pageHas(t, server, storeForm)
+	for _, want := range []string{"<details", "RELEASESTATUS", ">neu<", "bootleg", "track 1.flac", ">Einlagern<"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%q missing from the plan:\n%s", want, body)
+		}
+	}
+	if !strings.Contains(body, `<details class="fold" open>`) {
+		t.Errorf("a plan of two files is folded:\n%s", body)
+	}
+	found := changeField.FindStringSubmatch(body)
+	if found == nil {
+		t.Fatalf("no change number in the store form:\n%s", body)
+	}
+
+	// Many files fold the list.
+	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Many"}}, "same-origin"); got != http.StatusSeeOther {
+		t.Fatalf("preview of many: %d, want 303", got)
+	}
+	if body := pageHas(t, server, "Vorschau: 5 Dateien"); !strings.Contains(body, `<details class="fold"><summary>Vorschau: 5`) {
+		t.Errorf("a plan of five files is not folded:\n%s", body)
+	}
+
+	store := func(site, number string) int {
+		return post(t, server, "/eingang/einlagern", url.Values{"folder": {"bootleg/Live"}, "change": {number}}, site)
+	}
+	if got := store("cross-site", found[1]); got != http.StatusForbidden {
+		t.Errorf("store from another site: %d, want 403", got)
+	}
+	for _, number := range []string{"0", "x", ""} {
+		if got := store("same-origin", number); got == http.StatusSeeOther {
+			t.Errorf("store of change %q: %d, want a refusal", number, got)
+		}
+	}
+	if got := store("same-origin", found[1]+"0"); got != http.StatusConflict {
+		t.Errorf("store of another change: %d, want 409", got)
+	}
+	if got := store("same-origin", found[1]); got != http.StatusSeeOther {
+		t.Fatalf("store: %d, want 303", got)
+	}
+
+	// The background run takes the ask: the row shows the album stored.
+	pageHas(t, server, ">eingelagert<")
+}

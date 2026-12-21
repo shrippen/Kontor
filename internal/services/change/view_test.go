@@ -1,0 +1,35 @@
+package change_test
+
+import (
+	"slices"
+	"testing"
+
+	"kontor/internal/model"
+	"kontor/internal/services/change"
+)
+
+// The view tells a new tag from a removed and a changed one, in the order
+// of the names, and joins several values with "; ".
+func TestView(t *testing.T) {
+	c := model.Change{Steps: []model.Step{{
+		Kind:   model.StepCopy,
+		From:   model.Place{Root: model.RootInbox, Rel: "auto/a/01.flac"},
+		To:     model.Place{Root: model.RootLibrary, Rel: "A/01.flac"},
+		Before: model.Tags{"ARTIST": {"Old"}, "GENRE": {"Rock"}, "MOOD": {"calm", "dark"}},
+		After:  model.Tags{"ARTIST": {"New"}, "COMMENT": {"x", "y"}, "GENRE": {}, "MOOD": {"calm", "dark"}},
+	}}}
+
+	got := change.View(c)
+	if len(got) != 1 || got[0].Kind != model.StepCopy || got[0].From != "inbox:auto/a/01.flac" || got[0].To != "library:A/01.flac" {
+		t.Fatalf("step %+v", got)
+	}
+	want := []change.TagView{
+		{Name: "ARTIST", Was: "Old", Will: "New", Kind: change.TagChanged},
+		{Name: "COMMENT", Was: "", Will: "x; y", Kind: change.TagNew},
+		{Name: "GENRE", Was: "Rock", Will: "", Kind: change.TagRemoved},
+		{Name: "MOOD", Was: "calm; dark", Will: "calm; dark", Kind: change.TagChanged},
+	}
+	if !slices.Equal(got[0].Tags, want) {
+		t.Errorf("tags %+v, want %+v", got[0].Tags, want)
+	}
+}

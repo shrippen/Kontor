@@ -211,7 +211,7 @@ func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err e
 	prefix := folder + "/"
 	err = r.db.QueryRow(`SELECT c.id, c.state FROM changes c
 		WHERE c.kind = ? AND c.state IN (?, ?, ?, ?, ?, ?)
-		AND EXISTS (SELECT 1 FROM steps s WHERE s.change_id = c.id AND s.from_root = ? AND substr(s.from_rel, 1, length(?)) = ?)
+		AND `+fromFolder+`
 		ORDER BY c.id DESC LIMIT 1`,
 		model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck,
 		model.RootInbox, prefix, prefix).Scan(&id, &state)
@@ -219,6 +219,23 @@ func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err e
 		return 0, "", nil
 	}
 	return id, state, err
+}
+
+// fromFolder holds when a step of change c takes a file from an inbox folder;
+// it needs the root, the folder with its "/" and the same again.
+const fromFolder = "EXISTS (SELECT 1 FROM steps s WHERE s.change_id = c.id AND s.from_root = ? AND substr(s.from_rel, 1, length(?)) = ?)"
+
+// Planned returns the newest import from an inbox folder that is only
+// planned, or 0.
+func (r *Changes) Planned(folder string) (int64, error) {
+	prefix := folder + "/"
+	var id int64
+	err := r.db.QueryRow("SELECT c.id FROM changes c WHERE c.kind = ? AND c.state = ? AND "+fromFolder+" ORDER BY c.id DESC LIMIT 1",
+		model.ChangeImport, model.StatePlanned, model.RootInbox, prefix, prefix).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
 }
 
 // Imported returns the library folders of the other imports that took a

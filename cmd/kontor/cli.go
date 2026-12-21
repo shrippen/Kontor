@@ -7,10 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -299,25 +297,24 @@ func printChange(out io.Writer, c model.Change) {
 	if c.Note != "" {
 		fmt.Fprintf(out, "  %s\n", c.Note)
 	}
-	for _, step := range c.Steps {
+	for _, step := range change.View(c) {
 		fmt.Fprintf(out, "  %s %s\n    to %s\n", step.Kind, step.From, step.To)
-		for _, name := range slices.Sorted(maps.Keys(step.After)) {
-			printTag(out, name, step.Before[name], step.After[name])
+		for _, tag := range step.Tags {
+			printTag(out, tag)
 		}
 	}
 }
 
 // printTag marks a new tag with "+", a removed one with "-" and a changed
 // one with "~".
-func printTag(out io.Writer, name string, before, after []string) {
-	was, will := strings.Join(before, "; "), strings.Join(after, "; ")
-	switch {
-	case will == "":
-		fmt.Fprintf(out, "    - %s: %q\n", name, was)
-	case was == "":
-		fmt.Fprintf(out, "    + %s: %q\n", name, will)
+func printTag(out io.Writer, tag change.TagView) {
+	switch tag.Kind {
+	case change.TagRemoved:
+		fmt.Fprintf(out, "    - %s: %q\n", tag.Name, tag.Was)
+	case change.TagNew:
+		fmt.Fprintf(out, "    + %s: %q\n", tag.Name, tag.Will)
 	default:
-		fmt.Fprintf(out, "    ~ %s: %q becomes %q\n", name, was, will)
+		fmt.Fprintf(out, "    ~ %s: %q becomes %q\n", tag.Name, tag.Was, tag.Will)
 	}
 }
 

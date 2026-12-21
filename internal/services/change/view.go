@@ -1,0 +1,60 @@
+package change
+
+import (
+	"maps"
+	"slices"
+	"strings"
+
+	"kontor/internal/model"
+)
+
+// TagKind says what a change does to one tag.
+type TagKind string
+
+const (
+	TagNew     TagKind = "new"     // the file had none
+	TagRemoved TagKind = "removed" // the file loses it
+	TagChanged TagKind = "changed" // another value
+)
+
+// TagView is one tag a step changes; Was and Will join several values
+// with "; ".
+type TagView struct {
+	Name string
+	Was  string
+	Will string
+	Kind TagKind
+}
+
+// StepView is one step as the command line and the pages show it.
+type StepView struct {
+	Kind model.StepKind
+	From string
+	To   string
+	Tags []TagView // by name
+}
+
+// View turns the steps of a change into what is shown: the one place that
+// decides how a change reads.
+func View(c model.Change) []StepView {
+	out := make([]StepView, 0, len(c.Steps))
+	for _, step := range c.Steps {
+		view := StepView{Kind: step.Kind, From: step.From.String(), To: step.To.String()}
+		for _, name := range slices.Sorted(maps.Keys(step.After)) {
+			view.Tags = append(view.Tags, tagView(name, step.Before[name], step.After[name]))
+		}
+		out = append(out, view)
+	}
+	return out
+}
+
+func tagView(name string, before, after []string) TagView {
+	was, will := strings.Join(before, "; "), strings.Join(after, "; ")
+	switch {
+	case will == "":
+		return TagView{Name: name, Was: was, Will: will, Kind: TagRemoved}
+	case was == "":
+		return TagView{Name: name, Was: was, Will: will, Kind: TagNew}
+	}
+	return TagView{Name: name, Was: was, Will: will, Kind: TagChanged}
+}

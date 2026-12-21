@@ -10,6 +10,7 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/services/change"
 )
 
 var funcs = template.FuncMap{
@@ -28,6 +29,22 @@ var funcs = template.FuncMap{
 	"parts":     func(path string) []string { return strings.Split(path, "/") },
 	"percent":   percent,
 	"pill":      pill,
+	"tagState":  tagState,
+	"folded":    func(steps []change.StepView) bool { return len(steps) > foldAfter },
+}
+
+// foldAfter is how many files of a preview show before the list folds.
+const foldAfter = 4
+
+// tagState is the Kante state of the pill for a changed tag.
+func tagState(kind change.TagKind) string {
+	switch kind {
+	case change.TagNew:
+		return "ok"
+	case change.TagRemoved:
+		return "bad"
+	}
+	return "warn"
 }
 
 // pill is the Kante state of a change's pill (`.pill[data-state]`).

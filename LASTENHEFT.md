@@ -27,12 +27,12 @@
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
 | E-01 | `auto`: importiert selbst bei sicherem Treffer, sonst wartet das Album auf eine Wahl (gebaut: nach jeder Suche, einmal je Ordner, nicht bei „nur lesen“; ein fehlgeschlagener oder zurückgenommener Import wartet auf dich; der Ordner bleibt als „eingelagert“ im Eingang, O-7; die Frist bis zum Papierkorb fehlt) | M | 2 |
-| E-02 | `preview`: zeigt Treffer und Plan, ändert nichts (gebaut: die Seite „Eingang“ zeigt die Treffer, ändert beim Ansehen nichts; ihr Knopf „Einlagern“ lagert den gewählten Treffer ein; der Plan vorab fehlt dort) | M | 2 |
-| E-03 | `bootleg`: einlagern mit vorhandenen Tags, ohne Suche, gekennzeichnet (Eigentümer 21.12.2026: Kennzeichen `RELEASESTATUS=bootleg`, eingelagert erst nach deiner Bestätigung; gebaut: die Seite „Eingang“ listet sie, der Knopf „Einlagern“ dort bestätigt und lagert im Hintergrund ein, `kontor preview` und `apply` gehen weiter) | M | 2 |
+| E-02 | `preview`: zeigt Treffer und Plan, ändert nichts (gebaut: die Seite „Eingang“ zeigt die Treffer, ändert beim Ansehen nichts; „Vorschau“ rechnet im Hintergrund den gewählten Treffer aus, oder eine eingetragene ID oder Adresse; darunter steht die Liste der Änderungen, und „Einlagern“ führt genau diese aus) | M | 2 |
+| E-03 | `bootleg`: einlagern mit vorhandenen Tags, ohne Suche, gekennzeichnet (Eigentümer 21.12.2026: Kennzeichen `RELEASESTATUS=bootleg`, eingelagert erst nach deiner Bestätigung; gebaut: die Seite „Eingang“ listet sie, „Vorschau“ und danach „Einlagern“ dort bestätigen und lagern im Hintergrund ein, `kontor preview` und `apply` gehen weiter) | M | 2 |
 | E-04 | `prepare`: Warteplatz, siehe unten | M | 3 |
 | E-05 | Schwelle für „sicher“ einstellbar, Standard 95 % (gebaut: `sure` in `kontor.yaml`, von 80 bis 100) | M | 2 |
 | E-06 | Neue Ordner selbst erkennen; erst anfassen, wenn 60 s nichts mehr geschrieben wurde (gebaut: der Server bemerkt Schreiben in `auto` und `preview` über inotify (Eigentümer 21.12.2026), sucht 65 s nach dem letzten Schreiben ruhige neue oder geänderte Ordner und speichert die Treffer; alle 10 min sieht er trotzdem nach, für Netzlaufwerke, auf denen inotify nichts meldet; Eigentümer 21.12.2026: nur diese beiden Ordner) | M | 2 |
-| E-07 | Bis zu fünf Treffer, Unterschiede je Titel sichtbar; andere ID oder URL eingeben (begonnen: `kontor search` sucht und bewertet bis zu fünf Treffer gegen die Tags, `kontor preview` nimmt ID oder Adresse; die Seite „Eingang“ zeigt je gesuchtem Ordner den besten Treffer, die Übereinstimmung, „sicher“ ab der Schwelle (E-05) und die Zahl weiterer, und lagert einen Ordner als gewählten Treffer ein; Unterschiede je Titel und Eingabe einer anderen ID fehlen) | M | 2 |
+| E-07 | Bis zu fünf Treffer, Unterschiede je Titel sichtbar; andere ID oder URL eingeben (begonnen: `kontor search` sucht und bewertet bis zu fünf Treffer gegen die Tags, `kontor preview` nimmt ID oder Adresse; die Seite „Eingang“ zeigt je gesuchtem Ordner den besten Treffer, die Übereinstimmung, „sicher“ ab der Schwelle (E-05) und die Zahl weiterer, das Feld „oder ID / Adresse“ nimmt eine andere ID oder URL, und die Liste der Änderungen unter der Zeile zeigt je Datei und Tag, was neu, entfernt oder geändert wird; „Vorschau“ und „Einlagern“ lagern einen Ordner ein) | M | 2 |
 | E-08 | Dateien und Titel nach Name, Länge und Nummer zuordnen, von Hand änderbar; die beste Zuordnung über alle Dateien und Titel zugleich, nicht der Reihe nach (Eigentümer 21.12.2026, Idee aus music-magic) (gebaut: `match` wägt Nummer, Titel oder Dateiname und Länge jeder Datei gegen jeden Titel und nimmt die beste Zuordnung über alle; spricht etwas gegen ein Paar oder entscheidet nichts es, wird abgelehnt; von Hand ändern fehlt) | M | 2 |
 | E-09 | Unvollständige Alben importieren können, Fehlendes merken | M | 2 |
 | E-10 | Vorhandenes Album: behalten, ersetzen, zusammenführen; vorher Qualität und Titelzahl vergleichen | M | 2 |
@@ -116,7 +116,7 @@
 
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
-| A-01 | Vor jeder Änderung an Dateien eine Vorschau, außer in `auto` bei sicherem Treffer | M | 2 |
+| A-01 | Vor jeder Änderung an Dateien eine Vorschau, außer in `auto` bei sicherem Treffer (gebaut: auf der Seite „Eingang“ lagert „Einlagern“ nur die Änderung ein, die die Vorschau gezeigt hat und die noch die neueste des Ordners ist; Kommandozeile: `preview`, dann `apply`) | M | 2 |
 | A-02 | Verlauf aller Änderungen mit Rückgängig, außer eine spätere Änderung betrifft dasselbe; Papierkorb mit einstellbarer Frist | M | 2 |
 | A-03 | Nach einem Abbruch (Strom, Neustart) kein halb geändertes Album | M | 2 |
 | A-04 | `kontor.db` täglich sichern; Verzeichnis aus den Dateien neu aufbaubar (Sicherung gebaut: `backups/` neben `kontor.db`, 7 Tage) | M | 1 |

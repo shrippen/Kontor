@@ -134,6 +134,16 @@ func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
 	return s.changes.Tried(folder)
 }
 
+// Planned returns the newest import from an inbox folder that is only
+// planned, with its steps; the zero change when there is none.
+func (s *Service) Planned(folder string) (model.Change, error) {
+	id, err := s.changes.Planned(folder)
+	if err != nil || id == 0 {
+		return model.Change{}, err
+	}
+	return s.changes.Get(id)
+}
+
 // List returns the newest changes first.
 func (s *Service) List(limit int) ([]model.Change, error) { return s.changes.List(limit) }
 
