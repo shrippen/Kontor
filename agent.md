@@ -6,9 +6,9 @@ the plan in `KONZEPT.md`, the requirements in `LASTENHEFT.md`.
 
 ## Rules of this project
 
-- **Real music is never a test object.** Tests make their own files (`internal/testkit`). The
-  owner's library and inbox are read only, and only to compare. A run against them needs
-  `read_only: true`.
+- **Real music and audiobooks are never a test object.** Tests make their own files
+  (`internal/testkit`). The owner's libraries and inboxes are read only, and only to compare. A run
+  against them needs `read_only: true`.
 - **Testbeds** (owner, 21.12.2026): copies of the library and inbox in `~/.cache/kontor-testbett/`
   (music, at most 50 GB) and `~/.cache/kontor-testbett-hoerbuch/` (audiobooks and audio dramas, at
   most 30 GB) on the owner's machine, each with its own `kontor.yaml` and database. Only there may a
