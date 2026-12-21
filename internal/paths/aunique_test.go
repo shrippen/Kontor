@@ -87,3 +87,35 @@ func TestAuniqueArguments(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+// As in beets, a blank third argument means no brackets.
+func TestAuniqueNoBrackets(t *testing.T) {
+	rules, err := New(settings.Paths{Rules: []settings.PathRule{{Path: "$albumartist/$album%aunique{,,}/$title"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	among := NewCatalogue()
+	among.Add("a", model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"One"}, "DATE": {"2001"}})
+	among.Add("b", model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"One"}, "DATE": {"2005"}})
+	track, err := rules.TrackAmong(model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"One"}, "TITLE": {"S"}, "DATE": {"2005"}}, ".flac", among, "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := path.Dir(track); got != "Ann/One 2005" {
+		t.Errorf("got %s", got)
+	}
+}
+
+// A name %aunique does not know is refused, as $name is: else all albums
+// would fall in one group.
+func TestAuniqueUnknownField(t *testing.T) {
+	for _, rule := range []string{"$album%aunique{nokey,year}/$title", "$album%aunique{album,nokey}/$title"} {
+		if _, err := New(settings.Paths{Rules: []settings.PathRule{{Path: rule}}}); err == nil {
+			t.Errorf("%s: accepted", rule)
+		}
+	}
+	// beets' default names it; Kontor reads no such tag, it stays empty.
+	if _, err := New(settings.Paths{Rules: []settings.PathRule{{Path: "$album%aunique{album,releasegroupdisambig}/$title"}}}); err != nil {
+		t.Error(err)
+	}
+}

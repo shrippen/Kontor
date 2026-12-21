@@ -1,6 +1,7 @@
 package paths
 
 import (
+	"fmt"
 	"strings"
 
 	"kontor/internal/model"
@@ -8,8 +9,11 @@ import (
 
 // Defaults of %aunique, as in beets.
 const (
-	auniqueKeys    = "albumartist album"
-	auniqueDisam   = "albumtype year label catalognum albumdisambig releasegroupdisambig"
+	auniqueKeys  = "albumartist album"
+	auniqueDisam = "albumtype year label catalognum albumdisambig releasegroupdisambig"
+	// noTag is a name of beets' default Kontor reads from no tag: it is
+	// accepted and stays empty.
+	noTag          = "releasegroupdisambig"
 	auniqueBracket = "[]"
 	// idLength is how much of the release ID tells albums apart when no
 	// field does; beets takes its own row number there.
@@ -86,10 +90,32 @@ func aunique(args []string, s scope) string {
 		if s.have[field] == "" {
 			return ""
 		}
-		return bracketed(s.have[field], argOr(args, 2, auniqueBracket))
+		return bracketed(s.have[field], brackets(args))
 	}
 	id := s.have["mb_albumid"]
-	return bracketed(id[:min(idLength, len(id))], argOr(args, 2, auniqueBracket))
+	return bracketed(id[:min(idLength, len(id))], brackets(args))
+}
+
+// brackets are "[]" when the rule names none; a blank third argument
+// means none, as in beets.
+func brackets(args []string) string {
+	if len(args) < 3 {
+		return auniqueBracket
+	}
+	return args[2]
+}
+
+// checkAunique refuses a name in the keys or disambiguators that is no
+// field, as "$name" is refused: e.g. %aunique{nokey,year}.
+func checkAunique(args []nodes) error {
+	for _, arg := range args[:min(2, len(args))] {
+		for _, name := range strings.Fields(arg.text(scope{})) {
+			if _, ok := fields[name]; !ok && name != noTag {
+				return fmt.Errorf("%%aunique: unknown field %s", name)
+			}
+		}
+	}
+	return nil
 }
 
 func argOr(args []string, i int, fallback string) string {

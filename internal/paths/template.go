@@ -198,7 +198,13 @@ func (p *parser) call() (node, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%%%s: %w", name, err)
 	}
-	return callOf{do: do, args: args}, do.check(name, len(args))
+	if err := do.check(name, len(args)); err != nil {
+		return nil, err
+	}
+	if name == "aunique" {
+		err = checkAunique(args)
+	}
+	return callOf{do: do, args: args}, err
 }
 
 // args reads "{a,b}".
