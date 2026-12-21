@@ -117,7 +117,7 @@ Bricht ein Umzug ab, macht Kontor beim Start anhand des Protokolls weiter oder z
 
 ### Was von wrtag kommt
 
-wrtag wird als Go-Modul eingebunden (geprüft: Stand nach v0.34.0), nicht geforkt.
+wrtag wird als Go-Modul eingebunden, aus dem Fork github.com/shrippen/wrtag (Branch `kontor`); jede Änderung dort ist ein eigener Branch mit Test und geht nach dem Ja des Eigentümers upstream.
 
 | Paket | Wofür |
 |---|---|
