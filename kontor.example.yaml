@@ -14,6 +14,10 @@ listen: ":8080"
 # How often the server reads what changed in the library; at least 10m.
 scan_every: 6h
 
+# From which match in percent an album in the inbox folder auto imports
+# itself; from 80 to 100. Below it, the album waits for your choice.
+sure: 95
+
 # Folder and file names, written as in beets. The first rule that fits
 # counts; the last has no "when". "when" names fields and a text each must
 # contain, upper and lower case alike.

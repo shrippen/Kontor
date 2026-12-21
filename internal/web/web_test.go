@@ -74,7 +74,7 @@ func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 		t.Fatal(err)
 	}
 	changes := change.New(repos.NewChanges(d), repos.NewMark(d), nil, testkit.Folders(t))
-	in := inbox.New(testkit.Folders(t), nil, changes, repos.NewMatches(d), inbox.Rules{})
+	in := inbox.New(testkit.Folders(t), nil, changes, repos.NewMatches(d), inbox.Rules{Sure: 95})
 	server := httptest.NewServer(web.Handler(lib, in, signIn))
 	t.Cleanup(server.Close)
 	tokens[server] = token

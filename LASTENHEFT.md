@@ -30,9 +30,9 @@
 | E-02 | `preview`: zeigt Treffer und Plan, ändert nichts | M | 2 |
 | E-03 | `bootleg`: einlagern mit vorhandenen Tags, ohne Suche, gekennzeichnet | M | 2 |
 | E-04 | `prepare`: Warteplatz, siehe unten | M | 3 |
-| E-05 | Schwelle für „sicher“ einstellbar, Standard 95 % | M | 2 |
+| E-05 | Schwelle für „sicher“ einstellbar, Standard 95 % (gebaut: `sure` in `kontor.yaml`, von 80 bis 100) | M | 2 |
 | E-06 | Neue Ordner selbst erkennen; erst anfassen, wenn 60 s nichts mehr geschrieben wurde (gebaut: der Server bemerkt Schreiben in `auto` und `preview` über inotify (Eigentümer 21.12.2026), sucht 65 s nach dem letzten Schreiben ruhige neue oder geänderte Ordner und speichert die Treffer; alle 10 min sieht er trotzdem nach, für Netzlaufwerke, auf denen inotify nichts meldet; Eigentümer 21.12.2026: nur diese beiden Ordner) | M | 2 |
-| E-07 | Bis zu fünf Treffer, Unterschiede je Titel sichtbar; andere ID oder URL eingeben (begonnen: `kontor search` sucht und bewertet bis zu fünf Treffer gegen die Tags, `kontor preview` nimmt ID oder Adresse; die Seite „Eingang“ zeigt je gesuchtem Ordner den besten Treffer, die Übereinstimmung, „sicher“ ab 95 % und die Zahl weiterer; Unterschiede je Titel und Auswahl fehlen) | M | 2 |
+| E-07 | Bis zu fünf Treffer, Unterschiede je Titel sichtbar; andere ID oder URL eingeben (begonnen: `kontor search` sucht und bewertet bis zu fünf Treffer gegen die Tags, `kontor preview` nimmt ID oder Adresse; die Seite „Eingang“ zeigt je gesuchtem Ordner den besten Treffer, die Übereinstimmung, „sicher“ ab der Schwelle (E-05) und die Zahl weiterer; Unterschiede je Titel und Auswahl fehlen) | M | 2 |
 | E-08 | Dateien und Titel nach Name, Länge und Nummer zuordnen, von Hand änderbar; die beste Zuordnung über alle Dateien und Titel zugleich, nicht der Reihe nach (Eigentümer 21.12.2026, Idee aus music-magic) (gebaut: `match` wägt Nummer, Titel oder Dateiname und Länge jeder Datei gegen jeden Titel und nimmt die beste Zuordnung über alle; spricht etwas gegen ein Paar oder entscheidet nichts es, wird abgelehnt; von Hand ändern fehlt) | M | 2 |
 | E-09 | Unvollständige Alben importieren können, Fehlendes merken | M | 2 |
 | E-10 | Vorhandenes Album: behalten, ersetzen, zusammenführen; vorher Qualität und Titelzahl vergleichen | M | 2 |

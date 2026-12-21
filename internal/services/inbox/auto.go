@@ -29,7 +29,7 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 	if err != nil {
 		return err
 	}
-	for _, f := range ready(found, current, now) {
+	for _, f := range ready(found, current, now, s.rules.Sure) {
 		id, _, err := s.changes.Tried(f.Folder)
 		if err != nil {
 			return err
@@ -52,13 +52,13 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 
 // ready returns the stored searches in auto that are sure, without a
 // problem, and still match the folder, which has been quiet.
-func ready(found, current map[string]model.Found, now time.Time) []model.Found {
+func ready(found, current map[string]model.Found, now time.Time, sure int) []model.Found {
 	var out []model.Found
 	for _, folder := range slices.Sorted(maps.Keys(found)) {
 		f := found[folder]
 		unit, ok := current[folder]
 		switch {
-		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", !isSure(f):
+		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", !isSure(f, sure):
 		case !ok, !same(f, unit), now.Sub(unit.Changed) < quiet:
 		default:
 			out = append(out, f)
@@ -68,8 +68,8 @@ func ready(found, current map[string]model.Found, now time.Time) []model.Found {
 }
 
 // isSure says whether the best release of a search is sure.
-func isSure(f model.Found) bool {
-	return len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" && match.Sure(f.Candidates[0].Match)
+func isSure(f model.Found, sure int) bool {
+	return len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" && match.Sure(f.Candidates[0].Match, sure)
 }
 
 // importOne imports one album as its best release. What fails on the

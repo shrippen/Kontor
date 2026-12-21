@@ -27,10 +27,18 @@ func TestLoad(t *testing.T) {
 	if set.ScanEvery != 6*time.Hour {
 		t.Errorf("scan_every %v", set.ScanEvery)
 	}
+	if set.Sure != 95 {
+		t.Errorf("sure %d, want 95 (E-05)", set.Sure)
+	}
 
 	set, err = load(t, "inbox: /a/in\nlibrary: /a/lib/\ntrash: /a/library-trash\nscan_every: 30m\n")
 	if err != nil || set.ScanEvery != 30*time.Minute {
 		t.Errorf("scan_every 30m: %v %v", set.ScanEvery, err)
+	}
+
+	set, err = load(t, "inbox: /a/in\nlibrary: /a/lib/\ntrash: /a/library-trash\nsure: 90\n")
+	if err != nil || set.Sure != 90 {
+		t.Errorf("sure 90: %v %v", set.Sure, err)
 	}
 }
 
@@ -42,6 +50,8 @@ func TestLoadRefuses(t *testing.T) {
 		"same folder":    "inbox: /lib\nlibrary: /lib\ntrash: /trash\n",
 		"unknown field":  "inbox: /in\nlibrary: /lib\ntrash: /trash\nreadonly: false\n",
 		"scan too often": "inbox: /in\nlibrary: /lib\ntrash: /trash\nscan_every: 10s\n",
+		"sure too low":   "inbox: /in\nlibrary: /lib\ntrash: /trash\nsure: 50\n",
+		"sure over 100":  "inbox: /in\nlibrary: /lib\ntrash: /trash\nsure: 101\n",
 	} {
 		if _, err := load(t, text); err == nil {
 			t.Errorf("%s: accepted", name)

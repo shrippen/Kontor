@@ -343,3 +343,29 @@ func TestImportSureNoTracks(t *testing.T) {
 		t.Error("no problem stored for a release without tracks")
 	}
 }
+
+// The setting "sure" decides what imports itself (E-05): 92 % is sure
+// from 90 on, not from the default 95.
+func TestImportSureSetting(t *testing.T) {
+	for _, c := range []struct {
+		sure    int
+		imports int
+	}{{95, 0}, {90, 1}} {
+		a, folders, matches := autoApp(t, "auto/new album")
+		a.set.Sure = c.sure
+		rules, err := readRules(a.set)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.inbox = inbox.New(folders, musicbrainz.New(counting(t, new(int)).URL, "test"), a.changes, matches, rules)
+		later := searchAll(t, a)
+		makeSure(t, matches, map[string]float64{"auto/new album": 92})
+
+		if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+			t.Fatal(err)
+		}
+		if n := carried(t, a); n != c.imports {
+			t.Errorf("sure %d: %d imports of 92 %%, want %d", c.sure, n, c.imports)
+		}
+	}
+}

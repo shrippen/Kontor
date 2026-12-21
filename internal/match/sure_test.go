@@ -13,9 +13,13 @@ func TestPercent(t *testing.T) {
 }
 
 func TestSure(t *testing.T) {
-	for match, want := range map[float64]bool{94.6: false, 95: true, 100: true} {
-		if got := Sure(match); got != want {
-			t.Errorf("Sure(%v) = %v, want %v", match, got, want)
+	for _, c := range []struct {
+		match float64
+		sure  int
+		want  bool
+	}{{94.6, 95, false}, {95, 95, true}, {100, 95, true}, {90, 90, true}, {89.9, 90, false}, {99.9, 100, false}} {
+		if got := Sure(c.match, c.sure); got != c.want {
+			t.Errorf("Sure(%v, %d) = %v, want %v", c.match, c.sure, got, c.want)
 		}
 	}
 }
