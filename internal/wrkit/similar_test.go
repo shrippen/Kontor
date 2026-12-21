@@ -1,6 +1,7 @@
 package wrkit
 
 import (
+	"os"
 	"testing"
 
 	"kontor/internal/model"
@@ -9,22 +10,45 @@ import (
 // Similarity scores a folder's tags against a release as wrtag does:
 // 100 when they agree, less for each letter that differs.
 func TestSimilarity(t *testing.T) {
-	track := func(title string) model.Tags {
-		return model.Tags{"ALBUM": {"Fog & Sea"}, "ALBUMARTIST": {"Ann"}, "ARTIST": {"Ann"}, "TITLE": {title}, "LABEL": {"Harbour"}}
+	data, err := os.ReadFile("testdata/enhanced.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	release := model.Release{Tracks: []model.ReleaseTrack{{Tags: track("Harbour")}, {Tags: track("Lights")}}}
+	release, err := ParseRelease(data)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	if score := Similarity([]model.Tags{track("Harbour"), track("Lights")}, release); score != 100 {
+	// The folder as Kontor would tag it, e.g. "Ann – Harbour".
+	same := make([]model.Tags, len(release.Tracks))
+	for i, track := range release.Tracks {
+		same[i] = model.Tags{}
+		for k, v := range track.Tags {
+			same[i][k] = v
+		}
+	}
+	if score := Similarity(same, release); score != 100 {
 		t.Errorf("same tags: %v", score)
 	}
-	if score := Similarity([]model.Tags{track("Harbour"), track("Lites")}, release); score >= 100 || score < 90 {
+
+	other := append([]model.Tags{}, same...)
+	other[0] = model.Tags{}
+	for k, v := range same[0] {
+		other[0][k] = v
+	}
+	other[0]["TITLE"] = []string{Get(same[0], "TITLE") + "x"}
+	if score := Similarity(other, release); score >= 100 || score < 90 {
 		t.Errorf("one title spelled otherwise: %v", score)
 	}
+
 	// A track the folder lacks counts for nothing, as in wrtag.
-	if score := Similarity([]model.Tags{track("Harbour")}, release); score != 100 {
+	if score := Similarity(same[:1], release); score != 100 {
 		t.Errorf("missing track: %v", score)
 	}
 	if score := Similarity(nil, release); score != 0 {
 		t.Errorf("no files: %v", score)
+	}
+	if score := Similarity(same, model.Release{Tracks: release.Tracks}); score != 0 {
+		t.Errorf("no answer from the service: %v", score)
 	}
 }
