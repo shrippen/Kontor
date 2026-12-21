@@ -50,7 +50,7 @@ func (r *Albums) SetWanted(wanted map[string]model.Wanted) error {
 		return err
 	}
 	for folder, w := range wanted {
-		if _, err := tx.Exec("INSERT INTO wanted (folder, path) VALUES (?, ?)", folder, w.Path); err != nil {
+		if _, err := tx.Exec("INSERT INTO wanted (folder, path, rule) VALUES (?, ?, ?)", folder, w.Path, w.Rule); err != nil {
 			return err
 		}
 	}
@@ -60,7 +60,7 @@ func (r *Albums) SetWanted(wanted map[string]model.Wanted) error {
 // Wanted returns where the path rules want albums (by folder); an album
 // missing wants to stay where it is.
 func (r *Albums) Wanted() (map[string]model.Wanted, error) {
-	rows, err := r.db.Query("SELECT folder, path FROM wanted")
+	rows, err := r.db.Query("SELECT folder, path, rule FROM wanted")
 	if err != nil {
 		return nil, err
 	}
@@ -68,11 +68,11 @@ func (r *Albums) Wanted() (map[string]model.Wanted, error) {
 
 	out := map[string]model.Wanted{}
 	for rows.Next() {
-		var folder, path string
-		if err := rows.Scan(&folder, &path); err != nil {
+		var folder, path, rule string
+		if err := rows.Scan(&folder, &path, &rule); err != nil {
 			return nil, err
 		}
-		out[folder] = model.Wanted{Path: path, NoPath: path == ""}
+		out[folder] = model.Wanted{Path: path, NoPath: path == "", Rule: rule}
 	}
 	return out, rows.Err()
 }

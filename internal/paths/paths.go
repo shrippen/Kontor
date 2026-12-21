@@ -5,8 +5,10 @@ package paths
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -142,6 +144,36 @@ func (r *Rules) TrackAmong(tags model.Tags, ext string, among *Catalogue, self s
 		}
 	}
 	return "", fmt.Errorf("%w: none fits", ErrRule)
+}
+
+// Special names the album's special rule and the folder the general rule
+// would give it: when is that rule's condition, e.g. "albumtypes:
+// soundtrack", and general the path of the last rule. Both are "" when
+// the general rule fits anyway.
+func (r *Rules) Special(tags model.Tags, ext string, among *Catalogue, self string) (when, general string, err error) {
+	have := read(tags)
+	last := r.rules[len(r.rules)-1]
+	for _, rule := range r.rules {
+		if !rule.fits(have) {
+			continue
+		}
+		if len(rule.when) == 0 {
+			return "", "", nil
+		}
+		general, err = r.build(last, scope{have: have, among: among, self: self}, ext)
+		return rule.condition(), general, err
+	}
+	return "", "", nil
+}
+
+// condition writes the rule's "when" as in the settings, sorted by field:
+// "albumtypes: soundtrack, comp: 1".
+func (r rule) condition() string {
+	parts := make([]string, 0, len(r.when))
+	for _, name := range slices.Sorted(maps.Keys(r.when)) {
+		parts = append(parts, name+": "+r.when[name])
+	}
+	return strings.Join(parts, ", ")
 }
 
 func (r rule) fits(have values) bool {

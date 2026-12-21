@@ -41,7 +41,7 @@ func TestHints(t *testing.T) {
 			if h.Card.Folder != c.card.Folder {
 				t.Errorf("hint for %s", h.Card.Folder)
 			}
-			if folderKind := h.Kind == model.HintCase || h.Kind == model.HintFolder; folderKind != (h.Want != "") {
+			if folderKind := h.Kind == model.HintCase || h.Kind == model.HintFolder || h.Kind == model.HintRule; folderKind != (h.Want != "") {
 				t.Errorf("%s carries want %q", h.Kind, h.Want)
 			}
 		}
@@ -126,5 +126,19 @@ func TestClashes(t *testing.T) {
 	}
 	if want := []string{"Cy/Big", "Cy/Big (Expanded)"}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// A soundtrack beside its artist is listed apart, with the rule it
+// escaped; a difference only in capitals stays a matter of spelling.
+func TestHintsRule(t *testing.T) {
+	c := model.Card{Folder: "Ann/[2001] One", Year: 2001, Cover: model.CoverFile, ReleaseID: "y"}
+	rule := "albumtypes: soundtrack"
+	hints := Hints(c, model.Wanted{Path: "Soundtracks/[2001] One", Rule: rule})
+	if len(hints) != 1 || hints[0].Kind != model.HintRule || hints[0].Rule != rule || hints[0].Want != "Soundtracks/[2001] One" {
+		t.Errorf("hints %+v", hints)
+	}
+	if hints := Hints(c, model.Wanted{Path: "ANN/[2001] One", Rule: rule}); len(hints) != 1 || hints[0].Kind != model.HintCase {
+		t.Errorf("capitals: %+v", hints)
 	}
 }

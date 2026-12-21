@@ -427,3 +427,56 @@ func TestUpkeepBare(t *testing.T) {
 		t.Error("a folder in or above an album listed")
 	}
 }
+
+// A soundtrack beside its artist is listed apart from a folder that fits
+// no rule, with the rule it escaped.
+func TestUpkeepRule(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	lib := folders[model.RootLibrary]
+	score := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}, model.TagReleaseType: {"soundtrack"}}
+	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.flac"), score)
+	testkit.Audio(t, filepath.Join(lib, "Odd/Fog/01.flac"), with(score, "ALBUM", "Sea"))
+	testkit.Audio(t, filepath.Join(lib, "Bo/Wrong/01.flac"), model.Tags{"ALBUM": {"Sky"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}})
+	// Capitals aside, Cy/dew is where the general rule wants it. Nameless
+	// has no name for the general rule; that must not stop the scan.
+	testkit.Audio(t, filepath.Join(lib, "Cy/dew/01.flac"), with(with(score, "ALBUMARTIST", "Cy"), "ALBUM", "Dew"))
+	testkit.Audio(t, filepath.Join(lib, "Nameless/Rain/01.flac"), with(with(score, "ALBUMARTIST", " "), "ALBUM", "Rain"))
+	r, err := paths.New(settings.Paths{Rules: []settings.PathRule{
+		{When: map[string]string{"albumtypes": "soundtrack"}, Path: "Soundtracks/$album/$title"},
+		{Path: "$albumartist/$album/$title"},
+	}, Replace: []settings.Replacement{{Find: `\s+$`, Put: ""}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, r)
+	if _, err := service.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	server := serve(t, d, service)
+	_, rule := get(t, server, "/wartung?art=rule", "de")
+	for _, want := range []string{"Sonderregel nicht befolgt", "<span>Soundtracks</span>", "<code>albumtypes: soundtrack</code>", "<span>dew</span>"} {
+		if !strings.Contains(rule, want) {
+			t.Errorf("rule: no %q", want)
+		}
+	}
+	if strings.Contains(rule, "Odd") || strings.Contains(rule, "Wrong") {
+		t.Error("rule: a folder no rule wants listed")
+	}
+
+	// Odd/Fog fits neither rule, Bo/Wrong not the general one.
+	_, folder := get(t, server, "/wartung?art=folder", "de")
+	for _, want := range []string{"<span>Odd</span>", "<span>Wrong</span>"} {
+		if !strings.Contains(folder, want) {
+			t.Errorf("folder: no %q", want)
+		}
+	}
+	if strings.Contains(folder, "<span>Ann</span>") {
+		t.Error("folder: the soundtrack listed")
+	}
+}
