@@ -98,7 +98,7 @@ hint.mixed.text: "Die Titel liegen in verschiedenen Formaten vor. Vorschlag: ein
 hint.noid: Ohne MusicBrainz-ID
 hint.noid.text: "Ohne ID kann Kontor die Tags nicht prüfen. Vorschlag: das Album über den Eingang zuordnen."
 hint.twin: Doppelt
-hint.twin.text: "Dasselbe MusicBrainz-Release liegt in mehreren Ordnern. Vorschlag: die bessere Fassung behalten, die andere löschen."
+hint.twin.text: "Dasselbe MusicBrainz-Release liegt mit denselben Titeln in mehreren Ordnern. Vorschlag: prüfen, ob es Kopien sind, dann die bessere Fassung behalten."
 hint.nopath: Tags reichen nicht für den Pfad
 hint.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Albumkünstler. Vorschlag: die Tags aus MusicBrainz übernehmen."
 scan.of: "Liest die Bibliothek ein: %s von %s Alben"
