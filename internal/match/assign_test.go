@@ -209,3 +209,74 @@ func TestAssignTooMany(t *testing.T) {
 		t.Fatalf("got %v, want errOrder", err)
 	}
 }
+
+// With tracks lacking, a number alone settles nothing: the folder may be
+// one CD of two, or lack a track in the middle.
+func TestAssignLackingNumbers(t *testing.T) {
+	titles := []string{"A1", "A2", "A3", "B1", "B2", "B3"}
+	twoCDs := release(titles, 100, 200, 300, 100, 200, 300)
+	for i := 3; i < 6; i++ {
+		twoCDs[i].Tags["DISCNUMBER"], twoCDs[i].Tags["TRACKNUMBER"] = []string{"2"}, []string{fmt.Sprint(i - 2)}
+	}
+	cd2 := func(lengths ...int) (out []model.Track) {
+		for i, s := range lengths {
+			out = append(out, track(fmt.Sprintf("CD2/0%d", i+1), "", fmt.Sprint(i+1), s))
+		}
+		return out
+	}
+	noLengths := make([]model.ReleaseTrack, len(twoCDs))
+	for i := range twoCDs {
+		noLengths[i] = twoCDs[i]
+		noLengths[i].Length = 0
+	}
+	named := cd2(100, 200, 300)
+	for i := range named {
+		named[i] = titled(named[i], titles[3+i])
+	}
+
+	for name, c := range map[string]struct {
+		files   []model.Track
+		release []model.ReleaseTrack
+		want    string
+	}{
+		"CD 2 only, same lengths":   {cd2(100, 200, 300), twoCDs, "error"},
+		"CD 2 only, no lengths":     {cd2(100, 200, 300), noLengths, "error"},
+		"CD 2 only, titles":         {named, twoCDs, "[-1 -1 -1 0 1 2]"},
+		"10 of 12, gap, no lengths": {gapped(10), noLengths12(), "error"},
+	} {
+		order, err := Assign(c.files, c.release)
+		got := fmt.Sprint(order)
+		if err != nil {
+			got = "error"
+			if !errors.Is(err, errOrder) {
+				t.Errorf("%s: %v", name, err)
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
+	}
+}
+
+func twelveRelease() []model.ReleaseTrack {
+	titles, seconds := twelve()
+	return release(titles, seconds...)
+}
+
+func noLengths12() []model.ReleaseTrack {
+	out := twelveRelease()
+	for i := range out {
+		out[i].Length = 0
+	}
+	return out
+}
+
+// gapped is n files numbered 1..n without gaps, though the release has
+// 12 tracks: two in the middle are missing, and the numbers do not show it.
+func gapped(n int) (out []model.Track) {
+	_, seconds := twelve()
+	for i := range n {
+		out = append(out, track(fmt.Sprint("f", i), "", fmt.Sprint(i+1), seconds[i]))
+	}
+	return out
+}

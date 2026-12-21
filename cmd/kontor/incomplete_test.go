@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/services/inbox"
+	"kontor/internal/testkit"
 )
 
 const lackingRelease = "11111111-2222-3333-4444-555555555555"
@@ -90,6 +92,14 @@ func TestImportLacking(t *testing.T) {
 	a, folders, _ := autoApp(t, "preview/new album")
 	withFading(t, a, folders, lackingServer(t), 1000)
 
+	// With a track lacking, only the title (or length) settles a file.
+	for i, title := range []string{"Harbour", "Open Sea"} {
+		testkit.Audio(t, filepath.Join(folders[model.RootInbox], "preview/new album", fmt.Sprintf("track %d.flac", i+1)), model.Tags{
+			model.TagAlbum: {"old album"}, model.TagAlbumArtist: {"Old Artist"}, model.TagArtist: {"Old Artist"},
+			model.TagTitle: {title}, model.TagTrack: {fmt.Sprint(i + 1)},
+		})
+	}
+
 	found, err := a.inbox.Preview(context.Background(), "preview/new album", lackingRelease, model.OriginOwner)
 	if err != nil {
 		t.Fatal(err)
@@ -99,6 +109,47 @@ func TestImportLacking(t *testing.T) {
 	}
 
 	album := filepath.Join(folders[model.RootLibrary], "Soundtracks/[2018] Night Ferry")
+	checkTotal(t, album)
+
+	if _, err := a.library.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	hints, err := a.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range hints {
+		if h.Kind == model.HintTracks {
+			return
+		}
+	}
+	t.Errorf("no tracks hint in %v", hints)
+}
+
+// A search stored before Missing existed reads as Missing 0. The album
+// still lacks a track: 3 titles for 2 files. It must not import itself.
+func TestImportOldSearchWaits(t *testing.T) {
+	a, folders, matches := autoApp(t, "auto/new album")
+	withFading(t, a, folders, lackingServer(t), 1000)
+	later := searchAll(t, a)
+
+	f := stored(t, matches)["auto/new album"]
+	f.Candidates = []model.Candidate{{ReleaseID: lackingRelease, Tracks: 3, Match: 100}}
+	if err := matches.Set(f); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	if n := carried(t, a); n != 0 {
+		t.Errorf("%d imports of 2 files for 3 titles, want 0", n)
+	}
+}
+
+// checkTotal expects 2 tracks in the folder, each with TRACKTOTAL 3.
+func checkTotal(t *testing.T, album string) {
+	t.Helper()
 	entries, err := os.ReadDir(album)
 	if err != nil {
 		t.Fatal(err)
@@ -121,18 +172,4 @@ func TestImportLacking(t *testing.T) {
 			t.Errorf("%s: TRACKTOTAL %v, want 3", filepath.Base(name), got)
 		}
 	}
-
-	if _, err := a.library.Scan(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	hints, err := a.library.Hints()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, h := range hints {
-		if h.Kind == model.HintTracks {
-			return
-		}
-	}
-	t.Errorf("no tracks hint in %v", hints)
 }

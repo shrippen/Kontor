@@ -192,7 +192,7 @@ func makeSure(t *testing.T, matches *repos.Matches, want map[string]float64) {
 	found := stored(t, matches)
 	for folder, match := range want {
 		f := found[folder]
-		f.Candidates = []model.Candidate{{ReleaseID: "11111111-2222-3333-4444-555555555555", Match: match}}
+		f.Candidates = []model.Candidate{{ReleaseID: "11111111-2222-3333-4444-555555555555", Tracks: 2, Match: match}}
 		if err := matches.Set(f); err != nil {
 			t.Fatal(err)
 		}
@@ -364,7 +364,7 @@ func twoReleases(t *testing.T) *httptest.Server {
 func makeSureAs(t *testing.T, matches *repos.Matches, folder, release string) {
 	t.Helper()
 	f := stored(t, matches)[folder]
-	f.Candidates = []model.Candidate{{ReleaseID: release, Match: 100}}
+	f.Candidates = []model.Candidate{{ReleaseID: release, Tracks: 2, Match: 100}}
 	if err := matches.Set(f); err != nil {
 		t.Fatal(err)
 	}
