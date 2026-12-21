@@ -142,7 +142,7 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		if musicbrainz.IsBusy(err) {
+		if err != nil && !lasting(err) {
 			return nil, err // a score missing only for now would be kept
 		}
 		if err != nil {
@@ -170,4 +170,11 @@ func (s *Service) proposal(ctx context.Context, found model.Folder, releaseID st
 		return s.mb.Release(ctx, releaseID)
 	}
 	return model.Release{Tracks: make([]model.ReleaseTrack, len(found.Tracks))}, nil
+}
+
+// lasting says whether a release fails to load for good: MusicBrainz does
+// not know it (merged away) or it has no audio tracks. Any other failure
+// (busy, refused, gone) may be over at the next try.
+func lasting(err error) bool {
+	return errors.Is(err, musicbrainz.ErrNotFound) || errors.Is(err, wrkit.ErrNoTracks)
 }

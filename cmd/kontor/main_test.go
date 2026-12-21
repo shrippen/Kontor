@@ -587,3 +587,36 @@ func TestRefreshRefused(t *testing.T) {
 		t.Errorf("not searched again: %+v", found)
 	}
 }
+
+// A MusicBrainz that refuses one release (403) while scoring leaves the
+// folder to be searched again, not an unscored match for good.
+func TestRefreshScoreRefused(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "auto/new album", ".flac", 13)
+	config(t, folders, false)
+	refused := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/release":
+			w.Write(firstRelease(t))
+		case refused:
+			w.WriteHeader(http.StatusForbidden)
+		default:
+			w.Write(readFile(t, "../../internal/drivers/musicbrainz/testdata/release.json"))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	a, matches := refresher(t, folders, srv)
+	later := time.Now().Add(2 * time.Minute)
+
+	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+		t.Fatal(err)
+	}
+	refused = false
+	if err := a.inbox.Refresh(context.Background(), later); err != nil {
+		t.Fatal(err)
+	}
+	if c := stored(t, matches)["auto/new album"].Candidates; len(c) != 1 || c[0].Unscored != "" {
+		t.Errorf("not scored again: %+v", c)
+	}
+}
