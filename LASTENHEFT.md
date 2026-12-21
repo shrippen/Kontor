@@ -75,7 +75,7 @@
 | C-01 | Cover suchen, vergleichen, ersetzen; als Datei und eingebettet | M | 4 |
 | C-02 | Künstlerbilder verwalten (`artist.jpg`) | S | 4 |
 | C-03 | Hat das Cover Art Archive kein Bild, das Cover über die ISRC eines Titels bei Deezer suchen (Eigentümer 21.12.2026, Idee aus music-magic) | S | 4 |
-| Y-01 | Lyrics suchen; unsichere Treffer erst nach deinem Ja. Quellen (Eigentümer 21.12.2026): LRCLIB, Genius, Musixmatch aus wrtag; lrc.red, lrcmux, Unison als neue Quellen im wrtag-Fork; KuGou, NetEase, QQ, Genie, stixoi, lyrics.ovh als Plugins. Kontor wählt: synchron vor Klartext, Länge ±3 s, passendes Album. Beim Import und als Wartungsvorschlag | M | 4 |
+| Y-01 | Lyrics suchen; unsichere Treffer erst nach deinem Ja. Quellen (Eigentümer 21.12.2026): LRCLIB, Genius, Musixmatch aus wrtag; lrc.red, lrcmux, Unison als neue Quellen im wrtag-Fork; KuGou, NetEase, QQ, Genie, stixoi, lyrics.ovh als Plugins. Kontor wählt: synchron vor Klartext, Länge ±3 s, passendes Album. Beim Import (E-17, mit der Auswahl ab Phase 4; davor nur LRCLIB) und als Wartungsvorschlag | M | 4 |
 | Y-02 | Text und Zeiten ändern, alle Zeiten verschieben | M | 4 |
 | Y-03 | Speichern als `.lrc` neben der Datei (Eigentümer 21.12.2026; nicht im Tag) | M | 4 |
 | Y-04 | Als instrumental markieren, dann keine Suche mehr | M | 4 |
@@ -87,11 +87,11 @@
 | S-03 | Umzug als Plan, unterbrechbar, vollständig umkehrbar | M | 4 |
 | S-04 | Ordnerbaum ansehen; leere Ordner und fremde Dateien finden (begonnen: Wartung zeigt Ordner, die nur Liedtexte, Bilder und dergleichen halten, mit Zahl der Dateien, nur lesend) | M | 4 |
 | Z-01 | Zustand: unvollständig, ohne Cover, ohne Jahr, Dubletten, doppelte Schreibweisen | M | 4 |
-| Z-06 | Doppelte Titel über den Fingerabdruck (AcoustID) finden, auch bei anderen Tags oder Formaten (Eigentümer 21.12.2026, Idee aus music-magic) | S | 4 |
 | Z-02 | Dateien auf Lesbarkeit prüfen, in Ruhezeiten | S | 4 |
 | Z-03 | Seit dem Import geänderte MusicBrainz-Einträge zeigen | S | 4 |
 | Z-04 | Lautheit (ReplayGain, R128) mit ffmpeg nachberechnen | S | 4 |
 | Z-05 | Vorhandene MP3-Alben in besserer Qualität suchen | K | 5 |
+| Z-06 | Doppelte Titel über den Fingerabdruck (AcoustID) finden, auch bei anderen Tags oder Formaten (Eigentümer 21.12.2026, Idee aus music-magic) | S | 4 |
 
 ## Nachschub
 
@@ -176,7 +176,6 @@ Bis du anders entscheidest, gilt die Annahme.
 | Nr. | Frage | Annahme | Nötig vor |
 |---|---|---|---|
 | O-2 | Wo landen Alben aus `bootleg`? | In der normalen Ordnerstruktur, gekennzeichnet | Phase 2 |
-| O-3 | Lyrics in der Datei, als `.lrc` oder beides? | Beides | Phase 4 |
 | O-6 | Bricht eine Änderung mitten im Album ab: zu Ende führen oder zurücknehmen? | Zu Ende führen; geht das nicht, zurücknehmen; geht auch das nicht, Album sperren und melden | Phase 2 |
 | O-7 | Was geschieht nach dem Import mit dem Ordner im Eingang? | Bleibt als „eingelagert“ markiert, wandert nach einer Frist in den Papierkorb | Phase 2 |
 | O-8 | Tags, die MusicBrainz nicht liefert: behalten oder entfernen? | Behalten; geleert werden die Liste `remove` und ein alter Zusatz, Disc-Untertitel oder Sampler-Vermerk, weil deren Fehlen etwas aussagt | Phase 2 |
