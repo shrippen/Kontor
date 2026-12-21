@@ -176,3 +176,25 @@ func TestNoNamelessFolder(t *testing.T) {
 		}
 	}
 }
+
+// A soundtrack beside its artist lies where the general rule puts it:
+// Special names the rule it escaped and that folder.
+func TestSpecial(t *testing.T) {
+	rules, err := New(settings.Paths{Rules: []settings.PathRule{
+		{When: map[string]string{"genre": "Jazz", "country": "jp"}, Path: "J/$album/$title"},
+		{Path: "$albumartist/$album/$title"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tags := model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"Fog"}, "TITLE": {"x"}, "GENRE": {"Jazz"}, "RELEASECOUNTRY": {"JP"}}
+	when, general, err := rules.Special(tags, ".flac", nil, "")
+	if err != nil || when != "country: jp, genre: jazz" || general != "Ann/Fog/x.flac" {
+		t.Errorf("got %q %q %v", when, general, err)
+	}
+
+	tags["GENRE"] = []string{"Pop"}
+	if when, general, err := rules.Special(tags, ".flac", nil, ""); err != nil || when != "" || general != "" {
+		t.Errorf("general rule fits: got %q %q %v", when, general, err)
+	}
+}

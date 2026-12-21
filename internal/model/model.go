@@ -244,6 +244,7 @@ type HintKind string
 const (
 	HintCase       HintKind = "case"       // the folder differs from the rules only in capitals
 	HintFolder     HintKind = "folder"     // the path rules want another folder
+	HintRule       HintKind = "rule"       // a special rule wants another folder; the album lies where the general one wants it
 	HintNoPath     HintKind = "nopath"     // its tags lack what the path rules need
 	HintTracks     HintKind = "tracks"     // tracks are missing
 	HintUnreadable HintKind = "unreadable" // a track cannot be read
@@ -256,17 +257,19 @@ const (
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID, HintTwin, HintClash}
+var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID, HintTwin, HintClash}
 
 // Wanted is where the path rules want an album, as the scan found it.
 type Wanted struct {
 	Path   string // "" when the rules want it where it is
 	NoPath bool   // its tags lack what the rules need
+	Rule   string // the special rule's condition, when the album lies where the general rule wants it
 }
 
 // Hint proposes one piece of maintenance for an album.
 type Hint struct {
 	Kind HintKind
 	Card Card
-	Want string // the folder the rules want, for HintCase and HintFolder
+	Want string // the folder the rules want, for HintCase, HintFolder and HintRule
+	Rule string // the special rule's condition, for HintRule
 }

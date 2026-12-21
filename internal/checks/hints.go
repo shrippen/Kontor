@@ -30,6 +30,8 @@ func Hints(c model.Card, want model.Wanted) []model.Hint {
 	case path == "" || path == folder:
 	case strings.EqualFold(path, folder):
 		out = append(out, model.Hint{Kind: model.HintCase, Card: c, Want: want.Path})
+	case want.Rule != "":
+		out = append(out, model.Hint{Kind: model.HintRule, Card: c, Want: want.Path, Rule: want.Rule})
 	default:
 		out = append(out, model.Hint{Kind: model.HintFolder, Card: c, Want: want.Path})
 	}

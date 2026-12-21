@@ -86,6 +86,9 @@ hint.case: Folder spelt differently
 hint.case.text: "The folder differs from the path rules only in capitals. Proposal: rename it as the tags spell it."
 hint.folder: Folder does not fit the rules
 hint.folder.text: "The path rules want another folder. Proposal: move it, with a preview."
+hint.rule: Special rule not followed
+hint.rule.text: "The album lies where the general rule puts it, but a special rule wants another folder, such as under Soundtracks. Proposal: move them together if the special rule holds; else change the rule."
+upkeep.rule: Special rule
 hint.tracks: Tracks missing
 hint.tracks.text: "The album has fewer tracks than its tags count. Proposal: look for the missing ones or keep it as incomplete."
 hint.unreadable: Files cannot be read

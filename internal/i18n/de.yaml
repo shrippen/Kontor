@@ -86,6 +86,9 @@ hint.case: Ordner nur anders geschrieben
 hint.case.text: "Der Ordner weicht von den Pfadregeln nur in Groß- und Kleinschreibung ab. Vorschlag: umbenennen, so wie die Tags es schreiben."
 hint.folder: Ordner passt nicht zu den Regeln
 hint.folder.text: "Die Pfadregeln wollen einen anderen Ordner. Vorschlag: verschieben, mit Vorschau."
+hint.rule: Sonderregel nicht befolgt
+hint.rule.text: "Das Album liegt, wo die allgemeine Regel es hinlegt, aber eine Sonderregel will einen anderen Ordner, etwa unter „Soundtracks“. Vorschlag: gesammelt verschieben, wenn die Sonderregel gilt; sonst die Regel ändern."
+upkeep.rule: Sonderregel
 hint.tracks: Titel fehlen
 hint.tracks.text: "Das Album hat weniger Titel, als die Tags zählen. Vorschlag: die fehlenden suchen oder das Album als unvollständig führen."
 hint.unreadable: Dateien nicht lesbar

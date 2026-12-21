@@ -172,9 +172,20 @@ func (s *Service) want() error {
 		}
 		dir := path.Dir(track)
 		wishes[dir]++
-		if dir != f.folder {
-			wanted[f.folder] = model.Wanted{Path: dir}
+		if dir == f.folder {
+			continue
 		}
+
+		// A soundtrack beside its artist: the special rule was not
+		// followed, perhaps on purpose. Listed apart from real mistakes.
+		when, general, err := s.rules.Special(f.tags, path.Ext(f.name), among, f.folder)
+		if err != nil {
+			return err
+		}
+		if path.Dir(general) != f.folder {
+			when = ""
+		}
+		wanted[f.folder] = model.Wanted{Path: dir, Rule: when}
 	}
 
 	// A folder another album is in, or several want, is no proposal: two
