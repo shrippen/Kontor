@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"slices"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -64,7 +65,7 @@ func Twins(cards []model.Card, contents map[string]string) []model.Hint {
 		if c.ReleaseID == "" {
 			continue
 		}
-		id := c.ReleaseID + "\n" + contents[c.Folder]
+		id := c.ReleaseID + "\n" + onDisc1(contents[c.Folder])
 		if len(folders[id]) == 0 {
 			ids = append(ids, id)
 		}
@@ -81,6 +82,20 @@ func Twins(cards []model.Card, contents map[string]string) []model.Hint {
 		}
 	}
 	return out
+}
+
+// onDisc1 reads disc 0, a file without DISCNUMBER, as disc 1, as the
+// catalogue does: a copy tagged anew is still a copy of the old one.
+// "0.1 A" becomes "1.1 A"; the lines are sorted again.
+func onDisc1(contents string) string {
+	lines := strings.Split(contents, "\n")
+	for i, line := range lines {
+		if rest, ok := strings.CutPrefix(line, "0."); ok {
+			lines[i] = "1." + rest
+		}
+	}
+	slices.Sort(lines)
+	return strings.Join(lines, "\n")
 }
 
 // Clashes names every album whose release ID another folder carries with

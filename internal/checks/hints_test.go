@@ -70,9 +70,14 @@ func TestTwins(t *testing.T) {
 		{Folder: "Bo/Y", ReleaseID: ""},
 		{Folder: "Cy/Big/CD1", ReleaseID: "c"},
 		{Folder: "Cy/Big/CD2", ReleaseID: "c"},
+		{Folder: "Di/Old", ReleaseID: "d"},
+		{Folder: "Di/New", ReleaseID: "d"},
 	}
-	// The halves of one release on disc folders are no copies.
-	contents := map[string]string{"Ann/One": "1.01 A", "Ann/One (2)": "1.01 A", "Cy/Big/CD1": "1.01 A", "Cy/Big/CD2": "1.01 B"}
+	// The halves of one release on disc folders are no copies. A copy
+	// tagged anew, with DISCNUMBER, beside an old one without (disc 0)
+	// still is one.
+	contents := map[string]string{"Ann/One": "1.01 A", "Ann/One (2)": "1.01 A", "Cy/Big/CD1": "1.01 A", "Cy/Big/CD2": "1.01 B",
+		"Di/Old": "0.1 A\n0.2 B", "Di/New": "1.1 A\n1.2 B"}
 	var got []string
 	for _, h := range Twins(cards, contents) {
 		if h.Kind != model.HintTwin {
@@ -80,7 +85,7 @@ func TestTwins(t *testing.T) {
 		}
 		got = append(got, h.Card.Folder)
 	}
-	if want := []string{"Ann/One", "Ann/One (2)"}; !slices.Equal(got, want) {
+	if want := []string{"Ann/One", "Ann/One (2)", "Di/Old", "Di/New"}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
