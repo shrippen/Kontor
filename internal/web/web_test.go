@@ -22,6 +22,7 @@ import (
 	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
+	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
 	"kontor/internal/settings"
@@ -72,7 +73,8 @@ func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := inbox.New(testkit.Folders(t), nil, nil, repos.NewMatches(d), inbox.Rules{})
+	changes := change.New(repos.NewChanges(d), repos.NewMark(d), nil, testkit.Folders(t))
+	in := inbox.New(testkit.Folders(t), nil, changes, repos.NewMatches(d), inbox.Rules{})
 	server := httptest.NewServer(web.Handler(lib, in, signIn))
 	t.Cleanup(server.Close)
 	tokens[server] = token

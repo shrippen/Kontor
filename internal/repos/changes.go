@@ -203,3 +203,20 @@ func scanChange(row scanner) (model.Change, error) {
 	change.Created = time.Unix(created, 0)
 	return change, err
 }
+
+// Tried returns the latest import from an inbox folder that was carried
+// out or began to be, and its state, or 0: one that only stayed planned
+// does not count. An undone one does, so the owner's undo stands.
+func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err error) {
+	prefix := folder + "/"
+	err = r.db.QueryRow(`SELECT c.id, c.state FROM changes c
+		WHERE c.kind = ? AND c.state IN (?, ?, ?, ?, ?, ?)
+		AND EXISTS (SELECT 1 FROM steps s WHERE s.change_id = c.id AND s.from_root = ? AND substr(s.from_rel, 1, ?) = ?)
+		ORDER BY c.id DESC LIMIT 1`,
+		model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck,
+		model.RootInbox, len(prefix), prefix).Scan(&id, &state)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, "", nil
+	}
+	return id, state, err
+}

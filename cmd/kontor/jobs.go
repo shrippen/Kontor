@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
 )
 
@@ -36,7 +37,13 @@ func (a *app) scan(ctx context.Context) (library.Result, error) {
 }
 
 // watchInbox searches new albums in auto and preview (E-06) while the
-// server runs. It only reads, so it needs no lock.
+// server runs, and imports what is sure in auto (E-01) unless the
+// read-only switch is on. The search only reads; an import takes the
+// lock of services/change.
 func (a *app) watchInbox(ctx context.Context) {
-	a.inbox.Watch(ctx)
+	mode := inbox.AlsoImport
+	if a.set.ReadOnly {
+		mode = inbox.OnlySearch
+	}
+	a.inbox.Watch(ctx, mode)
 }

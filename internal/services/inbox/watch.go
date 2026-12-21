@@ -64,9 +64,21 @@ func (s *Service) Refresh(ctx context.Context, now time.Time) error {
 	return s.matches.Drop(gone)
 }
 
+// Mode says whether Watch also imports.
+type Mode int
+
+const (
+	// OnlySearch searches and imports nothing, as while the read-only
+	// switch is on: an import would fail and wait for the owner.
+	OnlySearch Mode = iota
+	// AlsoImport imports what is sure in auto after each search (E-01).
+	AlsoImport
+)
+
 // Watch searches new albums in auto and preview until ctx ends: at
-// start, settle after the last write, and every so often.
-func (s *Service) Watch(ctx context.Context) {
+// start, settle after the last write, and every so often; in mode
+// AlsoImport it then imports what is sure in auto.
+func (s *Service) Watch(ctx context.Context, mode Mode) {
 	changes, err := s.writes(ctx)
 	if err != nil {
 		slog.Warn("watch the inbox; looking every "+every.String()+" only", "err", err)
@@ -74,6 +86,12 @@ func (s *Service) Watch(ctx context.Context) {
 	pace(ctx, changes, settle, every, func() {
 		if err := s.Refresh(ctx, time.Now()); err != nil && ctx.Err() == nil {
 			slog.Error("search the inbox", "err", err)
+		}
+		if mode != AlsoImport {
+			return
+		}
+		if err := s.ImportSure(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("import sure albums", "err", err)
 		}
 	})
 }

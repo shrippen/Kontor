@@ -26,7 +26,7 @@
 
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
-| E-01 | `auto`: importiert selbst bei sicherem Treffer, sonst wartet das Album auf eine Wahl | M | 2 |
+| E-01 | `auto`: importiert selbst bei sicherem Treffer, sonst wartet das Album auf eine Wahl (gebaut: nach jeder Suche, einmal je Ordner, nicht bei „nur lesen“; ein fehlgeschlagener oder zurückgenommener Import wartet auf dich; der Ordner bleibt als „eingelagert“ im Eingang, O-7; die Frist bis zum Papierkorb fehlt) | M | 2 |
 | E-02 | `preview`: zeigt Treffer und Plan, ändert nichts | M | 2 |
 | E-03 | `bootleg`: einlagern mit vorhandenen Tags, ohne Suche, gekennzeichnet | M | 2 |
 | E-04 | `prepare`: Warteplatz, siehe unten | M | 3 |

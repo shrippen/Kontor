@@ -74,7 +74,7 @@ nav.upkeep: Wartung
 nav.inbox: Eingang
 inbox.sum: "Für %s Ordner in auto und preview liegt ein Suchergebnis vor."
 inbox.none: Für auto und preview liegt noch kein Suchergebnis vor.
-inbox.readonly: Die Suche läuft im Hintergrund, 65 s nach dem letzten Schreiben in einen Ordner; ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gefunden hat; ein Ordner ohne Ergebnis fehlt hier. Übernehmen kommt mit dem Import.
+inbox.readonly: Die Suche läuft im Hintergrund, 65 s nach dem letzten Schreiben in einen Ordner; ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gefunden hat; ein Ordner ohne Ergebnis fehlt hier. Ein sicheres Album in auto importiert Kontor selbst, einmal; der Ordner bleibt im Eingang und gilt als eingelagert. Ist der Schalter „nur lesen“ an, wird nichts importiert.
 inbox.folder: Ordner
 inbox.best: Bester Fund
 inbox.match: Übereinstimmung
@@ -83,6 +83,12 @@ inbox.sure: sicher
 inbox.choose: wählen
 inbox.problem: Problem
 inbox.nothing: Nichts gefunden
+inbox.import.applied: eingelagert
+inbox.import.undone: zurückgenommen
+inbox.import.running: wird importiert
+inbox.import.reverting: wird zurückgenommen
+inbox.import.failed: Import fehlgeschlagen
+inbox.import.stuck: Import hängt
 upkeep.sum: "%s Vorschläge für %s Alben."
 upkeep.none: Nichts zu tun.
 upkeep.readonly: "Kontor zeigt die Vorschläge nur. Ändern wird es erst mit Vorschau, Schritt für Schritt bestätigt."

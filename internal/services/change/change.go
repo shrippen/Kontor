@@ -84,6 +84,12 @@ func (s *Service) Preview(change model.Change) (model.Change, error) {
 // Get returns one change with its steps.
 func (s *Service) Get(id int64) (model.Change, error) { return s.changes.Get(id) }
 
+// Tried returns the latest import from an inbox folder that was carried
+// out or began to be, and its state, or 0.
+func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
+	return s.changes.Tried(folder)
+}
+
 // List returns the newest changes first.
 func (s *Service) List(limit int) ([]model.Change, error) { return s.changes.List(limit) }
 
