@@ -26,9 +26,13 @@ const (
 	every = 10 * time.Minute
 )
 
-// searched are the inbox folders whose albums are looked up on their own:
-// bootleg never is (E-03), prepare later on a slower beat (E-04).
+// searched are the inbox folders whose albums are looked up on their own;
+// prepare later on a slower beat (E-04).
 var searched = []string{"auto", "preview"}
+
+// listed are the inbox folders whose albums the inbox page shows: bootleg
+// is never searched, its albums keep their own tags (E-03).
+var listed = append(slices.Clone(searched), bootlegLane)
 
 // Pass searches each album folder in auto and preview that is new or
 // written to since its last search, once it has been quiet, and stores
@@ -124,10 +128,10 @@ func pace(ctx context.Context, changes <-chan struct{}, wait, beat time.Duration
 	}
 }
 
-// writes signals each write below auto and preview.
+// writes signals each write below auto, preview and bootleg.
 func (s *Service) writes(ctx context.Context) (<-chan struct{}, error) {
 	var roots []string
-	for _, lane := range searched {
+	for _, lane := range listed {
 		root, err := s.folders.Abs(model.Place{Root: model.RootInbox, Rel: lane})
 		if err != nil {
 			return nil, err
@@ -148,6 +152,9 @@ func same(last, now model.Found) bool {
 // (busy, gone, refusing) is only logged, so the next run tries again.
 func (s *Service) store(ctx context.Context, found model.Found, now time.Time) error {
 	found.Searched = now
+	if isBootleg(found.Folder) {
+		return s.matches.Set(found) // listed, never searched
+	}
 	candidates, err := s.Search(ctx, found.Folder)
 	switch {
 	case ctx.Err() != nil:
@@ -202,7 +209,7 @@ func latest(a, b time.Time) time.Time {
 
 func unitOf(folder string) (string, bool) {
 	parts := strings.SplitN(folder, "/", 3)
-	if len(parts) < 2 || !slices.Contains(searched, parts[0]) {
+	if len(parts) < 2 || !slices.Contains(listed, parts[0]) {
 		return "", false
 	}
 	return parts[0] + "/" + parts[1], true

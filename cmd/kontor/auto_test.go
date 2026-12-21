@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -366,6 +367,37 @@ func TestImportSureSetting(t *testing.T) {
 		}
 		if n := carried(t, a); n != c.imports {
 			t.Errorf("sure %d: %d imports of 92 %%, want %d", c.sure, n, c.imports)
+		}
+	}
+}
+
+// An album from bootleg keeps its tags and is marked RELEASESTATUS
+// bootleg, without asking MusicBrainz (E-03); it is not imported by
+// itself.
+func TestBootleg(t *testing.T) {
+	a, _, matches := autoApp(t, "bootleg/live")
+	ctx := context.Background()
+	later := searchAll(t, a)
+	if err := a.inbox.Pass(ctx, later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	if n := carried(t, a); n != 0 {
+		t.Errorf("%d imports of a bootleg nobody confirmed", n)
+	}
+	if b, ok := stored(t, matches)["bootleg/live"]; !ok || len(b.Candidates) != 0 {
+		t.Errorf("bootleg/live listed %v, searched %+v", ok, b.Candidates)
+	}
+
+	p, err := a.inbox.Preview(ctx, "bootleg/live", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.changes.Apply(p.Change.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range p.Change.Steps {
+		if want := []string{"bootleg"}; !slices.Equal(step.After[model.TagReleaseStatus], want) || len(step.After) != 1 {
+			t.Errorf("%s: tags written %v, want only RELEASESTATUS bootleg", step.From.Rel, step.After)
 		}
 	}
 }

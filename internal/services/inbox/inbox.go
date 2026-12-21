@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
@@ -82,7 +83,7 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 	}
 	match.Order(found.Tracks)
 
-	release, err := s.proposal(ctx, found, releaseID)
+	release, err := s.proposal(ctx, folder, found, releaseID)
 	if err != nil {
 		return Preview{}, &outsideError{err}
 	}
@@ -90,15 +91,21 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 		return Preview{}, fmt.Errorf("%w: folder %d, release %d", errCount, len(found.Tracks), len(release.Tracks))
 	}
 
-	order, err := match.Assign(found.Tracks, release.Tracks)
-	if err != nil {
-		return Preview{}, err
+	// Without a release each file keeps its own tags: nothing to assign.
+	if releaseID != "" {
+		order, err := match.Assign(found.Tracks, release.Tracks)
+		if err != nil {
+			return Preview{}, err
+		}
+		found.Tracks = pick(found.Tracks, order)
 	}
-	found.Tracks = pick(found.Tracks, order)
 
 	wishes := make([]plan.Wish, 0, len(found.Tracks))
 	for i, track := range found.Tracks {
 		want := s.rules.Tags.Wish(track.Tags, release.Tracks[i].Tags)
+		if releaseID == "" && isBootleg(folder) {
+			want = release.Tracks[i].Tags // only the mark: no rule changes a bootleg (E-03)
+		}
 		path, err := s.rules.Paths.Track(plan.Merge(track.Tags, want), filepath.Ext(track.Place.Rel))
 		if err != nil {
 			return Preview{}, fmt.Errorf("%s: %w", track.Place, err)
@@ -200,13 +207,32 @@ func tagsOf(tracks []model.Track) []model.Tags {
 	return out
 }
 
-// proposal asks MusicBrainz, or lets the album propose its own tags.
-func (s *Service) proposal(ctx context.Context, found model.Folder, releaseID string) (model.Release, error) {
+// proposal asks MusicBrainz, or lets the album propose its own tags; one
+// from bootleg is marked as such (E-03), its other tags stay.
+func (s *Service) proposal(ctx context.Context, folder string, found model.Folder, releaseID string) (model.Release, error) {
 	if releaseID != "" {
 		return s.mb.Release(ctx, releaseID)
 	}
-	return model.Release{Tracks: make([]model.ReleaseTrack, len(found.Tracks))}, nil
+	release := model.Release{Tracks: make([]model.ReleaseTrack, len(found.Tracks))}
+	if !isBootleg(folder) {
+		return release, nil
+	}
+	for i := range release.Tracks {
+		release.Tracks[i].Tags = model.Tags{model.TagReleaseStatus: {statusBootleg}}
+	}
+	return release, nil
 }
+
+const (
+	// bootlegLane is the inbox folder whose albums keep their own tags.
+	bootlegLane = "bootleg"
+	// statusBootleg is MusicBrainz' release status for a bootleg, the
+	// mark such an album gets (owner, 21.12.2026).
+	statusBootleg = "bootleg"
+)
+
+// isBootleg says whether an inbox folder lies in bootleg.
+func isBootleg(folder string) bool { return strings.HasPrefix(folder, bootlegLane+"/") }
 
 // lasting says whether a release fails to load for good: MusicBrainz does
 // not know it (merged away) or it has no audio tracks. Any other failure

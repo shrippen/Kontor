@@ -358,9 +358,10 @@ func TestRefreshInbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := stored(t, matches)
-	if got := slices.Sorted(maps.Keys(found)); !slices.Equal(got, []string{"auto/new album", "preview/other"}) {
+	if got := slices.Sorted(maps.Keys(found)); !slices.Equal(got, []string{"auto/new album", "bootleg/live", "preview/other"}) {
 		t.Errorf("stored %v", got)
 	}
+	listedOnly(t, found["bootleg/live"])
 	if c := found["auto/new album"].Candidates; len(c) == 0 || c[0].Match == 0 {
 		t.Errorf("no scored release: %+v", c)
 	}
@@ -376,7 +377,7 @@ func TestRefreshInbox(t *testing.T) {
 		t.Errorf("%d searches, want 2", searches)
 	}
 	found = stored(t, matches)
-	if _, ok := found["preview/other"]; ok || len(found) != 1 {
+	if _, ok := found["preview/other"]; ok || len(found) != 2 {
 		t.Errorf("stored %v", slices.Sorted(maps.Keys(found)))
 	}
 }
@@ -618,5 +619,13 @@ func TestRefreshScoreRefused(t *testing.T) {
 	}
 	if c := stored(t, matches)["auto/new album"].Candidates; len(c) != 1 || c[0].Unscored != "" {
 		t.Errorf("not scored again: %+v", c)
+	}
+}
+
+// listedOnly checks that a bootleg is listed, not searched (E-03).
+func listedOnly(t *testing.T, b model.Found) {
+	t.Helper()
+	if len(b.Candidates) != 0 || b.Problem != "" {
+		t.Errorf("bootleg searched: %+v", b)
 	}
 }

@@ -14,6 +14,7 @@ type Result struct {
 	Percent int               // the best release's match, cut to whole percent: 94.6 is 94
 	Sure    bool              // match.Sure with the setting: high enough to import without asking
 	Import  model.ChangeState // its import, once one was carried out or began; "" before
+	Bootleg bool              // from bootleg: never searched, keeps its own tags (E-03)
 }
 
 // Results lists what the background search found for the folders in auto
@@ -26,7 +27,7 @@ func (s *Service) Results() ([]Result, error) {
 	}
 	out := make([]Result, 0, len(found))
 	for _, f := range found {
-		r := Result{Found: f}
+		r := Result{Found: f, Bootleg: isBootleg(f.Folder)}
 		if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 			r.Percent = match.Percent(f.Candidates[0].Match)
 			r.Sure = match.Sure(f.Candidates[0].Match, s.rules.Sure)

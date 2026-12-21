@@ -72,8 +72,8 @@ signin.out: Sign out
 signin.throttled: Too many wrong passwords in the last quarter of an hour. Try again later.
 nav.upkeep: Upkeep
 nav.inbox: Inbox
-inbox.sum: "A search result is there for %s folders in auto and preview."
-inbox.none: No search result for auto and preview yet.
+inbox.sum: "%s folders in auto, preview and bootleg; only auto and preview are searched."
+inbox.none: No folder in auto, preview and bootleg has been quiet yet.
 inbox.readonly: The search runs in the background, 65 s after the last write to a folder; if MusicBrainz cannot be reached, it tries again later. This page only shows what it found; a folder without a result is missing here. Kontor imports a sure album in auto by itself, once; the folder stays in the inbox, marked as stored. With the read-only switch on, nothing is imported.
 inbox.folder: Folder
 inbox.best: Best match
@@ -83,6 +83,7 @@ inbox.sure: sure
 inbox.choose: choose
 inbox.problem: Problem
 inbox.nothing: Nothing found
+inbox.bootleg: "Bootleg: keeps its tags and gets RELEASESTATUS=bootleg. Store it with \"kontor preview %s\", then \"kontor apply <number>\"."
 inbox.import.applied: stored
 inbox.import.undone: undone
 inbox.import.running: importing
