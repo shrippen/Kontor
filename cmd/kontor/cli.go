@@ -42,7 +42,8 @@ const usage = `usage:
   kontor version
   kontor search <folder>             find the releases an inbox folder may be
   kontor preview <folder> [release]  plan the import of an inbox folder, as a
-                                     MusicBrainz release or with its own tags
+                                     MusicBrainz release (ID or address) or
+                                     with its own tags
   kontor show <change>               list the steps of a change
   kontor apply <change>              carry out a planned change
   kontor undo <change>               take an applied change back

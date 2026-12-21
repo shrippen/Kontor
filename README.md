@@ -21,7 +21,7 @@ als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen un
 
 | Befehl | Aufgabe |
 |---|---|
-| `kontor preview <Ordner> [Release-ID]` | Import planen, mit MusicBrainz oder den eigenen Tags |
+| `kontor preview <Ordner> [Release-ID oder -Adresse]` | Import planen, mit MusicBrainz oder den eigenen Tags |
 | `kontor apply <Nr>` | Plan ausführen |
 | `kontor undo <Nr>` | Zurücknehmen; geht nicht, wenn eine Datei seitdem geändert wurde |
 | `kontor retry <Nr>` | Festgefahrene Änderung weiter zurücknehmen, nachdem das Hindernis weg ist |
