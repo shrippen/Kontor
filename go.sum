@@ -29,6 +29,8 @@ github.com/rivo/uniseg v0.1.0/go.mod h1:J6wj4VEh+S6ZtnVlnTBMWIodfgj8LQOQFoIToxlJ
 github.com/scylladb/termtables v0.0.0-20191203121021-c4c0b6d42ff4/go.mod h1:C1a7PQSMz9NShzorzCiG2fk9+xuCgLkPeCvMHYR2OWg=
 github.com/sergi/go-diff v1.4.5 h1:3LvhZn2aCAWagLwIhga3BZiEZ82j5+oQ0vKDwkhjHCI=
 github.com/sergi/go-diff v1.4.5/go.mod h1:A0bzQcvG0E7Rwjx0REVgAGH58e96+X0MeOfepqsbeW4=
+github.com/shrippen/wrtag v0.34.1-0.20261221062203-4f5265ea1bfc h1:m6M8D4HMEUAM/3GEKSYuJoyTQhrU+n1OuRLcnwy8sHU=
+github.com/shrippen/wrtag v0.34.1-0.20261221062203-4f5265ea1bfc/go.mod h1:Pq5c6Gdw72gWRaJTAMaSq5qHWhjFaUghaXDJ1khWh7M=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/testify v1.4.0/go.mod h1:j7eGeouHqKxXV5pUuKE4zz7dFj8WfuZ+81PSLYec5m4=
 github.com/stretchr/testify v1.7.0/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
@@ -40,8 +42,6 @@ go.senan.xyz/natcmp v0.1.2 h1:ko7umA435ZyrNtNZeAvBOWzxct9RaXdie7XC1rWhD84=
 go.senan.xyz/natcmp v0.1.2/go.mod h1:OuIIjIsyj2PwVqCtfzqTeplsZhSXGjm4okZei78Bck4=
 go.senan.xyz/taglib v0.15.1 h1:teO4pCjyu4UWu3M8y8QtjqMaN3V/B2/4l8Fg7ebqums=
 go.senan.xyz/taglib v0.15.1/go.mod h1:+k5CamBu88xgydgNGJjugYVeafoCCswoGjpw5w5CvD4=
-go.senan.xyz/wrtag v0.34.1-0.20261215120044-dca13454de3b h1:XKY5ZLITNGIoSylS1ScEB3JSjzkw/7egGsBAxpjSBRQ=
-go.senan.xyz/wrtag v0.34.1-0.20261215120044-dca13454de3b/go.mod h1:Pq5c6Gdw72gWRaJTAMaSq5qHWhjFaUghaXDJ1khWh7M=
 go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
 go.yaml.in/yaml/v3 v3.0.6/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
 golang.org/x/crypto v0.62.0 h1:fnfBGeDTM7ALeYoo88VbAksoKfWscObCOiUvImAbwZo=

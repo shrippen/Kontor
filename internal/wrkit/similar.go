@@ -21,7 +21,7 @@ func Similarity(files []model.Tags, release model.Release) float64 {
 
 	var tracks []musicbrainz.Track
 	for i := range rel.Media {
-		audio, _ := audioTracks(&rel.Media[i])
+		audio := audioTracks(&rel.Media[i])
 		tracks = append(tracks, audio...)
 	}
 

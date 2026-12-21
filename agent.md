@@ -26,10 +26,12 @@ the plan in `KONZEPT.md`, the requirements in `LASTENHEFT.md`.
   inbox keeps them.
 - TagLib changes names and values some formats do not know. What was written is read back before
   it replaces the file.
-- `wrtag.WriteRelease` and `DiffRelease` crash on a release without media. Go through `wrkit`.
+- wrtag comes from the fork github.com/shrippen/wrtag, branch `kontor` (`replace` in `go.mod`):
+  every fix Kontor needs goes there as its own branch with a test, merged into `kontor`, and is
+  offered upstream (sentriz/wrtag) only after the owner's yes for each PR. Kontor keeps no
+  workaround for what the fork fixes.
 - beets cleans the name before it adds the extension: `T.N.T.` becomes `T.N.T_.flac`.
 - The owner's rules are in beets' syntax in `kontor.yaml`; never put a rule into the code. Their
   `%if{year,…}` is always true (`year`, not `$year`), so a missing year is `[0000]`. The same
   holds for the artist in soundtrack names.
-- wrtag turns the date `2003` into `2003-01-01`; `wrkit` puts back what MusicBrainz wrote.
 - staticcheck: v0.8.2 is the first that reads Go 1.27 (Andon's 2026.2.1 does not).

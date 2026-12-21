@@ -28,3 +28,5 @@ require (
 	github.com/sergi/go-diff v1.4.5 // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect
 )
+
+replace go.senan.xyz/wrtag => github.com/shrippen/wrtag v0.34.1-0.20261221062203-4f5265ea1bfc
