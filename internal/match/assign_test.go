@@ -1,4 +1,4 @@
-package inbox
+package match
 
 import (
 	"errors"
@@ -23,7 +23,7 @@ func release(titles []string, seconds ...int) (out []model.ReleaseTrack) {
 	return out
 }
 
-func TestCheckOrder(t *testing.T) {
+func TestAssign(t *testing.T) {
 	names := []string{"Harbour", "Open Sea"}
 	numbered := []model.Track{track("a", "", "1", 100), track("b", "", "2", 200)}
 	bare := []model.Track{track("a", "", "", 100), track("b", "", "", 200)}
@@ -45,6 +45,7 @@ func TestCheckOrder(t *testing.T) {
 	twoDiscs := release(names, 100, 200)
 	twoDiscs[1].Tags["DISCNUMBER"], twoDiscs[1].Tags["TRACKNUMBER"] = []string{"2"}, []string{"1"}
 
+	// "bare, titles swapped" now fits: Assign finds each file's track.
 	for name, c := range map[string]struct {
 		tracks  []model.Track
 		release []model.ReleaseTrack
@@ -57,7 +58,7 @@ func TestCheckOrder(t *testing.T) {
 		"bare, no lengths":                            {bare, release(names, 0, 0), ErrOrder},
 		"bare, lengths alike":                         {same("", ""), release(names, 100, 102), ErrOrder},
 		"bare, titles fit":                            {right, release(names, 100, 102), nil},
-		"bare, titles swapped":                        {swapped("", ""), release(names, 100, 100), ErrOrder},
+		"bare, titles swapped":                        {swapped("", ""), release(names, 100, 100), nil},
 		"numbered, titles swapped":                    {swapped("1", "2"), release(names, 100, 100), ErrOrder},
 		"other numbers":                               {same("5", "9"), release(names, 100, 100), ErrOrder},
 		"other disc":                                  {[]model.Track{track("a", "2", "1", 100)}, release(names, 100), ErrOrder},
@@ -92,8 +93,38 @@ func TestCheckOrder(t *testing.T) {
 		"swapped: Harbour (From the Film)":                    {called("1", "Harbour (From the Film)", "2", "Harbour"), release([]string{"Harbour", "Harbour (From the Film)"}, 100, 100), ErrOrder},
 		"own tags":                                            {bare, make([]model.ReleaseTrack, 2), nil},
 	} {
-		if err := checkOrder(c.tracks, c.release); !errors.Is(err, c.want) {
+		if _, err := Assign(c.tracks, c.release); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// Files named in playing order but with titles and lengths of a release
+// that lists them otherwise: the best assignment over all files finds each
+// one's track, where checking one place after the other would refuse.
+func TestAssignAll(t *testing.T) {
+	titles := []string{"Harbour", "Open Sea", "Fog", "Gulls"}
+	files := []model.Track{
+		titled(track("01", "", "", 300), "Gulls"),
+		titled(track("02", "", "", 100), "The Harbour"),
+		titled(track("03", "", "", 210), "Fog"),
+		titled(track("04", "", "", 150), "Open Sea"),
+	}
+	order, err := Assign(files, release(titles, 101, 149, 212, 299))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(order); got != "[1 3 2 0]" {
+		t.Errorf("order %s, want [1 3 2 0]", got)
+	}
+}
+
+// A file the release has no place for: its length fits none, so the
+// import is refused with the reason, not guessed.
+func TestAssignRefuses(t *testing.T) {
+	files := []model.Track{titled(track("01", "", "", 100), "Harbour"), titled(track("02", "", "", 900), "Open Sea")}
+	_, err := Assign(files, release([]string{"Harbour", "Open Sea"}, 100, 200))
+	if !errors.Is(err, ErrOrder) {
+		t.Fatalf("got %v, want ErrOrder", err)
 	}
 }

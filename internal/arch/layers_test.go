@@ -24,7 +24,7 @@ var allowed = map[string][]string{
 	"internal/web": {"internal/services/..."},
 
 	"internal/services/change": {"internal/repos", "internal/files", "internal/files/scan", "internal/files/apply", "internal/checks", "internal/plan"},
-	"internal/services/inbox":  {"internal/services/change", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/files/watch", "internal/paths", "internal/plan", "internal/wrkit"},
+	"internal/services/inbox":  {"internal/services/change", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/files/watch", "internal/match", "internal/paths", "internal/plan", "internal/wrkit"},
 
 	"internal/services/auth":    {"internal/repos"},
 	"internal/services/library": {"internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/paths"},
@@ -42,6 +42,7 @@ var allowed = map[string][]string{
 	"internal/drivers/musicbrainz": {"internal/wrkit"},
 
 	"internal/checks": {"internal/wrkit"},
+	"internal/match":  {"internal/wrkit"},
 	"internal/paths":  {"internal/wrkit"},
 	"internal/plan":   {"internal/wrkit"},
 	"internal/wrkit":  {},
@@ -54,7 +55,7 @@ var allowed = map[string][]string{
 }
 
 // pure blocks do no I/O.
-var pure = []string{"internal/checks", "internal/paths", "internal/plan", "internal/wrkit", "internal/model"}
+var pure = []string{"internal/checks", "internal/match", "internal/paths", "internal/plan", "internal/wrkit", "internal/model"}
 
 var impure = []string{"os", "io", "net", "net/http", "database/sql", "log/slog"}
 

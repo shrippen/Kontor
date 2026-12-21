@@ -13,6 +13,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
 	"kontor/internal/files/scan"
+	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/plan"
@@ -71,7 +72,7 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 	if len(found.Tracks) == 0 {
 		return Preview{}, fmt.Errorf("%w: %s", errEmpty, folder)
 	}
-	sortTracks(found.Tracks)
+	match.Order(found.Tracks)
 
 	release, err := s.proposal(ctx, found, releaseID)
 	if err != nil {
@@ -81,9 +82,11 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 		return Preview{}, fmt.Errorf("%w: folder %d, release %d", errCount, len(found.Tracks), len(release.Tracks))
 	}
 
-	if err := checkOrder(found.Tracks, release.Tracks); err != nil {
+	order, err := match.Assign(found.Tracks, release.Tracks)
+	if err != nil {
 		return Preview{}, err
 	}
+	found.Tracks = pick(found.Tracks, order)
 
 	wishes := make([]plan.Wish, 0, len(found.Tracks))
 	for i, track := range found.Tracks {
@@ -130,13 +133,11 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 		return nil, err
 	}
 
-	// Each release against the folder's tags, in playing order. One that
-	// does not load (no audio tracks, merged away) stays, unscored.
-	sortTracks(found.Tracks)
-	have := make([]model.Tags, len(found.Tracks))
-	for i, track := range found.Tracks {
-		have[i] = track.Tags
-	}
+	// Each release against the folder's tags, each file as the track
+	// match assigns it, else in playing order. One that does not load (no
+	// audio tracks, merged away) stays, unscored.
+	match.Order(found.Tracks)
+	have := tagsOf(found.Tracks)
 	for i, c := range candidates {
 		release, err := s.mb.Release(ctx, c.ReleaseID)
 		if ctx.Err() != nil {
@@ -150,7 +151,7 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 			candidates[i].Unscored = err.Error()
 			continue
 		}
-		candidates[i].Match = wrkit.Similarity(have, release)
+		candidates[i].Match = wrkit.Similarity(assigned(found.Tracks, release), release)
 	}
 
 	// Best match first, the unscored last. The score counts no missing
@@ -162,6 +163,33 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
 	})
 	return candidates, nil
+}
+
+// assigned is the folder's tags in the order of the release's tracks as
+// match assigns them, or in playing order when it cannot.
+func assigned(tracks []model.Track, release model.Release) []model.Tags {
+	order, err := match.Assign(tracks, release.Tracks)
+	if err != nil {
+		return tagsOf(tracks)
+	}
+	return tagsOf(pick(tracks, order))
+}
+
+// pick puts the files in the given order: out[i] is tracks[order[i]].
+func pick(tracks []model.Track, order []int) []model.Track {
+	out := make([]model.Track, len(order))
+	for i, f := range order {
+		out[i] = tracks[f]
+	}
+	return out
+}
+
+func tagsOf(tracks []model.Track) []model.Tags {
+	out := make([]model.Tags, len(tracks))
+	for i, track := range tracks {
+		out[i] = track.Tags
+	}
+	return out
 }
 
 // proposal asks MusicBrainz, or lets the album propose its own tags.
