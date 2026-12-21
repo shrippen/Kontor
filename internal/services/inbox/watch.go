@@ -35,14 +35,30 @@ var searched = []string{"auto", "preview"}
 // up to five releases; folders gone from the inbox are forgotten. now
 // is the time to measure quiet against.
 func (s *Service) Refresh(ctx context.Context, now time.Time) error {
+	_, err := s.refresh(ctx, now)
+	return err
+}
+
+// Pass searches like Refresh; in mode AlsoImport it then imports what
+// is sure in auto. now is the time to measure quiet against.
+func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
+	current, err := s.refresh(ctx, now)
+	if err != nil || mode != AlsoImport {
+		return err
+	}
+	return s.importSure(ctx, now, current)
+}
+
+// refresh does Refresh's work and returns what each folder holds now.
+func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.Found, error) {
 	albums, bare, err := scan.List(ctx, s.folders, model.RootInbox)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	current := units(albums, bare)
 	stored, err := s.matches.All()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	for _, folder := range slices.Sorted(maps.Keys(current)) {
@@ -51,7 +67,7 @@ func (s *Service) Refresh(ctx context.Context, now time.Time) error {
 			continue
 		}
 		if err := s.store(ctx, unit, now); err != nil {
-			return err
+			return nil, err
 		}
 	}
 
@@ -61,7 +77,7 @@ func (s *Service) Refresh(ctx context.Context, now time.Time) error {
 			gone = append(gone, folder)
 		}
 	}
-	return s.matches.Drop(gone)
+	return current, s.matches.Drop(gone)
 }
 
 // Mode says whether Watch also imports.
@@ -84,14 +100,8 @@ func (s *Service) Watch(ctx context.Context, mode Mode) {
 		slog.Warn("watch the inbox; looking every "+every.String()+" only", "err", err)
 	}
 	pace(ctx, changes, settle, every, func() {
-		if err := s.Refresh(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		if err := s.Pass(ctx, time.Now(), mode); err != nil && ctx.Err() == nil {
 			slog.Error("search the inbox", "err", err)
-		}
-		if mode != AlsoImport {
-			return
-		}
-		if err := s.ImportSure(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("import sure albums", "err", err)
 		}
 	})
 }

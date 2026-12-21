@@ -211,12 +211,29 @@ func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err e
 	prefix := folder + "/"
 	err = r.db.QueryRow(`SELECT c.id, c.state FROM changes c
 		WHERE c.kind = ? AND c.state IN (?, ?, ?, ?, ?, ?)
-		AND EXISTS (SELECT 1 FROM steps s WHERE s.change_id = c.id AND s.from_root = ? AND substr(s.from_rel, 1, ?) = ?)
+		AND EXISTS (SELECT 1 FROM steps s WHERE s.change_id = c.id AND s.from_root = ? AND substr(s.from_rel, 1, length(?)) = ?)
 		ORDER BY c.id DESC LIMIT 1`,
 		model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck,
-		model.RootInbox, len(prefix), prefix).Scan(&id, &state)
+		model.RootInbox, prefix, prefix).Scan(&id, &state)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, "", nil
 	}
 	return id, state, err
+}
+
+// Imported returns another import that took a file of this import from
+// the inbox and still stands or may, or 0. Undone and failed ones do not
+// count: their files are back.
+func (r *Changes) Imported(change model.Change) (int64, error) {
+	var id int64
+	err := r.db.QueryRow(`SELECT c.id FROM changes c JOIN steps s ON s.change_id = c.id
+		WHERE c.id <> ? AND c.kind = ? AND c.state IN (?, ?, ?, ?) AND s.from_root = ?
+		AND s.from_rel IN (SELECT from_rel FROM steps WHERE change_id = ? AND from_root = ?)
+		ORDER BY c.id LIMIT 1`,
+		change.ID, model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck,
+		model.RootInbox, change.ID, model.RootInbox).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
 }

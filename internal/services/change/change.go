@@ -33,6 +33,8 @@ var (
 	ErrTaken = errors.New("the library has this folder already")
 	// ErrState means the change is not in the state the action needs.
 	ErrState = errors.New("not possible in this state")
+	// ErrImported means another import took these inbox files already.
+	ErrImported = errors.New("this album was imported already")
 	// ErrLibrary means the folder is not the library these changes belong
 	// to, e.g. the empty mount point of a disk that is not there.
 	ErrLibrary = errors.New("this is not the library Kontor knows; is it mounted?")
@@ -83,6 +85,40 @@ func (s *Service) Preview(change model.Change) (model.Change, error) {
 
 // Get returns one change with its steps.
 func (s *Service) Get(id int64) (model.Change, error) { return s.changes.Get(id) }
+
+// once refuses an import of inbox files another import took already and
+// whose album is still in the library: an old preview must not bring the
+// album in a second time. Once the owner removed that album by hand, it
+// may come in again.
+func (s *Service) once(change model.Change) error {
+	if change.Kind != model.ChangeImport {
+		return nil
+	}
+	id, err := s.changes.Imported(change)
+	if err != nil || id == 0 {
+		return err
+	}
+	other, err := s.changes.Get(id)
+	if err != nil {
+		return err
+	}
+	there, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: other.Folder})
+	if err != nil || !there {
+		return err
+	}
+	return fmt.Errorf("%w: change %d, %s", ErrImported, id, other.Folder)
+}
+
+// Writable says whether a change may run now: the library is the known
+// one and no other writer holds it long.
+func (s *Service) Writable() error {
+	unlock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	unlock()
+	return nil
+}
 
 // Tried returns the latest import from an inbox folder that was carried
 // out or began to be, and its state, or 0.
@@ -341,6 +377,9 @@ func (s *Service) applyLocked(id int64) error {
 		return err
 	}
 	if err := s.check(change); err != nil {
+		return err
+	}
+	if err := s.once(change); err != nil {
 		return err
 	}
 
