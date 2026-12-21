@@ -63,6 +63,8 @@ func Handler(lib *library.Service, in *inbox.Service, signIn *auth.Service) http
 	mux.HandleFunc("GET /eingang", s.inboxPage)
 	mux.HandleFunc("POST /eingang/vorschau", s.preview)
 	mux.HandleFunc("POST /eingang/einlagern", s.store)
+	mux.HandleFunc("POST /eingang/vorschau-alle", s.previewAll)
+	mux.HandleFunc("POST /eingang/einlagern-alle", s.storeAll)
 	mux.HandleFunc("GET /album/{folder...}", s.album)
 	mux.HandleFunc("GET /cover/{folder...}", s.cover)
 	mux.HandleFunc("GET "+signInPath, s.signInPage)
