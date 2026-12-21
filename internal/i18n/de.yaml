@@ -80,6 +80,7 @@ upkeep.album: Album
 upkeep.artist: Künstler
 upkeep.is: Ordner jetzt
 upkeep.want: Ordner nach den Regeln
+upkeep.files: Dateien
 hint.case: Ordner nur anders geschrieben
 hint.case.text: "Der Ordner weicht von den Pfadregeln nur in Groß- und Kleinschreibung ab. Vorschlag: umbenennen, so wie die Tags es schreiben."
 hint.folder: Ordner passt nicht zu den Regeln
@@ -96,6 +97,8 @@ hint.mixed: Gemischte Formate
 hint.mixed.text: "Die Titel liegen in verschiedenen Formaten vor. Vorschlag: eine Fassung behalten."
 hint.noid: Ohne MusicBrainz-ID
 hint.noid.text: "Ohne ID kann Kontor die Tags nicht prüfen. Vorschlag: das Album über den Eingang zuordnen."
+hint.bare: Ordner ohne Musik
+hint.bare.text: "Im Ordner liegen nur Reste wie Liedtexte oder Bilder, kein Album. Oft bleibt das nach einem Umzug zurück. Vorschlag: prüfen und in den Papierkorb."
 hint.nopath: Tags reichen nicht für den Pfad
 hint.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Albumkünstler. Vorschlag: die Tags aus MusicBrainz übernehmen."
 scan.of: "Liest die Bibliothek ein: %s von %s Alben"

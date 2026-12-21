@@ -84,7 +84,7 @@
 | S-06 | `%aunique` unterscheidet gleichnamige Alben | M | 2 |
 | S-02 | Regel an echten Alben vorab ansehen, Zahl der betroffenen Ordner | M | 4 |
 | S-03 | Umzug als Plan, unterbrechbar, vollständig umkehrbar | M | 4 |
-| S-04 | Ordnerbaum ansehen; leere Ordner und fremde Dateien finden | M | 4 |
+| S-04 | Ordnerbaum ansehen; leere Ordner und fremde Dateien finden (begonnen: Wartung zeigt Ordner ohne Musik mit Zahl der Dateien, nur lesend) | M | 4 |
 | Z-01 | Zustand: unvollständig, ohne Cover, ohne Jahr, Dubletten, doppelte Schreibweisen | M | 4 |
 | Z-02 | Dateien auf Lesbarkeit prüfen, in Ruhezeiten | S | 4 |
 | Z-03 | Seit dem Import geänderte MusicBrainz-Einträge zeigen | S | 4 |

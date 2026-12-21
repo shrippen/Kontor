@@ -229,10 +229,11 @@ const (
 	HintYear       HintKind = "year"       // no year, or one before 1900
 	HintMixed      HintKind = "mixed"      // tracks in different formats
 	HintNoID       HintKind = "noid"       // no MusicBrainz ID, so tags cannot be checked
+	HintBare       HintKind = "bare"       // a folder without music, not an album
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID}
+var HintKinds = []HintKind{HintCase, HintFolder, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID, HintBare}
 
 // Wanted is where the path rules want an album, as the scan found it.
 type Wanted struct {
@@ -242,7 +243,8 @@ type Wanted struct {
 
 // Hint proposes one piece of maintenance for an album.
 type Hint struct {
-	Kind HintKind
-	Card Card
-	Want string // the folder the rules want, for HintCase and HintFolder
+	Kind  HintKind
+	Card  Card
+	Want  string // the folder the rules want, for HintCase and HintFolder
+	Files int    // how many files a HintBare folder holds
 }

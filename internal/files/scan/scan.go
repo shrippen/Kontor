@@ -149,11 +149,13 @@ func Here(folders files.Folders, place model.Place) (model.Folder, error) {
 }
 
 // List names the files of every folder below a root that holds audio
-// files, without opening them. Hidden folders are left out.
-func List(ctx context.Context, folders files.Folders, root model.Root) (map[string][]model.File, error) {
+// files, without opening them. Hidden folders are left out. rest counts
+// the files of each folder without music in, below or above it: what is
+// left of a moved album, e.g. "Ann/Old" with lyrics and a cover.
+func List(ctx context.Context, folders files.Folders, root model.Root) (albums map[string][]model.File, rest map[string]int, err error) {
 	base, err := folders.Abs(model.Place{Root: root, Rel: "."})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	out := map[string][]model.File{}
@@ -180,15 +182,53 @@ func List(ctx context.Context, folders files.Folders, root model.Root) (map[stri
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
+	bare := map[string]int{}
 	for folder, list := range out {
 		if !hasAudio(list) {
+			bare[folder] = len(list)
 			delete(out, folder)
 		}
 	}
-	return out, nil
+	return out, leftovers(out, bare), nil
+}
+
+// leftovers sums the files of bare folders that are neither in nor above
+// an album under the topmost folder above no album: "Ann/Old/Scans"
+// counts for "Ann/Old"; "Ann/Fog/Scans" and "Ann" (artist.jpg) belong to
+// the album Ann/Fog.
+func leftovers(albums map[string][]model.File, bare map[string]int) map[string]int {
+	above := map[string]bool{}
+	for folder := range albums {
+		for d := filepath.Dir(folder); d != "."; d = filepath.Dir(d) {
+			above[d] = true
+		}
+	}
+
+	rest := map[string]int{}
+	for folder, n := range bare {
+		if folder == "." || above[folder] || inAlbum(albums, folder) {
+			continue
+		}
+		top := folder
+		for d := filepath.Dir(top); d != "." && !above[d]; d = filepath.Dir(d) {
+			top = d
+		}
+		rest[top] += n
+	}
+	return rest
+}
+
+// inAlbum says whether a folder lies below an album's folder.
+func inAlbum(albums map[string][]model.File, folder string) bool {
+	for d := filepath.Dir(folder); d != "."; d = filepath.Dir(d) {
+		if _, ok := albums[d]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // Read opens the audio files among the names List found. A file that cannot

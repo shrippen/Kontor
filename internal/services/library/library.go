@@ -43,6 +43,9 @@ type Service struct {
 	folders  files.Folders
 	rules    *paths.Rules
 	progress progress
+
+	mu   sync.Mutex
+	rest map[string]int // folders without music and their files, from the last scan
 }
 
 // New returns the service; rules say where an album belongs.
@@ -82,10 +85,13 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 	if err := s.identify(); err != nil {
 		return Result{}, err
 	}
-	now, err := scan.List(ctx, s.folders, model.RootLibrary)
+	now, rest, err := scan.List(ctx, s.folders, model.RootLibrary)
 	if err != nil {
 		return Result{}, err
 	}
+	s.mu.Lock()
+	s.rest = rest
+	s.mu.Unlock()
 	before, err := s.albums.Files()
 	if err != nil {
 		return Result{}, err
@@ -189,7 +195,7 @@ func (s *Service) want() error {
 }
 
 // Hints proposes the maintenance each album needs (L-09), from the
-// catalogue only.
+// catalogue, and the folders without music the last scan found.
 func (s *Service) Hints() ([]model.Hint, error) {
 	cards, err := s.albums.Cards()
 	if err != nil {
@@ -213,6 +219,12 @@ func (s *Service) Hints() ([]model.Hint, error) {
 			want = model.Wanted{}
 		}
 		out = append(out, checks.Hints(c, want)...)
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for folder, n := range s.rest {
+		out = append(out, model.Hint{Kind: model.HintBare, Card: model.Card{Folder: folder}, Files: n})
 	}
 	return out, nil
 }
