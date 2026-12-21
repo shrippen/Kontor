@@ -1,22 +1,21 @@
-package inbox
+// Package match assigns the files of a folder to the tracks of a release
+// and says how sure that is. It is pure: no disk, no network, no clock.
+package match
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
-	"slices"
+	"path"
 	"strings"
 	"time"
 	"unicode"
-
-	"go.senan.xyz/natcmp"
 
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
 )
 
-// ErrOrder means it is not safe to say which file is which track.
-var ErrOrder = errors.New("cannot tell which file is which track")
+// errOrder means it is not safe to say which file is which track.
+var errOrder = errors.New("cannot tell which file is which track")
 
 const (
 	// maxDrift is how far the length of a file may be from the release.
@@ -27,53 +26,6 @@ const (
 	// "The Harbour" and "Harbour" are, "Harbour" and "Open Sea" are not.
 	likeTitle = 0.7
 )
-
-// sortTracks puts the files in playing order: by their numbers, or by name
-// if those are missing or there twice ("2" comes before "10").
-func sortTracks(tracks []model.Track) {
-	if !numbered(tracks) {
-		slices.SortFunc(tracks, func(a, b model.Track) int { return natcmp.Compare(a.Place.Rel, b.Place.Rel) })
-		return
-	}
-	slices.SortFunc(tracks, func(a, b model.Track) int {
-		return cmp.Or(
-			cmp.Compare(wrkit.Number(a.Tags, model.TagDisc), wrkit.Number(b.Tags, model.TagDisc)),
-			cmp.Compare(wrkit.Number(a.Tags, model.TagTrack), wrkit.Number(b.Tags, model.TagTrack)),
-		)
-	})
-}
-
-// numbered tells whether disc and track numbers put the files in order.
-func numbered(tracks []model.Track) bool {
-	seen := map[[2]int]bool{}
-	for _, track := range tracks {
-		number := [2]int{wrkit.Number(track.Tags, model.TagDisc), wrkit.Number(track.Tags, model.TagTrack)}
-		if number[1] == 0 || seen[number] {
-			return false
-		}
-		seen[number] = true
-	}
-	return true
-}
-
-// checkOrder makes sure that no track gets the tags of another. Nothing the
-// file says may speak against its place: length, numbers, title. And one
-// thing must speak for it.
-func checkOrder(tracks []model.Track, release []model.ReleaseTrack) error {
-	inOrder := numbered(tracks)
-	for i, track := range tracks {
-		if release[i].Tags == nil {
-			continue // the file keeps its own tags
-		}
-		if why := against(track, release, i); why != "" {
-			return fmt.Errorf("%w: %s %s", ErrOrder, track.Place, why)
-		}
-		if !inOrder && !onlyTitle(track, release, i) && !onlyLength(track, release, i) {
-			return fmt.Errorf("%w: %s has no track number, and neither title nor length settle it", ErrOrder, track.Place)
-		}
-	}
-	return nil
-}
 
 // against says what speaks against the file being track i, or "".
 func against(track model.Track, release []model.ReleaseTrack, i int) string {
@@ -93,6 +45,8 @@ func against(track model.Track, release []model.ReleaseTrack, i int) string {
 		}
 	}
 
+	// Only a title tag speaks against a track; a file name often starts
+	// with the album, which may be a title too ("Open Sea - 02 - Fog").
 	own := likeness(title(track.Tags), title(want.Tags))
 	for j, other := range release {
 		if like := likeness(title(track.Tags), title(other.Tags)); like >= likeTitle && like > own {
@@ -104,12 +58,12 @@ func against(track model.Track, release []model.ReleaseTrack, i int) string {
 
 // onlyTitle tells whether the title belongs to track i and to no other.
 func onlyTitle(track model.Track, release []model.ReleaseTrack, i int) bool {
-	own := likeness(title(track.Tags), title(release[i].Tags))
+	own := likeness(named(track), title(release[i].Tags))
 	if own < likeTitle {
 		return false
 	}
 	for j, other := range release {
-		if j != i && likeness(title(track.Tags), title(other.Tags)) >= own {
+		if j != i && likeness(named(track), title(other.Tags)) >= own {
 			return false
 		}
 	}
@@ -129,6 +83,16 @@ func onlyLength(track model.Track, release []model.ReleaseTrack, i int) bool {
 func near(a, b time.Duration) bool { return (a - b).Abs() <= maxDrift }
 
 func title(tags model.Tags) string { return wrkit.Get(tags, model.TagTitle) }
+
+// named is a file's title, or its name without folder and extension when
+// it has none: "CD1/03 - Fog.flac" is "03 - Fog".
+func named(track model.Track) string {
+	if t := title(track.Tags); t != "" {
+		return t
+	}
+	base := path.Base(track.Place.Rel)
+	return strings.TrimSuffix(base, path.Ext(base))
+}
 
 // likeness compares two titles: 1 is the same, 0 has nothing in common. Case
 // and punctuation do not count.

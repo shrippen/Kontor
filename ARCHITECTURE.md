@@ -134,11 +134,9 @@ edit, cover, lyrics, moving folders, undo):
 - Phase 0 built only the first blocks. Missing: `jobs` (until then `services/change` runs
   one change at a time under a lock of its own; the limit of one request per second to
   MusicBrainz holds per process), the topics under `services/` except
-  `inbox` and `library`, `match` (until then files and tracks are assigned by order; count, lengths,
-  numbers and titles must not speak against it), the findings in
+  `inbox` and `library`, the findings in
   `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags, picture
   and side file.
-- Until `match` exists, `services/inbox` decides "sure" itself (`results.go`, E-05's default of 95 %).
 - `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
   maintenance page); `services/inbox` computes a new album's path without it, and
   `services/change` refuses a second album for a folder.
