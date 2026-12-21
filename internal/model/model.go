@@ -269,10 +269,11 @@ const (
 	HintClash      HintKind = "clash"      // its release ID on another folder with other tracks
 	HintBare       HintKind = "bare"       // a folder without music, not an album
 	HintLyrics     HintKind = "lyrics"     // lyrics of the album left in a folder without music
+	HintPlain      HintKind = "plain"      // plain lyrics (.txt): to become .lrc, or spare beside one
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID, HintTwin, HintClash, HintBare, HintLyrics}
+var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID, HintTwin, HintClash, HintBare, HintLyrics, HintPlain}
 
 // Wanted is where the path rules want an album, as the scan found it.
 type Wanted struct {
@@ -289,6 +290,15 @@ type Stray struct {
 	Taken  int
 }
 
+// Plain counts an album's plain lyrics (.txt, which Navidrome shows):
+// Convert of them are the only lyrics of their track and become .lrc,
+// Spare lie beside a .lrc (or other lyrics Navidrome prefers) and can go
+// (Y-06).
+type Plain struct {
+	Convert int
+	Spare   int
+}
+
 // Hint proposes one piece of maintenance for an album.
 type Hint struct {
 	Kind  HintKind
@@ -297,5 +307,6 @@ type Hint struct {
 	Files int    // how many files a HintBare folder holds; lyrics for HintLyrics
 	From  string // the folder without music the lyrics lie in, for HintLyrics
 	Taken int    // of those lyrics, how many tracks already have one
+	Plain Plain  // the plain lyrics, for HintPlain
 	Rule  string // the special rule's condition, for HintRule
 }
