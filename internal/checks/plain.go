@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"golang.org/x/text/unicode/norm"
+
 	"kontor/internal/model"
 )
 
@@ -37,15 +39,15 @@ func plain(files []model.File) model.Plain {
 		ext := strings.ToLower(filepath.Ext(f.Name))
 		switch {
 		case hidingExts[ext]:
-			hidden[stem(f.Name)] = true
+			hidden[key(f.Name)] = true
 		case !leftoverExts[ext]:
-			tracks[stem(f.Name)] = true // not a leftover kind: a track
+			tracks[key(f.Name)] = true // not a leftover kind: a track
 		}
 	}
 
 	var p model.Plain
 	for _, f := range files {
-		name := stem(f.Name)
+		name := key(f.Name)
 		if !strings.EqualFold(filepath.Ext(f.Name), plainExt) || !tracks[name] {
 			continue
 		}
@@ -57,6 +59,10 @@ func plain(files []model.File) model.Plain {
 	}
 	return p
 }
+
+// key is a file's name without extension as Navidrome compares it, case
+// and Unicode form aside: "01 - Café.flac" finds "01 - CAFÉ.lrc".
+func key(name string) string { return strings.ToLower(norm.NFC.String(stem(name))) }
 
 // PlainHints proposes, for each album still in the catalogue, what to do
 // with its plain lyrics.
