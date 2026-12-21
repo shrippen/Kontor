@@ -35,22 +35,8 @@ func (a *app) scan(ctx context.Context) (library.Result, error) {
 	return a.library.ScanWithin(ctx, a.changes.Alone)
 }
 
-// inboxEvery is how often the inbox is looked at for albums to search.
-const inboxEvery = 30 * time.Second
-
 // watchInbox searches new albums in auto and preview (E-06) while the
 // server runs. It only reads, so it needs no lock.
 func (a *app) watchInbox(ctx context.Context) {
-	tick := time.NewTicker(inboxEvery)
-	defer tick.Stop()
-	for {
-		if err := a.inbox.Refresh(ctx, time.Now()); err != nil && ctx.Err() == nil {
-			slog.Error("search the inbox", "err", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
-	}
+	a.inbox.Watch(ctx)
 }

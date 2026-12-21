@@ -10,12 +10,21 @@ import (
 	"time"
 
 	"kontor/internal/files/scan"
+	"kontor/internal/files/watch"
 	"kontor/internal/model"
 )
 
-// quiet is how long nothing may have been written to a folder before it
-// is searched (E-06): a copy still running would give a wrong match.
-const quiet = 60 * time.Second
+const (
+	// quiet is how long nothing may have been written to a folder before
+	// it is searched (E-06): a copy still running would give a wrong match.
+	quiet = 60 * time.Second
+	// settle is the wait after the last write: a moment more than quiet,
+	// so the folder counts as quiet.
+	settle = quiet + 5*time.Second
+	// every looks anyway, for writes inotify does not see (another
+	// machine writing into a network mount).
+	every = 10 * time.Minute
+)
 
 // searched are the inbox folders whose albums are looked up on their own:
 // bootleg never is (E-03), prepare later on a slower beat (E-04).
@@ -53,6 +62,57 @@ func (s *Service) Refresh(ctx context.Context, now time.Time) error {
 		}
 	}
 	return s.matches.Drop(gone)
+}
+
+// Watch searches new albums in auto and preview until ctx ends: at
+// start, settle after the last write, and every so often.
+func (s *Service) Watch(ctx context.Context) {
+	changes, err := s.writes(ctx)
+	if err != nil {
+		slog.Warn("watch the inbox; looking every "+every.String()+" only", "err", err)
+	}
+	pace(ctx, changes, settle, every, func() {
+		if err := s.Refresh(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			slog.Error("search the inbox", "err", err)
+		}
+	})
+}
+
+// pace runs work at once, wait after the last of a burst of changes, and
+// on each beat, until ctx ends. A beat does not move a wait that runs. A
+// nil changes only paces by the beat.
+func pace(ctx context.Context, changes <-chan struct{}, wait, beat time.Duration, work func()) {
+	work()
+	due := time.NewTimer(wait)
+	due.Stop()
+	defer due.Stop()
+	tick := time.NewTicker(beat)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-changes:
+			due.Reset(wait)
+		case <-tick.C:
+			work()
+		case <-due.C:
+			work()
+		}
+	}
+}
+
+// writes signals each write below auto and preview.
+func (s *Service) writes(ctx context.Context) (<-chan struct{}, error) {
+	var roots []string
+	for _, lane := range searched {
+		root, err := s.folders.Abs(model.Place{Root: model.RootInbox, Rel: lane})
+		if err != nil {
+			return nil, err
+		}
+		roots = append(roots, root)
+	}
+	return watch.Changes(ctx, roots)
 }
 
 // same says whether a folder holds what it held at its last search: no

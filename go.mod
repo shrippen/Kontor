@@ -3,6 +3,7 @@ module kontor
 go 1.27.5
 
 require (
+	github.com/fsnotify/fsnotify v1.10.1
 	github.com/ncruces/go-sqlite3 v0.38.2
 	go.senan.xyz/natcmp v0.1.2
 	go.senan.xyz/taglib v0.15.1
