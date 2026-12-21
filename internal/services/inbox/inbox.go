@@ -119,7 +119,8 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 		return nil, err
 	}
 
-	// Each release against the folder's tags, in playing order.
+	// Each release against the folder's tags, in playing order. One that
+	// does not load (no audio tracks, merged away) stays, unscored.
 	sortTracks(found.Tracks)
 	have := make([]model.Tags, len(found.Tracks))
 	for i, track := range found.Tracks {
@@ -127,10 +128,13 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 	}
 	for i, c := range candidates {
 		release, err := s.mb.Release(ctx, c.ReleaseID)
-		if err != nil {
-			return nil, err
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
 		}
-		candidates[i].Match, _ = wrkit.Similarity(have, release)
+		if err != nil {
+			continue
+		}
+		candidates[i].Match = wrkit.Similarity(have, release)
 	}
 	slices.SortStableFunc(candidates, func(a, b model.Candidate) int { return cmp.Compare(b.Match, a.Match) })
 	return candidates, nil

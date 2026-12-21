@@ -23,18 +23,14 @@ var albumFields = []struct{ field, tag string }{
 // Similarity scores a folder's tags, in playing order, against a release:
 // 100 when they agree, less for each letter that differs, as wrtag
 // computes it. A field empty on either side counts for nothing.
-func Similarity(files []model.Tags, release model.Release) (float64, []model.Difference) {
+func Similarity(files []model.Tags, release model.Release) float64 {
 	if len(files) == 0 || len(release.Tracks) == 0 {
-		return 0, nil
+		return 0
 	}
 
 	var score float64
 	differ := wrtag.Differ(&score)
-	var out []model.Difference
-	compare := func(field, have, want string) {
-		d := differ(1, field, have, want)
-		out = append(out, model.Difference{Field: field, Have: have, Want: want, Equal: d.Equal})
-	}
+	compare := func(field, have, want string) { differ(1, field, have, want) }
 
 	first := release.Tracks[0].Tags
 	for _, f := range albumFields {
@@ -52,7 +48,7 @@ func Similarity(files []model.Tags, release model.Release) (float64, []model.Dif
 		}
 		compare(fmt.Sprintf("track %d", i+1), have, want)
 	}
-	return score, out
+	return score
 }
 
 func artistTitle(tags model.Tags) string {

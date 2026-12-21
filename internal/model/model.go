@@ -108,14 +108,6 @@ type Candidate struct {
 	Match         float64 // Kontor's, the folder's tags against the release, 0 to 100
 }
 
-// Difference is one field or track compared with a release, e.g. "track
-// 2": "Ann – Lites" against "Ann – Lights".
-type Difference struct {
-	Field      string
-	Have, Want string
-	Equal      bool
-}
-
 // ReleaseTrack is the proposal for one track, in playing order.
 type ReleaseTrack struct {
 	Length time.Duration

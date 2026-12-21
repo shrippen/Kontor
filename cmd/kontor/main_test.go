@@ -133,8 +133,13 @@ func TestSearch(t *testing.T) {
 	}
 	var query string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/release" {
-			w.Write(release) // each found release, to compare with the folder
+		switch r.URL.Path {
+		case "/release":
+		case "/release/aaaaaaaa-0000-0000-0000-000000000001":
+			w.Write([]byte(`{"id":"aaaaaaaa-0000-0000-0000-000000000001","media":[]}`)) // no tracks
+			return
+		default:
+			w.Write(release) // a found release, to compare with the folder
 			return
 		}
 		query = r.URL.Query().Get("query")
@@ -170,9 +175,10 @@ func TestSearch(t *testing.T) {
 			t.Errorf("no %q in\n%s", want, out.String())
 		}
 	}
-	// Kontor's own score, from the tags, e.g. "\t31 %\t".
-	if !regexp.MustCompile(`(?m)^aaaaaaaa-0000-0000-0000-000000000001\t100\t\d+ %\t`).MatchString(out.String()) {
-		t.Errorf("no score of the tags in\n%s", out.String())
+	// Kontor's own score, from the tags, best first: the release that
+	// does not load stays, unscored, last.
+	if !regexp.MustCompile(`^aaaaaaaa-0000-0000-0000-000000000002\t87\t[1-9]\d* %\t.*\naaaaaaaa-0000-0000-0000-000000000001\t100\t0 %\t`).MatchString(out.String()) {
+		t.Errorf("not scored best first in\n%s", out.String())
 	}
 	if !maps.Equal(before, testkit.Tree(t, folders[model.RootInbox])) {
 		t.Error("the inbox changed")
