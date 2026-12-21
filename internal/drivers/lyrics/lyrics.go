@@ -12,9 +12,10 @@ import (
 )
 
 const (
-	// perSecond is what LRCLIB gets at most.
-	perSecond = 2
-	timeout   = 30 * time.Second
+	// perSecond is what LRCLIB gets at most (REVIEW.md: one a second).
+	perSecond = 1
+	// timeout ends a request: a preview waits for it.
+	timeout = 10 * time.Second
 )
 
 // Client asks LRCLIB.

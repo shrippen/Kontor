@@ -158,19 +158,41 @@ func TestImportOwnLyrics(t *testing.T) {
 	}
 }
 
-// LRCLIB down: the album comes in, without lyrics.
+// LRCLIB down: the album comes in, without lyrics, after one request.
 func TestImportLyricsDown(t *testing.T) {
 	folders := testkit.Folders(t)
-	testkit.Album(t, folders, "new album", ".flac", 2)
-	a := lyricsApp(t, folders, &fakeLRCLIB{status: http.StatusInternalServerError}, true)
+	testkit.Album(t, folders, "new album", ".flac", 3)
+	fake := &fakeLRCLIB{status: http.StatusInternalServerError}
+	a := lyricsApp(t, folders, fake, true)
 	library := filepath.Join(folders[model.RootLibrary], albumDir)
 
 	importAlbum(t, a)
+	if len(fake.titles) != 1 {
+		t.Errorf("%d requests to a service that failed, want 1: %v", len(fake.titles), fake.titles)
+	}
 	if got := lrcsIn(t, library); len(got) != 0 {
 		t.Errorf("lrc files %v", got)
 	}
 	if _, err := os.Stat(filepath.Join(library, "01.02 - old title 2.flac")); err != nil {
 		t.Error(err)
+	}
+}
+
+// One album in two formats in a folder: one .lrc for each name, asked for
+// once.
+func TestImportLyricsTwoFormats(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "new album", ".flac", 2)
+	testkit.Album(t, folders, "new album", ".mp3", 2)
+	fake := &fakeLRCLIB{}
+	a := lyricsApp(t, folders, fake, true)
+
+	importAlbum(t, a)
+	if want := []string{"01.01 - old title 1.lrc"}; !slices.Equal(lrcsIn(t, folders[model.RootLibrary]), want) {
+		t.Errorf("lrc files %v, want %v", lrcsIn(t, folders[model.RootLibrary]), want)
+	}
+	if want := []string{"old title 1", "old title 2"}; !slices.Equal(slices.Sorted(slices.Values(fake.titles)), want) {
+		t.Errorf("asked for %v, want %v", fake.titles, want)
 	}
 }
 

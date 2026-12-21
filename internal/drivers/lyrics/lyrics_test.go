@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/time/rate"
 )
 
 // redirect sends every request to the test server: wrtag's address is
@@ -72,6 +74,17 @@ func TestFindAsks(t *testing.T) {
 	want := "artist_name=Some+Artist&duration=215&track_name=Some+Title"
 	if got := asked.Encode(); got != want {
 		t.Errorf("asked %s, want %s", got, want)
+	}
+}
+
+// REVIEW.md: at most one request per second, and an end to each.
+func TestNewLimits(t *testing.T) {
+	c := New(nil)
+	if got := c.source.Limiter.Limit(); got != rate.Every(time.Second) {
+		t.Errorf("limit %v, want one per second", got)
+	}
+	if got := c.source.HTTPClient.Timeout; got != 10*time.Second {
+		t.Errorf("timeout %v, want 10s", got)
 	}
 }
 
