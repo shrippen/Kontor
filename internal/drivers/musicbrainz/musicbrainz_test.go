@@ -252,3 +252,14 @@ func TestSearchNeedsNames(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestReleaseIDOf(t *testing.T) {
+	for text, ok := range map[string]bool{
+		id: true, " " + strings.ToUpper(id) + " ": true, "https://musicbrainz.org/release/" + id + "/cover-art": true,
+		"nonsense": false, "https://musicbrainz.org/release-group/" + id: false, "": false,
+	} {
+		if got, is := ReleaseID(text); is != ok || ok && got != id {
+			t.Errorf("%q: %q, %v", text, got, is)
+		}
+	}
+}

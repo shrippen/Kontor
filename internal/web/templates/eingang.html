@@ -17,11 +17,14 @@
       {{if .Choices}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{range .Choices}}<option value="{{.ReleaseID}}">{{.Title}} – {{.Artist}}{{if .Year}} ({{.Year}}){{end}}{{if .Format}} · {{.Format}}{{end}}{{if not .Unscored}} · {{.Percent}} %{{end}}</option>{{end}}</select></label>{{end}}
       {{if not .Bootleg}}<label><span class="sr-only">{{t $l "inbox.other"}}</span><input class="input" type="text" name="other" placeholder="{{t $l "inbox.other"}}" autocomplete="off"></label>{{end}}
       <button class="btn btn-sm">{{t $l "inbox.preview"}}</button></form>{{end}}</td>
-  </tr>{{if .Plan}}
-  <tr><td colspan="5"><details class="fold"{{if not (folded .Plan)}} open{{end}}><summary>{{t $l "inbox.plan" (num $l (len .Plan))}}</summary>
+  </tr>{{if or .Plan .Computing}}
+  <tr><td colspan="5">{{if .Plan}}<p class="sub">{{t $l "inbox.for" .Album}}</p>
+    <details class="fold"{{if not (folded .Plan)}} open{{end}}><summary>{{t $l "inbox.plan" (num $l (len .Plan))}}</summary>
     <ul class="stack">{{range .Plan}}<li><code>{{.From}} → {{.To}}</code>
-      <ul>{{range .Tags}}<li><span class="pill" data-state="{{tagState .Kind}}">{{t $l (print "inbox.tag." .Kind)}}</span> <code>{{.Name}}</code>: {{if and .Was .Will}}{{.Was}} → {{end}}{{if .Will}}{{.Will}}{{else}}{{.Was}}{{end}}</li>{{end}}</ul></li>{{end}}</ul></details>
-    {{if .Stale}}<p class="callout callout-warn">{{t $l "inbox.stale"}}</p>{{else}}<form class="btn-row" method="post" action="/eingang/einlagern"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="change" value="{{.PlanID}}">
+      <ul>{{range .Tags}}<li><span class="pill" data-state="{{tagState .Kind}}">{{t $l (print "inbox.tag." .Kind)}}</span> <code>{{.Name}}</code>: {{if and .Was .Will}}{{.Was}} → {{end}}{{if .Will}}{{.Will}}{{else}}{{.Was}}{{end}}</li>{{end}}</ul></li>{{end}}</ul></details>{{end}}
+    {{if .Computing}}<p class="callout">{{t $l "inbox.computing"}}</p>
+    {{else if .Stale}}<p class="callout callout-warn">{{t $l "inbox.stale"}}</p>
+    {{else if .Plan}}<form class="btn-row" method="post" action="/eingang/einlagern"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="change" value="{{.PlanID}}">
       <button class="btn btn-primary btn-sm">{{t $l "inbox.store"}}</button></form>{{end}}</td></tr>{{end}}{{end}}</tbody>
 </table></div>
 {{end}}

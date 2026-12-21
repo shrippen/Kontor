@@ -34,6 +34,14 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 		return err
 	}
 	for _, f := range ready(found, current, now, s.rules.Sure) {
+		// The owner asked for a preview: the folder waits for "Einlagern".
+		planned, err := s.changes.Planned(f.Folder)
+		if err != nil {
+			return err
+		}
+		if planned.ID != 0 {
+			continue
+		}
 		if err := s.importOnce(ctx, f, f.Candidates[0].ReleaseID); err != nil {
 			return err
 		}
@@ -100,14 +108,25 @@ func isSure(f model.Found, sure int) bool {
 // release is empty. What fails on the album is stored as its problem;
 // ctx ending and a library that cannot be written stop the pass.
 func (s *Service) importOne(ctx context.Context, f model.Found, release string) error {
-	return s.outcome(ctx, f, "import", s.importAs(ctx, f.Folder, release))
+	return s.outcome(ctx, f, "import", s.importAs(ctx, f.Folder, release), retryLater)
 }
+
+// retry says whether work that failed at MusicBrainz comes again.
+type retry int
+
+const (
+	// retryLater is a pass: the next one tries the folder again.
+	retryLater retry = iota
+	// retryNever is an ask of the owner: it is never repeated, so the
+	// failure is shown as the folder's problem.
+	retryNever
+)
 
 // outcome handles the end of the work "what" on one album. ctx ending and
 // a library that cannot be written stop the pass. A failure to reach
-// MusicBrainz is tried again later. What else fails on the album is stored
-// as its problem.
-func (s *Service) outcome(ctx context.Context, f model.Found, what string, err error) error {
+// MusicBrainz is tried again later (retryLater). What else fails on the
+// album is stored as its problem.
+func (s *Service) outcome(ctx context.Context, f model.Found, what string, err error, again retry) error {
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
@@ -116,7 +135,7 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 	case err == nil:
 		slog.Info("album "+what+" done", "folder", f.Folder)
 		return nil
-	case errors.As(err, new(*outsideError)) && !lasting(err):
+	case again == retryLater && errors.As(err, new(*outsideError)) && !lasting(err):
 		slog.Warn(what+" an album; trying again later", "folder", f.Folder, "err", err)
 		return nil
 	}

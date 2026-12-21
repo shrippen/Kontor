@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -262,8 +263,9 @@ func TestPreviewProblem(t *testing.T) {
 	}
 }
 
-// A folder written to after its preview, and searched again since, shows
-// the preview as stale and cannot be stored from it; a new preview fixes it.
+// A folder searched again after its preview (a search is stored only after
+// a write) shows the preview as stale and cannot be stored from it; a new
+// preview fixes it.
 func TestPreviewStale(t *testing.T) {
 	a, folders, matches := autoApp(t, "preview/new album")
 	searchAll(t, a)
@@ -277,6 +279,17 @@ func TestPreviewStale(t *testing.T) {
 	if r := resultOf(t, a, "preview/new album"); r.Stale {
 		t.Fatal("a fresh preview is stale")
 	}
+
+	// Only the search's own clock counts, not the files' times.
+	f := stored(t, matches)["preview/new album"]
+	f.Searched = time.Now().Add(time.Hour)
+	if err := matches.Set(f); err != nil {
+		t.Fatal(err)
+	}
+	if r := resultOf(t, a, "preview/new album"); !r.Stale {
+		t.Error("a preview older than the search is not stale")
+	}
+	searchedNow(t, matches)
 
 	// Plans count whole seconds: write in a later one.
 	time.Sleep(1100 * time.Millisecond)
@@ -296,11 +309,117 @@ func TestPreviewStale(t *testing.T) {
 		t.Errorf("store from a stale preview: %v, want ErrNoPlan", err)
 	}
 
+	// The next search is as old as the new preview: the pass above ran on a clock ahead.
+	searchedNow(t, matches)
+
 	if err := a.inbox.AskPreview("preview/new album", testRelease); err != nil {
 		t.Fatal(err)
 	}
 	planned(t, a, "preview/new album", old)
 	if r := resultOf(t, a, "preview/new album"); r.Stale {
 		t.Error("a new preview is stale")
+	}
+}
+
+// A folder in auto whose import failed waits for the owner. A preview of
+// another release, which lifts the problem, must not let the automatic
+// import store the search's release: the folder waits for "Einlagern".
+func TestPreviewHoldsAuto(t *testing.T) {
+	a, _, matches := autoApp(t, "auto/new album")
+	later := searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"auto/new album": 100})
+	f := stored(t, matches)["auto/new album"]
+	f.Problem = "import: library folder taken"
+	if err := matches.Set(f); err != nil {
+		t.Fatal(err)
+	}
+	watching(t, a)
+
+	if err := a.inbox.AskPreview("auto/new album", freeRelease); err != nil {
+		t.Fatal(err)
+	}
+	planned(t, a, "auto/new album", 0)
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	if n := carried(t, a); n != 0 {
+		t.Errorf("%d imports of a folder with the owner's preview waiting", n)
+	}
+}
+
+// A release that is no ID or no release address is refused at once, not
+// lost in the background.
+func TestAskBadID(t *testing.T) {
+	a, _, matches := autoApp(t, "preview/new album")
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"preview/new album": 80})
+	watching(t, a)
+
+	for _, text := range []string{"1111111-2222-3333-4444-55555555555x", "nonsense", "https://musicbrainz.org/release-group/" + freeRelease, "../artist/x"} {
+		if err := a.inbox.AskPreview("preview/new album", text); !errors.Is(err, inbox.ErrNoRelease) {
+			t.Errorf("preview as %q: %v, want ErrNoRelease", text, err)
+		}
+	}
+	for _, text := range []string{freeRelease, "https://musicbrainz.org/release/" + freeRelease + "/cover-art?x=1"} {
+		if err := a.inbox.AskPreview("preview/new album", text); err != nil {
+			t.Errorf("preview as %q: %v", text, err)
+		}
+	}
+}
+
+// A preview that fails at MusicBrainz (here: an answer that is no release)
+// is not tried again; its reason shows as the folder's problem.
+func TestPreviewOutsideFails(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/new album")
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"preview/new album": 80})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("no json")) }))
+	t.Cleanup(srv.Close)
+	withFading(t, a, folders, srv, 1000)
+	watching(t, a)
+
+	if err := a.inbox.AskPreview("preview/new album", freeRelease); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the problem", func() bool { return stored(t, matches)["preview/new album"].Problem != "" })
+}
+
+// While a preview waits or runs, the row says so, and the old preview
+// cannot be stored; once it is done, the row shows the new plan and
+// which album it is for.
+func TestPreviewComputing(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/new album")
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"preview/new album": 80})
+	release, err := os.ReadFile("../../internal/drivers/musicbrainz/testdata/release.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := make(chan struct{})
+	asked := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		select {
+		case asked <- struct{}{}:
+		default:
+		}
+		<-open
+		w.Write(release)
+	}))
+	t.Cleanup(srv.Close)
+	withFading(t, a, folders, srv, 1000)
+	watching(t, a)
+
+	if err := a.inbox.AskPreview("preview/new album", freeRelease); err != nil {
+		t.Fatal(err)
+	}
+	<-asked
+	if r := resultOf(t, a, "preview/new album"); !r.Computing {
+		t.Error("a preview that runs is not shown as computing")
+	}
+	close(open)
+	planned(t, a, "preview/new album", 0)
+	waitFor(t, "the end of the run", func() bool { return !resultOf(t, a, "preview/new album").Computing })
+	if r := resultOf(t, a, "preview/new album"); !strings.Contains(r.Album, "Night Ferry") || !strings.Contains(r.Album, "Test Duo") {
+		t.Errorf("the preview is for %q, want the release's album and artist", r.Album)
 	}
 }

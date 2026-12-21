@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -105,11 +106,27 @@ func TestInboxPreviewForm(t *testing.T) {
 	}
 }
 
-// The preview form queues the plan; the page then lists the changes with
-// a button for exactly that plan, which queues the import. A form from
-// another site is refused, and so is any of it while the read-only
-// switch is on.
-func TestInboxPreviewStore(t *testing.T) {
+// searchedNow says each stored search was made now: the tests search on a
+// clock ahead, which would make every preview older than its search.
+func searchedNow(t *testing.T, d *sql.DB) {
+	t.Helper()
+	matches := repos.NewMatches(d)
+	all, err := matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range all {
+		f.Searched = time.Now()
+		if err := matches.Set(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// inboxWith serves two bootleg albums, searched, and returns the pages and
+// the inbox.
+func inboxWith(t *testing.T) (*httptest.Server, *inbox.Service) {
+	t.Helper()
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -121,10 +138,17 @@ func TestInboxPreviewStore(t *testing.T) {
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders)
 
 	// The search stores what the folder holds; the clock says it is quiet.
-	later := time.Now().Add(2 * time.Minute)
-	if err := in.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
+	if err := in.Pass(context.Background(), time.Now().Add(2*time.Minute), inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
+	searchedNow(t, d)
+	return server, in
+}
+
+// Preview and store are refused while the read-only switch is on, from
+// another site, and for a folder or a release that cannot be.
+func TestInboxRefusals(t *testing.T) {
+	server, in := inboxWith(t)
 	form := url.Values{"folder": {"bootleg/Live"}}
 
 	if got := post(t, server, "/eingang/vorschau", form, "same-origin"); got != http.StatusConflict {
@@ -141,31 +165,48 @@ func TestInboxPreviewStore(t *testing.T) {
 	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Nope"}}, "same-origin"); got != http.StatusBadRequest {
 		t.Errorf("unknown folder: %d, want 400", got)
 	}
-	if got := post(t, server, "/eingang/vorschau", form, "same-origin"); got != http.StatusSeeOther {
+	for _, other := range []string{"nonsense", "11111111-2222-3333-4444-555555555555"} {
+		if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Live"}, "other": {other}}, "same-origin"); got != http.StatusBadRequest {
+			t.Errorf("bootleg with the release %q: %d, want 400", other, got)
+		}
+	}
+}
+
+// The preview form queues the plan; the page then says which album it is
+// for, lists the changes (folded from many files) and offers the plan.
+func TestInboxPlanShown(t *testing.T) {
+	server, in := inboxWith(t)
+	watching(t, in)
+
+	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Live"}}, "same-origin"); got != http.StatusSeeOther {
 		t.Fatalf("preview: %d, want 303", got)
 	}
-
-	// The background run plans: the page lists the changes and offers the plan.
 	body := pageHas(t, server, storeForm)
-	for _, want := range []string{"<details", "RELEASESTATUS", ">neu<", "bootleg", "track 1.flac", ">Einlagern<"} {
+	for _, want := range []string{"<details", "RELEASESTATUS", ">neu<", "bootleg", "track 1.flac", ">Einlagern<", "Vorschau für: Live", `<details class="fold" open>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%q missing from the plan:\n%s", want, body)
 		}
 	}
-	if !strings.Contains(body, `<details class="fold" open>`) {
-		t.Errorf("a plan of two files is folded:\n%s", body)
-	}
-	found := changeField.FindStringSubmatch(body)
-	if found == nil {
-		t.Fatalf("no change number in the store form:\n%s", body)
-	}
 
-	// Many files fold the list.
 	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Many"}}, "same-origin"); got != http.StatusSeeOther {
 		t.Fatalf("preview of many: %d, want 303", got)
 	}
 	if body := pageHas(t, server, "Vorschau: 5 Dateien"); !strings.Contains(body, `<details class="fold"><summary>Vorschau: 5`) {
 		t.Errorf("a plan of five files is not folded:\n%s", body)
+	}
+}
+
+// The store button queues the import of exactly the plan shown; another
+// number or another site is refused.
+func TestInboxStore(t *testing.T) {
+	server, in := inboxWith(t)
+	watching(t, in)
+	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Live"}}, "same-origin"); got != http.StatusSeeOther {
+		t.Fatalf("preview: %d, want 303", got)
+	}
+	found := changeField.FindStringSubmatch(pageHas(t, server, storeForm))
+	if found == nil {
+		t.Fatal("no change number in the store form")
 	}
 
 	store := func(site, number string) int {

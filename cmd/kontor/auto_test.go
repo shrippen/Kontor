@@ -60,9 +60,10 @@ func TestImportSure(t *testing.T) {
 	}
 }
 
-// A preview the owner made before the album imported itself must not
-// import it a second time.
-func TestImportSureOnce(t *testing.T) {
+// An album with a preview of the owner's waits in auto: no pass stores it
+// by itself. The owner's "Einlagern" makes exactly one import, and a pass
+// after it takes nothing more.
+func TestImportSureHeldByPreview(t *testing.T) {
 	a, _, matches := autoApp(t, "auto/new album")
 	ctx := context.Background()
 	later := searchAll(t, a)
@@ -75,11 +76,18 @@ func TestImportSureOnce(t *testing.T) {
 	if err := a.inbox.Pass(ctx, later, inbox.AlsoImport); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.changes.Apply(own.Change.ID); err == nil {
-		t.Error("the owner's old preview imported the album a second time")
+	if n := carried(t, a); n != 0 {
+		t.Errorf("%d imports while the owner's preview waits, want 0", n)
+	}
+
+	if err := a.changes.Apply(own.Change.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.inbox.Pass(ctx, later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
 	}
 	if n := carried(t, a); n != 1 {
-		t.Errorf("%d imports, want 1", n)
+		t.Errorf("%d imports, want 1 (the owner's)", n)
 	}
 }
 
@@ -160,7 +168,21 @@ func searchAll(t *testing.T, a *app) time.Time {
 	if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
+	searchedNow(t, repos.NewMatches(a.db))
 	return later
+}
+
+// searchedNow says every stored search was made now: the passes of the
+// tests run on a clock two minutes ahead, which would make every preview
+// older than its search.
+func searchedNow(t *testing.T, matches *repos.Matches) {
+	t.Helper()
+	for _, f := range stored(t, matches) {
+		f.Searched = time.Now()
+		if err := matches.Set(f); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // makeSure gives each folder's stored search the test release with this

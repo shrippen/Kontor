@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 )
 
@@ -61,7 +62,37 @@ func (s *Service) AskPreview(folder, release string) error {
 	if isBootleg(folder) != (release == "") {
 		return ErrNoRelease
 	}
-	return s.enqueue(ask{kind: askPreview, folder: folder, release: release})
+	if release != "" {
+		id, ok := musicbrainz.ReleaseID(release)
+		if !ok {
+			return ErrNoRelease
+		}
+		release = id
+	}
+
+	s.counting(folder, +1)
+	if err := s.enqueue(ask{kind: askPreview, folder: folder, release: release}); err != nil {
+		s.counting(folder, -1)
+		return err
+	}
+	return nil
+}
+
+// counting keeps the folders with a preview that waits or runs.
+func (s *Service) counting(folder string, by int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.previews[folder] += by
+	if s.previews[folder] <= 0 {
+		delete(s.previews, folder)
+	}
+}
+
+// computing says whether a preview of the folder waits or runs.
+func (s *Service) computing(folder string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.previews[folder] > 0
 }
 
 // AskStore queues the import of the plan the owner saw. It refuses a change
@@ -101,11 +132,12 @@ func (s *Service) known(folder string) (model.Found, error) {
 	return f, nil
 }
 
-// stale says whether the folder was written to after the preview was made,
-// as far as the stored search knows: a write shows there only once the
-// folder has been quiet and searched again. Created counts whole seconds.
+// stale says whether the folder was searched again after the preview was
+// made: a search is stored only when the folder was written to. A write
+// shows there once the folder has been quiet. Only Kontor's own clock
+// counts; Created has whole seconds.
 func stale(f model.Found, planned model.Change) bool {
-	return f.Changed.Unix() > planned.Created.Unix()
+	return f.Searched.Unix() > planned.Created.Unix()
 }
 
 func (s *Service) enqueue(a ask) error {
@@ -134,6 +166,9 @@ func (s *Service) serve(ctx context.Context) {
 // holds what it held then and has been quiet (E-06); else the ask is
 // dropped and the page shows the form again.
 func (s *Service) take(ctx context.Context, a ask) {
+	if a.kind == askPreview {
+		defer s.counting(a.folder, -1)
+	}
 	err := s.takeAsked(ctx, a)
 	if err != nil && ctx.Err() == nil {
 		slog.Error("serve an ask", "folder", a.folder, "err", err)
@@ -174,7 +209,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 	}
 	_, err = s.Preview(ctx, f.Folder, release)
 	if err != nil || f.Problem == "" {
-		return s.outcome(ctx, f, "preview", err)
+		return s.outcome(ctx, f, "preview", err, retryNever)
 	}
 
 	// A plan that works lifts the problem an earlier try left.
@@ -182,7 +217,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 	if err := s.matches.Set(f); err != nil {
 		return err
 	}
-	return s.outcome(ctx, f, "preview", nil)
+	return s.outcome(ctx, f, "preview", nil, retryNever)
 }
 
 // storeLocked carries out the plan the owner saw, if it is still the
@@ -205,5 +240,5 @@ func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) erro
 	if err := s.changes.Writable(); err != nil {
 		return err
 	}
-	return s.outcome(ctx, f, "import", s.changes.Apply(id))
+	return s.outcome(ctx, f, "import", s.changes.Apply(id), retryLater)
 }

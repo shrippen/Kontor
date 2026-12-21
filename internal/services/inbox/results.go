@@ -12,15 +12,17 @@ import (
 // Result is an inbox folder with what its last search found.
 type Result struct {
 	model.Found
-	Percent int               // the best release's match, cut to whole percent: 94.6 is 94
-	Sure    bool              // match.Sure with the setting: high enough to import without asking
-	Import  model.ChangeState // its import, once one was carried out or began; "" before
-	Askable bool              // the owner may ask for a preview now (AskPreview): Watch writes, no import, no problem
-	Choices []Choice          // the releases to choose from, best first, when Askable
-	PlanID  int64             // the newest preview of its import, when Askable, else 0 (AskStore)
-	Plan    []change.StepView // what that preview does, file by file
-	Stale   bool              // the folder changed after the preview: a new one is needed
-	Bootleg bool              // from bootleg: never searched, keeps its own tags (E-03)
+	Percent   int               // the best release's match, cut to whole percent: 94.6 is 94
+	Sure      bool              // match.Sure with the setting: high enough to import without asking
+	Import    model.ChangeState // its import, once one was carried out or began; "" before
+	Askable   bool              // the owner may ask for a preview now (AskPreview): Watch writes, no import, no problem
+	Choices   []Choice          // the releases to choose from, best first, when Askable
+	PlanID    int64             // the newest preview of its import, when Askable, else 0 (AskStore)
+	Plan      []change.StepView // what that preview does, file by file
+	Album     string            // which album the preview is for
+	Computing bool              // a preview of it waits or runs
+	Stale     bool              // the folder changed after the preview: a new one is needed
+	Bootleg   bool              // from bootleg: never searched, keeps its own tags (E-03)
 }
 
 // Choice is a release the owner may store a folder as.
@@ -69,5 +71,7 @@ func (s *Service) offer(r *Result) error {
 	r.PlanID = planned.ID
 	r.Plan = change.View(planned)
 	r.Stale = planned.ID != 0 && stale(r.Found, planned)
+	r.Album = change.Album(planned)
+	r.Computing = s.computing(r.Folder)
 	return err
 }

@@ -88,6 +88,8 @@ inbox.preview: Vorschau
 inbox.other: oder ID / Adresse
 inbox.plan: "Vorschau: %s Dateien"
 inbox.stale: Der Ordner hat sich seit der Vorschau geändert; neue Vorschau nötig.
+inbox.for: "Vorschau für: %s"
+inbox.computing: Vorschau wird berechnet
 inbox.tag.new: neu
 inbox.tag.removed: entfernt
 inbox.tag.changed: geändert

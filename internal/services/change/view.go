@@ -58,3 +58,20 @@ func tagView(name string, before, after []string) TagView {
 	}
 	return TagView{Name: name, Was: was, Will: will, Kind: TagChanged}
 }
+
+// Album says which album a change is for: the album and its artist from
+// the tags it writes, else its title.
+func Album(c model.Change) string {
+	if len(c.Steps) == 0 {
+		return ""
+	}
+	tags := c.Steps[0].After
+	album, artist := strings.Join(tags[model.TagAlbum], "; "), strings.Join(tags[model.TagAlbumArtist], "; ")
+	switch {
+	case album == "":
+		return c.Title
+	case artist == "":
+		return album
+	}
+	return album + " – " + artist
+}
