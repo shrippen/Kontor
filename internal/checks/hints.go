@@ -82,3 +82,35 @@ func Twins(cards []model.Card, contents map[string]string) []model.Hint {
 	}
 	return out
 }
+
+// Clashes names every album whose release ID another folder carries with
+// other tracks: one of them is tagged as a release it is not, e.g. a
+// stray track next to the whole album.
+func Clashes(cards []model.Card, contents map[string]string) []model.Hint {
+	albums := map[string][]model.Card{}    // release ID → its albums
+	tracks := map[string]map[string]bool{} // release ID → their contents
+	var ids []string
+	for _, c := range cards {
+		content, ok := contents[c.Folder]
+		if c.ReleaseID == "" || !ok {
+			continue
+		}
+		if tracks[c.ReleaseID] == nil {
+			ids = append(ids, c.ReleaseID)
+			tracks[c.ReleaseID] = map[string]bool{}
+		}
+		albums[c.ReleaseID] = append(albums[c.ReleaseID], c)
+		tracks[c.ReleaseID][content] = true
+	}
+
+	var out []model.Hint
+	for _, id := range ids {
+		if len(tracks[id]) < 2 {
+			continue
+		}
+		for _, c := range albums[id] {
+			out = append(out, model.Hint{Kind: model.HintClash, Card: c})
+		}
+	}
+	return out
+}

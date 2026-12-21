@@ -343,7 +343,8 @@ func TestUpkeepTwins(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, body := get(t, serve(t, d, service), "/wartung?art=twin", "de")
+	server := serve(t, d, service)
+	_, body := get(t, server, "/wartung?art=twin", "de")
 	for _, want := range []string{"Doppelt", "<span>Fog (MP3)</span>", `data-label="Format">mpeg`, `data-label="Format">flac`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)
@@ -351,6 +352,15 @@ func TestUpkeepTwins(t *testing.T) {
 	}
 	if strings.Contains(body, "CD1") || strings.Contains(body, "Half") {
 		t.Error("disc folders of one release listed as copies")
+	}
+
+	// The halves carry one ID with other tracks: a clash, with the
+	// number of tracks to tell which is which.
+	_, clash := get(t, server, "/wartung?art=clash", "de")
+	for _, want := range []string{"Gleiche ID, andere Titel", "<span>CD1</span>", "<span>CD2</span>", `data-label="Titel">1`} {
+		if !strings.Contains(clash, want) {
+			t.Errorf("clash: no %q", want)
+		}
 	}
 
 	// The copies of one release stand together: Zed/Fog follows Ann/Fog.

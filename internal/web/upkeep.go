@@ -58,7 +58,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	}
 	// By folder; the copies of one release stand together.
 	slices.SortFunc(rows, func(a, b model.Hint) int {
-		if kind == model.HintTwin {
+		if kind == model.HintTwin || kind == model.HintClash {
 			return cmp.Or(strings.Compare(a.Card.ReleaseID, b.Card.ReleaseID), strings.Compare(a.Card.Folder, b.Card.Folder))
 		}
 		return strings.Compare(a.Card.Folder, b.Card.Folder)

@@ -84,3 +84,26 @@ func TestTwins(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// One release ID on folders with other tracks is a tag error: one of
+// them carries the ID of another release. Copies are no clash.
+func TestClashes(t *testing.T) {
+	cards := []model.Card{
+		{Folder: "Ann/One", ReleaseID: "a"},
+		{Folder: "Ann/One (2)", ReleaseID: "a"},
+		{Folder: "Cy/Big", ReleaseID: "c"},
+		{Folder: "Cy/Big (Expanded)", ReleaseID: "c"},
+		{Folder: "Cy/Rest", ReleaseID: "c"},
+	}
+	contents := map[string]string{"Ann/One": "1.1 A", "Ann/One (2)": "1.1 A", "Cy/Big": "1.1 A", "Cy/Big (Expanded)": "1.1 A\n1.2 B", "Cy/Rest": "2.1 C"}
+	var got []string
+	for _, h := range Clashes(cards, contents) {
+		if h.Kind != model.HintClash {
+			t.Errorf("%s: kind %s", h.Card.Folder, h.Kind)
+		}
+		got = append(got, h.Card.Folder)
+	}
+	if want := []string{"Cy/Big", "Cy/Big (Expanded)", "Cy/Rest"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
