@@ -81,7 +81,7 @@
 | Y-05 | Wortgenaue Lyrics (`.elrc`) erhalten | S | 4 |
 | S-01 | Pfadregeln in der Schreibweise von beets, mit Bedingungen je Feld (gebaut); in der Oberfläche änderbar | M | 0/4 |
 | S-05 | Tag-Regeln: nur füllen, nie anfassen, immer leeren (gebaut); in der Oberfläche änderbar | M | 0/4 |
-| S-06 | `%aunique` unterscheidet gleichnamige Alben | M | 2 |
+| S-06 | `%aunique` unterscheidet gleichnamige Alben (gebaut für die Wartung, wie beets; der Eingang noch nicht. Abweichung: `albumtype` ist bei Kontor der erste Release-Typ, bei beets der zusammengefasste) | M | 2 |
 | S-02 | Regel an echten Alben vorab ansehen, Zahl der betroffenen Ordner | M | 4 |
 | S-03 | Umzug als Plan, unterbrechbar, vollständig umkehrbar | M | 4 |
 | S-04 | Ordnerbaum ansehen; leere Ordner und fremde Dateien finden | M | 4 |

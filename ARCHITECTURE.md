@@ -137,5 +137,6 @@ edit, cover, lyrics, moving folders, undo):
   numbers and titles must not speak against it), the findings in
   `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags, picture
   and side file.
-- `paths` cannot yet tell two albums with the same folder name apart (beets' `%aunique`);
-  `services/change` refuses the second one.
+- `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
+  maintenance page); `services/inbox` computes a new album's path without it, and
+  `services/change` refuses a second album for a folder.

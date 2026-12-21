@@ -38,13 +38,19 @@ type world struct {
 
 func newWorld(t *testing.T) world {
 	t.Helper()
+	return worldWith(t, "$albumartist/[$year] $album/$title")
+}
+
+// worldWith is a world whose library has one path rule.
+func worldWith(t *testing.T, rule string) world {
+	t.Helper()
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
 	folders, albums := testkit.Folders(t), repos.NewAlbums(d)
-	rules, err := paths.New(settings.Paths{Rules: []settings.PathRule{{Path: "$albumartist/[$year] $album/$title"}}})
+	rules, err := paths.New(settings.Paths{Rules: []settings.PathRule{{Path: rule}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -572,5 +578,31 @@ func TestHintsMidScan(t *testing.T) {
 		if h.Kind == model.HintFolder || h.Kind == model.HintCase {
 			t.Errorf("%s: move to %s, where an album is", h.Card.Folder, h.Want)
 		}
+	}
+}
+
+// Two editions beets keeps apart with %aunique are told apart here too:
+// the one beets put in "One [2005]" stays, the other is told where.
+func TestHintsAunique(t *testing.T) {
+	w := worldWith(t, "$albumartist/$album%aunique{}/$title")
+	edition := func(year string) model.Tags {
+		return model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"One"}, "DATE": {year}, "TITLE": {"Song"}, "MUSICBRAINZ_ALBUMID": {"id" + year}}
+	}
+	w.audio(t, "Ann/One [2005]/1.flac", edition("2005"))
+	w.audio(t, "Ann/One/1.flac", edition("2001"))
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, h := range hints {
+		if h.Kind == model.HintFolder {
+			got[h.Card.Folder] = h.Want
+		}
+	}
+	if want := map[string]string{"Ann/One": "Ann/One [2001]"}; !maps.Equal(got, want) {
+		t.Errorf("hints %v, want %v", got, want)
 	}
 }
