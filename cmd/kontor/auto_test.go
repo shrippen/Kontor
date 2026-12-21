@@ -2,15 +2,22 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
+	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
 	"kontor/internal/testkit"
 )
@@ -222,5 +229,116 @@ func TestImportSureNoWait(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// fading is a writer whose library goes away from the n-th lock on.
+type fading struct {
+	*apply.Writer
+	locks, from int
+}
+
+func (f *fading) Lock() (func(), error) {
+	f.locks++
+	if f.locks >= f.from {
+		return nil, fmt.Errorf("%w: gone", apply.ErrFolder)
+	}
+	return f.Writer.Lock()
+}
+
+// withFading rewires the app's changes and inbox to a writer whose
+// library goes away from the n-th lock on.
+func withFading(t *testing.T, a *app, folders files.Folders, srv *httptest.Server, from int) {
+	t.Helper()
+	rules, err := readRules(a.set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &fading{Writer: apply.New(folders, apply.Writable), from: from}
+	a.changes = change.New(repos.NewChanges(a.db), repos.NewMark(a.db), w, folders)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, repos.NewMatches(a.db), rules)
+}
+
+// The library going away during a pass is no album's fault: the pass
+// stops, no album is blamed, no preview is left behind.
+func TestImportSureLibraryGone(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		from    int // the first lock that fails
+		changes int // stored changes after the pass
+	}{
+		{"between check and apply", 2, 1},
+		{"after the first album", 3, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a, folders, matches := autoApp(t, "auto/a", "auto/b")
+			later := searchAll(t, a)
+			makeSure(t, matches, map[string]float64{"auto/a": 100})
+			makeSureAs(t, matches, "auto/b", otherRelease)
+			withFading(t, a, folders, twoReleases(t), c.from)
+
+			if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); !errors.Is(err, apply.ErrFolder) {
+				t.Errorf("pass: %v, want the library gone", err)
+			}
+			for folder, f := range stored(t, matches) {
+				if f.Problem != "" {
+					t.Errorf("%s blamed: %s", folder, f.Problem)
+				}
+			}
+			if list, err := a.changes.List(100); err != nil || len(list) != c.changes {
+				t.Errorf("%d changes stored, want %d (%v)", len(list), c.changes, err)
+			}
+		})
+	}
+}
+
+// otherRelease is a second release of the test data, under another name,
+// so its album goes to another folder.
+const otherRelease = "99999999-2222-3333-4444-555555555555"
+
+// twoReleases answers with the test release, or under otherRelease with
+// the same release named "Day Ferry".
+func twoReleases(t *testing.T) *httptest.Server {
+	t.Helper()
+	release := string(readFile(t, "../../internal/drivers/musicbrainz/testdata/release.json"))
+	other := strings.Replace(release, `"title": "Night Ferry", "country"`, `"title": "Day Ferry", "country"`, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, otherRelease) {
+			w.Write([]byte(other))
+			return
+		}
+		w.Write([]byte(release))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// makeSureAs makes a folder's stored search a sure match of a release.
+func makeSureAs(t *testing.T, matches *repos.Matches, folder, release string) {
+	t.Helper()
+	f := stored(t, matches)[folder]
+	f.Candidates = []model.Candidate{{ReleaseID: release, Match: 100}}
+	if err := matches.Set(f); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A release MusicBrainz knows without tracks stays so: it is stored as
+// the album's problem, not asked for on every pass.
+func TestImportSureNoTracks(t *testing.T) {
+	a, folders, matches := autoApp(t, "auto/new album")
+	later := searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"auto/new album": 100})
+
+	release := strings.Replace(string(readFile(t, "../../internal/drivers/musicbrainz/testdata/release.json")), `"media":`, `"media": [], "old-media":`, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(release)) }))
+	t.Cleanup(srv.Close)
+	withFading(t, a, folders, srv, 1000)
+
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	if stored(t, matches)["auto/new album"].Problem == "" {
+		t.Error("no problem stored for a release without tracks")
 	}
 }
