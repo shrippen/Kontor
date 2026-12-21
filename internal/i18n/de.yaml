@@ -71,6 +71,18 @@ signin.none: Es ist noch kein Passwort gesetzt. Setze es auf dem Server mit „k
 signin.out: Abmelden
 signin.throttled: Zu viele falsche Passwörter in der letzten Viertelstunde. Versuch es später wieder.
 nav.upkeep: Wartung
+nav.inbox: Eingang
+inbox.sum: "%s Ordner warten in auto und preview."
+inbox.none: In auto und preview wartet nichts.
+inbox.readonly: Die Suche läuft im Hintergrund; diese Seite zeigt nur, was sie gefunden hat. Übernehmen kommt mit dem Import.
+inbox.folder: Ordner
+inbox.best: Bester Fund
+inbox.match: Übereinstimmung
+inbox.others: Weitere
+inbox.sure: sicher
+inbox.choose: wählen
+inbox.problem: Problem
+inbox.nothing: Nichts gefunden
 upkeep.sum: "%s Vorschläge für %s Alben."
 upkeep.none: Nichts zu tun.
 upkeep.readonly: "Kontor zeigt die Vorschläge nur. Ändern wird es erst mit Vorschau, Schritt für Schritt bestätigt."

@@ -22,6 +22,7 @@ import (
 	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
+	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
@@ -71,7 +72,8 @@ func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(web.Handler(lib, signIn))
+	in := inbox.New(testkit.Folders(t), nil, nil, repos.NewMatches(d), inbox.Rules{})
+	server := httptest.NewServer(web.Handler(lib, in, signIn))
 	t.Cleanup(server.Close)
 	tokens[server] = token
 	return server
@@ -540,5 +542,34 @@ func TestUpkeepEmpty(t *testing.T) {
 	_, body := get(t, server, "/wartung?art=bare", "de")
 	if !strings.Contains(body, "<span>Cy</span>") || !strings.Contains(body, `data-label="Dateien">0<`) {
 		t.Errorf("empty Cy not listed with 0 files:\n%s", body)
+	}
+}
+
+// The inbox page shows each folder's best release, whether it is sure, and
+// what stopped a search.
+func TestInboxPage(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	matches := repos.NewMatches(d)
+	found := []model.Found{
+		{Folder: "auto/Fog", Candidates: []model.Candidate{{Title: "Fog", Artist: "Ann", Year: 2001, Match: 97}, {Title: "Fog (Live)", Artist: "Ann", Match: 60}}},
+		{Folder: "preview/Sea", Candidates: []model.Candidate{{Title: "Sea", Artist: "Bo", Match: 70}}},
+		{Folder: "preview/Cy", Problem: "no audio files"},
+	}
+	for _, f := range found {
+		if err := matches.Set(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+
+	_, body := get(t, server, "/eingang", "de")
+	for _, want := range []string{"3 Ordner warten", "Fog – Ann (2001)", "97 %", ">sicher<", "Sea – Bo", ">wählen<", "no audio files", `data-label="Weitere">1<`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%q missing:\n%s", want, body)
+		}
 	}
 }

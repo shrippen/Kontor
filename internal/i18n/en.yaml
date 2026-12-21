@@ -71,6 +71,18 @@ signin.none: No password is set yet. Set one on the server with "kontor password
 signin.out: Sign out
 signin.throttled: Too many wrong passwords in the last quarter of an hour. Try again later.
 nav.upkeep: Upkeep
+nav.inbox: Inbox
+inbox.sum: "%s folders wait in auto and preview."
+inbox.none: Nothing waits in auto and preview.
+inbox.readonly: The search runs in the background; this page only shows what it found. Taking an album in comes with the import.
+inbox.folder: Folder
+inbox.best: Best match
+inbox.match: Match
+inbox.others: Others
+inbox.sure: sure
+inbox.choose: choose
+inbox.problem: Problem
+inbox.nothing: Nothing found
 upkeep.sum: "%s proposals for %s albums."
 upkeep.none: Nothing to do.
 upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."
