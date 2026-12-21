@@ -5,7 +5,7 @@
 ## Rahmen
 
 - Ein Nutzer, ein Server. Bibliotheken mit einer Art: Musik für Navidrome; Hörbücher und Hörspiele für audiobookshelf (G-01).
-- Größe: 150.000 Titel, 10.000 Alben, 2.500 Ordner im Eingang.
+- Größe: 150.000 Titel, 10.000 Alben, 2.500 Ordner im Eingang; dazu 3.000 Bücher und Hörspiele, 3.500 Ordner im Hörbuch-Eingang.
 - Browser auf Desktop und Handy. Deutsch und Englisch. Dunkel und hell.
 
 ## Sammlung
@@ -144,7 +144,7 @@ mp3-Originale, `To Sort` 11.152 mp3).
 | G-01 | Mehrere Bibliotheken in `kontor.yaml`, jede mit Art (`music`, `audiobook`), eigenen Ordnern, Eingang und Regeln; `Audiobooks` und `AudioDrama` sind zwei Hörbuch-Bibliotheken. Navidrome sieht nur Musik | M | 6 |
 | G-02 | Ein Buch ist ein Eintrag: Autor, Sprecher, Reihe und Teil, Titel, Jahr, ASIN, Sprache, Kapitel, Länge, Cover, `desc.txt`, `reader.txt` | M | 6 |
 | G-03 | Tags von Audible über Audnexus (ASIN oder Autor und Titel), dazu MusicBrainz, vor allem für Hörspiele; Feld für Feld wählbar wie bei Musik | M | 6 |
-| G-04 | Mehrere Dateien eines Buchs werden eine m4b mit Kapiteln (je Datei eines, oder die von Audible). AAC wird kopiert, sonst einmal nach AAC mit der Bitrate der Quelle, höchstens 128k. Neuer Schritt „umwandeln“ in `files/apply` (Eigentümer 21.12.2026); die Originale kommen erst in den Papierkorb, wenn die m4b geprüft ist (Länge, Kapitel, lesbar bis zum Ende) | M | 6 |
+| G-04 | Mehrere Dateien eines Buchs werden eine m4b mit Kapiteln (je Datei eines, oder die von Audible). AAC wird kopiert, sonst einmal nach AAC mit der Bitrate der Quelle, höchstens 128k. Neuer, sechster Schritt „umwandeln“ (Eigentümer 21.12.2026); wo ffmpeg dafür läuft, entscheidet der PR, der ihn baut: `files/apply` darf heute keinen Treiber nutzen, eine Änderung an „Layers“ braucht das Wort des Eigentümers; die Originale kommen erst in den Papierkorb, wenn die m4b geprüft ist (Länge, Kapitel, lesbar bis zum Ende) | M | 6 |
 | G-05 | Ordner nach dem Schema von audiobookshelf: `Autor/Reihe/Band N - Jahr - Titel {Sprecher}/Titel.m4b`, ohne Reihe `Autor/Jahr - Titel {Sprecher}/…`; als Regeln in `kontor.yaml` | M | 6 |
 | G-06 | `AudiobooksImport` ist der Hörbuch-Eingang mit `auto` und `preview`; fertige m4b (`untagged`) brauchen nur Tags und Ordner | M | 6 |
 | G-07 | Wartung: mehr als eine Datei oder keine m4b, keine ASIN, kein Cover, Ordner nicht nach G-05 (heute 56 mit `[ ]`, 448 mit `01.01 - `), `desc.txt` nicht in UTF-8 (heute 427 in ISO-8859-1), Originale in `backup`, deren m4b geprüft in der Bibliothek liegt | M | 6 |
@@ -166,10 +166,10 @@ Schreiben in die Datenbank von Navidrome, Umgehen von Cloudflare oder Kopierschu
 | `bootleg` | unverändert einlagern |
 | `prepare` | Warteplatz |
 | `preview` | nur Vorschau |
-| `backup` | gibt es für Kontor nicht |
+| `backup` | der Ordner der MusicInbox: gibt es für Kontor nicht (`AudiobooksImport/backup`: G-07) |
 | Ordnerstruktur | die heutige, siehe unten; Vorhandenes zieht nicht von selbst um |
 | Startseite | Regal |
-| Tags | nur aus MusicBrainz, keine andere Quelle schreibt Tags |
+| Tags | Musik: nur aus MusicBrainz, keine andere Quelle schreibt Tags (Hörbücher: G-03) |
 | Regeln | Pfade, Ersetzungen und Tag-Regeln stehen in `kontor.yaml`, nichts ist fest eingebaut |
 | Hörbücher (21.12.2026) | in Kontor, als Bibliotheken mit Art; Tags von Audible (Audnexus) und MusicBrainz; umwandeln nach m4b; Ordner nach audiobookshelf (G-01 bis G-08) |
 

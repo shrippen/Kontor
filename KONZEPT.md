@@ -254,4 +254,4 @@ Ende von Phase 2 weiter, aber **nie auf denselben Ordnern**.
 | Andere Tags als bei beets | Vergleich je Feld in Phase 1; nichts wird umgeschrieben, nur weil es anders heißt |
 | plugin bricht, wenn Tidal etwas ändert | Eigener Prozess, eigene Version, weitere Quellen möglich |
 | Nutzungsbedingungen und Urheberrecht: Laden aus einem Streaming-Abo kann gegen den Vertrag verstoßen, das Umgehen von Kopierschutz gegen § 95a UrhG | Image ohne Download-Plugin. Vor einer Veröffentlichung klären |
-| Umfang wächst wie bei SoulSync | Kein Player, keine Videos, keine Playlists |
+| Umfang wächst wie bei SoulSync | Kein Player, keine Videos, keine Playlists. Hörbücher (Phase 6) nutzen denselben Weg wie Musik: Scan, Plan, Änderung, Wartung; neu sind nur die Art der Bibliothek, Audnexus und der Schritt „umwandeln“ |
