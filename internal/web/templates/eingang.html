@@ -8,8 +8,8 @@
   <tbody>{{range .Data}}<tr>
     <td data-label="{{t $l "inbox.folder"}}"><span class="path-blocks">{{range $i, $p := parts .Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>
     {{if .Problem}}<td data-label="{{t $l "inbox.best"}}" colspan="3"><span class="pill" data-tier="warn">{{t $l "inbox.problem"}}</span> {{.Problem}}</td>
-    {{else if .Candidates}}{{with index .Candidates 0}}<td data-label="{{t $l "inbox.best"}}">{{.Title}} – {{.Artist}}{{if .Year}} ({{.Year}}){{end}}{{if .Format}} · {{.Format}}{{end}}</td>
-    <td data-label="{{t $l "inbox.match"}}">{{if .Unscored}}–{{else}}{{printf "%.0f" .Match}} %{{end}}{{end}} {{if .Sure}}<span class="pill" data-tier="green">{{t $l "inbox.sure"}}</span>{{else}}<span class="pill" data-tier="warn">{{t $l "inbox.choose"}}</span>{{end}}</td>
+    {{else if .Candidates}}{{$best := index .Candidates 0}}<td data-label="{{t $l "inbox.best"}}">{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}</td>
+    <td data-label="{{t $l "inbox.match"}}">{{if $best.Unscored}}–{{else}}{{.Percent}} %{{end}} {{if .Sure}}<span class="pill" data-tier="green">{{t $l "inbox.sure"}}</span>{{else}}<span class="pill" data-tier="warn">{{t $l "inbox.choose"}}</span>{{end}}</td>
     <td data-label="{{t $l "inbox.others"}}">{{num $l (add (len .Candidates) -1)}}</td>
     {{else}}<td data-label="{{t $l "inbox.best"}}" colspan="3">{{t $l "inbox.nothing"}}</td>{{end}}
   </tr>{{end}}</tbody>

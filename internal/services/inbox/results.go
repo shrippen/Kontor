@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"math"
 	"slices"
 	"strings"
 
@@ -9,30 +10,32 @@ import (
 
 // sureMatch is the match from which an album counts as sure (E-05: the
 // default; the setting comes with the import).
-const sureMatch = 95.0
+const sureMatch = 95
 
-// Waiting is an inbox folder with what its last search found.
-type Waiting struct {
+// Result is an inbox folder with what its last search found.
+type Result struct {
 	model.Found
-	Sure bool // the best release matches at least sureMatch
+	Percent int  // the best release's match, cut to whole percent: 94.6 is 94
+	Sure    bool // Percent is at least sureMatch
 }
 
-// Waiting lists what the background search found for each folder in auto
-// and preview, by folder. Nothing is searched here.
-func (s *Service) Waiting() ([]Waiting, error) {
+// Results lists what the background search found for the folders in auto
+// and preview, by folder. Nothing is searched here; a folder not searched
+// yet is missing.
+func (s *Service) Results() ([]Result, error) {
 	found, err := s.matches.All()
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Waiting, 0, len(found))
+	out := make([]Result, 0, len(found))
 	for _, f := range found {
-		w := Waiting{Found: f}
-		if len(f.Candidates) > 0 {
-			best := f.Candidates[0]
-			w.Sure = best.Unscored == "" && best.Match >= sureMatch
+		r := Result{Found: f}
+		if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
+			r.Percent = int(math.Floor(f.Candidates[0].Match))
+			r.Sure = r.Percent >= sureMatch
 		}
-		out = append(out, w)
+		out = append(out, r)
 	}
-	slices.SortFunc(out, func(a, b Waiting) int { return strings.Compare(a.Folder, b.Folder) })
+	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
 	return out, nil
 }
