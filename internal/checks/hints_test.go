@@ -58,3 +58,25 @@ func TestHintsNoPath(t *testing.T) {
 		t.Errorf("hints %+v", hints)
 	}
 }
+
+// One MusicBrainz release in two folders is the same album twice; each
+// copy is named, an album without an ID is none.
+func TestTwins(t *testing.T) {
+	cards := []model.Card{
+		{Folder: "Ann/One", ReleaseID: "a"},
+		{Folder: "Ann/One (2)", ReleaseID: "a"},
+		{Folder: "Ann/Two", ReleaseID: "b"},
+		{Folder: "Bo/X", ReleaseID: ""},
+		{Folder: "Bo/Y", ReleaseID: ""},
+	}
+	var got []string
+	for _, h := range Twins(cards) {
+		if h.Kind != model.HintTwin {
+			t.Errorf("%s: kind %s", h.Card.Folder, h.Kind)
+		}
+		got = append(got, h.Card.Folder)
+	}
+	if want := []string{"Ann/One", "Ann/One (2)"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

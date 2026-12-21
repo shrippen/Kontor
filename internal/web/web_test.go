@@ -314,3 +314,29 @@ func rules(t *testing.T) *paths.Rules {
 	}
 	return r
 }
+
+// The copies of one release share their title: the list tells them apart
+// by folder and format.
+func TestUpkeepTwins(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	lib := folders[model.RootLibrary]
+	tags := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Harbour"}, "MUSICBRAINZ_ALBUMID": {"rel-1"}}
+	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.flac"), tags)
+	testkit.Audio(t, filepath.Join(lib, "Ann/Fog (MP3)/01.mp3"), tags)
+	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	if _, err := service.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := get(t, serve(t, d, service), "/wartung?art=twin", "de")
+	for _, want := range []string{"Doppelt", "<span>Fog (MP3)</span>", `data-label="Format">mpeg`, `data-label="Format">flac`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q", want)
+		}
+	}
+}

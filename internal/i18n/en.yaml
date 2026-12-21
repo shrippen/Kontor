@@ -80,6 +80,7 @@ upkeep.album: Album
 upkeep.artist: Artist
 upkeep.is: Folder now
 upkeep.want: Folder wanted
+upkeep.format: Format
 hint.case: Folder spelt differently
 hint.case.text: "The folder differs from the path rules only in capitals. Proposal: rename it as the tags spell it."
 hint.folder: Folder does not fit the rules
@@ -96,6 +97,8 @@ hint.mixed: Mixed formats
 hint.mixed.text: "The tracks come in different formats. Proposal: keep one version."
 hint.noid: No MusicBrainz ID
 hint.noid.text: "Without an ID Kontor cannot check the tags. Proposal: match the album through the inbox."
+hint.twin: Twice
+hint.twin.text: "The same MusicBrainz release lies in several folders. Proposal: keep the better copy, delete the other."
 hint.nopath: Tags not enough for the path
 hint.nopath.text: "The path rules miss a tag, the album artist for one. Proposal: take the tags from MusicBrainz."
 scan.of: "Reading the library: %s of %s albums"

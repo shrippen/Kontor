@@ -250,10 +250,11 @@ const (
 	HintYear       HintKind = "year"       // no year, or one before 1900
 	HintMixed      HintKind = "mixed"      // tracks in different formats
 	HintNoID       HintKind = "noid"       // no MusicBrainz ID, so tags cannot be checked
+	HintTwin       HintKind = "twin"       // the same MusicBrainz release in another folder too
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID}
+var HintKinds = []HintKind{HintCase, HintFolder, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID, HintTwin}
 
 // Wanted is where the path rules want an album, as the scan found it.
 type Wanted struct {
