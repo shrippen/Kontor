@@ -13,6 +13,9 @@ Programm macht das mit Musik:
 
 Navidrome spielt ab. Kontor sorgt dafür, dass die Dateien stimmen.
 
+Dasselbe für Hörbücher und Hörspiele (Eigentümer 21.12.2026): jedes Buch eine m4b mit Tags von
+Audible und MusicBrainz, in Ordnern, die audiobookshelf liest (LASTENHEFT G-01 bis G-08).
+
 ## Ausgangslage
 
 Gemessen am 20.12.2026 an der Inbox und an der lokalen Kopie der beets-Bibliothek.
@@ -235,6 +238,7 @@ Python kommt nur ins Spiel, wenn ein Plugin es braucht, wie plugin.
 | 3 Warteplatz | Erneut suchen, Quellen, Eintragshilfe | Ein Album aus `prepare` ist eingetragen und importiert |
 | 4 Pflege | Tags, Cover, Lyrics, Ordnerregeln, Zustand | Ein Umzug auf einer Kopie der Bibliothek lässt sich vollständig zurücknehmen |
 | 5 Nachschub | Beobachten, Plugins, plugin | Ein neues Release liegt ohne Handgriff in Navidrome |
+| 6 Hörbücher | Bibliotheken mit Art, Audnexus, umwandeln nach m4b, Hörbuch-Eingang. Ersetzt auto-m4b | `untagged` und `To Sort` liegen als m4b in den Bibliotheken; audiobookshelf zeigt sie mit Reihe, Sprecher und Kapiteln |
 
 „Inbox zuerst“ bleibt, aber erst nach einer lesenden Phase 1: Ohne beets braucht Kontor eine
 eigene Bibliothek, bevor es Dubletten erkennen und einsortieren kann. beets-flask läuft bis zum
