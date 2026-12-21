@@ -14,8 +14,12 @@ import (
 	"kontor/internal/services/change"
 )
 
-// autoLane is the inbox folder whose sure albums import themselves (E-01).
-const autoLane = "auto"
+const (
+	// autoLane is the inbox folder whose sure albums import themselves (E-01).
+	autoLane = "auto"
+	// previewLane is the inbox folder whose albums are searched and wait.
+	previewLane = "preview"
+)
 
 // importSure imports each album in auto whose best release is sure, as
 // that release, once. It takes only a folder that holds what it held at

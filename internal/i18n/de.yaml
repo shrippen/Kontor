@@ -74,7 +74,7 @@ nav.upkeep: Wartung
 nav.inbox: Eingang
 inbox.sum: "%s Ordner in auto, preview und bootleg; gesucht wird nur in auto und preview."
 inbox.none: In auto, preview und bootleg liegt noch kein Ordner, der schon ruht.
-inbox.readonly: Die Suche läuft im Hintergrund, 65 s nach dem letzten Schreiben in einen Ordner; ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gefunden hat; ein Ordner ohne Ergebnis fehlt hier. Ein sicheres Album in auto importiert Kontor selbst, einmal; der Ordner bleibt im Eingang und gilt als eingelagert. Ist der Schalter „nur lesen“ an, wird nichts importiert.
+inbox.readonly: Die Suche läuft im Hintergrund, 65 s nach dem letzten Schreiben in einen Ordner; ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gefunden hat; ein Ordner, der noch nicht ruht, fehlt hier. Ordner in bootleg erscheinen spätestens nach 10 Minuten, ungesucht. Ein sicheres Album in auto importiert Kontor selbst, einmal; der Ordner bleibt im Eingang und gilt als eingelagert. Ist der Schalter „nur lesen“ an, wird nichts importiert.
 inbox.folder: Ordner
 inbox.best: Bester Fund
 inbox.match: Übereinstimmung

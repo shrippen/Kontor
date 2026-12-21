@@ -28,7 +28,7 @@ const (
 
 // searched are the inbox folders whose albums are looked up on their own;
 // prepare later on a slower beat (E-04).
-var searched = []string{"auto", "preview"}
+var searched = []string{autoLane, previewLane}
 
 // listed are the inbox folders whose albums the inbox page shows: bootleg
 // is never searched, its albums keep their own tags (E-03).
@@ -36,7 +36,8 @@ var listed = append(slices.Clone(searched), bootlegLane)
 
 // Pass searches each album folder in auto and preview that is new or
 // written to since its last search, once it has been quiet, and stores
-// up to five releases; folders gone from the inbox are forgotten. In
+// up to five releases; one in bootleg it stores unsearched. Folders gone
+// from the inbox are forgotten. In
 // mode AlsoImport it then imports what is sure in auto. now is the time
 // to measure quiet against.
 func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
@@ -89,7 +90,8 @@ const (
 	AlsoImport
 )
 
-// Watch searches new albums in auto and preview until ctx ends: at
+// Watch searches new albums in auto and preview, and lists those in
+// bootleg, until ctx ends: at
 // start, settle after the last write, and every so often; in mode
 // AlsoImport it then imports what is sure in auto.
 func (s *Service) Watch(ctx context.Context, mode Mode) {
@@ -128,10 +130,11 @@ func pace(ctx context.Context, changes <-chan struct{}, wait, beat time.Duration
 	}
 }
 
-// writes signals each write below auto, preview and bootleg.
+// writes signals each write below auto and preview; bootleg is listed
+// on the beat only (owner, E-06).
 func (s *Service) writes(ctx context.Context) (<-chan struct{}, error) {
 	var roots []string
-	for _, lane := range listed {
+	for _, lane := range searched {
 		root, err := s.folders.Abs(model.Place{Root: model.RootInbox, Rel: lane})
 		if err != nil {
 			return nil, err
