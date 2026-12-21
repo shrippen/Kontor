@@ -542,3 +542,33 @@ func TestUpkeepEmpty(t *testing.T) {
 		t.Errorf("empty Cy not listed with 0 files:\n%s", body)
 	}
 }
+
+// An album's .txt lyrics show with how many become .lrc and how many are
+// spare.
+func TestUpkeepPlain(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	lib := folders[model.RootLibrary]
+	for i, title := range []string{"A", "B"} {
+		testkit.Audio(t, filepath.Join(lib, "Ann/Fog", fmt.Sprintf("01.0%d - %s.flac", i+1, title)), model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {title}, "TRACKNUMBER": {fmt.Sprint(i + 1)}})
+	}
+	for _, name := range []string{"01.01 - A.txt", "01.02 - B.txt", "01.02 - B.lrc"} {
+		if err := os.WriteFile(filepath.Join(lib, "Ann/Fog", name), []byte("la"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	if _, err := service.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, service)
+
+	_, body := get(t, server, "/wartung?art=plain", "de")
+	if !strings.Contains(body, "Liedtexte als .txt") || !strings.Contains(body, `data-label="Wird .lrc">1<`) || !strings.Contains(body, `data-label="Überflüssig">1<`) {
+		t.Errorf("Fog with 1 to convert and 1 spare not listed:\n%s", body)
+	}
+}
