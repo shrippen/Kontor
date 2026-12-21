@@ -23,6 +23,11 @@ const (
 	// shortestScanEvery keeps scans from running back to back: one over
 	// the network takes a minute even when nothing changed.
 	shortestScanEvery = 10 * time.Minute
+
+	// defaultSure is the match in percent from which an album in auto
+	// imports itself (E-05); below lowestSure a guess would import.
+	defaultSure = 95
+	lowestSure  = 80
 )
 
 // Settings is the content of kontor.yaml.
@@ -36,8 +41,11 @@ type Settings struct {
 	Listen   string `yaml:"listen"`
 	// ScanEvery is how often the server reads what changed in the library.
 	ScanEvery time.Duration `yaml:"scan_every"`
-	Paths     Paths         `yaml:"paths"`
-	Tags      Tags          `yaml:"tags"`
+	// Sure is the match in percent from which an album in auto imports
+	// itself.
+	Sure  int   `yaml:"sure"`
+	Paths Paths `yaml:"paths"`
+	Tags  Tags  `yaml:"tags"`
 }
 
 // Paths are the rules for folder and file names (package paths).
@@ -68,7 +76,7 @@ type Tags struct {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery}
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure}
 	path := filepath.Join(configDir, FileName)
 
 	file, err := os.Open(path)
@@ -102,6 +110,9 @@ func (s Settings) Folders() map[model.Root]string {
 func (s Settings) check() error {
 	if s.ScanEvery < shortestScanEvery {
 		return fmt.Errorf("scan_every: at least %v, got %v", shortestScanEvery, s.ScanEvery)
+	}
+	if s.Sure < lowestSure || s.Sure > 100 {
+		return fmt.Errorf("sure: from %d to 100, got %d", lowestSure, s.Sure)
 	}
 	folders := s.Folders()
 	for root, path := range folders {

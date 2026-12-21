@@ -12,7 +12,7 @@ import (
 type Result struct {
 	model.Found
 	Percent int               // the best release's match, cut to whole percent: 94.6 is 94
-	Sure    bool              // match.Sure: high enough to import without asking
+	Sure    bool              // match.Sure with the setting: high enough to import without asking
 	Import  model.ChangeState // its import, once one was carried out or began; "" before
 }
 
@@ -29,7 +29,7 @@ func (s *Service) Results() ([]Result, error) {
 		r := Result{Found: f}
 		if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 			r.Percent = match.Percent(f.Candidates[0].Match)
-			r.Sure = match.Sure(f.Candidates[0].Match)
+			r.Sure = match.Sure(f.Candidates[0].Match, s.rules.Sure)
 		}
 		if _, r.Import, err = s.changes.Tried(f.Folder); err != nil {
 			return nil, err

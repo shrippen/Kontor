@@ -56,6 +56,7 @@ type Service struct {
 type Rules struct {
 	Paths *paths.Rules
 	Tags  plan.TagRules
+	Sure  int // match in percent from which an album is sure (E-05)
 }
 
 // New returns the service.

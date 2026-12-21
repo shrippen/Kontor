@@ -110,7 +110,7 @@ func readRules(set settings.Settings) (inbox.Rules, error) {
 		return inbox.Rules{}, err
 	}
 	byTag, err := plan.NewTagRules(set.Tags)
-	return inbox.Rules{Paths: byPath, Tags: byTag}, err
+	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure}, err
 }
 
 func run(ctx context.Context, args []string, out io.Writer) error {
