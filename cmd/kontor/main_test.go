@@ -185,6 +185,50 @@ func TestSearch(t *testing.T) {
 	}
 }
 
+// Equal scores go by the number of tracks: wrtag's score does not count
+// a missing or an extra track, so a deluxe edition of 27 would tie with
+// the album of 12.
+func TestSearchCloserCount(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "new album", ".flac", 13)
+	config(t, folders, false)
+	data, err := os.ReadFile("../../internal/drivers/musicbrainz/testdata/search.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := os.ReadFile("../../internal/drivers/musicbrainz/testdata/release.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/release" {
+			w.Write(data) // 11 tracks first, then 13
+			return
+		}
+		w.Write(release) // the same for both: the same score
+	}))
+	defer srv.Close()
+
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	rules, err := readRules(a.set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, rules)
+
+	var out bytes.Buffer
+	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out.String(), "aaaaaaaa-0000-0000-0000-000000000002\t") {
+		t.Errorf("the release of 13 tracks not first for 13 files:\n%s", out.String())
+	}
+}
+
 // An empty answer says so, rather than printing nothing.
 func TestSearchNothing(t *testing.T) {
 	folders := testkit.Folders(t)

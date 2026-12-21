@@ -140,10 +140,13 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 		candidates[i].Match = wrkit.Similarity(have, release)
 	}
 
-	// Best match first, the unscored last.
+	// Best match first, the unscored last. The score counts no missing
+	// or extra track, so among equals the closer number of tracks wins:
+	// for 12 files the album of 12 before the deluxe edition of 27.
 	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
 		unscored := func(c model.Candidate) int { return min(len(c.Unscored), 1) }
-		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match))
+		off := func(c model.Candidate) int { return max(c.Tracks-len(have), len(have)-c.Tracks) }
+		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
 	})
 	return candidates, nil
 }
