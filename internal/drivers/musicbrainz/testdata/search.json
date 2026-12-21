@@ -6,5 +6,5 @@
   "media":[{"format":"CD","disc-count":0,"track-count":11}]},
  {"id":"aaaaaaaa-0000-0000-0000-000000000002","score":87,"title":"Fog & Sea","date":"2001","track-count":13,
   "artist-credit":[{"name":"Ann","artist":{"id":"bbbbbbbb-0000-0000-0000-000000000001","name":"Ann"}}],
-  "media":[{"format":"Digital Media","track-count":13}]}
+  "media":[{"format":"Digital Media","track-count":13},{"format":null,"track-count":0}]}
 ]}

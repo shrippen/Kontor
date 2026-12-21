@@ -148,7 +148,7 @@ func TestSearch(t *testing.T) {
 	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
 		t.Fatal(err)
 	}
-	if want := `release:"old album" AND artist:"Old Artist" AND tracks:2`; query != want {
+	if want := `release:"old album" AND artist:"Old Artist" tracks:2`; query != want {
 		t.Errorf("query %s, want %s", query, want)
 	}
 	for _, want := range []string{
@@ -161,6 +161,34 @@ func TestSearch(t *testing.T) {
 	}
 	if !maps.Equal(before, testkit.Tree(t, folders[model.RootInbox])) {
 		t.Error("the inbox changed")
+	}
+}
+
+// An empty answer says so, rather than printing nothing.
+func TestSearchNothing(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "new album", ".flac", 2)
+	config(t, folders, false)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{"releases":[]}`)) }))
+	defer srv.Close()
+
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	rules, err := readRules(a.set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, rules)
+
+	var out bytes.Buffer
+	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "no release found\n" {
+		t.Errorf("printed %q", out.String())
 	}
 }
 

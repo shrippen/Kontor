@@ -206,7 +206,7 @@ func TestSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := asked.Get("query"), `release:"Fog & Sea" AND artist:"Ann \"the\" Bo" AND tracks:11`; got != want {
+	if got, want := asked.Get("query"), `release:"Fog & Sea" AND artist:"Ann \"the\" Bo" tracks:11`; got != want {
 		t.Errorf("query %s, want %s", got, want)
 	}
 	if asked.Get("limit") != "5" || asked.Get("fmt") != "json" {
@@ -227,7 +227,7 @@ func TestSearch(t *testing.T) {
 // Without album or artist there is nothing to search.
 func TestSearchNeedsNames(t *testing.T) {
 	c := New("http://127.0.0.1:1/", "test")
-	if _, err := c.Search(context.Background(), model.Query{Album: "One"}); !errors.Is(err, ErrQuery) {
+	if _, err := c.Search(context.Background(), model.Query{Album: "One"}); !errors.Is(err, errQuery) {
 		t.Errorf("got %v", err)
 	}
 }

@@ -234,6 +234,10 @@ func (a *app) search(ctx context.Context, out io.Writer, folder string) error {
 	if err != nil {
 		return err
 	}
+	if len(found) == 0 {
+		fmt.Fprintln(out, "no release found")
+		return nil
+	}
 	for _, c := range found {
 		fmt.Fprintf(out, "%s\t%d\t%s – %s\t%s\n", c.ReleaseID, c.Score, c.Artist, c.Title, details(c))
 	}

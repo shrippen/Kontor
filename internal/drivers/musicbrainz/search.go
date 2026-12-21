@@ -15,20 +15,22 @@ import (
 // searchLimit is how many releases a search returns (E-07).
 const searchLimit = 5
 
-// ErrQuery means a search without album or artist.
-var ErrQuery = errors.New("a search needs album and artist")
+// errQuery means a search without album or artist.
+var errQuery = errors.New("a search needs album and artist")
 
 // Search finds releases by album, artist and, if known, number of tracks,
 // in MusicBrainz' order, best first.
 func (c *Client) Search(ctx context.Context, q model.Query) ([]model.Candidate, error) {
 	if strings.TrimSpace(q.Album) == "" || strings.TrimSpace(q.Artist) == "" {
-		return nil, ErrQuery
+		return nil, errQuery
 	}
 
-	// Lucene: each name as a phrase, e.g. release:"Fog & Sea".
+	// Lucene: each name as a phrase, e.g. release:"Fog & Sea". The number
+	// of tracks only ranks: a folder with a track missing or a bonus
+	// track still finds its release.
 	query := "release:" + phrase(q.Album) + " AND artist:" + phrase(q.Artist)
 	if q.Tracks > 0 {
-		query += " AND tracks:" + strconv.Itoa(q.Tracks)
+		query += " tracks:" + strconv.Itoa(q.Tracks)
 	}
 	values := url.Values{"query": {query}, "limit": {strconv.Itoa(searchLimit)}, "fmt": {"json"}}
 	data, err := c.get(ctx, c.base+"/release?"+values.Encode())
@@ -87,7 +89,9 @@ func candidates(data []byte) ([]model.Candidate, error) {
 		}
 		var formats []string
 		for _, m := range r.Media {
-			formats = append(formats, m.Format)
+			if m.Format != "" {
+				formats = append(formats, m.Format)
+			}
 		}
 		c.Format = strings.Join(formats, " + ")
 		out = append(out, c)
