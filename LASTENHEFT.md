@@ -39,7 +39,7 @@
 | E-11 | Mehrere Ordner zugleich importieren, verschieben, löschen | M | 2 |
 | E-12 | Ordner mit mehreren Alben oder Einzeltiteln erkennen und teilen | S | 2 |
 | E-13 | Beschädigte Dateien vor dem Import melden | S | 2 |
-| E-14 | `.lrc`, `.elrc`, `.cue`, `.log` und Cover mitnehmen; unbekannte Dateien nie löschen | M | 2 |
+| E-14 | `.lrc`, `.elrc`, `.cue`, `.log` und Cover mitnehmen; unbekannte Dateien nie löschen (`.txt`-Liedtexte: Y-06) | M | 2 |
 | E-15 | Dateien im Browser hochladen | S | 2 |
 | E-16 | Fingerabdruck (AcoustID), wenn Tags fehlen; auch als Hinweis für die Zuordnung (E-08) und für Alben aus `prepare` (Eigentümer 21.12.2026: übernehmen) | S | 3 |
 | E-17 | Beim Import ergänzen, wie bisher in beets: Genres von Last.fm (bis 5), Lyrics, Lautheit (ffmpeg), Tonart (keyfinder); Lyrics nur als `.lrc` (Y-03) | S | 2 |
@@ -73,13 +73,15 @@
 | T-03 | Einzelne Felder vor dem Abgleich schützen | M | 4 |
 | T-04 | Schreibweisen von Künstlern und Genres zusammenführen | S | 4 |
 | C-01 | Cover suchen, vergleichen, ersetzen; als Datei und eingebettet | M | 4 |
-| C-02 | Künstlerbilder verwalten (`artist.jpg`) | S | 4 |
+| C-02 | Künstlerbilder verwalten: `artist.jpg` im Künstlerordner, wo es einen gibt; sonst (Soundtracks, Zusammenarbeiten) im Bilderordner für Navidromes `ArtistImageFolder` als `<MusicBrainz-ID>.jpg` (Eigentümer 21.12.2026: beides) | S | 4 |
 | C-03 | Hat das Cover Art Archive kein Bild, das Cover über die ISRC eines Titels bei Deezer suchen (Eigentümer 21.12.2026, Idee aus music-magic) | S | 4 |
+| C-04 | Disc-Bilder (`disc1.jpg` im Ordner der CD) für mehrteilige Alben, aus dem Cover Art Archive (Bildtyp „Medium“) | S | 4 |
 | Y-01 | Lyrics suchen; unsichere Treffer erst nach deinem Ja. Quellen (Eigentümer 21.12.2026): LRCLIB, Genius, Musixmatch aus wrtag; lrc.red, lrcmux, Unison als neue Quellen im wrtag-Fork; KuGou, NetEase, QQ, Genie, stixoi, lyrics.ovh als Plugins. Kontor wählt: synchron vor Klartext, Länge ±3 s, passendes Album. Beim Import (E-17, mit der Auswahl ab Phase 4; davor nur LRCLIB) und als Wartungsvorschlag | M | 4 |
 | Y-02 | Text und Zeiten ändern, alle Zeiten verschieben | M | 4 |
 | Y-03 | Speichern als `.lrc` neben der Datei (Eigentümer 21.12.2026; nicht im Tag) | M | 4 |
 | Y-04 | Als instrumental markieren, dann keine Suche mehr | M | 4 |
 | Y-05 | Wortgenaue Lyrics (`.elrc`) erhalten | S | 4 |
+| Y-06 | Klartext-Lyrics (`.txt`, von Navidrome als Liedtext gelesen): ohne `.lrc` daneben in eine `.lrc` ohne Zeiten umwandeln; neben einer `.lrc` oder ohne Musik zum Löschen vorschlagen (Eigentümer 21.12.2026); löschen nur in den Papierkorb (A-02) und nie vor der Umwandlung. Erst als Wartungsvorschlag, schreiben mit Phase 2 | M | 1/2 |
 | S-01 | Pfadregeln in der Schreibweise von beets, mit Bedingungen je Feld (gebaut); in der Oberfläche änderbar | M | 0/4 |
 | S-05 | Tag-Regeln: nur füllen, nie anfassen, immer leeren (gebaut); in der Oberfläche änderbar | M | 0/4 |
 | S-06 | `%aunique` unterscheidet gleichnamige Alben (gebaut für die Wartung, wie beets; der Eingang noch nicht. Abweichungen: `albumtype` ist bei Kontor der erste Release-Typ, bei beets oft der zusammengefasste; `releasegroupdisambig` liest Kontor aus keinem Tag, es bleibt leer; trennt kein Feld, nimmt Kontor den Anfang der Release-ID, beets die Zeilennummer seiner Datenbank) | M | 2 |
@@ -128,6 +130,7 @@
 | A-12 | Andere Dienste: Anfragegrenzen einhalten, bei Ausfall mit wachsendem Abstand wiederholen (gebaut für MusicBrainz: eine Anfrage je Sekunde; bei 429, 5xx und Netzfehlern (keine Verbindung, DNS, Zeitüberschreitung, abgebrochene Antwort) bis zu fünf Versuche mit wachsendem Abstand, mindestens so lang wie `Retry-After`, höchstens eine Minute; eine falsche Adresse oder ein ungültiges Zertifikat nur einmal) | M | 1 |
 | A-13 | Dokumentierte HTTP-API | S | 5 |
 | A-14 | Antworten anderer Dienste merken, auch „nichts gefunden“, mit einstellbarer Frist; vor Ablauf nicht neu fragen (Eigentümer 21.12.2026, Idee aus music-magic) | M | 2 |
+| A-15 | Alles bereitstellen, was Navidrome als lose Datei liest (Stand Navidrome 20.12.2026, Standardwerte): Album-Cover `cover.*`, `folder.*`, `front.*`; Disc-Bild `disc*.*`, `cd*.*`; Künstlerbild `artist.*` im Künstlerordner und bis drei Ebenen darüber, `artist.*` im Albumordner, oder im `ArtistImageFolder` nach MusicBrainz-ID oder Name; Liedtexte neben der Datei `.ttml`, `.yaml`/`.yml`, `.elrc`, `.lrc`, `.srt`, `.txt`. Biografien holt Navidrome selbst aus dem Netz (Eigentümer 21.12.2026) | M | 4 |
 
 ## Nicht dabei
 
