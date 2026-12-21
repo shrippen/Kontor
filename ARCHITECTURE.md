@@ -138,6 +138,7 @@ edit, cover, lyrics, moving folders, undo):
   numbers and titles must not speak against it), the findings in
   `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags, picture
   and side file.
+- Until `match` exists, `services/inbox` decides "sure" itself (`results.go`, E-05's default of 95 %).
 - `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
   maintenance page); `services/inbox` computes a new album's path without it, and
   `services/change` refuses a second album for a folder.

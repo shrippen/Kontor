@@ -71,6 +71,18 @@ signin.none: Es ist noch kein Passwort gesetzt. Setze es auf dem Server mit „k
 signin.out: Abmelden
 signin.throttled: Zu viele falsche Passwörter in der letzten Viertelstunde. Versuch es später wieder.
 nav.upkeep: Wartung
+nav.inbox: Eingang
+inbox.sum: "Für %s Ordner in auto und preview liegt ein Suchergebnis vor."
+inbox.none: Für auto und preview liegt noch kein Suchergebnis vor.
+inbox.readonly: Die Suche läuft im Hintergrund, 65 s nach dem letzten Schreiben in einen Ordner; ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gefunden hat; ein Ordner ohne Ergebnis fehlt hier. Übernehmen kommt mit dem Import.
+inbox.folder: Ordner
+inbox.best: Bester Fund
+inbox.match: Übereinstimmung
+inbox.others: Weitere
+inbox.sure: sicher
+inbox.choose: wählen
+inbox.problem: Problem
+inbox.nothing: Nichts gefunden
 upkeep.sum: "%s Vorschläge für %s Alben."
 upkeep.none: Nichts zu tun.
 upkeep.readonly: "Kontor zeigt die Vorschläge nur. Ändern wird es erst mit Vorschau, Schritt für Schritt bestätigt."

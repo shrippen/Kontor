@@ -71,6 +71,18 @@ signin.none: No password is set yet. Set one on the server with "kontor password
 signin.out: Sign out
 signin.throttled: Too many wrong passwords in the last quarter of an hour. Try again later.
 nav.upkeep: Upkeep
+nav.inbox: Inbox
+inbox.sum: "A search result is there for %s folders in auto and preview."
+inbox.none: No search result for auto and preview yet.
+inbox.readonly: The search runs in the background, 65 s after the last write to a folder; if MusicBrainz cannot be reached, it tries again later. This page only shows what it found; a folder without a result is missing here. Taking an album in comes with the import.
+inbox.folder: Folder
+inbox.best: Best match
+inbox.match: Match
+inbox.others: Others
+inbox.sure: sure
+inbox.choose: choose
+inbox.problem: Problem
+inbox.nothing: Nothing found
 upkeep.sum: "%s proposals for %s albums."
 upkeep.none: Nothing to do.
 upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."

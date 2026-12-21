@@ -241,7 +241,7 @@ func (a *app) search(ctx context.Context, out io.Writer, folder string) error {
 		return nil
 	}
 	for _, c := range found {
-		match := fmt.Sprintf("%.0f %%", c.Match)
+		match := fmt.Sprintf("%d %%", inbox.Percent(c.Match))
 		if c.Unscored != "" {
 			match = "–"
 		}
