@@ -63,8 +63,8 @@ func New(base, version string) *Client {
 	}
 }
 
-// Release fetches one release as a proposal for tags. id may also be the
-// release's address on musicbrainz.org.
+// Release fetches one release as a proposal for tags. id may also be a
+// release's address (".../release/<id>[/...]"); its host is not used.
 func (c *Client) Release(ctx context.Context, id string) (model.Release, error) {
 	id = releaseID(id)
 	if !idFormat.MatchString(id) {
@@ -80,9 +80,8 @@ func (c *Client) Release(ctx context.Context, id string) (model.Release, error) 
 }
 
 // releaseID takes the ID out of an address such as
-// https://musicbrainz.org/release/<id>/cover-art or ...?tab=details;
-// anything else
-// is taken as an ID.
+// https://musicbrainz.org/release/<id>/cover-art or ...?tab=details.
+// Anything else is taken as an ID.
 func releaseID(text string) string {
 	text = strings.ToLower(strings.TrimSpace(text))
 	address, err := url.Parse(text)
