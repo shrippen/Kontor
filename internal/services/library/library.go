@@ -82,7 +82,7 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 	if err := s.identify(); err != nil {
 		return Result{}, err
 	}
-	now, err := scan.List(ctx, s.folders, model.RootLibrary)
+	now, bare, err := scan.List(ctx, s.folders, model.RootLibrary)
 	if err != nil {
 		return Result{}, err
 	}
@@ -121,7 +121,10 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 	if err := s.albums.Drop(gone); err != nil {
 		return result, err
 	}
-	return result, s.want()
+	if err := s.want(); err != nil {
+		return result, err
+	}
+	return result, s.albums.SetLeftovers(checks.Leftovers(slices.Collect(maps.Keys(now)), bare))
 }
 
 // again names the albums to read whether they changed or not: what could
@@ -218,7 +221,7 @@ func (s *Service) firstTracks() ([]first, *paths.Catalogue, error) {
 }
 
 // Hints proposes the maintenance each album needs (L-09), from the
-// catalogue only.
+// catalogue, and the folders without music the last scan found.
 func (s *Service) Hints() ([]model.Hint, error) {
 	cards, err := s.albums.Cards()
 	if err != nil {
@@ -248,7 +251,17 @@ func (s *Service) Hints() ([]model.Hint, error) {
 		return nil, err
 	}
 	out = append(out, checks.Twins(cards, contents)...)
-	return append(out, checks.Clashes(cards, contents)...), nil
+	out = append(out, checks.Clashes(cards, contents)...)
+
+	rest, err := s.albums.Leftovers()
+	if err != nil {
+		return nil, err
+	}
+	folders := make([]string, 0, len(cards))
+	for _, c := range cards {
+		folders = append(folders, c.Folder)
+	}
+	return append(out, checks.Bare(rest, folders)...), nil
 }
 
 // readAll opens the files of many albums at once and stores them in

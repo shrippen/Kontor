@@ -384,6 +384,50 @@ func with(tags model.Tags, name, value string) model.Tags {
 	return out
 }
 
+// What is left of a moved album (lyrics, a cover) shows as a folder
+// without music; folders in or above an album do not.
+func TestUpkeepBare(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	lib := folders[model.RootLibrary]
+	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.flac"), model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}})
+	// Music Kontor cannot read is no leftover: Ann/SACD and Bob are not
+	// listed, Bob not even for his lyrics; nor Zed, whose hidden folder
+	// may hold music.
+	for _, name := range []string{"Ann/Old/01.lrc", "Ann/Old/cover.jpg", "Ann/Old/Scans/back.jpg", "Ann/Fog/Scans/front.jpg", "Ann/artist.jpg",
+		"Ann/SACD/01.dsf", "Bob/Live/01.mka", "Bob/Lyrics/01.lrc", "Zed/cover.jpg", "Zed/.Hidden/01.flac"} {
+		path := filepath.Join(lib, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	if _, err := service.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	// What a scan found is in the catalogue: a restart shows it at once.
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)))
+
+	_, body := get(t, server, "/wartung", "de")
+	if !strings.Contains(body, "Ordner ohne Musik") || !strings.Contains(body, "für 1 Alben") {
+		t.Errorf("no folder without music, or it counts as an album:\n%s", body)
+	}
+	_, body = get(t, server, "/wartung?art=bare", "de")
+	if !strings.Contains(body, "<span>Old</span>") || !strings.Contains(body, `data-label="Dateien">3<`) {
+		t.Errorf("Ann/Old with 3 files not listed:\n%s", body)
+	}
+	if strings.Contains(body, "Scans") || strings.Contains(body, "<span>Fog</span>") || strings.Contains(body, "SACD") || strings.Contains(body, "<span>Bob</span>") || strings.Contains(body, "<span>Zed</span>") {
+		t.Error("a folder in or above an album listed")
+	}
+}
+
 // A soundtrack beside its artist is listed apart from a folder that fits
 // no rule, with the rule it escaped.
 func TestUpkeepRule(t *testing.T) {

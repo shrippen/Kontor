@@ -41,7 +41,9 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	albums := map[string]bool{}
 	for _, h := range hints {
 		byKind[h.Kind] = append(byKind[h.Kind], h)
-		albums[h.Card.Folder] = true
+		if h.Kind != model.HintBare { // a folder without music is no album
+			albums[h.Card.Folder] = true
+		}
 	}
 	data := upkeepData{Albums: len(albums), Hints: len(hints)}
 	for _, kind := range model.HintKinds {
