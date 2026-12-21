@@ -517,3 +517,28 @@ func TestUpkeepLyrics(t *testing.T) {
 		}
 	}
 }
+
+// A folder with nothing in it shows as a folder without music too.
+func TestUpkeepEmpty(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	lib := folders[model.RootLibrary]
+	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.flac"), model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}})
+	if err := os.MkdirAll(filepath.Join(lib, "Cy/Gone/CD1"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	if _, err := service.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, service)
+
+	_, body := get(t, server, "/wartung?art=bare", "de")
+	if !strings.Contains(body, "<span>Cy</span>") || !strings.Contains(body, `data-label="Dateien">0<`) {
+		t.Errorf("empty Cy not listed with 0 files:\n%s", body)
+	}
+}

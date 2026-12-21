@@ -152,8 +152,8 @@ func Here(folders files.Folders, place model.Place) (model.Folder, error) {
 
 // List names the files of every folder below a root that holds audio
 // files, without opening them. Hidden folders are left out. bare names the
-// files of the folders that hold files but no audio, and each hidden folder
-// without files (nil): what it holds is not known.
+// files of the folders that hold files but no audio, each empty folder with
+// an empty list, and each hidden folder as nil: what it holds is not known.
 func List(ctx context.Context, folders files.Folders, root model.Root) (albums, bare map[string][]model.File, err error) {
 	base, err := folders.Abs(model.Place{Root: root, Rel: "."})
 	if err != nil {
@@ -162,16 +162,13 @@ func List(ctx context.Context, folders files.Folders, root model.Root) (albums, 
 
 	out := map[string][]model.File{}
 	var hidden []string
+	dirs, parents := []string{}, map[string]bool{}
 	err = filepath.WalkDir(base, func(abs string, entry fs.DirEntry, err error) error {
 		if err := errors.Join(err, ctx.Err()); err != nil {
 			return err
 		}
 		if entry.IsDir() {
-			if abs != base && strings.HasPrefix(entry.Name(), ".") {
-				hidden = append(hidden, abs)
-				return filepath.SkipDir
-			}
-			return nil
+			return listDir(base, abs, entry, &dirs, parents, &hidden)
 		}
 		if isTemp(entry) {
 			return nil
@@ -190,6 +187,12 @@ func List(ctx context.Context, folders files.Folders, root model.Root) (albums, 
 	}
 
 	bare = map[string][]model.File{}
+	// A folder with nothing in it: an empty list, not nil (unknown content).
+	for _, folder := range dirs {
+		if !parents[folder] && out[folder] == nil {
+			bare[folder] = []model.File{}
+		}
+	}
 	for folder, list := range out {
 		if !hasAudio(list) {
 			bare[folder] = list
@@ -204,6 +207,25 @@ func List(ctx context.Context, folders files.Folders, root model.Root) (albums, 
 		bare[rel] = nil
 	}
 	return out, bare, nil
+}
+
+// listDir notes a folder for List: hidden ones are skipped and kept apart,
+// the others are remembered with their parent, to find the empty ones.
+func listDir(base, abs string, entry fs.DirEntry, dirs *[]string, parents map[string]bool, hidden *[]string) error {
+	if abs == base {
+		return nil
+	}
+	if strings.HasPrefix(entry.Name(), ".") {
+		*hidden = append(*hidden, abs)
+		return filepath.SkipDir
+	}
+	rel, err := filepath.Rel(base, abs)
+	if err != nil {
+		return err
+	}
+	*dirs = append(*dirs, rel)
+	parents[filepath.Dir(rel)] = true
+	return nil
 }
 
 // Read opens the audio files among the names List found. A file that cannot
