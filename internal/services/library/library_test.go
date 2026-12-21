@@ -22,8 +22,10 @@ import (
 	"kontor/internal/db"
 	"kontor/internal/files"
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
 
@@ -42,7 +44,11 @@ func newWorld(t *testing.T) world {
 	}
 	t.Cleanup(func() { d.Close() })
 	folders, albums := testkit.Folders(t), repos.NewAlbums(d)
-	return world{folders: folders, db: d, albums: albums, library: library.New(albums, repos.NewMark(d), folders)}
+	rules, err := paths.New(settings.Paths{Rules: []settings.PathRule{{Path: "$albumartist/[$year] $album/$title"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return world{folders: folders, db: d, albums: albums, library: library.New(albums, repos.NewMark(d), folders, rules)}
 }
 
 func (w world) path(rel string) string { return filepath.Join(w.folders[model.RootLibrary], rel) }
@@ -416,6 +422,90 @@ func TestScanAfterShelfMigration(t *testing.T) {
 	}
 }
 
+// After a scan the page proposes what the albums need: here a folder the
+// rules spell with other capitals, and one the rules want elsewhere.
+func TestHints(t *testing.T) {
+	w := newWorld(t)
+	tags := func(artist, album string) model.Tags {
+		return model.Tags{"ALBUMARTIST": {artist}, "ALBUM": {album}, "DATE": {"2001"}, "TITLE": {"Song"},
+			"MUSICBRAINZ_ALBUMID": {"x"}}
+	}
+	w.audio(t, "Ann/[2001] One/1.flac", tags("Ann", "One"))
+	w.audio(t, "ann/[2001] Two/1.flac", tags("Ann", "Two"))
+	w.audio(t, "Ann/Three/1.flac", tags("Ann", "Three"))
+	w.scan(t, library.Result{Albums: 3, Read: 3})
+
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, h := range hints {
+		if h.Kind == model.HintCase || h.Kind == model.HintFolder {
+			got[h.Card.Folder] = string(h.Kind) + " " + h.Want
+		}
+	}
+	want := map[string]string{"ann/[2001] Two": "case Ann/[2001] Two", "Ann/Three": "folder Ann/[2001] Three"}
+	if !maps.Equal(got, want) {
+		t.Errorf("folder hints %v, want %v", got, want)
+	}
+}
+
+// Two editions beets keeps apart (%aunique) want the same folder by the
+// rules here: neither is proposed to move onto the other. An album whose
+// tags make no path is named as such.
+func TestHintsClashAndNoPath(t *testing.T) {
+	w := newWorld(t)
+	tags := model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"One"}, "DATE": {"2001"}, "TITLE": {"Song"}, "MUSICBRAINZ_ALBUMID": {"x"}}
+	w.audio(t, "Ann/[2001] One/1.flac", tags)
+	w.audio(t, "Ann/[2001] One [2]/1.flac", tags)
+	w.audio(t, "Bo/Two/1.flac", model.Tags{"ARTIST": {"Bo"}, "ALBUM": {"Two"}, "DATE": {"2001"}, "MUSICBRAINZ_ALBUMID": {"y"}})
+	w.scan(t, library.Result{Albums: 3, Read: 3})
+
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.HintKind{}
+	for _, h := range hints {
+		if h.Kind == model.HintCase || h.Kind == model.HintFolder || h.Kind == model.HintNoPath {
+			got[h.Card.Folder] = h.Kind
+		}
+	}
+	if want := map[string]model.HintKind{"Bo/Two": model.HintNoPath}; !maps.Equal(got, want) {
+		t.Errorf("hints %v, want %v", got, want)
+	}
+}
+
+// Tags that make a nameless folder ("..") are no reason to fail the scan,
+// and a folder whose album cannot be read is still taken.
+func TestHintsNamelessAndUnreadable(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "Odd/1.flac", model.Tags{"ALBUMARTIST": {".."}, "ALBUM": {"One"}, "DATE": {"2001"}, "TITLE": {"Song"}})
+	w.audio(t, "Ann/One/1.flac", model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"One"}, "DATE": {"2001"}, "TITLE": {"Song"}})
+	if err := os.MkdirAll(w.path("Ann/[2001] One"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(w.path("Ann/[2001] One/1.flac"), []byte("not flac"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 3, Read: 3})
+
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.HintKind{}
+	for _, h := range hints {
+		if h.Kind == model.HintCase || h.Kind == model.HintFolder || h.Kind == model.HintNoPath {
+			got[h.Card.Folder] = h.Kind
+		}
+	}
+	if want := map[string]model.HintKind{"Odd": model.HintNoPath}; !maps.Equal(got, want) {
+		t.Errorf("hints %v, want %v", got, want)
+	}
+}
+
 // Pages read how far a scan is while it runs, and how the last one ended.
 func TestProgress(t *testing.T) {
 	w := newWorld(t)
@@ -460,5 +550,27 @@ func TestProgressAfterFailure(t *testing.T) {
 	}
 	if p := w.library.Progress(); p.Running || p.Err != library.ErrEmpty.Error() {
 		t.Errorf("after a failed scan: %+v", p)
+	}
+}
+
+// Midway through a scan the album may already lie where the old proposal
+// wanted it: the page proposes no move onto a folder in the catalogue.
+func TestHintsMidScan(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "Ann/Three/1.flac", model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"Three"}, "DATE": {"2001"}, "TITLE": {"Song"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+
+	// What a scan stores first when the owner moved the folder outside.
+	if err := w.albums.Put([]model.Entry{{Album: model.Album{Folder: "Ann/[2001] Three"}}}); err != nil {
+		t.Fatal(err)
+	}
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range hints {
+		if h.Kind == model.HintFolder || h.Kind == model.HintCase {
+			t.Errorf("%s: move to %s, where an album is", h.Card.Folder, h.Want)
+		}
 	}
 }

@@ -1,0 +1,55 @@
+package checks
+
+import (
+	"strings"
+
+	"golang.org/x/text/unicode/norm"
+
+	"kontor/internal/model"
+)
+
+// earliestYear is the first year a release date may plausibly have; an
+// earlier one is usually a typing error such as 0001.
+const earliestYear = 1900
+
+// Hints proposes the maintenance an album needs, in the order of
+// model.HintKinds; want is where the path rules want it.
+func Hints(c model.Card, want model.Wanted) []model.Hint {
+	var out []model.Hint
+	add := func(kind model.HintKind) { out = append(out, model.Hint{Kind: kind, Card: c}) }
+
+	// Folders: a difference only in capitals is its own kind, as it is
+	// often a spelling the owner chose and is renamed differently. Names
+	// equal but for their Unicode form ("ö" as one or two code points)
+	// look the same and are left alone.
+	folder, path := norm.NFC.String(c.Folder), norm.NFC.String(want.Path)
+	switch {
+	case want.NoPath:
+		add(model.HintNoPath)
+	case path == "" || path == folder:
+	case strings.EqualFold(path, folder):
+		out = append(out, model.Hint{Kind: model.HintCase, Card: c, Want: want.Path})
+	default:
+		out = append(out, model.Hint{Kind: model.HintFolder, Card: c, Want: want.Path})
+	}
+
+	if c.Tracks < c.Expected {
+		add(model.HintTracks)
+	}
+	if c.Problems > 0 {
+		add(model.HintUnreadable)
+	}
+	if c.Cover == model.CoverNone {
+		add(model.HintCover)
+	}
+	if c.Year < earliestYear {
+		add(model.HintYear)
+	}
+	if c.Codec == codecMixed {
+		add(model.HintMixed)
+	}
+	if c.ReleaseID == "" {
+		add(model.HintNoID)
+	}
+	return out
+}

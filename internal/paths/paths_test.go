@@ -171,7 +171,7 @@ func TestNoNamelessFolder(t *testing.T) {
 		{"ALBUMARTIST": {"a"}, "ALBUM": {".."}, "LABEL": {"l"}, "TITLE": {"t"}},
 		{"ALBUMARTIST": {"a"}, "ALBUM": {"b"}, "TITLE": {"t"}},
 	} {
-		if got, err := rules.Track(tags, ".flac"); !errors.Is(err, ErrRule) {
+		if got, err := rules.Track(tags, ".flac"); !errors.Is(err, ErrTags) {
 			t.Errorf("got %q %v", got, err)
 		}
 	}

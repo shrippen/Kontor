@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"path"
 	"runtime"
 	"slices"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 	"kontor/internal/files"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/repos"
 )
 
@@ -39,12 +41,13 @@ type Service struct {
 	albums   *repos.Albums
 	marks    *repos.Mark
 	folders  files.Folders
+	rules    *paths.Rules
 	progress progress
 }
 
-// New returns the service.
-func New(albums *repos.Albums, marks *repos.Mark, folders files.Folders) *Service {
-	return &Service{albums: albums, marks: marks, folders: folders}
+// New returns the service; rules say where an album belongs.
+func New(albums *repos.Albums, marks *repos.Mark, folders files.Folders, rules *paths.Rules) *Service {
+	return &Service{albums: albums, marks: marks, folders: folders, rules: rules}
 }
 
 // Result counts what a scan did.
@@ -92,18 +95,9 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 		return Result{}, ErrEmpty
 	}
 
-	// What could not be read may have been the network: look again.
-	broken, err := s.albums.Broken()
+	again, err := s.again()
 	if err != nil {
 		return Result{}, err
-	}
-	uncovered, err := s.albums.Uncovered()
-	if err != nil {
-		return Result{}, err
-	}
-	again := map[string]bool{}
-	for _, folder := range append(broken, uncovered...) {
-		again[folder] = true
 	}
 
 	var changed, gone []string
@@ -124,7 +118,103 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 	if err := s.readAll(ctx, changed, now); err != nil {
 		return result, err
 	}
-	return result, s.albums.Drop(gone)
+	if err := s.albums.Drop(gone); err != nil {
+		return result, err
+	}
+	return result, s.want()
+}
+
+// again names the albums to read whether they changed or not: what could
+// not be read may have been the network.
+func (s *Service) again() (map[string]bool, error) {
+	broken, err := s.albums.Broken()
+	if err != nil {
+		return nil, err
+	}
+	uncovered, err := s.albums.Uncovered()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, folder := range append(broken, uncovered...) {
+		out[folder] = true
+	}
+	return out, nil
+}
+
+// want works out, for every album, the folder the path rules want, and
+// keeps those that differ for the maintenance page. All albums each time,
+// as the rules may have changed since the last scan.
+func (s *Service) want() error {
+	folders, err := s.albums.Folders()
+	if err != nil {
+		return err
+	}
+	taken := map[string]bool{} // folders albums are in, read or not
+	for _, folder := range folders {
+		taken[folder] = true
+	}
+
+	wanted := map[string]model.Wanted{}
+	wishes := map[string]int{} // how many albums want a folder
+	err = s.albums.FirstTracks(func(folder, name string, tags model.Tags) error {
+		track, err := s.rules.Track(tags, path.Ext(name))
+		if errors.Is(err, paths.ErrTags) {
+			wanted[folder] = model.Wanted{NoPath: true}
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		dir := path.Dir(track)
+		wishes[dir]++
+		if dir != folder {
+			wanted[folder] = model.Wanted{Path: dir}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	// A folder another album is in, or several want, is no proposal: two
+	// editions beets kept apart with %aunique want the same name until
+	// Kontor tells them apart (S-06).
+	for folder, w := range wanted {
+		if w.Path != "" && (taken[w.Path] || wishes[w.Path] > 1) {
+			delete(wanted, folder)
+		}
+	}
+	return s.albums.SetWanted(wanted)
+}
+
+// Hints proposes the maintenance each album needs (L-09), from the
+// catalogue only.
+func (s *Service) Hints() ([]model.Hint, error) {
+	cards, err := s.albums.Cards()
+	if err != nil {
+		return nil, err
+	}
+	wanted, err := s.albums.Wanted()
+	if err != nil {
+		return nil, err
+	}
+
+	// A scan midway may have stored an album where an older proposal
+	// wanted another: no move onto a folder in the catalogue.
+	taken := make(map[string]bool, len(cards))
+	for _, c := range cards {
+		taken[c.Folder] = true
+	}
+	var out []model.Hint
+	for _, c := range cards {
+		want := wanted[c.Folder]
+		if taken[want.Path] {
+			want = model.Wanted{}
+		}
+		out = append(out, checks.Hints(c, want)...)
+	}
+	return out, nil
 }
 
 // readAll opens the files of many albums at once and stores them in

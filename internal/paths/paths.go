@@ -15,8 +15,8 @@ import (
 )
 
 var (
-	// ErrTags means a tag the path needs is missing.
-	ErrTags = errors.New("tags missing for the path")
+	// ErrTags means the tags give no path: one is missing or gives no name.
+	ErrTags = errors.New("tags give no path")
 	// ErrRule means the rules in the settings make no sense.
 	ErrRule = errors.New("path rule")
 )
@@ -156,7 +156,7 @@ func (r *Rules) build(rule rule, have values, ext string) (string, error) {
 
 		name := r.clean(part.text(have), extension)
 		if name == extension || name == "." || name == ".." {
-			return "", fmt.Errorf("%w: gives a folder or file without a name", ErrRule)
+			return "", fmt.Errorf("%w: a folder or file without a name", ErrTags)
 		}
 		names[i] = name
 	}

@@ -116,6 +116,7 @@ edit, cover, lyrics, moving folders, undo):
 | A new kind of change to music files | A "state wanted" builder in `plan/` with a test, started through `services/change`. A sixth step needs the owner's yes |
 | A new step while taking in an album (genres, key, loudness) | A driver that delivers the values, a field in the "state wanted", the call in `services/inbox` |
 | A new health check | A function in `checks/`, its texts in both catalogs, a test; data that needs disk or network is gathered by `services/health` |
+| A new maintenance proposal | A kind in `model` (`HintKinds`), a case in `checks/hints.go` with a test, its texts in both catalogs; data it needs from the files is stored by the scan in `services/library` |
 | A new outside service or local program | A package in `drivers/` that returns Kontor's types; a secret through `crypto` |
 | A new folder rule | `kontor.yaml`, no code |
 | A new field or function for rules | `paths/` with a test, and the list in `kontor.example.yaml` |

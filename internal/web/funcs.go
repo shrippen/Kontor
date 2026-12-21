@@ -24,6 +24,7 @@ var funcs = template.FuncMap{
 	"facetName": facetName,
 	"rest":      func(items []string) []string { return items[1:] },
 	"decade":    decade,
+	"parts":     func(path string) []string { return strings.Split(path, "/") },
 	"percent":   percent,
 }
 
