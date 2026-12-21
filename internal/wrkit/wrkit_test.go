@@ -2,6 +2,7 @@ package wrkit
 
 import (
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -20,5 +21,14 @@ func TestParseReleaseSkipsVideo(t *testing.T) {
 		if title := Get(track.Tags, "TITLE"); title == "The Video" || title == "[data track]" {
 			t.Errorf("track %q proposed", title)
 		}
+	}
+
+	// The total counts what is left, else the album looks incomplete.
+	var got []string
+	for _, track := range release.Tracks[:2] {
+		got = append(got, Get(track.Tags, "TRACKNUMBER")+"/"+Get(track.Tags, "TRACKTOTAL"))
+	}
+	if want := []string{"1/2", "2/2"}; !slices.Equal(got, want) {
+		t.Errorf("tracks %v, want %v", got, want)
 	}
 }
