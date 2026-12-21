@@ -4,9 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"golang.org/x/text/unicode/norm"
-
 	"kontor/internal/model"
+	"kontor/internal/wrkit"
 )
 
 // plainExt is the lyrics format Navidrome reads as plain text.
@@ -60,9 +59,8 @@ func plain(files []model.File) model.Plain {
 	return p
 }
 
-// key is a file's name without extension as Navidrome compares it, case
-// and Unicode form aside: "01 - Café.flac" finds "01 - CAFÉ.lrc".
-func key(name string) string { return strings.ToLower(norm.NFC.String(stem(name))) }
+// key is a file's name without extension as Navidrome compares it.
+func key(name string) string { return wrkit.NameKey(name) }
 
 // PlainHints proposes, for each album still in the catalogue, what to do
 // with its plain lyrics.

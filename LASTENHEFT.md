@@ -39,7 +39,7 @@
 | E-11 | Mehrere Ordner zugleich importieren, verschieben, löschen | M | 2 |
 | E-12 | Ordner mit mehreren Alben oder Einzeltiteln erkennen und teilen | S | 2 |
 | E-13 | Beschädigte Dateien vor dem Import melden | S | 2 |
-| E-14 | `.lrc`, `.elrc`, `.cue`, `.log` und Cover mitnehmen; unbekannte Dateien nie löschen (`.txt`-Liedtexte: Y-06) | M | 2 |
+| E-14 | `.lrc`, `.elrc`, `.cue`, `.log` und Cover mitnehmen; unbekannte Dateien nie löschen (`.txt`-Liedtexte: Y-06) (gebaut: jede Datei ein Kopierschritt ohne Tags, nach den Titeln, mit Prüfsumme und Undo wie die Titel; `.lrc`/`.elrc` mit dem Namen des neuen Titels, `.cue` und `.log` mit ihrem Namen, ein Bild `cover`/`folder`/`front` als `cover.<endung>`; nur aus dem Albumordner und den Disc-Ordnern; alles andere bleibt im Eingang, die Vorschau nennt es) | M | 2 |
 | E-15 | Dateien im Browser hochladen | S | 2 |
 | E-16 | Fingerabdruck (AcoustID), wenn Tags fehlen; auch als Hinweis für die Zuordnung (E-08) und für Alben aus `prepare` (Eigentümer 21.12.2026: übernehmen) | S | 3 |
 | E-17 | Beim Import ergänzen, wie bisher in beets: Genres von Last.fm (bis 5), Lyrics, Lautheit (ffmpeg), Tonart (keyfinder); Lyrics nur als `.lrc` (Y-03) | S | 2 |

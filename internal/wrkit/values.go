@@ -1,11 +1,20 @@
 package wrkit
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 
+	"golang.org/x/text/unicode/norm"
+
 	"kontor/internal/model"
 )
+
+// NameKey is a file's name without extension as Navidrome compares it, case
+// and Unicode form aside: "01 - Café.flac" and "01 - CAFÉ.lrc" share a key.
+func NameKey(name string) string {
+	return strings.ToLower(norm.NFC.String(strings.TrimSuffix(name, filepath.Ext(name))))
+}
 
 // Year reads the year of a date tag ("2001-04-02"), or 0.
 func Year(tags model.Tags, name string) int {

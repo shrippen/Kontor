@@ -25,8 +25,17 @@ type Wish struct {
 	Tags  model.Tags // see model.Tags: empty removes, absent keeps
 }
 
-// Import copies the tracks of one album into the library.
-func Import(title string, wishes []Wish) (model.Change, error) {
+// Side is a file that comes along with the tracks (lyrics, cue, log,
+// cover): copied byte for byte, its tags untouched.
+type Side struct {
+	From model.Place
+	Sum  string // hash of the file
+	Path string // below the library
+}
+
+// Import copies the tracks of one album into the library, then the side
+// files.
+func Import(title string, wishes []Wish, sides []Side) (model.Change, error) {
 	if len(wishes) == 0 {
 		return model.Change{}, fmt.Errorf("%w: no tracks", ErrPlan)
 	}
@@ -40,15 +49,22 @@ func Import(title string, wishes []Wish) (model.Change, error) {
 
 	// Compared without case: a file system may treat both as one file.
 	taken := map[string]bool{}
-	for _, wish := range wishes {
-		if path.Dir(wish.Path) != change.Folder {
-			return model.Change{}, fmt.Errorf("%w: one album, two folders: %q and %q", ErrPlan, change.Folder, path.Dir(wish.Path))
+	claim := func(file string) error {
+		if path.Dir(file) != change.Folder {
+			return fmt.Errorf("%w: one album, two folders: %q and %q", ErrPlan, change.Folder, path.Dir(file))
 		}
-		key := strings.ToLower(wish.Path)
+		key := strings.ToLower(file)
 		if taken[key] {
-			return model.Change{}, fmt.Errorf("%w: two tracks for %q", ErrPlan, wish.Path)
+			return fmt.Errorf("%w: two files for %q", ErrPlan, file)
 		}
 		taken[key] = true
+		return nil
+	}
+
+	for _, wish := range wishes {
+		if err := claim(wish.Path); err != nil {
+			return model.Change{}, err
+		}
 
 		before, after := diff(wish.Track.Tags, wish.Tags)
 		change.Steps = append(change.Steps, model.Step{
@@ -58,6 +74,19 @@ func Import(title string, wishes []Wish) (model.Change, error) {
 			FromSum: wish.Sum,
 			Before:  before,
 			After:   after,
+		})
+	}
+
+	// No tags: the copy is the file itself, checked by its hash.
+	for _, side := range sides {
+		if err := claim(side.Path); err != nil {
+			return model.Change{}, err
+		}
+		change.Steps = append(change.Steps, model.Step{
+			Kind:    model.StepCopy,
+			From:    side.From,
+			To:      model.Place{Root: model.RootLibrary, Rel: side.Path},
+			FromSum: side.Sum,
 		})
 	}
 	return change, nil

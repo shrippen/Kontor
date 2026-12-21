@@ -125,12 +125,23 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Path: path, Tags: want})
 	}
 
-	planned, err := plan.Import(filepath.Base(folder), wishes)
+	come, left := withSides(wishes, found.Others, folder)
+	sides := make([]plan.Side, 0, len(come))
+	for _, side := range come {
+		from := model.Place{Root: model.RootInbox, Rel: filepath.Join(folder, side.file.Name)}
+		sum, err := scan.SumAt(s.folders, from)
+		if err != nil {
+			return Preview{}, err
+		}
+		sides = append(sides, plan.Side{From: from, Sum: sum, Path: side.to})
+	}
+
+	planned, err := plan.Import(filepath.Base(folder), wishes, sides)
 	if err != nil {
 		return Preview{}, err
 	}
 	planned, err = s.changes.Preview(planned, origin)
-	return Preview{Change: planned, Others: found.Others}, err
+	return Preview{Change: planned, Others: left}, err
 }
 
 // Search finds the releases an inbox folder may be, by the album artist

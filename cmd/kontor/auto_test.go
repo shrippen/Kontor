@@ -441,6 +441,9 @@ func TestBootleg(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, step := range p.Change.Steps {
+		if filepath.Base(step.From.Rel) == "cover.jpg" {
+			continue // a side file: copied, no tags
+		}
 		if want := []string{"bootleg"}; !slices.Equal(step.After[model.TagReleaseStatus], want) || len(step.After) != 1 {
 			t.Errorf("%s: tags written %v, want only RELEASESTATUS bootleg", step.From.Rel, step.After)
 		}
