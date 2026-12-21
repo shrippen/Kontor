@@ -31,7 +31,7 @@ func (s *Service) Results() ([]Result, error) {
 	for _, f := range found {
 		r := Result{Found: f}
 		if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
-			r.Percent = int(math.Floor(f.Candidates[0].Match))
+			r.Percent = Percent(f.Candidates[0].Match)
 			r.Sure = r.Percent >= sureMatch
 		}
 		out = append(out, r)
@@ -39,3 +39,7 @@ func (s *Service) Results() ([]Result, error) {
 	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
 	return out, nil
 }
+
+// Percent is how a match shows on the page and the command line: cut to
+// whole percent, so 94.6 reads 94 and only a sure match reads 95.
+func Percent(match float64) int { return int(math.Floor(match)) }
