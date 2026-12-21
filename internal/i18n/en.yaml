@@ -79,7 +79,7 @@ upkeep.more: More
 upkeep.album: Album
 upkeep.artist: Artist
 upkeep.is: Folder now
-upkeep.want: Folder by the rules
+upkeep.want: Folder wanted
 hint.case: Folder spelt differently
 hint.case.text: "The folder differs from the path rules only in capitals. Proposal: rename it as the tags spell it."
 hint.folder: Folder does not fit the rules

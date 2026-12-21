@@ -61,7 +61,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	end := min(start+upkeepRows, len(rows))
 	data.Kind, data.Rows = kind, rows[start:end]
 	if end < len(rows) {
-		data.More = "/wartung?art=" + string(kind) + "&ab=" + strconv.Itoa(end)
+		data.More = "/wartung?art=" + string(kind) + "&ab=" + strconv.Itoa(end) + "#liste"
 	}
 	s.render(w, r, "wartung", "nav.upkeep", data)
 }

@@ -78,8 +78,8 @@ upkeep.show: Zeigen
 upkeep.more: Weitere
 upkeep.album: Album
 upkeep.artist: Künstler
-upkeep.is: Ordner jetzt
-upkeep.want: Ordner nach den Regeln
+upkeep.is: Ist-Ordner
+upkeep.want: Soll-Ordner
 hint.case: Ordner nur anders geschrieben
 hint.case.text: "Der Ordner weicht von den Pfadregeln nur in Groß- und Kleinschreibung ab. Vorschlag: umbenennen, so wie die Tags es schreiben."
 hint.folder: Ordner passt nicht zu den Regeln
