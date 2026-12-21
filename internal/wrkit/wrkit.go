@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -81,7 +82,11 @@ func fromRelease(rel *musicbrainz.Release) (model.Release, error) {
 	return out, nil
 }
 
-// mediaTracks proposes the tags of one disc. Video discs are left out.
+// dataTrack is MusicBrainz' title for the data part of an enhanced CD.
+const dataTrack = "[data track]"
+
+// mediaTracks proposes the tags of one disc. Video discs are left out,
+// and so are a video and a data track on an audio disc, as in wrtag.
 func mediaTracks(rel *musicbrainz.Release, media *musicbrainz.Media) []model.ReleaseTrack {
 	if strings.Contains(media.Format, "DVD") || strings.Contains(media.Format, "Blu-ray") {
 		return nil
@@ -93,11 +98,25 @@ func mediaTracks(rel *musicbrainz.Release, media *musicbrainz.Media) []model.Rel
 	}
 
 	out := make([]model.ReleaseTrack, 0, len(tracks))
+	skipped := 0
 	for i := range tracks {
+		if tracks[i].Recording.Video || tracks[i].Title == dataTrack {
+			skipped++
+			continue
+		}
 		out = append(out, model.ReleaseTrack{
 			Length: time.Duration(tracks[i].Length) * time.Millisecond,
 			Tags:   trackTags(rel, media, &tracks[i]),
 		})
+	}
+
+	// wrtag's total counts what was left out: 4 for 2 songs, a video and
+	// a data track. The album would look incomplete.
+	if skipped > 0 {
+		total := strconv.Itoa(media.TrackCount - skipped)
+		for _, track := range out {
+			track.Tags[model.TagTrackTotal] = []string{total}
+		}
 	}
 	return out
 }
