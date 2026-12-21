@@ -13,10 +13,15 @@
 <section id="liste"><h2 class="h-label">{{t $l (print "hint." .Kind)}}</h2>
   {{$folders := or (eq .Kind "case") (eq .Kind "folder")}}{{$twin := or (eq .Kind "twin") (eq .Kind "clash")}}
   <div class="table-wrap"><table class="table cards-sm">
+  {{if eq .Kind "bare"}}
+    <thead><tr><th>{{t $l "upkeep.is"}}</th><th>{{t $l "upkeep.files"}}</th></tr></thead>
+    <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.is"}}"><span class="path-blocks">{{range $i, $p := parts .Card.Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td><td data-label="{{t $l "upkeep.files"}}">{{num $l .Files}}</td></tr>{{end}}</tbody>
+  {{else}}
     <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th>{{if or $folders $twin}}<th>{{t $l "upkeep.is"}}</th>{{end}}{{if $folders}}<th>{{t $l "upkeep.want"}}</th>{{end}}{{if $twin}}<th>{{t $l "upkeep.format"}}</th><th>{{t $l "upkeep.tracks"}}</th>{{end}}</tr></thead>
     <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
       {{if or $folders $twin}}<td data-label="{{t $l "upkeep.is"}}"><span class="path-blocks">{{range $i, $p := parts .Card.Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>{{end}}
       {{if $folders}}<td data-label="{{t $l "upkeep.want"}}"><span class="path-blocks">{{range $i, $p := parts .Want}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>{{end}}{{if $twin}}<td data-label="{{t $l "upkeep.format"}}">{{.Card.Codec}}</td><td data-label="{{t $l "upkeep.tracks"}}">{{.Card.Tracks}}</td>{{end}}</tr>{{end}}</tbody>
+  {{end}}
   </table></div>
   {{if .More}}<nav class="btn-row"><a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "upkeep.more"}}</a></nav>{{end}}
 </section>

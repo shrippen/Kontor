@@ -82,6 +82,7 @@ upkeep.is: Folder now
 upkeep.want: Folder wanted
 upkeep.format: Format
 upkeep.tracks: Tracks
+upkeep.files: Files
 hint.case: Folder spelt differently
 hint.case.text: "The folder differs from the path rules only in capitals. Proposal: rename it as the tags spell it."
 hint.folder: Folder does not fit the rules
@@ -102,6 +103,8 @@ hint.clash: Same ID, other tracks
 hint.clash.text: "Several folders carry the same MusicBrainz ID but other titles at the same place (disc and number): at least one is tagged wrongly. Proposal: check, then match the wrong one again through the inbox."
 hint.twin: Twice
 hint.twin.text: "The same MusicBrainz release lies in several folders with the same tracks. Proposal: check whether they are copies, then keep the better one."
+hint.bare: Folder without music
+hint.bare.text: "The folder holds only leftovers such as lyrics or pictures, no album. A move often leaves them behind. Proposal: check and move to the trash."
 hint.nopath: Tags not enough for the path
 hint.nopath.text: "The path rules miss a tag, the album artist for one. Proposal: take the tags from MusicBrainz."
 scan.of: "Reading the library: %s of %s albums"

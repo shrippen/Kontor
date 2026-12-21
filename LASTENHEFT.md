@@ -20,7 +20,7 @@
 | L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes | M | 5 |
 | L-07 | Auswahl über viele Alben, gemeinsame Aktionen | M | 4 |
 | L-08 | Auswertung: Formate, Jahre, Genres, Zuwachs | K | 4 |
-| L-09 | Wartung: eigene Ansicht mit Vorschlägen, was die Alben brauchen, je Art gezählt; ändern erst mit Vorschau (Eigentümer 21.12.2026: „ein Muss“) (gebaut: Ansicht mit Ordner gegen Pfadregeln, nur Schreibweise anders, Tags reichen nicht für den Pfad, fehlende Titel, nicht lesbar, kein Cover, Jahr, gemischte Formate, ohne MusicBrainz-ID, dasselbe Release doppelt, gleiche ID mit anderen Titeln; nur lesend; ein Ziel, das schon belegt ist oder mehrere Alben wollen, ist kein Vorschlag; gleichnamige Alben trennt `%aunique`, S-06) | M | 1 |
+| L-09 | Wartung: eigene Ansicht mit Vorschlägen, was die Alben brauchen, je Art gezählt; ändern erst mit Vorschau (Eigentümer 21.12.2026: „ein Muss“) (gebaut: Ansicht mit Ordner gegen Pfadregeln, nur Schreibweise anders, Tags reichen nicht für den Pfad, fehlende Titel, nicht lesbar, kein Cover, Jahr, gemischte Formate, ohne MusicBrainz-ID, dasselbe Release doppelt, gleiche ID mit anderen Titeln, Ordner ohne Musik; nur lesend; ein Ziel, das schon belegt ist oder mehrere Alben wollen, ist kein Vorschlag; gleichnamige Alben trennt `%aunique`, S-06) | M | 1 |
 
 ## Eingang
 
@@ -84,7 +84,7 @@
 | S-06 | `%aunique` unterscheidet gleichnamige Alben (gebaut für die Wartung, wie beets; der Eingang noch nicht. Abweichungen: `albumtype` ist bei Kontor der erste Release-Typ, bei beets oft der zusammengefasste; `releasegroupdisambig` liest Kontor aus keinem Tag, es bleibt leer; trennt kein Feld, nimmt Kontor den Anfang der Release-ID, beets die Zeilennummer seiner Datenbank) | M | 2 |
 | S-02 | Regel an echten Alben vorab ansehen, Zahl der betroffenen Ordner | M | 4 |
 | S-03 | Umzug als Plan, unterbrechbar, vollständig umkehrbar | M | 4 |
-| S-04 | Ordnerbaum ansehen; leere Ordner und fremde Dateien finden | M | 4 |
+| S-04 | Ordnerbaum ansehen; leere Ordner und fremde Dateien finden (begonnen: Wartung zeigt Ordner, die nur Liedtexte, Bilder und dergleichen halten, mit Zahl der Dateien, nur lesend) | M | 4 |
 | Z-01 | Zustand: unvollständig, ohne Cover, ohne Jahr, Dubletten, doppelte Schreibweisen | M | 4 |
 | Z-02 | Dateien auf Lesbarkeit prüfen, in Ruhezeiten | S | 4 |
 | Z-03 | Seit dem Import geänderte MusicBrainz-Einträge zeigen | S | 4 |
