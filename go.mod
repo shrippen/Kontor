@@ -29,4 +29,4 @@ require (
 	github.com/tetratelabs/wazero v1.12.0 // indirect
 )
 
-replace go.senan.xyz/wrtag => github.com/shrippen/wrtag v0.34.1-0.20261221062203-4f5265ea1bfc
+replace go.senan.xyz/wrtag => github.com/shrippen/wrtag v0.34.1-0.20261221090254-21c4b3dec0c6
