@@ -9,6 +9,10 @@ the plan in `KONZEPT.md`, the requirements in `LASTENHEFT.md`.
 - **Real music is never a test object.** Tests make their own files (`internal/testkit`). The
   owner's library and inbox are read only, and only to compare. A run against them needs
   `read_only: true`.
+- **Testbed** (owner, 21.12.2026): a copy of at most 50 GB of the library and inbox in
+  `~/.cache/kontor-testbett/` on the owner's machine, with its own `kontor.yaml` and database. Only
+  there may a session write on its own. Every write to the real library is done by the owner; a
+  session gives him the command. The copy never leaves the machine (no repo, upload, screenshot).
 - A new way to alter files needs the tests every step has: import and undo give the same tree, an
   error at every step, a crash before, during and after every step (`services/change`).
 - `make check` before every commit. Nothing is merged while it is red.

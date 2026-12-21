@@ -25,6 +25,7 @@ All under `internal/` unless the path starts elsewhere.
 | `repos/` | The SQL, per topic, and the transaction. |
 | `db/` | Opening the database, migrations, backup. |
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
+| `files/watch/` | Telling that something was written below a folder (inotify), not what. |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags) and the lists of people that ID3 keeps apart. |
 | `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. |
 | `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, Discogs, Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder); `plugin` (start a plugin, speak JSON lines, stop it). |

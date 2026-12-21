@@ -10,12 +10,13 @@ import (
 	"time"
 
 	"kontor/internal/files/scan"
+	"kontor/internal/files/watch"
 	"kontor/internal/model"
 )
 
-// quiet is how long nothing may have been written to a folder before it
+// Quiet is how long nothing may have been written to a folder before it
 // is searched (E-06): a copy still running would give a wrong match.
-const quiet = 60 * time.Second
+const Quiet = 60 * time.Second
 
 // searched are the inbox folders whose albums are looked up on their own:
 // bootleg never is (E-03), prepare later on a slower beat (E-04).
@@ -38,7 +39,7 @@ func (s *Service) Refresh(ctx context.Context, now time.Time) error {
 
 	for _, folder := range slices.Sorted(maps.Keys(current)) {
 		unit := current[folder]
-		if now.Sub(unit.Changed) < quiet || same(stored[folder], unit) {
+		if now.Sub(unit.Changed) < Quiet || same(stored[folder], unit) {
 			continue
 		}
 		if err := s.store(ctx, unit, now); err != nil {
@@ -53,6 +54,20 @@ func (s *Service) Refresh(ctx context.Context, now time.Time) error {
 		}
 	}
 	return s.matches.Drop(gone)
+}
+
+// Changes signals each write below auto and preview, so Refresh can run
+// once the folder is quiet instead of on a fixed beat.
+func (s *Service) Changes(ctx context.Context) (<-chan struct{}, error) {
+	var roots []string
+	for _, lane := range searched {
+		root, err := s.folders.Abs(model.Place{Root: model.RootInbox, Rel: lane})
+		if err != nil {
+			return nil, err
+		}
+		roots = append(roots, root)
+	}
+	return watch.Changes(ctx, roots)
 }
 
 // same says whether a folder holds what it held at its last search: no
