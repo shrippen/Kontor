@@ -8,12 +8,21 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
 )
+
+// settled waits for the preview of a folder to be done and returns its number.
+func settled(t *testing.T, a *app, folder string) int64 {
+	t.Helper()
+	id := planned(t, a, folder, 0)
+	waitFor(t, "the end of the run on "+folder, func() bool { return !resultOf(t, a, folder).Computing })
+	return id
+}
 
 const secondRelease = "22222222-2222-3333-4444-555555555555"
 
@@ -57,13 +66,18 @@ func TestManyPreviewStore(t *testing.T) {
 	if err != nil || taken != 2 || skipped != 0 {
 		t.Fatalf("previews: taken %d, skipped %d, %v, want 2, 0, nil", taken, skipped, err)
 	}
-	planned(t, a, "preview/one", 0)
-	planned(t, a, "preview/two", 0)
+	one := settled(t, a, "preview/one")
+	two := settled(t, a, "preview/two")
 	if n := carried(t, a); n != 0 {
 		t.Errorf("%d imports after the previews", n)
 	}
 
-	taken, skipped, err = a.inbox.AskStores([]string{"preview/one", "preview/two"})
+	// A preview the owner has is not replaced by the best release.
+	if taken, skipped, err = a.inbox.AskPreviews([]string{"preview/one", "preview/two"}); err != nil || taken != 0 || skipped != 2 {
+		t.Errorf("previews again: taken %d, skipped %d, %v, want 0, 2, nil", taken, skipped, err)
+	}
+
+	taken, skipped, err = a.inbox.AskStores([]inbox.Plan{{Folder: "preview/one", ID: one}, {Folder: "preview/two", ID: two}})
 	if err != nil || taken != 2 || skipped != 0 {
 		t.Fatalf("stores: taken %d, skipped %d, %v, want 2, 0, nil", taken, skipped, err)
 	}
@@ -78,7 +92,7 @@ func TestManyStoreSkips(t *testing.T) {
 	makeSure(t, matches, map[string]float64{"preview/three": 80})
 	bothReleases(t, a, folders, matches)
 	all := []string{"preview/one", "preview/two", "preview/three"}
-	if _, _, err := a.inbox.AskStores(all); !errors.Is(err, inbox.ErrReadOnly) {
+	if _, _, err := a.inbox.AskStores([]inbox.Plan{{Folder: all[0], ID: 1}}); !errors.Is(err, inbox.ErrReadOnly) {
 		t.Errorf("stores before Watch writes: %v, want ErrReadOnly", err)
 	}
 	if _, _, err := a.inbox.AskPreviews(all); !errors.Is(err, inbox.ErrReadOnly) {
@@ -89,11 +103,11 @@ func TestManyStoreSkips(t *testing.T) {
 	if taken, _, err := a.inbox.AskPreviews(all[:2]); err != nil || taken != 2 {
 		t.Fatalf("previews: taken %d, %v, want 2", taken, err)
 	}
-	planned(t, a, "preview/one", 0)
-	planned(t, a, "preview/two", 0)
+	one := settled(t, a, "preview/one")
+	two := settled(t, a, "preview/two")
 
-	// A folder named twice counts once.
-	taken, skipped, err := a.inbox.AskStores(append([]string{"preview/one"}, all...))
+	// A folder named twice counts once; one with no preview is skipped.
+	taken, skipped, err := a.inbox.AskStores([]inbox.Plan{{Folder: all[0], ID: one}, {Folder: all[0], ID: one}, {Folder: all[1], ID: two}, {Folder: all[2]}})
 	if err != nil || taken != 2 || skipped != 1 {
 		t.Fatalf("stores: taken %d, skipped %d, %v, want 2, 1, nil", taken, skipped, err)
 	}
@@ -136,7 +150,16 @@ func TestManyQueueFull(t *testing.T) {
 	withFading(t, a, dirs, srv, 1000)
 	watching(t, a)
 
-	// After Watch's first pass, which drops searches of folders not on disk.
+	// After Watch's first pass, which drops searches of folders not on
+	// disk: a stored search of none shows when the pass has been.
+	if err := matches.Set(model.Found{Folder: "preview/marker"}); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if _, ok := stored(t, matches)["preview/marker"]; !ok {
+			break
+		}
+	}
 	for _, f := range folders[1:] {
 		found := model.Found{Folder: f, Candidates: []model.Candidate{{ReleaseID: testRelease, Match: 80}}}
 		if err := matches.Set(found); err != nil {

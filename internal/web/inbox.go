@@ -80,36 +80,62 @@ const (
 	skippedKey = "uebersprungen"
 )
 
+// manyLimit is the most a form of many folders may hold: every folder of
+// a big inbox with long names, far above the password form's formLimit.
+const manyLimit = 1 << 20
+
 // previewAll queues the preview of the chosen folders as their best
 // releases (E-11) and shows the page with how many were taken.
 func (s *server) previewAll(w http.ResponseWriter, r *http.Request) {
-	s.askAll(w, r, s.inbox.AskPreviews)
+	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) {
+		folders := make([]string, len(plans))
+		for i, p := range plans {
+			folders[i] = p.Folder
+		}
+		return s.inbox.AskPreviews(folders)
+	})
 }
 
-// storeAll queues the import of the chosen folders' newest previews
-// (E-11) and shows the page with how many were taken.
+// storeAll queues the import of the previews the page showed for the
+// chosen folders (E-11) and shows the page with how many were taken.
 func (s *server) storeAll(w http.ResponseWriter, r *http.Request) {
 	s.askAll(w, r, s.inbox.AskStores)
 }
 
-func (s *server) askAll(w http.ResponseWriter, r *http.Request, ask func([]string) (int, int, error)) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+func (s *server) askAll(w http.ResponseWriter, r *http.Request, ask func([]inbox.Plan) (int, int, error)) {
+	r.Body = http.MaxBytesReader(w, r.Body, manyLimit)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	folders := r.PostForm["folder"]
-	if len(folders) == 0 {
+	picks := r.PostForm["pick"]
+	if len(picks) == 0 {
 		http.Error(w, errNoChoice.Error(), http.StatusBadRequest)
 		return
 	}
-	taken, skipped, err := ask(folders)
+	plans, broken := parsePicks(picks)
+	taken, skipped, err := ask(plans)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	query := url.Values{takenKey: {strconv.Itoa(taken)}, skippedKey: {strconv.Itoa(skipped)}}
+	query := url.Values{takenKey: {strconv.Itoa(taken)}, skippedKey: {strconv.Itoa(skipped + broken)}}
 	http.Redirect(w, r, "/eingang?"+query.Encode(), http.StatusSeeOther)
+}
+
+// parsePicks reads the check boxes' values, "<preview shown>:<folder>",
+// and counts the ones that are none.
+func parsePicks(picks []string) (plans []inbox.Plan, broken int) {
+	for _, pick := range picks {
+		number, folder, ok := strings.Cut(pick, ":")
+		id, err := strconv.ParseInt(number, 10, 64)
+		if !ok || err != nil || id < 0 {
+			broken++
+			continue
+		}
+		plans = append(plans, inbox.Plan{Folder: folder, ID: id})
+	}
+	return plans, broken
 }
 
 var errNoChoice = errors.New("no folder chosen")

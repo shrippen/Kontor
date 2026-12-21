@@ -88,6 +88,7 @@ inbox.preview: Preview
 inbox.other: or ID / address
 inbox.plan: "Preview: %s files"
 inbox.previewmany: Preview chosen
+inbox.previewmany.hint: Folders that already have a preview are skipped.
 inbox.storemany: Store chosen
 inbox.pick: "Choose: %s"
 inbox.asked: "%s requests taken, %s skipped."

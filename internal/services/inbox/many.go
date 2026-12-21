@@ -16,9 +16,16 @@ func skips(err error) bool {
 	return false
 }
 
+// Plan is a folder with the preview the owner saw of it (0: none).
+type Plan struct {
+	Folder string
+	ID     int64
+}
+
 // AskPreviews queues the preview of each folder as its best release (from
 // bootleg: as it is), as the button of one folder does. A folder that
-// cannot be asked, or finds the queue full, is skipped and counted.
+// cannot be asked, has a preview already (the owner may have chosen it by
+// hand) or finds the queue full, is skipped and counted.
 func (s *Service) AskPreviews(folders []string) (taken, skipped int, err error) {
 	if !s.Writes() {
 		return 0, 0, ErrReadOnly
@@ -47,7 +54,11 @@ func (s *Service) askBest(folder string) error {
 	if err != nil {
 		return err
 	}
-	if tried != 0 {
+	planned, err := s.changes.Planned(folder)
+	if err != nil {
+		return err
+	}
+	if tried != 0 || planned.ID != 0 {
 		return ErrNoPlan
 	}
 	if isBootleg(folder) || len(f.Candidates) == 0 {
@@ -56,16 +67,22 @@ func (s *Service) askBest(folder string) error {
 	return s.AskPreview(folder, f.Candidates[0].ReleaseID)
 }
 
-// AskStores queues the import of each folder's newest preview, as the
-// button of one folder does. A folder with no valid preview (none, stale,
-// still computing, imported) is skipped and counted, as one that finds
-// the queue full.
-func (s *Service) AskStores(folders []string) (taken, skipped int, err error) {
+// AskStores queues the import of each folder's preview the owner saw, as
+// the button of one folder does: AskStore refuses one that is not the
+// newest, or is stale. A folder with no such preview, or that finds the
+// queue full, is skipped and counted.
+func (s *Service) AskStores(plans []Plan) (taken, skipped int, err error) {
 	if !s.Writes() {
 		return 0, 0, ErrReadOnly
 	}
-	for _, folder := range distinct(folders) {
-		err := s.askPlanned(folder)
+	seen := map[string]bool{}
+	for _, p := range plans {
+		if seen[p.Folder] {
+			continue
+		}
+		seen[p.Folder] = true
+
+		err := s.AskStore(p.Folder, p.ID)
 		if skips(err) {
 			skipped++
 			continue
@@ -76,18 +93,6 @@ func (s *Service) AskStores(folders []string) (taken, skipped int, err error) {
 		taken++
 	}
 	return taken, skipped, nil
-}
-
-// askPlanned queues the import of the folder's newest preview.
-func (s *Service) askPlanned(folder string) error {
-	if s.computing(folder) {
-		return ErrNoPlan
-	}
-	planned, err := s.changes.Planned(folder)
-	if err != nil {
-		return err
-	}
-	return s.AskStore(folder, planned.ID)
 }
 
 // distinct is the folders in order, each once.
