@@ -22,7 +22,8 @@ var leftoverExts = map[string]bool{
 // folder above no album. "Ann/Old/Scans" counts for "Ann/Old"; "Ann/Fog/Scans"
 // and "Ann" (artist.jpg) belong to the album Ann/Fog. A folder with a file
 // of unknown kind keeps its whole topmost folder out, as does a hidden
-// folder, which bare holds without files: its content is not known.
+// folder, which bare holds as nil: its content is not known. An empty
+// folder (an empty list) counts with 0 files.
 func Leftovers(albums []string, bare map[string][]model.File) map[string]int {
 	above, in := map[string]bool{}, map[string]bool{}
 	for _, folder := range albums {
