@@ -255,10 +255,11 @@ const (
 	HintTwin       HintKind = "twin"       // the same MusicBrainz release in another folder too
 	HintClash      HintKind = "clash"      // its release ID on another folder with other tracks
 	HintBare       HintKind = "bare"       // a folder without music, not an album
+	HintLyrics     HintKind = "lyrics"     // lyrics of the album left in a folder without music
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID, HintTwin, HintClash, HintBare}
+var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID, HintTwin, HintClash, HintBare, HintLyrics}
 
 // Wanted is where the path rules want an album, as the scan found it.
 type Wanted struct {
@@ -267,11 +268,21 @@ type Wanted struct {
 	Rule   string // the special rule's condition, when the album lies where the general rule wants it
 }
 
+// Stray is what a leftover folder holds for an album elsewhere: lyrics
+// for its tracks, Taken of them where one already lies beside the track.
+type Stray struct {
+	Album  string
+	Lyrics int
+	Taken  int
+}
+
 // Hint proposes one piece of maintenance for an album.
 type Hint struct {
 	Kind  HintKind
 	Card  Card
 	Want  string // the folder the rules want, for HintCase, HintFolder and HintRule
-	Files int    // how many files a HintBare folder holds
+	Files int    // how many files a HintBare folder holds; lyrics for HintLyrics
+	From  string // the folder without music the lyrics lie in, for HintLyrics
+	Taken int    // of those lyrics, how many tracks already have one
 	Rule  string // the special rule's condition, for HintRule
 }

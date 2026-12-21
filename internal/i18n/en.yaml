@@ -83,6 +83,9 @@ upkeep.want: Folder wanted
 upkeep.format: Format
 upkeep.tracks: Tracks
 upkeep.files: Files
+upkeep.from: Old folder
+upkeep.lyrics: Lyrics
+upkeep.taken: Already there
 hint.case: Folder spelt differently
 hint.case.text: "The folder differs from the path rules only in capitals. Proposal: rename it as the tags spell it."
 hint.folder: Folder does not fit the rules
@@ -108,6 +111,8 @@ hint.twin: Twice
 hint.twin.text: "The same MusicBrainz release lies in several folders with the same tracks. Proposal: check whether they are copies, then keep the better one."
 hint.bare: Folder without music
 hint.bare.text: "The folder holds only leftovers such as lyrics or pictures, no album. A move often leaves them behind. Proposal: check and move to the trash."
+hint.lyrics: Lyrics left behind
+hint.lyrics.text: "Lyrics of an album still lie in the folder it was moved from; Navidrome does not find them there. Matched by disc and track number. Proposal: move them beside the tracks, with a preview; where one already lies, compare first."
 hint.nopath: Tags not enough for the path
 hint.nopath.text: "The path rules miss a tag, the album artist for one. Proposal: take the tags from MusicBrainz."
 scan.of: "Reading the library: %s of %s albums"
