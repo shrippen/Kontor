@@ -6,7 +6,7 @@
 <ul class="finds">{{range .Findings}}
   <li class="find"><b>{{num $l .Count}}</b><strong>{{t $l (print "hint." .Kind)}}</strong>
     <p>{{t $l (print "hint." .Kind ".text")}}</p>
-    <div>{{if eq .Kind $.Data.Kind}}<a class="btn btn-sm" href="/wartung?art={{.Kind}}#liste" aria-current="true">{{else}}<a class="btn btn-outline btn-sm" href="/wartung?art={{.Kind}}#liste">{{end}}{{t $l "upkeep.show"}}</a></div></li>
+    <div>{{if eq .Kind $.Data.Kind}}<a class="btn btn-accent btn-sm" href="/wartung?art={{.Kind}}#liste" aria-current="true">{{else}}<a class="btn btn-outline btn-sm" href="/wartung?art={{.Kind}}#liste">{{end}}{{t $l "upkeep.show"}}</a></div></li>
 {{end}}</ul>
 
 {{if .Kind}}
