@@ -197,3 +197,30 @@ func importsShown(t *testing.T, a *app, want map[string]model.ChangeState) {
 		}
 	}
 }
+
+// A folder imported before needs no lock: a scan holding it must not keep
+// the next pass waiting.
+func TestImportSureNoWait(t *testing.T) {
+	a, _, matches := autoApp(t, "auto/new album")
+	ctx := context.Background()
+	later := searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"auto/new album": 100})
+	if err := a.inbox.Pass(ctx, later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+
+	err := a.changes.Alone(func() error {
+		done := make(chan error, 1)
+		go func() { done <- a.inbox.Pass(ctx, later, inbox.AlsoImport) }()
+		select {
+		case err := <-done:
+			return err
+		case <-time.After(2 * time.Second):
+			t.Error("the pass waits for the lock with nothing to import")
+			return nil
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/match"
 	"kontor/internal/model"
+	"kontor/internal/services/change"
 )
 
 // autoLane is the inbox folder whose sure albums import themselves (E-01).
@@ -29,21 +29,19 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 	if err != nil {
 		return err
 	}
-	due := ready(found, current, now)
-	if len(due) == 0 {
-		return nil
-	}
-	if err := s.changes.Writable(); err != nil {
-		return err // e.g. the library not mounted: no album is to blame
-	}
-
-	for _, f := range due {
+	for _, f := range ready(found, current, now) {
 		id, _, err := s.changes.Tried(f.Folder)
 		if err != nil {
 			return err
 		}
 		if id != 0 {
 			continue
+		}
+
+		// Before each album: the library not mounted is no album's
+		// fault, and a preview made then would be left behind.
+		if err := s.changes.Writable(); err != nil {
+			return err
 		}
 		if err := s.importOne(ctx, f); err != nil {
 			return err
@@ -75,17 +73,20 @@ func isSure(f model.Found) bool {
 }
 
 // importOne imports one album as its best release. What fails on the
-// album is stored as its problem; only ctx ending stops the pass.
+// album is stored as its problem; ctx ending and a library that cannot
+// be written stop the pass.
 func (s *Service) importOne(ctx context.Context, f model.Found) error {
 	release := f.Candidates[0].ReleaseID
 	err := s.importAs(ctx, f.Folder, release)
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
+	case change.Unwritable(err):
+		return err
 	case err == nil:
 		slog.Info("album imported", "folder", f.Folder, "release", release)
 		return nil
-	case errors.As(err, new(*outsideError)) && !errors.Is(err, musicbrainz.ErrNotFound):
+	case errors.As(err, new(*outsideError)) && !lasting(err):
 		slog.Warn("import a sure album; trying again later", "folder", f.Folder, "err", err)
 		return nil
 	}

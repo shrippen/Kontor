@@ -221,19 +221,28 @@ func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err e
 	return id, state, err
 }
 
-// Imported returns another import that took a file of this import from
-// the inbox and still stands or may, or 0. Undone and failed ones do not
-// count: their files are back.
-func (r *Changes) Imported(change model.Change) (int64, error) {
-	var id int64
-	err := r.db.QueryRow(`SELECT c.id FROM changes c JOIN steps s ON s.change_id = c.id
+// Imported returns the library folders of the other imports that took a
+// file of this import from the inbox and still stand or may. Undone and
+// failed ones do not count: their files are back.
+func (r *Changes) Imported(change model.Change) ([]string, error) {
+	rows, err := r.db.Query(`SELECT DISTINCT c.folder FROM changes c JOIN steps s ON s.change_id = c.id
 		WHERE c.id <> ? AND c.kind = ? AND c.state IN (?, ?, ?, ?) AND s.from_root = ?
 		AND s.from_rel IN (SELECT from_rel FROM steps WHERE change_id = ? AND from_root = ?)
-		ORDER BY c.id LIMIT 1`,
+		ORDER BY c.folder`,
 		change.ID, model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck,
-		model.RootInbox, change.ID, model.RootInbox).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
+		model.RootInbox, change.ID, model.RootInbox)
+	if err != nil {
+		return nil, err
 	}
-	return id, err
+	defer rows.Close()
+
+	var out []string
+	for rows.Next() {
+		var folder string
+		if err := rows.Scan(&folder); err != nil {
+			return nil, err
+		}
+		out = append(out, folder)
+	}
+	return out, rows.Err()
 }

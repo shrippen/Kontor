@@ -94,19 +94,27 @@ func (s *Service) once(change model.Change) error {
 	if change.Kind != model.ChangeImport {
 		return nil
 	}
-	id, err := s.changes.Imported(change)
-	if err != nil || id == 0 {
-		return err
-	}
-	other, err := s.changes.Get(id)
+	folders, err := s.changes.Imported(change)
 	if err != nil {
 		return err
 	}
-	there, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: other.Folder})
-	if err != nil || !there {
-		return err
+	for _, folder := range folders {
+		there, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
+		if err != nil {
+			return err
+		}
+		if there {
+			return fmt.Errorf("%w: %s", ErrImported, folder)
+		}
 	}
-	return fmt.Errorf("%w: change %d, %s", ErrImported, id, other.Folder)
+	return nil
+}
+
+// Unwritable says whether err is about the library as a whole (not the
+// known one, not mounted, read-only), not about one album.
+func Unwritable(err error) bool {
+	return errors.Is(err, ErrLibrary) || errors.Is(err, ErrNewLibrary) ||
+		errors.Is(err, apply.ErrFolder) || errors.Is(err, apply.ErrReadOnly)
 }
 
 // Writable says whether a change may run now: the library is the known

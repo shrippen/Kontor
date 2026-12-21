@@ -30,17 +30,11 @@ const (
 // bootleg never is (E-03), prepare later on a slower beat (E-04).
 var searched = []string{"auto", "preview"}
 
-// Refresh searches each album folder in auto and preview that is new or
+// Pass searches each album folder in auto and preview that is new or
 // written to since its last search, once it has been quiet, and stores
-// up to five releases; folders gone from the inbox are forgotten. now
-// is the time to measure quiet against.
-func (s *Service) Refresh(ctx context.Context, now time.Time) error {
-	_, err := s.refresh(ctx, now)
-	return err
-}
-
-// Pass searches like Refresh; in mode AlsoImport it then imports what
-// is sure in auto. now is the time to measure quiet against.
+// up to five releases; folders gone from the inbox are forgotten. In
+// mode AlsoImport it then imports what is sure in auto. now is the time
+// to measure quiet against.
 func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 	current, err := s.refresh(ctx, now)
 	if err != nil || mode != AlsoImport {
@@ -49,7 +43,7 @@ func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 	return s.importSure(ctx, now, current)
 }
 
-// refresh does Refresh's work and returns what each folder holds now.
+// refresh does the search and returns what each folder holds now.
 func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.Found, error) {
 	albums, bare, err := scan.List(ctx, s.folders, model.RootInbox)
 	if err != nil {
