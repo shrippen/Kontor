@@ -150,7 +150,8 @@ func Here(folders files.Folders, place model.Place) (model.Folder, error) {
 
 // List names the files of every folder below a root that holds audio
 // files, without opening them. Hidden folders are left out. bare names the
-// files of the folders that hold files but no audio.
+// files of the folders that hold files but no audio, and each hidden folder
+// without files (nil): what it holds is not known.
 func List(ctx context.Context, folders files.Folders, root model.Root) (albums, bare map[string][]model.File, err error) {
 	base, err := folders.Abs(model.Place{Root: root, Rel: "."})
 	if err != nil {
@@ -158,12 +159,14 @@ func List(ctx context.Context, folders files.Folders, root model.Root) (albums, 
 	}
 
 	out := map[string][]model.File{}
+	var hidden []string
 	err = filepath.WalkDir(base, func(abs string, entry fs.DirEntry, err error) error {
 		if err := errors.Join(err, ctx.Err()); err != nil {
 			return err
 		}
 		if entry.IsDir() {
 			if abs != base && strings.HasPrefix(entry.Name(), ".") {
+				hidden = append(hidden, abs)
 				return filepath.SkipDir
 			}
 			return nil
@@ -190,6 +193,13 @@ func List(ctx context.Context, folders files.Folders, root model.Root) (albums, 
 			bare[folder] = list
 			delete(out, folder)
 		}
+	}
+	for _, abs := range hidden {
+		rel, err := filepath.Rel(base, abs)
+		if err != nil {
+			return nil, nil, err
+		}
+		bare[rel] = nil
 	}
 	return out, bare, nil
 }

@@ -326,9 +326,10 @@ func TestUpkeepBare(t *testing.T) {
 	lib := folders[model.RootLibrary]
 	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.flac"), model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}})
 	// Music Kontor cannot read is no leftover: Ann/SACD and Bob are not
-	// listed, Bob not even for his lyrics.
+	// listed, Bob not even for his lyrics; nor Zed, whose hidden folder
+	// may hold music.
 	for _, name := range []string{"Ann/Old/01.lrc", "Ann/Old/cover.jpg", "Ann/Old/Scans/back.jpg", "Ann/Fog/Scans/front.jpg", "Ann/artist.jpg",
-		"Ann/SACD/01.dsf", "Bob/Live/01.mka", "Bob/Lyrics/01.lrc"} {
+		"Ann/SACD/01.dsf", "Bob/Live/01.mka", "Bob/Lyrics/01.lrc", "Zed/cover.jpg", "Zed/.Hidden/01.flac"} {
 		path := filepath.Join(lib, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
@@ -352,7 +353,7 @@ func TestUpkeepBare(t *testing.T) {
 	if !strings.Contains(body, "<span>Old</span>") || !strings.Contains(body, `data-label="Dateien">3<`) {
 		t.Errorf("Ann/Old with 3 files not listed:\n%s", body)
 	}
-	if strings.Contains(body, "Scans") || strings.Contains(body, "<span>Fog</span>") || strings.Contains(body, "SACD") || strings.Contains(body, "<span>Bob</span>") {
+	if strings.Contains(body, "Scans") || strings.Contains(body, "<span>Fog</span>") || strings.Contains(body, "SACD") || strings.Contains(body, "<span>Bob</span>") || strings.Contains(body, "<span>Zed</span>") {
 		t.Error("a folder in or above an album listed")
 	}
 }

@@ -21,7 +21,8 @@ var leftoverExts = map[string]bool{
 // without music that are neither in nor above an album, under the topmost
 // folder above no album. "Ann/Old/Scans" counts for "Ann/Old"; "Ann/Fog/Scans"
 // and "Ann" (artist.jpg) belong to the album Ann/Fog. A folder with a file
-// of unknown kind keeps its whole topmost folder out.
+// of unknown kind keeps its whole topmost folder out, as does a hidden
+// folder, which bare holds without files: its content is not known.
 func Leftovers(albums []string, bare map[string][]model.File) map[string]int {
 	above, in := map[string]bool{}, map[string]bool{}
 	for _, folder := range albums {
@@ -41,7 +42,7 @@ func Leftovers(albums []string, bare map[string][]model.File) map[string]int {
 			top = d
 		}
 		rest[top] += len(list)
-		if !onlyLeftovers(list) {
+		if list == nil || !onlyLeftovers(list) {
 			unsure[top] = true
 		}
 	}
@@ -71,10 +72,21 @@ func onlyLeftovers(list []model.File) bool {
 	return true
 }
 
-// Bare proposes each leftover folder for the trash (L-09, S-04).
-func Bare(rest map[string]int) []model.Hint {
+// Bare proposes each leftover folder for the trash (L-09, S-04), but none
+// that holds an album the catalogue got after the scan, e.g. by an import.
+func Bare(rest map[string]int, albums []string) []model.Hint {
+	holds := map[string]bool{}
+	for _, folder := range albums {
+		for d := folder; d != "."; d = filepath.Dir(d) {
+			holds[d] = true
+		}
+	}
+
 	out := make([]model.Hint, 0, len(rest))
 	for folder, n := range rest {
+		if holds[folder] {
+			continue
+		}
 		out = append(out, model.Hint{Kind: model.HintBare, Card: model.Card{Folder: folder}, Files: n})
 	}
 	return out

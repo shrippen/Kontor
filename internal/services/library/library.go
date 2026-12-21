@@ -222,7 +222,11 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(out, checks.Bare(rest)...), nil
+	folders := make([]string, 0, len(cards))
+	for _, c := range cards {
+		folders = append(folders, c.Folder)
+	}
+	return append(out, checks.Bare(rest, folders)...), nil
 }
 
 // readAll opens the files of many albums at once and stores them in

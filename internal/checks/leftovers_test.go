@@ -23,9 +23,20 @@ func TestLeftovers(t *testing.T) {
 		"Ann/Old": files("01.lrc", "cover.jpg"), "Ann/Old/Scans": files("c.PNG"),
 		"Bob/Old": files("01.lrc", "02.lrc", ".directory"), "Bob/New/Lyrics": files("01.elrc"),
 		"Cy/SACD": files("01.dsf"), "Cy/Mix/Lyrics": files("01.lrc"), "Cy/Mix": files("01.mka"),
+		"Zed": files("cover.jpg"), "Zed/.Hidden": nil, // a hidden folder may hold music
 	}
 	want := map[string]int{"Ann/Old": 3, "Bob": 4}
 	if got := Leftovers([]string{"Ann/Fog"}, bare); !maps.Equal(got, want) {
 		t.Errorf("%v, want %v", got, want)
+	}
+}
+
+// An album that came in after the scan (an import) is no leftover, nor is
+// the folder above it.
+func TestBareSkipsAlbums(t *testing.T) {
+	rest := map[string]int{"Bob": 1, "Ann/Old": 2}
+	hints := Bare(rest, []string{"Bob/New", "Ann/Fog"})
+	if len(hints) != 1 || hints[0].Card.Folder != "Ann/Old" || hints[0].Files != 2 {
+		t.Errorf("%+v, want only Ann/Old with 2 files", hints)
 	}
 }
