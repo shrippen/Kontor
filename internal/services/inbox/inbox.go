@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"slices"
 
@@ -132,11 +133,18 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 			return nil, ctx.Err()
 		}
 		if err != nil {
+			slog.Warn("score release", "id", c.ReleaseID, "err", err)
+			candidates[i].Unscored = err.Error()
 			continue
 		}
 		candidates[i].Match = wrkit.Similarity(have, release)
 	}
-	slices.SortStableFunc(candidates, func(a, b model.Candidate) int { return cmp.Compare(b.Match, a.Match) })
+
+	// Best match first, the unscored last.
+	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
+		unscored := func(c model.Candidate) int { return min(len(c.Unscored), 1) }
+		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match))
+	})
 	return candidates, nil
 }
 

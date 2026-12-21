@@ -177,7 +177,7 @@ func TestSearch(t *testing.T) {
 	}
 	// Kontor's own score, from the tags, best first: the release that
 	// does not load stays, unscored, last.
-	if !regexp.MustCompile(`^aaaaaaaa-0000-0000-0000-000000000002\t87\t[1-9]\d* %\t.*\naaaaaaaa-0000-0000-0000-000000000001\t100\t0 %\t`).MatchString(out.String()) {
+	if !regexp.MustCompile(`^aaaaaaaa-0000-0000-0000-000000000002\t87\t[1-9]\d* %\t.*\naaaaaaaa-0000-0000-0000-000000000001\t100\t–\t.*, not scored: .*no audio tracks`).MatchString(out.String()) {
 		t.Errorf("not scored best first in\n%s", out.String())
 	}
 	if !maps.Equal(before, testkit.Tree(t, folders[model.RootInbox])) {
