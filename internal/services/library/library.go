@@ -125,8 +125,8 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 }
 
 // proposals stores what the maintenance page proposes beyond each album's
-// own files: the folder the rules want, the folders without music and the
-// lyrics left in them.
+// own files: the folder the rules want, the folders without music, the
+// lyrics left in them, and the albums' plain lyrics.
 func (s *Service) proposals(albums, bare map[string][]model.File) error {
 	if err := s.want(); err != nil {
 		return err
@@ -135,7 +135,10 @@ func (s *Service) proposals(albums, bare map[string][]model.File) error {
 	if err := s.albums.SetLeftovers(rest); err != nil {
 		return err
 	}
-	return s.albums.SetStrays(checks.Strays(rest, albums, bare))
+	if err := s.albums.SetStrays(checks.Strays(rest, albums, bare)); err != nil {
+		return err
+	}
+	return s.albums.SetPlains(checks.Plains(albums))
 }
 
 // again names the albums to read whether they changed or not: what could
@@ -289,7 +292,13 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(out, checks.Lyrics(strays, cards)...), nil
+	out = append(out, checks.Lyrics(strays, cards)...)
+
+	plains, err := s.albums.Plains()
+	if err != nil {
+		return nil, err
+	}
+	return append(out, checks.PlainHints(plains, cards)...), nil
 }
 
 // readAll opens the files of many albums at once and stores them in
