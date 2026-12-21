@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
 	"kontor/internal/model"
+	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
 	"kontor/internal/testkit"
 )
@@ -101,7 +103,7 @@ func TestImportAsRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, rules)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, repos.NewMatches(a.db), rules)
 
 	found, err := a.inbox.Preview(context.Background(), "new album", "11111111-2222-3333-4444-555555555555")
 	if err != nil {
@@ -156,7 +158,7 @@ func TestSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, rules)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, repos.NewMatches(a.db), rules)
 
 	var out bytes.Buffer
 	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
@@ -218,7 +220,7 @@ func TestSearchCloserCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, rules)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, repos.NewMatches(a.db), rules)
 
 	var out bytes.Buffer
 	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
@@ -246,7 +248,7 @@ func TestSearchNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, rules)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, repos.NewMatches(a.db), rules)
 
 	var out bytes.Buffer
 	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
@@ -315,4 +317,97 @@ func TestServeScanWithoutLibrary(t *testing.T) {
 	if p := a.library.Progress(); p.Err == "" || p.Ended.IsZero() {
 		t.Errorf("progress: %+v", p)
 	}
+}
+
+// The run searches an album in auto and preview once nothing was written
+// for a minute, and again only when it changed; bootleg is never searched,
+// a gone folder is forgotten.
+func TestRefreshInbox(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "auto/new album", ".flac", 13)
+	testkit.Album(t, folders, "preview/other", ".flac", 2)
+	testkit.Album(t, folders, "bootleg/live", ".flac", 2)
+	config(t, folders, false)
+	searches := 0
+	srv := counting(t, &searches)
+
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	rules, err := readRules(a.set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches := repos.NewMatches(a.db)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, matches, rules)
+	ctx := context.Background()
+
+	// Just written: not yet.
+	if err := a.inbox.Refresh(ctx, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if searches != 0 {
+		t.Errorf("searched %d folders still being written", searches)
+	}
+
+	later := time.Now().Add(2 * time.Minute)
+	if err := a.inbox.Refresh(ctx, later); err != nil {
+		t.Fatal(err)
+	}
+	found := stored(t, matches)
+	if got := slices.Sorted(maps.Keys(found)); !slices.Equal(got, []string{"auto/new album", "preview/other"}) {
+		t.Errorf("stored %v", got)
+	}
+	if c := found["auto/new album"].Candidates; len(c) == 0 || c[0].Match == 0 {
+		t.Errorf("no scored release: %+v", c)
+	}
+
+	// Unchanged: no new search. Gone: forgotten.
+	if err := os.RemoveAll(filepath.Join(folders[model.RootInbox], "preview/other")); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.inbox.Refresh(ctx, later.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if searches != 2 {
+		t.Errorf("%d searches, want 2", searches)
+	}
+	found = stored(t, matches)
+	if _, ok := found["preview/other"]; ok || len(found) != 1 {
+		t.Errorf("stored %v", slices.Sorted(maps.Keys(found)))
+	}
+}
+
+// counting answers like MusicBrainz and counts the searches.
+func counting(t *testing.T, searches *int) *httptest.Server {
+	t.Helper()
+	data, err := os.ReadFile("../../internal/drivers/musicbrainz/testdata/search.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := os.ReadFile("../../internal/drivers/musicbrainz/testdata/release.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/release" {
+			*searches++
+			w.Write(data)
+			return
+		}
+		w.Write(release)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func stored(t *testing.T, matches *repos.Matches) map[string]model.Found {
+	t.Helper()
+	found, err := matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
 }

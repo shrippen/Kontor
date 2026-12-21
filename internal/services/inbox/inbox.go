@@ -16,6 +16,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/plan"
+	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/wrkit"
 )
@@ -31,6 +32,7 @@ type Service struct {
 	folders files.Folders
 	mb      *musicbrainz.Client
 	changes *change.Service
+	matches *repos.Matches
 	rules   Rules
 }
 
@@ -41,8 +43,8 @@ type Rules struct {
 }
 
 // New returns the service.
-func New(folders files.Folders, mb *musicbrainz.Client, changes *change.Service, rules Rules) *Service {
-	return &Service{folders: folders, mb: mb, changes: changes, rules: rules}
+func New(folders files.Folders, mb *musicbrainz.Client, changes *change.Service, matches *repos.Matches, rules Rules) *Service {
+	return &Service{folders: folders, mb: mb, changes: changes, matches: matches, rules: rules}
 }
 
 // Preview is what an import would do.

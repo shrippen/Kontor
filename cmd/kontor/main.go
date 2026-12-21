@@ -48,6 +48,7 @@ func (a *app) serve(ctx context.Context) error {
 
 	go a.backup(ctx)
 	go a.rescan(ctx)
+	go a.watchInbox(ctx)
 
 	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(a.library, a.auth), ReadHeaderTimeout: headerTimeout}
 	failed := make(chan error, 1)

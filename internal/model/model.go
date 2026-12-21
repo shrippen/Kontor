@@ -110,6 +110,16 @@ type Candidate struct {
 	Unscored      string  // why there is no Match, e.g. "release has no audio tracks"; "" when scored
 }
 
+// Found is what a search found for an inbox folder: up to five releases,
+// best first, or the Problem that stopped it.
+type Found struct {
+	Folder     string
+	Changed    time.Time // the newest file's time when it was searched
+	Searched   time.Time
+	Candidates []Candidate
+	Problem    string // e.g. "no audio files"; "" when searched
+}
+
 // ReleaseTrack is the proposal for one track, in playing order.
 type ReleaseTrack struct {
 	Length time.Duration
