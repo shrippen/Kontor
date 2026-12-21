@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,7 +26,7 @@ import (
 	"kontor/internal/wrkit"
 )
 
-// errCount means folder and release differ in their number of tracks.
+// errCount means the folder has more tracks than the release.
 var errCount = errors.New("number of tracks differs")
 
 // errEmpty means the folder holds no audio file.
@@ -96,7 +97,8 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 	if err != nil {
 		return Preview{}, &outsideError{err}
 	}
-	if len(release.Tracks) != len(found.Tracks) {
+	// A release with more tracks is an album that lacks some (E-09).
+	if len(release.Tracks) < len(found.Tracks) {
 		return Preview{}, fmt.Errorf("%w: folder %d, release %d", errCount, len(found.Tracks), len(release.Tracks))
 	}
 
@@ -106,7 +108,7 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 		if err != nil {
 			return Preview{}, err
 		}
-		found.Tracks = pick(found.Tracks, order)
+		found.Tracks, release.Tracks = pick(found.Tracks, order), present(release.Tracks, order)
 	}
 
 	wishes := make([]plan.Wish, 0, len(found.Tracks))
@@ -201,6 +203,7 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 			continue
 		}
 		candidates[i].Match = wrkit.Similarity(assigned(found.Tracks, release), release)
+		candidates[i].Missing = max(len(release.Tracks)-len(found.Tracks), 0)
 	}
 
 	// Best match first, the unscored last. The score counts no missing
@@ -215,20 +218,47 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 }
 
 // assigned is the folder's tags in the order of the release's tracks as
-// match assigns them, or in playing order when it cannot.
+// match assigns them, or in playing order when it cannot. A track the
+// folder lacks gets the album's tags without artist and title, which
+// count for nothing in the score (E-09).
 func assigned(tracks []model.Track, release model.Release) []model.Tags {
 	order, err := match.Assign(tracks, release.Tracks)
 	if err != nil {
 		return tagsOf(tracks)
 	}
-	return tagsOf(pick(tracks, order))
+
+	out := make([]model.Tags, len(order))
+	for t, f := range order {
+		if f != match.NoFile {
+			out[t] = tracks[f].Tags
+			continue
+		}
+		out[t] = maps.Clone(tracks[0].Tags)
+		delete(out[t], model.TagTitle)
+		delete(out[t], model.TagArtist)
+	}
+	return out
 }
 
-// pick puts the files in the given order: out[i] is tracks[order[i]].
+// pick puts the files in the order of the release's tracks, without the
+// tracks the album lacks: out[i] is tracks[order[i]].
 func pick(tracks []model.Track, order []int) []model.Track {
-	out := make([]model.Track, len(order))
-	for i, f := range order {
-		out[i] = tracks[f]
+	out := make([]model.Track, 0, len(order))
+	for _, f := range order {
+		if f != match.NoFile {
+			out = append(out, tracks[f])
+		}
+	}
+	return out
+}
+
+// present keeps the release's tracks that have a file in order.
+func present(release []model.ReleaseTrack, order []int) []model.ReleaseTrack {
+	out := make([]model.ReleaseTrack, 0, len(order))
+	for t, f := range order {
+		if f != match.NoFile {
+			out = append(out, release[t])
+		}
 	}
 	return out
 }

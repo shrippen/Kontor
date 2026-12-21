@@ -3,6 +3,7 @@ package match
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -150,5 +151,61 @@ func TestAssignFileNames(t *testing.T) {
 	}
 	if got := fmt.Sprint(order); got != "[1 0]" {
 		t.Errorf("order %s, want [1 0]", got)
+	}
+}
+
+// twelve is a release of 12 tracks, each with its own title and length.
+func twelve() (titles []string, seconds []int) {
+	for i := range 12 {
+		titles = append(titles, fmt.Sprintf("Song %c", 'A'+i*2))
+		seconds = append(seconds, 100+i*20)
+	}
+	return titles, seconds
+}
+
+// An album that lacks tracks (E-09): each file gets its own track, the
+// numbers may have gaps, and the missing tracks are NoFile.
+func TestAssignLacking(t *testing.T) {
+	titles, seconds := twelve()
+	missing := map[int]bool{2: true, 7: true}
+
+	var numbered, bare []model.Track
+	for i := range 12 {
+		if missing[i] {
+			continue
+		}
+		numbered = append(numbered, track(fmt.Sprint("n", i), "", fmt.Sprint(i+1), seconds[i]))
+		bare = append(bare, titled(track(fmt.Sprint("b", i), "", "", seconds[i]), titles[i]))
+	}
+	slices.Reverse(bare)
+
+	const want = "[0 1 -1 2 3 4 5 -1 6 7 8 9]"
+	for name, files := range map[string][]model.Track{"numbered, gaps": numbered, "bare, reversed": bare} {
+		order, err := Assign(files, release(titles, seconds...))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if name == "bare, reversed" {
+			for i, f := range order {
+				if f != NoFile {
+					order[i] = len(files) - 1 - f
+				}
+			}
+		}
+		if got := fmt.Sprint(order); got != want {
+			t.Errorf("%s: order %s, want %s", name, got, want)
+		}
+	}
+}
+
+// More files than tracks is no incomplete album: a file has no place.
+func TestAssignTooMany(t *testing.T) {
+	titles, seconds := twelve()
+	var files []model.Track
+	for i := range 12 {
+		files = append(files, track(fmt.Sprint("n", i), "", fmt.Sprint(i+1), seconds[i]))
+	}
+	if _, err := Assign(files, release(titles[:10], seconds[:10]...)); !errors.Is(err, errOrder) {
+		t.Fatalf("got %v, want errOrder", err)
 	}
 }

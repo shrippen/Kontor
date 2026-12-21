@@ -18,8 +18,11 @@ const (
 	keepPlace = 1e-3
 )
 
-// Assign finds which file is which track: order[i] is the file for track
-// i of the release. It weighs number, title (or file name) and length of
+// NoFile is the entry of Assign for a track the album lacks.
+const NoFile = -1
+
+// Assign finds which file is which track: order[t] is the file for track
+// t of the release, or NoFile when the album lacks it. It weighs number, title (or file name) and length of
 // every file against every track and takes the assignment with the most
 // in its favour over all files at once. It refuses, with errOrder, when
 // that assignment pairs a file with a track something speaks against, or
@@ -29,9 +32,11 @@ const (
 //	release: 1 Harbour 1:41  2 Fog 3:32           3 Gulls 4:59
 //	order:   [1 2 0]
 //
+// Fewer files than tracks is an album that lacks some (E-09): each file
+// still gets its own track, the others are NoFile. More files than tracks is refused.
 // Tracks without tags (the album keeps its own) keep the order given.
 func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
-	if len(files) != len(release) {
+	if len(files) > len(release) {
 		return nil, fmt.Errorf("%w: %d files, %d tracks", errOrder, len(files), len(release))
 	}
 
@@ -43,9 +48,16 @@ func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
 			cost[f][t] = pairCost(file, release, t, f, inOrder)
 		}
 	}
-	order := cheapest(cost)
+	slots := cheapest(cost)
+	order := make([]int, len(release))
+	for t := range order {
+		order[t] = NoFile
+	}
+	for f, t := range slots {
+		order[t] = f
+	}
 
-	for t, f := range order {
+	for f, t := range slots {
 		if release[t].Tags == nil {
 			continue
 		}

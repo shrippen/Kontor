@@ -96,6 +96,7 @@ inbox.tag.removed: entfernt
 inbox.tag.changed: geändert
 inbox.store: Einlagern
 inbox.release: Treffer wählen
+inbox.missing: "fehlende Titel: %s"
 inbox.bootleg: "Bootleg: behält seine Tags und bekommt RELEASESTATUS=bootleg. Erst „Vorschau“, dann „Einlagern“ nach deiner Bestätigung."
 inbox.import.applied: eingelagert
 inbox.import.undone: zurückgenommen

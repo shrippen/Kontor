@@ -106,6 +106,36 @@ func TestInboxPreviewForm(t *testing.T) {
 	}
 }
 
+// A release the folder lacks tracks of shows how many, in both languages.
+func TestInboxLackingChoice(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	found := model.Found{Folder: "preview/Sea", Candidates: []model.Candidate{{ReleaseID: "rel-1", Title: "Sea", Artist: "Bo", Match: 97.5, Missing: 2}, {ReleaseID: "rel-2", Title: "Sea (Live)", Artist: "Bo", Match: 60}}}
+	if err := repos.NewMatches(d).Set(found); err != nil {
+		t.Fatal(err)
+	}
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "preview/Sea", ".flac", 2)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	watching(t, in)
+
+	for lang, want := range map[string]string{
+		"de": `<option value="rel-1">Sea – Bo · 97 % · fehlende Titel: 2</option>`,
+		"en": `<option value="rel-1">Sea – Bo · 97 % · missing tracks: 2</option>`,
+	} {
+		_, body := get(t, server, "/eingang", lang)
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: %q missing:\n%s", lang, want, body)
+		}
+		if !strings.Contains(body, `<option value="rel-2">Sea (Live) – Bo · 60 %</option>`) {
+			t.Errorf("%s: a complete release shows a gap:\n%s", lang, body)
+		}
+	}
+}
+
 // searchedNow says each stored search was made now: the tests search on a
 // clock ahead, which would make every preview older than its search.
 func searchedNow(t *testing.T, d *sql.DB) {
