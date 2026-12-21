@@ -260,7 +260,8 @@ func withFading(t *testing.T, a *app, folders files.Folders, srv *httptest.Serve
 }
 
 // The library going away during a pass is no album's fault: the pass
-// stops, no album is blamed, no preview is left behind.
+// stops and no album is blamed. Only the album whose apply failed leaves
+// its preview; none is made for the next.
 func TestImportSureLibraryGone(t *testing.T) {
 	for _, c := range []struct {
 		name    string
