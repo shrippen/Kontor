@@ -81,6 +81,7 @@ upkeep.artist: Künstler
 upkeep.is: Ist-Ordner
 upkeep.want: Soll-Ordner
 upkeep.format: Format
+upkeep.tracks: Titel
 hint.case: Ordner nur anders geschrieben
 hint.case.text: "Der Ordner weicht von den Pfadregeln nur in Groß- und Kleinschreibung ab. Vorschlag: umbenennen, so wie die Tags es schreiben."
 hint.folder: Ordner passt nicht zu den Regeln
@@ -97,6 +98,8 @@ hint.mixed: Gemischte Formate
 hint.mixed.text: "Die Titel liegen in verschiedenen Formaten vor. Vorschlag: eine Fassung behalten."
 hint.noid: Ohne MusicBrainz-ID
 hint.noid.text: "Ohne ID kann Kontor die Tags nicht prüfen. Vorschlag: das Album über den Eingang zuordnen."
+hint.clash: Gleiche ID, andere Titel
+hint.clash.text: "Mehrere Ordner tragen dieselbe MusicBrainz-ID, aber an derselben Stelle (Disc und Nummer) andere Titel: Mindestens einer ist falsch getaggt. Vorschlag: prüfen und den falschen über den Eingang neu zuordnen."
 hint.twin: Doppelt
 hint.twin.text: "Dasselbe MusicBrainz-Release liegt mit denselben Titeln in mehreren Ordnern. Vorschlag: prüfen, ob es Kopien sind, dann die bessere Fassung behalten."
 hint.nopath: Tags reichen nicht für den Pfad

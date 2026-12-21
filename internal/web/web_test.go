@@ -333,9 +333,13 @@ func TestUpkeepTwins(t *testing.T) {
 	big := model.Tags{"ALBUM": {"Big"}, "ALBUMARTIST": {"Cy"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-big"}}
 	testkit.Audio(t, filepath.Join(lib, "Cy/Big/CD1/01.flac"), with(big, "DISCNUMBER", "1"))
 	testkit.Audio(t, filepath.Join(lib, "Cy/Big/CD2/01.flac"), with(big, "DISCNUMBER", "2"))
-	half := model.Tags{"ALBUM": {"Half"}, "ALBUMARTIST": {"Cy"}, "MUSICBRAINZ_ALBUMID": {"rel-half"}}
+	half := model.Tags{"ALBUM": {"Half"}, "ALBUMARTIST": {"Cy"}, "MUSICBRAINZ_ALBUMID": {"rel-half"}, "TRACKNUMBER": {"1"}}
 	testkit.Audio(t, filepath.Join(lib, "Cy/Half/CD1/01.flac"), with(half, "TITLE", "One"))
 	testkit.Audio(t, filepath.Join(lib, "Cy/Half/CD2/01.flac"), with(half, "TITLE", "Two"))
+	dot := model.Tags{"ALBUM": {"Dot"}, "ALBUMARTIST": {"Di"}, "MUSICBRAINZ_ALBUMID": {"rel-dot"}, "TRACKNUMBER": {"1"}, "DISCNUMBER": {"1"}}
+	testkit.Audio(t, filepath.Join(lib, "Di/Dot/01.flac"), with(dot, "TITLE", "Right"))
+	testkit.Audio(t, filepath.Join(lib, "Di/Dot/02.flac"), with(with(dot, "TITLE", "Next"), "TRACKNUMBER", "2"))
+	testkit.Audio(t, filepath.Join(lib, "Di/Dot (other)/01.flac"), with(dot, "TITLE", "Wrong"))
 	testkit.Audio(t, filepath.Join(lib, "Bo/Sea/01.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-2"}})
 	testkit.Audio(t, filepath.Join(lib, "Bo/Sea (2)/01.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"A"}, "MUSICBRAINZ_ALBUMID": {"rel-2"}})
 	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
@@ -343,7 +347,8 @@ func TestUpkeepTwins(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, body := get(t, serve(t, d, service), "/wartung?art=twin", "de")
+	server := serve(t, d, service)
+	_, body := get(t, server, "/wartung?art=twin", "de")
 	for _, want := range []string{"Doppelt", "<span>Fog (MP3)</span>", `data-label="Format">mpeg`, `data-label="Format">flac`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)
@@ -351,6 +356,18 @@ func TestUpkeepTwins(t *testing.T) {
 	}
 	if strings.Contains(body, "CD1") || strings.Contains(body, "Half") {
 		t.Error("disc folders of one release listed as copies")
+	}
+
+	// Halves on CD1 and CD2 are no clash; another title at the same
+	// place is, with the number of tracks to tell which is which.
+	_, clash := get(t, server, "/wartung?art=clash", "de")
+	for _, want := range []string{"Gleiche ID, andere Titel", "<span>Dot</span>", `data-label="Titel">2`} {
+		if !strings.Contains(clash, want) {
+			t.Errorf("clash: no %q", want)
+		}
+	}
+	if strings.Contains(clash, "CD1") {
+		t.Error("clash: halves listed")
 	}
 
 	// The copies of one release stand together: Zed/Fog follows Ann/Fog.

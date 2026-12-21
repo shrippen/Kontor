@@ -70,9 +70,14 @@ func TestTwins(t *testing.T) {
 		{Folder: "Bo/Y", ReleaseID: ""},
 		{Folder: "Cy/Big/CD1", ReleaseID: "c"},
 		{Folder: "Cy/Big/CD2", ReleaseID: "c"},
+		{Folder: "Di/Old", ReleaseID: "d"},
+		{Folder: "Di/New", ReleaseID: "d"},
 	}
-	// The halves of one release on disc folders are no copies.
-	contents := map[string]string{"Ann/One": "1.01 A", "Ann/One (2)": "1.01 A", "Cy/Big/CD1": "1.01 A", "Cy/Big/CD2": "1.01 B"}
+	// The halves of one release on disc folders are no copies. A copy
+	// tagged anew, with DISCNUMBER, beside an old one without (disc 0)
+	// still is one.
+	contents := map[string]string{"Ann/One": "1.01 A", "Ann/One (2)": "1.01 A", "Cy/Big/CD1": "1.01 A", "Cy/Big/CD2": "1.01 B",
+		"Di/Old": "0.1 A\n0.2 B", "Di/New": "1.1 A\n1.2 B"}
 	var got []string
 	for _, h := range Twins(cards, contents) {
 		if h.Kind != model.HintTwin {
@@ -80,7 +85,46 @@ func TestTwins(t *testing.T) {
 		}
 		got = append(got, h.Card.Folder)
 	}
-	if want := []string{"Ann/One", "Ann/One (2)"}; !slices.Equal(got, want) {
+	if want := []string{"Ann/One", "Ann/One (2)", "Di/Old", "Di/New"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// One release ID on folders with another title at the same place is a
+// tag error. Copies, halves on CD1 and CD2, and a copy of single tracks
+// are none.
+func TestClashes(t *testing.T) {
+	cards := []model.Card{
+		{Folder: "Ann/One", ReleaseID: "a"},
+		{Folder: "Ann/One (2)", ReleaseID: "a"},
+		{Folder: "Cy/Big", ReleaseID: "c"},
+		{Folder: "Cy/Big (Expanded)", ReleaseID: "c"},
+		{Folder: "Cy/Rest", ReleaseID: "c"},
+		{Folder: "Di/Half/CD1", ReleaseID: "d"},
+		{Folder: "Di/Half/CD2", ReleaseID: "d"},
+		{Folder: "Ed/Whole", ReleaseID: "e"},
+		{Folder: "Ed/Stray", ReleaseID: "e"},
+		{Folder: "Fy/CD1", ReleaseID: "f"},
+		{Folder: "Fy/CD2", ReleaseID: "f"},
+		{Folder: "Gu/One", ReleaseID: "g"},
+		{Folder: "Gu/One (2)", ReleaseID: "g"},
+	}
+	contents := map[string]string{"Ann/One": "1.1 A", "Ann/One (2)": "1.1 A",
+		"Cy/Big": "1.1 A\n1.2 B", "Cy/Big (Expanded)": "1.1 A\n1.2 X", "Cy/Rest": "2.1 C",
+		"Di/Half/CD1": "1.1 A", "Di/Half/CD2": "2.1 B",
+		"Ed/Whole": "1.1 A\n1.2 B", "Ed/Stray": "1.2 B",
+		// Disc 0: the files name no disc, so places cannot be compared.
+		"Fy/CD1": "0.1 One", "Fy/CD2": "0.1 Two",
+		// Spaces and capitals are no other title.
+		"Gu/One": "1.1 Nessun dorma", "Gu/One (2)": "1.1  Nessun Dorma"}
+	var got []string
+	for _, h := range Clashes(cards, contents) {
+		if h.Kind != model.HintClash {
+			t.Errorf("%s: kind %s", h.Card.Folder, h.Kind)
+		}
+		got = append(got, h.Card.Folder)
+	}
+	if want := []string{"Cy/Big", "Cy/Big (Expanded)"}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
