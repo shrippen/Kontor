@@ -1,0 +1,132 @@
+package library_test
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"os"
+	"testing"
+	"time"
+
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+// checked runs the check and wants so many files read and found damaged.
+func (w world) checked(t *testing.T, files, damaged int) {
+	t.Helper()
+	before := testkit.Tree(t, w.folders[model.RootLibrary])
+	n, bad, err := w.library.CheckSound(context.Background())
+	if err != nil || n != files || bad != damaged {
+		t.Errorf("%d files checked, %d damaged, %v, want %d, %d", n, bad, err, files, damaged)
+	}
+	if after := testkit.Tree(t, w.folders[model.RootLibrary]); !maps.Equal(before, after) {
+		t.Error("the check changed the library")
+	}
+}
+
+// damagedHints are the damaged files the maintenance page names, by album.
+func (w world) damagedHints(t *testing.T) map[string][]model.Damaged {
+	t.Helper()
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]model.Damaged{}
+	for _, h := range hints {
+		if h.Kind == model.HintDamaged {
+			out[h.Card.Folder] = h.Damaged
+		}
+	}
+	return out
+}
+
+// cut takes the end off a file.
+func (w world) cut(t *testing.T, rel string) {
+	t.Helper()
+	info, err := os.Stat(w.path(rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(w.path(rel), info.Size()-20); err != nil {
+		t.Fatal(err)
+	}
+	// Another time for sure, whatever the disk's clock ticks in.
+	later := info.ModTime().Add(time.Minute)
+	if err := os.Chtimes(w.path(rel), later, later); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Each file is read once; a damaged one shows on the maintenance page (Z-02).
+func TestCheckSound(t *testing.T) {
+	w := newWorld(t)
+	for _, name := range []string{"A/1.flac", "A/2.flac", "B/1.flac"} {
+		w.audio(t, name, model.Tags{"TITLE": {name}})
+	}
+	w.cut(t, "A/2.flac")
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+	if done, all, err := w.library.Checked(); done != 0 || all != 3 || err != nil {
+		t.Errorf("before: %d of %d, %v", done, all, err)
+	}
+
+	w.checked(t, 3, 1)
+	w.checked(t, 0, 0)
+	if got := w.damagedHints(t); len(got) != 1 || len(got["A"]) != 1 || got["A"][0].File != "2.flac" || got["A"][0].What == model.Whole {
+		t.Errorf("hints %v", got)
+	}
+	if done, all, err := w.library.Checked(); done != 3 || all != 3 || err != nil {
+		t.Errorf("after: %d of %d, %v", done, all, err)
+	}
+}
+
+// A file written to since the last scan waits for the next one; then only
+// such files are read, and a replaced one no longer shows.
+func TestCheckSoundChanged(t *testing.T) {
+	w := newWorld(t)
+	for _, name := range []string{"A/1.flac", "A/2.flac", "B/1.flac"} {
+		w.audio(t, name, model.Tags{"TITLE": {name}})
+	}
+	whole, err := os.ReadFile(w.path("A/2.flac"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.cut(t, "A/2.flac")
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+	w.checked(t, 3, 1)
+
+	if err := os.WriteFile(w.path("A/2.flac"), whole, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.cut(t, "B/1.flac")
+	w.checked(t, 0, 0)
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+	if got := w.damagedHints(t); len(got) != 0 {
+		t.Errorf("the replaced file still shows: %v", got)
+	}
+	w.checked(t, 2, 1)
+	if got := w.damagedHints(t); len(got) != 1 || len(got["B"]) != 1 {
+		t.Errorf("hints %v", got)
+	}
+}
+
+// Another disk in the library's place is not checked, and the end of the
+// quiet hours stops the check.
+func TestCheckSoundStops(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/1.flac", model.Tags{"TITLE": {"One"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	over, stop := context.WithCancel(context.Background())
+	stop()
+	if n, _, err := w.library.CheckSound(over); n != 0 || !errors.Is(err, context.Canceled) {
+		t.Errorf("%d checked, %v", n, err)
+	}
+	if err := repos.NewMark(w.db).Set("another"); err != nil {
+		t.Fatal(err)
+	}
+	if n, _, err := w.library.CheckSound(context.Background()); n != 0 || !errors.Is(err, library.ErrNotLibrary) {
+		t.Errorf("%d checked, %v", n, err)
+	}
+}

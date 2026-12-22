@@ -57,6 +57,18 @@ func Hints(c model.Card, want model.Wanted) []model.Hint {
 	return out
 }
 
+// DamagedHints names each album still in the catalogue that has damaged
+// files (Z-02).
+func DamagedHints(damaged map[string][]model.Damaged, cards []model.Card) []model.Hint {
+	var out []model.Hint
+	for _, c := range cards {
+		if files := damaged[c.Folder]; len(files) > 0 {
+			out = append(out, model.Hint{Kind: model.HintDamaged, Card: c, Damaged: files})
+		}
+	}
+	return out
+}
+
 // Twins names every album whose MusicBrainz release lies in another
 // folder too with the same tracks: the halves of a release on CD1 and
 // CD2 are no copies. contents holds each folder's tracks as one text.

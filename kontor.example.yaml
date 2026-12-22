@@ -14,6 +14,11 @@ listen: ":8080"
 # How often the server reads what changed in the library; at least 10m.
 scan_every: 6h
 
+# When the server reads the files of the library to find damaged ones, by the
+# clock of the container (TZ): each once, then only new and changed ones. The
+# first round reads the whole library and may take several nights; "": never.
+check_hours: "02:00-06:00"
+
 # From which match in percent an album in the inbox folder auto imports
 # itself; from 80 to 100. Below it, the album waits for your choice.
 sure: 95

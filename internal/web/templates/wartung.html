@@ -3,6 +3,7 @@
 <p class="sub">{{if .Hints}}{{t $l "upkeep.sum" (num $l .Hints) (num $l .Albums)}}{{else}}{{t $l "upkeep.none"}}{{end}}</p></div></div>
 
 <p class="sub">{{t $l "upkeep.readonly"}}</p>
+{{if .Files}}<p class="sub">{{t $l "upkeep.checked" (num $l .Checked) (num $l .Files)}}</p>{{end}}
 <ul class="finds">{{range .Findings}}
   <li class="find"><b>{{num $l .Count}}</b><strong>{{t $l (print "hint." .Kind)}}</strong>
     <p>{{t $l (print "hint." .Kind ".text")}}</p>
@@ -20,6 +21,10 @@
     <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.from"}}</th><th>{{t $l "upkeep.lyrics"}}</th><th>{{t $l "upkeep.taken"}}</th></tr></thead>
     <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
       <td data-label="{{t $l "upkeep.from"}}"><span class="path-blocks">{{range $i, $p := parts .From}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td><td data-label="{{t $l "upkeep.lyrics"}}">{{num $l .Files}}</td><td data-label="{{t $l "upkeep.taken"}}">{{num $l .Taken}}</td></tr>{{end}}</tbody>
+  {{else if eq .Kind "damaged"}}
+    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.files"}}</th></tr></thead>
+    <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
+      <td data-label="{{t $l "upkeep.files"}}">{{range $i, $d := .Damaged}}{{if $i}}<br>{{end}}<code>{{$d.File}}</code>: {{t $l (print "inbox.damaged." $d.What)}}{{end}}</td></tr>{{end}}</tbody>
   {{else if eq .Kind "plain"}}
     <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.convert"}}</th><th>{{t $l "upkeep.spare"}}</th></tr></thead>
     <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>

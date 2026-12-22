@@ -69,6 +69,9 @@ type Settings struct {
 	Listen   string `yaml:"listen"`
 	// ScanEvery is how often the server reads what changed in the library.
 	ScanEvery time.Duration `yaml:"scan_every"`
+	// CheckHours is when the server checks the files of the library for
+	// damage: "02:00-06:00"; empty: never.
+	CheckHours Hours `yaml:"check_hours"`
 	// Sure is the match in percent from which an album in auto imports
 	// itself.
 	Sure int `yaml:"sure"`
@@ -131,13 +134,12 @@ type Tags struct {
 // defaultAgain is 1, 3 and 7 days, then every week: a new release is mostly
 // entered soon or not for long.
 func defaultAgain() []time.Duration {
-	const day = 24 * time.Hour
 	return []time.Duration{day, 3 * day, 7 * day}
 }
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), Lyrics: true, Loudness: true, LoudnessTarget: defaultTarget, Tidy: true,
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), Lyrics: true, Loudness: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
 	path := filepath.Join(configDir, FileName)
 

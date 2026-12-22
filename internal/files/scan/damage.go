@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"kontor/internal/files"
 	"kontor/internal/model"
 )
 
@@ -60,6 +61,34 @@ func check(abs string) (model.Damage, error) {
 	}
 	return model.Whole, nil
 }
+
+// Check tells whether the sound of one file is whole, and which file that
+// was. A file written to meanwhile is an error: nothing is known of it.
+func Check(folders files.Folders, place model.Place) (model.Damage, model.File, error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return model.Whole, model.File{}, err
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return model.Whole, model.File{}, err
+	}
+	what, err := check(abs)
+	if err != nil {
+		return model.Whole, model.File{}, err
+	}
+	after, err := os.Stat(abs)
+	if err != nil {
+		return model.Whole, model.File{}, err
+	}
+	if !os.SameFile(info, after) || !info.ModTime().Equal(after.ModTime()) {
+		return model.Whole, model.File{}, errWritten
+	}
+	return what, model.File{Name: filepath.Base(abs), Size: after.Size(), Changed: after.ModTime(), Touched: touched(after)}, nil
+}
+
+// errWritten means a file was written to while it was checked.
+var errWritten = errors.New("written to during the check")
 
 // afterID3 returns where the sound begins behind ID3v2 tags in front.
 func afterID3(f *os.File) (int64, error) {

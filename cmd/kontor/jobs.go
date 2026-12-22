@@ -39,6 +39,37 @@ func (a *app) rescan(ctx context.Context) {
 	}
 }
 
+// checkSound looks for damaged files of the library in the quiet hours
+// (Z-02). It reads every file once, then only what is new or changed.
+func (a *app) checkSound(ctx context.Context) {
+	if a.set.CheckHours.Off() {
+		return
+	}
+	for {
+		wait, left := a.set.CheckHours.Next(time.Now())
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+
+		hours, stop := context.WithTimeout(ctx, left)
+		checked, damaged, err := a.library.CheckSound(hours)
+		over := hours.Err() != nil
+		if err != nil && !over {
+			slog.Error("check the library for damage", "err", err)
+		}
+		slog.Info("library checked for damage", "files", checked, "damaged", damaged)
+
+		// Not again in the same hours.
+		<-hours.Done()
+		stop()
+		if ctx.Err() != nil {
+			return
+		}
+	}
+}
+
 // scan reads the library while no change runs (ARCHITECTURE: two runs never
 // hold the same folder).
 func (a *app) scan(ctx context.Context) (library.Result, error) {

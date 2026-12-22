@@ -505,6 +505,32 @@ func TestUpkeepBare(t *testing.T) {
 	}
 }
 
+// The page names each damaged file and what is wrong with it, and how many
+// files were checked (Z-02).
+func TestUpkeepDamaged(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	albums, file := repos.NewAlbums(d), model.File{Name: "1.flac", Size: 7, Changed: time.Unix(1, 0)}
+	entry := model.Entry{Album: model.Album{Folder: "Ann/Fog", Title: "Fog"}, Tracks: []model.TrackRow{{Track: model.Track{Size: file.Size, Changed: file.Changed}, Name: file.Name}}}
+	if err := albums.Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	if err := albums.SetChecked(model.AlbumFile{Folder: "Ann/Fog", File: file}, model.Cut); err != nil {
+		t.Fatal(err)
+	}
+	folders := testkit.Folders(t)
+	server, _ := serveInbox(t, d, library.New(albums, repos.NewMark(d), folders, rules(t)), folders, nil)
+	_, body := get(t, server, "/wartung?art=damaged", "de")
+	for _, want := range []string{"<code>1.flac</code>: das Ende fehlt", "1 von 1 Dateien", "Beschädigte Dateien"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%q missing:\n%s", want, body)
+		}
+	}
+}
+
 // A soundtrack beside its artist is listed apart from a folder that fits
 // no rule, with the rule it escaped.
 func TestUpkeepRule(t *testing.T) {

@@ -173,6 +173,7 @@ inbox.import.failed: Import fehlgeschlagen
 inbox.import.stuck: "hängt, siehe Verlauf"
 upkeep.sum: "%s Vorschläge für %s Alben."
 upkeep.none: Nichts zu tun.
+upkeep.checked: "Auf Schäden geprüft: %s von %s Dateien (nachts, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor zeigt die Vorschläge nur. Ändern wird es erst mit Vorschau, Schritt für Schritt bestätigt."
 upkeep.show: Zeigen
 upkeep.more: Weitere
@@ -199,6 +200,8 @@ hint.tracks: Titel fehlen
 hint.tracks.text: "Das Album hat weniger Titel, als die Tags zählen. Vorschlag: die fehlenden suchen oder das Album als unvollständig führen."
 hint.unreadable: Dateien nicht lesbar
 hint.unreadable.text: "Mindestens ein Titel lässt sich nicht lesen. Vorschlag: die Datei prüfen oder neu holen."
+hint.damaged: Beschädigte Dateien
+hint.damaged.text: "Bei mindestens einem Titel fehlt Ton oder ist verändert. Vorschlag: die Datei neu holen. Bei M4A und WAV fällt nur ein fehlendes Ende auf; andere Formate als FLAC, MP3, Ogg, Opus, M4A und WAV prüft Kontor nicht."
 hint.cover: Kein Cover
 hint.cover.text: "Weder Bilddatei noch Bild in den Titeln. Vorschlag: das Cover von MusicBrainz holen."
 hint.year: Jahr fehlt oder unplausibel

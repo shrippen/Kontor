@@ -22,6 +22,8 @@ type finding struct {
 type upkeepData struct {
 	Albums   int // with at least one hint
 	Hints    int
+	Checked  int // audio files checked for damage, of Files
+	Files    int
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []model.Hint
@@ -46,6 +48,10 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := upkeepData{Albums: len(albums), Hints: len(hints)}
+	if data.Checked, data.Files, err = s.library.Checked(); err != nil {
+		s.fail(w, err)
+		return
+	}
 	for _, kind := range model.HintKinds {
 		if n := len(byKind[kind]); n > 0 {
 			data.Findings = append(data.Findings, finding{Kind: kind, Count: n})
