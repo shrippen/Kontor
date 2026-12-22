@@ -232,8 +232,9 @@ func TestOpenOldImages(t *testing.T) {
 	}
 }
 
-// A database at 0014 loses its stored searches, which lack the sound, and
-// gets the index by release and the columns for the comparison (E-10).
+// A database at 0014 keeps its stored searches, so open previews stay
+// valid, and gets the index by release and the columns for the
+// comparison (E-10).
 func TestOpenOldExisting(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kontor.db")
 	old, err := sql.Open("sqlite3", path)
