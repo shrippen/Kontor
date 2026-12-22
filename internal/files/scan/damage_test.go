@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -115,6 +116,72 @@ func TestCheckHoled(t *testing.T) {
 			if got := checked(t, name, bit); got != model.Holed {
 				t.Errorf("%s with a bit changed at %d: %q", name, at, got)
 			}
+		}
+	}
+}
+
+// Files that do not say how long they are: what a download left that had
+// its space reserved (zeros up to the end), and a start that is missing.
+func TestCheckNoLength(t *testing.T) {
+	mp3, flac, ogg := sample(t, "plain.mp3"), sample(t, "plain.flac"), sample(t, "noise.ogg")
+	if got := checked(t, "plain.flac", flac); got != model.Whole {
+		t.Errorf("plain.flac: %q", got)
+	}
+	zeros := make([]byte, 100_000)
+	if got := checked(t, "a.mp3", slices.Concat(mp3, zeros)); got != model.Cut {
+		t.Errorf("MP3 with zeros up to the end: %q", got)
+	}
+
+	// Other data behind the sound, e.g. an index some program left, is none.
+	index := bytes.Repeat([]byte{0, 0, 0, 0xea, 0, 0, 0, 0}, 10_000)
+	if got := checked(t, "a.mp3", slices.Concat(mp3, index)); got != model.Whole {
+		t.Errorf("MP3 with an index behind it: %q", got)
+	}
+
+	head := flacStarts(t, flac)
+	if got := checked(t, "a.flac", slices.Concat(flac[:head[3]], zeros)); got != model.Cut {
+		t.Errorf("FLAC with three frames, then zeros: %q", got)
+	}
+	if got := checked(t, "a.flac", slices.Concat(flac[:head[0]], flac[head[1]:])); got != model.Holed {
+		t.Errorf("FLAC without its first frame: %q", got)
+	}
+
+	second := bytes.Index(ogg[4:], []byte("OggS")) + 4
+	third := bytes.Index(ogg[second+4:], []byte("OggS")) + second + 4
+	for _, from := range []int{second, third} {
+		if got := checked(t, "a.ogg", ogg[from:]); got != model.Holed {
+			t.Errorf("Ogg from page at %d on: %q", from, got)
+		}
+	}
+}
+
+// flacStarts returns where the frames of a FLAC begin.
+func flacStarts(t *testing.T, data []byte) (at []int) {
+	t.Helper()
+	for i := range data {
+		if head, ok := flacHead(data[i:]); ok && head.number == uint64(len(at)) {
+			at = append(at, i)
+		}
+	}
+	if len(at) < 5 {
+		t.Fatalf("%d frames", len(at))
+	}
+	return at
+}
+
+// Whole files with something around the sound that players pass over.
+func TestCheckAround(t *testing.T) {
+	id3 := slices.Concat([]byte("ID3\x03\x00\x00\x00\x00\x00\x0a"), make([]byte, 10))
+	old := append([]byte("TAG"), make([]byte, 125)...)
+	wav := sample(t, "noise.wav")
+	big := slices.Concat([]byte("RF64\xff\xff\xff\xffWAVE"), wav[12:])
+	for name, data := range map[string][]byte{
+		"tag before.ogg": slices.Concat(id3, sample(t, "noise.ogg")), "tag before.wav": slices.Concat(id3, wav), "rf64.wav": big,
+		"tag behind.m4a": slices.Concat(sample(t, "noise.m4a"), old), "zeros behind.ogg": slices.Concat(sample(t, "noise.ogg"), make([]byte, 128)),
+		"tag behind.flac": slices.Concat(sample(t, "noise.flac"), old),
+	} {
+		if got := checked(t, name, data); got != model.Whole {
+			t.Errorf("%s: %q", name, got)
 		}
 	}
 }

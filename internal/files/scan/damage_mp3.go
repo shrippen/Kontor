@@ -15,6 +15,9 @@ const (
 	// startSlack is how much may lie before the first frame: padding that
 	// some programs leave behind the tags.
 	startSlack = 64 << 10
+	// endSlack is how many zeros may lie behind the last frame of a file that
+	// does not say how many it has.
+	endSlack = 4 << 10
 	// chained is how many frames in a row make sure they are frames.
 	chained = 4
 )
@@ -56,7 +59,8 @@ func checkMP3(f *os.File, start, size int64) (model.Damage, error) {
 			if firstFrame(data, at, len(data)) >= 0 {
 				return model.Holed, nil
 			}
-			if len(data)-at < 4 && data[at] == 0xff { // cut in a head
+			// Cut in a head, or a download that had its space reserved.
+			if len(data)-at < 4 && data[at] == 0xff || promised == 0 && reserved(data[at:]) {
 				return model.Cut, nil
 			}
 			break
@@ -68,6 +72,12 @@ func checkMP3(f *os.File, start, size int64) (model.Damage, error) {
 		return model.Cut, nil
 	}
 	return model.Whole, nil
+}
+
+// reserved says whether what lies behind the last frame is space that was
+// never filled: many zeros and nothing else.
+func reserved(rest []byte) bool {
+	return len(rest) > endSlack && len(bytes.Trim(rest, "\x00")) == 0
 }
 
 // withoutTrailer takes tags from the end: ID3v1, and APE before it.

@@ -43,8 +43,11 @@ func walkFLAC(data []byte, total uint64) model.Damage {
 	if !ok && len(data) == 0 {
 		return model.Cut
 	}
-	if !ok {
+	if !ok || head.number != 0 {
 		return model.Holed
+	}
+	if total == 0 && zerosBehind(data) {
+		return model.Cut
 	}
 	var samples uint64
 	for len(data) > 0 {
@@ -71,6 +74,14 @@ func walkFLAC(data []byte, total uint64) model.Damage {
 		return model.Cut
 	}
 	return model.Holed
+}
+
+// zerosBehind says whether zeros follow the last frame: a download that had
+// its space reserved and broke off. They leave a checksum of 0 as it is, so
+// the frame seems to reach to their end.
+func zerosBehind(data []byte) bool {
+	n := len(data) - 3
+	return n > 0 && data[n]|data[n+1]|data[n+2] == 0
 }
 
 // flacStart returns where the frames begin and how many samples the

@@ -213,12 +213,8 @@ func same(last, now model.Found) bool {
 // (busy, gone, refusing) is only logged, so the next run tries again.
 func (s *Service) store(ctx context.Context, found model.Found, now time.Time) error {
 	found.Searched = now
-	found.Damaged = s.damaged(ctx, found.Folder)
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
 	if isBootleg(found.Folder) {
-		return s.matches.Set(found) // listed, never searched
+		return s.keepFound(ctx, found) // listed, never searched
 	}
 	candidates, seen, err := s.look(ctx, found.Folder, askKept)
 	switch {
@@ -232,6 +228,16 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 		return nil
 	}
 	found.Candidates, found.Sound, found.Albums = candidates, seen.sound, seen.albums
+	return s.keepFound(ctx, found)
+}
+
+// keepFound checks the files of a searched folder and stores its row. The check
+// comes last: a search that failed would have read them for nothing.
+func (s *Service) keepFound(ctx context.Context, found model.Found) error {
+	found.Damaged = s.damaged(ctx, found.Folder)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	return s.matches.Set(found)
 }
 

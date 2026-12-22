@@ -2,6 +2,7 @@ package scan
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -20,8 +21,10 @@ const short = 64 << 10
 //
 //	FLAC, Ogg  each block has a checksum and a number: any change shows
 //	MP3        each frame says where the next begins: a gap or a cut shows
-//	MP4, WAV   the length is written in front: only a cut shows
+//	M4A, WAV   the length is written in front: only a cut shows
 //
+// A FLAC or MP3 that does not say how long it is may lack its end unseen if
+// it stops between two blocks, such an MP3 also a gap of whole blocks.
 // Other formats are always Whole.
 func check(abs string) (model.Damage, error) {
 	f, err := os.Open(abs)
@@ -46,12 +49,12 @@ func check(abs string) (model.Damage, error) {
 		return checkFLAC(f, start, info.Size())
 	case ".mp3":
 		return checkMP3(f, start, info.Size())
-	case ".ogg", ".oga", ".opus":
-		return checkOgg(f)
-	case ".m4a", ".m4b", ".mp4":
+	case ".ogg", ".opus":
+		return checkOgg(f, start)
+	case ".m4a":
 		return checkMP4(f, info.Size())
 	case ".wav":
-		return checkWAV(f, info.Size())
+		return checkWAV(f, start, info.Size())
 	}
 	return model.Whole, nil
 }
@@ -78,6 +81,17 @@ func afterID3(f *os.File) (int64, error) {
 // checkMP4 walks the boxes: length, name, content. The last must end where
 // the file does, and the index (moov) and the sound (mdat) must be there.
 func checkMP4(f *os.File, size int64) (model.Damage, error) {
+	// ID3v1 tags behind the last box are none.
+	tail := make([]byte, 3)
+	if n := size - id3v1Size; n > 0 {
+		if _, err := f.ReadAt(tail, n); err != nil {
+			return model.Whole, err
+		}
+		if string(tail) == "TAG" {
+			size = n
+		}
+	}
+
 	seen := map[string]bool{}
 	for at := int64(0); at < size; {
 		name, long, err := mp4Box(f, at, size)
@@ -119,19 +133,20 @@ func mp4Box(f *os.File, at, size int64) (string, int64, error) {
 }
 
 // checkWAV compares the length in front with the file's. A program that
-// wrote into a pipe left 0 or the highest number there.
-func checkWAV(f *os.File, size int64) (model.Damage, error) {
+// wrote into a pipe left 0 or the highest number there, as does RF64, whose
+// length does not fit.
+func checkWAV(f *os.File, start, size int64) (model.Damage, error) {
 	head := make([]byte, 12)
-	if _, err := f.ReadAt(head, 0); errors.Is(err, io.EOF) {
+	if _, err := f.ReadAt(head, start); errors.Is(err, io.EOF) {
 		return model.Cut, nil
 	} else if err != nil {
 		return model.Whole, err
 	}
-	if string(head[:4]) != "RIFF" || string(head[8:]) != "WAVE" {
+	if kind := string(head[:4]); kind != "RIFF" && kind != "RF64" || string(head[8:]) != "WAVE" {
 		return model.Alien, nil
 	}
 	const unknown = 0xffffff00
-	if long := int64(binary.LittleEndian.Uint32(head[4:])); long < unknown && long+8 > size {
+	if long := int64(binary.LittleEndian.Uint32(head[4:])); long < unknown && start+8+long > size {
 		return model.Cut, nil
 	}
 	return model.Whole, nil
@@ -141,10 +156,10 @@ func checkWAV(f *os.File, size int64) (model.Damage, error) {
 const oggHead = 27
 
 // checkOgg walks the pages: each has a checksum over itself, a number, and
-// the last a mark.
-func checkOgg(f *os.File) (model.Damage, error) {
-	const last = 4
-	in := bufio.NewReaderSize(io.NewSectionReader(f, 0, 1<<62), short)
+// the first and the last of a stream a mark.
+func checkOgg(f *os.File, start int64) (model.Damage, error) {
+	const first, last = 2, 4
+	in := bufio.NewReaderSize(io.NewSectionReader(f, start, 1<<62), short)
 	space := make([]byte, oggHead+255+255*255)
 	next := map[uint32]uint32{} // the number due, by stream
 	open := 0                   // streams that have not ended
@@ -156,16 +171,13 @@ func checkOgg(f *os.File) (model.Damage, error) {
 		if err != nil {
 			return cutOr(err)
 		}
-		if page == nil && len(next) == 0 {
-			return model.Alien, nil
-		}
 		if page == nil {
-			return model.Holed, nil
+			return oggRest(in, len(next), open)
 		}
 
 		stream, number := binary.LittleEndian.Uint32(page[14:]), binary.LittleEndian.Uint32(page[18:])
 		due, known := next[stream]
-		if !oggSound(page) || known && number != due {
+		if !oggSound(page) || known && number != due || !known && page[5]&first == 0 {
 			return model.Holed, nil
 		}
 		next[stream] = number + 1
@@ -176,6 +188,22 @@ func checkOgg(f *os.File) (model.Damage, error) {
 			open--
 		}
 	}
+}
+
+// oggRest judges what is no page: behind the end of every stream it is no
+// sound, e.g. zeros, unless pages go on after it.
+func oggRest(in io.Reader, streams, open int) (model.Damage, error) {
+	if streams == 0 {
+		return model.Alien, nil
+	}
+	rest, err := io.ReadAll(in)
+	if err != nil {
+		return model.Whole, err
+	}
+	if open > 0 || bytes.Contains(rest, []byte("OggS")) {
+		return model.Holed, nil
+	}
+	return model.Whole, nil
 }
 
 // oggPage reads the next page into space; nil if there is none here.
