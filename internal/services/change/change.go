@@ -72,11 +72,28 @@ type Service struct {
 	marks   *repos.Mark
 	writer  Writer
 	folders files.Folders
+	applied func(folders []string)
 }
 
 // New returns the service.
 func New(changes *repos.Changes, mark *repos.Mark, writer Writer, folders files.Folders) *Service {
 	return &Service{changes: changes, marks: mark, writer: writer, folders: folders}
+}
+
+// OnApplied has tell called with the library folders of every change that
+// altered the library or was taken back. It runs under the lock and must not block. Set it
+// before the first change.
+func (s *Service) OnApplied(tell func(folders []string)) { s.applied = tell }
+
+func (s *Service) announce(change model.Change) {
+	if s.applied == nil || !touchesLibrary(change) {
+		return
+	}
+	folders := []string{change.Folder}
+	if change.Replaces != "" && change.Replaces != change.Folder {
+		folders = append(folders, change.Replaces)
+	}
+	s.applied(folders)
 }
 
 // Preview checks a plan against the files and stores it, marked with who
@@ -587,6 +604,7 @@ func (s *Service) run(change model.Change) error {
 	if err := s.changes.Finish(change, entry, replaced); err != nil {
 		return err
 	}
+	s.announce(change)
 	if unread != nil {
 		return fmt.Errorf("%w: %w", errCatalogue, unread)
 	}
@@ -650,6 +668,8 @@ func (s *Service) takeBack(change model.Change) error {
 	}
 
 	if len(blocked) == 0 {
+		// The files are back, but what was there half-done may have been read.
+		s.announce(change)
 		return s.changes.SetState(change.ID, model.StateFailed, change.Note)
 	}
 	why := errors.Join(blocked...)

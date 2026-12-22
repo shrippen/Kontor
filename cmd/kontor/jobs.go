@@ -3,10 +3,19 @@ package main
 import (
 	"context"
 	"log/slog"
+	"os"
 	"time"
 
+	"kontor/internal/drivers/navidrome"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
+	"kontor/internal/settings"
+)
+
+// The Navidrome login is only ever in the environment and in memory.
+const (
+	navidromeUserEnv     = "KONTOR_NAVIDROME_USER"
+	navidromePasswordEnv = "KONTOR_NAVIDROME_PASSWORD"
 )
 
 // rescan reads what changed in the library when the server starts and then
@@ -47,4 +56,48 @@ func (a *app) watchInbox(ctx context.Context) {
 		mode = inbox.OnlySearch
 	}
 	a.inbox.Watch(ctx, mode)
+}
+
+// newRefresh tells Navidrome about changes (A-07), or is nil: no address,
+// no login, or read-only, where nothing changes.
+func newRefresh(set settings.Settings) *library.Refresh {
+	user, password := os.Getenv(navidromeUserEnv), os.Getenv(navidromePasswordEnv)
+	if set.ReadOnly || set.Navidrome == "" || user == "" || password == "" {
+		return nil
+	}
+	return library.NewRefresh(navidrome.New(set.Navidrome, user, password, set.NavidromeLibrary))
+}
+
+// tellNavidrome runs beside the server. stop asks a last time for what
+// waits and returns once that is done.
+func (a *app) tellNavidrome(ctx context.Context) (stop func()) {
+	if a.set.Navidrome != "" && (os.Getenv(navidromeUserEnv) == "" || os.Getenv(navidromePasswordEnv) == "") {
+		slog.Warn("Navidrome is NOT told about changes: set " + navidromeUserEnv + " and " + navidromePasswordEnv)
+	}
+	if a.refresh == nil {
+		return func() {}
+	}
+
+	// Not ended by ctx: requests still served may change files.
+	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		a.refresh.Run(ctx)
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
+// tellNow is for a command: ask once. The command has done its work, so a
+// failure is only a warning.
+func (a *app) tellNow(ctx context.Context) {
+	if a.refresh == nil {
+		return
+	}
+	if err := a.refresh.Flush(ctx); err != nil {
+		slog.Warn("Navidrome may not have read the changes", "err", err)
+	}
 }

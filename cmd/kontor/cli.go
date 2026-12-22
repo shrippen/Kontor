@@ -76,6 +76,7 @@ type app struct {
 	inbox   *inbox.Service
 	library *library.Service
 	auth    *auth.Service
+	refresh *library.Refresh // nil: Navidrome is not told
 }
 
 func configDir() string {
@@ -106,6 +107,10 @@ func open() (*app, error) {
 	}
 	folders := set.Folders()
 	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, mode), folders)
+	refresh := newRefresh(set)
+	if refresh != nil {
+		changes.OnApplied(refresh.Changed)
+	}
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
 	var words inbox.Lyrics
 	if set.Lyrics {
@@ -113,7 +118,7 @@ func open() (*app, error) {
 	}
 	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
-	return &app{set: set, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: in, library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
+	return &app{set: set, refresh: refresh, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: in, library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
 		auth: auth.New(repos.NewAuth(d))}, nil
 }
 
@@ -149,7 +154,13 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer a.db.Close()
 
-	return a.do(ctx, out, args[0], args[1:])
+	err = a.do(ctx, out, args[0], args[1:])
+	// A failed command may still have finished an interrupted change. The
+	// server tells by itself.
+	if args[0] != "serve" {
+		a.tellNow(ctx)
+	}
+	return err
 }
 
 // do runs a command that needs the database.

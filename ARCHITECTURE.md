@@ -140,3 +140,5 @@ edit, cover, lyrics, moving folders, undo):
 - `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
   maintenance page); `services/inbox` computes a new album's path without it, and
   `services/change` refuses a second album for a folder.
+- The Navidrome login does not go through `crypto`: it comes from the environment and is only
+  in memory (owner, 22.12.2026).

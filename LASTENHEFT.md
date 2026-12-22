@@ -122,7 +122,7 @@
 | A-04 | `kontor.db` täglich sichern; Verzeichnis aus den Dateien neu aufbaubar (Sicherung gebaut: `backups/` neben `kontor.db`, 7 Tage) | M | 1 |
 | A-05 | Seiten unter 300 ms bei voller Größe, gemessen in der CI (gebaut: `TestSpeed`, 7.000 Alben, ein eigener Schritt ohne Race-Detector) | M | 1 |
 | A-06 | Keine Ansicht wartet auf Netz oder Platte; Fortschritt erscheint von selbst (gebaut: `serve` liest beim Start und alle `scan_every` neu ein, der Fortschritt steht unter der Navigation und läuft von selbst weiter) | M | 1 |
-| A-07 | Navidrome nur die betroffenen Ordner scannen lassen | M | 2 |
+| A-07 | Navidrome nur die betroffenen Ordner scannen lassen (gebaut: `#66`, `startScan` mit `target` je geändertem Ordner, über 100 Ordner alles; ältere Navidrome-Versionen ohne `target` lesen vermutlich alles ein, nicht geprüft) | M | 2 |
 | A-08 | Anmeldung mit Passwort (M), über OIDC (S) (Passwort gebaut: `kontor password`, 30 Tage angemeldet) | M/S | 1/5 |
 | A-09 | Ein Docker-Image für amd64 und arm64; PUID und PGID | M | 0 |
 | A-10 | Zugangsdaten nie unverschlüsselt in Log, Sicherung oder Export | M | 1 |

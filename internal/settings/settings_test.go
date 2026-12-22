@@ -3,6 +3,7 @@ package settings
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -55,6 +56,33 @@ func TestLoadRefuses(t *testing.T) {
 	} {
 		if _, err := load(t, text); err == nil {
 			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestNavidrome(t *testing.T) {
+	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
+	set, err := load(t, folders)
+	if err != nil || set.Navidrome != "" || set.NavidromeLibrary != 1 {
+		t.Errorf("default: %q %d %v", set.Navidrome, set.NavidromeLibrary, err)
+	}
+	set, err = load(t, folders+"navidrome: https://music.example:4533/navi\nnavidrome_library: 3\n")
+	if err != nil || set.Navidrome != "https://music.example:4533/navi" || set.NavidromeLibrary != 3 {
+		t.Errorf("set: %q %d %v", set.Navidrome, set.NavidromeLibrary, err)
+	}
+
+	for _, line := range []string{"navidrome_library: 0", "navidrome_library: -1"} {
+		if _, err := load(t, folders+line+"\n"); err == nil {
+			t.Errorf("%s: accepted", line)
+		}
+	}
+	for _, address := range []string{"navi:4533", "ftp://navi", "http://", "http://navi/?u=a", "http://navi/#x",
+		"http://admin:hunter2@navi", "admin:hunter2@navi", "http://admin:12/hunter2@navi", "http://admin:hunter2 x@navi", "http://navi:hunter2"} {
+		_, err := load(t, folders+"navidrome: \""+address+"\"\n")
+		if err == nil {
+			t.Errorf("%s: accepted", address)
+		} else if strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("%s: repeated in %v", address, err)
 		}
 	}
 }
