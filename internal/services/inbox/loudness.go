@@ -25,17 +25,8 @@ const measuredAtOnce = 4
 // the first preview.
 func (s *Service) UseMeter(meter Meter) { s.meter = meter }
 
-// measuredWishes is wishesOf with what measuring the files adds, see louden.
-func (s *Service) measuredWishes(ctx context.Context, tracks []model.Track, release []model.ReleaseTrack, folder, releaseID string, tidy bool) ([]plan.Wish, error) {
-	wishes, err := s.wishesOf(tracks, release, folder, releaseID, tidy)
-	if err != nil {
-		return nil, err
-	}
-	return wishes, s.louden(ctx, wishes)
-}
-
 // louden adds the loudness tags to the wishes, as the owner's rules allow.
-func (s *Service) louden(ctx context.Context, wishes []plan.Wish) error {
+func (s *Service) louden(ctx context.Context, wishes []plan.Wish, gains plan.Gains) error {
 	if s.meter == nil {
 		return nil
 	}
@@ -51,7 +42,7 @@ func (s *Service) louden(ctx context.Context, wishes []plan.Wish) error {
 			slog.Warn("no loudness: ffmpeg cannot decode the file", "file", wish.Track.Place)
 		}
 	}
-	for i, tags := range plan.Loudness(tracks, measured, s.rules.Target) {
+	for i, tags := range plan.Loudness(tracks, measured, s.rules.Target, gains) {
 		maps.Copy(wishes[i].Tags, s.rules.Tags.Only(tracks[i].Tags, tags))
 	}
 	return nil

@@ -13,12 +13,13 @@ import (
 // coverOf says what an import that tidies does about the cover (E-18):
 // which new file it writes, if any, and whether the copies lose their
 // embedded pictures. They only do when the album keeps its cover: a file
-// that comes along, or one taken out of the tracks.
-func (s *Service) coverOf(wishes []plan.Wish, come []sideFile, tidy bool) ([]plan.Written, model.ImageAction, error) {
+// that comes along, one taken out of the tracks, or the one of the album
+// the import joins.
+func (s *Service) coverOf(wishes []plan.Wish, come []sideFile, tidy bool, album *joined) ([]plan.Written, model.ImageAction, error) {
 	switch {
 	case !tidy:
 		return nil, model.ImagesKeep, nil
-	case hasCover(come):
+	case hasCover(come) || album.hasCover():
 		return nil, model.ImagesDrop, nil
 	}
 	return s.embedded(wishes)

@@ -40,14 +40,18 @@ const (
 	listLimit = 50
 
 	replaceFlag = "--replace"
+	joinFlag    = "--join"
 )
+
+// previewFlags are what preview may do with the album that is there.
+var previewFlags = map[string]inbox.PreviewMode{replaceFlag: inbox.PreviewReplace, joinFlag: inbox.PreviewJoin}
 
 const usage = `usage:
   kontor serve                       run the server
   kontor healthcheck                 exit 0 if the server answers
   kontor version
   kontor search <folder>             find the releases an inbox folder may be
-  kontor preview [--replace] <folder> [release]
+  kontor preview [--replace|--join] <folder> [release]
                                      plan the import of an inbox folder, as a
                                      MusicBrainz release (ID or address) or
                                      with its own tags; --replace also puts the
@@ -55,7 +59,9 @@ const usage = `usage:
                                      the library in the trash, in the same
                                      change: the folder must be searched by the
                                      running server first, no release means the
-                                     one the page names, another is refused
+                                     one the page names, another is refused;
+                                     --join instead copies only the tracks
+                                     that album lacks into its folder
   kontor show <change>               list the steps of a change
   kontor apply <change>              carry out a planned change
   kontor undo <change>               take an applied change back
@@ -198,8 +204,10 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 // do runs a command that needs the database.
 func (a *app) do(ctx context.Context, out io.Writer, command string, args []string) error {
 	mode := inbox.PreviewAdd
-	if command == "preview" && len(args) > 0 && args[0] == replaceFlag {
-		mode, args = inbox.PreviewReplace, args[1:]
+	if command == "preview" && len(args) > 0 {
+		if flagged, ok := previewFlags[args[0]]; ok {
+			mode, args = flagged, args[1:]
+		}
 	}
 
 	switch len(args) {
@@ -282,9 +290,12 @@ func (a *app) onChange(out io.Writer, command, number string) error {
 func (a *app) preview(ctx context.Context, out io.Writer, folder, release string, mode inbox.PreviewMode) error {
 	var found inbox.Preview
 	var err error
-	if mode == inbox.PreviewReplace {
+	switch mode {
+	case inbox.PreviewReplace:
 		found, err = a.inbox.PreviewReplace(ctx, folder, release)
-	} else {
+	case inbox.PreviewJoin:
+		found, err = a.inbox.PreviewJoin(ctx, folder, release)
+	default:
 		found, err = a.inbox.Preview(ctx, folder, release, model.OriginOwner)
 	}
 	if err != nil {
@@ -371,6 +382,9 @@ func printChange(out io.Writer, c model.Change) {
 	}
 	if c.Replaces != "" {
 		fmt.Fprintf(out, "  replaces %s: its files go to the trash\n", c.Replaces)
+	}
+	if len(c.Joins) > 0 {
+		fmt.Fprintf(out, "  joins %s: only the lacking tracks, what is there stays\n", c.Folder)
 	}
 	for _, step := range change.View(c) {
 		if step.Kind == model.StepWrite {

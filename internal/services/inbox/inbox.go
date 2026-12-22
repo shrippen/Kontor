@@ -96,8 +96,8 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 }
 
 // preview is Preview that also says what to do with the album of the
-// library that is there already; with PreviewReplace, old is the folder of
-// the album that goes to the trash.
+// library that is there already; old is its folder: with PreviewReplace it
+// goes to the trash, with PreviewJoin it takes the tracks it lacks.
 func (s *Service) preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode, old string) (Preview, error) {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
@@ -117,6 +117,8 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 		return Preview{}, err
 	}
 
+	whole := release.Tracks
+
 	// Without a release each file keeps its own tags: nothing to assign.
 	if releaseID != "" {
 		order, err := match.Assign(found.Tracks, release.Tracks)
@@ -127,17 +129,21 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	}
 
 	tidy := s.rules.Tidy && !(releaseID == "" && isBootleg(folder))
-	wishes, err := s.measuredWishes(ctx, found.Tracks, release.Tracks, folder, releaseID, tidy)
+	wishes, err := s.wishesOf(found.Tracks, release.Tracks, folder, releaseID, tidy)
+	album, wishes, err := s.joining(mode, old, releaseID, whole, wishes, err)
+	if err != nil {
+		return Preview{}, err
+	}
+	if err := s.louden(ctx, wishes, album.gains()); err != nil {
+		return Preview{}, err
+	}
+
+	come, sides, left, err := s.along(wishes, found.Others, folder, album)
 	if err != nil {
 		return Preview{}, err
 	}
 
-	come, sides, left, err := s.along(wishes, found.Others, folder)
-	if err != nil {
-		return Preview{}, err
-	}
-
-	written, images, err := s.newFiles(ctx, wishes, come, tidy, fresh)
+	written, images, err := s.newFiles(ctx, wishes, come, tidy, fresh, album)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -146,23 +152,28 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	if err != nil {
 		return Preview{}, err
 	}
-	if mode == PreviewReplace {
-		if planned, err = s.replacing(planned, old); err != nil {
-			return Preview{}, err
-		}
+	if planned, err = s.placed(planned, mode, old, album); err != nil {
+		return Preview{}, err
 	}
-	return s.keep(planned, origin, wishes, left)
+	return s.keep(planned, origin, wishes, append(left, album.staying(folder)...))
 }
 
 // newFiles is the files an import writes itself (the cover taken out of
 // the tracks, lyrics), and what its copies do with embedded pictures.
-func (s *Service) newFiles(ctx context.Context, wishes []plan.Wish, come []sideFile, tidy bool, fresh freshness) ([]plan.Written, model.ImageAction, error) {
-	cover, images, err := s.coverOf(wishes, come, tidy)
+// album is the one the import joins, else nil: none takes the place of a
+// file there.
+func (s *Service) newFiles(ctx context.Context, wishes []plan.Wish, come []sideFile, tidy bool, fresh freshness, album *joined) ([]plan.Written, model.ImageAction, error) {
+	cover, images, err := s.coverOf(wishes, come, tidy, album)
 	if err != nil {
 		return nil, images, err
 	}
 	lyrics, err := s.lyricsFor(ctx, wishes, come, fresh)
-	return append(cover, lyrics...), images, err
+	// The only picture stays in the tracks when a broken file has its name.
+	if len(cover) > 0 && !album.takes(cover[0].Path) {
+		images = model.ImagesKeep
+	}
+	written := slices.DeleteFunc(append(cover, lyrics...), func(file plan.Written) bool { return !album.takes(file.Path) })
+	return written, images, err
 }
 
 // wishesOf is what each track should become, with its path in the library
@@ -239,7 +250,7 @@ func checkCount(files, tracks int, origin model.ChangeOrigin) error {
 // along is what comes along with the tracks of an inbox folder, and what
 // stays. A file named like a cover that is no readable picture stays: it
 // is no cover, so nothing is dropped or left out for it (E-18).
-func (s *Service) along(wishes []plan.Wish, others []model.File, folder string) (come []sideFile, sides []plan.Side, left []model.File, err error) {
+func (s *Service) along(wishes []plan.Wish, others []model.File, folder string, album *joined) (come []sideFile, sides []plan.Side, left []model.File, err error) {
 	var usable, broken []model.File
 	for _, file := range others {
 		ok := true
@@ -257,6 +268,8 @@ func (s *Service) along(wishes []plan.Wish, others []model.File, folder string) 
 	}
 
 	come, left = withSides(wishes, usable, folder)
+	come, kept := album.sifted(come)
+	left = append(left, kept...)
 	sides, err = s.sidesOf(folder, come)
 	return come, sides, append(left, broken...), err
 }

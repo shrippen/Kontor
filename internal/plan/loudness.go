@@ -27,14 +27,25 @@ var loudnessPrefixes = []string{"REPLAYGAIN_", "R128_"}
 // hold them, the sound of the others cannot be checked after writing.
 var noLoudness = []string{".wma", ".ape", ".wv", ".mpc"}
 
+// Gains says which values the tracks get.
+type Gains int
+
+const (
+	// AlbumGains: each track's own and the album's, for a whole album.
+	AlbumGains Gains = iota
+	// TrackGains: each track's own only, for a part of an album: values
+	// of the album would hold for these tracks alone.
+	TrackGains
+)
+
 // Loudness is the loudness tags of each track of one album; measured is in
 // the order of the tracks. target is the loudness ReplayGain leads to, in
-// LUFS. A track gets its own and the album's values, and
-// loses every other loudness tag. Silent tracks and those of
-// unknown loudness stay as they are; with an unknown one the album has no
-// values.
-func Loudness(tracks []model.Track, measured []model.Loudness, target float64) []model.Tags {
+// LUFS. A track gets its own and, with AlbumGains, the album's values, and
+// loses every other loudness tag. Silent tracks and those of unknown
+// loudness stay as they are; with an unknown one the album has no values.
+func Loudness(tracks []model.Track, measured []model.Loudness, target float64, gains Gains) []model.Tags {
 	album, hasAlbum := albumLoudness(measured)
+	hasAlbum = hasAlbum && gains == AlbumGains
 	out := make([]model.Tags, len(tracks))
 	for i, track := range tracks {
 		own := measured[i]

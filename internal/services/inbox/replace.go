@@ -36,6 +36,9 @@ const (
 	// PreviewReplace also puts the album there in the trash, in the same
 	// change: only the owner may ask for it, never auto.
 	PreviewReplace
+	// PreviewJoin copies only the tracks the album there lacks into its
+	// folder and leaves what lies there: only the owner, never auto.
+	PreviewJoin
 )
 
 // PreviewReplace is Preview that replaces the album the page of the inbox
@@ -43,6 +46,12 @@ const (
 // which the running server makes. An empty release is the one the page
 // names; another is refused (ErrNoThere).
 func (s *Service) PreviewReplace(ctx context.Context, folder, releaseID string) (Preview, error) {
+	return s.previewThere(ctx, folder, releaseID, PreviewReplace)
+}
+
+// previewThere is a preview of the owner that does something with the
+// album the page names for the folder.
+func (s *Service) previewThere(ctx context.Context, folder, releaseID string, mode PreviewMode) (Preview, error) {
 	if _, err := s.known(folder); err != nil {
 		return Preview{}, fmt.Errorf("%w: kontor serve searches the inbox folders, try again once it has", err)
 	}
@@ -60,12 +69,12 @@ func (s *Service) PreviewReplace(ctx context.Context, folder, releaseID string) 
 	if id, ok := musicbrainz.ReleaseID(releaseID); !ok || id != there.Release {
 		return Preview{}, fmt.Errorf("%w: the page names release %s", ErrNoThere, there.Release)
 	}
-	return s.preview(ctx, folder, there.Release, model.OriginOwner, PreviewReplace, there.Folder)
+	return s.preview(ctx, folder, there.Release, model.OriginOwner, mode, there.Folder)
 }
 
 // confirm makes sure the album the page names for the folder now is old,
-// the one the owner saw and asked to replace, as the release release; no
-// other is put in the trash.
+// the one the owner saw and asked to replace or complete, as the release
+// release; no other is touched.
 func (s *Service) confirm(folder, old, release string) error {
 	there, err := s.thereOf(folder)
 	if err != nil {

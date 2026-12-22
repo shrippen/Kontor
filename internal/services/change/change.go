@@ -500,7 +500,8 @@ func (s *Service) untouched(step model.Step, emptied bool) error {
 }
 
 // vacant makes sure the folder an import or a shelve creates is not there,
-// and the folder an import replaces holds exactly the files it takes.
+// the folder an import joins is as the preview saw it, and the folder an
+// import replaces holds exactly the files it takes.
 func (s *Service) vacant(change model.Change) error {
 	switch change.Kind {
 	case model.ChangeImport:
@@ -525,6 +526,9 @@ func (s *Service) vacant(change model.Change) error {
 }
 
 func (s *Service) vacantImport(change model.Change) error {
+	if len(change.Joins) > 0 {
+		return s.vacantJoin(change)
+	}
 	taken, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Folder})
 	if err != nil {
 		return err

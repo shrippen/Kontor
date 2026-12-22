@@ -53,11 +53,16 @@ type Change struct {
 	// before it copies the new files (E-10), else "". It may be Folder. The
 	// undo of such a change has it too.
 	Replaces string
-	State    ChangeState
-	Note     string // why it failed
-	Undoes   int64  // the change this one takes back, or 0
-	Created  time.Time
-	Steps    []Step
+	// Joins marks an import that adds the lacking tracks of an album to
+	// its folder, which is there (E-10): the names of the audio files the
+	// folder held at the preview, else none. The undo of such a change has
+	// them too.
+	Joins   []string
+	State   ChangeState
+	Note    string // why it failed
+	Undoes  int64  // the change this one takes back, or 0
+	Created time.Time
+	Steps   []Step
 }
 
 // StepKind is one of the ways a file may be altered.

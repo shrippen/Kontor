@@ -41,7 +41,7 @@ type ask struct {
 	change          int64
 	lane            string      // of askMove
 	mode            PreviewMode // of askPreview
-	old             string      // of PreviewReplace: the album the owner saw
+	old             string      // of PreviewReplace and PreviewJoin: the album the owner saw
 }
 
 // Writes says whether albums can be stored now: the queue is served, which
@@ -53,7 +53,8 @@ func (s *Service) Writes() bool { return s.queue.Serving() }
 // address); from bootleg, with no release, as it is (E-03). With
 // PreviewReplace the album old, the one the page names for the folder
 // (There.Folder), goes to the trash in the same change (E-10); ErrNoThere
-// if the page names another or none. It only queues: the queue plans, one
+// if the page names another or none; so with PreviewJoin, which adds the
+// lacking tracks to that album. It only queues: the queue plans, one
 // album after the other.
 func (s *Service) AskPreview(folder, release string, mode PreviewMode, old string) error {
 	release = strings.TrimSpace(release)
@@ -73,10 +74,12 @@ func (s *Service) AskPreview(folder, release string, mode PreviewMode, old strin
 		}
 		release = id
 	}
-	if mode == PreviewReplace {
+	if mode != PreviewAdd {
 		if err := s.confirm(folder, old, release); err != nil {
 			return err
 		}
+	}
+	if mode == PreviewReplace {
 		if err := s.alone(old); err != nil {
 			return err
 		}
@@ -183,9 +186,9 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 	if err != nil || id != 0 {
 		return err
 	}
-	// The row may have changed since the ask: the album replaced is the one
-	// the page names now, as the owner saw it.
-	if mode == PreviewReplace {
+	// The row may have changed since the ask: the album replaced or completed
+	// is the one the page names now, as the owner saw it.
+	if mode != PreviewAdd {
 		err = s.confirm(f.Folder, old, release)
 	}
 	if err == nil {

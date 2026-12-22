@@ -279,6 +279,7 @@ func Reverse(change model.Change) model.Change {
 		State:    model.StatePlanned,
 		Undoes:   change.ID,
 		Replaces: change.Replaces,
+		Joins:    change.Joins,
 	}
 	for _, step := range slices.Backward(change.Steps) {
 		out.Steps = append(out.Steps, ReverseStep(change, step))
