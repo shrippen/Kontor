@@ -24,7 +24,9 @@ const short = 64 << 10
 //	M4A, WAV   the length is written in front: only a cut shows
 //
 // A FLAC or MP3 that does not say how long it is may lack its end unseen if
-// it stops between two blocks, such an MP3 also a gap of whole blocks.
+// it stops between two blocks, such an MP3 also a gap of whole blocks. So may
+// a WAV written into a pipe, and RF64. Zeros in place of sound do not show in
+// M4A and WAV: there they may be silence.
 // Other formats are always Whole.
 func check(abs string) (model.Damage, error) {
 	f, err := os.Open(abs)
@@ -209,11 +211,15 @@ func oggRest(in io.Reader, streams, open int) (model.Damage, error) {
 // oggPage reads the next page into space; nil if there is none here.
 // io.EOF means the file ends where a page does.
 func oggPage(in io.Reader, space []byte) ([]byte, error) {
-	if _, err := io.ReadFull(in, space[:oggHead]); err != nil {
+	n, err := io.ReadFull(in, space[:oggHead])
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return nil, err
 	}
-	if string(space[:4]) != "OggS" {
+	if !strings.HasPrefix("OggS", string(space[:min(n, 4)])) {
 		return nil, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	list := space[oggHead : oggHead+int(space[26])]
 	if _, err := io.ReadFull(in, list); err != nil {

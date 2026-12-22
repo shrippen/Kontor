@@ -132,6 +132,27 @@ func TestCheckNoLength(t *testing.T) {
 		t.Errorf("MP3 with zeros up to the end: %q", got)
 	}
 
+	// The break may lie in the head of a frame, and the first frame may say
+	// that it knows no number.
+	last := len(mp3) / 2
+	for mp3Frame(mp3[last:]) == 0 || firstFrame(mp3, last, last+1) < 0 {
+		last++
+	}
+	for n := range 4 {
+		if got := checked(t, "a.mp3", slices.Concat(mp3[:last+n], zeros)); got != model.Cut {
+			t.Errorf("MP3 with %d bytes of a head, then zeros: %q", n, got)
+		}
+	}
+	silent := slices.Clone(sample(t, "noise.mp3"))
+	at := bytes.Index(silent, []byte("Info"))
+	if at < 0 {
+		at = bytes.Index(silent, []byte("Xing"))
+	}
+	silent[at+7] &^= 1
+	if got := checked(t, "a.mp3", slices.Concat(silent[:len(silent)/2], zeros)); got != model.Cut {
+		t.Errorf("MP3 without a number in its first frame, then zeros: %q", got)
+	}
+
 	// Other data behind the sound, e.g. an index some program left, is none.
 	index := bytes.Repeat([]byte{0, 0, 0, 0xea, 0, 0, 0, 0}, 10_000)
 	if got := checked(t, "a.mp3", slices.Concat(mp3, index)); got != model.Whole {
@@ -177,7 +198,7 @@ func TestCheckAround(t *testing.T) {
 	big := slices.Concat([]byte("RF64\xff\xff\xff\xffWAVE"), wav[12:])
 	for name, data := range map[string][]byte{
 		"tag before.ogg": slices.Concat(id3, sample(t, "noise.ogg")), "tag before.wav": slices.Concat(id3, wav), "rf64.wav": big,
-		"tag behind.m4a": slices.Concat(sample(t, "noise.m4a"), old), "zeros behind.ogg": slices.Concat(sample(t, "noise.ogg"), make([]byte, 128)),
+		"tag behind.m4a": slices.Concat(sample(t, "noise.m4a"), old), "zeros behind.ogg": slices.Concat(sample(t, "noise.ogg"), make([]byte, 128)), "zero behind.ogg": slices.Concat(sample(t, "noise.ogg"), make([]byte, 1)),
 		"tag behind.flac": slices.Concat(sample(t, "noise.flac"), old),
 	} {
 		if got := checked(t, name, data); got != model.Whole {

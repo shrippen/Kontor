@@ -60,7 +60,7 @@ func checkMP3(f *os.File, start, size int64) (model.Damage, error) {
 				return model.Holed, nil
 			}
 			// Cut in a head, or a download that had its space reserved.
-			if len(data)-at < 4 && data[at] == 0xff || promised == 0 && reserved(data[at:]) {
+			if len(data)-at < 4 && data[at] == 0xff || promised <= 1 && reserved(data[at:]) {
 				return model.Cut, nil
 			}
 			break
@@ -75,9 +75,10 @@ func checkMP3(f *os.File, start, size int64) (model.Damage, error) {
 }
 
 // reserved says whether what lies behind the last frame is space that was
-// never filled: many zeros and nothing else.
+// never filled: many zeros, at most behind the begun head of a frame.
 func reserved(rest []byte) bool {
-	return len(rest) > endSlack && len(bytes.Trim(rest, "\x00")) == 0
+	begun := bytes.TrimRight(rest, "\x00")
+	return len(rest) > endSlack && len(begun) < 4 && (len(begun) == 0 || begun[0] == 0xff)
 }
 
 // withoutTrailer takes tags from the end: ID3v1, and APE before it.
