@@ -299,17 +299,17 @@ func scanChange(row scanner) (model.Change, error) {
 
 // Tried returns the latest import from an inbox folder that was carried
 // out or began to be, and its state, or 0: one that only stayed planned
-// does not count. An undone one does, so the owner's undo stands.
+// does not count. An undone one does, so the owner's undo stands. One whose
+// files left the inbox does not: what lies there now is another album.
 func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err error) {
+	args := []any{model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck,
+		model.RootInbox, folder, folder,
+		model.RootInbox, folder, folder}
 	err = r.db.QueryRow(`SELECT c.id, c.state FROM changes c
 		WHERE c.kind = ? AND c.state IN (?, ?, ?, ?, ?, ?)
 		AND `+fmt.Sprintf(fromFolder, "?")+`
-		AND `+fmt.Sprintf(notShelved, "?")+`
-		ORDER BY c.id DESC LIMIT 1`,
-		model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck,
-		model.RootInbox, folder, folder,
-		model.RootInbox, folder, folder,
-		model.ChangeShelve, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck).Scan(&id, &state)
+		AND `+fmt.Sprintf(notGone, "?")+`
+		ORDER BY c.id DESC LIMIT 1`, append(args, goneArgs()...)...).Scan(&id, &state)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, "", nil
 	}
@@ -327,13 +327,24 @@ const inFolder = "s.from_root = ? AND s.from_rel > %[1]s || '/' AND s.from_rel <
 // folder; it needs what inFolder needs.
 const fromFolder = "c.id IN (SELECT s.change_id FROM steps s WHERE " + inFolder + ")"
 
-// notShelved holds when no later shelve change that stands took a file of
-// change c's folder away (the folder is another album now); a shelve that
-// was undone does not count. It needs what inFolder needs, then the kind
-// and four states.
-const notShelved = `NOT EXISTS (SELECT 1 FROM steps s JOIN changes sh ON sh.id = s.change_id
+// leaving holds when step %[1]s of change sh took its file out of the inbox
+// for change c: by a shelve, or into the trash by c or a later import (they
+// clear the inbox). It counts once sh is applied, a later shelve also while
+// unfinished. Its values are goneArgs.
+const leaving = `sh.kind IN (?, ?) AND (sh.kind = ? OR %[1]s.to_root = ?) AND sh.id >= c.id
+		AND (sh.state = ? OR (sh.kind = ? AND sh.id > c.id AND sh.state IN (?, ?, ?)))`
+
+func goneArgs() []any {
+	return []any{model.ChangeShelve, model.ChangeImport, model.ChangeShelve, model.RootTrash,
+		model.StateApplied, model.ChangeShelve, model.StateRunning, model.StateReverting, model.StateStuck}
+}
+
+// notGone holds when no file change c took from its folder, or lying there
+// then, left it since (leaving): what is there now is another album. It
+// needs what inFolder needs, then goneArgs.
+var notGone = `NOT EXISTS (SELECT 1 FROM steps s JOIN changes sh ON sh.id = s.change_id
 		WHERE ` + inFolder + `
-		AND sh.kind = ? AND sh.id > c.id AND sh.state IN (?, ?, ?, ?))`
+		AND ` + fmt.Sprintf(leaving, "s") + `)`
 
 // TriedStates is the state Tried gives, for many folders in one query; a
 // folder with no such import is missing.
@@ -343,14 +354,13 @@ func (r *Changes) TriedStates(folders []string) (map[string]model.ChangeState, e
 		return nil, err
 	}
 	const folder = "f.value"
+	args := []any{string(names),
+		model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck,
+		model.RootInbox, model.RootInbox}
 	rows, err := r.db.Query(`SELECT f.value, t.state FROM json_each(?) f JOIN changes t ON t.id = (SELECT max(c.id) FROM changes c
 		WHERE c.kind = ? AND c.state IN (?, ?, ?, ?, ?, ?)
 		AND `+fmt.Sprintf(fromFolder, folder)+`
-		AND `+fmt.Sprintf(notShelved, folder)+`)`,
-		string(names),
-		model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck,
-		model.RootInbox, model.RootInbox,
-		model.ChangeShelve, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck)
+		AND `+fmt.Sprintf(notGone, folder)+`)`, append(args, goneArgs()...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -370,11 +380,13 @@ func (r *Changes) TriedStates(folders []string) (map[string]model.ChangeState, e
 
 // Planned returns the newest import of the owner from an inbox folder that
 // is only planned, or 0. What the automatic import left planned does not
-// count.
+// count, nor does a preview from before the folder's files left.
 func (r *Changes) Planned(folder string) (int64, error) {
 	var id int64
-	err := r.db.QueryRow("SELECT c.id FROM changes c WHERE c.kind = ? AND c.state = ? AND c.origin = ? AND "+fmt.Sprintf(fromFolder, "?")+" ORDER BY c.id DESC LIMIT 1",
-		model.ChangeImport, model.StatePlanned, model.OriginOwner, model.RootInbox, folder, folder).Scan(&id)
+	args := []any{model.ChangeImport, model.StatePlanned, model.OriginOwner,
+		model.RootInbox, folder, folder,
+		model.RootInbox, folder, folder}
+	err := r.db.QueryRow("SELECT c.id FROM changes c WHERE c.kind = ? AND c.state = ? AND c.origin = ? AND "+fmt.Sprintf(fromFolder, "?")+" AND "+fmt.Sprintf(notGone, "?")+" ORDER BY c.id DESC LIMIT 1", append(args, goneArgs()...)...).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}
@@ -384,18 +396,20 @@ func (r *Changes) Planned(folder string) (int64, error) {
 // Imported returns the library folders of the other imports that took a
 // file of this import from the inbox and still stand or may. Undone and
 // failed ones do not count: their files are back; nor does one whose file
-// a later shelve took from there.
+// a later shelve took from there, or an earlier one that cleared the inbox:
+// this import was planned after it, so its file is a new one. A preview
+// older than the other import is still refused.
 func (r *Changes) Imported(change model.Change) ([]string, error) {
+	args := []any{change.ID, model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck,
+		model.RootInbox, change.ID, model.RootInbox}
 	rows, err := r.db.Query(`SELECT DISTINCT c.folder FROM changes c JOIN steps s ON s.change_id = c.id
 		WHERE c.id <> ? AND c.kind = ? AND c.state IN (?, ?, ?, ?) AND s.from_root = ?
 		AND s.from_rel IN (SELECT from_rel FROM steps WHERE change_id = ? AND from_root = ?)
 		AND NOT EXISTS (SELECT 1 FROM changes sh JOIN steps ss ON ss.change_id = sh.id
-			WHERE sh.kind = ? AND sh.id > c.id AND sh.state IN (?, ?, ?, ?)
+			WHERE `+fmt.Sprintf(leaving, "ss")+`
+			AND (sh.kind = ? OR c.id < ?)
 			AND ss.from_root = s.from_root AND ss.from_rel = s.from_rel)
-		ORDER BY c.folder`,
-		change.ID, model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck,
-		model.RootInbox, change.ID, model.RootInbox,
-		model.ChangeShelve, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck)
+		ORDER BY c.folder`, append(append(args, goneArgs()...), model.ChangeShelve, change.ID)...)
 	if err != nil {
 		return nil, err
 	}

@@ -372,7 +372,8 @@ func TestShelveFreesTheOldImport(t *testing.T) {
 	if err := w.good().Apply(second.ID); err != nil {
 		t.Errorf("the second album: %v", err)
 	}
-	if id, _, err := repos.NewChanges(w.db).Tried("new"); err != nil || id != second.ID {
-		t.Errorf("tried %d %v, want the second import %d", id, err, second.ID)
+	// Its originals left the inbox too: nothing there was tried.
+	if id, _, err := repos.NewChanges(w.db).Tried("new"); err != nil || id != 0 {
+		t.Errorf("tried %d %v, want none", id, err)
 	}
 }

@@ -14,6 +14,7 @@ import (
 // crash before, during or after its copy is repaired, and undo leaves the
 // library as it was.
 func TestSideFileSteps(t *testing.T) {
+	// The copies; after them the originals leave the inbox.
 	const steps = tracks + 1
 
 	w := newWorld(t)

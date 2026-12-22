@@ -42,6 +42,13 @@ var (
 	ErrLibrary = errors.New("this is not the library Kontor knows; is it mounted?")
 	// ErrUnfinished means an earlier change of the same album is still open.
 	ErrUnfinished = errors.New("an earlier change of this album comes first")
+	// ErrOutdated means the preview would leave the originals in the inbox.
+	ErrOutdated = errors.New("this preview was made before an import took the files out of the inbox; make a new one")
+	// ErrNoOriginal means an original cannot come back: the trash was
+	// emptied or the file in it changed.
+	ErrNoOriginal = errors.New("the original is no longer in the trash as Kontor put it there")
+	// ErrBlocked means a file lies where an original would go back.
+	ErrBlocked = errors.New("another file is where the original would go back")
 	// errCatalogue means the change is done, but the album it leaves behind
 	// cannot be read into the catalogue.
 	errCatalogue = errors.New("the change is done, but the folder cannot be read")
@@ -437,6 +444,10 @@ func (s *Service) applyLocked(id int64) error {
 	if change.State != model.StatePlanned {
 		return fmt.Errorf("apply change %d (%s): %w", id, change.State, ErrState)
 	}
+	// Never half: an old preview is planned anew, not carried out.
+	if change.Kind == model.ChangeImport && !plan.Cleared(change) {
+		return fmt.Errorf("apply change %d: %w", id, ErrOutdated)
+	}
 	if err := s.freeAll(change); err != nil {
 		return err
 	}
@@ -482,10 +493,13 @@ func (s *Service) untouched(step model.Step, emptied bool) error {
 		if err != nil {
 			return err
 		}
-		if status != apply.Before {
-			return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
+		if status == apply.Before {
+			return nil
 		}
-		return nil
+		if step.From.Root == model.RootTrash && step.To.Root == model.RootInbox {
+			return s.unrestorable(step)
+		}
+		return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
 	}
 
 	// A written file has no source.
@@ -497,6 +511,18 @@ func (s *Service) untouched(step model.Step, emptied bool) error {
 		return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
 	}
 	return err
+}
+
+// unrestorable says why an original cannot come back from the trash.
+func (s *Service) unrestorable(step model.Step) error {
+	sum, err := s.writer.Sum(step.From)
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && sum != step.FromSum) {
+		return fmt.Errorf("%w: %w: %s", ErrChanged, ErrNoOriginal, step.From)
+	}
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("%w: %w: %s", ErrChanged, ErrBlocked, step.To)
 }
 
 // vacant makes sure the folder an import or a shelve creates is not there,

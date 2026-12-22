@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
@@ -157,6 +158,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	if planned, err = s.placed(planned, mode, old, album); err != nil {
 		return Preview{}, err
 	}
+	planned = plan.Clear(planned, filepath.ToSlash(folder), time.Now())
 	return s.keep(planned, origin, wishes, append(left, album.staying(folder)...))
 }
 

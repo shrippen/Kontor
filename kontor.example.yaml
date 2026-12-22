@@ -37,8 +37,8 @@ loudness_target: -23
 # its embedded pictures when the album keeps its cover as a file: its own
 # (cover.jpg ...) or the embedded front cover, saved as cover.*. Tracks with
 # differing or several pictures keep them.
-# The files in the inbox stay as they are; a bootleg keeps its tags. A tag
-# listed under tags: keep or ignore below stays as those rules say.
+# The originals go to the trash as they are; a bootleg keeps its tags. A
+# tag listed under tags: keep or ignore below stays as those rules say.
 tidy: true
 
 # Navidrome's address, e.g. http://navidrome:4533. After a change Kontor has

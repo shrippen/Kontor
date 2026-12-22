@@ -220,6 +220,53 @@ func Replace(imp model.Change, folder string, held []Held, now time.Time) (model
 	return imp, nil
 }
 
+// Clear makes an import also take the originals out of the inbox folder:
+// after every copy is written and checked, each file it copied from there
+// moves to the trash, unchanged. What it did not copy stays. Reverse brings
+// them back first.
+func Clear(imp model.Change, folder string, now time.Time) model.Change {
+	folder = path.Clean(folder)
+	to := InTrash(folder, now)
+	for _, step := range imp.Steps {
+		if !takesOriginal(step) {
+			continue
+		}
+		name := strings.TrimPrefix(step.From.Rel, folder+"/")
+		imp.Steps = append(imp.Steps, model.Step{
+			Kind:    model.StepMove,
+			From:    step.From,
+			To:      model.Place{Root: to.Root, Rel: path.Join(to.Rel, name)},
+			FromSum: step.FromSum,
+		})
+	}
+	return imp
+}
+
+// Cleared says whether every file the change copies from the inbox leaves
+// it too. A preview stored before imports cleared the inbox does not.
+func Cleared(change model.Change) bool {
+	gone := map[model.Place]bool{}
+	for _, step := range change.Steps {
+		if Clearing(step) {
+			gone[step.From] = true
+		}
+	}
+	return !slices.ContainsFunc(change.Steps, func(step model.Step) bool {
+		return takesOriginal(step) && !gone[step.From]
+	})
+}
+
+// Clearing says whether a step takes an original out of the inbox into the
+// trash.
+func Clearing(step model.Step) bool {
+	return step.Kind == model.StepMove && step.From.Root == model.RootInbox && step.To.Root == model.RootTrash
+}
+
+// takesOriginal says whether a step copies a file of the inbox.
+func takesOriginal(step model.Step) bool {
+	return step.Kind == model.StepCopy && step.From.Root == model.RootInbox
+}
+
 // Vacated is the files a replacement or its undo moves out of the
 // library, by their names below the folder they leave (the replaced one;
 // for the undo, the same folder if the new album came in there); none for

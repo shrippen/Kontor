@@ -99,6 +99,7 @@ func (w world) planned(t *testing.T) model.Change {
 	if err != nil {
 		t.Fatal(err)
 	}
+	out = plan.Clear(out, "new", time.Now())
 	if out, err = w.changes.Preview(out, model.OriginOwner); err != nil {
 		t.Fatal(err)
 	}

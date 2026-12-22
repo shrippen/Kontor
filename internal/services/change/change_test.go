@@ -29,6 +29,7 @@ const tracks = 3
 type world struct {
 	folders files.Folders
 	db      *sql.DB
+	imports *time.Duration // so far: each gets its own, repeatable stamp in the trash
 }
 
 func newWorld(t *testing.T) world {
@@ -38,7 +39,7 @@ func newWorld(t *testing.T) world {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
-	w := world{folders: testkit.Folders(t), db: d}
+	w := world{folders: testkit.Folders(t), db: d, imports: new(time.Duration)}
 	if err := w.good().Adopt(); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +117,8 @@ func (w world) imported(t *testing.T, ext, from, to string, withSide bool, image
 	if err != nil {
 		t.Fatal(err)
 	}
-	return planned
+	*w.imports += time.Second
+	return plan.Clear(planned, from, replaceTime.Add(*w.imports))
 }
 
 func (w world) library(t *testing.T) map[string]string {
@@ -154,7 +156,7 @@ func TestImportAndUndo(t *testing.T) {
 				t.Errorf("library differs: %v", got)
 			}
 			if got := testkit.Tree(t, w.folders[model.RootInbox]); !maps.Equal(got, inbox) {
-				t.Error("inbox changed")
+				t.Error("inbox differs after undo")
 			}
 			if state := w.state(t, planned.ID); state != model.StateUndone {
 				t.Errorf("state %s", state)
@@ -168,7 +170,7 @@ func TestImportAndUndo(t *testing.T) {
 
 // A step that fails leaves the library as it was.
 func TestFailureTakesAllBack(t *testing.T) {
-	for at := range tracks {
+	for at := range 2 * tracks {
 		w := newWorld(t)
 		planned := w.planned(t, ".flac")
 		library := w.library(t)
@@ -190,7 +192,7 @@ func TestFailureTakesAllBack(t *testing.T) {
 // result is the same as without a crash.
 func TestCrashIsRepaired(t *testing.T) {
 	for _, how := range []testkit.FailHow{testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter} {
-		for at := range tracks {
+		for at := range 2 * tracks {
 			w := newWorld(t)
 			planned := w.planned(t, ".flac")
 			library := w.library(t)
@@ -421,7 +423,7 @@ func TestCrashWhileTakingBack(t *testing.T) {
 
 // An undo is a change like any other, with the same promises.
 func TestUndoFailsAndCrashes(t *testing.T) {
-	for at := range tracks {
+	for at := range 2 * tracks {
 		for _, how := range []testkit.FailHow{testkit.FailError, testkit.FailCrashBefore, testkit.FailCrashAfter} {
 			w := newWorld(t)
 			planned := w.planned(t, ".flac")
@@ -782,6 +784,8 @@ func TestImportOnceAfterRemoval(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Its files left the inbox; even copied back there, it stays refused.
+	testkit.Album(t, w.folders, "new", ".flac", tracks)
 	if err := w.good().Apply(old.ID); !errors.Is(err, change.ErrImported) {
 		t.Errorf("old preview: %v, want ErrImported", err)
 	}

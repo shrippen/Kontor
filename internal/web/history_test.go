@@ -13,6 +13,7 @@ import (
 
 	"kontor/internal/db"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
@@ -174,6 +175,8 @@ func speedHistory(t *testing.T, d *sql.DB) {
 			c.Steps = append(c.Steps, model.Step{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: fmt.Sprintf("auto/Done %d/%02d.flac", i, n)}, To: model.Place{Root: model.RootLibrary, Rel: fmt.Sprintf("%s/%02d.flac", c.Folder, n)},
 				After: model.Tags{"ALBUM": {"Album"}, "ALBUMARTIST": {"Artist"}}})
 		}
+		// Then the originals leave the inbox.
+		c = plan.Clear(c, fmt.Sprintf("auto/Done %d", i), c.Created)
 		if _, err := log.Add(c); err != nil {
 			t.Fatal(err)
 		}

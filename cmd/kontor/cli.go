@@ -386,7 +386,8 @@ func printChange(out io.Writer, c model.Change) {
 	if len(c.Joins) > 0 {
 		fmt.Fprintf(out, "  joins %s: only the lacking tracks, what is there stays\n", c.Folder)
 	}
-	for _, step := range change.View(c) {
+	steps, originals := change.Originals(change.View(c))
+	for _, step := range steps {
 		if step.Kind == model.StepWrite {
 			fmt.Fprintf(out, "  %s %s\n", step.Kind, step.To)
 		} else {
@@ -401,6 +402,9 @@ func printChange(out io.Writer, c model.Change) {
 		for _, tag := range step.Tags {
 			printTag(out, tag)
 		}
+	}
+	if originals > 0 {
+		fmt.Fprintf(out, "  the originals go to the trash (%d files)\n", originals)
 	}
 }
 

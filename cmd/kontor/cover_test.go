@@ -162,13 +162,14 @@ func TestEmbeddedCover(t *testing.T) {
 
 			kontor(t, "apply", "1")
 			checkAlbum(t, filepath.Join(folders[model.RootLibrary], tidyAlbum), c)
-			if got := testkit.Tree(t, folders[model.RootInbox]); !maps.Equal(got, inbox) {
-				t.Error("inbox changed")
-			}
+			leftIn(t, inbox, testkit.Tree(t, folders[model.RootInbox]))
 
 			kontor(t, "undo", "1")
 			if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
 				t.Errorf("library differs after undo: %v", got)
+			}
+			if got := testkit.Tree(t, folders[model.RootInbox]); !maps.Equal(got, inbox) {
+				t.Errorf("inbox differs after undo: %v", got)
 			}
 		})
 	}
@@ -285,8 +286,10 @@ func TestUnreadableCoverFile(t *testing.T) {
 			if got := embedded(t, filepath.Join(album, tidyTrack)); len(got) != c.kept {
 				t.Errorf("%d pictures, want %d", len(got), c.kept)
 			}
+			leftIn(t, inbox, testkit.Tree(t, folders[model.RootInbox]))
+			kontor(t, "undo", "1")
 			if got := testkit.Tree(t, folders[model.RootInbox]); !maps.Equal(got, inbox) {
-				t.Error("inbox changed")
+				t.Errorf("inbox differs after undo: %v", got)
 			}
 		})
 	}

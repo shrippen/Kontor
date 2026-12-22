@@ -153,6 +153,21 @@ func TestTriedStates(t *testing.T) {
 	add(model.ChangeImport, "a/undone", model.StateApplied)
 	add(model.ChangeImport, "a/undone", model.StateUndone)
 	add(model.ChangeImport, "a/shelved", model.StateApplied)
+	// An import that cleared the folder frees it, also from the ones before;
+	// a running or taken back one does not.
+	clears := func(folder string, state model.ChangeState) {
+		t.Helper()
+		from := model.Place{Root: model.RootInbox, Rel: folder + "/1.flac"}
+		steps := []model.Step{{Kind: model.StepMove, From: from, To: model.Place{Root: model.RootTrash, Rel: "t/1.flac"}}}
+		_, err := changes.Add(model.Change{Kind: model.ChangeImport, Title: "A", Folder: "A", State: state, Steps: steps})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(model.ChangeImport, "a/cleared", model.StateUndone)
+	clears("a/cleared", model.StateApplied)
+	clears("a/clearing", model.StateRunning)
+	clears("a/restored", model.StateUndone)
 	add(model.ChangeShelve, "a/shelved", model.StateApplied)
 
 	// Names around "a/applied/" in the order of the index are other folders.
@@ -160,7 +175,7 @@ func TestTriedStates(t *testing.T) {
 		add(model.ChangeImport, near, model.StateFailed)
 	}
 
-	folders := []string{"a/applied", "a/applied!", "a/applied.", "a/applied0", "a/planned", "a/undone", "a/shelved", "a/none", "a/app"}
+	folders := []string{"a/applied", "a/applied!", "a/applied.", "a/applied0", "a/planned", "a/undone", "a/shelved", "a/none", "a/app", "a/cleared", "a/clearing", "a/restored"}
 	got, err := changes.TriedStates(folders)
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +186,8 @@ func TestTriedStates(t *testing.T) {
 			t.Errorf("%s: %q, want %q (%v)", folder, got[folder], want, err)
 		}
 	}
-	if got["a/applied"] != model.StateApplied || got["a/applied0"] != model.StateFailed || got["a/undone"] != model.StateUndone || len(got) != 5 {
+	if got["a/applied"] != model.StateApplied || got["a/applied0"] != model.StateFailed || got["a/undone"] != model.StateUndone ||
+		got["a/clearing"] != model.StateRunning || got["a/restored"] != model.StateUndone || len(got) != 7 {
 		t.Errorf("got %v", got)
 	}
 }

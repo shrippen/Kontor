@@ -1,13 +1,22 @@
 package web_test
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"kontor/internal/db"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/inbox"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
 )
 
 const (
@@ -69,16 +78,26 @@ func TestInboxShelveAsk(t *testing.T) {
 	waitGone(t, server, `value="0:bootleg/Many"`)
 }
 
-// A stored folder has its check box too.
+// A folder an older Kontor stored and left in the inbox has its check box
+// too.
 func TestInboxShelveStoredRow(t *testing.T) {
-	server, in := inboxWith(t)
-	watching(t, in)
-	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Live"}}, "same-origin"); got != http.StatusSeeOther {
-		t.Fatalf("preview: %d, want 303", got)
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	picks := shownPicks(t, server, 1)
-	if status, _ := postLocation(t, server, manyStore, url.Values{"pick": picks}); status != http.StatusSeeOther {
-		t.Fatalf("store: %d, want 303", status)
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "bootleg/Live", ".flac", 1)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	if err := in.Pass(context.Background(), time.Now().Add(2*time.Minute), inbox.OnlySearch); err != nil {
+		t.Fatal(err)
+	}
+	watching(t, in)
+
+	old := model.Step{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: "bootleg/Live/track 1.flac"},
+		To: model.Place{Root: model.RootLibrary, Rel: "A/Live/01.flac"}}
+	if _, err := repos.NewChanges(d).Add(model.Change{Kind: model.ChangeImport, State: model.StateApplied, Folder: "A/Live", Steps: []model.Step{old}}); err != nil {
+		t.Fatal(err)
 	}
 
 	body := pageHas(t, server, ">eingelagert<")

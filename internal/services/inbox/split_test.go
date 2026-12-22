@@ -177,13 +177,19 @@ func TestSplit(t *testing.T) {
 		t.Errorf("store a split folder: %v", err)
 	}
 
-	// The split is the first change.
+	// The split is the first change. The import took a file of it away, so
+	// that one is taken back first.
 	list, err := w.changes.List(10)
 	if err != nil || len(list) != 2 {
 		t.Fatalf("changes %v %v", list, err)
 	}
-	if _, err := w.Service.changes.Undo(list[1].ID); err != nil {
-		t.Fatal(err)
+	if _, err := w.Service.changes.Undo(list[1].ID); !errors.Is(err, change.ErrChanged) {
+		t.Errorf("undo of the split before the import: %v", err)
+	}
+	for _, id := range []int64{p.Change.ID, list[1].ID} {
+		if _, err := w.Service.changes.Undo(id); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if got := w.inbox(t); !maps.Equal(got, before) {
 		t.Errorf("inbox differs after undo: %v", got)

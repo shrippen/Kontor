@@ -1,0 +1,330 @@
+package change_test
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"kontor/internal/files/apply"
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/plan"
+	"kontor/internal/services/change"
+	"kontor/internal/testkit"
+)
+
+const (
+	discFrom = "auto/Fog"
+	// The kind of clearing that is discs.
+	discKind = "disc folders and a rest"
+	// The file of the folder no import knows.
+	restFile = discFrom + "/booklet.txt"
+)
+
+// discs is an import of an album in disc folders with a cover, next to a
+// file that stays; not stored.
+func (w world) discs(t *testing.T) model.Change {
+	t.Helper()
+	var wishes []plan.Wish
+	for disc := 1; disc <= 2; disc++ {
+		rel := fmt.Sprintf("%s/CD%d/01.flac", discFrom, disc)
+		testkit.Audio(t, filepath.Join(w.folders[model.RootInbox], rel), model.Tags{"TITLE": {rel}})
+		place := model.Place{Root: model.RootInbox, Rel: rel}
+		wishes = append(wishes, plan.Wish{Track: model.Track{Place: place}, Sum: w.sum(t, place),
+			Path: fmt.Sprintf("%s/%02d.01.flac", newFolder, disc), Tags: model.Tags{"ALBUM": {"Album"}}})
+	}
+	w.write(t, discFrom+"/cover.jpg", "picture")
+	w.write(t, restFile, "mine")
+	cover := model.Place{Root: model.RootInbox, Rel: discFrom + "/cover.jpg"}
+	planned, err := plan.Import("Fog", wishes, []plan.Side{{From: cover, Sum: w.sum(t, cover), Path: newFolder + "/cover.jpg"}}, nil, model.ImagesKeep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return plan.Clear(planned, discFrom, replaceTime)
+}
+
+func (w world) sum(t *testing.T, place model.Place) string {
+	t.Helper()
+	sum, err := scan.SumAt(w.folders, place)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sum
+}
+
+func (w world) inbox(t *testing.T) map[string]string {
+	t.Helper()
+	return below(testkit.Tree(t, w.folders[model.RootInbox]), w.folders[model.RootInbox])
+}
+
+// clearing are the kinds of import, each as a stored preview.
+var clearing = map[string]func(t *testing.T, w world) model.Change{
+	"plain": func(t *testing.T, w world) model.Change {
+		return w.plannedWith(t, ".flac", "auto/new", newFolder, true)
+	},
+	discKind: func(t *testing.T, w world) model.Change {
+		planned, err := w.good().Preview(w.discs(t), model.OriginOwner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return planned
+	},
+	"replace": func(t *testing.T, w world) model.Change {
+		w.oldAlbum(t)
+		return w.plannedReplace(t, newFolder)
+	},
+	"join": func(t *testing.T, w world) model.Change {
+		w.halfAlbum(t)
+		return w.plannedJoin(t)
+	},
+}
+
+// snapshot is inbox and library, to compare.
+type snapshot struct{ inbox, library map[string]string }
+
+func (w world) snapshot(t *testing.T) snapshot {
+	t.Helper()
+	return snapshot{w.inbox(t), below(w.library(t), w.folders[model.RootLibrary])}
+}
+
+func (s snapshot) equal(o snapshot) bool {
+	return maps.Equal(s.inbox, o.inbox) && maps.Equal(s.library, o.library)
+}
+
+// The originals leave the inbox for the trash after the last copy, byte for
+// byte; what was not copied stays. Undo gives back both trees.
+func TestImportClearsInbox(t *testing.T) {
+	for name, plannedBy := range clearing {
+		w := newWorld(t)
+		planned := plannedBy(t, w)
+		before := w.snapshot(t)
+		copied, moved := map[model.Place]bool{}, 0
+		for _, step := range planned.Steps {
+			switch {
+			case plan.Clearing(step):
+				moved++
+			case moved > 0:
+				t.Errorf("%s: %s after an original left", name, step.To)
+			case step.Kind == model.StepCopy:
+				copied[step.From] = true
+			}
+		}
+		if moved != len(copied) {
+			t.Errorf("%s: %d originals leave, %d were copied", name, moved, len(copied))
+		}
+
+		if err := w.good().Apply(planned.ID); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for _, step := range planned.Steps {
+			if !plan.Clearing(step) {
+				continue
+			}
+			if _, err := os.Stat(w.path(step.From)); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("%s: %s is still in the inbox", name, step.From)
+			}
+			if got := w.sum(t, step.To); got != step.FromSum {
+				t.Errorf("%s: %s is not the original", name, step.To)
+			}
+		}
+		if _, err := w.good().Undo(planned.ID); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := w.snapshot(t); !got.equal(before) {
+			t.Errorf("%s: after undo: %v", name, got)
+		}
+	}
+}
+
+// An error at any step leaves the inbox whole and the library as it was.
+func TestClearErrorAtEveryStep(t *testing.T) {
+	for name, plannedBy := range clearing {
+		for at, steps := 0, 1; at < steps; at++ {
+			w := newWorld(t)
+			planned := plannedBy(t, w)
+			steps = len(planned.Steps)
+			before := w.snapshot(t)
+
+			if err := w.service(w.failing(at, testkit.FailError, nil)).Apply(planned.ID); !errors.Is(err, testkit.ErrFail) {
+				t.Errorf("%s, step %d: %v", name, at, err)
+			}
+			if got := w.snapshot(t); !got.equal(before) || w.state(t, planned.ID) != model.StateFailed {
+				t.Errorf("%s, step %d: %s %v", name, at, w.state(t, planned.ID), got)
+			}
+		}
+	}
+}
+
+// The crash tests take the import with the most kinds of steps; replace and
+// join have their own (TestReplace..., TestJoin...).
+var crashes = []testkit.FailHow{testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter}
+
+// A crash before, during or after any step is repaired; the originals are
+// gone and undo gives back both trees.
+func TestClearCrashIsRepaired(t *testing.T) {
+	plannedBy := clearing[discKind]
+	for _, how := range crashes {
+		for at, steps := 0, 1; at < steps; at++ {
+			w := newWorld(t)
+			planned := plannedBy(t, w)
+			steps = len(planned.Steps)
+			before := w.snapshot(t)
+			what := fmt.Sprintf("crash %d at %d", how, at)
+
+			crash(t, func() { _ = w.service(w.failing(at, how, nil)).Apply(planned.ID) })
+			if err := w.good().Repair(); err != nil {
+				t.Fatalf("%s: %v", what, err)
+			}
+			if state := w.state(t, planned.ID); state != model.StateApplied {
+				t.Errorf("%s: state %s", what, state)
+			}
+			if _, err := w.good().Undo(planned.ID); err != nil {
+				t.Errorf("%s: undo: %v", what, err)
+			}
+			if got := w.snapshot(t); !got.equal(before) {
+				t.Errorf("%s: after undo: %v", what, got)
+			}
+		}
+	}
+}
+
+// The undo keeps the same promises: an error takes it back, a crash is
+// repaired.
+func TestClearUndoFailsAndCrashes(t *testing.T) {
+	plannedBy := clearing[discKind]
+	for _, how := range append([]testkit.FailHow{testkit.FailError}, crashes...) {
+		for at, steps := 0, 1; at < steps; at++ {
+			w := newWorld(t)
+			planned := plannedBy(t, w)
+			steps = len(planned.Steps)
+			before := w.snapshot(t)
+			if err := w.good().Apply(planned.ID); err != nil {
+				t.Fatal(err)
+			}
+			full := w.snapshot(t)
+			what := fmt.Sprintf("how %d at %d", how, at)
+
+			service := w.service(w.failing(at, how, nil))
+			if how == testkit.FailError {
+				if _, err := service.Undo(planned.ID); !errors.Is(err, testkit.ErrFail) {
+					t.Errorf("%s: %v", what, err)
+				}
+				if got := w.snapshot(t); !got.equal(full) {
+					t.Errorf("%s: failed undo left %v", what, got)
+				}
+				if _, err := w.good().Undo(planned.ID); err != nil {
+					t.Errorf("%s: second undo: %v", what, err)
+				}
+			} else {
+				crash(t, func() { _, _ = service.Undo(planned.ID) })
+				if err := w.good().Repair(); err != nil {
+					t.Errorf("%s: repair: %v", what, err)
+				}
+			}
+			if got := w.snapshot(t); !got.equal(before) || w.state(t, planned.ID) != model.StateUndone {
+				t.Errorf("%s: %s %v", what, w.state(t, planned.ID), got)
+			}
+		}
+	}
+}
+
+// Without its original, or with its place taken, an import is not taken
+// back; nothing changes.
+func TestClearUndoRefused(t *testing.T) {
+	for name, c := range map[string]struct {
+		edit func(w world, moved model.Step) error
+		want error
+	}{
+		"trash emptied":    {func(w world, moved model.Step) error { return os.Remove(w.path(moved.To)) }, change.ErrNoOriginal},
+		"original changed": {func(w world, moved model.Step) error { return os.WriteFile(w.path(moved.To), []byte("x"), 0o644) }, change.ErrNoOriginal},
+		"place taken": {func(w world, moved model.Step) error {
+			if err := os.MkdirAll(filepath.Dir(w.path(moved.From)), 0o755); err != nil {
+				return err
+			}
+			return os.WriteFile(w.path(moved.From), []byte("another"), 0o644)
+		}, change.ErrBlocked},
+	} {
+		w := newWorld(t)
+		planned := w.planned(t, ".flac")
+		if err := w.good().Apply(planned.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.edit(w, planned.Steps[len(planned.Steps)-1]); err != nil {
+			t.Fatal(err)
+		}
+		before, trash := w.snapshot(t), w.trash(t)
+
+		if _, err := w.good().Undo(planned.ID); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+		if got := w.snapshot(t); !got.equal(before) || !maps.Equal(w.trash(t), trash) {
+			t.Errorf("%s: files changed: %v", name, got)
+		}
+		if state := w.state(t, planned.ID); state != model.StateApplied {
+			t.Errorf("%s: state %s", name, state)
+		}
+	}
+}
+
+// uncleared is the preview of an older Kontor: copies only.
+func uncleared(c model.Change) model.Change {
+	steps := []model.Step{}
+	for _, step := range c.Steps {
+		if !plan.Clearing(step) {
+			steps = append(steps, step)
+		}
+	}
+	c.Steps = steps
+	return c
+}
+
+// A preview stored before imports cleared the inbox is not carried out; one
+// that had begun is finished as it was, and taken back as before.
+func TestImportFromBeforeClearing(t *testing.T) {
+	w := newWorld(t)
+	planned, err := w.good().Preview(uncleared(w.imported(t, ".flac", "new", newFolder, true, model.ImagesKeep)), model.OriginOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := w.snapshot(t)
+
+	if err := w.good().Apply(planned.ID); !errors.Is(err, change.ErrOutdated) {
+		t.Errorf("apply: %v", err)
+	}
+	if got := w.snapshot(t); !got.equal(before) || w.state(t, planned.ID) != model.StatePlanned {
+		t.Errorf("done by half: %v", got)
+	}
+
+	if _, err := w.db.Exec("UPDATE changes SET state = ? WHERE id = ?", model.StateRunning, planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Repair(); err != nil || w.state(t, planned.ID) != model.StateApplied {
+		t.Fatalf("repair: %v", err)
+	}
+	if got := w.inbox(t); !maps.Equal(got, before.inbox) {
+		t.Errorf("inbox: %v", got)
+	}
+	if _, err := w.good().Undo(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.snapshot(t); !got.equal(before) {
+		t.Errorf("after undo: %v", got)
+	}
+}
+
+// Read-only, no original leaves the inbox.
+func TestClearReadOnly(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	before := w.snapshot(t)
+
+	if err := w.service(apply.New(w.folders, apply.ReadOnly)).Apply(planned.ID); !errors.Is(err, apply.ErrReadOnly) {
+		t.Errorf("got %v", err)
+	}
+	if got := w.snapshot(t); !got.equal(before) {
+		t.Errorf("files changed: %v", got)
+	}
+}

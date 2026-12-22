@@ -24,7 +24,7 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 | Befehl | Aufgabe |
 |---|---|
 | `kontor preview [--replace\|--join] <Ordner> [Release-ID oder -Adresse]` | Import planen, mit MusicBrainz oder den eigenen Tags; `--replace` legt das Album, das die Seite „Eingang“ als vorhanden nennt (am Zielordner oder an derselben Veröffentlichung), im selben Schritt in den Papierkorb (der Ordner muss vorher vom laufenden Server gesucht sein; ohne Release gilt der der Seite, ein anderer wird abgelehnt); `--join` kopiert stattdessen nur die Titel, die diesem Album fehlen, in dessen Ordner |
-| `kontor apply <Nr>` | Plan ausführen |
+| `kontor apply <Nr>` | Plan ausführen; ein Import legt danach die unveränderten Originale aus dem Eingang in den Papierkorb, was er nicht mitnimmt, bleibt |
 | `kontor undo <Nr>` | Zurücknehmen; geht nicht, wenn eine Datei seitdem geändert wurde |
 | `kontor retry <Nr>` | Festgefahrene Änderung weiter zurücknehmen, nachdem das Hindernis weg ist |
 | `kontor changes` | Verlauf |

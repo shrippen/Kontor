@@ -226,7 +226,7 @@ func TestInboxPlanShown(t *testing.T) {
 		t.Fatalf("preview: %d, want 303", got)
 	}
 	body := pageHas(t, server, storeForm)
-	for _, want := range []string{"<details", "RELEASESTATUS", ">neu<", "bootleg", "track 1.flac", ">Einlagern<", "neu: <code>", ".lrc</code>", "Vorschau für: Live", `<details class="fold" open>`} {
+	for _, want := range []string{"<details", "RELEASESTATUS", ">neu<", "bootleg", "track 1.flac", ">Einlagern<", "neu: <code>", ".lrc</code>", "Vorschau für: Live", `<details class="fold" open>`, "Die Originale kommen in den Papierkorb ("} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%q missing from the plan:\n%s", want, body)
 		}
@@ -271,8 +271,8 @@ func TestInboxStore(t *testing.T) {
 		t.Fatalf("store: %d, want 303", got)
 	}
 
-	// The background run takes the ask: the row shows the album stored.
-	pageHas(t, server, ">eingelagert<")
+	// The background run takes the ask: the folder leaves the inbox.
+	waitGone(t, server, ":bootleg/Live\"")
 }
 
 // A step that drops the pictures embedded in its copy says so in the plan,

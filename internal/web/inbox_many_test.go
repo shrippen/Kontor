@@ -111,7 +111,9 @@ func TestInboxManyAsk(t *testing.T) {
 	if _, body := get(t, server, where, "en"); !strings.Contains(body, "2 requests taken, 1 skipped.") {
 		t.Errorf("no note on the page:\n%s", body)
 	}
-	pageHas(t, server, ">eingelagert<")
+	// Imported, the first folder leaves the inbox; the second wants the
+	// same library folder and waits.
+	waitGone(t, server, ":bootleg/Live\"")
 }
 
 // Many are refused with no folder chosen, from another site, and with the
@@ -171,7 +173,7 @@ func TestInboxManyUnseen(t *testing.T) {
 	if status != http.StatusSeeOther || where != "/eingang?angenommen=0&uebersprungen=1" {
 		t.Errorf("store of a replaced preview: %d to %q, want 303 to 0 taken, 1 skipped", status, where)
 	}
-	if _, body := get(t, server, "/eingang", "de"); strings.Contains(body, ">eingelagert<") {
+	if _, body := get(t, server, "/verlauf", "de"); !strings.Contains(body, "Noch keine Änderung") {
 		t.Errorf("an import of a preview the page did not show:\n%s", body)
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/services/jobs"
 )
 
@@ -131,12 +132,13 @@ func (s *Service) known(folder string) (model.Found, error) {
 	return f, nil
 }
 
-// stale says whether the folder was searched again after the preview was
-// made: a search is stored only when the folder was written to. A write
+// stale says whether the preview no longer holds: it would leave the
+// originals in the inbox (made before imports cleared it), or the folder
+// was searched again after it was made: a search is stored only when the folder was written to. A write
 // shows there once the folder has been quiet. Only Kontor's own clock
 // counts; Created has whole seconds.
 func stale(f model.Found, planned model.Change) bool {
-	return f.Searched.Unix() > planned.Created.Unix()
+	return !plan.Cleared(planned) || f.Searched.Unix() > planned.Created.Unix()
 }
 
 // enqueue hands the ask to the queue; a failure is handled as in a pass.
@@ -229,5 +231,29 @@ func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) erro
 	if err := s.changes.Writable(); err != nil {
 		return err
 	}
-	return s.outcome(ctx, f, "import", s.changes.Apply(id), retryLater)
+	if err := s.changes.Apply(id); err != nil {
+		return s.outcome(ctx, f, "import", err, retryLater)
+	}
+	slog.Info("album import done", "folder", f.Folder)
+	return s.leftovers(ctx, f)
+}
+
+// leftProblem marks a folder that holds only what an import left behind.
+const leftProblem = "import: these files stayed behind, the library has them already"
+
+// leftovers notes what an import left of its folder. With tracks left
+// (joining an album that has them) the folder waits for the owner until it
+// is written to again; without, its search is forgotten.
+func (s *Service) leftovers(ctx context.Context, f model.Found) error {
+	current, err := s.holding(ctx)
+	if err != nil {
+		return err
+	}
+	unit, ok := current[f.Folder]
+	if !ok {
+		return s.matches.Drop([]string{f.Folder})
+	}
+	f.Changed, f.Files, f.Bytes = unit.Changed, unit.Files, unit.Bytes
+	f.Problem, f.Existing = leftProblem, ""
+	return s.matches.Set(f)
 }
