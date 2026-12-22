@@ -65,7 +65,7 @@ func TestShelveMoveToBootleg(t *testing.T) {
 	searchAll(t, a)
 	makeSure(t, matches, map[string]float64{"preview/one": 80})
 	watching(t, a)
-	if err := a.inbox.AskPreview("preview/one", testRelease, inbox.PreviewAdd); err != nil {
+	if err := a.inbox.AskPreview("preview/one", testRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	old := settled(t, a, "preview/one")

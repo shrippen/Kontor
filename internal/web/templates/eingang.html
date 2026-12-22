@@ -28,7 +28,7 @@
   </tr>{{if .There}}
   <tr><td colspan="5"><p class="callout callout-warn">{{t $l "inbox.there" .There.Folder}}</p>
     {{if and .Plan .There.Twice (not .Replaces)}}<p class="callout callout-warn">{{t $l "inbox.there.twice"}}</p>{{end}}
-    {{if and .Askable .There.Release}}<form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="release" value="{{.There.Release}}"><input type="hidden" name="replace" value="1">
+    {{if and .Askable .There.Release}}<form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="release" value="{{.There.Release}}"><input type="hidden" name="replace" value="{{.There.Folder}}">
       <button class="btn btn-sm">{{t $l "inbox.replace"}}</button></form>{{end}}
     {{if .There.New.Tracks}}<div class="table-wrap"><table class="table">
       <thead><tr><th scope="col">{{t $l "inbox.cmp.what"}}</th><th scope="col">{{t $l "inbox.cmp.old"}}</th><th scope="col">{{t $l "inbox.cmp.new"}}</th></tr></thead>

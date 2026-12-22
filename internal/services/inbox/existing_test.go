@@ -78,7 +78,8 @@ func TestThereReplacePlan(t *testing.T) {
 		{Kind: model.StepCopy, After: model.Tags{model.TagReleaseID: {"rel-2"}}},
 	}}
 	r := Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{{ReleaseID: "rel-1"}, {ReleaseID: "rel-2"}}}}
-	got, err := s.there(r, planned)
+	cat, err := s.read([]asked{{r, planned}})
+	got := thereIn(r, planned, cat)
 	if err != nil || got == nil || got.Folder != "B/Two" || got.Release != "rel-2" {
 		t.Errorf("there %+v %v, want B/Two for rel-2", got, err)
 	}

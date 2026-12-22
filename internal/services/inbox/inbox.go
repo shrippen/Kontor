@@ -92,12 +92,13 @@ type Preview struct {
 // Preview plans the import of an inbox folder as a MusicBrainz release.
 // Without a release the album keeps the tags it has. origin says who asked.
 func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin) (Preview, error) {
-	return s.preview(ctx, folder, releaseID, origin, PreviewAdd)
+	return s.preview(ctx, folder, releaseID, origin, PreviewAdd, "")
 }
 
 // preview is Preview that also says what to do with the album of the
-// library that is there already.
-func (s *Service) preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode) (Preview, error) {
+// library that is there already; with PreviewReplace, old is the folder of
+// the album that goes to the trash.
+func (s *Service) preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode, old string) (Preview, error) {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return Preview{}, err
@@ -146,7 +147,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 		return Preview{}, err
 	}
 	if mode == PreviewReplace {
-		if planned, err = s.replacing(planned, folder, wishes); err != nil {
+		if planned, err = s.replacing(planned, old); err != nil {
 			return Preview{}, err
 		}
 	}

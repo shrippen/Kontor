@@ -18,6 +18,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
 	"kontor/internal/testkit"
 )
@@ -29,7 +30,13 @@ const oldHome = "Else/Where"
 // every file holds.
 func oldAlbum(t *testing.T, a *app, folders files.Folders, release string) map[string]string {
 	t.Helper()
-	dir := filepath.Join(folders[model.RootLibrary], oldHome)
+	return oldAlbumAt(t, a, folders, oldHome, release)
+}
+
+// oldAlbumAt is oldAlbum in another folder.
+func oldAlbumAt(t *testing.T, a *app, folders files.Folders, home, release string) map[string]string {
+	t.Helper()
+	dir := filepath.Join(folders[model.RootLibrary], home)
 	for _, name := range []string{"a.flac", "b.flac"} {
 		testkit.Audio(t, filepath.Join(dir, name), model.Tags{"ALBUM": {"Old"}, "TITLE": {name}})
 	}
@@ -39,7 +46,7 @@ func oldAlbum(t *testing.T, a *app, folders files.Folders, release string) map[s
 		}
 	}
 
-	found, err := scan.Here(folders, model.Place{Root: model.RootLibrary, Rel: oldHome})
+	found, err := scan.Here(folders, model.Place{Root: model.RootLibrary, Rel: home})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,13 +77,13 @@ func TestReplaceEndToEnd(t *testing.T) {
 	makeSure(t, matches, map[string]float64{"preview/new album": 80})
 	watching(t, a)
 
-	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace); !errors.Is(err, inbox.ErrNoThere) {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace, oldHome); !errors.Is(err, inbox.ErrNoThere) {
 		t.Errorf("replace with no album in the library: %v, want ErrNoThere", err)
 	}
 
 	old := oldAlbum(t, a, folders, testRelease)
 	library := testkit.Tree(t, folders[model.RootLibrary])
-	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace, oldHome); err != nil {
 		t.Fatal(err)
 	}
 	id := planned(t, a, "preview/new album", 0)
@@ -154,8 +161,11 @@ func trashed2(t *testing.T, folders files.Folders) (n int) {
 // The command line plans a replacement too, and shows what goes to the
 // trash.
 func TestPreviewReplaceCommand(t *testing.T) {
-	a, folders, _ := autoApp(t, "preview/new album")
-	oldAlbum(t, a, folders, testRelease)
+	a, folders, matches := autoApp(t, "preview/new album")
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"preview/new album": 80})
+	old := oldAlbum(t, a, folders, testRelease)
+	library := testkit.Tree(t, folders[model.RootLibrary])
 
 	var out bytes.Buffer
 	if err := a.do(context.Background(), &out, "preview", []string{"--replace", "preview/new album", testRelease}); err != nil {
@@ -170,6 +180,20 @@ func TestPreviewReplaceCommand(t *testing.T) {
 	}
 	if got, _ := a.changes.Get(list[0].ID); got.Replaces != oldHome {
 		t.Errorf("replaces %q", got.Replaces)
+	}
+
+	// What is applied can be taken back, byte for byte.
+	if err := a.changes.Apply(list[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.changes.Undo(list[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
+		t.Errorf("the library differs after undo: %v", got)
+	}
+	if got := testkit.Tree(t, filepath.Join(folders[model.RootLibrary], oldHome)); !maps.Equal(got, old) {
+		t.Errorf("the old album differs after undo: %v", got)
 	}
 
 	// Without the flag the album stays where it is.
@@ -229,10 +253,72 @@ func TestReplaceRefusesNested(t *testing.T) {
 	if _, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", testRelease); !errors.Is(err, inbox.ErrNested) {
 		t.Errorf("preview: %v, want ErrNested", err)
 	}
-	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace); !errors.Is(err, inbox.ErrNested) {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace, oldHome); !errors.Is(err, inbox.ErrNested) {
 		t.Errorf("ask: %v, want ErrNested", err)
 	}
 	if list, err := a.changes.List(10); err != nil || len(list) != 0 {
 		t.Errorf("%d changes %v, want none", len(list), err)
+	}
+}
+
+// importTarget is the folder the test album comes in.
+const importTarget = "Soundtracks/[2018] Night Ferry"
+
+// The page names the album of the release, not the one that lies in the
+// folder the import would take. The replacement puts the album the page
+// names in the trash or fails; the other album is never touched (E-10).
+func TestReplaceTakesPageAlbum(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/new album")
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"preview/new album": 80})
+	oldAlbum(t, a, folders, testRelease)
+	foreign := filepath.Join(folders[model.RootLibrary], importTarget)
+	testkit.Audio(t, filepath.Join(foreign, "x.flac"), model.Tags{"ALBUM": {"Foreign"}})
+	found, err := scan.Here(folders, model.Place{Root: model.RootLibrary, Rel: importTarget})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := checks.Entry(found)
+	entry.Album.ReleaseID = "other-release"
+	if err := repos.NewAlbums(a.db).Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	if r := resultOf(t, a, "preview/new album"); r.There == nil || r.There.Folder != oldHome {
+		t.Fatalf("the page names %+v, want %s", r.There, oldHome)
+	}
+	library := testkit.Tree(t, folders[model.RootLibrary])
+
+	got, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", testRelease)
+	if err == nil && got.Change.Replaces != oldHome {
+		t.Errorf("replaces %q, the page names %q", got.Change.Replaces, oldHome)
+	}
+	if !errors.Is(err, change.ErrTaken) {
+		t.Errorf("got %v, want ErrTaken: another album lies in the target folder", err)
+	}
+	if !maps.Equal(testkit.Tree(t, folders[model.RootLibrary]), library) {
+		t.Error("the library changed")
+	}
+}
+
+// A new album that would come in below the album it replaces (or above it)
+// cannot be taken back: refused when planned.
+func TestReplaceRefusesInside(t *testing.T) {
+	for name, home := range map[string]string{"target below the old": "Soundtracks", "old below the target": importTarget + "/CD1"} {
+		a, folders, matches := autoApp(t, "preview/new album")
+		searchAll(t, a)
+		makeSure(t, matches, map[string]float64{"preview/new album": 80})
+		oldAlbumAt(t, a, folders, home, testRelease)
+		library := testkit.Tree(t, folders[model.RootLibrary])
+
+		_, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", testRelease)
+		if !errors.Is(err, inbox.ErrNested) {
+			t.Errorf("%s: %v, want ErrNested", name, err)
+		}
+		if list, _ := a.changes.List(10); len(list) != 0 {
+			t.Errorf("%s: %d changes stored", name, len(list))
+		}
+		if !maps.Equal(testkit.Tree(t, folders[model.RootLibrary]), library) {
+			t.Errorf("%s: the library changed", name)
+		}
 	}
 }

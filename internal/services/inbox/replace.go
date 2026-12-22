@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
-	"kontor/internal/wrkit"
 )
 
 // ErrNoThere means the library holds no album the folder could replace:
@@ -33,13 +33,33 @@ const (
 	PreviewReplace
 )
 
-// PreviewReplace is Preview that replaces the album of the library the
-// folder's release is in already, for the owner.
+// PreviewReplace is Preview that replaces the album the page of the inbox
+// names for the folder, for the owner. The folder needs a stored search.
 func (s *Service) PreviewReplace(ctx context.Context, folder, releaseID string) (Preview, error) {
-	return s.preview(ctx, folder, releaseID, model.OriginOwner, PreviewReplace)
+	there, err := s.thereOf(folder)
+	if err != nil {
+		return Preview{}, err
+	}
+	if there == nil {
+		return Preview{}, ErrNoThere
+	}
+	return s.preview(ctx, folder, releaseID, model.OriginOwner, PreviewReplace, there.Folder)
 }
 
-// thereOf is there for one folder, as the page of the inbox shows it.
+// confirm makes sure the album the page names for the folder now is old,
+// the one the owner saw and asked to replace; no other is put in the trash.
+func (s *Service) confirm(folder, old string) error {
+	there, err := s.thereOf(folder)
+	if err != nil {
+		return err
+	}
+	if there == nil || there.Folder != old {
+		return ErrNoThere
+	}
+	return nil
+}
+
+// thereOf is thereIn for one folder, as the page of the inbox shows it.
 func (s *Service) thereOf(folder string) (*There, error) {
 	f, err := s.known(folder)
 	if err != nil {
@@ -53,32 +73,20 @@ func (s *Service) thereOf(folder string) (*There, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.there(r, planned)
+	cat, err := s.read([]asked{{r, planned}})
+	if err != nil {
+		return nil, err
+	}
+	return thereIn(r, planned, cat), nil
 }
 
-// replacing adds to an import the steps that put the album it replaces in
-// the trash: every file of its folder, also those Kontor does not know.
-func (s *Service) replacing(planned model.Change, folder string, wishes []plan.Wish) (model.Change, error) {
-	if isBootleg(folder) {
-		return model.Change{}, ErrNoThere
-	}
-	found, err := s.matches.All()
-	if err != nil {
-		return model.Change{}, err
-	}
-	there, err := s.albums.OfRelease(wrkit.Get(wishes[0].Tags, model.TagReleaseID))
-	if err != nil {
-		return model.Change{}, err
-	}
-
-	// The order of there: the folder its import ran into, the folder this
-	// import goes to, then another album of the release.
-	old, err := s.heldIn(append([]string{found[folder].Existing, planned.Folder}, there...)...)
-	if err != nil {
-		return model.Change{}, err
-	}
-	if old == "" {
-		return model.Change{}, ErrNoThere
+// replacing adds to an import the steps that put the album old in the
+// trash: every file of its folder, also those Kontor does not know. The new
+// album may not lie inside it or around it, or its undo would not find the
+// old place empty.
+func (s *Service) replacing(planned model.Change, old string) (model.Change, error) {
+	if inside(planned.Folder, old) || inside(old, planned.Folder) {
+		return model.Change{}, fmt.Errorf("%w: %s and %s", ErrNested, old, planned.Folder)
 	}
 	if err := s.alone(old); err != nil {
 		return model.Change{}, err
@@ -90,6 +98,9 @@ func (s *Service) replacing(planned model.Change, folder string, wishes []plan.W
 	}
 	return plan.Replace(planned, old, held, time.Now())
 }
+
+// inside says whether folder lies below parent.
+func inside(folder, parent string) bool { return strings.HasPrefix(folder, parent+"/") }
 
 // alone refuses a folder with an album of its own below it: a change
 // covers the replaced folder and the new one, no more.
@@ -120,19 +131,4 @@ func (s *Service) held(folder model.Place) ([]plan.Held, error) {
 		out = append(out, plan.Held{Name: name, Sum: sum})
 	}
 	return out, nil
-}
-
-// heldIn returns the first of the library folders that is in the
-// catalogue, "" if none is.
-func (s *Service) heldIn(folders ...string) (string, error) {
-	sounds, err := s.albums.Sounds(folders)
-	if err != nil {
-		return "", err
-	}
-	for _, folder := range folders {
-		if _, ok := sounds[folder]; folder != "" && ok {
-			return folder, nil
-		}
-	}
-	return "", nil
 }

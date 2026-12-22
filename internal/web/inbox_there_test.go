@@ -82,8 +82,8 @@ func TestInboxThere(t *testing.T) {
 func TestInboxReplace(t *testing.T) {
 	server, in, _ := replaceWorld(t)
 
-	const button = `name="replace" value="1"`
-	form := url.Values{"folder": {"preview/Sea"}, "release": {replaceRelease}, "replace": {"1"}}
+	button := `name="replace" value="` + replaceHome + `"`
+	form := url.Values{"folder": {"preview/Sea"}, "release": {replaceRelease}, "replace": {replaceHome}}
 	if _, body := get(t, server, "/eingang", "de"); strings.Contains(body, button) {
 		t.Errorf("a replace button while the read-only switch is on:\n%s", body)
 	}
@@ -190,7 +190,7 @@ func TestInboxReplaceNested(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	form := url.Values{"folder": {"preview/Sea"}, "release": {replaceRelease}, "replace": {"1"}}
+	form := url.Values{"folder": {"preview/Sea"}, "release": {replaceRelease}, "replace": {replaceHome}}
 	if got := post(t, server, "/eingang/vorschau", form, "same-origin"); got != http.StatusConflict {
 		t.Errorf("replace of an album with an album below: %d, want 409", got)
 	}
