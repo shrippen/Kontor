@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"math/bits"
 	"os"
 
 	"kontor/internal/model"
@@ -32,43 +33,44 @@ func checkFLAC(f *os.File, start, size int64) (model.Damage, error) {
 	if _, err := f.ReadAt(data, at); err != nil && !errors.Is(err, io.EOF) {
 		return model.Whole, err
 	}
-	data = withoutID3v1(data)
+	return walkFLAC(withoutID3v1(data), total), nil
+}
 
-	var samples uint64
+// walkFLAC goes from frame to frame and compares the samples with the
+// total.
+func walkFLAC(data []byte, total uint64) model.Damage {
 	head, ok := flacHead(data)
-	if !ok {
-		if total == 0 && len(data) == 0 {
-			return model.Whole, nil
-		}
-		return model.Holed, nil
+	if !ok && len(data) == 0 {
+		return model.Cut
 	}
-	for {
+	if !ok {
+		return model.Holed
+	}
+	var samples uint64
+	for len(data) > 0 {
 		size, next := frameEnd(data, head)
 		if size == 0 {
-			// The last frame of a cut file is broken too, and nothing
+			// The last frame of a cut file is broken too, but nothing
 			// whole comes after it.
 			if anotherFrame(data[1:], head) {
-				return model.Holed, nil
+				return model.Holed
 			}
-			return model.Cut, nil
+			return model.Cut
 		}
 		samples += head.samples
 		data = data[size:]
-		if len(data) == 0 {
-			break
-		}
-		if next.number != head.following() {
-			return model.Holed, nil
+		if len(data) > 0 && next.number != head.following() {
+			return model.Holed
 		}
 		head = next
 	}
 	switch {
 	case total == 0 || samples == total:
-		return model.Whole, nil
+		return model.Whole
 	case samples < total:
-		return model.Cut, nil
+		return model.Cut
 	}
-	return model.Holed, nil
+	return model.Holed
 }
 
 // flacStart returns where the frames begin and how many samples the
@@ -167,56 +169,58 @@ func flacHead(data []byte) (frame, bool) {
 	if len(data) < 6 || data[0] != 0xff || data[1]&0xfe != 0xf8 || data[2]>>4 == 0 || data[2]&0xf == 0xf || data[3]&1 != 0 {
 		return frame{}, false
 	}
-	head := frame{varies: data[1]&1 != 0}
-
-	// The number is written like a character in UTF-8, up to 36 bits.
-	at := 4
-	more := 0
-	for bit := byte(0x80); data[at]&bit != 0 && bit > 0; bit >>= 1 {
-		more++
-	}
-	switch {
-	case more == 0:
-		head.number = uint64(data[at])
-	case more == 1 || more == 8:
-		return frame{}, false
-	default:
-		head.number = uint64(data[at] & (0x7f >> more))
-		more--
-	}
-	at++
-	if len(data) < at+more+5 {
+	number, size := flacNumber(data[4:])
+	at := 4 + size
+	// Behind the number come at most four bytes more and the checksum.
+	if size == 0 || len(data) < at+5 {
 		return frame{}, false
 	}
-	for range more {
-		if data[at]&0xc0 != 0x80 {
-			return frame{}, false
-		}
-		head.number = head.number<<6 | uint64(data[at]&0x3f)
-		at++
-	}
 
-	switch code := data[2] >> 4; {
-	case code == 1:
-		head.samples = 192
-	case code <= 5:
-		head.samples = 576 << (code - 2)
-	case code == 6:
-		head.samples = uint64(data[at]) + 1
-		at++
-	case code == 7:
-		head.samples = uint64(binary.BigEndian.Uint16(data[at:])) + 1
-		at += 2
-	default:
-		head.samples = 256 << (code - 8)
-	}
-	switch data[2] & 0xf {
+	samples, size := flacSamples(data[2]>>4, data[at:])
+	at += size
+	switch data[2] & 0xf { // the rate, if it is no usual one
 	case 12:
 		at++
 	case 13, 14:
 		at += 2
 	}
-	return head, at < len(data) && flacCRC8(data[:at]) == data[at]
+	return frame{number: number, samples: samples, varies: data[1]&1 != 0}, flacCRC8(data[:at]) == data[at]
+}
+
+// flacNumber reads the number of a frame and how many bytes it takes; 0 if
+// it is none. It is written like a character in UTF-8, up to 36 bits.
+func flacNumber(data []byte) (uint64, int) {
+	size := bits.LeadingZeros8(^data[0])
+	if size == 0 {
+		return uint64(data[0]), 1
+	}
+	if size == 1 || size == 8 || len(data) < size {
+		return 0, 0
+	}
+	number := uint64(data[0] & (0x7f >> size))
+	for _, b := range data[1:size] {
+		if b&0xc0 != 0x80 {
+			return 0, 0
+		}
+		number = number<<6 | uint64(b&0x3f)
+	}
+	return number, size
+}
+
+// flacSamples returns how many samples a frame has, by its code, and how
+// many bytes of rest say so.
+func flacSamples(code byte, rest []byte) (uint64, int) {
+	switch {
+	case code == 1:
+		return 192, 0
+	case code <= 5:
+		return 576 << (code - 2), 0
+	case code == 6:
+		return uint64(rest[0]) + 1, 1
+	case code == 7:
+		return uint64(binary.BigEndian.Uint16(rest)) + 1, 2
+	}
+	return 256 << (code - 8), 0
 }
 
 func flacCRC8(data []byte) (c byte) {
