@@ -195,13 +195,10 @@ func (r *Refresh) send(ctx context.Context) error {
 // farewell asks once more when the server stops, without waiting for a
 // running scan.
 func (r *Refresh) farewell() {
-	if !r.waiting() {
-		return
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), r.pace.last)
 	defer cancel()
-	if err := r.send(ctx); err != nil {
-		slog.Warn("Navidrome was not told about changes", "err", err)
+	if err := r.Flush(ctx); err != nil {
+		slog.Warn("Navidrome may not have been told about changes", "err", err)
 	}
 }
 

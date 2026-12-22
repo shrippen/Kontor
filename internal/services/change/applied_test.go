@@ -59,20 +59,23 @@ func TestToldReplace(t *testing.T) {
 	got.want(t, "replace", []string{newFolder, oldFolder})
 }
 
-// A change that failed, and one of the inbox alone, alter no library.
-func TestNotTold(t *testing.T) {
+// A change that was taken back is told: a scan may have read it half-done.
+func TestToldTakenBack(t *testing.T) {
 	w := newWorld(t)
 	planned := w.planned(t, ".flac")
 	got, service := w.listening(w.failing(1, testkit.FailError, nil))
 	if err := service.Apply(planned.ID); err == nil {
 		t.Fatal("no failure")
 	}
-	got.want(t, "failed import")
+	got.want(t, "failed import", []string{planned.Folder})
+}
 
-	w = newWorld(t)
+// A change of the inbox alone alters no library.
+func TestNotTold(t *testing.T) {
+	w := newWorld(t)
 	w.shelf(t)
 	shelve := w.plannedShelve(t, targets()["lane"])
-	got, service = w.listening(w.writer())
+	got, service := w.listening(w.writer())
 	if err := service.Apply(shelve.ID); err != nil {
 		t.Fatal(err)
 	}

@@ -81,7 +81,7 @@ func New(changes *repos.Changes, mark *repos.Mark, writer Writer, folders files.
 }
 
 // OnApplied has tell called with the library folders of every change that
-// altered the library. It runs under the lock and must not block. Set it
+// altered the library or was taken back. It runs under the lock and must not block. Set it
 // before the first change.
 func (s *Service) OnApplied(tell func(folders []string)) { s.applied = tell }
 
@@ -241,12 +241,7 @@ func (s *Service) Retry(id int64) error {
 	if change.State != model.StateStuck {
 		return fmt.Errorf("retry change %d (%s): %w", id, change.State, ErrState)
 	}
-	if err := s.takeBack(change); err != nil {
-		return err
-	}
-	// The files are back, but what was there half-done may have been read.
-	s.announce(change)
-	return nil
+	return s.takeBack(change)
 }
 
 // Repair finishes the changes a crash interrupted. It runs at the start; any
@@ -673,6 +668,8 @@ func (s *Service) takeBack(change model.Change) error {
 	}
 
 	if len(blocked) == 0 {
+		// The files are back, but what was there half-done may have been read.
+		s.announce(change)
 		return s.changes.SetState(change.ID, model.StateFailed, change.Note)
 	}
 	why := errors.Join(blocked...)

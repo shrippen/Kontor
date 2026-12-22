@@ -306,3 +306,20 @@ func TestFlush(t *testing.T) {
 		t.Errorf("asked %q", got)
 	}
 }
+
+// Navidrome drops what it is asked while a scan runs: stopping then must
+// not pass for told.
+func TestStopWhileScanning(t *testing.T) {
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	r := NewRefresh(&fake{busy: 1})
+	r.pace = quick
+	r.Changed([]string{"A/B"})
+	r.farewell()
+	if !strings.Contains(log.String(), errScanning.Error()) {
+		t.Errorf("no warning, log: %q", log.String())
+	}
+}

@@ -32,7 +32,9 @@ tidy: true
 # it read the changed folders; empty: off. The login of an admin comes from
 # KONTOR_NAVIDROME_USER and KONTOR_NAVIDROME_PASSWORD, never from this file.
 navidrome: ""
-# Navidrome's number of the library that holds this music.
+# Navidrome's number of the library that is this music. Its folder must be
+# the one under library above, not one above or below: Navidrome skips a
+# folder it does not find without telling Kontor.
 navidrome_library: 1
 
 # How long an answer of MusicBrainz or LRCLIB is kept before it is asked
