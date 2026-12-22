@@ -17,7 +17,7 @@ import (
 // read it: raise the number when Kontor asks for more or reads it
 // differently, so older answers do not count.
 const (
-	serviceRelease = "musicbrainz release 1"
+	serviceRelease = "musicbrainz release 2"
 	serviceSearch  = "musicbrainz search 1"
 	serviceLyrics  = "lrclib"
 )

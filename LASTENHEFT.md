@@ -16,7 +16,7 @@
 | L-02 | Aus der beets-`library.db` Aufnahmedatum, Quelle und Instrumental-Kennzeichen übernehmen (gebaut: `kontor beets`) | M | 1 |
 | L-03 | Regal: alle Alben nach Jahrzehnt, färbbar nach Cover, Qualität, Lyrics (gebaut) | M | 1 |
 | L-04 | Bibliothek als Coverwand und Liste; filtern, sortieren, suchen (gebaut, ohne Auswahl für Sammelaktionen) | M | 1 |
-| L-05 | Albumseite mit Titeln, Lyrics, Tags, Dateien, Verlauf (gebaut; Verlauf als Reiter mit „Rückgängig“, `#PR`) | M | 1 |
+| L-05 | Albumseite mit Titeln, Lyrics, Tags, Dateien, Verlauf (gebaut; Verlauf als Reiter mit „Rückgängig“, #67) | M | 1 |
 | L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes | M | 5 |
 | L-07 | Auswahl über viele Alben, gemeinsame Aktionen | M | 4 |
 | L-08 | Auswertung: Formate, Jahre, Genres, Zuwachs | K | 4 |
@@ -44,7 +44,7 @@
 | E-16 | Fingerabdruck (AcoustID), wenn Tags fehlen; auch als Hinweis für die Zuordnung (E-08) und für Alben aus `prepare` (Eigentümer 21.12.2026: übernehmen) | S | 3 |
 | E-17 | Beim Import ergänzen, wie bisher in beets: Genres von Last.fm (bis 5), Lyrics, Lautheit (ffmpeg), Tonart (keyfinder); Lyrics nur als `.lrc` (Y-03) (begonnen: Lyrics von LRCLIB beim Import, #54) | S | 2 |
 | E-18 | Beim Import aufräumen, abschaltbar: Kommentar leeren, eingebettetes Cover entfernen, Cover als `cover.*` (begonnen: beim Import wird ein Cover als `cover.<endung>` mitgenommen, #52; der Schalter fehlt noch; gebaut: Einstellung `tidy` (Standard an) leert beim Import `COMMENT` und entfernt eingebettete Bilder aus der Kopie, aber nur, wenn das Album eine Cover-Datei mitbekommt; `bootleg` bleibt unberührt, die Quelle auch; die Vorschau nennt die Bilder; #58; ohne Cover-Datei wird das eingebettete Cover, Vorderseite vor erstem Bild, bis 20 MB und 64 Megapixel, als `cover.*` herausgelöst; stecken verschiedene oder mehrere Bilder in den Titeln, bleiben sie dort; eine Cover-Datei zählt nur, wenn sie ein lesbares Bild ist, sonst bleibt sie im Eingang; #63) | M | 2 |
-| E-19 | IDs von Discogs, Bandcamp, Spotify, Deezer, Beatport, Tidal aus MusicBrainz übernehmen | S | 2 |
+| E-19 | IDs von Discogs, Bandcamp, Spotify, Deezer, Beatport, Tidal aus MusicBrainz übernehmen (gebaut: aus den URL-Verknüpfungen des Release, ohne zusätzliche Anfrage, als `DISCOGS_ALBUMID`, `BANDCAMP_ALBUM_ID` (Adresse), `SPOTIFY_ALBUM_ID`, `DEEZER_ALBUM_ID`, `BEATPORT_ALBUM_ID`, `TIDAL_ALBUM_ID`; ohne Verknüpfung bleibt ein vorhandenes Tag; #65) | S | 2 |
 
 ## Warteplatz und Eintragshilfe
 
@@ -117,7 +117,7 @@
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
 | A-01 | Vor jeder Änderung an Dateien eine Vorschau, außer in `auto` bei sicherem Treffer (gebaut: auf der Seite „Eingang“ lagert „Einlagern“ nur die Änderung ein, die die Vorschau gezeigt hat und die noch die neueste des Ordners ist; Kommandozeile: `preview`, dann `apply`) | M | 2 |
-| A-02 | Verlauf aller Änderungen mit Rückgängig, außer eine spätere Änderung betrifft dasselbe; Papierkorb mit einstellbarer Frist (begonnen, `#PR`: Seite „Verlauf“ mit „Rückgängig“ und „Erneut versuchen“; die Frist des Papierkorbs fehlt) | M | 2 |
+| A-02 | Verlauf aller Änderungen mit Rückgängig, außer eine spätere Änderung betrifft dasselbe; Papierkorb mit einstellbarer Frist (begonnen, #67: Seite „Verlauf“ mit „Rückgängig“ und „Erneut versuchen“; die Frist des Papierkorbs fehlt) | M | 2 |
 | A-03 | Nach einem Abbruch (Strom, Neustart) kein halb geändertes Album | M | 2 |
 | A-04 | `kontor.db` täglich sichern; Verzeichnis aus den Dateien neu aufbaubar (Sicherung gebaut: `backups/` neben `kontor.db`, 7 Tage) | M | 1 |
 | A-05 | Seiten unter 300 ms bei voller Größe, gemessen in der CI (gebaut: `TestSpeed`, 7.000 Alben, ein eigener Schritt ohne Race-Detector) | M | 1 |

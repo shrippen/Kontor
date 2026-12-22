@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -32,7 +33,7 @@ const (
 	// longestWait caps a Retry-After, so a wrong one cannot stop Kontor.
 	longestWait = time.Minute
 	timeout     = 30 * time.Second
-	releaseIn   = "recordings artist-credits labels release-groups genres aliases recording-level-rels artist-rels isrcs work-level-rels work-rels"
+	releaseIn   = "recordings artist-credits labels release-groups genres aliases recording-level-rels artist-rels isrcs work-level-rels work-rels url-rels"
 )
 
 var (
@@ -76,7 +77,24 @@ func (c *Client) Release(ctx context.Context, id string) (model.Release, error) 
 	if err != nil {
 		return model.Release{}, fmt.Errorf("release %s: %w", id, err)
 	}
-	return wrkit.ParseRelease(data)
+	return parse(data)
+}
+
+// parse is wrkit's proposal plus the IDs of other services (E-19), the
+// same on every track.
+func parse(data []byte) (model.Release, error) {
+	release, err := wrkit.ParseRelease(data)
+	if err != nil {
+		return model.Release{}, err
+	}
+	links, err := linkTags(data)
+	if err != nil {
+		return model.Release{}, err
+	}
+	for _, track := range release.Tracks {
+		maps.Copy(track.Tags, links)
+	}
+	return release, nil
 }
 
 // ReleaseID takes the ID out of a release's address, or takes the text as
