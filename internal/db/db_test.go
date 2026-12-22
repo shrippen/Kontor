@@ -273,8 +273,8 @@ func TestOpenOldExisting(t *testing.T) {
 	defer d.Close()
 
 	var n int
-	if err := d.QueryRow("SELECT count(*) FROM matches").Scan(&n); err != nil || n != 0 {
-		t.Errorf("%d stored searches %v, want none: each folder is searched again for its sound", n, err)
+	if err := d.QueryRow("SELECT count(*) FROM matches WHERE sound = '' AND existing = ''").Scan(&n); err != nil || n != 1 {
+		t.Errorf("%d stored searches without sound %v, want the old one kept: dropping it makes every open preview stale", n, err)
 	}
 	if _, err := d.Exec("UPDATE matches SET sound = '', existing = ''"); err != nil {
 		t.Errorf("columns: %v", err)

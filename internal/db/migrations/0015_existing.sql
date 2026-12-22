@@ -4,5 +4,5 @@
 CREATE INDEX albums_release ON albums (release_id);
 ALTER TABLE matches ADD COLUMN sound TEXT NOT NULL DEFAULT '';
 ALTER TABLE matches ADD COLUMN existing TEXT NOT NULL DEFAULT '';
--- Searches made before have no sound; each folder is searched again.
-DELETE FROM matches;
+-- Searches made before keep their rows, so open previews stay valid; they
+-- get a sound when their folder is searched again.

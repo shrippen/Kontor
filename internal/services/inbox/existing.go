@@ -44,7 +44,13 @@ func (s *Service) there(r Result, planned model.Change) (*There, error) {
 		return nil, err
 	}
 
-	for _, folder := range append([]string{r.Existing, planned.Folder}, there...) {
+	// A stale preview no longer says where the import would go.
+	target := ""
+	if planned.ID != 0 && !r.Stale {
+		target = planned.Folder
+	}
+
+	for _, folder := range append([]string{r.Existing, target}, there...) {
 		if folder == "" {
 			continue
 		}
@@ -57,7 +63,7 @@ func (s *Service) there(r Result, planned model.Change) (*There, error) {
 		}
 
 		kind := ThereRelease
-		if folder == r.Existing || folder == planned.Folder {
+		if folder == r.Existing || folder == target {
 			kind = ThereFolder
 		}
 		return &There{Folder: folder, Kind: kind, Old: old, New: withExpected(r.Sound, release.Tracks)}, nil

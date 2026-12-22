@@ -30,6 +30,11 @@ func TestThereKind(t *testing.T) {
 		return Result{Found: model.Found{Folder: "preview/x", Existing: existing, Candidates: []model.Candidate{{ReleaseID: release}}}}
 	}
 
+	stale := func(r Result) Result {
+		r.Stale = true
+		return r
+	}
+
 	for _, c := range []struct {
 		name    string
 		result  Result
@@ -41,6 +46,7 @@ func TestThereKind(t *testing.T) {
 		{"preview into the taken folder", row("rel-2", ""), model.Change{ID: 1, Folder: "B/Two"}, "B/Two", false},
 		{"preview into a folder of another release", row("rel-9", ""), model.Change{ID: 1, Folder: "A/One"}, "A/One", false},
 		{"import ran into it", row("rel-9", "A/One"), model.Change{}, "A/One", false},
+		{"stale preview: the best release counts", stale(row("rel-2", "")), model.Change{ID: 1, Folder: "A/One"}, "B/Two", true},
 	} {
 		got, err := s.there(c.result, c.planned)
 		if err != nil || got == nil {
