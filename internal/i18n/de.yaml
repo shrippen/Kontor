@@ -122,6 +122,8 @@ inbox.mixed.group: "%s (%s Titel)"
 inbox.there: "Schon in der Bibliothek: %s"
 inbox.replace: "Ersetzen (Vorschau)"
 inbox.replaces: "%s kommt in den Papierkorb, das neue Album an seine Stelle; „Rückgängig“ holt es zurück."
+inbox.join: "Fehlende ergänzen (Vorschau)"
+inbox.joins: "Die fehlenden Titel kommen in den Ordner %s. Was dort liegt, bleibt."
 inbox.trashed: "in den Papierkorb:"
 inbox.there.twice: Einlagern legt das Album ein zweites Mal an.
 inbox.cmp.what: Vergleich

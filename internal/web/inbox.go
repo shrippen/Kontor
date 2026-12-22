@@ -44,6 +44,10 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 // named it (E-10).
 const replaceKey = "replace"
 
+// joinKey is replaceKey for a preview that adds the lacking tracks to the
+// album instead.
+const joinKey = "join"
+
 // preview queues the plan of one folder as the chosen release, or the one
 // named in the text field (E-02, E-07), and shows the page again. Nothing
 // waits for disk or network: the background run plans.
@@ -53,11 +57,14 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(release) == "" {
 		release = r.PostFormValue("release")
 	}
-	mode := inbox.PreviewAdd
-	if r.PostFormValue(replaceKey) != "" {
+	mode, old := inbox.PreviewAdd, r.PostFormValue(replaceKey)
+	if old != "" {
 		mode = inbox.PreviewReplace
 	}
-	if err := s.inbox.AskPreview(r.PostFormValue("folder"), release, mode, r.PostFormValue(replaceKey)); err != nil {
+	if join := r.PostFormValue(joinKey); join != "" {
+		mode, old = inbox.PreviewJoin, join
+	}
+	if err := s.inbox.AskPreview(r.PostFormValue("folder"), release, mode, old); err != nil {
 		s.fail(w, err)
 		return
 	}

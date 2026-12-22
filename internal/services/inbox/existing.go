@@ -27,6 +27,9 @@ const (
 	ThereRelease
 )
 
+// Lacks says the album of the library has fewer tracks than the release.
+func (t There) Lacks() bool { return t.Old.Tracks < t.New.Expected }
+
 // Twice says storing the folder would add the album a second time.
 func (t There) Twice() bool { return t.Kind == ThereRelease }
 

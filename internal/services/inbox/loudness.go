@@ -28,20 +28,10 @@ var errDamaged = errors.New("damaged")
 // the first preview.
 func (s *Service) UseMeter(meter Meter) { s.meter = meter }
 
-// measuredWishes is wishesOf with what measuring the files adds, see louden.
-func (s *Service) measuredWishes(ctx context.Context, tracks []model.Track, release []model.ReleaseTrack, folder, releaseID string, tidy bool, origin model.ChangeOrigin) ([]plan.Wish, string, error) {
-	wishes, err := s.wishesOf(tracks, release, folder, releaseID, tidy)
-	if err != nil {
-		return nil, "", err
-	}
-	damage, err := s.louden(ctx, wishes, origin)
-	return wishes, damage, err
-}
-
 // louden adds the loudness tags to the wishes, as the owner's rules allow,
 // and returns a warning that names the damaged files, or "". The automatic
 // import takes no damaged folder: the warning is its error.
-func (s *Service) louden(ctx context.Context, wishes []plan.Wish, origin model.ChangeOrigin) (string, error) {
+func (s *Service) louden(ctx context.Context, wishes []plan.Wish, origin model.ChangeOrigin, gains plan.Gains) (string, error) {
 	if s.meter == nil {
 		return "", nil
 	}
@@ -62,7 +52,7 @@ func (s *Service) louden(ctx context.Context, wishes []plan.Wish, origin model.C
 		return "", fmt.Errorf("%w: %s", errDamaged, strings.Join(damaged, "; "))
 	}
 
-	for i, tags := range plan.Loudness(tracks, measured, s.rules.Target) {
+	for i, tags := range plan.Loudness(tracks, measured, s.rules.Target, gains) {
 		maps.Copy(wishes[i].Tags, s.rules.Tags.Only(tracks[i].Tags, tags))
 	}
 	if len(damaged) == 0 {

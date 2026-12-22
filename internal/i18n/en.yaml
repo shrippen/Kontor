@@ -122,6 +122,8 @@ inbox.mixed.group: "%s (%s tracks)"
 inbox.there: "Already in the library: %s"
 inbox.replace: "Replace (preview)"
 inbox.replaces: "%s goes to the trash and the new album takes its place; undo brings it back."
+inbox.join: "Add missing tracks (preview)"
+inbox.joins: "The missing tracks go into the folder %s. What is there stays."
 inbox.trashed: "to the trash:"
 inbox.there.twice: Storing adds the album a second time.
 inbox.cmp.what: Comparison

@@ -40,7 +40,7 @@ func TestLoudness(t *testing.T) {
 		track("e.wma", "wmav2", old),
 	}
 	one := model.Loudness{LUFS: -8.54, Peak: 0.90208, Blocks: 1}
-	got := Loudness(tracks, []model.Loudness{one, one, {LUFS: -70}, one, one}, -18)
+	got := Loudness(tracks, []model.Loudness{one, one, {LUFS: -70}, one, one}, -18, AlbumGains)
 
 	want := model.Tags{
 		"REPLAYGAIN_TRACK_GAIN": {"-9.46 dB"}, "REPLAYGAIN_TRACK_PEAK": {"0.902080"},
@@ -65,8 +65,19 @@ func TestLoudness(t *testing.T) {
 // A damaged track is left alone, and no track of the album gets album values.
 func TestLoudnessDamaged(t *testing.T) {
 	got := Loudness([]model.Track{track("a.flac", "flac", nil), track("b.flac", "flac", nil)},
-		[]model.Loudness{{LUFS: -18, Peak: 1, Blocks: 1}, {Damage: "broken"}}, -18)
+		[]model.Loudness{{LUFS: -18, Peak: 1, Blocks: 1}, {Damage: "broken"}}, -18, AlbumGains)
 	if !same(got[0], model.Tags{"REPLAYGAIN_TRACK_GAIN": {"0.00 dB"}, "REPLAYGAIN_TRACK_PEAK": {"1.000000"}}) || got[1] != nil {
 		t.Errorf("%v", got)
+	}
+}
+
+// A part of an album gets no values of the album; those its file brought
+// are removed (E-10).
+func TestLoudnessTrackGains(t *testing.T) {
+	old := model.Tags{"REPLAYGAIN_ALBUM_GAIN": {"1 dB"}}
+	got := Loudness([]model.Track{track("a.flac", "flac", old)}, []model.Loudness{{LUFS: -18, Peak: 1, Blocks: 1}}, -18, TrackGains)
+	want := model.Tags{"REPLAYGAIN_TRACK_GAIN": {"0.00 dB"}, "REPLAYGAIN_TRACK_PEAK": {"1.000000"}, "REPLAYGAIN_ALBUM_GAIN": nil}
+	if !same(got[0], want) {
+		t.Errorf("%v", got[0])
 	}
 }

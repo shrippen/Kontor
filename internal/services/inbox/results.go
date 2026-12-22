@@ -21,6 +21,7 @@ type Result struct {
 	Plan      []change.StepView // what that preview does, file by file
 	Album     string            // which album the preview is for
 	Replaces  string            // the library folder the preview puts in the trash (E-10), or ""
+	Joins     string            // the library folder the preview adds lacking tracks to (E-10), or ""
 	Warning   string            // what the preview warns of: damaged files (E-13), or ""
 	Computing bool              // a preview of it waits or runs
 	Stale     bool              // the folder changed after the preview: a new one is needed
@@ -94,6 +95,9 @@ func (s *Service) offer(r *Result) (model.Change, error) {
 	r.Stale = planned.ID != 0 && stale(r.Found, planned)
 	r.Album = change.Album(planned)
 	r.Replaces = planned.Replaces
+	if len(planned.Joins) > 0 {
+		r.Joins = planned.Folder
+	}
 	r.Warning = planned.Note
 	r.Computing = s.computing(r.Folder)
 	return planned, err

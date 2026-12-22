@@ -487,3 +487,48 @@ func TestOpenOldContents(t *testing.T) {
 		t.Error("steps keeps its content column")
 	}
 }
+
+// A database at 0020 keeps its changes; none of them joins a folder.
+func TestOpenOldJoins(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	before := slices.Index(names, "migrations/0021_joins.sql")
+	if before < 0 {
+		t.Fatal("no migration 0021_joins.sql")
+	}
+	for _, name := range names[:before] {
+		script, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(string(script)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+	for _, s := range []string{fmt.Sprintf("PRAGMA user_version = %d", before),
+		"INSERT INTO changes (kind, title, folder, state, created) VALUES ('import', 'A', 'A/One', 'applied', 1)"} {
+		if _, err := old.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	var joins string
+	if err := d.QueryRow("SELECT joins FROM changes WHERE title = 'A'").Scan(&joins); err != nil || joins != "" {
+		t.Errorf("joins %q %v, want none", joins, err)
+	}
+}

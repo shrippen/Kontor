@@ -1,0 +1,198 @@
+package inbox
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path"
+	"strings"
+
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/plan"
+	"kontor/internal/wrkit"
+)
+
+var (
+	// ErrOtherRelease means the album to complete is not tagged as the
+	// release of the import.
+	ErrOtherRelease = errors.New("the album in the library is not of this release")
+	// ErrNumbers means the tracks of the album to complete cannot be told
+	// apart by disc and track number.
+	ErrNumbers = errors.New("the album in the library has tracks without a number of their own")
+	// ErrNothingLacks means the album has every track of the folder.
+	ErrNothingLacks = errors.New("nothing to add: the album in the library has these tracks")
+	// ErrElsewhere means the folder rules put the new tracks into another
+	// folder than the album's.
+	ErrElsewhere = errors.New("the new tracks would not go into the album's folder")
+)
+
+// PreviewJoin is Preview that copies only the tracks the album lacks, the
+// one the page of the inbox names for the folder, into its folder (E-10).
+// For the owner, with the conditions of PreviewReplace.
+func (s *Service) PreviewJoin(ctx context.Context, folder, releaseID string) (Preview, error) {
+	return s.previewThere(ctx, folder, releaseID, PreviewJoin)
+}
+
+// joined is the album of the library an import adds tracks to. A nil one
+// stands for an import that makes its own folder.
+type joined struct {
+	audio   []string      // names of its audio files
+	names   []string      // of all its files, below its folder
+	there   []model.Track // tracks of the inbox folder it has already
+	covered bool          // it has a cover file
+}
+
+// position is where a track lies on a release.
+type position struct{ disc, number int }
+
+// discsOf is the number of the last disc of a release.
+func discsOf(release []model.ReleaseTrack) int {
+	discs := 1
+	for _, track := range release {
+		discs = max(discs, wrkit.Number(track.Tags, model.TagDisc))
+	}
+	return discs
+}
+
+// joining is join for an import with PreviewJoin; any other keeps all
+// wishes and has no album. It passes a failure to make the wishes on.
+func (s *Service) joining(mode PreviewMode, old, release string, discs int, wishes []plan.Wish, err error) (*joined, []plan.Wish, error) {
+	if err != nil || mode != PreviewJoin {
+		return nil, wishes, err
+	}
+	return s.join(old, release, discs, wishes)
+}
+
+// placed adds to an import what it does with the album in old.
+func (s *Service) placed(planned model.Change, mode PreviewMode, old string, album *joined) (model.Change, error) {
+	if album != nil {
+		planned.Joins = album.audio
+	}
+	if mode != PreviewReplace {
+		return planned, nil
+	}
+	return s.replacing(planned, old)
+}
+
+// join reads the album in folder from its files and keeps the wishes for
+// the tracks it lacks:
+//
+//	album 1 2 _ 4, inbox 1 2 3 4 -> wish 3; 1, 2 and 4 stay in the inbox
+func (s *Service) join(folder, release string, discs int, wishes []plan.Wish) (*joined, []plan.Wish, error) {
+	place := model.Place{Root: model.RootLibrary, Rel: folder}
+	found, err := scan.Here(s.folders, place)
+	if err != nil {
+		return nil, nil, err
+	}
+	names, err := scan.Names(s.folders, place)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	album := &joined{names: names}
+	for _, name := range names {
+		album.covered = album.covered || coverRank(name) == 0
+	}
+	have, err := album.positions(found.Tracks, release, discs)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var lacking []plan.Wish
+	for _, wish := range wishes {
+		tags := plan.Merge(wish.Track.Tags, wish.Tags)
+		at := position{wrkit.Number(tags, model.TagDisc), wrkit.Number(tags, model.TagTrack)}
+		if have[at] {
+			album.there = append(album.there, wish.Track)
+			continue
+		}
+		if path.Dir(wish.Path) != folder {
+			return nil, nil, fmt.Errorf("%w: the album lies in %s, the rules give %s", ErrElsewhere, folder, path.Dir(wish.Path))
+		}
+		lacking = append(lacking, wish)
+	}
+	if len(lacking) == 0 {
+		return nil, nil, fmt.Errorf("%w: %s", ErrNothingLacks, folder)
+	}
+	return album, lacking, nil
+}
+
+// positions notes the audio files of the album and returns where its
+// tracks lie. It guesses nothing: each needs the release's ID and a number
+// no other has, on a release of several discs also its disc.
+func (j *joined) positions(tracks []model.Track, release string, discs int) (map[position]bool, error) {
+	have := map[position]bool{}
+	for _, track := range tracks {
+		name := path.Base(track.Place.Rel)
+		j.audio = append(j.audio, name)
+		if track.Problem != "" {
+			return nil, fmt.Errorf("%s: %s", track.Place, track.Problem)
+		}
+		if wrkit.Get(track.Tags, model.TagReleaseID) != release {
+			return nil, fmt.Errorf("%w: %s", ErrOtherRelease, track.Place)
+		}
+
+		at := position{wrkit.Number(track.Tags, model.TagDisc), wrkit.Number(track.Tags, model.TagTrack)}
+		noDisc := discs > 1 && wrkit.Get(track.Tags, model.TagDisc) == ""
+		if at.number <= 0 || noDisc || have[at] {
+			return nil, fmt.Errorf("%w: %s", ErrNumbers, track.Place)
+		}
+		have[at] = true
+	}
+	return have, nil
+}
+
+// gains: a part of an album gets no values of the album (E-17).
+func (j *joined) gains() plan.Gains {
+	if j == nil {
+		return plan.AlbumGains
+	}
+	return plan.TrackGains
+}
+
+// hasCover says whether the album joined has a cover file already.
+func (j *joined) hasCover() bool { return j != nil && j.covered }
+
+// takes says whether a new file may go to rel, in the album's folder: no
+// file there has its name in any spelling, and a cover only if the album
+// has none.
+func (j *joined) takes(rel string) bool {
+	if j == nil {
+		return true
+	}
+	if j.covered && model.IsCover(rel) {
+		return false
+	}
+	for _, name := range j.names {
+		if strings.EqualFold(name, path.Base(rel)) {
+			return false
+		}
+	}
+	return true
+}
+
+// sifted splits the files that would come along into those the album takes
+// and those that stay in the inbox.
+func (j *joined) sifted(come []sideFile) (taken []sideFile, left []model.File) {
+	for _, side := range come {
+		if !j.takes(side.to) {
+			left = append(left, side.file)
+			continue
+		}
+		taken = append(taken, side)
+	}
+	return taken, left
+}
+
+// staying is the tracks of the inbox folder the album has already.
+func (j *joined) staying(folder string) []model.File {
+	if j == nil {
+		return nil
+	}
+	out := make([]model.File, 0, len(j.there))
+	for _, track := range j.there {
+		out = append(out, model.File{Name: strings.TrimPrefix(track.Place.Rel, folder+"/")})
+	}
+	return out
+}
