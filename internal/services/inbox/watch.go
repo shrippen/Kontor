@@ -15,12 +15,9 @@ import (
 )
 
 const (
-	// quiet is how long nothing may have been written to a folder before
-	// it is searched (E-06): a copy still running would give a wrong match.
-	quiet = 60 * time.Second
-	// settle is the wait after the last write: a moment more than quiet,
-	// so the folder counts as quiet.
-	settle = quiet + 5*time.Second
+	// margin is what Watch waits longer than Rules.Quiet after the last
+	// write, so the folder counts as quiet.
+	margin = 5 * time.Second
 	// every looks anyway, for writes inotify does not see (another
 	// machine writing into a network mount).
 	every = 10 * time.Minute
@@ -61,7 +58,7 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 
 	for _, folder := range slices.Sorted(maps.Keys(current)) {
 		unit := current[folder]
-		if now.Sub(unit.Changed) < quiet {
+		if now.Sub(unit.Changed) < s.rules.Quiet {
 			continue
 		}
 		if same(stored[folder], unit) {
@@ -125,7 +122,7 @@ const (
 
 // Watch searches new albums in auto and preview, and lists those in
 // bootleg, until ctx ends: at
-// start, settle after the last write, and every so often; in mode
+// start, once the folders are quiet after the last write, and every so often; in mode
 // AlsoImport it then imports what is sure in auto. What the owner asks for
 // waits in the queue, which is served apart.
 func (s *Service) Watch(ctx context.Context, mode Mode) {
@@ -133,7 +130,7 @@ func (s *Service) Watch(ctx context.Context, mode Mode) {
 	if err != nil {
 		slog.Warn("watch the inbox; looking every "+every.String()+" only", "err", err)
 	}
-	pace(ctx, changes, settle, every, func() {
+	pace(ctx, changes, s.rules.Quiet+margin, every, func() {
 		if err := s.Pass(ctx, time.Now(), mode); err != nil && ctx.Err() == nil {
 			slog.Error("search the inbox", "err", err)
 		}

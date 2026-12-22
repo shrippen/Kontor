@@ -62,7 +62,7 @@ func newMix(t *testing.T) mixWorld {
 	if err := changes.Adopt(); err != nil {
 		t.Fatal(err)
 	}
-	s := New(folders, musicbrainz.New(mb.URL, "test"), nil, changes, repos.NewMatches(d), repos.NewAlbums(d), Rules{Paths: splitRules(t), Sure: 95}, jobs.New())
+	s := New(folders, musicbrainz.New(mb.URL, "test"), nil, changes, repos.NewMatches(d), repos.NewAlbums(d), Rules{Paths: splitRules(t), Sure: 95, Quiet: 30 * time.Second}, jobs.New())
 	w := mixWorld{s, log}
 
 	for name, album := range map[string]string{"01.flac": "Fog", "02.flac": "Fog", "CD2/01.flac": "Sea"} {
@@ -98,7 +98,7 @@ func (w mixWorld) write(t *testing.T, rel string) {
 
 func (w mixWorld) search(t *testing.T) map[string]model.Found {
 	t.Helper()
-	if err := w.Pass(context.Background(), time.Now().Add(2*quiet), OnlySearch); err != nil {
+	if err := w.Pass(context.Background(), time.Now().Add(time.Minute), OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	found, err := w.matches.All()

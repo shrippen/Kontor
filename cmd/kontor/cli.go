@@ -166,7 +166,7 @@ func readRules(set settings.Settings) (inbox.Rules, error) {
 		return inbox.Rules{}, err
 	}
 	byTag, err := plan.NewTagRules(set.Tags)
-	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Tidy: set.Tidy, Target: set.LoudnessTarget}, err
+	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Quiet: set.QuietFor, Tidy: set.Tidy, Target: set.LoudnessTarget}, err
 }
 
 func run(ctx context.Context, args []string, out io.Writer) error {

@@ -35,7 +35,7 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 	if err != nil {
 		return err
 	}
-	for _, f := range ready(found, current, now, s.rules.Sure) {
+	for _, f := range ready(found, current, now, s.rules) {
 		// A preview of the owner holds the folder: it waits for "Einlagern".
 		planned, err := s.changes.Planned(f.Folder)
 		if err != nil {
@@ -109,13 +109,13 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 
 // ready returns the stored searches in auto that are sure, without a
 // problem, and still match the folder, which has been quiet.
-func ready(found, current map[string]model.Found, now time.Time, sure int) []model.Found {
+func ready(found, current map[string]model.Found, now time.Time, rules Rules) []model.Found {
 	var out []model.Found
 	for _, folder := range slices.Sorted(maps.Keys(found)) {
 		f := found[folder]
 		switch {
-		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", mixed(f), !isSure(f, sure):
-		case !settled(f, current, now):
+		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", mixed(f), !isSure(f, rules.Sure):
+		case !settled(f, current, now, rules.Quiet):
 		default:
 			out = append(out, f)
 		}
@@ -128,7 +128,7 @@ func mixed(f model.Found) bool { return len(f.Albums) > 1 }
 
 // settled says whether a folder still holds what its search saw and has
 // been quiet (E-06).
-func settled(f model.Found, current map[string]model.Found, now time.Time) bool {
+func settled(f model.Found, current map[string]model.Found, now time.Time, quiet time.Duration) bool {
 	unit, ok := current[f.Folder]
 	return ok && same(f, unit) && now.Sub(unit.Changed) >= quiet
 }

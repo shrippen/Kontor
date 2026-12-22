@@ -73,6 +73,9 @@ type Rules struct {
 	Tags  plan.TagRules
 	Sure  int  // match in percent from which an album is sure (E-05)
 	Tidy  bool // clean the copies on import (E-18)
+	// Quiet is how long nothing may have been written to a folder before
+	// it is searched (E-06): a copy still running would give a wrong match.
+	Quiet time.Duration
 	// Target is the loudness ReplayGain leads to, in LUFS (E-17).
 	Target float64
 }

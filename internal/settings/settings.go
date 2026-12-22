@@ -30,6 +30,12 @@ const (
 	defaultSure = 95
 	lowestSure  = 80
 
+	// defaultQuiet is how long nothing may have been written to an inbox
+	// folder before it is touched (E-06); below shortestQuiet the pause
+	// between two files of a download would pass for its end.
+	defaultQuiet  = 30 * time.Second
+	shortestQuiet = 10 * time.Second
+
 	// defaultTarget is the loudness beets' tags in the library lead to, in
 	// LUFS; ReplayGain 2.0 says -18.
 	defaultTarget  = -23.0
@@ -62,6 +68,9 @@ type Settings struct {
 	// Sure is the match in percent from which an album in auto imports
 	// itself.
 	Sure int `yaml:"sure"`
+	// QuietFor is how long nothing may have been written to an inbox
+	// folder before it is searched or imported.
+	QuietFor time.Duration `yaml:"quiet_for"`
 	// Lyrics asks LRCLIB for the lyrics of each track on import.
 	Lyrics bool `yaml:"lyrics"`
 	// Loudness has ffmpeg decode each track on import, once, for its
@@ -114,7 +123,7 @@ type Tags struct {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, Lyrics: true, Loudness: true, LoudnessTarget: defaultTarget, Tidy: true,
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, QuietFor: defaultQuiet, Lyrics: true, Loudness: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
 	path := filepath.Join(configDir, FileName)
 
@@ -152,6 +161,9 @@ func (s Settings) check() error {
 	}
 	if s.Sure < lowestSure || s.Sure > 100 {
 		return fmt.Errorf("sure: from %d to 100, got %d", lowestSure, s.Sure)
+	}
+	if s.QuietFor < shortestQuiet {
+		return fmt.Errorf("quiet_for: at least %v, got %v", shortestQuiet, s.QuietFor)
 	}
 	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {
 		return fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget)
