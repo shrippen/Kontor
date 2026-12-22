@@ -113,7 +113,7 @@ func readRules(set settings.Settings) (inbox.Rules, error) {
 		return inbox.Rules{}, err
 	}
 	byTag, err := plan.NewTagRules(set.Tags)
-	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure}, err
+	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Tidy: set.Tidy}, err
 }
 
 func run(ctx context.Context, args []string, out io.Writer) error {
@@ -307,6 +307,9 @@ func printChange(out io.Writer, c model.Change) {
 			fmt.Fprintf(out, "  %s %s\n", step.Kind, step.To)
 		} else {
 			fmt.Fprintf(out, "  %s %s\n    to %s\n", step.Kind, step.From, step.To)
+		}
+		if step.DropsImages {
+			fmt.Fprintln(out, "    - embedded pictures")
 		}
 		for _, tag := range step.Tags {
 			printTag(out, tag)

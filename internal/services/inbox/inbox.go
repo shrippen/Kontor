@@ -71,7 +71,8 @@ type Service struct {
 type Rules struct {
 	Paths *paths.Rules
 	Tags  plan.TagRules
-	Sure  int // match in percent from which an album is sure (E-05)
+	Sure  int  // match in percent from which an album is sure (E-05)
+	Tidy  bool // clean the copies on import (E-18)
 }
 
 // New returns the service.
@@ -142,12 +143,26 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 		return Preview{}, err
 	}
 
-	planned, err := plan.Import(filepath.Base(folder), wishes, sides, written)
+	tidy := s.tidyFor(folder, releaseID, come)
+	planned, err := plan.Import(filepath.Base(folder), wishes, sides, written, tidy)
 	if err != nil {
 		return Preview{}, err
 	}
 	planned, err = s.changes.Preview(planned, origin)
 	return Preview{Change: planned, Others: left}, err
+}
+
+// tidyFor is how far an import cleans its copies: not a bootleg, which
+// keeps its tags (E-03); the pictures only when a cover file comes along,
+// else the album would lose its cover (E-18).
+func (s *Service) tidyFor(folder, releaseID string, come []sideFile) plan.Tidy {
+	switch {
+	case !s.rules.Tidy || (releaseID == "" && isBootleg(folder)):
+		return plan.TidyOff
+	case hasCover(come):
+		return plan.TidyAll
+	}
+	return plan.TidyTags
 }
 
 // checkCount refuses a folder with more tracks than the release (a file

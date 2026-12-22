@@ -88,6 +88,17 @@ func withSides(wishes []plan.Wish, others []model.File, folder string) (come []s
 	return come, left
 }
 
+// hasCover tells whether one of the files becomes the cover of the album.
+func hasCover(come []sideFile) bool {
+	for _, side := range come {
+		ext := path.Ext(side.to)
+		if coverExts[ext] && strings.TrimSuffix(path.Base(side.to), ext) == coverStem {
+			return true
+		}
+	}
+	return false
+}
+
 // bestCover finds the picture that becomes the cover: by name in the order
 // of coverNames, in the folder itself before a disc folder.
 func bestCover(others []model.File, dirs map[string]bool) (model.File, bool) {

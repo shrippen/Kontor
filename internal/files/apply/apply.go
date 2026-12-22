@@ -2,7 +2,7 @@
 // It carries out one step at a time and tells which state a step is in, so
 // a change can be finished after a crash. Each step is atomic:
 //
-//	copy  From ─► .kontor-name ─► tags ─► read tags and sound back ─► rename to To
+//	copy  From ─► .kontor-name ─► tags, pictures ─► read tags and sound back ─► rename to To
 //	move  rename, never over an existing file
 //	write content ─► .kontor-name ─► rename to To
 package apply
@@ -31,6 +31,9 @@ const (
 	lockName = ".lock"
 
 	probeName = scan.TempPrefix + "probe"
+
+	// maxImages bounds the pictures taken out of one file.
+	maxImages = 64
 )
 
 var (
@@ -206,11 +209,17 @@ func (w *Writer) arrived(step model.Step, from, to string) (bool, error) {
 	switch {
 	case step.ToSum != "":
 		return hasSum(to, step.ToSum)
-	case step.Kind == model.StepMove || len(step.After) == 0:
+	case step.Kind == model.StepMove || (len(step.After) == 0 && step.Images != model.ImagesDrop):
 		return hasSum(to, step.FromSum)
 	}
 
 	// What cannot be read is not ours.
+	if step.Images == model.ImagesDrop {
+		count, err := imageCount(to)
+		if count != 0 || err != nil {
+			return false, nil
+		}
+	}
 	if differs, err := differing(to, step.After); differs != "" || err != nil {
 		return false, nil
 	}
@@ -235,7 +244,7 @@ func (w *Writer) Do(step model.Step) error {
 
 	switch step.Kind {
 	case model.StepCopy:
-		err = copyTagged(from, to, step.After)
+		err = copyTagged(from, to, step.After, step.Images)
 	case model.StepMove:
 		err = w.move(step.From.Root, from, to)
 	case model.StepWrite:
@@ -305,23 +314,53 @@ func differing(path string, tags model.Tags) (string, error) {
 	return "", nil
 }
 
-func copyTagged(from, to string, tags model.Tags) error {
+func copyTagged(from, to string, tags model.Tags, images model.ImageAction) error {
 	if err := os.MkdirAll(filepath.Dir(to), dirMode); err != nil {
 		return err
 	}
 	half := temp(to)
-	if err := prepare(from, half, tags); err != nil {
+	if err := prepare(from, half, tags, images); err != nil {
 		return err
 	}
 	return rename(half, to)
 }
 
-// prepare writes a complete, checked copy with the new tags. TagLib writes
-// into the file itself, so it must never get the original.
-func prepare(from, half string, tags model.Tags) error {
+// prepare writes a complete, checked copy with the new tags and, if asked,
+// without pictures. TagLib writes into the file itself, so it must never
+// get the original.
+func prepare(from, half string, tags model.Tags, images model.ImageAction) error {
 	if err := copyFile(from, half); err != nil {
 		return err
 	}
+	if len(tags) == 0 && images != model.ImagesDrop {
+		return nil
+	}
+
+	if err := retag(from, half, tags); err != nil {
+		return err
+	}
+	if images == model.ImagesDrop {
+		if err := dropImages(half); err != nil {
+			return err
+		}
+	}
+	if err := syncFile(half); err != nil {
+		return err
+	}
+
+	// TagLib says nothing when the disk is full.
+	fits, err := sameSound(from, half)
+	if err != nil {
+		return err
+	}
+	if !fits {
+		return errSound
+	}
+	return nil
+}
+
+// retag writes the tags into the copy and reads them back.
+func retag(from, half string, tags model.Tags) error {
 	if len(tags) == 0 {
 		return nil
 	}
@@ -343,19 +382,31 @@ func prepare(from, half string, tags model.Tags) error {
 	if lost != "" {
 		return fmt.Errorf("%w: %q", ErrPeople, lost)
 	}
-	if err := syncFile(half); err != nil {
-		return err
-	}
-
-	// TagLib says nothing when the disk is full.
-	fits, err := sameSound(from, half)
-	if err != nil {
-		return err
-	}
-	if !fits {
-		return errSound
-	}
 	return nil
+}
+
+// imageCount is the number of pictures embedded in a file.
+func imageCount(path string) (int, error) {
+	props, err := taglib.ReadProperties(path)
+	return len(props.Images), err
+}
+
+// dropImages removes every embedded picture: TagLib clears one index per
+// call, so it clears the first until none is left.
+func dropImages(path string) error {
+	for range maxImages {
+		count, err := imageCount(path)
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return nil
+		}
+		if err := taglib.WriteImage(path, nil); err != nil {
+			return err
+		}
+	}
+	return fmt.Errorf("more than %d pictures in %s", maxImages, filepath.Base(path))
 }
 
 // writeNew writes the content to a temporary file and renames it to to.

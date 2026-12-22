@@ -33,7 +33,9 @@ type StepView struct {
 	To   string
 	// Written is a new file with content of its own, not a copy.
 	Written bool
-	Tags    []TagView // by name
+	// DropsImages says the copy loses the pictures embedded in it (E-18).
+	DropsImages bool
+	Tags        []TagView // by name
 }
 
 // View turns the steps of a change into what is shown: the one place that
@@ -46,6 +48,7 @@ func View(c model.Change) []StepView {
 		if step.Kind == model.StepWrite {
 			view.From, view.Written = "", true
 		}
+		view.DropsImages = step.Images == model.ImagesDrop
 		for _, name := range slices.Sorted(maps.Keys(step.After)) {
 			view.Tags = append(view.Tags, tagView(name, step.Before[name], step.After[name]))
 		}

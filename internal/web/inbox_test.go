@@ -271,3 +271,41 @@ func TestInboxStore(t *testing.T) {
 	// The background run takes the ask: the row shows the album stored.
 	pageHas(t, server, ">eingelagert<")
 }
+
+// A step that drops the pictures embedded in its copy says so in the plan,
+// in the language of the page (E-18).
+func TestInboxImagesShown(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "bootleg/Live", ".flac", 1)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	if err := in.Pass(context.Background(), time.Now().Add(2*time.Minute), inbox.OnlySearch); err != nil {
+		t.Fatal(err)
+	}
+	searchedNow(t, d)
+	watching(t, in)
+
+	_, err = repos.NewChanges(d).Add(model.Change{
+		Kind: model.ChangeImport, Origin: model.OriginOwner, Title: "Live", Folder: "A/Live", State: model.StatePlanned,
+		Steps: []model.Step{
+			{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: "bootleg/Live/track 1.flac"},
+				To: model.Place{Root: model.RootLibrary, Rel: "A/Live/01.flac"}, Images: model.ImagesDrop},
+			{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: "bootleg/Live/cover.jpg"},
+				To: model.Place{Root: model.RootLibrary, Rel: "A/Live/cover.jpg"}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for lang, want := range map[string]string{"de": "eingebettete Bilder", "en": "embedded pictures"} {
+		_, body := get(t, server, "/eingang", lang)
+		if got := strings.Count(body, want); got != 1 {
+			t.Errorf("%s: %q appears %d times, want once (the cover file keeps its own):\n%s", lang, want, got, body)
+		}
+	}
+}

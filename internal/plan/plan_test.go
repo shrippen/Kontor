@@ -57,7 +57,7 @@ func TestImportRefuses(t *testing.T) {
 		for _, path := range paths {
 			wishes = append(wishes, Wish{Path: path})
 		}
-		if _, err := Import("x", wishes, nil, nil); !errors.Is(err, ErrPlan) {
+		if _, err := Import("x", wishes, nil, nil, TidyOff); !errors.Is(err, ErrPlan) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -71,7 +71,7 @@ func TestImportSides(t *testing.T) {
 		{From: inbox("x/Folder.JPG"), Sum: "c", Path: "A/B/cover.jpg"},
 	}
 
-	change, err := Import("x", wishes, sides, nil)
+	change, err := Import("x", wishes, sides, nil, TidyOff)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestImportRefusesSides(t *testing.T) {
 		"track's name": {{Path: "A/B/song.flac"}},
 		"two sides":    {{Path: "A/B/cover.jpg"}, {Path: "A/B/Cover.jpg"}},
 	} {
-		if _, err := Import("x", wishes, sides, nil); !errors.Is(err, ErrPlan) {
+		if _, err := Import("x", wishes, sides, nil, TidyOff); !errors.Is(err, ErrPlan) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -142,7 +142,7 @@ func TestImportWritten(t *testing.T) {
 	sides := []Side{{Path: "A/B/cover.jpg"}}
 	written := []Written{{Path: "A/B/1.lrc", Content: "[00:01.00]hi"}}
 
-	change, err := Import("x", wishes, sides, written)
+	change, err := Import("x", wishes, sides, written, TidyOff)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestImportRefusesWritten(t *testing.T) {
 		"track's name": {{Path: "A/B/song.flac"}},
 		"two files":    {{Path: "A/B/a.lrc"}, {Path: "A/B/A.lrc"}},
 	} {
-		if _, err := Import("x", wishes, sides, written); !errors.Is(err, ErrPlan) {
+		if _, err := Import("x", wishes, sides, written, TidyOff); !errors.Is(err, ErrPlan) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -263,5 +263,61 @@ func TestShelveReverse(t *testing.T) {
 func TestShelveRefusesNoFiles(t *testing.T) {
 	if _, err := Shelve("preview/x", nil, InLane("preview/x", "auto")); !errors.Is(err, ErrPlan) {
 		t.Errorf("no files: %v", err)
+	}
+}
+
+// Tidying empties the comment and, with a cover file, drops the pictures;
+// the other tags stay (E-18, O-8). Sides are never touched.
+func TestImportTidy(t *testing.T) {
+	inbox := func(rel string) model.Place { return model.Place{Root: model.RootInbox, Rel: rel} }
+	track := model.Track{Place: inbox("x/1.flac"), Tags: model.Tags{"COMMENT": {"ripped by"}, "MOOD": {"calm"}, "TITLE": {"old"}}}
+	wishes := []Wish{{Track: track, Sum: "t", Path: "A/B/1.flac", Tags: model.Tags{"TITLE": {"new"}}}}
+	sides := []Side{{From: inbox("x/cover.jpg"), Sum: "c", Path: "A/B/cover.jpg"}}
+
+	cases := []struct {
+		name    string
+		tidy    Tidy
+		comment bool
+		images  model.ImageAction
+	}{
+		{"off", TidyOff, false, model.ImagesKeep},
+		{"tags", TidyTags, true, model.ImagesKeep},
+		{"all", TidyAll, true, model.ImagesDrop},
+	}
+	for _, c := range cases {
+		change, err := Import("x", wishes, sides, nil, c.tidy)
+		if err != nil {
+			t.Fatal(c.name, err)
+		}
+		checkTidied(t, c.name, change, c.comment, c.images)
+	}
+
+	// A file without a comment gets no step for it, and the wish is not changed.
+	bare := []Wish{{Track: model.Track{Place: inbox("x/1.flac")}, Path: "A/B/1.flac"}}
+	change, err := Import("x", bare, nil, nil, TidyTags)
+	if err != nil || len(change.Steps[0].After) != 0 || bare[0].Tags != nil {
+		t.Errorf("no comment: %+v %v", change.Steps[0], err)
+	}
+}
+
+// checkTidied checks the track step and the side step of TestImportTidy.
+func checkTidied(t *testing.T, name string, change model.Change, comment bool, images model.ImageAction) {
+	t.Helper()
+	step := change.Steps[0]
+	_, cleared := step.After["COMMENT"]
+	if cleared != comment || len(step.After["COMMENT"]) != 0 {
+		t.Errorf("%s: after %v", name, step.After)
+	}
+	if cleared && !slices.Equal(step.Before["COMMENT"], []string{"ripped by"}) {
+		t.Errorf("%s: before %v", name, step.Before)
+	}
+	if _, touched := step.After["MOOD"]; touched || !slices.Equal(step.After["TITLE"], []string{"new"}) {
+		t.Errorf("%s: other tags: %v", name, step.After)
+	}
+	if step.Images != images {
+		t.Errorf("%s: images %q", name, step.Images)
+	}
+	if side := change.Steps[1]; side.Images != model.ImagesKeep || len(side.After) != 0 {
+		t.Errorf("%s: side step: %+v", name, side)
 	}
 }

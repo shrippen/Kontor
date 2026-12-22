@@ -53,9 +53,9 @@ func addStep(tx *sql.Tx, id int64, seq int, step model.Step) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(`INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after, content)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, seq, step.Kind, step.From.Root, step.From.Rel, step.To.Root, step.To.Rel, step.FromSum, string(before), string(after), step.Content)
+	_, err = tx.Exec(`INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after, content, images)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, seq, step.Kind, step.From.Root, step.From.Rel, step.To.Root, step.To.Rel, step.FromSum, string(before), string(after), step.Content, step.Images)
 	return err
 }
 
@@ -180,7 +180,7 @@ func end(tx *sql.Tx, change model.Change) error {
 }
 
 func (r *Changes) steps(id int64) ([]model.Step, error) {
-	rows, err := r.db.Query(`SELECT kind, from_root, from_rel, to_root, to_rel, from_sum, to_sum, before, after, content
+	rows, err := r.db.Query(`SELECT kind, from_root, from_rel, to_root, to_rel, from_sum, to_sum, before, after, content, images
 		FROM steps WHERE change_id = ? ORDER BY seq`, id)
 	if err != nil {
 		return nil, err
@@ -192,7 +192,7 @@ func (r *Changes) steps(id int64) ([]model.Step, error) {
 		var step model.Step
 		var before, after string
 		if err := rows.Scan(&step.Kind, &step.From.Root, &step.From.Rel, &step.To.Root, &step.To.Rel,
-			&step.FromSum, &step.ToSum, &before, &after, &step.Content); err != nil {
+			&step.FromSum, &step.ToSum, &before, &after, &step.Content, &step.Images); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(before), &step.Before); err != nil {
