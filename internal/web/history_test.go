@@ -25,12 +25,13 @@ const (
 	speedSteps   = 12
 )
 
-// changed stores an applied import of the album Ann/Fog, as change 1.
+// changed stores an applied import, as change 1, that added a track to the
+// album Ann/Fog.
 func changed(t *testing.T, d *sql.DB) {
 	t.Helper()
 	step := model.Step{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: "auto/fog/1.flac"}, To: model.Place{Root: model.RootLibrary, Rel: "Ann/Fog/01.flac"},
 		After: model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}}}
-	c := model.Change{Kind: model.ChangeImport, State: model.StateApplied, Title: "fog", Folder: "Ann/Fog", Created: time.Now(), Steps: []model.Step{step}}
+	c := model.Change{Kind: model.ChangeImport, State: model.StateApplied, Title: "fog", Folder: "Ann/Fog", Created: time.Now(), Joins: []string{"02.flac"}, Steps: []model.Step{step}}
 	if _, err := repos.NewChanges(d).Add(c); err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +77,9 @@ func TestHistoryPages(t *testing.T) {
 	if _, body := get(t, server, "/verlauf/1", "en"); !strings.Contains(body, "inbox:auto/fog/1.flac → library:Ann/Fog/01.flac") || !strings.Contains(body, "Undo") {
 		t.Errorf("steps missing:\n%s", body)
 	}
-
+	if _, body := get(t, server, "/verlauf/1", "de"); !strings.Contains(body, "Ergänzt das Album in Ann/Fog") {
+		t.Errorf("not said that it joined an album:\n%s", body)
+	}
 }
 
 // An unknown number is no change, a form from another site is refused.

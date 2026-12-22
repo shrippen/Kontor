@@ -4,6 +4,7 @@
 <p><span class="pill" data-state="{{pill .State}}">{{t $l (print "history.state." .State)}}</span></p>
 {{if .Note}}<p class="callout callout-warn">{{.Note}}</p>{{end}}
 {{if .Replaces}}<p class="sub">{{t $l "history.replaced" .Replaces}}</p>{{end}}
+{{if .Joins}}<p class="sub">{{t $l "history.joined" .Folder}}</p>{{end}}
 {{if .Confirm}}<p class="callout callout-warn">{{t $l (print "history.warn." .Confirm)}}</p>
 <form class="btn-row" method="post" action="/verlauf/{{.ID}}/{{if eq .Confirm "undo"}}zuruecknehmen{{else}}erneut{{end}}"><input type="hidden" name="confirm" value="1">
   <button class="btn btn-primary btn-sm">{{t $l (print "history.yes." .Confirm)}}</button>

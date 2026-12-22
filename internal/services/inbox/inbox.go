@@ -44,8 +44,8 @@ type folderError struct{ err error }
 func (e *folderError) Error() string { return e.err.Error() }
 func (e *folderError) Unwrap() error { return e.err }
 
-// outsideError is a failure to get the release from outside (MusicBrainz
-// busy, the network gone): trying later may work.
+// outsideError is a failure that says nothing about the folder (MusicBrainz
+// busy, the network gone, ffmpeg killed): trying later may work.
 type outsideError struct{ err error }
 
 func (e *outsideError) Error() string { return e.err.Error() }
@@ -117,7 +117,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 		return Preview{}, err
 	}
 
-	discs := discsOf(release.Tracks)
+	whole := release.Tracks
 
 	// Without a release each file keeps its own tags: nothing to assign.
 	if releaseID != "" {
@@ -130,7 +130,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 
 	tidy := s.rules.Tidy && !(releaseID == "" && isBootleg(folder))
 	wishes, err := s.wishesOf(found.Tracks, release.Tracks, folder, releaseID, tidy)
-	album, wishes, err := s.joining(mode, old, releaseID, discs, wishes, err)
+	album, wishes, err := s.joining(mode, old, releaseID, whole, wishes, err)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -170,6 +170,10 @@ func (s *Service) newFiles(ctx context.Context, wishes []plan.Wish, come []sideF
 		return nil, images, err
 	}
 	lyrics, err := s.lyricsFor(ctx, wishes, come, fresh)
+	// The only picture stays in the tracks when a broken file has its name.
+	if len(cover) > 0 && !album.takes(cover[0].Path) {
+		images = model.ImagesKeep
+	}
 	written := slices.DeleteFunc(append(cover, lyrics...), func(file plan.Written) bool { return !album.takes(file.Path) })
 	return written, images, err
 }
