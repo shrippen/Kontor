@@ -198,7 +198,7 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 	if isBootleg(found.Folder) {
 		return s.matches.Set(found) // listed, never searched
 	}
-	candidates, seen, err := s.look(ctx, found.Folder)
+	candidates, seen, err := s.look(ctx, found.Folder, askKept)
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
