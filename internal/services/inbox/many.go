@@ -1,0 +1,108 @@
+package inbox
+
+import (
+	"errors"
+	"slices"
+)
+
+// skips says whether an ask for one folder of many is left out instead of
+// failing the rest.
+func skips(err error) bool {
+	for _, e := range []error{ErrNoFolder, ErrNoRelease, ErrNoPlan, ErrFull} {
+		if errors.Is(err, e) {
+			return true
+		}
+	}
+	return false
+}
+
+// Plan is a folder with the preview the owner saw of it (0: none).
+type Plan struct {
+	Folder string
+	ID     int64
+}
+
+// AskPreviews queues the preview of each folder as its best release (from
+// bootleg: as it is), as the button of one folder does. A folder that
+// cannot be asked, has a preview already (the owner may have chosen it by
+// hand) or finds the queue full, is skipped and counted.
+func (s *Service) AskPreviews(folders []string) (taken, skipped int, err error) {
+	if !s.Writes() {
+		return 0, 0, ErrReadOnly
+	}
+	for _, folder := range distinct(folders) {
+		err := s.askBest(folder)
+		if skips(err) {
+			skipped++
+			continue
+		}
+		if err != nil {
+			return taken, skipped, err
+		}
+		taken++
+	}
+	return taken, skipped, nil
+}
+
+// askBest queues the preview of a folder as the search's best release.
+func (s *Service) askBest(folder string) error {
+	f, err := s.known(folder)
+	if err != nil {
+		return err
+	}
+	tried, _, err := s.changes.Tried(folder)
+	if err != nil {
+		return err
+	}
+	planned, err := s.changes.Planned(folder)
+	if err != nil {
+		return err
+	}
+	// A stale preview may be replaced; a current one was the owner's choice.
+	if tried != 0 || (planned.ID != 0 && !stale(f, planned)) {
+		return ErrNoPlan
+	}
+	if isBootleg(folder) || len(f.Candidates) == 0 {
+		return s.AskPreview(folder, "")
+	}
+	return s.AskPreview(folder, f.Candidates[0].ReleaseID)
+}
+
+// AskStores queues the import of each folder's preview the owner saw, as
+// the button of one folder does: AskStore refuses one that is not the
+// newest, or is stale. A folder with no such preview, or that finds the
+// queue full, is skipped and counted.
+func (s *Service) AskStores(plans []Plan) (taken, skipped int, err error) {
+	if !s.Writes() {
+		return 0, 0, ErrReadOnly
+	}
+	seen := map[string]bool{}
+	for _, p := range plans {
+		if seen[p.Folder] {
+			continue
+		}
+		seen[p.Folder] = true
+
+		err := s.AskStore(p.Folder, p.ID)
+		if skips(err) {
+			skipped++
+			continue
+		}
+		if err != nil {
+			return taken, skipped, err
+		}
+		taken++
+	}
+	return taken, skipped, nil
+}
+
+// distinct is the folders in order, each once.
+func distinct(folders []string) []string {
+	out := make([]string, 0, len(folders))
+	for _, f := range folders {
+		if !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}

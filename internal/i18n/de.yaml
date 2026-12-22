@@ -87,6 +87,11 @@ inbox.action: Aktion
 inbox.preview: Vorschau
 inbox.other: oder ID / Adresse
 inbox.plan: "Vorschau: %s Dateien"
+inbox.previewmany: Vorschau für gewählte
+inbox.previewmany.hint: Ordner mit einer aktuellen Vorschau werden übersprungen.
+inbox.storemany: Gewählte einlagern
+inbox.pick: "Auswählen: %s"
+inbox.asked: "%s Aufträge angenommen, %s übersprungen."
 inbox.stale: Der Ordner hat sich seit der Vorschau geändert; neue Vorschau nötig.
 inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet

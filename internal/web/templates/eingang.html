@@ -1,12 +1,16 @@
 {{define "page"}}{{$l := .Lang}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.inbox"}}</h1>
-<p class="sub">{{if .Data}}{{t $l "inbox.sum" (num $l (len .Data))}}{{else}}{{t $l "inbox.none"}}{{end}}</p></div></div>
+<p class="sub">{{if .Data.Results}}{{t $l "inbox.sum" (num $l (len .Data.Results))}}{{else}}{{t $l "inbox.none"}}{{end}}</p></div></div>
 <p class="sub">{{t $l "inbox.readonly"}}</p>
-{{if .Data}}
+{{if .Data.Results}}
+{{if .Data.Asked}}<p class="callout" role="status">{{t $l "inbox.asked" (num $l .Data.Taken) (num $l .Data.Skipped)}}</p>{{end}}
+{{if .Data.Pick}}<form id="many" class="btn-row" method="post" action="/eingang/vorschau-alle"><button class="btn btn-sm">{{t $l "inbox.previewmany"}}</button>
+  <button class="btn btn-primary btn-sm" formaction="/eingang/einlagern-alle">{{t $l "inbox.storemany"}}</button></form>
+<p class="sub">{{t $l "inbox.previewmany.hint"}}</p>{{end}}
 <div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "inbox.folder"}}</th><th>{{t $l "inbox.best"}}</th><th>{{t $l "inbox.match"}}</th><th>{{t $l "inbox.others"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
-  <tbody>{{range .Data}}<tr>
-    <td data-label="{{t $l "inbox.folder"}}"><span class="path-blocks">{{range $i, $p := parts .Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>
+  <tbody>{{range .Data.Results}}<tr>
+    <td data-label="{{t $l "inbox.folder"}}">{{if .Askable}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Folder}}" form="many"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg></span><span class="sr-only">{{t $l "inbox.pick" .Folder}}</span></label> {{end}}<span class="path-blocks">{{range $i, $p := parts .Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>
     {{if .Problem}}<td data-label="{{t $l "inbox.best"}}" colspan="3"><span class="pill" data-state="warn">{{t $l "inbox.problem"}}</span> {{.Problem}}</td>
     {{else if .Bootleg}}<td data-label="{{t $l "inbox.best"}}" colspan="3">{{t $l "inbox.bootleg"}}{{if .Import}} <span class="pill" data-state="{{pill .Import}}">{{t $l (print "inbox.import." .Import)}}</span>{{end}}</td>
     {{else if .Candidates}}{{$best := index .Candidates 0}}<td data-label="{{t $l "inbox.best"}}">{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}</td>

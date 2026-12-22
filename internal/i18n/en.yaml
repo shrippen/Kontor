@@ -87,6 +87,11 @@ inbox.action: Action
 inbox.preview: Preview
 inbox.other: or ID / address
 inbox.plan: "Preview: %s files"
+inbox.previewmany: Preview chosen
+inbox.previewmany.hint: Folders with a current preview are skipped.
+inbox.storemany: Store chosen
+inbox.pick: "Choose: %s"
+inbox.asked: "%s requests taken, %s skipped."
 inbox.stale: The folder has changed since the preview; a new preview is needed.
 inbox.for: "Preview for: %s"
 inbox.computing: Preview is being worked out

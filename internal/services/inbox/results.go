@@ -75,3 +75,12 @@ func (s *Service) offer(r *Result) error {
 	r.Computing = s.computing(r.Folder)
 	return err
 }
+
+// Seen is the preview the row shows for storing together with others:
+// none while it is computing or stale (0).
+func (r Result) Seen() int64 {
+	if r.Computing || r.Stale {
+		return 0
+	}
+	return r.PlanID
+}
