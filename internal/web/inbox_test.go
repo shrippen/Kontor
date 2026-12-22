@@ -274,7 +274,7 @@ func inboxWith(t *testing.T) (*httptest.Server, *inbox.Service) {
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, sungLyrics{})
 
 	// The search stores what the folder holds; the clock says it is quiet.
-	if err := in.Pass(context.Background(), time.Now().Add(2*time.Minute), inbox.OnlySearch); err != nil {
+	if err := in.Pass(context.Background(), time.Now().Add(2*neverQuiet), inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	searchedNow(t, d)
@@ -378,7 +378,7 @@ func TestInboxImagesShown(t *testing.T) {
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "bootleg/Live", ".flac", 1)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
-	if err := in.Pass(context.Background(), time.Now().Add(2*time.Minute), inbox.OnlySearch); err != nil {
+	if err := in.Pass(context.Background(), time.Now().Add(2*neverQuiet), inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
 	searchedNow(t, d)

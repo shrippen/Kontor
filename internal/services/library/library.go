@@ -298,7 +298,13 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(out, checks.PlainHints(plains, cards)...), nil
+	out = append(out, checks.PlainHints(plains, cards)...)
+
+	damaged, err := s.albums.Damaged()
+	if err != nil {
+		return nil, err
+	}
+	return append(out, checks.DamagedHints(damaged, cards)...), nil
 }
 
 // readAll opens the files of many albums at once and stores them in

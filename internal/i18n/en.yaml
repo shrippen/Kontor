@@ -137,6 +137,7 @@ inbox.damaged.hint: "auto does not store this folder. Best get the files again; 
 inbox.damaged.cut: "the end is missing (of an MP3 perhaps only the last fraction of a second)"
 inbox.damaged.holed: "something in the middle is missing or altered"
 inbox.damaged.alien: "is not the format its name says"
+inbox.damaged.unread: "cannot be read; Kontor tries again each night"
 inbox.mixed: "Several albums in one folder, auto does not store it:"
 inbox.mixed.group: "%s (%s tracks)"
 inbox.there: "Already in the library: %s"
@@ -173,6 +174,7 @@ inbox.import.failed: import failed
 inbox.import.stuck: "stuck, see History"
 upkeep.sum: "%s proposals for %s albums."
 upkeep.none: Nothing to do.
+upkeep.checked: "Checked for damage: %s of %s files (at night, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."
 upkeep.show: Show
 upkeep.more: More
@@ -199,6 +201,8 @@ hint.tracks: Tracks missing
 hint.tracks.text: "The album has fewer tracks than its tags count. Proposal: look for the missing ones or keep it as incomplete."
 hint.unreadable: Files cannot be read
 hint.unreadable.text: "At least one track cannot be read. Proposal: check the file or get it again."
+hint.damaged: Damaged files
+hint.damaged.text: "In at least one track sound is missing or altered, or the file cannot be read. Proposal: get the file again. Of M4A and WAV only a missing end shows; formats other than FLAC, MP3, Ogg, Opus, M4A and WAV are not checked."
 hint.cover: No cover
 hint.cover.text: "Neither a picture file nor a picture in the tracks. Proposal: fetch the cover from MusicBrainz."
 hint.year: Year missing or unlikely

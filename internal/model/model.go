@@ -88,6 +88,12 @@ type File struct {
 	Touched time.Time // the last write of any kind, also one that kept Changed (cp -p)
 }
 
+// AlbumFile is a file of an album folder in the catalogue.
+type AlbumFile struct {
+	Folder string
+	File
+}
+
 // Folder is what a scan found: the audio files and the rest.
 type Folder struct {
 	Place  Place
@@ -149,6 +155,9 @@ const (
 	Cut   Damage = "cut"   // the end is missing, e.g. a broken download
 	Holed Damage = "holed" // a part in the middle is missing or altered
 	Alien Damage = "alien" // not the format its name says
+	// Unread is a file that cannot be read at all: no permission, a broken
+	// disk. It may be over later.
+	Unread Damage = "unread"
 )
 
 // Damaged is a file whose sound is not whole.
@@ -363,6 +372,7 @@ const (
 	HintNoPath     HintKind = "nopath"     // its tags lack what the path rules need
 	HintTracks     HintKind = "tracks"     // tracks are missing
 	HintUnreadable HintKind = "unreadable" // a track cannot be read
+	HintDamaged    HintKind = "damaged"    // the sound of a file is not whole (Z-02)
 	HintCover      HintKind = "cover"      // no cover
 	HintYear       HintKind = "year"       // no year, or one before 1900
 	HintMixed      HintKind = "mixed"      // tracks in different formats
@@ -375,7 +385,7 @@ const (
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintCover, HintYear, HintMixed, HintNoID, HintTwin, HintClash, HintBare, HintLyrics, HintPlain}
+var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintCover, HintYear, HintMixed, HintNoID, HintTwin, HintClash, HintBare, HintLyrics, HintPlain}
 
 // Wanted is where the path rules want an album, as the scan found it.
 type Wanted struct {
@@ -403,14 +413,15 @@ type Plain struct {
 
 // Hint proposes one piece of maintenance for an album.
 type Hint struct {
-	Kind  HintKind
-	Card  Card
-	Want  string // the folder the rules want, for HintCase, HintFolder and HintRule
-	Files int    // how many files a HintBare folder holds; lyrics for HintLyrics
-	From  string // the folder without music the lyrics lie in, for HintLyrics
-	Taken int    // of those lyrics, how many tracks already have one
-	Plain Plain  // the plain lyrics, for HintPlain
-	Rule  string // the special rule's condition, for HintRule
+	Kind    HintKind
+	Card    Card
+	Want    string    // the folder the rules want, for HintCase, HintFolder and HintRule
+	Files   int       // how many files a HintBare folder holds; lyrics for HintLyrics
+	From    string    // the folder without music the lyrics lie in, for HintLyrics
+	Taken   int       // of those lyrics, how many tracks already have one
+	Plain   Plain     // the plain lyrics, for HintPlain
+	Rule    string    // the special rule's condition, for HintRule
+	Damaged []Damaged // the files, for HintDamaged
 }
 
 // Loudness is what decoding an audio file once told (E-17).

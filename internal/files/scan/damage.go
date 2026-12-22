@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"kontor/internal/files"
 	"kontor/internal/model"
 )
 
@@ -60,6 +61,35 @@ func check(abs string) (model.Damage, error) {
 	}
 	return model.Whole, nil
 }
+
+// Check tells whether the sound of one file is whole, and which file that
+// was. A file written to meanwhile is an error: nothing is known of it. One
+// that is there but cannot be read is Unread, with the error that says why.
+func Check(folders files.Folders, place model.Place) (model.Damage, model.File, error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return model.Whole, model.File{}, err
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return model.Whole, model.File{}, err
+	}
+	what, cause := check(abs)
+	if cause != nil {
+		what = model.Unread
+	}
+	after, err := os.Stat(abs)
+	if err != nil {
+		return model.Whole, model.File{}, err
+	}
+	if !os.SameFile(info, after) || !info.ModTime().Equal(after.ModTime()) {
+		return model.Whole, model.File{}, errWritten
+	}
+	return what, model.File{Name: filepath.Base(abs), Size: after.Size(), Changed: after.ModTime(), Touched: touched(after)}, cause
+}
+
+// errWritten means a file was written to while it was checked.
+var errWritten = errors.New("written to during the check")
 
 // afterID3 returns where the sound begins behind ID3v2 tags in front.
 func afterID3(f *os.File) (int64, error) {
@@ -223,7 +253,7 @@ func oggPage(in io.Reader, space []byte) ([]byte, error) {
 	}
 	list := space[oggHead : oggHead+int(space[26])]
 	if _, err := io.ReadFull(in, list); err != nil {
-		return nil, io.ErrUnexpectedEOF
+		return nil, within(err)
 	}
 	start := oggHead + len(list)
 	end := start
@@ -231,9 +261,18 @@ func oggPage(in io.Reader, space []byte) ([]byte, error) {
 		end += int(n)
 	}
 	if _, err := io.ReadFull(in, space[start:end]); err != nil {
-		return nil, io.ErrUnexpectedEOF
+		return nil, within(err)
 	}
 	return space[:end], nil
+}
+
+// within makes an end between two parts of a page one inside it; a failure
+// of the disk stays what it is.
+func within(err error) error {
+	if err == io.EOF {
+		return io.ErrUnexpectedEOF
+	}
+	return err
 }
 
 // oggSound says whether a page has the checksum it names, which counts as

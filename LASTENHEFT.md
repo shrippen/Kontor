@@ -89,7 +89,7 @@
 | S-03 | Umzug als Plan, unterbrechbar, vollständig umkehrbar | M | 4 |
 | S-04 | Ordnerbaum ansehen; leere Ordner und fremde Dateien finden (begonnen: Wartung zeigt Ordner, die nur Liedtexte, Bilder und dergleichen halten, mit Zahl der Dateien, nur lesend) | M | 4 |
 | Z-01 | Zustand: unvollständig, ohne Cover, ohne Jahr, Dubletten, doppelte Schreibweisen | M | 4 |
-| Z-02 | Dateien auf Lesbarkeit prüfen, in Ruhezeiten | S | 4 |
+| Z-02 | Dateien auf Lesbarkeit prüfen, in Ruhezeiten (gebaut: `check_hours`, sonst 2 bis 6 Uhr; jede Datei einmal, danach nur neue und geänderte; Ergebnis in der Wartung; was je Format auffällt, steht bei E-13; #80) | S | 4 |
 | Z-03 | Seit dem Import geänderte MusicBrainz-Einträge zeigen | S | 4 |
 | Z-04 | Lautheit (ReplayGain, R128) mit ffmpeg nachberechnen | S | 4 |
 | Z-05 | Vorhandene MP3-Alben in besserer Qualität suchen | K | 5 |
