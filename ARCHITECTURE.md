@@ -82,6 +82,10 @@ edit, cover, lyrics, moving folders, undo):
   it left empty are removed, except the lanes of the inbox. It never alters a file in
   place: it changes a copy and swaps it in. It refuses any path outside the configured
   folders, and everything while the read-only switch is on.
+- Besides the steps, `files/apply` takes in a folder from the browser, through
+  `services/change` too: only into the inbox, never over a folder that is there, and in one
+  move once every file has come. That is no change: nothing was there to go back to, the
+  trash takes it like any folder of the inbox. What broke off is removed.
 - A change covers one album and is all or nothing; an import also moves the originals it
   copied from the inbox into the trash, a replacement the album it replaces. Everything it
   needs (cover image, lyrics, loudness) is fetched before the preview; applying needs no
@@ -121,6 +125,7 @@ edit, cover, lyrics, moving folders, undo):
 | A new step while taking in an album (genres, key, loudness) | A driver that delivers the values, a field in the "state wanted", the call in `services/inbox` |
 | A new health check | A function in `checks/`, its texts in both catalogs, a test; data that needs disk or network is gathered by `services/health` |
 | A new maintenance proposal | A kind in `model` (`HintKinds`), a case in `checks/hints.go` with a test, its texts in both catalogs; data it needs from the files is stored by the scan in `services/library` |
+| Another way for files to come in | `files/apply` (`Incoming`), reached through `change.Receive`, the names checked in `services/inbox`; needs the owner's yes |
 | A new outside service or local program | A package in `drivers/` that returns Kontor's types; a secret through `crypto` |
 | A new folder rule | `kontor.yaml`, no code |
 | A new field or function for rules | `paths/` with a test, and the list in `kontor.example.yaml` |
