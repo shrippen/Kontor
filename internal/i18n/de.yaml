@@ -116,7 +116,7 @@ inbox.skip.computing: Vorschau läuft
 inbox.skip.imported: eingelagert, nur der Papierkorb nimmt ihn
 inbox.skip.samelane: liegt schon in dieser Spur
 inbox.skip.taken: Ziel belegt
-inbox.skip.running: Import läuft
+inbox.skip.running: "in Arbeit oder hängt, siehe Verlauf"
 confirm.maybe: Was die Datenbank nicht kennt, kann im Hintergrund noch scheitern; dann steht der Grund beim Ordner.
 inbox.storemany: Gewählte einlagern
 inbox.pick: "Auswählen: %s"

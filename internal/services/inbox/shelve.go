@@ -125,7 +125,7 @@ const (
 	skipImported  = "imported"  // it has an import: only the trash takes it
 	skipSameLane  = "samelane"  // it lies in the target lane already
 	skipTaken     = "taken"     // the target lane has a folder of that name
-	skipRunning   = "running"   // its import runs or is stuck: not now
+	skipRunning   = "running"   // a change of it runs or is stuck: not now
 )
 
 // refusal says why the ask cannot be queued, or "". It reads only the
@@ -168,14 +168,14 @@ func (s *Service) refusal(a ask) (string, error) {
 	return "", nil
 }
 
-// importRuns says whether an import in this state is not over: it may
-// still change the folder's files.
+// importRuns says whether a change of the folder in this state, mostly an
+// import, is not over: it may still change the folder's files.
 func importRuns(state model.ChangeState) bool {
 	return state == model.StateRunning || state == model.StateReverting || state == model.StateStuck
 }
 
-// shelveLocked moves a folder to another lane or to the trash, unless an
-// import of it is running or stuck. What fails on the folder is stored as
+// shelveLocked moves a folder to another lane or to the trash, unless a
+// change of it is running or stuck. What fails on the folder is stored as
 // its problem. The folder is searched anew where it lies now, and a
 // preview of the owner for the old place can no longer be stored.
 func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error {

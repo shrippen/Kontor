@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"path"
+	"slices"
 	"strings"
 
 	"kontor/internal/model"
@@ -17,10 +18,12 @@ import (
 //	import, files left in the inbox (as before O-7)  its state: "stored"
 //	import that cleared the folder, or a trash        new: another album
 //	moved here by hand                                new: to be imported
-//	import running, stuck, failed or taken back       its state
-//	any other change running or stuck                 its state
+//	import failed or taken back                       its state
 //	undo that brought files back                      as before the change it
 //	                                                  took back, never new
+//
+// Before all of them comes a change that is not over (running, being taken
+// back, stuck), also an older one: its files may lie here still.
 
 // event is one change that touched an inbox folder.
 type event struct {
@@ -31,6 +34,11 @@ type event struct {
 	undone model.ChangeKind // the kind of the change it takes back
 	in     bool             // it put a file into the folder
 	trash  bool             // it moved a file of the folder to the trash
+}
+
+// open says whether the change is not over.
+func (e event) open() bool {
+	return e.state == model.StateRunning || e.state == model.StateReverting || e.state == model.StateStuck
 }
 
 // happened says whether the change did something that still holds or may:
@@ -46,10 +54,13 @@ func (e event) happened() bool {
 	return true
 }
 
-// decide returns the change that says what lies in the folder, and the
-// state of its import, or 0 when that is a new album. events are the newest
-// first.
+// decide returns the change that says what lies in the folder, and its
+// state, or 0 when that is a new album. events are the newest first.
 func decide(events []event) (id int64, state model.ChangeState) {
+	if i := slices.IndexFunc(events, event.open); i >= 0 {
+		return events[i].id, events[i].state
+	}
+
 	before := int64(math.MaxInt64)
 	var returned int64
 	for _, e := range events {
@@ -58,9 +69,6 @@ func decide(events []event) (id int64, state model.ChangeState) {
 		}
 		switch {
 		case e.kind == model.ChangeImport && !(e.state == model.StateApplied && e.trash):
-			return e.id, e.state
-		case e.kind != model.ChangeImport && e.state != model.StateApplied:
-			// Not over: a trash that is stuck left files of the album here.
 			return e.id, e.state
 		case e.kind == model.ChangeUndo && e.in && e.undone == model.ChangeImport:
 			return e.undoes, model.StateUndone
@@ -83,10 +91,10 @@ func stateOf(returned int64) model.ChangeState {
 	return model.StateUndone
 }
 
-// Tried returns the import, or the unfinished change, that holds an inbox
-// folder and its state, or 0 when what lies there is new. An import taken back holds it, so the
-// owner's undo stands; so does the undo of a trash or a move (its number,
-// "undone").
+// Tried returns the import, or the change that is not over, that holds an
+// inbox folder and its state, or 0 when what lies there is new. An import
+// taken back holds it, so the owner's undo stands; so does the undo of a
+// trash or a move (its number, "undone").
 func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err error) {
 	events, err := r.events([]string{folder})
 	if err != nil {
