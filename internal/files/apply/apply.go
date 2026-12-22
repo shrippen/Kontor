@@ -171,12 +171,6 @@ func (w *Writer) Status(step model.Step) (Status, error) {
 		return "", err
 	}
 
-	if fromThere && step.Kind == model.StepMove {
-		if err := movable(from, step.To.Root); err != nil {
-			return "", err
-		}
-	}
-
 	if toThere {
 		if step.Kind == model.StepMove && fromThere {
 			return besideMoved(step, to)
@@ -185,6 +179,11 @@ func (w *Writer) Status(step model.Step) (Status, error) {
 	}
 	if !fromThere {
 		return Lost, nil
+	}
+	if step.Kind == model.StepMove {
+		if err := movable(from, step.To.Root); err != nil {
+			return "", err
+		}
 	}
 	return choose(Before, Lost)(hasSum(from, step.FromSum))
 }

@@ -340,17 +340,26 @@ const fromFolder = "c.id IN (SELECT s.change_id FROM steps s WHERE " + inFolder 
 // leaving holds when step %[1]s of change sh took its file out of the inbox
 // for change c: by a shelve, or into the trash by c or a later import (they
 // clear the inbox). It counts once sh is applied, a later shelve also while
-// unfinished; not if taking c back put its files there again after
-// it. Its values are goneArgs.
+// unfinished; not if a file of c came back to its place after it (returned).
+// Its values are goneArgs.
 const leaving = `sh.kind IN (?, ?) AND (sh.kind = ? OR %[1]s.to_root = ?) AND sh.id >= c.id
 		AND (sh.state = ? OR (sh.kind = ? AND sh.id > c.id AND sh.state IN (?, ?, ?)))
-		AND NOT EXISTS (SELECT 1 FROM changes u JOIN steps us ON us.change_id = u.id
-			WHERE u.undoes = c.id AND u.state = ? AND u.id > sh.id AND us.to_root = ?)`
+		AND NOT ` + returned
+
+// returned holds when an undo after change sh put a file change c took from
+// the inbox back to its place there. The hash tells it from the file of
+// another album in a folder of the same name. Moving the folder back there
+// by hand does not count: that asks for a new import.
+//
+//	1 import x (undone)  2 trash x  3 import another x  4 undo of 2: x counts
+const returned = `EXISTS (SELECT 1 FROM changes b JOIN steps bs ON bs.change_id = b.id
+			JOIN steps cs ON cs.change_id = c.id AND cs.from_root = bs.to_root AND cs.from_rel = bs.to_rel AND cs.from_sum = bs.from_sum
+			WHERE b.id > sh.id AND b.kind = ? AND b.state = ? AND bs.to_root = ?)`
 
 func goneArgs() []any {
 	return []any{model.ChangeShelve, model.ChangeImport, model.ChangeShelve, model.RootTrash,
 		model.StateApplied, model.ChangeShelve, model.StateRunning, model.StateReverting, model.StateStuck,
-		model.StateApplied, model.RootInbox}
+		model.ChangeUndo, model.StateApplied, model.RootInbox}
 }
 
 // notGone holds when no file change c took from its folder, or lying there

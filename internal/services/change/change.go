@@ -729,6 +729,10 @@ func (s *Service) takeBack(change model.Change) error {
 func (s *Service) reverse(change model.Change, seq int) error {
 	step := change.Steps[seq]
 	status, err := s.writer.Status(step)
+	if errors.Is(err, apply.ErrLink) {
+		// A link is never moved: this step has done nothing.
+		return s.writer.Clean(step)
+	}
 	if err != nil {
 		return err
 	}

@@ -417,3 +417,39 @@ func TestClearChecksPlainCopies(t *testing.T) {
 		t.Errorf("not taken back: %v", got)
 	}
 }
+
+// linkingWriter puts a link in the place of an original after the first
+// copy, as another program might.
+type linkingWriter struct {
+	*apply.Writer
+	track, target string
+	done          bool
+}
+
+func (l *linkingWriter) Do(step model.Step) error {
+	err := l.Writer.Do(step)
+	if l.done || err != nil {
+		return err
+	}
+	l.done = true
+	return errors.Join(os.Rename(l.track, l.target), os.Symlink(l.target, l.track))
+}
+
+// A link that came during the import stops it, but not the way back.
+func TestClearLinkDuringImport(t *testing.T) {
+	w := newWorld(t)
+	planned := clearing[discKind](t, w)
+	library := below(w.library(t), w.folders[model.RootLibrary])
+	inbox := w.folders[model.RootInbox]
+	writer := &linkingWriter{Writer: apply.New(w.folders, apply.Writable), track: filepath.Join(inbox, discFrom, "CD1/01.flac"), target: filepath.Join(inbox, "store.flac")}
+
+	if err := w.service(writer).Apply(planned.ID); !errors.Is(err, apply.ErrLink) {
+		t.Errorf("apply: %v, want ErrLink", err)
+	}
+	if state := w.state(t, planned.ID); state != model.StateFailed {
+		t.Errorf("state %s, want failed", state)
+	}
+	if got := below(w.library(t), w.folders[model.RootLibrary]); !maps.Equal(got, library) {
+		t.Errorf("library not as before: %v", got)
+	}
+}

@@ -192,41 +192,60 @@ func TestTriedStates(t *testing.T) {
 	}
 }
 
-// An import taken back after a later change emptied the folder counts
-// again: its files are what lies there now. Emptied once more, it does not.
-func TestTriedAfterLateUndo(t *testing.T) {
+// album is a file of an inbox folder, told from others by its content.
+type album struct{ sum string }
+
+// An import counts as long as its own files lie in the folder, whatever
+// undo brought them back there: its own, that of a trash or a move. Another
+// album of the same name, coming or going, changes nothing. Moved there by
+// hand, they are to be imported anew.
+func TestTriedFollowsTheFiles(t *testing.T) {
 	const folder = "auto/x"
-	for _, emptying := range []model.ChangeKind{model.ChangeShelve, model.ChangeImport} {
+	in, trash := model.Place{Root: model.RootInbox, Rel: folder + "/1.flac"}, model.Place{Root: model.RootTrash, Rel: "t/1.flac"}
+	mine, other := album{"mine"}, album{"other"}
+	type event struct {
+		kind   model.ChangeKind
+		state  model.ChangeState
+		of     album
+		from   model.Place
+		to     model.Place
+		counts bool // the first import counts after this
+	}
+	// The first import is change 1, taken back at once or later.
+	undone := event{model.ChangeImport, model.StateUndone, mine, in, trash, false}
+	back := event{model.ChangeUndo, model.StateApplied, mine, trash, in, true}
+	otherIn := event{model.ChangeImport, model.StateApplied, other, in, trash, false}
+	otherTrashed := event{model.ChangeShelve, model.StateApplied, other, in, trash, false}
+
+	for name, events := range map[string][]event{
+		"taken back":                        {undone, back},
+		"after another was imported":        {undone, otherIn, back},
+		"after another was trashed":         {undone, otherTrashed, back},
+		"by the undo of the trash":          {undone, back, {model.ChangeShelve, model.StateUndone, mine, in, trash, true}, otherIn, back},
+		"moved away, and back by hand":      {undone, back, {model.ChangeShelve, model.StateApplied, mine, in, trash, false}, {model.ChangeShelve, model.StateApplied, mine, trash, in, false}},
+		"trashed for good":                  {undone, back, {model.ChangeShelve, model.StateApplied, mine, in, trash, false}},
+		"another came back, not this album": {undone, back, {model.ChangeShelve, model.StateApplied, mine, in, trash, false}, {model.ChangeUndo, model.StateApplied, other, trash, in, false}},
+	} {
 		d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer d.Close()
 		changes := repos.NewChanges(d)
-		in, trash := model.Place{Root: model.RootInbox, Rel: folder + "/1.flac"}, model.Place{Root: model.RootTrash, Rel: "t/1.flac"}
-		add := func(kind model.ChangeKind, state model.ChangeState, undoes int64, from, to model.Place) int64 {
-			t.Helper()
-			id, err := changes.Add(model.Change{Kind: kind, Title: "A", Folder: "A", State: state, Undoes: undoes, Steps: []model.Step{{Kind: model.StepMove, From: from, To: to}}})
-			if err != nil {
+		for _, e := range events {
+			step := model.Step{Kind: model.StepMove, From: e.from, To: e.to, FromSum: e.of.sum}
+			if _, err := changes.Add(model.Change{Kind: e.kind, Title: "A", Folder: "A", State: e.state, Steps: []model.Step{step}}); err != nil {
 				t.Fatal(err)
-			}
-			return id
-		}
-		expect := func(when string, want int64) {
-			t.Helper()
-			id, _, err := changes.Tried(folder)
-			states, manyErr := changes.TriedStates([]string{folder})
-			if id != want || (len(states) == 1) != (want != 0) || err != nil || manyErr != nil {
-				t.Errorf("%s, %s: tried %d, want %d; states %v (%v %v)", emptying, when, id, want, states, err, manyErr)
 			}
 		}
 
-		first := add(model.ChangeImport, model.StateUndone, 0, in, trash)
-		add(emptying, model.StateApplied, 0, in, trash)
-		expect("emptied", 0)
-		add(model.ChangeUndo, model.StateApplied, first, trash, in)
-		expect("taken back", first)
-		add(emptying, model.StateApplied, 0, in, trash)
-		expect("emptied again", 0)
+		id, _, err := changes.Tried(folder)
+		states, manyErr := changes.TriedStates([]string{folder})
+		if err != nil || manyErr != nil {
+			t.Fatal(err, manyErr)
+		}
+		if want := events[len(events)-1].counts; (id == 1) != want || (len(states) == 1) != want {
+			t.Errorf("%s: tried %d, states %v, want the first import to count: %v", name, id, states, want)
+		}
 	}
 }
