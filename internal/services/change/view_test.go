@@ -50,3 +50,22 @@ func TestViewImages(t *testing.T) {
 		t.Errorf("steps %+v", got)
 	}
 }
+
+// A replacement shows the files that go to the trash, and names the album
+// by the tags of its first copy, not of the moves before it.
+func TestViewReplace(t *testing.T) {
+	trashed := model.Step{Kind: model.StepMove, From: model.Place{Root: model.RootLibrary, Rel: "A/Old/1.flac"}, To: model.Place{Root: model.RootTrash, Rel: "x/1.flac"}}
+	copied := model.Step{Kind: model.StepCopy, After: model.Tags{model.TagAlbum: {"Fog"}, model.TagAlbumArtist: {"Ann"}, model.TagReleaseID: {"rel"}}}
+	c := model.Change{Title: "new", Replaces: "A/Old", Steps: []model.Step{trashed, copied}}
+
+	got := change.View(c)
+	if len(got) != 2 || !got[0].Trashes || got[1].Trashes {
+		t.Errorf("steps %+v", got)
+	}
+	if album := change.Album(c); album != "Fog – Ann" {
+		t.Errorf("album %q", album)
+	}
+	if ids := change.Wanted(c)[model.TagReleaseID]; !slices.Equal(ids, []string{"rel"}) {
+		t.Errorf("release %v", ids)
+	}
+}

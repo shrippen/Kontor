@@ -6,15 +6,17 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 )
 
 // There is the album of the library a folder would come in again as, with
 // both sounds to compare (E-10).
 type There struct {
-	Folder string      // in the library
-	Kind   ThereKind   // how it was found
-	Old    model.Sound // what the library holds
-	New    model.Sound // what the inbox folder holds; no tracks: not known, no table
+	Folder  string      // in the library
+	Release string      // the release the import would be, the owner may replace it as that
+	Kind    ThereKind   // how it was found
+	Old     model.Sound // what the library holds
+	New     model.Sound // what the inbox folder holds; no tracks: not known, no table
 }
 
 // ThereKind says how the album of the library was found.
@@ -50,7 +52,22 @@ func (s *Service) there(r Result, planned model.Change) (*There, error) {
 		target = planned.Folder
 	}
 
-	for _, folder := range append([]string{r.Existing, target}, there...) {
+	folder, old, err := s.heldIn(append([]string{r.Existing, target}, there...)...)
+	if err != nil || folder == "" {
+		return nil, err
+	}
+
+	kind := ThereRelease
+	if folder == r.Existing || folder == target {
+		kind = ThereFolder
+	}
+	return &There{Folder: folder, Release: release.ReleaseID, Kind: kind, Old: old, New: withExpected(r.Sound, release.Tracks)}, nil
+}
+
+// heldIn returns the first of the library folders that is in the
+// catalogue, with its sound; "" if none is.
+func (s *Service) heldIn(folders ...string) (string, model.Sound, error) {
+	for _, folder := range folders {
 		if folder == "" {
 			continue
 		}
@@ -58,17 +75,9 @@ func (s *Service) there(r Result, planned model.Change) (*There, error) {
 		if errors.Is(err, repos.ErrNoAlbum) {
 			continue
 		}
-		if err != nil {
-			return nil, err
-		}
-
-		kind := ThereRelease
-		if folder == r.Existing || folder == target {
-			kind = ThereFolder
-		}
-		return &There{Folder: folder, Kind: kind, Old: old, New: withExpected(r.Sound, release.Tracks)}, nil
+		return folder, old, err
 	}
-	return nil, nil
+	return "", model.Sound{}, nil
 }
 
 // withExpected is the sound of a folder with the number of tracks of the
@@ -82,12 +91,13 @@ func withExpected(sound model.Sound, expected int) model.Sound {
 // preview, else the best of the search; empty when there is none.
 func chosen(r Result, planned model.Change) model.Candidate {
 	if planned.ID != 0 && !r.Stale && len(planned.Steps) > 0 {
+		wanted := change.Wanted(planned)
 		for _, c := range r.Candidates {
-			if slices.Contains(planned.Steps[0].After[model.TagReleaseID], c.ReleaseID) {
+			if slices.Contains(wanted[model.TagReleaseID], c.ReleaseID) {
 				return c
 			}
 		}
-		if ids := planned.Steps[0].After[model.TagReleaseID]; len(ids) > 0 {
+		if ids := wanted[model.TagReleaseID]; len(ids) > 0 {
 			return model.Candidate{ReleaseID: ids[0]}
 		}
 	}

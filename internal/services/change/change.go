@@ -180,7 +180,7 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 	if err != nil {
 		return change, err
 	}
-	if err := s.free(change.Folder); err != nil {
+	if err := s.freeAll(change); err != nil {
 		return change, err
 	}
 	if change.State != model.StateApplied || change.Kind == model.ChangeUndo {
@@ -265,6 +265,19 @@ func (s *Service) free(folder string) error {
 	default:
 		return fmt.Errorf("%w; see \"kontor show %d\", the next command tries again", ErrUnfinished, busy)
 	}
+}
+
+// freeAll is free for the folder a change writes and the one it replaces.
+func (s *Service) freeAll(change model.Change) error {
+	for _, folder := range []string{change.Folder, change.Replaces} {
+		if folder == "" {
+			continue
+		}
+		if err := s.free(folder); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Adopt makes the folder that is there now the known library: the first
@@ -401,7 +414,7 @@ func (s *Service) applyLocked(id int64) error {
 	if change.State != model.StatePlanned {
 		return fmt.Errorf("apply change %d (%s): %w", id, change.State, ErrState)
 	}
-	if err := s.free(change.Folder); err != nil {
+	if err := s.freeAll(change); err != nil {
 		return err
 	}
 	if err := s.check(change); err != nil {
@@ -423,7 +436,25 @@ func (s *Service) check(change model.Change) error {
 		return err
 	}
 
+	// A step may put a file where an earlier step of the change takes one
+	// away: a new file in the place of the old one, or the old one back.
+	emptied := map[model.Place]bool{}
 	for _, step := range change.Steps {
+		if err := s.untouched(step, emptied[step.To]); err != nil {
+			return err
+		}
+		if step.Kind == model.StepMove {
+			emptied[step.From] = true
+		}
+	}
+	return nil
+}
+
+// untouched makes sure a step has not been done. Its target is where
+// another step of the change takes a file away (emptied): it is there now,
+// and the step is only checked at its source.
+func (s *Service) untouched(step model.Step, emptied bool) error {
+	if !emptied {
 		status, err := s.writer.Status(step)
 		if err != nil {
 			return err
@@ -431,21 +462,26 @@ func (s *Service) check(change model.Change) error {
 		if status != apply.Before {
 			return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
 		}
+		return nil
 	}
-	return nil
+
+	// A written file has no source.
+	if step.Kind == model.StepWrite {
+		return nil
+	}
+	sum, err := s.writer.Sum(step.From)
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && sum != step.FromSum) {
+		return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
+	}
+	return err
 }
 
-// vacant makes sure the folder an import or a shelve creates is not there.
+// vacant makes sure the folder an import or a shelve creates is not there,
+// and the folder an import replaces holds exactly the files it takes.
 func (s *Service) vacant(change model.Change) error {
 	switch change.Kind {
 	case model.ChangeImport:
-		taken, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Folder})
-		if err != nil {
-			return err
-		}
-		if taken {
-			return &TakenError{Folder: change.Folder}
-		}
+		return s.vacantImport(change)
 	case model.ChangeShelve, model.ChangeUndo:
 		landing, ok := plan.Landing(change)
 		if !ok {
@@ -458,6 +494,33 @@ func (s *Service) vacant(change model.Change) error {
 		if taken {
 			return fmt.Errorf("%w: %s", ErrOccupied, landing)
 		}
+	}
+	return nil
+}
+
+func (s *Service) vacantImport(change model.Change) error {
+	taken, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Folder})
+	if err != nil {
+		return err
+	}
+	if taken && change.Folder != change.Replaces {
+		return &TakenError{Folder: change.Folder}
+	}
+	if change.Replaces == "" {
+		return nil
+	}
+
+	// A file that came since would be put in the trash unseen.
+	names, err := scan.Names(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Replaces})
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%w: %s is gone", ErrChanged, change.Replaces)
+	}
+	if err != nil {
+		return err
+	}
+	planned := plan.Vacated(change)
+	if !slices.Equal(slices.Sorted(slices.Values(names)), slices.Sorted(slices.Values(planned))) {
+		return fmt.Errorf("%w: the files of %s differ from the preview", ErrChanged, change.Replaces)
 	}
 	return nil
 }
@@ -482,7 +545,13 @@ func (s *Service) run(change model.Change) error {
 
 	// A broken file of someone else must not keep the change open.
 	entry, unread := s.entry(change.Folder)
-	if err := s.changes.Finish(change, entry); err != nil {
+	var replaced *model.Entry
+	if change.Replaces != "" && change.Replaces != change.Folder {
+		var unreadOld error
+		replaced, unreadOld = s.entry(change.Replaces)
+		unread = errors.Join(unread, unreadOld)
+	}
+	if err := s.changes.Finish(change, entry, replaced); err != nil {
 		return err
 	}
 	if unread != nil {
@@ -535,8 +604,8 @@ func (s *Service) giveUp(change model.Change, cause error) error {
 // next repair tries again.
 func (s *Service) takeBack(change model.Change) error {
 	var blocked, broken []error
-	for _, step := range slices.Backward(change.Steps) {
-		err := s.reverse(change, step)
+	for seq := len(change.Steps) - 1; seq >= 0; seq-- {
+		err := s.reverse(change, seq)
 		if errors.Is(err, ErrChanged) || errors.Is(err, apply.ErrExists) {
 			blocked = append(blocked, err)
 			continue
@@ -554,10 +623,17 @@ func (s *Service) takeBack(change model.Change) error {
 	return errors.Join(why, s.changes.SetState(change.ID, model.StateStuck, why.Error()))
 }
 
-func (s *Service) reverse(change model.Change, step model.Step) error {
+func (s *Service) reverse(change model.Change, seq int) error {
+	step := change.Steps[seq]
 	status, err := s.writer.Status(step)
 	if err != nil {
 		return err
+	}
+
+	// The file at To is the one an earlier step is to take away, and has
+	// not yet: this step has done nothing.
+	if status == apply.Foreign && emptiedBefore(change, seq) {
+		return s.writer.Clean(step)
 	}
 	switch status {
 	case apply.Before, apply.Lost:
@@ -572,6 +648,14 @@ func (s *Service) reverse(change model.Change, step model.Step) error {
 	default:
 		return fmt.Errorf("%w: %s is in the way", ErrChanged, step.To)
 	}
+}
+
+// emptiedBefore says whether a step before seq moves the file away from
+// where step seq puts its own.
+func emptiedBefore(change model.Change, seq int) bool {
+	return slices.ContainsFunc(change.Steps[:seq], func(step model.Step) bool {
+		return step.Kind == model.StepMove && step.From == change.Steps[seq].To
+	})
 }
 
 // entry reads the catalogue entry of a folder from its files; nil if gone.

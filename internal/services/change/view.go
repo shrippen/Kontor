@@ -33,6 +33,9 @@ type StepView struct {
 	To   string
 	// Written is a new file with content of its own, not a copy.
 	Written bool
+	// Trashes says the step puts a file of the library in the trash: the
+	// album it replaces.
+	Trashes bool
 	// DropsImages says the copy loses the pictures embedded in it (E-18).
 	DropsImages bool
 	Tags        []TagView // by name
@@ -49,6 +52,7 @@ func View(c model.Change) []StepView {
 			view.From, view.Written = "", true
 		}
 		view.DropsImages = step.Images == model.ImagesDrop
+		view.Trashes = step.Kind == model.StepMove && step.From.Root == model.RootLibrary && step.To.Root == model.RootTrash
 		for _, name := range slices.Sorted(maps.Keys(step.After)) {
 			view.Tags = append(view.Tags, tagView(name, step.Before[name], step.After[name]))
 		}
@@ -74,7 +78,7 @@ func Album(c model.Change) string {
 	if len(c.Steps) == 0 {
 		return ""
 	}
-	tags := c.Steps[0].After
+	tags := Wanted(c)
 	album, artist := strings.Join(tags[model.TagAlbum], "; "), strings.Join(tags[model.TagAlbumArtist], "; ")
 	switch {
 	case album == "":
@@ -83,4 +87,15 @@ func Album(c model.Change) string {
 		return album
 	}
 	return album + " – " + artist
+}
+
+// Wanted is the tags the first file of a change that gets any is given
+// (the album's own); the moves of a replaced album come first and have none.
+func Wanted(c model.Change) model.Tags {
+	for _, step := range c.Steps {
+		if step.Kind == model.StepCopy {
+			return step.After
+		}
+	}
+	return nil
 }

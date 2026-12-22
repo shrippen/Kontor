@@ -92,6 +92,12 @@ type Preview struct {
 // Preview plans the import of an inbox folder as a MusicBrainz release.
 // Without a release the album keeps the tags it has. origin says who asked.
 func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin) (Preview, error) {
+	return s.preview(ctx, folder, releaseID, origin, PreviewAdd)
+}
+
+// preview is Preview that also says what to do with the album of the
+// library that is there already.
+func (s *Service) preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode) (Preview, error) {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return Preview{}, err
@@ -119,18 +125,9 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 	}
 
 	tidy := s.rules.Tidy && !(releaseID == "" && isBootleg(folder))
-	wishes := make([]plan.Wish, 0, len(found.Tracks))
-	for i, track := range found.Tracks {
-		want := s.wanted(track.Tags, release.Tracks[i].Tags, folder, releaseID, tidy)
-		path, err := s.rules.Paths.Track(plan.Merge(track.Tags, want), filepath.Ext(track.Place.Rel))
-		if err != nil {
-			return Preview{}, fmt.Errorf("%s: %w", track.Place, err)
-		}
-		sum, err := scan.SumAt(s.folders, track.Place)
-		if err != nil {
-			return Preview{}, err
-		}
-		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Path: path, Tags: want})
+	wishes, err := s.wishesOf(found.Tracks, release.Tracks, folder, releaseID, tidy)
+	if err != nil {
+		return Preview{}, err
 	}
 
 	come, left := withSides(wishes, found.Others, folder)
@@ -148,7 +145,31 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 	if err != nil {
 		return Preview{}, err
 	}
+	if mode == PreviewReplace {
+		if planned, err = s.replacing(planned, folder, wishes); err != nil {
+			return Preview{}, err
+		}
+	}
 	return s.keep(planned, origin, wishes, left)
+}
+
+// wishesOf is what each track should become, with its path in the library
+// and the hash of its file; release holds the tags proposed for each.
+func (s *Service) wishesOf(tracks []model.Track, release []model.ReleaseTrack, folder, releaseID string, tidy bool) ([]plan.Wish, error) {
+	wishes := make([]plan.Wish, 0, len(tracks))
+	for i, track := range tracks {
+		want := s.wanted(track.Tags, release[i].Tags, folder, releaseID, tidy)
+		path, err := s.rules.Paths.Track(plan.Merge(track.Tags, want), filepath.Ext(track.Place.Rel))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", track.Place, err)
+		}
+		sum, err := scan.SumAt(s.folders, track.Place)
+		if err != nil {
+			return nil, err
+		}
+		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Path: path, Tags: want})
+	}
+	return wishes, nil
 }
 
 // keep stores the plan as a preview and names the album of the library

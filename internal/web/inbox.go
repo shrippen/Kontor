@@ -39,6 +39,10 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "eingang", "nav.inbox", view)
 }
 
+// replaceKey is the field of the form that asks for a preview that also
+// replaces the album of the library (E-10).
+const replaceKey = "replace"
+
 // preview queues the plan of one folder as the chosen release, or the one
 // named in the text field (E-02, E-07), and shows the page again. Nothing
 // waits for disk or network: the background run plans.
@@ -48,7 +52,11 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(release) == "" {
 		release = r.PostFormValue("release")
 	}
-	if err := s.inbox.AskPreview(r.PostFormValue("folder"), release); err != nil {
+	mode := inbox.PreviewAdd
+	if r.PostFormValue(replaceKey) != "" {
+		mode = inbox.PreviewReplace
+	}
+	if err := s.inbox.AskPreview(r.PostFormValue("folder"), release, mode); err != nil {
 		s.fail(w, err)
 		return
 	}

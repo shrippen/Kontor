@@ -158,6 +158,50 @@ func Shelve(folder string, held []Held, to model.Place) (model.Change, error) {
 	return change, nil
 }
 
+// replacedStamp names the folder of the trash a replaced album is put in.
+const replacedStamp = "-replaced"
+
+// Replace makes an import also put the library folder it replaces in the
+// trash first: every file of it, subfolders included, whatever it is,
+// moved to the same name below a folder of the trash (nothing is deleted,
+// undo brings them back). The moves come before the copies, so a new file
+// may take the place of an old one.
+func Replace(imp model.Change, folder string, held []Held, now time.Time) (model.Change, error) {
+	if len(held) == 0 {
+		return model.Change{}, fmt.Errorf("%w: no files in %q", ErrPlan, folder)
+	}
+
+	to := model.Place{Root: model.RootTrash, Rel: path.Join(now.UTC().Format(trashStamp)+replacedStamp, folder)}
+	steps := make([]model.Step, 0, len(held)+len(imp.Steps))
+	for _, file := range held {
+		steps = append(steps, model.Step{
+			Kind:    model.StepMove,
+			From:    model.Place{Root: model.RootLibrary, Rel: path.Join(folder, file.Name)},
+			To:      model.Place{Root: to.Root, Rel: path.Join(to.Rel, file.Name)},
+			FromSum: file.Sum,
+		})
+	}
+	imp.Steps = append(steps, imp.Steps...)
+	imp.Replaces = folder
+	return imp, nil
+}
+
+// Vacated is the files of the replaced folder a change moves out of the
+// library, by their names below it; none for a change that replaces
+// nothing.
+func Vacated(change model.Change) []string {
+	if change.Replaces == "" || change.Kind != model.ChangeImport {
+		return nil
+	}
+	var out []string
+	for _, step := range change.Steps {
+		if step.Kind == model.StepMove && step.From.Root == model.RootLibrary {
+			out = append(out, strings.TrimPrefix(step.From.Rel, change.Replaces+"/"))
+		}
+	}
+	return out
+}
+
 // InLane is where an inbox folder lies in another lane of the inbox:
 // "preview/Ann - Fog" in "bootleg" is "bootleg/Ann - Fog".
 func InLane(folder, lane string) model.Place {
@@ -227,11 +271,12 @@ func Merge(now, want model.Tags) model.Tags {
 // trash, below a name for the change; so is a written file.
 func Reverse(change model.Change) model.Change {
 	out := model.Change{
-		Kind:   model.ChangeUndo,
-		Title:  change.Title,
-		Folder: change.Folder,
-		State:  model.StatePlanned,
-		Undoes: change.ID,
+		Kind:     model.ChangeUndo,
+		Title:    change.Title,
+		Folder:   change.Folder,
+		State:    model.StatePlanned,
+		Undoes:   change.ID,
+		Replaces: change.Replaces,
 	}
 	for _, step := range slices.Backward(change.Steps) {
 		out.Steps = append(out.Steps, ReverseStep(change, step))

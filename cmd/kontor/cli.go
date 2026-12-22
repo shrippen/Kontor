@@ -34,6 +34,8 @@ const (
 	dbName    = "kontor.db"
 	backupDir = "backups"
 	listLimit = 50
+
+	replaceFlag = "--replace"
 )
 
 const usage = `usage:
@@ -41,9 +43,12 @@ const usage = `usage:
   kontor healthcheck                 exit 0 if the server answers
   kontor version
   kontor search <folder>             find the releases an inbox folder may be
-  kontor preview <folder> [release]  plan the import of an inbox folder, as a
+  kontor preview [--replace] <folder> [release]
+                                     plan the import of an inbox folder, as a
                                      MusicBrainz release (ID or address) or
-                                     with its own tags
+                                     with its own tags; --replace also puts the
+                                     album of the library it is in already in
+                                     the trash, in the same change
   kontor show <change>               list the steps of a change
   kontor apply <change>              carry out a planned change
   kontor undo <change>               take an applied change back
@@ -144,13 +149,18 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 
 // do runs a command that needs the database.
 func (a *app) do(ctx context.Context, out io.Writer, command string, args []string) error {
+	mode := inbox.PreviewAdd
+	if command == "preview" && len(args) > 0 && args[0] == replaceFlag {
+		mode, args = inbox.PreviewReplace, args[1:]
+	}
+
 	switch len(args) {
 	case 0:
 		return a.plain(ctx, out, command)
 	case 1:
 		switch command {
 		case "preview":
-			return a.preview(ctx, out, args[0], "")
+			return a.preview(ctx, out, args[0], "", mode)
 		case "search":
 			return a.search(ctx, out, args[0])
 		case "beets":
@@ -159,7 +169,7 @@ func (a *app) do(ctx context.Context, out io.Writer, command string, args []stri
 		return a.onChange(out, command, args[0])
 	}
 	if command == "preview" && len(args) == 2 {
-		return a.preview(ctx, out, args[0], args[1])
+		return a.preview(ctx, out, args[0], args[1], mode)
 	}
 	return errUsage
 }
@@ -221,8 +231,14 @@ func (a *app) onChange(out io.Writer, command, number string) error {
 	return errUsage
 }
 
-func (a *app) preview(ctx context.Context, out io.Writer, folder, release string) error {
-	found, err := a.inbox.Preview(ctx, folder, release, model.OriginOwner)
+func (a *app) preview(ctx context.Context, out io.Writer, folder, release string, mode inbox.PreviewMode) error {
+	var found inbox.Preview
+	var err error
+	if mode == inbox.PreviewReplace {
+		found, err = a.inbox.PreviewReplace(ctx, folder, release)
+	} else {
+		found, err = a.inbox.Preview(ctx, folder, release, model.OriginOwner)
+	}
 	if err != nil {
 		return err
 	}
@@ -304,6 +320,9 @@ func printChange(out io.Writer, c model.Change) {
 	fmt.Fprintf(out, "change %d: %s %q, %s\n", c.ID, c.Kind, c.Title, c.State)
 	if c.Note != "" {
 		fmt.Fprintf(out, "  %s\n", c.Note)
+	}
+	if c.Replaces != "" {
+		fmt.Fprintf(out, "  replaces %s: its files go to the trash\n", c.Replaces)
 	}
 	for _, step := range change.View(c) {
 		if step.Kind == model.StepWrite {

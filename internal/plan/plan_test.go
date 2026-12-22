@@ -328,3 +328,90 @@ func TestImportTidyNeedsPicture(t *testing.T) {
 		t.Errorf("images %q", got)
 	}
 }
+
+func library(rel string) model.Place { return model.Place{Root: model.RootLibrary, Rel: rel} }
+
+// replaced is what Replace gets: an import of one track and a cover into
+// a library folder, replacing another folder that has a file in a
+// subfolder and a file nobody knows.
+func replaced(t *testing.T) model.Change {
+	t.Helper()
+	imp, err := Import("new", []Wish{{Track: model.Track{Place: inbox("new/1.flac")}, Sum: "n", Path: "B/New/1.flac"}},
+		[]Side{{From: inbox("new/cover.jpg"), Sum: "c", Path: "B/New/cover.jpg"}}, nil, model.ImagesKeep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := []Held{{Name: "01.flac", Sum: "a"}, {Name: "notes.txt", Sum: "b"}, {Name: "CD2/02.flac", Sum: "c"}}
+	change, err := Replace(imp, "A/Old", held, time.Date(2026, 12, 22, 3, 4, 5, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return change
+}
+
+// Replace moves every file of the old folder to the trash, before the
+// copies, and names the folder it replaces.
+func TestReplaceSteps(t *testing.T) {
+	change := replaced(t)
+	if change.Kind != model.ChangeImport || change.Folder != "B/New" || change.Replaces != "A/Old" {
+		t.Errorf("change %+v", change)
+	}
+
+	trash := func(rel string) model.Place {
+		return model.Place{Root: model.RootTrash, Rel: "20261222-030405-replaced/A/Old/" + rel}
+	}
+	want := []model.Step{
+		{Kind: model.StepMove, From: library("A/Old/01.flac"), To: trash("01.flac"), FromSum: "a"},
+		{Kind: model.StepMove, From: library("A/Old/notes.txt"), To: trash("notes.txt"), FromSum: "b"},
+		{Kind: model.StepMove, From: library("A/Old/CD2/02.flac"), To: trash("CD2/02.flac"), FromSum: "c"},
+		{Kind: model.StepCopy, From: inbox("new/1.flac"), To: library("B/New/1.flac"), FromSum: "n", Before: model.Tags{}, After: model.Tags{}},
+		{Kind: model.StepCopy, From: inbox("new/cover.jpg"), To: library("B/New/cover.jpg"), FromSum: "c"},
+	}
+	if !reflect.DeepEqual(change.Steps, want) {
+		t.Errorf("steps %+v", change.Steps)
+	}
+	if got := Vacated(change); !slices.Equal(got, []string{"01.flac", "notes.txt", "CD2/02.flac"}) {
+		t.Errorf("vacated %v", got)
+	}
+}
+
+// An import that replaces nothing vacates nothing.
+func TestVacatedNothing(t *testing.T) {
+	imp, err := Import("new", []Wish{{Path: "B/New/1.flac"}}, nil, nil, model.ImagesKeep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := Vacated(imp); got != nil {
+		t.Errorf("vacated %v", got)
+	}
+	if _, err := Replace(imp, "A/Old", nil, time.Time{}); !errors.Is(err, ErrPlan) {
+		t.Errorf("no files: %v", err)
+	}
+}
+
+// The reverse takes the new files to the trash, last first, then brings
+// the old ones back; it carries the folder it replaces.
+func TestReplaceReverse(t *testing.T) {
+	change := replaced(t)
+	change.ID = 9
+	for i := range change.Steps {
+		change.Steps[i].ToSum = "done"
+	}
+
+	back := Reverse(change)
+	if back.Kind != model.ChangeUndo || back.Undoes != 9 || back.Folder != "B/New" || back.Replaces != "A/Old" || len(back.Steps) != 5 {
+		t.Fatalf("reverse %+v", back)
+	}
+	for i, step := range back.Steps {
+		orig := change.Steps[len(change.Steps)-1-i]
+		if step.Kind != model.StepMove || step.From != orig.To {
+			t.Errorf("step %d: %+v for %+v", i, step, orig)
+		}
+		if orig.Kind == model.StepMove && step.To != orig.From {
+			t.Errorf("step %d: the old file does not go back: %+v", i, step)
+		}
+		if orig.Kind == model.StepCopy && step.To.Root != model.RootTrash {
+			t.Errorf("step %d: the new file does not go to the trash: %+v", i, step)
+		}
+	}
+}

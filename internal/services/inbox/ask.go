@@ -43,7 +43,8 @@ type ask struct {
 	kind            askKind
 	folder, release string
 	change          int64
-	lane            string // of askMove
+	lane            string      // of askMove
+	mode            PreviewMode // of askPreview
 }
 
 // Writes says whether albums can be stored now: Watch runs in mode
@@ -52,9 +53,11 @@ func (s *Service) Writes() bool { return s.writing.Load() }
 
 // AskPreview queues the plan of a folder in auto, preview or bootleg as a
 // release, one the search found or one the owner names (an ID or an
-// address); from bootleg, with no release, as it is (E-03). It only
+// address); from bootleg, with no release, as it is (E-03). With
+// PreviewReplace the album of the library it is in already goes to the
+// trash in the same change (E-10); ErrNoThere if there is none. It only
 // queues: Watch plans, one album after the other.
-func (s *Service) AskPreview(folder, release string) error {
+func (s *Service) AskPreview(folder, release string, mode PreviewMode) error {
 	release = strings.TrimSpace(release)
 	if !s.Writes() {
 		return ErrReadOnly
@@ -65,6 +68,15 @@ func (s *Service) AskPreview(folder, release string) error {
 	if isBootleg(folder) != (release == "") {
 		return ErrNoRelease
 	}
+	if mode == PreviewReplace {
+		there, err := s.thereOf(folder)
+		if err != nil {
+			return err
+		}
+		if there == nil {
+			return ErrNoThere
+		}
+	}
 	if release != "" {
 		id, ok := musicbrainz.ReleaseID(release)
 		if !ok {
@@ -74,7 +86,7 @@ func (s *Service) AskPreview(folder, release string) error {
 	}
 
 	s.counting(folder, +1)
-	if err := s.enqueue(ask{kind: askPreview, folder: folder, release: release}); err != nil {
+	if err := s.enqueue(ask{kind: askPreview, folder: folder, release: release, mode: mode}); err != nil {
 		s.counting(folder, -1)
 		return err
 	}
@@ -199,7 +211,7 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 	}
 	switch a.kind {
 	case askPreview:
-		return s.previewLocked(ctx, f, a.release)
+		return s.previewLocked(ctx, f, a.release, a.mode)
 	case askStore:
 		return s.storeLocked(ctx, f, a.change)
 	}
@@ -208,12 +220,12 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 
 // previewLocked plans an import and keeps the plan, unless the folder was
 // imported before. What fails on the album is stored as its problem.
-func (s *Service) previewLocked(ctx context.Context, f model.Found, release string) error {
+func (s *Service) previewLocked(ctx context.Context, f model.Found, release string, mode PreviewMode) error {
 	id, _, err := s.changes.Tried(f.Folder)
 	if err != nil || id != 0 {
 		return err
 	}
-	_, err = s.Preview(ctx, f.Folder, release, model.OriginOwner)
+	_, err = s.preview(ctx, f.Folder, release, model.OriginOwner, mode)
 	if err != nil || f.Problem == "" {
 		return s.outcome(ctx, f, "preview", err, retryNever)
 	}

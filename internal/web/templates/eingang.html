@@ -27,7 +27,9 @@
       <button class="btn btn-sm">{{t $l "inbox.preview"}}</button></form>{{end}}</td>
   </tr>{{if .There}}
   <tr><td colspan="5"><p class="callout callout-warn">{{t $l "inbox.there" .There.Folder}}</p>
-    {{if and .Plan .There.Twice}}<p class="callout callout-warn">{{t $l "inbox.there.twice"}}</p>{{end}}
+    {{if and .Plan .There.Twice (not .Replaces)}}<p class="callout callout-warn">{{t $l "inbox.there.twice"}}</p>{{end}}
+    {{if and .Askable .There.Release}}<form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="release" value="{{.There.Release}}"><input type="hidden" name="replace" value="1">
+      <button class="btn btn-sm">{{t $l "inbox.replace"}}</button></form>{{end}}
     {{if .There.New.Tracks}}<div class="table-wrap"><table class="table">
       <thead><tr><th scope="col">{{t $l "inbox.cmp.what"}}</th><th scope="col">{{t $l "inbox.cmp.old"}}</th><th scope="col">{{t $l "inbox.cmp.new"}}</th></tr></thead>
       <tbody><tr><th scope="row">{{t $l "inbox.cmp.tracks"}}</th><td>{{if .There.Old.Expected}}{{t $l "inbox.cmp.of" (num $l .There.Old.Tracks) (num $l .There.Old.Expected)}}{{else}}{{num $l .There.Old.Tracks}}{{end}}</td> <td>{{if .There.New.Expected}}{{t $l "inbox.cmp.of" (num $l .There.New.Tracks) (num $l .There.New.Expected)}}{{else}}{{num $l .There.New.Tracks}}{{end}}</td></tr>
@@ -37,7 +39,8 @@
     </table></div>{{end}}</td></tr>{{end}}{{if or .Plan .Computing}}
   <tr><td colspan="5">{{if .Plan}}<p class="sub">{{t $l "inbox.for" .Album}}</p>
     <details class="fold"{{if not (folded .Plan)}} open{{end}}><summary>{{t $l "inbox.plan" (num $l (len .Plan))}}</summary>
-    <ul class="stack">{{range .Plan}}<li>{{if .Written}}{{t $l "inbox.written"}} <code>{{.To}}</code>{{else}}<code>{{.From}} → {{.To}}</code>{{end}}
+    {{if .Replaces}}<p class="callout callout-warn">{{t $l "inbox.replaces" .Replaces}}</p>{{end}}
+    <ul class="stack">{{range .Plan}}<li>{{if .Written}}{{t $l "inbox.written"}} <code>{{.To}}</code>{{else if .Trashes}}{{t $l "inbox.trashed"}} <code>{{.From}} → {{.To}}</code>{{else}}<code>{{.From}} → {{.To}}</code>{{end}}
       <ul>{{if .DropsImages}}<li><span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span> {{t $l "inbox.images"}}</li>{{end}}{{range .Tags}}<li><span class="pill" data-state="{{tagState .Kind}}">{{t $l (print "inbox.tag." .Kind)}}</span> <code>{{.Name}}</code>: {{if and .Was .Will}}{{.Was}} → {{end}}{{if .Will}}{{.Will}}{{else}}{{.Was}}{{end}}</li>{{end}}</ul></li>{{end}}</ul></details>{{end}}
     {{if .Computing}}<p class="callout">{{t $l "inbox.computing"}}</p>
     {{else if .Stale}}<p class="callout callout-warn">{{t $l "inbox.stale"}}</p>

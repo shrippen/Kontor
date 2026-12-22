@@ -118,6 +118,9 @@ inbox.stale: Der Ordner hat sich seit der Vorschau geändert; neue Vorschau nöt
 inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet
 inbox.there: "Schon in der Bibliothek: %s"
+inbox.replace: "Ersetzen (Vorschau)"
+inbox.replaces: "%s kommt in den Papierkorb, das neue Album an seine Stelle; „Rückgängig“ holt es zurück."
+inbox.trashed: "in den Papierkorb:"
 inbox.there.twice: Einlagern legt das Album ein zweites Mal an.
 inbox.cmp.what: Vergleich
 inbox.cmp.old: Bibliothek

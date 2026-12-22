@@ -1,0 +1,214 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"kontor/internal/checks"
+	"kontor/internal/files"
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/inbox"
+	"kontor/internal/testkit"
+)
+
+const oldHome = "Else/Where"
+
+// oldAlbum puts an album of the release into the library and the
+// catalogue: two tracks, a cover and a file nobody knows. It returns what
+// every file holds.
+func oldAlbum(t *testing.T, a *app, folders files.Folders, release string) map[string]string {
+	t.Helper()
+	dir := filepath.Join(folders[model.RootLibrary], oldHome)
+	for _, name := range []string{"a.flac", "b.flac"} {
+		testkit.Audio(t, filepath.Join(dir, name), model.Tags{"ALBUM": {"Old"}, "TITLE": {name}})
+	}
+	for _, name := range []string{"cover.jpg", "notes.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("old "+name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	found, err := scan.Here(folders, model.Place{Root: model.RootLibrary, Rel: oldHome})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := checks.Entry(found)
+	entry.Album.ReleaseID = release
+	if err := repos.NewAlbums(a.db).Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	return testkit.Tree(t, dir)
+}
+
+// inCatalogue says whether the catalogue has an album in the folder.
+func inCatalogue(t *testing.T, a *app, folder string) bool {
+	t.Helper()
+	_, err := repos.NewAlbums(a.db).Get(folder)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		t.Fatal(err)
+	}
+	return err == nil
+}
+
+// Preview, store and undo of a replacement: the album in the library goes
+// to the trash in the same change as the new one comes in; "kontor undo"
+// brings it back byte for byte (E-10).
+func TestReplaceEndToEnd(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/new album")
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"preview/new album": 80})
+	watching(t, a)
+
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace); !errors.Is(err, inbox.ErrNoThere) {
+		t.Errorf("replace with no album in the library: %v, want ErrNoThere", err)
+	}
+
+	old := oldAlbum(t, a, folders, testRelease)
+	library := testkit.Tree(t, folders[model.RootLibrary])
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace); err != nil {
+		t.Fatal(err)
+	}
+	id := planned(t, a, "preview/new album", 0)
+	if !maps.Equal(testkit.Tree(t, folders[model.RootLibrary]), library) {
+		t.Error("a preview changed the library")
+	}
+
+	replacePlanned(t, a, id, len(old)-1)
+
+	if err := a.inbox.AskStore("preview/new album", id); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the import", func() bool { return done(t, a) == 1 })
+	stored, err := a.changes.Get(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !inCatalogue(t, a, stored.Folder) || inCatalogue(t, a, oldHome) {
+		t.Errorf("catalogue after storing: new %v, old %v", inCatalogue(t, a, stored.Folder), inCatalogue(t, a, oldHome))
+	}
+	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], oldHome)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the old folder is still there: %v", err)
+	}
+	if got := trashed2(t, folders); got != len(old)-1 {
+		t.Errorf("%d files of the old album in the trash, want %d", got, len(old)-1)
+	}
+
+	out := kontor(t, "undo", fmt.Sprint(id))
+	if !strings.Contains(out, "taken back") {
+		t.Errorf("undo said %q", out)
+	}
+	if got := testkit.Tree(t, filepath.Join(folders[model.RootLibrary], oldHome)); !maps.Equal(got, old) {
+		t.Errorf("the old album differs after undo: %v", got)
+	}
+	if !inCatalogue(t, a, oldHome) || inCatalogue(t, a, stored.Folder) {
+		t.Errorf("catalogue after undo: old %v, new %v", inCatalogue(t, a, oldHome), inCatalogue(t, a, stored.Folder))
+	}
+}
+
+// replacePlanned checks what the inbox page and the log show of a
+// preview that puts the files of the old album in the trash.
+func replacePlanned(t *testing.T, a *app, id int64, files int) {
+	t.Helper()
+	r := resultOf(t, a, "preview/new album")
+	trashed := 0
+	for _, step := range r.Plan {
+		if step.Trashes {
+			trashed++
+		}
+	}
+	if r.Replaces != oldHome || r.There == nil || r.There.Folder != oldHome || r.There.Release != testRelease || trashed != files {
+		t.Errorf("results: replaces %q, there %+v, %d files to the trash, want %q and %d", r.Replaces, r.There, trashed, oldHome, files)
+	}
+	if got, _ := a.changes.Get(id); got.Replaces != oldHome || got.Folder == oldHome {
+		t.Errorf("change %d: folder %q replaces %q", id, got.Folder, got.Replaces)
+	}
+}
+
+// trashed2 counts the files below the folders of the trash that a
+// replacement made.
+func trashed2(t *testing.T, folders files.Folders) (n int) {
+	t.Helper()
+	err := filepath.WalkDir(folders[model.RootTrash], func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() && strings.Contains(path, "-replaced") {
+			n++
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// The command line plans a replacement too, and shows what goes to the
+// trash.
+func TestPreviewReplaceCommand(t *testing.T) {
+	a, folders, _ := autoApp(t, "preview/new album")
+	oldAlbum(t, a, folders, testRelease)
+
+	var out bytes.Buffer
+	if err := a.do(context.Background(), &out, "preview", []string{"--replace", "preview/new album", testRelease}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "replaces "+oldHome) || strings.Count(out.String(), "to trash:") != 4 {
+		t.Errorf("preview said:\n%s", &out)
+	}
+	list, err := a.changes.List(10)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("%d changes %v", len(list), err)
+	}
+	if got, _ := a.changes.Get(list[0].ID); got.Replaces != oldHome {
+		t.Errorf("replaces %q", got.Replaces)
+	}
+
+	// Without the flag the album stays where it is.
+	out.Reset()
+	if err := a.do(context.Background(), &out, "preview", []string{"preview/new album", testRelease}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "replaces") {
+		t.Errorf("a plain preview replaces:\n%s", &out)
+	}
+}
+
+// auto never puts an album of the library in the trash: it waits for the
+// owner (E-10).
+func TestAutoNeverReplaces(t *testing.T) {
+	a, folders, matches := autoApp(t, "auto/new album")
+	later := searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"auto/new album": 100})
+	oldAlbum(t, a, folders, sureRelease)
+	library, trash := testkit.Tree(t, folders[model.RootLibrary]), testkit.Tree(t, folders[model.RootTrash])
+
+	for range 2 {
+		if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := carried(t, a); n != 0 {
+		t.Errorf("%d imports, want 0", n)
+	}
+	if !maps.Equal(testkit.Tree(t, folders[model.RootLibrary]), library) || !maps.Equal(testkit.Tree(t, folders[model.RootTrash]), trash) {
+		t.Error("auto moved files of the library")
+	}
+	list, err := a.changes.List(10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range list {
+		if c.Replaces != "" {
+			t.Errorf("change %d replaces %q", c.ID, c.Replaces)
+		}
+	}
+}

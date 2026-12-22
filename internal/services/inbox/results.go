@@ -20,6 +20,7 @@ type Result struct {
 	PlanID    int64             // the newest preview of its import, when Askable, else 0 (AskStore)
 	Plan      []change.StepView // what that preview does, file by file
 	Album     string            // which album the preview is for
+	Replaces  string            // the library folder the preview puts in the trash (E-10), or ""
 	Computing bool              // a preview of it waits or runs
 	Stale     bool              // the folder changed after the preview: a new one is needed
 	Bootleg   bool              // from bootleg: never searched, keeps its own tags (E-03)
@@ -77,6 +78,7 @@ func (s *Service) offer(r *Result) (model.Change, error) {
 	r.Plan = change.View(planned)
 	r.Stale = planned.ID != 0 && stale(r.Found, planned)
 	r.Album = change.Album(planned)
+	r.Replaces = planned.Replaces
 	r.Computing = s.computing(r.Folder)
 	return planned, err
 }
