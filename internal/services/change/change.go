@@ -284,9 +284,9 @@ func (s *Service) free(folder string) error {
 	case busy == 0:
 		return nil
 	case state == model.StateStuck:
-		return fmt.Errorf("%w; see \"kontor show %d\", then \"kontor retry %d\"", ErrUnfinished, busy, busy)
+		return fmt.Errorf("%w; see change %d on the page \"Verlauf\", or \"kontor show %d\", then \"kontor retry %d\"", ErrUnfinished, busy, busy, busy)
 	default:
-		return fmt.Errorf("%w; see \"kontor show %d\", the next command tries again", ErrUnfinished, busy)
+		return fmt.Errorf("%w; see change %d on the page \"Verlauf\", or \"kontor show %d\"; the next change tries again", ErrUnfinished, busy, busy)
 	}
 }
 

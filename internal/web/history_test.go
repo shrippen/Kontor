@@ -193,3 +193,35 @@ func TestSpeedHistory(t *testing.T) {
 		timed(t, server, path)
 	}
 }
+
+// A stuck change says what its button does, and asks first: it goes back,
+// it does not go on.
+func TestHistoryStuck(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	changed(t, d)
+	log := repos.NewChanges(d)
+	if err := log.SetState(1, model.StateStuck, "in the way"); err != nil {
+		t.Fatal(err)
+	}
+	folders := testkit.Folders(t)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	watching(t, in)
+	until(t, queues[in].Serving)
+
+	if _, body := get(t, server, "/verlauf", "de"); !strings.Contains(body, "Zustand davor herstellen") {
+		t.Errorf("the button does not say what it does:\n%s", body)
+	}
+	if got := post(t, server, "/verlauf/1/erneut", url.Values{}, "same-origin"); got != http.StatusOK {
+		t.Errorf("without confirm: %d, want the question", got)
+	}
+	if c, err := log.Get(1); err != nil || c.State != model.StateStuck {
+		t.Errorf("changed without confirm: %v %v", c.State, err)
+	}
+	if got := post(t, server, "/verlauf/1/erneut", url.Values{"confirm": {"1"}}, "same-origin"); got != http.StatusSeeOther {
+		t.Errorf("with confirm: %d, want 303", got)
+	}
+}
