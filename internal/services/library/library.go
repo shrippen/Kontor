@@ -36,13 +36,15 @@ var ErrEmpty = errors.New("no music in the library; is it mounted?")
 // batch is how many albums go into one transaction.
 const batch = 100
 
-// Service reads the library. It never changes a music file.
+// Service reads the library. It changes a music file only through
+// services/change, once the owner has seen the preview (edit.go).
 type Service struct {
 	albums   *repos.Albums
 	marks    *repos.Mark
 	folders  files.Folders
 	rules    *paths.Rules
 	progress progress
+	edits    edits
 }
 
 // New returns the service; rules say where an album belongs.

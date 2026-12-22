@@ -37,8 +37,9 @@ type StepView struct {
 	// Trashes says the step puts a file of the library in the trash: the
 	// album it replaces.
 	Trashes bool
-	// Original says the step takes an imported file of the inbox to the
-	// trash; a preview counts these, see Originals.
+	// Original says the step takes an imported file of the inbox, or a file
+	// of the library before its tags are edited, to the trash; a preview
+	// counts these, see Originals.
 	Original bool
 	// DropsImages says the copy loses the pictures embedded in it (E-18).
 	DropsImages bool
@@ -61,8 +62,8 @@ func View(c model.Change) []StepView {
 			view.KeepsImages = model.IsCover(step.To.Rel) && !drops
 		}
 		view.DropsImages = step.Images == model.ImagesDrop
-		view.Original = c.Kind == model.ChangeImport && plan.Clearing(step)
-		view.Trashes = step.Kind == model.StepMove && step.From.Root == model.RootLibrary && step.To.Root == model.RootTrash
+		view.Original = c.Kind == model.ChangeImport && plan.Clearing(step) || c.Kind == model.ChangeEdit && step.Kind == model.StepMove
+		view.Trashes = !view.Original && step.Kind == model.StepMove && step.From.Root == model.RootLibrary && step.To.Root == model.RootTrash
 		for _, name := range slices.Sorted(maps.Keys(step.After)) {
 			view.Tags = append(view.Tags, tagView(name, step.Before[name], step.After[name]))
 		}

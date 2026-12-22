@@ -138,7 +138,7 @@ edit, cover, lyrics, moving folders, undo):
 ## Known deviations
 
 - Phase 0 built only the first blocks. Missing: the topics under `services/` except
-  `auth`, `history`, `inbox` and `library`, the findings in
+  `auth`, `history`, `inbox` and `library` (which also edits tags), the findings in
   `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags and picture. The repeated
   search of `prepare` is in `inbox`: it is the same search on a slower beat. The damage
   check of the library is in `library` until `health` exists.
@@ -147,6 +147,9 @@ edit, cover, lyrics, moving folders, undo):
   folders (`services/change` runs one change at a time under a lock of its own), and the
   other runs (scan, damage check, backup and the inbox watch are goroutines of `cmd/kontor`; the limit
   of one request per second to MusicBrainz holds per process).
+- Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
+  new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the
+  size of the files edited.
 - `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
   maintenance page); `services/inbox` computes a new album's path without it, and
   `services/change` refuses a second album for a folder.

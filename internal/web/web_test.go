@@ -93,6 +93,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 		t.Fatal(err)
 	}
 	queue := jobs.New()
+	lib.UseChanges(changes, queue)
 	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}, queue)
 	queues[in] = queue
 	past := history.New(changes, repos.NewChanges(d), queue)

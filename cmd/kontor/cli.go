@@ -132,13 +132,15 @@ func open() (*app, error) {
 	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useFFmpeg(in, set)
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths)
+	lib.UseChanges(changes, queue)
 	return &app{
 		set:     set,
 		db:      d,
 		backups: filepath.Join(dir, backupDir),
 		changes: changes,
 		inbox:   in,
-		library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
+		library: lib,
 		history: history.New(changes, log, queue),
 		queue:   queue,
 		auth:    auth.New(repos.NewAuth(d)),

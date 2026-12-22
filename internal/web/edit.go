@@ -1,0 +1,150 @@
+package web
+
+import (
+	"errors"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"kontor/internal/i18n"
+	"kontor/internal/model"
+	"kontor/internal/services/change"
+	"kontor/internal/services/library"
+)
+
+// Names of the fields of the form that edits tags: "a.GENRE" is a tag of the
+// album, "t.3.TITLE" one of the fourth track.
+const (
+	albumField = "a."
+	trackField = "t."
+	stampField = "stand"
+	mixedField = "gemischt." // the tracks differ in this tag of the album
+	clearField = "leeren"
+	newName    = "neu.name"
+	newValue   = "neu.wert"
+)
+
+// editLimit is the most the form may hold: every tag of an album with some
+// hundred tracks.
+const editLimit = 8 << 20
+
+// sameKey in the address says the form that was sent changed nothing.
+const sameKey = "gleich"
+
+type editData struct {
+	Album model.Album
+	Form  library.Form
+	Edit  library.Edit
+	Same  bool // the form sent changed nothing
+	Fresh bool // the form is shown although there is a preview
+}
+
+// editPage shows the tags of an album to change, or the preview (T-01).
+func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
+	folder := r.PathValue("folder")
+	entry, err := s.library.Album(folder)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	form, err := s.library.Form(folder)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	edit, err := s.library.Editing(folder)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	params := r.URL.Query()
+	s.render(w, r, "tags", "edit.title", editData{Album: entry.Album, Form: form, Edit: edit, Same: params.Has(sameKey), Fresh: params.Has("neu")})
+}
+
+// edit queues the preview of what the form asks for.
+func (s *server) edit(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, editLimit)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	folder := r.PathValue("folder")
+	err := s.library.AskEdit(folder, wantedFrom(r.PostForm))
+	if errors.Is(err, library.ErrSame) {
+		http.Redirect(w, r, editURL(folder)+"?"+sameKey, http.StatusSeeOther)
+		return
+	}
+	s.toEdit(w, r, folder, err)
+}
+
+// write queues writing the preview.
+func (s *server) write(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	folder := r.PathValue("folder")
+	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	s.toEdit(w, r, folder, s.library.AskWrite(folder, id))
+}
+
+func (s *server) toEdit(w http.ResponseWriter, r *http.Request, folder string, err error) {
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, editURL(folder), http.StatusSeeOther)
+}
+
+// wantedFrom reads the fields of the form.
+func wantedFrom(form url.Values) library.Wanted {
+	want := library.Wanted{Stamp: form.Get(stampField), Album: map[string]string{}, Clear: form[clearField], Tracks: map[int]map[string]string{}}
+	for field := range form {
+		if name, ok := strings.CutPrefix(field, albumField); ok {
+			// A field that says the tracks differ is sent empty: no wish.
+			if text := form.Get(field); text != "" || !form.Has(mixedField+name) {
+				want.Album[name] = text
+			}
+			continue
+		}
+		rest, ok := strings.CutPrefix(field, trackField)
+		if !ok {
+			continue
+		}
+		at, name, _ := strings.Cut(rest, ".")
+		i, err := strconv.Atoi(at)
+		if err != nil {
+			continue
+		}
+		if want.Tracks[i] == nil {
+			want.Tracks[i] = map[string]string{}
+		}
+		want.Tracks[i][name] = form.Get(field)
+	}
+	if name := strings.TrimSpace(form.Get(newName)); name != "" {
+		want.Album[name] = form.Get(newValue)
+	}
+	return want
+}
+
+// editURL is the page that edits the tags of an album.
+func editURL(folder string) string { return "/tags/" + escapePath(folder) }
+
+// tagLabel names a tag as people say it, else as the files do.
+func tagLabel(lang i18n.Lang, name string) string {
+	key := "edit.tag." + name
+	if label := i18n.T(lang, key); label != key {
+		return label
+	}
+	return name
+}
+
+// editError says what went wrong with an edit in the owner's language, if
+// it is about the edit and not the disk.
+func editError(lang i18n.Lang, err error) string {
+	switch {
+	case errors.Is(err, library.ErrStale), errors.Is(err, change.ErrChanged):
+		return i18n.T(lang, "edit.stale")
+	case errors.Is(err, library.ErrSame):
+		return i18n.T(lang, "edit.same")
+	}
+	return err.Error()
+}

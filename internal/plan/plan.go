@@ -18,6 +18,9 @@ import (
 // ErrPlan means the wish cannot be carried out.
 var ErrPlan = errors.New("cannot plan")
 
+// ErrSame means the files have all the wished tags already.
+var ErrSame = errors.New("the tags are like that already")
+
 // Wish is a track and what it should become.
 type Wish struct {
 	Track model.Track

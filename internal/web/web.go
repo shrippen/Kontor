@@ -81,6 +81,9 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, sig
 	mux.HandleFunc("POST "+historyPath+"/{id}/erneut", s.retry)
 	mux.HandleFunc("GET /album/{folder...}", s.album)
 	mux.HandleFunc("GET /cover/{folder...}", s.cover)
+	mux.HandleFunc("GET /tags/{folder...}", s.editPage)
+	mux.HandleFunc("POST /tags/{folder...}", s.edit)
+	mux.HandleFunc("POST /tags-schreiben/{folder...}", s.write)
 	mux.HandleFunc("GET "+signInPath, s.signInPage)
 	mux.HandleFunc("POST "+signInPath, s.signIn)
 	mux.HandleFunc("POST /abmelden", s.signOut)
@@ -93,7 +96,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, sig
 // parse reads every page together with the frame around it.
 func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"regal", "bibliothek", "album", "anmelden", "wartung", "eingang", "bestaetigen", "verlauf", "aenderung"} {
+	for _, page := range []string{"regal", "bibliothek", "album", "anmelden", "wartung", "eingang", "bestaetigen", "verlauf", "aenderung", "tags"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
 	}
@@ -145,10 +148,11 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
-	case errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
+	case errors.Is(err, library.ErrTagName), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside), errors.Is(err, inbox.ErrNoSplit), errors.Is(err, inbox.ErrMoved), errors.Is(err, change.ErrOccupied),
+		errors.Is(err, library.ErrReadOnly), errors.Is(err, library.ErrStale), errors.Is(err, library.ErrNoEdit),
 		errors.Is(err, history.ErrReadOnly), errors.Is(err, history.ErrNotNow), errors.Is(err, jobs.ErrFull):
 		http.Error(w, err.Error(), http.StatusConflict)
 		return

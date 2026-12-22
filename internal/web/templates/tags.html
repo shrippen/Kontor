@@ -1,0 +1,40 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$f := .Form}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "edit.title"}}</h1>
+<p class="sub"><a href="{{albumURL .Album.Folder}}?reiter=tags">{{.Album.Title}}{{if .Album.Artist}} – {{.Album.Artist}}{{end}}</a></p></div></div>
+<div class="stack">
+{{if .Same}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}
+{{if .Edit.Failed}}<p class="callout callout-warn">{{t $l "history.refused" (editError $l .Edit.Failed)}}</p>{{end}}
+{{if .Edit.Waiting}}<p class="callout" aria-live="polite">{{t $l "edit.waiting"}} <a href="{{editURL .Album.Folder}}">{{t $l "edit.reload"}}</a></p>
+{{else if not .Edit.Can}}<p class="callout">{{t $l "edit.off"}}</p>
+{{else if and .Edit.Planned (not .Fresh)}}
+<p class="sub">{{t $l "edit.preview"}}</p>
+{{template "steps" (list $l .Edit.View)}}
+<p class="sub">{{t $l "inbox.originals" (num $l .Edit.Originals)}} {{t $l "edit.undo"}}</p>
+<form class="btn-row" method="post" action="/tags-schreiben/{{path .Album.Folder}}"><input type="hidden" name="change" value="{{.Edit.Planned}}">
+  <button class="btn btn-primary btn-sm">{{t $l "edit.write"}}</button>
+  <a class="btn btn-outline btn-sm" href="{{editURL .Album.Folder}}?neu">{{t $l "edit.again"}}</a></form>
+{{else}}
+<p class="sub">{{t $l "edit.hint"}}</p>
+<form class="stack" method="post" action="{{editURL .Album.Folder}}"><input type="hidden" name="stand" value="{{$f.Stamp}}">
+  <h2 class="h-label">{{t $l "edit.album"}}</h2>
+  <div class="edit-grid">{{range $f.Fields}}{{template "edit-field" (list $l .)}}{{end}}</div>
+  {{if $f.More}}<details class="fold"><summary>{{t $l "edit.more" (num $l (len $f.More))}}</summary><div class="edit-grid">{{range $f.More}}{{template "edit-field" (list $l .)}}{{end}}</div></details>{{end}}
+  <details class="fold"><summary>{{t $l "edit.new"}}</summary><div class="edit-grid">
+    <label class="field"><span>{{t $l "col.tag"}}</span><input class="input" name="neu.name" maxlength="64" autocomplete="off" placeholder="MOOD"></label>
+    <label class="field"><span>{{t $l "col.value"}}</span><input class="input" name="neu.wert" autocomplete="off"></label></div></details>
+
+  <h2 class="h-label">{{t $l "edit.tracks"}}</h2>
+  {{range $i, $t := $f.Tracks}}<fieldset class="edit-track"><legend>{{$t.File}}</legend>
+    {{if $t.Fields}}<div class="edit-row">{{range $t.Fields}}<label class="field"><span>{{tagLabel $l .Name}}</span><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off"></label>{{end}}</div>
+    {{if $t.More}}<details class="fold"><summary>{{t $l "edit.more" (num $l (len $t.More))}}</summary><div class="edit-grid">{{range $t.More}}<label class="field"><span>{{.Name}}</span><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off"></label>{{end}}</div></details>{{end}}
+    {{else}}<p class="sub">{{t $l "album.broken"}}</p>{{end}}</fieldset>{{end}}
+  <div class="btn-row"><button class="btn btn-primary btn-sm">{{t $l "edit.ask"}}</button></div>
+</form>
+{{end}}
+</div>
+{{end}}{{end}}
+
+{{/* edit-field is a tag of the whole album: (language, field). One that differs is left alone while empty, or cleared by its box. */}}
+{{define "edit-field"}}{{$l := index . 0}}{{with index . 1}}<div class="field"><label for="a-{{.Name}}">{{tagLabel $l .Name}}</label>
+  <input class="input" id="a-{{.Name}}" name="a.{{.Name}}" value="{{.Value}}" autocomplete="off"{{if .Mixed}} placeholder="{{t $l "edit.mixed"}}"{{end}}>
+  {{if .Mixed}}<input type="hidden" name="gemischt.{{.Name}}" value="1"><label class="field-hint"><input type="checkbox" name="leeren" value="{{.Name}}"> {{t $l "edit.clear"}}</label>{{end}}</div>{{end}}{{end}}

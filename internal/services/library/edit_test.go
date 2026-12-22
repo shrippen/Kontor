@@ -1,0 +1,249 @@
+package library_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"slices"
+	"testing"
+	"time"
+
+	"go.senan.xyz/taglib"
+
+	"kontor/internal/files/apply"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+const (
+	editFolder = "Ann/Fog"
+	editWait   = 30 * time.Second
+)
+
+// editing is a world with an album of two tracks in the catalogue, whose
+// owner may edit it.
+func editing(t *testing.T) world {
+	t.Helper()
+	w := newWorld(t)
+	changes := change.New(repos.NewChanges(w.db), repos.NewMark(w.db), apply.New(w.folders, apply.Writable), w.folders)
+	if err := changes.Adopt(); err != nil {
+		t.Fatal(err)
+	}
+	queue := jobs.New()
+	w.library.UseChanges(changes, queue)
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { queue.Serve(ctx); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+	for !queue.Serving() {
+		time.Sleep(time.Millisecond)
+	}
+
+	w.audio(t, editFolder+"/1.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}, "GENRE": {"Pop"}, "COMMENT": {"a\nb"}, "ISRC": {"X1"}, "YEAR": {"1999"}})
+	w.audio(t, editFolder+"/2.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Two"}, "GENRE": {"Rock", "Folk"}, "COMMENT": {"a\nb"}, "ISRC": {"X2"}, "YEAR": {"1999"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	return w
+}
+
+// untouched is a form sent back as it was shown.
+func (w world) untouched(t *testing.T) library.Wanted {
+	t.Helper()
+	form, err := w.library.Form(editFolder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := library.Wanted{Stamp: form.Stamp, Album: map[string]string{}, Tracks: map[int]map[string]string{}}
+	for _, field := range slices.Concat(form.Fields, form.More) {
+		if !field.Mixed {
+			want.Album[field.Name] = field.Value
+		}
+	}
+	for i, track := range form.Tracks {
+		want.Tracks[i] = map[string]string{}
+		for _, field := range slices.Concat(track.Fields, track.More) {
+			want.Tracks[i][field.Name] = field.Value
+		}
+	}
+	return want
+}
+
+// settled waits until nothing of the edit runs.
+func (w world) settled(t *testing.T) library.Edit {
+	t.Helper()
+	for deadline := time.Now().Add(editWait); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if edit, err := w.library.Editing(editFolder); err != nil {
+			t.Fatal(err)
+		} else if !edit.Waiting {
+			return edit
+		}
+	}
+	t.Fatal("timed out")
+	return library.Edit{}
+}
+
+func (w world) tags(t *testing.T, name string) model.Tags {
+	t.Helper()
+	tags, err := taglib.ReadTags(w.path(editFolder + "/" + name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tags
+}
+
+func TestForm(t *testing.T) {
+	w := editing(t)
+	form, err := w.library.Form(editFolder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(form.Fields); got != "[{ALBUM Fog false} {ALBUMARTIST Ann false} {DATE 1999 false} {ORIGINALDATE  false} {GENRE  true} {LABEL  false} {RELEASETYPE  false}]" {
+		t.Errorf("album: %s", got)
+	}
+	if got := fmt.Sprint(form.More); got != "[{COMMENT ab false}]" {
+		t.Errorf("more: %s", got)
+	}
+	if got := fmt.Sprint(form.Tracks[1]); got != "{2.flac [{DISCNUMBER  false} {TRACKNUMBER  false} {TITLE Two false} {ARTIST  false}] [{ISRC X2 false}]}" {
+		t.Errorf("track: %s", got)
+	}
+	if err := w.library.AskEdit(editFolder, w.untouched(t)); !errors.Is(err, library.ErrSame) {
+		t.Errorf("an untouched form: %v, want ErrSame", err)
+	}
+}
+
+// Nothing is written before the owner's yes; then the files and the
+// catalogue have the new tags.
+func TestEdit(t *testing.T) {
+	w := editing(t)
+	want := w.untouched(t)
+	want.Album["GENRE"], want.Album["DATE"], want.Album["mood"] = "Jazz; Folk ;", "2001", "calm"
+	want.Tracks[1]["TITLE"] = "Second"
+	before := testkit.Tree(t, w.folders[model.RootLibrary])
+
+	if err := w.library.AskEdit(editFolder, want); err != nil {
+		t.Fatal(err)
+	}
+	edit := w.settled(t)
+	if edit.Failed != nil || edit.Planned == 0 || len(edit.View) != 2 || edit.Originals != 2 {
+		t.Fatalf("preview: %+v", edit)
+	}
+	if !maps.Equal(testkit.Tree(t, w.folders[model.RootLibrary]), before) {
+		t.Fatal("the preview wrote")
+	}
+
+	if err := w.library.AskWrite(editFolder, edit.Planned+1); !errors.Is(err, library.ErrNoEdit) {
+		t.Errorf("another preview: %v", err)
+	}
+	if err := w.library.AskWrite(editFolder, edit.Planned); err != nil {
+		t.Fatal(err)
+	}
+	if edit = w.settled(t); edit.Failed != nil || edit.Planned != 0 {
+		t.Fatalf("written: %+v", edit)
+	}
+	for name, title := range map[string]string{"1.flac": "One", "2.flac": "Second"} {
+		tags := w.tags(t, name)
+		got := fmt.Sprintf("%q", []any{tags["TITLE"], tags["GENRE"], tags["DATE"], tags["YEAR"], tags["MOOD"], tags["COMMENT"]})
+		if want := fmt.Sprintf(`[[%q] ["Jazz" "Folk"] ["2001"] [] ["calm"] ["a\nb"]]`, title); got != want {
+			t.Errorf("%s: %s, want %s", name, got, want)
+		}
+	}
+	if entry, err := w.library.Album(editFolder); err != nil || entry.Album.Year != 2001 {
+		t.Errorf("catalogue: %+v %v", entry.Album, err)
+	}
+}
+
+// A tag that differs is emptied only by its box.
+func TestEditClear(t *testing.T) {
+	w := editing(t)
+	want := w.untouched(t)
+	want.Clear = []string{"GENRE", "ALBUM"}
+	if err := w.library.AskEdit(editFolder, want); err != nil {
+		t.Fatal(err)
+	}
+	edit := w.settled(t)
+	if edit.Failed != nil || len(edit.View) != 2 || len(edit.View[0].Tags) != 1 || edit.View[0].Tags[0].Name != "GENRE" || edit.View[0].Tags[0].Kind != change.TagRemoved {
+		t.Errorf("%+v", edit)
+	}
+}
+
+func TestEditRefused(t *testing.T) {
+	w := editing(t)
+	for name, c := range map[string]struct {
+		alter func(*library.Wanted)
+		want  error
+	}{
+		"old form": {func(want *library.Wanted) { want.Stamp = "x" }, library.ErrStale},
+		"bad name": {func(want *library.Wanted) { want.Album["A=B"] = "x" }, library.ErrTagName},
+		"lyrics":   {func(want *library.Wanted) { want.Album["Lyrics"] = "x" }, library.ErrTagName},
+	} {
+		want := w.untouched(t)
+		c.alter(&want)
+		if err := w.library.AskEdit(editFolder, want); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+	}
+	if err := w.library.AskEdit("No/Album", library.Wanted{}); !errors.Is(err, library.ErrNoAlbum) {
+		t.Errorf("no album: %v", err)
+	}
+
+	// The file changed, the catalogue does not know yet.
+	want := w.untouched(t)
+	want.Album["LABEL"] = "New"
+	w.audio(t, editFolder+"/1.flac", model.Tags{"TITLE": {"mine"}})
+	if err := w.library.AskEdit(editFolder, want); err != nil {
+		t.Fatal(err)
+	}
+	if edit := w.settled(t); !errors.Is(edit.Failed, library.ErrStale) || edit.Planned != 0 {
+		t.Errorf("changed since the scan: %+v", edit)
+	}
+
+	off := newWorld(t)
+	if err := off.library.AskEdit(editFolder, library.Wanted{}); !errors.Is(err, library.ErrReadOnly) {
+		t.Errorf("without changes: %v", err)
+	}
+}
+
+// A preview is gone once the album changed by another change.
+func TestEditPreviewOutdated(t *testing.T) {
+	w := editing(t)
+	for _, label := range []string{"A", "B"} {
+		want := w.untouched(t)
+		want.Album["LABEL"] = label
+		if err := w.library.AskEdit(editFolder, want); err != nil {
+			t.Fatal(err)
+		}
+		w.settled(t)
+	}
+	edit := w.settled(t)
+	if len(edit.View) == 0 || edit.View[0].Tags[0].Will != "B" {
+		t.Fatalf("not the newest preview: %+v", edit)
+	}
+	if err := w.library.AskWrite(editFolder, edit.Planned); err != nil {
+		t.Fatal(err)
+	}
+	if edit = w.settled(t); edit.Planned != 0 || edit.Failed != nil {
+		t.Errorf("an old preview is offered: %+v", edit)
+	}
+
+	// Removing a file by hand makes writing fail, not the page.
+	want := w.untouched(t)
+	want.Album["LABEL"] = "C"
+	if err := w.library.AskEdit(editFolder, want); err != nil {
+		t.Fatal(err)
+	}
+	edit = w.settled(t)
+	if err := os.Remove(w.path(editFolder + "/2.flac")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.library.AskWrite(editFolder, edit.Planned); err != nil {
+		t.Fatalf("%v: %+v", err, edit)
+	}
+	if edit = w.settled(t); !errors.Is(edit.Failed, change.ErrChanged) {
+		t.Errorf("a file is gone: %+v", edit)
+	}
+}

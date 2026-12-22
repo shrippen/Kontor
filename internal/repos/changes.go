@@ -185,6 +185,16 @@ func (r *Changes) FolderBusy(folder string) (id int64, state model.ChangeState, 
 	return id, state, err
 }
 
+// PlannedEdit returns the newest preview of an edit of a library folder, or
+// 0 when there is none or the folder was changed since.
+func (r *Changes) PlannedEdit(folder string) (int64, error) {
+	var id int64
+	err := r.db.QueryRow(`SELECT coalesce(max(id), 0) FROM changes WHERE folder = ? AND kind = ? AND state = ?
+		AND id > (SELECT coalesce(max(id), 0) FROM changes WHERE (folder = ? OR replaces = ?) AND state <> ?)`,
+		folder, model.ChangeEdit, model.StatePlanned, folder, folder, model.StatePlanned).Scan(&id)
+	return id, err
+}
+
 // Later returns a change that wrote the same folder after this one and still
 // stands, or 0. A change that replaces a folder writes it, and one that
 // replaced the folder this one wrote or replaced counts too. So does an

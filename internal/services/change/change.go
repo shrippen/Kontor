@@ -483,13 +483,17 @@ func (s *Service) check(change model.Change) error {
 
 	// A step may put a file where an earlier step of the change takes one
 	// away: a new file in the place of the old one, or the old one back.
-	emptied := map[model.Place]bool{}
+	// Or copy the file an earlier step puts in the trash (an edit).
+	emptied, landed := map[model.Place]bool{}, map[model.Place]string{}
 	for _, step := range change.Steps {
+		if sum, ok := landed[step.From]; ok && sum == step.FromSum && emptied[step.To] {
+			continue
+		}
 		if err := s.untouched(step, emptied[step.To]); err != nil {
 			return err
 		}
 		if step.Kind == model.StepMove {
-			emptied[step.From] = true
+			emptied[step.From], landed[step.To] = true, step.FromSum
 		}
 	}
 	return nil
@@ -519,6 +523,9 @@ func (s *Service) untouched(step model.Step, emptied bool) error {
 	}
 	sum, err := s.writer.Sum(step.From)
 	if errors.Is(err, fs.ErrNotExist) || (err == nil && sum != step.FromSum) {
+		if step.From.Root == model.RootTrash {
+			return fmt.Errorf("%w: %w: %s", ErrChanged, ErrNoOriginal, step.From)
+		}
 		return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
 	}
 	return err

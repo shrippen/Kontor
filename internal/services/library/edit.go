@@ -1,0 +1,380 @@
+package library
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"kontor/internal/checks"
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/plan"
+	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
+	"kontor/internal/wrkit"
+)
+
+// Editing tags (T-01): the form shows what the catalogue holds, and nothing
+// is written before the owner has seen the preview.
+//
+//	Form ─► AskEdit ─► jobs: read the files, plan, preview ─► AskWrite ─► jobs: apply
+
+const (
+	runEdit  jobs.Kind = "library.edit"
+	runWrite jobs.Kind = "library.write"
+)
+
+var (
+	// ErrReadOnly means nothing is written now: the read-only switch is on.
+	ErrReadOnly = errors.New("changing is off")
+	// ErrSame means the form changes nothing.
+	ErrSame = plan.ErrSame
+	// ErrStale means the album is no longer what the form showed.
+	ErrStale = errors.New("the album was changed since; open the form again")
+	// ErrNoEdit means there is no such preview, or it is no longer the newest.
+	ErrNoEdit = errors.New("there is no such preview")
+	// ErrTagName means a tag cannot have this name.
+	ErrTagName = errors.New("not a name for a tag")
+)
+
+// between separates the values of a tag in a form, as the pages show them.
+const between = "; "
+
+// maxTagName is the longest name a new tag may get.
+const maxTagName = 64
+
+// albumTags are the fields of an album a form always has, in this order;
+// trackTags those of a track.
+var (
+	albumTags = []string{model.TagAlbum, model.TagAlbumArtist, model.TagDate, model.TagOriginalDate, model.TagGenre, model.TagLabel, model.TagReleaseType}
+	trackTags = []string{model.TagDisc, model.TagTrack, model.TagTitle, model.TagArtist}
+)
+
+// edits is what editing needs; without a queue it is off.
+type edits struct {
+	changes *change.Service
+	queue   *jobs.Queue
+}
+
+// UseChanges lets the owner edit tags. Call it before the pages are served.
+func (s *Service) UseChanges(changes *change.Service, queue *jobs.Queue) {
+	s.edits = edits{changes: changes, queue: queue}
+}
+
+// Field is one tag of a form.
+type Field struct {
+	Name  string
+	Value string // several joined by "; "; "" when Mixed
+	Mixed bool   // the tracks differ
+}
+
+// TrackForm is one track of a form.
+type TrackForm struct {
+	File   string
+	Fields []Field // trackTags
+	More   []Field // what else differs from track to track
+}
+
+// Form is what may be changed on an album.
+type Form struct {
+	Stamp  string  // tells whether the album is still the same
+	Fields []Field // albumTags
+	More   []Field // what else all tracks share
+	Tracks []TrackForm
+}
+
+// Edit is where the edit of an album stands.
+type Edit struct {
+	Can       bool // false while read-only
+	Waiting   bool // a preview or the writing waits or runs
+	Failed    error
+	Planned   int64 // the change the preview shows, or 0
+	View      []change.StepView
+	Originals int // the files it puts in the trash
+}
+
+// Wanted is what a form asks for: the text of each field sent.
+type Wanted struct {
+	Stamp  string
+	Album  map[string]string
+	Clear  []string // Mixed fields of the album to empty
+	Tracks map[int]map[string]string
+}
+
+// Form returns the fields of an album.
+func (s *Service) Form(folder string) (Form, error) {
+	entry, err := s.albums.Entry(folder)
+	if err != nil {
+		return Form{}, err
+	}
+	return formOf(entry), nil
+}
+
+// formOf leaves out tracks that cannot be read, and lyrics: they are a file
+// of their own (Y-03).
+func formOf(entry model.Entry) Form {
+	form := Form{Stamp: stampOf(entry)}
+	rows := make([]map[string]string, len(entry.Tracks))
+	names := map[string]bool{}
+	for i, track := range entry.Tracks {
+		rows[i] = shown(track.Tags)
+		for name := range rows[i] {
+			names[name] = true
+		}
+	}
+	for _, name := range slices.Concat(albumTags, trackTags, []string{model.TagLyrics}) {
+		delete(names, name)
+	}
+
+	for _, name := range albumTags {
+		form.Fields = append(form.Fields, fieldOf(entry, rows, name))
+	}
+	var differ []string
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		field := fieldOf(entry, rows, name)
+		if field.Mixed {
+			differ = append(differ, name)
+			continue
+		}
+		form.More = append(form.More, field)
+	}
+
+	for i, track := range entry.Tracks {
+		row := TrackForm{File: track.Name}
+		if track.Problem == "" {
+			row.Fields, row.More = fieldsOf(rows[i], trackTags), fieldsOf(rows[i], differ)
+		}
+		form.Tracks = append(form.Tracks, row)
+	}
+	return form
+}
+
+func fieldsOf(row map[string]string, names []string) []Field {
+	out := make([]Field, 0, len(names))
+	for _, name := range names {
+		out = append(out, Field{Name: name, Value: row[name]})
+	}
+	return out
+}
+
+// fieldOf is a tag over all tracks that can be read.
+func fieldOf(entry model.Entry, rows []map[string]string, name string) Field {
+	field, first := Field{Name: name}, true
+	for i, row := range rows {
+		switch {
+		case entry.Tracks[i].Problem != "":
+		case first:
+			field.Value, first = row[name], false
+		case row[name] != field.Value:
+			return Field{Name: name, Mixed: true}
+		}
+	}
+	return field
+}
+
+// shown is the tags of a track as a form has them. A browser takes line
+// breaks out of a field: they must not look like an edit.
+func shown(tags model.Tags) map[string]string {
+	out := make(map[string]string, len(tags))
+	for name := range tags {
+		norm := wrkit.NormKey(name)
+		text := strings.Join(wrkit.Values(tags, norm), between)
+		out[norm] = strings.NewReplacer("\r", "", "\n", "").Replace(text)
+	}
+	return out
+}
+
+// stampOf changes with every file and tag of the album.
+func stampOf(entry model.Entry) string {
+	hash := sha256.New()
+	for _, track := range entry.Tracks {
+		names := slices.Sorted(maps.Keys(track.Tags))
+		_ = json.NewEncoder(hash).Encode([]any{track.Name, track.Problem, len(names)})
+		for _, name := range names {
+			_ = json.NewEncoder(hash).Encode([]any{name, track.Tags[name]})
+		}
+	}
+	return hex.EncodeToString(hash.Sum(nil))
+}
+
+// tagsFor is what a form asks of each track, by its file: only the fields
+// whose text is another than the one shown.
+func (want Wanted) tagsFor(entry model.Entry) (map[string]model.Tags, error) {
+	form := formOf(entry)
+	common := model.Tags{}
+	was := map[string]Field{}
+	for _, field := range slices.Concat(form.Fields, form.More) {
+		was[field.Name] = field
+	}
+	for name, text := range want.Album {
+		name = wrkit.NormKey(strings.TrimSpace(name))
+		if err := checkName(name); err != nil {
+			return nil, err
+		}
+		if text != was[name].Value {
+			common[name] = split(text)
+		}
+	}
+	for _, name := range want.Clear {
+		if was[name].Mixed && want.Album[name] == "" {
+			common[name] = nil
+		}
+	}
+
+	out := map[string]model.Tags{}
+	for i, track := range entry.Tracks {
+		if track.Problem != "" {
+			continue
+		}
+		tags := maps.Clone(common)
+		for _, field := range slices.Concat(form.Tracks[i].Fields, form.Tracks[i].More) {
+			if text, sent := want.Tracks[i][field.Name]; sent && text != field.Value {
+				tags[field.Name] = split(text)
+			}
+		}
+		if len(tags) > 0 {
+			out[track.Name] = tags
+		}
+	}
+	if len(out) == 0 {
+		return nil, ErrSame
+	}
+	return out, nil
+}
+
+// checkName refuses what some format could not hold as the name of a tag.
+func checkName(name string) error {
+	ok := name != "" && len(name) <= maxTagName && !strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r > '}' || r == '=' })
+	if !ok || name == model.TagLyrics {
+		return fmt.Errorf("%w: %q", ErrTagName, name)
+	}
+	return nil
+}
+
+// split turns the text of a field into values; none when it is empty.
+func split(text string) []string {
+	var out []string
+	for value := range strings.SplitSeq(text, strings.TrimSpace(between)) {
+		if value = strings.TrimSpace(value); value != "" {
+			out = append(out, value)
+		}
+	}
+	return out
+}
+
+// Editing says where the edit of an album stands.
+func (s *Service) Editing(folder string) (Edit, error) {
+	if s.edits.queue == nil {
+		return Edit{}, nil
+	}
+	queue := s.edits.queue
+	out := Edit{Can: queue.Serving(), Waiting: queue.Busy(runEdit, folder) || queue.Busy(runWrite, folder)}
+	if out.Waiting {
+		return out, nil
+	}
+	if out.Failed = queue.Err(runWrite, folder); out.Failed == nil {
+		out.Failed = queue.Err(runEdit, folder)
+	}
+
+	planned, err := s.edits.changes.PlannedEdit(folder)
+	if err != nil {
+		return out, err
+	}
+	out.Planned = planned.ID
+	out.View, out.Originals = change.Originals(change.View(planned))
+	return out, nil
+}
+
+// AskEdit queues the preview of what a form asks for.
+func (s *Service) AskEdit(folder string, want Wanted) error {
+	entry, err := s.editable(folder)
+	if err != nil {
+		return err
+	}
+	if stampOf(entry) != want.Stamp {
+		return ErrStale
+	}
+	tags, err := want.tagsFor(entry)
+	if err != nil {
+		return err
+	}
+	return s.edits.queue.Add(jobs.Job{Kind: runEdit, Key: folder, Run: func(ctx context.Context) error {
+		return s.previewEdit(ctx, entry, want.Stamp, tags)
+	}})
+}
+
+// AskWrite queues writing the preview the page showed.
+func (s *Service) AskWrite(folder string, id int64) error {
+	if _, err := s.editable(folder); err != nil {
+		return err
+	}
+	planned, err := s.edits.changes.PlannedEdit(folder)
+	if err != nil {
+		return err
+	}
+	if id == 0 || planned.ID != id {
+		return ErrNoEdit
+	}
+	return s.edits.queue.Add(jobs.Job{Kind: runWrite, Key: folder, Run: func(context.Context) error {
+		return s.edits.changes.Apply(id)
+	}})
+}
+
+// editable returns the album, if changing is on.
+func (s *Service) editable(folder string) (model.Entry, error) {
+	if s.edits.queue == nil || !s.edits.queue.Serving() {
+		return model.Entry{}, ErrReadOnly
+	}
+	return s.albums.Entry(folder)
+}
+
+// previewEdit plans on the files themselves: they must be what the
+// catalogue, and so the form, holds.
+func (s *Service) previewEdit(ctx context.Context, entry model.Entry, stamp string, tags map[string]model.Tags) error {
+	folder := entry.Album.Folder
+	found, err := scan.Here(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	if err != nil {
+		return err
+	}
+	now := checks.Entry(found)
+	if stampOf(now) != stamp {
+		return ErrStale
+	}
+
+	var wishes []plan.Wish
+	for _, track := range now.Tracks {
+		want, wanted := tags[track.Name]
+		if !wanted {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		sum, err := scan.SumAt(s.folders, track.Place)
+		if err != nil {
+			return err
+		}
+		wishes = append(wishes, plan.Wish{Track: track.Track, Sum: sum, Tags: want})
+	}
+	planned, err := plan.Edit(titleOf(entry.Album), folder, wishes, time.Now())
+	if err != nil {
+		return err
+	}
+	_, err = s.edits.changes.Preview(planned, model.OriginOwner)
+	return err
+}
+
+// titleOf is how the history names an album, as change.Album does.
+func titleOf(album model.Album) string {
+	if album.Artist == "" {
+		return album.Title
+	}
+	return album.Title + " – " + album.Artist
+}
