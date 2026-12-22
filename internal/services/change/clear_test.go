@@ -354,3 +354,66 @@ func TestClearOtherFileSystem(t *testing.T) {
 		t.Errorf("state %s %v, want planned", now.State, err)
 	}
 }
+
+// A link cannot go to the trash: there it may lead nowhere, and neither
+// it nor the import could be taken back. It is refused before anything is
+// copied, at the preview and, if it came later, at the import.
+func TestClearRefusesLink(t *testing.T) {
+	w := newWorld(t)
+	planned := w.discs(t)
+	stored, err := w.good().Preview(planned, model.OriginOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	track := filepath.Join(w.folders[model.RootInbox], discFrom, "CD1/01.flac")
+	target := filepath.Join(w.folders[model.RootInbox], "store.flac")
+	if err := errors.Join(os.Rename(track, target), os.Symlink("../../../store.flac", track)); err != nil {
+		t.Fatal(err)
+	}
+	before := w.snapshot(t)
+
+	if _, err := w.good().Preview(planned, model.OriginOwner); !errors.Is(err, apply.ErrLink) {
+		t.Errorf("preview: %v, want ErrLink", err)
+	}
+	if err := w.good().Apply(stored.ID); !errors.Is(err, apply.ErrLink) {
+		t.Errorf("apply: %v, want ErrLink", err)
+	}
+	if state := w.state(t, stored.ID); state != model.StatePlanned {
+		t.Errorf("state %s, want planned", state)
+	}
+	if got := w.snapshot(t); !got.equal(before) {
+		t.Errorf("something changed: %v", got)
+	}
+}
+
+// cuttingWriter cuts each cover it copied short and says nothing.
+type cuttingWriter struct {
+	*apply.Writer
+	library string
+}
+
+func (c cuttingWriter) Do(step model.Step) error {
+	if err := c.Writer.Do(step); err != nil || step.Kind != model.StepCopy || !model.IsCover(step.To.Rel) {
+		return err
+	}
+	return os.Truncate(filepath.Join(c.library, step.To.Rel), 3)
+}
+
+// A copy without new tags must be the original byte for byte, or no
+// original leaves the inbox.
+func TestClearChecksPlainCopies(t *testing.T) {
+	w := newWorld(t)
+	planned := clearing[discKind](t, w)
+	before := w.snapshot(t)
+
+	cutting := cuttingWriter{Writer: apply.New(w.folders, apply.Writable), library: w.folders[model.RootLibrary]}
+	if err := w.service(cutting).Apply(planned.ID); !errors.Is(err, change.ErrCopy) {
+		t.Errorf("apply: %v, want ErrCopy", err)
+	}
+	if state := w.state(t, planned.ID); state != model.StateFailed {
+		t.Errorf("state %s, want failed", state)
+	}
+	if got := w.snapshot(t); !got.equal(before) {
+		t.Errorf("not taken back: %v", got)
+	}
+}

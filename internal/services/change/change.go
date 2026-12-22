@@ -49,6 +49,8 @@ var (
 	ErrNoOriginal = errors.New("the original is no longer in the trash as Kontor put it there")
 	// ErrBlocked means a file lies where an original would go back.
 	ErrBlocked = errors.New("another file is where the original would go back")
+	// ErrCopy means a copy that should be the original is not.
+	ErrCopy = errors.New("the copy differs from the original (disk damaged?)")
 	// errCatalogue means the change is done, but the album it leaves behind
 	// cannot be read into the catalogue.
 	errCatalogue = errors.New("the change is done, but the folder cannot be read")
@@ -676,8 +678,15 @@ func (s *Service) advance(step *model.Step) error {
 		return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
 	}
 
-	step.ToSum, err = s.writer.Sum(step.To)
-	return err
+	if step.ToSum, err = s.writer.Sum(step.To); err != nil {
+		return err
+	}
+	// The original may leave the inbox next.
+	plain := step.Kind == model.StepCopy && len(step.After) == 0 && step.Images != model.ImagesDrop
+	if plain && step.ToSum != step.FromSum {
+		return fmt.Errorf("%w: %s", ErrCopy, step.To)
+	}
+	return nil
 }
 
 // giveUp turns a change around. From here on it only goes back, also after

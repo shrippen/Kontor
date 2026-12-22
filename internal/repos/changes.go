@@ -340,13 +340,17 @@ const fromFolder = "c.id IN (SELECT s.change_id FROM steps s WHERE " + inFolder 
 // leaving holds when step %[1]s of change sh took its file out of the inbox
 // for change c: by a shelve, or into the trash by c or a later import (they
 // clear the inbox). It counts once sh is applied, a later shelve also while
-// unfinished. Its values are goneArgs.
+// unfinished; not if taking c back put its files there again after
+// it. Its values are goneArgs.
 const leaving = `sh.kind IN (?, ?) AND (sh.kind = ? OR %[1]s.to_root = ?) AND sh.id >= c.id
-		AND (sh.state = ? OR (sh.kind = ? AND sh.id > c.id AND sh.state IN (?, ?, ?)))`
+		AND (sh.state = ? OR (sh.kind = ? AND sh.id > c.id AND sh.state IN (?, ?, ?)))
+		AND NOT EXISTS (SELECT 1 FROM changes u JOIN steps us ON us.change_id = u.id
+			WHERE u.undoes = c.id AND u.state = ? AND u.id > sh.id AND us.to_root = ?)`
 
 func goneArgs() []any {
 	return []any{model.ChangeShelve, model.ChangeImport, model.ChangeShelve, model.RootTrash,
-		model.StateApplied, model.ChangeShelve, model.StateRunning, model.StateReverting, model.StateStuck}
+		model.StateApplied, model.ChangeShelve, model.StateRunning, model.StateReverting, model.StateStuck,
+		model.StateApplied, model.RootInbox}
 }
 
 // notGone holds when no file change c took from its folder, or lying there

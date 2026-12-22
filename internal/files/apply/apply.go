@@ -39,6 +39,7 @@ const (
 var (
 	ErrReadOnly = errors.New("read-only mode: no music file is changed")
 	ErrExists   = errors.New("target exists")
+	ErrLink     = errors.New("a link cannot go to the trash; put the file itself there")
 	ErrVerify   = errors.New("tags read back differ from the tags written")
 	errImages   = fmt.Errorf("more than %d pictures", maxImages)
 	errSound    = errors.New("writing the tags damaged the sound (disk full?)")
@@ -170,17 +171,15 @@ func (w *Writer) Status(step model.Step) (Status, error) {
 		return "", err
 	}
 
+	if fromThere && step.Kind == model.StepMove {
+		if err := movable(from, step.To.Root); err != nil {
+			return "", err
+		}
+	}
+
 	if toThere {
-		// A copy leaves From behind, a move does not; unless the log knows
-		// the move is done and To is what it wrote: then another file
-		// took the place of From, as a new file takes the place of a
-		// replaced one, even if it is byte for byte the same.
 		if step.Kind == model.StepMove && fromThere {
-			done, err := hasSum(to, step.ToSum)
-			if step.ToSum == "" || !done || err != nil {
-				return Foreign, err
-			}
-			return After, nil
+			return besideMoved(step, to)
 		}
 		return choose(After, Foreign)(w.arrived(step, from, to))
 	}
@@ -188,6 +187,34 @@ func (w *Writer) Status(step model.Step) (Status, error) {
 		return Lost, nil
 	}
 	return choose(Before, Lost)(hasSum(from, step.FromSum))
+}
+
+// besideMoved is Status of a move with both files there. A move leaves no
+// From behind, unless the log knows it is done and To is what it wrote:
+// then another file took the place of From, as a new file takes the place
+// of a replaced one, even if it is byte for byte the same.
+func besideMoved(step model.Step, to string) (Status, error) {
+	done, err := hasSum(to, step.ToSum)
+	if step.ToSum == "" || !done || err != nil {
+		return Foreign, err
+	}
+	return After, nil
+}
+
+// movable refuses a link that is to go to the trash: there it may lead
+// nowhere, or out of the folders, and could not come back.
+func movable(path string, to model.Root) error {
+	if to != model.RootTrash {
+		return nil
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if info.Mode()&fs.ModeSymlink != 0 {
+		return fmt.Errorf("%w: %s", ErrLink, path)
+	}
+	return nil
 }
 
 // written is Status of a write step: it has no source, FromSum is the hash

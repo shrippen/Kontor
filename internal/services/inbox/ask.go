@@ -236,24 +236,33 @@ func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) erro
 		return s.outcome(ctx, f, "import", err, retryLater)
 	}
 	slog.Info("album import done", "folder", f.Folder)
-	return s.leftovers(ctx, f)
+	return s.leftovers(ctx, f, planned)
 }
 
 // leftProblem marks a folder that holds only what an import left behind.
 const leftProblem = "import: these files stayed behind, the library has them already"
 
-// leftovers notes what an import left of its folder. With tracks left
-// (joining an album that has them) the folder waits for the owner until it
-// is written to again; without, its search is forgotten.
-func (s *Service) leftovers(ctx context.Context, f model.Found) error {
+// leftovers notes what an import left of its folder. The tracks joining
+// left on purpose wait for the owner until the folder is written to again.
+// Else, also when a file came meanwhile, the search is forgotten, and what
+// is there is searched anew.
+func (s *Service) leftovers(ctx context.Context, f model.Found, done model.Change) error {
 	current, err := s.holding(ctx)
 	if err != nil {
 		return err
 	}
+
+	taken := 0
+	for _, step := range done.Steps {
+		if plan.Clearing(step) {
+			taken++
+		}
+	}
 	unit, ok := current[f.Folder]
-	if !ok {
+	if !ok || len(done.Joins) == 0 || unit.Files != f.Files-taken {
 		return s.matches.Drop([]string{f.Folder})
 	}
+
 	f.Changed, f.Files, f.Bytes = unit.Changed, unit.Files, unit.Bytes
 	f.Problem, f.Existing = leftProblem, ""
 	return s.matches.Set(f)

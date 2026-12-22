@@ -185,9 +185,9 @@ func TestAskRefused(t *testing.T) {
 	if err := a.inbox.AskStore("preview/new album", newest); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the import", func() bool { return done(t, a) == 1 })
-	if err := a.inbox.AskStore("preview/new album", newest); !errors.Is(err, inbox.ErrNoPlan) {
-		t.Errorf("store twice: %v, want ErrNoPlan", err)
+	waitFor(t, "the folder gone", gone(t, matches, "preview/new album"))
+	if err := a.inbox.AskStore("preview/new album", newest); !errors.Is(err, inbox.ErrNoFolder) {
+		t.Errorf("store twice: %v, want ErrNoFolder", err)
 	}
 }
 

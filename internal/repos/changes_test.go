@@ -191,3 +191,42 @@ func TestTriedStates(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 }
+
+// An import taken back after a later change emptied the folder counts
+// again: its files are what lies there now. Emptied once more, it does not.
+func TestTriedAfterLateUndo(t *testing.T) {
+	const folder = "auto/x"
+	for _, emptying := range []model.ChangeKind{model.ChangeShelve, model.ChangeImport} {
+		d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer d.Close()
+		changes := repos.NewChanges(d)
+		in, trash := model.Place{Root: model.RootInbox, Rel: folder + "/1.flac"}, model.Place{Root: model.RootTrash, Rel: "t/1.flac"}
+		add := func(kind model.ChangeKind, state model.ChangeState, undoes int64, from, to model.Place) int64 {
+			t.Helper()
+			id, err := changes.Add(model.Change{Kind: kind, Title: "A", Folder: "A", State: state, Undoes: undoes, Steps: []model.Step{{Kind: model.StepMove, From: from, To: to}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		expect := func(when string, want int64) {
+			t.Helper()
+			id, _, err := changes.Tried(folder)
+			states, manyErr := changes.TriedStates([]string{folder})
+			if id != want || (len(states) == 1) != (want != 0) || err != nil || manyErr != nil {
+				t.Errorf("%s, %s: tried %d, want %d; states %v (%v %v)", emptying, when, id, want, states, err, manyErr)
+			}
+		}
+
+		first := add(model.ChangeImport, model.StateUndone, 0, in, trash)
+		add(emptying, model.StateApplied, 0, in, trash)
+		expect("emptied", 0)
+		add(model.ChangeUndo, model.StateApplied, first, trash, in)
+		expect("taken back", first)
+		add(emptying, model.StateApplied, 0, in, trash)
+		expect("emptied again", 0)
+	}
+}
