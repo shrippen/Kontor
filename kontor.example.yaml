@@ -19,8 +19,10 @@ scan_every: 6h
 sure: 95
 
 # How long nothing may have been written to an inbox folder before Kontor
-# searches or imports it; at least 10s. Raise it if slow downloads pause for
-# longer.
+# searches or imports it; at least 10s. A download into auto that pauses for
+# longer can be imported unfinished: a file cut short, or an edition with
+# fewer tracks. Raise it then, or download elsewhere and move the finished
+# folder into auto.
 quiet_for: 30s
 
 # On import, fetch the lyrics of each track without a .lrc of its own from
