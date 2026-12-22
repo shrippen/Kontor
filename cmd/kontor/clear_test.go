@@ -80,6 +80,10 @@ func TestAnotherAlbumBroughtBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The trash names a folder by the second: within the one of the import
+	// the same folder is refused there.
+	imported := time.Now().Unix()
+	waitFor(t, "the next second", func() bool { return time.Now().Unix() > imported })
 	testkit.Album(t, folders, folder, ".mp3", 2) // its cover.jpg is the same
 	withFading(t, a, folders, twoReleases(t), 1000)
 	searchAll(t, a)
