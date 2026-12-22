@@ -1,8 +1,0 @@
-[in#0 @ 0x558f7b558f40] [error] CRC mismatch!
-[in#0 @ 0x558f7b558f40] [error] CRC mismatch!
-[info] Input #0, ogg, from 'file:early.ogg':
-[info]   Duration: 00:00:10.00, start: 0.000000, bitrate: 87 kb/s
-[info]   Stream #0:0: Audio: vorbis, 48000 Hz, stereo, fltp, 128 kb/s
-[info]     Metadata:
-[info]       encoder         : Lavc63.24.100 libvorbis
-[fatal] At least one output file must be specified

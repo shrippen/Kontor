@@ -25,8 +25,8 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 	var id int64
 	err := db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
-		res, err := tx.Exec("INSERT INTO changes (kind, title, folder, state, undoes, created, origin, replaces, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, change.Note)
+		res, err := tx.Exec("INSERT INTO changes (kind, title, folder, state, undoes, created, origin, replaces) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces)
 		if err != nil {
 			return err
 		}
@@ -233,7 +233,7 @@ func (r *Changes) End(change model.Change) error {
 }
 
 func end(tx *sql.Tx, change model.Change) error {
-	if _, err := tx.Exec("UPDATE changes SET state = ? WHERE id = ?", model.StateApplied, change.ID); err != nil {
+	if _, err := tx.Exec("UPDATE changes SET state = ?, note = '' WHERE id = ?", model.StateApplied, change.ID); err != nil {
 		return err
 	}
 	if change.Undoes == 0 {

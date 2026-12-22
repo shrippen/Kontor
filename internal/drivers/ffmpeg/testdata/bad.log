@@ -1,7 +1,0 @@
-[af#0:0 @ 0x556e40b7a240] [error] Cannot determine format of input 0:0 after EOF
-[af#0:0 @ 0x556e40b7a240] [error] Task finished with error: Invalid data found when processing input
-[af#0:0 @ 0x556e40b7a240] [error] Terminating thread with error: Invalid data found when processing input
-[aost#0:0/pcm_s16le @ 0x556e40b79cc0] [enc:pcm_s16le @ 0x556e40b7a100] [error] Could not open encoder before EOF
-[aost#0:0/pcm_s16le @ 0x556e40b79cc0] [error] Task finished with error: Invalid argument
-[aost#0:0/pcm_s16le @ 0x556e40b79cc0] [error] Terminating thread with error: Invalid argument
-[out#0/null @ 0x556e40b79080] [error] Nothing was written into output file, because at least one of its streams received no packets.

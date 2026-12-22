@@ -54,7 +54,7 @@ type Change struct {
 	// undo of such a change has it too.
 	Replaces string
 	State    ChangeState
-	Note     string // why it failed, or what its preview warns of
+	Note     string // why it failed
 	Undoes   int64  // the change this one takes back, or 0
 	Created  time.Time
 	Steps    []Step

@@ -1,13 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -39,9 +37,7 @@ func (m meter) Measure(ctx context.Context, file string) (model.Loudness, error)
 var loud = model.Loudness{LUFS: -8.54, Peak: 0.90208, Blocks: 10}
 
 // broken is a meter for which the second track does not decode.
-var broken = meter{all: loud, byName: map[string]model.Loudness{"track 2.flac": {Damage: "invalid residual"}}}
-
-const warning = "damaged: track 2.flac: invalid residual"
+var broken = meter{all: loud, byName: map[string]model.Loudness{"track 2.flac": {Unknown: true}}}
 
 // loudApp is an app whose inbox measures with m, with these tag rules.
 func loudApp(t *testing.T, folders files.Folders, m inbox.Meter, tags plan.TagRules) *app {
@@ -174,67 +170,29 @@ func TestImportLoudnessRules(t *testing.T) {
 	}
 }
 
-// The owner's preview of a damaged folder warns and can be stored; the
-// warning stays with the change, the undo gives the same tree.
-func TestImportDamagedByOwner(t *testing.T) {
-	folders := testkit.Folders(t)
-	testkit.Album(t, folders, "new album", ".flac", 2)
-	a := loudApp(t, folders, broken, plan.TagRules{})
-	before := testkit.Tree(t, folders[model.RootInbox])
-
-	var out bytes.Buffer
-	if err := a.do(context.Background(), &out, "preview", []string{"new album"}); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out.String(), "  "+warning+"\n") {
-		t.Errorf("preview says %s", out.String())
-	}
-	planned, err := a.changes.Planned("new album")
-	if err != nil || planned.Note != warning {
-		t.Fatalf("note %q %v", planned.Note, err)
-	}
-
-	if err := a.changes.Apply(planned.ID); err != nil {
-		t.Fatal(err)
-	}
-	done, err := a.changes.Get(planned.ID)
-	if err != nil || done.State != model.StateApplied || done.Note != warning {
-		t.Errorf("%s %q %v", done.State, done.Note, err)
-	}
-	got := tagsBelow(t, folders[model.RootLibrary], ".flac")
-	wantTags(t, got["01.01 - old title 1.flac"], map[string]string{model.TagTrackGain: "-14.46 dB", model.TagAlbumGain: ""})
-	wantTags(t, got["01.02 - old title 2.flac"], map[string]string{model.TagTrackGain: "", model.TagAlbumGain: ""})
-
-	back, err := a.changes.Undo(planned.ID)
-	if err != nil || back.Note != "" {
-		t.Fatal(back.Note, err)
-	}
-	if !maps.Equal(before, testkit.Tree(t, folders[model.RootInbox])) || len(tagsBelow(t, folders[model.RootLibrary], ".flac")) != 0 {
-		t.Error("undo leaves another tree")
-	}
-}
-
-// auto stores no damaged folder: the file and the message are its problem.
-func TestImportDamagedByAuto(t *testing.T) {
+// A track that does not decode gets no loudness and the album no values of
+// its own; auto imports it all the same.
+func TestImportUnknownLoudness(t *testing.T) {
 	a, folders, matches := autoApp(t, "auto/new album")
 	a.inbox.UseMeter(broken)
 	later := searchAll(t, a)
 	makeSure(t, matches, map[string]float64{"auto/new album": 100})
 
-	for range 2 {
-		if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
-			t.Fatal(err)
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	with := 0
+	got := tagsBelow(t, folders[model.RootLibrary], ".flac")
+	for name, tags := range got {
+		if len(tags[model.TagAlbumGain]) != 0 {
+			t.Errorf("%s has values of the album: %v", name, tags)
+		}
+		if len(tags[model.TagTrackGain]) != 0 {
+			with++
 		}
 	}
-	if got := stored(t, matches)["auto/new album"].Problem; got != "import: "+warning {
-		t.Errorf("problem %q", got)
-	}
-	list, err := a.changes.List(100)
-	if err != nil || len(list) != 0 {
-		t.Errorf("changes %v %v", list, err)
-	}
-	if got := tagsBelow(t, folders[model.RootLibrary], ".flac"); len(got) != 0 {
-		t.Errorf("in the library: %v", slices.Collect(maps.Keys(got)))
+	if len(got) < 2 || with != len(got)-1 {
+		t.Errorf("%d tracks, %d with loudness", len(got), with)
 	}
 }
 

@@ -56,7 +56,7 @@ type Service struct {
 	folders files.Folders
 	mb      *musicbrainz.Client
 	lyrics  Lyrics // nil: no lyrics are asked for
-	meter   Meter  // nil: no loudness tags, no check for damage
+	meter   Meter  // nil: no loudness tags
 	memory  memory // what mb and lyrics answered (Remember)
 	changes *change.Service
 	matches *repos.Matches
@@ -127,7 +127,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	}
 
 	tidy := s.rules.Tidy && !(releaseID == "" && isBootleg(folder))
-	wishes, damage, err := s.measuredWishes(ctx, found.Tracks, release.Tracks, folder, releaseID, tidy, origin)
+	wishes, err := s.measuredWishes(ctx, found.Tracks, release.Tracks, folder, releaseID, tidy)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -146,7 +146,6 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	if err != nil {
 		return Preview{}, err
 	}
-	planned.Note = damage
 	if mode == PreviewReplace {
 		if planned, err = s.replacing(planned, old); err != nil {
 			return Preview{}, err

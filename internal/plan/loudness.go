@@ -30,14 +30,15 @@ var noLoudness = []string{".wma", ".ape", ".wv", ".mpc"}
 // Loudness is the loudness tags of each track of one album; measured is in
 // the order of the tracks. target is the loudness ReplayGain leads to, in
 // LUFS. A track gets its own and the album's values, and
-// loses every other loudness tag. Silent and damaged tracks stay as they
-// are; with a damaged one the album has no values.
+// loses every other loudness tag. Silent tracks and those of
+// unknown loudness stay as they are; with an unknown one the album has no
+// values.
 func Loudness(tracks []model.Track, measured []model.Loudness, target float64) []model.Tags {
 	album, hasAlbum := albumLoudness(measured)
 	out := make([]model.Tags, len(tracks))
 	for i, track := range tracks {
 		own := measured[i]
-		if own.Damage != "" || own.Blocks == 0 || slices.Contains(noLoudness, strings.ToLower(path.Ext(track.Place.Rel))) {
+		if own.Unknown || own.Blocks == 0 || slices.Contains(noLoudness, strings.ToLower(path.Ext(track.Place.Rel))) {
 			continue
 		}
 
@@ -67,12 +68,12 @@ func Loudness(tracks []model.Track, measured []model.Loudness, target float64) [
 
 // albumLoudness is the mean energy of the blocks of all tracks above their
 // gates, as beets does it, and the highest peak. A long loud track weighs
-// more than a short quiet one. None with a damaged track, or all silent.
+// more than a short quiet one. None with an unknown track, or all silent.
 func albumLoudness(measured []model.Loudness) (model.Loudness, bool) {
 	var out model.Loudness
 	var energy float64
 	for _, m := range measured {
-		if m.Damage != "" {
+		if m.Unknown {
 			return model.Loudness{}, false
 		}
 		energy += float64(m.Blocks) * math.Pow(10, m.LUFS/10)

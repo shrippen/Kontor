@@ -1,3 +1,0 @@
-[flac @ 0x55e18e0a0080] [error] invalid residual
-[flac @ 0x55e18e0a0080] [error] decode_frame() failed
-[aist#0:0/flac @ 0x55e18e06c4c0] [dec:flac @ 0x55e18e072940] [error] Decoding error: Invalid data found when processing input

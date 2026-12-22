@@ -1,4 +1,0 @@
-[info] Input #0, flac, from 'file:sine.flac':
-[info]   Duration: 00:00:01.00, start: 0.000000, bitrate: 196 kb/s
-[info]   Stream #0:0: Audio: flac, 44100 Hz, mono, s16
-[fatal] At least one output file must be specified

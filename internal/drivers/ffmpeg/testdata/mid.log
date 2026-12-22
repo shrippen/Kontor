@@ -1,4 +1,0 @@
-[mp3float @ 0x5567a12005c0] [error] Header missing
-[aist#0:0/mp3 @ 0x5567a11ed4c0] [dec:mp3float @ 0x5567a11fffc0] [error] Error submitting packet to decoder: Invalid data found when processing input
-[mp3float @ 0x5567a12005c0] [error] Header missing
-[aist#0:0/mp3 @ 0x5567a11ed4c0] [dec:mp3float @ 0x5567a11fffc0] [error] Error submitting packet to decoder: Invalid data found when processing input

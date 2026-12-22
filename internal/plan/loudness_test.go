@@ -23,7 +23,7 @@ func TestAlbumLoudness(t *testing.T) {
 	if !ok || math.Abs(got.LUFS+10.4532) > 0.001 || got.Peak != 0.9 || got.Blocks != 10 {
 		t.Errorf("%+v %v", got, ok)
 	}
-	for _, none := range [][]model.Loudness{{{LUFS: -70}}, {{LUFS: -10, Blocks: 1}, {Damage: "x"}}} {
+	for _, none := range [][]model.Loudness{{{LUFS: -70}}, {{LUFS: -10, Blocks: 1}, {Unknown: true}}} {
 		if got, ok := albumLoudness(none); ok {
 			t.Errorf("%+v: %+v", none, got)
 		}
@@ -62,10 +62,10 @@ func TestLoudness(t *testing.T) {
 	}
 }
 
-// A damaged track is left alone, and no track of the album gets album values.
-func TestLoudnessDamaged(t *testing.T) {
+// A track that does not decode is left alone, and no track of the album gets album values.
+func TestLoudnessUnknown(t *testing.T) {
 	got := Loudness([]model.Track{track("a.flac", "flac", nil), track("b.flac", "flac", nil)},
-		[]model.Loudness{{LUFS: -18, Peak: 1, Blocks: 1}, {Damage: "broken"}}, -18)
+		[]model.Loudness{{LUFS: -18, Peak: 1, Blocks: 1}, {Unknown: true}}, -18)
 	if !same(got[0], model.Tags{"REPLAYGAIN_TRACK_GAIN": {"0.00 dB"}, "REPLAYGAIN_TRACK_PEAK": {"1.000000"}}) || got[1] != nil {
 		t.Errorf("%v", got)
 	}

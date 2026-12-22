@@ -17,7 +17,7 @@ Stand: Phase 0, 20.12.2026. Vorerst privat, Lizenz GPL-3.0.
 ## Ausprobieren
 
 `kontor serve` zeigt die Sammlung im Browser (Regal, Bibliothek, Albumseite, Eingang, Wartung, Verlauf), sonst arbeitet Kontor auf der Kommandozeile. Einstellungen: `kontor.example.yaml`
-als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen und Tags. Solange `read_only: true` gilt, ändert Kontor keine Musikdatei. Lautheit und die Prüfung auf beschädigte Dateien beim Import brauchen `ffmpeg` (im Container dabei).
+als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen und Tags. Solange `read_only: true` gilt, ändert Kontor keine Musikdatei. Die Lautheit beim Import braucht `ffmpeg` (im Container dabei).
 
 Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgängig“ und bei festgefahrenen Änderungen „Zustand davor herstellen“ tun nach einer Bestätigung, was `kontor undo` und `kontor retry` tun.
 

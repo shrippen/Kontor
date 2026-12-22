@@ -331,25 +331,3 @@ func TestInboxImagesShown(t *testing.T) {
 		}
 	}
 }
-
-// deaf is a meter for which nothing decodes.
-type deaf struct{}
-
-func (deaf) Measure(context.Context, string) (model.Loudness, error) {
-	return model.Loudness{Damage: "invalid residual"}, nil
-}
-
-// A preview of damaged files warns on the page, and can still be stored.
-func TestInboxDamaged(t *testing.T) {
-	server, in := inboxWith(t)
-	in.UseMeter(deaf{})
-	watching(t, in)
-
-	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Live"}}, "same-origin"); got != http.StatusSeeOther {
-		t.Fatalf("preview: %d, want 303", got)
-	}
-	body := pageHas(t, server, storeForm)
-	if want := `<p class="callout callout-warn">damaged: track 1.flac: invalid residual; track 2.flac: invalid residual</p>`; !strings.Contains(body, want) {
-		t.Errorf("%q missing:\n%s", want, body)
-	}
-}

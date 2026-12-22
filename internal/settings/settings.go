@@ -64,9 +64,8 @@ type Settings struct {
 	Sure int `yaml:"sure"`
 	// Lyrics asks LRCLIB for the lyrics of each track on import.
 	Lyrics bool `yaml:"lyrics"`
-	// Loudness has ffmpeg decode each track on import, once, for both its
-	// loudness tags (E-17) and the check for damage (E-13): off turns both
-	// off.
+	// Loudness has ffmpeg decode each track on import, once, for its
+	// loudness tags (E-17).
 	Loudness bool `yaml:"loudness"`
 	// LoudnessTarget is what ReplayGain leads to, in LUFS. The whole library
 	// must share it, or new albums play louder than old ones.
