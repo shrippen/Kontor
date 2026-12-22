@@ -28,13 +28,13 @@ const (
 // Twice says storing the folder would add the album a second time.
 func (t There) Twice() bool { return t.Kind == ThereRelease }
 
-// asked is a row with its preview, as there takes them.
+// asked is a row with its preview, as read and thereIn take them.
 type asked struct {
 	r       Result
 	planned model.Change
 }
 
-// catalogue is what there reads of the library for many rows at once.
+// catalogue is what read loads of the library for many rows at once.
 type catalogue struct {
 	ofRelease map[string][]string
 	sound     map[string]model.Sound
