@@ -28,6 +28,11 @@ const (
 	// imports itself (E-05); below lowestSure a guess would import.
 	defaultSure = 95
 	lowestSure  = 80
+
+	// Other services are asked again after a week, "nothing there" after
+	// a day: what is missing may be added soon.
+	defaultAnswersFor = 7 * 24 * time.Hour
+	defaultMissesFor  = 24 * time.Hour
 )
 
 // Settings is the content of kontor.yaml.
@@ -48,9 +53,13 @@ type Settings struct {
 	Lyrics bool `yaml:"lyrics"`
 	// Tidy empties the comment of each imported track and removes its
 	// embedded pictures when the album brings a cover file (E-18).
-	Tidy  bool  `yaml:"tidy"`
-	Paths Paths `yaml:"paths"`
-	Tags  Tags  `yaml:"tags"`
+	Tidy bool `yaml:"tidy"`
+	// AnswersFor and MissesFor say how long an answer of MusicBrainz or
+	// LRCLIB is kept, the second one "nothing there"; 0 keeps none.
+	AnswersFor time.Duration `yaml:"answers_for"`
+	MissesFor  time.Duration `yaml:"misses_for"`
+	Paths      Paths         `yaml:"paths"`
+	Tags       Tags          `yaml:"tags"`
 }
 
 // Paths are the rules for folder and file names (package paths).
@@ -81,7 +90,8 @@ type Tags struct {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, Lyrics: true, Tidy: true}
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, Lyrics: true, Tidy: true,
+		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor}
 	path := filepath.Join(configDir, FileName)
 
 	file, err := os.Open(path)
@@ -118,6 +128,9 @@ func (s Settings) check() error {
 	}
 	if s.Sure < lowestSure || s.Sure > 100 {
 		return fmt.Errorf("sure: from %d to 100, got %d", lowestSure, s.Sure)
+	}
+	if s.AnswersFor < 0 || s.MissesFor < 0 {
+		return fmt.Errorf("answers_for, misses_for: not below 0, got %v and %v", s.AnswersFor, s.MissesFor)
 	}
 	folders := s.Folders()
 	for root, path := range folders {

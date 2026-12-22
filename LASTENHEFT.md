@@ -129,7 +129,7 @@
 | A-11 | Oberfläche aus Kante, bedienbar mit Tastatur und am Handy | M | 1 |
 | A-12 | Andere Dienste: Anfragegrenzen einhalten, bei Ausfall mit wachsendem Abstand wiederholen (gebaut für MusicBrainz: eine Anfrage je Sekunde; bei 429, 5xx und Netzfehlern (keine Verbindung, DNS, Zeitüberschreitung, abgebrochene Antwort) bis zu fünf Versuche mit wachsendem Abstand, mindestens so lang wie `Retry-After`, höchstens eine Minute; eine falsche Adresse oder ein ungültiges Zertifikat nur einmal) | M | 1 |
 | A-13 | Dokumentierte HTTP-API | S | 5 |
-| A-14 | Antworten anderer Dienste merken, auch „nichts gefunden“, mit einstellbarer Frist; vor Ablauf nicht neu fragen (Eigentümer 21.12.2026, Idee aus music-magic) | M | 2 |
+| A-14 | Antworten anderer Dienste merken, auch „nichts gefunden“, mit einstellbarer Frist; vor Ablauf nicht neu fragen (Eigentümer 21.12.2026, Idee aus music-magic) (gebaut: Suche und Release von MusicBrainz und LRCLIB, auch „nichts gefunden“; `answers_for` (168h) und `misses_for` (24h), 0s merkt nichts; Fehler nie; `kontor search` und eine verlangte Vorschau mit Release fragen neu; #64) | M | 2 |
 | A-15 | Alles bereitstellen, was Navidrome als lose Datei liest (Stand Navidrome 20.12.2026, Standardwerte): Album-Cover `cover.*`, `folder.*`, `front.*`; Disc-Bild `disc*.*`, `cd*.*`; Künstlerbild `artist.*` im Künstlerordner und bis drei Ebenen darüber, `artist.*` im Albumordner, oder im `ArtistImageFolder` nach MusicBrainz-ID oder Name; Liedtexte neben der Datei `.ttml`, `.yaml`/`.yml`, `.elrc`, `.lrc`, `.srt`, `.txt`. Biografien holt Navidrome selbst aus dem Netz (Eigentümer 21.12.2026) | M | 4 |
 
 ## Hörbücher und Hörspiele

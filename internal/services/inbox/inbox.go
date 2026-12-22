@@ -56,6 +56,7 @@ type Service struct {
 	folders files.Folders
 	mb      *musicbrainz.Client
 	lyrics  Lyrics // nil: no lyrics are asked for
+	memory  memory // what mb and lyrics answered (Remember)
 	changes *change.Service
 	matches *repos.Matches
 	albums  *repos.Albums // the catalogue: what the library holds already (E-10)
@@ -108,7 +109,8 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	}
 	match.Order(found.Tracks)
 
-	release, err := s.proposal(ctx, folder, found, releaseID)
+	fresh := freshFor(origin, releaseID)
+	release, err := s.proposal(ctx, folder, found, releaseID, fresh)
 	if err != nil {
 		return Preview{}, &outsideError{err}
 	}
@@ -137,7 +139,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 		return Preview{}, err
 	}
 
-	written, err := s.lyricsFor(ctx, wishes, come)
+	written, err := s.lyricsFor(ctx, wishes, come, fresh)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -253,7 +255,7 @@ func (s *Service) sidesOf(folder string, come []sideFile) ([]plan.Side, error) {
 // (else the artist), the album and the number of its tracks, best match
 // with the folder's tags first. Nothing changes.
 func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate, error) {
-	candidates, _, err := s.look(ctx, folder)
+	candidates, _, err := s.look(ctx, folder, askAnew)
 	return candidates, err
 }
 
@@ -273,7 +275,7 @@ func (s *Service) albumsOf(folder string) ([]model.Group, error) {
 }
 
 // look is Search that also tells what the folder holds.
-func (s *Service) look(ctx context.Context, folder string) ([]model.Candidate, seen, error) {
+func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]model.Candidate, seen, error) {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return nil, seen{}, &folderError{err}
@@ -290,7 +292,7 @@ func (s *Service) look(ctx context.Context, folder string) ([]model.Candidate, s
 		artist = wrkit.Get(tags, model.TagArtist)
 	}
 	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
-	candidates, err := s.mb.Search(ctx, query)
+	candidates, err := s.releases(ctx, query, fresh)
 	if err != nil {
 		return nil, info, err
 	}
@@ -301,7 +303,7 @@ func (s *Service) look(ctx context.Context, folder string) ([]model.Candidate, s
 	match.Order(found.Tracks)
 	have := tagsOf(found.Tracks)
 	for i, c := range candidates {
-		release, err := s.mb.Release(ctx, c.ReleaseID)
+		release, err := s.release(ctx, c.ReleaseID, fresh)
 		if ctx.Err() != nil {
 			return nil, info, ctx.Err()
 		}
@@ -384,9 +386,9 @@ func tagsOf(tracks []model.Track) []model.Tags {
 
 // proposal asks MusicBrainz, or lets the album propose its own tags; one
 // from bootleg is marked as such (E-03), its other tags stay.
-func (s *Service) proposal(ctx context.Context, folder string, found model.Folder, releaseID string) (model.Release, error) {
+func (s *Service) proposal(ctx context.Context, folder string, found model.Folder, releaseID string, fresh freshness) (model.Release, error) {
 	if releaseID != "" {
-		return s.mb.Release(ctx, releaseID)
+		return s.release(ctx, releaseID, fresh)
 	}
 	release := model.Release{Tracks: make([]model.ReleaseTrack, len(found.Tracks))}
 	if !isBootleg(folder) {
