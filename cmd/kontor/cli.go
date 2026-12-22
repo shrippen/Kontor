@@ -80,6 +80,7 @@ type app struct {
 	history *history.Service
 	queue   *jobs.Queue
 	auth    *auth.Service
+	refresh *library.Refresh // nil: Navidrome is not told
 }
 
 func configDir() string {
@@ -111,6 +112,10 @@ func open() (*app, error) {
 	folders := set.Folders()
 	log, queue := repos.NewChanges(d), jobs.New()
 	changes := change.New(log, repos.NewMark(d), apply.New(folders, mode), folders)
+	refresh := newRefresh(set)
+	if refresh != nil {
+		changes.OnApplied(refresh.Changed)
+	}
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
 	var words inbox.Lyrics
 	if set.Lyrics {
@@ -128,6 +133,7 @@ func open() (*app, error) {
 		history: history.New(changes, log, queue),
 		queue:   queue,
 		auth:    auth.New(repos.NewAuth(d)),
+		refresh: refresh,
 	}, nil
 }
 
@@ -163,7 +169,13 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer a.db.Close()
 
-	return a.do(ctx, out, args[0], args[1:])
+	err = a.do(ctx, out, args[0], args[1:])
+	// A failed command may still have finished an interrupted change. The
+	// server tells by itself.
+	if args[0] != "serve" {
+		a.tellNow(ctx)
+	}
+	return err
 }
 
 // do runs a command that needs the database.

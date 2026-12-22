@@ -33,6 +33,13 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 | `kontor beets <library.db>` | Aufnahmedatum, Quelle und Instrumental-Kennzeichen aus beets übernehmen, Abweichungen zeigen |
 | `kontor password` | Passwort für die Seiten setzen (zweimal, nicht angezeigt; meldet alle ab); im Container `docker exec -it <Name> kontor password` |
 
+**Navidrome:** Mit der Adresse unter `navidrome:` in `kontor.yaml` lässt Kontor nach Import, Ersetzen und Rückgängig die betroffenen Ordner einlesen (nicht bei `read_only`). Die Anmeldung eines Navidrome-Administrators steht nur in Umgebungsvariablen:
+
+| Variable | Inhalt |
+|---|---|
+| `KONTOR_NAVIDROME_USER` | Benutzer |
+| `KONTOR_NAVIDROME_PASSWORD` | Passwort |
+
 Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern in einer Viertelstunde lehnt Kontor jede Anmeldung ab, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.
 
 Solange `kontor serve` läuft, legt Kontor einmal am Tag eine Kopie von `kontor.db` in `backups/` neben die Datei und behält die letzten sieben. Die Kopien liegen auf derselben Platte; außer Haus sichert sie die eigene Sicherung des Servers.

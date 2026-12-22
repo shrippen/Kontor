@@ -46,6 +46,7 @@ func (a *app) serve(ctx context.Context) error {
 		slog.Error("repair unfinished changes", "err", err)
 	}
 
+	defer a.tellNavidrome(ctx)()
 	go a.backup(ctx)
 	go a.rescan(ctx)
 	go a.watchInbox(ctx)
