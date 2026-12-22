@@ -186,11 +186,12 @@ func Replace(imp model.Change, folder string, held []Held, now time.Time) (model
 	return imp, nil
 }
 
-// Vacated is the files of the replaced folder a change moves out of the
-// library, by their names below it; none for a change that replaces
-// nothing.
+// Vacated is the files a replacement or its undo moves out of the
+// library, by their names below the folder they leave (the replaced one;
+// for the undo, the same folder if the new album came in there); none for
+// a change that replaces nothing.
 func Vacated(change model.Change) []string {
-	if change.Replaces == "" || change.Kind != model.ChangeImport {
+	if change.Replaces == "" || (change.Kind != model.ChangeImport && change.Kind != model.ChangeUndo) {
 		return nil
 	}
 	var out []string

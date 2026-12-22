@@ -136,7 +136,7 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
-	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere):
+	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested):
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}

@@ -212,3 +212,27 @@ func TestAutoNeverReplaces(t *testing.T) {
 		}
 	}
 }
+
+// An album with another album in a subfolder is not replaced: the preview
+// is refused, and so is the ask (E-10).
+func TestReplaceRefusesNested(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/new album")
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"preview/new album": 80})
+	watching(t, a)
+	oldAlbum(t, a, folders, testRelease)
+	err := repos.NewAlbums(a.db).Put([]model.Entry{{Album: model.Album{Folder: oldHome + "/Bonus", ReleaseID: "bonus"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", testRelease); !errors.Is(err, inbox.ErrNested) {
+		t.Errorf("preview: %v, want ErrNested", err)
+	}
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace); !errors.Is(err, inbox.ErrNested) {
+		t.Errorf("ask: %v, want ErrNested", err)
+	}
+	if list, err := a.changes.List(10); err != nil || len(list) != 0 {
+		t.Errorf("%d changes %v, want none", len(list), err)
+	}
+}

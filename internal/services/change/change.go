@@ -483,6 +483,9 @@ func (s *Service) vacant(change model.Change) error {
 	case model.ChangeImport:
 		return s.vacantImport(change)
 	case model.ChangeShelve, model.ChangeUndo:
+		if change.Kind == model.ChangeUndo && change.Replaces != "" {
+			return s.vacantUndo(change)
+		}
 		landing, ok := plan.Landing(change)
 		if !ok {
 			return nil
@@ -510,7 +513,13 @@ func (s *Service) vacantImport(change model.Change) error {
 		return nil
 	}
 
-	// A file that came since would be put in the trash unseen.
+	return s.sameFiles(change)
+}
+
+// sameFiles makes sure the folder a replacement or its undo moves files
+// out of holds exactly those files: a file that came since would be put in
+// the trash unseen.
+func (s *Service) sameFiles(change model.Change) error {
 	names, err := scan.Names(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Replaces})
 	if errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("%w: %s is gone", ErrChanged, change.Replaces)
@@ -521,6 +530,24 @@ func (s *Service) vacantImport(change model.Change) error {
 	planned := plan.Vacated(change)
 	if !slices.Equal(slices.Sorted(slices.Values(names)), slices.Sorted(slices.Values(planned))) {
 		return fmt.Errorf("%w: the files of %s differ from the preview", ErrChanged, change.Replaces)
+	}
+	return nil
+}
+
+// vacantUndo makes sure an undo of a replacement finds the old folder as
+// the replacement left it: the new album alone where both share a folder,
+// else nothing at all.
+func (s *Service) vacantUndo(change model.Change) error {
+	if change.Replaces == change.Folder {
+		return s.sameFiles(change)
+	}
+	place := model.Place{Root: model.RootLibrary, Rel: change.Replaces}
+	taken, err := scan.Exists(s.folders, place)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return fmt.Errorf("%w: %s", ErrOccupied, place)
 	}
 	return nil
 }

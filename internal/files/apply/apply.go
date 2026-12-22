@@ -164,13 +164,15 @@ func (w *Writer) Status(step model.Step) (Status, error) {
 
 	if toThere {
 		// A copy leaves From behind, a move does not; unless the log knows
-		// the move is done and another file took its place, as a new file
-		// takes the place of a replaced one.
+		// the move is done and To is what it wrote: then another file
+		// took the place of From, as a new file takes the place of a
+		// replaced one, even if it is byte for byte the same.
 		if step.Kind == model.StepMove && fromThere {
-			ours, err := hasSum(from, step.FromSum)
-			if step.ToSum == "" || ours || err != nil {
+			done, err := hasSum(to, step.ToSum)
+			if step.ToSum == "" || !done || err != nil {
 				return Foreign, err
 			}
+			return After, nil
 		}
 		return choose(After, Foreign)(w.arrived(step, from, to))
 	}

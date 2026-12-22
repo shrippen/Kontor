@@ -76,6 +76,9 @@ func (s *Service) AskPreview(folder, release string, mode PreviewMode) error {
 		if there == nil {
 			return ErrNoThere
 		}
+		if err := s.alone(there.Folder); err != nil {
+			return err
+		}
 	}
 	if release != "" {
 		id, ok := musicbrainz.ReleaseID(release)

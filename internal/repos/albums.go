@@ -55,6 +55,11 @@ func (r *Albums) OfRelease(releaseID string) ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE release_id = ? ORDER BY folder", releaseID)
 }
 
+// Below returns the folders of the albums that lie in a subfolder of folder.
+func (r *Albums) Below(folder string) ([]string, error) {
+	return r.folders("SELECT folder FROM albums WHERE substr(folder, 1, length(?)) = ? ORDER BY folder", folder+"/", folder+"/")
+}
+
 // Contents returns what each album holds, one line per track ("1.2
 // Title"; disc 0 when the file names none), for the albums whose release
 // lies in another folder too.

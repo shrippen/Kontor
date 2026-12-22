@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -79,7 +80,7 @@ func TestInboxThere(t *testing.T) {
 // only when a preview may be asked; it is refused from another site, with
 // the read-only switch on, and without an album to replace (E-10).
 func TestInboxReplace(t *testing.T) {
-	server, in := replaceWorld(t)
+	server, in, _ := replaceWorld(t)
 
 	const button = `name="replace" value="1"`
 	form := url.Values{"folder": {"preview/Sea"}, "release": {replaceRelease}, "replace": {"1"}}
@@ -124,7 +125,7 @@ const (
 
 // replaceWorld is a library with an album, and two folders in the inbox:
 // preview/Sea with its release, preview/Fresh with another.
-func replaceWorld(t *testing.T) (*httptest.Server, *inbox.Service) {
+func replaceWorld(t *testing.T) (*httptest.Server, *inbox.Service, *sql.DB) {
 	t.Helper()
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
@@ -151,13 +152,14 @@ func replaceWorld(t *testing.T) (*httptest.Server, *inbox.Service) {
 	for _, name := range []string{"track 1.flac", "track 2.flac"} {
 		testkit.Audio(t, filepath.Join(folders[model.RootLibrary], replaceHome, name), model.Tags{"ALBUM": {"Sea"}})
 	}
-	return serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	return server, in, d
 }
 
 // The preview of a replacement says the old album goes to the trash, in
 // both languages (E-10).
 func TestInboxReplacePlan(t *testing.T) {
-	server, in := replaceWorld(t)
+	server, in, _ := replaceWorld(t)
 	watching(t, in)
 
 	// What the background run makes of the button is the preview of the
@@ -175,5 +177,21 @@ func TestInboxReplacePlan(t *testing.T) {
 				t.Errorf("%s: %q missing:\n%s", lang, w, body)
 			}
 		}
+	}
+}
+
+// An album with another album in a subfolder is not replaced: the ask is
+// refused with 409 and says why (E-10).
+func TestInboxReplaceNested(t *testing.T) {
+	server, in, d := replaceWorld(t)
+	watching(t, in)
+	err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: replaceHome + "/Bonus", ReleaseID: "bonus"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	form := url.Values{"folder": {"preview/Sea"}, "release": {replaceRelease}, "replace": {"1"}}
+	if got := post(t, server, "/eingang/vorschau", form, "same-origin"); got != http.StatusConflict {
+		t.Errorf("replace of an album with an album below: %d, want 409", got)
 	}
 }

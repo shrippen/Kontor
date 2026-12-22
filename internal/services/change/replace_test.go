@@ -449,3 +449,79 @@ func TestReplaceBusyFolder(t *testing.T) {
 		}
 	}
 }
+
+// A file of someone else where the old album would come back: the undo
+// stops before its first step, and the replacement stays applied.
+func TestReplaceUndoForeignFile(t *testing.T) {
+	for name, c := range map[string]struct {
+		to   string
+		want error
+	}{
+		"same folder":  {oldFolder, change.ErrChanged},
+		"other folder": {newFolder, change.ErrOccupied},
+	} {
+		w := newWorld(t)
+		w.oldAlbum(t)
+		planned := w.plannedReplace(t, c.to)
+		if err := w.good().Apply(planned.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(w.folders[model.RootLibrary], oldFolder), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(w.folders[model.RootLibrary], oldFolder, "foreign.txt"), []byte("not yours"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		library, trash := w.library(t), w.trash(t)
+
+		if _, err := w.good().Undo(planned.ID); !errors.Is(err, c.want) {
+			t.Errorf("%s: undo: %v, want %v", name, err, c.want)
+		}
+		if got := w.library(t); !maps.Equal(got, library) {
+			t.Errorf("%s: library changed: %v", name, got)
+		}
+		if got := w.trash(t); !maps.Equal(got, trash) {
+			t.Errorf("%s: trash changed", name)
+		}
+		if state := w.state(t, planned.ID); state != model.StateApplied {
+			t.Errorf("%s: state %s", name, state)
+		}
+	}
+}
+
+// The new cover is byte for byte the old one, in the same place: a crash
+// after the last step still ends in "applied", and one in the undo in
+// "undone", with no rollback.
+func TestReplaceSameCover(t *testing.T) {
+	setup := func() (world, model.Change) {
+		w := newWorld(t)
+		w.oldAlbum(t)
+		cover := filepath.Join(w.folders[model.RootLibrary], oldFolder, "cover.jpg")
+		if err := os.WriteFile(cover, []byte("picture"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return w, w.plannedReplace(t, oldFolder)
+	}
+
+	w, planned := setup()
+	before := w.library(t)
+	crash(t, func() { _ = w.service(w.failing(oldFiles+newFiles-1, testkit.FailCrashAfter, nil)).Apply(planned.ID) })
+	if err := w.good().Repair(); err != nil {
+		t.Fatal(err)
+	}
+	if state := w.state(t, planned.ID); state != model.StateApplied {
+		t.Errorf("after a crash after the last step: %s, want applied", state)
+	}
+
+	// The undo's last step brings the old cover back over the new one.
+	crash(t, func() { _, _ = w.service(w.failing(oldFiles+newFiles-1, testkit.FailCrashAfter, nil)).Undo(planned.ID) })
+	if err := w.good().Repair(); err != nil {
+		t.Fatal(err)
+	}
+	if state := w.state(t, planned.ID); state != model.StateUndone {
+		t.Errorf("after a crash in the undo: %s, want undone", state)
+	}
+	if got := w.library(t); !maps.Equal(got, before) {
+		t.Errorf("library differs after undo: %v", got)
+	}
+}

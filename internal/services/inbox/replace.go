@@ -3,6 +3,7 @@ package inbox
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"kontor/internal/files/scan"
@@ -15,6 +16,10 @@ import (
 // none of its release, none in the folder it would come in, or it is
 // imported or a bootleg.
 var ErrNoThere = errors.New("the library holds no album this folder could replace")
+
+// ErrNested means the album to replace has an album of its own in a
+// subfolder: replacing would take that one along.
+var ErrNested = errors.New("the album to replace has another album in a subfolder")
 
 // PreviewMode says what the import of a folder does with an album of the
 // library that is there already (E-10).
@@ -75,12 +80,28 @@ func (s *Service) replacing(planned model.Change, folder string, wishes []plan.W
 	if old == "" {
 		return model.Change{}, ErrNoThere
 	}
+	if err := s.alone(old); err != nil {
+		return model.Change{}, err
+	}
 
 	held, err := s.held(model.Place{Root: model.RootLibrary, Rel: old})
 	if err != nil {
 		return model.Change{}, err
 	}
 	return plan.Replace(planned, old, held, time.Now())
+}
+
+// alone refuses a folder with an album of its own below it: a change
+// covers the replaced folder and the new one, no more.
+func (s *Service) alone(folder string) error {
+	nested, err := s.albums.Below(folder)
+	if err != nil {
+		return err
+	}
+	if len(nested) > 0 {
+		return fmt.Errorf("%w: %s", ErrNested, nested[0])
+	}
+	return nil
 }
 
 // held lists every file below a folder with its hash.
