@@ -145,6 +145,37 @@ func Names(folders files.Folders, place model.Place) ([]string, error) {
 	return out, err
 }
 
+// Damaged checks every audio file below a folder (E-13). The list is empty,
+// not nil, when all are whole.
+func Damaged(ctx context.Context, folders files.Folders, place model.Place) ([]model.Damaged, error) {
+	dir, err := folders.Abs(place)
+	if err != nil {
+		return nil, err
+	}
+	names, err := Names(folders, place)
+	if err != nil {
+		return nil, err
+	}
+
+	out := []model.Damaged{}
+	for _, name := range names {
+		if !isAudio(name) {
+			continue
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		what, err := check(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil {
+			return nil, err
+		}
+		if what != model.Whole {
+			out = append(out, model.Damaged{File: name, What: what})
+		}
+	}
+	return out, nil
+}
+
 // Here reads one folder without its subfolders, as the catalogue sees it.
 func Here(folders files.Folders, place model.Place) (model.Folder, error) {
 	dir, err := folders.Abs(place)

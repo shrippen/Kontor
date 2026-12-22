@@ -1,0 +1,275 @@
+package scan
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"kontor/internal/model"
+)
+
+// short is the size of the read buffer.
+const short = 64 << 10
+
+// check reads a file and tells whether its sound is whole (E-13), by what
+// the format itself says of it, without decoding:
+//
+//	FLAC, Ogg  each block has a checksum and a number: any change shows
+//	MP3        each frame says where the next begins: a gap or a cut shows
+//	M4A, WAV   the length is written in front: only a cut shows
+//
+// A FLAC or MP3 that does not say how long it is may lack its end unseen if
+// it stops between two blocks, such an MP3 also a gap of whole blocks. So may
+// a WAV written into a pipe, and RF64. Zeros in place of sound do not show in
+// M4A and WAV: there they may be silence.
+// Other formats are always Whole.
+func check(abs string) (model.Damage, error) {
+	f, err := os.Open(abs)
+	if err != nil {
+		return model.Whole, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return model.Whole, err
+	}
+	if info.Size() == 0 {
+		return model.Cut, nil
+	}
+
+	start, err := afterID3(f)
+	if err != nil {
+		return model.Whole, err
+	}
+	switch strings.ToLower(filepath.Ext(abs)) {
+	case ".flac":
+		return checkFLAC(f, start, info.Size())
+	case ".mp3":
+		return checkMP3(f, start, info.Size())
+	case ".ogg", ".opus":
+		return checkOgg(f, start)
+	case ".m4a":
+		return checkMP4(f, info.Size())
+	case ".wav":
+		return checkWAV(f, start, info.Size())
+	}
+	return model.Whole, nil
+}
+
+// afterID3 returns where the sound begins behind ID3v2 tags in front.
+func afterID3(f *os.File) (int64, error) {
+	var at int64
+	for {
+		head := make([]byte, 10)
+		if _, err := f.ReadAt(head, at); errors.Is(err, io.EOF) || err == nil && string(head[:3]) != "ID3" {
+			return at, nil
+		} else if err != nil {
+			return 0, err
+		}
+		// Four times seven bits; a footer repeats the head.
+		size := int64(head[6]&0x7f)<<21 | int64(head[7]&0x7f)<<14 | int64(head[8]&0x7f)<<7 | int64(head[9]&0x7f)
+		if head[5]&0x10 != 0 {
+			size += 10
+		}
+		at += 10 + size
+	}
+}
+
+// checkMP4 walks the boxes: length, name, content. The last must end where
+// the file does, and the index (moov) and the sound (mdat) must be there.
+func checkMP4(f *os.File, size int64) (model.Damage, error) {
+	// ID3v1 tags behind the last box are none.
+	tail := make([]byte, 3)
+	if n := size - id3v1Size; n > 0 {
+		if _, err := f.ReadAt(tail, n); err != nil {
+			return model.Whole, err
+		}
+		if string(tail) == "TAG" {
+			size = n
+		}
+	}
+
+	seen := map[string]bool{}
+	for at := int64(0); at < size; {
+		name, long, err := mp4Box(f, at, size)
+		if err != nil {
+			return cutOr(err)
+		}
+		if at == 0 && name != "ftyp" {
+			return model.Alien, nil
+		}
+		if long < 8 {
+			return model.Holed, nil
+		}
+		seen[name] = true
+		if at += long; at > size {
+			return model.Cut, nil
+		}
+	}
+	if !seen["moov"] || !seen["mdat"] {
+		return model.Cut, nil
+	}
+	return model.Whole, nil
+}
+
+// mp4Box reads the name and the length of the box at a place.
+func mp4Box(f *os.File, at, size int64) (string, int64, error) {
+	head := make([]byte, 16)
+	if _, err := f.ReadAt(head[:8], at); err != nil {
+		return "", 0, err
+	}
+	name, long := string(head[4:8]), int64(binary.BigEndian.Uint32(head))
+	switch long {
+	case 0: // up to the end
+		return name, size - at, nil
+	case 1: // too long for four bytes: eight more follow
+		_, err := f.ReadAt(head[8:], at+8)
+		return name, int64(binary.BigEndian.Uint64(head[8:])), err
+	}
+	return name, long, nil
+}
+
+// checkWAV compares the length in front with the file's. A program that
+// wrote into a pipe left 0 or the highest number there, as does RF64, whose
+// length does not fit.
+func checkWAV(f *os.File, start, size int64) (model.Damage, error) {
+	head := make([]byte, 12)
+	if _, err := f.ReadAt(head, start); errors.Is(err, io.EOF) {
+		return model.Cut, nil
+	} else if err != nil {
+		return model.Whole, err
+	}
+	if kind := string(head[:4]); kind != "RIFF" && kind != "RF64" || string(head[8:]) != "WAVE" {
+		return model.Alien, nil
+	}
+	const unknown = 0xffffff00
+	if long := int64(binary.LittleEndian.Uint32(head[4:])); long < unknown && start+8+long > size {
+		return model.Cut, nil
+	}
+	return model.Whole, nil
+}
+
+// oggHead is the size of a page's head without the list of its parts.
+const oggHead = 27
+
+// checkOgg walks the pages: each has a checksum over itself, a number, and
+// the first and the last of a stream a mark.
+func checkOgg(f *os.File, start int64) (model.Damage, error) {
+	const first, last = 2, 4
+	in := bufio.NewReaderSize(io.NewSectionReader(f, start, 1<<62), short)
+	space := make([]byte, oggHead+255+255*255)
+	next := map[uint32]uint32{} // the number due, by stream
+	open := 0                   // streams that have not ended
+	for {
+		page, err := oggPage(in, space)
+		if err == io.EOF && len(next) > 0 && open == 0 {
+			return model.Whole, nil
+		}
+		if err != nil {
+			return cutOr(err)
+		}
+		if page == nil {
+			return oggRest(in, len(next), open)
+		}
+
+		stream, number := binary.LittleEndian.Uint32(page[14:]), binary.LittleEndian.Uint32(page[18:])
+		due, known := next[stream]
+		if !oggSound(page) || known && number != due || !known && page[5]&first == 0 {
+			return model.Holed, nil
+		}
+		next[stream] = number + 1
+		if !known {
+			open++
+		}
+		if page[5]&last != 0 {
+			open--
+		}
+	}
+}
+
+// oggRest judges what is no page: behind the end of every stream it is no
+// sound, e.g. zeros, unless pages go on after it.
+func oggRest(in io.Reader, streams, open int) (model.Damage, error) {
+	if streams == 0 {
+		return model.Alien, nil
+	}
+	rest, err := io.ReadAll(in)
+	if err != nil {
+		return model.Whole, err
+	}
+	if open > 0 || bytes.Contains(rest, []byte("OggS")) {
+		return model.Holed, nil
+	}
+	return model.Whole, nil
+}
+
+// oggPage reads the next page into space; nil if there is none here.
+// io.EOF means the file ends where a page does.
+func oggPage(in io.Reader, space []byte) ([]byte, error) {
+	n, err := io.ReadFull(in, space[:oggHead])
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, err
+	}
+	if !strings.HasPrefix("OggS", string(space[:min(n, 4)])) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	list := space[oggHead : oggHead+int(space[26])]
+	if _, err := io.ReadFull(in, list); err != nil {
+		return nil, io.ErrUnexpectedEOF
+	}
+	start := oggHead + len(list)
+	end := start
+	for _, n := range list {
+		end += int(n)
+	}
+	if _, err := io.ReadFull(in, space[start:end]); err != nil {
+		return nil, io.ErrUnexpectedEOF
+	}
+	return space[:end], nil
+}
+
+// oggSound says whether a page has the checksum it names, which counts as
+// zeros itself.
+func oggSound(page []byte) bool {
+	sum := binary.LittleEndian.Uint32(page[22:])
+	clear(page[22:26])
+	return oggCRC(page) == sum
+}
+
+// cutOr is Cut where the file ended too early.
+func cutOr(err error) (model.Damage, error) {
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return model.Cut, nil
+	}
+	return model.Whole, err
+}
+
+var oggTable = func() (t [256]uint32) {
+	for i := range t {
+		c := uint32(i) << 24
+		for range 8 {
+			if c&(1<<31) != 0 {
+				c = c<<1 ^ 0x04c11db7
+			} else {
+				c <<= 1
+			}
+		}
+		t[i] = c
+	}
+	return t
+}()
+
+func oggCRC(data []byte) (c uint32) {
+	for _, b := range data {
+		c = c<<8 ^ oggTable[byte(c>>24)^b]
+	}
+	return c
+}

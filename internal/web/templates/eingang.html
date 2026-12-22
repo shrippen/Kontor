@@ -37,7 +37,10 @@
       {{if .Choices}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{range .Choices}}<option value="{{.ReleaseID}}">{{.Title}} – {{.Artist}}{{if .Year}} ({{.Year}}){{end}}{{if .Format}} · {{.Format}}{{end}}{{if not .Unscored}} · {{.Percent}} %{{end}}{{if .Missing}} · {{t $l "inbox.missing" (num $l .Missing)}}{{end}}</option>{{end}}</select></label>{{end}}
       {{if not .Bootleg}}<label><span class="sr-only">{{t $l "inbox.other"}}</span><input class="input" type="text" name="other" placeholder="{{t $l "inbox.other"}}" autocomplete="off"></label>{{end}}
       <button class="btn btn-sm">{{t $l "inbox.preview"}}</button></form>{{end}}</td>
-  </tr>{{if gt (len .Albums) 1}}
+  </tr>{{if .Damaged}}
+  <tr><td colspan="5"><details class="fold" open><summary>{{t $l "inbox.damaged" (num $l (len .Damaged))}}</summary>
+    <p class="callout callout-warn">{{t $l "inbox.damaged.hint"}}</p>
+    <ul>{{range .Damaged}}<li><code>{{.File}}</code>: {{t $l (print "inbox.damaged." .What)}}</li>{{end}}</ul></details></td></tr>{{end}}{{if gt (len .Albums) 1}}
   <tr><td colspan="5"><p class="callout callout-warn">{{t $l "inbox.mixed"}} {{range $i, $g := .Albums}}{{if $i}}, {{end}}{{t $l "inbox.mixed.group" $g.Name (num $l $g.Tracks)}}{{end}}</p>
     {{if .Divisible}}<form class="btn-row" method="post" action="/eingang/teilen"><input type="hidden" name="folder" value="{{.Folder}}">
       <button class="btn btn-sm">{{t $l "inbox.split"}}</button></form>{{end}}</td></tr>{{end}}{{if .There}}

@@ -271,5 +271,6 @@ func (s *Service) leftovers(ctx context.Context, f model.Found, done model.Chang
 
 	f.Changed, f.Files, f.Bytes = unit.Changed, unit.Files, unit.Bytes
 	f.Problem, f.Existing = leftProblem, ""
+	f.Damaged = nil // may name files that are gone; the next pass checks anew
 	return s.matches.Set(f)
 }

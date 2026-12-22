@@ -124,6 +124,11 @@ inbox.asked: "%s Aufträge angenommen, %s übersprungen."
 inbox.stale: Die Vorschau ist veraltet; neue Vorschau nötig.
 inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet
+inbox.damaged: "Beschädigte Dateien: %s"
+inbox.damaged.hint: "auto lagert diesen Ordner nicht ein. Lade die Dateien am besten neu; von Hand kannst du ihn trotzdem einlagern."
+inbox.damaged.cut: "das Ende fehlt (bei MP3 kann es auch nur der letzte Bruchteil einer Sekunde sein)"
+inbox.damaged.holed: "in der Mitte fehlt etwas oder ist verändert"
+inbox.damaged.alien: "ist nicht das Format, das der Name nennt"
 inbox.mixed: "Mehrere Alben in einem Ordner, auto lagert ihn nicht ein:"
 inbox.mixed.group: "%s (%s Titel)"
 inbox.there: "Schon in der Bibliothek: %s"

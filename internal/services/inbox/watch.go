@@ -65,6 +65,9 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 			if err := s.keepAlbums(stored[folder]); err != nil {
 				return nil, err
 			}
+			if err := s.keepDamaged(ctx, stored[folder]); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		if err := s.store(ctx, unit, now); err != nil {
@@ -98,6 +101,30 @@ func (s *Service) keepAlbums(f model.Found) error {
 		return s.matches.SetFiles(f.Folder, albums)
 	}
 	return s.matches.SetAlbums(f.Folder, albums)
+}
+
+// keepDamaged checks the files of a stored search that was made before
+// they were checked, or whose check failed (E-13).
+func (s *Service) keepDamaged(ctx context.Context, f model.Found) error {
+	if f.Damaged != nil {
+		return nil
+	}
+	damaged := s.damaged(ctx, f.Folder)
+	if damaged == nil {
+		return ctx.Err()
+	}
+	return s.matches.SetDamaged(f.Folder, damaged)
+}
+
+// damaged lists the files of an inbox folder that are not whole; nil if
+// they could not be read.
+func (s *Service) damaged(ctx context.Context, folder string) []model.Damaged {
+	out, err := scan.Damaged(ctx, s.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	if err != nil {
+		slog.Warn("check the files of an inbox folder", "folder", folder, "err", err)
+		return nil
+	}
+	return out
 }
 
 // holding scans the inbox and returns what each folder holds now.
@@ -187,7 +214,7 @@ func same(last, now model.Found) bool {
 func (s *Service) store(ctx context.Context, found model.Found, now time.Time) error {
 	found.Searched = now
 	if isBootleg(found.Folder) {
-		return s.matches.Set(found) // listed, never searched
+		return s.keepFound(ctx, found) // listed, never searched
 	}
 	candidates, seen, err := s.look(ctx, found.Folder, askKept)
 	switch {
@@ -201,6 +228,16 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 		return nil
 	}
 	found.Candidates, found.Sound, found.Albums = candidates, seen.sound, seen.albums
+	return s.keepFound(ctx, found)
+}
+
+// keepFound checks the files of a searched folder and stores its row. The check
+// comes last: a search that failed would have read them for nothing.
+func (s *Service) keepFound(ctx context.Context, found model.Found) error {
+	found.Damaged = s.damaged(ctx, found.Folder)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	return s.matches.Set(found)
 }
 

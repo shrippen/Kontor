@@ -36,6 +36,8 @@ func TestLeftovers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		row := found[mix]
+		row.Damaged = []model.Damaged{{File: "01.flac", What: model.Cut}}
 		for _, gone := range []string{"01.flac", "01.lrc"} {
 			if err := os.Remove(filepath.Join(w.folders[model.RootInbox], mix, gone)); err != nil {
 				t.Fatal(err)
@@ -45,7 +47,7 @@ func TestLeftovers(t *testing.T) {
 			w.audio(t, c.late, model.Tags{"ALBUM": {"Sky"}, "TITLE": {"Late"}})
 		}
 
-		if err := w.leftovers(context.Background(), found[mix], c.done); err != nil {
+		if err := w.leftovers(context.Background(), row, c.done); err != nil {
 			t.Fatal(err)
 		}
 		now, err := w.matches.All()
@@ -54,6 +56,8 @@ func TestLeftovers(t *testing.T) {
 		}
 		if f, there := now[mix]; there != c.marked || (there && f.Problem != leftProblem) {
 			t.Errorf("%s: row %v, problem %q", name, there, f.Problem)
+		} else if f.Damaged != nil {
+			t.Errorf("%s: a file that is gone is named damaged: %v", name, f.Damaged)
 		}
 	}
 }
