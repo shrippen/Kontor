@@ -2,8 +2,11 @@ package scan_test
 
 import (
 	"bytes"
+	"encoding/base64"
 	"image"
 	"image/color"
+	"image/gif"
+	"image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -74,4 +77,39 @@ func allocated() uint64 {
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 	return m.TotalAlloc
+}
+
+// The extension follows the content; what is broken, of another format or
+// bigger than 20 MB gets none.
+func TestPictureExt(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	var asPNG, asJPEG, asGIF bytes.Buffer
+	for _, err := range []error{png.Encode(&asPNG, img), jpeg.Encode(&asJPEG, img, nil), gif.Encode(&asGIF, img, nil)} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	webp, err := base64.StdEncoding.DecodeString("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
+	if err != nil {
+		t.Fatal(err)
+	}
+	big := append(bytes.Clone(asPNG.Bytes()), make([]byte, 20<<20)...)
+
+	for name, c := range map[string]struct {
+		data []byte
+		want string
+	}{
+		"png":       {asPNG.Bytes(), ".png"},
+		"jpeg":      {asJPEG.Bytes(), ".jpg"},
+		"webp":      {webp, ".webp"},
+		"gif":       {asGIF.Bytes(), ""},
+		"cut short": {asJPEG.Bytes()[:asJPEG.Len()/2], ""},
+		"text":      {[]byte("picture"), ""},
+		"empty":     {nil, ""},
+		"too big":   {big, ""},
+	} {
+		if got := scan.PictureExt(c.data); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
 }

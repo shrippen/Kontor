@@ -83,7 +83,8 @@ func TestAlbumThereAndBack(t *testing.T) {
 }
 
 // sideAlbum is an album with lyrics, cue sheet, log, cover and files that
-// stay behind; the name of each file is its content.
+// stay behind; the name of each file is its content, but the cover is a
+// picture.
 func sideAlbum(t *testing.T, folders files.Folders) string {
 	t.Helper()
 	testkit.Album(t, folders, "new album", ".mp3", 2)
@@ -92,7 +93,11 @@ func sideAlbum(t *testing.T, folders files.Folders) string {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"track 1.lrc", "album.cue", "rip.log", "Folder.JPG", "notes.txt", "scan.png"} {
-		if err := os.WriteFile(filepath.Join(inbox, name), []byte(name), 0o644); err != nil {
+		content := []byte(name)
+		if name == "Folder.JPG" {
+			content = testkit.Cover(t)
+		}
+		if err := os.WriteFile(filepath.Join(inbox, name), content, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -143,9 +148,13 @@ func TestImportSideFiles(t *testing.T) {
 // came along, byte for byte, what did not, and the inbox untouched.
 func sideCopies(t *testing.T, album, inbox string) {
 	t.Helper()
-	for name, want := range map[string]string{"01.01 - old title 1.lrc": "track 1.lrc", "album.cue": "album.cue", "rip.log": "rip.log", "cover.jpg": "Folder.JPG"} {
+	for name, from := range map[string]string{"01.01 - old title 1.lrc": "track 1.lrc", "album.cue": "album.cue", "rip.log": "rip.log", "cover.jpg": "Folder.JPG"} {
+		want, err := os.ReadFile(filepath.Join(inbox, from))
+		if err != nil {
+			t.Fatal(err)
+		}
 		got, err := os.ReadFile(filepath.Join(album, name))
-		if err != nil || string(got) != want {
+		if err != nil || !bytes.Equal(got, want) {
 			t.Errorf("%s: %q, %v", name, got, err)
 		}
 	}

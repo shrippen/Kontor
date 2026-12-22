@@ -53,16 +53,23 @@ func addStep(tx *sql.Tx, id int64, seq int, step model.Step) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(`INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after, content, images)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, seq, step.Kind, step.From.Root, step.From.Rel, step.To.Root, step.To.Rel, step.FromSum, string(before), string(after), step.Content, step.Images)
+	_, err = tx.Exec(`INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after, images)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, seq, step.Kind, step.From.Root, step.From.Rel, step.To.Root, step.To.Rel, step.FromSum, string(before), string(after), step.Images)
+	if err != nil || step.Content == "" {
+		return err
+	}
+
+	// As bytes: a picture is no text.
+	_, err = tx.Exec("INSERT INTO contents (change_id, seq, data) VALUES (?, ?, ?)", id, seq, []byte(step.Content))
 	return err
 }
 
 // ErrNoChange means there is no change of this number.
 var ErrNoChange = errors.New("no such change")
 
-// Get returns one change with its steps.
+// Get returns one change with its steps, to be shown: they lack their
+// Content. A change to be carried out comes from Full.
 func (r *Changes) Get(id int64) (model.Change, error) {
 	change, err := scanChange(r.db.QueryRow("SELECT "+changeCols+" FROM changes WHERE id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -73,6 +80,29 @@ func (r *Changes) Get(id int64) (model.Change, error) {
 	}
 	change.Steps, err = r.steps(id)
 	return change, err
+}
+
+// Full is Get with what the write steps put into their files.
+func (r *Changes) Full(id int64) (model.Change, error) {
+	change, err := r.Get(id)
+	if err != nil {
+		return change, err
+	}
+	rows, err := r.db.Query("SELECT seq, data FROM contents WHERE change_id = ?", id)
+	if err != nil {
+		return change, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var seq int
+		var data []byte
+		if err := rows.Scan(&seq, &data); err != nil {
+			return change, err
+		}
+		change.Steps[seq].Content = string(data) // seq counts the steps from 0
+	}
+	return change, rows.Err()
 }
 
 // List returns the newest changes first, without their steps.
@@ -214,7 +244,7 @@ func end(tx *sql.Tx, change model.Change) error {
 }
 
 func (r *Changes) steps(id int64) ([]model.Step, error) {
-	rows, err := r.db.Query(`SELECT kind, from_root, from_rel, to_root, to_rel, from_sum, to_sum, before, after, content, images
+	rows, err := r.db.Query(`SELECT kind, from_root, from_rel, to_root, to_rel, from_sum, to_sum, before, after, images
 		FROM steps WHERE change_id = ? ORDER BY seq`, id)
 	if err != nil {
 		return nil, err
@@ -226,7 +256,7 @@ func (r *Changes) steps(id int64) ([]model.Step, error) {
 		var step model.Step
 		var before, after string
 		if err := rows.Scan(&step.Kind, &step.From.Root, &step.From.Rel, &step.To.Root, &step.To.Rel,
-			&step.FromSum, &step.ToSum, &before, &after, &step.Content, &step.Images); err != nil {
+			&step.FromSum, &step.ToSum, &before, &after, &step.Images); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(before), &step.Before); err != nil {

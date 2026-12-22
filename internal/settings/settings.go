@@ -52,7 +52,8 @@ type Settings struct {
 	// Lyrics asks LRCLIB for the lyrics of each track on import.
 	Lyrics bool `yaml:"lyrics"`
 	// Tidy empties the comment of each imported track and removes its
-	// embedded pictures when the album brings a cover file (E-18).
+	// embedded pictures when the album keeps its cover as a file, its own
+	// or one taken out of the tracks (E-18).
 	Tidy bool `yaml:"tidy"`
 	// AnswersFor and MissesFor say how long an answer of MusicBrainz or
 	// LRCLIB is kept, the second one "nothing there"; 0 keeps none.

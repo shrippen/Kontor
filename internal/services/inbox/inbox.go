@@ -129,18 +129,17 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 		return Preview{}, err
 	}
 
-	come, left := withSides(wishes, found.Others, folder)
-	sides, err := s.sidesOf(folder, come)
+	come, sides, left, err := s.along(wishes, found.Others, folder)
 	if err != nil {
 		return Preview{}, err
 	}
 
-	written, err := s.lyricsFor(ctx, wishes, come, fresh)
+	written, images, err := s.newFiles(ctx, wishes, come, tidy, fresh)
 	if err != nil {
 		return Preview{}, err
 	}
 
-	planned, err := plan.Import(filepath.Base(folder), wishes, sides, written, imagesFor(tidy, come))
+	planned, err := plan.Import(filepath.Base(folder), wishes, sides, written, images)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -150,6 +149,17 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 		}
 	}
 	return s.keep(planned, origin, wishes, left)
+}
+
+// newFiles is the files an import writes itself (the cover taken out of
+// the tracks, lyrics), and what its copies do with embedded pictures.
+func (s *Service) newFiles(ctx context.Context, wishes []plan.Wish, come []sideFile, tidy bool, fresh freshness) ([]plan.Written, model.ImageAction, error) {
+	cover, images, err := s.coverOf(wishes, come, tidy)
+	if err != nil {
+		return nil, images, err
+	}
+	lyrics, err := s.lyricsFor(ctx, wishes, come, fresh)
+	return append(cover, lyrics...), images, err
 }
 
 // wishesOf is what each track should become, with its path in the library
@@ -209,16 +219,6 @@ func (s *Service) wanted(now, proposal model.Tags, folder, releaseID string, tid
 	return want
 }
 
-// imagesFor says whether an import drops the pictures embedded in its
-// copies: only when a cover file comes along, else the album would lose
-// its cover (E-18).
-func imagesFor(tidy bool, come []sideFile) model.ImageAction {
-	if tidy && hasCover(come) {
-		return model.ImagesDrop
-	}
-	return model.ImagesKeep
-}
-
 // checkCount refuses a folder with more tracks than the release (a file
 // without a place) and, for the automatic import, one with fewer: it takes
 // whole albums only, and the folder may have lost a file since the search
@@ -231,6 +231,31 @@ func checkCount(files, tracks int, origin model.ChangeOrigin) error {
 		return fmt.Errorf("%w: %d of %d", errLacking, tracks-files, tracks)
 	}
 	return nil
+}
+
+// along is what comes along with the tracks of an inbox folder, and what
+// stays. A file named like a cover that is no readable picture stays: it
+// is no cover, so nothing is dropped or left out for it (E-18).
+func (s *Service) along(wishes []plan.Wish, others []model.File, folder string) (come []sideFile, sides []plan.Side, left []model.File, err error) {
+	var usable, broken []model.File
+	for _, file := range others {
+		ok := true
+		if coverRank(filepath.ToSlash(file.Name)) >= 0 {
+			ok, err = scan.Readable(s.folders, model.Place{Root: model.RootInbox, Rel: filepath.Join(folder, file.Name)})
+		}
+		switch {
+		case err != nil:
+			return nil, nil, nil, err
+		case ok:
+			usable = append(usable, file)
+		default:
+			broken = append(broken, file)
+		}
+	}
+
+	come, left = withSides(wishes, usable, folder)
+	sides, err = s.sidesOf(folder, come)
+	return come, sides, append(left, broken...), err
 }
 
 // sidesOf reads the files of an inbox folder that come along.
