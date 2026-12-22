@@ -50,6 +50,8 @@ var uploadWhy = []struct {
 // (E-15) and shows the page with what became of it. The fields lane and
 // name come before the files, as in the page's form.
 func (s *server) upload(w http.ResponseWriter, r *http.Request) {
+	// Not read, so a browser without the page's script may show a broken
+	// connection instead of the text; the script checks before it sends.
 	if r.ContentLength > uploadLimit {
 		toInbox(w, r, uploadBig)
 		return
@@ -81,6 +83,9 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 		if why = whyNot(failed); why == "" {
 			slog.Error("upload", "folder", folder, "err", failed)
 			why = "broken"
+		} else {
+			// The page does not name the file, the log does.
+			slog.Info("upload refused", "folder", folder, "why", failed)
 		}
 		// The browser reads no answer before it has sent everything.
 		_, _ = io.Copy(io.Discard, r.Body)
