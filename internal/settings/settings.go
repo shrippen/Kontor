@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +31,12 @@ const (
 	lowestSure  = 80
 )
 
+// The errors name no address: it may hold a password.
+var (
+	errAddress = errors.New("navidrome: need an address such as http://navidrome:4533, without query")
+	errLogin   = errors.New("navidrome: the address must not hold a user or password; they come from KONTOR_NAVIDROME_USER and KONTOR_NAVIDROME_PASSWORD")
+)
+
 // Settings is the content of kontor.yaml.
 type Settings struct {
 	Inbox   string `yaml:"inbox"`
@@ -48,9 +55,13 @@ type Settings struct {
 	Lyrics bool `yaml:"lyrics"`
 	// Tidy empties the comment of each imported track and removes its
 	// embedded pictures when the album brings a cover file (E-18).
-	Tidy  bool  `yaml:"tidy"`
-	Paths Paths `yaml:"paths"`
-	Tags  Tags  `yaml:"tags"`
+	Tidy bool `yaml:"tidy"`
+	// Navidrome is the address of the server told about changes; empty: none.
+	Navidrome string `yaml:"navidrome"`
+	// NavidromeLibrary is Navidrome's number of the music library.
+	NavidromeLibrary int   `yaml:"navidrome_library"`
+	Paths            Paths `yaml:"paths"`
+	Tags             Tags  `yaml:"tags"`
 }
 
 // Paths are the rules for folder and file names (package paths).
@@ -81,7 +92,7 @@ type Tags struct {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, Lyrics: true, Tidy: true}
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, Lyrics: true, Tidy: true, NavidromeLibrary: 1}
 	path := filepath.Join(configDir, FileName)
 
 	file, err := os.Open(path)
@@ -119,6 +130,12 @@ func (s Settings) check() error {
 	if s.Sure < lowestSure || s.Sure > 100 {
 		return fmt.Errorf("sure: from %d to 100, got %d", lowestSure, s.Sure)
 	}
+	if s.NavidromeLibrary < 1 {
+		return fmt.Errorf("navidrome_library: more than 0, got %d", s.NavidromeLibrary)
+	}
+	if err := checkAddress(s.Navidrome); err != nil {
+		return err
+	}
 	folders := s.Folders()
 	for root, path := range folders {
 		if !filepath.IsAbs(path) {
@@ -131,6 +148,21 @@ func (s Settings) check() error {
 				return fmt.Errorf("%s lies in %s", b, a)
 			}
 		}
+	}
+	return nil
+}
+
+// checkAddress takes an empty address or one of http or https.
+func checkAddress(address string) error {
+	if address == "" {
+		return nil
+	}
+	if strings.Contains(address, "@") {
+		return errLogin
+	}
+	found, err := url.Parse(address)
+	if err != nil || (found.Scheme != "http" && found.Scheme != "https") || found.Host == "" || strings.ContainsAny(address, "?#") {
+		return errAddress
 	}
 	return nil
 }

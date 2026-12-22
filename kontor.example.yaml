@@ -28,6 +28,13 @@ lyrics: true
 # listed under tags: keep or ignore below stays as those rules say.
 tidy: true
 
+# Navidrome's address, e.g. http://navidrome:4533. After a change Kontor has
+# it read the changed folders; empty: off. The login of an admin comes from
+# KONTOR_NAVIDROME_USER and KONTOR_NAVIDROME_PASSWORD, never from this file.
+navidrome: ""
+# Navidrome's number of the library that holds this music.
+navidrome_library: 1
+
 # Folder and file names, written as in beets. The first rule that fits
 # counts; the last has no "when". "when" names fields and a text each must
 # contain, upper and lower case alike.
