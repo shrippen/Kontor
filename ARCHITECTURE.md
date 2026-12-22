@@ -100,8 +100,9 @@ edit, cover, lyrics, moving folders, undo):
   a check that needs a MusicBrainz ID says so and is skipped without one.
 - wrtag is used only by `wrkit`, `files` and `drivers`. Its finished import
   (`ProcessDir`), its file operations, its path format and its addons are never used.
-- A table is either catalogue (rebuilt from the files at any time) or record (the only
-  copy: history, waiting place, rules, watch list, runs). Each migration says which.
+- A table is either catalogue (rebuilt at any time, from the files or by asking the
+  services again) or record (the only copy: history, waiting place, rules, watch list,
+  runs). Each migration says which.
 - A name two blocks need (kind of run, setting, tag field, state) is a constant in
   `model` or `settings`, defined once. A name one block needs stays in that block.
 - Secrets are stored encrypted through `crypto` only; never in `kontor.yaml` or a log.

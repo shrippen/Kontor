@@ -26,7 +26,7 @@
 
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
-| E-01 | `auto`: importiert selbst bei sicherem Treffer, sonst wartet das Album auf eine Wahl (gebaut: nach jeder Suche, einmal je Ordner, nicht bei „nur lesen“; ein fehlgeschlagener oder zurückgenommener Import wartet auf dich; der Ordner bleibt als „eingelagert“ im Eingang, O-7; eine Vorschau von dir hält `auto` für diesen Ordner an, bis du einlagerst oder der Ordner neu geplant wird; die Frist bis zum Papierkorb fehlt) | M | 2 |
+| E-01 | `auto`: importiert selbst bei sicherem Treffer, sonst wartet das Album auf eine Wahl (gebaut: nach jeder Suche, einmal je Ordner, nicht bei „nur lesen“; ein fehlgeschlagener oder zurückgenommener Import wartet auf dich; der Ordner bleibt als „eingelagert“ im Eingang, O-7; eine Vorschau von dir hält `auto` für diesen Ordner an, bis du einlagerst oder der Ordner neu geplant wird; das Verschieben beim Import (O-7) fehlt) | M | 2 |
 | E-02 | `preview`: zeigt Treffer und Plan, ändert nichts (gebaut: die Seite „Eingang“ zeigt die Treffer, ändert beim Ansehen nichts; „Vorschau“ rechnet im Hintergrund den gewählten Treffer aus, oder eine eingetragene ID oder Adresse; darunter steht die Liste der Änderungen, und „Einlagern“ führt genau diese aus) | M | 2 |
 | E-03 | `bootleg`: einlagern mit vorhandenen Tags, ohne Suche, gekennzeichnet (Eigentümer 21.12.2026: Kennzeichen `RELEASESTATUS=bootleg`, eingelagert erst nach deiner Bestätigung; gebaut: die Seite „Eingang“ listet sie, „Vorschau“ und danach „Einlagern“ dort bestätigen und lagern im Hintergrund ein, `kontor preview` und `apply` gehen weiter) | M | 2 |
 | E-04 | `prepare`: Warteplatz, siehe unten | M | 3 |
@@ -117,7 +117,7 @@
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
 | A-01 | Vor jeder Änderung an Dateien eine Vorschau, außer in `auto` bei sicherem Treffer (gebaut: auf der Seite „Eingang“ lagert „Einlagern“ nur die Änderung ein, die die Vorschau gezeigt hat und die noch die neueste des Ordners ist; Kommandozeile: `preview`, dann `apply`) | M | 2 |
-| A-02 | Verlauf aller Änderungen mit Rückgängig, außer eine spätere Änderung betrifft dasselbe; Papierkorb mit einstellbarer Frist (begonnen, #67: Seite „Verlauf“ mit „Rückgängig“ und „Zustand davor herstellen“; die Frist des Papierkorbs fehlt) | M | 2 |
+| A-02 | Verlauf aller Änderungen mit Rückgängig, außer eine spätere Änderung betrifft dasselbe; Papierkorb ohne Frist: geleert wird er nur von Hand (Eigentümer 22.12.2026) (gebaut, #67: Seite „Verlauf“ mit „Rückgängig“ und „Zustand davor herstellen“) | M | 2 |
 | A-03 | Nach einem Abbruch (Strom, Neustart) kein halb geändertes Album | M | 2 |
 | A-04 | `kontor.db` täglich sichern; Verzeichnis aus den Dateien neu aufbaubar (Sicherung gebaut: `backups/` neben `kontor.db`, 7 Tage) | M | 1 |
 | A-05 | Seiten unter 300 ms bei voller Größe, gemessen in der CI (gebaut: `TestSpeed`, 7.000 Alben, ein eigener Schritt ohne Race-Detector) | M | 1 |
@@ -199,7 +199,7 @@ Bis du anders entscheidest, gilt die Annahme.
 |---|---|---|---|
 | O-2 | Wo landen Alben aus `bootleg`? | In der normalen Ordnerstruktur, gekennzeichnet | Phase 2 |
 | O-6 | Bricht eine Änderung mitten im Album ab: zu Ende führen oder zurücknehmen? | Zu Ende führen; geht das nicht, zurücknehmen; geht auch das nicht, Album sperren und melden | Phase 2 |
-| O-7 | Was geschieht nach dem Import mit dem Ordner im Eingang? | Bleibt als „eingelagert“ markiert, wandert nach einer Frist in den Papierkorb | Phase 2 |
+| O-7 | Was geschieht nach dem Import mit dem Ordner im Eingang? | Eigentümer 22.12.2026: „Dateien werden entweder beim Importieren verschoben oder manuell gelöscht. Kontor löscht nicht automatisch.“ Noch nicht gebaut: Der Import kopiert, der Ordner bleibt als „eingelagert“ | Phase 2 |
 | O-8 | Tags, die MusicBrainz nicht liefert: behalten oder entfernen? | Behalten; geleert werden die Liste `remove` und ein alter Zusatz, Disc-Untertitel oder Sampler-Vermerk, weil deren Fehlen etwas aussagt | Phase 2 |
 | O-9 | Angaben, die nur Kontor kennt (bootleg, instrumental, Quelle), auch in die Dateien schreiben? | Ja, wenn das Album ohnehin geschrieben wird | Phase 2 |
 | O-10 | Ein neues Album macht einen vorhandenen Ordnernamen mehrdeutig: umbenennen oder melden? | Nur melden | Phase 2 |
