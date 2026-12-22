@@ -46,8 +46,7 @@
     <details class="fold"{{if not (folded .Plan)}} open{{end}}><summary>{{t $l "inbox.plan" (num $l (len .Plan))}}</summary>
     {{if .Replaces}}<p class="callout callout-warn">{{t $l "inbox.replaces" .Replaces}}</p>{{end}}
     {{if .Joins}}<p class="callout">{{t $l "inbox.joins" .Joins}}</p>{{end}}
-    {{template "steps" (list $l .Plan)}}</details>
-    {{if .Warning}}<p class="callout callout-warn">{{.Warning}}</p>{{end}}{{end}}
+    {{template "steps" (list $l .Plan)}}</details>{{end}}
     {{if .Computing}}<p class="callout">{{t $l "inbox.computing"}}</p>
     {{else if .Stale}}<p class="callout callout-warn">{{t $l "inbox.stale"}}</p>
     {{else if .Plan}}<form class="btn-row" method="post" action="/eingang/einlagern"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="change" value="{{.PlanID}}">

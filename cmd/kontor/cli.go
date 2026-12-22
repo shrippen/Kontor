@@ -146,15 +146,15 @@ func open() (*app, error) {
 	}, nil
 }
 
-// useFFmpeg has the inbox measure loudness and find damage, if the setting
-// asks for it and ffmpeg is there.
+// useFFmpeg has the inbox measure loudness, if the setting asks for it
+// and ffmpeg is there.
 func useFFmpeg(in *inbox.Service, set settings.Settings) {
 	if !set.Loudness {
 		return
 	}
 	meter, err := ffmpeg.New(ffmpeg.Program)
 	if err != nil {
-		slog.Warn("importing without loudness tags and without check for damage", "err", err)
+		slog.Warn("importing without loudness tags", "err", err)
 		return
 	}
 	in.UseMeter(meter)

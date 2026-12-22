@@ -395,10 +395,10 @@ type Hint struct {
 	Rule  string // the special rule's condition, for HintRule
 }
 
-// Loudness is what decoding an audio file once told (E-13, E-17).
+// Loudness is what decoding an audio file once told (E-17).
 type Loudness struct {
-	LUFS   float64 // integrated loudness
-	Peak   float64 // true peak, 1 is full scale
-	Blocks int     // blocks above the gate, its weight in the album; 0: silence
-	Damage string  // the first error of the decoder, "" if none
+	LUFS    float64 // integrated loudness
+	Peak    float64 // true peak, 1 is full scale
+	Blocks  int     // blocks above the gate, its weight in the album; 0: silence
+	Unknown bool    // the file does not decode
 }
