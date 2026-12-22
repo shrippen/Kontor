@@ -348,3 +348,6 @@ func touched(info fs.FileInfo) time.Time {
 	}
 	return time.Unix(stat.Ctim.Sec, stat.Ctim.Nsec)
 }
+
+// Music says whether a name is that of an audio file Kontor reads.
+func Music(name string) bool { return isAudio(name) }

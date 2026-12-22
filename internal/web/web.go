@@ -72,6 +72,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, sig
 	mux.HandleFunc("POST /eingang/verschieben-alle", s.moveAll)
 	mux.HandleFunc("POST /eingang/loeschen-alle", s.trashAll)
 	mux.HandleFunc("POST /eingang/teilen", s.split)
+	mux.HandleFunc("POST /eingang/hochladen", s.upload)
 	mux.HandleFunc("GET "+historyPath, s.historyPage)
 	mux.HandleFunc("GET "+historyPath+"/{id}", s.changePage)
 	mux.HandleFunc("POST "+historyPath+"/{id}/zuruecknehmen", s.undo)

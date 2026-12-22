@@ -74,6 +74,7 @@ type Writer interface {
 	Sum(model.Place) (string, error)
 	Do(model.Step) error
 	Clean(model.Step) error
+	Receive() (*apply.Incoming, error)
 }
 
 // Service previews, applies and takes back changes.

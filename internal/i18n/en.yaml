@@ -250,3 +250,23 @@ history.why.failed: Failed, nothing changed.
 history.why.undo: An undo cannot be taken back.
 history.why.later: Take the later change %s back first.
 history.why.open: Change %s must come to an end first.
+inbox.upload: Upload
+inbox.upload.hint: "Choose a folder, also one with CD folders in it, or single files. It shows in the inbox only once everything has come, and in the list after the waiting time (quiet_for). If it breaks off, nothing stays behind. Hidden files are left out; if there is music among them that Kontor would not find, the upload is refused. At most 50 GiB at once."
+inbox.upload.lane: Lane
+inbox.upload.name: "Folder name (empty: that of the chosen folder)"
+inbox.upload.folder: Folder
+inbox.upload.files: Or files
+inbox.upload.send: Upload
+inbox.upload.landing: "Sent, being put in place …"
+inbox.upload.done: "Uploaded. The folder shows in the list once it was searched; in bootleg within 10 minutes."
+inbox.upload.lost: "Kontor no longer answers. The folder is in the inbox either whole or not at all; reload the page after the waiting time."
+inbox.upload.broken: "The upload broke off; nothing of it is in the inbox. The log says why, if Kontor knows."
+inbox.upload.readonly: "Not uploaded: Kontor does not write now (read-only)."
+inbox.upload.nolane: "Not uploaded: there is no such lane."
+inbox.upload.noname: "Not uploaded: single files need a folder name."
+inbox.upload.badname: "Not uploaded: a name cannot be used in the inbox (too long, starts with a dot, or holds special characters such as a slash). The log says which."
+inbox.upload.nomusic: "Not uploaded: there is no music file among them."
+inbox.upload.taken: "Not uploaded: this lane has a folder of that name already."
+inbox.upload.used: "Not uploaded: another album lay here under this name, and Kontor still ties it to that. Enter another folder name."
+inbox.upload.full: "Not uploaded: the inbox has not enough space left."
+inbox.upload.toobig: "Not uploaded: more than 50 GiB at once is not possible."

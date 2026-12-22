@@ -250,3 +250,23 @@ history.why.failed: Fehlgeschlagen, nichts geändert.
 history.why.undo: Ein Rückgängig lässt sich nicht zurücknehmen.
 history.why.later: Erst die spätere Änderung %s zurücknehmen.
 history.why.open: Erst muss Änderung %s zu Ende gehen.
+inbox.upload: Hochladen
+inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, oder einzelne Dateien. Er erscheint im Eingang erst, wenn alles übertragen ist, und in der Liste nach der Wartezeit (quiet_for). Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit; ist Musik darunter, die Kontor dort nicht fände, wird abgelehnt. Höchstens 50 GiB auf einmal."
+inbox.upload.lane: Fach
+inbox.upload.name: "Ordnername (leer: wie der gewählte Ordner)"
+inbox.upload.folder: Ordner
+inbox.upload.files: Oder Dateien
+inbox.upload.send: Hochladen
+inbox.upload.landing: "Übertragen, wird abgelegt …"
+inbox.upload.done: "Hochgeladen. Der Ordner erscheint in der Liste, sobald er gesucht ist; in bootleg innerhalb von 10 Minuten."
+inbox.upload.lost: "Kontor antwortet nicht mehr. Der Ordner liegt entweder ganz im Eingang oder gar nicht; lade die Seite nach der Wartezeit neu."
+inbox.upload.broken: "Das Hochladen ist abgebrochen; im Eingang ist nichts davon. Der Grund steht im Log, wenn Kontor ihn kennt."
+inbox.upload.readonly: "Nicht hochgeladen: Kontor schreibt gerade nicht („nur lesen“)."
+inbox.upload.nolane: "Nicht hochgeladen: Dieses Fach gibt es nicht."
+inbox.upload.noname: "Nicht hochgeladen: Einzelne Dateien brauchen einen Ordnernamen."
+inbox.upload.badname: "Nicht hochgeladen: Ein Name ist im Eingang nicht möglich (zu lang, beginnt mit einem Punkt oder enthält Sonderzeichen wie einen Schrägstrich). Welcher, steht im Log."
+inbox.upload.nomusic: "Nicht hochgeladen: Es ist keine Musikdatei dabei."
+inbox.upload.taken: "Nicht hochgeladen: In diesem Fach gibt es schon einen Ordner mit diesem Namen."
+inbox.upload.used: "Nicht hochgeladen: Unter diesem Namen lag hier schon ein anderes Album, das Kontor noch damit verbindet. Trag einen anderen Ordnernamen ein."
+inbox.upload.full: "Nicht hochgeladen: Der Speicherplatz im Eingang reicht nicht."
+inbox.upload.toobig: "Nicht hochgeladen: Mehr als 50 GiB auf einmal gehen nicht."
