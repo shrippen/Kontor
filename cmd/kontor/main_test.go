@@ -365,10 +365,7 @@ func TestServeScans(t *testing.T) {
 		defer close(stopped)
 		a.rescan(ctx)
 	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for a.library.Progress().Ended.IsZero() && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitFor(t, "the scan at the start", func() bool { return !a.library.Progress().Ended.IsZero() })
 	cancel()
 	<-stopped
 
