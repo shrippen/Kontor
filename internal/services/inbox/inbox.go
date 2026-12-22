@@ -71,8 +71,9 @@ type Service struct {
 type Rules struct {
 	Paths *paths.Rules
 	Tags  plan.TagRules
-	Sure  int  // match in percent from which an album is sure (E-05)
-	Tidy  bool // clean the copies on import (E-18)
+	Sure  int             // match in percent from which an album is sure (E-05)
+	Again []time.Duration // the waits between the searches of prepare; the last one repeats (W-01)
+	Tidy  bool            // clean the copies on import (E-18)
 	// Quiet is how long nothing may have been written to a folder before
 	// it is searched (E-06): a copy still running would give a wrong match.
 	Quiet time.Duration
@@ -345,6 +346,9 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 		artist = wrkit.Get(tags, model.TagArtist)
 	}
 	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
+	if strings.TrimSpace(query.Artist) == "" || strings.TrimSpace(query.Album) == "" {
+		return nil, info, &folderError{errNoNames}
+	}
 	candidates, err := s.releases(ctx, query, fresh)
 	if err != nil {
 		return nil, info, err

@@ -17,12 +17,13 @@ type inboxView struct {
 	Asked   bool
 	Taken   int
 	Skipped int
-	Pick    bool   // folders can be picked: Watch writes
-	Upload  string // what became of the upload before; "" none
-	Limit   int64  // the most bytes one upload may hold
+	Hits    []string // the folders of prepare with a sure release (W-03)
+	Pick    bool     // folders can be picked: Watch writes
+	Upload  string   // what became of the upload before; "" none
+	Limit   int64    // the most bytes one upload may hold
 }
 
-// inboxPage lists the folders in auto, preview and bootleg with the releases the
+// inboxPage lists the folders in auto, preview, prepare and bootleg with the releases the
 // background search found (E-06, E-07). It reads only what is stored.
 func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	results, err := s.inbox.Results()
@@ -31,6 +32,11 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := inboxView{Results: results}
+	for _, r := range results {
+		if r.Hit() {
+			view.Hits = append(view.Hits, r.Folder)
+		}
+	}
 	view.Pick = s.inbox.Writes()
 	view.Upload = uploadSaid(r)
 	view.Limit = uploadLimit
@@ -106,6 +112,11 @@ const manyLimit = 1 << 20
 // releases (E-11) and shows the page with how many were taken.
 func (s *server) previewAll(w http.ResponseWriter, r *http.Request) {
 	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.inbox.AskPreviews(foldersOf(plans)) })
+}
+
+// searchAll queues a new search of the chosen folders (W-01).
+func (s *server) searchAll(w http.ResponseWriter, r *http.Request) {
+	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.inbox.AskSearches(foldersOf(plans)) })
 }
 
 // confirmed is the value of "confirm" in the form of a move or of the

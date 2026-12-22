@@ -3,6 +3,7 @@ package inbox
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"kontor/internal/match"
 	"kontor/internal/model"
@@ -26,8 +27,18 @@ type Result struct {
 	Computing bool              // a preview of it waits or runs
 	Divisible bool              // the owner may ask to split it now (AskSplit)
 	Stale     bool              // the folder changed after the preview: a new one is needed
+	Searching bool              // the owner asked for a new search that waits or runs
+	Next      time.Time         // when it is searched again by itself (W-01); zero: never
 	Bootleg   bool              // from bootleg: never searched, keeps its own tags (E-03)
 	There     *There            // the album of the library it is in already, with both sounds (E-10); nil if none
+}
+
+// Hit says whether an album that waited in prepare has a sure release now
+// and the owner's preview is what comes next (W-03); none can while
+// nothing may be written.
+func (r Result) Hit() bool {
+	previewed := r.Computing || (r.PlanID != 0 && !r.Stale)
+	return waits(r.Folder) && r.Sure && r.Askable && r.Import == "" && r.Problem == "" && !previewed
 }
 
 // Choice is a release the owner may store a folder as.
@@ -55,19 +66,9 @@ func (s *Service) Results() ([]Result, error) {
 	out := make([]Result, 0, len(found))
 	rows := make([]asked, 0, len(found))
 	for _, f := range found {
-		r := Result{Found: f, Bootleg: isBootleg(f.Folder)}
-		if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
-			r.Percent = match.Percent(f.Candidates[0].Match)
-			r.Sure = isSure(f, s.rules.Sure)
-		}
-		r.Import = tried[f.Folder]
-		r.Askable = s.Writes() && askable(r.Import)
-		r.Divisible = s.Writes() && divisible(f) && !standing(r.Import) && !s.computing(f.Folder)
-		var planned model.Change
-		if r.Askable {
-			if planned, err = s.offer(&r); err != nil {
-				return nil, err
-			}
+		r, planned, err := s.resultOf(f, tried[f.Folder])
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, r)
 		rows = append(rows, asked{r, planned})
@@ -83,6 +84,27 @@ func (s *Service) Results() ([]Result, error) {
 	}
 	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
 	return out, nil
+}
+
+// resultOf is the row of one folder whose import is in this state, and the
+// newest preview of it.
+func (s *Service) resultOf(f model.Found, state model.ChangeState) (Result, model.Change, error) {
+	r := Result{Found: f, Bootleg: isBootleg(f.Folder), Import: state}
+	if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
+		r.Percent = match.Percent(f.Candidates[0].Match)
+		r.Sure = isSure(f, s.rules.Sure)
+	}
+	r.Askable = s.Writes() && askable(r.Import)
+	r.Divisible = s.Writes() && divisible(f) && !standing(r.Import) && !s.computing(f.Folder)
+	r.Searching = s.queue.Busy(askSearch, f.Folder)
+	if !r.Askable {
+		return r, model.Change{}, nil
+	}
+	planned, err := s.offer(&r)
+	if planned.ID == 0 || r.Stale {
+		r.Next = s.next(f)
+	}
+	return r, planned, err
 }
 
 // offer fills what an askable folder shows: the releases to choose from

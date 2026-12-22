@@ -36,6 +36,10 @@ const (
 	defaultQuiet  = 30 * time.Second
 	shortestQuiet = 10 * time.Second
 
+	// shortestAgain keeps the waiting place from asking MusicBrainz for the
+	// same albums all day.
+	shortestAgain = time.Hour
+
 	// defaultTarget is the loudness beets' tags in the library lead to, in
 	// LUFS; ReplayGain 2.0 says -18.
 	defaultTarget  = -23.0
@@ -71,6 +75,9 @@ type Settings struct {
 	// QuietFor is how long nothing may have been written to an inbox
 	// folder before it is searched or imported.
 	QuietFor time.Duration `yaml:"quiet_for"`
+	// SearchAgain is how long an album in prepare waits after each search
+	// for the next; the last one repeats.
+	SearchAgain []time.Duration `yaml:"search_again"`
 	// Lyrics asks LRCLIB for the lyrics of each track on import.
 	Lyrics bool `yaml:"lyrics"`
 	// Loudness has ffmpeg decode each track on import, once, for its
@@ -121,9 +128,16 @@ type Tags struct {
 	Remove []string `yaml:"remove"`
 }
 
+// defaultAgain is 1, 3 and 7 days, then every week: a new release is mostly
+// entered soon or not for long.
+func defaultAgain() []time.Duration {
+	const day = 24 * time.Hour
+	return []time.Duration{day, 3 * day, 7 * day}
+}
+
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, QuietFor: defaultQuiet, Lyrics: true, Loudness: true, LoudnessTarget: defaultTarget, Tidy: true,
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), Lyrics: true, Loudness: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
 	path := filepath.Join(configDir, FileName)
 
@@ -164,6 +178,14 @@ func (s Settings) check() error {
 	}
 	if s.QuietFor < shortestQuiet {
 		return fmt.Errorf("quiet_for: at least %v, got %v", shortestQuiet, s.QuietFor)
+	}
+	if len(s.SearchAgain) == 0 {
+		return errors.New("search_again: need at least one wait, e.g. [24h, 72h, 168h]")
+	}
+	for _, wait := range s.SearchAgain {
+		if wait < shortestAgain {
+			return fmt.Errorf("search_again: each at least %v, got %v", shortestAgain, wait)
+		}
 	}
 	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {
 		return fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget)

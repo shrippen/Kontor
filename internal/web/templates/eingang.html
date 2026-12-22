@@ -6,7 +6,7 @@
 {{if .Data.Pick}}<details class="fold"><summary>{{t $l "inbox.upload"}}</summary>
 <form class="panel-grid" method="post" action="/eingang/hochladen" enctype="multipart/form-data" data-upload data-limit="{{.Data.Limit}}" data-big="{{t $l "inbox.upload.toobig"}}" data-lost="{{t $l "inbox.upload.lost"}}" data-landing="{{t $l "inbox.upload.landing"}}">
   <p class="sub wide">{{t $l "inbox.upload.hint"}}</p>
-  <label class="field"><span class="field-label">{{t $l "inbox.upload.lane"}}</span><select class="select" name="lane"><option value="preview">preview</option><option value="auto">auto</option><option value="bootleg">bootleg</option></select></label>
+  <label class="field"><span class="field-label">{{t $l "inbox.upload.lane"}}</span><select class="select" name="lane"><option value="preview">preview</option><option value="auto">auto</option><option value="prepare">prepare</option><option value="bootleg">bootleg</option></select></label>
   <label class="field"><span class="field-label">{{t $l "inbox.upload.name"}}</span><input class="input" type="text" name="name" autocomplete="off" maxlength="200"></label>
   <label class="field"><span class="field-label">{{t $l "inbox.upload.folder"}}</span><input class="input" type="file" name="file" webkitdirectory></label>
   <label class="field"><span class="field-label">{{t $l "inbox.upload.files"}}</span><input class="input" type="file" name="file" multiple></label>
@@ -16,9 +16,11 @@
 <script src="/static/upload.js" defer></script>{{end}}
 {{if .Data.Results}}
 {{if .Data.Asked}}<p class="callout" role="status">{{t $l "inbox.asked" (num $l .Data.Taken) (num $l .Data.Skipped)}}</p>{{end}}
+{{if .Data.Hits}}<p class="callout" role="status">{{t $l "inbox.hits"}} {{range $i, $f := .Data.Hits}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}</p>{{end}}
 {{if .Data.Pick}}<form id="many" class="btn-row" method="post" action="/eingang/vorschau-alle"><button class="btn btn-sm">{{t $l "inbox.previewmany"}}</button>
   <button class="btn btn-primary btn-sm" formaction="/eingang/einlagern-alle">{{t $l "inbox.storemany"}}</button>
-  <label><span class="sr-only">{{t $l "inbox.lane"}}</span><select class="select" name="lane"><option value="auto">auto</option><option value="preview">preview</option><option value="bootleg">bootleg</option></select></label>
+  <button class="btn btn-sm" formaction="/eingang/suchen-alle">{{t $l "inbox.searchmany"}}</button>
+  <label><span class="sr-only">{{t $l "inbox.lane"}}</span><select class="select" name="lane"><option value="auto">auto</option><option value="preview">preview</option><option value="prepare">prepare</option><option value="bootleg">bootleg</option></select></label>
   <button class="btn btn-sm" formaction="/eingang/verschieben-alle">{{t $l "inbox.movemany"}}</button>
   <button class="btn btn-danger btn-sm" formaction="/eingang/loeschen-alle">{{t $l "inbox.trashmany"}}</button></form>
 <p class="sub">{{t $l "inbox.previewmany.hint"}}</p>
@@ -36,7 +38,8 @@
     <td data-label="{{t $l "inbox.action"}}">{{if .Askable}}<form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Folder}}">
       {{if .Choices}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{range .Choices}}<option value="{{.ReleaseID}}">{{.Title}} – {{.Artist}}{{if .Year}} ({{.Year}}){{end}}{{if .Format}} · {{.Format}}{{end}}{{if not .Unscored}} · {{.Percent}} %{{end}}{{if .Missing}} · {{t $l "inbox.missing" (num $l .Missing)}}{{end}}</option>{{end}}</select></label>{{end}}
       {{if not .Bootleg}}<label><span class="sr-only">{{t $l "inbox.other"}}</span><input class="input" type="text" name="other" placeholder="{{t $l "inbox.other"}}" autocomplete="off"></label>{{end}}
-      <button class="btn btn-sm">{{t $l "inbox.preview"}}</button></form>{{end}}</td>
+      <button class="btn btn-sm">{{t $l "inbox.preview"}}</button></form>{{end}}
+      {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if not .Next.IsZero}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}</td>
   </tr>{{if .Damaged}}
   <tr><td colspan="5"><details class="fold" open><summary>{{t $l "inbox.damaged" (num $l (len .Damaged))}}</summary>
     <p class="callout callout-warn">{{t $l "inbox.damaged.hint"}}</p>

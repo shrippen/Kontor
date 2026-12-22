@@ -141,6 +141,44 @@ func TestInboxLackingChoice(t *testing.T) {
 	}
 }
 
+// An album in prepare shows when it is searched again, or that it was found;
+// the owner can have it searched now (W-01, W-03).
+func TestInboxWaiting(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.Local)
+	for _, f := range []model.Found{
+		{Folder: "prepare/Fog", Searched: at, Tries: 2},
+		{Folder: "prepare/Sea", Searched: at, Tries: 1, Candidates: []model.Candidate{{ReleaseID: "r", Title: "Sea", Artist: "Bo", Match: 99}}},
+		{Folder: "auto/Sky", Searched: at, Tries: 1},
+	} {
+		if err := repos.NewMatches(d).Set(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	folders := testkit.Folders(t)
+	// On disk too, or the first pass forgets the rows; just written, so it
+	// searches none.
+	for _, folder := range []string{"prepare/Fog", "prepare/Sea", "auto/Sky"} {
+		testkit.Album(t, folders, folder, ".flac", 1)
+	}
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	watching(t, in)
+	_, body := get(t, server, "/eingang", "de")
+	if strings.Count(body, "Nächste Suche: ") != 1 || !strings.Contains(body, "Nächste Suche: 04.12.2026 12:00") {
+		t.Errorf("not one next search, on 04.12.:\n%s", body)
+	}
+	if !strings.Contains(body, "bereit für die Vorschau: <code>prepare/Sea</code></p>") {
+		t.Errorf("the hit is not told:\n%s", body)
+	}
+	if code, to := postLocation(t, server, "/eingang/suchen-alle", url.Values{"pick": {"0:prepare/Fog", "0:prepare/None"}}); code != http.StatusSeeOther || to != "/eingang?angenommen=1&uebersprungen=1" {
+		t.Errorf("search now: %d %q", code, to)
+	}
+}
+
 // A damaged file is named with what is wrong, in both languages (E-13).
 func TestInboxDamaged(t *testing.T) {
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))

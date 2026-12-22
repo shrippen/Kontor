@@ -15,8 +15,8 @@ import (
 )
 
 var (
-	// ErrNoLane means the target is none of auto, preview and bootleg.
-	ErrNoLane = errors.New("no such lane: auto, preview or bootleg")
+	// ErrNoLane means the target is none of auto, preview, prepare and bootleg.
+	ErrNoLane = errors.New("no such lane: auto, preview, prepare or bootleg")
 	// ErrNoShelve means the folder cannot be moved or thrown away now: a
 	// preview of it waits or runs, or it lies in the lane already.
 	ErrNoShelve = errors.New("this folder cannot be moved or deleted now")

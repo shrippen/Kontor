@@ -132,6 +132,7 @@ type Found struct {
 	Files      int       // how many files it held then
 	Bytes      int64     // and their size
 	Searched   time.Time
+	Tries      int // searches by itself since the folder changed (W-01)
 	Candidates []Candidate
 	Problem    string    // e.g. "no audio files"; "" when searched
 	Sound      Sound     // what the folder holds, as searched

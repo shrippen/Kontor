@@ -24,28 +24,33 @@ const (
 )
 
 // searched are the inbox folders whose albums are looked up on their own;
-// prepare later on a slower beat (E-04).
+// those in prepare on a slower beat (waiting.go).
 var searched = []string{autoLane, previewLane}
 
 // listed are the inbox folders whose albums the inbox page shows: bootleg
 // is never searched, its albums keep their own tags (E-03).
-var listed = append(slices.Clone(searched), bootlegLane)
+var listed = append(slices.Clone(searched), waitLane, bootlegLane)
 
 // Pass searches each album folder in auto and preview that is new or
 // written to since its last search, once it has been quiet, and stores
 // up to five releases; one in bootleg it stores unsearched. Folders gone
 // from the inbox are forgotten. In
-// mode AlsoImport it then imports what is sure in auto. now is the time
-// to measure quiet against.
+// mode AlsoImport it then imports what is sure in auto. Last come a few
+// folders of prepare. now is the time to measure quiet against.
 func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 	current, err := s.refresh(ctx, now)
-	if err != nil || mode != AlsoImport {
+	if err != nil {
 		return err
 	}
-	return s.importSure(ctx, now, current)
+	if mode == AlsoImport {
+		if err := s.importSure(ctx, now, current); err != nil {
+			return err
+		}
+	}
+	return s.searchWaiting(ctx, now, current)
 }
 
-// refresh does the search and returns what each folder holds now.
+// refresh does the search, except in prepare, and returns what each folder holds now.
 func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.Found, error) {
 	current, err := s.holding(ctx)
 	if err != nil {
@@ -58,14 +63,11 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 
 	for _, folder := range slices.Sorted(maps.Keys(current)) {
 		unit := current[folder]
-		if now.Sub(unit.Changed) < s.rules.Quiet {
+		if waits(folder) || now.Sub(unit.Changed) < s.rules.Quiet {
 			continue
 		}
 		if same(stored[folder], unit) {
-			if err := s.keepAlbums(stored[folder]); err != nil {
-				return nil, err
-			}
-			if err := s.keepDamaged(ctx, stored[folder]); err != nil {
+			if err := s.complete(ctx, stored[folder]); err != nil {
 				return nil, err
 			}
 			continue
@@ -82,6 +84,14 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		}
 	}
 	return current, s.matches.Drop(gone)
+}
+
+// complete adds to a stored search what was not kept when it was made.
+func (s *Service) complete(ctx context.Context, f model.Found) error {
+	if err := s.keepAlbums(f); err != nil {
+		return err
+	}
+	return s.keepDamaged(ctx, f)
 }
 
 // keepAlbums gives a stored search that lacks them (made before they were
@@ -212,7 +222,7 @@ func same(last, now model.Found) bool {
 // cannot be searched, until the folder changes. A failure of MusicBrainz
 // (busy, gone, refusing) is only logged, so the next run tries again.
 func (s *Service) store(ctx context.Context, found model.Found, now time.Time) error {
-	found.Searched = now
+	found.Searched, found.Tries = now, 1
 	if isBootleg(found.Folder) {
 		return s.keepFound(ctx, found) // listed, never searched
 	}
@@ -221,8 +231,10 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.As(err, new(*folderError)):
-		found.Problem = err.Error()   // e.g. no audio files, a file not readable
-		seen.albums = []model.Group{} // known: none, so no pass reads it again for them
+		found.Problem = err.Error() // e.g. no audio files, a file not readable
+		if seen.albums == nil {
+			seen.albums = []model.Group{} // known: none, so no pass reads it again for them
+		}
 	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
 		return nil
