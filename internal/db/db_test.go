@@ -373,3 +373,44 @@ func TestOpenOldAlbums(t *testing.T) {
 		t.Errorf("%d stored searches without albums %v, want the old one kept", n, err)
 	}
 }
+
+// A database at 0017 gets the table of kept answers (A-14).
+func TestOpenOldAnswers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	before := slices.Index(names, "migrations/0018_answers.sql")
+	if before < 0 {
+		t.Fatal("no migration 0018_answers.sql")
+	}
+	for _, name := range names[:before] {
+		script, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(string(script)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+	if _, err := old.Exec(fmt.Sprintf("PRAGMA user_version = %d", before)); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	if _, err := d.Exec("INSERT INTO answers (service, request, answer, asked) VALUES ('s', 'r', '', 1)"); err != nil {
+		t.Errorf("answers: %v", err)
+	}
+}

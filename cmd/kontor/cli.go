@@ -116,7 +116,9 @@ func open() (*app, error) {
 	if set.Lyrics {
 		words = lyrics.New(nil)
 	}
-	return &app{set: set, refresh: refresh, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules), library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
+	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules)
+	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
+	return &app{set: set, refresh: refresh, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: in, library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
 		auth: auth.New(repos.NewAuth(d))}, nil
 }
 

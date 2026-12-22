@@ -86,3 +86,25 @@ func TestNavidrome(t *testing.T) {
 		}
 	}
 }
+
+// Answers of other services are kept a week, misses a day; 0s keeps none
+// (A-14).
+func TestLoadAnswers(t *testing.T) {
+	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
+	for text, want := range map[string][2]time.Duration{
+		"":                                  {168 * time.Hour, 24 * time.Hour},
+		"answers_for: 1h\nmisses_for: 5m\n": {time.Hour, 5 * time.Minute},
+		"answers_for: 0s\nmisses_for: 0s\n": {0, 0},
+	} {
+		set, err := load(t, folders+text)
+		if got := [2]time.Duration{set.AnswersFor, set.MissesFor}; err != nil || got != want {
+			t.Errorf("%q: %v %v, want %v", text, got, err, want)
+		}
+	}
+
+	for _, text := range []string{"answers_for: -1h\n", "misses_for: -1s\n"} {
+		if _, err := load(t, folders+text); err == nil {
+			t.Errorf("%q: accepted", text)
+		}
+	}
+}
