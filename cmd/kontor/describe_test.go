@@ -60,6 +60,20 @@ func TestImportTempoKey(t *testing.T) {
 	}
 }
 
+// A tempo of 0 is none.
+func TestImportTempoZero(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Audio(t, filepath.Join(folders[model.RootInbox], "new album", "a.flac"), model.Tags{
+		"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "ARTIST": {"Ann"}, "TITLE": {"One"}, "TRACKNUMBER": {"1"}, "BPM": {"0"}})
+	a := loudApp(t, folders, nil, plan.TagRules{})
+	a.inbox.UseTempo(listener{})
+
+	importAlbum(t, a)
+	for _, tags := range tagsBelow(t, folders[model.RootLibrary], ".flac") {
+		wantTags(t, tags, map[string]string{model.TagTempo: "128"})
+	}
+}
+
 // What a file says already stays, under whatever name.
 func TestImportKeepsTempoKey(t *testing.T) {
 	folders := testkit.Folders(t)

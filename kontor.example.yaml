@@ -54,7 +54,7 @@ loudness_target: -23
 tempo: true
 
 # On import, write the key (INITIALKEY, "G#m") of each track that has none,
-# with the program keyfinder-cli.
+# with the programs ffmpeg and keyfinder-cli, from its first 20 minutes.
 key: true
 
 # On import, empty the COMMENT tag of each track in the library and remove

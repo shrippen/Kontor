@@ -2,14 +2,9 @@ package inbox
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
 	"maps"
-	"sync"
 
-	"kontor/internal/drivers/ffmpeg"
-	"kontor/internal/drivers/keyfinder"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 )
@@ -18,9 +13,6 @@ import (
 type Meter interface {
 	Measure(ctx context.Context, file string) (model.Loudness, error)
 }
-
-// measuredAtOnce is how many files are decoded at the same time.
-const measuredAtOnce = 4
 
 // UseMeter has every import measure its tracks (E-17). Call it before
 // the first preview.
@@ -58,43 +50,4 @@ func (s *Service) measure(ctx context.Context, wishes []plan.Wish) ([]model.Loud
 		return err
 	})
 	return out, err
-}
-
-// each calls fn for the file of every wish, a few at once. The first failure
-// stops the others.
-func (s *Service) each(ctx context.Context, wishes []plan.Wish, fn func(ctx context.Context, i int, file string) error) error {
-	ctx, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-
-	free := make(chan struct{}, measuredAtOnce)
-	var running sync.WaitGroup
-	for i, wish := range wishes {
-		file, err := s.folders.Abs(wish.Track.Place)
-		if err != nil {
-			cancel(err)
-			break
-		}
-		free <- struct{}{}
-		if ctx.Err() != nil {
-			break
-		}
-		running.Go(func() {
-			defer func() { <-free }()
-			if err := fn(ctx, i, file); err != nil {
-				cancel(failedTool(fmt.Errorf("measure %s: %w", wish.Track.Place, err)))
-			}
-		})
-	}
-	running.Wait()
-	return context.Cause(ctx)
-}
-
-// failedTool marks a failure that is about the program, not the file.
-func failedTool(err error) error {
-	for _, outside := range []error{ffmpeg.ErrStopped, ffmpeg.ErrMissing, keyfinder.ErrStopped, keyfinder.ErrMissing} {
-		if errors.Is(err, outside) {
-			return &outsideError{err}
-		}
-	}
-	return err
 }

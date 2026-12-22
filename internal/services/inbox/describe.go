@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"strings"
 	"time"
 
 	"kontor/internal/model"
@@ -28,14 +29,6 @@ func (s *Service) UseTempo(tempo Tempo) { s.tempo = tempo }
 
 // UseKeys has every import find the key of tracks without one (E-17).
 func (s *Service) UseKeys(keys Keys) { s.keys = keys }
-
-// listen adds to the wishes all that the sound of the files tells.
-func (s *Service) listen(ctx context.Context, wishes []plan.Wish, gains plan.Gains) error {
-	if err := s.louden(ctx, wishes, gains); err != nil {
-		return err
-	}
-	return s.describe(ctx, wishes)
-}
 
 // describe adds tempo and key to the wishes where a track has none, as the
 // owner's rules allow.
@@ -61,7 +54,7 @@ func (s *Service) describe(ctx context.Context, wishes []plan.Wish) error {
 // sound is the tags a track lacks that its sound tells.
 func (s *Service) sound(ctx context.Context, wish plan.Wish, file string) (model.Tags, error) {
 	out, after := model.Tags{}, plan.Merge(wish.Track.Tags, wish.Tags)
-	if s.tempo != nil && wrkit.Get(after, model.TagTempo) == "" {
+	if s.tempo != nil && noTempo(wrkit.Get(after, model.TagTempo)) {
 		bpm, err := s.tempo.Tempo(ctx, file, wish.Track.Length)
 		if err != nil {
 			return nil, err
@@ -81,3 +74,6 @@ func (s *Service) sound(ctx context.Context, wish plan.Wish, file string) (model
 	}
 	return out, nil
 }
+
+// noTempo says whether a BPM tag tells nothing: some programs write 0.
+func noTempo(value string) bool { return strings.Trim(value, "0.") == "" }

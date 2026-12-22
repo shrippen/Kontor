@@ -8,6 +8,11 @@ import (
 	"testing"
 )
 
+// wave is the sound of every file.
+type wave string
+
+func (w wave) Wave(context.Context, string) ([]byte, error) { return []byte(w), nil }
+
 // fake is a client of a script that runs body in place of keyfinder-cli.
 func fake(t *testing.T, body string) *Client {
 	t.Helper()
@@ -15,7 +20,7 @@ func fake(t *testing.T, body string) *Client {
 	if err := os.WriteFile(script, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	client, err := New(script)
+	client, err := New(script, wave("RIFF"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +41,22 @@ func TestKey(t *testing.T) {
 	if _, err := fake(t, "kill -9 $$").Key(context.Background(), "/x.flac"); !errors.Is(err, ErrStopped) {
 		t.Errorf("killed: %v", err)
 	}
-	if _, err := New("/nowhere/keyfinder-cli"); !errors.Is(err, ErrMissing) {
+	if _, err := New("/nowhere/keyfinder-cli", wave("")); !errors.Is(err, ErrMissing) {
 		t.Errorf("missing: %v", err)
+	}
+}
+
+// The program reads the sound that was prepared, never the file itself; it is
+// not started without one.
+func TestKeySound(t *testing.T) {
+	client := fake(t, `[ "$1 $(cat "$1")" = "/dev/stdin RIFF" ] && echo C`)
+	if got, err := client.Key(context.Background(), "/x.wma"); err != nil || got != "C" {
+		t.Errorf("%q %v", got, err)
+	}
+
+	client = fake(t, "echo C")
+	client.sound = wave("")
+	if got, err := client.Key(context.Background(), "/x.flac"); err != nil || got != "" {
+		t.Errorf("no sound: %q %v", got, err)
 	}
 }

@@ -1,16 +1,11 @@
 package ffmpeg
 
 import (
-	"bytes"
 	"context"
 	"encoding/binary"
-	"errors"
-	"fmt"
 	"math"
 	"math/cmplx"
-	"os/exec"
 	"slices"
-	"strconv"
 	"time"
 )
 
@@ -24,8 +19,8 @@ import (
 // Measured on 200 tracks with a BPM tag: the parts agree on 117; 102 of
 // these match the tag, 113 with half or double time.
 const (
-	tempoRate   = 11025 // Hz
-	tempoWindow = 1024  // samples, a power of 2
+	tempoRate   = smallRate
+	tempoWindow = 1024 // samples, a power of 2
 	tempoHop    = 128
 	tempoParts  = 3
 	tempoPart   = 45 * time.Second
@@ -43,6 +38,9 @@ const (
 	fluxGain    = 100.0 // brings out quiet sounds before the logarithm
 	fluxAround  = 43    // frames to each side, half a second, for the mean
 	bytesSample = 2
+	// leastFlux is the mean a part with a beat reaches: steady tones had at
+	// most 0.9, the calmest of 117 tracks 2.3.
+	leastFlux = 1.5
 )
 
 // Tempo tells the BPM of a file of this length; 0 when its parts do not
@@ -71,26 +69,16 @@ func (c *Client) Tempo(ctx context.Context, file string, length time.Duration) (
 
 // decode returns one part as mono samples; none when ffmpeg cannot.
 func (c *Client) decode(ctx context.Context, file string, start time.Duration) ([]float64, error) {
-	cmd := exec.CommandContext(ctx, c.program, "-nostdin", "-loglevel", "error", "-protocol_whitelist", "file",
-		"-ss", seconds(start), "-t", seconds(tempoPart), "-i", "file:"+file,
-		"-map", "0:a:0", "-ac", "1", "-ar", strconv.Itoa(tempoRate), "-f", "s16le", "-")
-	cmd.WaitDelay = stopWait
-	var out bytes.Buffer
-	cmd.Stdout = &out
-
-	if err := failure(ctx, cmd.Run()); errors.Is(err, errDecode) {
-		return nil, nil
-	} else if err != nil {
+	out, err := c.small(ctx, file, "s16le", start, tempoPart)
+	if err != nil {
 		return nil, err
 	}
-	samples := make([]float64, out.Len()/bytesSample)
+	samples := make([]float64, len(out)/bytesSample)
 	for i := range samples {
-		samples[i] = float64(int16(binary.LittleEndian.Uint16(out.Bytes()[bytesSample*i:]))) / math.MaxInt16
+		samples[i] = float64(int16(binary.LittleEndian.Uint16(out[bytesSample*i:]))) / math.MaxInt16
 	}
 	return samples, nil
 }
-
-func seconds(d time.Duration) string { return fmt.Sprintf("%.3f", d.Seconds()) }
 
 // flux is how much louder the sound gets at each hop, over all frequencies,
 // above what is usual around it: high where a note or a drum starts.
@@ -140,10 +128,10 @@ func tempoOf(starts []float64) float64 {
 	if len(starts) < 2*longest {
 		return 0
 	}
-	same := repeats(starts, longest)
-	if same[0] <= 0 {
-		return 0 // silence
+	if mean(starts) < leastFlux {
+		return 0 // silence, or tones without a beat
 	}
+	same := repeats(starts, longest)
 
 	best, most := 0.0, 0.0
 	for bpm := slowest; bpm <= fastest; bpm += tempoStep {
@@ -159,16 +147,21 @@ func tempoOf(starts []float64) float64 {
 	return best
 }
 
+func mean(values []float64) float64 {
+	sum := 0.0
+	for _, v := range values {
+		sum += v
+	}
+	return sum / float64(len(values))
+}
+
 // repeats is the autocorrelation up to longest.
 func repeats(values []float64, longest int) []float64 {
-	mean := 0.0
-	for _, v := range values {
-		mean += v / float64(len(values))
-	}
+	usual := mean(values)
 	out := make([]float64, longest+1)
 	for lag := range out {
 		for i := range len(values) - lag {
-			out[lag] += (values[i] - mean) * (values[i+lag] - mean)
+			out[lag] += (values[i] - usual) * (values[i+lag] - usual)
 		}
 		out[lag] /= float64(len(values) - lag)
 	}

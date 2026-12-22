@@ -132,8 +132,7 @@ func open() (*app, error) {
 	}
 	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
-	useFFmpeg(in, set)
-	useKeys(in, set)
+	useSound(in, set)
 	return &app{
 		set:     set,
 		db:      d,
@@ -148,15 +147,15 @@ func open() (*app, error) {
 	}, nil
 }
 
-// useFFmpeg has the inbox measure loudness and tempo, if the settings ask
-// for them and ffmpeg is there.
-func useFFmpeg(in *inbox.Service, set settings.Settings) {
-	if !set.Loudness && !set.Tempo {
+// useSound has the inbox find loudness, tempo and key, as far as the settings
+// ask for them and the programs are there.
+func useSound(in *inbox.Service, set settings.Settings) {
+	if !set.Loudness && !set.Tempo && !set.Key {
 		return
 	}
 	meter, err := ffmpeg.New(ffmpeg.Program)
 	if err != nil {
-		slog.Warn("importing without loudness and tempo", "err", err)
+		slog.Warn("importing without loudness, tempo and key", "err", err)
 		return
 	}
 	if set.Loudness {
@@ -165,15 +164,10 @@ func useFFmpeg(in *inbox.Service, set settings.Settings) {
 	if set.Tempo {
 		in.UseTempo(meter)
 	}
-}
-
-// useKeys has the inbox find the key of each track, if the setting asks for
-// it and keyfinder-cli is there.
-func useKeys(in *inbox.Service, set settings.Settings) {
 	if !set.Key {
 		return
 	}
-	finder, err := keyfinder.New(keyfinder.Program)
+	finder, err := keyfinder.New(keyfinder.Program, meter)
 	if err != nil {
 		slog.Warn("importing without the key", "err", err)
 		return
