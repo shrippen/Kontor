@@ -93,7 +93,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 		t.Fatal(err)
 	}
 	queue := jobs.New()
-	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95, Quiet: 30 * time.Second, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}, queue)
+	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}, queue)
 	queues[in] = queue
 	past := history.New(changes, repos.NewChanges(d), queue)
 	server := httptest.NewServer(web.Handler(lib, in, past, signIn))
@@ -101,6 +101,10 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	tokens[server] = token
 	return server, in
 }
+
+// neverQuiet keeps the inbox of a test from searching, which has no
+// MusicBrainz: with 30 s a slow machine got that far and crashed.
+const neverQuiet = time.Hour
 
 // queues holds the queue of each inbox, which watching serves.
 var queues = map[*inbox.Service]*jobs.Queue{}
