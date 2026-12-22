@@ -1,0 +1,161 @@
+package inbox
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"kontor/internal/model"
+)
+
+const (
+	// waitLane is the inbox folder for albums MusicBrainz does not know
+	// yet: they are searched again and again (E-04).
+	waitLane = "prepare"
+	// waitBatch is how many folders of prepare one pass searches. A search
+	// takes some seconds, and auto must not wait for a hundred of them.
+	waitBatch = 10
+)
+
+// errNoNames means MusicBrainz cannot be asked for the folder; the owner
+// can still name a release.
+var errNoNames = errors.New("the tags name no album or no artist")
+
+// waits says whether an inbox folder lies in prepare.
+func waits(folder string) bool { return strings.HasPrefix(folder, waitLane+"/") }
+
+// searchWaiting searches the folders of prepare that are new, were written
+// to or are due again, a few in each pass.
+func (s *Service) searchWaiting(ctx context.Context, now time.Time, current map[string]model.Found) error {
+	stored, err := s.matches.All()
+	if err != nil {
+		return err
+	}
+	left := waitBatch
+	for _, folder := range slices.Sorted(maps.Keys(current)) {
+		unit, f := current[folder], stored[folder]
+		if !waits(folder) || now.Sub(unit.Changed) < s.rules.Quiet {
+			continue
+		}
+		again := same(f, unit)
+		if again {
+			if err := s.complete(ctx, f); err != nil {
+				return err
+			}
+			if due, err := s.due(f, now); err != nil {
+				return err
+			} else if !due {
+				continue
+			}
+		}
+
+		if left == 0 {
+			return nil
+		}
+		left--
+		if again {
+			err = s.searchAgain(ctx, f, now, f.Tries+1)
+		} else {
+			err = s.store(ctx, unit, now)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// due says whether a folder of prepare is to be searched again. What waits
+// for the owner is left alone: a sure release, a preview, a problem.
+func (s *Service) due(f model.Found, now time.Time) (bool, error) {
+	next := s.next(f)
+	if next.IsZero() || now.Before(next) {
+		return false, nil
+	}
+	_, state, err := s.changes.Tried(f.Folder)
+	if err != nil || !askable(state) {
+		return false, err
+	}
+	planned, err := s.changes.Planned(f.Folder)
+	return planned.ID == 0, err
+}
+
+// next is when a folder is searched again by itself; zero for never.
+func (s *Service) next(f model.Found) time.Time {
+	if !waits(f.Folder) || f.Problem != "" || isSure(f, s.rules.Sure) || len(s.rules.Again) == 0 {
+		return time.Time{}
+	}
+	wait := min(max(f.Tries, 1), len(s.rules.Again)) - 1
+	return f.Searched.Add(s.rules.Again[wait])
+}
+
+// searchAgain searches a folder that holds what it held before and keeps
+// the new releases. A failure of MusicBrainz is only logged and counts for
+// no search.
+func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time, tries int) error {
+	candidates, _, err := s.look(ctx, f.Folder, askAnew)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case errors.As(err, new(*folderError)):
+		f.Problem = err.Error()
+	case err != nil:
+		slog.Warn("search inbox folder again", "folder", f.Folder, "err", err)
+		return nil
+	default:
+		f.Problem, f.Existing = "", ""
+	}
+	return s.matches.SetSearch(f.Folder, f.Searched, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing})
+}
+
+// AskSearches queues a new search of each folder in auto, preview and
+// prepare (W-01). One from bootleg, one in the library already, or one that
+// finds the queue full, is skipped and counted.
+func (s *Service) AskSearches(folders []string) (taken, skipped int, err error) {
+	if !s.Writes() {
+		return 0, 0, ErrReadOnly
+	}
+	for _, folder := range distinct(folders) {
+		err := s.askSearch(folder)
+		if skips(err) {
+			skipped++
+			continue
+		}
+		if err != nil {
+			return taken, skipped, err
+		}
+		taken++
+	}
+	return taken, skipped, nil
+}
+
+func (s *Service) askSearch(folder string) error {
+	if _, err := s.known(folder); err != nil {
+		return err
+	}
+	if isBootleg(folder) {
+		return ErrNoRelease
+	}
+	_, state, err := s.changes.Tried(folder)
+	if err != nil {
+		return err
+	}
+	if !askable(state) {
+		return ErrNoPlan
+	}
+	return s.enqueue(ask{kind: askSearch, folder: folder})
+}
+
+// searchLocked does the search the owner asked for. The beat of prepare
+// counts only its own searches, so it does not slow down.
+func (s *Service) searchLocked(ctx context.Context, f model.Found) error {
+	_, state, err := s.changes.Tried(f.Folder)
+	if err != nil || !askable(state) {
+		return err
+	}
+	return s.searchAgain(ctx, f, time.Now(), f.Tries)
+}

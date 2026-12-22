@@ -25,6 +25,10 @@ sure: 95
 # folder into auto.
 quiet_for: 30s
 
+# How long an album in prepare waits after each search for the next one; the
+# last wait repeats. Each at least 1h.
+search_again: [24h, 72h, 168h]
+
 # On import, fetch the lyrics of each track without a .lrc of its own from
 # LRCLIB and save them as .lrc next to the file, as beets did.
 lyrics: true

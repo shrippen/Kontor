@@ -3,6 +3,7 @@ package settings
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +35,9 @@ func TestLoad(t *testing.T) {
 	if set.QuietFor != 30*time.Second {
 		t.Errorf("quiet_for %v, want 30s (E-06)", set.QuietFor)
 	}
+	if want := []time.Duration{24 * time.Hour, 72 * time.Hour, 168 * time.Hour}; !slices.Equal(set.SearchAgain, want) {
+		t.Errorf("search_again %v, want %v (W-01)", set.SearchAgain, want)
+	}
 
 	set, err = load(t, "inbox: /a/in\nlibrary: /a/lib/\ntrash: /a/library-trash\nscan_every: 30m\n")
 	if err != nil || set.ScanEvery != 30*time.Minute {
@@ -49,11 +53,18 @@ func TestLoad(t *testing.T) {
 	if err != nil || set.QuietFor != 2*time.Minute {
 		t.Errorf("quiet_for 2m: %v %v", set.QuietFor, err)
 	}
+
+	set, err = load(t, "inbox: /a/in\nlibrary: /a/lib/\ntrash: /a/library-trash\nsearch_again: [12h]\n")
+	if err != nil || !slices.Equal(set.SearchAgain, []time.Duration{12 * time.Hour}) {
+		t.Errorf("search_again 12h: %v %v", set.SearchAgain, err)
+	}
 }
 
 func TestLoadRefuses(t *testing.T) {
 	for name, text := range map[string]string{
 		"empty":           "",
+		"never again":     "inbox: /in\nlibrary: /lib\ntrash: /trash\nsearch_again: []\n",
+		"again at once":   "inbox: /in\nlibrary: /lib\ntrash: /trash\nsearch_again: [24h, 1m]\n",
 		"relative":        "inbox: in\nlibrary: /lib\ntrash: /trash\n",
 		"trash inside":    "inbox: /in\nlibrary: /lib\ntrash: /lib/trash\n",
 		"same folder":     "inbox: /lib\nlibrary: /lib\ntrash: /trash\n",

@@ -139,7 +139,8 @@ edit, cover, lyrics, moving folders, undo):
 
 - Phase 0 built only the first blocks. Missing: the topics under `services/` except
   `auth`, `history`, `inbox` and `library`, the findings in
-  `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags and picture.
+  `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags and picture. The repeated
+  search of `prepare` is in `inbox`: it is the same search on a slower beat.
 - `jobs` is only the queue of the owner's requests (preview, store, move, trash, undo,
   retry), one after the other, in memory: lost on restart. Missing: resuming, locking
   folders (`services/change` runs one change at a time under a lock of its own), and the

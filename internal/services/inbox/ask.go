@@ -14,7 +14,7 @@ import (
 
 var (
 	// ErrNoFolder means no search of the folder is stored.
-	ErrNoFolder = errors.New("no such folder in auto, preview or bootleg")
+	ErrNoFolder = errors.New("no such folder in auto, preview, prepare or bootleg")
 	// ErrNoRelease means no release was given, or one for a bootleg.
 	ErrNoRelease = errors.New("a release is needed, and none for a bootleg")
 	// ErrNoPlan means the change is not the folder's newest preview, the
@@ -33,6 +33,7 @@ const (
 	askMove    jobs.Kind = "inbox.move"    // move the folder to another lane
 	askTrash   jobs.Kind = "inbox.trash"   // put the folder in the trash
 	askSplit   jobs.Kind = "inbox.split"   // give each album of the folder its own
+	askSearch  jobs.Kind = "inbox.search"  // search the folder now
 )
 
 // ask is the owner's request: a preview of a folder as a release (empty:
@@ -187,6 +188,8 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 		return s.storeLocked(ctx, f, a.change)
 	case askSplit:
 		return s.splitLocked(ctx, f, a.seen)
+	case askSearch:
+		return s.searchLocked(ctx, f)
 	}
 	return s.shelveLocked(ctx, f, a)
 }
