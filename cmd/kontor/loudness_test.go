@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
@@ -234,6 +235,36 @@ func TestImportDamagedByAuto(t *testing.T) {
 	}
 	if got := tagsBelow(t, folders[model.RootLibrary], ".flac"); len(got) != 0 {
 		t.Errorf("in the library: %v", slices.Collect(maps.Keys(got)))
+	}
+}
+
+// stopped is a meter whose program is killed, as when memory runs out.
+type stopped struct{}
+
+func (stopped) Measure(context.Context, string) (model.Loudness, error) {
+	return model.Loudness{}, ffmpeg.ErrStopped
+}
+
+// A killed ffmpeg says nothing about the folder: auto tries again later.
+func TestImportMeterStopped(t *testing.T) {
+	a, folders, matches := autoApp(t, "auto/new album")
+	a.inbox.UseMeter(stopped{})
+	later := searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"auto/new album": 100})
+
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	if got := stored(t, matches)["auto/new album"].Problem; got != "" {
+		t.Errorf("problem %q", got)
+	}
+
+	a.inbox.UseMeter(meter{all: loud})
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	if got := tagsBelow(t, folders[model.RootLibrary], ".flac"); len(got) == 0 {
+		t.Error("not imported at the next pass")
 	}
 }
 

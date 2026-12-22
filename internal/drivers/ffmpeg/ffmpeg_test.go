@@ -39,7 +39,8 @@ func printing(t *testing.T, output string, code int) *Client {
 
 // The outputs are those of ffmpeg 9.1: a sine of one second, silence, the
 // sine cut short and a file that is no audio; then an MP3 of two seconds
-// with a Lyrics3 tag behind the sound (healthy), with garbage in the middle,
+// with a Lyrics3 tag or zeros behind the sound or a JPEG named PNG as its
+// cover (all healthy), with garbage in the middle,
 // and cut in half, of which ffmpeg says nothing.
 func TestMeasure(t *testing.T) {
 	for _, c := range []struct {
@@ -54,6 +55,8 @@ func TestMeasure(t *testing.T) {
 		{"cut.txt", 0, 0, 0, 0, "invalid residual"},
 		{"bad.txt", 183, 0, 0, 0, "Cannot determine format of input 0:0 after EOF"},
 		{"lyrics3.txt", 0, -21.5, 0.118850, 17, ""},
+		{"zeros.txt", 0, -21.5, 0.118850, 17, ""},
+		{"cover.txt", 0, -21.5, 0.118850, 17, ""},
 		{"mid.txt", 0, 0, 0, 0, "Header missing"},
 		{"short.txt", 0, 0, 0, 0, "ends after 0.9 of 2.0 seconds"},
 	} {
@@ -99,6 +102,9 @@ func TestMeasureFails(t *testing.T) {
 		if got, err := fake(t, body).Measure(context.Background(), "/x.flac"); err == nil {
 			t.Errorf("%q: %+v", body, got)
 		}
+	}
+	if _, err := fake(t, "kill -9 $$").Measure(context.Background(), "/x.flac"); !errors.Is(err, ErrStopped) {
+		t.Errorf("killed: %v, want ErrStopped", err)
 	}
 }
 
