@@ -214,6 +214,7 @@ history.what: What
 history.state: State
 history.change: Change %s
 history.replaced: "Replaces: %s"
+history.joined: "Adds to the album in %s"
 history.kind.import: Store
 history.kind.shelve: Folder moved
 history.kind.undo: Undo

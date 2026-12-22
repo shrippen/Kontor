@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"kontor/internal/files/scan"
+	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/wrkit"
@@ -20,6 +21,9 @@ var (
 	// ErrNumbers means the tracks of the album to complete cannot be told
 	// apart by disc and track number.
 	ErrNumbers = errors.New("the album in the library has tracks without a number of their own")
+	// ErrUnlike means the numbers and titles of the album to complete are
+	// not those of the release, so what it lacks cannot be told.
+	ErrUnlike = errors.New("the album in the library is numbered or named unlike the release")
 	// ErrNothingLacks means the album has every track of the folder.
 	ErrNothingLacks = errors.New("nothing to add: the album in the library has these tracks")
 	// ErrElsewhere means the folder rules put the new tracks into another
@@ -57,11 +61,11 @@ func discsOf(release []model.ReleaseTrack) int {
 
 // joining is join for an import with PreviewJoin; any other keeps all
 // wishes and has no album. It passes a failure to make the wishes on.
-func (s *Service) joining(mode PreviewMode, old, release string, discs int, wishes []plan.Wish, err error) (*joined, []plan.Wish, error) {
+func (s *Service) joining(mode PreviewMode, old, releaseID string, release []model.ReleaseTrack, wishes []plan.Wish, err error) (*joined, []plan.Wish, error) {
 	if err != nil || mode != PreviewJoin {
 		return nil, wishes, err
 	}
-	return s.join(old, release, discs, wishes)
+	return s.join(old, releaseID, release, wishes)
 }
 
 // placed adds to an import what it does with the album in old.
@@ -79,7 +83,7 @@ func (s *Service) placed(planned model.Change, mode PreviewMode, old string, alb
 // the tracks it lacks:
 //
 //	album 1 2 _ 4, inbox 1 2 3 4 -> wish 3; 1, 2 and 4 stay in the inbox
-func (s *Service) join(folder, release string, discs int, wishes []plan.Wish) (*joined, []plan.Wish, error) {
+func (s *Service) join(folder, releaseID string, release []model.ReleaseTrack, wishes []plan.Wish) (*joined, []plan.Wish, error) {
 	place := model.Place{Root: model.RootLibrary, Rel: folder}
 	found, err := scan.Here(s.folders, place)
 	if err != nil {
@@ -91,12 +95,17 @@ func (s *Service) join(folder, release string, discs int, wishes []plan.Wish) (*
 	}
 
 	album := &joined{names: names}
-	for _, name := range names {
-		album.covered = album.covered || coverRank(name) == 0
+	if album.covered, err = s.coverIn(folder, names); err != nil {
+		return nil, nil, err
 	}
-	have, err := album.positions(found.Tracks, release, discs)
+	have, err := album.positions(found.Tracks, releaseID, discsOf(release))
 	if err != nil {
 		return nil, nil, err
+	}
+	// The numbers count only if titles and lengths agree with them: disc 2
+	// may go on counting from disc 1, or a gap may be numbered away.
+	if _, err := match.Assign(found.Tracks, release); err != nil {
+		return nil, nil, fmt.Errorf("%w: %w", ErrUnlike, err)
 	}
 
 	var lacking []plan.Wish
@@ -116,6 +125,21 @@ func (s *Service) join(folder, release string, discs int, wishes []plan.Wish) (*
 		return nil, nil, fmt.Errorf("%w: %s", ErrNothingLacks, folder)
 	}
 	return album, lacking, nil
+}
+
+// coverIn says whether an album has a cover: a readable picture named like
+// one in its own folder, as the catalogue sees it.
+func (s *Service) coverIn(folder string, names []string) (bool, error) {
+	for _, name := range names {
+		if strings.Contains(name, "/") || coverRank(name) < 0 {
+			continue
+		}
+		ok, err := scan.Readable(s.folders, model.Place{Root: model.RootLibrary, Rel: path.Join(folder, name)})
+		if err != nil || ok {
+			return ok, err
+		}
+	}
+	return false, nil
 }
 
 // positions notes the audio files of the album and returns where its

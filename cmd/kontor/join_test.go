@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"maps"
 	"os"
 	"path/filepath"
@@ -57,10 +59,15 @@ func partAlbum(t *testing.T, a *app, folders files.Folders, sides ...string) map
 	for i, name := range []string{"one.flac", "two.flac"} {
 		testkit.Audio(t, filepath.Join(dir, name), model.Tags{
 			model.TagAlbum: {"Night Ferry"}, model.TagTrack: {fmt.Sprint(i + 1)}, model.TagReleaseID: {testRelease},
+			model.TagTitle: {[]string{"Harbour", "Open Sea"}[i]},
 		})
 	}
 	for _, name := range sides {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte("mine "+name), 0o644); err != nil {
+		content := []byte("mine " + name)
+		if model.IsCover(name) {
+			content = readable(t)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), content, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -72,6 +79,39 @@ func partAlbum(t *testing.T, a *app, folders files.Folders, sides ...string) map
 		t.Fatal(err)
 	}
 	return testkit.Tree(t, dir)
+}
+
+// readable is a small picture.
+func readable(t *testing.T) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	if err := png.Encode(&out, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// The name of the cover is taken by a broken file: the new track keeps its
+// picture, the only one there is.
+func TestJoinBrokenCover(t *testing.T) {
+	a, folders, matches := joinApp(t, joinInbox)
+	testkit.Pictures(t, filepath.Join(folders[model.RootInbox], joinInbox, "track 3.flac"), 1)
+	searchAll(t, a)
+	joinSure(t, matches, joinInbox, 80)
+	partAlbum(t, a, folders)
+	for _, ext := range []string{".jpg", ".png"} {
+		if err := os.WriteFile(filepath.Join(folders[model.RootLibrary], importTarget, "cover"+ext), []byte("broken"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var out bytes.Buffer
+	if err := a.do(context.Background(), &out, "preview", []string{"--join", joinInbox}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "- embedded pictures") {
+		t.Errorf("the picture is lost:\n%s", &out)
+	}
 }
 
 // targets lists where the steps of a change put their files, without the

@@ -214,6 +214,7 @@ history.what: Was
 history.state: Zustand
 history.change: Änderung %s
 history.replaced: "Ersetzt: %s"
+history.joined: "Ergänzt das Album in %s"
 history.kind.import: Einlagern
 history.kind.shelve: Ordner verschoben
 history.kind.undo: Rückgängig
