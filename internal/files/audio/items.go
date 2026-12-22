@@ -77,6 +77,14 @@ func OddItem(from, to string, tags model.Tags) (string, error) {
 		return "", err
 	}
 
+	// TagLib turns the number of a genre into its name.
+	if _, coded := before[genreCode]; coded {
+		for _, side := range []map[string][]string{before, after} {
+			delete(side, genreCode)
+			delete(side, genreItem)
+		}
+	}
+
 	asked := map[string]bool{}
 	for tag := range tags {
 		asked[itemOf(tag)] = true
@@ -88,9 +96,9 @@ func OddItem(from, to string, tags model.Tags) (string, error) {
 		switch {
 		case asked[name]:
 		case strings.HasPrefix(name, ownPrefix) && twin && len(after[name]) > 0:
-			return itemTitle(name), nil // the asked tag stands beside it
+			return itemTitle(name, before), nil // the asked tag stands beside it
 		case !slices.Equal(before[name], after[name]):
-			return itemTitle(name), nil
+			return itemTitle(name, before), nil
 		}
 	}
 	return "", nil
@@ -105,9 +113,24 @@ func itemOf(tag string) string {
 	return ownPrefix + tag
 }
 
-// itemTitle is the name of an item for a message, never "": TagLib may have
-// lost the words of a name.
-func itemTitle(name string) string {
+// itemTitle is the name of an item for a message: the one of the item of the
+// original it came from, or of the tag that Kontor shows. It is never "":
+// TagLib may have lost the words of a name.
+func itemTitle(name string, before map[string][]string) string {
+	if _, there := before[name]; !there {
+		for _, old := range slices.Sorted(maps.Keys(before)) {
+			words, own := strings.CutPrefix(old, ownPrefix)
+			if own && (itemOf(words) == name || name == ownPrefix) {
+				name = old
+				break
+			}
+		}
+	}
+	for tag, item := range itemNames {
+		if item == name {
+			return tag
+		}
+	}
 	if name != ownPrefix {
 		name = strings.TrimPrefix(name, ownPrefix)
 	}
@@ -135,11 +158,6 @@ func items(path string) (map[string][]string, error) {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 
-	// TagLib turns the number of a genre into its name.
-	if _, coded := out[genreCode]; coded {
-		delete(out, genreCode)
-		delete(out, genreItem)
-	}
 	return out, nil
 }
 
