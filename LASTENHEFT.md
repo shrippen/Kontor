@@ -29,7 +29,7 @@
 | E-01 | `auto`: importiert selbst bei sicherem Treffer, sonst wartet das Album auf eine Wahl (gebaut: nach jeder Suche, einmal je Ordner, nicht bei „nur lesen“; ein fehlgeschlagener oder zurückgenommener Import wartet auf dich, ebenso ein Ordner, den ein Rückgängig aus dem Papierkorb oder einem anderen Fach zurückbringt; Vorschau und Einlagern gehen bei den zurückgebrachten von Hand; die eingelagerten Dateien verlassen dabei den Eingang, O-7, #73; eine Vorschau von dir hält `auto` für diesen Ordner an, bis du einlagerst oder der Ordner neu geplant wird; gebaut, #73: was der Import nicht mitnimmt, bleibt im Eingang und lagert `auto` nicht ein) | M | 2 |
 | E-02 | `preview`: zeigt Treffer und Plan, ändert nichts (gebaut: die Seite „Eingang“ zeigt die Treffer, ändert beim Ansehen nichts; „Vorschau“ rechnet im Hintergrund den gewählten Treffer aus, oder eine eingetragene ID oder Adresse; darunter steht die Liste der Änderungen, und „Einlagern“ führt genau diese aus) | M | 2 |
 | E-03 | `bootleg`: einlagern mit vorhandenen Tags, ohne Suche, gekennzeichnet (Eigentümer 21.12.2026: Kennzeichen `RELEASESTATUS=bootleg`, eingelagert erst nach deiner Bestätigung; gebaut: die Seite „Eingang“ listet sie, „Vorschau“ und danach „Einlagern“ dort bestätigen und lagern im Hintergrund ein, `kontor preview` und `apply` gehen weiter) | M | 2 |
-| E-04 | `prepare`: Warteplatz, siehe unten (gebaut: `prepare` steht auf der Seite „Eingang“, wird gesucht und kann verschoben, hochgeladen und eingelagert werden wie `preview`; #NR) | M | 3 |
+| E-04 | `prepare`: Warteplatz, siehe unten (gebaut: `prepare` steht auf der Seite „Eingang“, wird gesucht und kann verschoben, hochgeladen und eingelagert werden wie `preview`; #78) | M | 3 |
 | E-05 | Schwelle für „sicher“ einstellbar, Standard 95 % (gebaut: `sure` in `kontor.yaml`, von 80 bis 100) | M | 2 |
 | E-06 | Neue Ordner selbst erkennen; erst anfassen, wenn 30 s nichts mehr geschrieben wurde, einstellbar (Eigentümer 22.12.2026, vorher fest 60 s) (gebaut: der Server bemerkt Schreiben in `auto` und `preview` über inotify (Eigentümer 21.12.2026), sucht nach der Wartezeit (`quiet_for` in `kontor.yaml`, ab 10 s) und 5 s Zugabe ruhige neue oder geänderte Ordner und speichert die Treffer; alle 10 min sieht er trotzdem nach, für Netzlaufwerke, auf denen inotify nichts meldet; Eigentümer 21.12.2026: nur diese beiden Ordner) | M | 2 |
 | E-07 | Bis zu fünf Treffer, Unterschiede je Titel sichtbar; andere ID oder URL eingeben (gebaut: `kontor search` sucht und bewertet bis zu fünf Treffer gegen die Tags, `kontor preview` nimmt ID oder Adresse; die Seite „Eingang“ zeigt je gesuchtem Ordner den besten Treffer, die Übereinstimmung, „sicher“ ab der Schwelle (E-05) und die Zahl weiterer, das Feld „oder ID / Adresse“ nimmt eine andere ID oder URL, und die Liste der Änderungen unter der Zeile zeigt je Datei und Tag, was neu, entfernt oder geändert wird; „Vorschau“ und „Einlagern“ lagern einen Ordner ein) | M | 2 |
@@ -50,10 +50,10 @@
 
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
-| W-01 | Selbst wieder suchen, Abstand einstellbar; „jetzt suchen“ jederzeit (gebaut: nach 1, 3 und 7 Tagen, dann wöchentlich, `search_again`; höchstens zehn Ordner in zehn Minuten; was sicher gefunden ist, eine Vorschau oder ein Problem hat, wartet auf den Eigentümer; „Jetzt suchen“ für gewählte Ordner; #NR) | M | 3 |
+| W-01 | Selbst wieder suchen, Abstand einstellbar; „jetzt suchen“ jederzeit (gebaut: nach 1, 3 und 7 Tagen, dann wöchentlich, `search_again`; höchstens zehn Ordner in zehn Minuten; was sicher gefunden ist, eine Vorschau oder ein Problem hat, wartet auf den Eigentümer; „Jetzt suchen“ für gewählte Ordner; #78) | M | 3 |
 | W-02 | Quell-URL am Album speichern und in MusicBrainz danach suchen | M | 3 |
-| W-03 | Melden, wenn ein Treffer da ist (begonnen: die Seite „Eingang“ nennt die Ordner oben, #NR; offen: Nachricht nach außen, mit B-04) | M | 3 |
-| W-04 | Album nach `bootleg` geben, wenn es nie einen Eintrag geben wird (gebaut: „Verschieben“, #NR) | M | 3 |
+| W-03 | Melden, wenn ein Treffer da ist (begonnen: die Seite „Eingang“ nennt die Ordner oben, #78; offen: Nachricht nach außen, mit B-04) | M | 3 |
+| W-04 | Album nach `bootleg` geben, wenn es nie einen Eintrag geben wird (gebaut: „Verschieben“, #78) | M | 3 |
 | H-01 | Angaben aus Dateien: Titel, Künstler, Längen, Discs, Cover | M | 3 |
 | H-02 | Harmony mit URL oder Barcode öffnen | M | 3 |
 | H-03 | VGMdb per Bookmarklet, mit Originalschrift, Umschrift und Katalognummer | M | 3 |
