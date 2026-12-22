@@ -1,0 +1,31 @@
+[info] Input #0, flac, from 'file:hollow8000.flac':
+[info]   Metadata:
+[info]     encoder         : Lavf63.16.100
+[info]   Duration: 00:00:10.00, bitrate: 1144 kb/s
+[info]   Stream #0:0: Audio: flac, 48000 Hz, stereo, s32 (24 bit)
+[info] Stream mapping:
+[info]   Stream #0:0 -> #0:0 (flac (native) -> pcm_s16le (native))
+[af#0:0 @ 0x55a91bd42840] [warning] No filtered frames for output stream, trying to initialize anyway.
+[info] Output #0, null, to 'pipe:':
+[info]   Metadata:
+[info]     encoder         : Lavf63.16.100
+[info]   Stream #0:0: Audio: pcm_s16le, 48000 Hz, stereo, s16, 1536 kb/s
+[info]     Metadata:
+[info]       encoder         : Lavc63.24.100 pcm_s16le
+[Parsed_ebur128_0 @ 0x7f1bb8003880] [info] Summary:
+
+  Integrated loudness:
+    I:         -70.0 LUFS
+    Threshold:   0.0 LUFS
+
+  Loudness range:
+    LRA:         0.0 LU
+    Threshold:   0.0 LUFS
+    LRA low:     0.0 LUFS
+    LRA high:    0.0 LUFS
+
+  True peak:
+    Peak:        0.0 dBFS
+[out#0/null @ 0x55a91bd40980] [info] video:0KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+[out#0/null @ 0x55a91bd40980] [warning] Output file is empty, nothing was encoded(check -ss / -t / -frames parameters if used)
+[info] size=N/A time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00    
