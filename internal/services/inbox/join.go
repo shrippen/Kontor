@@ -21,9 +21,9 @@ var (
 	// ErrNumbers means the tracks of the album to complete cannot be told
 	// apart by disc and track number.
 	ErrNumbers = errors.New("the album in the library has tracks without a number of their own")
-	// ErrUnlike means the numbers and titles of the album to complete are
-	// not those of the release, so what it lacks cannot be told.
-	ErrUnlike = errors.New("the album in the library is numbered or named unlike the release")
+	// ErrUnlike means the tracks of the album to complete contradict the
+	// release or fit several of its tracks, so what it lacks cannot be told.
+	ErrUnlike = errors.New("the tracks of the album in the library cannot be told apart by the release")
 	// ErrNothingLacks means the album has every track of the folder.
 	ErrNothingLacks = errors.New("nothing to add: the album in the library has these tracks")
 	// ErrElsewhere means the folder rules put the new tracks into another
@@ -102,8 +102,8 @@ func (s *Service) join(folder, releaseID string, release []model.ReleaseTrack, w
 	if err != nil {
 		return nil, nil, err
 	}
-	// The numbers count only if titles and lengths agree with them: disc 2
-	// may go on counting from disc 1, or a gap may be numbered away.
+	// The numbers count only if no title or length speaks against them: disc
+	// 2 may go on counting from disc 1, or a gap may be numbered away.
 	if _, err := match.Assign(found.Tracks, release); err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrUnlike, err)
 	}
@@ -127,8 +127,8 @@ func (s *Service) join(folder, releaseID string, release []model.ReleaseTrack, w
 	return album, lacking, nil
 }
 
-// coverIn says whether an album has a cover: a readable picture named like
-// one in its own folder, as the catalogue sees it.
+// coverIn says whether an album has a cover: a readable picture in its own
+// folder with a name Navidrome takes for one (A-15), not only cover.*.
 func (s *Service) coverIn(folder string, names []string) (bool, error) {
 	for _, name := range names {
 		if strings.Contains(name, "/") || coverRank(name) < 0 {
