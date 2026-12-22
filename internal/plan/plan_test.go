@@ -208,7 +208,7 @@ func TestShelveMove(t *testing.T) {
 	if !reflect.DeepEqual(change.Steps, want) {
 		t.Errorf("steps %+v", change.Steps)
 	}
-	if got := Landing(change); got != to {
+	if got, ok := Landing(change); !ok || got != to {
 		t.Errorf("landing %s, want %s", got, to)
 	}
 }
@@ -228,7 +228,7 @@ func TestShelveTrash(t *testing.T) {
 	if want := (model.Place{Root: model.RootTrash, Rel: "20261222-030405-inbox/auto/Ann - Fog/CD2/02.flac"}); last.To != want {
 		t.Errorf("last file to %s, want %s", last.To, want)
 	}
-	if got := Landing(change); got != to {
+	if got, ok := Landing(change); !ok || got != to {
 		t.Errorf("landing %s, want %s", got, to)
 	}
 }
@@ -248,6 +248,9 @@ func TestShelveReverse(t *testing.T) {
 	back := Reverse(change)
 	if back.Kind != model.ChangeUndo || back.Undoes != 7 || back.Folder != "preview/x" || len(back.Steps) != 3 {
 		t.Fatalf("reverse %+v", back)
+	}
+	if got, ok := Landing(back); !ok || got != inbox("preview/x") {
+		t.Errorf("landing of the undo %s %v", got, ok)
 	}
 	for i, step := range back.Steps {
 		orig := change.Steps[len(change.Steps)-1-i]

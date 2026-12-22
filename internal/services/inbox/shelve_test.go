@@ -4,11 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
 
@@ -27,7 +29,9 @@ func shelver(t *testing.T, folders ...string) *Service {
 			t.Fatal(err)
 		}
 	}
-	s := New(testkit.Folders(t), nil, nil, nil, matches, Rules{})
+	folder := testkit.Folders(t)
+	changes := change.New(repos.NewChanges(d), repos.NewMark(d), nil, folder)
+	s := New(folder, nil, nil, changes, matches, Rules{})
 	s.writing.Store(true)
 	return s
 }
@@ -90,5 +94,31 @@ func TestAskTrashFull(t *testing.T) {
 	taken, skipped, err := s.AskTrash(folders)
 	if err != nil || taken != askQueue || skipped != 3 {
 		t.Errorf("taken %d, skipped %d, %v, want %d, 3, nil", taken, skipped, err, askQueue)
+	}
+}
+
+// Showing a move names target and reason per folder and queues nothing.
+func TestShowMoves(t *testing.T) {
+	s := shelver(t, "preview/a", "preview/b", "bootleg/c")
+	s.counting("preview/b", +1)
+
+	got, err := s.ShowMoves([]string{"preview/a", "preview/b", "bootleg/c", "bootleg/gone"}, "bootleg")
+	want := []Shelving{
+		{Folder: "preview/a", To: "inbox/bootleg/a"},
+		{Folder: "preview/b", To: "inbox/bootleg/b", Skip: skipComputing},
+		{Folder: "bootleg/c", To: "inbox/bootleg/c", Skip: skipSameLane},
+		{Folder: "bootleg/gone", To: "inbox/bootleg/gone", Skip: skipUnknown},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("got %+v %v, want %+v", got, err, want)
+	}
+	if trash, err := s.ShowTrash([]string{"preview/a"}); err != nil || len(trash) != 1 || trash[0].To != "" || trash[0].Skip != "" {
+		t.Errorf("trash: %+v %v", trash, err)
+	}
+	if len(s.asks) != 0 {
+		t.Errorf("%d asks queued", len(s.asks))
+	}
+	if _, err := s.ShowMoves([]string{"preview/a"}, "nope"); !errors.Is(err, ErrNoLane) {
+		t.Errorf("lane nope: %v", err)
 	}
 }

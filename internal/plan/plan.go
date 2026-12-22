@@ -160,14 +160,19 @@ func InTrash(folder string, now time.Time) model.Place {
 	return model.Place{Root: model.RootTrash, Rel: path.Join(now.UTC().Format(trashStamp)+"-inbox", folder)}
 }
 
-// Landing is the folder a shelve change moves its files to.
-func Landing(change model.Change) model.Place {
+// Landing is the folder a change of the inbox moves its files to: for a
+// shelve the new place, for its undo the old one. Not ok for a change that
+// does something else, e.g. the undo of an import.
+func Landing(change model.Change) (place model.Place, ok bool) {
 	if len(change.Steps) == 0 {
-		return model.Place{}
+		return model.Place{}, false
 	}
 	step := change.Steps[0]
+	if change.Kind == model.ChangeUndo {
+		return model.Place{Root: step.To.Root, Rel: change.Folder}, step.To.Root == model.RootInbox
+	}
 	name := strings.TrimPrefix(step.From.Rel, change.Folder+"/")
-	return model.Place{Root: step.To.Root, Rel: strings.TrimSuffix(step.To.Rel, "/"+name)}
+	return model.Place{Root: step.To.Root, Rel: strings.TrimSuffix(step.To.Rel, "/"+name)}, true
 }
 
 // diff returns the tags that change, with their old and new values. Another

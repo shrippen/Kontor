@@ -88,18 +88,81 @@ func (s *server) previewAll(w http.ResponseWriter, r *http.Request) {
 	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.inbox.AskPreviews(foldersOf(plans)) })
 }
 
-// moveAll queues the move of the chosen folders to the chosen lane (E-11)
-// and shows the page with how many were taken.
+// confirmed is the value of "confirm" in the form of a move or of the
+// trash that was shown the owner.
+const confirmed = "1"
+
+// moveAll shows what moving the chosen folders to the chosen lane would
+// do (A-01); only the form of that page, sent with confirm, queues it
+// (E-11) and shows the inbox with how many were taken.
 func (s *server) moveAll(w http.ResponseWriter, r *http.Request) {
-	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) {
-		return s.inbox.AskMoves(foldersOf(plans), r.PostFormValue("lane"))
+	s.shelveAll(w, r, shelveForm{
+		kind: "move",
+		show: func(folders []string) ([]inbox.Shelving, error) {
+			return s.inbox.ShowMoves(folders, r.PostFormValue("lane"))
+		},
+		ask: func(folders []string) (int, int, error) { return s.inbox.AskMoves(folders, r.PostFormValue("lane")) },
 	})
 }
 
-// trashAll queues the chosen folders to be put in the trash (E-11) and
-// shows the page with how many were taken.
+// trashAll is moveAll for the trash.
 func (s *server) trashAll(w http.ResponseWriter, r *http.Request) {
-	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.inbox.AskTrash(foldersOf(plans)) })
+	s.shelveAll(w, r, shelveForm{kind: "trash", show: s.inbox.ShowTrash, ask: s.inbox.AskTrash})
+}
+
+// shelveForm is what moveAll and trashAll differ in.
+type shelveForm struct {
+	kind string
+	show func([]string) ([]inbox.Shelving, error)
+	ask  func([]string) (int, int, error)
+}
+
+// confirmView is the page that asks before a move or the trash.
+type confirmView struct {
+	Kind  string // "move" or "trash"
+	Lane  string
+	Picks []string // the values of the chosen check boxes, sent again
+	Rows  []inbox.Shelving
+	Goes  int // the rows that are not skipped
+}
+
+func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveForm) {
+	r.Body = http.MaxBytesReader(w, r.Body, manyLimit)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	picks := r.PostForm["pick"]
+	if len(picks) == 0 {
+		http.Error(w, errNoChoice.Error(), http.StatusBadRequest)
+		return
+	}
+	plans, broken := parsePicks(picks)
+	folders := foldersOf(plans)
+
+	if r.PostFormValue("confirm") != confirmed {
+		rows, err := form.show(folders)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		view := confirmView{Kind: form.kind, Lane: r.PostFormValue("lane"), Picks: picks, Rows: rows}
+		for _, row := range rows {
+			if row.Skip == "" {
+				view.Goes++
+			}
+		}
+		s.render(w, r, "bestaetigen", "nav.inbox", view)
+		return
+	}
+
+	taken, skipped, err := form.ask(folders)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	query := url.Values{takenKey: {strconv.Itoa(taken)}, skippedKey: {strconv.Itoa(skipped + broken)}}
+	http.Redirect(w, r, "/eingang?"+query.Encode(), http.StatusSeeOther)
 }
 
 func foldersOf(plans []inbox.Plan) []string {

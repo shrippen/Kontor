@@ -161,9 +161,11 @@ func TestShelveNotNow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	all := []string{"preview/busy", "preview/twin", "preview/free"}
-	if taken, skipped, err := a.inbox.AskMoves(all, "bootleg"); err != nil || taken != 3 || skipped != 0 {
-		t.Fatalf("move: taken %d, skipped %d, %v, want 3, 0, nil", taken, skipped, err)
+	if taken, _, err := a.inbox.AskTrash([]string{"preview/busy"}); err != nil || taken != 1 {
+		t.Fatalf("trash: taken %d, %v, want 1", taken, err)
+	}
+	if taken, skipped, err := a.inbox.AskMoves([]string{"preview/twin", "preview/free"}, "bootleg"); err != nil || taken != 2 || skipped != 0 {
+		t.Fatalf("move: taken %d, skipped %d, %v, want 2, 0, nil", taken, skipped, err)
 	}
 	waitFor(t, "the free folder", gone(t, matches, "preview/free"))
 
@@ -175,5 +177,56 @@ func TestShelveNotNow(t *testing.T) {
 	}
 	if p := stored(t, matches)["preview/twin"].Problem; !strings.Contains(p, "exists already") {
 		t.Errorf("problem of the twin: %q", p)
+	}
+}
+
+// imported makes an auto folder with an import and returns the number of
+// that import.
+func imported(t *testing.T, a *app, matches *repos.Matches, later time.Time) int64 {
+	t.Helper()
+	makeSure(t, matches, map[string]float64{"auto/sure": 100})
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	id, state, err := a.changes.Tried("auto/sure")
+	if err != nil || id == 0 || state != model.StateApplied {
+		t.Fatalf("tried %d %s %v", id, state, err)
+	}
+	return id
+}
+
+// A folder with an import keeps its place: moving it is skipped, so its
+// import stays on record and no second one can start.
+func TestShelveImportedStaysPut(t *testing.T) {
+	a, folders, matches := autoApp(t, "auto/sure", "preview/free")
+	imported(t, a, matches, searchAll(t, a))
+	watching(t, a)
+
+	if taken, skipped, err := a.inbox.AskMoves([]string{"auto/sure", "preview/free"}, "bootleg"); err != nil || taken != 1 || skipped != 1 {
+		t.Fatalf("move: taken %d, skipped %d, %v, want 1, 1, nil", taken, skipped, err)
+	}
+	waitFor(t, "the free folder", gone(t, matches, "preview/free"))
+	if !onDisk(folders, model.RootInbox, "auto/sure/track 1.flac") || onDisk(folders, model.RootInbox, "bootleg/sure") {
+		t.Error("an imported folder was moved")
+	}
+	if r := resultOf(t, a, "auto/sure"); r.Import != model.StateApplied {
+		t.Errorf("import shown %q, want applied", r.Import)
+	}
+}
+
+// Only the trash takes an imported folder, and undo gives it back its old
+// place and its old record.
+func TestShelveImportedTrashUndo(t *testing.T) {
+	a, _, matches := autoApp(t, "auto/sure")
+	was := imported(t, a, matches, searchAll(t, a))
+	watching(t, a)
+
+	if taken, _, err := a.inbox.AskTrash([]string{"auto/sure"}); err != nil || taken != 1 {
+		t.Fatalf("trash: taken %d, %v", taken, err)
+	}
+	waitFor(t, "the trash", gone(t, matches, "auto/sure"))
+	kontor(t, "undo", fmt.Sprint(shelved(t, a)))
+	if id, state, err := a.changes.Tried("auto/sure"); err != nil || id != was || state != model.StateApplied {
+		t.Errorf("tried after undo: %d %s %v, want %d applied", id, state, err, was)
 	}
 }

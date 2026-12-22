@@ -252,3 +252,96 @@ func TestShelveRefusesChangedFile(t *testing.T) {
 		}
 	}
 }
+
+// An error at any step of the undo takes it back: the folder stays where
+// the change put it.
+func TestShelveUndoErrorAtEveryStep(t *testing.T) {
+	for name, to := range targets() {
+		for at := range shelfSteps {
+			w := newWorld(t)
+			w.shelf(t)
+			planned := w.plannedShelve(t, to)
+			if err := w.good().Apply(planned.ID); err != nil {
+				t.Fatal(err)
+			}
+			moved := testkit.Tree(t, w.folders[model.RootInbox])
+			trash := testkit.Tree(t, w.folders[model.RootTrash])
+
+			failing := &testkit.Failing{Writer: apply.New(w.folders, apply.Writable), Folders: w.folders, At: at}
+			if _, err := w.service(failing).Undo(planned.ID); !errors.Is(err, testkit.ErrFail) {
+				t.Errorf("%s at %d: %v", name, at, err)
+			}
+			if got := testkit.Tree(t, w.folders[model.RootInbox]); !maps.Equal(got, moved) {
+				t.Errorf("%s at %d: inbox differs: %v", name, at, got)
+			}
+			if got := testkit.Tree(t, w.folders[model.RootTrash]); !maps.Equal(got, trash) {
+				t.Errorf("%s at %d: trash differs: %v", name, at, got)
+			}
+			if state := w.state(t, planned.ID); state != model.StateApplied {
+				t.Errorf("%s at %d: the change is %s, want applied", name, at, state)
+			}
+		}
+	}
+}
+
+// A crash before, during and after any step of the undo is repaired: the
+// folder is back as it was, and the change counts as undone.
+func TestShelveUndoCrashAtEveryStep(t *testing.T) {
+	for name, to := range targets() {
+		for _, how := range []testkit.FailHow{testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter} {
+			for at := range shelfSteps {
+				w := newWorld(t)
+				inbox := w.shelf(t)
+				trash := testkit.Tree(t, w.folders[model.RootTrash])
+				planned := w.plannedShelve(t, to)
+				if err := w.good().Apply(planned.ID); err != nil {
+					t.Fatal(err)
+				}
+
+				failing := &testkit.Failing{Writer: apply.New(w.folders, apply.Writable), Folders: w.folders, At: at, How: how}
+				crash(t, func() { _, _ = w.service(failing).Undo(planned.ID) })
+				if err := w.good().Repair(); err != nil {
+					t.Fatalf("%s: crash %d at %d: %v", name, how, at, err)
+				}
+				if got := testkit.Tree(t, w.folders[model.RootInbox]); !maps.Equal(got, inbox) {
+					t.Errorf("%s: crash %d at %d: inbox differs: %v", name, how, at, got)
+				}
+				if got := testkit.Tree(t, w.folders[model.RootTrash]); !maps.Equal(got, trash) {
+					t.Errorf("%s: crash %d at %d: trash differs: %v", name, how, at, got)
+				}
+				if state := w.state(t, planned.ID); state != model.StateUndone {
+					t.Errorf("%s: crash %d at %d: the change is %s, want undone", name, how, at, state)
+				}
+			}
+		}
+	}
+}
+
+// Another album took the old place: the undo stops before any step and
+// leaves both folders as they are.
+func TestShelveUndoRefusesTakenPlace(t *testing.T) {
+	w := newWorld(t)
+	w.shelf(t)
+	planned := w.plannedShelve(t, plan.InLane(shelfFolder, "bootleg"))
+	if err := w.good().Apply(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	newer := filepath.Join(w.folders[model.RootInbox], shelfFolder)
+	if err := os.MkdirAll(newer, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(newer, "other.flac"), []byte("other"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	inbox := testkit.Tree(t, w.folders[model.RootInbox])
+
+	if _, err := w.good().Undo(planned.ID); !errors.Is(err, change.ErrOccupied) {
+		t.Errorf("undo: %v, want ErrOccupied", err)
+	}
+	if got := testkit.Tree(t, w.folders[model.RootInbox]); !maps.Equal(got, inbox) {
+		t.Errorf("inbox changed: %v", got)
+	}
+	if state := w.state(t, planned.ID); state != model.StateApplied {
+		t.Errorf("state %s, want applied", state)
+	}
+}

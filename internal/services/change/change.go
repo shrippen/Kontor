@@ -440,8 +440,11 @@ func (s *Service) vacant(change model.Change) error {
 		if taken {
 			return fmt.Errorf("%w: %s", ErrTaken, change.Folder)
 		}
-	case model.ChangeShelve:
-		landing := plan.Landing(change)
+	case model.ChangeShelve, model.ChangeUndo:
+		landing, ok := plan.Landing(change)
+		if !ok {
+			return nil
+		}
 		taken, err := scan.Exists(s.folders, landing)
 		if err != nil {
 			return err

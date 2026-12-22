@@ -92,7 +92,22 @@ inbox.previewmany.hint: Folders with a current preview are skipped.
 inbox.lane: Target lane
 inbox.movemany: Move
 inbox.trashmany: To the trash
-inbox.shelvehint: "Moving and deleting skips folders with a running preview; deleting only moves to the trash."
+inbox.shelvehint: "Moving and deleting skips folders with a running preview; a stored folder goes to the trash only. A confirmation comes first."
+confirm.move: Move folders?
+confirm.trash: Put folders in the trash?
+confirm.sum: "%s of %s folders will be touched."
+confirm.from: From
+confirm.to: To
+confirm.skip: Skipped
+confirm.trashname: Trash
+confirm.undo: Every change can be taken back with "kontor undo"; nothing is deleted for good.
+confirm.yesmove: Yes, move
+confirm.yestrash: Yes, to the trash
+confirm.cancel: Cancel
+inbox.skip.unknown: unknown
+inbox.skip.computing: a preview runs
+inbox.skip.imported: stored; only the trash takes it
+inbox.skip.samelane: in this lane already
 inbox.storemany: Store chosen
 inbox.pick: "Choose: %s"
 inbox.asked: "%s requests taken, %s skipped."
