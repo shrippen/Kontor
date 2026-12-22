@@ -202,6 +202,14 @@ func (r *Rules) build(rule rule, s scope, ext string) (string, error) {
 	return path.Join(names...), nil
 }
 
+// Name turns text into the name of one folder, by the same replacements as
+// the rules' paths; end is put after it and counts for its length.
+//
+//	Name("Ann - AC/DC", " (2)") -> "Ann - AC_DC (2)"
+func (r *Rules) Name(text, end string) string {
+	return r.clean(strings.ReplaceAll(text, "/", "_"), end)
+}
+
 // clean turns one name into what may lie on disk. A cut can leave a space
 // or dot at the end, so the replacements run again after it.
 func (r *Rules) clean(name, ext string) string {

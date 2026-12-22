@@ -1,4 +1,4 @@
-{{define "page"}}{{$l := .Lang}}{{with .Data}}
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{if eq .Kind "split"}}{{template "split" (list $l .Split)}}{{else}}
 <div class="page-head"><div><h1 class="page-title">{{if eq .Kind "move"}}{{t $l "confirm.move"}}{{else}}{{t $l "confirm.trash"}}{{end}}</h1>
 <p class="sub">{{t $l "confirm.sum" (num $l .Goes) (num $l (len .Rows))}}</p></div></div>
 <div class="table-wrap"><table class="table cards-sm">
@@ -16,6 +16,28 @@
   {{if eq .Kind "move"}}<input type="hidden" name="lane" value="{{.Lane}}">{{end}}
   <input type="hidden" name="confirm" value="1">
   {{if eq .Kind "move"}}<button class="btn btn-primary btn-sm">{{t $l "confirm.yesmove"}}</button>{{else}}<button class="btn btn-danger btn-sm">{{t $l "confirm.yestrash"}}</button>{{end}}
+  <a class="btn btn-outline btn-sm" href="/eingang">{{t $l "confirm.cancel"}}</a>
+</form>
+{{end}}{{end}}{{end}}
+
+{{define "split"}}{{$l := index . 0}}{{with index . 1}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "confirm.split"}}</h1>
+<p class="sub"><code>inbox/{{.Folder}}</code></p></div></div>
+<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "confirm.album"}}</th><th>{{t $l "confirm.tracks"}}</th><th>{{t $l "confirm.to"}}</th></tr></thead>
+  <tbody>{{range .Parts}}<tr>
+    <td data-label="{{t $l "confirm.album"}}">{{.Name}}</td>
+    <td data-label="{{t $l "confirm.tracks"}}">{{num $l .Tracks}}</td>
+    <td data-label="{{t $l "confirm.to"}}"><code>{{.To}}</code></td>
+  </tr>{{end}}</tbody>
+</table></div>
+{{if .Stays}}<p class="callout">{{t $l "confirm.stays"}} {{range $i, $f := .Stays}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}</p>
+{{else}}<p class="sub">{{t $l "confirm.nothingstays"}}</p>{{end}}
+<p class="sub">{{t $l "confirm.maybe"}}</p>
+<p class="sub">{{t $l "confirm.undo"}}</p>
+<form class="btn-row" method="post" action="/eingang/teilen">
+  <input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="confirm" value="1">
+  <button class="btn btn-primary btn-sm">{{t $l "confirm.yessplit"}}</button>
   <a class="btn btn-outline btn-sm" href="/eingang">{{t $l "confirm.cancel"}}</a>
 </form>
 {{end}}{{end}}

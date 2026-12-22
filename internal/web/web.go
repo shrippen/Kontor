@@ -15,6 +15,7 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/services/auth"
+	"kontor/internal/services/change"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
@@ -70,6 +71,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, sig
 	mux.HandleFunc("POST /eingang/einlagern-alle", s.storeAll)
 	mux.HandleFunc("POST /eingang/verschieben-alle", s.moveAll)
 	mux.HandleFunc("POST /eingang/loeschen-alle", s.trashAll)
+	mux.HandleFunc("POST /eingang/teilen", s.split)
 	mux.HandleFunc("GET "+historyPath, s.historyPage)
 	mux.HandleFunc("GET "+historyPath+"/{id}", s.changePage)
 	mux.HandleFunc("POST "+historyPath+"/{id}/zuruecknehmen", s.undo)
@@ -143,7 +145,7 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
-	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside),
+	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside), errors.Is(err, inbox.ErrNoSplit), errors.Is(err, change.ErrOccupied),
 		errors.Is(err, history.ErrReadOnly), errors.Is(err, history.ErrNotNow), errors.Is(err, jobs.ErrFull):
 		http.Error(w, err.Error(), http.StatusConflict)
 		return

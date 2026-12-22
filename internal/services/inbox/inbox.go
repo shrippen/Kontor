@@ -306,7 +306,16 @@ func (s *Service) albumsOf(folder string) ([]model.Group, error) {
 	if err != nil {
 		return nil, err
 	}
-	return match.Albums(found.Tracks), nil
+	return s.partsOf(folder, found.Tracks)
+}
+
+// partsOf is albumsOf for the tracks already read.
+func (s *Service) partsOf(folder string, tracks []model.Track) ([]model.Group, error) {
+	names, err := scan.Names(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	if err != nil {
+		return nil, err
+	}
+	return match.Parts(folder, tracks, names), nil
 }
 
 // look is Search that also tells what the folder holds.
@@ -319,7 +328,9 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 		return nil, seen{}, &folderError{fmt.Errorf("%w: %s", errEmpty, folder)}
 	}
 	info := seen{sound: model.SoundOf(found.Tracks, 0)}
-	info.albums = match.Albums(found.Tracks)
+	if info.albums, err = s.partsOf(folder, found.Tracks); err != nil {
+		return nil, seen{}, &folderError{err}
+	}
 
 	tags := found.Tracks[0].Tags
 	artist := wrkit.Get(tags, model.TagAlbumArtist)

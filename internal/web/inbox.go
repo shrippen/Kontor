@@ -133,9 +133,31 @@ type shelveForm struct {
 	ask  func([]string) (int, int, error)
 }
 
-// confirmView is the page that asks before a move or the trash.
+// split shows what splitting a folder of several albums would do (E-12);
+// only the form of that page, sent with confirm, queues it.
+func (s *server) split(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	folder := r.PostFormValue("folder")
+	if r.PostFormValue("confirm") != confirmed {
+		shown, err := s.inbox.ShowSplit(folder)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{Kind: "split", Split: shown})
+		return
+	}
+	if err := s.inbox.AskSplit(folder); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+}
+
+// confirmView is the page that asks before a move, the trash or a split.
 type confirmView struct {
-	Kind  string // "move" or "trash"
+	Kind  string // "move", "trash" or "split"
+	Split inbox.Splitting
 	Lane  string
 	Picks []string // the values of the chosen check boxes, sent again
 	Rows  []inbox.Shelving

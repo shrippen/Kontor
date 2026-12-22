@@ -24,6 +24,7 @@ type Result struct {
 	Joins     string            // the library folder the preview adds lacking tracks to (E-10), or ""
 	Warning   string            // what the preview warns of: damaged files (E-13), or ""
 	Computing bool              // a preview of it waits or runs
+	Divisible bool              // the owner may ask to split it now (AskSplit)
 	Stale     bool              // the folder changed after the preview: a new one is needed
 	Bootleg   bool              // from bootleg: never searched, keeps its own tags (E-03)
 	There     *There            // the album of the library it is in already, with both sounds (E-10); nil if none
@@ -61,6 +62,7 @@ func (s *Service) Results() ([]Result, error) {
 		}
 		r.Import = tried[f.Folder]
 		r.Askable = s.Writes() && r.Import == ""
+		r.Divisible = s.Writes() && divisible(f) && !standing(r.Import) && !s.computing(f.Folder)
 		var planned model.Change
 		if r.Askable {
 			if planned, err = s.offer(&r); err != nil {

@@ -208,8 +208,8 @@ func TestShelveMove(t *testing.T) {
 	if !reflect.DeepEqual(change.Steps, want) {
 		t.Errorf("steps %+v", change.Steps)
 	}
-	if got, ok := Landing(change); !ok || got != to {
-		t.Errorf("landing %s, want %s", got, to)
+	if got := Landings(change); !slices.Equal(got, []model.Place{to}) {
+		t.Errorf("landings %s, want %s", got, to)
 	}
 }
 
@@ -228,7 +228,7 @@ func TestShelveTrash(t *testing.T) {
 	if want := (model.Place{Root: model.RootTrash, Rel: "20261222-030405-inbox/auto/Ann - Fog/CD2/02.flac"}); last.To != want {
 		t.Errorf("last file to %s, want %s", last.To, want)
 	}
-	if got, ok := Landing(change); !ok || got != to {
+	if got := Landings(change); !slices.Equal(got, []model.Place{to}) {
 		t.Errorf("landing %s, want %s", got, to)
 	}
 }
@@ -249,8 +249,8 @@ func TestShelveReverse(t *testing.T) {
 	if back.Kind != model.ChangeUndo || back.Undoes != 7 || back.Folder != "preview/x" || len(back.Steps) != 3 {
 		t.Fatalf("reverse %+v", back)
 	}
-	if got, ok := Landing(back); !ok || got != inbox("preview/x") {
-		t.Errorf("landing of the undo %s %v", got, ok)
+	if got := Landings(back); !slices.Equal(got, []model.Place{inbox("preview/x")}) {
+		t.Errorf("landings of the undo %s", got)
 	}
 	for i, step := range back.Steps {
 		orig := change.Steps[len(change.Steps)-1-i]
@@ -412,6 +412,39 @@ func TestReplaceReverse(t *testing.T) {
 		}
 		if orig.Kind == model.StepCopy && step.To.Root != model.RootTrash {
 			t.Errorf("step %d: the new file does not go to the trash: %+v", i, step)
+		}
+	}
+}
+
+// A split moves the files of each part, names kept; its undo creates no
+// folder that must be free. Fewer than two parts, or two for one folder,
+// are refused.
+func TestSplit(t *testing.T) {
+	a, b := inbox("preview/x - A"), inbox("preview/x - B")
+	parts := []Part{{To: a, Held: []Held{{Name: "01.flac", Sum: "a"}}}, {To: b, Held: []Held{{Name: "CD2/02.flac", Sum: "b"}}}}
+	change, err := Split("preview/x", parts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []model.Step{
+		{Kind: model.StepMove, From: inbox("preview/x/01.flac"), To: inbox("preview/x - A/01.flac"), FromSum: "a"},
+		{Kind: model.StepMove, From: inbox("preview/x/CD2/02.flac"), To: inbox("preview/x - B/CD2/02.flac"), FromSum: "b"},
+	}
+	if change.Kind != model.ChangeShelve || change.Folder != "preview/x" || !reflect.DeepEqual(change.Steps, want) {
+		t.Errorf("change %+v", change)
+	}
+	if got := Landings(change); !slices.Equal(got, []model.Place{a, b}) {
+		t.Errorf("landings %s", got)
+	}
+	if got := Landings(Reverse(change)); len(got) != 0 {
+		t.Errorf("landings of the undo %s", got)
+	}
+
+	twice := []Part{parts[0], {To: inbox("preview/x - a"), Held: parts[1].Held}}
+	for name, bad := range map[string][]Part{"one part": parts[:1], "same folder": twice, "empty part": {parts[0], {To: b}}} {
+		if _, err := Split("preview/x", bad); !errors.Is(err, ErrPlan) {
+			t.Errorf("%s: %v, want ErrPlan", name, err)
 		}
 	}
 }
