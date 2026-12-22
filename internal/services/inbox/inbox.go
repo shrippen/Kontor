@@ -58,6 +58,8 @@ type Service struct {
 	mb      *musicbrainz.Client
 	lyrics  Lyrics // nil: no lyrics are asked for
 	meter   Meter  // nil: no loudness tags
+	tempo   Tempo  // nil: no BPM
+	keys    Keys   // nil: no key
 	memory  memory // what mb and lyrics answered (Remember)
 	changes *change.Service
 	matches *repos.Matches
@@ -139,7 +141,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	if err != nil {
 		return Preview{}, err
 	}
-	if err := s.louden(ctx, wishes, album.gains()); err != nil {
+	if err := s.listen(ctx, wishes, album.gains()); err != nil {
 		return Preview{}, err
 	}
 

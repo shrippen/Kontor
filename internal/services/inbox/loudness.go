@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/drivers/keyfinder"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 )
@@ -48,13 +49,23 @@ func (s *Service) louden(ctx context.Context, wishes []plan.Wish, gains plan.Gai
 	return nil
 }
 
-// measure measures the files of the wishes, a few at once. The first
-// failure stops the others.
+// measure measures the files of the wishes.
 func (s *Service) measure(ctx context.Context, wishes []plan.Wish) ([]model.Loudness, error) {
+	out := make([]model.Loudness, len(wishes))
+	err := s.each(ctx, wishes, func(ctx context.Context, i int, file string) error {
+		measured, err := s.meter.Measure(ctx, file)
+		out[i] = measured
+		return err
+	})
+	return out, err
+}
+
+// each calls fn for the file of every wish, a few at once. The first failure
+// stops the others.
+func (s *Service) each(ctx context.Context, wishes []plan.Wish, fn func(ctx context.Context, i int, file string) error) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
-	out := make([]model.Loudness, len(wishes))
 	free := make(chan struct{}, measuredAtOnce)
 	var running sync.WaitGroup
 	for i, wish := range wishes {
@@ -69,18 +80,21 @@ func (s *Service) measure(ctx context.Context, wishes []plan.Wish) ([]model.Loud
 		}
 		running.Go(func() {
 			defer func() { <-free }()
-			measured, err := s.meter.Measure(ctx, file)
-			if err != nil {
-				err = fmt.Errorf("measure %s: %w", wish.Track.Place, err)
-				if errors.Is(err, ffmpeg.ErrStopped) || errors.Is(err, ffmpeg.ErrMissing) {
-					err = &outsideError{err}
-				}
-				cancel(err)
-				return
+			if err := fn(ctx, i, file); err != nil {
+				cancel(failedTool(fmt.Errorf("measure %s: %w", wish.Track.Place, err)))
 			}
-			out[i] = measured
 		})
 	}
 	running.Wait()
-	return out, context.Cause(ctx)
+	return context.Cause(ctx)
+}
+
+// failedTool marks a failure that is about the program, not the file.
+func failedTool(err error) error {
+	for _, outside := range []error{ffmpeg.ErrStopped, ffmpeg.ErrMissing, keyfinder.ErrStopped, keyfinder.ErrMissing} {
+		if errors.Is(err, outside) {
+			return &outsideError{err}
+		}
+	}
+	return err
 }

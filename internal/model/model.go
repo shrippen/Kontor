@@ -51,6 +51,10 @@ const (
 	TagTrack          = "TRACKNUMBER"
 	TagTrackTotal     = "TRACKTOTAL"
 
+	// What the sound tells (E-17).
+	TagTempo = "BPM"
+	TagKey   = "INITIALKEY"
+
 	// Loudness (E-17): ReplayGain, for Opus the gains of R128.
 	TagTrackGain     = "REPLAYGAIN_TRACK_GAIN"
 	TagTrackPeak     = "REPLAYGAIN_TRACK_PEAK"
