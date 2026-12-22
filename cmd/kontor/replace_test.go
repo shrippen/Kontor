@@ -373,3 +373,51 @@ func TestReplaceNeedsSearch(t *testing.T) {
 		t.Errorf("got %v, want a hint to kontor serve", err)
 	}
 }
+
+// A folder an undo brought back still says that the library has its album,
+// which it can replace: brought back from the trash, and by the undo of a
+// replacement.
+func TestReplaceBroughtBack(t *testing.T) {
+	const folder = "preview/new album"
+	a, folders, matches := autoApp(t, folder)
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{folder: 80})
+	oldAlbum(t, a, folders, testRelease)
+	// An undo reads the album anew: the release is in its tags too.
+	for _, name := range []string{"a.flac", "b.flac"} {
+		testkit.Audio(t, filepath.Join(folders[model.RootLibrary], oldHome, name),
+			model.Tags{"ALBUM": {"Old"}, "TITLE": {name}, "MUSICBRAINZ_ALBUMID": {testRelease}})
+	}
+	watching(t, a)
+
+	if taken, _, err := a.inbox.AskTrash([]string{folder}); err != nil || taken != 1 {
+		t.Fatalf("trash: taken %d, %v", taken, err)
+	}
+	waitFor(t, "the trash", gone(t, matches, folder))
+	kontor(t, "undo", fmt.Sprint(shelved(t, a)))
+	id := replaceAgain(t, a, matches, folder, 0)
+
+	if err := a.inbox.AskStore(folder, id); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the import", func() bool { return done(t, a) == 1 })
+	kontor(t, "undo", fmt.Sprint(id))
+	replaceAgain(t, a, matches, folder, id)
+}
+
+// replaceAgain searches the folder anew, checks that its row names the
+// album of the library, and returns the preview that replaces it, a newer
+// one than before.
+func replaceAgain(t *testing.T, a *app, matches *repos.Matches, folder string, before int64) int64 {
+	t.Helper()
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{folder: 80})
+	if r := resultOf(t, a, folder); r.Import != model.StateUndone || r.There == nil || r.There.Folder != oldHome {
+		t.Errorf("import %q, there %+v, want undone and %s", r.Import, r.There, oldHome)
+	}
+
+	if err := a.inbox.AskPreview(folder, testRelease, inbox.PreviewReplace, oldHome); err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+	return planned(t, a, folder, before)
+}

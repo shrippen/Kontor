@@ -51,7 +51,7 @@ type catalogue struct {
 func (s *Service) read(rows []asked) (catalogue, error) {
 	var releases []string
 	for _, row := range rows {
-		if row.r.Import != "" || row.r.Bootleg {
+		if !askable(row.r.Import) || row.r.Bootleg {
 			continue
 		}
 		releases = append(releases, chosen(row.r, row.planned).ReleaseID)
@@ -64,7 +64,7 @@ func (s *Service) read(rows []asked) (catalogue, error) {
 
 	var folders []string
 	for _, row := range rows {
-		if row.r.Import != "" || row.r.Bootleg {
+		if !askable(row.r.Import) || row.r.Bootleg {
 			continue
 		}
 		folders = append(folders, tryFolders(row.r, row.planned, cat)...)
@@ -92,9 +92,9 @@ func target(r Result, planned model.Change) string {
 // thereIn finds the album of the library the folder's release is in
 // already: the folder its import ran into, the folder the preview names,
 // or an album with the release's ID. Nil when there is none, or the
-// folder was imported (the album is its own).
+// folder is held by an import (the album is its own).
 func thereIn(r Result, planned model.Change, cat catalogue) *There {
-	if r.Import != "" || r.Bootleg {
+	if !askable(r.Import) || r.Bootleg {
 		return nil
 	}
 	release := chosen(r, planned)
