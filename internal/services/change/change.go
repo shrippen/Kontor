@@ -31,6 +31,8 @@ var (
 	ErrChanged = errors.New("files changed since")
 	// ErrTaken means another album has the folder.
 	ErrTaken = errors.New("the library has this folder already")
+	// ErrOccupied means the folder a shelved folder would go to is there.
+	ErrOccupied = errors.New("the target folder exists already")
 	// ErrState means the change is not in the state the action needs.
 	ErrState = errors.New("not possible in this state")
 	// ErrImported means another import took these inbox files already.
@@ -411,14 +413,8 @@ func (s *Service) applyLocked(id int64) error {
 
 // check makes sure no step has been done and no file was touched.
 func (s *Service) check(change model.Change) error {
-	if change.Kind == model.ChangeImport {
-		taken, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Folder})
-		if err != nil {
-			return err
-		}
-		if taken {
-			return fmt.Errorf("%w: %s", ErrTaken, change.Folder)
-		}
+	if err := s.vacant(change); err != nil {
+		return err
 	}
 
 	for _, step := range change.Steps {
@@ -428,6 +424,33 @@ func (s *Service) check(change model.Change) error {
 		}
 		if status != apply.Before {
 			return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
+		}
+	}
+	return nil
+}
+
+// vacant makes sure the folder an import or a shelve creates is not there.
+func (s *Service) vacant(change model.Change) error {
+	switch change.Kind {
+	case model.ChangeImport:
+		taken, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Folder})
+		if err != nil {
+			return err
+		}
+		if taken {
+			return fmt.Errorf("%w: %s", ErrTaken, change.Folder)
+		}
+	case model.ChangeShelve, model.ChangeUndo:
+		landing, ok := plan.Landing(change)
+		if !ok {
+			return nil
+		}
+		taken, err := scan.Exists(s.folders, landing)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return fmt.Errorf("%w: %s", ErrOccupied, landing)
 		}
 	}
 	return nil
@@ -446,6 +469,11 @@ func (s *Service) run(change model.Change) error {
 		}
 	}
 
+	// A change of inbox and trash leaves the catalogue as it is.
+	if !touchesLibrary(change) {
+		return s.changes.End(change)
+	}
+
 	// A broken file of someone else must not keep the change open.
 	entry, unread := s.entry(change.Folder)
 	if err := s.changes.Finish(change, entry); err != nil {
@@ -455,6 +483,14 @@ func (s *Service) run(change model.Change) error {
 		return fmt.Errorf("%w: %w", errCatalogue, unread)
 	}
 	return nil
+}
+
+// touchesLibrary says whether a step reads or writes the library; a
+// shelve and its undo do not.
+func touchesLibrary(change model.Change) bool {
+	return slices.ContainsFunc(change.Steps, func(step model.Step) bool {
+		return step.From.Root == model.RootLibrary || step.To.Root == model.RootLibrary
+	})
 }
 
 // advance does a step if needed and notes the hash of what is there now.

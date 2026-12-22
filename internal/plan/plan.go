@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
@@ -110,6 +111,68 @@ func Import(title string, wishes []Wish, sides []Side, written []Written) (model
 		})
 	}
 	return change, nil
+}
+
+// Held is a file of an inbox folder: its name below the folder and its hash.
+type Held struct {
+	Name string // with "/", below the folder
+	Sum  string // hash of the file
+}
+
+// trashStamp names the folder of the trash an inbox folder is put in.
+const trashStamp = "20060102-150405"
+
+// Shelve moves every file of an inbox folder, subfolders included, to the
+// same name below another folder: in the inbox, or in the trash. Reverse
+// brings them back.
+func Shelve(folder string, held []Held, to model.Place) (model.Change, error) {
+	if len(held) == 0 {
+		return model.Change{}, fmt.Errorf("%w: no files in %q", ErrPlan, folder)
+	}
+
+	change := model.Change{
+		Kind:   model.ChangeShelve,
+		Title:  folder,
+		Folder: folder,
+		State:  model.StatePlanned,
+	}
+	for _, file := range held {
+		change.Steps = append(change.Steps, model.Step{
+			Kind:    model.StepMove,
+			From:    model.Place{Root: model.RootInbox, Rel: path.Join(folder, file.Name)},
+			To:      model.Place{Root: to.Root, Rel: path.Join(to.Rel, file.Name)},
+			FromSum: file.Sum,
+		})
+	}
+	return change, nil
+}
+
+// InLane is where an inbox folder lies in another lane of the inbox:
+// "preview/Ann - Fog" in "bootleg" is "bootleg/Ann - Fog".
+func InLane(folder, lane string) model.Place {
+	return model.Place{Root: model.RootInbox, Rel: path.Join(lane, path.Base(folder))}
+}
+
+// InTrash is where an inbox folder goes when it is thrown away. The name
+// is made from the time, as the number of the change is not known yet: no
+// other change takes the folder of the same name in the same second.
+func InTrash(folder string, now time.Time) model.Place {
+	return model.Place{Root: model.RootTrash, Rel: path.Join(now.UTC().Format(trashStamp)+"-inbox", folder)}
+}
+
+// Landing is the folder a change of the inbox moves its files to: for a
+// shelve the new place, for its undo the old one. Not ok for a change that
+// does something else, e.g. the undo of an import.
+func Landing(change model.Change) (place model.Place, ok bool) {
+	if len(change.Steps) == 0 {
+		return model.Place{}, false
+	}
+	step := change.Steps[0]
+	if change.Kind == model.ChangeUndo {
+		return model.Place{Root: step.To.Root, Rel: change.Folder}, step.To.Root == model.RootInbox
+	}
+	name := strings.TrimPrefix(step.From.Rel, change.Folder+"/")
+	return model.Place{Root: step.To.Root, Rel: strings.TrimSuffix(step.To.Rel, "/"+name)}, true
 }
 
 // diff returns the tags that change, with their old and new values. Another

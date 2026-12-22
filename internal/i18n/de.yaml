@@ -89,6 +89,28 @@ inbox.other: oder ID / Adresse
 inbox.plan: "Vorschau: %s Dateien"
 inbox.previewmany: Vorschau für gewählte
 inbox.previewmany.hint: Ordner mit einer aktuellen Vorschau werden übersprungen.
+inbox.lane: Zielspur
+inbox.movemany: Verschieben
+inbox.trashmany: In den Papierkorb
+inbox.shelvehint: "Verschieben und Löschen überspringt Ordner mit laufender Vorschau; ein eingelagerter Ordner geht nur in den Papierkorb. Vor dem Ausführen kommt eine Bestätigung."
+confirm.move: Ordner verschieben?
+confirm.trash: Ordner in den Papierkorb legen?
+confirm.sum: "%s von %s Ordnern werden angefasst."
+confirm.from: Von
+confirm.to: Nach
+confirm.skip: Übersprungen
+confirm.trashname: Papierkorb
+confirm.undo: Jede Änderung lässt sich mit „kontor undo“ zurücknehmen; nichts wird endgültig gelöscht.
+confirm.yesmove: Ja, verschieben
+confirm.yestrash: Ja, in den Papierkorb
+confirm.cancel: Abbrechen
+inbox.skip.unknown: unbekannt
+inbox.skip.computing: Vorschau läuft
+inbox.skip.imported: eingelagert, nur der Papierkorb nimmt ihn
+inbox.skip.samelane: liegt schon in dieser Spur
+inbox.skip.taken: Ziel belegt
+inbox.skip.running: Import läuft
+confirm.maybe: Was die Datenbank nicht kennt, kann im Hintergrund noch scheitern; dann steht der Grund beim Ordner.
 inbox.storemany: Gewählte einlagern
 inbox.pick: "Auswählen: %s"
 inbox.asked: "%s Aufträge angenommen, %s übersprungen."

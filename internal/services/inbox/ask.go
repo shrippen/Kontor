@@ -33,6 +33,8 @@ type askKind int
 const (
 	askPreview askKind = iota // plan the import and keep the plan
 	askStore                  // carry out a plan the owner saw
+	askMove                   // move the folder to another lane
+	askTrash                  // put the folder in the trash
 )
 
 // ask is the owner's request: a preview of a folder as a release (empty:
@@ -41,6 +43,7 @@ type ask struct {
 	kind            askKind
 	folder, release string
 	change          int64
+	lane            string // of askMove
 }
 
 // Writes says whether albums can be stored now: Watch runs in mode
@@ -194,10 +197,13 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 		slog.Warn("ask dropped: folder changed or not quiet", "folder", a.folder)
 		return nil
 	}
-	if a.kind == askPreview {
+	switch a.kind {
+	case askPreview:
 		return s.previewLocked(ctx, f, a.release)
+	case askStore:
+		return s.storeLocked(ctx, f, a.change)
 	}
-	return s.storeLocked(ctx, f, a.change)
+	return s.shelveLocked(ctx, f, a)
 }
 
 // previewLocked plans an import and keeps the plan, unless the folder was

@@ -1,0 +1,21 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{if eq .Kind "move"}}{{t $l "confirm.move"}}{{else}}{{t $l "confirm.trash"}}{{end}}</h1>
+<p class="sub">{{t $l "confirm.sum" (num $l .Goes) (num $l (len .Rows))}}</p></div></div>
+<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "confirm.from"}}</th><th>{{t $l "confirm.to"}}</th><th>{{t $l "confirm.skip"}}</th></tr></thead>
+  <tbody>{{range .Rows}}<tr>
+    <td data-label="{{t $l "confirm.from"}}"><code>inbox/{{.Folder}}</code></td>
+    <td data-label="{{t $l "confirm.to"}}">{{if .Skip}}–{{else if .To}}<code>{{.To}}</code>{{else}}{{t $l "confirm.trashname"}}{{end}}</td>
+    <td data-label="{{t $l "confirm.skip"}}">{{if .Skip}}<span class="pill" data-state="warn">{{t $l (print "inbox.skip." .Skip)}}</span>{{end}}</td>
+  </tr>{{end}}</tbody>
+</table></div>
+<p class="sub">{{t $l "confirm.maybe"}}</p>
+<p class="sub">{{t $l "confirm.undo"}}</p>
+<form class="btn-row" method="post" action="{{if eq .Kind "move"}}/eingang/verschieben-alle{{else}}/eingang/loeschen-alle{{end}}">
+  {{range .Picks}}<input type="hidden" name="pick" value="{{.}}">{{end}}
+  {{if eq .Kind "move"}}<input type="hidden" name="lane" value="{{.Lane}}">{{end}}
+  <input type="hidden" name="confirm" value="1">
+  {{if eq .Kind "move"}}<button class="btn btn-primary btn-sm">{{t $l "confirm.yesmove"}}</button>{{else}}<button class="btn btn-danger btn-sm">{{t $l "confirm.yestrash"}}</button>{{end}}
+  <a class="btn btn-outline btn-sm" href="/eingang">{{t $l "confirm.cancel"}}</a>
+</form>
+{{end}}{{end}}

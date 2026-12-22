@@ -11,6 +11,7 @@ type ChangeKind string
 
 const (
 	ChangeImport ChangeKind = "import"
+	ChangeShelve ChangeKind = "shelve" // an inbox folder moved to another lane or to the trash
 	ChangeUndo   ChangeKind = "undo"
 )
 
@@ -45,7 +46,7 @@ type Change struct {
 	Kind    ChangeKind
 	Origin  ChangeOrigin
 	Title   string
-	Folder  string // the library folder it touches
+	Folder  string // the library folder it touches; of a shelve, the inbox folder
 	State   ChangeState
 	Note    string // why it failed
 	Undoes  int64  // the change this one takes back, or 0
