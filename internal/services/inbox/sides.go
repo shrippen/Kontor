@@ -94,6 +94,15 @@ func hasCover(come []sideFile) bool {
 	return false
 }
 
+// coverRank is the place in coverNames of a picture file, by its name, or -1.
+func coverRank(name string) int {
+	ext := path.Ext(name)
+	if !model.PictureExts[strings.ToLower(ext)] {
+		return -1
+	}
+	return slices.Index(coverNames, strings.ToLower(strings.TrimSuffix(path.Base(name), ext)))
+}
+
 // bestCover finds the picture that becomes the cover: by name in the order
 // of coverNames, in the folder itself before a disc folder.
 func bestCover(others []model.File, dirs map[string]bool) (model.File, bool) {
@@ -101,12 +110,12 @@ func bestCover(others []model.File, dirs map[string]bool) (model.File, bool) {
 	bestRank, bestDepth := len(coverNames), 0
 	for _, file := range others {
 		name := filepath.ToSlash(file.Name)
-		if !model.PictureExts[strings.ToLower(path.Ext(name))] || !dirs[path.Dir(name)] {
+		rank := coverRank(name)
+		if rank < 0 || !dirs[path.Dir(name)] {
 			continue
 		}
-		rank := slices.Index(coverNames, strings.ToLower(strings.TrimSuffix(path.Base(name), path.Ext(name))))
 		depth := strings.Count(name, "/")
-		if rank < 0 || rank > bestRank || (rank == bestRank && depth >= bestDepth) {
+		if rank > bestRank || (rank == bestRank && depth >= bestDepth) {
 			continue
 		}
 		best, bestRank, bestDepth = file, rank, depth

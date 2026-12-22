@@ -133,8 +133,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 		return Preview{}, err
 	}
 
-	come, left := withSides(wishes, found.Others, folder)
-	sides, err := s.sidesOf(folder, come)
+	come, sides, left, err := s.along(wishes, found.Others, folder)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -236,6 +235,31 @@ func checkCount(files, tracks int, origin model.ChangeOrigin) error {
 		return fmt.Errorf("%w: %d of %d", errLacking, tracks-files, tracks)
 	}
 	return nil
+}
+
+// along is what comes along with the tracks of an inbox folder, and what
+// stays. A file named like a cover that is no readable picture stays: it
+// is no cover, so nothing is dropped or left out for it (E-18).
+func (s *Service) along(wishes []plan.Wish, others []model.File, folder string) (come []sideFile, sides []plan.Side, left []model.File, err error) {
+	var usable, broken []model.File
+	for _, file := range others {
+		ok := true
+		if coverRank(filepath.ToSlash(file.Name)) >= 0 {
+			ok, err = scan.Readable(s.folders, model.Place{Root: model.RootInbox, Rel: filepath.Join(folder, file.Name)})
+		}
+		switch {
+		case err != nil:
+			return nil, nil, nil, err
+		case ok:
+			usable = append(usable, file)
+		default:
+			broken = append(broken, file)
+		}
+	}
+
+	come, left = withSides(wishes, usable, folder)
+	sides, err = s.sidesOf(folder, come)
+	return come, sides, append(left, broken...), err
 }
 
 // sidesOf reads the files of an inbox folder that come along.

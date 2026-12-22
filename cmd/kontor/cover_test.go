@@ -231,3 +231,73 @@ func TestEmbeddedCoverStaysIn(t *testing.T) {
 		})
 	}
 }
+
+// A cover file counts only if it is a readable picture: an empty or broken
+// one stays in the inbox, and the embedded picture is not removed for it.
+func TestUnreadableCoverFile(t *testing.T) {
+	one, jpg := picture(t, 10, "png"), picture(t, 90, "jpeg")
+	huge := hugePicture(t)
+	front := []embed{{one, "Front Cover", ""}}
+
+	for _, c := range []struct {
+		name   string
+		files  map[string][]byte // in the inbox folder
+		tracks []embed
+		file   string   // the cover in the library, "" for none
+		want   []byte   // its bytes
+		kept   int      // pictures left in the copy
+		stay   []string // files the preview leaves behind
+	}{
+		{"empty", map[string][]byte{"cover.jpg": nil}, front, "cover.png", one, 0, []string{"cover.jpg"}},
+		{"cut short", map[string][]byte{"cover.jpg": jpg[:len(jpg)/2]}, front, "cover.png", one, 0, []string{"cover.jpg"}},
+		{"broken, nothing embedded", map[string][]byte{"cover.jpg": []byte("no picture")}, nil, "", nil, 0, []string{"cover.jpg"}},
+		{"next best", map[string][]byte{"cover.jpg": nil, "folder.jpg": jpg}, front, "cover.jpg", jpg, 0, []string{"cover.jpg"}},
+		{"huge", map[string][]byte{"cover.png": huge}, front, "cover.png", huge, 0, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			folders := coverFolders(t, c.tracks)
+			for name, data := range c.files {
+				if err := os.WriteFile(filepath.Join(folders[model.RootInbox], "new album", name), data, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			inbox := testkit.Tree(t, folders[model.RootInbox])
+
+			preview := kontor(t, "preview", "new album")
+			for _, name := range c.stay {
+				if !strings.Contains(preview, "stays behind: "+name) {
+					t.Errorf("preview does not leave %s:\n%s", name, preview)
+				}
+			}
+
+			kontor(t, "apply", "1")
+			album := filepath.Join(folders[model.RootLibrary], tidyAlbum)
+			covers := coversIn(t, album)
+			if c.file == "" && len(covers) != 0 {
+				t.Errorf("covers %v", covers)
+			}
+			if c.file != "" {
+				got, err := os.ReadFile(filepath.Join(album, c.file))
+				if err != nil || !bytes.Equal(got, c.want) || len(covers) != 1 {
+					t.Errorf("cover %v: %d bytes, %v", covers, len(got), err)
+				}
+			}
+			if got := embedded(t, filepath.Join(album, tidyTrack)); len(got) != c.kept {
+				t.Errorf("%d pictures, want %d", len(got), c.kept)
+			}
+			if got := testkit.Tree(t, folders[model.RootInbox]); !maps.Equal(got, inbox) {
+				t.Error("inbox changed")
+			}
+		})
+	}
+}
+
+// hugePicture is a valid picture over the limit of 64 megapixels.
+func hugePicture(t *testing.T) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	if err := png.Encode(&out, image.NewGray(image.Rect(0, 0, 8001, 8001))); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}

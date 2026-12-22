@@ -9,6 +9,7 @@ import (
 
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
+	"kontor/internal/repos"
 	"kontor/internal/testkit"
 )
 
@@ -52,7 +53,7 @@ func TestBinaryWrite(t *testing.T) {
 	if got := w.cover(t); got != binary {
 		t.Errorf("cover %q", got)
 	}
-	done, err := w.good().Get(planned.ID)
+	done, err := repos.NewChanges(w.db).Full(planned.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

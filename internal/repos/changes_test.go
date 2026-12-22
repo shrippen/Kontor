@@ -31,7 +31,11 @@ func TestStepContent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := changes.Get(id)
+	shown, err := changes.Get(id)
+	if err != nil || shown.Steps[0].Content != "" {
+		t.Errorf("get loads content: %+v %v", shown, err)
+	}
+	got, err := changes.Full(id)
 	if err != nil || len(got.Steps) != 2 {
 		t.Fatalf("get: %+v %v", got, err)
 	}
