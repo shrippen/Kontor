@@ -1,5 +1,5 @@
-// Package ffmpeg measures audio files with the program ffmpeg: it decodes
-// one once and tells its loudness.
+// Package ffmpeg measures audio files with the program ffmpeg: their loudness
+// and their tempo.
 package ffmpeg
 
 import (
@@ -26,6 +26,9 @@ var ErrMissing = errors.New("ffmpeg is missing")
 
 // ErrStopped means ffmpeg was killed: that says nothing about the file.
 var ErrStopped = errors.New("ffmpeg was stopped")
+
+// errDecode means ffmpeg cannot decode the file.
+var errDecode = errors.New("ffmpeg cannot decode the file")
 
 const (
 	// absoluteGate is the loudness EBU R 128 takes as silence, in LUFS.
@@ -74,19 +77,30 @@ func (c *Client) Measure(ctx context.Context, file string) (model.Loudness, erro
 	var log, blocks bytes.Buffer
 	cmd.Stderr, cmd.Stdout = &log, &blocks
 
-	err := cmd.Run()
-	exit := new(exec.ExitError)
-	switch {
-	case ctx.Err() != nil:
-		return model.Loudness{}, ctx.Err()
-	case errors.As(err, &exit) && killed(exit):
-		return model.Loudness{}, fmt.Errorf("%w: %w", ErrStopped, err)
-	case errors.As(err, &exit):
+	err := failure(ctx, cmd.Run())
+	if errors.Is(err, errDecode) {
 		return model.Loudness{Unknown: true}, nil
-	case err != nil:
-		return model.Loudness{}, fmt.Errorf("%w: %w", ErrMissing, err)
+	}
+	if err != nil {
+		return model.Loudness{}, err
 	}
 	return loudness(log.String(), blocks.String()), nil
+}
+
+// failure says what the end of a run means: errDecode is about the file.
+func failure(ctx context.Context, err error) error {
+	exit := new(exec.ExitError)
+	switch {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case errors.As(err, &exit) && killed(exit):
+		return fmt.Errorf("%w: %w", ErrStopped, err)
+	case errors.As(err, &exit):
+		return errDecode
+	}
+	return fmt.Errorf("%w: %w", ErrMissing, err)
 }
 
 // killed says whether a run was ended from outside, e.g. because memory ran

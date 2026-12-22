@@ -54,7 +54,9 @@ func loudApp(t *testing.T, folders files.Folders, m inbox.Meter, tags plan.TagRu
 	}
 	rules.Tags = tags
 	a.inbox = inbox.New(folders, nil, nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
-	a.inbox.UseMeter(m)
+	if m != nil {
+		a.inbox.UseMeter(m)
+	}
 	return a
 }
 
@@ -238,8 +240,8 @@ func TestImportLoudnessCancel(t *testing.T) {
 	}
 }
 
-// The setting is on without a line in kontor.yaml; without ffmpeg the
-// import goes on without loudness.
+// The settings are on without a line in kontor.yaml; without the programs
+// the import goes on without their tags.
 func TestLoudnessWithoutFFmpeg(t *testing.T) {
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "new album", ".flac", 2)
@@ -249,7 +251,7 @@ func TestLoudnessWithoutFFmpeg(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(file, []byte(strings.Replace(string(text), "loudness: false\n", "", 1)), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(strings.Replace(string(text), "loudness: false\ntempo: false\nkey: false\n", "", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", t.TempDir())
@@ -259,8 +261,8 @@ func TestLoudnessWithoutFFmpeg(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.db.Close()
-	if !a.set.Loudness {
-		t.Error("loudness is off by default")
+	if !a.set.Loudness || !a.set.Tempo || !a.set.Key {
+		t.Error("loudness, tempo or key is off by default")
 	}
 
 	importAlbum(t, a)

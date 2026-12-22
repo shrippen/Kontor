@@ -2,13 +2,9 @@ package inbox
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
 	"maps"
-	"sync"
 
-	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 )
@@ -17,9 +13,6 @@ import (
 type Meter interface {
 	Measure(ctx context.Context, file string) (model.Loudness, error)
 }
-
-// measuredAtOnce is how many files are decoded at the same time.
-const measuredAtOnce = 4
 
 // UseMeter has every import measure its tracks (E-17). Call it before
 // the first preview.
@@ -48,39 +41,13 @@ func (s *Service) louden(ctx context.Context, wishes []plan.Wish, gains plan.Gai
 	return nil
 }
 
-// measure measures the files of the wishes, a few at once. The first
-// failure stops the others.
+// measure measures the files of the wishes.
 func (s *Service) measure(ctx context.Context, wishes []plan.Wish) ([]model.Loudness, error) {
-	ctx, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-
 	out := make([]model.Loudness, len(wishes))
-	free := make(chan struct{}, measuredAtOnce)
-	var running sync.WaitGroup
-	for i, wish := range wishes {
-		file, err := s.folders.Abs(wish.Track.Place)
-		if err != nil {
-			cancel(err)
-			break
-		}
-		free <- struct{}{}
-		if ctx.Err() != nil {
-			break
-		}
-		running.Go(func() {
-			defer func() { <-free }()
-			measured, err := s.meter.Measure(ctx, file)
-			if err != nil {
-				err = fmt.Errorf("measure %s: %w", wish.Track.Place, err)
-				if errors.Is(err, ffmpeg.ErrStopped) || errors.Is(err, ffmpeg.ErrMissing) {
-					err = &outsideError{err}
-				}
-				cancel(err)
-				return
-			}
-			out[i] = measured
-		})
-	}
-	running.Wait()
-	return out, context.Cause(ctx)
+	err := s.each(ctx, wishes, func(ctx context.Context, i int, file string) error {
+		measured, err := s.meter.Measure(ctx, file)
+		out[i] = measured
+		return err
+	})
+	return out, err
 }
