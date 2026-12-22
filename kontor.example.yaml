@@ -22,6 +22,16 @@ sure: 95
 # LRCLIB and save them as .lrc next to the file, as beets did.
 lyrics: true
 
+# On import, have ffmpeg decode each track once. Writes the loudness tags
+# (REPLAYGAIN_*, R128_* for Opus; other loudness tags of the file go).
+# A file ffmpeg cannot decode gets none, nor does any the album's values.
+loudness: true
+
+# The loudness the REPLAYGAIN_* tags lead to, in LUFS. -23 is what the tags
+# beets wrote so far use; the standard of ReplayGain 2.0 is -18. Keep it the
+# same for the whole library, or new albums play louder than old ones.
+loudness_target: -23
+
 # On import, empty the COMMENT tag of each track in the library and remove
 # its embedded pictures when the album keeps its cover as a file: its own
 # (cover.jpg ...) or the embedded front cover, saved as cover.*. Tracks with

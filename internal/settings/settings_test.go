@@ -45,14 +45,15 @@ func TestLoad(t *testing.T) {
 
 func TestLoadRefuses(t *testing.T) {
 	for name, text := range map[string]string{
-		"empty":          "",
-		"relative":       "inbox: in\nlibrary: /lib\ntrash: /trash\n",
-		"trash inside":   "inbox: /in\nlibrary: /lib\ntrash: /lib/trash\n",
-		"same folder":    "inbox: /lib\nlibrary: /lib\ntrash: /trash\n",
-		"unknown field":  "inbox: /in\nlibrary: /lib\ntrash: /trash\nreadonly: false\n",
-		"scan too often": "inbox: /in\nlibrary: /lib\ntrash: /trash\nscan_every: 10s\n",
-		"sure too low":   "inbox: /in\nlibrary: /lib\ntrash: /trash\nsure: 50\n",
-		"sure over 100":  "inbox: /in\nlibrary: /lib\ntrash: /trash\nsure: 101\n",
+		"empty":           "",
+		"relative":        "inbox: in\nlibrary: /lib\ntrash: /trash\n",
+		"trash inside":    "inbox: /in\nlibrary: /lib\ntrash: /lib/trash\n",
+		"same folder":     "inbox: /lib\nlibrary: /lib\ntrash: /trash\n",
+		"unknown field":   "inbox: /in\nlibrary: /lib\ntrash: /trash\nreadonly: false\n",
+		"scan too often":  "inbox: /in\nlibrary: /lib\ntrash: /trash\nscan_every: 10s\n",
+		"sure too low":    "inbox: /in\nlibrary: /lib\ntrash: /trash\nsure: 50\n",
+		"target positive": "inbox: /in\nlibrary: /lib\ntrash: /trash\nloudness_target: 18\n",
+		"sure over 100":   "inbox: /in\nlibrary: /lib\ntrash: /trash\nsure: 101\n",
 	} {
 		if _, err := load(t, text); err == nil {
 			t.Errorf("%s: accepted", name)

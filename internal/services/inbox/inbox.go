@@ -44,8 +44,8 @@ type folderError struct{ err error }
 func (e *folderError) Error() string { return e.err.Error() }
 func (e *folderError) Unwrap() error { return e.err }
 
-// outsideError is a failure to get the release from outside (MusicBrainz
-// busy, the network gone): trying later may work.
+// outsideError is a failure that says nothing about the folder (MusicBrainz
+// busy, the network gone, ffmpeg killed): trying later may work.
 type outsideError struct{ err error }
 
 func (e *outsideError) Error() string { return e.err.Error() }
@@ -56,6 +56,7 @@ type Service struct {
 	folders files.Folders
 	mb      *musicbrainz.Client
 	lyrics  Lyrics // nil: no lyrics are asked for
+	meter   Meter  // nil: no loudness tags
 	memory  memory // what mb and lyrics answered (Remember)
 	changes *change.Service
 	matches *repos.Matches
@@ -71,6 +72,8 @@ type Rules struct {
 	Tags  plan.TagRules
 	Sure  int  // match in percent from which an album is sure (E-05)
 	Tidy  bool // clean the copies on import (E-18)
+	// Target is the loudness ReplayGain leads to, in LUFS (E-17).
+	Target float64
 }
 
 // New returns the service.
@@ -124,7 +127,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	}
 
 	tidy := s.rules.Tidy && !(releaseID == "" && isBootleg(folder))
-	wishes, err := s.wishesOf(found.Tracks, release.Tracks, folder, releaseID, tidy)
+	wishes, err := s.measuredWishes(ctx, found.Tracks, release.Tracks, folder, releaseID, tidy)
 	if err != nil {
 		return Preview{}, err
 	}

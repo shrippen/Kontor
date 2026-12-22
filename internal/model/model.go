@@ -47,6 +47,14 @@ const (
 	TagTitle          = "TITLE"
 	TagTrack          = "TRACKNUMBER"
 	TagTrackTotal     = "TRACKTOTAL"
+
+	// Loudness (E-17): ReplayGain, for Opus the gains of R128.
+	TagTrackGain     = "REPLAYGAIN_TRACK_GAIN"
+	TagTrackPeak     = "REPLAYGAIN_TRACK_PEAK"
+	TagAlbumGain     = "REPLAYGAIN_ALBUM_GAIN"
+	TagAlbumPeak     = "REPLAYGAIN_ALBUM_PEAK"
+	TagTrackGainR128 = "R128_TRACK_GAIN"
+	TagAlbumGainR128 = "R128_ALBUM_GAIN"
 )
 
 // Track is an audio file as it lies on disk.
@@ -362,4 +370,12 @@ type Hint struct {
 	Taken int    // of those lyrics, how many tracks already have one
 	Plain Plain  // the plain lyrics, for HintPlain
 	Rule  string // the special rule's condition, for HintRule
+}
+
+// Loudness is what decoding an audio file once told (E-17).
+type Loudness struct {
+	LUFS    float64 // integrated loudness
+	Peak    float64 // true peak, 1 is full scale
+	Blocks  int     // blocks above the gate, its weight in the album; 0: silence
+	Unknown bool    // the file does not decode
 }
