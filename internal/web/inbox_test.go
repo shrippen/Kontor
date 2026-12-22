@@ -23,8 +23,9 @@ import (
 const (
 	previewForm = `action="/eingang/vorschau"`
 	storeForm   = `action="/eingang/einlagern"`
-	// pageWait is how long a test waits for the background run to show on the page.
-	pageWait = 5 * time.Second
+	// pageWait is how long a test waits for the background run to show on the page;
+	// 5 s failed on a busy machine.
+	pageWait = 30 * time.Second
 )
 
 // changeField finds the number of the preview in the page's store form.

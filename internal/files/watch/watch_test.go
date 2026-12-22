@@ -7,8 +7,9 @@ import (
 	"time"
 )
 
-// wait is how long a test waits for a signal that must come.
-const wait = 5 * time.Second
+// wait is how long a test waits for a signal that must come, also on a busy
+// machine.
+const wait = 30 * time.Second
 
 func TestChanges(t *testing.T) {
 	root := t.TempDir()

@@ -148,18 +148,17 @@ func TestManyQueueFull(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	withFading(t, a, dirs, srv, 1000)
-	watching(t, a)
 
 	// After Watch's first pass, which drops searches of folders not on
-	// disk: a stored search of none shows when the pass has been.
+	// disk: a search of none, stored before, shows when the pass has been.
 	if err := matches.Set(model.Found{Folder: "preview/marker"}); err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-		if _, ok := stored(t, matches)["preview/marker"]; !ok {
-			break
-		}
-	}
+	watching(t, a)
+	waitFor(t, "the first pass", func() bool {
+		_, ok := stored(t, matches)["preview/marker"]
+		return !ok
+	})
 	for _, f := range folders[1:] {
 		found := model.Found{Folder: f, Candidates: []model.Candidate{{ReleaseID: testRelease, Match: 80}}}
 		if err := matches.Set(found); err != nil {
