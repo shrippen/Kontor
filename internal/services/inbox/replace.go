@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
@@ -21,6 +22,10 @@ var ErrNoThere = errors.New("the library holds no album this folder could replac
 // subfolder: replacing would take that one along.
 var ErrNested = errors.New("the album to replace has another album in a subfolder")
 
+// ErrInside means the new album would lie inside the one it replaces or
+// around it: its undo would not find the old place empty.
+var ErrInside = errors.New("the new album would lie inside or around the one it replaces")
+
 // PreviewMode says what the import of a folder does with an album of the
 // library that is there already (E-10).
 type PreviewMode int
@@ -34,8 +39,13 @@ const (
 )
 
 // PreviewReplace is Preview that replaces the album the page of the inbox
-// names for the folder, for the owner. The folder needs a stored search.
+// names for the folder, for the owner. The folder needs a stored search,
+// which the running server makes. An empty release is the one the page
+// names; another is refused (ErrNoThere).
 func (s *Service) PreviewReplace(ctx context.Context, folder, releaseID string) (Preview, error) {
+	if _, err := s.known(folder); err != nil {
+		return Preview{}, fmt.Errorf("%w: kontor serve searches the inbox folders, try again once it has", err)
+	}
 	there, err := s.thereOf(folder)
 	if err != nil {
 		return Preview{}, err
@@ -43,18 +53,29 @@ func (s *Service) PreviewReplace(ctx context.Context, folder, releaseID string) 
 	if there == nil {
 		return Preview{}, ErrNoThere
 	}
-	return s.preview(ctx, folder, releaseID, model.OriginOwner, PreviewReplace, there.Folder)
+
+	if releaseID == "" {
+		releaseID = there.Release
+	}
+	if id, ok := musicbrainz.ReleaseID(releaseID); !ok || id != there.Release {
+		return Preview{}, fmt.Errorf("%w: the page names release %s", ErrNoThere, there.Release)
+	}
+	return s.preview(ctx, folder, there.Release, model.OriginOwner, PreviewReplace, there.Folder)
 }
 
 // confirm makes sure the album the page names for the folder now is old,
-// the one the owner saw and asked to replace; no other is put in the trash.
-func (s *Service) confirm(folder, old string) error {
+// the one the owner saw and asked to replace, as the release release; no
+// other is put in the trash.
+func (s *Service) confirm(folder, old, release string) error {
 	there, err := s.thereOf(folder)
 	if err != nil {
 		return err
 	}
 	if there == nil || there.Folder != old {
 		return ErrNoThere
+	}
+	if there.Release != release {
+		return fmt.Errorf("%w: the page names release %s", ErrNoThere, there.Release)
 	}
 	return nil
 }
@@ -86,7 +107,7 @@ func (s *Service) thereOf(folder string) (*There, error) {
 // old place empty.
 func (s *Service) replacing(planned model.Change, old string) (model.Change, error) {
 	if inside(planned.Folder, old) || inside(old, planned.Folder) {
-		return model.Change{}, fmt.Errorf("%w: %s and %s", ErrNested, old, planned.Folder)
+		return model.Change{}, fmt.Errorf("%w: %s and %s", ErrInside, old, planned.Folder)
 	}
 	if err := s.alone(old); err != nil {
 		return model.Change{}, err

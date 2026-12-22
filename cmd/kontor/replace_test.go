@@ -311,8 +311,8 @@ func TestReplaceRefusesInside(t *testing.T) {
 		library := testkit.Tree(t, folders[model.RootLibrary])
 
 		_, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", testRelease)
-		if !errors.Is(err, inbox.ErrNested) {
-			t.Errorf("%s: %v, want ErrNested", name, err)
+		if !errors.Is(err, inbox.ErrInside) {
+			t.Errorf("%s: %v, want ErrInside", name, err)
 		}
 		if list, _ := a.changes.List(10); len(list) != 0 {
 			t.Errorf("%s: %d changes stored", name, len(list))
@@ -320,5 +320,56 @@ func TestReplaceRefusesInside(t *testing.T) {
 		if !maps.Equal(testkit.Tree(t, folders[model.RootLibrary]), library) {
 			t.Errorf("%s: the library changed", name)
 		}
+	}
+}
+
+// A folder inside or around the old album says so; only a real album in a
+// subfolder is named as such.
+func TestReplaceInsideText(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/new album")
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"preview/new album": 80})
+	oldAlbumAt(t, a, folders, "Soundtracks", testRelease)
+
+	_, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", testRelease)
+	if err == nil || !strings.Contains(err.Error(), "inside or around") || strings.Contains(err.Error(), "subfolder") || errors.Is(err, inbox.ErrNested) {
+		t.Errorf("got %v, want the text about inside or around", err)
+	}
+}
+
+// The release of a replacement is the one the page names: none given
+// means that one, another is refused and the answer names the first.
+func TestReplaceRelease(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/new album")
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"preview/new album": 80})
+	watching(t, a)
+	oldAlbum(t, a, folders, testRelease)
+
+	_, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", freeRelease)
+	if !errors.Is(err, inbox.ErrNoThere) || !strings.Contains(err.Error(), testRelease) {
+		t.Errorf("another release: %v, want ErrNoThere naming %s", err, testRelease)
+	}
+	if err := a.inbox.AskPreview("preview/new album", freeRelease, inbox.PreviewReplace, oldHome); !errors.Is(err, inbox.ErrNoThere) {
+		t.Errorf("ask with another release: %v, want ErrNoThere", err)
+	}
+
+	got, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := change.Wanted(got.Change)[model.TagReleaseID]; len(ids) != 1 || ids[0] != testRelease {
+		t.Errorf("no release given: planned as %v, want %s", ids, testRelease)
+	}
+}
+
+// A folder nobody searched yet says how it gets searched.
+func TestReplaceNeedsSearch(t *testing.T) {
+	a, folders, _ := autoApp(t, "preview/new album")
+	oldAlbum(t, a, folders, testRelease)
+
+	_, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", testRelease)
+	if err == nil || !strings.Contains(err.Error(), "kontor serve") {
+		t.Errorf("got %v, want a hint to kontor serve", err)
 	}
 }

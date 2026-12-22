@@ -70,20 +70,20 @@ func (s *Service) AskPreview(folder, release string, mode PreviewMode, old strin
 	if isBootleg(folder) != (release == "") {
 		return ErrNoRelease
 	}
-	if mode == PreviewReplace {
-		if err := s.confirm(folder, old); err != nil {
-			return err
-		}
-		if err := s.alone(old); err != nil {
-			return err
-		}
-	}
 	if release != "" {
 		id, ok := musicbrainz.ReleaseID(release)
 		if !ok {
 			return ErrNoRelease
 		}
 		release = id
+	}
+	if mode == PreviewReplace {
+		if err := s.confirm(folder, old, release); err != nil {
+			return err
+		}
+		if err := s.alone(old); err != nil {
+			return err
+		}
 	}
 
 	s.counting(folder, +1)
@@ -229,7 +229,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 	// The row may have changed since the ask: the album replaced is the one
 	// the page names now, as the owner saw it.
 	if mode == PreviewReplace {
-		err = s.confirm(f.Folder, old)
+		err = s.confirm(f.Folder, old, release)
 	}
 	if err == nil {
 		_, err = s.preview(ctx, f.Folder, release, model.OriginOwner, mode, old)

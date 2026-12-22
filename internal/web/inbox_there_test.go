@@ -1,7 +1,6 @@
 package web_test
 
 import (
-	"context"
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
@@ -12,8 +11,13 @@ import (
 	"time"
 
 	"kontor/internal/db"
+	"kontor/internal/files"
+	"kontor/internal/files/apply"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
@@ -80,7 +84,7 @@ func TestInboxThere(t *testing.T) {
 // only when a preview may be asked; it is refused from another site, with
 // the read-only switch on, and without an album to replace (E-10).
 func TestInboxReplace(t *testing.T) {
-	server, in, _ := replaceWorld(t)
+	server, in, _, _ := replaceWorld(t)
 
 	button := `name="replace" value="` + replaceHome + `"`
 	form := url.Values{"folder": {"preview/Sea"}, "release": {replaceRelease}, "replace": {replaceHome}}
@@ -125,7 +129,7 @@ const (
 
 // replaceWorld is a library with an album, and two folders in the inbox:
 // preview/Sea with its release, preview/Fresh with another.
-func replaceWorld(t *testing.T) (*httptest.Server, *inbox.Service, *sql.DB) {
+func replaceWorld(t *testing.T) (*httptest.Server, *inbox.Service, *sql.DB, files.Folders) {
 	t.Helper()
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
@@ -153,20 +157,52 @@ func replaceWorld(t *testing.T) (*httptest.Server, *inbox.Service, *sql.DB) {
 		testkit.Audio(t, filepath.Join(folders[model.RootLibrary], replaceHome, name), model.Tags{"ALBUM": {"Sea"}})
 	}
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
-	return server, in, d
+	return server, in, d, folders
 }
 
 // The preview of a replacement says the old album goes to the trash, in
 // both languages (E-10).
 func TestInboxReplacePlan(t *testing.T) {
-	server, in, _ := replaceWorld(t)
+	server, in, d, folders := replaceWorld(t)
 	watching(t, in)
 
-	// What the background run makes of the button is the preview of the
-	// replacement; here it is planned at once.
-	if _, err := in.PreviewReplace(context.Background(), "preview/Sea", ""); err != nil {
+	// What the background run makes of the button is this preview; it is
+	// stored at once, as the page needs no MusicBrainz.
+	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, apply.Writable), folders)
+	var wishes []plan.Wish
+	for _, name := range []string{"track 1.flac", "track 2.flac"} {
+		place := model.Place{Root: model.RootInbox, Rel: "preview/Sea/" + name}
+		sum, err := scan.SumAt(folders, place)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wishes = append(wishes, plan.Wish{Track: model.Track{Place: place}, Sum: sum, Path: "New/[2020] Sea/" + name,
+			Tags: model.Tags{model.TagReleaseID: {replaceRelease}}})
+	}
+	planned, err := plan.Import("Sea", wishes, nil, nil, model.ImagesKeep)
+	if err != nil {
 		t.Fatal(err)
 	}
+	library := model.Place{Root: model.RootLibrary, Rel: replaceHome}
+	names, err := scan.Names(folders, library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var held []plan.Held
+	for _, name := range names {
+		sum, err := scan.SumAt(folders, model.Place{Root: model.RootLibrary, Rel: replaceHome + "/" + name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		held = append(held, plan.Held{Name: name, Sum: sum})
+	}
+	if planned, err = plan.Replace(planned, replaceHome, held, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := changes.Preview(planned, model.OriginOwner); err != nil {
+		t.Fatal(err)
+	}
+
 	for lang, want := range map[string][]string{
 		"de": {"Bo/[2001] Sea kommt in den Papierkorb", "in den Papierkorb: <code>library:Bo/[2001] Sea/track 1.flac → trash:"},
 		"en": {"Bo/[2001] Sea goes to the trash", "to the trash: <code>library:Bo/[2001] Sea/track 1.flac → trash:"},
@@ -183,7 +219,7 @@ func TestInboxReplacePlan(t *testing.T) {
 // An album with another album in a subfolder is not replaced: the ask is
 // refused with 409 and says why (E-10).
 func TestInboxReplaceNested(t *testing.T) {
-	server, in, d := replaceWorld(t)
+	server, in, d, _ := replaceWorld(t)
 	watching(t, in)
 	err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: replaceHome + "/Bonus", ReleaseID: "bonus"}}})
 	if err != nil {

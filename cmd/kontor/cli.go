@@ -47,8 +47,11 @@ const usage = `usage:
                                      plan the import of an inbox folder, as a
                                      MusicBrainz release (ID or address) or
                                      with its own tags; --replace also puts the
-                                     album of the library it is in already in
-                                     the trash, in the same change
+                                     album the page "Inbox" names as already in
+                                     the library in the trash, in the same
+                                     change: the folder must be searched by the
+                                     running server first, no release means the
+                                     one the page names, another is refused
   kontor show <change>               list the steps of a change
   kontor apply <change>              carry out a planned change
   kontor undo <change>               take an applied change back
