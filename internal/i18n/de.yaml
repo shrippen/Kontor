@@ -74,7 +74,7 @@ nav.upkeep: Wartung
 nav.inbox: Eingang
 inbox.sum: "%s Ordner in auto, preview und bootleg; gesucht wird nur in auto und preview."
 inbox.none: In auto, preview und bootleg liegt noch kein Ordner, der schon ruht.
-inbox.readonly: "Die Suche läuft im Hintergrund, 65 s nach dem letzten Schreiben in einen Ordner; ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gespeichert hat; ein Ordner, der noch nicht ruht oder den MusicBrainz noch nicht beantwortet hat, fehlt hier. Ordner in bootleg erscheinen ungesucht, innerhalb von 10 Minuten, nachdem sie ruhen. Ein sicheres Album in auto importiert Kontor selbst, einmal; der Ordner bleibt im Eingang und gilt als eingelagert. Jedes andere Album lagerst du mit „Einlagern“ ein: Kontor reiht es ein und importiert es im Hintergrund. Solange es wartet, zeigt die Zeile weiter das Formular; nach einem Neustart ist der Auftrag weg. Der Zustand erscheint, sobald der Import begonnen hat. Ist der Schalter „nur lesen“ an, wird nichts eingelagert und es gibt keinen Knopf."
+inbox.readonly: "Die Suche läuft im Hintergrund, 65 s nach dem letzten Schreiben in einen Ordner; ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gespeichert hat; ein Ordner, der noch nicht ruht oder den MusicBrainz noch nicht beantwortet hat, fehlt hier. Ordner in bootleg erscheinen ungesucht, innerhalb von 10 Minuten, nachdem sie ruhen. Ein sicheres Album in auto importiert Kontor selbst, einmal; der Ordner bleibt im Eingang und gilt als eingelagert. Jedes andere Album lagerst du in zwei Schritten ein: „Vorschau“ rechnet im Hintergrund aus, was Kontor ändern würde (Treffer wählen oder eine MusicBrainz-ID oder -Adresse eintragen), dann erscheint die Liste der Änderungen unter der Zeile, und „Einlagern“ führt genau diese Liste aus. Aufträge warten in einer Schlange; nach einem Neustart sind sie weg. Der Zustand erscheint, sobald der Import begonnen hat. Ist der Schalter „nur lesen“ an, wird nichts eingelagert und es gibt keine Knöpfe."
 inbox.folder: Ordner
 inbox.best: Bester Fund
 inbox.match: Übereinstimmung
@@ -83,9 +83,19 @@ inbox.sure: sicher
 inbox.choose: wählen
 inbox.problem: Problem
 inbox.nothing: Nichts gefunden
+inbox.action: Aktion
+inbox.preview: Vorschau
+inbox.other: oder ID / Adresse
+inbox.plan: "Vorschau: %s Dateien"
+inbox.stale: Der Ordner hat sich seit der Vorschau geändert; neue Vorschau nötig.
+inbox.for: "Vorschau für: %s"
+inbox.computing: Vorschau wird berechnet
+inbox.tag.new: neu
+inbox.tag.removed: entfernt
+inbox.tag.changed: geändert
 inbox.store: Einlagern
 inbox.release: Treffer wählen
-inbox.bootleg: "Bootleg: behält seine Tags und bekommt RELEASESTATUS=bootleg. Einlagern erst nach deiner Bestätigung mit dem Knopf."
+inbox.bootleg: "Bootleg: behält seine Tags und bekommt RELEASESTATUS=bootleg. Erst „Vorschau“, dann „Einlagern“ nach deiner Bestätigung."
 inbox.import.applied: eingelagert
 inbox.import.undone: zurückgenommen
 inbox.import.running: wird importiert

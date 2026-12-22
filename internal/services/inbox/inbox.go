@@ -56,6 +56,9 @@ type Service struct {
 	asks    chan ask    // owner's requests to store an album, served by Watch
 	writing atomic.Bool // Watch serves asks: it runs in mode AlsoImport
 	storing sync.Mutex  // one import at a time, whoever asks
+
+	mu       sync.Mutex     // guards previews
+	previews map[string]int // folder: previews asked and not yet done
 }
 
 // Rules are the owner's, from the settings.
@@ -67,7 +70,7 @@ type Rules struct {
 
 // New returns the service.
 func New(folders files.Folders, mb *musicbrainz.Client, changes *change.Service, matches *repos.Matches, rules Rules) *Service {
-	return &Service{folders: folders, mb: mb, changes: changes, matches: matches, rules: rules, asks: make(chan ask, askQueue)}
+	return &Service{folders: folders, mb: mb, changes: changes, matches: matches, rules: rules, asks: make(chan ask, askQueue), previews: map[string]int{}}
 }
 
 // Preview is what an import would do.
@@ -77,8 +80,8 @@ type Preview struct {
 }
 
 // Preview plans the import of an inbox folder as a MusicBrainz release.
-// Without a release the album keeps the tags it has.
-func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Preview, error) {
+// Without a release the album keeps the tags it has. origin says who asked.
+func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin) (Preview, error) {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return Preview{}, err
@@ -126,7 +129,7 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string) (Previe
 	if err != nil {
 		return Preview{}, err
 	}
-	planned, err = s.changes.Preview(planned)
+	planned, err = s.changes.Preview(planned, origin)
 	return Preview{Change: planned, Others: found.Others}, err
 }
 

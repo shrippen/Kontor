@@ -60,26 +60,34 @@ func TestImportSure(t *testing.T) {
 	}
 }
 
-// A preview the owner made before the album imported itself must not
-// import it a second time.
-func TestImportSureOnce(t *testing.T) {
+// An album with a preview of the owner's waits in auto: no pass stores it
+// by itself. The owner's "Einlagern" makes exactly one import, and a pass
+// after it takes nothing more.
+func TestImportSureHeldByPreview(t *testing.T) {
 	a, _, matches := autoApp(t, "auto/new album")
 	ctx := context.Background()
 	later := searchAll(t, a)
 	makeSure(t, matches, map[string]float64{"auto/new album": 100})
 
-	own, err := a.inbox.Preview(ctx, "auto/new album", "")
+	own, err := a.inbox.Preview(ctx, "auto/new album", "", model.OriginOwner)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := a.inbox.Pass(ctx, later, inbox.AlsoImport); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.changes.Apply(own.Change.ID); err == nil {
-		t.Error("the owner's old preview imported the album a second time")
+	if n := carried(t, a); n != 0 {
+		t.Errorf("%d imports while the owner's preview waits, want 0", n)
+	}
+
+	if err := a.changes.Apply(own.Change.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.inbox.Pass(ctx, later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
 	}
 	if n := carried(t, a); n != 1 {
-		t.Errorf("%d imports, want 1", n)
+		t.Errorf("%d imports, want 1 (the owner's)", n)
 	}
 }
 
@@ -160,7 +168,21 @@ func searchAll(t *testing.T, a *app) time.Time {
 	if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
+	searchedNow(t, repos.NewMatches(a.db))
 	return later
+}
+
+// searchedNow says every stored search was made now: the passes of the
+// tests run on a clock two minutes ahead, which would make every preview
+// older than its search.
+func searchedNow(t *testing.T, matches *repos.Matches) {
+	t.Helper()
+	for _, f := range stored(t, matches) {
+		f.Searched = time.Now()
+		if err := matches.Set(f); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // makeSure gives each folder's stored search the test release with this
@@ -294,6 +316,29 @@ func TestImportSureLibraryGone(t *testing.T) {
 	}
 }
 
+// What a failed automatic import leaves planned is no preview of the
+// owner's: once the library is back, the next pass plans anew and stores.
+func TestImportSureAfterLibraryBack(t *testing.T) {
+	a, folders, matches := autoApp(t, "auto/a")
+	later := searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"auto/a": 100})
+	srv := counting(t, new(int))
+	withFading(t, a, folders, srv, 2)
+
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); !errors.Is(err, apply.ErrFolder) {
+		t.Fatalf("pass: %v, want the library gone", err)
+	}
+	withFading(t, a, folders, srv, 1000)
+	for range 3 {
+		if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := carried(t, a); n != 1 {
+		t.Errorf("%d imports after the library came back, want 1", n)
+	}
+}
+
 // otherRelease is a second release of the test data, under another name,
 // so its album goes to another folder.
 const otherRelease = "99999999-2222-3333-4444-555555555555"
@@ -388,7 +433,7 @@ func TestBootleg(t *testing.T) {
 		t.Errorf("bootleg/live listed %v, searched %+v", ok, b.Candidates)
 	}
 
-	p, err := a.inbox.Preview(ctx, "bootleg/live", "")
+	p, err := a.inbox.Preview(ctx, "bootleg/live", "", model.OriginOwner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,121 +482,5 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 			t.Fatalf("timed out waiting for %s", what)
 		}
 		time.Sleep(5 * time.Millisecond)
-	}
-}
-
-// The owner stores an album from preview as one of its releases, and one
-// from bootleg as it is, marked; nothing else imports (E-02, E-03).
-func TestAsk(t *testing.T) {
-	a, _, matches := autoApp(t, "preview/new album", "bootleg/live")
-	searchAll(t, a)
-	makeSure(t, matches, map[string]float64{"preview/new album": 80})
-	if err := a.inbox.Ask("preview/new album", "11111111-2222-3333-4444-555555555555"); !errors.Is(err, inbox.ErrReadOnly) {
-		t.Errorf("ask before Watch writes: %v, want ErrReadOnly", err)
-	}
-	watching(t, a)
-
-	if err := a.inbox.Ask("preview/new album", "11111111-2222-3333-4444-555555555555"); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.inbox.Ask("bootleg/live", ""); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "both imports", func() bool { return done(t, a) == 2 })
-	importsShown(t, a, map[string]model.ChangeState{"preview/new album": model.StateApplied, "bootleg/live": model.StateApplied})
-
-	id, _, err := a.changes.Tried("bootleg/live")
-	if err != nil || id == 0 {
-		t.Fatalf("tried %d %v", id, err)
-	}
-	change, err := a.changes.Get(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, step := range change.Steps {
-		if want := []string{"bootleg"}; !slices.Equal(step.After[model.TagReleaseStatus], want) || len(step.After) != 1 {
-			t.Errorf("%s: tags written %v, want only RELEASESTATUS bootleg", step.From.Rel, step.After)
-		}
-	}
-}
-
-// Only what the search found may be stored, and a bootleg only as it is.
-func TestAskRefused(t *testing.T) {
-	a, _, matches := autoApp(t, "preview/new album", "bootleg/live")
-	searchAll(t, a)
-	makeSure(t, matches, map[string]float64{"preview/new album": 80})
-	watching(t, a)
-
-	for _, c := range []struct {
-		folder, release string
-		want            error
-	}{
-		{"preview/new album", "99999999-2222-3333-4444-555555555555", inbox.ErrNoRelease},
-		{"preview/new album", "", inbox.ErrNoRelease},
-		{"bootleg/live", "11111111-2222-3333-4444-555555555555", inbox.ErrNoRelease},
-		{"preview/gone", "11111111-2222-3333-4444-555555555555", inbox.ErrNoFolder},
-		{"../library/x", "", inbox.ErrNoFolder},
-	} {
-		if err := a.inbox.Ask(c.folder, c.release); !errors.Is(err, c.want) {
-			t.Errorf("ask %q as %q: %v, want %v", c.folder, c.release, err, c.want)
-		}
-	}
-	if n := carried(t, a); n != 0 {
-		t.Errorf("%d imports of refused asks", n)
-	}
-}
-
-// The same album asked twice is imported once; the asks wait in line, so
-// the last one, another album, tells that the first two were served.
-func TestAskTwice(t *testing.T) {
-	a, _, matches := autoApp(t, "preview/new album", "bootleg/live")
-	searchAll(t, a)
-	makeSure(t, matches, map[string]float64{"preview/new album": 80})
-	watching(t, a)
-
-	for _, ask := range [][2]string{{"preview/new album", "11111111-2222-3333-4444-555555555555"}, {"preview/new album", "11111111-2222-3333-4444-555555555555"}, {"bootleg/live", ""}} {
-		if err := a.inbox.Ask(ask[0], ask[1]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	waitFor(t, "the last ask", func() bool { return done(t, a) >= 2 })
-	list, err := a.changes.List(100)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n := carried(t, a); n != 2 {
-		t.Errorf("%d imports, want 2 (the album once, the bootleg)", n)
-	}
-	if len(list) != 2 {
-		t.Errorf("%d changes stored, want 2: the second ask of an album plans nothing", len(list))
-	}
-	// A second try, refused by the change service, would leave its reason.
-	if p := stored(t, matches)["preview/new album"].Problem; p != "" {
-		t.Errorf("the album has the problem %q: the second ask was tried", p)
-	}
-}
-
-// An ask for a folder written to since its search stores nothing (E-06);
-// the ask after it, another album, tells that the first was served.
-func TestAskStale(t *testing.T) {
-	a, folders, matches := autoApp(t, "preview/new album", "bootleg/live")
-	searchAll(t, a)
-	makeSure(t, matches, map[string]float64{"preview/new album": 80})
-	watching(t, a)
-
-	extra := filepath.Join(folders[model.RootInbox], "preview/new album/booklet.pdf")
-	if err := os.WriteFile(extra, []byte("pdf"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.inbox.Ask("preview/new album", "11111111-2222-3333-4444-555555555555"); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.inbox.Ask("bootleg/live", ""); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "the last ask", func() bool { return done(t, a) >= 1 })
-
-	if id, _, err := a.changes.Tried("preview/new album"); err != nil || id != 0 {
-		t.Errorf("folder written to since its search: import %d tried (%v), want none", id, err)
 	}
 }

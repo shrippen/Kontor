@@ -66,8 +66,8 @@ func New(base, version string) *Client {
 // Release fetches one release as a proposal for tags. id may also be a
 // release's address (".../release/<id>[/...]"); its host is not used.
 func (c *Client) Release(ctx context.Context, id string) (model.Release, error) {
-	id = releaseID(id)
-	if !idFormat.MatchString(id) {
+	id, ok := ReleaseID(id)
+	if !ok {
 		return model.Release{}, fmt.Errorf("%w: %q", ErrID, id)
 	}
 
@@ -77,6 +77,13 @@ func (c *Client) Release(ctx context.Context, id string) (model.Release, error) 
 		return model.Release{}, fmt.Errorf("release %s: %w", id, err)
 	}
 	return wrkit.ParseRelease(data)
+}
+
+// ReleaseID takes the ID out of a release's address, or takes the text as
+// an ID; ok says whether the result looks like an ID.
+func ReleaseID(text string) (id string, ok bool) {
+	id = releaseID(text)
+	return id, idFormat.MatchString(id)
 }
 
 // releaseID takes the ID out of an address such as

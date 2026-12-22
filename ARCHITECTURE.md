@@ -16,7 +16,7 @@ All under `internal/` unless the path starts elsewhere.
 
 | Path | Its one task |
 |---|---|
-| `cmd/kontor/` | The program: opens the database, wires the parts, lists the background runs, starts the server. Decides nothing; how the command line prints a change is listed under "Known deviations". |
+| `cmd/kontor/` | The program: opens the database, wires the parts, lists the background runs, starts the server. Decides nothing. |
 | `cmd/kontor/cli.go` | The command line, a second way to work besides the pages. Each command for the work (search, preview, show, apply, undo, retry, changes, adopt) calls one service and prints its answer; `serve`, `healthcheck` and `version` run the program. |
 | `web/` | Pages, forms, live progress. A page reads only what is already in the database. |
 | `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `structure`, `lyrics`, `health`, `watch`, `fetch`, `history`, `auth` (the password and who is signed in). Two are shared by all: `jobs` and `change`. |
@@ -113,7 +113,7 @@ edit, cover, lyrics, moving folders, undo):
 | Change | Touch |
 |---|---|
 | A new page or form | Route and template in `web/`, the logic in the service of its topic |
-| A new command | A case in `cmd/kontor/cli.go` and a line in its usage, the logic in the service of its topic; a way to show a result that pages need too goes into the service |
+| A new command | A case in `cmd/kontor/cli.go` and a line in its usage, the logic in the service of its topic; a way to show a result that pages need too goes into the service (a change: `change.View`) |
 | A new kind of change to music files | A "state wanted" builder in `plan/` with a test, started through `services/change`. A sixth step needs the owner's yes |
 | A new step while taking in an album (genres, key, loudness) | A driver that delivers the values, a field in the "state wanted", the call in `services/inbox` |
 | A new health check | A function in `checks/`, its texts in both catalogs, a test; data that needs disk or network is gathered by `services/health` |
@@ -129,15 +129,13 @@ edit, cover, lyrics, moving folders, undo):
 
 ## Known deviations
 
-- The command line prints a change itself (`printChange` in `cmd/kontor/cli.go`). When the
-  pages show changes, that display moves into a service both use (AUDIT.md, finding 3).
 - Phase 0 built only the first blocks. Missing: `jobs` (until then `services/change` runs
   one change at a time under a lock of its own; the limit of one request per second to
   MusicBrainz holds per process), the topics under `services/` except
   `inbox` and `library`, the findings in
   `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags, picture
   and side file.
-- Until `jobs` exists, `services/inbox` has a queue of its own for the owner's store requests
+- Until `jobs` exists, `services/inbox` has a queue of its own for the owner's requests (preview, store)
   (`asks`, in memory, lost on restart) and a second goroutine in `Watch` that serves it.
 - `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
   maintenance page); `services/inbox` computes a new album's path without it, and

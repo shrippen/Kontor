@@ -78,7 +78,7 @@ func (w world) plannedAs(t *testing.T, ext, from, to string) model.Change {
 	if err != nil {
 		t.Fatal(err)
 	}
-	planned, err = w.good().Preview(planned)
+	planned, err = w.good().Preview(planned, model.OriginOwner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestImportNeedsItsOwnFolder(t *testing.T) {
 	if err := w.good().Apply(planned.ID); !errors.Is(err, change.ErrTaken) {
 		t.Errorf("apply: %v", err)
 	}
-	if _, err := w.good().Preview(planned); !errors.Is(err, change.ErrTaken) {
+	if _, err := w.good().Preview(planned, model.OriginOwner); !errors.Is(err, change.ErrTaken) {
 		t.Errorf("preview: %v", err)
 	}
 	if got := w.library(t); !maps.Equal(got, library) {

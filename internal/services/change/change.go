@@ -71,11 +71,13 @@ func New(changes *repos.Changes, mark *repos.Mark, writer Writer, folders files.
 	return &Service{changes: changes, marks: mark, writer: writer, folders: folders}
 }
 
-// Preview checks a plan against the files and stores it. No file changes.
-func (s *Service) Preview(change model.Change) (model.Change, error) {
+// Preview checks a plan against the files and stores it, marked with who
+// asked for it. No file changes.
+func (s *Service) Preview(change model.Change, origin model.ChangeOrigin) (model.Change, error) {
 	if err := s.check(change); err != nil {
 		return change, err
 	}
+	change.Origin = origin
 	change.Created = time.Now()
 
 	id, err := s.changes.Add(change)
@@ -134,6 +136,16 @@ func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
 	return s.changes.Tried(folder)
 }
 
+// Planned returns the newest import of the owner from an inbox folder that is only
+// planned, with its steps; the zero change when there is none.
+func (s *Service) Planned(folder string) (model.Change, error) {
+	id, err := s.changes.Planned(folder)
+	if err != nil || id == 0 {
+		return model.Change{}, err
+	}
+	return s.changes.Get(id)
+}
+
 // List returns the newest changes first.
 func (s *Service) List(limit int) ([]model.Change, error) { return s.changes.List(limit) }
 
@@ -175,7 +187,7 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 		return change, fmt.Errorf("%w: the album is from change %d now", ErrChanged, later)
 	}
 
-	reverse, err := s.Preview(plan.Reverse(change))
+	reverse, err := s.Preview(plan.Reverse(change), model.OriginOwner)
 	if err != nil {
 		return reverse, err
 	}

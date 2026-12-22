@@ -2,7 +2,10 @@ package db
 
 import (
 	"database/sql"
+	"fmt"
+	"io/fs"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -41,5 +44,52 @@ func TestOpenPhase0(t *testing.T) {
 	}
 	if _, err := d.Exec("INSERT INTO files (folder, name, size, changed) VALUES ('x', 'y', 1, 1)"); err == nil {
 		t.Error("files accepts a folder that is no album")
+	}
+}
+
+// Before 0011 no planned change held anything back; one left behind then
+// came from the automatic import or an old command, and must not hold
+// auto now (changes.origin).
+func TestOpenOldPlanned(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	before := slices.Index(names, "migrations/0011_origin.sql")
+	for _, name := range names[:before] {
+		script, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(string(script)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+	for _, s := range []string{fmt.Sprintf("PRAGMA user_version = %d", before),
+		"INSERT INTO changes (kind, title, folder, state, created) VALUES ('import', 'A', 'A/One', 'planned', 1)",
+		"INSERT INTO changes (kind, title, folder, state, created) VALUES ('import', 'B', 'B/Two', 'applied', 1)"} {
+		if _, err := old.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	for title, want := range map[string]string{"A": "auto", "B": "owner"} {
+		var got string
+		if err := d.QueryRow("SELECT origin FROM changes WHERE title = ?", title).Scan(&got); err != nil || got != want {
+			t.Errorf("change %s: origin %q %v, want %q", title, got, err, want)
+		}
 	}
 }

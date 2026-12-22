@@ -61,6 +61,7 @@ func Handler(lib *library.Service, in *inbox.Service, signIn *auth.Service) http
 	mux.HandleFunc("GET /bibliothek", s.wall)
 	mux.HandleFunc("GET /wartung", s.upkeep)
 	mux.HandleFunc("GET /eingang", s.inboxPage)
+	mux.HandleFunc("POST /eingang/vorschau", s.preview)
 	mux.HandleFunc("POST /eingang/einlagern", s.store)
 	mux.HandleFunc("GET /album/{folder...}", s.album)
 	mux.HandleFunc("GET /cover/{folder...}", s.cover)
@@ -131,7 +132,7 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
-	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull):
+	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan):
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
