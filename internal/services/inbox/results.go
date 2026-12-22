@@ -44,7 +44,7 @@ func (s *Service) Results() ([]Result, error) {
 		r := Result{Found: f, Bootleg: isBootleg(f.Folder)}
 		if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 			r.Percent = match.Percent(f.Candidates[0].Match)
-			r.Sure = match.Sure(f.Candidates[0].Match, s.rules.Sure)
+			r.Sure = isSure(f, s.rules.Sure)
 		}
 		if _, r.Import, err = s.changes.Tried(f.Folder); err != nil {
 			return nil, err

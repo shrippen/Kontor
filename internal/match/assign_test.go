@@ -3,6 +3,7 @@ package match
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -151,4 +152,142 @@ func TestAssignFileNames(t *testing.T) {
 	if got := fmt.Sprint(order); got != "[1 0]" {
 		t.Errorf("order %s, want [1 0]", got)
 	}
+}
+
+// twelve is a release of 12 tracks, each with its own title and length.
+func twelve() (titles []string, seconds []int) {
+	for i := range 12 {
+		titles = append(titles, fmt.Sprintf("Song %c", 'A'+i*2))
+		seconds = append(seconds, 100+i*20)
+	}
+	return titles, seconds
+}
+
+// An album that lacks tracks (E-09): each file gets its own track, the
+// numbers may have gaps, and the missing tracks are NoFile.
+func TestAssignLacking(t *testing.T) {
+	titles, seconds := twelve()
+	missing := map[int]bool{2: true, 7: true}
+
+	var numbered, bare []model.Track
+	for i := range 12 {
+		if missing[i] {
+			continue
+		}
+		numbered = append(numbered, track(fmt.Sprint("n", i), "", fmt.Sprint(i+1), seconds[i]))
+		bare = append(bare, titled(track(fmt.Sprint("b", i), "", "", seconds[i]), titles[i]))
+	}
+	slices.Reverse(bare)
+
+	const want = "[0 1 -1 2 3 4 5 -1 6 7 8 9]"
+	for name, files := range map[string][]model.Track{"numbered, gaps": numbered, "bare, reversed": bare} {
+		order, err := Assign(files, release(titles, seconds...))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if name == "bare, reversed" {
+			for i, f := range order {
+				if f != NoFile {
+					order[i] = len(files) - 1 - f
+				}
+			}
+		}
+		if got := fmt.Sprint(order); got != want {
+			t.Errorf("%s: order %s, want %s", name, got, want)
+		}
+	}
+}
+
+// More files than tracks is no incomplete album: a file has no place.
+func TestAssignTooMany(t *testing.T) {
+	titles, seconds := twelve()
+	var files []model.Track
+	for i := range 12 {
+		files = append(files, track(fmt.Sprint("n", i), "", fmt.Sprint(i+1), seconds[i]))
+	}
+	if _, err := Assign(files, release(titles[:10], seconds[:10]...)); !errors.Is(err, errOrder) {
+		t.Fatalf("got %v, want errOrder", err)
+	}
+}
+
+// With tracks lacking, a number alone settles nothing: the folder may be
+// one CD of two, or lack a track in the middle.
+func TestAssignLackingNumbers(t *testing.T) {
+	titles := []string{"A1", "A2", "A3", "B1", "B2", "B3"}
+	twoCDs := release(titles, 100, 200, 300, 100, 200, 300)
+	for i := 3; i < 6; i++ {
+		twoCDs[i].Tags["DISCNUMBER"], twoCDs[i].Tags["TRACKNUMBER"] = []string{"2"}, []string{fmt.Sprint(i - 2)}
+	}
+	cd2 := func(lengths ...int) (out []model.Track) {
+		for i, s := range lengths {
+			out = append(out, track(fmt.Sprintf("CD2/0%d", i+1), "", fmt.Sprint(i+1), s))
+		}
+		return out
+	}
+	noLengths := make([]model.ReleaseTrack, len(twoCDs))
+	for i := range twoCDs {
+		noLengths[i] = twoCDs[i]
+		noLengths[i].Length = 0
+	}
+	named := cd2(100, 200, 300)
+	for i := range named {
+		named[i] = titled(named[i], titles[3+i])
+	}
+
+	for name, c := range map[string]struct {
+		files   []model.Track
+		release []model.ReleaseTrack
+		want    string
+	}{
+		"CD 2 only, same lengths":           {cd2(100, 200, 300), twoCDs, "error"},
+		"CD 2 only, no lengths":             {cd2(100, 200, 300), noLengths, "error"},
+		"CD 2 only, titles":                 {named, twoCDs, "[-1 -1 -1 0 1 2]"},
+		"10 of 12, gap, disc 1, no lengths": {onDisc(gapped(10), "1"), noLengths12(), "error"},
+		"gap shown by the numbers":          {[]model.Track{track("x1", "", "1", 0), track("x3", "", "3", 0)}, release([]string{"Harbour", "Open Sea", "Fog"}, 0, 0, 0), "[0 -1 1]"},
+		"CD 2 with disc, whole":             {onDisc(cd2(100, 200, 300), "2"), twoCDs, "[-1 -1 -1 0 1 2]"},
+		"10 of 12, gap, no lengths":         {gapped(10), noLengths12(), "error"},
+	} {
+		order, err := Assign(c.files, c.release)
+		got := fmt.Sprint(order)
+		if err != nil {
+			got = "error"
+			if !errors.Is(err, errOrder) {
+				t.Errorf("%s: %v", name, err)
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
+	}
+}
+
+// onDisc names the CD of every file.
+func onDisc(files []model.Track, disc string) []model.Track {
+	for _, file := range files {
+		file.Tags["DISCNUMBER"] = []string{disc}
+	}
+	return files
+}
+
+func twelveRelease() []model.ReleaseTrack {
+	titles, seconds := twelve()
+	return release(titles, seconds...)
+}
+
+func noLengths12() []model.ReleaseTrack {
+	out := twelveRelease()
+	for i := range out {
+		out[i].Length = 0
+	}
+	return out
+}
+
+// gapped is n files numbered 1..n without gaps, though the release has
+// 12 tracks: two in the middle are missing, and the numbers do not show it.
+func gapped(n int) (out []model.Track) {
+	_, seconds := twelve()
+	for i := range n {
+		out = append(out, track(fmt.Sprint("f", i), "", fmt.Sprint(i+1), seconds[i]))
+	}
+	return out
 }

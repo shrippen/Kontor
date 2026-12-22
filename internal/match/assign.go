@@ -18,24 +18,32 @@ const (
 	keepPlace = 1e-3
 )
 
-// Assign finds which file is which track: order[i] is the file for track
-// i of the release. It weighs number, title (or file name) and length of
-// every file against every track and takes the assignment with the most
-// in its favour over all files at once. It refuses, with errOrder, when
-// that assignment pairs a file with a track something speaks against, or
-// a pair that nothing settles.
+// NoFile is the entry of Assign for a track the album lacks.
+const NoFile = -1
+
+// Assign finds which file is which track: order[t] is the file for track
+// t of the release, or NoFile when the album lacks it. It weighs number,
+// title (or file name) and length of every file against every track and
+// takes the assignment with the most in its favour over all files at
+// once. It refuses, with errOrder, when that assignment pairs a file with
+// a track something speaks against, or a pair that nothing settles.
 //
 //	files:   01 Gulls 5:00   02 The Harbour 1:40   03 Fog 3:30
 //	release: 1 Harbour 1:41  2 Fog 3:32           3 Gulls 4:59
 //	order:   [1 2 0]
 //
+// Fewer files than tracks is an album that lacks some (E-09): each file
+// still gets its own track, the others are NoFile. Then a number settles
+// nothing alone (the folder may be one CD of two, or lack a track in the
+// middle), unless the numbers show the gaps (numbersHold).
+// More files than tracks is refused.
 // Tracks without tags (the album keeps its own) keep the order given.
 func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
-	if len(files) != len(release) {
+	if len(files) > len(release) {
 		return nil, fmt.Errorf("%w: %d files, %d tracks", errOrder, len(files), len(release))
 	}
 
-	inOrder := numbered(files)
+	inOrder := numbered(files) && (len(files) == len(release) || numbersHold(files, release))
 	cost := make([][]float64, len(files))
 	for f, file := range files {
 		cost[f] = make([]float64, len(release))
@@ -43,9 +51,16 @@ func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
 			cost[f][t] = pairCost(file, release, t, f, inOrder)
 		}
 	}
-	order := cheapest(cost)
+	slots := cheapest(cost)
+	order := make([]int, len(release))
+	for t := range order {
+		order[t] = NoFile
+	}
+	for f, t := range slots {
+		order[t] = f
+	}
 
-	for t, f := range order {
+	for f, t := range slots {
 		if release[t].Tags == nil {
 			continue
 		}
@@ -53,10 +68,38 @@ func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
 			return nil, fmt.Errorf("%w: %s %s", errOrder, files[f].Place, why)
 		}
 		if !settled(files[f], release, t, inOrder) {
-			return nil, fmt.Errorf("%w: %s has no track number, and neither title nor length settle it", errOrder, files[f].Place)
+			return nil, fmt.Errorf("%w: nothing settles %s: neither its number nor its title nor its length", errOrder, files[f].Place)
 		}
 	}
 	return order, nil
+}
+
+// numbersHold tells whether the track numbers of files that lack tracks
+// can be trusted. With several CDs every file names its CD. On each CD
+// the numbers show where the gaps are (the highest is above the count of
+// files) or the CD is whole: files numbered 1..k of more titles may be
+// numbered anew. It still guesses: files renumbered and then one lost
+// (1-4, 6-10 of 12), or CD 2 tagged as disc 1, are placed wrongly. Such
+// an album never imports itself; the owner sees each file in the preview.
+func numbersHold(files []model.Track, release []model.ReleaseTrack) bool {
+	have, want, high := map[int]int{}, map[int]int{}, map[int]int{}
+	for _, track := range release {
+		want[wrkit.Number(track.Tags, model.TagDisc)]++
+	}
+	for _, file := range files {
+		disc := wrkit.Number(file.Tags, model.TagDisc)
+		if len(want) > 1 && wrkit.Get(file.Tags, model.TagDisc) == "" {
+			return false
+		}
+		have[disc]++
+		high[disc] = max(high[disc], wrkit.Number(file.Tags, model.TagTrack))
+	}
+	for disc, n := range have {
+		if n != want[disc] && high[disc] <= n {
+			return false
+		}
+	}
+	return true
 }
 
 // pairCost is low when much speaks for file f (at place f) being track t.
@@ -86,8 +129,8 @@ func settled(file model.Track, release []model.ReleaseTrack, t int, inOrder bool
 }
 
 // sameNumber tells whether the file carries the track's number and the
-// numbers of the folder are without gaps of meaning (none missing, none
-// twice).
+// numbers of the folder can be trusted: none missing, none twice, and
+// with tracks lacking, the CD named (see numbersHold).
 func sameNumber(file model.Track, track model.ReleaseTrack, inOrder bool) bool {
 	return inOrder && wrkit.Number(file.Tags, model.TagTrack) == wrkit.Number(track.Tags, model.TagTrack)
 }

@@ -109,6 +109,7 @@ type Candidate struct {
 	Tracks        int
 	Score         int     // MusicBrainz' own, 0 to 100
 	Match         float64 // Kontor's, the folder's tags against the release, 0 to 100
+	Missing       int     // tracks of the release the folder lacks (E-09); 0 when complete
 	Unscored      string  // why there is no Match, e.g. "release has no audio tracks"; "" when scored
 }
 
