@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 )
@@ -84,7 +85,11 @@ func (s *Service) measure(ctx context.Context, wishes []plan.Wish) ([]model.Loud
 			defer func() { <-free }()
 			measured, err := s.meter.Measure(ctx, file)
 			if err != nil {
-				cancel(fmt.Errorf("measure %s: %w", wish.Track.Place, err))
+				err = fmt.Errorf("measure %s: %w", wish.Track.Place, err)
+				if errors.Is(err, ffmpeg.ErrStopped) || errors.Is(err, ffmpeg.ErrMissing) {
+					err = &outsideError{err}
+				}
+				cancel(err)
 				return
 			}
 			out[i] = measured

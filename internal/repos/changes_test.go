@@ -156,7 +156,7 @@ func TestTriedStates(t *testing.T) {
 	add(model.ChangeShelve, "a/shelved", model.StateApplied)
 
 	// Names around "a/applied/" in the order of the index are other folders.
-	for _, near := range []string{"a/applied!", "a/applied.", "a/applied0", "a/applied/more"} {
+	for _, near := range []string{"a/applied!", "a/applied.", "a/applied0"} {
 		add(model.ChangeImport, near, model.StateFailed)
 	}
 
@@ -171,7 +171,7 @@ func TestTriedStates(t *testing.T) {
 			t.Errorf("%s: %q, want %q (%v)", folder, got[folder], want, err)
 		}
 	}
-	if got["a/applied0"] != model.StateFailed || got["a/undone"] != model.StateUndone || len(got) != 5 {
+	if got["a/applied"] != model.StateApplied || got["a/applied0"] != model.StateFailed || got["a/undone"] != model.StateUndone || len(got) != 5 {
 		t.Errorf("got %v", got)
 	}
 }

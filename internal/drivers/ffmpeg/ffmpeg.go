@@ -24,6 +24,9 @@ const Program = "ffmpeg"
 // ErrMissing means there is no ffmpeg.
 var ErrMissing = errors.New("ffmpeg is missing")
 
+// ErrStopped means ffmpeg was killed: that says nothing about the file.
+var ErrStopped = errors.New("ffmpeg was stopped")
+
 var errOutput = errors.New("ffmpeg told no loudness")
 
 const (
@@ -31,8 +34,8 @@ const (
 	absoluteGate = -70.0
 	// longestMessage is how much of an error of ffmpeg is kept, in letters.
 	longestMessage = 160
-	// noHeader is what the MP3 decoder says of a packet that is no sound;
-	// notTaken is what ffmpeg adds to it.
+	// notTaken is what ffmpeg says of a packet the decoder refuses; for an
+	// MP3 noHeader may come before it.
 	noHeader = "Header missing"
 	notTaken = "Error submitting packet to decoder"
 	// estimated is said when the length is only a guess from the bitrate.
@@ -53,7 +56,12 @@ const (
 //
 // What a file's tags hold comes after "[info]" and fits none of these.
 var (
-	errorLine   = regexp.MustCompile(`^(?:\[[^\]]* @ [^\]]*\] )*\[(?:error|fatal|panic)\] (.*)`)
+	errorLine = regexp.MustCompile(`^(?:\[[^\]]* @ [^\]]*\] )*\[(?:error|fatal|panic)\] (.*)`)
+	// pictureLine is of a decoder of pictures: ffmpeg looks at the cover
+	// too, and one with a wrong type or cut short is no damage of the sound.
+	pictureLine = regexp.MustCompile(`^\[(?:a?png|mjpegb?|jpeg2000|jpegls|libjxl\w*|webp\w*|vp8|gif|w?bmp|tiff|pbm|qoi|(?:lib)?\w*av1\w*) @ `)
+	// strayLine is of the MP3 decoder: a packet that is no sound.
+	strayLine   = regexp.MustCompile(`\[dec:mp3\w* @ [^\]]*\] \[error\] ` + notTaken)
 	guessLine   = regexp.MustCompile(`^(?:\[[^\]]* @ [^\]]*\] )*\[warning\] ` + estimated)
 	lengthLine  = regexp.MustCompile(`^\[info\]   Duration: (\d+):(\d+):([\d.]+),`)
 	blockLine   = regexp.MustCompile(`^\[Parsed_ebur128[^\]]*\] \[info\] t: *([\d.]+) .*? M: *([-.\dinf]+)`)
@@ -130,7 +138,7 @@ func read(output io.Reader) (report, error) {
 
 func (r *report) take(line string) {
 	if found := errorLine.FindStringSubmatch(line); found != nil {
-		r.complain(found[1])
+		r.complain(line, found[1])
 		return
 	}
 	if found := blockLine.FindStringSubmatch(line); found != nil {
@@ -166,20 +174,20 @@ func (r *report) take(line string) {
 	}
 }
 
-// complain takes an error of ffmpeg.
-func (r *report) complain(message string) {
+// complain takes a line with an error of ffmpeg.
+func (r *report) complain(line, message string) {
 	switch {
-	case message == noHeader:
+	case pictureLine.MatchString(line), message == noHeader:
+	case strayLine.MatchString(line):
 		r.stray++
-	case r.stray > 0 && strings.HasPrefix(message, notTaken):
 	case r.damage == "":
 		r.damage = shorten(message)
 	}
 }
 
 // judge settles the damage once all is read. One stray packet is what other
-// programs wrote behind the sound of an MP3, e.g. a Lyrics3 tag; several are
-// garbage within. ffmpeg does not tell that a file was cut short.
+// programs wrote behind the sound of an MP3, e.g. a Lyrics3 tag or zeros;
+// several are garbage within. ffmpeg does not tell that a file was cut short.
 func (r *report) judge() {
 	switch {
 	case r.damage != "":
@@ -199,7 +207,10 @@ func number(text string) float64 {
 // nothing about the file.
 func (r report) result(err error) (model.Loudness, error) {
 	var exit *exec.ExitError
-	if err != nil && (!errors.As(err, &exit) || !exit.Exited() || r.damage == "") {
+	if errors.As(err, &exit) && !exit.Exited() {
+		return model.Loudness{}, fmt.Errorf("%w: %w", ErrStopped, err)
+	}
+	if err != nil && (exit == nil || r.damage == "") {
 		return model.Loudness{}, fmt.Errorf("ffmpeg: %w", err)
 	}
 	if r.damage != "" {

@@ -44,8 +44,8 @@ type folderError struct{ err error }
 func (e *folderError) Error() string { return e.err.Error() }
 func (e *folderError) Unwrap() error { return e.err }
 
-// outsideError is a failure to get the release from outside (MusicBrainz
-// busy, the network gone): trying later may work.
+// outsideError is a failure that says nothing about the folder (MusicBrainz
+// busy, the network gone, ffmpeg killed): trying later may work.
 type outsideError struct{ err error }
 
 func (e *outsideError) Error() string { return e.err.Error() }
