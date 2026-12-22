@@ -157,7 +157,8 @@ func TestJoinEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Fog and the cover the folder brought.
-	if len(stored.Steps) != 2 || len(stored.Joins) != 2 || !strings.Contains(stored.Steps[0].To.Rel, "Fog") {
+	// Then both leave the inbox.
+	if len(stored.Steps) != 4 || len(stored.Joins) != 2 || !strings.Contains(stored.Steps[0].To.Rel, "Fog") {
 		t.Fatalf("steps %v, joins %v", targets(stored), stored.Joins)
 	}
 	unchanged(t, old, testkit.Tree(t, dir))
@@ -215,8 +216,8 @@ func TestPreviewJoinCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The track, its lyrics and the cue sheet.
-	if len(got.Steps) != 3 {
+	// The track, its lyrics and the cue sheet, then their originals.
+	if len(got.Steps) != 6 {
 		t.Errorf("steps %v", targets(got))
 	}
 }

@@ -1,0 +1,59 @@
+package inbox
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"kontor/internal/model"
+)
+
+// Only what joining left on purpose is marked. A file that came during the
+// import is searched like any other: the library may not have it.
+func TestLeftovers(t *testing.T) {
+	joining := model.Change{Joins: []string{"01.flac"}}
+	for _, name := range []string{"01.flac", "01.lrc"} {
+		place := model.Place{Root: model.RootInbox, Rel: mix + "/" + name}
+		joining.Steps = append(joining.Steps,
+			model.Step{Kind: model.StepCopy, From: place, To: model.Place{Root: model.RootLibrary, Rel: "A/" + name}},
+			model.Step{Kind: model.StepMove, From: place, To: model.Place{Root: model.RootTrash, Rel: "t/" + name}})
+	}
+	plain := joining
+	plain.Joins = nil
+
+	for name, c := range map[string]struct {
+		done   model.Change
+		late   string
+		marked bool
+	}{
+		"joined":              {joining, "", true},
+		"joined, a late file": {joining, "late.flac", false},
+		"plain, a late file":  {plain, "late.flac", false},
+	} {
+		w := newMix(t)
+		found, err := w.matches.All()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, gone := range []string{"01.flac", "01.lrc"} {
+			if err := os.Remove(filepath.Join(w.folders[model.RootInbox], mix, gone)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if c.late != "" {
+			w.audio(t, c.late, model.Tags{"ALBUM": {"Sky"}, "TITLE": {"Late"}})
+		}
+
+		if err := w.leftovers(context.Background(), found[mix], c.done); err != nil {
+			t.Fatal(err)
+		}
+		now, err := w.matches.All()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f, there := now[mix]; there != c.marked || (there && f.Problem != leftProblem) {
+			t.Errorf("%s: row %v, problem %q", name, there, f.Problem)
+		}
+	}
+}

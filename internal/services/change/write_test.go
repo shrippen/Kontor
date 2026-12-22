@@ -17,8 +17,10 @@ import (
 )
 
 const (
-	writtenTitles  = 2
-	writtenSteps   = writtenTitles + 1
+	writtenTitles = 2
+	writtenSteps  = writtenTitles + 1
+	// The originals then leave the inbox, one step each.
+	allWritten     = writtenSteps + writtenTitles
 	writtenContent = "[00:01.00]hello\n"
 	writtenFolder  = "Artist/[2018] Album"
 )
@@ -47,6 +49,7 @@ func (w world) plannedWrite(t *testing.T) model.Change {
 	if err != nil {
 		t.Fatal(err)
 	}
+	planned = plan.Clear(planned, "new", replaceTime)
 	if planned, err = w.good().Preview(planned, model.OriginOwner); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +93,7 @@ func TestWriteImportAndUndo(t *testing.T) {
 
 // An error at any step, the write step included, takes all back.
 func TestWriteErrorAtEveryStep(t *testing.T) {
-	for at := range writtenSteps {
+	for at := range allWritten {
 		w := newWorld(t)
 		planned := w.plannedWrite(t)
 		library := w.library(t)
@@ -109,7 +112,7 @@ func TestWriteErrorAtEveryStep(t *testing.T) {
 // repaired; undo then gives the old library.
 func TestWriteCrashAtEveryStep(t *testing.T) {
 	for _, how := range []testkit.FailHow{testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter} {
-		for at := range writtenSteps {
+		for at := range allWritten {
 			w := newWorld(t)
 			planned := w.plannedWrite(t)
 			library := w.library(t)

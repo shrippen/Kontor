@@ -1,0 +1,78 @@
+package repos_test
+
+import (
+	"path/filepath"
+	"testing"
+
+	"kontor/internal/db"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+)
+
+// The newest change that touched a folder says what lies there; the undo of
+// a trash or a move leads back to what was there before it.
+func TestTriedByNewestChange(t *testing.T) {
+	const folder = "auto/x"
+	in, library := model.Place{Root: model.RootInbox, Rel: folder + "/1.flac"}, model.Place{Root: model.RootLibrary, Rel: "A/1.flac"}
+	trash, lane := model.Place{Root: model.RootTrash, Rel: "t/1.flac"}, model.Place{Root: model.RootInbox, Rel: "preview/x/1.flac"}
+	type did struct {
+		kind     model.ChangeKind
+		state    model.ChangeState
+		undoes   int64
+		from, to model.Place
+	}
+	const applied, undone = model.StateApplied, model.StateUndone
+	imported := did{model.ChangeImport, applied, 0, in, trash}
+	takenBack := did{model.ChangeImport, undone, 0, in, trash}
+	oldImport := did{model.ChangeImport, applied, 0, in, library}
+	trashed := did{model.ChangeShelve, applied, 0, in, trash}
+	restored := did{model.ChangeShelve, undone, 0, in, trash}
+	undoOf := func(id int64) did { return did{model.ChangeUndo, applied, id, trash, in} }
+
+	for name, c := range map[string]struct {
+		did   []did
+		id    int64
+		state model.ChangeState
+	}{
+		"nothing":                                {nil, 0, ""},
+		"imported":                               {[]did{imported}, 0, ""},
+		"imported before O-7":                    {[]did{oldImport}, 1, applied},
+		"running":                                {[]did{{model.ChangeImport, model.StateRunning, 0, in, trash}}, 1, model.StateRunning},
+		"failed":                                 {[]did{{model.ChangeImport, model.StateFailed, 0, in, trash}}, 1, model.StateFailed},
+		"taken back":                             {[]did{takenBack, undoOf(1)}, 1, undone},
+		"taken back after another was trashed":   {[]did{takenBack, trashed, undoOf(1)}, 1, undone},
+		"taken back after another was imported":  {[]did{takenBack, imported, undoOf(1)}, 1, undone},
+		"taken back, then trashed":               {[]did{takenBack, undoOf(1), trashed}, 0, ""},
+		"taken back, trash undone after another": {[]did{takenBack, undoOf(1), restored, imported, undoOf(3)}, 1, undone},
+		"old import, trash undone":               {[]did{oldImport, restored, undoOf(2)}, 1, applied},
+		"imported, another back from the trash":  {[]did{imported, restored, undoOf(2)}, 3, undone},
+		"never imported, back from the trash":    {[]did{restored, undoOf(1)}, 2, undone},
+		"moved here by hand":                     {[]did{takenBack, undoOf(1), trashed, {model.ChangeShelve, applied, 0, lane, in}}, 0, ""},
+		"a move here undone":                     {[]did{{model.ChangeShelve, undone, 0, lane, in}, {model.ChangeUndo, applied, 1, in, lane}}, 0, ""},
+		"undo running":                           {[]did{imported, {model.ChangeUndo, model.StateRunning, 1, trash, in}}, 2, model.StateRunning},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer d.Close()
+			changes := repos.NewChanges(d)
+			for _, e := range c.did {
+				step := model.Step{Kind: model.StepMove, From: e.from, To: e.to}
+				if _, err := changes.Add(model.Change{Kind: e.kind, Title: "A", Folder: "A", State: e.state, Undoes: e.undoes, Steps: []model.Step{step}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			id, state, err := changes.Tried(folder)
+			if err != nil || id != c.id || state != c.state {
+				t.Errorf("tried %d %q %v, want %d %q", id, state, err, c.id, c.state)
+			}
+			states, err := changes.TriedStates([]string{folder, "auto/x0"})
+			if err != nil || states[folder] != c.state || (len(states) == 1) != (c.id != 0) {
+				t.Errorf("states %v %v", states, err)
+			}
+		})
+	}
+}

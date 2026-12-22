@@ -27,8 +27,8 @@ the plan in `KONZEPT.md`, the requirements in `LASTENHEFT.md`.
 - WMA cannot hold all tags; such an import is refused.
 - ID3 (MP3, AAC, WAV, AIFF) keeps people as lists of role and person. TagLib drops a whole list
   with a role it does not know ("mastering"); such an import is refused.
-- Writing turns ID3v2.3 into v2.4; frames v2.4 lacks (RVAD, TRDA ...) are lost. The file in the
-  inbox keeps them.
+- Writing turns ID3v2.3 into v2.4; frames v2.4 lacks (RVAD, TRDA ...) are lost. The
+  original keeps them: it lies in the trash until the owner empties that.
 - TagLib changes names and values some formats do not know. What was written is read back before
   it replaces the file.
 - wrtag comes from the fork github.com/shrippen/wrtag, branch `kontor` (`replace` in `go.mod`):

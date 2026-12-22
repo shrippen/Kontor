@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/plan"
+	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
 )
 
@@ -80,10 +82,8 @@ func TestPreviewThenStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "the import", func() bool { return done(t, a) == 1 })
-	importsShown(t, a, map[string]model.ChangeState{"preview/new album": model.StateApplied})
-	if r := resultOf(t, a, "preview/new album"); r.PlanID != 0 || len(r.Plan) != 0 {
-		t.Errorf("a stored album still shows its plan: %d", r.PlanID)
-	}
+	waitFor(t, "the folder gone", gone(t, repos.NewMatches(a.db), "preview/new album"))
+	notListed(t, a, "preview/new album")
 }
 
 // A bootleg is previewed as it is, then stored: only the mark is written
@@ -107,8 +107,8 @@ func TestBootlegPreviewStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, step := range change.Steps {
-		if filepath.Base(step.From.Rel) == "cover.jpg" {
-			continue // a side file: copied, no tags
+		if filepath.Base(step.From.Rel) == "cover.jpg" || plan.Clearing(step) {
+			continue // a side file or an original leaving: no tags
 		}
 		if want := []string{"bootleg"}; !slices.Equal(step.After[model.TagReleaseStatus], want) || len(step.After) != 1 {
 			t.Errorf("%s: tags written %v, want only RELEASESTATUS bootleg", step.From.Rel, step.After)
@@ -185,9 +185,9 @@ func TestAskRefused(t *testing.T) {
 	if err := a.inbox.AskStore("preview/new album", newest); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the import", func() bool { return done(t, a) == 1 })
-	if err := a.inbox.AskStore("preview/new album", newest); !errors.Is(err, inbox.ErrNoPlan) {
-		t.Errorf("store twice: %v, want ErrNoPlan", err)
+	waitFor(t, "the folder gone", gone(t, matches, "preview/new album"))
+	if err := a.inbox.AskStore("preview/new album", newest); !errors.Is(err, inbox.ErrNoFolder) {
+		t.Errorf("store twice: %v, want ErrNoFolder", err)
 	}
 }
 

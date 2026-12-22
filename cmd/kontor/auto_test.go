@@ -17,6 +17,7 @@ import (
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
@@ -43,15 +44,18 @@ func TestImportSure(t *testing.T) {
 	if n := carried(t, a); n != 1 {
 		t.Errorf("%d imports, want 1 (auto/Ärger only)", n)
 	}
-	importsShown(t, a, map[string]model.ChangeState{"auto/Ärger": model.StateApplied})
+	notListed(t, a, "auto/Ärger")
 
-	id, _, err := a.changes.Tried("auto/Ärger")
-	if err != nil || id == 0 {
-		t.Fatalf("tried %d %v", id, err)
+	list, err := a.changes.List(1)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("changes %v %v", list, err)
 	}
-	if _, err := a.changes.Undo(id); err != nil {
+	if _, err := a.changes.Undo(list[0].ID); err != nil {
 		t.Fatal(err)
 	}
+	later = searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"auto/Ärger": 100})
+	importsShown(t, a, map[string]model.ChangeState{"auto/Ärger": model.StateUndone})
 	if err := a.inbox.Pass(ctx, later, inbox.AlsoImport); err != nil {
 		t.Fatal(err)
 	}
@@ -441,8 +445,8 @@ func TestBootleg(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, step := range p.Change.Steps {
-		if filepath.Base(step.From.Rel) == "cover.jpg" {
-			continue // a side file: copied, no tags
+		if filepath.Base(step.From.Rel) == "cover.jpg" || plan.Clearing(step) {
+			continue // a side file or an original leaving: no tags
 		}
 		if want := []string{"bootleg"}; !slices.Equal(step.After[model.TagReleaseStatus], want) || len(step.After) != 1 {
 			t.Errorf("%s: tags written %v, want only RELEASESTATUS bootleg", step.From.Rel, step.After)

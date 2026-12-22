@@ -11,6 +11,7 @@ import (
 
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/testkit"
 )
 
@@ -58,13 +59,12 @@ func TestTidyImportAndUndo(t *testing.T) {
 	if got, _ := libraryPictures(t, w); got != 0 {
 		t.Errorf("%d pictures in the library", got)
 	}
-	if got := testkit.Tree(t, w.folders[model.RootInbox]); !maps.Equal(got, inbox) {
-		t.Error("inbox changed")
-	}
-	for i := range 3 {
-		src := filepath.Join(w.folders[model.RootInbox], "new", fmt.Sprintf("track %d.flac", i+1))
-		if got := picturesIn(t, src); got != 2 {
-			t.Errorf("source %d has %d pictures", i, got)
+	for _, step := range planned.Steps {
+		if !plan.Clearing(step) || filepath.Ext(step.To.Rel) != ".flac" {
+			continue
+		}
+		if got := picturesIn(t, w.path(step.To)); got != 2 {
+			t.Errorf("%s has %d pictures", step.To, got)
 		}
 	}
 
@@ -74,11 +74,14 @@ func TestTidyImportAndUndo(t *testing.T) {
 	if got := w.library(t); !maps.Equal(got, library) {
 		t.Errorf("library differs: %v", got)
 	}
+	if got := testkit.Tree(t, w.folders[model.RootInbox]); !maps.Equal(got, inbox) {
+		t.Error("inbox differs after undo")
+	}
 }
 
 // An error at any step takes everything back.
 func TestTidyFailureTakesAllBack(t *testing.T) {
-	for at := range tracks + 1 {
+	for at := range 2*tracks + 2 {
 		w, planned := tidyWorld(t)
 		library := w.library(t)
 
@@ -96,7 +99,7 @@ func TestTidyFailureTakesAllBack(t *testing.T) {
 // copies, nothing half written, and undo gives back the first tree.
 func TestTidyCrashIsRepaired(t *testing.T) {
 	for _, how := range []testkit.FailHow{testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter} {
-		for at := range tracks + 1 {
+		for at := range 2*tracks + 2 {
 			w, planned := tidyWorld(t)
 			library := w.library(t)
 

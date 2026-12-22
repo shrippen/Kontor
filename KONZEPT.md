@@ -105,7 +105,7 @@ gesichert; geht die Datenbank verloren, ist Rückgängig bis zur letzten Sicheru
  Tags und Pfade   jede Änderung   mit Protokoll        Tags und Pfade her
 ```
 
-Der Import kopiert, die Quelle bleibt vorerst im Eingang; künftig verlassen die Dateien ihn beim Import (Eigentümer 22.12.2026). Gelöschtes wandert in einen Papierkorb außerhalb der Bibliothek, auf demselben Dateisystem. Kontor leert ihn nie von selbst (Eigentümer 22.12.2026).
+Der Import kopiert in die Bibliothek und legt danach die unveränderten Originale in den Papierkorb (Eigentümer 22.12.2026). Gelöschtes wandert in einen Papierkorb außerhalb der Bibliothek, auf demselben Dateisystem. Kontor leert ihn nie von selbst (Eigentümer 22.12.2026).
 Bricht ein Umzug ab, macht Kontor beim Start anhand des Protokolls weiter oder zurück.
 
 ## Was es schon gibt

@@ -8,6 +8,7 @@ import (
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/services/jobs"
 )
 
@@ -105,7 +106,7 @@ func (s *Service) AskStore(folder string, id int64) error {
 	if err != nil {
 		return err
 	}
-	tried, _, err := s.changes.Tried(folder)
+	_, state, err := s.changes.Tried(folder)
 	if err != nil {
 		return err
 	}
@@ -113,10 +114,16 @@ func (s *Service) AskStore(folder string, id int64) error {
 	if err != nil {
 		return err
 	}
-	if tried != 0 || id == 0 || planned.ID != id || stale(f, planned) {
+	if !askable(state) || id == 0 || planned.ID != id || stale(f, planned) {
 		return ErrNoPlan
 	}
 	return s.enqueue(ask{kind: askStore, folder: folder, change: id})
+}
+
+// askable says whether the owner may import a folder whose import is in this
+// state: it has none, or was brought back by an undo and waits for that.
+func askable(state model.ChangeState) bool {
+	return state == "" || state == model.StateUndone
 }
 
 // known returns the stored search of the folder.
@@ -132,12 +139,13 @@ func (s *Service) known(folder string) (model.Found, error) {
 	return f, nil
 }
 
-// stale says whether the folder was searched again after the preview was
-// made: a search is stored only when the folder was written to. A write
-// shows there once the folder has been quiet. Only Kontor's own clock
-// counts; Created has whole seconds.
+// stale says whether the preview no longer holds: it would leave the
+// originals in the inbox (made before imports cleared it), or the folder
+// was searched again after it was made: a search is stored only when the
+// folder was written to. A write shows there once the folder has been
+// quiet. Only Kontor's own clock counts; Created has whole seconds.
 func stale(f model.Found, planned model.Change) bool {
-	return f.Searched.Unix() > planned.Created.Unix()
+	return !plan.Cleared(planned) || f.Searched.Unix() > planned.Created.Unix()
 }
 
 // enqueue hands the ask to the queue; a failure is handled as in a pass.
@@ -183,11 +191,11 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 	return s.shelveLocked(ctx, f, a)
 }
 
-// previewLocked plans an import and keeps the plan, unless the folder was
-// imported before. What fails on the album is stored as its problem.
+// previewLocked plans an import and keeps the plan, unless an import
+// holds the folder. What fails on the album is stored as its problem.
 func (s *Service) previewLocked(ctx context.Context, f model.Found, release string, mode PreviewMode, old string) error {
-	id, _, err := s.changes.Tried(f.Folder)
-	if err != nil || id != 0 {
+	_, state, err := s.changes.Tried(f.Folder)
+	if err != nil || !askable(state) {
 		return err
 	}
 	// The row may have changed since the ask: the album replaced or completed
@@ -213,8 +221,8 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 // storeLocked carries out the plan the owner saw, if it is still the
 // newest and the folder was not imported meanwhile.
 func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) error {
-	tried, _, err := s.changes.Tried(f.Folder)
-	if err != nil || tried != 0 {
+	_, state, err := s.changes.Tried(f.Folder)
+	if err != nil || !askable(state) {
 		return err
 	}
 	planned, err := s.changes.Planned(f.Folder)
@@ -230,5 +238,38 @@ func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) erro
 	if err := s.changes.Writable(); err != nil {
 		return err
 	}
-	return s.outcome(ctx, f, "import", s.changes.Apply(id), retryLater)
+	if err := s.changes.Apply(id); err != nil {
+		return s.outcome(ctx, f, "import", err, retryLater)
+	}
+	slog.Info("album import done", "folder", f.Folder)
+	return s.leftovers(ctx, f, planned)
+}
+
+// leftProblem marks a folder that holds only what an import left behind.
+const leftProblem = "import: these files stayed behind, the library has them already"
+
+// leftovers notes what an import left of its folder. The tracks joining
+// left on purpose wait for the owner until the folder is written to again.
+// Else, also when a file came meanwhile, the search is forgotten, and what
+// is there is searched anew.
+func (s *Service) leftovers(ctx context.Context, f model.Found, done model.Change) error {
+	current, err := s.holding(ctx)
+	if err != nil {
+		return err
+	}
+
+	taken := 0
+	for _, step := range done.Steps {
+		if plan.Clearing(step) {
+			taken++
+		}
+	}
+	unit, ok := current[f.Folder]
+	if !ok || len(done.Joins) == 0 || unit.Files != f.Files-taken {
+		return s.matches.Drop([]string{f.Folder})
+	}
+
+	f.Changed, f.Files, f.Bytes = unit.Changed, unit.Files, unit.Bytes
+	f.Problem, f.Existing = leftProblem, ""
+	return s.matches.Set(f)
 }

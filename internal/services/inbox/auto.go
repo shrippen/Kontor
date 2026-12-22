@@ -29,7 +29,7 @@ const (
 // the folder changes. So does one with a preview of the owner's (planned
 // by an ask, origin owner): it waits for "Einlagern" or a new plan; what
 // an import of its own left planned does not hold it. A failure to reach MusicBrainz is tried again on
-// the next pass. The folder stays in the inbox (LASTENHEFT O-7).
+// the next pass. The imported files leave the inbox (LASTENHEFT O-7).
 func (s *Service) importSure(ctx context.Context, now time.Time, current map[string]model.Found) error {
 	found, err := s.matches.All()
 	if err != nil {
@@ -143,7 +143,13 @@ func isSure(f model.Found, sure int) bool {
 // release is empty. What fails on the album is stored as its problem;
 // ctx ending and a library that cannot be written stop the pass.
 func (s *Service) importOne(ctx context.Context, f model.Found, release string) error {
-	return s.outcome(ctx, f, "import", s.importAs(ctx, f.Folder, release), retryLater)
+	if err := s.importAs(ctx, f.Folder, release); err != nil {
+		return s.outcome(ctx, f, "import", err, retryLater)
+	}
+	slog.Info("album import done", "folder", f.Folder)
+
+	// The folder left the inbox: a new one of its name starts afresh.
+	return s.matches.Drop([]string{f.Folder})
 }
 
 // retry says whether work that failed at MusicBrainz comes again.

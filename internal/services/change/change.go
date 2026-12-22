@@ -42,6 +42,15 @@ var (
 	ErrLibrary = errors.New("this is not the library Kontor knows; is it mounted?")
 	// ErrUnfinished means an earlier change of the same album is still open.
 	ErrUnfinished = errors.New("an earlier change of this album comes first")
+	// ErrOutdated means the preview would leave the originals in the inbox.
+	ErrOutdated = errors.New("this preview was made before an import took the files out of the inbox; make a new one")
+	// ErrNoOriginal means an original cannot come back: the trash was
+	// emptied or the file in it changed.
+	ErrNoOriginal = errors.New("the original is no longer in the trash as Kontor put it there")
+	// ErrBlocked means a file lies where an original would go back.
+	ErrBlocked = errors.New("another file is where the original would go back")
+	// ErrCopy means a copy that should be the original is not.
+	ErrCopy = errors.New("the copy differs from the original (disk damaged?)")
 	// errCatalogue means the change is done, but the album it leaves behind
 	// cannot be read into the catalogue.
 	errCatalogue = errors.New("the change is done, but the folder cannot be read")
@@ -58,6 +67,7 @@ func (e *TakenError) Is(target error) bool { return target == ErrTaken }
 // Writer is what carries out steps (files/apply); tests let it fail.
 type Writer interface {
 	Lock() (unlock func(), err error)
+	Trashable(root model.Root) error
 	Mark() (string, error)
 	SetMark(mark string) error
 	Status(model.Step) (apply.Status, error)
@@ -155,14 +165,15 @@ func (s *Service) Writable() error {
 	return nil
 }
 
-// Tried returns the latest import from an inbox folder that was carried
-// out or began to be, and its state, or 0.
+// Tried returns the import that holds an inbox folder and its state, or 0
+// when what lies there is new; "undone" also for a folder the undo of a
+// trash or a move brought back.
 func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
 	return s.changes.Tried(folder)
 }
 
 // TriedStates returns the state Tried gives for many folders at once; a
-// folder with no such import is missing.
+// folder with a new album is missing.
 func (s *Service) TriedStates(folders []string) (map[string]model.ChangeState, error) {
 	return s.changes.TriedStates(folders)
 }
@@ -437,6 +448,10 @@ func (s *Service) applyLocked(id int64) error {
 	if change.State != model.StatePlanned {
 		return fmt.Errorf("apply change %d (%s): %w", id, change.State, ErrState)
 	}
+	// Never half: an old preview is planned anew, not carried out.
+	if change.Kind == model.ChangeImport && !plan.Cleared(change) {
+		return fmt.Errorf("apply change %d: %w", id, ErrOutdated)
+	}
 	if err := s.freeAll(change); err != nil {
 		return err
 	}
@@ -445,6 +460,12 @@ func (s *Service) applyLocked(id int64) error {
 	}
 	if err := s.once(change); err != nil {
 		return err
+	}
+	// Else all is copied first, and then taken back.
+	if slices.ContainsFunc(change.Steps, plan.Clearing) {
+		if err := s.writer.Trashable(model.RootInbox); err != nil {
+			return err
+		}
 	}
 
 	if err := s.changes.SetState(id, model.StateRunning, ""); err != nil {
@@ -482,10 +503,13 @@ func (s *Service) untouched(step model.Step, emptied bool) error {
 		if err != nil {
 			return err
 		}
-		if status != apply.Before {
-			return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
+		if status == apply.Before {
+			return nil
 		}
-		return nil
+		if step.From.Root == model.RootTrash && step.To.Root == model.RootInbox {
+			return s.unrestorable(step)
+		}
+		return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
 	}
 
 	// A written file has no source.
@@ -497,6 +521,18 @@ func (s *Service) untouched(step model.Step, emptied bool) error {
 		return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
 	}
 	return err
+}
+
+// unrestorable says why an original cannot come back from the trash.
+func (s *Service) unrestorable(step model.Step) error {
+	sum, err := s.writer.Sum(step.From)
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && sum != step.FromSum) {
+		return fmt.Errorf("%w: %w: %s", ErrChanged, ErrNoOriginal, step.From)
+	}
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("%w: %w: %s", ErrChanged, ErrBlocked, step.To)
 }
 
 // vacant makes sure the folder an import or a shelve creates is not there,
@@ -643,8 +679,15 @@ func (s *Service) advance(step *model.Step) error {
 		return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)
 	}
 
-	step.ToSum, err = s.writer.Sum(step.To)
-	return err
+	if step.ToSum, err = s.writer.Sum(step.To); err != nil {
+		return err
+	}
+	// The original may leave the inbox next.
+	plain := step.Kind == model.StepCopy && len(step.After) == 0 && step.Images != model.ImagesDrop
+	if plain && step.ToSum != step.FromSum {
+		return fmt.Errorf("%w: %s", ErrCopy, step.To)
+	}
+	return nil
 }
 
 // giveUp turns a change around. From here on it only goes back, also after
@@ -687,6 +730,14 @@ func (s *Service) takeBack(change model.Change) error {
 func (s *Service) reverse(change model.Change, seq int) error {
 	step := change.Steps[seq]
 	status, err := s.writer.Status(step)
+	if errors.Is(err, apply.ErrLink) {
+		// A link is never moved: this step has done nothing.
+		return s.writer.Clean(step)
+	}
+	if errors.Is(err, files.ErrOutside) {
+		// A link out of the folders came meanwhile: the owner removes it.
+		return fmt.Errorf("%w: %w", ErrChanged, err)
+	}
 	if err != nil {
 		return err
 	}

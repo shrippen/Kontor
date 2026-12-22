@@ -7,11 +7,13 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
 	"kontor/internal/testkit"
@@ -111,11 +113,8 @@ func TestShelveMoveToBootleg(t *testing.T) {
 // the album, and undo brings the folder back.
 func TestShelveTrashStored(t *testing.T) {
 	a, folders, matches := autoApp(t, "auto/sure")
-	later := searchAll(t, a)
-	makeSure(t, matches, map[string]float64{"auto/sure": 100})
-	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
-		t.Fatal(err)
-	}
+	searchAll(t, a)
+	imported(t, a, matches)
 	importsShown(t, a, map[string]model.ChangeState{"auto/sure": model.StateApplied})
 	library := testkit.Tree(t, folders[model.RootLibrary])
 	watching(t, a)
@@ -187,12 +186,26 @@ func TestShelveNotNow(t *testing.T) {
 	}
 }
 
-// imported makes an auto folder with an import and returns the number of
-// that import.
-func imported(t *testing.T, a *app, matches *repos.Matches, later time.Time) int64 {
+// imported imports auto/sure as an older Kontor did, which left the folder
+// in the inbox, and returns the number of that import.
+func imported(t *testing.T, a *app, matches *repos.Matches) int64 {
 	t.Helper()
 	makeSure(t, matches, map[string]float64{"auto/sure": 100})
-	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+	p, err := a.inbox.Preview(context.Background(), "auto/sure", testRelease, model.OriginAuto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := repos.NewChanges(a.db)
+	old, err := log.Full(p.Change.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.Steps = slices.DeleteFunc(old.Steps, plan.Clearing)
+	old.State = model.StateRunning
+	if _, err := log.Add(old); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.changes.Repair(); err != nil {
 		t.Fatal(err)
 	}
 	id, state, err := a.changes.Tried("auto/sure")
@@ -206,7 +219,8 @@ func imported(t *testing.T, a *app, matches *repos.Matches, later time.Time) int
 // import stays on record and no second one can start.
 func TestShelveImportedStaysPut(t *testing.T) {
 	a, folders, matches := autoApp(t, "auto/sure", "preview/free")
-	imported(t, a, matches, searchAll(t, a))
+	searchAll(t, a)
+	imported(t, a, matches)
 	watching(t, a)
 
 	if taken, skipped, err := a.inbox.AskMoves([]string{"auto/sure", "preview/free"}, "bootleg"); err != nil || taken != 1 || skipped != 1 {
@@ -225,7 +239,8 @@ func TestShelveImportedStaysPut(t *testing.T) {
 // place and its old record.
 func TestShelveImportedTrashUndo(t *testing.T) {
 	a, _, matches := autoApp(t, "auto/sure")
-	was := imported(t, a, matches, searchAll(t, a))
+	searchAll(t, a)
+	was := imported(t, a, matches)
 	watching(t, a)
 
 	if taken, _, err := a.inbox.AskTrash([]string{"auto/sure"}); err != nil || taken != 1 {
@@ -243,7 +258,8 @@ func TestShelveImportedTrashUndo(t *testing.T) {
 // album: it is offered anew and imported at its match.
 func TestShelveTakenPlaceIsNew(t *testing.T) {
 	a, _, matches := autoApp(t, "auto/sure", "preview/sure")
-	was := imported(t, a, matches, searchAll(t, a))
+	searchAll(t, a)
+	was := imported(t, a, matches)
 	watching(t, a)
 
 	if taken, _, err := a.inbox.AskTrash([]string{"auto/sure"}); err != nil || taken != 1 {
@@ -280,7 +296,8 @@ func TestShelveTakenPlaceIsNew(t *testing.T) {
 // like any other.
 func TestShelveUndoneImportMoves(t *testing.T) {
 	a, folders, matches := autoApp(t, "auto/sure")
-	was := imported(t, a, matches, searchAll(t, a))
+	searchAll(t, a)
+	was := imported(t, a, matches)
 	if _, err := a.changes.Undo(was); err != nil {
 		t.Fatal(err)
 	}

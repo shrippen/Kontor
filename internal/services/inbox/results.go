@@ -19,6 +19,7 @@ type Result struct {
 	Choices   []Choice          // the releases to choose from, best first, when Askable
 	PlanID    int64             // the newest preview of its import, when Askable, else 0 (AskStore)
 	Plan      []change.StepView // what that preview does, file by file
+	Originals int               // the files that preview takes from the inbox to the trash
 	Album     string            // which album the preview is for
 	Replaces  string            // the library folder the preview puts in the trash (E-10), or ""
 	Joins     string            // the library folder the preview adds lacking tracks to (E-10), or ""
@@ -60,7 +61,7 @@ func (s *Service) Results() ([]Result, error) {
 			r.Sure = isSure(f, s.rules.Sure)
 		}
 		r.Import = tried[f.Folder]
-		r.Askable = s.Writes() && r.Import == ""
+		r.Askable = s.Writes() && askable(r.Import)
 		r.Divisible = s.Writes() && divisible(f) && !standing(r.Import) && !s.computing(f.Folder)
 		var planned model.Change
 		if r.Askable {
@@ -92,7 +93,7 @@ func (s *Service) offer(r *Result) (model.Change, error) {
 	}
 	planned, err := s.changes.Planned(r.Folder)
 	r.PlanID = planned.ID
-	r.Plan = change.View(planned)
+	r.Plan, r.Originals = change.Originals(change.View(planned))
 	r.Stale = planned.ID != 0 && stale(r.Found, planned)
 	r.Album = change.Album(planned)
 	r.Replaces = planned.Replaces

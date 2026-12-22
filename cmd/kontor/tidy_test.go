@@ -89,17 +89,21 @@ func TestImportTidies(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], tidyAlbum, "cover.jpg")); err != nil {
 		t.Error(err)
 	}
-	if got := testkit.Tree(t, folders[model.RootInbox]); !maps.Equal(got, inbox) {
-		t.Error("inbox changed")
+	leftIn(t, inbox, testkit.Tree(t, folders[model.RootInbox]))
+	moved, err := filepath.Glob(filepath.Join(folders[model.RootTrash], "*-inbox", "new album", "track 1.flac"))
+	if err != nil || len(moved) != 1 {
+		t.Fatalf("original in the trash: %v %v", moved, err)
 	}
-	from := filepath.Join(folders[model.RootInbox], "new album", "track 1.flac")
-	if pictures, comment := picturesAndComment(t, from); pictures != 2 || comment == nil {
-		t.Errorf("source: %d pictures, comment %v", pictures, comment)
+	if pictures, comment := picturesAndComment(t, moved[0]); pictures != 2 || comment == nil {
+		t.Errorf("original: %d pictures, comment %v", pictures, comment)
 	}
 
 	kontor(t, "undo", "1")
 	if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
 		t.Errorf("library differs: %v", got)
+	}
+	if got := testkit.Tree(t, folders[model.RootInbox]); !maps.Equal(got, inbox) {
+		t.Errorf("inbox differs after undo: %v", got)
 	}
 }
 

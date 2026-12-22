@@ -126,10 +126,14 @@ func TestImportSideFiles(t *testing.T) {
 		t.Error("the preview wrote")
 	}
 
+	sources, before := contents(t, inbox), testkit.Tree(t, folders[model.RootInbox])
 	kontor(t, "apply", "1")
-	sideCopies(t, filepath.Join(folders[model.RootLibrary], "Old Artist/[1999] old album"), inbox)
+	sideCopies(t, filepath.Join(folders[model.RootLibrary], "Old Artist/[1999] old album"), inbox, sources)
 
 	kontor(t, "undo", "1")
+	if got := testkit.Tree(t, folders[model.RootInbox]); !maps.Equal(got, before) {
+		t.Errorf("inbox differs: %v", got)
+	}
 	if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
 		t.Errorf("library differs: %v", got)
 	}
@@ -139,22 +143,19 @@ func TestImportSideFiles(t *testing.T) {
 			kept++
 		}
 	}
+	// The originals went back; only the copies are left there.
 	if kept != 4 {
 		t.Errorf("%d side files in the trash", kept)
 	}
 }
 
 // sideCopies checks the album folder after the import of sideAlbum: what
-// came along, byte for byte, what did not, and the inbox untouched.
-func sideCopies(t *testing.T, album, inbox string) {
+// came along, byte for byte, what did not, and only that left the inbox.
+func sideCopies(t *testing.T, album, inbox string, sources map[string][]byte) {
 	t.Helper()
 	for name, from := range map[string]string{"01.01 - old title 1.lrc": "track 1.lrc", "album.cue": "album.cue", "rip.log": "rip.log", "cover.jpg": "Folder.JPG"} {
-		want, err := os.ReadFile(filepath.Join(inbox, from))
-		if err != nil {
-			t.Fatal(err)
-		}
 		got, err := os.ReadFile(filepath.Join(album, name))
-		if err != nil || !bytes.Equal(got, want) {
+		if err != nil || !bytes.Equal(got, sources[from]) {
 			t.Errorf("%s: %q, %v", name, got, err)
 		}
 	}
@@ -163,11 +164,32 @@ func sideCopies(t *testing.T, album, inbox string) {
 			t.Errorf("%s came along", name)
 		}
 	}
-	for _, name := range []string{"notes.txt", "scan.png", "Folder.JPG", "track 1.lrc", "album.cue", "rip.log"} {
+	for _, name := range []string{"notes.txt", "scan.png"} {
 		if _, err := os.Stat(filepath.Join(inbox, name)); err != nil {
 			t.Errorf("source %s: %v", name, err)
 		}
 	}
+	for _, name := range []string{"Folder.JPG", "track 1.lrc", "album.cue", "rip.log"} {
+		if _, err := os.Stat(filepath.Join(inbox, name)); !os.IsNotExist(err) {
+			t.Errorf("source %s stayed: %v", name, err)
+		}
+	}
+}
+
+// contents reads the files of a folder by name.
+func contents(t *testing.T, dir string) map[string][]byte {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]byte{}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			out[entry.Name()] = readFile(t, filepath.Join(dir, entry.Name()))
+		}
+	}
+	return out
 }
 
 // The same with the tags of a MusicBrainz release.

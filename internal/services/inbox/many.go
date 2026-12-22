@@ -50,7 +50,7 @@ func (s *Service) askBest(folder string) error {
 	if err != nil {
 		return err
 	}
-	tried, _, err := s.changes.Tried(folder)
+	_, state, err := s.changes.Tried(folder)
 	if err != nil {
 		return err
 	}
@@ -59,7 +59,7 @@ func (s *Service) askBest(folder string) error {
 		return err
 	}
 	// A stale preview may be replaced; a current one was the owner's choice.
-	if tried != 0 || (planned.ID != 0 && !stale(f, planned)) {
+	if !askable(state) || (planned.ID != 0 && !stale(f, planned)) {
 		return ErrNoPlan
 	}
 	if isBootleg(folder) || len(f.Candidates) == 0 {

@@ -28,6 +28,8 @@ const (
 	oldFiles = 5
 	// The new album: three titles and the cover.
 	newFiles = 4
+	// Old album out, new one in, its originals out of the inbox.
+	replaceSteps = oldFiles + 2*newFiles
 )
 
 var replaceTime = time.Date(2026, 12, 22, 3, 4, 5, 0, time.UTC)
@@ -133,12 +135,12 @@ func TestReplaceSteps(t *testing.T) {
 	w.oldAlbum(t)
 	planned := w.plannedReplace(t, newFolder)
 
-	if len(planned.Steps) != oldFiles+newFiles || planned.Replaces != oldFolder {
+	if len(planned.Steps) != replaceSteps || planned.Replaces != oldFolder {
 		t.Fatalf("%d steps, replaces %q", len(planned.Steps), planned.Replaces)
 	}
 	for i, step := range planned.Steps {
 		wantKind := model.StepCopy
-		if i < oldFiles {
+		if i < oldFiles || i >= oldFiles+newFiles {
 			wantKind = model.StepMove
 		}
 		if step.Kind != wantKind {
@@ -218,7 +220,7 @@ func (w world) replaced(t *testing.T, to string) {
 // An error at any step takes all back: the old album stays where it is.
 func TestReplaceErrorAtEveryStep(t *testing.T) {
 	for name, to := range replaceTargets {
-		for at := range oldFiles + newFiles {
+		for at := range replaceSteps {
 			w := newWorld(t)
 			w.oldAlbum(t)
 			planned := w.plannedReplace(t, to)
@@ -252,7 +254,7 @@ func TestReplaceCrashIsRepaired(t *testing.T) {
 		want, wantTrash := below(clean.library(t), clean.folders[model.RootLibrary]), clean.trash(t)
 
 		for _, how := range []testkit.FailHow{testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter} {
-			for at := range oldFiles + newFiles {
+			for at := range replaceSteps {
 				w := newWorld(t)
 				w.oldAlbum(t)
 				planned := w.plannedReplace(t, to)
@@ -290,7 +292,7 @@ func TestReplaceCrashIsRepaired(t *testing.T) {
 // back, a crash is repaired, and in the end the old album is back.
 func TestReplaceUndoFailsAndCrashes(t *testing.T) {
 	for name, to := range replaceTargets {
-		for at := range oldFiles + newFiles {
+		for at := range replaceSteps {
 			for _, how := range []testkit.FailHow{testkit.FailError, testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter} {
 				w := newWorld(t)
 				w.oldAlbum(t)
@@ -515,7 +517,7 @@ func TestReplaceSameCover(t *testing.T) {
 	}
 
 	// The undo's last step brings the old cover back over the new one.
-	crash(t, func() { _, _ = w.service(w.failing(oldFiles+newFiles-1, testkit.FailCrashAfter, nil)).Undo(planned.ID) })
+	crash(t, func() { _, _ = w.service(w.failing(replaceSteps-1, testkit.FailCrashAfter, nil)).Undo(planned.ID) })
 	if err := w.good().Repair(); err != nil {
 		t.Fatal(err)
 	}

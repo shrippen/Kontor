@@ -16,6 +16,9 @@ import (
 // binary is content that is no text: a NUL and bytes that are no UTF-8.
 const binary = "\x89PNG\r\n\x1a\n\x00\x00\xff\xfe\x00end"
 
+// The copies, the written cover and the originals leaving the inbox.
+const allCovered = 2*tracks + 1
+
 const coverPath = "Artist/[2018] Album/cover.png"
 
 // coverWorld stores an import that writes a cover taken out of the tracks.
@@ -57,7 +60,7 @@ func TestBinaryWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	last := done.Steps[len(done.Steps)-1]
+	last := done.Steps[len(done.Steps)-1] // appended after the originals left
 	if last.Content != binary || last.ToSum != model.ContentSum(binary) {
 		t.Errorf("step: %q, sum %s", last.Content, last.ToSum)
 	}
@@ -71,7 +74,7 @@ func TestBinaryWrite(t *testing.T) {
 }
 
 func TestBinaryWriteFailure(t *testing.T) {
-	for at := range tracks + 1 {
+	for at := range allCovered {
 		w, planned := coverWorld(t)
 		library := w.library(t)
 
@@ -87,7 +90,7 @@ func TestBinaryWriteFailure(t *testing.T) {
 
 func TestBinaryWriteCrash(t *testing.T) {
 	for _, how := range []testkit.FailHow{testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter} {
-		for at := range tracks + 1 {
+		for at := range allCovered {
 			w, planned := coverWorld(t)
 			library := w.library(t)
 

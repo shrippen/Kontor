@@ -19,6 +19,8 @@ const (
 	// The album held two titles; the join adds three and a cover.
 	joinHeld  = 2
 	joinSteps = tracks + 1
+	// Then each original leaves the inbox.
+	joinLeaving = joinSteps
 )
 
 // halfAlbum puts two titles and a file Kontor does not know into the
@@ -104,7 +106,7 @@ func TestJoinAndUndo(t *testing.T) {
 
 // An error at any step takes all back.
 func TestJoinErrorAtEveryStep(t *testing.T) {
-	for at := range joinSteps {
+	for at := range joinSteps + joinLeaving {
 		w := newWorld(t)
 		w.halfAlbum(t)
 		planned := w.plannedJoin(t)
@@ -126,7 +128,7 @@ func TestJoinErrorAtEveryStep(t *testing.T) {
 // gives the album back as it was.
 func TestJoinCrashIsRepaired(t *testing.T) {
 	for _, how := range []testkit.FailHow{testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter} {
-		for at := range joinSteps {
+		for at := range joinSteps + joinLeaving {
 			name := fmt.Sprintf("crash %d at %d", how, at)
 			w := newWorld(t)
 			w.halfAlbum(t)
@@ -156,7 +158,7 @@ func TestJoinCrashIsRepaired(t *testing.T) {
 // The undo of a join is a change like any other: an error takes it back, a
 // crash is repaired.
 func TestJoinUndoFailsAndCrashes(t *testing.T) {
-	for at := range joinSteps {
+	for at := range joinSteps + joinLeaving {
 		for _, how := range []testkit.FailHow{testkit.FailError, testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter} {
 			name := fmt.Sprintf("how %d at %d", how, at)
 			w := newWorld(t)
