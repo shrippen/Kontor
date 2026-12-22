@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"io/fs"
 	"os"
@@ -66,7 +67,15 @@ func Album(t *testing.T, folders files.Folders, folder, ext string, n int) {
 			"COMMENT":            {"keep me"},
 		})
 	}
-	check(t, os.WriteFile(filepath.Join(dir, "cover.jpg"), []byte("picture"), 0o644))
+	check(t, os.WriteFile(filepath.Join(dir, "cover.jpg"), Cover(t), 0o644))
+}
+
+// Cover is the content of the cover file of an Album: a small picture.
+func Cover(t *testing.T) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	check(t, jpeg.Encode(&out, image.NewGray(image.Rect(0, 0, 2, 2)), nil))
+	return out.Bytes()
 }
 
 // Pictures embeds n small different pictures into the file at path.

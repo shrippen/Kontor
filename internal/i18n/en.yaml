@@ -134,6 +134,7 @@ inbox.cmp.length: Length
 inbox.cmp.of: "%s of %s"
 inbox.written: "new:"
 inbox.images: embedded pictures
+inbox.images.kept: embedded pictures stay in the tracks
 inbox.tag.new: new
 inbox.tag.removed: removed
 inbox.tag.changed: changed

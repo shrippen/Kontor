@@ -309,4 +309,23 @@ func TestInboxImagesShown(t *testing.T) {
 			t.Errorf("%s: %q appears %d times, want once (the cover file keeps its own):\n%s", lang, want, got, body)
 		}
 	}
+
+	// A newer plan writes a cover out of tracks that keep their pictures.
+	cover := model.Place{Root: model.RootLibrary, Rel: "A/Live/cover.png"}
+	_, err = repos.NewChanges(d).Add(model.Change{
+		Kind: model.ChangeImport, Origin: model.OriginOwner, Title: "Live", Folder: "A/Live", State: model.StatePlanned,
+		Steps: []model.Step{
+			{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: "bootleg/Live/track 1.flac"},
+				To: model.Place{Root: model.RootLibrary, Rel: "A/Live/01.flac"}},
+			{Kind: model.StepWrite, From: cover, To: cover, Content: "\x89PNG\x00\xff"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for lang, want := range map[string]string{"de": "eingebettete Bilder bleiben", "en": "embedded pictures stay"} {
+		if _, body := get(t, server, "/eingang", lang); !strings.Contains(body, want) || !strings.Contains(body, "cover.png") {
+			t.Errorf("%s: %q missing:\n%s", lang, want, body)
+		}
+	}
 }

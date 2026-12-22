@@ -470,6 +470,19 @@ func TestWriteStatus(t *testing.T) {
 	expect("other content", apply.Foreign)
 }
 
+// A step that lost its content (read to be shown) writes nothing.
+func TestWriteWithoutContent(t *testing.T) {
+	folders := testkit.Folders(t)
+	step := writeStep("[00:01.00]hi")
+	step.Content = ""
+	if err := apply.New(folders, apply.Writable).Do(step); err == nil {
+		t.Error("written")
+	}
+	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], step.To.Rel)); err == nil {
+		t.Error("a file is there")
+	}
+}
+
 func TestWriteContent(t *testing.T) {
 	folders := testkit.Folders(t)
 	w := apply.New(folders, apply.Writable)

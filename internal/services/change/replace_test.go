@@ -1,6 +1,7 @@
 package change_test
 
 import (
+	"bytes"
 	"database/sql"
 	"errors"
 	"maps"
@@ -206,7 +207,7 @@ func (w world) replaced(t *testing.T, to string) {
 			t.Errorf("notes %q", kept)
 		}
 	}
-	if got, err := os.ReadFile(filepath.Join(w.folders[model.RootLibrary], to, "cover.jpg")); err != nil || string(got) != "picture" {
+	if got, err := os.ReadFile(filepath.Join(w.folders[model.RootLibrary], to, "cover.jpg")); err != nil || !bytes.Equal(got, testkit.Cover(t)) {
 		t.Errorf("cover %q %v", got, err)
 	}
 	if !w.inCatalogue(t, to) || w.inCatalogue(t, oldFolder) == (to != oldFolder) {

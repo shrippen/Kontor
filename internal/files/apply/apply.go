@@ -42,6 +42,7 @@ var (
 	ErrVerify   = errors.New("tags read back differ from the tags written")
 	errImages   = fmt.Errorf("more than %d pictures", maxImages)
 	errSound    = errors.New("writing the tags damaged the sound (disk full?)")
+	errContent  = errors.New("the content to write is not the one planned")
 	ErrPeople   = errors.New("a role in the list of people would be lost")
 	ErrFolder   = errors.New("music folder is not there")
 )
@@ -256,6 +257,11 @@ func (w *Writer) Do(step model.Step) error {
 	case model.StepMove:
 		err = w.move(step.From.Root, from, to)
 	case model.StepWrite:
+		// A step read without its content would write an empty file.
+		if model.ContentSum(step.Content) != step.FromSum {
+			err = errContent
+			break
+		}
 		err = writeNew(to, step.Content)
 	default:
 		err = fmt.Errorf("unknown step %q", step.Kind)

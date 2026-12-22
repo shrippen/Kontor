@@ -51,6 +51,22 @@ func TestViewImages(t *testing.T) {
 	}
 }
 
+// A cover written out of the tracks says their pictures stay, unless a
+// copy of the change drops them; lyrics say nothing.
+func TestViewCoverKept(t *testing.T) {
+	cover := model.Step{Kind: model.StepWrite, To: model.Place{Root: model.RootLibrary, Rel: "A/cover.png"}}
+	lyrics := model.Step{Kind: model.StepWrite, To: model.Place{Root: model.RootLibrary, Rel: "A/01.lrc"}}
+
+	kept := change.View(model.Change{Steps: []model.Step{{Kind: model.StepCopy}, cover, lyrics}})
+	if kept[0].KeepsImages || !kept[1].KeepsImages || kept[2].KeepsImages {
+		t.Errorf("kept: %+v", kept)
+	}
+	dropped := change.View(model.Change{Steps: []model.Step{{Kind: model.StepCopy, Images: model.ImagesDrop}, cover}})
+	if dropped[1].KeepsImages {
+		t.Errorf("dropped: %+v", dropped)
+	}
+}
+
 // A replacement shows the files that go to the trash, and names the album
 // by the tags of its first copy, not of the moves before it.
 func TestViewReplace(t *testing.T) {

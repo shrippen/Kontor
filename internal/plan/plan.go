@@ -34,7 +34,8 @@ type Side struct {
 	Path string // below the library
 }
 
-// Written is a new file with content fetched before the preview (lyrics).
+// Written is a new file with content fetched before the preview (lyrics, a
+// cover taken out of the tracks).
 type Written struct {
 	Path    string // below the library
 	Content string
