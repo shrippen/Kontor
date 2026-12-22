@@ -31,15 +31,25 @@ type waitWorld struct {
 	matches  *repos.Matches
 	searches int
 	down     bool
+	answers  map[string]string // by path, else no releases
+	refused  string            // the path answered with 414
 }
 
 func newWait(t *testing.T, folders ...string) *waitWorld {
 	t.Helper()
 	w := &waitWorld{folders: testkit.Folders(t)}
-	mb := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, _ *http.Request) {
+	mb := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, in *http.Request) {
 		w.searches++
 		if w.down {
 			http.Error(out, "gone", http.StatusForbidden)
+			return
+		}
+		if in.URL.Path == w.refused {
+			http.Error(out, "too long", http.StatusRequestURITooLong)
+			return
+		}
+		if answer, ok := w.answers[in.URL.Path]; ok {
+			_, _ = out.Write([]byte(answer))
 			return
 		}
 		_, _ = out.Write([]byte(`{"releases":[]}`))

@@ -39,7 +39,12 @@
       {{if .Choices}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{range .Choices}}<option value="{{.ReleaseID}}">{{.Title}} – {{.Artist}}{{if .Year}} ({{.Year}}){{end}}{{if .Format}} · {{.Format}}{{end}}{{if not .Unscored}} · {{.Percent}} %{{end}}{{if .Missing}} · {{t $l "inbox.missing" (num $l .Missing)}}{{end}}</option>{{end}}</select></label>{{end}}
       {{if not .Bootleg}}<label><span class="sr-only">{{t $l "inbox.other"}}</span><input class="input" type="text" name="other" placeholder="{{t $l "inbox.other"}}" autocomplete="off"></label>{{end}}
       <button class="btn btn-sm">{{t $l "inbox.preview"}}</button></form>{{end}}
-      {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if not .Next.IsZero}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}</td>
+      {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if not .Next.IsZero}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}
+      {{if and .Askable (not .Bootleg)}}<details class="fold"><summary>{{t $l "inbox.source"}}{{with .Source.Host}}: {{.}}{{end}}</summary>
+      {{with .Source.URL}}<p class="sub"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a></p>{{end}}
+      <form class="btn-row" method="post" action="/eingang/quelle"><input type="hidden" name="folder" value="{{.Folder}}"><label><span class="sr-only">{{t $l "inbox.source.url"}}</span><input class="input" type="url" name="source" value="{{.Source.URL}}" placeholder="https://…" maxlength="500" autocomplete="off"></label>
+      <button class="btn btn-sm">{{t $l "inbox.source.keep"}}</button></form>
+      <p class="sub">{{t $l "inbox.source.hint"}}</p></details>{{end}}</td>
   </tr>{{if .Damaged}}
   <tr><td colspan="5"><details class="fold" open><summary>{{t $l "inbox.damaged" (num $l (len .Damaged))}}</summary>
     <p class="callout callout-warn">{{t $l "inbox.damaged.hint"}}</p>

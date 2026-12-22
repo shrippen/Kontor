@@ -27,6 +27,7 @@ type Result struct {
 	Computing bool              // a preview of it waits or runs
 	Divisible bool              // the owner may ask to split it now (AskSplit)
 	Stale     bool              // the folder changed after the preview: a new one is needed
+	Source    Come              // the page it comes from (W-02); empty: not known
 	Searching bool              // the owner asked for a new search that waits or runs
 	Next      time.Time         // when it is searched again by itself (W-01); zero: never
 	Bootleg   bool              // from bootleg: never searched, keeps its own tags (E-03)
@@ -63,6 +64,10 @@ func (s *Service) Results() ([]Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	sources, err := s.matches.Sources()
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Result, 0, len(found))
 	rows := make([]asked, 0, len(found))
 	for _, f := range found {
@@ -70,6 +75,7 @@ func (s *Service) Results() ([]Result, error) {
 		if err != nil {
 			return nil, err
 		}
+		r.Source = comeFrom(sources, f.Folder)
 		out = append(out, r)
 		rows = append(rows, asked{r, planned})
 	}

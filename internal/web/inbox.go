@@ -119,6 +119,17 @@ func (s *server) searchAll(w http.ResponseWriter, r *http.Request) {
 	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.inbox.AskSearches(foldersOf(plans)) })
 }
 
+// source keeps the page a folder's album comes from, which queues a search
+// (W-02), and shows the inbox again.
+func (s *server) source(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if err := s.inbox.SetSource(r.PostFormValue("folder"), r.PostFormValue("source")); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+}
+
 // confirmed is the value of "confirm" in the form of a move or of the
 // trash that was shown the owner.
 const confirmed = "1"

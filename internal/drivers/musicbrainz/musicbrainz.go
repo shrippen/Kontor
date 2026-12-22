@@ -39,7 +39,9 @@ const (
 var (
 	ErrID       = errors.New("not a MusicBrainz ID")
 	ErrNotFound = errors.New("MusicBrainz does not know this release")
-	errBusy     = errors.New("MusicBrainz is busy")
+	// ErrRefused means MusicBrainz will not answer this request, now or later.
+	ErrRefused = errors.New("MusicBrainz refuses the request")
+	errBusy    = errors.New("MusicBrainz is busy")
 )
 
 var idFormat = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
@@ -165,6 +167,10 @@ func (c *Client) once(ctx context.Context, address string) ([]byte, error) {
 	req.Header.Set("User-Agent", c.agent)
 
 	resp, err := c.http.Do(req)
+	// The error names the whole request, which may hold the owner's address.
+	if full := (*url.Error)(nil); errors.As(err, &full) {
+		err = full.Err
+	}
 	if err != nil {
 		return nil, dropped(ctx, err)
 	}
@@ -182,7 +188,7 @@ func (c *Client) once(ctx context.Context, address string) ([]byte, error) {
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError:
 		return nil, &busyError{err: fmt.Errorf("%w (status %d)", errBusy, resp.StatusCode), after: retryAfter(resp)}
 	default:
-		return nil, fmt.Errorf("MusicBrainz answered %d", resp.StatusCode)
+		return nil, fmt.Errorf("%w (status %d)", ErrRefused, resp.StatusCode)
 	}
 }
 

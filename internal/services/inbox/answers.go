@@ -19,6 +19,7 @@ import (
 const (
 	serviceRelease = "musicbrainz release 2"
 	serviceSearch  = "musicbrainz search 1"
+	serviceAddress = "musicbrainz address 1"
 	serviceLyrics  = "lrclib"
 )
 
@@ -149,6 +150,16 @@ func (s *Service) releases(ctx context.Context, query model.Query, fresh freshne
 	q := question{service: serviceSearch, request: fmt.Sprintf("%q %q %d", query.Artist, query.Album, query.Tracks), fresh: fresh}
 	out, _, err := recall(ctx, s.memory, q, func() ([]model.Candidate, bool, error) {
 		out, err := s.mb.Search(ctx, query)
+		return out, len(out) > 0, err
+	})
+	return out, err
+}
+
+// linked is the client's ByAddress, from memory if fresh allows.
+func (s *Service) linked(ctx context.Context, address string, fresh freshness) ([]model.Candidate, error) {
+	q := question{service: serviceAddress, request: address, fresh: fresh}
+	out, _, err := recall(ctx, s.memory, q, func() ([]model.Candidate, bool, error) {
+		out, err := s.mb.ByAddress(ctx, address)
 		return out, len(out) > 0, err
 	})
 	return out, err

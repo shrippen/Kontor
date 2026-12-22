@@ -179,6 +179,38 @@ func TestInboxWaiting(t *testing.T) {
 	}
 }
 
+// The page an album comes from is kept and shown as a link (W-02).
+func TestInboxSource(t *testing.T) {
+	const page = "https://ann.bandcamp.com/album/fog?a=1&b=2"
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "prepare/Fog", ".flac", 1)
+	if err := repos.NewMatches(d).Set(model.Found{Folder: "prepare/Fog", Searched: time.Now(), Tries: 1}); err != nil {
+		t.Fatal(err)
+	}
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	if _, body := get(t, server, "/eingang", "de"); strings.Contains(body, `action="/eingang/quelle"`) {
+		t.Error("a form for the source while the read-only switch is on")
+	}
+
+	watching(t, in)
+	for address, want := range map[string]int{"javascript:alert(1)": http.StatusBadRequest, page: http.StatusSeeOther} {
+		if code, _ := postLocation(t, server, "/eingang/quelle", url.Values{"folder": {"prepare/Fog"}, "source": {address}}); code != want {
+			t.Errorf("%s: %d, want %d", address, code, want)
+		}
+	}
+	_, body := get(t, server, "/eingang", "de")
+	for _, want := range []string{"<summary>Quelle: ann.bandcamp.com</summary>", `href="https://ann.bandcamp.com/album/fog?a=1&amp;b=2" target="_blank" rel="noopener noreferrer"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%q missing:\n%s", want, body)
+		}
+	}
+}
+
 // A damaged file is named with what is wrong, in both languages (E-13).
 func TestInboxDamaged(t *testing.T) {
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
