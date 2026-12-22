@@ -117,6 +117,8 @@ inbox.asked: "%s Aufträge angenommen, %s übersprungen."
 inbox.stale: Der Ordner hat sich seit der Vorschau geändert; neue Vorschau nötig.
 inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet
+inbox.mixed: "Mehrere Alben in einem Ordner, auto lagert ihn nicht ein:"
+inbox.mixed.group: "%s (%s Titel)"
 inbox.there: "Schon in der Bibliothek: %s"
 inbox.replace: "Ersetzen (Vorschau)"
 inbox.replaces: "%s kommt in den Papierkorb, das neue Album an seine Stelle; „Rückgängig“ holt es zurück."

@@ -257,16 +257,25 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 	return candidates, err
 }
 
-// look is Search that also sums up the sound of the folder (E-10).
-func (s *Service) look(ctx context.Context, folder string) ([]model.Candidate, model.Sound, error) {
+// seen is what a search tells of the folder itself.
+type seen struct {
+	sound  model.Sound   // its sound (E-10)
+	albums []model.Group // the albums its files belong to, when several (E-12)
+}
+
+// look is Search that also tells what the folder holds.
+func (s *Service) look(ctx context.Context, folder string) ([]model.Candidate, seen, error) {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
-		return nil, model.Sound{}, &folderError{err}
+		return nil, seen{}, &folderError{err}
 	}
 	if len(found.Tracks) == 0 {
-		return nil, model.Sound{}, &folderError{fmt.Errorf("%w: %s", errEmpty, folder)}
+		return nil, seen{}, &folderError{fmt.Errorf("%w: %s", errEmpty, folder)}
 	}
-	sound := model.SoundOf(found.Tracks, 0)
+	info := seen{sound: model.SoundOf(found.Tracks, 0)}
+	if groups := match.Albums(found.Tracks); len(groups) > 1 {
+		info.albums = groups
+	}
 
 	tags := found.Tracks[0].Tags
 	artist := wrkit.Get(tags, model.TagAlbumArtist)
@@ -276,7 +285,7 @@ func (s *Service) look(ctx context.Context, folder string) ([]model.Candidate, m
 	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
 	candidates, err := s.mb.Search(ctx, query)
 	if err != nil {
-		return nil, sound, err
+		return nil, info, err
 	}
 
 	// Each release against the folder's tags, each file as the track
@@ -287,10 +296,10 @@ func (s *Service) look(ctx context.Context, folder string) ([]model.Candidate, m
 	for i, c := range candidates {
 		release, err := s.mb.Release(ctx, c.ReleaseID)
 		if ctx.Err() != nil {
-			return nil, sound, ctx.Err()
+			return nil, info, ctx.Err()
 		}
 		if err != nil && !lasting(err) {
-			return nil, sound, err // a score missing only for now would be kept
+			return nil, info, err // a score missing only for now would be kept
 		}
 		if err != nil {
 			slog.Warn("score release", "id", c.ReleaseID, "err", err)
@@ -309,7 +318,7 @@ func (s *Service) look(ctx context.Context, folder string) ([]model.Candidate, m
 		off := func(c model.Candidate) int { return max(c.Tracks-len(have), len(have)-c.Tracks) }
 		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
 	})
-	return candidates, sound, nil
+	return candidates, info, nil
 }
 
 // assigned is the folder's tags in the order of the release's tracks as

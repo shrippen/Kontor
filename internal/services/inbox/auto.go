@@ -3,6 +3,7 @@ package inbox
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -60,6 +61,18 @@ func (s *Service) importOnce(ctx context.Context, f model.Found, release string)
 	return s.importLocked(ctx, f, release)
 }
 
+// errMixed means the files of the folder belong to several albums (E-12).
+var errMixed = errors.New("several albums")
+
+// mixedReason names the albums, e.g. "several albums: A (2 tracks), B (3 tracks)".
+func mixedReason(albums []model.Group) string {
+	names := make([]string, len(albums))
+	for i, a := range albums {
+		names[i] = fmt.Sprintf("%s (%d tracks)", a.Name, a.Tracks)
+	}
+	return errMixed.Error() + ": " + strings.Join(names, ", ")
+}
+
 // errThere means the library holds an album of the release already.
 var errThere = errors.New("this release is in the library already")
 
@@ -71,6 +84,13 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 	}
 	if id != 0 {
 		return nil
+	}
+
+	// Files of several albums are no album: the folder waits for the
+	// owner, who may still store it by choice (E-12).
+	if len(f.Albums) > 0 {
+		f.Problem = mixedReason(f.Albums)
+		return s.matches.Set(f)
 	}
 
 	// An album of this release is in the library already: the folder

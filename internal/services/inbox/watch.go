@@ -178,7 +178,7 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 	if isBootleg(found.Folder) {
 		return s.matches.Set(found) // listed, never searched
 	}
-	candidates, sound, err := s.look(ctx, found.Folder)
+	candidates, seen, err := s.look(ctx, found.Folder)
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
@@ -188,7 +188,7 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
 		return nil
 	}
-	found.Candidates, found.Sound = candidates, sound
+	found.Candidates, found.Sound, found.Albums = candidates, seen.sound, seen.albums
 	return s.matches.Set(found)
 }
 

@@ -122,9 +122,16 @@ type Found struct {
 	Bytes      int64     // and their size
 	Searched   time.Time
 	Candidates []Candidate
-	Problem    string // e.g. "no audio files"; "" when searched
-	Sound      Sound  // what the folder holds, as searched
-	Existing   string // the library folder its import ran into (E-10), or ""
+	Problem    string  // e.g. "no audio files"; "" when searched
+	Sound      Sound   // what the folder holds, as searched
+	Existing   string  // the library folder its import ran into (E-10), or ""
+	Albums     []Group // the albums its files belong to when more than one (E-12); none: one or not known
+}
+
+// Group is the part of a folder that belongs to one album (E-12).
+type Group struct {
+	Name   string
+	Tracks int
 }
 
 // Sound sums up the sound of an album to compare two copies of it (E-10).
