@@ -94,7 +94,8 @@ func TestOpenOldPlanned(t *testing.T) {
 	}
 }
 
-// A database at 0011 gets the content column; its steps keep "" there.
+// A database at 0011 gets its later columns and tables; its steps have no
+// content.
 func TestOpenOldSteps(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kontor.db")
 	old, err := sql.Open("sqlite3", path)
@@ -131,12 +132,9 @@ func TestOpenOldSteps(t *testing.T) {
 	}
 	defer d.Close()
 
-	var content string
-	if err := d.QueryRow("SELECT content FROM steps WHERE change_id = 1").Scan(&content); err != nil || content != "" {
-		t.Errorf("content %q %v", content, err)
-	}
-	if _, err := d.Exec("UPDATE steps SET content = 'x'"); err != nil {
-		t.Errorf("content column: %v", err)
+	var contents int
+	if err := d.QueryRow("SELECT count(*) FROM contents").Scan(&contents); err != nil || contents != 0 {
+		t.Errorf("%d contents %v", contents, err)
 	}
 }
 
@@ -412,5 +410,80 @@ func TestOpenOldAnswers(t *testing.T) {
 
 	if _, err := d.Exec("INSERT INTO answers (service, request, answer, asked) VALUES ('s', 'r', '', 1)"); err != nil {
 		t.Errorf("answers: %v", err)
+	}
+}
+
+// openAt makes a database that has the migrations before the named one.
+func openAt(t *testing.T, path, migration string) *sql.DB {
+	t.Helper()
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	before := slices.Index(names, "migrations/"+migration)
+	if before < 0 {
+		t.Fatal("no migration " + migration)
+	}
+	for _, name := range names[:before] {
+		script, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(string(script)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+	if _, err := old.Exec(fmt.Sprintf("PRAGMA user_version = %d", before)); err != nil {
+		t.Fatal(err)
+	}
+	return old
+}
+
+// A database at 0018 keeps the content of its write steps, byte for byte,
+// in a table of its own.
+func TestOpenOldContents(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old := openAt(t, path, "0019_contents.sql")
+
+	const step = "INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after, content) VALUES (1, ?, 'write', 'library', 'x', 'library', 'x', 's', '{}', '{}', ?)"
+	lyrics, picture := "[00:01.00]grüße\n", []byte("\x00\xff\xfe")
+	for _, s := range []struct {
+		query string
+		args  []any
+	}{
+		{"INSERT INTO changes (kind, title, folder, state, created) VALUES ('import', 'A', 'A/One', 'planned', 1)", nil},
+		{step, []any{0, lyrics}}, // as text, as lyrics were stored
+		{step, []any{1, picture}},
+		{step, []any{2, ""}},
+	} {
+		if _, err := old.Exec(s.query, s.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	var count int
+	if err := d.QueryRow("SELECT count(*) FROM contents").Scan(&count); err != nil || count != 2 {
+		t.Errorf("%d contents %v, want 2", count, err)
+	}
+	for seq, want := range []string{lyrics, string(picture)} {
+		var got []byte
+		if err := d.QueryRow("SELECT data FROM contents WHERE change_id = 1 AND seq = ?", seq).Scan(&got); err != nil || string(got) != want {
+			t.Errorf("step %d: %q %v, want %q", seq, got, err, want)
+		}
+	}
+	if _, err := d.Exec("SELECT content FROM steps"); err == nil {
+		t.Error("steps keeps its content column")
 	}
 }

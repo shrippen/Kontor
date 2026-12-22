@@ -93,7 +93,7 @@ func (s *Service) Preview(change model.Change, origin model.ChangeOrigin) (model
 	return change, err
 }
 
-// Get returns one change with its steps.
+// Get returns one change with its steps, without their Content.
 func (s *Service) Get(id int64) (model.Change, error) { return s.changes.Get(id) }
 
 // once refuses an import of inbox files another import took already and
@@ -151,7 +151,7 @@ func (s *Service) TriedStates(folders []string) (map[string]model.ChangeState, e
 }
 
 // Planned returns the newest import of the owner from an inbox folder that is only
-// planned, with its steps; the zero change when there is none.
+// planned, with its steps as Get gives them; the zero change when there is none.
 func (s *Service) Planned(folder string) (model.Change, error) {
 	id, err := s.changes.Planned(folder)
 	if err != nil || id == 0 {
@@ -217,7 +217,7 @@ func (s *Service) Retry(id int64) error {
 	}
 	defer unlock()
 
-	change, err := s.changes.Get(id)
+	change, err := s.changes.Full(id)
 	if err != nil {
 		return err
 	}
@@ -394,7 +394,7 @@ func (s *Service) repairLocked() error {
 
 	var errs []error
 	for _, id := range ids {
-		change, err := s.changes.Get(id)
+		change, err := s.changes.Full(id)
 		if err != nil {
 			return err
 		}
@@ -413,7 +413,7 @@ func (s *Service) repairLocked() error {
 }
 
 func (s *Service) applyLocked(id int64) error {
-	change, err := s.changes.Get(id)
+	change, err := s.changes.Full(id)
 	if err != nil {
 		return err
 	}

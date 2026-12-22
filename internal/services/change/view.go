@@ -38,18 +38,23 @@ type StepView struct {
 	Trashes bool
 	// DropsImages says the copy loses the pictures embedded in it (E-18).
 	DropsImages bool
+	// KeepsImages says the new file is a cover taken out of the tracks,
+	// whose embedded pictures stay.
+	KeepsImages bool
 	Tags        []TagView // by name
 }
 
 // View turns the steps of a change into what is shown: the one place that
 // decides how a change reads.
 func View(c model.Change) []StepView {
+	drops := slices.ContainsFunc(c.Steps, func(step model.Step) bool { return step.Images == model.ImagesDrop })
 	out := make([]StepView, 0, len(c.Steps))
 	for _, step := range c.Steps {
 		view := StepView{Kind: step.Kind, From: step.From.String(), To: step.To.String()}
 		// A new file has no source to show.
 		if step.Kind == model.StepWrite {
 			view.From, view.Written = "", true
+			view.KeepsImages = model.IsCover(step.To.Rel) && !drops
 		}
 		view.DropsImages = step.Images == model.ImagesDrop
 		view.Trashes = step.Kind == model.StepMove && step.From.Root == model.RootLibrary && step.To.Root == model.RootTrash

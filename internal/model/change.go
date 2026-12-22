@@ -3,6 +3,8 @@ package model
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"path"
+	"strings"
 	"time"
 )
 
@@ -86,8 +88,21 @@ type Step struct {
 	ToSum   string // of To once the step is done, else ""
 	Before  Tags
 	After   Tags
-	Content string      // of a write step, else ""
+	Content string      // of a write step (text or the bytes of a picture), else ""
 	Images  ImageAction // of a copy step, else ImagesKeep
+}
+
+// CoverStem is the name the cover of an album gets in the library (E-18).
+const CoverStem = "cover"
+
+// PictureExts are the extensions of a picture file taken as a cover.
+var PictureExts = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
+
+// IsCover says whether a file of the library, by its name, is the cover of
+// its album: "A/B/cover.jpg".
+func IsCover(rel string) bool {
+	ext := path.Ext(rel)
+	return PictureExts[ext] && strings.TrimSuffix(path.Base(rel), ext) == CoverStem
 }
 
 // ContentSum is the hash of a file with this content, as scan.Sum gives it.
