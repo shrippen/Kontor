@@ -157,7 +157,7 @@ func TestShowReasons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for folder, want := range map[string]string{"preview/twin": skipSameLane, "auto/busy": skipImported, "auto/stuck": skipImported, "auto/done": skipImported, "auto/back": ""} {
+	for folder, want := range map[string]string{"preview/twin": skipSameLane, "auto/busy": skipRunning, "auto/stuck": skipRunning, "auto/done": skipImported, "auto/back": ""} {
 		if got := skip(rows, folder); got != want {
 			t.Errorf("move %s: skip %q, want %q", folder, got, want)
 		}

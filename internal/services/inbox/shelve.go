@@ -147,10 +147,10 @@ func (s *Service) refusal(a ask) (string, error) {
 		return "", err
 	}
 
+	if importRuns(state) {
+		return skipRunning, nil
+	}
 	if a.kind == askTrash {
-		if importRuns(state) {
-			return skipRunning, nil
-		}
 		return "", nil
 	}
 	if strings.HasPrefix(a.folder, a.lane+"/") {
@@ -162,7 +162,7 @@ func (s *Service) refusal(a ask) (string, error) {
 
 	// Its import is tied to its place in the inbox: the lock against a
 	// second import and the mark "stored" go with the path.
-	if importRuns(state) || state == model.StateApplied {
+	if state == model.StateApplied {
 		return skipImported, nil
 	}
 	return "", nil
