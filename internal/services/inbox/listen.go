@@ -14,12 +14,16 @@ import (
 // measuredAtOnce is how many files are decoded at the same time.
 const measuredAtOnce = 4
 
-// listen adds to the wishes all that the sound of the files tells.
-func (s *Service) listen(ctx context.Context, wishes []plan.Wish, gains plan.Gains) error {
+// listen adds to the wishes all that the sound of the files tells, then the
+// genres, which Last.fm tells.
+func (s *Service) listen(ctx context.Context, wishes []plan.Wish, gains plan.Gains, fresh freshness) error {
 	if err := s.louden(ctx, wishes, gains); err != nil {
 		return err
 	}
-	return s.describe(ctx, wishes)
+	if err := s.describe(ctx, wishes); err != nil {
+		return err
+	}
+	return s.classify(ctx, wishes, fresh)
 }
 
 // each calls fn for the file of every wish, a few at once. The first failure

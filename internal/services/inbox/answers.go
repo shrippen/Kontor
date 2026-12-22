@@ -21,6 +21,7 @@ const (
 	serviceSearch  = "musicbrainz search 1"
 	serviceAddress = "musicbrainz address 1"
 	serviceLyrics  = "lrclib"
+	serviceGenres  = "lastfm genres 1"
 )
 
 // freshness says whether a kept answer will do.
@@ -52,8 +53,8 @@ func (m memory) since(now time.Time) repos.Since {
 	return repos.Since{Found: now.Add(-m.found), Missed: now.Add(-m.missed)}
 }
 
-// Remember keeps what MusicBrainz and LRCLIB answer in store (A-14): an
-// answer for found, "nothing there" for missed. Call it before use.
+// Remember keeps what MusicBrainz, LRCLIB and Last.fm answer in store
+// (A-14): an answer for found, "nothing there" for missed. Call it before use.
 func (s *Service) Remember(store *repos.Answers, found, missed time.Duration) {
 	s.memory = memory{store: store, found: found, missed: missed}
 }
@@ -174,4 +175,14 @@ func (s *Service) words(ctx context.Context, artist, title string, length time.D
 		return text, text != "", err
 	})
 	return text, err
+}
+
+// genresOf is askGenres, from memory if fresh allows.
+func (s *Service) genresOf(ctx context.Context, artist, album string, fresh freshness) ([]string, error) {
+	q := question{service: serviceGenres, request: fmt.Sprintf("%q %q", artist, album), fresh: fresh}
+	out, _, err := recall(ctx, s.memory, q, func() ([]string, bool, error) {
+		out, err := s.askGenres(ctx, artist, album)
+		return out, len(out) > 0, err
+	})
+	return out, err
 }

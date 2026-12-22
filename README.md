@@ -39,6 +39,7 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 |---|---|
 | `KONTOR_NAVIDROME_USER` | Benutzer |
 | `KONTOR_NAVIDROME_PASSWORD` | Passwort |
+| `KONTOR_LASTFM_KEY` | API-Schlüssel von Last.fm für Genres beim Import (`genres:`); ohne ihn keine |
 
 Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern in einer Viertelstunde lehnt Kontor jede Anmeldung ab, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.
 

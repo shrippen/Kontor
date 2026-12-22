@@ -129,3 +129,13 @@ func TestLoadAnswers(t *testing.T) {
 		}
 	}
 }
+
+// Genres are asked for without a line in kontor.yaml (E-17).
+func TestLoadGenres(t *testing.T) {
+	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
+	for text, want := range map[string]bool{"": true, "genres: false\n": false} {
+		if set, err := load(t, folders+text); err != nil || set.Genres != want {
+			t.Errorf("%q: %v %v, want %v", text, set.Genres, err, want)
+		}
+	}
+}

@@ -60,7 +60,8 @@ type Service struct {
 	meter   Meter  // nil: no loudness tags
 	tempo   Tempo  // nil: no BPM
 	keys    Keys   // nil: no key
-	memory  memory // what mb and lyrics answered (Remember)
+	genres  Genres // nil: no genres are asked for
+	memory  memory // what mb, lyrics and genres answered (Remember)
 	changes *change.Service
 	matches *repos.Matches
 	albums  *repos.Albums // the catalogue: what the library holds already (E-10)
@@ -141,7 +142,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	if err != nil {
 		return Preview{}, err
 	}
-	if err := s.listen(ctx, wishes, album.gains()); err != nil {
+	if err := s.listen(ctx, wishes, album.gains(), fresh); err != nil {
 		return Preview{}, err
 	}
 
