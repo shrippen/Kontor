@@ -165,14 +165,15 @@ func (s *Service) Writable() error {
 	return nil
 }
 
-// Tried returns the latest import from an inbox folder that was carried
-// out or began to be, and its state, or 0.
+// Tried returns the import that holds an inbox folder and its state, or 0
+// when what lies there is new; "undone" also for a folder the undo of a
+// trash or a move brought back.
 func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
 	return s.changes.Tried(folder)
 }
 
 // TriedStates returns the state Tried gives for many folders at once; a
-// folder with no such import is missing.
+// folder with a new album is missing.
 func (s *Service) TriedStates(folders []string) (map[string]model.ChangeState, error) {
 	return s.changes.TriedStates(folders)
 }
@@ -732,6 +733,10 @@ func (s *Service) reverse(change model.Change, seq int) error {
 	if errors.Is(err, apply.ErrLink) {
 		// A link is never moved: this step has done nothing.
 		return s.writer.Clean(step)
+	}
+	if errors.Is(err, files.ErrOutside) {
+		// A link out of the folders came meanwhile: the owner removes it.
+		return fmt.Errorf("%w: %w", ErrChanged, err)
 	}
 	if err != nil {
 		return err

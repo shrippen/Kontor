@@ -453,3 +453,29 @@ func TestClearLinkDuringImport(t *testing.T) {
 		t.Errorf("library not as before: %v", got)
 	}
 }
+
+// A link that leads out of the folders cannot even be looked at: the
+// import is stuck until the owner removed it, then it is taken back.
+func TestClearLinkOutside(t *testing.T) {
+	w := newWorld(t)
+	planned := clearing[discKind](t, w)
+	track := filepath.Join(w.folders[model.RootInbox], discFrom, "CD1/01.flac")
+	outside := filepath.Join(t.TempDir(), "store.flac")
+	writer := &linkingWriter{Writer: apply.New(w.folders, apply.Writable), track: track, target: outside}
+
+	if err := w.service(writer).Apply(planned.ID); err == nil {
+		t.Error("applied")
+	}
+	if state := w.state(t, planned.ID); state != model.StateStuck {
+		t.Fatalf("state %s, want stuck", state)
+	}
+	if err := errors.Join(os.Remove(track), os.Rename(outside, track)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Retry(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	if state := w.state(t, planned.ID); state != model.StateFailed {
+		t.Errorf("state %s, want failed", state)
+	}
+}

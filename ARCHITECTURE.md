@@ -82,9 +82,10 @@ edit, cover, lyrics, moving folders, undo):
   it left empty are removed, except the lanes of the inbox. It never alters a file in
   place: it changes a copy and swaps it in. It refuses any path outside the configured
   folders, and everything while the read-only switch is on.
-- A change covers one album and is all or nothing; a replacement also moves the album it
-  replaces into the trash. Everything it needs (cover image, lyrics, loudness) is fetched
-  before the preview; applying needs no network.
+- A change covers one album and is all or nothing; an import also moves the originals it
+  copied from the inbox into the trash, a replacement the album it replaces. Everything it
+  needs (cover image, lyrics, loudness) is fetched before the preview; applying needs no
+  network.
 - A topic says what it wants as a "state wanted"; only `plan` turns that into steps.
 - Undo is a change like any other: the reverse steps, checked against the files as
   they are now. If a file is no longer exactly what the change wrote, it is refused.

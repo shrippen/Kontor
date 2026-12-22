@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,6 +64,55 @@ func TestNewFolderOfOldName(t *testing.T) {
 	}
 	if n := carried(t, a); n != 2 {
 		t.Errorf("%d imports, want 2: %q", n, stored(t, matches)[folder].Problem)
+	}
+}
+
+// Another album in a folder of the old name, with the same cover, is not in
+// the library. Brought back from the trash it waits for the owner, auto
+// leaves it alone, and the owner can import it; taken back, again.
+func TestAnotherAlbumBroughtBack(t *testing.T) {
+	const folder = "auto/new album"
+	a, folders, matches := autoApp(t, folder)
+	ctx := context.Background()
+	later := searchAll(t, a)
+	makeSure(t, matches, map[string]float64{folder: 100})
+	if err := a.inbox.Pass(ctx, later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+
+	testkit.Album(t, folders, folder, ".mp3", 2) // its cover.jpg is the same
+	withFading(t, a, folders, twoReleases(t), 1000)
+	searchAll(t, a)
+	watching(t, a)
+	if taken, _, err := a.inbox.AskTrash([]string{folder}); err != nil || taken != 1 {
+		t.Fatalf("trash: taken %d, %v", taken, err)
+	}
+	waitFor(t, "the trash", gone(t, matches, folder))
+	kontor(t, "undo", fmt.Sprint(shelved(t, a)))
+
+	later = searchAll(t, a)
+	makeSureAs(t, matches, folder, otherRelease)
+	if err := a.inbox.Pass(ctx, later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	if r := resultOf(t, a, folder); r.Import != model.StateUndone || !r.Askable {
+		t.Errorf("import %q, askable %v, want undone and askable", r.Import, r.Askable)
+	}
+	if n := carried(t, a); n != 1 {
+		t.Errorf("%d imports, want 1: auto took it", n)
+	}
+
+	for range 2 {
+		p, err := a.inbox.Preview(ctx, folder, otherRelease, model.OriginOwner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := a.changes.Apply(p.Change.ID); err != nil {
+			t.Fatalf("import by hand: %v", err)
+		}
+		if _, err := a.changes.Undo(p.Change.ID); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

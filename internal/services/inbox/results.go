@@ -61,7 +61,7 @@ func (s *Service) Results() ([]Result, error) {
 			r.Sure = isSure(f, s.rules.Sure)
 		}
 		r.Import = tried[f.Folder]
-		r.Askable = s.Writes() && r.Import == ""
+		r.Askable = s.Writes() && askable(r.Import)
 		r.Divisible = s.Writes() && divisible(f) && !standing(r.Import) && !s.computing(f.Folder)
 		var planned model.Change
 		if r.Askable {
