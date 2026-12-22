@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
@@ -23,6 +22,7 @@ import (
 	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
 	"kontor/internal/wrkit"
 )
 
@@ -60,12 +60,8 @@ type Service struct {
 	matches *repos.Matches
 	albums  *repos.Albums // the catalogue: what the library holds already (E-10)
 	rules   Rules
-	asks    chan ask    // owner's requests to store an album, served by Watch
-	writing atomic.Bool // Watch serves asks: it runs in mode AlsoImport
+	queue   *jobs.Queue // where the owner's requests wait
 	storing sync.Mutex  // one import at a time, whoever asks
-
-	mu       sync.Mutex     // guards previews
-	previews map[string]int // folder: previews asked and not yet done
 }
 
 // Rules are the owner's, from the settings.
@@ -77,8 +73,8 @@ type Rules struct {
 }
 
 // New returns the service.
-func New(folders files.Folders, mb *musicbrainz.Client, lyrics Lyrics, changes *change.Service, matches *repos.Matches, albums *repos.Albums, rules Rules) *Service {
-	return &Service{folders: folders, mb: mb, lyrics: lyrics, changes: changes, matches: matches, albums: albums, rules: rules, asks: make(chan ask, askQueue), previews: map[string]int{}}
+func New(folders files.Folders, mb *musicbrainz.Client, lyrics Lyrics, changes *change.Service, matches *repos.Matches, albums *repos.Albums, rules Rules, queue *jobs.Queue) *Service {
+	return &Service{folders: folders, mb: mb, lyrics: lyrics, changes: changes, matches: matches, albums: albums, rules: rules, queue: queue}
 }
 
 // Preview is what an import would do.

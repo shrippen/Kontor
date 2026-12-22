@@ -23,7 +23,9 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/change"
+	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/settings"
 
@@ -75,6 +77,8 @@ type app struct {
 	changes *change.Service
 	inbox   *inbox.Service
 	library *library.Service
+	history *history.Service
+	queue   *jobs.Queue
 	auth    *auth.Service
 }
 
@@ -105,13 +109,14 @@ func open() (*app, error) {
 		mode = apply.ReadOnly
 	}
 	folders := set.Folders()
-	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, mode), folders)
+	log, queue := repos.NewChanges(d), jobs.New()
+	changes := change.New(log, repos.NewMark(d), apply.New(folders, mode), folders)
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
 	var words inbox.Lyrics
 	if set.Lyrics {
 		words = lyrics.New(nil)
 	}
-	return &app{set: set, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules), library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
+	return &app{set: set, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue), history: history.New(changes, log, queue), queue: queue, library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
 		auth: auth.New(repos.NewAuth(d))}, nil
 }
 

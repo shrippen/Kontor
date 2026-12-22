@@ -100,7 +100,7 @@ confirm.from: From
 confirm.to: To
 confirm.skip: Skipped
 confirm.trashname: Trash
-confirm.undo: Every change can be taken back with "kontor undo"; nothing is deleted for good.
+confirm.undo: Every change can be taken back under "History"; nothing is deleted for good.
 confirm.yesmove: Yes, move
 confirm.yestrash: Yes, to the trash
 confirm.cancel: Cancel
@@ -201,3 +201,37 @@ scan.reload: Reload the page
 scan.failed: "Reading failed: %s"
 scan.looking: Looking for what is new in the library …
 scan.lost: The server no longer answers how far the scan is.
+nav.history: History
+tab.verlauf: History
+album.nohistory: There is no change of this album.
+history.about: Every change to files, newest first.
+history.none: No change yet.
+history.when: Date
+history.what: What
+history.state: State
+history.change: Change %s
+history.replaced: "Replaces: %s"
+history.kind.import: Store
+history.kind.shelve: Folder moved
+history.kind.undo: Undo
+history.state.planned: planned
+history.state.running: running
+history.state.applied: done
+history.state.undone: taken back
+history.state.failed: failed
+history.state.reverting: being taken back
+history.state.stuck: stuck
+history.undo: Undo
+history.retry: Try again
+history.waiting: waiting
+history.confirm: Take this change back?
+history.warn: The steps below are reversed. If one of the files was changed since, nothing happens. Nothing is deleted for good.
+history.yes: Yes, take it back
+history.refused: "Did not work: %s"
+history.why.planned: Only planned, nothing changed.
+history.why.running: Still running.
+history.why.undone: Taken back already.
+history.why.failed: Failed, nothing changed.
+history.why.undo: An undo cannot be taken back.
+history.why.later: Take the later change %s back first.
+history.why.open: Change %s must come to an end first.

@@ -1,0 +1,9 @@
+{{define "page"}}{{$l := .Lang}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "nav.history"}}</h1>
+<p class="sub">{{if .Data.Entries}}{{t $l "history.about"}}{{else}}{{t $l "history.none"}}{{end}}</p></div></div>
+{{if .Data.Entries}}{{template "changes" (list $l .Data.Entries)}}{{end}}
+{{if or .Data.More (gt .Data.Page 1)}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">
+  {{if gt .Data.Page 1}}<a class="btn btn-outline btn-sm" href="/verlauf?seite={{add .Data.Page -1}}">{{t $l "wall.back"}}</a>{{end}}
+  {{if .Data.More}}<a class="btn btn-outline btn-sm" href="/verlauf?seite={{add .Data.Page 1}}">{{t $l "wall.more"}}</a>{{end}}
+</nav>{{end}}
+{{end}}

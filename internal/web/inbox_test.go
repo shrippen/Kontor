@@ -36,8 +36,10 @@ func watching(t *testing.T, in *inbox.Service) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+	served := make(chan struct{})
+	go func() { queues[in].Serve(ctx); close(served) }()
 	go func() { in.Watch(ctx, inbox.AlsoImport); close(done) }()
-	t.Cleanup(func() { cancel(); <-done })
+	t.Cleanup(func() { cancel(); <-done; <-served })
 	for deadline := time.Now().Add(writesWait); !in.Writes(); time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("timed out waiting for Watch to take asks")

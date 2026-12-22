@@ -1,0 +1,138 @@
+package jobs_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strconv"
+	"testing"
+	"time"
+
+	"kontor/internal/services/jobs"
+)
+
+const (
+	kind jobs.Kind = "test"
+	// wait is how long a test waits for the worker.
+	wait = 30 * time.Second
+)
+
+// serving runs the queue until the test ends.
+func serving(t *testing.T, q *jobs.Queue) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { q.Serve(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+}
+
+func until(t *testing.T, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(wait); !ok(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out")
+		}
+	}
+}
+
+func add(t *testing.T, q *jobs.Queue, key string, run func(context.Context) error) {
+	t.Helper()
+	if err := q.Add(jobs.Job{Kind: kind, Key: key, Run: run}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func nothing(context.Context) error { return nil }
+
+// Jobs run one after the other in the order they came.
+func TestOrder(t *testing.T) {
+	q := jobs.New()
+	var ran []string
+	for i := range 5 {
+		key := strconv.Itoa(i)
+		add(t, q, key, func(context.Context) error { ran = append(ran, key); return nil })
+	}
+	if q.Serving() {
+		t.Error("serving before Serve")
+	}
+	serving(t, q)
+
+	until(t, func() bool { return !q.Busy(kind, "4") })
+	if want := []string{"0", "1", "2", "3", "4"}; !slices.Equal(ran, want) {
+		t.Errorf("ran %v, want %v", ran, want)
+	}
+	if !q.Serving() {
+		t.Error("not serving")
+	}
+}
+
+func TestFull(t *testing.T) {
+	q := jobs.New()
+	for i := range jobs.Limit {
+		add(t, q, strconv.Itoa(i), nothing)
+	}
+	if err := q.Add(jobs.Job{Kind: kind, Key: "more", Run: nothing}); !errors.Is(err, jobs.ErrFull) {
+		t.Errorf("got %v, want ErrFull", err)
+	}
+	if q.Busy(kind, "more") {
+		t.Error("a refused job counts as waiting")
+	}
+}
+
+// A key is busy while its job waits or runs, per kind.
+func TestBusy(t *testing.T) {
+	q := jobs.New()
+	started, release := make(chan struct{}), make(chan struct{})
+	add(t, q, "a", func(context.Context) error { close(started); <-release; return nil })
+	if !q.Busy(kind, "a") || q.Busy(kind, "b") || q.Busy("other", "a") {
+		t.Error("busy of a waiting job is wrong")
+	}
+
+	serving(t, q)
+	<-started
+	if !q.Busy(kind, "a") {
+		t.Error("a running job is not busy")
+	}
+	close(release)
+	until(t, func() bool { return !q.Busy(kind, "a") })
+}
+
+// A failure stays until a new job of the same key comes.
+func TestFailure(t *testing.T) {
+	q := jobs.New()
+	serving(t, q)
+	broken := errors.New("broken")
+
+	add(t, q, "a", func(context.Context) error { return broken })
+	until(t, func() bool { return !q.Busy(kind, "a") })
+	add(t, q, "b", nothing)
+	until(t, func() bool { return !q.Busy(kind, "b") })
+	if err := q.Err(kind, "a"); !errors.Is(err, broken) {
+		t.Errorf("got %v, want broken", err)
+	}
+
+	add(t, q, "a", nothing)
+	if err := q.Err(kind, "a"); err != nil {
+		t.Errorf("after a new job: %v", err)
+	}
+}
+
+// Ending ctx ends the worker; what it cut short is no failure.
+func TestCancel(t *testing.T) {
+	q := jobs.New()
+	ctx, cancel := context.WithCancel(context.Background())
+	started, done := make(chan struct{}), make(chan struct{})
+	add(t, q, "a", func(ctx context.Context) error { close(started); <-ctx.Done(); return ctx.Err() })
+	go func() { q.Serve(ctx); close(done) }()
+
+	<-started
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(wait):
+		t.Fatal("Serve did not end")
+	}
+	if q.Serving() || q.Err(kind, "a") != nil {
+		t.Errorf("serving %v, err %v", q.Serving(), q.Err(kind, "a"))
+	}
+}

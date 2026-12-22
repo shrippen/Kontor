@@ -8,10 +8,8 @@ import (
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
+	"kontor/internal/services/jobs"
 )
-
-// askQueue is how many requests wait for the one that runs.
-const askQueue = 16
 
 var (
 	// ErrNoFolder means no search of the folder is stored.
@@ -27,20 +25,18 @@ var (
 	ErrFull = errors.New("too many albums wait to be stored")
 )
 
-// askKind is what the owner asks for.
-type askKind int
-
+// What the owner asks for, as the jobs are named.
 const (
-	askPreview askKind = iota // plan the import and keep the plan
-	askStore                  // carry out a plan the owner saw
-	askMove                   // move the folder to another lane
-	askTrash                  // put the folder in the trash
+	askPreview jobs.Kind = "inbox.preview" // plan the import and keep the plan
+	askStore   jobs.Kind = "inbox.store"   // carry out a plan the owner saw
+	askMove    jobs.Kind = "inbox.move"    // move the folder to another lane
+	askTrash   jobs.Kind = "inbox.trash"   // put the folder in the trash
 )
 
 // ask is the owner's request: a preview of a folder as a release (empty:
 // as it is, from bootleg), or the storing of a planned change.
 type ask struct {
-	kind            askKind
+	kind            jobs.Kind
 	folder, release string
 	change          int64
 	lane            string      // of askMove
@@ -48,16 +44,16 @@ type ask struct {
 	old             string      // of PreviewReplace: the album the owner saw
 }
 
-// Writes says whether albums can be stored now: Watch runs in mode
-// AlsoImport.
-func (s *Service) Writes() bool { return s.writing.Load() }
+// Writes says whether albums can be stored now: the queue is served, which
+// it is not while the read-only switch is on.
+func (s *Service) Writes() bool { return s.queue.Serving() }
 
 // AskPreview queues the plan of a folder in auto, preview or bootleg as a
 // release, one the search found or one the owner names (an ID or an
 // address); from bootleg, with no release, as it is (E-03). With
 // PreviewReplace the album old, the one the page names for the folder
 // (There.Folder), goes to the trash in the same change (E-10); ErrNoThere
-// if the page names another or none. It only queues: Watch plans, one
+// if the page names another or none. It only queues: the queue plans, one
 // album after the other.
 func (s *Service) AskPreview(folder, release string, mode PreviewMode, old string) error {
 	release = strings.TrimSpace(release)
@@ -86,29 +82,12 @@ func (s *Service) AskPreview(folder, release string, mode PreviewMode, old strin
 		}
 	}
 
-	s.counting(folder, +1)
-	if err := s.enqueue(ask{kind: askPreview, folder: folder, release: release, mode: mode, old: old}); err != nil {
-		s.counting(folder, -1)
-		return err
-	}
-	return nil
-}
-
-// counting keeps the folders with a preview that waits or runs.
-func (s *Service) counting(folder string, by int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.previews[folder] += by
-	if s.previews[folder] <= 0 {
-		delete(s.previews, folder)
-	}
+	return s.enqueue(ask{kind: askPreview, folder: folder, release: release, mode: mode, old: old})
 }
 
 // computing says whether a preview of the folder waits or runs.
 func (s *Service) computing(folder string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.previews[folder] > 0
+	return s.queue.Busy(askPreview, folder)
 }
 
 // AskStore queues the import of the plan the owner saw. It refuses a change
@@ -156,41 +135,19 @@ func stale(f model.Found, planned model.Change) bool {
 	return f.Searched.Unix() > planned.Created.Unix()
 }
 
+// enqueue hands the ask to the queue; a failure is handled as in a pass.
 func (s *Service) enqueue(a ask) error {
-	select {
-	case s.asks <- a:
-		return nil
-	default:
+	run := func(ctx context.Context) error { return s.takeAsked(ctx, a) }
+	err := s.queue.Add(jobs.Job{Kind: a.kind, Key: a.folder, Run: run})
+	if errors.Is(err, jobs.ErrFull) {
 		return ErrFull
 	}
+	return err
 }
 
-// serve does what the owner asked, one album after the other, until ctx
-// ends. Failures are handled as in a pass.
-func (s *Service) serve(ctx context.Context) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case a := <-s.asks:
-			s.take(ctx, a)
-		}
-	}
-}
-
-// take does one ask, if its search is still stored and the folder still
+// takeAsked does one ask, if its search is still stored and the folder still
 // holds what it held then and has been quiet (E-06); else the ask is
 // dropped and the page shows the form again.
-func (s *Service) take(ctx context.Context, a ask) {
-	if a.kind == askPreview {
-		defer s.counting(a.folder, -1)
-	}
-	err := s.takeAsked(ctx, a)
-	if err != nil && ctx.Err() == nil {
-		slog.Error("serve an ask", "folder", a.folder, "err", err)
-	}
-}
-
 func (s *Service) takeAsked(ctx context.Context, a ask) error {
 	s.storing.Lock()
 	defer s.storing.Unlock()

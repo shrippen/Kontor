@@ -158,7 +158,7 @@ func TestInboxShelveConfirm(t *testing.T) {
 	form := url.Values{"pick": {pickOf("0", "bootleg/Live"), pickOf("0", "bootleg/Many"), pickOf("0", "bootleg/Nope")}, "lane": {"preview"}}
 
 	res, body := postBody(t, server, manyMove, form)
-	for _, want := range []string{"Ordner verschieben?", "<code>inbox/bootleg/Live</code>", "<code>inbox/preview/Live</code>", "<code>inbox/preview/Many</code>", "bootleg/Nope", ">unbekannt<", "kann im Hintergrund noch scheitern", "kontor undo", ">Ja, verschieben<", `name="confirm" value="1"`, `name="lane" value="preview"`, `name="pick" value="0:bootleg/Live"`, `href="/eingang"`, ">Abbrechen<"} {
+	for _, want := range []string{"Ordner verschieben?", "<code>inbox/bootleg/Live</code>", "<code>inbox/preview/Live</code>", "<code>inbox/preview/Many</code>", "bootleg/Nope", ">unbekannt<", "kann im Hintergrund noch scheitern", "unter „Verlauf“ zurücknehmen", ">Ja, verschieben<", `name="confirm" value="1"`, `name="lane" value="preview"`, `name="pick" value="0:bootleg/Live"`, `href="/eingang"`, ">Abbrechen<"} {
 		if res != http.StatusOK || !strings.Contains(body, want) {
 			t.Errorf("move without confirm: %d, %q missing:\n%s", res, want, body)
 		}
