@@ -39,12 +39,14 @@ func TestQuietIsARule(t *testing.T) {
 	}
 }
 
-// The running server waits as long as the rules say, not a fixed time.
+// The running server waits as long as the rules say and the margin: no
+// fixed time (the default would take 35 s), nor the margin alone.
 func TestWatchWaitsQuiet(t *testing.T) {
 	w := newMix(t)
-	w.rules.Quiet = time.Millisecond
+	w.rules.Quiet = 2 * time.Second
 	const first, later = "preview/First", "preview/Later"
 	w.write(t, first+"/01.flac")
+	time.Sleep(w.rules.Quiet + 100*time.Millisecond) // quiet at the start
 
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
@@ -55,15 +57,18 @@ func TestWatchWaitsQuiet(t *testing.T) {
 	// after it, so only the wait after a write can find it.
 	w.await(t, first)
 	time.Sleep(time.Second)
+	written := time.Now()
 	w.write(t, later+"/01.flac")
 	w.await(t, later)
+	if took, want := time.Since(written), w.rules.Quiet+margin; took < want {
+		t.Errorf("searched %v after the write, want at least %v", took, want)
+	}
 }
 
-// await waits until a search of the folder is stored: less than the 60 s
-// the wait once was.
+// await waits until a search of the folder is stored, less than 35 s.
 func (w mixWorld) await(t *testing.T, folder string) {
 	t.Helper()
-	const limit = 45 * time.Second
+	const limit = 30 * time.Second
 	for start := time.Now(); time.Since(start) < limit; time.Sleep(50 * time.Millisecond) {
 		found, err := w.matches.All()
 		if err != nil {
