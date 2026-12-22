@@ -232,8 +232,8 @@ func TestOpenOldImages(t *testing.T) {
 	}
 }
 
-// A database at 0014 keeps its albums and stored searches, and gets the
-// index by release and the columns of a search for the comparison (E-10).
+// A database at 0014 loses its stored searches, which lack the sound, and
+// gets the index by release and the columns for the comparison (E-10).
 func TestOpenOldExisting(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kontor.db")
 	old, err := sql.Open("sqlite3", path)
@@ -272,9 +272,12 @@ func TestOpenOldExisting(t *testing.T) {
 	}
 	defer d.Close()
 
-	var sound, existing string
-	if err := d.QueryRow("SELECT sound, existing FROM matches WHERE folder = 'auto/A'").Scan(&sound, &existing); err != nil || sound != "" || existing != "" {
-		t.Errorf("columns %q %q %v, want the search kept and both empty", sound, existing, err)
+	var n int
+	if err := d.QueryRow("SELECT count(*) FROM matches").Scan(&n); err != nil || n != 0 {
+		t.Errorf("%d stored searches %v, want none: each folder is searched again for its sound", n, err)
+	}
+	if _, err := d.Exec("UPDATE matches SET sound = '', existing = ''"); err != nil {
+		t.Errorf("columns: %v", err)
 	}
 	var index string
 	if err := d.QueryRow("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'albums' AND sql LIKE '%release_id%'").Scan(&index); err != nil {

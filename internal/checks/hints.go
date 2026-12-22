@@ -48,7 +48,7 @@ func Hints(c model.Card, want model.Wanted) []model.Hint {
 	if c.Year < earliestYear {
 		add(model.HintYear)
 	}
-	if c.Codec == codecMixed {
+	if c.Codec == model.CodecMixed {
 		add(model.HintMixed)
 	}
 	if c.ReleaseID == "" {

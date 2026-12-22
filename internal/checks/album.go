@@ -11,9 +11,6 @@ import (
 	"kontor/internal/wrkit"
 )
 
-// codecMixed stands for an album whose tracks differ in format.
-const codecMixed = "mixed"
-
 // timed finds the time of a synced line, e.g. "[01:23.45]".
 var timed = regexp.MustCompile(`(?m)^\s*\[\d+:\d{2}([.:]\d+)?\]`)
 
@@ -79,13 +76,13 @@ func album(folder model.Folder) model.Album {
 		Tracks:       len(folder.Tracks),
 		Expected:     expected(folder.Tracks),
 	}
+	sound := model.SoundOf(folder.Tracks, 0)
+	out.Length, out.Codec, out.BitDepth = sound.Length, sound.Codec, sound.BitDepth
 	for _, track := range folder.Tracks {
-		out.Length += track.Length
 		if track.Problem != "" {
 			out.Problems++
 			continue
 		}
-		out.BitDepth = max(out.BitDepth, track.Audio.BitDepth)
 		switch lyrics(track.Tags) {
 		case model.LyricsSynced:
 			out.Synced++
@@ -94,12 +91,6 @@ func album(folder model.Folder) model.Album {
 			out.Lyrics++
 		case model.LyricsInstrumental:
 			out.Instrumental++
-		}
-		if out.Codec == "" {
-			out.Codec = track.Audio.Codec
-		}
-		if out.Codec != track.Audio.Codec {
-			out.Codec = codecMixed
 		}
 	}
 	return out

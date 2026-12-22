@@ -18,7 +18,7 @@ const codecDSD = "dsd"
 // Quality says how an album's sound is stored.
 func Quality(c model.Card) model.Quality {
 	switch {
-	case c.Codec == codecMixed:
+	case c.Codec == model.CodecMixed:
 		return model.QualityMixed
 	case !isLossless(c.Codec):
 		return model.QualityLossy

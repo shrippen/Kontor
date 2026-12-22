@@ -138,8 +138,8 @@ type Sound struct {
 	Length     time.Duration
 }
 
-// codecMixed stands for an album whose tracks differ in format.
-const codecMixed = "mixed"
+// CodecMixed stands for an album whose tracks differ in format.
+const CodecMixed = "mixed"
 
 // SoundOf sums up the tracks; expected is the number of tracks the album
 // should have, 0 when unknown. Tracks that cannot be read count for their
@@ -160,7 +160,7 @@ func SoundOf(tracks []Track, expected int) Sound {
 			out.Codec = track.Audio.Codec
 		}
 		if out.Codec != track.Audio.Codec {
-			out.Codec = codecMixed
+			out.Codec = CodecMixed
 		}
 	}
 	if readable > 0 {

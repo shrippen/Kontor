@@ -70,6 +70,36 @@ func (r *Albums) Entry(folder string) (model.Entry, error) {
 	return entry, err
 }
 
+// Sound sums up the sound of an album from its tracks' audio alone, without
+// their tags; ErrNoAlbum if there is none (E-10).
+func (r *Albums) Sound(folder string) (model.Sound, error) {
+	album, err := r.Get(folder)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.Sound{}, ErrNoAlbum
+	}
+	if err != nil {
+		return model.Sound{}, err
+	}
+
+	rows, err := r.db.Query(`SELECT length_ms, codec, bitrate, sample_rate, bit_depth, problem FROM tracks WHERE folder = ?`, folder)
+	if err != nil {
+		return model.Sound{}, err
+	}
+	defer rows.Close()
+
+	var tracks []model.Track
+	for rows.Next() {
+		var t model.Track
+		var length int64
+		if err := rows.Scan(&length, &t.Audio.Codec, &t.Audio.Bitrate, &t.Audio.SampleRate, &t.Audio.BitDepth, &t.Problem); err != nil {
+			return model.Sound{}, err
+		}
+		t.Length = time.Duration(length) * time.Millisecond
+		tracks = append(tracks, t)
+	}
+	return model.SoundOf(tracks, album.Expected), rows.Err()
+}
+
 func (r *Albums) tracks(folder string) ([]model.TrackRow, error) {
 	rows, err := r.db.Query(`SELECT t.name, t.disc, t.track, t.title, t.artist, t.length_ms, t.codec, t.bitrate,
 		t.sample_rate, t.bit_depth, t.pictures, t.lyrics, t.problem, coalesce(f.size, 0), coalesce(g.tags, '{}')

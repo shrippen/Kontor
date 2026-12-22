@@ -39,6 +39,7 @@ func TestInboxThere(t *testing.T) {
 	matches := repos.NewMatches(d)
 	for _, f := range []model.Found{
 		{Folder: "preview/Sea", Sound: lossy, Candidates: []model.Candidate{{ReleaseID: "rel-1", Title: "Sea", Artist: "Bo", Tracks: 3, Match: 97.5}}},
+		{Folder: "preview/Unsearched", Candidates: []model.Candidate{{ReleaseID: "rel-1", Title: "Sea", Artist: "Bo", Tracks: 3, Match: 97.5}}},
 		{Folder: "preview/Fresh", Sound: lossy, Candidates: []model.Candidate{{ReleaseID: "rel-9", Title: "Fresh", Artist: "Bo", Tracks: 3, Match: 97.5}}},
 	} {
 		if err := matches.Set(f); err != nil {
@@ -61,7 +62,10 @@ func TestInboxThere(t *testing.T) {
 			}
 		}
 		if n := strings.Count(body, "<tbody><tr><th scope=\"row\">"); n != 1 {
-			t.Errorf("%s: %d comparisons, want 1 (preview/Fresh has none)", lang, n)
+			t.Errorf("%s: %d tables, want 1 (preview/Unsearched has the line only, preview/Fresh nothing)", lang, n)
+		}
+		if n := strings.Count(body, " Bo/[2001] Sea</p>"); n != 2 {
+			t.Errorf("%s: %d lines of the album, want 2 (with and without sound)", lang, n)
 		}
 	}
 }

@@ -27,14 +27,14 @@
       <button class="btn btn-sm">{{t $l "inbox.preview"}}</button></form>{{end}}</td>
   </tr>{{if .There}}
   <tr><td colspan="5"><p class="callout callout-warn">{{t $l "inbox.there" .There.Folder}}</p>
-    {{if .Plan}}<p class="callout callout-warn">{{t $l "inbox.there.twice"}}</p>{{end}}
-    <div class="table-wrap"><table class="table">
+    {{if and .Plan .There.Twice}}<p class="callout callout-warn">{{t $l "inbox.there.twice"}}</p>{{end}}
+    {{if .There.New.Tracks}}<div class="table-wrap"><table class="table">
       <thead><tr><th scope="col">{{t $l "inbox.cmp.what"}}</th><th scope="col">{{t $l "inbox.cmp.old"}}</th><th scope="col">{{t $l "inbox.cmp.new"}}</th></tr></thead>
       <tbody><tr><th scope="row">{{t $l "inbox.cmp.tracks"}}</th><td>{{if .There.Old.Expected}}{{t $l "inbox.cmp.of" (num $l .There.Old.Tracks) (num $l .There.Old.Expected)}}{{else}}{{num $l .There.Old.Tracks}}{{end}}</td> <td>{{if .There.New.Expected}}{{t $l "inbox.cmp.of" (num $l .There.New.Tracks) (num $l .There.New.Expected)}}{{else}}{{num $l .There.New.Tracks}}{{end}}</td></tr>
         <tr><th scope="row">{{t $l "inbox.cmp.format"}}</th><td>{{.There.Old.Codec}}</td><td>{{.There.New.Codec}}</td></tr>
         <tr><th scope="row">{{t $l "inbox.cmp.rate"}}</th><td>{{rate $l .There.Old}}</td><td>{{rate $l .There.New}}</td></tr>
         <tr><th scope="row">{{t $l "inbox.cmp.length"}}</th><td>{{clock .There.Old.Length}}</td><td>{{clock .There.New.Length}}</td></tr></tbody>
-    </table></div></td></tr>{{end}}{{if or .Plan .Computing}}
+    </table></div>{{end}}</td></tr>{{end}}{{if or .Plan .Computing}}
   <tr><td colspan="5">{{if .Plan}}<p class="sub">{{t $l "inbox.for" .Album}}</p>
     <details class="fold"{{if not (folded .Plan)}} open{{end}}><summary>{{t $l "inbox.plan" (num $l (len .Plan))}}</summary>
     <ul class="stack">{{range .Plan}}<li>{{if .Written}}{{t $l "inbox.written"}} <code>{{.To}}</code>{{else}}<code>{{.From}} → {{.To}}</code>{{end}}

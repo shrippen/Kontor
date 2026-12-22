@@ -194,6 +194,42 @@ const speedAlbums = 7000
 // pageBudget is the most a page may take at full size (A-05).
 const pageBudget = 300 * time.Millisecond
 
+// speedFolders is how many inbox folders the page lists, speedThere of them
+// with an album in the library already.
+const (
+	speedFolders = 1000
+	speedThere   = 700
+)
+
+// speedInbox fills the inbox page: many folders, some of whose release
+// is in the library, with tracks that carry lyrics.
+func speedInbox(t *testing.T, d *sql.DB) {
+	t.Helper()
+	lyrics := strings.Repeat("la la la\n", 200)
+	var entries []model.Entry
+	matches := repos.NewMatches(d)
+	for i := range speedFolders {
+		release := fmt.Sprintf("rel-%d", i)
+		if i < speedThere {
+			entry := model.Entry{Album: model.Album{Folder: fmt.Sprintf("Lib/[2000] There %d", i), ReleaseID: release, Tracks: 12}}
+			for n := range 12 {
+				entry.Tracks = append(entry.Tracks, model.TrackRow{
+					Track: model.Track{Length: time.Minute, Audio: model.Audio{Codec: "flac", SampleRate: 44100, BitDepth: 16}, Tags: model.Tags{"LYRICS": {lyrics}}},
+					Name:  fmt.Sprintf("%02d.flac", n), Number: n + 1})
+			}
+			entries = append(entries, entry)
+		}
+		found := model.Found{Folder: fmt.Sprintf("preview/Folder %d", i), Sound: model.Sound{Tracks: 12, Codec: "flac", SampleRate: 44100, BitDepth: 16},
+			Candidates: []model.Candidate{{ReleaseID: release, Title: "T", Artist: "A", Tracks: 12, Match: 99}}}
+		if err := matches.Set(found); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := repos.NewAlbums(d).Put(entries); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A page of a full collection answers within the budget.
 func TestSpeed(t *testing.T) {
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
@@ -214,9 +250,11 @@ func TestSpeed(t *testing.T) {
 	if err := albums.Put(entries); err != nil {
 		t.Fatal(err)
 	}
+	speedInbox(t, d)
 
-	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
-	for _, path := range []string{"/", "/?farbe=words", "/bibliothek", "/bibliothek?ansicht=liste&sortierung=artist", "/bibliothek?q=album%2012", "/wartung", "/wartung?art=noid"} {
+	folders := testkit.Folders(t)
+	server, _ := serveInbox(t, d, library.New(albums, repos.NewMark(d), folders, rules(t)), folders, nil)
+	for _, path := range []string{"/eingang", "/", "/?farbe=words", "/bibliothek", "/bibliothek?ansicht=liste&sortierung=artist", "/bibliothek?q=album%2012", "/wartung", "/wartung?art=noid"} {
 		get(t, server, path, "de") // warm up
 		start := time.Now()
 		if code, _ := get(t, server, path, "de"); code != http.StatusOK {

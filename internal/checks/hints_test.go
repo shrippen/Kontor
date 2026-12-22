@@ -32,7 +32,7 @@ func TestHints(t *testing.T) {
 		{with(func(c *model.Card) { c.Cover = model.CoverNone }), "", []model.HintKind{model.HintCover}},
 		{with(func(c *model.Card) { c.Year = 0 }), "", []model.HintKind{model.HintYear}},
 		{with(func(c *model.Card) { c.Year = 1 }), "", []model.HintKind{model.HintYear}},
-		{with(func(c *model.Card) { c.Codec = codecMixed }), "", []model.HintKind{model.HintMixed}},
+		{with(func(c *model.Card) { c.Codec = model.CodecMixed }), "", []model.HintKind{model.HintMixed}},
 		{with(func(c *model.Card) { c.ReleaseID = "" }), "", []model.HintKind{model.HintNoID}},
 	} {
 		var got []model.HintKind
