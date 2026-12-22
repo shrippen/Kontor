@@ -223,14 +223,17 @@ history.state.failed: fehlgeschlagen
 history.state.reverting: wird zurückgenommen
 history.state.stuck: hängt
 history.undo: Rückgängig
-history.retry: Erneut versuchen
+history.retry: Zustand davor herstellen
 history.waiting: wartet
-history.confirm: Änderung zurücknehmen?
-history.warn: Die Schritte unten werden rückgängig gemacht. Wurde eine der Dateien seitdem geändert, passiert nichts. Nichts wird endgültig gelöscht.
-history.yes: Ja, zurücknehmen
+history.confirm.undo: Änderung zurücknehmen?
+history.warn.undo: Die Schritte unten werden rückgängig gemacht. Wurde eine der Dateien seitdem geändert, passiert nichts. Nichts wird endgültig gelöscht.
+history.yes.undo: Ja, zurücknehmen
+history.confirm.retry: Zustand vor dieser Änderung herstellen?
+history.warn.retry: Die Änderung blieb hängen. Was sie schon getan hat, wird rückgängig gemacht; sie wird nicht zu Ende geführt. Räume vorher weg, was im Weg ist. Nichts wird endgültig gelöscht.
+history.yes.retry: Ja, herstellen
 history.refused: "Hat nicht geklappt: %s"
 history.why.planned: Nur geplant, nichts geändert.
-history.why.running: Läuft noch.
+history.why.running: Läuft, oder wurde unterbrochen. Dann räumt Kontor vor der nächsten Änderung oder beim Neustart auf.
 history.why.undone: Schon zurückgenommen.
 history.why.failed: Fehlgeschlagen, nichts geändert.
 history.why.undo: Ein Rückgängig lässt sich nicht zurücknehmen.

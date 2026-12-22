@@ -223,14 +223,17 @@ history.state.failed: failed
 history.state.reverting: being taken back
 history.state.stuck: stuck
 history.undo: Undo
-history.retry: Try again
+history.retry: Restore the state before
 history.waiting: waiting
-history.confirm: Take this change back?
-history.warn: The steps below are reversed. If one of the files was changed since, nothing happens. Nothing is deleted for good.
-history.yes: Yes, take it back
+history.confirm.undo: Take this change back?
+history.warn.undo: The steps below are reversed. If one of the files was changed since, nothing happens. Nothing is deleted for good.
+history.yes.undo: Yes, take it back
+history.confirm.retry: Restore the state before this change?
+history.warn.retry: The change got stuck. What it has done so far is reversed; it is not carried on. First remove what is in the way. Nothing is deleted for good.
+history.yes.retry: Yes, restore
 history.refused: "Did not work: %s"
 history.why.planned: Only planned, nothing changed.
-history.why.running: Still running.
+history.why.running: Running, or interrupted. Then Kontor cleans up before the next change or at the next start.
 history.why.undone: Taken back already.
 history.why.failed: Failed, nothing changed.
 history.why.undo: An undo cannot be taken back.

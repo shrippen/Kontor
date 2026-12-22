@@ -117,7 +117,7 @@
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
 | A-01 | Vor jeder Änderung an Dateien eine Vorschau, außer in `auto` bei sicherem Treffer (gebaut: auf der Seite „Eingang“ lagert „Einlagern“ nur die Änderung ein, die die Vorschau gezeigt hat und die noch die neueste des Ordners ist; Kommandozeile: `preview`, dann `apply`) | M | 2 |
-| A-02 | Verlauf aller Änderungen mit Rückgängig, außer eine spätere Änderung betrifft dasselbe; Papierkorb mit einstellbarer Frist (begonnen, #67: Seite „Verlauf“ mit „Rückgängig“ und „Erneut versuchen“; die Frist des Papierkorbs fehlt) | M | 2 |
+| A-02 | Verlauf aller Änderungen mit Rückgängig, außer eine spätere Änderung betrifft dasselbe; Papierkorb mit einstellbarer Frist (begonnen, #67: Seite „Verlauf“ mit „Rückgängig“ und „Zustand davor herstellen“; die Frist des Papierkorbs fehlt) | M | 2 |
 | A-03 | Nach einem Abbruch (Strom, Neustart) kein halb geändertes Album | M | 2 |
 | A-04 | `kontor.db` täglich sichern; Verzeichnis aus den Dateien neu aufbaubar (Sicherung gebaut: `backups/` neben `kontor.db`, 7 Tage) | M | 1 |
 | A-05 | Seiten unter 300 ms bei voller Größe, gemessen in der CI (gebaut: `TestSpeed`, 7.000 Alben, ein eigener Schritt ohne Race-Detector) | M | 1 |

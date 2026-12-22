@@ -18,10 +18,11 @@ type historyData struct {
 	More    bool // older changes follow
 }
 
-// changeData is the page of one change; Confirm asks whether to take it back.
+// changeData is the page of one change; Confirm is the action it asks about,
+// or none.
 type changeData struct {
 	history.Entry
-	Confirm bool
+	Confirm history.Action
 }
 
 // historyPage lists the changes, newest first (A-02).
@@ -39,10 +40,10 @@ func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) changePage(w http.ResponseWriter, r *http.Request) {
-	s.showChange(w, r, false)
+	s.showChange(w, r, history.ActionNone)
 }
 
-func (s *server) showChange(w http.ResponseWriter, r *http.Request, confirm bool) {
+func (s *server) showChange(w http.ResponseWriter, r *http.Request, confirm history.Action) {
 	id, ok := changeID(w, r)
 	if !ok {
 		return
@@ -52,30 +53,30 @@ func (s *server) showChange(w http.ResponseWriter, r *http.Request, confirm bool
 		s.fail(w, err)
 		return
 	}
-	if confirm && entry.Action != history.ActionUndo {
+	if confirm != history.ActionNone && entry.Action != confirm {
 		http.Error(w, history.ErrNotNow.Error(), http.StatusConflict)
 		return
 	}
 	s.render(w, r, "aenderung", "nav.history", changeData{Entry: entry, Confirm: confirm})
 }
 
-// undo asks whether to take the change back; only the form of that page,
-// sent with confirm, queues it.
 func (s *server) undo(w http.ResponseWriter, r *http.Request) {
+	s.askChange(w, r, history.ActionUndo, s.history.AskUndo)
+}
+
+// retry goes on taking back a stuck change.
+func (s *server) retry(w http.ResponseWriter, r *http.Request) {
+	s.askChange(w, r, history.ActionRetry, s.history.AskRetry)
+}
+
+// askChange shows the page that asks about the action; only its form, sent
+// with confirm, queues it.
+func (s *server) askChange(w http.ResponseWriter, r *http.Request, action history.Action, ask func(int64) error) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
 	if r.PostFormValue("confirm") != confirmed {
-		s.showChange(w, r, true)
+		s.showChange(w, r, action)
 		return
 	}
-	s.askChange(w, r, s.history.AskUndo)
-}
-
-// retry queues another try for a stuck change.
-func (s *server) retry(w http.ResponseWriter, r *http.Request) {
-	s.askChange(w, r, s.history.AskRetry)
-}
-
-func (s *server) askChange(w http.ResponseWriter, r *http.Request, ask func(int64) error) {
 	id, ok := changeID(w, r)
 	if !ok {
 		return
