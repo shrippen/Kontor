@@ -40,21 +40,10 @@ type Written struct {
 	Content string
 }
 
-// tagComment is the one tag tidying empties (E-18).
-const tagComment = "COMMENT"
-
-// Tidy is how far an import cleans the copies in the library (E-18).
-type Tidy int
-
-const (
-	TidyOff  Tidy = iota // tags and pictures as they are
-	TidyTags             // the comment is emptied
-	TidyAll              // the comment is emptied, embedded pictures are removed
-)
-
 // Import copies the tracks of one album into the library, then the side
-// files, then writes the new files.
-func Import(title string, wishes []Wish, sides []Side, written []Written, tidy Tidy) (model.Change, error) {
+// files, then writes the new files. images is what the copies of tracks
+// that have pictures do with them.
+func Import(title string, wishes []Wish, sides []Side, written []Written, images model.ImageAction) (model.Change, error) {
 	if len(wishes) == 0 {
 		return model.Change{}, fmt.Errorf("%w: no tracks", ErrPlan)
 	}
@@ -85,7 +74,7 @@ func Import(title string, wishes []Wish, sides []Side, written []Written, tidy T
 			return model.Change{}, err
 		}
 
-		before, after := diff(wish.Track.Tags, tidied(wish.Tags, tidy))
+		before, after := diff(wish.Track.Tags, wish.Tags)
 		change.Steps = append(change.Steps, model.Step{
 			Kind:    model.StepCopy,
 			From:    wish.Track.Place,
@@ -93,7 +82,7 @@ func Import(title string, wishes []Wish, sides []Side, written []Written, tidy T
 			FromSum: wish.Sum,
 			Before:  before,
 			After:   after,
-			Images:  imagesFor(tidy),
+			Images:  imagesOf(wish, images),
 		})
 	}
 
@@ -126,24 +115,13 @@ func Import(title string, wishes []Wish, sides []Side, written []Written, tidy T
 	return change, nil
 }
 
-// tidied is the wanted tags with the comment emptied when tidying.
-func tidied(want model.Tags, tidy Tidy) model.Tags {
-	if tidy == TidyOff {
-		return want
+// imagesOf is what happens to the pictures of a track: only one that has
+// any is told to drop them (E-18).
+func imagesOf(wish Wish, images model.ImageAction) model.ImageAction {
+	if wish.Track.Pictures == 0 {
+		return model.ImagesKeep
 	}
-	out := maps.Clone(want)
-	if out == nil {
-		out = model.Tags{}
-	}
-	out[tagComment] = nil
-	return out
-}
-
-func imagesFor(tidy Tidy) model.ImageAction {
-	if tidy == TidyAll {
-		return model.ImagesDrop
-	}
-	return model.ImagesKeep
+	return images
 }
 
 // Held is a file of an inbox folder: its name below the folder and its hash.

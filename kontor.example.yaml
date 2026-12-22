@@ -24,7 +24,8 @@ lyrics: true
 
 # On import, empty the COMMENT tag of each track in the library and remove
 # its embedded pictures when the album brings a cover file (cover.jpg ...).
-# The files in the inbox stay as they are; a bootleg keeps its tags.
+# The files in the inbox stay as they are; a bootleg keeps its tags. A tag
+# listed under tags: keep or ignore below stays as those rules say.
 tidy: true
 
 # Folder and file names, written as in beets. The first rule that fits

@@ -60,3 +60,20 @@ func (r TagRules) Wish(now, proposal model.Tags) model.Tags {
 	}
 	return out
 }
+
+// tagComment is the one tag tidying empties (E-18).
+const tagComment = "COMMENT"
+
+// Tidy empties the comment, unless the rules keep it or leave it alone:
+// they win over tidying.
+func (r TagRules) Tidy(want model.Tags) model.Tags {
+	if rule := r.byName[tagComment]; rule == ruleKeep || rule == ruleIgnore {
+		return want
+	}
+	out := maps.Clone(want)
+	if out == nil {
+		out = model.Tags{}
+	}
+	out[tagComment] = nil
+	return out
+}

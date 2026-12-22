@@ -605,3 +605,26 @@ func TestKeepImages(t *testing.T) {
 		t.Errorf("status %s %v, want foreign", status, err)
 	}
 }
+
+// As many pictures as the limit allows are still taken out; the error of
+// more names the target, not the temporary file.
+func TestDropManyImages(t *testing.T) {
+	for _, c := range []struct {
+		count int
+		fails bool
+	}{{64, false}, {65, true}} {
+		folders := testkit.Folders(t)
+		from := filepath.Join(folders[model.RootInbox], "x.flac")
+		testkit.Audio(t, from, model.Tags{"TITLE": {"old"}})
+		testkit.Pictures(t, from, c.count)
+
+		step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x.flac"), To: place(model.RootLibrary, "x.flac"), Images: model.ImagesDrop}
+		err := apply.New(folders, apply.Writable).Do(step)
+		if c.fails != (err != nil) {
+			t.Errorf("%d pictures: %v", c.count, err)
+		}
+		if err != nil && strings.Contains(err.Error(), ".kontor-") {
+			t.Errorf("%d pictures: the error names the temporary file: %v", c.count, err)
+		}
+	}
+}

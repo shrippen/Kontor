@@ -167,3 +167,35 @@ func TestBootlegNotTidied(t *testing.T) {
 		}
 	}
 }
+
+// Tags the owner's rules never touch or only fill stay as they are, tidy
+// or not: the rules win.
+func TestTidyObeysTagRules(t *testing.T) {
+	for _, rule := range []struct{ from, to string }{
+		{"ignore: [GENRES]", "ignore: [GENRES, COMMENT]"},
+		{"keep: [GENRE]", "keep: [GENRE, COMMENT]"},
+	} {
+		folders := tidyFolders(t, "", true)
+		file := filepath.Join(os.Getenv(configEnv), "kontor.yaml")
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edited := strings.Replace(string(text), "remove: [COMMENT]", "remove: []", 1)
+		edited = strings.Replace(edited, rule.from, rule.to, 1)
+		if err := os.WriteFile(file, []byte(edited), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		kontor(t, "preview", "new album")
+		kontor(t, "apply", "1")
+		to := filepath.Join(folders[model.RootLibrary], tidyAlbum, tidyTrack)
+		pictures, comment := picturesAndComment(t, to)
+		if comment == nil {
+			t.Errorf("%s: the comment is gone", rule.to)
+		}
+		if pictures != 0 {
+			t.Errorf("%s: %d pictures left", rule.to, pictures)
+		}
+	}
+}

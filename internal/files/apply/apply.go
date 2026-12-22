@@ -40,6 +40,7 @@ var (
 	ErrReadOnly = errors.New("read-only mode: no music file is changed")
 	ErrExists   = errors.New("target exists")
 	ErrVerify   = errors.New("tags read back differ from the tags written")
+	errImages   = fmt.Errorf("more than %d pictures", maxImages)
 	errSound    = errors.New("writing the tags damaged the sound (disk full?)")
 	ErrPeople   = errors.New("a role in the list of people would be lost")
 	ErrFolder   = errors.New("music folder is not there")
@@ -406,7 +407,16 @@ func dropImages(path string) error {
 			return err
 		}
 	}
-	return fmt.Errorf("more than %d pictures in %s", maxImages, filepath.Base(path))
+
+	// The last call may have removed the last one.
+	count, err := imageCount(path)
+	if err != nil {
+		return err
+	}
+	if count != 0 {
+		return errImages
+	}
+	return nil
 }
 
 // writeNew writes the content to a temporary file and renames it to to.

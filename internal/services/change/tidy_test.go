@@ -11,7 +11,6 @@ import (
 
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
-	"kontor/internal/plan"
 	"kontor/internal/testkit"
 )
 
@@ -29,7 +28,7 @@ func picturesIn(t *testing.T, path string) int {
 func tidyWorld(t *testing.T) (world, model.Change) {
 	t.Helper()
 	w := newWorld(t)
-	return w, w.plannedTidy(t, ".flac", "new", "Artist/[2018] Album", true, plan.TidyAll)
+	return w, w.plannedTidy(t, ".flac", "new", "Artist/[2018] Album", true, model.ImagesDrop)
 }
 
 // libraryPictures counts the pictures of the library's tracks, and fails
