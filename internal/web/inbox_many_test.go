@@ -47,7 +47,7 @@ func TestInboxManyBoxes(t *testing.T) {
 
 	watching(t, in)
 	_, body = get(t, server, "/eingang", "de")
-	for _, want := range []string{`id="many"`, ">Vorschau für gewählte<", `title="Ordner, die schon eine Vorschau haben, werden übersprungen."`, ">Gewählte einlagern<", `formaction="` + manyStore + `"`, `action="` + manyPreview + `"`, `name="pick" value="0:bootleg/Live" form="many"`, `name="pick" value="0:bootleg/Many" form="many"`} {
+	for _, want := range []string{`id="many"`, ">Vorschau für gewählte<", `<p class="sub">Ordner mit einer aktuellen Vorschau werden übersprungen.</p>`, ">Gewählte einlagern<", `formaction="` + manyStore + `"`, `action="` + manyPreview + `"`, `name="pick" value="0:bootleg/Live" form="many"`, `name="pick" value="0:bootleg/Many" form="many"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%q missing:\n%s", want, body)
 		}

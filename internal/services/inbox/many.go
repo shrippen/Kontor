@@ -58,7 +58,8 @@ func (s *Service) askBest(folder string) error {
 	if err != nil {
 		return err
 	}
-	if tried != 0 || planned.ID != 0 {
+	// A stale preview may be replaced; a current one was the owner's choice.
+	if tried != 0 || (planned.ID != 0 && !stale(f, planned)) {
 		return ErrNoPlan
 	}
 	if isBootleg(folder) || len(f.Candidates) == 0 {

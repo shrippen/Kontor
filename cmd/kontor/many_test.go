@@ -176,3 +176,26 @@ func TestManyQueueFull(t *testing.T) {
 		t.Errorf("taken %d, skipped %d, %v, want %d, %d, nil", taken, skipped, err, waiting, len(folders)-1-waiting)
 	}
 }
+
+// A stale preview is no choice of the owner's: previewing the chosen
+// replaces it.
+func TestManyPreviewStale(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/one", "preview/two")
+	searchAll(t, a)
+	bothReleases(t, a, folders, matches)
+	watching(t, a)
+
+	if _, _, err := a.inbox.AskPreviews([]string{"preview/one"}); err != nil {
+		t.Fatal(err)
+	}
+	settled(t, a, "preview/one")
+	f := stored(t, matches)["preview/one"]
+	f.Searched = time.Now().Add(time.Hour)
+	if err := matches.Set(f); err != nil {
+		t.Fatal(err)
+	}
+
+	if taken, skipped, err := a.inbox.AskPreviews([]string{"preview/one"}); err != nil || taken != 1 || skipped != 0 {
+		t.Errorf("preview of a stale one: taken %d, skipped %d, %v, want 1, 0, nil", taken, skipped, err)
+	}
+}

@@ -88,7 +88,7 @@ inbox.preview: Vorschau
 inbox.other: oder ID / Adresse
 inbox.plan: "Vorschau: %s Dateien"
 inbox.previewmany: Vorschau für gewählte
-inbox.previewmany.hint: Ordner, die schon eine Vorschau haben, werden übersprungen.
+inbox.previewmany.hint: Ordner mit einer aktuellen Vorschau werden übersprungen.
 inbox.storemany: Gewählte einlagern
 inbox.pick: "Auswählen: %s"
 inbox.asked: "%s Aufträge angenommen, %s übersprungen."
