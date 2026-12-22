@@ -160,14 +160,15 @@ func until(t *testing.T, ok func() bool) {
 	}
 }
 
-// speedHistory fills the history: many imports of one album each.
+// speedHistory fills the history: many imports of one album each, from
+// folders that left the inbox.
 func speedHistory(t *testing.T, d *sql.DB) {
 	t.Helper()
 	log := repos.NewChanges(d)
 	for i := range speedChanges {
 		c := model.Change{Kind: model.ChangeImport, State: model.StateApplied, Folder: fmt.Sprintf("Artist/Album %d", i), Created: time.Now()}
 		for n := range speedSteps {
-			c.Steps = append(c.Steps, model.Step{Kind: model.StepCopy, To: model.Place{Root: model.RootLibrary, Rel: fmt.Sprintf("%s/%02d.flac", c.Folder, n)},
+			c.Steps = append(c.Steps, model.Step{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: fmt.Sprintf("auto/Done %d/%02d.flac", i, n)}, To: model.Place{Root: model.RootLibrary, Rel: fmt.Sprintf("%s/%02d.flac", c.Folder, n)},
 				After: model.Tags{"ALBUM": {"Album"}, "ALBUMARTIST": {"Artist"}}})
 		}
 		if _, err := log.Add(c); err != nil {

@@ -259,6 +259,7 @@ func TestSpeed(t *testing.T) {
 		t.Fatal(err)
 	}
 	speedInbox(t, d)
+	speedHistory(t, d) // the inbox looks up what became of each folder
 
 	folders := testkit.Folders(t)
 	server, _ := serveInbox(t, d, library.New(albums, repos.NewMark(d), folders, rules(t)), folders, nil)
