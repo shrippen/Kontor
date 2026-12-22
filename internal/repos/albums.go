@@ -60,6 +60,30 @@ func (r *Albums) Below(folder string) ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE substr(folder, 1, length(?)) = ? ORDER BY folder", folder+"/", folder+"/")
 }
 
+// OfReleases returns the folders of the albums of each of the releases, by
+// release, in one query.
+func (r *Albums) OfReleases(releaseIDs []string) (map[string][]string, error) {
+	ids, err := json.Marshal(releaseIDs)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Query("SELECT release_id, folder FROM albums WHERE release_id <> '' AND release_id IN (SELECT value FROM json_each(?)) ORDER BY folder", string(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string][]string{}
+	for rows.Next() {
+		var release, folder string
+		if err := rows.Scan(&release, &folder); err != nil {
+			return nil, err
+		}
+		out[release] = append(out[release], folder)
+	}
+	return out, rows.Err()
+}
+
 // Contents returns what each album holds, one line per track ("1.2
 // Title"; disc 0 when the file names none), for the albums whose release
 // lies in another folder too.

@@ -125,3 +125,44 @@ func TestChangeReplaces(t *testing.T) {
 		t.Errorf("later replacement: %d %v, want %d", later, err, third.ID)
 	}
 }
+
+// TriedStates gives for each folder what Tried gives: the newest import
+// that began, none for a planned one or one a later shelve took away.
+func TestTriedStates(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	changes := repos.NewChanges(d)
+	add := func(kind model.ChangeKind, folder string, state model.ChangeState) {
+		t.Helper()
+		step := model.Step{Kind: model.StepMove, From: model.Place{Root: model.RootInbox, Rel: folder + "/1.flac"}, To: model.Place{Root: model.RootLibrary, Rel: "A/1.flac"}}
+		_, err := changes.Add(model.Change{Kind: kind, Origin: model.OriginOwner, Title: "A", Folder: "A", State: state, Steps: []model.Step{step}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(model.ChangeImport, "a/applied", model.StateApplied)
+	add(model.ChangeImport, "a/planned", model.StatePlanned)
+	add(model.ChangeImport, "a/undone", model.StateApplied)
+	add(model.ChangeImport, "a/undone", model.StateUndone)
+	add(model.ChangeImport, "a/shelved", model.StateApplied)
+	add(model.ChangeShelve, "a/shelved", model.StateApplied)
+
+	folders := []string{"a/applied", "a/planned", "a/undone", "a/shelved", "a/none", "a/app"}
+	got, err := changes.TriedStates(folders)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range folders {
+		_, want, err := changes.Tried(folder)
+		if err != nil || got[folder] != want {
+			t.Errorf("%s: %q, want %q (%v)", folder, got[folder], want, err)
+		}
+	}
+	if got["a/applied"] != model.StateApplied || got["a/undone"] != model.StateUndone || len(got) != 2 {
+		t.Errorf("got %v", got)
+	}
+}

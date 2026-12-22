@@ -144,6 +144,12 @@ func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
 	return s.changes.Tried(folder)
 }
 
+// TriedStates returns the state Tried gives for many folders at once; a
+// folder with no such import is missing.
+func (s *Service) TriedStates(folders []string) (map[string]model.ChangeState, error) {
+	return s.changes.TriedStates(folders)
+}
+
 // Planned returns the newest import of the owner from an inbox folder that is only
 // planned, with its steps; the zero change when there is none.
 func (s *Service) Planned(folder string) (model.Change, error) {

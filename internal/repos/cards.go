@@ -100,6 +100,67 @@ func (r *Albums) Sound(folder string) (model.Sound, error) {
 	return model.SoundOf(tracks, album.Expected), rows.Err()
 }
 
+// Sounds is Sound for many albums in two queries; a folder with no album
+// is missing from the result.
+func (r *Albums) Sounds(folders []string) (map[string]model.Sound, error) {
+	names, err := json.Marshal(folders)
+	if err != nil {
+		return nil, err
+	}
+	expected, err := r.expected(string(names))
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Query(`SELECT folder, length_ms, codec, bitrate, sample_rate, bit_depth, problem FROM tracks
+		WHERE folder IN (SELECT value FROM json_each(?))`, string(names))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	tracks := map[string][]model.Track{}
+	for rows.Next() {
+		var folder string
+		var t model.Track
+		var length int64
+		if err := rows.Scan(&folder, &length, &t.Audio.Codec, &t.Audio.Bitrate, &t.Audio.SampleRate, &t.Audio.BitDepth, &t.Problem); err != nil {
+			return nil, err
+		}
+		t.Length = time.Duration(length) * time.Millisecond
+		tracks[folder] = append(tracks[folder], t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	out := make(map[string]model.Sound, len(expected))
+	for folder, n := range expected {
+		out[folder] = model.SoundOf(tracks[folder], n)
+	}
+	return out, nil
+}
+
+// expected returns the expected track count of each album named in the
+// JSON list of folders.
+func (r *Albums) expected(names string) (map[string]int, error) {
+	rows, err := r.db.Query("SELECT folder, expected FROM albums WHERE folder IN (SELECT value FROM json_each(?))", names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]int{}
+	for rows.Next() {
+		var folder string
+		var n int
+		if err := rows.Scan(&folder, &n); err != nil {
+			return nil, err
+		}
+		out[folder] = n
+	}
+	return out, rows.Err()
+}
+
 func (r *Albums) tracks(folder string) ([]model.TrackRow, error) {
 	rows, err := r.db.Query(`SELECT t.name, t.disc, t.track, t.title, t.artist, t.length_ms, t.codec, t.bitrate,
 		t.sample_rate, t.bit_depth, t.pictures, t.lyrics, t.problem, coalesce(f.size, 0), coalesce(g.tags, '{}')

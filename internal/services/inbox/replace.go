@@ -73,7 +73,7 @@ func (s *Service) replacing(planned model.Change, folder string, wishes []plan.W
 
 	// The order of there: the folder its import ran into, the folder this
 	// import goes to, then another album of the release.
-	old, _, err := s.heldIn(append([]string{found[folder].Existing, planned.Folder}, there...)...)
+	old, err := s.heldIn(append([]string{found[folder].Existing, planned.Folder}, there...)...)
 	if err != nil {
 		return model.Change{}, err
 	}
@@ -120,4 +120,19 @@ func (s *Service) held(folder model.Place) ([]plan.Held, error) {
 		out = append(out, plan.Held{Name: name, Sum: sum})
 	}
 	return out, nil
+}
+
+// heldIn returns the first of the library folders that is in the
+// catalogue, "" if none is.
+func (s *Service) heldIn(folders ...string) (string, error) {
+	sounds, err := s.albums.Sounds(folders)
+	if err != nil {
+		return "", err
+	}
+	for _, folder := range folders {
+		if _, ok := sounds[folder]; folder != "" && ok {
+			return folder, nil
+		}
+	}
+	return "", nil
 }
