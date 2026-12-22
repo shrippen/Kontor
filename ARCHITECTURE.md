@@ -81,8 +81,7 @@ edit, cover, lyrics, moving folders, undo):
   overwrites and never deletes a file; what must go is moved to the trash. Only folders
   it left empty are removed, except the lanes of the inbox. It never alters a file in
   place: it changes a copy and swaps it in. It refuses any path outside the configured
-  folders, and everything while
-  the read-only switch is on.
+  folders, and everything while the read-only switch is on.
 - A change covers one album and is all or nothing. Everything it needs (cover image,
   lyrics, loudness) is fetched before the preview; applying needs no network.
 - A topic says what it wants as a "state wanted"; only `plan` turns that into steps.
