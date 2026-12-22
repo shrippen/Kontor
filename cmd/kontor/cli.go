@@ -116,8 +116,19 @@ func open() (*app, error) {
 	if set.Lyrics {
 		words = lyrics.New(nil)
 	}
-	return &app{set: set, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue), history: history.New(changes, log, queue), queue: queue, library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
-		auth: auth.New(repos.NewAuth(d))}, nil
+	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
+	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
+	return &app{
+		set:     set,
+		db:      d,
+		backups: filepath.Join(dir, backupDir),
+		changes: changes,
+		inbox:   in,
+		library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
+		history: history.New(changes, log, queue),
+		queue:   queue,
+		auth:    auth.New(repos.NewAuth(d)),
+	}, nil
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {
