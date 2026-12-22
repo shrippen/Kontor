@@ -107,14 +107,14 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 	return s.importOne(ctx, f, release)
 }
 
-// ready returns the stored searches in auto that are sure, without a
+// ready returns the stored searches in auto that are sure, whole, without a
 // problem, and still match the folder, which has been quiet.
 func ready(found, current map[string]model.Found, now time.Time, rules Rules) []model.Found {
 	var out []model.Found
 	for _, folder := range slices.Sorted(maps.Keys(found)) {
 		f := found[folder]
 		switch {
-		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", mixed(f), !isSure(f, rules.Sure):
+		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", mixed(f), !whole(f), !isSure(f, rules.Sure):
 		case !settled(f, current, now, rules.Quiet):
 		default:
 			out = append(out, f)
@@ -122,6 +122,10 @@ func ready(found, current map[string]model.Found, now time.Time, rules Rules) []
 	}
 	return out
 }
+
+// whole says whether every file of a folder was checked and is not damaged
+// (E-13). What could not be checked waits for the owner.
+func whole(f model.Found) bool { return f.Damaged != nil && len(f.Damaged) == 0 }
 
 // mixed says whether the files of a folder belong to several albums (E-12).
 func mixed(f model.Found) bool { return len(f.Albums) > 1 }

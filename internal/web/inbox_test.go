@@ -141,6 +141,27 @@ func TestInboxLackingChoice(t *testing.T) {
 	}
 }
 
+// A damaged file is named with what is wrong, in both languages (E-13).
+func TestInboxDamaged(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	found := model.Found{Folder: "auto/Sea", Damaged: []model.Damaged{{File: "CD1/01.flac", What: model.Cut}, {File: "CD1/02.flac", What: model.Holed}, {File: "CD1/03.flac", What: model.Alien}}}
+	if err := repos.NewMatches(d).Set(found); err != nil {
+		t.Fatal(err)
+	}
+	folders := testkit.Folders(t)
+	server, _ := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	for lang, want := range map[string]string{"de": "Beschädigte Dateien: 3", "en": "Damaged files: 3"} {
+		_, body := get(t, server, "/eingang", lang)
+		if !strings.Contains(body, want) || !strings.Contains(body, "<code>CD1/02.flac</code>: ") || strings.Contains(body, "inbox.damaged") {
+			t.Errorf("%s: no %q, or a text missing:\n%s", lang, want, body)
+		}
+	}
+}
+
 // searchedNow says each stored search was made now: the tests search on a
 // clock ahead, which would make every preview older than its search.
 func searchedNow(t *testing.T, d *sql.DB) {

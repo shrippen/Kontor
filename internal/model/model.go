@@ -133,10 +133,27 @@ type Found struct {
 	Bytes      int64     // and their size
 	Searched   time.Time
 	Candidates []Candidate
-	Problem    string  // e.g. "no audio files"; "" when searched
-	Sound      Sound   // what the folder holds, as searched
-	Existing   string  // the library folder its import ran into (E-10), or ""
-	Albums     []Group // the albums its files belong to (E-12); nil: not known (searched before they were kept)
+	Problem    string    // e.g. "no audio files"; "" when searched
+	Sound      Sound     // what the folder holds, as searched
+	Existing   string    // the library folder its import ran into (E-10), or ""
+	Albums     []Group   // the albums its files belong to (E-12); nil: not known (searched before they were kept)
+	Damaged    []Damaged // its files that are not whole (E-13); nil: not known
+}
+
+// Damage says what is wrong with the sound of a file (E-13).
+type Damage string
+
+const (
+	Whole Damage = ""      // nothing found, or a format that cannot tell
+	Cut   Damage = "cut"   // the end is missing, e.g. a broken download
+	Holed Damage = "holed" // a part in the middle is missing or altered
+	Alien Damage = "alien" // not the format its name says
+)
+
+// Damaged is a file whose sound is not whole.
+type Damaged struct {
+	File string // below its folder: "CD1/01.flac"
+	What Damage
 }
 
 // Group is the part of a folder that belongs to one album (E-12).
