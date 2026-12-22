@@ -231,8 +231,10 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.As(err, new(*folderError)):
-		found.Problem = err.Error()   // e.g. no audio files, a file not readable
-		seen.albums = []model.Group{} // known: none, so no pass reads it again for them
+		found.Problem = err.Error() // e.g. no audio files, a file not readable
+		if seen.albums == nil {
+			seen.albums = []model.Group{} // known: none, so no pass reads it again for them
+		}
 	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
 		return nil

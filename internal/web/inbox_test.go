@@ -160,6 +160,11 @@ func TestInboxWaiting(t *testing.T) {
 		}
 	}
 	folders := testkit.Folders(t)
+	// On disk too, or the first pass forgets the rows; just written, so it
+	// searches none.
+	for _, folder := range []string{"prepare/Fog", "prepare/Sea", "auto/Sky"} {
+		testkit.Album(t, folders, folder, ".flac", 1)
+	}
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 	watching(t, in)
 	_, body := get(t, server, "/eingang", "de")

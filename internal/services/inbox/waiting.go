@@ -70,10 +70,11 @@ func (s *Service) searchWaiting(ctx context.Context, now time.Time, current map[
 }
 
 // due says whether a folder of prepare is to be searched again. What waits
-// for the owner is left alone: a sure release, a preview, a problem.
+// for the owner is left alone: a sure release, a preview that can still be
+// stored or is being made, a problem.
 func (s *Service) due(f model.Found, now time.Time) (bool, error) {
 	next := s.next(f)
-	if next.IsZero() || now.Before(next) {
+	if next.IsZero() || now.Before(next) || s.computing(f.Folder) {
 		return false, nil
 	}
 	_, state, err := s.changes.Tried(f.Folder)
@@ -81,7 +82,7 @@ func (s *Service) due(f model.Found, now time.Time) (bool, error) {
 		return false, err
 	}
 	planned, err := s.changes.Planned(f.Folder)
-	return planned.ID == 0, err
+	return planned.ID == 0 || stale(f, planned), err
 }
 
 // next is when a folder is searched again by itself; zero for never.
@@ -97,6 +98,7 @@ func (s *Service) next(f model.Found) time.Time {
 // the new releases. A failure of MusicBrainz is only logged and counts for
 // no search.
 func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time, tries int) error {
+	before := f
 	candidates, _, err := s.look(ctx, f.Folder, askAnew)
 	switch {
 	case ctx.Err() != nil:
@@ -109,7 +111,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	default:
 		f.Problem, f.Existing = "", ""
 	}
-	return s.matches.SetSearch(f.Folder, f.Searched, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing})
+	return s.matches.SetSearch(before, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing})
 }
 
 // AskSearches queues a new search of each folder in auto, preview and

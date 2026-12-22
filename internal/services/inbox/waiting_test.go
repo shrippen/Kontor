@@ -27,6 +27,7 @@ import (
 type waitWorld struct {
 	*Service
 	folders  files.Folders
+	log      *repos.Changes
 	matches  *repos.Matches
 	searches int
 	down     bool
@@ -53,7 +54,7 @@ func newWait(t *testing.T, folders ...string) *waitWorld {
 		testkit.Album(t, w.folders, folder, ".flac", 1)
 	}
 	log := repos.NewChanges(d)
-	w.matches = repos.NewMatches(d)
+	w.log, w.matches = log, repos.NewMatches(d)
 	rules := Rules{Paths: splitRules(t), Sure: 95, Quiet: 30 * time.Second, Again: []time.Duration{24 * time.Hour, 72 * time.Hour, 168 * time.Hour}}
 	w.Service = New(w.folders, musicbrainz.New(mb.URL, "test"), nil, change.New(log, repos.NewMark(d), apply.New(w.folders, apply.Writable), w.folders), w.matches, repos.NewAlbums(d), rules, jobs.New())
 	w.Remember(repos.NewAnswers(d), 24*time.Hour*365, 24*time.Hour*365)
@@ -86,6 +87,26 @@ func TestSearchNoNames(t *testing.T) {
 	w.pass(t, time.Now().Add(time.Minute))
 	if row := w.row(t, "preview/Bare"); row.Problem != errNoNames.Error() {
 		t.Errorf("row %+v, want the problem %q", row, errNoNames)
+	}
+}
+
+// What the files of such a folder tell is kept: its sound, and that they
+// belong to several albums (E-10, E-12).
+func TestSearchNoNamesKeeps(t *testing.T) {
+	w := newWait(t)
+	for name, tags := range map[string]model.Tags{
+		"01": {"TITLE": {"One"}},
+		"02": {"TITLE": {"Two"}, "ALBUM": {"Fog"}, "ARTIST": {"Ann"}},
+		"03": {"TITLE": {"Three"}, "ALBUM": {"Fog"}, "ARTIST": {"Ann"}},
+		"04": {"TITLE": {"Four"}, "ALBUM": {"Sea"}, "ARTIST": {"Bo"}},
+		"05": {"TITLE": {"Five"}, "ALBUM": {"Sea"}, "ARTIST": {"Bo"}},
+	} {
+		testkit.Audio(t, filepath.Join(w.folders[model.RootInbox], "preview/Bare", name+".flac"), tags)
+	}
+	w.pass(t, time.Now().Add(time.Minute))
+	row := w.row(t, "preview/Bare")
+	if row.Problem == "" || len(row.Albums) < 2 || row.Sound.Tracks != 5 {
+		t.Errorf("problem %q, %d albums, %d tracks of sound", row.Problem, len(row.Albums), row.Sound.Tracks)
 	}
 }
 
@@ -196,5 +217,89 @@ func TestSearchNow(t *testing.T) {
 	now := w.row(t, "prepare/Fog")
 	if w.searches != before+1 || now.Tries != row.Tries || now.Searched.Equal(row.Searched) {
 		t.Errorf("%d searches, row %+v", w.searches-before, now)
+	}
+}
+
+// planned stores a preview of the folder made at the time.
+func (w *waitWorld) planned(t *testing.T, folder string, at time.Time) {
+	t.Helper()
+	from := model.Place{Root: model.RootInbox, Rel: folder + "/track 1.flac"}
+	_, err := w.log.Add(model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, State: model.StatePlanned, Folder: "A/B", Created: at, Steps: []model.Step{
+		{Kind: model.StepCopy, From: from, To: model.Place{Root: model.RootLibrary, Rel: "A/B/1.flac"}},
+		{Kind: model.StepMove, From: from, To: model.Place{Root: model.RootTrash, Rel: "x/1.flac"}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A preview holds the search back only while it can be stored: once stale,
+// the folder is searched again, and the page says when.
+func TestWaitingStalePreview(t *testing.T) {
+	w := newWait(t, "prepare/Current", "prepare/Stale")
+	served(t, w.Service)
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+	w.planned(t, "prepare/Current", now.Add(time.Hour))
+	w.planned(t, "prepare/Stale", now.Add(-time.Hour))
+
+	results, err := w.Results()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range results {
+		if r.PlanID == 0 {
+			t.Fatalf("%s shows no preview", r.Folder)
+		}
+		if stale := r.Folder == "prepare/Stale"; r.Stale != stale || r.Next.IsZero() == stale {
+			t.Errorf("%s: stale %v, next %v", r.Folder, r.Stale, r.Next)
+		}
+	}
+	if n := w.pass(t, now.Add(25*time.Hour)); n != 1 {
+		t.Errorf("%d searches, want 1 (prepare/Stale)", n)
+	}
+}
+
+// The page tells of a hit only while the owner's preview is what comes next.
+func TestHit(t *testing.T) {
+	hit := Result{Found: model.Found{Folder: "prepare/Fog"}, Sure: true}
+	if !hit.Hit() {
+		t.Error("a sure release is no hit")
+	}
+	for name, change := range map[string]func(*Result){
+		"in preview":      func(r *Result) { r.Folder = "preview/Fog" },
+		"not sure":        func(r *Result) { r.Sure = false },
+		"stored":          func(r *Result) { r.Import = model.StateApplied },
+		"a problem":       func(r *Result) { r.Problem = "preview: number of tracks differs" },
+		"a preview":       func(r *Result) { r.PlanID = 1 },
+		"a preview comes": func(r *Result) { r.Computing = true },
+	} {
+		r := hit
+		if change(&r); r.Hit() {
+			t.Errorf("%s: a hit", name)
+		}
+	}
+	hit.PlanID, hit.Stale = 1, true
+	if !hit.Hit() {
+		t.Error("a stale preview hides the hit")
+	}
+}
+
+// A problem noted while the search ran stays: the owner has not seen it.
+func TestSearchKeepsNewProblem(t *testing.T) {
+	w := newWait(t, "prepare/Fog")
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+	before := w.row(t, "prepare/Fog")
+	failed := before
+	failed.Problem = "preview: no space"
+	if err := w.matches.Set(failed); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.searchAgain(context.Background(), before, now.Add(time.Hour), 2); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.row(t, "prepare/Fog").Problem; got != failed.Problem {
+		t.Errorf("problem %q, want %q", got, failed.Problem)
 	}
 }

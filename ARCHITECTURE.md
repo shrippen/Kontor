@@ -141,8 +141,8 @@ edit, cover, lyrics, moving folders, undo):
   `auth`, `history`, `inbox` and `library`, the findings in
   `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags and picture. The repeated
   search of `prepare` is in `inbox`: it is the same search on a slower beat.
-- `jobs` is only the queue of the owner's requests (preview, store, move, trash, undo,
-  retry), one after the other, in memory: lost on restart. Missing: resuming, locking
+- `jobs` is only the queue of the owner's requests (preview, store, move, trash, split,
+  search, undo, retry), one after the other, in memory: lost on restart. Missing: resuming, locking
   folders (`services/change` runs one change at a time under a lock of its own), and the
   other runs (scan, backup and the inbox watch are goroutines of `cmd/kontor`; the limit
   of one request per second to MusicBrainz holds per process).

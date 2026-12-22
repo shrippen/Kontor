@@ -34,8 +34,11 @@ type Result struct {
 }
 
 // Hit says whether an album that waited in prepare has a sure release now
-// and only the owner's import is missing (W-03).
-func (r Result) Hit() bool { return waits(r.Folder) && r.Sure && r.Import == "" }
+// and the owner's preview is what comes next (W-03).
+func (r Result) Hit() bool {
+	previewed := r.Computing || (r.PlanID != 0 && !r.Stale)
+	return waits(r.Folder) && r.Sure && r.Import == "" && r.Problem == "" && !previewed
+}
 
 // Choice is a release the owner may store a folder as.
 type Choice struct {
@@ -97,7 +100,7 @@ func (s *Service) resultOf(f model.Found, state model.ChangeState) (Result, mode
 		return r, model.Change{}, nil
 	}
 	planned, err := s.offer(&r)
-	if planned.ID == 0 {
+	if planned.ID == 0 || r.Stale {
 		r.Next = s.next(f)
 	}
 	return r, planned, err

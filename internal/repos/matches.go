@@ -48,15 +48,16 @@ func (r *Matches) SetDamaged(folder string, damaged []model.Damaged) error {
 	return err
 }
 
-// SetSearch replaces what the search made at before found, and nothing else.
-// A row that is gone or was searched meanwhile is left as it is.
-func (r *Matches) SetSearch(folder string, before time.Time, f model.Found) error {
+// SetSearch replaces what the search in the row before found, and nothing
+// else. A row that is gone, was searched or got another problem meanwhile
+// is left as it is.
+func (r *Matches) SetSearch(before, f model.Found) error {
 	candidates, err := json.Marshal(f.Candidates)
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec("UPDATE matches SET searched = ?, tries = ?, candidates = ?, problem = ?, existing = ? WHERE folder = ? AND searched = ?",
-		f.Searched.UnixNano(), f.Tries, candidates, f.Problem, f.Existing, folder, before.UnixNano())
+	_, err = r.db.Exec("UPDATE matches SET searched = ?, tries = ?, candidates = ?, problem = ?, existing = ? WHERE folder = ? AND searched = ? AND problem = ?",
+		f.Searched.UnixNano(), f.Tries, candidates, f.Problem, f.Existing, before.Folder, before.Searched.UnixNano(), before.Problem)
 	return err
 }
 

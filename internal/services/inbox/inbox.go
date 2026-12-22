@@ -347,7 +347,7 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 	}
 	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
 	if strings.TrimSpace(query.Artist) == "" || strings.TrimSpace(query.Album) == "" {
-		return nil, seen{}, &folderError{errNoNames}
+		return nil, info, &folderError{errNoNames}
 	}
 	candidates, err := s.releases(ctx, query, fresh)
 	if err != nil {
