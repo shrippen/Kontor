@@ -41,8 +41,9 @@ type Written struct {
 }
 
 // Import copies the tracks of one album into the library, then the side
-// files, then writes the new files.
-func Import(title string, wishes []Wish, sides []Side, written []Written) (model.Change, error) {
+// files, then writes the new files. images is what the copies of tracks
+// that have pictures do with them.
+func Import(title string, wishes []Wish, sides []Side, written []Written, images model.ImageAction) (model.Change, error) {
 	if len(wishes) == 0 {
 		return model.Change{}, fmt.Errorf("%w: no tracks", ErrPlan)
 	}
@@ -81,6 +82,7 @@ func Import(title string, wishes []Wish, sides []Side, written []Written) (model
 			FromSum: wish.Sum,
 			Before:  before,
 			After:   after,
+			Images:  imagesOf(wish, images),
 		})
 	}
 
@@ -111,6 +113,15 @@ func Import(title string, wishes []Wish, sides []Side, written []Written) (model
 		})
 	}
 	return change, nil
+}
+
+// imagesOf is what happens to the pictures of a track: only one that has
+// any is told to drop them (E-18).
+func imagesOf(wish Wish, images model.ImageAction) model.ImageAction {
+	if wish.Track.Pictures == 0 {
+		return model.ImagesKeep
+	}
+	return images
 }
 
 // Held is a file of an inbox folder: its name below the folder and its hash.

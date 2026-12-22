@@ -118,6 +118,7 @@ inbox.stale: Der Ordner hat sich seit der Vorschau geändert; neue Vorschau nöt
 inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet
 inbox.written: "neu:"
+inbox.images: eingebettete Bilder
 inbox.tag.new: neu
 inbox.tag.removed: entfernt
 inbox.tag.changed: geändert

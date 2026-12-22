@@ -71,7 +71,8 @@ type Service struct {
 type Rules struct {
 	Paths *paths.Rules
 	Tags  plan.TagRules
-	Sure  int // match in percent from which an album is sure (E-05)
+	Sure  int  // match in percent from which an album is sure (E-05)
+	Tidy  bool // clean the copies on import (E-18)
 }
 
 // New returns the service.
@@ -114,12 +115,10 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 		found.Tracks, release.Tracks = pick(found.Tracks, order), present(release.Tracks, order)
 	}
 
+	tidy := s.rules.Tidy && !(releaseID == "" && isBootleg(folder))
 	wishes := make([]plan.Wish, 0, len(found.Tracks))
 	for i, track := range found.Tracks {
-		want := s.rules.Tags.Wish(track.Tags, release.Tracks[i].Tags)
-		if releaseID == "" && isBootleg(folder) {
-			want = release.Tracks[i].Tags // only the mark: no rule changes a bootleg (E-03)
-		}
+		want := s.wanted(track.Tags, release.Tracks[i].Tags, folder, releaseID, tidy)
 		path, err := s.rules.Paths.Track(plan.Merge(track.Tags, want), filepath.Ext(track.Place.Rel))
 		if err != nil {
 			return Preview{}, fmt.Errorf("%s: %w", track.Place, err)
@@ -142,12 +141,36 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 		return Preview{}, err
 	}
 
-	planned, err := plan.Import(filepath.Base(folder), wishes, sides, written)
+	planned, err := plan.Import(filepath.Base(folder), wishes, sides, written, imagesFor(tidy, come))
 	if err != nil {
 		return Preview{}, err
 	}
 	planned, err = s.changes.Preview(planned, origin)
 	return Preview{Change: planned, Others: left}, err
+}
+
+// wanted is what a track should become: the proposal after the owner's
+// rules and, if tidy, with the comment emptied. A bootleg takes only the
+// mark: no rule changes it (E-03).
+func (s *Service) wanted(now, proposal model.Tags, folder, releaseID string, tidy bool) model.Tags {
+	if releaseID == "" && isBootleg(folder) {
+		return proposal
+	}
+	want := s.rules.Tags.Wish(now, proposal)
+	if tidy {
+		want = s.rules.Tags.Tidy(want)
+	}
+	return want
+}
+
+// imagesFor says whether an import drops the pictures embedded in its
+// copies: only when a cover file comes along, else the album would lose
+// its cover (E-18).
+func imagesFor(tidy bool, come []sideFile) model.ImageAction {
+	if tidy && hasCover(come) {
+		return model.ImagesDrop
+	}
+	return model.ImagesKeep
 }
 
 // checkCount refuses a folder with more tracks than the release (a file

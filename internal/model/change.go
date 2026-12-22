@@ -63,6 +63,14 @@ const (
 	StepWrite StepKind = "write" // a new file at To with Content; From is To
 )
 
+// ImageAction says what a copy step does to the pictures embedded in the file.
+type ImageAction string
+
+const (
+	ImagesKeep ImageAction = ""     // as they are
+	ImagesDrop ImageAction = "drop" // all removed from the copy (E-18)
+)
+
 // Step alters one file. Before and After hold only the tags that change.
 // The sums are hashes of the whole file. A write step has From == To, the
 // content fetched before the preview, and its hash (ContentSum) as FromSum.
@@ -74,7 +82,8 @@ type Step struct {
 	ToSum   string // of To once the step is done, else ""
 	Before  Tags
 	After   Tags
-	Content string // of a write step, else ""
+	Content string      // of a write step, else ""
+	Images  ImageAction // of a copy step, else ImagesKeep
 }
 
 // ContentSum is the hash of a file with this content, as scan.Sum gives it.

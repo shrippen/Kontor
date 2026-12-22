@@ -66,7 +66,19 @@ func (w world) plannedAs(t *testing.T, ext, from, to string) model.Change {
 // as a last step.
 func (w world) plannedWith(t *testing.T, ext, from, to string, withSide bool) model.Change {
 	t.Helper()
+	return w.plannedTidy(t, ext, from, to, withSide, model.ImagesKeep)
+}
+
+// plannedTidy is plannedWith that cleans the copies; with ImagesDrop each
+// source track has two pictures embedded.
+func (w world) plannedTidy(t *testing.T, ext, from, to string, withSide bool, images model.ImageAction) model.Change {
+	t.Helper()
 	testkit.Album(t, w.folders, from, ext, tracks)
+	if images == model.ImagesDrop {
+		for i := 1; i <= tracks; i++ {
+			testkit.Pictures(t, filepath.Join(w.folders[model.RootInbox], from, fmt.Sprintf("track %d%s", i, ext)), 2)
+		}
+	}
 	found, err := scan.Folder(w.folders, model.Place{Root: model.RootInbox, Rel: from})
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +102,7 @@ func (w world) plannedWith(t *testing.T, ext, from, to string, withSide bool) mo
 		}
 		sides = append(sides, plan.Side{From: place, Sum: sum, Path: to + "/cover.jpg"})
 	}
-	planned, err := plan.Import(from, wishes, sides, nil)
+	planned, err := plan.Import(from, wishes, sides, nil, images)
 	if err != nil {
 		t.Fatal(err)
 	}

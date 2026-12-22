@@ -42,3 +42,11 @@ func TestViewWrite(t *testing.T) {
 		t.Errorf("step %+v", got)
 	}
 }
+
+// Only a step that drops pictures says so.
+func TestViewImages(t *testing.T) {
+	got := change.View(model.Change{Steps: []model.Step{{Kind: model.StepCopy, Images: model.ImagesDrop}, {Kind: model.StepCopy}}})
+	if len(got) != 2 || !got[0].DropsImages || got[1].DropsImages {
+		t.Errorf("steps %+v", got)
+	}
+}

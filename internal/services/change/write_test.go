@@ -43,7 +43,7 @@ func (w world) plannedWrite(t *testing.T) model.Change {
 	}
 	written := []plan.Written{{Path: writtenFolder + "/01.01.lrc", Content: writtenContent}}
 
-	planned, err := plan.Import("new", wishes, nil, written)
+	planned, err := plan.Import("new", wishes, nil, written, model.ImagesKeep)
 	if err != nil {
 		t.Fatal(err)
 	}

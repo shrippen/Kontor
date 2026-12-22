@@ -3,10 +3,13 @@
 package testkit
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"embed"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -64,6 +67,18 @@ func Album(t *testing.T, folders files.Folders, folder, ext string, n int) {
 		})
 	}
 	check(t, os.WriteFile(filepath.Join(dir, "cover.jpg"), []byte("picture"), 0o644))
+}
+
+// Pictures embeds n small different pictures into the file at path.
+func Pictures(t *testing.T, path string, n int) {
+	t.Helper()
+	for i := range n {
+		img := image.NewGray(image.Rect(0, 0, 2, 2))
+		img.Pix[0] = byte(i + 1)
+		var data bytes.Buffer
+		check(t, png.Encode(&data, img))
+		check(t, taglib.WriteImageOptions(path, data.Bytes(), i, "Front Cover", "", ""))
+	}
 }
 
 // Tree maps every file and folder below dir to a hash of its content. The

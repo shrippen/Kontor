@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"go.senan.xyz/taglib"
+
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
@@ -523,6 +525,106 @@ func TestWriteReadOnlyAndInside(t *testing.T) {
 		step.From.Rel, step.To.Rel = rel, rel
 		if err := w.Do(step); !errors.Is(err, files.ErrOutside) {
 			t.Errorf("%s: %v", rel, err)
+		}
+	}
+}
+
+// imagesIn counts the pictures embedded in a file.
+func imagesIn(t *testing.T, path string) int {
+	t.Helper()
+	props, err := taglib.ReadProperties(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(props.Images)
+}
+
+// A copy that drops the pictures has none left, however many there were;
+// the source keeps them, the tags and the sound are as asked (E-18).
+func TestDropImages(t *testing.T) {
+	for _, ext := range testkit.Formats {
+		if ext == wma {
+			continue
+		}
+		for _, after := range []model.Tags{nil, {"COMMENT": nil, "TITLE": {"new"}}} {
+			folders := testkit.Folders(t)
+			from := filepath.Join(folders[model.RootInbox], "x"+ext)
+			testkit.Audio(t, from, model.Tags{"TITLE": {"old"}, "COMMENT": {"gone"}, "OWN": {"stays"}})
+			testkit.Pictures(t, from, 2)
+			if got := imagesIn(t, from); got != 2 {
+				t.Fatalf("%s: sample has %d pictures", ext, got)
+			}
+
+			step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: place(model.RootLibrary, "x"+ext),
+				After: after, Images: model.ImagesDrop}
+			w := apply.New(folders, apply.Writable)
+			if err := w.Do(step); err != nil {
+				t.Fatalf("%s: %v", ext, err)
+			}
+
+			to := filepath.Join(folders[model.RootLibrary], "x"+ext)
+			if got := imagesIn(t, to); got != 0 {
+				t.Errorf("%s: %d pictures left in the copy", ext, got)
+			}
+			if got := imagesIn(t, from); got != 2 {
+				t.Errorf("%s: the source has %d pictures", ext, got)
+			}
+			tags, err := scan.Tags(to)
+			if err != nil || tags["OWN"] == nil {
+				t.Errorf("%s: tags %v %v", ext, tags, err)
+			}
+			if len(after) > 0 && (tags["COMMENT"] != nil || tags["TITLE"][0] != "new") {
+				t.Errorf("%s: tags %v", ext, tags)
+			}
+			if status, err := w.Status(step); status != apply.After || err != nil {
+				t.Errorf("%s: status %s %v", ext, status, err)
+			}
+		}
+	}
+}
+
+// Without the order to drop them the pictures stay. After a crash a copy
+// that still has them is not the result of a step that drops them.
+func TestKeepImages(t *testing.T) {
+	folders := testkit.Folders(t)
+	from := filepath.Join(folders[model.RootInbox], "x.flac")
+	testkit.Audio(t, from, model.Tags{"TITLE": {"old"}})
+	testkit.Pictures(t, from, 2)
+
+	step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x.flac"), To: place(model.RootLibrary, "x.flac")}
+	w := apply.New(folders, apply.Writable)
+	if err := w.Do(step); err != nil {
+		t.Fatal(err)
+	}
+	if got := imagesIn(t, filepath.Join(folders[model.RootLibrary], "x.flac")); got != 2 {
+		t.Errorf("%d pictures in the copy, want 2", got)
+	}
+
+	step.Images = model.ImagesDrop
+	if status, err := w.Status(step); status != apply.Foreign || err != nil {
+		t.Errorf("status %s %v, want foreign", status, err)
+	}
+}
+
+// As many pictures as the limit allows are still taken out; the error of
+// more names the target, not the temporary file.
+func TestDropManyImages(t *testing.T) {
+	for _, c := range []struct {
+		count int
+		fails bool
+	}{{64, false}, {65, true}} {
+		folders := testkit.Folders(t)
+		from := filepath.Join(folders[model.RootInbox], "x.flac")
+		testkit.Audio(t, from, model.Tags{"TITLE": {"old"}})
+		testkit.Pictures(t, from, c.count)
+
+		step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x.flac"), To: place(model.RootLibrary, "x.flac"), Images: model.ImagesDrop}
+		err := apply.New(folders, apply.Writable).Do(step)
+		if c.fails != (err != nil) {
+			t.Errorf("%d pictures: %v", c.count, err)
+		}
+		if err != nil && strings.Contains(err.Error(), ".kontor-") {
+			t.Errorf("%d pictures: the error names the temporary file: %v", c.count, err)
 		}
 	}
 }
