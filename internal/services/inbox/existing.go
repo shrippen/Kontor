@@ -40,16 +40,6 @@ type catalogue struct {
 	sound     map[string]model.Sound
 }
 
-// there finds the album of the library the folder's release is in
-// already; see thereIn. It reads for this one row.
-func (s *Service) there(r Result, planned model.Change) (*There, error) {
-	cat, err := s.read([]asked{{r, planned}})
-	if err != nil {
-		return nil, err
-	}
-	return thereIn(r, planned, cat), nil
-}
-
 // read loads the catalogue for all rows in two rounds of queries (the
 // folders of their releases, then the sound of every folder to look at),
 // not in some per row.
