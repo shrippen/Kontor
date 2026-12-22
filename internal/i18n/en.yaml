@@ -117,6 +117,8 @@ inbox.asked: "%s requests taken, %s skipped."
 inbox.stale: The folder has changed since the preview; a new preview is needed.
 inbox.for: "Preview for: %s"
 inbox.computing: Preview is being worked out
+inbox.mixed: "Several albums in one folder, auto does not store it:"
+inbox.mixed.group: "%s (%s tracks)"
 inbox.there: "Already in the library: %s"
 inbox.replace: "Replace (preview)"
 inbox.replaces: "%s goes to the trash and the new album takes its place; undo brings it back."

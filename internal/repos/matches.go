@@ -24,14 +24,29 @@ func (r *Matches) Set(f model.Found) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec(`INSERT OR REPLACE INTO matches (folder, changed, files, bytes, searched, candidates, problem, sound, existing)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, f.Folder, f.Changed.UnixNano(), f.Files, f.Bytes, f.Searched.UnixNano(), candidates, f.Problem, sound, f.Existing)
+	albums, err := json.Marshal(f.Albums)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec(`INSERT OR REPLACE INTO matches (folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, f.Folder, f.Changed.UnixNano(), f.Files, f.Bytes, f.Searched.UnixNano(), candidates, f.Problem, sound, f.Existing, albums)
+	return err
+}
+
+// SetAlbums sets the albums of a stored search that has none (E-12), and
+// nothing else: a row gone or already known is left as it is.
+func (r *Matches) SetAlbums(folder string, albums []model.Group) error {
+	data, err := json.Marshal(albums)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec("UPDATE matches SET albums = ? WHERE folder = ? AND CAST(albums AS TEXT) IN ('', 'null')", string(data), folder)
 	return err
 }
 
 // All returns what was found, by folder.
 func (r *Matches) All() (map[string]model.Found, error) {
-	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing FROM matches")
+	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums FROM matches")
 	if err != nil {
 		return nil, err
 	}
@@ -41,8 +56,8 @@ func (r *Matches) All() (map[string]model.Found, error) {
 	for rows.Next() {
 		var f model.Found
 		var changed, searched int64
-		var candidates, sound string
-		if err := rows.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem, &sound, &f.Existing); err != nil {
+		var candidates, sound, albums string
+		if err := rows.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem, &sound, &f.Existing, &albums); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(candidates), &f.Candidates); err != nil {
@@ -50,6 +65,11 @@ func (r *Matches) All() (map[string]model.Found, error) {
 		}
 		if sound != "" {
 			if err := json.Unmarshal([]byte(sound), &f.Sound); err != nil {
+				return nil, err
+			}
+		}
+		if albums != "" { // old rows: not known
+			if err := json.Unmarshal([]byte(albums), &f.Albums); err != nil {
 				return nil, err
 			}
 		}

@@ -61,7 +61,13 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 
 	for _, folder := range slices.Sorted(maps.Keys(current)) {
 		unit := current[folder]
-		if now.Sub(unit.Changed) < quiet || same(stored[folder], unit) {
+		if now.Sub(unit.Changed) < quiet {
+			continue
+		}
+		if same(stored[folder], unit) {
+			if err := s.keepAlbums(stored[folder]); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		if err := s.store(ctx, unit, now); err != nil {
@@ -76,6 +82,20 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		}
 	}
 	return current, s.matches.Drop(gone)
+}
+
+// keepAlbums gives a stored search that lacks them (made before they were
+// kept, E-12) the albums its files belong to; the search stays as it was.
+func (s *Service) keepAlbums(f model.Found) error {
+	if f.Albums != nil || isBootleg(f.Folder) {
+		return nil
+	}
+	albums, err := s.albumsOf(f.Folder)
+	if err != nil {
+		slog.Warn("tell the albums of an inbox folder", "folder", f.Folder, "err", err)
+		return nil
+	}
+	return s.matches.SetAlbums(f.Folder, albums)
 }
 
 // holding scans the inbox and returns what each folder holds now.
@@ -178,17 +198,18 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 	if isBootleg(found.Folder) {
 		return s.matches.Set(found) // listed, never searched
 	}
-	candidates, sound, err := s.look(ctx, found.Folder)
+	candidates, seen, err := s.look(ctx, found.Folder)
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.As(err, new(*folderError)):
-		found.Problem = err.Error() // e.g. no audio files, a file not readable
+		found.Problem = err.Error()   // e.g. no audio files, a file not readable
+		seen.albums = []model.Group{} // known: none, so no pass reads it again for them
 	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
 		return nil
 	}
-	found.Candidates, found.Sound = candidates, sound
+	found.Candidates, found.Sound, found.Albums = candidates, seen.sound, seen.albums
 	return s.matches.Set(found)
 }
 

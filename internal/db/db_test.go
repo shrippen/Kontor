@@ -327,3 +327,49 @@ func TestOpenOldReplaces(t *testing.T) {
 		t.Errorf("replaces %q %v, want none", replaces, err)
 	}
 }
+
+// A database at 0016 keeps its stored searches, so open previews stay
+// valid; none of them knows its albums (E-12).
+func TestOpenOldAlbums(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	before := slices.Index(names, "migrations/0017_albums.sql")
+	if before < 0 {
+		t.Fatal("no migration 0017_albums.sql")
+	}
+	for _, name := range names[:before] {
+		script, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(string(script)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+	for _, s := range []string{fmt.Sprintf("PRAGMA user_version = %d", before),
+		"INSERT INTO matches (folder, changed, files, bytes, searched, candidates, problem) VALUES ('auto/A', 1, 2, 3, 4, '[]', '')"} {
+		if _, err := old.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	var n int
+	if err := d.QueryRow("SELECT count(*) FROM matches WHERE albums = ''").Scan(&n); err != nil || n != 1 {
+		t.Errorf("%d stored searches without albums %v, want the old one kept", n, err)
+	}
+}
