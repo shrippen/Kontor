@@ -117,6 +117,16 @@ inbox.asked: "%s Aufträge angenommen, %s übersprungen."
 inbox.stale: Der Ordner hat sich seit der Vorschau geändert; neue Vorschau nötig.
 inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet
+inbox.there: "Schon in der Bibliothek: %s"
+inbox.there.twice: Einlagern legt das Album ein zweites Mal an.
+inbox.cmp.what: Vergleich
+inbox.cmp.old: Bibliothek
+inbox.cmp.new: Eingang
+inbox.cmp.tracks: Titel
+inbox.cmp.format: Format
+inbox.cmp.rate: Abtastrate, Bittiefe, Bitrate
+inbox.cmp.length: Länge
+inbox.cmp.of: "%s von %s"
 inbox.written: "neu:"
 inbox.images: eingebettete Bilder
 inbox.tag.new: neu

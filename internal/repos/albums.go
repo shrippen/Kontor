@@ -47,6 +47,14 @@ func (r *Albums) Folders() ([]string, error) {
 	return r.folders("SELECT folder FROM albums")
 }
 
+// OfRelease returns the folders of the albums of a MusicBrainz release.
+func (r *Albums) OfRelease(releaseID string) ([]string, error) {
+	if releaseID == "" {
+		return nil, nil
+	}
+	return r.folders("SELECT folder FROM albums WHERE release_id = ? ORDER BY folder", releaseID)
+}
+
 // Contents returns what each album holds, one line per track ("1.2
 // Title"; disc 0 when the file names none), for the albums whose release
 // lies in another folder too.
@@ -85,8 +93,8 @@ func (r *Albums) Uncovered() ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE folder NOT IN (SELECT folder FROM covers)")
 }
 
-func (r *Albums) folders(query string) ([]string, error) {
-	rows, err := r.db.Query(query)
+func (r *Albums) folders(query string, args ...any) ([]string, error) {
+	rows, err := r.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -90,7 +90,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	if err := changes.Adopt(); err != nil {
 		t.Fatal(err)
 	}
-	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), inbox.Rules{Paths: rules(t), Sure: 95})
+	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95})
 	server := httptest.NewServer(web.Handler(lib, in, signIn))
 	t.Cleanup(server.Close)
 	tokens[server] = token

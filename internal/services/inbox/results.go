@@ -23,6 +23,7 @@ type Result struct {
 	Computing bool              // a preview of it waits or runs
 	Stale     bool              // the folder changed after the preview: a new one is needed
 	Bootleg   bool              // from bootleg: never searched, keeps its own tags (E-03)
+	There     *There            // the album of the library it is in already, with both sounds (E-10); nil if none
 }
 
 // Choice is a release the owner may store a folder as.
@@ -50,10 +51,14 @@ func (s *Service) Results() ([]Result, error) {
 			return nil, err
 		}
 		r.Askable = s.Writes() && r.Import == ""
+		var planned model.Change
 		if r.Askable {
-			if err := s.offer(&r); err != nil {
+			if planned, err = s.offer(&r); err != nil {
 				return nil, err
 			}
+		}
+		if r.There, err = s.there(r, planned); err != nil {
+			return nil, err
 		}
 		out = append(out, r)
 	}
@@ -62,8 +67,8 @@ func (s *Service) Results() ([]Result, error) {
 }
 
 // offer fills what an askable folder shows: the releases to choose from
-// and the newest preview of its import.
-func (s *Service) offer(r *Result) error {
+// and the newest preview of its import, which it returns.
+func (s *Service) offer(r *Result) (model.Change, error) {
 	for _, c := range r.Candidates {
 		r.Choices = append(r.Choices, Choice{Candidate: c, Percent: match.Percent(c.Match)})
 	}
@@ -73,7 +78,7 @@ func (s *Service) offer(r *Result) error {
 	r.Stale = planned.ID != 0 && stale(r.Found, planned)
 	r.Album = change.Album(planned)
 	r.Computing = s.computing(r.Folder)
-	return err
+	return planned, err
 }
 
 // Seen is the preview the row shows for storing together with others:

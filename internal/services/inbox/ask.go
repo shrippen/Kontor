@@ -219,7 +219,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 	}
 
 	// A plan that works lifts the problem an earlier try left.
-	f.Problem = ""
+	f.Problem, f.Existing = "", ""
 	if err := s.matches.Set(f); err != nil {
 		return err
 	}

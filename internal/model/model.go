@@ -123,6 +123,50 @@ type Found struct {
 	Searched   time.Time
 	Candidates []Candidate
 	Problem    string // e.g. "no audio files"; "" when searched
+	Sound      Sound  // what the folder holds, as searched
+	Existing   string // the library folder its import ran into (E-10), or ""
+}
+
+// Sound sums up the sound of an album to compare two copies of it (E-10).
+type Sound struct {
+	Tracks     int
+	Expected   int    // tracks the album should have; 0: not known
+	Codec      string // "mixed" if the tracks differ
+	SampleRate int    // the highest of its tracks, in Hz
+	BitDepth   int    // the highest; 0 for lossy formats
+	Bitrate    int    // the mean in kbit/s
+	Length     time.Duration
+}
+
+// codecMixed stands for an album whose tracks differ in format.
+const codecMixed = "mixed"
+
+// SoundOf sums up the tracks; expected is the number of tracks the album
+// should have, 0 when unknown. Tracks that cannot be read count for their
+// length only.
+func SoundOf(tracks []Track, expected int) Sound {
+	out := Sound{Tracks: len(tracks), Expected: expected}
+	readable, bitrates := 0, 0
+	for _, track := range tracks {
+		out.Length += track.Length
+		if track.Problem != "" {
+			continue
+		}
+		out.SampleRate = max(out.SampleRate, track.Audio.SampleRate)
+		out.BitDepth = max(out.BitDepth, track.Audio.BitDepth)
+		readable++
+		bitrates += track.Audio.Bitrate
+		if out.Codec == "" {
+			out.Codec = track.Audio.Codec
+		}
+		if out.Codec != track.Audio.Codec {
+			out.Codec = codecMixed
+		}
+	}
+	if readable > 0 {
+		out.Bitrate = bitrates / readable
+	}
+	return out
 }
 
 // ReleaseTrack is the proposal for one track, in playing order.

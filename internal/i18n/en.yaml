@@ -117,6 +117,16 @@ inbox.asked: "%s requests taken, %s skipped."
 inbox.stale: The folder has changed since the preview; a new preview is needed.
 inbox.for: "Preview for: %s"
 inbox.computing: Preview is being worked out
+inbox.there: "Already in the library: %s"
+inbox.there.twice: Storing adds the album a second time.
+inbox.cmp.what: Comparison
+inbox.cmp.old: Library
+inbox.cmp.new: Inbox
+inbox.cmp.tracks: Tracks
+inbox.cmp.format: Format
+inbox.cmp.rate: Sample rate, bit depth, bitrate
+inbox.cmp.length: Length
+inbox.cmp.of: "%s of %s"
 inbox.written: "new:"
 inbox.images: embedded pictures
 inbox.tag.new: new

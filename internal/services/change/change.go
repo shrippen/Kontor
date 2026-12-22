@@ -49,6 +49,12 @@ var (
 	ErrNewLibrary = errors.New("the library is empty; if that is right, run \"kontor adopt\" once")
 )
 
+// TakenError is ErrTaken with the folder of the other album.
+type TakenError struct{ Folder string }
+
+func (e *TakenError) Error() string        { return ErrTaken.Error() + ": " + e.Folder }
+func (e *TakenError) Is(target error) bool { return target == ErrTaken }
+
 // Writer is what carries out steps (files/apply); tests let it fail.
 type Writer interface {
 	Lock() (unlock func(), err error)
@@ -438,7 +444,7 @@ func (s *Service) vacant(change model.Change) error {
 			return err
 		}
 		if taken {
-			return fmt.Errorf("%w: %s", ErrTaken, change.Folder)
+			return &TakenError{Folder: change.Folder}
 		}
 	case model.ChangeShelve, model.ChangeUndo:
 		landing, ok := plan.Landing(change)

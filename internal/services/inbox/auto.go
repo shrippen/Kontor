@@ -60,6 +60,9 @@ func (s *Service) importOnce(ctx context.Context, f model.Found, release string)
 	return s.importLocked(ctx, f, release)
 }
 
+// errThere means the library holds an album of the release already.
+var errThere = errors.New("this release is in the library already")
+
 // importLocked is importOnce with storing held.
 func (s *Service) importLocked(ctx context.Context, f model.Found, release string) error {
 	id, _, err := s.changes.Tried(f.Folder)
@@ -68,6 +71,17 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 	}
 	if id != 0 {
 		return nil
+	}
+
+	// An album of this release is in the library already: the folder
+	// waits for the owner (E-10).
+	there, err := s.albums.OfRelease(release)
+	if err != nil {
+		return err
+	}
+	if len(there) > 0 {
+		f.Problem = errThere.Error() + ": " + there[0]
+		return s.matches.Set(f)
 	}
 
 	// Before each album: the library not mounted is no album's
@@ -145,6 +159,9 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 
 	slog.Warn(what+" an album", "folder", f.Folder, "err", err)
 	f.Problem = what + ": " + err.Error()
+	if taken := new(change.TakenError); errors.As(err, &taken) {
+		f.Existing = taken.Folder
+	}
 	return s.matches.Set(f)
 }
 
