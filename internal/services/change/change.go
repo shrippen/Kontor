@@ -165,8 +165,8 @@ func (s *Service) Writable() error {
 	return nil
 }
 
-// Tried returns the import that holds an inbox folder and its state, or 0
-// when what lies there is new; "undone" also for a folder the undo of a
+// Tried returns the import, or the change that is not over, that holds an
+// inbox folder and its state, or 0 when what lies there is new; "undone" also for a folder the undo of a
 // trash or a move brought back.
 func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
 	return s.changes.Tried(folder)

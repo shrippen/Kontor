@@ -116,7 +116,7 @@ inbox.skip.computing: Vorschau läuft
 inbox.skip.imported: eingelagert, nur der Papierkorb nimmt ihn
 inbox.skip.samelane: liegt schon in dieser Spur
 inbox.skip.taken: Ziel belegt
-inbox.skip.running: Import läuft
+inbox.skip.running: "in Arbeit oder hängt, siehe Verlauf"
 confirm.maybe: Was die Datenbank nicht kennt, kann im Hintergrund noch scheitern; dann steht der Grund beim Ordner.
 inbox.storemany: Gewählte einlagern
 inbox.pick: "Auswählen: %s"
@@ -154,10 +154,10 @@ inbox.missing: "fehlende Titel: %s"
 inbox.bootleg: "Bootleg: behält seine Tags und bekommt RELEASESTATUS=bootleg. Erst „Vorschau“, dann „Einlagern“ nach deiner Bestätigung."
 inbox.import.applied: eingelagert
 inbox.import.undone: zurückgenommen
-inbox.import.running: wird importiert
+inbox.import.running: in Arbeit
 inbox.import.reverting: wird zurückgenommen
 inbox.import.failed: Import fehlgeschlagen
-inbox.import.stuck: Import hängt
+inbox.import.stuck: "hängt, siehe Verlauf"
 upkeep.sum: "%s Vorschläge für %s Alben."
 upkeep.none: Nichts zu tun.
 upkeep.readonly: "Kontor zeigt die Vorschläge nur. Ändern wird es erst mit Vorschau, Schritt für Schritt bestätigt."

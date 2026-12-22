@@ -116,7 +116,7 @@ inbox.skip.computing: a preview runs
 inbox.skip.imported: stored; only the trash takes it
 inbox.skip.samelane: in this lane already
 inbox.skip.taken: target taken
-inbox.skip.running: import runs
+inbox.skip.running: "in progress or stuck, see History"
 confirm.maybe: What the database does not know may still fail in the background; the folder then shows the reason.
 inbox.storemany: Store chosen
 inbox.pick: "Choose: %s"
@@ -154,10 +154,10 @@ inbox.missing: "missing tracks: %s"
 inbox.bootleg: "Bootleg: keeps its tags and gets RELEASESTATUS=bootleg. First \"Preview\", then \"Store\" once you confirm."
 inbox.import.applied: stored
 inbox.import.undone: undone
-inbox.import.running: importing
+inbox.import.running: in progress
 inbox.import.reverting: being undone
 inbox.import.failed: import failed
-inbox.import.stuck: import stuck
+inbox.import.stuck: "stuck, see History"
 upkeep.sum: "%s proposals for %s albums."
 upkeep.none: Nothing to do.
 upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."

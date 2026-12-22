@@ -49,6 +49,10 @@ func TestTriedByNewestChange(t *testing.T) {
 		"never imported, back from the trash":    {[]did{restored, undoOf(1)}, 2, undone},
 		"moved here by hand":                     {[]did{takenBack, undoOf(1), trashed, {model.ChangeShelve, applied, 0, lane, in}}, 0, ""},
 		"a move here undone":                     {[]did{{model.ChangeShelve, undone, 0, lane, in}, {model.ChangeUndo, applied, 1, in, lane}}, 0, ""},
+		"taken back, trash stuck":                {[]did{takenBack, undoOf(1), {model.ChangeShelve, model.StateStuck, 0, in, trash}}, 3, model.StateStuck},
+		"taken back, trash not yet repaired":     {[]did{takenBack, undoOf(1), {model.ChangeShelve, model.StateReverting, 0, in, trash}}, 3, model.StateReverting},
+		"taken back, trash failed":               {[]did{takenBack, undoOf(1), {model.ChangeShelve, model.StateFailed, 0, in, trash}}, 1, undone},
+		"trash stuck, older import taken back":   {[]did{takenBack, {model.ChangeShelve, model.StateStuck, 0, in, trash}, undoOf(1)}, 2, model.StateStuck},
 		"undo running":                           {[]did{imported, {model.ChangeUndo, model.StateRunning, 1, trash, in}}, 2, model.StateRunning},
 	} {
 		t.Run(name, func(t *testing.T) {
