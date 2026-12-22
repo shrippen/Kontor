@@ -181,18 +181,18 @@ func TestImportUnknownLoudness(t *testing.T) {
 	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
 		t.Fatal(err)
 	}
-	with := 0
+	loudTracks := 0
 	got := tagsBelow(t, folders[model.RootLibrary], ".flac")
 	for name, tags := range got {
 		if len(tags[model.TagAlbumGain]) != 0 {
 			t.Errorf("%s has values of the album: %v", name, tags)
 		}
 		if len(tags[model.TagTrackGain]) != 0 {
-			with++
+			loudTracks++
 		}
 	}
-	if len(got) < 2 || with != len(got)-1 {
-		t.Errorf("%d tracks, %d with loudness", len(got), with)
+	if len(got) < 2 || loudTracks != len(got)-1 {
+		t.Errorf("%d tracks, %d with loudness", len(got), loudTracks)
 	}
 }
 
