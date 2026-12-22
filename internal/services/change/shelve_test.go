@@ -12,6 +12,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
@@ -45,19 +46,25 @@ func (w world) shelf(t *testing.T) map[string]string {
 // plannedShelve stores the planned move of the folder to place.
 func (w world) plannedShelve(t *testing.T, to model.Place) model.Change {
 	t.Helper()
-	names, err := scan.Names(w.folders, model.Place{Root: model.RootInbox, Rel: shelfFolder})
+	return w.plannedShelveOf(t, shelfFolder, to)
+}
+
+// plannedShelveOf is plannedShelve for another folder.
+func (w world) plannedShelveOf(t *testing.T, folder string, to model.Place) model.Change {
+	t.Helper()
+	names, err := scan.Names(w.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var held []plan.Held
 	for _, name := range names {
-		sum, err := scan.SumAt(w.folders, model.Place{Root: model.RootInbox, Rel: shelfFolder + "/" + name})
+		sum, err := scan.SumAt(w.folders, model.Place{Root: model.RootInbox, Rel: folder + "/" + name})
 		if err != nil {
 			t.Fatal(err)
 		}
 		held = append(held, plan.Held{Name: name, Sum: sum})
 	}
-	planned, err := plan.Shelve(shelfFolder, held, to)
+	planned, err := plan.Shelve(folder, held, to)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,5 +350,29 @@ func TestShelveUndoRefusesTakenPlace(t *testing.T) {
 	}
 	if state := w.state(t, planned.ID); state != model.StateApplied {
 		t.Errorf("state %s, want applied", state)
+	}
+}
+
+// An album put where an imported one was thrown away is another album:
+// its import is not held back by the first one's.
+func TestShelveFreesTheOldImport(t *testing.T) {
+	w := newWorld(t)
+	first := w.plannedAs(t, ".flac", "new", "A/[2018] One")
+	if err := w.good().Apply(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	thrown := w.plannedShelveOf(t, "new", plan.InTrash("new", time.Date(2026, 12, 22, 3, 4, 5, 0, time.UTC)))
+	if err := w.good().Apply(thrown.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Another album in the same place, to the same library folder as the
+	// first, which stays: only "once" could tell them apart.
+	second := w.plannedAs(t, ".flac", "new", "B/[2018] Two")
+	if err := w.good().Apply(second.ID); err != nil {
+		t.Errorf("the second album: %v", err)
+	}
+	if id, _, err := repos.NewChanges(w.db).Tried("new"); err != nil || id != second.ID {
+		t.Errorf("tried %d %v, want the second import %d", id, err, second.ID)
 	}
 }

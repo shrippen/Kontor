@@ -224,9 +224,11 @@ func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err e
 	err = r.db.QueryRow(`SELECT c.id, c.state FROM changes c
 		WHERE c.kind = ? AND c.state IN (?, ?, ?, ?, ?, ?)
 		AND `+fromFolder+`
+		AND `+notShelved+`
 		ORDER BY c.id DESC LIMIT 1`,
 		model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck,
-		model.RootInbox, prefix, prefix).Scan(&id, &state)
+		model.RootInbox, prefix, prefix,
+		model.ChangeShelve, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck, model.RootInbox, prefix, prefix).Scan(&id, &state)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, "", nil
 	}
@@ -236,6 +238,14 @@ func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err e
 // fromFolder holds when a step of change c takes a file from an inbox folder;
 // it needs the root, the folder with its "/" and the same again.
 const fromFolder = "EXISTS (SELECT 1 FROM steps s WHERE s.change_id = c.id AND s.from_root = ? AND substr(s.from_rel, 1, length(?)) = ?)"
+
+// notShelved holds when no later shelve change that stands took a file of
+// change c's folder away (the folder is another album now); a shelve that
+// was undone does not count. It needs the kind, four states, the root, the
+// folder with its "/" and the same again.
+const notShelved = `NOT EXISTS (SELECT 1 FROM changes sh JOIN steps ss ON ss.change_id = sh.id
+		WHERE sh.kind = ? AND sh.id > c.id AND sh.state IN (?, ?, ?, ?)
+		AND ss.from_root = ? AND substr(ss.from_rel, 1, length(?)) = ?)`
 
 // Planned returns the newest import of the owner from an inbox folder that
 // is only planned, or 0. What the automatic import left planned does not
@@ -253,14 +263,19 @@ func (r *Changes) Planned(folder string) (int64, error) {
 
 // Imported returns the library folders of the other imports that took a
 // file of this import from the inbox and still stand or may. Undone and
-// failed ones do not count: their files are back.
+// failed ones do not count: their files are back; nor does one whose file
+// a later shelve took from there.
 func (r *Changes) Imported(change model.Change) ([]string, error) {
 	rows, err := r.db.Query(`SELECT DISTINCT c.folder FROM changes c JOIN steps s ON s.change_id = c.id
 		WHERE c.id <> ? AND c.kind = ? AND c.state IN (?, ?, ?, ?) AND s.from_root = ?
 		AND s.from_rel IN (SELECT from_rel FROM steps WHERE change_id = ? AND from_root = ?)
+		AND NOT EXISTS (SELECT 1 FROM changes sh JOIN steps ss ON ss.change_id = sh.id
+			WHERE sh.kind = ? AND sh.id > c.id AND sh.state IN (?, ?, ?, ?)
+			AND ss.from_root = s.from_root AND ss.from_rel = s.from_rel)
 		ORDER BY c.folder`,
 		change.ID, model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck,
-		model.RootInbox, change.ID, model.RootInbox)
+		model.RootInbox, change.ID, model.RootInbox,
+		model.ChangeShelve, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck)
 	if err != nil {
 		return nil, err
 	}

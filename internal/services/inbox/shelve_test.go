@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"kontor/internal/db"
 	"kontor/internal/model"
@@ -15,7 +16,7 @@ import (
 )
 
 // shelver is a service that takes asks but serves none.
-func shelver(t *testing.T, folders ...string) *Service {
+func shelver(t *testing.T, folders ...string) (*Service, *repos.Changes) {
 	t.Helper()
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
@@ -30,17 +31,17 @@ func shelver(t *testing.T, folders ...string) *Service {
 		}
 	}
 	folder := testkit.Folders(t)
-	changes := change.New(repos.NewChanges(d), repos.NewMark(d), nil, folder)
-	s := New(folder, nil, nil, changes, matches, Rules{})
+	log := repos.NewChanges(d)
+	s := New(folder, nil, nil, change.New(log, repos.NewMark(d), nil, folder), matches, Rules{})
 	s.writing.Store(true)
-	return s
+	return s, log
 }
 
 // Of many folders only those that can be moved are queued: not an unknown
 // one, one with a preview that waits, one in the lane already, none
 // twice; the others are counted as skipped.
 func TestAskMovesSkips(t *testing.T) {
-	s := shelver(t, "preview/a", "preview/b", "bootleg/c")
+	s, _ := shelver(t, "preview/a", "preview/b", "bootleg/c")
 	s.counting("preview/a", +1)
 
 	taken, skipped, err := s.AskMoves([]string{"preview/a", "preview/b", "preview/b", "bootleg/c", "bootleg/gone"}, "bootleg")
@@ -64,7 +65,7 @@ func TestAskMovesSkips(t *testing.T) {
 // Another lane is one of auto, preview and bootleg; nothing is queued
 // while the read-only switch is on.
 func TestAskMovesRefused(t *testing.T) {
-	s := shelver(t, "preview/a")
+	s, _ := shelver(t, "preview/a")
 	for _, lane := range []string{"", "nope", "library", "../trash", "auto/x"} {
 		if _, _, err := s.AskMoves([]string{"preview/a"}, lane); !errors.Is(err, ErrNoLane) {
 			t.Errorf("lane %q: %v, want ErrNoLane", lane, err)
@@ -89,7 +90,7 @@ func TestAskTrashFull(t *testing.T) {
 	for i := range askQueue + 3 {
 		folders = append(folders, fmt.Sprintf("preview/album %02d", i))
 	}
-	s := shelver(t, folders...)
+	s, _ := shelver(t, folders...)
 
 	taken, skipped, err := s.AskTrash(folders)
 	if err != nil || taken != askQueue || skipped != 3 {
@@ -99,7 +100,7 @@ func TestAskTrashFull(t *testing.T) {
 
 // Showing a move names target and reason per folder and queues nothing.
 func TestShowMoves(t *testing.T) {
-	s := shelver(t, "preview/a", "preview/b", "bootleg/c")
+	s, _ := shelver(t, "preview/a", "preview/b", "bootleg/c")
 	s.counting("preview/b", +1)
 
 	got, err := s.ShowMoves([]string{"preview/a", "preview/b", "bootleg/c", "bootleg/gone"}, "bootleg")
@@ -120,5 +121,60 @@ func TestShowMoves(t *testing.T) {
 	}
 	if _, err := s.ShowMoves([]string{"preview/a"}, "nope"); !errors.Is(err, ErrNoLane) {
 		t.Errorf("lane nope: %v", err)
+	}
+}
+
+// importing makes an import of the folder in the state, as one may stand.
+func importing(t *testing.T, log *repos.Changes, folder string, state model.ChangeState) {
+	t.Helper()
+	step := model.Step{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: folder + "/1.flac"}, To: model.Place{Root: model.RootLibrary, Rel: "A/B/1.flac"}}
+	if _, err := log.Add(model.Change{Kind: model.ChangeImport, State: state, Folder: "A/B", Created: time.Now(), Steps: []model.Step{step}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The page tells what the database knows: a target lane that has a folder
+// of that name is a reason to skip, as is an import that runs when the
+// folder is to go to the trash. One that was taken back may be moved.
+func TestShowReasons(t *testing.T) {
+	s, log := shelver(t, "preview/twin", "bootleg/twin", "auto/busy", "auto/stuck", "auto/done", "auto/back")
+	importing(t, log, "auto/busy", model.StateRunning)
+	importing(t, log, "auto/stuck", model.StateStuck)
+	importing(t, log, "auto/done", model.StateApplied)
+	importing(t, log, "auto/back", model.StateUndone)
+
+	skip := func(rows []Shelving, folder string) string {
+		for _, row := range rows {
+			if row.Folder == folder {
+				return row.Skip
+			}
+		}
+		t.Fatalf("%s not shown", folder)
+		return ""
+	}
+
+	rows, err := s.ShowMoves([]string{"preview/twin", "auto/busy", "auto/stuck", "auto/done", "auto/back"}, "preview")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for folder, want := range map[string]string{"preview/twin": skipSameLane, "auto/busy": skipImported, "auto/stuck": skipImported, "auto/done": skipImported, "auto/back": ""} {
+		if got := skip(rows, folder); got != want {
+			t.Errorf("move %s: skip %q, want %q", folder, got, want)
+		}
+	}
+
+	rows, err = s.ShowMoves([]string{"preview/twin"}, "bootleg")
+	if err != nil || skip(rows, "preview/twin") != skipTaken {
+		t.Errorf("move onto a folder of the same name: %+v %v, want skip %q", rows, err, skipTaken)
+	}
+
+	rows, err = s.ShowTrash([]string{"auto/busy", "auto/stuck", "auto/done", "auto/back"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for folder, want := range map[string]string{"auto/busy": skipRunning, "auto/stuck": skipRunning, "auto/done": "", "auto/back": ""} {
+		if got := skip(rows, folder); got != want {
+			t.Errorf("trash %s: skip %q, want %q", folder, got, want)
+		}
 	}
 }

@@ -146,11 +146,16 @@ func TestShelveTrashStored(t *testing.T) {
 	}
 }
 
-// A folder whose import is running is left alone; a folder of the same
+// A folder whose import is running is not thrown away; a folder of the same
 // name in the target lane stops the move and is shown as a problem.
 func TestShelveNotNow(t *testing.T) {
 	a, folders, matches := autoApp(t, "preview/busy", "preview/twin", "bootleg/twin", "preview/free")
 	searchAll(t, a)
+	// The database does not know the namesake: the move is queued, and fails
+	// on the disk.
+	if err := matches.Drop([]string{"bootleg/twin"}); err != nil {
+		t.Fatal(err)
+	}
 	watching(t, a)
 
 	// An import of preview/busy that a crash left running.
@@ -161,8 +166,10 @@ func TestShelveNotNow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if taken, _, err := a.inbox.AskTrash([]string{"preview/busy"}); err != nil || taken != 1 {
-		t.Fatalf("trash: taken %d, %v, want 1", taken, err)
+	// The trash is refused for it at once; the ask of the others tells
+	// that nothing was done to it.
+	if taken, skipped, err := a.inbox.AskTrash([]string{"preview/busy"}); err != nil || taken != 0 || skipped != 1 {
+		t.Fatalf("trash: taken %d, skipped %d, %v, want 0, 1, nil", taken, skipped, err)
 	}
 	if taken, skipped, err := a.inbox.AskMoves([]string{"preview/twin", "preview/free"}, "bootleg"); err != nil || taken != 2 || skipped != 0 {
 		t.Fatalf("move: taken %d, skipped %d, %v, want 2, 0, nil", taken, skipped, err)
@@ -228,5 +235,62 @@ func TestShelveImportedTrashUndo(t *testing.T) {
 	kontor(t, "undo", fmt.Sprint(shelved(t, a)))
 	if id, state, err := a.changes.Tried("auto/sure"); err != nil || id != was || state != model.StateApplied {
 		t.Errorf("tried after undo: %d %s %v, want %d applied", id, state, err, was)
+	}
+}
+
+// An import counts only while its folder lies where it was imported from.
+// A folder put in the place of a thrown away, imported one is another
+// album: it is offered anew and imported at its match.
+func TestShelveTakenPlaceIsNew(t *testing.T) {
+	a, _, matches := autoApp(t, "auto/sure", "preview/sure")
+	was := imported(t, a, matches, searchAll(t, a))
+	watching(t, a)
+
+	if taken, _, err := a.inbox.AskTrash([]string{"auto/sure"}); err != nil || taken != 1 {
+		t.Fatalf("trash: taken %d, %v", taken, err)
+	}
+	waitFor(t, "the trash", gone(t, matches, "auto/sure"))
+	// The library folder of the first album is free for the second.
+	if _, err := a.changes.Undo(was); err != nil {
+		t.Fatal(err)
+	}
+
+	if taken, _, err := a.inbox.AskMoves([]string{"preview/sure"}, "auto"); err != nil || taken != 1 {
+		t.Fatalf("move: taken %d, %v", taken, err)
+	}
+	waitFor(t, "the move", gone(t, matches, "preview/sure"))
+	later := time.Now().Add(2 * time.Minute)
+	if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
+		t.Fatal(err)
+	}
+	makeSure(t, matches, map[string]float64{"auto/sure": 100})
+
+	if r := resultOf(t, a, "auto/sure"); r.Import != "" || !r.Askable {
+		t.Errorf("auto/sure: import %q, askable %v, want a new album", r.Import, r.Askable)
+	}
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	if n := done(t, a); n != 1 {
+		t.Errorf("%d imports applied, want 1: the new album at its match", n)
+	}
+}
+
+// An import that was taken back stands for nothing: its folder is moved
+// like any other.
+func TestShelveUndoneImportMoves(t *testing.T) {
+	a, folders, matches := autoApp(t, "auto/sure")
+	was := imported(t, a, matches, searchAll(t, a))
+	if _, err := a.changes.Undo(was); err != nil {
+		t.Fatal(err)
+	}
+	watching(t, a)
+
+	if taken, skipped, err := a.inbox.AskMoves([]string{"auto/sure"}, "preview"); err != nil || taken != 1 || skipped != 0 {
+		t.Fatalf("move: taken %d, skipped %d, %v, want 1, 0, nil", taken, skipped, err)
+	}
+	waitFor(t, "the move", gone(t, matches, "auto/sure"))
+	if !onDisk(folders, model.RootInbox, "preview/sure/track 1.flac") {
+		t.Error("the folder was not moved")
 	}
 }

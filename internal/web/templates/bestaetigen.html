@@ -9,6 +9,7 @@
     <td data-label="{{t $l "confirm.skip"}}">{{if .Skip}}<span class="pill" data-state="warn">{{t $l (print "inbox.skip." .Skip)}}</span>{{end}}</td>
   </tr>{{end}}</tbody>
 </table></div>
+<p class="sub">{{t $l "confirm.maybe"}}</p>
 <p class="sub">{{t $l "confirm.undo"}}</p>
 <form class="btn-row" method="post" action="{{if eq .Kind "move"}}/eingang/verschieben-alle{{else}}/eingang/loeschen-alle{{end}}">
   {{range .Picks}}<input type="hidden" name="pick" value="{{.}}">{{end}}

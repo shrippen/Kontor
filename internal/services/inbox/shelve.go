@@ -124,33 +124,54 @@ const (
 	skipComputing = "computing" // a preview of it waits or runs
 	skipImported  = "imported"  // it has an import: only the trash takes it
 	skipSameLane  = "samelane"  // it lies in the target lane already
+	skipTaken     = "taken"     // the target lane has a folder of that name
+	skipRunning   = "running"   // its import runs or is stuck: not now
 )
 
 // refusal says why the ask cannot be queued, or "". It reads only the
-// database, so a page may call it.
+// database, so a page may call it. A folder the database does not know
+// (one the search has not stored) may still fail later, as a problem.
 func (s *Service) refusal(a ask) (string, error) {
-	if _, err := s.known(a.folder); errors.Is(err, ErrNoFolder) {
-		return skipUnknown, nil
-	} else if err != nil {
+	found, err := s.matches.All()
+	if err != nil {
 		return "", err
+	}
+	if _, ok := found[a.folder]; !ok {
+		return skipUnknown, nil
 	}
 	if s.computing(a.folder) {
 		return skipComputing, nil
 	}
-	if a.kind == askMove && strings.HasPrefix(a.folder, a.lane+"/") {
+	_, state, err := s.changes.Tried(a.folder)
+	if err != nil {
+		return "", err
+	}
+
+	if a.kind == askTrash {
+		if importRuns(state) {
+			return skipRunning, nil
+		}
+		return "", nil
+	}
+	if strings.HasPrefix(a.folder, a.lane+"/") {
 		return skipSameLane, nil
 	}
-	if a.kind != askMove {
-		return "", nil
+	if _, ok := found[plan.InLane(a.folder, a.lane).Rel]; ok {
+		return skipTaken, nil
 	}
 
 	// Its import is tied to its place in the inbox: the lock against a
 	// second import and the mark "stored" go with the path.
-	tried, _, err := s.changes.Tried(a.folder)
-	if tried != 0 {
+	if importRuns(state) || state == model.StateApplied {
 		return skipImported, nil
 	}
-	return "", err
+	return "", nil
+}
+
+// importRuns says whether an import in this state is not over: it may
+// still change the folder's files.
+func importRuns(state model.ChangeState) bool {
+	return state == model.StateRunning || state == model.StateReverting || state == model.StateStuck
 }
 
 // shelveLocked moves a folder to another lane or to the trash, unless an
@@ -158,15 +179,15 @@ func (s *Service) refusal(a ask) (string, error) {
 // its problem. The folder is searched anew where it lies now, and a
 // preview of the owner for the old place can no longer be stored.
 func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error {
-	tried, state, err := s.changes.Tried(f.Folder)
+	_, state, err := s.changes.Tried(f.Folder)
 	if err != nil {
 		return err
 	}
-	if tried != 0 && a.kind == askMove {
+	if a.kind == askMove && state == model.StateApplied {
 		slog.Warn("ask dropped: the folder has an import", "folder", f.Folder)
 		return nil
 	}
-	if state == model.StateRunning || state == model.StateReverting || state == model.StateStuck {
+	if importRuns(state) {
 		slog.Warn("ask dropped: the folder is being imported", "folder", f.Folder)
 		return nil
 	}

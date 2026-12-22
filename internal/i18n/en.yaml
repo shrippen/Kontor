@@ -108,6 +108,9 @@ inbox.skip.unknown: unknown
 inbox.skip.computing: a preview runs
 inbox.skip.imported: stored; only the trash takes it
 inbox.skip.samelane: in this lane already
+inbox.skip.taken: target taken
+inbox.skip.running: import runs
+confirm.maybe: What the database does not know may still fail in the background; the folder then shows the reason.
 inbox.storemany: Store chosen
 inbox.pick: "Choose: %s"
 inbox.asked: "%s requests taken, %s skipped."
