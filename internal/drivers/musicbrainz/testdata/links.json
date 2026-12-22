@@ -1,0 +1,30 @@
+{
+  "id": "11111111-2222-3333-4444-555555555555",
+  "title": "Night Ferry", "country": "JP", "date": "2018-05-04", "barcode": "", "disambiguation": "limited",
+  "artist-credit": [{"name": "Test Duo", "joinphrase": "", "artist": {"id": "aaaaaaaa-2222-3333-4444-555555555555", "name": "Test Duo"}}],
+  "release-group": {"id": "bbbbbbbb-2222-3333-4444-555555555555", "title": "Night Ferry", "primary-type": "Album", "secondary-types": ["Soundtrack"], "first-release-date": "2017"},
+  "label-info": [],
+  "relations": [
+    {"target-type": "url", "type": "discogs", "direction": "forward", "ended": false, "url": {"id": "eeeeeeee-2222-3333-4444-555555555555", "resource": "https://www.discogs.com/master/111"}},
+    {"target-type": "url", "type": "discogs", "direction": "forward", "ended": true, "url": {"id": "eeeeeeee-2222-3333-4444-555555555555", "resource": "https://www.discogs.com/release/222"}},
+    {"target-type": "url", "type": "discogs", "direction": "forward", "ended": false, "url": {"id": "eeeeeeee-2222-3333-4444-555555555555", "resource": "https://www.discogs.com/release/1234567"}},
+    {"target-type": "url", "type": "discogs", "direction": "forward", "ended": false, "url": {"id": "eeeeeeee-2222-3333-4444-555555555555", "resource": "https://www.discogs.com/release/333"}},
+    {"target-type": "url", "type": "purchase for download", "direction": "forward", "ended": false, "url": {"id": "eeeeeeee-2222-3333-4444-555555555555", "resource": "https://testduo.bandcamp.com/album/night-ferry"}},
+    {"target-type": "url", "type": "free streaming", "direction": "forward", "ended": false, "url": {"id": "eeeeeeee-2222-3333-4444-555555555555", "resource": "https://open.spotify.com/album/0aBcDeFgHiJkLmNoPqRsT1"}},
+    {"target-type": "url", "type": "free streaming", "direction": "forward", "ended": false, "url": {"id": "eeeeeeee-2222-3333-4444-555555555555", "resource": "https://www.deezer.com/album/7654321"}},
+    {"target-type": "url", "type": "purchase for download", "direction": "forward", "ended": false, "url": {"id": "eeeeeeee-2222-3333-4444-555555555555", "resource": "https://www.beatport.com/release/night-ferry/2468"}},
+    {"target-type": "url", "type": "streaming", "direction": "forward", "ended": false, "url": {"id": "eeeeeeee-2222-3333-4444-555555555555", "resource": "https://tidal.com/album/13579"}},
+    {"target-type": "url", "type": "purchase for download", "direction": "forward", "ended": false, "url": {"id": "eeeeeeee-2222-3333-4444-555555555555", "resource": "https://example.org/album/1"}}],
+  "media": [
+    {"position": 1, "format": "CD", "title": "", "track-count": 2, "tracks": [
+      {"id": "cccccccc-0001-3333-4444-555555555555", "position": 1, "number": "1", "title": "Harbour", "length": 1000,
+       "artist-credit": [{"name": "Test Duo", "joinphrase": "", "artist": {"id": "aaaaaaaa-2222-3333-4444-555555555555", "name": "Test Duo"}}],
+       "recording": {"id": "dddddddd-0001-3333-4444-555555555555", "title": "Harbour", "relations": [
+    {"target-type": "url", "type": "free streaming", "direction": "forward", "ended": false, "url": {"id": "eeeeeeee-2222-3333-4444-555555555555", "resource": "https://www.deezer.com/track/1"}}]}},
+      {"id": "cccccccc-0002-3333-4444-555555555555", "position": 2, "number": "2", "title": "Open Sea", "length": 1000,
+       "artist-credit": [{"name": "Test Duo", "joinphrase": "", "artist": {"id": "aaaaaaaa-2222-3333-4444-555555555555", "name": "Test Duo"}}],
+       "recording": {"id": "dddddddd-0002-3333-4444-555555555555", "title": "Open Sea"}}]},
+    {"position": 2, "format": "DVD-Video", "title": "", "track-count": 1, "tracks": [
+      {"id": "cccccccc-0003-3333-4444-555555555555", "position": 1, "number": "1", "title": "Film", "recording": {"id": "dddddddd-0003-3333-4444-555555555555", "title": "Film"}}]}
+  ]
+}
