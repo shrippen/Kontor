@@ -137,12 +137,12 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 		return Preview{}, err
 	}
 
-	written, err := s.lyricsFor(ctx, wishes, come)
+	written, images, err := s.newFiles(ctx, wishes, come, tidy)
 	if err != nil {
 		return Preview{}, err
 	}
 
-	planned, err := plan.Import(filepath.Base(folder), wishes, sides, written, imagesFor(tidy, come))
+	planned, err := plan.Import(filepath.Base(folder), wishes, sides, written, images)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -152,6 +152,17 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 		}
 	}
 	return s.keep(planned, origin, wishes, left)
+}
+
+// newFiles is the files an import writes itself (the cover taken out of
+// the tracks, lyrics), and what its copies do with embedded pictures.
+func (s *Service) newFiles(ctx context.Context, wishes []plan.Wish, come []sideFile, tidy bool) ([]plan.Written, model.ImageAction, error) {
+	cover, images, err := s.coverOf(wishes, come, tidy)
+	if err != nil {
+		return nil, images, err
+	}
+	lyrics, err := s.lyricsFor(ctx, wishes, come)
+	return append(cover, lyrics...), images, err
 }
 
 // wishesOf is what each track should become, with its path in the library
@@ -209,16 +220,6 @@ func (s *Service) wanted(now, proposal model.Tags, folder, releaseID string, tid
 		want = s.rules.Tags.Tidy(want)
 	}
 	return want
-}
-
-// imagesFor says whether an import drops the pictures embedded in its
-// copies: only when a cover file comes along, else the album would lose
-// its cover (E-18).
-func imagesFor(tidy bool, come []sideFile) model.ImageAction {
-	if tidy && hasCover(come) {
-		return model.ImagesDrop
-	}
-	return model.ImagesKeep
 }
 
 // checkCount refuses a folder with more tracks than the release (a file

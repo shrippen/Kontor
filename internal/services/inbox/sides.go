@@ -15,14 +15,10 @@ import (
 var (
 	lyricExts = map[string]bool{".lrc": true, ".elrc": true}
 	albumExts = map[string]bool{".cue": true, ".log": true}
-	coverExts = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
 )
 
 // coverNames are the names of a cover file, best first (A-15).
 var coverNames = []string{"cover", "folder", "front"}
-
-// coverStem is the name the cover gets in the library (E-18).
-const coverStem = "cover"
 
 // sideFile is a file of the folder that comes along, and where it goes.
 type sideFile struct {
@@ -79,7 +75,7 @@ func withSides(wishes []plan.Wish, others []model.File, folder string) (come []s
 				continue
 			}
 		case hasCover && file.Name == cover.Name:
-			if take(file, path.Join(album, coverStem+ext)) {
+			if take(file, path.Join(album, model.CoverStem+ext)) {
 				continue
 			}
 		}
@@ -91,8 +87,7 @@ func withSides(wishes []plan.Wish, others []model.File, folder string) (come []s
 // hasCover tells whether one of the files becomes the cover of the album.
 func hasCover(come []sideFile) bool {
 	for _, side := range come {
-		ext := path.Ext(side.to)
-		if coverExts[ext] && strings.TrimSuffix(path.Base(side.to), ext) == coverStem {
+		if model.IsCover(side.to) {
 			return true
 		}
 	}
@@ -106,7 +101,7 @@ func bestCover(others []model.File, dirs map[string]bool) (model.File, bool) {
 	bestRank, bestDepth := len(coverNames), 0
 	for _, file := range others {
 		name := filepath.ToSlash(file.Name)
-		if !coverExts[strings.ToLower(path.Ext(name))] || !dirs[path.Dir(name)] {
+		if !model.PictureExts[strings.ToLower(path.Ext(name))] || !dirs[path.Dir(name)] {
 			continue
 		}
 		rank := slices.Index(coverNames, strings.ToLower(strings.TrimSuffix(path.Base(name), path.Ext(name))))

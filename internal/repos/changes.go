@@ -53,9 +53,10 @@ func addStep(tx *sql.Tx, id int64, seq int, step model.Step) error {
 	if err != nil {
 		return err
 	}
+	// The content goes in as bytes (a BLOB): a picture is no text.
 	_, err = tx.Exec(`INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after, content, images)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, seq, step.Kind, step.From.Root, step.From.Rel, step.To.Root, step.To.Rel, step.FromSum, string(before), string(after), step.Content, step.Images)
+		id, seq, step.Kind, step.From.Root, step.From.Rel, step.To.Root, step.To.Rel, step.FromSum, string(before), string(after), []byte(step.Content), step.Images)
 	return err
 }
 

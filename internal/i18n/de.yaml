@@ -134,6 +134,7 @@ inbox.cmp.length: Länge
 inbox.cmp.of: "%s von %s"
 inbox.written: "neu:"
 inbox.images: eingebettete Bilder
+inbox.images.kept: eingebettete Bilder bleiben in den Titeln
 inbox.tag.new: neu
 inbox.tag.removed: entfernt
 inbox.tag.changed: geändert

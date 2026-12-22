@@ -336,6 +336,9 @@ func printChange(out io.Writer, c model.Change) {
 		if step.DropsImages {
 			fmt.Fprintln(out, "    - embedded pictures")
 		}
+		if step.KeepsImages {
+			fmt.Fprintln(out, "    embedded pictures stay in the tracks")
+		}
 		for _, tag := range step.Tags {
 			printTag(out, tag)
 		}

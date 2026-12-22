@@ -51,6 +51,58 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 	return thumb(data), nil
 }
 
+// frontType is TagLib's name for the front cover.
+const frontType = "Front Cover"
+
+// maxPicture is the size up to which an embedded picture becomes a cover
+// file: the log keeps its bytes.
+const maxPicture = 20 << 20
+
+// pictureExts are the extensions of the formats a cover file may have.
+var pictureExts = map[string]string{"jpeg": ".jpg", "png": ".png", "webp": ".webp"}
+
+// Picture is one picture embedded in a track.
+type Picture struct {
+	Data  []byte
+	Front bool // the track names it the front cover
+}
+
+// Pictures reads the pictures embedded in the track at place, in the order
+// of the file.
+func Pictures(folders files.Folders, place model.Place) ([]Picture, error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return nil, err
+	}
+	props, err := taglib.ReadProperties(abs)
+	if err != nil {
+		return nil, fmt.Errorf("read pictures of %s: %w", place, err)
+	}
+
+	out := make([]Picture, len(props.Images))
+	for i, desc := range props.Images {
+		data, err := taglib.ReadImageOptions(abs, i)
+		if err != nil {
+			return nil, fmt.Errorf("read picture of %s: %w", place, err)
+		}
+		out[i] = Picture{Data: data, Front: desc.Type == frontType}
+	}
+	return out, nil
+}
+
+// PictureExt is the extension a picture gets by its content, whatever type
+// it claims: "" for one too big, of another format or broken.
+func PictureExt(data []byte) string {
+	if len(data) > maxPicture || thumb(data).Thumb == nil {
+		return ""
+	}
+	_, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return ""
+	}
+	return pictureExts[format]
+}
+
 // bigPixels is where a picture counts as big: 4000 × 4000.
 const bigPixels = 4000 * 4000
 
