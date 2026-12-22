@@ -447,7 +447,7 @@ func (s *Service) applyLocked(id int64) error {
 		return err
 	}
 
-	if err := s.changes.SetState(id, model.StateRunning, change.Note); err != nil {
+	if err := s.changes.SetState(id, model.StateRunning, ""); err != nil {
 		return err
 	}
 	return s.run(change)

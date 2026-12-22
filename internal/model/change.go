@@ -59,7 +59,7 @@ type Change struct {
 	// them too.
 	Joins   []string
 	State   ChangeState
-	Note    string // why it failed, or what its preview warns of
+	Note    string // why it failed
 	Undoes  int64  // the change this one takes back, or 0
 	Created time.Time
 	Steps   []Step

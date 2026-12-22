@@ -23,9 +23,8 @@ sure: 95
 lyrics: true
 
 # On import, have ffmpeg decode each track once. Writes the loudness tags
-# (REPLAYGAIN_*, R128_* for Opus; other loudness tags of the file go) and
-# finds damaged files: auto does not import such a folder, your preview
-# warns. Off, or without ffmpeg, neither happens.
+# (REPLAYGAIN_*, R128_* for Opus; other loudness tags of the file go).
+# A file ffmpeg cannot decode gets none, nor does any the album's values.
 loudness: true
 
 # The loudness the REPLAYGAIN_* tags lead to, in LUFS. -23 is what the tags
