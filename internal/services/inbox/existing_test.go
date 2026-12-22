@@ -58,3 +58,29 @@ func TestThereKind(t *testing.T) {
 		}
 	}
 }
+
+// The release of a preview that replaces an album is found behind the
+// steps that put the old one in the trash.
+func TestThereReplacePlan(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	albums := repos.NewAlbums(d)
+	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "B/Two", ReleaseID: "rel-2"}}}); err != nil {
+		t.Fatal(err)
+	}
+	s := New(nil, nil, nil, nil, nil, albums, Rules{})
+
+	planned := model.Change{ID: 1, Folder: "A/New", Replaces: "B/Two", Steps: []model.Step{
+		{Kind: model.StepMove},
+		{Kind: model.StepCopy, After: model.Tags{model.TagReleaseID: {"rel-2"}}},
+	}}
+	r := Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{{ReleaseID: "rel-1"}, {ReleaseID: "rel-2"}}}}
+	cat, err := s.read([]asked{{r, planned}})
+	got := thereIn(r, planned, cat)
+	if err != nil || got == nil || got.Folder != "B/Two" || got.Release != "rel-2" {
+		t.Errorf("there %+v %v, want B/Two for rel-2", got, err)
+	}
+}

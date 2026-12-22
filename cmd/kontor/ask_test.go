@@ -59,12 +59,12 @@ func TestPreviewThenStore(t *testing.T) {
 	a, _, matches := autoApp(t, "preview/new album")
 	searchAll(t, a)
 	makeSure(t, matches, map[string]float64{"preview/new album": 80})
-	if err := a.inbox.AskPreview("preview/new album", testRelease); !errors.Is(err, inbox.ErrReadOnly) {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewAdd, ""); !errors.Is(err, inbox.ErrReadOnly) {
 		t.Errorf("preview before Watch writes: %v, want ErrReadOnly", err)
 	}
 	watching(t, a)
 
-	if err := a.inbox.AskPreview("preview/new album", testRelease); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	id := planned(t, a, "preview/new album", 0)
@@ -93,7 +93,7 @@ func TestBootlegPreviewStore(t *testing.T) {
 	searchAll(t, a)
 	watching(t, a)
 
-	if err := a.inbox.AskPreview("bootleg/live", ""); err != nil {
+	if err := a.inbox.AskPreview("bootleg/live", "", inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	id := planned(t, a, "bootleg/live", 0)
@@ -126,7 +126,7 @@ func TestPreviewFreeID(t *testing.T) {
 
 	var last int64
 	for _, text := range []string{freeRelease, " https://musicbrainz.org/release/" + freeRelease + "/cover-art "} {
-		if err := a.inbox.AskPreview("preview/new album", text); err != nil {
+		if err := a.inbox.AskPreview("preview/new album", text, inbox.PreviewAdd, ""); err != nil {
 			t.Fatalf("%q: %v", text, err)
 		}
 		last = planned(t, a, "preview/new album", last)
@@ -150,20 +150,20 @@ func TestAskRefused(t *testing.T) {
 		{"preview/gone", testRelease, inbox.ErrNoFolder},
 		{"../library/x", "", inbox.ErrNoFolder},
 	} {
-		if err := a.inbox.AskPreview(c.folder, c.release); !errors.Is(err, c.want) {
+		if err := a.inbox.AskPreview(c.folder, c.release, inbox.PreviewAdd, ""); !errors.Is(err, c.want) {
 			t.Errorf("preview %q as %q: %v, want %v", c.folder, c.release, err, c.want)
 		}
 	}
 
-	if err := a.inbox.AskPreview("preview/new album", testRelease); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	old := planned(t, a, "preview/new album", 0)
-	if err := a.inbox.AskPreview("preview/new album", testRelease); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	newest := planned(t, a, "preview/new album", old)
-	if err := a.inbox.AskPreview("preview/other", testRelease); err != nil {
+	if err := a.inbox.AskPreview("preview/other", testRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	foreign := planned(t, a, "preview/other", 0)
@@ -199,7 +199,7 @@ func TestStoreAfterWrite(t *testing.T) {
 	makeSure(t, matches, map[string]float64{"preview/new album": 80})
 	watching(t, a)
 
-	if err := a.inbox.AskPreview("preview/new album", testRelease); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	id := planned(t, a, "preview/new album", 0)
@@ -211,7 +211,7 @@ func TestStoreAfterWrite(t *testing.T) {
 	if err := a.inbox.AskStore("preview/new album", id); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.inbox.AskPreview("bootleg/live", ""); err != nil {
+	if err := a.inbox.AskPreview("bootleg/live", "", inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	planned(t, a, "bootleg/live", 0)
@@ -245,7 +245,7 @@ func TestPreviewProblem(t *testing.T) {
 	withFading(t, a, folders, srv, 1000)
 	watching(t, a)
 
-	if err := a.inbox.AskPreview("preview/new album", freeRelease); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", freeRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the problem", func() bool { return stored(t, matches)["preview/new album"].Problem != "" })
@@ -254,7 +254,7 @@ func TestPreviewProblem(t *testing.T) {
 	}
 
 	known.Store(true)
-	if err := a.inbox.AskPreview("preview/new album", freeRelease); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", freeRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	planned(t, a, "preview/new album", 0)
@@ -277,7 +277,7 @@ func TestPreviewStale(t *testing.T) {
 	makeSure(t, matches, map[string]float64{"preview/new album": 80})
 	watching(t, a)
 
-	if err := a.inbox.AskPreview("preview/new album", testRelease); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	old := planned(t, a, "preview/new album", 0)
@@ -317,7 +317,7 @@ func TestPreviewStale(t *testing.T) {
 	// The next search is as old as the new preview: the pass above ran on a clock ahead.
 	searchedNow(t, matches)
 
-	if err := a.inbox.AskPreview("preview/new album", testRelease); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	planned(t, a, "preview/new album", old)
@@ -340,7 +340,7 @@ func TestPreviewHoldsAuto(t *testing.T) {
 	}
 	watching(t, a)
 
-	if err := a.inbox.AskPreview("auto/new album", freeRelease); err != nil {
+	if err := a.inbox.AskPreview("auto/new album", freeRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	planned(t, a, "auto/new album", 0)
@@ -362,12 +362,12 @@ func TestAskBadID(t *testing.T) {
 	watching(t, a)
 
 	for _, text := range []string{"1111111-2222-3333-4444-55555555555x", "nonsense", "https://musicbrainz.org/release-group/" + freeRelease, "../artist/x"} {
-		if err := a.inbox.AskPreview("preview/new album", text); !errors.Is(err, inbox.ErrNoRelease) {
+		if err := a.inbox.AskPreview("preview/new album", text, inbox.PreviewAdd, ""); !errors.Is(err, inbox.ErrNoRelease) {
 			t.Errorf("preview as %q: %v, want ErrNoRelease", text, err)
 		}
 	}
 	for _, text := range []string{freeRelease, "https://musicbrainz.org/release/" + freeRelease + "/cover-art?x=1"} {
-		if err := a.inbox.AskPreview("preview/new album", text); err != nil {
+		if err := a.inbox.AskPreview("preview/new album", text, inbox.PreviewAdd, ""); err != nil {
 			t.Errorf("preview as %q: %v", text, err)
 		}
 	}
@@ -384,7 +384,7 @@ func TestPreviewOutsideFails(t *testing.T) {
 	withFading(t, a, folders, srv, 1000)
 	watching(t, a)
 
-	if err := a.inbox.AskPreview("preview/new album", freeRelease); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", freeRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the problem", func() bool { return stored(t, matches)["preview/new album"].Problem != "" })
@@ -415,7 +415,7 @@ func TestPreviewComputing(t *testing.T) {
 	withFading(t, a, folders, srv, 1000)
 	watching(t, a)
 
-	if err := a.inbox.AskPreview("preview/new album", freeRelease); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", freeRelease, inbox.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
 	<-asked

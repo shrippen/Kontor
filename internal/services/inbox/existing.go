@@ -4,15 +4,17 @@ import (
 	"slices"
 
 	"kontor/internal/model"
+	"kontor/internal/services/change"
 )
 
 // There is the album of the library a folder would come in again as, with
 // both sounds to compare (E-10).
 type There struct {
-	Folder string      // in the library
-	Kind   ThereKind   // how it was found
-	Old    model.Sound // what the library holds
-	New    model.Sound // what the inbox folder holds; no tracks: not known, no table
+	Folder  string      // in the library
+	Release string      // the release the import would be, the owner may replace it as that
+	Kind    ThereKind   // how it was found
+	Old     model.Sound // what the library holds
+	New     model.Sound // what the inbox folder holds; no tracks: not known, no table
 }
 
 // ThereKind says how the album of the library was found.
@@ -104,7 +106,7 @@ func thereIn(r Result, planned model.Change, cat catalogue) *There {
 		if folder == r.Existing || folder == target(r, planned) {
 			kind = ThereFolder
 		}
-		return &There{Folder: folder, Kind: kind, Old: old, New: withExpected(r.Sound, release.Tracks)}
+		return &There{Folder: folder, Release: release.ReleaseID, Kind: kind, Old: old, New: withExpected(r.Sound, release.Tracks)}
 	}
 	return nil
 }
@@ -120,12 +122,13 @@ func withExpected(sound model.Sound, expected int) model.Sound {
 // preview, else the best of the search; empty when there is none.
 func chosen(r Result, planned model.Change) model.Candidate {
 	if planned.ID != 0 && !r.Stale && len(planned.Steps) > 0 {
+		wanted := change.Wanted(planned)
 		for _, c := range r.Candidates {
-			if slices.Contains(planned.Steps[0].After[model.TagReleaseID], c.ReleaseID) {
+			if slices.Contains(wanted[model.TagReleaseID], c.ReleaseID) {
 				return c
 			}
 		}
-		if ids := planned.Steps[0].After[model.TagReleaseID]; len(ids) > 0 {
+		if ids := wanted[model.TagReleaseID]; len(ids) > 0 {
 			return model.Candidate{ReleaseID: ids[0]}
 		}
 	}

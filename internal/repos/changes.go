@@ -18,15 +18,15 @@ type Changes struct{ db *sql.DB }
 // NewChanges returns the store on d.
 func NewChanges(d *sql.DB) *Changes { return &Changes{db: d} }
 
-const changeCols = "id, kind, title, folder, state, note, coalesce(undoes, 0), created, origin"
+const changeCols = "id, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces"
 
 // Add stores a planned change and returns its number.
 func (r *Changes) Add(change model.Change) (int64, error) {
 	var id int64
 	err := db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
-		res, err := tx.Exec("INSERT INTO changes (kind, title, folder, state, undoes, created, origin) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin)
+		res, err := tx.Exec("INSERT INTO changes (kind, title, folder, state, undoes, created, origin, replaces) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces)
 		if err != nil {
 			return err
 		}
@@ -113,11 +113,12 @@ func (r *Changes) Unfinished() ([]int64, error) {
 	return out, rows.Err()
 }
 
-// FolderBusy returns a change of the folder that has not come to an end, or
-// 0. A stuck one counts: its retry must not meet files of a later change.
+// FolderBusy returns a change of the folder, as the folder it touches or
+// the one it replaces, that has not come to an end, or 0. A stuck one
+// counts: its retry must not meet files of a later change.
 func (r *Changes) FolderBusy(folder string) (id int64, state model.ChangeState, err error) {
-	err = r.db.QueryRow("SELECT id, state FROM changes WHERE folder = ? AND state IN (?, ?, ?) ORDER BY id LIMIT 1",
-		folder, model.StateRunning, model.StateReverting, model.StateStuck).Scan(&id, &state)
+	err = r.db.QueryRow("SELECT id, state FROM changes WHERE (folder = ? OR replaces = ?) AND state IN (?, ?, ?) ORDER BY id LIMIT 1",
+		folder, folder, model.StateRunning, model.StateReverting, model.StateStuck).Scan(&id, &state)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, "", nil
 	}
@@ -125,11 +126,13 @@ func (r *Changes) FolderBusy(folder string) (id int64, state model.ChangeState, 
 }
 
 // Later returns a change that wrote the same folder after this one and still
-// stands, or 0.
+// stands, or 0. A change that replaces a folder writes it, and one that
+// replaced the folder this one wrote or replaced counts too.
 func (r *Changes) Later(change model.Change) (int64, error) {
 	var id int64
-	err := r.db.QueryRow("SELECT id FROM changes WHERE folder = ? AND id > ? AND kind <> ? AND state = ? ORDER BY id LIMIT 1",
-		change.Folder, change.ID, model.ChangeUndo, model.StateApplied).Scan(&id)
+	err := r.db.QueryRow(`SELECT id FROM changes WHERE id > ? AND kind <> ? AND state = ?
+		AND (folder IN (?, ?) OR (replaces <> '' AND replaces IN (?, ?))) ORDER BY id LIMIT 1`,
+		change.ID, model.ChangeUndo, model.StateApplied, change.Folder, change.Replaces, change.Folder, change.Replaces).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}
@@ -149,17 +152,31 @@ func (r *Changes) MarkDone(id int64, seq int, sum string) error {
 }
 
 // Finish marks a change applied and brings the catalogue up to date, in one
-// transaction. Without an entry the folder is gone.
-func (r *Changes) Finish(change model.Change, entry *model.Entry) error {
+// transaction. Without an entry the folder is gone. A change that replaces
+// another folder than the one it writes (change.Replaces) also takes
+// replaced, the entry of that folder now, in the same way.
+func (r *Changes) Finish(change model.Change, entry, replaced *model.Entry) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		if err := end(tx, change); err != nil {
 			return err
 		}
-		if entry == nil {
-			return dropAlbum(tx, change.Folder)
+		if err := keep(tx, change.Folder, entry); err != nil {
+			return err
 		}
-		return putAlbum(tx, *entry)
+		if change.Replaces == "" || change.Replaces == change.Folder {
+			return nil
+		}
+		return keep(tx, change.Replaces, replaced)
 	})
+}
+
+// keep puts the entry of a folder into the catalogue, or drops the folder
+// if it has none.
+func keep(tx *sql.Tx, folder string, entry *model.Entry) error {
+	if entry == nil {
+		return dropAlbum(tx, folder)
+	}
+	return putAlbum(tx, *entry)
 }
 
 // End marks a change applied that left the library alone: no entry of the
@@ -211,7 +228,7 @@ type scanner interface{ Scan(dest ...any) error }
 func scanChange(row scanner) (model.Change, error) {
 	var change model.Change
 	var created int64
-	err := row.Scan(&change.ID, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin)
+	err := row.Scan(&change.ID, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces)
 	change.Created = time.Unix(created, 0)
 	return change, err
 }

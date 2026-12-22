@@ -285,3 +285,45 @@ func TestOpenOldExisting(t *testing.T) {
 		t.Errorf("no index on albums(release_id): %v", err)
 	}
 }
+
+// A database at 0015 keeps its changes; none of them replaces a folder.
+func TestOpenOldReplaces(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	before := slices.Index(names, "migrations/0016_replaces.sql")
+	for _, name := range names[:before] {
+		script, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(string(script)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+	for _, s := range []string{fmt.Sprintf("PRAGMA user_version = %d", before),
+		"INSERT INTO changes (kind, title, folder, state, created) VALUES ('import', 'A', 'A/One', 'applied', 1)"} {
+		if _, err := old.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	var replaces string
+	if err := d.QueryRow("SELECT replaces FROM changes WHERE title = 'A'").Scan(&replaces); err != nil || replaces != "" {
+		t.Errorf("replaces %q %v, want none", replaces, err)
+	}
+}

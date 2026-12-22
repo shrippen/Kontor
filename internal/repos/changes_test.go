@@ -74,6 +74,58 @@ func TestStepImages(t *testing.T) {
 	}
 }
 
+// The folder a change replaces comes back, and it counts as the folder
+// of the change: busy while the change is unfinished, and a later change
+// of it blocks the undo; one of an unrelated folder does not.
+func TestChangeReplaces(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	changes := repos.NewChanges(d)
+	add := func(folder, replaces string, state model.ChangeState) model.Change {
+		t.Helper()
+		change := model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, Title: folder, Folder: folder, Replaces: replaces, State: state}
+		var err error
+		if change.ID, err = changes.Add(change); err != nil {
+			t.Fatal(err)
+		}
+		return change
+	}
+
+	first := add("B/New", "A/Old", model.StateRunning)
+	if got, err := changes.Get(first.ID); err != nil || got.Replaces != "A/Old" {
+		t.Errorf("replaces %q %v", got.Replaces, err)
+	}
+	for folder, want := range map[string]int64{"B/New": first.ID, "A/Old": first.ID, "C/Other": 0} {
+		if id, _, err := changes.FolderBusy(folder); err != nil || id != want {
+			t.Errorf("%s busy %d %v, want %d", folder, id, err, want)
+		}
+	}
+
+	if err := changes.SetState(first.ID, model.StateApplied, ""); err != nil {
+		t.Fatal(err)
+	}
+	for folder, want := range map[string]bool{"A/Old": true, "B/New": true, "C/Other": false} {
+		second := add(folder, "", model.StateApplied)
+		later, err := changes.Later(first)
+		if err != nil || (later == second.ID) != want {
+			t.Errorf("later change of %s: %d %v, want it %v", folder, later, err, want)
+		}
+		if err := changes.SetState(second.ID, model.StateUndone, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A later replacement of the folder this one wrote blocks too.
+	third := add("D/Newer", "B/New", model.StateApplied)
+	if later, err := changes.Later(first); err != nil || later != third.ID {
+		t.Errorf("later replacement: %d %v, want %d", later, err, third.ID)
+	}
+}
+
 // TriedStates gives for each folder what Tried gives: the newest import
 // that began, none for a planned one or one a later shelve took away.
 func TestTriedStates(t *testing.T) {

@@ -63,9 +63,9 @@ func (s *Service) askBest(folder string) error {
 		return ErrNoPlan
 	}
 	if isBootleg(folder) || len(f.Candidates) == 0 {
-		return s.AskPreview(folder, "")
+		return s.AskPreview(folder, "", PreviewAdd, "")
 	}
-	return s.AskPreview(folder, f.Candidates[0].ReleaseID)
+	return s.AskPreview(folder, f.Candidates[0].ReleaseID, PreviewAdd, "")
 }
 
 // AskStores queues the import of each folder's preview the owner saw, as

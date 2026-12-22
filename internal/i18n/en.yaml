@@ -118,6 +118,9 @@ inbox.stale: The folder has changed since the preview; a new preview is needed.
 inbox.for: "Preview for: %s"
 inbox.computing: Preview is being worked out
 inbox.there: "Already in the library: %s"
+inbox.replace: "Replace (preview)"
+inbox.replaces: "%s goes to the trash and the new album takes its place; undo brings it back."
+inbox.trashed: "to the trash:"
 inbox.there.twice: Storing adds the album a second time.
 inbox.cmp.what: Comparison
 inbox.cmp.old: Library

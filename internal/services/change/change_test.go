@@ -73,6 +73,16 @@ func (w world) plannedWith(t *testing.T, ext, from, to string, withSide bool) mo
 // source track has two pictures embedded.
 func (w world) plannedTidy(t *testing.T, ext, from, to string, withSide bool, images model.ImageAction) model.Change {
 	t.Helper()
+	planned, err := w.good().Preview(w.imported(t, ext, from, to, withSide, images), model.OriginOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return planned
+}
+
+// imported is the plan of plannedTidy, not stored.
+func (w world) imported(t *testing.T, ext, from, to string, withSide bool, images model.ImageAction) model.Change {
+	t.Helper()
 	testkit.Album(t, w.folders, from, ext, tracks)
 	if images == model.ImagesDrop {
 		for i := 1; i <= tracks; i++ {
@@ -103,10 +113,6 @@ func (w world) plannedTidy(t *testing.T, ext, from, to string, withSide bool, im
 		sides = append(sides, plan.Side{From: place, Sum: sum, Path: to + "/cover.jpg"})
 	}
 	planned, err := plan.Import(from, wishes, sides, nil, images)
-	if err != nil {
-		t.Fatal(err)
-	}
-	planned, err = w.good().Preview(planned, model.OriginOwner)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -42,16 +42,20 @@ const (
 
 // Change is a plan for one album and, once applied, its log entry.
 type Change struct {
-	ID      int64
-	Kind    ChangeKind
-	Origin  ChangeOrigin
-	Title   string
-	Folder  string // the library folder it touches; of a shelve, the inbox folder
-	State   ChangeState
-	Note    string // why it failed
-	Undoes  int64  // the change this one takes back, or 0
-	Created time.Time
-	Steps   []Step
+	ID     int64
+	Kind   ChangeKind
+	Origin ChangeOrigin
+	Title  string
+	Folder string // the library folder it touches; of a shelve, the inbox folder
+	// Replaces is the library folder an import puts in the trash as a whole
+	// before it copies the new files (E-10), else "". It may be Folder. The
+	// undo of such a change has it too.
+	Replaces string
+	State    ChangeState
+	Note     string // why it failed
+	Undoes   int64  // the change this one takes back, or 0
+	Created  time.Time
+	Steps    []Step
 }
 
 // StepKind is one of the ways a file may be altered.

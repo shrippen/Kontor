@@ -268,6 +268,15 @@ func TestStatus(t *testing.T) {
 	}
 	step = move
 	expect("both ends", apply.Foreign)
+
+	// Another file in the place the move took its file from: a new file
+	// where a replaced one lay. The move is done, if the log says so.
+	if err := os.WriteFile(to, []byte("new file"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expect("another file at the source, not logged", apply.Foreign)
+	step.ToSum = step.FromSum
+	expect("another file at the source", apply.After)
 }
 
 // credits is an ID3v2.4 tag with one list of roles and people.
