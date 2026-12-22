@@ -260,7 +260,16 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 // seen is what a search tells of the folder itself.
 type seen struct {
 	sound  model.Sound   // its sound (E-10)
-	albums []model.Group // the albums its files belong to, when several (E-12)
+	albums []model.Group // the albums its files belong to (E-12)
+}
+
+// albumsOf tells which albums the files of an inbox folder belong to.
+func (s *Service) albumsOf(folder string) ([]model.Group, error) {
+	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	if err != nil {
+		return nil, err
+	}
+	return match.Albums(found.Tracks), nil
 }
 
 // look is Search that also tells what the folder holds.
@@ -273,9 +282,7 @@ func (s *Service) look(ctx context.Context, folder string) ([]model.Candidate, s
 		return nil, seen{}, &folderError{fmt.Errorf("%w: %s", errEmpty, folder)}
 	}
 	info := seen{sound: model.SoundOf(found.Tracks, 0)}
-	if groups := match.Albums(found.Tracks); len(groups) > 1 {
-		info.albums = groups
-	}
+	info.albums = match.Albums(found.Tracks)
 
 	tags := found.Tracks[0].Tags
 	artist := wrkit.Get(tags, model.TagAlbumArtist)

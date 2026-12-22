@@ -57,7 +57,7 @@ func (r *Matches) All() (map[string]model.Found, error) {
 				return nil, err
 			}
 		}
-		if albums != "" {
+		if albums != "" { // old rows: not known
 			if err := json.Unmarshal([]byte(albums), &f.Albums); err != nil {
 				return nil, err
 			}

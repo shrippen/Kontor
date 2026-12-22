@@ -125,7 +125,7 @@ type Found struct {
 	Problem    string  // e.g. "no audio files"; "" when searched
 	Sound      Sound   // what the folder holds, as searched
 	Existing   string  // the library folder its import ran into (E-10), or ""
-	Albums     []Group // the albums its files belong to when more than one (E-12); none: one or not known
+	Albums     []Group // the albums its files belong to (E-12); nil: not known (searched before they were kept)
 }
 
 // Group is the part of a folder that belongs to one album (E-12).

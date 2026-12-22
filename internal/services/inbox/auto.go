@@ -3,7 +3,6 @@ package inbox
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -61,18 +60,6 @@ func (s *Service) importOnce(ctx context.Context, f model.Found, release string)
 	return s.importLocked(ctx, f, release)
 }
 
-// errMixed means the files of the folder belong to several albums (E-12).
-var errMixed = errors.New("several albums")
-
-// mixedReason names the albums, e.g. "several albums: A (2 tracks), B (3 tracks)".
-func mixedReason(albums []model.Group) string {
-	names := make([]string, len(albums))
-	for i, a := range albums {
-		names[i] = fmt.Sprintf("%s (%d tracks)", a.Name, a.Tracks)
-	}
-	return errMixed.Error() + ": " + strings.Join(names, ", ")
-}
-
 // errThere means the library holds an album of the release already.
 var errThere = errors.New("this release is in the library already")
 
@@ -87,10 +74,18 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 	}
 
 	// Files of several albums are no album: the folder waits for the
-	// owner, who may still store it by choice (E-12).
-	if len(f.Albums) > 0 {
-		f.Problem = mixedReason(f.Albums)
-		return s.matches.Set(f)
+	// owner, who may still store it by choice (E-12). A search made
+	// before the albums were kept has none: they come from the files.
+	if f.Albums == nil {
+		if f.Albums, err = s.albumsOf(f.Folder); err != nil {
+			return s.outcome(ctx, f, "import", err, retryLater)
+		}
+		if err := s.matches.Set(f); err != nil {
+			return err
+		}
+	}
+	if mixed(f) {
+		return nil
 	}
 
 	// An album of this release is in the library already: the folder
@@ -119,7 +114,7 @@ func ready(found, current map[string]model.Found, now time.Time, sure int) []mod
 	for _, folder := range slices.Sorted(maps.Keys(found)) {
 		f := found[folder]
 		switch {
-		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", !isSure(f, sure):
+		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", mixed(f), !isSure(f, sure):
 		case !settled(f, current, now):
 		default:
 			out = append(out, f)
@@ -127,6 +122,9 @@ func ready(found, current map[string]model.Found, now time.Time, sure int) []mod
 	}
 	return out
 }
+
+// mixed says whether the files of a folder belong to several albums (E-12).
+func mixed(f model.Found) bool { return len(f.Albums) > 1 }
 
 // settled says whether a folder still holds what its search saw and has
 // been quiet (E-06).

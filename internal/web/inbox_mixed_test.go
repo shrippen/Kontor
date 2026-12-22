@@ -23,8 +23,10 @@ func TestInboxMixed(t *testing.T) {
 
 	matches := repos.NewMatches(d)
 	for _, f := range []model.Found{
-		{Folder: "auto/Mixed", Problem: "several albums: Fog (2 tracks), Sea (3 tracks)", Albums: []model.Group{{Name: "Fog", Tracks: 2}, {Name: "Sea", Tracks: 3}}},
-		{Folder: "auto/Single"},
+		{Folder: "auto/Mixed", Candidates: []model.Candidate{{ReleaseID: "rel-1", Title: "Best Fit", Artist: "Bo", Tracks: 5, Match: 99}},
+			Albums: []model.Group{{Name: "Fog", Tracks: 2}, {Name: "Sea", Tracks: 3}}},
+		{Folder: "auto/Single", Albums: []model.Group{{Name: "One", Tracks: 4}}},
+		{Folder: "auto/Old"},
 	} {
 		if err := matches.Set(f); err != nil {
 			t.Fatal(err)
@@ -42,7 +44,10 @@ func TestInboxMixed(t *testing.T) {
 			t.Errorf("%s: %q missing:\n%s", lang, want, body)
 		}
 		if n := strings.Count(body, `callout callout-warn`); n != 1 {
-			t.Errorf("%s: %d warnings, want 1 (auto/Single has one album)", lang, n)
+			t.Errorf("%s: %d warnings, want 1 (auto/Single has one album, auto/Old none known)", lang, n)
+		}
+		if !strings.Contains(body, "Best Fit – Bo") || strings.Contains(body, "several albums") {
+			t.Errorf("%s: the best release is missing or the problem is shown:\n%s", lang, body)
 		}
 	}
 }
