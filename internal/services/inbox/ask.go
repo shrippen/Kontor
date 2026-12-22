@@ -42,6 +42,7 @@ type ask struct {
 	change          int64
 	lane            string      // of askMove
 	mode            PreviewMode // of askPreview
+	seen            string      // of askSplit: Splitting.Seen
 	old             string      // of PreviewReplace and PreviewJoin: the album the owner saw
 }
 
@@ -177,7 +178,7 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 	case askStore:
 		return s.storeLocked(ctx, f, a.change)
 	case askSplit:
-		return s.splitLocked(ctx, f)
+		return s.splitLocked(ctx, f, a.seen)
 	}
 	return s.shelveLocked(ctx, f, a)
 }

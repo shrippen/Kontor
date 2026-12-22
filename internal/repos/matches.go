@@ -51,7 +51,7 @@ func (r *Matches) SetFiles(folder string, albums []model.Group) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec(`UPDATE matches SET albums = ? WHERE folder = ? AND CAST(albums AS TEXT) NOT LIKE '%"Files"%'`, string(data), folder)
+	_, err = r.db.Exec(`UPDATE matches SET albums = ? WHERE folder = ? AND CAST(albums AS TEXT) NOT LIKE '%"Files":%'`, string(data), folder)
 	return err
 }
 

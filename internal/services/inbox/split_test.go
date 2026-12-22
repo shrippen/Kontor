@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -109,7 +110,17 @@ func (w mixWorld) search(t *testing.T) map[string]model.Found {
 
 func (w mixWorld) run(t *testing.T) {
 	t.Helper()
-	if err := w.takeAsked(context.Background(), ask{kind: askSplit, folder: mix}); err != nil {
+	found, err := w.matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.runSeen(t, w.seen(found[mix]))
+}
+
+// runSeen does the split the owner saw as seen.
+func (w mixWorld) runSeen(t *testing.T, seen string) {
+	t.Helper()
+	if err := w.takeAsked(context.Background(), ask{kind: askSplit, folder: mix, seen: seen}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -162,7 +173,7 @@ func TestSplit(t *testing.T) {
 	if !slices.Equal(shown.Parts, want) || !slices.Equal(shown.Stays, []string{"cover.jpg"}) {
 		t.Errorf("shown %+v", shown)
 	}
-	if err := w.AskSplit(mix); err != nil {
+	if err := w.AskSplit(mix, shown.Seen); err != nil {
 		t.Fatal(err)
 	}
 	w.run(t)
@@ -209,8 +220,8 @@ func TestSplitRefusesAtRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.split(found[mix]); !errors.Is(err, errMoved) {
-		t.Errorf("split: %v, want errMoved", err)
+	if _, err := w.split(found[mix]); !errors.Is(err, ErrMoved) {
+		t.Errorf("split: %v, want ErrMoved", err)
 	}
 
 	w = newMix(t)
@@ -225,6 +236,65 @@ func TestSplitRefusesAtRun(t *testing.T) {
 	}
 }
 
+// An album that came, and was searched, after the page was shown is not
+// split off unseen: neither when the owner says yes nor when the job runs.
+func TestSplitOnlyWhatWasShown(t *testing.T) {
+	w := newMix(t)
+	shown, err := w.ShowSplit(mix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.audio(t, "09.flac", model.Tags{"ALBUM": {"Sky"}, "ALBUMARTIST": {"Ann"}, "ARTIST": {"Ann"}, "TITLE": {"Late"}})
+	w.search(t)
+	before := w.inbox(t)
+
+	if err := w.AskSplit(mix, shown.Seen); !errors.Is(err, ErrMoved) {
+		t.Errorf("ask: %v, want ErrMoved", err)
+	}
+	w.runSeen(t, shown.Seen)
+	if got := w.inbox(t); !maps.Equal(got, before) {
+		t.Errorf("split all the same: %v", got)
+	}
+}
+
+// While an import of what stayed in the old folder stands, the undo of the
+// split is refused: the albums would come back to a folder that counts as
+// imported.
+func TestSplitUndoAfterRestImported(t *testing.T) {
+	w := newMix(t)
+	w.run(t)
+	list, err := w.changes.List(1)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("changes %v %v", list, err)
+	}
+	importing(t, w.changes, mix, model.StateApplied)
+	before := w.inbox(t)
+
+	if _, err := w.Service.changes.Undo(list[0].ID); !errors.Is(err, change.ErrChanged) {
+		t.Errorf("undo: %v, want ErrChanged", err)
+	}
+	if got := w.inbox(t); !maps.Equal(got, before) {
+		t.Errorf("moved: %v", got)
+	}
+}
+
+// A file name that is not UTF-8 is stored altered; the folder still counts
+// as unchanged. No such file is made: some file systems refuse it.
+func TestSplitNameNotUTF8(t *testing.T) {
+	w := newMix(t)
+	now := []model.Group{{Name: "Fog", Tracks: 1, Files: model.JoinNames([]string{"01.flac", "H\xfc\xfclle.jpg"}), Stays: "\xe4.txt"}}
+	if err := w.matches.Set(model.Found{Folder: mix, Albums: now}); err != nil {
+		t.Fatal(err)
+	}
+	found, err := w.matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored := found[mix].Albums; slices.Equal(stored, now) || !slices.Equal(asStored(stored), asStored(now)) {
+		t.Errorf("stored %+v, now %+v", stored, now)
+	}
+}
+
 // Nothing is shown or queued for a folder of one album, with a preview
 // waiting, with an import that stands, onto a listed folder or while the
 // read-only switch is on.
@@ -234,7 +304,7 @@ func TestSplitRefused(t *testing.T) {
 		if _, err := s.ShowSplit(mix); !errors.Is(err, want) {
 			t.Errorf("show: %v, want %v", err, want)
 		}
-		if err := s.AskSplit(mix); !errors.Is(err, want) {
+		if err := s.AskSplit(mix, ""); !errors.Is(err, want) {
 			t.Errorf("ask: %v, want %v", err, want)
 		}
 		if s.queue.Busy(askSplit, mix) {
@@ -294,6 +364,20 @@ func TestSplitTargets(t *testing.T) {
 	for i, place := range got {
 		if place.Rel != want[i] {
 			t.Errorf("%d: %q, want %q", i, place.Rel, want[i])
+		}
+	}
+}
+
+// Of a name too long the old folder's part is cut, not the album's.
+func TestSplitTargetsLong(t *testing.T) {
+	s := &Service{rules: Rules{Paths: splitRules(t)}}
+	for _, size := range []int{190, 200, 210} {
+		got := s.targets("preview/"+strings.Repeat("m", size), []model.Group{{Name: "Fog"}, {Name: "fog"}, {Name: strings.Repeat("s", 300)}})
+		for i, end := range []string{"m - Fog", "m - fog (2)", "m - sss"} {
+			name := path.Base(got[i].Rel)
+			if len(name) > 200 || !strings.Contains(name, end) {
+				t.Errorf("%d: %d bytes, %q", size, len(name), name)
+			}
 		}
 	}
 }
