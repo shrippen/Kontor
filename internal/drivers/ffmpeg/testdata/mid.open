@@ -1,0 +1,4 @@
+[info] Input #0, mp3, from 'file:garbage.mp3':
+[info]   Duration: 00:00:02.00, start: 0.025057, bitrate: 132 kb/s
+[info]   Stream #0:0: Audio: mp3 (mp3float), 44100 Hz, mono, fltp, 128 kb/s, start 0.025057
+[fatal] At least one output file must be specified

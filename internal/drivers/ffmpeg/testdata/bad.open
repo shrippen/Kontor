@@ -1,0 +1,7 @@
+[in#0 @ 0x55e444b31f40] [warning] Format flac detected only with low score of 1, misdetection possible!
+[in#0/flac @ 0x55e444b31f40] [warning] Could not find codec parameters for stream 0 (Audio: flac, 0 channels): unspecified sample format
+Consider increasing the value for the 'analyzeduration' (0) and 'probesize' (5000000) options
+[info] Input #0, flac, from 'file:bad.flac':
+[info]   Duration: N/A, bitrate: N/A
+[info]   Stream #0:0: Audio: flac, 0 channels
+[fatal] At least one output file must be specified

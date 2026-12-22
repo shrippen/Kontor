@@ -1,0 +1,36 @@
+frame:0    pts:0       pts_time:0
+lavfi.r128.M=-120.691
+lavfi.r128.S=-120.691
+lavfi.r128.I=-70.000
+lavfi.r128.LRA=0.000
+lavfi.r128.LRA.low=0.000
+lavfi.r128.LRA.high=0.000
+lavfi.r128.true_peaks_ch0=0.125
+lavfi.r128.true_peak=0.125
+frame:1    pts:4410    pts_time:0.1
+lavfi.r128.M=-120.691
+lavfi.r128.S=-120.691
+lavfi.r128.I=-70.000
+lavfi.r128.LRA=0.000
+lavfi.r128.LRA.low=0.000
+lavfi.r128.LRA.high=0.000
+lavfi.r128.true_peaks_ch0=0.125
+lavfi.r128.true_peak=0.125
+frame:2    pts:8820    pts_time:0.2
+lavfi.r128.M=-120.691
+lavfi.r128.S=-120.691
+lavfi.r128.I=-70.000
+lavfi.r128.LRA=0.000
+lavfi.r128.LRA.low=0.000
+lavfi.r128.LRA.high=0.000
+lavfi.r128.true_peaks_ch0=0.125
+lavfi.r128.true_peak=0.125
+frame:3    pts:13230   pts_time:0.3
+lavfi.r128.M=-21.755
+lavfi.r128.S=-120.691
+lavfi.r128.I=-21.760
+lavfi.r128.LRA=0.000
+lavfi.r128.LRA.low=0.000
+lavfi.r128.LRA.high=0.000
+lavfi.r128.true_peaks_ch0=0.125
+lavfi.r128.true_peak=0.125

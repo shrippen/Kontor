@@ -1,0 +1,6 @@
+[info] Input #0, flac, from 'file:hollow8000.flac':
+[info]   Metadata:
+[info]     encoder         : Lavf63.16.100
+[info]   Duration: 00:00:10.00, bitrate: 1144 kb/s
+[info]   Stream #0:0: Audio: flac, 48000 Hz, stereo, s32 (24 bit)
+[fatal] At least one output file must be specified
