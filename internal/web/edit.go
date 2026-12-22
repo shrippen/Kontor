@@ -83,7 +83,11 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
 	folder := r.PathValue("folder")
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	s.toEdit(w, r, folder, s.library.AskWrite(folder, id))
+	err := s.library.AskWrite(folder, id)
+	if errors.Is(err, library.ErrNoEdit) {
+		err = nil // written by a first click, or outdated: the page shows where it stands
+	}
+	s.toEdit(w, r, folder, err)
 }
 
 func (s *server) toEdit(w http.ResponseWriter, r *http.Request, folder string, err error) {
@@ -96,7 +100,7 @@ func (s *server) toEdit(w http.ResponseWriter, r *http.Request, folder string, e
 
 // wantedFrom reads the fields of the form.
 func wantedFrom(form url.Values) library.Wanted {
-	want := library.Wanted{Stamp: form.Get(stampField), Album: map[string]string{}, Clear: form[clearField], Tracks: map[int]map[string]string{}}
+	want := library.Wanted{Stamp: form.Get(stampField), Album: map[string]string{}, Clear: form[clearField], New: library.Field{Name: form.Get(newName), Value: form.Get(newValue)}, Tracks: map[int]map[string]string{}}
 	for field := range form {
 		if name, ok := strings.CutPrefix(field, albumField); ok {
 			// A field that says the tracks differ is sent empty: no wish.
@@ -118,9 +122,6 @@ func wantedFrom(form url.Values) library.Wanted {
 			want.Tracks[i] = map[string]string{}
 		}
 		want.Tracks[i][name] = form.Get(field)
-	}
-	if name := strings.TrimSpace(form.Get(newName)); name != "" {
-		want.Album[name] = form.Get(newValue)
 	}
 	return want
 }

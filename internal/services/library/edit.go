@@ -18,7 +18,6 @@ import (
 	"kontor/internal/plan"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
-	"kontor/internal/wrkit"
 )
 
 // Editing tags (T-01): the form shows what the catalogue holds, and nothing
@@ -27,8 +26,8 @@ import (
 //	Form ─► AskEdit ─► jobs: read the files, plan, preview ─► AskWrite ─► jobs: apply
 
 const (
-	runEdit  jobs.Kind = "library.edit"
-	runWrite jobs.Kind = "library.write"
+	// runEdit is the preview and the writing: one forgets why the other failed.
+	runEdit jobs.Kind = "library.edit"
 )
 
 var (
@@ -50,11 +49,17 @@ const between = "; "
 // maxTagName is the longest name a new tag may get.
 const maxTagName = 64
 
+// maxFields is the most fields of single tracks a form has; Go reads at
+// most 10,000 of a form. An album above it shows only trackTags.
+const maxFields = 8000
+
 // albumTags are the fields of an album a form always has, in this order;
 // trackTags those of a track.
 var (
 	albumTags = []string{model.TagAlbum, model.TagAlbumArtist, model.TagDate, model.TagOriginalDate, model.TagGenre, model.TagLabel, model.TagReleaseType}
 	trackTags = []string{model.TagDisc, model.TagTrack, model.TagTitle, model.TagArtist}
+	// oneValue are the tags whose text is one value, semicolons and all.
+	oneValue = []string{model.TagAlbum, model.TagTitle, model.TagDate, model.TagOriginalDate, model.TagDisc, model.TagTrack}
 )
 
 // edits is what editing needs; without a queue it is off.
@@ -88,6 +93,7 @@ type Form struct {
 	Fields []Field // albumTags
 	More   []Field // what else all tracks share
 	Tracks []TrackForm
+	Cut    bool // too many tracks to show all their tags
 }
 
 // Edit is where the edit of an album stands.
@@ -100,11 +106,13 @@ type Edit struct {
 	Originals int // the files it puts in the trash
 }
 
-// Wanted is what a form asks for: the text of each field sent.
+// Wanted is what a form asks for: the text of each field sent, by the names
+// the form gave them.
 type Wanted struct {
 	Stamp  string
 	Album  map[string]string
 	Clear  []string // Mixed fields of the album to empty
+	New    Field    // a tag to set on every track; Name "" for none
 	Tracks map[int]map[string]string
 }
 
@@ -146,6 +154,9 @@ func formOf(entry model.Entry) Form {
 		form.More = append(form.More, field)
 	}
 
+	if form.Cut = len(entry.Tracks)*(len(trackTags)+len(differ)) > maxFields; form.Cut {
+		differ = nil
+	}
 	for i, track := range entry.Tracks {
 		row := TrackForm{File: track.Name}
 		if track.Problem == "" {
@@ -179,14 +190,13 @@ func fieldOf(entry model.Entry, rows []map[string]string, name string) Field {
 	return field
 }
 
-// shown is the tags of a track as a form has them. A browser takes line
-// breaks out of a field: they must not look like an edit.
+// shown is the tags of a track as a form has them, each under its name in
+// the file. A browser takes line breaks out of a field: they must not look
+// like an edit.
 func shown(tags model.Tags) map[string]string {
 	out := make(map[string]string, len(tags))
-	for name := range tags {
-		norm := wrkit.NormKey(name)
-		text := strings.Join(wrkit.Values(tags, norm), between)
-		out[norm] = strings.NewReplacer("\r", "", "\n", "").Replace(text)
+	for name, values := range tags {
+		out[name] = strings.NewReplacer("\r", "", "\n", "").Replace(strings.Join(values, between))
 	}
 	return out
 }
@@ -208,24 +218,9 @@ func stampOf(entry model.Entry) string {
 // whose text is another than the one shown.
 func (want Wanted) tagsFor(entry model.Entry) (map[string]model.Tags, error) {
 	form := formOf(entry)
-	common := model.Tags{}
-	was := map[string]Field{}
-	for _, field := range slices.Concat(form.Fields, form.More) {
-		was[field.Name] = field
-	}
-	for name, text := range want.Album {
-		name = wrkit.NormKey(strings.TrimSpace(name))
-		if err := checkName(name); err != nil {
-			return nil, err
-		}
-		if text != was[name].Value {
-			common[name] = split(text)
-		}
-	}
-	for _, name := range want.Clear {
-		if was[name].Mixed && want.Album[name] == "" {
-			common[name] = nil
-		}
+	common, err := want.common(form)
+	if err != nil {
+		return nil, err
 	}
 
 	out := map[string]model.Tags{}
@@ -236,7 +231,7 @@ func (want Wanted) tagsFor(entry model.Entry) (map[string]model.Tags, error) {
 		tags := maps.Clone(common)
 		for _, field := range slices.Concat(form.Tracks[i].Fields, form.Tracks[i].More) {
 			if text, sent := want.Tracks[i][field.Name]; sent && text != field.Value {
-				tags[field.Name] = split(text)
+				tags[field.Name] = valuesOf(field.Name, text)
 			}
 		}
 		if len(tags) > 0 {
@@ -249,6 +244,30 @@ func (want Wanted) tagsFor(entry model.Entry) (map[string]model.Tags, error) {
 	return out, nil
 }
 
+// common is what a form asks of every track.
+func (want Wanted) common(form Form) (model.Tags, error) {
+	out := model.Tags{}
+	for _, field := range slices.Concat(form.Fields, form.More) {
+		text, sent := want.Album[field.Name]
+		if sent && text != field.Value {
+			out[field.Name] = valuesOf(field.Name, text)
+		}
+		if field.Mixed && text == "" && slices.Contains(want.Clear, field.Name) {
+			out[field.Name] = nil
+		}
+	}
+	if want.New.Name == "" {
+		return out, nil
+	}
+
+	name := strings.ToUpper(strings.TrimSpace(want.New.Name))
+	if err := checkName(name); err != nil {
+		return nil, err
+	}
+	out[name] = valuesOf(name, want.New.Value)
+	return out, nil
+}
+
 // checkName refuses what some format could not hold as the name of a tag.
 func checkName(name string) error {
 	ok := name != "" && len(name) <= maxTagName && !strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r > '}' || r == '=' })
@@ -258,8 +277,11 @@ func checkName(name string) error {
 	return nil
 }
 
-// split turns the text of a field into values; none when it is empty.
-func split(text string) []string {
+// valuesOf turns the text of a field into values; none when it is empty.
+func valuesOf(name, text string) []string {
+	if text = strings.TrimSpace(text); text != "" && slices.Contains(oneValue, name) {
+		return []string{text}
+	}
 	var out []string
 	for value := range strings.SplitSeq(text, strings.TrimSpace(between)) {
 		if value = strings.TrimSpace(value); value != "" {
@@ -275,13 +297,11 @@ func (s *Service) Editing(folder string) (Edit, error) {
 		return Edit{}, nil
 	}
 	queue := s.edits.queue
-	out := Edit{Can: queue.Serving(), Waiting: queue.Busy(runEdit, folder) || queue.Busy(runWrite, folder)}
+	out := Edit{Can: queue.Serving(), Waiting: queue.Busy(runEdit, folder)}
 	if out.Waiting {
 		return out, nil
 	}
-	if out.Failed = queue.Err(runWrite, folder); out.Failed == nil {
-		out.Failed = queue.Err(runEdit, folder)
-	}
+	out.Failed = queue.Err(runEdit, folder)
 
 	planned, err := s.edits.changes.PlannedEdit(folder)
 	if err != nil {
@@ -322,7 +342,11 @@ func (s *Service) AskWrite(folder string, id int64) error {
 	if id == 0 || planned.ID != id {
 		return ErrNoEdit
 	}
-	return s.edits.queue.Add(jobs.Job{Kind: runWrite, Key: folder, Run: func(context.Context) error {
+	return s.edits.queue.Add(jobs.Job{Kind: runEdit, Key: folder, Run: func(context.Context) error {
+		// A second click asks for what the first has done.
+		if done, err := s.edits.changes.Get(id); err != nil || done.State == model.StateApplied {
+			return err
+		}
 		return s.edits.changes.Apply(id)
 	}})
 }

@@ -102,10 +102,10 @@ func TestForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fmt.Sprint(form.Fields); got != "[{ALBUM Fog false} {ALBUMARTIST Ann false} {DATE 1999 false} {ORIGINALDATE  false} {GENRE  true} {LABEL  false} {RELEASETYPE  false}]" {
+	if got := fmt.Sprint(form.Fields); got != "[{ALBUM Fog false} {ALBUMARTIST Ann false} {DATE  false} {ORIGINALDATE  false} {GENRE  true} {LABEL  false} {RELEASETYPE  false}]" {
 		t.Errorf("album: %s", got)
 	}
-	if got := fmt.Sprint(form.More); got != "[{COMMENT ab false}]" {
+	if got := fmt.Sprint(form.More); got != "[{COMMENT ab false} {YEAR 1999 false}]" {
 		t.Errorf("more: %s", got)
 	}
 	if got := fmt.Sprint(form.Tracks[1]); got != "{2.flac [{DISCNUMBER  false} {TRACKNUMBER  false} {TITLE Two false} {ARTIST  false}] [{ISRC X2 false}]}" {
@@ -121,7 +121,8 @@ func TestForm(t *testing.T) {
 func TestEdit(t *testing.T) {
 	w := editing(t)
 	want := w.untouched(t)
-	want.Album["GENRE"], want.Album["DATE"], want.Album["mood"] = "Jazz; Folk ;", "2001", "calm"
+	want.Album["GENRE"], want.Album["DATE"], want.Album["YEAR"] = "Jazz; Folk ;", "2001", ""
+	want.New = library.Field{Name: "mood ", Value: "calm"}
 	want.Tracks[1]["TITLE"] = "Second"
 	before := testkit.Tree(t, w.folders[model.RootLibrary])
 
@@ -171,6 +172,23 @@ func TestEditClear(t *testing.T) {
 	}
 }
 
+// Above the most fields a form can have, the tracks show only the usual ones.
+func TestFormCut(t *testing.T) {
+	w := newWorld(t)
+	entry := model.Entry{Album: model.Album{Folder: editFolder}}
+	for i := range 2000 {
+		name := fmt.Sprintf("%04d.flac", i)
+		entry.Tracks = append(entry.Tracks, model.TrackRow{Name: name, Track: model.Track{Place: model.Place{Root: model.RootLibrary, Rel: editFolder + "/" + name}, Tags: model.Tags{"ISRC": {name}}}})
+	}
+	if err := w.albums.Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	form, err := w.library.Form(editFolder)
+	if err != nil || !form.Cut || len(form.Tracks[0].More) != 0 || len(form.Tracks[0].Fields) == 0 {
+		t.Errorf("cut %v, %+v, %v", form.Cut, form.Tracks[:1], err)
+	}
+}
+
 func TestEditRefused(t *testing.T) {
 	w := editing(t)
 	for name, c := range map[string]struct {
@@ -178,8 +196,8 @@ func TestEditRefused(t *testing.T) {
 		want  error
 	}{
 		"old form": {func(want *library.Wanted) { want.Stamp = "x" }, library.ErrStale},
-		"bad name": {func(want *library.Wanted) { want.Album["A=B"] = "x" }, library.ErrTagName},
-		"lyrics":   {func(want *library.Wanted) { want.Album["Lyrics"] = "x" }, library.ErrTagName},
+		"bad name": {func(want *library.Wanted) { want.New.Name = "A=B" }, library.ErrTagName},
+		"lyrics":   {func(want *library.Wanted) { want.New.Name = "Lyrics" }, library.ErrTagName},
 	} {
 		want := w.untouched(t)
 		c.alter(&want)

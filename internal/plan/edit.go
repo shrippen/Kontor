@@ -3,6 +3,7 @@ package plan
 import (
 	"fmt"
 	"path"
+	"slices"
 	"time"
 
 	"kontor/internal/model"
@@ -18,6 +19,8 @@ const editedStamp = trashStamp + ".000-edited"
 //
 //	library/A/1.flac ─► trash/…-edited/A/1.flac ─► library/A/1.flac (tagged)
 //
+// Only the tags named are touched, not other spellings of them as in an
+// import: "MIXER" stays when "ENGINEER" changes.
 // A track whose tags are as wished already is left alone. Wish.Path is not
 // used: no file gets another name.
 func Edit(title, folder string, wishes []Wish, now time.Time) (model.Change, error) {
@@ -29,7 +32,7 @@ func Edit(title, folder string, wishes []Wish, now time.Time) (model.Change, err
 		if here.Root != model.RootLibrary || path.Dir(here.Rel) != folder {
 			return model.Change{}, fmt.Errorf("%w: %s is not in %q", ErrPlan, here, folder)
 		}
-		before, after := diff(wish.Track.Tags, wish.Tags)
+		before, after := exact(wish.Track.Tags, wish.Tags)
 		if len(after) == 0 {
 			continue
 		}
@@ -43,4 +46,15 @@ func Edit(title, folder string, wishes []Wish, now time.Time) (model.Change, err
 		return model.Change{}, ErrSame
 	}
 	return change, nil
+}
+
+// exact is diff by the very names of the tags.
+func exact(now, want model.Tags) (before, after model.Tags) {
+	before, after = model.Tags{}, model.Tags{}
+	for name, values := range want {
+		if !slices.Equal(now[name], values) {
+			before[name], after[name] = now[name], values
+		}
+	}
+	return before, after
 }

@@ -24,10 +24,10 @@ func TestView(t *testing.T) {
 		t.Fatalf("step %+v", got)
 	}
 	want := []change.TagView{
-		{Name: "ARTIST", Was: "Old", Will: "New", Kind: change.TagChanged},
-		{Name: "COMMENT", Was: "", Will: "x; y", Kind: change.TagNew},
-		{Name: "GENRE", Was: "Rock", Will: "", Kind: change.TagRemoved},
-		{Name: "MOOD", Was: "calm; dark", Will: "calm; dark", Kind: change.TagChanged},
+		{Name: "ARTIST", Was: "Old", Will: "New", Kind: change.TagChanged, Values: 1},
+		{Name: "COMMENT", Was: "", Will: "x; y", Kind: change.TagNew, Values: 2},
+		{Name: "GENRE", Was: "Rock", Will: "", Kind: change.TagRemoved, Values: 0},
+		{Name: "MOOD", Was: "calm; dark", Will: "calm; dark", Kind: change.TagChanged, Values: 2},
 	}
 	if !slices.Equal(got[0].Tags, want) {
 		t.Errorf("tags %+v, want %+v", got[0].Tags, want)

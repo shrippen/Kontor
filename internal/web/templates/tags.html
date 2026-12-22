@@ -11,7 +11,7 @@
 {{template "steps" (list $l .Edit.View)}}
 <p class="sub">{{t $l "inbox.originals" (num $l .Edit.Originals)}} {{t $l "edit.undo"}}</p>
 <form class="btn-row" method="post" action="/tags-schreiben/{{path .Album.Folder}}"><input type="hidden" name="change" value="{{.Edit.Planned}}">
-  <button class="btn btn-primary btn-sm">{{t $l "edit.write"}}</button>
+  <button class="btn btn-accent btn-sm">{{t $l "edit.write"}}</button>
   <a class="btn btn-outline btn-sm" href="{{editURL .Album.Folder}}?neu">{{t $l "edit.again"}}</a></form>
 {{else}}
 <p class="sub">{{t $l "edit.hint"}}</p>
@@ -24,11 +24,12 @@
     <label class="field"><span>{{t $l "col.value"}}</span><input class="input" name="neu.wert" autocomplete="off"></label></div></details>
 
   <h2 class="h-label">{{t $l "edit.tracks"}}</h2>
+  {{if $f.Cut}}<p class="sub">{{t $l "edit.cut"}}</p>{{end}}
   {{range $i, $t := $f.Tracks}}<fieldset class="edit-track"><legend>{{$t.File}}</legend>
     {{if $t.Fields}}<div class="edit-row">{{range $t.Fields}}<label class="field"><span>{{tagLabel $l .Name}}</span><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off"></label>{{end}}</div>
     {{if $t.More}}<details class="fold"><summary>{{t $l "edit.more" (num $l (len $t.More))}}</summary><div class="edit-grid">{{range $t.More}}<label class="field"><span>{{.Name}}</span><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off"></label>{{end}}</div></details>{{end}}
     {{else}}<p class="sub">{{t $l "album.broken"}}</p>{{end}}</fieldset>{{end}}
-  <div class="btn-row"><button class="btn btn-primary btn-sm">{{t $l "edit.ask"}}</button></div>
+  <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "edit.ask"}}</button></div>
 </form>
 {{end}}
 </div>

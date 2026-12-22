@@ -242,7 +242,11 @@ func TestEditRefuses(t *testing.T) {
 func TestEditView(t *testing.T) {
 	w := newWorld(t)
 	listed, originals := change.Originals(change.View(w.edited(t, ".flac")))
-	if len(listed) != editTracks || originals != editTracks || len(listed[0].Tags) != 2 || listed[0].Trashes {
-		t.Errorf("%d originals, %+v", originals, listed)
+	if len(listed) != editTracks || originals != editTracks {
+		t.Fatalf("%d originals, %+v", originals, listed)
+	}
+	// Where the copy comes from is of no interest: the file stays in place.
+	if one := listed[0]; !one.Edited || one.From != "" || one.To != "library:Ann/Fog/1.flac" || len(one.Tags) != 2 {
+		t.Errorf("%+v", one)
 	}
 }
