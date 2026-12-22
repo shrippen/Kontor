@@ -4,7 +4,6 @@ package ffmpeg
 
 import (
 	"bufio"
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -59,8 +58,10 @@ const (
 // What a file's tags hold comes after "[info]" and fits none of these.
 var (
 	errorLine = regexp.MustCompile(`^(?:\[[^\]]* @ [^\]]*\] )*\[(?:error|fatal|panic)\] (.*)`)
-	// decodeLine comes once the file is open and its sound is to be decoded.
-	decodeLine = regexp.MustCompile(`^\[info\] Stream mapping:$`)
+	// pictureLine is about the cover, which ffmpeg reads too: of a decoder
+	// of pictures, or of the block that holds the picture. A broken cover
+	// is no damage of the sound.
+	pictureLine = regexp.MustCompile(`^\[(?:a?png|mjpegb?|jpeg2000|jpegls|libjxl\w*|webp\w*|vp8|gif|w?bmp|tiff|pbm|qoi|(?:lib)?\w*av1\w*) @ |(?i:\battached picture\b)`)
 	// strayLine is of the MP3 decoder: a packet that is no sound.
 	strayLine   = regexp.MustCompile(`\[dec:mp3\w* @ [^\]]*\] \[error\] ` + notTaken)
 	guessLine   = regexp.MustCompile(`^(?:\[[^\]]* @ [^\]]*\] )*\[warning\] ` + estimated)
@@ -111,8 +112,6 @@ func (c *Client) Measure(ctx context.Context, file string) (model.Loudness, erro
 
 // report is what the output of one run says.
 type report struct {
-	opening   string // the first error before anything is decoded
-	decoding  bool   // the file is open
 	damage    string
 	stray     int       // packets of an MP3 that are no sound
 	length    float64   // as the file names it, in seconds; 0: not known
@@ -142,10 +141,6 @@ func read(output io.Reader) (report, error) {
 func (r *report) take(line string) {
 	if found := errorLine.FindStringSubmatch(line); found != nil {
 		r.complain(line, found[1])
-		return
-	}
-	if decodeLine.MatchString(line) {
-		r.decoding = true
 		return
 	}
 	if found := blockLine.FindStringSubmatch(line); found != nil {
@@ -181,14 +176,11 @@ func (r *report) take(line string) {
 	}
 }
 
-// complain takes a line with an error of ffmpeg. While it opens the file it
-// reads the cover too, and a broken one is no damage of the sound: such an
-// error counts only if the run fails (result).
+// complain takes a line with an error of ffmpeg. In doubt it is damage: the
+// owner can still store the folder, a broken file taken for whole is lost.
 func (r *report) complain(line, message string) {
 	switch {
-	case !r.decoding:
-		r.opening = cmp.Or(r.opening, shorten(message))
-	case message == noHeader:
+	case pictureLine.MatchString(line), message == noHeader:
 	case strayLine.MatchString(line):
 		r.stray++
 	case r.damage == "":
@@ -204,7 +196,7 @@ func (r *report) judge() {
 	case r.damage != "":
 	case r.stray > 1:
 		r.damage = noHeader
-	case !r.guessed && r.end > 0 && r.end < r.length-shortBy:
+	case !r.guessed && r.end < r.length-shortBy:
 		r.damage = fmt.Sprintf("ends after %.1f of %.1f seconds", r.end, r.length)
 	}
 }
@@ -222,11 +214,8 @@ func (r report) result(err error) (model.Loudness, error) {
 		if status, ok := exit.Sys().(syscall.WaitStatus); ok && (status.Signal() == syscall.SIGKILL || status.Signal() == syscall.SIGTERM) {
 			return model.Loudness{}, fmt.Errorf("%w: %w", ErrStopped, err)
 		}
-		if exit.Exited() {
-			r.damage = cmp.Or(r.damage, r.opening)
-		}
 	}
-	if err != nil && (exit == nil || r.damage == "") {
+	if err != nil && (exit == nil || !exit.Exited() || r.damage == "") {
 		return model.Loudness{}, fmt.Errorf("ffmpeg: %w", err)
 	}
 	if r.damage != "" {
