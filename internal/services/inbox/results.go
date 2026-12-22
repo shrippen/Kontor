@@ -40,16 +40,23 @@ func (s *Service) Results() ([]Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	folders := make([]string, 0, len(found))
+	for folder := range found {
+		folders = append(folders, folder)
+	}
+	tried, err := s.changes.TriedStates(folders)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Result, 0, len(found))
+	rows := make([]asked, 0, len(found))
 	for _, f := range found {
 		r := Result{Found: f, Bootleg: isBootleg(f.Folder)}
 		if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 			r.Percent = match.Percent(f.Candidates[0].Match)
 			r.Sure = isSure(f, s.rules.Sure)
 		}
-		if _, r.Import, err = s.changes.Tried(f.Folder); err != nil {
-			return nil, err
-		}
+		r.Import = tried[f.Folder]
 		r.Askable = s.Writes() && r.Import == ""
 		var planned model.Change
 		if r.Askable {
@@ -57,10 +64,17 @@ func (s *Service) Results() ([]Result, error) {
 				return nil, err
 			}
 		}
-		if r.There, err = s.there(r, planned); err != nil {
-			return nil, err
-		}
 		out = append(out, r)
+		rows = append(rows, asked{r, planned})
+	}
+
+	// One read for all rows: a query per row is too slow for a full inbox.
+	cat, err := s.read(rows)
+	if err != nil {
+		return nil, err
+	}
+	for i, row := range rows {
+		out[i].There = thereIn(row.r, row.planned, cat)
 	}
 	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
 	return out, nil

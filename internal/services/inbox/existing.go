@@ -1,11 +1,9 @@
 package inbox
 
 import (
-	"errors"
 	"slices"
 
 	"kontor/internal/model"
-	"kontor/internal/repos"
 )
 
 // There is the album of the library a folder would come in again as, with
@@ -30,45 +28,95 @@ const (
 // Twice says storing the folder would add the album a second time.
 func (t There) Twice() bool { return t.Kind == ThereRelease }
 
+// asked is a row with its preview, as there takes them.
+type asked struct {
+	r       Result
+	planned model.Change
+}
+
+// catalogue is what there reads of the library for many rows at once.
+type catalogue struct {
+	ofRelease map[string][]string
+	sound     map[string]model.Sound
+}
+
 // there finds the album of the library the folder's release is in
-// already: the folder its import ran into, the folder the preview names,
-// or an album with the release's ID. Only the catalogue is read. Nil
-// when there is none, or the folder was imported (the album is its own).
+// already; see thereIn. It reads for this one row.
 func (s *Service) there(r Result, planned model.Change) (*There, error) {
-	if r.Import != "" || r.Bootleg {
-		return nil, nil
-	}
-	release := chosen(r, planned)
-	there, err := s.albums.OfRelease(release.ReleaseID)
+	cat, err := s.read([]asked{{r, planned}})
 	if err != nil {
 		return nil, err
 	}
+	return thereIn(r, planned, cat), nil
+}
 
-	// A stale preview no longer says where the import would go.
-	target := ""
-	if planned.ID != 0 && !r.Stale {
-		target = planned.Folder
+// read loads the catalogue for all rows in two rounds of queries (the
+// folders of their releases, then the sound of every folder to look at),
+// not in some per row.
+func (s *Service) read(rows []asked) (catalogue, error) {
+	var releases []string
+	for _, row := range rows {
+		if row.r.Import != "" || row.r.Bootleg {
+			continue
+		}
+		releases = append(releases, chosen(row.r, row.planned).ReleaseID)
+	}
+	var cat catalogue
+	var err error
+	if cat.ofRelease, err = s.albums.OfReleases(releases); err != nil {
+		return cat, err
 	}
 
-	for _, folder := range append([]string{r.Existing, target}, there...) {
-		if folder == "" {
+	var folders []string
+	for _, row := range rows {
+		if row.r.Import != "" || row.r.Bootleg {
 			continue
 		}
-		old, err := s.albums.Sound(folder)
-		if errors.Is(err, repos.ErrNoAlbum) {
+		folders = append(folders, tryFolders(row.r, row.planned, cat)...)
+	}
+	cat.sound, err = s.albums.Sounds(folders)
+	return cat, err
+}
+
+// tryFolders lists the folders a row's album may be in, best first: the
+// folder its import ran into, the folder the preview names, the albums
+// with the release's ID.
+func tryFolders(r Result, planned model.Change, cat catalogue) []string {
+	return append([]string{r.Existing, target(r, planned)}, cat.ofRelease[chosen(r, planned).ReleaseID]...)
+}
+
+// target is the folder the preview names, "" if none or it is stale: a
+// stale preview no longer says where the import would go.
+func target(r Result, planned model.Change) string {
+	if planned.ID != 0 && !r.Stale {
+		return planned.Folder
+	}
+	return ""
+}
+
+// thereIn finds the album of the library the folder's release is in
+// already: the folder its import ran into, the folder the preview names,
+// or an album with the release's ID. Nil when there is none, or the
+// folder was imported (the album is its own).
+func thereIn(r Result, planned model.Change, cat catalogue) *There {
+	if r.Import != "" || r.Bootleg {
+		return nil
+	}
+	release := chosen(r, planned)
+
+	for _, folder := range tryFolders(r, planned, cat) {
+		old, ok := cat.sound[folder]
+		if folder == "" || !ok {
 			continue
-		}
-		if err != nil {
-			return nil, err
 		}
 
 		kind := ThereRelease
-		if folder == r.Existing || folder == target {
+		if folder == r.Existing || folder == target(r, planned) {
 			kind = ThereFolder
 		}
-		return &There{Folder: folder, Kind: kind, Old: old, New: withExpected(r.Sound, release.Tracks)}, nil
+		return &There{Folder: folder, Kind: kind, Old: old, New: withExpected(r.Sound, release.Tracks)}
 	}
-	return nil, nil
+	return nil
 }
 
 // withExpected is the sound of a folder with the number of tracks of the
