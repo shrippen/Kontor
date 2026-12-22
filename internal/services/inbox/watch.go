@@ -95,8 +95,7 @@ func (s *Service) keepAlbums(f model.Found) error {
 		slog.Warn("tell the albums of an inbox folder", "folder", f.Folder, "err", err)
 		return nil
 	}
-	f.Albums = albums
-	return s.matches.Set(f)
+	return s.matches.SetAlbums(f.Folder, albums)
 }
 
 // holding scans the inbox and returns what each folder holds now.
@@ -204,7 +203,8 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.As(err, new(*folderError)):
-		found.Problem = err.Error() // e.g. no audio files, a file not readable
+		found.Problem = err.Error()   // e.g. no audio files, a file not readable
+		seen.albums = []model.Group{} // known: none, so no pass reads it again for them
 	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
 		return nil

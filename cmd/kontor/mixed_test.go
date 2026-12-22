@@ -1,8 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"kontor/internal/model"
@@ -102,5 +106,32 @@ func TestRefreshKeepsAlbums(t *testing.T) {
 	after := stored(t, matches)["preview/mixed"]
 	if len(after.Albums) != 2 || !after.Searched.Equal(before.Searched) || len(after.Candidates) != len(before.Candidates) {
 		t.Errorf("albums %v, searched %v then %v: want two albums and the search as it was", after.Albums, before.Searched, after.Searched)
+	}
+}
+
+// A folder whose search failed on its files has its albums known (none):
+// later passes do not read it again for them (E-12).
+func TestRefreshBrokenOnce(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/broken")
+	broken := filepath.Join(folders[model.RootInbox], "preview/broken/track 2.flac")
+	if err := os.WriteFile(broken, []byte("not audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	later := searchAll(t, a)
+	for range 3 {
+		if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := strings.Count(log.String(), "tell the albums"); n > 1 {
+		t.Errorf("%d warnings, want at most 1:\n%s", n, log.String())
+	}
+	if got := stored(t, matches)["preview/broken"]; got.Problem == "" || got.Albums == nil {
+		t.Errorf("problem %q, albums %v: want the problem and albums known", got.Problem, got.Albums)
 	}
 }

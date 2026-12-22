@@ -13,7 +13,8 @@ import (
 // "Discone" stays) and a bracketed group that may follow.
 const (
 	discWord   = `(?:disc|disk|cd)`
-	discNumber = `(?:\s*\d{1,2}\b|\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|i|ii|iii|iv|v|vi|vii|viii|ix|x)\b)`
+	discNumber = `(?:[\s.]*\d{1,2}\b|[\s.]+(?:one|two|three|four|five|six|seven|eight|nine|ten|i|ii|iii|iv|v|vi|vii|viii|ix|x)\b)`
+	discMore   = `(?:\s+of\s+\d{1,2}|\s*/\s*\d{1,2}|\s*[:\-–—,][^)\]]*)?`
 	bracketed  = `\s*[(\[][^)\]]*[)\]]`
 )
 
@@ -21,8 +22,8 @@ const (
 // "X [CD 2]", "X (Disc 1 of 2)", "X (Disc 1: Early)", "X (Bonus Disc)",
 // "X (Disc 1) [Remastered]", "X - Disc 3", "X CD1", "X Disc One".
 var discSuffix = regexp.MustCompile(`(?i)(?:` +
-	`\s*[(\[]\s*(?:bonus\s+)?` + discWord + `(?:` + discNumber + `)?(?:\s+of\s+\d{1,2}|\s*[:\-–][^)\]]*)?\s*[)\]](?:` + bracketed + `)*` +
-	`|(?:\s*[-–:]\s*|\s+)` + discWord + discNumber + `(?:\s+of\s+\d{1,2})?` +
+	`\s*[(\[]\s*(?:bonus\s+)?` + discWord + `(?:` + discNumber + `|\s+[a-d]\b)?` + discMore + `\s*[)\]](?:` + bracketed + `)*` +
+	`|(?:\s*[-–—:,]\s*|\s+)` + discWord + discNumber + `(?:\s+of\s+\d{1,2})?` +
 	`)$`)
 
 // albumTags is what one file says about its album; "" says nothing.
@@ -56,11 +57,11 @@ func Albums(tracks []model.Track) []model.Group {
 	// then joins its own group of that name.
 	releases := map[string]map[string]bool{}
 	for _, t := range tags {
-		if releases[t.name] == nil {
-			releases[t.name] = map[string]bool{}
+		if releases[strings.ToLower(t.name)] == nil {
+			releases[strings.ToLower(t.name)] = map[string]bool{}
 		}
 		if t.release != "" {
-			releases[t.name][t.release] = true
+			releases[strings.ToLower(t.name)][t.release] = true
 		}
 	}
 
@@ -70,7 +71,7 @@ func Albums(tracks []model.Track) []model.Group {
 	byKey := map[string]int{}
 	for i, t := range tags {
 		parent[i] = i
-		for _, key := range keys(t, len(releases[t.name]) > 1) {
+		for _, key := range keys(t, len(releases[strings.ToLower(t.name)]) > 1) {
 			j, ok := byKey[key]
 			if !ok {
 				byKey[key] = i
@@ -154,13 +155,13 @@ const idLen = 8
 func distinct(groups []*group) []model.Group {
 	count := map[string]int{}
 	for _, g := range groups {
-		count[g.title()]++
+		count[strings.ToLower(g.title())]++
 	}
 
 	out := make([]model.Group, len(groups))
 	for i, g := range groups {
 		out[i] = model.Group{Name: g.title(), Tracks: g.tracks}
-		if count[g.title()] > 1 && g.release != "" {
+		if count[strings.ToLower(g.title())] > 1 && g.release != "" {
 			out[i].Name += " (" + g.release[:min(idLen, len(g.release))] + ")"
 		}
 	}
