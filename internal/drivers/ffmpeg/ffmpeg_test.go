@@ -41,7 +41,9 @@ func printing(t *testing.T, output string, code int) *Client {
 // sine cut short and a file that is no audio; then an MP3 of two seconds
 // with a Lyrics3 tag or zeros behind the sound, a JPEG named PNG as its
 // cover or, as FLAC, an empty picture (all healthy), with garbage in the
-// middle, and cut in half, of which ffmpeg says nothing.
+// middle, and cut in half, of which ffmpeg says nothing. Last, noise of ten
+// seconds: an Ogg broken near its start, which ffmpeg says only while it
+// opens the file, and a FLAC of nothing but zeros after its start.
 func TestMeasure(t *testing.T) {
 	for _, c := range []struct {
 		output     string
@@ -58,6 +60,8 @@ func TestMeasure(t *testing.T) {
 		{"zeros.txt", 0, -21.5, 0.118850, 17, ""},
 		{"cover.txt", 0, -21.5, 0.118850, 17, ""},
 		{"nopic.txt", 0, -21.5, 0.118850, 17, ""},
+		{"early.txt", 0, 0, 0, 0, "CRC mismatch!"},
+		{"hollow.txt", 0, 0, 0, 0, "ends after 0.0 of 10.0 seconds"},
 		{"mid.txt", 0, 0, 0, 0, "Header missing"},
 		{"short.txt", 0, 0, 0, 0, "ends after 0.9 of 2.0 seconds"},
 	} {
@@ -74,7 +78,7 @@ func TestMeasure(t *testing.T) {
 
 // What a tag says is no error and no summary.
 func TestTagsSpoofNothing(t *testing.T) {
-	r := report{decoding: true, values: map[string]float64{}}
+	r := report{values: map[string]float64{}}
 	for _, line := range []string{
 		"[info]     lyrics          : [error] no",
 		"[info]                     : [flac @ 0x1] [error] no",
