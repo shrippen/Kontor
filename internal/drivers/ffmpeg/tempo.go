@@ -38,8 +38,9 @@ const (
 	fluxGain    = 100.0 // brings out quiet sounds before the logarithm
 	fluxAround  = 43    // frames to each side, half a second, for the mean
 	bytesSample = 2
-	// leastFlux is the mean a part with a beat reaches: steady tones had at
-	// most 0.9, the calmest of 117 tracks 2.3.
+	// leastFlux is the mean a part with a beat reaches; the calmest of 117
+	// tracks had 2.3. It stops most steady tones, but not all: low and loud
+	// ones reach up to 2.6.
 	leastFlux = 1.5
 )
 
