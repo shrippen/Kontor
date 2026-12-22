@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
 )
 
@@ -109,17 +110,61 @@ func TestSourceRefuses(t *testing.T) {
 }
 
 // A release the names find too is offered once, with what the search tells.
+// The release the page names comes first among equals.
 func TestSourceTwin(t *testing.T) {
 	w := newWait(t, "prepare/Fog")
 	w.answers = map[string]string{
 		"/url":     `{"urls":[{"relations":[{"release":{"id":"` + linkedRelease + `","title":"Fog"}},{"release":{"id":"other","title":"Fog"}}]}]}`,
-		"/release": `{"releases":[{"id":"` + linkedRelease + `","title":"Fog","track-count":7}]}`,
+		"/release": `{"releases":[{"id":"` + linkedRelease + `","title":"Fog","track-count":7},{"id":"third","title":"Fog"}]}`,
 	}
 	if err := w.matches.SetSource("Fog", fogPage); err != nil {
 		t.Fatal(err)
 	}
 	got, err := w.candidates(context.Background(), "prepare/Fog", model.Query{Artist: "Ann", Album: "Fog"}, askAnew)
-	if err != nil || len(got) != 2 || got[0].Tracks != 7 || got[1].ReleaseID != "other" {
+	if err != nil || len(got) != 3 || got[0].Tracks != 7 || got[1].ReleaseID != "other" {
 		t.Errorf("%+v %v", got, err)
+	}
+}
+
+// An address MusicBrainz refuses for good does not stop the search by name,
+// so the folder is listed and its source can be changed.
+func TestSourceRefused(t *testing.T) {
+	w := newWait(t, "preview/Fog")
+	w.refused = "/url"
+	if err := w.matches.SetSource("Fog", fogPage); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t, time.Now().Add(time.Minute))
+	if row := w.row(t, "preview/Fog"); row.Folder == "" || w.searches != 2 {
+		t.Errorf("row %+v, %d requests, want 2", row, w.searches)
+	}
+}
+
+// Only numbers stay behind the "?": they name an album, anything else may
+// be a key and would be stored and sent.
+func TestSourceKeepsNoKey(t *testing.T) {
+	w := newSource(t)
+	if err := w.SetSource("prepare/Fog", "https://shop.example/item?token=SECRET&id=12&utm=x&lang=1#top"); err != nil {
+		t.Fatal(err)
+	}
+	sources, err := w.matches.Sources()
+	if got, want := sources["Fog"], "https://shop.example/item?id=12&lang=1"; err != nil || got != want {
+		t.Errorf("%q %v, want %q", got, err, want)
+	}
+}
+
+// With a full queue nothing is kept: the owner is told so, and tries again.
+func TestSourceFull(t *testing.T) {
+	w := newSource(t)
+	if err := w.matches.SetSource("Fog", fogPage); err != nil {
+		t.Fatal(err)
+	}
+	for w.queue.Add(jobs.Job{Run: func(context.Context) error { return nil }}) == nil {
+	}
+	if err := w.SetSource("prepare/Fog", "https://shop.example/1"); !errors.Is(err, ErrFull) {
+		t.Errorf("full queue: %v", err)
+	}
+	if sources, err := w.matches.Sources(); err != nil || sources["Fog"] != fogPage {
+		t.Errorf("kept %q %v, want %q", sources["Fog"], err, fogPage)
 	}
 }

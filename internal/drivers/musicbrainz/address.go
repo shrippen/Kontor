@@ -15,7 +15,8 @@ import (
 
 // ByAddress finds the releases linked to an album's page elsewhere, e.g.
 // https://www.deezer.com/album/12 (W-02). MusicBrainz compares addresses
-// letter by letter, so the usual spellings are asked for at once.
+// letter by letter, so the usual spellings are asked for at once. An error
+// does not name the address: it may hold a key.
 func (c *Client) ByAddress(ctx context.Context, address string) ([]model.Candidate, error) {
 	values := url.Values{"resource": spellings(address), "inc": {"release-rels"}, "fmt": {"json"}}
 	data, err := c.get(ctx, c.base+"/url?"+values.Encode())
@@ -23,7 +24,7 @@ func (c *Client) ByAddress(ctx context.Context, address string) ([]model.Candida
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("look up %s: %w", address, err)
+		return nil, fmt.Errorf("look up an album's page: %w", err)
 	}
 	return linked(data)
 }
@@ -71,7 +72,7 @@ type addressed struct {
 	} `json:"relations"`
 }
 
-// linked reads the releases, each once. For one address MusicBrainz answers
+// linked reads the first releases, each once. For one address MusicBrainz answers
 // with it, for several with a list. A link that ended still names the album.
 func linked(data []byte) ([]model.Candidate, error) {
 	var answer struct {
@@ -89,6 +90,9 @@ func linked(data []byte) ([]model.Candidate, error) {
 			r := relation.Release
 			if r == nil || seen[r.ID] {
 				continue
+			}
+			if len(out) == searchLimit {
+				return out, nil
 			}
 			seen[r.ID] = true
 			c := model.Candidate{ReleaseID: r.ID, Title: r.Title, Country: r.Country}

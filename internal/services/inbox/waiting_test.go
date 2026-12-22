@@ -32,6 +32,7 @@ type waitWorld struct {
 	searches int
 	down     bool
 	answers  map[string]string // by path, else no releases
+	refused  string            // the path answered with 414
 }
 
 func newWait(t *testing.T, folders ...string) *waitWorld {
@@ -41,6 +42,10 @@ func newWait(t *testing.T, folders ...string) *waitWorld {
 		w.searches++
 		if w.down {
 			http.Error(out, "gone", http.StatusForbidden)
+			return
+		}
+		if in.URL.Path == w.refused {
+			http.Error(out, "too long", http.StatusRequestURITooLong)
 			return
 		}
 		if answer, ok := w.answers[in.URL.Path]; ok {

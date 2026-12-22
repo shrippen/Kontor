@@ -377,7 +377,8 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 
 	// Best match first, the unscored last. The score counts no missing
 	// or extra track, so among equals the closer number of tracks wins:
-	// for 12 files the album of 12 before the deluxe edition of 27.
+	// for 12 files the album of 12 before the deluxe edition of 27. Then
+	// the one its source names.
 	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
 		unscored := func(c model.Candidate) int { return min(len(c.Unscored), 1) }
 		off := func(c model.Candidate) int { return max(c.Tracks-len(have), len(have)-c.Tracks) }

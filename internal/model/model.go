@@ -124,8 +124,8 @@ type Candidate struct {
 	Unscored      string  // why there is no Match, e.g. "release has no audio tracks"; "" when scored
 }
 
-// Found is what a search found for an inbox folder: up to five releases,
-// best first, or the Problem that stopped it.
+// Found is what a search found for an inbox folder: up to five releases by
+// name and five by its source, best first, or the Problem that stopped it.
 type Found struct {
 	Folder     string
 	Changed    time.Time // the last write to any of its files when it was searched

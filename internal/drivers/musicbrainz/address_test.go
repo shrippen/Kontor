@@ -2,9 +2,11 @@ package musicbrainz
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"kontor/internal/model"
@@ -57,5 +59,32 @@ func TestByAddress(t *testing.T) {
 		if err != nil || !slices.Equal(got, c.want) {
 			t.Errorf("%s: %+v, %v", name, got, err)
 		}
+	}
+}
+
+// An address may carry a key: no failure names it, whatever fails.
+func TestByAddressKeepsSecret(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadRequest) }))
+	refusing, gone := New(srv.URL, "test"), New("http://127.0.0.1:1", "test")
+	gone.pause = 0
+	gone.limiter.SetLimit(1000)
+	for name, client := range map[string]*Client{"refused": refusing, "no network": gone} {
+		_, err := client.ByAddress(context.Background(), "https://shop.example/SECRET?token=SECRET")
+		if err == nil || strings.Contains(err.Error(), "SECRET") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	srv.Close()
+}
+
+// A page of a whole label may name hundreds; each costs a request.
+func TestByAddressLimit(t *testing.T) {
+	var relations []string
+	for i := range 3 * searchLimit {
+		relations = append(relations, fmt.Sprintf(`{"release":{"id":"%d"}}`, i))
+	}
+	got, err := linked([]byte(`{"relations":[` + strings.Join(relations, ",") + `]}`))
+	if err != nil || len(got) != searchLimit {
+		t.Errorf("%d releases, %v, want %d", len(got), err, searchLimit)
 	}
 }

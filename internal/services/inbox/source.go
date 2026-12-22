@@ -3,10 +3,14 @@ package inbox
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/url"
 	"path"
+	"regexp"
+	"slices"
 	"strings"
 
+	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
 )
@@ -15,7 +19,7 @@ import (
 var ErrSource = errors.New("not the address of a web page (https://…)")
 
 // longestSource is the most letters an address may have.
-const longestSource = 2000
+const longestSource = 500
 
 // Come is where an album of the inbox comes from.
 type Come struct{ URL, Host string }
@@ -40,11 +44,42 @@ func (s *Service) SetSource(folder, address string) error {
 	if !isPage(address) {
 		return ErrSource
 	}
-	if err := s.matches.SetSource(path.Base(folder), address); err != nil {
+
+	sources, err := s.matches.Sources()
+	if err != nil {
 		return err
 	}
-	return s.askSearch(folder)
+	name := path.Base(folder)
+	if err := s.matches.SetSource(name, withoutKeys(address)); err != nil {
+		return err
+	}
+	// The owner sees only the failure, so nothing is to be kept then.
+	if err := s.askSearch(folder); err != nil {
+		return errors.Join(err, s.matches.SetSource(name, sources[name]))
+	}
+	return nil
 }
+
+// withoutKeys keeps of what follows the "?" only the numbers, which name an
+// album: ".../item?id=12&token=x#top" is ".../item?id=12". The rest may be
+// a key to a download, and the address is stored and sent to MusicBrainz.
+func withoutKeys(address string) string {
+	address, _, _ = strings.Cut(address, "#")
+	page, query, _ := strings.Cut(address, "?")
+	var kept []string
+	for _, part := range strings.Split(query, "&") {
+		if _, value, _ := strings.Cut(part, "="); number.MatchString(value) {
+			kept = append(kept, part)
+		}
+	}
+	if len(kept) == 0 {
+		return page
+	}
+	return page + "?" + strings.Join(kept, "&")
+}
+
+// number is an album's number at a shop.
+var number = regexp.MustCompile(`^[0-9]{1,15}$`)
 
 // isPage says whether a text is the address of a web page. One with a
 // password is refused: it would be stored and sent to MusicBrainz.
@@ -64,7 +99,8 @@ func comeFrom(sources map[string]string, folder string) Come {
 }
 
 // candidates asks MusicBrainz for the releases linked to the folder's
-// source, then for those of the names in its tags.
+// source, then for those of the names in its tags. An address MusicBrainz
+// refuses costs only its own releases.
 func (s *Service) candidates(ctx context.Context, folder string, query model.Query, fresh freshness) ([]model.Candidate, error) {
 	sources, err := s.matches.Sources()
 	if err != nil {
@@ -72,7 +108,12 @@ func (s *Service) candidates(ctx context.Context, folder string, query model.Que
 	}
 	var out []model.Candidate
 	if address := sources[path.Base(folder)]; address != "" {
-		if out, err = s.linked(ctx, address, fresh); err != nil {
+		out, err = s.linked(ctx, address, fresh)
+		if errors.Is(err, musicbrainz.ErrRefused) {
+			slog.Warn("look up the source of an inbox folder", "folder", folder, "err", err)
+			err = nil
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -87,17 +128,17 @@ func (s *Service) candidates(ctx context.Context, folder string, query model.Que
 	if err != nil {
 		return nil, err
 	}
-	// The named ones know more (label, format), so they win over a twin.
-	known := map[string]bool{}
+	// Those of the source first: among equals the order stays. Of a twin the
+	// named one tells more (label, format).
 	for _, c := range named {
-		known[c.ReleaseID] = true
-	}
-	for _, c := range out {
-		if !known[c.ReleaseID] {
-			named = append(named, c)
+		at := slices.IndexFunc(out, func(l model.Candidate) bool { return l.ReleaseID == c.ReleaseID })
+		if at < 0 {
+			out = append(out, c)
+			continue
 		}
+		out[at] = c
 	}
-	return named, nil
+	return out, nil
 }
 
 // completed fills what the link to a release does not tell.

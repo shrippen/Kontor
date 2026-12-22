@@ -33,7 +33,7 @@ var listed = append(slices.Clone(searched), waitLane, bootlegLane)
 
 // Pass searches each album folder in auto and preview that is new or
 // written to since its last search, once it has been quiet, and stores
-// up to five releases; one in bootleg it stores unsearched. Folders gone
+// up to five releases, and five more its source names; one in bootleg it stores unsearched. Folders gone
 // from the inbox are forgotten. In
 // mode AlsoImport it then imports what is sure in auto. Last come a few
 // folders of prepare. now is the time to measure quiet against.
