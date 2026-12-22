@@ -130,3 +130,47 @@ func TestCheckSoundStops(t *testing.T) {
 		t.Errorf("%d checked, %v", n, err)
 	}
 }
+
+// A file that cannot be read is named too, and tried again each time.
+func TestCheckSoundUnread(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads every file")
+	}
+	w := newWorld(t)
+	w.audio(t, "A/1.flac", model.Tags{"TITLE": {"One"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if err := os.Chmod(w.path("A/1.flac"), 0); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if n, bad, err := w.library.CheckSound(context.Background()); n != 1 || bad != 1 || err != nil {
+			t.Errorf("%d checked, %d damaged, %v, want 1, 1", n, bad, err)
+		}
+	}
+	if got := w.damagedHints(t)["A"]; len(got) != 1 || got[0].What != "unread" {
+		t.Errorf("hints %v", got)
+	}
+	if err := os.Chmod(w.path("A/1.flac"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.checked(t, 1, 0)
+	if got := w.damagedHints(t); len(got) != 0 {
+		t.Errorf("readable again, but %v", got)
+	}
+}
+
+// A folder renamed after the check counts as not checked where it lies now.
+func TestCheckedCount(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/1.flac", model.Tags{"TITLE": {"One"}})
+	w.audio(t, "B/1.flac", model.Tags{"TITLE": {"Two"}})
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+	w.checked(t, 2, 0)
+	if err := os.Rename(w.path("B"), w.path("C")); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 2, Read: 1, Gone: 1})
+	if done, all, err := w.library.Checked(); done != 1 || all != 2 || err != nil {
+		t.Errorf("%d of %d, %v, want 1 of 2", done, all, err)
+	}
+}

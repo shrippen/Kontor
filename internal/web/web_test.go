@@ -104,6 +104,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 
 // neverQuiet keeps the inbox of a test from searching, which has no
 // MusicBrainz: with 30 s a slow machine got that far and crashed.
+// A test that wants a folder listed runs a pass that much later itself.
 const neverQuiet = time.Hour
 
 // queues holds the queue of each inbox, which watching serves.

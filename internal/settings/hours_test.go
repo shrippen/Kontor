@@ -46,3 +46,24 @@ func TestCheckHours(t *testing.T) {
 		}
 	}
 }
+
+// The hours follow the clock on the days it is put forward or back.
+func TestHoursSummertime(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Skip(err)
+	}
+	night := Hours{From: 2 * time.Hour, Till: 6 * time.Hour}
+	for name, c := range map[string]struct {
+		now        time.Time
+		wait, left time.Duration
+	}{
+		"forward":     {time.Date(2027, 3, 28, 5, 0, 0, 0, berlin), 0, time.Hour},
+		"back":        {time.Date(2027, 10, 31, 5, 30, 0, 0, berlin), 0, 30 * time.Minute},
+		"back, after": {time.Date(2027, 10, 31, 6, 0, 0, 0, berlin), 20 * time.Hour, 4 * time.Hour},
+	} {
+		if wait, left := night.Next(c.now); wait != c.wait || left != c.left {
+			t.Errorf("%s: wait %v, left %v, want %v, %v", name, wait, left, c.wait, c.left)
+		}
+	}
+}

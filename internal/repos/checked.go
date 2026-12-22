@@ -11,8 +11,8 @@ import (
 // sameFile joins a check with the file it was made of.
 const sameFile = "f.folder = c.folder AND f.name = c.name AND f.size = c.size AND f.changed = c.changed"
 
-// Unchecked returns the audio files that were not checked as they are now
-// (Z-02), by folder, and forgets the checks of files that are gone.
+// Unchecked returns the audio files that were not checked as they are now,
+// or could not be read then (Z-02), by folder, and forgets the checks of files that are gone.
 func (r *Albums) Unchecked() ([]model.AlbumFile, error) {
 	var out []model.AlbumFile
 	err := db.Tx(r.db, func(tx *sql.Tx) error {
@@ -21,7 +21,7 @@ func (r *Albums) Unchecked() ([]model.AlbumFile, error) {
 		}
 		rows, err := tx.Query(`SELECT f.folder, f.name, f.size, f.changed FROM tracks t
 			JOIN files f ON f.folder = t.folder AND f.name = t.name
-			WHERE NOT EXISTS (SELECT 1 FROM checked c WHERE ` + sameFile + `) ORDER BY f.folder, f.name`)
+			WHERE NOT EXISTS (SELECT 1 FROM checked c WHERE `+sameFile+` AND c.damage <> ?) ORDER BY f.folder, f.name`, model.Unread)
 		if err != nil {
 			return err
 		}
@@ -69,9 +69,9 @@ func (r *Albums) Damaged() (map[string][]model.Damaged, error) {
 	return out, rows.Err()
 }
 
-// Checked counts the checked audio files and all of them. Files changed
-// since the last check count as checked until the next one begins.
+// Checked counts the audio files that were checked as they are now, and all
+// of them.
 func (r *Albums) Checked() (done, all int, err error) {
-	err = r.db.QueryRow("SELECT (SELECT COUNT(*) FROM checked), (SELECT COUNT(*) FROM tracks)").Scan(&done, &all)
-	return min(done, all), all, err
+	err = r.db.QueryRow("SELECT (SELECT COUNT(*) FROM checked c JOIN files f ON "+sameFile+"), (SELECT COUNT(*) FROM tracks)").Scan(&done, &all)
+	return done, all, err
 }

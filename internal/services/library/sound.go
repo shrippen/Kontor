@@ -10,8 +10,9 @@ import (
 
 // CheckSound reads the audio files that are new or changed since they were
 // checked, one after the other, and keeps which are damaged (Z-02). It only
-// reads. Stopped by ctx, the next run goes on from there. A file that cannot
-// be read, or is not the one the last scan saw, waits for the next run.
+// reads. Stopped by ctx, the next run goes on from there. A file that is not
+// the one the last scan saw waits for the next run; one that cannot be read
+// is kept as damaged and tried again then.
 func (s *Service) CheckSound(ctx context.Context) (checked, damaged int, err error) {
 	if err := s.identify(); err != nil {
 		return 0, 0, err
@@ -27,6 +28,8 @@ func (s *Service) CheckSound(ctx context.Context) (checked, damaged int, err err
 		found, now, err := scan.Check(s.folders, model.Place{Root: model.RootLibrary, Rel: file.Folder + "/" + file.Name})
 		if err != nil {
 			slog.Warn("check a file for damage", "folder", file.Folder, "file", file.Name, "err", err)
+		}
+		if err != nil && found != model.Unread {
 			continue
 		}
 		if now.Size != file.Size || !now.Changed.Equal(file.Changed) {

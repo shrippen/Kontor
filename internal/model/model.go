@@ -155,6 +155,9 @@ const (
 	Cut   Damage = "cut"   // the end is missing, e.g. a broken download
 	Holed Damage = "holed" // a part in the middle is missing or altered
 	Alien Damage = "alien" // not the format its name says
+	// Unread is a file that cannot be read at all: no permission, a broken
+	// disk. It may be over later.
+	Unread Damage = "unread"
 )
 
 // Damaged is a file whose sound is not whole.

@@ -50,12 +50,25 @@ func (h Hours) Off() bool { return h.From == h.Till }
 // Next says how long to wait at now for the hours to begin, 0 within them,
 // and how long they last from then on.
 func (h Hours) Next(now time.Time) (wait, left time.Duration) {
-	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	since := now.Sub(midnight)
-	long := (h.Till - h.From + day) % day
-	in := (since - h.From + day) % day // since the hours began last
-	if in < long {
-		return 0, long - in
+	last := 0 // the day the hours end, counted from the one they begin
+	if h.Till <= h.From {
+		last = 1
 	}
-	return day - in, long
+	// Those of yesterday may still run; those of today may be over.
+	for begin := -1; ; begin++ {
+		from, till := at(now, begin, h.From), at(now, begin+last, h.Till)
+		if !now.Before(till) {
+			continue
+		}
+		if now.Before(from) {
+			return from.Sub(now), till.Sub(from)
+		}
+		return 0, till.Sub(now)
+	}
+}
+
+// at is a time of the clock some days after now's, also on a day that is
+// not 24 hours long.
+func at(now time.Time, days int, clock time.Duration) time.Time {
+	return time.Date(now.Year(), now.Month(), now.Day()+days, 0, int(clock.Minutes()), 0, 0, now.Location())
 }

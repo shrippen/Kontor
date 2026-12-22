@@ -63,7 +63,8 @@ func check(abs string) (model.Damage, error) {
 }
 
 // Check tells whether the sound of one file is whole, and which file that
-// was. A file written to meanwhile is an error: nothing is known of it.
+// was. A file written to meanwhile is an error: nothing is known of it. One
+// that is there but cannot be read is Unread, with the error that says why.
 func Check(folders files.Folders, place model.Place) (model.Damage, model.File, error) {
 	abs, err := folders.Abs(place)
 	if err != nil {
@@ -73,9 +74,9 @@ func Check(folders files.Folders, place model.Place) (model.Damage, model.File, 
 	if err != nil {
 		return model.Whole, model.File{}, err
 	}
-	what, err := check(abs)
-	if err != nil {
-		return model.Whole, model.File{}, err
+	what, cause := check(abs)
+	if cause != nil {
+		what = model.Unread
 	}
 	after, err := os.Stat(abs)
 	if err != nil {
@@ -84,7 +85,7 @@ func Check(folders files.Folders, place model.Place) (model.Damage, model.File, 
 	if !os.SameFile(info, after) || !info.ModTime().Equal(after.ModTime()) {
 		return model.Whole, model.File{}, errWritten
 	}
-	return what, model.File{Name: filepath.Base(abs), Size: after.Size(), Changed: after.ModTime(), Touched: touched(after)}, nil
+	return what, model.File{Name: filepath.Base(abs), Size: after.Size(), Changed: after.ModTime(), Touched: touched(after)}, cause
 }
 
 // errWritten means a file was written to while it was checked.
