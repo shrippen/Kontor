@@ -39,9 +39,9 @@ func printing(t *testing.T, output string, code int) *Client {
 
 // The outputs are those of ffmpeg 9.1: a sine of one second, silence, the
 // sine cut short and a file that is no audio; then an MP3 of two seconds
-// with a Lyrics3 tag or zeros behind the sound or a JPEG named PNG as its
-// cover (all healthy), with garbage in the middle,
-// and cut in half, of which ffmpeg says nothing.
+// with a Lyrics3 tag or zeros behind the sound, a JPEG named PNG as its
+// cover or, as FLAC, an empty picture (all healthy), with garbage in the
+// middle, and cut in half, of which ffmpeg says nothing.
 func TestMeasure(t *testing.T) {
 	for _, c := range []struct {
 		output     string
@@ -57,6 +57,7 @@ func TestMeasure(t *testing.T) {
 		{"lyrics3.txt", 0, -21.5, 0.118850, 17, ""},
 		{"zeros.txt", 0, -21.5, 0.118850, 17, ""},
 		{"cover.txt", 0, -21.5, 0.118850, 17, ""},
+		{"nopic.txt", 0, -21.5, 0.118850, 17, ""},
 		{"mid.txt", 0, 0, 0, 0, "Header missing"},
 		{"short.txt", 0, 0, 0, 0, "ends after 0.9 of 2.0 seconds"},
 	} {
@@ -73,8 +74,7 @@ func TestMeasure(t *testing.T) {
 
 // What a tag says is no error and no summary.
 func TestTagsSpoofNothing(t *testing.T) {
-	var r report
-	r.values = map[string]float64{}
+	r := report{decoding: true, values: map[string]float64{}}
 	for _, line := range []string{
 		"[info]     lyrics          : [error] no",
 		"[info]                     : [flac @ 0x1] [error] no",
@@ -105,6 +105,10 @@ func TestMeasureFails(t *testing.T) {
 	}
 	if _, err := fake(t, "kill -9 $$").Measure(context.Background(), "/x.flac"); !errors.Is(err, ErrStopped) {
 		t.Errorf("killed: %v, want ErrStopped", err)
+	}
+	// A crash may come from the file: no reason to try it for ever.
+	if _, err := fake(t, "ulimit -c 0; kill -SEGV $$").Measure(context.Background(), "/x.flac"); err == nil || errors.Is(err, ErrStopped) {
+		t.Errorf("crashed: %v", err)
 	}
 }
 

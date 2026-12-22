@@ -4,6 +4,7 @@ package ffmpeg
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"kontor/internal/model"
@@ -57,9 +59,8 @@ const (
 // What a file's tags hold comes after "[info]" and fits none of these.
 var (
 	errorLine = regexp.MustCompile(`^(?:\[[^\]]* @ [^\]]*\] )*\[(?:error|fatal|panic)\] (.*)`)
-	// pictureLine is of a decoder of pictures: ffmpeg looks at the cover
-	// too, and one with a wrong type or cut short is no damage of the sound.
-	pictureLine = regexp.MustCompile(`^\[(?:a?png|mjpegb?|jpeg2000|jpegls|libjxl\w*|webp\w*|vp8|gif|w?bmp|tiff|pbm|qoi|(?:lib)?\w*av1\w*) @ `)
+	// decodeLine comes once the file is open and its sound is to be decoded.
+	decodeLine = regexp.MustCompile(`^\[info\] Stream mapping:$`)
 	// strayLine is of the MP3 decoder: a packet that is no sound.
 	strayLine   = regexp.MustCompile(`\[dec:mp3\w* @ [^\]]*\] \[error\] ` + notTaken)
 	guessLine   = regexp.MustCompile(`^(?:\[[^\]]* @ [^\]]*\] )*\[warning\] ` + estimated)
@@ -110,6 +111,8 @@ func (c *Client) Measure(ctx context.Context, file string) (model.Loudness, erro
 
 // report is what the output of one run says.
 type report struct {
+	opening   string // the first error before anything is decoded
+	decoding  bool   // the file is open
 	damage    string
 	stray     int       // packets of an MP3 that are no sound
 	length    float64   // as the file names it, in seconds; 0: not known
@@ -139,6 +142,10 @@ func read(output io.Reader) (report, error) {
 func (r *report) take(line string) {
 	if found := errorLine.FindStringSubmatch(line); found != nil {
 		r.complain(line, found[1])
+		return
+	}
+	if decodeLine.MatchString(line) {
+		r.decoding = true
 		return
 	}
 	if found := blockLine.FindStringSubmatch(line); found != nil {
@@ -174,10 +181,14 @@ func (r *report) take(line string) {
 	}
 }
 
-// complain takes a line with an error of ffmpeg.
+// complain takes a line with an error of ffmpeg. While it opens the file it
+// reads the cover too, and a broken one is no damage of the sound: such an
+// error counts only if the run fails (result).
 func (r *report) complain(line, message string) {
 	switch {
-	case pictureLine.MatchString(line), message == noHeader:
+	case !r.decoding:
+		r.opening = cmp.Or(r.opening, shorten(message))
+	case message == noHeader:
 	case strayLine.MatchString(line):
 		r.stray++
 	case r.damage == "":
@@ -203,12 +214,17 @@ func number(text string) float64 {
 	return value
 }
 
-// result judges a run that ended with err. A run that was killed says
-// nothing about the file.
+// result judges a run that ended with err. A run that was killed from
+// outside, e.g. because memory ran out, says nothing about the file.
 func (r report) result(err error) (model.Loudness, error) {
 	var exit *exec.ExitError
-	if errors.As(err, &exit) && !exit.Exited() {
-		return model.Loudness{}, fmt.Errorf("%w: %w", ErrStopped, err)
+	if errors.As(err, &exit) {
+		if status, ok := exit.Sys().(syscall.WaitStatus); ok && (status.Signal() == syscall.SIGKILL || status.Signal() == syscall.SIGTERM) {
+			return model.Loudness{}, fmt.Errorf("%w: %w", ErrStopped, err)
+		}
+		if exit.Exited() {
+			r.damage = cmp.Or(r.damage, r.opening)
+		}
 	}
 	if err != nil && (exit == nil || r.damage == "") {
 		return model.Loudness{}, fmt.Errorf("ffmpeg: %w", err)
