@@ -30,6 +30,12 @@ const (
 	defaultSure = 95
 	lowestSure  = 80
 
+	// defaultTarget is the loudness beets' tags in the library lead to, in
+	// LUFS; ReplayGain 2.0 says -18.
+	defaultTarget  = -23.0
+	quietestTarget = -31.0
+	loudestTarget  = -10.0
+
 	// Other services are asked again after a week, "nothing there" after
 	// a day: what is missing may be added soon.
 	defaultAnswersFor = 7 * 24 * time.Hour
@@ -58,6 +64,13 @@ type Settings struct {
 	Sure int `yaml:"sure"`
 	// Lyrics asks LRCLIB for the lyrics of each track on import.
 	Lyrics bool `yaml:"lyrics"`
+	// Loudness has ffmpeg decode each track on import, once, for both its
+	// loudness tags (E-17) and the check for damage (E-13): off turns both
+	// off.
+	Loudness bool `yaml:"loudness"`
+	// LoudnessTarget is what ReplayGain leads to, in LUFS. The whole library
+	// must share it, or new albums play louder than old ones.
+	LoudnessTarget float64 `yaml:"loudness_target"`
 	// Tidy empties the comment of each imported track and removes its
 	// embedded pictures when the album keeps its cover as a file, its own
 	// or one taken out of the tracks (E-18).
@@ -102,7 +115,7 @@ type Tags struct {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, Lyrics: true, Tidy: true,
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, Lyrics: true, Loudness: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
 	path := filepath.Join(configDir, FileName)
 
@@ -132,14 +145,17 @@ func (s Settings) Folders() map[model.Root]string {
 	}
 }
 
-// check refuses folders that lie in one another, as a trash inside the
-// library would be scanned as music, and scans back to back.
+// check refuses values out of range, as scans back to back, and folders
+// that do not fit.
 func (s Settings) check() error {
 	if s.ScanEvery < shortestScanEvery {
 		return fmt.Errorf("scan_every: at least %v, got %v", shortestScanEvery, s.ScanEvery)
 	}
 	if s.Sure < lowestSure || s.Sure > 100 {
 		return fmt.Errorf("sure: from %d to 100, got %d", lowestSure, s.Sure)
+	}
+	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {
+		return fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget)
 	}
 	if s.NavidromeLibrary < 1 {
 		return fmt.Errorf("navidrome_library: more than 0, got %d", s.NavidromeLibrary)
@@ -150,7 +166,12 @@ func (s Settings) check() error {
 	if s.AnswersFor < 0 || s.MissesFor < 0 {
 		return fmt.Errorf("answers_for, misses_for: not below 0, got %v and %v", s.AnswersFor, s.MissesFor)
 	}
-	folders := s.Folders()
+	return checkFolders(s.Folders())
+}
+
+// checkFolders refuses folders that lie in one another, as a trash inside
+// the library would be scanned as music.
+func checkFolders(folders map[model.Root]string) error {
 	for root, path := range folders {
 		if !filepath.IsAbs(path) {
 			return fmt.Errorf("%s: need an absolute path, got %q", root, path)

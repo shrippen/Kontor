@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
 	"kontor/internal/db"
+	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/drivers/lyrics"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files/apply"
@@ -123,6 +125,7 @@ func open() (*app, error) {
 	}
 	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
+	useFFmpeg(in, set)
 	return &app{
 		set:     set,
 		db:      d,
@@ -137,13 +140,27 @@ func open() (*app, error) {
 	}, nil
 }
 
+// useFFmpeg has the inbox measure loudness and find damage, if the setting
+// asks for it and ffmpeg is there.
+func useFFmpeg(in *inbox.Service, set settings.Settings) {
+	if !set.Loudness {
+		return
+	}
+	meter, err := ffmpeg.New(ffmpeg.Program)
+	if err != nil {
+		slog.Warn("importing without loudness tags and without check for damage", "err", err)
+		return
+	}
+	in.UseMeter(meter)
+}
+
 func readRules(set settings.Settings) (inbox.Rules, error) {
 	byPath, err := paths.New(set.Paths)
 	if err != nil {
 		return inbox.Rules{}, err
 	}
 	byTag, err := plan.NewTagRules(set.Tags)
-	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Tidy: set.Tidy}, err
+	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Tidy: set.Tidy, Target: set.LoudnessTarget}, err
 }
 
 func run(ctx context.Context, args []string, out io.Writer) error {

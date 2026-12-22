@@ -61,6 +61,17 @@ func (r TagRules) Wish(now, proposal model.Tags) model.Tags {
 	return out
 }
 
+// Only is Wish for tags beside the proposal: the rules say what becomes of
+// these, and of no other tag.
+func (r TagRules) Only(now, tags model.Tags) model.Tags {
+	out := r.Wish(now, tags)
+	maps.DeleteFunc(out, func(name string, _ []string) bool {
+		_, ours := tags[name]
+		return !ours
+	})
+	return out
+}
+
 // tagComment is the one tag tidying empties (E-18).
 const tagComment = "COMMENT"
 

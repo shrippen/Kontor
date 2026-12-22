@@ -1,0 +1,36 @@
+[info] Input #0, flac, from 'file:cut.flac':
+[info]   Metadata:
+[info]     encoder         : Lavf63.16.100
+[info]   Duration: 00:00:01.00, start: 0.000000, bitrate: 131 kb/s
+[info]   Stream #0:0: Audio: flac, 44100 Hz, mono, s16
+[info] Stream mapping:
+[info]   Stream #0:0 -> #0:0 (flac (native) -> pcm_s16le (native))
+[flac @ 0x55fefeab2900] [error] invalid residual
+[flac @ 0x55fefeab2900] [error] decode_frame() failed
+[Parsed_ebur128_0 @ 0x7fc128003d00] [info] t: 0.0999773  TARGET:-23 LUFS    M:-120.7 S:-120.7     I: -70.0 LUFS       LRA:   0.0 LU  FTPK: -18.1 dBFS  TPK: -18.1 dBFS
+[info] Output #0, null, to 'pipe:':
+[info]   Metadata:
+[info]     encoder         : Lavf63.16.100
+[info]   Stream #0:0: Audio: pcm_s16le, 44100 Hz, mono, s16, 705 kb/s
+[info]     Metadata:
+[info]       encoder         : Lavc63.24.100 pcm_s16le
+[Parsed_ebur128_0 @ 0x7fc128003d00] [info] t: 0.199977   TARGET:-23 LUFS    M:-120.7 S:-120.7     I: -70.0 LUFS       LRA:   0.0 LU  FTPK: -18.1 dBFS  TPK: -18.1 dBFS
+[Parsed_ebur128_0 @ 0x7fc128003d00] [info] t: 0.299977   TARGET:-23 LUFS    M:-120.7 S:-120.7     I: -70.0 LUFS       LRA:   0.0 LU  FTPK: -18.1 dBFS  TPK: -18.1 dBFS
+[Parsed_ebur128_0 @ 0x7fc128003d00] [info] t: 0.399977   TARGET:-23 LUFS    M: -21.1 S:-120.7     I: -21.1 LUFS       LRA:   0.0 LU  FTPK: -18.1 dBFS  TPK: -18.1 dBFS
+[aist#0:0/flac @ 0x55fefea7f4c0] [dec:flac @ 0x55fefea84e00] [error] Decoding error: Invalid data found when processing input
+[Parsed_ebur128_0 @ 0x7fc128003d00] [info] Summary:
+
+  Integrated loudness:
+    I:         -21.1 LUFS
+    Threshold: -31.1 LUFS
+
+  Loudness range:
+    LRA:         0.0 LU
+    Threshold:   0.0 LUFS
+    LRA low:     0.0 LUFS
+    LRA high:    0.0 LUFS
+
+  True peak:
+    Peak:      -18.1 dBFS
+[out#0/null @ 0x55fefea83240] [info] video:0KiB audio:42KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+[info] size=N/A time=00:00:00.48 bitrate=N/A speed=61.6x elapsed=0:00:00.00    

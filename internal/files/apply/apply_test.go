@@ -98,7 +98,9 @@ func TestTagsInEveryFormat(t *testing.T) {
 		"DATE": {"2018-05-04"}, "COMPILATION": {"1"}, "MUSICBRAINZ_ALBUMID": {"id"}, "RELEASECOUNTRY": {"JP"},
 		"RELEASETYPE": {"album", "soundtrack"}, "MUSICBRAINZ_ALBUMCOMMENT": {"c"}, "COMMENT": nil,
 		"DISCOGS_ALBUMID": {"1"}, "BANDCAMP_ALBUM_ID": {"https://a.bandcamp.com/album/b"}, "SPOTIFY_ALBUM_ID": {"0aBcDeFgHiJkLmNoPqRsT1"},
-		"DEEZER_ALBUM_ID": {"2"}, "BEATPORT_ALBUM_ID": {"3"}, "TIDAL_ALBUM_ID": {"4"}}
+		"DEEZER_ALBUM_ID": {"2"}, "BEATPORT_ALBUM_ID": {"3"}, "TIDAL_ALBUM_ID": {"4"},
+		model.TagTrackGain: {"-9.46 dB"}, model.TagTrackPeak: {"0.902080"}, model.TagAlbumGain: {"0.00 dB"}, model.TagAlbumPeak: {"1.000000"},
+		model.TagTrackGainR128: {"-3702"}, model.TagAlbumGainR128: {"12"}}
 
 	for _, ext := range testkit.Formats {
 		folders := testkit.Folders(t)

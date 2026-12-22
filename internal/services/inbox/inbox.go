@@ -56,6 +56,7 @@ type Service struct {
 	folders files.Folders
 	mb      *musicbrainz.Client
 	lyrics  Lyrics // nil: no lyrics are asked for
+	meter   Meter  // nil: no loudness tags, no check for damage
 	memory  memory // what mb and lyrics answered (Remember)
 	changes *change.Service
 	matches *repos.Matches
@@ -71,6 +72,8 @@ type Rules struct {
 	Tags  plan.TagRules
 	Sure  int  // match in percent from which an album is sure (E-05)
 	Tidy  bool // clean the copies on import (E-18)
+	// Target is the loudness ReplayGain leads to, in LUFS (E-17).
+	Target float64
 }
 
 // New returns the service.
@@ -124,7 +127,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	}
 
 	tidy := s.rules.Tidy && !(releaseID == "" && isBootleg(folder))
-	wishes, err := s.wishesOf(found.Tracks, release.Tracks, folder, releaseID, tidy)
+	wishes, damage, err := s.measuredWishes(ctx, found.Tracks, release.Tracks, folder, releaseID, tidy, origin)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -143,6 +146,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	if err != nil {
 		return Preview{}, err
 	}
+	planned.Note = damage
 	if mode == PreviewReplace {
 		if planned, err = s.replacing(planned, old); err != nil {
 			return Preview{}, err

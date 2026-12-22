@@ -1,0 +1,17 @@
+[in#0 @ 0x55a761b4f000] [warning] Format flac detected only with low score of 1, misdetection possible!
+[in#0/flac @ 0x55a761b4f000] [warning] Could not find codec parameters for stream 0 (Audio: flac, 0 channels): unspecified sample format
+Consider increasing the value for the 'analyzeduration' (0) and 'probesize' (5000000) options
+[info] Input #0, flac, from 'file:bad.flac':
+[info]   Duration: N/A, bitrate: N/A
+[info]   Stream #0:0: Audio: flac, 0 channels
+[info] Stream mapping:
+[info]   Stream #0:0 -> #0:0 (flac (native) -> pcm_s16le (native))
+[af#0:0 @ 0x55a761b52240] [error] Cannot determine format of input 0:0 after EOF
+[af#0:0 @ 0x55a761b52240] [error] Task finished with error: Invalid data found when processing input
+[af#0:0 @ 0x55a761b52240] [error] Terminating thread with error: Invalid data found when processing input
+[aost#0:0/pcm_s16le @ 0x55a761b51cc0] [enc:pcm_s16le @ 0x55a761b52100] [error] Could not open encoder before EOF
+[aost#0:0/pcm_s16le @ 0x55a761b51cc0] [error] Task finished with error: Invalid argument
+[aost#0:0/pcm_s16le @ 0x55a761b51cc0] [error] Terminating thread with error: Invalid argument
+[out#0/null @ 0x55a761b51080] [error] Nothing was written into output file, because at least one of its streams received no packets.
+[info] size=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.00    
+[info] Conversion failed!
