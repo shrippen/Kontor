@@ -65,6 +65,8 @@ func Handler(lib *library.Service, in *inbox.Service, signIn *auth.Service) http
 	mux.HandleFunc("POST /eingang/einlagern", s.store)
 	mux.HandleFunc("POST /eingang/vorschau-alle", s.previewAll)
 	mux.HandleFunc("POST /eingang/einlagern-alle", s.storeAll)
+	mux.HandleFunc("POST /eingang/verschieben-alle", s.moveAll)
+	mux.HandleFunc("POST /eingang/loeschen-alle", s.trashAll)
 	mux.HandleFunc("GET /album/{folder...}", s.album)
 	mux.HandleFunc("GET /cover/{folder...}", s.cover)
 	mux.HandleFunc("GET "+signInPath, s.signInPage)
@@ -131,10 +133,10 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
-	case errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease):
+	case errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
-	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan):
+	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve):
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}

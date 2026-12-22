@@ -17,7 +17,7 @@ type inboxView struct {
 	Asked   bool
 	Taken   int
 	Skipped int
-	Pick    bool // some folder can be picked
+	Pick    bool // folders can be picked: Watch writes
 }
 
 // inboxPage lists the folders in auto, preview and bootleg with the releases the
@@ -29,9 +29,7 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := inboxView{Results: results}
-	for _, res := range results {
-		view.Pick = view.Pick || res.Askable
-	}
+	view.Pick = s.inbox.Writes()
 	q := r.URL.Query()
 	taken, errTaken := strconv.Atoi(q.Get(takenKey))
 	skipped, errSkipped := strconv.Atoi(q.Get(skippedKey))
@@ -87,13 +85,29 @@ const manyLimit = 1 << 20
 // previewAll queues the preview of the chosen folders as their best
 // releases (E-11) and shows the page with how many were taken.
 func (s *server) previewAll(w http.ResponseWriter, r *http.Request) {
+	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.inbox.AskPreviews(foldersOf(plans)) })
+}
+
+// moveAll queues the move of the chosen folders to the chosen lane (E-11)
+// and shows the page with how many were taken.
+func (s *server) moveAll(w http.ResponseWriter, r *http.Request) {
 	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) {
-		folders := make([]string, len(plans))
-		for i, p := range plans {
-			folders[i] = p.Folder
-		}
-		return s.inbox.AskPreviews(folders)
+		return s.inbox.AskMoves(foldersOf(plans), r.PostFormValue("lane"))
 	})
+}
+
+// trashAll queues the chosen folders to be put in the trash (E-11) and
+// shows the page with how many were taken.
+func (s *server) trashAll(w http.ResponseWriter, r *http.Request) {
+	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.inbox.AskTrash(foldersOf(plans)) })
+}
+
+func foldersOf(plans []inbox.Plan) []string {
+	folders := make([]string, len(plans))
+	for i, p := range plans {
+		folders[i] = p.Folder
+	}
+	return folders
 }
 
 // storeAll queues the import of the previews the page showed for the

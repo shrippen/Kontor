@@ -98,7 +98,8 @@ func TestInboxPreviewForm(t *testing.T) {
 	if n := strings.Count(body, previewForm); n != 3 {
 		t.Errorf("%d forms, want 3 (preview/Sea, preview/Cy with its problem, bootleg/Live):\n%s", n, body)
 	}
-	if strings.Count(body, "<select") != 1 || strings.Count(body, `name="other"`) != 2 {
+	// One select for the release of a folder, one for the lane of the form of many.
+	if strings.Count(body, "<select") != 2 || strings.Count(body, `name="other"`) != 2 {
 		t.Errorf("bootleg offers a choice or a field:\n%s", body)
 	}
 	if strings.Contains(body, storeForm) {

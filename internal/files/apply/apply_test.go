@@ -372,6 +372,28 @@ func TestLinksStay(t *testing.T) {
 	}
 }
 
+// The last file leaves an album of the inbox: the album folder goes, its
+// lane stays, as the watch does not see one made again.
+func TestLaneStays(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "preview/a", ".flac", 1)
+	inbox := folders[model.RootInbox]
+
+	w := apply.New(folders, apply.Writable)
+	for _, name := range []string{"track 1.flac", "cover.jpg"} {
+		step := model.Step{Kind: model.StepMove, From: place(model.RootInbox, "preview/a/"+name), To: place(model.RootTrash, "x/"+name)}
+		if err := w.Do(step); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(inbox, "preview", "a")); err == nil {
+		t.Error("the empty album folder stays")
+	}
+	if _, err := os.Stat(filepath.Join(inbox, "preview")); err != nil {
+		t.Errorf("the lane is gone: %v", err)
+	}
+}
+
 // Who waits for the lock says so once: kontor apply beside a long scan
 // would look stuck.
 func TestLockSaysItWaits(t *testing.T) {

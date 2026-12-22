@@ -125,6 +125,26 @@ func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 	return out, nil
 }
 
+// Names lists every file below a folder, subfolders included, as "/" paths
+// relative to it; none is opened. Half written files are left out.
+func Names(folders files.Folders, place model.Place) ([]string, error) {
+	dir, err := folders.Abs(place)
+	if err != nil {
+		return nil, err
+	}
+
+	var out []string
+	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || isTemp(entry) {
+			return err
+		}
+		rel, err := filepath.Rel(dir, abs)
+		out = append(out, filepath.ToSlash(rel))
+		return err
+	})
+	return out, err
+}
+
 // Here reads one folder without its subfolders, as the catalogue sees it.
 func Here(folders files.Folders, place model.Place) (model.Folder, error) {
 	dir, err := folders.Abs(place)

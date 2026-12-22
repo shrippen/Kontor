@@ -89,6 +89,10 @@ inbox.other: oder ID / Adresse
 inbox.plan: "Vorschau: %s Dateien"
 inbox.previewmany: Vorschau für gewählte
 inbox.previewmany.hint: Ordner mit einer aktuellen Vorschau werden übersprungen.
+inbox.lane: Zielspur
+inbox.movemany: Verschieben
+inbox.trashmany: In den Papierkorb
+inbox.shelvehint: "Verschieben und Löschen überspringt Ordner mit laufender Vorschau; gelöscht wird nur in den Papierkorb."
 inbox.storemany: Gewählte einlagern
 inbox.pick: "Auswählen: %s"
 inbox.asked: "%s Aufträge angenommen, %s übersprungen."

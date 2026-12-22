@@ -180,3 +180,85 @@ func TestImportRefusesWritten(t *testing.T) {
 		}
 	}
 }
+
+var shelved = []Held{{Name: "01.flac", Sum: "a"}, {Name: "cover.jpg", Sum: "b"}, {Name: "CD2/02.flac", Sum: "c"}}
+
+func inbox(rel string) model.Place { return model.Place{Root: model.RootInbox, Rel: rel} }
+
+// A move takes every file, subfolders too, to the same name in the other
+// lane; Landing finds that folder again.
+func TestShelveMove(t *testing.T) {
+	to := InLane("preview/Ann - Fog", "bootleg")
+	if to != inbox("bootleg/Ann - Fog") {
+		t.Fatalf("lane place %s", to)
+	}
+
+	change, err := Shelve("preview/Ann - Fog", shelved, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if change.Kind != model.ChangeShelve || change.Folder != "preview/Ann - Fog" || change.State != model.StatePlanned {
+		t.Errorf("change %+v", change)
+	}
+	want := []model.Step{
+		{Kind: model.StepMove, From: inbox("preview/Ann - Fog/01.flac"), To: inbox("bootleg/Ann - Fog/01.flac"), FromSum: "a"},
+		{Kind: model.StepMove, From: inbox("preview/Ann - Fog/cover.jpg"), To: inbox("bootleg/Ann - Fog/cover.jpg"), FromSum: "b"},
+		{Kind: model.StepMove, From: inbox("preview/Ann - Fog/CD2/02.flac"), To: inbox("bootleg/Ann - Fog/CD2/02.flac"), FromSum: "c"},
+	}
+	if !reflect.DeepEqual(change.Steps, want) {
+		t.Errorf("steps %+v", change.Steps)
+	}
+	if got := Landing(change); got != to {
+		t.Errorf("landing %s, want %s", got, to)
+	}
+}
+
+// A delete goes below a folder of the trash named after the time.
+func TestShelveTrash(t *testing.T) {
+	to := InTrash("auto/Ann - Fog", time.Date(2026, 12, 22, 3, 4, 5, 0, time.UTC))
+	if want := (model.Place{Root: model.RootTrash, Rel: "20261222-030405-inbox/auto/Ann - Fog"}); to != want {
+		t.Fatalf("trash place %s, want %s", to, want)
+	}
+
+	change, err := Shelve("auto/Ann - Fog", shelved, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := change.Steps[2]
+	if want := (model.Place{Root: model.RootTrash, Rel: "20261222-030405-inbox/auto/Ann - Fog/CD2/02.flac"}); last.To != want {
+		t.Errorf("last file to %s, want %s", last.To, want)
+	}
+	if got := Landing(change); got != to {
+		t.Errorf("landing %s, want %s", got, to)
+	}
+}
+
+// The reverse moves every file back, last first, and has no catalogue
+// folder of the library to touch.
+func TestShelveReverse(t *testing.T) {
+	change, err := Shelve("preview/x", shelved, InLane("preview/x", "auto"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	change.ID = 7
+	for i := range change.Steps {
+		change.Steps[i].ToSum = change.Steps[i].FromSum
+	}
+
+	back := Reverse(change)
+	if back.Kind != model.ChangeUndo || back.Undoes != 7 || back.Folder != "preview/x" || len(back.Steps) != 3 {
+		t.Fatalf("reverse %+v", back)
+	}
+	for i, step := range back.Steps {
+		orig := change.Steps[len(change.Steps)-1-i]
+		if step.Kind != model.StepMove || step.From != orig.To || step.To != orig.From || step.FromSum != orig.FromSum {
+			t.Errorf("step %d: %+v for %+v", i, step, orig)
+		}
+	}
+}
+
+func TestShelveRefusesNoFiles(t *testing.T) {
+	if _, err := Shelve("preview/x", nil, InLane("preview/x", "auto")); !errors.Is(err, ErrPlan) {
+		t.Errorf("no files: %v", err)
+	}
+}

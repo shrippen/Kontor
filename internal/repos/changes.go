@@ -152,19 +152,31 @@ func (r *Changes) MarkDone(id int64, seq int, sum string) error {
 // transaction. Without an entry the folder is gone.
 func (r *Changes) Finish(change model.Change, entry *model.Entry) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("UPDATE changes SET state = ?, note = '' WHERE id = ?", model.StateApplied, change.ID); err != nil {
+		if err := end(tx, change); err != nil {
 			return err
-		}
-		if change.Undoes != 0 {
-			if _, err := tx.Exec("UPDATE changes SET state = ? WHERE id = ?", model.StateUndone, change.Undoes); err != nil {
-				return err
-			}
 		}
 		if entry == nil {
 			return dropAlbum(tx, change.Folder)
 		}
 		return putAlbum(tx, *entry)
 	})
+}
+
+// End marks a change applied that left the library alone: no entry of the
+// catalogue changes.
+func (r *Changes) End(change model.Change) error {
+	return db.Tx(r.db, func(tx *sql.Tx) error { return end(tx, change) })
+}
+
+func end(tx *sql.Tx, change model.Change) error {
+	if _, err := tx.Exec("UPDATE changes SET state = ?, note = '' WHERE id = ?", model.StateApplied, change.ID); err != nil {
+		return err
+	}
+	if change.Undoes == 0 {
+		return nil
+	}
+	_, err := tx.Exec("UPDATE changes SET state = ? WHERE id = ?", model.StateUndone, change.Undoes)
+	return err
 }
 
 func (r *Changes) steps(id int64) ([]model.Step, error) {

@@ -406,9 +406,13 @@ func (w *Writer) move(root model.Root, from, to string) error {
 }
 
 // prune removes the folders that became empty, up to the root. A link to a
-// folder stays.
+// folder stays; so does a lane of the inbox (auto, preview, bootleg): the
+// watch does not see one made again.
 func (w *Writer) prune(root model.Root, dir string) error {
 	for dir != w.folders[root] {
+		if root == model.RootInbox && filepath.Dir(dir) == w.folders[root] {
+			return nil
+		}
 		err := unix.Rmdir(dir)
 		if errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, unix.EEXIST) || errors.Is(err, unix.ENOTDIR) {
 			return nil

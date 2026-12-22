@@ -89,6 +89,10 @@ inbox.other: or ID / address
 inbox.plan: "Preview: %s files"
 inbox.previewmany: Preview chosen
 inbox.previewmany.hint: Folders with a current preview are skipped.
+inbox.lane: Target lane
+inbox.movemany: Move
+inbox.trashmany: To the trash
+inbox.shelvehint: "Moving and deleting skips folders with a running preview; deleting only moves to the trash."
 inbox.storemany: Store chosen
 inbox.pick: "Choose: %s"
 inbox.asked: "%s requests taken, %s skipped."

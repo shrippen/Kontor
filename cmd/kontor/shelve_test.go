@@ -1,0 +1,179 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/inbox"
+	"kontor/internal/testkit"
+)
+
+// gone says whether the search of a folder is no longer stored.
+func gone(t *testing.T, matches *repos.Matches, folder string) func() bool {
+	return func() bool {
+		_, ok := stored(t, matches)[folder]
+		return !ok
+	}
+}
+
+// shelved returns the number of the newest change of that kind.
+func shelved(t *testing.T, a *app) int64 {
+	t.Helper()
+	list, err := a.changes.List(100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range list {
+		if c.Kind == model.ChangeShelve {
+			return c.ID
+		}
+	}
+	t.Fatal("no change of kind shelve")
+	return 0
+}
+
+// albumAt checks that the files of an album of two titles are in the inbox
+// below there and not below elsewhere.
+func albumAt(t *testing.T, folders map[model.Root]string, there, elsewhere string) {
+	t.Helper()
+	for _, name := range []string{"track 1.flac", "track 2.flac", "cover.jpg"} {
+		if !onDisk(folders, model.RootInbox, there+"/"+name) || onDisk(folders, model.RootInbox, elsewhere+"/"+name) {
+			t.Errorf("%s is not in %s alone", name, there)
+		}
+	}
+}
+
+func onDisk(folders map[model.Root]string, root model.Root, rel string) bool {
+	_, err := os.Stat(filepath.Join(folders[root], rel))
+	return err == nil
+}
+
+// A folder in preview is moved to bootleg: it is offered there as a
+// bootleg, and its old preview can no longer be stored. The history shows
+// the move and undo brings the folder back.
+func TestShelveMoveToBootleg(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/one")
+	searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"preview/one": 80})
+	watching(t, a)
+	if err := a.inbox.AskPreview("preview/one", testRelease); err != nil {
+		t.Fatal(err)
+	}
+	old := settled(t, a, "preview/one")
+	library := testkit.Tree(t, folders[model.RootLibrary])
+
+	if taken, skipped, err := a.inbox.AskMoves([]string{"preview/one"}, "bootleg"); err != nil || taken != 1 || skipped != 0 {
+		t.Fatalf("move: taken %d, skipped %d, %v, want 1, 0, nil", taken, skipped, err)
+	}
+	waitFor(t, "the move", gone(t, matches, "preview/one"))
+	albumAt(t, folders, "bootleg/one", "preview/one")
+	if !onDisk(folders, model.RootInbox, "preview") {
+		t.Error("the lane preview is gone")
+	}
+	if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
+		t.Errorf("the library changed: %v", got)
+	}
+
+	// The preview of the old place cannot be stored, not even once the
+	// folder is searched again where it lies now.
+	if err := a.inbox.AskStore("preview/one", old); !errors.Is(err, inbox.ErrNoFolder) {
+		t.Errorf("store of the old preview: %v, want ErrNoFolder", err)
+	}
+	if err := a.inbox.Pass(context.Background(), time.Now().Add(2*time.Minute), inbox.OnlySearch); err != nil {
+		t.Fatal(err)
+	}
+	r := resultOf(t, a, "bootleg/one")
+	if !r.Bootleg || !r.Askable || r.PlanID != 0 {
+		t.Errorf("bootleg/one: bootleg %v, askable %v, plan %d, want a bootleg to preview", r.Bootleg, r.Askable, r.PlanID)
+	}
+	if err := a.inbox.AskStore("preview/one", old); !errors.Is(err, inbox.ErrNoFolder) {
+		t.Errorf("store of the old preview after the search: %v, want ErrNoFolder", err)
+	}
+
+	id := shelved(t, a)
+	if out := kontor(t, "changes"); !strings.Contains(out, "shelve") {
+		t.Errorf("the history does not show the move:\n%s", out)
+	}
+	kontor(t, "undo", fmt.Sprint(id))
+	albumAt(t, folders, "preview/one", "bootleg/one")
+}
+
+// An imported folder is deleted: it lies in the trash, the library keeps
+// the album, and undo brings the folder back.
+func TestShelveTrashStored(t *testing.T) {
+	a, folders, matches := autoApp(t, "auto/sure")
+	later := searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"auto/sure": 100})
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	importsShown(t, a, map[string]model.ChangeState{"auto/sure": model.StateApplied})
+	library := testkit.Tree(t, folders[model.RootLibrary])
+	watching(t, a)
+
+	if taken, skipped, err := a.inbox.AskTrash([]string{"auto/sure"}); err != nil || taken != 1 || skipped != 0 {
+		t.Fatalf("trash: taken %d, skipped %d, %v, want 1, 0, nil", taken, skipped, err)
+	}
+	waitFor(t, "the trash", gone(t, matches, "auto/sure"))
+	if onDisk(folders, model.RootInbox, "auto/sure") || !onDisk(folders, model.RootInbox, "auto") {
+		t.Error("the folder is still in the inbox, or its lane is gone")
+	}
+	for _, name := range []string{"track 1.flac", "track 2.flac", "cover.jpg"} {
+		found, err := filepath.Glob(filepath.Join(folders[model.RootTrash], "*-inbox", "auto", "sure", name))
+		if err != nil || len(found) != 1 {
+			t.Errorf("%s in the trash: %v %v", name, found, err)
+		}
+	}
+	if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
+		t.Errorf("the library changed: %v", got)
+	}
+
+	kontor(t, "undo", fmt.Sprint(shelved(t, a)))
+	if !onDisk(folders, model.RootInbox, "auto/sure/track 1.flac") {
+		t.Error("the folder is not back after undo")
+	}
+	if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
+		t.Errorf("the library changed by undo: %v", got)
+	}
+}
+
+// A folder whose import is running is left alone; a folder of the same
+// name in the target lane stops the move and is shown as a problem.
+func TestShelveNotNow(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/busy", "preview/twin", "bootleg/twin", "preview/free")
+	searchAll(t, a)
+	watching(t, a)
+
+	// An import of preview/busy that a crash left running.
+	busy := model.Change{Kind: model.ChangeImport, State: model.StateRunning, Folder: "Gone/Busy", Created: time.Now(), Steps: []model.Step{
+		{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: "preview/busy/missing.flac"}, To: model.Place{Root: model.RootLibrary, Rel: "Gone/Busy/1.flac"}},
+	}}
+	if _, err := repos.NewChanges(a.db).Add(busy); err != nil {
+		t.Fatal(err)
+	}
+
+	all := []string{"preview/busy", "preview/twin", "preview/free"}
+	if taken, skipped, err := a.inbox.AskMoves(all, "bootleg"); err != nil || taken != 3 || skipped != 0 {
+		t.Fatalf("move: taken %d, skipped %d, %v, want 3, 0, nil", taken, skipped, err)
+	}
+	waitFor(t, "the free folder", gone(t, matches, "preview/free"))
+
+	if !onDisk(folders, model.RootInbox, "preview/busy/track 1.flac") {
+		t.Error("a folder being imported was moved")
+	}
+	if !onDisk(folders, model.RootInbox, "preview/twin/track 1.flac") {
+		t.Error("a folder was moved onto its namesake")
+	}
+	if p := stored(t, matches)["preview/twin"].Problem; !strings.Contains(p, "exists already") {
+		t.Errorf("problem of the twin: %q", p)
+	}
+}
