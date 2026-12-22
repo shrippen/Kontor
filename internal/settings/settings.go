@@ -43,9 +43,11 @@ type Settings struct {
 	ScanEvery time.Duration `yaml:"scan_every"`
 	// Sure is the match in percent from which an album in auto imports
 	// itself.
-	Sure  int   `yaml:"sure"`
-	Paths Paths `yaml:"paths"`
-	Tags  Tags  `yaml:"tags"`
+	Sure int `yaml:"sure"`
+	// Lyrics asks LRCLIB for the lyrics of each track on import.
+	Lyrics bool  `yaml:"lyrics"`
+	Paths  Paths `yaml:"paths"`
+	Tags   Tags  `yaml:"tags"`
 }
 
 // Paths are the rules for folder and file names (package paths).
@@ -76,7 +78,7 @@ type Tags struct {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure}
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, Sure: defaultSure, Lyrics: true}
 	path := filepath.Join(configDir, FileName)
 
 	file, err := os.Open(path)

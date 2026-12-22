@@ -93,3 +93,49 @@ func TestOpenOldPlanned(t *testing.T) {
 		}
 	}
 }
+
+// A database at 0011 gets the content column; its steps keep "" there.
+func TestOpenOldSteps(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	before := slices.Index(names, "migrations/0012_content.sql")
+	for _, name := range names[:before] {
+		script, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(string(script)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+	for _, s := range []string{fmt.Sprintf("PRAGMA user_version = %d", before),
+		"INSERT INTO changes (kind, title, folder, state, created) VALUES ('import', 'A', 'A/One', 'applied', 1)",
+		"INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after) VALUES (1, 0, 'copy', 'inbox', 'a/1.flac', 'library', 'A/One/1.flac', 's', '{}', '{}')"} {
+		if _, err := old.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	var content string
+	if err := d.QueryRow("SELECT content FROM steps WHERE change_id = 1").Scan(&content); err != nil || content != "" {
+		t.Errorf("content %q %v", content, err)
+	}
+	if _, err := d.Exec("UPDATE steps SET content = 'x'"); err != nil {
+		t.Errorf("content column: %v", err)
+	}
+}

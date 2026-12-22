@@ -90,6 +90,7 @@ inbox.plan: "Preview: %s files"
 inbox.stale: The folder has changed since the preview; a new preview is needed.
 inbox.for: "Preview for: %s"
 inbox.computing: Preview is being worked out
+inbox.written: "new:"
 inbox.tag.new: new
 inbox.tag.removed: removed
 inbox.tag.changed: changed

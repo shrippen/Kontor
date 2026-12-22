@@ -33,3 +33,12 @@ func TestView(t *testing.T) {
 		t.Errorf("tags %+v, want %+v", got[0].Tags, want)
 	}
 }
+
+// A written file shows its target only.
+func TestViewWrite(t *testing.T) {
+	place := model.Place{Root: model.RootLibrary, Rel: "A/01.lrc"}
+	got := change.View(model.Change{Steps: []model.Step{{Kind: model.StepWrite, From: place, To: place, Content: "x"}}})
+	if len(got) != 1 || got[0].Kind != model.StepWrite || got[0].From != "" || got[0].To != "library:A/01.lrc" {
+		t.Errorf("step %+v", got)
+	}
+}

@@ -33,7 +33,7 @@ func config(t *testing.T, folders files.Folders, readOnly bool) {
 	}
 	// The rules of the example, with the folders of the test.
 	_, rules, _ := strings.Cut(string(example), "paths:")
-	text := fmt.Sprintf("inbox: %s\nlibrary: %s\ntrash: %s\nread_only: %v\npaths:%s",
+	text := fmt.Sprintf("inbox: %s\nlibrary: %s\ntrash: %s\nread_only: %v\nlyrics: false\npaths:%s",
 		folders[model.RootInbox], folders[model.RootLibrary], folders[model.RootTrash], readOnly, rules)
 	if err := os.WriteFile(filepath.Join(dir, "kontor.yaml"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
@@ -183,7 +183,7 @@ func TestImportAsRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, repos.NewMatches(a.db), rules)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), nil, a.changes, repos.NewMatches(a.db), rules)
 
 	found, err := a.inbox.Preview(context.Background(), "new album", "11111111-2222-3333-4444-555555555555", model.OriginOwner)
 	if err != nil {
@@ -238,7 +238,7 @@ func TestSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, repos.NewMatches(a.db), rules)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), nil, a.changes, repos.NewMatches(a.db), rules)
 
 	var out bytes.Buffer
 	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
@@ -300,7 +300,7 @@ func TestSearchCloserCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, repos.NewMatches(a.db), rules)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), nil, a.changes, repos.NewMatches(a.db), rules)
 
 	var out bytes.Buffer
 	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
@@ -328,7 +328,7 @@ func TestSearchNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, repos.NewMatches(a.db), rules)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), nil, a.changes, repos.NewMatches(a.db), rules)
 
 	var out bytes.Buffer
 	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
@@ -421,7 +421,7 @@ func TestRefreshInbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	matches := repos.NewMatches(a.db)
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, matches, rules)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), nil, a.changes, matches, rules)
 	ctx := context.Background()
 
 	// Just written: not yet.
@@ -584,7 +584,7 @@ func refresher(t *testing.T, folders files.Folders, srv *httptest.Server) (*app,
 		t.Fatal(err)
 	}
 	matches := repos.NewMatches(a.db)
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), a.changes, matches, rules)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), nil, a.changes, matches, rules)
 	return a, matches
 }
 

@@ -18,6 +18,10 @@ scan_every: 6h
 # itself; from 80 to 100. Below it, the album waits for your choice.
 sure: 95
 
+# On import, fetch the lyrics of each track without a .lrc of its own from
+# LRCLIB and save them as .lrc next to the file, as beets did.
+lyrics: true
+
 # Folder and file names, written as in beets. The first rule that fits
 # counts; the last has no "when". "when" names fields and a text each must
 # contain, upper and lower case alike.

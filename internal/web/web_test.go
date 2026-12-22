@@ -70,12 +70,13 @@ const password = "harbour lights"
 // serve starts the pages, with a sign-in the requests of get carry.
 func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 	t.Helper()
-	server, _ := serveInbox(t, d, lib, testkit.Folders(t))
+	server, _ := serveInbox(t, d, lib, testkit.Folders(t), nil)
 	return server
 }
 
 // serveInbox is serve on these folders, also giving the inbox the pages use.
-func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Folders) (*httptest.Server, *inbox.Service) {
+// words finds the lyrics of the previews, nil none.
+func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Folders, words inbox.Lyrics) (*httptest.Server, *inbox.Service) {
 	t.Helper()
 	signIn := auth.New(repos.NewAuth(d))
 	if err := signIn.SetPassword(password); err != nil {
@@ -89,7 +90,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	if err := changes.Adopt(); err != nil {
 		t.Fatal(err)
 	}
-	in := inbox.New(folders, nil, changes, repos.NewMatches(d), inbox.Rules{Paths: rules(t), Sure: 95})
+	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), inbox.Rules{Paths: rules(t), Sure: 95})
 	server := httptest.NewServer(web.Handler(lib, in, signIn))
 	t.Cleanup(server.Close)
 	tokens[server] = token

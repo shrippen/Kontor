@@ -29,9 +29,11 @@ type TagView struct {
 // StepView is one step as the command line and the pages show it.
 type StepView struct {
 	Kind model.StepKind
-	From string
+	From string // "" for a write step
 	To   string
-	Tags []TagView // by name
+	// Written is a new file with content of its own, not a copy.
+	Written bool
+	Tags    []TagView // by name
 }
 
 // View turns the steps of a change into what is shown: the one place that
@@ -40,6 +42,10 @@ func View(c model.Change) []StepView {
 	out := make([]StepView, 0, len(c.Steps))
 	for _, step := range c.Steps {
 		view := StepView{Kind: step.Kind, From: step.From.String(), To: step.To.String()}
+		// A new file has no source to show.
+		if step.Kind == model.StepWrite {
+			view.From, view.Written = "", true
+		}
 		for _, name := range slices.Sorted(maps.Keys(step.After)) {
 			view.Tags = append(view.Tags, tagView(name, step.Before[name], step.After[name]))
 		}

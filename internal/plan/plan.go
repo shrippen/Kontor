@@ -33,9 +33,15 @@ type Side struct {
 	Path string // below the library
 }
 
+// Written is a new file with content fetched before the preview (lyrics).
+type Written struct {
+	Path    string // below the library
+	Content string
+}
+
 // Import copies the tracks of one album into the library, then the side
-// files.
-func Import(title string, wishes []Wish, sides []Side) (model.Change, error) {
+// files, then writes the new files.
+func Import(title string, wishes []Wish, sides []Side, written []Written) (model.Change, error) {
 	if len(wishes) == 0 {
 		return model.Change{}, fmt.Errorf("%w: no tracks", ErrPlan)
 	}
@@ -89,6 +95,20 @@ func Import(title string, wishes []Wish, sides []Side) (model.Change, error) {
 			FromSum: side.Sum,
 		})
 	}
+
+	for _, file := range written {
+		if err := claim(file.Path); err != nil {
+			return model.Change{}, err
+		}
+		place := model.Place{Root: model.RootLibrary, Rel: file.Path}
+		change.Steps = append(change.Steps, model.Step{
+			Kind:    model.StepWrite,
+			From:    place,
+			To:      place,
+			FromSum: model.ContentSum(file.Content),
+			Content: file.Content,
+		})
+	}
 	return change, nil
 }
 
@@ -130,7 +150,7 @@ func Merge(now, want model.Tags) model.Tags {
 }
 
 // Reverse takes a change back: last step first. A copied file goes to the
-// trash, below a name for the change.
+// trash, below a name for the change; so is a written file.
 func Reverse(change model.Change) model.Change {
 	out := model.Change{
 		Kind:   model.ChangeUndo,
@@ -154,7 +174,7 @@ func trashName(change model.Change) string {
 // ReverseStep is the step that takes one step of a change back.
 func ReverseStep(change model.Change, step model.Step) model.Step {
 	back := step.From
-	if step.Kind == model.StepCopy {
+	if step.Kind == model.StepCopy || step.Kind == model.StepWrite {
 		back = model.Place{Root: model.RootTrash, Rel: path.Join(trashName(change), step.To.Rel)}
 	}
 	return model.Step{Kind: model.StepMove, From: step.To, To: back, FromSum: step.ToSum}

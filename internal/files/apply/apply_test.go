@@ -404,3 +404,103 @@ func TestLockSaysItWaits(t *testing.T) {
 		t.Errorf("log: %q", log.String())
 	}
 }
+
+func writeStep(content string) model.Step {
+	to := place(model.RootLibrary, "X/Y/1.lrc")
+	return model.Step{Kind: model.StepWrite, From: to, To: to, FromSum: model.ContentSum(content), Content: content}
+}
+
+func TestWriteStatus(t *testing.T) {
+	folders := testkit.Folders(t)
+	w := apply.New(folders, apply.Writable)
+	step := writeStep("[00:01.00]hi")
+	to := filepath.Join(folders[model.RootLibrary], step.To.Rel)
+
+	expect := func(name string, want apply.Status) {
+		t.Helper()
+		if status, err := w.Status(step); status != want || err != nil {
+			t.Errorf("%s: %s %v", name, status, err)
+		}
+	}
+	expect("planned", apply.Before)
+
+	if err := w.Do(step); err != nil {
+		t.Fatal(err)
+	}
+	expect("done", apply.After)
+
+	if err := os.WriteFile(to, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expect("other content", apply.Foreign)
+}
+
+func TestWriteContent(t *testing.T) {
+	folders := testkit.Folders(t)
+	w := apply.New(folders, apply.Writable)
+	step := writeStep("[00:01.00]hi\n")
+	if err := w.Do(step); err != nil {
+		t.Fatal(err)
+	}
+
+	to := filepath.Join(folders[model.RootLibrary], step.To.Rel)
+	if got, err := os.ReadFile(to); err != nil || string(got) != step.Content {
+		t.Errorf("content %q %v", got, err)
+	}
+	if sum, err := w.Sum(step.To); err != nil || sum != step.FromSum {
+		t.Errorf("sum %q %v", sum, err)
+	}
+	if tree := testkit.Tree(t, filepath.Dir(to)); len(tree) != 2 {
+		t.Errorf("a temporary file is left (folder and file expected): %v", tree)
+	}
+}
+
+func TestWriteNeverOverwrites(t *testing.T) {
+	folders := testkit.Folders(t)
+	step := writeStep("new")
+	to := filepath.Join(folders[model.RootLibrary], step.To.Rel)
+	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(to, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	w := apply.New(folders, apply.Writable)
+	if err := w.Do(step); !errors.Is(err, apply.ErrExists) {
+		t.Errorf("do: %v", err)
+	}
+	if got, err := os.ReadFile(to); err != nil || string(got) != "mine" {
+		t.Errorf("the file there changed: %q %v", got, err)
+	}
+
+	// Cleaning up leaves the file there (folder and file).
+	if err := w.Clean(step); err != nil {
+		t.Fatal(err)
+	}
+	if tree := testkit.Tree(t, filepath.Dir(to)); len(tree) != 2 {
+		t.Errorf("after clean: %v", tree)
+	}
+}
+
+func TestWriteReadOnlyAndInside(t *testing.T) {
+	folders := testkit.Folders(t)
+	base := filepath.Dir(folders[model.RootLibrary])
+	before := testkit.Tree(t, base)
+
+	if err := apply.New(folders, apply.ReadOnly).Do(writeStep("x")); !errors.Is(err, apply.ErrReadOnly) {
+		t.Errorf("read-only: %v", err)
+	}
+	if after := testkit.Tree(t, base); !maps.Equal(before, after) {
+		t.Error("files changed")
+	}
+
+	w := apply.New(folders, apply.Writable)
+	for _, rel := range []string{"../out.lrc", "/etc/out.lrc"} {
+		step := writeStep("x")
+		step.From.Rel, step.To.Rel = rel, rel
+		if err := w.Do(step); !errors.Is(err, files.ErrOutside) {
+			t.Errorf("%s: %v", rel, err)
+		}
+	}
+}

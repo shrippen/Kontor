@@ -42,7 +42,7 @@
 | E-14 | `.lrc`, `.elrc`, `.cue`, `.log` und Cover mitnehmen; unbekannte Dateien nie löschen (`.txt`-Liedtexte: Y-06) (gebaut: jede Datei ein Kopierschritt ohne Tags, nach den Titeln, mit Prüfsumme und Undo wie die Titel; `.lrc`/`.elrc` mit dem Namen des neuen Titels, `.cue` und `.log` mit ihrem Namen, ein Bild `cover`/`folder`/`front` als `cover.<endung>`; nur aus dem Albumordner und den Disc-Ordnern; alles andere bleibt im Eingang, die Vorschau nennt es) | M | 2 |
 | E-15 | Dateien im Browser hochladen | S | 2 |
 | E-16 | Fingerabdruck (AcoustID), wenn Tags fehlen; auch als Hinweis für die Zuordnung (E-08) und für Alben aus `prepare` (Eigentümer 21.12.2026: übernehmen) | S | 3 |
-| E-17 | Beim Import ergänzen, wie bisher in beets: Genres von Last.fm (bis 5), Lyrics, Lautheit (ffmpeg), Tonart (keyfinder); Lyrics nur als `.lrc` (Y-03) | S | 2 |
+| E-17 | Beim Import ergänzen, wie bisher in beets: Genres von Last.fm (bis 5), Lyrics, Lautheit (ffmpeg), Tonart (keyfinder); Lyrics nur als `.lrc` (Y-03) (begonnen: Lyrics von LRCLIB beim Import, #54) | S | 2 |
 | E-18 | Beim Import aufräumen, abschaltbar: Kommentar leeren, eingebettetes Cover entfernen, Cover als `cover.*` (begonnen: beim Import wird ein Cover als `cover.<endung>` mitgenommen, #52; der Schalter fehlt noch) | M | 2 |
 | E-19 | IDs von Discogs, Bandcamp, Spotify, Deezer, Beatport, Tidal aus MusicBrainz übernehmen | S | 2 |
 
@@ -78,7 +78,7 @@
 | C-04 | Disc-Bilder (`disc1.jpg` im Ordner der CD) für mehrteilige Alben, aus dem Cover Art Archive (Bildtyp „Medium“) | S | 4 |
 | Y-01 | Lyrics suchen; unsichere Treffer erst nach deinem Ja. Quellen (Eigentümer 21.12.2026): LRCLIB, Genius, Musixmatch aus wrtag; lrc.red, lrcmux, Unison als neue Quellen im wrtag-Fork; KuGou, NetEase, QQ, Genie, stixoi, lyrics.ovh als Plugins. Kontor wählt: synchron vor Klartext, Länge ±3 s, passendes Album. Beim Import (E-17, mit der Auswahl ab Phase 4; davor nur LRCLIB) und als Wartungsvorschlag | M | 4 |
 | Y-02 | Text und Zeiten ändern, alle Zeiten verschieben | M | 4 |
-| Y-03 | Speichern als `.lrc` neben der Datei (Eigentümer 21.12.2026; nicht im Tag) | M | 4 |
+| Y-03 | Speichern als `.lrc` neben der Datei (Eigentümer 21.12.2026; nicht im Tag) (begonnen: beim Import als write-Schritt, #54) | M | 4 |
 | Y-04 | Als instrumental markieren, dann keine Suche mehr | M | 4 |
 | Y-05 | Wortgenaue Lyrics (`.elrc`) erhalten | S | 4 |
 | Y-06 | Klartext-Lyrics (`.txt`, von Navidrome als Liedtext gelesen): ohne `.lrc` daneben in eine `.lrc` ohne Zeiten umwandeln; neben einer `.lrc` oder ohne Musik zum Löschen vorschlagen (Eigentümer 21.12.2026); löschen nur in den Papierkorb (A-02) und nie vor der Umwandlung. Erst als Wartungsvorschlag, schreiben mit Phase 2 (Vorschlag gebaut: je Album, wie viele `.lrc` werden und wie viele überflüssig sind) | M | 1/2 |

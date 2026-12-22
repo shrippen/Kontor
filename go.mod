@@ -19,6 +19,7 @@ require (
 
 require (
 	github.com/KarpelesLab/reflink v1.0.2 // indirect
+	github.com/andybalholm/cascadia v1.3.5 // indirect
 	github.com/araddon/dateparse v0.0.0-20210429162001-6b43995a97de // indirect
 	github.com/argusdusty/treelock v0.0.0-20180405040243-bde644eb4b53 // indirect
 	github.com/goccy/go-yaml v1.19.2 // indirect
@@ -28,6 +29,7 @@ require (
 	github.com/ncruces/julianday v1.0.0 // indirect
 	github.com/sergi/go-diff v1.4.5 // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 )
 
 replace go.senan.xyz/wrtag => github.com/shrippen/wrtag v0.34.1-0.20261221090254-21c4b3dec0c6
