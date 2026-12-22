@@ -23,7 +23,9 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/change"
+	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/settings"
 
@@ -75,6 +77,8 @@ type app struct {
 	changes *change.Service
 	inbox   *inbox.Service
 	library *library.Service
+	history *history.Service
+	queue   *jobs.Queue
 	auth    *auth.Service
 	refresh *library.Refresh // nil: Navidrome is not told
 }
@@ -106,7 +110,8 @@ func open() (*app, error) {
 		mode = apply.ReadOnly
 	}
 	folders := set.Folders()
-	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, mode), folders)
+	log, queue := repos.NewChanges(d), jobs.New()
+	changes := change.New(log, repos.NewMark(d), apply.New(folders, mode), folders)
 	refresh := newRefresh(set)
 	if refresh != nil {
 		changes.OnApplied(refresh.Changed)
@@ -116,10 +121,20 @@ func open() (*app, error) {
 	if set.Lyrics {
 		words = lyrics.New(nil)
 	}
-	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules)
+	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
-	return &app{set: set, refresh: refresh, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: in, library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
-		auth: auth.New(repos.NewAuth(d))}, nil
+	return &app{
+		set:     set,
+		db:      d,
+		backups: filepath.Join(dir, backupDir),
+		changes: changes,
+		inbox:   in,
+		library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
+		history: history.New(changes, log, queue),
+		queue:   queue,
+		auth:    auth.New(repos.NewAuth(d)),
+		refresh: refresh,
+	}, nil
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {

@@ -8,10 +8,14 @@ import (
 	"strings"
 
 	"kontor/internal/model"
+	"kontor/internal/services/history"
 )
 
 // tabs of the album page, in order.
-var tabs = []string{"titel", "texte", "tags", "dateien"}
+var tabs = []string{"titel", "texte", "tags", "dateien", historyTab}
+
+// historyTab lists the changes of the album.
+const historyTab = "verlauf"
 
 type tagRow struct{ Name, Value string }
 
@@ -37,6 +41,8 @@ type albumData struct {
 	Tags   []tagRow
 	Path   []string // the folders down to the album
 	Files  []string // its files, tracks first
+
+	History []history.Entry // its changes, on historyTab
 }
 
 func (s *server) album(w http.ResponseWriter, r *http.Request) {
@@ -79,6 +85,12 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, f := range entry.Others {
 		data.Files = append(data.Files, f.Name)
+	}
+	if data.Tab == historyTab {
+		if data.History, err = s.history.Of(entry.Album.Folder); err != nil {
+			s.fail(w, err)
+			return
+		}
 	}
 	s.render(w, r, "album", entry.Album.Title, data)
 }

@@ -25,7 +25,9 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/change"
+	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
@@ -90,12 +92,18 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	if err := changes.Adopt(); err != nil {
 		t.Fatal(err)
 	}
-	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95})
-	server := httptest.NewServer(web.Handler(lib, in, signIn))
+	queue := jobs.New()
+	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95}, queue)
+	queues[in] = queue
+	past := history.New(changes, repos.NewChanges(d), queue)
+	server := httptest.NewServer(web.Handler(lib, in, past, signIn))
 	t.Cleanup(server.Close)
 	tokens[server] = token
 	return server, in
 }
+
+// queues holds the queue of each inbox, which watching serves.
+var queues = map[*inbox.Service]*jobs.Queue{}
 
 // tokens holds each server's sign-in.
 var tokens = map[*httptest.Server]string{}
@@ -255,15 +263,21 @@ func TestSpeed(t *testing.T) {
 	folders := testkit.Folders(t)
 	server, _ := serveInbox(t, d, library.New(albums, repos.NewMark(d), folders, rules(t)), folders, nil)
 	for _, path := range []string{"/eingang", "/", "/?farbe=words", "/bibliothek", "/bibliothek?ansicht=liste&sortierung=artist", "/bibliothek?q=album%2012", "/wartung", "/wartung?art=noid"} {
-		get(t, server, path, "de") // warm up
-		start := time.Now()
-		if code, _ := get(t, server, path, "de"); code != http.StatusOK {
-			t.Errorf("%s: %d", path, code)
-		}
-		// Under the race detector the budget grows; CI also measures without it.
-		if took, budget := time.Since(start), pageBudget*raceSlowdown; took > budget {
-			t.Errorf("%s took %v, more than %v", path, took, budget)
-		}
+		timed(t, server, path)
+	}
+}
+
+// timed checks that a page answers within the budget.
+func timed(t *testing.T, server *httptest.Server, path string) {
+	t.Helper()
+	get(t, server, path, "de") // warm up
+	start := time.Now()
+	if code, _ := get(t, server, path, "de"); code != http.StatusOK {
+		t.Errorf("%s: %d", path, code)
+	}
+	// Under the race detector the budget grows; CI also measures without it.
+	if took, budget := time.Since(start), pageBudget*raceSlowdown; took > budget {
+		t.Errorf("%s took %v, more than %v", path, took, budget)
 	}
 }
 

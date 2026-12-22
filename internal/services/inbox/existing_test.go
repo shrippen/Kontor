@@ -7,6 +7,7 @@ import (
 	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
 )
 
 // The hint that storing adds the album twice belongs to a release found
@@ -25,7 +26,7 @@ func TestThereKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(nil, nil, nil, nil, nil, albums, Rules{})
+	s := New(nil, nil, nil, nil, nil, albums, Rules{}, jobs.New())
 	row := func(release, existing string) Result {
 		return Result{Found: model.Found{Folder: "preview/x", Existing: existing, Candidates: []model.Candidate{{ReleaseID: release}}}}
 	}
@@ -71,7 +72,7 @@ func TestThereReplacePlan(t *testing.T) {
 	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "B/Two", ReleaseID: "rel-2"}}}); err != nil {
 		t.Fatal(err)
 	}
-	s := New(nil, nil, nil, nil, nil, albums, Rules{})
+	s := New(nil, nil, nil, nil, nil, albums, Rules{}, jobs.New())
 
 	planned := model.Change{ID: 1, Folder: "A/New", Replaces: "B/Two", Steps: []model.Step{
 		{Kind: model.StepMove},

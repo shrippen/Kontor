@@ -130,13 +130,14 @@ edit, cover, lyrics, moving folders, undo):
 
 ## Known deviations
 
-- Phase 0 built only the first blocks. Missing: `jobs` (until then `services/change` runs
-  one change at a time under a lock of its own; the limit of one request per second to
-  MusicBrainz holds per process), the topics under `services/` except
-  `inbox` and `library`, the findings in
+- Phase 0 built only the first blocks. Missing: the topics under `services/` except
+  `auth`, `history`, `inbox` and `library`, the findings in
   `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags and picture.
-- Until `jobs` exists, `services/inbox` has a queue of its own for the owner's requests (preview, store)
-  (`asks`, in memory, lost on restart) and a second goroutine in `Watch` that serves it.
+- `jobs` is only the queue of the owner's requests (preview, store, move, trash, undo,
+  retry), one after the other, in memory: lost on restart. Missing: resuming, locking
+  folders (`services/change` runs one change at a time under a lock of its own), and the
+  other runs (scan, backup and the inbox watch are goroutines of `cmd/kontor`; the limit
+  of one request per second to MusicBrainz holds per process).
 - `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
   maintenance page); `services/inbox` computes a new album's path without it, and
   `services/change` refuses a second album for a folder.

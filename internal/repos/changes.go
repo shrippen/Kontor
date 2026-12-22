@@ -124,9 +124,26 @@ func (r *Changes) List(limit int) ([]model.Change, error) {
 	return out, rows.Err()
 }
 
+// Page returns the numbers of limit changes after the first offset, newest
+// first. Here and in OfFolder a preview is left out: it changed nothing.
+func (r *Changes) Page(limit, offset int) ([]int64, error) {
+	return r.ids("SELECT id FROM changes WHERE state <> ? ORDER BY id DESC LIMIT ? OFFSET ?", model.StatePlanned, limit, offset)
+}
+
+// OfFolder returns the numbers of the changes that write or replace a
+// library folder, newest first; a shelve's folder is one of the inbox.
+func (r *Changes) OfFolder(folder string) ([]int64, error) {
+	return r.ids("SELECT id FROM changes WHERE (folder = ? OR replaces = ?) AND kind <> ? AND state <> ? ORDER BY id DESC", folder, folder, model.ChangeShelve, model.StatePlanned)
+}
+
 // Unfinished returns the numbers of the changes a crash interrupted.
 func (r *Changes) Unfinished() ([]int64, error) {
-	rows, err := r.db.Query("SELECT id FROM changes WHERE state IN (?, ?) ORDER BY id", model.StateRunning, model.StateReverting)
+	return r.ids("SELECT id FROM changes WHERE state IN (?, ?) ORDER BY id", model.StateRunning, model.StateReverting)
+}
+
+// ids reads the numbers a query selects.
+func (r *Changes) ids(query string, args ...any) ([]int64, error) {
+	rows, err := r.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}

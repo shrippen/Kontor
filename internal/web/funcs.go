@@ -31,6 +31,7 @@ var funcs = template.FuncMap{
 	"pill":      pill,
 	"tagState":  tagState,
 	"rate":      rate,
+	"when":      when,
 	"folded":    func(steps []change.StepView) bool { return len(steps) > foldAfter },
 }
 
@@ -53,12 +54,20 @@ func pill(state model.ChangeState) string {
 	switch state {
 	case model.StateApplied:
 		return "applied"
-	case model.StateUndone:
+	case model.StateUndone, model.StatePlanned:
 		return "off"
 	case model.StateRunning, model.StateReverting:
 		return "run"
 	}
 	return "failed"
+}
+
+// when writes the day and time a change was made.
+func when(lang i18n.Lang, t time.Time) string {
+	if lang == i18n.German {
+		return t.Format("02.01.2006 15:04")
+	}
+	return t.Format("2006-01-02 15:04")
 }
 
 // decade names a board of the shelf: "1990", or "no year".

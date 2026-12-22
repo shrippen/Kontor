@@ -54,7 +54,7 @@ func TestAnswersInPreview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules)
+	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
 	a.inbox.Remember(repos.NewAnswers(a.db), time.Hour, time.Hour)
 
 	preview := func(release string, origin model.ChangeOrigin, want int32) error {

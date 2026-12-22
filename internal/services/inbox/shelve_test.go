@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -12,8 +13,42 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
 )
+
+// served lets the service take asks: its queue is served, but the worker is
+// held by a first job, so what is asked only waits.
+func served(t *testing.T, s *Service) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	held, done := make(chan struct{}), make(chan struct{})
+	hold := func(ctx context.Context) error { close(held); <-ctx.Done(); return nil }
+	if err := s.queue.Add(jobs.Job{Run: hold}); err != nil {
+		t.Fatal(err)
+	}
+	go func() { s.queue.Serve(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	<-held
+}
+
+// previewing is a preview of the folder that waits or runs.
+func previewing(t *testing.T, s *Service, folder string) {
+	t.Helper()
+	if err := s.queue.Add(jobs.Job{Kind: askPreview, Key: folder, Run: func(context.Context) error { return nil }}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// noAsks checks that no move and no trash of the folders waits.
+func noAsks(t *testing.T, s *Service, folders ...string) {
+	t.Helper()
+	for _, folder := range folders {
+		if s.queue.Busy(askMove, folder) || s.queue.Busy(askTrash, folder) {
+			t.Errorf("an ask of %s is queued", folder)
+		}
+	}
+}
 
 // shelver is a service that takes asks but serves none.
 func shelver(t *testing.T, folders ...string) (*Service, *repos.Changes) {
@@ -32,8 +67,8 @@ func shelver(t *testing.T, folders ...string) (*Service, *repos.Changes) {
 	}
 	folder := testkit.Folders(t)
 	log := repos.NewChanges(d)
-	s := New(folder, nil, nil, change.New(log, repos.NewMark(d), nil, folder), matches, repos.NewAlbums(d), Rules{})
-	s.writing.Store(true)
+	s := New(folder, nil, nil, change.New(log, repos.NewMark(d), nil, folder), matches, repos.NewAlbums(d), Rules{}, jobs.New())
+	served(t, s)
 	return s, log
 }
 
@@ -42,21 +77,19 @@ func shelver(t *testing.T, folders ...string) (*Service, *repos.Changes) {
 // twice; the others are counted as skipped.
 func TestAskMovesSkips(t *testing.T) {
 	s, _ := shelver(t, "preview/a", "preview/b", "bootleg/c")
-	s.counting("preview/a", +1)
+	previewing(t, s, "preview/a")
 
 	taken, skipped, err := s.AskMoves([]string{"preview/a", "preview/b", "preview/b", "bootleg/c", "bootleg/gone"}, "bootleg")
 	if err != nil || taken != 1 || skipped != 3 {
 		t.Errorf("taken %d, skipped %d, %v, want 1, 3, nil", taken, skipped, err)
 	}
-	if got := len(s.asks); got != 1 {
-		t.Errorf("%d asks queued, want 1", got)
+	if !s.queue.Busy(askMove, "preview/b") {
+		t.Error("the move of preview/b is not queued")
 	}
-	if a := <-s.asks; a.kind != askMove || a.folder != "preview/b" || a.lane != "bootleg" {
-		t.Errorf("ask %+v", a)
-	}
+	noAsks(t, s, "preview/a", "bootleg/c", "bootleg/gone")
 
 	// The preview is done: the folder may go.
-	s.counting("preview/a", -1)
+	s, _ = shelver(t, "preview/a")
 	if taken, _, err := s.AskTrash([]string{"preview/a"}); err != nil || taken != 1 {
 		t.Errorf("trash: taken %d, %v, want 1", taken, err)
 	}
@@ -72,36 +105,34 @@ func TestAskMovesRefused(t *testing.T) {
 		}
 	}
 
-	s.writing.Store(false)
+	s.queue = jobs.New() // not served
 	if _, _, err := s.AskMoves([]string{"preview/a"}, "auto"); !errors.Is(err, ErrReadOnly) {
 		t.Errorf("move: %v, want ErrReadOnly", err)
 	}
 	if _, _, err := s.AskTrash([]string{"preview/a"}); !errors.Is(err, ErrReadOnly) {
 		t.Errorf("trash: %v, want ErrReadOnly", err)
 	}
-	if got := len(s.asks); got != 0 {
-		t.Errorf("%d asks queued", got)
-	}
+	noAsks(t, s, "preview/a")
 }
 
 // A full queue skips the rest and counts them.
 func TestAskTrashFull(t *testing.T) {
 	var folders []string
-	for i := range askQueue + 3 {
+	for i := range jobs.Limit + 3 {
 		folders = append(folders, fmt.Sprintf("preview/album %02d", i))
 	}
 	s, _ := shelver(t, folders...)
 
 	taken, skipped, err := s.AskTrash(folders)
-	if err != nil || taken != askQueue || skipped != 3 {
-		t.Errorf("taken %d, skipped %d, %v, want %d, 3, nil", taken, skipped, err, askQueue)
+	if err != nil || taken != jobs.Limit || skipped != 3 {
+		t.Errorf("taken %d, skipped %d, %v, want %d, 3, nil", taken, skipped, err, jobs.Limit)
 	}
 }
 
 // Showing a move names target and reason per folder and queues nothing.
 func TestShowMoves(t *testing.T) {
 	s, _ := shelver(t, "preview/a", "preview/b", "bootleg/c")
-	s.counting("preview/b", +1)
+	previewing(t, s, "preview/b")
 
 	got, err := s.ShowMoves([]string{"preview/a", "preview/b", "bootleg/c", "bootleg/gone"}, "bootleg")
 	want := []Shelving{
@@ -116,9 +147,7 @@ func TestShowMoves(t *testing.T) {
 	if trash, err := s.ShowTrash([]string{"preview/a"}); err != nil || len(trash) != 1 || trash[0].To != "" || trash[0].Skip != "" {
 		t.Errorf("trash: %+v %v", trash, err)
 	}
-	if len(s.asks) != 0 {
-		t.Errorf("%d asks queued", len(s.asks))
-	}
+	noAsks(t, s, "preview/a", "preview/b", "bootleg/c", "bootleg/gone")
 	if _, err := s.ShowMoves([]string{"preview/a"}, "nope"); !errors.Is(err, ErrNoLane) {
 		t.Errorf("lane nope: %v", err)
 	}

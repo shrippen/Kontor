@@ -47,8 +47,7 @@ func (a *app) scan(ctx context.Context) (library.Result, error) {
 
 // watchInbox searches new albums in auto and preview (E-06) while the
 // server runs, and imports what is sure in auto (E-01) unless the
-// read-only switch is on; the same run stores what the owner asks for on
-// the inbox page. The search only reads; an import takes the lock of
+// read-only switch is on. The search only reads; an import takes the lock of
 // services/change.
 func (a *app) watchInbox(ctx context.Context) {
 	mode := inbox.AlsoImport
@@ -56,6 +55,15 @@ func (a *app) watchInbox(ctx context.Context) {
 		mode = inbox.OnlySearch
 	}
 	a.inbox.Watch(ctx, mode)
+}
+
+// work does what the owner asks for on the pages (store, move, undo), one
+// after the other; nothing while the read-only switch is on.
+func (a *app) work(ctx context.Context) {
+	if a.set.ReadOnly {
+		return
+	}
+	a.queue.Serve(ctx)
 }
 
 // newRefresh tells Navidrome about changes (A-07), or is nil: no address,

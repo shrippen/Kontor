@@ -27,6 +27,9 @@
   {{range .Tags}}<tr><td class="num">{{.Name}}</td><td>{{.Value}}</td></tr>{{end}}
   </tbody></table></div>
 
+  {{else if eq .Tab "verlauf"}}
+  {{if .History}}{{template "changes" (list $l .History)}}{{else}}<p>{{t $l "album.nohistory"}}</p>{{end}}
+
   {{else}}
   <ul class="dirtree">{{template "tree" (list .Path .Files)}}</ul>
   {{end}}

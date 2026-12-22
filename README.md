@@ -16,8 +16,10 @@ Stand: Phase 0, 20.12.2026. Vorerst privat, Lizenz GPL-3.0.
 
 ## Ausprobieren
 
-`kontor serve` zeigt die Sammlung im Browser (Regal, Bibliothek, Albumseite), sonst arbeitet Kontor auf der Kommandozeile. Einstellungen: `kontor.example.yaml`
+`kontor serve` zeigt die Sammlung im Browser (Regal, Bibliothek, Albumseite, Eingang, Wartung, Verlauf), sonst arbeitet Kontor auf der Kommandozeile. Einstellungen: `kontor.example.yaml`
 als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen und Tags. Solange `read_only: true` gilt, ändert Kontor keine Musikdatei.
+
+Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgängig“ und bei festgefahrenen Änderungen „Zustand davor herstellen“ tun nach einer Bestätigung, was `kontor undo` und `kontor retry` tun.
 
 | Befehl | Aufgabe |
 |---|---|

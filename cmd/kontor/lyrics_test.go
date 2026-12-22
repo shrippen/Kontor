@@ -80,7 +80,7 @@ func lyricsApp(t *testing.T, folders files.Folders, fake *fakeLRCLIB, on bool) *
 	if on {
 		words = lyrics.New(&http.Client{Transport: redirect{to}})
 	}
-	a.inbox = inbox.New(folders, nil, words, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules)
+	a.inbox = inbox.New(folders, nil, words, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
 	return a
 }
 

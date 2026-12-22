@@ -1,4 +1,4 @@
-{{define "navlinks"}}<a href="/"{{if eq .Page "regal"}} aria-current="page"{{end}}>{{t .Lang "nav.shelf"}}</a><a href="/bibliothek"{{if eq .Page "bibliothek"}} aria-current="page"{{end}}>{{t .Lang "nav.library"}}</a><a href="/eingang"{{if eq .Page "eingang"}} aria-current="page"{{end}}>{{t .Lang "nav.inbox"}}</a><a href="/wartung"{{if eq .Page "wartung"}} aria-current="page"{{end}}>{{t .Lang "nav.upkeep"}}</a>{{end}}
+{{define "navlinks"}}<a href="/"{{if eq .Page "regal"}} aria-current="page"{{end}}>{{t .Lang "nav.shelf"}}</a><a href="/bibliothek"{{if eq .Page "bibliothek"}} aria-current="page"{{end}}>{{t .Lang "nav.library"}}</a><a href="/eingang"{{if eq .Page "eingang"}} aria-current="page"{{end}}>{{t .Lang "nav.inbox"}}</a><a href="/wartung"{{if eq .Page "wartung"}} aria-current="page"{{end}}>{{t .Lang "nav.upkeep"}}</a><a href="/verlauf"{{if eq .Page "verlauf" "aenderung"}} aria-current="page"{{end}}>{{t .Lang "nav.history"}}</a>{{end}}
 
 {{define "art"}}<span class="cover-art"{{if .Color}} style="--c:{{css .Color}}"{{end}}>{{if .Color}}<img src="{{coverURL .Folder}}" alt="" loading="lazy" decoding="async">{{end}}</span>{{end}}
 
@@ -12,3 +12,28 @@
 {{else if .Err}}
 <div class="scan-strip"><div class="callout callout-warn">{{t $.Lang "scan.failed" .Err}}</div></div>
 {{end}}{{end}}{{end}}
+
+{{/* steps lists what a change does, file by file: (language, views). */}}
+{{define "steps"}}{{$l := index . 0}}<ul class="stack">{{range index . 1}}<li>{{if .Written}}{{t $l "inbox.written"}} <code>{{.To}}</code>{{else if .Trashes}}{{t $l "inbox.trashed"}} <code>{{.From}} → {{.To}}</code>{{else}}<code>{{.From}} → {{.To}}</code>{{end}}
+      <ul>{{if .DropsImages}}<li><span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span> {{t $l "inbox.images"}}</li>{{end}}{{if .KeepsImages}}<li>{{t $l "inbox.images.kept"}}</li>{{end}}{{range .Tags}}<li><span class="pill" data-state="{{tagState .Kind}}">{{t $l (print "inbox.tag." .Kind)}}</span> <code>{{.Name}}</code>: {{if and .Was .Will}}{{.Was}} → {{end}}{{if .Will}}{{.Will}}{{else}}{{.Was}}{{end}}</li>{{end}}</ul></li>{{end}}</ul>{{end}}
+
+{{/* changes is the table of changes: (language, entries). */}}
+{{define "changes"}}{{$l := index . 0}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "history.when"}}</th><th>{{t $l "history.what"}}</th><th>{{t $l "col.album"}}</th><th>{{t $l "history.state"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
+  <tbody>{{range index . 1}}<tr>
+    <td data-label="{{t $l "history.when"}}"><a href="/verlauf/{{.ID}}">{{when $l .Created}}</a></td>
+    <td data-label="{{t $l "history.what"}}">{{t $l (print "history.kind." .Kind)}}</td>
+    <td data-label="{{t $l "col.album"}}">{{.Album}}</td>
+    <td data-label="{{t $l "history.state"}}"><span class="pill" data-state="{{pill .State}}">{{t $l (print "history.state." .State)}}</span></td>
+    <td data-label="{{t $l "inbox.action"}}">{{template "change-action" (list $l .)}}</td>
+  </tr>{{end}}</tbody>
+</table></div>{{end}}
+
+{{/* change-action is the button of a change, or why it has none: (language, entry). */}}
+{{define "change-action"}}{{$l := index . 0}}{{with index . 1}}
+{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed}}</p>{{end}}
+{{if .Waiting}}<span class="pill" data-state="run">{{t $l "history.waiting"}}</span>
+{{else if eq .Action "undo"}}<form method="post" action="/verlauf/{{.ID}}/zuruecknehmen"><button class="btn btn-sm">{{t $l "history.undo"}}</button></form>
+{{else if eq .Action "retry"}}<form method="post" action="/verlauf/{{.ID}}/erneut"><button class="btn btn-sm">{{t $l "history.retry"}}</button></form>
+{{else if .Why}}<span class="sub">{{if .Other}}{{t $l (print "history.why." .Why) (str .Other)}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</span>{{end}}
+{{end}}{{end}}
