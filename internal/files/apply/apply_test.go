@@ -96,7 +96,9 @@ const wma = ".wma"
 func TestTagsInEveryFormat(t *testing.T) {
 	after := model.Tags{"TITLE": {"Ünï 曲"}, "ARTISTS": {"One", "Two"}, "TRACKNUMBER": {"3"}, "TRACKTOTAL": {"12"}, "DISCNUMBER": {"2"},
 		"DATE": {"2018-05-04"}, "COMPILATION": {"1"}, "MUSICBRAINZ_ALBUMID": {"id"}, "RELEASECOUNTRY": {"JP"},
-		"RELEASETYPE": {"album", "soundtrack"}, "MUSICBRAINZ_ALBUMCOMMENT": {"c"}, "COMMENT": nil}
+		"RELEASETYPE": {"album", "soundtrack"}, "MUSICBRAINZ_ALBUMCOMMENT": {"c"}, "COMMENT": nil,
+		"DISCOGS_ALBUMID": {"1"}, "BANDCAMP_ALBUM_ID": {"https://a.bandcamp.com/album/b"}, "SPOTIFY_ALBUM_ID": {"0aBcDeFgHiJkLmNoPqRsT1"},
+		"DEEZER_ALBUM_ID": {"2"}, "BEATPORT_ALBUM_ID": {"3"}, "TIDAL_ALBUM_ID": {"4"}}
 
 	for _, ext := range testkit.Formats {
 		folders := testkit.Folders(t)

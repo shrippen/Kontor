@@ -44,7 +44,7 @@
 | E-16 | Fingerabdruck (AcoustID), wenn Tags fehlen; auch als Hinweis für die Zuordnung (E-08) und für Alben aus `prepare` (Eigentümer 21.12.2026: übernehmen) | S | 3 |
 | E-17 | Beim Import ergänzen, wie bisher in beets: Genres von Last.fm (bis 5), Lyrics, Lautheit (ffmpeg), Tonart (keyfinder); Lyrics nur als `.lrc` (Y-03) (begonnen: Lyrics von LRCLIB beim Import, #54) | S | 2 |
 | E-18 | Beim Import aufräumen, abschaltbar: Kommentar leeren, eingebettetes Cover entfernen, Cover als `cover.*` (begonnen: beim Import wird ein Cover als `cover.<endung>` mitgenommen, #52; der Schalter fehlt noch; gebaut: Einstellung `tidy` (Standard an) leert beim Import `COMMENT` und entfernt eingebettete Bilder aus der Kopie, aber nur, wenn das Album eine Cover-Datei mitbekommt; `bootleg` bleibt unberührt, die Quelle auch; die Vorschau nennt die Bilder; #58; offen: ein eingebettetes Cover als `cover.*` herauslösen) | M | 2 |
-| E-19 | IDs von Discogs, Bandcamp, Spotify, Deezer, Beatport, Tidal aus MusicBrainz übernehmen | S | 2 |
+| E-19 | IDs von Discogs, Bandcamp, Spotify, Deezer, Beatport, Tidal aus MusicBrainz übernehmen (gebaut: aus den URL-Verknüpfungen des Release, ohne zusätzliche Anfrage, als `DISCOGS_ALBUMID`, `BANDCAMP_ALBUM_ID` (Adresse), `SPOTIFY_ALBUM_ID`, `DEEZER_ALBUM_ID`, `BEATPORT_ALBUM_ID`, `TIDAL_ALBUM_ID`; ohne Verknüpfung bleibt ein vorhandenes Tag; #65) | S | 2 |
 
 ## Warteplatz und Eintragshilfe
 
