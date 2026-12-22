@@ -137,12 +137,16 @@ func (s *Service) Entry(id int64) (Entry, error) {
 
 	key := keyOf(id)
 	e.Waiting = s.queue.Busy(runUndo, key) || s.queue.Busy(runRetry, key)
+	if e.Why != "" {
+		return e, nil // over by now: an old failure is of no interest
+	}
+
 	for _, kind := range []jobs.Kind{runUndo, runRetry} {
 		if failure := s.queue.Err(kind, key); failure != nil {
 			e.Failed = failure.Error()
 		}
 	}
-	if e.Why == "" && !e.Waiting && s.queue.Serving() {
+	if !e.Waiting && s.queue.Serving() {
 		e.Action = action
 	}
 	return e, nil

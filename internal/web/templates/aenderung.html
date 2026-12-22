@@ -1,12 +1,12 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
-<div class="page-head"><div><h1 class="page-title">{{if .Confirm}}{{t $l "history.confirm"}}{{else}}{{t $l "history.change" (str .ID)}}{{end}}</h1>
+<div class="page-head"><div><h1 class="page-title">{{if .Confirm}}{{t $l (print "history.confirm." .Confirm)}}{{else}}{{t $l "history.change" (str .ID)}}{{end}}</h1>
 <p class="sub">{{when $l .Created}} · {{t $l (print "history.kind." .Kind)}} · {{.Album}}</p></div></div>
 <p><span class="pill" data-state="{{pill .State}}">{{t $l (print "history.state." .State)}}</span></p>
 {{if .Note}}<p class="callout callout-warn">{{.Note}}</p>{{end}}
 {{if .Replaces}}<p class="sub">{{t $l "history.replaced" .Replaces}}</p>{{end}}
-{{if .Confirm}}<p class="callout callout-warn">{{t $l "history.warn"}}</p>
-<form class="btn-row" method="post" action="/verlauf/{{.ID}}/zuruecknehmen"><input type="hidden" name="confirm" value="1">
-  <button class="btn btn-primary btn-sm">{{t $l "history.yes"}}</button>
+{{if .Confirm}}<p class="callout callout-warn">{{t $l (print "history.warn." .Confirm)}}</p>
+<form class="btn-row" method="post" action="/verlauf/{{.ID}}/{{if eq .Confirm "undo"}}zuruecknehmen{{else}}erneut{{end}}"><input type="hidden" name="confirm" value="1">
+  <button class="btn btn-primary btn-sm">{{t $l (print "history.yes." .Confirm)}}</button>
   <a class="btn btn-outline btn-sm" href="/verlauf/{{.ID}}">{{t $l "confirm.cancel"}}</a>
 </form>{{else}}{{template "change-action" (list $l .Entry)}}{{end}}
 {{template "steps" (list $l .View)}}

@@ -197,6 +197,14 @@ func TestUndoRefused(t *testing.T) {
 	if entries, _, err := w.history.Page(1); err != nil || len(entries) != 1 {
 		t.Errorf("a refused undo left an entry: %v %d", err, len(entries))
 	}
+
+	// Taken back past the queue, as "kontor undo" does: the reason is old.
+	if err := w.log.SetState(c.ID, model.StateUndone, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.entry(t, c.ID); got.Failed != "" {
+		t.Errorf("undone, but still says %q", got.Failed)
+	}
 }
 
 // refused checks that the change has no undo, for this reason.
