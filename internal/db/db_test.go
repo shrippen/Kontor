@@ -231,3 +231,57 @@ func TestOpenOldImages(t *testing.T) {
 		t.Errorf("images column: %v", err)
 	}
 }
+
+// A database at 0014 keeps its stored searches, so open previews stay
+// valid, and gets the index by release and the columns for the
+// comparison (E-10).
+func TestOpenOldExisting(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	before := slices.Index(names, "migrations/0015_existing.sql")
+	if before < 0 {
+		t.Fatal("no migration 0015_existing.sql")
+	}
+	for _, name := range names[:before] {
+		script, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(string(script)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+	for _, s := range []string{fmt.Sprintf("PRAGMA user_version = %d", before),
+		"INSERT INTO matches (folder, changed, files, bytes, searched, candidates, problem) VALUES ('auto/A', 1, 2, 3, 4, '[]', '')"} {
+		if _, err := old.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	var n int
+	if err := d.QueryRow("SELECT count(*) FROM matches WHERE sound = '' AND existing = ''").Scan(&n); err != nil || n != 1 {
+		t.Errorf("%d stored searches without sound %v, want the old one kept: dropping it makes every open preview stale", n, err)
+	}
+	if _, err := d.Exec("UPDATE matches SET sound = '', existing = ''"); err != nil {
+		t.Errorf("columns: %v", err)
+	}
+	var index string
+	if err := d.QueryRow("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'albums' AND sql LIKE '%release_id%'").Scan(&index); err != nil {
+		t.Errorf("no index on albums(release_id): %v", err)
+	}
+}

@@ -32,7 +32,7 @@ func shelver(t *testing.T, folders ...string) (*Service, *repos.Changes) {
 	}
 	folder := testkit.Folders(t)
 	log := repos.NewChanges(d)
-	s := New(folder, nil, nil, change.New(log, repos.NewMark(d), nil, folder), matches, Rules{})
+	s := New(folder, nil, nil, change.New(log, repos.NewMark(d), nil, folder), matches, repos.NewAlbums(d), Rules{})
 	s.writing.Store(true)
 	return s, log
 }

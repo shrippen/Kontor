@@ -58,6 +58,7 @@ type Service struct {
 	lyrics  Lyrics // nil: no lyrics are asked for
 	changes *change.Service
 	matches *repos.Matches
+	albums  *repos.Albums // the catalogue: what the library holds already (E-10)
 	rules   Rules
 	asks    chan ask    // owner's requests to store an album, served by Watch
 	writing atomic.Bool // Watch serves asks: it runs in mode AlsoImport
@@ -76,14 +77,16 @@ type Rules struct {
 }
 
 // New returns the service.
-func New(folders files.Folders, mb *musicbrainz.Client, lyrics Lyrics, changes *change.Service, matches *repos.Matches, rules Rules) *Service {
-	return &Service{folders: folders, mb: mb, lyrics: lyrics, changes: changes, matches: matches, rules: rules, asks: make(chan ask, askQueue), previews: map[string]int{}}
+func New(folders files.Folders, mb *musicbrainz.Client, lyrics Lyrics, changes *change.Service, matches *repos.Matches, albums *repos.Albums, rules Rules) *Service {
+	return &Service{folders: folders, mb: mb, lyrics: lyrics, changes: changes, matches: matches, albums: albums, rules: rules, asks: make(chan ask, askQueue), previews: map[string]int{}}
 }
 
 // Preview is what an import would do.
 type Preview struct {
 	Change model.Change
 	Others []model.File // files in the folder that would not come along
+	// Existing is the library folder that holds the release already (E-10), or "".
+	Existing string
 }
 
 // Preview plans the import of an inbox folder as a MusicBrainz release.
@@ -145,8 +148,31 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 	if err != nil {
 		return Preview{}, err
 	}
-	planned, err = s.changes.Preview(planned, origin)
-	return Preview{Change: planned, Others: left}, err
+	return s.keep(planned, origin, wishes, left)
+}
+
+// keep stores the plan as a preview and names the album of the library
+// that holds the release already.
+func (s *Service) keep(planned model.Change, origin model.ChangeOrigin, wishes []plan.Wish, left []model.File) (Preview, error) {
+	planned, err := s.changes.Preview(planned, origin)
+	if err != nil {
+		return Preview{}, err
+	}
+	existing, err := s.existing(wishes)
+	return Preview{Change: planned, Others: left, Existing: existing}, err
+}
+
+// existing is the library folder that holds the release the wishes tag,
+// or "".
+func (s *Service) existing(wishes []plan.Wish) (string, error) {
+	if len(wishes) == 0 {
+		return "", nil
+	}
+	there, err := s.albums.OfRelease(wrkit.Get(wishes[0].Tags, model.TagReleaseID))
+	if err != nil || len(there) == 0 {
+		return "", err
+	}
+	return there[0], nil
 }
 
 // wanted is what a track should become: the proposal after the owner's
@@ -205,13 +231,20 @@ func (s *Service) sidesOf(folder string, come []sideFile) ([]plan.Side, error) {
 // (else the artist), the album and the number of its tracks, best match
 // with the folder's tags first. Nothing changes.
 func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate, error) {
+	candidates, _, err := s.look(ctx, folder)
+	return candidates, err
+}
+
+// look is Search that also sums up the sound of the folder (E-10).
+func (s *Service) look(ctx context.Context, folder string) ([]model.Candidate, model.Sound, error) {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
-		return nil, &folderError{err}
+		return nil, model.Sound{}, &folderError{err}
 	}
 	if len(found.Tracks) == 0 {
-		return nil, &folderError{fmt.Errorf("%w: %s", errEmpty, folder)}
+		return nil, model.Sound{}, &folderError{fmt.Errorf("%w: %s", errEmpty, folder)}
 	}
+	sound := model.SoundOf(found.Tracks, 0)
 
 	tags := found.Tracks[0].Tags
 	artist := wrkit.Get(tags, model.TagAlbumArtist)
@@ -221,7 +254,7 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
 	candidates, err := s.mb.Search(ctx, query)
 	if err != nil {
-		return nil, err
+		return nil, sound, err
 	}
 
 	// Each release against the folder's tags, each file as the track
@@ -232,10 +265,10 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 	for i, c := range candidates {
 		release, err := s.mb.Release(ctx, c.ReleaseID)
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return nil, sound, ctx.Err()
 		}
 		if err != nil && !lasting(err) {
-			return nil, err // a score missing only for now would be kept
+			return nil, sound, err // a score missing only for now would be kept
 		}
 		if err != nil {
 			slog.Warn("score release", "id", c.ReleaseID, "err", err)
@@ -254,7 +287,7 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 		off := func(c model.Candidate) int { return max(c.Tracks-len(have), len(have)-c.Tracks) }
 		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
 	})
-	return candidates, nil
+	return candidates, sound, nil
 }
 
 // assigned is the folder's tags in the order of the release's tracks as

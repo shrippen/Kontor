@@ -30,6 +30,7 @@ var funcs = template.FuncMap{
 	"percent":   percent,
 	"pill":      pill,
 	"tagState":  tagState,
+	"rate":      rate,
 	"folded":    func(steps []change.StepView) bool { return len(steps) > foldAfter },
 }
 
@@ -113,4 +114,30 @@ func facetName(lang i18n.Lang, value string) string {
 		return decade(lang, d)
 	}
 	return i18n.T(lang, "value."+value)
+}
+
+const (
+	hzPerKHz = 1000
+	// lossyDepth is the bit depth of a lossy track: none.
+	lossyDepth = 0
+)
+
+// rate writes what a sound holds of its quality: "96 kHz, 24 bit" for
+// lossless, "44,1 kHz, 192 kbit/s" for lossy.
+func rate(lang i18n.Lang, s model.Sound) string {
+	var parts []string
+	if s.SampleRate > 0 {
+		khz := strconv.FormatFloat(float64(s.SampleRate)/hzPerKHz, 'f', -1, 64)
+		if lang == i18n.German {
+			khz = strings.Replace(khz, ".", ",", 1)
+		}
+		parts = append(parts, khz+" kHz")
+	}
+	if s.BitDepth > lossyDepth {
+		parts = append(parts, strconv.Itoa(s.BitDepth)+" bit")
+	}
+	if s.BitDepth == lossyDepth && s.Bitrate > 0 {
+		parts = append(parts, strconv.Itoa(s.Bitrate)+" kbit/s")
+	}
+	return strings.Join(parts, ", ")
 }

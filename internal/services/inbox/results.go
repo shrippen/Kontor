@@ -23,6 +23,7 @@ type Result struct {
 	Computing bool              // a preview of it waits or runs
 	Stale     bool              // the folder changed after the preview: a new one is needed
 	Bootleg   bool              // from bootleg: never searched, keeps its own tags (E-03)
+	There     *There            // the album of the library it is in already, with both sounds (E-10); nil if none
 }
 
 // Choice is a release the owner may store a folder as.
@@ -39,31 +40,49 @@ func (s *Service) Results() ([]Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	folders := make([]string, 0, len(found))
+	for folder := range found {
+		folders = append(folders, folder)
+	}
+	tried, err := s.changes.TriedStates(folders)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Result, 0, len(found))
+	rows := make([]asked, 0, len(found))
 	for _, f := range found {
 		r := Result{Found: f, Bootleg: isBootleg(f.Folder)}
 		if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 			r.Percent = match.Percent(f.Candidates[0].Match)
 			r.Sure = isSure(f, s.rules.Sure)
 		}
-		if _, r.Import, err = s.changes.Tried(f.Folder); err != nil {
-			return nil, err
-		}
+		r.Import = tried[f.Folder]
 		r.Askable = s.Writes() && r.Import == ""
+		var planned model.Change
 		if r.Askable {
-			if err := s.offer(&r); err != nil {
+			if planned, err = s.offer(&r); err != nil {
 				return nil, err
 			}
 		}
 		out = append(out, r)
+		rows = append(rows, asked{r, planned})
+	}
+
+	// One read for all rows: a query per row is too slow for a full inbox.
+	cat, err := s.read(rows)
+	if err != nil {
+		return nil, err
+	}
+	for i, row := range rows {
+		out[i].There = thereIn(row.r, row.planned, cat)
 	}
 	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
 	return out, nil
 }
 
 // offer fills what an askable folder shows: the releases to choose from
-// and the newest preview of its import.
-func (s *Service) offer(r *Result) error {
+// and the newest preview of its import, which it returns.
+func (s *Service) offer(r *Result) (model.Change, error) {
 	for _, c := range r.Candidates {
 		r.Choices = append(r.Choices, Choice{Candidate: c, Percent: match.Percent(c.Match)})
 	}
@@ -73,7 +92,7 @@ func (s *Service) offer(r *Result) error {
 	r.Stale = planned.ID != 0 && stale(r.Found, planned)
 	r.Album = change.Album(planned)
 	r.Computing = s.computing(r.Folder)
-	return err
+	return planned, err
 }
 
 // Seen is the preview the row shows for storing together with others:

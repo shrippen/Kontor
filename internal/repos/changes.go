@@ -223,8 +223,8 @@ func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err e
 	prefix := folder + "/"
 	err = r.db.QueryRow(`SELECT c.id, c.state FROM changes c
 		WHERE c.kind = ? AND c.state IN (?, ?, ?, ?, ?, ?)
-		AND `+fromFolder+`
-		AND `+notShelved+`
+		AND `+fmt.Sprintf(fromFolder, "?")+`
+		AND `+fmt.Sprintf(notShelved, "?")+`
 		ORDER BY c.id DESC LIMIT 1`,
 		model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck,
 		model.RootInbox, prefix, prefix,
@@ -236,16 +236,50 @@ func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err e
 }
 
 // fromFolder holds when a step of change c takes a file from an inbox folder;
-// it needs the root, the folder with its "/" and the same again.
-const fromFolder = "EXISTS (SELECT 1 FROM steps s WHERE s.change_id = c.id AND s.from_root = ? AND substr(s.from_rel, 1, length(?)) = ?)"
+// it needs the root, then the folder with its "/" twice, as the SQL
+// expression given for %[1]s ("?" binds it).
+const fromFolder = "EXISTS (SELECT 1 FROM steps s WHERE s.change_id = c.id AND s.from_root = ? AND substr(s.from_rel, 1, length(%[1]s)) = %[1]s)"
 
 // notShelved holds when no later shelve change that stands took a file of
 // change c's folder away (the folder is another album now); a shelve that
-// was undone does not count. It needs the kind, four states, the root, the
-// folder with its "/" and the same again.
+// was undone does not count. It needs the kind, four states, the root,
+// then the folder with its "/" twice, as fromFolder.
 const notShelved = `NOT EXISTS (SELECT 1 FROM changes sh JOIN steps ss ON ss.change_id = sh.id
 		WHERE sh.kind = ? AND sh.id > c.id AND sh.state IN (?, ?, ?, ?)
-		AND ss.from_root = ? AND substr(ss.from_rel, 1, length(?)) = ?)`
+		AND ss.from_root = ? AND substr(ss.from_rel, 1, length(%[1]s)) = %[1]s)`
+
+// TriedStates is the state Tried gives, for many folders in one query; a
+// folder with no such import is missing.
+func (r *Changes) TriedStates(folders []string) (map[string]model.ChangeState, error) {
+	names, err := json.Marshal(folders)
+	if err != nil {
+		return nil, err
+	}
+	const prefix = "(f.value || '/')"
+	rows, err := r.db.Query(`SELECT f.value, t.state FROM json_each(?) f JOIN changes t ON t.id = (SELECT max(c.id) FROM changes c
+		WHERE c.kind = ? AND c.state IN (?, ?, ?, ?, ?, ?)
+		AND `+fmt.Sprintf(fromFolder, prefix)+`
+		AND `+fmt.Sprintf(notShelved, prefix)+`)`,
+		string(names),
+		model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck,
+		model.RootInbox,
+		model.ChangeShelve, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck, model.RootInbox)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]model.ChangeState{}
+	for rows.Next() {
+		var folder string
+		var state model.ChangeState
+		if err := rows.Scan(&folder, &state); err != nil {
+			return nil, err
+		}
+		out[folder] = state
+	}
+	return out, rows.Err()
+}
 
 // Planned returns the newest import of the owner from an inbox folder that
 // is only planned, or 0. What the automatic import left planned does not
@@ -253,7 +287,7 @@ const notShelved = `NOT EXISTS (SELECT 1 FROM changes sh JOIN steps ss ON ss.cha
 func (r *Changes) Planned(folder string) (int64, error) {
 	prefix := folder + "/"
 	var id int64
-	err := r.db.QueryRow("SELECT c.id FROM changes c WHERE c.kind = ? AND c.state = ? AND c.origin = ? AND "+fromFolder+" ORDER BY c.id DESC LIMIT 1",
+	err := r.db.QueryRow("SELECT c.id FROM changes c WHERE c.kind = ? AND c.state = ? AND c.origin = ? AND "+fmt.Sprintf(fromFolder, "?")+" ORDER BY c.id DESC LIMIT 1",
 		model.ChangeImport, model.StatePlanned, model.OriginOwner, model.RootInbox, prefix, prefix).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil

@@ -103,7 +103,7 @@ func open() (*app, error) {
 	if set.Lyrics {
 		words = lyrics.New(nil)
 	}
-	return &app{set: set, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: inbox.New(folders, mb, words, changes, repos.NewMatches(d), rules), library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
+	return &app{set: set, db: d, backups: filepath.Join(dir, backupDir), changes: changes, inbox: inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules), library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
 		auth: auth.New(repos.NewAuth(d))}, nil
 }
 
@@ -227,6 +227,9 @@ func (a *app) preview(ctx context.Context, out io.Writer, folder, release string
 		return err
 	}
 	printChange(out, found.Change)
+	if found.Existing != "" {
+		fmt.Fprintf(out, "already in the library: %s\n", found.Existing)
+	}
 	for _, file := range found.Others {
 		fmt.Fprintf(out, "stays behind: %s\n", file.Name)
 	}

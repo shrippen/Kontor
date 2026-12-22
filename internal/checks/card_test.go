@@ -14,7 +14,7 @@ func TestQuality(t *testing.T) {
 		{model.Card{Codec: "flac", BitDepth: 24}, model.QualityHiRes},
 		{model.Card{Codec: "alac", BitDepth: 16}, model.QualityLossless},
 		{model.Card{Codec: "mpeg"}, model.QualityLossy},
-		{model.Card{Codec: codecMixed}, model.QualityMixed},
+		{model.Card{Codec: model.CodecMixed}, model.QualityMixed},
 		{model.Card{Codec: "dsd", BitDepth: 1}, model.QualityHiRes},
 		{model.Card{Codec: "tta", BitDepth: 16}, model.QualityLossless},
 		{model.Card{Codec: "shorten", BitDepth: 16}, model.QualityLossless},

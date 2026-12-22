@@ -70,6 +70,97 @@ func (r *Albums) Entry(folder string) (model.Entry, error) {
 	return entry, err
 }
 
+// Sound sums up the sound of an album from its tracks' audio alone, without
+// their tags; ErrNoAlbum if there is none (E-10).
+func (r *Albums) Sound(folder string) (model.Sound, error) {
+	album, err := r.Get(folder)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.Sound{}, ErrNoAlbum
+	}
+	if err != nil {
+		return model.Sound{}, err
+	}
+
+	rows, err := r.db.Query(`SELECT length_ms, codec, bitrate, sample_rate, bit_depth, problem FROM tracks WHERE folder = ?`, folder)
+	if err != nil {
+		return model.Sound{}, err
+	}
+	defer rows.Close()
+
+	var tracks []model.Track
+	for rows.Next() {
+		var t model.Track
+		var length int64
+		if err := rows.Scan(&length, &t.Audio.Codec, &t.Audio.Bitrate, &t.Audio.SampleRate, &t.Audio.BitDepth, &t.Problem); err != nil {
+			return model.Sound{}, err
+		}
+		t.Length = time.Duration(length) * time.Millisecond
+		tracks = append(tracks, t)
+	}
+	return model.SoundOf(tracks, album.Expected), rows.Err()
+}
+
+// Sounds is Sound for many albums in two queries; a folder with no album
+// is missing from the result.
+func (r *Albums) Sounds(folders []string) (map[string]model.Sound, error) {
+	names, err := json.Marshal(folders)
+	if err != nil {
+		return nil, err
+	}
+	expected, err := r.expected(string(names))
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Query(`SELECT folder, length_ms, codec, bitrate, sample_rate, bit_depth, problem FROM tracks
+		WHERE folder IN (SELECT value FROM json_each(?))`, string(names))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	tracks := map[string][]model.Track{}
+	for rows.Next() {
+		var folder string
+		var t model.Track
+		var length int64
+		if err := rows.Scan(&folder, &length, &t.Audio.Codec, &t.Audio.Bitrate, &t.Audio.SampleRate, &t.Audio.BitDepth, &t.Problem); err != nil {
+			return nil, err
+		}
+		t.Length = time.Duration(length) * time.Millisecond
+		tracks[folder] = append(tracks[folder], t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	out := make(map[string]model.Sound, len(expected))
+	for folder, n := range expected {
+		out[folder] = model.SoundOf(tracks[folder], n)
+	}
+	return out, nil
+}
+
+// expected returns the expected track count of each album named in the
+// JSON list of folders.
+func (r *Albums) expected(names string) (map[string]int, error) {
+	rows, err := r.db.Query("SELECT folder, expected FROM albums WHERE folder IN (SELECT value FROM json_each(?))", names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]int{}
+	for rows.Next() {
+		var folder string
+		var n int
+		if err := rows.Scan(&folder, &n); err != nil {
+			return nil, err
+		}
+		out[folder] = n
+	}
+	return out, rows.Err()
+}
+
 func (r *Albums) tracks(folder string) ([]model.TrackRow, error) {
 	rows, err := r.db.Query(`SELECT t.name, t.disc, t.track, t.title, t.artist, t.length_ms, t.codec, t.bitrate,
 		t.sample_rate, t.bit_depth, t.pictures, t.lyrics, t.problem, coalesce(f.size, 0), coalesce(g.tags, '{}')

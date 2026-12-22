@@ -1,0 +1,60 @@
+package inbox
+
+import (
+	"path/filepath"
+	"testing"
+
+	"kontor/internal/db"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+)
+
+// The hint that storing adds the album twice belongs to a release found
+// in another folder; a folder the import would take is not twice (E-10).
+func TestThereKind(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	albums := repos.NewAlbums(d)
+	err = albums.Put([]model.Entry{
+		{Album: model.Album{Folder: "A/One", ReleaseID: "rel-1"}},
+		{Album: model.Album{Folder: "B/Two", ReleaseID: "rel-2"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(nil, nil, nil, nil, nil, albums, Rules{})
+	row := func(release, existing string) Result {
+		return Result{Found: model.Found{Folder: "preview/x", Existing: existing, Candidates: []model.Candidate{{ReleaseID: release}}}}
+	}
+
+	stale := func(r Result) Result {
+		r.Stale = true
+		return r
+	}
+
+	for _, c := range []struct {
+		name    string
+		result  Result
+		planned model.Change
+		folder  string
+		twice   bool
+	}{
+		{"same release, another folder", row("rel-2", ""), model.Change{}, "B/Two", true},
+		{"preview into the taken folder", row("rel-2", ""), model.Change{ID: 1, Folder: "B/Two"}, "B/Two", false},
+		{"preview into a folder of another release", row("rel-9", ""), model.Change{ID: 1, Folder: "A/One"}, "A/One", false},
+		{"import ran into it", row("rel-9", "A/One"), model.Change{}, "A/One", false},
+		{"stale preview: the best release counts", stale(row("rel-2", "")), model.Change{ID: 1, Folder: "A/One"}, "B/Two", true},
+	} {
+		cat, err := s.read([]asked{{c.result, c.planned}})
+		got := thereIn(c.result, c.planned, cat)
+		if err != nil || got == nil {
+			t.Fatalf("%s: %+v %v", c.name, got, err)
+		}
+		if got.Folder != c.folder || got.Twice() != c.twice {
+			t.Errorf("%s: %s twice %v, want %s %v", c.name, got.Folder, got.Twice(), c.folder, c.twice)
+		}
+	}
+}

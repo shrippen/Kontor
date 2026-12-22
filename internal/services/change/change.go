@@ -49,6 +49,12 @@ var (
 	ErrNewLibrary = errors.New("the library is empty; if that is right, run \"kontor adopt\" once")
 )
 
+// TakenError is ErrTaken with the folder of the other album.
+type TakenError struct{ Folder string }
+
+func (e *TakenError) Error() string        { return ErrTaken.Error() + ": " + e.Folder }
+func (e *TakenError) Is(target error) bool { return target == ErrTaken }
+
 // Writer is what carries out steps (files/apply); tests let it fail.
 type Writer interface {
 	Lock() (unlock func(), err error)
@@ -136,6 +142,12 @@ func (s *Service) Writable() error {
 // out or began to be, and its state, or 0.
 func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
 	return s.changes.Tried(folder)
+}
+
+// TriedStates returns the state Tried gives for many folders at once; a
+// folder with no such import is missing.
+func (s *Service) TriedStates(folders []string) (map[string]model.ChangeState, error) {
+	return s.changes.TriedStates(folders)
 }
 
 // Planned returns the newest import of the owner from an inbox folder that is only
@@ -438,7 +450,7 @@ func (s *Service) vacant(change model.Change) error {
 			return err
 		}
 		if taken {
-			return fmt.Errorf("%w: %s", ErrTaken, change.Folder)
+			return &TakenError{Folder: change.Folder}
 		}
 	case model.ChangeShelve, model.ChangeUndo:
 		landing, ok := plan.Landing(change)
