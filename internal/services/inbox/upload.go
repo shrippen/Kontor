@@ -33,8 +33,7 @@ type Upload struct {
 
 // Take puts the files next gives, until io.EOF, into a new folder of a
 // lane (E-15) and returns the folder. name is the folder's; empty, it is
-// that of the folder chosen in the browser. Hidden files stay out, as no
-// scan sees them.
+// that of the folder chosen in the browser. Hidden files stay out (wanted).
 func (s *Service) Take(lane, name string, next func() (Upload, error)) (string, error) {
 	if !s.Writes() {
 		return "", ErrReadOnly
@@ -81,14 +80,17 @@ func putAll(put change.Put, chosen string, file Upload, next func() (Upload, err
 		if !usable(rel) {
 			return fmt.Errorf("%w: %q", ErrBadName, file.Path)
 		}
-		if !hidden(rel) {
+		take, err := wanted(rel)
+		if err != nil {
+			return err
+		}
+		if take {
 			if err := put(rel, file.Data); err != nil {
 				return err
 			}
 			music = music || scan.Music(rel)
 		}
 
-		var err error
 		if file, err = next(); errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
@@ -108,7 +110,28 @@ func usable(rel string) bool {
 		rel != ".." && !strings.HasPrefix(rel, "../") && !strings.ContainsFunc(rel, unicode.IsControl)
 }
 
+// appleDouble starts the file macOS puts beside another, with that one's
+// name behind it: "._01.flac" holds no sound.
+const appleDouble = "._"
+
 // hidden says whether a part of the path starts with a dot, e.g. ".DS_Store".
 func hidden(rel string) bool {
 	return strings.HasPrefix(rel, ".") || strings.Contains(rel, "/.")
+}
+
+// wanted says whether a file comes along. Hidden ones do not, but music is
+// never left out unsaid: "...One.flac" comes, and where no scan would find
+// it (a hidden folder, Kontor's own prefix) the upload is refused.
+func wanted(rel string) (bool, error) {
+	folder, file := path.Split(rel)
+	if !hidden(rel) {
+		return true, nil
+	}
+	if !scan.Music(rel) || strings.HasPrefix(file, appleDouble) {
+		return false, nil
+	}
+	if hidden(folder) || strings.HasPrefix(file, scan.TempPrefix) {
+		return false, fmt.Errorf("%w: %q", ErrBadName, rel)
+	}
+	return true, nil
 }

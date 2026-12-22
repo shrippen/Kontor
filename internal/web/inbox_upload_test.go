@@ -108,6 +108,26 @@ func TestUpload(t *testing.T) {
 	}
 }
 
+// A name comes in as it is on the other computer. The browser sends a
+// quote as %22 and a backslash as it is. Music whose name starts with a
+// dot comes too; what macOS puts beside a file does not.
+func TestUploadNames(t *testing.T) {
+	server, folders, _ := uploadSite(t)
+	body := formOf("preview", "", "7%22 Hits/...One.flac=one", "7%22 Hits/12%22 Mix.flac=two", `7%22 Hits/what\?.flac=three`, "7%22 Hits/._x.flac=no", "7%22 Hits/.hidden/a.txt=no")
+	if code, why := sendForm(t, server, body, nil); code != http.StatusSeeOther || why != "done" {
+		t.Fatalf("%d %q", code, why)
+	}
+	album := filepath.Join(folders[model.RootInbox], "preview", `7" Hits`)
+	for name, want := range map[string]string{"...One.flac": "one", `12" Mix.flac`: "two", `what\?.flac`: "three"} {
+		if got, err := os.ReadFile(filepath.Join(album, name)); err != nil || string(got) != want {
+			t.Errorf("%s: %q %v, want %q", name, got, err, want)
+		}
+	}
+	if got := testkit.Tree(t, album); len(got) != 4 { // the folder, three files
+		t.Errorf("landed %v", got)
+	}
+}
+
 // What is refused or breaks off leaves the folders as they were, and the
 // page has a text for it.
 func TestUploadRefuses(t *testing.T) {
@@ -134,6 +154,8 @@ func TestUploadRefuses(t *testing.T) {
 		"name up":     {formOf("auto", "..", "01.flac=one"), "badname"},
 		"name slash":  {formOf("auto", "a/b", "01.flac=one"), "badname"},
 		"name hidden": {formOf("auto", ".Fog", "01.flac=one"), "badname"},
+		"hidden CD":   {formOf("auto", "", "Fog/01.flac=one", "Fog/...CD2/01.flac=two"), "badname"},
+		"own prefix":  {formOf("auto", "", "Fog/01.flac=one", "Fog/.kontor-2.flac=two"), "badname"},
 		"long name":   {formOf("auto", strings.Repeat("x", 300), "01.flac=one"), "badname"},
 		"broken off":  {whole[:len(whole)-40], "broken"}, // in the head of the second file
 		"half a file": {whole[:len(whole)-25], "broken"},

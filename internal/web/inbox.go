@@ -19,6 +19,7 @@ type inboxView struct {
 	Skipped int
 	Pick    bool   // folders can be picked: Watch writes
 	Upload  string // what became of the upload before; "" none
+	Limit   int64  // the most bytes one upload may hold
 }
 
 // inboxPage lists the folders in auto, preview and bootleg with the releases the
@@ -32,6 +33,7 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	view := inboxView{Results: results}
 	view.Pick = s.inbox.Writes()
 	view.Upload = uploadSaid(r)
+	view.Limit = uploadLimit
 	q := r.URL.Query()
 	taken, errTaken := strconv.Atoi(q.Get(takenKey))
 	skipped, errSkipped := strconv.Atoi(q.Get(skippedKey))

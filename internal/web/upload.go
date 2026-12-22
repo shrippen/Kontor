@@ -9,6 +9,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"golang.org/x/sys/unix"
 
@@ -26,6 +27,7 @@ const (
 	// texts are inbox.upload.<value>.
 	uploadKey  = "hochgeladen"
 	uploadDone = "done"
+	uploadBig  = "toobig"
 )
 
 // uploadWhy names the page's text for each refusal.
@@ -48,6 +50,10 @@ var uploadWhy = []struct {
 // (E-15) and shows the page with what became of it. The fields lane and
 // name come before the files, as in the page's form.
 func (s *server) upload(w http.ResponseWriter, r *http.Request) {
+	if r.ContentLength > uploadLimit {
+		toInbox(w, r, uploadBig)
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, uploadLimit)
 	in, err := readUpload(r)
 	if err != nil {
@@ -81,10 +87,17 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 	} else {
 		slog.Info("upload done", "folder", folder)
 	}
+	toInbox(w, r, why)
+}
+
+func toInbox(w http.ResponseWriter, r *http.Request, why string) {
 	http.Redirect(w, r, "/eingang?"+url.Values{uploadKey: {why}}.Encode(), http.StatusSeeOther)
 }
 
 func whyNot(err error) string {
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		return uploadBig
+	}
 	for _, known := range uploadWhy {
 		if errors.Is(err, known.err) {
 			return known.why
@@ -156,12 +169,7 @@ func (f *uploadForm) next() (inbox.Upload, error) {
 		if err != nil {
 			return inbox.Upload{}, err
 		}
-		// FileName() drops the folders, which tell CD1/01 from CD2/01.
-		_, params, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
-		if err != nil {
-			return inbox.Upload{}, err
-		}
-		if file, ok := params["filename"]; ok {
+		if file, ok := fileOf(part.Header.Get("Content-Disposition")); ok {
 			if file == "" {
 				continue // a file field left empty
 			}
@@ -181,10 +189,21 @@ func (f *uploadForm) next() (inbox.Upload, error) {
 	}
 }
 
+// fileOf reads the name of a file as browsers write it: a quote is %22,
+// all else, a backslash too, stands for itself. FileName() would drop the
+// folders, which tell CD1/01 from CD2/01, and mime takes backslashes out.
+func fileOf(disposition string) (string, bool) {
+	_, rest, ok := strings.Cut(disposition, `; filename="`)
+	if !ok {
+		return "", false
+	}
+	return strings.ReplaceAll(strings.TrimSuffix(rest, `"`), "%22", `"`), true
+}
+
 // uploadSaid is what the page says of the upload before it, or "".
 func uploadSaid(r *http.Request) string {
 	why := r.URL.Query().Get(uploadKey)
-	if why == uploadDone || why == "broken" {
+	if why == uploadDone || why == uploadBig || why == "broken" {
 		return why
 	}
 	for _, known := range uploadWhy {

@@ -22,7 +22,7 @@ type Put func(rel string, data io.Reader) error
 // when it returns without an error does the folder show there, all at once.
 // It is not a change with steps: nothing was there before to go back to.
 func (s *Service) Receive(to model.Place, fill func(Put) error) error {
-	// Before the files come, so a big one is not sent for nothing.
+	// Before the files come, so none is written for nothing.
 	if err := s.unused(to); err != nil {
 		return err
 	}

@@ -251,7 +251,7 @@ history.why.undo: Ein Rückgängig lässt sich nicht zurücknehmen.
 history.why.later: Erst die spätere Änderung %s zurücknehmen.
 history.why.open: Erst muss Änderung %s zu Ende gehen.
 inbox.upload: Hochladen
-inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, oder einzelne Dateien. Er erscheint im Eingang erst, wenn alles übertragen ist, und in der Liste nach der Wartezeit (quiet_for). Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit."
+inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, oder einzelne Dateien. Er erscheint im Eingang erst, wenn alles übertragen ist, und in der Liste nach der Wartezeit (quiet_for). Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit. Höchstens 50 GiB auf einmal."
 inbox.upload.lane: Fach
 inbox.upload.name: "Ordnername (leer: wie der gewählte Ordner)"
 inbox.upload.folder: Ordner
@@ -269,3 +269,4 @@ inbox.upload.nomusic: "Nicht hochgeladen: Es ist keine Musikdatei dabei."
 inbox.upload.taken: "Nicht hochgeladen: In diesem Fach gibt es schon einen Ordner mit diesem Namen."
 inbox.upload.used: "Nicht hochgeladen: Unter diesem Namen lag hier schon ein anderes Album, das Kontor noch damit verbindet. Trag einen anderen Ordnernamen ein."
 inbox.upload.full: "Nicht hochgeladen: Der Speicherplatz im Eingang reicht nicht."
+inbox.upload.toobig: "Nicht hochgeladen: Mehr als 50 GiB auf einmal gehen nicht."
