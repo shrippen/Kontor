@@ -51,7 +51,7 @@
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
 | W-01 | Selbst wieder suchen, Abstand einstellbar; „jetzt suchen“ jederzeit (gebaut: nach 1, 3 und 7 Tagen, dann wöchentlich, `search_again`; höchstens zehn Ordner je Durchgang; was sicher gefunden ist, eine Vorschau oder ein Problem hat, wartet auf den Eigentümer; „Jetzt suchen“ für gewählte Ordner; #78) | M | 3 |
-| W-02 | Quell-URL am Album speichern und in MusicBrainz danach suchen (gebaut: „Quelle“ in der Zeile auf „Eingang“, gilt in jeder Spur, auch nach dem Papierkorb; jede Suche fragt MusicBrainz nach Veröffentlichungen mit dieser Adresse, auch ohne Tags; #NR) | M | 3 |
+| W-02 | Quell-URL am Album speichern und in MusicBrainz danach suchen (gebaut: „Quelle“ in der Zeile auf „Eingang“, gilt in jeder Spur, auch nach dem Papierkorb; jede Suche fragt MusicBrainz nach Veröffentlichungen mit dieser Adresse, auch ohne Tags; #79) | M | 3 |
 | W-03 | Melden, wenn ein Treffer da ist (begonnen: die Seite „Eingang“ nennt die Ordner oben, #78; offen: Nachricht nach außen, mit B-04) | M | 3 |
 | W-04 | Album nach `bootleg` geben, wenn es nie einen Eintrag geben wird (gebaut: „Verschieben“, #78) | M | 3 |
 | H-01 | Angaben aus Dateien: Titel, Künstler, Längen, Discs, Cover | M | 3 |
