@@ -258,9 +258,11 @@ func TestPreviewProblem(t *testing.T) {
 		t.Fatal(err)
 	}
 	planned(t, a, "preview/new album", 0)
-	if p := stored(t, matches)["preview/new album"].Problem; p != "" {
-		t.Errorf("problem %q stays after a plan that works", p)
-	}
+
+	// The plan is kept before the problem is lifted: wait for both.
+	waitFor(t, "the problem lifted after a plan that works", func() bool {
+		return stored(t, matches)["preview/new album"].Problem == ""
+	})
 	if r := resultOf(t, a, "preview/new album"); r.PlanID == 0 || len(r.Plan) == 0 {
 		t.Error("no plan shown after the second preview")
 	}
