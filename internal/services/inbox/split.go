@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,8 +18,8 @@ import (
 // ErrNoSplit means the search knows fewer than two albums in the folder.
 var ErrNoSplit = errors.New("fewer than two albums to split the folder into")
 
-// errMoved means the files are no longer what the owner was shown.
-var errMoved = errors.New("the folder changed since it was searched")
+// ErrMoved means the folder is no longer what the owner was shown.
+var ErrMoved = errors.New("the folder changed since it was searched")
 
 // Splitting is what a split would do with a folder of several albums, as
 // the owner is told before it is asked for.
@@ -26,6 +27,7 @@ type Splitting struct {
 	Folder string
 	Parts  []SplitPart
 	Stays  []string // the files that stay, below Folder
+	Seen   string   // stands for all this; AskSplit wants it back
 }
 
 // SplitPart is one album of the folder and the folder it gets.
@@ -48,16 +50,28 @@ func (s *Service) ShowSplit(folder string) (Splitting, error) {
 	for i, group := range f.Albums {
 		out.Parts = append(out.Parts, SplitPart{Name: group.Name, Tracks: group.Tracks, To: "inbox/" + targets[i].Rel})
 	}
+	out.Seen = s.seen(f)
 	return out, nil
 }
 
+// seen is one word for what a split of the folder does: which file goes
+// where. It differs as soon as one of them does.
+func (s *Service) seen(f model.Found) string {
+	return fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%#v %#v", f.Albums, s.targets(f.Folder, f.Albums))))
+}
+
 // AskSplit queues the split of a folder of several albums (E-12): each
-// album's files move to a folder of its own in the same lane.
-func (s *Service) AskSplit(folder string) error {
-	if _, err := s.splittable(folder); err != nil {
+// album's files move to a folder of its own in the same lane. seen is Splitting.Seen
+// of what the owner said yes to; ErrMoved if it would be another split now.
+func (s *Service) AskSplit(folder, seen string) error {
+	f, err := s.splittable(folder)
+	if err != nil {
 		return err
 	}
-	return s.enqueue(ask{kind: askSplit, folder: folder})
+	if s.seen(f) != seen {
+		return ErrMoved
+	}
+	return s.enqueue(ask{kind: askSplit, folder: folder, seen: seen})
 }
 
 // splittable returns the stored search of a folder that can be split now.
@@ -111,10 +125,9 @@ func (s *Service) targets(folder string, groups []model.Group) []model.Place {
 	out := make([]model.Place, len(groups))
 	taken := map[string]bool{}
 	for i, group := range groups {
-		text := path.Base(folder) + " - " + group.Name
-		name := s.rules.Paths.Name(text, "")
+		name := s.rules.Paths.Name(path.Base(folder), group.Name, "")
 		for n := 2; taken[strings.ToLower(name)]; n++ {
-			name = s.rules.Paths.Name(text, fmt.Sprintf(" (%d)", n))
+			name = s.rules.Paths.Name(path.Base(folder), group.Name, fmt.Sprintf(" (%d)", n))
 		}
 		taken[strings.ToLower(name)] = true
 		out[i] = model.Place{Root: model.RootInbox, Rel: path.Join(lane, name)}
@@ -122,16 +135,20 @@ func (s *Service) targets(folder string, groups []model.Group) []model.Place {
 	return out
 }
 
-// splitLocked splits a folder, unless an import of it holds it. What fails
-// is stored as its problem. The old folder and the new ones are searched
+// splitLocked splits a folder as the owner saw it, unless an import of it
+// holds it. What fails is stored as its problem. The old folder and the new ones are searched
 // anew.
-func (s *Service) splitLocked(ctx context.Context, f model.Found) error {
+func (s *Service) splitLocked(ctx context.Context, f model.Found, seen string) error {
 	_, state, err := s.changes.Tried(f.Folder)
 	if err != nil {
 		return err
 	}
 	if standing(state) || !divisible(f) {
 		slog.Warn("ask dropped: the folder cannot be split", "folder", f.Folder)
+		return nil
+	}
+	if s.seen(f) != seen {
+		slog.Warn("ask dropped: the folder is not what was shown", "folder", f.Folder)
 		return nil
 	}
 	if err := s.changes.Writable(); err != nil {
@@ -146,15 +163,28 @@ func (s *Service) splitLocked(ctx context.Context, f model.Found) error {
 	return s.matches.Drop(stale)
 }
 
-// split carries out the split the owner saw and returns the folders whose
+// asStored is the groups as the database gives them back: JSON puts U+FFFD
+// for each byte of a file name that is not UTF-8.
+func asStored(groups []model.Group) []model.Group {
+	out := slices.Clone(groups)
+	for i := range out {
+		for _, text := range []*string{&out[i].Name, &out[i].Files, &out[i].Stays} {
+			*text = string([]rune(*text))
+		}
+	}
+	return out
+}
+
+// split carries out the split a search knows, if the files are still those,
+// and returns the folders whose
 // stored searches no longer hold.
 func (s *Service) split(f model.Found) (stale []string, err error) {
 	now, err := s.albumsOf(f.Folder)
 	if err != nil {
 		return nil, err
 	}
-	if !slices.Equal(now, f.Albums) {
-		return nil, errMoved
+	if !slices.Equal(asStored(now), asStored(f.Albums)) {
+		return nil, ErrMoved
 	}
 
 	targets := s.targets(f.Folder, now)

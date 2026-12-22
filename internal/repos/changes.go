@@ -29,8 +29,8 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 	}
 	err = db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
-		res, err := tx.Exec("INSERT INTO changes (kind, title, folder, state, undoes, created, origin, replaces, note, joins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, change.Note, joins)
+		res, err := tx.Exec("INSERT INTO changes (kind, title, folder, state, undoes, created, origin, replaces, joins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins)
 		if err != nil {
 			return err
 		}
@@ -187,16 +187,26 @@ func (r *Changes) FolderBusy(folder string) (id int64, state model.ChangeState, 
 
 // Later returns a change that wrote the same folder after this one and still
 // stands, or 0. A change that replaces a folder writes it, and one that
-// replaced the folder this one wrote or replaced counts too.
+// replaced the folder this one wrote or replaced counts too. So does an
+// import of what was put into the inbox folder a shelve emptied, or stayed
+// there: what came back would count as imported.
 func (r *Changes) Later(change model.Change) (int64, error) {
 	var id int64
 	err := r.db.QueryRow(`SELECT id FROM changes WHERE id > ? AND kind <> ? AND state = ?
 		AND (folder IN (?, ?) OR (replaces <> '' AND replaces IN (?, ?))) ORDER BY id LIMIT 1`,
 		change.ID, model.ChangeUndo, model.StateApplied, change.Folder, change.Replaces, change.Folder, change.Replaces).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
+	if err == nil || !errors.Is(err, sql.ErrNoRows) {
+		return id, err
+	}
+	if change.Kind != model.ChangeShelve {
 		return 0, nil
 	}
-	return id, err
+
+	id, state, err := r.Tried(change.Folder)
+	if err != nil || id < change.ID || state == model.StateUndone || state == model.StateFailed {
+		return 0, err
+	}
+	return id, nil
 }
 
 // SetState moves a change on; note says why it failed.
@@ -246,7 +256,7 @@ func (r *Changes) End(change model.Change) error {
 }
 
 func end(tx *sql.Tx, change model.Change) error {
-	if _, err := tx.Exec("UPDATE changes SET state = ? WHERE id = ?", model.StateApplied, change.ID); err != nil {
+	if _, err := tx.Exec("UPDATE changes SET state = ?, note = '' WHERE id = ?", model.StateApplied, change.ID); err != nil {
 		return err
 	}
 	if change.Undoes == 0 {

@@ -76,6 +76,13 @@ func TestInboxSplit(t *testing.T) {
 
 	checkQuestion(t, server, form)
 	form.Set("confirm", "1")
+	if got := post(t, server, splitPath, form, "same-origin"); got != http.StatusConflict {
+		t.Errorf("without what was shown: %d, want 409", got)
+	}
+	_, body = postBody(t, server, splitPath, url.Values{"folder": {"preview/Mix"}})
+	_, seen, _ := strings.Cut(body, `name="seen" value="`)
+	seen, _, _ = strings.Cut(seen, `"`)
+	form.Set("seen", seen)
 	if status, where := postLocation(t, server, splitPath, form); status != http.StatusSeeOther || where != "/eingang" {
 		t.Errorf("confirmed: %d to %q", status, where)
 	}

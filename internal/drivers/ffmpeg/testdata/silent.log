@@ -1,0 +1,27 @@
+[info] Input #0, flac, from 'file:silent.flac':
+[info]   Duration: 00:00:01.00, start: 0.000000, bitrate: 69 kb/s
+[info]   Stream #0:0: Audio: flac, 44100 Hz, mono, s16
+[info] Stream mapping:
+[info]   Stream #0:0 -> #0:0 (flac (native) -> pcm_s16le (native))
+[info] Output #0, null, to 'pipe:':
+[info]   Metadata:
+[info]     encoder         : Lavf63.16.100
+[info]   Stream #0:0: Audio: pcm_s16le, 44100 Hz, mono, s16, 705 kb/s
+[info]     Metadata:
+[info]       encoder         : Lavc63.24.100 pcm_s16le
+[Parsed_ebur128_0 @ 0x7efcd0003f80] [info] Summary:
+
+  Integrated loudness:
+    I:         -70.0 LUFS
+    Threshold:   0.0 LUFS
+
+  Loudness range:
+    LRA:         0.0 LU
+    Threshold:   0.0 LUFS
+    LRA low:     0.0 LUFS
+    LRA high:    0.0 LUFS
+
+  True peak:
+    Peak:       -inf dBFS
+[out#0/null @ 0x564d90265540] [info] video:0KiB audio:86KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+[info] size=N/A time=00:00:01.00 bitrate=N/A speed= 110x elapsed=0:00:00.00    

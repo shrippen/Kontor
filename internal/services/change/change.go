@@ -65,6 +65,7 @@ func (e *TakenError) Is(target error) bool { return target == ErrTaken }
 // Writer is what carries out steps (files/apply); tests let it fail.
 type Writer interface {
 	Lock() (unlock func(), err error)
+	Trashable(root model.Root) error
 	Mark() (string, error)
 	SetMark(mark string) error
 	Status(model.Step) (apply.Status, error)
@@ -457,8 +458,14 @@ func (s *Service) applyLocked(id int64) error {
 	if err := s.once(change); err != nil {
 		return err
 	}
+	// Else all is copied first, and then taken back.
+	if slices.ContainsFunc(change.Steps, plan.Clearing) {
+		if err := s.writer.Trashable(model.RootInbox); err != nil {
+			return err
+		}
+	}
 
-	if err := s.changes.SetState(id, model.StateRunning, change.Note); err != nil {
+	if err := s.changes.SetState(id, model.StateRunning, ""); err != nil {
 		return err
 	}
 	return s.run(change)

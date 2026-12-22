@@ -202,12 +202,24 @@ func (r *Rules) build(rule rule, s scope, ext string) (string, error) {
 	return path.Join(names...), nil
 }
 
-// Name turns text into the name of one folder, by the same replacements as
-// the rules' paths; end is put after it and counts for its length.
+// partsSep stands between the two parts of Name.
+const partsSep = " - "
+
+// Name is the name of one folder made of two parts, by the same
+// replacements as the rules' paths; end is put after it. Of a name too long
+// the first part is cut, the second only to half of what a name may have.
 //
-//	Name("Ann - AC/DC", " (2)") -> "Ann - AC_DC (2)"
-func (r *Rules) Name(text, end string) string {
-	return r.clean(strings.ReplaceAll(text, "/", "_"), end)
+//	Name("Mix", "AC/DC", " (2)") -> "Mix - AC_DC (2)"
+func (r *Rules) Name(first, second, end string) string {
+	first, second = strings.ReplaceAll(first, "/", "_"), strings.ReplaceAll(second, "/", "_")
+	whole := r.replaced(first + partsSep + second)
+	if len(whole)+len(end) <= r.maxName {
+		return whole + end
+	}
+	if len(second) > r.maxName/2 {
+		second = cut(second, r.maxName/2)
+	}
+	return r.clean(first, partsSep+r.replaced(second)+end)
 }
 
 // clean turns one name into what may lie on disk. A cut can leave a space

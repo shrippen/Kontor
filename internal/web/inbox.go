@@ -147,7 +147,7 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{Kind: "split", Split: shown})
 		return
 	}
-	if err := s.inbox.AskSplit(folder); err != nil {
+	if err := s.inbox.AskSplit(folder, r.PostFormValue("seen")); err != nil {
 		s.fail(w, err)
 		return
 	}

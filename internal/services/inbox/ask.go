@@ -43,6 +43,7 @@ type ask struct {
 	change          int64
 	lane            string      // of askMove
 	mode            PreviewMode // of askPreview
+	seen            string      // of askSplit: Splitting.Seen
 	old             string      // of PreviewReplace and PreviewJoin: the album the owner saw
 }
 
@@ -134,9 +135,9 @@ func (s *Service) known(folder string) (model.Found, error) {
 
 // stale says whether the preview no longer holds: it would leave the
 // originals in the inbox (made before imports cleared it), or the folder
-// was searched again after it was made: a search is stored only when the folder was written to. A write
-// shows there once the folder has been quiet. Only Kontor's own clock
-// counts; Created has whole seconds.
+// was searched again after it was made: a search is stored only when the
+// folder was written to. A write shows there once the folder has been
+// quiet. Only Kontor's own clock counts; Created has whole seconds.
 func stale(f model.Found, planned model.Change) bool {
 	return !plan.Cleared(planned) || f.Searched.Unix() > planned.Created.Unix()
 }
@@ -179,7 +180,7 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 	case askStore:
 		return s.storeLocked(ctx, f, a.change)
 	case askSplit:
-		return s.splitLocked(ctx, f)
+		return s.splitLocked(ctx, f, a.seen)
 	}
 	return s.shelveLocked(ctx, f, a)
 }

@@ -1,13 +1,12 @@
 // Package ffmpeg measures audio files with the program ffmpeg: it decodes
-// one once and tells its loudness and what it could not decode.
+// one once and tells its loudness.
 package ffmpeg
 
 import (
-	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"os/exec"
 	"regexp"
@@ -28,47 +27,28 @@ var ErrMissing = errors.New("ffmpeg is missing")
 // ErrStopped means ffmpeg was killed: that says nothing about the file.
 var ErrStopped = errors.New("ffmpeg was stopped")
 
-var errOutput = errors.New("ffmpeg told no loudness")
-
 const (
 	// absoluteGate is the loudness EBU R 128 takes as silence, in LUFS.
 	absoluteGate = -70.0
-	// longestMessage is how much of an error of ffmpeg is kept, in letters.
-	longestMessage = 160
-	// notTaken is what ffmpeg says of a packet the decoder refuses; for an
-	// MP3 noHeader may come before it.
-	noHeader = "Header missing"
-	notTaken = "Error submitting packet to decoder"
-	// estimated is said when the length is only a guess from the bitrate.
-	estimated = "Estimating duration from bitrate"
-	// shortBy is how many seconds the sound may end before the length the
-	// file names.
-	shortBy = 1.0
 	// stopWait is how long a killed ffmpeg may hold its output open.
 	stopWait = time.Second
+	// measuring has the filter write the values of each frame to stdout, not
+	// into the log: there a message of another thread can land in a line.
+	measuring = "ebur128=peak=true:framelog=quiet:metadata=1,ametadata=mode=print:key=lavfi.r128.M:file=-"
 )
 
-// Lines of stderr with -loglevel level+info, e.g.
+// The log ends with a summary, the values are a line for each frame:
 //
-//	[flac @ 0x55] [error] invalid residual
-//	[Parsed_ebur128_0 @ 0x7f] [info] t: 0.4  TARGET:-23 LUFS  M: -21.1 ...
 //	[Parsed_ebur128_0 @ 0x7f] [info] Summary:
 //	    I:         -21.1 LUFS        (the summary has no prefix)
+//	    Threshold: -31.1 LUFS
+//	    Peak:      -18.1 dBFS
 //
-// What a file's tags hold comes after "[info]" and fits none of these.
+//	lavfi.r128.M=-21.070             (of the 400 ms that end here)
 var (
-	errorLine = regexp.MustCompile(`^(?:\[[^\]]* @ [^\]]*\] )*\[(?:error|fatal|panic)\] (.*)`)
-	// pictureLine is about the cover, which ffmpeg reads too: of a decoder
-	// of pictures, or of the block that holds the picture. A broken cover
-	// is no damage of the sound.
-	pictureLine = regexp.MustCompile(`^\[(?:a?png|mjpegb?|jpeg2000|jpegls|libjxl\w*|webp\w*|vp8|gif|w?bmp|tiff|pbm|qoi|(?:lib)?\w*av1\w*) @ |(?i:\battached picture\b)`)
-	// strayLine is of the MP3 decoder: a packet that is no sound.
-	strayLine   = regexp.MustCompile(`\[dec:mp3\w* @ [^\]]*\] \[error\] ` + notTaken)
-	guessLine   = regexp.MustCompile(`^(?:\[[^\]]* @ [^\]]*\] )*\[warning\] ` + estimated)
-	lengthLine  = regexp.MustCompile(`^\[info\]   Duration: (\d+):(\d+):([\d.]+),`)
-	blockLine   = regexp.MustCompile(`^\[Parsed_ebur128[^\]]*\] \[info\] t: *([\d.]+) .*? M: *([-.\dinf]+)`)
 	summaryLine = regexp.MustCompile(`^\[Parsed_ebur128[^\]]*\] \[info\] Summary:`)
-	valueLine   = regexp.MustCompile(`^ +(I|Threshold|Peak): +([-.\dinf]+) (?:LUFS|dBFS)`)
+	totalLine   = regexp.MustCompile(`^ +(I|Threshold|Peak): +([-.\dinf]+) (?:LUFS|dBFS)`)
+	blockLine   = regexp.MustCompile(`^lavfi\.r128\.M=(\S+)`)
 )
 
 // Client runs ffmpeg.
@@ -84,162 +64,84 @@ func New(program string) (*Client, error) {
 }
 
 // Measure decodes the sound of a file once, writing nothing. A file that
-// does not decode is no error: Damage tells why.
+// ffmpeg cannot decode is no error: its loudness is Unknown.
 func (c *Client) Measure(ctx context.Context, file string) (model.Loudness, error) {
 	// "file:" keeps a name from being read as an option or an address; the
 	// whitelist keeps a playlist posing as audio off the network.
 	cmd := exec.CommandContext(ctx, c.program, "-nostdin", "-hide_banner", "-nostats", "-loglevel", "level+info",
-		"-protocol_whitelist", "file", "-i", "file:"+file, "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-")
+		"-protocol_whitelist", "file", "-i", "file:"+file, "-map", "0:a:0", "-af", measuring, "-f", "null", "-")
 	cmd.WaitDelay = stopWait
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		return model.Loudness{}, err
-	}
-	if err := cmd.Start(); err != nil {
+	var log, blocks bytes.Buffer
+	cmd.Stderr, cmd.Stdout = &log, &blocks
+
+	err := cmd.Run()
+	exit := new(exec.ExitError)
+	switch {
+	case ctx.Err() != nil:
+		return model.Loudness{}, ctx.Err()
+	case errors.As(err, &exit) && killed(exit):
+		return model.Loudness{}, fmt.Errorf("%w: %w", ErrStopped, err)
+	case errors.As(err, &exit):
+		return model.Loudness{Unknown: true}, nil
+	case err != nil:
 		return model.Loudness{}, fmt.Errorf("%w: %w", ErrMissing, err)
 	}
-
-	told, readErr := read(stderr)
-	err = cmd.Wait()
-	if ctx.Err() != nil {
-		return model.Loudness{}, ctx.Err()
-	}
-	if readErr != nil {
-		return model.Loudness{}, readErr
-	}
-	return told.result(err)
+	return loudness(log.String(), blocks.String()), nil
 }
 
-// report is what the output of one run says.
-type report struct {
-	damage    string
-	stray     int       // packets of an MP3 that are no sound
-	length    float64   // as the file names it, in seconds; 0: not known
-	guessed   bool      // length is only an estimate
-	end       float64   // of the last block, in seconds
-	momentary []float64 // the loudness of each block of 400 ms
-	summary   bool
-	values    map[string]float64 // of the summary: I, Threshold, Peak
+// killed says whether a run was ended from outside, e.g. because memory ran
+// out. A crash may come from the file.
+func killed(exit *exec.ExitError) bool {
+	status, ok := exit.Sys().(syscall.WaitStatus)
+	return ok && (status.Signal() == syscall.SIGKILL || status.Signal() == syscall.SIGTERM)
 }
 
-func read(output io.Reader) (report, error) {
-	out := report{values: map[string]float64{}}
-	lines := bufio.NewReader(output)
-	for {
-		line, err := lines.ReadString('\n')
-		out.take(strings.TrimRight(line, "\r\n"))
-		if errors.Is(err, io.EOF) {
-			out.judge()
-			return out, nil
-		}
-		if err != nil {
-			return out, err
-		}
-	}
-}
-
-func (r *report) take(line string) {
-	if found := errorLine.FindStringSubmatch(line); found != nil {
-		r.complain(line, found[1])
-		return
-	}
-	if found := blockLine.FindStringSubmatch(line); found != nil {
-		r.end = number(found[1])
-		if value, err := strconv.ParseFloat(found[2], 64); err == nil {
-			r.momentary = append(r.momentary, value)
-		}
-		return
-	}
-	if found := lengthLine.FindStringSubmatch(line); found != nil {
-		r.length = number(found[1])*3600 + number(found[2])*60 + number(found[3])
-		return
-	}
-	if guessLine.MatchString(line) {
-		r.guessed = true
-		return
-	}
-	if summaryLine.MatchString(line) {
-		r.summary = true
-		return
-	}
-
-	// The first of each: the loudness range has a threshold of its own.
-	found := valueLine.FindStringSubmatch(line)
-	if !r.summary || found == nil {
-		return
-	}
-	if _, there := r.values[found[1]]; there {
-		return
-	}
-	if value, err := strconv.ParseFloat(found[2], 64); err == nil {
-		r.values[found[1]] = value
-	}
-}
-
-// complain takes a line with an error of ffmpeg. In doubt it is damage: the
-// owner can still store the folder, a broken file taken for whole is lost.
-func (r *report) complain(line, message string) {
-	switch {
-	case pictureLine.MatchString(line), message == noHeader:
-	case strayLine.MatchString(line):
-		r.stray++
-	case r.damage == "":
-		r.damage = shorten(message)
-	}
-}
-
-// judge settles the damage once all is read. One stray packet is what other
-// programs wrote behind the sound of an MP3, e.g. a Lyrics3 tag or zeros;
-// several are garbage within. ffmpeg does not tell that a file was cut short.
-func (r *report) judge() {
-	switch {
-	case r.damage != "":
-	case r.stray > 1:
-		r.damage = noHeader
-	case !r.guessed && r.end < r.length-shortBy:
-		r.damage = fmt.Sprintf("ends after %.1f of %.1f seconds", r.end, r.length)
-	}
-}
-
-func number(text string) float64 {
-	value, _ := strconv.ParseFloat(text, 64)
-	return value
-}
-
-// result judges a run that ended with err. A run that was killed from
-// outside, e.g. because memory ran out, says nothing about the file.
-func (r report) result(err error) (model.Loudness, error) {
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		if status, ok := exit.Sys().(syscall.WaitStatus); ok && (status.Signal() == syscall.SIGKILL || status.Signal() == syscall.SIGTERM) {
-			return model.Loudness{}, fmt.Errorf("%w: %w", ErrStopped, err)
-		}
-	}
-	if err != nil && (exit == nil || !exit.Exited() || r.damage == "") {
-		return model.Loudness{}, fmt.Errorf("ffmpeg: %w", err)
-	}
-	if r.damage != "" {
-		return model.Loudness{Damage: r.damage}, nil
-	}
-
-	lufs, hasLoudness := r.values["I"]
-	peak, hasPeak := r.values["Peak"]
+// loudness reads the summary of the log and weighs it by the blocks above
+// the threshold.
+func loudness(log, blocks string) model.Loudness {
+	total := totals(log)
+	lufs, hasLoudness := total["I"]
+	peak, hasPeak := total["Peak"]
 	if !hasLoudness || !hasPeak {
-		return model.Loudness{}, errOutput
+		return model.Loudness{Unknown: true}
 	}
+
 	out := model.Loudness{LUFS: lufs, Peak: math.Pow(10, peak/20)}
 	if lufs <= absoluteGate {
-		return out, nil
+		return out
 	}
-	for _, block := range r.momentary {
-		if block >= r.values["Threshold"] {
+	for line := range strings.Lines(blocks) {
+		found := blockLine.FindStringSubmatch(line)
+		if found == nil {
+			continue
+		}
+		if block, err := strconv.ParseFloat(found[1], 64); err == nil && block >= total["Threshold"] {
 			out.Blocks++
 		}
 	}
-	return out, nil
+	return out
 }
 
-func shorten(message string) string {
-	letters := []rune(message)
-	return string(letters[:min(len(letters), longestMessage)])
+// totals are the values of the summary by name, the first of each: the
+// loudness range has a threshold of its own.
+func totals(log string) map[string]float64 {
+	out := map[string]float64{}
+	summary := false
+	for line := range strings.Lines(log) {
+		if summaryLine.MatchString(line) {
+			summary = true
+			continue
+		}
+		found := totalLine.FindStringSubmatch(line)
+		if !summary || found == nil {
+			continue
+		}
+		if _, there := out[found[1]]; there {
+			continue
+		}
+		if value, err := strconv.ParseFloat(found[2], 64); err == nil {
+			out[found[1]] = value
+		}
+	}
+	return out
 }

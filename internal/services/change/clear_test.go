@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 
 	"kontor/internal/files/apply"
@@ -326,5 +327,30 @@ func TestClearReadOnly(t *testing.T) {
 	}
 	if got := w.snapshot(t); !got.equal(before) {
 		t.Errorf("files changed: %v", got)
+	}
+}
+
+// With the inbox on another file system than the trash no original can
+// leave it: the import is refused before anything is copied, and stays a
+// preview.
+func TestClearOtherFileSystem(t *testing.T) {
+	other, err := os.MkdirTemp("/dev/shm", "kontor-test-")
+	if err != nil {
+		t.Skip("no second file system")
+	}
+	defer os.RemoveAll(other)
+	w := newWorld(t)
+	w.folders[model.RootInbox] = other
+	planned := w.plannedWith(t, ".flac", "auto/new", newFolder, true)
+	before := w.snapshot(t)
+
+	if err := w.good().Apply(planned.ID); !errors.Is(err, syscall.EXDEV) {
+		t.Errorf("apply: %v, want EXDEV", err)
+	}
+	if got := w.snapshot(t); !got.equal(before) {
+		t.Errorf("something changed: %v", got)
+	}
+	if now, err := w.good().Get(planned.ID); err != nil || now.State != model.StatePlanned {
+		t.Errorf("state %s %v, want planned", now.State, err)
 	}
 }

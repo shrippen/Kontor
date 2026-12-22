@@ -124,14 +124,21 @@ func (w *Writer) probe() error {
 		}
 	}
 
-	from := filepath.Join(w.folders[model.RootLibrary], probeName)
+	return w.Trashable(model.RootLibrary)
+}
+
+// Trashable checks that a file can go from root to the trash by renaming.
+// Not part of Lock for the inbox: the watch would see each probe there and
+// start the next pass.
+func (w *Writer) Trashable(root model.Root) error {
+	from := filepath.Join(w.folders[root], probeName)
 	to := filepath.Join(w.folders[model.RootTrash], probeName)
 	if err := os.WriteFile(from, nil, fileMode); err != nil {
 		return err
 	}
 	if err := os.Rename(from, to); err != nil {
 		_ = os.Remove(from)
-		return fmt.Errorf("library and trash must share a file system: %w", err)
+		return fmt.Errorf("%s and trash must share a file system: %w", root, err)
 	}
 	return os.Remove(to)
 }
