@@ -44,6 +44,17 @@ func (r *Matches) SetAlbums(folder string, albums []model.Group) error {
 	return err
 }
 
+// SetFiles sets the albums of a stored search of several albums that was
+// made before their files were kept (E-12), and nothing else.
+func (r *Matches) SetFiles(folder string, albums []model.Group) error {
+	data, err := json.Marshal(albums)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec(`UPDATE matches SET albums = ? WHERE folder = ? AND CAST(albums AS TEXT) NOT LIKE '%"Files":%'`, string(data), folder)
+	return err
+}
+
 // All returns what was found, by folder.
 func (r *Matches) All() (map[string]model.Found, error) {
 	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums FROM matches")

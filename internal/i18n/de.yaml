@@ -103,6 +103,13 @@ confirm.trashname: Papierkorb
 confirm.undo: Jede Änderung lässt sich unter „Verlauf“ zurücknehmen; nichts wird endgültig gelöscht.
 confirm.yesmove: Ja, verschieben
 confirm.yestrash: Ja, in den Papierkorb
+inbox.split: Teilen
+confirm.split: Ordner teilen?
+confirm.album: Album
+confirm.tracks: Titel
+confirm.stays: "Bleibt im alten Ordner:"
+confirm.nothingstays: Nichts bleibt im alten Ordner.
+confirm.yessplit: Ja, teilen
 confirm.cancel: Abbrechen
 inbox.skip.unknown: unbekannt
 inbox.skip.computing: Vorschau läuft

@@ -2,7 +2,10 @@
 // beyond small helpers, no I/O.
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Root is one of the folders Kontor works in. A Place names a file by root
 // and relative path, so a stored change survives a moved mount point.
@@ -140,6 +143,26 @@ type Found struct {
 type Group struct {
 	Name   string
 	Tracks int
+	// Files are what it takes when the folder is split, Stays what no album
+	// of the folder takes (kept in its first group only): "/" paths below
+	// the folder, as JoinNames gives them; "" in a folder of one album.
+	// Strings, so groups compare.
+	Files string `json:",omitempty"`
+	Stays string `json:",omitempty"`
+}
+
+// namesSep parts the names in one string: no file name holds it.
+const namesSep = "\x00"
+
+// JoinNames puts file names into one string.
+func JoinNames(names []string) string { return strings.Join(names, namesSep) }
+
+// SplitNames takes the names of JoinNames apart again.
+func SplitNames(joined string) []string {
+	if joined == "" {
+		return nil
+	}
+	return strings.Split(joined, namesSep)
 }
 
 // Sound sums up the sound of an album to compare two copies of it (E-10).

@@ -26,7 +26,9 @@
       {{if not .Bootleg}}<label><span class="sr-only">{{t $l "inbox.other"}}</span><input class="input" type="text" name="other" placeholder="{{t $l "inbox.other"}}" autocomplete="off"></label>{{end}}
       <button class="btn btn-sm">{{t $l "inbox.preview"}}</button></form>{{end}}</td>
   </tr>{{if gt (len .Albums) 1}}
-  <tr><td colspan="5"><p class="callout callout-warn">{{t $l "inbox.mixed"}} {{range $i, $g := .Albums}}{{if $i}}, {{end}}{{t $l "inbox.mixed.group" $g.Name (num $l $g.Tracks)}}{{end}}</p></td></tr>{{end}}{{if .There}}
+  <tr><td colspan="5"><p class="callout callout-warn">{{t $l "inbox.mixed"}} {{range $i, $g := .Albums}}{{if $i}}, {{end}}{{t $l "inbox.mixed.group" $g.Name (num $l $g.Tracks)}}{{end}}</p>
+    {{if .Divisible}}<form class="btn-row" method="post" action="/eingang/teilen"><input type="hidden" name="folder" value="{{.Folder}}">
+      <button class="btn btn-sm">{{t $l "inbox.split"}}</button></form>{{end}}</td></tr>{{end}}{{if .There}}
   <tr><td colspan="5"><p class="callout callout-warn">{{t $l "inbox.there" .There.Folder}}</p>
     {{if and .Plan .There.Twice (not .Replaces)}}<p class="callout callout-warn">{{t $l "inbox.there.twice"}}</p>{{end}}
     {{if and .Askable .There.Release}}<form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="release" value="{{.There.Release}}"><input type="hidden" name="replace" value="{{.There.Folder}}">

@@ -510,16 +510,20 @@ func (s *Service) vacant(change model.Change) error {
 		if change.Kind == model.ChangeUndo && change.Replaces != "" {
 			return s.vacantUndo(change)
 		}
-		landing, ok := plan.Landing(change)
-		if !ok {
-			return nil
-		}
-		taken, err := scan.Exists(s.folders, landing)
+		return s.unoccupied(plan.Landings(change))
+	}
+	return nil
+}
+
+// unoccupied makes sure none of the folders is there.
+func (s *Service) unoccupied(places []model.Place) error {
+	for _, place := range places {
+		taken, err := scan.Exists(s.folders, place)
 		if err != nil {
 			return err
 		}
 		if taken {
-			return fmt.Errorf("%w: %s", ErrOccupied, landing)
+			return fmt.Errorf("%w: %s", ErrOccupied, place)
 		}
 	}
 	return nil

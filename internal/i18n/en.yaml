@@ -103,6 +103,13 @@ confirm.trashname: Trash
 confirm.undo: Every change can be taken back under "History"; nothing is deleted for good.
 confirm.yesmove: Yes, move
 confirm.yestrash: Yes, to the trash
+inbox.split: Split
+confirm.split: Split the folder?
+confirm.album: Album
+confirm.tracks: Tracks
+confirm.stays: "Stays in the old folder:"
+confirm.nothingstays: Nothing stays in the old folder.
+confirm.yessplit: Yes, split
 confirm.cancel: Cancel
 inbox.skip.unknown: unknown
 inbox.skip.computing: a preview runs

@@ -85,15 +85,20 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 }
 
 // keepAlbums gives a stored search that lacks them (made before they were
-// kept, E-12) the albums its files belong to; the search stays as it was.
+// kept, E-12) the albums its files belong to, or the files of each; the
+// search stays as it was.
 func (s *Service) keepAlbums(f model.Found) error {
-	if f.Albums != nil || isBootleg(f.Folder) {
+	lacksFiles := mixed(f) && f.Albums[0].Files == ""
+	if (f.Albums != nil && !lacksFiles) || isBootleg(f.Folder) {
 		return nil
 	}
 	albums, err := s.albumsOf(f.Folder)
 	if err != nil {
 		slog.Warn("tell the albums of an inbox folder", "folder", f.Folder, "err", err)
 		return nil
+	}
+	if lacksFiles {
+		return s.matches.SetFiles(f.Folder, albums)
 	}
 	return s.matches.SetAlbums(f.Folder, albums)
 }

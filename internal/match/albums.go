@@ -41,14 +41,25 @@ type albumTags struct {
 // without name and release is not counted. The result does not depend on
 // the order of the tracks.
 func Albums(tracks []model.Track) []model.Group {
+	groups, _ := members(tracks)
+	return groups
+}
+
+// members is Albums that also says which group each track is in, -1 for a
+// track that is not counted.
+func members(tracks []model.Track) ([]model.Group, []int) {
 	var tags []albumTags
-	for _, track := range tracks {
+	var counted []int // the track of each entry of tags
+	of := make([]int, len(tracks))
+	for n, track := range tracks {
+		of[n] = -1
 		t := albumTags{
 			name:    plainName(wrkit.Get(track.Tags, model.TagAlbum)),
 			release: strings.TrimSpace(wrkit.Get(track.Tags, model.TagReleaseID)),
 		}
 		if t.name != "" || t.release != "" {
 			tags = append(tags, t)
+			counted = append(counted, n)
 		}
 	}
 
@@ -84,20 +95,22 @@ func Albums(tracks []model.Track) []model.Group {
 	// The group of the earliest track comes first, named by its first
 	// track with a name.
 	var groups []*group
-	at := map[int]*group{}
+	at := map[int]int{}
 	for i, t := range tags {
 		r := root(parent, i)
-		g := at[r]
-		if g == nil {
-			g = &group{}
-			at[r] = g
-			groups = append(groups, g)
+		index, ok := at[r]
+		if !ok {
+			index = len(groups)
+			at[r] = index
+			groups = append(groups, &group{})
 		}
+		of[counted[i]] = index
+		g := groups[index]
 		g.tracks++
 		g.name = first(g.name, t.name)
 		g.release = first(g.release, t.release)
 	}
-	return distinct(groups)
+	return distinct(groups), of
 }
 
 type group struct {

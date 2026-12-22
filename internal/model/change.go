@@ -13,7 +13,7 @@ type ChangeKind string
 
 const (
 	ChangeImport ChangeKind = "import"
-	ChangeShelve ChangeKind = "shelve" // an inbox folder moved to another lane or to the trash
+	ChangeShelve ChangeKind = "shelve" // an inbox folder moved to another lane or to the trash, or split
 	ChangeUndo   ChangeKind = "undo"
 )
 

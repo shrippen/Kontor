@@ -151,7 +151,11 @@ func (s *Service) held(folder model.Place) ([]plan.Held, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.sums(folder, names)
+}
 
+// sums is held for the files named, by their names below the folder.
+func (s *Service) sums(folder model.Place, names []string) ([]plan.Held, error) {
 	out := make([]plan.Held, 0, len(names))
 	for _, name := range names {
 		sum, err := scan.SumAt(s.folders, model.Place{Root: folder.Root, Rel: folder.Rel + "/" + name})

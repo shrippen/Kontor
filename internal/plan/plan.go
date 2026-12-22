@@ -142,21 +142,54 @@ func Shelve(folder string, held []Held, to model.Place) (model.Change, error) {
 		return model.Change{}, fmt.Errorf("%w: no files in %q", ErrPlan, folder)
 	}
 
+	return shelving(folder, []Part{{To: to, Held: held}}), nil
+}
+
+// Part is the files of a folder that go to one place.
+type Part struct {
+	To   model.Place
+	Held []Held
+}
+
+// Split moves the files of an inbox folder to several folders, each file
+// under the same name (E-12). What no part holds stays. Reverse brings
+// them back.
+func Split(folder string, parts []Part) (model.Change, error) {
+	if len(parts) < 2 {
+		return model.Change{}, fmt.Errorf("%w: nothing to split in %q", ErrPlan, folder)
+	}
+
+	// Compared without case: a file system may treat both as one folder.
+	taken := map[string]bool{}
+	for _, part := range parts {
+		key := strings.ToLower(part.To.String())
+		if len(part.Held) == 0 || taken[key] {
+			return model.Change{}, fmt.Errorf("%w: no files or two parts for %q", ErrPlan, part.To)
+		}
+		taken[key] = true
+	}
+	return shelving(folder, parts), nil
+}
+
+// shelving is the change that moves the parts of a folder.
+func shelving(folder string, parts []Part) model.Change {
 	change := model.Change{
 		Kind:   model.ChangeShelve,
 		Title:  folder,
 		Folder: folder,
 		State:  model.StatePlanned,
 	}
-	for _, file := range held {
-		change.Steps = append(change.Steps, model.Step{
-			Kind:    model.StepMove,
-			From:    model.Place{Root: model.RootInbox, Rel: path.Join(folder, file.Name)},
-			To:      model.Place{Root: to.Root, Rel: path.Join(to.Rel, file.Name)},
-			FromSum: file.Sum,
-		})
+	for _, part := range parts {
+		for _, file := range part.Held {
+			change.Steps = append(change.Steps, model.Step{
+				Kind:    model.StepMove,
+				From:    model.Place{Root: model.RootInbox, Rel: path.Join(folder, file.Name)},
+				To:      model.Place{Root: part.To.Root, Rel: path.Join(part.To.Rel, file.Name)},
+				FromSum: file.Sum,
+			})
+		}
 	}
-	return change, nil
+	return change
 }
 
 // replacedStamp names the folder of the trash a replaced album is put in.
@@ -217,19 +250,39 @@ func InTrash(folder string, now time.Time) model.Place {
 	return model.Place{Root: model.RootTrash, Rel: path.Join(now.UTC().Format(trashStamp)+"-inbox", folder)}
 }
 
-// Landing is the folder a change of the inbox moves its files to: for a
-// shelve the new place, for its undo the old one. Not ok for a change that
-// does something else, e.g. the undo of an import.
-func Landing(change model.Change) (place model.Place, ok bool) {
-	if len(change.Steps) == 0 {
-		return model.Place{}, false
+// Landings are the folders a change of the inbox creates, which must not be
+// there before: for a shelve the new places, for its undo the old one. None
+// for a change that does something else, e.g. the undo of an import, and
+// none for the undo of a split: what stayed may still lie in the old
+// folder, so there only each file's place must be free.
+func Landings(change model.Change) []model.Place {
+	undo := change.Kind == model.ChangeUndo
+
+	// The folder of each step's far end: where its name below the old
+	// folder was put (shelve) or comes from (undo).
+	var far []model.Place
+	for _, step := range change.Steps {
+		near, other := step.From, step.To
+		if undo {
+			near, other = step.To, step.From
+		}
+		if undo && near.Root != model.RootInbox {
+			return nil
+		}
+		name := strings.TrimPrefix(near.Rel, change.Folder+"/")
+		place := model.Place{Root: other.Root, Rel: strings.TrimSuffix(other.Rel, "/"+name)}
+		if !slices.Contains(far, place) {
+			far = append(far, place)
+		}
 	}
-	step := change.Steps[0]
-	if change.Kind == model.ChangeUndo {
-		return model.Place{Root: step.To.Root, Rel: change.Folder}, step.To.Root == model.RootInbox
+
+	switch {
+	case !undo:
+		return far
+	case len(far) != 1:
+		return nil
 	}
-	name := strings.TrimPrefix(step.From.Rel, change.Folder+"/")
-	return model.Place{Root: step.To.Root, Rel: strings.TrimSuffix(step.To.Rel, "/"+name)}, true
+	return []model.Place{{Root: model.RootInbox, Rel: change.Folder}}
 }
 
 // diff returns the tags that change, with their old and new values. Another

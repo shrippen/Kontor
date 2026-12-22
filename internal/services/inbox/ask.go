@@ -31,6 +31,7 @@ const (
 	askStore   jobs.Kind = "inbox.store"   // carry out a plan the owner saw
 	askMove    jobs.Kind = "inbox.move"    // move the folder to another lane
 	askTrash   jobs.Kind = "inbox.trash"   // put the folder in the trash
+	askSplit   jobs.Kind = "inbox.split"   // give each album of the folder its own
 )
 
 // ask is the owner's request: a preview of a folder as a release (empty:
@@ -41,6 +42,7 @@ type ask struct {
 	change          int64
 	lane            string      // of askMove
 	mode            PreviewMode // of askPreview
+	seen            string      // of askSplit: Splitting.Seen
 	old             string      // of PreviewReplace and PreviewJoin: the album the owner saw
 }
 
@@ -175,6 +177,8 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 		return s.previewLocked(ctx, f, a.release, a.mode, a.old)
 	case askStore:
 		return s.storeLocked(ctx, f, a.change)
+	case askSplit:
+		return s.splitLocked(ctx, f, a.seen)
 	}
 	return s.shelveLocked(ctx, f, a)
 }
