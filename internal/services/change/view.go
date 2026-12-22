@@ -25,7 +25,8 @@ type TagView struct {
 	Was  string
 	Will string
 	Kind TagKind
-	// Values is how many values Will joins.
+	// Values is how many values Will has; 0 when neither Was nor Will has
+	// several.
 	Values int
 }
 
@@ -93,7 +94,10 @@ func Originals(steps []StepView) (listed []StepView, originals int) {
 }
 
 func tagView(name string, before, after []string) TagView {
-	view := TagView{Name: name, Was: strings.Join(before, "; "), Will: strings.Join(after, "; "), Kind: TagChanged, Values: len(after)}
+	view := TagView{Name: name, Was: strings.Join(before, "; "), Will: strings.Join(after, "; "), Kind: TagChanged}
+	if len(before) > 1 || len(after) > 1 {
+		view.Values = len(after)
+	}
 	switch {
 	case view.Will == "":
 		view.Kind = TagRemoved

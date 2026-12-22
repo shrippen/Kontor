@@ -78,6 +78,7 @@ type Field struct {
 	Name  string
 	Value string // several joined by "; "; "" when Mixed
 	Mixed bool   // the tracks differ
+	Also  string // another name the files have it under while Value is "", as "YEAR" for "DATE"
 }
 
 // TrackForm is one track of a form.
@@ -141,11 +142,17 @@ func formOf(entry model.Entry) Form {
 		delete(names, name)
 	}
 
+	others := slices.Sorted(maps.Keys(names))
 	for _, name := range albumTags {
-		form.Fields = append(form.Fields, fieldOf(entry, rows, name))
+		field := fieldOf(entry, rows, name)
+		i := slices.IndexFunc(others, func(other string) bool { return plan.SameTag(name, other) })
+		if field.Value == "" && !field.Mixed && i >= 0 {
+			field.Also = others[i]
+		}
+		form.Fields = append(form.Fields, field)
 	}
 	var differ []string
-	for _, name := range slices.Sorted(maps.Keys(names)) {
+	for _, name := range others {
 		field := fieldOf(entry, rows, name)
 		if field.Mixed {
 			differ = append(differ, name)

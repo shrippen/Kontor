@@ -38,4 +38,5 @@
 {{/* edit-field is a tag of the whole album: (language, field). One that differs is left alone while empty, or cleared by its box. */}}
 {{define "edit-field"}}{{$l := index . 0}}{{with index . 1}}<div class="field"><label for="a-{{.Name}}">{{tagLabel $l .Name}}</label>
   <input class="input" id="a-{{.Name}}" name="a.{{.Name}}" value="{{.Value}}" autocomplete="off"{{if .Mixed}} placeholder="{{t $l "edit.mixed"}}"{{end}}>
+  {{if .Also}}<span class="field-hint">{{t $l "edit.also" .Also}}</span>{{end}}
   {{if .Mixed}}<input type="hidden" name="gemischt.{{.Name}}" value="1"><label class="field-hint"><input type="checkbox" name="leeren" value="{{.Name}}"> {{t $l "edit.clear"}}</label>{{end}}</div>{{end}}{{end}}

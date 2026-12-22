@@ -45,7 +45,9 @@ var (
 	errSound    = errors.New("writing the tags damaged the sound (disk full?)")
 	errContent  = errors.New("the content to write is not the one planned")
 	ErrPeople   = errors.New("a role in the list of people would be lost")
-	ErrFolder   = errors.New("music folder is not there")
+	// ErrNames means TagLib would damage a tag it is not asked to change.
+	ErrNames  = errors.New("this M4A file has a tag that writing would double or lose")
+	ErrFolder = errors.New("music folder is not there")
 )
 
 // Mode is the read-only switch.
@@ -428,6 +430,13 @@ func retag(from, half string, tags model.Tags) error {
 	}
 	if lost != "" {
 		return fmt.Errorf("%w: %q", ErrPeople, lost)
+	}
+	odd, err := audio.OddName(from, half)
+	if err != nil {
+		return err
+	}
+	if odd != "" {
+		return fmt.Errorf("%w: %q", ErrNames, odd)
 	}
 	return nil
 }

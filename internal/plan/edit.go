@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/wrkit"
 )
 
 // editedStamp names the folder of the trash the files are put in whose tags
@@ -58,3 +59,7 @@ func exact(now, want model.Tags) (before, after model.Tags) {
 	}
 	return before, after
 }
+
+// SameTag says whether two names stand for the same tag, as "YEAR" and
+// "DATE" do.
+func SameTag(a, b string) bool { return wrkit.NormKey(a) == wrkit.NormKey(b) }

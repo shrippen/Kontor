@@ -342,6 +342,39 @@ func TestPeopleStay(t *testing.T) {
 	}
 }
 
+// TagLib writes a tag of its own beside an M4A tag with small letters, and
+// loses names with an umlaut: such a file is left alone.
+func TestOddNamesM4A(t *testing.T) {
+	for name, c := range map[string]struct {
+		written, named string // the name TagLib wrote, and the one of the same length put there
+		want           error
+	}{
+		"small letters": {"ITUNNORM", "iTunNORM", apply.ErrNames},
+		"latin-1":       {"GROXE", "Gr\xf6\xdfe", apply.ErrNames},
+		"utf-8":         {"GROXXSE", "Gr\u00f6\u00dfe", apply.ErrNames},
+		"capitals":      {"MOOD2", "MOOD3", nil},
+	} {
+		folders := testkit.Folders(t)
+		path := filepath.Join(folders[model.RootInbox], "x.m4a")
+		testkit.Audio(t, path, model.Tags{c.written: {"x"}, "MUSICBRAINZ_ALBUMID": {"id"}})
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(c.written) != len(c.named) || bytes.Count(data, []byte(c.written)) != 1 {
+			t.Fatalf("%s: %q cannot become %q", name, c.written, c.named)
+		}
+		if err := os.WriteFile(path, bytes.Replace(data, []byte(c.written), []byte(c.named), 1), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x.m4a"), To: place(model.RootLibrary, "x.m4a"), After: model.Tags{"GENRE": {"Folk"}}}
+		if err := apply.New(folders, apply.Writable).Do(step); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+	}
+}
+
 // ID3 keeps several producers as one text with commas.
 func TestSeveralProducers(t *testing.T) {
 	for _, ext := range testkit.Formats {

@@ -102,13 +102,13 @@ func TestForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fmt.Sprint(form.Fields); got != "[{ALBUM Fog false} {ALBUMARTIST Ann false} {DATE  false} {ORIGINALDATE  false} {GENRE  true} {LABEL  false} {RELEASETYPE  false}]" {
+	if got := fmt.Sprint(form.Fields); got != "[{ALBUM Fog false } {ALBUMARTIST Ann false } {DATE  false YEAR} {ORIGINALDATE  false } {GENRE  true } {LABEL  false } {RELEASETYPE  false }]" {
 		t.Errorf("album: %s", got)
 	}
-	if got := fmt.Sprint(form.More); got != "[{COMMENT ab false} {YEAR 1999 false}]" {
+	if got := fmt.Sprint(form.More); got != "[{COMMENT ab false } {YEAR 1999 false }]" {
 		t.Errorf("more: %s", got)
 	}
-	if got := fmt.Sprint(form.Tracks[1]); got != "{2.flac [{DISCNUMBER  false} {TRACKNUMBER  false} {TITLE Two false} {ARTIST  false}] [{ISRC X2 false}]}" {
+	if got := fmt.Sprint(form.Tracks[1]); got != "{2.flac [{DISCNUMBER  false } {TRACKNUMBER  false } {TITLE Two false } {ARTIST  false }] [{ISRC X2 false }]}" {
 		t.Errorf("track: %s", got)
 	}
 	if err := w.library.AskEdit(editFolder, w.untouched(t)); !errors.Is(err, library.ErrSame) {
@@ -169,6 +169,14 @@ func TestEditClear(t *testing.T) {
 	edit := w.settled(t)
 	if edit.Failed != nil || len(edit.View) != 2 || len(edit.View[0].Tags) != 1 || edit.View[0].Tags[0].Name != "GENRE" || edit.View[0].Tags[0].Kind != change.TagRemoved {
 		t.Errorf("%+v", edit)
+	}
+}
+
+// An empty field says where else the files have it.
+func TestFormSpelling(t *testing.T) {
+	form, err := editing(t).library.Form(editFolder)
+	if err != nil || form.Fields[2].Name != "DATE" || form.Fields[2].Also != "YEAR" || form.Fields[5].Also != "" {
+		t.Errorf("%+v %v", form.Fields, err)
 	}
 }
 
