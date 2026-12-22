@@ -154,10 +154,10 @@ inbox.missing: "missing tracks: %s"
 inbox.bootleg: "Bootleg: keeps its tags and gets RELEASESTATUS=bootleg. First \"Preview\", then \"Store\" once you confirm."
 inbox.import.applied: stored
 inbox.import.undone: undone
-inbox.import.running: importing
+inbox.import.running: in progress
 inbox.import.reverting: being undone
 inbox.import.failed: import failed
-inbox.import.stuck: import stuck
+inbox.import.stuck: "stuck, see History"
 upkeep.sum: "%s proposals for %s albums."
 upkeep.none: Nothing to do.
 upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."

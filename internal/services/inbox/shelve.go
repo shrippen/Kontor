@@ -188,7 +188,7 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 		return nil
 	}
 	if importRuns(state) {
-		slog.Warn("ask dropped: the folder is being imported", "folder", f.Folder)
+		slog.Warn("ask dropped: a change of the folder is not over", "folder", f.Folder)
 		return nil
 	}
 	if err := s.changes.Writable(); err != nil {

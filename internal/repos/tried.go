@@ -18,6 +18,7 @@ import (
 //	import that cleared the folder, or a trash        new: another album
 //	moved here by hand                                new: to be imported
 //	import running, stuck, failed or taken back       its state
+//	any other change running or stuck                 its state
 //	undo that brought files back                      as before the change it
 //	                                                  took back, never new
 
@@ -58,7 +59,8 @@ func decide(events []event) (id int64, state model.ChangeState) {
 		switch {
 		case e.kind == model.ChangeImport && !(e.state == model.StateApplied && e.trash):
 			return e.id, e.state
-		case e.kind == model.ChangeUndo && e.in && e.state != model.StateApplied:
+		case e.kind != model.ChangeImport && e.state != model.StateApplied:
+			// Not over: a trash that is stuck left files of the album here.
 			return e.id, e.state
 		case e.kind == model.ChangeUndo && e.in && e.undone == model.ChangeImport:
 			return e.undoes, model.StateUndone
@@ -81,8 +83,8 @@ func stateOf(returned int64) model.ChangeState {
 	return model.StateUndone
 }
 
-// Tried returns the import that holds an inbox folder and its state, or 0
-// when what lies there is new. An import taken back holds it, so the
+// Tried returns the import, or the unfinished change, that holds an inbox
+// folder and its state, or 0 when what lies there is new. An import taken back holds it, so the
 // owner's undo stands; so does the undo of a trash or a move (its number,
 // "undone").
 func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err error) {
