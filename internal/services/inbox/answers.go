@@ -13,10 +13,12 @@ import (
 	"kontor/internal/repos"
 )
 
-// The services whose answers are kept (A-14).
+// The services whose answers are kept (A-14). An answer is kept as Kontor
+// read it: raise the number when Kontor asks for more or reads it
+// differently, so older answers do not count.
 const (
-	serviceRelease = "musicbrainz release"
-	serviceSearch  = "musicbrainz search"
+	serviceRelease = "musicbrainz release 1"
+	serviceSearch  = "musicbrainz search 1"
 	serviceLyrics  = "lrclib"
 )
 
