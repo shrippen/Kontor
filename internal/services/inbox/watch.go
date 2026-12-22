@@ -61,7 +61,13 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 
 	for _, folder := range slices.Sorted(maps.Keys(current)) {
 		unit := current[folder]
-		if now.Sub(unit.Changed) < quiet || same(stored[folder], unit) {
+		if now.Sub(unit.Changed) < quiet {
+			continue
+		}
+		if same(stored[folder], unit) {
+			if err := s.keepAlbums(stored[folder]); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		if err := s.store(ctx, unit, now); err != nil {
@@ -76,6 +82,21 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		}
 	}
 	return current, s.matches.Drop(gone)
+}
+
+// keepAlbums gives a stored search that lacks them (made before they were
+// kept, E-12) the albums its files belong to; the search stays as it was.
+func (s *Service) keepAlbums(f model.Found) error {
+	if f.Albums != nil || isBootleg(f.Folder) {
+		return nil
+	}
+	albums, err := s.albumsOf(f.Folder)
+	if err != nil {
+		slog.Warn("tell the albums of an inbox folder", "folder", f.Folder, "err", err)
+		return nil
+	}
+	f.Albums = albums
+	return s.matches.Set(f)
 }
 
 // holding scans the inbox and returns what each folder holds now.

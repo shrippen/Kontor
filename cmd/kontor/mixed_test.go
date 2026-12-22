@@ -82,3 +82,25 @@ func TestImportSureOneKnown(t *testing.T) {
 		t.Errorf("%d imports, want 1", n)
 	}
 }
+
+// A stored search without albums gets them from the files in a search
+// pass, also while storing is off; the search itself stays as it was (E-12).
+func TestRefreshKeepsAlbums(t *testing.T) {
+	a, folders, matches := autoApp(t, "preview/mixed")
+	second := filepath.Join(folders[model.RootInbox], "preview/mixed/track 2.flac")
+	testkit.Audio(t, second, model.Tags{model.TagAlbum: {"other album"}, model.TagAlbumArtist: {"Old Artist"}, model.TagArtist: {"Old Artist"},
+		model.TagTitle: {"old title 2"}, model.TagTrack: {"2"}, model.TagDate: {"1999"}})
+	later := searchAll(t, a)
+	if _, err := a.db.Exec("UPDATE matches SET albums = ''"); err != nil {
+		t.Fatal(err)
+	}
+	before := stored(t, matches)["preview/mixed"]
+
+	if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
+		t.Fatal(err)
+	}
+	after := stored(t, matches)["preview/mixed"]
+	if len(after.Albums) != 2 || !after.Searched.Equal(before.Searched) || len(after.Candidates) != len(before.Candidates) {
+		t.Errorf("albums %v, searched %v then %v: want two albums and the search as it was", after.Albums, before.Searched, after.Searched)
+	}
+}

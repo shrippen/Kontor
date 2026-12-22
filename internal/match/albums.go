@@ -8,9 +8,22 @@ import (
 	"kontor/internal/wrkit"
 )
 
+// Pieces of discSuffix: the word for a disc, its number (up to two
+// digits, so a year stays; words and roman numerals after a space, so
+// "Discone" stays) and a bracketed group that may follow.
+const (
+	discWord   = `(?:disc|disk|cd)`
+	discNumber = `(?:\s*\d{1,2}\b|\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|i|ii|iii|iv|v|vi|vii|viii|ix|x)\b)`
+	bracketed  = `\s*[(\[][^)\]]*[)\]]`
+)
+
 // discSuffix is a disc mark at the end of an album name, e.g. "X (Disc 1)",
-// "X [CD 2]", "X - Disc 3", "X CD1", "X Disc One".
-var discSuffix = regexp.MustCompile(`(?i)(?:\s*[-–:]\s*|\s+|\s*[(\[]\s*)(?:disc|disk|cd)\s*(?:\d+|one|two|three|four|five|six)\s*[)\]]?$`)
+// "X [CD 2]", "X (Disc 1 of 2)", "X (Disc 1: Early)", "X (Bonus Disc)",
+// "X (Disc 1) [Remastered]", "X - Disc 3", "X CD1", "X Disc One".
+var discSuffix = regexp.MustCompile(`(?i)(?:` +
+	`\s*[(\[]\s*(?:bonus\s+)?` + discWord + `(?:` + discNumber + `)?(?:\s+of\s+\d{1,2}|\s*[:\-–][^)\]]*)?\s*[)\]](?:` + bracketed + `)*` +
+	`|(?:\s*[-–:]\s*|\s+)` + discWord + discNumber + `(?:\s+of\s+\d{1,2})?` +
+	`)$`)
 
 // albumTags is what one file says about its album; "" says nothing.
 type albumTags struct {
@@ -21,7 +34,7 @@ type albumTags struct {
 // Albums sorts the tracks of a folder into the albums they belong to, in
 // the order of their first track (E-12). Tracks are one album when they
 // share a MusicBrainz release, or the name of the album (case, inner
-// spaces and a disc mark aside). The album artist, the artist of the
+// spaces and a disc mark aside) unless releases tell it twice. The album artist, the artist of the
 // track and the disc do not tell albums apart: a false alarm is worse
 // than a missed special case. An empty tag joins nothing, and a track
 // without name and release is not counted. The result does not depend on
@@ -38,13 +51,26 @@ func Albums(tracks []model.Track) []model.Group {
 		}
 	}
 
+	// A name tells one album only if at most one release uses it: two
+	// releases of one name are two albums, and a track without release
+	// then joins its own group of that name.
+	releases := map[string]map[string]bool{}
+	for _, t := range tags {
+		if releases[t.name] == nil {
+			releases[t.name] = map[string]bool{}
+		}
+		if t.release != "" {
+			releases[t.name][t.release] = true
+		}
+	}
+
 	// Union-find over the tracks: each joins the first one that shares
-	// its release or its name.
+	// one of its keys.
 	parent := make([]int, len(tags))
 	byKey := map[string]int{}
 	for i, t := range tags {
 		parent[i] = i
-		for _, key := range keys(t) {
+		for _, key := range keys(t, len(releases[t.name]) > 1) {
 			j, ok := byKey[key]
 			if !ok {
 				byKey[key] = i
@@ -78,13 +104,20 @@ type group struct {
 	tracks        int
 }
 
-func keys(t albumTags) []string {
+// keys are what ties a track to others: its release, and its name unless
+// several releases share the name (then only tracks without release
+// share it).
+func keys(t albumTags, shared bool) []string {
 	var out []string
 	if t.release != "" {
 		out = append(out, "r:"+t.release)
 	}
-	if t.name != "" {
+	switch {
+	case t.name == "":
+	case !shared:
 		out = append(out, "n:"+strings.ToLower(t.name))
+	case t.release == "":
+		out = append(out, "0:"+strings.ToLower(t.name))
 	}
 	return out
 }

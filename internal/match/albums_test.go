@@ -41,6 +41,15 @@ func TestAlbums(t *testing.T) {
 			[]model.Group{{Name: "X", Tracks: 6}}},
 		{"disc marks with the same release", []model.Track{tagged(album, "X (Disc 1)", release, "r"), tagged(album, "X (Disc 2)", release, "r")},
 			[]model.Group{{Name: "X", Tracks: 2}}},
+		{"disc marks, long forms", []model.Track{tagged(album, "X (Disc 1 of 2)"), tagged(album, "X (Disc 2: Late)"), tagged(album, "X (Disc 3 - Early)"), tagged(album, "X (CD IV)"),
+			tagged(album, "X (Bonus Disc)"), tagged(album, "X (Disc 1) [Remastered]"), tagged(album, "X Disc Seven")},
+			[]model.Group{{Name: "X", Tracks: 7}}},
+		{"names that only look like a disc mark", []model.Track{tagged(album, "Trance Disc 2003"), tagged(album, "Trance Disc 2004"), tagged(album, "X Discone"), tagged(album, "Compact Disc"), tagged(album, "Disco"), tagged(album, "Love CD")},
+			[]model.Group{{Name: "Trance Disc 2003", Tracks: 1}, {Name: "Trance Disc 2004", Tracks: 1}, {Name: "X Discone", Tracks: 1}, {Name: "Compact Disc", Tracks: 1}, {Name: "Disco", Tracks: 1}, {Name: "Love CD", Tracks: 1}}},
+		{"same name, different releases", []model.Track{tagged(album, "Hits", release, "aaaaaaaa-1"), tagged(album, "Hits", release, "bbbbbbbb-2")},
+			[]model.Group{{Name: "Hits (aaaaaaaa)", Tracks: 1}, {Name: "Hits (bbbbbbbb)", Tracks: 1}}},
+		{"same name, one release", []model.Track{tagged(album, "Hits", release, "a"), tagged(album, "Hits")},
+			[]model.Group{{Name: "Hits", Tracks: 2}}},
 		{"inner spaces", []model.Track{tagged(album, "X  Y"), tagged(album, "X Y")},
 			[]model.Group{{Name: "X Y", Tracks: 2}}},
 		{"other release, other name", []model.Track{tagged(album, "Fog", release, "a"), tagged(album, "Sea", release, "b")},
@@ -84,6 +93,32 @@ func TestAlbumsOrder(t *testing.T) {
 	}
 }
 
+// A name shared by two releases joins nothing without a release: the
+// result is the same in every order.
+func TestAlbumsOrderReleases(t *testing.T) {
+	tracks := []model.Track{
+		tagged(model.TagAlbum, "X (Disc 1)", model.TagReleaseID, "r1"),
+		tagged(model.TagAlbum, "X (Disc 2)"),
+		tagged(model.TagAlbum, "X (Disc 3)", model.TagReleaseID, "r2"),
+		tagged(model.TagAlbum, "X"),
+	}
+	want := []int{1, 1, 2}
+	for _, perm := range permutations(len(tracks)) {
+		ordered := make([]model.Track, len(tracks))
+		for i, p := range perm {
+			ordered[i] = tracks[p]
+		}
+		var got []int
+		for _, g := range Albums(ordered) {
+			got = append(got, g.Tracks)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("order %v: %v, want %v", perm, got, want)
+		}
+	}
+}
+
 func permutations(n int) [][]int {
 	if n == 0 {
 		return [][]int{{}}
@@ -96,13 +131,4 @@ func permutations(n int) [][]int {
 		}
 	}
 	return out
-}
-
-// Two groups of one name get the start of their release.
-func TestDistinct(t *testing.T) {
-	got := distinct([]*group{{name: "Fog", release: "12345678-aaaa", tracks: 1}, {name: "Fog", release: "abcdefgh-bbbb", tracks: 2}, {name: "Sea", release: "z", tracks: 1}})
-	want := []model.Group{{Name: "Fog (12345678)", Tracks: 1}, {Name: "Fog (abcdefgh)", Tracks: 2}, {Name: "Sea", Tracks: 1}}
-	if !slices.Equal(got, want) {
-		t.Errorf("%v, want %v", got, want)
-	}
 }
