@@ -34,10 +34,11 @@ type Result struct {
 }
 
 // Hit says whether an album that waited in prepare has a sure release now
-// and the owner's preview is what comes next (W-03).
+// and the owner's preview is what comes next (W-03); none can while
+// nothing may be written.
 func (r Result) Hit() bool {
 	previewed := r.Computing || (r.PlanID != 0 && !r.Stale)
-	return waits(r.Folder) && r.Sure && r.Import == "" && r.Problem == "" && !previewed
+	return waits(r.Folder) && r.Sure && r.Askable && r.Import == "" && r.Problem == "" && !previewed
 }
 
 // Choice is a release the owner may store a folder as.

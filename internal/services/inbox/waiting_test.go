@@ -262,13 +262,14 @@ func TestWaitingStalePreview(t *testing.T) {
 
 // The page tells of a hit only while the owner's preview is what comes next.
 func TestHit(t *testing.T) {
-	hit := Result{Found: model.Found{Folder: "prepare/Fog"}, Sure: true}
+	hit := Result{Found: model.Found{Folder: "prepare/Fog"}, Sure: true, Askable: true}
 	if !hit.Hit() {
 		t.Error("a sure release is no hit")
 	}
 	for name, change := range map[string]func(*Result){
 		"in preview":      func(r *Result) { r.Folder = "preview/Fog" },
 		"not sure":        func(r *Result) { r.Sure = false },
+		"read only":       func(r *Result) { r.Askable = false },
 		"stored":          func(r *Result) { r.Import = model.StateApplied },
 		"a problem":       func(r *Result) { r.Problem = "preview: number of tracks differs" },
 		"a preview":       func(r *Result) { r.PlanID = 1 },
