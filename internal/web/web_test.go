@@ -93,7 +93,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 		t.Fatal(err)
 	}
 	queue := jobs.New()
-	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95}, queue)
+	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95, Quiet: 30 * time.Second}, queue)
 	queues[in] = queue
 	past := history.New(changes, repos.NewChanges(d), queue)
 	server := httptest.NewServer(web.Handler(lib, in, past, signIn))

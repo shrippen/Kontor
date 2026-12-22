@@ -31,6 +31,9 @@ func TestLoad(t *testing.T) {
 	if set.Sure != 95 {
 		t.Errorf("sure %d, want 95 (E-05)", set.Sure)
 	}
+	if set.QuietFor != 30*time.Second {
+		t.Errorf("quiet_for %v, want 30s (E-06)", set.QuietFor)
+	}
 
 	set, err = load(t, "inbox: /a/in\nlibrary: /a/lib/\ntrash: /a/library-trash\nscan_every: 30m\n")
 	if err != nil || set.ScanEvery != 30*time.Minute {
@@ -40,6 +43,11 @@ func TestLoad(t *testing.T) {
 	set, err = load(t, "inbox: /a/in\nlibrary: /a/lib/\ntrash: /a/library-trash\nsure: 90\n")
 	if err != nil || set.Sure != 90 {
 		t.Errorf("sure 90: %v %v", set.Sure, err)
+	}
+
+	set, err = load(t, "inbox: /a/in\nlibrary: /a/lib/\ntrash: /a/library-trash\nquiet_for: 2m\n")
+	if err != nil || set.QuietFor != 2*time.Minute {
+		t.Errorf("quiet_for 2m: %v %v", set.QuietFor, err)
 	}
 }
 
@@ -52,6 +60,7 @@ func TestLoadRefuses(t *testing.T) {
 		"unknown field":   "inbox: /in\nlibrary: /lib\ntrash: /trash\nreadonly: false\n",
 		"scan too often":  "inbox: /in\nlibrary: /lib\ntrash: /trash\nscan_every: 10s\n",
 		"sure too low":    "inbox: /in\nlibrary: /lib\ntrash: /trash\nsure: 50\n",
+		"quiet too short": "inbox: /in\nlibrary: /lib\ntrash: /trash\nquiet_for: 5s\n",
 		"target positive": "inbox: /in\nlibrary: /lib\ntrash: /trash\nloudness_target: 18\n",
 		"sure over 100":   "inbox: /in\nlibrary: /lib\ntrash: /trash\nsure: 101\n",
 	} {
