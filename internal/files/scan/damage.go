@@ -253,7 +253,7 @@ func oggPage(in io.Reader, space []byte) ([]byte, error) {
 	}
 	list := space[oggHead : oggHead+int(space[26])]
 	if _, err := io.ReadFull(in, list); err != nil {
-		return nil, io.ErrUnexpectedEOF
+		return nil, within(err)
 	}
 	start := oggHead + len(list)
 	end := start
@@ -261,9 +261,18 @@ func oggPage(in io.Reader, space []byte) ([]byte, error) {
 		end += int(n)
 	}
 	if _, err := io.ReadFull(in, space[start:end]); err != nil {
-		return nil, io.ErrUnexpectedEOF
+		return nil, within(err)
 	}
 	return space[:end], nil
+}
+
+// within makes an end between two parts of a page one inside it; a failure
+// of the disk stays what it is.
+func within(err error) error {
+	if err == io.EOF {
+		return io.ErrUnexpectedEOF
+	}
+	return err
 }
 
 // oggSound says whether a page has the checksum it names, which counts as
