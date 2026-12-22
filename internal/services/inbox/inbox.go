@@ -295,7 +295,8 @@ func (s *Service) sidesOf(folder string, come []sideFile) ([]plan.Side, error) {
 }
 
 // Search finds the releases an inbox folder may be, by the album artist
-// (else the artist), the album and the number of its tracks, best match
+// (else the artist), the album and the number of its tracks, and by the page
+// it comes from (W-02), best match
 // with the folder's tags first. Nothing changes.
 func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate, error) {
 	candidates, _, err := s.look(ctx, folder, askAnew)
@@ -346,10 +347,7 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 		artist = wrkit.Get(tags, model.TagArtist)
 	}
 	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
-	if strings.TrimSpace(query.Artist) == "" || strings.TrimSpace(query.Album) == "" {
-		return nil, info, &folderError{errNoNames}
-	}
-	candidates, err := s.releases(ctx, query, fresh)
+	candidates, err := s.candidates(ctx, folder, query, fresh)
 	if err != nil {
 		return nil, info, err
 	}
@@ -372,6 +370,7 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 			candidates[i].Unscored = err.Error()
 			continue
 		}
+		candidates[i] = completed(c, release)
 		candidates[i].Match = wrkit.Similarity(assigned(found.Tracks, release), release)
 		candidates[i].Missing = max(len(release.Tracks)-len(found.Tracks), 0)
 	}

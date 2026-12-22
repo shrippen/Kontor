@@ -83,6 +83,10 @@ inbox.searchmany: Search now
 inbox.searching: "Will be searched again shortly."
 inbox.next: "Next search: %s"
 inbox.hits: "Found in the waiting place (prepare), ready for the preview:"
+inbox.source: Source
+inbox.source.url: "Address of the page the album comes from"
+inbox.source.keep: Keep and search
+inbox.source.hint: "The album's page at Bandcamp, Tidal, Deezer, VGMdb …; Kontor asks MusicBrainz which release names it. Empty: forget it."
 inbox.sure: sure
 inbox.choose: choose
 inbox.problem: Problem
