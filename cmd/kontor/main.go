@@ -91,13 +91,17 @@ func healthy(ctx context.Context, listen string) error {
 }
 
 // backup copies kontor.db once a day while the server runs (A-04). It looks
-// each hour, so a server started at night still makes the day's copy.
+// each hour, so a server started at night still makes the day's copy. Each
+// look also drops the answers of other services that expired (A-14).
 func (a *app) backup(ctx context.Context) {
 	tick := time.NewTicker(backupLook)
 	defer tick.Stop()
 	for {
 		if err := db.Backup(a.db, a.backups, time.Now()); err != nil {
 			slog.Error("backup kontor.db", "dir", a.backups, "err", err)
+		}
+		if err := a.inbox.Forget(); err != nil {
+			slog.Error("delete expired answers", "err", err)
 		}
 		select {
 		case <-ctx.Done():
