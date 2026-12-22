@@ -61,7 +61,7 @@ func TestAlbumThereAndBack(t *testing.T) {
 	library := testkit.Tree(t, folders[model.RootLibrary])
 
 	preview := kontor(t, "preview", "new album")
-	if !strings.Contains(preview, "Old Artist/[1999] old album/01.02 - old title 2.mp3") || !strings.Contains(preview, "stays behind: cover.jpg") {
+	if !strings.Contains(preview, "Old Artist/[1999] old album/01.02 - old title 2.mp3") || strings.Contains(preview, "stays behind") {
 		t.Errorf("preview:\n%s", preview)
 	}
 	if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
@@ -79,6 +79,85 @@ func TestAlbumThereAndBack(t *testing.T) {
 	}
 	if list := kontor(t, "changes"); !strings.Contains(list, "undone") || !strings.Contains(list, "undo\tapplied") {
 		t.Errorf("history:\n%s", list)
+	}
+}
+
+// sideAlbum is an album with lyrics, cue sheet, log, cover and files that
+// stay behind; the name of each file is its content.
+func sideAlbum(t *testing.T, folders files.Folders) string {
+	t.Helper()
+	testkit.Album(t, folders, "new album", ".mp3", 2)
+	inbox := filepath.Join(folders[model.RootInbox], "new album")
+	if err := os.Remove(filepath.Join(inbox, "cover.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"track 1.lrc", "album.cue", "rip.log", "Folder.JPG", "notes.txt", "scan.png"} {
+		if err := os.WriteFile(filepath.Join(inbox, name), []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return inbox
+}
+
+// Lyrics, cue sheet, log and cover come along (E-14); notes and other
+// pictures stay in the inbox. Undo takes the copies to the trash.
+func TestImportSideFiles(t *testing.T) {
+	folders := testkit.Folders(t)
+	inbox := sideAlbum(t, folders)
+	config(t, folders, false)
+	library := testkit.Tree(t, folders[model.RootLibrary])
+
+	preview := kontor(t, "preview", "new album")
+	for _, want := range []string{"to library:Old Artist/[1999] old album/cover.jpg", "stays behind: notes.txt", "stays behind: scan.png"} {
+		if !strings.Contains(preview, want) {
+			t.Errorf("preview lacks %q:\n%s", want, preview)
+		}
+	}
+	// A side file is a plain copy: no tag lines below its step.
+	if strings.Count(preview, "stays behind") != 2 || strings.Contains(preview, "cover.jpg\n    ") {
+		t.Errorf("preview:\n%s", preview)
+	}
+	if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
+		t.Error("the preview wrote")
+	}
+
+	kontor(t, "apply", "1")
+	sideCopies(t, filepath.Join(folders[model.RootLibrary], "Old Artist/[1999] old album"), inbox)
+
+	kontor(t, "undo", "1")
+	if got := testkit.Tree(t, folders[model.RootLibrary]); !maps.Equal(got, library) {
+		t.Errorf("library differs: %v", got)
+	}
+	var kept int
+	for name := range testkit.Tree(t, folders[model.RootTrash]) {
+		if slices.Contains([]string{".lrc", ".cue", ".log", ".jpg"}, filepath.Ext(name)) {
+			kept++
+		}
+	}
+	if kept != 4 {
+		t.Errorf("%d side files in the trash", kept)
+	}
+}
+
+// sideCopies checks the album folder after the import of sideAlbum: what
+// came along, byte for byte, what did not, and the inbox untouched.
+func sideCopies(t *testing.T, album, inbox string) {
+	t.Helper()
+	for name, want := range map[string]string{"01.01 - old title 1.lrc": "track 1.lrc", "album.cue": "album.cue", "rip.log": "rip.log", "cover.jpg": "Folder.JPG"} {
+		got, err := os.ReadFile(filepath.Join(album, name))
+		if err != nil || string(got) != want {
+			t.Errorf("%s: %q, %v", name, got, err)
+		}
+	}
+	for _, name := range []string{"notes.txt", "scan.png"} {
+		if _, err := os.Stat(filepath.Join(album, name)); err == nil {
+			t.Errorf("%s came along", name)
+		}
+	}
+	for _, name := range []string{"notes.txt", "scan.png", "Folder.JPG", "track 1.lrc", "album.cue", "rip.log"} {
+		if _, err := os.Stat(filepath.Join(inbox, name)); err != nil {
+			t.Errorf("source %s: %v", name, err)
+		}
 	}
 }
 

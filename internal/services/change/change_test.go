@@ -59,6 +59,13 @@ func (w world) planned(t *testing.T, ext string) model.Change {
 
 func (w world) plannedAs(t *testing.T, ext, from, to string) model.Change {
 	t.Helper()
+	return w.plannedWith(t, ext, from, to, false)
+}
+
+// plannedWith is plannedAs; with sides the cover of the album comes along
+// as a last step.
+func (w world) plannedWith(t *testing.T, ext, from, to string, withSide bool) model.Change {
+	t.Helper()
 	testkit.Album(t, w.folders, from, ext, tracks)
 	found, err := scan.Folder(w.folders, model.Place{Root: model.RootInbox, Rel: from})
 	if err != nil {
@@ -74,7 +81,16 @@ func (w world) plannedAs(t *testing.T, ext, from, to string) model.Change {
 		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Path: fmt.Sprintf("%s/01.%02d%s", to, i+1, ext),
 			Tags: model.Tags{"ALBUM": {"Album"}, "ALBUMARTIST": {"Artist"}, "DATE": {"2018"}}})
 	}
-	planned, err := plan.Import(from, wishes)
+	var sides []plan.Side
+	if withSide {
+		place := model.Place{Root: model.RootInbox, Rel: from + "/cover.jpg"}
+		sum, err := scan.SumAt(w.folders, place)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sides = append(sides, plan.Side{From: place, Sum: sum, Path: to + "/cover.jpg"})
+	}
+	planned, err := plan.Import(from, wishes, sides)
 	if err != nil {
 		t.Fatal(err)
 	}

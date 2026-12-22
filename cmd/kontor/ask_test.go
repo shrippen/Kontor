@@ -72,8 +72,8 @@ func TestPreviewThenStore(t *testing.T) {
 		t.Errorf("%d imports after a preview", n)
 	}
 	r := resultOf(t, a, "preview/new album")
-	if r.PlanID != id || len(r.Plan) != 2 || len(r.Plan[0].Tags) == 0 {
-		t.Errorf("results show change %d with %d steps, want %d with 2 and tags", r.PlanID, len(r.Plan), id)
+	if r.PlanID != id || len(r.Plan) != 3 || len(r.Plan[0].Tags) == 0 {
+		t.Errorf("results show change %d with %d steps, want %d with 3 (two tracks, the cover) and tags", r.PlanID, len(r.Plan), id)
 	}
 
 	if err := a.inbox.AskStore("preview/new album", id); err != nil {
@@ -107,6 +107,9 @@ func TestBootlegPreviewStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, step := range change.Steps {
+		if filepath.Base(step.From.Rel) == "cover.jpg" {
+			continue // a side file: copied, no tags
+		}
 		if want := []string{"bootleg"}; !slices.Equal(step.After[model.TagReleaseStatus], want) || len(step.After) != 1 {
 			t.Errorf("%s: tags written %v, want only RELEASESTATUS bootleg", step.From.Rel, step.After)
 		}

@@ -3,6 +3,7 @@ package plan
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -56,7 +57,58 @@ func TestImportRefuses(t *testing.T) {
 		for _, path := range paths {
 			wishes = append(wishes, Wish{Path: path})
 		}
-		if _, err := Import("x", wishes); !errors.Is(err, ErrPlan) {
+		if _, err := Import("x", wishes, nil); !errors.Is(err, ErrPlan) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestImportSides(t *testing.T) {
+	inbox := func(rel string) model.Place { return model.Place{Root: model.RootInbox, Rel: rel} }
+	wishes := []Wish{{Track: model.Track{Place: inbox("x/1.flac")}, Sum: "t", Path: "A/B/1.flac"}}
+	sides := []Side{
+		{From: inbox("x/1.lrc"), Sum: "l", Path: "A/B/1.lrc"},
+		{From: inbox("x/Folder.JPG"), Sum: "c", Path: "A/B/cover.jpg"},
+	}
+
+	change, err := Import("x", wishes, sides)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, step := range change.Steps {
+		if step.Kind != model.StepCopy || len(step.After) != 0 {
+			t.Errorf("not a plain copy: %+v", step)
+		}
+		got = append(got, step.To.Rel)
+	}
+	if want := []string{"A/B/1.flac", "A/B/1.lrc", "A/B/cover.jpg"}; !slices.Equal(got, want) {
+		t.Errorf("steps %v, want %v", got, want)
+	}
+	if step := change.Steps[2]; step.From != sides[1].From || step.FromSum != "c" {
+		t.Errorf("side step: %+v", step)
+	}
+
+	// Taken back last first, each file to the trash.
+	back := Reverse(change)
+	if len(back.Steps) != 3 || back.Steps[0].From.Rel != "A/B/cover.jpg" || back.Steps[2].From.Rel != "A/B/1.flac" {
+		t.Fatalf("reverse: %+v", back.Steps)
+	}
+	for _, step := range back.Steps {
+		if step.Kind != model.StepMove || step.To.Root != model.RootTrash {
+			t.Errorf("reverse step: %+v", step)
+		}
+	}
+}
+
+func TestImportRefusesSides(t *testing.T) {
+	wishes := []Wish{{Path: "A/B/Song.flac"}}
+	for name, sides := range map[string][]Side{
+		"other folder": {{Path: "A/C/Song.lrc"}},
+		"track's name": {{Path: "A/B/song.flac"}},
+		"two sides":    {{Path: "A/B/cover.jpg"}, {Path: "A/B/Cover.jpg"}},
+	} {
+		if _, err := Import("x", wishes, sides); !errors.Is(err, ErrPlan) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

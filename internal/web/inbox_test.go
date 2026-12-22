@@ -191,8 +191,8 @@ func TestInboxPlanShown(t *testing.T) {
 	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Many"}}, "same-origin"); got != http.StatusSeeOther {
 		t.Fatalf("preview of many: %d, want 303", got)
 	}
-	if body := pageHas(t, server, "Vorschau: 5 Dateien"); !strings.Contains(body, `<details class="fold"><summary>Vorschau: 5`) {
-		t.Errorf("a plan of five files is not folded:\n%s", body)
+	if body := pageHas(t, server, "Vorschau: 6 Dateien"); !strings.Contains(body, `<details class="fold"><summary>Vorschau: 6`) {
+		t.Errorf("a plan of six files (five tracks, the cover) is not folded:\n%s", body)
 	}
 }
 
