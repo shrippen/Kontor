@@ -48,7 +48,8 @@ func TestThereKind(t *testing.T) {
 		{"import ran into it", row("rel-9", "A/One"), model.Change{}, "A/One", false},
 		{"stale preview: the best release counts", stale(row("rel-2", "")), model.Change{ID: 1, Folder: "A/One"}, "B/Two", true},
 	} {
-		got, err := s.there(c.result, c.planned)
+		cat, err := s.read([]asked{{c.result, c.planned}})
+		got := thereIn(c.result, c.planned, cat)
 		if err != nil || got == nil {
 			t.Fatalf("%s: %+v %v", c.name, got, err)
 		}
