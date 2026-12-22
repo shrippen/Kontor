@@ -33,7 +33,7 @@ import (
 )
 
 // writesWait is how long a test waits for Watch to take asks.
-const writesWait = 5 * time.Second
+const writesWait = 30 * time.Second
 
 // site serves a catalogue of two albums, one with a cover and lyrics.
 func site(t *testing.T) *httptest.Server {

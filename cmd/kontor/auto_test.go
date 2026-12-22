@@ -476,11 +476,11 @@ func done(t *testing.T, a *app) (n int) {
 	return n
 }
 
-// waitFor polls until ok, for at most five seconds.
 // waitLimit is how long waitFor waits: long enough for a busy machine (load 30
 // made 5 s fail once), short enough to end a hung test.
 const waitLimit = 30 * time.Second
 
+// waitFor polls until ok, for at most waitLimit.
 func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(waitLimit)
