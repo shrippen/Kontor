@@ -1,0 +1,17 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "vgmdb.title"}}</h1>
+<p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a></p></div></div>
+<div class="stack">
+<form class="stack" method="post" action="/eingang/eintragen/vgmdb" data-vgmdb hidden>
+  <p class="callout"><strong data-vgmdb-title></strong></p>
+  <input type="hidden" name="daten">
+  {{if .Folders}}<label class="field"><span class="field-label">{{t $l "vgmdb.folder"}}</span><select class="select" name="folder">{{range .Folders}}<option>{{.}}</option>{{end}}</select></label>
+  <div class="btn-row"><button class="btn btn-accent">{{t $l "vgmdb.add"}}</button></div>
+  {{else}}<p class="callout callout-warn">{{t $l "vgmdb.nodraft"}}</p>{{end}}
+</form>
+<section data-vgmdb-help><h2 class="h-label">{{t $l "vgmdb.setup"}}</h2>
+  <div class="stack"><p class="sub">{{t $l "vgmdb.why"}}</p>
+  <ol class="entry-steps"><li>{{t $l "vgmdb.step1"}} <a class="btn btn-outline btn-sm" href="{{.Bookmarklet}}">{{t $l "vgmdb.mark"}}</a></li><li>{{t $l "vgmdb.step2"}}</li><li>{{t $l "vgmdb.step3"}}</li></ol></div></section>
+</div>
+<script src="/static/vgmdb.js" defer></script>
+{{end}}{{end}}

@@ -74,3 +74,60 @@ func (r *Drafts) SetKnown(name string, asked model.Draft, known []model.Candidat
 	_, err = r.db.Exec("UPDATE drafts SET known = ?, checked = ? WHERE name = ? AND draft = ?", string(data), at.Unix(), name, string(draft))
 	return err
 }
+
+// Names lists the folders that have a draft, the newest first.
+func (r *Drafts) Names() ([]string, error) {
+	rows, err := r.db.Query("SELECT name FROM drafts ORDER BY read DESC, name")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
+// Sources returns what other places say of the album of a folder.
+func (r *Drafts) Sources(name string) ([]model.DraftSource, error) {
+	rows, err := r.db.Query("SELECT sources FROM draft_sources WHERE name = ? ORDER BY place", name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []model.DraftSource
+	for rows.Next() {
+		var data string
+		if err := rows.Scan(&data); err != nil {
+			return nil, err
+		}
+		var some []model.DraftSource
+		if err := json.Unmarshal([]byte(data), &some); err != nil {
+			return nil, err
+		}
+		out = append(out, some...)
+	}
+	return out, rows.Err()
+}
+
+// SetSources keeps what one place says, instead of what it said before;
+// none removes it.
+func (r *Drafts) SetSources(name, place string, sources []model.DraftSource) error {
+	if len(sources) == 0 {
+		_, err := r.db.Exec("DELETE FROM draft_sources WHERE name = ? AND place = ?", name, place)
+		return err
+	}
+	data, err := json.Marshal(sources)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec("INSERT OR REPLACE INTO draft_sources (name, place, sources) VALUES (?, ?, ?)", name, place, string(data))
+	return err
+}

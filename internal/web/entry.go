@@ -1,7 +1,9 @@
 package web
 
 import (
+	_ "embed"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"slices"
@@ -11,14 +13,17 @@ import (
 	"kontor/internal/services/waiting"
 )
 
-// The page that prepares the entry of an album at MusicBrainz (H-01 to H-09).
+// The pages that prepare the entry of an album at MusicBrainz (H-01 to H-09).
 const (
 	entryPath = "/eingang/eintragen"
+	vgmdbPath = entryPath + "/vgmdb"
 	// entryLimit holds the form of a box with some thousand tracks.
 	entryLimit = 2 << 20
 
 	folderField    = "folder"
 	secondaryField = "zusatzart"
+	// takeField comes before the name of a field: "aus.title" is the source.
+	takeField = "aus."
 )
 
 func (s *server) entryRoutes(mux *http.ServeMux) {
@@ -27,6 +32,11 @@ func (s *server) entryRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+entryPath+"/lesen", s.readEntry)
 	mux.HandleFunc("POST "+entryPath+"/speichern", s.saveEntry)
 	mux.HandleFunc("POST "+entryPath+"/behalten", s.keepEntry)
+	mux.HandleFunc("POST "+entryPath+"/discogs", s.askDiscogs)
+	mux.HandleFunc("POST "+entryPath+"/uebernehmen", s.takeSources)
+	mux.HandleFunc("POST "+entryPath+"/vergessen", s.forgetSource)
+	mux.HandleFunc("GET "+vgmdbPath, s.vgmdbPage)
+	mux.HandleFunc("POST "+vgmdbPath, s.addVGMdb)
 }
 
 type entryData struct {
@@ -37,6 +47,34 @@ type entryData struct {
 	Seed    []model.SeedField
 	FormURL string
 	Entered string // the ID MusicBrainz led back with, or ""
+	Places  []placeRow
+	Tracks  int // of the files
+}
+
+// placeRow is a place that was read; its languages share one row.
+type placeRow struct {
+	Name, Address string
+	Tracks        int
+}
+
+func placesOf(sources []model.DraftSource) []placeRow {
+	var out []placeRow
+	for _, source := range sources {
+		if len(out) == 0 || out[len(out)-1].Name != source.Place {
+			out = append(out, placeRow{Name: source.Place, Address: source.Address})
+		}
+		row := &out[len(out)-1]
+		row.Tracks = max(row.Tracks, tracksOf(source.Draft))
+	}
+	return out
+}
+
+func tracksOf(d model.Draft) int {
+	n := 0
+	for _, disc := range d.Discs {
+		n += len(disc.Tracks)
+	}
+	return n
 }
 
 func (s *server) entryPage(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +85,8 @@ func (s *server) entryPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := entryData{Page: page, Kinds: waiting.Kinds, Formats: waiting.Formats, FormURL: waiting.FormURL, Entered: waiting.Entered(r.URL.Query())}
+	data := entryData{Page: page, Kinds: waiting.Kinds, Formats: waiting.Formats, FormURL: waiting.FormURL, Entered: waiting.Entered(r.URL.Query()),
+		Places: placesOf(page.Sources), Tracks: tracksOf(page.Draft)}
 	for _, kind := range waiting.Secondary {
 		data.Boxes = append(data.Boxes, kindBox{Kind: kind, On: slices.Contains(page.Secondary, kind)})
 	}
@@ -124,4 +163,56 @@ func draftOf(form url.Values) model.Draft {
 		d.Discs = append(d.Discs, disc)
 	}
 	return d
+}
+
+func (s *server) askDiscogs(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	folder := r.PostFormValue(folderField)
+	s.toEntry(w, r, folder, s.waiting.AskDiscogs(folder, r.PostFormValue("adresse")))
+}
+
+func (s *server) takeSources(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	folder := r.PostFormValue(folderField)
+	from := map[waiting.Field]string{}
+	for name := range r.PostForm {
+		if field, ok := strings.CutPrefix(name, takeField); ok {
+			from[waiting.Field(field)] = r.PostForm.Get(name)
+		}
+	}
+	s.toEntry(w, r, folder, s.waiting.Take(folder, from))
+}
+
+func (s *server) forgetSource(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	folder := r.PostFormValue(folderField)
+	s.toEntry(w, r, folder, s.waiting.Forget(folder, r.PostFormValue("ort")))
+}
+
+// bookmarklet is a function that reads VGMdb's page and opens Kontor's.
+//
+//go:embed static/lesezeichen.js
+var bookmarklet string
+
+type vgmdbData struct {
+	Folders     []string // with a draft
+	Bookmarklet template.URL
+}
+
+// vgmdbPage offers the bookmarklet, and takes what it brings: that stands
+// behind the "#" of the address, so only the owner's click sends it on.
+func (s *server) vgmdbPage(w http.ResponseWriter, r *http.Request) {
+	folders, err := s.waiting.Drafts()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	call := fmt.Sprintf("(%s)(%q)", strings.TrimSpace(bookmarklet), origin(r)+vgmdbPath)
+	s.render(w, r, "vgmdb", "vgmdb.title", vgmdbData{Folders: folders, Bookmarklet: template.URL("javascript:" + url.PathEscape(call))})
+}
+
+func (s *server) addVGMdb(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, entryLimit)
+	folder := r.PostFormValue(folderField)
+	s.toEntry(w, r, folder, s.waiting.AddVGMdb(folder, r.PostFormValue("daten")))
 }

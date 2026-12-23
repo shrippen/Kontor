@@ -43,5 +43,22 @@ type StoredDraft struct {
 	Checked time.Time // zero: not for the draft as it is
 }
 
+// DraftSource is what another place says of the album of a draft (H-05). Its
+// tracks count as one list: each place parts the discs in its own way.
+type DraftSource struct {
+	Place   string // e.g. VGMdb
+	Variant string // tells several of a place apart, e.g. Romaji; or ""
+	Address string // of its page
+	Draft   Draft
+}
+
+// Name is that of the source, e.g. "VGMdb (Romaji)".
+func (s DraftSource) Name() string {
+	if s.Variant == "" {
+		return s.Place
+	}
+	return s.Place + " (" + s.Variant + ")"
+}
+
 // SeedField is a field of a form that is opened filled in.
 type SeedField struct{ Name, Value string }

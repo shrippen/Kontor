@@ -3,7 +3,8 @@
 // the form filled in, and MusicBrainz leads back with the new ID.
 //
 //	files ─► draft ─► the owner changes it ─► MusicBrainz' form ─► new ID ─► import
-//	           └────► is it there already? (H-06)
+//	           ▲ └──► is it there already? (H-06)
+//	           └ Discogs, VGMdb: the owner chooses for each field (H-05)
 package waiting
 
 import (
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"kontor/internal/drivers/discogs"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
 	"kontor/internal/files/scan"
@@ -40,6 +42,8 @@ var (
 	ErrReadOnly = errors.New("changing is off")
 	// ErrNoDraft means the files were not read yet.
 	ErrNoDraft = errors.New("the files of this album were not read yet")
+	// ErrNoDiscogs means there is no token to ask Discogs with.
+	ErrNoDiscogs = errors.New("asking Discogs needs a token")
 	// ErrDraft means a value of a draft is not one MusicBrainz takes.
 	ErrDraft = errors.New("not possible in an entry")
 )
@@ -58,6 +62,7 @@ type Service struct {
 	matches *repos.Matches
 	source  Catalogue
 	queue   *jobs.Queue
+	discogs Releases // nil without a token
 }
 
 // New returns the service.
@@ -72,11 +77,15 @@ type Page struct {
 	There    bool   // a draft was made
 	Working  bool   // the files are read
 	Checking bool   // MusicBrainz is asked
-	Failed   error  // why the last of both failed, or nil
+	Asking   bool   // Discogs is asked
+	Failed   error  // why the last of them failed, or nil
 	Source   string // where the album comes from, or ""
 	Harmony  string // the address to look it up there, or ""
 	Ready    bool   // MusicBrainz would take it: title, artist, tracks, and not stale
 	Stale    bool   // the folder holds other files than when they were read
+	Discogs  bool   // it can be asked
+	Sources  []model.DraftSource
+	Choices  []Choice
 }
 
 // Page reads the draft of an inbox folder.
@@ -86,10 +95,15 @@ func (s *Service) Page(folder string) (Page, error) {
 		return Page{}, err
 	}
 	out := Page{Folder: folder, Source: source, Working: s.queue.Busy(runRead, folder), Checking: s.queue.Busy(runCheck, folder),
-		Failed: errors.Join(s.queue.Err(runRead, folder), s.queue.Err(runCheck, folder))}
+		Asking: s.queue.Busy(runDiscogs, folder), Discogs: s.discogs != nil,
+		Failed: errors.Join(s.queue.Err(runRead, folder), s.queue.Err(runCheck, folder), s.queue.Err(runDiscogs, folder))}
 	if out.StoredDraft, out.There, err = s.drafts.Get(path.Base(folder)); err != nil {
 		return Page{}, err
 	}
+	if out.Sources, err = s.drafts.Sources(path.Base(folder)); err != nil {
+		return Page{}, err
+	}
+	out.Choices = choices(out.Draft, out.Sources)
 	out.Harmony = lookup(source, out.Barcode)
 	out.Stale = out.There && (out.Files != found.Files || out.Bytes != found.Bytes)
 	out.Ready = !out.Stale && out.Title != "" && out.Artist != "" && len(out.Discs) > 0
@@ -168,6 +182,9 @@ func (s *Service) read(ctx context.Context, folder string) error {
 	if err != nil {
 		return err
 	}
+	if err := s.dropStale(folder); err != nil {
+		return err
+	}
 	if err := s.drafts.Set(path.Base(folder), fromFiles(found), time.Now()); err != nil {
 		return err
 	}
@@ -175,6 +192,16 @@ func (s *Service) read(ctx context.Context, folder string) error {
 		return err
 	}
 	return s.add(runCheck, folder, s.check)
+}
+
+// dropStale forgets the sources of a draft made of other files: they may
+// tell of another album, and each becomes a link in the entry.
+func (s *Service) dropStale(folder string) error {
+	page, err := s.Page(folder)
+	if err != nil || !page.Stale {
+		return err
+	}
+	return errors.Join(s.Forget(folder, placeDiscogs), s.Forget(folder, placeVGMdb))
 }
 
 // check asks MusicBrainz for the album by its barcode, its page and its
@@ -272,7 +299,16 @@ func fit(draft *model.Draft, before model.Draft) error {
 // Seed is MusicBrainz' form for the draft; back is the address the owner is
 // led to after entering it.
 func (p Page) Seed(back string) []model.SeedField {
-	return musicbrainz.Seed(p.Draft, p.Source, back)
+	var pages []string
+	if p.Source != "" {
+		pages = append(pages, p.Source)
+	}
+	for _, source := range p.Sources {
+		if !slices.Contains(pages, source.Address) {
+			pages = append(pages, source.Address)
+		}
+	}
+	return musicbrainz.Seed(p.Draft, pages, back)
 }
 
 // Entered is the ID MusicBrainz led back with, or "" if it is none.
@@ -282,6 +318,9 @@ func Entered(query url.Values) string {
 	}
 	return ""
 }
+
+// ErrAddress means the address is not that of a release at Discogs.
+var ErrAddress = discogs.ErrAddress
 
 // FormURL takes the fields of Seed.
 const FormURL = musicbrainz.SeedURL

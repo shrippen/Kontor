@@ -21,10 +21,10 @@ const (
 )
 
 // Seed writes a draft as the fields of the release editor's form,
-// https://musicbrainz.org/doc/Development/Seeding/Release_Editor. page is
-// where the album comes from, or ""; back is where the owner is led after
+// https://musicbrainz.org/doc/Development/Seeding/Release_Editor. pages
+// are where the album and its data come from; back is where the owner is led after
 // entering it.
-func Seed(d model.Draft, page, back string) []model.SeedField {
+func Seed(d model.Draft, pages []string, back string) []model.SeedField {
 	form := &seed{}
 	form.add("name", d.Title)
 	form.add("comment", d.Comment)
@@ -46,7 +46,9 @@ func Seed(d model.Draft, page, back string) []model.SeedField {
 	form.add("events.0.country", d.Country)
 	form.add("labels.0.name", d.Label)
 	form.add("labels.0.catalog_number", d.CatalogNumber)
-	form.add("urls.0.url", page)
+	for i, page := range pages {
+		form.add("urls."+strconv.Itoa(i)+".url", page)
+	}
 
 	for i, disc := range d.Discs {
 		medium := "mediums." + strconv.Itoa(i) + "."
@@ -63,18 +65,18 @@ func Seed(d model.Draft, page, back string) []model.SeedField {
 		}
 	}
 
-	form.add("edit_note", note(page))
+	form.add("edit_note", note(pages))
 	form.add("redirect_uri", back)
 	return form.fields
 }
 
 // note tells other editors where the entry comes from (H-07).
-func note(page string) string {
-	files := "Track lengths and titles from the audio files. Filled in with Kontor."
-	if page == "" {
-		return files
+func note(pages []string) string {
+	var out strings.Builder
+	for _, page := range pages {
+		out.WriteString("Source: " + page + "\n")
 	}
-	return "Source: " + page + "\n" + files
+	return out.String() + "Track lengths from the audio files. Filled in with Kontor."
 }
 
 // seed gathers the fields that have a value.

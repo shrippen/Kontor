@@ -27,6 +27,24 @@
   </table></div>
   {{else}}<p class="sub">{{t $l "entry.unknown"}}</p>{{end}}</section>
 
+<section><h2 class="h-label">{{t $l "entry.sources"}}</h2>
+  <div class="stack"><p class="sub">{{t $l "entry.sources.hint"}}</p>
+  {{if .Places}}<ul class="entry-sources">{{range .Places}}<li><a href="{{.Address}}" target="_blank" rel="noopener noreferrer">{{.Name}}</a> <span class="sub">{{t $l "entry.sources.tracks" (num $l .Tracks) (num $l $v.Tracks)}}</span>
+    <form method="post" action="/eingang/eintragen/vergessen"><input type="hidden" name="folder" value="{{$v.Folder}}"><input type="hidden" name="ort" value="{{.Name}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.sources.drop"}}</button></form></li>{{end}}</ul>{{end}}
+  {{if .Asking}}<p class="callout" aria-live="polite">{{t $l "entry.discogs.asking"}} <a href="{{entryURL .Folder}}">{{t $l "watch.reload"}}</a></p>
+  {{else if .Discogs}}<form class="btn-row" method="post" action="/eingang/eintragen/discogs"><input type="hidden" name="folder" value="{{.Folder}}">
+    <label class="field"><span class="field-label">{{t $l "entry.discogs.address"}}</span><input class="input" type="url" name="adresse" placeholder="https://www.discogs.com/release/…" required></label>
+    <button class="btn btn-outline btn-sm">{{t $l "entry.discogs.read"}}</button></form>
+  {{else}}<p class="sub">{{t $l "entry.discogs.off"}}</p>{{end}}
+  <p class="sub">{{t $l "entry.vgmdb.hint"}} <a href="/eingang/eintragen/vgmdb">{{t $l "entry.vgmdb.setup"}}</a></p>
+  {{if .Choices}}<form class="stack" method="post" action="/eingang/eintragen/uebernehmen"><input type="hidden" name="folder" value="{{.Folder}}">
+    {{range .Choices}}{{$field := .Field}}<fieldset class="plain"><legend class="field-label">{{t $l (print "entry.field." .Field)}}</legend><div class="entry-options">
+      {{range $i, $option := .Options}}<label class="entry-option"><span class="entry-from"><input type="radio" name="aus.{{$field}}" value="{{if $i}}{{index .Sources 0}}{{end}}"{{if not $i}} checked{{end}}> {{if not $i}}{{t $l "entry.sources.mine"}}{{if .Sources}}, {{end}}{{end}}{{range $j, $name := .Sources}}{{if $j}}, {{end}}{{$name}}{{end}}</span>
+        {{if gt (len .Lines) 1}}<ol>{{range .Lines}}<li>{{or . "–"}}</li>{{end}}</ol>{{else}}<span>{{range .Lines}}{{or . "–"}}{{else}}–{{end}}</span>{{end}}</label>{{end}}
+    </div></fieldset>{{end}}
+    <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "entry.sources.take"}}</button></div><p class="sub">{{t $l "entry.sources.unsaved"}}</p></form>
+  {{else if .Sources}}<p class="sub">{{t $l "entry.sources.same"}}</p>{{end}}</div></section>
+
 <section><h2 class="h-label">{{t $l "entry.send"}}</h2>
   <div class="stack"><p class="sub">{{t $l "entry.send.hint"}}</p>
   {{if .Stale}}<div class="callout callout-warn"><p>{{t $l "entry.stale"}}</p>
