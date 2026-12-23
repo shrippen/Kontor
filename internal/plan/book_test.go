@@ -23,6 +23,7 @@ func inboxTrack(rel string) model.Track {
 // Every file of the folder leaves the inbox after the last new one is there,
 // whether the m4b was joined or came from there.
 func TestBook(t *testing.T) {
+	const comes = 4 // m4b, cover, two texts
 	joined := model.Track{Place: model.Place{Root: model.RootWork, Rel: "7/book.m4b"}}
 	held := []Held{{"CD1/1.mp3", "1"}, {"CD2/2.mp3", "2"}, {"CD2/.x", "3"}, {"Sea.m4b", "4"}, {"c.png", "5"}}
 	for name, track := range map[string]model.Track{"joined": joined, "ready": inboxTrack("auto/Sea/Sea.m4b")} {
@@ -31,36 +32,48 @@ func TestBook(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if change.Kind != model.ChangeImport || change.Folder != "Ann/Sea" || change.Title != "Sea" || len(change.Steps) != 4+len(held) {
+		if change.Kind != model.ChangeImport || change.Folder != "Ann/Sea" || change.Title != "Sea" || len(change.Steps) != comes+len(held) {
 			t.Fatalf("%s: %+v", name, change)
-		}
-
-		texts := map[string]string{}
-		for _, step := range change.Steps[:4] {
-			if step.Kind == model.StepMove || step.To.Root != model.RootLibrary {
-				t.Errorf("%s: %+v before the last new file", name, step)
-			}
-			if step.Kind == model.StepWrite {
-				texts[path.Base(step.To.Rel)] = step.Content
-			}
-		}
-		if want := map[string]string{"desc.txt": "Wet.\n", "reader.txt": "Bob Ray; Di Fox\n"}; !reflect.DeepEqual(texts, want) {
-			t.Errorf("%s: texts %q", name, texts)
 		}
 		if first := change.Steps[0]; first.From != track.Place || first.FromSum != "4" || !reflect.DeepEqual(first.After["SERIES-PART"], []string{"2.5"}) {
 			t.Errorf("%s: %+v", name, first)
 		}
-		for i, step := range change.Steps[4:] {
-			want := model.Step{Kind: model.StepMove, From: inboxTrack("auto/Sea/" + held[i].Name).Place, FromSum: held[i].Sum,
-				To: model.Place{Root: model.RootTrash, Rel: "20261223-100000-inbox/auto/Sea/" + held[i].Name}}
-			if !reflect.DeepEqual(step, want) {
-				t.Errorf("%s: %+v, want %+v", name, step, want)
-			}
-		}
+		checkComing(t, change.Steps[:comes])
+		checkGoing(t, change.Steps[comes:], held)
 
 		folder, names := Drained(change)
 		if folder != "auto/Sea" || len(names) != len(held) || names[1] != "CD2/2.mp3" {
 			t.Errorf("%s: drained %q %q", name, folder, names)
+		}
+	}
+}
+
+// checkComing makes sure these steps only put files into the library, with
+// both texts.
+func checkComing(t *testing.T, steps []model.Step) {
+	t.Helper()
+	texts := map[string]string{}
+	for _, step := range steps {
+		if step.Kind == model.StepMove || step.To.Root != model.RootLibrary {
+			t.Errorf("%+v before the last new file", step)
+		}
+		if step.Kind == model.StepWrite {
+			texts[path.Base(step.To.Rel)] = step.Content
+		}
+	}
+	if want := map[string]string{"desc.txt": "Wet.\n", "reader.txt": "Bob Ray; Di Fox\n"}; !reflect.DeepEqual(texts, want) {
+		t.Errorf("texts %q", texts)
+	}
+}
+
+// checkGoing makes sure these steps put every file of the folder in the trash.
+func checkGoing(t *testing.T, steps []model.Step, held []Held) {
+	t.Helper()
+	for i, step := range steps {
+		want := model.Step{Kind: model.StepMove, From: inboxTrack("auto/Sea/" + held[i].Name).Place, FromSum: held[i].Sum,
+			To: model.Place{Root: model.RootTrash, Rel: "20261223-100000-inbox/auto/Sea/" + held[i].Name}}
+		if !reflect.DeepEqual(step, want) {
+			t.Errorf("%+v, want %+v", step, want)
 		}
 	}
 }
