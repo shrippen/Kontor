@@ -240,19 +240,20 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 		return nil
 	}
 	found.Candidates, found.Sound, found.Albums = candidates, seen.sound, seen.albums
-	if err := s.keepFound(ctx, found); err != nil {
-		return err
-	}
-	s.report(found)
-	return nil
+	return s.keepFound(ctx, found)
 }
 
-// keepFound checks the files of a searched folder and stores its row. The check
+// keepFound checks the files of a searched folder, reports a sure hit and
+// stores its row. The check
 // comes last: a search that failed would have read them for nothing.
 func (s *Service) keepFound(ctx context.Context, found model.Found) error {
 	found.Damaged = s.damaged(ctx, found.Folder)
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	// Reported first, as in searchAgain.
+	if err := s.report(found); err != nil {
+		return err
 	}
 	return s.matches.Set(found)
 }

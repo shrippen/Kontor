@@ -37,7 +37,9 @@ const (
 )
 
 var (
-	ErrID       = errors.New("not a MusicBrainz ID")
+	ErrID = errors.New("not a MusicBrainz ID")
+	// ErrCut means an artist has more releases than Kontor asks for.
+	ErrCut      = errors.New("the artist has more releases than Kontor reads; the rest is missing")
 	ErrNotFound = errors.New("MusicBrainz does not know this release")
 	// ErrRefused means MusicBrainz will not answer this request, now or later.
 	ErrRefused = errors.New("MusicBrainz refuses the request")

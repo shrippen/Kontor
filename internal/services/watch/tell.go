@@ -2,10 +2,13 @@ package watch
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 
+	"kontor/internal/drivers/notify"
 	"kontor/internal/i18n"
 	"kontor/internal/model"
 )
@@ -19,12 +22,12 @@ const (
 
 // Report keeps a sure release for an album that waited, and tells it soon.
 // Each folder and release is told once, also after a restart (W-03).
-func (s *Service) Report(hit model.Hit) {
+func (s *Service) Report(hit model.Hit) error {
 	if err := s.store.AddHit(hit); err != nil {
-		slog.Error("keep a hit of the inbox", "folder", hit.Folder, "err", err)
-		return
+		return fmt.Errorf("keep a hit of the inbox: %w", err)
 	}
 	s.poke()
+	return nil
 }
 
 // tell sends one message for the new releases and one for the hits of the
@@ -78,15 +81,16 @@ func (s *Service) tellHits(ctx context.Context, now time.Time) error {
 	return s.store.SetHitsTold(hits, now)
 }
 
-// send says whether the message went out. The sender's error holds no
-// address.
+// send says whether the message counts as sent. One that may have come does:
+// the page shows what it named, while sending it again would not end. The
+// sender's error holds no address.
 func (s *Service) send(ctx context.Context, title string, lines []string) bool {
 	if more := len(lines) - maxLines; more > 0 {
 		lines = append(lines[:maxLines:maxLines], i18n.T(language, "watch.notify.more", more))
 	}
 	if err := s.sender.Send(ctx, i18n.T(language, title), strings.Join(lines, "\n")); err != nil {
 		slog.Warn("send a message", "err", err)
-		return false
+		return errors.Is(err, notify.ErrUnsure)
 	}
 	return true
 }

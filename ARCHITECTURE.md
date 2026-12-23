@@ -151,5 +151,5 @@ edit, cover, lyrics, moving folders, undo):
 - `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
   maintenance page); `services/inbox` computes a new album's path without it, and
   `services/change` refuses a second album for a folder.
-- The Navidrome login and the key of Last.fm do not go through `crypto`: they come from the
-  environment and are only in memory (owner, 22.12.2026).
+- The Navidrome login, the key of Last.fm and the address of the messages do not go through
+  `crypto`: they come from the environment and are only in memory (owner, 22. and 23.12.2026).

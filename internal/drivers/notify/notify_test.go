@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -61,18 +60,40 @@ func TestSend(t *testing.T) {
 	}
 }
 
-// A server that repeats the address must not bring it into an error.
+// What a server answers is in no error: it may repeat any part of the
+// address, in any encoding.
 func TestSendRefused(t *testing.T) {
-	var c *Client
-	c = target(t, "/notify/"+key+"?token=t0ken", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-		io.WriteString(w, c.address+" "+key+" t0ken "+strings.Repeat("x", 500))
-	})
+	for _, path := range []string{"/notify/" + key, "/bot1:" + key + "/sendMessage?chat_id=5", "/hook?token=" + key + "%2F1"} {
+		c := target(t, path, func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "Cannot POST "+r.URL.String(), http.StatusNotFound)
+		})
+		err := c.Send(context.Background(), "New", "Open Sea")
+		if err == nil || err.Error() != "send notification: answered 404" || errors.Is(err, ErrUnsure) {
+			t.Errorf("%s: %v", path, err)
+		}
+	}
+}
 
-	err := c.Send(context.Background(), "New", "Open Sea")
-	want := "send notification: answered 403: *** *** *** " + strings.Repeat("x", quoteLength-len("*** *** *** "))
-	if err == nil || err.Error() != want {
-		t.Errorf("%v", err)
+// Unsure is what may have come: Apprise answers 424 if one of several
+// targets failed. An Apprise key without targets answers 204, and nothing
+// went anywhere.
+func TestSendUnsure(t *testing.T) {
+	for _, c := range []struct {
+		path         string
+		status       int
+		fail, unsure bool
+	}{
+		{"/notify/" + key, http.StatusFailedDependency, true, true},
+		{"/hooks/" + key, http.StatusGatewayTimeout, true, true},
+		{"/hooks/" + key, http.StatusServiceUnavailable, true, false},
+		{"/notify/" + key, http.StatusNoContent, true, false},
+		{"/hooks/" + key, http.StatusNoContent, false, false},
+	} {
+		client := target(t, c.path, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(c.status) })
+		err := client.Send(context.Background(), "New", "Open Sea")
+		if (err != nil) != c.fail || errors.Is(err, ErrUnsure) != c.unsure {
+			t.Errorf("%s, %d: %v", c.path, c.status, err)
+		}
 	}
 }
 
@@ -100,15 +121,15 @@ func TestSendFailed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Send(context.Background(), "New", "Open Sea"); err == nil || strings.Contains(err.Error(), key) {
+	if err := c.Send(context.Background(), "New", "Open Sea"); err == nil || strings.Contains(err.Error(), key) || errors.Is(err, ErrUnsure) {
 		t.Errorf("no server: %v", err)
 	}
 
 	release := make(chan struct{})
 	slow := target(t, "/hooks/"+key, func(http.ResponseWriter, *http.Request) { <-release })
 	t.Cleanup(func() { close(release) }) // before the server closes
-	slow.http.Timeout = time.Millisecond
-	if err := slow.Send(context.Background(), "New", "Open Sea"); !errors.Is(err, context.DeadlineExceeded) || strings.Contains(err.Error(), key) {
+	slow.http.Timeout = 200 * time.Millisecond
+	if err := slow.Send(context.Background(), "New", "Open Sea"); !errors.Is(err, ErrUnsure) || !errors.Is(err, context.DeadlineExceeded) || strings.Contains(err.Error(), key) {
 		t.Errorf("timeout: %v", err)
 	}
 
