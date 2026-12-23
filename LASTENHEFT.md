@@ -90,7 +90,7 @@
 | S-04 | Ordnerbaum ansehen; leere Ordner und fremde Dateien finden (gebaut: Seite „Ordner der Bibliothek“ unter „Wartung“ mit Ordnerbaum, Alben und Dateien je Ordner, Liste der fremden Dateien und der leeren Ordner, aus dem letzten Scan und nur lesend; versteckte Ordner fehlen; #99; die Wartung zeigt Ordner, die nur Liedtexte, Bilder und dergleichen halten, mit Zahl der Dateien, nur lesend) | M | 4 |
 | Z-01 | Zustand: unvollständig, ohne Cover, ohne Jahr, Dubletten, doppelte Schreibweisen | M | 4 |
 | Z-02 | Dateien auf Lesbarkeit prüfen, in Ruhezeiten (gebaut: `check_hours`, sonst 2 bis 6 Uhr; jede Datei einmal, danach nur neue und geänderte; Ergebnis in der Wartung; was je Format auffällt, steht bei E-13; #80) | S | 4 |
-| Z-03 | Seit dem Import geänderte MusicBrainz-Einträge zeigen | S | 4 |
+| Z-03 | Seit dem Import geänderte MusicBrainz-Einträge zeigen (gebaut: Seite „Geänderte Einträge“ unter „Wartung“; verglichen werden Album, Künstler, Titel, Datum, Land, Label, Nummern und ob es Eintrag und Titel noch gibt, je Album höchstens alle 30 Tage, 30 Alben je Stunde; übernehmen kommt mit T-02, #101) | S | 4 |
 | Z-04 | Lautheit (ReplayGain, R128) mit ffmpeg nachberechnen | S | 4 |
 | Z-05 | Vorhandene MP3-Alben in besserer Qualität suchen (gebaut: Knopf auf der Seite eines verlustbehafteten oder gemischten Albums, wenn ein Plugin suchen kann; er sucht mit Künstler und Titel im „Nachschub“, der Treffer kommt in den Eingang, und dort steht der Vergleich mit dem vorhandenen Album; #98) | K | 5 |
 | Z-06 | Doppelte Titel über den Fingerabdruck (AcoustID) finden, auch bei anderen Tags oder Formaten (Eigentümer 21.12.2026, Idee aus music-magic) | S | 4 |

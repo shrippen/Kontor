@@ -145,7 +145,7 @@ edit, cover, lyrics, moving folders, undo):
 - `jobs` is only the queue of the owner's requests (preview, store, move, trash, split,
   search, undo, retry), one after the other, in memory: lost on restart. Missing: resuming, locking
   folders (`services/change` runs one change at a time under a lock of its own), and the
-  other runs (scan, damage check, backup and the inbox watch are goroutines of `cmd/kontor`;
+  other runs (scan, damage check, comparing albums with MusicBrainz, backup and the inbox watch are goroutines of `cmd/kontor`;
   `watch` serves a queue of its own, so its requests run while read-only and delay no import; the limit
   of one request per second to MusicBrainz holds per process).
 - `services/fetch` runs plugins, searches and sign-ins itself, not through `jobs`: a download takes
