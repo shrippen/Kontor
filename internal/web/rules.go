@@ -19,12 +19,13 @@ const (
 )
 
 type rulesData struct {
-	Text  string // in the form
-	Stamp string // of the rules it started from; "": they cannot be saved
-	Waits bool   // kontor.yaml has other rules than those in use
-	Stale bool   // kontor.yaml was changed since; nothing was saved
-	Wrong string // why the rules do not work, or ""
-	Done  bool
+	Text   string // in the form
+	Stamp  string // of the rules it started from; "": they cannot be saved
+	Waits  bool   // kontor.yaml has other rules than those in use
+	Unread bool   // the rules in kontor.yaml could not be read
+	Stale  bool   // kontor.yaml was changed since; nothing was saved
+	Wrong  string // why the rules do not work, or ""
+	Done   bool
 	library.Trial
 	Rest int // of Moves, not listed
 }
@@ -40,7 +41,7 @@ func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, r, "regeln", "rules.title", rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits})
+	s.render(w, r, "regeln", "rules.title", rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits, Unread: text.Unread})
 }
 
 // rulesForm reads what was sent; false if it was too much.

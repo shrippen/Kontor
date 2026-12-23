@@ -47,10 +47,27 @@ func ReadSection(configDir string) (Section, error) {
 	if err != nil {
 		return Section{}, err
 	}
+	return sectionOf(data)
+}
+
+// sectionOf finds the part in a settings file. ErrSection when the rules the
+// file has are not those of the part found, as with "paths" in quotes.
+func sectionOf(data []byte) (Section, error) {
+	set, err := whole(data)
+	if err != nil {
+		return Section{}, errors.Join(ErrSection, err)
+	}
 	_, text, _ := cut(string(data))
-	set, err := ReadPaths(text)
+	if text != "" {
+		found, err := ReadPaths(text)
+		if err != nil || !reflect.DeepEqual(found, set.Paths) {
+			return Section{}, errors.Join(ErrSection, err)
+		}
+	} else if !reflect.DeepEqual(set.Paths, Paths{}) {
+		return Section{}, ErrSection
+	}
 	sum := sha256.Sum256([]byte(text))
-	return Section{Text: text, Paths: set, Stamp: hex.EncodeToString(sum[:])}, err
+	return Section{Text: text, Paths: set.Paths, Stamp: hex.EncodeToString(sum[:])}, nil
 }
 
 // SaveSection puts text in the place of "paths:" in kontor.yaml. The rest of
@@ -66,8 +83,12 @@ func SaveSection(configDir, text, stamp string, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	if have, err := ReadSection(configDir); err != nil || have.Stamp != stamp {
-		return errors.Join(ErrOutdated, err)
+	have, err := sectionOf(old)
+	if err != nil {
+		return err
+	}
+	if have.Stamp != stamp {
+		return ErrOutdated
 	}
 
 	before, _, after := cut(string(old))
@@ -113,7 +134,7 @@ func asSection(text string) string {
 }
 
 // fits says whether the new file differs from the old one in its rules only,
-// and has those of text.
+// has those of text, and holds them where the page finds them again.
 func fits(old, fresh []byte, text string) error {
 	want, err := ReadPaths(text)
 	if err != nil {
@@ -130,7 +151,8 @@ func fits(old, fresh []byte, text string) error {
 	if was.Paths = want; !reflect.DeepEqual(was, is) {
 		return ErrSection
 	}
-	return nil
+	_, err = sectionOf(fresh)
+	return err
 }
 
 // whole reads a settings file of one document.
@@ -164,6 +186,10 @@ func replace(path string, old, fresh []byte, now time.Time) error {
 	if err := write(part, fresh, info.Mode()); err != nil {
 		return err
 	}
+	// Somebody may have saved the file while this ran.
+	if now, err := os.ReadFile(path); err != nil || !bytes.Equal(now, old) {
+		return errors.Join(ErrOutdated, err, os.Remove(part))
+	}
 	return os.Rename(part, path)
 }
 
@@ -174,5 +200,5 @@ func write(path string, data []byte, mode os.FileMode) error {
 		return err
 	}
 	_, err = file.Write(data)
-	return errors.Join(err, file.Sync(), file.Close())
+	return errors.Join(err, file.Chmod(mode.Perm()), file.Sync(), file.Close())
 }

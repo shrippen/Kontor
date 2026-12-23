@@ -346,6 +346,7 @@ rules.same: stays
 rules.none: no path
 rules.clash: taken
 rules.waits: "kontor.yaml has other rules than those Kontor uses now. They count from the next start."
+rules.unread: "The part paths in kontor.yaml is written in a way this page cannot read. These are the rules Kontor uses now; they cannot be saved."
 rules.stale: "Not saved: the rules in kontor.yaml are others by now."
 rules.save: Save in kontor.yaml
 rules.save.hint: "Replaces the part paths only. The version before stays next to it. The rules count from the next start of Kontor; maintenance then shows which albums are to move."

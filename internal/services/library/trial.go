@@ -50,6 +50,9 @@ type RuleText struct {
 	// Waits says that kontor.yaml has other rules than those in use: Kontor
 	// reads them when it starts.
 	Waits bool
+	// Unread says that the rules in kontor.yaml could not be read, so these
+	// are those in use.
+	Unread bool
 }
 
 // UseConfig lets the owner save rules in the kontor.yaml of this folder. Call
@@ -60,15 +63,16 @@ func (s *Service) UseConfig(dir string) { s.config = dir }
 // part cannot be read.
 func (s *Service) RulesText() (RuleText, error) {
 	used := s.rules.Settings()
-	if s.config != "" {
-		section, err := settings.ReadSection(s.config)
-		if err == nil && section.Text != "" {
-			return RuleText{Text: section.Text, Stamp: section.Stamp, Waits: !reflect.DeepEqual(section.Paths, used)}, nil
-		}
-		slog.Warn("the path rules cannot be saved", "err", err)
-	}
 	text, err := used.Text()
-	return RuleText{Text: text}, err
+	if err != nil || s.config == "" {
+		return RuleText{Text: text}, err
+	}
+	section, err := settings.ReadSection(s.config)
+	if err != nil {
+		slog.Warn("the path rules cannot be saved", "err", err)
+		return RuleText{Text: text, Unread: true}, nil
+	}
+	return RuleText{Text: cmp.Or(section.Text, text), Stamp: section.Stamp, Waits: !reflect.DeepEqual(section.Paths, used)}, nil
 }
 
 // SaveRules writes rules that work into kontor.yaml, for the next start; its

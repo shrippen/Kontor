@@ -347,6 +347,7 @@ rules.same: bleibt
 rules.none: kein Pfad
 rules.clash: belegt
 rules.waits: "In kontor.yaml stehen andere Regeln, als Kontor gerade benutzt. Sie gelten ab dem nächsten Start."
+rules.unread: "Der Abschnitt paths in kontor.yaml ist so geschrieben, dass ihn diese Seite nicht lesen kann. Hier stehen die Regeln, die Kontor gerade benutzt; speichern geht nicht."
 rules.stale: "Nicht gespeichert: Die Regeln in kontor.yaml sind inzwischen andere."
 rules.save: In kontor.yaml speichern
 rules.save.hint: "Ersetzt nur den Abschnitt paths. Die Fassung davor bleibt daneben liegen. Die Regeln gelten ab dem nächsten Start von Kontor; danach zeigt die Wartung, welche Alben umziehen sollen."

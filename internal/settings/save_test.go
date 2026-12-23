@@ -79,12 +79,16 @@ func TestSaveSectionRefused(t *testing.T) {
 		file, text string
 		want       error
 	}{
-		"another setting":  {head + old + tail, good + "lyrics: false\n", ErrSection},
-		"a document ends":  {head + old + tail, good + "---\ninbox: /b\n", ErrSection},
-		"a folded flow":    {head + "paths: {\n  max_name: 100\n}\n" + tail, good, ErrOutdated},
-		"rules changed":    {head + old + tail, good, ErrOutdated},
-		"not yaml":         {head + old + tail, "paths: [", ErrSection},
-		"unknown to rules": {head + old + tail, "paths:\n  pfad: x\n", ErrSection},
+		"another setting":   {head + old + tail, good + "lyrics: false\n", ErrSection},
+		"a document ends":   {head + old + tail, good + "---\ninbox: /b\n", ErrSection},
+		"a folded flow":     {head + "paths: {\n  max_name: 100\n}\n" + tail, good, ErrSection},
+		"brace at the edge": {head + old + tail, "paths: {\nmax_name: 90\n}\n", ErrSection},
+		"key in quotes":     {head + old + tail, "\"paths\":\n  max_name: 90\n", ErrSection},
+		"key and a space":   {head + old + tail, "paths :\n  max_name: 90\n", ErrSection},
+		"text at the edge":  {head + old + tail, "paths:\n  rules:\n    - path: \"$a/\n$b\"\n", ErrSection},
+		"rules changed":     {head + old + tail, good, ErrOutdated},
+		"not yaml":          {head + old + tail, "paths: [", ErrSection},
+		"unknown to rules":  {head + old + tail, "paths:\n  pfad: x\n", ErrSection},
 	} {
 		dir := config(t, c.file)
 		section, _ := ReadSection(dir)
@@ -100,6 +104,42 @@ func TestSaveSectionRefused(t *testing.T) {
 		if all, err := os.ReadDir(dir); err != nil || len(all) != 1 {
 			t.Errorf("%s: %d files %v", name, len(all), err)
 		}
+	}
+}
+
+// Rules written in a way the page cannot find again are no part of their own.
+func TestReadSectionUnread(t *testing.T) {
+	for _, text := range []string{"\"paths\":\n  max_name: 90\n", "paths :\n  max_name: 90\n", "paths: {\nmax_name: 90\n}\n"} {
+		if got, err := ReadSection(config(t, head+text)); !errors.Is(err, ErrSection) {
+			t.Errorf("%q: %+v %v", text, got, err)
+		}
+	}
+}
+
+// Rights the umask would take stay, and a change made at the last moment is
+// not written over.
+func TestReplace(t *testing.T) {
+	dir := config(t, old)
+	path := filepath.Join(dir, FileName)
+	if err := os.Chmod(path, 0o664); err != nil {
+		t.Fatal(err)
+	}
+	if err := replace(path, []byte(old), []byte("new\n"), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o664 {
+		t.Errorf("%v %v", info.Mode(), err)
+	}
+
+	later := time.Now().Add(time.Minute)
+	if err := replace(path, []byte("what was read\n"), []byte("newer\n"), later); !errors.Is(err, ErrOutdated) {
+		t.Error(err)
+	}
+	if got := content(t, path); got != "new\n" {
+		t.Errorf("%q", got)
+	}
+	if _, err := os.Stat(path + partExt); !errors.Is(err, os.ErrNotExist) {
+		t.Error("the part stays:", err)
 	}
 }
 

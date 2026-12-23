@@ -98,6 +98,12 @@ func TestSaveRules(t *testing.T) {
 	if _, body := save(inUse); !strings.Contains(body, "Nicht gespeichert") {
 		t.Error("an old form was saved:", body)
 	}
+	if err := os.WriteFile(path, []byte("\"paths\":\n  max_name: 90\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, body := get(t, server, "/wartung/regeln", "de"); !strings.Contains(body, "nicht lesen kann") {
+		t.Error("the rules in use pass for those of the file:", body)
+	}
 }
 
 // Rules are tried on a full library within a second: it is a click, not a
