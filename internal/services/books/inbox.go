@@ -121,14 +121,13 @@ func (s *Service) units(ctx context.Context) (out map[string]unit, there bool, e
 		one := unit{lib: lib, files: out[book].files}
 		for _, file := range slices.Concat(audio[folder], bare[folder]) {
 			file.Name = strings.TrimPrefix(path.Join(folder, file.Name), book+"/")
-			if !hidden(file) {
-				one.files = append(one.files, file)
-			}
+			one.files = append(one.files, file)
 		}
 		out[book] = one
 	}
 	for folder, one := range out {
-		if !slices.ContainsFunc(one.files, func(f model.File) bool { return scan.Music(f.Name) }) {
+		one.files = ofBook(one.files)
+		if out[folder] = one; !sounds(one.files) {
 			delete(out, folder)
 		}
 	}

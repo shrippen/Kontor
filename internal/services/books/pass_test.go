@@ -219,3 +219,14 @@ func TestPassLooseWhileStuck(t *testing.T) {
 		t.Errorf("still loose: %v", err)
 	}
 }
+
+// The cover of the book goes before that of a disc, as on the shelf.
+func TestPassCover(t *testing.T) {
+	w := newIntake(t)
+	w.fog(t)
+	write(t, w.path(fogFolder+"/CD1/cover.jpg"), string(testkit.Cover(t)))
+	w.pass(t)
+	if from := w.arrival(t, fogFolder).CoverFrom; from != "cover.jpg" {
+		t.Errorf("cover from %s", from)
+	}
+}

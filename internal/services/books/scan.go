@@ -168,13 +168,19 @@ func gather(audio, bare map[string][]model.File) map[string][]model.File {
 		if !sounds(audio[folder]) {
 			out[folder] = slices.Concat(out[folder], audio[folder], bare[folder])
 		}
-		out[folder] = slices.DeleteFunc(out[folder], hidden)
-		// What lies in the book itself goes before what its discs have.
-		slices.SortFunc(out[folder], func(a, b model.File) int {
-			return cmp.Or(cmp.Compare(strings.Count(a.Name, "/"), strings.Count(b.Name, "/")), cmp.Compare(a.Name, b.Name))
-		})
+		out[folder] = ofBook(out[folder])
 	}
 	return out
+}
+
+// ofBook leaves out the hidden files and sorts the others: what lies in the
+// book itself goes before what its discs have.
+func ofBook(list []model.File) []model.File {
+	list = slices.DeleteFunc(list, hidden)
+	slices.SortFunc(list, func(a, b model.File) int {
+		return cmp.Or(cmp.Compare(strings.Count(a.Name, "/"), strings.Count(b.Name, "/")), cmp.Compare(a.Name, b.Name))
+	})
+	return list
 }
 
 // sounds says whether one of the files is audio and not hidden.
