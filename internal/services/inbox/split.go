@@ -112,7 +112,7 @@ func divisible(f model.Found) bool { return mixed(f) && f.Albums[0].Files != "" 
 // standing says whether an import in this state holds the folder: it runs,
 // is stuck, or its album is in the library.
 func standing(state model.ChangeState) bool {
-	return importRuns(state) || state == model.StateApplied
+	return state.Open() || state == model.StateApplied
 }
 
 // targets is the folder of each group, in the same lane, by the group's
