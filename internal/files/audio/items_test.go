@@ -74,7 +74,7 @@ func TestOddItem(t *testing.T) {
 		"code lost":         {[]string{title}, nil, "TITLE"},
 		"name lost":         {[]string{own("M\xf6")}, []string{own("")}, "M?"},
 	} {
-		got, err := OddItem(m4a(t, c.before...), m4a(t, c.after...), model.Tags{"ARTIST": {"x"}})
+		got, err := OddItem(m4a(t, c.before...), m4a(t, c.after...), model.Tags{"ARTIST": {"x"}}, nil)
 		if err != nil || got != c.want {
 			t.Errorf("%s: %q %v, want %q", name, got, err, c.want)
 		}

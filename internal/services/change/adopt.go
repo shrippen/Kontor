@@ -190,42 +190,60 @@ func (l Libraries) ended(name, mark, found, known string) error {
 		names = append(names, name)
 	}
 	for _, other := range names {
-		id, err := s.changes.Of(other).Open()
+		open, err := s.changes.Of(other).Open()
 		if err != nil {
 			return err
 		}
-		if id == 0 {
+		if len(open) == 0 {
 			continue
 		}
-		if other == name && known == mark {
-			// Only the mark got lost, if this is the folder of the change.
-			began, err := s.beganHere(id)
-			if err != nil {
+		began := false
+		if other == name {
+			if began, err = s.beganHere(open); err != nil {
 				return err
 			}
-			if began {
-				continue
-			}
 		}
-		return stillOpen(id, other, name)
+		if began && known == mark {
+			continue // only the mark got lost
+		}
+
+		err = stillOpen(open[0], other, name)
+		if began && found != "" {
+			// A copy looks the same: only the owner can tell.
+			return fmt.Errorf("%w; if this is the folder it began in and not a copy, remove its file %s and adopt it again", err, scan.MarkName)
+		}
+		return err
 	}
 	return nil
 }
 
-// beganHere tells whether a file the change made lies in this folder.
-func (s *Service) beganHere(id int64) (bool, error) {
-	change, err := s.changes.Get(id)
-	if err != nil {
-		return false, err
-	}
-	return slices.ContainsFunc(change.Steps, func(step model.Step) bool {
-		if step.ToSum == "" || step.To.Root != model.RootLibrary {
-			return false
+// beganHere tells whether a file of one of these changes lies in this folder.
+func (s *Service) beganHere(ids []int64) (bool, error) {
+	for _, id := range ids {
+		change, err := s.changes.Get(id)
+		if err != nil {
+			return false, err
 		}
-		// A file that cannot be read proves nothing.
-		sum, err := scan.SumAt(s.folders, step.To)
-		return err == nil && sum == step.ToSum
-	}), nil
+		if slices.ContainsFunc(change.Steps, s.traced) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// traced tells whether the file a step has put into the library lies there,
+// or the one it has yet to take out.
+func (s *Service) traced(step model.Step) bool {
+	place, want := step.To, step.ToSum
+	if step.From.Root == model.RootLibrary && step.To.Root != model.RootLibrary {
+		place, want = step.From, step.FromSum
+	}
+	if want == "" || place.Root != model.RootLibrary {
+		return false
+	}
+	// A file that cannot be read proves nothing.
+	sum, err := scan.SumAt(s.folders, place)
+	return err == nil && sum == want
 }
 
 // stillOpen says how to end the change of the library owner that keeps name

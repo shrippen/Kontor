@@ -50,7 +50,7 @@ func (w *Writer) Fits(place model.Place, tags model.Tags) error {
 		}
 	}
 
-	err = retag(before, after, tags)
+	err = retag(before, after, tags, w.twins)
 	var bad *tagError
 	if errors.As(err, &bad) {
 		return &UnfitError{File: filepath.Base(path), Tag: bad.tag, why: bad}

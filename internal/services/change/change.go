@@ -57,7 +57,7 @@ var (
 	// which its folders are others.
 	errForeign = errors.New("this change belongs to another library")
 	// errNoMark means a library with a name was not adopted under it yet.
-	errNoMark = errors.New("this library was not adopted under its name yet; if its folder is right, run once")
+	errNoMark = errors.New("this library was not adopted under its name yet")
 	// ErrNewLibrary means it is not clear that the empty folder is meant.
 	ErrNewLibrary = errors.New("the library is empty; if that is right, run \"kontor adopt\" once")
 )

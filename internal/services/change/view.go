@@ -73,6 +73,9 @@ func View(c model.Change) []StepView {
 		view.Original = c.Kind == model.ChangeImport && plan.Clearing(step) || c.Kind == model.ChangeEdit && step.Kind == model.StepMove
 		view.Trashes = step.Kind == model.StepMove && step.From.Root == model.RootLibrary && step.To.Root == model.RootTrash
 		for _, name := range slices.Sorted(maps.Keys(step.After)) {
+			if c.Library != model.MusicLibrary && slices.Equal(step.Before[name], step.After[name]) {
+				continue // written to be sure, see plan.Book
+			}
 			view.Tags = append(view.Tags, tagView(name, step.Before[name], step.After[name]))
 		}
 		out = append(out, view)

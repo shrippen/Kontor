@@ -88,10 +88,20 @@ type Writer struct {
 	mode    Mode
 	copy    func(from, to string) error // see UseCopy; nil without
 	lockDir string                      // see LockIn; "": the trash
+	twins   twins                       // see DropTwins
 	// What a move does on disk; tests let it fail.
 	rename func(from, to string) error
 	remove func(path string) error
 }
+
+// twins is what becomes of a tag another program keeps under the name of one
+// Kontor writes or removes, in a namespace of its own.
+type twins int
+
+const (
+	keepTwins twins = iota
+	dropTwins
+)
 
 // New returns a writer; in mode ReadOnly it refuses every step.
 func New(folders files.Folders, mode Mode) *Writer {
@@ -102,6 +112,10 @@ func New(folders files.Folders, mode Mode) *Writer {
 // that of a writer with the same inbox: only one of them writes at a time.
 // As there is one lock for all, no two can wait for each other.
 func (w *Writer) LockIn(dir string) { w.lockDir = dir }
+
+// DropTwins has the writer remove what other programs say under the names of
+// the tags it writes or removes: audiobookshelf would read "PART" of tone.
+func (w *Writer) DropTwins() { w.twins = dropTwins }
 
 // Lock makes this the only writer, also against another Kontor process. It
 // waits for its turn, then makes sure the folders are fit to write in.
@@ -369,7 +383,7 @@ func (w *Writer) Do(step model.Step) error {
 
 	switch step.Kind {
 	case model.StepCopy:
-		err = copyTagged(from, to, step.After, step.Images)
+		err = copyTagged(from, to, step.After, step.Images, w.twins)
 	case model.StepMove:
 		err = w.move(step, from, to)
 	case model.StepWrite:
@@ -458,12 +472,12 @@ func differing(path string, tags model.Tags) (string, error) {
 	return "", nil
 }
 
-func copyTagged(from, to string, tags model.Tags, images model.ImageAction) error {
+func copyTagged(from, to string, tags model.Tags, images model.ImageAction, others twins) error {
 	if err := os.MkdirAll(filepath.Dir(to), dirMode); err != nil {
 		return err
 	}
 	half := temp(to)
-	if err := prepare(from, half, tags, images); err != nil {
+	if err := prepare(from, half, tags, images, others); err != nil {
 		return err
 	}
 	return rename(half, to)
@@ -472,7 +486,7 @@ func copyTagged(from, to string, tags model.Tags, images model.ImageAction) erro
 // prepare writes a complete, checked copy with the new tags and, if asked,
 // without pictures. TagLib writes into the file itself, so it must never
 // get the original.
-func prepare(from, half string, tags model.Tags, images model.ImageAction) error {
+func prepare(from, half string, tags model.Tags, images model.ImageAction, others twins) error {
 	if err := copyFile(from, half); err != nil {
 		return err
 	}
@@ -480,7 +494,7 @@ func prepare(from, half string, tags model.Tags, images model.ImageAction) error
 		return nil
 	}
 
-	if err := retag(from, half, tags); err != nil {
+	if err := retag(from, half, tags, others); err != nil {
 		return err
 	}
 	if images == model.ImagesDrop {
@@ -513,15 +527,22 @@ func (e *tagError) Error() string { return fmt.Sprintf("%v: %q", e.why, e.tag) }
 func (e *tagError) Unwrap() error { return e.why }
 
 // retag writes the tags into the copy and reads them back.
-func retag(from, half string, tags model.Tags) error {
+func retag(from, half string, tags model.Tags, others twins) error {
 	if len(tags) == 0 {
 		return nil
 	}
 
+	var dropped []string
+	if others == dropTwins {
+		var err error
+		if dropped, err = audio.DropTwins(half, tags); err != nil {
+			return err
+		}
+	}
 	if err := taglib.WriteTags(half, tags, 0); err != nil {
 		return err
 	}
-	odd, err := audio.OddItem(from, half, tags)
+	odd, err := audio.OddItem(from, half, tags, dropped)
 	if err != nil {
 		return err
 	}
