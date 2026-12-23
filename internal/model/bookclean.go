@@ -21,8 +21,8 @@ var lineEnds = regexp.MustCompile(`[^\S\n]+\n`)
 // Each field is one line of valid UTF-8 without control signs, the description
 // has line ends of one kind. Only the main series counts: a book has one.
 func (b Book) Clean() Book {
-	b.Title, b.Subtitle, b.Language, b.Date = oneLine(b.Title), oneLine(b.Subtitle), oneLine(b.Language), oneLine(b.Date)
-	b.ASIN = strings.ToUpper(oneLine(b.ASIN))
+	b.Title, b.Subtitle, b.Language, b.Date = OneLine(b.Title), OneLine(b.Subtitle), OneLine(b.Language), OneLine(b.Date)
+	b.ASIN = strings.ToUpper(OneLine(b.ASIN))
 	if found := fullDate.FindStringSubmatch(b.Date); found != nil {
 		b.Date = found[1]
 	}
@@ -31,7 +31,7 @@ func (b Book) Clean() Book {
 	var series BookSeries
 	if len(b.Series) > 0 {
 		// In a tag a semicolon would begin the next series.
-		series = BookSeries{Name: oneLine(strings.ReplaceAll(b.Series[0].Name, ";", ",")), Part: oneLine(b.Series[0].Part)}
+		series = BookSeries{Name: OneLine(strings.ReplaceAll(b.Series[0].Name, ";", ",")), Part: OneLine(b.Series[0].Part)}
 	}
 	b.Series = nil
 	if series != (BookSeries{}) {
@@ -52,7 +52,8 @@ func (b Book) Clean() Book {
 // bad stands for bytes that are no UTF-8, as in the database.
 const bad = "\ufffd"
 
-func oneLine(text string) string {
+// OneLine is a text as an input shows it: single blanks, no control signs.
+func OneLine(text string) string {
 	return strings.Join(strings.FieldsFunc(strings.ToValidUTF8(text, bad), func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
 }
 
@@ -61,7 +62,7 @@ func cleanPeople(names []string) []string {
 	var out []string
 	for _, all := range names {
 		for name := range strings.SplitSeq(all, ";") {
-			if name = oneLine(name); name != "" && !slices.Contains(out, name) {
+			if name = OneLine(name); name != "" && !slices.Contains(out, name) {
 				out = append(out, name)
 			}
 		}
