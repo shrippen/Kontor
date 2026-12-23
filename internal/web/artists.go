@@ -24,6 +24,10 @@ const (
 	namePrefix = "name." // name.<id> is the name of an artist to watch
 	kindField  = "art"
 	sinceField = "ab"
+	modeField  = "modus"
+	wantField  = "qualitaet"
+	groupField = "werk"
+	listField  = "liste" // set if the button is on the page of all artists
 	queryField = "suche"
 )
 
@@ -32,9 +36,16 @@ var kindChoices = []string{model.KindAlbum, model.KindEP, model.KindSingle,
 	model.KindLive, model.KindCompilation, model.KindSoundtrack, model.KindRemix}
 
 type newsList struct {
-	Rows []model.News
-	More int // not shown
+	Rows     []model.News
+	More     int // not shown
+	CanFetch bool
 }
+
+// The choices of a profile, as the page lists them.
+var (
+	modeChoices = []model.WatchMode{model.WatchTell, model.WatchFetch}
+	wantChoices = []model.Quality{model.QualityLossless, model.QualityHiRes, model.QualityLossy}
+)
 
 type kindBox struct {
 	Kind string
@@ -44,6 +55,8 @@ type kindBox struct {
 type watchedRow struct {
 	watch.Profile
 	Boxes []kindBox
+	Modes []model.WatchMode
+	Wants []model.Quality
 }
 
 type artistsData struct {
@@ -66,9 +79,10 @@ func (s *server) artistsPage(w http.ResponseWriter, r *http.Request) {
 
 	params := r.URL.Query()
 	data := artistsData{Fresh: shownNews(found.Fresh), Announced: shownNews(found.Announced), Query: params.Get(queryField), All: len(found.Suggestions)}
+	data.Fresh.CanFetch = found.CanFetch
 	data.Search = s.artists.Searched(data.Query)
 	for _, profile := range found.Watched {
-		row := watchedRow{Profile: profile}
+		row := watchedRow{Profile: profile, Modes: modeChoices, Wants: wantChoices}
 		for _, kind := range kindChoices {
 			row.Boxes = append(row.Boxes, kindBox{Kind: kind, On: slices.Contains(profile.Kinds, kind)})
 		}
@@ -133,7 +147,22 @@ func (s *server) setProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kinds := slices.DeleteFunc(slices.Clone(kindChoices), func(kind string) bool { return !slices.Contains(r.PostForm[kindField], kind) })
-	s.toArtists(w, r, artistsPath, s.artists.SetProfile(r.PathValue(idField), kinds, r.PostForm.Get(sinceField)))
+	s.toArtists(w, r, artistsPath, s.artists.SetProfile(model.Watched{
+		ID: r.PathValue(idField), Kinds: kinds, Since: r.PostForm.Get(sinceField),
+		Mode: model.WatchMode(r.PostForm.Get(modeField)), Quality: model.Quality(r.PostForm.Get(wantField)),
+	}))
+}
+
+// fetchRelease hands a release to the downloads and goes back to where the
+// button was.
+func (s *server) fetchRelease(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	id := r.PathValue(idField)
+	back := artistsPath + "/" + url.PathEscape(id)
+	if r.PostFormValue(listField) != "" {
+		back = artistsPath
+	}
+	s.toArtists(w, r, back, s.artists.Fetch(id, r.PostFormValue(groupField)))
 }
 
 // askReleases goes back to the artist's page, which shows how it went.

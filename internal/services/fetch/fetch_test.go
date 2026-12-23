@@ -201,7 +201,7 @@ func (r *rig) loading() {
 
 func (r *rig) queue() {
 	r.t.Helper()
-	check(r.t, r.s.Queue("Ann", "Fog"))
+	check(r.t, r.s.Queue("Ann", "Fog", ""))
 }
 
 func check(t *testing.T, err error) {

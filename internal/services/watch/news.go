@@ -34,6 +34,7 @@ type Overview struct {
 	Announced   []model.News
 	Watched     []Profile
 	Suggestions []Suggestion // most albums first
+	CanFetch    bool
 }
 
 // Overview reads the news, the watched artists and the suggestions.
@@ -47,7 +48,7 @@ func (s *Service) Overview() (Overview, error) {
 		return Overview{}, err
 	}
 
-	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched)}
+	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched), CanFetch: s.getter.Ready()}
 	for _, w := range watched {
 		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.failure(w.ID).err})
 	}
@@ -67,7 +68,12 @@ func (s *Service) news(credits []model.Credit, now time.Time) (watched []model.W
 		return
 	}
 
-	known := checks.Known{Owned: owned(credits), Hidden: map[string]bool{}, Today: now.Format(model.DateFormat)}
+	fetched, err := s.store.Fetched()
+	if err != nil {
+		return
+	}
+
+	known := checks.Known{Owned: owned(credits), Hidden: map[string]bool{}, Today: now.Format(model.DateFormat), Fetched: fetched}
 	for id, state := range seen {
 		known.Hidden[id] = state == model.NewsHidden
 	}
@@ -128,6 +134,7 @@ type Discography struct {
 	Sections []model.Section
 	Have     int // of All releases, in the library
 	All      int
+	CanFetch bool
 }
 
 // Discography reads what is known of an artist's releases.
@@ -164,6 +171,11 @@ func (s *Service) Discography(id string) (Discography, error) {
 	if out.Failed == nil && len(groups) >= musicbrainz.MaxGroups {
 		out.Failed = musicbrainz.ErrCut
 	}
-	out.Sections, out.Have = checks.Discography(groups, owned(credits))
+	fetched, err := s.store.Fetched()
+	if err != nil {
+		return out, err
+	}
+	out.Sections, out.Have = checks.Discography(groups, checks.Known{Owned: owned(credits), Fetched: fetched})
+	out.CanFetch = s.getter.Ready()
 	return out, nil
 }

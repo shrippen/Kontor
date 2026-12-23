@@ -64,8 +64,26 @@ func (o *outbox) Send(_ context.Context, title, text string) error {
 	return nil
 }
 
+// getter keeps what it was asked to fetch, once it is ready.
+type getter struct {
+	ready  bool
+	down   bool
+	queued []string
+}
+
+func (g *getter) Ready() bool { return g.ready }
+
+func (g *getter) Queue(artist, title string, quality model.Quality) error {
+	if g.down {
+		return errors.New("down")
+	}
+	g.queued = append(g.queued, artist+" – "+title+" – "+string(quality))
+	return nil
+}
+
 type world struct {
 	*Service
+	getter *getter
 	path   string
 	source *source
 	outbox *outbox
@@ -73,7 +91,7 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	w := &world{path: filepath.Join(t.TempDir(), "kontor.db"), source: &source{groups: map[string][]model.ReleaseGroup{}}, outbox: &outbox{}}
+	w := &world{path: filepath.Join(t.TempDir(), "kontor.db"), source: &source{groups: map[string][]model.ReleaseGroup{}}, outbox: &outbox{}, getter: &getter{}}
 	w.open(t)
 	return w
 }
@@ -86,7 +104,7 @@ func (w *world) open(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
-	w.Service = New(repos.NewWatched(d), repos.NewAlbums(d), w.source, w.outbox)
+	w.Service = New(repos.NewWatched(d), repos.NewAlbums(d), w.source, w.outbox, w.getter)
 }
 
 func (w *world) pass(t *testing.T, now time.Time) {
