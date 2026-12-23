@@ -17,10 +17,14 @@ type catalogue struct {
 	releases map[string]model.Release
 	err      error
 	asked    int
+	during   func() // runs while one is asked for
 }
 
 func (c *catalogue) Release(_ context.Context, id string) (model.Release, error) {
 	c.asked++
+	if c.during != nil {
+		c.during()
+	}
 	release, ok := c.releases[id]
 	if !ok {
 		return release, c.err
@@ -93,7 +97,7 @@ func TestCheckRevisedOutage(t *testing.T) {
 	for i := range 5 {
 		w.putFog(t, fmt.Sprint("Ann/", i), fmt.Sprint(i))
 	}
-	if err := repos.NewAlbums(w.db).SetRevised("Ann/0", []model.Revision{{Tag: "ALBUM", Is: "a", Now: "b"}}, now.Add(-40*24*time.Hour)); err != nil {
+	if err := repos.NewAlbums(w.db).SetRevised("Ann/0", "0", []model.Revision{{Tag: "ALBUM", Is: "a", Now: "b"}}, now.Add(-40*24*time.Hour), now.Add(-10*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	from := &catalogue{err: errors.New("down")}
@@ -103,10 +107,48 @@ func TestCheckRevisedOutage(t *testing.T) {
 			t.Errorf("round %d: asked %d, want %d, %v", i, from.asked, asked, err)
 		}
 	}
-	if all, err := w.library.Revised(); err != nil || len(all) != 1 {
+	if all, err := w.library.Revised(); err != nil || len(all) != 1 || all[0].Asked.Unix() != now.Add(-40*24*time.Hour).Unix() {
 		t.Errorf("%+v, %v", all, err)
+	}
+	if done, all, err := w.library.AskedRevised(); err != nil || done != 1 || all != 5 {
+		t.Errorf("compared %d of %d, %v", done, all, err)
 	}
 	if err := w.library.CheckRevised(context.Background(), from, now.Add(26*time.Hour)); err == nil || from.asked != 8 {
 		t.Errorf("a day later: asked %d, %v", from.asked, err)
+	}
+}
+
+// An ID that is none ends no round: MusicBrainz was not asked.
+func TestCheckRevisedBadID(t *testing.T) {
+	w, now := newWorld(t), time.Now()
+	for i := range 4 {
+		w.putFog(t, fmt.Sprint("Ann/", i), fmt.Sprint(i))
+	}
+	from := &catalogue{err: fmt.Errorf("%w: 1", musicbrainz.ErrID)}
+	for range 2 {
+		if err := w.library.CheckRevised(context.Background(), from, now); err != nil || from.asked != 4 {
+			t.Errorf("asked %d, %v", from.asked, err)
+		}
+	}
+}
+
+// An album that became another while its old entry was asked for is not
+// compared with that.
+func TestCheckRevisedChanged(t *testing.T) {
+	w, now := newWorld(t), time.Now()
+	w.putFog(t, "Ann/Fog", "fog")
+	from := &catalogue{releases: map[string]model.Release{"fog": fogRelease("The Fog"), "other": fogRelease("Fog")}}
+	from.during = func() { w.putFog(t, "Ann/Fog", "other") }
+	for range 2 {
+		if err := w.library.CheckRevised(context.Background(), from, now); err != nil {
+			t.Fatal(err)
+		}
+		from.during = nil
+		if all, err := w.library.Revised(); err != nil || len(all) != 0 {
+			t.Errorf("%+v, %v", all, err)
+		}
+	}
+	if from.asked != 2 {
+		t.Errorf("asked %d", from.asked)
 	}
 }

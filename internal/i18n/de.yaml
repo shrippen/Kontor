@@ -286,7 +286,7 @@ revised.title: Geänderte Einträge
 revised.sub: "Kontor fragt MusicBrainz nach jedem Album der Bibliothek, je Album höchstens alle 30 Tage, und vergleicht. Hier wird nur gezeigt, nichts geändert."
 revised.asked: "%s von %s Alben mit Eintrag verglichen"
 revised.count: "MusicBrainz sagt bei so vielen Alben etwas anderes als deine Dateien: %s"
-revised.none: Kein Unterschied gefunden.
+revised.none: Bisher kein Unterschied gefunden.
 revised.what: Angabe
 revised.is: In den Dateien
 revised.now: Bei MusicBrainz
