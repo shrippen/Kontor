@@ -1,8 +1,9 @@
 // The keys of DESIGN.md: "/" goes to the search, J and K to the next and the
 // previous album. In the inbox 1 to 9 choose a release for the album that has
 // the focus, X ticks it, Enter asks for its preview. Nothing here stores or
-// deletes, and none leaves the page: a draft or an upload would be lost. An
-// album is an element with data-item, in the inbox with its folder in it.
+// deletes. Only Enter loads the page anew, as its button does; the others stay
+// on it: a draft or an upload would be lost. An album is an element with
+// data-item, in the inbox with its folder in it.
 (function () {
   const LAST = "kontor-last-item"; // the album whose preview was asked for
   const items = () => [...document.querySelectorAll("[data-item]")];
@@ -11,7 +12,9 @@
   // a row below it (its plan, its damaged files); -1 for none.
   function here(all) {
     const focus = document.activeElement;
-    return all.findLastIndex((item) => item.contains(focus) || item.compareDocumentPosition(focus) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const rows = focus.closest("tbody");
+    if (!rows) return all.indexOf(focus.closest("[data-item]"));
+    return all.findLastIndex((item) => item.contains(focus) || rows.contains(item) && item.compareDocumentPosition(focus) & Node.DOCUMENT_POSITION_FOLLOWING);
   }
 
   function go(step) {
@@ -42,10 +45,9 @@
     return true;
   }
 
-  function tick(row) {
-    const box = row.querySelector("input[name=pick]");
-    if (!box) return false;
-    box.click();
+  function press(target) {
+    if (!target) return false;
+    target.click();
     return true;
   }
 
@@ -58,7 +60,7 @@
     const row = document.activeElement.closest("tr[data-item]");
     if (!row) return false;
     if (/^[1-9]$/.test(key)) return choose(row, Number(key));
-    if (key === "x") return tick(row);
+    if (key === "x") return press(row.querySelector("input[name=pick]"));
     // On a button or a link within the row Enter is that one's.
     if (key === "enter" && document.activeElement === row) return preview(row);
     return false;
@@ -67,10 +69,8 @@
   // The page loads anew after it; the album then gets the focus back.
   function preview(row) {
     const button = row.querySelector("[data-preview]");
-    if (!button) return false;
-    sessionStorage.setItem(LAST, row.dataset.item);
-    button.click();
-    return true;
+    if (button) sessionStorage.setItem(LAST, row.dataset.item);
+    return press(button);
   }
 
   const last = sessionStorage.getItem(LAST);
