@@ -2,7 +2,8 @@
 // B-01 to B-04) and what the inbox found (W-03). It changes no music, so it
 // runs while the library is read-only too.
 //
-//	Run ── every hour ──► Pass: ask artists due ─► send what is untold
+//	Run ── every hour ──► Pass: ask artists due ─► hand over what is new
+//	 │                                             └► send what is untold
 //	 └─ AskSearch / AskReleases ─► queue ─► MusicBrainz
 package watch
 
@@ -60,6 +61,7 @@ var defaultKinds = []string{model.KindAlbum, model.KindEP}
 type Catalogue interface {
 	Artists(ctx context.Context, name string) ([]model.Artist, error)
 	Discography(ctx context.Context, artistID string) ([]model.ReleaseGroup, error)
+	Name(ctx context.Context, artistID string) (string, error)
 }
 
 // Sender delivers a message.
@@ -71,7 +73,9 @@ type Sender interface {
 type Getter interface {
 	// Ready says whether any source could fetch.
 	Ready() bool
-	Queue(artist, title string, quality model.Quality) error
+	// Queue returns the number of the download.
+	Queue(artist, title string, quality model.Quality) (int64, error)
+	Retry(download int64) error
 }
 
 // Service watches artists.
@@ -133,8 +137,9 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 // Pass asks for the releases of the artists that are due, has new ones
-// fetched where the owner wants that, then sends what no message named yet. An artist that fails holds up no other, but once giveUp
-// failed in a row the rest waits for the next pass, not the messages.
+// fetched where the owner wants that, then sends what no message named yet.
+// An artist that fails holds up no other, but once giveUp failed in a row
+// the rest waits for the next pass, not the messages.
 func (s *Service) Pass(ctx context.Context, now time.Time) error {
 	watched, err := s.store.All()
 	if err != nil {
@@ -175,7 +180,7 @@ func (s *Service) releases(ctx context.Context, id string, now time.Time) error 
 		return ctx.Err()
 	}
 	if err == nil || errors.Is(err, musicbrainz.ErrCut) {
-		err = errors.Join(err, s.store.SetGroups(id, groups, now))
+		err = errors.Join(err, s.store.SetGroups(id, groups, now), s.learnName(ctx, id))
 	}
 
 	s.mu.Lock()
@@ -185,6 +190,20 @@ func (s *Service) releases(ctx context.Context, id string, now time.Time) error 
 		s.failed[id] = failure{err: err, at: now}
 	}
 	return err
+}
+
+// learnName asks how an artist is called that nothing here names: its page
+// and the downloads need the name.
+func (s *Service) learnName(ctx context.Context, id string) error {
+	page, err := s.Discography(id)
+	if err != nil || page.Name != id {
+		return err
+	}
+	name, err := s.source.Name(ctx, id)
+	if err != nil {
+		return err
+	}
+	return s.store.SetName(id, name)
 }
 
 // failure is the last one of an artist; none is empty.
