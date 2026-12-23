@@ -36,6 +36,32 @@ func TestChanges(t *testing.T) {
 	expect(t, changes, "file in a new folder")
 }
 
+// A folder nobody may read is left out; what lies beside it is watched.
+func TestChangesUnreadable(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads everything")
+	}
+	root := t.TempDir()
+	shut, open := filepath.Join(root, "a"), filepath.Join(root, "b")
+	for _, dir := range []string{shut, open} {
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(shut, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(shut, 0o755) })
+	changes, err := Changes(t.Context(), []string{root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(open, "1.mp3"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, changes, "a file beside it")
+}
+
 func expect(t *testing.T, changes <-chan struct{}, what string) {
 	t.Helper()
 	select {
