@@ -8,8 +8,9 @@ import (
 )
 
 // SetTree replaces what the last scan found beside the albums: the files of
-// the folders without music (none of an empty folder) and the foreign files.
-func (r *Albums) SetTree(bare map[string][]model.File, foreign []model.AlbumFile) error {
+// the folders without music (none of an empty folder), the folders that hold
+// something the scan did not read, and the foreign files.
+func (r *Albums) SetTree(bare map[string][]model.File, unread []string, foreign []model.AlbumFile) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		if _, err := tx.Exec("DELETE FROM bare_files; DELETE FROM foreign_files"); err != nil {
 			return err
@@ -29,6 +30,11 @@ func (r *Albums) SetTree(bare map[string][]model.File, foreign []model.AlbumFile
 				}
 			}
 		}
+		for _, folder := range unread {
+			if _, err := tx.Exec("INSERT INTO bare_files (folder, name, size, unread) VALUES (?, '', 0, 1) ON CONFLICT DO UPDATE SET unread = 1", folder); err != nil {
+				return err
+			}
+		}
 		for _, f := range foreign {
 			if _, err := tx.Exec("INSERT INTO foreign_files (folder, name, size) VALUES (?, ?, ?)", f.Folder, f.Name, f.Size); err != nil {
 				return err
@@ -38,23 +44,22 @@ func (r *Albums) SetTree(bare map[string][]model.File, foreign []model.AlbumFile
 	})
 }
 
-// BareFolders returns the folders without music, and how many files each
-// holds itself.
-func (r *Albums) BareFolders() (map[string]int, error) {
-	rows, err := r.db.Query("SELECT folder, sum(name <> '') FROM bare_files GROUP BY folder")
+// BareFolders returns what the folders without music hold themselves.
+func (r *Albums) BareFolders() (map[string]model.Bare, error) {
+	rows, err := r.db.Query("SELECT folder, sum(name <> ''), max(unread) FROM bare_files GROUP BY folder")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	out := map[string]int{}
+	out := map[string]model.Bare{}
 	for rows.Next() {
 		var folder string
-		var n int
-		if err := rows.Scan(&folder, &n); err != nil {
+		var b model.Bare
+		if err := rows.Scan(&folder, &b.Files, &b.Unread); err != nil {
 			return nil, err
 		}
-		out[folder] = n
+		out[folder] = b
 	}
 	return out, rows.Err()
 }
@@ -64,10 +69,12 @@ func (r *Albums) Foreign() ([]model.AlbumFile, error) {
 	return r.placed("SELECT folder, name, size FROM foreign_files ORDER BY folder, name")
 }
 
-// FilesIn returns the files that lie in a folder itself.
+// FilesIn returns the files that lie in a folder itself. The foreign ones
+// count on their own: an album that left the catalogue took its files along.
 func (r *Albums) FilesIn(folder string) ([]model.AlbumFile, error) {
 	return r.placed(`SELECT folder, name, size FROM files WHERE folder = ?1
-		UNION SELECT folder, name, size FROM bare_files WHERE folder = ?1 AND name <> '' ORDER BY name`, folder)
+		UNION SELECT folder, name, size FROM bare_files WHERE folder = ?1 AND name <> ''
+		UNION SELECT folder, name, size FROM foreign_files WHERE folder = ?1 ORDER BY name`, folder)
 }
 
 func (r *Albums) placed(query string, args ...any) ([]model.AlbumFile, error) {

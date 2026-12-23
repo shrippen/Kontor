@@ -21,7 +21,7 @@ type Trial struct {
 	Off     int // the same with the other rules
 	Renamed int // whose files get other names, told by the first; the folder stays
 	Clashes int // of Moves: the folder is another album's, or several want it
-	NoPath  int // of Moves: the tags give no path
+	NoPath  int // albums whose tags give no path, also where it is so today
 	Moves   []Move
 }
 
@@ -77,9 +77,7 @@ func (s *Service) Try(text string) (Trial, error) {
 	}
 
 	for i, m := range out.Moves {
-		if m.New == "" {
-			out.NoPath++
-		} else if m.New != m.Folder && users[m.New] > 1 {
+		if m.New != "" && m.New != m.Folder && users[m.New] > 1 {
 			out.Moves[i].Clash = true
 			out.Clashes++
 		}
@@ -95,6 +93,9 @@ func (t *Trial) count(f first, now, then spot) {
 	}
 	if then.dir != f.folder {
 		t.Off++
+	}
+	if then.dir == "" {
+		t.NoPath++
 	}
 	if now.dir != then.dir {
 		t.Moves = append(t.Moves, Move{Folder: f.folder, Now: now.dir, New: then.dir, File: then.file})
