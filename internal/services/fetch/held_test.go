@@ -166,7 +166,7 @@ func TestOrderQuality(t *testing.T) {
 		r := newRig(t, "one")
 		r.write("one", "releases", strings.Replace(fog, `"lossless"`, `"`+c.claimed+`"`, 1))
 		r.start("", fetch.Fetching)
-		check(t, r.s.Queue("Ann", "Fog", c.wished))
+		r.wish(c.wished)
 		r.ended(model.DownloadDone)
 		asked, err := os.ReadFile(filepath.Join(r.plugin("one"), "requests"))
 		check(t, err)

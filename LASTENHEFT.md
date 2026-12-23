@@ -100,7 +100,7 @@
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
 | B-01 | Künstler beobachten; Vorschläge aus Bibliothek und Navidrome-Favoriten (gebaut: Vorschläge der Bibliothek und Suche bei MusicBrainz, #87; Favoriten des Navidrome-Benutzers, dessen Anmeldung Kontor hat, #NR) | M | 5 |
-| B-02 | Profil: Arten, ab Datum, Qualität, melden / nachfragen / sofort holen (gebaut: Arten und ab Datum, #87; Qualität, „melden, du entscheidest“ mit „Holen“ auf der Seite, oder „sofort holen“, #NR) | M | 5 |
+| B-02 | Profil: Arten, ab Datum, Qualität, melden / nachfragen / sofort holen (gebaut: Arten und ab Datum, #87; Qualität, „melden, du entscheidest“ mit „Holen“ auf der Seite, oder „sofort holen“, #90) | M | 5 |
 | B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden (gebaut: je Veröffentlichungsgruppe einmal, „Ausblenden“; bisher ist MusicBrainz die einzige Quelle, #87) | M | 5 |
 | B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #87) | S | 5 |
 | B-05 | Labels und Reihen beobachten, etwa für Spielemusik | S | 5 |

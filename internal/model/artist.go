@@ -59,6 +59,14 @@ const (
 	WatchFetch WatchMode = "fetch" // fetched at once
 )
 
+// Handed is a release given to the downloads.
+type Handed struct {
+	Download int64
+	State    DownloadState // "" once the download was deleted
+	At       time.Time     // first given
+	Ended    time.Time     // the last try
+}
+
 // NewsState says what became of a new release.
 type NewsState string
 
@@ -70,9 +78,10 @@ const (
 // News is a release of watched artists that the library lacks.
 type News struct {
 	Group   ReleaseGroup
-	Artists []string // the watched artists it belongs to
-	By      Watched  // the first of them, or the first that fetches at once
-	Fetched bool     // handed to the downloads
+	Artists []string      // the watched artists it belongs to
+	By      Watched       // the first of them, or the first that fetches at once
+	Out     bool          // surely, and surely since the day of By
+	Got     DownloadState // of its download, "" without one
 }
 
 // Credit is what an album of the library says of its artist and its work.
@@ -88,7 +97,8 @@ type Work struct {
 	Group  ReleaseGroup
 	Folder string // "" when the library lacks it
 
-	Fetched bool // handed to the downloads
+	Got    DownloadState // of its download, "" without one
+	Coming bool          // announced for a later day
 }
 
 // Section is the works of one kind, e.g. "Album · Live".

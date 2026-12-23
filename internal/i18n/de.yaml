@@ -95,10 +95,11 @@ watch.since: Melden ab
 watch.mode: "Neues"
 watch.mode.tell: "melden, du entscheidest"
 watch.mode.fetch: "sofort holen"
-watch.mode.hint: "„Sofort holen“ holt alles, was seit diesem Tag erschienen ist und in der Bibliothek fehlt, über die Plugins unter „Nachschub“."
+watch.mode.hint: "„Sofort holen“ holt alles, was seit diesem Tag erschienen ist und in der Bibliothek fehlt, über die Plugins unter „Nachschub“. Steht der Tag nicht fest, wartet es."
 watch.want: "Qualität beim Holen"
 watch.fetch: "Holen"
 watch.fetched: "im Nachschub"
+watch.got.failed: "Holen fehlgeschlagen"
 watch.save: Profil speichern
 watch.ask: Jetzt fragen
 watch.stop: Nicht mehr beobachten

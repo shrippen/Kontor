@@ -3,6 +3,7 @@ package repos
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"kontor/internal/db"
@@ -85,9 +86,25 @@ func (r *Watched) SetGroups(id string, groups []model.ReleaseGroup, asked time.T
 				return err
 			}
 		}
-		_, err := tx.Exec("INSERT OR REPLACE INTO discography_asked (artist_id, asked) VALUES (?, ?)", id, asked.Unix())
+		_, err := tx.Exec("INSERT INTO discography_asked (artist_id, asked) VALUES (?, ?) ON CONFLICT (artist_id) DO UPDATE SET asked = excluded.asked", id, asked.Unix())
 		return err
 	})
+}
+
+// SetName keeps the name of an artist that was asked for.
+func (r *Watched) SetName(id, name string) error {
+	_, err := r.db.Exec("UPDATE discography_asked SET name = ? WHERE artist_id = ?", name, id)
+	return err
+}
+
+// Name returns what SetName kept, or "".
+func (r *Watched) Name(id string) (string, error) {
+	var name string
+	err := r.db.QueryRow("SELECT name FROM discography_asked WHERE artist_id = ?", id).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
 }
 
 // Asked says when each artist was last asked for.
@@ -182,28 +199,31 @@ func (r *Watched) SetSeen(ids []string, state model.NewsState, at time.Time) err
 	})
 }
 
-// Fetched returns the release groups handed to the downloads.
-func (r *Watched) Fetched() (map[string]bool, error) {
-	rows, err := r.db.Query("SELECT group_id FROM news_fetched")
+// Fetched returns the releases handed to the downloads, by release group.
+func (r *Watched) Fetched() (map[string]model.Handed, error) {
+	rows, err := r.db.Query("SELECT n.group_id, n.download, n.at, ifnull(d.state, ''), ifnull(d.ended, 0) FROM news_fetched n LEFT JOIN downloads d ON d.id = n.download")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	out := map[string]bool{}
+	out := map[string]model.Handed{}
 	for rows.Next() {
 		var id string
-		if err := rows.Scan(&id); err != nil {
+		var h model.Handed
+		var at, ended int64
+		if err := rows.Scan(&id, &h.Download, &at, &h.State, &ended); err != nil {
 			return nil, err
 		}
-		out[id] = true
+		h.At, h.Ended = time.Unix(at, 0), fromNanos(ended)
+		out[id] = h
 	}
 	return out, rows.Err()
 }
 
-// SetFetched keeps that a release was handed to the downloads.
-func (r *Watched) SetFetched(groupID string, at time.Time) error {
-	_, err := r.db.Exec("INSERT OR REPLACE INTO news_fetched (group_id, at) VALUES (?, ?)", groupID, at.Unix())
+// SetFetched keeps which download a release was handed to.
+func (r *Watched) SetFetched(groupID string, download int64, at time.Time) error {
+	_, err := r.db.Exec("INSERT OR REPLACE INTO news_fetched (group_id, download, at) VALUES (?, ?, ?)", groupID, download, at.Unix())
 	return err
 }
 
