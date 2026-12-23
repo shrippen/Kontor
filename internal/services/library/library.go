@@ -170,43 +170,37 @@ func (s *Service) want() error {
 	if err != nil {
 		return err
 	}
-	taken := map[string]bool{} // folders albums are in, read or not
-	for _, folder := range folders {
-		taken[folder] = true
-	}
-
 	firsts, among, err := s.firstTracks()
 	if err != nil {
 		return err
 	}
 	wanted := map[string]model.Wanted{}
-	wishes := map[string]int{} // how many albums want a folder
+	users := usersOf(folders)
 	for _, f := range firsts {
-		track, err := s.rules.TrackAmong(f.tags, path.Ext(f.name), among, f.folder)
-		if errors.Is(err, paths.ErrTags) {
-			wanted[f.folder] = model.Wanted{NoPath: true}
-			continue
-		}
+		to, err := place(s.rules, f, among)
 		if err != nil {
 			return err
 		}
-		dir := path.Dir(track)
-		wishes[dir]++
-		if dir == f.folder {
+		if to.dir == "" {
+			wanted[f.folder] = model.Wanted{NoPath: true}
 			continue
 		}
+		if to.dir == f.folder {
+			continue
+		}
+		users.want(f.folder, to.dir)
 
 		when, err := s.escaped(f, among)
 		if err != nil {
 			return err
 		}
-		wanted[f.folder] = model.Wanted{Path: dir, Rule: when}
+		wanted[f.folder] = model.Wanted{Path: to.dir, Rule: when}
 	}
 
 	// A folder another album is in, or several want, is no proposal: two
 	// albums %aunique cannot tell apart would end up in one.
 	for folder, w := range wanted {
-		if w.Path != "" && (taken[w.Path] || wishes[w.Path] > 1) {
+		if users.clash(folder, w.Path) {
 			delete(wanted, folder)
 		}
 	}

@@ -56,10 +56,7 @@ func (s *Service) Try(text string) (Trial, error) {
 		return Trial{}, err
 	}
 
-	users := map[string]int{} // of a folder: the album in it, and those that want it from elsewhere
-	for _, folder := range folders {
-		users[folder]++
-	}
+	users := usersOf(folders)
 	out := Trial{Albums: len(firsts)}
 	for _, f := range firsts {
 		now, err := place(s.rules, f, among)
@@ -70,14 +67,12 @@ func (s *Service) Try(text string) (Trial, error) {
 		if err != nil {
 			return Trial{}, errors.Join(ErrRules, err)
 		}
-		if then.dir != "" && then.dir != f.folder {
-			users[then.dir]++
-		}
+		users.want(f.folder, then.dir)
 		out.count(f, now, then)
 	}
 
 	for i, m := range out.Moves {
-		if m.New != "" && m.New != m.Folder && users[m.New] > 1 {
+		if users.clash(m.Folder, m.New) {
 			out.Moves[i].Clash = true
 			out.Clashes++
 		}
@@ -109,10 +104,36 @@ func (t *Trial) count(f first, now, then spot) {
 // spot is where rules want a track; empty when its tags give no path.
 type spot struct{ dir, file string }
 
+// place works out where rules want an album, told by its first track.
 func place(rules *paths.Rules, f first, among *paths.Catalogue) (spot, error) {
 	track, err := rules.TrackAmong(f.tags, path.Ext(f.name), among, f.folder)
 	if errors.Is(err, paths.ErrTags) {
 		return spot{}, nil
 	}
 	return spot{dir: path.Dir(track), file: path.Base(track)}, err
+}
+
+// users counts for a folder the album in it, read or not, and those that want
+// it from elsewhere.
+type users map[string]int
+
+func usersOf(folders []string) users {
+	out := users{}
+	for _, folder := range folders {
+		out[folder]++
+	}
+	return out
+}
+
+// want takes in that the album in from is wanted in to; "" is no folder.
+func (u users) want(from, to string) {
+	if to != "" && to != from {
+		u[to]++
+	}
+}
+
+// clash says whether the album in from cannot go to to: another one is there,
+// or wants to go there too.
+func (u users) clash(from, to string) bool {
+	return to != "" && to != from && u[to] > 1
 }
