@@ -216,7 +216,7 @@ func (s *Service) writes(ctx context.Context) (<-chan struct{}, error) {
 // same says whether a folder holds what it held at its last search: no
 // write since, and as many files of the same size (a file deleted).
 func same(last, now model.Found) bool {
-	if last.BeforeM4B && now.HasM4B {
+	if last.BeforeM4B && now.HasM4B && last.Problem != leftProblem {
 		return false
 	}
 	return last.Changed.Equal(now.Changed) && last.Files == now.Files && last.Bytes == now.Bytes

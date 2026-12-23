@@ -39,3 +39,17 @@ func TestSearchBeforeM4B(t *testing.T) {
 		t.Error("searched a third time")
 	}
 }
+
+// What an import left behind waits for the owner until its folder is
+// written to again: it is not searched anew for its m4b.
+func TestLeftBeforeM4B(t *testing.T) {
+	w := newMix(t)
+	w.audio(t, "03.m4b", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Three"}})
+	w.search(t)
+	if _, err := w.db.Exec("UPDATE matches SET problem = ?, before_m4b = 1", leftProblem); err != nil {
+		t.Fatal(err)
+	}
+	if found := w.search(t)[mix]; found.Problem != leftProblem {
+		t.Errorf("problem %q", found.Problem)
+	}
+}
