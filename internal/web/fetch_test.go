@@ -3,6 +3,7 @@ package web_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -100,8 +101,12 @@ func supplied(t *testing.T) *httptest.Server {
 		t.Fatal(err)
 	}
 
-	for folder, codec := range map[string]string{"Ann/Lossy": "mp3", "Ann/Mixed": model.CodecMixed, "Ann/Whole": "flac"} {
-		if err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: folder, Artist: "Ann", Title: "Fog & Sea", Codec: codec}}}); err != nil {
+	for folder, codecs := range map[string][]string{"Ann/Lossy": {"mp3"}, "Ann/Mixed": {"flac", "mp3"}, "Ann/Whole": {"flac"}, "Ann/Two": {"flac", "alac"}} {
+		var tracks []model.TrackRow
+		for i, codec := range codecs {
+			tracks = append(tracks, model.TrackRow{Name: fmt.Sprintf("%d.x", i), Track: model.Track{Audio: model.Audio{Codec: codec}}})
+		}
+		if err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: folder, Artist: "Ann", Title: "Fog & Sea"}, Tracks: tracks}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -203,7 +208,7 @@ func TestBetterCopy(t *testing.T) {
 			t.Fatal("no button for an MP3 album")
 		}
 	}
-	for folder, want := range map[string]bool{"Ann/Mixed": true, "Ann/Whole": false} {
+	for folder, want := range map[string]bool{"Ann/Mixed": true, "Ann/Whole": false, "Ann/Two": false} {
 		if _, body := get(t, server, "/album/"+folder, "de"); strings.Contains(body, button) != want {
 			t.Errorf("%s: button is not %v", folder, want)
 		}
