@@ -64,6 +64,8 @@ tab.dateien: Files
 lyrics.1: Text
 lyrics.2: Synced
 lyrics.3: Instrumental
+watch.waiting: "Kontor is working on it."
+watch.reload: "Reload the page"
 watch.title: Artists
 watch.sum: "Watched: %s"
 watch.new: New

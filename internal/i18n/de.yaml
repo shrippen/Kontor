@@ -64,6 +64,8 @@ tab.dateien: Dateien
 lyrics.1: Text
 lyrics.2: Mitlaufend
 lyrics.3: Instrumental
+watch.waiting: "Kontor arbeitet daran."
+watch.reload: "Seite neu laden"
 watch.title: Künstler
 watch.sum: "Beobachtet: %s"
 watch.new: Neu
