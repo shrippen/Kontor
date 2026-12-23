@@ -9,19 +9,20 @@
 {{if .Announced.Rows}}<section><h2 class="h-label">{{t $l "watch.announced"}}</h2>{{template "news" (list $l .Announced)}}</section>{{end}}
 
 <section><h2 class="h-label">{{t $l "watch.watched"}}</h2>
+  {{/* Up to 500 rows: texts are looked up once, the boxes are "check" written out. */}}{{$discography := t $l "watch.discography"}}{{$releases := t $l "watch.releases"}}{{$since := t $l "watch.since"}}{{$mode := t $l "watch.mode"}}{{$want := t $l "watch.want"}}{{$modeHint := t $l "watch.mode.hint"}}{{$save := t $l "watch.save"}}{{$ask := t $l "watch.ask"}}{{$stop := t $l "watch.stop"}}
   {{range .Watched}}<details class="fold"><summary>{{.Name}}{{if ne .Kind "artist"}} <span class="pill" data-state="off">{{t $l (print "watch.what." .Kind)}}</span>{{end}}{{if .Asking}} <span class="pill" data-state="run">{{t $l "history.waiting"}}</span>{{else if .Failed}} <span class="pill" data-state="failed">{{t $l "watch.failed"}}</span>{{end}}</summary>
     <div class="stack">
-    <p><a href="/kuenstler/{{.ID}}">{{if eq .Kind "artist"}}{{t $l "watch.discography"}}{{else}}{{t $l "watch.releases"}}{{end}}</a></p>
+    <p><a href="/kuenstler/{{.ID}}">{{if eq .Kind "artist"}}{{$discography}}{{else}}{{$releases}}{{end}}</a></p>
     <form class="stack" method="post" action="/kuenstler/{{.ID}}/profil">
-      <div class="btn-row">{{range .Boxes}}{{template "check" (list "art" .Kind .On (kindName $l .Kind))}}{{end}}</div>
-      <label class="field watch-since"><span>{{t $l "watch.since"}}</span><input class="input" type="date" name="ab" value="{{.Since}}" required></label>
-      {{$w := .}}<label class="field watch-since"><span>{{t $l "watch.mode"}}</span><select class="select" name="modus">{{range .Modes}}<option value="{{.}}"{{if eq . $w.Mode}} selected{{end}}>{{t $l (print "watch.mode." .)}}</option>{{end}}</select></label>
-      <label class="field watch-since"><span>{{t $l "watch.want"}}</span><select class="select" name="qualitaet">{{range .Wants}}<option value="{{.}}"{{if eq . $w.Quality}} selected{{end}}>{{t $l (print "value." .)}}</option>{{end}}</select></label>
-      <p class="sub">{{t $l "watch.mode.hint"}}</p>
-      <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "watch.save"}}</button></div>
+      <div class="btn-row">{{range .Boxes}}<label class="check"><input type="checkbox" name="art" value="{{.Value}}"{{if .On}} checked{{end}}><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span>{{.Label}}</label>{{end}}</div>
+      <label class="field watch-since"><span>{{$since}}</span><input class="input" type="date" name="ab" value="{{.Since}}" required></label>
+      <label class="field watch-since"><span>{{$mode}}</span><select class="select" name="modus">{{range .Modes}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+      <label class="field watch-since"><span>{{$want}}</span><select class="select" name="qualitaet">{{range .Wants}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+      <p class="sub">{{$modeHint}}</p>
+      <div class="btn-row"><button class="btn btn-accent btn-sm">{{$save}}</button></div>
     </form>
-    <form class="btn-row" method="post" action="/kuenstler/{{.ID}}/fragen"><button class="btn btn-outline btn-sm">{{t $l "watch.ask"}}</button>
-      <button class="btn btn-quiet btn-sm" formaction="/kuenstler/{{.ID}}/nicht-mehr">{{t $l "watch.stop"}}</button></form>
+    <form class="btn-row" method="post" action="/kuenstler/{{.ID}}/fragen"><button class="btn btn-outline btn-sm">{{$ask}}</button>
+      <button class="btn btn-quiet btn-sm" formaction="/kuenstler/{{.ID}}/nicht-mehr">{{$stop}}</button></form>
     </div></details>
   {{else}}<p class="sub">{{t $l "watch.nobody"}}</p>{{end}}</section>
 
