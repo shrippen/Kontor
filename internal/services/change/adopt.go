@@ -21,7 +21,8 @@ type sight struct {
 	known string // the mark stored for its name
 	mark  string // the mark in its folder
 	same  bool   // its folder is that of the library to adopt
-	err   error  // its folder cannot be read: mark and same are not known
+	empty bool   // its folder may be an empty mount point
+	err   error  // its folder cannot be read: mark, same and empty are not known
 }
 
 // Adopt makes the folder that is there now the known one of a library: once
@@ -36,7 +37,8 @@ type sight struct {
 //
 // A folder two names lead to is refused: two services would work on the same
 // files. So is one with a change that is not over, which only the library it
-// began in can end.
+// began in can end. And while a library is not mounted, nobody gets its mark:
+// a folder that has it may be a copy.
 func (l Libraries) Adopt(name string) error {
 	s := l[name]
 	unlock, err := s.writer.Lock()
@@ -61,7 +63,7 @@ func (l Libraries) Adopt(name string) error {
 	if err != nil {
 		return err
 	}
-	if err := l.ended(name, mark, known); err != nil {
+	if err := l.ended(name, mark, found, known); err != nil {
 		return err
 	}
 	if found == "" {
@@ -90,8 +92,13 @@ func (l Libraries) look(name string) ([]sight, error) {
 				seen <- sight{err: err}
 				return
 			}
+			empty, err := scan.Empty(service.folders, model.RootLibrary)
+			if err != nil {
+				seen <- sight{err: err}
+				return
+			}
 			mark, err := service.writer.Mark()
-			seen <- sight{mark: mark, same: same, err: err}
+			seen <- sight{mark: mark, same: same, empty: empty, err: err}
 		}()
 		var saw sight
 		select {
@@ -120,19 +127,20 @@ func (s *Service) markFor(found, known string, others []sight) (string, error) {
 			return "", err
 		}
 	}
-	if found != "" {
-		return mark, nil
-	}
 
+	// Empty, and its known mark is not there: not mounted. With no other
+	// library, a mark in the folder is trusted.
+	if known != "" && found != known && (found == "" || len(others) > 0) {
+		empty, err := scan.Empty(s.folders, model.RootLibrary)
+		if err != nil {
+			return "", err
+		}
+		if empty {
+			return "", s.named(s.unmounted())
+		}
+	}
 	if mark == "" {
 		return rand.Text(), nil
-	}
-	empty, err := scan.Empty(s.folders, model.RootLibrary)
-	if err != nil {
-		return "", err
-	}
-	if empty {
-		return "", ErrLibrary
 	}
 	return mark, nil
 }
@@ -145,26 +153,40 @@ func (s *Service) apart(other sight, mark, found, known string) error {
 		return fmt.Errorf("this folder is that of %s too: correct kontor.yaml", called(other.name))
 	case mark == "":
 		return nil
-	case other.err != nil && other.known == mark:
-		return fmt.Errorf("this folder may be that of %s, which cannot be read: %w", called(other.name), other.err)
+	case other.known == mark && (other.err != nil || other.empty):
+		return other.away()
 	case other.err != nil && found == "" && other.known == "" && s.changes.Library() != model.MusicLibrary:
-		return fmt.Errorf("the folder known so far may be that of %s now, which cannot be read: %w", called(other.name), other.err)
+		return fmt.Errorf("the folder known so far may be that of %s now, which cannot be read: mount that one, or give this folder a name in kontor.yaml that was not used yet: %w", called(other.name), other.err)
 	case other.mark == mark && found != known:
 		return fmt.Errorf("%s has the same mark: if this folder is a copy, remove its file %s and adopt it again", called(other.name), scan.MarkName)
 	}
 	return nil
 }
 
+// away is why the mark of a library that is not there stays with it.
+func (other sight) away() error {
+	state := "is empty"
+	if other.err != nil {
+		state = fmt.Sprintf("cannot be read (%v)", other.err)
+	}
+	text := fmt.Sprintf("this folder has the mark of %s, whose own folder %s: mount that one; if this folder is a copy, remove its file %s and adopt it again",
+		called(other.name), state, scan.MarkName)
+	if other.name != model.MusicLibrary {
+		text += "; if it is the library itself under a new name, give the other folder another name in kontor.yaml, not used yet"
+	}
+	return errors.New(text)
+}
+
 // ended makes sure no change is left open in the folder a name gets or loses:
 // under the names the mark is known by, and under this one if it had another
-// folder. The music alone has no names to mix up.
-func (l Libraries) ended(name, mark, known string) error {
+// folder, or may have had. The music alone has no names to mix up.
+func (l Libraries) ended(name, mark, found, known string) error {
 	s := l[name]
 	names, err := s.marks.Holders(mark)
 	if err != nil {
 		return err
 	}
-	if len(l) > 1 && known != "" && known != mark {
+	if len(l) > 1 && known != "" && known != found {
 		names = append(names, name)
 	}
 	for _, other := range names {
@@ -172,11 +194,54 @@ func (l Libraries) ended(name, mark, known string) error {
 		if err != nil {
 			return err
 		}
-		if id != 0 {
-			return fmt.Errorf("change %d of %s is not over: give its folder back that name in kontor.yaml, then start Kontor again or, if it is stuck, run \"kontor retry %d\"", id, called(other), id)
+		if id == 0 {
+			continue
 		}
+		if other == name && known == mark {
+			// Only the mark got lost, if this is the folder of the change.
+			began, err := s.beganHere(id)
+			if err != nil {
+				return err
+			}
+			if began {
+				continue
+			}
+		}
+		return stillOpen(id, other, name)
 	}
 	return nil
+}
+
+// beganHere tells whether a file the change made lies in this folder.
+func (s *Service) beganHere(id int64) (bool, error) {
+	change, err := s.changes.Get(id)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(change.Steps, func(step model.Step) bool {
+		if step.ToSum == "" || step.To.Root != model.RootLibrary {
+			return false
+		}
+		// A file that cannot be read proves nothing.
+		sum, err := scan.SumAt(s.folders, step.To)
+		return err == nil && sum == step.ToSum
+	}), nil
+}
+
+// stillOpen says how to end the change of the library owner that keeps name
+// from being adopted, and what is left if its folder is lost.
+func stillOpen(id int64, owner, name string) error {
+	back := "give its folder back that name in kontor.yaml"
+	lost := "give this folder a name that was not used yet"
+	if owner == model.MusicLibrary {
+		back = "name its folder under \"library:\" in kontor.yaml again"
+		lost = "adopt this one without \"libraries:\" in kontor.yaml"
+	}
+	text := fmt.Sprintf("change %d of %s is not over: %s, then start Kontor again or, if it is stuck, run \"kontor retry %d\"", id, called(owner), back, id)
+	if owner == name {
+		text += "; if that folder is lost, " + lost
+	}
+	return errors.New(text)
 }
 
 // called is how a message speaks of a library.

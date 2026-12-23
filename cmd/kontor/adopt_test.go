@@ -36,14 +36,17 @@ func newShelves(t *testing.T) shelves {
 // folder is the path of the folder of this letter.
 func (s shelves) folder(letter string) string { return filepath.Join(s.base, letter) }
 
-// make makes a folder; fill puts a book in it.
+// book is the file of the book in each filled folder.
+const book = "Author/Book/1.m4b"
+
+// make makes a folder; fill puts a book of its own in it.
 func (s shelves) make(letter string, fill bool) {
 	s.t.Helper()
 	if err := os.Mkdir(s.folder(letter), 0o755); err != nil {
 		s.t.Fatal(err)
 	}
 	if fill {
-		testkit.Audio(s.t, filepath.Join(s.folder(letter), "Author/Book/1.m4b"), nil)
+		testkit.Audio(s.t, filepath.Join(s.folder(letter), book), model.Tags{model.TagTitle: {letter}})
 	}
 }
 
@@ -110,14 +113,33 @@ func (s shelves) writes(want bool, libraries ...string) {
 	}
 }
 
-// change stores a change of a library in a state and returns a function that
-// moves it on.
-func (s shelves) change(library string, state model.ChangeState) (move func(model.ChangeState)) {
+// refuses makes sure a library may not write now, for a reason that holds
+// every text of want.
+func (s shelves) refuses(library string, want ...string) {
 	s.t.Helper()
 	a := s.open()
 	defer a.db.Close()
-	id, err := repos.NewChanges(a.db).Of(library).Add(model.Change{Kind: model.ChangeImport, Title: "book", Folder: "Author/Book", State: state, Created: time.Now()})
+	err := a.libraries[library].Writable()
+	for _, text := range want {
+		if err == nil || !strings.Contains(err.Error(), text) {
+			s.t.Errorf("%q writes: %v, want %q", library, err, text)
+		}
+	}
+}
+
+// change stores a change of a library in a state, which has put the book into
+// the folder dir, and returns a function that moves it on.
+func (s shelves) change(library, dir string, state model.ChangeState) (move func(model.ChangeState)) {
+	s.t.Helper()
+	a := s.open()
+	defer a.db.Close()
+	log := repos.NewChanges(a.db).Of(library)
+	id, err := log.Add(model.Change{Kind: model.ChangeImport, Title: "book", Folder: "Author/Book", State: state, Created: time.Now(), Steps: []model.Step{
+		{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: "auto/1.m4b"}, To: model.Place{Root: model.RootLibrary, Rel: book}}}})
 	if err != nil {
+		s.t.Fatal(err)
+	}
+	if err := log.MarkDone(id, 0, model.ContentSum(string(readFile(s.t, filepath.Join(dir, book))))); err != nil {
 		s.t.Fatal(err)
 	}
 	return func(state model.ChangeState) {
@@ -131,7 +153,8 @@ func (s shelves) change(library string, state model.ChangeState) (move func(mode
 }
 
 // The old name of a library is free for another folder, whichever of the two
-// is adopted first.
+// is adopted first. An empty one could be an empty mount point: it gets the
+// name only once the first folder was adopted under its new one.
 func TestAdoptOldNameAgain(t *testing.T) {
 	for _, fill := range []bool{false, true} {
 		for _, c := range []struct {
@@ -155,6 +178,9 @@ func TestAdoptOldNameAgain(t *testing.T) {
 				s.adopt("novels")
 			}},
 		} {
+			if !fill && c.name != "later" {
+				continue // see TestAdoptOldNameEmpty
+			}
 			t.Run(fmt.Sprintf("%s filled %v", c.name, fill), func(t *testing.T) {
 				s := newShelves(t)
 				s.make("a", true)
@@ -171,6 +197,117 @@ func TestAdoptOldNameAgain(t *testing.T) {
 	}
 }
 
+// A name given to an empty folder while the first folder has a new name, all
+// at once, looks like a copy of a library that is not mounted.
+func TestAdoptOldNameEmpty(t *testing.T) {
+	s := newShelves(t)
+	s.make("a", true)
+	s.make("b", false)
+	s.name("books=a")
+	s.adopt("books")
+
+	s.name("novels=a", "books=b")
+	s.adopt("novels", `"books"`, "mount", "another name")
+	s.adopt("books", `"books"`, "mounted", "not used yet")
+	s.writes(false, "novels", "books")
+	s.refuses("books", "mounted", "not used yet")
+
+	s.name("novels=a", "poems=b")
+	s.adopt("novels")
+	s.adopt("poems")
+	s.writes(true, "novels", "poems")
+}
+
+// A library that is not mounted keeps its mark, also when a copy of it is
+// in kontor.yaml: neither its empty folder nor the copy is taken for it.
+func TestAdoptUnmountedWithCopy(t *testing.T) {
+	for _, library := range []string{model.MusicLibrary, "books"} {
+		t.Run("library "+library, func(t *testing.T) {
+			s := newShelves(t)
+			testkit.Audio(t, filepath.Join(s.music, "Ann/Fog/1.flac"), nil)
+			s.make("a", true)
+			s.name("books=a")
+			s.adopt("books")
+			folder := s.folder("a")
+			if library == model.MusicLibrary {
+				folder = s.music
+			}
+			if err := os.CopyFS(s.folder("copy"), os.DirFS(folder)); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(folder, folder+"-away"); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(folder, 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			s.name("books=a", "copy=copy")
+			s.adopt(library, "is it mounted?")
+			s.adopt("copy", "mount", scan.MarkName)
+			s.writes(false, library, "copy")
+			if exists(filepath.Join(folder, scan.MarkName)) {
+				t.Error("a mark was written into the empty mount point")
+			}
+
+			if err := os.Remove(folder); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(folder+"-away", folder); err != nil {
+				t.Fatal(err)
+			}
+			s.writes(true, library)
+			if err := os.Remove(filepath.Join(s.folder("copy"), scan.MarkName)); err != nil {
+				t.Fatal(err)
+			}
+			s.adopt("copy")
+			s.writes(true, library, "copy")
+		})
+	}
+}
+
+// A folder without a mark is not taken for the one an open change began in,
+// unless a file of the change lies there.
+func TestAdoptLostMarkOpenChange(t *testing.T) {
+	s := newShelves(t)
+	s.make("a", true)
+	s.make("b", true)
+	s.name("books=a")
+	s.adopt("books")
+	s.change("books", s.folder("a"), model.StateRunning)
+
+	s.name("books=b")
+	s.adopt("books", "change 1", "not used yet")
+	s.writes(false, "books")
+	if exists(filepath.Join(s.folder("b"), scan.MarkName)) {
+		t.Error("the other folder got a mark")
+	}
+
+	// The way out the message names.
+	s.name("poems=b")
+	s.adopt("poems")
+	s.writes(true, "poems")
+}
+
+// The disk of the music is lost while a change is open: what the message
+// says is possible.
+func TestAdoptMusicOpenChange(t *testing.T) {
+	s := newShelves(t)
+	testkit.Audio(t, filepath.Join(s.music, book), nil)
+	s.make("a", true)
+	s.name("books=a")
+	s.adopt("books")
+	s.change(model.MusicLibrary, s.music, model.StateStuck)
+	if err := os.WriteFile(filepath.Join(s.music, scan.MarkName), []byte("another\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	s.adopt(model.MusicLibrary, "change 1 of the music", `"library:"`, `without "libraries:"`)
+	settingsText(t, func(string) string { return s.yaml })
+	s.adopt(model.MusicLibrary)
+	s.writes(true, model.MusicLibrary)
+}
+
 // Back under its old name a library is adopted again before it writes.
 func TestAdoptBackToOldName(t *testing.T) {
 	s := newShelves(t)
@@ -179,7 +316,7 @@ func TestAdoptBackToOldName(t *testing.T) {
 	s.adopt("books")
 	s.name("novels=a")
 	s.adopt("novels")
-	end := s.change("novels", model.StateRunning)
+	end := s.change("novels", s.folder("a"), model.StateRunning)
 
 	s.name("books=a")
 	s.writes(false, "books")
@@ -200,10 +337,11 @@ func TestAdoptSwappedNames(t *testing.T) {
 	s.adopt("dramas")
 
 	s.name("books=b", "dramas=a")
-	s.writes(false, "books", "dramas")
-	end := s.change("dramas", model.StateStuck) // it is of folder b
+	s.refuses("books", `kontor adopt "books"`)
+	s.refuses("dramas", `kontor adopt "dramas"`)
+	end := s.change("dramas", s.folder("b"), model.StateStuck) // it is of folder b
 	s.adopt("books", `"dramas"`, "kontor retry")
-	s.adopt("dramas", `"dramas"`, "kontor retry")
+	s.adopt("dramas", `"dramas"`, "kontor retry", "not used yet")
 	end(model.StateFailed)
 	s.adopt("books")
 	s.adopt("dramas")
@@ -219,7 +357,7 @@ func TestAdoptWaitsForOpenChange(t *testing.T) {
 			s.make("b", true)
 			s.name("books=a")
 			s.adopt("books")
-			end := s.change("books", state)
+			end := s.change("books", s.folder("a"), state)
 
 			s.name("novels=a", "books=b")
 			s.adopt("novels", "change 1", `"books"`, "kontor.yaml", "kontor retry 1")

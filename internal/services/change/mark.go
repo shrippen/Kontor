@@ -34,7 +34,7 @@ func (s *Service) identify() error {
 	case err != nil:
 		return err
 	case is == repos.LibraryOther:
-		return ErrLibrary
+		return s.other()
 	case is == repos.LibraryKnown:
 		return nil
 	}
@@ -47,6 +47,27 @@ func (s *Service) identify() error {
 		return ErrNewLibrary
 	}
 	return s.mark(rand.Text())
+}
+
+// other is why a folder without the known mark is refused, with the way out.
+func (s *Service) other() error {
+	empty, err := scan.Empty(s.folders, model.RootLibrary)
+	if err != nil {
+		return err
+	}
+	name := s.changes.Library()
+	if empty || name == model.MusicLibrary {
+		return s.unmounted()
+	}
+	return fmt.Errorf("%w If its folder in kontor.yaml is right, run once: kontor adopt %q", ErrLibrary, name)
+}
+
+// unmounted is why an empty folder is not taken for a library that had files.
+func (s *Service) unmounted() error {
+	if s.changes.Library() == model.MusicLibrary {
+		return ErrLibrary
+	}
+	return fmt.Errorf("%w If this empty folder is meant, give it a name in kontor.yaml that was not used yet", ErrLibrary)
 }
 
 // named says which library an error of identify is about, unless it is the
