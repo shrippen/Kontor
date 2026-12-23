@@ -36,7 +36,7 @@ func TestOpenOldCredits(t *testing.T) {
 	const album = `INSERT INTO albums (folder, artist, title, comment, year, original_year, type, label, country, genre,
 		release_id, codec, cover, length_ms, tracks, expected, lyrics, problems) VALUES (?, '', '', '', 0, 0, '', '', '', '', '', '', '', 0, 0, 0, 0, 0)`
 	const track = `INSERT INTO tracks (id, folder, name, disc, track, title, artist, length_ms, codec, bitrate, sample_rate,
-		bit_depth, pictures, lyrics, problem) VALUES (?, ?, ?, 1, ?, '', '', 0, '', 0, 0, 0, 0, 0, '')`
+		bit_depth, pictures, lyrics, problem) VALUES (?, ?, ?, ?, ?, '', '', 0, '', 0, 0, 0, 0, 0, '')`
 	run := func(query string, args ...any) {
 		t.Helper()
 		if _, err := old.Exec(query, args...); err != nil {
@@ -50,9 +50,12 @@ func TestOpenOldCredits(t *testing.T) {
 	} {
 		folder := fmt.Sprint(i)
 		run(album, folder)
-		run(track, 10*i+1, folder, "2.flac", 2) // stored first, but not the first track
-		run(track, 10*i+2, folder, "1.flac", 1)
-		run("INSERT INTO track_tags VALUES (?, ?)", 10*i+1, `{"MUSICBRAINZ_ALBUMARTISTID":["other"]}`)
+		// Stored before the first track, but later on the album.
+		for n, at := range [][2]int{{2, 1}, {1, 2}} {
+			run(track, 10*i+n, folder, fmt.Sprint(at), at[0], at[1])
+			run("INSERT INTO track_tags VALUES (?, ?)", 10*i+n, `{"MUSICBRAINZ_ALBUMARTISTID":["other"]}`)
+		}
+		run(track, 10*i+2, folder, "1.flac", 1, 1)
 		run("INSERT INTO track_tags VALUES (?, ?)", 10*i+2, tags)
 	}
 	run(album, "without tracks")
