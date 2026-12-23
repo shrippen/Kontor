@@ -140,7 +140,12 @@ func tagLabel(lang i18n.Lang, name string) string {
 // editError says what went wrong with an edit in the owner's language, if
 // it is about the edit and not the disk.
 func editError(lang i18n.Lang, err error) string {
+	var unfit *change.UnfitError
 	switch {
+	case errors.As(err, &unfit) && unfit.Tag == "":
+		return i18n.T(lang, "edit.format", unfit.File)
+	case errors.As(err, &unfit):
+		return i18n.T(lang, "edit.odd", unfit.File, unfit.Tag)
 	case errors.Is(err, library.ErrStale), errors.Is(err, change.ErrChanged):
 		return i18n.T(lang, "edit.stale")
 	case errors.Is(err, library.ErrSame):

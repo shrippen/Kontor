@@ -63,6 +63,9 @@ type TakenError struct{ Folder string }
 func (e *TakenError) Error() string        { return ErrTaken.Error() + ": " + e.Folder }
 func (e *TakenError) Is(target error) bool { return target == ErrTaken }
 
+// UnfitError means the tags of a file cannot be written.
+type UnfitError = apply.UnfitError
+
 // Writer is what carries out steps (files/apply); tests let it fail.
 type Writer interface {
 	Lock() (unlock func(), err error)
@@ -71,6 +74,7 @@ type Writer interface {
 	SetMark(mark string) error
 	Status(model.Step) (apply.Status, error)
 	Sum(model.Place) (string, error)
+	Fits(model.Place, model.Tags) error
 	Do(model.Step) error
 	Clean(model.Step) error
 	Receive() (*apply.Incoming, error)
@@ -112,12 +116,32 @@ func (s *Service) Preview(change model.Change, origin model.ChangeOrigin) (model
 	if err := s.check(change); err != nil {
 		return change, err
 	}
+	if err := s.fits(change); err != nil {
+		return change, err
+	}
 	change.Origin = origin
 	change.Created = time.Now()
 
 	id, err := s.changes.Add(change)
 	change.ID = id
 	return change, err
+}
+
+// fits refuses an edit that the writing would refuse. The files still lie
+// where the edit puts its copies.
+func (s *Service) fits(change model.Change) error {
+	if change.Kind != model.ChangeEdit {
+		return nil
+	}
+	for _, step := range change.Steps {
+		if step.Kind != model.StepCopy {
+			continue
+		}
+		if err := s.writer.Fits(step.To, step.After); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Get returns one change with its steps, without their Content.

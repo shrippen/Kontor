@@ -8,6 +8,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
+	"kontor/internal/wrkit"
 )
 
 // The hint that storing adds the album twice belongs to a release found
@@ -94,6 +95,36 @@ func TestThereOtherArtist(t *testing.T) {
 				t.Errorf("%s, %s: %+v %v", title, name, got, err)
 			}
 		}
+	}
+}
+
+// Also when the release credits the English name already, so the tags
+// written no longer say the original one.
+func TestThereCreditedEnglish(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	albums := repos.NewAlbums(d)
+	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "K/Sea", ReleaseID: "old", Artist: "久石譲", Title: "Sea"}}}); err != nil {
+		t.Fatal(err)
+	}
+	s := New(nil, nil, nil, nil, nil, albums, Rules{}, jobs.New())
+
+	release, err := wrkit.ParseRelease([]byte(`{"id":"new","title":"Sea","artist-credit":[{"name":"Joe Hisaishi",
+		"artist":{"id":"joe","name":"久石譲","aliases":[{"locale":"en","primary":true,"name":"Joe Hisaishi"}]}}],
+		"media":[{"tracks":[{"position":1,"title":"One"}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hit := completed(model.Candidate{ReleaseID: "new", Title: "Sea", Artist: "Joe Hisaishi"}, wrkit.EnglishArtists(release))
+	r := Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{hit}}}
+
+	cat, err := s.read([]asked{{r, model.Change{}}})
+	got := thereIn(r, model.Change{}, cat)
+	if err != nil || got == nil || got.Folder != "K/Sea" || got.Kind != ThereNames {
+		t.Errorf("there %+v %v, want K/Sea by its names", got, err)
 	}
 }
 

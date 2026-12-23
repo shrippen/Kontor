@@ -41,7 +41,7 @@ func (s *Service) searchWaiting(ctx context.Context, now time.Time, current map[
 		if !waits(folder) || now.Sub(unit.Changed) < s.rules.Quiet {
 			continue
 		}
-		again := same(f, unit)
+		again := same(f, unit) && f.Tries != unsearched
 		if again {
 			if err := s.complete(ctx, f); err != nil {
 				return err
@@ -60,7 +60,7 @@ func (s *Service) searchWaiting(ctx context.Context, now time.Time, current map[
 		if again {
 			err = s.again(ctx, f, now)
 		} else {
-			err = s.store(ctx, unit, now)
+			err = s.store(ctx, unit, f, now)
 		}
 		if err != nil {
 			return err
@@ -110,6 +110,19 @@ func heardBefore(before model.Found, candidates []model.Candidate) []model.Candi
 	})
 }
 
+// keepHeard adds to the candidates of a folder of so many tracks what an
+// earlier search heard, for one that could not ask about the sound.
+func keepHeard(f *model.Found, before model.Found, candidates []model.Candidate, tracks int) []model.Candidate {
+	kept := heardBefore(before, candidates)
+	if len(kept) == 0 {
+		return candidates
+	}
+	candidates = append(candidates, kept...)
+	rank(candidates, tracks)
+	f.Problem = "" // only the names were missing
+	return candidates
+}
+
 // unheard says whether the sound of a folder is still to be asked about, and
 // can be.
 func (s *Service) unheard(f model.Found) bool {
@@ -142,10 +155,8 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	default:
 		f.Problem, f.Existing = "", ""
 	}
-	if kept := heardBefore(before, candidates); seen.unheard && len(kept) > 0 {
-		candidates = append(candidates, kept...)
-		rank(candidates, seen.sound.Tracks)
-		f.Problem = "" // only the names were missing
+	if seen.unheard {
+		candidates = keepHeard(&f, before, candidates, seen.sound.Tracks)
 	}
 	// Reported first: a sure folder is not searched again, so a crash after
 	// the search is stored would lose the hit.
@@ -202,5 +213,5 @@ func (s *Service) searchLocked(ctx context.Context, f model.Found) error {
 	if err != nil || !askable(state) {
 		return err
 	}
-	return s.searchAgain(ctx, f, time.Now(), f.Tries, askAnew)
+	return s.searchAgain(ctx, f, time.Now(), max(f.Tries, 1), askAnew) // searched now, also after a move
 }

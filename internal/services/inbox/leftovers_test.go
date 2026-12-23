@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 )
@@ -59,5 +60,32 @@ func TestLeftovers(t *testing.T) {
 		} else if f.Damaged != nil {
 			t.Errorf("%s: a file that is gone is named damaged: %v", name, f.Damaged)
 		}
+	}
+}
+
+// The mark stays also for a folder that was moved and not searched since.
+func TestLeftoversMoved(t *testing.T) {
+	w := newMix(t)
+	found, err := w.matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := found[mix]
+	row.Tries = unsearched
+	place := model.Place{Root: model.RootInbox, Rel: mix + "/01.flac"}
+	joined := model.Change{Joins: []string{"01.flac"}, Steps: []model.Step{
+		{Kind: model.StepMove, From: place, To: model.Place{Root: model.RootTrash, Rel: "t/01.flac"}}}}
+	if err := os.Remove(filepath.Join(w.folders[model.RootInbox], place.Rel)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.leftovers(context.Background(), row, joined); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := w.Pass(context.Background(), time.Now().Add(time.Hour), OnlySearch); err != nil {
+		t.Fatal(err)
+	}
+	if found, err = w.matches.All(); err != nil || found[mix].Problem != leftProblem {
+		t.Errorf("problem %q, %v", found[mix].Problem, err)
 	}
 }

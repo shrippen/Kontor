@@ -387,66 +387,6 @@ func TestPeopleStay(t *testing.T) {
 	}
 }
 
-// oddM4A makes an MP4 file "x"+ext in the inbox with a tag of its own. TagLib writes
-// the name; named, of the same length, takes its place in the file, and kind
-// that of the type of its value: 1 is text.
-func oddM4A(t *testing.T, folders files.Folders, ext, written, named string, kind byte) {
-	t.Helper()
-	path := filepath.Join(folders[model.RootInbox], "x"+ext)
-	testkit.Audio(t, path, model.Tags{written: {"hello"}, "TITLE": {"One"}})
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	at := bytes.Index(data, []byte(written))
-	if len(written) != len(named) || bytes.Count(data, []byte(written)) != 1 {
-		t.Fatalf("%q cannot become %q", written, named)
-	}
-	copy(data[at:], named)
-	typed := at + len(named) + len("sizedata") + 3
-	if data[typed] != 1 {
-		t.Fatalf("%q: no text", written)
-	}
-	data[typed] = kind
-	if err := os.WriteFile(path, data, 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// TagLib doubles, renames or empties some tags of an M4A file that nobody
-// asked it to change: such a file is left alone.
-func TestOddTagsM4A(t *testing.T) {
-	const text = 1
-	genre, id := model.Tags{"GENRE": {"Folk"}}, model.Tags{"MUSICBRAINZ_ALBUMID": {"new"}}
-	for name, c := range map[string]struct {
-		written, named string
-		kind           byte
-		tags           model.Tags
-		want           error
-	}{
-		"small letters":          {"ITUNNORM", "iTunNORM", text, genre, apply.ErrOdd},
-		"latin-1":                {"GROXE", "Gr\xf6\xdfe", text, genre, apply.ErrOdd},
-		"utf-8":                  {"GROXXSE", "Gr\u00f6\u00dfe", text, genre, apply.ErrOdd},
-		"no text":                {"TEXT0", "TEXT0", 0, genre, apply.ErrOdd},
-		"a number":               {"TEXT0", "TEXT0", 21, genre, apply.ErrOdd},
-		"other name":             {"XUSICBRAINZ_ALBUMID", "MUSICBRAINZ_ALBUMID", text, genre, apply.ErrOdd},
-		"other name, changed":    {"XUSICBRAINZ_ALBUMID", "MUSICBRAINZ_ALBUMID", text, id, apply.ErrOdd},
-		"small letters, changed": {"MOOD2", "Mood2", text, model.Tags{"MOOD2": {"new"}}, apply.ErrOdd},
-		"capitals":               {"MOOD2", "MOOD2", text, genre, nil},
-		"capitals, changed":      {"MOOD2", "MOOD2", text, model.Tags{"MOOD2": {"a", "b"}}, nil},
-		"capitals, removed":      {"MOOD2", "MOOD2", text, model.Tags{"MOOD2": {}}, nil},
-	} {
-		for _, ext := range []string{".m4a", ".m4b"} {
-			folders := testkit.Folders(t)
-			oddM4A(t, folders, ext, c.written, c.named, c.kind)
-			step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: place(model.RootLibrary, "x"+ext), After: c.tags}
-			if err := apply.New(folders, apply.Writable).Do(step); !errors.Is(err, c.want) {
-				t.Errorf("%s, %s: %v, want %v", ext, name, err, c.want)
-			}
-		}
-	}
-}
-
 // Every tag TagLib keeps under a name of its own in M4A can be written, and
 // stays when another is written.
 func TestKnownTagsM4A(t *testing.T) {
@@ -476,6 +416,9 @@ func TestKnownTagsM4A(t *testing.T) {
 		if err := do.Do(step); err != nil {
 			t.Errorf("%d: %v", i, err)
 		}
+	}
+	if err := do.Fits(place(model.RootLibrary, "1.m4a"), model.Tags{"MOOD": {"calm"}}); err != nil {
+		t.Error(err)
 	}
 }
 

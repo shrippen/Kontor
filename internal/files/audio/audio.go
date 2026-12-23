@@ -39,28 +39,38 @@ func Sum(path string) (string, error) {
 
 	out := sha256.New()
 	src := source{file: file, size: info.Size()}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".flac":
-		err = src.flac(out)
-	case ".mp3", ".aac":
-		err = src.mpeg(out)
-	case ".m4a", ".m4b", ".alac":
-		err = src.mp4(out)
-	case ".ogg", ".opus":
-		err = src.ogg(out)
-	case ".wav":
-		err = src.chunks(out, binary.LittleEndian, "data")
-	case ".aif", ".aiff":
-		err = src.chunks(out, binary.BigEndian, "SSND")
-	case ".wma":
-		err = src.asf(out)
-	default:
-		err = ErrFormat
+	err = ErrFormat
+	if sum := reader(path); sum != nil {
+		err = sum(src, out)
 	}
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 	return hex.EncodeToString(out.Sum(nil)), nil
+}
+
+// Known says whether Sum can read the format of a file, by its extension.
+func Known(path string) bool { return reader(path) != nil }
+
+// reader is what hashes the sound of a format, or nil.
+func reader(path string) func(source, hash.Hash) error {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".flac":
+		return source.flac
+	case ".mp3", ".aac":
+		return source.mpeg
+	case ".m4a", ".m4b", ".alac":
+		return source.mp4
+	case ".ogg", ".opus":
+		return source.ogg
+	case ".wav":
+		return func(s source, out hash.Hash) error { return s.chunks(out, binary.LittleEndian, "data") }
+	case ".aif", ".aiff":
+		return func(s source, out hash.Hash) error { return s.chunks(out, binary.BigEndian, "SSND") }
+	case ".wma":
+		return source.asf
+	}
+	return nil
 }
 
 // source is a file with its size.

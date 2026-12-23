@@ -129,6 +129,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	if err := checkCount(len(found.Tracks), len(release.Tracks), origin); err != nil {
 		return Preview{}, err
 	}
+	release = s.namesAsThere(mode, old, release)
 
 	whole := release.Tracks
 
