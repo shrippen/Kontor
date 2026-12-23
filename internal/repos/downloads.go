@@ -149,6 +149,16 @@ func (r *Downloads) Update(d model.Download) error {
 	return err
 }
 
+// Note stores the note of a download, whatever its state.
+func (r *Downloads) Note(id int64, note model.DownloadNote) error {
+	text, err := yaml.Marshal(note)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec("UPDATE downloads SET note = ? WHERE id = ?", string(text), id)
+	return err
+}
+
 // Delete forgets a download.
 func (r *Downloads) Delete(id int64) error {
 	_, err := r.db.Exec("DELETE FROM downloads WHERE id = ?", id)

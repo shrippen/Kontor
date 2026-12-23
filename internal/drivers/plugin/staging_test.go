@@ -99,3 +99,33 @@ func TestStagingOdd(t *testing.T) {
 		t.Error("a path out was opened")
 	}
 }
+
+// A crash while what is kept is replaced leaves the old or the new.
+func TestMend(t *testing.T) {
+	for state, want := range map[string]string{"before": "old", "after": "new"} {
+		root := t.TempDir()
+		s := NewStaging(root)
+		put := func(folder, text string) {
+			t.Helper()
+			dir := filepath.Join(root, folder)
+			if err := errors.Join(os.Mkdir(dir, 0o700), os.WriteFile(filepath.Join(dir, "1.flac"), []byte(text), 0o600)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		put("7-old", "old")
+		if state == "before" {
+			put("7-new", "new")
+		} else {
+			put("7", "new")
+		}
+		if err := s.Mend(7); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(filepath.Join(root, "7", "1.flac")); err != nil || string(got) != want {
+			t.Errorf("%s: %q %v", state, got, err)
+		}
+		if _, err := os.Stat(filepath.Join(root, "7-old")); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s: the old one stays: %v", state, err)
+		}
+	}
+}
