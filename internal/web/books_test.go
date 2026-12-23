@@ -13,9 +13,11 @@ import (
 
 	"kontor/internal/files"
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
 	"kontor/internal/services/library"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
 
@@ -31,7 +33,7 @@ func shelves(d *sql.DB) *books.Service {
 	}
 	var libraries []books.Library
 	for name, folders := range bookFolders[d] {
-		libraries = append(libraries, books.Library{Name: name, Folders: folders, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name)})
+		libraries = append(libraries, books.Library{Name: name, Folders: folders, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name), Paths: bookRules()})
 	}
 	service := books.New(libraries)
 	service.UseChapters(twoChapters{})
@@ -39,6 +41,14 @@ func shelves(d *sql.DB) *books.Service {
 		service.Scan(context.Background(), name, func(look func() error) error { return look() })
 	}
 	return service
+}
+
+func bookRules() *paths.Rules {
+	out, err := paths.NewBooks(settings.Paths{Rules: []settings.PathRule{{Path: "$author/$title/$title"}}})
+	if err != nil {
+		panic(err)
+	}
+	return out
 }
 
 type twoChapters struct{}
@@ -138,7 +148,7 @@ func TestSpeedBooks(t *testing.T) {
 
 	bookFolders[d] = map[string]files.Folders{"novels": testkit.Folders(t)}
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
-	for _, path := range []string{"/hoerbuecher/novels", "/hoerbuecher/novels?sortierung=series&q=book", "/hoerbuecher/novels/buch/Author%207/Book%207"} {
+	for _, path := range []string{"/hoerbuecher/novels", "/hoerbuecher/novels?sortierung=series&q=book", "/hoerbuecher/novels/wartung", "/hoerbuecher/novels/wartung?art=book.asin", "/hoerbuecher/novels/buch/Author%207/Book%207"} {
 		timed(t, server, path)
 	}
 }

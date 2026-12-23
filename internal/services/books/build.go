@@ -119,7 +119,7 @@ func (b build) target() (string, error) {
 	if err := b.lib.Changes.Writable(); err != nil {
 		return "", err
 	}
-	to, err := b.lib.Paths.Track(plan.BookTags(b.book.Wanted()), m4b)
+	to, err := b.lib.place(b.book.Wanted())
 	if err != nil {
 		return "", err
 	}

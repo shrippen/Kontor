@@ -17,29 +17,39 @@ import (
 // maxText is how much of a text file is read.
 const maxText = 1 << 20
 
+// TextForm says whether a text is as other programs read it.
+type TextForm string
+
+const (
+	TextUTF8  TextForm = "utf-8"
+	TextOther TextForm = "other"
+)
+
 // Text reads a text file, such as the desc.txt of a book: UTF-8, UTF-16 with
 // its mark, or else Windows-1252, which holds ISO-8859-1.
-func Text(folders files.Folders, place model.Place) (string, error) {
+func Text(folders files.Folders, place model.Place) (text string, form TextForm, err error) {
 	abs, err := folders.Abs(place)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	file, err := os.Open(abs)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, maxText))
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
+	form = TextUTF8
 	if !utf8.Valid(data) {
+		form = TextOther
 		decoder := unicode.BOMOverride(charmap.Windows1252.NewDecoder())
 		if data, _, err = transform.Bytes(decoder, data); err != nil {
-			return "", err
+			return "", "", err
 		}
 	}
-	text := strings.TrimPrefix(string(data), "\ufeff")
-	return strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n")), nil
+	text = strings.TrimPrefix(string(data), "\ufeff")
+	return strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n")), form, nil
 }

@@ -22,6 +22,7 @@ const top = "."
 func (s *server) bookRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+booksPath+"/{library}", s.booksPage)
 	mux.HandleFunc("GET "+booksPath+"/{library}/buch/{folder...}", s.bookPage)
+	mux.HandleFunc("GET "+booksPath+"/{library}/wartung", s.carePage)
 	mux.HandleFunc("GET "+booksPath+"/{library}/cover/{folder...}", s.bookCover)
 }
 

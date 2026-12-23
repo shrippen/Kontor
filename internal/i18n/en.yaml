@@ -83,6 +83,26 @@ books.sort.title: Title
 books.none: No book fits this search.
 books.empty: No book read yet.
 books.scan: "Reading the library: %s of %s books"
+care.title: "Maintenance: %s"
+care.sum: "%s findings in %s books."
+care.readonly: "Kontor only shows what stands out and changes nothing."
+care.books: To the books
+care.unread: "Books not read in full yet: %s. Findings may be missing there; the next scan tries again."
+care.book: Book
+care.audio: Audio files
+care.taken: also for another book
+hint.book.files: Not one single m4b
+hint.book.files.text: "The book has several audio files or is no m4b. You can put its folder into the inbox of the library: there Kontor joins the files into one m4b after a preview."
+hint.book.folder: Folder does not fit the rules
+hint.book.folder.text: "The tags and the path rules of the library in kontor.yaml give another folder. You can rename it or change the rule; if the tags lack something, the wanted folder is wrong too: complete them first."
+hint.book.nopath: Tags not enough for the folder
+hint.book.nopath.text: "The path rules lack a tag, such as the author. You can add it to the files."
+hint.book.asin: Without an ASIN
+hint.book.asin.text: "Without an ASIN the book cannot be told for sure at Audible. You can write it into the audio file as the tag ASIN."
+hint.book.cover: No cover
+hint.book.cover.text: "There is no picture in the folder or in the audio files. You can put one into the folder as cover.jpg."
+hint.book.desc: desc.txt not in UTF-8
+hint.book.desc.text: "The description is in an old encoding; other programs show its special letters wrong. You can save the file as UTF-8 in a text editor."
 book.part: "%s, part %s"
 book.readby: "Read by %s"
 book.audio: "Audio files: %s"

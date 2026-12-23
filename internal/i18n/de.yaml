@@ -83,6 +83,26 @@ books.sort.title: Titel
 books.none: Kein Buch passt zu dieser Suche.
 books.empty: Noch kein Buch eingelesen.
 books.scan: "Liest die Bibliothek ein: %s von %s Büchern"
+care.title: "Wartung: %s"
+care.sum: "%s Befunde bei %s Büchern."
+care.readonly: "Kontor zeigt nur, was auffällt, und ändert nichts."
+care.books: Zu den Büchern
+care.unread: "Noch nicht ganz gelesene Bücher: %s. Dort können Befunde fehlen; das nächste Einlesen versucht es wieder."
+care.book: Buch
+care.audio: Audiodateien
+care.taken: auch für ein anderes Buch
+hint.book.files: Nicht eine einzige m4b
+hint.book.files.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b. Du kannst seinen Ordner in den Eingang der Bibliothek legen: Dort fügt Kontor die Dateien nach einer Vorschau zu einer m4b zusammen."
+hint.book.folder: Ordner passt nicht zu den Regeln
+hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Du kannst ihn umbenennen oder die Regel ändern; fehlt den Tags etwas, stimmt auch der Soll-Ordner nicht, dann ergänze zuerst sie."
+hint.book.nopath: Tags reichen nicht für den Ordner
+hint.book.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Autor. Du kannst ihn in den Dateien ergänzen."
+hint.book.asin: Ohne ASIN
+hint.book.asin.text: "Ohne ASIN lässt sich das Buch bei Audible nicht eindeutig zuordnen. Du kannst sie als Tag ASIN in die Audiodatei schreiben."
+hint.book.cover: Kein Cover
+hint.book.cover.text: "Weder im Ordner noch in den Audiodateien liegt ein Bild. Du kannst eines als cover.jpg in den Ordner legen."
+hint.book.desc: desc.txt nicht in UTF-8
+hint.book.desc.text: "Die Beschreibung liegt in einer alten Kodierung vor; andere Programme zeigen Umlaute darin falsch. Du kannst die Datei in einem Texteditor als UTF-8 speichern."
 book.part: "%s, Teil %s"
 book.readby: "Gelesen von %s"
 book.audio: "Audiodateien: %s"

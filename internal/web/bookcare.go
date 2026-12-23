@@ -1,0 +1,48 @@
+package web
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+
+	"kontor/internal/model"
+)
+
+func carePath(library string) string { return shelfPath(library) + "/wartung" }
+
+type careData struct {
+	Library  string
+	Books    int // with at least one hint
+	Hints    int
+	Unread   int // books the last scan could not read in full
+	Findings []finding
+	Kind     model.HintKind // the kind listed below, or ""
+	Rows     []model.BookHint
+	More     string // link to the next rows, or ""
+}
+
+// carePage is the maintenance page of a library of audiobooks (G-07).
+func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("library")
+	hints, unread, err := s.books.Hints(name)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
+	byKind := map[model.HintKind][]model.BookHint{}
+	folders := map[string]bool{}
+	for _, h := range hints {
+		byKind[h.Kind] = append(byKind[h.Kind], h)
+		folders[h.Book.Folder] = true
+	}
+	data := careData{Library: name, Books: len(folders), Hints: len(hints), Unread: unread, Findings: findings(model.BookHintKinds, byKind)}
+
+	kind := model.HintKind(r.URL.Query().Get("art"))
+	if rows := byKind[kind]; len(rows) > 0 {
+		slices.SortFunc(rows, func(a, b model.BookHint) int { return strings.Compare(a.Book.Folder, b.Book.Folder) })
+		data.Kind = kind
+		data.Rows, data.More = upkeepPage(r, carePath(name), kind, rows)
+	}
+	s.showBooks(w, r, "buchwartung", "nav.upkeep", data)
+}
