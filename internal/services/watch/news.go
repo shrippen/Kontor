@@ -49,7 +49,7 @@ func (s *Service) Overview() (Overview, error) {
 
 	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched)}
 	for _, w := range watched {
-		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.queue.Err(runReleases, w.ID)})
+		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.failure(w.ID).err})
 	}
 	return out, nil
 }
@@ -95,7 +95,8 @@ func suggest(credits []model.Credit, watched []model.Watched) []Suggestion {
 	}
 	found := map[string]*Suggestion{}
 	for _, c := range credits {
-		if skip[c.ArtistID] {
+		// A tag may hold two IDs in one value.
+		if skip[c.ArtistID] || !musicbrainz.ValidID(c.ArtistID) {
 			continue
 		}
 		if found[c.ArtistID] == nil {
@@ -134,7 +135,7 @@ func (s *Service) Discography(id string) (Discography, error) {
 	if !musicbrainz.ValidID(id) {
 		return Discography{}, ErrID
 	}
-	out := Discography{ID: id, Name: id, Asking: s.queue.Busy(runReleases, id), Failed: s.queue.Err(runReleases, id)}
+	out := Discography{ID: id, Name: id, Asking: s.queue.Busy(runReleases, id), Failed: s.failure(id).err}
 	groups, err := s.store.GroupsOf(id)
 	if err != nil {
 		return out, err

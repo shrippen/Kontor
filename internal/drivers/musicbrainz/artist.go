@@ -61,7 +61,8 @@ func artists(data []byte) ([]model.Artist, error) {
 	return out, nil
 }
 
-// Discography lists all release groups of an artist, page by page.
+// Discography lists all release groups of an artist, page by page. Of more
+// than maxPages the first come with ErrCut.
 func (c *Client) Discography(ctx context.Context, artistID string) ([]model.ReleaseGroup, error) {
 	if !idFormat.MatchString(artistID) {
 		return nil, fmt.Errorf("%w: %q", ErrID, artistID)
@@ -75,10 +76,10 @@ func (c *Client) Discography(ctx context.Context, artistID string) ([]model.Rele
 		}
 		out = append(out, page...)
 		if len(page) == 0 || len(out) >= total {
-			break
+			return out, nil
 		}
 	}
-	return out, nil
+	return out, ErrCut
 }
 
 // releaseGroups reads one page from offset on; total counts all pages.

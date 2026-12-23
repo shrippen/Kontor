@@ -5,13 +5,17 @@ package notify
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"golang.org/x/time/rate"
@@ -22,16 +26,15 @@ const (
 	// perSecond is what a target gets at most.
 	perSecond = 1
 
-	// Of a refusal's answer, maxRead bytes are read and quoteLength
-	// characters repeated.
-	maxRead     = 4 << 10
-	quoteLength = 200
-
 	// apprisePath precedes the key in an Apprise address: …/notify/<key>.
 	apprisePath = "notify"
 	appriseType = "info"
-	hidden      = "***"
 )
+
+// ErrUnsure means a message failed that may still have come.
+var ErrUnsure = errors.New("it may have come all the same")
+
+var errNoTarget = errors.New("answered 204: Apprise has no targets under this key")
 
 var errAddress = errors.New("the address of the notifications is no http or https address")
 
@@ -39,7 +42,6 @@ var errAddress = errors.New("the address of the notifications is no http or http
 type Client struct {
 	address string
 	apprise bool
-	secrets *strings.Replacer
 	http    *http.Client
 	limiter *rate.Limiter
 }
@@ -63,37 +65,12 @@ func New(address string, client *http.Client) (*Client, error) {
 	return &Client{
 		address: address,
 		apprise: len(parts) > 1 && parts[len(parts)-2] == apprisePath,
-		secrets: secrets(address, link),
 		http:    &own,
 		limiter: rate.NewLimiter(rate.Limit(perSecond), 1),
 	}, nil
 }
 
-// secrets hides what a server may repeat of the address: all of it, the
-// last part of the path, the values of the query and a password.
-func secrets(address string, link *url.URL) *strings.Replacer {
-	found := []string{address}
-	for _, path := range []string{link.Path, link.EscapedPath()} {
-		path = strings.TrimRight(path, "/")
-		found = append(found, path[strings.LastIndex(path, "/")+1:])
-	}
-	for _, values := range link.Query() {
-		found = append(found, values...)
-	}
-	if password, ok := link.User.Password(); ok {
-		found = append(found, password)
-	}
-
-	var pairs []string
-	for _, secret := range found {
-		if secret != "" {
-			pairs = append(pairs, secret, hidden)
-		}
-	}
-	return strings.NewReplacer(pairs...)
-}
-
-// Send delivers one message; any 2xx answer is success.
+// Send delivers one message. A failure is ErrUnsure if it may have come.
 func (c *Client) Send(ctx context.Context, title, text string) error {
 	if err := c.post(ctx, c.message(title, text)); err != nil {
 		return fmt.Errorf("send notification: %w", err)
@@ -123,37 +100,56 @@ func (c *Client) post(ctx context.Context, message map[string]string) error {
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := c.http.Do(req)
+	// A connection is used once: on a kept one that broke, nobody could tell
+	// whether the message went out.
+	req.Close = true
+	var written atomic.Bool
+	trace := httptrace.ClientTrace{WroteRequest: func(info httptrace.WroteRequestInfo) { written.Store(info.Err == nil) }}
+
+	resp, err := c.http.Do(req.WithContext(httptrace.WithClientTrace(ctx, &trace)))
+	if err != nil && written.Load() {
+		return fmt.Errorf("%w: %w", ErrUnsure, cause(err))
+	}
 	if err != nil {
-		return c.cause(err)
+		return cause(err)
 	}
 	defer resp.Body.Close()
-
-	if resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
-		return nil
-	}
-	// A body that breaks off still says something: the status counts.
-	answer, _ := io.ReadAll(io.LimitReader(resp.Body, maxRead))
-	return fmt.Errorf("answered %d: %s", resp.StatusCode, c.quote(string(answer)))
+	return c.verdict(resp.StatusCode)
 }
 
-// cause keeps of a failed request what does not name the address: *url.Error
-// does, and net/http may quote a header of the answer.
-func (c *Client) cause(err error) error {
-	var urlErr *url.Error
-	if errors.As(err, &urlErr) {
-		err = urlErr.Err
+// verdict reads the status of an answer. Its text stays out: it may repeat
+// the address, in any encoding.
+func (c *Client) verdict(status int) error {
+	switch {
+	case c.apprise && status == http.StatusNoContent:
+		return errNoTarget
+	case status >= http.StatusOK && status < http.StatusMultipleChoices:
+		return nil
+	// Apprise: at least one of several targets failed.
+	case status == http.StatusFailedDependency, status == http.StatusGatewayTimeout:
+		return fmt.Errorf("answered %d: %w", status, ErrUnsure)
 	}
+	return fmt.Errorf("answered %d", status)
+}
+
+// cause says why a request failed, in words of its own: those of net/http
+// name the address or repeat a header of the answer.
+func cause(err error) error {
 	for _, known := range []error{context.Canceled, context.DeadlineExceeded} {
 		if errors.Is(err, known) {
 			return known
 		}
 	}
-	return errors.New(c.quote(err.Error()))
-}
-
-// quote hides the secrets before it cuts, so no half of one is left over.
-func (c *Client) quote(text string) string {
-	runes := []rune(c.secrets.Replace(text))
-	return string(runes[:min(len(runes), quoteLength)])
+	var refused syscall.Errno
+	var unknown *net.DNSError
+	var certificate *tls.CertificateVerificationError
+	switch {
+	case errors.As(err, &refused):
+		return refused // e.g. connection refused
+	case errors.As(err, &unknown):
+		return errors.New("the host is not found")
+	case errors.As(err, &certificate):
+		return errors.New("the certificate is not trusted")
+	}
+	return errors.New("no valid answer")
 }

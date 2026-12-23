@@ -86,7 +86,7 @@ func TestDiscography(t *testing.T) {
 	}
 }
 
-// A count that is never reached must not ask forever.
+// A count that is never reached must not ask forever; what is missing is said.
 func TestDiscographyEnds(t *testing.T) {
 	asked := 0
 	c := client(t, func(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +95,7 @@ func TestDiscographyEnds(t *testing.T) {
 	})
 
 	got, err := c.Discography(context.Background(), id)
-	if err != nil || len(got) != maxPages || asked != maxPages {
+	if !errors.Is(err, ErrCut) || len(got) != maxPages || asked != maxPages {
 		t.Errorf("%d groups after %d requests: %v", len(got), asked, err)
 	}
 }

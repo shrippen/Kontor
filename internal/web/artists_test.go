@@ -41,7 +41,8 @@ func TestArtistPages(t *testing.T) {
 	defer d.Close()
 	albums, watched := repos.NewAlbums(d), repos.NewWatched(d)
 	entries := []model.Entry{credit("Ann/One", "Ann", annID, groupID(1)), credit("Ann/Two", "Ann", annID, groupID(2)),
-		credit("Ann/Three", "Ann", annID, groupID(3)), credit("V/A", "Various Artists", model.VariousArtistsID, groupID(9))}
+		credit("Ann/Three", "Ann", annID, groupID(3)), credit("V/A", "Various Artists", model.VariousArtistsID, groupID(9)),
+		credit("Both/One", "Both", annID+"/"+boID, groupID(8))}
 	if err := albums.Put(entries); err != nil {
 		t.Fatal(err)
 	}
@@ -67,6 +68,9 @@ func TestArtistPages(t *testing.T) {
 		t.Error("Various Artists is suggested")
 	}
 	shows("/album/Ann/One", `href="/kuenstler/`+annID+`"`)
+	if body := shows("/album/Both/One"); strings.Contains(body, `href="/kuenstler/`+annID) {
+		t.Error("two IDs in one value make a link that leads nowhere")
+	}
 
 	form("/kuenstler/beobachten", url.Values{"id": {annID}, "name." + annID: {"Ann"}}, http.StatusSeeOther)
 	today := time.Now().Format(model.DateFormat)

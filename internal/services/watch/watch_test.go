@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"kontor/internal/db"
+	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/drivers/notify"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -27,6 +28,7 @@ const (
 // source answers with these releases by artist; a missing artist fails.
 type source struct {
 	groups map[string][]model.ReleaseGroup
+	err    error // beside the groups
 	asked  []string
 }
 
@@ -40,13 +42,15 @@ func (s *source) Discography(_ context.Context, id string) ([]model.ReleaseGroup
 	if !ok {
 		return nil, errors.New("gone")
 	}
-	return groups, nil
+	return groups, s.err
 }
 
-// outbox keeps the messages; with down it refuses them.
+// outbox keeps the messages; with down it refuses them, with unsure it
+// keeps them and fails.
 type outbox struct {
-	sent []string
-	down bool
+	sent   []string
+	down   bool
+	unsure bool
 }
 
 func (o *outbox) Send(_ context.Context, title, text string) error {
@@ -54,6 +58,9 @@ func (o *outbox) Send(_ context.Context, title, text string) error {
 		return errors.New("down")
 	}
 	o.sent = append(o.sent, title+"\n"+text)
+	if o.unsure {
+		return fmt.Errorf("slow: %w", notify.ErrUnsure)
+	}
 	return nil
 }
 
@@ -111,9 +118,19 @@ func TestPass(t *testing.T) {
 		t.Fatalf("asked %v, sent %q", w.source.asked, w.outbox.sent)
 	}
 
-	// Sent on the next pass; Bo failed, so he is asked again, Ann is not.
+	// The page says who failed.
+	got, err := w.Overview()
+	if err != nil || len(got.Watched) != 2 || got.Watched[0].Failed != nil || got.Watched[1].Failed == nil {
+		t.Errorf("%+v, %v", got.Watched, err)
+	}
+
+	// Sent on the next pass; Bo failed, so he is asked again, but not yet.
 	w.outbox.down = false
 	w.pass(t, now.Add(time.Hour))
+	if len(w.source.asked) != 2 {
+		t.Errorf("asked %v", w.source.asked)
+	}
+	w.pass(t, now.Add(retryAfter))
 	want := "Neue Veröffentlichungen\nAnn – Title 1 (Album, " + today() + ")"
 	if len(w.outbox.sent) != 1 || w.outbox.sent[0] != want || len(w.source.asked) != 3 || w.source.asked[2] != bo {
 		t.Fatalf("asked %v, sent %q", w.source.asked, w.outbox.sent)
@@ -123,6 +140,69 @@ func TestPass(t *testing.T) {
 	w.pass(t, now.Add(25*time.Hour))
 	if len(w.outbox.sent) != 1 || len(w.source.asked) != 5 {
 		t.Errorf("asked %d times, sent %q", len(w.source.asked), w.outbox.sent)
+	}
+}
+
+// While nothing answers, a pass gives up early: the messages wait for it.
+func TestPassOutage(t *testing.T) {
+	w := newWorld(t)
+	for i := range giveUp + 3 {
+		if err := w.Watch([]model.Artist{{ID: fmt.Sprintf("aaaaaaaa-0000-0000-0000-%012d", i)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Report(model.Hit{Folder: "prepare/Fog", ReleaseID: "one"})
+	now := time.Now()
+	w.pass(t, now)
+	if len(w.source.asked) != giveUp || len(w.outbox.sent) != 1 {
+		t.Errorf("asked %d, sent %q", len(w.source.asked), w.outbox.sent)
+	}
+	w.pass(t, now.Add(time.Hour)) // the others have their turn
+	if len(w.source.asked) != giveUp+3 {
+		t.Errorf("asked %d", len(w.source.asked))
+	}
+}
+
+// A message that may have come is not sent again.
+func TestUnsureOnce(t *testing.T) {
+	w := newWorld(t)
+	w.outbox.unsure = true
+	w.source.groups[ann] = []model.ReleaseGroup{album("1", today())}
+	if err := w.Watch([]model.Artist{{ID: ann, Name: "Ann"}}); err != nil {
+		t.Fatal(err)
+	}
+	w.Report(model.Hit{Folder: "prepare/Fog", ReleaseID: "one"})
+	for range 3 {
+		w.pass(t, time.Now())
+	}
+	if len(w.outbox.sent) != 2 {
+		t.Errorf("sent %q", w.outbox.sent)
+	}
+}
+
+// Of a discography cut short the start is kept, and the page says so.
+func TestCutDiscography(t *testing.T) {
+	w := newWorld(t)
+	w.source.groups[ann] = []model.ReleaseGroup{album("1", "1990")}
+	w.source.err = musicbrainz.ErrCut
+	if err := w.Watch([]model.Artist{{ID: ann, Name: "Ann"}}); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t, time.Now())
+	page, err := w.Discography(ann)
+	if err != nil || page.All != 1 || !errors.Is(page.Failed, musicbrainz.ErrCut) {
+		t.Errorf("%+v, %v", page, err)
+	}
+}
+
+// A tag with two IDs in one value names no artist to suggest.
+func TestSuggestValid(t *testing.T) {
+	credits := make([]model.Credit, suggestFrom)
+	for i := range credits {
+		credits[i] = model.Credit{ArtistID: ann + "/" + bo, Artist: "Ann & Bo"}
+	}
+	if got := suggest(credits, nil); len(got) != 0 {
+		t.Errorf("%+v", got)
 	}
 }
 

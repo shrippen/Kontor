@@ -29,6 +29,10 @@ const (
 	firstRun = time.Minute
 	beat     = time.Hour
 	maxAge   = 24 * time.Hour
+	// retryAfter is when an artist that failed is asked again; after giveUp
+	// failures in a row a pass takes the service for gone.
+	retryAfter = 6 * time.Hour
+	giveUp     = 3
 )
 
 var (
@@ -64,14 +68,21 @@ type Service struct {
 	queue *jobs.Queue   // the owner's requests, apart from those that change music
 	wake  chan struct{} // runs a pass before its beat
 
-	mu    sync.Mutex     // guards query and found
-	query string         // of the last search that was answered
-	found []model.Artist // its answer
+	mu     sync.Mutex         // guards all below
+	failed map[string]failure // by artist, until asking works
+	query  string             // of the last search that was answered
+	found  []model.Artist     // its answer
+}
+
+// failure is why and when asking for an artist failed last.
+type failure struct {
+	err error
+	at  time.Time
 }
 
 // New returns the service. A nil sender sends nothing.
 func New(store *repos.Watched, albums *repos.Albums, source Catalogue, sender Sender) *Service {
-	return &Service{store: store, albums: albums, source: source, sender: sender, queue: jobs.New(), wake: make(chan struct{}, 1)}
+	return &Service{store: store, albums: albums, source: source, sender: sender, failed: map[string]failure{}, queue: jobs.New(), wake: make(chan struct{}, 1)}
 }
 
 // Run serves the owner's requests and makes the passes until ctx ends.
@@ -105,7 +116,8 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 // Pass asks for the releases of the artists that are due, then sends what no
-// message named yet. An artist that fails holds up no other.
+// message named yet. An artist that fails holds up no other, but once giveUp
+// failed in a row the rest waits for the next pass, not the messages.
 func (s *Service) Pass(ctx context.Context, now time.Time) error {
 	watched, err := s.store.All()
 	if err != nil {
@@ -115,8 +127,9 @@ func (s *Service) Pass(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	inRow := 0
 	for _, artist := range watched {
-		if now.Sub(asked[artist.ID]) < maxAge {
+		if now.Sub(asked[artist.ID]) < maxAge || now.Sub(s.failure(artist.ID).at) < retryAfter {
 			continue
 		}
 		err := s.releases(ctx, artist.ID, now)
@@ -126,17 +139,42 @@ func (s *Service) Pass(ctx context.Context, now time.Time) error {
 		if err != nil {
 			slog.Warn("ask for the releases of an artist", "artist", artist.Name, "id", artist.ID, "err", err)
 		}
+		if err == nil || errors.Is(err, musicbrainz.ErrCut) {
+			inRow = 0
+			continue
+		}
+		if inRow++; inRow == giveUp {
+			break
+		}
 	}
 	return s.tell(ctx, now)
 }
 
-// releases asks for the release groups of an artist and keeps them.
+// releases asks for the release groups of an artist and keeps them, or why
+// that failed. Of a list cut short it keeps both.
 func (s *Service) releases(ctx context.Context, id string, now time.Time) error {
 	groups, err := s.source.Discography(ctx, id)
-	if err != nil {
-		return err
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
-	return s.store.SetGroups(id, groups, now)
+	if err == nil || errors.Is(err, musicbrainz.ErrCut) {
+		err = errors.Join(err, s.store.SetGroups(id, groups, now))
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.failed, id)
+	if err != nil {
+		s.failed[id] = failure{err: err, at: now}
+	}
+	return err
+}
+
+// failure is the last one of an artist; none is empty.
+func (s *Service) failure(id string) failure {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.failed[id]
 }
 
 func (s *Service) poke() {
@@ -202,6 +240,9 @@ func (s *Service) Searched(query string) Search {
 	}
 	return out
 }
+
+// ValidID says whether an artist or a release group can have this ID.
+func ValidID(id string) bool { return musicbrainz.ValidID(id) }
 
 // Watch starts to watch artists, from today on, and asks for their releases
 // soon. Of an artist only ID and name count.

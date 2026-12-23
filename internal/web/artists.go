@@ -177,7 +177,7 @@ func albumArtist(entry model.Entry) string {
 		return ""
 	}
 	ids := entry.Tracks[0].Tags[model.TagAlbumArtistID]
-	if len(ids) != 1 || ids[0] == model.VariousArtistsID {
+	if len(ids) != 1 || ids[0] == model.VariousArtistsID || !watch.ValidID(ids[0]) {
 		return ""
 	}
 	return ids[0]
