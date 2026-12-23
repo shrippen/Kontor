@@ -203,8 +203,6 @@ func TestSpeedArtists(t *testing.T) {
 
 	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
 	for _, path := range []string{"/kuenstler", "/kuenstler?seite=3", "/kuenstler/" + id(7)} {
-		start := time.Now()
 		timed(t, server, path)
-		t.Logf("%s: %v for two requests", path, time.Since(start))
 	}
 }
