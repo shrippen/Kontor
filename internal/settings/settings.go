@@ -116,13 +116,44 @@ type Settings struct {
 // Paths are the rules for folder and file names (package paths).
 type Paths struct {
 	Rules   []PathRule    `yaml:"rules"`
-	Replace []Replacement `yaml:"replace"`
-	MaxName int           `yaml:"max_name"`
+	Replace []Replacement `yaml:"replace,omitempty"`
+	MaxName int           `yaml:"max_name,omitempty"`
+}
+
+// ReadPaths reads rules as they stand below "paths:" in kontor.yaml, with
+// that line or without it.
+func ReadPaths(text string) (Paths, error) {
+	var file struct {
+		Paths *Paths `yaml:"paths"`
+	}
+	if err := strict(text, &file); err == nil && file.Paths != nil {
+		return *file.Paths, nil
+	}
+	var set Paths
+	if err := strict(text, &set); err != nil && !errors.Is(err, io.EOF) {
+		return Paths{}, err
+	}
+	return set, nil
+}
+
+func strict(text string, into any) error {
+	dec := yaml.NewDecoder(strings.NewReader(text))
+	dec.KnownFields(true)
+	return dec.Decode(into)
+}
+
+// Text writes the rules as they stand in kontor.yaml.
+func (p Paths) Text() (string, error) {
+	var out strings.Builder
+	enc := yaml.NewEncoder(&out)
+	enc.SetIndent(2)
+	err := enc.Encode(map[string]Paths{"paths": p})
+	return out.String(), err
 }
 
 // PathRule is a path format for the albums that fit When.
 type PathRule struct {
-	When map[string]string `yaml:"when"`
+	When map[string]string `yaml:"when,omitempty"`
 	Path string            `yaml:"path"`
 }
 

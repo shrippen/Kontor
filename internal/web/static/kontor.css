@@ -39,3 +39,5 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .stats-bars td:first-child{width:45%;overflow-wrap:anywhere}
 .stats-bars td:last-child{width:30%;vertical-align:middle}
 .stats-growth{height:13rem;grid-template-rows:minmax(0,1fr) auto}
+.rules-text{height:auto;font-family:var(--font-mono);font-size:.85rem;line-height:1.5;white-space:pre;overflow-x:auto}
+#ergebnis{scroll-margin-top:5rem}
