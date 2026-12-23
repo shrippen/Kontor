@@ -70,7 +70,7 @@ func Seed(d model.Draft, page, back string) []model.SeedField {
 
 // note tells other editors where the entry comes from (H-07).
 func note(page string) string {
-	files := "Track lengths and titles from the audio files, checked by hand. Filled in with Kontor."
+	files := "Track lengths and titles from the audio files. Filled in with Kontor."
 	if page == "" {
 		return files
 	}

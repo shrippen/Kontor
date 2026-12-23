@@ -451,6 +451,7 @@ entry.take: Preview
 entry.year: Year
 entry.send: Enter
 entry.send.hint: Kontor fills in the form at MusicBrainz with the saved details. Only you can submit it, there and with your account. MusicBrainz then leads back here.
+entry.lacks: "The form still needs a title and an artist: add them below and save."
 entry.open: Open the form at MusicBrainz
 entry.harmony: Look up with Harmony
 entry.harmony.hint: Harmony gets the details from Tidal, Deezer, Bandcamp and others and fills in the form itself. It does not lead back here; put the new ID into the inbox.

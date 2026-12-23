@@ -28,15 +28,15 @@ func track(rel string, length time.Duration, tags ...string) model.Track {
 // Without tags the folders are the discs, and the names give number and
 // title.
 func TestFromNames(t *testing.T) {
-	bare := fromFiles(model.Folder{Tracks: []model.Track{
+	bare := fromFiles(model.Folder{Place: model.Place{Rel: "prepare/Ann & Bo - Fog - Live"}, Tracks: []model.Track{
 		track("prepare/Fog/CD2/01 - Sea.flac", time.Second), track("prepare/Fog/CD1/02. Two.flac", 2*time.Second), track("prepare/Fog/CD1/01 One.flac", 0),
 		track("prepare/Fog/CD1/1999.flac", 0),
 	}, Others: []model.File{{Name: "Cover.JPG"}, {Name: "log.txt"}}})
 	want := []model.DraftDisc{
-		{Tracks: []model.DraftTrack{{Number: "1", Title: "One"}, {Number: "2", Title: "Two", Length: 2 * time.Second}, {Number: "3", Title: "1999"}}},
-		{Tracks: []model.DraftTrack{{Number: "1", Title: "Sea", Length: time.Second}}},
+		{Tracks: []model.DraftTrack{{Number: "1", Title: "One", Artist: "Ann & Bo"}, {Number: "2", Title: "Two", Artist: "Ann & Bo", Length: 2 * time.Second}, {Number: "3", Title: "1999", Artist: "Ann & Bo"}}},
+		{Tracks: []model.DraftTrack{{Number: "1", Title: "Sea", Artist: "Ann & Bo", Length: time.Second}}},
 	}
-	if !reflect.DeepEqual(bare.Discs, want) || !reflect.DeepEqual(bare.Pictures, []string{"Cover.JPG"}) || bare.Artist != "" {
+	if !reflect.DeepEqual(bare.Discs, want) || !reflect.DeepEqual(bare.Pictures, []string{"Cover.JPG"}) || bare.Artist != "Ann & Bo" || bare.Title != "Fog - Live" {
 		t.Errorf("%+v", bare)
 	}
 }

@@ -57,6 +57,8 @@ func fromFiles(folder model.Folder) model.Draft {
 	if d.Artist == "" {
 		d.Artist = shared(tracks)
 	}
+	artist, title := named(path.Base(folder.Place.Rel))
+	d.Artist, d.Title = cmp.Or(d.Artist, artist), cmp.Or(d.Title, title)
 
 	for i, t := range tracks {
 		if i == 0 || t.disc != tracks[i-1].disc {
@@ -68,7 +70,7 @@ func fromFiles(folder model.Folder) model.Draft {
 			number = len(disc.Tracks) + 1
 		}
 		disc.Tracks = append(disc.Tracks, model.DraftTrack{
-			Number: strconv.Itoa(number), Title: title(t.track), Length: t.track.Length,
+			Number: strconv.Itoa(number), Title: titleOf(t.track), Length: t.track.Length,
 			Artist: cmp.Or(wrkit.Get(t.track.Tags, model.TagArtist), d.Artist),
 		})
 	}
@@ -120,7 +122,16 @@ func shared(tracks []placed) string {
 	return artist
 }
 
-func title(t model.Track) string {
+// named reads "Artist - Album", as most folders are called.
+func named(folder string) (artist, title string) {
+	artist, title, ok := strings.Cut(folder, " - ")
+	if !ok {
+		return "", folder
+	}
+	return artist, title
+}
+
+func titleOf(t model.Track) string {
 	if title := wrkit.Get(t.Tags, model.TagTitle); title != "" {
 		return title
 	}

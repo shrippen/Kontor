@@ -28,15 +28,16 @@
   {{else}}<p class="sub">{{t $l "entry.unknown"}}</p>{{end}}</section>
 
 <section><h2 class="h-label">{{t $l "entry.send"}}</h2>
-  <p class="sub">{{t $l "entry.send.hint"}}</p>
+  <div class="stack"><p class="sub">{{t $l "entry.send.hint"}}</p>
+  {{if not .Seed}}<p class="callout callout-warn">{{t $l "entry.lacks"}}</p>{{end}}
   <div class="btn-row">
   {{if .Seed}}<form method="post" action="{{.FormURL}}" target="_blank" rel="noopener noreferrer">{{range .Seed}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="btn btn-accent">{{t $l "entry.open"}}</button></form>{{end}}
   {{with .Harmony}}<a class="btn btn-outline" href="{{.}}" target="_blank" rel="noopener noreferrer">{{t $l "entry.harmony"}}</a>{{end}}
   </div>
-  <p class="sub">{{if .Harmony}}{{t $l "entry.harmony.hint"}}{{else}}{{t $l "entry.harmony.none"}}{{end}}</p></section>
+  <p class="sub">{{if .Harmony}}{{t $l "entry.harmony.hint"}}{{else}}{{t $l "entry.harmony.none"}}{{end}}</p></div></section>
 
 <section><h2 class="h-label">{{t $l "entry.draft"}}</h2>
-  <p class="sub">{{t $l "entry.draft.hint" (when $l .Read)}}</p>
+  <div class="stack"><p class="sub">{{t $l "entry.draft.hint" (when $l .Read)}}</p>
   <form id="draft" class="panel-grid" method="post" action="/eingang/eintragen/speichern"><input type="hidden" name="folder" value="{{.Folder}}">
     <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel" value="{{.Title}}" maxlength="500" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "col.artist"}}</span><input class="input" name="kuenstler" value="{{.Artist}}" maxlength="500" autocomplete="off"></label>
@@ -59,7 +60,7 @@
         <span class="sub">{{clock .Length}}</span></li>{{end}}</ol></fieldset>{{end}}
     <div class="btn-row wide"><button class="btn btn-accent btn-sm">{{t $l "entry.save"}}</button></div>
   </form>
-  <form method="post" action="/eingang/eintragen/lesen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.reread"}}</button></form>
+  <form method="post" action="/eingang/eintragen/lesen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.reread"}}</button></form></div>
 </section>
 {{else if not .Working}}<form class="btn-row" method="post" action="/eingang/eintragen/lesen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-accent btn-sm">{{t $l "entry.read"}}</button></form>{{end}}
 </div>
