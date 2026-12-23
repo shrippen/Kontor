@@ -55,11 +55,53 @@ type kindBox struct {
 	On   bool
 }
 
+// choice is a box or an option of a profile with its text in the reader's
+// language.
+type choice struct {
+	Value string
+	Label string
+	On    bool
+}
+
 type watchedRow struct {
 	watch.Profile
-	Boxes []kindBox
-	Modes []model.WatchMode
-	Wants []model.Quality
+	Boxes []choice
+	Modes []choice
+	Wants []choice
+}
+
+// profileTexts are the choices of a profile with none taken. They are looked
+// up once for a page: with 500 profiles the texts took most of its time.
+type profileTexts struct {
+	kinds, modes, wants []choice
+}
+
+func newProfileTexts(lang i18n.Lang) profileTexts {
+	var texts profileTexts
+	for _, kind := range kindChoices {
+		texts.kinds = append(texts.kinds, choice{Value: kind, Label: kindName(lang, kind)})
+	}
+	for _, mode := range modeChoices {
+		texts.modes = append(texts.modes, choice{Value: string(mode), Label: i18n.T(lang, "watch.mode."+string(mode))})
+	}
+	for _, want := range wantChoices {
+		texts.wants = append(texts.wants, choice{Value: string(want), Label: i18n.T(lang, "value."+string(want))})
+	}
+	return texts
+}
+
+func (p profileTexts) row(profile watch.Profile) watchedRow {
+	return watchedRow{Profile: profile, Boxes: taken(p.kinds, profile.Kinds...),
+		Modes: taken(p.modes, string(profile.Mode)), Wants: taken(p.wants, string(profile.Quality))}
+}
+
+// taken are the choices with these values on.
+func taken(choices []choice, values ...string) []choice {
+	out := slices.Clone(choices)
+	for i := range out {
+		out[i].On = slices.Contains(values, out[i].Value)
+	}
+	return out
 }
 
 type artistsData struct {
@@ -90,12 +132,9 @@ func (s *server) artistsPage(w http.ResponseWriter, r *http.Request) {
 	data.Fresh.CanFetch = found.CanFetch
 	data.What, data.Whats = watchKind(params.Get(whatField)), whatChoices
 	data.Search = s.artists.Searched(data.What, data.Query)
+	texts := newProfileTexts(i18n.Pick(r.Header.Get("Accept-Language")))
 	for _, profile := range found.Watched {
-		row := watchedRow{Profile: profile, Modes: modeChoices, Wants: wantChoices}
-		for _, kind := range kindChoices {
-			row.Boxes = append(row.Boxes, kindBox{Kind: kind, On: slices.Contains(profile.Kinds, kind)})
-		}
-		data.Watched = append(data.Watched, row)
+		data.Watched = append(data.Watched, texts.row(profile))
 	}
 
 	page, _ := strconv.Atoi(params.Get("seite"))
