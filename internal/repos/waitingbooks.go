@@ -39,7 +39,16 @@ func (r *WaitingBooks) All() ([]model.WaitingBook, error) {
 
 // Get returns the book of a folder, or ErrNoBook.
 func (r *WaitingBooks) Get(folder string) (model.WaitingBook, error) {
-	book, err := scanWaiting(r.db.QueryRow("SELECT "+waitingCols+" FROM waiting_books WHERE folder = ?", folder))
+	return getWaiting(r.db, folder)
+}
+
+// querier is the database, or a transaction in it.
+type querier interface {
+	QueryRow(query string, args ...any) *sql.Row
+}
+
+func getWaiting(from querier, folder string) (model.WaitingBook, error) {
+	book, err := scanWaiting(from.QueryRow("SELECT "+waitingCols+" FROM waiting_books WHERE folder = ?", folder))
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNoBook
 	}
@@ -113,97 +122,65 @@ func did(res sql.Result, err error) (bool, error) {
 	return n > 0, err
 }
 
-// SetDraft keeps what the owner entered. The preview showed something else.
-func (r *WaitingBooks) SetDraft(folder string, draft model.Book) error {
-	data, err := json.Marshal(draft)
-	if err != nil {
-		return err
+// Cover is a picture of Audible: whole, and small for the page.
+type Cover struct {
+	Address        string
+	Picture, Thumb []byte
+}
+
+// Change lets change alter what is not of the files: draft, work, plan, search,
+// offer, taken and chosen. Nothing else comes in between; an error leaves all as
+// it was. Of the covers, new ones too, those of draft and offer are kept.
+func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) error, covers ...Cover) error {
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		book, err := getWaiting(tx, folder)
+		if err != nil {
+			return err
+		}
+		if err := change(&book); err != nil {
+			return err
+		}
+		var texts [5]any
+		for i, part := range []any{book.Draft, book.Search, book.Offer, book.Taken, book.Chosen} {
+			data, err := json.Marshal(part)
+			if err != nil {
+				return err
+			}
+			if texts[i] = string(data); texts[i] == "null" {
+				texts[i] = ""
+			}
+		}
+		_, err = tx.Exec("UPDATE waiting_books SET draft = ?, search = ?, offer = ?, taken = ?, chapters = ?, work = ?, plan = ? WHERE folder = ?",
+			append(texts[:], book.Work, book.Plan, folder)...)
+		if err != nil {
+			return err
+		}
+		return keepCovers(tx, book, covers)
+	})
+}
+
+func keepCovers(tx *sql.Tx, book model.WaitingBook, covers []Cover) error {
+	for _, c := range covers {
+		if _, err := tx.Exec("INSERT OR REPLACE INTO waiting_covers (folder, address, picture, thumb) VALUES (?, ?, ?, ?)", book.Folder, c.Address, c.Picture, c.Thumb); err != nil {
+			return err
+		}
 	}
-	return r.set(folder, "draft = ?, plan = 0", string(data))
+	var offered string
+	if book.Offer != nil {
+		offered = book.Offer.Cover
+	}
+	_, err := tx.Exec("DELETE FROM waiting_covers WHERE folder = ? AND address NOT IN (?, ?)", book.Folder, book.Wanted().Cover, offered)
+	return err
 }
 
 // SetPlan keeps the preview of a book and the folder of RootWork it needs;
 // plan is 0 while that is made.
 func (r *WaitingBooks) SetPlan(folder, work string, plan int64) error {
-	return r.set(folder, "work = ?, plan = ?", work, plan)
-}
-
-func (r *WaitingBooks) set(folder, what string, values ...any) error {
-	return db.Tx(r.db, func(tx *sql.Tx) error { return setWaiting(tx, folder, what, values...) })
-}
-
-// setWaiting changes a book and drops the covers it has no use for any more.
-func setWaiting(tx *sql.Tx, folder, what string, values ...any) error {
-	done, err := did(tx.Exec("UPDATE waiting_books SET "+what+" WHERE folder = ?", append(values, folder)...))
-	if err != nil {
-		return err
-	}
-	if !done {
-		return ErrNoBook
-	}
-	_, err = tx.Exec(`DELETE FROM waiting_covers WHERE folder = ?1 AND address NOT IN (
-		SELECT ifnull(json_extract(nullif(draft, ''), '$.Cover'), '') FROM waiting_books WHERE folder = ?1
-		UNION SELECT ifnull(json_extract(nullif(offer, ''), '$.Cover'), '') FROM waiting_books WHERE folder = ?1)`, folder)
-	return err
-}
-
-// SetSearch keeps what a search found; an offer from before is settled.
-func (r *WaitingBooks) SetSearch(folder string, search model.BookSearch) error {
-	data, err := json.Marshal(search)
-	if err != nil {
-		return err
-	}
-	return r.set(folder, "search = ?, offer = ''", string(data))
-}
-
-// SetOffer keeps what Audible says of the book the owner chose, and its cover
-// if it names one.
-func (r *WaitingBooks) SetOffer(folder string, offer model.BookOffer, picture, thumb []byte) error {
-	data, err := json.Marshal(offer)
-	if err != nil {
-		return err
-	}
-	return db.Tx(r.db, func(tx *sql.Tx) error {
-		if err := setWaiting(tx, folder, "offer = ?", string(data)); err != nil || offer.Cover == "" {
-			return err
-		}
-		_, err := tx.Exec("INSERT OR REPLACE INTO waiting_covers (folder, address, picture, thumb) VALUES (?, ?, ?, ?)", folder, offer.Cover, picture, thumb)
-		return err
-	})
-}
-
-// Take keeps the draft with fields of the offer and the chapters chosen, nil
-// for its own, and settles the offer. done is false if that is not the one
-// with this ASIN any more.
-func (r *WaitingBooks) Take(folder string, draft model.Book, asin string, chosen *model.BookChapters) (done bool, err error) {
-	data, err := json.Marshal(draft)
-	if err != nil {
-		return false, err
-	}
-	chapters := ""
-	if chosen != nil {
-		text, err := json.Marshal(chosen)
-		if err != nil {
-			return false, err
-		}
-		chapters = string(text)
-	}
-	err = db.Tx(r.db, func(tx *sql.Tx) error {
-		err := tx.QueryRow("SELECT ifnull(json_extract(nullif(offer, ''), '$.ASIN'), '') = ? FROM waiting_books WHERE folder = ?", asin, folder).Scan(&done)
-		if err != nil || !done {
-			return err
-		}
-		return setWaiting(tx, folder, "draft = ?, plan = 0, chapters = ?, taken = offer, offer = ''", string(data), chapters)
-	})
-	if errors.Is(err, sql.ErrNoRows) {
+	done, err := did(r.db.Exec("UPDATE waiting_books SET work = ?, plan = ? WHERE folder = ?", work, plan, folder))
+	if err == nil && !done {
 		err = ErrNoBook
 	}
-	return done, err
-}
-
-// OwnChapters gives a book its own chapters back; its preview had others.
-func (r *WaitingBooks) OwnChapters(folder string) error {
-	return r.set(folder, "chapters = '', plan = 0")
+	return err
 }
 
 // Cover is a picture of Audible kept for a book, whole and small; empty if

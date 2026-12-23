@@ -2,12 +2,14 @@ package books
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"time"
 
 	"kontor/internal/drivers/audible"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/repos"
 )
 
 // The cover and the chapters of Audible. The rest of an answer counts without
@@ -31,10 +33,11 @@ const (
 )
 
 // loadCover notes the address in the offer once the picture is there.
-func (s *Service) loadCover(ctx context.Context, offer *model.BookOffer, address string) (picture, thumb []byte) {
+func (s *Service) loadCover(ctx context.Context, offer *model.BookOffer, address string) []repos.Cover {
 	if address == "" {
-		return nil, nil
+		return nil
 	}
+	var picture, thumb []byte
 	err := error(audible.ErrPicture)
 	if len(address) <= maxAddress {
 		picture, err = s.in.Audible.Cover(ctx, address)
@@ -47,10 +50,10 @@ func (s *Service) loadCover(ctx context.Context, offer *model.BookOffer, address
 	}
 	if err != nil {
 		offer.NoCover = string(reasonOf(err))
-		return nil, nil
+		return nil
 	}
 	offer.Cover = address
-	return picture, thumb
+	return []repos.Cover{{Address: address, Picture: picture, Thumb: thumb}}
 }
 
 func (s *Service) loadChapters(ctx context.Context, offer *model.BookOffer, shop string) {
@@ -109,59 +112,76 @@ func (a Arrival) ChapterChoice() *Extra {
 	return &Extra{Preset: a.Chosen != nil}
 }
 
-// Take puts fields of the offer with this ASIN into the draft, the others as
-// the owner has them. One changed on the page in the same go stays: what the
-// owner writes goes before what was marked.
-func (s *Service) Take(folder string, draft model.Book, asin string, fields []BookField) error {
-	found, err := s.free(folder)
-	switch {
-	case err != nil:
-		return err
-	case found.Asking:
-		return ErrNotNow
-	case found.Offer == nil || found.Offer.ASIN != asin:
-		return ErrOffer
-	}
-	mine, offer := found.Wanted(), found.Offer.Book
-	for _, f := range dataFields {
-		if slices.Contains(fields, f.name) && f.same(mine, draft) && f.text(offer) != "" {
-			f.take(&draft, offer)
+// Take keeps the edits and puts fields of the offer with this ASIN into the
+// draft. A field edited on the same page stays: what the owner writes goes
+// before what was marked.
+func (s *Service) Take(folder string, edits Edits, asin string, fields []BookField) error {
+	return s.settle(folder, edits, func(book *model.WaitingBook) error {
+		if book.Offer == nil || book.Offer.ASIN != asin {
+			return ErrOffer
 		}
-	}
+		draft, offer := book.Wanted(), book.Offer.Book
+		for _, f := range dataFields {
+			if slices.Contains(fields, f.name) && !edits.has(f.name) && f.text(offer) != "" {
+				f.take(&draft, offer)
+			}
+		}
 
-	// Without a choice on the page these stay as they are.
-	if found.CoverChoice() != nil {
-		draft.Cover = ""
-		if slices.Contains(fields, FieldCover) {
-			draft.Cover = offer.Cover
+		// Without a choice on the page these stay as they are.
+		now, chosen := Arrival{WaitingBook: *book}, book.Chosen
+		if now.CoverChoice() != nil {
+			draft.Cover = ""
+			if slices.Contains(fields, FieldCover) {
+				draft.Cover = offer.Cover
+			}
 		}
-	}
-	chosen := found.Chosen
-	if found.ChapterChoice() != nil {
-		chosen = nil
-		if slices.Contains(fields, FieldChapters) {
-			chosen = found.Offer.Chapters
+		if now.ChapterChoice() != nil {
+			chosen = nil
+			if slices.Contains(fields, FieldChapters) {
+				chosen = book.Offer.Chapters
+			}
 		}
-	}
-	done, err := s.in.Waiting.Take(folder, draft, asin, chosen)
-	if err == nil && !done {
-		err = ErrOffer
-	}
-	return err
+		redraft(book, draft)
+		rechapter(book, chosen)
+		book.Taken, book.Offer = &offer, nil
+		return nil
+	})
 }
 
 // TakeOwn gives a book the cover or the chapters of its files back.
-func (s *Service) TakeOwn(folder string, draft model.Book, what BookField) error {
-	if _, err := s.free(folder); err != nil {
+func (s *Service) TakeOwn(folder string, edits Edits, what BookField) error {
+	return s.settle(folder, edits, func(book *model.WaitingBook) error {
+		switch what {
+		case FieldCover:
+			draft := book.Wanted()
+			draft.Cover = ""
+			redraft(book, draft)
+		case FieldChapters:
+			rechapter(book, nil)
+		}
+		return nil
+	})
+}
+
+// settle keeps the edits and changes the book, if nothing works on it.
+func (s *Service) settle(folder string, edits Edits, change func(*model.WaitingBook) error) error {
+	s.turn.Lock()
+	defer s.turn.Unlock()
+	found, err := s.save(folder, edits)
+	if err == nil {
+		err = found.free()
+	}
+	if err != nil {
 		return err
 	}
-	if what == FieldCover {
-		draft.Cover = ""
+	return s.in.Waiting.Change(folder, change)
+}
+
+// rechapter gives a book other chapters, nil for its own: another m4b.
+func rechapter(book *model.WaitingBook, chosen *model.BookChapters) {
+	if !reflect.DeepEqual(book.Chosen, chosen) {
+		book.Chosen, book.Plan = chosen, 0
 	}
-	if err := s.in.Waiting.SetDraft(folder, draft); err != nil || what != FieldChapters {
-		return err
-	}
-	return s.in.Waiting.OwnChapters(folder)
 }
 
 // OfferedCover returns the small copy of a cover of Audible Kontor keeps for a

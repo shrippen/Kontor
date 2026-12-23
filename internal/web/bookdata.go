@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"kontor/internal/i18n"
-	"kontor/internal/model"
 	"kontor/internal/services/books"
 )
 
@@ -31,46 +30,47 @@ var unasked = map[string]error{"worte": books.ErrNoWords, "asin": books.ErrASIN}
 
 func (s *server) bookDataRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+arrivalPath+"/suchen", s.searchBook)
+	mux.HandleFunc("POST "+arrivalPath+"/speichern", s.saveBook)
 	mux.HandleFunc("POST "+arrivalPath+"/holen", s.fetchBook)
 	mux.HandleFunc("POST "+arrivalPath+"/uebernehmen", s.takeBook)
 	mux.HandleFunc("POST "+arrivalPath+"/eigenes", s.ownBook)
 }
 
-// bookForm reads the fields of a book as the page has them, saved or not.
-func (s *server) bookForm(w http.ResponseWriter, r *http.Request) (folder string, draft model.Book, ok bool) {
+// bookForm reads what the owner changed on the page of a book.
+func (s *server) bookForm(w http.ResponseWriter, r *http.Request) (folder string, edits books.Edits, ok bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, arrivalLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return "", draft, false
+	err := r.ParseForm()
+	if err == nil {
+		edits, err = editsOf(r.PostForm)
 	}
-	folder = r.PostForm.Get(folderField)
-	found, err := s.books.Arrival(folder)
 	if err != nil {
-		s.fail(w, err)
-		return "", draft, false
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return "", nil, false
 	}
-	return folder, bookOf(found.Wanted(), r.PostForm), true
+	return r.PostForm.Get(folderField), edits, true
+}
+
+func (s *server) saveBook(w http.ResponseWriter, r *http.Request) {
+	if folder, edits, ok := s.bookForm(w, r); ok {
+		s.toArrival(w, r, folder, s.books.Save(folder, edits))
+	}
 }
 
 func (s *server) searchBook(w http.ResponseWriter, r *http.Request) {
-	if folder, draft, ok := s.bookForm(w, r); ok {
-		s.toAudible(w, r, folder, s.books.AskSearch(folder, draft))
+	if folder, edits, ok := s.bookForm(w, r); ok {
+		s.toAudible(w, r, folder, s.books.AskSearch(folder, edits))
 	}
 }
 
 // fetchBook asks about the hit that was chosen, else about the ASIN entered.
 func (s *server) fetchBook(w http.ResponseWriter, r *http.Request) {
-	if folder, draft, ok := s.bookForm(w, r); ok {
-		asin := draft.ASIN
-		if hit := r.PostForm.Get("treffer"); hit != "" {
-			asin = hit
-		}
-		s.toAudible(w, r, folder, s.books.AskBook(folder, draft, asin))
+	if folder, edits, ok := s.bookForm(w, r); ok {
+		s.toAudible(w, r, folder, s.books.AskBook(folder, edits, r.PostForm.Get("treffer")))
 	}
 }
 
 func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
-	folder, draft, ok := s.bookForm(w, r)
+	folder, edits, ok := s.bookForm(w, r)
 	if !ok {
 		return
 	}
@@ -80,13 +80,13 @@ func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
 			fields = append(fields, books.BookField(field))
 		}
 	}
-	s.toArrival(w, r, folder, s.books.Take(folder, draft, r.PostForm.Get("angebot"), fields))
+	s.toArrival(w, r, folder, s.books.Take(folder, edits, r.PostForm.Get("angebot"), fields))
 }
 
 // ownBook gives the cover or the chapters of the files back.
 func (s *server) ownBook(w http.ResponseWriter, r *http.Request) {
-	if folder, draft, ok := s.bookForm(w, r); ok {
-		s.toArrival(w, r, folder, s.books.TakeOwn(folder, draft, books.BookField(r.PostForm.Get("was"))))
+	if folder, edits, ok := s.bookForm(w, r); ok {
+		s.toArrival(w, r, folder, s.books.TakeOwn(folder, edits, books.BookField(r.PostForm.Get("was"))))
 	}
 }
 
@@ -105,7 +105,7 @@ func (s *server) toAudible(w http.ResponseWriter, r *http.Request, folder string
 		}
 	}
 	if err != nil {
-		s.fail(w, err)
+		s.refuseBook(w, r, folder, err)
 		return
 	}
 	http.Redirect(w, r, arrivalPath+"?"+query.Encode()+"#audible", http.StatusSeeOther)

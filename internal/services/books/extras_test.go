@@ -29,7 +29,7 @@ func (w intake) covers(t *testing.T) int {
 
 func (w intake) take(t *testing.T, asin string, fields ...BookField) Arrival {
 	t.Helper()
-	if err := w.Take(fogFolder, fogBook, asin, fields); err != nil {
+	if err := w.Take(fogFolder, typed(fogBook), asin, fields); err != nil {
 		t.Fatal(err)
 	}
 	return w.arrival(t, fogFolder)
@@ -89,7 +89,7 @@ func TestAudibleCoverMissing(t *testing.T) {
 	}
 
 	found := w.take(t, cleanFog.ASIN, FieldCover)
-	if err := w.TakeOwn(fogFolder, found.Wanted(), FieldCover); err != nil || w.arrival(t, fogFolder).Wanted().Cover != "" || w.covers(t) != 0 {
+	if err := w.TakeOwn(fogFolder, typed(found.Wanted()), FieldCover); err != nil || w.arrival(t, fogFolder).Wanted().Cover != "" || w.covers(t) != 0 {
 		t.Errorf("%v, %d kept", err, w.covers(t))
 	}
 }
@@ -138,7 +138,7 @@ func TestAudibleChapters(t *testing.T) {
 	if theirs.Work == own.Work || len(w.joiner.calls) != 2 || !slices.Equal(w.joiner.chapters, want) {
 		t.Errorf("joined %d times, with %v", len(w.joiner.calls), w.joiner.chapters)
 	}
-	if err := w.TakeOwn(fogFolder, fogBook, FieldChapters); err != nil {
+	if err := w.TakeOwn(fogFolder, typed(fogBook), FieldChapters); err != nil {
 		t.Fatal(err)
 	}
 	if again := w.planned(t, fogFolder, fogBook); again.Work != own.Work || again.Chosen != nil {
@@ -148,11 +148,11 @@ func TestAudibleChapters(t *testing.T) {
 	// Another file comes: the chapters taken are for less sound.
 	w.asked(t, fogBook, cleanFog.ASIN)
 	w.take(t, cleanFog.ASIN, FieldChapters)
-	for _, name := range []string{"1", "2", "3"} {
+	for _, name := range []string{"1", "2", "3", "4", "5"} {
 		testkit.Audio(t, w.path(fogFolder+"/CD3/"+name+".mp3"), nil)
 	}
 	w.pass(t)
-	if err := w.AskPreview(fogFolder, fogBook); err != nil {
+	if err := w.AskPreview(fogFolder, typed(fogBook)); err != nil {
 		t.Fatal(err)
 	}
 	w.idle(t)

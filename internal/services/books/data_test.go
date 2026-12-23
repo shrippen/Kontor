@@ -99,7 +99,7 @@ func fieldsPreset(choices []Choice) string {
 // asked asks for the book with this ASIN and returns what came of it.
 func (w intake) asked(t *testing.T, draft model.Book, asin string) Arrival {
 	t.Helper()
-	if err := w.AskBook(fogFolder, draft, asin); err != nil {
+	if err := w.AskBook(fogFolder, typed(draft), asin); err != nil {
 		t.Fatal(err)
 	}
 	return w.answered(t)
@@ -108,7 +108,7 @@ func (w intake) asked(t *testing.T, draft model.Book, asin string) Arrival {
 // searched is asked for a search.
 func (w intake) searched(t *testing.T, draft model.Book) Arrival {
 	t.Helper()
-	if err := w.AskSearch(fogFolder, draft); err != nil {
+	if err := w.AskSearch(fogFolder, typed(draft)); err != nil {
 		t.Fatal(err)
 	}
 	return w.answered(t)
@@ -149,19 +149,18 @@ func TestAudibleTake(t *testing.T) {
 		t.Error(got)
 	}
 
-	typed := byHand
-	typed.Date = "1999"
-	if err := w.Take(fogFolder, typed, "B000000002", nil); !errors.Is(err, ErrOffer) {
+	edits := Edits{FieldYear: "1999"}
+	if err := w.Take(fogFolder, edits, "B000000002", nil); !errors.Is(err, ErrOffer) {
 		t.Errorf("another book: %v", err)
 	}
-	if err := w.Take(fogFolder, typed, cleanFog.ASIN, []BookField{"narrators", "series", "year", "asin", "authors", "nonsense"}); err != nil {
+	if err := w.Take(fogFolder, edits, cleanFog.ASIN, []BookField{"narrators", "series", "year", "asin", "authors", "nonsense"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.Take(fogFolder, typed, cleanFog.ASIN, nil); !errors.Is(err, ErrOffer) {
+	if err := w.Take(fogFolder, edits, cleanFog.ASIN, nil); !errors.Is(err, ErrOffer) {
 		t.Errorf("twice: %v", err)
 	}
 	found = w.arrival(t, fogFolder)
-	taken := model.Book{ASIN: cleanFog.ASIN, Title: "Fog", Authors: cleanFog.Authors, Narrators: cleanFog.Narrators, Series: cleanFog.Series, Date: "1999", Language: "deutsch"}
+	taken := model.Book{ASIN: cleanFog.ASIN, Title: "Fog", Authors: cleanFog.Authors, Narrators: cleanFog.Narrators, Series: cleanFog.Series, Date: "1999", Language: "deutsch", Length: found.Length}
 	if !reflect.DeepEqual(*found.Draft, taken) || found.Offer != nil {
 		t.Errorf("draft %+v, offer %v", *found.Draft, found.Offer)
 	}
@@ -178,7 +177,7 @@ func TestAudibleTake(t *testing.T) {
 func TestAudibleKeepsPreview(t *testing.T) {
 	w, _ := asking(t)
 	fog := w.planned(t, fogFolder, fogBook)
-	if err := w.AskSearch(fogFolder, fogBook); err != nil {
+	if err := w.AskSearch(fogFolder, typed(fogBook)); err != nil {
 		t.Fatal(err)
 	}
 	if found := w.answered(t); found.Plan != fog.Plan {
@@ -186,7 +185,7 @@ func TestAudibleKeepsPreview(t *testing.T) {
 	}
 	other := fogBook
 	other.Title = "Sea"
-	if err := w.AskSearch(fogFolder, other); err != nil {
+	if err := w.AskSearch(fogFolder, typed(other)); err != nil {
 		t.Fatal(err)
 	}
 	if found := w.answered(t); found.Change != nil || found.Wanted().Title != "Sea" {
@@ -223,11 +222,11 @@ func TestAudibleFails(t *testing.T) {
 // What cannot be asked is kept all the same.
 func TestAudibleNotAsked(t *testing.T) {
 	w, answers := asking(t)
-	typed := model.Book{Language: "french", ASIN: "B00"}
-	if err := w.AskSearch(fogFolder, typed); !errors.Is(err, ErrNoWords) {
+	entered := model.Book{Language: "french", ASIN: "B00"}
+	if err := w.AskSearch(fogFolder, typed(entered)); !errors.Is(err, ErrNoWords) {
 		t.Error(err)
 	}
-	if err := w.AskBook(fogFolder, typed, typed.ASIN); !errors.Is(err, ErrASIN) {
+	if err := w.AskBook(fogFolder, typed(entered), entered.ASIN); !errors.Is(err, ErrASIN) {
 		t.Error(err)
 	}
 	if found := w.arrival(t, fogFolder); found.Wanted().Language != "french" || answers.asked != nil {
@@ -240,10 +239,10 @@ func TestAudibleNotAsked(t *testing.T) {
 func TestAudibleMeanwhile(t *testing.T) {
 	w, answers := asking(t)
 	answers.hold = make(chan struct{})
-	if err := w.AskSearch(fogFolder, fogBook); err != nil {
+	if err := w.AskSearch(fogFolder, typed(fogBook)); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.AskSearch(fogFolder, fogBook); !errors.Is(err, ErrNotNow) {
+	if err := w.AskSearch(fogFolder, typed(fogBook)); !errors.Is(err, ErrNotNow) {
 		t.Errorf("twice at once: %v", err)
 	}
 	testkit.Audio(t, w.path(fogFolder+"/CD3/1.mp3"), nil)
@@ -253,7 +252,7 @@ func TestAudibleMeanwhile(t *testing.T) {
 		t.Errorf("%d files, search %v, draft %v", found.Audio, found.Search, found.Draft)
 	}
 
-	if err := w.AskBook(fogFolder, fogBook, fogBook.ASIN); err != nil {
+	if err := w.AskBook(fogFolder, typed(fogBook), fogBook.ASIN); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(w.path(fogFolder)); err != nil {
@@ -283,17 +282,17 @@ func TestAudibleBesideJoining(t *testing.T) {
 		testkit.Audio(t, to, nil)
 		return nil
 	}
-	if err := w.AskPreview(sea, fogBook); err != nil {
+	if err := w.AskPreview(sea, typed(fogBook)); err != nil {
 		t.Fatal(err)
 	}
 	<-started
-	if err := w.AskSearch(fogFolder, fogBook); err != nil {
+	if err := w.AskSearch(fogFolder, typed(fogBook)); err != nil {
 		t.Fatal(err)
 	}
 	if w.answered(t).Search == nil {
 		t.Error("no answer")
 	}
-	if err := w.AskSearch(sea, fogBook); !errors.Is(err, ErrNotNow) {
+	if err := w.AskSearch(sea, typed(fogBook)); !errors.Is(err, ErrNotNow) {
 		t.Errorf("while its preview is made: %v", err)
 	}
 	close(end)
@@ -310,5 +309,33 @@ func TestCleanBook(t *testing.T) {
 	}
 	if n := len([]rune(got.Description)); n != maxText || len([]rune(line(long))) != maxLine {
 		t.Errorf("%d characters", n)
+	}
+}
+
+// What only a program sees goes, without parting the word it is in; what a
+// script or an emoji is written with stays.
+func TestCleanInvisible(t *testing.T) {
+	for in, want := range map[string]string{
+		"\ufeffNe\u200bbel\u00adnacht\u2060":                     "Nebelnacht",
+		"Fog\u202e \u200b (1)":                                   "Fog (1)",
+		"\u200b\u200d":                                           "",
+		"\u0646\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645": "\u0646\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+		"\U0001f469\u200d\U0001f680":                             "\U0001f469\u200d\U0001f680",
+		"\u0601\u0661":                                           "\u0601\u0661",
+	} {
+		if got := cleanBook(model.Book{Title: in, Description: in}); got.Title != want || got.Description != want {
+			t.Errorf("%+q: %+q, %+q", in, got.Title, got.Description)
+		}
+	}
+}
+
+// Kontor's own database fails: that is not Audible's doing.
+func TestAudibleNotKept(t *testing.T) {
+	w, _ := asking(t)
+	if _, err := w.db.Exec("CREATE TRIGGER full BEFORE UPDATE ON waiting_books WHEN new.search <> old.search BEGIN SELECT RAISE(ABORT, 'disk full'); END"); err != nil {
+		t.Fatal(err)
+	}
+	if found := w.searched(t, fogBook); found.Unasked != "own" {
+		t.Errorf("%q", found.Unasked)
 	}
 }
