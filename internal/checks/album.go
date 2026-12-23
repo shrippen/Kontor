@@ -117,15 +117,12 @@ func instrumental(text string) bool {
 	return strings.EqualFold(bare, "instrumental")
 }
 
-// coverName finds the cover among the files of an album, or "".
+// coverName finds the cover among the files of an album, or "". Unlike
+// a file Kontor wrote, one of the owner may be "Cover.JPG".
 func coverName(files []model.File) string {
 	for _, file := range files {
-		name := strings.ToLower(file.Name)
-		switch path.Ext(name) {
-		case ".jpg", ".jpeg", ".png", ".webp":
-			if strings.TrimSuffix(name, path.Ext(name)) == "cover" {
-				return file.Name
-			}
+		if model.IsCover(strings.ToLower(file.Name)) {
+			return file.Name
 		}
 	}
 	return ""

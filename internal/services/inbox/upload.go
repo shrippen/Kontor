@@ -130,7 +130,7 @@ func wanted(rel string) (bool, error) {
 	if !scan.Music(rel) || strings.HasPrefix(file, appleDouble) {
 		return false, nil
 	}
-	if hidden(folder) || strings.HasPrefix(file, scan.TempPrefix) {
+	if hidden(folder) || strings.HasPrefix(file, model.OwnPrefix) {
 		return false, fmt.Errorf("%w: %q", ErrBadName, rel)
 	}
 	return true, nil
