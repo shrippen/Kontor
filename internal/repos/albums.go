@@ -165,8 +165,9 @@ func (r *Albums) Files() (map[string][]model.File, error) {
 // Put replaces these albums in one transaction.
 func (r *Albums) Put(entries []model.Entry) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
+		run := newBatch(tx)
 		for _, entry := range entries {
-			if err := putAlbum(tx, entry); err != nil {
+			if err := putAlbum(run, entry); err != nil {
 				return err
 			}
 		}
@@ -206,12 +207,12 @@ func (r *Albums) Note(notes []model.Note) error {
 	})
 }
 
-func dropAlbum(tx *sql.Tx, folder string) error {
+func dropAlbum(tx execer, folder string) error {
 	_, err := tx.Exec("DELETE FROM albums WHERE folder = ?", folder)
 	return err
 }
 
-func putAlbum(tx *sql.Tx, entry model.Entry) error {
+func putAlbum(tx execer, entry model.Entry) error {
 	a := entry.Album
 	if err := dropAlbum(tx, a.Folder); err != nil {
 		return err
@@ -242,13 +243,13 @@ func putAlbum(tx *sql.Tx, entry model.Entry) error {
 	return putCredit(tx, a.Folder, entry.Tracks)
 }
 
-func putFile(tx *sql.Tx, folder string, file model.File) error {
+func putFile(tx execer, folder string, file model.File) error {
 	_, err := tx.Exec("INSERT INTO files (folder, name, size, changed) VALUES (?, ?, ?, ?)",
 		folder, file.Name, file.Size, file.Changed.UnixNano())
 	return err
 }
 
-func putTrack(tx *sql.Tx, folder string, t model.TrackRow) error {
+func putTrack(tx execer, folder string, t model.TrackRow) error {
 	if err := putFile(tx, folder, model.File{Name: t.Name, Size: t.Size, Changed: t.Changed}); err != nil {
 		return err
 	}
