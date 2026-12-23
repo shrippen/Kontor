@@ -86,6 +86,11 @@ type Settings struct {
 	// Loudness has ffmpeg decode each track on import, once, for its
 	// loudness tags (E-17).
 	Loudness bool `yaml:"loudness"`
+	// Tempo has ffmpeg tell the BPM of each imported track without one (E-17).
+	Tempo bool `yaml:"tempo"`
+	// Key has keyfinder-cli tell the key of each imported track without one
+	// (E-17).
+	Key bool `yaml:"key"`
 	// LoudnessTarget is what ReplayGain leads to, in LUFS. The whole library
 	// must share it, or new albums play louder than old ones.
 	LoudnessTarget float64 `yaml:"loudness_target"`
@@ -139,7 +144,7 @@ func defaultAgain() []time.Duration {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), Lyrics: true, Loudness: true, LoudnessTarget: defaultTarget, Tidy: true,
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), Lyrics: true, Loudness: true, Tempo: true, Key: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
 	path := filepath.Join(configDir, FileName)
 

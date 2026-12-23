@@ -15,6 +15,7 @@ import (
 
 	"kontor/internal/db"
 	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/drivers/keyfinder"
 	"kontor/internal/drivers/lyrics"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files/apply"
@@ -131,7 +132,7 @@ func open() (*app, error) {
 	}
 	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
-	useFFmpeg(in, set)
+	useSound(in, set)
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths)
 	lib.UseChanges(changes, queue)
 	return &app{
@@ -148,18 +149,32 @@ func open() (*app, error) {
 	}, nil
 }
 
-// useFFmpeg has the inbox measure loudness, if the setting asks for it
-// and ffmpeg is there.
-func useFFmpeg(in *inbox.Service, set settings.Settings) {
-	if !set.Loudness {
+// useSound has the inbox find loudness, tempo and key, as far as the settings
+// ask for them and the programs are there.
+func useSound(in *inbox.Service, set settings.Settings) {
+	if !set.Loudness && !set.Tempo && !set.Key {
 		return
 	}
 	meter, err := ffmpeg.New(ffmpeg.Program)
 	if err != nil {
-		slog.Warn("importing without loudness tags", "err", err)
+		slog.Warn("importing without loudness, tempo and key", "err", err)
 		return
 	}
-	in.UseMeter(meter)
+	if set.Loudness {
+		in.UseMeter(meter)
+	}
+	if set.Tempo {
+		in.UseTempo(meter)
+	}
+	if !set.Key {
+		return
+	}
+	finder, err := keyfinder.New(keyfinder.Program, meter)
+	if err != nil {
+		slog.Warn("importing without the key", "err", err)
+		return
+	}
+	in.UseKeys(finder)
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {

@@ -46,6 +46,7 @@ var allowed = map[string][]string{
 	"internal/drivers/lyrics":      {},
 	"internal/drivers/ffmpeg":      {},
 	"internal/drivers/navidrome":   {},
+	"internal/drivers/keyfinder":   {},
 
 	"internal/checks": {"internal/wrkit"},
 	"internal/match":  {"internal/wrkit"},

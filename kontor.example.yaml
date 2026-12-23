@@ -48,6 +48,15 @@ loudness: true
 # same for the whole library, or new albums play louder than old ones.
 loudness_target: -23
 
+# On import, write the tempo (BPM) of each track that has none. Kontor
+# compares three parts of the track and writes nothing where they do not
+# agree; about every second track gets a value.
+tempo: true
+
+# On import, write the key (INITIALKEY, "G#m") of each track that has none,
+# with the programs ffmpeg and keyfinder-cli, from its first 20 minutes.
+key: true
+
 # On import, empty the COMMENT tag of each track in the library and remove
 # its embedded pictures when the album keeps its cover as a file: its own
 # (cover.jpg ...) or the embedded front cover, saved as cover.*. Tracks with
