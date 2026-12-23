@@ -149,6 +149,7 @@ func ready(found, current map[string]model.Found, now time.Time, rules Rules) []
 		f := found[folder]
 		switch {
 		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", mixed(f), !whole(f), !isSure(f, rules.Sure):
+		case f.Tries == unsearched: // moved here: search first
 		case !settled(f, current, now, rules.Quiet):
 		default:
 			out = append(out, f)

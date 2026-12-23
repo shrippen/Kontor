@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -209,6 +210,186 @@ func TestFingerprintKept(t *testing.T) {
 	w.pass(t, now.Add(25*time.Hour))
 	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem != "" || row.Tries != 2 || e.lookups != 1 {
 		t.Errorf("%d lookups, row %+v", e.lookups, row)
+	}
+}
+
+// What the sound told goes with a folder to another lane while the key is
+// refused. A file added there is unheard: the hit goes.
+func TestFingerprintMoved(t *testing.T) {
+	w, e := newEars(t)
+	if err := w.changes.Adopt(); err != nil {
+		t.Fatal(err)
+	}
+	w.files(t, "prepare/Bare", 1, nil)
+	w.files(t, "prepare/More", 1, nil)
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+
+	w.prints.refused.Store(true)
+	for _, folder := range []string{"prepare/Bare", "prepare/More"} {
+		move := ask{kind: askMove, folder: folder, lane: previewLane}
+		if err := w.shelveLocked(context.Background(), w.row(t, folder), move); err != nil {
+			t.Fatal(err)
+		}
+	}
+	testkit.Audio(t, filepath.Join(w.folders[model.RootInbox], "preview/More/02.flac"), model.Tags{})
+	w.pass(t, now.Add(time.Hour))
+
+	row := w.row(t, "preview/Bare")
+	if len(row.Candidates) != 1 || !row.Candidates[0].ByFingerprint || row.Problem != "" || !row.Unheard || row.Changed.Unix() == 0 {
+		t.Errorf("moved: %+v", row)
+	}
+	if row := w.row(t, "preview/More"); len(row.Candidates) != 0 {
+		t.Errorf("a file added: %+v", row)
+	}
+	if e.lookups != 2 {
+		t.Errorf("%d lookups with a refused key", e.lookups)
+	}
+}
+
+// heardSure is a world whose folder of prepare the sound told surely, with a
+// key that is refused from then on.
+func heardSure(t *testing.T) (*waitWorld, time.Time) {
+	t.Helper()
+	w, _ := newEars(t)
+	if err := w.changes.Adopt(); err != nil {
+		t.Fatal(err)
+	}
+	w.files(t, "prepare/Fer", 2, ferryTags("Night Ferry", "Test Duo"))
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+	if row := w.row(t, "prepare/Fer"); !isSure(row, w.rules.Sure) || !row.Candidates[0].ByFingerprint {
+		t.Fatalf("not sure by sound: %+v", row)
+	}
+
+	w.prints.refused.Store(true)
+	return w, now
+}
+
+// movedSure is heardSure with the folder moved to auto.
+func movedSure(t *testing.T) (*waitWorld, time.Time) {
+	t.Helper()
+	w, now := heardSure(t)
+	move := ask{kind: askMove, folder: "prepare/Fer", lane: autoLane}
+	if err := w.takeAsked(context.Background(), move); err != nil {
+		t.Fatal(err)
+	}
+	return w, now.Add(time.Hour)
+}
+
+func ferryTags(album, artist string) func(int) model.Tags {
+	return func(i int) model.Tags {
+		return model.Tags{"ALBUM": {album}, "ALBUMARTIST": {artist}, "TRACKNUMBER": {fmt.Sprint(i)}}
+	}
+}
+
+// imported says whether the files of an inbox folder left it.
+func (w *waitWorld) imported(folder string) bool {
+	_, err := os.Stat(filepath.Join(w.folders[model.RootInbox], folder, "01.flac"))
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// retag names another album in the files of heardSure: names as long as the
+// old ones and the same comments keep their size.
+func retag(t *testing.T, dir string) {
+	t.Helper()
+	of := ferryTags("Other Album", "Some Duo")
+	for i := 1; i <= 2; i++ {
+		tags := of(i)
+		tags["COMMENT"] = []string{fmt.Sprint("prepare/Fer", i)}
+		testkit.Audio(t, filepath.Join(dir, fmt.Sprintf("%02d.flac", i)), tags)
+	}
+}
+
+// A folder written after the ask was checked is not moved: the row would
+// take the old hit for what is there now.
+func TestFingerprintRetaggedMoving(t *testing.T) {
+	w, now := heardSure(t)
+	row := w.row(t, "prepare/Fer")
+	retag(t, filepath.Join(w.folders[model.RootInbox], "prepare/Fer"))
+	move := ask{kind: askMove, folder: "prepare/Fer", lane: autoLane}
+	if err := w.shelveLocked(context.Background(), row, move); err != nil {
+		t.Fatal(err)
+	}
+	if w.imported("prepare/Fer") {
+		t.Error("moved")
+	}
+
+	w.pass(t, now.Add(time.Hour))
+	if row := w.row(t, "prepare/Fer"); w.imported("prepare/Fer") || row.Folder == "" {
+		t.Errorf("row %+v", row)
+	}
+}
+
+// Files retagged after a move keep their size, in FLAC: the old hit is not
+// theirs, also when the editor puts the time of writing back.
+func TestFingerprintRetagged(t *testing.T) {
+	for name, restore := range map[string]bool{"time of writing": false, "time put back": true} {
+		t.Run(name, func(t *testing.T) {
+			w, later := movedSure(t)
+			dir := filepath.Join(w.folders[model.RootInbox], "auto/Fer")
+			before := map[string]os.FileInfo{}
+			for _, file := range []string{"01.flac", "02.flac"} {
+				info, err := os.Stat(filepath.Join(dir, file))
+				if err != nil {
+					t.Fatal(err)
+				}
+				before[file] = info
+			}
+			retag(t, dir)
+			for file, was := range before {
+				path := filepath.Join(dir, file)
+				if info, err := os.Stat(path); err != nil || info.Size() != was.Size() {
+					t.Fatalf("size changed: the case tests nothing (%v)", err)
+				}
+				if !restore {
+					continue
+				}
+				if err := os.Chtimes(path, was.ModTime(), was.ModTime()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			w.pass(t, later)
+
+			if w.imported("auto/Fer") {
+				t.Error("imported")
+			}
+			if row := w.row(t, "auto/Fer"); len(row.Candidates) != 0 {
+				t.Errorf("old hit: %+v", row)
+			}
+		})
+	}
+}
+
+// A moved folder is not imported before it was searched where it lies.
+func TestFingerprintMovedUnsearched(t *testing.T) {
+	w, later := movedSure(t)
+	current, err := w.holding(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.importSure(context.Background(), later, current); err != nil {
+		t.Fatal(err)
+	}
+	if w.imported("auto/Fer") {
+		t.Fatal("imported without a search")
+	}
+
+	w.pass(t, later)
+	if !w.imported("auto/Fer") {
+		t.Errorf("not imported after the search: %+v", w.row(t, "auto/Fer"))
+	}
+}
+
+// What the owner asks for right after a move is done.
+func TestFingerprintMovedAsk(t *testing.T) {
+	w, _ := movedSure(t)
+	back := ask{kind: askMove, folder: "auto/Fer", lane: previewLane}
+	if err := w.takeAsked(context.Background(), back); err != nil {
+		t.Fatal(err)
+	}
+	if row := w.row(t, "preview/Fer"); len(row.Candidates) != 1 {
+		t.Errorf("ask dropped: %+v", w.row(t, "auto/Fer"))
 	}
 }
 
