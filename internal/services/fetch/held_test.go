@@ -153,19 +153,25 @@ func (r *rig) staged() []string {
 	return out
 }
 
-// What is ordered is what the hit has, which is also what is compared with
-// the library.
+// What is ordered is what the hit has, but no more than was wished for.
 func TestOrderQuality(t *testing.T) {
-	for claimed, want := range map[string]string{"hires": "hires", "": "lossless"} {
+	for _, c := range []struct {
+		wished  model.Quality
+		claimed string
+		want    string
+	}{
+		{"", "hires", "hires"}, {"", "", "lossless"},
+		{"lossless", "hires", "lossless"}, {"hires", "lossless", "lossless"}, {"hires", "", "hires"}, {"lossy", "lossless", "lossy"},
+	} {
 		r := newRig(t, "one")
-		r.write("one", "releases", strings.Replace(fog, `"lossless"`, `"`+claimed+`"`, 1))
+		r.write("one", "releases", strings.Replace(fog, `"lossless"`, `"`+c.claimed+`"`, 1))
 		r.start("", fetch.Fetching)
-		r.queue()
+		r.wish(c.wished)
 		r.ended(model.DownloadDone)
 		asked, err := os.ReadFile(filepath.Join(r.plugin("one"), "requests"))
 		check(t, err)
-		if !strings.Contains(string(asked), `"quality":"`+want+`","dir"`) {
-			t.Errorf("%q: %s", claimed, asked)
+		if !strings.Contains(string(asked), `"quality":"`+c.want+`","dir"`) {
+			t.Errorf("%+v: %s", c, asked)
 		}
 	}
 }
@@ -261,4 +267,19 @@ func TestRestartKeepsHeld(t *testing.T) {
 	r.write("b", "fail", "gone")
 	r.start("", fetch.Fetching)
 	r.stillHeld()
+}
+
+// Until the start has sorted out what ran before, a click could undo what it
+// finds: neither a pause nor a handover is taken.
+func TestNothingBeforeSettled(t *testing.T) {
+	r := interrupted(t, "auto/Ann - Fog")
+	r.build("", fetch.Fetching)
+	if err := r.s.Pause(1); !errors.Is(err, fetch.ErrNotNow) {
+		t.Error("pause:", err)
+	}
+	_, err := r.db.Exec("UPDATE downloads SET state = ?, folder = ''", model.DownloadHeld)
+	check(t, err)
+	if err := r.s.Hand(1); !errors.Is(err, fetch.ErrNotNow) {
+		t.Error("hand over:", err)
+	}
 }

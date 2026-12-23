@@ -141,7 +141,8 @@ func open() (*app, error) {
 	useGenres(in, set)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(in, set)
-	artists := newWatch(d, mb, in)
+	supply := newFetch(d, dir, set, changes, rules.Paths.Name)
+	artists := newWatch(d, mb, in, supply)
 	return &app{
 		set:     set,
 		db:      d,
@@ -150,7 +151,7 @@ func open() (*app, error) {
 		inbox:   in,
 		library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
 		history: history.New(changes, log, queue),
-		fetch:   newFetch(d, dir, set, changes, rules.Paths.Name),
+		fetch:   supply,
 		queue:   queue,
 		artists: artists,
 		auth:    auth.New(repos.NewAuth(d)),

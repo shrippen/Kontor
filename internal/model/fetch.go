@@ -22,9 +22,9 @@ type Download struct {
 	Artist  string
 	Title   string
 	Barcode string
-	Tracks  int    // 0: unknown
-	URL     string // address the user gave
-	Quality string // asked of the plugin
+	Tracks  int     // 0: unknown
+	URL     string  // address the user gave
+	Quality Quality // wished for; "": what the hit has
 	State   DownloadState
 	Note    DownloadNote
 	Done    int

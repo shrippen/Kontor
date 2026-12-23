@@ -114,19 +114,24 @@ func (s *Service) Take(id, index int) error {
 		return ErrNoHit
 	}
 	hit, release := s.found.hits[index], s.found.refs[index]
-	return s.add(model.Download{Plugin: hit.Plugin, Ref: release.Ref, Artist: hit.Artist, Title: hit.Title,
+	_, err := s.add(model.Download{Plugin: hit.Plugin, Ref: release.Ref, Artist: hit.Artist, Title: hit.Title,
 		Barcode: short(release.Barcode), Tracks: hit.Tracks, Release: hit.Quality})
+	return err
 }
 
 // Queue takes an album without a choice: the plugins are asked one after
-// the other (P-03). Both names are needed to tell a hit that fits.
-func (s *Service) Queue(artist, title string) error {
+// the other (P-03), for this quality. Both names are needed to tell a hit
+// that fits. It returns the number of the download.
+func (s *Service) Queue(artist, title string, quality model.Quality) (int64, error) {
 	artist, title = short(strings.TrimSpace(artist)), short(strings.TrimSpace(title))
 	if artist == "" || title == "" {
-		return ErrEmpty
+		return 0, ErrEmpty
 	}
-	return s.add(model.Download{Artist: artist, Title: title})
+	return s.add(model.Download{Artist: artist, Title: title, Quality: quality})
 }
+
+// Ready says whether a plugin could fetch an album queued by its names.
+func (s *Service) Ready() bool { return len(s.inOrder()) > 0 }
 
 // Address queues an album by its address: the plugins are asked for it one
 // after the other.
@@ -135,15 +140,16 @@ func (s *Service) Address(text string) error {
 	if found == "" {
 		return ErrAddress
 	}
-	return s.add(model.Download{URL: found})
+	_, err := s.add(model.Download{URL: found})
+	return err
 }
 
 // add puts a download in line.
-func (s *Service) add(d model.Download) error {
+func (s *Service) add(d model.Download) (int64, error) {
 	d.State, d.Created = model.DownloadWaiting, time.Now()
-	_, err := s.downloads.Add(d)
+	id, err := s.downloads.Add(d)
 	s.poke()
-	return err
+	return id, err
 }
 
 // results copies the search for a page; s.mu is held.

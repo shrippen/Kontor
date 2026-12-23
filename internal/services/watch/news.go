@@ -34,6 +34,7 @@ type Overview struct {
 	Announced   []model.News
 	Watched     []Profile
 	Suggestions []Suggestion // most albums first
+	CanFetch    bool
 }
 
 // Overview reads the news, the watched artists and the suggestions.
@@ -47,7 +48,7 @@ func (s *Service) Overview() (Overview, error) {
 		return Overview{}, err
 	}
 
-	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched)}
+	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched), CanFetch: s.getter.Ready()}
 	for _, w := range watched {
 		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.failure(w.ID).err})
 	}
@@ -67,12 +68,26 @@ func (s *Service) news(credits []model.Credit, now time.Time) (watched []model.W
 		return
 	}
 
-	known := checks.Known{Owned: owned(credits), Hidden: map[string]bool{}, Today: now.Format(model.DateFormat)}
+	fetched, err := s.store.Fetched()
+	if err != nil {
+		return
+	}
+
+	known := checks.Known{Owned: owned(credits), Hidden: map[string]bool{}, Today: now.Format(model.DateFormat), Got: states(fetched)}
 	for id, state := range seen {
 		known.Hidden[id] = state == model.NewsHidden
 	}
 	fresh, announced = checks.News(watched, groups, known)
 	return
+}
+
+// states is how each release handed to the downloads stands there.
+func states(handed map[string]model.Handed) map[string]model.DownloadState {
+	out := map[string]model.DownloadState{}
+	for id, h := range handed {
+		out[id] = h.State
+	}
+	return out
 }
 
 // owned is the folder of an album of the library by release group.
@@ -128,6 +143,7 @@ type Discography struct {
 	Sections []model.Section
 	Have     int // of All releases, in the library
 	All      int
+	CanFetch bool
 }
 
 // Discography reads what is known of an artist's releases.
@@ -135,7 +151,11 @@ func (s *Service) Discography(id string) (Discography, error) {
 	if !musicbrainz.ValidID(id) {
 		return Discography{}, ErrID
 	}
-	out := Discography{ID: id, Name: id, Asking: s.queue.Busy(runReleases, id), Failed: s.failure(id).err}
+	name, err := s.store.Name(id)
+	if err != nil {
+		return Discography{}, err
+	}
+	out := Discography{ID: id, Name: cmp.Or(name, id), Asking: s.queue.Busy(runReleases, id), Failed: s.failure(id).err}
 	groups, err := s.store.GroupsOf(id)
 	if err != nil {
 		return out, err
@@ -164,6 +184,11 @@ func (s *Service) Discography(id string) (Discography, error) {
 	if out.Failed == nil && len(groups) >= musicbrainz.MaxGroups {
 		out.Failed = musicbrainz.ErrCut
 	}
-	out.Sections, out.Have = checks.Discography(groups, owned(credits))
+	fetched, err := s.store.Fetched()
+	if err != nil {
+		return out, err
+	}
+	out.Sections, out.Have = checks.Discography(groups, checks.Known{Owned: owned(credits), Got: states(fetched), Today: time.Now().Format(model.DateFormat)})
+	out.CanFetch = s.getter.Ready() && out.Name != id // it is asked for by name
 	return out, nil
 }

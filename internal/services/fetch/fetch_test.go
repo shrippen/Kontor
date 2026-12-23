@@ -125,10 +125,16 @@ func (r *rig) music(plugin string, n int) {
 	check(r.t, os.WriteFile(filepath.Join(dir, "cover.jpg"), testkit.Cover(r.t), 0o644))
 }
 
-// start runs a service and waits until it has read the plugins.
-func (r *rig) start(secret string, mode fetch.Mode) {
+// wish orders the album of the tests.
+func (r *rig) wish(quality model.Quality) {
 	r.t.Helper()
-	r.stop()
+	_, err := r.s.Queue("Ann", "Fog", quality)
+	check(r.t, err)
+}
+
+// build makes a service that does not run yet.
+func (r *rig) build(secret string, mode fetch.Mode) {
+	r.t.Helper()
 	writer := apply.ReadOnly
 	if mode == fetch.Fetching {
 		writer = apply.Writable
@@ -145,6 +151,13 @@ func (r *rig) start(secret string, mode fetch.Mode) {
 		Matches: repos.NewMatches(r.db), Changes: changes, Inbox: r.folders, Name: rules.Name, Dir: filepath.Join(r.config, "plugins"),
 		Staging: filepath.Join(r.config, "staging"), Secret: secret, Mode: mode,
 	})
+}
+
+// start runs a service and waits until it has read the plugins.
+func (r *rig) start(secret string, mode fetch.Mode) {
+	r.t.Helper()
+	r.stop()
+	r.build(secret, mode)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -204,7 +217,7 @@ func (r *rig) loading() {
 
 func (r *rig) queue() {
 	r.t.Helper()
-	check(r.t, r.s.Queue("Ann", "Fog"))
+	r.wish("")
 }
 
 func check(t *testing.T, err error) {
@@ -424,6 +437,13 @@ func TestAlreadyThere(t *testing.T) {
 
 	check(t, r.s.Anyway(got.ID))
 	r.ended(model.DownloadDone)
+
+	// Offered in hi-res, but only a CD is wished for.
+	r.write("one", "releases", strings.Replace(fog, "lossless", "hires", 1))
+	r.wish(model.QualityLossless)
+	if got := r.ended(model.DownloadFailed); got.Have != "Ann/Fog" {
+		t.Errorf("%+v", got)
+	}
 }
 
 func TestReadOnly(t *testing.T) {

@@ -69,22 +69,91 @@ func TestNewsKindsAndArtists(t *testing.T) {
 	}
 }
 
+// Of two watched artists the one that fetches at once decides.
+func TestNewsBy(t *testing.T) {
+	kinds := []string{model.KindAlbum}
+	groups := map[string][]model.ReleaseGroup{"a": {group("shared", "2026", "Album"), group("own", "2026", "Album")}, "b": {group("shared", "2026", "Album")}}
+	watched := []model.Watched{
+		{ID: "a", Since: "2026-01-01", Kinds: kinds, Mode: model.WatchTell},
+		{ID: "b", Since: "2026-01-01", Kinds: kinds, Mode: model.WatchFetch},
+	}
+
+	fresh, _ := News(watched, groups, Known{Today: "2026-12-23", Got: map[string]model.DownloadState{"own": model.DownloadDone}})
+	by := map[string]string{}
+	for _, n := range fresh {
+		by[n.Group.ID] = n.By.ID
+		if (n.Got != "") != (n.Group.ID == "own") {
+			t.Errorf("%s: fetched %v", n.Group.ID, n.Got)
+		}
+	}
+	if by["shared"] != "b" || by["own"] != "a" {
+		t.Errorf("%v", by)
+	}
+}
+
 func TestDiscography(t *testing.T) {
 	sections, have := Discography([]model.ReleaseGroup{
 		group("old", "2001", "Album"), group("new", "2020", "Album"), group("live", "2010", "Album", "Live"),
 		group("single", "2012", "Single"), group("untyped", "2012", ""),
-	}, map[string]string{"old": "Ann/Old"})
+	}, Known{Owned: map[string]string{"old": "Ann/Old"}, Got: map[string]model.DownloadState{"new": model.DownloadDone}})
 
 	var got []string
 	for _, s := range sections {
 		var titles []string
 		for _, w := range s.Works {
 			titles = append(titles, w.Group.ID+":"+w.Folder)
+			if (w.Got != "") != (w.Group.ID == "new") {
+				t.Errorf("%s: fetched %v", w.Group.ID, w.Got)
+			}
 		}
 		got = append(got, s.Kind+"="+strings.Join(titles, ","))
 	}
 	want := []string{"Album=new:,old:Ann/Old", "Single=single:", "=untyped:", "Album · Live=live:"}
 	if have != 1 || !reflect.DeepEqual(got, want) {
 		t.Errorf("%d %q", have, got)
+	}
+}
+
+// Only a day that is sure lets a release be fetched by itself: a bare month
+// or year must be over, and must not have begun before the artist's day.
+func TestNewsOut(t *testing.T) {
+	watched := []model.Watched{{ID: "a", Since: "2026-11-10", Kinds: []string{model.KindAlbum}}}
+	dates := map[string]bool{"2026-12-23": true, "2026-11-10": true, "2026-12": false, "2026-11": false, "2026": false}
+	groups := map[string][]model.ReleaseGroup{}
+	for date := range dates {
+		groups["a"] = append(groups["a"], model.ReleaseGroup{ID: date, Type: model.KindAlbum, FirstDate: date})
+	}
+
+	fresh, _ := News(watched, groups, Known{Today: "2026-12-23"})
+	if len(fresh) != len(dates) {
+		t.Errorf("%d told", len(fresh))
+	}
+	for _, n := range fresh {
+		if n.Out != dates[n.Group.FirstDate] {
+			t.Errorf("%s: %v", n.Group.FirstDate, n.Out)
+		}
+	}
+	fresh, _ = News(watched, groups, Known{Today: "2027-01-01"})
+	for _, n := range fresh {
+		if want := dates[n.Group.FirstDate] || n.Group.FirstDate == "2026-12"; n.Out != want {
+			t.Errorf("a year later, %s: %v", n.Group.FirstDate, n.Out)
+		}
+	}
+}
+
+// Of two artists of one release that both fetch, one whose day is sure is
+// enough.
+func TestNewsOutOfTwo(t *testing.T) {
+	artist := func(id, since string) model.Watched {
+		return model.Watched{ID: id, Name: id, Since: since, Kinds: []string{model.KindAlbum}, Mode: model.WatchFetch}
+	}
+	work := []model.ReleaseGroup{{ID: "work", Type: model.KindAlbum, FirstDate: "2026-06"}}
+	groups := map[string][]model.ReleaseGroup{"ann": work, "bo": work}
+	late, early := artist("ann", "2026-06-20"), artist("bo", "2026-01-01")
+	for _, watched := range [][]model.Watched{{late, early}, {early, late}} {
+		fresh, _ := News(watched, groups, Known{Today: "2026-12-23"})
+		if len(fresh) != 1 || !fresh[0].Out || fresh[0].By.ID != "bo" || len(fresh[0].Artists) != 2 {
+			t.Errorf("%+v", fresh)
+		}
 	}
 }

@@ -1,7 +1,6 @@
 package fetch
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -168,8 +167,7 @@ func fits(d model.Download, release plugin.Release) bool {
 	return checks.SameName(d.Artist, release.Artist) && checks.SameName(d.Title, release.Title)
 }
 
-// fill takes from the hit what the download does not say. What is ordered is
-// what the hit has, so it is also what is compared with the library.
+// fill takes from the hit what the download does not say.
 func fill(d *model.Download, hit plugin.Release) {
 	if d.Artist == "" {
 		d.Artist = short(hit.Artist)
@@ -178,7 +176,22 @@ func fill(d *model.Download, hit plugin.Release) {
 		d.Title = short(hit.Title)
 	}
 	d.Release = qualityOf(hit.Quality)
-	d.Quality = string(cmp.Or(d.Release, wantedQuality))
+}
+
+// ascending are the qualities a plugin may name, the worst first.
+var ascending = []model.Quality{model.QualityLossy, model.QualityLossless, model.QualityHiRes}
+
+// ordered is the quality to order, which is also compared with the library:
+// what the hit has, but no more than was wished for.
+func ordered(d model.Download) model.Quality {
+	wished, has := slices.Index(ascending, d.Quality), slices.Index(ascending, d.Release)
+	switch {
+	case wished < 0 && has < 0:
+		return wantedQuality
+	case wished < 0 || has >= 0 && has < wished:
+		return d.Release
+	}
+	return d.Quality
 }
 
 // qualityOf reads what a plugin calls a quality; "" if Kontor knows it not.
@@ -200,7 +213,7 @@ func (s *Service) owned(d model.Download, hit plugin.Release) (string, bool, err
 	if err != nil {
 		return "", false, err
 	}
-	sought := checks.Sought{Artist: d.Artist, Title: d.Title, Tracks: max(d.Tracks, hit.Tracks), Quality: d.Release}
+	sought := checks.Sought{Artist: d.Artist, Title: d.Title, Tracks: max(d.Tracks, hit.Tracks), Quality: ordered(d)}
 	folder, owned := checks.Owned(cards, sought)
 	return folder, owned, nil
 }
@@ -220,7 +233,7 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: short(err.Error())}}}
 	}
 	defer s.dropFresh(d.ID)
-	order := plugin.Order{Ref: hit.Ref, Quality: d.Quality, Dir: dir}
+	order := plugin.Order{Ref: hit.Ref, Quality: string(ordered(*d)), Dir: dir}
 	got, err := src.plugin.Fetch(ctx, access, order, s.progress(d.ID))
 	if err != nil {
 		return turn{broke, []model.Flaw{pluginFlaw(err)}}

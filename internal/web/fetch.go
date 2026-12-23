@@ -72,7 +72,8 @@ func (s *server) fetchSearch(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) fetchQueue(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
-	s.toFetch(w, r, s.fetch.Queue(r.PostFormValue("artist"), r.PostFormValue("title")))
+	_, err := s.fetch.Queue(r.PostFormValue("artist"), r.PostFormValue("title"), "")
+	s.toFetch(w, r, err)
 }
 
 func (s *server) fetchAddress(w http.ResponseWriter, r *http.Request) {

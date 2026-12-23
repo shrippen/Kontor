@@ -10,13 +10,14 @@
 {{if .All}}<div><p>{{t $l "watch.have" (num $l .Have) (num $l .All)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Have .All}}%"></i></div></div>
 {{else if not .Asked.IsZero}}<p class="sub">{{t $l "watch.noreleases"}}</p>{{end}}
 
-{{range .Sections}}<section><h2 class="h-label">{{kindName $l .Kind}}</h2>
+{{$can := .CanFetch}}{{$id := .ID}}{{range .Sections}}<section><h2 class="h-label">{{kindName $l .Kind}}</h2>
   <div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "watch.date"}}</th><th>{{t $l "col.title"}}</th><th>{{t $l "watch.library"}}</th></tr></thead>
   <tbody>{{range .Works}}<tr>
     <td data-label="{{t $l "watch.date"}}">{{or .Group.FirstDate "–"}}</td>
     <td data-label="{{t $l "col.title"}}"><a href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{.Group.Title}}</a></td>
-    <td data-label="{{t $l "watch.library"}}">{{if .Folder}}<a class="pill" data-state="ok" href="{{albumURL .Folder}}">{{t $l "watch.here"}}</a>{{else}}<span class="pill" data-state="off">{{t $l "watch.lacks"}}</span>{{end}}</td>
+    <td data-label="{{t $l "watch.library"}}">{{if .Folder}}<a class="pill" data-state="ok" href="{{albumURL .Folder}}">{{t $l "watch.here"}}</a>{{else}}<span class="pill" data-state="off">{{t $l "watch.lacks"}}</span>
+      {{if eq .Got "failed"}}<a class="pill" data-state="failed" href="/nachschub">{{t $l "watch.got.failed"}}</a>{{end}}{{if and .Got (ne .Got "failed")}}<a class="pill" data-state="run" href="/nachschub">{{t $l "watch.fetched"}}</a>{{else if and $can (not .Coming)}}<form method="post" action="/kuenstler/{{$id}}/holen"><input type="hidden" name="werk" value="{{.Group.ID}}"><button class="btn btn-outline btn-sm">{{t $l "watch.fetch"}}</button></form>{{end}}{{end}}</td>
   </tr>{{end}}</tbody>
   </table></div></section>{{end}}
 </div>

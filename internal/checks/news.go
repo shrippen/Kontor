@@ -17,6 +17,8 @@ type Known struct {
 	Owned  map[string]string // album folder by release group
 	Hidden map[string]bool   // release groups the owner hid
 	Today  string            // e.g. 2026-12-23
+
+	Got map[string]model.DownloadState // of the download by release group
 }
 
 // News picks what is new for the watched artists (B-03): a release group of
@@ -34,7 +36,13 @@ func News(watched []model.Watched, groups map[string][]model.ReleaseGroup, known
 				continue
 			}
 			if found[g.ID] == nil {
-				found[g.ID] = &model.News{Group: g}
+				found[g.ID] = &model.News{Group: g, By: artist, Got: known.Got[g.ID]}
+			}
+			// The first artist it is fetched for counts, before that one
+			// whose day is sure.
+			sure := out(g.FirstDate, artist.Since, known.Today)
+			if n := found[g.ID]; n.By.ID == artist.ID || fetchRank(artist, sure) > fetchRank(n.By, n.Out) {
+				n.By, n.Out = artist, sure
 			}
 			found[g.ID].Artists = append(found[g.ID].Artists, artist.Name)
 		}
@@ -55,6 +63,19 @@ func News(watched []model.Watched, groups map[string][]model.ReleaseGroup, known
 	return fresh, announced
 }
 
+// fetchRank orders the artists of one release by how far it may be fetched
+// for them: not at all, once its day is sure, now.
+func fetchRank(artist model.Watched, sure bool) int {
+	switch {
+	case artist.Mode != model.WatchFetch:
+		return 0
+	case !sure:
+		return 1
+	default:
+		return 2
+	}
+}
+
 // wantedKind says whether every kind of a release group is wanted: a live
 // album needs both Album and Live.
 func wantedKind(g model.ReleaseGroup, kinds []string) bool {
@@ -71,6 +92,16 @@ func dated(date, since string) bool {
 	return date != "" && date >= since[:min(len(date), len(since))]
 }
 
+// out says whether a release came out for sure from since to today: of a
+// bare month or year both ends must lie in between.
+func out(date, since, today string) bool {
+	first := (date + "-01-01")[:len(model.DateFormat)]
+	if len(date) == len(model.DateFormat) {
+		return first >= since && date <= today
+	}
+	return first >= since && date < today[:len(date)]
+}
+
 // after says whether a date lies in the future. 2026 is not after any day of
 // 2026.
 func after(date, today string) bool {
@@ -79,15 +110,15 @@ func after(date, today string) bool {
 
 // Discography sorts the release groups of an artist into sections by kind,
 // each newest first, and counts those the library holds (L-06).
-func Discography(groups []model.ReleaseGroup, owned map[string]string) (sections []model.Section, have int) {
+func Discography(groups []model.ReleaseGroup, known Known) (sections []model.Section, have int) {
 	byKind := map[string][]model.Work{}
 	for _, g := range groups {
 		kind := strings.TrimPrefix(strings.Join(append([]string{g.Type}, g.Secondary...), " · "), " · ")
-		folder, ok := owned[g.ID]
+		folder, ok := known.Owned[g.ID]
 		if ok {
 			have++
 		}
-		byKind[kind] = append(byKind[kind], model.Work{Group: g, Folder: folder})
+		byKind[kind] = append(byKind[kind], model.Work{Group: g, Folder: folder, Got: known.Got[g.ID], Coming: known.Today != "" && after(g.FirstDate, known.Today)})
 	}
 
 	for kind, works := range byKind {

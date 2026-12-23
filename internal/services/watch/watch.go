@@ -2,14 +2,17 @@
 // B-01 to B-04) and what the inbox found (W-03). It changes no music, so it
 // runs while the library is read-only too.
 //
-//	Run ── every hour ──► Pass: ask artists due ─► send what is untold
+//	Run ── every hour ──► Pass: ask artists due ─► hand over what is new
+//	 │                                             └► send what is untold
 //	 └─ AskSearch / AskReleases ─► queue ─► MusicBrainz
 package watch
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -40,8 +43,16 @@ var (
 	ErrID = errors.New("not a MusicBrainz ID")
 	// ErrSince means the day of a profile is none.
 	ErrSince = errors.New("the day must be given like 2026-12-23")
+	// ErrChoice means a mode or quality of a profile there is not.
+	ErrChoice = errors.New("no such choice for new releases")
 	// ErrQuery means a search without a name.
 	ErrQuery = errors.New("a search needs a name")
+)
+
+// What a profile may choose.
+var (
+	modes     = []model.WatchMode{model.WatchTell, model.WatchFetch}
+	qualities = []model.Quality{model.QualityLossless, model.QualityHiRes, model.QualityLossy}
 )
 
 // defaultKinds are what an artist is watched for at first.
@@ -51,11 +62,21 @@ var defaultKinds = []string{model.KindAlbum, model.KindEP}
 type Catalogue interface {
 	Artists(ctx context.Context, name string) ([]model.Artist, error)
 	Discography(ctx context.Context, artistID string) ([]model.ReleaseGroup, error)
+	Name(ctx context.Context, artistID string) (string, error)
 }
 
 // Sender delivers a message.
 type Sender interface {
 	Send(ctx context.Context, title, text string) error
+}
+
+// Getter fetches albums. It decides itself when, and asks its sources.
+type Getter interface {
+	// Ready says whether any source could fetch.
+	Ready() bool
+	// Queue returns the number of the download.
+	Queue(artist, title string, quality model.Quality) (int64, error)
+	Retry(download int64) error
 }
 
 // Service watches artists.
@@ -64,6 +85,7 @@ type Service struct {
 	albums *repos.Albums
 	source Catalogue
 	sender Sender // nil: no messages
+	getter Getter
 
 	queue *jobs.Queue   // the owner's requests, apart from those that change music
 	wake  chan struct{} // runs a pass before its beat
@@ -81,8 +103,8 @@ type failure struct {
 }
 
 // New returns the service. A nil sender sends nothing.
-func New(store *repos.Watched, albums *repos.Albums, source Catalogue, sender Sender) *Service {
-	return &Service{store: store, albums: albums, source: source, sender: sender, failed: map[string]failure{}, queue: jobs.New(), wake: make(chan struct{}, 1)}
+func New(store *repos.Watched, albums *repos.Albums, source Catalogue, sender Sender, getter Getter) *Service {
+	return &Service{store: store, albums: albums, source: source, sender: sender, getter: getter, failed: map[string]failure{}, queue: jobs.New(), wake: make(chan struct{}, 1)}
 }
 
 // Run serves the owner's requests and makes the passes until ctx ends.
@@ -115,9 +137,10 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// Pass asks for the releases of the artists that are due, then sends what no
-// message named yet. An artist that fails holds up no other, but once giveUp
-// failed in a row the rest waits for the next pass, not the messages.
+// Pass asks for the releases of the artists that are due, has new ones
+// fetched where the owner wants that, then sends what no message named yet.
+// An artist that fails holds up no other, but once giveUp failed in a row
+// the rest waits for the next pass, not the messages.
 func (s *Service) Pass(ctx context.Context, now time.Time) error {
 	watched, err := s.store.All()
 	if err != nil {
@@ -147,7 +170,7 @@ func (s *Service) Pass(ctx context.Context, now time.Time) error {
 			break
 		}
 	}
-	return s.tell(ctx, now)
+	return errors.Join(s.fetchNew(now), s.tell(ctx, now))
 }
 
 // releases asks for the release groups of an artist and keeps them, or why
@@ -158,7 +181,7 @@ func (s *Service) releases(ctx context.Context, id string, now time.Time) error 
 		return ctx.Err()
 	}
 	if err == nil || errors.Is(err, musicbrainz.ErrCut) {
-		err = errors.Join(err, s.store.SetGroups(id, groups, now))
+		err = errors.Join(err, s.store.SetGroups(id, groups, now), s.learnName(ctx, id))
 	}
 
 	s.mu.Lock()
@@ -168,6 +191,20 @@ func (s *Service) releases(ctx context.Context, id string, now time.Time) error 
 		s.failed[id] = failure{err: err, at: now}
 	}
 	return err
+}
+
+// learnName asks how an artist is called that nothing here names: its page
+// and the downloads need the name.
+func (s *Service) learnName(ctx context.Context, id string) error {
+	page, err := s.Discography(id)
+	if err != nil || page.Name != id {
+		return err
+	}
+	name, err := s.source.Name(ctx, id)
+	if err != nil {
+		return err
+	}
+	return s.store.SetName(id, name)
 }
 
 // failure is the last one of an artist; none is empty.
@@ -255,10 +292,14 @@ func (s *Service) Watch(artists []model.Artist) error {
 	now := time.Now()
 	for _, a := range artists {
 		name := a.Name
-		if name == "" {
-			name = a.ID
+		if name == "" || name == a.ID { // from a page that did not know it yet
+			learned, err := s.store.Name(a.ID)
+			if err != nil {
+				return err
+			}
+			name = cmp.Or(learned, a.ID)
 		}
-		if err := s.store.Add(model.Watched{ID: a.ID, Name: name, Since: now.Format(model.DateFormat), Kinds: defaultKinds, Added: now}); err != nil {
+		if err := s.store.Add(model.Watched{ID: a.ID, Name: name, Since: now.Format(model.DateFormat), Kinds: defaultKinds, Added: now, Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
 			return err
 		}
 		s.mu.Lock()
@@ -272,12 +313,16 @@ func (s *Service) Watch(artists []model.Artist) error {
 // Unwatch stops watching an artist.
 func (s *Service) Unwatch(id string) error { return s.store.Remove(id) }
 
-// SetProfile changes what an artist is watched for.
-func (s *Service) SetProfile(id string, kinds []string, since string) error {
-	if _, err := time.Parse(model.DateFormat, since); err != nil {
+// SetProfile changes what an artist is watched for; of artist, name and day
+// of adding do not count.
+func (s *Service) SetProfile(artist model.Watched) error {
+	if _, err := time.Parse(model.DateFormat, artist.Since); err != nil {
 		return ErrSince
 	}
-	if err := s.store.SetProfile(id, kinds, since); err != nil {
+	if !slices.Contains(modes, artist.Mode) || !slices.Contains(qualities, artist.Quality) {
+		return ErrChoice
+	}
+	if err := s.store.SetProfile(artist); err != nil {
 		return err
 	}
 	s.poke() // more may be new now

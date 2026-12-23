@@ -232,6 +232,9 @@ func (s *Service) drop(id int64) {
 func (s *Service) Pause(id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.settled {
+		return ErrNotNow
+	}
 	cancel, runs := s.running[id]
 	if runs && cancel == nil {
 		return ErrBusy

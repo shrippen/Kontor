@@ -14,7 +14,8 @@
     <td data-label="{{t $l "col.album"}}">{{template "album-name" .}}</td>
     <td data-label="{{t $l "fetch.source"}}">{{if .Plugin}}{{.Plugin}}{{else}}{{t $l "fetch.inorder"}}{{end}}</td>
     <td data-label="{{t $l "history.state"}}"><span class="pill" data-state="{{if eq .State "running"}}run{{else}}off{{end}}">{{t $l (print "fetch.state." .State)}}</span>
-      {{if eq .State "running"}}<div class="progress" data-download="{{.ID}}"><div class="progress-head"><span data-download-text>{{if .Total}}{{t $l "fetch.of" (num $l .Done) (num $l .Total)}}{{end}}</span></div><div class="progress-bar{{if not .Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Done .Total}}%"></i></div></div>{{end}}</td>
+      {{if eq .State "running"}}<div class="progress" data-download="{{.ID}}"><div class="progress-head"><span data-download-text>{{if .Total}}{{t $l "fetch.of" (num $l .Done) (num $l .Total)}}{{end}}</span></div><div class="progress-bar{{if not .Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Done .Total}}%"></i></div></div>{{end}}
+      {{if .Note.Held}}<p class="sub">{{t $l "fetch.kept"}}</p><ul class="reasons">{{range .Note.Reasons}}<li>{{fetchReason $l .}}</li>{{end}}</ul>{{end}}</td>
     <td data-label="{{t $l "inbox.action"}}"><form class="btn-row" method="post">
       {{if eq .State "paused"}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/fortsetzen">{{t $l "fetch.resume"}}</button>{{else}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/anhalten">{{t $l "fetch.pause"}}</button>{{end}}
       <button class="btn btn-danger btn-sm" formaction="/nachschub/eintrag/{{.ID}}/loeschen">{{t $l "fetch.delete"}}</button></form></td>

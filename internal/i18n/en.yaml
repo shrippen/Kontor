@@ -92,6 +92,14 @@ watch.watched: Watched
 watch.nobody: "Nobody is watched yet: search below or pick from the suggestions."
 watch.discography: Discography
 watch.since: Tell from
+watch.mode: "New releases"
+watch.mode.tell: "tell me, I decide"
+watch.mode.fetch: "fetch at once"
+watch.mode.hint: "“Fetch at once” fetches all that came out since this day and the library lacks, through the plugins under “Downloads”. While the day is not known, it waits."
+watch.want: "Quality to fetch"
+watch.fetch: "Fetch"
+watch.fetched: "in the downloads"
+watch.got.failed: "Fetching failed"
 watch.save: Save profile
 watch.ask: Ask now
 watch.stop: Stop watching
@@ -378,6 +386,7 @@ fetch.resume: "Resume"
 fetch.retry: "Retry"
 fetch.delete: "Delete"
 fetch.held: "Held back"
+fetch.kept: "Files are here already, but fail the check:"
 fetch.held.hint: "Loaded, but it failed the check. The files stay until you decide."
 fetch.hand: "Hand over anyway"
 fetch.get: "Get an album"

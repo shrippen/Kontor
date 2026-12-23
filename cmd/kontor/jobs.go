@@ -100,7 +100,7 @@ func (a *app) watchInbox(ctx context.Context) {
 // newWatch watches artists and sends the messages, also about what the inbox
 // found. Its run (artists.Run) asks every artist once a day, also while
 // read-only: it changes no music.
-func newWatch(d *sql.DB, mb *musicbrainz.Client, in *inbox.Service) *watch.Service {
+func newWatch(d *sql.DB, mb *musicbrainz.Client, in *inbox.Service, getter watch.Getter) *watch.Service {
 	var sender watch.Sender
 	if address := os.Getenv(notifyEnv); address != "" {
 		client, err := notify.New(address, nil)
@@ -110,7 +110,7 @@ func newWatch(d *sql.DB, mb *musicbrainz.Client, in *inbox.Service) *watch.Servi
 			sender = client
 		}
 	}
-	artists := watch.New(repos.NewWatched(d), repos.NewAlbums(d), mb, sender)
+	artists := watch.New(repos.NewWatched(d), repos.NewAlbums(d), mb, sender, getter)
 	if sender != nil {
 		in.OnHit(artists.Report)
 	}
