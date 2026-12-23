@@ -13,7 +13,6 @@ import (
 
 	"go.senan.xyz/taglib"
 
-	"kontor/internal/db"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
@@ -34,11 +33,7 @@ type world struct {
 
 func newWorld(t *testing.T) world {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	w := world{folders: testkit.Folders(t), db: d, imports: new(time.Duration)}
 	if err := w.good().Adopt(); err != nil {
 		t.Fatal(err)
