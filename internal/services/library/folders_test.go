@@ -73,11 +73,10 @@ func TestOdd(t *testing.T) {
 	}
 }
 
-// What the scan did not read is never called empty: a hidden folder, a copy
-// that broke off.
-func TestTreeUnread(t *testing.T) {
-	w := newWorld(t)
-	for _, name := range []string{"Old/.alt/01.flac", "Tmp/.kontor-1.flac", "Two/.kontor-2.flac", "Two/CD1/.kontor-3.flac", "Mix/.kontor-4.flac", "Mix/cover.jpg", "Ann/Fog/.x/a"} {
+// touch writes small files into the library, with their folders.
+func (w world) touch(t *testing.T, names ...string) {
+	t.Helper()
+	for _, name := range names {
 		if err := os.MkdirAll(filepath.Dir(w.path(name)), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -85,7 +84,14 @@ func TestTreeUnread(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.Remove(w.path("Two/CD1/.kontor-3.flac")); err != nil { // CD1 is empty
+}
+
+// What the scan did not read is never called empty: a hidden folder, a copy
+// that broke off.
+func TestTreeUnread(t *testing.T) {
+	w := newWorld(t)
+	w.touch(t, "Old/.alt/01.flac", "Tmp/.kontor-1.flac", "Two/.kontor-2.flac", "Two/CD1/a", "Mix/.kontor-4.flac", "Mix/cover.jpg", "Ann/Fog/.x/a")
+	if err := os.Remove(w.path("Two/CD1/a")); err != nil { // CD1 is empty
 		t.Fatal(err)
 	}
 	w.audio(t, "Ann/Fog/01.flac", model.Tags{"ALBUM": {"Fog"}})
