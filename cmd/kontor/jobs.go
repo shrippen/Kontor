@@ -21,6 +21,9 @@ import (
 // is a secret: only ever in the environment and in memory.
 const notifyEnv = "KONTOR_NOTIFY_URL"
 
+// revisedBeat is how often some albums are compared with MusicBrainz.
+const revisedBeat = time.Hour
+
 // The Navidrome login is only ever in the environment and in memory.
 const (
 	navidromeUserEnv     = "KONTOR_NAVIDROME_USER"
@@ -75,6 +78,23 @@ func (a *app) checkSound(ctx context.Context) {
 		stop()
 		if ctx.Err() != nil {
 			return
+		}
+	}
+}
+
+// checkRevised compares some albums each hour with MusicBrainz (Z-03), first
+// once the library had time to be read.
+func (a *app) checkRevised(ctx context.Context) {
+	tick := time.NewTicker(revisedBeat)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		if err := a.library.CheckRevised(ctx, a.source, time.Now()); err != nil && ctx.Err() == nil {
+			slog.Error("look for changed entries", "err", err)
 		}
 	}
 }

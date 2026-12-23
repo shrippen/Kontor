@@ -101,6 +101,7 @@ type app struct {
 	entries *waiting.Service
 	auth    *auth.Service
 	refresh *library.Refresh // nil: Navidrome is not told
+	source  *musicbrainz.Client
 }
 
 func configDir() string {
@@ -168,6 +169,7 @@ func open() (*app, error) {
 		entries: entries,
 		auth:    auth.New(repos.NewAuth(d)),
 		refresh: refresh,
+		source:  mb,
 	}, nil
 }
 

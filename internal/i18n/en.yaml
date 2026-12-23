@@ -281,6 +281,27 @@ hint.folder: Folder does not fit the rules
 hint.folder.text: "The path rules want another folder. Proposal: move it, with a preview."
 hint.rule: Special rule not followed
 hint.rule.text: "The album lies where the general rule puts it, but a special rule wants another folder, such as under Soundtracks. Proposal: move them together if the special rule holds; else change the rule."
+revised.title: Changed entries
+revised.sub: "Kontor asks MusicBrainz for each album of the library, at most every 30 days per album, and compares. This page only shows, it changes nothing."
+revised.asked: "%s of %s albums with an entry compared"
+revised.count: "Albums where MusicBrainz says otherwise than your files: %s"
+revised.none: No difference found so far.
+revised.what: What
+revised.is: In the files
+revised.now: At MusicBrainz
+revised.gone: no longer there
+revised.tracks: "Tracks:"
+revised.hide: Hide until something changes again
+revised.tag.ALBUM: Album
+revised.tag.ALBUMARTIST: Album artist
+revised.tag.DATE: Date
+revised.tag.RELEASECOUNTRY: Country
+revised.tag.LABEL: Label
+revised.tag.CATALOGNUMBER: Catalogue number
+revised.tag.BARCODE: Barcode
+revised.tag.MUSICBRAINZ_ALBUMID: Entry
+revised.tag.TITLE: Title
+revised.tag.ARTIST: Artist
 folders.title: Folders of the library
 folders.sub: "As the last scan found them. This only shows, nothing is changed. Hidden folders (starting with a dot) are left out."
 folders.tree: Folder tree

@@ -54,6 +54,7 @@ func (a *app) serve(ctx context.Context) error {
 	go a.backup(ctx)
 	go a.rescan(ctx)
 	go a.checkSound(ctx)
+	go a.checkRevised(ctx)
 	go a.watchInbox(ctx)
 	go a.work(ctx)
 	go a.artists.Run(ctx)
