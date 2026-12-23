@@ -20,14 +20,14 @@ const short = 64 << 10
 // check reads a file and tells whether its sound is whole (E-13), by what
 // the format itself says of it, without decoding:
 //
-//	FLAC, Ogg  each block has a checksum and a number: any change shows
-//	MP3        each frame says where the next begins: a gap or a cut shows
-//	M4A, WAV   the length is written in front: only a cut shows
+//	FLAC, Ogg      each block has a checksum and a number: any change shows
+//	MP3            each frame says where the next begins: a gap or a cut shows
+//	M4A, M4B, WAV  the length is written in front: only a cut shows
 //
 // A FLAC or MP3 that does not say how long it is may lack its end unseen if
 // it stops between two blocks, such an MP3 also a gap of whole blocks. So may
 // a WAV written into a pipe, and RF64. Zeros in place of sound do not show in
-// M4A and WAV: there they may be silence.
+// M4A, M4B and WAV: there they may be silence.
 // Other formats are always Whole.
 func check(abs string) (model.Damage, error) {
 	f, err := os.Open(abs)
