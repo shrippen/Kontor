@@ -85,7 +85,7 @@ func (r *Matches) SetFiles(folder string, albums []model.Group) error {
 
 // All returns what was found, by folder.
 func (r *Matches) All() (map[string]model.Found, error) {
-	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries FROM matches")
+	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries, before_m4b FROM matches")
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func (r *Matches) All() (map[string]model.Found, error) {
 		var f model.Found
 		var changed, searched int64
 		var candidates, sound, albums, damaged string
-		if err := rows.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem, &sound, &f.Existing, &albums, &damaged, &f.Tries); err != nil {
+		if err := rows.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem, &sound, &f.Existing, &albums, &damaged, &f.Tries, &f.BeforeM4B); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(candidates), &f.Candidates); err != nil {

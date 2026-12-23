@@ -27,8 +27,9 @@ import (
 //go:embed testdata/silence.*
 var samples embed.FS
 
-// Formats are the audio formats there is a sample of: silence.
-var Formats = []string{".flac", ".mp3", ".m4a", ".opus", ".ogg", ".wma", ".wav", ".aiff"}
+// Formats are the audio formats there is a sample of: silence, in the m4b with two
+// chapters.
+var Formats = []string{".flac", ".mp3", ".m4a", ".m4b", ".opus", ".ogg", ".wma", ".wav", ".aiff"}
 
 // Folders creates the three music folders in a temporary place.
 func Folders(t *testing.T) files.Folders {

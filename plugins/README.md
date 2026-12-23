@@ -81,7 +81,8 @@ Neue Releases eines Künstlers. Höchstens 1000 Treffer.
 ### search
 
 Album suchen; leere Angaben fehlen. Hat der Nutzer eine Adresse genannt, kommt statt allem anderen
-`url`; der erste Treffer zählt. Höchstens 1000 Treffer, Form wie bei `releases`.
+`url`; der erste Treffer zählt. Kontor fragt damit jedes Plugin: Eine Adresse eines anderen Dienstes
+muss es mit `error` ablehnen. Höchstens 1000 Treffer, Form wie bei `releases`.
 
 ```json
 {"cmd":"search","id":"4","session":"…","artist":"Kraftwerk","title":"Autobahn","barcode":"5099996601723","tracks":5}

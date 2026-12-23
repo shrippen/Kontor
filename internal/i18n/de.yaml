@@ -278,7 +278,7 @@ hint.tracks.text: "Das Album hat weniger Titel, als die Tags zählen. Vorschlag:
 hint.unreadable: Dateien nicht lesbar
 hint.unreadable.text: "Mindestens ein Titel lässt sich nicht lesen. Vorschlag: die Datei prüfen oder neu holen."
 hint.damaged: Beschädigte Dateien
-hint.damaged.text: "Bei mindestens einem Titel fehlt Ton oder ist verändert, oder die Datei lässt sich nicht lesen. Vorschlag: die Datei neu holen. Bei M4A und WAV fällt nur ein fehlendes Ende auf; andere Formate als FLAC, MP3, Ogg, Opus, M4A und WAV prüft Kontor nicht."
+hint.damaged.text: "Bei mindestens einem Titel fehlt Ton oder ist verändert, oder die Datei lässt sich nicht lesen. Vorschlag: die Datei neu holen. Bei M4A, M4B und WAV fällt nur ein fehlendes Ende auf; andere Formate als FLAC, MP3, Ogg, Opus, M4A, M4B und WAV prüft Kontor nicht."
 hint.cover: Kein Cover
 hint.cover.text: "Weder Bilddatei noch Bild in den Titeln. Vorschlag: das Cover von MusicBrainz holen."
 hint.year: Jahr fehlt oder unplausibel
