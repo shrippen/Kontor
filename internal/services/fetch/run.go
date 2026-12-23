@@ -209,13 +209,38 @@ func (s *Service) owned(d model.Download, hit plugin.Release) (string, bool, err
 	if d.Note.Anyway || d.Title == "" {
 		return "", false, nil
 	}
-	cards, err := s.albums.Cards()
+	cards, err := s.cards()
 	if err != nil {
 		return "", false, err
 	}
 	sought := checks.Sought{Artist: d.Artist, Title: d.Title, Tracks: max(d.Tracks, hit.Tracks), Quality: ordered(d)}
 	folder, owned := checks.Owned(cards, sought)
 	return folder, owned, nil
+}
+
+// cards are the albums of the library, each also under the artist names its
+// release credits: sought may be any of them.
+func (s *Service) cards() ([]model.Card, error) {
+	cards, err := s.albums.Cards()
+	if err != nil {
+		return nil, err
+	}
+	credited, err := s.albums.Credited()
+	if err != nil {
+		return nil, err
+	}
+
+	for _, card := range cards {
+		for _, name := range credited[card.Folder] {
+			if name == card.Artist {
+				continue
+			}
+			other := card
+			other.Artist = name
+			cards = append(cards, other)
+		}
+	}
+	return cards, nil
 }
 
 // load fetches, checks and hands over. One fetch of a plugin at a time
