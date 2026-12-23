@@ -247,9 +247,9 @@ func TestFingerprintMoved(t *testing.T) {
 	}
 }
 
-// movedSure is a world whose folder of prepare the sound told surely, moved
-// to auto while the key is refused.
-func movedSure(t *testing.T) (*waitWorld, time.Time) {
+// heardSure is a world whose folder of prepare the sound told surely, with a
+// key that is refused from then on.
+func heardSure(t *testing.T) (*waitWorld, time.Time) {
 	t.Helper()
 	w, _ := newEars(t)
 	if err := w.changes.Adopt(); err != nil {
@@ -263,6 +263,13 @@ func movedSure(t *testing.T) (*waitWorld, time.Time) {
 	}
 
 	w.prints.refused.Store(true)
+	return w, now
+}
+
+// movedSure is heardSure with the folder moved to auto.
+func movedSure(t *testing.T) (*waitWorld, time.Time) {
+	t.Helper()
+	w, now := heardSure(t)
 	move := ask{kind: askMove, folder: "prepare/Fer", lane: autoLane}
 	if err := w.takeAsked(context.Background(), move); err != nil {
 		t.Fatal(err)
@@ -282,6 +289,38 @@ func (w *waitWorld) imported(folder string) bool {
 	return errors.Is(err, fs.ErrNotExist)
 }
 
+// retag names another album in the files of heardSure: names as long as the
+// old ones and the same comments keep their size.
+func retag(t *testing.T, dir string) {
+	t.Helper()
+	of := ferryTags("Other Album", "Some Duo")
+	for i := 1; i <= 2; i++ {
+		tags := of(i)
+		tags["COMMENT"] = []string{fmt.Sprint("prepare/Fer", i)}
+		testkit.Audio(t, filepath.Join(dir, fmt.Sprintf("%02d.flac", i)), tags)
+	}
+}
+
+// A folder written after the ask was checked is not moved: the row would
+// take the old hit for what is there now.
+func TestFingerprintRetaggedMoving(t *testing.T) {
+	w, now := heardSure(t)
+	row := w.row(t, "prepare/Fer")
+	retag(t, filepath.Join(w.folders[model.RootInbox], "prepare/Fer"))
+	move := ask{kind: askMove, folder: "prepare/Fer", lane: autoLane}
+	if err := w.shelveLocked(context.Background(), row, move); err != nil {
+		t.Fatal(err)
+	}
+	if w.imported("prepare/Fer") {
+		t.Error("moved")
+	}
+
+	w.pass(t, now.Add(time.Hour))
+	if row := w.row(t, "prepare/Fer"); w.imported("prepare/Fer") || row.Folder == "" {
+		t.Errorf("row %+v", row)
+	}
+}
+
 // Files retagged after a move keep their size, in FLAC: the old hit is not
 // theirs, also when the editor puts the time of writing back.
 func TestFingerprintRetagged(t *testing.T) {
@@ -297,13 +336,7 @@ func TestFingerprintRetagged(t *testing.T) {
 				}
 				before[file] = info
 			}
-			// Names as long as the old ones, and the same comments.
-			of := ferryTags("Other Album", "Some Duo")
-			for i := 1; i <= 2; i++ {
-				tags := of(i)
-				tags["COMMENT"] = []string{fmt.Sprint("prepare/Fer", i)}
-				testkit.Audio(t, filepath.Join(dir, fmt.Sprintf("%02d.flac", i)), tags)
-			}
+			retag(t, dir)
 			for file, was := range before {
 				path := filepath.Join(dir, file)
 				if info, err := os.Stat(path); err != nil || info.Size() != was.Size() {

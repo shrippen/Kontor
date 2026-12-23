@@ -11,6 +11,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/jobs"
 )
 
 var (
@@ -183,7 +184,12 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 	if a.kind == askTrash {
 		what, to = "delete", plan.InTrash(f.Folder, time.Now())
 	}
-	if err := s.shelve(f.Folder, to); err != nil {
+	err = s.shelve(ctx, f, to, a.kind)
+	if errors.Is(err, errWritten) {
+		slog.Warn("ask dropped: folder changed or not quiet", "folder", f.Folder)
+		return nil
+	}
+	if err != nil {
 		return s.outcome(ctx, f, what, err, retryNever)
 	}
 	slog.Info("album "+what+" done", "folder", f.Folder)
@@ -218,13 +224,28 @@ func (s *Service) carry(ctx context.Context, f model.Found, to string) error {
 	return s.matches.Set(f)
 }
 
-// shelve plans and carries out the move of every file of an inbox folder.
-func (s *Service) shelve(folder string, to model.Place) error {
-	held, err := s.held(model.Place{Root: model.RootInbox, Rel: folder})
+// errWritten means the folder was written to after its ask was checked.
+var errWritten = errors.New("the folder was written to")
+
+// shelve plans and carries out the move of every file of an inbox folder. A
+// move to a lane needs the folder as searched still: carry takes what is
+// there afterwards for it, and reading the sums takes a while. Later writes
+// are refused by the sums.
+func (s *Service) shelve(ctx context.Context, f model.Found, to model.Place, kind jobs.Kind) error {
+	held, err := s.held(model.Place{Root: model.RootInbox, Rel: f.Folder})
 	if err != nil {
 		return err
 	}
-	planned, err := plan.Shelve(folder, held, to)
+	if kind == askMove {
+		current, err := s.holding(ctx)
+		if err != nil {
+			return err
+		}
+		if unit, ok := current[f.Folder]; !ok || !same(f, unit) {
+			return errWritten
+		}
+	}
+	planned, err := plan.Shelve(f.Folder, held, to)
 	if err != nil {
 		return err
 	}
