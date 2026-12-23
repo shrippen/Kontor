@@ -180,7 +180,7 @@ func (f *Failing) half(step model.Step) {
 		panic(err)
 	}
 	_ = os.MkdirAll(filepath.Dir(to), 0o755)
-	_ = os.WriteFile(filepath.Join(filepath.Dir(to), scan.TempPrefix+filepath.Base(to)), []byte("half"), 0o644)
+	_ = os.WriteFile(filepath.Join(filepath.Dir(to), model.OwnPrefix+filepath.Base(to)), []byte("half"), 0o644)
 }
 
 func check(t *testing.T, err error) {

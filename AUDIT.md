@@ -18,6 +18,8 @@ Gezählt sind Programm, Tests, Werkzeuge und Plugins, ohne Entwürfe (`skizzen`)
 Die Wartungsseite schlägt vor, welche Alben umziehen sollten. Die Seite „Regeln ausprobieren“ zeigt, was andere Regeln täten. Beide berechnen den Zielordner selbst. Beide entscheiden auch selbst, wann ein Ziel nicht geht, weil dort schon ein Album liegt oder mehrere dorthin wollen. Heute kommen beide zum selben Ergebnis. Wer die Regel für belegte Ordner ändert, muss aber beide Stellen finden; sonst verspricht die Probe etwas anderes, als die Wartung danach vorschlägt. Vorschlag: eine gemeinsame Funktion für Zielordner und Zusammenstoß, die beide Seiten benutzen. Aufwand klein, Risiko gering (beide Wege haben Tests, auch für Zusammenstöße). Beleg: `internal/services/library/library.go:168-214`, `internal/services/library/trial.go:41-86`, `internal/services/library/trial.go:112-118`.
 
 ### 2. Gemeinsame Namen und Listen stehen wieder mehrfach im Code.
+Behoben: #112
+
 Die eigene Regel sagt: Ein Name, den zwei Bausteine brauchen, steht einmal zentral. Dagegen verstoßen vier Dinge:
 - **Cover:** Welche Datei als Cover gilt, steht zentral und noch einmal im Baustein für Prüfungen. Die Fassungen weichen ab: „Cover.PNG“ gilt nur in einer als Cover.
 - **Eigene Dateien:** Die Vorsilbe für Kontors eigene Dateien (`.kontor-`) steht zweimal.

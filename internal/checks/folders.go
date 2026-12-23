@@ -9,10 +9,6 @@ import (
 	"kontor/internal/model"
 )
 
-// ownPrefix starts the names of Kontor's own files, such as the mark of the
-// library.
-const ownPrefix = ".kontor-"
-
 // litterExts are left behind by systems and programs: a move may leave them,
 // but they do not belong to an album.
 var litterExts = map[string]bool{".directory": true, ".db": true, ".ini": true}
@@ -30,7 +26,7 @@ func Foreign(isMusic func(name string) bool, listings ...map[string][]model.File
 			for _, f := range files {
 				ext := strings.ToLower(filepath.Ext(f.Name))
 				goes := leftoverExts[ext] && !litterExts[ext] || hidingExts[ext] || rareExts[ext]
-				if goes || isMusic(f.Name) || strings.HasPrefix(f.Name, ownPrefix) {
+				if goes || isMusic(f.Name) || strings.HasPrefix(f.Name, model.OwnPrefix) {
 					continue
 				}
 				out = append(out, model.AlbumFile{Folder: folder, File: f})

@@ -97,6 +97,10 @@ type Step struct {
 	Images  ImageAction // of a copy step, else ImagesKeep
 }
 
+// OwnPrefix starts the names of Kontor's own files: the mark of the library,
+// and what is half written.
+const OwnPrefix = ".kontor-"
+
 // CoverStem is the name the cover of an album gets in the library (E-18).
 const CoverStem = "cover"
 

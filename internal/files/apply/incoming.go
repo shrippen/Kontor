@@ -13,13 +13,12 @@ import (
 	"golang.org/x/sys/unix"
 
 	"kontor/internal/files"
-	"kontor/internal/files/scan"
 	"kontor/internal/model"
 )
 
 // uploadPrefix starts the name of a folder that is not complete yet; as
 // every hidden one, no scan sees it.
-const uploadPrefix = scan.TempPrefix + "upload-"
+const uploadPrefix = model.OwnPrefix + "upload-"
 
 // Incoming is a folder on its way from the browser into the inbox (E-15):
 //

@@ -12,13 +12,11 @@ import (
 // What is compared of an album and of each track (Z-03). Other tags are left
 // out: they were often never written, or by the owner.
 var (
-	albumFacts = []string{model.TagAlbum, model.TagAlbumArtist, model.TagDate, model.TagReleaseCountry, model.TagLabel, tagCatalog, tagBarcode, model.TagReleaseID}
+	albumFacts = []string{model.TagAlbum, model.TagAlbumArtist, model.TagDate, model.TagReleaseCountry, model.TagLabel, model.TagCatalogNumber, model.TagBarcode, model.TagReleaseID}
 	trackFacts = []string{model.TagTitle, model.TagArtist}
 )
 
 const (
-	tagCatalog        = "CATALOGNUMBER"
-	tagBarcode        = "BARCODE"
 	tagReleaseTrackID = "MUSICBRAINZ_RELEASETRACKID"
 )
 

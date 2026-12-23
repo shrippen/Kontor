@@ -16,7 +16,7 @@ import (
 func TestNames(t *testing.T) {
 	folders := testkit.Folders(t)
 	dir := filepath.Join(folders[model.RootInbox], "preview", "a")
-	for _, name := range []string{"01.flac", "notes.txt", ".hidden", "CD2/02.flac", "Scans/back.jpg", scan.TempPrefix + "half"} {
+	for _, name := range []string{"01.flac", "notes.txt", ".hidden", "CD2/02.flac", "Scans/back.jpg", model.OwnPrefix + "half"} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
 			t.Fatal(err)
 		}

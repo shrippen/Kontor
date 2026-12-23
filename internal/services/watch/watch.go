@@ -50,12 +50,6 @@ var (
 	ErrQuery = errors.New("a search needs a name")
 )
 
-// What a profile may choose.
-var (
-	modes     = []model.WatchMode{model.WatchTell, model.WatchFetch}
-	qualities = []model.Quality{model.QualityLossless, model.QualityHiRes, model.QualityLossy}
-)
-
 // defaultKinds are what is watched for at first. A label or series is often
 // one of soundtracks or compilations.
 var defaultKinds = map[model.WatchKind][]string{
@@ -430,7 +424,7 @@ func (s *Service) SetProfile(artist model.Watched) error {
 	if _, err := time.Parse(model.DateFormat, artist.Since); err != nil {
 		return ErrSince
 	}
-	if !slices.Contains(modes, artist.Mode) || !slices.Contains(qualities, artist.Quality) {
+	if !slices.Contains(model.WatchModes, artist.Mode) || !slices.Contains(model.WatchQualities, artist.Quality) {
 		return ErrChoice
 	}
 	if err := s.store.SetProfile(artist); err != nil {

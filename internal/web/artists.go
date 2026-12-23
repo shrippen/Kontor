@@ -43,12 +43,8 @@ type newsList struct {
 	CanFetch bool
 }
 
-// The choices of a search and of a profile, as the page lists them.
-var (
-	whatChoices = []model.WatchKind{model.WatchArtist, model.WatchLabel, model.WatchSeries}
-	modeChoices = []model.WatchMode{model.WatchTell, model.WatchFetch}
-	wantChoices = []model.Quality{model.QualityLossless, model.QualityHiRes, model.QualityLossy}
-)
+// whatChoices are the choices of a search, as the page lists them.
+var whatChoices = []model.WatchKind{model.WatchArtist, model.WatchLabel, model.WatchSeries}
 
 type kindBox struct {
 	Kind string
@@ -81,10 +77,10 @@ func newProfileTexts(lang i18n.Lang) profileTexts {
 	for _, kind := range kindChoices {
 		texts.kinds = append(texts.kinds, choice{Value: kind, Label: kindName(lang, kind)})
 	}
-	for _, mode := range modeChoices {
+	for _, mode := range model.WatchModes {
 		texts.modes = append(texts.modes, choice{Value: string(mode), Label: i18n.T(lang, "watch.mode."+string(mode))})
 	}
-	for _, want := range wantChoices {
+	for _, want := range model.WatchQualities {
 		texts.wants = append(texts.wants, choice{Value: string(want), Label: i18n.T(lang, "value."+string(want))})
 	}
 	return texts
