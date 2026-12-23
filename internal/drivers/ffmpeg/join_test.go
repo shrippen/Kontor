@@ -429,3 +429,56 @@ func TestJoinWriteFails(t *testing.T) {
 		only(t, out)
 	}
 }
+
+// ffprobe tells the rate that comes out, twice that of the packets, for
+// HE-AAC: a bare .aac was taken for half as long and refused.
+func TestSoundLengthBare(t *testing.T) {
+	for profile, want := range map[string]time.Duration{"LC": 1024 * time.Millisecond, "HE-AAC": 2048 * time.Millisecond, "HE-AACv2": 2048 * time.Millisecond} {
+		var found report
+		text := `{"streams":[{"codec_type":"audio","codec_name":"aac","profile":"` + profile + `","sample_rate":"48000","channels":2,"nb_read_packets":"48","duration":"9"}],"format":{"format_name":"aac"}}`
+		if err := json.Unmarshal([]byte(text), &found); err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := firstSound(found); !ok || got.length != want {
+			t.Errorf("%s: %s, want %s", profile, got.length, want)
+		}
+	}
+}
+
+// The m4b may differ from its sound by one part's slack, however many parts
+// it has: with 200 of them 18 s could go missing.
+func TestJoinSlack(t *testing.T) {
+	var parts []Part
+	var sources []source
+	joined := sound{rate: 44100}
+	for range 200 {
+		parts = append(parts, Part{File: "x", Name: "x"})
+		sources = append(sources, source{rate: 44100, length: time.Minute})
+		joined.samples = append(joined.samples, 60*44100)
+	}
+	book, err := layOut(parts, sources, joined, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if book.length != 200*time.Minute || book.slack > 100*time.Millisecond {
+		t.Errorf("%s give or take %s", book.length, book.slack)
+	}
+}
+
+// A full disk is not the fault of the source, whose sound is copied.
+func TestJoinCopyFullDisk(t *testing.T) {
+	const full = "/dev/full"
+	if _, err := os.Stat(full); err != nil {
+		t.Skip(err)
+	}
+	c := realClient(t)
+	part := makeTone(t, c, filepath.Join(t.TempDir(), "n.m4a"), 2, "-c:a", "aac")
+	sources, err := c.probeAll(context.Background(), []Part{part})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.copyParts(context.Background(), []Part{part}, sources, full, func(time.Duration) {})
+	if !errors.Is(err, errFailed) || errors.Is(err, errDecode) {
+		t.Errorf("%v", err)
+	}
+}

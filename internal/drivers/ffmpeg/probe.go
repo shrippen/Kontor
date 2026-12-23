@@ -39,6 +39,15 @@ type source struct {
 
 func (s source) slack() time.Duration { return span(slackSamples, s.rate) }
 
+// packetSamples is how many samples come out of one packet of AAC: HE-AAC
+// doubles the rate it is stored with, and ffprobe tells the doubled one.
+func (s source) packetSamples() int64 {
+	if strings.HasPrefix(s.profile, "HE-AAC") {
+		return 2 * frameSamples
+	}
+	return frameSamples
+}
+
 func (s source) lossless() bool {
 	switch s.codec {
 	case "flac", "alac", "wavpack", "ape", "tta", "wmalossless", "truehd", "mlp":
@@ -128,7 +137,7 @@ func firstSound(found report) (source, bool) {
 		}
 		// Bare AAC has no length; ffprobe guesses it from the bit rate.
 		if found.Format.Name == "aac" {
-			out.length = span(out.packets*frameSamples, out.rate)
+			out.length = span(out.packets*out.packetSamples(), out.rate)
 		}
 		return out, out.length > 0
 	}

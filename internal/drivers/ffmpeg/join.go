@@ -64,7 +64,9 @@ type sound struct {
 
 // Join writes the parts, in this order, as one m4b to a path where nothing
 // lies. Without chapters each part is one. progress, if not nil, is told how
-// much of the sound is done.
+// much of the sound is done. A part whose end is missing is refused only if
+// its format tells: Ogg, Opus, MP2, bare AAC and MP3 without a length in the
+// file do not.
 func (c *Client) Join(ctx context.Context, parts []Part, chapters []model.Chapter, to string, progress func(time.Duration)) error {
 	if err := refuse(parts, chapters, to); err != nil {
 		return err
@@ -99,8 +101,25 @@ func (c *Client) Join(ctx context.Context, parts []Part, chapters []model.Chapte
 	if err := c.verify(ctx, out, book); err != nil {
 		return err
 	}
+	// On the disk before it has its name: the originals go once it is there.
+	if err := flush(out); err != nil {
+		return err
+	}
 	// A link, unlike a rename, never replaces what appeared meanwhile.
-	return os.Link(out, to)
+	if err := os.Link(out, to); err != nil {
+		return err
+	}
+	return flush(filepath.Dir(to))
+}
+
+// flush waits until a file or folder is on the disk.
+func flush(path string) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	return file.Sync()
 }
 
 // refuse says what is wrong with a request before any work is done.
@@ -154,9 +173,13 @@ func (c *Client) copyParts(ctx context.Context, parts []Part, sources []source, 
 	}
 	defer joined.Close()
 
-	done := int64(0)
+	done, disk := int64(0), &sink{to: joined}
 	for i, part := range parts {
-		if err := c.read(ctx, part.File, joined, "-c:a", "copy", "-f", "adts"); err != nil {
+		err := c.read(ctx, part.File, disk, "-c:a", "copy", "-f", "adts")
+		if disk.failed != nil {
+			return out, fmt.Errorf("%w: %w", errFailed, disk.failed)
+		}
+		if err != nil {
 			return out, err
 		}
 		out.samples = append(out.samples, sources[i].packets*frameSamples)
@@ -164,6 +187,21 @@ func (c *Client) copyParts(ctx context.Context, parts []Part, sources []source, 
 		progress(span(done, out.rate))
 	}
 	return out, joined.Close()
+}
+
+// sink keeps why writing failed: ffmpeg only says that its output closed, as
+// if the source were at fault.
+type sink struct {
+	to     io.Writer
+	failed error
+}
+
+func (s *sink) Write(p []byte) (int, error) {
+	n, err := s.to.Write(p)
+	if err != nil {
+		s.failed = err
+	}
+	return n, err
 }
 
 // read sends the first sound of a file to out. Any complaint of ffmpeg
@@ -299,8 +337,8 @@ func span(samples int64, rate int) time.Duration {
 // book is what the m4b must hold.
 type book struct {
 	chapters []model.Chapter
-	length   time.Duration // of the sources together
-	slack    time.Duration // how far the m4b may differ from it
+	length   time.Duration // of the sound of all parts
+	slack    time.Duration // how far the m4b may differ from it, however many
 }
 
 // layOut checks that every part gave as much sound as it says it has, and
@@ -317,11 +355,10 @@ func layOut(parts []Part, sources []source, joined sound, chapters []model.Chapt
 			out.chapters = append(out.chapters, model.Chapter{Start: span(before, joined.rate), Title: parts[i].Name})
 		}
 		before += joined.samples[i]
-		out.length += s.length
-		out.slack += s.slack()
 	}
 
 	end := span(before, joined.rate)
+	out.length, out.slack = end, span(slackSamples, joined.rate)
 	if last := out.chapters[len(out.chapters)-1]; last.Start >= end {
 		return out, fmt.Errorf("chapter at %s: the book ends at %s", last.Start, end)
 	}
