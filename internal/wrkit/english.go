@@ -19,7 +19,22 @@ func EnglishArtists(release model.Release) model.Release {
 	if json.Unmarshal(release.Source, &rel) != nil || !renameArtists(&rel) {
 		return release
 	}
-	named, err := fromRelease(&rel)
+	return retagged(release, &rel)
+}
+
+// OriginalArtists gives a release its artists' names as MusicBrainz leads
+// with them again, after EnglishArtists: an album may be tagged with those.
+func OriginalArtists(release model.Release) model.Release {
+	var rel musicbrainz.Release
+	if json.Unmarshal(release.Source, &rel) != nil {
+		return release
+	}
+	return retagged(release, &rel)
+}
+
+// retagged is release with the tags rel proposes, track by track.
+func retagged(release model.Release, rel *musicbrainz.Release) model.Release {
+	named, err := fromRelease(rel)
 	if err != nil || len(named.Tracks) != len(release.Tracks) {
 		return release
 	}
