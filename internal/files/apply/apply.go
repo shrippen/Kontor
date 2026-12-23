@@ -8,6 +8,7 @@
 package apply
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -109,21 +110,37 @@ func (w *Writer) Lock() (unlock func(), err error) {
 		return nil, ErrReadOnly
 	}
 
-	trash := w.folders[model.RootTrash]
-	if err := makeDir(trash); err != nil {
+	if err := makeDir(w.folders[model.RootTrash]); err != nil {
 		return nil, err
 	}
-	dir := trash
 	if w.lockDir != "" {
 		// Before the lock: folders that do not answer must not hold up the
 		// other writers.
 		if err := w.there(); err != nil {
 			return nil, err
 		}
-		dir = w.lockDir
-		if err := makeDir(dir); err != nil {
-			return nil, fmt.Errorf("lock: %w", err)
-		}
+	}
+	unlock, err = w.Hold()
+	if err != nil {
+		return nil, err
+	}
+	if err := w.probe(); err != nil {
+		unlock()
+		return nil, err
+	}
+	return unlock, nil
+}
+
+// Hold is Lock for a run that only reads: it keeps the writers out and leaves
+// the library alone, which may not even be writable. While read-only nobody
+// writes.
+func (w *Writer) Hold() (unlock func(), err error) {
+	if w.mode == ReadOnly {
+		return nil, ErrReadOnly
+	}
+	dir := cmp.Or(w.lockDir, w.folders[model.RootTrash])
+	if err := makeDir(dir); err != nil {
+		return nil, fmt.Errorf("lock: %w", err)
 	}
 	file, err := os.OpenFile(filepath.Join(dir, lockName), os.O_CREATE|os.O_RDWR, fileMode)
 	if err != nil {
@@ -132,10 +149,6 @@ func (w *Writer) Lock() (unlock func(), err error) {
 	if err := wait(file); err != nil {
 		file.Close()
 		return nil, fmt.Errorf("lock: %w", err)
-	}
-	if err := w.probe(); err != nil {
-		file.Close()
-		return nil, err
 	}
 	// Closing the file gives the lock back.
 	return func() { file.Close() }, nil

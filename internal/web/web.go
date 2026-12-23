@@ -15,6 +15,7 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/services/auth"
+	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/fetch"
 	"kontor/internal/services/history"
@@ -43,6 +44,7 @@ const coverAge = "private, max-age=3600"
 
 type server struct {
 	library *library.Service
+	books   *books.Service
 	inbox   *inbox.Service
 	history *history.Service
 	artists *watch.Service
@@ -53,8 +55,8 @@ type server struct {
 }
 
 // Handler returns all routes.
-func Handler(lib *library.Service, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, signIn *auth.Service) http.Handler {
-	s := &server{library: lib, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, auth: signIn, pages: parse()}
+func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, signIn *auth.Service) http.Handler {
+	s := &server{library: lib, books: novels, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, auth: signIn, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -110,7 +112,8 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, art
 	mux.HandleFunc("GET "+signInPath, s.signInPage)
 	mux.HandleFunc("POST "+signInPath, s.signIn)
 	mux.HandleFunc("POST /abmelden", s.signOut)
-	mux.HandleFunc("GET /stand", s.scanState)
+	mux.HandleFunc("GET "+statePath, s.scanState)
+	s.bookRoutes(mux)
 	s.fetchRoutes(mux)
 	s.entryRoutes(mux)
 
@@ -121,7 +124,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, art
 // parse reads every page together with the frame around it.
 func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "anmelden", "wartung", "regeln", "ordner", "eintraege", "eingang", "bestaetigen", "verlauf", "aenderung", "kuenstler", "diskografie", "nachschub", "eintragen", "vgmdb", "tags"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "anmelden", "wartung", "regeln", "ordner", "eintraege", "eingang", "bestaetigen", "verlauf", "aenderung", "kuenstler", "diskografie", "nachschub", "eintragen", "vgmdb", "tags"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
 	}
@@ -135,6 +138,8 @@ type view struct {
 	Title string
 	Data  any
 	Scan  library.Progress
+	Books []string // the libraries of audiobooks
+	Shelf string   // the one of them the page is about, or ""
 }
 
 func (s *server) render(w http.ResponseWriter, r *http.Request, page, title string, data any) {
@@ -144,9 +149,14 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, page, title stri
 // renderAs is render with another status; the status goes out after the
 // headers, else the browser gets gzip without being told.
 func (s *server) renderAs(w http.ResponseWriter, r *http.Request, status int, page, title string, data any) {
-	lang := i18n.Pick(r.Header.Get("Accept-Language"))
+	s.show(w, r, status, view{Page: page, Title: title, Data: data, Scan: s.library.Progress()})
+}
+
+// show writes a page; it fills in what all have in common.
+func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view) {
+	v.Lang, v.Books = i18n.Pick(r.Header.Get("Accept-Language")), s.books.Names()
 	var out strings.Builder
-	err := s.pages[page].Execute(&out, view{Lang: lang, Page: page, Title: title, Data: data, Scan: s.library.Progress()})
+	err := s.pages[v.Page].Execute(&out, v)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -172,7 +182,7 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
-	if errors.Is(err, library.ErrNoAlbum) || errors.Is(err, library.ErrNoFolder) || errors.Is(err, history.ErrNoChange) || errors.Is(err, waiting.ErrNoFolder) {
+	if errors.Is(err, library.ErrNoAlbum) || errors.Is(err, library.ErrNoFolder) || errors.Is(err, books.ErrNoLibrary) || errors.Is(err, books.ErrNoBook) || errors.Is(err, history.ErrNoChange) || errors.Is(err, waiting.ErrNoFolder) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
@@ -193,6 +203,11 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 
 func (s *server) cover(w http.ResponseWriter, r *http.Request) {
 	thumb, err := s.library.Thumb(r.PathValue("folder"))
+	s.picture(w, r, thumb, err)
+}
+
+// picture answers with a small cover, or that there is none.
+func (s *server) picture(w http.ResponseWriter, r *http.Request, thumb []byte, err error) {
 	if err != nil {
 		s.fail(w, err)
 		return

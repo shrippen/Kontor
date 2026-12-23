@@ -31,10 +31,12 @@ const (
 )
 
 // rescan reads what changed in the library when the server starts and then
-// every scan_every, so the pages follow the files without kontor scan.
+// every scan_every, so the pages follow the files without kontor scan. The
+// audiobooks come after the music.
 func (a *app) rescan(ctx context.Context) {
 	tick := time.NewTicker(a.set.ScanEvery)
 	defer tick.Stop()
+	books := a.followMusic(ctx)
 	for {
 		result, err := a.scan(ctx)
 		if err != nil && ctx.Err() == nil {
@@ -43,10 +45,48 @@ func (a *app) rescan(ctx context.Context) {
 		if err == nil {
 			slog.Info("library scanned", "albums", result.Albums, "read", result.Read, "gone", result.Gone)
 		}
+		books()
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
+		}
+	}
+}
+
+// followMusic reads each library of audiobooks whenever next is called, which
+// waits for none. Each has a run of its own: a folder that does not answer
+// holds up neither the music nor the others.
+func (a *app) followMusic(ctx context.Context) (next func()) {
+	var due []chan struct{}
+	for _, library := range a.books.Names() {
+		wake := make(chan struct{}, 1)
+		due = append(due, wake)
+		go a.rescanBooks(ctx, library, wake)
+	}
+	return func() {
+		for _, wake := range due {
+			select {
+			case wake <- struct{}{}:
+			default: // still reading, and due again after it
+			}
+		}
+	}
+}
+
+func (a *app) rescanBooks(ctx context.Context, library string, wake <-chan struct{}) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-wake:
+		}
+		result, err := a.scanBooks(ctx, library)
+		if err != nil && ctx.Err() == nil {
+			slog.Error("scan the audiobooks", "err", err)
+		}
+		if err == nil {
+			slog.Info("audiobooks scanned", "library", library, "books", result.Books, "read", result.Read, "gone", result.Gone)
 		}
 	}
 }

@@ -1,13 +1,16 @@
 {{define "navmain"}}<a href="/"{{if eq .Page "regal"}} aria-current="page"{{end}}>{{t .Lang "nav.shelf"}}</a><a href="/bibliothek"{{if eq .Page "bibliothek" "tags"}} aria-current="page"{{end}}>{{t .Lang "nav.library"}}</a><a href="/eingang"{{if eq .Page "eingang" "eintragen"}} aria-current="page"{{end}}>{{t .Lang "nav.inbox"}}</a><a href="/nachschub"{{if eq .Page "nachschub"}} aria-current="page"{{end}}>{{t .Lang "fetch.title"}}</a>{{end}}
-{{define "navmore"}}<a href="/kuenstler"{{if eq .Page "kuenstler" "diskografie"}} aria-current="page"{{end}}>{{t .Lang "nav.artists"}}</a><a href="/wartung"{{if eq .Page "wartung"}} aria-current="page"{{end}}>{{t .Lang "nav.upkeep"}}</a><a href="/verlauf"{{if eq .Page "verlauf" "aenderung"}} aria-current="page"{{end}}>{{t .Lang "nav.history"}}</a>{{end}}
+{{define "navmore"}}<a href="/kuenstler"{{if eq .Page "kuenstler" "diskografie"}} aria-current="page"{{end}}>{{t .Lang "nav.artists"}}</a>{{range .Books}}<a href="{{shelfURL .}}"{{if eq . $.Shelf}} aria-current="page"{{end}}>{{.}}</a>{{end}}<a href="/wartung"{{if eq .Page "wartung"}} aria-current="page"{{end}}>{{t .Lang "nav.upkeep"}}</a><a href="/verlauf"{{if eq .Page "verlauf" "aenderung"}} aria-current="page"{{end}}>{{t .Lang "nav.history"}}</a>{{end}}
 
-{{define "art"}}<span class="cover-art"{{if .Color}} style="--c:{{css .Color}}"{{end}}>{{if .Color}}<img src="{{coverURL .Folder}}" alt="" loading="lazy" decoding="async">{{end}}</span>{{end}}
+{{define "art"}}{{template "picture" (list .Color (coverURL .Folder))}}{{end}}
+
+{{/* picture is a cover: (its colour or "" for none, address). */}}
+{{define "picture"}}{{$c := index . 0}}<span class="cover-art"{{if $c}} style="--c:{{css $c}}"{{end}}>{{if $c}}<img src="{{index . 1}}" alt="" loading="lazy" decoding="async">{{end}}</span>{{end}}
 
 {{/* scan shows a running scan under the nav, or why the last one failed. */}}
 {{define "scan"}}{{with .Scan}}{{if .Running}}
-<div class="scan-strip" data-scan aria-live="polite" data-of="{{t $.Lang "scan.of" "%r" "%t"}}" data-done="{{t $.Lang "scan.done"}}" data-failed="{{t $.Lang "scan.failed" "%s"}}" data-lost="{{t $.Lang "scan.lost"}}">
+<div class="scan-strip" data-scan="{{stateURL $.Shelf}}" aria-live="polite" data-of="{{t $.Lang (scanText $.Shelf) "%r" "%t"}}" data-done="{{t $.Lang "scan.done"}}" data-failed="{{t $.Lang "scan.failed" "%s"}}" data-lost="{{t $.Lang "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar{{if not .Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Read .Total}}%"></i></div>
-  <span><span data-scan-text>{{if .Total}}{{t $.Lang "scan.of" (num $.Lang .Read) (num $.Lang .Total)}}{{else}}{{t $.Lang "scan.looking"}}{{end}}</span> <a href="" data-scan-reload hidden>{{t $.Lang "scan.reload"}}</a></span></div>
+  <span><span data-scan-text>{{if .Total}}{{t $.Lang (scanText $.Shelf) (num $.Lang .Read) (num $.Lang .Total)}}{{else}}{{t $.Lang "scan.looking"}}{{end}}</span> <a href="" data-scan-reload hidden>{{t $.Lang "scan.reload"}}</a></span></div>
 </div>
 <script src="/static/kontor.js" defer></script>
 {{else if .Err}}

@@ -10,12 +10,7 @@ import (
 	"kontor/internal/model"
 )
 
-const (
-	bookExt = ".m4b"
-	// What audiobookshelf reads beside the m4b.
-	descName   = "desc.txt"
-	readerName = "reader.txt"
-)
+const bookExt = ".m4b"
 
 // Tags audiobookshelf reads, by the names TagLib has for their items.
 const (
@@ -27,6 +22,13 @@ const (
 	tagMovement    = "MVNM"
 	tagMovementNo  = "MVIN"
 	tagPart        = "PART"
+)
+
+// Where audiobookshelf looks for the series of a book and its part, the first
+// that is there counts. ReadBook reads these, BookTags clears them.
+var (
+	seriesTags = []string{model.TagSeries, tagShow, tagMovement, tagGrouping}
+	partTags   = []string{model.TagSeriesPart, tagEpisode, tagMovementNo, tagPart}
 )
 
 // BookFiles is where a book comes from and where it goes.
@@ -83,8 +85,8 @@ func bookTexts(book model.Book, folder string) []Written {
 			out = append(out, Written{Path: path.Join(folder, name), Content: text + "\n"})
 		}
 	}
-	add(descName, book.Description)
-	add(readerName, strings.Join(book.Narrators, model.PeopleSep))
+	add(model.BookDesc, book.Description)
+	add(model.BookReader, strings.Join(book.Narrators, model.PeopleSep))
 	return out
 }
 
@@ -115,7 +117,7 @@ func BookTags(book model.Book) model.Tags {
 	}
 
 	// Read as series or part where those are missing.
-	for _, name := range []string{model.TagSeries, model.TagSeriesPart, tagShow, tagEpisode, tagGrouping, tagMovement, tagMovementNo, tagPart} {
+	for _, name := range slices.Concat(seriesTags, partTags) {
 		out[name] = nil
 	}
 	if len(book.Series) == 0 {
