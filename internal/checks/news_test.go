@@ -78,12 +78,12 @@ func TestNewsBy(t *testing.T) {
 		{ID: "b", Since: "2026-01-01", Kinds: kinds, Mode: model.WatchFetch},
 	}
 
-	fresh, _ := News(watched, groups, Known{Today: "2026-12-23", Fetched: map[string]bool{"own": true}})
+	fresh, _ := News(watched, groups, Known{Today: "2026-12-23", Got: map[string]model.DownloadState{"own": model.DownloadDone}})
 	by := map[string]string{}
 	for _, n := range fresh {
 		by[n.Group.ID] = n.By.ID
-		if n.Fetched != (n.Group.ID == "own") {
-			t.Errorf("%s: fetched %v", n.Group.ID, n.Fetched)
+		if (n.Got != "") != (n.Group.ID == "own") {
+			t.Errorf("%s: fetched %v", n.Group.ID, n.Got)
 		}
 	}
 	if by["shared"] != "b" || by["own"] != "a" {
@@ -95,15 +95,15 @@ func TestDiscography(t *testing.T) {
 	sections, have := Discography([]model.ReleaseGroup{
 		group("old", "2001", "Album"), group("new", "2020", "Album"), group("live", "2010", "Album", "Live"),
 		group("single", "2012", "Single"), group("untyped", "2012", ""),
-	}, Known{Owned: map[string]string{"old": "Ann/Old"}, Fetched: map[string]bool{"new": true}})
+	}, Known{Owned: map[string]string{"old": "Ann/Old"}, Got: map[string]model.DownloadState{"new": model.DownloadDone}})
 
 	var got []string
 	for _, s := range sections {
 		var titles []string
 		for _, w := range s.Works {
 			titles = append(titles, w.Group.ID+":"+w.Folder)
-			if w.Fetched != (w.Group.ID == "new") {
-				t.Errorf("%s: fetched %v", w.Group.ID, w.Fetched)
+			if (w.Got != "") != (w.Group.ID == "new") {
+				t.Errorf("%s: fetched %v", w.Group.ID, w.Got)
 			}
 		}
 		got = append(got, s.Kind+"="+strings.Join(titles, ","))
@@ -111,5 +111,32 @@ func TestDiscography(t *testing.T) {
 	want := []string{"Album=new:,old:Ann/Old", "Single=single:", "=untyped:", "Album · Live=live:"}
 	if have != 1 || !reflect.DeepEqual(got, want) {
 		t.Errorf("%d %q", have, got)
+	}
+}
+
+// Only a day that is sure lets a release be fetched by itself: a bare month
+// or year must be over, and must not have begun before the artist's day.
+func TestNewsOut(t *testing.T) {
+	watched := []model.Watched{{ID: "a", Since: "2026-11-10", Kinds: []string{model.KindAlbum}}}
+	dates := map[string]bool{"2026-12-23": true, "2026-11-10": true, "2026-12": false, "2026-11": false, "2026": false}
+	groups := map[string][]model.ReleaseGroup{}
+	for date := range dates {
+		groups["a"] = append(groups["a"], model.ReleaseGroup{ID: date, Type: model.KindAlbum, FirstDate: date})
+	}
+
+	fresh, _ := News(watched, groups, Known{Today: "2026-12-23"})
+	if len(fresh) != len(dates) {
+		t.Errorf("%d told", len(fresh))
+	}
+	for _, n := range fresh {
+		if n.Out != dates[n.Group.FirstDate] {
+			t.Errorf("%s: %v", n.Group.FirstDate, n.Out)
+		}
+	}
+	fresh, _ = News(watched, groups, Known{Today: "2027-01-01"})
+	for _, n := range fresh {
+		if want := dates[n.Group.FirstDate] || n.Group.FirstDate == "2026-12"; n.Out != want {
+			t.Errorf("a year later, %s: %v", n.Group.FirstDate, n.Out)
+		}
 	}
 }

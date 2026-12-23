@@ -125,6 +125,13 @@ func (r *rig) music(plugin string, n int) {
 	check(r.t, os.WriteFile(filepath.Join(dir, "cover.jpg"), testkit.Cover(r.t), 0o644))
 }
 
+// wish orders the album of the tests.
+func (r *rig) wish(quality model.Quality) {
+	r.t.Helper()
+	_, err := r.s.Queue("Ann", "Fog", quality)
+	check(r.t, err)
+}
+
 // build makes a service that does not run yet.
 func (r *rig) build(secret string, mode fetch.Mode) {
 	r.t.Helper()
@@ -210,7 +217,7 @@ func (r *rig) loading() {
 
 func (r *rig) queue() {
 	r.t.Helper()
-	check(r.t, r.s.Queue("Ann", "Fog", ""))
+	r.wish("")
 }
 
 func check(t *testing.T, err error) {
@@ -433,7 +440,7 @@ func TestAlreadyThere(t *testing.T) {
 
 	// Offered in hi-res, but only a CD is wished for.
 	r.write("one", "releases", strings.Replace(fog, "lossless", "hires", 1))
-	check(t, r.s.Queue("Ann", "Fog", model.QualityLossless))
+	r.wish(model.QualityLossless)
 	if got := r.ended(model.DownloadFailed); got.Have != "Ann/Fog" {
 		t.Errorf("%+v", got)
 	}

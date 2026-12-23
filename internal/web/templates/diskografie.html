@@ -17,7 +17,7 @@
     <td data-label="{{t $l "watch.date"}}">{{or .Group.FirstDate "–"}}</td>
     <td data-label="{{t $l "col.title"}}"><a href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{.Group.Title}}</a>{{with .Group.Artist}}<div class="sub">{{.}}</div>{{end}}</td>
     <td data-label="{{t $l "watch.library"}}">{{if .Folder}}<a class="pill" data-state="ok" href="{{albumURL .Folder}}">{{t $l "watch.here"}}</a>{{else}}<span class="pill" data-state="off">{{t $l "watch.lacks"}}</span>
-      {{if .Fetched}}<a class="pill" data-state="run" href="/nachschub">{{t $l "watch.fetched"}}</a>{{else if $can}}<form method="post" action="/kuenstler/{{$id}}/holen"><input type="hidden" name="werk" value="{{.Group.ID}}"><button class="btn btn-outline btn-sm">{{t $l "watch.fetch"}}</button></form>{{end}}{{end}}</td>
+      {{if eq .Got "failed"}}<a class="pill" data-state="failed" href="/nachschub">{{t $l "watch.got.failed"}}</a>{{end}}{{if and .Got (ne .Got "failed")}}<a class="pill" data-state="run" href="/nachschub">{{t $l "watch.fetched"}}</a>{{else if and $can (not .Coming)}}<form method="post" action="/kuenstler/{{$id}}/holen"><input type="hidden" name="werk" value="{{.Group.ID}}"><button class="btn btn-outline btn-sm">{{t $l "watch.fetch"}}</button></form>{{end}}{{end}}</td>
   </tr>{{end}}</tbody>
   </table></div></section>{{end}}
 </div>

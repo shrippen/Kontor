@@ -7,5 +7,9 @@ ALTER TABLE watched ADD COLUMN quality TEXT NOT NULL DEFAULT 'lossless';
 -- itself only once.
 CREATE TABLE news_fetched (
     group_id TEXT PRIMARY KEY,
+    download INTEGER NOT NULL, -- downloads.id; that one may be deleted since
     at       INTEGER NOT NULL  -- s since 1970
 ) WITHOUT ROWID;
+
+-- Catalogue: the name of an artist asked for that nothing here names.
+ALTER TABLE discography_asked ADD COLUMN name TEXT NOT NULL DEFAULT '';

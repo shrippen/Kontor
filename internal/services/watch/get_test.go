@@ -46,7 +46,7 @@ func TestFetchNew(t *testing.T) {
 	if want := []string{"Ann – Title 1 – hires"}; !reflect.DeepEqual(w.getter.queued, want) {
 		t.Errorf("queued %q", w.getter.queued)
 	}
-	if page, err := w.Overview(); err != nil || len(page.Fresh) != 1 || !page.Fresh[0].Fetched {
+	if page, err := w.Overview(); err != nil || len(page.Fresh) != 1 || page.Fresh[0].Got != model.DownloadWaiting {
 		t.Errorf("%+v, %v", page.Fresh, err)
 	}
 }
@@ -70,7 +70,72 @@ func TestFetchAsked(t *testing.T) {
 	if err := w.Fetch(ann, album("9", "").ID); !errors.Is(err, ErrNoRelease) {
 		t.Errorf("%v", err)
 	}
-	if want := []string{"Ann – Title 2 – hires", "Ann – Title 2 – hires"}; !reflect.DeepEqual(w.getter.queued, want) {
+	if want := []string{"Ann – Title 2 – hires"}; !reflect.DeepEqual(w.getter.queued, want) {
+		t.Errorf("queued %q", w.getter.queued)
+	}
+}
+
+// A release of this year, whose day is not known, is told but not fetched:
+// it may come later, or have come before the artist was watched.
+func TestFetchWaitsForDay(t *testing.T) {
+	w := newWorld(t)
+	watchToFetch(t, w, model.WatchFetch)
+	w.source.groups[ann] = []model.ReleaseGroup{album("4", today()[:len("2006")])}
+	w.getter.ready = true
+	w.pass(t, time.Now())
+	if len(w.getter.queued) != 0 || len(w.outbox.sent) != 1 {
+		t.Errorf("queued %q, sent %q", w.getter.queued, w.outbox.sent)
+	}
+}
+
+// What failed is tried again a day later, for a month; what the owner
+// deleted only when asked.
+func TestFetchFailed(t *testing.T) {
+	w := newWorld(t)
+	watchToFetch(t, w, model.WatchFetch)
+	w.getter.ready = true
+	now := time.Now()
+	w.pass(t, now)
+
+	w.getter.end(t, 1, model.DownloadFailed, now)
+	if page, err := w.Overview(); err != nil || page.Fresh[0].Got != model.DownloadFailed {
+		t.Errorf("%+v, %v", page.Fresh, err)
+	}
+	w.pass(t, now.Add(time.Hour))
+	w.pass(t, now.Add(25*time.Hour))
+	w.getter.end(t, 1, model.DownloadFailed, now.Add(26*time.Hour))
+	w.pass(t, now.Add(40*24*time.Hour))
+	if err := w.Fetch(ann, album("1", "").ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := w.getter.store.Delete(1); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t, now.Add(50*time.Hour))
+	if page, err := w.Overview(); err != nil || page.Fresh[0].Got != "" {
+		t.Errorf("%+v, %v", page.Fresh, err)
+	}
+	if err := w.Fetch(ann, album("1", "").ID); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Ann – Title 1 – hires", "again 1", "again 1", "Ann – Title 1 – hires"}; !reflect.DeepEqual(w.getter.queued, want) {
+		t.Errorf("queued %q", w.getter.queued)
+	}
+}
+
+// An artist nothing here names is asked for by the name MusicBrainz has.
+func TestFetchUnknownArtist(t *testing.T) {
+	w := newWorld(t)
+	w.source.groups[bo] = []model.ReleaseGroup{album("1", "1990")}
+	w.getter.ready = true
+	if err := w.releases(context.Background(), bo, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Fetch(bo, album("1", "").ID); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Bo – Title 1 – lossless"}; !reflect.DeepEqual(w.getter.queued, want) {
 		t.Errorf("queued %q", w.getter.queued)
 	}
 }

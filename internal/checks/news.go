@@ -18,7 +18,7 @@ type Known struct {
 	Hidden map[string]bool   // release groups the owner hid
 	Today  string            // e.g. 2026-12-23
 
-	Fetched map[string]bool // release groups handed to the downloads
+	Got map[string]model.DownloadState // of the download by release group
 }
 
 // News picks what is new for the watched artists (B-03): a release group of
@@ -36,10 +36,13 @@ func News(watched []model.Watched, groups map[string][]model.ReleaseGroup, known
 				continue
 			}
 			if found[g.ID] == nil {
-				found[g.ID] = &model.News{Group: g, By: artist, Fetched: known.Fetched[g.ID]}
+				found[g.ID] = &model.News{Group: g, By: artist, Got: known.Got[g.ID]}
 			}
 			if found[g.ID].By.Mode != model.WatchFetch && artist.Mode == model.WatchFetch {
 				found[g.ID].By = artist
+			}
+			if found[g.ID].By.ID == artist.ID {
+				found[g.ID].Out = out(g.FirstDate, artist.Since, known.Today)
 			}
 			add(found[g.ID], artist, g.Artist)
 		}
@@ -92,6 +95,16 @@ func dated(date, since string) bool {
 	return date != "" && date >= since[:min(len(date), len(since))]
 }
 
+// out says whether a release came out for sure from since to today: of a
+// bare month or year both ends must lie in between.
+func out(date, since, today string) bool {
+	first := (date + "-01-01")[:len(model.DateFormat)]
+	if len(date) == len(model.DateFormat) {
+		return first >= since && date <= today
+	}
+	return first >= since && date < today[:len(date)]
+}
+
 // after says whether a date lies in the future. 2026 is not after any day of
 // 2026.
 func after(date, today string) bool {
@@ -108,7 +121,7 @@ func Discography(groups []model.ReleaseGroup, known Known) (sections []model.Sec
 		if ok {
 			have++
 		}
-		byKind[kind] = append(byKind[kind], model.Work{Group: g, Folder: folder, Fetched: known.Fetched[g.ID]})
+		byKind[kind] = append(byKind[kind], model.Work{Group: g, Folder: folder, Got: known.Got[g.ID], Coming: known.Today != "" && after(g.FirstDate, known.Today)})
 	}
 
 	for kind, works := range byKind {

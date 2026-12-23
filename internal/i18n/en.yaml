@@ -101,10 +101,11 @@ watch.since: Tell from
 watch.mode: "New releases"
 watch.mode.tell: "tell me, I decide"
 watch.mode.fetch: "fetch at once"
-watch.mode.hint: "“Fetch at once” fetches all that came out since this day and the library lacks, through the plugins under “Downloads”."
+watch.mode.hint: "“Fetch at once” fetches all that came out since this day and the library lacks, through the plugins under “Downloads”. While the day is not known, it waits."
 watch.want: "Quality to fetch"
 watch.fetch: "Fetch"
 watch.fetched: "in the downloads"
+watch.got.failed: "Fetching failed"
 watch.save: Save profile
 watch.ask: Ask now
 watch.stop: Stop watching
