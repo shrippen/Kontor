@@ -69,7 +69,7 @@ func TestCrashBeforeLanding(t *testing.T) {
 		r := interrupted(t, folder)
 		r.start("", fetch.Fetching)
 		got := r.ended(model.DownloadHeld)
-		if !got.CanHand || kinds(got)[len(kinds(got))-1] != model.FlawHandover {
+		if !got.CanHand || !slices.Contains(kinds(got), model.FlawCount) || slices.Contains(kinds(got), model.FlawHandover) != (folder != "") {
 			t.Fatalf("%+v", got)
 		}
 		check(t, r.s.Hand(got.ID))
@@ -217,5 +217,69 @@ func TestOrderPerPlugin(t *testing.T) {
 	check(t, err)
 	if !strings.Contains(string(asked), `"quality":"lossless","dir"`) {
 		t.Errorf("%s", asked)
+	}
+}
+
+// secondLoads is a download with the files of a held while b loads.
+func secondLoads(t *testing.T) *rig {
+	t.Helper()
+	r := newRig(t, "a", "b")
+	r.music("a", 1)
+	r.write("b", "wait", "")
+	r.start("", fetch.Fetching)
+	r.queue()
+	r.until("b loads", func(fetch.View) bool {
+		return there(filepath.Join(r.config, "staging", "1", "01.flac")) && there(filepath.Join(r.config, "staging", "1-new", "02.flac"))
+	})
+	return r
+}
+
+// stillHeld checks that what a brought is held with its reason once b has
+// failed, and that a was not asked again.
+func (r *rig) stillHeld() {
+	r.t.Helper()
+	got := r.ended(model.DownloadHeld)
+	want := []model.FlawKind{model.FlawCount, model.FlawPlugin}
+	if !got.CanHand || got.Note.Held != "a" || got.Note.Source == "" || !slices.Equal(kinds(got), want) || !slices.Equal(r.staged(), []string{"1/01.flac", "1/cover.jpg"}) {
+		r.t.Errorf("%+v, %v", got, r.staged())
+	}
+	asked, err := os.ReadFile(filepath.Join(r.plugin("a"), "requests"))
+	check(r.t, err)
+	if n := strings.Count(string(asked), `"cmd":"fetch"`); n != 1 {
+		r.t.Errorf("a was asked %d times", n)
+	}
+}
+
+func TestPauseKeepsHeld(t *testing.T) {
+	r := secondLoads(t)
+	check(t, r.s.Pause(1))
+	r.write("a", "fail", "gone")
+	r.write("b", "fail", "gone")
+	check(t, r.s.Resume(1))
+	r.stillHeld()
+}
+
+func TestRestartKeepsHeld(t *testing.T) {
+	r := secondLoads(t)
+	r.stop()
+	r.stop = func() {}
+	r.write("a", "fail", "gone")
+	r.write("b", "fail", "gone")
+	r.start("", fetch.Fetching)
+	r.stillHeld()
+}
+
+// Until the start has sorted out what ran before, a click could undo what it
+// finds: neither a pause nor a handover is taken.
+func TestNothingBeforeSettled(t *testing.T) {
+	r := interrupted(t, "auto/Ann - Fog")
+	r.build("", fetch.Fetching)
+	if err := r.s.Pause(1); !errors.Is(err, fetch.ErrNotNow) {
+		t.Error("pause:", err)
+	}
+	_, err := r.db.Exec("UPDATE downloads SET state = ?, folder = ''", model.DownloadHeld)
+	check(t, err)
+	if err := r.s.Hand(1); !errors.Is(err, fetch.ErrNotNow) {
+		t.Error("hand over:", err)
 	}
 }
