@@ -20,6 +20,8 @@ const (
 	// discography that does not end.
 	pageSize = 100
 	maxPages = 30
+	// MaxGroups is how many release groups of an artist are read at most.
+	MaxGroups = maxPages * pageSize
 )
 
 // errName means a search without a name.

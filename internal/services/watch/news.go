@@ -160,6 +160,10 @@ func (s *Service) Discography(id string) (Discography, error) {
 		out.Name, out.Watched = watched[i].Name, true
 	}
 	out.Asked, out.All = asked[id], len(groups)
+	// A failure is forgotten on a restart, the number is not.
+	if out.Failed == nil && len(groups) >= musicbrainz.MaxGroups {
+		out.Failed = musicbrainz.ErrCut
+	}
 	out.Sections, out.Have = checks.Discography(groups, owned(credits))
 	return out, nil
 }

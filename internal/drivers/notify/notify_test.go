@@ -75,7 +75,7 @@ func TestSendRefused(t *testing.T) {
 }
 
 // Unsure is what may have come: Apprise answers 424 if one of several
-// targets failed. An Apprise key without targets answers 204, and nothing
+// targets failed, and a server may deliver and break then. An Apprise key without targets answers 204, and nothing
 // went anywhere.
 func TestSendUnsure(t *testing.T) {
 	for _, c := range []struct {
@@ -85,6 +85,8 @@ func TestSendUnsure(t *testing.T) {
 	}{
 		{"/notify/" + key, http.StatusFailedDependency, true, true},
 		{"/hooks/" + key, http.StatusGatewayTimeout, true, true},
+		{"/hooks/" + key, http.StatusBadGateway, true, true},
+		{"/hooks/" + key, http.StatusInternalServerError, true, true},
 		{"/hooks/" + key, http.StatusServiceUnavailable, true, false},
 		{"/notify/" + key, http.StatusNoContent, true, false},
 		{"/hooks/" + key, http.StatusNoContent, false, false},
