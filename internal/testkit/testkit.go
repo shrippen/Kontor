@@ -169,8 +169,8 @@ func (f *Failing) fail(step model.Step, how FailHow) error {
 	panic(Crash)
 }
 
-// half leaves what an interrupted copy leaves. A move is one rename: it
-// leaves nothing half.
+// half leaves what an interrupted copy leaves. A move within one file
+// system is one rename: it leaves nothing half.
 func (f *Failing) half(step model.Step) {
 	if step.Kind == model.StepMove {
 		return

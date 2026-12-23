@@ -358,6 +358,10 @@ func (s *Service) repairLocked() error {
 			errs = append(errs, s.takeBack(change))
 			continue
 		}
+		if err := s.clean(change); err != nil {
+			errs = append(errs, s.giveUp(change, err))
+			continue
+		}
 		err = s.run(change)
 		if errors.Is(err, errCatalogue) {
 			slog.Warn("an interrupted change is done now", "change", id, "err", err)
@@ -366,6 +370,17 @@ func (s *Service) repairLocked() error {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
+}
+
+// clean clears up after the step a crash interrupted; only then the files
+// tell how far the change got.
+func (s *Service) clean(change model.Change) error {
+	for _, step := range change.Steps {
+		if err := s.writer.Clean(step); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) applyLocked(id int64) error {
@@ -390,7 +405,7 @@ func (s *Service) applyLocked(id int64) error {
 		return err
 	}
 	// Else all is copied first, and then taken back.
-	if slices.ContainsFunc(change.Steps, plan.Clearing) {
+	if slices.ContainsFunc(change.Steps, crossing) {
 		if err := s.writer.Trashable(model.RootInbox); err != nil {
 			return err
 		}
@@ -400,6 +415,12 @@ func (s *Service) applyLocked(id int64) error {
 		return err
 	}
 	return s.run(change)
+}
+
+// crossing says whether a step takes a file from the inbox to the trash or
+// back.
+func crossing(step model.Step) bool {
+	return plan.Clearing(step) || (step.From.Root == model.RootTrash && step.To.Root == model.RootInbox)
 }
 
 // check makes sure no step has been done and no file was touched.
@@ -664,14 +685,19 @@ func (s *Service) takeBack(change model.Change) error {
 
 func (s *Service) reverse(change model.Change, seq int) error {
 	step := change.Steps[seq]
-	status, err := s.writer.Status(step)
-	if errors.Is(err, apply.ErrLink) {
-		// A link is never moved: this step has done nothing.
-		return s.writer.Clean(step)
-	}
+	// The step, or an earlier try to reverse it, may have broken off.
+	err := errors.Join(s.writer.Clean(step), s.writer.Clean(plan.ReverseStep(change, step)))
 	if errors.Is(err, files.ErrOutside) {
 		// A link out of the folders came meanwhile: the owner removes it.
 		return fmt.Errorf("%w: %w", ErrChanged, err)
+	}
+	if err != nil {
+		return err
+	}
+	status, err := s.writer.Status(step)
+	if errors.Is(err, apply.ErrLink) {
+		// A link is never moved: this step has done nothing.
+		return nil
 	}
 	if err != nil {
 		return err
@@ -680,11 +706,11 @@ func (s *Service) reverse(change model.Change, seq int) error {
 	// The file at To is the one an earlier step is to take away, and has
 	// not yet: this step has done nothing.
 	if status == apply.Foreign && emptiedBefore(change, seq) {
-		return s.writer.Clean(step)
+		return nil
 	}
 	switch status {
 	case apply.Before, apply.Lost:
-		return s.writer.Clean(step)
+		return nil
 	case apply.After:
 		if step.ToSum == "" {
 			if step.ToSum, err = s.writer.Sum(step.To); err != nil {

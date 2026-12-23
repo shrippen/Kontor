@@ -1,7 +1,7 @@
 # Copy to the config folder as kontor.yaml.
 
-# Inbox, library and trash in one volume: the trash must be on the file
-# system of both others, and none of the folders inside another.
+# None of the folders inside another. On one file system (in Docker: one
+# volume) a file goes to the trash at once; else rsync copies it there.
 inbox: /mnt/blackmesa/Audio/MusicInbox
 library: /mnt/blackmesa/Audio/Music
 trash: /mnt/blackmesa/Audio/.kontor-trash
