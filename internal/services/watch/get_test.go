@@ -146,7 +146,7 @@ func TestFetchWatchedUnnamed(t *testing.T) {
 	w := newWorld(t)
 	w.source.groups[bo] = []model.ReleaseGroup{album("1", today())}
 	w.getter.ready = true
-	if err := w.Watch([]model.Artist{{ID: bo, Name: bo}}); err != nil {
+	if err := w.Watch(model.WatchArtist, []model.Artist{{ID: bo, Name: bo}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.SetProfile(model.Watched{ID: bo, Since: today(), Kinds: []string{model.KindAlbum}, Mode: model.WatchFetch, Quality: model.QualityLossless}); err != nil {
@@ -194,7 +194,7 @@ func TestWatchLearnedName(t *testing.T) {
 	if err := w.releases(context.Background(), bo, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.Watch([]model.Artist{{ID: bo, Name: bo}}); err != nil {
+	if err := w.Watch(model.WatchArtist, []model.Artist{{ID: bo, Name: bo}}); err != nil {
 		t.Fatal(err)
 	}
 	if page, err := w.Discography(bo); err != nil || page.Name != "Bo" {
