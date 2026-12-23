@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -240,13 +241,44 @@ func TestWatchAfterFailure(t *testing.T) {
 	}
 }
 
+// likes is a Navidrome with favourites, or one that is down.
+type likes struct {
+	artists []model.Artist
+	err     error
+}
+
+func (l *likes) Favourites(context.Context) ([]model.Artist, error) { return l.artists, l.err }
+
+// Favourites come first, whatever their number of albums; one without an ID
+// gets that of the library, unless two artists share the name. An outage
+// keeps the last ones.
+func TestSuggestLiked(t *testing.T) {
+	id := func(i int) string { return fmt.Sprintf("aaaaaaaa-0000-0000-0000-%012d", i) }
+	credits := []model.Credit{{Artist: "Bo", ArtistID: id(2)}, {Artist: "Twin", ArtistID: id(3)}, {Artist: "Twin", ArtistID: id(4)}}
+	for range suggestFrom {
+		credits = append(credits, model.Credit{Artist: "Many", ArtistID: id(5)})
+	}
+
+	w := newWorld(t)
+	from := &likes{artists: []model.Artist{{ID: id(1), Name: "Ann"}, {Name: "bo"}, {Name: "Twin"}, {Name: "Nobody"}, {ID: id(6), Name: "Watched"}, {ID: "x", Name: "Odd"}}}
+	w.UseFavourites(from)
+	w.readLikes(context.Background())
+	from.artists, from.err = nil, errors.New("down")
+	w.readLikes(context.Background())
+
+	want := []Suggestion{{ID: id(2), Name: "Bo", Albums: 1, Liked: true}, {ID: id(1), Name: "Ann", Liked: true}, {ID: id(5), Name: "Many", Albums: suggestFrom}}
+	if got := suggest(credits, []model.Watched{{ID: id(6)}}, w.liked); !slices.Equal(got, want) {
+		t.Errorf("%+v", got)
+	}
+}
+
 // A tag with two IDs in one value names no artist to suggest.
 func TestSuggestValid(t *testing.T) {
 	credits := make([]model.Credit, suggestFrom)
 	for i := range credits {
 		credits[i] = model.Credit{ArtistID: ann + "/" + bo, Artist: "Ann & Bo"}
 	}
-	if got := suggest(credits, nil); len(got) != 0 {
+	if got := suggest(credits, nil, nil); len(got) != 0 {
 		t.Errorf("%+v", got)
 	}
 }

@@ -74,6 +74,11 @@ type Getter interface {
 	Queue(artist, title string, quality model.Quality) error
 }
 
+// Favourites knows the artists the owner likes elsewhere, e.g. in Navidrome.
+type Favourites interface {
+	Favourites(ctx context.Context) ([]model.Artist, error)
+}
+
 // Service watches artists.
 type Service struct {
 	store  *repos.Watched
@@ -81,6 +86,7 @@ type Service struct {
 	source Catalogue
 	sender Sender // nil: no messages
 	getter Getter
+	likes  Favourites // nil: none are known
 
 	queue *jobs.Queue   // the owner's requests, apart from those that change music
 	wake  chan struct{} // runs a pass before its beat
@@ -89,6 +95,7 @@ type Service struct {
 	failed map[string]failure // by artist, until asking works
 	query  string             // of the last search that was answered
 	found  []model.Artist     // its answer
+	liked  []model.Artist     // as last read
 }
 
 // failure is why and when asking for an artist failed last.
@@ -101,6 +108,9 @@ type failure struct {
 func New(store *repos.Watched, albums *repos.Albums, source Catalogue, sender Sender, getter Getter) *Service {
 	return &Service{store: store, albums: albums, source: source, sender: sender, getter: getter, failed: map[string]failure{}, queue: jobs.New(), wake: make(chan struct{}, 1)}
 }
+
+// UseFavourites has the suggestions name the artists the owner likes.
+func (s *Service) UseFavourites(likes Favourites) { s.likes = likes }
 
 // Run serves the owner's requests and makes the passes until ctx ends.
 func (s *Service) Run(ctx context.Context) {
@@ -120,6 +130,7 @@ func (s *Service) Run(ctx context.Context) {
 	tick := time.NewTicker(beat)
 	defer tick.Stop()
 	for {
+		s.readLikes(ctx)
 		if err := s.Pass(ctx, time.Now()); err != nil && ctx.Err() == nil {
 			slog.Error("watch artists", "err", err)
 		}
@@ -132,9 +143,28 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
+// readLikes asks for the favourites; when that fails the last ones stay.
+func (s *Service) readLikes(ctx context.Context) {
+	if s.likes == nil {
+		return
+	}
+	liked, err := s.likes.Favourites(ctx)
+	if ctx.Err() != nil {
+		return
+	}
+	if err != nil {
+		slog.Warn("read the favourites", "err", err)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.liked = liked
+}
+
 // Pass asks for the releases of the artists that are due, has new ones
-// fetched where the owner wants that, then sends what no message named yet. An artist that fails holds up no other, but once giveUp
-// failed in a row the rest waits for the next pass, not the messages.
+// fetched where the owner wants that, then sends what no message named yet.
+// An artist that fails holds up no other, but once giveUp failed in a row
+// the rest waits for the next pass, not the messages.
 func (s *Service) Pass(ctx context.Context, now time.Time) error {
 	watched, err := s.store.All()
 	if err != nil {

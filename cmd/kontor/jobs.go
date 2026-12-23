@@ -144,11 +144,20 @@ func (a *app) getAlbums(ctx context.Context) (stop func()) {
 // newRefresh tells Navidrome about changes (A-07), or is nil: no address,
 // no login, or read-only, where nothing changes.
 func newRefresh(set settings.Settings) *library.Refresh {
-	user, password := os.Getenv(navidromeUserEnv), os.Getenv(navidromePasswordEnv)
-	if set.ReadOnly || set.Navidrome == "" || user == "" || password == "" {
+	client := newNavidrome(set)
+	if set.ReadOnly || client == nil {
 		return nil
 	}
-	return library.NewRefresh(navidrome.New(set.Navidrome, user, password, set.NavidromeLibrary))
+	return library.NewRefresh(client)
+}
+
+// newNavidrome is nil without an address or a login.
+func newNavidrome(set settings.Settings) *navidrome.Client {
+	user, password := os.Getenv(navidromeUserEnv), os.Getenv(navidromePasswordEnv)
+	if set.Navidrome == "" || user == "" || password == "" {
+		return nil
+	}
+	return navidrome.New(set.Navidrome, user, password, set.NavidromeLibrary)
 }
 
 // tellNavidrome runs beside the server. stop asks a last time for what

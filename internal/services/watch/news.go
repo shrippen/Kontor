@@ -21,11 +21,12 @@ type Profile struct {
 	Failed error
 }
 
-// Suggestion is an artist of the library that is not watched.
+// Suggestion is an artist of the library or a favourite that is not watched.
 type Suggestion struct {
 	ID     string
 	Name   string
 	Albums int
+	Liked  bool // a favourite of the owner
 }
 
 // Overview is what the page of the artists shows.
@@ -33,7 +34,7 @@ type Overview struct {
 	Fresh       []model.News
 	Announced   []model.News
 	Watched     []Profile
-	Suggestions []Suggestion // most albums first
+	Suggestions []Suggestion // the favourites first, then by albums
 	CanFetch    bool
 }
 
@@ -48,7 +49,10 @@ func (s *Service) Overview() (Overview, error) {
 		return Overview{}, err
 	}
 
-	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched), CanFetch: s.getter.Ready()}
+	s.mu.Lock()
+	liked := s.liked
+	s.mu.Unlock()
+	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched, liked), CanFetch: s.getter.Ready()}
 	for _, w := range watched {
 		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.failure(w.ID).err})
 	}
@@ -92,9 +96,9 @@ func owned(credits []model.Credit) map[string]string {
 	return out
 }
 
-// suggest names the album artists with enough albums that are not watched,
-// those with the most first.
-func suggest(credits []model.Credit, watched []model.Watched) []Suggestion {
+// suggest names the artists that are not watched and either a favourite or
+// with enough albums, the favourites first, then those with the most.
+func suggest(credits []model.Credit, watched []model.Watched, liked []model.Artist) []Suggestion {
 	skip := map[string]bool{"": true, model.VariousArtistsID: true}
 	for _, w := range watched {
 		skip[w.ID] = true
@@ -110,16 +114,58 @@ func suggest(credits []model.Credit, watched []model.Watched) []Suggestion {
 		}
 		found[c.ArtistID].Albums++
 	}
+	for _, artist := range withIDs(liked, credits) {
+		if skip[artist.ID] {
+			continue
+		}
+		if found[artist.ID] == nil {
+			found[artist.ID] = &Suggestion{ID: artist.ID, Name: artist.Name}
+		}
+		found[artist.ID].Liked = true
+	}
 
 	var out []Suggestion
 	for _, s := range found {
-		if s.Albums >= suggestFrom {
+		if s.Liked || s.Albums >= suggestFrom {
 			out = append(out, *s)
 		}
 	}
 	slices.SortFunc(out, func(a, b Suggestion) int {
+		if a.Liked != b.Liked {
+			if a.Liked {
+				return -1
+			}
+			return 1
+		}
 		return cmp.Or(cmp.Compare(b.Albums, a.Albums), strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.ID, b.ID))
 	})
+	return out
+}
+
+// withIDs gives favourites without an ID the one the library has for their
+// name. Who has none there, or several, is left out.
+func withIDs(liked []model.Artist, credits []model.Credit) []model.Artist {
+	const several = "-"
+	byName := map[string]string{}
+	for _, c := range credits {
+		if !musicbrainz.ValidID(c.ArtistID) {
+			continue
+		}
+		name := strings.ToLower(c.Artist)
+		if known := byName[name]; known != "" && known != c.ArtistID {
+			byName[name] = several
+			continue
+		}
+		byName[name] = c.ArtistID
+	}
+
+	var out []model.Artist
+	for _, artist := range liked {
+		artist.ID = cmp.Or(artist.ID, byName[strings.ToLower(artist.Name)])
+		if musicbrainz.ValidID(artist.ID) {
+			out = append(out, artist)
+		}
+	}
 	return out
 }
 
