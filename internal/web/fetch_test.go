@@ -3,6 +3,7 @@ package web_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -100,6 +101,15 @@ func supplied(t *testing.T) *httptest.Server {
 		t.Fatal(err)
 	}
 
+	for folder, codecs := range map[string][]string{"Ann/Lossy": {"mp3"}, "Ann/Mixed": {"flac", "mp3"}, "Ann/Whole": {"flac"}, "Ann/Two": {"flac", "alac"}} {
+		var tracks []model.TrackRow
+		for i, codec := range codecs {
+			tracks = append(tracks, model.TrackRow{Name: fmt.Sprintf("%d.x", i), Track: model.Track{Audio: model.Audio{Codec: codec}}})
+		}
+		if err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: folder, Artist: "Ann", Title: "Fog & Sea"}, Tracks: tracks}}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	supply := fetch.New(fetch.Parts{Downloads: repos.NewDownloads(d), Plugins: repos.NewPlugins(d), Albums: repos.NewAlbums(d),
 		Matches: repos.NewMatches(d), Dir: dir, Staging: filepath.Join(dir, "staging"), Mode: fetch.ReadOnly,
 		Secret: "q8Zt3vXbN1mKc7RyLw5Hs0UeJf2GdPaT+oi="})
@@ -181,5 +191,29 @@ func TestFetchForms(t *testing.T) {
 	}
 	if code, body := get(t, server, "/nachschub/stand", ""); code != http.StatusOK || !strings.Contains(body, `"stamp"`) {
 		t.Error(code, body)
+	}
+}
+
+// An album that is not lossless is looked for from its page (Z-05); without
+// a plugin there is nothing to ask.
+func TestBetterCopy(t *testing.T) {
+	const button = "In besserer Qualität suchen"
+	server := supplied(t)
+	// The plugins are read beside the pages.
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(10 * time.Millisecond) {
+		if _, body := get(t, server, "/album/Ann/Lossy", "de"); strings.Contains(body, button) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no button for an MP3 album")
+		}
+	}
+	for folder, want := range map[string]bool{"Ann/Mixed": true, "Ann/Whole": false, "Ann/Two": false} {
+		if _, body := get(t, server, "/album/"+folder, "de"); strings.Contains(body, button) != want {
+			t.Errorf("%s: button is not %v", folder, want)
+		}
+	}
+	if code, body := send(t, server.URL, tokens[server], "/nachschub/suchen", "", url.Values{"artist": {"Ann"}, "title": {"Fog & Sea"}}); code != http.StatusOK || !strings.Contains(body, `value="Fog &amp; Sea"`) {
+		t.Errorf("%d %s", code, body)
 	}
 }

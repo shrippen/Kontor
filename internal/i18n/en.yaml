@@ -72,6 +72,7 @@ col.tag: Tag
 col.value: Value
 album.tracks: "%s tracks"
 album.broken: unreadable
+album.better: Look for a better copy
 album.nolyrics: This track has no lyrics.
 album.tagsof: "Tags of %s"
 tab.titel: Tracks

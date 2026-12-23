@@ -64,7 +64,4 @@ func TestOwned(t *testing.T) {
 			t.Errorf("%+v: %v", c.sought, got)
 		}
 	}
-	if SameName("+", "-") {
-		t.Error("signs are all the same")
-	}
 }

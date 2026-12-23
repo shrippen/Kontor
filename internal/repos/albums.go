@@ -55,6 +55,24 @@ func (r *Albums) OfRelease(releaseID string) ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE release_id = ? ORDER BY folder", releaseID)
 }
 
+// Names calls each with the folder, artist and title of every album.
+func (r *Albums) Names(each func(folder, artist, title string)) error {
+	rows, err := r.db.Query("SELECT folder, artist, title FROM albums ORDER BY folder")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var folder, artist, title string
+		if err := rows.Scan(&folder, &artist, &title); err != nil {
+			return err
+		}
+		each(folder, artist, title)
+	}
+	return rows.Err()
+}
+
 // Below returns the folders of the albums that lie in a subfolder of folder.
 func (r *Albums) Below(folder string) ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE substr(folder, 1, length(?)) = ? ORDER BY folder", folder+"/", folder+"/")

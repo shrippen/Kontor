@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"kontor/internal/checks"
 	"kontor/internal/drivers/plugin"
 	"kontor/internal/model"
 )
@@ -132,6 +133,17 @@ func (s *Service) Queue(artist, title string, quality model.Quality) (int64, err
 
 // Ready says whether a plugin could fetch an album queued by its names.
 func (s *Service) Ready() bool { return len(s.inOrder()) > 0 }
+
+// CanImprove says whether a better copy of an album can be looked for: a
+// track is not lossless, and a plugin can search by its names (Z-05).
+func (s *Service) CanImprove(e model.Entry) bool {
+	if e.Album.Artist == "" || e.Album.Title == "" || !s.Ready() {
+		return false
+	}
+	return slices.ContainsFunc(e.Tracks, func(t model.TrackRow) bool {
+		return t.Audio.Codec != "" && checks.Quality(model.Card{Codec: t.Audio.Codec}) == model.QualityLossy
+	})
+}
 
 // Address queues an album by its address: the plugins are asked for it one
 // after the other.
