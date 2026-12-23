@@ -159,7 +159,10 @@ func (a Arrival) Seen() string {
 // marked. So does one stored since the page was opened; those are returned.
 func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookField, err error) {
 	err = s.settle(folder, edits, func(book *model.WaitingBook) error {
-		if book.Offer == nil || book.Offer.ASIN != picks.ASIN {
+		if book.Offer == nil {
+			return ErrSettled
+		}
+		if book.Offer.ASIN != picks.ASIN {
 			return ErrOffer
 		}
 		draft, offer := book.Wanted(), book.Offer.Book

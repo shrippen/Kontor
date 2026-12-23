@@ -722,8 +722,11 @@ arrival.data.no.cover: Ohne Cover einlagern
 arrival.data.own.chapters: Kapitel der Dateien nehmen
 arrival.reload: Eingaben behalten und neu laden
 arrival.refused.felder: "Du hast Felder geändert. Sie sind gespeichert, aber die Vorschau galt den alten: Lass dir eine neue zeigen."
-arrival.refused.draft: "Titel und Autor braucht jedes Buch, das Jahr hat vier Ziffern, die ASIN zehn Zeichen, und ein Teil braucht eine Reihe. Deine Eingaben sind gespeichert."
+arrival.refused.draft: "Titel und Autor braucht jedes Buch, das Jahr hat vier Ziffern und beginnt nicht mit 0, die ASIN zehn Zeichen, und ein Teil braucht eine Reihe. Deine Eingaben sind gespeichert."
 arrival.refused.notnow: An diesem Buch arbeitet Kontor gerade. Versuche es danach noch einmal.
+arrival.refused.late: "Was du geändert hast, ist nicht gespeichert: Das Buch wird gerade eingelagert, so wie seine Vorschau es zeigte."
+arrival.refused.settled: "Diese Auswahl ist erledigt: Sie wurde schon übernommen, oder du hast Audible danach neu gefragt. Die Felder zeigen, was jetzt gilt; deine Eingaben sind gespeichert."
+arrival.refused.series: "Die Reihe endet auf eine andere Nummer, als im Feld Teil steht. Das Regal zeigte nur eine davon: Nimm die falsche heraus. Deine Eingaben sind gespeichert."
 arrival.newer: "Diese Felder waren inzwischen anders gespeichert, als die Seite zeigte, und sind so geblieben:"
 arrival.refused.nopreview: "Es gibt keine Vorschau mehr, weil sich Felder oder Dateien geändert haben. Lass dir eine neue zeigen."
 arrival.refused.noplan: Es gibt inzwischen eine andere Vorschau. Prüfe sie, bevor du einlagerst.

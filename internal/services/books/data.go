@@ -36,6 +36,8 @@ const (
 var (
 	// ErrOffer means the page showed what Audible said before, or of another book.
 	ErrOffer = errors.New("not the newest answer about this book")
+	// ErrSettled means there is none any more: taken, or asked anew.
+	ErrSettled = fmt.Errorf("%w: there is none", ErrOffer)
 	// ErrNoWords means there is neither author nor title to search for.
 	ErrNoWords = errors.New("neither author nor title to search for")
 	errOwn     = errors.New("the answer could not be kept")

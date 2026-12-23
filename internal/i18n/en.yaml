@@ -722,8 +722,11 @@ arrival.data.no.cover: Store without a cover
 arrival.data.own.chapters: Take the chapters of the files
 arrival.reload: Keep what I typed and reload
 arrival.refused.felder: "You changed fields. They are saved, but the preview was for the old ones: have a new one made."
-arrival.refused.draft: "Every book needs a title and an author, the year has four digits, the ASIN ten characters, and a part needs a series. What you entered is saved."
+arrival.refused.draft: "Every book needs a title and an author, the year has four digits and does not begin with 0, the ASIN ten characters, and a part needs a series. What you entered is saved."
 arrival.refused.notnow: Kontor is working on this book. Try again after that.
+arrival.refused.late: "What you changed is not saved: the book is being taken in as its preview showed."
+arrival.refused.settled: "This choice is settled: it was taken over already, or you asked Audible anew since. The fields show what holds now; what you entered is saved."
+arrival.refused.series: "The series ends in another number than the part. The shelf would show only one of them: take out the wrong one. What you entered is saved."
 arrival.newer: "These fields were stored otherwise by now than the page showed, and stayed so:"
 arrival.refused.nopreview: "There is no preview any more, as fields or files changed. Have a new one made."
 arrival.refused.noplan: There is another preview by now. Check it before you take the book in.

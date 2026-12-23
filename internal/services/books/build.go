@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -92,8 +91,9 @@ func (s *Service) preview(ctx context.Context, folder string) error {
 	}
 	late := false
 	err = s.in.Waiting.Change(folder, func(now *model.WaitingBook) error {
-		// The owner may have gone on typing while the files were joined.
-		late = !reflect.DeepEqual(now.Wanted(), book.Wanted()) || !reflect.DeepEqual(now.Chosen, book.Chosen)
+		// The owner may have gone on typing while the files were joined, or
+		// more of the files could be read.
+		late = !now.SamePreview(book)
 		if now.Work = work; !late {
 			now.Plan = planned.ID
 		}

@@ -59,7 +59,7 @@ func getWaiting(from querier, folder string) (model.WaitingBook, error) {
 type Preview string
 
 const (
-	KeepPreview Preview = "keep"
+	KeepPreview Preview = "keep" // unless more of them can be read now
 	DropPreview Preview = "drop" // its files changed
 )
 
@@ -95,17 +95,36 @@ func openStates() string {
 	return string(out)
 }
 
-// Put stores what the files of a book say. The draft stays. done is false if a
-// change moved some since the look: then nothing is stored.
+// Put stores what the files of a book say. The draft stays, the preview only if
+// it is one of what they say now. done is false if a change moved some since
+// the look: then nothing is stored.
 func (r *WaitingBooks) Put(look Look, book model.WaitingBook, preview Preview) (done bool, err error) {
 	entry, err := json.Marshal(book.BookEntry)
 	if err != nil {
 		return false, err
 	}
-	return did(r.db.Exec(`INSERT INTO waiting_books (folder, library, entry, problem) SELECT ?1, ?5, ?6, ?7 WHERE `+untouched+`
-		ON CONFLICT (folder) DO UPDATE SET library = ?5, entry = ?6, problem = ?7,
-			work = iif(?8 = 'keep', work, ''), plan = iif(?8 = 'keep', plan, 0)`,
-		book.Folder, look.last, look.open, openStates(), book.Library, string(entry), book.Problem, preview))
+	err = db.Tx(r.db, func(tx *sql.Tx) error {
+		before, err := getWaiting(tx, book.Folder)
+		if err != nil && !errors.Is(err, ErrNoBook) {
+			return err
+		}
+		done, err = did(tx.Exec(`INSERT INTO waiting_books (folder, library, entry, problem) SELECT ?1, ?5, ?6, ?7 WHERE `+untouched+`
+			ON CONFLICT (folder) DO UPDATE SET library = ?5, entry = ?6, problem = ?7,
+				work = iif(?8 = 'keep', work, ''), plan = iif(?8 = 'keep', plan, 0)`,
+			book.Folder, look.last, look.open, openStates(), book.Library, string(entry), book.Problem, preview))
+		if err != nil || !done || before.Plan == 0 {
+			return err
+		}
+
+		// Read back, as JSON may change a text: both are what the page shows.
+		now, err := getWaiting(tx, book.Folder)
+		if err != nil || now.SamePreview(before) {
+			return err
+		}
+		_, err = tx.Exec("UPDATE waiting_books SET plan = 0 WHERE folder = ?", book.Folder)
+		return err
+	})
+	return done, err
 }
 
 // Gone forgets a book whose folder a look did not find. done is false if a

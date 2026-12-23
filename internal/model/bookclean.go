@@ -13,13 +13,25 @@ var fullDate = regexp.MustCompile(`^(\d{4})\D`)
 // lineEnds has the blanks nobody sees before a line break.
 var lineEnds = regexp.MustCompile(`[^\S\n]+\n`)
 
+// numbered finds the part in a name such as "Fog Saga #2.5".
+var numbered = regexp.MustCompile(`^(.*\S)\s*#\s*(\d\S*)$`)
+
+// SplitSeries parts "Fog Saga #2" into its name and number, "" without one.
+func SplitSeries(text string) (name, number string) {
+	if found := numbered.FindStringSubmatch(text); found != nil {
+		return found[1], found[2]
+	}
+	return text, ""
+}
+
 // Clean is the one form of a book Kontor shows, compares, plans and sends:
 //
 //	title " Fog  at\tsea" ─► "Fog at sea"    ASIN "b000000001" ─► "B000000001"
 //	names "Ann;  Bob"     ─► Ann, Bob        year "2001-02-03" ─► "2001"
 //
 // Each field is one line of valid UTF-8 without control signs, the description
-// has line ends of one kind. Only the main series counts: a book has one.
+// has line ends of one kind. Only the main series counts: a book has one. A
+// number in its name is its part, unless there is another: that stays to be seen.
 func (b Book) Clean() Book {
 	b.Title, b.Subtitle, b.Language, b.Date = OneLine(b.Title), OneLine(b.Subtitle), OneLine(b.Language), OneLine(b.Date)
 	b.ASIN = strings.ToUpper(OneLine(b.ASIN))
@@ -32,6 +44,9 @@ func (b Book) Clean() Book {
 	if len(b.Series) > 0 {
 		// In a tag a semicolon would begin the next series.
 		series = BookSeries{Name: OneLine(strings.ReplaceAll(b.Series[0].Name, ";", ",")), Part: OneLine(b.Series[0].Part)}
+	}
+	if name, number := SplitSeries(series.Name); number != "" && (series.Part == "" || series.Part == number) {
+		series = BookSeries{Name: name, Part: number}
 	}
 	b.Series = nil
 	if series != (BookSeries{}) {

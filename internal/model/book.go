@@ -1,6 +1,7 @@
 package model
 
 import (
+	"reflect"
 	"regexp"
 	"slices"
 	"time"
@@ -156,4 +157,11 @@ func (w WaitingBook) Wanted() Book {
 		return w.Draft.Clean()
 	}
 	return w.Book.Clean()
+}
+
+// SamePreview says whether a preview of w is one of other too: what is taken
+// in, with the files the same.
+func (w WaitingBook) SamePreview(other WaitingBook) bool {
+	return reflect.DeepEqual(w.Wanted(), other.Wanted()) && reflect.DeepEqual(w.Chosen, other.Chosen) &&
+		slices.Equal(w.Chapters, other.Chapters) && w.Length == other.Length && w.CoverFrom == other.CoverFrom
 }

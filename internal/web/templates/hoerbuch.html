@@ -32,7 +32,7 @@
     <label class="field"><span class="field-label">{{t $l "arrival.narrators"}}</span><input class="input" name="sprecher"{{if $locked}} disabled{{end}} value="{{.narrators}}" maxlength="1000" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "books.sort.series"}}</span><input class="input" name="reihe"{{if $locked}} disabled{{end}} value="{{.series}}" maxlength="500" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "arrival.part"}}</span><input class="input" name="teil"{{if $locked}} disabled{{end}} value="{{.part}}" maxlength="20" autocomplete="off"></label>
-    <label class="field"><span class="field-label">{{t $l "col.year"}}</span><input class="input" name="jahr"{{if $locked}} disabled{{end}} value="{{.year}}" pattern="\d{4}" inputmode="numeric" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "col.year"}}</span><input class="input" name="jahr"{{if $locked}} disabled{{end}} value="{{.year}}" pattern="[1-9]\d{3}" inputmode="numeric" autocomplete="off"></label>
     <label class="field"><span class="field-label">ASIN</span><input class="input" name="asin"{{if $locked}} disabled{{end}} value="{{.asin}}" pattern="[A-Za-z0-9]{10}" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "arrival.language"}}</span><input class="input" name="sprache"{{if $locked}} disabled{{end}} value="{{.language}}" maxlength="50" autocomplete="off"></label>
     <label class="field wide"><span class="field-label">{{t $l "book.about"}}</span><textarea class="input arrival-text" name="beschreibung"{{if $locked}} disabled{{end}} rows="8">

@@ -37,3 +37,17 @@ func TestWantedClean(t *testing.T) {
 		t.Errorf("as entered: %q", got)
 	}
 }
+
+func TestCleanSeries(t *testing.T) {
+	for in, want := range map[BookSeries]BookSeries{
+		{Name: "Rain  #2"}:             {Name: "Rain", Part: "2"},
+		{Name: "Rain #2", Part: " 2 "}: {Name: "Rain", Part: "2"},
+		{Name: "Rain #2", Part: "3"}:   {Name: "Rain #2", Part: "3"},
+		{Name: "#2"}:                   {Name: "#2"},
+		{Name: "Rain #two"}:            {Name: "Rain #two"},
+	} {
+		if got := (Book{Series: []BookSeries{in}}).Clean().Series[0]; got != want {
+			t.Errorf("%+v became %+v", in, got)
+		}
+	}
+}
