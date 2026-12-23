@@ -147,7 +147,7 @@ func (s *Service) refusal(a ask) (string, error) {
 		return "", err
 	}
 
-	if importRuns(state) {
+	if state.Open() {
 		return skipRunning, nil
 	}
 	if a.kind == askTrash {
@@ -168,12 +168,6 @@ func (s *Service) refusal(a ask) (string, error) {
 	return "", nil
 }
 
-// importRuns says whether a change of the folder in this state, mostly an
-// import, is not over: it may still change the folder's files.
-func importRuns(state model.ChangeState) bool {
-	return state == model.StateRunning || state == model.StateReverting || state == model.StateStuck
-}
-
 // shelveLocked moves a folder to another lane or to the trash, unless a
 // change of it is running or stuck. What fails on the folder is stored as
 // its problem. The folder is searched anew where it lies now, and a
@@ -187,7 +181,7 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 		slog.Warn("ask dropped: the folder has an import", "folder", f.Folder)
 		return nil
 	}
-	if importRuns(state) {
+	if state.Open() {
 		slog.Warn("ask dropped: a change of the folder is not over", "folder", f.Folder)
 		return nil
 	}

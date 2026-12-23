@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"path"
+	"slices"
 	"strings"
 	"time"
 )
@@ -41,6 +42,12 @@ const (
 	StateFailed    ChangeState = "failed"
 	StateStuck     ChangeState = "stuck" // something in the way; see Note
 )
+
+// OpenStates are those of a change that is not over: it may still alter files.
+var OpenStates = []ChangeState{StateRunning, StateReverting, StateStuck}
+
+// Open says whether a change in this state is not over.
+func (s ChangeState) Open() bool { return slices.Contains(OpenStates, s) }
 
 // Change is a plan for one album and, once applied, its log entry.
 type Change struct {
