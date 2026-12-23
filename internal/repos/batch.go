@@ -8,8 +8,8 @@ type execer interface {
 }
 
 // batch runs the same few statements over and over in one transaction. It
-// has each parsed once: for an album of twelve tracks SQLite spent two thirds
-// of the time on parsing. The end of the transaction closes the statements.
+// has each parsed once: storing many albums needs little more than half the
+// CPU time it took before. The end of the transaction closes the statements.
 type batch struct {
 	tx    *sql.Tx
 	stmts map[string]*sql.Stmt
