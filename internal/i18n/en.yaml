@@ -326,11 +326,11 @@ folders.size: Size
 folders.albums: Albums
 folders.found: Notable
 folders.album: To the album
-rules.title: Try path rules
-rules.sub: "Shows on your albums what other rules would do. Nothing is moved, nothing is saved."
+rules.title: Path rules
+rules.sub: "Shows on your albums what other rules would do. Nothing is moved."
 rules.text: "Rules, as below paths in kontor.yaml"
 rules.try: Try
-rules.reset: Show today's rules
+rules.reset: Show the rules of kontor.yaml
 rules.wrong: "These rules do not work:"
 rules.result: Result
 rules.now: "Today's rules: %s of %s albums are in place."
@@ -345,6 +345,11 @@ rules.file: First file
 rules.same: stays
 rules.none: no path
 rules.clash: taken
+rules.waits: "kontor.yaml has other rules than those Kontor uses now. They count from the next start."
+rules.unread: "This page cannot read the rules in kontor.yaml: a setting there is wrong, or the part paths is written in an unusual way. The log says more. These are the rules Kontor uses now; they cannot be saved."
+rules.stale: "Not saved: the rules in kontor.yaml are others by now."
+rules.save: Save in kontor.yaml
+rules.save.hint: "Replaces the part paths only. The version before stays next to it. The rules count from the next start of Kontor; maintenance then shows which albums are to move."
 rules.use: "If you like the result, put the rules into kontor.yaml and restart Kontor. Maintenance then shows which albums are to move."
 upkeep.rule: Special rule
 hint.tracks: Tracks missing

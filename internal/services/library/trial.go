@@ -3,8 +3,11 @@ package library
 import (
 	"cmp"
 	"errors"
+	"log/slog"
 	"path"
+	"reflect"
 	"slices"
+	"time"
 
 	"kontor/internal/paths"
 	"kontor/internal/settings"
@@ -34,8 +37,59 @@ type Move struct {
 	Clash  bool
 }
 
-// RulesText returns the path rules in use, as kontor.yaml has them.
-func (s *Service) RulesText() (string, error) { return s.rules.Settings().Text() }
+// ErrOutdated means kontor.yaml got other rules while the owner tried some.
+var ErrOutdated = settings.ErrOutdated
+
+// ErrNoSave means the rules in kontor.yaml cannot be changed from here.
+var ErrNoSave = errors.New("the rules in kontor.yaml cannot be changed from here")
+
+// RuleText is what the owner starts from when changing the path rules.
+type RuleText struct {
+	Text  string
+	Stamp string // for SaveRules; "" when they cannot be saved
+	// Waits says that kontor.yaml has other rules than those in use: Kontor
+	// reads them when it starts.
+	Waits bool
+	// Unread says that the rules in kontor.yaml could not be read, so these
+	// are those in use.
+	Unread bool
+}
+
+// UseConfig lets the owner save rules in the kontor.yaml of this folder. Call
+// it before use.
+func (s *Service) UseConfig(dir string) { s.config = dir }
+
+// RulesText returns the path rules of kontor.yaml, or those in use when its
+// part cannot be read.
+func (s *Service) RulesText() (RuleText, error) {
+	used := s.rules.Settings()
+	text, err := used.Text()
+	if err != nil || s.config == "" {
+		return RuleText{Text: text}, err
+	}
+	section, err := settings.ReadSection(s.config)
+	if err != nil {
+		slog.Warn("the path rules cannot be saved", "err", err)
+		return RuleText{Text: text, Unread: true}, nil
+	}
+	return RuleText{Text: cmp.Or(section.Text, text), Stamp: section.Stamp, Waits: !reflect.DeepEqual(section.Paths, used)}, nil
+}
+
+// SaveRules writes rules that work into kontor.yaml, for the next start; its
+// other settings and the version before stay. No album moves.
+func (s *Service) SaveRules(text, stamp string) error {
+	if s.config == "" || stamp == "" {
+		return ErrNoSave
+	}
+	if _, err := s.Try(text); err != nil {
+		return err
+	}
+	err := settings.SaveSection(s.config, text, stamp, time.Now())
+	if errors.Is(err, settings.ErrSection) {
+		return errors.Join(ErrRules, err)
+	}
+	return err
+}
 
 // Try tells what the rules in text would do.
 func (s *Service) Try(text string) (Trial, error) {

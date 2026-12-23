@@ -327,11 +327,11 @@ folders.size: Größe
 folders.albums: Alben
 folders.found: Auffällig
 folders.album: Zum Album
-rules.title: Pfadregeln ausprobieren
-rules.sub: "Zeigt an deinen Alben, was andere Regeln bewirken. Es wird nichts verschoben und nichts gespeichert."
+rules.title: Pfadregeln
+rules.sub: "Zeigt an deinen Alben, was andere Regeln bewirken. Verschoben wird dabei nichts."
 rules.text: "Regeln, wie unter paths in kontor.yaml"
 rules.try: Ausprobieren
-rules.reset: Heutige Regeln zeigen
+rules.reset: Regeln aus kontor.yaml zeigen
 rules.wrong: "So gehen die Regeln nicht:"
 rules.result: Ergebnis
 rules.now: "Heutige Regeln: %s von %s Alben liegen richtig."
@@ -346,6 +346,11 @@ rules.file: Erste Datei
 rules.same: bleibt
 rules.none: kein Pfad
 rules.clash: belegt
+rules.waits: "In kontor.yaml stehen andere Regeln, als Kontor gerade benutzt. Sie gelten ab dem nächsten Start."
+rules.unread: "Diese Seite kann die Regeln in kontor.yaml nicht lesen: Eine Einstellung dort ist falsch, oder der Abschnitt paths ist ungewöhnlich geschrieben. Genaueres steht im Log. Hier stehen die Regeln, die Kontor gerade benutzt; speichern geht nicht."
+rules.stale: "Nicht gespeichert: Die Regeln in kontor.yaml sind inzwischen andere."
+rules.save: In kontor.yaml speichern
+rules.save.hint: "Ersetzt nur den Abschnitt paths. Die Fassung davor bleibt daneben liegen. Die Regeln gelten ab dem nächsten Start von Kontor; danach zeigt die Wartung, welche Alben umziehen sollen."
 rules.use: "Gefällt dir das Ergebnis, trage die Regeln in kontor.yaml ein und starte Kontor neu. Danach zeigt die Wartung, welche Alben umziehen sollen."
 hint.tracks: Titel fehlen
 hint.tracks.text: "Das Album hat weniger Titel, als die Tags zählen. Vorschlag: die fehlenden suchen oder das Album als unvollständig führen."

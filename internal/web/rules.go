@@ -8,18 +8,24 @@ import (
 	"kontor/internal/services/library"
 )
 
-// The page that tries path rules on the library (S-02). It changes nothing,
-// neither files nor kontor.yaml.
+// The page that tries path rules on the library (S-02) and writes them into
+// kontor.yaml (S-01). It moves no file.
 const (
 	rulesPath  = "/wartung/regeln"
+	rulesSave  = "/wartung/regeln-speichern"
 	rulesField = "regeln"
+	stampField = "stand"
 	rulesLimit = 1 << 17
 )
 
 type rulesData struct {
-	Text  string // in the form
-	Wrong string // why the rules do not work, or ""
-	Done  bool
+	Text   string // in the form
+	Stamp  string // of the rules it started from; "": they cannot be saved
+	Waits  bool   // kontor.yaml has other rules than those in use
+	Unread bool   // the rules in kontor.yaml could not be read
+	Stale  bool   // kontor.yaml was changed since; nothing was saved
+	Wrong  string // why the rules do not work, or ""
+	Done   bool
 	library.Trial
 	Rest int // of Moves, not listed
 }
@@ -35,20 +41,55 @@ func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, r, "regeln", "rules.title", rulesData{Text: text})
+	s.render(w, r, "regeln", "rules.title", rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits, Unread: text.Unread})
 }
 
-func (s *server) tryRules(w http.ResponseWriter, r *http.Request) {
+// rulesForm reads what was sent; false if it was too much.
+func rulesForm(w http.ResponseWriter, r *http.Request) (rulesData, bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, rulesLimit)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return rulesData{}, false
+	}
+	return rulesData{Text: strings.ReplaceAll(r.PostForm.Get(rulesField), "\r\n", "\n"), Stamp: r.PostForm.Get(stampField)}, true
+}
+
+// saveRules writes rules that were tried into kontor.yaml.
+func (s *server) saveRules(w http.ResponseWriter, r *http.Request) {
+	data, ok := rulesForm(w, r)
+	if !ok {
 		return
 	}
-	data := rulesData{Text: strings.ReplaceAll(r.PostForm.Get(rulesField), "\r\n", "\n")}
+	err := s.library.SaveRules(data.Text, data.Stamp)
+	switch {
+	case errors.Is(err, library.ErrRules):
+		data.Wrong = whyWrong(err)
+	case errors.Is(err, library.ErrOutdated):
+		data.Stale = true
+	case err != nil:
+		s.fail(w, err)
+		return
+	default:
+		http.Redirect(w, r, rulesPath, http.StatusSeeOther)
+		return
+	}
+	s.render(w, r, "regeln", "rules.title", data)
+}
+
+// whyWrong is what is wrong with rules, in the words of the error.
+func whyWrong(err error) string {
+	return strings.TrimSpace(strings.TrimPrefix(err.Error(), library.ErrRules.Error()))
+}
+
+func (s *server) tryRules(w http.ResponseWriter, r *http.Request) {
+	data, ok := rulesForm(w, r)
+	if !ok {
+		return
+	}
 	found, err := s.library.Try(data.Text)
 	switch {
 	case errors.Is(err, library.ErrRules):
-		data.Wrong = strings.TrimSpace(strings.TrimPrefix(err.Error(), library.ErrRules.Error()))
+		data.Wrong = whyWrong(err)
 	case err != nil:
 		s.fail(w, err)
 		return

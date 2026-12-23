@@ -155,13 +155,15 @@ func open() (*app, error) {
 	if token := os.Getenv(discogsEnv); token != "" {
 		entries.UseDiscogs(discogs.New(nil, token))
 	}
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths)
+	lib.UseConfig(dir)
 	return &app{
 		set:     set,
 		db:      d,
 		backups: filepath.Join(dir, backupDir),
 		changes: changes,
 		inbox:   in,
-		library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
+		library: lib,
 		history: history.New(changes, log, queue),
 		fetch:   supply,
 		queue:   queue,
