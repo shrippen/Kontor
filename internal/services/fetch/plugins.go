@@ -270,6 +270,24 @@ func (s *Service) Save(name string, values map[string]string) error {
 	})
 }
 
+// Forget removes the session and the settings of a plugin; that needs no
+// key. During a sign-in it is refused: that would store them again.
+func (s *Service) Forget(name string) error {
+	src, err := s.source(name)
+	if err != nil {
+		return err
+	}
+	s.saving.Lock()
+	defer s.saving.Unlock()
+	s.mu.Lock()
+	running := src.login.State == LoginRunning
+	s.mu.Unlock()
+	if running {
+		return ErrNotNow
+	}
+	return s.plugins.SetAccess(name, nil)
+}
+
 // Direction moves a plugin in the order.
 type Direction int
 
@@ -363,7 +381,11 @@ func (s *Service) SignIn(name string) error {
 
 func (s *Service) signIn(ctx context.Context, name string, p plugin.Plugin, access plugin.Access) {
 	session, err := p.Auth(ctx, access, func(prompt plugin.Prompt) {
-		s.setLogin(name, Login{State: LoginRunning, URL: short(prompt.URL), Link: address(prompt.URL) != "", Code: short(prompt.Code)})
+		login := Login{State: LoginRunning, URL: address(prompt.URL), Link: true, Code: short(prompt.Code)}
+		if login.URL == "" {
+			login.URL, login.Link = short(prompt.URL), false
+		}
+		s.setLogin(name, login)
 	})
 	if err == nil {
 		err = s.keep(name, func(kept *keptAccess) { kept.Session = session })

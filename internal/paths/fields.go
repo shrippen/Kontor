@@ -55,8 +55,13 @@ func year(name string) func(model.Tags) string {
 	return func(tags model.Tags) string { return fmt.Sprintf("%04d", wrkit.Year(tags, name)) }
 }
 
+// Various says whether an album is by many artists.
+func Various(tags model.Tags) bool {
+	return wrkit.Get(tags, "MUSICBRAINZ_ALBUMARTISTID") == model.VariousArtistsID || wrkit.Get(tags, model.TagAlbumArtist) == variousArtists
+}
+
 func various(tags model.Tags) string {
-	if wrkit.Get(tags, "MUSICBRAINZ_ALBUMARTISTID") == model.VariousArtistsID || wrkit.Get(tags, model.TagAlbumArtist) == variousArtists {
+	if Various(tags) {
 		return "1"
 	}
 	return ""

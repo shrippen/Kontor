@@ -22,8 +22,8 @@ import (
 const (
 	// maxSame is how many folders of one name the inbox gets, " (2)" on.
 	maxSame = 20
-	// maxAddress is how long a source address may be.
-	maxAddress = 500
+	// maxAddress is how long an address may be. Those of a sign-in are long.
+	maxAddress = 2000
 )
 
 var errNoFiles = errors.New("there is nothing to hand over")

@@ -42,7 +42,7 @@ const patience = 2 * time.Minute
 
 // script is a plugin: it logs each request, answers search from the file
 // releases, fetches the folder music, fails with the file fail and hangs
-// while there is a file wait.
+// while there is a file wait. The file query ends the address of a sign-in.
 const script = `read -r line
 printf '%s\n' "$line" >> requests
 id=$(printf '%s' "$line" | sed 's/.*"id":"\([^"]*\)".*/\1/')
@@ -50,7 +50,8 @@ case $line in
 *'"cmd":"describe"'*)
   printf '{"id":"%s","done":{"name":"fake","version":"1.0","protocol":1,"capabilities":["auth","search","fetch"],"fields":[{"key":"client","label":"Client","secret":false},{"key":"pass","label":"Pass"}]}}\n' "$id" ;;
 *'"cmd":"auth"'*)
-  printf '{"id":"%s","prompt":{"url":"https://example.org/link","code":"ABCD"}}\n' "$id"
+  printf '{"id":"%s","prompt":{"url":"https://example.org/link%s","code":"ABCD"}}\n' "$id" "$(cat query)"
+  while [ -f wait ]; do sleep 0.05; done
   printf '{"id":"%s","done":{"session":"SESSION-hunter2-abcdef"}}\n' "$id" ;;
 *'"cmd":"search"'*)
   printf '{"id":"%s","done":{"releases":[%s]}}\n' "$id" "$(cat releases)" ;;
@@ -478,6 +479,45 @@ func (r *rig) signIn() {
 	check(r.t, r.s.Save("one", map[string]string{"client": "open-client", "pass": password}))
 	check(r.t, r.s.SignIn("one"))
 	r.until("signed in", func(v fetch.View) bool { return v.Plugins[0].SignedIn && v.Plugins[0].Login.State == fetch.LoginNone })
+}
+
+// A page links to the whole address of a sign-in: cut, it would lead nowhere.
+func TestLongSignInAddress(t *testing.T) {
+	r := newRig(t, "one")
+	query := "?challenge=" + strings.Repeat("x", 600)
+	r.write("one", "query", query)
+	r.write("one", "wait", "")
+	r.start(key, fetch.Fetching)
+	check(t, r.s.SignIn("one"))
+	v := r.until("the address", func(v fetch.View) bool { return v.Plugins[0].Login.URL != "" })
+	if login := v.Plugins[0].Login; !login.Link || login.URL != "https://example.org/link"+query {
+		t.Errorf("%+v", login)
+	}
+	// What is being signed in cannot be forgotten.
+	if err := r.s.Forget("one"); !errors.Is(err, fetch.ErrNotNow) {
+		t.Error(err)
+	}
+	r.remove("one", "wait")
+	r.until("signed in", func(v fetch.View) bool { return v.Plugins[0].SignedIn })
+}
+
+// Forget removes the session and the settings, also without their key.
+func TestForget(t *testing.T) {
+	for _, secret := range []string{key, otherKey, ""} {
+		r := newRig(t, "one")
+		r.start(key, fetch.Fetching)
+		r.signIn()
+		r.stop()
+		r.start(secret, fetch.Fetching)
+		if !r.view().Plugins[0].Kept {
+			t.Error("nothing to forget")
+		}
+
+		check(t, r.s.Forget("one"))
+		if p := r.view().Plugins[0]; p.Kept || p.Locked || p.SignedIn || p.Fields[0].Set || p.Fields[1].Set {
+			t.Errorf("%+v", p)
+		}
+	}
 }
 
 // No secret shows in the database, the page, a note or the log, even when

@@ -44,6 +44,7 @@ type PluginView struct {
 	First, Last   bool
 	CanAuth       bool
 	SignedIn      bool
+	Kept          bool // a session or settings are stored
 	Locked        bool // stored, but no key opens it
 	Login         Login
 	Fields        []FieldView
@@ -130,7 +131,7 @@ func (s *Service) viewPlugins(out *View) error {
 		}
 
 		view := PluginView{Name: row.Name, Version: short(src.about.Version), Failed: src.failed, Enabled: row.Enabled,
-			First: i == 0, Last: i == len(rows)-1, CanAuth: src.can(plugin.CanAuth), SignedIn: kept.Session != "",
+			First: i == 0, Last: i == len(rows)-1, CanAuth: src.can(plugin.CanAuth), SignedIn: kept.Session != "", Kept: len(row.Access) > 0,
 			Locked: err != nil, Login: src.login}
 		for _, field := range src.about.Fields {
 			value := kept.Settings[field.Key]
@@ -152,7 +153,7 @@ func stamp(v View) string {
 	sum := fnv.New64a()
 	fmt.Fprint(sum, v.Loading, v.Key, v.Search.ID, v.Search.Running, len(v.Search.Hits), len(v.Search.Failed))
 	for _, p := range v.Plugins {
-		fmt.Fprint(sum, p.Name, p.Enabled, p.Login, p.SignedIn)
+		fmt.Fprint(sum, p.Name, p.Enabled, p.Login, p.SignedIn, p.Kept)
 	}
 	for _, list := range [][]Item{v.Queue, v.Held, v.Past} {
 		for _, item := range list {

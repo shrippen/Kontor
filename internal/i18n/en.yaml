@@ -41,6 +41,22 @@ wall.incomplete: incomplete
 wall.pages: Pages
 wall.back: Back
 wall.more: Next
+stats.title: Statistics
+stats.albums: Albums
+stats.tracks: Tracks
+stats.length: Total length
+stats.formats: Albums by format
+stats.format: Format
+stats.decades: Albums by decade
+stats.genres: Most frequent genres
+stats.genre: Genre
+stats.growth: Added per month (albums)
+stats.unknown: unknown
+stats.tip: "%s albums (%s %%)"
+stats.month: "%s albums"
+stats.undated: "Without a date added: %s albums"
+stats.nogenre: No album names a genre.
+stats.empty: No albums yet.
 sort.added: Newly added
 sort.year: Year
 sort.artist: Artist
@@ -64,6 +80,8 @@ tab.dateien: Files
 lyrics.1: Text
 lyrics.2: Synced
 lyrics.3: Instrumental
+watch.waiting: "Kontor is working on it."
+watch.reload: "Reload the page"
 watch.title: Artists
 watch.sum: "Watched: %s"
 watch.new: New
@@ -335,6 +353,7 @@ inbox.upload.taken: "Not uploaded: this lane has a folder of that name already."
 inbox.upload.used: "Not uploaded: another album lay here under this name, and Kontor still ties it to that. Enter another folder name."
 inbox.upload.full: "Not uploaded: the inbox has not enough space left."
 inbox.upload.toobig: "Not uploaded: more than 50 GiB at once is not possible."
+fetch.page: "Reload the page"
 fetch.title: "Get"
 fetch.sum: "In line: %s · held back: %s"
 fetch.readonly: "read_only is on: nothing is fetched. Downloads wait."
@@ -385,6 +404,7 @@ fetch.up: "Ask %s earlier"
 fetch.down: "Ask %s later"
 fetch.on: "Turn on"
 fetch.off: "Turn off"
+fetch.forget: "Delete access and settings"
 fetch.signin: "Sign in"
 fetch.signin.wait: "Signing in …"
 fetch.signin.failed: "The sign-in failed: %s"

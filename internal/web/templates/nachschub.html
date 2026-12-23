@@ -5,7 +5,7 @@
 {{if .ReadOnly}}<p class="callout callout-warn">{{t $l "fetch.readonly"}}</p>{{end}}
 {{with .Key}}<p class="callout callout-warn">{{t $l (print "fetch.key." .)}}</p>{{end}}
 {{with .Broken}}<p class="callout callout-warn">{{t $l "fetch.broken" .}}</p>{{end}}
-<p class="callout" data-live-reload hidden><a href="/nachschub">{{t $l "edit.reload"}}</a></p>
+<p class="callout" data-live-reload hidden><a href="/nachschub">{{t $l "fetch.page"}}</a></p>
 
 <h2>{{t $l "fetch.queue"}}</h2>
 {{if .Queue}}<div class="table-wrap"><table class="table cards-sm">
@@ -39,7 +39,7 @@
   <p class="sub wide">{{t $l "fetch.first.hint"}}</p>
 </form>
 <form class="panel-grid" method="post" action="/nachschub/adresse">
-  <label class="field wide"><span class="field-label">{{t $l "fetch.url"}}</span><input class="input" type="url" name="url" placeholder="https://…" maxlength="500" autocomplete="off" required></label>
+  <label class="field wide"><span class="field-label">{{t $l "fetch.url"}}</span><input class="input" type="url" name="url" placeholder="https://…" maxlength="2000" autocomplete="off" required></label>
   <div class="btn-row wide"><button class="btn btn-sm">{{t $l "fetch.take"}}</button></div>
 </form>
 {{with .Search}}{{if .ID}}
@@ -84,6 +84,7 @@
     {{if not .Last}}<button class="btn btn-sm" formaction="/nachschub/plugin/{{.Name}}/runter" aria-label="{{t $l "fetch.down" .Name}}">↓</button>{{end}}
     {{if .Enabled}}<button class="btn btn-sm" formaction="/nachschub/plugin/{{.Name}}/aus">{{t $l "fetch.off"}}</button>{{else}}<button class="btn btn-sm" formaction="/nachschub/plugin/{{.Name}}/an">{{t $l "fetch.on"}}</button>{{end}}
     {{if .CanAuth}}<button class="btn btn-sm" formaction="/nachschub/plugin/{{.Name}}/anmelden"{{if or $v.Key.Locks (eq .Login.State "running")}} disabled{{end}}>{{t $l "fetch.signin"}}</button>{{end}}
+    {{if .Kept}}<button class="btn btn-danger btn-sm" formaction="/nachschub/plugin/{{.Name}}/vergessen"{{if eq .Login.State "running"}} disabled{{end}}>{{t $l "fetch.forget"}}</button>{{end}}
   </form>
   {{if eq .Login.State "running"}}<p class="callout" role="status">{{t $l "fetch.signin.wait"}}
     {{if .Login.URL}}<br>{{if .Login.Link}}<a href="{{.Login.URL}}" target="_blank" rel="noopener noreferrer">{{.Login.URL}}</a>{{else}}{{.Login.URL}}{{end}}{{end}}

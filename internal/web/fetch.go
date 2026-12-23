@@ -124,6 +124,8 @@ func (s *server) fetchPlugin(w http.ResponseWriter, r *http.Request) {
 		s.toFetch(w, r, s.fetch.Enable(name, fetch.Off))
 	case "anmelden":
 		s.toFetch(w, r, s.fetch.SignIn(name))
+	case "vergessen":
+		s.toFetch(w, r, s.fetch.Forget(name))
 	case "speichern":
 		s.saveSettings(w, r, name)
 	default:

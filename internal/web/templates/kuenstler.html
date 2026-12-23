@@ -14,7 +14,7 @@
     <p><a href="/kuenstler/{{.ID}}">{{t $l "watch.discography"}}</a></p>
     <form class="stack" method="post" action="/kuenstler/{{.ID}}/profil">
       <div class="btn-row">{{range .Boxes}}{{template "check" (list "art" .Kind .On (kindName $l .Kind))}}{{end}}</div>
-      <label class="field lyrics-shift"><span>{{t $l "watch.since"}}</span><input class="input" type="date" name="ab" value="{{.Since}}" required></label>
+      <label class="field watch-since"><span>{{t $l "watch.since"}}</span><input class="input" type="date" name="ab" value="{{.Since}}" required></label>
       <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "watch.save"}}</button></div>
     </form>
     <form class="btn-row" method="post" action="/kuenstler/{{.ID}}/fragen"><button class="btn btn-outline btn-sm">{{t $l "watch.ask"}}</button>
@@ -26,7 +26,7 @@
   <div class="stack">
   <form class="btn-row" method="post" action="/kuenstler/suchen"><label><span class="sr-only">{{t $l "watch.search"}}</span><input class="input" type="search" name="suche" value="{{.Query}}" required></label><button class="btn btn-outline btn-sm">{{t $l "watch.find"}}</button></form>
   {{if .Search.Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Search.Failed.Error}}</p>{{end}}
-  {{if .Search.Waiting}}<p class="callout" aria-live="polite">{{t $l "edit.waiting"}} <a href="">{{t $l "edit.reload"}}</a></p>{{end}}
+  {{if .Search.Waiting}}<p class="callout" aria-live="polite">{{t $l "watch.waiting"}} <a href="">{{t $l "watch.reload"}}</a></p>{{end}}
   {{if .Search.Done}}{{if .Search.Found}}<div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "col.artist"}}</th><th>{{t $l "watch.comment"}}</th><th>{{t $l "watch.country"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
     <tbody>{{range .Search.Found}}<tr><td data-label="{{t $l "col.artist"}}"><a href="/kuenstler/{{.ID}}">{{.Name}}</a></td><td data-label="{{t $l "watch.comment"}}">{{.Comment}}</td><td data-label="{{t $l "watch.country"}}">{{.Country}}</td>
@@ -37,7 +37,7 @@
 {{if .All}}<section id="vorschlaege"><h2 class="h-label">{{t $l "watch.suggestions"}}</h2>
   <p class="sub">{{t $l "watch.suggested" (num $l .All)}}</p>
   <form class="stack" method="post" action="/kuenstler/beobachten">
-    <div class="edit-grid">{{range .Suggestions}}<div><input type="hidden" name="name.{{.ID}}" value="{{.Name}}">{{template "check" (list "id" .ID false .Name)}} <a class="sub" href="/kuenstler/{{.ID}}">{{t $l "watch.albums" (num $l .Albums)}}</a></div>{{end}}</div>
+    <div class="watch-grid">{{range .Suggestions}}<div><input type="hidden" name="name.{{.ID}}" value="{{.Name}}">{{template "check" (list "id" .ID false .Name)}} <a class="sub" href="/kuenstler/{{.ID}}">{{t $l "watch.albums" (num $l .Albums)}}</a></div>{{end}}</div>
     <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "watch.picked"}}</button></div>
   </form>
   {{if or .Back .More}}<nav class="btn-row">{{if .Back}}<a class="btn btn-outline btn-sm" href="{{.Back}}#vorschlaege">{{t $l "wall.back"}}</a>{{end}}{{if .More}}<a class="btn btn-outline btn-sm" href="{{.More}}#vorschlaege">{{t $l "wall.more"}}</a>{{end}}</nav>{{end}}

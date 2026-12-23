@@ -3,7 +3,7 @@
 <p class="sub"><a href="/kuenstler">{{t $l "watch.title"}}</a> · <a href="https://musicbrainz.org/artist/{{.ID}}" rel="noreferrer">MusicBrainz</a>{{if not .Asked.IsZero}} · {{t $l "watch.asked" (when $l .Asked)}}{{end}}</p></div></div>
 <div class="stack">
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
-{{if .Asking}}<p class="callout" aria-live="polite">{{t $l "edit.waiting"}} <a href="">{{t $l "edit.reload"}}</a></p>{{end}}
+{{if .Asking}}<p class="callout" aria-live="polite">{{t $l "watch.waiting"}} <a href="">{{t $l "watch.reload"}}</a></p>{{end}}
 <form class="btn-row" method="post" action="/kuenstler/{{.ID}}/fragen"><button class="btn btn-accent btn-sm">{{if .Asked.IsZero}}{{t $l "watch.load"}}{{else}}{{t $l "watch.ask"}}{{end}}</button></form>
 {{if not .Watched}}<form class="btn-row" method="post" action="/kuenstler/beobachten"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name.{{.ID}}" value="{{.Name}}"><button class="btn btn-outline btn-sm">{{t $l "watch.start"}}</button></form>{{end}}
 

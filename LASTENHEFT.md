@@ -17,9 +17,9 @@
 | L-03 | Regal: alle Alben nach Jahrzehnt, färbbar nach Cover, Qualität, Lyrics (gebaut) | M | 1 |
 | L-04 | Bibliothek als Coverwand und Liste; filtern, sortieren, suchen (gebaut, ohne Auswahl für Sammelaktionen) | M | 1 |
 | L-05 | Albumseite mit Titeln, Lyrics, Tags, Dateien, Verlauf (gebaut; Verlauf als Reiter mit „Rückgängig“, #67) | M | 1 |
-| L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes (gebaut: Seite je Künstler mit Diskografie nach Art, vorhanden oder fehlend, #NR) | M | 5 |
+| L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes (gebaut: Seite je Künstler mit Diskografie nach Art, vorhanden oder fehlend, #87) | M | 5 |
 | L-07 | Auswahl über viele Alben, gemeinsame Aktionen | M | 4 |
-| L-08 | Auswertung: Formate, Jahre, Genres, Zuwachs | K | 4 |
+| L-08 | Auswertung: Formate, Jahre, Genres, Zuwachs (gebaut: eigene Seite, von der Bibliothek verlinkt; Alben je Format, Jahrzehnt, die 15 häufigsten Genres, Zuwachs der letzten 24 Monate, Alben, Titel, Gesamtdauer, #85) | K | 4 |
 | L-09 | Wartung: eigene Ansicht mit Vorschlägen, was die Alben brauchen, je Art gezählt; ändern erst mit Vorschau (Eigentümer 21.12.2026: „ein Muss“) (gebaut: Ansicht mit Ordner gegen Pfadregeln, Sonderregel nicht befolgt (z. B. Soundtrack beim Künstler; Eigentümer 21.12.2026: Regel bleibt, eigene Art), nur Schreibweise anders, Tags reichen nicht für den Pfad, fehlende Titel, nicht lesbar, kein Cover, Jahr, gemischte Formate, ohne MusicBrainz-ID, dasselbe Release doppelt, gleiche ID mit anderen Titeln, Ordner ohne Musik (auch leere; Eigentümer 21.12.2026: Kontor soll auf jeden solchen Ordner hinweisen), Liedtexte am alten Ort (nach CD und Titelnummer dem Album gleichen Ordnernamens zugeordnet), Liedtexte als `.txt` (Y-06); nur lesend; ein Ziel, das schon belegt ist oder mehrere Alben wollen, ist kein Vorschlag; gleichnamige Alben trennt `%aunique`, S-06) | M | 1 |
 
 ## Eingang
@@ -42,7 +42,7 @@
 | E-14 | `.lrc`, `.elrc`, `.cue`, `.log` und Cover mitnehmen; unbekannte Dateien nie löschen (`.txt`-Liedtexte: Y-06) (gebaut: jede Datei ein Kopierschritt ohne Tags, nach den Titeln, mit Prüfsumme und Undo wie die Titel; `.lrc`/`.elrc` mit dem Namen des neuen Titels, `.cue` und `.log` mit ihrem Namen, ein Bild `cover`/`folder`/`front` als `cover.<endung>`; nur aus dem Albumordner und den Disc-Ordnern; alles andere bleibt im Eingang, die Vorschau nennt es) | M | 2 |
 | E-15 | Dateien im Browser hochladen (Eigentümer 22.12.2026: neuer Schreibweg, nur in den Eingang; gebaut: auf der Seite „Eingang“ einen Ordner oder Dateien wählen, dazu das Fach; der Ordner erscheint erst, wenn alles übertragen ist, nie über einem vorhandenen; bricht es ab, bleibt nichts; versteckte Dateien kommen nicht mit, Musik mit Punkt am Anfang schon; #76) | S | 2 |
 | E-16 | Fingerabdruck (AcoustID), wenn Tags fehlen; auch als Hinweis für die Zuordnung (E-08) und für Alben aus `prepare` (Eigentümer 21.12.2026: übernehmen) | S | 3 |
-| E-17 | Beim Import ergänzen, wie bisher in beets: Genres von Last.fm (bis 5), Lyrics, Lautheit (ffmpeg), Tonart (keyfinder), Tempo (BPM); Lyrics nur als `.lrc` (Y-03) (begonnen: Lyrics von LRCLIB beim Import, #54; Lautheit als ReplayGain bzw. R128, #69; Tonart mit `keyfinder-cli` und BPM nach dem Verfahren von BPM-Tagger, nur wo sie fehlen, #82; offen: Genres) | S | 2 |
+| E-17 | Beim Import ergänzen, wie bisher in beets: Genres von Last.fm (bis 5), Lyrics, Lautheit (ffmpeg), Tonart (keyfinder), Tempo (BPM); Lyrics nur als `.lrc` (Y-03) (gebaut: Lyrics von LRCLIB beim Import, #54; Lautheit als ReplayGain bzw. R128, #69; Tonart mit `keyfinder-cli` und BPM nach dem Verfahren von BPM-Tagger, nur wo sie fehlen, #82; Genres von Last.fm mit `KONTOR_LASTFM_KEY`, einmal je Album, sonst vom Albumkünstler, nur Genre-Namen von MusicBrainz, nur wo sie fehlen, #83) | S | 2 |
 | E-18 | Beim Import aufräumen, abschaltbar: Kommentar leeren, eingebettetes Cover entfernen, Cover als `cover.*` (begonnen: beim Import wird ein Cover als `cover.<endung>` mitgenommen, #52; der Schalter fehlt noch; gebaut: Einstellung `tidy` (Standard an) leert beim Import `COMMENT` und entfernt eingebettete Bilder aus der Kopie, aber nur, wenn das Album eine Cover-Datei mitbekommt; `bootleg` bleibt unberührt, die Quelle auch; die Vorschau nennt die Bilder; #58; ohne Cover-Datei wird das eingebettete Cover, Vorderseite vor erstem Bild, bis 20 MB und 64 Megapixel, als `cover.*` herausgelöst; stecken verschiedene oder mehrere Bilder in den Titeln, bleiben sie dort; eine Cover-Datei zählt nur, wenn sie ein lesbares Bild ist, sonst bleibt sie im Eingang; #63) | M | 2 |
 | E-19 | IDs von Discogs, Bandcamp, Spotify, Deezer, Beatport, Tidal aus MusicBrainz übernehmen (gebaut: aus den URL-Verknüpfungen des Release, ohne zusätzliche Anfrage, als `DISCOGS_ALBUMID`, `BANDCAMP_ALBUM_ID` (Adresse), `SPOTIFY_ALBUM_ID`, `DEEZER_ALBUM_ID`, `BEATPORT_ALBUM_ID`, `TIDAL_ALBUM_ID`; ohne Verknüpfung bleibt ein vorhandenes Tag; #65) | S | 2 |
 
@@ -52,7 +52,7 @@
 |---|---|---|---|
 | W-01 | Selbst wieder suchen, Abstand einstellbar; „jetzt suchen“ jederzeit (gebaut: nach 1, 3 und 7 Tagen, dann wöchentlich, `search_again`; höchstens zehn Ordner je Durchgang; was sicher gefunden ist, eine Vorschau oder ein Problem hat, wartet auf den Eigentümer; „Jetzt suchen“ für gewählte Ordner; #78) | M | 3 |
 | W-02 | Quell-URL am Album speichern und in MusicBrainz danach suchen (gebaut: „Quelle“ in der Zeile auf „Eingang“, gilt in jeder Spur, auch nach dem Papierkorb; jede Suche fragt MusicBrainz nach Veröffentlichungen mit dieser Adresse, auch ohne Tags; #79) | M | 3 |
-| W-03 | Melden, wenn ein Treffer da ist (gebaut: die Seite „Eingang“ nennt die Ordner oben, #78; Nachricht je Ordner und Treffer einmal, #NR) | M | 3 |
+| W-03 | Melden, wenn ein Treffer da ist (gebaut: die Seite „Eingang“ nennt die Ordner oben, #78; Nachricht je Ordner und Treffer einmal, #87) | M | 3 |
 | W-04 | Album nach `bootleg` geben, wenn es nie einen Eintrag geben wird (gebaut: „Verschieben“, #78) | M | 3 |
 | H-01 | Angaben aus Dateien: Titel, Künstler, Längen, Discs, Cover | M | 3 |
 | H-02 | Harmony mit URL oder Barcode öffnen | M | 3 |
@@ -99,10 +99,10 @@
 
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
-| B-01 | Künstler beobachten; Vorschläge aus Bibliothek und Navidrome-Favoriten (begonnen: beobachten aus Vorschlägen der Bibliothek und Suche bei MusicBrainz, #NR; offen: Navidrome-Favoriten) | M | 5 |
-| B-02 | Profil: Arten, ab Datum, Qualität, melden / nachfragen / sofort holen (begonnen: Arten und ab Datum, nur melden, #NR; offen: Qualität, nachfragen und holen) | M | 5 |
-| B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden (gebaut: je Veröffentlichungsgruppe einmal, „Ausblenden“; bisher ist MusicBrainz die einzige Quelle, #NR) | M | 5 |
-| B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #NR) | S | 5 |
+| B-01 | Künstler beobachten; Vorschläge aus Bibliothek und Navidrome-Favoriten (begonnen: beobachten aus Vorschlägen der Bibliothek und Suche bei MusicBrainz, #87; offen: Navidrome-Favoriten) | M | 5 |
+| B-02 | Profil: Arten, ab Datum, Qualität, melden / nachfragen / sofort holen (begonnen: Arten und ab Datum, nur melden, #87; offen: Qualität, nachfragen und holen) | M | 5 |
+| B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden (gebaut: je Veröffentlichungsgruppe einmal, „Ausblenden“; bisher ist MusicBrainz die einzige Quelle, #87) | M | 5 |
+| B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #87) | S | 5 |
 | B-05 | Labels und Reihen beobachten, etwa für Spielemusik | S | 5 |
 | P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (gebaut: Treiber und Beschreibung, #84; Seite „Nachschub“ mit Reihenfolge, an/aus, Einstellungen und Anmeldung, #NR) | M | 5 |
 | P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität | M | 5 |
@@ -129,7 +129,7 @@
 | A-11 | Oberfläche aus Kante, bedienbar mit Tastatur und am Handy | M | 1 |
 | A-12 | Andere Dienste: Anfragegrenzen einhalten, bei Ausfall mit wachsendem Abstand wiederholen (gebaut für MusicBrainz: eine Anfrage je Sekunde; bei 429, 5xx und Netzfehlern (keine Verbindung, DNS, Zeitüberschreitung, abgebrochene Antwort) bis zu fünf Versuche mit wachsendem Abstand, mindestens so lang wie `Retry-After`, höchstens eine Minute; eine falsche Adresse oder ein ungültiges Zertifikat nur einmal) | M | 1 |
 | A-13 | Dokumentierte HTTP-API | S | 5 |
-| A-14 | Antworten anderer Dienste merken, auch „nichts gefunden“, mit einstellbarer Frist; vor Ablauf nicht neu fragen (Eigentümer 21.12.2026, Idee aus music-magic) (gebaut: Suche und Release von MusicBrainz und LRCLIB, auch „nichts gefunden“; `answers_for` (168h) und `misses_for` (24h), 0s merkt nichts; Fehler nie; `kontor search` und eine verlangte Vorschau mit Release fragen neu; #64) | M | 2 |
+| A-14 | Antworten anderer Dienste merken, auch „nichts gefunden“, mit einstellbarer Frist; vor Ablauf nicht neu fragen (Eigentümer 21.12.2026, Idee aus music-magic) (gebaut: Suche und Release von MusicBrainz, LRCLIB, Genres von Last.fm, auch „nichts gefunden“; `answers_for` (168h) und `misses_for` (24h), 0s merkt nichts; Fehler nie; `kontor search` und eine verlangte Vorschau mit Release fragen neu; #64) | M | 2 |
 | A-15 | Alles bereitstellen, was Navidrome als lose Datei liest (Stand Navidrome 20.12.2026, Standardwerte): Album-Cover `cover.*`, `folder.*`, `front.*`; Disc-Bild `disc*.*`, `cd*.*`; Künstlerbild `artist.*` im Künstlerordner und bis drei Ebenen darüber, `artist.*` im Albumordner, oder im `ArtistImageFolder` nach MusicBrainz-ID oder Name; Liedtexte neben der Datei `.ttml`, `.yaml`/`.yml`, `.elrc`, `.lrc`, `.srt`, `.txt`. Biografien holt Navidrome selbst aus dem Netz (Eigentümer 21.12.2026) | M | 4 |
 
 ## Hörbücher und Hörspiele
