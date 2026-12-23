@@ -303,6 +303,10 @@ revised.tag.BARCODE: Barcode
 revised.tag.MUSICBRAINZ_ALBUMID: Eintrag
 revised.tag.TITLE: Titel
 revised.tag.ARTIST: Künstler
+keys.album: "nächstes, voriges Album"
+keys.choose: "Treffer wählen"
+keys.preview: "Vorschau"
+keys.pick: "auswählen"
 folders.title: Ordner der Bibliothek
 folders.sub: "Stand der letzten Durchsicht. Hier wird nur gezeigt, nichts geändert. Versteckte Ordner (mit Punkt am Anfang) fehlen."
 folders.tree: Ordnerbaum

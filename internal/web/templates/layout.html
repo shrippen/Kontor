@@ -18,6 +18,7 @@
 </div></nav>
 {{if ne .Page "anmelden"}}{{template "scan" .}}{{end}}
 <main id="view">{{template "page" .}}</main>
+{{if ne .Page "anmelden"}}<script src="/static/keys.js" defer></script>{{end}}
 {{if ne .Page "anmelden"}}<nav class="bottom-nav" aria-label="{{t .Lang "nav.label"}}">{{template "navmain" .}}<details class="dropdown"><summary>{{t .Lang "nav.more"}}</summary><div class="menu">{{template "navmore" .}}</div></details></nav>{{end}}
 </body>
 </html>
