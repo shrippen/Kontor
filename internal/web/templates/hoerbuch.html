@@ -1,5 +1,5 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}{{$v := .}}
-<div class="page-head"><div><h1 class="page-title">{{if .Problem}}{{t $l "arrival.title"}}{{else}}{{.Wanted.Title}}{{end}}</h1>
+<div class="page-head"><div><h1 class="page-title">{{if or .Problem (not .Wanted.Title)}}{{t $l "arrival.title"}}{{else}}{{.Wanted.Title}}{{end}}</h1>
 <p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a> · <code>{{.Folder}}</code> · {{t $l "arrival.for" .Library}}</p></div></div>
 <div class="stack">
 {{if .Problem}}<p class="callout callout-warn">{{t $l (print "arrival.problem." .Problem)}}{{if .Flaw}} <code>{{.Flaw}}</code>{{end}}</p>{{end}}
@@ -23,7 +23,7 @@
 
 {{if not .Problem}}<section><h2 class="h-label">{{t $l "arrival.fields"}}</h2>
   <div class="stack"><p class="sub">{{t $l "arrival.fields.hint"}}</p>
-  <form class="panel-grid" method="post" action="/eingang/hoerbuch/vorschau"><input type="hidden" name="folder" value="{{.Folder}}">{{with .Fields}}
+  <form id="buch" class="panel-grid" method="post" action="/eingang/hoerbuch/vorschau"><input type="hidden" name="folder" value="{{.Folder}}">{{with .Fields}}
     <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel" value="{{.Title}}" maxlength="500" autocomplete="off" required></label>
     <label class="field"><span class="field-label">{{t $l "arrival.authors"}}</span><input class="input" name="autoren" value="{{.Authors}}" maxlength="1000" autocomplete="off" required></label>
     <label class="field"><span class="field-label">{{t $l "arrival.narrators"}}</span><input class="input" name="sprecher" value="{{.Narrators}}" maxlength="1000" autocomplete="off"></label>
@@ -37,6 +37,37 @@
     {{if and .Writes (not .Building) (not .Storing) (not .Open)}}<div class="btn-row wide"><button class="btn{{if not .Steps}} btn-accent{{end}}">{{if .Steps}}{{t $l "arrival.again"}}{{else}}{{t $l "inbox.preview"}}{{end}}</button></div>
     {{else if not .Writes}}<p class="sub wide">{{t $l "arrival.readonly"}}</p>{{end}}
   </form></div></section>{{end}}
+
+{{if and (not .Problem) .Asks (not .Building) (not .Storing) (not .Open)}}<section id="audible"><h2 class="h-label">{{t $l "arrival.data"}}</h2>
+  <div class="stack"><p class="sub">{{t $l "arrival.data.hint"}}</p>
+  {{if .Asking}}<p class="callout" role="status">{{t $l "arrival.data.asking"}} <a href="{{arrivalURL "" .Folder}}">{{t $l "watch.reload"}}</a></p>
+  {{else}}{{if .WhyNot}}<p class="callout callout-warn">{{t $l (print "arrival.data.not." .WhyNot)}}</p>
+  {{else if .Unasked}}<p class="callout callout-warn">{{t $l (print "arrival.data.failed." .Unasked)}} {{t $l "arrival.data.byhand"}}</p>{{end}}
+  <div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/suchen" formnovalidate>{{t $l "arrival.data.search"}}</button>
+    <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/holen" formnovalidate>{{t $l "arrival.data.asin"}}</button></div>{{end}}
+
+  {{with .Offer}}<h3 class="field-label">{{t $l "arrival.data.offer" .Title .ASIN}}</h3>
+  {{with lengthOff $l .Length $v.Length}}<p class="callout callout-warn">{{t $l "arrival.data.off" (clock $v.Offer.Length) (clock $v.Length) .}}</p>{{end}}
+  {{with $v.Choices}}<p class="sub">{{t $l "arrival.data.choose"}}</p>
+  {{range .}}<fieldset class="plain"><legend class="field-label">{{t $l (print "arrival.data.field." .Field)}}</legend><div class="entry-options">
+    <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.{{.Field}}" value=""{{if not .Preset}} checked{{end}}> {{t $l "entry.sources.mine"}}</span><span class="arrival-said">{{or .Mine "–"}}</span></label>
+    <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.{{.Field}}" value="audible"{{if .Preset}} checked{{end}}> Audible</span><span class="arrival-said">{{.Theirs}}</span></label></div></fieldset>{{end}}
+  {{if not $v.Asking}}<div class="btn-row"><button class="btn btn-accent btn-sm" form="buch" formaction="/eingang/hoerbuch/uebernehmen" formnovalidate name="angebot" value="{{$v.Offer.ASIN}}">{{t $l "arrival.data.take"}}</button></div>{{end}}
+  {{else}}<p class="sub">{{t $l "arrival.data.same"}}</p>{{end}}{{end}}
+
+  {{with .Search}}<p class="sub">{{if .Books}}{{t $l "arrival.data.found" (or .Author "–") (or .Title "–")}}{{else}}{{t $l "arrival.data.none" (or .Author "–") (or .Title "–")}}{{end}}{{if .Books}} {{t $l "arrival.data.own" (clock $v.Length)}}{{end}}</p>
+  {{if .Books}}<div class="table-wrap"><table class="table cards-sm">
+    <thead><tr><th>{{t $l "col.title"}}</th><th>{{t $l "arrival.authors"}}</th><th>{{t $l "arrival.narrators"}}</th><th>{{t $l "books.sort.series"}}</th><th>{{t $l "col.year"}}</th><th>{{t $l "col.length"}}</th><th>{{t $l "arrival.language"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
+    <tbody>{{range .Books}}<tr>
+      <td data-label="{{t $l "col.title"}}">{{.Title}}{{with .Subtitle}} <span class="sub">{{.}}</span>{{end}}</td>
+      <td data-label="{{t $l "arrival.authors"}}">{{or (people .Authors) "–"}}</td>
+      <td data-label="{{t $l "arrival.narrators"}}">{{or (people .Narrators) "–"}}</td>
+      <td data-label="{{t $l "books.sort.series"}}">{{range .Series}}{{.Name}}{{with .Part}} · {{.}}{{end}}{{else}}–{{end}}</td>
+      <td data-label="{{t $l "col.year"}}">{{or .Date "–"}}</td>
+      <td data-label="{{t $l "col.length"}}">{{if .Length}}{{clock .Length}}{{else}}–{{end}}{{with lengthOff $l .Length $v.Length}} <span class="pill" data-state="warn">{{.}}</span>{{end}}</td>
+      <td data-label="{{t $l "arrival.language"}}">{{or .Language "–"}}</td>
+      <td data-label="{{t $l "inbox.action"}}">{{if not $v.Asking}}<button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/holen" formnovalidate name="treffer" value="{{.ASIN}}" aria-label="{{t $l "arrival.data.pick.of" .Title}}">{{t $l "arrival.data.pick"}}</button>{{end}}</td>
+    </tr>{{end}}</tbody></table></div>{{end}}{{end}}</div></section>{{end}}
 
 {{if .Parts}}<section><h2 class="h-label">{{t $l "arrival.parts"}}</h2>
   {{if not .Problem}}<p class="sub">{{if .Joins}}{{t $l "arrival.joins"}}{{else}}{{t $l "arrival.asis"}}{{end}}</p>{{end}}

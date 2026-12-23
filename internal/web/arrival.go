@@ -24,6 +24,7 @@ const (
 
 func (s *server) arrivalRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+arrivalPath, s.arrivalPage)
+	s.bookDataRoutes(mux)
 	mux.HandleFunc("GET "+arrivalPath+"/cover", s.arrivalCover)
 	mux.HandleFunc("GET "+arrivalPath+"/stand", s.arrivalState)
 	mux.HandleFunc("POST "+arrivalPath+"/vorschau", s.previewBook)
@@ -47,6 +48,7 @@ type arrivalData struct {
 	State     books.Progress
 	Steps     []change.StepView
 	Originals int
+	WhyNot    string // why Audible was not asked, a key of unasked, or ""
 }
 
 // bookFields are the fields of the form.
@@ -85,6 +87,9 @@ func (s *server) arrivalPage(w http.ResponseWriter, r *http.Request) {
 	}
 	data := arrivalData{Arrival: found, Fields: fieldsOf(found.Wanted()), Parts: found.Files[:found.Audio], Others: found.Files[found.Audio:]}
 	data.Apart = apart(data.Parts)
+	if why := r.URL.Query().Get(whyField); unasked[why] != nil {
+		data.WhyNot = why
+	}
 	if data.State, err = s.books.Joining(folder); err != nil {
 		s.fail(w, err)
 		return
@@ -127,17 +132,9 @@ func (s *server) arrivalState(w http.ResponseWriter, r *http.Request) {
 
 // previewBook keeps what the owner entered and queues the preview.
 func (s *server) previewBook(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, arrivalLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+	if folder, draft, ok := s.bookForm(w, r); ok {
+		s.toArrival(w, r, folder, s.books.AskPreview(folder, draft))
 	}
-	folder := r.PostForm.Get(folderField)
-	found, err := s.books.Arrival(folder)
-	if err == nil {
-		err = s.books.AskPreview(folder, bookOf(found.Wanted(), r.PostForm))
-	}
-	s.toArrival(w, r, folder, err)
 }
 
 // storeBook queues the import of the preview the page showed. The inbox says

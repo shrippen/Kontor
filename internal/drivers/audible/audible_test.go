@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -99,9 +101,19 @@ func TestBrokenAnswers(t *testing.T) {
 		{200, `{"products":[{"asin":"B000000001"},{"name":"Fog"}]}`, "without ASIN or title"},
 	} {
 		c := New(&http.Client{Transport: answers(func(*http.Request) (int, string) { return tc.status, tc.body })})
-		if got, err := c.Search(context.Background(), "Ann", "Fog", "de"); got != nil || err == nil || !strings.Contains(err.Error(), tc.want) {
+		got, err := c.Search(context.Background(), "Ann", "Fog", "de")
+		if got != nil || err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%d %q: %v %v", tc.status, tc.body, got, err)
 		}
+		if changed := tc.status == http.StatusOK; errors.Is(err, ErrAnswer) != changed {
+			t.Errorf("%d %q: %v", tc.status, tc.body, err)
+		}
+	}
+}
+
+func TestShops(t *testing.T) {
+	if got := slices.Sorted(maps.Keys(shops)); !slices.Equal(got, model.AudibleShops) {
+		t.Errorf("%q", got)
 	}
 }
 

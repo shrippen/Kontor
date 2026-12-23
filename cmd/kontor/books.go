@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"path/filepath"
 
+	"kontor/internal/drivers/audible"
+	"kontor/internal/drivers/audnexus"
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files"
 	"kontor/internal/model"
@@ -21,15 +23,16 @@ import (
 )
 
 // newBooks wires what reads the libraries of audiobooks. It touches no folder.
-func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, changes change.Libraries, queue *jobs.Queue) *books.Service {
+func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, changes change.Libraries, queue, asks *jobs.Queue) *books.Service {
 	var libraries []books.Library
 	for _, library := range set.Libraries {
 		libraries = append(libraries, books.Library{Name: library.Name, Folders: bookFolders(dir, set, library),
 			Books: repos.NewBooks(d, library.Name), Marks: repos.NewMark(d).Of(library.Name),
-			Inbox: library.Inbox(), Paths: rules[library.Name], Changes: changes[library.Name]})
+			Inbox: library.Inbox(), Paths: rules[library.Name], Changes: changes[library.Name], Shop: library.Shop()})
 	}
 	out := books.New(libraries)
-	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queue, Quiet: set.QuietFor}
+	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queue, Quiet: set.QuietFor,
+		Asks: asks, Audible: audible.New(nil), Audnexus: audnexus.New(nil)}
 	if len(libraries) > 0 {
 		program, err := ffmpeg.New(ffmpeg.Program)
 		if err != nil {

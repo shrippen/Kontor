@@ -55,6 +55,9 @@ type Arrival struct {
 	Writes   bool          // books are taken in now
 	Unheard  []string      // audio in hidden folders: not in the m4b, but going to the trash
 	Aside    []string      // the other hidden files
+	Asking   bool          // Audible is asked about it
+	Unasked  Reason        // why that failed the last time, or ""
+	Asks     bool          // Audible can be asked now
 }
 
 // Twin is a book of a library.
@@ -101,6 +104,7 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	// is read below. The other way round it would seem to have done nothing.
 	queue := s.in.Queue
 	out := Arrival{Building: queue.Busy(askPreview, folder), Storing: queue.Busy(askStore, folder), Writes: queue.Serving()}
+	asking := s.in.Asks.Busy(askAudible, folder)
 	book, err := s.in.Waiting.Get(folder)
 	if err != nil {
 		return out, err
@@ -109,6 +113,7 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 		return out, ErrNoBook
 	}
 	out.WaitingBook, out.Joins = book, joins(book)
+	out.Asking, out.Asks, out.Unasked = asking, s.in.Asks.Serving(), reasonOf(s.in.Asks.Err(askAudible, folder))
 	for _, name := range book.Hidden {
 		if scan.Music(name) && !hidden(model.File{Name: name}) {
 			out.Unheard = append(out.Unheard, name)

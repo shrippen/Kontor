@@ -15,7 +15,7 @@ type WaitingBooks struct{ db *sql.DB }
 // NewWaitingBooks returns the store on d.
 func NewWaitingBooks(d *sql.DB) *WaitingBooks { return &WaitingBooks{db: d} }
 
-const waitingCols = "folder, library, entry, problem, draft, work, plan"
+const waitingCols = "folder, library, entry, problem, draft, work, plan, search, offer, taken"
 
 // All returns every book that waits, by its folder.
 func (r *WaitingBooks) All() ([]model.WaitingBook, error) {
@@ -135,6 +135,35 @@ func (r *WaitingBooks) set(folder, what string, values ...any) error {
 	return ErrNoBook
 }
 
+// SetSearch keeps what a search found; an offer from before is settled.
+func (r *WaitingBooks) SetSearch(folder string, search model.BookSearch) error {
+	data, err := json.Marshal(search)
+	if err != nil {
+		return err
+	}
+	return r.set(folder, "search = ?, offer = ''", string(data))
+}
+
+// SetOffer keeps what Audible says of the book the owner chose.
+func (r *WaitingBooks) SetOffer(folder string, offer model.Book) error {
+	data, err := json.Marshal(offer)
+	if err != nil {
+		return err
+	}
+	return r.set(folder, "offer = ?", string(data))
+}
+
+// Take keeps the draft with fields of the offer and settles that. done is
+// false if the offer is not the one with this ASIN any more.
+func (r *WaitingBooks) Take(folder string, draft model.Book, asin string) (done bool, err error) {
+	data, err := json.Marshal(draft)
+	if err != nil {
+		return false, err
+	}
+	return did(r.db.Exec("UPDATE waiting_books SET draft = ?, plan = 0, taken = offer, offer = '' WHERE folder = ? AND json_extract(nullif(offer, ''), '$.ASIN') = ?",
+		string(data), folder, asin))
+}
+
 // Drop forgets a book that was taken in.
 func (r *WaitingBooks) Drop(folder string) error {
 	_, err := r.db.Exec("DELETE FROM waiting_books WHERE folder = ?", folder)
@@ -143,8 +172,8 @@ func (r *WaitingBooks) Drop(folder string) error {
 
 func scanWaiting(row scanner) (model.WaitingBook, error) {
 	var out model.WaitingBook
-	var folder, entry, draft string
-	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan); err != nil {
+	var folder, entry, draft, search, offer, taken string
+	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan, &search, &offer, &taken); err != nil {
 		return out, err
 	}
 	if err := json.Unmarshal([]byte(entry), &out.BookEntry); err != nil {
@@ -152,9 +181,14 @@ func scanWaiting(row scanner) (model.WaitingBook, error) {
 	}
 	// JSON has no name that is not UTF-8: it holds another there.
 	out.Folder = folder
-	if draft == "" {
-		return out, nil
+	return out, errors.Join(optional(draft, &out.Draft), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken))
+}
+
+// optional reads a JSON column where "" is nil.
+func optional[T any](text string, into **T) error {
+	if text == "" {
+		return nil
 	}
-	out.Draft = &model.Book{}
-	return out, json.Unmarshal([]byte(draft), out.Draft)
+	*into = new(T)
+	return json.Unmarshal([]byte(text), *into)
 }

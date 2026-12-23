@@ -1,0 +1,302 @@
+package books
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"kontor/internal/drivers/audible"
+	"kontor/internal/drivers/audnexus"
+	"kontor/internal/model"
+	"kontor/internal/services/jobs"
+	"kontor/internal/testkit"
+)
+
+// shop answers for Audible and Audnexus and notes what it was asked.
+type shop struct {
+	asked []string
+	hits  []model.Book
+	book  model.Book
+	err   error
+	hold  chan struct{} // an answer waits for it, if not nil
+}
+
+func (s *shop) answer(what string) error {
+	s.asked = append(s.asked, what)
+	if s.hold != nil {
+		<-s.hold
+	}
+	return s.err
+}
+
+func (s *shop) Search(_ context.Context, author, title, region string) ([]model.Book, error) {
+	return s.hits, s.answer(author + "|" + title + "|" + region)
+}
+
+func (s *shop) Book(_ context.Context, asin, region string) (model.Book, error) {
+	return s.book, s.answer(asin + "|" + region)
+}
+
+var audibleFog = model.Book{ASIN: "B000000001", Title: "Fog", Subtitle: "A Novel", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob; Ray", "Eve"},
+	Series: []model.BookSeries{{Name: "Weather", Part: "2.5"}, {Name: "All"}}, Date: "2021-05-24", Language: "german",
+	Description: "It is\tdark.\n\n\n\nVery <b>dark</b>.\u202e", Cover: "https://m.example/f.jpg", Length: time.Hour}
+
+// asking is fog in the inbox with a shop to ask.
+func asking(t *testing.T) (intake, *shop) {
+	t.Helper()
+	w := newIntake(t)
+	w.fog(t)
+	w.pass(t)
+	answers := &shop{hits: []model.Book{audibleFog, {Title: "no number"}}, book: audibleFog}
+	w.in.Asks, w.in.Audible, w.in.Audnexus = jobs.New(), answers, answers
+	for _, lib := range w.shelves {
+		lib.Shop = "uk"
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { w.in.Asks.Serve(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	for !w.in.Asks.Serving() {
+		time.Sleep(time.Millisecond)
+	}
+	return w, answers
+}
+
+func (w intake) answered(t *testing.T) Arrival {
+	t.Helper()
+	for {
+		if found := w.arrival(t, fogFolder); !found.Asking {
+			return found
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func fieldsPreset(choices []Choice) string {
+	var out []string
+	for _, c := range choices {
+		out = append(out, fmt.Sprintf("%s:%v", c.Field, c.Preset))
+	}
+	return strings.Join(out, " ")
+}
+
+// asked asks for the book with this ASIN and returns what came of it.
+func (w intake) asked(t *testing.T, draft model.Book, asin string) Arrival {
+	t.Helper()
+	if err := w.AskBook(fogFolder, draft, asin); err != nil {
+		t.Fatal(err)
+	}
+	return w.answered(t)
+}
+
+// searched is asked for a search.
+func (w intake) searched(t *testing.T, draft model.Book) Arrival {
+	t.Helper()
+	if err := w.AskSearch(fogFolder, draft); err != nil {
+		t.Fatal(err)
+	}
+	return w.answered(t)
+}
+
+// cleanFog is audibleFog as it is kept.
+var cleanFog = model.Book{ASIN: "B000000001", Title: "Fog", Subtitle: "A Novel", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob, Ray", "Eve"},
+	Series: []model.BookSeries{{Name: "Weather", Part: "2.5"}}, Date: "2021", Language: "german", Description: "It is dark.\n\nVery <b>dark</b>.", Length: time.Hour}
+
+// byHand is fog as the owner enters it.
+var byHand = model.Book{Title: "Fog", Authors: []string{"A. Lee", "Cy"}, Language: "deutsch"}
+
+// What the owner typed is asked for and kept, and only a hit that can be
+// chosen is shown.
+func TestAudibleSearch(t *testing.T) {
+	w, answers := asking(t)
+	found := w.searched(t, byHand)
+	if !slices.Equal(answers.asked, []string{"A. Lee|Fog|uk"}) || found.Draft == nil || found.Draft.Language != "deutsch" {
+		t.Errorf("asked %q, draft %+v", answers.asked, found.Draft)
+	}
+	want := &model.BookSearch{Author: "A. Lee", Title: "Fog", Books: []model.Book{cleanFog}}
+	if !reflect.DeepEqual(found.Search, want) || found.Choices() != nil {
+		t.Errorf("search %+v", found.Search)
+	}
+}
+
+// What the owner changed himself is not marked, and what he changes in the
+// same go as he takes the rest stays.
+func TestAudibleTake(t *testing.T) {
+	w, answers := asking(t)
+	found := w.asked(t, byHand, cleanFog.ASIN)
+	if found.Offer == nil || !reflect.DeepEqual(*found.Offer, cleanFog) {
+		t.Fatalf("offer %+v", found.Offer)
+	}
+	if got := fieldsPreset(found.Choices()); got != "authors:false narrators:true series:true year:true asin:true language:false about:true" {
+		t.Error(got)
+	}
+
+	typed := byHand
+	typed.Date = "1999"
+	if err := w.Take(fogFolder, typed, "B000000002", nil); !errors.Is(err, ErrOffer) {
+		t.Errorf("another book: %v", err)
+	}
+	if err := w.Take(fogFolder, typed, cleanFog.ASIN, []BookField{"narrators", "series", "year", "asin", "authors", "nonsense"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Take(fogFolder, typed, cleanFog.ASIN, nil); !errors.Is(err, ErrOffer) {
+		t.Errorf("twice: %v", err)
+	}
+	found = w.arrival(t, fogFolder)
+	taken := model.Book{ASIN: cleanFog.ASIN, Title: "Fog", Authors: cleanFog.Authors, Narrators: cleanFog.Narrators, Series: cleanFog.Series, Date: "1999", Language: "deutsch"}
+	if !reflect.DeepEqual(*found.Draft, taken) || found.Offer != nil {
+		t.Errorf("draft %+v, offer %v", *found.Draft, found.Offer)
+	}
+
+	// It was the wrong hit: what came from it is not the owner's own.
+	answers.book.Narrators, answers.book.ASIN = []string{"Di"}, "B000000009"
+	if got := fieldsPreset(w.asked(t, taken, "B000000009").Choices()); got != "narrators:true year:false asin:true language:false about:true" {
+		t.Error(got)
+	}
+}
+
+// Asking again changes nothing that was entered: the preview stays unless a
+// field changed.
+func TestAudibleKeepsPreview(t *testing.T) {
+	w, _ := asking(t)
+	fog := w.planned(t, fogFolder, fogBook)
+	if err := w.AskSearch(fogFolder, fogBook); err != nil {
+		t.Fatal(err)
+	}
+	if found := w.answered(t); found.Plan != fog.Plan {
+		t.Error("the preview is gone")
+	}
+	other := fogBook
+	other.Title = "Sea"
+	if err := w.AskSearch(fogFolder, other); err != nil {
+		t.Fatal(err)
+	}
+	if found := w.answered(t); found.Change != nil || found.Wanted().Title != "Sea" {
+		t.Error("the preview of other fields stands")
+	}
+}
+
+// Each failure has a reason of its own, and the fields can be changed after it.
+func TestAudibleFails(t *testing.T) {
+	w, answers := asking(t)
+	for want, err := range map[Reason]error{
+		reasonBusy:    fmt.Errorf("x: %w", audible.ErrBusy),
+		reasonAnswer:  audible.ErrAnswer,
+		reasonUnknown: audnexus.ErrUnknown,
+		reasonAway:    context.DeadlineExceeded,
+	} {
+		answers.err = err
+		if found := w.asked(t, fogBook, fogBook.ASIN); found.Unasked != want || found.Offer != nil || found.Failed != nil {
+			t.Errorf("%v: %q, offer %v, %v", err, found.Unasked, found.Offer, found.Failed)
+		}
+		w.planned(t, fogFolder, fogBook)
+	}
+
+	// Another book than the one asked for is no answer; nothing found is one.
+	answers.err, answers.hits = nil, nil
+	if found := w.asked(t, fogBook, "B000000002"); found.Unasked != reasonAnswer || found.Offer != nil {
+		t.Errorf("%q, offer %v", found.Unasked, found.Offer)
+	}
+	if found := w.searched(t, fogBook); found.Unasked != "" || found.Search == nil || len(found.Search.Books) != 0 {
+		t.Errorf("%q, %+v", found.Unasked, found.Search)
+	}
+}
+
+// What cannot be asked is kept all the same.
+func TestAudibleNotAsked(t *testing.T) {
+	w, answers := asking(t)
+	typed := model.Book{Language: "french", ASIN: "B00"}
+	if err := w.AskSearch(fogFolder, typed); !errors.Is(err, ErrNoWords) {
+		t.Error(err)
+	}
+	if err := w.AskBook(fogFolder, typed, typed.ASIN); !errors.Is(err, ErrASIN) {
+		t.Error(err)
+	}
+	if found := w.arrival(t, fogFolder); found.Wanted().Language != "french" || answers.asked != nil {
+		t.Errorf("%+v, asked %q", found.Wanted(), answers.asked)
+	}
+}
+
+// While Audible thinks, a pass reads the changed folder, then the folder goes:
+// the answer brings neither the old files nor the book back.
+func TestAudibleMeanwhile(t *testing.T) {
+	w, answers := asking(t)
+	answers.hold = make(chan struct{})
+	if err := w.AskSearch(fogFolder, fogBook); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.AskSearch(fogFolder, fogBook); !errors.Is(err, ErrNotNow) {
+		t.Errorf("twice at once: %v", err)
+	}
+	testkit.Audio(t, w.path(fogFolder+"/CD3/1.mp3"), nil)
+	w.pass(t)
+	answers.hold <- struct{}{}
+	if found := w.answered(t); found.Audio != 4 || found.Search == nil || found.Draft == nil {
+		t.Errorf("%d files, search %v, draft %v", found.Audio, found.Search, found.Draft)
+	}
+
+	if err := w.AskBook(fogFolder, fogBook, fogBook.ASIN); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(w.path(fogFolder)); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t)
+	answers.hold <- struct{}{}
+	for w.in.Asks.Busy(askAudible, fogFolder) {
+		time.Sleep(time.Millisecond)
+	}
+	if err := w.in.Asks.Err(askAudible, fogFolder); err != nil || w.rows(t) != 0 {
+		t.Errorf("%v, %d rows", err, w.rows(t))
+	}
+}
+
+// Another book is joined, or this one: the first does not hold up the
+// question, the second refuses it.
+func TestAudibleBesideJoining(t *testing.T) {
+	w, _ := asking(t)
+	const sea = "auto/Audiobooks/Sea"
+	testkit.Audio(t, w.path(sea+"/1.mp3"), nil)
+	w.pass(t)
+	started, end := make(chan struct{}), make(chan struct{})
+	w.joiner.do = func(_ context.Context, to string) error {
+		close(started)
+		<-end
+		testkit.Audio(t, to, nil)
+		return nil
+	}
+	if err := w.AskPreview(sea, fogBook); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	if err := w.AskSearch(fogFolder, fogBook); err != nil {
+		t.Fatal(err)
+	}
+	if w.answered(t).Search == nil {
+		t.Error("no answer")
+	}
+	if err := w.AskSearch(sea, fogBook); !errors.Is(err, ErrNotNow) {
+		t.Errorf("while its preview is made: %v", err)
+	}
+	close(end)
+	w.idle(t)
+}
+
+func TestCleanBook(t *testing.T) {
+	long := strings.Repeat("ü", maxText+5)
+	got := cleanBook(model.Book{ASIN: "b000000001", Title: " A\r\nB\x00\xff ", Authors: slices.Repeat([]string{"a", " "}, maxList), Date: "soon",
+		Series: []model.BookSeries{{Name: " ", Part: "1"}}, Description: long, Length: -time.Hour})
+	if got.ASIN != "B000000001" || got.Title != "A B" || len(got.Authors) != maxList/2 || got.Date != "" || got.Series != nil || got.Length != 0 {
+		t.Errorf("%+v", got.Authors)
+		t.Errorf("%q %q %q %v %v", got.ASIN, got.Title, got.Date, got.Series, got.Length)
+	}
+	if n := len([]rune(got.Description)); n != maxText || len([]rune(line(long))) != maxLine {
+		t.Errorf("%d characters", n)
+	}
+}

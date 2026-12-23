@@ -48,6 +48,7 @@ type arrivals struct {
 	queue  *jobs.Queue
 	joiner stuckJoiner
 	inbox  string
+	db     *sql.DB
 }
 
 func newArrivals(t *testing.T) arrivals {
@@ -82,7 +83,7 @@ func newArrivals(t *testing.T) arrivals {
 	if err := (change.Libraries{model.MusicLibrary: music, name: changes}).Adopt(name); err != nil {
 		t.Fatal(err)
 	}
-	a := arrivals{inbox: inbox, queue: jobs.New(), joiner: stuckJoiner{make(chan struct{})}}
+	a := arrivals{inbox: inbox, db: d, queue: jobs.New(), joiner: stuckJoiner{make(chan struct{})}}
 	a.books = books.New([]books.Library{{Name: name, Folders: novels, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name),
 		Inbox: "auto/Audiobooks", Paths: byPath, Changes: changes}})
 	a.books.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: a.queue, Joiner: a.joiner})

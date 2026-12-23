@@ -45,6 +45,7 @@ type Library struct {
 	Inbox   string // its folder there, "auto/Audiobooks"
 	Paths   *paths.Rules
 	Changes *change.Service
+	Shop    string // the country of Audible to ask, "de"
 }
 
 // shelf is a library with how far its scan is.

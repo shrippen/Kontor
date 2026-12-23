@@ -27,6 +27,12 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # A book joined from several files waits in work/ beside this file until it is
 # in its library: that takes several GB.
 #
+# Audible has other books in each country. audible: is the shop Kontor asks for
+# the books of a library, only when you press a button on the page of a book in
+# the inbox: au, ca, de (the default), es, fr, in, it, jp, uk or us. It sends
+# author, title or ASIN, and this country, to Audible (its own search, not
+# documented) and to audnex.us, nothing else.
+#
 # Each library needs paths of its own, written as those of the music at the
 # end of this file; the file gets .m4b by itself.
 # Fields:    $asin $author (all: "Ann, Bob") $haspart (1 if there is a part)
@@ -39,6 +45,7 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 #     kind: audiobook
 #     library: /mnt/blackmesa/Audio/Audiobooks
 #     trash: /mnt/blackmesa/Audio/.kontor-trash-books
+#     audible: de
 #     paths:
 #       rules:
 #         - when: { inseries: "1" }

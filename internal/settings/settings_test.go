@@ -84,6 +84,23 @@ func TestLoadRefuses(t *testing.T) {
 	}
 }
 
+// The shop of Audible is Germany's unless another is named; one that is none
+// is refused.
+func TestLibraryShop(t *testing.T) {
+	for audible, want := range map[string]string{"": "de", "audible: uk, ": "uk", "audible: UK, ": "", "audible: com, ": ""} {
+		set, err := load(t, "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\nlibraries:\n  - { name: books, kind: audiobook, "+audible+"library: /a/books, trash: /a/trash-books }\n")
+		if want == "" {
+			if err == nil || !strings.Contains(err.Error(), "audible: one of au, ca, de") {
+				t.Errorf("%q: %v", audible, err)
+			}
+			continue
+		}
+		if err != nil || set.Libraries[0].Shop() != want {
+			t.Errorf("%q: %v, %v", audible, set.Libraries, err)
+		}
+	}
+}
+
 // More libraries share the inbox and have folders of their own (G-01).
 func TestLoadLibraries(t *testing.T) {
 	const music = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"

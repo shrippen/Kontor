@@ -115,6 +115,7 @@ type app struct {
 	fetch   *fetch.Service
 	queue   *jobs.Queue
 	joins   *jobs.Queue              // what is asked for of the audiobooks
+	asks    *jobs.Queue              // what Audible is asked about them
 	due     map[string]chan struct{} // has a library of them read again
 	artists *watch.Service
 	entries *waiting.Service
@@ -162,7 +163,7 @@ func open() (*app, error) {
 	if refresh != nil {
 		changes.OnApplied(refresh.Changed)
 	}
-	libraries, bookQueue := newLibraries(d, dir, set, mode, changes), jobs.New()
+	libraries, bookQueue, asks := newLibraries(d, dir, set, mode, changes), jobs.New(), jobs.New()
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
 	var words inbox.Lyrics
 	if set.Lyrics {
@@ -194,11 +195,12 @@ func open() (*app, error) {
 		changes: changes,
 		inbox:   in,
 		library: lib,
-		books:   newBooks(d, dir, set, bookRules, libraries, bookQueue),
+		books:   newBooks(d, dir, set, bookRules, libraries, bookQueue, asks),
 		history: history.New(libraries, log, queue),
 		fetch:   supply,
 		queue:   queue,
 		joins:   bookQueue,
+		asks:    asks,
 		due:     followBooks(libraries),
 		artists: artists,
 		entries: entries,

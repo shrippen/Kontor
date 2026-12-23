@@ -42,8 +42,12 @@ type Joiner interface {
 type Inbox struct {
 	Waiting *repos.WaitingBooks
 	Queue   *jobs.Queue
-	Joiner  Joiner        // nil: the program is missing
-	Quiet   time.Duration // a folder written to is left alone this long
+	Joiner  Joiner // nil: the program is missing
+	// Asks is the queue for what is asked of Audible, beside the long joining.
+	Asks     *jobs.Queue
+	Audible  Audible
+	Audnexus Audnexus
+	Quiet    time.Duration // a folder written to is left alone this long
 }
 
 // inbox is Inbox with how far the joining is.
@@ -54,7 +58,12 @@ type inbox struct {
 }
 
 // UseInbox has the libraries take in what lies in their folders of the inbox.
-func (s *Service) UseInbox(in Inbox) { s.in = &inbox{Inbox: in, joined: map[string]Progress{}} }
+func (s *Service) UseInbox(in Inbox) {
+	if in.Asks == nil {
+		in.Asks = jobs.New() // never served: nothing is asked
+	}
+	s.in = &inbox{Inbox: in, joined: map[string]Progress{}}
+}
 
 // Watch keeps the list of waiting books up to date until ctx ends. It takes
 // nothing in: that is up to the owner.
