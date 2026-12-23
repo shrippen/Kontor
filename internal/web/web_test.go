@@ -29,6 +29,7 @@ import (
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
@@ -97,7 +98,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}, queue)
 	queues[in] = queue
 	past := history.New(changes, repos.NewChanges(d), queue)
-	server := httptest.NewServer(web.Handler(lib, in, past, watch.New(repos.NewWatched(d), repos.NewAlbums(d), nil, nil), supplyOf(t, d, changes), signIn))
+	server := httptest.NewServer(web.Handler(lib, in, past, watch.New(repos.NewWatched(d), repos.NewAlbums(d), nil, nil), supplyOf(t, d, changes), waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn))
 	t.Cleanup(server.Close)
 	tokens[server] = token
 	return server, in

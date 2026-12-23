@@ -56,6 +56,3 @@
     <td data-label="{{t $l "inbox.action"}}"><form method="post" action="/kuenstler/ausblenden"><input type="hidden" name="id" value="{{.Group.ID}}"><button class="btn btn-sm">{{t $l "watch.hide"}}</button></form></td>
   </tr>{{end}}</tbody>
 </table></div>{{if .More}}<p class="sub">{{t $l "watch.more" (num $l .More)}}</p>{{end}}{{end}}{{end}}
-
-{{/* check is a Kante checkbox: (name, value, on, text). */}}
-{{define "check"}}<label class="check"><input type="checkbox" name="{{index . 0}}" value="{{index . 1}}"{{if index . 2}} checked{{end}}><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span>{{index . 3}}</label>{{end}}
