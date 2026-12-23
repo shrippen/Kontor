@@ -685,7 +685,7 @@ arrival.joining: "Fügt die Dateien zusammen: %s %%"
 arrival.done: Die Vorschau ist fertig.
 arrival.stop: Zusammenfügen abbrechen
 arrival.fields: Daten des Buchs
-arrival.fields.hint: "Kontor zeigt nur, was die Dateien und der Name des Ordners sagen. Titel und Autor braucht jedes Buch; mehrere Namen trennst du mit Semikolon."
+arrival.fields.hint: "Vorausgefüllt ist, was die Dateien und der Name des Ordners sagen. Titel und Autor braucht jedes Buch; mehrere Namen trennst du mit Semikolon."
 arrival.authors: Autoren
 arrival.narrators: Sprecher
 arrival.part: Teil
@@ -699,5 +699,47 @@ arrival.others: Weitere Dateien
 arrival.others.hint: "Mit in die Bibliothek kommt nur das Cover. Alles andere geht mit den Originalen in den Papierkorb; Beschreibung und Sprecher schreibt Kontor aus den Feldern neu."
 arrival.unheard: "Diese Audiodateien liegen in versteckten Ordnern. Sie kommen nicht in die m4b, gehen aber mit in den Papierkorb. Gehören sie zum Buch, lege sie in einen Ordner, dessen Name nicht mit einem Punkt beginnt:"
 arrival.aside: "Versteckte Dateien: %s"
+arrival.data: Daten von Audible
+arrival.data.hint: "Kontor fragt nur, wenn du einen Knopf drückst. Es schickt den ersten Autor und den Titel aus den Feldern oben, oder die ASIN, dazu das Land der Bibliothek. Deine Angaben oben bleiben dabei gespeichert."
+arrival.data.search: Nach Autor und Titel suchen
+arrival.data.asin: Zur ASIN nachschlagen
+arrival.data.asking: Audible wird gefragt …
+arrival.data.byhand: Du kannst die Felder jederzeit von Hand ausfüllen.
+arrival.data.not.worte: Zum Suchen braucht es oben einen Autor oder einen Titel.
+arrival.data.not.asin: Eine ASIN hat zehn Buchstaben und Ziffern. Trage sie oben ein.
+arrival.data.failed.busy: Audible hat gerade zu viele Anfragen. Versuche es später noch einmal.
+arrival.data.failed.answer: Audible antwortet anders als erwartet. Vielleicht hat es seine Schnittstelle geändert.
+arrival.data.failed.unknown: Dieses Buch gibt es bei Audible in dem Land nicht, das für die Bibliothek eingestellt ist.
+arrival.data.failed.away: Audible ist nicht zu erreichen oder gestört.
+arrival.reload: Eingaben behalten und neu laden
+arrival.refused.felder: "Du hast Felder geändert. Sie sind gespeichert, aber die Vorschau galt den alten: Lass dir eine neue zeigen."
+arrival.refused.draft: "Titel und Autor braucht jedes Buch, das Jahr hat vier Ziffern, die ASIN zehn Zeichen, und ein Teil braucht eine Reihe. Deine Eingaben sind gespeichert."
+arrival.refused.notnow: An diesem Buch arbeitet Kontor gerade. Versuche es danach noch einmal.
+arrival.newer: "Diese Felder waren inzwischen anders gespeichert, als die Seite zeigte, und sind so geblieben:"
+arrival.refused.nopreview: "Es gibt keine Vorschau mehr, weil sich Felder oder Dateien geändert haben. Lass dir eine neue zeigen."
+arrival.refused.noplan: Es gibt inzwischen eine andere Vorschau. Prüfe sie, bevor du einlagerst.
+arrival.refused.offer: "Audible wurde inzwischen etwas anderes gefragt. Übernommen ist nichts, deine Eingaben sind gespeichert."
+arrival.refused.full: "Es warten schon zu viele Aufträge. Deine Eingaben sind gespeichert, versuche es gleich noch einmal."
+arrival.data.failed.own: "Audible hat geantwortet, aber Kontor konnte die Antwort nicht speichern. Das Protokoll nennt den Grund."
+arrival.data.found: "Treffer für Autor „%s“ und Titel „%s“."
+arrival.data.none: "Nichts gefunden für Autor „%s“ und Titel „%s“. Oft hilft ein kürzerer Titel."
+arrival.data.own: "Deine Dateien dauern %s."
+arrival.data.longer: "%s länger"
+arrival.data.shorter: "%s kürzer"
+arrival.data.off: "Laut Audible dauert dieses Buch %s, deine Dateien dauern %s: %s. Es kann eine andere Fassung sein."
+arrival.data.pick: Auswählen
+arrival.data.pick.of: "%s auswählen"
+arrival.data.offer: "Audible zu „%s“ (%s)"
+arrival.data.choose: "Wähle für jedes Feld. Vorgemerkt ist Audible, außer wo du das Feld selbst geändert hast. Was du oben gerade änderst, bleibt in jedem Fall."
+arrival.data.take: Auswahl in die Felder übernehmen
+arrival.data.same: Audible sagt dasselbe wie deine Angaben.
+arrival.data.field.title: Titel
+arrival.data.field.authors: Autoren
+arrival.data.field.narrators: Sprecher
+arrival.data.field.series: Reihe und Teil
+arrival.data.field.year: Jahr
+arrival.data.field.asin: ASIN
+arrival.data.field.language: Sprache
+arrival.data.field.about: Beschreibung
 arrival.cover: Cover
 book.files: Audiodateien

@@ -34,7 +34,7 @@ func (w intake) flawed(t *testing.T, folder string, problem model.BookProblem) A
 	if list[i].Problem != problem {
 		t.Errorf("%q: problem %q", folder, list[i].Problem)
 	}
-	if err := w.AskPreview(folder, fogBook); !errors.Is(err, ErrProblem) {
+	if err := w.AskPreview(folder, typed(fogBook)); !errors.Is(err, ErrProblem) {
 		t.Errorf("%q: a preview: %v", folder, err)
 	}
 	return list[i]

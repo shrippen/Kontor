@@ -685,7 +685,7 @@ arrival.joining: "Joining the files: %s %%"
 arrival.done: The preview is ready.
 arrival.stop: Stop joining
 arrival.fields: Details of the book
-arrival.fields.hint: "Kontor only shows what the files and the name of the folder say. Every book needs a title and an author; part several names with a semicolon."
+arrival.fields.hint: "Filled in is what the files and the name of the folder say. Every book needs a title and an author; part several names with a semicolon."
 arrival.authors: Authors
 arrival.narrators: Narrators
 arrival.part: Part
@@ -699,5 +699,47 @@ arrival.others: Other files
 arrival.others.hint: "Only the cover comes along into the library. All else goes to the trash with the originals; Kontor writes the description and the narrators anew from the fields."
 arrival.unheard: "These audio files lie in hidden folders. They do not come into the m4b, but go to the trash with the rest. If they belong to the book, put them into a folder whose name does not begin with a dot:"
 arrival.aside: "Hidden files: %s"
+arrival.data: Data from Audible
+arrival.data.hint: "Kontor asks only when you press a button. It sends the first author and the title of the fields above, or the ASIN, and the country of the library. What you entered above is kept."
+arrival.data.search: Search by author and title
+arrival.data.asin: Look up the ASIN
+arrival.data.asking: Asking Audible …
+arrival.data.byhand: You can always fill in the fields by hand.
+arrival.data.not.worte: A search needs an author or a title above.
+arrival.data.not.asin: An ASIN has ten letters and digits. Enter it above.
+arrival.data.failed.busy: Audible has too many requests right now. Try again later.
+arrival.data.failed.answer: Audible answers in another way than expected. It may have changed its interface.
+arrival.data.failed.unknown: Audible does not have this book in the country set for the library.
+arrival.data.failed.away: Audible cannot be reached or is out of order.
+arrival.reload: Keep what I typed and reload
+arrival.refused.felder: "You changed fields. They are saved, but the preview was for the old ones: have a new one made."
+arrival.refused.draft: "Every book needs a title and an author, the year has four digits, the ASIN ten characters, and a part needs a series. What you entered is saved."
+arrival.refused.notnow: Kontor is working on this book. Try again after that.
+arrival.newer: "These fields were stored otherwise by now than the page showed, and stayed so:"
+arrival.refused.nopreview: "There is no preview any more, as fields or files changed. Have a new one made."
+arrival.refused.noplan: There is another preview by now. Check it before you take the book in.
+arrival.refused.offer: "Audible was asked something else by now. Nothing was taken over, what you entered is saved."
+arrival.refused.full: "Too many jobs are waiting. What you entered is saved, try again in a moment."
+arrival.data.failed.own: "Audible answered, but Kontor could not keep the answer. The log says why."
+arrival.data.found: "Hits for author “%s” and title “%s”."
+arrival.data.none: "Nothing found for author “%s” and title “%s”. A shorter title often helps."
+arrival.data.own: "Your files last %s."
+arrival.data.longer: "%s longer"
+arrival.data.shorter: "%s shorter"
+arrival.data.off: "Audible says this book lasts %s, your files last %s: %s. It may be another edition."
+arrival.data.pick: Choose
+arrival.data.pick.of: "Choose %s"
+arrival.data.offer: "Audible on “%s” (%s)"
+arrival.data.choose: "Choose for each field. Audible is marked, except where you changed the field yourself. What you are changing above right now stays in any case."
+arrival.data.take: Take the choice into the fields
+arrival.data.same: Audible says the same as you.
+arrival.data.field.title: Title
+arrival.data.field.authors: Authors
+arrival.data.field.narrators: Narrators
+arrival.data.field.series: Series and part
+arrival.data.field.year: Year
+arrival.data.field.asin: ASIN
+arrival.data.field.language: Language
+arrival.data.field.about: Description
 arrival.cover: Cover
 book.files: Audio files

@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"kontor/internal/model"
@@ -99,9 +102,19 @@ func TestBrokenAnswers(t *testing.T) {
 		{200, `{"products":[{"asin":"B000000001"},{"name":"Fog"}]}`, "without ASIN or title"},
 	} {
 		c := New(&http.Client{Transport: answers(func(*http.Request) (int, string) { return tc.status, tc.body })})
-		if got, err := c.Search(context.Background(), "Ann", "Fog", "de"); got != nil || err == nil || !strings.Contains(err.Error(), tc.want) {
+		got, err := c.Search(context.Background(), "Ann", "Fog", "de")
+		if got != nil || err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%d %q: %v %v", tc.status, tc.body, got, err)
 		}
+		if changed := tc.status == http.StatusOK; errors.Is(err, ErrAnswer) != changed {
+			t.Errorf("%d %q: %v", tc.status, tc.body, err)
+		}
+	}
+}
+
+func TestShops(t *testing.T) {
+	if got := slices.Sorted(maps.Keys(shops)); !slices.Equal(got, model.AudibleShops) {
+		t.Errorf("%q", got)
 	}
 }
 
@@ -116,6 +129,24 @@ func TestNotAsked(t *testing.T) {
 	for _, region := range []string{"", "xx", "com"} {
 		if _, err := c.Search(context.Background(), "Ann", "Fog", region); !errors.Is(err, errRegion) {
 			t.Errorf("%q: %v", region, err)
+		}
+	}
+}
+
+// cut is an answer that breaks off.
+type cut struct{ err error }
+
+func (c cut) RoundTrip(req *http.Request) (*http.Response, error) {
+	body := io.MultiReader(strings.NewReader(`{"asin":`), iotest.ErrReader(c.err))
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body), Header: http.Header{}, Request: req}, nil
+}
+
+// An answer that did not arrive says nothing about its form.
+func TestCutAnswer(t *testing.T) {
+	for _, why := range []error{context.DeadlineExceeded, io.ErrUnexpectedEOF} {
+		c := New(&http.Client{Transport: cut{why}})
+		if _, err := c.Search(context.Background(), "Ann", "Fog", "de"); !errors.Is(err, why) || errors.Is(err, ErrAnswer) {
+			t.Errorf("%v: %v", why, err)
 		}
 	}
 }

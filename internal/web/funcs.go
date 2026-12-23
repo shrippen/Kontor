@@ -19,6 +19,7 @@ var funcs = template.FuncMap{
 	"t":           func(lang i18n.Lang, key string, args ...any) string { return i18n.T(lang, key, args...) },
 	"num":         number,
 	"clock":       clock,
+	"lengthOff":   lengthOff,
 	"albumURL":    albumPath,
 	"folderURL":   folderPath,
 	"size":        size,

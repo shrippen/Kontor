@@ -6,6 +6,7 @@ package books
 import (
 	"context"
 	"errors"
+	"sync"
 
 	"kontor/internal/files"
 	"kontor/internal/model"
@@ -45,6 +46,7 @@ type Library struct {
 	Inbox   string // its folder there, "auto/Audiobooks"
 	Paths   *paths.Rules
 	Changes *change.Service
+	Shop    string // the country of Audible to ask, "de"
 }
 
 // shelf is a library with how far its scan is.
@@ -59,6 +61,7 @@ type Service struct {
 	shelves  map[string]*shelf
 	chapters ChapterReader // nil: the program is missing
 	in       *inbox        // nil: books are only read
+	turn     sync.Mutex    // one request of the owner about a waiting book at a time
 }
 
 // New returns the service for these libraries; it touches none of their folders.

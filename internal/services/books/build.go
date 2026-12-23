@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -27,6 +28,7 @@ var (
 
 	errName = errors.New("the name of a file is not UTF-8, rename it")
 
+	errEdited   = errors.New("the fields changed while the preview was made: make it again, the joined file is kept")
 	errNoJoiner = errors.New("ffmpeg is missing: the files cannot be joined")
 	errDamaged  = errors.New("the file is damaged")
 )
@@ -53,6 +55,9 @@ func (s *Service) preview(ctx context.Context, folder string) error {
 	b := build{s: s, lib: lib, book: book}
 
 	// What can fail at once comes before what takes long.
+	if err := complete(book.Wanted()); err != nil {
+		return err // changed since it was asked for
+	}
 	to, err := b.target()
 	if err != nil {
 		return err
@@ -83,7 +88,19 @@ func (s *Service) preview(ctx context.Context, folder string) error {
 	if planned, err = lib.Changes.Preview(planned, model.OriginOwner); err != nil {
 		return err
 	}
-	return s.in.Waiting.SetPlan(folder, work, planned.ID)
+	late := false
+	err = s.in.Waiting.Change(folder, func(now *model.WaitingBook) error {
+		// The owner may have gone on typing while the files were joined.
+		late = !reflect.DeepEqual(now.Wanted(), book.Wanted())
+		if now.Work = work; !late {
+			now.Plan = planned.ID
+		}
+		return nil
+	})
+	if err == nil && late {
+		err = errEdited
+	}
+	return err
 }
 
 // target is where the m4b goes in the library, which must have room for it.
@@ -236,7 +253,7 @@ func (b build) parts() ([]ffmpeg.Part, []model.Chapter) {
 	for i, file := range b.book.Files[:b.book.Audio] {
 		parts[i] = ffmpeg.Part{File: file.Name, Name: filepath.Base(file.Name)}
 		if one {
-			parts[i].Name = b.book.Chapters[i].Title
+			parts[i].Name = model.OneLine(b.book.Chapters[i].Title)
 		}
 	}
 	if one {
@@ -248,10 +265,10 @@ func (b build) parts() ([]ffmpeg.Part, []model.Chapter) {
 	for _, chapter := range b.book.Chapters {
 		start := chapter.Start.Truncate(time.Millisecond)
 		if len(chapters) == 0 && start > 0 {
-			chapters, last = []model.Chapter{{Title: b.book.Title}}, 0
+			chapters, last = []model.Chapter{{Title: model.OneLine(b.book.Title)}}, 0
 		}
 		if start > last {
-			chapters, last = append(chapters, model.Chapter{Start: start, Title: chapter.Title}), start
+			chapters, last = append(chapters, model.Chapter{Start: start, Title: model.OneLine(chapter.Title)}), start
 		}
 	}
 	return parts, chapters

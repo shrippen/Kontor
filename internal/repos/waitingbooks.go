@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"kontor/internal/db"
 	"kontor/internal/model"
 )
 
@@ -15,7 +16,7 @@ type WaitingBooks struct{ db *sql.DB }
 // NewWaitingBooks returns the store on d.
 func NewWaitingBooks(d *sql.DB) *WaitingBooks { return &WaitingBooks{db: d} }
 
-const waitingCols = "folder, library, entry, problem, draft, work, plan"
+const waitingCols = "folder, library, entry, problem, draft, work, plan, search, offer, taken"
 
 // All returns every book that waits, by its folder.
 func (r *WaitingBooks) All() ([]model.WaitingBook, error) {
@@ -38,7 +39,16 @@ func (r *WaitingBooks) All() ([]model.WaitingBook, error) {
 
 // Get returns the book of a folder, or ErrNoBook.
 func (r *WaitingBooks) Get(folder string) (model.WaitingBook, error) {
-	book, err := scanWaiting(r.db.QueryRow("SELECT "+waitingCols+" FROM waiting_books WHERE folder = ?", folder))
+	return getWaiting(r.db, folder)
+}
+
+// querier is the database, or a transaction in it.
+type querier interface {
+	QueryRow(query string, args ...any) *sql.Row
+}
+
+func getWaiting(from querier, folder string) (model.WaitingBook, error) {
+	book, err := scanWaiting(from.QueryRow("SELECT "+waitingCols+" FROM waiting_books WHERE folder = ?", folder))
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNoBook
 	}
@@ -112,27 +122,41 @@ func did(res sql.Result, err error) (bool, error) {
 	return n > 0, err
 }
 
-// SetDraft keeps what the owner entered. The preview showed something else.
-func (r *WaitingBooks) SetDraft(folder string, draft model.Book) error {
-	data, err := json.Marshal(draft)
-	if err != nil {
+// Change lets change alter what is not of the files: draft, work, plan, search,
+// offer and taken. Nothing else comes in between; an error leaves all as it was.
+func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) error) error {
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		book, err := getWaiting(tx, folder)
+		if err != nil {
+			return err
+		}
+		if err := change(&book); err != nil {
+			return err
+		}
+		var texts [4]any
+		for i, part := range []any{book.Draft, book.Search, book.Offer, book.Taken} {
+			data, err := json.Marshal(part)
+			if err != nil {
+				return err
+			}
+			if texts[i] = string(data); texts[i] == "null" {
+				texts[i] = ""
+			}
+		}
+		_, err = tx.Exec("UPDATE waiting_books SET draft = ?, search = ?, offer = ?, taken = ?, work = ?, plan = ? WHERE folder = ?",
+			append(texts[:], book.Work, book.Plan, folder)...)
 		return err
-	}
-	return r.set(folder, "draft = ?, plan = 0", string(data))
+	})
 }
 
 // SetPlan keeps the preview of a book and the folder of RootWork it needs;
 // plan is 0 while that is made.
 func (r *WaitingBooks) SetPlan(folder, work string, plan int64) error {
-	return r.set(folder, "work = ?, plan = ?", work, plan)
-}
-
-func (r *WaitingBooks) set(folder, what string, values ...any) error {
-	done, err := did(r.db.Exec("UPDATE waiting_books SET "+what+" WHERE folder = ?", append(values, folder)...))
-	if err != nil || done {
-		return err
+	done, err := did(r.db.Exec("UPDATE waiting_books SET work = ?, plan = ? WHERE folder = ?", work, plan, folder))
+	if err == nil && !done {
+		err = ErrNoBook
 	}
-	return ErrNoBook
+	return err
 }
 
 // Drop forgets a book that was taken in.
@@ -143,8 +167,8 @@ func (r *WaitingBooks) Drop(folder string) error {
 
 func scanWaiting(row scanner) (model.WaitingBook, error) {
 	var out model.WaitingBook
-	var folder, entry, draft string
-	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan); err != nil {
+	var folder, entry, draft, search, offer, taken string
+	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan, &search, &offer, &taken); err != nil {
 		return out, err
 	}
 	if err := json.Unmarshal([]byte(entry), &out.BookEntry); err != nil {
@@ -152,9 +176,14 @@ func scanWaiting(row scanner) (model.WaitingBook, error) {
 	}
 	// JSON has no name that is not UTF-8: it holds another there.
 	out.Folder = folder
-	if draft == "" {
-		return out, nil
+	return out, errors.Join(optional(draft, &out.Draft), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken))
+}
+
+// optional reads a JSON column where "" is nil.
+func optional[T any](text string, into **T) error {
+	if text == "" {
+		return nil
 	}
-	out.Draft = &model.Book{}
-	return out, json.Unmarshal([]byte(draft), out.Draft)
+	*into = new(T)
+	return json.Unmarshal([]byte(text), *into)
 }

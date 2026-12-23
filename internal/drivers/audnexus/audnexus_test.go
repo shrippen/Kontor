@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"kontor/internal/model"
@@ -65,7 +66,7 @@ func TestChapters(t *testing.T) {
 }
 
 func TestFailures(t *testing.T) {
-	for status, want := range map[int]string{404: errUnknown.Error(), 429: "too many", 500: "status 500", 200: "unexpected EOF"} {
+	for status, want := range map[int]string{404: ErrUnknown.Error(), 429: "too many", 500: "status 500", 200: "unexpected EOF"} {
 		c := New(&http.Client{Transport: answer(func(*http.Request) (int, string) { return status, "{" })})
 		if _, err := c.Book(context.Background(), "B000000001", "us"); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%d: %v", status, err)
@@ -107,6 +108,24 @@ func TestPlain(t *testing.T) {
 	} {
 		if got := plain(text); got != want {
 			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+	}
+}
+
+// cut is an answer that breaks off.
+type cut struct{ err error }
+
+func (c cut) RoundTrip(req *http.Request) (*http.Response, error) {
+	body := io.MultiReader(strings.NewReader(`{"asin":`), iotest.ErrReader(c.err))
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body), Header: http.Header{}, Request: req}, nil
+}
+
+// An answer that did not arrive says nothing about its form.
+func TestCutAnswer(t *testing.T) {
+	for _, why := range []error{context.DeadlineExceeded, io.ErrUnexpectedEOF} {
+		c := New(&http.Client{Transport: cut{why}})
+		if _, err := c.Book(context.Background(), "B000000001", "de"); !errors.Is(err, why) || errors.Is(err, ErrAnswer) {
+			t.Errorf("%v: %v", why, err)
 		}
 	}
 }

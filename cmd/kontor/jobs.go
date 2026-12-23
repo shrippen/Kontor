@@ -210,6 +210,7 @@ func (a *app) workBooks(ctx context.Context) {
 	if a.set.ReadOnly {
 		return
 	}
+	go a.asks.Serve(ctx) // about a book while another is joined
 	a.joins.Serve(ctx)
 }
 

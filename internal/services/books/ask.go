@@ -3,13 +3,13 @@ package books
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
-	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 )
@@ -28,6 +28,8 @@ var (
 	ErrNotNow = errors.New("the book is being worked on")
 	// ErrNoPlan means the page showed another preview than the newest.
 	ErrNoPlan = errors.New("not the newest preview of this book")
+	// ErrNoPreview means there is none any more.
+	ErrNoPreview = fmt.Errorf("%w: there is none", ErrNoPlan)
 	// ErrProblem means the folder cannot become one book as it is.
 	ErrProblem = errors.New("this folder is not one book")
 	// ErrDraft means a field of the owner cannot be right.
@@ -55,6 +57,9 @@ type Arrival struct {
 	Writes   bool          // books are taken in now
 	Unheard  []string      // audio in hidden folders: not in the m4b, but going to the trash
 	Aside    []string      // the other hidden files
+	Asking   bool          // Audible is asked about it
+	Unasked  Reason        // why that failed the last time, or ""
+	Asks     bool          // Audible can be asked now
 }
 
 // Twin is a book of a library.
@@ -101,6 +106,7 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	// is read below. The other way round it would seem to have done nothing.
 	queue := s.in.Queue
 	out := Arrival{Building: queue.Busy(askPreview, folder), Storing: queue.Busy(askStore, folder), Writes: queue.Serving()}
+	asking := s.in.Asks.Busy(askAudible, folder)
 	book, err := s.in.Waiting.Get(folder)
 	if err != nil {
 		return out, err
@@ -109,6 +115,7 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 		return out, ErrNoBook
 	}
 	out.WaitingBook, out.Joins = book, joins(book)
+	out.Asking, out.Asks, out.Unasked = asking, s.in.Asks.Serving(), reasonOf(s.in.Asks.Err(askAudible, folder))
 	for _, name := range book.Hidden {
 		if scan.Music(name) && !hidden(model.File{Name: name}) {
 			out.Unheard = append(out.Unheard, name)
@@ -164,37 +171,38 @@ func (s *Service) twins(asin string) ([]Twin, error) {
 	return out, nil
 }
 
-// free makes sure something can be asked for the book of a folder.
-func (s *Service) free(folder string) (Arrival, error) {
-	found, err := s.Arrival(folder)
+// free makes sure something can be asked for the book.
+func (a Arrival) free() error {
 	switch {
-	case err != nil:
-	case !found.Writes:
-		err = ErrReadOnly
-	case found.Problem != "":
-		err = ErrProblem
-	case found.Building || found.Storing || found.Open != 0:
-		err = ErrNotNow
+	case !a.Writes:
+		return ErrReadOnly
+	case a.Problem != "":
+		return ErrProblem
+	case a.Building || a.Storing || a.Open != 0:
+		return ErrNotNow
 	}
-	return found, err
+	return nil
 }
 
-// AskPreview keeps the book as the owner wants it and queues its preview.
-func (s *Service) AskPreview(folder string, draft model.Book) error {
-	if _, err := s.free(folder); err != nil {
-		return err
+// AskPreview keeps the edits and queues the preview of the book.
+func (s *Service) AskPreview(folder string, edits Edits) error {
+	s.turn.Lock()
+	defer s.turn.Unlock()
+	found, err := s.save(folder, edits)
+	if err == nil {
+		err = found.free()
 	}
-	if err := complete(draft); err != nil {
-		return err
+	if err == nil {
+		err = complete(found.Wanted())
 	}
-	if err := s.in.Waiting.SetDraft(folder, draft); err != nil {
+	if err == nil {
+		err = s.in.Waiting.SetPlan(folder, found.Work, 0)
+	}
+	if err != nil {
 		return err
 	}
 	return s.in.Queue.Add(jobs.Job{Kind: askPreview, Key: folder, Run: func(ctx context.Context) error { return s.preview(ctx, folder) }})
 }
-
-// People reads names a form holds in one field: "Ann; Bob".
-func People(text string) []string { return plan.SplitPeople([]string{text}) }
 
 // complete checks what the owner entered. Nothing is corrected or guessed.
 func complete(book model.Book) error {
@@ -216,11 +224,19 @@ func complete(book model.Book) error {
 
 // AskStore queues the import of the preview the owner saw.
 func (s *Service) AskStore(folder string, id int64) error {
-	found, err := s.free(folder)
+	s.turn.Lock()
+	defer s.turn.Unlock()
+	found, err := s.Arrival(folder)
+	if err == nil {
+		err = found.free()
+	}
 	if err != nil {
 		return err
 	}
-	if found.Change == nil || found.Change.ID != id {
+	if found.Change == nil {
+		return ErrNoPreview
+	}
+	if found.Change.ID != id {
 		return ErrNoPlan
 	}
 	return s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(context.Context) error { return s.takeIn(found, id) }})

@@ -3,6 +3,7 @@
 package audnexus
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -38,15 +39,15 @@ var (
 	errASIN = errors.New("not an ASIN (ten letters and digits)")
 	// errRegion means Audible has no shop there.
 	errRegion = errors.New("no such region at Audible")
-	// errUnknown means the shop of the region does not have the book; that of
+	// ErrUnknown means the shop of the region does not have the book; that of
 	// another may.
-	errUnknown = errors.New("not in the Audible shop of this region")
+	ErrUnknown = errors.New("not in the Audible shop of this region")
 
-	errBusy = errors.New("too many requests")
+	// ErrBusy means Audnexus wants fewer requests for now.
+	ErrBusy = errors.New("too many requests")
+	// ErrAnswer means Audnexus answers in another form than it used to.
+	ErrAnswer = errors.New("unexpected answer")
 )
-
-// regions are the shops of Audible that Audnexus asks.
-var regions = []string{"au", "ca", "de", "es", "fr", "in", "it", "jp", "uk", "us"}
 
 // asinForm fits "B08G9PRS1K" and, for older books, an ISBN: "383715565X".
 var asinForm = regexp.MustCompile(`^[0-9A-Z]{10}$`)
@@ -104,7 +105,7 @@ func (c *Client) get(ctx context.Context, asin, below, region string, out any) e
 	if !asinForm.MatchString(asin) {
 		return errASIN
 	}
-	if !slices.Contains(regions, region) {
+	if !slices.Contains(model.AudibleShops, region) {
 		return errRegion
 	}
 	if err := c.limiter.Wait(ctx); err != nil {
@@ -124,13 +125,21 @@ func (c *Client) get(ctx context.Context, asin, below, region string, out any) e
 	switch res.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
-		return errUnknown
+		return ErrUnknown
 	case http.StatusTooManyRequests:
-		return errBusy
+		return ErrBusy
 	default:
 		return fmt.Errorf("status %d", res.StatusCode)
 	}
-	return json.NewDecoder(io.LimitReader(res.Body, maxAnswer)).Decode(out)
+	// An answer that breaks off is not one of another form.
+	data, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer))
+	if err != nil {
+		return err
+	}
+	if err := json.NewDecoder(bytes.NewReader(data)).Decode(out); err != nil {
+		return fmt.Errorf("%w: %w", ErrAnswer, err)
+	}
+	return nil
 }
 
 // book is the answer of Audnexus, as far as it is used.

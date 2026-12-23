@@ -2,11 +2,12 @@ package web
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strconv"
-	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/books"
@@ -18,12 +19,15 @@ const (
 	arrivalPath = "/eingang/hoerbuch"
 	// arrivalLimit holds a long description.
 	arrivalLimit = 1 << 20
-	// peopleSep parts the names in a field; a name may hold a comma.
-	peopleSep = "; "
+	// editedWhy is the value of whyField after fields changed under a preview.
+	editedWhy = "felder"
+	// newerField names a field a choice left as it was.
+	newerField = "neuer"
 )
 
 func (s *server) arrivalRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+arrivalPath, s.arrivalPage)
+	s.bookDataRoutes(mux)
 	mux.HandleFunc("GET "+arrivalPath+"/cover", s.arrivalCover)
 	mux.HandleFunc("GET "+arrivalPath+"/stand", s.arrivalState)
 	mux.HandleFunc("POST "+arrivalPath+"/vorschau", s.previewBook)
@@ -40,59 +44,57 @@ func arrivalAt(what, folder string) string {
 // the book as its files say it; Fields as it shall be taken in.
 type arrivalData struct {
 	books.Arrival
-	Fields    bookFields
-	Parts     []model.BookFile // its audio files, in the order they are heard
+	Fields    map[string]string // the texts of the fields, by books.BookField
+	Shown     map[string]string // what the fields showed, for the next request
+	Newer     []string          // fields another window changed, which a choice left alone
+	Parts     []model.BookFile  // its audio files, in the order they are heard
 	Others    []model.BookFile
 	Apart     bool // the parts lie in several folders that are no discs
 	State     books.Progress
 	Steps     []change.StepView
 	Originals int
-}
-
-// bookFields are the fields of the form.
-type bookFields struct {
-	Title, Authors, Narrators, Series, Part, Year, ASIN, Language, Description string
-}
-
-func fieldsOf(b model.Book) bookFields {
-	out := bookFields{Title: b.Title, Authors: strings.Join(b.Authors, peopleSep), Narrators: strings.Join(b.Narrators, peopleSep),
-		Year: b.Date, ASIN: b.ASIN, Language: b.Language, Description: b.Description}
-	if len(b.Series) > 0 {
-		out.Series, out.Part = b.Series[0].Name, b.Series[0].Part
-	}
-	return out
-}
-
-// bookOf puts what the form says into a book; what it has no field for stays.
-func bookOf(b model.Book, form url.Values) model.Book {
-	value := func(name string) string { return strings.Join(strings.Fields(form.Get(name)), " ") }
-	b.Title, b.Date, b.ASIN, b.Language = value("titel"), value("jahr"), strings.ToUpper(value("asin")), value("sprache")
-	b.Authors, b.Narrators = books.People(value("autoren")), books.People(value("sprecher"))
-	b.Description = strings.TrimSpace(strings.ReplaceAll(form.Get("beschreibung"), "\r\n", "\n"))
-	b.Series = nil
-	if series := (model.BookSeries{Name: value("reihe"), Part: value("teil")}); series != (model.BookSeries{}) {
-		b.Series = []model.BookSeries{series}
-	}
-	return b
+	Refused   string // why the last request was, a key of notDone or editedWhy, or ""
+	WhyNot    string // why Audible was not asked, a key of unasked, or ""
 }
 
 func (s *server) arrivalPage(w http.ResponseWriter, r *http.Request) {
-	folder := r.URL.Query().Get(folderField)
-	found, err := s.books.Arrival(folder)
+	data, err := s.arrivalOf(r.URL.Query().Get(folderField))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	data := arrivalData{Arrival: found, Fields: fieldsOf(found.Wanted()), Parts: found.Files[:found.Audio], Others: found.Files[found.Audio:]}
+	why := r.URL.Query().Get(whyField)
+	if unasked[why] != nil {
+		data.WhyNot = why
+	}
+	if why == editedWhy {
+		data.Refused = why
+	}
+	for _, field := range r.URL.Query()[newerField] {
+		if slices.Contains(slices.Collect(maps.Values(bookInputs)), books.BookField(field)) {
+			data.Newer = append(data.Newer, field)
+		}
+	}
+	s.render(w, r, "hoerbuch", "arrival.title", data)
+}
+
+func (s *server) arrivalOf(folder string) (arrivalData, error) {
+	found, err := s.books.Arrival(folder)
+	if err != nil {
+		return arrivalData{}, err
+	}
+	data := arrivalData{Arrival: found, Fields: map[string]string{}, Shown: shownOf(found.Wanted()), Parts: found.Files[:found.Audio], Others: found.Files[found.Audio:]}
+	for field, text := range books.Texts(found.Wanted()) {
+		data.Fields[string(field)] = text // a template asks a map for strings only
+	}
 	data.Apart = apart(data.Parts)
 	if data.State, err = s.books.Joining(folder); err != nil {
-		s.fail(w, err)
-		return
+		return data, err
 	}
 	if found.Change != nil {
 		data.Steps, data.Originals = change.Originals(change.View(*found.Change))
 	}
-	s.render(w, r, "hoerbuch", "arrival.title", data)
+	return data, nil
 }
 
 // apart says whether the parts of a book lie in folders that do not look like
@@ -127,45 +129,54 @@ func (s *server) arrivalState(w http.ResponseWriter, r *http.Request) {
 
 // previewBook keeps what the owner entered and queues the preview.
 func (s *server) previewBook(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, arrivalLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+	if folder, edits, ok := s.bookForm(w, r); ok {
+		s.toArrival(w, r, folder, s.books.AskPreview(folder, edits))
 	}
-	folder := r.PostForm.Get(folderField)
-	found, err := s.books.Arrival(folder)
-	if err == nil {
-		err = s.books.AskPreview(folder, bookOf(found.Wanted(), r.PostForm))
-	}
-	s.toArrival(w, r, folder, err)
 }
 
 // storeBook queues the import of the preview the page showed. The inbox says
-// what becomes of it: the page is gone with the book.
+// what becomes of it: the page is gone with the book. Fields changed since are
+// not in that preview: they are kept, and nothing is taken in.
 func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	r.Body = http.MaxBytesReader(w, r.Body, arrivalLimit)
+	folder := r.PostFormValue(folderField)
+	// A form without the fields asks for no more than the preview it names.
+	if edits, err := editsOf(r.PostForm); err == nil && len(edits) > 0 {
+		if err := s.books.Save(folder, edits); err != nil {
+			s.refuseBook(w, r, folder, err)
+			return
+		}
+		http.Redirect(w, r, arrivalAt("", folder)+"&"+whyField+"="+editedWhy, http.StatusSeeOther)
+		return
+	}
 	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if err := s.books.AskStore(r.PostFormValue(folderField), id); err != nil {
-		s.fail(w, err)
+	if err := s.books.AskStore(folder, id); err != nil {
+		s.refuseBook(w, r, folder, err)
 		return
 	}
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
 }
 
+// stopBook ends the preview, whatever becomes of the fields.
 func (s *server) stopBook(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	r.Body = http.MaxBytesReader(w, r.Body, arrivalLimit)
 	folder := r.PostFormValue(folderField)
 	s.books.StopPreview(folder)
-	s.toArrival(w, r, folder, nil)
+	edits, err := editsOf(r.PostForm)
+	if err != nil {
+		s.toArrival(w, r, folder, nil)
+		return
+	}
+	s.toArrival(w, r, folder, s.books.Save(folder, edits))
 }
 
 func (s *server) toArrival(w http.ResponseWriter, r *http.Request, folder string, err error) {
 	if err != nil {
-		s.fail(w, err)
+		s.refuseBook(w, r, folder, err)
 		return
 	}
 	http.Redirect(w, r, arrivalAt("", folder), http.StatusSeeOther)

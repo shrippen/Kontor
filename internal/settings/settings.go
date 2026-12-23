@@ -2,6 +2,7 @@
 package settings
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -133,6 +135,9 @@ type Library struct {
 	Kind    string `yaml:"kind"`
 	Library string `yaml:"library"`
 	Trash   string `yaml:"trash"`
+	// Audible is the country whose shop is asked for its books; Shop has the
+	// default.
+	Audible string `yaml:"audible"`
 	// Paths are its rules for folder and file names, with the fields of a book.
 	Paths Paths `yaml:"paths"`
 }
@@ -144,6 +149,9 @@ type Library struct {
 func (l Library) Inbox() string {
 	return path.Join(model.LaneAuto, filepath.Base(filepath.Clean(l.Library)))
 }
+
+// Shop is the country of Audible for the books of this library.
+func (l Library) Shop() string { return cmp.Or(l.Audible, model.AudibleShop) }
 
 // kindAudiobook is the only kind of library besides the music so far.
 const kindAudiobook = "audiobook"
@@ -317,6 +325,9 @@ func (s Settings) checkLibraries() error {
 		names[library.Name] = true
 		if library.Kind != kindAudiobook {
 			return fmt.Errorf("libraries: %s: kind: %s, got %q", library.Name, kindAudiobook, library.Kind)
+		}
+		if !slices.Contains(model.AudibleShops, library.Shop()) {
+			return fmt.Errorf("libraries: %s: audible: one of %s, got %q", library.Name, strings.Join(model.AudibleShops, ", "), library.Audible)
 		}
 		// Without case: a file system may treat both as one folder.
 		inbox := strings.ToLower(library.Inbox())

@@ -24,6 +24,18 @@ type Book struct {
 	Length      time.Duration
 }
 
+// AudibleShops are the countries with a shop of Audible, each with books of
+// its own. AudibleShop is the one asked unless kontor.yaml names another.
+var AudibleShops = []string{"au", "ca", AudibleShop, "es", "fr", "in", "it", "jp", "uk", "us"}
+
+const AudibleShop = "de"
+
+// BookSearch is what Audible found for an author and a title.
+type BookSearch struct {
+	Author, Title string
+	Books         []Book // the best first
+}
+
 // BookSeries is a series and the place of a book in it.
 type BookSeries struct {
 	Name string
@@ -115,12 +127,17 @@ type WaitingBook struct {
 	Draft   *Book  // what the owner entered; nil: nothing
 	Work    string // the folder of RootWork its files are joined in, or ""
 	Plan    int64  // the change of its preview, or 0
+
+	Search *BookSearch // the last search at Audible; nil: none
+	Offer  *Book       // what Audible says of the book the owner chose; nil: nothing, or settled
+	Taken  *Book       // the offer the owner took fields from last
 }
 
-// Wanted is the book as it shall be taken in.
+// Wanted is the book as it shall be taken in, in its clean form: what its files
+// say stands in the database as they have it.
 func (w WaitingBook) Wanted() Book {
 	if w.Draft != nil {
-		return *w.Draft
+		return w.Draft.Clean()
 	}
-	return w.Book
+	return w.Book.Clean()
 }

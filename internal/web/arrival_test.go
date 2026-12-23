@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/paths"
@@ -48,6 +49,8 @@ type arrivals struct {
 	queue  *jobs.Queue
 	joiner stuckJoiner
 	inbox  string
+	db     *sql.DB
+	novels files.Folders
 }
 
 func newArrivals(t *testing.T) arrivals {
@@ -82,7 +85,7 @@ func newArrivals(t *testing.T) arrivals {
 	if err := (change.Libraries{model.MusicLibrary: music, name: changes}).Adopt(name); err != nil {
 		t.Fatal(err)
 	}
-	a := arrivals{inbox: inbox, queue: jobs.New(), joiner: stuckJoiner{make(chan struct{})}}
+	a := arrivals{inbox: inbox, db: d, novels: novels, queue: jobs.New(), joiner: stuckJoiner{make(chan struct{})}}
 	a.books = books.New([]books.Library{{Name: name, Folders: novels, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name),
 		Inbox: "auto/Audiobooks", Paths: byPath, Changes: changes}})
 	a.books.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: a.queue, Joiner: a.joiner})
@@ -136,8 +139,12 @@ func arrivalAt(what, folder string) string {
 }
 
 func fogForm() url.Values {
-	return url.Values{"folder": {fogArrival}, "titel": {" Fog "}, "autoren": {"Lee, Ann"}, "sprecher": {"Bob; Eve"}, "reihe": {"Water"}, "teil": {"2"},
+	form := url.Values{"folder": {fogArrival}, "titel": {" Fog "}, "autoren": {"Lee, Ann"}, "sprecher": {"Bob; Eve"}, "reihe": {"Water"}, "teil": {"2"},
 		"jahr": {"2020"}, "asin": {"b000000001"}, "sprache": {"german"}, "beschreibung": {"Dry.\r\n\r\nVery."}}
+	for name := range form {
+		form.Set("war."+name, "another text")
+	}
+	return form
 }
 
 // A book of the inbox is told from the music, with what its files say and

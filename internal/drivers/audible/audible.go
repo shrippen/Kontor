@@ -8,6 +8,7 @@
 package audible
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,11 +48,14 @@ const (
 var (
 	errQuery  = errors.New("neither author nor title to search for")
 	errRegion = errors.New("no such region at Audible")
-	errBusy   = errors.New("too many requests")
-	errAnswer = errors.New("unexpected answer")
+
+	// ErrBusy means Audible wants fewer requests for now.
+	ErrBusy = errors.New("too many requests")
+	// ErrAnswer means Audible answers in another form than it used to.
+	ErrAnswer = errors.New("unexpected answer")
 )
 
-// shops are the domains of Audible by region, the regions as for Audnexus.
+// shops are the domains of Audible for model.AudibleShops.
 var shops = map[string]string{
 	"au": "com.au", "ca": "ca", "de": "de", "es": "es", "fr": "fr",
 	"in": "in", "it": "it", "jp": "co.jp", "uk": "co.uk", "us": "com",
@@ -125,11 +129,19 @@ func (c *Client) get(ctx context.Context, address string, out any) error {
 	switch res.StatusCode {
 	case http.StatusOK:
 	case http.StatusTooManyRequests:
-		return errBusy
+		return ErrBusy
 	default:
 		return fmt.Errorf("status %d", res.StatusCode)
 	}
-	return json.NewDecoder(io.LimitReader(res.Body, maxAnswer)).Decode(out)
+	// An answer that breaks off is not one of another form.
+	data, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer))
+	if err != nil {
+		return err
+	}
+	if err := json.NewDecoder(bytes.NewReader(data)).Decode(out); err != nil {
+		return fmt.Errorf("%w: %w", ErrAnswer, err)
+	}
+	return nil
 }
 
 // answer is the answer of Audible, as far as it is used.
@@ -165,7 +177,7 @@ type person struct {
 func (a answer) books() ([]model.Book, error) {
 	// "products": [] is nothing found; no list at all is another answer.
 	if a.Products == nil {
-		return nil, fmt.Errorf("%w: no list of products", errAnswer)
+		return nil, fmt.Errorf("%w: no list of products", ErrAnswer)
 	}
 	out := []model.Book{}
 	broken := false
@@ -180,7 +192,7 @@ func (a answer) books() ([]model.Book, error) {
 		out = append(out, p.book())
 	}
 	if broken && len(out) == 0 {
-		return nil, fmt.Errorf("%w: products without ASIN or title", errAnswer)
+		return nil, fmt.Errorf("%w: products without ASIN or title", ErrAnswer)
 	}
 	return out, nil
 }
