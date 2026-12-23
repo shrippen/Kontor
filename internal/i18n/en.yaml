@@ -279,6 +279,24 @@ hint.folder: Folder does not fit the rules
 hint.folder.text: "The path rules want another folder. Proposal: move it, with a preview."
 hint.rule: Special rule not followed
 hint.rule.text: "The album lies where the general rule puts it, but a special rule wants another folder, such as under Soundtracks. Proposal: move them together if the special rule holds; else change the rule."
+folders.title: Folders of the library
+folders.sub: "As the last scan found them. This only shows, nothing is changed. Hidden folders (starting with a dot) are left out."
+folders.tree: Folder tree
+folders.foreign: Foreign files
+folders.foreign.hint: "Neither music Kontor can read nor a picture, lyrics, a note or a log. Music in other formats (such as DSF) is listed too."
+folders.all: All
+folders.empty: Empty folders
+folders.isempty: empty
+folders.isempty.long: This folder is empty.
+folders.isforeign: foreign
+folders.none: Nothing found.
+folders.top: Library
+folders.folder: Folder
+folders.file: File
+folders.size: Size
+folders.albums: Albums
+folders.found: Notable
+folders.album: To the album
 rules.title: Try path rules
 rules.sub: "Shows on your albums what other rules would do. Nothing is moved, nothing is saved."
 rules.text: "Rules, as below paths in kontor.yaml"

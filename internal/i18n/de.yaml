@@ -280,6 +280,24 @@ hint.folder.text: "Die Pfadregeln wollen einen anderen Ordner. Vorschlag: versch
 hint.rule: Sonderregel nicht befolgt
 hint.rule.text: "Das Album liegt, wo die allgemeine Regel es hinlegt, aber eine Sonderregel will einen anderen Ordner, etwa unter „Soundtracks“. Vorschlag: gesammelt verschieben, wenn die Sonderregel gilt; sonst die Regel ändern."
 upkeep.rule: Sonderregel
+folders.title: Ordner der Bibliothek
+folders.sub: "Stand der letzten Durchsicht. Hier wird nur gezeigt, nichts geändert. Versteckte Ordner (mit Punkt am Anfang) fehlen."
+folders.tree: Ordnerbaum
+folders.foreign: Fremde Dateien
+folders.foreign.hint: "Weder Musik, die Kontor lesen kann, noch Bild, Liedtext, Notiz oder Protokoll. Auch Musik in fremden Formaten (etwa DSF) steht hier."
+folders.all: Alle
+folders.empty: Leere Ordner
+folders.isempty: leer
+folders.isempty.long: Dieser Ordner ist leer.
+folders.isforeign: fremd
+folders.none: Nichts gefunden.
+folders.top: Bibliothek
+folders.folder: Ordner
+folders.file: Datei
+folders.size: Größe
+folders.albums: Alben
+folders.found: Auffällig
+folders.album: Zum Album
 rules.title: Pfadregeln ausprobieren
 rules.sub: "Zeigt an deinen Alben, was andere Regeln bewirken. Es wird nichts verschoben und nichts gespeichert."
 rules.text: "Regeln, wie unter paths in kontor.yaml"

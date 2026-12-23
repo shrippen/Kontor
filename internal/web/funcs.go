@@ -19,6 +19,8 @@ var funcs = template.FuncMap{
 	"num":         number,
 	"clock":       clock,
 	"albumURL":    albumPath,
+	"folderURL":   folderPath,
+	"size":        size,
 	"coverURL":    func(folder string) string { return "/cover/" + escapePath(folder) },
 	"css":         func(s string) template.CSS { return template.CSS(s) },
 	"add":         func(a, b int) int { return a + b },
@@ -85,6 +87,14 @@ func decade(lang i18n.Lang, d int) string {
 
 // albumPath is the address of an album's page.
 func albumPath(folder string) string { return "/album/" + escapePath(folder) }
+
+// folderPath is the address of a folder of the library, "." for the top.
+func folderPath(folder string) string {
+	if folder == "." {
+		return foldersPath
+	}
+	return foldersPath + "/" + escapePath(folder)
+}
 
 // escapePath escapes each folder of a path, keeping the slashes.
 func escapePath(folder string) string {

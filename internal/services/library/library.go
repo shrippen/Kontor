@@ -124,11 +124,14 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 	return result, s.proposals(now, bare)
 }
 
-// proposals stores what the maintenance page proposes beyond each album's
+// proposals stores what the maintenance pages show and propose beyond each album's
 // own files: the folder the rules want, the folders without music, the
 // lyrics left in them, and the albums' plain lyrics.
 func (s *Service) proposals(albums, bare map[string][]model.File) error {
 	if err := s.want(); err != nil {
+		return err
+	}
+	if err := s.albums.SetTree(bare, checks.Foreign(scan.Music, albums, bare)); err != nil {
 		return err
 	}
 	rest := checks.Leftovers(slices.Collect(maps.Keys(albums)), bare)

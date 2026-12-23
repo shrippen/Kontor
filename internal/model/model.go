@@ -106,6 +106,15 @@ type File struct {
 	Touched time.Time // the last write of any kind, also one that kept Changed (cp -p)
 }
 
+// Branch is a folder of the library with what lies below it at any depth.
+type Branch struct {
+	Name    string
+	Folder  string // the whole path
+	Albums  int
+	Foreign int  // files that do not belong to the music
+	Empty   bool // no file at all
+}
+
 // AlbumFile is a file of an album folder in the catalogue.
 type AlbumFile struct {
 	Folder string

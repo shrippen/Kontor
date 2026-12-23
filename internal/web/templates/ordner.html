@@ -1,0 +1,31 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$foreign := .Foreign}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "folders.title"}}</h1>
+<p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a> · {{t $l "folders.sub"}}</p></div></div>
+<div class="stack">
+<div class="tabs"><a href="/wartung/ordner"{{if not .Show}} aria-current="page"{{end}}>{{t $l "folders.tree"}}</a><a href="/wartung/ordner?zeige=fremde"{{if eq .Show "fremde"}} aria-current="page"{{end}}>{{t $l "folders.foreign"}} ({{num $l .Strange}})</a><a href="/wartung/ordner?zeige=leere"{{if eq .Show "leere"}} aria-current="page"{{end}}>{{t $l "folders.empty"}} ({{num $l .Bare}})</a></div>
+
+{{if eq .Show "fremde"}}
+<p class="sub">{{t $l "folders.foreign.hint"}}</p>
+{{$kind := .Kind}}{{if .Kinds}}<div class="btn-row"><a class="btn btn-sm {{if $kind}}btn-outline{{else}}btn-accent{{end}}" href="/wartung/ordner?zeige=fremde"{{if not $kind}} aria-current="true"{{end}}>{{t $l "folders.all"}}</a>{{range .Kinds}}{{if .Ext}}<a class="btn btn-sm {{if eq .Ext $kind}}btn-accent{{else}}btn-outline{{end}}" href="/wartung/ordner?zeige=fremde&amp;art={{.Ext}}"{{if eq .Ext $kind}} aria-current="true"{{end}}>{{.Ext}} · {{num $l .Count}}</a>{{end}}{{end}}</div>{{end}}
+{{if .StrangeList}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "folders.file"}}</th><th>{{t $l "folders.folder"}}</th><th class="num">{{t $l "folders.size"}}</th></tr></thead>
+  <tbody>{{range .StrangeList}}<tr><td data-label="{{t $l "folders.file"}}">{{.Name}}</td><td data-label="{{t $l "folders.folder"}}"><a href="{{folderURL .Folder}}">{{if eq .Folder "."}}{{t $l "folders.top"}}{{else}}{{.Folder}}{{end}}</a></td><td class="num" data-label="{{t $l "folders.size"}}">{{size $l .Size}}</td></tr>{{end}}</tbody>
+</table></div>{{else}}<p>{{t $l "folders.none"}}</p>{{end}}
+{{else if eq .Show "leere"}}
+{{if .EmptyList}}<ul class="dirtree">{{range .EmptyList}}<li><a href="{{folderURL .}}">{{.}}/</a></li>{{end}}</ul>{{else}}<p>{{t $l "folders.none"}}</p>{{end}}
+{{else}}
+<nav class="path-blocks" aria-label="{{t $l "folders.folder"}}"><span><a href="/wartung/ordner">{{t $l "folders.top"}}</a></span>{{range .Crumbs}}<i>/</i><span><a href="{{folderURL .Folder}}">{{.Name}}</a></span>{{end}}</nav>
+{{if .Album}}<div class="btn-row"><a class="btn btn-outline btn-sm" href="{{albumURL .Folder}}">{{t $l "folders.album"}}</a></div>{{end}}
+{{if .Branches}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "folders.folder"}}</th><th class="num">{{t $l "folders.albums"}}</th><th>{{t $l "folders.found"}}</th></tr></thead>
+  <tbody>{{range .Branches}}<tr><td data-label="{{t $l "folders.folder"}}"><a href="{{folderURL .Folder}}">{{.Name}}/</a></td><td class="num" data-label="{{t $l "folders.albums"}}">{{num $l .Albums}}</td><td data-label="{{t $l "folders.found"}}">{{if .Empty}}<span class="pill" data-state="off">{{t $l "folders.isempty"}}</span>{{else if .Foreign}}<span class="pill" data-state="warn">{{t $l "folders.foreign"}}: {{num $l .Foreign}}</span>{{else}}–{{end}}</td></tr>{{end}}</tbody>
+</table></div>{{end}}
+{{if .Files}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "folders.file"}}</th><th class="num">{{t $l "folders.size"}}</th><th>{{t $l "folders.found"}}</th></tr></thead>
+  <tbody>{{range .Files}}<tr><td data-label="{{t $l "folders.file"}}">{{.Name}}</td><td class="num" data-label="{{t $l "folders.size"}}">{{size $l .Size}}</td><td data-label="{{t $l "folders.found"}}">{{if index $foreign .Name}}<span class="pill" data-state="warn">{{t $l "folders.isforeign"}}</span>{{else}}–{{end}}</td></tr>{{end}}</tbody>
+</table></div>{{end}}
+{{if not (or .Branches .Files)}}<p>{{t $l "folders.isempty.long"}}</p>{{end}}
+{{end}}
+{{if .Rest}}<p class="sub">{{t $l "watch.more" (num $l .Rest)}}</p>{{end}}
+</div>
+{{end}}{{end}}
