@@ -18,15 +18,16 @@ func TestLater(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		again := later{first: 30 * time.Second}
 		looks, says := 0, some
+		sleep := func(d time.Duration) { time.Sleep(d); synctest.Wait() }
 		look := func() left { looks++; return says }
 
 		again.run(look)
-		time.Sleep(24 * time.Hour)
+		sleep(24 * time.Hour)
 		if looks != 6 { // at 0, 30 s, 1:30, 3:30, 7:30, 15:30
 			t.Errorf("%d looks", looks)
 		}
 		again.run(look)
-		time.Sleep(24 * time.Hour)
+		sleep(24 * time.Hour)
 		if looks != 7 {
 			t.Errorf("%d looks after the beat", looks)
 		}
@@ -35,12 +36,12 @@ func TestLater(t *testing.T) {
 		again.run(look)
 		says = some
 		again.run(look)
-		time.Sleep(31 * time.Second)
+		sleep(31 * time.Second)
 		if looks != 10 {
 			t.Errorf("%d looks, not begun anew", looks)
 		}
 		again.stop()
-		time.Sleep(time.Hour)
+		sleep(time.Hour)
 		if looks != 10 {
 			t.Error("a look after the end")
 		}
