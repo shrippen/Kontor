@@ -138,8 +138,8 @@ edit, cover, lyrics, moving folders, undo):
 ## Known deviations
 
 - Phase 0 built only the first blocks. Missing: the topics under `services/` except
-  `auth`, `fetch`, `history`, `inbox`, `library`, `waiting` and `watch`, the findings in
-  `checks`, `lrc`, and the steps tags and picture. The repeated
+  `auth`, `fetch`, `history`, `inbox`, `library` (which also edits tags), `waiting`
+  and `watch`, the findings in `checks`, `lrc`, and the steps tags and picture. The repeated
   search of `prepare` is in `inbox`: it is the same search on a slower beat. The damage
   check of the library is in `library` until `health` exists.
 - `jobs` is only the queue of the owner's requests (preview, store, move, trash, split,
@@ -148,6 +148,9 @@ edit, cover, lyrics, moving folders, undo):
   other runs (scan, damage check, comparing albums with MusicBrainz, backup and the inbox watch are goroutines of `cmd/kontor`;
   `watch` serves a queue of its own, so its requests run while read-only and delay no import; the limit
   of one request per second to MusicBrainz holds per process).
+- Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
+  new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the
+  size of the files edited.
 - `services/fetch` runs plugins, searches and sign-ins itself, not through `jobs`: a download takes
   minutes, must be stopped alone and goes on after a restart, which the queue in memory cannot. It
   writes only below its staging folder until `services/change` takes the files into the inbox.

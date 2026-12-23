@@ -104,6 +104,9 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, art
 	mux.HandleFunc("POST "+historyPath+"/{id}/erneut", s.retry)
 	mux.HandleFunc("GET /album/{folder...}", s.album)
 	mux.HandleFunc("GET /cover/{folder...}", s.cover)
+	mux.HandleFunc("GET /tags/{folder...}", s.editPage)
+	mux.HandleFunc("POST /tags/{folder...}", s.edit)
+	mux.HandleFunc("POST /tags-schreiben/{folder...}", s.write)
 	mux.HandleFunc("GET "+signInPath, s.signInPage)
 	mux.HandleFunc("POST "+signInPath, s.signIn)
 	mux.HandleFunc("POST /abmelden", s.signOut)
@@ -118,7 +121,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, art
 // parse reads every page together with the frame around it.
 func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "anmelden", "wartung", "regeln", "ordner", "eintraege", "eingang", "bestaetigen", "verlauf", "aenderung", "kuenstler", "diskografie", "nachschub", "eintragen", "vgmdb"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "anmelden", "wartung", "regeln", "ordner", "eintraege", "eingang", "bestaetigen", "verlauf", "aenderung", "kuenstler", "diskografie", "nachschub", "eintragen", "vgmdb", "tags"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
 	}
@@ -174,10 +177,11 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
-	case errors.Is(err, waiting.ErrDraft), errors.Is(err, waiting.ErrAddress), errors.Is(err, fetch.ErrEmpty), errors.Is(err, fetch.ErrAddress), errors.Is(err, fetch.ErrLong), errors.Is(err, watch.ErrID), errors.Is(err, watch.ErrSince), errors.Is(err, watch.ErrChoice), errors.Is(err, watch.ErrQuery), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
+	case errors.Is(err, waiting.ErrDraft), errors.Is(err, waiting.ErrAddress), errors.Is(err, fetch.ErrEmpty), errors.Is(err, fetch.ErrAddress), errors.Is(err, fetch.ErrLong), errors.Is(err, watch.ErrID), errors.Is(err, watch.ErrSince), errors.Is(err, watch.ErrChoice), errors.Is(err, watch.ErrQuery), errors.Is(err, library.ErrTagName), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	case errors.Is(err, waiting.ErrReadOnly), errors.Is(err, waiting.ErrNoDraft), errors.Is(err, waiting.ErrNoDiscogs), errors.Is(err, library.ErrNoSave), errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside), errors.Is(err, inbox.ErrNoSplit), errors.Is(err, inbox.ErrMoved), errors.Is(err, change.ErrOccupied),
+		errors.Is(err, library.ErrReadOnly), errors.Is(err, library.ErrStale), errors.Is(err, library.ErrNoEdit),
 		errors.Is(err, history.ErrReadOnly), errors.Is(err, history.ErrNotNow), errors.Is(err, jobs.ErrFull),
 		errors.Is(err, fetch.ErrReadOnly), errors.Is(err, fetch.ErrBusy), errors.Is(err, fetch.ErrNotNow), errors.Is(err, fetch.ErrNoKey), errors.Is(err, fetch.ErrNoHit):
 		http.Error(w, err.Error(), http.StatusConflict)

@@ -36,7 +36,8 @@ var ErrEmpty = errors.New("no music in the library; is it mounted?")
 // batch is how many albums go into one transaction.
 const batch = 100
 
-// Service reads the library. It never changes a music file.
+// Service reads the library. It changes a music file only through
+// services/change, once the owner has seen the preview (edit.go).
 type Service struct {
 	albums   *repos.Albums
 	marks    *repos.Mark
@@ -44,6 +45,7 @@ type Service struct {
 	rules    *paths.Rules
 	config   string // the folder of kontor.yaml; "": its rules cannot be saved
 	progress progress
+	edits    edits
 }
 
 // New returns the service; rules say where an album belongs.
@@ -353,21 +355,13 @@ func (s *Service) readAll(ctx context.Context, folders []string, files map[strin
 }
 
 // entry sums a folder up for the catalogue, with its cover. A cover that
-// cannot be read is left out and read again next time; an album without a
-// picture gets an empty one, so a row in covers means "read".
+// cannot be read is left out and read again next time.
 func (s *Service) entry(found model.Folder) model.Entry {
 	entry := checks.Entry(found)
-	if entry.Album.Cover == model.CoverNone {
-		entry.Cover = &model.Cover{}
-		return entry
-	}
-
-	cover, err := scan.Cover(s.folders, entry.Picture)
-	if err != nil {
+	var err error
+	if entry.Cover, err = scan.AlbumCover(s.folders, entry); err != nil {
 		slog.Warn("cover", "folder", found.Place.Rel, "err", err)
-		return entry
 	}
-	entry.Cover = &cover
 	return entry
 }
 

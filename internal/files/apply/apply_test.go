@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"os"
@@ -382,6 +383,98 @@ func TestPeopleStay(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(folders[to.Root], to.Rel)); (err == nil) != (c.want == nil) {
 				t.Errorf("%s %s: in the library: %v", ext, c.name, err == nil)
 			}
+		}
+	}
+}
+
+// oddM4A makes an MP4 file "x"+ext in the inbox with a tag of its own. TagLib writes
+// the name; named, of the same length, takes its place in the file, and kind
+// that of the type of its value: 1 is text.
+func oddM4A(t *testing.T, folders files.Folders, ext, written, named string, kind byte) {
+	t.Helper()
+	path := filepath.Join(folders[model.RootInbox], "x"+ext)
+	testkit.Audio(t, path, model.Tags{written: {"hello"}, "TITLE": {"One"}})
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := bytes.Index(data, []byte(written))
+	if len(written) != len(named) || bytes.Count(data, []byte(written)) != 1 {
+		t.Fatalf("%q cannot become %q", written, named)
+	}
+	copy(data[at:], named)
+	typed := at + len(named) + len("sizedata") + 3
+	if data[typed] != 1 {
+		t.Fatalf("%q: no text", written)
+	}
+	data[typed] = kind
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TagLib doubles, renames or empties some tags of an M4A file that nobody
+// asked it to change: such a file is left alone.
+func TestOddTagsM4A(t *testing.T) {
+	const text = 1
+	genre, id := model.Tags{"GENRE": {"Folk"}}, model.Tags{"MUSICBRAINZ_ALBUMID": {"new"}}
+	for name, c := range map[string]struct {
+		written, named string
+		kind           byte
+		tags           model.Tags
+		want           error
+	}{
+		"small letters":          {"ITUNNORM", "iTunNORM", text, genre, apply.ErrOdd},
+		"latin-1":                {"GROXE", "Gr\xf6\xdfe", text, genre, apply.ErrOdd},
+		"utf-8":                  {"GROXXSE", "Gr\u00f6\u00dfe", text, genre, apply.ErrOdd},
+		"no text":                {"TEXT0", "TEXT0", 0, genre, apply.ErrOdd},
+		"a number":               {"TEXT0", "TEXT0", 21, genre, apply.ErrOdd},
+		"other name":             {"XUSICBRAINZ_ALBUMID", "MUSICBRAINZ_ALBUMID", text, genre, apply.ErrOdd},
+		"other name, changed":    {"XUSICBRAINZ_ALBUMID", "MUSICBRAINZ_ALBUMID", text, id, apply.ErrOdd},
+		"small letters, changed": {"MOOD2", "Mood2", text, model.Tags{"MOOD2": {"new"}}, apply.ErrOdd},
+		"capitals":               {"MOOD2", "MOOD2", text, genre, nil},
+		"capitals, changed":      {"MOOD2", "MOOD2", text, model.Tags{"MOOD2": {"a", "b"}}, nil},
+		"capitals, removed":      {"MOOD2", "MOOD2", text, model.Tags{"MOOD2": {}}, nil},
+	} {
+		for _, ext := range []string{".m4a", ".m4b"} {
+			folders := testkit.Folders(t)
+			oddM4A(t, folders, ext, c.written, c.named, c.kind)
+			step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: place(model.RootLibrary, "x"+ext), After: c.tags}
+			if err := apply.New(folders, apply.Writable).Do(step); !errors.Is(err, c.want) {
+				t.Errorf("%s, %s: %v, want %v", ext, name, err, c.want)
+			}
+		}
+	}
+}
+
+// Every tag TagLib keeps under a name of its own in M4A can be written, and
+// stays when another is written.
+func TestKnownTagsM4A(t *testing.T) {
+	const keys = "TITLE ARTIST ALBUM COMMENT GENRE DATE COMPOSER GROUPING ALBUMARTIST COPYRIGHT LYRICS ENCODING ENCODEDBY " +
+		"ALBUMSORT ALBUMARTISTSORT ARTISTSORT TITLESORT COMPOSERSORT SHOWSORT WORK MOVEMENTNAME OWNER " +
+		"PODCASTCATEGORY PODCASTDESC PODCASTID PODCASTURL TVEPISODEID TVNETWORK TVSHOW " +
+		"MUSICBRAINZ_TRACKID MUSICBRAINZ_ARTISTID MUSICBRAINZ_ALBUMID MUSICBRAINZ_ALBUMARTISTID MUSICBRAINZ_RELEASEGROUPID " +
+		"MUSICBRAINZ_RELEASETRACKID MUSICBRAINZ_WORKID RELEASECOUNTRY RELEASESTATUS RELEASETYPE ARTISTS ORIGINALDATE ISRC LABEL"
+	const numbers = "TRACKNUMBER DISCNUMBER BPM COMPILATION SHOWWORKMOVEMENT GAPLESSPLAYBACK PODCAST TVEPISODE TVSEASON MOVEMENTNUMBER MOVEMENTCOUNT"
+	all := model.Tags{}
+	for name := range strings.FieldsSeq(keys) {
+		all[name] = []string{"x"}
+	}
+	for name := range strings.FieldsSeq(numbers) {
+		all[name] = []string{"1"}
+	}
+
+	folders := testkit.Folders(t)
+	testkit.Audio(t, filepath.Join(folders[model.RootInbox], "x.m4a"), model.Tags{})
+	do := apply.New(folders, apply.Writable)
+	for i, tags := range []model.Tags{all, {"GENRE": {"Folk"}}, {"GENRE": {}, "BPM": {"300"}}} {
+		from := place(model.RootLibrary, fmt.Sprintf("%d.m4a", i-1))
+		if i == 0 {
+			from = place(model.RootInbox, "x.m4a")
+		}
+		step := model.Step{Kind: model.StepCopy, From: from, To: place(model.RootLibrary, fmt.Sprintf("%d.m4a", i)), After: tags}
+		if err := do.Do(step); err != nil {
+			t.Errorf("%d: %v", i, err)
 		}
 	}
 }

@@ -162,6 +162,7 @@ func open() (*app, error) {
 	}
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths)
 	lib.UseConfig(dir)
+	lib.UseChanges(changes, queue)
 	return &app{
 		set:     set,
 		db:      d,
@@ -487,7 +488,7 @@ func printChange(out io.Writer, c model.Change) {
 	}
 	steps, originals := change.Originals(change.View(c))
 	for _, step := range steps {
-		if step.Kind == model.StepWrite {
+		if step.From == "" {
 			fmt.Fprintf(out, "  %s %s\n", step.Kind, step.To)
 		} else {
 			fmt.Fprintf(out, "  %s %s\n    to %s\n", step.Kind, step.From, step.To)

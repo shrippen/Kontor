@@ -68,7 +68,7 @@
 
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
-| T-01 | Tags ändern, einzeln und für viele Alben | M | 4 |
+| T-01 | Tags ändern, einzeln und für viele Alben (begonnen: ein Album und seine Titel, mit Vorschau und Rückgängig; offen: viele Alben, mit L-07) | M | 4 |
 | T-02 | Mit MusicBrainz abgleichen, Feld für Feld übernehmen | M | 4 |
 | T-03 | Einzelne Felder vor dem Abgleich schützen | M | 4 |
 | T-04 | Schreibweisen von Künstlern und Genres zusammenführen (begonnen: `artist_language: en` schreibt beim Import den englischen Namen, wo MusicBrainz einen kennt, Eigentümer 23.12.2026, #108; alte Alben bleiben) | S | 4 |

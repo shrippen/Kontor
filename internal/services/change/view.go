@@ -25,20 +25,26 @@ type TagView struct {
 	Was  string
 	Will string
 	Kind TagKind
+	// Values is how many values Will has; 0 when neither Was nor Will has
+	// several.
+	Values int
 }
 
 // StepView is one step as the command line and the pages show it.
 type StepView struct {
 	Kind model.StepKind
-	From string // "" for a write step
+	From string // "" for a write step and an edited file
 	To   string
+	// Edited is a file of the library that gets other tags where it lies.
+	Edited bool
 	// Written is a new file with content of its own, not a copy.
 	Written bool
 	// Trashes says the step puts a file of the library in the trash: the
 	// album it replaces.
 	Trashes bool
-	// Original says the step takes an imported file of the inbox to the
-	// trash; a preview counts these, see Originals.
+	// Original says the step takes an imported file of the inbox, or a file
+	// of the library before its tags are edited, to the trash; a preview
+	// counts these, see Originals.
 	Original bool
 	// DropsImages says the copy loses the pictures embedded in it (E-18).
 	DropsImages bool
@@ -60,8 +66,11 @@ func View(c model.Change) []StepView {
 			view.From, view.Written = "", true
 			view.KeepsImages = model.IsCover(step.To.Rel) && !drops
 		}
+		if c.Kind == model.ChangeEdit && step.Kind == model.StepCopy {
+			view.From, view.Edited = "", true
+		}
 		view.DropsImages = step.Images == model.ImagesDrop
-		view.Original = c.Kind == model.ChangeImport && plan.Clearing(step)
+		view.Original = c.Kind == model.ChangeImport && plan.Clearing(step) || c.Kind == model.ChangeEdit && step.Kind == model.StepMove
 		view.Trashes = step.Kind == model.StepMove && step.From.Root == model.RootLibrary && step.To.Root == model.RootTrash
 		for _, name := range slices.Sorted(maps.Keys(step.After)) {
 			view.Tags = append(view.Tags, tagView(name, step.Before[name], step.After[name]))
@@ -85,14 +94,17 @@ func Originals(steps []StepView) (listed []StepView, originals int) {
 }
 
 func tagView(name string, before, after []string) TagView {
-	was, will := strings.Join(before, "; "), strings.Join(after, "; ")
-	switch {
-	case will == "":
-		return TagView{Name: name, Was: was, Will: will, Kind: TagRemoved}
-	case was == "":
-		return TagView{Name: name, Was: was, Will: will, Kind: TagNew}
+	view := TagView{Name: name, Was: strings.Join(before, "; "), Will: strings.Join(after, "; "), Kind: TagChanged}
+	if len(before) > 1 || len(after) > 1 {
+		view.Values = len(after)
 	}
-	return TagView{Name: name, Was: was, Will: will, Kind: TagChanged}
+	switch {
+	case view.Will == "":
+		view.Kind = TagRemoved
+	case view.Was == "":
+		view.Kind = TagNew
+	}
+	return view
 }
 
 // Album says which album a change is for: the album and its artist from

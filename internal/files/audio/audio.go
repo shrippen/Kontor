@@ -187,39 +187,54 @@ func (s source) beforeAPE(end int64) (int64, error) {
 	return end, nil
 }
 
-// mp4: boxes of size and name; the sound is in "mdat".
+// mp4: the sound is in "mdat".
 func (s source) mp4(out hash.Hash) error {
 	found := false
-	for pos := int64(0); pos < s.size; {
-		head, err := s.at(pos, 8)
+	err := s.boxes(0, s.size, func(kind string, start, end int64) error {
+		if kind != "mdat" || end == start {
+			return nil
+		}
+		found = true
+		return s.add(out, start, end)
+	})
+	if err == nil && !found {
+		return errBroken
+	}
+	return err
+}
+
+// boxHead is the size and the name of an MP4 box.
+const boxHead = 8
+
+// boxes calls fn with the name and the content of each MP4 box between
+// start and end.
+func (s source) boxes(start, end int64, fn func(kind string, start, end int64) error) error {
+	for pos := start; pos < end; {
+		if start > 0 && end-pos < boxHead {
+			return nil // zeros may end a box that holds others
+		}
+		head, err := s.at(pos, boxHead)
 		if err != nil {
 			return err
 		}
-		start, length := pos+8, int64(binary.BigEndian.Uint32(head))
+		from, length := pos+boxHead, int64(binary.BigEndian.Uint32(head))
 		switch length {
-		case 0: // to the end of the file
-			length = s.size - pos
+		case 0: // to the end
+			length = end - pos
 		case 1: // 64 bits follow
-			long, err := s.at(pos+8, 8)
+			long, err := s.at(pos+boxHead, 8)
 			if err != nil {
 				return err
 			}
-			start, length = pos+16, int64(binary.BigEndian.Uint64(long))
+			from, length = pos+boxHead+8, int64(binary.BigEndian.Uint64(long))
 		}
-		if length < start-pos || length > s.size-pos {
+		if length < from-pos || length > end-pos {
 			return errBroken
 		}
-
-		if string(head[4:]) == "mdat" && pos+length > start {
-			if err := s.add(out, start, pos+length); err != nil {
-				return err
-			}
-			found = true
+		if err := fn(string(head[4:]), from, pos+length); err != nil {
+			return err
 		}
 		pos += length
-	}
-	if !found {
-		return errBroken
 	}
 	return nil
 }

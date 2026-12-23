@@ -14,7 +14,7 @@ const (
 	rulesPath  = "/wartung/regeln"
 	rulesSave  = "/wartung/regeln-speichern"
 	rulesField = "regeln"
-	stampField = "stand"
+	stampField = "stand" // what a form started from; the tags use it too
 	rulesLimit = 1 << 17
 )
 
