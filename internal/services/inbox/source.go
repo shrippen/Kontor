@@ -135,5 +135,8 @@ func completed(c model.Candidate, release model.Release) model.Candidate {
 	if c.Tracks == 0 {
 		c.Tracks = len(release.Tracks)
 	}
+	if c.ByFingerprint && len(release.Tracks) > 0 {
+		c = described(c, release.Tracks[0].Tags)
+	}
 	return c
 }

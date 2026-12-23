@@ -32,8 +32,8 @@ func (r *Matches) Set(f model.Found) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec(`INSERT OR REPLACE INTO matches (folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, f.Folder, f.Changed.UnixNano(), f.Files, f.Bytes, f.Searched.UnixNano(), candidates, f.Problem, sound, f.Existing, albums, damaged, f.Tries)
+	_, err = r.db.Exec(`INSERT OR REPLACE INTO matches (folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries, unheard)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, f.Folder, f.Changed.UnixNano(), f.Files, f.Bytes, f.Searched.UnixNano(), candidates, f.Problem, sound, f.Existing, albums, damaged, f.Tries, f.Unheard)
 	return err
 }
 
@@ -56,8 +56,8 @@ func (r *Matches) SetSearch(before, f model.Found) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec("UPDATE matches SET searched = ?, tries = ?, candidates = ?, problem = ?, existing = ? WHERE folder = ? AND searched = ? AND problem = ?",
-		f.Searched.UnixNano(), f.Tries, candidates, f.Problem, f.Existing, before.Folder, before.Searched.UnixNano(), before.Problem)
+	_, err = r.db.Exec("UPDATE matches SET searched = ?, tries = ?, candidates = ?, problem = ?, existing = ?, unheard = ? WHERE folder = ? AND searched = ? AND problem = ?",
+		f.Searched.UnixNano(), f.Tries, candidates, f.Problem, f.Existing, f.Unheard, before.Folder, before.Searched.UnixNano(), before.Problem)
 	return err
 }
 
@@ -85,7 +85,7 @@ func (r *Matches) SetFiles(folder string, albums []model.Group) error {
 
 // All returns what was found, by folder.
 func (r *Matches) All() (map[string]model.Found, error) {
-	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries, before_m4b FROM matches")
+	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries, unheard, before_m4b FROM matches")
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func (r *Matches) All() (map[string]model.Found, error) {
 		var f model.Found
 		var changed, searched int64
 		var candidates, sound, albums, damaged string
-		if err := rows.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem, &sound, &f.Existing, &albums, &damaged, &f.Tries, &f.BeforeM4B); err != nil {
+		if err := rows.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem, &sound, &f.Existing, &albums, &damaged, &f.Tries, &f.Unheard, &f.BeforeM4B); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(candidates), &f.Candidates); err != nil {

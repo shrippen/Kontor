@@ -28,7 +28,7 @@ All under `internal/` unless the path starts elsewhere.
 | `files/watch/` | Telling that something was written below a folder (inotify), not what. |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags) and the lists of people that ID3 keeps apart. |
 | `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. |
-| `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, Discogs, Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder); `plugin` (start a plugin, speak JSON lines, stop it). |
+| `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, AcoustID, Discogs, Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc); `plugin` (start a plugin, speak JSON lines, stop it). |
 | `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
 | `paths/` | Pure: the rules of `kontor.yaml` + tags + the names already taken = path. No rule is built in. |
 | `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove). |
@@ -154,5 +154,5 @@ edit, cover, lyrics, moving folders, undo):
 - `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
   maintenance page); `services/inbox` computes a new album's path without it, and
   `services/change` refuses a second album for a folder.
-- The Navidrome login, the key of Last.fm, the token of Discogs and the address of the messages
+- The Navidrome login, the key of Last.fm, the keys of AcoustID, the token of Discogs and the address of the messages
   do not go through `crypto`: they come from the environment and are only in memory (owner, 22. and 23.12.2026).

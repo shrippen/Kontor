@@ -34,7 +34,8 @@ var listed = append(slices.Clone(searched), waitLane, bootlegLane)
 
 // Pass searches each album folder in auto and preview that is new or
 // written to since its last search, once it has been quiet, and stores
-// up to five releases, and five more its source names; one in bootleg it stores unsearched. Folders gone
+// up to five releases, five more its source names and, with none of them sure,
+// five its sound tells; one in bootleg it stores unsearched. Folders gone
 // from the inbox are forgotten. In
 // mode AlsoImport it then imports what is sure in auto. Last come a few
 // folders of prepare. now is the time to measure quiet against.
@@ -62,6 +63,7 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		return nil, err
 	}
 
+	left := waitBatch
 	for _, folder := range slices.Sorted(maps.Keys(current)) {
 		unit := current[folder]
 		if waits(folder) || now.Sub(unit.Changed) < s.rules.Quiet {
@@ -69,6 +71,9 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		}
 		if same(stored[folder], unit) {
 			if err := s.complete(ctx, stored[folder]); err != nil {
+				return nil, err
+			}
+			if left, err = s.hearAgain(ctx, stored[folder], now, left); err != nil {
 				return nil, err
 			}
 			continue
@@ -85,6 +90,19 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		}
 	}
 	return current, s.matches.Drop(gone)
+}
+
+// hearAgain searches a folder again whose sound could not be asked about,
+// while a pass has some left, and returns how many are.
+func (s *Service) hearAgain(ctx context.Context, f model.Found, now time.Time, left int) (int, error) {
+	if left == 0 {
+		return left, nil
+	}
+	due, err := s.due(f, now)
+	if err != nil || !due {
+		return left, err
+	}
+	return left - 1, s.again(ctx, f, now)
 }
 
 // complete adds to a stored search what was not kept when it was made.
@@ -243,7 +261,7 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
 		return nil
 	}
-	found.Candidates, found.Sound, found.Albums = candidates, seen.sound, seen.albums
+	found.Candidates, found.Sound, found.Albums, found.Unheard = candidates, seen.sound, seen.albums, seen.unheard
 	return s.keepFound(ctx, found)
 }
 
