@@ -87,6 +87,17 @@ func TestFailures(t *testing.T) {
 	}
 }
 
+// Audible appends what a person did to the name; only narrators keep it.
+func TestRoles(t *testing.T) {
+	const roles = `{"authors":[{"name":"Ann Sea"},{"name":"Cy Long - translator"},{"name":"Di Roe — Translator"},{"name":"Ed Poe – introduction"}],
+"narrators":[{"name":"Cy Long"}]}`
+	c := New(&http.Client{Transport: answer(func(*http.Request) (int, string) { return http.StatusOK, roles })})
+	got, err := c.Book(context.Background(), "B000000001", "us")
+	if err != nil || !reflect.DeepEqual(got.Authors, []string{"Ann Sea"}) || !reflect.DeepEqual(got.Narrators, []string{"Cy Long"}) {
+		t.Errorf("%q %q %v", got.Authors, got.Narrators, err)
+	}
+}
+
 func TestPlain(t *testing.T) {
 	for text, want := range map[string]string{
 		"":                               "",
