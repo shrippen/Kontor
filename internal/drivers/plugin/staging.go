@@ -15,10 +15,11 @@ import (
 var ErrOdd = errors.New("the plugin left something that is no plain file")
 
 // Staging is where plugins put what they fetch, outside inbox, library and
-// trash. A download has up to two folders:
+// trash. A download has up to three folders:
 //
 //	12-new  what a plugin loads now
 //	12      what was loaded and is kept, for the inbox or the owner
+//	12-old  what was kept before, while the new takes its place
 type Staging struct{ dir string }
 
 // NewStaging returns the staging folder dir, an absolute path; it is made
@@ -41,13 +42,30 @@ func (s Staging) Make(id int64) (string, error) {
 	return dir, os.MkdirAll(dir, 0o700)
 }
 
-// Keep puts what was just loaded in place of what was kept.
+func (s Staging) old(id int64) string { return filepath.Join(s.dir, s.Name(id)+"-old") }
+
+// Keep puts what was just loaded in place of what was kept. A crash leaves
+// one of both, see Mend.
 func (s Staging) Keep(id int64) error {
 	kept := filepath.Join(s.dir, s.Name(id))
-	if err := os.RemoveAll(kept); err != nil {
+	if err := os.Rename(kept, s.old(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return os.Rename(filepath.Join(s.dir, s.Fresh(id)), kept)
+	if err := os.Rename(filepath.Join(s.dir, s.Fresh(id)), kept); err != nil {
+		return err
+	}
+	return os.RemoveAll(s.old(id))
+}
+
+// Mend ends a Keep that a crash cut short.
+func (s Staging) Mend(id int64) error {
+	kept := filepath.Join(s.dir, s.Name(id))
+	if _, err := os.Lstat(kept); errors.Is(err, fs.ErrNotExist) {
+		if err := os.Rename(s.old(id), kept); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return os.RemoveAll(s.old(id))
 }
 
 // DropFresh removes what was just loaded.
@@ -57,7 +75,7 @@ func (s Staging) DropFresh(id int64) error {
 
 // Drop removes all of a download.
 func (s Staging) Drop(id int64) error {
-	return errors.Join(s.DropFresh(id), os.RemoveAll(filepath.Join(s.dir, s.Name(id))))
+	return errors.Join(s.DropFresh(id), os.RemoveAll(s.old(id)), os.RemoveAll(filepath.Join(s.dir, s.Name(id))))
 }
 
 // Plain makes sure a folder of a download holds plain files and folders

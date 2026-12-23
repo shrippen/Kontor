@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
 	"kontor/internal/checks"
@@ -38,16 +39,20 @@ type turn struct {
 func skip(flaw model.Flaw) turn { return turn{skipped, []model.Flaw{flaw}} }
 
 // run asks the plugins of a download one after the other until one delivers,
-// and stores what became of it.
+// and stores what became of it. A run that was cut short goes on after the
+// plugins that had their turn, if files are held.
 func (s *Service) run(ctx context.Context, d model.Download) {
-	d.Note = model.DownloadNote{Anyway: d.Note.Anyway}
-	s.drop(d.ID) // of an earlier try
 	names := []string{d.Plugin}
 	if d.Plugin == "" {
 		names = s.inOrder()
 	}
+	state := model.DownloadHeld
+	if d.Note.Held == "" {
+		state, d.Note = model.DownloadFailed, model.DownloadNote{Anyway: d.Note.Anyway}
+		s.drop(d.ID) // of an earlier try
+	}
+	names = slices.DeleteFunc(names, func(name string) bool { return blames(d.Note, name) })
 
-	state := model.DownloadFailed
 	for _, name := range names {
 		got := s.attempt(ctx, &d, name)
 		// Paused, deleted or the program ends: the state is set elsewhere.
@@ -63,7 +68,7 @@ func (s *Service) run(ctx context.Context, d model.Download) {
 			break
 		}
 	}
-	if len(names) == 0 {
+	if len(names) == 0 && state != model.DownloadHeld {
 		d.Note.Reasons = []model.Flaw{{Kind: model.FlawUnusable}}
 	}
 
@@ -239,7 +244,7 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 	if !s.seal(ctx, d.ID) {
 		return turn{outcome: skipped}
 	}
-	if err := s.keepFiles(d, src.plugin.Name, got.SourceURL); err != nil {
+	if err := s.keepFiles(d, src.plugin.Name, got.SourceURL, nil); err != nil {
 		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: short(err.Error())}}}
 	}
 	if d.Folder, err = s.handOver(*d); err != nil {
@@ -255,19 +260,31 @@ func (s *Service) hold(d *model.Download, name, from string, flaws []model.Flaw)
 	if d.Note.Held != "" && handable(d.Note) {
 		return turn{kept, flaws}
 	}
-	if err := s.keepFiles(d, name, from); err != nil {
+	if err := s.keepFiles(d, name, from, flaws); err != nil {
 		return turn{broke, append(flaws, model.Flaw{Kind: model.FlawPlugin, Text: short(err.Error())})}
 	}
 	return turn{kept, flaws}
 }
 
-// keepFiles puts what a plugin just loaded in place of what is held.
-func (s *Service) keepFiles(d *model.Download, name, from string) error {
+// keepFiles puts what a plugin just loaded in place of what is held. Its
+// flaws are stored at once: the run may be cut short before it ends.
+func (s *Service) keepFiles(d *model.Download, name, from string, flaws []model.Flaw) error {
 	if err := s.staging.Keep(d.ID); err != nil {
 		return err
 	}
 	d.Note.Held, d.Note.Source = name, model.WithoutKeys(address(from))
-	return nil
+	stored := d.Note
+	stored.Reasons = slices.Clone(d.Note.Reasons)
+	for _, flaw := range flaws {
+		flaw.Plugin = name
+		stored.Reasons = append(stored.Reasons, flaw)
+	}
+	return s.downloads.Note(d.ID, stored)
+}
+
+// blames says whether a note has a flaw of a plugin.
+func blames(note model.DownloadNote, name string) bool {
+	return slices.ContainsFunc(note.Reasons, func(f model.Flaw) bool { return f.Plugin == name })
 }
 
 func (s *Service) dropFresh(id int64) {

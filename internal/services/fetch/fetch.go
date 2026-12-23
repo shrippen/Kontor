@@ -94,6 +94,7 @@ type Service struct {
 	sources map[string]*source
 	broken  string // plugins that could not be read
 	loading bool
+	settled bool // what ran before the start is sorted out
 	// running holds the cancel of each run; nil once it can no longer stop.
 	running map[int64]context.CancelFunc
 	lanes   map[string]bool // busy ones; "" is "one after the other"
@@ -127,6 +128,9 @@ func (s *Service) Serve(ctx context.Context) {
 	} else if err := s.downloads.Requeue(); err != nil {
 		slog.Error("requeue downloads", "err", err)
 	}
+	s.mu.Lock()
+	s.settled = true
+	s.mu.Unlock()
 	s.Reload()
 	for {
 		if err := s.dispatch(ctx); err != nil {
