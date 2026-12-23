@@ -45,6 +45,41 @@ func TestChaptersStayInBook(t *testing.T) {
 	}
 }
 
+// An m4b that names another series in any of the ways audiobookshelf reads
+// one has none of them after a book without a series.
+func TestOldSeriesGoes(t *testing.T) {
+	folders := testkit.Folders(t)
+	olds := []string{"SERIES", "SERIES-PART", "TVSHOW", "TVEPISODEID", "GROUPING", "MVNM", "MVIN", "PART"}
+	old := model.Tags{"MOOD": {"mine"}}
+	for _, name := range olds {
+		old[name] = []string{"Old " + name}
+	}
+	from, to := place(model.RootInbox, "x.m4b"), place(model.RootLibrary, "x.m4b")
+	testkit.Audio(t, filepath.Join(folders[model.RootInbox], from.Rel), old)
+	if there, err := scan.Tags(filepath.Join(folders[model.RootInbox], from.Rel)); err != nil || len(there) != len(old) {
+		t.Fatalf("before: %v %v", there, err)
+	}
+
+	step := model.Step{Kind: model.StepCopy, From: from, To: to, After: plan.BookTags(model.Book{Title: "Sea"})}
+	if err := apply.New(folders, apply.Writable).Do(step); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(folders[model.RootLibrary], to.Rel)
+	got, err := scan.Tags(path)
+	if err != nil || len(got["MOOD"]) != 1 {
+		t.Errorf("after: %v %v", got, err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range olds {
+		if _, there := got[name]; there || strings.Contains(string(data), "Old "+name) {
+			t.Errorf("%s is still there", name)
+		}
+	}
+}
+
 // Of the folder of joined books a step only copies: nothing is written, moved
 // or removed there, nor cleared up. Missing, it stops no other step.
 func TestWorkOnlyRead(t *testing.T) {

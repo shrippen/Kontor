@@ -106,7 +106,7 @@ func TestBookRefuses(t *testing.T) {
 func TestBookTags(t *testing.T) {
 	if got, want := BookTags(sea), (model.Tags{"TITLE": {"Sea"}, "ALBUM": {"Sea"}, "ARTIST": {"Ann Lee; Cy Orr"}, "ALBUMARTIST": {"Ann Lee; Cy Orr"},
 		"COMPOSER": {"Bob Ray; Di Fox"}, "DATE": {"2021"}, "ASIN": {"B01"}, "LANGUAGE": {"german"}, "PODCASTDESC": {"Wet."}, "DESCRIPTION": nil,
-		"SERIES": {"Water"}, "SERIES-PART": {"2.5"}, "TVSHOW": nil, "TVEPISODEID": nil, "GROUPING": nil}); !reflect.DeepEqual(got, want) {
+		"SERIES": {"Water"}, "SERIES-PART": {"2.5"}, "TVSHOW": nil, "TVEPISODEID": nil, "GROUPING": nil, "MVNM": nil, "MVIN": nil, "PART": nil}); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v", got)
 	}
 
@@ -114,23 +114,5 @@ func TestBookTags(t *testing.T) {
 	now := model.Tags{"ALBUM": {"x"}, "ASIN": {"B02"}, "DESCRIPTION": {"d"}, "SERIES": {"Old"}, "SERIES-PART": {"3"}, "COMMENT": {"c"}}
 	if got, want := Merge(now, BookTags(model.Book{Title: "Sea"})), (model.Tags{"ALBUM": {"Sea"}, "TITLE": {"Sea"}, "ASIN": {"B02"}, "DESCRIPTION": {"d"}, "COMMENT": {"c"}}); !reflect.DeepEqual(got, want) {
 		t.Errorf("merged %v", got)
-	}
-}
-
-// An import of music leaves what it does not copy, so it takes no whole
-// folder; nor does a shelve.
-func TestDrainedMusic(t *testing.T) {
-	music, err := Import("x", []Wish{{Track: inboxTrack("auto/x/1.flac"), Path: "A/B/1.flac"}}, nil, nil, model.ImagesKeep)
-	if err != nil {
-		t.Fatal(err)
-	}
-	shelve, err := Shelve("auto/x", []Held{{Name: "1.flac"}}, InTrash("auto/x", bookTime))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, change := range []model.Change{Clear(music, "auto/x", bookTime), shelve} {
-		if folder, names := Drained(change); folder != "" || names != nil {
-			t.Errorf("%s: %q %q", change.Kind, folder, names)
-		}
 	}
 }

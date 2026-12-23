@@ -24,6 +24,9 @@ const (
 	tagShow        = "TVSHOW"
 	tagEpisode     = "TVEPISODEID"
 	tagGrouping    = "GROUPING"
+	tagMovement    = "MVNM"
+	tagMovementNo  = "MVIN"
+	tagPart        = "PART"
 )
 
 // BookFiles is where a book comes from and where it goes.
@@ -112,7 +115,7 @@ func BookTags(book model.Book) model.Tags {
 	}
 
 	// Read as series or part where those are missing.
-	for _, name := range []string{model.TagSeries, model.TagSeriesPart, tagShow, tagEpisode, tagGrouping} {
+	for _, name := range []string{model.TagSeries, model.TagSeriesPart, tagShow, tagEpisode, tagGrouping, tagMovement, tagMovementNo, tagPart} {
 		out[name] = nil
 	}
 	if len(book.Series) == 0 {
@@ -132,24 +135,10 @@ func bookYear(date string) string {
 	return year
 }
 
-// Drained is the inbox folder an import takes as a whole, and its files by
-// their names below it; "" for an import that takes only what it copies.
-//
-// Of a folder whose files all lie in one subfolder it is that one.
+// Drained is the inbox folder an import takes its files from, and those it
+// moves to the trash, by their names below it. If all lie in one subfolder it
+// is that one.
 func Drained(change model.Change) (folder string, names []string) {
-	copied := map[model.Place]bool{}
-	for _, step := range change.Steps {
-		if takesOriginal(step) {
-			copied[step.From] = true
-		}
-	}
-	whole := slices.ContainsFunc(change.Steps, func(step model.Step) bool {
-		return Clearing(step) && !copied[step.From]
-	})
-	if change.Kind != model.ChangeImport || !whole {
-		return "", nil
-	}
-
 	folder = change.Source()
 	for _, step := range change.Steps {
 		if Clearing(step) {

@@ -315,6 +315,48 @@ func TestBookWantsWholeFolder(t *testing.T) {
 	}
 }
 
+// A finished m4b alone, or with its cover, holds all its folder had at the
+// preview: a second part that came since is noticed all the same. An album of
+// the music comes in without it, as ever.
+func TestReadyBookWantsWholeFolder(t *testing.T) {
+	const lateFile = bookFrom + "/part 2.m4b"
+	for name, others := range map[string][]string{"m4b alone": nil, "m4b and cover": {"cover.jpg"}} {
+		shelf := newShelf(t)
+		for _, w := range []world{shelf, newWorld(t)} {
+			testkit.Audio(t, w.path(readyBook), model.Tags{"TITLE": {"part"}})
+			from := plan.BookFiles{Track: model.Track{Place: readyBook}, Sum: w.sum(t, readyBook), Path: bookFile, Folder: bookFrom,
+				Held: []plan.Held{{Name: path.Base(readyBook.Rel), Sum: w.sum(t, readyBook)}}}
+			for _, other := range others {
+				w.write(t, bookFrom+"/"+other, other)
+				place := model.Place{Root: model.RootInbox, Rel: bookFrom + "/" + other}
+				from.Held = append(from.Held, plan.Held{Name: other, Sum: w.sum(t, place)})
+				from.Sides = append(from.Sides, plan.Side{From: place, Sum: w.sum(t, place), Path: bookFolder + "/" + other})
+			}
+			book, err := plan.Book(fog, from, replaceTime)
+			if err != nil {
+				t.Fatal(err)
+			}
+			planned, err := w.good().Preview(book, model.OriginOwner)
+			if err != nil {
+				t.Fatalf("%s, library %q: %v", name, w.of, err)
+			}
+
+			w.write(t, lateFile, "late")
+			before := w.snapshot(t)
+			err = w.good().Apply(planned.ID)
+			if w.of == model.MusicLibrary {
+				if err != nil || len(w.inbox(t)) != 5 { // the inbox, three folders, the late file
+					t.Errorf("%s: music: %v %v", name, err, w.inbox(t))
+				}
+				continue
+			}
+			if got := w.snapshot(t); !errors.Is(err, change.ErrChanged) || !got.equal(before) || w.state(t, planned.ID) != model.StatePlanned {
+				t.Errorf("%s: %v, state %s", name, err, w.state(t, planned.ID))
+			}
+		}
+	}
+}
+
 // An old preview of a book, for another folder, is not carried out after a later
 // one was, though the joined file and the same originals are there again.
 func TestBookOnce(t *testing.T) {

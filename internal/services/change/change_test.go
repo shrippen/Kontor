@@ -57,9 +57,11 @@ func (w world) planned(t *testing.T, ext string) model.Change {
 	return w.plannedAs(t, ext, "new", "Artist/[2018] Album")
 }
 
+// plannedAs is planned for these folders. The books take the cover along, as
+// nothing of a book may stay behind.
 func (w world) plannedAs(t *testing.T, ext, from, to string) model.Change {
 	t.Helper()
-	return w.plannedWith(t, ext, from, to, false)
+	return w.plannedWith(t, ext, from, to, w.of != model.MusicLibrary)
 }
 
 // plannedWith is plannedAs; with sides the cover of the album comes along
