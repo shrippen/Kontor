@@ -26,7 +26,7 @@ func TestStats(t *testing.T) {
 	got := library.Stats([]model.Card{
 		{Codec: "flac", Year: 1994, Tracks: 2, Length: time.Minute, Genre: "Rock; Pop; Rock", Added: day(2026, 3, 1)},
 		{Codec: "flac", Tracks: 3, Length: time.Hour, Genre: "Rock"}, // no year, no date
-		{Codec: "mpeg", Year: 2001, Genre: "rock", Added: day(2024, 4, 1)},
+		{Codec: "mpeg", Year: 2001, Genre: "rock; Rock", Added: day(2024, 4, 1)},
 		{Codec: "mpeg", Year: 1999, Added: day(2024, 3, 31)}, // too old for the months
 		{Codec: "flac", Year: 1990, Added: day(2026, 3, 20)},
 	}, day(2026, 3, 31))

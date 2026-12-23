@@ -1,6 +1,8 @@
 package change_test
 
 import (
+	"database/sql"
+	"errors"
 	"testing"
 	"time"
 
@@ -56,6 +58,38 @@ func TestReplaceKeepsDay(t *testing.T) {
 		}
 		if got := w.added(t)[to]; !got.Equal(old) {
 			t.Errorf("%s: added %v", to, got)
+		}
+	}
+}
+
+// Undoing a replacement leaves what was known about the old album as it was:
+// its day and source, or that nothing is known.
+func TestReplaceUndoKeepsNote(t *testing.T) {
+	old := model.Note{Folder: oldFolder, Added: time.Unix(1_500_000_000, 0), Source: "MusicBrainz"}
+	for name, notes := range map[string][]model.Note{"known": {old}, "unknown": nil} {
+		for where, to := range replaceTargets {
+			w := newWorld(t)
+			w.oldAlbum(t)
+			planned := w.plannedReplace(t, to)
+			if err := repos.NewAlbums(w.db).Note(notes); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.good().Apply(planned.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.good().Undo(planned.ID); err != nil {
+				t.Fatal(err)
+			}
+
+			var added int64
+			var source string
+			err := w.db.QueryRow("SELECT added, source FROM album_notes WHERE folder = ?", oldFolder).Scan(&added, &source)
+			if notes == nil && !errors.Is(err, sql.ErrNoRows) {
+				t.Errorf("%s, %s: noted %d %q (%v)", name, where, added, source, err)
+			}
+			if notes != nil && (err != nil || added != old.Added.Unix() || source != old.Source) {
+				t.Errorf("%s, %s: %d %q (%v)", name, where, added, source, err)
+			}
 		}
 	}
 }

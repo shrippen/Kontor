@@ -243,15 +243,19 @@ func (r *Changes) Finish(change model.Change, entry, replaced *model.Entry, now 
 	})
 }
 
-// came notes when the album of an import came in: now, or when the one it
-// replaces did. An album that only gets lacking tracks keeps its day.
+// came notes when the album of an import came in: now, or what is known of
+// the one it replaces. That one's note stays, so undo finds it as it was. An
+// album that only gets lacking tracks keeps its day.
 func came(tx *sql.Tx, change model.Change, now time.Time) error {
-	if change.Kind != model.ChangeImport || len(change.Joins) > 0 {
+	if change.Kind != model.ChangeImport || len(change.Joins) > 0 || change.Replaces == change.Folder {
 		return nil
 	}
-	_, err := tx.Exec(`INSERT OR REPLACE INTO album_notes (folder, added, source)
-		VALUES (?, coalesce((SELECT added FROM album_notes WHERE folder = ? AND ? <> ''), ?), '')`,
-		change.Folder, change.Replaces, change.Replaces, now.Unix())
+	if change.Replaces != "" {
+		_, err := tx.Exec(`INSERT OR REPLACE INTO album_notes (folder, added, source)
+			SELECT ?, added, source FROM album_notes WHERE folder = ?`, change.Folder, change.Replaces)
+		return err
+	}
+	_, err := tx.Exec("INSERT OR REPLACE INTO album_notes (folder, added, source) VALUES (?, ?, '')", change.Folder, now.Unix())
 	return err
 }
 

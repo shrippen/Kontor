@@ -11,10 +11,11 @@
 {{if not .Albums}}<p>{{t $l "stats.empty"}}</p>{{else}}
 <div class="cols">
   {{range .Bars}}<section><h2 class="h-label">{{t $l .Title}}</h2>
-  {{if .Rows}}<div class="chart-wrap" data-readout><table class="table stats-bars"><thead><tr><th>{{t $l .Column}}</th><th class="num">{{t $l "stats.albums"}}</th><th><span class="sr-only">{{t $l .Title}}</span></th></tr></thead><tbody>
+  {{if .Rows}}<div class="chart-wrap" data-readout><table class="table stats-bars"><thead><tr><th>{{t $l .Column}}</th><th class="num">{{t $l "stats.albums"}}</th><th class="num">%</th><th><span class="sr-only">{{t $l .Title}}</span></th></tr></thead><tbody>
   {{range .Rows}}{{$name := .Name}}{{if .Key}}{{$name = t $l .Key}}{{else if .Link}}{{$name = facetName $l .Name}}{{end}}<tr>
     <td>{{if .Link}}<a href="{{.Link}}">{{$name}}</a>{{else}}{{$name}}{{end}}</td>
     <td class="num">{{num $l .Count}}</td>
+    <td class="num">{{.Percent}}</td>
     <td><div class="progress-bar" data-tip="{{$name}} · {{t $l "stats.tip" (num $l .Count) .Percent}}"><i style="--p:{{.Width}}%"></i></div></td>
   </tr>{{end}}
   </tbody></table><div class="readout"></div></div>

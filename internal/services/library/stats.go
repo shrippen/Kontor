@@ -56,20 +56,25 @@ func Stats(cards []model.Card, now time.Time) Summary {
 	return out
 }
 
-// countGenres counts an album once for each of its genres: "Rock; Pop".
+// countGenres counts an album once for each of its genres, however it
+// spells them: "Rock; Pop; rock" is one Rock and one Pop.
 func countGenres(counts map[string]int, joined string) {
 	names := strings.Split(joined, genreSep)
 	for i := range names {
 		names[i] = strings.TrimSpace(names[i])
 	}
 
-	slices.Sort(names)
-	for _, name := range slices.Compact(names) {
+	slices.SortFunc(names, func(a, b string) int {
+		return cmp.Or(cmp.Compare(strings.ToLower(a), strings.ToLower(b)), cmp.Compare(a, b))
+	})
+	for _, name := range slices.CompactFunc(names, sameName) {
 		if name != "" {
 			counts[name]++
 		}
 	}
 }
+
+func sameName(a, b string) bool { return strings.ToLower(a) == strings.ToLower(b) }
 
 // oneSpelling adds up names that differ in case only, under the most
 // frequent one: "Rock" 7, "rock" 2 is "Rock" 9.
