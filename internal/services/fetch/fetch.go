@@ -3,7 +3,8 @@
 //	downloads ─► lane per plugin, one for "one after the other" ─► run:
 //	  search ─► in the library already? ─► fetch into <staging>/<id>
 //	  ─► check ─┬─ good ─► inbox auto/<Artist> - <Title>
-//	            └─ not ──► held: the files stay until the owner decides
+//	            └─ not ──► held: the files stay until the owner decides,
+//	                       or a later plugin brings a whole album
 //
 // A plugin is not trusted, and no page waits for one.
 package fetch
@@ -29,6 +30,8 @@ var (
 	ErrReadOnly = errors.New("nothing is fetched while read_only is on")
 	// ErrBusy means the download is just going into the inbox.
 	ErrBusy = errors.New("this download is just going into the inbox")
+	// ErrLong means a setting is longer than one may be.
+	ErrLong = errors.New("this setting is too long")
 	// ErrNotNow means the download is in no state for this.
 	ErrNotNow = errors.New("this download cannot do that now")
 )
@@ -58,6 +61,7 @@ type Parts struct {
 	Albums    *repos.Albums
 	Matches   *repos.Matches
 	Changes   *change.Service
+	Inbox     files.Folders // to see what a crash left there
 	Name      Namer
 	Dir       string // the plugins
 	Staging   string // an absolute path
@@ -76,7 +80,8 @@ type Service struct {
 	dir       string
 	staging   plugin.Staging
 	staged    files.Folders // the staging folder alone, to check downloads
-	box       *crypto.Box   // nil without a usable key
+	folders   files.Folders
+	box       *crypto.Box // nil without a usable key
 	key       KeyState
 	mode      Mode
 	wake      chan struct{}
@@ -100,7 +105,7 @@ func New(parts Parts) *Service {
 	s := &Service{
 		downloads: parts.Downloads, plugins: parts.Plugins, albums: parts.Albums, matches: parts.Matches,
 		changes: parts.Changes, name: parts.Name, dir: parts.Dir, mode: parts.Mode,
-		staging: plugin.NewStaging(parts.Staging), staged: files.Folders{model.RootStaging: parts.Staging},
+		staging: plugin.NewStaging(parts.Staging), staged: files.Folders{model.RootStaging: parts.Staging}, folders: parts.Inbox,
 		wake: make(chan struct{}, 1), ctx: context.Background(),
 		sources: map[string]*source{}, running: map[int64]context.CancelFunc{}, lanes: map[string]bool{},
 	}
@@ -115,7 +120,11 @@ func (s *Service) Serve(ctx context.Context) {
 	s.ctx = ctx
 	s.mu.Unlock()
 
-	if err := s.downloads.Requeue(); err != nil {
+	// Without settle nothing is put back in line: a new try could remove
+	// files that wait for the owner.
+	if err := s.settle(); err != nil {
+		slog.Error("settle interrupted downloads", "err", err)
+	} else if err := s.downloads.Requeue(); err != nil {
 		slog.Error("requeue downloads", "err", err)
 	}
 	s.Reload()

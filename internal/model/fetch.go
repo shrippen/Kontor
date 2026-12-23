@@ -39,6 +39,7 @@ type Download struct {
 type DownloadNote struct {
 	Anyway  bool   `yaml:"anyway,omitempty"` // fetch although the library has it
 	Source  string `yaml:"source,omitempty"` // address of what was loaded (W-02)
+	Held    string `yaml:"held,omitempty"`   // the plugin whose files are held
 	Reasons []Flaw `yaml:"reasons,omitempty"`
 }
 

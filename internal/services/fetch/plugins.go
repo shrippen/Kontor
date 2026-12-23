@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -255,6 +256,11 @@ func (s *Service) Save(name string, values map[string]string) error {
 	if err != nil {
 		return err
 	}
+	for _, field := range src.about.Fields {
+		if len(strings.TrimSpace(values[field.Key])) > maxValue {
+			return fmt.Errorf("%w: %s", ErrLong, short(field.Label))
+		}
+	}
 	return s.keep(name, func(kept *keptAccess) {
 		settings := map[string]string{}
 		for _, field := range src.about.Fields {
@@ -262,7 +268,7 @@ func (s *Service) Save(name string, values map[string]string) error {
 			if value == "" && field.Secret {
 				value = kept.Settings[field.Key]
 			}
-			if value != "" && len(value) <= maxValue {
+			if value != "" {
 				settings[field.Key] = value
 			}
 		}
