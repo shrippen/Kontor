@@ -54,7 +54,7 @@ func check(abs string) (model.Damage, error) {
 		return checkMP3(f, start, info.Size())
 	case ".ogg", ".opus":
 		return checkOgg(f, start)
-	case ".m4a":
+	case ".m4a", ".m4b":
 		return checkMP4(f, info.Size())
 	case ".wav":
 		return checkWAV(f, start, info.Size())
