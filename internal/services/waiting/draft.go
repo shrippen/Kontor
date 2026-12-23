@@ -145,9 +145,11 @@ func readNumbers(tracks []placed) {
 		return
 	}
 
-	var last at
+	var last at // the last track of the last disc
 	for _, place := range places {
-		last = at{max(last.disc, place.disc), max(last.number, place.number)}
+		if cmp.Or(cmp.Compare(place.disc, last.disc), cmp.Compare(place.number, last.number)) > 0 {
+			last = place
+		}
 	}
 	for i := range tracks {
 		t := &tracks[i]
