@@ -15,7 +15,7 @@
   {{range .Picks}}<input type="hidden" name="pick" value="{{.}}">{{end}}
   {{if eq .Kind "move"}}<input type="hidden" name="lane" value="{{.Lane}}">{{end}}
   <input type="hidden" name="confirm" value="1">
-  {{if eq .Kind "move"}}<button class="btn btn-primary btn-sm">{{t $l "confirm.yesmove"}}</button>{{else}}<button class="btn btn-danger btn-sm">{{t $l "confirm.yestrash"}}</button>{{end}}
+  {{if eq .Kind "move"}}<button class="btn btn-accent btn-sm">{{t $l "confirm.yesmove"}}</button>{{else}}<button class="btn btn-danger btn-sm">{{t $l "confirm.yestrash"}}</button>{{end}}
   <a class="btn btn-outline btn-sm" href="/eingang">{{t $l "confirm.cancel"}}</a>
 </form>
 {{end}}{{end}}{{end}}
@@ -37,7 +37,7 @@
 <p class="sub">{{t $l "confirm.undo"}}</p>
 <form class="btn-row" method="post" action="/eingang/teilen">
   <input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="seen" value="{{.Seen}}"><input type="hidden" name="confirm" value="1">
-  <button class="btn btn-primary btn-sm">{{t $l "confirm.yessplit"}}</button>
+  <button class="btn btn-accent btn-sm">{{t $l "confirm.yessplit"}}</button>
   <a class="btn btn-outline btn-sm" href="/eingang">{{t $l "confirm.cancel"}}</a>
 </form>
 {{end}}{{end}}
