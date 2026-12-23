@@ -57,7 +57,7 @@ func TestImportSureTaken(t *testing.T) {
 	}
 
 	// The album a imported was another release: only the folder is the same.
-	if _, err := a.db.Exec("UPDATE albums SET release_id = 'other'"); err != nil {
+	if _, err := a.db.Exec("UPDATE albums SET release_id = 'other', title = 'Other'"); err != nil {
 		t.Fatal(err)
 	}
 	makeSure(t, matches, map[string]float64{"auto/b": 100})
@@ -89,6 +89,41 @@ func TestImportSureTaken(t *testing.T) {
 	}
 	if there.Folder != b.Existing || there.Old.Tracks != 2 || there.New.Tracks != 2 {
 		t.Errorf("auto/b comparison %+v", there)
+	}
+}
+
+// An album of the same names is there as another edition or without an ID:
+// the folder waits, and the page compares both (E-10, Z-05).
+func TestImportSureNamed(t *testing.T) {
+	for _, release := range []string{"", "22222222-2222-3333-4444-555555555555"} {
+		a, _, matches := autoApp(t, "auto/new album")
+		later := searchAll(t, a)
+		f := stored(t, matches)["auto/new album"]
+		f.Candidates = []model.Candidate{{ReleaseID: sureRelease, Match: 100, Artist: "Test Duo", Title: "Night Ferry"}}
+		if err := matches.Set(f); err != nil {
+			t.Fatal(err)
+		}
+		err := repos.NewAlbums(a.db).Put([]model.Entry{{Album: model.Album{Folder: "Else/Where", Artist: "Test duo", Title: "Night ferry", ReleaseID: release, Codec: "mp3", Tracks: 2}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+			t.Fatal(err)
+		}
+		if n := carried(t, a); n != 0 {
+			t.Errorf("%q: %d imports, want 0", release, n)
+		}
+		if p := stored(t, matches)["auto/new album"].Problem; !strings.Contains(p, "Else/Where") {
+			t.Errorf("%q: problem %q, want the folder it lies in", release, p)
+		}
+		results, err := a.inbox.Results()
+		if err != nil || len(results) != 1 {
+			t.Fatalf("results %d %v", len(results), err)
+		}
+		if there := results[0].There; there == nil || there.Folder != "Else/Where" || there.Release != sureRelease || !there.Twice() || there.Lacks() {
+			t.Errorf("%q: comparison %+v", release, there)
+		}
 	}
 }
 

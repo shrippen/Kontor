@@ -139,3 +139,23 @@ func TestLoadGenres(t *testing.T) {
 		}
 	}
 }
+
+// A mistake below "paths:" is named as such, not the line itself.
+func TestReadPathsWrong(t *testing.T) {
+	for text, want := range map[string]string{
+		"paths:\n  rules:\n    - pfad: $album/$title": "pfad",
+		"paths:\n  max_nam: 3":                        "max_nam",
+		"paths:\n  max_name: lang":                    "lang",
+		"rules:\n  - pfad: $album/$title":             "pfad",
+		"paths: {}\nlyrics: true":                     "lyrics",
+	} {
+		if _, err := ReadPaths(text); err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "field paths") {
+			t.Errorf("%q: %v", text, err)
+		}
+	}
+	for _, text := range []string{"", "paths:", "paths:\n  rules: []"} {
+		if got, err := ReadPaths(text); err != nil || len(got.Rules) != 0 {
+			t.Errorf("%q: %+v, %v", text, got, err)
+		}
+	}
+}
