@@ -19,7 +19,7 @@ func NewDrafts(d *sql.DB) *Drafts { return &Drafts{db: d} }
 func (r *Drafts) Get(name string) (out model.StoredDraft, ok bool, err error) {
 	var draft, known string
 	var read, checked int64
-	err = r.db.QueryRow("SELECT draft, read, known, checked FROM drafts WHERE name = ?", name).Scan(&draft, &read, &known, &checked)
+	err = r.db.QueryRow("SELECT draft, read, known, checked, files, bytes FROM drafts WHERE name = ?", name).Scan(&draft, &read, &known, &checked, &out.Files, &out.Bytes)
 	if errors.Is(err, sql.ErrNoRows) {
 		return out, false, nil
 	}
@@ -40,6 +40,12 @@ func (r *Drafts) Set(name string, draft model.Draft, read time.Time) error {
 		return err
 	}
 	_, err = r.db.Exec("INSERT OR REPLACE INTO drafts (name, draft, read) VALUES (?, ?, ?)", name, string(data), read.Unix())
+	return err
+}
+
+// SetFiles keeps what the folder held when the draft fitted it.
+func (r *Drafts) SetFiles(name string, files int, bytes int64) error {
+	_, err := r.db.Exec("UPDATE drafts SET files = ?, bytes = ? WHERE name = ?", files, bytes, name)
 	return err
 }
 

@@ -30,10 +30,16 @@ func (r *Watched) Add(artist model.Watched) error {
 	return err
 }
 
-// Remove stops watching an artist.
+// Remove stops watching an artist. Its page stays, so name and kind do.
 func (r *Watched) Remove(id string) error {
-	_, err := r.db.Exec("DELETE FROM watched WHERE artist_id = ?", id)
-	return err
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`INSERT INTO discography_asked (artist_id, asked, name, kind) SELECT artist_id, 0, name, kind FROM watched WHERE artist_id = ?
+			ON CONFLICT (artist_id) DO UPDATE SET name = excluded.name, kind = excluded.kind`, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec("DELETE FROM watched WHERE artist_id = ?", id)
+		return err
+	})
 }
 
 // SetProfile changes what an artist is watched for; kind, name and day of
@@ -80,7 +86,7 @@ func (r *Watched) All() ([]model.Watched, error) {
 }
 
 // SetGroups replaces the release groups of an artist, as asked at that time.
-func (r *Watched) SetGroups(id string, groups []model.ReleaseGroup, asked time.Time) error {
+func (r *Watched) SetGroups(id string, groups []model.ReleaseGroup, list model.ListState, asked time.Time) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		if _, err := tx.Exec("DELETE FROM discography WHERE artist_id = ?", id); err != nil {
 			return err
@@ -95,7 +101,7 @@ func (r *Watched) SetGroups(id string, groups []model.ReleaseGroup, asked time.T
 				return err
 			}
 		}
-		_, err := tx.Exec("INSERT INTO discography_asked (artist_id, asked) VALUES (?, ?) ON CONFLICT (artist_id) DO UPDATE SET asked = excluded.asked", id, asked.Unix())
+		_, err := tx.Exec("INSERT INTO discography_asked (artist_id, asked, list) VALUES (?, ?, ?) ON CONFLICT (artist_id) DO UPDATE SET asked = excluded.asked, list = excluded.list", id, asked.Unix(), list)
 		return err
 	})
 }
@@ -112,19 +118,24 @@ func (r *Watched) SetName(id, name string) error {
 	})
 }
 
-// Name returns what SetName kept, or "".
-func (r *Watched) Name(id string) (string, error) {
-	var name string
-	err := r.db.QueryRow("SELECT name FROM discography_asked WHERE artist_id = ?", id).Scan(&name)
+// Kept returns what is known of an artist, label or series beside its
+// releases, watched or not; of an unknown ID that it is an artist.
+func (r *Watched) Kept(id string) (model.Kept, error) {
+	out := model.Kept{Kind: model.WatchArtist}
+	var asked int64
+	err := r.db.QueryRow("SELECT name, kind, list, asked FROM discography_asked WHERE artist_id = ?", id).Scan(&out.Name, &out.Kind, &out.List, &asked)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
+		return out, nil
 	}
-	return name, err
+	if asked != 0 {
+		out.Asked = time.Unix(asked, 0)
+	}
+	return out, err
 }
 
 // Asked says when each artist was last asked for.
 func (r *Watched) Asked() (map[string]time.Time, error) {
-	rows, err := r.db.Query("SELECT artist_id, asked FROM discography_asked")
+	rows, err := r.db.Query("SELECT artist_id, asked FROM discography_asked WHERE asked > 0")
 	if err != nil {
 		return nil, err
 	}

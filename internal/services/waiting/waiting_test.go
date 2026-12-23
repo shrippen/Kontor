@@ -58,12 +58,18 @@ func TestFromTags(t *testing.T) {
 
 // catalogue knows one release by barcode and address, another by name.
 type catalogue struct {
-	asked []string
-	err   error
+	// started tells of each search, release lets them go on; nil: at once.
+	started, release chan struct{}
+	asked            []string
+	err              error
 }
 
 func (c *catalogue) Search(_ context.Context, q model.Query) ([]model.Candidate, error) {
 	c.asked = append(c.asked, q.Artist+"/"+q.Album)
+	if c.started != nil {
+		c.started <- struct{}{}
+		<-c.release
+	}
 	return []model.Candidate{{ReleaseID: "one"}, {ReleaseID: "two"}}, c.err
 }
 
@@ -203,5 +209,106 @@ func TestHarmony(t *testing.T) {
 	}
 	if Entered(url.Values{"release_mbid": {"x\"><b>"}}) != "" {
 		t.Error("what is no ID passes")
+	}
+}
+
+// numbers lists disc by disc "number title" of a folder without tags.
+func numbers(names ...string) [][]string {
+	var folder model.Folder
+	for _, name := range names {
+		folder.Tracks = append(folder.Tracks, track("prepare/Fog/"+name+".flac", 0))
+	}
+	var out [][]string
+	for _, disc := range fromFiles(folder).Discs {
+		var tracks []string
+		for _, t := range disc.Tracks {
+			tracks = append(tracks, t.Number+" "+t.Title)
+		}
+		out = append(out, tracks)
+	}
+	return out
+}
+
+// Numbers in names count as numbers, also with one missing or a disc in
+// front; where not every name has one, none does.
+func TestNumbersInNames(t *testing.T) {
+	for _, c := range []struct {
+		names []string
+		want  [][]string
+	}{
+		{[]string{"1 - One", "10 - Ten", "2 - Two"}, [][]string{{"1 One", "2 Two", "10 Ten"}}},
+		{[]string{"01 - One", "03 - Three"}, [][]string{{"1 One", "3 Three"}}},
+		{[]string{"1-01 One", "2-01 Two"}, [][]string{{"1 One"}, {"1 Two"}}},
+		{[]string{"01.01 - One", "01.02 - Two", "02.01 - Three"}, [][]string{{"1 One", "2 Two"}, {"1 Three"}}},
+		{[]string{"CD10/01 J", "CD2/01 B", "CD1/01 A"}, [][]string{{"1 A"}, {"1 B"}, {"1 J"}}},
+		{[]string{"99 Luftballons", "Kino"}, [][]string{{"1 99 Luftballons", "2 Kino"}}},
+		{[]string{"7 Days", "7 Seconds"}, [][]string{{"1 7 Days", "2 7 Seconds"}}},
+		{[]string{"1. 99 Luftballons"}, [][]string{{"1 99 Luftballons"}}},
+	} {
+		if got := numbers(c.names...); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q: %q, want %q", c.names, got, c.want)
+		}
+	}
+}
+
+// Several artists of a file all count; what is no date is none.
+func TestFromTagsSeveral(t *testing.T) {
+	got := fromFiles(model.Folder{Tracks: []model.Track{track("a/1.flac", 0, "ARTIST", "Ann", "ARTIST", "Bo", "ARTIST", "Cy", "DATE", "2026-13-45")}})
+	if got.Artist != "Ann, Bo & Cy" || got.Discs[0].Tracks[0].Artist != "Ann, Bo & Cy" || got.Date != "" {
+		t.Errorf("%+v", got)
+	}
+	for text, want := range map[string]string{"0000-00-00": "", "2026-02-30": "", "2026-12-00": "2026-12", "2026": "2026"} {
+		if got := date(text); got != want {
+			t.Errorf("date %q: %q, want %q", text, got, want)
+		}
+	}
+}
+
+// Saved again while MusicBrainz is asked, the draft is asked for as it is
+// now.
+func TestSaveWhileChecking(t *testing.T) {
+	w := newWorld(t)
+	if err := w.drafts.Set("Fog", draft(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	w.source.started, w.source.release = make(chan struct{}, 9), make(chan struct{})
+	for _, title := range []string{"First", "Second", "Third"} {
+		mine := draft()
+		mine.Title = title
+		if err := w.Save(fog, mine); err != nil {
+			t.Fatal(err)
+		}
+		if title == "First" {
+			<-w.source.started
+		}
+	}
+	close(w.source.release)
+	page := w.settled(t)
+	if want := []string{"Ann/First", "Ann/Third"}; !reflect.DeepEqual(w.source.asked, want) || page.Checked.IsZero() {
+		t.Errorf("asked %q, checked %v", w.source.asked, page.Checked)
+	}
+}
+
+// Another album in a folder of the same name does not get the old draft's
+// form until the owner says which counts.
+func TestStaleDraft(t *testing.T) {
+	w := newWorld(t)
+	if err := w.drafts.Set("Fog", draft(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if page := w.settled(t); page.Stale || !page.Ready {
+		t.Errorf("%+v", page)
+	}
+	if err := w.matches.Set(model.Found{Folder: fog, Files: 12, Bytes: 9}); err != nil {
+		t.Fatal(err)
+	}
+	if page := w.settled(t); !page.Stale || page.Ready {
+		t.Errorf("not stale: %+v", page)
+	}
+	if err := w.Keep(fog); err != nil {
+		t.Fatal(err)
+	}
+	if page := w.settled(t); page.Stale || !page.Ready {
+		t.Errorf("kept, still stale: %+v", page)
 	}
 }

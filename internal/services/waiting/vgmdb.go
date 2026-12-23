@@ -24,6 +24,8 @@ const (
 
 	// maxLists is how many languages of a page are kept.
 	maxLists = 10
+	// maxDiscs keeps a wrong page from making thousands.
+	maxDiscs = 200
 )
 
 // The rows of VGMdb's table.
@@ -55,7 +57,7 @@ var languages = map[string]string{"en": "English", "ja": "Japanese", "ja-Latn": 
 // AddVGMdb keeps what the bookmarklet read as sources of a draft, one for
 // each language.
 func (s *Service) AddVGMdb(folder, data string) error {
-	if _, err := s.known(folder); err != nil {
+	if _, _, err := s.known(folder); err != nil {
 		return err
 	}
 	sources, err := fromVGMdb(data)
@@ -157,7 +159,7 @@ func (p albumPage) facts() model.Draft {
 			count, _ = strconv.Atoi(found[1])
 			name = found[2]
 		}
-		for range count {
+		for range min(count, maxDiscs-len(d.Discs)) {
 			d.Discs = append(d.Discs, model.DraftDisc{Format: cmp.Or(vgmdbMedia[name], name)})
 		}
 	}

@@ -2,7 +2,8 @@
 // what is new (L-06, B-01 to B-05) and what the inbox found (W-03). It
 // changes no music, so it runs while the library is read-only too.
 //
-//	Run ── every hour ──► Pass: ask who is due ─► hand over what is new
+//	Run ── every hour ──► read the favourites
+//	 │                 └► Pass: ask who is due ─► hand over what is new
 //	 │                                             └► send what is untold
 //	 └─ AskSearch / AskReleases ─► queue ─► MusicBrainz
 package watch
@@ -111,6 +112,7 @@ type Service struct {
 	query  searchKey          // of the last search that was answered
 	found  []model.Artist     // its answer
 	liked  []model.Artist     // as last read
+	unread error              // why reading them failed last, or nil
 }
 
 // failure is why and when asking for an artist failed last.
@@ -144,8 +146,8 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	tick := time.NewTicker(beat)
 	defer tick.Stop()
+	s.readLikes(ctx)
 	for {
-		s.readLikes(ctx)
 		if err := s.Pass(ctx, time.Now()); err != nil && ctx.Err() == nil {
 			slog.Error("watch artists", "err", err)
 		}
@@ -153,6 +155,7 @@ func (s *Service) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
+			s.readLikes(ctx)
 		case <-s.wake:
 		}
 	}
@@ -169,11 +172,13 @@ func (s *Service) readLikes(ctx context.Context) {
 	}
 	if err != nil {
 		slog.Warn("read the favourites", "err", err)
-		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.liked = liked
+	s.unread = err
+	if err == nil {
+		s.liked = liked
+	}
 }
 
 // Pass asks for the releases of the artists that are due, has new ones
@@ -212,35 +217,53 @@ func (s *Service) Pass(ctx context.Context, now time.Time) error {
 	return errors.Join(s.fetchNew(now), s.tell(ctx, now))
 }
 
-// groups asks for the release groups of an artist, label or series. What is
-// not watched is an artist, whose page anyone may open.
-func (s *Service) groups(ctx context.Context, id string) ([]model.ReleaseGroup, error) {
+// target is what is known of an ID to ask for: of one not watched, what it
+// was when it last was, else an artist, whose page anyone may open. A label
+// not watched is asked for from today.
+func (s *Service) target(id string) (model.Watched, error) {
 	watched, err := s.store.All()
 	if err != nil {
-		return nil, err
+		return model.Watched{}, err
 	}
-	i := slices.IndexFunc(watched, func(w model.Watched) bool { return w.ID == id })
-	if i < 0 {
-		return s.source.Discography(ctx, id)
+	if i := slices.IndexFunc(watched, func(w model.Watched) bool { return w.ID == id }); i >= 0 {
+		return watched[i], nil
 	}
-	switch watched[i].Kind {
+	kept, err := s.store.Kept(id)
+	return model.Watched{ID: id, Kind: kept.Kind, Since: time.Now().Format(model.DateFormat)}, err
+}
+
+// groups asks for the release groups of an artist, label or series.
+func (s *Service) groups(ctx context.Context, of model.Watched) ([]model.ReleaseGroup, error) {
+	switch id := of.ID; of.Kind {
 	case model.WatchLabel:
-		return s.source.LabelReleases(ctx, id, watched[i].Since)
+		return s.source.LabelReleases(ctx, id, of.Since)
 	case model.WatchSeries:
 		return s.source.SeriesGroups(ctx, id)
 	}
-	return s.source.Discography(ctx, id)
+	return s.source.Discography(ctx, of.ID)
 }
 
 // releases asks for the release groups of an artist, label or series and
 // keeps them, or why that failed. Of a list cut short it keeps both.
 func (s *Service) releases(ctx context.Context, id string, now time.Time) error {
-	groups, err := s.groups(ctx, id)
+	of, err := s.target(id)
+	if err != nil {
+		return err
+	}
+	groups, err := s.groups(ctx, of)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if err == nil || errors.Is(err, musicbrainz.ErrCut) {
-		err = errors.Join(err, s.store.SetGroups(id, groups, now), s.learnName(ctx, id))
+		list := model.ListWhole
+		if err != nil {
+			list = model.ListCut
+		}
+		err = errors.Join(err, s.store.SetGroups(id, groups, list, now), s.learnName(ctx, id))
+		// The owner may have set an earlier day meanwhile.
+		if again, failed := s.target(id); failed == nil && of.Kind == model.WatchLabel && again.Since < of.Since {
+			return s.releases(ctx, id, now)
+		}
 	}
 
 	s.mu.Lock()
@@ -378,11 +401,11 @@ func (s *Service) Watch(kind model.WatchKind, artists []model.Artist) error {
 	for _, a := range artists {
 		name := a.Name
 		if name == "" || name == a.ID { // from a page that did not know it yet
-			learned, err := s.store.Name(a.ID)
+			kept, err := s.store.Kept(a.ID)
 			if err != nil {
 				return err
 			}
-			name = cmp.Or(learned, a.ID)
+			name = cmp.Or(kept.Name, a.ID)
 		}
 		if err := s.store.Add(model.Watched{ID: a.ID, Kind: kind, Name: name, Since: now.Format(model.DateFormat), Kinds: kinds, Added: now, Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
 			return err
