@@ -36,7 +36,7 @@
 {{if .Waiting}}<span class="pill" data-state="run">{{t $l "history.waiting"}}</span>
 {{else if eq .Action "undo"}}<form method="post" action="/verlauf/{{.ID}}/zuruecknehmen"><button class="btn btn-sm">{{t $l "history.undo"}}</button></form>
 {{else if eq .Action "retry"}}<form method="post" action="/verlauf/{{.ID}}/erneut"><button class="btn btn-sm">{{t $l "history.retry"}}</button></form>
-{{else if .Why}}<span class="sub">{{if .Other}}{{t $l (print "history.why." .Why) (str .Other)}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</span>{{end}}
+{{else if .Why}}<span class="sub">{{if .Other}}{{t $l (print "history.why." .Why) (str .Other)}}{{else if eq .Why "library"}}{{t $l "history.why.library" .Library}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</span>{{end}}
 {{end}}{{end}}
 
 {{/* check is a Kante checkbox: (name, value, on, text). */}}

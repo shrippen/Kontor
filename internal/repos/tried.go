@@ -27,13 +27,14 @@ import (
 
 // event is one change that touched an inbox folder.
 type event struct {
-	id     int64
-	kind   model.ChangeKind
-	state  model.ChangeState
-	undoes int64
-	undone model.ChangeKind // the kind of the change it takes back
-	in     bool             // it put a file into the folder
-	trash  bool             // it moved a file of the folder to the trash
+	id      int64
+	library string
+	kind    model.ChangeKind
+	state   model.ChangeState
+	undoes  int64
+	undone  model.ChangeKind // the kind of the change it takes back
+	in      bool             // it put a file into the folder
+	trash   bool             // it moved a file of the folder to the trash
 }
 
 // happened says whether the change did something that still holds or may:
@@ -124,7 +125,7 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.Query(`SELECT t.folder, c.id, c.kind, c.state, ifnull(c.undoes, 0), ifnull(u.kind, ''), max(t.came), max(t.trash)
+	rows, err := r.db.Query(`SELECT t.folder, c.id, c.library, c.kind, c.state, ifnull(c.undoes, 0), ifnull(u.kind, ''), max(t.came), max(t.trash)
 		FROM (
 			SELECT f.value AS folder, s.change_id AS id, 0 AS came, s.kind = ? AND s.to_root = ? AS trash
 			FROM json_each(?) f CROSS JOIN steps s
@@ -145,7 +146,7 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 	for rows.Next() {
 		var folder string
 		var e event
-		if err := rows.Scan(&folder, &e.id, &e.kind, &e.state, &e.undoes, &e.undone, &e.in, &e.trash); err != nil {
+		if err := rows.Scan(&folder, &e.id, &e.library, &e.kind, &e.state, &e.undoes, &e.undone, &e.in, &e.trash); err != nil {
 			return nil, err
 		}
 		out[folder] = append(out[folder], e)
@@ -153,9 +154,40 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 	return out, rows.Err()
 }
 
-// Planned returns the newest import of the owner from an inbox folder that
-// is only planned, or 0. What the automatic import left planned does not
-// count, nor does a preview from before the folder's files came or went.
+// InboxBusy returns a change of another library that is not over and touched
+// an inbox folder this one touches too, or 0. Those of the own library are
+// repaired before.
+func (r *Changes) InboxBusy(change model.Change) (id int64, state model.ChangeState, err error) {
+	var folders []string
+	for _, step := range change.Steps {
+		for _, place := range []model.Place{step.From, step.To} {
+			if place.Root == model.RootInbox && !slices.Contains(folders, path.Dir(place.Rel)) {
+				folders = append(folders, path.Dir(place.Rel))
+			}
+		}
+	}
+	if len(folders) == 0 {
+		return 0, "", nil
+	}
+
+	events, err := r.events(folders)
+	if err != nil {
+		return 0, "", err
+	}
+	for _, folder := range folders {
+		for _, e := range events[folder] {
+			if e.library != r.library && e.state.Open() {
+				return e.id, e.state, nil
+			}
+		}
+	}
+	return 0, "", nil
+}
+
+// Planned returns the newest import of the owner from an inbox folder into
+// this library that is only planned, or 0. What the automatic import left
+// planned does not count, nor does a preview from before the folder's files
+// came or went.
 func (r *Changes) Planned(folder string) (int64, error) {
 	events, err := r.events([]string{folder})
 	if err != nil {
@@ -170,47 +202,47 @@ func (r *Changes) Planned(folder string) (int64, error) {
 	}
 
 	var id int64
-	err = r.db.QueryRow(`SELECT c.id FROM changes c WHERE c.kind = ? AND c.state = ? AND c.origin = ? AND c.id > ?
+	err = r.db.QueryRow(`SELECT c.id FROM changes c WHERE c.library = ? AND c.kind = ? AND c.state = ? AND c.origin = ? AND c.id > ?
 		AND c.id IN (SELECT s.change_id FROM steps s WHERE s.from_root = ? AND s.from_rel > ? || '/' AND s.from_rel < ? || '0')
 		ORDER BY c.id DESC LIMIT 1`,
-		model.ChangeImport, model.StatePlanned, model.OriginOwner, last, model.RootInbox, folder, folder).Scan(&id)
+		r.library, model.ChangeImport, model.StatePlanned, model.OriginOwner, last, model.RootInbox, folder, folder).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}
 	return id, err
 }
 
-// Imported returns the library folders of the other imports that took a
-// file of this import from the inbox, still stand or may, and hold its
-// folder (Tried). One that began after this import was planned counts
-// always: a preview older than that must not bring the album in again.
-func (r *Changes) Imported(change model.Change) ([]string, error) {
+// Imported returns the other imports, into any library and without their
+// steps, that took a file of this import from the inbox, still stand or may,
+// and hold its folder (Tried). One that began after this import was planned
+// counts always: a preview older than that must not bring the album in again.
+func (r *Changes) Imported(change model.Change) ([]model.Change, error) {
 	holds, _, err := r.Tried(source(change))
 	if err != nil {
 		return nil, err
 	}
-	args := []any{change.ID, change.ID, holds, model.ChangeImport, model.StateApplied}
+	args := []any{model.RootInbox, change.ID, model.RootInbox, change.ID, change.ID, holds, model.ChangeImport, model.StateApplied}
 	for _, state := range model.OpenStates {
 		args = append(args, state)
 	}
-	args = append(args, model.RootInbox, change.ID, model.RootInbox)
-	rows, err := r.db.Query(`SELECT DISTINCT c.folder FROM changes c JOIN steps s ON s.change_id = c.id
-		WHERE c.id <> ? AND (c.id > ? OR c.id = ?) AND c.kind = ? AND c.state IN (?`+strings.Repeat(", ?", len(model.OpenStates))+`) AND s.from_root = ?
-		AND s.from_rel IN (SELECT from_rel FROM steps WHERE change_id = ? AND from_root = ?)
-		ORDER BY c.folder`,
+	rows, err := r.db.Query("SELECT "+changeCols+` FROM changes
+		WHERE id IN (SELECT change_id FROM steps WHERE from_root = ?
+			AND from_rel IN (SELECT from_rel FROM steps WHERE change_id = ? AND from_root = ?))
+		AND id <> ? AND (id > ? OR id = ?) AND kind = ? AND state IN (?`+strings.Repeat(", ?", len(model.OpenStates))+`)
+		ORDER BY folder`,
 		args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var out []string
+	var out []model.Change
 	for rows.Next() {
-		var folder string
-		if err := rows.Scan(&folder); err != nil {
+		other, err := scanChange(rows)
+		if err != nil {
 			return nil, err
 		}
-		out = append(out, folder)
+		out = append(out, other)
 	}
 	return out, rows.Err()
 }

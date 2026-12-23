@@ -423,6 +423,7 @@ history.why.failed: Failed, nothing changed.
 history.why.undo: An undo cannot be taken back.
 history.why.later: Take the later change %s back first.
 history.why.open: Change %s must come to an end first.
+history.why.library: "Its library “%s” is no longer in kontor.yaml."
 inbox.upload: Upload
 inbox.upload.hint: "Choose a folder, also one with CD folders in it, or single files. It shows in the inbox only once everything has come, and in the list after the waiting time (quiet_for). If it breaks off, nothing stays behind. Hidden files are left out; if there is music among them that Kontor would not find, the upload is refused. At most 50 GiB at once."
 inbox.upload.lane: Lane

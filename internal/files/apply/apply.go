@@ -85,6 +85,7 @@ type Writer struct {
 	folders files.Folders
 	mode    Mode
 	copy    func(from, to string) error // see UseCopy; nil without
+	lockDir string                      // see LockIn; "": the trash
 	// What a move does on disk; tests let it fail.
 	rename func(from, to string) error
 	remove func(path string) error
@@ -95,6 +96,11 @@ func New(folders files.Folders, mode Mode) *Writer {
 	return &Writer{folders: folders, mode: mode, rename: rename, remove: os.Remove}
 }
 
+// LockIn has the writer take its lock in another folder than its own trash,
+// that of a writer with the same inbox: only one of them writes at a time.
+// As there is one lock for all, no two can wait for each other.
+func (w *Writer) LockIn(dir string) { w.lockDir = dir }
+
 // Lock makes this the only writer, also against another Kontor process. It
 // waits for its turn, then makes sure the folders are fit to write in.
 func (w *Writer) Lock() (unlock func(), err error) {
@@ -103,10 +109,22 @@ func (w *Writer) Lock() (unlock func(), err error) {
 	}
 
 	trash := w.folders[model.RootTrash]
-	if err := os.Mkdir(trash, dirMode); err != nil && !errors.Is(err, fs.ErrExist) {
+	if err := makeDir(trash); err != nil {
 		return nil, err
 	}
-	file, err := os.OpenFile(filepath.Join(trash, lockName), os.O_CREATE|os.O_RDWR, fileMode)
+	dir := trash
+	if w.lockDir != "" {
+		// Before the lock: folders that do not answer must not hold up the
+		// other writers.
+		if err := w.there(); err != nil {
+			return nil, err
+		}
+		dir = w.lockDir
+		if err := makeDir(dir); err != nil {
+			return nil, fmt.Errorf("lock: %w", err)
+		}
+	}
+	file, err := os.OpenFile(filepath.Join(dir, lockName), os.O_CREATE|os.O_RDWR, fileMode)
 	if err != nil {
 		return nil, err
 	}
@@ -120,6 +138,14 @@ func (w *Writer) Lock() (unlock func(), err error) {
 	}
 	// Closing the file gives the lock back.
 	return func() { file.Close() }, nil
+}
+
+// makeDir makes a trash that is not there yet.
+func makeDir(dir string) error {
+	if err := os.Mkdir(dir, dirMode); err != nil && !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	return nil
 }
 
 // wait takes the lock on file, and says once when another run holds it:
@@ -136,14 +162,21 @@ func wait(file *os.File) error {
 // probe checks that all folders are there and that a file can go from the
 // library to the trash, which undo relies on.
 func (w *Writer) probe() error {
+	if err := w.there(); err != nil {
+		return err
+	}
+	return w.Trashable(model.RootLibrary)
+}
+
+// there checks that all folders are there.
+func (w *Writer) there() error {
 	for root, dir := range w.folders {
 		info, err := os.Stat(dir)
 		if err != nil || !info.IsDir() {
 			return fmt.Errorf("%w: %s (%s)", ErrFolder, dir, root)
 		}
 	}
-
-	return w.Trashable(model.RootLibrary)
+	return nil
 }
 
 // Trashable checks that a file can go from root to the trash: by renaming,

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"kontor/internal/db"
+	"kontor/internal/model"
 	"kontor/internal/web"
 )
 
@@ -48,6 +49,7 @@ func (a *app) serve(ctx context.Context) error {
 	if err := a.changes.Repair(); err != nil {
 		slog.Error("repair unfinished changes", "err", err)
 	}
+	a.repairOthers()
 
 	defer a.tellNavidrome(ctx)()
 	defer a.getAlbums(ctx)()
@@ -73,6 +75,22 @@ func (a *app) serve(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(context.Background(), stopTimeout)
 	defer cancel()
 	return server.Shutdown(ctx)
+}
+
+// repairOthers starts repairing the libraries besides the music, each beside
+// the server: a folder that does not answer must not hold up the rest. Until
+// it is done, an unfinished change holds its inbox folder.
+func (a *app) repairOthers() {
+	for name, service := range a.libraries {
+		if name == model.MusicLibrary {
+			continue
+		}
+		go func() {
+			if err := service.Repair(); err != nil {
+				slog.Error("repair unfinished changes", "library", name, "err", err)
+			}
+		}()
+	}
 }
 
 // healthy asks the running server for its sign of life (Docker).

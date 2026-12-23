@@ -65,6 +65,8 @@ type Settings struct {
 	// Trash must be outside of the library; on another file system it needs
 	// rsync.
 	Trash string `yaml:"trash"`
+	// Libraries are those besides the music (G-01).
+	Libraries []Library `yaml:"libraries"`
 	// ReadOnly keeps every music file as it is. On until switched off.
 	ReadOnly bool   `yaml:"read_only"`
 	Listen   string `yaml:"listen"`
@@ -120,6 +122,20 @@ type Settings struct {
 	Paths      Paths         `yaml:"paths"`
 	Tags       Tags          `yaml:"tags"`
 }
+
+// Library is one more library beside the music. It shares the inbox and has a
+// trash of its own.
+type Library struct {
+	// Name stays with every change of the library in kontor.db: under
+	// another name it is another library.
+	Name    string `yaml:"name"`
+	Kind    string `yaml:"kind"`
+	Library string `yaml:"library"`
+	Trash   string `yaml:"trash"`
+}
+
+// kindAudiobook is the only kind of library besides the music so far.
+const kindAudiobook = "audiobook"
 
 // Paths are the rules for folder and file names (package paths).
 type Paths struct {
@@ -224,10 +240,16 @@ func Load(configDir string) (Settings, error) {
 
 // Folders returns the three music folders.
 func (s Settings) Folders() map[model.Root]string {
+	return s.FoldersOf(Library{Library: s.Library, Trash: s.Trash})
+}
+
+// FoldersOf returns the folders of one more library; the inbox is that of
+// the music.
+func (s Settings) FoldersOf(library Library) map[model.Root]string {
 	return map[model.Root]string{
 		model.RootInbox:   filepath.Clean(s.Inbox),
-		model.RootLibrary: filepath.Clean(s.Library),
-		model.RootTrash:   filepath.Clean(s.Trash),
+		model.RootLibrary: filepath.Clean(library.Library),
+		model.RootTrash:   filepath.Clean(library.Trash),
 	}
 }
 
@@ -261,7 +283,37 @@ func (s Settings) check() error {
 	if s.AnswersFor < 0 || s.MissesFor < 0 {
 		return fmt.Errorf("answers_for, misses_for: not below 0, got %v and %v", s.AnswersFor, s.MissesFor)
 	}
-	return checkFolders(s.Folders())
+	return s.checkLibraries()
+}
+
+// checkLibraries takes libraries told apart by name, all of whose folders lie
+// beside each other. Each has a trash of its own: two could put files of the
+// same name into a shared one.
+func (s Settings) checkLibraries() error {
+	folders := map[string]string{}
+	for root, path := range s.Folders() {
+		folders[string(root)] = path
+	}
+
+	names := map[string]bool{}
+	for _, library := range s.Libraries {
+		if strings.TrimSpace(library.Name) == "" {
+			return errors.New("libraries: each needs a name")
+		}
+		if names[library.Name] {
+			return fmt.Errorf("libraries: two are named %q", library.Name)
+		}
+		names[library.Name] = true
+		if library.Kind != kindAudiobook {
+			return fmt.Errorf("libraries: %s: kind: %s, got %q", library.Name, kindAudiobook, library.Kind)
+		}
+		for root, path := range s.FoldersOf(library) {
+			if root != model.RootInbox {
+				folders[fmt.Sprintf("libraries: %s: %s", library.Name, root)] = path
+			}
+		}
+	}
+	return checkFolders(folders)
 }
 
 // checkAgain takes the waits between the searches of prepare.
@@ -279,10 +331,10 @@ func checkAgain(waits []time.Duration) error {
 
 // checkFolders refuses folders that lie in one another, as a trash inside
 // the library would be scanned as music.
-func checkFolders(folders map[model.Root]string) error {
-	for root, path := range folders {
+func checkFolders(folders map[string]string) error {
+	for name, path := range folders {
 		if !filepath.IsAbs(path) {
-			return fmt.Errorf("%s: need an absolute path, got %q", root, path)
+			return fmt.Errorf("%s: need an absolute path, got %q", name, path)
 		}
 	}
 	for a, outer := range folders {

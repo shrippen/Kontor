@@ -2,6 +2,8 @@ package change
 
 import (
 	"crypto/rand"
+	"errors"
+	"fmt"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
@@ -36,6 +38,19 @@ func (s *Service) identify() error {
 		return ErrNewLibrary
 	}
 	return s.mark("")
+}
+
+// named says which library an error of identify is about, unless it is the
+// music.
+func (s *Service) named(err error) error {
+	name := s.changes.Library()
+	switch {
+	case name == model.MusicLibrary:
+		return err
+	case errors.Is(err, ErrNewLibrary):
+		return fmt.Errorf("library %q: %w, here with its name: kontor adopt %q", name, err, name)
+	}
+	return fmt.Errorf("library %q: %w", name, err)
 }
 
 // Adopt makes the folder that is there now the known library: the first

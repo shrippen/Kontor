@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -82,8 +83,10 @@ const usage = `usage:
   kontor undo <change>               take an applied change back
   kontor retry <change>              go on taking back a stuck change
   kontor changes                     list the latest changes
-  kontor adopt                       this is the library: once for an empty one,
-                                     or if its file .kontor-library is gone
+  kontor adopt [library]             this is the library: once for an empty one,
+                                     or if its file .kontor-library is gone;
+                                     one of "libraries" in kontor.yaml by its
+                                     name, without a name the music
   kontor scan                        read what is new in the library
   kontor beets <library.db>          take over what only beets knows, and
                                      list where it differs from the files
@@ -94,6 +97,9 @@ var errUsage = errors.New(usage)
 
 // app is everything wired together.
 type app struct {
+	// libraries has the services of all libraries; changes is that of the music.
+	libraries change.Libraries
+
 	set     settings.Settings
 	db      *sql.DB
 	backups string
@@ -143,6 +149,7 @@ func open() (*app, error) {
 	if refresh != nil {
 		changes.OnApplied(refresh.Changed)
 	}
+	libraries := newLibraries(d, set, mode, changes)
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
 	var words inbox.Lyrics
 	if set.Lyrics {
@@ -166,13 +173,15 @@ func open() (*app, error) {
 	lib.UseConfig(dir)
 	lib.UseChanges(changes, queue)
 	return &app{
+		libraries: libraries,
+
 		set:     set,
 		db:      d,
 		backups: filepath.Join(dir, backupDir),
 		changes: changes,
 		inbox:   in,
 		library: lib,
-		history: history.New(changes, log, queue),
+		history: history.New(libraries, log, queue),
 		fetch:   supply,
 		queue:   queue,
 		artists: artists,
@@ -181,6 +190,20 @@ func open() (*app, error) {
 		refresh: refresh,
 		source:  mb,
 	}, nil
+}
+
+// newLibraries wires a service for each library besides the music; all lock in
+// the trash of the music, as they share its inbox. It touches no folder: one
+// that is not there fails only what is asked of it.
+func newLibraries(d *sql.DB, set settings.Settings, mode apply.Mode, music *change.Service) change.Libraries {
+	out := change.Libraries{model.MusicLibrary: music}
+	for _, library := range set.Libraries {
+		folders := files.Folders(set.FoldersOf(library))
+		writer := newWriter(folders, mode)
+		writer.LockIn(set.Folders()[model.RootTrash])
+		out[library.Name] = change.New(repos.NewChanges(d).Of(library.Name), repos.NewMark(d).Of(library.Name), writer, folders)
+	}
+	return out
 }
 
 // newWriter wires what writes in the music folders; without rsync it refuses
@@ -338,6 +361,8 @@ func (a *app) do(ctx context.Context, out io.Writer, command string, args []stri
 			return a.search(ctx, out, args[0])
 		case "beets":
 			return a.beets(out, args[0])
+		case "adopt":
+			return a.adopt(args[0])
 		}
 		return a.onChange(out, command, args[0])
 	}
@@ -355,7 +380,7 @@ func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
 	case "changes":
 		return a.list(out)
 	case "adopt":
-		return a.changes.Adopt()
+		return a.adopt(model.MusicLibrary)
 	case "password":
 		return a.password(out)
 	case "scan":
@@ -366,6 +391,15 @@ func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
 	return errUsage
 }
 
+// adopt makes the folder of a library the one Kontor knows.
+func (a *app) adopt(name string) error {
+	service := a.libraries[name]
+	if service == nil {
+		return fmt.Errorf("%s names no library %q", settings.FileName, name)
+	}
+	return service.Adopt()
+}
+
 // onChange handles the commands that name a change by its number.
 func (a *app) onChange(out io.Writer, command, number string) error {
 	id, err := strconv.ParseInt(number, 10, 64)
@@ -373,28 +407,37 @@ func (a *app) onChange(out io.Writer, command, number string) error {
 		return errUsage
 	}
 
-	switch command {
-	case "show":
-		found, err := a.changes.Get(id)
-		if err != nil {
-			return err
-		}
+	if !slices.Contains([]string{"show", "apply", "retry", "undo"}, command) {
+		return errUsage
+	}
+	found, err := a.changes.Get(id)
+	if err != nil {
+		return err
+	}
+	if command == "show" {
 		printChange(out, found)
 		return nil
+	}
+
+	service, err := a.libraries.Of(found)
+	if err != nil {
+		return err
+	}
+	switch command {
 	case "apply":
-		if err := a.changes.Apply(id); err != nil {
+		if err := service.Apply(id); err != nil {
 			return err
 		}
 		fmt.Fprintf(out, "change %d applied\n", id)
 		return nil
 	case "retry":
-		if err := a.changes.Retry(id); err != nil {
+		if err := service.Retry(id); err != nil {
 			return err
 		}
 		fmt.Fprintf(out, "change %d taken back\n", id)
 		return nil
 	case "undo":
-		reverse, err := a.changes.Undo(id)
+		reverse, err := service.Undo(id)
 		if err != nil {
 			return err
 		}
@@ -487,13 +530,20 @@ func (a *app) list(out io.Writer) error {
 		return err
 	}
 	for _, c := range changes {
-		fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s\n", c.ID, c.Created.Format("2006-01-02 15:04"), c.Kind, c.State, c.Title)
+		fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s", c.ID, c.Created.Format("2006-01-02 15:04"), c.Kind, c.State, c.Title)
+		if c.Library != model.MusicLibrary {
+			fmt.Fprintf(out, "\tlibrary %s", c.Library)
+		}
+		fmt.Fprintln(out)
 	}
 	return nil
 }
 
 func printChange(out io.Writer, c model.Change) {
 	fmt.Fprintf(out, "change %d: %s %q, %s\n", c.ID, c.Kind, c.Title, c.State)
+	if c.Library != model.MusicLibrary {
+		fmt.Fprintf(out, "  library %s\n", c.Library)
+	}
 	if c.Note != "" {
 		fmt.Fprintf(out, "  %s\n", c.Note)
 	}

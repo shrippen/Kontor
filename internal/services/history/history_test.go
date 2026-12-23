@@ -50,7 +50,7 @@ func newWorld(t *testing.T) world {
 	if err := w.changes.Adopt(); err != nil {
 		t.Fatal(err)
 	}
-	w.history = history.New(w.changes, w.log, w.queue)
+	w.history = history.New(change.Libraries{model.MusicLibrary: w.changes}, w.log, w.queue)
 	return w
 }
 
