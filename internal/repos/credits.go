@@ -1,19 +1,17 @@
 package repos
 
 import (
+	"cmp"
+	"database/sql"
+	"slices"
+
 	"kontor/internal/model"
 )
 
 // Credits returns for every album the artist and release group its first
-// track names, in one query. json_extract of a one-value list is its value.
+// track names, in one query.
 func (r *Albums) Credits() ([]model.Credit, error) {
-	artist, group := "$."+model.TagAlbumArtistID, "$."+model.TagReleaseGroupID
-	rows, err := r.db.Query(`SELECT a.folder, a.artist,
-		CASE WHEN json_array_length(g.tags, ?1) = 1 THEN json_extract(g.tags, ?1 || '[0]') ELSE '' END,
-		IFNULL(json_extract(g.tags, ?2 || '[0]'), '')
-		FROM albums a
-		JOIN track_tags g ON g.track_id = (SELECT id FROM tracks WHERE folder = a.folder ORDER BY disc, track LIMIT 1)
-		ORDER BY a.folder`, artist, group)
+	rows, err := r.db.Query("SELECT folder, artist, artist_id, group_id FROM albums ORDER BY folder")
 	if err != nil {
 		return nil, err
 	}
@@ -28,4 +26,25 @@ func (r *Albums) Credits() ([]model.Credit, error) {
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+// putCredit stores beside an album what Credits lists. Several artists count
+// as none: no single page fits them.
+func putCredit(tx *sql.Tx, folder string, tracks []model.TrackRow) error {
+	if len(tracks) == 0 {
+		return nil
+	}
+	first := slices.MinFunc(tracks, func(a, b model.TrackRow) int {
+		return cmp.Or(cmp.Compare(a.Disc, b.Disc), cmp.Compare(a.Number, b.Number))
+	})
+
+	var artist, group string
+	if ids := first.Tags[model.TagAlbumArtistID]; len(ids) == 1 {
+		artist = ids[0]
+	}
+	if ids := first.Tags[model.TagReleaseGroupID]; len(ids) > 0 {
+		group = ids[0]
+	}
+	_, err := tx.Exec("UPDATE albums SET artist_id = ?, group_id = ? WHERE folder = ?", artist, group, folder)
+	return err
 }
