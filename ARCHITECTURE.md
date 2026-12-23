@@ -92,7 +92,8 @@ edit, cover, lyrics, moving folders, undo):
   network.
 - A topic says what it wants as a "state wanted"; only `plan` turns that into steps.
 - An edit that `files/apply` would refuse because of its format or an M4A tag is refused at the preview
-  (`Fits`); what that cannot foresee is refused while writing, and the files stay as they were.
+  (`Fits`, which lets TagLib try on a copy without sound in the temporary folder of the system). What
+  that does not look for is refused while writing, and the files stay as they were.
 - Undo is a change like any other: the reverse steps, checked against the files as
   they are now. If a file is no longer exactly what the change wrote, it is refused.
 - Unfinished changes are repaired before anything else may write; one that cannot be repaired

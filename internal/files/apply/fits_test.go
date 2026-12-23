@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"kontor/internal/files"
@@ -84,6 +85,35 @@ func TestOddTagsM4A(t *testing.T) {
 	}
 }
 
+// The preview refuses exactly what the writing refuses, for every kind of
+// name and type of value, whatever is asked: a wrong no would lock an album.
+func TestFitsAsDo(t *testing.T) {
+	const binary, text, jpeg, number = 0, 1, 13, 21
+	for _, name := range []string{
+		"TEXT0", "Mood2", "asin", "iTunSMPB", "Encoding Params", "MOO 2", "MOOD:2", "mood:2", "WORK", "Work", "TITLE",
+		"GR\u00d6E", "gr\u00f6e", "Gr\xf6\xdfe", "MUSICBRAINZ_ALBUMID", "MusicBrainz Album Id", "Musicbrainz Album Id",
+	} {
+		asks := map[string]model.Tags{
+			"another": {"GENRE": {"Folk"}},
+			"changed": {strings.ToUpper(name): {"1"}},
+			"removed": {strings.ToUpper(name): {}},
+			"album":   {"MUSICBRAINZ_ALBUMID": {"new"}},
+		}
+		for _, kind := range []byte{binary, text, jpeg, number} {
+			for ask, tags := range asks {
+				folders := testkit.Folders(t)
+				oddM4A(t, folders, ".m4a", strings.Repeat("X", len(name)), name, kind)
+				step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x.m4a"), To: place(model.RootLibrary, "x.m4a"), After: tags}
+				writer := apply.New(folders, apply.Writable)
+				fits, done := writer.Fits(step.From, tags), writer.Do(step)
+				if (fits == nil) != (done == nil) {
+					t.Errorf("%q, type %d, %s: fits: %v, done: %v", name, kind, ask, fits, done)
+				}
+			}
+		}
+	}
+}
+
 // A format whose sound cannot be checked is told before the writing; those
 // there is a sample of can be written.
 func TestFitsFormats(t *testing.T) {
@@ -100,5 +130,33 @@ func TestFitsFormats(t *testing.T) {
 		if err := writer.Fits(place(model.RootLibrary, "x"+ext), model.Tags{"GENRE": {"Folk"}}); err != nil {
 			t.Errorf("%s: %v", ext, err)
 		}
+	}
+}
+
+// An item that is there twice becomes one: told before, too. Nothing stays
+// among the temporary files, and the file is not touched.
+func TestFitsTwice(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	folders := testkit.Folders(t)
+	path := filepath.Join(folders[model.RootLibrary], "x.m4b")
+	testkit.Audio(t, path, model.Tags{"MOODA": {"a"}, "MOODB": {"b"}})
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = bytes.Replace(data, []byte("MOODB"), []byte("MOODA"), 1)
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var unfit *apply.UnfitError
+	if err := apply.New(folders, apply.Writable).Fits(place(model.RootLibrary, "x.m4b"), model.Tags{"GENRE": {"Folk"}}); !errors.As(err, &unfit) || unfit.Tag != "MOODA" {
+		t.Errorf("%v", err)
+	}
+	if left, err := os.ReadDir(os.TempDir()); err != nil || len(left) != 0 {
+		t.Errorf("left behind: %v %v", left, err)
+	}
+	if now, err := os.ReadFile(path); err != nil || !bytes.Equal(now, data) {
+		t.Errorf("the file changed: %v", err)
 	}
 }

@@ -1,7 +1,9 @@
 package apply
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"kontor/internal/files/audio"
@@ -12,32 +14,46 @@ import (
 type UnfitError struct {
 	File string
 	Tag  string // the tag that would be damaged; "" when it is the format
+	why  error
 }
 
 func (e *UnfitError) Error() string {
-	if e.Tag == "" {
-		return fmt.Sprintf("%s: %v", e.File, audio.ErrFormat)
-	}
-	return fmt.Sprintf("%s: %v: %q", e.File, ErrOdd, e.Tag)
+	return fmt.Sprintf("%s: %v", e.File, e.why)
 }
 
-// Fits tells without writing whether a file can get these tags, or returns
-// an UnfitError. It does not foresee everything: Do checks what it wrote.
+// Fits tells without touching a file whether it can get these tags, or
+// returns an UnfitError. Of an MP4 file it lets TagLib try on two copies
+// without sound, among the temporary files of the system. For other formats
+// it knows only whether Do can write them at all.
 func (w *Writer) Fits(place model.Place, tags model.Tags) error {
 	path, err := w.folders.Abs(place)
 	if err != nil {
 		return err
 	}
 	if !audio.Known(path) {
-		return &UnfitError{File: filepath.Base(path)}
+		return &UnfitError{File: filepath.Base(path), why: audio.ErrFormat}
 	}
 
-	odd, err := audio.WillOdd(path, tags)
+	if !audio.HasItems(path) {
+		return nil
+	}
+
+	dir, err := os.MkdirTemp("", "kontor-fits-")
 	if err != nil {
 		return err
 	}
-	if odd != "" {
-		return &UnfitError{File: filepath.Base(path), Tag: odd}
+	defer os.RemoveAll(dir)
+	before, after := filepath.Join(dir, "before"+filepath.Ext(path)), filepath.Join(dir, "after"+filepath.Ext(path))
+	for _, copied := range []string{before, after} {
+		if err := audio.Hollow(path, copied); err != nil {
+			return err
+		}
 	}
-	return nil
+
+	err = retag(before, after, tags)
+	var bad *tagError
+	if errors.As(err, &bad) {
+		return &UnfitError{File: filepath.Base(path), Tag: bad.tag, why: bad}
+	}
+	return err
 }

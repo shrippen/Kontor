@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode"
 
 	"kontor/internal/model"
 )
@@ -35,8 +34,6 @@ const (
 	dataHead = 8
 	// pairBytes hold a number and a total; what follows is empty.
 	pairBytes = 6
-	// textType starts the value of an own item that is text, see itemValue.
-	textType = "1 "
 )
 
 // itemNames are the items TagLib keeps a tag in, where that is not an own
@@ -113,39 +110,6 @@ func OddItem(from, to string, tags model.Tags) (string, error) {
 	return "", nil
 }
 
-// WillOdd tells before the writing what OddItem finds after it, as far as
-// the names and types of the tags show it.
-func WillOdd(path string, tags model.Tags) (string, error) {
-	now, err := items(path)
-	if err != nil {
-		return "", err
-	}
-	if len(now[genreCode]) > 0 && len(now[genreItem]) > 0 {
-		return model.TagGenre, nil
-	}
-
-	asked := map[string]bool{}
-	for tag := range tags {
-		asked[itemOf(tag)] = true
-	}
-	for _, name := range slices.Sorted(maps.Keys(now)) {
-		words, own := strings.CutPrefix(name, ownPrefix)
-		if own && !asked[name] && !stays(name, words, now[name]) {
-			return itemTitle(name, now), nil
-		}
-	}
-	return "", nil
-}
-
-// stays says whether TagLib writes an own item back as it is: under a name
-// it knows or keeps, and only text.
-func stays(name, words string, values []string) bool {
-	known := slices.Contains(slices.Collect(maps.Values(itemNames)), name)
-	kept := itemOf(words) == name && !strings.ContainsFunc(words, func(r rune) bool { return r > unicode.MaxASCII || r == ':' })
-	isText := func(value string) bool { return strings.HasPrefix(value, textType) }
-	return (known || kept) && !slices.ContainsFunc(values, func(value string) bool { return !isText(value) })
-}
-
 // itemOf is the item TagLib keeps a tag in.
 func itemOf(tag string) string {
 	tag = strings.ToUpper(tag)
@@ -182,10 +146,15 @@ func itemTitle(name string, before map[string][]string) string {
 // mp4Formats are the extensions of MP4 files, which Hash reads as such.
 var mp4Formats = []string{".m4a", ".m4b", ".alac"}
 
+// HasItems says whether the tags of a file are items, by its extension.
+func HasItems(path string) bool {
+	return slices.Contains(mp4Formats, strings.ToLower(filepath.Ext(path)))
+}
+
 // items returns the values of each tag of an MP4 file by the name of its
 // item; other formats have none.
 func items(path string) (map[string][]string, error) {
-	if !slices.Contains(mp4Formats, strings.ToLower(filepath.Ext(path))) {
+	if !HasItems(path) {
 		return nil, nil
 	}
 	file, err := os.Open(path)
