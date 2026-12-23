@@ -2,6 +2,7 @@ package repos
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"kontor/internal/db"
@@ -65,5 +66,39 @@ func TestMarkOfLibrary(t *testing.T) {
 	}
 	if got, err := NewMark(d).Of("").Get(); err != nil || got != "a" {
 		t.Errorf("the library without a name knows %q %v", got, err)
+	}
+}
+
+// A mark belongs to one library: stored for another, the first loses it.
+func TestMarkMoves(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	music, books, novels := NewMark(d), NewMark(d).Of("books"), NewMark(d).Of("novels")
+	for mark, library := range map[string]*Mark{"m": music, "b": books} {
+		if err := library.Set(mark); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := novels.Holders("b"); err != nil || !slices.Equal(got, []string{"books"}) {
+		t.Errorf("holders of b: %v %v", got, err)
+	}
+	if got, err := novels.Holders("m"); err != nil || !slices.Equal(got, []string{""}) {
+		t.Errorf("holders of m: %v %v", got, err)
+	}
+	if got, err := books.Holders("b"); err != nil || len(got) != 0 {
+		t.Errorf("other holders of b: %v %v", got, err)
+	}
+
+	if err := novels.Set("b"); err != nil {
+		t.Fatal(err)
+	}
+	for want, library := range map[string]*Mark{"m": music, "": books, "b": novels} {
+		if got, err := library.Get(); err != nil || got != want {
+			t.Errorf("%s: %q %v, want %q", library.name, got, err, want)
+		}
 	}
 }

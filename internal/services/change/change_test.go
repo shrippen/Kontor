@@ -36,7 +36,7 @@ func newWorld(t *testing.T) world {
 	t.Helper()
 	d := testkit.Database(t)
 	w := world{folders: testkit.Folders(t), db: d, imports: new(time.Duration)}
-	if err := w.good().Adopt(); err != nil {
+	if err := w.adopt(); err != nil {
 		t.Fatal(err)
 	}
 	return w
@@ -45,6 +45,9 @@ func newWorld(t *testing.T) world {
 func (w world) service(writer change.Writer) *change.Service {
 	return change.New(repos.NewChanges(w.db).Of(w.of), repos.NewMark(w.db).Of(w.of), writer, w.folders)
 }
+
+// adopt makes the folder the known library.
+func (w world) adopt() error { return change.Libraries{w.of: w.good()}.Adopt(w.of) }
 
 func (w world) good() *change.Service { return w.service(apply.New(w.folders, apply.Writable)) }
 
@@ -656,7 +659,7 @@ func TestFirstLibrary(t *testing.T) {
 	if _, err := w.good().Undo(planned.ID); !errors.Is(err, change.ErrLibrary) {
 		t.Errorf("no mark: %v", err)
 	}
-	if err := w.good().Adopt(); err != nil {
+	if err := w.adopt(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.good().Undo(planned.ID); err != nil {
@@ -703,7 +706,7 @@ func TestAdoptRefusesEmptyMount(t *testing.T) {
 	if err := os.Remove(filepath.Join(w.folders[model.RootLibrary], scan.MarkName)); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.good().Adopt(); !errors.Is(err, change.ErrLibrary) {
+	if err := w.adopt(); !errors.Is(err, change.ErrLibrary) {
 		t.Errorf("got %v", err)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
 
@@ -217,7 +218,7 @@ func TestFingerprintKept(t *testing.T) {
 // refused. A file added there is unheard: the hit goes.
 func TestFingerprintMoved(t *testing.T) {
 	w, e := newEars(t)
-	if err := w.changes.Adopt(); err != nil {
+	if err := (change.Libraries{model.MusicLibrary: w.changes}).Adopt(model.MusicLibrary); err != nil {
 		t.Fatal(err)
 	}
 	w.files(t, "prepare/Bare", 1, nil)
@@ -252,7 +253,7 @@ func TestFingerprintMoved(t *testing.T) {
 func heardSure(t *testing.T) (*waitWorld, time.Time) {
 	t.Helper()
 	w, _ := newEars(t)
-	if err := w.changes.Adopt(); err != nil {
+	if err := (change.Libraries{model.MusicLibrary: w.changes}).Adopt(model.MusicLibrary); err != nil {
 		t.Fatal(err)
 	}
 	w.files(t, "prepare/Fer", 2, ferryTags("Night Ferry", "Test Duo"))
@@ -448,7 +449,7 @@ func TestFingerprintPrepare(t *testing.T) {
 // nor with an album name alone, which scores 100 (E-05).
 func TestFingerprintAuto(t *testing.T) {
 	w, _ := newEars(t)
-	if err := w.changes.Adopt(); err != nil {
+	if err := (change.Libraries{model.MusicLibrary: w.changes}).Adopt(model.MusicLibrary); err != nil {
 		t.Fatal(err)
 	}
 	w.files(t, "auto/Bare", 2, nil)

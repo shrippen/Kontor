@@ -179,7 +179,7 @@ func newCross(t *testing.T, on disks) crossWorld {
 	t.Helper()
 	w := crossWorld{t: t, disks: on, folders: testkit.Folders(t), db: testkit.Database(t)}
 	on.trash(t, w.folders)
-	w.must(w.service().Adopt())
+	w.must((change.Libraries{model.MusicLibrary: w.service()}).Adopt(model.MusicLibrary))
 	return w
 }
 

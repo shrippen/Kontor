@@ -103,7 +103,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 		t.Fatal(err)
 	}
 	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, apply.Writable), folders)
-	if err := changes.Adopt(); err != nil {
+	if err := (change.Libraries{model.MusicLibrary: changes}).Adopt(model.MusicLibrary); err != nil {
 		t.Fatal(err)
 	}
 	queue := jobs.New()

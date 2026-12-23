@@ -27,7 +27,8 @@ import (
 // Source and target are never both there under their own names, so a file
 // found beside the target is another one, and stays. One case is left: a
 // program writes into the source after the copy has landed. Then the copy is
-// taken back; if the program dies before that, both stay for the owner.
+// taken back; if Kontor dies before that, or the disk fails meanwhile, both
+// stay for the owner.
 
 // asidePrefix starts the name of a source set aside; the rest is a hash of
 // both ends of the step, so no other step takes the file for its own.
