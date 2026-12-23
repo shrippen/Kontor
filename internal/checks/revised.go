@@ -26,10 +26,13 @@ const (
 type spot struct{ disc, number int }
 
 // Revised lists what a release says otherwise than the files of its album,
-// the same change of several tracks once. A tag the files lack is no difference. Tracks are compared by their ID on
-// the release, else by disc and number; one the release has no more is
-// named, one the files lack is not: other checks tell.
+// the same change of several tracks once. A tag the files lack is no
+// difference. Tracks are compared by their ID on the release, else by disc
+// and number; one the release has no more is named, one the files lack is
+// not: other checks tell. A file that cannot be read says nothing, nor does
+// one without a number whose ID is not found.
 func Revised(tracks []model.TrackRow, release model.Release) []model.Revision {
+	tracks = slices.DeleteFunc(slices.Clone(tracks), func(t model.TrackRow) bool { return t.Problem != "" })
 	if len(tracks) == 0 || len(release.Tracks) == 0 {
 		return nil
 	}
@@ -67,6 +70,9 @@ func Revised(tracks []model.TrackRow, release model.Release) []model.Revision {
 		want := byID[id]
 		if id == "" || want == nil {
 			want = bySpot[at]
+		}
+		if want == nil && at.number == 0 {
+			continue
 		}
 		if want == nil {
 			note(where, model.TagTitle, t.Title, "")

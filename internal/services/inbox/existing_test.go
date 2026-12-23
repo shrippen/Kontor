@@ -85,3 +85,28 @@ func TestThereReplacePlan(t *testing.T) {
 		t.Errorf("there %+v %v, want B/Two for rel-2", got, err)
 	}
 }
+
+// A release the owner named, which the search did not find, is compared by
+// the names its preview writes.
+func TestThereNamedPlan(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	albums := repos.NewAlbums(d)
+	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "B/Two", Artist: "Bo", Title: "Two"}}}); err != nil {
+		t.Fatal(err)
+	}
+	s := New(nil, nil, nil, nil, nil, albums, Rules{}, jobs.New())
+
+	planned := model.Change{ID: 1, Folder: "A/New", Steps: []model.Step{
+		{Kind: model.StepCopy, After: model.Tags{model.TagReleaseID: {"own"}, model.TagAlbumArtist: {"Bo"}, model.TagAlbum: {"Two"}}},
+	}}
+	r := Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{{ReleaseID: "rel-1", Artist: "Cy", Title: "Three"}}}}
+	cat, err := s.read([]asked{{r, planned}})
+	got := thereIn(r, planned, cat)
+	if err != nil || got == nil || got.Folder != "B/Two" || got.Release != "own" {
+		t.Errorf("there %+v %v, want B/Two for own", got, err)
+	}
+}

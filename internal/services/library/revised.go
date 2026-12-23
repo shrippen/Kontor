@@ -32,7 +32,7 @@ type Releases interface {
 // CheckRevised asks for the releases of some albums and keeps what differs
 // from their files (Z-03). It changes no file.
 func (s *Service) CheckRevised(ctx context.Context, from Releases, now time.Time) error {
-	due, err := s.albums.DueRevised(now.Add(-revisedFor), revisedAtOnce)
+	due, err := s.albums.DueRevised(now, revisedAtOnce)
 	if err != nil {
 		return err
 	}
@@ -46,8 +46,14 @@ func (s *Service) CheckRevised(ctx context.Context, from Releases, now time.Time
 			inRow = 0
 			continue
 		}
+		if errors.Is(err, musicbrainz.ErrID) { // nobody was asked, and asking again will not help
+			if err := s.albums.DelayRevised(folder, now.Add(revisedFor)); err != nil {
+				return err
+			}
+			continue
+		}
 		slog.Warn("compare an album with MusicBrainz", "folder", folder, "err", err)
-		if err := s.albums.DelayRevised(folder, now.Add(revisedRetry-revisedFor)); err != nil {
+		if err := s.albums.DelayRevised(folder, now.Add(revisedRetry)); err != nil {
 			return err
 		}
 		if inRow++; inRow == revisedGiveUp {
@@ -60,7 +66,7 @@ func (s *Service) CheckRevised(ctx context.Context, from Releases, now time.Time
 func (s *Service) revise(ctx context.Context, from Releases, folder, id string, now time.Time) error {
 	release, err := from.Release(ctx, id)
 	if errors.Is(err, musicbrainz.ErrNotFound) {
-		return s.albums.SetRevised(folder, []model.Revision{{Tag: model.TagReleaseID, Is: id}}, now)
+		return s.albums.SetRevised(folder, id, []model.Revision{{Tag: model.TagReleaseID, Is: id}}, now, now.Add(revisedFor))
 	}
 	if err != nil {
 		return err
@@ -69,7 +75,7 @@ func (s *Service) revise(ctx context.Context, from Releases, folder, id string, 
 	if err != nil {
 		return err
 	}
-	return s.albums.SetRevised(folder, checks.Revised(entry.Tracks, release), now)
+	return s.albums.SetRevised(folder, id, checks.Revised(entry.Tracks, release), now, now.Add(revisedFor))
 }
 
 // Revised lists the albums MusicBrainz differs from.

@@ -73,11 +73,10 @@ func TestOdd(t *testing.T) {
 	}
 }
 
-// What the scan did not read is never called empty: a hidden folder, a copy
-// that broke off.
-func TestTreeUnread(t *testing.T) {
-	w := newWorld(t)
-	for _, name := range []string{"Old/.alt/01.flac", "Tmp/.kontor-1.flac", "Ann/Fog/.x/a"} {
+// touch writes small files into the library, with their folders.
+func (w world) touch(t *testing.T, names ...string) {
+	t.Helper()
+	for _, name := range names {
 		if err := os.MkdirAll(filepath.Dir(w.path(name)), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -85,14 +84,27 @@ func TestTreeUnread(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// What the scan did not read is never called empty: a hidden folder, a copy
+// that broke off.
+func TestTreeUnread(t *testing.T) {
+	w := newWorld(t)
+	w.touch(t, "Old/.alt/01.flac", "Tmp/.kontor-1.flac", "Two/.kontor-2.flac", "Two/CD1/a", "Mix/.kontor-4.flac", "Mix/cover.jpg", "Ann/Fog/.x/a")
+	if err := os.Remove(w.path("Two/CD1/a")); err != nil { // CD1 is empty
+		t.Fatal(err)
+	}
 	w.audio(t, "Ann/Fog/01.flac", model.Tags{"ALBUM": {"Fog"}})
 	w.scan(t, library.Result{Albums: 1, Read: 1})
 
-	if _, empty, err := w.library.Odd(); err != nil || len(empty) != 0 {
+	if rest, err := w.albums.Leftovers(); err != nil || len(rest) != 0 {
+		t.Errorf("proposed for the trash: %v, %v", rest, err)
+	}
+	if _, empty, err := w.library.Odd(); err != nil || !slices.Equal(empty, []string{"Two/CD1"}) {
 		t.Errorf("empty %q, %v", empty, err)
 	}
 	tree, err := w.library.Tree("")
-	if err != nil || len(tree.Branches) != 3 {
+	if err != nil || len(tree.Branches) != 5 {
 		t.Fatalf("%+v, %v", tree, err)
 	}
 	for _, b := range tree.Branches {
@@ -100,7 +112,7 @@ func TestTreeUnread(t *testing.T) {
 			t.Errorf("%+v", b)
 		}
 	}
-	for _, folder := range []string{"Old", "Tmp", "Ann/Fog"} {
+	for _, folder := range []string{"Old", "Tmp", "Two", "Mix", "Ann/Fog"} {
 		if tree, err := w.library.Tree(folder); err != nil || !tree.Unread {
 			t.Errorf("%s: %+v, %v", folder, tree, err)
 		}
