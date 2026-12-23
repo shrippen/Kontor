@@ -43,8 +43,9 @@ func TestChangesUnreadable(t *testing.T) {
 	}
 	root := t.TempDir()
 	shut, open := filepath.Join(root, "a"), filepath.Join(root, "b")
-	for _, dir := range []string{shut, open} {
-		if err := os.Mkdir(dir, 0o755); err != nil {
+	deep := filepath.Join(shut, "Fog", "CD1")
+	for _, dir := range []string{deep, open} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -60,6 +61,29 @@ func TestChangesUnreadable(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect(t, changes, "a file beside it")
+
+	// Opened, it is watched too, with what lies below.
+	settle(changes)
+	if err := os.Chmod(shut, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, changes, "the folder opened")
+	settle(changes)
+	select {
+	case <-changes:
+		t.Error("to watch it is a change itself")
+	case <-time.After(200 * time.Millisecond):
+	}
+	if err := os.WriteFile(filepath.Join(deep, "1.mp3"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, changes, "a file in the folder opened")
+}
+
+// settle waits until the signals of what was done have come.
+func settle(changes <-chan struct{}) {
+	time.Sleep(200 * time.Millisecond)
+	drain(changes)
 }
 
 func expect(t *testing.T, changes <-chan struct{}, what string) {

@@ -16,7 +16,7 @@
   <form method="post" action="/eingang/hoerbuch/abbrechen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-outline btn-sm">{{t $l "arrival.stop"}}</button></form>
 </section>
 <script src="/static/kontor.js" defer></script>
-{{else if .Steps}}<section><h2 class="h-label">{{t $l "inbox.preview"}}</h2>
+{{else if and .Steps (not .Problem)}}<section><h2 class="h-label">{{t $l "inbox.preview"}}</h2>
   <div class="stack reasons">{{template "steps" (list $l .Steps)}}
   <p class="sub">{{t $l "inbox.originals" (num $l .Originals)}}</p>
   {{if .Writes}}<form class="btn-row" method="post" action="/eingang/hoerbuch/einlagern"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="change" value="{{.Change.ID}}"><button class="btn btn-accent">{{t $l "inbox.store"}}</button></form>{{end}}</div></section>{{end}}

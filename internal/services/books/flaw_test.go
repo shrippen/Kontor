@@ -241,3 +241,80 @@ func TestOddNames(t *testing.T) {
 		}
 	}
 }
+
+// While the reason stays the same the files are kept up to date, and nothing
+// is written while they are.
+func TestPassFlawFiles(t *testing.T) {
+	w := newIntake(t)
+	w.fog(t)
+	w.pass(t)
+	w.planned(t, fogFolder, fogBook)
+	if err := os.Symlink("nowhere", w.path(fogFolder+"/link")); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t)
+	if err := os.RemoveAll(w.path(fogFolder + "/CD1")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, w.path(fogFolder+"/CD1"), "a file in its place")
+	testkit.Audio(t, w.path(fogFolder+"/CD3/7.mp3"), nil)
+	write(t, w.path(fogFolder+"/.rest/x"), "x")
+	w.pass(t)
+
+	found := w.arrival(t, fogFolder)
+	var files []string
+	for _, file := range found.Files {
+		files = append(files, file.Name)
+	}
+	if want := []string{"CD2/1.mp3", "CD3/7.mp3", "CD1", "cover.jpg"}; !slices.Equal(files, want) || found.Audio != 2 || !slices.Equal(found.Hidden, []string{".rest/x"}) {
+		t.Errorf("files %q, %d of them audio, hidden %q", files, found.Audio, found.Hidden)
+	}
+	if found.Problem != model.BookUnread || found.Plan != 0 || found.Draft == nil {
+		t.Errorf("problem %q, plan %d, draft %v", found.Problem, found.Plan, found.Draft)
+	}
+
+	if _, err := w.db.Exec("CREATE TRIGGER still BEFORE UPDATE ON waiting_books BEGIN SELECT raise(ABORT, 'written again'); END"); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t)
+}
+
+// The library has another name now: a preview for the old one is of no use.
+func TestPassFlawOtherLibrary(t *testing.T) {
+	w := newIntake(t)
+	w.fog(t)
+	w.pass(t)
+	w.planned(t, fogFolder, fogBook)
+	if _, err := w.db.Exec("UPDATE waiting_books SET library = 'before'"); err != nil {
+		t.Fatal(err)
+	}
+	link := w.path(fogFolder + "/link")
+	if err := os.Symlink("nowhere", link); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t)
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t)
+	if found := w.arrival(t, fogFolder); found.Change != nil || found.Plan != 0 || found.Problem != "" || found.Draft == nil {
+		t.Errorf("plan %d, problem %q, draft %v", found.Plan, found.Problem, found.Draft)
+	}
+}
+
+// The folder of a library is a link to nothing, as when a disk is not mounted:
+// it is told, and its books stay on the list.
+func TestPassDanglingLibrary(t *testing.T) {
+	w := newIntake(t)
+	sea := "auto/AudioDrama/Sea"
+	testkit.Audio(t, w.path(sea+"/1.mp3"), nil)
+	w.fog(t)
+	w.pass(t)
+	top := w.path("auto/AudioDrama")
+	if err := errors.Join(os.RemoveAll(top), os.Symlink("nowhere", top)); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t)
+	w.flawed(t, "auto/AudioDrama", model.BookUnread)
+	w.arrival(t, sea)
+}
