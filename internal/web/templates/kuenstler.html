@@ -57,7 +57,7 @@
     <td data-label="{{t $l "watch.type"}}">{{kindName $l .Group.Type}}{{range .Group.Secondary}} · {{kindName $l .}}{{end}}</td>
     <td data-label="{{t $l "watch.date"}}">{{.Group.FirstDate}}</td>
     <td data-label="{{t $l "inbox.action"}}"><form method="post" action="/kuenstler/ausblenden"><input type="hidden" name="id" value="{{.Group.ID}}"><button class="btn btn-outline btn-sm">{{t $l "watch.hide"}}</button></form>
-      {{if .Fetched}}<a class="pill" data-state="run" href="/nachschub">{{t $l "watch.fetched"}}</a>{{else if $can}}<form method="post" action="/kuenstler/{{.By.ID}}/holen"><input type="hidden" name="werk" value="{{.Group.ID}}"><input type="hidden" name="liste" value="1"><button class="btn btn-outline btn-sm">{{t $l "watch.fetch"}}</button></form>{{end}}</td>
+      {{if eq .Got "failed"}}<a class="pill" data-state="failed" href="/nachschub">{{t $l "watch.got.failed"}}</a>{{end}}{{if and .Got (ne .Got "failed")}}<a class="pill" data-state="run" href="/nachschub">{{t $l "watch.fetched"}}</a>{{else if $can}}<form method="post" action="/kuenstler/{{.By.ID}}/holen"><input type="hidden" name="werk" value="{{.Group.ID}}"><input type="hidden" name="liste" value="1"><button class="btn btn-outline btn-sm">{{t $l "watch.fetch"}}</button></form>{{end}}</td>
   </tr>{{end}}</tbody>
 </table></div>{{if .More}}<p class="sub">{{t $l "watch.more" (num $l .More)}}</p>{{end}}{{end}}{{end}}
 

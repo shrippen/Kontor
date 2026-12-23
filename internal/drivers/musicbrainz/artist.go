@@ -63,6 +63,24 @@ func artists(data []byte) ([]model.Artist, error) {
 	return out, nil
 }
 
+// Name returns the name of an artist.
+func (c *Client) Name(ctx context.Context, artistID string) (string, error) {
+	if !idFormat.MatchString(artistID) {
+		return "", fmt.Errorf("%w: %q", ErrID, artistID)
+	}
+	data, err := c.get(ctx, c.base+"/artist/"+artistID+"?fmt=json")
+	if err != nil {
+		return "", fmt.Errorf("artist %s: %w", artistID, err)
+	}
+	var answer struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(data, &answer); err != nil {
+		return "", fmt.Errorf("read artist %s: %w", artistID, err)
+	}
+	return answer.Name, nil
+}
+
 // Discography lists all release groups of an artist, page by page. Of more
 // than maxPages the first come with ErrCut.
 func (c *Client) Discography(ctx context.Context, artistID string) ([]model.ReleaseGroup, error) {
