@@ -192,6 +192,9 @@ func (s *Service) Hand(id int64) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.settled {
+		return ErrNotNow
+	}
 	moved, err := s.downloads.Move(id, model.DownloadRunning, model.DownloadHeld)
 	if err != nil || !moved {
 		return errors.Join(err, ErrNotNow)
@@ -235,8 +238,8 @@ func handable(note model.DownloadNote) bool {
 }
 
 // settle looks at what ran when Kontor was stopped. A download whose folder
-// is in the inbox is done. Else files that were kept are held for the owner:
-// a new try would remove them.
+// is in the inbox is done. Files that failed the check stay held while the
+// run goes on. Others that were kept were on their way: the owner decides.
 func (s *Service) settle() error {
 	all, err := s.downloads.All()
 	if err != nil {
@@ -246,11 +249,14 @@ func (s *Service) settle() error {
 		if d.State != model.DownloadRunning {
 			continue
 		}
+		if err := s.staging.Mend(d.ID); err != nil {
+			return err
+		}
 		kept, err := scan.Exists(s.staged, stagedPlace(s.staging.Name(d.ID)))
 		if err != nil {
 			return err
 		}
-		if d.Folder == "" && !kept {
+		if d.Folder == "" && (!kept || blames(d.Note, d.Note.Held)) {
 			continue
 		}
 		there := !kept // the files leave staging only after they arrived
