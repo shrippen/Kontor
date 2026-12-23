@@ -123,39 +123,32 @@ func inOrder(folder model.Folder) []placed {
 	return out
 }
 
-// readNumbers takes the numbers from the names of a folder's files, if more
-// than half have one and none comes twice: "99 Luftballons" beside "Kino" is
-// a title. A file without one comes last. A disc counts only if each of these
-// names has one: "03-99 Luftballons" beside "02-Two" is a third track.
-func readNumbers(tracks []placed) {
-	form := discLeading
-	for _, t := range tracks {
-		if leading.MatchString(t.name) && !discLeading.MatchString(t.name) {
-			form = leading
-		}
-	}
+// at is the disc and number a file name begins with.
+type at struct{ disc, number int }
 
-	type at struct{ disc, number int }
-	places, last := map[int]at{}, at{}
-	seen := map[at]bool{}
-	for i, t := range tracks {
-		m := form.FindStringSubmatch(t.name)
-		if m == nil || len(m[0]) == len(t.name) {
-			continue
-		}
-		var place at
-		place.disc, _ = strconv.Atoi(m[1]) // "" is 0
-		place.number, _ = strconv.Atoi(m[2])
-		if seen[place] {
-			return
-		}
-		seen[place], places[i] = true, place
-		last = at{max(last.disc, place.disc), max(last.number, place.number)}
+// readNumbers takes the numbers from the names of a folder's files. A disc
+// counts first only if each name with a number has one: "03-99 Luftballons"
+// beside "02-Two" is a third track. If that gives a number twice, the names
+// with a disc count alone: "99 Luftballons" beside "1-01 A" and "2-01 B".
+func readNumbers(tracks []placed) {
+	alone := slices.ContainsFunc(tracks, func(t placed) bool { return leading.MatchString(t.name) && !discLeading.MatchString(t.name) })
+	form := leading
+	places := map[int]at{}
+	if alone {
+		places = numbered(tracks, form)
 	}
-	if len(places)*2 <= len(tracks) {
+	if len(places) == 0 {
+		form = discLeading
+		places = numbered(tracks, form)
+	}
+	if len(places) == 0 {
 		return
 	}
 
+	var last at
+	for _, place := range places {
+		last = at{max(last.disc, place.disc), max(last.number, place.number)}
+	}
 	for i := range tracks {
 		t := &tracks[i]
 		place, ok := places[i]
@@ -167,6 +160,30 @@ func readNumbers(tracks []placed) {
 		}
 		t.nameDisc, t.number = place.disc, cmp.Or(t.number, place.number)
 	}
+}
+
+// numbered finds the numbers of the names, if more than half have one and
+// none comes twice: "99 Luftballons" beside "Kino" is a title. A file
+// without one is left out.
+func numbered(tracks []placed, form *regexp.Regexp) map[int]at {
+	places, seen := map[int]at{}, map[at]bool{}
+	for i, t := range tracks {
+		m := form.FindStringSubmatch(t.name)
+		if m == nil || len(m[0]) == len(t.name) {
+			continue
+		}
+		var place at
+		place.disc, _ = strconv.Atoi(m[1]) // "" is 0
+		place.number, _ = strconv.Atoi(m[2])
+		if seen[place] {
+			return nil
+		}
+		seen[place], places[i] = true, place
+	}
+	if len(places)*2 <= len(tracks) {
+		return nil
+	}
+	return places
 }
 
 // digitRun is a number within a name.
@@ -194,7 +211,14 @@ func albumArtist(tracks []placed) string {
 	return ""
 }
 
-func joined(names []string) string {
+// joined writes names as one: "Ann, Bo & Cy".
+func joined(values []string) string {
+	var names []string
+	for _, value := range values {
+		if name := strings.TrimSpace(value); name != "" {
+			names = append(names, name)
+		}
+	}
 	if len(names) < 2 {
 		return strings.Join(names, "")
 	}
