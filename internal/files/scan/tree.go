@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -51,13 +52,14 @@ func Level(folders files.Folders, place model.Place) (dirs []string, list []mode
 }
 
 // Tree names every file below a folder as Names does. hidden are those in
-// hidden folders. With an error, which names what cannot be read or moved, both
-// are not complete.
+// hidden folders. err names the first that cannot be read or moved; both lists
+// have the rest.
 func Tree(ctx context.Context, folders files.Folders, place model.Place) (list []model.File, hidden []string, err error) {
 	dir, err := folders.Abs(place)
 	if err != nil {
 		return nil, nil, err
 	}
+	var first error
 	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
 		rel, _ := filepath.Rel(dir, abs) // abs is below dir
 		rel = filepath.ToSlash(rel)
@@ -65,23 +67,26 @@ func Tree(ctx context.Context, folders files.Folders, place model.Place) (list [
 		case ctx.Err() != nil:
 			return ctx.Err()
 		case err != nil:
-			return plain(rel, err)
+			first = cmp.Or(first, plain(rel, err))
+			return nil
 		case entry.IsDir(), isTemp(entry):
 			return nil
 		case !entry.Type().IsRegular():
-			return plain(rel, errOdd)
+			first = cmp.Or(first, plain(rel, errOdd))
+			return nil
 		case strings.HasPrefix(rel, ".") && path.Dir(rel) != ".", strings.Contains(path.Dir(rel), "/."):
 			hidden = append(hidden, rel)
 			return nil
 		}
 		file, err := describe(rel, entry)
 		if err != nil {
-			return plain(rel, err)
+			first = cmp.Or(first, plain(rel, err))
+			return nil
 		}
 		list = append(list, file)
 		return nil
 	})
-	return list, hidden, err
+	return list, hidden, cmp.Or(err, first)
 }
 
 // plain says what is wrong with a file by its name in the folder, not by the

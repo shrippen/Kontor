@@ -96,7 +96,9 @@ func TestPassOddFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		w.pass(t)
-		w.flawed(t, folder, model.BookUnread)
+		if found := w.flawed(t, folder, model.BookUnread); found.Audio != 1 {
+			t.Errorf("%s: %d audio files named", name, found.Audio)
+		}
 		if err := os.Remove(odd); err != nil {
 			t.Fatal(err)
 		}
