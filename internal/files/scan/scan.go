@@ -27,7 +27,7 @@ const TempPrefix = ".kontor-"
 
 var audioExts = map[string]bool{
 	".aac": true, ".aif": true, ".aiff": true, ".alac": true, ".ape": true, ".flac": true,
-	".m4a": true, ".mp3": true, ".mpc": true, ".ogg": true, ".opus": true, ".wav": true,
+	".m4a": true, ".m4b": true, ".mp3": true, ".mpc": true, ".ogg": true, ".opus": true, ".wav": true,
 	".wma": true, ".wv": true,
 }
 
