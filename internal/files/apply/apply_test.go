@@ -146,6 +146,50 @@ func TestWrongTagsNeverLand(t *testing.T) {
 	}
 }
 
+// The chapters of an audiobook are the same after tags of any size.
+func TestChaptersStay(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Audio(t, filepath.Join(folders[model.RootInbox], "x.m4b"), model.Tags{"TITLE": {"old"}})
+	to := filepath.Join(folders[model.RootLibrary], "x.m4b")
+	step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x.m4b"), To: place(model.RootLibrary, "x.m4b"),
+		After: model.Tags{"TITLE": {"Book"}, "DESCRIPTION": {strings.Repeat("la ", 50_000)}}}
+	if err := apply.New(folders, apply.Writable).Do(step); err != nil {
+		t.Fatal(err)
+	}
+
+	before := chapters(t, filepath.Join(folders[model.RootInbox], "x.m4b"))
+	if after := chapters(t, to); after != before || !strings.Contains(before, "Zwei Ü") {
+		t.Errorf("%q\n%q", before, after)
+	}
+}
+
+// chapters returns the two lists of chapters in an MP4: the box "chpl", and
+// the titles the track of text points to.
+func chapters(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const lengths, offsets = 4, 8 // of the size before a name, of the name and the count behind it
+	at := bytes.Index(data, []byte("chpl"))
+	if at < lengths {
+		t.Fatal("no list of chapters")
+	}
+	out := string(data[at : at+int(binary.BigEndian.Uint32(data[at-lengths:]))-lengths])
+
+	last := bytes.LastIndex(data, []byte("stco")) // the text is the last track
+	if last < 0 {
+		t.Fatal("no track")
+	}
+	table := data[last+len("stco")+offsets:]
+	for i := range binary.BigEndian.Uint32(data[last+offsets:]) {
+		text := data[binary.BigEndian.Uint32(table[4*i:]):]
+		out += "|" + string(text[2:2+binary.BigEndian.Uint16(text)])
+	}
+	return out
+}
+
 const limitEnv = "KONTOR_TEST_LIMIT"
 
 // The disk fills up while TagLib makes room for the tags. It does not say

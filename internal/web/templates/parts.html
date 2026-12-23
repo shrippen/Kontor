@@ -1,4 +1,5 @@
-{{define "navlinks"}}<a href="/"{{if eq .Page "regal"}} aria-current="page"{{end}}>{{t .Lang "nav.shelf"}}</a><a href="/bibliothek"{{if eq .Page "bibliothek" "tags"}} aria-current="page"{{end}}>{{t .Lang "nav.library"}}</a><a href="/eingang"{{if eq .Page "eingang"}} aria-current="page"{{end}}>{{t .Lang "nav.inbox"}}</a><a href="/wartung"{{if eq .Page "wartung"}} aria-current="page"{{end}}>{{t .Lang "nav.upkeep"}}</a><a href="/verlauf"{{if eq .Page "verlauf" "aenderung"}} aria-current="page"{{end}}>{{t .Lang "nav.history"}}</a>{{end}}
+{{define "navmain"}}<a href="/"{{if eq .Page "regal"}} aria-current="page"{{end}}>{{t .Lang "nav.shelf"}}</a><a href="/bibliothek"{{if eq .Page "bibliothek" "tags"}} aria-current="page"{{end}}>{{t .Lang "nav.library"}}</a><a href="/eingang"{{if eq .Page "eingang" "eintragen"}} aria-current="page"{{end}}>{{t .Lang "nav.inbox"}}</a><a href="/nachschub"{{if eq .Page "nachschub"}} aria-current="page"{{end}}>{{t .Lang "fetch.title"}}</a>{{end}}
+{{define "navmore"}}<a href="/kuenstler"{{if eq .Page "kuenstler" "diskografie"}} aria-current="page"{{end}}>{{t .Lang "nav.artists"}}</a><a href="/wartung"{{if eq .Page "wartung"}} aria-current="page"{{end}}>{{t .Lang "nav.upkeep"}}</a><a href="/verlauf"{{if eq .Page "verlauf" "aenderung"}} aria-current="page"{{end}}>{{t .Lang "nav.history"}}</a>{{end}}
 
 {{define "art"}}<span class="cover-art"{{if .Color}} style="--c:{{css .Color}}"{{end}}>{{if .Color}}<img src="{{coverURL .Folder}}" alt="" loading="lazy" decoding="async">{{end}}</span>{{end}}
 
@@ -37,3 +38,6 @@
 {{else if eq .Action "retry"}}<form method="post" action="/verlauf/{{.ID}}/erneut"><button class="btn btn-sm">{{t $l "history.retry"}}</button></form>
 {{else if .Why}}<span class="sub">{{if .Other}}{{t $l (print "history.why." .Why) (str .Other)}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</span>{{end}}
 {{end}}{{end}}
+
+{{/* check is a Kante checkbox: (name, value, on, text). */}}
+{{define "check"}}<label class="check"><input type="checkbox" name="{{index . 0}}" value="{{index . 1}}"{{if index . 2}} checked{{end}}><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span>{{index . 3}}</label>{{end}}

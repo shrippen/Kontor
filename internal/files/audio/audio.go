@@ -44,7 +44,7 @@ func Sum(path string) (string, error) {
 		err = src.flac(out)
 	case ".mp3", ".aac":
 		err = src.mpeg(out)
-	case ".m4a", ".alac":
+	case ".m4a", ".m4b", ".alac":
 		err = src.mp4(out)
 	case ".ogg", ".opus":
 		err = src.ogg(out)

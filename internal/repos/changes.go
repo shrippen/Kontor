@@ -38,8 +38,9 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 			return err
 		}
 
+		run := newBatch(tx)
 		for seq, step := range change.Steps {
-			if err := addStep(tx, id, seq, step); err != nil {
+			if err := addStep(run, id, seq, step); err != nil {
 				return err
 			}
 		}
@@ -57,7 +58,7 @@ func joinsText(joins []string) (string, error) {
 	return string(text), err
 }
 
-func addStep(tx *sql.Tx, id int64, seq int, step model.Step) error {
+func addStep(tx execer, id int64, seq int, step model.Step) error {
 	before, err := json.Marshal(step.Before)
 	if err != nil {
 		return err
@@ -235,7 +236,7 @@ func (r *Changes) MarkDone(id int64, seq int, sum string) error {
 // transaction. Without an entry the folder is gone. A change that replaces
 // another folder than the one it writes (change.Replaces) also takes
 // replaced, the entry of that folder now, in the same way.
-func (r *Changes) Finish(change model.Change, entry, replaced *model.Entry) error {
+func (r *Changes) Finish(change model.Change, entry, replaced *model.Entry, now time.Time) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		if err := end(tx, change); err != nil {
 			return err
@@ -243,11 +244,30 @@ func (r *Changes) Finish(change model.Change, entry, replaced *model.Entry) erro
 		if err := keep(tx, change.Folder, entry); err != nil {
 			return err
 		}
+		if err := came(tx, change, now); err != nil {
+			return err
+		}
 		if change.Replaces == "" || change.Replaces == change.Folder {
 			return nil
 		}
 		return keep(tx, change.Replaces, replaced)
 	})
+}
+
+// came notes when the album of an import came in: now, or what is known of
+// the one it replaces. That one's note stays, so undo finds it as it was. An
+// album that only gets lacking tracks keeps its day.
+func came(tx *sql.Tx, change model.Change, now time.Time) error {
+	if change.Kind != model.ChangeImport || len(change.Joins) > 0 || change.Replaces == change.Folder {
+		return nil
+	}
+	if change.Replaces != "" {
+		_, err := tx.Exec(`INSERT OR REPLACE INTO album_notes (folder, added, source)
+			SELECT ?, added, source FROM album_notes WHERE folder = ?`, change.Folder, change.Replaces)
+		return err
+	}
+	_, err := tx.Exec("INSERT OR REPLACE INTO album_notes (folder, added, source) VALUES (?, ?, '')", change.Folder, now.Unix())
+	return err
 }
 
 // keep puts the entry of a folder into the catalogue, or drops the folder

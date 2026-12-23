@@ -1,6 +1,8 @@
 nav.label: Main navigation
+nav.more: More
 nav.shelf: Shelf
 nav.library: Library
+nav.artists: Artists
 shelf.sum: "%s albums, %s tracks, by decade."
 shelf.label: Albums by decade
 shelf.tint: Colour by
@@ -40,6 +42,22 @@ wall.incomplete: incomplete
 wall.pages: Pages
 wall.back: Back
 wall.more: Next
+stats.title: Statistics
+stats.albums: Albums
+stats.tracks: Tracks
+stats.length: Total length
+stats.formats: Albums by format
+stats.format: Format
+stats.decades: Albums by decade
+stats.genres: Most frequent genres
+stats.genre: Genre
+stats.growth: Added per month (albums)
+stats.unknown: unknown
+stats.tip: "%s albums (%s %%)"
+stats.month: "%s albums"
+stats.undated: "Without a date added: %s albums"
+stats.nogenre: No album names a genre.
+stats.empty: No albums yet.
 sort.added: Newly added
 sort.year: Year
 sort.artist: Artist
@@ -54,6 +72,7 @@ col.tag: Tag
 col.value: Value
 album.tracks: "%s tracks"
 album.broken: unreadable
+album.better: Look for a better copy
 album.nolyrics: This track has no lyrics.
 album.tagsof: "Tags of %s"
 tab.titel: Tracks
@@ -63,6 +82,72 @@ tab.dateien: Files
 lyrics.1: Text
 lyrics.2: Synced
 lyrics.3: Instrumental
+watch.waiting: "Kontor is working on it."
+watch.reload: "Reload the page"
+watch.title: Artists
+watch.sum: "Watched: %s"
+watch.what: Look for
+watch.what.artist: Artist
+watch.what.label: Label
+watch.what.series: Series
+watch.releases: Releases
+watch.from: "Releases since %s"
+watch.new: New
+watch.nonew: Nothing new.
+watch.announced: Announced
+watch.watched: Watched
+watch.nobody: "Nobody is watched yet: search below or pick from the suggestions."
+watch.discography: Discography
+watch.since: Tell from
+watch.mode: "New releases"
+watch.mode.tell: "tell me, I decide"
+watch.mode.fetch: "fetch at once"
+watch.mode.hint: "“Fetch at once” fetches all that came out since this day and the library lacks, through the plugins under “Downloads”. While the day is not known, it waits."
+watch.want: "Quality to fetch"
+watch.fetch: "Fetch"
+watch.fetched: "in the downloads"
+watch.got.failed: "Fetching failed"
+watch.save: Save profile
+watch.ask: Ask now
+watch.stop: Stop watching
+watch.failed: Failed
+watch.search: "Search for an artist, label or series"
+watch.find: Search
+watch.nothing: MusicBrainz finds nothing of this name.
+watch.comment: Note
+watch.country: Country
+watch.start: Watch
+watch.suggestions: Suggestions
+watch.suggested: "Favourites in Navidrome and album artists with at least 3 albums: %s"
+watch.suggested.albums: "Album artists with at least 3 albums: %s"
+watch.unread: "The favourites in Navidrome could not be read: %s"
+watch.liked: Favourite
+watch.albums: "Albums: %s"
+watch.picked: Watch the chosen
+watch.type: Type
+watch.date: Date
+watch.hide: Hide
+watch.more: "More: %s"
+watch.asked: "asked %s"
+watch.load: Load discography
+watch.have: "%s of %s in the library"
+watch.noreleases: MusicBrainz knows no release here.
+watch.library: Library
+watch.here: there
+watch.lacks: lacking
+watch.kind.none: No type
+watch.kind.Album: Album
+watch.kind.EP: EP
+watch.kind.Single: Single
+watch.kind.Live: Live
+watch.kind.Compilation: Compilation
+watch.kind.Soundtrack: Soundtrack
+watch.kind.Remix: Remix
+watch.notify.news: New releases
+watch.notify.release: "%s – %s (%s, %s)"
+watch.notify.hits: Found in the inbox
+watch.notify.hit: "Found %s – %s (%s)"
+watch.notify.more: "and %d more"
 signin.title: Sign in
 signin.password: Password
 signin.go: Sign in
@@ -196,13 +281,78 @@ hint.folder: Folder does not fit the rules
 hint.folder.text: "The path rules want another folder. Proposal: move it, with a preview."
 hint.rule: Special rule not followed
 hint.rule.text: "The album lies where the general rule puts it, but a special rule wants another folder, such as under Soundtracks. Proposal: move them together if the special rule holds; else change the rule."
+revised.title: Changed entries
+revised.sub: "Kontor asks MusicBrainz for each album of the library, at most every 30 days per album, and compares. This page only shows, it changes nothing."
+revised.asked: "%s of %s albums with an entry compared"
+revised.count: "Albums where MusicBrainz says otherwise than your files: %s"
+revised.none: No difference found so far.
+revised.what: What
+revised.is: In the files
+revised.now: At MusicBrainz
+revised.gone: no longer there
+revised.tracks: "Tracks:"
+revised.hide: Hide until something changes again
+revised.tag.ALBUM: Album
+revised.tag.ALBUMARTIST: Album artist
+revised.tag.DATE: Date
+revised.tag.RELEASECOUNTRY: Country
+revised.tag.LABEL: Label
+revised.tag.CATALOGNUMBER: Catalogue number
+revised.tag.BARCODE: Barcode
+revised.tag.MUSICBRAINZ_ALBUMID: Entry
+revised.tag.TITLE: Title
+revised.tag.ARTIST: Artist
+keys.album: "next, previous album"
+keys.choose: "choose a release"
+keys.preview: "preview"
+keys.pick: "select"
+folders.title: Folders of the library
+folders.sub: "As the last scan found them. This only shows, nothing is changed. Hidden folders (starting with a dot) are left out."
+folders.tree: Folder tree
+folders.foreign: Foreign files
+folders.foreign.hint: "Neither music Kontor can read nor a picture, lyrics, a note or a log. Music in other formats (such as DSF) is listed too."
+folders.all: All
+folders.empty: Empty folders
+folders.isempty: empty
+folders.isempty.long: This folder is empty.
+folders.unread: hidden content
+folders.unread.long: A hidden folder or an unfinished copy lies here. Kontor has not read it.
+folders.isforeign: foreign
+folders.none: Nothing found.
+folders.top: Library
+folders.folder: Folder
+folders.file: File
+folders.size: Size
+folders.albums: Albums
+folders.found: Notable
+folders.album: To the album
+rules.title: Try path rules
+rules.sub: "Shows on your albums what other rules would do. Nothing is moved, nothing is saved."
+rules.text: "Rules, as below paths in kontor.yaml"
+rules.try: Try
+rules.reset: Show today's rules
+rules.wrong: "These rules do not work:"
+rules.result: Result
+rules.now: "Today's rules: %s of %s albums are in place."
+rules.then: "These rules: %s of %s albums would be in place."
+rules.moves: "Albums wanted in another folder than today: %s."
+rules.renamed: "Albums of which only files get other names (told by the first track): %s."
+rules.clashes: "Albums whose new folder is taken: %s. An album is there already, or several want it. They would stay where they are."
+rules.nopath: "Albums whose tags give no path, also those where it is so today: %s."
+rules.today: Today's rules
+rules.new: These rules
+rules.file: First file
+rules.same: stays
+rules.none: no path
+rules.clash: taken
+rules.use: "If you like the result, put the rules into kontor.yaml and restart Kontor. Maintenance then shows which albums are to move."
 upkeep.rule: Special rule
 hint.tracks: Tracks missing
 hint.tracks.text: "The album has fewer tracks than its tags count. Proposal: look for the missing ones or keep it as incomplete."
 hint.unreadable: Files cannot be read
 hint.unreadable.text: "At least one track cannot be read. Proposal: check the file or get it again."
 hint.damaged: Damaged files
-hint.damaged.text: "In at least one track sound is missing or altered, or the file cannot be read. Proposal: get the file again. Of M4A and WAV only a missing end shows; formats other than FLAC, MP3, Ogg, Opus, M4A and WAV are not checked."
+hint.damaged.text: "In at least one track sound is missing or altered, or the file cannot be read. Proposal: get the file again. Of M4A, M4B and WAV only a missing end shows; formats other than FLAC, MP3, Ogg, Opus, M4A, M4B and WAV are not checked."
 hint.cover: No cover
 hint.cover.text: "Neither a picture file nor a picture in the tracks. Proposal: fetch the cover from MusicBrainz."
 hint.year: Year missing or unlikely
@@ -321,3 +471,158 @@ edit.values: "%s values"
 edit.cut: "The album has too many tracks to show all their tags here."
 edit.value: "1 value"
 edit.also: "The files have it as %s, see “More tags”."
+fetch.page: "Reload the page"
+fetch.title: "Get"
+fetch.sum: "In line: %s · held back: %s"
+fetch.readonly: "read_only is on: nothing is fetched. Downloads wait."
+fetch.key.missing: "No key for secrets: signing in and settings are locked. Make one with “openssl rand -base64 32”, set it as KONTOR_SECRET_KEY and restart. Plugins without a sign-in work."
+fetch.key.weak: "KONTOR_SECRET_KEY is too weak: signing in and settings are locked. Make a key with “openssl rand -base64 32” and restart."
+fetch.key.wrong: "A stored sign-in cannot be read: is KONTOR_SECRET_KEY another than before? Set the old one, or sign in and save the settings again."
+fetch.broken: "Not every plugin could be read: %s"
+fetch.queue: "Queue"
+fetch.empty: "Nothing is in line."
+fetch.source: "Source"
+fetch.inorder: "one after the other"
+fetch.state.waiting: "waiting"
+fetch.state.paused: "paused"
+fetch.state.running: "loading"
+fetch.state.held: "held back"
+fetch.state.done: "in the inbox"
+fetch.state.failed: "failed"
+fetch.of: "Tracks: %s / %s"
+fetch.pause: "Pause"
+fetch.resume: "Resume"
+fetch.retry: "Retry"
+fetch.delete: "Delete"
+fetch.held: "Held back"
+fetch.kept: "Files are here already, but fail the check:"
+fetch.held.hint: "Loaded, but it failed the check. The files stay until you decide."
+fetch.hand: "Hand over anyway"
+fetch.get: "Get an album"
+fetch.artist: "Artist"
+fetch.search: "Search"
+fetch.first: "Get the first fit"
+fetch.first.hint: "“Get the first fit” asks the plugins in their order and takes the first hit with these names."
+fetch.url: "Or an address"
+fetch.take: "Get"
+fetch.plugin: "Plugin"
+fetch.date: "Date"
+fetch.quality: "Quality"
+fetch.nohits: "No plugin found this album."
+fetch.past: "Ended: %s"
+fetch.there: "Show the album in the library"
+fetch.anyway: "Get anyway"
+fetch.plugins: "Plugins"
+fetch.loading: "Reading the plugins …"
+fetch.noplugins: "There is no plugin. Put one into the folder “plugins” of the config folder and read again."
+fetch.enabled.true: "on"
+fetch.enabled.false: "off"
+fetch.signedin: "signed in"
+fetch.locked: "The stored sign-in and settings cannot be read."
+fetch.up: "Ask %s earlier"
+fetch.down: "Ask %s later"
+fetch.on: "Turn on"
+fetch.off: "Turn off"
+fetch.forget: "Delete access and settings"
+fetch.signin: "Sign in"
+fetch.signin.wait: "Signing in …"
+fetch.signin.failed: "The sign-in failed: %s"
+fetch.settings: "Settings"
+fetch.set: "set"
+fetch.save: "Save"
+fetch.reload: "Read plugins again"
+fetch.why.count: "Tracks: %s instead of %s"
+fetch.why.none: "no audio file"
+fetch.why.empty: "%s has no length"
+fetch.why.damaged: "%s is damaged: %s"
+fetch.why.unreadable: "%s cannot be read"
+fetch.why.twice: "track number %s twice: %s"
+fetch.why.odd: "%s is no plain file"
+fetch.why.nohit: "no hit that fits"
+fetch.why.plugin: "%s"
+fetch.why.unusable: "no plugin can fetch this"
+fetch.why.key: "the stored sign-in cannot be read"
+fetch.why.have: "already there: %s"
+fetch.why.handover: "not handed over: %s"
+entry.title: Enter at MusicBrainz
+entry.start: Enter …
+entry.entered: "Entered as %s."
+entry.import: Preview with this entry
+entry.cover: Upload the cover at MusicBrainz
+entry.pictures: "Pictures in the folder:"
+entry.reading: Kontor reads the files.
+entry.read: Read the details from the files
+entry.reread: Read the files again, drop my changes
+entry.known: Entered already?
+entry.known.hint: First check whether your album is among these. The same title is not the same edition.
+entry.checking: MusicBrainz is being asked.
+entry.unchecked: MusicBrainz was not asked about these details yet. “Save and check” does it.
+entry.unknown: Nothing found by barcode, source, artist and title.
+entry.take: Preview
+entry.year: Year
+entry.send: Enter
+entry.send.hint: Kontor fills in the form at MusicBrainz with the saved details. Only you can submit it, there and with your account. MusicBrainz then leads back here.
+entry.stale: "The folder holds other files than when the draft was read. It may be another album. Reading again also removes the sources from Discogs and VGMdb."
+entry.keep: Keep the draft
+entry.lacks: "The form still needs a title and an artist: add them below and save."
+entry.open: Open the form at MusicBrainz
+entry.harmony: Look up with Harmony
+entry.harmony.hint: Harmony gets the details from Tidal, Deezer, Bandcamp and others and fills in the form itself. It does not lead back here; put the new ID into the inbox.
+entry.harmony.none: With a source (in the inbox) or a barcode, Harmony can look up the album too.
+entry.draft: Details
+entry.draft.hint: "Read from the files on %s. The lengths come from the files."
+entry.comment: Disambiguation
+entry.date: Released
+entry.country: Country
+entry.barcode: Barcode (or none)
+entry.label: Label
+entry.catalog: Catalogue number
+entry.secondary: Also
+entry.format: Medium
+entry.disc: "Disc %s"
+entry.disctitle: Title of the disc
+entry.number: Number
+entry.save: Save and check
+entry.sources: Other sources
+entry.sources.hint: Get what Discogs or VGMdb say of this album and choose for each field. Each source here is also a link in the entry; remove one that belongs to another edition.
+entry.sources.tracks: "%s tracks, your album has %s"
+entry.sources.drop: Remove
+entry.sources.mine: Your data
+entry.sources.unsaved: "Save changes below first, or they are lost."
+entry.sources.take: Take the choice and check
+entry.sources.same: The sources say the same as your data, or their number of tracks does not fit.
+entry.discogs.address: Address of the release at Discogs
+entry.discogs.read: Get from Discogs
+entry.discogs.asking: Discogs is asked.
+entry.discogs.off: "Discogs is off: Kontor needs your token in KONTOR_DISCOGS_TOKEN."
+entry.vgmdb.hint: "Your browser reads VGMdb: open the album there and click Kontor's bookmarklet."
+entry.vgmdb.setup: Set up the bookmarklet
+entry.field.title: Title
+entry.field.artist: Artist
+entry.field.kind: Type
+entry.field.secondary: Also
+entry.field.date: Released
+entry.field.country: Country
+entry.field.barcode: Barcode
+entry.field.label: Label
+entry.field.catalog: Catalogue number
+entry.field.formats: Media
+entry.field.numbers: Track numbers
+entry.field.tracks: Track titles
+entry.field.artists: Track artists
+vgmdb.title: Take from VGMdb
+vgmdb.folder: For which album?
+vgmdb.add: Take as a source
+vgmdb.nodraft: "There is no draft yet: click “Enter …” at the album in the inbox, then the bookmarklet again."
+vgmdb.setup: Set up the bookmarklet
+vgmdb.why: "VGMdb lets no program read it. So your browser reads the page you have open anyway: titles in all scripts, catalogue number, date, label and track list."
+vgmdb.step1: "Drag this button into your bookmarks bar:"
+vgmdb.mark: Hand to Kontor
+vgmdb.step2: Open the album at VGMdb and click the bookmarklet there.
+vgmdb.step3: Kontor opens with what was read; choose your album and confirm.
+"watch.kind.Broadcast": Broadcast
+"watch.kind.Other": Other
+"watch.kind.DJ-mix": DJ mix
+"watch.kind.Demo": Demo
+"watch.kind.Audiobook": Audiobook
+"watch.kind.Audio drama": Audio drama

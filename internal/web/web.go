@@ -16,10 +16,13 @@ import (
 	"kontor/internal/i18n"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/change"
+	"kontor/internal/services/fetch"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/waiting"
+	"kontor/internal/services/watch"
 )
 
 // HealthPath answers while the server runs.
@@ -42,13 +45,16 @@ type server struct {
 	library *library.Service
 	inbox   *inbox.Service
 	history *history.Service
+	artists *watch.Service
+	fetch   *fetch.Service
+	waiting *waiting.Service
 	auth    *auth.Service
 	pages   map[string]*template.Template
 }
 
 // Handler returns all routes.
-func Handler(lib *library.Service, in *inbox.Service, past *history.Service, signIn *auth.Service) http.Handler {
-	s := &server{library: lib, inbox: in, history: past, auth: signIn, pages: parse()}
+func Handler(lib *library.Service, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, signIn *auth.Service) http.Handler {
+	s := &server{library: lib, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, auth: signIn, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -63,7 +69,23 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, sig
 
 	mux.HandleFunc("GET /{$}", s.shelf)
 	mux.HandleFunc("GET /bibliothek", s.wall)
+	mux.HandleFunc("GET "+artistsPath, s.artistsPage)
+	mux.HandleFunc("GET "+artistsPath+"/{id}", s.artistPage)
+	mux.HandleFunc("POST "+artistsPath+"/beobachten", s.watchArtists)
+	mux.HandleFunc("POST "+artistsPath+"/suchen", s.searchArtist)
+	mux.HandleFunc("POST "+artistsPath+"/ausblenden", s.hideRelease)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/profil", s.setProfile)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/fragen", s.askReleases)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/nicht-mehr", s.unwatch)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/holen", s.fetchRelease)
+	mux.HandleFunc("GET /auswertung", s.stats)
 	mux.HandleFunc("GET /wartung", s.upkeep)
+	mux.HandleFunc("GET "+foldersPath, s.foldersPage)
+	mux.HandleFunc("GET "+foldersPath+"/{folder...}", s.foldersPage)
+	mux.HandleFunc("GET "+rulesPath, s.rulesPage)
+	mux.HandleFunc("POST "+rulesPath, s.tryRules)
+	mux.HandleFunc("GET "+revisedPath, s.revisedPage)
+	mux.HandleFunc("POST "+revisedPath+"/ausblenden", s.hideRevised)
 	mux.HandleFunc("GET /eingang", s.inboxPage)
 	mux.HandleFunc("POST /eingang/vorschau", s.preview)
 	mux.HandleFunc("POST /eingang/einlagern", s.store)
@@ -88,6 +110,8 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, sig
 	mux.HandleFunc("POST "+signInPath, s.signIn)
 	mux.HandleFunc("POST /abmelden", s.signOut)
 	mux.HandleFunc("GET /stand", s.scanState)
+	s.fetchRoutes(mux)
+	s.entryRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
 	return http.NewCrossOriginProtection().Handler(s.guard(mux))
@@ -96,7 +120,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, sig
 // parse reads every page together with the frame around it.
 func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"regal", "bibliothek", "album", "anmelden", "wartung", "eingang", "bestaetigen", "verlauf", "aenderung", "tags"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "anmelden", "wartung", "regeln", "ordner", "eintraege", "eingang", "bestaetigen", "verlauf", "aenderung", "kuenstler", "diskografie", "nachschub", "eintragen", "vgmdb", "tags"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
 	}
@@ -143,17 +167,22 @@ func (s *server) renderAs(w http.ResponseWriter, r *http.Request, status int, pa
 }
 
 func (s *server) fail(w http.ResponseWriter, err error) {
-	if errors.Is(err, library.ErrNoAlbum) || errors.Is(err, history.ErrNoChange) {
+	if errors.Is(err, fetch.ErrNoDownload) || errors.Is(err, fetch.ErrNoPlugin) || errors.Is(err, watch.ErrNoRelease) {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	if errors.Is(err, library.ErrNoAlbum) || errors.Is(err, library.ErrNoFolder) || errors.Is(err, history.ErrNoChange) || errors.Is(err, waiting.ErrNoFolder) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
 	switch {
-	case errors.Is(err, library.ErrTagName), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
+	case errors.Is(err, waiting.ErrDraft), errors.Is(err, waiting.ErrAddress), errors.Is(err, fetch.ErrEmpty), errors.Is(err, fetch.ErrAddress), errors.Is(err, fetch.ErrLong), errors.Is(err, watch.ErrID), errors.Is(err, watch.ErrSince), errors.Is(err, watch.ErrChoice), errors.Is(err, watch.ErrQuery), errors.Is(err, library.ErrTagName), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
-	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside), errors.Is(err, inbox.ErrNoSplit), errors.Is(err, inbox.ErrMoved), errors.Is(err, change.ErrOccupied),
+	case errors.Is(err, waiting.ErrReadOnly), errors.Is(err, waiting.ErrNoDraft), errors.Is(err, waiting.ErrNoDiscogs), errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside), errors.Is(err, inbox.ErrNoSplit), errors.Is(err, inbox.ErrMoved), errors.Is(err, change.ErrOccupied),
 		errors.Is(err, library.ErrReadOnly), errors.Is(err, library.ErrStale), errors.Is(err, library.ErrNoEdit),
-		errors.Is(err, history.ErrReadOnly), errors.Is(err, history.ErrNotNow), errors.Is(err, jobs.ErrFull):
+		errors.Is(err, history.ErrReadOnly), errors.Is(err, history.ErrNotNow), errors.Is(err, jobs.ErrFull),
+		errors.Is(err, fetch.ErrReadOnly), errors.Is(err, fetch.ErrBusy), errors.Is(err, fetch.ErrNotNow), errors.Is(err, fetch.ErrNoKey), errors.Is(err, fetch.ErrNoHit):
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}

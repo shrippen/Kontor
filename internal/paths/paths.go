@@ -32,6 +32,7 @@ const (
 
 // Rules are the owner's path rules, checked and ready to use.
 type Rules struct {
+	set     settings.Paths
 	rules   []rule
 	replace []replacement
 	maxName int
@@ -50,7 +51,7 @@ type replacement struct {
 // New checks the rules, so a typing error shows at the start and not in
 // the middle of an import.
 func New(set settings.Paths) (*Rules, error) {
-	out := &Rules{maxName: set.MaxName}
+	out := &Rules{set: set, maxName: set.MaxName}
 	if out.maxName == 0 {
 		out.maxName = defaultMaxName
 	}
@@ -121,6 +122,9 @@ func compile(set settings.PathRule) (rule, error) {
 	}
 	return out, nil
 }
+
+// Settings returns what the rules were made from.
+func (r *Rules) Settings() settings.Paths { return r.set }
 
 // Track returns the path below the library, e.g. for ext ".flac", as if
 // no other album were there (%aunique gives nothing).

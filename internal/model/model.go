@@ -15,7 +15,13 @@ const (
 	RootInbox   Root = "inbox"
 	RootLibrary Root = "library"
 	RootTrash   Root = "trash"
+	// RootStaging is where plugins load into. It is no music folder: no
+	// setting names it, only the check of what a plugin fetched reads it.
+	RootStaging Root = "staging"
 )
+
+// LaneAuto is the inbox folder that imports by itself.
+const LaneAuto = "auto"
 
 // Place is a file or folder below a root, e.g. library + "Artist/[2018] Album".
 type Place struct {
@@ -34,6 +40,7 @@ type Tags map[string][]string
 const (
 	TagAlbum          = "ALBUM"
 	TagAlbumArtist    = "ALBUMARTIST"
+	TagAlbumArtistID  = "MUSICBRAINZ_ALBUMARTISTID"
 	TagAlbumComment   = "MUSICBRAINZ_ALBUMCOMMENT"
 	TagArtist         = "ARTIST"
 	TagDate           = "DATE"
@@ -44,6 +51,7 @@ const (
 	TagLyrics         = "LYRICS"
 	TagOriginalDate   = "ORIGINALDATE"
 	TagReleaseCountry = "RELEASECOUNTRY"
+	TagReleaseGroupID = "MUSICBRAINZ_RELEASEGROUPID"
 	TagReleaseID      = "MUSICBRAINZ_ALBUMID"
 	TagReleaseStatus  = "RELEASESTATUS"
 	TagReleaseType    = "RELEASETYPE"
@@ -63,6 +71,12 @@ const (
 	TagTrackGainR128 = "R128_TRACK_GAIN"
 	TagAlbumGainR128 = "R128_ALBUM_GAIN"
 )
+
+// Chapter is a named place in the sound of a book (G-04).
+type Chapter struct {
+	Start time.Duration
+	Title string
+}
 
 // Track is an audio file as it lies on disk.
 type Track struct {
@@ -90,6 +104,22 @@ type File struct {
 	Size    int64
 	Changed time.Time
 	Touched time.Time // the last write of any kind, also one that kept Changed (cp -p)
+}
+
+// Branch is a folder of the library with what lies below it at any depth.
+type Branch struct {
+	Name    string
+	Folder  string // the whole path
+	Albums  int
+	Foreign int  // files that do not belong to the music
+	Empty   bool // no file at all
+	Unread  bool // something hidden or unfinished, which the scan left out
+}
+
+// Bare is what the last scan found in a folder without music.
+type Bare struct {
+	Files  int
+	Unread bool // it holds something the scan left out; albums are named too then
 }
 
 // AlbumFile is a file of an album folder in the catalogue.
@@ -149,6 +179,8 @@ type Found struct {
 	Existing   string    // the library folder its import ran into (E-10), or ""
 	Albums     []Group   // the albums its files belong to (E-12); nil: not known (searched before they were kept)
 	Damaged    []Damaged // its files that are not whole (E-13); nil: not known
+	BeforeM4B  bool      // searched when an m4b did not count as music
+	HasM4B     bool      // of what a folder holds now; not stored
 }
 
 // Damage says what is wrong with the sound of a file (E-13).
@@ -281,6 +313,8 @@ type Card struct {
 	Cover        CoverKind
 	Color        string // of the cover; "" if none was read
 	ReleaseID    string // MusicBrainz; "" if the tags name none
+	Genre        string // several are joined with "; "
+	Length       time.Duration
 	Added        time.Time
 	Quality      Quality
 	Words        Words

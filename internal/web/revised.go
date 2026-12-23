@@ -1,0 +1,43 @@
+package web
+
+import (
+	"net/http"
+
+	"kontor/internal/model"
+)
+
+// The page of the albums whose entry at MusicBrainz changed (Z-03).
+const revisedPath = "/wartung/eintraege"
+
+type revisedData struct {
+	Rows  []model.Revised
+	All   int // albums that differ
+	Asked int // of Known
+	Known int // albums with an entry
+}
+
+// Rest is how many albums are not listed.
+func (d revisedData) Rest() int { return d.All - len(d.Rows) }
+
+func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
+	all, err := s.library.Revised()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data := revisedData{Rows: all[:min(len(all), upkeepRows)], All: len(all)}
+	if data.Asked, data.Known, err = s.library.AskedRevised(); err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, r, "eintraege", "revised.title", data)
+}
+
+func (s *server) hideRevised(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if err := s.library.HideRevised(r.PostFormValue(folderField)); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, revisedPath, http.StatusSeeOther)
+}

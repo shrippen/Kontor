@@ -33,9 +33,11 @@ const shownCover = "var(--bg1)"
 
 type albumData struct {
 	Entry  model.Entry
+	Better bool // a better copy can be looked for
 	Tab    string
 	Tabs   []string
-	Track  int // the track whose lyrics or tags show, from 0
+	Track  int    // the track whose lyrics or tags show, from 0
+	Artist string // MusicBrainz ID of the album artist, or ""
 	Lyrics []line
 	Art    art
 	Tags   []tagRow
@@ -57,11 +59,12 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	if !slices.Contains(tabs, data.Tab) {
 		data.Tab = tabs[0]
 	}
+	data.Better = s.fetch.CanImprove(entry)
 	track, _ := strconv.Atoi(params.Get("titel"))
 	if track < 0 || track >= len(entry.Tracks) {
 		track = 0
 	}
-	data.Track = track
+	data.Track, data.Artist = track, albumArtist(entry)
 
 	if len(entry.Tracks) > 0 {
 		tags := entry.Tracks[track].Tags

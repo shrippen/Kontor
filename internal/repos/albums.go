@@ -55,6 +55,24 @@ func (r *Albums) OfRelease(releaseID string) ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE release_id = ? ORDER BY folder", releaseID)
 }
 
+// Names calls each with the folder, artist and title of every album.
+func (r *Albums) Names(each func(folder, artist, title string)) error {
+	rows, err := r.db.Query("SELECT folder, artist, title FROM albums ORDER BY folder")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var folder, artist, title string
+		if err := rows.Scan(&folder, &artist, &title); err != nil {
+			return err
+		}
+		each(folder, artist, title)
+	}
+	return rows.Err()
+}
+
 // Below returns the folders of the albums that lie in a subfolder of folder.
 func (r *Albums) Below(folder string) ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE substr(folder, 1, length(?)) = ? ORDER BY folder", folder+"/", folder+"/")
@@ -165,8 +183,9 @@ func (r *Albums) Files() (map[string][]model.File, error) {
 // Put replaces these albums in one transaction.
 func (r *Albums) Put(entries []model.Entry) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
+		run := newBatch(tx)
 		for _, entry := range entries {
-			if err := putAlbum(tx, entry); err != nil {
+			if err := putAlbum(run, entry); err != nil {
 				return err
 			}
 		}
@@ -206,12 +225,12 @@ func (r *Albums) Note(notes []model.Note) error {
 	})
 }
 
-func dropAlbum(tx *sql.Tx, folder string) error {
+func dropAlbum(tx execer, folder string) error {
 	_, err := tx.Exec("DELETE FROM albums WHERE folder = ?", folder)
 	return err
 }
 
-func putAlbum(tx *sql.Tx, entry model.Entry) error {
+func putAlbum(tx execer, entry model.Entry) error {
 	a := entry.Album
 	if err := dropAlbum(tx, a.Folder); err != nil {
 		return err
@@ -239,16 +258,16 @@ func putAlbum(tx *sql.Tx, entry model.Entry) error {
 			return err
 		}
 	}
-	return nil
+	return putCredit(tx, a.Folder, entry.Tracks)
 }
 
-func putFile(tx *sql.Tx, folder string, file model.File) error {
+func putFile(tx execer, folder string, file model.File) error {
 	_, err := tx.Exec("INSERT INTO files (folder, name, size, changed) VALUES (?, ?, ?, ?)",
 		folder, file.Name, file.Size, file.Changed.UnixNano())
 	return err
 }
 
-func putTrack(tx *sql.Tx, folder string, t model.TrackRow) error {
+func putTrack(tx execer, folder string, t model.TrackRow) error {
 	if err := putFile(tx, folder, model.File{Name: t.Name, Size: t.Size, Changed: t.Changed}); err != nil {
 		return err
 	}

@@ -1,0 +1,107 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$v := .}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "fetch.title"}}</h1>
+<p class="sub">{{t $l "fetch.sum" (num $l (len .Queue)) (num $l (len .Held))}}</p></div></div>
+<div class="stack"{{if .Busy}} data-live="{{.Stamp}}" data-of="{{t $l "fetch.of" "%d" "%t"}}"{{end}}>
+{{if .ReadOnly}}<p class="callout callout-warn">{{t $l "fetch.readonly"}}</p>{{end}}
+{{with .Key}}<p class="callout callout-warn">{{t $l (print "fetch.key." .)}}</p>{{end}}
+{{with .Broken}}<p class="callout callout-warn">{{t $l "fetch.broken" .}}</p>{{end}}
+<p class="callout" data-live-reload hidden><a href="/nachschub">{{t $l "fetch.page"}}</a></p>
+
+<h2>{{t $l "fetch.queue"}}</h2>
+{{if .Queue}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "col.album"}}</th><th>{{t $l "fetch.source"}}</th><th>{{t $l "history.state"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
+  <tbody>{{range .Queue}}<tr>
+    <td data-label="{{t $l "col.album"}}">{{template "album-name" .}}</td>
+    <td data-label="{{t $l "fetch.source"}}">{{if .Plugin}}{{.Plugin}}{{else}}{{t $l "fetch.inorder"}}{{end}}</td>
+    <td data-label="{{t $l "history.state"}}"><span class="pill" data-state="{{if eq .State "running"}}run{{else}}off{{end}}">{{t $l (print "fetch.state." .State)}}</span>
+      {{if eq .State "running"}}<div class="progress" data-download="{{.ID}}"><div class="progress-head"><span data-download-text>{{if .Total}}{{t $l "fetch.of" (num $l .Done) (num $l .Total)}}{{end}}</span></div><div class="progress-bar{{if not .Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Done .Total}}%"></i></div></div>{{end}}
+      {{if .Note.Held}}<p class="sub">{{t $l "fetch.kept"}}</p><ul class="reasons">{{range .Note.Reasons}}<li>{{fetchReason $l .}}</li>{{end}}</ul>{{end}}</td>
+    <td data-label="{{t $l "inbox.action"}}"><form class="btn-row" method="post">
+      {{if eq .State "paused"}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/fortsetzen">{{t $l "fetch.resume"}}</button>{{else}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/anhalten">{{t $l "fetch.pause"}}</button>{{end}}
+      <button class="btn btn-danger btn-sm" formaction="/nachschub/eintrag/{{.ID}}/loeschen">{{t $l "fetch.delete"}}</button></form></td>
+  </tr>{{end}}</tbody>
+</table></div>{{else}}<p class="sub">{{t $l "fetch.empty"}}</p>{{end}}
+
+{{if .Held}}<h2>{{t $l "fetch.held"}}</h2>
+<p class="sub">{{t $l "fetch.held.hint"}}</p>
+{{range .Held}}<div class="callout callout-warn"><p><strong>{{template "album-name" .}}</strong></p>
+  <ul class="reasons">{{range .Note.Reasons}}<li>{{fetchReason $l .}}</li>{{end}}</ul>
+  <form class="btn-row" method="post">
+    {{if and .CanHand (not $v.ReadOnly)}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/uebergeben">{{t $l "fetch.hand"}}</button>{{end}}
+    <button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/wiederholen">{{t $l "fetch.retry"}}</button>
+    <button class="btn btn-danger btn-sm" formaction="/nachschub/eintrag/{{.ID}}/loeschen">{{t $l "fetch.delete"}}</button></form></div>{{end}}{{end}}
+
+<h2>{{t $l "fetch.get"}}</h2>
+<form class="panel-grid" method="post" action="/nachschub/suchen">
+  <label class="field"><span class="field-label">{{t $l "fetch.artist"}}</span><input class="input" type="text" name="artist" value="{{.Search.Artist}}" maxlength="200" autocomplete="off"></label>
+  <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" type="text" name="title" value="{{.Search.Title}}" maxlength="200" autocomplete="off"></label>
+  <div class="btn-row wide"><button class="btn btn-accent btn-sm">{{t $l "fetch.search"}}</button>
+    <button class="btn btn-outline btn-sm" formaction="/nachschub/holen">{{t $l "fetch.first"}}</button></div>
+  <p class="sub wide">{{t $l "fetch.first.hint"}}</p>
+</form>
+<form class="panel-grid" method="post" action="/nachschub/adresse">
+  <label class="field wide"><span class="field-label">{{t $l "fetch.url"}}</span><input class="input" type="url" name="url" placeholder="https://…" maxlength="2000" autocomplete="off" required></label>
+  <div class="btn-row wide"><button class="btn btn-outline btn-sm">{{t $l "fetch.take"}}</button></div>
+</form>
+{{with .Search}}{{if .ID}}
+{{if .Running}}<p class="callout" aria-live="polite">{{t $l "inbox.searching"}}</p>{{end}}
+{{range .Failed}}<p class="callout callout-warn">{{fetchReason $l .}}</p>{{end}}
+{{if .Hits}}{{$id := .ID}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "fetch.plugin"}}</th><th>{{t $l "col.album"}}</th><th>{{t $l "fetch.date"}}</th><th>{{t $l "inbox.cmp.tracks"}}</th><th>{{t $l "fetch.quality"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
+  <tbody>{{range $i, $h := .Hits}}<tr>
+    <td data-label="{{t $l "fetch.plugin"}}">{{$h.Plugin}}</td>
+    <td data-label="{{t $l "col.album"}}">{{$h.Artist}} – {{$h.Title}}</td>
+    <td data-label="{{t $l "fetch.date"}}">{{$h.Date}}</td>
+    <td data-label="{{t $l "inbox.cmp.tracks"}}">{{if $h.Tracks}}{{num $l $h.Tracks}}{{else}}–{{end}}</td>
+    <td data-label="{{t $l "fetch.quality"}}">{{if $h.Quality}}{{t $l (print "value." $h.Quality)}}{{else}}–{{end}}</td>
+    <td data-label="{{t $l "inbox.action"}}"><form method="post" action="/nachschub/treffer"><input type="hidden" name="suche" value="{{$id}}"><input type="hidden" name="treffer" value="{{$i}}"><button class="btn btn-outline btn-sm">{{t $l "fetch.take"}}</button></form></td>
+  </tr>{{end}}</tbody>
+</table></div>{{else if not .Running}}<p class="sub">{{t $l "fetch.nohits"}}</p>{{end}}
+{{end}}{{end}}
+
+{{if .Past}}<details class="fold"><summary>{{t $l "fetch.past" (num $l (len .Past))}}</summary>
+<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "col.album"}}</th><th>{{t $l "history.state"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
+  <tbody>{{range .Past}}<tr>
+    <td data-label="{{t $l "col.album"}}">{{template "album-name" .}}{{with .Folder}}<br><code>{{.}}</code>{{end}}</td>
+    <td data-label="{{t $l "history.state"}}"><span class="pill" data-state="{{if eq .State "done"}}applied{{else}}failed{{end}}">{{t $l (print "fetch.state." .State)}}</span> <span class="sub">{{when $l .Ended}}</span>
+      {{if .Note.Reasons}}<ul class="reasons">{{range .Note.Reasons}}<li>{{fetchReason $l .}}</li>{{end}}</ul>{{end}}{{with .Have}}<p><a href="{{albumURL .}}">{{t $l "fetch.there"}}</a></p>{{end}}</td>
+    <td data-label="{{t $l "inbox.action"}}"><form class="btn-row" method="post">
+      {{if .Have}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/trotzdem">{{t $l "fetch.anyway"}}</button>
+      {{else if eq .State "failed"}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/wiederholen">{{t $l "fetch.retry"}}</button>{{end}}
+      <button class="btn btn-danger btn-sm" formaction="/nachschub/eintrag/{{.ID}}/loeschen">{{t $l "fetch.delete"}}</button></form></td>
+  </tr>{{end}}</tbody>
+</table></div></details>{{end}}
+
+<h2>{{t $l "fetch.plugins"}}</h2>
+{{if .Loading}}<p class="callout" aria-live="polite">{{t $l "fetch.loading"}}</p>
+{{else if not .Plugins}}<p class="callout">{{t $l "fetch.noplugins"}}</p>{{end}}
+{{range .Plugins}}{{$p := .}}<div class="callout">
+  <p><strong>{{.Name}}</strong>{{with .Version}} · {{.}}{{end}} <span class="pill" data-state="{{if .Failed}}failed{{else if .Enabled}}ok{{else}}off{{end}}">{{t $l (print "fetch.enabled." (str .Enabled))}}</span>{{if .SignedIn}} <span class="pill" data-state="ok">{{t $l "fetch.signedin"}}</span>{{end}}</p>
+  {{with .Failed}}<p class="callout callout-warn">{{.}}</p>{{end}}
+  {{if .Locked}}<p class="callout callout-warn">{{t $l "fetch.locked"}}</p>{{end}}
+  <form class="btn-row" method="post">
+    {{if not .First}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/hoch" aria-label="{{t $l "fetch.up" .Name}}">↑</button>{{end}}
+    {{if not .Last}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/runter" aria-label="{{t $l "fetch.down" .Name}}">↓</button>{{end}}
+    {{if .Enabled}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/aus">{{t $l "fetch.off"}}</button>{{else}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/an">{{t $l "fetch.on"}}</button>{{end}}
+    {{if .CanAuth}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/anmelden"{{if or $v.Key.Locks (eq .Login.State "running")}} disabled{{end}}>{{t $l "fetch.signin"}}</button>{{end}}
+    {{if .Kept}}<button class="btn btn-danger btn-sm" formaction="/nachschub/plugin/{{.Name}}/vergessen"{{if eq .Login.State "running"}} disabled{{end}}>{{t $l "fetch.forget"}}</button>{{end}}
+  </form>
+  {{if eq .Login.State "running"}}<p class="callout reasons" role="status">{{t $l "fetch.signin.wait"}}
+    {{if .Login.URL}}<br>{{if .Login.Link}}<a href="{{.Login.URL}}" target="_blank" rel="noopener noreferrer">{{.Login.URL}}</a>{{else}}{{.Login.URL}}{{end}}{{end}}
+    {{with .Login.Code}}<br><code>{{.}}</code>{{end}}</p>{{end}}
+  {{with .Login.Failed}}<p class="callout callout-warn">{{t $l "fetch.signin.failed" .}}</p>{{end}}
+  {{if .Fields}}<details class="fold"><summary>{{t $l "fetch.settings"}}</summary>
+    <form class="panel-grid" method="post" action="/nachschub/plugin/{{.Name}}/speichern">
+      {{range .Fields}}<label class="field"><span class="field-label">{{.Label}}</span>
+        {{if .Secret}}<input class="input" type="password" name="f.{{.Key}}" autocomplete="new-password"{{if .Set}} placeholder="{{t $l "fetch.set"}}"{{end}}{{if $v.Key.Locks}} disabled{{end}}>
+        {{else}}<input class="input" type="text" name="f.{{.Key}}" value="{{.Value}}" autocomplete="off"{{if $v.Key.Locks}} disabled{{end}}>{{end}}</label>{{end}}
+      <div class="btn-row wide"><button class="btn btn-outline btn-sm"{{if $v.Key.Locks}} disabled{{end}}>{{t $l "fetch.save"}}</button></div>
+    </form></details>{{end}}
+</div>{{end}}
+<form class="btn-row" method="post" action="/nachschub/plugins"><button class="btn btn-outline btn-sm">{{t $l "fetch.reload"}}</button></form>
+</div>
+{{if .Busy}}<script src="/static/nachschub.js" defer></script>{{end}}
+{{end}}{{end}}
+
+{{define "album-name"}}{{if or .Artist .Title}}{{.Artist}}{{if and .Artist .Title}} – {{end}}{{.Title}}{{else}}<span class="path-blocks"><span>{{.URL}}</span></span>{{end}}{{end}}

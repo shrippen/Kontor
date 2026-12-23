@@ -14,8 +14,10 @@ import (
 	"strings"
 
 	"kontor/internal/db"
+	"kontor/internal/drivers/discogs"
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/drivers/keyfinder"
+	"kontor/internal/drivers/lastfm"
 	"kontor/internal/drivers/lyrics"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files/apply"
@@ -26,10 +28,13 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/change"
+	"kontor/internal/services/fetch"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/waiting"
+	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 
 	"golang.org/x/term"
@@ -42,6 +47,9 @@ const (
 
 	replaceFlag = "--replace"
 	joinFlag    = "--join"
+
+	lastfmKeyEnv = "KONTOR_LASTFM_KEY"
+	discogsEnv   = "KONTOR_DISCOGS_TOKEN"
 )
 
 // previewFlags are what preview may do with the album that is there.
@@ -87,9 +95,13 @@ type app struct {
 	inbox   *inbox.Service
 	library *library.Service
 	history *history.Service
+	fetch   *fetch.Service
 	queue   *jobs.Queue
+	artists *watch.Service
+	entries *waiting.Service
 	auth    *auth.Service
 	refresh *library.Refresh // nil: Navidrome is not told
+	source  *musicbrainz.Client
 }
 
 func configDir() string {
@@ -131,10 +143,20 @@ func open() (*app, error) {
 		words = lyrics.New(nil)
 	}
 	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
+	useGenres(in, set)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(in, set)
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths)
 	lib.UseChanges(changes, queue)
+	supply := newFetch(d, dir, set, changes, rules.Paths.Name)
+	artists := newWatch(d, mb, in, supply)
+	if client := newNavidrome(set); client != nil {
+		artists.UseFavourites(client)
+	}
+	entries := waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), mb, queue)
+	if token := os.Getenv(discogsEnv); token != "" {
+		entries.UseDiscogs(discogs.New(nil, token))
+	}
 	return &app{
 		set:     set,
 		db:      d,
@@ -143,10 +165,32 @@ func open() (*app, error) {
 		inbox:   in,
 		library: lib,
 		history: history.New(changes, log, queue),
+		fetch:   supply,
 		queue:   queue,
+		artists: artists,
+		entries: entries,
 		auth:    auth.New(repos.NewAuth(d)),
 		refresh: refresh,
+		source:  mb,
 	}, nil
+}
+
+// newFetch wires the service that gets albums through plugins.
+func newFetch(d *sql.DB, dir string, set settings.Settings, changes *change.Service, name fetch.Namer) *fetch.Service {
+	mode := fetch.Fetching
+	if set.ReadOnly {
+		mode = fetch.ReadOnly
+	}
+	// The plugins get absolute folders: they work in their own.
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		abs = dir
+	}
+	return fetch.New(fetch.Parts{
+		Downloads: repos.NewDownloads(d), Plugins: repos.NewPlugins(d), Albums: repos.NewAlbums(d), Matches: repos.NewMatches(d),
+		Changes: changes, Inbox: set.Folders(), Name: name, Dir: filepath.Join(abs, pluginDir), Staging: filepath.Join(abs, stagingDir),
+		Secret: os.Getenv(secretEnv), Mode: mode,
+	})
 }
 
 // useSound has the inbox find loudness, tempo and key, as far as the settings
@@ -175,6 +219,20 @@ func useSound(in *inbox.Service, set settings.Settings) {
 		return
 	}
 	in.UseKeys(finder)
+}
+
+// useGenres has the inbox ask Last.fm for genres, as far as the settings ask
+// for them and there is a key.
+func useGenres(in *inbox.Service, set settings.Settings) {
+	if !set.Genres {
+		return
+	}
+	key := os.Getenv(lastfmKeyEnv)
+	if key == "" {
+		slog.Info("importing without genres: " + lastfmKeyEnv + " is not set")
+		return
+	}
+	in.UseGenres(lastfm.New(nil, key))
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {

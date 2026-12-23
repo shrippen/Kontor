@@ -10,7 +10,7 @@
   <label class="field"><span class="field-label">{{t $l "inbox.upload.name"}}</span><input class="input" type="text" name="name" autocomplete="off" maxlength="200"></label>
   <label class="field"><span class="field-label">{{t $l "inbox.upload.folder"}}</span><input class="input" type="file" name="file" webkitdirectory></label>
   <label class="field"><span class="field-label">{{t $l "inbox.upload.files"}}</span><input class="input" type="file" name="file" multiple></label>
-  <div class="btn-row wide"><button class="btn btn-primary btn-sm">{{t $l "inbox.upload.send"}}</button></div>
+  <div class="btn-row wide"><button class="btn btn-accent btn-sm">{{t $l "inbox.upload.send"}}</button></div>
   <div class="progress wide" hidden><div class="progress-head" role="status"><span data-upload-text>0 %</span></div><div class="progress-bar"><i></i></div></div>
 </form></details>
 <script src="/static/upload.js" defer></script>{{end}}
@@ -18,16 +18,17 @@
 {{if .Data.Asked}}<p class="callout" role="status">{{t $l "inbox.asked" (num $l .Data.Taken) (num $l .Data.Skipped)}}</p>{{end}}
 {{if .Data.Hits}}<p class="callout" role="status">{{t $l "inbox.hits"}} {{range $i, $f := .Data.Hits}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}</p>{{end}}
 {{if .Data.Pick}}<form id="many" class="btn-row" method="post" action="/eingang/vorschau-alle"><button class="btn btn-sm">{{t $l "inbox.previewmany"}}</button>
-  <button class="btn btn-primary btn-sm" formaction="/eingang/einlagern-alle">{{t $l "inbox.storemany"}}</button>
+  <button class="btn btn-accent btn-sm" formaction="/eingang/einlagern-alle">{{t $l "inbox.storemany"}}</button>
   <button class="btn btn-sm" formaction="/eingang/suchen-alle">{{t $l "inbox.searchmany"}}</button>
   <label><span class="sr-only">{{t $l "inbox.lane"}}</span><select class="select" name="lane"><option value="auto">auto</option><option value="preview">preview</option><option value="prepare">prepare</option><option value="bootleg">bootleg</option></select></label>
   <button class="btn btn-sm" formaction="/eingang/verschieben-alle">{{t $l "inbox.movemany"}}</button>
   <button class="btn btn-danger btn-sm" formaction="/eingang/loeschen-alle">{{t $l "inbox.trashmany"}}</button></form>
 <p class="sub">{{t $l "inbox.previewmany.hint"}}</p>
 <p class="sub">{{t $l "inbox.shelvehint"}}</p>{{end}}
+<p class="sub keys"><kbd>J</kbd> <kbd>K</kbd> {{t $l "keys.album"}} · <kbd>1</kbd>–<kbd>9</kbd> {{t $l "keys.choose"}} · <kbd>↵</kbd> {{t $l "keys.preview"}}{{if .Data.Pick}} · <kbd>X</kbd> {{t $l "keys.pick"}}{{end}}</p>
 <div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "inbox.folder"}}</th><th>{{t $l "inbox.best"}}</th><th>{{t $l "inbox.match"}}</th><th>{{t $l "inbox.others"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
-  <tbody>{{range .Data.Results}}<tr>
+  <tbody>{{range .Data.Results}}<tr data-item="{{.Folder}}" tabindex="-1">
     <td data-label="{{t $l "inbox.folder"}}">{{if $.Data.Pick}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Folder}}" form="many"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg></span><span class="sr-only">{{t $l "inbox.pick" .Folder}}</span></label> {{end}}<span class="path-blocks">{{range $i, $p := parts .Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>
     {{if .Problem}}<td data-label="{{t $l "inbox.best"}}" colspan="3"><span class="pill" data-state="warn">{{t $l "inbox.problem"}}</span> {{.Problem}}</td>
     {{else if .Bootleg}}<td data-label="{{t $l "inbox.best"}}" colspan="3">{{t $l "inbox.bootleg"}}{{if .Import}} <span class="pill" data-state="{{pill .Import}}">{{t $l (print "inbox.import." .Import)}}</span>{{end}}</td>
@@ -38,9 +39,10 @@
     <td data-label="{{t $l "inbox.action"}}">{{if .Askable}}<form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Folder}}">
       {{if .Choices}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{range .Choices}}<option value="{{.ReleaseID}}">{{.Title}} – {{.Artist}}{{if .Year}} ({{.Year}}){{end}}{{if .Format}} · {{.Format}}{{end}}{{if not .Unscored}} · {{.Percent}} %{{end}}{{if .Missing}} · {{t $l "inbox.missing" (num $l .Missing)}}{{end}}</option>{{end}}</select></label>{{end}}
       {{if not .Bootleg}}<label><span class="sr-only">{{t $l "inbox.other"}}</span><input class="input" type="text" name="other" placeholder="{{t $l "inbox.other"}}" autocomplete="off"></label>{{end}}
-      <button class="btn btn-sm">{{t $l "inbox.preview"}}</button></form>{{end}}
+      <button class="btn btn-sm" data-preview>{{t $l "inbox.preview"}}</button></form>{{end}}
       {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if not .Next.IsZero}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}
-      {{if and .Askable (not .Bootleg)}}<details class="fold"><summary>{{t $l "inbox.source"}}{{with .Source.Host}}: {{.}}{{end}}</summary>
+      {{if and .Askable (not .Bootleg)}}<form method="post" action="/eingang/eintragen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.start"}}</button></form>
+      <details class="fold"><summary>{{t $l "inbox.source"}}{{with .Source.Host}}: {{.}}{{end}}</summary>
       {{with .Source.URL}}<p class="sub"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a></p>{{end}}
       <form class="btn-row" method="post" action="/eingang/quelle"><input type="hidden" name="folder" value="{{.Folder}}"><label><span class="sr-only">{{t $l "inbox.source.url"}}</span><input class="input" type="url" name="source" value="{{.Source.URL}}" placeholder="https://…" maxlength="500" autocomplete="off"></label>
       <button class="btn btn-sm">{{t $l "inbox.source.keep"}}</button></form>
@@ -74,7 +76,7 @@
     {{if .Computing}}<p class="callout">{{t $l "inbox.computing"}}</p>
     {{else if .Stale}}<p class="callout callout-warn">{{t $l "inbox.stale"}}</p>
     {{else if .Plan}}<form class="btn-row" method="post" action="/eingang/einlagern"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="change" value="{{.PlanID}}">
-      <button class="btn btn-primary btn-sm">{{t $l "inbox.store"}}</button></form>{{end}}</td></tr>{{end}}{{end}}</tbody>
+      <button class="btn btn-accent btn-sm">{{t $l "inbox.store"}}</button></form>{{end}}</td></tr>{{end}}{{end}}</tbody>
 </table></div>
 {{end}}
 {{end}}

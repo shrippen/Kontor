@@ -22,6 +22,9 @@ var version = "dev"
 
 const (
 	configEnv     = "KONTOR_CONFIG"
+	secretEnv     = "KONTOR_SECRET_KEY"
+	pluginDir     = "plugins" // in the config folder
+	stagingDir    = "staging" // in the config folder
 	defaultConfig = "/config"
 
 	headerTimeout = 10 * time.Second
@@ -47,13 +50,16 @@ func (a *app) serve(ctx context.Context) error {
 	}
 
 	defer a.tellNavidrome(ctx)()
+	defer a.getAlbums(ctx)()
 	go a.backup(ctx)
 	go a.rescan(ctx)
 	go a.checkSound(ctx)
+	go a.checkRevised(ctx)
 	go a.watchInbox(ctx)
 	go a.work(ctx)
+	go a.artists.Run(ctx)
 
-	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(a.library, a.inbox, a.history, a.auth), ReadHeaderTimeout: headerTimeout}
+	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(a.library, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth), ReadHeaderTimeout: headerTimeout}
 	failed := make(chan error, 1)
 	go func() { failed <- server.ListenAndServe() }()
 	slog.Info("kontor runs", "version", version, "listen", a.set.Listen, "read_only", a.set.ReadOnly)

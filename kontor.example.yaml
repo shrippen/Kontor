@@ -57,6 +57,12 @@ tempo: true
 # with the programs ffmpeg and keyfinder-cli, from its first 20 minutes.
 key: true
 
+# On import, ask Last.fm for the genres of each track that has none, once per
+# album: up to five, only names MusicBrainz knows as genres, else those of the
+# album artist. Needs an API key in KONTOR_LASTFM_KEY, never in this file;
+# without one no genres are asked for.
+genres: true
+
 # On import, empty the COMMENT tag of each track in the library and remove
 # its embedded pictures when the album keeps its cover as a file: its own
 # (cover.jpg ...) or the embedded front cover, saved as cover.*. Tracks with
@@ -68,17 +74,28 @@ tidy: true
 # Navidrome's address, e.g. http://navidrome:4533. After a change Kontor has
 # it read the changed folders; empty: off. The login of an admin comes from
 # KONTOR_NAVIDROME_USER and KONTOR_NAVIDROME_PASSWORD, never from this file.
+# Kontor also reads, each hour and while read_only too, the artists this user
+# has starred: the page of the artists suggests them.
 navidrome: ""
 # Navidrome's number of the library that is this music. Its folder must be
 # the one under library above, not one above or below: Navidrome skips a
 # folder it does not find without telling Kontor.
 navidrome_library: 1
 
-# How long an answer of MusicBrainz or LRCLIB is kept before it is asked
+# Messages about new releases of watched artists and about albums of prepare
+# that are found: an Apprise API or webhook address in the environment
+# variable KONTOR_NOTIFY_URL, never in this file.
+
+# How long an answer of MusicBrainz, LRCLIB or Last.fm is kept before it is asked
 # again: answers_for what they had, misses_for "nothing there"; 0s keeps
 # none. A preview you ask for with a release, and kontor search, always ask.
 answers_for: 168h
 misses_for: 24h
+
+# Plugins that fetch albums lie in plugins/ beside this file, one folder
+# each (plugins/README.md); what they load is checked in staging/ there.
+# Their sign-ins are stored encrypted with KONTOR_SECRET_KEY from the
+# environment ("openssl rand -base64 32"), never in this file.
 
 # Folder and file names, written as in beets. The first rule that fits
 # counts; the last has no "when". "when" names fields and a text each must

@@ -5,6 +5,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/services/change"
+	"kontor/internal/wrkit"
 )
 
 // There is the album of the library a folder would come in again as, with
@@ -25,13 +26,17 @@ const (
 	ThereFolder ThereKind = iota
 	// ThereRelease: another folder holds the same release; storing adds it twice.
 	ThereRelease
+	// ThereNames: an album of the same artist and title is there, as another
+	// release or without an ID; storing adds it beside that one.
+	ThereNames
 )
 
-// Lacks says the album of the library has fewer tracks than the release.
-func (t There) Lacks() bool { return t.Old.Tracks < t.New.Expected }
+// Lacks says the album of the library has fewer tracks than the release it
+// is of; of another release the tracks cannot be told.
+func (t There) Lacks() bool { return t.Kind != ThereNames && t.Old.Tracks < t.New.Expected }
 
 // Twice says storing the folder would add the album a second time.
-func (t There) Twice() bool { return t.Kind == ThereRelease }
+func (t There) Twice() bool { return t.Kind != ThereFolder }
 
 // asked is a row with its preview, as read and thereIn take them.
 type asked struct {
@@ -43,22 +48,52 @@ type asked struct {
 type catalogue struct {
 	ofRelease map[string][]string
 	sound     map[string]model.Sound
+	named     map[string][]string // folders by nameOf
+}
+
+// nameOf is what albums of the same artist and title share; "" if one lacks.
+func nameOf(artist, title string) string {
+	if artist == "" || title == "" {
+		return ""
+	}
+	return wrkit.TitleKey(artist) + "\x00" + wrkit.TitleKey(title)
+}
+
+// named finds the folders of the albums with these names (nameOf).
+func (s *Service) named(names map[string]bool) (map[string][]string, error) {
+	delete(names, "")
+	out := map[string][]string{}
+	if len(names) == 0 {
+		return out, nil
+	}
+	err := s.albums.Names(func(folder, artist, title string) {
+		if name := nameOf(artist, title); names[name] {
+			out[name] = append(out[name], folder)
+		}
+	})
+	return out, err
 }
 
 // read loads the catalogue for all rows in two rounds of queries (the
-// folders of their releases, then the sound of every folder to look at),
+// folders of their releases and names, then the sound of every folder to look at),
 // not in some per row.
 func (s *Service) read(rows []asked) (catalogue, error) {
 	var releases []string
+	names := map[string]bool{}
 	for _, row := range rows {
 		if !askable(row.r.Import) || row.r.Bootleg {
 			continue
 		}
-		releases = append(releases, chosen(row.r, row.planned).ReleaseID)
+		release := chosen(row.r, row.planned)
+		releases = append(releases, release.ReleaseID)
+		names[nameOf(release.Artist, release.Title)] = true
 	}
 	var cat catalogue
 	var err error
 	if cat.ofRelease, err = s.albums.OfReleases(releases); err != nil {
+		return cat, err
+	}
+	if cat.named, err = s.named(names); err != nil {
 		return cat, err
 	}
 
@@ -75,9 +110,10 @@ func (s *Service) read(rows []asked) (catalogue, error) {
 
 // tryFolders lists the folders a row's album may be in, best first: the
 // folder its import ran into, the folder the preview names, the albums
-// with the release's ID.
+// with the release's ID, those with its names.
 func tryFolders(r Result, planned model.Change, cat catalogue) []string {
-	return append([]string{r.Existing, target(r, planned)}, cat.ofRelease[chosen(r, planned).ReleaseID]...)
+	release := chosen(r, planned)
+	return slices.Concat([]string{r.Existing, target(r, planned)}, cat.ofRelease[release.ReleaseID], cat.named[nameOf(release.Artist, release.Title)])
 }
 
 // target is the folder the preview names, "" if none or it is stale: a
@@ -91,7 +127,7 @@ func target(r Result, planned model.Change) string {
 
 // thereIn finds the album of the library the folder's release is in
 // already: the folder its import ran into, the folder the preview names,
-// or an album with the release's ID. Nil when there is none, or the
+// an album with the release's ID, or one with its names. Nil when there is none, or the
 // folder is held by an import (the album is its own).
 func thereIn(r Result, planned model.Change, cat catalogue) *There {
 	if !askable(r.Import) || r.Bootleg {
@@ -105,9 +141,12 @@ func thereIn(r Result, planned model.Change, cat catalogue) *There {
 			continue
 		}
 
-		kind := ThereRelease
-		if folder == r.Existing || folder == target(r, planned) {
+		kind := ThereNames
+		switch {
+		case folder == r.Existing, folder == target(r, planned):
 			kind = ThereFolder
+		case slices.Contains(cat.ofRelease[release.ReleaseID], folder):
+			kind = ThereRelease
 		}
 		return &There{Folder: folder, Release: release.ReleaseID, Kind: kind, Old: old, New: withExpected(r.Sound, release.Tracks)}
 	}
@@ -132,7 +171,7 @@ func chosen(r Result, planned model.Change) model.Candidate {
 			}
 		}
 		if ids := wanted[model.TagReleaseID]; len(ids) > 0 {
-			return model.Candidate{ReleaseID: ids[0]}
+			return model.Candidate{ReleaseID: ids[0], Artist: wrkit.Get(wanted, model.TagAlbumArtist), Title: wrkit.Get(wanted, model.TagAlbum)}
 		}
 	}
 	if len(r.Candidates) == 0 {

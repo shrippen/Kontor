@@ -653,7 +653,7 @@ func (s *Service) run(change model.Change) error {
 		replaced, unreadOld = s.entry(change.Replaces)
 		unread = errors.Join(unread, unreadOld)
 	}
-	if err := s.changes.Finish(change, entry, replaced); err != nil {
+	if err := s.changes.Finish(change, entry, replaced, time.Now()); err != nil {
 		return err
 	}
 	s.announce(change)

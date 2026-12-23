@@ -34,10 +34,10 @@ All under `internal/` unless the path starts elsewhere.
 | `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove). |
 | `checks/` | Pure: an album's files = its entry in the catalogue and its findings (incomplete, no cover, foreign files ...). |
 | `lrc/` | Pure: read, shift and write lyric lines with times. |
-| `wrkit/` | Pure: what Kontor borrows from wrtag's calculations, in Kontor's own types (tags a release would write, similarity), and reading values from tags (a year, a track number), and comparing file names (without extension, case and Unicode form). |
+| `wrkit/` | Pure: what Kontor borrows from wrtag's calculations, in Kontor's own types (tags a release would write, similarity), and reading values from tags (a year, a track number), and comparing file names (without extension, case and Unicode form) and names of artists and albums (without case and signs). |
 | `model/`, `settings/`, `i18n/`, `crypto/` | Types and names every block may use; `kontor.yaml`; texts; encryption of secrets. |
 | `arch/` | The test that keeps the blocks apart. |
-| `testkit/` | Help for tests: sample albums, a writer that fails at step n. |
+| `testkit/` | Help for tests: sample albums, a new empty database, a writer that fails at step n. |
 | `plugins/` | Plugins as programs of their own (plugin). They share no code with Kontor and are not in the image. |
 
 ## Layers
@@ -138,20 +138,24 @@ edit, cover, lyrics, moving folders, undo):
 ## Known deviations
 
 - Phase 0 built only the first blocks. Missing: the topics under `services/` except
-  `auth`, `history`, `inbox` and `library` (which also edits tags), the findings in
-  `checks`, `lrc`, `crypto`, `plugins/`, and the steps tags and picture. The repeated
+  `auth`, `fetch`, `history`, `inbox`, `library` (which also edits tags), `waiting`
+  and `watch`, the findings in `checks`, `lrc`, and the steps tags and picture. The repeated
   search of `prepare` is in `inbox`: it is the same search on a slower beat. The damage
   check of the library is in `library` until `health` exists.
 - `jobs` is only the queue of the owner's requests (preview, store, move, trash, split,
   search, undo, retry), one after the other, in memory: lost on restart. Missing: resuming, locking
   folders (`services/change` runs one change at a time under a lock of its own), and the
-  other runs (scan, damage check, backup and the inbox watch are goroutines of `cmd/kontor`; the limit
+  other runs (scan, damage check, comparing albums with MusicBrainz, backup and the inbox watch are goroutines of `cmd/kontor`;
+  `watch` serves a queue of its own, so its requests run while read-only and delay no import; the limit
   of one request per second to MusicBrainz holds per process).
 - Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
   new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the
   size of the files edited.
+- `services/fetch` runs plugins, searches and sign-ins itself, not through `jobs`: a download takes
+  minutes, must be stopped alone and goes on after a restart, which the queue in memory cannot. It
+  writes only below its staging folder until `services/change` takes the files into the inbox.
 - `%aunique` tells albums apart only where the catalogue of all albums is at hand (the
   maintenance page); `services/inbox` computes a new album's path without it, and
   `services/change` refuses a second album for a folder.
-- The Navidrome login does not go through `crypto`: it comes from the environment and is only
-  in memory (owner, 22.12.2026).
+- The Navidrome login, the key of Last.fm, the token of Discogs and the address of the messages
+  do not go through `crypto`: they come from the environment and are only in memory (owner, 22. and 23.12.2026).

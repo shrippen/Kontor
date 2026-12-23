@@ -2,15 +2,27 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"log/slog"
 	"os"
 	"time"
 
+	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/drivers/navidrome"
+	"kontor/internal/drivers/notify"
+	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
+	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 )
+
+// notifyEnv is where messages go (B-04), an Apprise or webhook address. It
+// is a secret: only ever in the environment and in memory.
+const notifyEnv = "KONTOR_NOTIFY_URL"
+
+// revisedBeat is how often some albums are compared with MusicBrainz.
+const revisedBeat = time.Hour
 
 // The Navidrome login is only ever in the environment and in memory.
 const (
@@ -70,6 +82,23 @@ func (a *app) checkSound(ctx context.Context) {
 	}
 }
 
+// checkRevised compares some albums each hour with MusicBrainz (Z-03), first
+// once the library had time to be read.
+func (a *app) checkRevised(ctx context.Context) {
+	tick := time.NewTicker(revisedBeat)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		if err := a.library.CheckRevised(ctx, a.source, time.Now()); err != nil && ctx.Err() == nil {
+			slog.Error("look for changed entries", "err", err)
+		}
+	}
+}
+
 // scan reads the library while no change runs (ARCHITECTURE: two runs never
 // hold the same folder).
 func (a *app) scan(ctx context.Context) (library.Result, error) {
@@ -88,6 +117,26 @@ func (a *app) watchInbox(ctx context.Context) {
 	a.inbox.Watch(ctx, mode)
 }
 
+// newWatch watches artists and sends the messages, also about what the inbox
+// found. Its run (artists.Run) asks every artist once a day, also while
+// read-only: it changes no music.
+func newWatch(d *sql.DB, mb *musicbrainz.Client, in *inbox.Service, getter watch.Getter) *watch.Service {
+	var sender watch.Sender
+	if address := os.Getenv(notifyEnv); address != "" {
+		client, err := notify.New(address, nil)
+		if err != nil {
+			slog.Warn("no messages are sent", "variable", notifyEnv, "err", err)
+		} else {
+			sender = client
+		}
+	}
+	artists := watch.New(repos.NewWatched(d), repos.NewAlbums(d), mb, sender, getter)
+	if sender != nil {
+		in.OnHit(artists.Report)
+	}
+	return artists
+}
+
 // work does what the owner asks for on the pages (store, move, undo), one
 // after the other; nothing while the read-only switch is on.
 func (a *app) work(ctx context.Context) {
@@ -97,14 +146,38 @@ func (a *app) work(ctx context.Context) {
 	a.queue.Serve(ctx)
 }
 
+// getAlbums runs the downloads of the plugins beside the server. stop ends
+// them and returns once no plugin is left.
+func (a *app) getAlbums(ctx context.Context) (stop func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		a.fetch.Serve(ctx)
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
 // newRefresh tells Navidrome about changes (A-07), or is nil: no address,
 // no login, or read-only, where nothing changes.
 func newRefresh(set settings.Settings) *library.Refresh {
-	user, password := os.Getenv(navidromeUserEnv), os.Getenv(navidromePasswordEnv)
-	if set.ReadOnly || set.Navidrome == "" || user == "" || password == "" {
+	client := newNavidrome(set)
+	if set.ReadOnly || client == nil {
 		return nil
 	}
-	return library.NewRefresh(navidrome.New(set.Navidrome, user, password, set.NavidromeLibrary))
+	return library.NewRefresh(client)
+}
+
+// newNavidrome is nil without an address or a login.
+func newNavidrome(set settings.Settings) *navidrome.Client {
+	user, password := os.Getenv(navidromeUserEnv), os.Getenv(navidromePasswordEnv)
+	if set.Navidrome == "" || user == "" || password == "" {
+		return nil
+	}
+	return navidrome.New(set.Navidrome, user, password, set.NavidromeLibrary)
 }
 
 // tellNavidrome runs beside the server. stop asks a last time for what
