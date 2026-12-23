@@ -62,7 +62,8 @@ var (
 type Settings struct {
 	Inbox   string `yaml:"inbox"`
 	Library string `yaml:"library"`
-	// Trash must be on the file system of the library, outside of it.
+	// Trash must be outside of the library; on another file system it needs
+	// rsync.
 	Trash string `yaml:"trash"`
 	// ReadOnly keeps every music file as it is. On until switched off.
 	ReadOnly bool   `yaml:"read_only"`

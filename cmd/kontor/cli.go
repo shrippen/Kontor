@@ -22,6 +22,8 @@ import (
 	"kontor/internal/drivers/lastfm"
 	"kontor/internal/drivers/lyrics"
 	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/drivers/rsync"
+	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/match"
 	"kontor/internal/model"
@@ -136,7 +138,7 @@ func open() (*app, error) {
 	}
 	folders := set.Folders()
 	log, queue := repos.NewChanges(d), jobs.New()
-	changes := change.New(log, repos.NewMark(d), apply.New(folders, mode), folders)
+	changes := change.New(log, repos.NewMark(d), newWriter(folders, mode), folders)
 	refresh := newRefresh(set)
 	if refresh != nil {
 		changes.OnApplied(refresh.Changed)
@@ -179,6 +181,21 @@ func open() (*app, error) {
 		refresh: refresh,
 		source:  mb,
 	}, nil
+}
+
+// newWriter wires what writes in the music folders; without rsync it refuses
+// to move files between file systems.
+func newWriter(folders files.Folders, mode apply.Mode) *apply.Writer {
+	writer := apply.New(folders, mode)
+	copier, err := rsync.New(rsync.Program)
+	if err != nil {
+		slog.Debug("files stay on their file system", "err", err)
+		return writer
+	}
+	// A stop of the program must not turn a change around: as after any
+	// crash, the next start finishes it.
+	writer.UseCopy(func(from, to string) error { return copier.Copy(context.Background(), from, to) })
+	return writer
 }
 
 // newFetch wires the service that gets albums through plugins.
