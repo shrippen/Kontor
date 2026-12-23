@@ -190,6 +190,7 @@ func TestFetchHave(t *testing.T) {
 // name counts.
 func TestWatchLearnedName(t *testing.T) {
 	w := newWorld(t)
+	w.source.groups[bo] = []model.ReleaseGroup{album("1", "1990")}
 	if err := w.releases(context.Background(), bo, time.Now()); err != nil {
 		t.Fatal(err)
 	}
