@@ -105,7 +105,7 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 
 	var changed, gone []string
 	for folder, list := range now {
-		if again[folder] || !same(before[folder], list) {
+		if again[folder] || !scan.Same(before[folder], list) {
 			changed = append(changed, folder)
 		}
 	}
@@ -390,24 +390,6 @@ func (s *Service) store(done <-chan model.Entry, total int) error {
 		return nil
 	}
 	return flush()
-}
-
-// same tells whether a folder is as the catalogue knows it.
-func same(before, now []model.File) bool {
-	if len(before) != len(now) {
-		return false
-	}
-	byName := make(map[string]model.File, len(before))
-	for _, file := range before {
-		byName[file.Name] = file
-	}
-	for _, file := range now {
-		known, ok := byName[file.Name]
-		if !ok || known.Size != file.Size || !known.Changed.Equal(file.Changed) {
-			return false
-		}
-	}
-	return true
 }
 
 // Difference is an album beets and the catalogue do not agree on.

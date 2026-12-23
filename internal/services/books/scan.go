@@ -1,0 +1,216 @@
+package books
+
+import (
+	"cmp"
+	"context"
+	"log/slog"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+)
+
+// readers is how many books of a library are read at once. They wait for the
+// disk; few leave it and the CPU to a scan of the music.
+const readers = 2
+
+// disc is a folder that holds a part of the book in the folder above, as
+// audiobookshelf has it: "CD1", "Disc 02".
+var disc = regexp.MustCompile(`(?i)^(cd|dis[ck])[ _-]*\d{1,3}$`)
+
+// Result counts what a scan did.
+type Result struct {
+	Books int // in the library now
+	Read  int // new or changed
+	Gone  int
+}
+
+// Scan reads every book of a library that is new, has changed since the last
+// time or could not be read then. Stopped halfway, the next goes on from there.
+//
+// still runs the look at the folders while no change moves any; it may refuse.
+// Reading the books takes long and runs after it, so changes need not wait: a
+// book that moves meanwhile is left to the next scan.
+func (s *Service) Scan(ctx context.Context, library string, still func(look func() error) error) (Result, error) {
+	found, err := s.shelf(library)
+	if err != nil {
+		return Result{}, err
+	}
+
+	found.progress.set(Progress{Running: true})
+	var result Result
+	var todo map[string][]model.File
+	// First without the lock: a folder that does not answer must not hold up
+	// the changes of the others.
+	if err = identify(found); err == nil {
+		err = still(func() error {
+			var err error
+			result, todo, err = s.look(ctx, found)
+			return err
+		})
+	}
+	if err == nil {
+		err = s.readAll(ctx, found, todo)
+	}
+
+	end := Progress{Read: result.Read, Total: result.Read}
+	if err != nil {
+		end.Err = err.Error()
+	}
+	found.progress.set(end)
+	return result, err
+}
+
+// look compares the folders with the catalogue: it drops the books that are
+// gone and returns the files of those to read.
+func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]model.File, error) {
+	audio, bare, err := scan.List(ctx, lib.Folders, model.RootLibrary)
+	if err != nil {
+		return Result{}, nil, err
+	}
+	before, err := lib.Books.Files()
+	if err != nil {
+		return Result{}, nil, err
+	}
+	now := gather(audio, bare)
+	if len(now) == 0 && len(before) > 0 {
+		return Result{}, nil, errEmpty
+	}
+	again, err := s.again(lib)
+	if err != nil {
+		return Result{}, nil, err
+	}
+
+	todo := map[string][]model.File{}
+	for folder, list := range now {
+		if slices.Contains(again, folder) || !scan.Same(before[folder], list) {
+			todo[folder] = list
+		}
+	}
+	var gone []string
+	for folder := range before {
+		if now[folder] == nil {
+			gone = append(gone, folder)
+		}
+	}
+	return Result{Books: len(now), Read: len(todo), Gone: len(gone)}, todo, lib.Books.Drop(gone)
+}
+
+// identify makes sure the folder is not another than the one adopted. Unlike
+// the music, a library with a name gets its mark by kontor adopt alone, so
+// nothing is stored here; one that was never adopted is read all the same.
+func identify(lib *shelf) error {
+	found, err := scan.Mark(lib.Folders)
+	if err != nil {
+		return err
+	}
+	known, err := lib.Marks.Get()
+	if err != nil {
+		return err
+	}
+	if known != "" && found != known {
+		return errOther
+	}
+	return nil
+}
+
+// again names the books to read whether they changed or not: what could not
+// be read may have been the network, and the program for chapters may be there
+// by now.
+func (s *Service) again(lib *shelf) ([]string, error) {
+	cards, err := lib.Books.Cards()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, book := range cards {
+		if book.Again || (book.Unchaptered && s.chapters != nil) {
+			out = append(out, book.Folder)
+		}
+	}
+	return out, nil
+}
+
+// gather makes the books of the folders scan.List found. The files of a
+// folder for a disc go to the book above, by their names below it:
+//
+//	Fog/desc.txt, Fog/CD1/1.mp3 ─► Fog: desc.txt, CD1/1.mp3
+func gather(audio, bare map[string][]model.File) map[string][]model.File {
+	out := map[string][]model.File{}
+	for folder, list := range audio {
+		book, below := folder, ""
+		if above := path.Dir(folder); above != "." && disc.MatchString(path.Base(folder)) {
+			book, below = above, path.Base(folder)
+		}
+		for _, file := range list {
+			file.Name = path.Join(below, file.Name)
+			out[book] = append(out[book], file)
+		}
+	}
+
+	// A book all in discs has its texts and cover in a folder without audio.
+	for folder := range out {
+		if audio[folder] == nil {
+			out[folder] = append(out[folder], bare[folder]...)
+		}
+		// What lies in the book itself goes before what its discs have.
+		slices.SortFunc(out[folder], func(a, b model.File) int {
+			return cmp.Or(cmp.Compare(strings.Count(a.Name, "/"), strings.Count(b.Name, "/")), cmp.Compare(a.Name, b.Name))
+		})
+	}
+	return out
+}
+
+// readAll reads many books, several at once, and stores each as it is done.
+func (s *Service) readAll(ctx context.Context, lib *shelf, todo map[string][]model.File) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	folders := make(chan string)
+	go func() {
+		defer close(folders)
+		for folder := range todo {
+			select {
+			case folders <- folder:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+
+	var workers sync.WaitGroup
+	lib.progress.set(Progress{Running: true, Total: len(todo)})
+	for range readers {
+		workers.Go(func() {
+			for folder := range folders {
+				if err := s.store(ctx, lib, folder, todo[folder]); err != nil {
+					cancel(err)
+					return
+				}
+				lib.progress.step()
+			}
+		})
+	}
+	workers.Wait()
+	return context.Cause(ctx)
+}
+
+// store reads a book and puts it into the catalogue, unless it is gone by now.
+func (s *Service) store(ctx context.Context, lib *shelf, folder string, list []model.File) error {
+	book, err := s.read(ctx, lib, folder, list)
+	if err != nil {
+		return err
+	}
+	there, err := scan.Exists(lib.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	if err != nil {
+		return err
+	}
+	if !there {
+		slog.Info("the book moved while it was read", "library", lib.Name, "folder", folder)
+		return nil
+	}
+	return lib.Books.Put(book)
+}

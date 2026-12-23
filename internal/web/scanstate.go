@@ -14,8 +14,21 @@ type scanState struct {
 	Err     string `json:"err"`
 }
 
-func (s *server) scanState(w http.ResponseWriter, _ *http.Request) {
+// statePath is where the page asks; ?bibliothek= names one of the audiobooks.
+const (
+	statePath  = "/stand"
+	stateShelf = "bibliothek"
+)
+
+func (s *server) scanState(w http.ResponseWriter, r *http.Request) {
 	p := s.library.Progress()
+	if name := r.URL.Query().Get(stateShelf); name != "" {
+		var err error
+		if p, err = s.bookScan(name); err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(scanState{Running: p.Running, Read: p.Read, Total: p.Total, Err: p.Err})

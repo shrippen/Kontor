@@ -75,6 +75,25 @@ album.broken: unreadable
 album.better: Look for a better copy
 album.nolyrics: This track has no lyrics.
 album.tagsof: "Tags of %s"
+books.found: "%s books"
+books.search: "Title, author, series or narrator"
+books.sort.author: Author
+books.sort.series: Series
+books.sort.title: Title
+books.none: No book fits this search.
+books.empty: No book read yet.
+books.scan: "Reading the library: %s of %s books"
+book.part: "%s, part %s"
+book.readby: "Read by %s"
+book.audio: "Audio files: %s"
+book.broken: "Not readable: %s"
+book.about: Description
+book.chapters: Chapters
+book.chapter: Chapter
+book.start: Start
+book.nochapters: The file has no chapters.
+book.unread: "Not all could be read, nor any chapters. The next scan tries again."
+book.unchaptered: "The chapters are not read: Kontor needs the program ffmpeg for that."
 tab.titel: Tracks
 tab.texte: Lyrics
 tab.tags: Tags

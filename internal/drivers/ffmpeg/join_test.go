@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -505,5 +506,27 @@ func TestJoinFlushFails(t *testing.T) {
 	// The working folder stays here: such a folder cannot be emptied either.
 	if _, err := os.Lstat(filepath.Join(out, "book.m4b")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the book is there: %v", err)
+	}
+}
+
+// What a book was joined with is read again; an mp3 without chapters has none.
+func TestChapters(t *testing.T) {
+	c := realClient(t)
+	dir := t.TempDir()
+	part := makeTone(t, c, filepath.Join(dir, "a.mp3"), 3)
+	want := []model.Chapter{{Title: "Fög"}, {Start: 1500 * time.Millisecond, Title: "Sea"}}
+	book := filepath.Join(dir, "b.m4b")
+	if err := c.Join(context.Background(), []Part{part}, want, book, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := c.Chapters(context.Background(), book); err != nil || !slices.Equal(got, want) {
+		t.Errorf("%+v, %v", got, err)
+	}
+	if got, err := c.Chapters(context.Background(), part.File); err != nil || len(got) != 0 {
+		t.Errorf("mp3: %+v, %v", got, err)
+	}
+	if _, err := c.Chapters(context.Background(), filepath.Join(dir, "none.m4b")); err == nil {
+		t.Error("read a file that is not there")
 	}
 }

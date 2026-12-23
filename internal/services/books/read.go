@@ -1,0 +1,225 @@
+package books
+
+import (
+	"cmp"
+	"context"
+	"log/slog"
+	"path"
+	"slices"
+	"strings"
+	"time"
+
+	"go.senan.xyz/natcmp"
+
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/plan"
+	"kontor/internal/wrkit"
+)
+
+// mp4 are the files whose chapters are read in a book of several files too;
+// of the many mp3 of a book each is a chapter.
+var mp4 = []string{".m4b", ".m4a"}
+
+// read sums a book up from its files. What cannot be read is left out and
+// tried again by the next scan; an error ends the scan.
+func (s *Service) read(ctx context.Context, lib *shelf, folder string, list []model.File) (model.BookEntry, error) {
+	found, err := scan.Read(lib.Folders, model.Place{Root: model.RootLibrary, Rel: folder}, list)
+	if err != nil {
+		return model.BookEntry{}, err
+	}
+	inOrder(found.Tracks)
+
+	book := described(found)
+	r := reader{lib: lib, found: found, book: &book}
+	r.texts()
+	r.cover()
+	err = r.chapters(ctx, s.chapters)
+	return book, err
+}
+
+// inOrder sorts the files of a book as they are heard: disc by disc, by their
+// numbers if all have one, else by their names, "2.mp3" before "10.mp3".
+func inOrder(tracks []model.Track) {
+	numbered := !slices.ContainsFunc(tracks, func(t model.Track) bool { return wrkit.Number(t.Tags, model.TagTrack) == 0 })
+	slices.SortFunc(tracks, func(a, b model.Track) int {
+		order := natcmp.Compare(strings.ToLower(path.Dir(a.Place.Rel)), strings.ToLower(path.Dir(b.Place.Rel)))
+		if numbered {
+			order = cmp.Or(order, cmp.Compare(wrkit.Number(a.Tags, model.TagDisc), wrkit.Number(b.Tags, model.TagDisc)),
+				cmp.Compare(wrkit.Number(a.Tags, model.TagTrack), wrkit.Number(b.Tags, model.TagTrack)))
+		}
+		return cmp.Or(order, natcmp.Compare(a.Place.Rel, b.Place.Rel), cmp.Compare(a.Place.Rel, b.Place.Rel))
+	})
+}
+
+// described is what the files and the folder say of a book. Its tags are
+// those of the first file that can be read.
+func described(found model.Folder) model.BookEntry {
+	var tags model.Tags
+	if first := slices.IndexFunc(found.Tracks, readable); first >= 0 {
+		tags = found.Tracks[first].Tags
+	}
+
+	out := model.BookEntry{Book: plan.ReadBook(tags), Folder: found.Place.Rel, Audio: len(found.Tracks)}
+	for _, track := range found.Tracks {
+		out.Length += track.Length
+		if !readable(track) {
+			out.Broken++
+			out.Again = true
+		}
+		format := strings.ToLower(strings.TrimPrefix(path.Ext(track.Place.Rel), "."))
+		if out.Format != "" && out.Format != format {
+			format = model.CodecMixed
+		}
+		out.Format = format
+		out.Files = append(out.Files, model.BookFile{Problem: track.Problem,
+			File: model.File{Name: below(found, track), Size: track.Size, Changed: track.Changed}})
+	}
+	for _, file := range found.Others {
+		out.Files = append(out.Files, model.BookFile{File: file})
+	}
+
+	// The title of one of many files is that of a chapter.
+	if out.Title == "" && len(found.Tracks) == 1 {
+		out.Title = wrkit.Get(tags, model.TagTitle)
+	}
+	out.Title = cmp.Or(out.Title, path.Base(out.Folder))
+	// "Author/Title", "Author/Series/Title"
+	if author, _, ok := strings.Cut(out.Folder, "/"); ok && len(out.Authors) == 0 {
+		out.Authors = []string{author}
+	}
+	return out
+}
+
+func readable(track model.Track) bool { return track.Problem == "" }
+
+// below is the name of a file in the folder of its book: "CD1/01.mp3".
+func below(found model.Folder, track model.Track) string {
+	if found.Place.Rel == "." {
+		return track.Place.Rel
+	}
+	return strings.TrimPrefix(track.Place.Rel, found.Place.Rel+"/")
+}
+
+// reader adds to a book what lies beside its tags.
+type reader struct {
+	lib   *shelf
+	found model.Folder
+	book  *model.BookEntry
+}
+
+func (r reader) at(name string) model.Place {
+	return model.Place{Root: model.RootLibrary, Rel: path.Join(r.found.Place.Rel, name)}
+}
+
+// failed notes that a part of the book is missing.
+func (r reader) failed(what string, place model.Place, err error) {
+	slog.Warn("a book is read in part", "library", r.lib.Name, "file", place.Rel, "missing", what, "err", err)
+	r.book.Again = true
+}
+
+// texts takes the description and the narrators from desc.txt and reader.txt,
+// which go before the tags as in audiobookshelf.
+func (r reader) texts() {
+	for _, file := range r.found.Others {
+		name := strings.ToLower(file.Name)
+		if name != model.BookDesc && name != model.BookReader {
+			continue
+		}
+		text, err := scan.Text(r.lib.Folders, r.at(file.Name))
+		if err != nil {
+			r.failed(name, r.at(file.Name), err)
+			continue
+		}
+		if text == "" {
+			continue
+		}
+		if name == model.BookDesc {
+			r.book.Description = text
+		} else {
+			r.book.Narrators = plan.SplitPeople([]string{text})
+		}
+	}
+}
+
+// cover takes the first picture that can be shown: cover.jpg, one in a file,
+// any other beside them.
+func (r reader) cover() {
+	var named, inside, others []model.Place
+	for _, file := range r.found.Others {
+		name := strings.ToLower(file.Name)
+		if model.IsCover(name) {
+			named = append(named, r.at(file.Name))
+		} else if model.PictureExts[path.Ext(name)] {
+			others = append(others, r.at(file.Name))
+		}
+	}
+	if first := slices.IndexFunc(r.found.Tracks, func(t model.Track) bool { return t.Pictures > 0 }); first >= 0 {
+		inside = append(inside, r.found.Tracks[first].Place)
+	}
+
+	for _, place := range slices.Concat(named, inside, others) {
+		cover, err := scan.Cover(r.lib.Folders, place)
+		if err != nil {
+			r.failed("cover", place, err)
+			continue
+		}
+		if cover.Color != "" {
+			r.book.Color, r.book.Thumb = cover.Color, cover.Thumb
+			return
+		}
+	}
+}
+
+// chapters puts the chapters of the files one after the other. In a book of
+// several files one without chapters is a chapter itself:
+//
+//	1.m4b (0:00 Fog, 0:40 Sea), 2.mp3 ─► 0:00 Fog, 0:40 Sea, 1:10 2
+func (r reader) chapters(ctx context.Context, from ChapterReader) error {
+	several := len(r.found.Tracks) > 1
+	var start time.Duration
+	for _, track := range r.found.Tracks {
+		var inside []model.Chapter
+		if readable(track) && (!several || slices.Contains(mp4, strings.ToLower(path.Ext(track.Place.Rel)))) {
+			inside = r.inside(ctx, from, track.Place)
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if len(inside) == 0 && several {
+			inside = []model.Chapter{{Title: r.nameOf(track)}}
+		}
+		for _, chapter := range inside {
+			r.book.Chapters = append(r.book.Chapters, model.Chapter{Start: start + chapter.Start, Title: chapter.Title})
+		}
+		start += track.Length
+	}
+	return nil
+}
+
+// inside reads the chapters of one file.
+func (r reader) inside(ctx context.Context, from ChapterReader, place model.Place) []model.Chapter {
+	if from == nil {
+		r.book.Unchaptered = true
+		return nil
+	}
+	file, err := r.lib.Folders.Abs(place)
+	if err != nil {
+		r.failed("chapters", place, err)
+		return nil
+	}
+	chapters, err := from.Chapters(ctx, file)
+	if err != nil && ctx.Err() == nil {
+		r.failed("chapters", place, err)
+	}
+	return chapters
+}
+
+// nameOf names a file as a chapter: by its title, unless that is the book's.
+func (r reader) nameOf(track model.Track) string {
+	title := wrkit.Get(track.Tags, model.TagTitle)
+	if title != "" && title != r.book.Title {
+		return title
+	}
+	return strings.TrimSuffix(path.Base(track.Place.Rel), path.Ext(track.Place.Rel))
+}

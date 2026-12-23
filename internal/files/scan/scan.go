@@ -292,6 +292,24 @@ func listDir(base, abs string, entry fs.DirEntry, dirs *[]string, parents map[st
 	return nil
 }
 
+// Same tells whether a folder is as the catalogue knows it.
+func Same(before, now []model.File) bool {
+	if len(before) != len(now) {
+		return false
+	}
+	byName := make(map[string]model.File, len(before))
+	for _, file := range before {
+		byName[file.Name] = file
+	}
+	for _, file := range now {
+		known, ok := byName[file.Name]
+		if !ok || known.Size != file.Size || !known.Changed.Equal(file.Changed) {
+			return false
+		}
+	}
+	return true
+}
+
 // Read opens the audio files among the names List found. A file that cannot
 // be read keeps its place and says so in Problem.
 func Read(folders files.Folders, place model.Place, names []model.File) (model.Folder, error) {

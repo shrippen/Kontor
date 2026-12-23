@@ -10,12 +10,7 @@ import (
 	"kontor/internal/model"
 )
 
-const (
-	bookExt = ".m4b"
-	// What audiobookshelf reads beside the m4b.
-	descName   = "desc.txt"
-	readerName = "reader.txt"
-)
+const bookExt = ".m4b"
 
 // Tags audiobookshelf reads, by the names TagLib has for their items.
 const (
@@ -80,8 +75,8 @@ func bookTexts(book model.Book, folder string) []Written {
 			out = append(out, Written{Path: path.Join(folder, name), Content: text + "\n"})
 		}
 	}
-	add(descName, book.Description)
-	add(readerName, strings.Join(book.Narrators, model.PeopleSep))
+	add(model.BookDesc, book.Description)
+	add(model.BookReader, strings.Join(book.Narrators, model.PeopleSep))
 	return out
 }
 

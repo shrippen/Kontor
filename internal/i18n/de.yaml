@@ -75,6 +75,25 @@ album.broken: nicht lesbar
 album.better: In besserer Qualität suchen
 album.nolyrics: Dieser Titel hat keinen Liedtext.
 album.tagsof: "Tags von %s"
+books.found: "%s Bücher"
+books.search: "Titel, Autor, Reihe oder Sprecher"
+books.sort.author: Autor
+books.sort.series: Reihe
+books.sort.title: Titel
+books.none: Kein Buch passt zu dieser Suche.
+books.empty: Noch kein Buch eingelesen.
+books.scan: "Liest die Bibliothek ein: %s von %s Büchern"
+book.part: "%s, Teil %s"
+book.readby: "Gelesen von %s"
+book.audio: "Audiodateien: %s"
+book.broken: "Nicht lesbar: %s"
+book.about: Beschreibung
+book.chapters: Kapitel
+book.chapter: Kapitel
+book.start: Beginn
+book.nochapters: Die Datei hat keine Kapitel.
+book.unread: "Nicht alles ließ sich lesen, auch keine Kapitel. Das nächste Einlesen versucht es wieder."
+book.unchaptered: "Die Kapitel sind nicht gelesen: Dafür braucht Kontor das Programm ffmpeg."
 tab.titel: Titel
 tab.texte: Liedtexte
 tab.tags: Tags

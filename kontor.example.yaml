@@ -10,7 +10,8 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # the inbox above is for all. kind: audiobook. Each needs
 # "kontor adopt audiobooks" once before anything changes in it, and again
 # under a new name; what was changed under the old name is then only shown,
-# not taken back. Nothing is taken into these libraries yet, so they can stay
+# not taken back. Kontor reads each and shows its books on a page of its own,
+# adopted or not. Nothing is taken into these libraries yet, so they can stay
 # out.
 #
 # A book joined from several files waits in work/ beside this file until it is
@@ -45,7 +46,7 @@ read_only: true
 
 listen: ":8080"
 
-# How often the server reads what changed in the library; at least 10m.
+# How often the server reads what changed in the libraries; at least 10m.
 scan_every: 6h
 
 # When the server reads the files of the library to find damaged ones, by the

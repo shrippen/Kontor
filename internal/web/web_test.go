@@ -113,7 +113,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	libraries[in] = change.Libraries{model.MusicLibrary: changes}
 	past := history.New(libraries[in], repos.NewChanges(d), queue)
 	supply := supplyOf(t, d, changes)
-	server := httptest.NewServer(web.Handler(lib, in, past, watch.New(repos.NewWatched(d), repos.NewAlbums(d), nil, nil, supply), supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn))
+	server := httptest.NewServer(web.Handler(lib, shelves(d), in, past, watch.New(repos.NewWatched(d), repos.NewAlbums(d), nil, nil, supply), supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn))
 	t.Cleanup(server.Close)
 	tokens[server] = token
 	return server, in
