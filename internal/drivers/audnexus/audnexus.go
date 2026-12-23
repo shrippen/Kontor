@@ -167,7 +167,7 @@ type series struct {
 func (b book) book() model.Book {
 	out := model.Book{
 		ASIN: b.ASIN, Title: strings.TrimSpace(b.Title), Subtitle: strings.TrimSpace(b.Subtitle),
-		Authors: names(b.Authors), Narrators: names(b.Narrators), Publisher: strings.TrimSpace(b.Publisher),
+		Authors: model.BookAuthors(names(b.Authors)), Narrators: names(b.Narrators), Publisher: strings.TrimSpace(b.Publisher),
 		Language: b.Language, ISBN: b.ISBN, Description: plain(b.Summary), Cover: b.Image, Length: time.Duration(b.Minutes) * time.Minute,
 	}
 	if len(b.Released) >= dayLength {
