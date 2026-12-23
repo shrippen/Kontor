@@ -42,8 +42,6 @@ const (
 	maxAnswer = 4 << 20
 	// podcast marks episodes, which turn up among the books.
 	podcast = "Podcast"
-	// role parts a name from what the person did: "Ann Sea — Translator".
-	role = " — "
 )
 
 var (
@@ -74,8 +72,9 @@ func New(client *http.Client) *Client {
 }
 
 // Search returns the books the shop of a region finds for an author and a
-// title, the best first; one of the two may be empty. Publisher aside, a
-// candidate has no ISBN, genres or description.
+// title, the best first; one of the two may be empty. A candidate has no ISBN,
+// genres or description. Its series come in Audible's order, which does not
+// tell the main one, unless Audible names the series of the publication.
 func (c *Client) Search(ctx context.Context, author, title, region string) ([]model.Book, error) {
 	found, err := c.search(ctx, strings.TrimSpace(author), strings.TrimSpace(title), region)
 	if err != nil {
@@ -149,7 +148,8 @@ type product struct {
 		Title    string `json:"title"`
 		Sequence string `json:"sequence"`
 	} `json:"series"`
-	Released  string            `json:"release_date"` // "2021-05-24"
+	Main      string            `json:"publication_name"` // of the main series, often missing
+	Released  string            `json:"release_date"`     // "2021-05-24"
 	Publisher string            `json:"publisher_name"`
 	Language  string            `json:"language"`
 	Images    map[string]string `json:"product_images"` // by size
@@ -186,17 +186,21 @@ func (a answer) books() ([]model.Book, error) {
 }
 
 func (p product) book() model.Book {
-	// Translators and the like are listed among the authors.
-	authors := slices.DeleteFunc(names(p.Authors), func(name string) bool { return strings.Contains(name, role) })
 	out := model.Book{
 		ASIN: p.ASIN, Title: strings.TrimSpace(p.Title), Subtitle: strings.TrimSpace(p.Subtitle),
-		Authors: authors, Narrators: names(p.Narrators), Date: p.Released, Publisher: strings.TrimSpace(p.Publisher),
+		Authors: model.BookAuthors(names(p.Authors)), Narrators: names(p.Narrators), Date: p.Released, Publisher: strings.TrimSpace(p.Publisher),
 		Language: p.Language, Cover: p.Images[coverSize], Length: time.Duration(p.Minutes) * time.Minute,
 	}
 	for _, s := range p.Series {
-		if s.Title != "" {
-			out.Series = append(out.Series, model.BookSeries{Name: strings.TrimSpace(s.Title), Part: strings.TrimSpace(s.Sequence)})
+		if s.Title == "" {
+			continue
 		}
+		series := model.BookSeries{Name: strings.TrimSpace(s.Title), Part: strings.TrimSpace(s.Sequence)}
+		if s.Title == p.Main {
+			out.Series = slices.Insert(out.Series, 0, series)
+			continue
+		}
+		out.Series = append(out.Series, series)
 	}
 	return out
 }

@@ -67,6 +67,22 @@ func TestSearchByOne(t *testing.T) {
 	}
 }
 
+// Audible parts a role with either dash; the series of the publication comes first.
+func TestRolesAndMainSeries(t *testing.T) {
+	const roles = `{"products":[{"asin":"B000000001","title":"Fog",
+"authors":[{"name":"Ann Sea"},{"name":"Cy Long - translator"},{"name":"Di Roe - traducteur"}],
+"publication_name":"Weather","series":[{"title":"Weather: Coast","sequence":"1"},{"title":"Weather","sequence":"8"}]}]}`
+	c := New(&http.Client{Transport: answers(func(*http.Request) (int, string) { return http.StatusOK, roles })})
+	got, err := c.Search(context.Background(), "Ann", "Fog", "fr")
+	if err != nil || len(got) != 1 {
+		t.Fatal(got, err)
+	}
+	series := []model.BookSeries{{Name: "Weather", Part: "8"}, {Name: "Weather: Coast", Part: "1"}}
+	if !reflect.DeepEqual(got[0].Authors, []string{"Ann Sea"}) || !reflect.DeepEqual(got[0].Series, series) {
+		t.Errorf("%q %+v", got[0].Authors, got[0].Series)
+	}
+}
+
 func TestBrokenAnswers(t *testing.T) {
 	for _, tc := range []struct {
 		status     int
