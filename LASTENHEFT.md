@@ -17,7 +17,7 @@
 | L-03 | Regal: alle Alben nach Jahrzehnt, färbbar nach Cover, Qualität, Lyrics (gebaut) | M | 1 |
 | L-04 | Bibliothek als Coverwand und Liste; filtern, sortieren, suchen (gebaut, ohne Auswahl für Sammelaktionen) | M | 1 |
 | L-05 | Albumseite mit Titeln, Lyrics, Tags, Dateien, Verlauf (gebaut; Verlauf als Reiter mit „Rückgängig“, #67) | M | 1 |
-| L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes (gebaut: Seite je Künstler mit Diskografie nach Art, vorhanden oder fehlend, #NR) | M | 5 |
+| L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes (gebaut: Seite je Künstler mit Diskografie nach Art, vorhanden oder fehlend, #87) | M | 5 |
 | L-07 | Auswahl über viele Alben, gemeinsame Aktionen | M | 4 |
 | L-08 | Auswertung: Formate, Jahre, Genres, Zuwachs (gebaut: eigene Seite, von der Bibliothek verlinkt; Alben je Format, Jahrzehnt, die 15 häufigsten Genres, Zuwachs der letzten 24 Monate, Alben, Titel, Gesamtdauer, #85) | K | 4 |
 | L-09 | Wartung: eigene Ansicht mit Vorschlägen, was die Alben brauchen, je Art gezählt; ändern erst mit Vorschau (Eigentümer 21.12.2026: „ein Muss“) (gebaut: Ansicht mit Ordner gegen Pfadregeln, Sonderregel nicht befolgt (z. B. Soundtrack beim Künstler; Eigentümer 21.12.2026: Regel bleibt, eigene Art), nur Schreibweise anders, Tags reichen nicht für den Pfad, fehlende Titel, nicht lesbar, kein Cover, Jahr, gemischte Formate, ohne MusicBrainz-ID, dasselbe Release doppelt, gleiche ID mit anderen Titeln, Ordner ohne Musik (auch leere; Eigentümer 21.12.2026: Kontor soll auf jeden solchen Ordner hinweisen), Liedtexte am alten Ort (nach CD und Titelnummer dem Album gleichen Ordnernamens zugeordnet), Liedtexte als `.txt` (Y-06); nur lesend; ein Ziel, das schon belegt ist oder mehrere Alben wollen, ist kein Vorschlag; gleichnamige Alben trennt `%aunique`, S-06) | M | 1 |
@@ -52,7 +52,7 @@
 |---|---|---|---|
 | W-01 | Selbst wieder suchen, Abstand einstellbar; „jetzt suchen“ jederzeit (gebaut: nach 1, 3 und 7 Tagen, dann wöchentlich, `search_again`; höchstens zehn Ordner je Durchgang; was sicher gefunden ist, eine Vorschau oder ein Problem hat, wartet auf den Eigentümer; „Jetzt suchen“ für gewählte Ordner; #78) | M | 3 |
 | W-02 | Quell-URL am Album speichern und in MusicBrainz danach suchen (gebaut: „Quelle“ in der Zeile auf „Eingang“, gilt in jeder Spur, auch nach dem Papierkorb; jede Suche fragt MusicBrainz nach Veröffentlichungen mit dieser Adresse, auch ohne Tags; #79) | M | 3 |
-| W-03 | Melden, wenn ein Treffer da ist (gebaut: die Seite „Eingang“ nennt die Ordner oben, #78; Nachricht je Ordner und Treffer einmal, #NR) | M | 3 |
+| W-03 | Melden, wenn ein Treffer da ist (gebaut: die Seite „Eingang“ nennt die Ordner oben, #78; Nachricht je Ordner und Treffer einmal, #87) | M | 3 |
 | W-04 | Album nach `bootleg` geben, wenn es nie einen Eintrag geben wird (gebaut: „Verschieben“, #78) | M | 3 |
 | H-01 | Angaben aus Dateien: Titel, Künstler, Längen, Discs, Cover | M | 3 |
 | H-02 | Harmony mit URL oder Barcode öffnen | M | 3 |
@@ -99,10 +99,10 @@
 
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
-| B-01 | Künstler beobachten; Vorschläge aus Bibliothek und Navidrome-Favoriten (begonnen: beobachten aus Vorschlägen der Bibliothek und Suche bei MusicBrainz, #NR; offen: Navidrome-Favoriten) | M | 5 |
-| B-02 | Profil: Arten, ab Datum, Qualität, melden / nachfragen / sofort holen (begonnen: Arten und ab Datum, nur melden, #NR; offen: Qualität, nachfragen und holen) | M | 5 |
-| B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden (gebaut: je Veröffentlichungsgruppe einmal, „Ausblenden“; bisher ist MusicBrainz die einzige Quelle, #NR) | M | 5 |
-| B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #NR) | S | 5 |
+| B-01 | Künstler beobachten; Vorschläge aus Bibliothek und Navidrome-Favoriten (begonnen: beobachten aus Vorschlägen der Bibliothek und Suche bei MusicBrainz, #87; offen: Navidrome-Favoriten) | M | 5 |
+| B-02 | Profil: Arten, ab Datum, Qualität, melden / nachfragen / sofort holen (begonnen: Arten und ab Datum, nur melden, #87; offen: Qualität, nachfragen und holen) | M | 5 |
+| B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden (gebaut: je Veröffentlichungsgruppe einmal, „Ausblenden“; bisher ist MusicBrainz die einzige Quelle, #87) | M | 5 |
+| B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #87) | S | 5 |
 | B-05 | Labels und Reihen beobachten, etwa für Spielemusik | S | 5 |
 | P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (begonnen: Treiber und Beschreibung, #84; offen: Seite) | M | 5 |
 | P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität | M | 5 |
