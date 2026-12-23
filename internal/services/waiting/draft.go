@@ -30,9 +30,12 @@ var (
 	Formats = []string{"CD", "Digital Media", "Vinyl", `12" Vinyl`, `7" Vinyl`, "Cassette", "CD-R", "SACD", "DVD-Video", "Blu-ray"}
 )
 
-// leading is the number a file name begins with, with or without the disc:
-// "01 - ", "1-02 ", "01.02 - ", "3. ".
-var leading = regexp.MustCompile(`^(?:(\d{1,2})[-.])?(\d{1,3})(?:\s*[-._]\s*|\s+)`)
+// leading is the number a file name begins with: "01 - ", "3. ". discLeading
+// has the disc before it: "1-02 ", "01.02 - ".
+var (
+	leading     = regexp.MustCompile(`^()(\d{1,3})(?:\s*[-._]\s*|\s+)`)
+	discLeading = regexp.MustCompile(`^(\d{1,2})[-.](\d{1,3})(?:\s*[-._]\s*|\s+)`)
+)
 
 // placed is a track with the disc and number it is sorted by.
 type placed struct {
@@ -48,7 +51,7 @@ func fromFiles(folder model.Folder) model.Draft {
 	tracks := inOrder(folder)
 	d := model.Draft{
 		Title:         first(tracks, model.TagAlbum),
-		Artist:        first(tracks, model.TagAlbumArtist),
+		Artist:        albumArtist(tracks),
 		Comment:       first(tracks, model.TagAlbumComment),
 		Date:          date(first(tracks, model.TagDate)),
 		Country:       country(first(tracks, model.TagReleaseCountry)),
@@ -92,7 +95,9 @@ func inOrder(folder model.Folder) []placed {
 		out = append(out, placed{disc: wrkit.Number(t.Tags, model.TagDisc), number: wrkit.Number(t.Tags, model.TagTrack), dir: path.Dir(t.Place.Rel),
 			name: strings.TrimSuffix(path.Base(t.Place.Rel), path.Ext(t.Place.Rel)), track: t})
 	}
-	slices.SortFunc(out, func(a, b placed) int { return strings.Compare(a.track.Place.Rel, b.track.Place.Rel) })
+	slices.SortFunc(out, func(a, b placed) int {
+		return cmp.Or(natural(a.dir, b.dir), strings.Compare(a.track.Place.Rel, b.track.Place.Rel))
+	})
 	for start := 0; start < len(out); {
 		end := start + 1
 		for end < len(out) && out[end].dir == out[start].dir {
@@ -120,13 +125,21 @@ func inOrder(folder model.Folder) []placed {
 
 // readNumbers takes the numbers from the names of a folder's files, if more
 // than half have one and none comes twice: "99 Luftballons" beside "Kino" is
-// a title. A file without one comes last.
+// a title. A file without one comes last. A disc counts only if each of these
+// names has one: "03-99 Luftballons" beside "02-Two" is a third track.
 func readNumbers(tracks []placed) {
+	form := discLeading
+	for _, t := range tracks {
+		if leading.MatchString(t.name) && !discLeading.MatchString(t.name) {
+			form = leading
+		}
+	}
+
 	type at struct{ disc, number int }
 	places, last := map[int]at{}, at{}
 	seen := map[at]bool{}
 	for i, t := range tracks {
-		m := leading.FindStringSubmatch(t.name)
+		m := form.FindStringSubmatch(t.name)
 		if m == nil || len(m[0]) == len(t.name) {
 			continue
 		}
@@ -147,7 +160,7 @@ func readNumbers(tracks []placed) {
 		t := &tracks[i]
 		place, ok := places[i]
 		if ok {
-			t.name = leading.ReplaceAllString(t.name, "")
+			t.name = form.ReplaceAllString(t.name, "")
 		} else {
 			last.number++
 			place = last
@@ -169,8 +182,19 @@ func natural(a, b string) int {
 }
 
 // artistOf is the artist of a track as one name: "Ann, Bo & Cy".
-func artistOf(t placed) string {
-	names := wrkit.Values(t.track.Tags, model.TagArtist)
+func artistOf(t placed) string { return joined(wrkit.Values(t.track.Tags, model.TagArtist)) }
+
+// albumArtist is that of the first track that has one.
+func albumArtist(tracks []placed) string {
+	for _, t := range tracks {
+		if name := joined(wrkit.Values(t.track.Tags, model.TagAlbumArtist)); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+func joined(names []string) string {
 	if len(names) < 2 {
 		return strings.Join(names, "")
 	}

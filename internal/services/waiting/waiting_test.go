@@ -244,6 +244,9 @@ func TestNumbersInNames(t *testing.T) {
 		{[]string{"99 Luftballons", "Kino"}, [][]string{{"1 99 Luftballons", "2 Kino"}}},
 		{[]string{"7 Days", "7 Seconds"}, [][]string{{"1 7 Days", "2 7 Seconds"}}},
 		{[]string{"1. 99 Luftballons"}, [][]string{{"1 99 Luftballons"}}},
+		{[]string{"01-One", "02-Two", "03-99 Luftballons"}, [][]string{{"1 One", "2 Two", "3 99 Luftballons"}}},
+		{[]string{"01.One", "02.10 Years", "03.Three"}, [][]string{{"1 One", "2 10 Years", "3 Three"}}},
+		{[]string{"01 A", "02 B", "CD2/01 C", "Zed"}, [][]string{{"1 A", "2 B", "3 Zed"}, {"1 C"}}},
 	} {
 		if got := numbers(c.names...); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%q: %q, want %q", c.names, got, c.want)
@@ -253,8 +256,8 @@ func TestNumbersInNames(t *testing.T) {
 
 // Several artists of a file all count; what is no date is none.
 func TestFromTagsSeveral(t *testing.T) {
-	got := fromFiles(model.Folder{Tracks: []model.Track{track("a/1.flac", 0, "ARTIST", "Ann", "ARTIST", "Bo", "ARTIST", "Cy", "DATE", "2026-13-45")}})
-	if got.Artist != "Ann, Bo & Cy" || got.Discs[0].Tracks[0].Artist != "Ann, Bo & Cy" || got.Date != "" {
+	got := fromFiles(model.Folder{Tracks: []model.Track{track("a/1.flac", 0, "ARTIST", "Ann", "ARTIST", "Bo", "ARTIST", "Cy", "DATE", "2026-13-45", "ALBUMARTIST", "Ann", "ALBUMARTIST", "Bo")}})
+	if got.Artist != "Ann & Bo" || got.Discs[0].Tracks[0].Artist != "Ann, Bo & Cy" || got.Date != "" {
 		t.Errorf("%+v", got)
 	}
 	for text, want := range map[string]string{"0000-00-00": "", "2026-02-30": "", "2026-12-00": "2026-12", "2026": "2026"} {
