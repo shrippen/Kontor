@@ -48,7 +48,7 @@
   <div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/suchen" formnovalidate>{{t $l "arrival.data.search"}}</button>
     <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/holen" formnovalidate>{{t $l "arrival.data.asin"}}</button></div>{{end}}
 
-  {{with .Offer}}<h3 class="field-label">{{t $l "arrival.data.offer" .Title .ASIN}}</h3>
+  {{if not .Asking}}{{with .Offer}}<input type="hidden" form="buch" name="gesehen" value="{{$v.Seen}}"><h3 class="field-label">{{t $l "arrival.data.offer" .Title .ASIN}}</h3>
   {{with lengthOff $l .Length $v.Length}}<p class="callout callout-warn">{{t $l "arrival.data.off" (clock $v.Offer.Length) (clock $v.Length) .}}</p>{{end}}
   {{with .NoCover}}<p class="callout callout-warn">{{t $l "arrival.data.nocover"}} {{t $l (print "arrival.data.failed." .)}}</p>{{end}}
   {{with .NoChapters}}<p class="callout callout-warn">{{t $l "arrival.data.nochapters"}} {{t $l (print "arrival.data.failed." .)}}</p>{{end}}
@@ -63,8 +63,8 @@
   {{with $v.ChapterChoice}}<fieldset class="plain"><legend class="field-label">{{t $l "book.chapters"}}</legend><div class="entry-options">
     <div class="entry-option"><label class="entry-from"><input type="radio" form="buch" name="aus.chapters" value=""{{if not .Preset}} checked{{end}}> {{t $l "arrival.data.files"}}</label>{{template "chapters" (list $l $v.BookEntry.Chapters)}}</div>
     <div class="entry-option"><label class="entry-from"><input type="radio" form="buch" name="aus.chapters" value="audible"{{if .Preset}} checked{{end}}> Audible</label>{{template "chapters" (list $l $v.Offer.Chapters.Chapters)}}</div></div></fieldset>{{end}}
-  {{if not $v.Asking}}<div class="btn-row"><button class="btn btn-accent btn-sm" form="buch" formaction="/eingang/hoerbuch/uebernehmen" formnovalidate name="angebot" value="{{$v.Offer.ASIN}}">{{t $l "arrival.data.take"}}</button></div>{{end}}
-  {{else}}<p class="sub">{{t $l "arrival.data.same"}}</p>{{end}}{{end}}
+  <div class="btn-row"><button class="btn btn-accent btn-sm" form="buch" formaction="/eingang/hoerbuch/uebernehmen" formnovalidate name="angebot" value="{{$v.Offer.ASIN}}">{{t $l "arrival.data.take"}}</button></div>
+  {{else}}<p class="sub">{{t $l "arrival.data.same"}}</p>{{end}}{{end}}{{end}}
 
   {{with .Search}}<p class="sub">{{if .Books}}{{t $l "arrival.data.found" (or .Author "–") (or .Title "–")}}{{else}}{{t $l "arrival.data.none" (or .Author "–") (or .Title "–")}}{{end}}{{if .Books}} {{t $l "arrival.data.own" (clock $v.Length)}}{{end}}</p>
   {{if .Books}}<div class="table-wrap"><table class="table cards-sm">

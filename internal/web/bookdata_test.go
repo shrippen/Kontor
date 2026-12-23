@@ -135,6 +135,7 @@ func TestArrivalAudibleCover(t *testing.T) {
 	copied := "/eingang/hoerbuch" + "/cover?" + url.Values{"folder": {fogArrival}, "bild": {address}}.Encode()
 	a.page(t, copied)
 
+	form = a.window(t)
 	form.Set("angebot", "B000000002")
 	form.Set("aus.cover", "audible")
 	a.send(t, "uebernehmen", form)

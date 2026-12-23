@@ -27,16 +27,33 @@ func (w intake) covers(t *testing.T) int {
 	return n
 }
 
+// picked takes these fields of an offer from Audible.
+func picked(asin string, fields ...BookField) Picks {
+	out := Picks{ASIN: asin, From: map[BookField]Source{}}
+	for _, f := range fields {
+		out.From[f] = SourceAudible
+	}
+	return out
+}
+
+// take is the choice on a page just opened: what is not named is his own.
 func (w intake) take(t *testing.T, asin string, fields ...BookField) Arrival {
 	t.Helper()
-	if err := w.Take(fogFolder, typed(fogBook), asin, fields); err != nil {
+	found, picks := w.arrival(t, fogFolder), picked(asin, fields...)
+	picks.Seen = found.Seen()
+	for field, choice := range map[BookField]*Extra{FieldCover: found.CoverChoice(), FieldChapters: found.ChapterChoice()} {
+		if _, named := picks.From[field]; choice != nil && !named {
+			picks.From[field] = SourceOwn
+		}
+	}
+	if err := w.Take(fogFolder, typed(fogBook), picks); err != nil {
 		t.Fatal(err)
 	}
 	return w.arrival(t, fogFolder)
 }
 
-// The cover of Audible is offered beside the own one. Taken, it becomes the
-// cover file, the own goes to the trash with the rest, and no copy is left.
+// The cover of Audible is offered beside the own one, and only pictures of the
+// offer and the draft are kept.
 func TestAudibleCover(t *testing.T) {
 	w, answers := asking(t)
 	answers.cover = append(testkit.Cover(t), "another"...)
@@ -59,8 +76,14 @@ func TestAudibleCover(t *testing.T) {
 		t.Errorf("%q, %+v, %d kept", found.Wanted().Cover, c, w.covers(t))
 	}
 
-	found = w.planned(t, fogFolder, draft)
-	w.stored(t, found)
+}
+
+// Taken, it is the cover file; the own one goes to the trash with the rest.
+func TestAudibleCoverStored(t *testing.T) {
+	w, answers := asking(t)
+	answers.cover = append(testkit.Cover(t), "another"...)
+	w.asked(t, fogBook, cleanFog.ASIN)
+	w.stored(t, w.planned(t, fogFolder, w.take(t, cleanFog.ASIN, FieldCover).Wanted()))
 	var cover, own bool
 	for name, sum := range w.tree(t, novels, model.RootLibrary) {
 		cover = cover || strings.HasSuffix(name, "/cover.jpg") && sum == fmt.Sprintf("%x", sha256.Sum256(answers.cover))
@@ -70,6 +93,59 @@ func TestAudibleCover(t *testing.T) {
 	}
 	if !cover || !own || w.covers(t) != 0 {
 		t.Errorf("Audible's in the library %v, its own in the trash %v, %d kept", cover, own, w.covers(t))
+	}
+}
+
+// An old page chooses among covers and chapters that are no longer there:
+// nothing is taken, the rest typed is kept. What a page did not offer stays.
+func TestAudibleOldPage(t *testing.T) {
+	w, answers := asking(t)
+	old := picked(cleanFog.ASIN, FieldCover)
+	old.Seen = w.asked(t, fogBook, cleanFog.ASIN).Seen()
+	for name, change := range map[string]func(){
+		"another picture": func() {
+			answers.book.Cover += "?2"
+			w.asked(t, fogBook, cleanFog.ASIN)
+		},
+		"other files": func() {
+			if err := os.Remove(w.path(fogFolder + "/cover.jpg")); err != nil {
+				t.Fatal(err)
+			}
+			w.pass(t)
+		},
+	} {
+		change()
+		err := w.Take(fogFolder, Edits{FieldLanguage: name}, old)
+		if found := w.arrival(t, fogFolder); !errors.Is(err, ErrSeen) || found.Offer == nil || found.Wanted().Cover != "" || found.Wanted().Language != name {
+			t.Errorf("%s: %v, %+v", name, err, found.Wanted())
+		}
+	}
+
+	w.take(t, cleanFog.ASIN, FieldCover)
+	kept := w.arrival(t, fogFolder).Wanted().Cover
+	answers.extra = audible.ErrBusy
+	w.asked(t, fogBook, cleanFog.ASIN)
+	if found := w.take(t, cleanFog.ASIN, FieldYear); kept == "" || found.Wanted().Cover != kept || w.covers(t) != 1 {
+		t.Errorf("%q became %q, %d kept", kept, found.Wanted().Cover, w.covers(t))
+	}
+}
+
+// Other chapters chosen while the files are joined: that preview is not theirs.
+func TestAudibleChaptersMeanwhile(t *testing.T) {
+	w, answers := asking(t)
+	answers.parts, answers.sound = []model.Chapter{{Title: "Dawn"}}, w.arrival(t, fogFolder).Length
+	w.asked(t, fogBook, cleanFog.ASIN)
+	picks := picked(cleanFog.ASIN, FieldChapters)
+	picks.Seen = w.arrival(t, fogFolder).Seen()
+	w.joiner.do = func(_ context.Context, to string) error {
+		if err := w.Take(fogFolder, nil, picks); !errors.Is(err, ErrNotNow) {
+			t.Errorf("while a preview is made: %v", err)
+		}
+		testkit.Audio(t, to, nil)
+		return nil
+	}
+	if found := w.planned(t, fogFolder, fogBook); found.Chosen != nil || found.Offer == nil {
+		t.Errorf("%+v", found.Chosen)
 	}
 }
 

@@ -726,6 +726,7 @@ arrival.refused.draft: "Every book needs a title and an author, the year has fou
 arrival.refused.notnow: Kontor is working on this book. Try again after that.
 arrival.refused.noplan: There is another preview by now. Check it before you take the book in.
 arrival.refused.offer: "Audible was asked something else by now. Nothing was taken over, what you entered is saved."
+arrival.refused.seen: "The covers or chapters are no longer those this page showed. Nothing was taken over, what you entered is saved: choose again."
 arrival.refused.full: "Too many jobs are waiting. What you entered is saved, try again in a moment."
 arrival.data.failed.own: "Audible answered, but Kontor could not keep the answer. The log says why."
 arrival.data.found: "Hits for author “%s” and title “%s”."

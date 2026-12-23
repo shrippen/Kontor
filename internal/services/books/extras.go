@@ -2,8 +2,11 @@ package books
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"reflect"
-	"slices"
 	"time"
 
 	"kontor/internal/drivers/audible"
@@ -112,40 +115,85 @@ func (a Arrival) ChapterChoice() *Extra {
 	return &Extra{Preset: a.Chosen != nil}
 }
 
+// Source is where a field, the cover or the chapters come from.
+type Source string
+
+const (
+	SourceOwn     Source = "" // the files, or what the owner entered
+	SourceAudible Source = "audible"
+)
+
+// Picks are what the owner chose of an offer. A cover or chapters the page did
+// not offer are not named: they stay.
+type Picks struct {
+	ASIN string // of the offer
+	Seen string // Arrival.Seen of the page, needed for cover and chapters
+	From map[BookField]Source
+}
+
+// ErrSeen means the covers or chapters to choose from are not those the page
+// showed.
+var ErrSeen = errors.New("other covers or chapters than the page showed")
+
+// Seen is a short hash of the covers and chapters the page shows, chosen ones
+// too: files and other windows change them.
+func (a Arrival) Seen() string {
+	var offered model.BookOffer
+	if a.Offer != nil {
+		offered = *a.Offer
+	}
+	data, _ := json.Marshal([]any{offered.Cover, offered.Chapters, a.CoverFrom, a.Color, a.BookEntry.Chapters, a.BookEntry.Length, a.Wanted().Cover, a.Chosen}) // plain values
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:8])
+}
+
 // Take keeps the edits and puts fields of the offer with this ASIN into the
 // draft. A field edited on the same page stays: what the owner writes goes
 // before what was marked.
-func (s *Service) Take(folder string, edits Edits, asin string, fields []BookField) error {
+func (s *Service) Take(folder string, edits Edits, picks Picks) error {
 	return s.settle(folder, edits, func(book *model.WaitingBook) error {
-		if book.Offer == nil || book.Offer.ASIN != asin {
+		if book.Offer == nil || book.Offer.ASIN != picks.ASIN {
 			return ErrOffer
 		}
 		draft, offer := book.Wanted(), book.Offer.Book
 		for _, f := range dataFields {
-			if slices.Contains(fields, f.name) && !edits.has(f.name) && f.text(offer) != "" {
+			if picks.From[f.name] == SourceAudible && !edits.has(f.name) && f.text(offer) != "" {
 				f.take(&draft, offer)
 			}
 		}
 
-		// Without a choice on the page these stay as they are.
-		now, chosen := Arrival{WaitingBook: *book}, book.Chosen
-		if now.CoverChoice() != nil {
-			draft.Cover = ""
-			if slices.Contains(fields, FieldCover) {
-				draft.Cover = offer.Cover
-			}
-		}
-		if now.ChapterChoice() != nil {
-			chosen = nil
-			if slices.Contains(fields, FieldChapters) {
-				chosen = book.Offer.Chapters
-			}
+		chosen, err := picks.extras(*book, &draft)
+		if err != nil {
+			return err
 		}
 		redraft(book, draft)
 		rechapter(book, chosen)
 		book.Taken, book.Offer = &offer, nil
 		return nil
 	})
+}
+
+// extras puts the picked cover into the draft and returns the chapters picked.
+func (p Picks) extras(book model.WaitingBook, draft *model.Book) (*model.BookChapters, error) {
+	now, chosen := Arrival{WaitingBook: book, Joins: joins(book)}, book.Chosen
+	cover, coverPicked := p.From[FieldCover]
+	chapters, chaptersPicked := p.From[FieldChapters]
+	if (coverPicked || chaptersPicked) && p.Seen != now.Seen() {
+		return nil, ErrSeen
+	}
+	if coverPicked && now.CoverChoice() != nil {
+		draft.Cover = ""
+		if cover == SourceAudible {
+			draft.Cover = book.Offer.Cover
+		}
+	}
+	if chaptersPicked && now.ChapterChoice() != nil {
+		chosen = nil
+		if chapters == SourceAudible {
+			chosen = book.Offer.Chapters
+		}
+	}
+	return chosen, nil
 }
 
 // TakeOwn gives a book the cover or the chapters of its files back.

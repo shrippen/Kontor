@@ -70,7 +70,7 @@ func oneLine(text string) string { return strings.Join(strings.Fields(text), " "
 
 // notDone are the reasons a request is refused for that the page explains.
 var notDone = map[string]error{
-	"draft": books.ErrDraft, "notnow": books.ErrNotNow, "noplan": books.ErrNoPlan, "offer": books.ErrOffer, "full": jobs.ErrFull,
+	"draft": books.ErrDraft, "notnow": books.ErrNotNow, "noplan": books.ErrNoPlan, "offer": books.ErrOffer, "seen": books.ErrSeen, "full": jobs.ErrFull,
 }
 
 // refuseBook shows the page once more, with the reason: what was typed is in

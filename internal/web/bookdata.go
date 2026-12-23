@@ -12,8 +12,6 @@ import (
 )
 
 const (
-	// fromAudible is the value of a field to take from there.
-	fromAudible = "audible"
 	// addressField names a cover of Audible by where it came from.
 	addressField = "bild"
 	// whyField tells the page why Audible was not asked at all.
@@ -74,13 +72,13 @@ func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var fields []books.BookField
+	picks := books.Picks{ASIN: r.PostForm.Get("angebot"), Seen: r.PostForm.Get("gesehen"), From: map[books.BookField]books.Source{}}
 	for name := range r.PostForm {
-		if field, ok := strings.CutPrefix(name, takeField); ok && r.PostForm.Get(name) == fromAudible {
-			fields = append(fields, books.BookField(field))
+		if field, ok := strings.CutPrefix(name, takeField); ok {
+			picks.From[books.BookField(field)] = books.Source(r.PostForm.Get(name))
 		}
 	}
-	s.toArrival(w, r, folder, s.books.Take(folder, edits, r.PostForm.Get("angebot"), fields))
+	s.toArrival(w, r, folder, s.books.Take(folder, edits, picks))
 }
 
 // ownBook gives the cover or the chapters of the files back.

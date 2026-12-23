@@ -726,6 +726,7 @@ arrival.refused.draft: "Titel und Autor braucht jedes Buch, das Jahr hat vier Zi
 arrival.refused.notnow: An diesem Buch arbeitet Kontor gerade. Versuche es danach noch einmal.
 arrival.refused.noplan: Es gibt inzwischen eine andere Vorschau. Prüfe sie, bevor du einlagerst.
 arrival.refused.offer: "Audible wurde inzwischen etwas anderes gefragt. Übernommen ist nichts, deine Eingaben sind gespeichert."
+arrival.refused.seen: "Cover oder Kapitel sind nicht mehr die, die diese Seite zeigte. Übernommen ist nichts, deine Eingaben sind gespeichert: Wähle noch einmal."
 arrival.refused.full: "Es warten schon zu viele Aufträge. Deine Eingaben sind gespeichert, versuche es gleich noch einmal."
 arrival.data.failed.own: "Audible hat geantwortet, aber Kontor konnte die Antwort nicht speichern. Das Protokoll nennt den Grund."
 arrival.data.found: "Treffer für Autor „%s“ und Titel „%s“."

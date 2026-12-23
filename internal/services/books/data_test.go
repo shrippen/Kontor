@@ -150,13 +150,13 @@ func TestAudibleTake(t *testing.T) {
 	}
 
 	edits := Edits{FieldYear: "1999"}
-	if err := w.Take(fogFolder, edits, "B000000002", nil); !errors.Is(err, ErrOffer) {
+	if err := w.Take(fogFolder, edits, Picks{ASIN: "B000000002"}); !errors.Is(err, ErrOffer) {
 		t.Errorf("another book: %v", err)
 	}
-	if err := w.Take(fogFolder, edits, cleanFog.ASIN, []BookField{"narrators", "series", "year", "asin", "authors", "nonsense"}); err != nil {
+	if err := w.Take(fogFolder, edits, picked(cleanFog.ASIN, "narrators", "series", "year", "asin", "authors", "nonsense")); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.Take(fogFolder, edits, cleanFog.ASIN, nil); !errors.Is(err, ErrOffer) {
+	if err := w.Take(fogFolder, edits, picked(cleanFog.ASIN)); !errors.Is(err, ErrOffer) {
 		t.Errorf("twice: %v", err)
 	}
 	found = w.arrival(t, fogFolder)
