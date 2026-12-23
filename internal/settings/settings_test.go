@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -79,6 +80,54 @@ func TestLoadRefuses(t *testing.T) {
 	} {
 		if _, err := load(t, text); err == nil {
 			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// More libraries share the inbox and have folders of their own (G-01).
+func TestLoadLibraries(t *testing.T) {
+	const music = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
+	const books = "libraries:\n  - { name: books, kind: audiobook, library: /a/books/, trash: /a/trash-books }\n"
+
+	set, err := load(t, music)
+	if err != nil || len(set.Libraries) != 0 {
+		t.Errorf("music alone: %v %v", set.Libraries, err)
+	}
+	set, err = load(t, music+books+"  - { name: dramas, kind: audiobook, library: /a/dramas, trash: /a/trash-dramas }\n")
+	if err != nil || len(set.Libraries) != 2 {
+		t.Fatalf("two more: %v %v", set.Libraries, err)
+	}
+	want := map[model.Root]string{model.RootInbox: "/a/in", model.RootLibrary: "/a/books", model.RootTrash: "/a/trash-books"}
+	if got := set.FoldersOf(set.Libraries[0]); !maps.Equal(got, want) {
+		t.Errorf("folders %v, want %v", got, want)
+	}
+	if got := set.Folders()[model.RootLibrary]; got != "/a/lib" {
+		t.Errorf("music in %s", got)
+	}
+
+	for line, want := range map[string]string{
+		"{ kind: audiobook, library: /b, trash: /bt }":                        "name",
+		"{ name: ' ', kind: audiobook, library: /b, trash: /bt }":             "name",
+		"{ name: books, kind: audiobook, library: /b, trash: /bt }":           "two are named",
+		"{ name: b, library: /b, trash: /bt }":                                "kind",
+		"{ name: b, kind: music, library: /b, trash: /bt }":                   "kind",
+		"{ name: b, kind: audiobook, trash: /bt }":                            "absolute",
+		"{ name: b, kind: audiobook, library: /b }":                           "absolute",
+		"{ name: b, kind: audiobook, library: b, trash: /bt }":                "absolute",
+		"{ name: b, kind: audiobook, library: /a/lib, trash: /bt }":           "lies in",
+		"{ name: b, kind: audiobook, library: /a/lib/b, trash: /bt }":         "lies in",
+		"{ name: b, kind: audiobook, library: /a, trash: /bt }":               "lies in",
+		"{ name: b, kind: audiobook, library: /a/in/b, trash: /bt }":          "lies in",
+		"{ name: b, kind: audiobook, library: /a/books/b, trash: /bt }":       "lies in",
+		"{ name: b, kind: audiobook, library: /b, trash: /b/t }":              "lies in",
+		"{ name: b, kind: audiobook, library: /b, trash: /a/lib/t }":          "lies in",
+		"{ name: b, kind: audiobook, library: /b, trash: /a/trash }":          "lies in",
+		"{ name: b, kind: audiobook, library: /b, trash: /a/trash-books }":    "lies in",
+		"{ name: b, kind: audiobook, library: /b, trash: /a/trash-books/b }":  "lies in",
+		"{ name: b, kind: audiobook, library: /b, trash: /bt, inbox: /b-in }": "inbox",
+	} {
+		if _, err := load(t, music+books+"  - "+line+"\n"); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", line, err, want)
 		}
 	}
 }

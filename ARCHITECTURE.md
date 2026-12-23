@@ -21,7 +21,7 @@ All under `internal/` unless the path starts elsewhere.
 | `web/` | Pages, forms, live progress. A page reads only what is already in the database. |
 | `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `structure`, `lyrics`, `health`, `watch`, `fetch`, `history`, `auth` (the password and who is signed in). Two are shared by all: `jobs` and `change`. |
 | `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. |
-| `services/change/` | The only way to alter music files: preview, apply, undo, repair after a crash. |
+| `services/change/` | The only way to alter music files: preview, apply, undo, repair after a crash. One service per library; `Libraries` finds that of a change. |
 | `repos/` | The SQL, per topic, and the transaction. |
 | `db/` | Opening the database, migrations, backup. |
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
@@ -136,6 +136,7 @@ edit, cover, lyrics, moving folders, undo):
 | A new folder rule | `kontor.yaml`, no code |
 | A new field or function for rules | `paths/` with a test, and the list in `kontor.example.yaml` |
 | A new plugin command | `drivers/plugin/`, the protocol version, the description in `plugins/` |
+| Another library | An entry below `libraries` in `kontor.yaml`, no code; `cmd/kontor` wires its `change.Service`. They share the inbox and one lock (in the music's trash); what `repos.Changes` finds by a library folder is of one library, by an inbox folder of all |
 | A new table or column | A migration in `db/migrations` marked catalogue or record, its functions in `repos/` |
 | A new background run | The work in the service of its topic, its name in `model/`, an entry in `cmd/kontor/jobs.go` |
 | A design element that is missing | Kante first, then here; no colour or font outside Kante |

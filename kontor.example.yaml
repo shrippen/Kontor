@@ -6,6 +6,18 @@ inbox: /mnt/blackmesa/Audio/MusicInbox
 library: /mnt/blackmesa/Audio/Music
 trash: /mnt/blackmesa/Audio/.kontor-trash
 
+# More libraries beside this music, each with a folder and a trash of its own;
+# the inbox above is for all. kind: audiobook. An empty library needs
+# "kontor adopt audiobooks" once. So does one with a new name, "kontor adopt
+# <new name>", before anything changes in it; what was changed under the old
+# name is then only shown, not taken back. Nothing is taken into these
+# libraries yet, so they can stay out.
+# libraries:
+#   - name: audiobooks
+#     kind: audiobook
+#     library: /mnt/blackmesa/Audio/Audiobooks
+#     trash: /mnt/blackmesa/Audio/.kontor-trash-books
+
 # While this is on, Kontor changes no music file.
 read_only: true
 

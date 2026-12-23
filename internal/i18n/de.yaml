@@ -396,6 +396,7 @@ history.state: Zustand
 history.change: Änderung %s
 history.replaced: "Ersetzt: %s"
 history.joined: "Ergänzt das Album in %s"
+history.library: "Bibliothek: %s"
 history.kind.import: Einlagern
 history.kind.shelve: Ordner verschoben
 history.kind.undo: Rückgängig
@@ -423,6 +424,7 @@ history.why.failed: Fehlgeschlagen, nichts geändert.
 history.why.undo: Ein Rückgängig lässt sich nicht zurücknehmen.
 history.why.later: Erst die spätere Änderung %s zurücknehmen.
 history.why.open: Erst muss Änderung %s zu Ende gehen.
+history.why.library: "Ihre Bibliothek „%s“ steht nicht mehr in kontor.yaml."
 inbox.upload: Hochladen
 inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, oder einzelne Dateien. Er erscheint im Eingang erst, wenn alles übertragen ist, und in der Liste nach der Wartezeit (quiet_for). Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit; ist Musik darunter, die Kontor dort nicht fände, wird abgelehnt. Höchstens 50 GiB auf einmal."
 inbox.upload.lane: Fach

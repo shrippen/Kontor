@@ -532,3 +532,49 @@ func TestOpenOldJoins(t *testing.T) {
 		t.Errorf("joins %q %v, want none", joins, err)
 	}
 }
+
+// The changes of a database at 0038 belong to the music.
+func TestOpenOldLibrary(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	before := slices.Index(names, "migrations/0039_library.sql")
+	if before < 0 {
+		t.Fatal("no migration 0039_library.sql")
+	}
+	for _, name := range names[:before] {
+		script, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(string(script)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+	for _, s := range []string{fmt.Sprintf("PRAGMA user_version = %d", before),
+		"INSERT INTO changes (kind, title, folder, state, created) VALUES ('import', 'A', 'A/One', 'applied', 1)",
+		"INSERT INTO changes (kind, title, folder, state, created) VALUES ('import', 'B', 'B/Two', 'running', 1)"} {
+		if _, err := old.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	var music int
+	if err := d.QueryRow("SELECT count(*) FROM changes WHERE library = ''").Scan(&music); err != nil || music != 2 {
+		t.Errorf("%d changes of the music %v, want 2", music, err)
+	}
+}

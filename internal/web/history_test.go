@@ -154,6 +154,49 @@ func TestHistoryUndo(t *testing.T) {
 	}
 }
 
+// The list, the page of a change and the question before an undo name a
+// library that is not the music.
+func TestHistoryNamesLibrary(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	changed(t, d) // change 1, of the music
+	book := model.Change{Kind: model.ChangeImport, State: model.StateApplied, Title: "book", Folder: "Ann/Fog", Created: time.Now()}
+	if _, err := repos.NewChanges(d).Of("Books & more").Add(book); err != nil {
+		t.Fatal(err)
+	}
+	folders := testkit.Folders(t)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	libraries[in]["Books & more"] = libraries[in][model.MusicLibrary] // nothing is taken back here
+	watching(t, in)
+	until(t, queues[in].Serving)
+
+	for lang, want := range map[string]string{"de": "Bibliothek: Books &amp; more", "en": "Library: Books &amp; more"} {
+		for path, times := range map[string]int{"/verlauf": 1, "/verlauf/2": 1, "/verlauf/1": 0} {
+			if _, body := get(t, server, path, lang); strings.Count(body, want) != times {
+				t.Errorf("%s: %q %d times, want %d", path, want, strings.Count(body, want), times)
+			}
+		}
+	}
+
+	for id, times := range map[string]int{"1": 0, "2": 1} {
+		req, _ := http.NewRequest(http.MethodPost, server.URL+"/verlauf/"+id+"/zuruecknehmen", nil)
+		req.Header.Set("Accept-Language", "de")
+		req.AddCookie(&http.Cookie{Name: "kontor_session", Value: tokens[server]})
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if !strings.Contains(string(body), "Ja, zurücknehmen") || strings.Count(string(body), "Bibliothek: Books &amp; more") != times {
+			t.Errorf("question about change %s: %d, want the library %d times", id, res.StatusCode, times)
+		}
+	}
+}
+
 // until polls until ok.
 func until(t *testing.T, ok func() bool) {
 	t.Helper()

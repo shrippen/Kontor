@@ -13,15 +13,36 @@ import (
 	"kontor/internal/model"
 )
 
-// Changes stores the plans, which are also the history.
-type Changes struct{ db *sql.DB }
+// Changes stores the plans, which are also the history. What it finds by a
+// library folder, by a state or as a plan is of one library; what it says
+// about an inbox folder counts the changes of all, for they share the inbox.
+type Changes struct {
+	db      *sql.DB
+	library string
+}
 
-// NewChanges returns the store on d.
-func NewChanges(d *sql.DB) *Changes { return &Changes{db: d} }
+// NewChanges returns the store on d, for the music.
+func NewChanges(d *sql.DB) *Changes { return &Changes{db: d, library: model.MusicLibrary} }
 
-const changeCols = "id, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins"
+// Of returns the same store for another library.
+func (r *Changes) Of(library string) *Changes { return &Changes{db: r.db, library: library} }
 
-// Add stores a planned change and returns its number.
+// Library is the one the store is for.
+func (r *Changes) Library() string { return r.library }
+
+const changeCols = "id, library, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins"
+
+// ofLibrary picks the changes that count for a folder of one library: its
+// own, and every shelve or undo of one, whose folder is one of the inbox.
+// Its arguments are from inLibrary.
+const ofLibrary = `(library = ? OR kind = ?
+	OR EXISTS (SELECT 1 FROM changes u WHERE u.id = changes.undoes AND u.kind = ?))`
+
+func (r *Changes) inLibrary() []any {
+	return []any{r.library, model.ChangeShelve, model.ChangeShelve}
+}
+
+// Add stores a planned change of this library and returns its number.
 func (r *Changes) Add(change model.Change) (int64, error) {
 	var id int64
 	joins, err := joinsText(change.Joins)
@@ -30,8 +51,8 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 	}
 	err = db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
-		res, err := tx.Exec("INSERT INTO changes (kind, title, folder, state, undoes, created, origin, replaces, joins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins)
+		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins)
 		if err != nil {
 			return err
 		}
@@ -83,8 +104,8 @@ func addStep(tx execer, id int64, seq int, step model.Step) error {
 // ErrNoChange means there is no change of this number.
 var ErrNoChange = errors.New("no such change")
 
-// Get returns one change with its steps, to be shown: they lack their
-// Content. A change to be carried out comes from Full.
+// Get returns one change of any library with its steps, to be shown: they
+// lack their Content. A change to be carried out comes from Full.
 func (r *Changes) Get(id int64) (model.Change, error) {
 	change, err := scanChange(r.db.QueryRow("SELECT "+changeCols+" FROM changes WHERE id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -120,7 +141,7 @@ func (r *Changes) Full(id int64) (model.Change, error) {
 	return change, rows.Err()
 }
 
-// List returns the newest changes first, without their steps.
+// List returns the newest changes of all libraries first, without their steps.
 func (r *Changes) List(limit int) ([]model.Change, error) {
 	rows, err := r.db.Query("SELECT "+changeCols+" FROM changes ORDER BY id DESC LIMIT ?", limit)
 	if err != nil {
@@ -139,8 +160,9 @@ func (r *Changes) List(limit int) ([]model.Change, error) {
 	return out, rows.Err()
 }
 
-// Page returns the numbers of limit changes after the first offset, newest
-// first. Here and in OfFolder a preview is left out: it changed nothing.
+// Page returns the numbers of limit changes of all libraries after the first
+// offset, newest first. Here and in OfFolder a preview is left out: it
+// changed nothing.
 func (r *Changes) Page(limit, offset int) ([]int64, error) {
 	return r.ids("SELECT id FROM changes WHERE state <> ? ORDER BY id DESC LIMIT ? OFFSET ?", model.StatePlanned, limit, offset)
 }
@@ -148,12 +170,12 @@ func (r *Changes) Page(limit, offset int) ([]int64, error) {
 // OfFolder returns the numbers of the changes that write or replace a
 // library folder, newest first; a shelve's folder is one of the inbox.
 func (r *Changes) OfFolder(folder string) ([]int64, error) {
-	return r.ids("SELECT id FROM changes WHERE (folder = ? OR replaces = ?) AND kind <> ? AND state <> ? ORDER BY id DESC", folder, folder, model.ChangeShelve, model.StatePlanned)
+	return r.ids("SELECT id FROM changes WHERE library = ? AND (folder = ? OR replaces = ?) AND kind <> ? AND state <> ? ORDER BY id DESC", r.library, folder, folder, model.ChangeShelve, model.StatePlanned)
 }
 
 // Unfinished returns the numbers of the changes a crash interrupted.
 func (r *Changes) Unfinished() ([]int64, error) {
-	return r.ids("SELECT id FROM changes WHERE state IN (?, ?) ORDER BY id", model.StateRunning, model.StateReverting)
+	return r.ids("SELECT id FROM changes WHERE library = ? AND state IN (?, ?) ORDER BY id", r.library, model.StateRunning, model.StateReverting)
 }
 
 // ids reads the numbers a query selects.
@@ -179,11 +201,11 @@ func (r *Changes) ids(query string, args ...any) ([]int64, error) {
 // the one it replaces, that has not come to an end, or 0. A stuck one
 // counts: its retry must not meet files of a later change.
 func (r *Changes) FolderBusy(folder string) (id int64, state model.ChangeState, err error) {
-	args := []any{folder, folder}
+	args := append(r.inLibrary(), folder, folder)
 	for _, state := range model.OpenStates {
 		args = append(args, state)
 	}
-	err = r.db.QueryRow("SELECT id, state FROM changes WHERE (folder = ? OR replaces = ?) AND state IN (?"+
+	err = r.db.QueryRow("SELECT id, state FROM changes WHERE "+ofLibrary+" AND (folder = ? OR replaces = ?) AND state IN (?"+
 		strings.Repeat(", ?", len(model.OpenStates)-1)+") ORDER BY id LIMIT 1", args...).Scan(&id, &state)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, "", nil
@@ -195,9 +217,9 @@ func (r *Changes) FolderBusy(folder string) (id int64, state model.ChangeState, 
 // 0 when there is none or the folder was changed since.
 func (r *Changes) PlannedEdit(folder string) (int64, error) {
 	var id int64
-	err := r.db.QueryRow(`SELECT coalesce(max(id), 0) FROM changes WHERE folder = ? AND kind = ? AND state = ?
-		AND id > (SELECT coalesce(max(id), 0) FROM changes WHERE (folder = ? OR replaces = ?) AND state <> ?)`,
-		folder, model.ChangeEdit, model.StatePlanned, folder, folder, model.StatePlanned).Scan(&id)
+	err := r.db.QueryRow(`SELECT coalesce(max(id), 0) FROM changes WHERE library = ? AND folder = ? AND kind = ? AND state = ?
+		AND id > (SELECT coalesce(max(id), 0) FROM changes WHERE library = ? AND (folder = ? OR replaces = ?) AND state <> ?)`,
+		r.library, folder, model.ChangeEdit, model.StatePlanned, r.library, folder, folder, model.StatePlanned).Scan(&id)
 	return id, err
 }
 
@@ -208,9 +230,9 @@ func (r *Changes) PlannedEdit(folder string) (int64, error) {
 // there: what came back would count as imported.
 func (r *Changes) Later(change model.Change) (int64, error) {
 	var id int64
-	err := r.db.QueryRow(`SELECT id FROM changes WHERE id > ? AND kind <> ? AND state = ?
-		AND (folder IN (?, ?) OR (replaces <> '' AND replaces IN (?, ?))) ORDER BY id LIMIT 1`,
-		change.ID, model.ChangeUndo, model.StateApplied, change.Folder, change.Replaces, change.Folder, change.Replaces).Scan(&id)
+	args := append(r.inLibrary(), change.ID, model.ChangeUndo, model.StateApplied, change.Folder, change.Replaces, change.Folder, change.Replaces)
+	err := r.db.QueryRow(`SELECT id FROM changes WHERE `+ofLibrary+` AND id > ? AND kind <> ? AND state = ?
+		AND (folder IN (?, ?) OR (replaces <> '' AND replaces IN (?, ?))) ORDER BY id LIMIT 1`, args...).Scan(&id)
 	if err == nil || !errors.Is(err, sql.ErrNoRows) {
 		return id, err
 	}
@@ -334,7 +356,7 @@ func scanChange(row scanner) (model.Change, error) {
 	var change model.Change
 	var created int64
 	var joins string
-	err := row.Scan(&change.ID, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins)
+	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins)
 	change.Created = time.Unix(created, 0)
 	if err != nil || joins == "" {
 		return change, err

@@ -50,13 +50,20 @@ var OpenStates = []ChangeState{StateRunning, StateReverting, StateStuck}
 // Open says whether a change in this state is not over.
 func (s ChangeState) Open() bool { return slices.Contains(OpenStates, s) }
 
+// MusicLibrary is Change.Library of the music, which has no name in
+// kontor.yaml.
+const MusicLibrary = ""
+
 // Change is a plan for one album and, once applied, its log entry.
 type Change struct {
-	ID     int64
-	Kind   ChangeKind
-	Origin ChangeOrigin
-	Title  string
-	Folder string // the library folder it touches; of a shelve, the inbox folder
+	ID int64
+	// Library is the library whose folders the steps speak of, by its name in
+	// kontor.yaml, or MusicLibrary. The inbox is one for all.
+	Library string
+	Kind    ChangeKind
+	Origin  ChangeOrigin
+	Title   string
+	Folder  string // the library folder it touches; of a shelve, the inbox folder
 	// Replaces is the library folder an import puts in the trash as a whole
 	// before it copies the new files (E-10), else "". It may be Folder. The
 	// undo of such a change has it too.

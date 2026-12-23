@@ -51,9 +51,10 @@ const (
 	whyRunning Why = "running"
 	whyUndone  Why = "undone"
 	whyFailed  Why = "failed"
-	whyUndo    Why = "undo"  // it is an undo itself
-	whyLater   Why = "later" // Other wrote the album since
-	whyOpen    Why = "open"  // Other, of the same album, is not over
+	whyUndo    Why = "undo"    // it is an undo itself
+	whyLater   Why = "later"   // Other wrote the album since
+	whyOpen    Why = "open"    // Other, of the same album, is not over
+	whyLibrary Why = "library" // kontor.yaml no longer names its library
 )
 
 // Entry is a change as the pages show it.
@@ -68,16 +69,17 @@ type Entry struct {
 	Failed  string // why the last undo or retry asked for failed, or ""
 }
 
-// Service lists and takes back changes.
+// Service lists the changes of all libraries and has them taken back by the
+// service of their own.
 type Service struct {
-	changes *change.Service
-	log     *repos.Changes
-	queue   *jobs.Queue
+	libraries change.Libraries
+	log       *repos.Changes
+	queue     *jobs.Queue
 }
 
-// New returns the service.
-func New(changes *change.Service, log *repos.Changes, queue *jobs.Queue) *Service {
-	return &Service{changes: changes, log: log, queue: queue}
+// New returns the service; log is that of the music.
+func New(libraries change.Libraries, log *repos.Changes, queue *jobs.Queue) *Service {
+	return &Service{libraries: libraries, log: log, queue: queue}
 }
 
 // Page lists a page of changes, newest first, from page 1 on, and says
@@ -95,7 +97,7 @@ func (s *Service) Page(page int) (entries []Entry, more bool, err error) {
 	return entries, more, err
 }
 
-// Of lists the changes of a library folder, newest first.
+// Of lists the changes of a folder of the music, newest first.
 func (s *Service) Of(folder string) ([]Entry, error) {
 	ids, err := s.log.OfFolder(folder)
 	if err != nil {
@@ -118,7 +120,7 @@ func (s *Service) entries(ids []int64) ([]Entry, error) {
 
 // Entry returns one change with its steps and what may be done with it.
 func (s *Service) Entry(id int64) (Entry, error) {
-	c, err := s.changes.Get(id)
+	c, err := s.log.Get(id)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -128,7 +130,9 @@ func (s *Service) Entry(id int64) (Entry, error) {
 	}
 
 	action := ActionRetry
-	if c.State != model.StateStuck {
+	if s.orphaned(c) {
+		e.Why = whyLibrary
+	} else if c.State != model.StateStuck {
 		action = ActionUndo
 		if e.Why, e.Other, err = s.refusal(c); err != nil {
 			return Entry{}, err
@@ -152,6 +156,13 @@ func (s *Service) Entry(id int64) (Entry, error) {
 	return e, nil
 }
 
+// orphaned says whether a change that could be taken back, now or later, has
+// no library any more that could.
+func (s *Service) orphaned(c model.Change) bool {
+	_, err := s.libraries.Of(c)
+	return err != nil && (c.State.Open() || c.State == model.StateApplied)
+}
+
 // refusal says why a change cannot be taken back, as far as the database
 // tells; change.Undo also looks at the files.
 func (s *Service) refusal(c model.Change) (Why, int64, error) {
@@ -169,17 +180,18 @@ func (s *Service) refusal(c model.Change) (Why, int64, error) {
 		return whyUndo, 0, nil
 	}
 
+	log := s.log.Of(c.Library)
 	for _, folder := range []string{c.Folder, c.Replaces} {
 		if folder == "" {
 			continue
 		}
-		open, _, err := s.log.FolderBusy(folder)
+		open, _, err := log.FolderBusy(folder)
 		if err != nil || open != 0 {
 			return whyOpen, open, err
 		}
 	}
 
-	later, err := s.log.Later(c)
+	later, err := log.Later(c)
 	if err != nil || later != 0 {
 		return whyLater, later, err
 	}
@@ -188,22 +200,22 @@ func (s *Service) refusal(c model.Change) (Why, int64, error) {
 
 // AskUndo queues taking an applied change back.
 func (s *Service) AskUndo(id int64) error {
-	return s.ask(id, ActionUndo, runUndo, func(context.Context) error {
-		_, err := s.changes.Undo(id)
+	return s.ask(id, ActionUndo, runUndo, func(service *change.Service) error {
+		_, err := service.Undo(id)
 		return err
 	})
 }
 
 // AskRetry queues another try to take a stuck change back.
 func (s *Service) AskRetry(id int64) error {
-	return s.ask(id, ActionRetry, runRetry, func(context.Context) error {
-		return s.changes.Retry(id)
+	return s.ask(id, ActionRetry, runRetry, func(service *change.Service) error {
+		return service.Retry(id)
 	})
 }
 
-// ask queues the job if the change allows the action now. Asked twice, the
-// one that waits does it.
-func (s *Service) ask(id int64, action Action, kind jobs.Kind, run func(context.Context) error) error {
+// ask queues the job for the service of the change's library if the change
+// allows the action now. Asked twice, the one that waits does it.
+func (s *Service) ask(id int64, action Action, kind jobs.Kind, run func(*change.Service) error) error {
 	if !s.queue.Serving() {
 		return ErrReadOnly
 	}
@@ -217,7 +229,11 @@ func (s *Service) ask(id int64, action Action, kind jobs.Kind, run func(context.
 	if e.Action != action {
 		return ErrNotNow
 	}
-	return s.queue.Add(jobs.Job{Kind: kind, Key: keyOf(id), Run: run})
+	service, err := s.libraries.Of(e.Change)
+	if err != nil {
+		return err
+	}
+	return s.queue.Add(jobs.Job{Kind: kind, Key: keyOf(id), Run: func(context.Context) error { return run(service) }})
 }
 
 func keyOf(id int64) string { return strconv.FormatInt(id, 10) }

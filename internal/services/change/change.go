@@ -53,6 +53,9 @@ var (
 	// errCatalogue means the change is done, but the album it leaves behind
 	// cannot be read into the catalogue.
 	errCatalogue = errors.New("the change is done, but the folder cannot be read")
+	// errForeign means a change came to the service of another library, for
+	// which its folders are others.
+	errForeign = errors.New("this change belongs to another library")
 	// ErrNewLibrary means it is not clear that the empty folder is meant.
 	ErrNewLibrary = errors.New("the library is empty; if that is right, run \"kontor adopt\" once")
 )
@@ -80,7 +83,8 @@ type Writer interface {
 	Receive() (*apply.Incoming, error)
 }
 
-// Service previews, applies and takes back changes.
+// Service previews, applies and takes back the changes of one library, that
+// of its store (repos.Changes).
 type Service struct {
 	changes *repos.Changes
 	marks   *repos.Mark
@@ -119,6 +123,7 @@ func (s *Service) Preview(change model.Change, origin model.ChangeOrigin) (model
 	if err := s.fits(change); err != nil {
 		return change, err
 	}
+	change.Library = s.changes.Library()
 	change.Origin = origin
 	change.Created = time.Now()
 
@@ -144,28 +149,32 @@ func (s *Service) fits(change model.Change) error {
 	return nil
 }
 
-// Get returns one change with its steps, without their Content.
+// Get returns one change of any library with its steps, without their Content.
 func (s *Service) Get(id int64) (model.Change, error) { return s.changes.Get(id) }
 
 // once refuses an import of inbox files another import took already and
 // whose album is still in the library: an old preview must not bring the
 // album in a second time. Once the owner removed that album by hand, it
-// may come in again.
+// may come in again. What another library took counts always: its folder
+// cannot be looked at from here.
 func (s *Service) once(change model.Change) error {
 	if change.Kind != model.ChangeImport {
 		return nil
 	}
-	folders, err := s.changes.Imported(change)
+	others, err := s.changes.Imported(change)
 	if err != nil {
 		return err
 	}
-	for _, folder := range folders {
-		there, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	for _, other := range others {
+		if other.Library != change.Library {
+			return fmt.Errorf("%w: %s (change %d)", ErrImported, other.Folder, other.ID)
+		}
+		there, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: other.Folder})
 		if err != nil {
 			return err
 		}
 		if there {
-			return fmt.Errorf("%w: %s", ErrImported, folder)
+			return fmt.Errorf("%w: %s", ErrImported, other.Folder)
 		}
 	}
 	return nil
@@ -212,7 +221,7 @@ func (s *Service) Planned(folder string) (model.Change, error) {
 	return s.changes.Get(id)
 }
 
-// List returns the newest changes first.
+// List returns the newest changes of all libraries first.
 func (s *Service) List(limit int) ([]model.Change, error) { return s.changes.List(limit) }
 
 // Apply carries out a planned change, all of it or nothing.
@@ -236,6 +245,9 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 
 	change, err := s.changes.Get(id)
 	if err != nil {
+		return change, err
+	}
+	if err := s.own(change); err != nil {
 		return change, err
 	}
 	if err := s.freeAll(change); err != nil {
@@ -271,6 +283,9 @@ func (s *Service) Retry(id int64) error {
 
 	change, err := s.changes.Full(id)
 	if err != nil {
+		return err
+	}
+	if err := s.own(change); err != nil {
 		return err
 	}
 	if change.State != model.StateStuck {
@@ -309,35 +324,6 @@ func (s *Service) begin() (unlock func(), err error) {
 	return unlock, nil
 }
 
-// free makes sure no interrupted or stuck change is left for the folder.
-func (s *Service) free(folder string) error {
-	busy, state, err := s.changes.FolderBusy(folder)
-	if err != nil {
-		return err
-	}
-	switch {
-	case busy == 0:
-		return nil
-	case state == model.StateStuck:
-		return fmt.Errorf("%w; see change %d in the history, or \"kontor show %d\", then \"kontor retry %d\"", ErrUnfinished, busy, busy, busy)
-	default:
-		return fmt.Errorf("%w; see change %d in the history, or \"kontor show %d\"; the next change tries again", ErrUnfinished, busy, busy)
-	}
-}
-
-// freeAll is free for the folder a change writes and the one it replaces.
-func (s *Service) freeAll(change model.Change) error {
-	for _, folder := range []string{change.Folder, change.Replaces} {
-		if folder == "" {
-			continue
-		}
-		if err := s.free(folder); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // Alone runs fn while no change runs, in this process or another: a scan
 // that reads the library while an import moves it would drop the album.
 // Read-only, no change runs, and fn runs at once.
@@ -361,7 +347,7 @@ func (s *Service) lock() (unlock func(), err error) {
 	}
 	if err := s.identify(); err != nil {
 		unlock()
-		return nil, err
+		return nil, s.named(err)
 	}
 	return unlock, nil
 }
@@ -410,6 +396,9 @@ func (s *Service) clean(change model.Change) error {
 func (s *Service) applyLocked(id int64) error {
 	change, err := s.changes.Full(id)
 	if err != nil {
+		return err
+	}
+	if err := s.own(change); err != nil {
 		return err
 	}
 	if change.State != model.StatePlanned {
@@ -615,6 +604,14 @@ func (s *Service) run(change model.Change) error {
 	// A change of inbox and trash leaves the catalogue as it is.
 	if !touchesLibrary(change) {
 		return s.changes.End(change)
+	}
+	// The catalogue is that of the music.
+	if change.Library != model.MusicLibrary {
+		if err := s.changes.End(change); err != nil {
+			return err
+		}
+		s.announce(change)
+		return nil
 	}
 
 	// A broken file of someone else must not keep the change open.

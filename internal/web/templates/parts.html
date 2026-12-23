@@ -24,7 +24,7 @@
   <tbody>{{range index . 1}}<tr>
     <td data-label="{{t $l "history.when"}}"><a href="/verlauf/{{.ID}}">{{when $l .Created}}</a></td>
     <td data-label="{{t $l "history.what"}}">{{t $l (print "history.kind." .Kind)}}</td>
-    <td data-label="{{t $l "col.album"}}">{{.Album}}</td>
+    <td data-label="{{t $l "col.album"}}">{{.Album}}{{if .Library}} <span class="sub">{{t $l "history.library" .Library}}</span>{{end}}</td>
     <td data-label="{{t $l "history.state"}}"><span class="pill" data-state="{{pill .State}}">{{t $l (print "history.state." .State)}}</span></td>
     <td data-label="{{t $l "inbox.action"}}">{{template "change-action" (list $l .)}}</td>
   </tr>{{end}}</tbody>
@@ -36,7 +36,7 @@
 {{if .Waiting}}<span class="pill" data-state="run">{{t $l "history.waiting"}}</span>
 {{else if eq .Action "undo"}}<form method="post" action="/verlauf/{{.ID}}/zuruecknehmen"><button class="btn btn-sm">{{t $l "history.undo"}}</button></form>
 {{else if eq .Action "retry"}}<form method="post" action="/verlauf/{{.ID}}/erneut"><button class="btn btn-sm">{{t $l "history.retry"}}</button></form>
-{{else if .Why}}<span class="sub">{{if .Other}}{{t $l (print "history.why." .Why) (str .Other)}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</span>{{end}}
+{{else if .Why}}<span class="sub">{{if .Other}}{{t $l (print "history.why." .Why) (str .Other)}}{{else if eq .Why "library"}}{{t $l "history.why.library" .Library}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</span>{{end}}
 {{end}}{{end}}
 
 {{/* check is a Kante checkbox: (name, value, on, text). */}}

@@ -28,6 +28,7 @@ const tracks = 3
 type world struct {
 	folders files.Folders
 	db      *sql.DB
+	of      string         // the library, "" for the music
 	imports *time.Duration // so far: each gets its own, repeatable stamp in the trash
 }
 
@@ -42,7 +43,7 @@ func newWorld(t *testing.T) world {
 }
 
 func (w world) service(writer change.Writer) *change.Service {
-	return change.New(repos.NewChanges(w.db), repos.NewMark(w.db), writer, w.folders)
+	return change.New(repos.NewChanges(w.db).Of(w.of), repos.NewMark(w.db).Of(w.of), writer, w.folders)
 }
 
 func (w world) good() *change.Service { return w.service(apply.New(w.folders, apply.Writable)) }
