@@ -206,12 +206,12 @@ func (r *rig) inbox(rel ...string) string {
 	return filepath.Join(append([]string{r.folders[model.RootInbox], "auto"}, rel...)...)
 }
 
-// loading waits until the plugin has put its files.
+// loading waits until the plugin has put all its files: it reports progress
+// only then.
 func (r *rig) loading() {
 	r.t.Helper()
 	r.until("files", func(v fetch.View) bool {
-		_, err := os.Stat(filepath.Join(r.config, "staging", "1-new", "01.flac"))
-		return err == nil && len(v.Queue) == 1 && v.Queue[0].State == model.DownloadRunning
+		return len(v.Queue) == 1 && v.Queue[0].State == model.DownloadRunning && v.Queue[0].Done > 0
 	})
 }
 
