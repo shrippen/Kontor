@@ -127,16 +127,28 @@ func ReadPaths(text string) (Paths, error) {
 		Paths Paths `yaml:"paths"`
 	}
 	var into any = &file.Paths
-	var keys map[string]any
-	if err := yaml.Unmarshal([]byte(text), &keys); err == nil {
-		if _, whole := keys["paths"]; whole {
-			into = &file
-		}
+	if hasKey(text, "paths") {
+		into = &file
 	}
 	if err := strict(text, into); err != nil && !errors.Is(err, io.EOF) {
 		return Paths{}, err
 	}
 	return file.Paths, nil
+}
+
+// hasKey says whether a text has a key at its top, whatever else is wrong.
+func hasKey(text, key string) bool {
+	var doc yaml.Node
+	if yaml.Unmarshal([]byte(text), &doc) != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
+		return false
+	}
+	pairs := doc.Content[0].Content
+	for i := 0; i < len(pairs); i += 2 { // key, value, key, value
+		if pairs[i].Value == key {
+			return true
+		}
+	}
+	return false
 }
 
 func strict(text string, into any) error {
