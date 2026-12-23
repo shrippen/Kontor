@@ -1,8 +1,6 @@
 package apply
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -27,15 +25,13 @@ import (
 //	source removed                               01.flac
 //
 // Source and target are never both there under their own names, so a file
-// found beside the target is always another one, and stays. Only what the
-// step itself set aside is ever removed.
+// found beside the target is another one, and stays. One case is left: a
+// program writes into the source after the copy has landed. Then the copy is
+// taken back; if the program dies before that, both stay for the owner.
 
 // asidePrefix starts the name of a source set aside; the rest is a hash of
 // both ends of the step, so no other step takes the file for its own.
 const asidePrefix = model.OwnPrefix + "moved-"
-
-// asideLength is how many bytes of the hash the name has.
-const asideLength = 16
 
 var (
 	errNoCopy   = errors.New("moving to another file system needs rsync")
@@ -120,14 +116,41 @@ func (w *Writer) swap(step model.Step, source fs.FileInfo, from, to string) erro
 	if err := unchanged(source, old); err != nil {
 		return err
 	}
-	if err := w.rename(temp(to), to); err != nil {
+	half := temp(to)
+	landed, err := os.Lstat(half)
+	if err != nil {
+		return err
+	}
+	if err := w.rename(half, to); err != nil {
 		return err
 	}
 	// Another program may have had it open.
 	if err := unchanged(source, old); err != nil {
-		return err
+		return errors.Join(err, w.unland(step, source, landed, old, to))
 	}
 	return w.discard(old)
+}
+
+// unland gives the copy its first name again, after another program wrote
+// into the source: settle then takes the move for not done. It leaves the
+// copy where it is unless the source is still that very file and the copy
+// is, by its hash too, the one that landed.
+func (w *Writer) unland(step model.Step, source, landed fs.FileInfo, old, to string) error {
+	now, err := os.Lstat(old)
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(source, now) || step.FromSum == "" {
+		return nil
+	}
+	whole, err := hasSum(to, step.FromSum)
+	if err != nil || !whole {
+		return err
+	}
+	if err := unchanged(landed, to); err != nil {
+		return err
+	}
+	return w.rename(to, temp(to))
 }
 
 // settle ends a move that broke off: once the copy has landed the source
@@ -183,8 +206,7 @@ func (w *Writer) discard(old string) error {
 
 // aside is the name the source of a step waits under until it has landed.
 func aside(step model.Step, from string) string {
-	sum := sha256.Sum256([]byte(step.From.String() + "\x00" + step.To.String()))
-	return filepath.Join(filepath.Dir(from), asidePrefix+hex.EncodeToString(sum[:asideLength]))
+	return filepath.Join(filepath.Dir(from), asidePrefix+shortHash(step.From.String()+"\x00"+step.To.String()))
 }
 
 // unchanged makes sure the file at path is the one source describes.

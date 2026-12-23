@@ -2,6 +2,9 @@ package apply
 
 import "golang.org/x/sys/unix"
 
+// Temp is temp for the tests.
+var Temp = temp
+
 // Hook lets a test stand between a move and the disk: around gets each
 // rename, copy and removal, and apart says which paths are to count as on
 // two file systems. Call it after UseCopy.

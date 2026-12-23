@@ -8,6 +8,8 @@
 package apply
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -31,6 +33,16 @@ const (
 	lockName = ".lock"
 
 	probeName = model.OwnPrefix + "probe"
+
+	// longPrefix starts the temporary name of a file with a long name.
+	longPrefix = model.OwnPrefix + "long-"
+	// longestPlain is the longest name, in bytes, that still gets the prefix
+	// in front: most file systems take 255 bytes, encrypted ones (eCryptfs)
+	// 143.
+	longestPlain = 128
+	longestExt   = 16
+	// hashLength is how many bytes of a hash a file name has.
+	hashLength = 16
 
 	// maxImages bounds the pictures taken out of one file.
 	maxImages = 64
@@ -596,8 +608,25 @@ func rename(from, to string) error {
 	return syncDir(filepath.Dir(to))
 }
 
+// temp is the name a file has until it is whole: ".kontor-01.flac", or for a
+// long one ".kontor-long-5e….flac", with a hash of the name. TagLib needs the
+// extension.
 func temp(path string) string {
-	return filepath.Join(filepath.Dir(path), model.OwnPrefix+filepath.Base(path))
+	dir, name := filepath.Split(path)
+	if len(name) <= longestPlain {
+		return filepath.Join(dir, model.OwnPrefix+name)
+	}
+	ext := filepath.Ext(name)
+	if len(ext) > longestExt {
+		ext = ""
+	}
+	return filepath.Join(dir, longPrefix+shortHash(name)+ext)
+}
+
+// shortHash stands for a text in a file name.
+func shortHash(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:hashLength])
 }
 
 func syncFile(path string) error {

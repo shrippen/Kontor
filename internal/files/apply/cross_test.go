@@ -126,6 +126,14 @@ var played = disks{
 	},
 }
 
+// single is no boundary at all: there a move is one rename.
+var single = disks{
+	name:  "single",
+	copy:  goCopy,
+	trash: func(*testing.T, files.Folders) {},
+	apart: func(files.Folders) func(a, b string) bool { return func(a, b string) bool { return false } },
+}
+
 // boundaries are the kinds this machine has; the played one always runs.
 func boundaries(t *testing.T) []disks {
 	t.Helper()
@@ -217,6 +225,9 @@ func (w crossWorld) preview(planned model.Change, err error) model.Change {
 	return planned
 }
 
+// longName has 250 bytes; a file system allows 255.
+var longName = strings.Repeat("ü", 122) + "x.flac"
+
 // crossKinds are changes that move files over the boundary: an import takes
 // the originals from the inbox to the trash, an edit those of the library,
 // and puts a file in their place.
@@ -226,6 +237,16 @@ var crossKinds = map[string]func(w crossWorld) model.Change{
 		wish.Path = crossFolder + "/1.flac"
 		planned, err := plan.Import("Fog", []plan.Wish{wish}, nil, nil, model.ImagesKeep)
 		return w.preview(plan.Clear(planned, crossInbox, oldTime), err)
+	},
+	"long names": func(w crossWorld) model.Change {
+		wish := w.track(place(model.RootInbox, crossInbox+"/"+longName))
+		wish.Path = crossFolder + "/" + longName
+		planned, err := plan.Import("Fog", []plan.Wish{wish}, nil, nil, model.ImagesKeep)
+		return w.preview(plan.Clear(planned, crossInbox, oldTime), err)
+	},
+	"long name to the trash": func(w crossWorld) model.Change {
+		wish := w.track(place(model.RootInbox, crossInbox+"/"+longName))
+		return w.preview(plan.Shelve(crossInbox, []plan.Held{{Name: longName, Sum: wish.Sum}}, plan.InTrash(crossInbox, oldTime)))
 	},
 	"edit": func(w crossWorld) model.Change {
 		wish := w.track(place(model.RootLibrary, crossFolder+"/1.flac"))
@@ -299,7 +320,7 @@ func dies(fn func()) (died bool) {
 
 func forCross(t *testing.T, run func(t *testing.T, on disks, planned func(w crossWorld) model.Change)) {
 	t.Helper()
-	for _, on := range boundaries(t) {
+	for _, on := range append(boundaries(t), single) {
 		for kind, planned := range crossKinds {
 			t.Run(on.name+"/"+kind, func(t *testing.T) {
 				t.Parallel()
@@ -618,41 +639,63 @@ func (w crossWorld) contents() map[string]string {
 	return out
 }
 
-// Someone writes on into the file while it is moved: what was written is
-// not thrown away, at whatever moment it came.
+// Someone writes on into the original while it is moved: what was written
+// is not thrown away, at whatever moment it came, and the import goes back
+// as a whole, without a copy left in the trash.
 func TestCrossKeepsLateWrites(t *testing.T) {
 	for _, on := range boundaries(t) {
 		for at := range 3 {
-			w := newCross(t, on)
-			step := w.moving()
-			open, err := os.OpenFile(w.path(step.From), os.O_APPEND|os.O_WRONLY, 0)
+			w, what := newCross(t, on), fmt.Sprintf("%s, %d", on.name, at)
+			planned := crossKinds["import"](w)
+			move := planned.Steps[1]
+			open, err := os.OpenFile(w.path(move.From), os.O_APPEND|os.O_WRONLY, 0)
 			w.must(err)
 			defer open.Close()
 
-			writer, count := apply.New(w.folders, apply.Writable), 0
+			late := &lateWriter{open: open, at: at}
+			writer := apply.New(w.folders, apply.Writable)
 			writer.UseCopy(on.copy)
-			writer.Hook(on.apart(w.folders), func(_, _ string, do func() error) error {
-				err := do()
-				if errors.Is(err, syscall.EXDEV) {
-					return err
-				}
-				if count == at {
-					_, late := open.WriteString("late")
-					err = errors.Join(err, late)
-				}
-				count++
-				return err
-			})
-			if err := writer.Do(step); err == nil {
-				t.Errorf("%s, %d: moved", on.name, at)
+			writer.Hook(on.apart(w.folders), late.around)
+			if err := w.serviceOf(writer).Apply(planned.ID); err == nil {
+				t.Errorf("%s: applied", what)
 			}
-			data, err := os.ReadFile(w.path(step.From))
-			if err != nil || !strings.HasSuffix(string(data), "late") {
-				t.Errorf("%s, %d: the late write is lost: %v", on.name, at, err)
+
+			data, err := os.ReadFile(w.path(move.From))
+			if err != nil || !strings.HasSuffix(string(data), lateText) {
+				t.Errorf("%s: the late write is lost: %v", what, err)
 			}
-			w.tidy(fmt.Sprintf("%s, %d", on.name, at))
+			if _, err := os.Lstat(w.path(move.To)); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("%s: the copy is left in the trash (%v)", what, err)
+			}
+			if state := w.state(planned.ID); state != model.StateFailed {
+				t.Errorf("%s: state %s", what, state)
+			}
+			w.tidy(what)
 		}
 	}
+}
+
+const lateText = "late"
+
+// lateWriter writes into an open file after operation number at.
+type lateWriter struct {
+	open  *os.File
+	at    int
+	count int
+}
+
+func (l *lateWriter) around(_, path string, do func() error) error {
+	err := do()
+	if errors.Is(err, syscall.EXDEV) || filepath.Base(path) == model.OwnPrefix+"probe" {
+		return err
+	}
+	now := l.count
+	l.count++
+	if now != l.at {
+		return err
+	}
+	_, late := l.open.WriteString(lateText)
+	return errors.Join(err, late)
 }
 
 // Without rsync a trash on another file system is refused before anything
@@ -689,4 +732,27 @@ func TestOldProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 	unlock()
+}
+
+// The name of a half file fits everywhere, is another one for each file, and
+// a short one can be read.
+func TestTempName(t *testing.T) {
+	const encrypted = 143 // the longest name of eCryptfs, in bytes
+	if got := apply.Temp("/a/01.flac"); got != "/a/.kontor-01.flac" {
+		t.Errorf("short: %s", got)
+	}
+	seen := map[string]bool{}
+	for _, name := range []string{
+		strings.Repeat("a", 123) + ".flac", strings.Repeat("a", 124) + ".flac", strings.Repeat("a", 125) + ".flac",
+		longName, strings.Replace(longName, "x", "y", 1), strings.Repeat("a", 100) + "." + strings.Repeat("b", 150),
+	} {
+		got := filepath.Base(apply.Temp("/a/" + name))
+		if len(got) > encrypted || !strings.HasPrefix(got, model.OwnPrefix) || seen[got] {
+			t.Errorf("%d bytes: %s", len(name), got)
+		}
+		if ext := filepath.Ext(name); ext == ".flac" && filepath.Ext(got) != ext {
+			t.Errorf("no extension: %s", got)
+		}
+		seen[got] = true
+	}
 }
