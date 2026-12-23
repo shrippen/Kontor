@@ -212,6 +212,40 @@ func TestFingerprintKept(t *testing.T) {
 	}
 }
 
+// What the sound told goes with a folder to another lane while the key is
+// refused. A file added there is unheard: the hit goes.
+func TestFingerprintMoved(t *testing.T) {
+	w, e := newEars(t)
+	if err := w.changes.Adopt(); err != nil {
+		t.Fatal(err)
+	}
+	w.files(t, "prepare/Bare", 1, nil)
+	w.files(t, "prepare/More", 1, nil)
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+
+	w.prints.refused.Store(true)
+	for _, folder := range []string{"prepare/Bare", "prepare/More"} {
+		move := ask{kind: askMove, folder: folder, lane: previewLane}
+		if err := w.shelveLocked(context.Background(), w.row(t, folder), move); err != nil {
+			t.Fatal(err)
+		}
+	}
+	testkit.Audio(t, filepath.Join(w.folders[model.RootInbox], "preview/More/02.flac"), model.Tags{})
+	w.pass(t, now.Add(time.Hour))
+
+	row := w.row(t, "preview/Bare")
+	if len(row.Candidates) != 1 || !row.Candidates[0].ByFingerprint || row.Problem != "" || !row.Unheard || row.Changed.Unix() == 0 {
+		t.Errorf("moved: %+v", row)
+	}
+	if row := w.row(t, "preview/More"); len(row.Candidates) != 0 {
+		t.Errorf("a file added: %+v", row)
+	}
+	if e.lookups != 2 {
+		t.Errorf("%d lookups with a refused key", e.lookups)
+	}
+}
+
 // A folder of prepare without names is asked about on the beat: AcoustID may
 // learn of it.
 func TestFingerprintLearnt(t *testing.T) {

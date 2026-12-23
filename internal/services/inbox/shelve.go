@@ -187,7 +187,33 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 		return s.outcome(ctx, f, what, err, retryNever)
 	}
 	slog.Info("album "+what+" done", "folder", f.Folder)
+	if a.kind == askMove {
+		if err := s.carry(f, to.Rel); err != nil {
+			return err
+		}
+	}
 	return s.matches.Drop([]string{f.Folder})
+}
+
+// movedHere stands as Changed in the row of a moved folder until it is
+// searched where it lies now.
+var movedHere = time.Unix(0, 0)
+
+// carry stores the row of a moved folder under its new name if it holds
+// hits of the sound: AcoustID may not be asked again (E-16).
+func (s *Service) carry(f model.Found, to string) error {
+	heard := func(c model.Candidate) bool { return c.ByFingerprint }
+	if !slices.ContainsFunc(f.Candidates, heard) {
+		return nil
+	}
+	f.Folder, f.Changed, f.Problem, f.Existing = to, movedHere, "", ""
+	return s.matches.Set(f)
+}
+
+// movedAs says whether a row was moved to the folder and it holds as many
+// files of the same size: with a file added, what was heard may be wrong.
+func movedAs(before, now model.Found) bool {
+	return before.Changed.Equal(movedHere) && before.Files == now.Files && before.Bytes == now.Bytes
 }
 
 // shelve plans and carries out the move of every file of an inbox folder.

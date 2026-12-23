@@ -78,7 +78,7 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 			}
 			continue
 		}
-		if err := s.store(ctx, unit, now); err != nil {
+		if err := s.store(ctx, unit, stored[folder], now); err != nil {
 			return nil, err
 		}
 	}
@@ -243,7 +243,8 @@ func same(last, now model.Found) bool {
 // store searches one folder and keeps what it found, or why the folder
 // cannot be searched, until the folder changes. A failure of MusicBrainz
 // (busy, gone, refusing) is only logged, so the next run tries again.
-func (s *Service) store(ctx context.Context, found model.Found, now time.Time) error {
+// before is the stored row: one that was moved here keeps what was heard.
+func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time) error {
 	found.Searched, found.Tries = now, 1
 	if isBootleg(found.Folder) {
 		return s.keepFound(ctx, found) // listed, never searched
@@ -260,6 +261,9 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
 		return nil
+	}
+	if seen.unheard && movedAs(before, found) {
+		candidates = keepHeard(&found, before, candidates, seen.sound.Tracks)
 	}
 	found.Candidates, found.Sound, found.Albums, found.Unheard = candidates, seen.sound, seen.albums, seen.unheard
 	return s.keepFound(ctx, found)
