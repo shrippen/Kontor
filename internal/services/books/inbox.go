@@ -3,6 +3,7 @@ package books
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"path"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files/scan"
@@ -64,243 +66,242 @@ func (s *Service) Watch(ctx context.Context) {
 	} else {
 		roots = append(roots, root)
 	}
-	watch.Follow(ctx, roots, s.in.Quiet, func() {
-		if err := s.catchUp(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("look for audiobooks in the inbox", "err", err)
-		}
-	})
+	again := later{first: max(s.in.Quiet, time.Second)}
+	defer again.stop()
+	watch.Follow(ctx, roots, s.in.Quiet, func() { again.run(func() left { return s.glance(ctx) }) })
 }
 
-// catchUp looks again while books are left out that a change is moving: it may
-// end without another write to the inbox.
-func (s *Service) catchUp(ctx context.Context) error {
-	for {
-		seen, err := s.pass(ctx, time.Now())
-		if err != nil || seen == all {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(max(s.in.Quiet, time.Second)):
-		}
+// glance is one pass of Watch.
+func (s *Service) glance(ctx context.Context) left {
+	out, err := s.pass(ctx, time.Now())
+	if err != nil && ctx.Err() == nil {
+		slog.Error("look for audiobooks in the inbox", "err", err)
 	}
+	return out
 }
 
 // unit is a folder that is one book, with the files in it and below.
 type unit struct {
-	lib   *shelf
-	files []model.File
+	lib    *shelf
+	files  []model.File
+	hidden []string // files that go to the trash with the book though it has nothing of them
+	err    error    // why not all of it is known
 }
+
+// unit lists the files of a folder of the inbox.
+func (l *shelf) unit(ctx context.Context, folder string) unit {
+	list, aside, err := scan.Tree(ctx, l.Folders, model.Place{Root: model.RootInbox, Rel: folder})
+	for _, file := range list {
+		if hidden(file) {
+			aside = append(aside, file.Name)
+		}
+	}
+	for i := range aside {
+		aside[i] = kept(aside[i])
+	}
+	return unit{lib: l, files: ofBook(list), hidden: aside, err: err}
+}
+
+// kept is a name as the list keeps it: JSON holds no other than UTF-8.
+func kept(name string) string { return string([]rune(name)) }
 
 // quiet says whether nobody wrote to the files since.
 func (u unit) quiet(since time.Time) bool {
 	return !slices.ContainsFunc(u.files, func(f model.File) bool { return f.Touched.After(since) })
 }
 
-// aside names the hidden files below the folder: they go to the trash with the
-// book though it has nothing of them. A folder of a library is no book.
-func (u unit) aside(place model.Place) ([]string, error) {
-	if strings.EqualFold(place.Rel, u.lib.Inbox) {
-		return nil, nil
+// flaw says what keeps the owner from taking in a book whatever it is, or "".
+func (u unit) flaw(folder string) (model.BookProblem, string) {
+	if !utf8.ValidString(folder) {
+		return model.BookName, fmt.Sprintf("%q", path.Base(folder))
 	}
-	names, err := scan.Names(u.lib.Folders, place)
-	if err != nil {
-		return nil, err
+	bad := func(f model.File) bool { return scan.Music(f.Name) && !utf8.ValidString(f.Name) }
+	if i := slices.IndexFunc(u.files, bad); i >= 0 {
+		return model.BookName, fmt.Sprintf("%q", u.files[i].Name)
 	}
-	known := map[string]bool{}
-	for _, file := range u.files {
-		known[file.Name] = true
+	if u.err != nil {
+		return model.BookUnread, u.err.Error()
 	}
-	var out []string
-	for _, name := range names {
-		if !known[name] {
-			out = append(out, strings.ToValidUTF8(name, "\uFFFD")) // as the list keeps it
-		}
-	}
-	return out, nil
+	return "", ""
 }
 
 // units finds the books in the inbox: each folder below that of a library,
 // with all its subfolders. Audio files in the folder of the library itself
 // are a unit too, which is no book. there is false when the inbox has no auto:
-// it is not mounted.
+// it is not mounted. What cannot be read is the err of its unit alone.
 func (s *Service) units(ctx context.Context) (out map[string]unit, there bool, err error) {
-	folders := s.shelves[s.names[0]].Folders
-	there, err = scan.Exists(folders, model.Place{Root: model.RootInbox, Rel: model.LaneAuto})
+	folders, auto := s.shelves[s.names[0]].Folders, model.Place{Root: model.RootInbox, Rel: model.LaneAuto}
+	there, err = scan.Exists(folders, auto)
 	if err != nil || !there {
 		return nil, false, err
 	}
-	audio, bare, err := scan.List(ctx, folders, model.RootInbox)
+	dirs, _, odd, err := scan.Level(folders, auto)
 	if err != nil {
 		return nil, false, err
 	}
 
 	out = map[string]unit{}
-	for _, folder := range slices.Concat(keys(audio), keys(bare)) {
-		lib, book := s.bookOf(folder)
-		if lib == nil {
-			continue
+	for _, name := range slices.Concat(dirs, odd) {
+		folder := path.Join(auto.Rel, name)
+		if lib := s.libraryOf(folder); lib != nil {
+			lib.units(ctx, folder, out)
 		}
-		one := unit{lib: lib, files: out[book].files}
-		for _, file := range slices.Concat(audio[folder], bare[folder]) {
-			file.Name = strings.TrimPrefix(path.Join(folder, file.Name), book+"/")
-			one.files = append(one.files, file)
-		}
-		out[book] = one
 	}
 	for folder, one := range out {
-		one.files = ofBook(one.files)
-		if out[folder] = one; !sounds(one.files) {
+		if one.err == nil && !sounds(one.files) {
 			delete(out, folder)
 		}
 	}
-	return out, true, nil
+	return out, true, ctx.Err()
 }
 
-func keys(folders map[string][]model.File) []string {
-	var out []string
-	for folder := range folders {
-		out = append(out, folder)
+// units adds those of one library, whose folder of the inbox is top.
+func (l *shelf) units(ctx context.Context, top string, out map[string]unit) {
+	dirs, list, odd, err := scan.Level(l.Folders, model.Place{Root: model.RootInbox, Rel: top})
+	out[top] = unit{lib: l, files: ofBook(list), err: err}
+	for _, name := range slices.Concat(dirs, odd) {
+		folder := path.Join(top, name)
+		out[folder] = l.unit(ctx, folder)
 	}
-	slices.Sort(out)
-	return out
 }
 
-// bookOf finds the library a folder of the inbox is for and the folder of the
-// book it belongs to; nil for one of the music. Upper and lower case are one:
-// a file system may treat both as one folder.
-//
-//	auto/Audiobooks/Fog/CD1 ─► auto/Audiobooks/Fog
-func (s *Service) bookOf(folder string) (lib *shelf, book string) {
-	parts := strings.Split(folder, "/")
-	if len(parts) < 2 {
-		return nil, ""
-	}
+// libraryOf finds the library a folder of auto is for; nil for one of the
+// music. Upper and lower case are one: a file system may treat both as one
+// folder.
+func (s *Service) libraryOf(folder string) *shelf {
 	for _, name := range s.names {
-		if strings.EqualFold(path.Join(parts[:2]...), s.shelves[name].Inbox) {
-			return s.shelves[name], path.Join(parts[:min(len(parts), 3)]...)
+		if strings.EqualFold(folder, s.shelves[name].Inbox) {
+			return s.shelves[name]
 		}
 	}
-	return nil, ""
+	return nil
 }
 
-// seen says what a pass looked at.
-type seen int
+// left says whether a pass left a book out.
+type left int
 
 const (
-	all  seen = iota
-	some      // a change was moving a book
+	none left = iota
+	some      // something moves it: another pass has to look again
 )
 
 // Pass compares the inbox with the books that wait: it reads what is new or
 // changed and quiet, and forgets what is gone. A book that a change moves
-// meanwhile, or may still, stays as it is.
+// meanwhile, or may still, stays as it is. What fails for one book holds up
+// neither the others nor the clearing of the work folder.
 func (s *Service) Pass(ctx context.Context, now time.Time) error {
 	_, err := s.pass(ctx, now)
 	return err
 }
 
-func (s *Service) pass(ctx context.Context, now time.Time) (seen, error) {
+func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 	// First of all: what a change moves from here on makes the rest outdated.
 	look, err := s.in.Waiting.Look()
 	if err != nil {
-		return all, err
+		return none, err
 	}
 	units, there, err := s.units(ctx)
 	if err != nil || !there {
-		return all, err
+		return none, err
 	}
 	waiting, err := s.in.Waiting.All()
 	if err != nil {
-		return all, err
+		return none, err
 	}
 
-	var left []string
+	out := none
+	var errs []error
+	note := func(folder string, done bool, err error) {
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%q: %w", folder, err))
+		} else if !done {
+			out = some
+		}
+	}
 	before := map[string]model.WaitingBook{}
 	for _, book := range waiting {
 		before[book.Folder] = book
-		if _, here := units[book.Folder]; here {
+		_, here := units[book.Folder]
+		// Nobody knows what lies in the folder of a library that cannot be read.
+		if here || units[path.Dir(book.Folder)].err != nil {
 			continue
 		}
 		done, err := s.in.Waiting.Gone(look, book.Folder)
-		if err != nil {
-			return all, err
-		}
-		if !done {
-			left = append(left, book.Folder)
-		}
+		note(book.Folder, done, err)
 	}
 	for folder, one := range units {
-		if !one.quiet(now.Add(-s.in.Quiet)) {
-			continue
+		if ctx.Err() != nil {
+			return none, ctx.Err()
 		}
-		done, err := s.wait(ctx, look, folder, one, before[folder])
-		if err != nil {
-			return all, err
-		}
-		if !done {
-			left = append(left, folder)
+		if one.quiet(now.Add(-s.in.Quiet)) {
+			done, err := s.wait(ctx, look, folder, one, before[folder])
+			note(folder, done, err)
 		}
 	}
-	if err := s.tidy(); err != nil {
-		return all, err
-	}
-	return s.missed(left)
-}
-
-// missed says whether a book left out is worth another look soon. A stuck
-// change is not: it waits for the owner, and going on writes to the inbox.
-func (s *Service) missed(folders []string) (seen, error) {
-	for _, folder := range folders {
-		_, state, err := s.shelves[s.names[0]].Changes.Tried(folder)
-		if err != nil {
-			return all, err
-		}
-		if state != model.StateStuck {
-			return some, nil
-		}
-	}
-	return all, nil
+	return out, errors.Join(append(errs, s.tidy())...)
 }
 
 // wait reads a book of the inbox and puts it on the list, unless it is there
-// as it is. done is false if a change moves it.
+// as it is. done is false if something moves it.
 func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one unit, before model.WaitingBook) (done bool, err error) {
-	place := model.Place{Root: model.RootInbox, Rel: folder}
-	aside, err := one.aside(place)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil // something moves it
+	if errors.Is(one.err, fs.ErrNotExist) {
+		return false, nil
 	}
-	if err != nil {
-		return false, err
+	if problem, flaw := one.flaw(folder); problem != "" {
+		return s.flawed(look, folder, one, before, problem, flaw)
 	}
 
 	preview := repos.DropPreview
-	if before.Library == one.lib.Name && scan.Same(filesOf(before), one.files) {
-		if slices.Equal(before.Hidden, aside) && !before.Again && (!before.Unchaptered || s.chapters == nil) {
+	if before.Library == one.lib.Name && scan.Same(filesOf(before), keptAll(one.files)) {
+		if before.Flaw == "" && slices.Equal(before.Hidden, one.hidden) && !before.Again && (!before.Unchaptered || s.chapters == nil) {
 			return true, nil
 		}
 		preview = repos.KeepPreview
 	}
 
+	place := model.Place{Root: model.RootInbox, Rel: folder}
 	found := model.WaitingBook{Library: one.lib.Name, Problem: model.BookLoose}
 	if strings.EqualFold(folder, one.lib.Inbox) {
 		found.BookEntry = loose(folder, one.files)
 	} else {
 		entry, err := s.read(ctx, one.lib, place, one.files)
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
 		if err != nil {
-			return false, err
+			return s.flawed(look, folder, one, before, model.BookUnread, err.Error())
 		}
 		found.BookEntry, found.Problem = entry, problemOf(entry)
 	}
-	found.Hidden = aside
+	found.Hidden = one.hidden
 
 	there, err := scan.Exists(one.lib.Folders, place)
 	if err != nil || !there {
 		return true, err // it moved while it was read
 	}
 	return s.in.Waiting.Put(look, found, preview)
+}
+
+// flawed puts a book on the list with why it cannot be read. What is known of
+// it stays, also its preview: the owner may only have to unlock a folder.
+func (s *Service) flawed(look repos.Look, folder string, one unit, before model.WaitingBook, problem model.BookProblem, flaw string) (done bool, err error) {
+	if before.Library == one.lib.Name && before.Problem == problem && before.Flaw == flaw {
+		return true, nil
+	}
+	found := before
+	if before.Library != one.lib.Name {
+		found = model.WaitingBook{Library: one.lib.Name, BookEntry: loose(folder, one.files)}
+	}
+	found.Problem, found.Flaw = problem, flaw
+	return s.in.Waiting.Put(look, found, repos.KeepPreview)
+}
+
+func keptAll(files []model.File) []model.File {
+	out := slices.Clone(files)
+	for i := range out {
+		out[i].Name = kept(out[i].Name)
+	}
+	return out
 }
 
 func filesOf(book model.WaitingBook) []model.File {

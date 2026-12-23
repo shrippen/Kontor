@@ -671,9 +671,13 @@ arrival.open: storing is stuck
 arrival.short.loose: in no folder
 arrival.short.several: several books?
 arrival.short.broken: cannot be read
+arrival.short.name: name is not UTF-8
+arrival.short.unread: not all readable
 arrival.problem.loose: "These files lie loose in the folder of the library. Kontor cannot know which of them are one book: put each book into a folder of its own."
 arrival.problem.several: "A finished m4b lies here beside other audio files. An m4b is a whole book; Kontor does not store the folder, so that none ends in the trash unheard. Put each book into a folder of its own."
 arrival.problem.broken: "At least one audio file cannot be read. Kontor does not store the folder; replace the file."
+arrival.problem.name: "The name of this folder or of a file in it is not UTF-8. Kontor cannot use it; rename it:"
+arrival.problem.unread: "Kontor cannot read or move all of this folder. It does not take it in, or something not named here would go to the trash:"
 arrival.stuck: The storing of this book is not over yet.
 arrival.twin: "There is a book with this ASIN in %s already:"
 arrival.apart: "The files lie in several subfolders that are not named like discs. Check that this really is one book."

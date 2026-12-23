@@ -150,6 +150,8 @@ func scanWaiting(row scanner) (model.WaitingBook, error) {
 	if err := json.Unmarshal([]byte(entry), &out.BookEntry); err != nil {
 		return out, err
 	}
+	// JSON has no name that is not UTF-8: it holds another there.
+	out.Folder = folder
 	if draft == "" {
 		return out, nil
 	}

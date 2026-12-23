@@ -47,6 +47,7 @@ type arrivals struct {
 	books  *books.Service
 	queue  *jobs.Queue
 	joiner stuckJoiner
+	inbox  string
 }
 
 func newArrivals(t *testing.T) arrivals {
@@ -81,7 +82,7 @@ func newArrivals(t *testing.T) arrivals {
 	if err := (change.Libraries{model.MusicLibrary: music, name: changes}).Adopt(name); err != nil {
 		t.Fatal(err)
 	}
-	a := arrivals{queue: jobs.New(), joiner: stuckJoiner{make(chan struct{})}}
+	a := arrivals{inbox: inbox, queue: jobs.New(), joiner: stuckJoiner{make(chan struct{})}}
 	a.books = books.New([]books.Library{{Name: name, Folders: novels, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name),
 		Inbox: "auto/Audiobooks", Paths: byPath, Changes: changes}})
 	a.books.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: a.queue, Joiner: a.joiner})
@@ -160,6 +161,20 @@ func TestArrivalPages(t *testing.T) {
 	if status := post(t, a.server, "/eingang/hoerbuch/vorschau", fogForm(), "same-origin"); status != http.StatusConflict {
 		t.Errorf("a preview while read-only: %d", status)
 	}
+}
+
+// A folder named in an old encoding: the list leads to its page, which says why.
+func TestArrivalBadName(t *testing.T) {
+	a := newArrivals(t)
+	const bad = "auto/Audiobooks/B\xfccher"
+	if err := os.Rename(filepath.Join(a.inbox, "auto/Audiobooks/Sea"), filepath.Join(a.inbox, bad)); err != nil {
+		t.Skip("the file system wants UTF-8")
+	}
+	if err := a.books.Pass(context.Background(), time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	a.page(t, "/eingang", "B%FCcher", "Name nicht UTF-8")
+	a.page(t, arrivalAt("", bad), "nicht in UTF-8", `B\xfccher`)
 }
 
 // The owner's fields make the preview, and the page that shows it takes the

@@ -58,6 +58,8 @@ type BookEntry struct {
 	// Hidden are the files no book is made of: those in hidden folders, and
 	// what macOS leaves. Only a book of the inbox names them.
 	Hidden []string
+	// Flaw is what keeps a book of the inbox from being read, or "".
+	Flaw string
 }
 
 // BookFile is a file of a book, "CD1/01.mp3".
@@ -100,6 +102,8 @@ const (
 	BookLoose   BookProblem = "loose"   // its files lie in the folder of the library itself
 	BookSeveral BookProblem = "several" // a finished m4b beside other audio files
 	BookBroken  BookProblem = "broken"  // an audio file cannot be read
+	BookName    BookProblem = "name"    // Flaw, its folder or one in it, is no UTF-8
+	BookUnread  BookProblem = "unread"  // not all of its folder can be read: Flaw
 )
 
 // WaitingBook is an audiobook in the inbox. Folder is that of the inbox; the

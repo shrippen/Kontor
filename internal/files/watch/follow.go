@@ -10,9 +10,9 @@ const (
 	// Margin is what Follow waits longer than quiet after the last write, so
 	// the folder counts as quiet.
 	Margin = 5 * time.Second
-	// every looks anyway, for writes inotify does not see (another
+	// Every looks anyway, for writes inotify does not see (another
 	// machine writing into a network mount).
-	every = 10 * time.Minute
+	Every = 10 * time.Minute
 )
 
 // Follow runs look at once, whenever nothing was written below the roots for
@@ -20,9 +20,9 @@ const (
 func Follow(ctx context.Context, roots []string, quiet time.Duration, look func()) {
 	changes, err := Changes(ctx, roots)
 	if err != nil {
-		slog.Warn("watch the inbox; looking every "+every.String()+" only", "err", err)
+		slog.Warn("watch the inbox; looking every "+Every.String()+" only", "err", err)
 	}
-	pace(ctx, changes, quiet+Margin, every, look)
+	pace(ctx, changes, quiet+Margin, Every, look)
 }
 
 // pace runs work at once, wait after the last of a burst of changes, and

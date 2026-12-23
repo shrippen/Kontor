@@ -671,9 +671,13 @@ arrival.open: Einlagern hängt
 arrival.short.loose: liegt in keinem Ordner
 arrival.short.several: mehrere Bücher?
 arrival.short.broken: nicht lesbar
+arrival.short.name: Name nicht UTF-8
+arrival.short.unread: nicht alles lesbar
 arrival.problem.loose: "Diese Dateien liegen lose im Ordner der Bibliothek. Kontor kann nicht wissen, welche zu einem Buch gehören: Lege jedes Buch in einen eigenen Ordner."
 arrival.problem.several: "Hier liegt eine fertige m4b neben anderen Audiodateien. Eine m4b ist ein ganzes Buch; Kontor lagert den Ordner nicht ein, damit keine ungehört im Papierkorb landet. Lege jedes Buch in einen eigenen Ordner."
 arrival.problem.broken: "Mindestens eine Audiodatei ist nicht lesbar. Kontor lagert den Ordner nicht ein; ersetze die Datei."
+arrival.problem.name: "Der Name dieses Ordners oder einer Datei darin ist nicht in UTF-8 geschrieben. Kontor kann ihn nicht verwenden; benenne ihn um:"
+arrival.problem.unread: "Kontor kann in diesem Ordner nicht alles lesen oder verschieben. Es lagert ihn nicht ein, sonst ginge etwas in den Papierkorb, das hier nicht steht:"
 arrival.stuck: Das Einlagern dieses Buchs ist noch nicht zu Ende.
 arrival.twin: "Mit dieser ASIN gibt es schon ein Buch in %s:"
 arrival.apart: "Die Dateien liegen in mehreren Unterordnern, die nicht wie CDs heißen. Prüfe, ob das wirklich ein einziges Buch ist."

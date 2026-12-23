@@ -2,7 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{if .Problem}}{{t $l "arrival.title"}}{{else}}{{.Wanted.Title}}{{end}}</h1>
 <p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a> · <code>{{.Folder}}</code> · {{t $l "arrival.for" .Library}}</p></div></div>
 <div class="stack">
-{{if .Problem}}<p class="callout callout-warn">{{t $l (print "arrival.problem." .Problem)}}</p>{{end}}
+{{if .Problem}}<p class="callout callout-warn">{{t $l (print "arrival.problem." .Problem)}}{{if .Flaw}} <code>{{.Flaw}}</code>{{end}}</p>{{end}}
 {{if .Open}}<p class="callout callout-warn">{{t $l "arrival.stuck"}} <a href="/verlauf/{{.Open}}">{{t $l "history.change" (str .Open)}}</a></p>{{end}}
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
 {{range .Twins}}<p class="callout callout-warn">{{t $l "arrival.twin" .Library}} <a href="{{bookURL .Library .Folder}}">{{.Folder}}</a></p>{{end}}
@@ -38,11 +38,11 @@
     {{else if not .Writes}}<p class="sub wide">{{t $l "arrival.readonly"}}</p>{{end}}
   </form></div></section>{{end}}
 
-<section><h2 class="h-label">{{t $l "arrival.parts"}}</h2>
+{{if .Parts}}<section><h2 class="h-label">{{t $l "arrival.parts"}}</h2>
   {{if not .Problem}}<p class="sub">{{if .Joins}}{{t $l "arrival.joins"}}{{else}}{{t $l "arrival.asis"}}{{end}}</p>{{end}}
   <div class="table-wrap"><table class="table"><thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "folders.file"}}</th><th class="num">{{t $l "folders.size"}}</th></tr></thead><tbody>
   {{range $i, $f := .Parts}}<tr><td class="num">{{add $i 1}}</td><td>{{$f.Name}}{{if $f.Problem}} <span class="pill" data-state="bad">{{t $l "album.broken"}}</span>{{end}}</td><td class="num">{{size $l $f.Size}}</td></tr>{{end}}
-  </tbody></table></div></section>
+  </tbody></table></div></section>{{end}}
 {{if .Chapters}}<section><h2 class="h-label">{{t $l "book.chapters"}}</h2>
   <details class="fold"><summary>{{num $l (len .Chapters)}} {{t $l "book.chapters"}}</summary><ol>{{range .Chapters}}<li>{{.Title}} <span class="sub num">{{clock .Start}}</span></li>{{end}}</ol></details></section>{{end}}
 {{if and (or .Others .Aside) (not .Problem)}}<section><h2 class="h-label">{{t $l "arrival.others"}}</h2>

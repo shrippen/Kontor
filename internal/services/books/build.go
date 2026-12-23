@@ -105,11 +105,11 @@ func (b build) target() (string, error) {
 
 // unchanged makes sure the folder holds what the page showed.
 func (b build) unchanged(ctx context.Context) error {
-	units, _, err := b.s.units(ctx)
-	if err != nil {
-		return err
+	one := b.lib.unit(ctx, b.book.Folder)
+	if one.err != nil {
+		return one.err
 	}
-	now := units[b.book.Folder].files
+	now := one.files
 	// The list keeps such a name as another: it would seem to have changed.
 	if i := slices.IndexFunc(now, func(f model.File) bool { return !utf8.ValidString(f.Name) }); i >= 0 {
 		return fmt.Errorf("%w: %q", errName, now[i].Name)
