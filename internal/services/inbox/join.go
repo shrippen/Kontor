@@ -70,8 +70,9 @@ func (s *Service) joining(mode PreviewMode, old, releaseID string, release []mod
 
 // namesAsThere gives a release to join the original names of its artists if
 // the album in old is tagged with them: its new tracks then lie and read
-// like the others, e.g. "久石譲" though imports write "Joe Hisaishi". A
-// folder that cannot be read is for join to report.
+// like the others, e.g. "久石譲" though imports write "Joe Hisaishi". An
+// album artist that reads the same either way, e.g. "Various Artists", says
+// nothing. A folder that cannot be read is for join to report.
 func (s *Service) namesAsThere(mode PreviewMode, old string, release model.Release) model.Release {
 	if mode != PreviewJoin {
 		return release
@@ -83,7 +84,8 @@ func (s *Service) namesAsThere(mode PreviewMode, old string, release model.Relea
 
 	original := wrkit.OriginalArtists(release)
 	key := func(tags model.Tags) string { return wrkit.TitleKey(wrkit.Get(tags, model.TagAlbumArtist)) }
-	if key(found.Tracks[0].Tags) == key(original.Tracks[0].Tags) {
+	name := key(original.Tracks[0].Tags)
+	if name != key(release.Tracks[0].Tags) && name == key(found.Tracks[0].Tags) {
 		return original
 	}
 	return release

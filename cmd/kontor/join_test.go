@@ -99,9 +99,14 @@ func partAt(t *testing.T, a *app, folders files.Folders, folder, artist string, 
 // MusicBrainz names in another script and in English.
 func kanjiServer(t *testing.T) *httptest.Server {
 	t.Helper()
+	return renaming(t, strings.NewReplacer(`"secondary-types": ["Soundtrack"]`, `"secondary-types": []`,
+		`"name": "Test Duo"}`, `"name": "久石譲", "aliases": [{"locale": "en", "primary": true, "name": "Joe Hisaishi"}]}`))
+}
+
+// renaming is lackingServer with its answers changed by names.
+func renaming(t *testing.T, names *strings.Replacer) *httptest.Server {
+	t.Helper()
 	upstream := lackingServer(t)
-	kanji := strings.NewReplacer(`"secondary-types": ["Soundtrack"]`, `"secondary-types": []`,
-		`"name": "Test Duo"}`, `"name": "久石譲", "aliases": [{"locale": "en", "primary": true, "name": "Joe Hisaishi"}]}`)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		res, err := http.Get(upstream.URL + r.URL.RequestURI())
@@ -114,7 +119,7 @@ func kanjiServer(t *testing.T) *httptest.Server {
 		if err != nil {
 			t.Error(err)
 		}
-		io.WriteString(w, kanji.Replace(string(body)))
+		io.WriteString(w, names.Replace(string(body)))
 	}))
 	t.Cleanup(srv.Close)
 	return srv
@@ -150,6 +155,32 @@ func TestJoinArtistName(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// An album artist that reads the same in both scripts says nothing about the
+// album's names: a guest who joins it is written in English (E-10).
+func TestJoinGuestName(t *testing.T) {
+	a, folders, matches := joinApp(t, joinInbox)
+	guest := renaming(t, strings.NewReplacer(`"title": "Fog", "length": 1000,`,
+		`"title": "Fog", "length": 1000, "artist-credit": [{"name": "久石譲", "artist": {"id": "eeeeeeee-2222-3333-4444-555555555555",
+		  "name": "久石譲", "aliases": [{"locale": "en", "primary": true, "name": "Joe Hisaishi"}]}}],`))
+	withFading(t, a, folders, guest, 1000)
+	searchAll(t, a)
+	joinSure(t, matches, joinInbox, 80)
+	partAt(t, a, folders, importTarget, "Test Duo")
+
+	got, err := a.inbox.PreviewJoin(context.Background(), joinInbox, testRelease)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Change.Steps) == 0 {
+		t.Fatal("no steps")
+	}
+	for _, step := range got.Change.Steps {
+		if is := step.After[model.TagArtist]; step.Kind == model.StepCopy && step.After != nil && (len(is) != 1 || is[0] != "Joe Hisaishi") {
+			t.Errorf("%s: %v", step.To, is)
+		}
 	}
 }
 
