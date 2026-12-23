@@ -21,6 +21,9 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # two of these libraries may have folders of the same name. The music leaves
 # those inbox folders alone; without libraries, all in auto is music.
 #
+# While the music above is not there, as when its disk is not mounted, no book
+# is stored or taken back.
+#
 # A book joined from several files waits in work/ beside this file until it is
 # in its library: that takes several GB.
 #

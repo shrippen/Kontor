@@ -219,7 +219,9 @@ func newLibraries(d *sql.DB, dir string, set settings.Settings, mode apply.Mode,
 		writer.LockIn(set.Folders()[model.RootTrash])
 		writer.DropTwins()
 		writer.KeepLanes(booksOf(set))
-		out[library.Name] = change.New(repos.NewChanges(d).Of(library.Name), repos.NewMark(d).Of(library.Name), writer, folders)
+		changes := change.New(repos.NewChanges(d).Of(library.Name), repos.NewMark(d).Of(library.Name), writer, folders)
+		changes.Require(music)
+		out[library.Name] = changes
 	}
 	return out
 }

@@ -94,6 +94,7 @@ type Service struct {
 	writer  Writer
 	folders files.Folders
 	applied func(folders []string)
+	music   *Service // see Require; nil: nothing else is needed
 }
 
 // New returns the service.
@@ -328,6 +329,9 @@ func (s *Service) Alone(fn func() error) error {
 // lock waits for other writers and makes sure this is the right library. The
 // first time it marks the library.
 func (s *Service) lock() (unlock func(), err error) {
+	if err := s.needed(); err != nil {
+		return nil, err
+	}
 	if unlock, err = s.writer.Lock(); err != nil {
 		return nil, err
 	}
