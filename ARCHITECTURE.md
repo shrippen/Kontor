@@ -20,7 +20,7 @@ All under `internal/` unless the path starts elsewhere.
 | `cmd/kontor/cli.go` | The command line, a second way to work besides the pages. Each command for the work (search, preview, show, apply, undo, retry, changes, adopt) calls one service and prints its answer; `serve`, `healthcheck` and `version` run the program. |
 | `web/` | Pages, forms, live progress. A page reads only what is already in the database. |
 | `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `books`, `structure`, `lyrics`, `health`, `watch`, `fetch`, `history`, `auth` (the password and who is signed in). Two are shared by all: `jobs` and `change`. |
-| `services/books/` | The libraries of audiobooks besides the music: reads each into a catalogue of its own and shows it. A book is a folder, those for discs (`CD1`) included. Only the look at the folders keeps changes waiting, not the reading. Its inbox lists the books in `auto/<library>`, joins their files in `work/` and plans the import; the owner starts both. Its jobs have a queue of their own, as a joining takes long. |
+| `services/books/` | The libraries of audiobooks besides the music: reads each into a catalogue of its own and shows it. A book is a folder, those for discs (`CD1`) included. Only the look at the folders keeps changes waiting, not the reading. Its inbox lists the books in `auto/<library>`, joins their files in `work/` and plans the import; the owner starts both. A book that a change moves stays on the list as it is until that is over. Its jobs have a queue of their own, as a joining takes long. |
 | `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. |
 | `services/change/` | The only way to alter music files: preview, apply, undo, repair after a crash. One service per library; `Libraries` finds that of a change. |
 | `repos/` | The SQL, per topic, and the transaction. |
@@ -148,7 +148,7 @@ edit, cover, lyrics, moving folders, undo):
 ## Known deviations
 
 - Phase 0 built only the first blocks. Missing: the topics under `services/` except
-  `auth`, `books` (reads and shows only), `fetch`, `history`, `inbox`, `library` (which also edits tags), `waiting`
+  `auth`, `books` (edits none on the shelf yet), `fetch`, `history`, `inbox`, `library` (which also edits tags), `waiting`
   and `watch`, the findings in `checks`, `lrc`, and the steps tags and picture. The repeated
   search of `prepare` is in `inbox`: it is the same search on a slower beat. The damage
   check of the library is in `library` until `health` exists.
@@ -156,7 +156,8 @@ edit, cover, lyrics, moving folders, undo):
   search, undo, retry), one after the other, in memory: lost on restart. Missing: resuming, locking
   folders (`services/change` runs one change at a time under a lock of its own), and the
   other runs (scan of the music and of each library of audiobooks, damage check, comparing albums with MusicBrainz, backup and the inbox watch are goroutines of `cmd/kontor`;
-  `watch` serves a queue of its own, so its requests run while read-only and delay no import; the limit
+  `watch` serves a queue of its own, so its requests run while read-only and delay no import, and so
+  does the inbox of `books`, as joining takes long; the limit
   of one request per second to MusicBrainz holds per process).
 - Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
   new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the
