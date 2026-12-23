@@ -48,6 +48,24 @@ func TestBook(t *testing.T) {
 	}
 }
 
+// Every tag of the book is written, also one the m4b has already or lacks:
+// another program may have it there under the same name, unseen.
+func TestBookWritesAllTags(t *testing.T) {
+	track := inboxTrack("auto/Sea/Sea.m4b")
+	track.Tags = model.Tags{"SERIES": {"Water"}, "TITLE": {"old"}, "MOOD": {"mine"}}
+	change, err := Book(sea, BookFiles{Track: track, Sum: "4", Path: "Ann/Sea/Sea.m4b", Folder: "auto/Sea", Held: []Held{{"Sea.m4b", "4"}}}, bookTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step := change.Steps[0]
+	if !reflect.DeepEqual(step.After, BookTags(sea)) {
+		t.Errorf("after: %v", step.After)
+	}
+	if !reflect.DeepEqual(step.Before["SERIES"], []string{"Water"}) || !reflect.DeepEqual(step.Before["TITLE"], []string{"old"}) {
+		t.Errorf("before: %v", step.Before)
+	}
+}
+
 // checkComing makes sure these steps only put files into the library, with
 // both texts.
 func checkComing(t *testing.T, steps []model.Step) {

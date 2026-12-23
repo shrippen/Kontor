@@ -68,6 +68,13 @@ func Book(book model.Book, from BookFiles, now time.Time) (model.Change, error) 
 		return model.Change{}, err
 	}
 
+	// Also what the m4b has already or lacks: another program may have put it
+	// there under the same name where the scan does not see it.
+	m4b := &change.Steps[0]
+	for name, values := range wish.Tags {
+		m4b.Before[name], m4b.After[name] = from.Track.Tags[name], values
+	}
+
 	folder := path.Clean(from.Folder)
 	gone := shelving(folder, []Part{{To: InTrash(folder, now), Held: from.Held}})
 	change.Steps = append(change.Steps, gone.Steps...)

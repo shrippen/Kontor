@@ -1,6 +1,8 @@
 package apply_test
 
 import (
+	"bytes"
+	"encoding/binary"
 	"errors"
 	"maps"
 	"os"
@@ -10,6 +12,7 @@ import (
 	"testing"
 
 	"kontor/internal/files/apply"
+	"kontor/internal/files/audio"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
@@ -80,6 +83,85 @@ func TestOldSeriesGoes(t *testing.T) {
 	}
 }
 
+// Of the tags of another program only those go that have the name of one that
+// is written or removed. The sound and the chapters stay, and the preview
+// agrees. A writer that is not told to leaves them all, as for the music.
+func TestDropTwins(t *testing.T) {
+	const ext = "x.m4b"
+	tags := model.Tags{"PART": nil, "SERIES": {"New"}, "TITLE": {"Sea"}}
+	all := []string{"PART", "SERIES", "TITLE", "MOOD"}
+	for name, c := range map[string]struct {
+		set  func(*apply.Writer)
+		stay []string
+	}{
+		"books": {(*apply.Writer).DropTwins, []string{"MOOD"}},
+		"music": {func(*apply.Writer) {}, all},
+	} {
+		folders := testkit.Folders(t)
+		from, to := filepath.Join(folders[model.RootInbox], ext), filepath.Join(folders[model.RootLibrary], ext)
+		data := toneFile(t, from)
+
+		writer := apply.New(folders, apply.Writable)
+		c.set(writer)
+		if err := writer.Fits(place(model.RootInbox, ext), tags); err != nil {
+			t.Errorf("%s: fits: %v", name, err)
+		}
+		if err := writer.Do(model.Step{Kind: model.StepCopy, From: place(model.RootInbox, ext), To: place(model.RootLibrary, ext), After: tags}); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if now, err := os.ReadFile(from); err != nil || !bytes.Equal(now, data) {
+			t.Errorf("%s: the original changed: %v", name, err)
+		}
+
+		written, err := os.ReadFile(to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tag := range all {
+			item := append([]byte(testkit.ToneSpace), "\x00\x00\x00"...)
+			there := bytes.Contains(bytes.ToUpper(written), append(bytes.ToUpper(item), toneName(tag)...))
+			if there != slices.Contains(c.stay, tag) {
+				t.Errorf("%s: %s of tone is there: %v", name, tag, there)
+			}
+		}
+		if chapters(t, from) != chapters(t, to) {
+			t.Errorf("%s: other chapters", name)
+		}
+		before, err := audio.Sum(from)
+		after, err2 := audio.Sum(to)
+		if err != nil || err2 != nil || before != after {
+			t.Errorf("%s: other sound: %v %v", name, err, err2)
+		}
+	}
+}
+
+// toneFile writes an m4b with the tags "Part", SERIES, TITLE and MOOD of tone.
+func toneFile(t *testing.T, path string) []byte {
+	t.Helper()
+	testkit.Audio(t, path, model.Tags{"PART": {"old"}, "SERIES": {"old"}, "TITLX": {"old"}, "MOOD": {"old"}})
+	for _, tag := range []string{"PART", "SERIES", "TITLX", "MOOD"} {
+		testkit.Foreign(t, path, tag)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// TagLib keeps a title elsewhere, so another name becomes it; and
+	// ffprobe finds "Part" as well.
+	data = bytes.Replace(bytes.Replace(data, []byte("TITLX"), []byte("TITLE"), 1), []byte("PART"), []byte("Part"), 1)
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// toneName is the box "name" of an item, in capitals, behind the namespace:
+// the size ends in a byte of its own.
+func toneName(tag string) string {
+	const head = 12 // size, "name", version
+	return string(rune(head+len(tag))) + "NAME\x00\x00\x00\x00" + tag
+}
+
 // Of the folder of joined books a step only copies: nothing is written, moved
 // or removed there, nor cleared up. Missing, it stops no other step.
 func TestWorkOnlyRead(t *testing.T) {
@@ -125,4 +207,55 @@ func TestWorkOnlyRead(t *testing.T) {
 	if after := testkit.Tree(t, folders[model.RootWork]); !maps.Equal(before, after) {
 		t.Errorf("work folder: %v", after)
 	}
+}
+
+// A tag of tone that cannot go is named in the refusal as tone calls it: one
+// in a second list, which TagLib does not see, and one with a size of 64 bits.
+func TestStuckTwins(t *testing.T) {
+	const ext = "x.m4b"
+	path := []string{"moov", "udta", "meta", "ilst"}
+	for name, change := range map[string]func(data []byte, item, size int) []byte{
+		"second list": func(data []byte, item, size int) []byte {
+			list := bytes.LastIndex(data, []byte("ilst")) - 4
+			second := binary.BigEndian.AppendUint32(nil, uint32(size+8))
+			second = append(append(second, "ilst"...), data[item:item+size]...)
+			end := list + int(binary.BigEndian.Uint32(data[list:]))
+			return grown(slices.Insert(data, end, second...), len(second), path[:3])
+		},
+		"64 bits": func(data []byte, item, size int) []byte {
+			binary.BigEndian.PutUint32(data[item:], 1)
+			long := binary.BigEndian.AppendUint64(nil, uint64(size+8))
+			return grown(slices.Insert(data, item+8, long...), len(long), path)
+		},
+	} {
+		folders := testkit.Folders(t)
+		from := filepath.Join(folders[model.RootInbox], ext)
+		testkit.Audio(t, from, model.Tags{"PART": {"old"}, "MOOD": {"mine"}})
+		testkit.Foreign(t, from, "PART")
+		data, err := os.ReadFile(from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		item := bytes.LastIndex(data[:bytes.Index(data, []byte(testkit.ToneSpace))], []byte("----")) - 4
+		data = change(data, item, int(binary.BigEndian.Uint32(data[item:])))
+		if err := os.WriteFile(from, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		writer := apply.New(folders, apply.Writable)
+		writer.DropTwins()
+		err = writer.Do(model.Step{Kind: model.StepCopy, From: place(model.RootInbox, ext), To: place(model.RootLibrary, ext), After: model.Tags{"PART": {"2"}}})
+		if err == nil || !strings.HasSuffix(err.Error(), `"----:com.pilabor.tone:PART"`) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// grown adds to the sizes of these boxes, each the last of its name.
+func grown(data []byte, more int, boxes []string) []byte {
+	for _, kind := range boxes {
+		size := data[bytes.LastIndex(data, []byte(kind))-4:]
+		binary.BigEndian.PutUint32(size, binary.BigEndian.Uint32(size)+uint32(more))
+	}
+	return data
 }

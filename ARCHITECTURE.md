@@ -28,7 +28,7 @@ All under `internal/` unless the path starts elsewhere.
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
 | `files/watch/` | Telling that something was written below a folder (inotify), not what. |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags), the lists of people that ID3 keeps apart, and the tags of M4A that TagLib would damage. |
-| `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. From `work/` beside `kontor.yaml` (`RootWork`: the m4b joined from the files of a book, before its change) it only copies. |
+| `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. From `work/` beside `kontor.yaml` (`RootWork`: the m4b joined from the files of a book, before its change) it only copies. For books it also removes tags other programs keep under a name that is written (`DropTwins`). |
 | `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, AcoustID, Discogs, Audnexus, Audible (its search, not documented), Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |
 | `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
 | `paths/` | Pure: the rules of `kontor.yaml` + tags + the names already taken = path. No rule is built in. The music and audiobooks have fields of their own (`fields.go`, `books.go`). |
@@ -147,7 +147,7 @@ edit, cover, lyrics, moving folders, undo):
 ## Known deviations
 
 - Phase 0 built only the first blocks. Missing: the topics under `services/` except
-  `auth`, `fetch`, `history`, `inbox`, `library` (which also edits tags), `waiting`
+  `auth`, `books` (reads and shows only), `fetch`, `history`, `inbox`, `library` (which also edits tags), `waiting`
   and `watch`, the findings in `checks`, `lrc`, and the steps tags and picture. The repeated
   search of `prepare` is in `inbox`: it is the same search on a slower beat. The damage
   check of the library is in `library` until `health` exists.

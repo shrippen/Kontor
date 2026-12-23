@@ -53,6 +53,25 @@ func Audio(t *testing.T, path string, tags model.Tags) {
 	check(t, taglib.WriteTags(path, tags, taglib.Clear))
 }
 
+// ToneSpace is the namespace the program tone keeps tags of an m4b in, as
+// long as that of TagLib.
+const ToneSpace = "com.pilabor.tone"
+
+// Foreign gives a tag of an MP4 file, which TagLib wrote under its own name,
+// to the namespace of tone.
+func Foreign(t *testing.T, path, tag string) {
+	t.Helper()
+	const mean = "com.apple.iTunes"
+	data, err := os.ReadFile(path)
+	check(t, err)
+	name := bytes.Index(data, []byte("name\x00\x00\x00\x00"+tag))
+	if name < 0 {
+		t.Fatalf("%s has no item %s", path, tag)
+	}
+	copy(data[bytes.LastIndex(data[:name], []byte(mean)):], ToneSpace)
+	check(t, os.WriteFile(path, data, 0o644))
+}
+
 // Album writes an album of n tracks and a cover into the inbox.
 func Album(t *testing.T, folders files.Folders, folder, ext string, n int) {
 	t.Helper()

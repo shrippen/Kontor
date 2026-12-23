@@ -211,6 +211,7 @@ func newLibraries(d *sql.DB, dir string, set settings.Settings, mode apply.Mode,
 		folders[model.RootWork] = filepath.Join(dir, workDir)
 		writer := newWriter(folders, mode)
 		writer.LockIn(set.Folders()[model.RootTrash])
+		writer.DropTwins()
 		out[library.Name] = change.New(repos.NewChanges(d).Of(library.Name), repos.NewMark(d).Of(library.Name), writer, folders)
 	}
 	return out

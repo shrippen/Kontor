@@ -26,7 +26,7 @@ func (s *Service) identify() error {
 			return err
 		}
 		if known == "" {
-			return fmt.Errorf("%w: kontor adopt %q", errNoMark, name)
+			return s.unnamed()
 		}
 	}
 	is, err := s.marks.Compare(found)
@@ -47,6 +47,18 @@ func (s *Service) identify() error {
 		return ErrNewLibrary
 	}
 	return s.mark(rand.Text())
+}
+
+// unnamed is why a library with a name does not write before it was adopted.
+func (s *Service) unnamed() error {
+	empty, err := scan.Empty(s.folders, model.RootLibrary)
+	if err != nil {
+		return err
+	}
+	if empty {
+		return fmt.Errorf("%w, and its folder is empty: is it mounted? If an empty one is right, run once: kontor adopt %q", errNoMark, s.changes.Library())
+	}
+	return fmt.Errorf("%w; if its folder is right, run once: kontor adopt %q", errNoMark, s.changes.Library())
 }
 
 // other is why a folder without the known mark is refused, with the way out.
