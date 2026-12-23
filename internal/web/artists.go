@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"net/http"
 	"net/url"
 	"slices"
@@ -12,7 +13,7 @@ import (
 	"kontor/internal/services/watch"
 )
 
-// The pages of the watched artists (B-01 to B-03) and of one artist (L-06).
+// The pages of the watched artists, labels and series (B-01 to B-03, B-05) and of one artist (L-06).
 const (
 	artistsPath = "/kuenstler"
 
@@ -29,6 +30,7 @@ const (
 	groupField = "werk"
 	listField  = "liste" // set if the button is on the page of all artists
 	queryField = "suche"
+	whatField  = "was" // artist, label or series
 )
 
 // kindChoices are the boxes of a profile, primary kinds first.
@@ -41,8 +43,9 @@ type newsList struct {
 	CanFetch bool
 }
 
-// The choices of a profile, as the page lists them.
+// The choices of a search and of a profile, as the page lists them.
 var (
+	whatChoices = []model.WatchKind{model.WatchArtist, model.WatchLabel, model.WatchSeries}
 	modeChoices = []model.WatchMode{model.WatchTell, model.WatchFetch}
 	wantChoices = []model.Quality{model.QualityLossless, model.QualityHiRes, model.QualityLossy}
 )
@@ -64,6 +67,8 @@ type artistsData struct {
 	Announced   newsList
 	Watched     []watchedRow
 	Query       string
+	What        model.WatchKind // the search is for
+	Whats       []model.WatchKind
 	Search      watch.Search
 	Suggestions []watch.Suggestion // of this page
 	All         int                // suggestions on all pages
@@ -80,7 +85,8 @@ func (s *server) artistsPage(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	data := artistsData{Fresh: shownNews(found.Fresh), Announced: shownNews(found.Announced), Query: params.Get(queryField), All: len(found.Suggestions)}
 	data.Fresh.CanFetch = found.CanFetch
-	data.Search = s.artists.Searched(data.Query)
+	data.What, data.Whats = watchKind(params.Get(whatField)), whatChoices
+	data.Search = s.artists.Searched(data.What, data.Query)
 	for _, profile := range found.Watched {
 		row := watchedRow{Profile: profile, Modes: modeChoices, Wants: wantChoices}
 		for _, kind := range kindChoices {
@@ -99,6 +105,11 @@ func (s *server) artistsPage(w http.ResponseWriter, r *http.Request) {
 		data.Back = with(params, "seite", strconv.Itoa(page-1))
 	}
 	s.render(w, r, "kuenstler", "watch.title", data)
+}
+
+// watchKind is what a form or an address names; nothing is an artist.
+func watchKind(name string) model.WatchKind {
+	return cmp.Or(model.WatchKind(name), model.WatchArtist)
 }
 
 func shownNews(all []model.News) newsList {
@@ -125,14 +136,15 @@ func (s *server) watchArtists(w http.ResponseWriter, r *http.Request) {
 	for _, id := range r.PostForm[idField] {
 		picked = append(picked, model.Artist{ID: id, Name: r.PostForm.Get(namePrefix + id)})
 	}
-	s.toArtists(w, r, artistsPath, s.artists.Watch(picked))
+	s.toArtists(w, r, artistsPath, s.artists.Watch(watchKind(r.PostForm.Get(whatField)), picked))
 }
 
 func (s *server) searchArtist(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
 	query := strings.TrimSpace(r.PostFormValue(queryField))
-	back := artistsPath + "?" + url.Values{queryField: {query}}.Encode() + "#" + queryField
-	s.toArtists(w, r, back, s.artists.AskSearch(query))
+	what := watchKind(r.PostFormValue(whatField))
+	back := artistsPath + "?" + url.Values{queryField: {query}, whatField: {string(what)}}.Encode() + "#" + queryField
+	s.toArtists(w, r, back, s.artists.AskSearch(what, query))
 }
 
 func (s *server) hideRelease(w http.ResponseWriter, r *http.Request) {

@@ -14,7 +14,7 @@ import (
 func watchToFetch(t *testing.T, w *world, mode model.WatchMode) {
 	t.Helper()
 	w.source.groups[ann] = []model.ReleaseGroup{album("1", today()), album("2", "1990"), album("3", "2999")}
-	if err := w.Watch([]model.Artist{{ID: ann, Name: "Ann"}}); err != nil {
+	if err := w.Watch(model.WatchArtist, []model.Artist{{ID: ann, Name: "Ann"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.SetProfile(model.Watched{ID: ann, Since: today(), Kinds: []string{model.KindAlbum}, Mode: mode, Quality: model.QualityHiRes}); err != nil {

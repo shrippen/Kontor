@@ -85,6 +85,12 @@ watch.waiting: "Kontor is working on it."
 watch.reload: "Reload the page"
 watch.title: Artists
 watch.sum: "Watched: %s"
+watch.what: Look for
+watch.what.artist: Artist
+watch.what.label: Label
+watch.what.series: Series
+watch.releases: Releases
+watch.from: "Releases since %s"
 watch.new: New
 watch.nonew: Nothing new.
 watch.announced: Announced
@@ -103,9 +109,9 @@ watch.save: Save profile
 watch.ask: Ask now
 watch.stop: Stop watching
 watch.failed: Failed
-watch.search: Search artists
+watch.search: "Search for an artist, label or series"
 watch.find: Search
-watch.nothing: MusicBrainz knows no such artist.
+watch.nothing: MusicBrainz finds nothing of this name.
 watch.comment: Note
 watch.country: Country
 watch.start: Watch
@@ -121,7 +127,7 @@ watch.more: "More: %s"
 watch.asked: "asked %s"
 watch.load: Load discography
 watch.have: "%s of %s in the library"
-watch.noreleases: MusicBrainz knows no release of this artist.
+watch.noreleases: MusicBrainz knows no release here.
 watch.library: Library
 watch.here: there
 watch.lacks: lacking

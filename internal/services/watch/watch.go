@@ -1,5 +1,5 @@
-// Package watch follows artists on MusicBrainz and tells what is new (L-06,
-// B-01 to B-04) and what the inbox found (W-03). It changes no music, so it
+// Package watch follows artists, labels and series on MusicBrainz and tells what is new (L-06,
+// B-01 to B-05) and what the inbox found (W-03). It changes no music, so it
 // runs while the library is read-only too.
 //
 //	Run ── every hour ──► Pass: ask artists due ─► send what is untold
@@ -53,13 +53,23 @@ var (
 	qualities = []model.Quality{model.QualityLossless, model.QualityHiRes, model.QualityLossy}
 )
 
-// defaultKinds are what an artist is watched for at first.
-var defaultKinds = []string{model.KindAlbum, model.KindEP}
+// defaultKinds are what is watched for at first. A label or series is often
+// one of soundtracks or compilations.
+var defaultKinds = map[model.WatchKind][]string{
+	model.WatchArtist: {model.KindAlbum, model.KindEP},
+	model.WatchLabel:  {model.KindAlbum, model.KindEP, model.KindCompilation, model.KindSoundtrack},
+	model.WatchSeries: {model.KindAlbum, model.KindEP, model.KindCompilation, model.KindSoundtrack},
+}
 
-// Catalogue is the service that knows artists and their releases.
+// Catalogue is the service that knows artists, labels and series, and their
+// releases.
 type Catalogue interface {
 	Artists(ctx context.Context, name string) ([]model.Artist, error)
 	Discography(ctx context.Context, artistID string) ([]model.ReleaseGroup, error)
+	Labels(ctx context.Context, name string) ([]model.Artist, error)
+	LabelReleases(ctx context.Context, id, since string) ([]model.ReleaseGroup, error)
+	Series(ctx context.Context, name string) ([]model.Artist, error)
+	SeriesGroups(ctx context.Context, id string) ([]model.ReleaseGroup, error)
 }
 
 // Sender delivers a message.
@@ -93,7 +103,7 @@ type Service struct {
 
 	mu     sync.Mutex         // guards all below
 	failed map[string]failure // by artist, until asking works
-	query  string             // of the last search that was answered
+	query  searchKey          // of the last search that was answered
 	found  []model.Artist     // its answer
 	liked  []model.Artist     // as last read
 }
@@ -197,10 +207,30 @@ func (s *Service) Pass(ctx context.Context, now time.Time) error {
 	return errors.Join(s.fetchNew(now), s.tell(ctx, now))
 }
 
-// releases asks for the release groups of an artist and keeps them, or why
-// that failed. Of a list cut short it keeps both.
+// groups asks for the release groups of an artist, label or series. What is
+// not watched is an artist, whose page anyone may open.
+func (s *Service) groups(ctx context.Context, id string) ([]model.ReleaseGroup, error) {
+	watched, err := s.store.All()
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(watched, func(w model.Watched) bool { return w.ID == id })
+	if i < 0 {
+		return s.source.Discography(ctx, id)
+	}
+	switch watched[i].Kind {
+	case model.WatchLabel:
+		return s.source.LabelReleases(ctx, id, watched[i].Since)
+	case model.WatchSeries:
+		return s.source.SeriesGroups(ctx, id)
+	}
+	return s.source.Discography(ctx, id)
+}
+
+// releases asks for the release groups of an artist, label or series and
+// keeps them, or why that failed. Of a list cut short it keeps both.
 func (s *Service) releases(ctx context.Context, id string, now time.Time) error {
-	groups, err := s.source.Discography(ctx, id)
+	groups, err := s.groups(ctx, id)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -246,23 +276,45 @@ func (s *Service) AskReleases(id string) error {
 	}})
 }
 
-// AskSearch queues a search for artists by name.
-func (s *Service) AskSearch(query string) error {
-	query = strings.TrimSpace(query)
-	if query == "" {
+// searchKey is what a search looks for.
+type searchKey struct {
+	kind model.WatchKind
+	name string
+}
+
+// job is the key of the search in the queue.
+func (k searchKey) job() string { return string(k.kind) + " " + k.name }
+
+func (s *Service) find(ctx context.Context, key searchKey) ([]model.Artist, error) {
+	switch key.kind {
+	case model.WatchLabel:
+		return s.source.Labels(ctx, key.name)
+	case model.WatchSeries:
+		return s.source.Series(ctx, key.name)
+	}
+	return s.source.Artists(ctx, key.name)
+}
+
+// AskSearch queues a search for artists, labels or series by name.
+func (s *Service) AskSearch(kind model.WatchKind, query string) error {
+	key := searchKey{kind: kind, name: strings.TrimSpace(query)}
+	if key.name == "" {
 		return ErrQuery
 	}
-	if s.queue.Busy(runSearch, query) {
+	if _, known := defaultKinds[kind]; !known {
+		return ErrChoice
+	}
+	if s.queue.Busy(runSearch, key.job()) {
 		return nil
 	}
-	return s.queue.Add(jobs.Job{Kind: runSearch, Key: query, Run: func(ctx context.Context) error {
-		found, err := s.source.Artists(ctx, query)
+	return s.queue.Add(jobs.Job{Kind: runSearch, Key: key.job(), Run: func(ctx context.Context) error {
+		found, err := s.find(ctx, key)
 		if err != nil {
 			return err
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		s.query, s.found = query, found
+		s.query, s.found = key, found
 		return nil
 	}})
 }
@@ -277,12 +329,12 @@ type Search struct {
 }
 
 // Searched says where the search for query stands.
-func (s *Service) Searched(query string) Search {
-	query = strings.TrimSpace(query)
-	out := Search{Waiting: s.queue.Busy(runSearch, query), Failed: s.queue.Err(runSearch, query)}
+func (s *Service) Searched(kind model.WatchKind, query string) Search {
+	key := searchKey{kind: kind, name: strings.TrimSpace(query)}
+	out := Search{Waiting: s.queue.Busy(runSearch, key.job()), Failed: s.queue.Err(runSearch, key.job())}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !out.Waiting && query != "" && s.query == query {
+	if !out.Waiting && key.name != "" && s.query == key {
 		out.Done, out.Found = true, s.found
 	}
 	return out
@@ -291,9 +343,13 @@ func (s *Service) Searched(query string) Search {
 // ValidID says whether an artist or a release group can have this ID.
 func ValidID(id string) bool { return musicbrainz.ValidID(id) }
 
-// Watch starts to watch artists, from today on, and asks for their releases
-// soon. Of an artist only ID and name count.
-func (s *Service) Watch(artists []model.Artist) error {
+// Watch starts to watch artists, labels or series, from today on, and asks
+// for their releases soon. Of each only ID and name count.
+func (s *Service) Watch(kind model.WatchKind, artists []model.Artist) error {
+	kinds, known := defaultKinds[kind]
+	if !known {
+		return ErrChoice
+	}
 	for _, a := range artists {
 		if !musicbrainz.ValidID(a.ID) {
 			return ErrID
@@ -305,7 +361,7 @@ func (s *Service) Watch(artists []model.Artist) error {
 		if name == "" {
 			name = a.ID
 		}
-		if err := s.store.Add(model.Watched{ID: a.ID, Name: name, Since: now.Format(model.DateFormat), Kinds: defaultKinds, Added: now, Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
+		if err := s.store.Add(model.Watched{ID: a.ID, Kind: kind, Name: name, Since: now.Format(model.DateFormat), Kinds: kinds, Added: now, Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
 			return err
 		}
 		s.mu.Lock()

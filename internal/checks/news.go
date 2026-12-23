@@ -41,11 +41,14 @@ func News(watched []model.Watched, groups map[string][]model.ReleaseGroup, known
 			if found[g.ID].By.Mode != model.WatchFetch && artist.Mode == model.WatchFetch {
 				found[g.ID].By = artist
 			}
-			found[g.ID].Artists = append(found[g.ID].Artists, artist.Name)
+			add(found[g.ID], artist, g.Artist)
 		}
 	}
 
 	for _, news := range found {
+		if len(news.Artists) == 0 && news.Group.Artist != "" {
+			news.Artists = []string{news.Group.Artist}
+		}
 		if after(news.Group.FirstDate, known.Today) {
 			announced = append(announced, *news)
 			continue
@@ -58,6 +61,19 @@ func News(watched []model.Watched, groups map[string][]model.ReleaseGroup, known
 	slices.SortFunc(announced, byDate)
 	slices.SortFunc(fresh, func(a, b model.News) int { return byDate(b, a) })
 	return fresh, announced
+}
+
+// add notes who it is new for: an artist by name, a label or series beside
+// the artist of the release.
+func add(news *model.News, watched model.Watched, by string) {
+	if watched.Kind != model.WatchLabel && watched.Kind != model.WatchSeries {
+		news.Artists = append(news.Artists, watched.Name)
+		return
+	}
+	news.Through = append(news.Through, watched.Name)
+	if news.Group.Artist == "" {
+		news.Group.Artist = by
+	}
 }
 
 // wantedKind says whether every kind of a release group is wanted: a live

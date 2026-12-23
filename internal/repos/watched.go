@@ -9,7 +9,7 @@ import (
 	"kontor/internal/model"
 )
 
-// Watched holds the watched artists, their release groups and what was told.
+// Watched holds the watched artists, labels and series, their release groups and what was told.
 type Watched struct{ db *sql.DB }
 
 // NewWatched returns the store on d.
@@ -21,8 +21,8 @@ func (r *Watched) Add(artist model.Watched) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec("INSERT OR IGNORE INTO watched (artist_id, name, since, kinds, added, mode, quality) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		artist.ID, artist.Name, artist.Since, string(kinds), artist.Added.Unix(), artist.Mode, artist.Quality)
+	_, err = r.db.Exec("INSERT OR IGNORE INTO watched (artist_id, kind, name, since, kinds, added, mode, quality) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		artist.ID, artist.Kind, artist.Name, artist.Since, string(kinds), artist.Added.Unix(), artist.Mode, artist.Quality)
 	return err
 }
 
@@ -32,21 +32,27 @@ func (r *Watched) Remove(id string) error {
 	return err
 }
 
-// SetProfile changes what an artist is watched for; name and day of adding
-// stay.
+// SetProfile changes what an artist is watched for; kind, name and day of
+// adding stay. A label is asked anew: its list goes back to its day only.
 func (r *Watched) SetProfile(artist model.Watched) error {
 	data, err := json.Marshal(artist.Kinds)
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec("UPDATE watched SET kinds = ?, since = ?, mode = ?, quality = ? WHERE artist_id = ?",
-		string(data), artist.Since, artist.Mode, artist.Quality, artist.ID)
-	return err
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		if _, err := tx.Exec("DELETE FROM discography_asked WHERE artist_id IN (SELECT artist_id FROM watched WHERE artist_id = ? AND kind = ? AND since > ?)",
+			artist.ID, model.WatchLabel, artist.Since); err != nil {
+			return err
+		}
+		_, err := tx.Exec("UPDATE watched SET kinds = ?, since = ?, mode = ?, quality = ? WHERE artist_id = ?",
+			string(data), artist.Since, artist.Mode, artist.Quality, artist.ID)
+		return err
+	})
 }
 
 // All returns the watched artists by name.
 func (r *Watched) All() ([]model.Watched, error) {
-	rows, err := r.db.Query("SELECT artist_id, name, since, kinds, added, mode, quality FROM watched ORDER BY name COLLATE NOCASE, artist_id")
+	rows, err := r.db.Query("SELECT artist_id, kind, name, since, kinds, added, mode, quality FROM watched ORDER BY name COLLATE NOCASE, artist_id")
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +63,7 @@ func (r *Watched) All() ([]model.Watched, error) {
 		var w model.Watched
 		var kinds string
 		var added int64
-		if err := rows.Scan(&w.ID, &w.Name, &w.Since, &kinds, &added, &w.Mode, &w.Quality); err != nil {
+		if err := rows.Scan(&w.ID, &w.Kind, &w.Name, &w.Since, &kinds, &added, &w.Mode, &w.Quality); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(kinds), &w.Kinds); err != nil {
@@ -80,8 +86,8 @@ func (r *Watched) SetGroups(id string, groups []model.ReleaseGroup, asked time.T
 			if err != nil {
 				return err
 			}
-			if _, err := tx.Exec("INSERT OR REPLACE INTO discography (artist_id, group_id, title, type, secondary, date) VALUES (?, ?, ?, ?, ?, ?)",
-				id, g.ID, g.Title, g.Type, string(secondary), g.FirstDate); err != nil {
+			if _, err := tx.Exec("INSERT OR REPLACE INTO discography (artist_id, group_id, title, type, secondary, date, artist) VALUES (?, ?, ?, ?, ?, ?, ?)",
+				id, g.ID, g.Title, g.Type, string(secondary), g.FirstDate, g.Artist); err != nil {
 				return err
 			}
 		}
@@ -114,13 +120,13 @@ func (r *Watched) Asked() (map[string]time.Time, error) {
 // may be dated since their day. It only spares reading the old ones; what
 // counts, checks.News decides.
 func (r *Watched) Recent() (map[string][]model.ReleaseGroup, error) {
-	return r.groups(`SELECT d.artist_id, group_id, title, type, secondary, date FROM discography d
+	return r.groups(`SELECT d.artist_id, group_id, title, type, secondary, date, artist FROM discography d
 		JOIN watched w ON w.artist_id = d.artist_id WHERE d.date >= substr(w.since, 1, length(d.date))`)
 }
 
 // GroupsOf returns the release groups of one artist.
 func (r *Watched) GroupsOf(id string) ([]model.ReleaseGroup, error) {
-	found, err := r.groups("SELECT artist_id, group_id, title, type, secondary, date FROM discography WHERE artist_id = ?", id)
+	found, err := r.groups("SELECT artist_id, group_id, title, type, secondary, date, artist FROM discography WHERE artist_id = ?", id)
 	return found[id], err
 }
 
@@ -133,9 +139,9 @@ func (r *Watched) groups(query string, args ...any) (map[string][]model.ReleaseG
 
 	out := map[string][]model.ReleaseGroup{}
 	for rows.Next() {
-		var artist, secondary string
+		var owner, secondary string
 		var g model.ReleaseGroup
-		if err := rows.Scan(&artist, &g.ID, &g.Title, &g.Type, &secondary, &g.FirstDate); err != nil {
+		if err := rows.Scan(&owner, &g.ID, &g.Title, &g.Type, &secondary, &g.FirstDate, &g.Artist); err != nil {
 			return nil, err
 		}
 		if secondary != "[]" && secondary != "null" { // most have none
@@ -143,7 +149,7 @@ func (r *Watched) groups(query string, args ...any) (map[string][]model.ReleaseG
 				return nil, err
 			}
 		}
-		out[artist] = append(out[artist], g)
+		out[owner] = append(out[owner], g)
 	}
 	return out, rows.Err()
 }

@@ -1,6 +1,7 @@
 package watch
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"time"
@@ -31,7 +32,7 @@ func (s *Service) fetchNew(now time.Time) error {
 		if n.Fetched || n.By.Mode != model.WatchFetch {
 			continue
 		}
-		if err := s.fetch(n.By.Name, n.Group, n.By.Quality, now); err != nil {
+		if err := s.fetch(cmp.Or(n.Group.Artist, n.By.Name), n.Group, n.By.Quality, now); err != nil {
 			return err
 		}
 	}
@@ -66,7 +67,7 @@ func (s *Service) Fetch(artistID, groupID string) error {
 	for _, section := range page.Sections {
 		for _, work := range section.Works {
 			if work.Group.ID == groupID {
-				return s.fetch(page.Name, work.Group, quality, time.Now())
+				return s.fetch(cmp.Or(work.Group.Artist, page.Name), work.Group, quality, time.Now())
 			}
 		}
 	}

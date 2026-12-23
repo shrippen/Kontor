@@ -1,6 +1,6 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{.Name}}</h1>
-<p class="sub"><a href="/kuenstler">{{t $l "watch.title"}}</a> · <a href="https://musicbrainz.org/artist/{{.ID}}" rel="noreferrer">MusicBrainz</a>{{if not .Asked.IsZero}} · {{t $l "watch.asked" (when $l .Asked)}}{{end}}</p></div></div>
+<p class="sub"><a href="/kuenstler">{{t $l "watch.title"}}</a> · <a href="https://musicbrainz.org/{{.Kind}}/{{.ID}}" rel="noreferrer">MusicBrainz</a>{{if not .Asked.IsZero}} · {{t $l "watch.asked" (when $l .Asked)}}{{end}}{{with .Since}} · {{t $l "watch.from" .}}{{end}}</p></div></div>
 <div class="stack">
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
 {{if .Asking}}<p class="callout" aria-live="polite">{{t $l "watch.waiting"}} <a href="">{{t $l "watch.reload"}}</a></p>{{end}}
@@ -15,7 +15,7 @@
   <thead><tr><th>{{t $l "watch.date"}}</th><th>{{t $l "col.title"}}</th><th>{{t $l "watch.library"}}</th></tr></thead>
   <tbody>{{range .Works}}<tr>
     <td data-label="{{t $l "watch.date"}}">{{or .Group.FirstDate "–"}}</td>
-    <td data-label="{{t $l "col.title"}}"><a href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{.Group.Title}}</a></td>
+    <td data-label="{{t $l "col.title"}}"><a href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{.Group.Title}}</a>{{with .Group.Artist}}<div class="sub">{{.}}</div>{{end}}</td>
     <td data-label="{{t $l "watch.library"}}">{{if .Folder}}<a class="pill" data-state="ok" href="{{albumURL .Folder}}">{{t $l "watch.here"}}</a>{{else}}<span class="pill" data-state="off">{{t $l "watch.lacks"}}</span>
       {{if .Fetched}}<a class="pill" data-state="run" href="/nachschub">{{t $l "watch.fetched"}}</a>{{else if $can}}<form method="post" action="/kuenstler/{{$id}}/holen"><input type="hidden" name="werk" value="{{.Group.ID}}"><button class="btn btn-outline btn-sm">{{t $l "watch.fetch"}}</button></form>{{end}}{{end}}</td>
   </tr>{{end}}</tbody>
