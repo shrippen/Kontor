@@ -146,10 +146,15 @@ func itemTitle(name string, before map[string][]string) string {
 // mp4Formats are the extensions of MP4 files, which Hash reads as such.
 var mp4Formats = []string{".m4a", ".m4b", ".alac"}
 
+// HasItems says whether the tags of a file are items, by its extension.
+func HasItems(path string) bool {
+	return slices.Contains(mp4Formats, strings.ToLower(filepath.Ext(path)))
+}
+
 // items returns the values of each tag of an MP4 file by the name of its
 // item; other formats have none.
 func items(path string) (map[string][]string, error) {
-	if !slices.Contains(mp4Formats, strings.ToLower(filepath.Ext(path))) {
+	if !HasItems(path) {
 		return nil, nil
 	}
 	file, err := os.Open(path)

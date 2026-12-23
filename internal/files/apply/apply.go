@@ -46,7 +46,7 @@ var (
 	errContent  = errors.New("the content to write is not the one planned")
 	ErrPeople   = errors.New("a role in the list of people would be lost")
 	// ErrOdd means TagLib would damage a tag it is not asked to change.
-	ErrOdd    = errors.New("this M4A file has a tag that writing would change, double or lose")
+	ErrOdd    = errors.New("this file has a tag that writing would change, double or lose")
 	ErrFolder = errors.New("music folder is not there")
 )
 
@@ -408,6 +408,15 @@ func prepare(from, half string, tags model.Tags, images model.ImageAction) error
 	return nil
 }
 
+// tagError is what went wrong with which tag.
+type tagError struct {
+	why error
+	tag string
+}
+
+func (e *tagError) Error() string { return fmt.Sprintf("%v: %q", e.why, e.tag) }
+func (e *tagError) Unwrap() error { return e.why }
+
 // retag writes the tags into the copy and reads them back.
 func retag(from, half string, tags model.Tags) error {
 	if len(tags) == 0 {
@@ -422,21 +431,21 @@ func retag(from, half string, tags model.Tags) error {
 		return err
 	}
 	if odd != "" {
-		return fmt.Errorf("%w: %q", ErrOdd, odd)
+		return &tagError{ErrOdd, odd}
 	}
 	differs, err := differing(half, tags)
 	if err != nil {
 		return err
 	}
 	if differs != "" {
-		return fmt.Errorf("%w: %s", ErrVerify, differs)
+		return &tagError{ErrVerify, differs}
 	}
 	lost, err := audio.LostRole(from, half, tags)
 	if err != nil {
 		return err
 	}
 	if lost != "" {
-		return fmt.Errorf("%w: %q", ErrPeople, lost)
+		return &tagError{ErrPeople, lost}
 	}
 	return nil
 }

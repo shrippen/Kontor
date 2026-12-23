@@ -26,7 +26,7 @@ All under `internal/` unless the path starts elsewhere.
 | `db/` | Opening the database, migrations, backup. |
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
 | `files/watch/` | Telling that something was written below a folder (inotify), not what. |
-| `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags) and the lists of people that ID3 keeps apart. |
+| `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags), the lists of people that ID3 keeps apart, and the tags of M4A that TagLib would damage. |
 | `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. |
 | `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, AcoustID, Discogs, Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc); `plugin` (start a plugin, speak JSON lines, stop it). |
 | `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
@@ -91,6 +91,9 @@ edit, cover, lyrics, moving folders, undo):
   needs (cover image, lyrics, loudness) is fetched before the preview; applying needs no
   network.
 - A topic says what it wants as a "state wanted"; only `plan` turns that into steps.
+- An edit that `files/apply` would refuse because of its format or an M4A tag is refused at the preview
+  (`Fits`, which lets TagLib try on a copy without sound in the temporary folder of the system). What
+  that does not look for is refused while writing, and the files stay as they were.
 - Undo is a change like any other: the reverse steps, checked against the files as
   they are now. If a file is no longer exactly what the change wrote, it is refused.
 - Unfinished changes are repaired before anything else may write; one that cannot be repaired
