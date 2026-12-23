@@ -44,18 +44,13 @@ func Foreign(isMusic func(name string) bool, listings ...map[string][]model.File
 }
 
 // Unread lists the folders that hold something the scan left out, which bare
-// (of scan.List) has as nil: a hidden folder, told of the one it lies in, or
-// a copy that is not finished.
+// (of scan.List) has as nil: a hidden folder or a copy that is not finished.
 func Unread(bare map[string][]model.File) []string {
 	var out []string
 	for folder, files := range bare {
-		if files != nil {
-			continue
+		if files == nil {
+			out = append(out, filepath.Dir(folder))
 		}
-		if strings.HasPrefix(filepath.Base(folder), ".") {
-			folder = filepath.Dir(folder)
-		}
-		out = append(out, folder)
 	}
 	return out
 }
