@@ -193,6 +193,33 @@ func TestCutDiscography(t *testing.T) {
 	if err != nil || page.All != 1 || !errors.Is(page.Failed, musicbrainz.ErrCut) {
 		t.Errorf("%+v, %v", page, err)
 	}
+
+	// After a restart only the number tells.
+	for i := range musicbrainz.MaxGroups {
+		w.source.groups[ann] = append(w.source.groups[ann], album(fmt.Sprint(i), "1990"))
+	}
+	w.pass(t, time.Now().Add(maxAge))
+	w.open(t)
+	if page, err := w.Discography(ann); err != nil || !errors.Is(page.Failed, musicbrainz.ErrCut) {
+		t.Errorf("%v, %v", page.Failed, err)
+	}
+}
+
+// Who is watched anew is asked soon, whatever failed before.
+func TestWatchAfterFailure(t *testing.T) {
+	w := newWorld(t)
+	for range 2 {
+		if err := w.Watch([]model.Artist{{ID: bo, Name: "Bo"}}); err != nil {
+			t.Fatal(err)
+		}
+		w.pass(t, time.Now())
+		if err := w.Unwatch(bo); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(w.source.asked) != 2 {
+		t.Errorf("asked %v", w.source.asked)
+	}
 }
 
 // A tag with two IDs in one value names no artist to suggest.

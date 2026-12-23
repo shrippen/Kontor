@@ -126,7 +126,9 @@ func (c *Client) verdict(status int) error {
 	case status >= http.StatusOK && status < http.StatusMultipleChoices:
 		return nil
 	// Apprise: at least one of several targets failed.
-	case status == http.StatusFailedDependency, status == http.StatusGatewayTimeout:
+	case status == http.StatusFailedDependency,
+		// Taken, then the server or the one behind it broke.
+		status == http.StatusInternalServerError, status == http.StatusBadGateway, status == http.StatusGatewayTimeout:
 		return fmt.Errorf("answered %d: %w", status, ErrUnsure)
 	}
 	return fmt.Errorf("answered %d", status)
