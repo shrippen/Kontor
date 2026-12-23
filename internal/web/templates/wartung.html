@@ -2,7 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
 <p class="sub">{{if .Hints}}{{t $l "upkeep.sum" (num $l .Hints) (num $l .Albums)}}{{else}}{{t $l "upkeep.none"}}{{end}}</p></div></div>
 
-<p class="sub">{{t $l "upkeep.readonly"}}</p>
+<p class="sub">{{t $l "upkeep.readonly"}} <a href="/wartung/regeln">{{t $l "rules.title"}}</a></p>
 {{if .Files}}<p class="sub">{{t $l "upkeep.checked" (num $l .Checked) (num $l .Files)}}</p>{{end}}
 <ul class="finds">{{range .Findings}}
   <li class="find"><b>{{num $l .Count}}</b><strong>{{t $l (print "hint." .Kind)}}</strong>

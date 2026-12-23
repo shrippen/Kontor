@@ -280,6 +280,26 @@ hint.folder: Folder does not fit the rules
 hint.folder.text: "The path rules want another folder. Proposal: move it, with a preview."
 hint.rule: Special rule not followed
 hint.rule.text: "The album lies where the general rule puts it, but a special rule wants another folder, such as under Soundtracks. Proposal: move them together if the special rule holds; else change the rule."
+rules.title: Try path rules
+rules.sub: "Shows on your albums what other rules would do. Nothing is moved, nothing is saved."
+rules.text: "Rules, as below paths in kontor.yaml"
+rules.try: Try
+rules.reset: Show today's rules
+rules.wrong: "These rules do not work:"
+rules.result: Result
+rules.now: "Today's rules: %s of %s albums are in place."
+rules.then: "These rules: %s of %s albums would be in place."
+rules.moves: "Albums wanted in another folder than today: %s."
+rules.renamed: "Albums of which only files get other names (told by the first track): %s."
+rules.clashes: "Albums whose new folder is taken: %s. An album is there already, or several want it. They would stay where they are."
+rules.nopath: "Albums whose tags give no path, also those where it is so today: %s."
+rules.today: Today's rules
+rules.new: These rules
+rules.file: First file
+rules.same: stays
+rules.none: no path
+rules.clash: taken
+rules.use: "If you like the result, put the rules into kontor.yaml and restart Kontor. Maintenance then shows which albums are to move."
 upkeep.rule: Special rule
 hint.tracks: Tracks missing
 hint.tracks.text: "The album has fewer tracks than its tags count. Proposal: look for the missing ones or keep it as incomplete."

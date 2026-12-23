@@ -1,0 +1,34 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "rules.title"}}</h1>
+<p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a> · {{t $l "rules.sub"}}</p></div></div>
+<div class="stack">
+<form class="stack" method="post" action="/wartung/regeln#ergebnis">
+  <label class="field"><span class="field-label">{{t $l "rules.text"}}</span><textarea class="input rules-text" name="regeln" rows="16" spellcheck="false" autocomplete="off" required>
+{{.Text}}</textarea></label>
+  <div class="btn-row"><button class="btn btn-accent">{{t $l "rules.try"}}</button><a class="btn btn-quiet" href="/wartung/regeln">{{t $l "rules.reset"}}</a></div>
+</form>
+
+{{if .Wrong}}<div class="callout callout-warn" id="ergebnis"><p>{{t $l "rules.wrong"}}</p><p><code>{{.Wrong}}</code></p></div>{{end}}
+
+{{if .Done}}<section id="ergebnis" class="stack"><h2 class="h-label">{{t $l "rules.result"}}</h2>
+  <div class="panel-grid">
+    <div><p>{{t $l "rules.now" (num $l .FitsNow) (num $l .Albums)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .FitsNow .Albums}}%"></i></div></div>
+    <div><p>{{t $l "rules.then" (num $l .Fits) (num $l .Albums)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Fits .Albums}}%"></i></div></div>
+  </div>
+  <p>{{t $l "rules.moves" (num $l (add (len .Moves) .Rest))}}{{if .Renamed}} {{t $l "rules.renamed" (num $l .Renamed)}}{{end}}</p>
+  {{if .Clashes}}<p class="callout callout-warn">{{t $l "rules.clashes" (num $l .Clashes)}}</p>{{end}}
+  {{if .NoPath}}<p class="callout callout-warn">{{t $l "rules.nopath" (num $l .NoPath)}}</p>{{end}}
+  {{if .Moves}}<div class="table-wrap"><table class="table cards-sm">
+    <thead><tr><th>{{t $l "upkeep.is"}}</th><th>{{t $l "rules.today"}}</th><th>{{t $l "rules.new"}}</th><th>{{t $l "rules.file"}}</th></tr></thead>
+    <tbody>{{range .Moves}}<tr>
+      <td data-label="{{t $l "upkeep.is"}}"><a href="{{albumURL .Folder}}">{{template "blocks" .Folder}}</a></td>
+      <td data-label="{{t $l "rules.today"}}">{{if eq .Now .Folder}}{{t $l "rules.same"}}{{else if .Now}}{{template "blocks" .Now}}{{else}}{{t $l "rules.none"}}{{end}}</td>
+      <td data-label="{{t $l "rules.new"}}">{{if eq .New .Folder}}{{t $l "rules.same"}}{{else if .New}}{{template "blocks" .New}}{{else}}{{t $l "rules.none"}}{{end}}{{if .Clash}} <span class="pill" data-state="failed">{{t $l "rules.clash"}}</span>{{end}}</td>
+      <td data-label="{{t $l "rules.file"}}">{{.File}}</td></tr>{{end}}</tbody>
+  </table></div>{{if .Rest}}<p class="sub">{{t $l "watch.more" (num $l .Rest)}}</p>{{end}}{{end}}
+  <p class="sub">{{t $l "rules.use"}}</p>
+</section>{{end}}
+</div>
+{{end}}{{end}}
+
+{{define "blocks"}}<span class="path-blocks">{{range $i, $p := parts .}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span>{{end}}
