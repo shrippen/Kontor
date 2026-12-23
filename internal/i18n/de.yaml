@@ -453,6 +453,8 @@ entry.take: Vorschau
 entry.year: Jahr
 entry.send: Eintragen
 entry.send.hint: Kontor füllt das Formular bei MusicBrainz aus, mit den gespeicherten Angaben. Absenden kannst nur du, dort und mit deinem Konto. Danach führt MusicBrainz hierher zurück.
+entry.stale: "Der Ordner hält andere Dateien als beim Lesen der Angaben. Vielleicht ist es ein anderes Album."
+entry.keep: Angaben behalten
 entry.lacks: "Für das Formular fehlen noch Titel oder Künstler: unten ergänzen und speichern."
 entry.open: Formular bei MusicBrainz öffnen
 entry.harmony: Mit Harmony nachschlagen
@@ -477,6 +479,7 @@ entry.sources.hint: Hol dir, was Discogs oder VGMdb zu diesem Album sagen, und w
 entry.sources.tracks: "%s Titel, dein Album hat %s"
 entry.sources.drop: Entfernen
 entry.sources.mine: Deine Angaben
+entry.sources.unsaved: "Änderungen unten vorher speichern, sonst gehen sie verloren."
 entry.sources.take: Auswahl übernehmen und prüfen
 entry.sources.same: Die Quellen sagen dasselbe wie deine Angaben, oder ihre Zahl an Titeln passt nicht.
 entry.discogs.address: Adresse der Ausgabe bei Discogs

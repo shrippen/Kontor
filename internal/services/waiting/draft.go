@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
@@ -29,13 +30,16 @@ var (
 	Formats = []string{"CD", "Digital Media", "Vinyl", `12" Vinyl`, `7" Vinyl`, "Cassette", "CD-R", "SACD", "DVD-Video", "Blu-ray"}
 )
 
-// leading is the number a file name begins with: "01 - ", "1-02 ", "3. ".
-var leading = regexp.MustCompile(`^(\d{1,2}-)?\d{1,3}(\s*[-._]\s*|\s+)`)
+// leading is the number a file name begins with, with or without the disc:
+// "01 - ", "1-02 ", "01.02 - ", "3. ".
+var leading = regexp.MustCompile(`^(?:(\d{1,2})[-.])?(\d{1,3})(?:\s*[-._]\s*|\s+)`)
 
 // placed is a track with the disc and number it is sorted by.
 type placed struct {
 	disc, number int
 	dir          string
+	name         string // of the file, without its number
+	nameDisc     int    // the disc its name says, or 0
 	track        model.Track
 }
 
@@ -70,27 +74,40 @@ func fromFiles(folder model.Folder) model.Draft {
 			number = len(disc.Tracks) + 1
 		}
 		disc.Tracks = append(disc.Tracks, model.DraftTrack{
-			Number: strconv.Itoa(number), Title: titleOf(t.track), Length: t.track.Length,
-			Artist: cmp.Or(wrkit.Get(t.track.Tags, model.TagArtist), d.Artist),
+			Number: strconv.Itoa(number), Title: cmp.Or(wrkit.Get(t.track.Tags, model.TagTitle), t.name), Length: t.track.Length,
+			Artist: cmp.Or(artistOf(t), d.Artist),
 		})
 	}
 	return d
 }
 
-// inOrder sorts the tracks by disc and number. Without disc numbers each
-// folder below is a disc: CD1, CD2.
+// inOrder sorts the tracks by disc and number, from the tags or else the
+// names. Without disc numbers in the tags each folder below is a disc (CD1,
+// CD2), and each number of a disc in the names.
 func inOrder(folder model.Folder) []placed {
 	var out []placed
 	tagged := false
 	for _, t := range folder.Tracks {
 		tagged = tagged || wrkit.Get(t.Tags, model.TagDisc) != ""
-		out = append(out, placed{disc: wrkit.Number(t.Tags, model.TagDisc), number: wrkit.Number(t.Tags, model.TagTrack), dir: path.Dir(t.Place.Rel), track: t})
+		out = append(out, placed{disc: wrkit.Number(t.Tags, model.TagDisc), number: wrkit.Number(t.Tags, model.TagTrack), dir: path.Dir(t.Place.Rel),
+			name: strings.TrimSuffix(path.Base(t.Place.Rel), path.Ext(t.Place.Rel)), track: t})
 	}
 	slices.SortFunc(out, func(a, b placed) int { return strings.Compare(a.track.Place.Rel, b.track.Place.Rel) })
+	for start := 0; start < len(out); {
+		end := start + 1
+		for end < len(out) && out[end].dir == out[start].dir {
+			end++
+		}
+		readNumbers(out[start:end])
+		start = end
+	}
+	slices.SortStableFunc(out, func(a, b placed) int {
+		return cmp.Or(natural(a.dir, b.dir), cmp.Compare(a.nameDisc, b.nameDisc))
+	})
 	if !tagged {
 		for i := 1; i < len(out); i++ {
 			out[i].disc = out[i-1].disc
-			if out[i].dir != out[i-1].dir {
+			if out[i].dir != out[i-1].dir || out[i].nameDisc != out[i-1].nameDisc {
 				out[i].disc++
 			}
 		}
@@ -99,6 +116,66 @@ func inOrder(folder model.Folder) []placed {
 		return cmp.Or(cmp.Compare(a.disc, b.disc), cmp.Compare(a.number, b.number))
 	})
 	return out
+}
+
+// readNumbers takes the numbers from the names of a folder's files, if more
+// than half have one and none comes twice: "99 Luftballons" beside "Kino" is
+// a title. A file without one comes last.
+func readNumbers(tracks []placed) {
+	type at struct{ disc, number int }
+	places, last := map[int]at{}, at{}
+	seen := map[at]bool{}
+	for i, t := range tracks {
+		m := leading.FindStringSubmatch(t.name)
+		if m == nil || len(m[0]) == len(t.name) {
+			continue
+		}
+		var place at
+		place.disc, _ = strconv.Atoi(m[1]) // "" is 0
+		place.number, _ = strconv.Atoi(m[2])
+		if seen[place] {
+			return
+		}
+		seen[place], places[i] = true, place
+		last = at{max(last.disc, place.disc), max(last.number, place.number)}
+	}
+	if len(places)*2 <= len(tracks) {
+		return
+	}
+
+	for i := range tracks {
+		t := &tracks[i]
+		place, ok := places[i]
+		if ok {
+			t.name = leading.ReplaceAllString(t.name, "")
+		} else {
+			last.number++
+			place = last
+		}
+		t.nameDisc, t.number = place.disc, cmp.Or(t.number, place.number)
+	}
+}
+
+// digitRun is a number within a name.
+var digitRun = regexp.MustCompile(`\d+`)
+
+// natural compares names with their numbers as numbers: CD2 before CD10.
+func natural(a, b string) int {
+	const width = 12
+	pad := func(name string) string {
+		return digitRun.ReplaceAllStringFunc(name, func(n string) string { return strings.Repeat("0", max(width-len(n), 0)) + n })
+	}
+	return cmp.Or(strings.Compare(pad(a), pad(b)), strings.Compare(a, b))
+}
+
+// artistOf is the artist of a track as one name: "Ann, Bo & Cy".
+func artistOf(t placed) string {
+	names := wrkit.Values(t.track.Tags, model.TagArtist)
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+	last := len(names) - 1
+	return strings.Join(names[:last], ", ") + " & " + names[last]
 }
 
 // first is the first value any track has for a tag.
@@ -113,11 +190,13 @@ func first(tracks []placed, tag string) string {
 
 // shared is the artist of all tracks, or that they are various.
 func shared(tracks []placed) string {
-	artist := first(tracks, model.TagArtist)
+	artist := ""
 	for _, t := range tracks {
-		if own := wrkit.Get(t.track.Tags, model.TagArtist); own != "" && own != artist {
+		own := artistOf(t)
+		if own != "" && artist != "" && own != artist {
 			return various
 		}
+		artist = cmp.Or(artist, own)
 	}
 	return artist
 }
@@ -129,14 +208,6 @@ func named(folder string) (artist, title string) {
 		return "", folder
 	}
 	return artist, title
-}
-
-func titleOf(t model.Track) string {
-	if title := wrkit.Get(t.Tags, model.TagTitle); title != "" {
-		return title
-	}
-	name := strings.TrimSuffix(path.Base(t.Place.Rel), path.Ext(t.Place.Rel))
-	return cmp.Or(leading.ReplaceAllString(name, ""), name)
 }
 
 // kinds reads "album; live" or several values, in any case.
@@ -178,9 +249,8 @@ func pictures(folder model.Folder) []string {
 }
 
 var (
-	fullDate = regexp.MustCompile(`^\d{4}(-\d{2}(-\d{2})?)?$`)
-	code     = regexp.MustCompile(`^[A-Z]{2}$`)
-	barcode  = regexp.MustCompile(`^\d{8,14}$`)
+	code    = regexp.MustCompile(`^[A-Z]{2}$`)
+	barcode = regexp.MustCompile(`^\d{8,14}$`)
 )
 
 // date keeps what is a date as far as it is known: of "2026-12-23T00:00"
@@ -191,10 +261,12 @@ func date(text string) string {
 	for _, unknown := range []string{"-00", "-00"} {
 		text = strings.TrimSuffix(text, unknown)
 	}
-	if !fullDate.MatchString(text) {
-		return ""
+	for _, format := range []string{"2006", "2006-01", model.DateFormat} {
+		if _, err := time.Parse(format, text); err == nil && !strings.HasPrefix(text, "0000") {
+			return text
+		}
 	}
-	return text
+	return ""
 }
 
 func country(text string) string {
