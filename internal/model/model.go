@@ -64,6 +64,12 @@ const (
 	TagAlbumGainR128 = "R128_ALBUM_GAIN"
 )
 
+// Chapter is a named place in the sound of a book (G-04).
+type Chapter struct {
+	Start time.Duration
+	Title string
+}
+
 // Track is an audio file as it lies on disk.
 type Track struct {
 	Place    Place
