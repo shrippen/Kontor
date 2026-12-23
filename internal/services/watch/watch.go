@@ -261,6 +261,9 @@ func (s *Service) Watch(artists []model.Artist) error {
 		if err := s.store.Add(model.Watched{ID: a.ID, Name: name, Since: now.Format(model.DateFormat), Kinds: defaultKinds, Added: now}); err != nil {
 			return err
 		}
+		s.mu.Lock()
+		delete(s.failed, a.ID)
+		s.mu.Unlock()
 	}
 	s.poke()
 	return nil
