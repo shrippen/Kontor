@@ -655,3 +655,43 @@ vgmdb.step3: Kontor öffnet sich mit dem Gelesenen; wähle dein Album und bestä
 "watch.kind.Demo": Demo
 "watch.kind.Audiobook": Hörbuch
 "watch.kind.Audio drama": Hörspiel
+
+# Hörbücher im Eingang (G-01)
+arrival.title: Hörbuch im Eingang
+arrival.books: Hörbücher
+arrival.hint: "Diese Ordner gehören zu den Hörbuch-Bibliotheken. Kontor lagert davon nichts von selbst ein: Öffne ein Buch, prüfe seine Daten und lass dir die Vorschau zeigen."
+arrival.library: Kommt nach
+arrival.for: "Hörbuch für %s"
+arrival.new: neu
+arrival.ready: Vorschau bereit
+arrival.building: Vorschau wird vorbereitet
+arrival.storing: Wird eingelagert
+arrival.failed: hat nicht geklappt
+arrival.open: Einlagern hängt
+arrival.short.loose: liegt in keinem Ordner
+arrival.short.several: mehrere Bücher?
+arrival.short.broken: nicht lesbar
+arrival.problem.loose: "Diese Dateien liegen lose im Ordner der Bibliothek. Kontor kann nicht wissen, welche zu einem Buch gehören: Lege jedes Buch in einen eigenen Ordner."
+arrival.problem.several: "Hier liegt eine fertige m4b neben anderen Audiodateien. Eine m4b ist ein ganzes Buch; Kontor lagert den Ordner nicht ein, damit keine ungehört im Papierkorb landet. Lege jedes Buch in einen eigenen Ordner."
+arrival.problem.broken: "Mindestens eine Audiodatei ist nicht lesbar. Kontor lagert den Ordner nicht ein; ersetze die Datei."
+arrival.stuck: Das Einlagern dieses Buchs ist noch nicht zu Ende.
+arrival.twin: "Mit dieser ASIN gibt es schon ein Buch in %s:"
+arrival.apart: "Die Dateien liegen in mehreren Unterordnern, die nicht wie CDs heißen. Prüfe, ob das wirklich ein einziges Buch ist."
+arrival.joining: "Fügt die Dateien zusammen: %s %%"
+arrival.done: Die Vorschau ist fertig.
+arrival.stop: Zusammenfügen abbrechen
+arrival.fields: Daten des Buchs
+arrival.fields.hint: "Kontor zeigt nur, was die Dateien und der Name des Ordners sagen. Titel und Autor braucht jedes Buch; mehrere Namen trennst du mit Semikolon."
+arrival.authors: Autoren
+arrival.narrators: Sprecher
+arrival.part: Teil
+arrival.language: Sprache
+arrival.again: Neue Vorschau
+arrival.readonly: "Der Schalter „nur lesen“ ist an: Es wird nichts eingelagert."
+arrival.parts: Teile in ihrer Reihenfolge
+arrival.joins: "Die Vorschau fügt diese Dateien in dieser Reihenfolge zu einer m4b zusammen. Stimmt sie nicht, benenne die Dateien um."
+arrival.asis: "Eine fertige m4b: Kontor übernimmt sie, ohne ihren Ton zu ändern."
+arrival.others: Weitere Dateien
+arrival.others.hint: "Mit in die Bibliothek kommt nur das Cover. Alles andere geht mit den Originalen in den Papierkorb; Beschreibung und Sprecher schreibt Kontor aus den Feldern neu."
+arrival.cover: Cover
+book.files: Audiodateien

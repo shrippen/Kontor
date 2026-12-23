@@ -15,6 +15,7 @@ import (
 
 var funcs = template.FuncMap{
 	"entryURL":    entryAt,
+	"arrivalURL":  arrivalAt,
 	"t":           func(lang i18n.Lang, key string, args ...any) string { return i18n.T(lang, key, args...) },
 	"num":         number,
 	"clock":       clock,

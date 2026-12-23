@@ -655,3 +655,43 @@ vgmdb.step3: Kontor opens with what was read; choose your album and confirm.
 "watch.kind.Demo": Demo
 "watch.kind.Audiobook": Audiobook
 "watch.kind.Audio drama": Audio drama
+
+# Audiobooks in the inbox (G-01)
+arrival.title: Audiobook in the inbox
+arrival.books: Audiobooks
+arrival.hint: "These folders belong to the libraries of audiobooks. Kontor stores none of them by itself: open a book, check its details and ask for the preview."
+arrival.library: Goes to
+arrival.for: "Audiobook for %s"
+arrival.new: new
+arrival.ready: preview ready
+arrival.building: Preview is being prepared
+arrival.storing: Being stored
+arrival.failed: did not work
+arrival.open: storing is stuck
+arrival.short.loose: in no folder
+arrival.short.several: several books?
+arrival.short.broken: cannot be read
+arrival.problem.loose: "These files lie loose in the folder of the library. Kontor cannot know which of them are one book: put each book into a folder of its own."
+arrival.problem.several: "A finished m4b lies here beside other audio files. An m4b is a whole book; Kontor does not store the folder, so that none ends in the trash unheard. Put each book into a folder of its own."
+arrival.problem.broken: "At least one audio file cannot be read. Kontor does not store the folder; replace the file."
+arrival.stuck: The storing of this book is not over yet.
+arrival.twin: "There is a book with this ASIN in %s already:"
+arrival.apart: "The files lie in several subfolders that are not named like discs. Check that this really is one book."
+arrival.joining: "Joining the files: %s %%"
+arrival.done: The preview is ready.
+arrival.stop: Stop joining
+arrival.fields: Details of the book
+arrival.fields.hint: "Kontor only shows what the files and the name of the folder say. Every book needs a title and an author; part several names with a semicolon."
+arrival.authors: Authors
+arrival.narrators: Narrators
+arrival.part: Part
+arrival.language: Language
+arrival.again: New preview
+arrival.readonly: "The read-only switch is on: nothing is stored."
+arrival.parts: Parts in their order
+arrival.joins: "The preview joins these files in this order into one m4b. If it is wrong, rename the files."
+arrival.asis: "A finished m4b: Kontor takes it as it is, without changing its sound."
+arrival.others: Other files
+arrival.others.hint: "Only the cover comes along into the library. All else goes to the trash with the originals; Kontor writes the description and the narrators anew from the fields."
+arrival.cover: Cover
+book.files: Audio files

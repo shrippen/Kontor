@@ -2,9 +2,9 @@
 // move the bar; when it is done, offer to reload the page (A-06). A scan
 // that failed says why; when the server cannot be asked (signed out,
 // restarted), the strip says so instead of standing still.
-(function () {
-  const strip = document.querySelector("[data-scan]");
-  if (!strip) return;
+document.querySelectorAll("[data-scan]").forEach(function (strip) {
+  if (strip.dataset.asked) return; // two strips bring this script twice
+  strip.dataset.asked = "1";
   const track = strip.querySelector(".progress-bar");
   const bar = track.querySelector("i");
   const text = strip.querySelector("[data-scan-text]");
@@ -48,4 +48,4 @@
     setTimeout(look, 2000);
   }
   setTimeout(look, 2000);
-})();
+});

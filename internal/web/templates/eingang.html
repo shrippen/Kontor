@@ -1,6 +1,6 @@
 {{define "page"}}{{$l := .Lang}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.inbox"}}</h1>
-<p class="sub">{{if .Data.Results}}{{t $l "inbox.sum" (num $l (len .Data.Results))}}{{else}}{{t $l "inbox.none"}}{{end}}</p></div></div>
+<p class="sub">{{if .Data.Results}}{{t $l "inbox.sum" (num $l (len .Data.Results))}}{{else if not .Data.Books}}{{t $l "inbox.none"}}{{end}}</p></div></div>
 <p class="sub">{{t $l "inbox.readonly"}}</p>
 {{with .Data.Upload}}<p class="callout{{if ne . "done"}} callout-warn{{end}}" role="status">{{t $l (print "inbox.upload." .)}}</p>{{end}}
 {{if .Data.Pick}}<details class="fold"><summary>{{t $l "inbox.upload"}}</summary>
@@ -14,6 +14,23 @@
   <div class="progress wide" hidden><div class="progress-head" role="status"><span data-upload-text>0 %</span></div><div class="progress-bar"><i></i></div></div>
 </form></details>
 <script src="/static/upload.js" defer></script>{{end}}
+{{if .Data.Books}}<section id="hoerbuecher"><h2 class="h-label">{{t $l "arrival.books"}}</h2>
+<p class="sub">{{t $l "arrival.hint"}}</p>
+<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "inbox.folder"}}</th><th>{{t $l "arrival.library"}}</th><th>{{t $l "book.files"}}</th><th>{{t $l "history.state"}}</th></tr></thead>
+  <tbody>{{range .Data.Books}}<tr>
+    <td data-label="{{t $l "inbox.folder"}}"><a href="{{arrivalURL "" .Folder}}"><span class="path-blocks">{{range $i, $p := parts .Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></a></td>
+    <td data-label="{{t $l "arrival.library"}}">{{t $l "arrival.for" .Library}}</td>
+    <td data-label="{{t $l "book.files"}}">{{num $l .Audio}}{{if .Length}} · {{clock .Length}}{{end}}</td>
+    <td data-label="{{t $l "history.state"}}">{{if .Storing}}<span class="pill" data-state="run">{{t $l "arrival.storing"}}</span>
+      {{else if .Building}}<span class="pill" data-state="run">{{t $l "arrival.building"}}</span>
+      {{else if .Problem}}<span class="pill" data-state="warn">{{t $l (print "arrival.short." .Problem)}}</span>
+      {{else if .Open}}<span class="pill" data-state="bad">{{t $l "arrival.open"}}</span>
+      {{else if .Failed}}<span class="pill" data-state="bad">{{t $l "arrival.failed"}}</span>
+      {{else if .Change}}<span class="pill" data-state="ok">{{t $l "arrival.ready"}}</span>
+      {{else}}<span class="pill">{{t $l "arrival.new"}}</span>{{end}}</td>
+  </tr>{{end}}</tbody>
+</table></div></section>{{end}}
 {{if .Data.Results}}
 {{if .Data.Asked}}<p class="callout" role="status">{{t $l "inbox.asked" (num $l .Data.Taken) (num $l .Data.Skipped)}}</p>{{end}}
 {{if .Data.Hits}}<p class="callout" role="status">{{t $l "inbox.hits"}} {{range $i, $f := .Data.Hits}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}</p>{{end}}
