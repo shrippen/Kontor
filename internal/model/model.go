@@ -3,6 +3,7 @@
 package model
 
 import (
+	"errors"
 	"strings"
 	"time"
 )
@@ -38,26 +39,30 @@ type Tags map[string][]string
 // Tag names more than one block needs (testkit counts), spelled as wrkit
 // normalizes them. A name only one block uses stays there, as text.
 const (
-	TagAlbum          = "ALBUM"
-	TagAlbumArtist    = "ALBUMARTIST"
-	TagAlbumArtistID  = "MUSICBRAINZ_ALBUMARTISTID"
-	TagAlbumComment   = "MUSICBRAINZ_ALBUMCOMMENT"
-	TagArtist         = "ARTIST"
-	TagDate           = "DATE"
-	TagDisc           = "DISCNUMBER"
-	TagDiscSubtitle   = "DISCSUBTITLE"
-	TagGenre          = "GENRE"
-	TagLabel          = "LABEL"
-	TagLyrics         = "LYRICS"
-	TagOriginalDate   = "ORIGINALDATE"
-	TagReleaseCountry = "RELEASECOUNTRY"
-	TagReleaseGroupID = "MUSICBRAINZ_RELEASEGROUPID"
-	TagReleaseID      = "MUSICBRAINZ_ALBUMID"
-	TagReleaseStatus  = "RELEASESTATUS"
-	TagReleaseType    = "RELEASETYPE"
-	TagTitle          = "TITLE"
-	TagTrack          = "TRACKNUMBER"
-	TagTrackTotal     = "TRACKTOTAL"
+	TagAlbum             = "ALBUM"
+	TagAlbumArtist       = "ALBUMARTIST"
+	TagAlbumArtistCredit = "ALBUMARTIST_CREDIT"
+	TagAlbumArtistID     = "MUSICBRAINZ_ALBUMARTISTID"
+	TagAlbumComment      = "MUSICBRAINZ_ALBUMCOMMENT"
+	TagArtist            = "ARTIST"
+	TagBarcode           = "BARCODE"
+	TagCatalogNumber     = "CATALOGNUMBER"
+	TagDate              = "DATE"
+	TagDisc              = "DISCNUMBER"
+	TagDiscSubtitle      = "DISCSUBTITLE"
+	TagGenre             = "GENRE"
+	TagLabel             = "LABEL"
+	TagLyrics            = "LYRICS"
+	TagMedia             = "MEDIA"
+	TagOriginalDate      = "ORIGINALDATE"
+	TagReleaseCountry    = "RELEASECOUNTRY"
+	TagReleaseGroupID    = "MUSICBRAINZ_RELEASEGROUPID"
+	TagReleaseID         = "MUSICBRAINZ_ALBUMID"
+	TagReleaseStatus     = "RELEASESTATUS"
+	TagReleaseType       = "RELEASETYPE"
+	TagTitle             = "TITLE"
+	TagTrack             = "TRACKNUMBER"
+	TagTrackTotal        = "TRACKTOTAL"
 
 	// What the sound tells (E-17).
 	TagTempo = "BPM"
@@ -135,6 +140,14 @@ type Folder struct {
 	Others []File
 }
 
+// ArtistNames says which name an artist gets whose name is in another script.
+type ArtistNames string
+
+const (
+	NamesEnglish  ArtistNames = "en"       // the English one, where MusicBrainz has it
+	NamesOriginal ArtistNames = "original" // the one MusicBrainz leads with, as beets
+)
+
 // Release is a proposal for the tags of an album, e.g. from MusicBrainz.
 type Release struct {
 	ID     string
@@ -152,6 +165,7 @@ type Query struct {
 type Candidate struct {
 	ReleaseID     string
 	Title, Artist string
+	OtherArtist   string // the name an import writes, if another: the library may have the album under either
 	Year          int
 	Country       string
 	Label         string
@@ -162,10 +176,30 @@ type Candidate struct {
 	Match         float64 // Kontor's, the folder's tags against the release, 0 to 100
 	Missing       int     // tracks of the release the folder lacks (E-09); 0 when complete
 	Unscored      string  // why there is no Match, e.g. "release has no audio tracks"; "" when scored
+	ByFingerprint bool    // only the sound of the files led to it (E-16)
+	// Untold means ByFingerprint while the tags name no album or no artist:
+	// too little to import without asking, whatever Match says (E-05).
+	Untold bool
+}
+
+// ErrKeyRefused means a service takes none of the keys it was given: asking
+// again helps only with others.
+var ErrKeyRefused = errors.New("the key is refused")
+
+// Heard is what AcoustID knows of the sound of one file (E-16).
+type Heard struct {
+	Releases []HeardRelease // each once
+}
+
+// HeardRelease is a release the sound of a file is known from.
+type HeardRelease struct {
+	ID    string
+	Score float64 // how alike the sounds are, 1 at most
 }
 
 // Found is what a search found for an inbox folder: up to five releases by
-// name and five by its source, best first, or the Problem that stopped it.
+// name, five by its source and five by its sound, best first, or the Problem
+// that stopped it.
 type Found struct {
 	Folder     string
 	Changed    time.Time // the last write to any of its files when it was searched
@@ -179,6 +213,7 @@ type Found struct {
 	Existing   string    // the library folder its import ran into (E-10), or ""
 	Albums     []Group   // the albums its files belong to (E-12); nil: not known (searched before they were kept)
 	Damaged    []Damaged // its files that are not whole (E-13); nil: not known
+	Unheard    bool      // its sound could have helped but was not asked about: no keys, or no answer (E-16)
 	BeforeM4B  bool      // searched when an m4b did not count as music
 	HasM4B     bool      // of what a folder holds now; not stored
 }

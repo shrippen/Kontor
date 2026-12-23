@@ -38,6 +38,13 @@ search_again: [24h, 72h, 168h]
 # LRCLIB and save them as .lrc next to the file, as beets did.
 lyrics: true
 
+# The name an artist gets on import whose name is in another script: en takes
+# the English one where MusicBrainz has it (Joe Hisaishi for 久石譲), original
+# the one MusicBrainz leads with, as beets does. ARTIST_CREDIT and
+# ALBUMARTIST_CREDIT always say what the release itself says. Albums already
+# in the library stay as they are.
+artist_language: en
+
 # On import, have ffmpeg decode each track once. Writes the loudness tags
 # (REPLAYGAIN_*, R128_* for Opus; other loudness tags of the file go).
 # A file ffmpeg cannot decode gets none, nor does any the album's values.
@@ -63,6 +70,15 @@ key: true
 # without one no genres are asked for.
 genres: true
 
+# When the tags of an inbox folder lead to no release that fits as well as
+# sure asks, take a fingerprint of each file with the program fpcalc
+# (Chromaprint) and ask AcoustID which releases it is known from; not in
+# bootleg, and only up to 40 files. A release found this way alone does not
+# import itself when the tags name no album or no artist. Needs the key of an
+# application in KONTOR_ACOUSTID_KEY and that of your account in
+# KONTOR_ACOUSTID_USER_KEY, never in this file; without both nothing is asked.
+fingerprint: true
+
 # On import, empty the COMMENT tag of each track in the library and remove
 # its embedded pictures when the album keeps its cover as a file: its own
 # (cover.jpg ...) or the embedded front cover, saved as cover.*. Tracks with
@@ -86,7 +102,7 @@ navidrome_library: 1
 # that are found: an Apprise API or webhook address in the environment
 # variable KONTOR_NOTIFY_URL, never in this file.
 
-# How long an answer of MusicBrainz, LRCLIB or Last.fm is kept before it is asked
+# How long an answer of MusicBrainz, LRCLIB, Last.fm or AcoustID is kept before it is asked
 # again: answers_for what they had, misses_for "nothing there"; 0s keeps
 # none. A preview you ask for with a release, and kontor search, always ask.
 answers_for: 168h

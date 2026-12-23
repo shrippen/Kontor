@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"kontor/internal/db"
@@ -178,8 +179,12 @@ func (r *Changes) ids(query string, args ...any) ([]int64, error) {
 // the one it replaces, that has not come to an end, or 0. A stuck one
 // counts: its retry must not meet files of a later change.
 func (r *Changes) FolderBusy(folder string) (id int64, state model.ChangeState, err error) {
-	err = r.db.QueryRow("SELECT id, state FROM changes WHERE (folder = ? OR replaces = ?) AND state IN (?, ?, ?) ORDER BY id LIMIT 1",
-		folder, folder, model.StateRunning, model.StateReverting, model.StateStuck).Scan(&id, &state)
+	args := []any{folder, folder}
+	for _, state := range model.OpenStates {
+		args = append(args, state)
+	}
+	err = r.db.QueryRow("SELECT id, state FROM changes WHERE (folder = ? OR replaces = ?) AND state IN (?"+
+		strings.Repeat(", ?", len(model.OpenStates)-1)+") ORDER BY id LIMIT 1", args...).Scan(&id, &state)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, "", nil
 	}

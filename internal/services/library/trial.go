@@ -3,8 +3,11 @@ package library
 import (
 	"cmp"
 	"errors"
+	"log/slog"
 	"path"
+	"reflect"
 	"slices"
+	"time"
 
 	"kontor/internal/paths"
 	"kontor/internal/settings"
@@ -34,8 +37,59 @@ type Move struct {
 	Clash  bool
 }
 
-// RulesText returns the path rules in use, as kontor.yaml has them.
-func (s *Service) RulesText() (string, error) { return s.rules.Settings().Text() }
+// ErrOutdated means kontor.yaml got other rules while the owner tried some.
+var ErrOutdated = settings.ErrOutdated
+
+// ErrNoSave means the rules in kontor.yaml cannot be changed from here.
+var ErrNoSave = errors.New("the rules in kontor.yaml cannot be changed from here")
+
+// RuleText is what the owner starts from when changing the path rules.
+type RuleText struct {
+	Text  string
+	Stamp string // for SaveRules; "" when they cannot be saved
+	// Waits says that kontor.yaml has other rules than those in use: Kontor
+	// reads them when it starts.
+	Waits bool
+	// Unread says that the rules in kontor.yaml could not be read, so these
+	// are those in use.
+	Unread bool
+}
+
+// UseConfig lets the owner save rules in the kontor.yaml of this folder. Call
+// it before use.
+func (s *Service) UseConfig(dir string) { s.config = dir }
+
+// RulesText returns the path rules of kontor.yaml, or those in use when its
+// part cannot be read.
+func (s *Service) RulesText() (RuleText, error) {
+	used := s.rules.Settings()
+	text, err := used.Text()
+	if err != nil || s.config == "" {
+		return RuleText{Text: text}, err
+	}
+	section, err := settings.ReadSection(s.config)
+	if err != nil {
+		slog.Warn("the path rules cannot be saved", "err", err)
+		return RuleText{Text: text, Unread: true}, nil
+	}
+	return RuleText{Text: cmp.Or(section.Text, text), Stamp: section.Stamp, Waits: !reflect.DeepEqual(section.Paths, used)}, nil
+}
+
+// SaveRules writes rules that work into kontor.yaml, for the next start; its
+// other settings and the version before stay. No album moves.
+func (s *Service) SaveRules(text, stamp string) error {
+	if s.config == "" || stamp == "" {
+		return ErrNoSave
+	}
+	if _, err := s.Try(text); err != nil {
+		return err
+	}
+	err := settings.SaveSection(s.config, text, stamp, time.Now())
+	if errors.Is(err, settings.ErrSection) {
+		return errors.Join(ErrRules, err)
+	}
+	return err
+}
 
 // Try tells what the rules in text would do.
 func (s *Service) Try(text string) (Trial, error) {
@@ -56,10 +110,7 @@ func (s *Service) Try(text string) (Trial, error) {
 		return Trial{}, err
 	}
 
-	users := map[string]int{} // of a folder: the album in it, and those that want it from elsewhere
-	for _, folder := range folders {
-		users[folder]++
-	}
+	users := usersOf(folders)
 	out := Trial{Albums: len(firsts)}
 	for _, f := range firsts {
 		now, err := place(s.rules, f, among)
@@ -70,14 +121,12 @@ func (s *Service) Try(text string) (Trial, error) {
 		if err != nil {
 			return Trial{}, errors.Join(ErrRules, err)
 		}
-		if then.dir != "" && then.dir != f.folder {
-			users[then.dir]++
-		}
+		users.want(f.folder, then.dir)
 		out.count(f, now, then)
 	}
 
 	for i, m := range out.Moves {
-		if m.New != "" && m.New != m.Folder && users[m.New] > 1 {
+		if users.clash(m.Folder, m.New) {
 			out.Moves[i].Clash = true
 			out.Clashes++
 		}
@@ -109,10 +158,36 @@ func (t *Trial) count(f first, now, then spot) {
 // spot is where rules want a track; empty when its tags give no path.
 type spot struct{ dir, file string }
 
+// place works out where rules want an album, told by its first track.
 func place(rules *paths.Rules, f first, among *paths.Catalogue) (spot, error) {
 	track, err := rules.TrackAmong(f.tags, path.Ext(f.name), among, f.folder)
 	if errors.Is(err, paths.ErrTags) {
 		return spot{}, nil
 	}
 	return spot{dir: path.Dir(track), file: path.Base(track)}, err
+}
+
+// users counts for a folder the album in it, read or not, and those that want
+// it from elsewhere.
+type users map[string]int
+
+func usersOf(folders []string) users {
+	out := users{}
+	for _, folder := range folders {
+		out[folder]++
+	}
+	return out
+}
+
+// want takes in that the album in from is wanted in to; "" is no folder.
+func (u users) want(from, to string) {
+	if to != "" && to != from {
+		u[to]++
+	}
+}
+
+// clash says whether the album in from cannot go to to: another one is there,
+// or wants to go there too.
+func (u users) clash(from, to string) bool {
+	return to != "" && to != from && u[to] > 1
 }

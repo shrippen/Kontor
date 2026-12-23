@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"kontor/internal/model"
 )
 
 func load(t *testing.T, text string) (Settings, error) {
@@ -130,12 +132,35 @@ func TestLoadAnswers(t *testing.T) {
 	}
 }
 
+// Artists get their English name without a line in kontor.yaml (T-04).
+func TestLoadArtistLanguage(t *testing.T) {
+	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
+	for text, want := range map[string]model.ArtistNames{"": model.NamesEnglish, "artist_language: original\n": model.NamesOriginal} {
+		if set, err := load(t, folders+text); err != nil || set.ArtistLanguage != want {
+			t.Errorf("%q: %v %v, want %v", text, set.ArtistLanguage, err, want)
+		}
+	}
+	if _, err := load(t, folders+"artist_language: de\n"); err == nil {
+		t.Error("de: accepted")
+	}
+}
+
 // Genres are asked for without a line in kontor.yaml (E-17).
 func TestLoadGenres(t *testing.T) {
 	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
 	for text, want := range map[string]bool{"": true, "genres: false\n": false} {
 		if set, err := load(t, folders+text); err != nil || set.Genres != want {
 			t.Errorf("%q: %v %v, want %v", text, set.Genres, err, want)
+		}
+	}
+}
+
+// Fingerprints are asked for without a line in kontor.yaml (E-16).
+func TestLoadFingerprint(t *testing.T) {
+	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
+	for text, want := range map[string]bool{"": true, "fingerprint: false\n": false} {
+		if set, err := load(t, folders+text); err != nil || set.Fingerprint != want {
+			t.Errorf("%q: %v %v, want %v", text, set.Fingerprint, err, want)
 		}
 	}
 }

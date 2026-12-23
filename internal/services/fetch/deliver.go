@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -166,14 +165,11 @@ func (s *Service) folderName(d model.Download, end string) string {
 
 // address keeps an address of http or https alone, "" else.
 func address(text string) string {
-	found, err := url.Parse(text)
-	if err != nil || len(text) > maxAddress || found.Host == "" || found.User != nil {
+	page := model.WebPage(text, maxAddress)
+	if page == nil {
 		return ""
 	}
-	if found.Scheme != "http" && found.Scheme != "https" {
-		return ""
-	}
-	return found.String()
+	return page.String()
 }
 
 // Hand gives a held download to the inbox although it failed the check.

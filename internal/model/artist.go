@@ -72,6 +72,12 @@ const (
 	WatchFetch WatchMode = "fetch" // fetched at once
 )
 
+// What the owner may choose for new releases, in the order of the page.
+var (
+	WatchModes     = []WatchMode{WatchTell, WatchFetch}
+	WatchQualities = []Quality{QualityLossless, QualityHiRes, QualityLossy}
+)
+
 // Handed is a release given to the downloads.
 type Handed struct {
 	Download int64

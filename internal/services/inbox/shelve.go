@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 )
@@ -91,19 +90,10 @@ func (s *Service) show(folders []string, a ask) ([]Shelving, error) {
 }
 
 func (s *Service) askShelves(folders []string, a ask) (taken, skipped int, err error) {
-	for _, folder := range distinct(folders) {
+	return askEach(folders, func(folder string) error {
 		a.folder = folder
-		err := s.askShelf(a)
-		if skips(err) {
-			skipped++
-			continue
-		}
-		if err != nil {
-			return taken, skipped, err
-		}
-		taken++
-	}
-	return taken, skipped, nil
+		return s.askShelf(a)
+	})
 }
 
 func (s *Service) askShelf(a ask) error {
@@ -147,7 +137,7 @@ func (s *Service) refusal(a ask) (string, error) {
 		return "", err
 	}
 
-	if importRuns(state) {
+	if state.Open() {
 		return skipRunning, nil
 	}
 	if a.kind == askTrash {
@@ -168,12 +158,6 @@ func (s *Service) refusal(a ask) (string, error) {
 	return "", nil
 }
 
-// importRuns says whether a change of the folder in this state, mostly an
-// import, is not over: it may still change the folder's files.
-func importRuns(state model.ChangeState) bool {
-	return state == model.StateRunning || state == model.StateReverting || state == model.StateStuck
-}
-
 // shelveLocked moves a folder to another lane or to the trash, unless a
 // change of it is running or stuck. What fails on the folder is stored as
 // its problem. The folder is searched anew where it lies now, and a
@@ -187,7 +171,7 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 		slog.Warn("ask dropped: the folder has an import", "folder", f.Folder)
 		return nil
 	}
-	if importRuns(state) {
+	if state.Open() {
 		slog.Warn("ask dropped: a change of the folder is not over", "folder", f.Folder)
 		return nil
 	}
@@ -208,21 +192,10 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 
 // shelve plans and carries out the move of every file of an inbox folder.
 func (s *Service) shelve(folder string, to model.Place) error {
-	from := model.Place{Root: model.RootInbox, Rel: folder}
-	names, err := scan.Names(s.folders, from)
+	held, err := s.held(model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return err
 	}
-
-	held := make([]plan.Held, 0, len(names))
-	for _, name := range names {
-		sum, err := scan.SumAt(s.folders, model.Place{Root: model.RootInbox, Rel: folder + "/" + name})
-		if err != nil {
-			return err
-		}
-		held = append(held, plan.Held{Name: name, Sum: sum})
-	}
-
 	planned, err := plan.Shelve(folder, held, to)
 	if err != nil {
 		return err

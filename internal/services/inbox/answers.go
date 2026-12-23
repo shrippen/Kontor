@@ -11,6 +11,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/wrkit"
 )
 
 // The services whose answers are kept (A-14). An answer is kept as Kontor
@@ -22,6 +23,7 @@ const (
 	serviceAddress = "musicbrainz address 1"
 	serviceLyrics  = "lrclib"
 	serviceGenres  = "lastfm genres 1"
+	serviceHeard   = "acoustid 1"
 )
 
 // freshness says whether a kept answer will do.
@@ -53,7 +55,7 @@ func (m memory) since(now time.Time) repos.Since {
 	return repos.Since{Found: now.Add(-m.found), Missed: now.Add(-m.missed)}
 }
 
-// Remember keeps what MusicBrainz, LRCLIB and Last.fm answer in store
+// Remember keeps what MusicBrainz, LRCLIB, Last.fm and AcoustID answer in store
 // (A-14): an answer for found, "nothing there" for missed. Call it before use.
 func (s *Service) Remember(store *repos.Answers, found, missed time.Duration) {
 	s.memory = memory{store: store, found: found, missed: missed}
@@ -142,6 +144,9 @@ func (s *Service) release(ctx context.Context, id string, fresh freshness) (mode
 	})
 	if err == nil && !found {
 		return release, fmt.Errorf("release %s: %w", id, musicbrainz.ErrNotFound)
+	}
+	if err == nil && s.rules.Names == model.NamesEnglish { // after the memory: the setting may change
+		release = wrkit.EnglishArtists(release)
 	}
 	return release, err
 }

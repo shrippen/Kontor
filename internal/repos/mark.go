@@ -25,6 +25,32 @@ func (r *Mark) Get() (string, error) {
 	return mark, err
 }
 
+// Identity says whether a folder is the library Kontor knows.
+type Identity int
+
+const (
+	LibraryKnown    Identity = iota
+	LibraryUnmarked          // neither the folder has a mark nor Kontor one stored
+	LibraryOther             // another one, or an empty mount point
+)
+
+// Compare holds the mark a folder carries, "" for none, against the stored
+// one. The first mark that is found is stored.
+func (r *Mark) Compare(found string) (Identity, error) {
+	known, err := r.Get()
+	switch {
+	case err != nil:
+		return LibraryOther, err
+	case known == "" && found == "":
+		return LibraryUnmarked, nil
+	case known == "":
+		return LibraryKnown, r.Set(found)
+	case known != found:
+		return LibraryOther, nil
+	}
+	return LibraryKnown, nil
+}
+
 // Set stores the mark.
 func (r *Mark) Set(mark string) error {
 	_, err := r.db.Exec("INSERT OR REPLACE INTO meta (name, value) VALUES (?, ?)", metaLibrary, mark)

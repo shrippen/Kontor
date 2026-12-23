@@ -40,7 +40,7 @@ func (s *Service) SetSource(folder, address string) error {
 	if address == "" {
 		return s.matches.SetSource(path.Base(folder), "")
 	}
-	if !isPage(address) {
+	if model.WebPage(address, longestSource) == nil {
 		return ErrSource
 	}
 
@@ -57,13 +57,6 @@ func (s *Service) SetSource(folder, address string) error {
 		return errors.Join(err, s.matches.SetSource(name, sources[name]))
 	}
 	return nil
-}
-
-// isPage says whether a text is the address of a web page. One with a
-// password is refused: it would be stored and sent to MusicBrainz.
-func isPage(text string) bool {
-	link, err := url.Parse(text)
-	return err == nil && len(text) <= longestSource && (link.Scheme == "https" || link.Scheme == "http") && link.Host != "" && link.User == nil
 }
 
 // comeFrom is the source of a folder among all, for the page.
@@ -119,13 +112,31 @@ func (s *Service) candidates(ctx context.Context, folder string, query model.Que
 	return out, nil
 }
 
+// withNames gives a release the names of its artist an import writes: as the
+// album artist and as credited. The library may have the album under either.
+func withNames(c model.Candidate, written model.Tags) model.Candidate {
+	for _, tag := range []string{model.TagAlbumArtist, model.TagAlbumArtistCredit} {
+		name := wrkit.Get(written, tag)
+		if c.Artist == "" {
+			c.Artist = name
+		}
+		if c.OtherArtist == "" && name != c.Artist {
+			c.OtherArtist = name
+		}
+	}
+	return c
+}
+
 // completed fills what the link to a release does not tell.
 func completed(c model.Candidate, release model.Release) model.Candidate {
-	if c.Artist == "" && len(release.Tracks) > 0 {
-		c.Artist = wrkit.Get(release.Tracks[0].Tags, model.TagAlbumArtist)
+	if len(release.Tracks) > 0 {
+		c = withNames(c, release.Tracks[0].Tags)
 	}
 	if c.Tracks == 0 {
 		c.Tracks = len(release.Tracks)
+	}
+	if c.ByFingerprint && len(release.Tracks) > 0 {
+		c = described(c, release.Tracks[0].Tags)
 	}
 	return c
 }

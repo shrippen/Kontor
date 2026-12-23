@@ -127,6 +127,28 @@ func TestImportSureNamed(t *testing.T) {
 	}
 }
 
+// Nor does one the library has under the other name of its artist.
+func TestImportSureOtherName(t *testing.T) {
+	a, _, matches := autoApp(t, "auto/new album")
+	later := searchAll(t, a)
+	f := stored(t, matches)["auto/new album"]
+	f.Candidates = []model.Candidate{{ReleaseID: sureRelease, Match: 100, Artist: "久石譲", OtherArtist: "Joe Hisaishi", Title: "Piano"}}
+	if err := matches.Set(f); err != nil {
+		t.Fatal(err)
+	}
+	err := repos.NewAlbums(a.db).Put([]model.Entry{{Album: model.Album{Folder: "Else/Where", Artist: "Joe Hisaishi", Title: "Piano", ReleaseID: "old"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
+		t.Fatal(err)
+	}
+	if n, p := carried(t, a), stored(t, matches)["auto/new album"].Problem; n != 0 || !strings.Contains(p, "Else/Where") {
+		t.Errorf("%d imports, problem %q", n, p)
+	}
+}
+
 // Without an album in the library a search keeps the sound of the folder
 // and nothing is compared (E-10).
 func TestSearchNoThere(t *testing.T) {

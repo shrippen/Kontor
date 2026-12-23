@@ -56,12 +56,13 @@ func (e *outsideError) Unwrap() error { return e.err }
 type Service struct {
 	folders files.Folders
 	mb      *musicbrainz.Client
-	lyrics  Lyrics // nil: no lyrics are asked for
-	meter   Meter  // nil: no loudness tags
-	tempo   Tempo  // nil: no BPM
-	keys    Keys   // nil: no key
-	genres  Genres // nil: no genres are asked for
-	memory  memory // what mb, lyrics and genres answered (Remember)
+	lyrics  Lyrics  // nil: no lyrics are asked for
+	meter   Meter   // nil: no loudness tags
+	tempo   Tempo   // nil: no BPM
+	keys    Keys    // nil: no key
+	genres  Genres  // nil: no genres are asked for
+	prints  *prints // nil: no fingerprints are taken
+	memory  memory  // what mb, lyrics, genres and fingerprints answered (Remember)
 	changes *change.Service
 	matches *repos.Matches
 	albums  *repos.Albums // the catalogue: what the library holds already (E-10)
@@ -83,6 +84,9 @@ type Rules struct {
 	Quiet time.Duration
 	// Target is the loudness ReplayGain leads to, in LUFS (E-17).
 	Target float64
+	// Names is the name artists get whose name is in another script; none:
+	// the original.
+	Names model.ArtistNames
 }
 
 // New returns the service.
@@ -324,8 +328,9 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 
 // seen is what a search tells of the folder itself.
 type seen struct {
-	sound  model.Sound   // its sound (E-10)
-	albums []model.Group // the albums its files belong to (E-12)
+	sound   model.Sound   // its sound (E-10)
+	albums  []model.Group // the albums its files belong to (E-12)
+	unheard bool          // see model.Found
 }
 
 // albumsOf tells which albums the files of an inbox folder belong to.
@@ -366,23 +371,55 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 		artist = wrkit.Get(tags, model.TagArtist)
 	}
 	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
+	// Tags without names are no search, but the sound may still be known.
 	candidates, err := s.candidates(ctx, folder, query, fresh)
+	nameless := errors.Is(err, errNoNames)
+	if err != nil && !nameless {
+		return nil, info, err
+	}
+	unnamed := err
+
+	match.Order(found.Tracks)
+	if err := s.score(ctx, found.Tracks, candidates, fresh); err != nil {
+		return nil, info, err
+	}
+	heard, unheard, err := s.heardCandidates(ctx, folder, found.Tracks, query, candidates, fresh)
 	if err != nil {
 		return nil, info, err
 	}
+	info.unheard = unheard
+	candidates = append(candidates, heard...)
+	if nameless && len(candidates) == 0 {
+		return nil, info, unnamed
+	}
 
-	// Each release against the folder's tags, each file as the track
-	// match assigns it, else in playing order. One that does not load (no
-	// audio tracks, merged away) stays, unscored.
-	match.Order(found.Tracks)
-	have := tagsOf(found.Tracks)
+	rank(candidates, len(found.Tracks))
+	return candidates, info, nil
+}
+
+// rank sorts the candidates for a folder of so many tracks: best match first,
+// the unscored last. The score counts no missing or extra track, so among
+// equals the closer number of tracks wins: for 12 files the album of 12 before
+// the deluxe edition of 27. Then the one its source names.
+func rank(candidates []model.Candidate, have int) {
+	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
+		unscored := func(c model.Candidate) int { return min(len(c.Unscored), 1) }
+		off := func(c model.Candidate) int { return max(c.Tracks-have, have-c.Tracks) }
+		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
+	})
+}
+
+// score scores each release against the folder's tags, each file as the
+// track match assigns it, else in playing order. One that does not load (no
+// audio tracks, merged away) stays, unscored.
+func (s *Service) score(ctx context.Context, tracks []model.Track, candidates []model.Candidate, fresh freshness) error {
 	for i, c := range candidates {
 		release, err := s.release(ctx, c.ReleaseID, fresh)
 		if ctx.Err() != nil {
-			return nil, info, ctx.Err()
+			return ctx.Err()
 		}
 		if err != nil && !lasting(err) {
-			return nil, info, err // a score missing only for now would be kept
+			return err // a score missing only for now would be kept
 		}
 		if err != nil {
 			slog.Warn("score release", "id", c.ReleaseID, "err", err)
@@ -390,20 +427,10 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 			continue
 		}
 		candidates[i] = completed(c, release)
-		candidates[i].Match = wrkit.Similarity(assigned(found.Tracks, release), release)
-		candidates[i].Missing = max(len(release.Tracks)-len(found.Tracks), 0)
+		candidates[i].Match = wrkit.Similarity(assigned(tracks, release), release)
+		candidates[i].Missing = max(len(release.Tracks)-len(tracks), 0)
 	}
-
-	// Best match first, the unscored last. The score counts no missing
-	// or extra track, so among equals the closer number of tracks wins:
-	// for 12 files the album of 12 before the deluxe edition of 27. Then
-	// the one its source names.
-	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
-		unscored := func(c model.Candidate) int { return min(len(c.Unscored), 1) }
-		off := func(c model.Candidate) int { return max(c.Tracks-len(have), len(have)-c.Tracks) }
-		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
-	})
-	return candidates, info, nil
+	return nil
 }
 
 // assigned is the folder's tags in the order of the release's tracks as

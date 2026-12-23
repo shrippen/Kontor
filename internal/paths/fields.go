@@ -20,7 +20,7 @@ var fields = map[string]func(model.Tags) string{
 	"albumtype":     tag(model.TagReleaseType), // the first, e.g. "album"
 	"albumtypes":    all(model.TagReleaseType), // all, e.g. "album; soundtrack"
 	"artist":        tag(model.TagArtist),
-	"catalognum":    tag("CATALOGNUMBER"),
+	"catalognum":    tag(model.TagCatalogNumber),
 	"comp":          various, // "1" for various artists, else ""
 	"composer":      tag("COMPOSER"),
 	"country":       tag(model.TagReleaseCountry),
@@ -30,7 +30,7 @@ var fields = map[string]func(model.Tags) string{
 	"genre":         tag(model.TagGenre),
 	"label":         tag(model.TagLabel),
 	"mb_albumid":    tag(model.TagReleaseID),
-	"media":         tag("MEDIA"),
+	"media":         tag(model.TagMedia),
 	"original_year": year(model.TagOriginalDate),
 	"title":         tag(model.TagTitle),
 	"track":         number(model.TagTrack),

@@ -15,9 +15,13 @@ Gezählt sind Programm, Tests, Werkzeuge und Plugins, ohne Entwürfe (`skizzen`)
 
 ## Funde
 ### 1. Wohin ein Album nach den Ordnerregeln gehört, wird an zwei Stellen berechnet.
+Behoben: #111
+
 Die Wartungsseite schlägt vor, welche Alben umziehen sollten. Die Seite „Regeln ausprobieren“ zeigt, was andere Regeln täten. Beide berechnen den Zielordner selbst. Beide entscheiden auch selbst, wann ein Ziel nicht geht, weil dort schon ein Album liegt oder mehrere dorthin wollen. Heute kommen beide zum selben Ergebnis. Wer die Regel für belegte Ordner ändert, muss aber beide Stellen finden; sonst verspricht die Probe etwas anderes, als die Wartung danach vorschlägt. Vorschlag: eine gemeinsame Funktion für Zielordner und Zusammenstoß, die beide Seiten benutzen. Aufwand klein, Risiko gering (beide Wege haben Tests, auch für Zusammenstöße). Beleg: `internal/services/library/library.go:168-214`, `internal/services/library/trial.go:41-86`, `internal/services/library/trial.go:112-118`.
 
 ### 2. Gemeinsame Namen und Listen stehen wieder mehrfach im Code.
+Behoben: #112
+
 Die eigene Regel sagt: Ein Name, den zwei Bausteine brauchen, steht einmal zentral. Dagegen verstoßen vier Dinge:
 - **Cover:** Welche Datei als Cover gilt, steht zentral und noch einmal im Baustein für Prüfungen. Die Fassungen weichen ab: „Cover.PNG“ gilt nur in einer als Cover.
 - **Eigene Dateien:** Die Vorsilbe für Kontors eigene Dateien (`.kontor-`) steht zweimal.
@@ -27,12 +31,18 @@ Die eigene Regel sagt: Ein Name, den zwei Bausteine brauchen, steht einmal zentr
 Wer ein Bildformat, einen Tag oder eine Qualität ergänzt, muss das ganze Repo durchsuchen. Vorschlag: je einen Eintrag in die zentrale Liste (`model`) aufnehmen und die Kopien streichen. Aufwand klein, Risiko gering (Tests für Cover und Beobachten vorhanden; bei der Schreibweise des Covers das heutige Verhalten beibehalten). Beleg: `internal/model/change.go:100-111`, `internal/checks/album.go:121-133`, `internal/checks/folders.go:14`, `internal/files/scan/scan.go:26`, `internal/checks/revised.go:20-21`, `internal/services/waiting/draft.go:19-21`, `internal/paths/fields.go:23`, `internal/paths/fields.go:33`, `internal/services/watch/watch.go:55-56`, `internal/web/artists.go:49-50`.
 
 ### 3. Im Eingang sind Abläufe für viele Ordner mehrfach kopiert.
+Behoben: #117
+
 Vorschau, neue Suche, Verschieben und Einlagern für mehrere Ordner laufen gleich ab: jeden Ordner anfragen, Übersprungene zählen, bei einem echten Fehler anhalten. Dieser Ablauf steht viermal da. Auch auf der Seite ist das Lesen der angekreuzten Ordner samt Antwort zweimal gebaut. Außerdem listet das Verschieben alle Dateien eines Ordners mit Prüfsumme selbst auf, obwohl es dafür schon eine Funktion gibt. Eine neue Sammelaktion oder eine andere Zählweise trifft deshalb bis zu sechs Stellen. Vorschlag: je eine gemeinsame Funktion für die Schleife und für das Lesen der Auswahl; das Verschieben nutzt die vorhandene Dateiliste. Aufwand klein, Risiko gering (Tests für mehrere Ordner und fürs Verschieben vorhanden). Beleg: `internal/services/inbox/many.go:29-45`, `internal/services/inbox/many.go:75-97`, `internal/services/inbox/waiting.go:138-154`, `internal/services/inbox/shelve.go:93-107`, `internal/services/inbox/shelve.go:210-224`, `internal/services/inbox/replace.go:149-168`, `internal/web/inbox.go:193-230`, `internal/web/inbox.go:246-265`.
 
 ### 4. Ob der Ordner wirklich die eigene Bibliothek ist, prüfen zwei Bausteine getrennt, einer davon in der fast vollen größten Datei.
+Behoben: #115
+
 Kontor legt in der Bibliothek eine Kennung ab, damit ein leerer, nicht eingehängter Datenträger nicht für die Bibliothek gehalten wird. Das Einlesen und das Ändern von Dateien prüfen diese Kennung jeweils selbst, mit eigener Fehlermeldung. Wer diese Schutzregel ändert, muss beide Stellen kennen. Vorschlag: Kennung lesen, prüfen und übernehmen in einen eigenen kleinen Teil ziehen, den beide benutzen. Nur der Weg fürs Ändern darf dabei weiter in die Bibliothek schreiben. Das verkleinert zugleich die größte Programmdatei. Reicht das nicht, sind die Prüfungen vor dem Anwenden (Zeilen 479 bis 621) die nächste natürliche Trennstelle. Aufwand mittel, Risiko mittel (gut getestet, aber es ist der Schutz vor Datenverlust). Beleg: `internal/services/change/change.go:321-414`, `internal/services/library/library.go:541-558`, `internal/services/change/change.go:42`, `internal/services/library/library.go:31`.
 
 ### 5. Wann eine Änderung noch „nicht zu Ende“ ist, steht an drei Stellen.
+Behoben: #113
+
 Eine Änderung kann laufen, gerade zurückgenommen werden oder feststecken. In diesen drei Zuständen darf nichts anderes an denselben Ordner. Genau diese Dreiergruppe ist zweimal als Prüfung und einmal in einer Datenbankabfrage ausgeschrieben. Eine zweite Abfrage sucht frühere Importe derselben Dateien und nennt dazu als vierten Zustand „angewendet“; der muss dort bleiben. Käme ein Zustand hinzu, etwa „angehalten“, und eine Stelle würde vergessen, gäbe Kontor einen Ordner zu früh frei. Vorschlag: die Gruppe einmal bei den Zuständen festlegen und überall verwenden, auch in den Abfragen. Aufwand klein, Risiko gering (die Abläufe nach einem Absturz sind breit getestet). Beleg: `internal/services/inbox/shelve.go:173-175`, `internal/repos/tried.go:40-42`, `internal/repos/changes.go:178-187`, `internal/repos/tried.go:194-201`.
 
 ### 6. Die Datei der Kommandozeile baut auch das ganze Programm zusammen.
@@ -47,6 +57,8 @@ Die Datei für die Befehle verbindet zugleich alle Teile miteinander: Datenbank,
 Wer danach plant, baut Vorhandenes neu oder übersieht, dass eine langsame Anfrage an Discogs das Einlagern aufhält. Vorschlag: diese Stellen berichtigen. Aufwand klein, Risiko keins (nur Beschreibung). Beleg: `ARCHITECTURE.md:31`, `ARCHITECTURE.md:140-150`, `internal/checks/hints.go:18-56`, `internal/checks/folders.go:26`, `internal/services/waiting/waiting.go:30-31`, `internal/services/waiting/choose.go:16`, `cmd/kontor/cli.go:154`, `cmd/kontor/jobs.go:185`.
 
 ### 8. Ob ein Text eine brauchbare Internetadresse ist, prüfen zwei Bausteine mit verschiedenen Grenzen.
+Behoben: #110
+
 Beide Prüfungen verlangen http oder https, einen Rechnernamen und kein Passwort in der Adresse. Die eine erlaubt 500 Zeichen, die andere 2000. Beide liefern Adressen für dasselbe Feld „Herkunft eines Albums“: Was ein Plugin meldet, darf länger sein als das, was du selbst eintragen darfst. Wer die Regel verschärft, etwa zum Schutz von Zugangsdaten, ändert leicht nur eine Stelle. Vorschlag: eine gemeinsame Prüfung neben der Funktion, die Zugangsschlüssel aus Adressen entfernt; die erlaubte Länge gibt der Aufrufer vor. Aufwand klein, Risiko gering (Tests für die Herkunft vorhanden). Beleg: `internal/services/inbox/source.go:21`, `internal/services/inbox/source.go:62-67`, `internal/services/fetch/deliver.go:26-27`, `internal/services/fetch/deliver.go:167-177`, `internal/model/address.go:11-31`.
 
 ### 9. Welche Antwort die Seite auf einen Fehler gibt, steht in einer langen Liste von Hand.

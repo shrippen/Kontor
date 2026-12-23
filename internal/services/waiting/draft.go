@@ -15,10 +15,6 @@ import (
 
 const (
 	various = "Various Artists"
-
-	tagBarcode = "BARCODE"
-	tagCatalog = "CATALOGNUMBER"
-	tagMedia   = "MEDIA"
 )
 
 // Kinds are the primary kinds of a release at MusicBrainz, Secondary those
@@ -55,9 +51,9 @@ func fromFiles(folder model.Folder) model.Draft {
 		Comment:       first(tracks, model.TagAlbumComment),
 		Date:          date(first(tracks, model.TagDate)),
 		Country:       country(first(tracks, model.TagReleaseCountry)),
-		Barcode:       digits(first(tracks, tagBarcode)),
+		Barcode:       digits(first(tracks, model.TagBarcode)),
 		Label:         first(tracks, model.TagLabel),
-		CatalogNumber: first(tracks, tagCatalog),
+		CatalogNumber: first(tracks, model.TagCatalogNumber),
 		Pictures:      pictures(folder),
 	}
 	d.Kind, d.Secondary = kinds(tracks)
@@ -69,7 +65,7 @@ func fromFiles(folder model.Folder) model.Draft {
 
 	for i, t := range tracks {
 		if i == 0 || t.disc != tracks[i-1].disc {
-			d.Discs = append(d.Discs, model.DraftDisc{Format: wrkit.Get(t.track.Tags, tagMedia), Title: wrkit.Get(t.track.Tags, model.TagDiscSubtitle)})
+			d.Discs = append(d.Discs, model.DraftDisc{Format: wrkit.Get(t.track.Tags, model.TagMedia), Title: wrkit.Get(t.track.Tags, model.TagDiscSubtitle)})
 		}
 		disc := &d.Discs[len(d.Discs)-1]
 		number := t.number

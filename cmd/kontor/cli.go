@@ -14,8 +14,10 @@ import (
 	"strings"
 
 	"kontor/internal/db"
+	"kontor/internal/drivers/acoustid"
 	"kontor/internal/drivers/discogs"
 	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/drivers/fpcalc"
 	"kontor/internal/drivers/keyfinder"
 	"kontor/internal/drivers/lastfm"
 	"kontor/internal/drivers/lyrics"
@@ -48,8 +50,10 @@ const (
 	replaceFlag = "--replace"
 	joinFlag    = "--join"
 
-	lastfmKeyEnv = "KONTOR_LASTFM_KEY"
-	discogsEnv   = "KONTOR_DISCOGS_TOKEN"
+	lastfmKeyEnv    = "KONTOR_LASTFM_KEY"
+	acoustidKeyEnv  = "KONTOR_ACOUSTID_KEY"
+	acoustidUserEnv = "KONTOR_ACOUSTID_USER_KEY"
+	discogsEnv      = "KONTOR_DISCOGS_TOKEN"
 )
 
 // previewFlags are what preview may do with the album that is there.
@@ -146,8 +150,7 @@ func open() (*app, error) {
 	useGenres(in, set)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(in, set)
-	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths)
-	lib.UseChanges(changes, queue)
+	useFingerprint(in, set)
 	supply := newFetch(d, dir, set, changes, rules.Paths.Name)
 	artists := newWatch(d, mb, in, supply)
 	if client := newNavidrome(set); client != nil {
@@ -157,6 +160,9 @@ func open() (*app, error) {
 	if token := os.Getenv(discogsEnv); token != "" {
 		entries.UseDiscogs(discogs.New(nil, token))
 	}
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths)
+	lib.UseConfig(dir)
+	lib.UseChanges(changes, queue)
 	return &app{
 		set:     set,
 		db:      d,
@@ -235,13 +241,32 @@ func useGenres(in *inbox.Service, set settings.Settings) {
 	in.UseGenres(lastfm.New(nil, key))
 }
 
+// useFingerprint has the inbox ask AcoustID by the sound of the files, as far
+// as the settings ask for it and there are both keys and fpcalc.
+func useFingerprint(in *inbox.Service, set settings.Settings) {
+	if !set.Fingerprint {
+		return
+	}
+	key, user := os.Getenv(acoustidKeyEnv), os.Getenv(acoustidUserEnv)
+	if key == "" || user == "" {
+		slog.Info("searching without fingerprints: " + acoustidKeyEnv + " and " + acoustidUserEnv + " are not both set")
+		return
+	}
+	printer, err := fpcalc.New(fpcalc.Program)
+	if err != nil {
+		slog.Warn("searching without fingerprints", "err", err)
+		return
+	}
+	in.UseFingerprint(printer, acoustid.New(nil, key, user))
+}
+
 func readRules(set settings.Settings) (inbox.Rules, error) {
 	byPath, err := paths.New(set.Paths)
 	if err != nil {
 		return inbox.Rules{}, err
 	}
 	byTag, err := plan.NewTagRules(set.Tags)
-	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Quiet: set.QuietFor, Again: set.SearchAgain, Tidy: set.Tidy, Target: set.LoudnessTarget}, err
+	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Quiet: set.QuietFor, Again: set.SearchAgain, Tidy: set.Tidy, Target: set.LoudnessTarget, Names: set.ArtistLanguage}, err
 }
 
 func run(ctx context.Context, args []string, out io.Writer) error {

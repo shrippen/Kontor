@@ -50,6 +50,8 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 
 **Genres:** Mit einem API-Schlüssel von Last.fm in der Umgebungsvariable `KONTOR_LASTFM_KEY` bekommen Titel ohne Genre beim Import welche (`genres:`); ohne Schlüssel keine.
 
+**Fingerabdruck:** Mit zwei Schlüsseln von [AcoustID](https://acoustid.org), dem einer Anwendung in `KONTOR_ACOUSTID_KEY` und dem deines Kontos in `KONTOR_ACOUSTID_USER_KEY` (ab 1. Januar 2027 verlangt), sucht Kontor Alben, deren Tags zu keinem sicheren Treffer führen, über den Klang der Dateien (`fingerprint:`, Programm `fpcalc`; nicht in `bootleg`, höchstens 40 Dateien). Dabei gehen Fingerabdruck und Länge jeder Datei an AcoustID. Die Seite „Eingang“ nennt solche Funde; ohne Albumname und Künstler in den Tags lagert Kontor sie nie von selbst ein.
+
 **Eintragen bei MusicBrainz:** Discogs als Quelle braucht deinen Zugangsschlüssel (Discogs, Einstellungen, Entwickler) in `KONTOR_DISCOGS_TOKEN`. VGMdb liest dein Browser mit einem Lesezeichen; Kontor zeigt unter „Eintragen …“, wie du es einrichtest.
 
 Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern in einer Viertelstunde lehnt Kontor jede Anmeldung ab, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.

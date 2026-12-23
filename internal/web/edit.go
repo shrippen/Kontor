@@ -18,7 +18,6 @@ import (
 const (
 	albumField = "a."
 	trackField = "t."
-	stampField = "stand"
 	mixedField = "gemischt." // the tracks differ in this tag of the album
 	clearField = "leeren"
 	newName    = "neu.name"

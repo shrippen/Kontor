@@ -44,17 +44,17 @@ func TestTry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "paths:\n  rules:\n    - path: $albumartist/$album/$title\n"; text != want {
-		t.Errorf("text %q, want %q", text, want)
+	if want := "paths:\n  rules:\n    - path: $albumartist/$album/$title\n"; text.Text != want || text.Stamp != "" {
+		t.Errorf("text %+v, want %q", text, want)
 	}
-	if got, err := s.Try(text); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2}) {
+	if got, err := s.Try(text.Text); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2}) {
 		t.Errorf("%+v, %v", got, err)
 	}
 	if got, err := s.Try("rules: [{path: $albumartist/$album/$track $title}]"); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2, Renamed: 3}) {
 		t.Errorf("other names: %+v, %v", got, err)
 	}
 
-	got, err := s.Try(strings.Replace(text, "$album/", "$year $album/", 1))
+	got, err := s.Try(strings.Replace(text.Text, "$album/", "$year $album/", 1))
 	want := Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 4, Clashes: 2, Moves: []Move{
 		{Folder: "Ann/Fog", Now: "Ann/Fog", New: "Ann/2001 Fog", File: "A.flac", Clash: true},
 		{Folder: "Ann/Fog live", Now: "Ann/Fog", New: "Ann/2001 Fog", File: "A.flac", Clash: true},
@@ -63,7 +63,11 @@ func TestTry(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, %v", got, err)
 	}
+}
 
+// Rules that do not work are told from other errors.
+func TestTryBad(t *testing.T) {
+	s := New(nil, nil, nil, nil)
 	for _, bad := range []string{"", "rules: [", "rules: [{path: $album}]", "paths: {rules: [{path: a/$nonsense}]}", "read_only: false"} {
 		if _, err := s.Try(bad); !errors.Is(err, ErrRules) {
 			t.Errorf("%q: %v", bad, err)

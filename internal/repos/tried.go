@@ -36,11 +36,6 @@ type event struct {
 	trash  bool             // it moved a file of the folder to the trash
 }
 
-// open says whether the change is not over.
-func (e event) open() bool {
-	return e.state == model.StateRunning || e.state == model.StateReverting || e.state == model.StateStuck
-}
-
 // happened says whether the change did something that still holds or may:
 // a plan, and what failed or was taken back, did not, except for an import,
 // which then waits for the owner.
@@ -57,7 +52,7 @@ func (e event) happened() bool {
 // decide returns the change that says what lies in the folder, and its
 // state, or 0 when that is a new album. events are the newest first.
 func decide(events []event) (id int64, state model.ChangeState) {
-	if i := slices.IndexFunc(events, event.open); i >= 0 {
+	if i := slices.IndexFunc(events, func(e event) bool { return e.state.Open() }); i >= 0 {
 		return events[i].id, events[i].state
 	}
 
@@ -194,12 +189,16 @@ func (r *Changes) Imported(change model.Change) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	args := []any{change.ID, change.ID, holds, model.ChangeImport, model.StateApplied}
+	for _, state := range model.OpenStates {
+		args = append(args, state)
+	}
+	args = append(args, model.RootInbox, change.ID, model.RootInbox)
 	rows, err := r.db.Query(`SELECT DISTINCT c.folder FROM changes c JOIN steps s ON s.change_id = c.id
-		WHERE c.id <> ? AND (c.id > ? OR c.id = ?) AND c.kind = ? AND c.state IN (?, ?, ?, ?) AND s.from_root = ?
+		WHERE c.id <> ? AND (c.id > ? OR c.id = ?) AND c.kind = ? AND c.state IN (?`+strings.Repeat(", ?", len(model.OpenStates))+`) AND s.from_root = ?
 		AND s.from_rel IN (SELECT from_rel FROM steps WHERE change_id = ? AND from_root = ?)
 		ORDER BY c.folder`,
-		change.ID, change.ID, holds, model.ChangeImport, model.StateRunning, model.StateReverting, model.StateApplied, model.StateStuck, model.RootInbox,
-		change.ID, model.RootInbox)
+		args...)
 	if err != nil {
 		return nil, err
 	}

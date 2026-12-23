@@ -43,6 +43,7 @@ type Service struct {
 	marks    *repos.Mark
 	folders  files.Folders
 	rules    *paths.Rules
+	config   string // the folder of kontor.yaml; "": its rules cannot be saved
 	progress progress
 	edits    edits
 }
@@ -172,43 +173,37 @@ func (s *Service) want() error {
 	if err != nil {
 		return err
 	}
-	taken := map[string]bool{} // folders albums are in, read or not
-	for _, folder := range folders {
-		taken[folder] = true
-	}
-
 	firsts, among, err := s.firstTracks()
 	if err != nil {
 		return err
 	}
 	wanted := map[string]model.Wanted{}
-	wishes := map[string]int{} // how many albums want a folder
+	users := usersOf(folders)
 	for _, f := range firsts {
-		track, err := s.rules.TrackAmong(f.tags, path.Ext(f.name), among, f.folder)
-		if errors.Is(err, paths.ErrTags) {
-			wanted[f.folder] = model.Wanted{NoPath: true}
-			continue
-		}
+		to, err := place(s.rules, f, among)
 		if err != nil {
 			return err
 		}
-		dir := path.Dir(track)
-		wishes[dir]++
-		if dir == f.folder {
+		if to.dir == "" {
+			wanted[f.folder] = model.Wanted{NoPath: true}
 			continue
 		}
+		if to.dir == f.folder {
+			continue
+		}
+		users.want(f.folder, to.dir)
 
 		when, err := s.escaped(f, among)
 		if err != nil {
 			return err
 		}
-		wanted[f.folder] = model.Wanted{Path: dir, Rule: when}
+		wanted[f.folder] = model.Wanted{Path: to.dir, Rule: when}
 	}
 
 	// A folder another album is in, or several want, is no proposal: two
 	// albums %aunique cannot tell apart would end up in one.
 	for folder, w := range wanted {
-		if w.Path != "" && (taken[w.Path] || wishes[w.Path] > 1) {
+		if users.clash(folder, w.Path) {
 			delete(wanted, folder)
 		}
 	}
@@ -533,19 +528,15 @@ func fieldDiffs(theirs beets.Album, ours model.Album) []Difference {
 // that knows no mark yet takes the one the folder carries, which writes
 // only to kontor.db, so a read-only library is guarded from then on too.
 func (s *Service) identify() error {
-	known, err := s.marks.Get()
-	if err != nil {
-		return err
-	}
 	found, err := scan.Mark(s.folders)
 	if err != nil {
 		return err
 	}
-
-	switch {
-	case known == "" && found != "":
-		return s.marks.Set(found)
-	case known != found:
+	is, err := s.marks.Compare(found)
+	if err != nil {
+		return err
+	}
+	if is == repos.LibraryOther {
 		return ErrNotLibrary
 	}
 	return nil

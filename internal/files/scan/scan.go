@@ -22,9 +22,6 @@ import (
 	"kontor/internal/model"
 )
 
-// TempPrefix starts the name of a half written file (files/apply).
-const TempPrefix = ".kontor-"
-
 var audioExts = map[string]bool{
 	".aac": true, ".aif": true, ".aiff": true, ".alac": true, ".ape": true, ".flac": true,
 	".m4a": true, ".m4b": true, ".mp3": true, ".mpc": true, ".ogg": true, ".opus": true, ".wav": true,
@@ -350,7 +347,7 @@ func describe(name string, entry fs.DirEntry) (model.File, error) {
 	return model.File{Name: name, Size: info.Size(), Changed: info.ModTime(), Touched: touched(info)}, nil
 }
 
-func isTemp(entry fs.DirEntry) bool { return strings.HasPrefix(entry.Name(), TempPrefix) }
+func isTemp(entry fs.DirEntry) bool { return strings.HasPrefix(entry.Name(), model.OwnPrefix) }
 
 func hasAudio(list []model.File) bool {
 	for _, file := range list {
@@ -362,7 +359,7 @@ func hasAudio(list []model.File) bool {
 }
 
 // MarkName is the file that marks the library as the one Kontor knows.
-const MarkName = ".kontor-library"
+const MarkName = model.OwnPrefix + "library"
 
 // Mark reads the library's mark; "" if it has none.
 func Mark(folders files.Folders) (string, error) {

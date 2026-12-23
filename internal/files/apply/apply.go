@@ -30,7 +30,7 @@ const (
 	fileMode = 0o644
 	lockName = ".lock"
 
-	probeName = scan.TempPrefix + "probe"
+	probeName = model.OwnPrefix + "probe"
 
 	// maxImages bounds the pictures taken out of one file.
 	maxImages = 64
@@ -565,7 +565,7 @@ func rename(from, to string) error {
 }
 
 func temp(path string) string {
-	return filepath.Join(filepath.Dir(path), scan.TempPrefix+filepath.Base(path))
+	return filepath.Join(filepath.Dir(path), model.OwnPrefix+filepath.Base(path))
 }
 
 func syncFile(path string) error {
