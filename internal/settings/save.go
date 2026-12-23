@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -70,11 +71,16 @@ func sectionOf(data []byte) (Section, error) {
 	return Section{Text: text, Paths: set.Paths, Stamp: hex.EncodeToString(sum[:])}, nil
 }
 
+// saving lets one save finish before the next reads the file.
+var saving sync.Mutex
+
 // SaveSection puts text in the place of "paths:" in kontor.yaml. The rest of
 // the file stays to the byte, and the version before stays next to it. stamp
 // is that of the section the owner started from. The new file is read before
 // it takes the old one's place.
 func SaveSection(configDir, text, stamp string, now time.Time) error {
+	saving.Lock()
+	defer saving.Unlock()
 	path, err := filepath.EvalSymlinks(filepath.Join(configDir, FileName))
 	if err != nil {
 		return err

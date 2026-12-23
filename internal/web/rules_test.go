@@ -101,7 +101,7 @@ func TestSaveRules(t *testing.T) {
 	if err := os.WriteFile(path, []byte("\"paths\":\n  max_name: 90\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, body := get(t, server, "/wartung/regeln", "de"); !strings.Contains(body, "nicht lesen kann") {
+	if _, body := get(t, server, "/wartung/regeln", "de"); !strings.Contains(body, "nicht lesen: Eine Einstellung") {
 		t.Error("the rules in use pass for those of the file:", body)
 	}
 }

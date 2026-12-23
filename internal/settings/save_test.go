@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -140,6 +141,37 @@ func TestReplace(t *testing.T) {
 	}
 	if _, err := os.Stat(path + partExt); !errors.Is(err, os.ErrNotExist) {
 		t.Error("the part stays:", err)
+	}
+}
+
+// Of two saves at once one wins; the other is told that the rules changed.
+func TestSaveSectionTwice(t *testing.T) {
+	for range 20 {
+		dir := config(t, head+old)
+		section, err := ReadSection(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts := []string{"paths:\n  max_name: 80\n", "paths:\n  max_name: 90\n"}
+		errs := make([]error, len(texts))
+		var both sync.WaitGroup
+		for i, text := range texts {
+			both.Go(func() {
+				errs[i] = SaveSection(dir, text, section.Stamp, time.Now().Add(time.Duration(i)*time.Minute))
+			})
+		}
+		both.Wait()
+
+		won := 0
+		if errs[0] != nil {
+			won = 1
+		}
+		if errs[won] != nil || !errors.Is(errs[1-won], ErrOutdated) {
+			t.Fatal(errs)
+		}
+		if got := content(t, filepath.Join(dir, FileName)); got != head+texts[won] {
+			t.Fatalf("%q, want the rules of %d", got, won)
+		}
 	}
 }
 
