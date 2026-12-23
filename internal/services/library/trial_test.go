@@ -47,15 +47,15 @@ func TestTry(t *testing.T) {
 	if want := "paths:\n  rules:\n    - path: $albumartist/$album/$title\n"; text != want {
 		t.Errorf("text %q, want %q", text, want)
 	}
-	if got, err := s.Try(text); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, OffNow: 2, Off: 2}) {
+	if got, err := s.Try(text); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2}) {
 		t.Errorf("%+v, %v", got, err)
 	}
-	if got, err := s.Try("rules: [{path: $albumartist/$album/$track $title}]"); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, OffNow: 2, Off: 2, Renamed: 3}) {
+	if got, err := s.Try("rules: [{path: $albumartist/$album/$track $title}]"); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2, Renamed: 3}) {
 		t.Errorf("other names: %+v, %v", got, err)
 	}
 
 	got, err := s.Try(strings.Replace(text, "$album/", "$year $album/", 1))
-	want := Trial{Albums: 4, OffNow: 2, Off: 4, Clashes: 2, Moves: []Move{
+	want := Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 4, Clashes: 2, Moves: []Move{
 		{Folder: "Ann/Fog", Now: "Ann/Fog", New: "Ann/2001 Fog", File: "A.flac", Clash: true},
 		{Folder: "Ann/Fog live", Now: "Ann/Fog", New: "Ann/2001 Fog", File: "A.flac", Clash: true},
 		{Folder: "Bo/Sea", Now: "Bo/Sea", New: "Bo/2002 Sea", File: "B.flac"},

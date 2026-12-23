@@ -39,7 +39,7 @@ func TestFoldersPage(t *testing.T) {
 	if err := albums.Put(entries); err != nil {
 		t.Fatal(err)
 	}
-	if err := albums.SetTree(bare, foreign); err != nil {
+	if err := albums.SetTree(bare, []string{"Artist 1"}, foreign); err != nil {
 		t.Fatal(err)
 	}
 	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
@@ -47,6 +47,7 @@ func TestFoldersPage(t *testing.T) {
 	for path, want := range map[string][]string{
 		"/wartung/ordner":                       {`href="/wartung/ordner/Artist%200"`, "Fremde Dateien (700)", "Leere Ordner (1)", "leer</span>"},
 		"/wartung/ordner/Artist%200/Album%200":  {`href="/album/Artist%200/Album%200"`, "12,3 MB", "Scans/"},
+		"/wartung/ordner/Artist%201":            {"nicht gelesen"},
 		"/wartung/ordner?zeige=fremde":          {"&lt;b&gt;.exe", "999 B", "500"},
 		"/wartung/ordner?zeige=fremde&art=.exe": {".exe · 700"},
 		"/wartung/ordner?zeige=fremde&art=.dsf": {"Nichts gefunden"},

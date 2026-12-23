@@ -204,7 +204,8 @@ func Here(folders files.Folders, place model.Place) (model.Folder, error) {
 // List names the files of every folder below a root that holds audio
 // files, without opening them. Hidden folders are left out. bare names the
 // files of the folders that hold files but no audio, each empty folder with
-// an empty list, and each hidden folder as nil: what it holds is not known.
+// an empty list, and as nil what is not known: each hidden folder, and one
+// that holds nothing but a copy of Kontor's that is not finished.
 func List(ctx context.Context, folders files.Folders, root model.Root) (albums, bare map[string][]model.File, err error) {
 	base, err := folders.Abs(model.Place{Root: root, Rel: "."})
 	if err != nil {
@@ -213,7 +214,7 @@ func List(ctx context.Context, folders files.Folders, root model.Root) (albums, 
 
 	out := map[string][]model.File{}
 	var hidden []string
-	dirs, parents := []string{}, map[string]bool{}
+	dirs, parents, unfinished := []string{}, map[string]bool{}, map[string]bool{}
 	err = filepath.WalkDir(base, func(abs string, entry fs.DirEntry, err error) error {
 		if err := errors.Join(err, ctx.Err()); err != nil {
 			return err
@@ -221,13 +222,13 @@ func List(ctx context.Context, folders files.Folders, root model.Root) (albums, 
 		if entry.IsDir() {
 			return listDir(base, abs, entry, &dirs, parents, &hidden)
 		}
-		if isTemp(entry) {
-			return nil
-		}
-
 		folder, err := filepath.Rel(base, filepath.Dir(abs))
 		if err != nil {
 			return err
+		}
+		if isTemp(entry) {
+			unfinished[folder] = true
+			return nil
 		}
 		file, err := describe(entry.Name(), entry)
 		out[folder] = append(out[folder], file)
@@ -242,6 +243,9 @@ func List(ctx context.Context, folders files.Folders, root model.Root) (albums, 
 	for _, folder := range dirs {
 		if !parents[folder] && out[folder] == nil {
 			bare[folder] = []model.File{}
+			if unfinished[folder] {
+				bare[folder] = nil
+			}
 		}
 	}
 	for folder, list := range out {

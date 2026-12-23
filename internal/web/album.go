@@ -59,7 +59,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	if !slices.Contains(tabs, data.Tab) {
 		data.Tab = tabs[0]
 	}
-	data.Better = s.fetch.CanImprove(entry.Album)
+	data.Better = s.fetch.CanImprove(entry)
 	track, _ := strconv.Atoi(params.Get("titel"))
 	if track < 0 || track >= len(entry.Tracks) {
 		track = 0

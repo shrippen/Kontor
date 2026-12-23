@@ -113,6 +113,13 @@ type Branch struct {
 	Albums  int
 	Foreign int  // files that do not belong to the music
 	Empty   bool // no file at all
+	Unread  bool // something hidden or unfinished, which the scan left out
+}
+
+// Bare is what the last scan found in a folder without music.
+type Bare struct {
+	Files  int
+	Unread bool // it holds something the scan left out; albums are named too then
 }
 
 // AlbumFile is a file of an album folder in the catalogue.
