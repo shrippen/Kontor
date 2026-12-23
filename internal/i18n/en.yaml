@@ -285,7 +285,7 @@ revised.title: Changed entries
 revised.sub: "Kontor asks MusicBrainz for each album of the library, at most every 30 days per album, and compares. This page only shows, it changes nothing."
 revised.asked: "%s of %s albums with an entry compared"
 revised.count: "Albums where MusicBrainz says otherwise than your files: %s"
-revised.none: No difference found.
+revised.none: No difference found so far.
 revised.what: What
 revised.is: In the files
 revised.now: At MusicBrainz

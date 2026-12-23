@@ -7,11 +7,11 @@ import (
 	"kontor/internal/model"
 )
 
-// DueRevised returns the release IDs of at most n albums by folder that were
-// not compared with MusicBrainz since a time, the longest waiting first.
-func (r *Albums) DueRevised(since time.Time, n int) (map[string]string, error) {
+// DueRevised returns the release IDs of at most n albums by folder that are
+// to be compared with MusicBrainz by now, the longest waiting first.
+func (r *Albums) DueRevised(now time.Time, n int) (map[string]string, error) {
 	rows, err := r.db.Query(`SELECT a.folder, a.release_id FROM albums a LEFT JOIN revised v ON v.folder = a.folder
-		WHERE a.release_id <> '' AND ifnull(v.asked, 0) < ? ORDER BY ifnull(v.asked, 0), a.folder LIMIT ?`, since.Unix(), n)
+		WHERE a.release_id <> '' AND ifnull(v.due, 0) <= ? ORDER BY ifnull(v.due, 0), a.folder LIMIT ?`, now.Unix(), n)
 	if err != nil {
 		return nil, err
 	}
@@ -28,9 +28,9 @@ func (r *Albums) DueRevised(since time.Time, n int) (map[string]string, error) {
 	return out, rows.Err()
 }
 
-// SetRevised keeps what MusicBrainz said otherwise. An album gone meanwhile
-// is left out.
-func (r *Albums) SetRevised(folder string, changes []model.Revision, asked time.Time) error {
+// SetRevised keeps what MusicBrainz said otherwise of an album's release. An
+// album gone or of another release meanwhile is left out.
+func (r *Albums) SetRevised(folder, release string, changes []model.Revision, asked, due time.Time) error {
 	if changes == nil {
 		changes = []model.Revision{}
 	}
@@ -38,15 +38,16 @@ func (r *Albums) SetRevised(folder string, changes []model.Revision, asked time.
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec("INSERT OR REPLACE INTO revised (folder, asked, changes) SELECT folder, ?, ? FROM albums WHERE folder = ?", asked.Unix(), string(data), folder)
+	_, err = r.db.Exec(`INSERT OR REPLACE INTO revised (folder, asked, due, changes)
+		SELECT folder, ?, ?, ? FROM albums WHERE folder = ? AND release_id = ?`, asked.Unix(), due.Unix(), string(data), folder, release)
 	return err
 }
 
-// DelayRevised has an album asked again only so long after a time; what is
+// DelayRevised has an album asked for again at a time, not before; what is
 // known of it stays.
-func (r *Albums) DelayRevised(folder string, asked time.Time) error {
-	_, err := r.db.Exec(`INSERT INTO revised (folder, asked, changes) SELECT folder, ?, '[]' FROM albums WHERE folder = ?
-		ON CONFLICT (folder) DO UPDATE SET asked = excluded.asked`, asked.Unix(), folder)
+func (r *Albums) DelayRevised(folder string, due time.Time) error {
+	_, err := r.db.Exec(`INSERT INTO revised (folder, asked, due, changes) SELECT folder, 0, ?, '[]' FROM albums WHERE folder = ?
+		ON CONFLICT (folder) DO UPDATE SET due = excluded.due`, due.Unix(), folder)
 	return err
 }
 
@@ -86,6 +87,6 @@ func (r *Albums) HideRevised(folder string) error {
 
 // AskedRevised counts the albums that were compared, and all that can be.
 func (r *Albums) AskedRevised() (done, all int, err error) {
-	err = r.db.QueryRow("SELECT (SELECT COUNT(*) FROM revised), (SELECT COUNT(*) FROM albums WHERE release_id <> '')").Scan(&done, &all)
+	err = r.db.QueryRow("SELECT (SELECT COUNT(*) FROM revised WHERE asked > 0), (SELECT COUNT(*) FROM albums WHERE release_id <> '')").Scan(&done, &all)
 	return done, all, err
 }

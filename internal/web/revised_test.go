@@ -30,7 +30,7 @@ func TestRevisedPage(t *testing.T) {
 			t.Fatal(err)
 		}
 		changes := []model.Revision{{Tag: "ARTIST", Tracks: []string{"1-1", "1-2"}, Is: "<Joe>", Now: "久石譲"}, {Tag: model.TagReleaseID, Is: "x"}}
-		if err := albums.SetRevised(folder, changes, time.Now()); err != nil {
+		if err := albums.SetRevised(folder, groupID(1), changes, time.Now(), time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}

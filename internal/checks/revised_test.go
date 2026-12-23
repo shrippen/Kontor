@@ -42,6 +42,11 @@ func TestRevised(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v", got)
 	}
+	unread := model.TrackRow{Track: model.Track{Problem: "broken"}}
+	got = Revised([]model.TrackRow{unread, row("TITLE", "Three")}, release)
+	if want := want[:1]; !reflect.DeepEqual(got, want) {
+		t.Errorf("unreadable, without a number: %+v", got)
+	}
 	if got := Revised(nil, release); got != nil {
 		t.Errorf("no tracks: %+v", got)
 	}

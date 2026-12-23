@@ -2,7 +2,8 @@
 -- of the last time it was asked (Z-03). An album read anew is asked anew.
 CREATE TABLE revised (
     folder  TEXT PRIMARY KEY REFERENCES albums(folder) ON DELETE CASCADE,
-    asked   INTEGER NOT NULL, -- s since 1970
+    asked   INTEGER NOT NULL, -- when it was compared, s since 1970; 0: not yet, asking failed
+    due     INTEGER NOT NULL, -- when to ask again
     changes TEXT NOT NULL     -- JSON, model.Revision; "[]" if nothing
 ) WITHOUT ROWID;
 
