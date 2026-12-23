@@ -146,11 +146,14 @@ func TestTreeAfterScan(t *testing.T) {
 func TestTreeMark(t *testing.T) {
 	w := newWorld(t)
 	w.audio(t, "Ann/Fog/01.flac", model.Tags{"ALBUM": {"Fog"}})
-	w.touch(t, ".kontor-library")
+	w.touch(t, ".kontor-library", "Sub/.kontor-library")
 	for i, unread := range []bool{false, true} {
 		w.scan(t, library.Result{Albums: 1, Read: 1 - i})
 		if tree, err := w.library.Tree(""); err != nil || tree.Unread != unread {
 			t.Errorf("unread %v, want %v, %v", tree.Unread, unread, err)
+		}
+		if sub, err := w.library.Tree("Sub"); err != nil || !sub.Unread {
+			t.Errorf("a mark elsewhere: %+v, %v", sub, err)
 		}
 		w.touch(t, ".kontor-1.flac")
 	}

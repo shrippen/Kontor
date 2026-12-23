@@ -227,7 +227,7 @@ func List(ctx context.Context, folders files.Folders, root model.Root) (albums, 
 			return err
 		}
 		if isTemp(entry) {
-			if entry.Name() != MarkName {
+			if folder != "." || entry.Name() != MarkName {
 				hidden = append(hidden, abs)
 			}
 			return nil

@@ -37,7 +37,7 @@ All under `internal/` unless the path starts elsewhere.
 | `wrkit/` | Pure: what Kontor borrows from wrtag's calculations, in Kontor's own types (tags a release would write, similarity), and reading values from tags (a year, a track number), and comparing file names (without extension, case and Unicode form) and names of artists and albums (without case and signs). |
 | `model/`, `settings/`, `i18n/`, `crypto/` | Types and names every block may use; `kontor.yaml`; texts; encryption of secrets. |
 | `arch/` | The test that keeps the blocks apart. |
-| `testkit/` | Help for tests: sample albums, a writer that fails at step n. |
+| `testkit/` | Help for tests: sample albums, a new empty database, a writer that fails at step n. |
 | `plugins/` | Plugins as programs of their own (plugin). They share no code with Kontor and are not in the image. |
 
 ## Layers
