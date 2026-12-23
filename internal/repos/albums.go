@@ -239,7 +239,7 @@ func putAlbum(tx *sql.Tx, entry model.Entry) error {
 			return err
 		}
 	}
-	return nil
+	return putCredit(tx, a.Folder, entry.Tracks)
 }
 
 func putFile(tx *sql.Tx, folder string, file model.File) error {
