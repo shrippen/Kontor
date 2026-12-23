@@ -58,7 +58,7 @@ func (s *Service) searchWaiting(ctx context.Context, now time.Time, current map[
 		}
 		left--
 		if again {
-			err = s.searchAgain(ctx, f, now, f.Tries+1)
+			err = s.again(ctx, f, now)
 		} else {
 			err = s.store(ctx, unit, now)
 		}
@@ -69,7 +69,7 @@ func (s *Service) searchWaiting(ctx context.Context, now time.Time, current map[
 	return nil
 }
 
-// due says whether a folder of prepare is to be searched again. What waits
+// due says whether a folder is to be searched again. What waits
 // for the owner is left alone: a sure release, a preview that can still be
 // stored or is being made, a problem.
 func (s *Service) due(f model.Found, now time.Time) (bool, error) {
@@ -85,21 +85,44 @@ func (s *Service) due(f model.Found, now time.Time) (bool, error) {
 	return planned.ID == 0 || stale(f, planned), err
 }
 
-// next is when a folder is searched again by itself; zero for never.
+// next is when a folder is searched again by itself; zero for never. One
+// without names comes again for its sound only.
 func (s *Service) next(f model.Found) time.Time {
-	if !waits(f.Folder) || f.Problem != "" || isSure(f, s.rules.Sure) || len(s.rules.Again) == 0 {
+	unnamed := f.Problem == errNoNames.Error() && s.hears()
+	if (f.Problem != "" && !unnamed) || isSure(f, s.rules.Sure) {
+		return time.Time{}
+	}
+	if s.unheard(f) {
+		return f.Searched.Add(unheardAgain)
+	}
+	if !waits(f.Folder) || len(s.rules.Again) == 0 {
 		return time.Time{}
 	}
 	wait := min(max(f.Tries, 1), len(s.rules.Again)) - 1
 	return f.Searched.Add(s.rules.Again[wait])
 }
 
+// unheard says whether the sound of a folder is still to be asked about, and
+// can be.
+func (s *Service) unheard(f model.Found) bool {
+	return f.Unheard && s.hears() && !isBootleg(f.Folder)
+}
+
+// again is a search that is due. For the sound alone kept answers of
+// MusicBrainz will do, and it is no further try.
+func (s *Service) again(ctx context.Context, f model.Found, now time.Time) error {
+	if s.unheard(f) {
+		return s.searchAgain(ctx, f, now, f.Tries, askKept)
+	}
+	return s.searchAgain(ctx, f, now, f.Tries+1, askAnew)
+}
+
 // searchAgain searches a folder that holds what it held before and keeps
 // the new releases. A failure of MusicBrainz is only logged and counts for
 // no search.
-func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time, tries int) error {
+func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time, tries int, fresh freshness) error {
 	before := f
-	candidates, _, err := s.look(ctx, f.Folder, askAnew)
+	candidates, seen, err := s.look(ctx, f.Folder, fresh)
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
@@ -117,7 +140,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	if err := s.report(f); err != nil {
 		return err
 	}
-	return s.matches.SetSearch(before, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing})
+	return s.matches.SetSearch(before, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing, Unheard: seen.unheard})
 }
 
 // OnHit has report told of each search that finds a sure release for an
@@ -177,5 +200,5 @@ func (s *Service) searchLocked(ctx context.Context, f model.Found) error {
 	if err != nil || !askable(state) {
 		return err
 	}
-	return s.searchAgain(ctx, f, time.Now(), f.Tries)
+	return s.searchAgain(ctx, f, time.Now(), f.Tries, askAnew)
 }

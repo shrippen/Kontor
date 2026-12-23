@@ -66,6 +66,10 @@ func (c *Client) Print(ctx context.Context, file string) (string, time.Duration,
 	case errors.As(err, &exit) && killed(exit):
 		return "", 0, fmt.Errorf("%w: %w", ErrStopped, err)
 	case errors.As(err, &exit):
+		// A damaged file may still give a fingerprint of what can be read.
+		if print, length, err := read(out.Bytes()); err == nil {
+			return print, length, nil
+		}
 		return "", 0, nil
 	case err != nil:
 		return "", 0, fmt.Errorf("%w: %w", ErrMissing, err)

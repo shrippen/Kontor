@@ -2,10 +2,12 @@ package inbox
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"kontor/internal/files/scan"
@@ -21,6 +23,9 @@ const (
 	// printedAtOnce is how many files are decoded at a time, over all
 	// searches.
 	printedAtOnce = 2
+	// unheardAgain is when a folder is asked about again whose sound got no
+	// answer.
+	unheardAgain = time.Hour
 )
 
 // Tags of a release that tell it apart and model names no constant for.
@@ -45,6 +50,7 @@ type prints struct {
 	printer Printer
 	finder  Finder
 	slots   chan struct{} // one per file being worked on
+	refused atomic.Bool   // the keys are: nothing more is asked until Kontor restarts
 }
 
 // UseFingerprint has a search ask by the sound of the files when their tags
@@ -55,20 +61,26 @@ func (s *Service) UseFingerprint(printer Printer, finder Finder) {
 
 // heardCandidates returns the releases the sound of a folder points to and
 // the scored candidates lack, scored like those. None when one of them is
-// sure already, the folder is a bootleg or too large, or the sound cannot be
-// asked about: the search goes on without.
-func (s *Service) heardCandidates(ctx context.Context, folder string, tracks []model.Track, query model.Query, scored []model.Candidate, fresh freshness) ([]model.Candidate, error) {
-	sure := func(c model.Candidate) bool { return c.Unscored == "" && match.Sure(c.Match, s.rules.Sure) }
-	if s.prints == nil || isBootleg(folder) || len(tracks) > mostPrinted || slices.ContainsFunc(scored, sure) {
-		return nil, nil
+// sure already or the folder is a bootleg or too large. unheard says the sound
+// could not be asked about: the search goes on without, and comes again.
+func (s *Service) heardCandidates(ctx context.Context, folder string, tracks []model.Track, query model.Query, scored []model.Candidate, fresh freshness) (found []model.Candidate, unheard bool, err error) {
+	sure := func(c model.Candidate) bool { return sureOne(c, s.rules.Sure) }
+	if isBootleg(folder) || len(tracks) > mostPrinted || slices.ContainsFunc(scored, sure) {
+		return nil, false, nil
+	}
+	if !s.hears() {
+		return nil, true, nil
 	}
 	heard, err := s.heardOf(ctx, tracks)
 	if ctx.Err() != nil {
-		return nil, ctx.Err()
+		return nil, true, ctx.Err()
+	}
+	if errors.Is(err, model.ErrKeyRefused) {
+		s.prints.refused.Store(true)
 	}
 	if err != nil {
 		slog.Warn("searching without the fingerprint", "folder", folder, "err", err)
-		return nil, nil
+		return nil, true, nil
 	}
 
 	untold := strings.TrimSpace(query.Artist) == "" || strings.TrimSpace(query.Album) == ""
@@ -80,11 +92,14 @@ func (s *Service) heardCandidates(ctx context.Context, folder string, tracks []m
 		out = append(out, model.Candidate{ReleaseID: id, ByFingerprint: true, Untold: untold})
 	}
 	if err := s.score(ctx, tracks, out, fresh); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	// One that does not load has no name to show.
-	return slices.DeleteFunc(out, func(c model.Candidate) bool { return c.Unscored != "" }), nil
+	return slices.DeleteFunc(out, func(c model.Candidate) bool { return c.Unscored != "" }), false, nil
 }
+
+// hears says whether the sound of files can be asked about.
+func (s *Service) hears() bool { return s.prints != nil && !s.prints.refused.Load() }
 
 // heardOf asks about each file. The first failure stops the rest.
 func (s *Service) heardOf(ctx context.Context, tracks []model.Track) ([]model.Heard, error) {

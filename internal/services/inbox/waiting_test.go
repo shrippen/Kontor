@@ -308,7 +308,7 @@ func TestSearchKeepsNewProblem(t *testing.T) {
 	if err := w.matches.Set(failed); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.searchAgain(context.Background(), before, now.Add(time.Hour), 2); err != nil {
+	if err := w.searchAgain(context.Background(), before, now.Add(time.Hour), 2, askAnew); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.row(t, "prepare/Fog").Problem; got != failed.Problem {

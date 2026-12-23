@@ -22,6 +22,7 @@ type ears struct {
 	sync.Mutex
 	prints, lookups, running, most int
 	err                            error
+	unknown                        bool // no release is known
 }
 
 func (e *ears) Print(context.Context, string) (string, time.Duration, error) {
@@ -42,6 +43,9 @@ func (e *ears) Lookup(context.Context, string, time.Duration) (model.Heard, erro
 	e.Lock()
 	defer e.Unlock()
 	e.lookups++
+	if e.unknown {
+		return model.Heard{}, e.err
+	}
 	return model.Heard{Releases: []model.HeardRelease{{ID: ferry, Score: 0.9}}}, e.err
 }
 
@@ -137,6 +141,94 @@ func TestFingerprintFails(t *testing.T) {
 	}
 	if e.most > printedAtOnce || e.lookups > 2*printedAtOnce+1 {
 		t.Errorf("%d at once, %d lookups after a failure", e.most, e.lookups)
+	}
+}
+
+// A folder whose sound got no answer is asked about again an hour later, with
+// or without names in its tags, in prepare too; what MusicBrainz said is kept.
+func TestFingerprintOutage(t *testing.T) {
+	w, e := newEars(t)
+	e.err = errors.New("status 503")
+	w.files(t, "preview/Bare", 2, nil)
+	w.files(t, "prepare/Bare", 2, nil)
+	w.files(t, "preview/Fog", 2, func(int) model.Tags { return model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}} })
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+
+	e.err = nil
+	asked := e.lookups
+	w.pass(t, now.Add(unheardAgain-time.Minute))
+	if e.lookups != asked {
+		t.Errorf("%d lookups too early", e.lookups-asked)
+	}
+	w.pass(t, now.Add(unheardAgain))
+	for _, folder := range []string{"preview/Bare", "prepare/Bare", "preview/Fog"} {
+		row := w.row(t, folder)
+		if len(row.Candidates) != 1 || row.Problem != "" || row.Unheard || row.Tries != 1 {
+			t.Errorf("%s: %+v", folder, row)
+		}
+	}
+	if n := w.pass(t, now.Add(2*unheardAgain)); n != 0 {
+		t.Errorf("%d requests once all are known", n)
+	}
+}
+
+// A key that is refused is tried once; with a good one, after a restart, the
+// folders are asked about, as those searched before there was a key.
+func TestFingerprintRefused(t *testing.T) {
+	w, e := newEars(t)
+	e.err = fmt.Errorf("acoustid: %w", model.ErrKeyRefused)
+	w.files(t, "preview/Bare", 1, nil)
+	w.files(t, "preview/Other", 1, nil)
+	now := time.Now().Add(time.Minute)
+	for i := range 3 {
+		w.pass(t, now.Add(time.Duration(i)*unheardAgain))
+	}
+	if e.lookups != 1 {
+		t.Errorf("%d lookups with a refused key", e.lookups)
+	}
+
+	e.err = nil
+	w.UseFingerprint(e, e)
+	w.pass(t, now.Add(3*unheardAgain))
+	for _, folder := range []string{"preview/Bare", "preview/Other"} {
+		if row := w.row(t, folder); len(row.Candidates) != 1 {
+			t.Errorf("%s: %+v", folder, row)
+		}
+	}
+}
+
+// A folder of prepare without names is asked about on the beat: AcoustID may
+// learn of it.
+func TestFingerprintLearnt(t *testing.T) {
+	w, e := newEars(t)
+	w.memory.missed = time.Nanosecond
+	e.unknown = true
+	w.files(t, "prepare/Bare", 1, nil)
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+	if row := w.row(t, "prepare/Bare"); row.Problem == "" || row.Unheard {
+		t.Fatalf("row %+v", row)
+	}
+
+	e.unknown = false
+	w.pass(t, now.Add(24*time.Hour))
+	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem != "" || row.Tries != 2 {
+		t.Errorf("row %+v", row)
+	}
+}
+
+// A release by name that fits but has more tracks is not sure: the sound may
+// know the smaller one.
+func TestFingerprintMissing(t *testing.T) {
+	w, e := newEars(t)
+	w.answers["/release"] = `{"releases":[{"id":"` + ferry + `","title":"Night Ferry","track-count":2}]}`
+	w.files(t, "preview/Ferry", 1, func(int) model.Tags {
+		return model.Tags{"ALBUM": {"Night Ferry"}, "ALBUMARTIST": {"Test Duo"}}
+	})
+	w.pass(t, time.Now().Add(time.Minute))
+	if row := w.row(t, "preview/Ferry"); len(row.Candidates) != 1 || row.Candidates[0].Missing != 1 || e.lookups != 1 {
+		t.Errorf("%d lookups, row %+v", e.lookups, row)
 	}
 }
 

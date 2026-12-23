@@ -3,6 +3,7 @@ package acoustid
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -73,7 +74,7 @@ func TestLookup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := model.Heard{Recordings: []string{first}, Releases: []model.HeardRelease{{ID: first, Score: 0.95}, {ID: second, Score: 0.95}}}
+	want := model.Heard{Releases: []model.HeardRelease{{ID: first, Score: 0.95}, {ID: second, Score: 0.95}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, want %+v", got, want)
 	}
@@ -108,6 +109,20 @@ func TestLookupFail(t *testing.T) {
 				t.Errorf("err %v, want %q", err, tt.want)
 			}
 		})
+	}
+}
+
+// A key that is refused is told apart; what is wrong with one file is no
+// error: it is not known.
+func TestLookupCodes(t *testing.T) {
+	for code, want := range map[int]error{3: nil, 4: model.ErrKeyRefused, 6: model.ErrKeyRefused, 8: nil, 21: model.ErrKeyRefused} {
+		c, _ := server(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprintf(w, `{"status":"error","error":{"code":%d}}`, code)
+		})
+		if _, err := lookup(c); !errors.Is(err, want) {
+			t.Errorf("error %d: %v, want %v", code, err, want)
+		}
 	}
 }
 

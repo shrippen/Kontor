@@ -24,8 +24,8 @@ import (
 const (
 	address = "https://api.acoustid.org/v2/lookup"
 	agent   = "Kontor"
-	// perSecond is what AcoustID gets at most.
-	perSecond = 3
+	// perSecond is what every service gets at most (REVIEW.md).
+	perSecond = 1
 	// timeout ends a request: a search waits for it.
 	timeout = 10 * time.Second
 	// maxAnswer is the longest answer read, in bytes: a popular song is on
@@ -35,6 +35,15 @@ const (
 	minScore = 0.8
 
 	statusOK = "ok"
+)
+
+// Numbers of AcoustID's errors.
+const (
+	codeFingerprint = 3 // the fingerprint is none
+	codeKey         = 4
+	codeUserKey     = 6
+	codeLength      = 8 // the length is none
+	codeNoUserKey   = 21
 )
 
 // Client asks AcoustID.
@@ -122,7 +131,6 @@ type answer struct {
 	Results []struct {
 		Score      float64 `json:"score"`
 		Recordings []struct {
-			ID       string `json:"id"`
 			Releases []struct {
 				ID string `json:"id"`
 			} `json:"releases"`
@@ -137,9 +145,13 @@ func read(data []byte, status int) (model.Heard, error) {
 	var got answer
 	err := json.Unmarshal(data, &got)
 
-	switch {
-	case got.Error.Code != 0:
-		return model.Heard{}, fmt.Errorf("error %d", got.Error.Code)
+	switch code := got.Error.Code; {
+	case code == codeKey, code == codeUserKey, code == codeNoUserKey:
+		return model.Heard{}, fmt.Errorf("%w: error %d", model.ErrKeyRefused, code)
+	case code == codeFingerprint, code == codeLength: // about this file, now and later
+		return model.Heard{}, nil
+	case code != 0:
+		return model.Heard{}, fmt.Errorf("error %d", code)
 	case status != http.StatusOK:
 		return model.Heard{}, fmt.Errorf("status %d", status)
 	case err != nil:
@@ -153,8 +165,8 @@ func read(data []byte, status int) (model.Heard, error) {
 // idFormat is that of a MusicBrainz ID.
 var idFormat = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
-// heardIn gathers the releases, each with its best score, and the recordings
-// of the results that are alike enough, by ID.
+// heardIn gathers the releases of the results that are alike enough, by ID,
+// each with its best score.
 func heardIn(got answer) model.Heard {
 	scores := map[string]float64{}
 	var out model.Heard
@@ -163,9 +175,6 @@ func heardIn(got answer) model.Heard {
 			continue
 		}
 		for _, recording := range result.Recordings {
-			if idFormat.MatchString(recording.ID) {
-				out.Recordings = append(out.Recordings, recording.ID)
-			}
 			for _, release := range recording.Releases {
 				if idFormat.MatchString(release.ID) {
 					scores[release.ID] = max(scores[release.ID], result.Score)
@@ -174,8 +183,6 @@ func heardIn(got answer) model.Heard {
 		}
 	}
 
-	slices.Sort(out.Recordings)
-	out.Recordings = slices.Compact(out.Recordings)
 	for id, score := range scores {
 		out.Releases = append(out.Releases, model.HeardRelease{ID: id, Score: score})
 	}

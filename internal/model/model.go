@@ -3,6 +3,7 @@
 package model
 
 import (
+	"errors"
 	"strings"
 	"time"
 )
@@ -168,10 +169,13 @@ type Candidate struct {
 	Untold bool
 }
 
+// ErrKeyRefused means a service takes none of the keys it was given: asking
+// again helps only with others.
+var ErrKeyRefused = errors.New("the key is refused")
+
 // Heard is what AcoustID knows of the sound of one file (E-16).
 type Heard struct {
-	Releases   []HeardRelease // each once
-	Recordings []string       // MusicBrainz IDs
+	Releases []HeardRelease // each once
 }
 
 // HeardRelease is a release the sound of a file is known from.
@@ -196,6 +200,7 @@ type Found struct {
 	Existing   string    // the library folder its import ran into (E-10), or ""
 	Albums     []Group   // the albums its files belong to (E-12); nil: not known (searched before they were kept)
 	Damaged    []Damaged // its files that are not whole (E-13); nil: not known
+	Unheard    bool      // its sound could have helped but was not asked about: no keys, or no answer (E-16)
 	BeforeM4B  bool      // searched when an m4b did not count as music
 	HasM4B     bool      // of what a folder holds now; not stored
 }

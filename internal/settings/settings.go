@@ -95,7 +95,7 @@ type Settings struct {
 	// (E-17); the key for it comes from the environment.
 	Genres bool `yaml:"genres"`
 	// Fingerprint asks AcoustID by the sound of the files when their tags
-	// lead to no sure release (E-16); the key for it comes from the
+	// lead to no sure release (E-16); the keys for it come from the
 	// environment.
 	Fingerprint bool `yaml:"fingerprint"`
 	// LoudnessTarget is what ReplayGain leads to, in LUFS. The whole library

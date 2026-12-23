@@ -325,8 +325,9 @@ func (s *Service) Search(ctx context.Context, folder string) ([]model.Candidate,
 
 // seen is what a search tells of the folder itself.
 type seen struct {
-	sound  model.Sound   // its sound (E-10)
-	albums []model.Group // the albums its files belong to (E-12)
+	sound   model.Sound   // its sound (E-10)
+	albums  []model.Group // the albums its files belong to (E-12)
+	unheard bool          // see model.Found
 }
 
 // albumsOf tells which albums the files of an inbox folder belong to.
@@ -379,10 +380,11 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 	if err := s.score(ctx, found.Tracks, candidates, fresh); err != nil {
 		return nil, info, err
 	}
-	heard, err := s.heardCandidates(ctx, folder, found.Tracks, query, candidates, fresh)
+	heard, unheard, err := s.heardCandidates(ctx, folder, found.Tracks, query, candidates, fresh)
 	if err != nil {
 		return nil, info, err
 	}
+	info.unheard = unheard
 	candidates = append(candidates, heard...)
 	if nameless && len(candidates) == 0 {
 		return nil, info, unnamed

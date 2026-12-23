@@ -169,7 +169,12 @@ func settled(f model.Found, current map[string]model.Found, now time.Time, quiet
 // lacks tracks never is: it waits for the owner (E-09). So does one whose
 // release only the sound told, with tags that name no album or artist.
 func isSure(f model.Found, sure int) bool {
-	return len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" && f.Candidates[0].Missing == 0 && !f.Candidates[0].Untold && match.Sure(f.Candidates[0].Match, sure)
+	return len(f.Candidates) > 0 && sureOne(f.Candidates[0], sure)
+}
+
+// sureOne says whether one release is sure.
+func sureOne(c model.Candidate, sure int) bool {
+	return c.Unscored == "" && c.Missing == 0 && !c.Untold && match.Sure(c.Match, sure)
 }
 
 // importOne imports one album as a release, or with its own tags when

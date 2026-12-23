@@ -36,6 +36,11 @@ func TestPrint(t *testing.T) {
 	if err != nil || got != "" {
 		t.Errorf("broken: %q %v", got, err)
 	}
+	// One cut off gives the fingerprint of what is there, and fails.
+	got, _, err = fake(t, `printf '{"duration": 2.5, "fingerprint": "AQAD"}'; exit 3`).Print(context.Background(), "/x.flac")
+	if err != nil || got != "AQAD" {
+		t.Errorf("cut off: %q %v", got, err)
+	}
 	if _, _, err := fake(t, "kill -9 $$").Print(context.Background(), "/x.flac"); !errors.Is(err, ErrStopped) {
 		t.Errorf("killed: %v", err)
 	}

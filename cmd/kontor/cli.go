@@ -239,7 +239,7 @@ func useGenres(in *inbox.Service, set settings.Settings) {
 }
 
 // useFingerprint has the inbox ask AcoustID by the sound of the files, as far
-// as the settings ask for it and there are a key and fpcalc.
+// as the settings ask for it and there are both keys and fpcalc.
 func useFingerprint(in *inbox.Service, set settings.Settings) {
 	if !set.Fingerprint {
 		return
