@@ -110,7 +110,8 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	lib.UseChanges(changes, queue)
 	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}, queue)
 	queues[in] = queue
-	past := history.New(change.Libraries{model.MusicLibrary: changes}, repos.NewChanges(d), queue)
+	libraries[in] = change.Libraries{model.MusicLibrary: changes}
+	past := history.New(libraries[in], repos.NewChanges(d), queue)
 	supply := supplyOf(t, d, changes)
 	server := httptest.NewServer(web.Handler(lib, in, past, watch.New(repos.NewWatched(d), repos.NewAlbums(d), nil, nil, supply), supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn))
 	t.Cleanup(server.Close)
@@ -125,6 +126,9 @@ const neverQuiet = time.Hour
 
 // queues holds the queue of each inbox, which watching serves.
 var queues = map[*inbox.Service]*jobs.Queue{}
+
+// libraries holds those of each inbox; a test adds more before it asks for a page.
+var libraries = map[*inbox.Service]change.Libraries{}
 
 // tokens holds each server's sign-in.
 var tokens = map[*httptest.Server]string{}

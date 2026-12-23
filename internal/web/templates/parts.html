@@ -24,7 +24,7 @@
   <tbody>{{range index . 1}}<tr>
     <td data-label="{{t $l "history.when"}}"><a href="/verlauf/{{.ID}}">{{when $l .Created}}</a></td>
     <td data-label="{{t $l "history.what"}}">{{t $l (print "history.kind." .Kind)}}</td>
-    <td data-label="{{t $l "col.album"}}">{{.Album}}</td>
+    <td data-label="{{t $l "col.album"}}">{{.Album}}{{if .Library}} <span class="sub">{{t $l "history.library" .Library}}</span>{{end}}</td>
     <td data-label="{{t $l "history.state"}}"><span class="pill" data-state="{{pill .State}}">{{t $l (print "history.state." .State)}}</span></td>
     <td data-label="{{t $l "inbox.action"}}">{{template "change-action" (list $l .)}}</td>
   </tr>{{end}}</tbody>

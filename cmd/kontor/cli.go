@@ -393,11 +393,10 @@ func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
 
 // adopt makes the folder of a library the one Kontor knows.
 func (a *app) adopt(name string) error {
-	service := a.libraries[name]
-	if service == nil {
+	if a.libraries[name] == nil {
 		return fmt.Errorf("%s names no library %q", settings.FileName, name)
 	}
-	return service.Adopt()
+	return a.libraries.Adopt(name)
 }
 
 // onChange handles the commands that name a change by its number.

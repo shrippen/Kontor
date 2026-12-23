@@ -1,6 +1,6 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{if .Confirm}}{{t $l (print "history.confirm." .Confirm)}}{{else}}{{t $l "history.change" (str .ID)}}{{end}}</h1>
-<p class="sub">{{when $l .Created}} · {{t $l (print "history.kind." .Kind)}} · {{.Album}}</p></div></div>
+<p class="sub">{{when $l .Created}} · {{t $l (print "history.kind." .Kind)}} · {{.Album}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}}</p></div></div>
 <p><span class="pill" data-state="{{pill .State}}">{{t $l (print "history.state." .State)}}</span></p>
 {{if .Note}}<p class="callout callout-warn">{{.Note}}</p>{{end}}
 {{if .Replaces}}<p class="sub">{{t $l "history.replaced" .Replaces}}</p>{{end}}

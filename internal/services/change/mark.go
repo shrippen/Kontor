@@ -41,7 +41,7 @@ func (s *Service) identify() error {
 }
 
 // named says which library an error of identify is about, unless it is the
-// music.
+// music. One that has no mark stored may only have a new name in kontor.yaml.
 func (s *Service) named(err error) error {
 	name := s.changes.Library()
 	switch {
@@ -50,13 +50,19 @@ func (s *Service) named(err error) error {
 	case errors.Is(err, ErrNewLibrary):
 		return fmt.Errorf("library %q: %w, here with its name: kontor adopt %q", name, err, name)
 	}
+	if known, unread := s.marks.Get(); unread == nil && known == "" && errors.Is(err, ErrLibrary) {
+		return fmt.Errorf("library %q: %w If only its name in kontor.yaml is new: kontor adopt %q", name, err, name)
+	}
 	return fmt.Errorf("library %q: %w", name, err)
 }
 
 // Adopt makes the folder that is there now the known library: the first
 // time if it is empty, or when the mark got lost. A library that had music
 // and is empty now is an empty mount point.
-func (s *Service) Adopt() error {
+func (s *Service) Adopt() error { return s.adopt(nil) }
+
+// adopt is Adopt, but not for a folder one of the others has.
+func (s *Service) adopt(others Libraries) error {
 	unlock, err := s.writer.Lock()
 	if err != nil {
 		return err
@@ -68,6 +74,9 @@ func (s *Service) Adopt() error {
 		return err
 	}
 	if mark != "" {
+		if err := others.free(mark, s.changes.Library()); err != nil {
+			return err
+		}
 		return s.marks.Set(mark)
 	}
 

@@ -177,3 +177,56 @@ func TestServeRepairsLibraries(t *testing.T) {
 		t.Error("the book did not come in")
 	}
 }
+
+// A link to the folder of a library in kontor.yaml is not adopted as another
+// one: two services would work on the same files.
+func TestAdoptRefusesOtherLibrary(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	books := addBooks(t, folders)
+	kontor(t, "adopt", booksName)
+
+	link, trash := filepath.Join(t.TempDir(), "link"), t.TempDir()
+	settingsText(t, func(text string) string {
+		return text + "  - { name: new, kind: audiobook, library: " + link + ", trash: " + trash + " }\n"
+	})
+	for owner, folder := range map[string]string{"the music": folders[model.RootLibrary], `"books"`: books[model.RootLibrary]} {
+		if err := os.Symlink(folder, link); err != nil {
+			t.Fatal(err)
+		}
+		err := run(context.Background(), []string{"adopt", "new"}, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), owner) {
+			t.Errorf("adopt the folder of %s: %v", owner, err)
+		}
+		if err := os.Remove(link); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Its own mark is no obstacle.
+	kontor(t, "adopt", booksName)
+	kontor(t, "adopt")
+}
+
+// A library with a new name in kontor.yaml is refused with the command that
+// takes it over, and works after it.
+func TestAdoptRenamed(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	addBooks(t, folders)
+	kontor(t, "adopt", booksName)
+	settingsText(t, func(text string) string { return strings.Replace(text, "name: "+booksName, "name: novels", 1) })
+
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	if err := a.libraries["novels"].Writable(); err == nil || !strings.Contains(err.Error(), `kontor adopt "novels"`) {
+		t.Errorf("before adopt: %v", err)
+	}
+	kontor(t, "adopt", "novels")
+	if err := a.libraries["novels"].Writable(); err != nil {
+		t.Errorf("after adopt: %v", err)
+	}
+}
