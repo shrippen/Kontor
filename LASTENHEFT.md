@@ -19,7 +19,7 @@
 | L-05 | Albumseite mit Titeln, Lyrics, Tags, Dateien, Verlauf (gebaut; Verlauf als Reiter mit „Rückgängig“, #67) | M | 1 |
 | L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes | M | 5 |
 | L-07 | Auswahl über viele Alben, gemeinsame Aktionen | M | 4 |
-| L-08 | Auswertung: Formate, Jahre, Genres, Zuwachs | K | 4 |
+| L-08 | Auswertung: Formate, Jahre, Genres, Zuwachs (gebaut: eigene Seite, von der Bibliothek verlinkt; Alben je Format, Jahrzehnt, die 15 häufigsten Genres, Zuwachs der letzten 24 Monate, Alben, Titel, Gesamtdauer, #85) | K | 4 |
 | L-09 | Wartung: eigene Ansicht mit Vorschlägen, was die Alben brauchen, je Art gezählt; ändern erst mit Vorschau (Eigentümer 21.12.2026: „ein Muss“) (gebaut: Ansicht mit Ordner gegen Pfadregeln, Sonderregel nicht befolgt (z. B. Soundtrack beim Künstler; Eigentümer 21.12.2026: Regel bleibt, eigene Art), nur Schreibweise anders, Tags reichen nicht für den Pfad, fehlende Titel, nicht lesbar, kein Cover, Jahr, gemischte Formate, ohne MusicBrainz-ID, dasselbe Release doppelt, gleiche ID mit anderen Titeln, Ordner ohne Musik (auch leere; Eigentümer 21.12.2026: Kontor soll auf jeden solchen Ordner hinweisen), Liedtexte am alten Ort (nach CD und Titelnummer dem Album gleichen Ordnernamens zugeordnet), Liedtexte als `.txt` (Y-06); nur lesend; ein Ziel, das schon belegt ist oder mehrere Alben wollen, ist kein Vorschlag; gleichnamige Alben trennt `%aunique`, S-06) | M | 1 |
 
 ## Eingang
