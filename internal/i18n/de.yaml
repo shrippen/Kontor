@@ -470,6 +470,42 @@ entry.disc: "Disc %s"
 entry.disctitle: Titel der Disc
 entry.number: Nummer
 entry.save: Speichern und prüfen
+entry.sources: Andere Quellen
+entry.sources.hint: Hol dir, was Discogs oder VGMdb zu diesem Album sagen, und wähle für jedes Feld. Jede Quelle hier steht auch als Link im Eintrag; entferne eine, die zu einer anderen Ausgabe gehört.
+entry.sources.tracks: "%s Titel, dein Album hat %s"
+entry.sources.drop: Entfernen
+entry.sources.mine: Deine Angaben
+entry.sources.take: Auswahl übernehmen und prüfen
+entry.sources.same: Die Quellen sagen dasselbe wie deine Angaben, oder ihre Zahl an Titeln passt nicht.
+entry.discogs.address: Adresse der Ausgabe bei Discogs
+entry.discogs.read: Von Discogs holen
+entry.discogs.asking: Discogs wird gefragt.
+entry.discogs.off: "Discogs ist aus: Dafür braucht Kontor deinen Zugangsschlüssel in KONTOR_DISCOGS_TOKEN."
+entry.vgmdb.hint: "VGMdb liest dein Browser: Öffne dort das Album und klicke das Lesezeichen von Kontor an."
+entry.vgmdb.setup: Lesezeichen einrichten
+entry.field.title: Titel
+entry.field.artist: Künstler
+entry.field.kind: Art
+entry.field.secondary: Zusätzlich
+entry.field.date: Erschienen
+entry.field.country: Land
+entry.field.barcode: Barcode
+entry.field.label: Label
+entry.field.catalog: Katalognummer
+entry.field.formats: Medien
+entry.field.numbers: Nummern der Titel
+entry.field.tracks: Namen der Titel
+entry.field.artists: Künstler der Titel
+vgmdb.title: Von VGMdb übernehmen
+vgmdb.folder: Zu welchem Album?
+vgmdb.add: Als Quelle übernehmen
+vgmdb.nodraft: "Es gibt noch keinen Entwurf: Klicke im Eingang beim Album auf „Eintragen …“ und danach das Lesezeichen noch einmal an."
+vgmdb.setup: Lesezeichen einrichten
+vgmdb.why: "VGMdb lässt keine Programme lesen. Darum liest dein Browser die Seite, die du ohnehin offen hast: Titel in allen Schriften, Katalognummer, Datum, Label und Titelliste."
+vgmdb.step1: "Zieh diesen Knopf in deine Lesezeichenleiste:"
+vgmdb.mark: An Kontor geben
+vgmdb.step2: Öffne das Album bei VGMdb und klicke dort das Lesezeichen an.
+vgmdb.step3: Kontor öffnet sich mit dem Gelesenen; wähle dein Album und bestätige.
 "watch.kind.Broadcast": Rundfunk
 "watch.kind.Other": Anderes
 "watch.kind.DJ-mix": DJ-Mix

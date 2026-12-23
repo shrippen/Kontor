@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"kontor/internal/db"
+	"kontor/internal/drivers/discogs"
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/drivers/keyfinder"
 	"kontor/internal/drivers/lastfm"
@@ -48,6 +49,7 @@ const (
 	joinFlag    = "--join"
 
 	lastfmKeyEnv = "KONTOR_LASTFM_KEY"
+	discogsEnv   = "KONTOR_DISCOGS_TOKEN"
 )
 
 // previewFlags are what preview may do with the album that is there.
@@ -145,6 +147,10 @@ func open() (*app, error) {
 	useSound(in, set)
 	supply := newFetch(d, dir, set, changes, rules.Paths.Name)
 	artists := newWatch(d, mb, in, supply)
+	entries := waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), mb, queue)
+	if token := os.Getenv(discogsEnv); token != "" {
+		entries.UseDiscogs(discogs.New(nil, token))
+	}
 	return &app{
 		set:     set,
 		db:      d,
@@ -156,7 +162,7 @@ func open() (*app, error) {
 		fetch:   supply,
 		queue:   queue,
 		artists: artists,
-		entries: waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), mb, queue),
+		entries: entries,
 		auth:    auth.New(repos.NewAuth(d)),
 		refresh: refresh,
 	}, nil

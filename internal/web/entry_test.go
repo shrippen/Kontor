@@ -3,6 +3,7 @@ package web_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -99,5 +100,66 @@ func TestEntryPage(t *testing.T) {
 	}
 	if code, _ := get(t, server, "/eingang/eintragen?folder=prepare/None", "de"); code != http.StatusNotFound {
 		t.Errorf("no folder: %d", code)
+	}
+}
+
+// The bookmarklet brings an album of VGMdb; the owner confirms it and takes
+// a title from it. Discogs is off without a token (H-03 to H-05).
+func TestEntrySources(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "prepare/Fog", ".flac", 2)
+	if err := repos.NewMatches(d).Set(model.Found{Folder: "prepare/Fog", Searched: time.Now(), Tries: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repos.NewDrafts(d).Set("Fog", model.Draft{Title: "Fog", Artist: "Ann"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	watching(t, in)
+
+	const vgmdb = "/eingang/eintragen/vgmdb"
+	if _, body := get(t, server, vgmdb, "de"); !strings.Contains(body, `href="javascript:%28kontor%20=%3E`) || !strings.Contains(body, url.PathEscape(server.URL+vgmdb)) || !strings.Contains(body, "<option>prepare/Fog</option>") {
+		t.Errorf("%s", body)
+	}
+	form := url.Values{"folder": {"prepare/Fog"}, "daten": {`{"url":"https://vgmdb.net/album/79","titles":{"ja":"霧 <b>"}}`}}
+	if code := post(t, server, vgmdb, form, "cross-site"); code != http.StatusForbidden {
+		t.Errorf("another site sends an album: %d", code)
+	}
+	if code := post(t, server, vgmdb, form, "same-origin"); code != http.StatusSeeOther {
+		t.Fatalf("%d", code)
+	}
+	const page = "/eingang/eintragen?folder=prepare%2FFog"
+	contains(t, server, page, `href="https://vgmdb.net/album/79"`, "霧 &lt;b&gt;", `name="aus.title" value="VGMdb (Japanese)"`, "KONTOR_DISCOGS_TOKEN")
+
+	for _, c := range []struct {
+		to, field, value string
+		want             int
+	}{
+		{"uebernehmen", "aus.title", "VGMdb (Japanese)", http.StatusSeeOther},
+		{"vergessen", "ort", "VGMdb", http.StatusSeeOther},
+		{"discogs", "adresse", "https://www.discogs.com/release/1", http.StatusConflict},
+	} {
+		if code := post(t, server, "/eingang/eintragen/"+c.to, url.Values{"folder": {"prepare/Fog"}, c.field: {c.value}}, "same-origin"); code != c.want {
+			t.Errorf("%s: %d", c.to, code)
+		}
+	}
+	if _, body := get(t, server, page, "de"); !strings.Contains(body, `name="titel" value="霧 &lt;b&gt;"`) || strings.Contains(body, "vgmdb.net/album") {
+		t.Errorf("%s", body)
+	}
+}
+
+// contains checks that a page shows every part.
+func contains(t *testing.T, server *httptest.Server, page string, parts ...string) {
+	t.Helper()
+	_, body := get(t, server, page, "de")
+	for _, part := range parts {
+		if !strings.Contains(body, part) {
+			t.Errorf("no %q:\n%s", part, body)
+		}
 	}
 }

@@ -470,6 +470,42 @@ entry.disc: "Disc %s"
 entry.disctitle: Title of the disc
 entry.number: Number
 entry.save: Save and check
+entry.sources: Other sources
+entry.sources.hint: Get what Discogs or VGMdb say of this album and choose for each field. Each source here is also a link in the entry; remove one that belongs to another edition.
+entry.sources.tracks: "%s tracks, your album has %s"
+entry.sources.drop: Remove
+entry.sources.mine: Your data
+entry.sources.take: Take the choice and check
+entry.sources.same: The sources say the same as your data, or their number of tracks does not fit.
+entry.discogs.address: Address of the release at Discogs
+entry.discogs.read: Get from Discogs
+entry.discogs.asking: Discogs is asked.
+entry.discogs.off: "Discogs is off: Kontor needs your token in KONTOR_DISCOGS_TOKEN."
+entry.vgmdb.hint: "Your browser reads VGMdb: open the album there and click Kontor's bookmarklet."
+entry.vgmdb.setup: Set up the bookmarklet
+entry.field.title: Title
+entry.field.artist: Artist
+entry.field.kind: Type
+entry.field.secondary: Also
+entry.field.date: Released
+entry.field.country: Country
+entry.field.barcode: Barcode
+entry.field.label: Label
+entry.field.catalog: Catalogue number
+entry.field.formats: Media
+entry.field.numbers: Track numbers
+entry.field.tracks: Track titles
+entry.field.artists: Track artists
+vgmdb.title: Take from VGMdb
+vgmdb.folder: For which album?
+vgmdb.add: Take as a source
+vgmdb.nodraft: "There is no draft yet: click “Enter …” at the album in the inbox, then the bookmarklet again."
+vgmdb.setup: Set up the bookmarklet
+vgmdb.why: "VGMdb lets no program read it. So your browser reads the page you have open anyway: titles in all scripts, catalogue number, date, label and track list."
+vgmdb.step1: "Drag this button into your bookmarks bar:"
+vgmdb.mark: Hand to Kontor
+vgmdb.step2: Open the album at VGMdb and click the bookmarklet there.
+vgmdb.step3: Kontor opens with what was read; choose your album and confirm.
 "watch.kind.Broadcast": Broadcast
 "watch.kind.Other": Other
 "watch.kind.DJ-mix": DJ mix

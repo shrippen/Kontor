@@ -56,9 +56,9 @@
 | W-04 | Album nach `bootleg` geben, wenn es nie einen Eintrag geben wird (gebaut: „Verschieben“, #78) | M | 3 |
 | H-01 | Angaben aus Dateien: Titel, Künstler, Längen, Discs, Cover (gebaut: „Eintragen …“ am Ordner im Eingang; aus Tags, sonst aus Datei- und Ordnernamen, alles änderbar außer den Längen; die Bilder werden genannt, hochladen musst du sie bei MusicBrainz, #NR) | M | 3 |
 | H-02 | Harmony mit URL oder Barcode öffnen (gebaut, #NR) | M | 3 |
-| H-03 | VGMdb per Bookmarklet, mit Originalschrift, Umschrift und Katalognummer | M | 3 |
-| H-04 | Discogs über die API | S | 3 |
-| H-05 | Quellen nebeneinander, Wahl je Feld, von Hand änderbar | M | 3 |
+| H-03 | VGMdb per Bookmarklet, mit Originalschrift, Umschrift und Katalognummer (gebaut: das Lesezeichen liest die offene Seite, jede Sprache ist eine Quelle, #NR) | M | 3 |
+| H-04 | Discogs über die API (gebaut: Ausgabe über ihre Adresse, `KONTOR_DISCOGS_TOKEN`, #NR) | S | 3 |
+| H-05 | Quellen nebeneinander, Wahl je Feld, von Hand änderbar (gebaut, #NR) | M | 3 |
 | H-06 | Vorher auf vorhandene Einträge prüfen (gebaut: über Barcode, Quelle, Künstler und Titel, nach dem Lesen und jedem Speichern, #NR) | M | 3 |
 | H-07 | MusicBrainz-Formular ausgefüllt öffnen, Quelle im Bearbeitungskommentar (gebaut, #NR) | M | 3 |
 | H-08 | Nach dem Absenden die neue ID übernehmen und importieren (gebaut: MusicBrainz führt zurück, dort „Vorschau mit diesem Eintrag“, #NR) | M | 3 |
