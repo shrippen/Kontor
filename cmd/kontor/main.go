@@ -59,7 +59,9 @@ func (a *app) serve(ctx context.Context) error {
 	go a.checkSound(ctx)
 	go a.checkRevised(ctx)
 	go a.watchInbox(ctx)
+	go a.books.Watch(ctx)
 	go a.work(ctx)
+	go a.workBooks(ctx)
 	go a.artists.Run(ctx)
 
 	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(a.library, a.books, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth), ReadHeaderTimeout: headerTimeout}

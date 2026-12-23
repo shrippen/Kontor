@@ -30,7 +30,7 @@ var allowed = map[string][]string{
 	"internal/services/inbox":  {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/files/watch", "internal/match", "internal/paths", "internal/plan", "internal/wrkit"},
 
 	// Not more than the inbox has (owner, 23.12.2026).
-	"internal/services/books": {"internal/repos", "internal/files", "internal/files/scan", "internal/plan", "internal/wrkit"},
+	"internal/services/books": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/files/watch", "internal/paths", "internal/plan", "internal/wrkit"},
 
 	"internal/services/auth":    {"internal/repos"},
 	"internal/services/library": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/paths", "internal/plan"},

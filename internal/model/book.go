@@ -52,6 +52,9 @@ type BookEntry struct {
 	// Again means something could not be read; the next scan tries again.
 	Again bool
 	Files []BookFile
+	// CoverFrom is the file the cover was taken from: a picture, or an audio
+	// file that holds it. The catalogue does not keep it.
+	CoverFrom string
 }
 
 // BookFile is a file of a book, "CD1/01.mp3".
@@ -85,4 +88,32 @@ func BookAuthors(names []string) []string {
 		return authors
 	}
 	return others
+}
+
+// BookProblem is why a folder of the inbox cannot become one book.
+type BookProblem string
+
+const (
+	BookLoose   BookProblem = "loose"   // its files lie in the folder of the library itself
+	BookSeveral BookProblem = "several" // a finished m4b beside other audio files
+	BookBroken  BookProblem = "broken"  // an audio file cannot be read
+)
+
+// WaitingBook is an audiobook in the inbox. Folder is that of the inbox; the
+// first Audio of its Files are its audio files, in the order they are heard.
+type WaitingBook struct {
+	BookEntry
+	Library string // where it goes
+	Problem BookProblem
+	Draft   *Book  // what the owner entered; nil: nothing
+	Work    string // the folder of RootWork its files are joined in, or ""
+	Plan    int64  // the change of its preview, or 0
+}
+
+// Wanted is the book as it shall be taken in.
+func (w WaitingBook) Wanted() Book {
+	if w.Draft != nil {
+		return *w.Draft
+	}
+	return w.Book
 }

@@ -20,13 +20,14 @@ All under `internal/` unless the path starts elsewhere.
 | `cmd/kontor/cli.go` | The command line, a second way to work besides the pages. Each command for the work (search, preview, show, apply, undo, retry, changes, adopt) calls one service and prints its answer; `serve`, `healthcheck` and `version` run the program. |
 | `web/` | Pages, forms, live progress. A page reads only what is already in the database. |
 | `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `books`, `structure`, `lyrics`, `health`, `watch`, `fetch`, `history`, `auth` (the password and who is signed in). Two are shared by all: `jobs` and `change`. |
-| `services/books/` | The libraries of audiobooks besides the music: reads each into a catalogue of its own and shows it. A book is a folder, those for discs (`CD1`) included. Only the look at the folders keeps changes waiting, not the reading. |
+| `services/books/` | The libraries of audiobooks besides the music: reads each into a catalogue of its own and shows it. A book is a folder, those for discs (`CD1`) included. Only the look at the folders keeps changes waiting, not the reading. Its inbox lists the books in `auto/<library>`, joins their files in `work/` and plans the import; the owner starts both. Its jobs have a queue of their own, as a joining takes long. |
 | `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. |
 | `services/change/` | The only way to alter music files: preview, apply, undo, repair after a crash. One service per library; `Libraries` finds that of a change. |
 | `repos/` | The SQL, per topic, and the transaction. |
 | `db/` | Opening the database, migrations, backup. |
+| `files/` | The folders Kontor works in, and which paths leave them. Makes and removes the folders in `work/`, and nothing elsewhere (`work.go`). |
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
-| `files/watch/` | Telling that something was written below a folder (inotify), not what. |
+| `files/watch/` | Telling that something was written below a folder (inotify), not what; pacing the looks at an inbox by it (`Follow`). |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags), the lists of people that ID3 keeps apart, and the tags of M4A that TagLib would damage. |
 | `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. From `work/` beside `kontor.yaml` (`RootWork`: the m4b joined from the files of a book, before its change) it only copies. For books it also removes tags other programs keep under a name that is written (`DropTwins`). |
 | `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, AcoustID, Discogs, Audnexus, Audible (its search, not documented), Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |

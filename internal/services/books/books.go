@@ -1,5 +1,6 @@
 // Package books keeps the catalogue of the libraries of audiobooks in step
-// with their files. It only reads them.
+// with their files, and takes in the books of the inbox. It writes to none of
+// these folders itself: a book comes in as a change (services/change).
 package books
 
 import (
@@ -8,7 +9,9 @@ import (
 
 	"kontor/internal/files"
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 )
 
 var (
@@ -37,6 +40,11 @@ type Library struct {
 	Folders files.Folders
 	Books   *repos.Books
 	Marks   *repos.Mark
+
+	// For the inbox only.
+	Inbox   string // its folder there, "auto/Audiobooks"
+	Paths   *paths.Rules
+	Changes *change.Service
 }
 
 // shelf is a library with how far its scan is.
@@ -45,11 +53,12 @@ type shelf struct {
 	progress progress
 }
 
-// Service reads the libraries of audiobooks. It changes no file.
+// Service reads the libraries of audiobooks and takes books in.
 type Service struct {
 	names    []string // in the order of kontor.yaml
 	shelves  map[string]*shelf
 	chapters ChapterReader // nil: the program is missing
+	in       *inbox        // nil: books are only read
 }
 
 // New returns the service for these libraries; it touches none of their folders.

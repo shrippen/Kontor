@@ -114,6 +114,8 @@ type app struct {
 	history *history.Service
 	fetch   *fetch.Service
 	queue   *jobs.Queue
+	joins   *jobs.Queue              // what is asked for of the audiobooks
+	due     map[string]chan struct{} // has a library of them read again
 	artists *watch.Service
 	entries *waiting.Service
 	auth    *auth.Service
@@ -138,7 +140,8 @@ func open() (*app, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", settings.FileName, err)
 	}
-	if err := checkBookRules(set); err != nil {
+	bookRules, err := readBookRules(set)
+	if err != nil {
 		return nil, fmt.Errorf("%s: %w", settings.FileName, err)
 	}
 	d, err := db.Open(filepath.Join(dir, dbName))
@@ -159,7 +162,7 @@ func open() (*app, error) {
 	if refresh != nil {
 		changes.OnApplied(refresh.Changed)
 	}
-	libraries := newLibraries(d, dir, set, mode, changes)
+	libraries, bookQueue := newLibraries(d, dir, set, mode, changes), jobs.New()
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
 	var words inbox.Lyrics
 	if set.Lyrics {
@@ -191,10 +194,12 @@ func open() (*app, error) {
 		changes: changes,
 		inbox:   in,
 		library: lib,
-		books:   newBooks(d, set),
+		books:   newBooks(d, dir, set, bookRules, libraries, bookQueue),
 		history: history.New(libraries, log, queue),
 		fetch:   supply,
 		queue:   queue,
+		joins:   bookQueue,
+		due:     followBooks(libraries),
 		artists: artists,
 		entries: entries,
 		auth:    auth.New(repos.NewAuth(d)),
@@ -209,8 +214,7 @@ func open() (*app, error) {
 func newLibraries(d *sql.DB, dir string, set settings.Settings, mode apply.Mode, music *change.Service) change.Libraries {
 	out := change.Libraries{model.MusicLibrary: music}
 	for _, library := range set.Libraries {
-		folders := files.Folders(set.FoldersOf(library))
-		folders[model.RootWork] = filepath.Join(dir, workDir)
+		folders := bookFolders(dir, set, library)
 		writer := newWriter(folders, mode)
 		writer.LockIn(set.Folders()[model.RootTrash])
 		writer.DropTwins()
@@ -314,14 +318,17 @@ func useFingerprint(in *inbox.Service, set settings.Settings) {
 	in.UseFingerprint(printer, acoustid.New(nil, key, user))
 }
 
-// checkBookRules lets a mistake in the rules of a library show at the start.
-func checkBookRules(set settings.Settings) error {
+// readBookRules reads the rules of each library of audiobooks, by its name.
+func readBookRules(set settings.Settings) (map[string]*paths.Rules, error) {
+	out := map[string]*paths.Rules{}
 	for _, library := range set.Libraries {
-		if _, err := paths.NewBooks(library.Paths); err != nil {
-			return fmt.Errorf("library %q: %w", library.Name, err)
+		rules, err := paths.NewBooks(library.Paths)
+		if err != nil {
+			return nil, fmt.Errorf("library %q: %w", library.Name, err)
 		}
+		out[library.Name] = rules
 	}
-	return nil
+	return out, nil
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {

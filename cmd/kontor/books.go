@@ -7,33 +7,48 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"path/filepath"
 
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files"
+	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
+	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
 	"kontor/internal/settings"
 )
 
 // newBooks wires what reads the libraries of audiobooks. It touches no folder.
-func newBooks(d *sql.DB, set settings.Settings) *books.Service {
+func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, changes change.Libraries, queue *jobs.Queue) *books.Service {
 	var libraries []books.Library
 	for _, library := range set.Libraries {
-		libraries = append(libraries, books.Library{Name: library.Name, Folders: files.Folders(set.FoldersOf(library)),
-			Books: repos.NewBooks(d, library.Name), Marks: repos.NewMark(d).Of(library.Name)})
+		libraries = append(libraries, books.Library{Name: library.Name, Folders: bookFolders(dir, set, library),
+			Books: repos.NewBooks(d, library.Name), Marks: repos.NewMark(d).Of(library.Name),
+			Inbox: library.Inbox(), Paths: rules[library.Name], Changes: changes[library.Name]})
 	}
 	out := books.New(libraries)
-	if len(libraries) == 0 {
-		return out
+	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queue, Quiet: set.QuietFor}
+	if len(libraries) > 0 {
+		program, err := ffmpeg.New(ffmpeg.Program)
+		if err != nil {
+			slog.Warn("reading audiobooks without their chapters, and joining none", "err", err)
+		} else {
+			out.UseChapters(program)
+			in.Joiner = program
+		}
 	}
-
-	reader, err := ffmpeg.New(ffmpeg.Program)
-	if err != nil {
-		slog.Warn("reading audiobooks without their chapters", "err", err)
-		return out
-	}
-	out.UseChapters(reader)
+	out.UseInbox(in)
 	return out
+}
+
+// bookFolders are the folders of a library of audiobooks, with the one its
+// m4b files are joined in.
+func bookFolders(dir string, set settings.Settings, library settings.Library) files.Folders {
+	folders := files.Folders(set.FoldersOf(library))
+	folders[model.RootWork] = filepath.Join(dir, workDir)
+	return folders
 }
 
 // booksOf are the folders of the inbox for audiobooks.

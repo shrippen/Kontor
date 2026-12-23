@@ -1,0 +1,268 @@
+package books
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"strings"
+	"time"
+
+	"kontor/internal/model"
+	"kontor/internal/plan"
+	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
+)
+
+// Kinds of jobs, each of one folder.
+const (
+	askPreview jobs.Kind = "preview"
+	askStore   jobs.Kind = "store"
+	askTidy    jobs.Kind = "tidy"
+)
+
+var (
+	// ErrReadOnly means nothing is taken in now: the read-only switch is on.
+	ErrReadOnly = errors.New("storing is off")
+	// ErrNotNow means a preview or an import of the book waits or runs.
+	ErrNotNow = errors.New("the book is being worked on")
+	// ErrNoPlan means the page showed another preview than the newest.
+	ErrNoPlan = errors.New("not the newest preview of this book")
+	// ErrProblem means the folder cannot become one book as it is.
+	ErrProblem = errors.New("this folder is not one book")
+	// ErrDraft means a field of the owner cannot be right.
+	ErrDraft = errors.New("a field of the book is wrong")
+)
+
+var (
+	draftYear = regexp.MustCompile(`^\d{4}$`)
+	draftASIN = regexp.MustCompile(`^[A-Z0-9]{10}$`)
+)
+
+// percent is how the progress of a joining counts.
+const percent = 100
+
+// Arrival is a waiting book with what is going on with it.
+type Arrival struct {
+	model.WaitingBook
+	Joins    bool          // several files, or one that is no m4b, become one
+	Building bool          // its preview waits or is made
+	Storing  bool          // its import waits or runs
+	Failed   error         // why the last of them failed, or nil
+	Change   *model.Change // its preview, to take in; nil: none
+	Open     int64         // the import that is not over, e.g. stuck; or 0
+	Twins    []Twin        // books of the libraries with the same ASIN
+	Writes   bool          // books are taken in now
+}
+
+// Twin is a book of a library.
+type Twin struct{ Library, Folder string }
+
+// Arrivals are all waiting books, as the list shows them.
+func (s *Service) Arrivals() ([]Arrival, error) {
+	if s.in == nil {
+		return nil, nil
+	}
+	waiting, err := s.in.Waiting.All()
+	if err != nil {
+		return nil, err
+	}
+	var out []Arrival
+	for _, book := range waiting {
+		one, err := s.arrival(book.Folder)
+		if errors.Is(err, ErrNoBook) {
+			continue // just taken in, or its library is no longer in kontor.yaml
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, one)
+	}
+	return out, nil
+}
+
+// Arrival is one waiting book, or ErrNoBook.
+func (s *Service) Arrival(folder string) (Arrival, error) {
+	if s.in == nil {
+		return Arrival{}, ErrNoBook
+	}
+	out, err := s.arrival(folder)
+	if err != nil {
+		return out, err
+	}
+	out.Twins, err = s.twins(out.Wanted().ASIN)
+	return out, err
+}
+
+func (s *Service) arrival(folder string) (Arrival, error) {
+	// The queue comes first: a job that ends in between has stored by then what
+	// is read below. The other way round it would seem to have done nothing.
+	queue := s.in.Queue
+	out := Arrival{Building: queue.Busy(askPreview, folder), Storing: queue.Busy(askStore, folder), Writes: queue.Serving()}
+	book, err := s.in.Waiting.Get(folder)
+	if err != nil {
+		return out, err
+	}
+	if s.shelves[book.Library] == nil {
+		return out, ErrNoBook
+	}
+	out.WaitingBook, out.Joins = book, joins(book)
+	out.Failed = queue.Err(askPreview, book.Folder)
+	if book.Plan == 0 {
+		return out, nil
+	}
+	// The failure of an older preview says nothing of this one.
+	var failed *storeError
+	if errors.As(queue.Err(askStore, book.Folder), &failed) && failed.plan == book.Plan {
+		out.Failed = failed.error
+	}
+
+	planned, err := s.shelves[book.Library].Changes.Get(book.Plan)
+	switch {
+	case errors.Is(err, repos.ErrNoChange):
+	case err != nil:
+		return out, err
+	case planned.State == model.StatePlanned:
+		out.Change = &planned
+	case planned.State.Open():
+		out.Open = planned.ID
+	}
+	return out, nil
+}
+
+// twins are the books the libraries have with this ASIN.
+func (s *Service) twins(asin string) ([]Twin, error) {
+	if asin == "" {
+		return nil, nil
+	}
+	var out []Twin
+	for _, name := range s.names {
+		cards, err := s.shelves[name].Books.Cards()
+		if err != nil {
+			return nil, err
+		}
+		for _, book := range cards {
+			if strings.EqualFold(book.ASIN, asin) {
+				out = append(out, Twin{Library: name, Folder: book.Folder})
+			}
+		}
+	}
+	return out, nil
+}
+
+// free makes sure something can be asked for the book of a folder.
+func (s *Service) free(folder string) (Arrival, error) {
+	found, err := s.Arrival(folder)
+	switch {
+	case err != nil:
+	case !found.Writes:
+		err = ErrReadOnly
+	case found.Problem != "":
+		err = ErrProblem
+	case found.Building || found.Storing || found.Open != 0:
+		err = ErrNotNow
+	}
+	return found, err
+}
+
+// AskPreview keeps the book as the owner wants it and queues its preview.
+func (s *Service) AskPreview(folder string, draft model.Book) error {
+	if _, err := s.free(folder); err != nil {
+		return err
+	}
+	if err := complete(draft); err != nil {
+		return err
+	}
+	if err := s.in.Waiting.SetDraft(folder, draft); err != nil {
+		return err
+	}
+	return s.in.Queue.Add(jobs.Job{Kind: askPreview, Key: folder, Run: func(ctx context.Context) error { return s.preview(ctx, folder) }})
+}
+
+// People reads names a form holds in one field: "Ann; Bob".
+func People(text string) []string { return plan.SplitPeople([]string{text}) }
+
+// complete checks what the owner entered. Nothing is corrected or guessed.
+func complete(book model.Book) error {
+	switch {
+	case book.Title == "", len(book.Authors) == 0:
+		return ErrDraft
+	case book.Date != "" && !draftYear.MatchString(book.Date):
+		return ErrDraft
+	case book.ASIN != "" && !draftASIN.MatchString(book.ASIN):
+		return ErrDraft
+	}
+	for _, series := range book.Series {
+		if series.Name == "" {
+			return ErrDraft // a part of nothing
+		}
+	}
+	return nil
+}
+
+// AskStore queues the import of the preview the owner saw.
+func (s *Service) AskStore(folder string, id int64) error {
+	found, err := s.free(folder)
+	if err != nil {
+		return err
+	}
+	if found.Change == nil || found.Change.ID != id {
+		return ErrNoPlan
+	}
+	return s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(context.Context) error { return s.takeIn(found, id) }})
+}
+
+// takeIn is the job behind AskStore. A crash before the book leaves the list
+// is made good by the next pass: its folder is gone.
+func (s *Service) takeIn(book Arrival, id int64) error {
+	if err := s.shelves[book.Library].Changes.Apply(id); err != nil {
+		return &storeError{error: err, plan: id}
+	}
+	return s.in.Waiting.Drop(book.Folder)
+}
+
+// storeError is why a preview was not taken in.
+type storeError struct {
+	error
+	plan int64
+}
+
+func (e *storeError) Unwrap() error { return e.error }
+
+// StopPreview ends the preview of a book that waits or is made.
+func (s *Service) StopPreview(folder string) {
+	if s.in != nil {
+		s.in.Queue.Stop(askPreview, folder)
+	}
+}
+
+// Joining says how far the preview of a book is, in percent; Total is 0 while
+// that is not known.
+func (s *Service) Joining(folder string) (Progress, error) {
+	found, err := s.Arrival(folder)
+	if err != nil {
+		return Progress{}, err
+	}
+	s.in.mu.Lock()
+	defer s.in.mu.Unlock()
+	out := s.in.joined[folder]
+	out.Running = found.Building
+	if found.Failed != nil && !found.Building {
+		out.Err = found.Failed.Error()
+	}
+	return out, nil
+}
+
+func (in *inbox) joining(folder string, done, all time.Duration) {
+	if all <= 0 {
+		return
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	in.joined[folder] = Progress{Read: min(percent, int(done*percent/all)), Total: percent}
+}
+
+func (in *inbox) forget(folder string) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	delete(in.joined, folder)
+}

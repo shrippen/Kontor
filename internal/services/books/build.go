@@ -1,0 +1,291 @@
+package books
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/files"
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/plan"
+	"kontor/internal/services/change"
+)
+
+var (
+	// errChanged means the owner has seen other files than are there now.
+	errChanged = errors.New("the folder changed since it was read; it is read again once nobody writes to it")
+
+	errNoJoiner = errors.New("ffmpeg is missing: the files cannot be joined")
+	errDamaged  = errors.New("the file is damaged")
+)
+
+// build makes the preview of a book: one m4b, joined if need be, and the plan
+// that takes it in. Of the inbox and the library it only reads.
+type build struct {
+	s    *Service
+	lib  *shelf
+	book model.WaitingBook
+	held []plan.Held
+}
+
+// preview is the job behind AskPreview.
+func (s *Service) preview(ctx context.Context, folder string) error {
+	book, err := s.in.Waiting.Get(folder)
+	if err != nil {
+		return err
+	}
+	lib, err := s.shelf(book.Library)
+	if err != nil {
+		return err
+	}
+	b := build{s: s, lib: lib, book: book}
+
+	// What can fail at once comes before what takes long.
+	to, err := b.target()
+	if err != nil {
+		return err
+	}
+	if err := b.unchanged(ctx); err != nil {
+		return err
+	}
+	if err := b.hash(ctx); err != nil {
+		return err
+	}
+	from, work, err := b.m4b(ctx)
+	if err != nil {
+		return err
+	}
+	from.Path, from.Folder, from.Held = to, folder, b.held
+	if err := b.cover(&from); err != nil {
+		return err
+	}
+	// Files that came while it was joined would be missing in the m4b.
+	if err := b.unchanged(ctx); err != nil {
+		return err
+	}
+
+	planned, err := plan.Book(book.Wanted(), from, time.Now())
+	if err != nil {
+		return err
+	}
+	if planned, err = lib.Changes.Preview(planned, model.OriginOwner); err != nil {
+		return err
+	}
+	return s.in.Waiting.SetPlan(folder, work, planned.ID)
+}
+
+// target is where the m4b goes in the library, which must have room for it.
+func (b build) target() (string, error) {
+	if err := b.lib.Changes.Writable(); err != nil {
+		return "", err
+	}
+	to, err := b.lib.Paths.Track(plan.BookTags(b.book.Wanted()), m4b)
+	if err != nil {
+		return "", err
+	}
+	folder := path.Dir(to)
+	taken, err := scan.Exists(b.lib.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	if err == nil && taken {
+		err = &change.TakenError{Folder: folder}
+	}
+	return to, err
+}
+
+// unchanged makes sure the folder holds what the page showed.
+func (b build) unchanged(ctx context.Context) error {
+	units, _, err := b.s.units(ctx)
+	if err != nil {
+		return err
+	}
+	if !scan.Same(filesOf(b.book), units[b.book.Folder].files) {
+		return errChanged
+	}
+	return nil
+}
+
+func (b build) at(name string) model.Place {
+	return model.Place{Root: model.RootInbox, Rel: path.Join(b.book.Folder, name)}
+}
+
+// hash reads every file of the folder, hidden ones too: all go to the trash.
+func (b *build) hash(ctx context.Context) error {
+	names, err := scan.Names(b.lib.Folders, b.at(""))
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		sum, err := scan.SumAt(b.lib.Folders, b.at(name))
+		if err != nil {
+			return err
+		}
+		b.held = append(b.held, plan.Held{Name: name, Sum: sum})
+	}
+	return nil
+}
+
+func (b build) sumOf(name string) string {
+	i := slices.IndexFunc(b.held, func(h plan.Held) bool { return h.Name == name })
+	if i < 0 {
+		return ""
+	}
+	return b.held[i].Sum
+}
+
+// m4b is the finished file of the book: the one that lies there, else one
+// joined in the folder work of RootWork.
+func (b build) m4b(ctx context.Context) (from plan.BookFiles, work string, err error) {
+	parts := b.book.Files[:b.book.Audio]
+	for _, part := range parts {
+		if ctx.Err() != nil {
+			return from, "", ctx.Err()
+		}
+		damage, _, err := scan.Check(b.lib.Folders, b.at(part.Name))
+		if err != nil {
+			return from, "", err
+		}
+		if damage != model.Whole {
+			return from, "", fmt.Errorf("%w: %s", errDamaged, part.Name)
+		}
+	}
+
+	place := b.at(parts[0].Name)
+	if joins(b.book) {
+		if work, err = b.join(ctx); err != nil {
+			return from, "", err
+		}
+		place = model.Place{Root: model.RootWork, Rel: path.Join(work, files.JoinedBook)}
+	}
+	found, err := scan.Read(b.lib.Folders, model.Place{Root: place.Root, Rel: path.Dir(place.Rel)}, []model.File{{Name: path.Base(place.Rel)}})
+	if err != nil {
+		return from, "", err
+	}
+	from.Track = found.Tracks[0]
+	if from.Track.Problem != "" {
+		return from, "", fmt.Errorf("%s: %s", place, from.Track.Problem)
+	}
+	from.Sum, err = scan.SumAt(b.lib.Folders, place)
+	from.Was = plan.ReadBook(from.Track.Tags)
+	return from, work, err
+}
+
+// joins says whether an m4b must be made of the files of a book.
+func joins(book model.WaitingBook) bool {
+	return book.Audio != 1 || !isM4B(book.Files[0].Name)
+}
+
+// join makes the m4b, unless one of the same parts is there. The list names
+// its folder first, so a crash leaves nothing nobody knows of.
+func (b build) join(ctx context.Context) (work string, err error) {
+	if b.s.in.Joiner == nil {
+		return "", errNoJoiner
+	}
+	parts, chapters := b.parts()
+	work = b.key(parts, chapters)
+	if err := b.s.in.Waiting.SetPlan(b.book.Folder, work, 0); err != nil {
+		return "", err
+	}
+	place := model.Place{Root: model.RootWork, Rel: path.Join(work, files.JoinedBook)}
+	there, err := scan.Exists(b.lib.Folders, place)
+	if err != nil || there {
+		return work, err
+	}
+	if err := b.lib.Folders.NewWork(work); err != nil {
+		return "", err
+	}
+	to, err := b.lib.Folders.Abs(place)
+	if err != nil {
+		return "", err
+	}
+
+	for i := range parts {
+		if parts[i].File, err = b.lib.Folders.Abs(b.at(parts[i].File)); err != nil {
+			return "", err
+		}
+	}
+	defer b.s.in.forget(b.book.Folder)
+	return work, b.s.in.Joiner.Join(ctx, parts, chapters, to, func(done time.Duration) {
+		b.s.in.joining(b.book.Folder, done, b.book.Length)
+	})
+}
+
+// parts are the files by their names in the folder, each a chapter; or the
+// chapters, if a file has some of its own.
+func (b build) parts() ([]ffmpeg.Part, []model.Chapter) {
+	one := len(b.book.Chapters) == b.book.Audio
+	parts := make([]ffmpeg.Part, b.book.Audio)
+	for i, file := range b.book.Files[:b.book.Audio] {
+		parts[i] = ffmpeg.Part{File: file.Name, Name: filepath.Base(file.Name)}
+		if one {
+			parts[i].Name = b.book.Chapters[i].Title
+		}
+	}
+	if one {
+		return parts, nil // the driver knows better where each begins
+	}
+
+	var chapters []model.Chapter
+	last := time.Duration(-1)
+	for _, chapter := range b.book.Chapters {
+		start := chapter.Start.Truncate(time.Millisecond)
+		if len(chapters) == 0 && start > 0 {
+			chapters, last = []model.Chapter{{Title: b.book.Title}}, 0
+		}
+		if start > last {
+			chapters, last = append(chapters, model.Chapter{Start: start, Title: chapter.Title}), start
+		}
+	}
+	return parts, chapters
+}
+
+// key names what is joined by all it is made of: other files, another order
+// or other chapters are another m4b.
+func (b build) key(parts []ffmpeg.Part, chapters []model.Chapter) string {
+	hash := sha256.New()
+	for _, part := range parts {
+		fmt.Fprintf(hash, "%q %q\n", b.sumOf(part.File), part.Name)
+	}
+	for _, chapter := range chapters {
+		fmt.Fprintf(hash, "%d %q\n", chapter.Start.Milliseconds(), chapter.Title)
+	}
+	return hex.EncodeToString(hash.Sum(nil)[:16])
+}
+
+// cover has the picture come along: a file beside the sound, or what was in a
+// file that is joined, as the m4b has it no more.
+func (b build) cover(from *plan.BookFiles) error {
+	name := b.book.CoverFrom
+	if name == "" {
+		return nil
+	}
+	folder := path.Dir(from.Path)
+	if !scan.Music(name) {
+		side := plan.Side{From: b.at(name), Sum: b.sumOf(name), Path: path.Join(folder, model.CoverStem+strings.ToLower(path.Ext(name)))}
+		from.Sides = append(from.Sides, side)
+		return nil
+	}
+	if !joins(b.book) {
+		return nil
+	}
+
+	pictures, err := scan.Pictures(b.lib.Folders, b.at(name))
+	if err != nil {
+		return err
+	}
+	front := scan.Front(pictures)
+	if ext := scan.PictureExt(front); ext != "" {
+		from.Written = append(from.Written, plan.Written{Path: path.Join(folder, model.CoverStem+ext), Content: string(front)})
+	}
+	return nil
+}
