@@ -42,12 +42,14 @@
       {{range $i, $option := .Options}}<label class="entry-option"><span class="entry-from"><input type="radio" name="aus.{{$field}}" value="{{if $i}}{{index .Sources 0}}{{end}}"{{if not $i}} checked{{end}}> {{if not $i}}{{t $l "entry.sources.mine"}}{{if .Sources}}, {{end}}{{end}}{{range $j, $name := .Sources}}{{if $j}}, {{end}}{{$name}}{{end}}</span>
         {{if gt (len .Lines) 1}}<ol>{{range .Lines}}<li>{{or . "–"}}</li>{{end}}</ol>{{else}}<span>{{range .Lines}}{{or . "–"}}{{else}}–{{end}}</span>{{end}}</label>{{end}}
     </div></fieldset>{{end}}
-    <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "entry.sources.take"}}</button></div></form>
+    <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "entry.sources.take"}}</button></div><p class="sub">{{t $l "entry.sources.unsaved"}}</p></form>
   {{else if .Sources}}<p class="sub">{{t $l "entry.sources.same"}}</p>{{end}}</div></section>
 
 <section><h2 class="h-label">{{t $l "entry.send"}}</h2>
   <div class="stack"><p class="sub">{{t $l "entry.send.hint"}}</p>
-  {{if not .Seed}}<p class="callout callout-warn">{{t $l "entry.lacks"}}</p>{{end}}
+  {{if .Stale}}<div class="callout callout-warn"><p>{{t $l "entry.stale"}}</p>
+  <form class="btn-row" method="post" action="/eingang/eintragen/lesen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-accent btn-sm">{{t $l "entry.reread"}}</button><button class="btn btn-outline btn-sm" formaction="/eingang/eintragen/behalten">{{t $l "entry.keep"}}</button></form></div>
+  {{else if not .Seed}}<p class="callout callout-warn">{{t $l "entry.lacks"}}</p>{{end}}
   <div class="btn-row">
   {{if .Seed}}<form method="post" action="{{.FormURL}}" target="_blank" rel="noopener noreferrer">{{range .Seed}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="btn btn-accent">{{t $l "entry.open"}}</button></form>{{end}}
   {{with .Harmony}}<a class="btn btn-outline" href="{{.}}" target="_blank" rel="noopener noreferrer">{{t $l "entry.harmony"}}</a>{{end}}

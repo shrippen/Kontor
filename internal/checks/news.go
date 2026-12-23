@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"kontor/internal/model"
+	"kontor/internal/wrkit"
 )
 
 // kindOrder is the order of the sections of a discography; other kinds
@@ -37,6 +38,10 @@ func News(watched []model.Watched, groups map[string][]model.ReleaseGroup, known
 			}
 			if found[g.ID] == nil {
 				found[g.ID] = &model.News{Group: g, By: artist, Got: known.Got[g.ID]}
+			}
+			// A label dates it by its own release, which may come later.
+			if first := &found[g.ID].Group.FirstDate; wrkit.Sooner(g.FirstDate, *first) {
+				*first = g.FirstDate
 			}
 			// The first artist it is fetched for counts, before that one
 			// whose day is sure.
@@ -80,16 +85,25 @@ func add(news *model.News, watched model.Watched, by string) {
 }
 
 // fetchRank orders the artists of one release by how far it may be fetched
-// for them: not at all, once its day is sure, now.
+// for them: not at all, once its day is sure, now. Of equals an artist goes
+// before a label or series, which knows the name only as credited.
 func fetchRank(artist model.Watched, sure bool) int {
-	switch {
-	case artist.Mode != model.WatchFetch:
-		return 0
-	case !sure:
-		return 1
-	default:
-		return 2
+	const (
+		byArtist = 1 << iota
+		fetches
+		now
+	)
+	rank := 0
+	if artist.Kind == model.WatchArtist {
+		rank += byArtist
 	}
+	if artist.Mode == model.WatchFetch {
+		rank += fetches
+	}
+	if artist.Mode == model.WatchFetch && sure {
+		rank += now
+	}
+	return rank
 }
 
 // wantedKind says whether every kind of a release group is wanted: a live

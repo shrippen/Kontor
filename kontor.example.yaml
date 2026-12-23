@@ -74,6 +74,8 @@ tidy: true
 # Navidrome's address, e.g. http://navidrome:4533. After a change Kontor has
 # it read the changed folders; empty: off. The login of an admin comes from
 # KONTOR_NAVIDROME_USER and KONTOR_NAVIDROME_PASSWORD, never from this file.
+# Kontor also reads, each hour and while read_only too, the artists this user
+# has starred: the page of the artists suggests them.
 navidrome: ""
 # Navidrome's number of the library that is this music. Its folder must be
 # the one under library above, not one above or below: Navidrome skips a

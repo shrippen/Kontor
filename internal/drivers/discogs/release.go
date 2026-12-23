@@ -48,6 +48,16 @@ type track struct {
 	Parts    []track  `json:"sub_tracks"`
 }
 
+// Formats that are no single medium.
+const (
+	formatFile = "File"
+	formatBox  = "Box Set"
+	formatAll  = "All Media"
+)
+
+// barcode is one as shops print it, without notes.
+var barcode = regexp.MustCompile(`^\d[\d -]{6,}\d$`)
+
 // The kinds of a line in a tracklist; a heading is no track.
 const (
 	kindTrack = "track"
@@ -73,8 +83,8 @@ func (r release) draft() model.Draft {
 		}
 	}
 	for _, id := range r.Identifiers {
-		if id.Type == typeBarcode && d.Barcode == "" {
-			d.Barcode = id.Value
+		if id.Type == typeBarcode && !barcode.MatchString(d.Barcode) {
+			d.Barcode = id.Value // Discogs lists scans with notes beside the plain digits
 		}
 	}
 	d.Kind, d.Secondary, d.Discs = r.media()
@@ -91,7 +101,15 @@ func (r release) draft() model.Draft {
 func (r release) media() (kind string, secondary []string, discs []model.DraftDisc) {
 	for _, f := range r.Formats {
 		count, _ := strconv.Atoi(f.Quantity)
-		for range min(max(count, 1), maxDiscs-len(discs)) {
+		switch f.Name {
+		case formatFile:
+			count = 1 // it counts the files
+		case formatBox, formatAll:
+			count = 0 // it says what holds the media listed beside it
+		default:
+			count = max(count, 1)
+		}
+		for range min(count, maxDiscs-len(discs)) {
 			discs = append(discs, model.DraftDisc{Format: medium(f.Name, f.Descriptions)})
 		}
 		for _, text := range f.Descriptions {
@@ -179,7 +197,7 @@ var (
 
 	secondaries = map[string]string{"Compilation": model.KindCompilation, "Mixed": "DJ-mix"}
 
-	media = map[string]string{"CDr": "CD-R", "File": "Digital Media", "DVD": "DVD-Video"}
+	media = map[string]string{"CDr": "CD-R", formatFile: "Digital Media", "DVD": "DVD-Video"}
 
 	// countries are the ones Discogs lists most, with MusicBrainz' codes for
 	// Europe and the world. Others stay empty.

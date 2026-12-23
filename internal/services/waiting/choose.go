@@ -16,6 +16,8 @@ const (
 	runDiscogs jobs.Kind = "waiting.discogs"
 
 	placeDiscogs = "Discogs"
+
+	secondary Field = "secondary"
 )
 
 // Field names a part of a draft the owner can take from a source (H-05).
@@ -33,7 +35,7 @@ var fields = []field{
 	single("title", func(d *model.Draft) *string { return &d.Title }),
 	single("artist", func(d *model.Draft) *string { return &d.Artist }),
 	single("kind", func(d *model.Draft) *string { return &d.Kind }),
-	{"secondary", func(d model.Draft) []string { return d.Secondary }, func(d *model.Draft, lines []string) { d.Secondary = lines }},
+	{secondary, func(d model.Draft) []string { return d.Secondary }, func(d *model.Draft, lines []string) { d.Secondary = lines }},
 	single("date", func(d *model.Draft) *string { return &d.Date }),
 	single("country", func(d *model.Draft) *string { return &d.Country }),
 	single("barcode", func(d *model.Draft) *string { return &d.Barcode }),
@@ -105,7 +107,15 @@ func (f field) fits(have, offer []string) bool {
 	if !slices.ContainsFunc(offer, func(line string) bool { return line != "" }) {
 		return false
 	}
-	return f.name == "secondary" || len(have) == len(offer)
+	return f.name == secondary || len(have) == len(offer)
+}
+
+// same says whether two values say the same; the further kinds have no order.
+func (f field) same(a, b []string) bool {
+	if f.name == secondary {
+		a, b = slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b))
+	}
+	return slices.Equal(a, b)
 }
 
 // choices lists what the sources say otherwise than the draft.
@@ -119,7 +129,7 @@ func choices(draft model.Draft, sources []model.DraftSource) []Choice {
 			if !f.fits(have, offer) {
 				continue
 			}
-			i := slices.IndexFunc(options, func(o Option) bool { return slices.Equal(o.Lines, offer) })
+			i := slices.IndexFunc(options, func(o Option) bool { return f.same(o.Lines, offer) })
 			if i < 0 {
 				i = len(options)
 				options = append(options, Option{Lines: offer})
@@ -164,7 +174,7 @@ func (s *Service) Take(folder string, from map[Field]string) error {
 
 // Forget removes a source from the draft; what was taken from it stays.
 func (s *Service) Forget(folder, place string) error {
-	if _, err := s.known(folder); err != nil {
+	if _, _, err := s.known(folder); err != nil {
 		return err
 	}
 	return s.drafts.SetSources(path.Base(folder), place, nil)
@@ -187,7 +197,7 @@ func (s *Service) AskDiscogs(folder, address string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := s.known(folder); err != nil {
+	if _, _, err := s.known(folder); err != nil {
 		return err
 	}
 	return s.add(runDiscogs, folder, func(ctx context.Context, folder string) error {

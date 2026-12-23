@@ -20,3 +20,17 @@ func TestValues(t *testing.T) {
 		}
 	}
 }
+
+func TestSooner(t *testing.T) {
+	for _, c := range []struct {
+		date, than string
+		want       bool
+	}{
+		{"2026-01-02", "2026-02-01", true}, {"2026-02-01", "2026-01-02", false}, {"2025", "2026-01-02", true}, {"2026-12-23", "2026", true},
+		{"2026", "2026-12-23", false}, {"2026", "2026", false}, {"", "2026", false}, {"2026", "", true}, {"", "", false},
+	} {
+		if got := Sooner(c.date, c.than); got != c.want {
+			t.Errorf("%q before %q: %v", c.date, c.than, got)
+		}
+	}
+}

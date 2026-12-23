@@ -35,6 +35,8 @@ type Overview struct {
 	Announced   []model.News
 	Watched     []Profile
 	Suggestions []Suggestion // the favourites first, then by albums
+	Favourites  bool         // they are asked for
+	Unread      error        // why that failed last, or nil
 	CanFetch    bool
 }
 
@@ -50,9 +52,9 @@ func (s *Service) Overview() (Overview, error) {
 	}
 
 	s.mu.Lock()
-	liked := s.liked
+	liked, unread := s.liked, s.unread
 	s.mu.Unlock()
-	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched, liked), CanFetch: s.getter.Ready()}
+	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched, liked), Favourites: s.likes != nil, Unread: unread, CanFetch: s.getter.Ready()}
 	for _, w := range watched {
 		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.failure(w.ID).err})
 	}
@@ -183,8 +185,8 @@ type Discography struct {
 	ID       string
 	Name     string // the ID when nothing names the artist
 	Watched  bool
-	Kind     model.WatchKind // artist unless watched as another
-	Since    string          // of a label: the list begins here
+	Kind     model.WatchKind // artist unless it is or was watched as another
+	Since    string          // of a watched label: the year the list begins
 	Asked    time.Time       // zero: never
 	Asking   bool
 	Failed   error
@@ -199,16 +201,12 @@ func (s *Service) Discography(id string) (Discography, error) {
 	if !musicbrainz.ValidID(id) {
 		return Discography{}, ErrID
 	}
-	name, err := s.store.Name(id)
+	kept, err := s.store.Kept(id)
 	if err != nil {
 		return Discography{}, err
 	}
-	out := Discography{ID: id, Name: cmp.Or(name, id), Kind: model.WatchArtist, Asking: s.queue.Busy(runReleases, id), Failed: s.failure(id).err}
+	out := Discography{ID: id, Name: cmp.Or(kept.Name, id), Kind: kept.Kind, Asked: kept.Asked, Asking: s.queue.Busy(runReleases, id), Failed: s.failure(id).err}
 	groups, err := s.store.GroupsOf(id)
-	if err != nil {
-		return out, err
-	}
-	asked, err := s.store.Asked()
 	if err != nil {
 		return out, err
 	}
@@ -227,12 +225,12 @@ func (s *Service) Discography(id string) (Discography, error) {
 	if i := slices.IndexFunc(watched, func(w model.Watched) bool { return w.ID == id }); i >= 0 {
 		out.Name, out.Watched, out.Kind = watched[i].Name, true, watched[i].Kind
 		if out.Kind == model.WatchLabel {
-			out.Since = watched[i].Since
+			out.Since = watched[i].Since[:len("2006")] // MusicBrainz is asked for the whole year
 		}
 	}
-	out.Asked, out.All = asked[id], len(groups)
-	// A failure is forgotten on a restart, the number is not.
-	if out.Failed == nil && len(groups) >= musicbrainz.MaxGroups {
+	out.All = len(groups)
+	// A failure is forgotten on a restart, this is not.
+	if out.Failed == nil && kept.List == model.ListCut {
 		out.Failed = musicbrainz.ErrCut
 	}
 	fetched, err := s.store.Fetched()

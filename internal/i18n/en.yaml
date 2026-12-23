@@ -118,6 +118,8 @@ watch.country: Country
 watch.start: Watch
 watch.suggestions: Suggestions
 watch.suggested: "Favourites in Navidrome and album artists with at least 3 albums: %s"
+watch.suggested.albums: "Album artists with at least 3 albums: %s"
+watch.unread: "The favourites in Navidrome could not be read: %s"
 watch.liked: Favourite
 watch.albums: "Albums: %s"
 watch.picked: Watch the chosen
@@ -460,6 +462,8 @@ entry.take: Preview
 entry.year: Year
 entry.send: Enter
 entry.send.hint: Kontor fills in the form at MusicBrainz with the saved details. Only you can submit it, there and with your account. MusicBrainz then leads back here.
+entry.stale: "The folder holds other files than when the draft was read. It may be another album."
+entry.keep: Keep the draft
 entry.lacks: "The form still needs a title and an artist: add them below and save."
 entry.open: Open the form at MusicBrainz
 entry.harmony: Look up with Harmony
@@ -484,6 +488,7 @@ entry.sources.hint: Get what Discogs or VGMdb say of this album and choose for e
 entry.sources.tracks: "%s tracks, your album has %s"
 entry.sources.drop: Remove
 entry.sources.mine: Your data
+entry.sources.unsaved: "Save changes below first, or they are lost."
 entry.sources.take: Take the choice and check
 entry.sources.same: The sources say the same as your data, or their number of tracks does not fit.
 entry.discogs.address: Address of the release at Discogs

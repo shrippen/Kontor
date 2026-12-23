@@ -73,3 +73,20 @@ func TestID(t *testing.T) {
 		}
 	}
 }
+
+// Files count as one medium, a box is none; the first plain barcode counts.
+func TestMedia(t *testing.T) {
+	for formats, want := range map[string][]model.DraftDisc{
+		`{"name":"File","qty":"12"}`:                             {{Format: "Digital Media"}},
+		`{"name":"Box Set","qty":"1"},{"name":"CD","qty":"2"}`:   {{Format: "CD"}, {Format: "CD"}},
+		`{"name":"All Media","qty":"1"},{"name":"CD","qty":"1"}`: {{Format: "CD"}},
+	} {
+		c := New(&http.Client{Transport: answer(func(*http.Request) (int, string) {
+			return http.StatusOK, `{"formats":[` + formats + `],"identifiers":[{"type":"Barcode","value":"T4988006173590 (scan)"},{"type":"Barcode","value":"4988006173590"},{"type":"Barcode","value":"4006381333931"}]}`
+		})}, "hunter2")
+		got, _, err := c.Release(context.Background(), 12)
+		if err != nil || !reflect.DeepEqual(got.Discs, want) || got.Barcode != "4988006173590" {
+			t.Errorf("%s: %+v %v", formats, got, err)
+		}
+	}
+}

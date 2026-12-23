@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/wrkit"
 )
 
 // Labels finds labels by name or alias, best first.
@@ -173,7 +174,7 @@ func (c *Client) labelPage(ctx context.Context, id, since string, offset int) (p
 	return page, answer.Total, nil
 }
 
-// firstOf keeps of each release group the one with the earliest date.
+// firstOf keeps of each release group the release with the earliest date.
 func firstOf(releases []model.ReleaseGroup) []model.ReleaseGroup {
 	var out []model.ReleaseGroup
 	at := map[string]int{}
@@ -184,7 +185,7 @@ func firstOf(releases []model.ReleaseGroup) []model.ReleaseGroup {
 			out = append(out, r)
 			continue
 		}
-		if r.FirstDate < out[i].FirstDate {
+		if wrkit.Sooner(r.FirstDate, out[i].FirstDate) {
 			out[i] = r
 		}
 	}
