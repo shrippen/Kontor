@@ -9,7 +9,6 @@
 package change
 
 import (
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -315,49 +314,6 @@ func (s *Service) freeAll(change model.Change) error {
 	return nil
 }
 
-// Adopt makes the folder that is there now the known library: the first
-// time if it is empty, or when the mark got lost. A library that had music
-// and is empty now is an empty mount point.
-func (s *Service) Adopt() error {
-	unlock, err := s.writer.Lock()
-	if err != nil {
-		return err
-	}
-	defer unlock()
-
-	mark, err := s.writer.Mark()
-	if err != nil {
-		return err
-	}
-	if mark != "" {
-		return s.marks.Set(mark)
-	}
-
-	known, err := s.marks.Get()
-	if err != nil {
-		return err
-	}
-	empty, err := scan.Empty(s.folders, model.RootLibrary)
-	if err != nil {
-		return err
-	}
-	if known != "" && empty {
-		return ErrLibrary
-	}
-	return s.mark(known)
-}
-
-// mark writes the mark, a new one if it is "".
-func (s *Service) mark(mark string) error {
-	if mark == "" {
-		mark = rand.Text()
-	}
-	if err := s.writer.SetMark(mark); err != nil {
-		return err
-	}
-	return s.marks.Set(mark)
-}
-
 // Alone runs fn while no change runs, in this process or another: a scan
 // that reads the library while an import moves it would drop the album.
 // Read-only, no change runs, and fn runs at once.
@@ -384,35 +340,6 @@ func (s *Service) lock() (unlock func(), err error) {
 		return nil, err
 	}
 	return unlock, nil
-}
-
-func (s *Service) identify() error {
-	known, err := s.marks.Get()
-	if err != nil {
-		return err
-	}
-	found, err := s.writer.Mark()
-	if err != nil {
-		return err
-	}
-
-	switch {
-	case known != "" && known != found:
-		return ErrLibrary
-	case known != "":
-		return nil
-	case found != "":
-		return s.marks.Set(found)
-	}
-
-	empty, err := scan.Empty(s.folders, model.RootLibrary)
-	if err != nil {
-		return err
-	}
-	if empty {
-		return ErrNewLibrary
-	}
-	return s.mark("")
 }
 
 func (s *Service) repairLocked() error {

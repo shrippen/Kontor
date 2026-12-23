@@ -534,19 +534,15 @@ func fieldDiffs(theirs beets.Album, ours model.Album) []Difference {
 // that knows no mark yet takes the one the folder carries, which writes
 // only to kontor.db, so a read-only library is guarded from then on too.
 func (s *Service) identify() error {
-	known, err := s.marks.Get()
-	if err != nil {
-		return err
-	}
 	found, err := scan.Mark(s.folders)
 	if err != nil {
 		return err
 	}
-
-	switch {
-	case known == "" && found != "":
-		return s.marks.Set(found)
-	case known != found:
+	is, err := s.marks.Compare(found)
+	if err != nil {
+		return err
+	}
+	if is == repos.LibraryOther {
 		return ErrNotLibrary
 	}
 	return nil
