@@ -32,6 +32,7 @@ type source struct {
 	groups map[string][]model.ReleaseGroup
 	err    error  // beside the groups
 	during func() // runs while a label is asked for
+	first  bool   // the next label is answered whatever err says
 	asked  []string
 }
 
@@ -57,6 +58,10 @@ func (s *source) LabelReleases(_ context.Context, id, since string) ([]model.Rel
 	if during := s.during; during != nil {
 		s.during = nil
 		during()
+	}
+	if s.first {
+		s.first = false
+		return s.groups[id], nil
 	}
 	return s.groups[id], s.err
 }
@@ -549,6 +554,28 @@ func TestLabelDayWhileAsked(t *testing.T) {
 	}
 	w.pass(t, time.Now())
 	if want := []string{"label " + ann + " " + today(), "label " + ann + " 2020-01-01"}; !slices.Equal(w.source.asked, want) {
+		t.Errorf("asked %q", w.source.asked)
+	}
+}
+
+// If asking for that earlier day fails, it is tried as soon as any failure.
+func TestLabelDayFails(t *testing.T) {
+	w := newWorld(t)
+	if err := w.Watch(model.WatchLabel, []model.Artist{{ID: ann, Name: "Harbour"}}); err != nil {
+		t.Fatal(err)
+	}
+	w.source.during = func() {
+		w.source.err = errors.New("down")
+		if err := w.SetProfile(model.Watched{ID: ann, Since: "2020-01-01", Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
+			t.Error(err)
+		}
+	}
+	now := time.Now()
+	w.source.first = true
+	w.pass(t, now)
+	w.source.err = nil
+	w.pass(t, now.Add(retryAfter))
+	if len(w.source.asked) != 3 {
 		t.Errorf("asked %q", w.source.asked)
 	}
 }

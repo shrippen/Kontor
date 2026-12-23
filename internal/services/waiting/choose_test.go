@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/testkit"
 )
 
 // istoria is what the bookmarklet reads of an album, made up.
@@ -185,7 +186,8 @@ func TestSourcesOfStale(t *testing.T) {
 	if err := w.matches.Set(model.Found{Folder: fog, Files: 12, Bytes: 9}); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.dropStale(fog); err != nil {
+	testkit.Album(t, w.folders, fog, ".flac", 2)
+	if err := w.AskRead(fog); err != nil {
 		t.Fatal(err)
 	}
 	if page := w.settled(t); len(page.Sources) != 0 {

@@ -262,6 +262,9 @@ func (s *Service) releases(ctx context.Context, id string, now time.Time) error 
 		err = errors.Join(err, s.store.SetGroups(id, groups, list, now), s.learnName(ctx, id))
 		// The owner may have set an earlier day meanwhile.
 		if again, failed := s.target(id); failed == nil && of.Kind == model.WatchLabel && again.Since < of.Since {
+			if err := s.store.Reask(id); err != nil {
+				return err
+			}
 			return s.releases(ctx, id, now)
 		}
 	}

@@ -106,6 +106,13 @@ func (r *Watched) SetGroups(id string, groups []model.ReleaseGroup, list model.L
 	})
 }
 
+// Reask has the release groups of an artist, label or series count as never
+// asked for; those there stay.
+func (r *Watched) Reask(id string) error {
+	_, err := r.db.Exec("UPDATE discography_asked SET asked = 0 WHERE artist_id = ?", id)
+	return err
+}
+
 // SetName keeps the name of an artist that was asked for, also for one
 // watched with its ID in place of a name.
 func (r *Watched) SetName(id, name string) error {
