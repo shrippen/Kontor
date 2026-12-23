@@ -66,11 +66,14 @@ var itemNames = map[string]string{
 // "". TagLib does that to names with small letters or an umlaut, to values
 // that are no text, and to names it keeps elsewhere: beside an own item
 // "MUSICBRAINZ_ALBUMID" it writes "MusicBrainz Album Id". Other formats have
-// no items.
-func OddItem(from, to string, tags model.Tags) (string, error) {
+// no items. The items named in dropped are meant to be gone.
+func OddItem(from, to string, tags model.Tags, dropped []string) (string, error) {
 	before, err := items(from)
 	if err != nil {
 		return "", err
+	}
+	for _, name := range dropped {
+		delete(before, name)
 	}
 	after, err := items(to)
 	if err != nil {
@@ -151,6 +154,68 @@ func HasItems(path string) bool {
 	return slices.Contains(mp4Formats, strings.ToLower(filepath.Ext(path)))
 }
 
+// freeBox is the name of a box without content, which TagLib leaves out.
+const freeBox = "free"
+
+// DropTwins takes the items out of an M4A file that have the name of one of
+// these tags in another namespace than TagLib's, and returns their names: with
+// "PART" goes "----:com.pilabor.tone:PART". TagLib does not touch those, but
+// ffprobe, and so audiobookshelf, tells no namespaces apart. The items only
+// become empty boxes: writing the tags must follow.
+func DropTwins(path string, tags model.Tags) ([]string, error) {
+	if !HasItems(path) {
+		return nil, nil
+	}
+	file, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+
+	var dropped []string
+	src := source{file: file, size: info.Size()}
+	err = src.items(0, src.size, itemPath, func(kind string, start, end int64) error {
+		item := map[string][]string{}
+		if err := src.item(kind, start, end, item); err != nil {
+			return err
+		}
+		for name := range item {
+			if !twin(name, tags) {
+				continue
+			}
+			at := start - int64(len(ownItem))
+			if head, err := src.at(at, len(ownItem)); err != nil || string(head) != ownItem {
+				return errBroken // a size of 64 bits, which no tag needs
+			}
+			if _, err := file.WriteAt([]byte(freeBox), at); err != nil {
+				return err
+			}
+			dropped = append(dropped, name)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	return dropped, nil
+}
+
+// twin says whether an item has the name of one of the tags in another
+// namespace than TagLib's.
+func twin(item string, tags model.Tags) bool {
+	words, own := strings.CutPrefix(item, ownItem+":")
+	if !own || strings.HasPrefix(item, ownPrefix) {
+		return false
+	}
+	_, name, _ := strings.Cut(words, ":")
+	_, asked := tags[strings.ToUpper(name)]
+	return asked
+}
+
 // items returns the values of each tag of an MP4 file by the name of its
 // item; other formats have none.
 func items(path string) (map[string][]string, error) {
@@ -168,19 +233,22 @@ func items(path string) (map[string][]string, error) {
 		return nil, err
 	}
 	src, out := source{file: file, size: info.Size()}, map[string][]string{}
-	if err := src.items(0, src.size, itemPath, out); err != nil {
+	err = src.items(0, src.size, itemPath, func(kind string, start, end int64) error {
+		return src.item(kind, start, end, out)
+	})
+	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 
 	return out, nil
 }
 
-// items walks down the path from the boxes between start and end, and adds
-// the values it leads to.
-func (s source) items(start, end int64, path []string, out map[string][]string) error {
+// items walks down the path from the boxes between start and end, and calls
+// each with every item it leads to.
+func (s source) items(start, end int64, path []string, each func(kind string, start, end int64) error) error {
 	return s.boxes(start, end, func(kind string, start, end int64) error {
 		if len(path) == 0 {
-			return s.item(kind, start, end, out)
+			return each(kind, start, end)
 		}
 		if kind != path[0] {
 			return nil
@@ -188,7 +256,7 @@ func (s source) items(start, end int64, path []string, out map[string][]string) 
 		if kind == "meta" && !s.bare(start) {
 			start += versionBytes
 		}
-		return s.items(start, end, path[1:], out)
+		return s.items(start, end, path[1:], each)
 	})
 }
 

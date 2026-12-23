@@ -86,3 +86,14 @@ func TestViewReplace(t *testing.T) {
 		t.Errorf("release %v", ids)
 	}
 }
+
+// A tag of a book that is written as it was, or removed though not seen, is
+// no change to show.
+func TestViewLeavesOutSame(t *testing.T) {
+	step := model.Step{Kind: model.StepCopy, Before: model.Tags{"SERIES": {"Water"}, "PART": nil, "TITLE": {"old"}},
+		After: model.Tags{"SERIES": {"Water"}, "PART": nil, "TITLE": {"Sea"}}}
+	tags := change.View(model.Change{Library: "books", Kind: model.ChangeImport, Steps: []model.Step{step}})[0].Tags
+	if len(tags) != 1 || tags[0].Name != "TITLE" {
+		t.Errorf("%+v", tags)
+	}
+}

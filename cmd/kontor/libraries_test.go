@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -250,6 +251,49 @@ func TestLibraryNeedsPaths(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), `library "novels"`) {
 			t.Errorf("%q: %v", paths, err)
 		}
+	}
+}
+
+// audiobookshelf takes a tag for the same whichever program named it: one that
+// tone wrote goes when a book has or drops that tag. The original comes back
+// as it was.
+func TestBookForeignTags(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	books := addBooks(t, folders)
+	kontor(t, "adopt", booksName)
+	original := filepath.Join(folders[model.RootInbox], "auto/Fog/1.m4b")
+	testkit.Audio(t, original, model.Tags{"PART": {"9"}, "SERIES": {"Old"}, "ASIN": {"B00"}, "MOOD": {"mine"}})
+	for _, tag := range []string{"PART", "SERIES", "ASIN", "MOOD"} {
+		testkit.Foreign(t, original, tag)
+	}
+	before := testkit.Tree(t, folders[model.RootInbox])
+
+	sum := model.ContentSum(string(readFile(t, original)))
+	planned, err := plan.Book(model.Book{Title: "Fog", ASIN: "B01", Series: []model.BookSeries{{Name: "New"}}}, plan.BookFiles{
+		Track: model.Track{Place: model.Place{Root: model.RootInbox, Rel: "auto/Fog/1.m4b"}}, Sum: sum,
+		Path: "Ann/Fog/Fog.m4b", Folder: "auto/Fog", Held: []plan.Held{{Name: "1.m4b", Sum: sum}}}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = a.libraries[booksName].Preview(planned, model.OriginOwner)
+	a.db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	kontor(t, "apply", "1")
+	data := readFile(t, filepath.Join(books[model.RootLibrary], "Ann/Fog/Fog.m4b"))
+	if left := bytes.Count(data, []byte(testkit.ToneSpace)); left != 1 || !bytes.Contains(data, []byte("MOOD")) {
+		t.Errorf("%d tags of tone, want only MOOD", left)
+	}
+	kontor(t, "undo", "1")
+	if after := testkit.Tree(t, folders[model.RootInbox]); !maps.Equal(after, before) {
+		t.Errorf("the original is not back: %v, want %v", after, before)
 	}
 }
 
