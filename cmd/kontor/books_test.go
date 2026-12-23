@@ -128,3 +128,30 @@ func TestBooksHoldUpNothing(t *testing.T) {
 		t.Error("reading the books holds the lock")
 	}
 }
+
+// The lock lies in the trash of the music. With that disk away no change can
+// run, and the audiobooks are read without it; nothing is made in its place.
+func TestScanBooksWithoutMusicDisk(t *testing.T) {
+	music, _ := oneOfEach(t)
+	disk := filepath.Join(t.TempDir(), "disk")
+	settingsText(t, func(text string) string {
+		return strings.Replace(text, "trash: "+music[model.RootTrash]+"\n", "trash: "+disk+"/trash\n", 1)
+	})
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+
+	for _, state := range []string{"no mount point", "empty mount point"} {
+		if result, err := a.scanBooks(context.Background(), booksName); err != nil || result.Books != 1 {
+			t.Errorf("%s: %+v, %v", state, result, err)
+		}
+		if exists(disk + "/trash") {
+			t.Errorf("%s: a trash was made", state)
+		}
+		if err := os.MkdirAll(disk, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

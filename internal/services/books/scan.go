@@ -45,7 +45,7 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 	var result Result
 	var todo map[string][]model.File
 	// First without the lock: a folder that does not answer must not hold up
-	// the changes of the others.
+	// the changes of the others. look asks again, as the wait can be long.
 	if err = identify(found); err == nil {
 		err = still(func() error {
 			var err error
@@ -68,6 +68,9 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 // look compares the folders with the catalogue: it drops the books that are
 // gone and returns the files of those to read.
 func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]model.File, error) {
+	if err := identify(lib); err != nil {
+		return Result{}, nil, err
+	}
 	audio, bare, err := scan.List(ctx, lib.Folders, model.RootLibrary)
 	if err != nil {
 		return Result{}, nil, err
@@ -139,9 +142,14 @@ func (s *Service) again(lib *shelf) ([]string, error) {
 // folder for a disc go to the book above, by their names below it:
 //
 //	Fog/desc.txt, Fog/CD1/1.mp3 ─► Fog: desc.txt, CD1/1.mp3
+//
+// Hidden files belong to no book: macOS leaves "._1.mp3" beside "1.mp3".
 func gather(audio, bare map[string][]model.File) map[string][]model.File {
 	out := map[string][]model.File{}
 	for folder, list := range audio {
+		if !slices.ContainsFunc(list, func(f model.File) bool { return !hidden(f) && scan.Music(f.Name) }) {
+			continue
+		}
 		book, below := folder, ""
 		if above := path.Dir(folder); above != "." && disc.MatchString(path.Base(folder)) {
 			book, below = above, path.Base(folder)
@@ -157,6 +165,7 @@ func gather(audio, bare map[string][]model.File) map[string][]model.File {
 		if audio[folder] == nil {
 			out[folder] = append(out[folder], bare[folder]...)
 		}
+		out[folder] = slices.DeleteFunc(out[folder], hidden)
 		// What lies in the book itself goes before what its discs have.
 		slices.SortFunc(out[folder], func(a, b model.File) int {
 			return cmp.Or(cmp.Compare(strings.Count(a.Name, "/"), strings.Count(b.Name, "/")), cmp.Compare(a.Name, b.Name))
@@ -164,6 +173,8 @@ func gather(audio, bare map[string][]model.File) map[string][]model.File {
 	}
 	return out
 }
+
+func hidden(file model.File) bool { return strings.HasPrefix(path.Base(file.Name), ".") }
 
 // readAll reads many books, several at once, and stores each as it is done.
 func (s *Service) readAll(ctx context.Context, lib *shelf, todo map[string][]model.File) error {
