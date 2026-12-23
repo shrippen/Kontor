@@ -185,3 +185,18 @@ func TestFetchHave(t *testing.T) {
 		t.Errorf("queued %q", w.getter.queued)
 	}
 }
+
+// A page opened before the name was learned sends the ID again: the learned
+// name counts.
+func TestWatchLearnedName(t *testing.T) {
+	w := newWorld(t)
+	if err := w.releases(context.Background(), bo, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Watch([]model.Artist{{ID: bo, Name: bo}}); err != nil {
+		t.Fatal(err)
+	}
+	if page, err := w.Discography(bo); err != nil || page.Name != "Bo" {
+		t.Errorf("%q %v", page.Name, err)
+	}
+}
