@@ -2,7 +2,8 @@
 // B-01 to B-04) and what the inbox found (W-03). It changes no music, so it
 // runs while the library is read-only too.
 //
-//	Run ── every hour ──► Pass: ask artists due ─► hand over what is new
+//	Run ── every hour ──► read the favourites
+//	 │                 └► Pass: ask artists due ─► hand over what is new
 //	 │                                             └► send what is untold
 //	 └─ AskSearch / AskReleases ─► queue ─► MusicBrainz
 package watch
@@ -101,6 +102,7 @@ type Service struct {
 	query  string             // of the last search that was answered
 	found  []model.Artist     // its answer
 	liked  []model.Artist     // as last read
+	unread error              // why reading them failed last, or nil
 }
 
 // failure is why and when asking for an artist failed last.
@@ -134,8 +136,8 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	tick := time.NewTicker(beat)
 	defer tick.Stop()
+	s.readLikes(ctx)
 	for {
-		s.readLikes(ctx)
 		if err := s.Pass(ctx, time.Now()); err != nil && ctx.Err() == nil {
 			slog.Error("watch artists", "err", err)
 		}
@@ -143,6 +145,7 @@ func (s *Service) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
+			s.readLikes(ctx)
 		case <-s.wake:
 		}
 	}
@@ -159,11 +162,13 @@ func (s *Service) readLikes(ctx context.Context) {
 	}
 	if err != nil {
 		slog.Warn("read the favourites", "err", err)
-		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.liked = liked
+	s.unread = err
+	if err == nil {
+		s.liked = liked
+	}
 }
 
 // Pass asks for the releases of the artists that are due, has new ones

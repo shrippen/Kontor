@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -271,9 +272,36 @@ func TestWatchAfterFailure(t *testing.T) {
 type likes struct {
 	artists []model.Artist
 	err     error
+	asked   atomic.Int32
 }
 
-func (l *likes) Favourites(context.Context) ([]model.Artist, error) { return l.artists, l.err }
+func (l *likes) Favourites(context.Context) ([]model.Artist, error) {
+	l.asked.Add(1)
+	return l.artists, l.err
+}
+
+// The favourites are read at the start and on the beat, not with each pass
+// the owner starts; the page says why there are none.
+func TestLikesOnBeat(t *testing.T) {
+	w := newWorld(t)
+	from := &likes{err: errors.New("down")}
+	w.UseFavourites(from)
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { w.Run(ctx); close(done) }()
+	defer func() { stop(); <-done }()
+
+	for range 3 {
+		w.poke()
+		time.Sleep(20 * time.Millisecond)
+	}
+	if n := from.asked.Load(); n != 1 {
+		t.Errorf("asked %d times", n)
+	}
+	if got, err := w.Overview(); err != nil || !got.Favourites || got.Unread == nil {
+		t.Errorf("%+v %v", got, err)
+	}
+}
 
 // Favourites come first, whatever their number of albums; one without an ID
 // gets that of the library, unless two artists share the name. An outage

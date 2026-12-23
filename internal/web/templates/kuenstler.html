@@ -37,8 +37,9 @@
   </table></div>{{else}}<p class="sub">{{t $l "watch.nothing"}}</p>{{end}}{{end}}
   </div></section>
 
+{{if .Unread}}<p class="callout callout-warn">{{t $l "watch.unread" .Unread.Error}}</p>{{end}}
 {{if .All}}<section id="vorschlaege"><h2 class="h-label">{{t $l "watch.suggestions"}}</h2>
-  <p class="sub">{{t $l "watch.suggested" (num $l .All)}}</p>
+  <p class="sub">{{if .Favourites}}{{t $l "watch.suggested" (num $l .All)}}{{else}}{{t $l "watch.suggested.albums" (num $l .All)}}{{end}}</p>
   <form class="stack" method="post" action="/kuenstler/beobachten">
     <div class="watch-grid">{{range .Suggestions}}<div><input type="hidden" name="name.{{.ID}}" value="{{.Name}}">{{template "check" (list "id" .ID false .Name)}} <a class="sub" href="/kuenstler/{{.ID}}">{{if .Liked}}{{t $l "watch.liked"}}{{if .Albums}} · {{end}}{{end}}{{if .Albums}}{{t $l "watch.albums" (num $l .Albums)}}{{end}}</a></div>{{end}}</div>
     <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "watch.picked"}}</button></div>

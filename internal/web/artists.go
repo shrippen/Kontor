@@ -66,7 +66,9 @@ type artistsData struct {
 	Query       string
 	Search      watch.Search
 	Suggestions []watch.Suggestion // of this page
-	All         int                // suggestions on all pages
+	Favourites  bool
+	Unread      error // why the favourites are not known, or nil
+	All         int   // suggestions on all pages
 	Back, More  string
 }
 
@@ -78,7 +80,8 @@ func (s *server) artistsPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	params := r.URL.Query()
-	data := artistsData{Fresh: shownNews(found.Fresh), Announced: shownNews(found.Announced), Query: params.Get(queryField), All: len(found.Suggestions)}
+	data := artistsData{Fresh: shownNews(found.Fresh), Announced: shownNews(found.Announced), Query: params.Get(queryField), All: len(found.Suggestions),
+		Favourites: found.Favourites, Unread: found.Unread}
 	data.Fresh.CanFetch = found.CanFetch
 	data.Search = s.artists.Searched(data.Query)
 	for _, profile := range found.Watched {

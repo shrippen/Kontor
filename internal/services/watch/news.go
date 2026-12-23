@@ -35,6 +35,8 @@ type Overview struct {
 	Announced   []model.News
 	Watched     []Profile
 	Suggestions []Suggestion // the favourites first, then by albums
+	Favourites  bool         // they are asked for
+	Unread      error        // why that failed last, or nil
 	CanFetch    bool
 }
 
@@ -50,9 +52,9 @@ func (s *Service) Overview() (Overview, error) {
 	}
 
 	s.mu.Lock()
-	liked := s.liked
+	liked, unread := s.liked, s.unread
 	s.mu.Unlock()
-	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched, liked), CanFetch: s.getter.Ready()}
+	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched, liked), Favourites: s.likes != nil, Unread: unread, CanFetch: s.getter.Ready()}
 	for _, w := range watched {
 		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.failure(w.ID).err})
 	}
