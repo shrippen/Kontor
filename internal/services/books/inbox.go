@@ -105,8 +105,7 @@ func (s *Service) units(ctx context.Context) (out map[string]unit, there bool, e
 		one := unit{lib: lib, files: out[book].files}
 		for _, file := range slices.Concat(audio[folder], bare[folder]) {
 			file.Name = strings.TrimPrefix(path.Join(folder, file.Name), book+"/")
-			// "._01.mp3" is what a Mac leaves beside a file.
-			if !strings.HasPrefix(path.Base(file.Name), ".") {
+			if !hidden(file) {
 				one.files = append(one.files, file)
 			}
 		}

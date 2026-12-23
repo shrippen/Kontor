@@ -756,3 +756,16 @@ func TestTakeInWithFFmpeg(t *testing.T) {
 		t.Errorf("chapters %q", got)
 	}
 }
+
+// A title may begin with dots; only what a Mac leaves beside a file is no
+// part of a book.
+func TestInboxDottedTitle(t *testing.T) {
+	w := newIntake(t)
+	const folder = "auto/Audiobooks/Ewig"
+	testkit.Audio(t, w.path(folder+"/...und ewig.m4b"), model.Tags{"ALBUM": {"...und ewig"}})
+	write(t, w.path(folder+"/._...und ewig.m4b"), "a Mac was here")
+	w.pass(t)
+	if found, err := w.Arrival(folder); err != nil || found.Audio != 1 || found.Problem != "" {
+		t.Errorf("got %d audio files, problem %q, %v", found.Audio, found.Problem, err)
+	}
+}
