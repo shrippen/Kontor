@@ -46,7 +46,7 @@ var (
 	errContent  = errors.New("the content to write is not the one planned")
 	ErrPeople   = errors.New("a role in the list of people would be lost")
 	// ErrOdd means TagLib would damage a tag it is not asked to change.
-	ErrOdd    = errors.New("this M4A file has a tag that writing would change, double or lose")
+	ErrOdd    = errors.New("this file has a tag that writing would change, double or lose")
 	ErrFolder = errors.New("music folder is not there")
 )
 

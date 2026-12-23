@@ -1,10 +1,12 @@
 package web_test
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -47,8 +49,9 @@ func editForm(body string) url.Values {
 	return form
 }
 
-// editServer serves an album of two tracks; nothing writes before watching.
-func editServer(t *testing.T) (server *httptest.Server, in *inbox.Service, dir string) {
+// editServer serves an album of two tracks and what add puts in its folder;
+// nothing writes before watching.
+func editServer(t *testing.T, add ...func(dir string)) (server *httptest.Server, in *inbox.Service, dir string) {
 	t.Helper()
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
@@ -59,6 +62,9 @@ func editServer(t *testing.T) (server *httptest.Server, in *inbox.Service, dir s
 	dir = filepath.Join(folders[model.RootLibrary], "Ann B", "Fog #1")
 	testkit.Audio(t, filepath.Join(dir, "1.flac"), model.Tags{"ALBUM": {"Fog"}, "TITLE": {"One"}, "GENRE": {"Pop"}, "ISRC": {"X1"}})
 	testkit.Audio(t, filepath.Join(dir, "2.flac"), model.Tags{"ALBUM": {"Fog"}, "TITLE": {"Two"}, "GENRE": {"Rock"}, "ISRC": {"X2"}})
+	for _, put := range add {
+		put(dir)
+	}
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
 	server, in = serveInbox(t, d, lib, folders, nil)
 	if _, err := lib.Scan(context.Background()); err != nil {
@@ -152,4 +158,33 @@ func editShows(t *testing.T, server *httptest.Server, want string) string {
 	}
 	t.Fatalf("no %q:\n%s", want, body)
 	return ""
+}
+
+// The page says which file and tag stand in the way, in place of a preview.
+func TestEditUnfit(t *testing.T) {
+	const written, named = "ITUNNORM", "iTunNORM"
+	server, in, _ := editServer(t, func(dir string) {
+		path := filepath.Join(dir, "3.m4b")
+		testkit.Audio(t, path, model.Tags{"ALBUM": {"Fog"}, "TITLE": {"Three"}, written: {"1"}})
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, bytes.Replace(data, []byte(written), []byte(named), 1), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	})
+	watching(t, in)
+	until(t, queues[in].Serving)
+
+	_, body := get(t, server, editPath, "de")
+	form := editForm(body)
+	form.Set("a.LABEL", "New")
+	if code, _ := postLocation(t, server, editPath, form); code != http.StatusSeeOther {
+		t.Fatalf("preview: %d", code)
+	}
+	body = editShows(t, server, "3.m4b: Beim Schreiben ginge der Tag „"+named+"“ verloren")
+	if strings.Contains(body, "In die Dateien schreiben") {
+		t.Errorf("writing is offered:\n%s", body)
+	}
 }

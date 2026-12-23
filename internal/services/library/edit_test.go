@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -305,5 +306,37 @@ func TestEditPreviewOutdated(t *testing.T) {
 	}
 	if edit = w.settled(t); !errors.Is(edit.Failed, change.ErrChanged) {
 		t.Errorf("a file is gone: %+v", edit)
+	}
+}
+
+// A file whose tags cannot be written is told instead of a preview that
+// would fail, and stays as it is.
+func TestEditUnfit(t *testing.T) {
+	const small = "iTunNORM"
+	w := editing(t)
+	name := editFolder + "/3.m4b"
+	w.audio(t, name, model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Three"}, strings.ToUpper(small): {"1"}})
+	data, err := os.ReadFile(w.path(name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(w.path(name), bytes.Replace(data, []byte(strings.ToUpper(small)), []byte(small), 1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	before := testkit.Tree(t, w.folders[model.RootLibrary])
+
+	want := w.untouched(t)
+	want.Album["LABEL"] = "New"
+	if err := w.library.AskEdit(editFolder, want); err != nil {
+		t.Fatal(err)
+	}
+	edit := w.settled(t)
+	var unfit *change.UnfitError
+	if !errors.As(edit.Failed, &unfit) || unfit.File != "3.m4b" || unfit.Tag != small || edit.Planned != 0 {
+		t.Errorf("%+v", edit)
+	}
+	if !maps.Equal(testkit.Tree(t, w.folders[model.RootLibrary]), before) {
+		t.Error("the preview wrote")
 	}
 }
