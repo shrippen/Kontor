@@ -4,8 +4,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 )
 
@@ -53,17 +53,63 @@ const (
 	DropPreview Preview = "drop" // its files changed
 )
 
-// Put stores what the files of a book say. The draft stays.
-func (r *WaitingBooks) Put(book model.WaitingBook, preview Preview) error {
+// Look is a moment in the record of changes, from before the inbox is listed.
+// Changes move its files one by one: a list made meanwhile shows half a book.
+type Look struct {
+	last int64  // the newest change
+	open string // JSON: the changes that were planned or not over
+}
+
+// Look returns this moment.
+func (r *WaitingBooks) Look() (Look, error) {
+	var out Look
+	err := r.db.QueryRow("SELECT ifnull(max(id), 0), json_group_array(id) FILTER (WHERE state = ? OR state IN (SELECT value FROM json_each(?))) FROM changes",
+		model.StatePlanned, openStates()).Scan(&out.last, &out.open)
+	return out, err
+}
+
+// untouched is true if no change moved files of folder ?1 since a Look (its
+// last ?2, its open ?3), nor may still; ?4 is openStates. Two do not count:
+//
+//	a change below the folder of a library itself: it moves books, not what lies there
+//	a stuck one, if the book is not on the list: the owner has to see it there
+var untouched = fmt.Sprintf(`(?1 NOT LIKE '%%/%%/%%' OR NOT EXISTS (
+	SELECT 1 FROM changes c JOIN steps s ON s.change_id = c.id
+	WHERE c.state <> '%s' AND NOT (c.state = '%[3]s' AND NOT EXISTS (SELECT 1 FROM waiting_books w WHERE w.folder = ?1))
+		AND (c.id > ?2 OR c.id IN (SELECT value FROM json_each(?3)) OR c.state IN (SELECT value FROM json_each(?4)))
+		AND ((s.from_root = '%[2]s' AND s.from_rel > ?1 || '/' AND s.from_rel < ?1 || '0')
+			OR (s.to_root = '%[2]s' AND s.to_rel > ?1 || '/' AND s.to_rel < ?1 || '0'))))`, model.StatePlanned, model.RootInbox, model.StateStuck)
+
+func openStates() string {
+	out, _ := json.Marshal(model.OpenStates) // strings
+	return string(out)
+}
+
+// Put stores what the files of a book say. The draft stays. done is false if a
+// change moved some since the look: then nothing is stored.
+func (r *WaitingBooks) Put(look Look, book model.WaitingBook, preview Preview) (done bool, err error) {
 	entry, err := json.Marshal(book.BookEntry)
 	if err != nil {
-		return err
+		return false, err
 	}
-	_, err = r.db.Exec(`INSERT INTO waiting_books (folder, library, entry, problem) VALUES (?1, ?2, ?3, ?4)
-		ON CONFLICT (folder) DO UPDATE SET library = ?2, entry = ?3, problem = ?4,
-			work = iif(?5 = 'keep', work, ''), plan = iif(?5 = 'keep', plan, 0)`,
-		book.Folder, book.Library, string(entry), book.Problem, preview)
-	return err
+	return did(r.db.Exec(`INSERT INTO waiting_books (folder, library, entry, problem) SELECT ?1, ?5, ?6, ?7 WHERE `+untouched+`
+		ON CONFLICT (folder) DO UPDATE SET library = ?5, entry = ?6, problem = ?7,
+			work = iif(?8 = 'keep', work, ''), plan = iif(?8 = 'keep', plan, 0)`,
+		book.Folder, look.last, look.open, openStates(), book.Library, string(entry), book.Problem, preview))
+}
+
+// Gone forgets a book whose folder a look did not find. done is false if a
+// change moved it since: then it stays.
+func (r *WaitingBooks) Gone(look Look, folder string) (done bool, err error) {
+	return did(r.db.Exec("DELETE FROM waiting_books WHERE folder = ?1 AND "+untouched, folder, look.last, look.open, openStates()))
+}
+
+func did(res sql.Result, err error) (bool, error) {
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // SetDraft keeps what the owner entered. The preview showed something else.
@@ -82,26 +128,17 @@ func (r *WaitingBooks) SetPlan(folder, work string, plan int64) error {
 }
 
 func (r *WaitingBooks) set(folder, what string, values ...any) error {
-	res, err := r.db.Exec("UPDATE waiting_books SET "+what+" WHERE folder = ?", append(values, folder)...)
-	if err != nil {
-		return err
-	}
-	if n, err := res.RowsAffected(); err != nil || n > 0 {
+	done, err := did(r.db.Exec("UPDATE waiting_books SET "+what+" WHERE folder = ?", append(values, folder)...))
+	if err != nil || done {
 		return err
 	}
 	return ErrNoBook
 }
 
-// Drop forgets books that left the inbox.
-func (r *WaitingBooks) Drop(folders ...string) error {
-	return db.Tx(r.db, func(tx *sql.Tx) error {
-		for _, folder := range folders {
-			if _, err := tx.Exec("DELETE FROM waiting_books WHERE folder = ?", folder); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+// Drop forgets a book that was taken in.
+func (r *WaitingBooks) Drop(folder string) error {
+	_, err := r.db.Exec("DELETE FROM waiting_books WHERE folder = ?", folder)
+	return err
 }
 
 func scanWaiting(row scanner) (model.WaitingBook, error) {

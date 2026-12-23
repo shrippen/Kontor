@@ -108,7 +108,12 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	out.WaitingBook, out.Joins = book, joins(book)
 	out.Failed = queue.Err(askPreview, book.Folder)
 	if book.Plan == 0 {
-		return out, nil
+		// An undo may have stuck halfway: that is no book yet.
+		id, state, err := s.shelves[book.Library].Changes.Tried(book.Folder)
+		if state.Open() {
+			out.Open = id
+		}
+		return out, err
 	}
 	// The failure of an older preview says nothing of this one.
 	var failed *storeError

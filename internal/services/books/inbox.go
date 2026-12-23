@@ -64,10 +64,26 @@ func (s *Service) Watch(ctx context.Context) {
 		roots = append(roots, root)
 	}
 	watch.Follow(ctx, roots, s.in.Quiet, func() {
-		if err := s.Pass(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		if err := s.catchUp(ctx); err != nil && ctx.Err() == nil {
 			slog.Error("look for audiobooks in the inbox", "err", err)
 		}
 	})
+}
+
+// catchUp looks again while books are left out that a change is moving: it may
+// end without another write to the inbox.
+func (s *Service) catchUp(ctx context.Context) error {
+	for {
+		seen, err := s.pass(ctx, time.Now())
+		if err != nil || seen == all {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(max(s.in.Quiet, time.Second)):
+		}
+	}
 }
 
 // unit is a folder that is one book, with the files in it and below.
@@ -146,46 +162,92 @@ func (s *Service) bookOf(folder string) (lib *shelf, book string) {
 	return nil, ""
 }
 
+// seen says what a pass looked at.
+type seen int
+
+const (
+	all  seen = iota
+	some      // a change was moving a book
+)
+
 // Pass compares the inbox with the books that wait: it reads what is new or
-// changed and quiet, and forgets what is gone.
+// changed and quiet, and forgets what is gone. A book that a change moves
+// meanwhile, or may still, stays as it is.
 func (s *Service) Pass(ctx context.Context, now time.Time) error {
+	_, err := s.pass(ctx, now)
+	return err
+}
+
+func (s *Service) pass(ctx context.Context, now time.Time) (seen, error) {
+	// First of all: what a change moves from here on makes the rest outdated.
+	look, err := s.in.Waiting.Look()
+	if err != nil {
+		return all, err
+	}
 	units, there, err := s.units(ctx)
 	if err != nil || !there {
-		return err
+		return all, err
 	}
 	waiting, err := s.in.Waiting.All()
 	if err != nil {
-		return err
+		return all, err
 	}
 
-	var gone []string
+	var left []string
 	before := map[string]model.WaitingBook{}
 	for _, book := range waiting {
 		before[book.Folder] = book
-		if _, here := units[book.Folder]; !here {
-			gone = append(gone, book.Folder)
+		if _, here := units[book.Folder]; here {
+			continue
 		}
-	}
-	if err := s.in.Waiting.Drop(gone...); err != nil {
-		return err
+		done, err := s.in.Waiting.Gone(look, book.Folder)
+		if err != nil {
+			return all, err
+		}
+		if !done {
+			left = append(left, book.Folder)
+		}
 	}
 	for folder, one := range units {
 		if !one.quiet(now.Add(-s.in.Quiet)) {
 			continue
 		}
-		if err := s.wait(ctx, folder, one, before[folder]); err != nil {
-			return err
+		done, err := s.wait(ctx, look, folder, one, before[folder])
+		if err != nil {
+			return all, err
+		}
+		if !done {
+			left = append(left, folder)
 		}
 	}
-	return s.tidy()
+	if err := s.tidy(); err != nil {
+		return all, err
+	}
+	return s.missed(left)
 }
 
-// wait reads a book of the inbox and puts it on the list, unless it is there as it is.
-func (s *Service) wait(ctx context.Context, folder string, one unit, before model.WaitingBook) error {
+// missed says whether a book left out is worth another look soon. A stuck
+// change is not: it waits for the owner, and going on writes to the inbox.
+func (s *Service) missed(folders []string) (seen, error) {
+	for _, folder := range folders {
+		_, state, err := s.shelves[s.names[0]].Changes.Tried(folder)
+		if err != nil {
+			return all, err
+		}
+		if state != model.StateStuck {
+			return some, nil
+		}
+	}
+	return all, nil
+}
+
+// wait reads a book of the inbox and puts it on the list, unless it is there
+// as it is. done is false if a change moves it.
+func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one unit, before model.WaitingBook) (done bool, err error) {
 	preview := repos.DropPreview
 	if before.Library == one.lib.Name && scan.Same(filesOf(before), one.files) {
 		if !before.Again && (!before.Unchaptered || s.chapters == nil) {
-			return nil
+			return true, nil
 		}
 		preview = repos.KeepPreview
 	}
@@ -197,16 +259,16 @@ func (s *Service) wait(ctx context.Context, folder string, one unit, before mode
 	} else {
 		entry, err := s.read(ctx, one.lib, place, one.files)
 		if err != nil {
-			return err
+			return false, err
 		}
 		found.BookEntry, found.Problem = entry, problemOf(entry)
 	}
 
 	there, err := scan.Exists(one.lib.Folders, place)
 	if err != nil || !there {
-		return err // it moved while it was read
+		return true, err // it moved while it was read
 	}
-	return s.in.Waiting.Put(found, preview)
+	return s.in.Waiting.Put(look, found, preview)
 }
 
 func filesOf(book model.WaitingBook) []model.File {
