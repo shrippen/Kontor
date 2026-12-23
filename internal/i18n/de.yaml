@@ -715,6 +715,8 @@ arrival.reload: Eingaben behalten und neu laden
 arrival.refused.felder: "Du hast Felder geändert. Sie sind gespeichert, aber die Vorschau galt den alten: Lass dir eine neue zeigen."
 arrival.refused.draft: "Titel und Autor braucht jedes Buch, das Jahr hat vier Ziffern, die ASIN zehn Zeichen, und ein Teil braucht eine Reihe. Deine Eingaben sind gespeichert."
 arrival.refused.notnow: An diesem Buch arbeitet Kontor gerade. Versuche es danach noch einmal.
+arrival.newer: "Diese Felder waren inzwischen anders gespeichert, als die Seite zeigte, und sind so geblieben:"
+arrival.refused.nopreview: "Es gibt keine Vorschau mehr, weil sich Felder oder Dateien geändert haben. Lass dir eine neue zeigen."
 arrival.refused.noplan: Es gibt inzwischen eine andere Vorschau. Prüfe sie, bevor du einlagerst.
 arrival.refused.offer: "Audible wurde inzwischen etwas anderes gefragt. Übernommen ist nichts, deine Eingaben sind gespeichert."
 arrival.refused.full: "Es warten schon zu viele Aufträge. Deine Eingaben sind gespeichert, versuche es gleich noch einmal."

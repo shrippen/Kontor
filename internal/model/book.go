@@ -133,10 +133,11 @@ type WaitingBook struct {
 	Taken  *Book       // the offer the owner took fields from last
 }
 
-// Wanted is the book as it shall be taken in.
+// Wanted is the book as it shall be taken in, in its clean form: what its files
+// say stands in the database as they have it.
 func (w WaitingBook) Wanted() Book {
 	if w.Draft != nil {
-		return *w.Draft
+		return w.Draft.Clean()
 	}
-	return w.Book
+	return w.Book.Clean()
 }

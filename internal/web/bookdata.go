@@ -77,7 +77,16 @@ func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
 			fields = append(fields, books.BookField(field))
 		}
 	}
-	s.toArrival(w, r, folder, s.books.Take(folder, edits, r.PostForm.Get("angebot"), fields))
+	newer, err := s.books.Take(folder, edits, books.Picks{ASIN: r.PostForm.Get("angebot"), Fields: fields, Newer: newerThan(r.PostForm)})
+	if err != nil || len(newer) == 0 {
+		s.toArrival(w, r, folder, err)
+		return
+	}
+	query := url.Values{folderField: {folder}}
+	for _, field := range newer {
+		query.Add(newerField, string(field))
+	}
+	http.Redirect(w, r, arrivalPath+"?"+query.Encode(), http.StatusSeeOther)
 }
 
 // toAudible leads back to what Audible says, or to why it was not asked.

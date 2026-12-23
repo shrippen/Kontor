@@ -104,6 +104,11 @@ func (w intake) searched(t *testing.T, draft model.Book) Arrival {
 	return w.answered(t)
 }
 
+// picked is a choice on a page just opened.
+func picked(asin string, fields ...BookField) Picks {
+	return Picks{ASIN: asin, Fields: fields, Newer: func(BookField, string) bool { return false }}
+}
+
 // cleanFog is audibleFog as it is kept.
 var cleanFog = model.Book{ASIN: "B000000001", Title: "Fog", Subtitle: "A Novel", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob, Ray", "Eve"},
 	Series: []model.BookSeries{{Name: "Weather", Part: "2.5"}}, Date: "2021", Language: "german", Description: "It is dark.\n\nVery <b>dark</b>.", Length: time.Hour}
@@ -138,13 +143,13 @@ func TestAudibleTake(t *testing.T) {
 	}
 
 	edits := Edits{FieldYear: "1999"}
-	if err := w.Take(fogFolder, edits, "B000000002", nil); !errors.Is(err, ErrOffer) {
+	if _, err := w.Take(fogFolder, edits, Picks{ASIN: "B000000002"}); !errors.Is(err, ErrOffer) {
 		t.Errorf("another book: %v", err)
 	}
-	if err := w.Take(fogFolder, edits, cleanFog.ASIN, []BookField{"narrators", "series", "year", "asin", "authors", "nonsense"}); err != nil {
+	if _, err := w.Take(fogFolder, edits, picked(cleanFog.ASIN, "narrators", "series", "year", "asin", "authors", "nonsense")); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.Take(fogFolder, edits, cleanFog.ASIN, nil); !errors.Is(err, ErrOffer) {
+	if _, err := w.Take(fogFolder, edits, picked(cleanFog.ASIN)); !errors.Is(err, ErrOffer) {
 		t.Errorf("twice: %v", err)
 	}
 	found = w.arrival(t, fogFolder)
@@ -289,7 +294,11 @@ func TestAudibleBesideJoining(t *testing.T) {
 
 func TestCleanBook(t *testing.T) {
 	long := strings.Repeat("ü", maxText+5)
-	got := cleanBook(model.Book{ASIN: "b000000001", Title: " A\r\nB\x00\xff ", Authors: slices.Repeat([]string{"a", " "}, maxList), Date: "soon",
+	var many []string // more than are kept, each second blank
+	for i := range 2 * maxList {
+		many = append(many, strings.Repeat("a", i%2*i))
+	}
+	got := cleanBook(model.Book{ASIN: "b000000001", Title: " A\r\nB\x00\xff ", Authors: many, Date: "soon",
 		Series: []model.BookSeries{{Name: " ", Part: "1"}}, Description: long, Length: -time.Hour})
 	if got.ASIN != "B000000001" || got.Title != "A B" || len(got.Authors) != maxList/2 || got.Date != "" || got.Series != nil || got.Length != 0 {
 		t.Errorf("%+v", got.Authors)

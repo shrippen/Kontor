@@ -203,10 +203,8 @@ func seriesOf(b model.Book) string {
 	return b.Series[0].Name + " · " + b.Series[0].Part
 }
 
-// same compares a field but for the blanks, which a form does not keep.
-func (f field) same(a, b model.Book) bool {
-	return slices.Equal(strings.Fields(f.text(a)), strings.Fields(f.text(b)))
-}
+// same compares a field of two books in their clean form.
+func (f field) same(a, b model.Book) bool { return f.text(a) == f.text(b) }
 
 // Choice is a field Audible has otherwise. Preset says that its value is
 // marked: not where the owner has changed the field by hand.
@@ -222,21 +220,29 @@ func (a Arrival) Choices() []Choice {
 		return nil
 	}
 	var out []Choice
-	mine := a.Wanted()
+	mine, files := a.Wanted(), a.Book.Clean()
 	for _, f := range dataFields {
 		if f.text(*a.Offer) == "" || f.same(mine, *a.Offer) {
 			continue
 		}
-		byHand := !f.same(mine, a.Book) && (a.Taken == nil || !f.same(mine, *a.Taken))
+		byHand := !f.same(mine, files) && (a.Taken == nil || !f.same(mine, *a.Taken))
 		out = append(out, Choice{Field: f.name, Mine: f.text(mine), Theirs: f.text(*a.Offer), Preset: !byHand})
 	}
 	return out
 }
 
-// Take keeps the edits and puts fields of the offer with this ASIN into the
-// draft. A field edited on the same page stays: what the owner writes goes
-// before what was marked.
-func (s *Service) Take(folder string, edits Edits, asin string, fields []BookField) error {
+// Picks are what the owner chose of an offer, on a page that may be old.
+type Picks struct {
+	ASIN   string      // of the offer
+	Fields []BookField // to take from it
+	// Newer says of a field as stored that the page showed another.
+	Newer func(field BookField, stored string) bool
+}
+
+// Take keeps the edits and puts fields of an offer into the draft. A field
+// edited on the same page stays: what the owner writes goes before what was
+// marked. So does one stored since the page was opened; those are returned.
+func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookField, err error) {
 	s.turn.Lock()
 	defer s.turn.Unlock()
 	found, err := s.save(folder, edits)
@@ -244,15 +250,20 @@ func (s *Service) Take(folder string, edits Edits, asin string, fields []BookFie
 		err = found.free()
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.in.Waiting.Change(folder, func(book *model.WaitingBook) error {
-		if book.Offer == nil || book.Offer.ASIN != asin {
+	err = s.in.Waiting.Change(folder, func(book *model.WaitingBook) error {
+		if book.Offer == nil || book.Offer.ASIN != picks.ASIN {
 			return ErrOffer
 		}
 		draft := book.Wanted()
+		stored := Texts(draft)
 		for _, f := range dataFields {
-			if slices.Contains(fields, f.name) && !edits.has(f.name) && f.text(*book.Offer) != "" {
+			switch {
+			case !slices.Contains(picks.Fields, f.name) || edits.has(f.name) || f.text(*book.Offer) == "" || f.same(draft, *book.Offer):
+			case picks.newer(f.name, stored):
+				newer = append(newer, f.name)
+			default:
 				f.take(&draft, *book.Offer)
 			}
 		}
@@ -260,6 +271,12 @@ func (s *Service) Take(folder string, edits Edits, asin string, fields []BookFie
 		book.Taken, book.Offer = book.Offer, nil
 		return nil
 	})
+	return newer, err
+}
+
+// newer asks for the part with the series: they are chosen together.
+func (p Picks) newer(name BookField, stored map[BookField]string) bool {
+	return p.Newer(name, stored[name]) || name == FieldSeries && p.Newer(FieldPart, stored[FieldPart])
 }
 
 var paragraphs = regexp.MustCompile(`\n{3,}`)
@@ -267,20 +284,20 @@ var paragraphs = regexp.MustCompile(`\n{3,}`)
 // cleanBook keeps of a foreign book what a waiting one has fields for, each in
 // the form and length these take.
 func cleanBook(b model.Book) model.Book {
-	out := model.Book{ASIN: strings.ToUpper(line(b.ASIN)), Title: line(b.Title), Subtitle: line(b.Subtitle), Authors: people(b.Authors),
-		Narrators: people(b.Narrators), Language: line(b.Language), Length: max(b.Length, 0)}
-	if len(b.Date) >= len("2006") && draftYear.MatchString(b.Date[:len("2006")]) {
-		out.Date = b.Date[:len("2006")]
-	}
+	out := model.Book{ASIN: line(b.ASIN), Title: line(b.Title), Subtitle: line(b.Subtitle), Authors: people(b.Authors),
+		Narrators: people(b.Narrators), Language: line(b.Language), Date: b.Date, Length: max(b.Length, 0)}
 	if len(b.Series) > 0 && line(b.Series[0].Name) != "" {
 		out.Series = []model.BookSeries{{Name: line(b.Series[0].Name), Part: line(b.Series[0].Part)}}
 	}
 
 	var lines []string
 	for text := range strings.SplitSeq(cut(visible(b.Description), maxText), "\n") {
-		lines = append(lines, strings.Join(strings.FieldsFunc(text, blank), " "))
+		lines = append(lines, strings.Join(strings.Fields(text), " "))
 	}
-	out.Description = strings.TrimSpace(paragraphs.ReplaceAllString(strings.Join(lines, "\n"), "\n\n"))
+	out.Description = paragraphs.ReplaceAllString(strings.Join(lines, "\n"), "\n\n")
+	if out = out.Clean(); !draftYear.MatchString(out.Date) {
+		out.Date = ""
+	}
 	return out
 }
 
@@ -288,17 +305,13 @@ func people(names []string) []string {
 	var out []string
 	for _, name := range names[:min(len(names), maxList)] {
 		// The semicolon parts people in a field and in the tags.
-		if name = line(strings.ReplaceAll(name, ";", ",")); name != "" {
-			out = append(out, name)
-		}
+		out = append(out, line(strings.ReplaceAll(name, ";", ",")))
 	}
 	return out
 }
 
-// line is a text without line breaks and signs nobody sees.
-func line(text string) string {
-	return cut(strings.Join(strings.FieldsFunc(visible(text), blank), " "), maxLine)
-}
+// line is a text of bearable length without signs nobody sees.
+func line(text string) string { return cut(strings.TrimSpace(visible(text)), maxLine) }
 
 // blank is what words are parted by: spaces, and control signs with them.
 func blank(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }
