@@ -38,11 +38,11 @@ func News(watched []model.Watched, groups map[string][]model.ReleaseGroup, known
 			if found[g.ID] == nil {
 				found[g.ID] = &model.News{Group: g, By: artist, Got: known.Got[g.ID]}
 			}
-			if found[g.ID].By.Mode != model.WatchFetch && artist.Mode == model.WatchFetch {
-				found[g.ID].By = artist
-			}
-			if found[g.ID].By.ID == artist.ID {
-				found[g.ID].Out = out(g.FirstDate, artist.Since, known.Today)
+			// The first artist it is fetched for counts, before that one
+			// whose day is sure.
+			sure := out(g.FirstDate, artist.Since, known.Today)
+			if n := found[g.ID]; n.By.ID == artist.ID || fetchRank(artist, sure) > fetchRank(n.By, n.Out) {
+				n.By, n.Out = artist, sure
 			}
 			found[g.ID].Artists = append(found[g.ID].Artists, artist.Name)
 		}
@@ -61,6 +61,19 @@ func News(watched []model.Watched, groups map[string][]model.ReleaseGroup, known
 	slices.SortFunc(announced, byDate)
 	slices.SortFunc(fresh, func(a, b model.News) int { return byDate(b, a) })
 	return fresh, announced
+}
+
+// fetchRank orders the artists of one release by how far it may be fetched
+// for them: not at all, once its day is sure, now.
+func fetchRank(artist model.Watched, sure bool) int {
+	switch {
+	case artist.Mode != model.WatchFetch:
+		return 0
+	case !sure:
+		return 1
+	default:
+		return 2
+	}
 }
 
 // wantedKind says whether every kind of a release group is wanted: a live

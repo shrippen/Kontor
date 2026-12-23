@@ -87,7 +87,7 @@ func (g *getter) Queue(artist, title string, quality model.Quality) (int64, erro
 		return 0, errors.New("down")
 	}
 	g.queued = append(g.queued, artist+" – "+title+" – "+string(quality))
-	return g.store.Add(model.Download{Artist: artist, Title: title, State: model.DownloadWaiting})
+	return g.store.Add(model.Download{Artist: artist, Title: title, Quality: quality, State: model.DownloadWaiting})
 }
 
 func (g *getter) Retry(id int64) error {
@@ -96,12 +96,12 @@ func (g *getter) Retry(id int64) error {
 }
 
 // end has a download come to an end.
-func (g *getter) end(t *testing.T, id int64, state model.DownloadState, at time.Time) {
+func (g *getter) end(t *testing.T, id int64, state model.DownloadState, at time.Time, why ...model.Flaw) {
 	t.Helper()
 	if _, err := g.store.Move(id, model.DownloadRunning, model.DownloadWaiting); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.store.Update(model.Download{ID: id, State: state, Ended: at}); err != nil {
+	if err := g.store.Update(model.Download{ID: id, State: state, Ended: at, Note: model.DownloadNote{Reasons: why}}); err != nil {
 		t.Fatal(err)
 	}
 }
