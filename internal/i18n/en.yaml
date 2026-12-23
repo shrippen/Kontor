@@ -41,6 +41,22 @@ wall.incomplete: incomplete
 wall.pages: Pages
 wall.back: Back
 wall.more: Next
+stats.title: Statistics
+stats.albums: Albums
+stats.tracks: Tracks
+stats.length: Total length
+stats.formats: Albums by format
+stats.format: Format
+stats.decades: Albums by decade
+stats.genres: Most frequent genres
+stats.genre: Genre
+stats.growth: Added per month (albums)
+stats.unknown: unknown
+stats.tip: "%s albums (%s %%)"
+stats.month: "%s albums"
+stats.undated: "Without a date added: %s albums"
+stats.nogenre: No album names a genre.
+stats.empty: No albums yet.
 sort.added: Newly added
 sort.year: Year
 sort.artist: Artist

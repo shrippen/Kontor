@@ -32,6 +32,8 @@ var funcs = template.FuncMap{
 	"tagState":  tagState,
 	"rate":      rate,
 	"when":      when,
+	"span":      span,
+	"month":     month,
 	"folded":    func(steps []change.StepView) bool { return len(steps) > foldAfter },
 	"kindName":  kindName,
 }
@@ -115,6 +117,23 @@ func clock(d time.Duration) string {
 		return fmt.Sprintf("%d:%02d:%02d", s/3600, s/60%60, s%60)
 	}
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
+}
+
+// span writes a long duration roughly: "1.234 h", below an hour "42 min".
+func span(lang i18n.Lang, d time.Duration) string {
+	if d < time.Hour {
+		return number(lang, int(d.Minutes())) + " min"
+	}
+	return number(lang, int(d.Hours())) + " h"
+}
+
+// month writes a month of the statistics ("2026-03"), in German "03.2026".
+func month(lang i18n.Lang, name string) string {
+	year, m, ok := strings.Cut(name, "-")
+	if !ok || lang != i18n.German {
+		return name
+	}
+	return m + "." + year
 }
 
 // facetName names a value to filter by: a decade, or a quality or reach of

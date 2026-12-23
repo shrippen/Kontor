@@ -1,6 +1,7 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.library"}}</h1>
-<p class="sub">{{t $l "wall.found" (num $l .Found)}}</p></div></div>
+<p class="sub">{{t $l "wall.found" (num $l .Found)}}</p></div>
+<a class="btn btn-outline btn-sm" href="/auswertung">{{t $l "stats.title"}}</a></div>
 
 <div class="filter-layout">
   <details class="filter-fold" open><summary class="btn btn-outline btn-sm">{{t $l "wall.filter"}}</summary>

@@ -283,6 +283,8 @@ type Card struct {
 	Cover        CoverKind
 	Color        string // of the cover; "" if none was read
 	ReleaseID    string // MusicBrainz; "" if the tags name none
+	Genre        string // several are joined with "; "
+	Length       time.Duration
 	Added        time.Time
 	Quality      Quality
 	Words        Words
