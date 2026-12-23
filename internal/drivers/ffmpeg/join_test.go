@@ -482,3 +482,28 @@ func TestJoinCopyFullDisk(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// A book whose folder cannot be flushed is an error, so it does not stay
+// under its name: the next try would find the place taken.
+func TestJoinFlushFails(t *testing.T) {
+	c := realClient(t)
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every folder")
+	}
+	part := makeTone(t, c, filepath.Join(t.TempDir(), "a.m4a"), 1, "-c:a", "aac")
+	out := t.TempDir()
+	if err := os.Chmod(out, 0o300); err != nil {
+		t.Fatal(err)
+	}
+	err := c.Join(context.Background(), []Part{part}, nil, filepath.Join(out, "book.m4b"), nil)
+	if chmod := os.Chmod(out, 0o700); chmod != nil {
+		t.Fatal(chmod)
+	}
+	if err == nil {
+		t.Error("no error")
+	}
+	// The working folder stays here: such a folder cannot be emptied either.
+	if _, err := os.Lstat(filepath.Join(out, "book.m4b")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the book is there: %v", err)
+	}
+}

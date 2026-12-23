@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"kontor/internal/model"
@@ -109,7 +110,11 @@ func (c *Client) Join(ctx context.Context, parts []Part, chapters []model.Chapte
 	if err := os.Link(out, to); err != nil {
 		return err
 	}
-	return flush(filepath.Dir(to))
+	// Not every file system can flush a folder; it says so with EINVAL.
+	if err := flush(filepath.Dir(to)); err != nil && !errors.Is(err, syscall.EINVAL) {
+		return errors.Join(err, os.Remove(to))
+	}
+	return nil
 }
 
 // flush waits until a file or folder is on the disk.
