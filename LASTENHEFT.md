@@ -104,7 +104,7 @@
 | B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden | M | 5 |
 | B-04 | Meldungen über Apprise oder Webhook | S | 5 |
 | B-05 | Labels und Reihen beobachten, etwa für Spielemusik | S | 5 |
-| P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert | M | 5 |
+| P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (begonnen: Treiber und Beschreibung, #84; offen: Seite) | M | 5 |
 | P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität | M | 5 |
 | P-03 | Reihenfolge der Quellen; schlägt eine fehl, folgt die nächste | M | 5 |
 | P-04 | Warteschlange mit Fortschritt, Anhalten, Wiederholen; Grenze je Plugin | M | 5 |
