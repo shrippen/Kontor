@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"io"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,12 +58,23 @@ func joinSure(t *testing.T, matches *repos.Matches, folder string, match float64
 // import would take, with these side files, and into the catalogue.
 func partAlbum(t *testing.T, a *app, folders files.Folders, sides ...string) map[string]string {
 	t.Helper()
-	dir := filepath.Join(folders[model.RootLibrary], importTarget)
+	return partAt(t, a, folders, importTarget, "", sides...)
+}
+
+// partAt is partAlbum in a folder of the library, tagged with an album
+// artist if one is named.
+func partAt(t *testing.T, a *app, folders files.Folders, folder, artist string, sides ...string) map[string]string {
+	t.Helper()
+	dir := filepath.Join(folders[model.RootLibrary], folder)
 	for i, name := range []string{"one.flac", "two.flac"} {
-		testkit.Audio(t, filepath.Join(dir, name), model.Tags{
+		tags := model.Tags{
 			model.TagAlbum: {"Night Ferry"}, model.TagTrack: {fmt.Sprint(i + 1)}, model.TagReleaseID: {testRelease},
 			model.TagTitle: {[]string{"Harbour", "Open Sea"}[i]},
-		})
+		}
+		if artist != "" {
+			tags[model.TagAlbumArtist] = []string{artist}
+		}
+		testkit.Audio(t, filepath.Join(dir, name), tags)
 	}
 	for _, name := range sides {
 		content := []byte("mine " + name)
@@ -71,7 +85,7 @@ func partAlbum(t *testing.T, a *app, folders files.Folders, sides ...string) map
 			t.Fatal(err)
 		}
 	}
-	found, err := scan.Here(folders, model.Place{Root: model.RootLibrary, Rel: importTarget})
+	found, err := scan.Here(folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,6 +93,64 @@ func partAlbum(t *testing.T, a *app, folders files.Folders, sides ...string) map
 		t.Fatal(err)
 	}
 	return testkit.Tree(t, dir)
+}
+
+// kanjiServer is lackingServer with an album, no soundtrack, of an artist
+// MusicBrainz names in another script and in English.
+func kanjiServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	upstream := lackingServer(t)
+	kanji := strings.NewReplacer(`"secondary-types": ["Soundtrack"]`, `"secondary-types": []`,
+		`"name": "Test Duo"}`, `"name": "久石譲", "aliases": [{"locale": "en", "primary": true, "name": "Joe Hisaishi"}]}`)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		res, err := http.Get(upstream.URL + r.URL.RequestURI())
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer res.Body.Close()
+		body, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		io.WriteString(w, kanji.Replace(string(body)))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// An album keeps the name it has: the tracks it lacks join it under that
+// one, the original or the English, though imports write English (E-10).
+func TestJoinArtistName(t *testing.T) {
+	for _, artist := range []string{"久石譲", "Joe Hisaishi"} {
+		t.Run(artist, func(t *testing.T) {
+			a, folders, matches := joinApp(t, joinInbox)
+			withFading(t, a, folders, kanjiServer(t), 1000)
+			searchAll(t, a)
+			joinSure(t, matches, joinInbox, 80)
+			home := artist + "/[2018] Night Ferry [Limited]"
+			partAt(t, a, folders, home, artist)
+
+			got, err := a.inbox.PreviewJoin(context.Background(), joinInbox, testRelease)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := a.changes.Apply(got.Change.ID); err != nil {
+				t.Fatal(err)
+			}
+
+			found, err := scan.Here(folders, model.Place{Root: model.RootLibrary, Rel: home})
+			if err != nil || len(found.Tracks) != 3 {
+				t.Fatalf("%d tracks %v, want 3", len(found.Tracks), err)
+			}
+			for _, track := range found.Tracks {
+				if is := track.Tags[model.TagAlbumArtist]; len(is) != 1 || is[0] != artist {
+					t.Errorf("%s: %v", track.Place, is)
+				}
+			}
+		})
+	}
 }
 
 // readable is a small picture.

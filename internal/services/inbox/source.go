@@ -131,6 +131,8 @@ func withNames(c model.Candidate, written model.Tags) model.Candidate {
 func completed(c model.Candidate, release model.Release) model.Candidate {
 	if len(release.Tracks) > 0 {
 		c = withNames(c, release.Tracks[0].Tags)
+		// English tags no longer name the original if the release is credited in English.
+		c = withNames(c, wrkit.OriginalArtists(release).Tracks[0].Tags)
 	}
 	if c.Tracks == 0 {
 		c.Tracks = len(release.Tracks)
