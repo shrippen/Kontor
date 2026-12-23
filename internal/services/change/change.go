@@ -509,13 +509,14 @@ func (s *Service) unrestorable(step model.Step) error {
 
 // vacant makes sure the folder an import or a shelve creates is not there,
 // the folder an import joins is as the preview saw it, and the folder an
-// import replaces, or takes from the inbox as a whole, holds exactly the files
-// it takes.
+// import replaces, or a book comes from, holds exactly the files it takes.
 func (s *Service) vacant(change model.Change) error {
 	switch change.Kind {
 	case model.ChangeImport:
-		if folder, names := plan.Drained(change); folder != "" {
-			// A part that came since would be missing in the book.
+		// A book takes its whole folder: a part that came since would be
+		// missing in it. An album of the music leaves what it does not take.
+		if s.changes.Library() != model.MusicLibrary {
+			folder, names := plan.Drained(change)
 			if err := s.holds(model.Place{Root: model.RootInbox, Rel: folder}, names); err != nil {
 				return err
 			}

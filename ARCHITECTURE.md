@@ -100,9 +100,10 @@ edit, cover, lyrics, moving folders, undo):
   that does not look for is refused while writing, and the files stay as they were.
 - Undo is a change like any other: the reverse steps, checked against the files as
   they are now. If a file is no longer exactly what the change wrote, it is refused.
-- Unfinished changes are repaired before anything else may write; one that cannot be repaired
-  now blocks its own album only. A change that failed only goes back, also after a crash. The
-  library carries a mark, so an empty mount point is not taken for it.
+- Unfinished changes of a library are repaired before anything else may write in it; another
+  library does not wait for that. One that cannot be repaired now blocks its own album only.
+  A change that failed only goes back, also after a crash. The library carries a mark, so an
+  empty mount point is not taken for it.
 - Only `jobs` starts background work. A run locks every folder it will touch; two runs
   never hold the same folder. The list of runs is in `cmd/kontor/jobs.go`.
 - The pure blocks do no I/O and take the time as input. Folder names need to know which

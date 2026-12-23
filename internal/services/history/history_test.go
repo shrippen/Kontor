@@ -77,10 +77,14 @@ func (w world) until(t *testing.T, ok func() bool) {
 	}
 }
 
-// planned stores an import of two tracks.
+// planned stores an import of two tracks, all the folder holds: a book leaves
+// nothing behind.
 func (w world) planned(t *testing.T) model.Change {
 	t.Helper()
 	testkit.Album(t, w.folders, "new", ".flac", 2)
+	if err := os.Remove(filepath.Join(w.folders[model.RootInbox], "new", "cover.jpg")); err != nil {
+		t.Fatal(err)
+	}
 	found, err := scan.Folder(w.folders, model.Place{Root: model.RootInbox, Rel: "new"})
 	if err != nil {
 		t.Fatal(err)
