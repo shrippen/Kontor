@@ -10,7 +10,7 @@
   <label class="field"><span class="field-label">{{t $l "inbox.upload.name"}}</span><input class="input" type="text" name="name" autocomplete="off" maxlength="200"></label>
   <label class="field"><span class="field-label">{{t $l "inbox.upload.folder"}}</span><input class="input" type="file" name="file" webkitdirectory></label>
   <label class="field"><span class="field-label">{{t $l "inbox.upload.files"}}</span><input class="input" type="file" name="file" multiple></label>
-  <div class="btn-row wide"><button class="btn btn-primary btn-sm">{{t $l "inbox.upload.send"}}</button></div>
+  <div class="btn-row wide"><button class="btn btn-accent btn-sm">{{t $l "inbox.upload.send"}}</button></div>
   <div class="progress wide" hidden><div class="progress-head" role="status"><span data-upload-text>0 %</span></div><div class="progress-bar"><i></i></div></div>
 </form></details>
 <script src="/static/upload.js" defer></script>{{end}}
@@ -18,7 +18,7 @@
 {{if .Data.Asked}}<p class="callout" role="status">{{t $l "inbox.asked" (num $l .Data.Taken) (num $l .Data.Skipped)}}</p>{{end}}
 {{if .Data.Hits}}<p class="callout" role="status">{{t $l "inbox.hits"}} {{range $i, $f := .Data.Hits}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}</p>{{end}}
 {{if .Data.Pick}}<form id="many" class="btn-row" method="post" action="/eingang/vorschau-alle"><button class="btn btn-sm">{{t $l "inbox.previewmany"}}</button>
-  <button class="btn btn-primary btn-sm" formaction="/eingang/einlagern-alle">{{t $l "inbox.storemany"}}</button>
+  <button class="btn btn-accent btn-sm" formaction="/eingang/einlagern-alle">{{t $l "inbox.storemany"}}</button>
   <button class="btn btn-sm" formaction="/eingang/suchen-alle">{{t $l "inbox.searchmany"}}</button>
   <label><span class="sr-only">{{t $l "inbox.lane"}}</span><select class="select" name="lane"><option value="auto">auto</option><option value="preview">preview</option><option value="prepare">prepare</option><option value="bootleg">bootleg</option></select></label>
   <button class="btn btn-sm" formaction="/eingang/verschieben-alle">{{t $l "inbox.movemany"}}</button>
@@ -75,7 +75,7 @@
     {{if .Computing}}<p class="callout">{{t $l "inbox.computing"}}</p>
     {{else if .Stale}}<p class="callout callout-warn">{{t $l "inbox.stale"}}</p>
     {{else if .Plan}}<form class="btn-row" method="post" action="/eingang/einlagern"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="change" value="{{.PlanID}}">
-      <button class="btn btn-primary btn-sm">{{t $l "inbox.store"}}</button></form>{{end}}</td></tr>{{end}}{{end}}</tbody>
+      <button class="btn btn-accent btn-sm">{{t $l "inbox.store"}}</button></form>{{end}}</td></tr>{{end}}{{end}}</tbody>
 </table></div>
 {{end}}
 {{end}}
