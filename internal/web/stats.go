@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	"kontor/internal/model"
@@ -29,11 +30,12 @@ type barChart struct {
 }
 
 type barRow struct {
-	Name           string // as the library names it
-	Key            string // of a text instead of the name, or ""
-	Link           string // to the library with this filter, or ""
-	Count          int
-	Width, Percent int // of the longest bar; of all albums
+	Name    string // as the library names it
+	Key     string // of a text instead of the name, or ""
+	Link    string // to the library with this filter, or ""
+	Count   int
+	Width   int    // in percent of the longest bar
+	Percent string // of all albums
 }
 
 type growthChart struct {
@@ -73,12 +75,20 @@ func rows(tallies []library.Tally, albums int, mark func(*barRow)) []barRow {
 
 	out := make([]barRow, len(tallies))
 	for i, t := range tallies {
-		out[i] = barRow{Name: t.Name, Count: t.Count, Width: t.Count * 100 / longest, Percent: t.Count * 100 / max(albums, 1)}
+		out[i] = barRow{Name: t.Name, Count: t.Count, Width: t.Count * 100 / longest, Percent: ofAll(t.Count, albums)}
 		if mark != nil {
 			mark(&out[i])
 		}
 	}
 	return out
+}
+
+// ofAll is a share in percent as text; one that rounds to nothing is "<1".
+func ofAll(count, all int) string {
+	if count > 0 && count*100 < all {
+		return "<1"
+	}
+	return strconv.Itoa(count * 100 / max(all, 1))
 }
 
 // formatRow words the formats that are no codec.

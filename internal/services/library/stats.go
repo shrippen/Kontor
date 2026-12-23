@@ -49,7 +49,7 @@ func Stats(cards []model.Card, now time.Time) Summary {
 	}
 
 	out.Formats = ranked(formats)
-	out.Genres = ranked(genres)
+	out.Genres = ranked(oneSpelling(genres))
 	out.Genres = out.Genres[:min(topGenres, len(out.Genres))]
 	out.Decades = byDecade(decades)
 	out.Months, out.Undated = growth(cards, now)
@@ -69,6 +69,20 @@ func countGenres(counts map[string]int, joined string) {
 			counts[name]++
 		}
 	}
+}
+
+// oneSpelling adds up names that differ in case only, under the most
+// frequent one: "Rock" 7, "rock" 2 is "Rock" 9.
+func oneSpelling(counts map[string]int) map[string]int {
+	out, best := map[string]int{}, map[string]string{}
+	for _, t := range ranked(counts) {
+		key := strings.ToLower(t.Name)
+		if best[key] == "" {
+			best[key] = t.Name
+		}
+		out[best[key]] += t.Count
+	}
+	return out
 }
 
 // ranked orders names by their count, equal ones by name.

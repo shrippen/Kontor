@@ -51,7 +51,7 @@ stats.genres: Most frequent genres
 stats.genre: Genre
 stats.growth: Added per month (albums)
 stats.unknown: unknown
-stats.tip: "%s albums (%d %%)"
+stats.tip: "%s albums (%s %%)"
 stats.month: "%s albums"
 stats.undated: "Without a date added: %s albums"
 stats.nogenre: No album names a genre.

@@ -225,7 +225,7 @@ func (r *Changes) MarkDone(id int64, seq int, sum string) error {
 // transaction. Without an entry the folder is gone. A change that replaces
 // another folder than the one it writes (change.Replaces) also takes
 // replaced, the entry of that folder now, in the same way.
-func (r *Changes) Finish(change model.Change, entry, replaced *model.Entry) error {
+func (r *Changes) Finish(change model.Change, entry, replaced *model.Entry, now time.Time) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		if err := end(tx, change); err != nil {
 			return err
@@ -233,11 +233,26 @@ func (r *Changes) Finish(change model.Change, entry, replaced *model.Entry) erro
 		if err := keep(tx, change.Folder, entry); err != nil {
 			return err
 		}
+		if err := came(tx, change, now); err != nil {
+			return err
+		}
 		if change.Replaces == "" || change.Replaces == change.Folder {
 			return nil
 		}
 		return keep(tx, change.Replaces, replaced)
 	})
+}
+
+// came notes when the album of an import came in: now, or when the one it
+// replaces did. An album that only gets lacking tracks keeps its day.
+func came(tx *sql.Tx, change model.Change, now time.Time) error {
+	if change.Kind != model.ChangeImport || len(change.Joins) > 0 {
+		return nil
+	}
+	_, err := tx.Exec(`INSERT OR REPLACE INTO album_notes (folder, added, source)
+		VALUES (?, coalesce((SELECT added FROM album_notes WHERE folder = ? AND ? <> ''), ?), '')`,
+		change.Folder, change.Replaces, change.Replaces, now.Unix())
+	return err
 }
 
 // keep puts the entry of a folder into the catalogue, or drops the folder

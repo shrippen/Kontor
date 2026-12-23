@@ -26,7 +26,7 @@ func TestStats(t *testing.T) {
 	got := library.Stats([]model.Card{
 		{Codec: "flac", Year: 1994, Tracks: 2, Length: time.Minute, Genre: "Rock; Pop; Rock", Added: day(2026, 3, 1)},
 		{Codec: "flac", Tracks: 3, Length: time.Hour, Genre: "Rock"}, // no year, no date
-		{Codec: "mpeg", Year: 2001, Added: day(2024, 4, 1)},
+		{Codec: "mpeg", Year: 2001, Genre: "rock", Added: day(2024, 4, 1)},
 		{Codec: "mpeg", Year: 1999, Added: day(2024, 3, 31)}, // too old for the months
 		{Codec: "flac", Year: 1990, Added: day(2026, 3, 20)},
 	}, day(2026, 3, 31))
@@ -37,7 +37,7 @@ func TestStats(t *testing.T) {
 	for what, c := range map[string]struct{ got, want []library.Tally }{
 		"formats": {got.Formats, []library.Tally{{"flac", 3}, {"mpeg", 2}}},
 		"decades": {got.Decades, []library.Tally{{"1990", 3}, {"2000", 1}, {"-1", 1}}},
-		"genres":  {got.Genres, []library.Tally{{"Rock", 2}, {"Pop", 1}}},
+		"genres":  {got.Genres, []library.Tally{{"Rock", 3}, {"Pop", 1}}},
 	} {
 		if !slices.Equal(c.got, c.want) {
 			t.Errorf("%s: %v, want %v", what, c.got, c.want)
