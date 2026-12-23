@@ -469,6 +469,36 @@ func TestAlreadyThereCredited(t *testing.T) {
 	}
 }
 
+// Tracks of one album may credit different names: each of them counts, in
+// whatever order they are read.
+func TestAlreadyThereMixedCredits(t *testing.T) {
+	const original, english = "久石譲", "Joe Hisaishi"
+	for name, credits := range map[string][]string{
+		"original first": {original, original, english},
+		"original last":  {english, original, original},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t, "one")
+			r.write("one", "releases", strings.Replace(fog, `"ANN"`, `"`+original+`"`, 1))
+			lib := filepath.Join(r.folders[model.RootLibrary], english, "Fog")
+			for i, credit := range credits {
+				testkit.Audio(t, filepath.Join(lib, fmt.Sprintf("%d.flac", i+1)), model.Tags{model.TagAlbum: {"Fog"},
+					model.TagAlbumArtist: {english}, model.TagAlbumArtistCredit: {credit}})
+			}
+			folder, err := scan.Folder(r.folders, model.Place{Root: model.RootLibrary, Rel: english + "/Fog"})
+			check(t, err)
+			check(t, repos.NewAlbums(r.db).Put([]model.Entry{checks.Entry(folder)}))
+			r.start("", fetch.Fetching)
+
+			_, err = r.s.Queue(original, "Fog", model.QualityLossless)
+			check(t, err)
+			if got := r.ended(model.DownloadFailed); got.Have != english+"/Fog" || there(r.inbox()) {
+				t.Fatalf("%+v", got)
+			}
+		})
+	}
+}
+
 func TestReadOnly(t *testing.T) {
 	r := newRig(t, "one")
 	r.start("", fetch.ReadOnly)

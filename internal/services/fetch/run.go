@@ -218,8 +218,8 @@ func (s *Service) owned(d model.Download, hit plugin.Release) (string, bool, err
 	return folder, owned, nil
 }
 
-// cards are the albums of the library, each also under the artist name its
-// release credits: sought may be either.
+// cards are the albums of the library, each also under the artist names its
+// release credits: sought may be any of them.
 func (s *Service) cards() ([]model.Card, error) {
 	cards, err := s.albums.Cards()
 	if err != nil {
@@ -231,9 +231,13 @@ func (s *Service) cards() ([]model.Card, error) {
 	}
 
 	for _, card := range cards {
-		if name := credited[card.Folder]; name != "" && name != card.Artist {
-			card.Artist = name
-			cards = append(cards, card)
+		for _, name := range credited[card.Folder] {
+			if name == card.Artist {
+				continue
+			}
+			other := card
+			other.Artist = name
+			cards = append(cards, other)
 		}
 	}
 	return cards, nil

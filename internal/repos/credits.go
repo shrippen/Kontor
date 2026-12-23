@@ -28,9 +28,9 @@ func (r *Albums) Credits() ([]model.Credit, error) {
 }
 
 // Credited returns how the release of each album names its artist, by
-// folder, where the tags say: with English names (artist_language) that is
+// folder and each name once (tracks may differ), where the tags say: with English names (artist_language) that is
 // the original one, e.g. "久石譲" for an album of "Joe Hisaishi".
-func (r *Albums) Credited() (map[string]string, error) {
+func (r *Albums) Credited() (map[string][]string, error) {
 	rows, err := r.db.Query(`SELECT DISTINCT t.folder, json_extract(g.tags, '$.' || ? || '[0]') AS credit
 		FROM tracks t JOIN track_tags g ON g.track_id = t.id WHERE credit <> ''`, model.TagAlbumArtistCredit)
 	if err != nil {
@@ -38,13 +38,13 @@ func (r *Albums) Credited() (map[string]string, error) {
 	}
 	defer rows.Close()
 
-	out := map[string]string{}
+	out := map[string][]string{}
 	for rows.Next() {
 		var folder, name string
 		if err := rows.Scan(&folder, &name); err != nil {
 			return nil, err
 		}
-		out[folder] = name
+		out[folder] = append(out[folder], name)
 	}
 	return out, rows.Err()
 }
