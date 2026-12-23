@@ -67,14 +67,12 @@ func countGenres(counts map[string]int, joined string) {
 	slices.SortFunc(names, func(a, b string) int {
 		return cmp.Or(cmp.Compare(strings.ToLower(a), strings.ToLower(b)), cmp.Compare(a, b))
 	})
-	for _, name := range slices.CompactFunc(names, sameName) {
+	for _, name := range slices.CompactFunc(names, strings.EqualFold) {
 		if name != "" {
 			counts[name]++
 		}
 	}
 }
-
-func sameName(a, b string) bool { return strings.ToLower(a) == strings.ToLower(b) }
 
 // oneSpelling adds up names that differ in case only, under the most
 // frequent one: "Rock" 7, "rock" 2 is "Rock" 9.
