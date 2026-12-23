@@ -2,9 +2,12 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "rules.title"}}</h1>
 <p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a> · {{t $l "rules.sub"}}</p></div></div>
 <div class="stack">
+{{if .Waits}}<p class="callout">{{t $l "rules.waits"}}</p>{{end}}
+{{if .Stale}}<p class="callout callout-warn" id="ergebnis">{{t $l "rules.stale"}} <a href="/wartung/regeln">{{t $l "rules.reset"}}</a></p>{{end}}
 <form class="stack" method="post" action="/wartung/regeln#ergebnis">
   <label class="field"><span class="field-label">{{t $l "rules.text"}}</span><textarea class="input rules-text" name="regeln" rows="16" spellcheck="false" autocomplete="off" required>
 {{.Text}}</textarea></label>
+  {{if .Stamp}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
   <div class="btn-row"><button class="btn btn-accent">{{t $l "rules.try"}}</button><a class="btn btn-quiet" href="/wartung/regeln">{{t $l "rules.reset"}}</a></div>
 </form>
 
@@ -26,7 +29,12 @@
       <td data-label="{{t $l "rules.new"}}">{{if eq .New .Folder}}{{t $l "rules.same"}}{{else if .New}}{{template "blocks" .New}}{{else}}{{t $l "rules.none"}}{{end}}{{if .Clash}} <span class="pill" data-state="failed">{{t $l "rules.clash"}}</span>{{end}}</td>
       <td data-label="{{t $l "rules.file"}}">{{.File}}</td></tr>{{end}}</tbody>
   </table></div>{{if .Rest}}<p class="sub">{{t $l "watch.more" (num $l .Rest)}}</p>{{end}}{{end}}
-  <p class="sub">{{t $l "rules.use"}}</p>
+  {{if .Stamp}}<form method="post" action="/wartung/regeln-speichern#ergebnis">
+    <textarea name="regeln" hidden>
+{{.Text}}</textarea><input type="hidden" name="stand" value="{{.Stamp}}">
+    <p class="sub">{{t $l "rules.save.hint"}}</p>
+    <button class="btn btn-accent">{{t $l "rules.save"}}</button>
+  </form>{{else}}<p class="sub">{{t $l "rules.use"}}</p>{{end}}
 </section>{{end}}
 </div>
 {{end}}{{end}}

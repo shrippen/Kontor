@@ -1,0 +1,125 @@
+package settings
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	head = "# mine\ninbox: /a/in\nlibrary: /a/lib # here\n\n# rules\n"
+	tail = "\n# about tags\ntags:\n  keep: [GENRE]\n"
+	old  = "paths:\n  # by artist\n  rules:\n    - path: $a/$b\n\n  max_name: 100\n"
+)
+
+// config writes a settings file into a folder of its own.
+func config(t *testing.T, text string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(text), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func content(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// Only the rules change, wherever they stand and with their line or without;
+// the version before stays, with its rights.
+func TestSaveSection(t *testing.T) {
+	now := time.Date(2026, 12, 23, 10, 15, 30, 0, time.UTC)
+	const text = "paths:\r\n  # new\r\n  rules:\r\n    - path: $x/$y\r\n"
+	const saved = "paths:\n  # new\n  rules:\n    - path: $x/$y\n"
+	for name, c := range map[string]struct{ file, text, want string }{
+		"middle":       {head + old + tail, text, head + saved + tail},
+		"without line": {head + old + tail, "rules:\n  - path: $x/$y\n", head + "paths:\n  rules:\n    - path: $x/$y\n" + tail},
+		"last":         {head + old, text, head + saved},
+		"no newline":   {head + strings.TrimSuffix(old, "\n"), text, head + saved},
+		"first":        {old + tail, text, saved + tail},
+		"on one line":  {head + "paths: {max_name: 100}\n" + tail, text, head + saved + tail},
+		"none yet":     {head, text, head + saved},
+	} {
+		dir := config(t, c.file)
+		section, err := ReadSection(dir)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if err := SaveSection(dir, c.text, section.Stamp, now); err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		path := filepath.Join(dir, FileName)
+		if got := content(t, path); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+		if got := content(t, path+".2026-12-23T10-15-30"); got != c.file {
+			t.Errorf("%s: the version before: %q", name, got)
+		}
+		if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o640 {
+			t.Errorf("%s: %v %v", name, info.Mode(), err)
+		}
+	}
+}
+
+// What would touch another setting, or was started from other rules, leaves
+// the file and its folder alone.
+func TestSaveSectionRefused(t *testing.T) {
+	const good = "paths:\n  max_name: 90\n"
+	for name, c := range map[string]struct {
+		file, text string
+		want       error
+	}{
+		"another setting":  {head + old + tail, good + "lyrics: false\n", ErrSection},
+		"a document ends":  {head + old + tail, good + "---\ninbox: /b\n", ErrSection},
+		"a folded flow":    {head + "paths: {\n  max_name: 100\n}\n" + tail, good, ErrOutdated},
+		"rules changed":    {head + old + tail, good, ErrOutdated},
+		"not yaml":         {head + old + tail, "paths: [", ErrSection},
+		"unknown to rules": {head + old + tail, "paths:\n  pfad: x\n", ErrSection},
+	} {
+		dir := config(t, c.file)
+		section, _ := ReadSection(dir)
+		if name == "rules changed" {
+			section.Stamp = "other"
+		}
+		if err := SaveSection(dir, c.text, section.Stamp, time.Now()); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+		if got := content(t, filepath.Join(dir, FileName)); got != c.file {
+			t.Errorf("%s: the file is now %q", name, got)
+		}
+		if all, err := os.ReadDir(dir); err != nil || len(all) != 1 {
+			t.Errorf("%s: %d files %v", name, len(all), err)
+		}
+	}
+}
+
+// A link to the file stays one.
+func TestSaveSectionLink(t *testing.T) {
+	real, dir := config(t, head+old), t.TempDir()
+	if err := os.Symlink(filepath.Join(real, FileName), filepath.Join(dir, FileName)); err != nil {
+		t.Fatal(err)
+	}
+	section, err := ReadSection(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveSection(dir, "paths:\n  max_name: 90\n", section.Stamp, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(filepath.Join(dir, FileName)); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("%v %v", info, err)
+	}
+	if got := content(t, filepath.Join(real, FileName)); !strings.HasSuffix(got, "max_name: 90\n") {
+		t.Errorf("%q", got)
+	}
+}

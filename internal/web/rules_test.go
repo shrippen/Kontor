@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -50,6 +52,51 @@ func TestTryRules(t *testing.T) {
 	}
 	if body := try("rules: [{path: a/$nonsense}]"); !strings.Contains(body, "So gehen die Regeln nicht") || !strings.Contains(body, "nonsense") {
 		t.Error(body)
+	}
+}
+
+// Rules that were tried are saved in kontor.yaml and count from the next start;
+// not when the file got others meanwhile, nor rules that do not work.
+func TestSaveRules(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "kontor.yaml")
+	const inUse = "paths:\n  # mine\n  rules:\n    - path: $albumartist/[$year] $album/$title\n"
+	if err := os.WriteFile(path, []byte("inbox: /in\n"+inUse+"\nlyrics: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t))
+	lib.UseConfig(dir)
+	server := serve(t, d, lib)
+
+	_, body := get(t, server, "/wartung/regeln", "de")
+	stamp := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`).FindStringSubmatch(body)
+	if len(stamp) != 2 || !strings.Contains(body, "# mine") || strings.Contains(body, "Sie gelten ab dem nächsten Start") {
+		t.Fatal(body)
+	}
+	const other = "paths:\n  rules:\n    - path: $albumartist/$album/$title\n"
+	form := url.Values{"regeln": {other}, "stand": {stamp[1]}}
+	if _, body := send(t, server.URL, tokens[server], "/wartung/regeln", "", form); !strings.Contains(body, "In kontor.yaml speichern") {
+		t.Error("tried rules cannot be saved:", body)
+	}
+	save := func(text string) (int, string) {
+		return send(t, server.URL, tokens[server], "/wartung/regeln-speichern", "", url.Values{"regeln": {text}, "stand": {stamp[1]}})
+	}
+	if _, body := save("rules: [{path: a/$nonsense}]"); !strings.Contains(body, "So gehen die Regeln nicht") {
+		t.Error("wrong rules:", body)
+	}
+	if code, body := save(other); code != http.StatusOK || !strings.Contains(body, "Sie gelten ab dem nächsten Start") {
+		t.Error("no word of the restart:", code, body)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "inbox: /in\n"+other+"\nlyrics: true\n" {
+		t.Errorf("%q %v", data, err)
+	}
+	if _, body := save(inUse); !strings.Contains(body, "Nicht gespeichert") {
+		t.Error("an old form was saved:", body)
 	}
 }
 
