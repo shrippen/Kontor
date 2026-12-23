@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -159,6 +160,37 @@ func TestStopWaiting(t *testing.T) {
 	until(t, func() bool { return !q.Busy(kind, "a") })
 	if err := q.Err(kind, "a"); !errors.Is(err, fail) {
 		t.Errorf("the next one: %v", err)
+	}
+}
+
+// A stopped job gives its place in the queue back; the others keep theirs.
+func TestStopFreesPlace(t *testing.T) {
+	q := jobs.New()
+	serving(t, q)
+	started, end := make(chan struct{}), make(chan struct{})
+	add(t, q, "long", func(context.Context) error { close(started); <-end; return nil })
+	<-started
+	release := sync.OnceFunc(func() { close(end) })
+	defer release()
+	var ran []string
+	note := func(what string) func(context.Context) error {
+		return func(context.Context) error { ran = append(ran, what); return nil }
+	}
+	add(t, q, "first", note("first"))
+	for range 2 * jobs.Limit {
+		add(t, q, "a", note("stopped"))
+		q.Stop(kind, "a")
+	}
+	for i := range jobs.Limit - 1 {
+		add(t, q, "b"+strconv.Itoa(i), note("b"))
+	}
+	if err := q.Add(jobs.Job{Kind: kind, Key: "more", Run: note("more")}); !errors.Is(err, jobs.ErrFull) {
+		t.Errorf("one too many: %v", err)
+	}
+	release()
+	until(t, func() bool { return !q.Busy(kind, "b"+strconv.Itoa(jobs.Limit-2)) })
+	if len(ran) != jobs.Limit || ran[0] != "first" || slices.Contains(ran, "stopped") {
+		t.Errorf("ran %q", ran)
 	}
 }
 

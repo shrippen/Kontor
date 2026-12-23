@@ -47,10 +47,11 @@ type asked struct {
 
 // Queue holds the jobs.
 type Queue struct {
-	waiting chan *asked
+	wake    chan struct{} // something was added
 	serving atomic.Bool
 
 	mu      sync.Mutex        // guards what follows
+	waiting []*asked          // in the order they were added
 	running *asked            // the last one that began
 	open    map[name][]*asked // the jobs that wait or run, oldest first
 	failed  map[name]error    // the last failure, until a new job comes
@@ -58,7 +59,7 @@ type Queue struct {
 
 // New returns an empty queue.
 func New() *Queue {
-	return &Queue{waiting: make(chan *asked, Limit), open: map[name][]*asked{}, failed: map[name]error{}}
+	return &Queue{wake: make(chan struct{}, 1), open: map[name][]*asked{}, failed: map[name]error{}}
 }
 
 // Add queues a job and forgets the last failure of its kind and key. It
@@ -67,13 +68,15 @@ func (q *Queue) Add(job Job) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
+	if len(q.waiting) == Limit {
+		return ErrFull
+	}
 	one := &asked{Job: job}
 	one.ctx, one.stop = context.WithCancel(context.Background())
+	q.waiting = append(q.waiting, one)
 	select {
-	case q.waiting <- one:
-	default:
-		one.stop()
-		return ErrFull
+	case q.wake <- struct{}{}:
+	default: // it is told already
 	}
 
 	n := name{job.Kind, job.Key}
@@ -100,6 +103,7 @@ func (q *Queue) Stop(kind Kind, key string) {
 		one.stop()
 		return one != q.running
 	})
+	q.waiting = slices.DeleteFunc(q.waiting, func(one *asked) bool { return one.ctx.Err() != nil })
 	if len(q.open[n]) == 0 {
 		delete(q.open, n)
 	}
@@ -120,31 +124,30 @@ func (q *Queue) Serve(ctx context.Context) {
 	q.serving.Store(true)
 	defer q.serving.Store(false)
 
-	for {
+	for ctx.Err() == nil {
+		if job := q.next(); job != nil {
+			q.run(ctx, job)
+			continue
+		}
 		select {
 		case <-ctx.Done():
-			return
-		case job := <-q.waiting:
-			q.run(ctx, job)
+		case <-q.wake:
 		}
 	}
 }
 
-// begin says whether the job may run: nobody stopped it while it waited.
-func (q *Queue) begin(job *asked) bool {
+// next takes the job that waits longest, or nil.
+func (q *Queue) next() *asked {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if job.ctx.Err() != nil {
-		return false
+	if len(q.waiting) == 0 {
+		return nil
 	}
-	q.running = job
-	return true
+	q.running, q.waiting = q.waiting[0], q.waiting[1:]
+	return q.running
 }
 
 func (q *Queue) run(ctx context.Context, job *asked) {
-	if !q.begin(job) {
-		return
-	}
 	defer job.stop()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
