@@ -291,6 +291,8 @@ folders.all: Alle
 folders.empty: Leere Ordner
 folders.isempty: leer
 folders.isempty.long: Dieser Ordner ist leer.
+folders.unread: versteckter Inhalt
+folders.unread.long: Hier liegt ein versteckter Ordner oder eine unfertige Kopie. Kontor hat den Inhalt nicht gelesen.
 folders.isforeign: fremd
 folders.none: Nichts gefunden.
 folders.top: Bibliothek

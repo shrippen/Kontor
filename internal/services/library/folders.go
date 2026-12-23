@@ -21,6 +21,7 @@ type Tree struct {
 	Branches []model.Branch
 	Files    []model.AlbumFile // that lie in it
 	Foreign  map[string]bool   // of them, by name
+	Unread   bool              // it holds something hidden or unfinished
 }
 
 // Tree shows a folder; "" or "." is the library.
@@ -52,7 +53,9 @@ func (s *Service) Tree(folder string) (Tree, error) {
 			out.Foreign[f.Name] = true
 		}
 	}
-	if _, known := bare[folder]; !known && !out.Album && len(out.Branches) == 0 && folder != top {
+	here, known := bare[folder]
+	out.Unread = here.Unread
+	if !known && !out.Album && len(out.Branches) == 0 && len(out.Files) == 0 && folder != top {
 		return out, ErrNoFolder
 	}
 	return out, nil
@@ -68,11 +71,9 @@ func (s *Service) Odd() (foreign []model.AlbumFile, empty []string, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	for folder, n := range bare {
-		if n == 0 && folder != top {
-			empty = append(empty, folder)
-		}
+	albums, err := s.albums.Folders()
+	if err != nil {
+		return nil, nil, err
 	}
-	slices.Sort(empty)
-	return foreign, empty, nil
+	return foreign, checks.Empty(albums, bare, foreign), nil
 }

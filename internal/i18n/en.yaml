@@ -290,6 +290,8 @@ folders.all: All
 folders.empty: Empty folders
 folders.isempty: empty
 folders.isempty.long: This folder is empty.
+folders.unread: hidden content
+folders.unread.long: A hidden folder or an unfinished copy lies here. Kontor has not read it.
 folders.isforeign: foreign
 folders.none: Nothing found.
 folders.top: Library

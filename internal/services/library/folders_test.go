@@ -72,3 +72,60 @@ func TestOdd(t *testing.T) {
 		t.Errorf("%+v %q, %v", foreign, empty, err)
 	}
 }
+
+// What the scan did not read is never called empty: a hidden folder, a copy
+// that broke off.
+func TestTreeUnread(t *testing.T) {
+	w := newWorld(t)
+	for _, name := range []string{"Old/.alt/01.flac", "Tmp/.kontor-1.flac", "Ann/Fog/.x/a"} {
+		if err := os.MkdirAll(filepath.Dir(w.path(name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(w.path(name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.audio(t, "Ann/Fog/01.flac", model.Tags{"ALBUM": {"Fog"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+
+	if _, empty, err := w.library.Odd(); err != nil || len(empty) != 0 {
+		t.Errorf("empty %q, %v", empty, err)
+	}
+	tree, err := w.library.Tree("")
+	if err != nil || len(tree.Branches) != 3 {
+		t.Fatalf("%+v, %v", tree, err)
+	}
+	for _, b := range tree.Branches {
+		if b.Empty || !b.Unread {
+			t.Errorf("%+v", b)
+		}
+	}
+	for _, folder := range []string{"Old", "Tmp", "Ann/Fog"} {
+		if tree, err := w.library.Tree(folder); err != nil || !tree.Unread {
+			t.Errorf("%s: %+v, %v", folder, tree, err)
+		}
+	}
+}
+
+// Between two scans the catalogue of albums moves on: a folder that lost its
+// album still holds its foreign file, one that got an album is not empty.
+func TestTreeAfterScan(t *testing.T) {
+	w := oddLibrary(t)
+	if err := w.albums.Drop([]string{"Ann/Fog"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.albums.Put([]model.Entry{{Album: model.Album{Folder: "Di/Nothing/CD1/Sea"}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	tree, err := w.library.Tree("")
+	if err != nil || len(tree.Branches) == 0 || tree.Branches[0].Name != "Ann" || tree.Branches[0].Empty {
+		t.Errorf("%+v, %v", tree.Branches, err)
+	}
+	if tree, err := w.library.Tree("Ann/Fog"); err != nil || len(tree.Files) != 1 || tree.Files[0].Name != "setup.exe" {
+		t.Errorf("%+v, %v", tree, err)
+	}
+	if _, empty, err := w.library.Odd(); err != nil || len(empty) != 0 {
+		t.Errorf("empty %q, %v", empty, err)
+	}
+}

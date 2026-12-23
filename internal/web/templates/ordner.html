@@ -18,13 +18,13 @@
 {{if .Album}}<div class="btn-row"><a class="btn btn-outline btn-sm" href="{{albumURL .Folder}}">{{t $l "folders.album"}}</a></div>{{end}}
 {{if .Branches}}<div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "folders.folder"}}</th><th class="num">{{t $l "folders.albums"}}</th><th>{{t $l "folders.found"}}</th></tr></thead>
-  <tbody>{{range .Branches}}<tr><td data-label="{{t $l "folders.folder"}}"><a href="{{folderURL .Folder}}">{{.Name}}/</a></td><td class="num" data-label="{{t $l "folders.albums"}}">{{num $l .Albums}}</td><td data-label="{{t $l "folders.found"}}">{{if .Empty}}<span class="pill" data-state="off">{{t $l "folders.isempty"}}</span>{{else if .Foreign}}<span class="pill" data-state="warn">{{t $l "folders.foreign"}}: {{num $l .Foreign}}</span>{{else}}–{{end}}</td></tr>{{end}}</tbody>
+  <tbody>{{range .Branches}}<tr><td data-label="{{t $l "folders.folder"}}"><a href="{{folderURL .Folder}}">{{.Name}}/</a></td><td class="num" data-label="{{t $l "folders.albums"}}">{{num $l .Albums}}</td><td data-label="{{t $l "folders.found"}}">{{if .Empty}}<span class="pill" data-state="off">{{t $l "folders.isempty"}}</span>{{else if .Foreign}}<span class="pill" data-state="warn">{{t $l "folders.foreign"}}: {{num $l .Foreign}}</span>{{else if .Unread}}<span class="pill" data-state="warn">{{t $l "folders.unread"}}</span>{{else}}–{{end}}</td></tr>{{end}}</tbody>
 </table></div>{{end}}
 {{if .Files}}<div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "folders.file"}}</th><th class="num">{{t $l "folders.size"}}</th><th>{{t $l "folders.found"}}</th></tr></thead>
   <tbody>{{range .Files}}<tr><td data-label="{{t $l "folders.file"}}">{{.Name}}</td><td class="num" data-label="{{t $l "folders.size"}}">{{size $l .Size}}</td><td data-label="{{t $l "folders.found"}}">{{if index $foreign .Name}}<span class="pill" data-state="warn">{{t $l "folders.isforeign"}}</span>{{else}}–{{end}}</td></tr>{{end}}</tbody>
 </table></div>{{end}}
-{{if not (or .Branches .Files)}}<p>{{t $l "folders.isempty.long"}}</p>{{end}}
+{{if .Unread}}<p class="sub">{{t $l "folders.unread.long"}}</p>{{else if not (or .Branches .Files)}}<p>{{t $l "folders.isempty.long"}}</p>{{end}}
 {{end}}
 {{if .Rest}}<p class="sub">{{t $l "watch.more" (num $l .Rest)}}</p>{{end}}
 </div>
