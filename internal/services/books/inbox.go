@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -23,6 +24,9 @@ import (
 
 // m4b is the format every book is taken in as.
 const m4b = ".m4b"
+
+// errNowhere is a folder that cannot be read, for its link has no end.
+var errNowhere = errors.New("a link to nothing")
 
 // Joiner makes one m4b of the files of a book (drivers/ffmpeg).
 type Joiner interface {
@@ -158,6 +162,12 @@ func (s *Service) units(ctx context.Context) (out map[string]unit, there bool, e
 // units adds those of one library, whose folder of the inbox is top.
 func (l *shelf) units(ctx context.Context, top string, out map[string]unit) {
 	dirs, list, odd, err := scan.Level(l.Folders, model.Place{Root: model.RootInbox, Rel: top})
+	if errors.Is(err, fs.ErrNotExist) {
+		// Still there, so nothing moves it: it leads to a disk that is not mounted.
+		if there, _ := scan.Exists(l.Folders, model.Place{Root: model.RootInbox, Rel: top}); there {
+			err = errNowhere
+		}
+	}
 	out[top] = unit{lib: l, files: ofBook(list), err: err}
 	for _, name := range slices.Concat(dirs, odd) {
 		folder := path.Join(top, name)
@@ -283,17 +293,41 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 }
 
 // flawed puts a book on the list with why it cannot be read. What is known of
-// it stays, also its preview: the owner may only have to unlock a folder.
+// it stays while its files do, also its preview: the owner may only have to
+// unlock a folder.
 func (s *Service) flawed(look repos.Look, folder string, one unit, before model.WaitingBook, problem model.BookProblem, flaw string) (done bool, err error) {
-	if before.Library == one.lib.Name && before.Problem == problem && before.Flaw == flaw {
+	files, aside := one.withUnseen(folder, before)
+	found, preview := before, repos.KeepPreview
+	if before.Library != one.lib.Name || !scan.Same(filesOf(before), files) {
+		found = model.WaitingBook{Library: one.lib.Name, BookEntry: loose(folder, files)}
+		preview = repos.DropPreview
+	} else if before.Problem == problem && before.Flaw == flaw && slices.Equal(before.Hidden, aside) {
 		return true, nil
 	}
-	found := before
-	if before.Library != one.lib.Name {
-		found = model.WaitingBook{Library: one.lib.Name, BookEntry: loose(folder, one.files)}
+	found.Hidden, found.Problem, found.Flaw = aside, problem, flaw
+	return s.in.Waiting.Put(look, found, preview)
+}
+
+// withUnseen are the files and the hidden ones of a unit not all of which can
+// be read, with those known before that may lie there still, in a shut folder.
+func (u unit) withUnseen(folder string, before model.WaitingBook) (files []model.File, aside []string) {
+	files, aside = keptAll(u.files), slices.Clone(u.hidden)
+	gone := func(name string) bool {
+		there, err := scan.Exists(u.lib.Folders, model.Place{Root: model.RootInbox, Rel: path.Join(folder, name)})
+		return err == nil && !there || errors.Is(err, syscall.ENOTDIR) // a file took the place of its folder
 	}
-	found.Problem, found.Flaw = problem, flaw
-	return s.in.Waiting.Put(look, found, repos.KeepPreview)
+	for _, file := range filesOf(before) {
+		known := slices.ContainsFunc(files, func(f model.File) bool { return f.Name == file.Name })
+		if !known && !gone(file.Name) {
+			files = append(files, file)
+		}
+	}
+	for _, name := range before.Hidden {
+		if !slices.Contains(aside, name) && !gone(name) {
+			aside = append(aside, name)
+		}
+	}
+	return files, aside
 }
 
 func keptAll(files []model.File) []model.File {
