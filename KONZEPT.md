@@ -156,7 +156,7 @@ In Kürze:
   `target`). Kontor fasst dessen Datenbank nie an.
 - **Einstellungen** in `/config/kontor.yaml`. Geheimnisse verschlüsselt in `kontor.db`, der
   Schlüssel als Docker-Secret, wie bei Andon. Ausnahme: Die Anmeldung bei Navidrome steht nur in
-  Umgebungsvariablen (Eigentümer 22.12.2026).
+  Umgebungsvariablen, ebenso der Schlüssel von Last.fm (Eigentümer 22.12.2026).
 - **Oberfläche:** HTML vom Server mit Kante und wenig JavaScript, wie Andon.
 
 ### Umzug von beets

@@ -91,6 +91,9 @@ type Settings struct {
 	// Key has keyfinder-cli tell the key of each imported track without one
 	// (E-17).
 	Key bool `yaml:"key"`
+	// Genres asks Last.fm for the genres of imported tracks without one
+	// (E-17); the key for it comes from the environment.
+	Genres bool `yaml:"genres"`
 	// LoudnessTarget is what ReplayGain leads to, in LUFS. The whole library
 	// must share it, or new albums play louder than old ones.
 	LoudnessTarget float64 `yaml:"loudness_target"`
@@ -102,8 +105,8 @@ type Settings struct {
 	Navidrome string `yaml:"navidrome"`
 	// NavidromeLibrary is Navidrome's number of the music library.
 	NavidromeLibrary int `yaml:"navidrome_library"`
-	// AnswersFor and MissesFor say how long an answer of MusicBrainz or
-	// LRCLIB is kept, the second one "nothing there"; 0 keeps none.
+	// AnswersFor and MissesFor say how long an answer of MusicBrainz,
+	// LRCLIB or Last.fm is kept, the second one "nothing there"; 0 keeps none.
 	AnswersFor time.Duration `yaml:"answers_for"`
 	MissesFor  time.Duration `yaml:"misses_for"`
 	Paths      Paths         `yaml:"paths"`
@@ -144,7 +147,7 @@ func defaultAgain() []time.Duration {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), Lyrics: true, Loudness: true, Tempo: true, Key: true, LoudnessTarget: defaultTarget, Tidy: true,
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), Lyrics: true, Loudness: true, Tempo: true, Key: true, Genres: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
 	path := filepath.Join(configDir, FileName)
 

@@ -16,6 +16,7 @@ import (
 	"kontor/internal/db"
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/drivers/keyfinder"
+	"kontor/internal/drivers/lastfm"
 	"kontor/internal/drivers/lyrics"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files/apply"
@@ -43,6 +44,8 @@ const (
 
 	replaceFlag = "--replace"
 	joinFlag    = "--join"
+
+	lastfmKeyEnv = "KONTOR_LASTFM_KEY"
 )
 
 // previewFlags are what preview may do with the album that is there.
@@ -133,6 +136,7 @@ func open() (*app, error) {
 		words = lyrics.New(nil)
 	}
 	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
+	useGenres(in, set)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(in, set)
 	artists := newWatch(d, mb, in)
@@ -177,6 +181,20 @@ func useSound(in *inbox.Service, set settings.Settings) {
 		return
 	}
 	in.UseKeys(finder)
+}
+
+// useGenres has the inbox ask Last.fm for genres, as far as the settings ask
+// for them and there is a key.
+func useGenres(in *inbox.Service, set settings.Settings) {
+	if !set.Genres {
+		return
+	}
+	key := os.Getenv(lastfmKeyEnv)
+	if key == "" {
+		slog.Info("importing without genres: " + lastfmKeyEnv + " is not set")
+		return
+	}
+	in.UseGenres(lastfm.New(nil, key))
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {
