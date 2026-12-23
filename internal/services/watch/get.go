@@ -43,19 +43,20 @@ func (s *Service) fetchNew(now time.Time) error {
 		return err
 	}
 	for _, n := range fresh {
-		if !n.Out || n.By.Mode != model.WatchFetch {
+		artist := cmp.Or(n.Group.Artist, n.By.Name)
+		if !n.Out || n.By.Mode != model.WatchFetch || artist == n.By.ID { // no name to ask for yet
 			continue
 		}
 		if h, known := handed[n.Group.ID]; known {
-			if !failedLately(h, now) {
+			if !failedLately(h, n.By.Quality, now) {
 				continue
 			}
-			if err := s.getter.Retry(h.Download); err != nil {
+			if err := s.again(h, artist, n.Group, n.By.Quality, now); err != nil {
 				return err
 			}
 			continue
 		}
-		if err := s.fetch(cmp.Or(n.Group.Artist, n.By.Name), n.Group, n.By.Quality, now); err != nil {
+		if err := s.fetch(artist, n.Group, n.By.Quality, now); err != nil {
 			return err
 		}
 	}
@@ -72,9 +73,22 @@ func (s *Service) fetch(artist string, g model.ReleaseGroup, quality model.Quali
 	return s.store.SetFetched(g.ID, id, now)
 }
 
-// failedLately says whether a download is due for another try.
-func failedLately(h model.Handed, now time.Time) bool {
-	return h.State == model.DownloadFailed && now.Sub(h.Ended) >= tryAgain && now.Sub(h.At) < tryFor
+// again gives a failed download another try; wanted in another quality by
+// now, it is a download of its own.
+func (s *Service) again(h model.Handed, artist string, g model.ReleaseGroup, quality model.Quality, now time.Time) error {
+	if h.Quality != quality {
+		return s.fetch(artist, g, quality, now)
+	}
+	return s.getter.Retry(h.Download)
+}
+
+// failedLately says whether a download is due for another try. An album the
+// library has in that quality will be there tomorrow too.
+func failedLately(h model.Handed, quality model.Quality, now time.Time) bool {
+	if h.State != model.DownloadFailed || h.Have && h.Quality == quality {
+		return false
+	}
+	return now.Sub(h.Ended) >= tryAgain && now.Sub(h.At) < tryFor
 }
 
 // Fetch hands one release of an artist to the downloads, in the quality of
@@ -92,9 +106,8 @@ func (s *Service) Fetch(artistID, groupID string) error {
 	if err != nil {
 		return err
 	}
-	if h := handed[groupID]; h.State == model.DownloadFailed {
-		return s.getter.Retry(h.Download)
-	} else if h.State != "" {
+	h := handed[groupID]
+	if h.State != "" && h.State != model.DownloadFailed {
 		return nil
 	}
 
@@ -109,9 +122,14 @@ func (s *Service) Fetch(artistID, groupID string) error {
 
 	for _, section := range page.Sections {
 		for _, work := range section.Works {
-			if work.Group.ID == groupID {
-				return s.fetch(cmp.Or(work.Group.Artist, page.Name), work.Group, quality, time.Now())
+			if work.Group.ID != groupID {
+				continue
 			}
+			artist := cmp.Or(work.Group.Artist, page.Name)
+			if h.State == model.DownloadFailed {
+				return s.again(h, artist, work.Group, quality, time.Now())
+			}
+			return s.fetch(artist, work.Group, quality, time.Now())
 		}
 	}
 	return ErrNoRelease
