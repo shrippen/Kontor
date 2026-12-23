@@ -1,0 +1,54 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$v := .}}
+<div class="page-head"><div><h1 class="page-title">{{if .Problem}}{{t $l "arrival.title"}}{{else}}{{.Wanted.Title}}{{end}}</h1>
+<p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a> · <code>{{.Folder}}</code> · {{t $l "arrival.for" .Library}}</p></div></div>
+<div class="stack">
+{{if .Problem}}<p class="callout callout-warn">{{t $l (print "arrival.problem." .Problem)}}{{if .Flaw}} <code>{{.Flaw}}</code>{{end}}</p>{{end}}
+{{if .Open}}<p class="callout callout-warn">{{t $l "arrival.stuck"}} <a href="/verlauf/{{.Open}}">{{t $l "history.change" (str .Open)}}</a></p>{{end}}
+{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
+{{range .Twins}}<p class="callout callout-warn">{{t $l "arrival.twin" .Library}} <a href="{{bookURL .Library .Folder}}">{{.Folder}}</a></p>{{end}}
+{{if .Apart}}<p class="callout callout-warn">{{t $l "arrival.apart"}}</p>{{end}}
+{{if and .Unheard (not .Problem)}}<div class="callout callout-warn">{{t $l "arrival.unheard"}}<ul>{{range .Unheard}}<li><code>{{.}}</code></li>{{end}}</ul></div>{{end}}
+
+{{if .Storing}}<p class="callout" role="status">{{t $l "arrival.storing"}} <a href="/eingang">{{t $l "nav.inbox"}}</a></p>
+{{else if .Building}}<section class="callout" data-scan="{{arrivalURL "/stand" .Folder}}" aria-live="polite" data-of="{{t $l "arrival.joining" "%r"}}" data-done="{{t $l "arrival.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+  <div class="detail-progress"><div class="progress-bar{{if not .State.Total}} is-indeterminate{{end}}"><i style="--p:{{percent .State.Read .State.Total}}%"></i></div>
+  <span><span data-scan-text>{{if .State.Total}}{{t $l "arrival.joining" (num $l .State.Read)}}{{else}}{{t $l "arrival.building"}}{{end}}</span> <a href="" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
+  <form method="post" action="/eingang/hoerbuch/abbrechen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-outline btn-sm">{{t $l "arrival.stop"}}</button></form>
+</section>
+<script src="/static/kontor.js" defer></script>
+{{else if .Steps}}<section><h2 class="h-label">{{t $l "inbox.preview"}}</h2>
+  <div class="stack reasons">{{template "steps" (list $l .Steps)}}
+  <p class="sub">{{t $l "inbox.originals" (num $l .Originals)}}</p>
+  {{if .Writes}}<form class="btn-row" method="post" action="/eingang/hoerbuch/einlagern"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="change" value="{{.Change.ID}}"><button class="btn btn-accent">{{t $l "inbox.store"}}</button></form>{{end}}</div></section>{{end}}
+
+{{if not .Problem}}<section><h2 class="h-label">{{t $l "arrival.fields"}}</h2>
+  <div class="stack"><p class="sub">{{t $l "arrival.fields.hint"}}</p>
+  <form class="panel-grid" method="post" action="/eingang/hoerbuch/vorschau"><input type="hidden" name="folder" value="{{.Folder}}">{{with .Fields}}
+    <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel" value="{{.Title}}" maxlength="500" autocomplete="off" required></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.authors"}}</span><input class="input" name="autoren" value="{{.Authors}}" maxlength="1000" autocomplete="off" required></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.narrators"}}</span><input class="input" name="sprecher" value="{{.Narrators}}" maxlength="1000" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "books.sort.series"}}</span><input class="input" name="reihe" value="{{.Series}}" maxlength="500" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.part"}}</span><input class="input" name="teil" value="{{.Part}}" maxlength="20" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "col.year"}}</span><input class="input" name="jahr" value="{{.Year}}" pattern="\d{4}" inputmode="numeric" autocomplete="off"></label>
+    <label class="field"><span class="field-label">ASIN</span><input class="input" name="asin" value="{{.ASIN}}" pattern="[A-Za-z0-9]{10}" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.language"}}</span><input class="input" name="sprache" value="{{.Language}}" maxlength="50" autocomplete="off"></label>
+    <label class="field wide"><span class="field-label">{{t $l "book.about"}}</span><textarea class="input arrival-text" name="beschreibung" rows="8">
+{{.Description}}</textarea></label>{{end}}
+    {{if and .Writes (not .Building) (not .Storing) (not .Open)}}<div class="btn-row wide"><button class="btn{{if not .Steps}} btn-accent{{end}}">{{if .Steps}}{{t $l "arrival.again"}}{{else}}{{t $l "inbox.preview"}}{{end}}</button></div>
+    {{else if not .Writes}}<p class="sub wide">{{t $l "arrival.readonly"}}</p>{{end}}
+  </form></div></section>{{end}}
+
+{{if .Parts}}<section><h2 class="h-label">{{t $l "arrival.parts"}}</h2>
+  {{if not .Problem}}<p class="sub">{{if .Joins}}{{t $l "arrival.joins"}}{{else}}{{t $l "arrival.asis"}}{{end}}</p>{{end}}
+  <div class="table-wrap"><table class="table"><thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "folders.file"}}</th><th class="num">{{t $l "folders.size"}}</th></tr></thead><tbody>
+  {{range $i, $f := .Parts}}<tr><td class="num">{{add $i 1}}</td><td>{{$f.Name}}{{if $f.Problem}} <span class="pill" data-state="bad">{{t $l "album.broken"}}</span>{{end}}</td><td class="num">{{size $l $f.Size}}</td></tr>{{end}}
+  </tbody></table></div></section>{{end}}
+{{if .Chapters}}<section><h2 class="h-label">{{t $l "book.chapters"}}</h2>
+  <details class="fold"><summary>{{num $l (len .Chapters)}} {{t $l "book.chapters"}}</summary><ol>{{range .Chapters}}<li>{{.Title}} <span class="sub num">{{clock .Start}}</span></li>{{end}}</ol></details></section>{{end}}
+{{if and (or .Others .Aside) (not .Problem)}}<section><h2 class="h-label">{{t $l "arrival.others"}}</h2>
+  <p class="sub">{{t $l "arrival.others.hint"}}</p>
+  <ul>{{range .Others}}<li><code>{{.Name}}</code>{{if eq .Name $v.CoverFrom}} <span class="pill" data-state="ok">{{t $l "arrival.cover"}}</span>{{end}}</li>{{end}}</ul>
+  {{if .Aside}}<details class="fold"><summary>{{t $l "arrival.aside" (num $l (len .Aside))}}</summary><ul>{{range .Aside}}<li><code>{{.}}</code></li>{{end}}</ul></details>{{end}}</section>{{end}}
+{{if .Color}}<section><h2 class="h-label">{{t $l "arrival.cover"}}</h2><div class="arrival-cover">{{template "picture" (list .Color (arrivalURL "/cover" .Folder))}}</div></section>{{end}}
+</div>
+{{end}}{{end}}

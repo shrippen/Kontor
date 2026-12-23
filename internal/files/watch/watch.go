@@ -72,19 +72,21 @@ func signal(out chan<- struct{}) {
 	}
 }
 
-// addTree watches path and every folder below it; a file is skipped.
+// addTree watches path and every folder below it; a file is skipped, and so is
+// a folder below that nobody may read or that is gone by now.
 func addTree(w *fsnotify.Watcher, path string) error {
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {
 		return err
 	}
 	return filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+		if err == nil && d.IsDir() {
+			err = w.Add(p)
 		}
-		if !d.IsDir() {
-			return nil
+		if p != path && (errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist)) {
+			slog.Warn("watch: folder left out", "path", p, "err", err)
+			return fs.SkipDir
 		}
-		return w.Add(p)
+		return err
 	})
 }

@@ -9,6 +9,7 @@ import (
 	_ "image/png" // covers come as JPEG, PNG or WebP
 	"io"
 	"os"
+	"slices"
 	"sync"
 
 	"go.senan.xyz/taglib"
@@ -103,6 +104,15 @@ func Pictures(folders files.Folders, place model.Place) ([]Picture, error) {
 		out[i] = Picture{Data: data, Front: desc.Type == frontType}
 	}
 	return out, nil
+}
+
+// Front is the front cover among the pictures of a track, else the first.
+func Front(pictures []Picture) []byte {
+	if len(pictures) == 0 {
+		return nil
+	}
+	front := slices.IndexFunc(pictures, func(p Picture) bool { return p.Front })
+	return pictures[max(front, 0)].Data
 }
 
 // PictureExt is the extension a picture gets by its content, whatever type

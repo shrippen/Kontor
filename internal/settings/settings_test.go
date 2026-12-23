@@ -236,3 +236,20 @@ func TestReadPathsWrong(t *testing.T) {
 		}
 	}
 }
+
+// Each library takes its books from the folder of auto named like its own; two
+// cannot share one.
+func TestLibraryInbox(t *testing.T) {
+	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\nlibraries:\n"
+	entry := func(name, folder string) string {
+		return "  - { name: " + name + ", kind: audiobook, library: " + folder + ", trash: /a/trash-" + name + " }\n"
+	}
+	set, err := load(t, folders+entry("novels", "/b/Audiobooks/")+entry("plays", "/b/AudioDrama"))
+	if err != nil || set.Libraries[0].Inbox() != "auto/Audiobooks" || set.Libraries[1].Inbox() != "auto/AudioDrama" {
+		t.Errorf("%+v, %v", set.Libraries, err)
+	}
+	_, err = load(t, folders+entry("novels", "/b/Audiobooks")+entry("plays", "/c/audiobooks"))
+	if err == nil || !strings.Contains(err.Error(), "novels and plays") || !strings.Contains(err.Error(), "auto/audiobooks") {
+		t.Errorf("two of one name: %v", err)
+	}
+}

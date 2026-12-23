@@ -94,6 +94,7 @@ type Service struct {
 	writer  Writer
 	folders files.Folders
 	applied func(folders []string)
+	music   *Service // see Require; nil: nothing else is needed
 }
 
 // New returns the service.
@@ -133,23 +134,6 @@ func (s *Service) Preview(change model.Change, origin model.ChangeOrigin) (model
 	id, err := s.changes.Add(change)
 	change.ID = id
 	return change, err
-}
-
-// fits refuses an edit that the writing would refuse. The files still lie
-// where the edit puts its copies.
-func (s *Service) fits(change model.Change) error {
-	if change.Kind != model.ChangeEdit {
-		return nil
-	}
-	for _, step := range change.Steps {
-		if step.Kind != model.StepCopy {
-			continue
-		}
-		if err := s.writer.Fits(step.To, step.After); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // Get returns one change of any library with its steps, without their Content.
@@ -345,6 +329,9 @@ func (s *Service) Alone(fn func() error) error {
 // lock waits for other writers and makes sure this is the right library. The
 // first time it marks the library.
 func (s *Service) lock() (unlock func(), err error) {
+	if err := s.needed(); err != nil {
+		return nil, err
+	}
 	if unlock, err = s.writer.Lock(); err != nil {
 		return nil, err
 	}

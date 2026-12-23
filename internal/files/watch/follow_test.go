@@ -1,4 +1,4 @@
-package inbox
+package watch
 
 import (
 	"context"

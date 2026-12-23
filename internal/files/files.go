@@ -1,5 +1,5 @@
 // Package files knows the folders Kontor works in. Reading is in scan,
-// writing in apply.
+// writing in apply; the work folder, which holds no originals, is in work.go.
 package files
 
 import (
@@ -20,8 +20,8 @@ var ErrOutside = errors.New("path outside the configured folders")
 type Folders map[model.Root]string
 
 // Abs returns the real path of a place. It refuses "../x" and a link that
-// leads out of the root. RootWork may be missing: nothing is written there,
-// and what is not there is just not there.
+// leads out of the root. RootWork may be missing: what is not there is just not
+// there.
 func (f Folders) Abs(place model.Place) (string, error) {
 	root, ok := f[place.Root]
 	if !ok || !filepath.IsLocal(place.Rel) {

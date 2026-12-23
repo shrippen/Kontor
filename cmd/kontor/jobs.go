@@ -10,7 +10,9 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/drivers/navidrome"
 	"kontor/internal/drivers/notify"
+	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
 	"kontor/internal/services/watch"
@@ -58,19 +60,36 @@ func (a *app) rescan(ctx context.Context) {
 // waits for none. Each has a run of its own: a folder that does not answer
 // holds up neither the music nor the others.
 func (a *app) followMusic(ctx context.Context) (next func()) {
-	var due []chan struct{}
-	for _, library := range a.books.Names() {
-		wake := make(chan struct{}, 1)
-		due = append(due, wake)
+	for library, wake := range a.due {
 		go a.rescanBooks(ctx, library, wake)
 	}
 	return func() {
-		for _, wake := range due {
-			select {
-			case wake <- struct{}{}:
-			default: // still reading, and due again after it
-			}
+		for _, wake := range a.due {
+			ring(wake)
 		}
+	}
+}
+
+// followBooks has a library of audiobooks read again after each of its
+// changes: a book that came in or was taken back is on the shelf at once.
+func followBooks(libraries change.Libraries) map[string]chan struct{} {
+	out := map[string]chan struct{}{}
+	for name, changes := range libraries {
+		if name == model.MusicLibrary {
+			continue
+		}
+		wake := make(chan struct{}, 1)
+		out[name] = wake
+		changes.OnApplied(func([]string) { ring(wake) })
+	}
+	return out
+}
+
+// ring wakes a run, or has it run again if it still reads.
+func ring(wake chan<- struct{}) {
+	select {
+	case wake <- struct{}{}:
+	default:
 	}
 }
 
@@ -184,6 +203,14 @@ func (a *app) work(ctx context.Context) {
 		return
 	}
 	a.queue.Serve(ctx)
+}
+
+// workBooks is work for the audiobooks, whose joining takes long.
+func (a *app) workBooks(ctx context.Context) {
+	if a.set.ReadOnly {
+		return
+	}
+	a.joins.Serve(ctx)
 }
 
 // getAlbums runs the downloads of the plugins beside the server. stop ends

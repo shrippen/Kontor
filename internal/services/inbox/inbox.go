@@ -87,6 +87,9 @@ type Rules struct {
 	// Names is the name artists get whose name is in another script; none:
 	// the original.
 	Names model.ArtistNames
+	// Books are the inbox folders of the libraries of audiobooks, such as
+	// "auto/Audiobooks": what lies there is no music.
+	Books []string
 }
 
 // New returns the service.
@@ -112,12 +115,9 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 // library that is there already; old is its folder: with PreviewReplace it
 // goes to the trash, with PreviewJoin it takes the tracks it lacks.
 func (s *Service) preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode, old string) (Preview, error) {
-	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	found, err := s.album(folder)
 	if err != nil {
 		return Preview{}, err
-	}
-	if len(found.Tracks) == 0 {
-		return Preview{}, fmt.Errorf("%w: %s", errEmpty, folder)
 	}
 	match.Order(found.Tracks)
 
@@ -171,6 +171,18 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	}
 	planned = plan.Clear(planned, filepath.ToSlash(folder), time.Now())
 	return s.keep(planned, origin, wishes, append(left, album.staying(folder)...))
+}
+
+// album reads an inbox folder that holds music.
+func (s *Service) album(folder string) (model.Folder, error) {
+	if s.rules.touchBooks(folder) {
+		return model.Folder{}, fmt.Errorf("%w: %s", errBooks, folder)
+	}
+	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	if err == nil && len(found.Tracks) == 0 {
+		err = fmt.Errorf("%w: %s", errEmpty, folder)
+	}
+	return found, err
 }
 
 // newFiles is the files an import writes itself (the cover taken out of
@@ -354,12 +366,9 @@ func (s *Service) partsOf(folder string, tracks []model.Track) ([]model.Group, e
 
 // look is Search that also tells what the folder holds.
 func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]model.Candidate, seen, error) {
-	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	found, err := s.album(folder)
 	if err != nil {
 		return nil, seen{}, &folderError{err}
-	}
-	if len(found.Tracks) == 0 {
-		return nil, seen{}, &folderError{fmt.Errorf("%w: %s", errEmpty, folder)}
 	}
 	info := seen{sound: model.SoundOf(found.Tracks, 0)}
 	if info.albums, err = s.partsOf(folder, found.Tracks); err != nil {

@@ -15,6 +15,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
@@ -403,5 +404,65 @@ func TestMusicTakesNothingFromWork(t *testing.T) {
 	}
 	if _, err := apply.New(w.folders, apply.Writable).Sum(joinedBook); err == nil {
 		t.Error("read")
+	}
+}
+
+// A book whose m4b the writing would refuse has no preview: nothing is stored.
+func TestPreviewUnfitBook(t *testing.T) {
+	w := newShelf(t)
+	planned := w.bookOf(t, readyBook)
+	file := w.path(readyBook)
+	testkit.Audio(t, file, model.Tags{"MOODA": {"a"}, "MOODB": {"b"}})
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// TagLib would make one of two items of one name.
+	if err := os.WriteFile(file, []byte(strings.Replace(string(data), "MOODB", "MOODA", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for i := range planned.Steps {
+		if planned.Steps[i].From == readyBook {
+			planned.Steps[i].FromSum = w.sum(t, readyBook)
+		}
+	}
+
+	var unfit *change.UnfitError
+	if _, err := w.good().Preview(planned, model.OriginOwner); !errors.As(err, &unfit) {
+		t.Errorf("got %v, want an UnfitError", err)
+	}
+	if list, err := w.good().List(10); err != nil || len(list) != 0 {
+		t.Errorf("stored %v, %v", list, err)
+	}
+}
+
+// The joined file of a book is needed until its import is over, whichever
+// library asks; a stuck one still needs it, a ready m4b lies elsewhere.
+func TestJoinedNeeded(t *testing.T) {
+	w := newShelf(t)
+	planned := w.plannedBook(t, joinedBook)
+	other := newShelf(t)
+	other.plannedBook(t, readyBook)
+	if got, err := other.good().Joined(); err != nil || len(got) != 0 {
+		t.Errorf("a ready m4b: %q, %v", got, err)
+	}
+
+	need := func(when string, want ...string) {
+		t.Helper()
+		if got, err := w.good().Joined(); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: %q, %v, want %q", when, got, err, want)
+		}
+	}
+	for _, state := range []model.ChangeState{model.StateRunning, model.StateReverting, model.StateStuck} {
+		if err := repos.NewChanges(w.db).Of(w.of).SetState(planned.ID, state, ""); err != nil {
+			t.Fatal(err)
+		}
+		need(string(state), joinedBook.Rel)
+	}
+	for _, state := range []model.ChangeState{model.StateApplied, model.StateFailed, model.StateUndone} {
+		if err := repos.NewChanges(w.db).Of(w.of).SetState(planned.ID, state, ""); err != nil {
+			t.Fatal(err)
+		}
+		need(string(state))
 	}
 }

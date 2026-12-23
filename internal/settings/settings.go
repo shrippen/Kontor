@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -134,6 +135,14 @@ type Library struct {
 	Trash   string `yaml:"trash"`
 	// Paths are its rules for folder and file names, with the fields of a book.
 	Paths Paths `yaml:"paths"`
+}
+
+// Inbox is the folder of the inbox whose folders are books for this library.
+// It has the name of the library's own folder:
+//
+//	library: /audio/Audiobooks ─► auto/Audiobooks
+func (l Library) Inbox() string {
+	return path.Join(model.LaneAuto, filepath.Base(filepath.Clean(l.Library)))
 }
 
 // kindAudiobook is the only kind of library besides the music so far.
@@ -297,7 +306,7 @@ func (s Settings) checkLibraries() error {
 		folders[string(root)] = path
 	}
 
-	names := map[string]bool{}
+	names, inboxes := map[string]bool{}, map[string]string{}
 	for _, library := range s.Libraries {
 		if strings.TrimSpace(library.Name) == "" {
 			return errors.New("libraries: each needs a name")
@@ -309,6 +318,12 @@ func (s Settings) checkLibraries() error {
 		if library.Kind != kindAudiobook {
 			return fmt.Errorf("libraries: %s: kind: %s, got %q", library.Name, kindAudiobook, library.Kind)
 		}
+		// Without case: a file system may treat both as one folder.
+		inbox := strings.ToLower(library.Inbox())
+		if other, taken := inboxes[inbox]; taken {
+			return fmt.Errorf("libraries: %s and %s: their folders need different names, as both would take their books from %s of the inbox", other, library.Name, library.Inbox())
+		}
+		inboxes[inbox] = library.Name
 		for root, path := range s.FoldersOf(library) {
 			if root != model.RootInbox {
 				folders[fmt.Sprintf("libraries: %s: %s", library.Name, root)] = path

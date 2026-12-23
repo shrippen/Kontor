@@ -18,6 +18,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"go.senan.xyz/taglib"
 	"golang.org/x/sys/unix"
@@ -89,6 +91,7 @@ type Writer struct {
 	copy    func(from, to string) error // see UseCopy; nil without
 	lockDir string                      // see LockIn; "": the trash
 	twins   twins                       // see DropTwins
+	lanes   []string                    // see KeepLanes
 	// What a move does on disk; tests let it fail.
 	rename func(from, to string) error
 	remove func(path string) error
@@ -116,6 +119,14 @@ func (w *Writer) LockIn(dir string) { w.lockDir = dir }
 // DropTwins has the writer remove what other programs say under the names of
 // the tags it writes or removes: audiobookshelf would read "PART" of tone.
 func (w *Writer) DropTwins() { w.twins = dropTwins }
+
+// KeepLanes has these folders of the inbox, such as "auto/Audiobooks", stay
+// when nothing is left in them, as its lanes do.
+func (w *Writer) KeepLanes(folders []string) {
+	for _, folder := range folders {
+		w.lanes = append(w.lanes, filepath.Join(w.folders[model.RootInbox], folder))
+	}
+}
 
 // Lock makes this the only writer, also against another Kontor process. It
 // waits for its turn, then makes sure the folders are fit to write in.
@@ -656,7 +667,7 @@ func (w *Writer) move(step model.Step, from, to string) error {
 // watch does not see one made again.
 func (w *Writer) prune(root model.Root, dir string) error {
 	for dir != w.folders[root] {
-		if root == model.RootInbox && filepath.Dir(dir) == w.folders[root] {
+		if root == model.RootInbox && w.isLane(dir) {
 			return nil
 		}
 		err := unix.Rmdir(dir)
@@ -669,6 +680,11 @@ func (w *Writer) prune(root model.Root, dir string) error {
 		dir = filepath.Dir(dir)
 	}
 	return nil
+}
+
+func (w *Writer) isLane(dir string) bool {
+	return filepath.Dir(dir) == w.folders[model.RootInbox] ||
+		slices.ContainsFunc(w.lanes, func(lane string) bool { return strings.EqualFold(lane, dir) })
 }
 
 // rename never replaces a file. Network file systems lack the flag for it;

@@ -22,6 +22,9 @@ const readers = 2
 // audiobookshelf has it: "CD1", "Disc 02".
 var disc = regexp.MustCompile(`(?i)^(cd|dis[ck])[ _-]*\d{1,3}$`)
 
+// IsDisc says whether a folder has the name of a disc of a book.
+func IsDisc(folder string) bool { return disc.MatchString(folder) }
+
 // Result counts what a scan did.
 type Result struct {
 	Books int // in the library now
@@ -151,7 +154,7 @@ func gather(audio, bare map[string][]model.File) map[string][]model.File {
 			continue
 		}
 		book, below := folder, ""
-		if above := path.Dir(folder); above != "." && disc.MatchString(path.Base(folder)) {
+		if above := path.Dir(folder); above != "." && IsDisc(path.Base(folder)) {
 			book, below = above, path.Base(folder)
 		}
 		for _, file := range list {
@@ -165,13 +168,19 @@ func gather(audio, bare map[string][]model.File) map[string][]model.File {
 		if !sounds(audio[folder]) {
 			out[folder] = slices.Concat(out[folder], audio[folder], bare[folder])
 		}
-		out[folder] = slices.DeleteFunc(out[folder], hidden)
-		// What lies in the book itself goes before what its discs have.
-		slices.SortFunc(out[folder], func(a, b model.File) int {
-			return cmp.Or(cmp.Compare(strings.Count(a.Name, "/"), strings.Count(b.Name, "/")), cmp.Compare(a.Name, b.Name))
-		})
+		out[folder] = ofBook(out[folder])
 	}
 	return out
+}
+
+// ofBook leaves out the hidden files and sorts the others: what lies in the
+// book itself goes before what its discs have.
+func ofBook(list []model.File) []model.File {
+	list = slices.DeleteFunc(list, hidden)
+	slices.SortFunc(list, func(a, b model.File) int {
+		return cmp.Or(cmp.Compare(strings.Count(a.Name, "/"), strings.Count(b.Name, "/")), cmp.Compare(a.Name, b.Name))
+	})
+	return list
 }
 
 // sounds says whether one of the files is audio and not hidden.
@@ -217,11 +226,12 @@ func (s *Service) readAll(ctx context.Context, lib *shelf, todo map[string][]mod
 
 // store reads a book and puts it into the catalogue, unless it is gone by now.
 func (s *Service) store(ctx context.Context, lib *shelf, folder string, list []model.File) error {
-	book, err := s.read(ctx, lib, folder, list)
+	place := model.Place{Root: model.RootLibrary, Rel: folder}
+	book, err := s.read(ctx, lib, place, list)
 	if err != nil {
 		return err
 	}
-	there, err := scan.Exists(lib.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	there, err := scan.Exists(lib.Folders, place)
 	if err != nil {
 		return err
 	}

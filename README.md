@@ -16,8 +16,8 @@ Stand: Phase 0, 20.12.2026. Vorerst privat, Lizenz GPL-3.0.
 
 ## Ausprobieren
 
-`kontor serve` zeigt die Sammlung im Browser (Regal, Bibliothek, Albumseite, Eingang, Wartung, Verlauf; je Hörbuch-Bibliothek aus `libraries` ein Regal mit Buchseiten), sonst arbeitet Kontor auf der Kommandozeile. Einstellungen: `kontor.example.yaml`
-als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen und Tags. Solange `read_only: true` gilt, ändert Kontor keine Musikdatei. Lautheit und Tempo beim Import und die Kapitel der Hörbücher brauchen `ffmpeg`, die Tonart dazu `keyfinder-cli` (beide im Container dabei). Liegt der Papierkorb auf einem anderen Dateisystem als Eingang oder Bibliothek, braucht Kontor `rsync` (auch dabei).
+`kontor serve` zeigt die Sammlung im Browser (Regal, Bibliothek, Albumseite, Eingang, Wartung, Verlauf; je Hörbuch-Bibliothek aus `libraries` ein Regal mit Buchseiten; Hörbücher aus `auto/<Ordner der Bibliothek>` fügt der Eingang zu einer m4b zusammen und lagert sie auf Knopfdruck ein), sonst arbeitet Kontor auf der Kommandozeile. Einstellungen: `kontor.example.yaml`
+als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen und Tags. Solange `read_only: true` gilt, ändert Kontor keine Musikdatei. Lautheit und Tempo beim Import sowie Kapitel und Zusammenfügen der Hörbücher brauchen `ffmpeg`, die Tonart dazu `keyfinder-cli` (beide im Container dabei). Liegt der Papierkorb auf einem anderen Dateisystem als Eingang oder Bibliothek, braucht Kontor `rsync` (auch dabei).
 
 Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgängig“ und bei festgefahrenen Änderungen „Zustand davor herstellen“ tun nach einer Bestätigung, was `kontor undo` und `kontor retry` tun.
 

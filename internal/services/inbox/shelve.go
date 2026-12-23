@@ -147,7 +147,8 @@ func (s *Service) refusal(a ask) (string, error) {
 	if strings.HasPrefix(a.folder, a.lane+"/") {
 		return skipSameLane, nil
 	}
-	if _, ok := found[plan.InLane(a.folder, a.lane).Rel]; ok {
+	to := plan.InLane(a.folder, a.lane).Rel
+	if _, ok := found[to]; ok || s.rules.forBooks(to) {
 		return skipTaken, nil
 	}
 

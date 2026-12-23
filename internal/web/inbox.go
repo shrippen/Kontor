@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"kontor/internal/services/books"
 	"kontor/internal/services/inbox"
 )
 
@@ -14,6 +15,7 @@ import (
 // request for many of them did (the query of the redirect; "" before).
 type inboxView struct {
 	Results []inbox.Result
+	Books   []books.Arrival
 	Asked   bool
 	Taken   int
 	Skipped int
@@ -31,7 +33,12 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	view := inboxView{Results: results}
+	novels, err := s.books.Arrivals()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	view := inboxView{Results: results, Books: novels}
 	for _, r := range results {
 		if r.Hit() {
 			view.Hits = append(view.Hits, r.Folder)

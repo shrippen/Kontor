@@ -20,13 +20,14 @@ All under `internal/` unless the path starts elsewhere.
 | `cmd/kontor/cli.go` | The command line, a second way to work besides the pages. Each command for the work (search, preview, show, apply, undo, retry, changes, adopt) calls one service and prints its answer; `serve`, `healthcheck` and `version` run the program. |
 | `web/` | Pages, forms, live progress. A page reads only what is already in the database. |
 | `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `books`, `structure`, `lyrics`, `health`, `watch`, `fetch`, `history`, `auth` (the password and who is signed in). Two are shared by all: `jobs` and `change`. |
-| `services/books/` | The libraries of audiobooks besides the music: reads each into a catalogue of its own and shows it. A book is a folder, those for discs (`CD1`) included. Only the look at the folders keeps changes waiting, not the reading. |
+| `services/books/` | The libraries of audiobooks besides the music: reads each into a catalogue of its own and shows it. A book is a folder, those for discs (`CD1`) included. Only the look at the folders keeps changes waiting, not the reading. Its inbox lists the books in `auto/<library>`, joins their files in `work/` and plans the import; the owner starts both. A book that a change moves stays on the list as it is until that is over. Its jobs have a queue of their own, as a joining takes long. |
 | `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. |
 | `services/change/` | The only way to alter music files: preview, apply, undo, repair after a crash. One service per library; `Libraries` finds that of a change. |
 | `repos/` | The SQL, per topic, and the transaction. |
 | `db/` | Opening the database, migrations, backup. |
+| `files/` | The folders Kontor works in, and which paths leave them. Makes and removes the folders in `work/`, and nothing elsewhere (`work.go`). |
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
-| `files/watch/` | Telling that something was written below a folder (inotify), not what. |
+| `files/watch/` | Telling that something was written below a folder (inotify), not what; pacing the looks at an inbox by it (`Follow`). |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags), the lists of people that ID3 keeps apart, and the tags of M4A that TagLib would damage. |
 | `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. From `work/` beside `kontor.yaml` (`RootWork`: the m4b joined from the files of a book, before its change) it only copies. For books it also removes tags other programs keep under a name that is written (`DropTwins`). |
 | `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, AcoustID, Discogs, Audnexus, Audible (its search, not documented), Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |
@@ -138,7 +139,7 @@ edit, cover, lyrics, moving folders, undo):
 | A new folder rule | `kontor.yaml`, no code |
 | A new field or function for rules | `paths/` with a test, and the list in `kontor.example.yaml` |
 | A new plugin command | `drivers/plugin/`, the protocol version, the description in `plugins/` |
-| Another library | An entry below `libraries` in `kontor.yaml` with its own `paths`, no code; `cmd/kontor` wires its `change.Service`. They share the inbox and one lock (in the music's trash); what `repos.Changes` finds by a library folder is of one library, by an inbox folder of all |
+| Another library | An entry below `libraries` in `kontor.yaml` with its own `paths`, no code; `cmd/kontor` wires its `change.Service`. Its inbox is the folder of `auto` named like its own (`settings.Library.Inbox`), which `services/inbox` leaves alone. They share the inbox and one lock (in the music's trash), so none writes while the music is not there (`change.Service.Present`); what `repos.Changes` finds by a library folder is of one library, by an inbox folder of all |
 | A new table or column | A migration in `db/migrations` marked catalogue or record, its functions in `repos/` |
 | A new background run | The work in the service of its topic, its name in `model/`, an entry in `cmd/kontor/jobs.go` |
 | A design element that is missing | Kante first, then here; no colour or font outside Kante |
@@ -147,7 +148,7 @@ edit, cover, lyrics, moving folders, undo):
 ## Known deviations
 
 - Phase 0 built only the first blocks. Missing: the topics under `services/` except
-  `auth`, `books` (reads and shows only), `fetch`, `history`, `inbox`, `library` (which also edits tags), `waiting`
+  `auth`, `books` (edits none on the shelf yet), `fetch`, `history`, `inbox`, `library` (which also edits tags), `waiting`
   and `watch`, the findings in `checks`, `lrc`, and the steps tags and picture. The repeated
   search of `prepare` is in `inbox`: it is the same search on a slower beat. The damage
   check of the library is in `library` until `health` exists.
@@ -155,7 +156,8 @@ edit, cover, lyrics, moving folders, undo):
   search, undo, retry), one after the other, in memory: lost on restart. Missing: resuming, locking
   folders (`services/change` runs one change at a time under a lock of its own), and the
   other runs (scan of the music and of each library of audiobooks, damage check, comparing albums with MusicBrainz, backup and the inbox watch are goroutines of `cmd/kontor`;
-  `watch` serves a queue of its own, so its requests run while read-only and delay no import; the limit
+  `watch` serves a queue of its own, so its requests run while read-only and delay no import, and so
+  does the inbox of `books`, as joining takes long; the limit
   of one request per second to MusicBrainz holds per process).
 - Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
   new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the

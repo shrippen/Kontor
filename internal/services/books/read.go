@@ -9,8 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"go.senan.xyz/natcmp"
-
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
@@ -23,8 +21,8 @@ var mp4 = []string{".m4b", ".m4a"}
 
 // read sums a book up from its files. What cannot be read is left out and
 // tried again by the next scan; an error ends the scan.
-func (s *Service) read(ctx context.Context, lib *shelf, folder string, list []model.File) (model.BookEntry, error) {
-	found, err := scan.Read(lib.Folders, model.Place{Root: model.RootLibrary, Rel: folder}, list)
+func (s *Service) read(ctx context.Context, lib *shelf, place model.Place, list []model.File) (model.BookEntry, error) {
+	found, err := scan.Read(lib.Folders, place, list)
 	if err != nil {
 		return model.BookEntry{}, err
 	}
@@ -36,20 +34,6 @@ func (s *Service) read(ctx context.Context, lib *shelf, folder string, list []mo
 	r.cover()
 	err = r.chapters(ctx, s.chapters)
 	return book, err
-}
-
-// inOrder sorts the files of a book as they are heard: disc by disc, by their
-// numbers if all have one, else by their names, "2.mp3" before "10.mp3".
-func inOrder(tracks []model.Track) {
-	numbered := !slices.ContainsFunc(tracks, func(t model.Track) bool { return wrkit.Number(t.Tags, model.TagTrack) == 0 })
-	slices.SortFunc(tracks, func(a, b model.Track) int {
-		order := natcmp.Compare(strings.ToLower(path.Dir(a.Place.Rel)), strings.ToLower(path.Dir(b.Place.Rel)))
-		if numbered {
-			order = cmp.Or(order, cmp.Compare(wrkit.Number(a.Tags, model.TagDisc), wrkit.Number(b.Tags, model.TagDisc)),
-				cmp.Compare(wrkit.Number(a.Tags, model.TagTrack), wrkit.Number(b.Tags, model.TagTrack)))
-		}
-		return cmp.Or(order, natcmp.Compare(a.Place.Rel, b.Place.Rel), cmp.Compare(a.Place.Rel, b.Place.Rel))
-	})
 }
 
 // described is what the files and the folder say of a book. Its tags are
@@ -84,8 +68,9 @@ func described(found model.Folder) model.BookEntry {
 		out.Title = wrkit.Get(tags, model.TagTitle)
 	}
 	out.Title = cmp.Or(out.Title, path.Base(out.Folder))
-	// "Author/Title", "Author/Series/Title"
-	if author, _, ok := strings.Cut(out.Folder, "/"); ok && len(out.Authors) == 0 {
+	// "Author/Title", "Author/Series/Title"; the inbox has no such order.
+	inLibrary := found.Place.Root == model.RootLibrary
+	if author, _, ok := strings.Cut(out.Folder, "/"); ok && inLibrary && len(out.Authors) == 0 {
 		out.Authors = []string{author}
 	}
 	return out
@@ -109,7 +94,7 @@ type reader struct {
 }
 
 func (r reader) at(name string) model.Place {
-	return model.Place{Root: model.RootLibrary, Rel: path.Join(r.found.Place.Rel, name)}
+	return model.Place{Root: r.found.Place.Root, Rel: path.Join(r.found.Place.Rel, name)}
 }
 
 // failed notes that a part of the book is missing.
@@ -145,27 +130,27 @@ func (r reader) texts() {
 // cover takes the first picture that can be shown: cover.jpg, one in a file,
 // any other beside them.
 func (r reader) cover() {
-	var named, inside, others []model.Place
+	var named, inside, others []string
 	for _, file := range r.found.Others {
 		name := strings.ToLower(file.Name)
 		if model.IsCover(name) {
-			named = append(named, r.at(file.Name))
+			named = append(named, file.Name)
 		} else if model.PictureExts[path.Ext(name)] {
-			others = append(others, r.at(file.Name))
+			others = append(others, file.Name)
 		}
 	}
 	if first := slices.IndexFunc(r.found.Tracks, func(t model.Track) bool { return t.Pictures > 0 }); first >= 0 {
-		inside = append(inside, r.found.Tracks[first].Place)
+		inside = append(inside, below(r.found, r.found.Tracks[first]))
 	}
 
-	for _, place := range slices.Concat(named, inside, others) {
-		cover, err := scan.Cover(r.lib.Folders, place)
+	for _, name := range slices.Concat(named, inside, others) {
+		cover, err := scan.Cover(r.lib.Folders, r.at(name))
 		if err != nil {
-			r.failed("cover", place, err)
+			r.failed("cover", r.at(name), err)
 			continue
 		}
 		if cover.Color != "" {
-			r.book.Color, r.book.Thumb = cover.Color, cover.Thumb
+			r.book.Color, r.book.Thumb, r.book.CoverFrom = cover.Color, cover.Thumb, name
 			return
 		}
 	}

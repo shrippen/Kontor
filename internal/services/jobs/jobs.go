@@ -2,7 +2,7 @@
 //
 //	Add ─► queue (Limit) ─► Serve: one after the other ─► Run
 //	 │                                                    │ fails
-//	 └── Busy(kind, key)                                  └─► Err(kind, key)
+//	 └── Busy(kind, key), Stop(kind, key)                 └─► Err(kind, key)
 //
 // The queue lives in memory: a restart empties it.
 package jobs
@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 )
@@ -37,19 +38,28 @@ type name struct {
 	key  string
 }
 
+// asked is a job that waits or runs, until Stop ends its ctx.
+type asked struct {
+	Job
+	ctx  context.Context
+	stop context.CancelFunc
+}
+
 // Queue holds the jobs.
 type Queue struct {
-	waiting chan Job
+	wake    chan struct{} // something was added
 	serving atomic.Bool
 
-	mu     sync.Mutex     // guards open and failed
-	open   map[name]int   // jobs that wait or run
-	failed map[name]error // the last failure, until a new job comes
+	mu      sync.Mutex        // guards what follows
+	waiting []*asked          // in the order they were added
+	running *asked            // the last one that began
+	open    map[name][]*asked // the jobs that wait or run, oldest first
+	failed  map[name]error    // the last failure, until a new job comes
 }
 
 // New returns an empty queue.
 func New() *Queue {
-	return &Queue{waiting: make(chan Job, Limit), open: map[name]int{}, failed: map[name]error{}}
+	return &Queue{wake: make(chan struct{}, 1), open: map[name][]*asked{}, failed: map[name]error{}}
 }
 
 // Add queues a job and forgets the last failure of its kind and key. It
@@ -58,14 +68,19 @@ func (q *Queue) Add(job Job) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
-	select {
-	case q.waiting <- job:
-	default:
+	if len(q.waiting) == Limit {
 		return ErrFull
+	}
+	one := &asked{Job: job}
+	one.ctx, one.stop = context.WithCancel(context.Background())
+	q.waiting = append(q.waiting, one)
+	select {
+	case q.wake <- struct{}{}:
+	default: // it is told already
 	}
 
 	n := name{job.Kind, job.Key}
-	q.open[n]++
+	q.open[n] = append(q.open[n], one)
 	delete(q.failed, n)
 	return nil
 }
@@ -74,7 +89,24 @@ func (q *Queue) Add(job Job) error {
 func (q *Queue) Busy(kind Kind, key string) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	return q.open[name{kind, key}] > 0
+	return len(q.open[name{kind, key}]) > 0
+}
+
+// Stop ends the ctx of the job of this kind and key that runs, and those that
+// wait never run: they are over at once. That is no failure.
+func (q *Queue) Stop(kind Kind, key string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	n := name{kind, key}
+	q.open[n] = slices.DeleteFunc(q.open[n], func(one *asked) bool {
+		one.stop()
+		return one != q.running
+	})
+	q.waiting = slices.DeleteFunc(q.waiting, func(one *asked) bool { return one.ctx.Err() != nil })
+	if len(q.open[n]) == 0 {
+		delete(q.open, n)
+	}
 }
 
 // Err is why the last job of this kind and key failed, or nil.
@@ -92,20 +124,38 @@ func (q *Queue) Serve(ctx context.Context) {
 	q.serving.Store(true)
 	defer q.serving.Store(false)
 
-	for {
+	for ctx.Err() == nil {
+		if job := q.next(); job != nil {
+			q.run(ctx, job)
+			continue
+		}
 		select {
 		case <-ctx.Done():
-			return
-		case job := <-q.waiting:
-			q.run(ctx, job)
+		case <-q.wake:
 		}
 	}
 }
 
-func (q *Queue) run(ctx context.Context, job Job) {
+// next takes the job that waits longest, or nil.
+func (q *Queue) next() *asked {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if len(q.waiting) == 0 {
+		return nil
+	}
+	q.running, q.waiting = q.waiting[0], q.waiting[1:]
+	return q.running
+}
+
+func (q *Queue) run(ctx context.Context, job *asked) {
+	defer job.stop()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(job.ctx, cancel)()
+
 	err := job.Run(ctx)
-	if ctx.Err() != nil {
-		err = nil // cut short by the end of the program: no failure of the job
+	if ctx.Err() != nil || job.ctx.Err() != nil {
+		err = nil // cut short by Stop or the end of the program: no failure of the job
 	}
 	if err != nil {
 		slog.Error("run a job", "kind", job.Kind, "key", job.Key, "err", err)
@@ -115,8 +165,7 @@ func (q *Queue) run(ctx context.Context, job Job) {
 	defer q.mu.Unlock()
 
 	n := name{job.Kind, job.Key}
-	q.open[n]--
-	if q.open[n] > 0 {
+	if q.open[n] = q.open[n][1:]; len(q.open[n]) > 0 {
 		return // a newer job waits: the old failure is not of interest
 	}
 	delete(q.open, n)

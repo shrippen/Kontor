@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -135,4 +136,87 @@ func TestCancel(t *testing.T) {
 	if q.Serving() || q.Err(kind, "a") != nil {
 		t.Errorf("serving %v, err %v", q.Serving(), q.Err(kind, "a"))
 	}
+}
+
+// A job stopped while it waits for another is over at once.
+func TestStopWaiting(t *testing.T) {
+	q := jobs.New()
+	serving(t, q)
+	started, end := make(chan struct{}), make(chan struct{})
+	add(t, q, "long", func(context.Context) error { close(started); <-end; return nil })
+	<-started
+	add(t, q, "a", func(context.Context) error { t.Error("ran though stopped"); return nil })
+
+	q.Stop(kind, "a")
+	if q.Busy(kind, "a") {
+		t.Error("busy after it was stopped")
+	}
+	fail := errors.New("no")
+	add(t, q, "a", func(context.Context) error { return fail })
+	if !q.Busy(kind, "a") || !q.Busy(kind, "long") {
+		t.Error("the others are not busy")
+	}
+	close(end)
+	until(t, func() bool { return !q.Busy(kind, "a") })
+	if err := q.Err(kind, "a"); !errors.Is(err, fail) {
+		t.Errorf("the next one: %v", err)
+	}
+}
+
+// A stopped job gives its place in the queue back; the others keep theirs.
+func TestStopFreesPlace(t *testing.T) {
+	q := jobs.New()
+	serving(t, q)
+	started, end := make(chan struct{}), make(chan struct{})
+	add(t, q, "long", func(context.Context) error { close(started); <-end; return nil })
+	<-started
+	release := sync.OnceFunc(func() { close(end) })
+	defer release()
+	var ran []string
+	note := func(what string) func(context.Context) error {
+		return func(context.Context) error { ran = append(ran, what); return nil }
+	}
+	add(t, q, "first", note("first"))
+	for range 2 * jobs.Limit {
+		add(t, q, "a", note("stopped"))
+		q.Stop(kind, "a")
+	}
+	for i := range jobs.Limit - 1 {
+		add(t, q, "b"+strconv.Itoa(i), note("b"))
+	}
+	if err := q.Add(jobs.Job{Kind: kind, Key: "more", Run: note("more")}); !errors.Is(err, jobs.ErrFull) {
+		t.Errorf("one too many: %v", err)
+	}
+	release()
+	until(t, func() bool { return !q.Busy(kind, "b"+strconv.Itoa(jobs.Limit-2)) })
+	if len(ran) != jobs.Limit || ran[0] != "first" || slices.Contains(ran, "stopped") {
+		t.Errorf("ran %q", ran)
+	}
+}
+
+// Stop ends the job that runs and those of its name that wait, not others nor
+// one that comes after; none of them has failed.
+func TestStop(t *testing.T) {
+	q := jobs.New()
+	serving(t, q)
+	started := make(chan struct{})
+	var ran []string
+	note := func(what string) func(context.Context) error {
+		return func(context.Context) error { ran = append(ran, what); return nil }
+	}
+	add(t, q, "a", func(ctx context.Context) error { close(started); <-ctx.Done(); return ctx.Err() })
+	add(t, q, "a", note("stopped while it waits"))
+	add(t, q, "b", note("other"))
+
+	<-started
+	q.Stop(kind, "a")
+	add(t, q, "a", note("after"))
+	until(t, func() bool { return !q.Busy(kind, "a") })
+	if want := []string{"other", "after"}; !slices.Equal(ran, want) {
+		t.Errorf("ran %q, want %q", ran, want)
+	}
+	if err := q.Err(kind, "a"); err != nil {
+		t.Errorf("stopped, but %v", err)
+	}
+	q.Stop(kind, "nobody")
 }

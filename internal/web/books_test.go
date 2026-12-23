@@ -26,6 +26,9 @@ var bookFolders = map[*sql.DB]map[string]files.Folders{}
 // shelves reads the libraries of audiobooks of a test. One without files is
 // not read and keeps the books the test stored.
 func shelves(d *sql.DB) *books.Service {
+	if ready := bookServices[d]; ready != nil {
+		return ready
+	}
 	var libraries []books.Library
 	for name, folders := range bookFolders[d] {
 		libraries = append(libraries, books.Library{Name: name, Folders: folders, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name)})

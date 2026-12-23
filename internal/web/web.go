@@ -116,6 +116,7 @@ func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, pas
 	s.bookRoutes(mux)
 	s.fetchRoutes(mux)
 	s.entryRoutes(mux)
+	s.arrivalRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
 	return http.NewCrossOriginProtection().Handler(s.guard(mux))
@@ -124,7 +125,7 @@ func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, pas
 // parse reads every page together with the frame around it.
 func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "anmelden", "wartung", "regeln", "ordner", "eintraege", "eingang", "bestaetigen", "verlauf", "aenderung", "kuenstler", "diskografie", "nachschub", "eintragen", "vgmdb", "tags"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "anmelden", "wartung", "regeln", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "kuenstler", "diskografie", "nachschub", "eintragen", "vgmdb", "tags"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
 	}
@@ -187,10 +188,10 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
-	case errors.Is(err, waiting.ErrDraft), errors.Is(err, waiting.ErrAddress), errors.Is(err, fetch.ErrEmpty), errors.Is(err, fetch.ErrAddress), errors.Is(err, fetch.ErrLong), errors.Is(err, watch.ErrID), errors.Is(err, watch.ErrSince), errors.Is(err, watch.ErrChoice), errors.Is(err, watch.ErrQuery), errors.Is(err, library.ErrTagName), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
+	case errors.Is(err, waiting.ErrDraft), errors.Is(err, books.ErrDraft), errors.Is(err, waiting.ErrAddress), errors.Is(err, fetch.ErrEmpty), errors.Is(err, fetch.ErrAddress), errors.Is(err, fetch.ErrLong), errors.Is(err, watch.ErrID), errors.Is(err, watch.ErrSince), errors.Is(err, watch.ErrChoice), errors.Is(err, watch.ErrQuery), errors.Is(err, library.ErrTagName), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
-	case errors.Is(err, waiting.ErrReadOnly), errors.Is(err, waiting.ErrNoDraft), errors.Is(err, waiting.ErrNoDiscogs), errors.Is(err, library.ErrNoSave), errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside), errors.Is(err, inbox.ErrNoSplit), errors.Is(err, inbox.ErrMoved), errors.Is(err, change.ErrOccupied),
+	case errors.Is(err, books.ErrReadOnly), errors.Is(err, books.ErrNotNow), errors.Is(err, books.ErrNoPlan), errors.Is(err, books.ErrProblem), errors.Is(err, waiting.ErrReadOnly), errors.Is(err, waiting.ErrNoDraft), errors.Is(err, waiting.ErrNoDiscogs), errors.Is(err, library.ErrNoSave), errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside), errors.Is(err, inbox.ErrNoSplit), errors.Is(err, inbox.ErrMoved), errors.Is(err, change.ErrOccupied),
 		errors.Is(err, library.ErrReadOnly), errors.Is(err, library.ErrStale), errors.Is(err, library.ErrNoEdit),
 		errors.Is(err, history.ErrReadOnly), errors.Is(err, history.ErrNotNow), errors.Is(err, jobs.ErrFull),
 		errors.Is(err, fetch.ErrReadOnly), errors.Is(err, fetch.ErrBusy), errors.Is(err, fetch.ErrNotNow), errors.Is(err, fetch.ErrNoKey), errors.Is(err, fetch.ErrNoHit):

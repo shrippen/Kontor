@@ -14,8 +14,15 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # adopted or not. Without adopt it cannot tell another folder in the same place,
 # as when the disk is not mounted, from the library: a single audio file there
 # replaces all books shown, until the next scan of the right one. No file
-# changes by that. Nothing is taken into these libraries yet, so they can stay
-# out.
+# changes by that.
+#
+# The inbox of such a library is the folder of auto named like the library's
+# own folder: auto/Audiobooks for the one below, one folder for each book. No
+# two of these libraries may have folders of the same name. The music leaves
+# those inbox folders alone; without libraries, all in auto is music.
+#
+# While the music above is not there, as when its disk is not mounted, no book
+# is stored or taken back.
 #
 # A book joined from several files waits in work/ beside this file until it is
 # in its library: that takes several GB.
