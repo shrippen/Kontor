@@ -435,3 +435,48 @@ fetch.why.unusable: "kein Plugin kann das holen"
 fetch.why.key: "die gespeicherte Anmeldung ist nicht lesbar"
 fetch.why.have: "schon da: %s"
 fetch.why.handover: "nicht übergeben: %s"
+entry.title: Bei MusicBrainz eintragen
+entry.start: Eintragen …
+entry.entered: "Eingetragen als %s."
+entry.import: Vorschau mit diesem Eintrag
+entry.cover: Cover bei MusicBrainz hochladen
+entry.pictures: "Bilder im Ordner:"
+entry.reading: Kontor liest die Dateien.
+entry.read: Angaben aus den Dateien lesen
+entry.reread: Neu aus den Dateien lesen, eigene Änderungen verwerfen
+entry.known: Schon eingetragen?
+entry.known.hint: Prüfe zuerst, ob dein Album dabei ist. Gleicher Titel heißt nicht gleiche Ausgabe.
+entry.checking: MusicBrainz wird gefragt.
+entry.unchecked: MusicBrainz wurde zu diesen Angaben noch nicht gefragt. „Speichern und prüfen“ holt es nach.
+entry.unknown: Nichts gefunden über Barcode, Quelle, Künstler und Titel.
+entry.take: Vorschau
+entry.year: Jahr
+entry.send: Eintragen
+entry.send.hint: Kontor füllt das Formular bei MusicBrainz aus, mit den gespeicherten Angaben. Absenden kannst nur du, dort und mit deinem Konto. Danach führt MusicBrainz hierher zurück.
+entry.stale: "Der Ordner hält andere Dateien als beim Lesen der Angaben. Vielleicht ist es ein anderes Album."
+entry.keep: Angaben behalten
+entry.lacks: "Für das Formular fehlen noch Titel oder Künstler: unten ergänzen und speichern."
+entry.open: Formular bei MusicBrainz öffnen
+entry.harmony: Mit Harmony nachschlagen
+entry.harmony.hint: Harmony holt die Angaben von Tidal, Deezer, Bandcamp und anderen und füllt das Formular selbst aus. Es führt nicht hierher zurück; trage die neue ID im Eingang ein.
+entry.harmony.none: Mit einer Quelle (im Eingang) oder einem Barcode kann auch Harmony das Album nachschlagen.
+entry.draft: Angaben
+entry.draft.hint: "Aus den Dateien gelesen am %s. Die Längen kommen aus den Dateien."
+entry.comment: Unterscheidung
+entry.date: Erschienen
+entry.country: Land
+entry.barcode: Barcode (oder none)
+entry.label: Label
+entry.catalog: Katalognummer
+entry.secondary: Zusätzlich
+entry.format: Medium
+entry.disc: "Disc %s"
+entry.disctitle: Titel der Disc
+entry.number: Nummer
+entry.save: Speichern und prüfen
+"watch.kind.Broadcast": Rundfunk
+"watch.kind.Other": Anderes
+"watch.kind.DJ-mix": DJ-Mix
+"watch.kind.Demo": Demo
+"watch.kind.Audiobook": Hörbuch
+"watch.kind.Audio drama": Hörspiel

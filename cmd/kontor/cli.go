@@ -32,6 +32,7 @@ import (
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 
@@ -95,6 +96,7 @@ type app struct {
 	fetch   *fetch.Service
 	queue   *jobs.Queue
 	artists *watch.Service
+	entries *waiting.Service
 	auth    *auth.Service
 	refresh *library.Refresh // nil: Navidrome is not told
 }
@@ -154,6 +156,7 @@ func open() (*app, error) {
 		fetch:   supply,
 		queue:   queue,
 		artists: artists,
+		entries: waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), mb, queue),
 		auth:    auth.New(repos.NewAuth(d)),
 		refresh: refresh,
 	}, nil

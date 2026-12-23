@@ -435,3 +435,48 @@ fetch.why.unusable: "no plugin can fetch this"
 fetch.why.key: "the stored sign-in cannot be read"
 fetch.why.have: "already there: %s"
 fetch.why.handover: "not handed over: %s"
+entry.title: Enter at MusicBrainz
+entry.start: Enter …
+entry.entered: "Entered as %s."
+entry.import: Preview with this entry
+entry.cover: Upload the cover at MusicBrainz
+entry.pictures: "Pictures in the folder:"
+entry.reading: Kontor reads the files.
+entry.read: Read the details from the files
+entry.reread: Read the files again, drop my changes
+entry.known: Entered already?
+entry.known.hint: First check whether your album is among these. The same title is not the same edition.
+entry.checking: MusicBrainz is being asked.
+entry.unchecked: MusicBrainz was not asked about these details yet. “Save and check” does it.
+entry.unknown: Nothing found by barcode, source, artist and title.
+entry.take: Preview
+entry.year: Year
+entry.send: Enter
+entry.send.hint: Kontor fills in the form at MusicBrainz with the saved details. Only you can submit it, there and with your account. MusicBrainz then leads back here.
+entry.stale: "The folder holds other files than when the draft was read. It may be another album."
+entry.keep: Keep the draft
+entry.lacks: "The form still needs a title and an artist: add them below and save."
+entry.open: Open the form at MusicBrainz
+entry.harmony: Look up with Harmony
+entry.harmony.hint: Harmony gets the details from Tidal, Deezer, Bandcamp and others and fills in the form itself. It does not lead back here; put the new ID into the inbox.
+entry.harmony.none: With a source (in the inbox) or a barcode, Harmony can look up the album too.
+entry.draft: Details
+entry.draft.hint: "Read from the files on %s. The lengths come from the files."
+entry.comment: Disambiguation
+entry.date: Released
+entry.country: Country
+entry.barcode: Barcode (or none)
+entry.label: Label
+entry.catalog: Catalogue number
+entry.secondary: Also
+entry.format: Medium
+entry.disc: "Disc %s"
+entry.disctitle: Title of the disc
+entry.number: Number
+entry.save: Save and check
+"watch.kind.Broadcast": Broadcast
+"watch.kind.Other": Other
+"watch.kind.DJ-mix": DJ mix
+"watch.kind.Demo": Demo
+"watch.kind.Audiobook": Audiobook
+"watch.kind.Audio drama": Audio drama
