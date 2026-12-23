@@ -2,6 +2,7 @@ package apply_test
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"maps"
 	"os"
@@ -206,4 +207,55 @@ func TestWorkOnlyRead(t *testing.T) {
 	if after := testkit.Tree(t, folders[model.RootWork]); !maps.Equal(before, after) {
 		t.Errorf("work folder: %v", after)
 	}
+}
+
+// A tag of tone that cannot go is named in the refusal as tone calls it: one
+// in a second list, which TagLib does not see, and one with a size of 64 bits.
+func TestStuckTwins(t *testing.T) {
+	const ext = "x.m4b"
+	path := []string{"moov", "udta", "meta", "ilst"}
+	for name, change := range map[string]func(data []byte, item, size int) []byte{
+		"second list": func(data []byte, item, size int) []byte {
+			list := bytes.LastIndex(data, []byte("ilst")) - 4
+			second := binary.BigEndian.AppendUint32(nil, uint32(size+8))
+			second = append(append(second, "ilst"...), data[item:item+size]...)
+			end := list + int(binary.BigEndian.Uint32(data[list:]))
+			return grown(slices.Insert(data, end, second...), len(second), path[:3])
+		},
+		"64 bits": func(data []byte, item, size int) []byte {
+			binary.BigEndian.PutUint32(data[item:], 1)
+			long := binary.BigEndian.AppendUint64(nil, uint64(size+8))
+			return grown(slices.Insert(data, item+8, long...), len(long), path)
+		},
+	} {
+		folders := testkit.Folders(t)
+		from := filepath.Join(folders[model.RootInbox], ext)
+		testkit.Audio(t, from, model.Tags{"PART": {"old"}, "MOOD": {"mine"}})
+		testkit.Foreign(t, from, "PART")
+		data, err := os.ReadFile(from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		item := bytes.LastIndex(data[:bytes.Index(data, []byte(testkit.ToneSpace))], []byte("----")) - 4
+		data = change(data, item, int(binary.BigEndian.Uint32(data[item:])))
+		if err := os.WriteFile(from, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		writer := apply.New(folders, apply.Writable)
+		writer.DropTwins()
+		err = writer.Do(model.Step{Kind: model.StepCopy, From: place(model.RootInbox, ext), To: place(model.RootLibrary, ext), After: model.Tags{"PART": {"2"}}})
+		if err == nil || !strings.HasSuffix(err.Error(), `"----:com.pilabor.tone:PART"`) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// grown adds to the sizes of these boxes, each the last of its name.
+func grown(data []byte, more int, boxes []string) []byte {
+	for _, kind := range boxes {
+		size := data[bytes.LastIndex(data, []byte(kind))-4:]
+		binary.BigEndian.PutUint32(size, binary.BigEndian.Uint32(size)+uint32(more))
+	}
+	return data
 }

@@ -189,7 +189,7 @@ func DropTwins(path string, tags model.Tags) ([]string, error) {
 			}
 			at := start - int64(len(ownItem))
 			if head, err := src.at(at, len(ownItem)); err != nil || string(head) != ownItem {
-				return errBroken // a size of 64 bits, which no tag needs
+				return fmt.Errorf("this tag has a size of 64 bits, which no tag needs: %q", name)
 			}
 			if _, err := file.WriteAt([]byte(freeBox), at); err != nil {
 				return err
@@ -285,8 +285,9 @@ func (s source) item(kind string, start, end int64, out map[string][]string) err
 		}
 		return nil
 	})
-	if kind == ownItem {
-		kind += ":" + mean + ":" + name
+	// DropTwins leaves the name in the box it empties.
+	if kind == ownItem || kind == freeBox && name != "" {
+		kind = ownItem + ":" + mean + ":" + name
 	}
 	if len(values) > 0 {
 		out[kind] = append(out[kind], values...)

@@ -421,11 +421,29 @@ func TestScanSwappedWhileWaiting(t *testing.T) {
 func TestScanHiddenFiles(t *testing.T) {
 	s, lib := fresh(t)
 	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/Fog.m4b"), nil)
-	for _, name := range []string{"Ann/Fog/._Fog.m4b", "Ann/Fog/.cover.jpg", "Ann/Fog/CD1/._1.mp3", "Bo/Left/._b.m4b", "Bo/Left/cover.jpg"} {
+	for _, name := range []string{"Ann/Fog/._Fog.m4b", "Ann/Fog/._cover.jpg", "Ann/Fog/CD1/._1.mp3", "Bo/Left/._b.m4b", "Bo/Left/cover.jpg"} {
 		write(t, filepath.Join(lib, name), "no sound")
 	}
 	s.UseChapters(&told{})
 	scanned(t, s, Result{Books: 1, Read: 1})
 	wantBrief(t, book(t, s, "Ann/Fog"), `Fog by ["Ann"] read by [], [], 1 m4b, 0 broken, 1 files, whole`)
 	scanned(t, s, Result{Books: 1})
+}
+
+// Such files hide nothing of a book in discs, and a title may start with dots.
+func TestScanBesideHidden(t *testing.T) {
+	s, lib := fresh(t)
+	testkit.Audio(t, filepath.Join(lib, "Ann/Disc/CD1/1.mp3"), nil)
+	testkit.Audio(t, filepath.Join(lib, "Ann/Ewig/...und ewig.m4b"), nil)
+	for name, content := range map[string]string{"._1.mp3": "no sound", "desc.txt": "Wet.", "reader.txt": "Bob", "cover.jpg": string(testkit.Cover(t))} {
+		write(t, filepath.Join(lib, "Ann/Disc", name), content)
+	}
+	s.UseChapters(&told{})
+	scanned(t, s, Result{Books: 2, Read: 2})
+	disc := book(t, s, "Ann/Disc")
+	wantBrief(t, disc, `Disc by ["Ann"] read by ["Bob"], [], 1 mp3, 0 broken, 4 files, whole`)
+	if disc.Description != "Wet." || disc.Color == "" {
+		t.Errorf("%+v", disc)
+	}
+	wantBrief(t, book(t, s, "Ann/Ewig"), `Ewig by ["Ann"] read by [], [], 1 m4b, 0 broken, 1 files, whole`)
 }

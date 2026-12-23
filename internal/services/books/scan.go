@@ -147,7 +147,7 @@ func (s *Service) again(lib *shelf) ([]string, error) {
 func gather(audio, bare map[string][]model.File) map[string][]model.File {
 	out := map[string][]model.File{}
 	for folder, list := range audio {
-		if !slices.ContainsFunc(list, func(f model.File) bool { return !hidden(f) && scan.Music(f.Name) }) {
+		if !sounds(list) {
 			continue
 		}
 		book, below := folder, ""
@@ -162,8 +162,8 @@ func gather(audio, bare map[string][]model.File) map[string][]model.File {
 
 	// A book all in discs has its texts and cover in a folder without audio.
 	for folder := range out {
-		if audio[folder] == nil {
-			out[folder] = append(out[folder], bare[folder]...)
+		if !sounds(audio[folder]) {
+			out[folder] = slices.Concat(out[folder], audio[folder], bare[folder])
 		}
 		out[folder] = slices.DeleteFunc(out[folder], hidden)
 		// What lies in the book itself goes before what its discs have.
@@ -174,7 +174,13 @@ func gather(audio, bare map[string][]model.File) map[string][]model.File {
 	return out
 }
 
-func hidden(file model.File) bool { return strings.HasPrefix(path.Base(file.Name), ".") }
+// sounds says whether one of the files is audio and not hidden.
+func sounds(list []model.File) bool {
+	return slices.ContainsFunc(list, func(f model.File) bool { return !hidden(f) && scan.Music(f.Name) })
+}
+
+// hidden leaves out a title with dots: "...und ewig.m4b".
+func hidden(file model.File) bool { return strings.HasPrefix(path.Base(file.Name), "._") }
 
 // readAll reads many books, several at once, and stores each as it is done.
 func (s *Service) readAll(ctx context.Context, lib *shelf, todo map[string][]model.File) error {
