@@ -38,6 +38,7 @@ func config(t *testing.T, folders files.Folders, readOnly bool) {
 	if err := os.WriteFile(filepath.Join(dir, "kontor.yaml"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	testkit.NewDatabase(t, filepath.Join(dir, dbName))
 	t.Setenv(configEnv, dir)
 	if !readOnly {
 		kontor(t, "adopt") // the library is empty
