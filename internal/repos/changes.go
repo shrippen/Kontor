@@ -38,8 +38,9 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 			return err
 		}
 
+		run := newBatch(tx)
 		for seq, step := range change.Steps {
-			if err := addStep(tx, id, seq, step); err != nil {
+			if err := addStep(run, id, seq, step); err != nil {
 				return err
 			}
 		}
@@ -57,7 +58,7 @@ func joinsText(joins []string) (string, error) {
 	return string(text), err
 }
 
-func addStep(tx *sql.Tx, id int64, seq int, step model.Step) error {
+func addStep(tx execer, id int64, seq int, step model.Step) error {
 	before, err := json.Marshal(step.Before)
 	if err != nil {
 		return err
