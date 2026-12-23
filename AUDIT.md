@@ -9,7 +9,7 @@ Kontor ist wartbar, obwohl das Repo seit dem letzten Audit auf fast das Neunfach
 | Quelldateien | 40 | 352 |
 | Einträge in der Bestandsliste | 0 | 0 |
 | größte Datei (Zeilen) | 674 (ein Test; größte Programmdatei 493) | 787 (ein Test; größte Programmdatei 785) |
-| längste Funktion (Zeilen) | 61 (ein Test; im Programm 43) | 75 (ein Test; im Programm 71) |
+| längste Funktion (Zeilen) | 61 (ein Test; im Programm 43) | 79 (im Programm, die Tastenkürzel der Seiten; in Go 71, längster Test 75) |
 
 Gezählt sind Programm, Tests, Werkzeuge und Plugins, ohne Entwürfe (`skizzen`) und ohne die Kopie von Kante.
 
@@ -22,7 +22,7 @@ Die eigene Regel sagt: Ein Name, den zwei Bausteine brauchen, steht einmal zentr
 - **Cover:** Welche Datei als Cover gilt, steht zentral und noch einmal im Baustein für Prüfungen. Die Fassungen weichen ab: „Cover.PNG“ gilt nur in einer als Cover.
 - **Eigene Dateien:** Die Vorsilbe für Kontors eigene Dateien (`.kontor-`) steht zweimal.
 - **Tags:** Die Tag-Namen für Katalognummer, Strichcode und Medium stehen in bis zu drei Bausteinen.
-- **Auswahl beim Beobachten:** Die erlaubten Qualitäten und Arten stehen einmal auf der Seite und einmal in der Logik dahinter. Fehlt dort eine neue, lehnt Kontor ab, was die Seite anbietet.
+- **Auswahl beim Beobachten:** Die erlaubten Qualitäten und das Vorgehen bei Neuem („melden“ oder „holen“) stehen einmal auf der Seite und einmal in der Logik dahinter. Fehlt dort eine neue, lehnt Kontor ab, was die Seite anbietet.
 
 Wer ein Bildformat, einen Tag oder eine Qualität ergänzt, muss das ganze Repo durchsuchen. Vorschlag: je einen Eintrag in die zentrale Liste (`model`) aufnehmen und die Kopien streichen. Aufwand klein, Risiko gering (Tests für Cover und Beobachten vorhanden; bei der Schreibweise des Covers das heutige Verhalten beibehalten). Beleg: `internal/model/change.go:100-111`, `internal/checks/album.go:121-133`, `internal/checks/folders.go:14`, `internal/files/scan/scan.go:26`, `internal/checks/revised.go:20-21`, `internal/services/waiting/draft.go:19-21`, `internal/paths/fields.go:23`, `internal/paths/fields.go:33`, `internal/services/watch/watch.go:55-56`, `internal/web/artists.go:49-50`.
 
@@ -32,8 +32,8 @@ Vorschau, neue Suche, Verschieben und Einlagern für mehrere Ordner laufen gleic
 ### 4. Ob der Ordner wirklich die eigene Bibliothek ist, prüfen zwei Bausteine getrennt, einer davon in der fast vollen größten Datei.
 Kontor legt in der Bibliothek eine Kennung ab, damit ein leerer, nicht eingehängter Datenträger nicht für die Bibliothek gehalten wird. Das Einlesen und das Ändern von Dateien prüfen diese Kennung jeweils selbst, mit eigener Fehlermeldung. Wer diese Schutzregel ändert, muss beide Stellen kennen. Vorschlag: Kennung lesen, prüfen und übernehmen in einen eigenen kleinen Teil ziehen, den beide benutzen. Nur der Weg fürs Ändern darf dabei weiter in die Bibliothek schreiben. Das verkleinert zugleich die größte Programmdatei. Reicht das nicht, sind die Prüfungen vor dem Anwenden (Zeilen 479 bis 621) die nächste natürliche Trennstelle. Aufwand mittel, Risiko mittel (gut getestet, aber es ist der Schutz vor Datenverlust). Beleg: `internal/services/change/change.go:321-414`, `internal/services/library/library.go:541-558`, `internal/services/change/change.go:42`, `internal/services/library/library.go:31`.
 
-### 5. Wann eine Änderung noch „nicht zu Ende“ ist, steht an vier Stellen.
-Eine Änderung kann laufen, gerade zurückgenommen werden oder feststecken. In diesen drei Zuständen darf nichts anderes an denselben Ordner. Genau diese Dreiergruppe ist zweimal als Prüfung und zweimal in Datenbankabfragen ausgeschrieben. Käme ein Zustand hinzu, etwa „angehalten“, und eine Stelle würde vergessen, gäbe Kontor einen Ordner zu früh frei. Vorschlag: die Gruppe einmal bei den Zuständen festlegen und überall verwenden, auch in den Abfragen. Aufwand klein, Risiko gering (die Abläufe nach einem Absturz sind breit getestet). Beleg: `internal/services/inbox/shelve.go:173-175`, `internal/repos/tried.go:40-42`, `internal/repos/changes.go:178-187`, `internal/repos/tried.go:194-201`.
+### 5. Wann eine Änderung noch „nicht zu Ende“ ist, steht an drei Stellen.
+Eine Änderung kann laufen, gerade zurückgenommen werden oder feststecken. In diesen drei Zuständen darf nichts anderes an denselben Ordner. Genau diese Dreiergruppe ist zweimal als Prüfung und einmal in einer Datenbankabfrage ausgeschrieben. Eine zweite Abfrage sucht frühere Importe derselben Dateien und nennt dazu als vierten Zustand „angewendet“; der muss dort bleiben. Käme ein Zustand hinzu, etwa „angehalten“, und eine Stelle würde vergessen, gäbe Kontor einen Ordner zu früh frei. Vorschlag: die Gruppe einmal bei den Zuständen festlegen und überall verwenden, auch in den Abfragen. Aufwand klein, Risiko gering (die Abläufe nach einem Absturz sind breit getestet). Beleg: `internal/services/inbox/shelve.go:173-175`, `internal/repos/tried.go:40-42`, `internal/repos/changes.go:178-187`, `internal/repos/tried.go:194-201`.
 
 ### 6. Die Datei der Kommandozeile baut auch das ganze Programm zusammen.
 Die Datei für die Befehle verbindet zugleich alle Teile miteinander: Datenbank, MusicBrainz, Last.fm, Discogs, ffmpeg, Plugins. Weitere Teile werden in der Datei für die Hintergrundläufe verbunden. Die Namen der Umgebungsvariablen verteilen sich auf drei Dateien. Wer einen neuen Dienst anschließt, muss also Dateien ändern, deren Name nichts davon sagt, und ARCHITECTURE.md nennt diese Datei nur „Kommandozeile“. Vorschlag: das Zusammenbauen und alle Umgebungsvariablen in eine eigene Datei verschieben und die Zeile in ARCHITECTURE.md anpassen. Aufwand mittel (reines Verschieben), Risiko gering (die Tests in `cmd/kontor` starten das Programm auf diesem Weg). Beleg: `cmd/kontor/cli.go:51-52`, `cmd/kontor/cli.go:107-243`, `cmd/kontor/jobs.go:20-31`, `cmd/kontor/jobs.go:123-181`, `cmd/kontor/main.go:24-25`, `ARCHITECTURE.md:20`.
@@ -57,5 +57,5 @@ Er überwacht die Eingangsordner, sucht bei MusicBrainz, merkt sich Antworten, p
 
 ## Seit dem letzten Audit
 - **Behoben:** die Funde 1 (Personenlisten, #4), 2 (Tag-Namen, #5), 3 (Kommandozeile in ARCHITECTURE.md, #6 und #51), 5 (Jahr und Nummern, #8), 6 (doppelte Dateiprüfung, #9) und 7 (zu weit sichtbare Namen, #10). Das Muster aus Fund 2 ist an neuen Stellen wieder da, siehe oben Fund 2.
-- **Teilweise offen:** Fund 4. Die Kennung der Bibliothek hat ihren eigenen Speicher (#14). Die Funktion, die ein einzelnes Album aus dem Katalog liest, ruft aber weiter nur ein Test auf; die Albumseite benutzt inzwischen eine andere. Sie kann weg, wenn der Test umgestellt wird (`internal/repos/albums.go:21-24`, `internal/services/library/library_test.go:111`).
+- **Teilweise offen:** Fund 4. Die Kennung der Bibliothek hat ihren eigenen Speicher (#14). Die Funktion, die ein einzelnes Album aus dem Katalog liest, ruft aber weiter nur ein Test auf; die Albumseite benutzt inzwischen eine andere. Sie kann weg, wenn vier Stellen im Test umgestellt werden (`internal/repos/albums.go:21-24`, `internal/services/library/library_test.go:111`, `:128`, `:162`, `:426`).
 - **Abgelehnt:** keine.
