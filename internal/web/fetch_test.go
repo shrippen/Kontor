@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"kontor/internal/db"
+	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/fetch"
@@ -70,8 +71,8 @@ func send(t *testing.T, server, token, path, origin string, form url.Values) (in
 	return res.StatusCode, string(body)
 }
 
-// supplied serves the pages with a read-only fetch service and the
-// plugin describer.
+// supplied serves the pages with a read-only fetch service, the plugin
+// describer and a paused download that holds files.
 func supplied(t *testing.T) *httptest.Server {
 	t.Helper()
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
@@ -88,6 +89,15 @@ func supplied(t *testing.T) *httptest.Server {
 		if err := os.WriteFile(filepath.Join(plugin, name), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+
+	downloads := repos.NewDownloads(d)
+	id, err := downloads.Add(model.Download{Artist: "Ann", Title: "Paused", State: model.DownloadPaused})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := downloads.Note(id, model.DownloadNote{Held: "fake", Reasons: []model.Flaw{{Kind: model.FlawCount, Plugin: "fake", Number: 1, Expected: 2}}}); err != nil {
+		t.Fatal(err)
 	}
 
 	supply := fetch.New(fetch.Parts{Downloads: repos.NewDownloads(d), Plugins: repos.NewPlugins(d), Albums: repos.NewAlbums(d),
@@ -124,7 +134,7 @@ func shows(t *testing.T, server *httptest.Server, want string) string {
 func TestFetchPage(t *testing.T) {
 	server := supplied(t)
 	body := shows(t, server, "<strong>fake</strong>")
-	for _, want := range []string{"Nachschub", "read_only ist an", "Album holen", "&lt;i&gt;2&lt;/i&gt;", "Anmelden", `type="password"`} {
+	for _, want := range []string{"Nachschub", "read_only ist an", "Album holen", "&lt;i&gt;2&lt;/i&gt;", "Anmelden", `type="password"`, "Dateien liegen schon"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)
 		}
