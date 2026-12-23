@@ -43,7 +43,8 @@ func Changes(ctx context.Context, roots []string) (<-chan struct{}, error) {
 
 // follow passes events on until ctx ends. A new folder is watched too,
 // with all it already holds: a copied tree may be complete before its
-// watch is in place.
+// watch is in place. So is one whose rights change: it, or what lies below, may
+// have been shut before. To watch a folder twice changes nothing.
 func follow(ctx context.Context, w *fsnotify.Watcher, out chan<- struct{}) {
 	defer w.Close()
 	for {
@@ -51,9 +52,9 @@ func follow(ctx context.Context, w *fsnotify.Watcher, out chan<- struct{}) {
 		case <-ctx.Done():
 			return
 		case ev := <-w.Events:
-			if ev.Has(fsnotify.Create) {
+			if ev.Has(fsnotify.Create) || ev.Has(fsnotify.Chmod) {
 				if err := addTree(w, ev.Name); err != nil && !errors.Is(err, fs.ErrNotExist) {
-					slog.Warn("watch new folder", "path", ev.Name, "err", err)
+					slog.Warn("watch: folder not watched", "path", ev.Name, "err", err)
 				}
 			}
 			signal(out)
