@@ -20,9 +20,13 @@ import (
 type fakeAudible struct {
 	book model.Book
 	err  error
+	hold chan struct{} // a search waits for it, if not nil
 }
 
 func (f *fakeAudible) Search(context.Context, string, string, string) ([]model.Book, error) {
+	if f.hold != nil {
+		<-f.hold
+	}
 	return []model.Book{f.book}, f.err
 }
 
@@ -71,7 +75,7 @@ func TestArrivalAudible(t *testing.T) {
 	a.ask(t)
 	fog := arrivalAt("", fogArrival)
 	form := fogForm()
-	form.Del("sprecher") // as the files: not changed by the owner
+	form.Set("sprecher", "") // as the files: not changed by the owner
 	if to := a.send(t, "suchen", form); to != fog+"#audible" {
 		t.Error(to)
 	}
@@ -87,6 +91,7 @@ func TestArrivalAudible(t *testing.T) {
 		t.Errorf("%d fields marked: not those entered by hand, but the others", got)
 	}
 
+	form = a.window(t)
 	form.Set("angebot", "B000000009")
 	if status := post(t, a.server, "/eingang/hoerbuch/uebernehmen", form, "same-origin"); status != http.StatusConflict {
 		t.Errorf("an older answer: %d", status)

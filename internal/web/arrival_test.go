@@ -137,8 +137,12 @@ func arrivalAt(what, folder string) string {
 }
 
 func fogForm() url.Values {
-	return url.Values{"folder": {fogArrival}, "titel": {" Fog "}, "autoren": {"Lee, Ann"}, "sprecher": {"Bob; Eve"}, "reihe": {"Water"}, "teil": {"2"},
+	form := url.Values{"folder": {fogArrival}, "titel": {" Fog "}, "autoren": {"Lee, Ann"}, "sprecher": {"Bob; Eve"}, "reihe": {"Water"}, "teil": {"2"},
 		"jahr": {"2020"}, "asin": {"b000000001"}, "sprache": {"german"}, "beschreibung": {"Dry.\r\n\r\nVery."}}
+	for name := range form {
+		form.Set("war."+name, "another text")
+	}
+	return form
 }
 
 // A book of the inbox is told from the music, with what its files say and

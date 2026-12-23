@@ -711,6 +711,14 @@ arrival.data.failed.busy: Audible has too many requests right now. Try again lat
 arrival.data.failed.answer: Audible answers in another way than expected. It may have changed its interface.
 arrival.data.failed.unknown: Audible does not have this book in the country set for the library.
 arrival.data.failed.away: Audible cannot be reached or is out of order.
+arrival.reload: Keep what I typed and reload
+arrival.refused.felder: "You changed fields. They are saved, but the preview was for the old ones: have a new one made."
+arrival.refused.draft: "Every book needs a title and an author, the year has four digits, the ASIN ten characters, and a part needs a series. What you entered is saved."
+arrival.refused.notnow: Kontor is working on this book. Try again after that.
+arrival.refused.noplan: There is another preview by now. Check it before you take the book in.
+arrival.refused.offer: "Audible was asked something else by now. Nothing was taken over, what you entered is saved."
+arrival.refused.full: "Too many jobs are waiting. What you entered is saved, try again in a moment."
+arrival.data.failed.own: "Audible answered, but Kontor could not keep the answer. The log says why."
 arrival.data.found: "Hits for author “%s” and title “%s”."
 arrival.data.none: "Nothing found for author “%s” and title “%s”. A shorter title often helps."
 arrival.data.own: "Your files last %s."

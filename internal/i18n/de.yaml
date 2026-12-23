@@ -711,6 +711,14 @@ arrival.data.failed.busy: Audible hat gerade zu viele Anfragen. Versuche es spä
 arrival.data.failed.answer: Audible antwortet anders als erwartet. Vielleicht hat es seine Schnittstelle geändert.
 arrival.data.failed.unknown: Dieses Buch gibt es bei Audible in dem Land nicht, das für die Bibliothek eingestellt ist.
 arrival.data.failed.away: Audible ist nicht zu erreichen oder gestört.
+arrival.reload: Eingaben behalten und neu laden
+arrival.refused.felder: "Du hast Felder geändert. Sie sind gespeichert, aber die Vorschau galt den alten: Lass dir eine neue zeigen."
+arrival.refused.draft: "Titel und Autor braucht jedes Buch, das Jahr hat vier Ziffern, die ASIN zehn Zeichen, und ein Teil braucht eine Reihe. Deine Eingaben sind gespeichert."
+arrival.refused.notnow: An diesem Buch arbeitet Kontor gerade. Versuche es danach noch einmal.
+arrival.refused.noplan: Es gibt inzwischen eine andere Vorschau. Prüfe sie, bevor du einlagerst.
+arrival.refused.offer: "Audible wurde inzwischen etwas anderes gefragt. Übernommen ist nichts, deine Eingaben sind gespeichert."
+arrival.refused.full: "Es warten schon zu viele Aufträge. Deine Eingaben sind gespeichert, versuche es gleich noch einmal."
+arrival.data.failed.own: "Audible hat geantwortet, aber Kontor konnte die Antwort nicht speichern. Das Protokoll nennt den Grund."
 arrival.data.found: "Treffer für Autor „%s“ und Titel „%s“."
 arrival.data.none: "Nichts gefunden für Autor „%s“ und Titel „%s“. Oft hilft ein kürzerer Titel."
 arrival.data.own: "Deine Dateien dauern %s."

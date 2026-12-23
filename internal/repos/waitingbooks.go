@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"kontor/internal/db"
 	"kontor/internal/model"
 )
 
@@ -38,7 +39,16 @@ func (r *WaitingBooks) All() ([]model.WaitingBook, error) {
 
 // Get returns the book of a folder, or ErrNoBook.
 func (r *WaitingBooks) Get(folder string) (model.WaitingBook, error) {
-	book, err := scanWaiting(r.db.QueryRow("SELECT "+waitingCols+" FROM waiting_books WHERE folder = ?", folder))
+	return getWaiting(r.db, folder)
+}
+
+// querier is the database, or a transaction in it.
+type querier interface {
+	QueryRow(query string, args ...any) *sql.Row
+}
+
+func getWaiting(from querier, folder string) (model.WaitingBook, error) {
+	book, err := scanWaiting(from.QueryRow("SELECT "+waitingCols+" FROM waiting_books WHERE folder = ?", folder))
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNoBook
 	}
@@ -112,56 +122,41 @@ func did(res sql.Result, err error) (bool, error) {
 	return n > 0, err
 }
 
-// SetDraft keeps what the owner entered. The preview showed something else.
-func (r *WaitingBooks) SetDraft(folder string, draft model.Book) error {
-	data, err := json.Marshal(draft)
-	if err != nil {
+// Change lets change alter what is not of the files: draft, work, plan, search,
+// offer and taken. Nothing else comes in between; an error leaves all as it was.
+func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) error) error {
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		book, err := getWaiting(tx, folder)
+		if err != nil {
+			return err
+		}
+		if err := change(&book); err != nil {
+			return err
+		}
+		var texts [4]any
+		for i, part := range []any{book.Draft, book.Search, book.Offer, book.Taken} {
+			data, err := json.Marshal(part)
+			if err != nil {
+				return err
+			}
+			if texts[i] = string(data); texts[i] == "null" {
+				texts[i] = ""
+			}
+		}
+		_, err = tx.Exec("UPDATE waiting_books SET draft = ?, search = ?, offer = ?, taken = ?, work = ?, plan = ? WHERE folder = ?",
+			append(texts[:], book.Work, book.Plan, folder)...)
 		return err
-	}
-	return r.set(folder, "draft = ?, plan = 0", string(data))
+	})
 }
 
 // SetPlan keeps the preview of a book and the folder of RootWork it needs;
 // plan is 0 while that is made.
 func (r *WaitingBooks) SetPlan(folder, work string, plan int64) error {
-	return r.set(folder, "work = ?, plan = ?", work, plan)
-}
-
-func (r *WaitingBooks) set(folder, what string, values ...any) error {
-	done, err := did(r.db.Exec("UPDATE waiting_books SET "+what+" WHERE folder = ?", append(values, folder)...))
-	if err != nil || done {
-		return err
+	done, err := did(r.db.Exec("UPDATE waiting_books SET work = ?, plan = ? WHERE folder = ?", work, plan, folder))
+	if err == nil && !done {
+		err = ErrNoBook
 	}
-	return ErrNoBook
-}
-
-// SetSearch keeps what a search found; an offer from before is settled.
-func (r *WaitingBooks) SetSearch(folder string, search model.BookSearch) error {
-	data, err := json.Marshal(search)
-	if err != nil {
-		return err
-	}
-	return r.set(folder, "search = ?, offer = ''", string(data))
-}
-
-// SetOffer keeps what Audible says of the book the owner chose.
-func (r *WaitingBooks) SetOffer(folder string, offer model.Book) error {
-	data, err := json.Marshal(offer)
-	if err != nil {
-		return err
-	}
-	return r.set(folder, "offer = ?", string(data))
-}
-
-// Take keeps the draft with fields of the offer and settles that. done is
-// false if the offer is not the one with this ASIN any more.
-func (r *WaitingBooks) Take(folder string, draft model.Book, asin string) (done bool, err error) {
-	data, err := json.Marshal(draft)
-	if err != nil {
-		return false, err
-	}
-	return did(r.db.Exec("UPDATE waiting_books SET draft = ?, plan = 0, taken = offer, offer = '' WHERE folder = ? AND json_extract(nullif(offer, ''), '$.ASIN') = ?",
-		string(data), folder, asin))
+	return err
 }
 
 // Drop forgets a book that was taken in.

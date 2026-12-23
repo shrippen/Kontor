@@ -11,6 +11,7 @@ import (
 
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 	"kontor/internal/services/inbox"
 	"kontor/internal/testkit"
 )
@@ -84,7 +85,7 @@ func TestBookFromInbox(t *testing.T) {
 // previewed asks for the preview of a book and returns its number.
 func previewed(t *testing.T, a *app, folder string) (id int64) {
 	t.Helper()
-	if err := a.books.AskPreview(folder, model.Book{Title: "Fog", Authors: []string{"Ann Lee"}}); err != nil {
+	if err := a.books.AskPreview(folder, books.Edits{books.FieldTitle: "Fog", books.FieldAuthors: "Ann Lee"}); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the preview", func() bool {

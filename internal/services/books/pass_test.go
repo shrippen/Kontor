@@ -98,7 +98,7 @@ func TestPassWhileStuck(t *testing.T) {
 	if found := w.arrival(t, fogFolder); found.Open != fog.Change.ID {
 		t.Errorf("open %d", found.Open)
 	}
-	if err := w.AskPreview(fogFolder, fogBook); !errors.Is(err, ErrNotNow) {
+	if err := w.AskPreview(fogFolder, typed(fogBook)); !errors.Is(err, ErrNotNow) {
 		t.Errorf("a preview over a stuck import: %v", err)
 	}
 
@@ -164,7 +164,7 @@ func TestPassUndoStuck(t *testing.T) {
 	if found := w.arrival(t, fogFolder); found.Open != undo.ID {
 		t.Errorf("open %d, want %d", found.Open, undo.ID)
 	}
-	if err := w.AskPreview(fogFolder, fogBook); !errors.Is(err, ErrNotNow) {
+	if err := w.AskPreview(fogFolder, typed(fogBook)); !errors.Is(err, ErrNotNow) {
 		t.Errorf("a preview of half a book: %v", err)
 	}
 }
@@ -242,7 +242,7 @@ func TestPreviewBadName(t *testing.T) {
 		t.Skip("the file system wants UTF-8")
 	}
 	w.pass(t)
-	if err := w.AskPreview(fogFolder, fogBook); err != nil {
+	if err := w.AskPreview(fogFolder, typed(fogBook)); err != nil {
 		t.Fatal(err)
 	}
 	w.idle(t)

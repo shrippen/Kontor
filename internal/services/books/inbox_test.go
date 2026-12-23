@@ -159,7 +159,7 @@ func (w intake) arrival(t *testing.T, folder string) Arrival {
 // planned asks for the preview of a book and waits for it.
 func (w intake) planned(t *testing.T, folder string, draft model.Book) Arrival {
 	t.Helper()
-	if err := w.AskPreview(folder, draft); err != nil {
+	if err := w.AskPreview(folder, typed(draft)); err != nil {
 		t.Fatal(err)
 	}
 	w.idle(t)
@@ -261,7 +261,7 @@ func TestPassFindsBooks(t *testing.T) {
 		t.Errorf("read as %+v", fog.Book)
 	}
 	for _, folder := range []string{"auto/Audiobooks", "auto/Audiobooks/Two", "auto/Audiobooks/Both", "auto/Audiobooks/Torn"} {
-		if err := w.AskPreview(folder, fogBook); !errors.Is(err, ErrProblem) {
+		if err := w.AskPreview(folder, typed(fogBook)); !errors.Is(err, ErrProblem) {
 			t.Errorf("%s: %v", folder, err)
 		}
 	}
@@ -418,7 +418,7 @@ func TestAskRefused(t *testing.T) {
 	} {
 		draft := fogBook
 		change(&draft)
-		if err := w.AskPreview(fogFolder, draft); !errors.Is(err, ErrDraft) {
+		if err := w.AskPreview(fogFolder, typed(draft)); !errors.Is(err, ErrDraft) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -439,7 +439,7 @@ func TestAskRefused(t *testing.T) {
 	// The same book once more.
 	w.fog(t)
 	w.pass(t)
-	if err := w.AskPreview(fogFolder, other); err != nil {
+	if err := w.AskPreview(fogFolder, typed(other)); err != nil {
 		t.Fatal(err)
 	}
 	w.idle(t)
@@ -452,7 +452,7 @@ func TestAskRefused(t *testing.T) {
 	}
 
 	w.in.Queue = jobs.New() // not served: read_only
-	if err := errors.Join(w.AskPreview(fogFolder, fogBook)); !errors.Is(err, ErrReadOnly) {
+	if err := errors.Join(w.AskPreview(fogFolder, typed(fogBook))); !errors.Is(err, ErrReadOnly) {
 		t.Errorf("preview: %v", err)
 	}
 	if err := w.AskStore(fogFolder, 1); !errors.Is(err, ErrReadOnly) {
@@ -477,7 +477,7 @@ func TestFilesChange(t *testing.T) {
 	}
 	fails := func(when string, want error) {
 		t.Helper()
-		if err := w.AskPreview(fogFolder, fogBook); err != nil {
+		if err := w.AskPreview(fogFolder, typed(fogBook)); err != nil {
 			t.Fatal(err)
 		}
 		w.idle(t)
@@ -527,14 +527,14 @@ func TestStopPreview(t *testing.T) {
 	w.pass(t)
 	started := make(chan struct{})
 	w.joiner.do = func(ctx context.Context, _ string) error { close(started); <-ctx.Done(); return ctx.Err() }
-	if err := w.AskPreview(fogFolder, fogBook); err != nil {
+	if err := w.AskPreview(fogFolder, typed(fogBook)); err != nil {
 		t.Fatal(err)
 	}
 	<-started
 	if now, err := w.Joining(fogFolder); err != nil || !now.Running || now.Total != percent {
 		t.Errorf("while it runs: %+v, %v", now, err)
 	}
-	if err := w.AskPreview(fogFolder, fogBook); !errors.Is(err, ErrNotNow) {
+	if err := w.AskPreview(fogFolder, typed(fogBook)); !errors.Is(err, ErrNotNow) {
 		t.Errorf("a second preview: %v", err)
 	}
 	w.StopPreview(fogFolder)
@@ -574,7 +574,7 @@ func TestCrashWhileBuilding(t *testing.T) {
 			}
 			panic(testkit.Crash)
 		}
-		if err := w.in.Waiting.SetDraft(fogFolder, fogBook); err != nil {
+		if err := w.Save(fogFolder, typed(fogBook)); err != nil {
 			t.Fatal(err)
 		}
 		dies(t, func() { _ = w.preview(context.Background(), fogFolder) })
@@ -695,7 +695,7 @@ func TestStuckKeepsWork(t *testing.T) {
 	if found := w.arrival(t, fogFolder); found.Open != fog.Change.ID || found.Change != nil {
 		t.Errorf("open %d", found.Open)
 	}
-	if err := w.AskPreview(fogFolder, fogBook); !errors.Is(err, ErrNotNow) {
+	if err := w.AskPreview(fogFolder, typed(fogBook)); !errors.Is(err, ErrNotNow) {
 		t.Errorf("a preview over an open import: %v", err)
 	}
 }
