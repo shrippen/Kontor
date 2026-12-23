@@ -14,37 +14,56 @@ import (
 // ErrOdd means a plugin left something that is no plain file.
 var ErrOdd = errors.New("the plugin left something that is no plain file")
 
-// Staging is where plugins put what they fetch: one folder per download,
-// outside inbox, library and trash.
+// Staging is where plugins put what they fetch, outside inbox, library and
+// trash. A download has up to two folders:
+//
+//	12-new  what a plugin loads now
+//	12      what was loaded and is kept, for the inbox or the owner
 type Staging struct{ dir string }
 
 // NewStaging returns the staging folder dir, an absolute path; it is made
 // with the first download.
 func NewStaging(dir string) Staging { return Staging{dir: dir} }
 
-// Dir is the folder that holds the downloads.
-func (s Staging) Dir() string { return s.dir }
-
-// Name is the folder of a download below Dir.
+// Name is the folder of what is kept of a download, below the staging folder.
 func (s Staging) Name(id int64) string { return strconv.FormatInt(id, 10) }
 
-// Make gives a download an empty folder; what an earlier try left there is
-// removed.
+// Fresh is the folder a plugin loads a download into.
+func (s Staging) Fresh(id int64) string { return s.Name(id) + "-new" }
+
+// Make empties the fresh folder of a download and returns its path. What is
+// kept stays.
 func (s Staging) Make(id int64) (string, error) {
-	if err := s.Drop(id); err != nil {
+	if err := s.DropFresh(id); err != nil {
 		return "", err
 	}
-	dir := filepath.Join(s.dir, s.Name(id))
+	dir := filepath.Join(s.dir, s.Fresh(id))
 	return dir, os.MkdirAll(dir, 0o700)
 }
 
-// Drop removes the folder of a download.
-func (s Staging) Drop(id int64) error { return os.RemoveAll(filepath.Join(s.dir, s.Name(id))) }
+// Keep puts what was just loaded in place of what was kept.
+func (s Staging) Keep(id int64) error {
+	kept := filepath.Join(s.dir, s.Name(id))
+	if err := os.RemoveAll(kept); err != nil {
+		return err
+	}
+	return os.Rename(filepath.Join(s.dir, s.Fresh(id)), kept)
+}
 
-// Plain makes sure a download holds plain files and folders alone: a link
-// could bring a file of Kontor's own into the inbox.
-func (s Staging) Plain(id int64) error {
-	root := filepath.Join(s.dir, s.Name(id))
+// DropFresh removes what was just loaded.
+func (s Staging) DropFresh(id int64) error {
+	return os.RemoveAll(filepath.Join(s.dir, s.Fresh(id)))
+}
+
+// Drop removes all of a download.
+func (s Staging) Drop(id int64) error {
+	return errors.Join(s.DropFresh(id), os.RemoveAll(filepath.Join(s.dir, s.Name(id))))
+}
+
+// Plain makes sure a folder of a download holds plain files and folders
+// alone: a link could bring a file of Kontor's own into the inbox.
+func (s Staging) Plain(name string) error {
+	root := filepath.Join(s.dir, name)
 	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -56,11 +75,11 @@ func (s Staging) Plain(id int64) error {
 	})
 }
 
-// Open opens a file of a download, e.g. "CD1/01.flac". It never leaves the
-// download, not even by a link that came after Plain: a process the plugin
+// Open opens a file in a folder of a download, e.g. "CD1/01.flac". It never
+// leaves the folder, not even by a link that came after Plain: a process the plugin
 // left running may still write there.
-func (s Staging) Open(id int64, rel string) (*os.File, error) {
-	root, err := os.OpenRoot(filepath.Join(s.dir, s.Name(id)))
+func (s Staging) Open(name, rel string) (*os.File, error) {
+	root, err := os.OpenRoot(filepath.Join(s.dir, name))
 	if err != nil {
 		return nil, err
 	}

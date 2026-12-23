@@ -42,7 +42,8 @@ const patience = 2 * time.Minute
 
 // script is a plugin: it logs each request, answers search from the file
 // releases, fetches the folder music, fails with the file fail and hangs
-// while there is a file wait. The file query ends the address of a sign-in.
+// while there is a file wait. The file query ends the address of a sign-in,
+// the file source is the address of the album.
 const script = `read -r line
 printf '%s\n' "$line" >> requests
 id=$(printf '%s' "$line" | sed 's/.*"id":"\([^"]*\)".*/\1/')
@@ -65,7 +66,7 @@ case $line in
   cp -R music/. "$dir"
   printf '{"id":"%s","progress":{"done":1,"total":2}}\n' "$id"
   while [ -f wait ]; do sleep 0.05; done
-  printf '{"id":"%s","done":{"files":2,"source_url":"https://example.org/album/1"}}\n' "$id" ;;
+  printf '{"id":"%s","done":{"files":2,"source_url":"%s"}}\n' "$id" "$(cat source)" ;;
 esac
 `
 
@@ -93,6 +94,7 @@ func newRig(t *testing.T, names ...string) *rig {
 		r.write(name, "plugin.yaml", "command: [/bin/sh, run.sh]\n")
 		r.write(name, "run.sh", script)
 		r.write(name, "releases", fog)
+		r.write(name, "source", "https://example.org/album/1")
 		r.music(name, 2)
 	}
 	return r
@@ -116,6 +118,7 @@ func (r *rig) music(plugin string, n int) {
 	r.t.Helper()
 	dir := filepath.Join(r.plugin(plugin), "music")
 	check(r.t, os.RemoveAll(dir))
+	check(r.t, os.MkdirAll(dir, 0o755))
 	for i := 1; i <= n; i++ {
 		testkit.Audio(r.t, filepath.Join(dir, fmt.Sprintf("%02d.flac", i)), model.Tags{model.TagTrack: {fmt.Sprint(i)}})
 	}
@@ -139,7 +142,7 @@ func (r *rig) start(secret string, mode fetch.Mode) {
 	check(r.t, err)
 	r.s = fetch.New(fetch.Parts{
 		Downloads: repos.NewDownloads(r.db), Plugins: repos.NewPlugins(r.db), Albums: repos.NewAlbums(r.db),
-		Matches: repos.NewMatches(r.db), Changes: changes, Name: rules.Name, Dir: filepath.Join(r.config, "plugins"),
+		Matches: repos.NewMatches(r.db), Changes: changes, Inbox: r.folders, Name: rules.Name, Dir: filepath.Join(r.config, "plugins"),
 		Staging: filepath.Join(r.config, "staging"), Secret: secret, Mode: mode,
 	})
 
@@ -194,7 +197,7 @@ func (r *rig) inbox(rel ...string) string {
 func (r *rig) loading() {
 	r.t.Helper()
 	r.until("files", func(v fetch.View) bool {
-		_, err := os.Stat(filepath.Join(r.config, "staging", "1", "01.flac"))
+		_, err := os.Stat(filepath.Join(r.config, "staging", "1-new", "01.flac"))
 		return err == nil && len(v.Queue) == 1 && v.Queue[0].State == model.DownloadRunning
 	})
 }

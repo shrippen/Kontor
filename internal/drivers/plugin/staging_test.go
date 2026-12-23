@@ -19,10 +19,10 @@ func TestStaging(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "1.flac"), []byte("music"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Plain(7); err != nil {
+	if err := s.Plain(s.Fresh(7)); err != nil {
 		t.Error(err)
 	}
-	file, err := s.Open(7, "1.flac")
+	file, err := s.Open(s.Fresh(7), "1.flac")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,15 +31,29 @@ func TestStaging(t *testing.T) {
 		t.Errorf("%q %v", text, err)
 	}
 
-	// Another try starts empty.
+	// What is kept outlives another try, which starts empty.
+	if err := s.Keep(7); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.Make(7); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Open(7, "1.flac"); !errors.Is(err, os.ErrNotExist) {
+	if _, err := s.Open(s.Fresh(7), "1.flac"); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("left over: %v", err)
+	}
+	if err := s.DropFresh(7); err != nil {
+		t.Error(err)
+	}
+	if kept, err := s.Open(s.Name(7), "1.flac"); err != nil {
+		t.Error(err)
+	} else {
+		kept.Close()
 	}
 	if err := s.Drop(7); err != nil {
 		t.Error(err)
+	}
+	if err := s.Plain(s.Name(7)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("not dropped: %v", err)
 	}
 }
 
@@ -68,10 +82,10 @@ func TestStagingOdd(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.Plain(1); !errors.Is(err, ErrOdd) {
+		if err := s.Plain(s.Fresh(1)); !errors.Is(err, ErrOdd) {
 			t.Errorf("%s: plain says %v", name, err)
 		}
-		if file, err := s.Open(1, rel); err == nil && name != "link in" {
+		if file, err := s.Open(s.Fresh(1), rel); err == nil && name != "link in" {
 			file.Close()
 			t.Errorf("%s: opened", name)
 		}
@@ -80,7 +94,7 @@ func TestStagingOdd(t *testing.T) {
 	if _, err := s.Make(1); err != nil {
 		t.Fatal(err)
 	}
-	if file, err := s.Open(1, "../../etc/passwd"); err == nil {
+	if file, err := s.Open(s.Fresh(1), "../../etc/passwd"); err == nil {
 		file.Close()
 		t.Error("a path out was opened")
 	}

@@ -140,10 +140,7 @@ func (s *Service) Address(text string) error {
 
 // add puts a download in line.
 func (s *Service) add(d model.Download) error {
-	d.State, d.Created, d.Quality = model.DownloadWaiting, time.Now(), wantedQuality
-	if d.Release != "" {
-		d.Quality = string(d.Release)
-	}
+	d.State, d.Created = model.DownloadWaiting, time.Now()
 	_, err := s.downloads.Add(d)
 	s.poke()
 	return err
