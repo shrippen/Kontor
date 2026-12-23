@@ -207,3 +207,26 @@ func TestWorkOnlyRead(t *testing.T) {
 		t.Errorf("work folder: %v", after)
 	}
 }
+
+// The inbox folder of a library of books stays when its last book left; one
+// of the music goes.
+func TestBookLaneStays(t *testing.T) {
+	folders := testkit.Folders(t)
+	w := apply.New(folders, apply.Writable)
+	w.KeepLanes([]string{"auto/Audiobooks"})
+	for from, left := range map[string]string{"auto/Audiobooks/Fog/CD1/1.mp3": "auto/Audiobooks", "auto/Other/Fog/1.mp3": "auto"} {
+		abs := filepath.Join(folders[model.RootInbox], from)
+		testkit.Audio(t, abs, nil)
+		sum, err := w.Sum(place(model.RootInbox, from))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Do(model.Step{Kind: model.StepMove, From: place(model.RootInbox, from), To: place(model.RootTrash, from), FromSum: sum}); err != nil {
+			t.Fatal(err)
+		}
+		below, err := os.ReadDir(filepath.Join(folders[model.RootInbox], left))
+		if err != nil || slices.ContainsFunc(below, func(e os.DirEntry) bool { return e.Name() == "Fog" || e.Name() == "Other" }) {
+			t.Errorf("after %s: %v, %v", from, below, err)
+		}
+	}
+}

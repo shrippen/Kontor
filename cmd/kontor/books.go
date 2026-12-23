@@ -36,6 +36,15 @@ func newBooks(d *sql.DB, set settings.Settings) *books.Service {
 	return out
 }
 
+// booksOf are the folders of the inbox for audiobooks.
+func booksOf(set settings.Settings) []string {
+	var out []string
+	for _, library := range set.Libraries {
+		out = append(out, library.Inbox())
+	}
+	return out
+}
+
 // scanBooks reads one library of audiobooks; only the look at its folders
 // waits for a change, and lets none begin.
 func (a *app) scanBooks(ctx context.Context, library string) (books.Result, error) {

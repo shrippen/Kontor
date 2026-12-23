@@ -11,8 +11,12 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # "kontor adopt audiobooks" once before anything changes in it, and again
 # under a new name; what was changed under the old name is then only shown,
 # not taken back. Kontor reads each and shows its books on a page of its own,
-# adopted or not. Nothing is taken into these libraries yet, so they can stay
-# out.
+# adopted or not.
+#
+# The inbox of such a library is the folder of auto named like the library's
+# own folder: auto/Audiobooks for the one below, one folder for each book. No
+# two of these libraries may have folders of the same name. The music leaves
+# those inbox folders alone; without libraries, all in auto is music.
 #
 # A book joined from several files waits in work/ beside this file until it is
 # in its library: that takes several GB.

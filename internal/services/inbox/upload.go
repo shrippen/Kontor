@@ -59,7 +59,7 @@ func (s *Service) Take(lane, name string, next func() (Upload, error)) (string, 
 	if name == "" {
 		return "", ErrNoName
 	}
-	if strings.Contains(name, "/") || !usable(name) || hidden(name) {
+	if strings.Contains(name, "/") || !usable(name) || hidden(name) || s.rules.forBooks(lane+"/"+name) {
 		return "", fmt.Errorf("%w: %q", ErrBadName, name)
 	}
 

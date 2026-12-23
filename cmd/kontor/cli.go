@@ -152,7 +152,9 @@ func open() (*app, error) {
 	}
 	folders := set.Folders()
 	log, queue := repos.NewChanges(d), jobs.New()
-	changes := change.New(log, repos.NewMark(d), newWriter(folders, mode), folders)
+	writer := newWriter(folders, mode)
+	writer.KeepLanes(booksOf(set))
+	changes := change.New(log, repos.NewMark(d), writer, folders)
 	refresh := newRefresh(set)
 	if refresh != nil {
 		changes.OnApplied(refresh.Changed)
@@ -212,6 +214,7 @@ func newLibraries(d *sql.DB, dir string, set settings.Settings, mode apply.Mode,
 		writer := newWriter(folders, mode)
 		writer.LockIn(set.Folders()[model.RootTrash])
 		writer.DropTwins()
+		writer.KeepLanes(booksOf(set))
 		out[library.Name] = change.New(repos.NewChanges(d).Of(library.Name), repos.NewMark(d).Of(library.Name), writer, folders)
 	}
 	return out
@@ -327,7 +330,7 @@ func readRules(set settings.Settings) (inbox.Rules, error) {
 		return inbox.Rules{}, err
 	}
 	byTag, err := plan.NewTagRules(set.Tags)
-	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Quiet: set.QuietFor, Again: set.SearchAgain, Tidy: set.Tidy, Target: set.LoudnessTarget, Names: set.ArtistLanguage}, err
+	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Quiet: set.QuietFor, Again: set.SearchAgain, Tidy: set.Tidy, Target: set.LoudnessTarget, Names: set.ArtistLanguage, Books: booksOf(set)}, err
 }
 
 func run(ctx context.Context, args []string, out io.Writer) error {

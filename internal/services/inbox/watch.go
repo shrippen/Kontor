@@ -156,13 +156,13 @@ func (s *Service) damaged(ctx context.Context, folder string) []model.Damaged {
 	return out
 }
 
-// holding scans the inbox and returns what each folder holds now.
+// holding scans the inbox and returns what each folder of music holds now.
 func (s *Service) holding(ctx context.Context) (map[string]model.Found, error) {
 	albums, bare, err := scan.List(ctx, s.folders, model.RootInbox)
 	if err != nil {
 		return nil, err
 	}
-	return units(albums, bare), nil
+	return units(s.rules.music(albums), s.rules.music(bare)), nil
 }
 
 // Mode says whether Watch also imports.

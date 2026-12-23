@@ -138,7 +138,7 @@ edit, cover, lyrics, moving folders, undo):
 | A new folder rule | `kontor.yaml`, no code |
 | A new field or function for rules | `paths/` with a test, and the list in `kontor.example.yaml` |
 | A new plugin command | `drivers/plugin/`, the protocol version, the description in `plugins/` |
-| Another library | An entry below `libraries` in `kontor.yaml` with its own `paths`, no code; `cmd/kontor` wires its `change.Service`. They share the inbox and one lock (in the music's trash); what `repos.Changes` finds by a library folder is of one library, by an inbox folder of all |
+| Another library | An entry below `libraries` in `kontor.yaml` with its own `paths`, no code; `cmd/kontor` wires its `change.Service`. Its inbox is the folder of `auto` named like its own (`settings.Library.Inbox`), which `services/inbox` leaves alone. They share the inbox and one lock (in the music's trash); what `repos.Changes` finds by a library folder is of one library, by an inbox folder of all |
 | A new table or column | A migration in `db/migrations` marked catalogue or record, its functions in `repos/` |
 | A new background run | The work in the service of its topic, its name in `model/`, an entry in `cmd/kontor/jobs.go` |
 | A design element that is missing | Kante first, then here; no colour or font outside Kante |
