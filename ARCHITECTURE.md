@@ -83,8 +83,8 @@ edit, cover, lyrics, moving folders, undo):
   place: it changes a copy and swaps it in. It refuses any path outside the configured
   folders, and everything while the read-only switch is on.
 - A move is one rename. To another file system rsync copies the file, `cmd/kontor` hands that
-  in; the copy is compared with the source and gets its place before the source goes. The one
-  thing removed is what the step itself set aside (`files/apply/cross.go`).
+  in; the copy is compared with the source and gets its place before the source goes.
+  Only what the step itself set aside or copied is removed (`files/apply/cross.go`).
 - Besides the steps, `files/apply` takes in a folder from the browser, through
   `services/change` too: only into the inbox, never over a folder that is there, and in one
   move once every file has come. That is no change: nothing was there to go back to, the
