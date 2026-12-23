@@ -47,7 +47,7 @@ func TestBookCare(t *testing.T) {
 		care + "?art=book.asin":           {`/buch/Ann/%23000%20%3Cb%3E%3F">`, "#000 &lt;b&gt;?</a>", "ab=200#liste", `aria-current="true"`},
 		care + "?art=book.asin&ab=400":    {"#499 &lt;b&gt;?</a>"},
 		care + "?art=book.files":          {"1.234", "Gemischt"},
-		care + "?art=book.folder":         {"<span>01.01 - Fog</span>", "<span>Fog</span>", "auch für ein anderes Buch"},
+		care + "?art=book.folder":         {"<span>01.01 - Fog</span>", "<span>Fog</span>", ">belegt<"},
 		care + "?art=book.nopath":         {"<span>Lone</span>"},
 		care + "?art=book.cover":          {"<span>Bare</span>"},
 		care + "?art=book.desc":           {"<span>Old</span>"},

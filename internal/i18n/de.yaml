@@ -90,11 +90,11 @@ care.books: Zu den Büchern
 care.unread: "Noch nicht ganz gelesene Bücher: %s. Dort können Befunde fehlen; das nächste Einlesen versucht es wieder."
 care.book: Buch
 care.audio: Audiodateien
-care.taken: auch für ein anderes Buch
+care.taken: belegt
 hint.book.files: Nicht eine einzige m4b
 hint.book.files.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b. Du kannst seinen Ordner in den Eingang der Bibliothek legen: Dort fügt Kontor die Dateien nach einer Vorschau zu einer m4b zusammen."
 hint.book.folder: Ordner passt nicht zu den Regeln
-hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Du kannst ihn umbenennen oder die Regel ändern; fehlt den Tags etwas, stimmt auch der Soll-Ordner nicht, dann ergänze zuerst sie."
+hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Du kannst ihn umbenennen oder die Regel ändern; fehlt den Tags etwas, stimmt auch der Soll-Ordner nicht, dann ergänze zuerst sie. „Belegt“ heißt: Dorthin gehört auch ein anderes Buch."
 hint.book.nopath: Tags reichen nicht für den Ordner
 hint.book.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Autor. Du kannst ihn in den Dateien ergänzen."
 hint.book.asin: Ohne ASIN

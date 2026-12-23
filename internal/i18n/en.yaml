@@ -90,11 +90,11 @@ care.books: To the books
 care.unread: "Books not read in full yet: %s. Findings may be missing there; the next scan tries again."
 care.book: Book
 care.audio: Audio files
-care.taken: also for another book
+care.taken: taken
 hint.book.files: Not one single m4b
 hint.book.files.text: "The book has several audio files or is no m4b. You can put its folder into the inbox of the library: there Kontor joins the files into one m4b after a preview."
 hint.book.folder: Folder does not fit the rules
-hint.book.folder.text: "The tags and the path rules of the library in kontor.yaml give another folder. You can rename it or change the rule; if the tags lack something, the wanted folder is wrong too: complete them first."
+hint.book.folder.text: "The tags and the path rules of the library in kontor.yaml give another folder. You can rename it or change the rule; if the tags lack something, the wanted folder is wrong too: complete them first. “Taken” means: another book belongs there too."
 hint.book.nopath: Tags not enough for the folder
 hint.book.nopath.text: "The path rules lack a tag, such as the author. You can add it to the files."
 hint.book.asin: Without an ASIN
