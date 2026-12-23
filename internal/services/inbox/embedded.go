@@ -3,7 +3,6 @@ package inbox
 import (
 	"bytes"
 	"path"
-	"slices"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
@@ -43,7 +42,7 @@ func (s *Service) embedded(wishes []plan.Wish) ([]plan.Written, model.ImageActio
 		}
 
 		if cover == nil {
-			cover = frontOf(pictures)
+			cover = scan.Front(pictures)
 			if ext = scan.PictureExt(cover); ext == "" {
 				return nil, model.ImagesKeep, nil
 			}
@@ -59,13 +58,4 @@ func (s *Service) embedded(wishes []plan.Wish) ([]plan.Written, model.ImageActio
 
 	file := path.Join(path.Dir(wishes[0].Path), model.CoverStem+ext)
 	return []plan.Written{{Path: file, Content: string(cover)}}, images, nil
-}
-
-// frontOf is the front cover among the pictures of a track, else the first.
-func frontOf(pictures []scan.Picture) []byte {
-	if len(pictures) == 0 {
-		return nil
-	}
-	front := slices.IndexFunc(pictures, func(p scan.Picture) bool { return p.Front })
-	return pictures[max(front, 0)].Data
 }

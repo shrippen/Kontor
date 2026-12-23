@@ -15,15 +15,6 @@ import (
 	"kontor/internal/model"
 )
 
-const (
-	// margin is what Watch waits longer than Rules.Quiet after the last
-	// write, so the folder counts as quiet.
-	margin = 5 * time.Second
-	// every looks anyway, for writes inotify does not see (another
-	// machine writing into a network mount).
-	every = 10 * time.Minute
-)
-
 // searched are the inbox folders whose albums are looked up on their own;
 // those in prepare on a slower beat (waiting.go).
 var searched = []string{autoLane, previewLane}
@@ -182,53 +173,26 @@ const (
 // AlsoImport it then imports what is sure in auto. What the owner asks for
 // waits in the queue, which is served apart.
 func (s *Service) Watch(ctx context.Context, mode Mode) {
-	changes, err := s.writes(ctx)
-	if err != nil {
-		slog.Warn("watch the inbox; looking every "+every.String()+" only", "err", err)
-	}
-	pace(ctx, changes, s.rules.Quiet+margin, every, func() {
+	watch.Follow(ctx, s.watched(), s.rules.Quiet, func() {
 		if err := s.Pass(ctx, time.Now(), mode); err != nil && ctx.Err() == nil {
 			slog.Error("search the inbox", "err", err)
 		}
 	})
 }
 
-// pace runs work at once, wait after the last of a burst of changes, and
-// on each beat, until ctx ends. A beat does not move a wait that runs. A
-// nil changes only paces by the beat.
-func pace(ctx context.Context, changes <-chan struct{}, wait, beat time.Duration, work func()) {
-	work()
-	due := time.NewTimer(wait)
-	due.Stop()
-	defer due.Stop()
-	tick := time.NewTicker(beat)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-changes:
-			due.Reset(wait)
-		case <-tick.C:
-			work()
-		case <-due.C:
-			work()
-		}
-	}
-}
-
-// writes signals each write below auto and preview; bootleg is listed
-// on the beat only (owner, E-06).
-func (s *Service) writes(ctx context.Context) (<-chan struct{}, error) {
+// watched are the folders whose writes are waited for: auto and preview; bootleg
+// is listed on the beat only (owner, E-06).
+func (s *Service) watched() []string {
 	var roots []string
 	for _, lane := range searched {
 		root, err := s.folders.Abs(model.Place{Root: model.RootInbox, Rel: lane})
 		if err != nil {
-			return nil, err
+			slog.Warn("a folder of the inbox is not watched", "folder", lane, "err", err)
+			continue
 		}
 		roots = append(roots, root)
 	}
-	return watch.Changes(ctx, roots)
+	return roots
 }
 
 // same says whether a folder holds what it held at its last search: no

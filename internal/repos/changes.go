@@ -188,6 +188,31 @@ func (r *Changes) Open() ([]int64, error) {
 		strings.Repeat(", ?", len(model.OpenStates)-1)+") ORDER BY id", args...)
 }
 
+// Joined returns the files of the work folder that the changes of all
+// libraries which are not over copy from.
+func (r *Changes) Joined() ([]string, error) {
+	args := []any{model.RootWork}
+	for _, state := range model.OpenStates {
+		args = append(args, state)
+	}
+	rows, err := r.db.Query("SELECT DISTINCT s.from_rel FROM steps s JOIN changes c ON c.id = s.change_id WHERE s.from_root = ? AND c.state IN (?"+
+		strings.Repeat(", ?", len(model.OpenStates)-1)+")", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []string
+	for rows.Next() {
+		var file string
+		if err := rows.Scan(&file); err != nil {
+			return nil, err
+		}
+		out = append(out, file)
+	}
+	return out, rows.Err()
+}
+
 // ids reads the numbers a query selects.
 func (r *Changes) ids(query string, args ...any) ([]int64, error) {
 	rows, err := r.db.Query(query, args...)

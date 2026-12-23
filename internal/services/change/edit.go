@@ -2,6 +2,32 @@ package change
 
 import "kontor/internal/model"
 
+// fits refuses an edit or a book whose tags the writing would refuse.
+func (s *Service) fits(change model.Change) error {
+	book := change.Kind == model.ChangeImport && s.changes.Library() != model.MusicLibrary
+	if change.Kind != model.ChangeEdit && !book {
+		return nil
+	}
+	for _, step := range change.Steps {
+		if step.Kind != model.StepCopy || (book && len(step.After) == 0) {
+			continue
+		}
+		// The files of an edit still lie where it puts its copies.
+		place := step.To
+		if book {
+			place = step.From
+		}
+		if err := s.writer.Fits(place, step.After); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Joined returns the files of RootWork that changes which are not over still
+// need, of whatever library.
+func (s *Service) Joined() ([]string, error) { return s.changes.Joined() }
+
 // PlannedEdit returns the newest preview of an edit of a library folder,
 // with its steps as Get gives them; the zero change when there is none, or
 // the folder was changed since.

@@ -2,6 +2,7 @@ package plan
 
 import (
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -40,6 +41,9 @@ type BookFiles struct {
 	Held    []Held      // every file of Folder, subfolders included, whatever it is
 	Sides   []Side      // files of Folder that come along, such as its cover
 	Written []Written   // new files, such as a cover that was fetched
+	// Was is what the tags of the m4b say of the book (ReadBook): a field only
+	// Was has is emptied in the file. Zero: what the book lacks stays there.
+	Was model.Book
 }
 
 // Book takes an audiobook into its library (G-04, G-06): the m4b with the
@@ -62,6 +66,7 @@ func Book(book model.Book, from BookFiles, now time.Time) (model.Change, error) 
 	}
 
 	wish := Wish{Track: from.Track, Sum: from.Sum, Path: from.Path, Tags: BookTags(book)}
+	maps.Copy(wish.Tags, emptied(from.Was, book))
 	written := slices.Concat(from.Written, bookTexts(book, path.Dir(from.Path)))
 	change, err := Import(book.Title, []Wish{wish}, from.Sides, written, model.ImagesKeep)
 	if err != nil {
@@ -137,6 +142,22 @@ func BookTags(book model.Book) model.Tags {
 	return out
 }
 
+// emptied removes the tags of the fields a book had and shall not have, and
+// those ReadBook would read in their place.
+func emptied(was, now model.Book) model.Tags {
+	instead := map[string][]string{model.TagASIN: {tagAudibleASIN}, tagDescItem: {tagDescription, tagComment}}
+	out, tags := model.Tags{}, BookTags(now)
+	for name := range BookTags(was) {
+		if _, stays := tags[name]; stays {
+			continue
+		}
+		for _, gone := range append(instead[name], name) {
+			out[gone] = nil
+		}
+	}
+	return out
+}
+
 // bookYear cuts "2021-05-24" to its year: audiobookshelf would show the
 // whole date as the year.
 func bookYear(date string) string {
@@ -144,11 +165,16 @@ func bookYear(date string) string {
 	return year
 }
 
-// Drained is the inbox folder an import takes its files from, and those it
-// moves to the trash, by their names below it. If all lie in one subfolder it
-// is that one.
+// unitDepth is how deep in the inbox the folder of a book lies:
+// "auto/Audiobooks/Fog".
+const unitDepth = 3
+
+// Drained is the inbox folder a book comes from, and the files the import
+// moves to the trash, by their names below it. That all of them lie in its CD1
+// does not make CD1 the book: a CD2 may come yet.
 func Drained(change model.Change) (folder string, names []string) {
-	folder = change.Source()
+	parts := strings.Split(change.Source(), "/")
+	folder = path.Join(parts[:min(len(parts), unitDepth)]...)
 	for _, step := range change.Steps {
 		if Clearing(step) {
 			names = append(names, strings.TrimPrefix(step.From.Rel, folder+"/"))

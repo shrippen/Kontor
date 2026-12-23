@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"kontor/internal/files/watch"
 )
 
 // A folder is searched once nothing was written to it for as long as the
@@ -60,7 +62,7 @@ func TestWatchWaitsQuiet(t *testing.T) {
 	written := time.Now()
 	w.write(t, later+"/01.flac")
 	w.await(t, later)
-	if took, want := time.Since(written), w.rules.Quiet+margin; took < want {
+	if took, want := time.Since(written), w.rules.Quiet+watch.Margin; took < want {
 		t.Errorf("searched %v after the write, want at least %v", took, want)
 	}
 }

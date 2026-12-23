@@ -134,3 +134,36 @@ func TestBookTags(t *testing.T) {
 		t.Errorf("merged %v", got)
 	}
 }
+
+// A field the owner emptied goes from the file with what would be read in its
+// place; one the file never had, or whose tag nobody can read, is left alone.
+func TestBookEmptiedFields(t *testing.T) {
+	track := inboxTrack("auto/Sea/Sea.m4b")
+	track.Tags = model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Ann"}, "COMPOSER": {"Bob"}, "AUDIBLE_ASIN": {"B01"}, "COMMENT": {"Wet."}, "DATE": {"long ago"}, "LANGUAGE": {"german"}}
+	from := BookFiles{Track: track, Sum: "4", Path: "Ann/Sea/Sea.m4b", Folder: "auto/Sea", Held: []Held{{"Sea.m4b", "4"}}, Was: ReadBook(track.Tags)}
+	change, err := Book(model.Book{Title: "Sea", Authors: []string{"Ann"}, Language: "english"}, from, bookTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := model.Tags{"ALBUM": {"Sea"}, "TITLE": {"Sea"}, "ARTIST": {"Ann"}, "ALBUMARTIST": {"Ann"}, "DATE": {"long ago"}, "LANGUAGE": {"english"}}
+	if got := Merge(track.Tags, change.Steps[0].After); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v", got)
+	}
+}
+
+// The book is the folder below that of its library, also when all its files
+// lie in one folder of it.
+func TestDrainedUnit(t *testing.T) {
+	for from, want := range map[string]string{
+		"auto/Audiobooks/Fog/CD1/1.mp3":   "auto/Audiobooks/Fog",
+		"auto/Audiobooks/Fog/CD1/a/1.mp3": "auto/Audiobooks/Fog",
+		"auto/Audiobooks/Fog/1.mp3":       "auto/Audiobooks/Fog",
+		"auto/Audiobooks/1.mp3":           "auto/Audiobooks",
+	} {
+		step := model.Step{Kind: model.StepMove, From: model.Place{Root: model.RootInbox, Rel: from}, To: model.Place{Root: model.RootTrash, Rel: "x"}}
+		folder, names := Drained(model.Change{Steps: []model.Step{step}})
+		if folder != want || len(names) != 1 || path.Join(folder, names[0]) != from {
+			t.Errorf("%s: %q %q", from, folder, names)
+		}
+	}
+}

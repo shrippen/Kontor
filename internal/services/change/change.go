@@ -135,23 +135,6 @@ func (s *Service) Preview(change model.Change, origin model.ChangeOrigin) (model
 	return change, err
 }
 
-// fits refuses an edit that the writing would refuse. The files still lie
-// where the edit puts its copies.
-func (s *Service) fits(change model.Change) error {
-	if change.Kind != model.ChangeEdit {
-		return nil
-	}
-	for _, step := range change.Steps {
-		if step.Kind != model.StepCopy {
-			continue
-		}
-		if err := s.writer.Fits(step.To, step.After); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // Get returns one change of any library with its steps, without their Content.
 func (s *Service) Get(id int64) (model.Change, error) { return s.changes.Get(id) }
 

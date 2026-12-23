@@ -136,3 +136,30 @@ func TestCancel(t *testing.T) {
 		t.Errorf("serving %v, err %v", q.Serving(), q.Err(kind, "a"))
 	}
 }
+
+// Stop ends the job that runs and those of its name that wait, not others nor
+// one that comes after; none of them has failed.
+func TestStop(t *testing.T) {
+	q := jobs.New()
+	serving(t, q)
+	started := make(chan struct{})
+	var ran []string
+	note := func(what string) func(context.Context) error {
+		return func(context.Context) error { ran = append(ran, what); return nil }
+	}
+	add(t, q, "a", func(ctx context.Context) error { close(started); <-ctx.Done(); return ctx.Err() })
+	add(t, q, "a", note("stopped while it waits"))
+	add(t, q, "b", note("other"))
+
+	<-started
+	q.Stop(kind, "a")
+	add(t, q, "a", note("after"))
+	until(t, func() bool { return !q.Busy(kind, "a") })
+	if want := []string{"other", "after"}; !slices.Equal(ran, want) {
+		t.Errorf("ran %q, want %q", ran, want)
+	}
+	if err := q.Err(kind, "a"); err != nil {
+		t.Errorf("stopped, but %v", err)
+	}
+	q.Stop(kind, "nobody")
+}
