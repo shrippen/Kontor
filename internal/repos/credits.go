@@ -2,7 +2,6 @@ package repos
 
 import (
 	"cmp"
-	"database/sql"
 	"slices"
 
 	"kontor/internal/model"
@@ -30,7 +29,7 @@ func (r *Albums) Credits() ([]model.Credit, error) {
 
 // putCredit stores beside an album what Credits lists. Several artists count
 // as none: no single page fits them.
-func putCredit(tx *sql.Tx, folder string, tracks []model.TrackRow) error {
+func putCredit(tx execer, folder string, tracks []model.TrackRow) error {
 	if len(tracks) == 0 {
 		return nil
 	}
