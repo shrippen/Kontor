@@ -29,7 +29,7 @@ const (
 
 var (
 	errNoFiles = errors.New("there is nothing to hand over")
-	errCut     = errors.New("Kontor was stopped before the files were in the inbox")
+	errCut     = errors.New("stopped before the files were in the inbox")
 )
 
 // stagedPlace is a folder of a download, by its name in the staging folder.

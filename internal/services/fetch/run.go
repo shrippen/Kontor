@@ -41,6 +41,7 @@ func skip(flaw model.Flaw) turn { return turn{skipped, []model.Flaw{flaw}} }
 // and stores what became of it.
 func (s *Service) run(ctx context.Context, d model.Download) {
 	d.Note = model.DownloadNote{Anyway: d.Note.Anyway}
+	s.drop(d.ID) // of an earlier try
 	names := []string{d.Plugin}
 	if d.Plugin == "" {
 		names = s.inOrder()
@@ -162,7 +163,8 @@ func fits(d model.Download, release plugin.Release) bool {
 	return checks.SameName(d.Artist, release.Artist) && checks.SameName(d.Title, release.Title)
 }
 
-// fill takes from the hit what the download does not say.
+// fill takes from the hit what the download does not say. What is ordered is
+// what the hit has, so it is also what is compared with the library.
 func fill(d *model.Download, hit plugin.Release) {
 	if d.Artist == "" {
 		d.Artist = short(hit.Artist)
@@ -171,6 +173,7 @@ func fill(d *model.Download, hit plugin.Release) {
 		d.Title = short(hit.Title)
 	}
 	d.Release = qualityOf(hit.Quality)
+	d.Quality = string(cmp.Or(d.Release, wantedQuality))
 }
 
 // qualityOf reads what a plugin calls a quality; "" if Kontor knows it not.
@@ -212,7 +215,7 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: short(err.Error())}}}
 	}
 	defer s.dropFresh(d.ID)
-	order := plugin.Order{Ref: hit.Ref, Quality: string(ordered(*d)), Dir: dir}
+	order := plugin.Order{Ref: hit.Ref, Quality: d.Quality, Dir: dir}
 	got, err := src.plugin.Fetch(ctx, access, order, s.progress(d.ID))
 	if err != nil {
 		return turn{broke, []model.Flaw{pluginFlaw(err)}}
@@ -245,10 +248,6 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 	}
 	return turn{outcome: handed}
 }
-
-// ordered is the quality to ask for: what the hit has, so it is also what
-// was compared with the library.
-func ordered(d model.Download) model.Quality { return cmp.Or(d.Release, wantedQuality) }
 
 // hold keeps what failed the check for the owner. Of several the first
 // stays, unless it cannot be handed over.

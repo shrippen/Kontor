@@ -182,3 +182,34 @@ func TestLongSetting(t *testing.T) {
 		t.Errorf("%+v", fields)
 	}
 }
+
+// A new try starts empty: what an earlier one held goes, also if the new
+// one brings nothing.
+func TestRetryDropsHeld(t *testing.T) {
+	r := newRig(t, "one")
+	r.music("one", 1)
+	r.start("", fetch.Fetching)
+	r.queue()
+	got := r.ended(model.DownloadHeld)
+	r.write("one", "wait", "")
+	check(t, r.s.Retry(got.ID))
+	r.loading()
+	if !slices.Equal(r.staged(), []string{"1-new/01.flac", "1-new/cover.jpg"}) {
+		t.Error(r.staged())
+	}
+}
+
+// Each plugin is asked for what its own hit has.
+func TestOrderPerPlugin(t *testing.T) {
+	r := newRig(t, "a", "b")
+	r.music("a", 1)
+	r.write("a", "releases", strings.Replace(fog, "lossless", "hires", 1))
+	r.start("", fetch.Fetching)
+	r.queue()
+	r.ended(model.DownloadDone)
+	asked, err := os.ReadFile(filepath.Join(r.plugin("b"), "requests"))
+	check(t, err)
+	if !strings.Contains(string(asked), `"quality":"lossless","dir"`) {
+		t.Errorf("%s", asked)
+	}
+}
