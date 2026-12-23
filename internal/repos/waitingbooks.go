@@ -143,7 +143,7 @@ func did(res sql.Result, err error) (bool, error) {
 
 // Cover is a picture of Audible: whole, and small for the page.
 type Cover struct {
-	Address        string
+	Sum            string // of Picture
 	Picture, Thumb []byte
 }
 
@@ -180,7 +180,7 @@ func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) err
 
 func keepCovers(tx *sql.Tx, book model.WaitingBook, covers []Cover) error {
 	for _, c := range covers {
-		if _, err := tx.Exec("INSERT OR REPLACE INTO waiting_covers (folder, address, picture, thumb) VALUES (?, ?, ?, ?)", book.Folder, c.Address, c.Picture, c.Thumb); err != nil {
+		if _, err := tx.Exec("INSERT OR REPLACE INTO waiting_covers (folder, sum, picture, thumb) VALUES (?, ?, ?, ?)", book.Folder, c.Sum, c.Picture, c.Thumb); err != nil {
 			return err
 		}
 	}
@@ -188,7 +188,7 @@ func keepCovers(tx *sql.Tx, book model.WaitingBook, covers []Cover) error {
 	if book.Offer != nil {
 		offered = book.Offer.Cover
 	}
-	_, err := tx.Exec("DELETE FROM waiting_covers WHERE folder = ? AND address NOT IN (?, ?)", book.Folder, book.Wanted().Cover, offered)
+	_, err := tx.Exec("DELETE FROM waiting_covers WHERE folder = ? AND sum NOT IN (?, ?)", book.Folder, book.Wanted().Cover, offered)
 	return err
 }
 
@@ -203,9 +203,9 @@ func (r *WaitingBooks) SetPlan(folder, work string, plan int64) error {
 }
 
 // Cover is a picture of Audible kept for a book, whole and small; empty if
-// there is none from this address.
-func (r *WaitingBooks) Cover(folder, address string) (picture, thumb []byte, err error) {
-	err = r.db.QueryRow("SELECT picture, thumb FROM waiting_covers WHERE folder = ? AND address = ?", folder, address).Scan(&picture, &thumb)
+// there is none with this sum.
+func (r *WaitingBooks) Cover(folder, sum string) (picture, thumb []byte, err error) {
+	err = r.db.QueryRow("SELECT picture, thumb FROM waiting_covers WHERE folder = ? AND sum = ?", folder, sum).Scan(&picture, &thumb)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, nil
 	}

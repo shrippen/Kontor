@@ -141,7 +141,7 @@ func TestAudibleTake(t *testing.T) {
 	w, answers := asking(t)
 	found := w.asked(t, byHand, cleanFog.ASIN)
 	want := cleanFog
-	want.Cover = audibleFog.Cover
+	want.Cover = pictureSum(answers.cover)
 	if found.Offer == nil || !reflect.DeepEqual(found.Offer.Book, want) {
 		t.Fatalf("offer %+v", found.Offer)
 	}
@@ -153,7 +153,9 @@ func TestAudibleTake(t *testing.T) {
 	if _, err := w.Take(fogFolder, edits, Picks{ASIN: "B000000002"}); !errors.Is(err, ErrOffer) {
 		t.Errorf("another book: %v", err)
 	}
-	if _, err := w.Take(fogFolder, edits, picked(cleanFog.ASIN, "narrators", "series", "year", "asin", "authors", "nonsense")); err != nil {
+	picks := picked(cleanFog.ASIN, "narrators", "series", "year", "asin", "authors", "nonsense")
+	picks.Seen = w.arrival(t, fogFolder).Seen()
+	if _, err := w.Take(fogFolder, edits, picks); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.Take(fogFolder, edits, picked(cleanFog.ASIN)); !errors.Is(err, ErrOffer) {

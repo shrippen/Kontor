@@ -235,6 +235,9 @@ func (s *Service) AskStore(folder string, id int64) error {
 	s.turn.Lock()
 	defer s.turn.Unlock()
 	found, err := s.Arrival(folder)
+	if err == nil && found.Storing && found.Plan == id {
+		return nil // pressed twice
+	}
 	if err == nil {
 		err = found.free()
 	}

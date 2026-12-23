@@ -23,8 +23,8 @@ import (
 
 // Fields that are no text.
 const (
-	FieldCover    BookField = "cover"
-	FieldChapters BookField = "chapters"
+	fieldCover    BookField = "cover"
+	fieldChapters BookField = "chapters"
 )
 
 const (
@@ -35,7 +35,8 @@ const (
 	maxAddress  = 1000 // characters
 )
 
-// loadCover notes the address in the offer once the picture is there.
+// loadCover loads the picture at an address and notes its sum in the offer: one
+// address may have another picture tomorrow.
 func (s *Service) loadCover(ctx context.Context, offer *model.BookOffer, address string) []repos.Cover {
 	if address == "" {
 		return nil
@@ -55,15 +56,18 @@ func (s *Service) loadCover(ctx context.Context, offer *model.BookOffer, address
 		offer.NoCover = string(reasonOf(err))
 		return nil
 	}
-	offer.Cover = address
-	return []repos.Cover{{Address: address, Picture: picture, Thumb: thumb}}
+	sum := sha256.Sum256(picture)
+	offer.Cover = hex.EncodeToString(sum[:])
+	return []repos.Cover{{Sum: offer.Cover, Picture: picture, Thumb: thumb}}
 }
 
 func (s *Service) loadChapters(ctx context.Context, offer *model.BookOffer, shop string) {
 	found, length, err := s.in.Audnexus.Chapters(ctx, offer.ASIN, shop)
 	switch why := reasonOf(err); why {
 	case "":
-		offer.Chapters = cleanChapters(found, length)
+		if offer.Chapters = cleanChapters(found, length); offer.Chapters == nil && len(found) > 0 {
+			offer.NoChapters = string(reasonOdd)
+		}
 	case reasonUnknown: // the book is there, so it has none
 	default:
 		offer.NoChapters = string(why)
@@ -119,15 +123,15 @@ func (a Arrival) ChapterChoice() *Extra {
 type Source string
 
 const (
-	SourceOwn     Source = "" // the files, or what the owner entered
-	SourceAudible Source = "audible"
+	sourceOwn     Source = "" // the files, or what the owner entered
+	sourceAudible Source = "audible"
 )
 
 // Picks are what the owner chose of an offer. A cover or chapters the page did
 // not offer are not named: they stay.
 type Picks struct {
 	ASIN string // of the offer
-	Seen string // Arrival.Seen of the page, needed for cover and chapters
+	Seen string // Arrival.Seen of the page, always needed
 	From map[BookField]Source
 	// Newer says of a field as stored that the page showed another.
 	Newer func(field BookField, stored string) bool
@@ -138,18 +142,14 @@ func (p Picks) newer(name BookField, stored map[BookField]string) bool {
 	return p.Newer(name, stored[name]) || name == FieldSeries && p.Newer(FieldPart, stored[FieldPart])
 }
 
-// ErrSeen means the covers or chapters to choose from are not those the page
+// ErrSeen means the offer, the cover or the chapters are not those the page
 // showed.
-var ErrSeen = errors.New("other covers or chapters than the page showed")
+var ErrSeen = errors.New("another offer, cover or chapters than the page showed")
 
-// Seen is a short hash of the covers and chapters the page shows, chosen ones
-// too: files and other windows change them.
+// Seen is a short hash of the offer, the cover and the chapters the page shows,
+// chosen ones too: files and other windows change them.
 func (a Arrival) Seen() string {
-	var offered model.BookOffer
-	if a.Offer != nil {
-		offered = *a.Offer
-	}
-	data, _ := json.Marshal([]any{offered.Cover, offered.Chapters, a.CoverFrom, a.Color, a.BookEntry.Chapters, a.BookEntry.Length, a.Wanted().Cover, a.Chosen}) // plain values
+	data, _ := json.Marshal([]any{a.Offer, a.CoverFrom, a.Color, a.BookEntry.Chapters, a.BookEntry.Length, a.Wanted().Cover, a.Chosen}) // plain values
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:8])
 }
@@ -165,21 +165,21 @@ func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookFie
 		if book.Offer.ASIN != picks.ASIN {
 			return ErrOffer
 		}
+		if picks.Seen != seen(*book) {
+			return ErrSeen
+		}
 		draft, offer := book.Wanted(), book.Offer.Book
 		stored := Texts(draft)
 		for _, f := range dataFields {
 			switch {
-			case picks.From[f.name] != SourceAudible || edits.has(f.name) || f.text(offer) == "" || f.same(draft, offer):
+			case picks.From[f.name] != sourceAudible || edits.has(f.name) || f.text(offer) == "" || f.same(draft, offer):
 			case picks.newer(f.name, stored):
 				newer = append(newer, f.name)
 			default:
 				f.take(&draft, offer)
 			}
 		}
-		chosen, err := picks.extras(*book, &draft)
-		if err != nil {
-			return err
-		}
+		chosen := picks.extras(*book, &draft)
 		redraft(book, draft)
 		rechapter(book, chosen)
 		book.Taken, book.Offer = &offer, nil
@@ -189,37 +189,42 @@ func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookFie
 }
 
 // extras puts the picked cover into the draft and returns the chapters picked.
-func (p Picks) extras(book model.WaitingBook, draft *model.Book) (*model.BookChapters, error) {
+func (p Picks) extras(book model.WaitingBook, draft *model.Book) *model.BookChapters {
 	now, chosen := Arrival{WaitingBook: book, Joins: joins(book)}, book.Chosen
-	cover, coverPicked := p.From[FieldCover]
-	chapters, chaptersPicked := p.From[FieldChapters]
-	if (coverPicked || chaptersPicked) && p.Seen != now.Seen() {
-		return nil, ErrSeen
-	}
+	cover, coverPicked := p.From[fieldCover]
+	chapters, chaptersPicked := p.From[fieldChapters]
 	if coverPicked && now.CoverChoice() != nil {
 		draft.Cover = ""
-		if cover == SourceAudible {
+		if cover == sourceAudible {
 			draft.Cover = book.Offer.Cover
 		}
 	}
 	if chaptersPicked && now.ChapterChoice() != nil {
 		chosen = nil
-		if chapters == SourceAudible {
+		if chapters == sourceAudible {
 			chosen = book.Offer.Chapters
 		}
 	}
-	return chosen, nil
+	return chosen
 }
 
-// TakeOwn gives a book the cover or the chapters of its files back.
-func (s *Service) TakeOwn(folder string, edits Edits, what BookField) error {
+// seen is Arrival.Seen of a book as it is stored now.
+func seen(book model.WaitingBook) string { return Arrival{WaitingBook: book}.Seen() }
+
+// TakeOwn gives a book the cover or the chapters of its files back, if the page
+// showed those it has now (Arrival.Seen). Nothing is left to do the second time.
+func (s *Service) TakeOwn(folder string, edits Edits, shown string, what BookField) error {
 	return s.settle(folder, edits, func(book *model.WaitingBook) error {
+		own := what == fieldCover && book.Wanted().Cover == "" || what == fieldChapters && book.Chosen == nil
+		if !own && shown != seen(*book) {
+			return ErrSeen
+		}
 		switch what {
-		case FieldCover:
+		case fieldCover:
 			draft := book.Wanted()
 			draft.Cover = ""
 			redraft(book, draft)
-		case FieldChapters:
+		case fieldChapters:
 			rechapter(book, nil)
 		}
 		return nil
@@ -248,11 +253,11 @@ func rechapter(book *model.WaitingBook, chosen *model.BookChapters) {
 }
 
 // OfferedCover returns the small copy of a cover of Audible Kontor keeps for a
-// book; empty if there is none from this address.
-func (s *Service) OfferedCover(folder, address string) ([]byte, error) {
+// book, by the sum of the picture; empty if there is none.
+func (s *Service) OfferedCover(folder, sum string) ([]byte, error) {
 	if s.in == nil {
 		return nil, ErrNoBook
 	}
-	_, thumb, err := s.in.Waiting.Cover(folder, address)
+	_, thumb, err := s.in.Waiting.Cover(folder, sum)
 	return thumb, err
 }

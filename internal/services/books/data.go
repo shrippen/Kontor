@@ -66,6 +66,7 @@ const (
 	reasonUnknown Reason = "unknown" // no such ASIN in this country
 	reasonOwn     Reason = "own"     // the answer came, but Kontor could not keep it
 	reasonPicture Reason = "picture" // the cover is none
+	reasonOdd     Reason = "odd"     // chapters no m4b can have
 	reasonAway    Reason = "away"    // not reached, or out of order
 )
 

@@ -12,8 +12,10 @@ import (
 )
 
 const (
-	// addressField names a cover of Audible by where it came from.
-	addressField = "bild"
+	// pictureField names a cover of Audible by its sum.
+	pictureField = "bild"
+	// seenField has books.Arrival.Seen of the page.
+	seenField = "gesehen"
 	// whyField tells the page why Audible was not asked at all.
 	whyField = "grund"
 
@@ -72,7 +74,7 @@ func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	picks := books.Picks{ASIN: r.PostForm.Get("angebot"), Seen: r.PostForm.Get("gesehen"), From: map[books.BookField]books.Source{}, Newer: newerThan(r.PostForm)}
+	picks := books.Picks{ASIN: r.PostForm.Get("angebot"), Seen: r.PostForm.Get(seenField), From: map[books.BookField]books.Source{}, Newer: newerThan(r.PostForm)}
 	for name := range r.PostForm {
 		if field, ok := strings.CutPrefix(name, takeField); ok {
 			picks.From[books.BookField(field)] = books.Source(r.PostForm.Get(name))
@@ -93,13 +95,13 @@ func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
 // ownBook gives the cover or the chapters of the files back.
 func (s *server) ownBook(w http.ResponseWriter, r *http.Request) {
 	if folder, edits, ok := s.bookForm(w, r); ok {
-		s.toArrival(w, r, folder, s.books.TakeOwn(folder, edits, books.BookField(r.PostForm.Get("was"))))
+		s.toArrival(w, r, folder, s.books.TakeOwn(folder, edits, r.PostForm.Get(seenField), books.BookField(r.PostForm.Get("was"))))
 	}
 }
 
-// offeredCover is an address of Kontor's copy of a cover of Audible.
-func offeredCover(folder, address string) string {
-	return arrivalPath + "/cover?" + url.Values{folderField: {folder}, addressField: {address}}.Encode()
+// offeredCover is the address of Kontor's copy of a cover of Audible.
+func offeredCover(folder, sum string) string {
+	return arrivalPath + "/cover?" + url.Values{folderField: {folder}, pictureField: {sum}}.Encode()
 }
 
 // toAudible leads back to what Audible says, or to why it was not asked.

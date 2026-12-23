@@ -26,7 +26,7 @@
 
 {{if not .Problem}}<section><h2 class="h-label">{{t $l "arrival.fields"}}</h2>
   <div class="stack"><p class="sub">{{t $l "arrival.fields.hint"}}</p>
-  <form id="buch" class="panel-grid" method="post" action="/eingang/hoerbuch/vorschau"><input type="hidden" name="folder" value="{{.Folder}}">{{range $name, $hash := .Shown}}<input type="hidden" name="war.{{$name}}" value="{{$hash}}">{{end}}{{with .Fields}}
+  <form id="buch" class="panel-grid" method="post" action="/eingang/hoerbuch/vorschau"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="gesehen" value="{{.Seen}}">{{range $name, $hash := .Shown}}<input type="hidden" name="war.{{$name}}" value="{{$hash}}">{{end}}{{with .Fields}}
     <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel"{{if $locked}} disabled{{end}} value="{{.title}}" maxlength="500" autocomplete="off" required></label>
     <label class="field"><span class="field-label">{{t $l "arrival.authors"}}</span><input class="input" name="autoren"{{if $locked}} disabled{{end}} value="{{.authors}}" maxlength="1000" autocomplete="off" required></label>
     <label class="field"><span class="field-label">{{t $l "arrival.narrators"}}</span><input class="input" name="sprecher"{{if $locked}} disabled{{end}} value="{{.narrators}}" maxlength="1000" autocomplete="off"></label>
@@ -49,7 +49,7 @@
   <div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/suchen" formnovalidate>{{t $l "arrival.data.search"}}</button>
     <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/holen" formnovalidate>{{t $l "arrival.data.asin"}}</button></div>{{end}}
 
-  {{if not .Asking}}{{with .Offer}}<input type="hidden" form="buch" name="gesehen" value="{{$v.Seen}}"><h3 class="field-label">{{t $l "arrival.data.offer" .Title .ASIN}}</h3>
+  {{if not .Asking}}{{with .Offer}}<h3 class="field-label">{{t $l "arrival.data.offer" .Title .ASIN}}</h3>
   {{with lengthOff $l .Length $v.Length}}<p class="callout callout-warn">{{t $l "arrival.data.off" (clock $v.Offer.Length) (clock $v.Length) .}}</p>{{end}}
   {{with .NoCover}}<p class="callout callout-warn">{{t $l "arrival.data.nocover"}} {{t $l (print "arrival.data.failed." .)}}</p>{{end}}
   {{with .NoChapters}}<p class="callout callout-warn">{{t $l "arrival.data.nochapters"}} {{t $l (print "arrival.data.failed." .)}}</p>{{end}}
