@@ -83,10 +83,12 @@ const usage = `usage:
   kontor undo <change>               take an applied change back
   kontor retry <change>              go on taking back a stuck change
   kontor changes                     list the latest changes
-  kontor adopt [library]             this is the library: once for an empty one,
-                                     or if its file .kontor-library is gone;
-                                     one of "libraries" in kontor.yaml by its
-                                     name, without a name the music
+  kontor adopt [library]             this is the library: one of "libraries" in
+                                     kontor.yaml by its name, without a name the
+                                     music; once for an empty one, always once
+                                     for one with a name, also after it got a
+                                     new one, or if its file .kontor-library is
+                                     gone
   kontor scan                        read what is new in the library
   kontor beets <library.db>          take over what only beets knows, and
                                      list where it differs from the files
