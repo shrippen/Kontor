@@ -171,7 +171,7 @@ func chosen(r Result, planned model.Change) model.Candidate {
 			}
 		}
 		if ids := wanted[model.TagReleaseID]; len(ids) > 0 {
-			return model.Candidate{ReleaseID: ids[0]}
+			return model.Candidate{ReleaseID: ids[0], Artist: wrkit.Get(wanted, model.TagAlbumArtist), Title: wrkit.Get(wanted, model.TagAlbum)}
 		}
 	}
 	if len(r.Candidates) == 0 {
