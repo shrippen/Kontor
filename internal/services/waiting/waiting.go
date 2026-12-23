@@ -75,12 +75,13 @@ type Page struct {
 	Failed   error  // why the last of both failed, or nil
 	Source   string // where the album comes from, or ""
 	Harmony  string // the address to look it up there, or ""
-	Ready    bool   // MusicBrainz would take it: title, artist, tracks
+	Ready    bool   // MusicBrainz would take it: title, artist, tracks, and not stale
+	Stale    bool   // the folder holds other files than when they were read
 }
 
 // Page reads the draft of an inbox folder.
 func (s *Service) Page(folder string) (Page, error) {
-	source, err := s.known(folder)
+	found, source, err := s.known(folder)
 	if err != nil {
 		return Page{}, err
 	}
@@ -90,21 +91,24 @@ func (s *Service) Page(folder string) (Page, error) {
 		return Page{}, err
 	}
 	out.Harmony = lookup(source, out.Barcode)
-	out.Ready = out.Title != "" && out.Artist != "" && len(out.Discs) > 0
+	out.Stale = out.There && (out.Files != found.Files || out.Bytes != found.Bytes)
+	out.Ready = !out.Stale && out.Title != "" && out.Artist != "" && len(out.Discs) > 0
 	return out, nil
 }
 
-// known is where a folder of the inbox comes from, or ErrNoFolder.
-func (s *Service) known(folder string) (source string, err error) {
+// known is what a folder of the inbox holds and where it comes from, or
+// ErrNoFolder.
+func (s *Service) known(folder string) (found model.Found, source string, err error) {
 	all, err := s.matches.All()
 	if err != nil {
-		return "", err
+		return found, "", err
 	}
-	if _, ok := all[folder]; !ok {
-		return "", ErrNoFolder
+	found, ok := all[folder]
+	if !ok {
+		return found, "", ErrNoFolder
 	}
 	sources, err := s.matches.Sources()
-	return sources[path.Base(folder)], err
+	return found, sources[path.Base(folder)], err
 }
 
 // lookup is Harmony's page for an album: by the shop's address, else by its
@@ -130,23 +134,36 @@ func (s *Service) Open(folder string) error {
 
 // AskRead queues reading the files anew; what the owner changed is lost.
 func (s *Service) AskRead(folder string) error {
-	if _, err := s.known(folder); err != nil {
+	if _, _, err := s.known(folder); err != nil {
 		return err
 	}
+	if s.queue.Busy(runRead, folder) {
+		return nil
+	}
 	return s.add(runRead, folder, s.read)
+}
+
+// Keep says that the draft fits the files as they are now.
+func (s *Service) Keep(folder string) error {
+	found, _, err := s.known(folder)
+	if err != nil {
+		return err
+	}
+	return s.drafts.SetFiles(path.Base(folder), found.Files, found.Bytes)
 }
 
 func (s *Service) add(kind jobs.Kind, folder string, run func(context.Context, string) error) error {
 	if !s.queue.Serving() {
 		return ErrReadOnly
 	}
-	if s.queue.Busy(kind, folder) {
-		return nil
-	}
 	return s.queue.Add(jobs.Job{Kind: kind, Key: folder, Run: func(ctx context.Context) error { return run(ctx, folder) }})
 }
 
 func (s *Service) read(ctx context.Context, folder string) error {
+	listed, _, err := s.known(folder)
+	if err != nil {
+		return err
+	}
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return err
@@ -154,14 +171,18 @@ func (s *Service) read(ctx context.Context, folder string) error {
 	if err := s.drafts.Set(path.Base(folder), fromFiles(found), time.Now()); err != nil {
 		return err
 	}
+	if err := s.drafts.SetFiles(path.Base(folder), listed.Files, listed.Bytes); err != nil {
+		return err
+	}
 	return s.add(runCheck, folder, s.check)
 }
 
 // check asks MusicBrainz for the album by its barcode, its page and its
-// names (H-06), each release once.
+// names (H-06), each release once. The draft may change meanwhile: then the
+// answer does not count, and the check queued with the change asks anew.
 func (s *Service) check(ctx context.Context, folder string) error {
 	page, err := s.Page(folder)
-	if err != nil || !page.There {
+	if err != nil || !page.There || !page.Checked.IsZero() {
 		return err
 	}
 

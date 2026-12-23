@@ -37,6 +37,8 @@ type DraftTrack struct {
 type StoredDraft struct {
 	Draft
 	Read    time.Time
+	Files   int   // how many the folder held then
+	Bytes   int64 // and their size
 	Known   []Candidate
 	Checked time.Time // zero: not for the draft as it is
 }

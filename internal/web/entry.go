@@ -26,6 +26,7 @@ func (s *server) entryRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+entryPath, s.openEntry)
 	mux.HandleFunc("POST "+entryPath+"/lesen", s.readEntry)
 	mux.HandleFunc("POST "+entryPath+"/speichern", s.saveEntry)
+	mux.HandleFunc("POST "+entryPath+"/behalten", s.keepEntry)
 }
 
 type entryData struct {
@@ -79,6 +80,13 @@ func (s *server) readEntry(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
 	folder := r.PostFormValue(folderField)
 	s.toEntry(w, r, folder, s.waiting.AskRead(folder))
+}
+
+// keepEntry says that the draft fits the changed files of its folder.
+func (s *server) keepEntry(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	folder := r.PostFormValue(folderField)
+	s.toEntry(w, r, folder, s.waiting.Keep(folder))
 }
 
 func (s *server) toEntry(w http.ResponseWriter, r *http.Request, folder string, err error) {

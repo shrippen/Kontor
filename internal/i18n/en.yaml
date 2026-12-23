@@ -453,6 +453,8 @@ entry.take: Preview
 entry.year: Year
 entry.send: Enter
 entry.send.hint: Kontor fills in the form at MusicBrainz with the saved details. Only you can submit it, there and with your account. MusicBrainz then leads back here.
+entry.stale: "The folder holds other files than when the draft was read. It may be another album."
+entry.keep: Keep the draft
 entry.lacks: "The form still needs a title and an artist: add them below and save."
 entry.open: Open the form at MusicBrainz
 entry.harmony: Look up with Harmony

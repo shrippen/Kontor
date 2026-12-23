@@ -54,7 +54,7 @@
 | W-02 | Quell-URL am Album speichern und in MusicBrainz danach suchen (gebaut: „Quelle“ in der Zeile auf „Eingang“, gilt in jeder Spur, auch nach dem Papierkorb; jede Suche fragt MusicBrainz nach Veröffentlichungen mit dieser Adresse, auch ohne Tags; #79) | M | 3 |
 | W-03 | Melden, wenn ein Treffer da ist (gebaut: die Seite „Eingang“ nennt die Ordner oben, #78; Nachricht je Ordner und Treffer einmal, #87) | M | 3 |
 | W-04 | Album nach `bootleg` geben, wenn es nie einen Eintrag geben wird (gebaut: „Verschieben“, #78) | M | 3 |
-| H-01 | Angaben aus Dateien: Titel, Künstler, Längen, Discs, Cover (gebaut: „Eintragen …“ am Ordner im Eingang; aus Tags, sonst aus Datei- und Ordnernamen, alles änderbar außer den Längen; die Bilder werden genannt, hochladen musst du sie bei MusicBrainz, #93) | M | 3 |
+| H-01 | Angaben aus Dateien: Titel, Künstler, Längen, Discs, Cover (gebaut: „Eintragen …“ am Ordner im Eingang; aus Tags, sonst aus Datei- und Ordnernamen, alles änderbar außer den Längen; liegen andere Dateien im Ordner als beim Lesen, fragt Kontor nach; die Bilder werden genannt, hochladen musst du sie bei MusicBrainz, #93) | M | 3 |
 | H-02 | Harmony mit URL oder Barcode öffnen (gebaut, #93) | M | 3 |
 | H-03 | VGMdb per Bookmarklet, mit Originalschrift, Umschrift und Katalognummer | M | 3 |
 | H-04 | Discogs über die API | S | 3 |
