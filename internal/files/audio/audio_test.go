@@ -44,7 +44,7 @@ func TestSum(t *testing.T) {
 		// Some keep their tags behind the sound: cut into the sound itself.
 		cut := len(data) - 1
 		switch ext {
-		case ".m4a":
+		case ".m4a", ".m4b":
 			cut = strings.Index(string(data), "mdat") + 6
 		case ".wav", ".aiff":
 			cut = 1000

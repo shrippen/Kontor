@@ -139,7 +139,7 @@ edit, cover, lyrics, moving folders, undo):
 
 - Phase 0 built only the first blocks. Missing: the topics under `services/` except
   `auth`, `fetch`, `history`, `inbox`, `library`, `waiting` and `watch`, the findings in
-  `checks`, `lrc`, the plugin for plugin, and the steps tags and picture. The repeated
+  `checks`, `lrc`, and the steps tags and picture. The repeated
   search of `prepare` is in `inbox`: it is the same search on a slower beat. The damage
   check of the library is in `library` until `health` exists.
 - `jobs` is only the queue of the owner's requests (preview, store, move, trash, split,
