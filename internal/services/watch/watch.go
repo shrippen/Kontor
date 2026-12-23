@@ -2,7 +2,8 @@
 // B-01 to B-04) and what the inbox found (W-03). It changes no music, so it
 // runs while the library is read-only too.
 //
-//	Run ── every hour ──► Pass: ask artists due ─► hand over what is new
+//	Run ── every hour ──► read the favourites
+//	 │                 └► Pass: ask artists due ─► hand over what is new
 //	 │                                             └► send what is untold
 //	 └─ AskSearch / AskReleases ─► queue ─► MusicBrainz
 package watch
@@ -79,6 +80,11 @@ type Getter interface {
 	Retry(download int64) error
 }
 
+// Favourites knows the artists the owner likes elsewhere, e.g. in Navidrome.
+type Favourites interface {
+	Favourites(ctx context.Context) ([]model.Artist, error)
+}
+
 // Service watches artists.
 type Service struct {
 	store  *repos.Watched
@@ -86,6 +92,7 @@ type Service struct {
 	source Catalogue
 	sender Sender // nil: no messages
 	getter Getter
+	likes  Favourites // nil: none are known
 
 	queue *jobs.Queue   // the owner's requests, apart from those that change music
 	wake  chan struct{} // runs a pass before its beat
@@ -94,6 +101,8 @@ type Service struct {
 	failed map[string]failure // by artist, until asking works
 	query  string             // of the last search that was answered
 	found  []model.Artist     // its answer
+	liked  []model.Artist     // as last read
+	unread error              // why reading them failed last, or nil
 }
 
 // failure is why and when asking for an artist failed last.
@@ -106,6 +115,9 @@ type failure struct {
 func New(store *repos.Watched, albums *repos.Albums, source Catalogue, sender Sender, getter Getter) *Service {
 	return &Service{store: store, albums: albums, source: source, sender: sender, getter: getter, failed: map[string]failure{}, queue: jobs.New(), wake: make(chan struct{}, 1)}
 }
+
+// UseFavourites has the suggestions name the artists the owner likes.
+func (s *Service) UseFavourites(likes Favourites) { s.likes = likes }
 
 // Run serves the owner's requests and makes the passes until ctx ends.
 func (s *Service) Run(ctx context.Context) {
@@ -124,6 +136,7 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	tick := time.NewTicker(beat)
 	defer tick.Stop()
+	s.readLikes(ctx)
 	for {
 		if err := s.Pass(ctx, time.Now()); err != nil && ctx.Err() == nil {
 			slog.Error("watch artists", "err", err)
@@ -132,8 +145,29 @@ func (s *Service) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
+			s.readLikes(ctx)
 		case <-s.wake:
 		}
+	}
+}
+
+// readLikes asks for the favourites; when that fails the last ones stay.
+func (s *Service) readLikes(ctx context.Context) {
+	if s.likes == nil {
+		return
+	}
+	liked, err := s.likes.Favourites(ctx)
+	if ctx.Err() != nil {
+		return
+	}
+	if err != nil {
+		slog.Warn("read the favourites", "err", err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.unread = err
+	if err == nil {
+		s.liked = liked
 	}
 }
 

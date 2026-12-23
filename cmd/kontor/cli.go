@@ -147,6 +147,9 @@ func open() (*app, error) {
 	useSound(in, set)
 	supply := newFetch(d, dir, set, changes, rules.Paths.Name)
 	artists := newWatch(d, mb, in, supply)
+	if client := newNavidrome(set); client != nil {
+		artists.UseFavourites(client)
+	}
 	entries := waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), mb, queue)
 	if token := os.Getenv(discogsEnv); token != "" {
 		entries.UseDiscogs(discogs.New(nil, token))

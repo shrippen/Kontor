@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"kontor/internal/model"
 )
 
 const password = "geheim-pw"
@@ -215,4 +217,17 @@ func TestNetworkErrors(t *testing.T) {
 		t.Errorf("cancel: %v", err)
 	}
 	slow.clean(t, err)
+}
+
+func TestFavourites(t *testing.T) {
+	s := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/rest/getStarred2" {
+			t.Error(r.URL.Path)
+		}
+		io.WriteString(w, `{"subsonic-response":{"status":"ok","starred2":{"artist":[{"id":"1","name":"Ann","musicBrainzId":"m1"},{"id":"2","name":"Bo"}],"album":[{"id":"3","name":"Fog","artist":"Cy"}],"song":[{"artist":"Di"}]}}}`)
+	})
+	got, err := New(s.URL, "ann", password, 1).Favourites(context.Background())
+	if want := []model.Artist{{ID: "m1", Name: "Ann"}, {Name: "Bo"}, {Name: "Cy"}}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("%+v %v", got, err)
+	}
 }

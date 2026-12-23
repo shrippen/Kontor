@@ -1,5 +1,5 @@
-// Package navidrome asks a Navidrome server to read changed folders, over
-// its Subsonic API. No error of this package holds the request, the token
+// Package navidrome asks a Navidrome server to read changed folders and for
+// the favourites of its user, over its Subsonic API. No error of this package holds the request, the token
 // or a text the server sent.
 package navidrome
 
@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"kontor/internal/model"
 )
 
 const (
@@ -26,7 +28,7 @@ const (
 	clientName = "kontor"
 
 	timeout      = 30 * time.Second
-	maxAnswer    = 1 << 20
+	maxAnswer    = 32 << 20 // some thousand favourites with all their fields
 	maxRedirects = 10
 
 	statusOK = "ok"
@@ -86,6 +88,23 @@ func (c *Client) StartScan(ctx context.Context, folders []string) error {
 	return err
 }
 
+// Favourites returns the artists the user marked, and those of the albums
+// they marked. The ID is MusicBrainz', "" if the files lack it.
+func (c *Client) Favourites(ctx context.Context) ([]model.Artist, error) {
+	answer, err := c.ask(ctx, "getStarred2", url.Values{})
+	if err != nil {
+		return nil, err
+	}
+	var out []model.Artist
+	for _, artist := range answer.Starred.Artists {
+		out = append(out, model.Artist{ID: artist.MusicBrainzID, Name: artist.Name})
+	}
+	for _, album := range answer.Starred.Albums {
+		out = append(out, model.Artist{Name: album.Artist})
+	}
+	return out, nil
+}
+
 type response struct {
 	Status string `json:"status"`
 	Error  struct {
@@ -94,6 +113,15 @@ type response struct {
 	ScanStatus struct {
 		Scanning bool `json:"scanning"`
 	} `json:"scanStatus"`
+	Starred struct {
+		Artists []struct {
+			Name          string `json:"name"`
+			MusicBrainzID string `json:"musicBrainzId"`
+		} `json:"artist"`
+		Albums []struct {
+			Artist string `json:"artist"`
+		} `json:"album"`
+	} `json:"starred2"`
 }
 
 // ask posts one call. Login and targets go in the body: a long list of

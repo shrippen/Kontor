@@ -111,7 +111,10 @@ watch.comment: Zusatz
 watch.country: Land
 watch.start: Beobachten
 watch.suggestions: Vorschläge
-watch.suggested: "Albumkünstler mit mindestens 3 Alben: %s"
+watch.suggested: "Favoriten in Navidrome und Albumkünstler mit mindestens 3 Alben: %s"
+watch.suggested.albums: "Albumkünstler mit mindestens 3 Alben: %s"
+watch.unread: "Die Favoriten in Navidrome ließen sich nicht lesen: %s"
+watch.liked: Favorit
 watch.albums: "Alben: %s"
 watch.picked: Gewählte beobachten
 watch.type: Art

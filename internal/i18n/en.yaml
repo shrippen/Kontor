@@ -111,7 +111,10 @@ watch.comment: Note
 watch.country: Country
 watch.start: Watch
 watch.suggestions: Suggestions
-watch.suggested: "Album artists with at least 3 albums: %s"
+watch.suggested: "Favourites in Navidrome and album artists with at least 3 albums: %s"
+watch.suggested.albums: "Album artists with at least 3 albums: %s"
+watch.unread: "The favourites in Navidrome could not be read: %s"
+watch.liked: Favourite
 watch.albums: "Albums: %s"
 watch.picked: Watch the chosen
 watch.type: Type
