@@ -1,13 +1,14 @@
 package settings
 
 import (
-	"kontor/internal/model"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"kontor/internal/model"
 )
 
 func load(t *testing.T, text string) (Settings, error) {

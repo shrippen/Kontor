@@ -190,3 +190,28 @@ func TestCheckRevisedNames(t *testing.T) {
 		}
 	}
 }
+
+// An album completed later may have its artist in both scripts.
+func TestCheckRevisedMixed(t *testing.T) {
+	const joe = `[{"name":"久石譲","artist":{"id":"joe","name":"久石譲","aliases":[{"locale":"en","primary":true,"name":"Joe Hisaishi"}]}}]`
+	release, err := wrkit.ParseRelease([]byte(`{"id":"fog","media":[{"position":1,"tracks":[
+		{"position":1,"title":"One","artist-credit":` + joe + `},{"position":2,"title":"Two","artist-credit":` + joe + `}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := func(artist, title, number string) model.TrackRow {
+		return model.TrackRow{Name: number + ".flac", Track: model.Track{Tags: model.Tags{model.TagArtist: {artist}, "TITLE": {title}, "TRACKNUMBER": {number}}}}
+	}
+	w := newWorld(t)
+	entry := model.Entry{Album: model.Album{Folder: "a", ReleaseID: "fog"}, Tracks: []model.TrackRow{row("久石譲", "One", "1"), row("Joe Hisaishi", "Two", "2")}}
+	if err := w.albums.Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	from := &catalogue{releases: map[string]model.Release{"fog": release}}
+	if err := w.library.CheckRevised(context.Background(), from, model.NamesEnglish, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if all, err := w.library.Revised(); err != nil || len(all) != 0 {
+		t.Errorf("%+v %v", all, err)
+	}
+}

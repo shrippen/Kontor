@@ -121,8 +121,14 @@ func (s *Service) candidates(ctx context.Context, folder string, query model.Que
 
 // completed fills what the link to a release does not tell.
 func completed(c model.Candidate, release model.Release) model.Candidate {
-	if c.Artist == "" && len(release.Tracks) > 0 {
-		c.Artist = wrkit.Get(release.Tracks[0].Tags, model.TagAlbumArtist)
+	if len(release.Tracks) > 0 {
+		written := wrkit.Get(release.Tracks[0].Tags, model.TagAlbumArtist)
+		if c.Artist == "" {
+			c.Artist = written
+		}
+		if c.Artist != written {
+			c.OtherArtist = written
+		}
 	}
 	if c.Tracks == 0 {
 		c.Tracks = len(release.Tracks)

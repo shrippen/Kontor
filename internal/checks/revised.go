@@ -2,6 +2,7 @@ package checks
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strconv"
 
@@ -14,6 +15,8 @@ import (
 var (
 	albumFacts = []string{model.TagAlbum, model.TagAlbumArtist, model.TagDate, model.TagReleaseCountry, model.TagLabel, tagCatalog, tagBarcode, model.TagReleaseID}
 	trackFacts = []string{model.TagTitle, model.TagArtist}
+	// artistFacts are those that name an artist.
+	artistFacts = []string{model.TagAlbumArtist, model.TagArtist}
 )
 
 const (
@@ -83,17 +86,30 @@ func Revised(tracks []model.TrackRow, release model.Release) []model.Revision {
 	return out
 }
 
-// RevisedNamed is Revised for imports that write names this way: with
-// English ones an album is right with its artists in either script.
+// RevisedNamed is Revised for imports that write names this way: with English
+// ones an artist is right in either script, each track for itself.
 func RevisedNamed(tracks []model.TrackRow, release model.Release, names model.ArtistNames) []model.Revision {
-	found := Revised(tracks, release)
 	if names != model.NamesEnglish {
-		return found
+		return Revised(tracks, release)
 	}
-	if english := Revised(tracks, wrkit.EnglishArtists(release)); len(english) <= len(found) {
-		return english
+	english := wrkit.EnglishArtists(release)
+	named := map[string]string{} // e.g. "久石譲": "Joe Hisaishi"
+	for i, t := range release.Tracks {
+		for _, tag := range artistFacts {
+			named[wrkit.Get(t.Tags, tag)] = wrkit.Get(english.Tracks[i].Tags, tag)
+		}
 	}
-	return found
+
+	tracks = slices.Clone(tracks)
+	for i, t := range tracks {
+		tracks[i].Tags = maps.Clone(t.Tags)
+		for _, tag := range artistFacts {
+			if name := named[wrkit.Get(t.Tags, tag)]; name != "" {
+				tracks[i].Tags[tag] = []string{name}
+			}
+		}
+	}
+	return Revised(tracks, english)
 }
 
 func spotOf(tags model.Tags) spot {

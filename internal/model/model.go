@@ -38,26 +38,27 @@ type Tags map[string][]string
 // Tag names more than one block needs (testkit counts), spelled as wrkit
 // normalizes them. A name only one block uses stays there, as text.
 const (
-	TagAlbum          = "ALBUM"
-	TagAlbumArtist    = "ALBUMARTIST"
-	TagAlbumArtistID  = "MUSICBRAINZ_ALBUMARTISTID"
-	TagAlbumComment   = "MUSICBRAINZ_ALBUMCOMMENT"
-	TagArtist         = "ARTIST"
-	TagDate           = "DATE"
-	TagDisc           = "DISCNUMBER"
-	TagDiscSubtitle   = "DISCSUBTITLE"
-	TagGenre          = "GENRE"
-	TagLabel          = "LABEL"
-	TagLyrics         = "LYRICS"
-	TagOriginalDate   = "ORIGINALDATE"
-	TagReleaseCountry = "RELEASECOUNTRY"
-	TagReleaseGroupID = "MUSICBRAINZ_RELEASEGROUPID"
-	TagReleaseID      = "MUSICBRAINZ_ALBUMID"
-	TagReleaseStatus  = "RELEASESTATUS"
-	TagReleaseType    = "RELEASETYPE"
-	TagTitle          = "TITLE"
-	TagTrack          = "TRACKNUMBER"
-	TagTrackTotal     = "TRACKTOTAL"
+	TagAlbum             = "ALBUM"
+	TagAlbumArtist       = "ALBUMARTIST"
+	TagAlbumArtistCredit = "ALBUMARTIST_CREDIT"
+	TagAlbumArtistID     = "MUSICBRAINZ_ALBUMARTISTID"
+	TagAlbumComment      = "MUSICBRAINZ_ALBUMCOMMENT"
+	TagArtist            = "ARTIST"
+	TagDate              = "DATE"
+	TagDisc              = "DISCNUMBER"
+	TagDiscSubtitle      = "DISCSUBTITLE"
+	TagGenre             = "GENRE"
+	TagLabel             = "LABEL"
+	TagLyrics            = "LYRICS"
+	TagOriginalDate      = "ORIGINALDATE"
+	TagReleaseCountry    = "RELEASECOUNTRY"
+	TagReleaseGroupID    = "MUSICBRAINZ_RELEASEGROUPID"
+	TagReleaseID         = "MUSICBRAINZ_ALBUMID"
+	TagReleaseStatus     = "RELEASESTATUS"
+	TagReleaseType       = "RELEASETYPE"
+	TagTitle             = "TITLE"
+	TagTrack             = "TRACKNUMBER"
+	TagTrackTotal        = "TRACKTOTAL"
 
 	// What the sound tells (E-17).
 	TagTempo = "BPM"
@@ -160,6 +161,7 @@ type Query struct {
 type Candidate struct {
 	ReleaseID     string
 	Title, Artist string
+	OtherArtist   string // the name an import writes, if another: the library may have the album under either
 	Year          int
 	Country       string
 	Label         string
