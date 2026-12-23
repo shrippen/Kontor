@@ -43,7 +43,10 @@ func (s *Service) fetchNew(now time.Time) error {
 		return err
 	}
 	for _, n := range fresh {
-		artist := cmp.Or(n.Group.Artist, n.By.Name)
+		artist := n.By.Name // as without the label that has it too
+		if n.By.Kind != model.WatchArtist {
+			artist = cmp.Or(n.Group.Artist, artist)
+		}
 		if !n.Out || n.By.Mode != model.WatchFetch || artist == n.By.ID { // no name to ask for yet
 			continue
 		}
