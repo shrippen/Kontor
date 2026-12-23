@@ -9,3 +9,7 @@ CREATE TABLE waiting_books (
     work    TEXT NOT NULL DEFAULT '', -- the folder of the work folder its files are joined in, or ''
     plan    INTEGER NOT NULL DEFAULT 0 -- the change of its preview, or 0
 ) WITHOUT ROWID;
+
+-- The files of a book are ordered by another rule now: read those with more
+-- than one again.
+UPDATE books SET again = 1 WHERE audio > 1;

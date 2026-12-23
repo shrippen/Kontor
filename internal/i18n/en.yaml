@@ -689,7 +689,7 @@ arrival.language: Language
 arrival.again: New preview
 arrival.readonly: "The read-only switch is on: nothing is stored."
 arrival.parts: Parts in their order
-arrival.joins: "The preview joins these files in this order into one m4b. If it is wrong, rename the files."
+arrival.joins: "The preview joins these files in this order into one m4b. If it is wrong, number the file names of each folder at the front: 01, 02, 03 …"
 arrival.asis: "A finished m4b: Kontor takes it as it is, without changing its sound."
 arrival.others: Other files
 arrival.others.hint: "Only the cover comes along into the library. All else goes to the trash with the originals; Kontor writes the description and the narrators anew from the fields."

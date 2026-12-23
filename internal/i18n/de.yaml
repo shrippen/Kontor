@@ -689,7 +689,7 @@ arrival.language: Sprache
 arrival.again: Neue Vorschau
 arrival.readonly: "Der Schalter „nur lesen“ ist an: Es wird nichts eingelagert."
 arrival.parts: Teile in ihrer Reihenfolge
-arrival.joins: "Die Vorschau fügt diese Dateien in dieser Reihenfolge zu einer m4b zusammen. Stimmt sie nicht, benenne die Dateien um."
+arrival.joins: "Die Vorschau fügt diese Dateien in dieser Reihenfolge zu einer m4b zusammen. Stimmt sie nicht, nummeriere die Dateinamen in jedem Ordner vorn durch: 01, 02, 03 …"
 arrival.asis: "Eine fertige m4b: Kontor übernimmt sie, ohne ihren Ton zu ändern."
 arrival.others: Weitere Dateien
 arrival.others.hint: "Mit in die Bibliothek kommt nur das Cover. Alles andere geht mit den Originalen in den Papierkorb; Beschreibung und Sprecher schreibt Kontor aus den Feldern neu."

@@ -9,8 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"go.senan.xyz/natcmp"
-
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
@@ -36,20 +34,6 @@ func (s *Service) read(ctx context.Context, lib *shelf, place model.Place, list 
 	r.cover()
 	err = r.chapters(ctx, s.chapters)
 	return book, err
-}
-
-// inOrder sorts the files of a book as they are heard: disc by disc, by their
-// numbers if all have one, else by their names, "2.mp3" before "10.mp3".
-func inOrder(tracks []model.Track) {
-	numbered := !slices.ContainsFunc(tracks, func(t model.Track) bool { return wrkit.Number(t.Tags, model.TagTrack) == 0 })
-	slices.SortFunc(tracks, func(a, b model.Track) int {
-		order := natcmp.Compare(strings.ToLower(path.Dir(a.Place.Rel)), strings.ToLower(path.Dir(b.Place.Rel)))
-		if numbered {
-			order = cmp.Or(order, cmp.Compare(wrkit.Number(a.Tags, model.TagDisc), wrkit.Number(b.Tags, model.TagDisc)),
-				cmp.Compare(wrkit.Number(a.Tags, model.TagTrack), wrkit.Number(b.Tags, model.TagTrack)))
-		}
-		return cmp.Or(order, natcmp.Compare(a.Place.Rel, b.Place.Rel), cmp.Compare(a.Place.Rel, b.Place.Rel))
-	})
 }
 
 // described is what the files and the folder say of a book. Its tags are
