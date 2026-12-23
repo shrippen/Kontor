@@ -150,13 +150,13 @@ func TestAudibleTake(t *testing.T) {
 	}
 
 	edits := Edits{FieldYear: "1999"}
-	if err := w.Take(fogFolder, edits, Picks{ASIN: "B000000002"}); !errors.Is(err, ErrOffer) {
+	if _, err := w.Take(fogFolder, edits, Picks{ASIN: "B000000002"}); !errors.Is(err, ErrOffer) {
 		t.Errorf("another book: %v", err)
 	}
-	if err := w.Take(fogFolder, edits, picked(cleanFog.ASIN, "narrators", "series", "year", "asin", "authors", "nonsense")); err != nil {
+	if _, err := w.Take(fogFolder, edits, picked(cleanFog.ASIN, "narrators", "series", "year", "asin", "authors", "nonsense")); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.Take(fogFolder, edits, picked(cleanFog.ASIN)); !errors.Is(err, ErrOffer) {
+	if _, err := w.Take(fogFolder, edits, picked(cleanFog.ASIN)); !errors.Is(err, ErrOffer) {
 		t.Errorf("twice: %v", err)
 	}
 	found = w.arrival(t, fogFolder)
@@ -301,7 +301,11 @@ func TestAudibleBesideJoining(t *testing.T) {
 
 func TestCleanBook(t *testing.T) {
 	long := strings.Repeat("ü", maxText+5)
-	got := cleanBook(model.Book{ASIN: "b000000001", Title: " A\r\nB\x00\xff ", Authors: slices.Repeat([]string{"a", " "}, maxList), Date: "soon",
+	var many []string // more than are kept, each second blank
+	for i := range 2 * maxList {
+		many = append(many, strings.Repeat("a", i%2*i))
+	}
+	got := cleanBook(model.Book{ASIN: "b000000001", Title: " A\r\nB\x00\xff ", Authors: many, Date: "soon",
 		Series: []model.BookSeries{{Name: " ", Part: "1"}}, Description: long, Length: -time.Hour})
 	if got.ASIN != "B000000001" || got.Title != "A B" || len(got.Authors) != maxList/2 || got.Date != "" || got.Series != nil || got.Length != 0 {
 		t.Errorf("%+v", got.Authors)

@@ -1,0 +1,70 @@
+package model
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+)
+
+// fullDate is a date that begins with its year.
+var fullDate = regexp.MustCompile(`^(\d{4})\D`)
+
+// lineEnds has the blanks nobody sees before a line break.
+var lineEnds = regexp.MustCompile(`[^\S\n]+\n`)
+
+// Clean is the one form of a book Kontor shows, compares, plans and sends:
+//
+//	title " Fog  at\tsea" ─► "Fog at sea"    ASIN "b000000001" ─► "B000000001"
+//	names "Ann;  Bob"     ─► Ann, Bob        year "2001-02-03" ─► "2001"
+//
+// Each field is one line of valid UTF-8 without control signs, the description
+// has line ends of one kind. Only the main series counts: a book has one.
+func (b Book) Clean() Book {
+	b.Title, b.Subtitle, b.Language, b.Date = oneLine(b.Title), oneLine(b.Subtitle), oneLine(b.Language), oneLine(b.Date)
+	b.ASIN = strings.ToUpper(oneLine(b.ASIN))
+	if found := fullDate.FindStringSubmatch(b.Date); found != nil {
+		b.Date = found[1]
+	}
+	b.Authors, b.Narrators = cleanPeople(b.Authors), cleanPeople(b.Narrators)
+
+	var series BookSeries
+	if len(b.Series) > 0 {
+		// In a tag a semicolon would begin the next series.
+		series = BookSeries{Name: oneLine(strings.ReplaceAll(b.Series[0].Name, ";", ",")), Part: oneLine(b.Series[0].Part)}
+	}
+	b.Series = nil
+	if series != (BookSeries{}) {
+		b.Series = []BookSeries{series}
+	}
+
+	text := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(strings.ToValidUTF8(b.Description, bad))
+	text = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' && r != '\t' {
+			return ' '
+		}
+		return r
+	}, text)
+	b.Description = strings.TrimSpace(lineEnds.ReplaceAllString(text, "\n"))
+	return b
+}
+
+// bad stands for bytes that are no UTF-8, as in the database.
+const bad = "\ufffd"
+
+func oneLine(text string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToValidUTF8(text, bad), func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
+}
+
+// cleanPeople parts names at the semicolon, as in a field, and names nobody twice.
+func cleanPeople(names []string) []string {
+	var out []string
+	for _, all := range names {
+		for name := range strings.SplitSeq(all, ";") {
+			if name = oneLine(name); name != "" && !slices.Contains(out, name) {
+				out = append(out, name)
+			}
+		}
+	}
+	return out
+}

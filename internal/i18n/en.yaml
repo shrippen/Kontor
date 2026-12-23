@@ -724,6 +724,8 @@ arrival.reload: Keep what I typed and reload
 arrival.refused.felder: "You changed fields. They are saved, but the preview was for the old ones: have a new one made."
 arrival.refused.draft: "Every book needs a title and an author, the year has four digits, the ASIN ten characters, and a part needs a series. What you entered is saved."
 arrival.refused.notnow: Kontor is working on this book. Try again after that.
+arrival.newer: "These fields were stored otherwise by now than the page showed, and stayed so:"
+arrival.refused.nopreview: "There is no preview any more, as fields or files changed. Have a new one made."
 arrival.refused.noplan: There is another preview by now. Check it before you take the book in.
 arrival.refused.offer: "Audible was asked something else by now. Nothing was taken over, what you entered is saved."
 arrival.refused.seen: "The covers or chapters are no longer those this page showed. Nothing was taken over, what you entered is saved: choose again."
@@ -738,7 +740,7 @@ arrival.data.off: "Audible says this book lasts %s, your files last %s: %s. It m
 arrival.data.pick: Choose
 arrival.data.pick.of: "Choose %s"
 arrival.data.offer: "Audible on “%s” (%s)"
-arrival.data.choose: "Choose for each field. Audible is marked, except where you changed the field yourself. What you are changing above right now stays in any case."
+arrival.data.choose: "Choose for each field. Audible is marked, except where you changed the field yourself. For cover and chapters it is those of the files, if the book has any. What you are changing above right now stays in any case."
 arrival.data.take: Take the choice into the fields
 arrival.data.same: Audible says the same as you.
 arrival.data.field.title: Title

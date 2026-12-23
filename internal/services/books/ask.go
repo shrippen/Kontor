@@ -3,13 +3,13 @@ package books
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
-	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 )
@@ -28,6 +28,8 @@ var (
 	ErrNotNow = errors.New("the book is being worked on")
 	// ErrNoPlan means the page showed another preview than the newest.
 	ErrNoPlan = errors.New("not the newest preview of this book")
+	// ErrNoPreview means there is none any more.
+	ErrNoPreview = fmt.Errorf("%w: there is none", ErrNoPlan)
 	// ErrProblem means the folder cannot become one book as it is.
 	ErrProblem = errors.New("this folder is not one book")
 	// ErrDraft means a field of the owner cannot be right.
@@ -202,9 +204,6 @@ func (s *Service) AskPreview(folder string, edits Edits) error {
 	return s.in.Queue.Add(jobs.Job{Kind: askPreview, Key: folder, Run: func(ctx context.Context) error { return s.preview(ctx, folder) }})
 }
 
-// People reads names a form holds in one field: "Ann; Bob".
-func People(text string) []string { return plan.SplitPeople([]string{text}) }
-
 // complete checks what the owner entered. Nothing is corrected or guessed.
 func complete(book model.Book) error {
 	switch {
@@ -234,7 +233,10 @@ func (s *Service) AskStore(folder string, id int64) error {
 	if err != nil {
 		return err
 	}
-	if found.Change == nil || found.Change.ID != id {
+	if found.Change == nil {
+		return ErrNoPreview
+	}
+	if found.Change.ID != id {
 		return ErrNoPlan
 	}
 	return s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(context.Context) error { return s.takeIn(found, id) }})

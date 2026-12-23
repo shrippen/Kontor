@@ -29,7 +29,7 @@ func (w intake) covers(t *testing.T) int {
 
 // picked takes these fields of an offer from Audible.
 func picked(asin string, fields ...BookField) Picks {
-	out := Picks{ASIN: asin, From: map[BookField]Source{}}
+	out := Picks{ASIN: asin, From: map[BookField]Source{}, Newer: func(BookField, string) bool { return false }}
 	for _, f := range fields {
 		out.From[f] = SourceAudible
 	}
@@ -46,7 +46,7 @@ func (w intake) take(t *testing.T, asin string, fields ...BookField) Arrival {
 			picks.From[field] = SourceOwn
 		}
 	}
-	if err := w.Take(fogFolder, typed(fogBook), picks); err != nil {
+	if _, err := w.Take(fogFolder, typed(fogBook), picks); err != nil {
 		t.Fatal(err)
 	}
 	return w.arrival(t, fogFolder)
@@ -115,7 +115,7 @@ func TestAudibleOldPage(t *testing.T) {
 		},
 	} {
 		change()
-		err := w.Take(fogFolder, Edits{FieldLanguage: name}, old)
+		_, err := w.Take(fogFolder, Edits{FieldLanguage: name}, old)
 		if found := w.arrival(t, fogFolder); !errors.Is(err, ErrSeen) || found.Offer == nil || found.Wanted().Cover != "" || found.Wanted().Language != name {
 			t.Errorf("%s: %v, %+v", name, err, found.Wanted())
 		}
@@ -138,7 +138,7 @@ func TestAudibleChaptersMeanwhile(t *testing.T) {
 	picks := picked(cleanFog.ASIN, FieldChapters)
 	picks.Seen = w.arrival(t, fogFolder).Seen()
 	w.joiner.do = func(_ context.Context, to string) error {
-		if err := w.Take(fogFolder, nil, picks); !errors.Is(err, ErrNotNow) {
+		if _, err := w.Take(fogFolder, nil, picks); !errors.Is(err, ErrNotNow) {
 			t.Errorf("while a preview is made: %v", err)
 		}
 		testkit.Audio(t, to, nil)

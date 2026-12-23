@@ -7,9 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
+	"kontor/internal/model"
 	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
 )
@@ -43,41 +42,48 @@ func editsOf(form url.Values) (books.Edits, error) {
 	return edits, nil
 }
 
-// Shown is what the page says it showed, by the names of its inputs.
-func (f bookFields) Shown() map[string]string {
-	return map[string]string{
-		"titel": shown(f.Title), "autoren": shown(f.Authors), "sprecher": shown(f.Narrators), "reihe": shown(f.Series), "teil": shown(f.Part),
-		"jahr": shown(f.Year), "asin": shown(f.ASIN), "sprache": shown(f.Language), "beschreibung": shown(f.Description),
+// shownOf is what the page says it showed of a book, by the names of its inputs.
+func shownOf(b model.Book) map[string]string {
+	texts, out := books.Texts(b), map[string]string{}
+	for input, field := range bookInputs {
+		out[input] = shown(texts[field])
+	}
+	return out
+}
+
+// newerThan says whether a field as stored is not what the page showed.
+func newerThan(form url.Values) func(books.BookField, string) bool {
+	return func(field books.BookField, stored string) bool {
+		for input, name := range bookInputs {
+			if name == field {
+				return shown(stored) != form.Get(shownField+input)
+			}
+		}
+		return false
 	}
 }
 
-// shown is a short hash of a text, but for what a browser changes of itself:
-// line ends, and signs it cannot send.
+// shown is a short hash of a text, whatever line ends a browser makes of it.
 func shown(text string) string {
-	text = strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(text)
-	text = strings.Map(func(r rune) rune {
-		if r == utf8.RuneError || unicode.IsControl(r) && r != '\n' && r != '\t' {
-			return -1
-		}
-		return r
-	}, text)
-	sum := sha256.Sum256([]byte(strings.TrimSpace(text)))
+	sum := sha256.Sum256([]byte(strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(text)))
 	return hex.EncodeToString(sum[:4])
 }
 
-// oneLine is how an input shows a text: it has no line breaks.
-func oneLine(text string) string { return strings.Join(strings.Fields(text), " ") }
-
-// notDone are the reasons a request is refused for that the page explains.
-var notDone = map[string]error{
-	"draft": books.ErrDraft, "notnow": books.ErrNotNow, "noplan": books.ErrNoPlan, "offer": books.ErrOffer, "seen": books.ErrSeen, "full": jobs.ErrFull,
+// notDone are the reasons a request is refused for that the page explains; the
+// first that fits counts.
+var notDone = []struct {
+	why   string
+	known error
+}{
+	{"draft", books.ErrDraft}, {"notnow", books.ErrNotNow}, {"nopreview", books.ErrNoPreview}, {"noplan", books.ErrNoPlan},
+	{"offer", books.ErrOffer}, {"seen", books.ErrSeen}, {"full", jobs.ErrFull},
 }
 
 // refuseBook shows the page once more, with the reason: what was typed is in
 // its fields again.
 func (s *server) refuseBook(w http.ResponseWriter, r *http.Request, folder string, err error) {
-	for why, known := range notDone {
-		if !errors.Is(err, known) {
+	for _, reason := range notDone {
+		if !errors.Is(err, reason.known) {
 			continue
 		}
 		data, wrong := s.arrivalOf(folder)
@@ -86,10 +92,10 @@ func (s *server) refuseBook(w http.ResponseWriter, r *http.Request, folder strin
 			return
 		}
 		status := http.StatusConflict
-		if known == books.ErrDraft {
+		if reason.known == books.ErrDraft {
 			status = http.StatusBadRequest
 		}
-		data.Refused = why
+		data.Refused = reason.why
 		s.renderAs(w, r, status, "hoerbuch", "arrival.title", data)
 		return
 	}

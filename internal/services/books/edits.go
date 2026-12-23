@@ -2,7 +2,6 @@ package books
 
 import (
 	"reflect"
-	"strings"
 
 	"kontor/internal/model"
 )
@@ -34,36 +33,40 @@ func (e Edits) on(b model.Book) model.Book {
 		series = b.Series[0]
 	}
 	for name, text := range e {
-		value := strings.Join(strings.Fields(text), " ")
 		switch name {
 		case FieldTitle:
-			b.Title = value
+			b.Title = text
 		case FieldAuthors:
-			b.Authors = People(value)
+			b.Authors = []string{text}
 		case FieldNarrators:
-			b.Narrators = People(value)
+			b.Narrators = []string{text}
 		case FieldSeries:
-			series.Name = value
+			series.Name = text
 		case FieldPart:
-			series.Part = value
+			series.Part = text
 		case FieldYear:
-			b.Date = value
+			b.Date = text
 		case FieldASIN:
-			b.ASIN = strings.ToUpper(value)
+			b.ASIN = text
 		case FieldLanguage:
-			b.Language = value
+			b.Language = text
 		case FieldAbout:
-			b.Description = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
+			b.Description = text
 		}
 	}
-	if !e.has(FieldSeries) {
-		return b
+	b.Series = []model.BookSeries{series}
+	return b.Clean()
+}
+
+// Texts are the fields of a book as a form has them. Those of what the page
+// showed tell whether something else is stored by now.
+func Texts(b model.Book) map[BookField]string {
+	out := map[BookField]string{FieldTitle: b.Title, FieldAuthors: joined(b.Authors), FieldNarrators: joined(b.Narrators), FieldYear: b.Date,
+		FieldASIN: b.ASIN, FieldLanguage: b.Language, FieldAbout: b.Description, FieldSeries: "", FieldPart: ""}
+	if len(b.Series) > 0 {
+		out[FieldSeries], out[FieldPart] = b.Series[0].Name, b.Series[0].Part
 	}
-	b.Series = nil
-	if series != (model.BookSeries{}) {
-		b.Series = []model.BookSeries{series}
-	}
-	return b
+	return out
 }
 
 // has says whether a field to choose was changed by hand.

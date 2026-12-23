@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -220,10 +219,8 @@ func seriesOf(b model.Book) string {
 	return b.Series[0].Name + " · " + b.Series[0].Part
 }
 
-// same compares a field but for the blanks, which a form does not keep.
-func (f field) same(a, b model.Book) bool {
-	return slices.Equal(strings.Fields(f.text(a)), strings.Fields(f.text(b)))
-}
+// same compares a field of two books in their clean form.
+func (f field) same(a, b model.Book) bool { return f.text(a) == f.text(b) }
 
 // Choice is a field Audible has otherwise. Preset says that its value is
 // marked: not where the owner has changed the field by hand.
@@ -239,12 +236,12 @@ func (a Arrival) Choices() []Choice {
 		return nil
 	}
 	var out []Choice
-	mine := a.Wanted()
+	mine, files := a.Wanted(), a.Book.Clean()
 	for _, f := range dataFields {
 		if f.text(a.Offer.Book) == "" || f.same(mine, a.Offer.Book) {
 			continue
 		}
-		byHand := !f.same(mine, a.Book) && (a.Taken == nil || !f.same(mine, *a.Taken))
+		byHand := !f.same(mine, files) && (a.Taken == nil || !f.same(mine, *a.Taken))
 		out = append(out, Choice{Field: f.name, Mine: f.text(mine), Theirs: f.text(a.Offer.Book), Preset: !byHand})
 	}
 	return out
@@ -255,20 +252,20 @@ var paragraphs = regexp.MustCompile(`\n{3,}`)
 // cleanBook keeps of a foreign book what a waiting one has fields for, each in
 // the form and length these take.
 func cleanBook(b model.Book) model.Book {
-	out := model.Book{ASIN: strings.ToUpper(line(b.ASIN)), Title: line(b.Title), Subtitle: line(b.Subtitle), Authors: people(b.Authors),
-		Narrators: people(b.Narrators), Language: line(b.Language), Length: max(b.Length, 0)}
-	if len(b.Date) >= len("2006") && draftYear.MatchString(b.Date[:len("2006")]) {
-		out.Date = b.Date[:len("2006")]
-	}
+	out := model.Book{ASIN: line(b.ASIN), Title: line(b.Title), Subtitle: line(b.Subtitle), Authors: people(b.Authors),
+		Narrators: people(b.Narrators), Language: line(b.Language), Date: b.Date, Length: max(b.Length, 0)}
 	if len(b.Series) > 0 && line(b.Series[0].Name) != "" {
 		out.Series = []model.BookSeries{{Name: line(b.Series[0].Name), Part: line(b.Series[0].Part)}}
 	}
 
 	var lines []string
 	for text := range strings.SplitSeq(cut(visible(b.Description), maxText), "\n") {
-		lines = append(lines, strings.Join(strings.FieldsFunc(text, blank), " "))
+		lines = append(lines, strings.Join(strings.Fields(text), " "))
 	}
-	out.Description = strings.TrimSpace(paragraphs.ReplaceAllString(strings.Join(lines, "\n"), "\n\n"))
+	out.Description = paragraphs.ReplaceAllString(strings.Join(lines, "\n"), "\n\n")
+	if out = out.Clean(); !draftYear.MatchString(out.Date) {
+		out.Date = ""
+	}
 	return out
 }
 
@@ -276,17 +273,13 @@ func people(names []string) []string {
 	var out []string
 	for _, name := range names[:min(len(names), maxList)] {
 		// The semicolon parts people in a field and in the tags.
-		if name = line(strings.ReplaceAll(name, ";", ",")); name != "" {
-			out = append(out, name)
-		}
+		out = append(out, line(strings.ReplaceAll(name, ";", ",")))
 	}
 	return out
 }
 
-// line is a text without line breaks and signs nobody sees.
-func line(text string) string {
-	return cut(strings.Join(strings.FieldsFunc(visible(text), blank), " "), maxLine)
-}
+// line is a text of bearable length without signs nobody sees.
+func line(text string) string { return cut(strings.TrimSpace(visible(text)), maxLine) }
 
 // blank is what words are parted by: spaces, and control signs with them.
 func blank(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }

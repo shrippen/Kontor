@@ -2,11 +2,12 @@ package web
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strconv"
-	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/books"
@@ -20,8 +21,8 @@ const (
 	arrivalLimit = 1 << 20
 	// editedWhy is the value of whyField after fields changed under a preview.
 	editedWhy = "felder"
-	// peopleSep parts the names in a field; a name may hold a comma.
-	peopleSep = "; "
+	// newerField names a field a choice left as it was.
+	newerField = "neuer"
 )
 
 func (s *server) arrivalRoutes(mux *http.ServeMux) {
@@ -43,8 +44,10 @@ func arrivalAt(what, folder string) string {
 // the book as its files say it; Fields as it shall be taken in.
 type arrivalData struct {
 	books.Arrival
-	Fields    bookFields
-	Parts     []model.BookFile // its audio files, in the order they are heard
+	Fields    map[string]string // the texts of the fields, by books.BookField
+	Shown     map[string]string // what the fields showed, for the next request
+	Newer     []string          // fields another window changed, which a choice left alone
+	Parts     []model.BookFile  // its audio files, in the order they are heard
 	Others    []model.BookFile
 	Apart     bool // the parts lie in several folders that are no discs
 	State     books.Progress
@@ -52,20 +55,6 @@ type arrivalData struct {
 	Originals int
 	Refused   string // why the last request was, a key of notDone or editedWhy, or ""
 	WhyNot    string // why Audible was not asked, a key of unasked, or ""
-}
-
-// bookFields are the fields of the form.
-type bookFields struct {
-	Title, Authors, Narrators, Series, Part, Year, ASIN, Language, Description string
-}
-
-func fieldsOf(b model.Book) bookFields {
-	out := bookFields{Title: oneLine(b.Title), Authors: oneLine(strings.Join(b.Authors, peopleSep)), Narrators: oneLine(strings.Join(b.Narrators, peopleSep)),
-		Year: oneLine(b.Date), ASIN: oneLine(b.ASIN), Language: oneLine(b.Language), Description: b.Description}
-	if len(b.Series) > 0 {
-		out.Series, out.Part = oneLine(b.Series[0].Name), oneLine(b.Series[0].Part)
-	}
-	return out
 }
 
 func (s *server) arrivalPage(w http.ResponseWriter, r *http.Request) {
@@ -81,6 +70,11 @@ func (s *server) arrivalPage(w http.ResponseWriter, r *http.Request) {
 	if why == editedWhy {
 		data.Refused = why
 	}
+	for _, field := range r.URL.Query()[newerField] {
+		if slices.Contains(slices.Collect(maps.Values(bookInputs)), books.BookField(field)) {
+			data.Newer = append(data.Newer, field)
+		}
+	}
 	s.render(w, r, "hoerbuch", "arrival.title", data)
 }
 
@@ -89,7 +83,10 @@ func (s *server) arrivalOf(folder string) (arrivalData, error) {
 	if err != nil {
 		return arrivalData{}, err
 	}
-	data := arrivalData{Arrival: found, Fields: fieldsOf(found.Wanted()), Parts: found.Files[:found.Audio], Others: found.Files[found.Audio:]}
+	data := arrivalData{Arrival: found, Fields: map[string]string{}, Shown: shownOf(found.Wanted()), Parts: found.Files[:found.Audio], Others: found.Files[found.Audio:]}
+	for field, text := range books.Texts(found.Wanted()) {
+		data.Fields[string(field)] = text // a template asks a map for strings only
+	}
 	data.Apart = apart(data.Parts)
 	if data.State, err = s.books.Joining(folder); err != nil {
 		return data, err

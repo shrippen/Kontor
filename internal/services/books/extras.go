@@ -129,6 +129,13 @@ type Picks struct {
 	ASIN string // of the offer
 	Seen string // Arrival.Seen of the page, needed for cover and chapters
 	From map[BookField]Source
+	// Newer says of a field as stored that the page showed another.
+	Newer func(field BookField, stored string) bool
+}
+
+// newer asks for the part with the series: they are chosen together.
+func (p Picks) newer(name BookField, stored map[BookField]string) bool {
+	return p.Newer(name, stored[name]) || name == FieldSeries && p.Newer(FieldPart, stored[FieldPart])
 }
 
 // ErrSeen means the covers or chapters to choose from are not those the page
@@ -147,21 +154,25 @@ func (a Arrival) Seen() string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// Take keeps the edits and puts fields of the offer with this ASIN into the
-// draft. A field edited on the same page stays: what the owner writes goes
-// before what was marked.
-func (s *Service) Take(folder string, edits Edits, picks Picks) error {
-	return s.settle(folder, edits, func(book *model.WaitingBook) error {
+// Take keeps the edits and puts fields of an offer into the draft. A field
+// edited on the same page stays: what the owner writes goes before what was
+// marked. So does one stored since the page was opened; those are returned.
+func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookField, err error) {
+	err = s.settle(folder, edits, func(book *model.WaitingBook) error {
 		if book.Offer == nil || book.Offer.ASIN != picks.ASIN {
 			return ErrOffer
 		}
 		draft, offer := book.Wanted(), book.Offer.Book
+		stored := Texts(draft)
 		for _, f := range dataFields {
-			if picks.From[f.name] == SourceAudible && !edits.has(f.name) && f.text(offer) != "" {
+			switch {
+			case picks.From[f.name] != SourceAudible || edits.has(f.name) || f.text(offer) == "" || f.same(draft, offer):
+			case picks.newer(f.name, stored):
+				newer = append(newer, f.name)
+			default:
 				f.take(&draft, offer)
 			}
 		}
-
 		chosen, err := picks.extras(*book, &draft)
 		if err != nil {
 			return err
@@ -171,6 +182,7 @@ func (s *Service) Take(folder string, edits Edits, picks Picks) error {
 		book.Taken, book.Offer = &offer, nil
 		return nil
 	})
+	return newer, err
 }
 
 // extras puts the picked cover into the draft and returns the chapters picked.

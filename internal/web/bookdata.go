@@ -72,13 +72,22 @@ func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	picks := books.Picks{ASIN: r.PostForm.Get("angebot"), Seen: r.PostForm.Get("gesehen"), From: map[books.BookField]books.Source{}}
+	picks := books.Picks{ASIN: r.PostForm.Get("angebot"), Seen: r.PostForm.Get("gesehen"), From: map[books.BookField]books.Source{}, Newer: newerThan(r.PostForm)}
 	for name := range r.PostForm {
 		if field, ok := strings.CutPrefix(name, takeField); ok {
 			picks.From[books.BookField(field)] = books.Source(r.PostForm.Get(name))
 		}
 	}
-	s.toArrival(w, r, folder, s.books.Take(folder, edits, picks))
+	newer, err := s.books.Take(folder, edits, picks)
+	if err != nil || len(newer) == 0 {
+		s.toArrival(w, r, folder, err)
+		return
+	}
+	query := url.Values{folderField: {folder}}
+	for _, field := range newer {
+		query.Add(newerField, string(field))
+	}
+	http.Redirect(w, r, arrivalPath+"?"+query.Encode(), http.StatusSeeOther)
 }
 
 // ownBook gives the cover or the chapters of the files back.
