@@ -3,9 +3,6 @@ package checks
 import (
 	"path"
 	"strings"
-	"unicode"
-
-	"golang.org/x/text/unicode/norm"
 
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
@@ -63,24 +60,9 @@ func trackFlaws(folder model.Folder) []model.Flaw {
 	return out
 }
 
-// SameName says whether two names mean the same: case, spaces and
-// punctuation aside, so "AC/DC" is "ac dc". A name of signs only, such as
-// "+", is compared as it is.
-func SameName(a, b string) bool { return nameKey(a) == nameKey(b) }
-
-func nameKey(name string) string {
-	whole := strings.ToLower(norm.NFC.String(strings.TrimSpace(name)))
-	bare := strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) {
-			return r
-		}
-		return -1
-	}, whole)
-	if bare == "" {
-		return whole
-	}
-	return bare
-}
+// SameName says whether two names of an artist or album mean the same, so
+// "AC/DC" is "ac dc".
+func SameName(a, b string) bool { return wrkit.TitleKey(a) == wrkit.TitleKey(b) }
 
 // Sought is an album to look for in the library.
 type Sought struct {

@@ -312,6 +312,8 @@ folders.all: Alle
 folders.empty: Leere Ordner
 folders.isempty: leer
 folders.isempty.long: Dieser Ordner ist leer.
+folders.unread: versteckter Inhalt
+folders.unread.long: Hier liegt ein versteckter Ordner oder eine unfertige Kopie. Kontor hat den Inhalt nicht gelesen.
 folders.isforeign: fremd
 folders.none: Nichts gefunden.
 folders.top: Bibliothek
@@ -332,8 +334,8 @@ rules.now: "Heutige Regeln: %s von %s Alben liegen richtig."
 rules.then: "Diese Regeln: %s von %s Alben lägen richtig."
 rules.moves: "Alben, die in einen anderen Ordner sollen als heute: %s."
 rules.renamed: "Alben, bei denen nur Dateien anders heißen (am ersten Titel gemessen): %s."
-rules.clashes: "Belegte Ordner: %s. Dort liegt schon ein Album, oder mehrere sollen hinein. Diese Alben blieben, wo sie sind."
-rules.nopath: "Alben, deren Tags keinen Pfad ergeben: %s."
+rules.clashes: "Alben, deren neuer Ordner belegt ist: %s. Dort liegt schon ein Album, oder mehrere sollen hinein. Sie blieben, wo sie sind."
+rules.nopath: "Alben, deren Tags keinen Pfad ergeben, auch solche, bei denen das heute schon so ist: %s."
 rules.today: Heutige Regeln
 rules.new: Diese Regeln
 rules.file: Erste Datei
