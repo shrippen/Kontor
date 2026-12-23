@@ -711,10 +711,11 @@ arrival.data.failed.busy: Audible has too many requests right now. Try again lat
 arrival.data.failed.answer: Audible answers in another way than expected. It may have changed its interface.
 arrival.data.failed.unknown: Audible does not have this book in the country set for the library.
 arrival.data.failed.away: Audible cannot be reached or is out of order.
+arrival.data.failed.odd: "Audible names some, but no m4b can hold them so, for example as one has no name."
 arrival.data.failed.picture: "The picture is too big, neither JPEG nor PNG, or not at Amazon."
 arrival.data.nocover: The cover of Audible is missing.
 arrival.data.nochapters: The chapters of Audible are missing.
-arrival.data.misfit: "Audible's chapters are for a recording of %s, your files last %s. Kontor offers them only if the two are at most two seconds apart."
+arrival.data.misfit: "Audible's chapters are for a recording of %s, your files last %s. Kontor offers them only if the two are at most two seconds apart and each chapter begins before the end."
 arrival.data.files: From the files
 arrival.data.taken: Taken from Audible.
 arrival.data.own.cover: Take the cover of the files
@@ -731,7 +732,7 @@ arrival.newer: "These fields were stored otherwise by now than the page showed, 
 arrival.refused.nopreview: "There is no preview any more, as fields or files changed. Have a new one made."
 arrival.refused.noplan: There is another preview by now. Check it before you take the book in.
 arrival.refused.offer: "Audible was asked something else by now. Nothing was taken over, what you entered is saved."
-arrival.refused.seen: "The covers or chapters are no longer those this page showed. Nothing was taken over, what you entered is saved: choose again."
+arrival.refused.seen: "What Audible offers, the cover or the chapters are no longer those this page showed. Nothing was taken over, what you entered is saved: choose again."
 arrival.refused.full: "Too many jobs are waiting. What you entered is saved, try again in a moment."
 arrival.data.failed.own: "Audible answered, but Kontor could not keep the answer. The log says why."
 arrival.data.found: "Hits for author “%s” and title “%s”."

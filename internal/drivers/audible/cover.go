@@ -61,7 +61,10 @@ func (c *Client) picture(ctx context.Context, address string) ([]byte, error) {
 		if len(before) > redirects {
 			return fmt.Errorf("%w: too many redirects", ErrPicture)
 		}
-		return fromAmazon(next.URL)
+		if err := fromAmazon(next.URL); err != nil {
+			return err
+		}
+		return c.limiter.Wait(ctx) // a request like any other
 	}
 	res, err := client.Do(req)
 	if err != nil {

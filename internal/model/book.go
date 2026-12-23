@@ -43,7 +43,7 @@ type BookChapters struct {
 	Length   time.Duration
 }
 
-// BookOffer is what Audible says of one book. Its Cover is an address whose
+// BookOffer is what Audible says of one book. Its Cover is the sum of the
 // picture Kontor has loaded; a reason says why something is not there.
 type BookOffer struct {
 	Book

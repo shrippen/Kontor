@@ -2,7 +2,9 @@ package web_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -128,11 +130,11 @@ func TestArrivalAudibleCover(t *testing.T) {
 	fog, form := arrivalAt("", fogArrival), fogForm()
 	form.Set("treffer", "B000000002")
 	a.send(t, "holen", form)
-	body := a.page(t, fog, `name="aus.cover" value="audible"`, "bild=https%3A%2F%2Fm.example")
+	body := a.page(t, fog, `name="aus.cover" value="audible"`, "bild="+fmt.Sprintf("%x", sha256.Sum256(shop.cover)))
 	if strings.Contains(body, `src="https:`) || strings.Contains(body, `name="aus.chapters"`) {
 		t.Error("a picture from elsewhere, or chapters for a finished m4b")
 	}
-	copied := "/eingang/hoerbuch" + "/cover?" + url.Values{"folder": {fogArrival}, "bild": {address}}.Encode()
+	copied := "/eingang/hoerbuch" + "/cover?" + url.Values{"folder": {fogArrival}, "bild": {fmt.Sprintf("%x", sha256.Sum256(shop.cover))}}.Encode()
 	a.page(t, copied)
 
 	form = a.window(t)
@@ -147,6 +149,7 @@ func TestArrivalAudibleCover(t *testing.T) {
 	}
 	a.page(t, fog, "Lee, Ann/Fog/cover.jpg", "Von Audible übernommen", "Cover der Dateien nehmen")
 
+	form = a.window(t)
 	form.Set("was", "cover")
 	a.send(t, "eigenes", form)
 	if strings.Contains(a.page(t, fog), "Von Audible übernommen") {

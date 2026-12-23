@@ -305,8 +305,8 @@ func (b build) key(parts []ffmpeg.Part, chapters []model.Chapter) string {
 // file that is joined, as the m4b has it no more. One of Audible takes its
 // place; the own goes to the trash with the folder.
 func (b build) cover(from *plan.BookFiles) error {
-	if address := b.book.Wanted().Cover; address != "" {
-		picture, _, err := b.s.in.Waiting.Cover(b.book.Folder, address)
+	if sum := b.book.Wanted().Cover; sum != "" {
+		picture, _, err := b.s.in.Waiting.Cover(b.book.Folder, sum)
 		if err == nil && !b.written(from, picture) {
 			err = errPicture
 		}
