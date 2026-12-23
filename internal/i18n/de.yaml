@@ -1,6 +1,7 @@
 nav.label: Hauptnavigation
 nav.shelf: Regal
 nav.library: Bibliothek
+nav.artists: Künstler
 shelf.sum: "%s Alben, %s Titel, geordnet nach Jahrzehnt."
 shelf.label: Alben je Jahrzehnt
 shelf.tint: Färben nach
@@ -63,6 +64,53 @@ tab.dateien: Dateien
 lyrics.1: Text
 lyrics.2: Mitlaufend
 lyrics.3: Instrumental
+watch.title: Künstler
+watch.sum: "Beobachtet: %s"
+watch.new: Neu
+watch.nonew: Nichts Neues.
+watch.announced: Angekündigt
+watch.watched: Beobachtet
+watch.nobody: "Noch wird niemand beobachtet: unten suchen oder aus den Vorschlägen wählen."
+watch.discography: Diskografie
+watch.since: Melden ab
+watch.save: Profil speichern
+watch.ask: Jetzt fragen
+watch.stop: Nicht mehr beobachten
+watch.failed: Fehler
+watch.search: Künstler suchen
+watch.find: Suchen
+watch.nothing: MusicBrainz kennt keinen solchen Künstler.
+watch.comment: Zusatz
+watch.country: Land
+watch.start: Beobachten
+watch.suggestions: Vorschläge
+watch.suggested: "Albumkünstler mit mindestens 3 Alben: %s"
+watch.albums: "Alben: %s"
+watch.picked: Gewählte beobachten
+watch.type: Art
+watch.date: Datum
+watch.hide: Ausblenden
+watch.more: "Weitere: %s"
+watch.asked: "gefragt am %s"
+watch.load: Diskografie laden
+watch.have: "vorhanden %s von %s"
+watch.noreleases: MusicBrainz kennt von diesem Künstler keine Veröffentlichung.
+watch.library: Bibliothek
+watch.here: vorhanden
+watch.lacks: fehlt
+watch.kind.none: Ohne Art
+watch.kind.Album: Album
+watch.kind.EP: EP
+watch.kind.Single: Single
+watch.kind.Live: Live
+watch.kind.Compilation: Zusammenstellung
+watch.kind.Soundtrack: Soundtrack
+watch.kind.Remix: Remix
+watch.notify.news: Neue Veröffentlichungen
+watch.notify.release: "%s – %s (%s, %s)"
+watch.notify.hits: Treffer im Eingang
+watch.notify.hit: "Treffer für %s – %s (%s)"
+watch.notify.more: "und %d weitere"
 signin.title: Anmelden
 signin.password: Passwort
 signin.go: Anmelden

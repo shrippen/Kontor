@@ -33,6 +33,7 @@ var funcs = template.FuncMap{
 	"rate":      rate,
 	"when":      when,
 	"folded":    func(steps []change.StepView) bool { return len(steps) > foldAfter },
+	"kindName":  kindName,
 }
 
 // foldAfter is how many files of a preview show before the list folds.

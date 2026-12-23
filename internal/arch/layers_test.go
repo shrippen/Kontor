@@ -32,6 +32,8 @@ var allowed = map[string][]string{
 	"internal/services/auth":    {"internal/repos"},
 	"internal/services/library": {"internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/paths"},
 
+	"internal/services/watch": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks"},
+
 	"internal/repos": {"internal/db"},
 	"internal/db":    {},
 

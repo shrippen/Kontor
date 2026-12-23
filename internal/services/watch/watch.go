@@ -1,0 +1,249 @@
+// Package watch follows artists on MusicBrainz and tells what is new (L-06,
+// B-01 to B-04) and what the inbox found (W-03). It changes no music, so it
+// runs while the library is read-only too.
+//
+//	Run ── every hour ──► Pass: ask artists due ─► send what is untold
+//	 └─ AskSearch / AskReleases ─► queue ─► MusicBrainz
+package watch
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
+)
+
+const (
+	runSearch   jobs.Kind = "watch.search"
+	runReleases jobs.Kind = "watch.releases"
+
+	// firstRun lets the server start in peace; then every beat looks who is
+	// due, which is who was last asked maxAge ago.
+	firstRun = time.Minute
+	beat     = time.Hour
+	maxAge   = 24 * time.Hour
+)
+
+var (
+	// ErrID means the text is no MusicBrainz ID.
+	ErrID = errors.New("not a MusicBrainz ID")
+	// ErrSince means the day of a profile is none.
+	ErrSince = errors.New("the day must be given like 2026-12-23")
+	// ErrQuery means a search without a name.
+	ErrQuery = errors.New("a search needs a name")
+)
+
+// defaultKinds are what an artist is watched for at first.
+var defaultKinds = []string{model.KindAlbum, model.KindEP}
+
+// Catalogue is the service that knows artists and their releases.
+type Catalogue interface {
+	Artists(ctx context.Context, name string) ([]model.Artist, error)
+	Discography(ctx context.Context, artistID string) ([]model.ReleaseGroup, error)
+}
+
+// Sender delivers a message.
+type Sender interface {
+	Send(ctx context.Context, title, text string) error
+}
+
+// Service watches artists.
+type Service struct {
+	store  *repos.Watched
+	albums *repos.Albums
+	source Catalogue
+	sender Sender // nil: no messages
+
+	queue *jobs.Queue   // the owner's requests, apart from those that change music
+	wake  chan struct{} // runs a pass before its beat
+
+	mu    sync.Mutex     // guards query and found
+	query string         // of the last search that was answered
+	found []model.Artist // its answer
+}
+
+// New returns the service. A nil sender sends nothing.
+func New(store *repos.Watched, albums *repos.Albums, source Catalogue, sender Sender) *Service {
+	return &Service{store: store, albums: albums, source: source, sender: sender, queue: jobs.New(), wake: make(chan struct{}, 1)}
+}
+
+// Run serves the owner's requests and makes the passes until ctx ends.
+func (s *Service) Run(ctx context.Context) {
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		s.queue.Serve(ctx)
+	}()
+	defer func() { <-served }()
+
+	select {
+	case <-ctx.Done():
+		return
+	case <-time.After(firstRun):
+	case <-s.wake:
+	}
+	tick := time.NewTicker(beat)
+	defer tick.Stop()
+	for {
+		if err := s.Pass(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			slog.Error("watch artists", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		case <-s.wake:
+		}
+	}
+}
+
+// Pass asks for the releases of the artists that are due, then sends what no
+// message named yet. An artist that fails holds up no other.
+func (s *Service) Pass(ctx context.Context, now time.Time) error {
+	watched, err := s.store.All()
+	if err != nil {
+		return err
+	}
+	asked, err := s.store.Asked()
+	if err != nil {
+		return err
+	}
+	for _, artist := range watched {
+		if now.Sub(asked[artist.ID]) < maxAge {
+			continue
+		}
+		err := s.releases(ctx, artist.ID, now)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err != nil {
+			slog.Warn("ask for the releases of an artist", "artist", artist.Name, "id", artist.ID, "err", err)
+		}
+	}
+	return s.tell(ctx, now)
+}
+
+// releases asks for the release groups of an artist and keeps them.
+func (s *Service) releases(ctx context.Context, id string, now time.Time) error {
+	groups, err := s.source.Discography(ctx, id)
+	if err != nil {
+		return err
+	}
+	return s.store.SetGroups(id, groups, now)
+}
+
+func (s *Service) poke() {
+	select {
+	case s.wake <- struct{}{}:
+	default: // a pass is due already
+	}
+}
+
+// AskReleases queues asking for the releases of one artist, watched or not.
+func (s *Service) AskReleases(id string) error {
+	if !musicbrainz.ValidID(id) {
+		return ErrID
+	}
+	if s.queue.Busy(runReleases, id) {
+		return nil
+	}
+	return s.queue.Add(jobs.Job{Kind: runReleases, Key: id, Run: func(ctx context.Context) error {
+		err := s.releases(ctx, id, time.Now())
+		s.poke() // to tell what is new
+		return err
+	}})
+}
+
+// AskSearch queues a search for artists by name.
+func (s *Service) AskSearch(query string) error {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return ErrQuery
+	}
+	if s.queue.Busy(runSearch, query) {
+		return nil
+	}
+	return s.queue.Add(jobs.Job{Kind: runSearch, Key: query, Run: func(ctx context.Context) error {
+		found, err := s.source.Artists(ctx, query)
+		if err != nil {
+			return err
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.query, s.found = query, found
+		return nil
+	}})
+}
+
+// Search is where the search for a name stands. Only the last answer is
+// kept.
+type Search struct {
+	Waiting bool
+	Failed  error
+	Done    bool
+	Found   []model.Artist
+}
+
+// Searched says where the search for query stands.
+func (s *Service) Searched(query string) Search {
+	query = strings.TrimSpace(query)
+	out := Search{Waiting: s.queue.Busy(runSearch, query), Failed: s.queue.Err(runSearch, query)}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !out.Waiting && query != "" && s.query == query {
+		out.Done, out.Found = true, s.found
+	}
+	return out
+}
+
+// Watch starts to watch artists, from today on, and asks for their releases
+// soon. Of an artist only ID and name count.
+func (s *Service) Watch(artists []model.Artist) error {
+	for _, a := range artists {
+		if !musicbrainz.ValidID(a.ID) {
+			return ErrID
+		}
+	}
+	now := time.Now()
+	for _, a := range artists {
+		name := a.Name
+		if name == "" {
+			name = a.ID
+		}
+		if err := s.store.Add(model.Watched{ID: a.ID, Name: name, Since: now.Format(model.DateFormat), Kinds: defaultKinds, Added: now}); err != nil {
+			return err
+		}
+	}
+	s.poke()
+	return nil
+}
+
+// Unwatch stops watching an artist.
+func (s *Service) Unwatch(id string) error { return s.store.Remove(id) }
+
+// SetProfile changes what an artist is watched for.
+func (s *Service) SetProfile(id string, kinds []string, since string) error {
+	if _, err := time.Parse(model.DateFormat, since); err != nil {
+		return ErrSince
+	}
+	if err := s.store.SetProfile(id, kinds, since); err != nil {
+		return err
+	}
+	s.poke() // more may be new now
+	return nil
+}
+
+// Hide takes a release out of the news for good.
+func (s *Service) Hide(groupID string) error {
+	if !musicbrainz.ValidID(groupID) {
+		return ErrID
+	}
+	return s.store.SetSeen([]string{groupID}, model.NewsHidden, time.Now())
+}

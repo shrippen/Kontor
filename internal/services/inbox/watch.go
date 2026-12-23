@@ -240,7 +240,11 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 		return nil
 	}
 	found.Candidates, found.Sound, found.Albums = candidates, seen.sound, seen.albums
-	return s.keepFound(ctx, found)
+	if err := s.keepFound(ctx, found); err != nil {
+		return err
+	}
+	s.report(found)
+	return nil
 }
 
 // keepFound checks the files of a searched folder and stores its row. The check

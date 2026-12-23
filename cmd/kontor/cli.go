@@ -30,6 +30,7 @@ import (
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 
 	"golang.org/x/term"
@@ -88,6 +89,7 @@ type app struct {
 	library *library.Service
 	history *history.Service
 	queue   *jobs.Queue
+	artists *watch.Service
 	auth    *auth.Service
 	refresh *library.Refresh // nil: Navidrome is not told
 }
@@ -133,6 +135,7 @@ func open() (*app, error) {
 	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(in, set)
+	artists := newWatch(d, mb, in)
 	return &app{
 		set:     set,
 		db:      d,
@@ -142,6 +145,7 @@ func open() (*app, error) {
 		library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
 		history: history.New(changes, log, queue),
 		queue:   queue,
+		artists: artists,
 		auth:    auth.New(repos.NewAuth(d)),
 		refresh: refresh,
 	}, nil

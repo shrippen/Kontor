@@ -66,6 +66,9 @@ func New(base, version string) *Client {
 	}
 }
 
+// ValidID says whether text has the form of a MusicBrainz ID.
+func ValidID(text string) bool { return idFormat.MatchString(text) }
+
 // Release fetches one release as a proposal for tags. id may also be a
 // release's address (".../release/<id>[/...]"); its host is not used.
 func (c *Client) Release(ctx context.Context, id string) (model.Release, error) {

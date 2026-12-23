@@ -34,6 +34,7 @@ type Tags map[string][]string
 const (
 	TagAlbum          = "ALBUM"
 	TagAlbumArtist    = "ALBUMARTIST"
+	TagAlbumArtistID  = "MUSICBRAINZ_ALBUMARTISTID"
 	TagAlbumComment   = "MUSICBRAINZ_ALBUMCOMMENT"
 	TagArtist         = "ARTIST"
 	TagDate           = "DATE"
@@ -44,6 +45,7 @@ const (
 	TagLyrics         = "LYRICS"
 	TagOriginalDate   = "ORIGINALDATE"
 	TagReleaseCountry = "RELEASECOUNTRY"
+	TagReleaseGroupID = "MUSICBRAINZ_RELEASEGROUPID"
 	TagReleaseID      = "MUSICBRAINZ_ALBUMID"
 	TagReleaseStatus  = "RELEASESTATUS"
 	TagReleaseType    = "RELEASETYPE"

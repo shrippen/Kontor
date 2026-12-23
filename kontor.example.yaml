@@ -74,6 +74,10 @@ navidrome: ""
 # folder it does not find without telling Kontor.
 navidrome_library: 1
 
+# Messages about new releases of watched artists and about albums of prepare
+# that are found: an Apprise API or webhook address in the environment
+# variable KONTOR_NOTIFY_URL, never in this file.
+
 # How long an answer of MusicBrainz or LRCLIB is kept before it is asked
 # again: answers_for what they had, misses_for "nothing there"; 0s keeps
 # none. A preview you ask for with a release, and kontor search, always ask.

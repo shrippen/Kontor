@@ -111,7 +111,24 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	default:
 		f.Problem, f.Existing = "", ""
 	}
-	return s.matches.SetSearch(before, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing})
+	if err := s.matches.SetSearch(before, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing}); err != nil {
+		return err
+	}
+	f.Candidates = candidates
+	s.report(f)
+	return nil
+}
+
+// OnHit has report told of each search that finds a sure release for an
+// album that waits in prepare (W-03); the same one may come again.
+func (s *Service) OnHit(report func(model.Hit)) { s.onHit = report }
+
+func (s *Service) report(f model.Found) {
+	if s.onHit == nil || !waits(f.Folder) || f.Problem != "" || !isSure(f, s.rules.Sure) {
+		return
+	}
+	best := f.Candidates[0]
+	s.onHit(model.Hit{Folder: f.Folder, ReleaseID: best.ReleaseID, Artist: best.Artist, Title: best.Title})
 }
 
 // AskSearches queues a new search of each folder in auto, preview and

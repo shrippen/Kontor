@@ -1,6 +1,7 @@
 nav.label: Main navigation
 nav.shelf: Shelf
 nav.library: Library
+nav.artists: Artists
 shelf.sum: "%s albums, %s tracks, by decade."
 shelf.label: Albums by decade
 shelf.tint: Colour by
@@ -63,6 +64,53 @@ tab.dateien: Files
 lyrics.1: Text
 lyrics.2: Synced
 lyrics.3: Instrumental
+watch.title: Artists
+watch.sum: "Watched: %s"
+watch.new: New
+watch.nonew: Nothing new.
+watch.announced: Announced
+watch.watched: Watched
+watch.nobody: "Nobody is watched yet: search below or pick from the suggestions."
+watch.discography: Discography
+watch.since: Tell from
+watch.save: Save profile
+watch.ask: Ask now
+watch.stop: Stop watching
+watch.failed: Failed
+watch.search: Search artists
+watch.find: Search
+watch.nothing: MusicBrainz knows no such artist.
+watch.comment: Note
+watch.country: Country
+watch.start: Watch
+watch.suggestions: Suggestions
+watch.suggested: "Album artists with at least 3 albums: %s"
+watch.albums: "Albums: %s"
+watch.picked: Watch the chosen
+watch.type: Type
+watch.date: Date
+watch.hide: Hide
+watch.more: "More: %s"
+watch.asked: "asked %s"
+watch.load: Load discography
+watch.have: "%s of %s in the library"
+watch.noreleases: MusicBrainz knows no release of this artist.
+watch.library: Library
+watch.here: there
+watch.lacks: lacking
+watch.kind.none: No type
+watch.kind.Album: Album
+watch.kind.EP: EP
+watch.kind.Single: Single
+watch.kind.Live: Live
+watch.kind.Compilation: Compilation
+watch.kind.Soundtrack: Soundtrack
+watch.kind.Remix: Remix
+watch.notify.news: New releases
+watch.notify.release: "%s – %s (%s, %s)"
+watch.notify.hits: Found in the inbox
+watch.notify.hit: "Found %s – %s (%s)"
+watch.notify.more: "and %d more"
 signin.title: Sign in
 signin.password: Password
 signin.go: Sign in

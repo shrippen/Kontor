@@ -1,0 +1,164 @@
+package watch
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+	"time"
+
+	"kontor/internal/checks"
+	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/model"
+)
+
+// suggestFrom is how many albums of an artist make a suggestion (B-01).
+const suggestFrom = 3
+
+// Profile is a watched artist on the page.
+type Profile struct {
+	model.Watched
+	Asking bool
+	Failed error
+}
+
+// Suggestion is an artist of the library that is not watched.
+type Suggestion struct {
+	ID     string
+	Name   string
+	Albums int
+}
+
+// Overview is what the page of the artists shows.
+type Overview struct {
+	Fresh       []model.News
+	Announced   []model.News
+	Watched     []Profile
+	Suggestions []Suggestion // most albums first
+}
+
+// Overview reads the news, the watched artists and the suggestions.
+func (s *Service) Overview() (Overview, error) {
+	credits, err := s.albums.Credits()
+	if err != nil {
+		return Overview{}, err
+	}
+	watched, fresh, announced, _, err := s.news(credits, time.Now())
+	if err != nil {
+		return Overview{}, err
+	}
+
+	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched)}
+	for _, w := range watched {
+		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.queue.Err(runReleases, w.ID)})
+	}
+	return out, nil
+}
+
+// news reads what is new as of now, and what became of releases before.
+func (s *Service) news(credits []model.Credit, now time.Time) (watched []model.Watched, fresh, announced []model.News, seen map[string]model.NewsState, err error) {
+	if watched, err = s.store.All(); err != nil {
+		return
+	}
+	groups, err := s.store.Recent()
+	if err != nil {
+		return
+	}
+	if seen, err = s.store.Seen(); err != nil {
+		return
+	}
+
+	known := checks.Known{Owned: owned(credits), Hidden: map[string]bool{}, Today: now.Format(model.DateFormat)}
+	for id, state := range seen {
+		known.Hidden[id] = state == model.NewsHidden
+	}
+	fresh, announced = checks.News(watched, groups, known)
+	return
+}
+
+// owned is the folder of an album of the library by release group.
+func owned(credits []model.Credit) map[string]string {
+	out := map[string]string{}
+	for _, c := range credits {
+		if c.GroupID != "" && out[c.GroupID] == "" {
+			out[c.GroupID] = c.Folder
+		}
+	}
+	return out
+}
+
+// suggest names the album artists with enough albums that are not watched,
+// those with the most first.
+func suggest(credits []model.Credit, watched []model.Watched) []Suggestion {
+	skip := map[string]bool{"": true, model.VariousArtistsID: true}
+	for _, w := range watched {
+		skip[w.ID] = true
+	}
+	found := map[string]*Suggestion{}
+	for _, c := range credits {
+		if skip[c.ArtistID] {
+			continue
+		}
+		if found[c.ArtistID] == nil {
+			found[c.ArtistID] = &Suggestion{ID: c.ArtistID, Name: c.Artist}
+		}
+		found[c.ArtistID].Albums++
+	}
+
+	var out []Suggestion
+	for _, s := range found {
+		if s.Albums >= suggestFrom {
+			out = append(out, *s)
+		}
+	}
+	slices.SortFunc(out, func(a, b Suggestion) int {
+		return cmp.Or(cmp.Compare(b.Albums, a.Albums), strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.ID, b.ID))
+	})
+	return out
+}
+
+// Discography is the page of one artist (L-06).
+type Discography struct {
+	ID       string
+	Name     string // the ID when nothing names the artist
+	Watched  bool
+	Asked    time.Time // zero: never
+	Asking   bool
+	Failed   error
+	Sections []model.Section
+	Have     int // of All releases, in the library
+	All      int
+}
+
+// Discography reads what is known of an artist's releases.
+func (s *Service) Discography(id string) (Discography, error) {
+	if !musicbrainz.ValidID(id) {
+		return Discography{}, ErrID
+	}
+	out := Discography{ID: id, Name: id, Asking: s.queue.Busy(runReleases, id), Failed: s.queue.Err(runReleases, id)}
+	groups, err := s.store.GroupsOf(id)
+	if err != nil {
+		return out, err
+	}
+	asked, err := s.store.Asked()
+	if err != nil {
+		return out, err
+	}
+	credits, err := s.albums.Credits()
+	if err != nil {
+		return out, err
+	}
+	watched, err := s.store.All()
+	if err != nil {
+		return out, err
+	}
+
+	if i := slices.IndexFunc(credits, func(c model.Credit) bool { return c.ArtistID == id }); i >= 0 {
+		out.Name = credits[i].Artist
+	}
+	if i := slices.IndexFunc(watched, func(w model.Watched) bool { return w.ID == id }); i >= 0 {
+		out.Name, out.Watched = watched[i].Name, true
+	}
+	out.Asked, out.All = asked[id], len(groups)
+	out.Sections, out.Have = checks.Discography(groups, owned(credits))
+	return out, nil
+}

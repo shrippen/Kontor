@@ -1,0 +1,252 @@
+package watch
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"kontor/internal/db"
+	"kontor/internal/drivers/notify"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+)
+
+const (
+	ann = "aaaaaaaa-0000-0000-0000-000000000001"
+	bo  = "aaaaaaaa-0000-0000-0000-000000000002"
+)
+
+// source answers with these releases by artist; a missing artist fails.
+type source struct {
+	groups map[string][]model.ReleaseGroup
+	asked  []string
+}
+
+func (s *source) Artists(_ context.Context, name string) ([]model.Artist, error) {
+	return []model.Artist{{ID: ann, Name: name}}, nil
+}
+
+func (s *source) Discography(_ context.Context, id string) ([]model.ReleaseGroup, error) {
+	s.asked = append(s.asked, id)
+	groups, ok := s.groups[id]
+	if !ok {
+		return nil, errors.New("gone")
+	}
+	return groups, nil
+}
+
+// outbox keeps the messages; with down it refuses them.
+type outbox struct {
+	sent []string
+	down bool
+}
+
+func (o *outbox) Send(_ context.Context, title, text string) error {
+	if o.down {
+		return errors.New("down")
+	}
+	o.sent = append(o.sent, title+"\n"+text)
+	return nil
+}
+
+type world struct {
+	*Service
+	path   string
+	source *source
+	outbox *outbox
+}
+
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	w := &world{path: filepath.Join(t.TempDir(), "kontor.db"), source: &source{groups: map[string][]model.ReleaseGroup{}}, outbox: &outbox{}}
+	w.open(t)
+	return w
+}
+
+// open is a start of the program on the same database.
+func (w *world) open(t *testing.T) {
+	t.Helper()
+	d, err := db.Open(w.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	w.Service = New(repos.NewWatched(d), repos.NewAlbums(d), w.source, w.outbox)
+}
+
+func (w *world) pass(t *testing.T, now time.Time) {
+	t.Helper()
+	if err := w.Pass(context.Background(), now); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func today() string { return time.Now().Format(model.DateFormat) }
+
+func album(id, date string) model.ReleaseGroup {
+	return model.ReleaseGroup{ID: "bbbbbbbb-0000-0000-0000-" + fmt.Sprintf("%012s", id), Title: "Title " + id, Type: model.KindAlbum, FirstDate: date}
+}
+
+// An artist that fails holds up no other; each is asked once a day; a new
+// release is told once, also after a failed send and a restart.
+func TestPass(t *testing.T) {
+	w := newWorld(t)
+	w.source.groups[ann] = []model.ReleaseGroup{album("1", today()), album("2", "1990")}
+	if err := w.Watch([]model.Artist{{ID: bo, Name: "Bo"}, {ID: ann, Name: "Ann"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	w.outbox.down = true
+	now := time.Now()
+	w.pass(t, now)
+	if len(w.source.asked) != 2 || len(w.outbox.sent) != 0 {
+		t.Fatalf("asked %v, sent %q", w.source.asked, w.outbox.sent)
+	}
+
+	// Sent on the next pass; Bo failed, so he is asked again, Ann is not.
+	w.outbox.down = false
+	w.pass(t, now.Add(time.Hour))
+	want := "Neue Veröffentlichungen\nAnn – Title 1 (Album, " + today() + ")"
+	if len(w.outbox.sent) != 1 || w.outbox.sent[0] != want || len(w.source.asked) != 3 || w.source.asked[2] != bo {
+		t.Fatalf("asked %v, sent %q", w.source.asked, w.outbox.sent)
+	}
+
+	w.open(t)
+	w.pass(t, now.Add(25*time.Hour))
+	if len(w.outbox.sent) != 1 || len(w.source.asked) != 5 {
+		t.Errorf("asked %d times, sent %q", len(w.source.asked), w.outbox.sent)
+	}
+}
+
+// An announced release is told on its day; a hidden one never.
+func TestPassAnnounced(t *testing.T) {
+	w := newWorld(t)
+	release := time.Now().AddDate(0, 0, 3)
+	w.source.groups[ann] = []model.ReleaseGroup{album("1", release.Format(model.DateFormat)), album("2", today())}
+	if err := w.Watch([]model.Artist{{ID: ann, Name: "Ann"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Hide(album("2", "").ID); err != nil {
+		t.Fatal(err)
+	}
+
+	w.pass(t, time.Now())
+	got, err := w.Overview()
+	if err != nil || len(got.Announced) != 1 || len(got.Fresh) != 0 || len(w.outbox.sent) != 0 {
+		t.Fatalf("%+v, %q, %v", got, w.outbox.sent, err)
+	}
+	w.pass(t, release)
+	if len(w.outbox.sent) != 1 {
+		t.Errorf("sent %q", w.outbox.sent)
+	}
+}
+
+// Twenty releases are named, the rest counted, all of them told.
+func TestMessageCut(t *testing.T) {
+	w := newWorld(t)
+	for i := range maxLines + 5 {
+		w.source.groups[ann] = append(w.source.groups[ann], album(fmt.Sprint(i), today()))
+	}
+	if err := w.Watch([]model.Artist{{ID: ann, Name: "Ann"}}); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t, time.Now())
+	w.pass(t, time.Now())
+	if len(w.outbox.sent) != 1 {
+		t.Fatalf("sent %d", len(w.outbox.sent))
+	}
+	lines := strings.Split(w.outbox.sent[0], "\n")
+	if len(lines) != maxLines+2 || lines[len(lines)-1] != "und 5 weitere" {
+		t.Errorf("%d lines, last %q", len(lines), lines[len(lines)-1])
+	}
+}
+
+// A hit of the inbox is told once, also when it is reported again after a
+// restart; another release of the folder is told anew.
+func TestReport(t *testing.T) {
+	w := newWorld(t)
+	hit := model.Hit{Folder: "prepare/Fog", ReleaseID: "one", Artist: "Ann", Title: "Fog"}
+	w.Report(hit)
+	w.pass(t, time.Now())
+	w.open(t)
+	w.Report(hit)
+	w.pass(t, time.Now())
+	if len(w.outbox.sent) != 1 || w.outbox.sent[0] != "Treffer im Eingang\nTreffer für Ann – Fog (prepare/Fog)" {
+		t.Fatalf("sent %q", w.outbox.sent)
+	}
+
+	hit.ReleaseID = "two"
+	w.Report(hit)
+	w.outbox.down = true
+	w.pass(t, time.Now())
+	w.outbox.down = false
+	w.pass(t, time.Now())
+	if len(w.outbox.sent) != 2 {
+		t.Errorf("sent %q", w.outbox.sent)
+	}
+}
+
+// The address of the messages is in no log.
+func TestNoSecretLogged(t *testing.T) {
+	const secret = "s3cretkey"
+	refuses := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, r.URL.String(), http.StatusForbidden)
+	}))
+	defer refuses.Close()
+	client, err := notify.New(refuses.URL+"/notify/"+secret, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	defer slog.SetDefault(before)
+
+	w := newWorld(t)
+	w.sender = client
+	w.Report(model.Hit{Folder: "prepare/Fog", ReleaseID: "one"})
+	w.pass(t, time.Now())
+	if !strings.Contains(log.String(), "403") || strings.Contains(log.String(), secret) {
+		t.Errorf("log: %s", log.String())
+	}
+}
+
+// Requests run in the queue of the service, which Run serves.
+func TestRun(t *testing.T) {
+	w := newWorld(t)
+	w.source.groups[ann] = []model.ReleaseGroup{album("1", "1990")}
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { w.Run(ctx); close(done) }()
+	defer func() { stop(); <-done }()
+
+	if err := w.AskSearch(" Ann "); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.AskReleases(ann); err != nil {
+		t.Fatal(err)
+	}
+	var found Search
+	var page Discography
+	for deadline := time.Now().Add(30 * time.Second); !found.Done || page.All != 1; time.Sleep(time.Millisecond) {
+		var err error
+		if page, err = w.Discography(ann); err != nil || time.Now().After(deadline) {
+			t.Fatalf("%+v, %+v, %v", found, page, err)
+		}
+		found = w.Searched("Ann")
+	}
+	if len(found.Found) != 1 || page.Watched || page.Name != ann {
+		t.Errorf("%+v, %+v", found, page)
+	}
+	if err := w.AskReleases("x"); !errors.Is(err, ErrID) {
+		t.Errorf("no ID: %v", err)
+	}
+}
