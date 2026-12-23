@@ -104,13 +104,13 @@
 | B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden (gebaut: je Veröffentlichungsgruppe einmal, „Ausblenden“; bisher ist MusicBrainz die einzige Quelle, #87) | M | 5 |
 | B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #87) | S | 5 |
 | B-05 | Labels und Reihen beobachten, etwa für Spielemusik | S | 5 |
-| P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (begonnen: Treiber und Beschreibung, #84; offen: Seite) | M | 5 |
+| P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (gebaut: Treiber und Beschreibung, #84; Seite „Nachschub“ mit Reihenfolge, an/aus, Einstellungen und Anmeldung, #88) | M | 5 |
 | P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität | M | 5 |
-| P-03 | Reihenfolge der Quellen; schlägt eine fehl, folgt die nächste | M | 5 |
-| P-04 | Warteschlange mit Fortschritt, Anhalten, Wiederholen; Grenze je Plugin | M | 5 |
-| P-05 | Vor der Übergabe Titelzahl, Längen und Lesbarkeit prüfen; Durchgefallenes mit Begründung zurückhalten | M | 5 |
-| P-06 | Einzelnes Album oder URL von Hand holen | M | 5 |
-| P-07 | Nie laden, was schon in gleicher oder besserer Qualität da ist | M | 5 |
+| P-03 | Reihenfolge der Quellen; schlägt eine fehl, folgt die nächste (gebaut: Adresse und „Ersten Treffer holen“ fragen der Reihe nach, #88) | M | 5 |
+| P-04 | Warteschlange mit Fortschritt, Anhalten, Wiederholen; Grenze je Plugin (gebaut: ein Abruf je Plugin, übersteht Neustarts, #88) | M | 5 |
+| P-05 | Vor der Übergabe Titelzahl, Längen und Lesbarkeit prüfen; Durchgefallenes mit Begründung zurückhalten (gebaut: „Trotzdem übergeben“ oder „Löschen“, #88) | M | 5 |
+| P-06 | Einzelnes Album oder URL von Hand holen (gebaut: Suche mit Trefferliste oder Adresse, #88) | M | 5 |
+| P-07 | Nie laden, was schon in gleicher oder besserer Qualität da ist (gebaut: nach Künstler, Titel und Titelzahl; „Trotzdem holen“, #88) | M | 5 |
 
 ## Allgemein
 

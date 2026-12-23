@@ -42,6 +42,12 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 
 **Künstler:** Auf „Künstler“ beobachtest du Künstler (Vorschläge: Albumkünstler mit mindestens 3 Alben, oder eine Suche bei MusicBrainz). Kontor fragt ihre Veröffentlichungen einmal am Tag und zeigt, was neu oder angekündigt ist und in der Bibliothek fehlt; je Künstler wählst du Arten und ab wann. Das geht auch bei `read_only`. Sollen Meldungen hinausgehen (neue Veröffentlichungen, Treffer für Alben in `prepare`), steht die Adresse einer Apprise-API (`…/notify/<Schlüssel>`) oder eines Webhooks in `KONTOR_NOTIFY_URL`; sie ist ein Geheimnis und steht in keiner Datei. Ohne sie bleibt nur die Seite.
 
+**Nachschub:** Plugins liegen je in einem Ordner unter `plugins/` im Konfigurationsordner ([plugins/README.md](plugins/README.md)); die Seite „Nachschub“ holt damit Alben. Geladenes prüft Kontor selbst (in `staging/`) und übergibt es an `auto` im Eingang; bei `read_only` wird nichts geholt. Anmeldungen und Einstellungen der Plugins stehen verschlüsselt in `kontor.db`, der Schlüssel nur in der Umgebung:
+
+| Variable | Inhalt |
+|---|---|
+| `KONTOR_SECRET_KEY` | Schlüssel für Geheimnisse: `openssl rand -base64 32`. Ohne ihn gehen nur Plugins ohne Anmeldung und Einstellungen |
+
 **Genres:** Mit einem API-Schlüssel von Last.fm in der Umgebungsvariable `KONTOR_LASTFM_KEY` bekommen Titel ohne Genre beim Import welche (`genres:`); ohne Schlüssel keine.
 
 Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern in einer Viertelstunde lehnt Kontor jede Anmeldung ab, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.

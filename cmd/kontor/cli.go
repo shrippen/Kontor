@@ -27,6 +27,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/change"
+	"kontor/internal/services/fetch"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
@@ -91,6 +92,7 @@ type app struct {
 	inbox   *inbox.Service
 	library *library.Service
 	history *history.Service
+	fetch   *fetch.Service
 	queue   *jobs.Queue
 	artists *watch.Service
 	auth    *auth.Service
@@ -148,11 +150,30 @@ func open() (*app, error) {
 		inbox:   in,
 		library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
 		history: history.New(changes, log, queue),
+		fetch:   newFetch(d, dir, set, changes, rules.Paths.Name),
 		queue:   queue,
 		artists: artists,
 		auth:    auth.New(repos.NewAuth(d)),
 		refresh: refresh,
 	}, nil
+}
+
+// newFetch wires the service that gets albums through plugins.
+func newFetch(d *sql.DB, dir string, set settings.Settings, changes *change.Service, name fetch.Namer) *fetch.Service {
+	mode := fetch.Fetching
+	if set.ReadOnly {
+		mode = fetch.ReadOnly
+	}
+	// The plugins get absolute folders: they work in their own.
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		abs = dir
+	}
+	return fetch.New(fetch.Parts{
+		Downloads: repos.NewDownloads(d), Plugins: repos.NewPlugins(d), Albums: repos.NewAlbums(d), Matches: repos.NewMatches(d),
+		Changes: changes, Inbox: set.Folders(), Name: name, Dir: filepath.Join(abs, pluginDir), Staging: filepath.Join(abs, stagingDir),
+		Secret: os.Getenv(secretEnv), Mode: mode,
+	})
 }
 
 // useSound has the inbox find loudness, tempo and key, as far as the settings

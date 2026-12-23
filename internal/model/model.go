@@ -15,7 +15,13 @@ const (
 	RootInbox   Root = "inbox"
 	RootLibrary Root = "library"
 	RootTrash   Root = "trash"
+	// RootStaging is where plugins load into. It is no music folder: no
+	// setting names it, only the check of what a plugin fetched reads it.
+	RootStaging Root = "staging"
 )
+
+// LaneAuto is the inbox folder that imports by itself.
+const LaneAuto = "auto"
 
 // Place is a file or folder below a root, e.g. library + "Artist/[2018] Album".
 type Place struct {

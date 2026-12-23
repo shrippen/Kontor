@@ -1,0 +1,153 @@
+package fetch
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"kontor/internal/drivers/plugin"
+	"kontor/internal/model"
+)
+
+var (
+	// ErrEmpty means the form names no album.
+	ErrEmpty = errors.New("name an artist and a title, or an address")
+	// ErrAddress means the address is not of the web.
+	ErrAddress = errors.New("need an address of http or https")
+	// ErrNoHit means the hit is of an older search.
+	ErrNoHit = errors.New("this hit is gone; search again")
+)
+
+// search is the last one the owner asked for; in memory only.
+type search struct {
+	id            int
+	artist, title string
+	running       bool
+	hits          []Hit
+	refs          []plugin.Release // as the plugins named them, by hit
+	failed        []model.Flaw
+}
+
+// Hit is one release a search found.
+type Hit struct {
+	Plugin  string
+	Title   string
+	Artist  string
+	Date    string
+	Tracks  int
+	Quality model.Quality
+}
+
+// Search asks every plugin for an album, beside the caller (P-06).
+func (s *Service) Search(artist, title string) error {
+	artist, title = short(strings.TrimSpace(artist)), short(strings.TrimSpace(title))
+	if artist == "" && title == "" {
+		return ErrEmpty
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows, err := s.ordered()
+	if err != nil {
+		return err
+	}
+	s.found = search{id: s.found.id + 1, artist: artist, title: title, running: true}
+	id := s.found.id
+	var asked []*source
+	for _, row := range rows {
+		if src := s.sources[row.Name]; row.Enabled && src.can(plugin.CanSearch) && src.can(plugin.CanFetch) {
+			asked = append(asked, src)
+		}
+	}
+	s.start(func(ctx context.Context) {
+		for _, src := range asked {
+			s.ask(ctx, id, src, plugin.Query{Artist: artist, Title: title})
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.found.id == id {
+			s.found.running = false
+		}
+	})
+	return nil
+}
+
+// ask adds the hits of one plugin to the search id, unless a newer one runs.
+func (s *Service) ask(ctx context.Context, id int, src *source, query plugin.Query) {
+	name := src.plugin.Name
+	var releases []plugin.Release
+	access, err := s.access(src)
+	flaw := model.Flaw{Kind: model.FlawKey, Plugin: name}
+	if err == nil {
+		if releases, err = src.plugin.Search(ctx, access, query); err != nil {
+			flaw = pluginFlaw(err)
+			flaw.Plugin = name
+		}
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.found.id != id {
+		return
+	}
+	if err != nil {
+		s.found.failed = append(s.found.failed, flaw)
+		return
+	}
+	for _, r := range releases {
+		if r.Ref == "" {
+			continue
+		}
+		s.found.refs = append(s.found.refs, r)
+		s.found.hits = append(s.found.hits, Hit{Plugin: name, Title: short(r.Title), Artist: short(r.Artist),
+			Date: short(r.Date), Tracks: max(r.Tracks, 0), Quality: qualityOf(r.Quality)})
+	}
+}
+
+// Take queues the hit at index of the search id.
+func (s *Service) Take(id, index int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id != s.found.id || index < 0 || index >= len(s.found.hits) {
+		return ErrNoHit
+	}
+	hit, release := s.found.hits[index], s.found.refs[index]
+	return s.add(model.Download{Plugin: hit.Plugin, Ref: release.Ref, Artist: hit.Artist, Title: hit.Title,
+		Barcode: short(release.Barcode), Tracks: hit.Tracks, Release: hit.Quality})
+}
+
+// Queue takes an album without a choice: the plugins are asked one after
+// the other (P-03). Both names are needed to tell a hit that fits.
+func (s *Service) Queue(artist, title string) error {
+	artist, title = short(strings.TrimSpace(artist)), short(strings.TrimSpace(title))
+	if artist == "" || title == "" {
+		return ErrEmpty
+	}
+	return s.add(model.Download{Artist: artist, Title: title})
+}
+
+// Address queues an album by its address: the plugins are asked for it one
+// after the other.
+func (s *Service) Address(text string) error {
+	found := address(strings.TrimSpace(text))
+	if found == "" {
+		return ErrAddress
+	}
+	return s.add(model.Download{URL: found})
+}
+
+// add puts a download in line.
+func (s *Service) add(d model.Download) error {
+	d.State, d.Created = model.DownloadWaiting, time.Now()
+	_, err := s.downloads.Add(d)
+	s.poke()
+	return err
+}
+
+// results copies the search for a page; s.mu is held.
+func (s *Service) results() Results {
+	return Results{ID: s.found.id, Artist: s.found.artist, Title: s.found.title, Running: s.found.running,
+		Hits: slices.Clone(s.found.hits), Failed: slices.Clone(s.found.failed)}
+}
