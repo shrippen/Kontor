@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"maps"
 	"net/http"
@@ -33,6 +34,7 @@ const mix = "preview/Mix"
 type mixWorld struct {
 	*Service
 	changes *repos.Changes
+	db      *sql.DB
 }
 
 func splitRules(t *testing.T) *paths.Rules {
@@ -63,7 +65,7 @@ func newMix(t *testing.T) mixWorld {
 		t.Fatal(err)
 	}
 	s := New(folders, musicbrainz.New(mb.URL, "test"), nil, changes, repos.NewMatches(d), repos.NewAlbums(d), Rules{Paths: splitRules(t), Sure: 95, Quiet: 30 * time.Second}, jobs.New())
-	w := mixWorld{s, log}
+	w := mixWorld{s, log, d}
 
 	for name, album := range map[string]string{"01.flac": "Fog", "02.flac": "Fog", "CD2/01.flac": "Sea"} {
 		w.audio(t, name, model.Tags{"ALBUM": {album}, "ALBUMARTIST": {"Ann"}, "ARTIST": {"Ann"}, "TITLE": {album + " " + name[len(name)-7:len(name)-5]}})

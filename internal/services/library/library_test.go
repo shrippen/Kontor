@@ -428,6 +428,24 @@ func TestScanAfterShelfMigration(t *testing.T) {
 	}
 }
 
+// An m4b beside other music was no track before Kontor read m4b. Migration
+// 0031 takes the time of such a file away: the next scan reads its folder.
+func TestScanBeforeM4B(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/Mixed/1.mp3", model.Tags{"ALBUM": {"Mixed"}})
+	w.audio(t, "A/Mixed/2.m4b", model.Tags{"ALBUM": {"Mixed"}})
+	w.audio(t, "A/Other/1.mp3", model.Tags{"ALBUM": {"Other"}})
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+	if _, err := w.db.Exec("DELETE FROM tracks WHERE name = '2.m4b'; UPDATE files SET changed = 0 WHERE name LIKE '%.m4b'"); err != nil {
+		t.Fatal(err)
+	}
+
+	w.scan(t, library.Result{Albums: 2, Read: 1})
+	if entry, err := w.library.Album("A/Mixed"); err != nil || len(entry.Tracks) != 2 {
+		t.Errorf("%d tracks, %v", len(entry.Tracks), err)
+	}
+}
+
 // After a scan the page proposes what the albums need: here a folder the
 // rules spell with other capitals, and one the rules want elsewhere.
 func TestHints(t *testing.T) {

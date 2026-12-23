@@ -39,7 +39,7 @@ func checked(t *testing.T, name string, data []byte) model.Damage {
 func TestCheckWhole(t *testing.T) {
 	old := append([]byte("TAG"), make([]byte, 125)...)
 	ape := append([]byte("APETAGEX\xd0\x07\x00\x00\x20\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"), make([]byte, 8)...)
-	for _, name := range []string{"noise.flac", "noise.mp3", "plain.mp3", "noise.ogg", "noise.opus", "noise.m4a", "noise.wav"} {
+	for _, name := range []string{"noise.flac", "noise.mp3", "plain.mp3", "noise.ogg", "noise.opus", "noise.m4a", "chapters.m4b", "noise.wav"} {
 		data := sample(t, name)
 		if got := checked(t, name, data); got != model.Whole {
 			t.Errorf("%s: %q", name, got)
@@ -74,10 +74,12 @@ func TestCheckCut(t *testing.T) {
 	}
 
 	// An MP4 that ends between two boxes lacks one it needs.
-	m4a := sample(t, "noise.m4a")
-	for n := 1; n < len(m4a); n++ {
-		if got := checked(t, "noise.m4a", m4a[:n]); got == model.Whole {
-			t.Errorf("noise.m4a: %d of %d bytes are whole", n, len(m4a))
+	for _, name := range []string{"noise.m4a", "chapters.m4b"} {
+		mp4 := sample(t, name)
+		for n := 1; n < len(mp4); n++ {
+			if got := checked(t, name, mp4[:n]); got == model.Whole {
+				t.Errorf("%s: %d of %d bytes are whole", name, n, len(mp4))
+			}
 		}
 	}
 
@@ -210,7 +212,7 @@ func TestCheckAround(t *testing.T) {
 // A page of a website saved under the name of a song is no song.
 func TestCheckAlien(t *testing.T) {
 	page := slices.Repeat([]byte("<html>Not found</html>\n"), 50)
-	for _, name := range []string{"a.flac", "a.mp3", "a.ogg", "a.opus", "a.m4a", "a.wav"} {
+	for _, name := range []string{"a.flac", "a.mp3", "a.ogg", "a.opus", "a.m4a", "a.m4b", "a.wav"} {
 		if got := checked(t, name, page); got != model.Alien {
 			t.Errorf("%s: %q", name, got)
 		}
