@@ -40,6 +40,8 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 | `KONTOR_NAVIDROME_USER` | Benutzer |
 | `KONTOR_NAVIDROME_PASSWORD` | Passwort |
 
+**Künstler:** Auf „Künstler“ beobachtest du Künstler (Vorschläge: Albumkünstler mit mindestens 3 Alben, oder eine Suche bei MusicBrainz). Kontor fragt ihre Veröffentlichungen einmal am Tag und zeigt, was neu oder angekündigt ist und in der Bibliothek fehlt; je Künstler wählst du Arten und ab wann. Das geht auch bei `read_only`. Sollen Meldungen hinausgehen (neue Veröffentlichungen, Treffer für Alben in `prepare`), steht die Adresse einer Apprise-API (`…/notify/<Schlüssel>`) oder eines Webhooks in `KONTOR_NOTIFY_URL`; sie ist ein Geheimnis und steht in keiner Datei. Ohne sie bleibt nur die Seite.
+
 **Genres:** Mit einem API-Schlüssel von Last.fm in der Umgebungsvariable `KONTOR_LASTFM_KEY` bekommen Titel ohne Genre beim Import welche (`genres:`); ohne Schlüssel keine.
 
 Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern in einer Viertelstunde lehnt Kontor jede Anmeldung ab, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.

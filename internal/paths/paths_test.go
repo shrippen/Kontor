@@ -55,7 +55,7 @@ func TestTrack(t *testing.T) {
 		{"capwords", album("Various Artists", "Ghibli Piano Collection", "2012", "3CD set: 16/15/15 tracks"),
 			"Various Artists/[2012] Ghibli Piano Collection [3cd Set_ 16_15_15 Tracks]/01.02 Singer - Song.flac"},
 		{"no year", album("Hans Zimmer", "Black Hawk Down", "", ""), "Hans Zimmer/[0000] Black Hawk Down/01.02 - Song.flac"},
-		{"various by id", with(album("V.A.", "Sampler", "1999", ""), "MUSICBRAINZ_ALBUMARTISTID", variousArtistsID), "Various Artists/[1999] Sampler/01.02 Singer - Song.flac"},
+		{"various by id", with(album("V.A.", "Sampler", "1999", ""), "MUSICBRAINZ_ALBUMARTISTID", model.VariousArtistsID), "Various Artists/[1999] Sampler/01.02 Singer - Song.flac"},
 		{"soundtrack", with(album("Toshihiko Sahashi", "Seed", "2002", "limited"), "RELEASETYPE", "album", "soundtrack"), "Soundtracks/[2002] Seed/01.02  Singer - Song.flac"},
 		{"title ends in a dot", with(album("AC/DC", "B", "1975", ""), "TITLE", "T.N.T."), "AC_DC/[1975] B/01.02 - T.N.T_.flac"},
 		{"other spelling", with(album("A", "B", "", ""), "YEAR", "2001"), "A/[2001] B/01.02 - Song.flac"},

@@ -20,6 +20,7 @@ import (
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/watch"
 )
 
 // HealthPath answers while the server runs.
@@ -42,13 +43,14 @@ type server struct {
 	library *library.Service
 	inbox   *inbox.Service
 	history *history.Service
+	artists *watch.Service
 	auth    *auth.Service
 	pages   map[string]*template.Template
 }
 
 // Handler returns all routes.
-func Handler(lib *library.Service, in *inbox.Service, past *history.Service, signIn *auth.Service) http.Handler {
-	s := &server{library: lib, inbox: in, history: past, auth: signIn, pages: parse()}
+func Handler(lib *library.Service, in *inbox.Service, past *history.Service, artists *watch.Service, signIn *auth.Service) http.Handler {
+	s := &server{library: lib, inbox: in, history: past, artists: artists, auth: signIn, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -63,6 +65,14 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, sig
 
 	mux.HandleFunc("GET /{$}", s.shelf)
 	mux.HandleFunc("GET /bibliothek", s.wall)
+	mux.HandleFunc("GET "+artistsPath, s.artistsPage)
+	mux.HandleFunc("GET "+artistsPath+"/{id}", s.artistPage)
+	mux.HandleFunc("POST "+artistsPath+"/beobachten", s.watchArtists)
+	mux.HandleFunc("POST "+artistsPath+"/suchen", s.searchArtist)
+	mux.HandleFunc("POST "+artistsPath+"/ausblenden", s.hideRelease)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/profil", s.setProfile)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/fragen", s.askReleases)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/nicht-mehr", s.unwatch)
 	mux.HandleFunc("GET /auswertung", s.stats)
 	mux.HandleFunc("GET /wartung", s.upkeep)
 	mux.HandleFunc("GET /eingang", s.inboxPage)
@@ -94,7 +104,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, sig
 // parse reads every page together with the frame around it.
 func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "anmelden", "wartung", "eingang", "bestaetigen", "verlauf", "aenderung"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "anmelden", "wartung", "eingang", "bestaetigen", "verlauf", "aenderung", "kuenstler", "diskografie"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
 	}
@@ -146,7 +156,7 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
-	case errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
+	case errors.Is(err, watch.ErrID), errors.Is(err, watch.ErrSince), errors.Is(err, watch.ErrQuery), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside), errors.Is(err, inbox.ErrNoSplit), errors.Is(err, inbox.ErrMoved), errors.Is(err, change.ErrOccupied),

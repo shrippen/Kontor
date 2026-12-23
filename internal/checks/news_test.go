@@ -1,0 +1,90 @@
+package checks
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"kontor/internal/model"
+)
+
+func group(id, date, kind string, secondary ...string) model.ReleaseGroup {
+	return model.ReleaseGroup{ID: id, Title: id, Type: kind, Secondary: secondary, FirstDate: date}
+}
+
+func ids(news []model.News) string {
+	var out []string
+	for _, n := range news {
+		out = append(out, n.Group.ID)
+	}
+	return strings.Join(out, " ")
+}
+
+// From since on is new; a year or month without a day counts in that of
+// since; the future is announced.
+func TestNewsDates(t *testing.T) {
+	groups := map[string][]model.ReleaseGroup{"a": {
+		group("none", "", "Album"),
+		group("yearBefore", "2025", "Album"),
+		group("yearSame", "2026", "Album"),
+		group("monthBefore", "2026-05", "Album"),
+		group("monthSame", "2026-06", "Album"),
+		group("dayBefore", "2026-06-14", "Album"),
+		group("daySame", "2026-06-15", "Album"),
+		group("today", "2026-12-23", "Album"),
+		group("tomorrow", "2026-12-24", "Album"),
+		group("nextMonth", "2027-01", "Album"),
+		group("nextYear", "2027", "Album"),
+	}}
+	watched := []model.Watched{{ID: "a", Name: "Ann", Since: "2026-06-15", Kinds: []string{model.KindAlbum}}}
+
+	fresh, announced := News(watched, groups, Known{Today: "2026-12-23"})
+	if got := ids(fresh); got != "today daySame monthSame yearSame" {
+		t.Errorf("fresh: %s", got)
+	}
+	if got := ids(announced); got != "tomorrow nextYear nextMonth" && got != "tomorrow nextMonth nextYear" {
+		t.Errorf("announced: %s", got)
+	}
+}
+
+// Every kind of a release must be wanted; owned and hidden never show; one
+// of two watched artists comes once.
+func TestNewsKindsAndArtists(t *testing.T) {
+	groups := map[string][]model.ReleaseGroup{
+		"a": {group("album", "2026-02", "Album"), group("live", "2026-02", "Album", "Live"), group("demo", "2026-02", "Album", "Demo"),
+			group("single", "2026-02", "Single"), group("owned", "2026-02", "Album"), group("hidden", "2026-02", "Album"), group("shared", "2026-03", "EP")},
+		"b": {group("shared", "2026-03", "EP"), group("live", "2026-02", "Album", "Live")},
+	}
+	watched := []model.Watched{
+		{ID: "a", Name: "Ann", Since: "2026-01-01", Kinds: []string{model.KindAlbum, model.KindEP}},
+		{ID: "b", Name: "Bo", Since: "2026-01-01", Kinds: []string{model.KindAlbum, model.KindEP, model.KindLive}},
+	}
+
+	fresh, _ := News(watched, groups, Known{Today: "2026-12-23", Owned: map[string]string{"owned": "x"}, Hidden: map[string]bool{"hidden": true}})
+	if got := ids(fresh); got != "shared live album" {
+		t.Fatalf("fresh: %s", got)
+	}
+	if !reflect.DeepEqual(fresh[0].Artists, []string{"Ann", "Bo"}) || !reflect.DeepEqual(fresh[1].Artists, []string{"Bo"}) {
+		t.Errorf("artists: %v, %v", fresh[0].Artists, fresh[1].Artists)
+	}
+}
+
+func TestDiscography(t *testing.T) {
+	sections, have := Discography([]model.ReleaseGroup{
+		group("old", "2001", "Album"), group("new", "2020", "Album"), group("live", "2010", "Album", "Live"),
+		group("single", "2012", "Single"), group("untyped", "2012", ""),
+	}, map[string]string{"old": "Ann/Old"})
+
+	var got []string
+	for _, s := range sections {
+		var titles []string
+		for _, w := range s.Works {
+			titles = append(titles, w.Group.ID+":"+w.Folder)
+		}
+		got = append(got, s.Kind+"="+strings.Join(titles, ","))
+	}
+	want := []string{"Album=new:,old:Ann/Old", "Single=single:", "=untyped:", "Album · Live=live:"}
+	if have != 1 || !reflect.DeepEqual(got, want) {
+		t.Errorf("%d %q", have, got)
+	}
+}

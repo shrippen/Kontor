@@ -1,0 +1,8 @@
+{
+  "release-group-count": 3,
+  "release-group-offset": 0,
+  "release-groups": [
+    {"id": "bbbbbbbb-0000-0000-0000-000000000001", "title": "Open Sea", "primary-type": "Album", "secondary-types": [], "first-release-date": "2026-12-23", "disambiguation": ""},
+    {"id": "bbbbbbbb-0000-0000-0000-000000000002", "title": "Harbour", "primary-type": "Album", "secondary-types": ["Compilation", "Live"], "first-release-date": "2026-12", "disambiguation": "tour edition"}
+  ]
+}

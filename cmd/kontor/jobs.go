@@ -2,15 +2,24 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"log/slog"
 	"os"
 	"time"
 
+	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/drivers/navidrome"
+	"kontor/internal/drivers/notify"
+	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
+	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 )
+
+// notifyEnv is where messages go (B-04), an Apprise or webhook address. It
+// is a secret: only ever in the environment and in memory.
+const notifyEnv = "KONTOR_NOTIFY_URL"
 
 // The Navidrome login is only ever in the environment and in memory.
 const (
@@ -86,6 +95,26 @@ func (a *app) watchInbox(ctx context.Context) {
 		mode = inbox.OnlySearch
 	}
 	a.inbox.Watch(ctx, mode)
+}
+
+// newWatch watches artists and sends the messages, also about what the inbox
+// found. Its run (artists.Run) asks every artist once a day, also while
+// read-only: it changes no music.
+func newWatch(d *sql.DB, mb *musicbrainz.Client, in *inbox.Service) *watch.Service {
+	var sender watch.Sender
+	if address := os.Getenv(notifyEnv); address != "" {
+		client, err := notify.New(address, nil)
+		if err != nil {
+			slog.Warn("no messages are sent", "variable", notifyEnv, "err", err)
+		} else {
+			sender = client
+		}
+	}
+	artists := watch.New(repos.NewWatched(d), repos.NewAlbums(d), mb, sender)
+	if sender != nil {
+		in.OnHit(artists.Report)
+	}
+	return artists
 }
 
 // work does what the owner asks for on the pages (store, move, undo), one

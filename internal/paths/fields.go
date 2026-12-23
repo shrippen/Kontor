@@ -10,11 +10,7 @@ import (
 	"kontor/internal/wrkit"
 )
 
-// variousArtistsID is MusicBrainz' artist for compilations.
-const (
-	variousArtistsID = "89ad4ac3-39f7-470e-963a-56509c546377"
-	variousArtists   = "Various Artists"
-)
+const variousArtists = "Various Artists"
 
 // fields are the names a rule may use, spelled as in beets.
 var fields = map[string]func(model.Tags) string{
@@ -61,7 +57,7 @@ func year(name string) func(model.Tags) string {
 
 // Various says whether an album is by many artists.
 func Various(tags model.Tags) bool {
-	return wrkit.Get(tags, "MUSICBRAINZ_ALBUMARTISTID") == variousArtistsID || wrkit.Get(tags, model.TagAlbumArtist) == variousArtists
+	return wrkit.Get(tags, "MUSICBRAINZ_ALBUMARTISTID") == model.VariousArtistsID || wrkit.Get(tags, model.TagAlbumArtist) == variousArtists
 }
 
 func various(tags model.Tags) string {

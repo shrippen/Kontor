@@ -2,7 +2,7 @@
 <header class="hero-album">
   <div class="hero-glow" aria-hidden="true">{{template "art" .Art}}</div>
   <div class="hero-body">{{template "art" .Art}}
-    <div><h1>{{$a.Title}}</h1><p>{{$a.Artist}}</p>
+    <div><h1>{{$a.Title}}</h1><p>{{if .Artist}}<a href="/kuenstler/{{.Artist}}">{{$a.Artist}}</a>{{else}}{{$a.Artist}}{{end}}</p>
     <p class="num">{{if $a.Year}}{{$a.Year}} · {{end}}{{if $a.Type}}{{$a.Type}} · {{end}}{{t $l "album.tracks" (str $a.Tracks)}} · {{clock $a.Length}} · {{$a.Codec}}</p>
     {{if $a.Label}}<p>{{$a.Label}}{{if $a.Country}} · {{$a.Country}}{{end}}</p>{{end}}</div>
   </div>
