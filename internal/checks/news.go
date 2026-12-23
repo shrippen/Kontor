@@ -17,6 +17,8 @@ type Known struct {
 	Owned  map[string]string // album folder by release group
 	Hidden map[string]bool   // release groups the owner hid
 	Today  string            // e.g. 2026-12-23
+
+	Fetched map[string]bool // release groups handed to the downloads
 }
 
 // News picks what is new for the watched artists (B-03): a release group of
@@ -34,7 +36,10 @@ func News(watched []model.Watched, groups map[string][]model.ReleaseGroup, known
 				continue
 			}
 			if found[g.ID] == nil {
-				found[g.ID] = &model.News{Group: g}
+				found[g.ID] = &model.News{Group: g, By: artist, Fetched: known.Fetched[g.ID]}
+			}
+			if found[g.ID].By.Mode != model.WatchFetch && artist.Mode == model.WatchFetch {
+				found[g.ID].By = artist
 			}
 			found[g.ID].Artists = append(found[g.ID].Artists, artist.Name)
 		}
@@ -79,15 +84,15 @@ func after(date, today string) bool {
 
 // Discography sorts the release groups of an artist into sections by kind,
 // each newest first, and counts those the library holds (L-06).
-func Discography(groups []model.ReleaseGroup, owned map[string]string) (sections []model.Section, have int) {
+func Discography(groups []model.ReleaseGroup, known Known) (sections []model.Section, have int) {
 	byKind := map[string][]model.Work{}
 	for _, g := range groups {
 		kind := strings.TrimPrefix(strings.Join(append([]string{g.Type}, g.Secondary...), " · "), " · ")
-		folder, ok := owned[g.ID]
+		folder, ok := known.Owned[g.ID]
 		if ok {
 			have++
 		}
-		byKind[kind] = append(byKind[kind], model.Work{Group: g, Folder: folder})
+		byKind[kind] = append(byKind[kind], model.Work{Group: g, Folder: folder, Fetched: known.Fetched[g.ID]})
 	}
 
 	for kind, works := range byKind {

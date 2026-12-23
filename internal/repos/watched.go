@@ -21,8 +21,8 @@ func (r *Watched) Add(artist model.Watched) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec("INSERT OR IGNORE INTO watched (artist_id, name, since, kinds, added) VALUES (?, ?, ?, ?, ?)",
-		artist.ID, artist.Name, artist.Since, string(kinds), artist.Added.Unix())
+	_, err = r.db.Exec("INSERT OR IGNORE INTO watched (artist_id, name, since, kinds, added, mode, quality) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		artist.ID, artist.Name, artist.Since, string(kinds), artist.Added.Unix(), artist.Mode, artist.Quality)
 	return err
 }
 
@@ -32,19 +32,21 @@ func (r *Watched) Remove(id string) error {
 	return err
 }
 
-// SetProfile changes what an artist is watched for.
-func (r *Watched) SetProfile(id string, kinds []string, since string) error {
-	data, err := json.Marshal(kinds)
+// SetProfile changes what an artist is watched for; name and day of adding
+// stay.
+func (r *Watched) SetProfile(artist model.Watched) error {
+	data, err := json.Marshal(artist.Kinds)
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec("UPDATE watched SET kinds = ?, since = ? WHERE artist_id = ?", string(data), since, id)
+	_, err = r.db.Exec("UPDATE watched SET kinds = ?, since = ?, mode = ?, quality = ? WHERE artist_id = ?",
+		string(data), artist.Since, artist.Mode, artist.Quality, artist.ID)
 	return err
 }
 
 // All returns the watched artists by name.
 func (r *Watched) All() ([]model.Watched, error) {
-	rows, err := r.db.Query("SELECT artist_id, name, since, kinds, added FROM watched ORDER BY name COLLATE NOCASE, artist_id")
+	rows, err := r.db.Query("SELECT artist_id, name, since, kinds, added, mode, quality FROM watched ORDER BY name COLLATE NOCASE, artist_id")
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +57,7 @@ func (r *Watched) All() ([]model.Watched, error) {
 		var w model.Watched
 		var kinds string
 		var added int64
-		if err := rows.Scan(&w.ID, &w.Name, &w.Since, &kinds, &added); err != nil {
+		if err := rows.Scan(&w.ID, &w.Name, &w.Since, &kinds, &added, &w.Mode, &w.Quality); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(kinds), &w.Kinds); err != nil {
@@ -178,6 +180,31 @@ func (r *Watched) SetSeen(ids []string, state model.NewsState, at time.Time) err
 		}
 		return nil
 	})
+}
+
+// Fetched returns the release groups handed to the downloads.
+func (r *Watched) Fetched() (map[string]bool, error) {
+	rows, err := r.db.Query("SELECT group_id FROM news_fetched")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+// SetFetched keeps that a release was handed to the downloads.
+func (r *Watched) SetFetched(groupID string, at time.Time) error {
+	_, err := r.db.Exec("INSERT OR REPLACE INTO news_fetched (group_id, at) VALUES (?, ?)", groupID, at.Unix())
+	return err
 }
 
 // AddHit keeps a hit to be told; one known already stays as it is.

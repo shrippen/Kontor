@@ -3,6 +3,7 @@ package web_test
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -31,6 +32,28 @@ func credit(folder, artist, artistID, group string) model.Entry {
 	}
 }
 
+// visit gives shows, which reads a page and wants these parts on it, and
+// form, which sends one and wants this status.
+func visit(t *testing.T, server *httptest.Server) (shows func(string, ...string) string, form func(string, url.Values, int)) {
+	shows = func(path string, want ...string) string {
+		t.Helper()
+		code, body := get(t, server, path, "de")
+		for _, part := range want {
+			if code != http.StatusOK || !strings.Contains(body, part) {
+				t.Errorf("%s: %d, no %q", path, code, part)
+			}
+		}
+		return body
+	}
+	form = func(path string, values url.Values, want int) {
+		t.Helper()
+		if got := post(t, server, path, values, "same-origin"); got != want {
+			t.Errorf("POST %s %v: %d, want %d", path, values, got, want)
+		}
+	}
+	return shows, form
+}
+
 // From the suggestions to a watched artist with a new release, its
 // discography, hiding and stopping; the forms refuse what is not one.
 func TestArtistPages(t *testing.T) {
@@ -46,23 +69,7 @@ func TestArtistPages(t *testing.T) {
 	if err := albums.Put(entries); err != nil {
 		t.Fatal(err)
 	}
-	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
-	shows := func(path string, want ...string) string {
-		t.Helper()
-		code, body := get(t, server, path, "de")
-		for _, part := range want {
-			if code != http.StatusOK || !strings.Contains(body, part) {
-				t.Errorf("%s: %d, no %q", path, code, part)
-			}
-		}
-		return body
-	}
-	form := func(path string, values url.Values, want int) {
-		t.Helper()
-		if got := post(t, server, path, values, "same-origin"); got != want {
-			t.Errorf("POST %s %v: %d, want %d", path, values, got, want)
-		}
-	}
+	shows, form := visit(t, serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t))))
 
 	if body := shows("/kuenstler", "Vorschläge", "Alben: 3", `value="`+annID+`"`, "Noch wird niemand"); strings.Contains(body, "Various Artists") {
 		t.Error("Various Artists is suggested")
@@ -89,13 +96,14 @@ func TestArtistPages(t *testing.T) {
 	if body := shows("/kuenstler", "Far Shore"); strings.Contains(body, "Open Sea") {
 		t.Error("a hidden release shows")
 	}
-	form("/kuenstler/"+annID+"/profil", url.Values{"art": {"EP", "nonsense"}, "ab": {"2020-01-01"}}, http.StatusSeeOther)
+	form("/kuenstler/"+annID+"/profil", url.Values{"art": {"EP", "nonsense"}, "ab": {"2020-01-01"}, "modus": {"fetch"}, "qualitaet": {"hires"}}, http.StatusSeeOther)
 	all, err := watched.All()
-	if err != nil || len(all) != 1 || strings.Join(all[0].Kinds, " ") != "EP" || all[0].Since != "2020-01-01" {
+	if err != nil || len(all) != 1 || strings.Join(all[0].Kinds, " ") != "EP" || all[0].Since != "2020-01-01" || all[0].Mode != model.WatchFetch || all[0].Quality != model.QualityHiRes {
 		t.Errorf("profile: %+v, %v", all, err)
 	}
 
 	form("/kuenstler/"+annID+"/profil", url.Values{"ab": {"soon"}}, http.StatusBadRequest)
+	form("/kuenstler/"+annID+"/profil", url.Values{"ab": {"2020-01-01"}, "modus": {"always"}, "qualitaet": {"hires"}}, http.StatusBadRequest)
 	form("/kuenstler/beobachten", url.Values{"id": {"x"}}, http.StatusBadRequest)
 	form("/kuenstler/suchen", url.Values{"suche": {" "}}, http.StatusBadRequest)
 	form("/kuenstler/"+boID+"/fragen", nil, http.StatusSeeOther)
@@ -104,6 +112,33 @@ func TestArtistPages(t *testing.T) {
 	shows("/kuenstler?suche=Bo+%26+Co", "Kontor arbeitet")
 	form("/kuenstler/"+annID+"/nicht-mehr", nil, http.StatusSeeOther)
 	shows("/kuenstler", "Noch wird niemand")
+}
+
+// A new release goes to the downloads from both pages (B-02).
+func TestArtistFetch(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	watched := repos.NewWatched(d)
+	if err := watched.Add(model.Watched{ID: annID, Name: "Ann", Since: "2020-01-01", Kinds: []string{"Album"}, Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
+		t.Fatal(err)
+	}
+	if err := watched.SetGroups(annID, []model.ReleaseGroup{{ID: groupID(4), Title: "Open Sea", Type: "Album", FirstDate: "2021"}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	shows, form := visit(t, serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t))))
+
+	// Without a plugin there is nothing to press; asked for anyway, it waits.
+	if body := shows("/kuenstler"); strings.Contains(body, "/holen") {
+		t.Error("a release can be fetched without a plugin")
+	}
+	form("/kuenstler/"+annID+"/holen", url.Values{"werk": {groupID(7)}}, http.StatusNotFound)
+	form("/kuenstler/"+annID+"/holen", url.Values{"werk": {groupID(4)}}, http.StatusSeeOther)
+	shows("/kuenstler", "im Nachschub")
+	shows("/kuenstler/"+annID, "im Nachschub")
+	shows("/nachschub", "Open Sea")
 }
 
 // The page of the artists stays quick with a full library and 500 artists of

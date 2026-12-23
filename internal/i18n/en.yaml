@@ -92,6 +92,13 @@ watch.watched: Watched
 watch.nobody: "Nobody is watched yet: search below or pick from the suggestions."
 watch.discography: Discography
 watch.since: Tell from
+watch.mode: "New releases"
+watch.mode.tell: "tell me, I decide"
+watch.mode.fetch: "fetch at once"
+watch.mode.hint: "“Fetch at once” fetches all that came out since this day and the library lacks, through the plugins under “Downloads”."
+watch.want: "Quality to fetch"
+watch.fetch: "Fetch"
+watch.fetched: "in the downloads"
 watch.save: Save profile
 watch.ask: Ask now
 watch.stop: Stop watching

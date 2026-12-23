@@ -75,6 +75,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, art
 	mux.HandleFunc("POST "+artistsPath+"/{id}/profil", s.setProfile)
 	mux.HandleFunc("POST "+artistsPath+"/{id}/fragen", s.askReleases)
 	mux.HandleFunc("POST "+artistsPath+"/{id}/nicht-mehr", s.unwatch)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/holen", s.fetchRelease)
 	mux.HandleFunc("GET /auswertung", s.stats)
 	mux.HandleFunc("GET /wartung", s.upkeep)
 	mux.HandleFunc("GET /eingang", s.inboxPage)
@@ -154,7 +155,7 @@ func (s *server) renderAs(w http.ResponseWriter, r *http.Request, status int, pa
 }
 
 func (s *server) fail(w http.ResponseWriter, err error) {
-	if errors.Is(err, fetch.ErrNoDownload) || errors.Is(err, fetch.ErrNoPlugin) {
+	if errors.Is(err, fetch.ErrNoDownload) || errors.Is(err, fetch.ErrNoPlugin) || errors.Is(err, watch.ErrNoRelease) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
@@ -163,7 +164,7 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
-	case errors.Is(err, fetch.ErrEmpty), errors.Is(err, fetch.ErrAddress), errors.Is(err, watch.ErrID), errors.Is(err, watch.ErrSince), errors.Is(err, watch.ErrQuery), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
+	case errors.Is(err, fetch.ErrEmpty), errors.Is(err, fetch.ErrAddress), errors.Is(err, watch.ErrID), errors.Is(err, watch.ErrSince), errors.Is(err, watch.ErrChoice), errors.Is(err, watch.ErrQuery), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside), errors.Is(err, inbox.ErrNoSplit), errors.Is(err, inbox.ErrMoved), errors.Is(err, change.ErrOccupied),

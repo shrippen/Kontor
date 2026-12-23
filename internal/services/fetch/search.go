@@ -119,14 +119,18 @@ func (s *Service) Take(id, index int) error {
 }
 
 // Queue takes an album without a choice: the plugins are asked one after
-// the other (P-03). Both names are needed to tell a hit that fits.
-func (s *Service) Queue(artist, title string) error {
+// the other (P-03), for this quality. Both names are needed to tell a hit
+// that fits.
+func (s *Service) Queue(artist, title string, quality model.Quality) error {
 	artist, title = short(strings.TrimSpace(artist)), short(strings.TrimSpace(title))
 	if artist == "" || title == "" {
 		return ErrEmpty
 	}
-	return s.add(model.Download{Artist: artist, Title: title})
+	return s.add(model.Download{Artist: artist, Title: title, Quality: string(quality)})
 }
+
+// Ready says whether a plugin could fetch an album queued by its names.
+func (s *Service) Ready() bool { return len(s.inOrder()) > 0 }
 
 // Address queues an album by its address: the plugins are asked for it one
 // after the other.
@@ -140,9 +144,12 @@ func (s *Service) Address(text string) error {
 
 // add puts a download in line.
 func (s *Service) add(d model.Download) error {
-	d.State, d.Created, d.Quality = model.DownloadWaiting, time.Now(), wantedQuality
+	d.State, d.Created = model.DownloadWaiting, time.Now()
 	if d.Release != "" {
 		d.Quality = string(d.Release)
+	}
+	if d.Quality == "" {
+		d.Quality = wantedQuality
 	}
 	_, err := s.downloads.Add(d)
 	s.poke()

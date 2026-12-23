@@ -46,7 +46,18 @@ type Watched struct {
 	Since string   // releases from this day on are told, e.g. 2026-12-23
 	Kinds []string // the kinds wanted, e.g. Album, Live
 	Added time.Time
+
+	Mode    WatchMode
+	Quality Quality // to fetch it in
 }
+
+// WatchMode says what happens to a new release of an artist (B-02).
+type WatchMode string
+
+const (
+	WatchTell  WatchMode = "tell"  // told and listed; the owner fetches it or not
+	WatchFetch WatchMode = "fetch" // fetched at once
+)
 
 // NewsState says what became of a new release.
 type NewsState string
@@ -60,6 +71,8 @@ const (
 type News struct {
 	Group   ReleaseGroup
 	Artists []string // the watched artists it belongs to
+	By      Watched  // the first of them, or the first that fetches at once
+	Fetched bool     // handed to the downloads
 }
 
 // Credit is what an album of the library says of its artist and its work.
@@ -74,6 +87,8 @@ type Credit struct {
 type Work struct {
 	Group  ReleaseGroup
 	Folder string // "" when the library lacks it
+
+	Fetched bool // handed to the downloads
 }
 
 // Section is the works of one kind, e.g. "Album · Live".
