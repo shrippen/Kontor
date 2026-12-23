@@ -1,0 +1,9 @@
+{
+  "created": "2026-12-23T00:00:00.000Z",
+  "count": 2,
+  "offset": 0,
+  "artists": [
+    {"id": "aaaaaaaa-0000-0000-0000-000000000001", "score": 100, "name": "Night Ferry", "country": "JP", "disambiguation": "piano duo"},
+    {"id": "aaaaaaaa-0000-0000-0000-000000000002", "score": 62, "name": "The Night Ferry"}
+  ]
+}
