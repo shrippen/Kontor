@@ -446,6 +446,29 @@ func TestAlreadyThere(t *testing.T) {
 	}
 }
 
+// An album under its English name is there also when it is sought under the
+// one its release credits (artist_language).
+func TestAlreadyThereCredited(t *testing.T) {
+	const original = "久石譲"
+	r := newRig(t, "one")
+	r.write("one", "releases", strings.Replace(fog, `"ANN"`, `"`+original+`"`, 1))
+	lib := filepath.Join(r.folders[model.RootLibrary], "Joe Hisaishi/Fog")
+	for i := 1; i <= 2; i++ {
+		testkit.Audio(t, filepath.Join(lib, fmt.Sprintf("%d.flac", i)), model.Tags{model.TagAlbum: {"Fog"},
+			model.TagAlbumArtist: {"Joe Hisaishi"}, model.TagAlbumArtistCredit: {original}})
+	}
+	folder, err := scan.Folder(r.folders, model.Place{Root: model.RootLibrary, Rel: "Joe Hisaishi/Fog"})
+	check(t, err)
+	check(t, repos.NewAlbums(r.db).Put([]model.Entry{checks.Entry(folder)}))
+	r.start("", fetch.Fetching)
+
+	_, err = r.s.Queue(original, "Fog", model.QualityLossless)
+	check(t, err)
+	if got := r.ended(model.DownloadFailed); got.Have != "Joe Hisaishi/Fog" || there(r.inbox()) {
+		t.Fatalf("%+v", got)
+	}
+}
+
 func TestReadOnly(t *testing.T) {
 	r := newRig(t, "one")
 	r.start("", fetch.ReadOnly)
