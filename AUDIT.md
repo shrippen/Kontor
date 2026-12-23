@@ -47,6 +47,8 @@ Die Datei für die Befehle verbindet zugleich alle Teile miteinander: Datenbank,
 Wer danach plant, baut Vorhandenes neu oder übersieht, dass eine langsame Anfrage an Discogs das Einlagern aufhält. Vorschlag: diese Stellen berichtigen. Aufwand klein, Risiko keins (nur Beschreibung). Beleg: `ARCHITECTURE.md:31`, `ARCHITECTURE.md:140-150`, `internal/checks/hints.go:18-56`, `internal/checks/folders.go:26`, `internal/services/waiting/waiting.go:30-31`, `internal/services/waiting/choose.go:16`, `cmd/kontor/cli.go:154`, `cmd/kontor/jobs.go:185`.
 
 ### 8. Ob ein Text eine brauchbare Internetadresse ist, prüfen zwei Bausteine mit verschiedenen Grenzen.
+Behoben: #110
+
 Beide Prüfungen verlangen http oder https, einen Rechnernamen und kein Passwort in der Adresse. Die eine erlaubt 500 Zeichen, die andere 2000. Beide liefern Adressen für dasselbe Feld „Herkunft eines Albums“: Was ein Plugin meldet, darf länger sein als das, was du selbst eintragen darfst. Wer die Regel verschärft, etwa zum Schutz von Zugangsdaten, ändert leicht nur eine Stelle. Vorschlag: eine gemeinsame Prüfung neben der Funktion, die Zugangsschlüssel aus Adressen entfernt; die erlaubte Länge gibt der Aufrufer vor. Aufwand klein, Risiko gering (Tests für die Herkunft vorhanden). Beleg: `internal/services/inbox/source.go:21`, `internal/services/inbox/source.go:62-67`, `internal/services/fetch/deliver.go:26-27`, `internal/services/fetch/deliver.go:167-177`, `internal/model/address.go:11-31`.
 
 ### 9. Welche Antwort die Seite auf einen Fehler gibt, steht in einer langen Liste von Hand.

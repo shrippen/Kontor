@@ -40,7 +40,7 @@ func (s *Service) SetSource(folder, address string) error {
 	if address == "" {
 		return s.matches.SetSource(path.Base(folder), "")
 	}
-	if !isPage(address) {
+	if model.WebPage(address, longestSource) == nil {
 		return ErrSource
 	}
 
@@ -57,13 +57,6 @@ func (s *Service) SetSource(folder, address string) error {
 		return errors.Join(err, s.matches.SetSource(name, sources[name]))
 	}
 	return nil
-}
-
-// isPage says whether a text is the address of a web page. One with a
-// password is refused: it would be stored and sent to MusicBrainz.
-func isPage(text string) bool {
-	link, err := url.Parse(text)
-	return err == nil && len(text) <= longestSource && (link.Scheme == "https" || link.Scheme == "http") && link.Host != "" && link.User == nil
 }
 
 // comeFrom is the source of a folder among all, for the page.
