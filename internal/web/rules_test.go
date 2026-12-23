@@ -130,13 +130,9 @@ func TestSpeedRules(t *testing.T) {
 	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
 	form := url.Values{"regeln": {"rules: [{path: '$albumartist/$year $album%aunique{}/$title'}]"}}
 
-	start := time.Now()
-	if code, body := send(t, server.URL, tokens[server], "/wartung/regeln", "", form); code != http.StatusOK || !strings.Contains(body, "Diese Regeln: 0 von") {
-		t.Error(code, body[:min(len(body), 2000)])
-	}
-	took := time.Since(start)
-	t.Log(took)
-	if took > time.Second*raceSlowdown {
-		t.Errorf("took %v", took)
-	}
+	within(t, "trying rules", time.Second, func() {
+		if code, body := send(t, server.URL, tokens[server], "/wartung/regeln", "", form); code != http.StatusOK || !strings.Contains(body, "Diese Regeln: 0 von") {
+			t.Error(code, body[:min(len(body), 2000)])
+		}
+	})
 }
