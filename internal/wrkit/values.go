@@ -41,3 +41,15 @@ func Number(tags model.Tags, name string) int {
 	}
 	return 0
 }
+
+// Sooner says whether a date comes before another: the earlier one, or the
+// exact one of a year that the other names alone. "" comes last.
+func Sooner(date, than string) bool {
+	if date == "" || than == "" {
+		return date != "" && than == ""
+	}
+	if strings.HasPrefix(date, than) || strings.HasPrefix(than, date) {
+		return len(date) > len(than)
+	}
+	return date < than
+}

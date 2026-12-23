@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,7 +30,8 @@ const (
 // source answers with these releases by artist; a missing artist fails.
 type source struct {
 	groups map[string][]model.ReleaseGroup
-	err    error // beside the groups
+	err    error  // beside the groups
+	during func() // runs while a label is asked for
 	asked  []string
 }
 
@@ -52,6 +54,10 @@ func (s *source) Labels(_ context.Context, name string) ([]model.Artist, error) 
 
 func (s *source) LabelReleases(_ context.Context, id, since string) ([]model.ReleaseGroup, error) {
 	s.asked = append(s.asked, "label "+id+" "+since)
+	if during := s.during; during != nil {
+		s.during = nil
+		during()
+	}
 	return s.groups[id], s.err
 }
 
@@ -257,12 +263,7 @@ func TestCutDiscography(t *testing.T) {
 		t.Errorf("%+v, %v", page, err)
 	}
 
-	// After a restart only the number tells.
-	for i := range musicbrainz.MaxGroups {
-		w.source.groups[ann] = append(w.source.groups[ann], album(fmt.Sprint(i), "1990"))
-	}
-	w.pass(t, time.Now().Add(maxAge))
-	w.open(t)
+	w.open(t) // a restart
 	if page, err := w.Discography(ann); err != nil || !errors.Is(page.Failed, musicbrainz.ErrCut) {
 		t.Errorf("%v, %v", page.Failed, err)
 	}
@@ -289,9 +290,36 @@ func TestWatchAfterFailure(t *testing.T) {
 type likes struct {
 	artists []model.Artist
 	err     error
+	asked   atomic.Int32
 }
 
-func (l *likes) Favourites(context.Context) ([]model.Artist, error) { return l.artists, l.err }
+func (l *likes) Favourites(context.Context) ([]model.Artist, error) {
+	l.asked.Add(1)
+	return l.artists, l.err
+}
+
+// The favourites are read at the start and on the beat, not with each pass
+// the owner starts; the page says why there are none.
+func TestLikesOnBeat(t *testing.T) {
+	w := newWorld(t)
+	from := &likes{err: errors.New("down")}
+	w.UseFavourites(from)
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { w.Run(ctx); close(done) }()
+	defer func() { stop(); <-done }()
+
+	for range 3 {
+		w.poke()
+		time.Sleep(20 * time.Millisecond)
+	}
+	if n := from.asked.Load(); n != 1 {
+		t.Errorf("asked %d times", n)
+	}
+	if got, err := w.Overview(); err != nil || !got.Favourites || got.Unread == nil {
+		t.Errorf("%+v %v", got, err)
+	}
+}
 
 // Favourites come first, whatever their number of albums; one without an ID
 // gets that of the library, unless two artists share the name. An outage
@@ -505,5 +533,75 @@ func TestLabelsAndSeries(t *testing.T) {
 	}
 	if want := []string{"label " + ann + " " + today(), "series " + bo, "label " + ann + " 2020-01-01"}; !slices.Equal(w.source.asked, want) {
 		t.Errorf("asked %q", w.source.asked)
+	}
+}
+
+// An earlier day set while the label is asked for is not lost.
+func TestLabelDayWhileAsked(t *testing.T) {
+	w := newWorld(t)
+	if err := w.Watch(model.WatchLabel, []model.Artist{{ID: ann, Name: "Harbour"}}); err != nil {
+		t.Fatal(err)
+	}
+	w.source.during = func() {
+		if err := w.SetProfile(model.Watched{ID: ann, Since: "2020-01-01", Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
+			t.Error(err)
+		}
+	}
+	w.pass(t, time.Now())
+	if want := []string{"label " + ann + " " + today(), "label " + ann + " 2020-01-01"}; !slices.Equal(w.source.asked, want) {
+		t.Errorf("asked %q", w.source.asked)
+	}
+}
+
+// Not watched any more, a label stays one, with its name.
+func TestLabelUnwatched(t *testing.T) {
+	w := newWorld(t)
+	for _, asked := range []bool{false, true} {
+		if err := w.Watch(model.WatchLabel, []model.Artist{{ID: ann, Name: "Harbour"}}); err != nil {
+			t.Fatal(err)
+		}
+		if asked {
+			w.pass(t, time.Now())
+		}
+		if err := w.Unwatch(ann); err != nil {
+			t.Fatal(err)
+		}
+		page, err := w.Discography(ann)
+		if err != nil || page.Kind != model.WatchLabel || page.Name != "Harbour" || page.Watched || page.Asked.IsZero() == asked {
+			t.Errorf("asked %v: %+v, %v", asked, page, err)
+		}
+	}
+	w.source.asked = nil
+	if err := w.releases(context.Background(), ann, time.Now()); err != nil || len(w.source.asked) != 1 || !strings.HasPrefix(w.source.asked[0], "label ") {
+		t.Errorf("asked %q, %v", w.source.asked, err)
+	}
+}
+
+// A label that has a release of a watched artist too, later and under
+// another name, changes nothing for the artist, whatever it is called.
+func TestLabelBesideArtist(t *testing.T) {
+	for _, label := range []string{"A Records", "Z Records"} {
+		for _, mode := range []model.WatchMode{model.WatchTell, model.WatchFetch} {
+			w := newWorld(t)
+			w.getter.ready = true
+			late := album("1", time.Now().AddDate(0, 2, 0).Format(model.DateFormat))
+			late.Artist = "Ann feat. Bo"
+			w.source.groups[ann], w.source.groups[bo] = []model.ReleaseGroup{album("1", today())}, []model.ReleaseGroup{late}
+			watchToFetch(t, w, model.WatchFetch)
+			if err := w.Watch(model.WatchLabel, []model.Artist{{ID: bo, Name: label}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.SetProfile(model.Watched{ID: bo, Since: today(), Kinds: []string{model.KindAlbum}, Mode: mode, Quality: model.QualityLossless}); err != nil {
+				t.Fatal(err)
+			}
+			w.pass(t, time.Now())
+			page, err := w.Overview()
+			if err != nil || len(page.Fresh) != 1 || len(page.Announced) != 1 || len(w.outbox.sent) != 1 {
+				t.Errorf("%s: %+v, %q, %v", label, page, w.outbox.sent, err)
+			}
+			if len(w.getter.queued) != 1 || !strings.HasPrefix(w.getter.queued[0], "Ann – Title 1 ") {
+				t.Errorf("%s: queued %q", label, w.getter.queued)
+			}
+		}
 	}
 }
