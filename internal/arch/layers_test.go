@@ -32,6 +32,14 @@ var allowed = map[string][]string{
 	"internal/services/auth":    {"internal/repos"},
 	"internal/services/library": {"internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/paths"},
 
+	"internal/services/watch": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks"},
+
+	"internal/services/fetch": {"internal/services/change", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/crypto"},
+
+	"internal/services/waiting": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/wrkit"},
+
+	"internal/crypto": {},
+
 	"internal/repos": {"internal/db"},
 	"internal/db":    {},
 
@@ -44,6 +52,7 @@ var allowed = map[string][]string{
 	"internal/drivers/beets":       {},
 	"internal/drivers/musicbrainz": {"internal/wrkit"},
 	"internal/drivers/lyrics":      {},
+	"internal/drivers/notify":      {},
 	"internal/drivers/ffmpeg":      {},
 	"internal/drivers/navidrome":   {},
 	"internal/drivers/plugin":      {},
@@ -51,6 +60,7 @@ var allowed = map[string][]string{
 	"internal/drivers/lastfm":      {},
 	"internal/drivers/fpcalc":      {},
 	"internal/drivers/acoustid":    {},
+	"internal/drivers/discogs":     {},
 
 	"internal/checks": {"internal/wrkit"},
 	"internal/match":  {"internal/wrkit"},

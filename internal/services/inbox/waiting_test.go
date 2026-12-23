@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -312,5 +313,49 @@ func TestSearchKeepsNewProblem(t *testing.T) {
 	}
 	if got := w.row(t, "prepare/Fog").Problem; got != failed.Problem {
 		t.Errorf("problem %q, want %q", got, failed.Problem)
+	}
+}
+
+// A search that finds a sure release for a folder of prepare reports it, the
+// first one too; one of preview or one not sure does not (W-03).
+func TestReportHit(t *testing.T) {
+	w := newWait(t)
+	var told []model.Hit
+	w.OnHit(func(hit model.Hit) error {
+		told = append(told, hit)
+		return nil
+	})
+	sure := []model.Candidate{{ReleaseID: "rel-1", Artist: "Ann", Title: "Fog", Match: 99}}
+
+	tell := func(f model.Found) {
+		if err := w.report(f); err != nil {
+			t.Error(err)
+		}
+	}
+	tell(model.Found{Folder: "preview/Fog", Candidates: sure})
+	tell(model.Found{Folder: "prepare/Fog", Candidates: []model.Candidate{{ReleaseID: "rel-1", Match: 50}}})
+	tell(model.Found{Folder: "prepare/Fog", Candidates: sure, Problem: "broken"})
+	tell(model.Found{Folder: "prepare/Fog", Candidates: sure})
+
+	want := []model.Hit{{Folder: "prepare/Fog", ReleaseID: "rel-1", Artist: "Ann", Title: "Fog"}}
+	if !reflect.DeepEqual(told, want) {
+		t.Errorf("told %+v", told)
+	}
+}
+
+// A hit is reported before its search is stored: else a crash in between, or
+// a report that fails, would lose it, as a sure folder is not searched again.
+func TestReportFirst(t *testing.T) {
+	w := newWait(t, "prepare/Fog")
+	broken := errors.New("broken")
+	w.OnHit(func(model.Hit) error { return broken })
+
+	found := model.Found{Folder: "prepare/Fog", Candidates: []model.Candidate{{ReleaseID: "rel-1", Match: 99}}}
+	if err := w.keepFound(context.Background(), found); !errors.Is(err, broken) {
+		t.Errorf("%v", err)
+	}
+	all, err := w.matches.All()
+	if err != nil || len(all) != 0 {
+		t.Errorf("stored %+v, %v", all, err)
 	}
 }

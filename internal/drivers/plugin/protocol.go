@@ -78,6 +78,8 @@ type Query struct {
 	Title   string `json:"title,omitempty"`
 	Barcode string `json:"barcode,omitempty"`
 	Tracks  int    `json:"tracks,omitempty"`
+	// URL is an address the user gave instead of the rest.
+	URL string `json:"url,omitempty"`
 }
 
 // Release is an album a plugin knows. Ref is what Fetch takes.

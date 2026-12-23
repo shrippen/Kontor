@@ -16,7 +16,7 @@ import (
 
 const (
 	// autoLane is the inbox folder whose sure albums import themselves (E-01).
-	autoLane = "auto"
+	autoLane = model.LaneAuto
 	// previewLane is the inbox folder whose albums are searched and wait.
 	previewLane = "preview"
 )
@@ -60,8 +60,12 @@ func (s *Service) importOnce(ctx context.Context, f model.Found, release string)
 	return s.importLocked(ctx, f, release)
 }
 
-// errThere means the library holds an album of the release already.
-var errThere = errors.New("this release is in the library already")
+var (
+	// errThere means the library holds an album of the release already.
+	errThere = errors.New("this release is in the library already")
+	// errNamed means it holds one of the same artist and title.
+	errNamed = errors.New("an album of this name is in the library already")
+)
 
 // importLocked is importOnce with storing held.
 func (s *Service) importLocked(ctx context.Context, f model.Found, release string) error {
@@ -88,14 +92,12 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 		return nil
 	}
 
-	// An album of this release is in the library already: the folder
-	// waits for the owner (E-10).
-	there, err := s.albums.OfRelease(release)
-	if err != nil {
+	// This album is in the library already: the folder waits for the
+	// owner (E-10).
+	if f.Problem, err = s.present(f, release); err != nil {
 		return err
 	}
-	if len(there) > 0 {
-		f.Problem = errThere.Error() + ": " + there[0]
+	if f.Problem != "" {
 		return s.matches.Set(f)
 	}
 
@@ -105,6 +107,32 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 		return err
 	}
 	return s.importOne(ctx, f, release)
+}
+
+// present says where the library holds an album of the release, or one of
+// the same artist and title: another edition, or a better copy of it (Z-05).
+// Empty when it holds none.
+func (s *Service) present(f model.Found, release string) (string, error) {
+	there, err := s.albums.OfRelease(release)
+	if err != nil {
+		return "", err
+	}
+	if len(there) > 0 {
+		return errThere.Error() + ": " + there[0], nil
+	}
+
+	for _, c := range f.Candidates {
+		if c.ReleaseID != release {
+			continue
+		}
+		name := nameOf(c.Artist, c.Title)
+		named, err := s.named(map[string]bool{name: true})
+		if err != nil || len(named[name]) == 0 {
+			return "", err
+		}
+		return errNamed.Error() + ": " + named[name][0], nil
+	}
+	return "", nil
 }
 
 // ready returns the stored searches in auto that are sure, whole, without a

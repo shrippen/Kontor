@@ -108,6 +108,7 @@ func TestImportGenresElse(t *testing.T) {
 		{"various", "Various Artists", lastFM{artist: []string{"Rock"}}, "", []string{"Various Artists - Fog"}, nil},
 		{"various by id", "V.A.", lastFM{artist: []string{"Rock"}}, "", []string{"V.A. - Fog"}, model.Tags{"MUSICBRAINZ_ALBUMARTISTID": {"89ad4ac3-39f7-470e-963a-56509c546377"}}},
 		{"soundtrack by type", "Hans", lastFM{artist: []string{"Rock"}}, "", []string{"Hans - Fog"}, model.Tags{model.TagReleaseType: {"album", "Soundtrack"}}},
+		{"soundtrack in one text", "Hans", lastFM{artist: []string{"Rock"}}, "", []string{"Hans - Fog"}, model.Tags{model.TagReleaseType: {"album; soundtrack"}}},
 		{"soundtrack", "soundtrack", lastFM{artist: []string{"Rock"}}, "", []string{"soundtrack - Fog"}, nil},
 		{"down", "Ann", lastFM{err: errors.New("down")}, "", []string{"Ann - Fog"}, nil},
 	}

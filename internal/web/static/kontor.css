@@ -15,7 +15,31 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
   .filter-layout{grid-template-columns:minmax(0,1fr)}
   .facets{flex-flow:row wrap}.facets>div{flex:1 1 9rem}
 }
-@media(max-width:640px){.nav-links{display:none}}
+@media(max-width:640px){.nav-links,.keys{display:none}}
+[data-item]{scroll-margin-top:5rem}
+tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .signin{max-width:22rem;margin:4rem auto}
 .scan-strip{max-width:var(--max-w-wide);margin:0 auto;padding:.8rem var(--gutter) 0}
 #liste{scroll-margin-top:5rem;margin-top:2rem}
+.reasons{overflow-wrap:anywhere}
+ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
+.watch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.9rem;padding:.4rem 0}
+.watch-since{max-width:22rem}
+.plain{border:0;margin:0;padding:0;min-width:0}
+.entry-sources{list-style:none;margin:0;padding:0}
+.entry-sources li{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center}
+.entry-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.6rem;padding:.3rem 0}
+.entry-option{display:block;padding:.6rem .8rem;border:1px solid var(--bg2);overflow-wrap:anywhere;cursor:pointer}
+.entry-option:has(:checked){border-color:var(--accent)}
+.entry-option ol{margin:.3rem 0 0;padding-left:1.8rem}
+.entry-steps{margin:0;padding-left:1.4rem;line-height:2}
+.entry-from{display:block;color:var(--fg2);font-size:.85em}
+.entry-disc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.9rem;padding:.4rem 0}
+.entry-tracks{list-style:none;margin:0;padding:0}
+.entry-tracks li{display:grid;grid-template-columns:4.5rem minmax(0,3fr) minmax(0,2fr) 3.5rem;gap:.5rem;align-items:center;padding:.3rem 0}
+@media(max-width:640px){.entry-tracks li{grid-template-columns:4.5rem minmax(0,1fr) 3.5rem;border-top:1px solid var(--bg2);padding:.6rem 0}.entry-tracks li>:nth-child(3){grid-column:1/-1;grid-row:2}}
+.stats-bars td:first-child{width:45%;overflow-wrap:anywhere}
+.stats-bars td:last-child{width:30%;vertical-align:middle}
+.stats-growth{height:13rem;grid-template-rows:minmax(0,1fr) auto}
+.rules-text{height:auto;font-family:var(--font-mono);font-size:.85rem;line-height:1.5;white-space:pre;overflow-x:auto}
+#ergebnis{scroll-margin-top:5rem}

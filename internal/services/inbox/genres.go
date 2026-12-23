@@ -93,7 +93,7 @@ func (s *Service) mayFill(wish plan.Wish) bool {
 // album: a compilation or a soundtrack, told as the path rules do.
 func collective(tags model.Tags) bool {
 	return paths.Various(tags) || slices.Contains(manyArtists, strings.ToLower(wrkit.Get(tags, model.TagAlbumArtist))) ||
-		slices.ContainsFunc(wrkit.Values(tags, model.TagReleaseType), func(kind string) bool { return strings.EqualFold(kind, soundtrack) })
+		slices.ContainsFunc(wrkit.Values(tags, model.TagReleaseType), func(kind string) bool { return strings.Contains(strings.ToLower(kind), soundtrack) })
 }
 
 // genreQuestion asks for the genres of an album, else for those of the

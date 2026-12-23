@@ -12,10 +12,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"go.senan.xyz/taglib"
+	"golang.org/x/crypto/bcrypt"
 
 	"kontor/internal/db"
 	"kontor/internal/files"
@@ -29,6 +31,8 @@ import (
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/waiting"
+	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
 	"kontor/internal/web"
@@ -69,6 +73,16 @@ func site(t *testing.T) *httptest.Server {
 // password is the owner's password in the tests.
 const password = "harbour lights"
 
+// passwordHash is its hash, made once and at the least cost: nearly every
+// test signs in, and the real cost took a second each under the race detector.
+var passwordHash = sync.OnceValue(func() string {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	if err != nil {
+		panic(err)
+	}
+	return string(hash)
+})
+
 // serve starts the pages, with a sign-in the requests of get carry.
 func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 	t.Helper()
@@ -80,10 +94,10 @@ func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 // words finds the lyrics of the previews, nil none.
 func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Folders, words inbox.Lyrics) (*httptest.Server, *inbox.Service) {
 	t.Helper()
-	signIn := auth.New(repos.NewAuth(d))
-	if err := signIn.SetPassword(password); err != nil {
+	if err := repos.NewAuth(d).SetPassword(passwordHash()); err != nil {
 		t.Fatal(err)
 	}
+	signIn := auth.New(repos.NewAuth(d))
 	token, err := signIn.SignIn(password)
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +110,8 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}, queue)
 	queues[in] = queue
 	past := history.New(changes, repos.NewChanges(d), queue)
-	server := httptest.NewServer(web.Handler(lib, in, past, signIn))
+	supply := supplyOf(t, d, changes)
+	server := httptest.NewServer(web.Handler(lib, in, past, watch.New(repos.NewWatched(d), repos.NewAlbums(d), nil, nil, supply), supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn))
 	t.Cleanup(server.Close)
 	tokens[server] = token
 	return server, in

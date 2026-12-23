@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{.Lang}}" data-theme="dark">
+<html lang="{{.Lang}}" data-theme="dark"{{if eq .Page "auswertung"}} data-own-lang{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -8,15 +8,17 @@
 <link rel="stylesheet" href="/static/kante/fonts.css">
 <link rel="stylesheet" href="/static/kante/shrippen.css">
 <link rel="stylesheet" href="/static/kontor.css">
+{{if eq .Page "auswertung"}}<script src="/static/kante/shrippen.js"></script>{{end}}
 </head>
 <body>
 <nav class="nav brand-on" aria-label="{{t .Lang "nav.label"}}"><div class="nav-inner">
   {{if eq .Page "anmelden"}}<span class="nav-brand">Kontor</span>{{else}}<a class="nav-brand" href="/">Kontor</a>
-  <div class="nav-links">{{template "navlinks" .}}</div>
+  <div class="nav-links">{{template "navmain" .}}{{template "navmore" .}}</div>
   <form method="post" action="/abmelden"><button class="btn btn-quiet btn-sm">{{t .Lang "signin.out"}}</button></form>{{end}}
 </div></nav>
 {{if ne .Page "anmelden"}}{{template "scan" .}}{{end}}
 <main id="view">{{template "page" .}}</main>
-{{if ne .Page "anmelden"}}<nav class="bottom-nav" aria-label="{{t .Lang "nav.label"}}">{{template "navlinks" .}}</nav>{{end}}
+{{if ne .Page "anmelden"}}<script src="/static/keys.js" defer></script>{{end}}
+{{if ne .Page "anmelden"}}<nav class="bottom-nav" aria-label="{{t .Lang "nav.label"}}">{{template "navmain" .}}<details class="dropdown"><summary>{{t .Lang "nav.more"}}</summary><div class="menu">{{template "navmore" .}}</div></details></nav>{{end}}
 </body>
 </html>

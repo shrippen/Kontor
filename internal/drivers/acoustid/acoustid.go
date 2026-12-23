@@ -40,17 +40,19 @@ const (
 // Client asks AcoustID.
 type Client struct {
 	client  *http.Client
-	key     string // secret: never part of an error
+	key     string // secret, as is user: never part of an error
+	user    string
 	limiter *rate.Limiter
 }
 
-// New returns a client with the API key of the application. A nil http is a
-// plain one with a timeout.
-func New(client *http.Client, key string) *Client {
+// New returns a client with the API key of the application and that of the
+// user, which lookups need from 2027 on. A nil http is a plain one with a
+// timeout.
+func New(client *http.Client, key, user string) *Client {
 	if client == nil {
 		client = &http.Client{Timeout: timeout}
 	}
-	return &Client{client: client, key: key, limiter: rate.NewLimiter(rate.Limit(perSecond), 1)}
+	return &Client{client: client, key: key, user: user, limiter: rate.NewLimiter(rate.Limit(perSecond), 1)}
 }
 
 // Lookup returns what AcoustID knows of a sound of this length; nothing for
@@ -58,6 +60,7 @@ func New(client *http.Client, key string) *Client {
 func (c *Client) Lookup(ctx context.Context, fingerprint string, length time.Duration) (model.Heard, error) {
 	data, status, err := c.post(ctx, url.Values{
 		"client":      {c.key},
+		"user":        {c.user},
 		"duration":    {strconv.Itoa(int(math.Round(length.Seconds())))},
 		"fingerprint": {fingerprint},
 		"meta":        {"recordings releases"},
@@ -72,7 +75,7 @@ func (c *Client) Lookup(ctx context.Context, fingerprint string, length time.Dur
 	return heard, nil
 }
 
-// post sends one request, the key in its body: an address ends up in logs.
+// post sends one request, the keys in its body: an address ends up in logs.
 func (c *Client) post(ctx context.Context, form url.Values) ([]byte, int, error) {
 	if err := c.limiter.Wait(ctx); err != nil {
 		return nil, 0, err

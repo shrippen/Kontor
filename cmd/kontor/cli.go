@@ -15,6 +15,7 @@ import (
 
 	"kontor/internal/db"
 	"kontor/internal/drivers/acoustid"
+	"kontor/internal/drivers/discogs"
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/drivers/fpcalc"
 	"kontor/internal/drivers/keyfinder"
@@ -29,10 +30,13 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/change"
+	"kontor/internal/services/fetch"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/waiting"
+	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 
 	"golang.org/x/term"
@@ -46,8 +50,10 @@ const (
 	replaceFlag = "--replace"
 	joinFlag    = "--join"
 
-	lastfmKeyEnv   = "KONTOR_LASTFM_KEY"
-	acoustidKeyEnv = "KONTOR_ACOUSTID_KEY"
+	lastfmKeyEnv    = "KONTOR_LASTFM_KEY"
+	acoustidKeyEnv  = "KONTOR_ACOUSTID_KEY"
+	acoustidUserEnv = "KONTOR_ACOUSTID_USER_KEY"
+	discogsEnv      = "KONTOR_DISCOGS_TOKEN"
 )
 
 // previewFlags are what preview may do with the album that is there.
@@ -93,9 +99,13 @@ type app struct {
 	inbox   *inbox.Service
 	library *library.Service
 	history *history.Service
+	fetch   *fetch.Service
 	queue   *jobs.Queue
+	artists *watch.Service
+	entries *waiting.Service
 	auth    *auth.Service
 	refresh *library.Refresh // nil: Navidrome is not told
+	source  *musicbrainz.Client
 }
 
 func configDir() string {
@@ -141,6 +151,15 @@ func open() (*app, error) {
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(in, set)
 	useFingerprint(in, set)
+	supply := newFetch(d, dir, set, changes, rules.Paths.Name)
+	artists := newWatch(d, mb, in, supply)
+	if client := newNavidrome(set); client != nil {
+		artists.UseFavourites(client)
+	}
+	entries := waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), mb, queue)
+	if token := os.Getenv(discogsEnv); token != "" {
+		entries.UseDiscogs(discogs.New(nil, token))
+	}
 	return &app{
 		set:     set,
 		db:      d,
@@ -149,10 +168,32 @@ func open() (*app, error) {
 		inbox:   in,
 		library: library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths),
 		history: history.New(changes, log, queue),
+		fetch:   supply,
 		queue:   queue,
+		artists: artists,
+		entries: entries,
 		auth:    auth.New(repos.NewAuth(d)),
 		refresh: refresh,
+		source:  mb,
 	}, nil
+}
+
+// newFetch wires the service that gets albums through plugins.
+func newFetch(d *sql.DB, dir string, set settings.Settings, changes *change.Service, name fetch.Namer) *fetch.Service {
+	mode := fetch.Fetching
+	if set.ReadOnly {
+		mode = fetch.ReadOnly
+	}
+	// The plugins get absolute folders: they work in their own.
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		abs = dir
+	}
+	return fetch.New(fetch.Parts{
+		Downloads: repos.NewDownloads(d), Plugins: repos.NewPlugins(d), Albums: repos.NewAlbums(d), Matches: repos.NewMatches(d),
+		Changes: changes, Inbox: set.Folders(), Name: name, Dir: filepath.Join(abs, pluginDir), Staging: filepath.Join(abs, stagingDir),
+		Secret: os.Getenv(secretEnv), Mode: mode,
+	})
 }
 
 // useSound has the inbox find loudness, tempo and key, as far as the settings
@@ -203,9 +244,9 @@ func useFingerprint(in *inbox.Service, set settings.Settings) {
 	if !set.Fingerprint {
 		return
 	}
-	key := os.Getenv(acoustidKeyEnv)
-	if key == "" {
-		slog.Info("searching without fingerprints: " + acoustidKeyEnv + " is not set")
+	key, user := os.Getenv(acoustidKeyEnv), os.Getenv(acoustidUserEnv)
+	if key == "" || user == "" {
+		slog.Info("searching without fingerprints: " + acoustidKeyEnv + " and " + acoustidUserEnv + " are not both set")
 		return
 	}
 	printer, err := fpcalc.New(fpcalc.Program)
@@ -213,7 +254,7 @@ func useFingerprint(in *inbox.Service, set settings.Settings) {
 		slog.Warn("searching without fingerprints", "err", err)
 		return
 	}
-	in.UseFingerprint(printer, acoustid.New(nil, key))
+	in.UseFingerprint(printer, acoustid.New(nil, key, user))
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {

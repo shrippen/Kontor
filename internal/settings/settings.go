@@ -120,13 +120,59 @@ type Settings struct {
 // Paths are the rules for folder and file names (package paths).
 type Paths struct {
 	Rules   []PathRule    `yaml:"rules"`
-	Replace []Replacement `yaml:"replace"`
-	MaxName int           `yaml:"max_name"`
+	Replace []Replacement `yaml:"replace,omitempty"`
+	MaxName int           `yaml:"max_name,omitempty"`
+}
+
+// ReadPaths reads rules as they stand below "paths:" in kontor.yaml, with
+// that line or without it.
+func ReadPaths(text string) (Paths, error) {
+	var file struct {
+		Paths Paths `yaml:"paths"`
+	}
+	var into any = &file.Paths
+	if hasKey(text, "paths") {
+		into = &file
+	}
+	if err := strict(text, into); err != nil && !errors.Is(err, io.EOF) {
+		return Paths{}, err
+	}
+	return file.Paths, nil
+}
+
+// hasKey says whether a text has a key at its top, whatever else is wrong.
+func hasKey(text, key string) bool {
+	var doc yaml.Node
+	if yaml.Unmarshal([]byte(text), &doc) != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
+		return false
+	}
+	pairs := doc.Content[0].Content
+	for i := 0; i < len(pairs); i += 2 { // key, value, key, value
+		if pairs[i].Value == key {
+			return true
+		}
+	}
+	return false
+}
+
+func strict(text string, into any) error {
+	dec := yaml.NewDecoder(strings.NewReader(text))
+	dec.KnownFields(true)
+	return dec.Decode(into)
+}
+
+// Text writes the rules as they stand in kontor.yaml.
+func (p Paths) Text() (string, error) {
+	var out strings.Builder
+	enc := yaml.NewEncoder(&out)
+	enc.SetIndent(2)
+	err := enc.Encode(map[string]Paths{"paths": p})
+	return out.String(), err
 }
 
 // PathRule is a path format for the albums that fit When.
 type PathRule struct {
-	When map[string]string `yaml:"when"`
+	When map[string]string `yaml:"when,omitempty"`
 	Path string            `yaml:"path"`
 }
 

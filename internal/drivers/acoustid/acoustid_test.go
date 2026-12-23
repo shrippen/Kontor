@@ -14,7 +14,10 @@ import (
 	"kontor/internal/model"
 )
 
-const secret = "s3cretkey"
+const (
+	secret     = "s3cretkey"
+	userSecret = "s3cretuser"
+)
 
 const (
 	first  = "11111111-1111-1111-1111-111111111111"
@@ -41,7 +44,7 @@ func server(t *testing.T, handler http.HandlerFunc) (*Client, *httptest.Server) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return New(&http.Client{Transport: redirect{to}}, secret), srv
+	return New(&http.Client{Transport: redirect{to}}, secret, userSecret), srv
 }
 
 func lookup(c *Client) (model.Heard, error) {
@@ -74,7 +77,7 @@ func TestLookup(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, want %+v", got, want)
 	}
-	form := url.Values{"client": {secret}, "duration": {"216"}, "fingerprint": {"AQAD"}, "meta": {"recordings releases"}}
+	form := url.Values{"client": {secret}, "user": {userSecret}, "duration": {"216"}, "fingerprint": {"AQAD"}, "meta": {"recordings releases"}}
 	if !reflect.DeepEqual(sent, form) {
 		t.Errorf("sent %v", sent)
 	}
@@ -86,7 +89,8 @@ func TestLookupFail(t *testing.T) {
 		name, body, want string
 		status           int
 	}{
-		{"key", `{"status":"error","error":{"code":4,"message":"invalid API key ` + secret + `"}}`, "error 4", 400},
+		{"key", `{"status":"error","error":{"code":4,"message":"invalid API key ` + secret + userSecret + `"}}`, "error 4", 400},
+		{"no user", `{"status":"error","error":{"code":21,"message":"user_key_required"}}`, "error 21", 400},
 		{"busy", `{"status":"error","error":{"code":14,"message":"slow down"}}`, "error 14", 429},
 		{"gone", secret, "status 503", 503},
 		{"garbage", secret, "unreadable answer", 200},
@@ -100,7 +104,7 @@ func TestLookupFail(t *testing.T) {
 				w.Write([]byte(tt.body))
 			})
 			_, err := lookup(c)
-			if err == nil || !strings.Contains(err.Error(), tt.want) || strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "slow down") {
+			if err == nil || !strings.Contains(err.Error(), tt.want) || strings.Contains(err.Error(), "s3cret") || strings.Contains(err.Error(), "slow down") {
 				t.Errorf("err %v, want %q", err, tt.want)
 			}
 		})
@@ -110,7 +114,7 @@ func TestLookupFail(t *testing.T) {
 func TestLookupDown(t *testing.T) {
 	c, srv := server(t, func(http.ResponseWriter, *http.Request) {})
 	srv.Close()
-	if _, err := lookup(c); err == nil || strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "/v2/") {
+	if _, err := lookup(c); err == nil || strings.Contains(err.Error(), "s3cret") || strings.Contains(err.Error(), "/v2/") {
 		t.Errorf("err %v", err)
 	}
 

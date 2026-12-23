@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -216,6 +217,9 @@ func (s *Service) writes(ctx context.Context) (<-chan struct{}, error) {
 // same says whether a folder holds what it held at its last search: no
 // write since, and as many files of the same size (a file deleted).
 func same(last, now model.Found) bool {
+	if last.BeforeM4B && now.HasM4B && last.Problem != leftProblem {
+		return false
+	}
 	return last.Changed.Equal(now.Changed) && last.Files == now.Files && last.Bytes == now.Bytes
 }
 
@@ -244,12 +248,17 @@ func (s *Service) store(ctx context.Context, found model.Found, now time.Time) e
 	return s.keepFound(ctx, found)
 }
 
-// keepFound checks the files of a searched folder and stores its row. The check
+// keepFound checks the files of a searched folder, reports a sure hit and
+// stores its row. The check
 // comes last: a search that failed would have read them for nothing.
 func (s *Service) keepFound(ctx context.Context, found model.Found) error {
 	found.Damaged = s.damaged(ctx, found.Folder)
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	// Reported first, as in searchAgain.
+	if err := s.report(found); err != nil {
+		return err
 	}
 	return s.matches.Set(found)
 }
@@ -271,6 +280,7 @@ func units(albums, bare map[string][]model.File) map[string]model.Found {
 				unit.Changed = latest(unit.Changed, f.Touched)
 				unit.Files++
 				unit.Bytes += f.Size
+				unit.HasM4B = unit.HasM4B || strings.EqualFold(path.Ext(f.Name), ".m4b")
 			}
 			out[name] = unit
 		}

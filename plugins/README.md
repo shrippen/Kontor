@@ -80,17 +80,23 @@ Neue Releases eines Künstlers. Höchstens 1000 Treffer.
 
 ### search
 
-Album suchen; leere Angaben fehlen. Höchstens 1000 Treffer, Form wie bei `releases`.
+Album suchen; leere Angaben fehlen. Hat der Nutzer eine Adresse genannt, kommt statt allem anderen
+`url`; der erste Treffer zählt. Kontor fragt damit jedes Plugin: Eine Adresse eines anderen Dienstes
+muss es mit `error` ablehnen. Höchstens 1000 Treffer, Form wie bei `releases`.
 
 ```json
 {"cmd":"search","id":"4","session":"…","artist":"Kraftwerk","title":"Autobahn","barcode":"5099996601723","tracks":5}
 {"id":"4","done":{"releases":[]}}
+{"cmd":"search","id":"6","url":"https://example.org/album/103805723"}
 ```
+
+`quality` ist `lossy`, `lossless` oder `hires`; anderes gilt als unbekannt.
 
 ### fetch
 
 In `dir` laden. `ref` stammt aus `releases` oder `search`. `files` ist die Zahl der geladenen
-Dateien.
+Audiodateien; sie zählt, wenn kein Treffer die Titelzahl nennt. `dir` darf nur gewöhnliche Dateien
+und Ordner enthalten.
 
 ```json
 {"cmd":"fetch","id":"5","session":"…","ref":"album/103805723","quality":"lossless","dir":"/staging/5"}
