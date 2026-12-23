@@ -164,3 +164,31 @@ func TestSourcesInForm(t *testing.T) {
 		t.Error(folders, err)
 	}
 }
+
+// The order of the further kinds is no difference, and a page of nonsense
+// does not fill the memory.
+func TestChoicesSame(t *testing.T) {
+	mine := model.Draft{Secondary: []string{"Compilation", "DJ-mix"}}
+	theirs := model.Draft{Secondary: []string{"DJ-mix", "Compilation"}}
+	if got := choices(mine, []model.DraftSource{{Place: placeDiscogs, Draft: theirs}}); len(got) != 0 {
+		t.Errorf("%+v", got)
+	}
+	many := albumPage{Info: map[string]string{rowMedia: strings.Repeat("99 A+", 50)}}
+	if got := len(many.facts().Discs); got != maxDiscs {
+		t.Errorf("%d discs", got)
+	}
+}
+
+// Read anew for another album, the draft forgets the sources of the old one.
+func TestSourcesOfStale(t *testing.T) {
+	w := sourced(t)
+	if err := w.matches.Set(model.Found{Folder: fog, Files: 12, Bytes: 9}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.dropStale(fog); err != nil {
+		t.Fatal(err)
+	}
+	if page := w.settled(t); len(page.Sources) != 0 {
+		t.Errorf("%+v", page.Sources)
+	}
+}

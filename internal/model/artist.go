@@ -90,6 +90,22 @@ const (
 	NewsHidden NewsState = "hidden" // the owner does not want to see it
 )
 
+// ListState says whether a discography is all there is.
+type ListState string
+
+const (
+	ListWhole ListState = "whole"
+	ListCut   ListState = "cut" // the service had more than is read
+)
+
+// Kept is what is known of an artist, label or series beside its releases.
+type Kept struct {
+	Name  string // "" if nothing named it
+	Kind  WatchKind
+	List  ListState
+	Asked time.Time // zero: never
+}
+
 // News is a release of watched artists that the library lacks.
 type News struct {
 	Group   ReleaseGroup

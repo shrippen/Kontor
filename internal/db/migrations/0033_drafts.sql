@@ -5,5 +5,7 @@ CREATE TABLE drafts (
     draft   TEXT NOT NULL,             -- JSON, model.Draft
     read    INTEGER NOT NULL,          -- s since 1970, when the files were read
     known   TEXT NOT NULL DEFAULT '[]', -- JSON, the releases MusicBrainz has already
-    checked INTEGER NOT NULL DEFAULT 0  -- s since 1970, when it was asked; 0: not for this draft
+    checked INTEGER NOT NULL DEFAULT 0, -- s since 1970, when it was asked; 0: not for this draft
+    files   INTEGER NOT NULL DEFAULT 0, -- what the folder held when it was read
+    bytes   INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
