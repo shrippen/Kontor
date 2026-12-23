@@ -8,6 +8,7 @@
 package watch
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -291,8 +292,12 @@ func (s *Service) Watch(artists []model.Artist) error {
 	now := time.Now()
 	for _, a := range artists {
 		name := a.Name
-		if name == "" {
-			name = a.ID
+		if name == "" || name == a.ID { // from a page that did not know it yet
+			learned, err := s.store.Name(a.ID)
+			if err != nil {
+				return err
+			}
+			name = cmp.Or(learned, a.ID)
 		}
 		if err := s.store.Add(model.Watched{ID: a.ID, Name: name, Since: now.Format(model.DateFormat), Kinds: defaultKinds, Added: now, Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
 			return err

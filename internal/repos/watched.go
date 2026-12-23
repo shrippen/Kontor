@@ -4,7 +4,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
+
+	"gopkg.in/yaml.v3"
 
 	"kontor/internal/db"
 	"kontor/internal/model"
@@ -91,10 +94,16 @@ func (r *Watched) SetGroups(id string, groups []model.ReleaseGroup, asked time.T
 	})
 }
 
-// SetName keeps the name of an artist that was asked for.
+// SetName keeps the name of an artist that was asked for, also for one
+// watched with its ID in place of a name.
 func (r *Watched) SetName(id, name string) error {
-	_, err := r.db.Exec("UPDATE discography_asked SET name = ? WHERE artist_id = ?", name, id)
-	return err
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		if _, err := tx.Exec("UPDATE discography_asked SET name = ? WHERE artist_id = ?", name, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec("UPDATE watched SET name = ? WHERE artist_id = ? AND name = artist_id", name, id)
+		return err
+	})
 }
 
 // Name returns what SetName kept, or "".
@@ -201,7 +210,7 @@ func (r *Watched) SetSeen(ids []string, state model.NewsState, at time.Time) err
 
 // Fetched returns the releases handed to the downloads, by release group.
 func (r *Watched) Fetched() (map[string]model.Handed, error) {
-	rows, err := r.db.Query("SELECT n.group_id, n.download, n.at, ifnull(d.state, ''), ifnull(d.ended, 0) FROM news_fetched n LEFT JOIN downloads d ON d.id = n.download")
+	rows, err := r.db.Query("SELECT n.group_id, n.download, n.at, ifnull(d.state, ''), ifnull(d.ended, 0), ifnull(d.quality, ''), ifnull(d.note, '') FROM news_fetched n LEFT JOIN downloads d ON d.id = n.download")
 	if err != nil {
 		return nil, err
 	}
@@ -209,13 +218,18 @@ func (r *Watched) Fetched() (map[string]model.Handed, error) {
 
 	out := map[string]model.Handed{}
 	for rows.Next() {
-		var id string
+		var id, text string
 		var h model.Handed
 		var at, ended int64
-		if err := rows.Scan(&id, &h.Download, &at, &h.State, &ended); err != nil {
+		if err := rows.Scan(&id, &h.Download, &at, &h.State, &ended, &h.Quality, &text); err != nil {
+			return nil, err
+		}
+		var note model.DownloadNote
+		if err := yaml.Unmarshal([]byte(text), &note); err != nil {
 			return nil, err
 		}
 		h.At, h.Ended = time.Unix(at, 0), fromNanos(ended)
+		h.Have = slices.ContainsFunc(note.Reasons, func(f model.Flaw) bool { return f.Kind == model.FlawHave })
 		out[id] = h
 	}
 	return out, rows.Err()

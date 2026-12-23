@@ -65,6 +65,8 @@ type Handed struct {
 	State    DownloadState // "" once the download was deleted
 	At       time.Time     // first given
 	Ended    time.Time     // the last try
+	Quality  Quality       // as asked for
+	Have     bool          // it failed as the library has the album
 }
 
 // NewsState says what became of a new release.

@@ -139,3 +139,65 @@ func TestFetchUnknownArtist(t *testing.T) {
 		t.Errorf("queued %q", w.getter.queued)
 	}
 }
+
+// Watched from its page before anything was loaded, an artist has only its
+// ID for a name: it is fetched by the name learned with its releases.
+func TestFetchWatchedUnnamed(t *testing.T) {
+	w := newWorld(t)
+	w.source.groups[bo] = []model.ReleaseGroup{album("1", today())}
+	w.getter.ready = true
+	if err := w.Watch([]model.Artist{{ID: bo, Name: bo}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.SetProfile(model.Watched{ID: bo, Since: today(), Kinds: []string{model.KindAlbum}, Mode: model.WatchFetch, Quality: model.QualityLossless}); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t, time.Now())
+	if want := []string{"Bo – Title 1 – lossless"}; !reflect.DeepEqual(w.getter.queued, want) {
+		t.Errorf("queued %q", w.getter.queued)
+	}
+	if page, err := w.Discography(bo); err != nil || page.Name != "Bo" || !page.CanFetch {
+		t.Errorf("%q %v %v", page.Name, page.CanFetch, err)
+	}
+}
+
+// What the library has already is not tried again each day, but in another
+// quality once the owner wants that.
+func TestFetchHave(t *testing.T) {
+	w := newWorld(t)
+	watchToFetch(t, w, model.WatchFetch)
+	w.getter.ready = true
+	now := time.Now()
+	w.pass(t, now)
+	w.getter.end(t, 1, model.DownloadFailed, now, model.Flaw{Kind: model.FlawHave})
+	w.pass(t, now.Add(25*time.Hour))
+	if len(w.getter.queued) != 1 {
+		t.Errorf("queued %q", w.getter.queued)
+	}
+
+	if err := w.SetProfile(model.Watched{ID: ann, Since: today(), Kinds: []string{model.KindAlbum}, Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Fetch(ann, album("1", "").ID); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Ann – Title 1 – hires", "Ann – Title 1 – lossless"}; !reflect.DeepEqual(w.getter.queued, want) {
+		t.Errorf("queued %q", w.getter.queued)
+	}
+}
+
+// A page opened before the name was learned sends the ID again: the learned
+// name counts.
+func TestWatchLearnedName(t *testing.T) {
+	w := newWorld(t)
+	w.source.groups[bo] = []model.ReleaseGroup{album("1", "1990")}
+	if err := w.releases(context.Background(), bo, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Watch([]model.Artist{{ID: bo, Name: bo}}); err != nil {
+		t.Fatal(err)
+	}
+	if page, err := w.Discography(bo); err != nil || page.Name != "Bo" {
+		t.Errorf("%q %v", page.Name, err)
+	}
+}
