@@ -264,7 +264,7 @@ func (b build) parts() ([]ffmpeg.Part, []model.Chapter) {
 	for i, file := range b.book.Files[:b.book.Audio] {
 		parts[i] = ffmpeg.Part{File: file.Name, Name: filepath.Base(file.Name)}
 		if one {
-			parts[i].Name = b.book.Chapters[i].Title
+			parts[i].Name = model.OneLine(b.book.Chapters[i].Title)
 		}
 	}
 	if b.book.Chosen != nil {
@@ -279,10 +279,10 @@ func (b build) parts() ([]ffmpeg.Part, []model.Chapter) {
 	for _, chapter := range b.book.Chapters {
 		start := chapter.Start.Truncate(time.Millisecond)
 		if len(chapters) == 0 && start > 0 {
-			chapters, last = []model.Chapter{{Title: b.book.Title}}, 0
+			chapters, last = []model.Chapter{{Title: model.OneLine(b.book.Title)}}, 0
 		}
 		if start > last {
-			chapters, last = append(chapters, model.Chapter{Start: start, Title: chapter.Title}), start
+			chapters, last = append(chapters, model.Chapter{Start: start, Title: model.OneLine(chapter.Title)}), start
 		}
 	}
 	return parts, chapters

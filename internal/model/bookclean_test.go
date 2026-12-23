@@ -25,3 +25,15 @@ func TestCleanBook(t *testing.T) {
 		t.Errorf("nothing became %+v", b)
 	}
 }
+
+// Books and drafts stored before there was a clean form are read in it.
+func TestWantedClean(t *testing.T) {
+	book := WaitingBook{BookEntry: BookEntry{Book: Book{Title: "Fog  1"}}}
+	if got := book.Wanted().Title; got != "Fog 1" {
+		t.Errorf("as read: %q", got)
+	}
+	book.Draft = &Book{Title: "Fog\n2"}
+	if got := book.Wanted().Title; got != "Fog 2" || book.Draft.Title != "Fog\n2" {
+		t.Errorf("as entered: %q", got)
+	}
+}
