@@ -1,5 +1,6 @@
 // Package ffmpeg works on audio files with the program ffmpeg: it measures
-// their loudness and tempo, and joins the files of a book into one.
+// their loudness and tempo, joins the files of a book into one, and reads the
+// chapters of a book.
 package ffmpeg
 
 import (

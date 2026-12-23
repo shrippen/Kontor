@@ -19,7 +19,7 @@
   }
 
   async function ask() {
-    const res = await fetch("/stand", { cache: "no-store", redirect: "error" });
+    const res = await fetch(strip.dataset.scan, { cache: "no-store", redirect: "error" });
     if (!res.ok) throw new Error(res.status);
     return res.json();
   }

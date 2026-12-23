@@ -11,7 +11,7 @@
 {{if eq .Page "auswertung"}}<script src="/static/kante/shrippen.js"></script>{{end}}
 </head>
 <body>
-<nav class="nav brand-on" aria-label="{{t .Lang "nav.label"}}"><div class="nav-inner">
+<nav class="nav brand-on" aria-label="{{t .Lang "nav.label"}}"><div class="nav-inner{{if .Books}} is-wrap{{end}}">{{/* room for their names */}}
   {{if eq .Page "anmelden"}}<span class="nav-brand">Kontor</span>{{else}}<a class="nav-brand" href="/">Kontor</a>
   <div class="nav-links">{{template "navmain" .}}{{template "navmore" .}}</div>
   <form method="post" action="/abmelden"><button class="btn btn-quiet btn-sm">{{t .Lang "signin.out"}}</button></form>{{end}}

@@ -32,6 +32,7 @@ import (
 	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
+	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/fetch"
 	"kontor/internal/services/history"
@@ -89,7 +90,8 @@ const usage = `usage:
                                      for one with a name, also after it got a
                                      new one, or if its file .kontor-library is
                                      gone
-  kontor scan                        read what is new in the library
+  kontor scan                        read what is new in the library and in
+                                     those of "libraries"
   kontor beets <library.db>          take over what only beets knows, and
                                      list where it differs from the files
   kontor password                    set the password for the pages; signs
@@ -108,6 +110,7 @@ type app struct {
 	changes *change.Service
 	inbox   *inbox.Service
 	library *library.Service
+	books   *books.Service
 	history *history.Service
 	fetch   *fetch.Service
 	queue   *jobs.Queue
@@ -186,6 +189,7 @@ func open() (*app, error) {
 		changes: changes,
 		inbox:   in,
 		library: lib,
+		books:   newBooks(d, set),
 		history: history.New(libraries, log, queue),
 		fetch:   supply,
 		queue:   queue,
@@ -401,9 +405,7 @@ func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
 	case "password":
 		return a.password(out)
 	case "scan":
-		result, err := a.scan(ctx)
-		fmt.Fprintf(out, "%d albums, %d read, %d gone\n", result.Albums, result.Read, result.Gone)
-		return err
+		return a.scanAll(ctx, out)
 	}
 	return errUsage
 }

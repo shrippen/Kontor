@@ -1,0 +1,76 @@
+// Package books keeps the catalogue of the libraries of audiobooks in step
+// with their files. It only reads them.
+package books
+
+import (
+	"context"
+	"errors"
+
+	"kontor/internal/files"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+)
+
+var (
+	// ErrNoLibrary means kontor.yaml names no such library of audiobooks.
+	ErrNoLibrary = errors.New("no such library")
+
+	// ErrNoBook means the library has no book in that folder.
+	ErrNoBook = repos.ErrNoBook
+
+	// errOther means the folder lacks the mark Kontor gave the library:
+	// another disk, or one not mounted, in its place.
+	errOther = errors.New("this is not the library Kontor knows: is it mounted?")
+
+	// errEmpty means a library that had books has none now.
+	errEmpty = errors.New("no books in the library; is it mounted?")
+)
+
+// ChapterReader reads the chapters of an audio file (drivers/ffmpeg).
+type ChapterReader interface {
+	Chapters(ctx context.Context, file string) ([]model.Chapter, error)
+}
+
+// Library is one library of audiobooks, by its name in kontor.yaml.
+type Library struct {
+	Name    string
+	Folders files.Folders
+	Books   *repos.Books
+	Marks   *repos.Mark
+}
+
+// shelf is a library with how far its scan is.
+type shelf struct {
+	Library
+	progress progress
+}
+
+// Service reads the libraries of audiobooks. It changes no file.
+type Service struct {
+	names    []string // in the order of kontor.yaml
+	shelves  map[string]*shelf
+	chapters ChapterReader // nil: the program is missing
+}
+
+// New returns the service for these libraries; it touches none of their folders.
+func New(libraries []Library) *Service {
+	s := &Service{shelves: map[string]*shelf{}}
+	for _, library := range libraries {
+		s.names = append(s.names, library.Name)
+		s.shelves[library.Name] = &shelf{Library: library}
+	}
+	return s
+}
+
+// UseChapters has the chapters of the books read.
+func (s *Service) UseChapters(reader ChapterReader) { s.chapters = reader }
+
+// Names are the libraries, in the order of kontor.yaml.
+func (s *Service) Names() []string { return s.names }
+
+func (s *Service) shelf(library string) (*shelf, error) {
+	if found := s.shelves[library]; found != nil {
+		return found, nil
+	}
+	return nil, ErrNoLibrary
+}

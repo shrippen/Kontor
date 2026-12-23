@@ -16,8 +16,8 @@ Stand: Phase 0, 20.12.2026. Vorerst privat, Lizenz GPL-3.0.
 
 ## Ausprobieren
 
-`kontor serve` zeigt die Sammlung im Browser (Regal, Bibliothek, Albumseite, Eingang, Wartung, Verlauf), sonst arbeitet Kontor auf der Kommandozeile. Einstellungen: `kontor.example.yaml`
-als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen und Tags. Solange `read_only: true` gilt, ändert Kontor keine Musikdatei. Lautheit und Tempo beim Import brauchen `ffmpeg`, die Tonart dazu `keyfinder-cli` (beide im Container dabei). Liegt der Papierkorb auf einem anderen Dateisystem als Eingang oder Bibliothek, braucht Kontor `rsync` (auch dabei).
+`kontor serve` zeigt die Sammlung im Browser (Regal, Bibliothek, Albumseite, Eingang, Wartung, Verlauf; je Hörbuch-Bibliothek aus `libraries` ein Regal mit Buchseiten), sonst arbeitet Kontor auf der Kommandozeile. Einstellungen: `kontor.example.yaml`
+als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen und Tags. Solange `read_only: true` gilt, ändert Kontor keine Musikdatei. Lautheit und Tempo beim Import und die Kapitel der Hörbücher brauchen `ffmpeg`, die Tonart dazu `keyfinder-cli` (beide im Container dabei). Liegt der Papierkorb auf einem anderen Dateisystem als Eingang oder Bibliothek, braucht Kontor `rsync` (auch dabei).
 
 Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgängig“ und bei festgefahrenen Änderungen „Zustand davor herstellen“ tun nach einer Bestätigung, was `kontor undo` und `kontor retry` tun.
 
@@ -29,7 +29,7 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 | `kontor retry <Nr>` | Festgefahrene Änderung weiter zurücknehmen, nachdem das Hindernis weg ist |
 | `kontor changes` | Verlauf |
 | `kontor adopt [Name]` | Diese Bibliothek gilt (mit Name eine aus `libraries` in `kontor.yaml`, sonst die Musik): einmal bei einer leeren, bei einer mit Name immer einmal, auch nach dem Umbenennen, oder wenn ihre Datei `.kontor-library` fehlt; ein leerer Ordner bekommt keinen Namen, der noch zu einem anderen Ordner gehört (er könnte ein leerer Einhängepunkt sein); schreibt diese Datei in die Bibliothek, darum nur mit `read_only: false` |
-| `kontor scan` | Neues und Geändertes in der Bibliothek einlesen; `kontor serve` tut das selbst beim Start und alle `scan_every` (Voreinstellung 6h). Solange ein Scan läuft, warten `apply`, `undo`, `retry` und `adopt` und sagen das |
+| `kontor scan` | Neues und Geändertes in der Bibliothek einlesen, danach in jeder aus `libraries`; `kontor serve` tut das selbst beim Start und alle `scan_every` (Voreinstellung 6h). Solange ein Scan läuft, warten `apply`, `undo`, `retry` und `adopt` und sagen das |
 | `kontor beets <library.db>` | Aufnahmedatum, Quelle und Instrumental-Kennzeichen aus beets übernehmen, Abweichungen zeigen |
 | `kontor password` | Passwort für die Seiten setzen (zweimal, nicht angezeigt; meldet alle ab); im Container `docker exec -it <Name> kontor password` |
 

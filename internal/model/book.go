@@ -30,6 +30,36 @@ type BookSeries struct {
 	Part string // "1", "2.5", "1-3" or ""
 }
 
+// Files with texts audiobookshelf reads beside the sound of a book.
+const (
+	BookDesc   = "desc.txt"   // its description
+	BookReader = "reader.txt" // who reads it
+)
+
+// BookEntry is a book in the catalogue: a folder of its library. Lists leave
+// out Description, Chapters and Files.
+type BookEntry struct {
+	Book
+	Folder   string
+	Format   string // the extension of its audio files, "m4b"; CodecMixed if they differ
+	Audio    int    // audio files
+	Broken   int    // of them, those that cannot be read
+	Color    string // of the cover; "" without one
+	Thumb    []byte // the small cover; never read back with the rest
+	Chapters []Chapter
+	// Unchaptered means nobody looked for chapters: the program is missing.
+	Unchaptered bool
+	// Again means something could not be read; the next scan tries again.
+	Again bool
+	Files []BookFile
+}
+
+// BookFile is a file of a book, "CD1/01.mp3".
+type BookFile struct {
+	File
+	Problem string // why it cannot be read, or ""
+}
+
 // PeopleSep stands between the names of several people in one tag of a book:
 // audiobookshelf takes "Ann, Bob" for one person called Bob Ann.
 const PeopleSep = "; "

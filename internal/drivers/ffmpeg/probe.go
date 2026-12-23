@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"kontor/internal/model"
 )
 
 const (
@@ -70,6 +72,9 @@ type report struct {
 	} `json:"streams"`
 	Chapters []struct {
 		Start string `json:"start_time"`
+		Tags  struct {
+			Title string `json:"title"`
+		} `json:"tags"`
 	} `json:"chapters"`
 	Format struct {
 		Name     string `json:"format_name"`
@@ -95,6 +100,19 @@ func (c *Client) probe(ctx context.Context, file string, more ...string) (report
 	}
 	if err := json.Unmarshal(found.Bytes(), &out); err != nil {
 		return out, fmt.Errorf("%s: %w", file, err)
+	}
+	return out, nil
+}
+
+// Chapters reads the chapters of a file; none is no error.
+func (c *Client) Chapters(ctx context.Context, file string) ([]model.Chapter, error) {
+	found, err := c.probe(ctx, file, "-show_chapters")
+	if err != nil {
+		return nil, err
+	}
+	var out []model.Chapter
+	for _, chapter := range found.Chapters {
+		out = append(out, model.Chapter{Start: duration(chapter.Start), Title: chapter.Tags.Title})
 	}
 	return out, nil
 }

@@ -1,0 +1,153 @@
+package web
+
+import (
+	"cmp"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"kontor/internal/model"
+	"kontor/internal/services/books"
+	"kontor/internal/services/library"
+)
+
+// booksPath leads to the libraries of audiobooks, each below its name.
+const booksPath = "/hoerbuecher"
+
+// top is the library itself as the folder of a book: files that lie in none.
+const top = "."
+
+func (s *server) bookRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET "+booksPath+"/{library}", s.booksPage)
+	mux.HandleFunc("GET "+booksPath+"/{library}/buch/{folder...}", s.bookPage)
+	mux.HandleFunc("GET "+booksPath+"/{library}/cover/{folder...}", s.bookCover)
+}
+
+func shelfPath(library string) string { return booksPath + "/" + url.PathEscape(library) }
+
+func bookPath(library, folder string) string { return shelfPath(library) + "/buch/" + below(folder) }
+
+func thumbPath(library, folder string) string { return shelfPath(library) + "/cover/" + below(folder) }
+
+// below writes a folder as the end of an address, which cannot be ".".
+func below(folder string) string {
+	if folder == top {
+		return ""
+	}
+	return escapePath(folder)
+}
+
+func folderOf(r *http.Request) string { return cmp.Or(r.PathValue("folder"), top) }
+
+// stateURL is where a page asks how far the scan of what it shows is.
+func stateURL(library string) string {
+	if library == "" {
+		return statePath
+	}
+	return statePath + "?" + url.Values{stateShelf: {library}}.Encode()
+}
+
+// scanText is the key of what a running scan says: of the music or of books.
+func scanText(library string) string {
+	if library == "" {
+		return "scan.of"
+	}
+	return "books.scan"
+}
+
+// bookScan is the scan of a library of audiobooks, as the strip shows it.
+func (s *server) bookScan(name string) (library.Progress, error) {
+	p, err := s.books.Progress(name)
+	return library.Progress{Running: p.Running, Read: p.Read, Total: p.Total, Err: p.Err}, err
+}
+
+// showBooks shows a page about a library of audiobooks.
+func (s *server) showBooks(w http.ResponseWriter, r *http.Request, page, title string, data any) {
+	name := r.PathValue("library")
+	state, err := s.bookScan(name)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.show(w, r, http.StatusOK, view{Page: page, Title: title, Data: data, Scan: state, Shelf: name})
+}
+
+type booksData struct {
+	Library    string
+	Query      books.Query
+	Orders     []books.Order
+	All, Found int
+	Books      []model.BookEntry
+	More, Back string // links to the pages beside this one, or ""
+}
+
+func (s *server) booksPage(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("library")
+	all, err := s.books.Cards(name)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
+	params := r.URL.Query()
+	q := books.Query{Text: params.Get("q"), Order: books.Order(params.Get("sortierung"))}
+	found := books.Find(all, q)
+	data := booksData{Library: name, Query: q, Orders: books.Orders, All: len(all), Found: len(found)}
+	from, to, back, more := pageOf(params, len(found))
+	data.Books, data.Back, data.More = found[from:to], back, more
+	s.showBooks(w, r, "buecher", name, data)
+}
+
+type bookData struct {
+	Library  string
+	Book     model.BookEntry
+	Color    string
+	About    []string // the paragraphs of its description
+	Chapters []chapterRow
+}
+
+// chapterRow is a chapter with its length, which the files do not say.
+type chapterRow struct {
+	model.Chapter
+	Length time.Duration
+}
+
+func (s *server) bookPage(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("library")
+	book, err := s.books.Book(name, folderOf(r))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
+	data := bookData{Library: name, Book: book, Chapters: chapterRows(book)}
+	if book.Color != "" {
+		data.Color = shownCover
+	}
+	for line := range strings.Lines(book.Description) {
+		if line = strings.TrimSpace(line); line != "" {
+			data.About = append(data.About, line)
+		}
+	}
+	s.showBooks(w, r, "buch", book.Title, data)
+}
+
+// chapterRows gives each chapter the time to the next, the last that to the
+// end of the book.
+func chapterRows(book model.BookEntry) []chapterRow {
+	var out []chapterRow
+	end := book.Length
+	for _, chapter := range slices.Backward(book.Chapters) {
+		out = append(out, chapterRow{Chapter: chapter, Length: max(end-chapter.Start, 0)})
+		end = chapter.Start
+	}
+	slices.Reverse(out)
+	return out
+}
+
+func (s *server) bookCover(w http.ResponseWriter, r *http.Request) {
+	thumb, err := s.books.Thumb(r.PathValue("library"), folderOf(r))
+	s.picture(w, r, thumb, err)
+}
