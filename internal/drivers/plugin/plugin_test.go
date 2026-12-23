@@ -341,12 +341,13 @@ func TestSecretsRepeated(t *testing.T) {
 // As Python writes it in JSON, and in an answer that does not fit.
 func TestSecretsElsewhere(t *testing.T) {
 	access := Access{Session: "98765432109876543210", Settings: map[string]string{"password": "pässwörd😀"}}
-	plugin := fake(t, `echo 'login p\u00e4ssw\u00f6rd\ud83d\ude00' >&2; exit 1`)
+	plugin := fake(t, `printf '%s\n' 'login p\u00e4ssw\u00f6rd\ud83d\ude00' >&2; exit 1`)
 	if _, err := plugin.Search(context.Background(), access, Query{}); err == nil || !strings.Contains(err.Error(), "login ***") {
 		t.Errorf("escaped: %v", err)
 	}
-	for value, line := range map[string]string{"pä&ss": `p\u00e4&ss`, `a&b"c`: `a&b\"c`, "a<b\tc": `a\u003cb\tc`} {
-		plugin = fake(t, `echo 'login `+line+`' >&2; exit 1`)
+	for value, line := range map[string]string{"pä&ss": `p\u00e4&ss`, `a&b"c`: `a&b\"c`, "a<b\tc": `a\u003cb\tc`, `a'b"c`: `a\'b"c`} {
+		// Not echo: some shells read "\t". Not in quotes: one holds a "'".
+		plugin = fake(t, "cat >&2 <<'END'\nlogin "+line+"\nEND\nexit 1")
 		if _, err := plugin.Search(context.Background(), Access{Settings: map[string]string{"password": value}}, Query{}); err == nil || !strings.Contains(err.Error(), "login ***") {
 			t.Errorf("%s: %v", value, err)
 		}
