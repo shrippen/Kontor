@@ -32,7 +32,7 @@ func (w world) withBooks(t *testing.T) world {
 	if err := os.Mkdir(books.folders[model.RootLibrary], 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := books.good().Adopt(); err != nil {
+	if err := books.adopt(); err != nil {
 		t.Fatal(err)
 	}
 	return books

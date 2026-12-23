@@ -61,7 +61,7 @@ func newMix(t *testing.T) mixWorld {
 	folders := testkit.Folders(t)
 	log := repos.NewChanges(d)
 	changes := change.New(log, repos.NewMark(d), apply.New(folders, apply.Writable), folders)
-	if err := changes.Adopt(); err != nil {
+	if err := (change.Libraries{model.MusicLibrary: changes}).Adopt(model.MusicLibrary); err != nil {
 		t.Fatal(err)
 	}
 	s := New(folders, musicbrainz.New(mb.URL, "test"), nil, changes, repos.NewMatches(d), repos.NewAlbums(d), Rules{Paths: splitRules(t), Sure: 95, Quiet: 30 * time.Second}, jobs.New())

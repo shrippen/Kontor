@@ -26,7 +26,7 @@ func TestOtherLibrary(t *testing.T) {
 		t.Fatal(err)
 	}
 	books.changes = change.New(music.log.Of("books"), repos.NewMark(music.db).Of("books"), apply.New(books.folders, apply.Writable), books.folders)
-	if err := books.changes.Adopt(); err != nil {
+	if err := (change.Libraries{"books": books.changes}).Adopt("books"); err != nil {
 		t.Fatal(err)
 	}
 
