@@ -191,17 +191,10 @@ type confirmView struct {
 }
 
 func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveForm) {
-	r.Body = http.MaxBytesReader(w, r.Body, manyLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	picks, plans, broken, ok := chosen(w, r)
+	if !ok {
 		return
 	}
-	picks := r.PostForm["pick"]
-	if len(picks) == 0 {
-		http.Error(w, errNoChoice.Error(), http.StatusBadRequest)
-		return
-	}
-	plans, broken := parsePicks(picks)
 	folders := foldersOf(plans)
 
 	if r.PostFormValue("confirm") != confirmed {
@@ -225,8 +218,7 @@ func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveFo
 		s.fail(w, err)
 		return
 	}
-	query := url.Values{takenKey: {strconv.Itoa(taken)}, skippedKey: {strconv.Itoa(skipped + broken)}}
-	http.Redirect(w, r, "/eingang?"+query.Encode(), http.StatusSeeOther)
+	showTaken(w, r, taken, skipped+broken)
 }
 
 func foldersOf(plans []inbox.Plan) []string {
@@ -244,23 +236,38 @@ func (s *server) storeAll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) askAll(w http.ResponseWriter, r *http.Request, ask func([]inbox.Plan) (int, int, error)) {
-	r.Body = http.MaxBytesReader(w, r.Body, manyLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	_, plans, broken, ok := chosen(w, r)
+	if !ok {
 		return
 	}
-	picks := r.PostForm["pick"]
-	if len(picks) == 0 {
-		http.Error(w, errNoChoice.Error(), http.StatusBadRequest)
-		return
-	}
-	plans, broken := parsePicks(picks)
 	taken, skipped, err := ask(plans)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	query := url.Values{takenKey: {strconv.Itoa(taken)}, skippedKey: {strconv.Itoa(skipped + broken)}}
+	showTaken(w, r, taken, skipped+broken)
+}
+
+// chosen reads the chosen folders of a form: the values of the check boxes and
+// what they mean. If there are none it answers itself; ok is false then.
+func chosen(w http.ResponseWriter, r *http.Request) (picks []string, plans []inbox.Plan, broken int, ok bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, manyLimit)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return nil, nil, 0, false
+	}
+	picks = r.PostForm["pick"]
+	if len(picks) == 0 {
+		http.Error(w, errNoChoice.Error(), http.StatusBadRequest)
+		return nil, nil, 0, false
+	}
+	plans, broken = parsePicks(picks)
+	return picks, plans, broken, true
+}
+
+// showTaken goes back to the inbox, which says how many folders were taken.
+func showTaken(w http.ResponseWriter, r *http.Request, taken, skipped int) {
+	query := url.Values{takenKey: {strconv.Itoa(taken)}, skippedKey: {strconv.Itoa(skipped)}}
 	http.Redirect(w, r, "/eingang?"+query.Encode(), http.StatusSeeOther)
 }
 

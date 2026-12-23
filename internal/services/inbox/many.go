@@ -16,6 +16,23 @@ func skips(err error) bool {
 	return false
 }
 
+// askEach asks for every folder once and counts the ones taken and skipped.
+// Any other failure stops it.
+func askEach(folders []string, ask func(folder string) error) (taken, skipped int, err error) {
+	for _, folder := range distinct(folders) {
+		err := ask(folder)
+		if skips(err) {
+			skipped++
+			continue
+		}
+		if err != nil {
+			return taken, skipped, err
+		}
+		taken++
+	}
+	return taken, skipped, nil
+}
+
 // Plan is a folder with the preview the owner saw of it (0: none).
 type Plan struct {
 	Folder string
@@ -30,18 +47,7 @@ func (s *Service) AskPreviews(folders []string) (taken, skipped int, err error) 
 	if !s.Writes() {
 		return 0, 0, ErrReadOnly
 	}
-	for _, folder := range distinct(folders) {
-		err := s.askBest(folder)
-		if skips(err) {
-			skipped++
-			continue
-		}
-		if err != nil {
-			return taken, skipped, err
-		}
-		taken++
-	}
-	return taken, skipped, nil
+	return askEach(folders, s.askBest)
 }
 
 // askBest queues the preview of a folder as the search's best release.
@@ -76,24 +82,15 @@ func (s *Service) AskStores(plans []Plan) (taken, skipped int, err error) {
 	if !s.Writes() {
 		return 0, 0, ErrReadOnly
 	}
-	seen := map[string]bool{}
+	seen := map[string]int64{}
+	folders := make([]string, 0, len(plans))
 	for _, p := range plans {
-		if seen[p.Folder] {
-			continue
+		if _, ok := seen[p.Folder]; !ok {
+			seen[p.Folder] = p.ID
+			folders = append(folders, p.Folder)
 		}
-		seen[p.Folder] = true
-
-		err := s.AskStore(p.Folder, p.ID)
-		if skips(err) {
-			skipped++
-			continue
-		}
-		if err != nil {
-			return taken, skipped, err
-		}
-		taken++
 	}
-	return taken, skipped, nil
+	return askEach(folders, func(folder string) error { return s.AskStore(folder, seen[folder]) })
 }
 
 // distinct is the folders in order, each once.

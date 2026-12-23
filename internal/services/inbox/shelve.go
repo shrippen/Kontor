@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 )
@@ -91,19 +90,10 @@ func (s *Service) show(folders []string, a ask) ([]Shelving, error) {
 }
 
 func (s *Service) askShelves(folders []string, a ask) (taken, skipped int, err error) {
-	for _, folder := range distinct(folders) {
+	return askEach(folders, func(folder string) error {
 		a.folder = folder
-		err := s.askShelf(a)
-		if skips(err) {
-			skipped++
-			continue
-		}
-		if err != nil {
-			return taken, skipped, err
-		}
-		taken++
-	}
-	return taken, skipped, nil
+		return s.askShelf(a)
+	})
 }
 
 func (s *Service) askShelf(a ask) error {
@@ -202,21 +192,10 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 
 // shelve plans and carries out the move of every file of an inbox folder.
 func (s *Service) shelve(folder string, to model.Place) error {
-	from := model.Place{Root: model.RootInbox, Rel: folder}
-	names, err := scan.Names(s.folders, from)
+	held, err := s.held(model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return err
 	}
-
-	held := make([]plan.Held, 0, len(names))
-	for _, name := range names {
-		sum, err := scan.SumAt(s.folders, model.Place{Root: model.RootInbox, Rel: folder + "/" + name})
-		if err != nil {
-			return err
-		}
-		held = append(held, plan.Held{Name: name, Sum: sum})
-	}
-
 	planned, err := plan.Shelve(folder, held, to)
 	if err != nil {
 		return err
