@@ -135,6 +135,14 @@ type Folder struct {
 	Others []File
 }
 
+// ArtistNames says which name an artist gets whose name is in another script.
+type ArtistNames string
+
+const (
+	NamesEnglish  ArtistNames = "en"       // the English one, where MusicBrainz has it
+	NamesOriginal ArtistNames = "original" // the one MusicBrainz leads with, as beets
+)
+
 // Release is a proposal for the tags of an album, e.g. from MusicBrainz.
 type Release struct {
 	ID     string

@@ -11,6 +11,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/wrkit"
 )
 
 // The services whose answers are kept (A-14). An answer is kept as Kontor
@@ -142,6 +143,9 @@ func (s *Service) release(ctx context.Context, id string, fresh freshness) (mode
 	})
 	if err == nil && !found {
 		return release, fmt.Errorf("release %s: %w", id, musicbrainz.ErrNotFound)
+	}
+	if err == nil && s.rules.Names == model.NamesEnglish { // after the memory: the setting may change
+		release = wrkit.EnglishArtists(release)
 	}
 	return release, err
 }

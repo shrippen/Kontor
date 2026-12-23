@@ -30,15 +30,15 @@ type Releases interface {
 }
 
 // CheckRevised asks for the releases of some albums and keeps what differs
-// from their files (Z-03). It changes no file.
-func (s *Service) CheckRevised(ctx context.Context, from Releases, now time.Time) error {
+// from their files (Z-03); names is what imports write. It changes no file.
+func (s *Service) CheckRevised(ctx context.Context, from Releases, names model.ArtistNames, now time.Time) error {
 	due, err := s.albums.DueRevised(now, revisedAtOnce)
 	if err != nil {
 		return err
 	}
 	inRow := 0
 	for folder, id := range due {
-		err := s.revise(ctx, from, folder, id, now)
+		err := s.revise(ctx, from, names, folder, id, now)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -63,7 +63,7 @@ func (s *Service) CheckRevised(ctx context.Context, from Releases, now time.Time
 	return nil
 }
 
-func (s *Service) revise(ctx context.Context, from Releases, folder, id string, now time.Time) error {
+func (s *Service) revise(ctx context.Context, from Releases, names model.ArtistNames, folder, id string, now time.Time) error {
 	release, err := from.Release(ctx, id)
 	if errors.Is(err, musicbrainz.ErrNotFound) {
 		return s.albums.SetRevised(folder, id, []model.Revision{{Tag: model.TagReleaseID, Is: id}}, now, now.Add(revisedFor))
@@ -75,7 +75,7 @@ func (s *Service) revise(ctx context.Context, from Releases, folder, id string, 
 	if err != nil {
 		return err
 	}
-	return s.albums.SetRevised(folder, id, checks.Revised(entry.Tracks, release), now, now.Add(revisedFor))
+	return s.albums.SetRevised(folder, id, checks.RevisedNamed(entry.Tracks, release, names), now, now.Add(revisedFor))
 }
 
 // Revised lists the albums MusicBrainz differs from.

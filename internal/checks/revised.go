@@ -83,6 +83,19 @@ func Revised(tracks []model.TrackRow, release model.Release) []model.Revision {
 	return out
 }
 
+// RevisedNamed is Revised for imports that write names this way: with
+// English ones an album is right with its artists in either script.
+func RevisedNamed(tracks []model.TrackRow, release model.Release, names model.ArtistNames) []model.Revision {
+	found := Revised(tracks, release)
+	if names != model.NamesEnglish {
+		return found
+	}
+	if english := Revised(tracks, wrkit.EnglishArtists(release)); len(english) <= len(found) {
+		return english
+	}
+	return found
+}
+
 func spotOf(tags model.Tags) spot {
 	return spot{disc: cmp.Or(wrkit.Number(tags, model.TagDisc), 1), number: wrkit.Number(tags, model.TagTrack)}
 }
