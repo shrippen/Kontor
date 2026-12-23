@@ -62,9 +62,10 @@ Farbe steht nie allein; der Zustand ist immer auch ausgeschrieben.
 
 ## Tastatur
 
-`/` suchen, `J` / `K` nächstes / voriges Album (Bibliothek, Eingang). Im Eingang am Album mit dem
-Fokus: `1` bis `9` Treffer wählen, `Enter` Vorschau, `X` auswählen. Einlagern, Rückgängig und
-Löschen haben kein Kürzel. In Eingabefeldern und mit Strg, Alt oder Meta gilt keines.
+`/` suchen (wo die Seite ein Suchfeld hat), `J` / `K` nächstes / voriges Album (Bibliothek,
+Eingang). Im Eingang am Album mit dem Fokus: `1` bis `9` Treffer wählen, `Enter` Vorschau, `X`
+auswählen. Einlagern, Rückgängig und Löschen haben kein Kürzel, und keines verlässt die Seite. In
+Eingabefeldern und mit Strg, Alt oder Meta gilt keines.
 
 ## Sprache
 
