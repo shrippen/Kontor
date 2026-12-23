@@ -63,6 +63,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, sig
 
 	mux.HandleFunc("GET /{$}", s.shelf)
 	mux.HandleFunc("GET /bibliothek", s.wall)
+	mux.HandleFunc("GET /auswertung", s.stats)
 	mux.HandleFunc("GET /wartung", s.upkeep)
 	mux.HandleFunc("GET /eingang", s.inboxPage)
 	mux.HandleFunc("POST /eingang/vorschau", s.preview)
@@ -93,7 +94,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, sig
 // parse reads every page together with the frame around it.
 func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"regal", "bibliothek", "album", "anmelden", "wartung", "eingang", "bestaetigen", "verlauf", "aenderung"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "anmelden", "wartung", "eingang", "bestaetigen", "verlauf", "aenderung"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
 	}

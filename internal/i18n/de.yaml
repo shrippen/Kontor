@@ -40,6 +40,22 @@ wall.incomplete: unvollständig
 wall.pages: Seiten
 wall.back: Zurück
 wall.more: Weiter
+stats.title: Auswertung
+stats.albums: Alben
+stats.tracks: Titel
+stats.length: Gesamtdauer
+stats.formats: Alben je Format
+stats.format: Format
+stats.decades: Alben je Jahrzehnt
+stats.genres: Häufigste Genres
+stats.genre: Genre
+stats.growth: Zuwachs je Monat (Alben)
+stats.unknown: unbekannt
+stats.tip: "%s Alben (%s %%)"
+stats.month: "%s Alben"
+stats.undated: "Ohne Aufnahmedatum: %s Alben"
+stats.nogenre: Kein Album nennt ein Genre.
+stats.empty: Noch keine Alben.
 sort.added: Neu eingelagert
 sort.year: Jahr
 sort.artist: Künstler

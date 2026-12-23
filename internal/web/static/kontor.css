@@ -19,3 +19,6 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
 .signin{max-width:22rem;margin:4rem auto}
 .scan-strip{max-width:var(--max-w-wide);margin:0 auto;padding:.8rem var(--gutter) 0}
 #liste{scroll-margin-top:5rem;margin-top:2rem}
+.stats-bars td:first-child{width:45%;overflow-wrap:anywhere}
+.stats-bars td:last-child{width:30%;vertical-align:middle}
+.stats-growth{height:13rem;grid-template-rows:minmax(0,1fr) auto}

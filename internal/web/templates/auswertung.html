@@ -1,0 +1,37 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "stats.title"}}</h1></div>
+<a class="btn btn-outline btn-sm" href="/bibliothek">{{t $l "nav.library"}}</a></div>
+
+<div class="kpi-row">
+  <div class="kpi"><b>{{num $l .Albums}}</b><span>{{t $l "stats.albums"}}</span></div>
+  <div class="kpi"><b>{{num $l .Tracks}}</b><span>{{t $l "stats.tracks"}}</span></div>
+  <div class="kpi"><b>{{span $l .Length}}</b><span>{{t $l "stats.length"}}</span></div>
+</div>
+
+{{if not .Albums}}<p>{{t $l "stats.empty"}}</p>{{else}}
+<div class="cols">
+  {{range .Bars}}<section><h2 class="h-label">{{t $l .Title}}</h2>
+  {{if .Rows}}<div class="chart-wrap" data-readout><table class="table stats-bars"><thead><tr><th>{{t $l .Column}}</th><th class="num">{{t $l "stats.albums"}}</th><th class="num">%</th><th><span class="sr-only">{{t $l .Title}}</span></th></tr></thead><tbody>
+  {{range .Rows}}{{$name := .Name}}{{if .Key}}{{$name = t $l .Key}}{{else if .Link}}{{$name = facetName $l .Name}}{{end}}<tr>
+    <td>{{if .Link}}<a href="{{.Link}}">{{$name}}</a>{{else}}{{$name}}{{end}}</td>
+    <td class="num">{{num $l .Count}}</td>
+    <td class="num">{{.Percent}}</td>
+    <td><div class="progress-bar" data-tip="{{$name}} · {{t $l "stats.tip" (num $l .Count) .Percent}}"><i style="--p:{{.Width}}%"></i></div></td>
+  </tr>{{end}}
+  </tbody></table><div class="readout"></div></div>
+  {{else}}<p>{{t $l "stats.nogenre"}}</p>{{end}}</section>{{end}}
+</div>
+
+<section class="cols"><div><h2 class="h-label">{{t $l "stats.growth"}}</h2>{{with .Growth}}
+  <div class="chart-frame stats-growth">
+    <div class="chart-axis"><span>{{num $l .Top}}</span><span>{{num $l .Half}}</span><span>0</span></div>
+    <div class="chart-wrap" data-readout><svg class="chart" viewBox="0 0 {{.Width}} {{.Height}}" preserveAspectRatio="none" role="img" aria-label="{{t $l "stats.growth"}}">
+      <line class="grid" x1="0" x2="{{.Width}}" y1="0" y2="0"></line>
+      {{$g := .}}{{range .Bars}}<g data-tip="{{month $l .Name}} · {{t $l "stats.month" (num $l .Count)}}"><rect x="{{.Slot}}" y="0" width="{{$g.SlotWidth}}" height="{{$g.Height}}" fill-opacity="0"></rect><rect class="bar s1" x="{{.X}}" y="{{.Y}}" width="{{$g.BarWidth}}" height="{{.Height}}"></rect></g>{{end}}
+    </svg><div class="readout"></div></div>
+    <div class="detail-ticks"><span>{{month $l .First}}</span><span>{{month $l .Middle}}</span><span>{{month $l .Last}}</span></div>
+  </div>{{end}}
+  {{if .Undated}}<p class="sub">{{t $l "stats.undated" (num $l .Undated)}}</p>{{end}}
+</div></section>
+{{end}}
+{{end}}{{end}}
