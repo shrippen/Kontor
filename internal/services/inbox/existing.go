@@ -178,11 +178,11 @@ func chosen(r Result, planned model.Change) model.Candidate {
 		wanted := change.Wanted(planned)
 		for _, c := range r.Candidates {
 			if slices.Contains(wanted[model.TagReleaseID], c.ReleaseID) {
-				return c
+				return withNames(c, wanted)
 			}
 		}
 		if ids := wanted[model.TagReleaseID]; len(ids) > 0 {
-			return model.Candidate{ReleaseID: ids[0], Artist: wrkit.Get(wanted, model.TagAlbumArtist), OtherArtist: wrkit.Get(wanted, model.TagAlbumArtistCredit), Title: wrkit.Get(wanted, model.TagAlbum)}
+			return withNames(model.Candidate{ReleaseID: ids[0], Title: wrkit.Get(wanted, model.TagAlbum)}, wanted)
 		}
 	}
 	if len(r.Candidates) == 0 {

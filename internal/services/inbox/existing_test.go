@@ -84,6 +84,9 @@ func TestThereOtherArtist(t *testing.T) {
 		for name, row := range map[string]asked{
 			"searched":  {Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{hit}}}, model.Change{}},
 			"previewed": {Result{Found: model.Found{Folder: "preview/x"}}, planned},
+			"by its source": {Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{
+				completed(model.Candidate{ReleaseID: "new", Title: title}, model.Release{Tracks: []model.ReleaseTrack{{Tags: written}}})}}}, model.Change{}},
+			"searched long ago": {Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{{ReleaseID: "new", Title: title, Artist: "久石譲"}}}}, planned},
 		} {
 			cat, err := s.read([]asked{row})
 			got := thereIn(row.r, row.planned, cat)
