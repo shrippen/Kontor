@@ -47,7 +47,7 @@ func newWorld(t *testing.T) world {
 
 	w := world{folders: testkit.Folders(t), db: d, log: repos.NewChanges(d), queue: jobs.New()}
 	w.changes = w.service(apply.New(w.folders, apply.Writable))
-	if err := w.changes.Adopt(); err != nil {
+	if err := (change.Libraries{model.MusicLibrary: w.changes}).Adopt(model.MusicLibrary); err != nil {
 		t.Fatal(err)
 	}
 	w.history = history.New(change.Libraries{model.MusicLibrary: w.changes}, w.log, w.queue)

@@ -3,13 +3,18 @@ package repos
 import (
 	"database/sql"
 	"errors"
+	"strings"
 
+	"kontor/internal/db"
 	"kontor/internal/model"
 )
 
 // metaLibrary names the mark of the music in meta; those of the other
 // libraries are "library:name".
 const metaLibrary = "library"
+
+// ofLibraries picks the marks in meta; its two arguments are metaLibrary.
+const ofLibraries = "(name = ? OR name LIKE ? || ':%')"
 
 // Mark keeps the mark by which Kontor knows its library: a disk that is
 // not mounted, or another one, does not carry it.
@@ -59,8 +64,8 @@ func (r *Mark) Compare(found string) (Identity, error) {
 	case known == "" && found == "":
 		return LibraryUnmarked, nil
 	case known == "":
-		taken, err := r.taken(found)
-		if err != nil || taken {
+		others, err := r.Holders(found)
+		if err != nil || len(others) > 0 {
 			return LibraryOther, err
 		}
 		return LibraryKnown, r.Set(found)
@@ -70,15 +75,37 @@ func (r *Mark) Compare(found string) (Identity, error) {
 	return LibraryKnown, nil
 }
 
-// taken says whether a library has this mark; asked while this one has none.
-func (r *Mark) taken(mark string) (bool, error) {
-	var taken bool
-	err := r.db.QueryRow("SELECT EXISTS (SELECT 1 FROM meta WHERE (name = ? OR name LIKE ? || ':%') AND value = ?)", metaLibrary, metaLibrary, mark).Scan(&taken)
-	return taken, err
+// Holders returns the other libraries this mark is stored for, also those
+// kontor.yaml no longer names.
+func (r *Mark) Holders(mark string) ([]string, error) {
+	rows, err := r.db.Query("SELECT name FROM meta WHERE "+ofLibraries+" AND value = ? AND name <> ? ORDER BY name", metaLibrary, metaLibrary, mark, r.name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		if name == metaLibrary {
+			out = append(out, model.MusicLibrary)
+			continue
+		}
+		out = append(out, strings.TrimPrefix(name, metaLibrary+":"))
+	}
+	return out, rows.Err()
 }
 
-// Set stores the mark.
+// Set stores the mark, and drops it for any other library: it belongs to one.
 func (r *Mark) Set(mark string) error {
-	_, err := r.db.Exec("INSERT OR REPLACE INTO meta (name, value) VALUES (?, ?)", r.name, mark)
-	return err
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		if _, err := tx.Exec("DELETE FROM meta WHERE "+ofLibraries+" AND value = ?", metaLibrary, metaLibrary, mark); err != nil {
+			return err
+		}
+		_, err := tx.Exec("INSERT OR REPLACE INTO meta (name, value) VALUES (?, ?)", r.name, mark)
+		return err
+	})
 }

@@ -35,7 +35,7 @@ func editing(t *testing.T) world {
 	t.Helper()
 	w := newWorld(t)
 	changes := change.New(repos.NewChanges(w.db), repos.NewMark(w.db), apply.New(w.folders, apply.Writable), w.folders)
-	if err := changes.Adopt(); err != nil {
+	if err := (change.Libraries{model.MusicLibrary: changes}).Adopt(model.MusicLibrary); err != nil {
 		t.Fatal(err)
 	}
 	queue := jobs.New()

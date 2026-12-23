@@ -56,6 +56,8 @@ var (
 	// errForeign means a change came to the service of another library, for
 	// which its folders are others.
 	errForeign = errors.New("this change belongs to another library")
+	// errNoMark means a library with a name was not adopted under it yet.
+	errNoMark = errors.New("Kontor does not know this library by its name yet; if its folder is right, run once")
 	// ErrNewLibrary means it is not clear that the empty folder is meant.
 	ErrNewLibrary = errors.New("the library is empty; if that is right, run \"kontor adopt\" once")
 )
@@ -183,7 +185,7 @@ func (s *Service) once(change model.Change) error {
 // Unwritable says whether err is about the library as a whole (not the
 // known one, not mounted, read-only), not about one album.
 func Unwritable(err error) bool {
-	return errors.Is(err, ErrLibrary) || errors.Is(err, ErrNewLibrary) ||
+	return errors.Is(err, ErrLibrary) || errors.Is(err, ErrNewLibrary) || errors.Is(err, errNoMark) ||
 		errors.Is(err, apply.ErrFolder) || errors.Is(err, apply.ErrReadOnly)
 }
 

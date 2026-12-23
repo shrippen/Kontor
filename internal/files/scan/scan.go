@@ -78,6 +78,19 @@ func Empty(folders files.Folders, root model.Root) (bool, error) {
 	return true, nil
 }
 
+// SameLibrary tells whether two libraries are one folder, e.g. through a link.
+func SameLibrary(a, b files.Folders) (bool, error) {
+	folderA, err := os.Stat(a[model.RootLibrary])
+	if err != nil {
+		return false, err
+	}
+	folderB, err := os.Stat(b[model.RootLibrary])
+	if err != nil {
+		return false, err
+	}
+	return os.SameFile(folderA, folderB), nil
+}
+
 // Exists tells whether there is a file or folder at the place.
 func Exists(folders files.Folders, place model.Place) (bool, error) {
 	abs, err := folders.Abs(place)

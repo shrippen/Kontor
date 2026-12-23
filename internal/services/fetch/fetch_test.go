@@ -141,7 +141,7 @@ func (r *rig) build(secret string, mode fetch.Mode) {
 	}
 	changes := change.New(repos.NewChanges(r.db), repos.NewMark(r.db), apply.New(r.folders, writer), r.folders)
 	if mode == fetch.Fetching {
-		check(r.t, changes.Adopt())
+		check(r.t, (change.Libraries{model.MusicLibrary: changes}).Adopt(model.MusicLibrary))
 	}
 	rules, err := paths.New(settings.Paths{Rules: []settings.PathRule{{Path: "$albumartist/$album/$title"}},
 		Replace: []settings.Replacement{{Find: `[<>:"\?\*\|]`, Put: "_"}}})

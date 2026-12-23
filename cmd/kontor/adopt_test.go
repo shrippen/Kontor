@@ -1,0 +1,342 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/testkit"
+)
+
+// shelves are folders for libraries besides the music, whose names a test
+// changes in kontor.yaml.
+type shelves struct {
+	t     *testing.T
+	music string
+	base  string
+	yaml  string // without libraries
+}
+
+func newShelves(t *testing.T) shelves {
+	t.Helper()
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	return shelves{t: t, music: folders[model.RootLibrary], base: t.TempDir(), yaml: string(readFile(t, filepath.Join(os.Getenv(configEnv), "kontor.yaml")))}
+}
+
+// folder is the path of the folder of this letter.
+func (s shelves) folder(letter string) string { return filepath.Join(s.base, letter) }
+
+// make makes a folder; fill puts a book in it.
+func (s shelves) make(letter string, fill bool) {
+	s.t.Helper()
+	if err := os.Mkdir(s.folder(letter), 0o755); err != nil {
+		s.t.Fatal(err)
+	}
+	if fill {
+		testkit.Audio(s.t, filepath.Join(s.folder(letter), "Author/Book/1.m4b"), nil)
+	}
+}
+
+// name writes the libraries, each as "name=letter of its folder".
+func (s shelves) name(libraries ...string) {
+	s.t.Helper()
+	text := s.yaml + "\nlibraries:\n"
+	for _, library := range libraries {
+		name, letter, _ := strings.Cut(library, "=")
+		text += fmt.Sprintf("  - { name: %s, kind: audiobook, library: %s, trash: %s-trash }\n", name, s.folder(letter), s.folder(letter))
+	}
+	settingsText(s.t, func(string) string { return text })
+}
+
+// adopt is the command; its error must hold every text of want, none
+// without any.
+func (s shelves) adopt(library string, want ...string) {
+	s.t.Helper()
+	args := []string{"adopt"}
+	if library != model.MusicLibrary {
+		args = append(args, library)
+	}
+	err := run(context.Background(), args, io.Discard)
+	if len(want) == 0 && err != nil {
+		s.t.Errorf("adopt %q: %v", library, err)
+	}
+	for _, text := range want {
+		if err == nil || !strings.Contains(err.Error(), text) {
+			s.t.Errorf("adopt %q: %v, want %q", library, err, text)
+		}
+	}
+	s.unique()
+}
+
+// unique makes sure no mark is known under two names.
+func (s shelves) unique() {
+	s.t.Helper()
+	a := s.open()
+	defer a.db.Close()
+	var twice int
+	if err := a.db.QueryRow("SELECT count(*) - count(DISTINCT value) FROM meta WHERE name = 'library' OR name LIKE 'library:%'").Scan(&twice); err != nil || twice != 0 {
+		s.t.Errorf("%d marks have a second name %v", twice, err)
+	}
+}
+
+func (s shelves) open() *app {
+	s.t.Helper()
+	a, err := open()
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return a
+}
+
+// writes says whether each library may write now.
+func (s shelves) writes(want bool, libraries ...string) {
+	s.t.Helper()
+	a := s.open()
+	defer a.db.Close()
+	for _, library := range libraries {
+		if err := a.libraries[library].Writable(); (err == nil) != want {
+			s.t.Errorf("%q writes: %v, want %v", library, err, want)
+		}
+	}
+}
+
+// change stores a change of a library in a state and returns a function that
+// moves it on.
+func (s shelves) change(library string, state model.ChangeState) (move func(model.ChangeState)) {
+	s.t.Helper()
+	a := s.open()
+	defer a.db.Close()
+	id, err := repos.NewChanges(a.db).Of(library).Add(model.Change{Kind: model.ChangeImport, Title: "book", Folder: "Author/Book", State: state, Created: time.Now()})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return func(state model.ChangeState) {
+		s.t.Helper()
+		a := s.open()
+		defer a.db.Close()
+		if err := repos.NewChanges(a.db).SetState(id, state, ""); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+}
+
+// The old name of a library is free for another folder, whichever of the two
+// is adopted first.
+func TestAdoptOldNameAgain(t *testing.T) {
+	for _, fill := range []bool{false, true} {
+		for _, c := range []struct {
+			name  string
+			steps func(s shelves)
+		}{
+			{"later", func(s shelves) {
+				s.name("novels=a")
+				s.adopt("novels")
+				s.name("novels=a", "books=b")
+				s.adopt("books")
+			}},
+			{"at once", func(s shelves) {
+				s.name("novels=a", "books=b")
+				s.adopt("novels")
+				s.adopt("books")
+			}},
+			{"at once from the old name", func(s shelves) {
+				s.name("novels=a", "books=b")
+				s.adopt("books")
+				s.adopt("novels")
+			}},
+		} {
+			t.Run(fmt.Sprintf("%s filled %v", c.name, fill), func(t *testing.T) {
+				s := newShelves(t)
+				s.make("a", true)
+				s.make("b", fill)
+				s.name("books=a")
+				s.adopt("books")
+
+				c.steps(s)
+				s.writes(true, "books", "novels", model.MusicLibrary)
+				s.name("books=a", "novels=b")
+				s.writes(false, "books", "novels")
+			})
+		}
+	}
+}
+
+// Back under its old name a library is adopted again before it writes.
+func TestAdoptBackToOldName(t *testing.T) {
+	s := newShelves(t)
+	s.make("a", true)
+	s.name("books=a")
+	s.adopt("books")
+	s.name("novels=a")
+	s.adopt("novels")
+	end := s.change("novels", model.StateRunning)
+
+	s.name("books=a")
+	s.writes(false, "books")
+	s.adopt("books", `"novels"`)
+	s.writes(false, "books")
+	end(model.StateApplied)
+	s.adopt("books")
+	s.writes(true, "books")
+}
+
+// Two libraries change their names with each other.
+func TestAdoptSwappedNames(t *testing.T) {
+	s := newShelves(t)
+	s.make("a", true)
+	s.make("b", true)
+	s.name("books=a", "dramas=b")
+	s.adopt("books")
+	s.adopt("dramas")
+
+	s.name("books=b", "dramas=a")
+	s.writes(false, "books", "dramas")
+	end := s.change("dramas", model.StateStuck) // it is of folder b
+	s.adopt("books", `"dramas"`, "kontor retry")
+	s.adopt("dramas", `"dramas"`, "kontor retry")
+	end(model.StateFailed)
+	s.adopt("books")
+	s.adopt("dramas")
+	s.writes(true, "books", "dramas")
+}
+
+// A change that is not over keeps its folder under the name it began with.
+func TestAdoptWaitsForOpenChange(t *testing.T) {
+	for _, state := range model.OpenStates {
+		t.Run(string(state), func(t *testing.T) {
+			s := newShelves(t)
+			s.make("a", true)
+			s.make("b", true)
+			s.name("books=a")
+			s.adopt("books")
+			end := s.change("books", state)
+
+			s.name("novels=a", "books=b")
+			s.adopt("novels", "change 1", `"books"`, "kontor.yaml", "kontor retry 1")
+			s.adopt("books", "change 1", `"books"`, "kontor.yaml", "kontor retry 1")
+			s.writes(false, "novels", "books")
+
+			// Its mark may get lost meanwhile.
+			s.name("books=a")
+			if err := os.Remove(filepath.Join(s.folder("a"), scan.MarkName)); err != nil {
+				t.Fatal(err)
+			}
+			s.adopt("books")
+
+			end(model.StateFailed)
+			s.name("novels=a", "books=b")
+			s.adopt("novels")
+			s.adopt("books")
+			s.writes(true, "novels", "books")
+		})
+	}
+}
+
+// A link to the folder of another library is refused also when that folder
+// has no mark, and nothing is written into it.
+func TestAdoptLinkWithoutMark(t *testing.T) {
+	s := newShelves(t)
+	testkit.Audio(t, filepath.Join(s.music, "Ann/Fog/1.flac"), nil)
+	s.make("a", true)
+	s.name("books=a")
+	s.adopt("books")
+	for owner, folder := range map[string]string{"the music": s.music, `"books"`: s.folder("a")} {
+		mark := filepath.Join(folder, scan.MarkName)
+		if err := os.Remove(mark); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(folder, s.folder("link")); err != nil {
+			t.Fatal(err)
+		}
+		s.name("books=a", "new=link")
+		s.writes(false, "new")
+		s.adopt("new", owner, "kontor.yaml")
+		if exists(mark) {
+			t.Errorf("a mark was written into the folder of %s", owner)
+		}
+		if err := os.Remove(s.folder("link")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.name("books=a")
+	s.adopt("books")
+	s.adopt(model.MusicLibrary)
+	s.writes(true, "books", model.MusicLibrary)
+}
+
+// A copy of a library brings its mark along: adopt says how to tell them apart.
+func TestAdoptCopy(t *testing.T) {
+	s := newShelves(t)
+	s.make("a", true)
+	s.name("books=a")
+	s.adopt("books")
+	if err := os.CopyFS(s.folder("b"), os.DirFS(s.folder("a"))); err != nil {
+		t.Fatal(err)
+	}
+	s.name("books=a", "copy=b")
+	s.adopt("copy", `"books"`, scan.MarkName)
+	if err := os.Remove(filepath.Join(s.folder("b"), scan.MarkName)); err != nil {
+		t.Fatal(err)
+	}
+	s.adopt("copy")
+	s.writes(true, "books", "copy")
+}
+
+// The folder of another library that is gone or does not answer does not
+// keep the music from being adopted. A library with a name waits for it: it
+// may be the folder that name had before.
+func TestAdoptOtherOutOfReach(t *testing.T) {
+	for name, away := range map[string]func(s shelves){
+		"gone": func(s shelves) {
+			if err := os.Rename(s.folder("a"), s.folder("a-away")); err != nil {
+				s.t.Fatal(err)
+			}
+		},
+		// Reading a pipe nobody writes to never ends, as with a dead share.
+		"silent": func(s shelves) {
+			mark := filepath.Join(s.folder("a"), scan.MarkName)
+			if err := os.Remove(mark); err != nil {
+				s.t.Fatal(err)
+			}
+			if err := syscall.Mkfifo(mark, 0o600); err != nil {
+				s.t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newShelves(t)
+			testkit.Audio(t, filepath.Join(s.music, "Ann/Fog/1.flac"), nil)
+			s.make("a", true)
+			s.make("b", true)
+			s.name("books=a")
+			s.adopt("books")
+			mark := readFile(t, filepath.Join(s.folder("a"), scan.MarkName))
+			away(s)
+			if err := os.Remove(filepath.Join(s.music, scan.MarkName)); err != nil {
+				t.Fatal(err)
+			}
+
+			s.name("novels=a", "books=b")
+			s.adopt(model.MusicLibrary)
+			s.writes(true, model.MusicLibrary)
+			s.adopt("books", `"novels"`)
+
+			// The mark of a library that cannot be looked at is not taken.
+			if err := os.WriteFile(filepath.Join(s.folder("b"), scan.MarkName), mark, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			s.name("books=a", "novels=b")
+			s.adopt("novels", `"books"`, "cannot be read")
+		})
+	}
+}
