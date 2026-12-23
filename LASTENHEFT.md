@@ -92,7 +92,7 @@
 | Z-02 | Dateien auf Lesbarkeit prüfen, in Ruhezeiten (gebaut: `check_hours`, sonst 2 bis 6 Uhr; jede Datei einmal, danach nur neue und geänderte; Ergebnis in der Wartung; was je Format auffällt, steht bei E-13; #80) | S | 4 |
 | Z-03 | Seit dem Import geänderte MusicBrainz-Einträge zeigen | S | 4 |
 | Z-04 | Lautheit (ReplayGain, R128) mit ffmpeg nachberechnen | S | 4 |
-| Z-05 | Vorhandene MP3-Alben in besserer Qualität suchen | K | 5 |
+| Z-05 | Vorhandene MP3-Alben in besserer Qualität suchen (gebaut: Knopf auf der Seite eines verlustbehafteten oder gemischten Albums, wenn ein Plugin suchen kann; er sucht mit Künstler und Titel im „Nachschub“, der Treffer kommt in den Eingang, und dort steht der Vergleich mit dem vorhandenen Album; #NR) | K | 5 |
 | Z-06 | Doppelte Titel über den Fingerabdruck (AcoustID) finden, auch bei anderen Tags oder Formaten (Eigentümer 21.12.2026, Idee aus music-magic) | S | 4 |
 
 ## Nachschub
