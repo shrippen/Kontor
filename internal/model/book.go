@@ -10,7 +10,7 @@ type Book struct {
 	Authors     []string
 	Narrators   []string
 	Series      []BookSeries // the main one first
-	Date        string       // "2021-05-24", when this recording came out
+	Date        string       // "2021-05-24", when Audible put it on sale; the recording may be older
 	Publisher   string
 	Language    string // "german", as Audible names it
 	Genres      []string

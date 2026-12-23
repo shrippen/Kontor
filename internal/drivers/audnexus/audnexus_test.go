@@ -65,7 +65,7 @@ func TestChapters(t *testing.T) {
 }
 
 func TestFailures(t *testing.T) {
-	for status, want := range map[int]string{404: ErrUnknown.Error(), 429: "too many", 500: "status 500", 200: "unexpected EOF"} {
+	for status, want := range map[int]string{404: errUnknown.Error(), 429: "too many", 500: "status 500", 200: "unexpected EOF"} {
 		c := New(&http.Client{Transport: answer(func(*http.Request) (int, string) { return status, "{" })})
 		if _, err := c.Book(context.Background(), "B000000001", "us"); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%d: %v", status, err)
@@ -78,11 +78,24 @@ func TestFailures(t *testing.T) {
 		return http.StatusOK, "{}"
 	})})
 	for _, bad := range []string{"", "b000000001", "B00000000", "B000000001/x", "../authors"} {
-		if _, err := c.Book(context.Background(), bad, "us"); !errors.Is(err, ErrASIN) {
+		if _, err := c.Book(context.Background(), bad, "us"); !errors.Is(err, errASIN) {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
-	if _, err := c.Book(context.Background(), "B000000001", "xx"); !errors.Is(err, ErrRegion) {
+	if _, err := c.Book(context.Background(), "B000000001", "xx"); !errors.Is(err, errRegion) {
 		t.Error(err)
+	}
+}
+
+func TestPlain(t *testing.T) {
+	for text, want := range map[string]string{
+		"":                               "",
+		"Intro:<ul><li>a</li><LI>b</ul>": "Intro:\n\na\n\nb",
+		"<h2>Head</h2><p class=\"x\">x <b>y</b></p>": "Head\n\nx y",
+		"a<br />b<br>c<pre>d</pre> &lt;p&gt;":        "a\n\nb\n\ncd <p>",
+	} {
+		if got := plain(text); got != want {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
 	}
 }

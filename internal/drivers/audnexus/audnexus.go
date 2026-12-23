@@ -34,19 +34,19 @@ const (
 )
 
 var (
-	// ErrASIN means a text is not the number of a book at Audible.
-	ErrASIN = errors.New("not an ASIN (ten letters and digits)")
-	// ErrRegion means Audible has no shop there.
-	ErrRegion = errors.New("no such region at Audible")
-	// ErrUnknown means the shop of the region does not have the book; that of
+	// errASIN means a text is not the number of a book at Audible.
+	errASIN = errors.New("not an ASIN (ten letters and digits)")
+	// errRegion means Audible has no shop there.
+	errRegion = errors.New("no such region at Audible")
+	// errUnknown means the shop of the region does not have the book; that of
 	// another may.
-	ErrUnknown = errors.New("not in the Audible shop of this region")
+	errUnknown = errors.New("not in the Audible shop of this region")
 
 	errBusy = errors.New("too many requests")
 )
 
-// Regions are the shops of Audible that Audnexus asks.
-var Regions = []string{"au", "ca", "de", "es", "fr", "in", "it", "jp", "uk", "us"}
+// regions are the shops of Audible that Audnexus asks.
+var regions = []string{"au", "ca", "de", "es", "fr", "in", "it", "jp", "uk", "us"}
 
 // asinForm fits "B08G9PRS1K" and, for older books, an ISBN: "383715565X".
 var asinForm = regexp.MustCompile(`^[0-9A-Z]{10}$`)
@@ -102,10 +102,10 @@ func (c *Client) Chapters(ctx context.Context, asin, region string) ([]model.Cha
 // get asks for a book, or what is below it, and reads the answer into out.
 func (c *Client) get(ctx context.Context, asin, below, region string, out any) error {
 	if !asinForm.MatchString(asin) {
-		return ErrASIN
+		return errASIN
 	}
-	if !slices.Contains(Regions, region) {
-		return ErrRegion
+	if !slices.Contains(regions, region) {
+		return errRegion
 	}
 	if err := c.limiter.Wait(ctx); err != nil {
 		return err
@@ -124,7 +124,7 @@ func (c *Client) get(ctx context.Context, asin, below, region string, out any) e
 	switch res.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
-		return ErrUnknown
+		return errUnknown
 	case http.StatusTooManyRequests:
 		return errBusy
 	default:
@@ -198,7 +198,7 @@ func names(people []name) []string {
 }
 
 var (
-	paragraph = regexp.MustCompile(`(?i)</p>|</li>|<br\s*/?>`)
+	paragraph = regexp.MustCompile(`(?i)</?(p|li|ul|ol|div|h[1-6]|br)(\s[^>]*)?/?>`)
 	markup    = regexp.MustCompile(`<[^>]*>`)
 	blanks    = regexp.MustCompile(`[ \t\x{a0}]+`)
 )
