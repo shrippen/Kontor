@@ -345,6 +345,12 @@ func TestSecretsElsewhere(t *testing.T) {
 	if _, err := plugin.Search(context.Background(), access, Query{}); err == nil || !strings.Contains(err.Error(), "login ***") {
 		t.Errorf("escaped: %v", err)
 	}
+	for value, line := range map[string]string{"pä&ss": `p\u00e4&ss`, `a&b"c`: `a&b\"c`, "a<b\tc": `a\u003cb\tc`} {
+		plugin = fake(t, `echo 'login `+line+`' >&2; exit 1`)
+		if _, err := plugin.Search(context.Background(), Access{Settings: map[string]string{"password": value}}, Query{}); err == nil || !strings.Contains(err.Error(), "login ***") {
+			t.Errorf("%s: %v", value, err)
+		}
+	}
 	plugin = fake(t, `say '"done":{"releases":[{"tracks":98765432109876543210}]}'`)
 	if _, err := plugin.Search(context.Background(), access, Query{}); err == nil || strings.Contains(err.Error(), access.Session) {
 		t.Errorf("unfit: %v", err)
@@ -368,6 +374,27 @@ func TestNull(t *testing.T) {
 	got, err := plugin.Fetch(context.Background(), Access{}, Order{}, func(int, int) {})
 	if err != nil || got.Files != 5 {
 		t.Errorf("%+v %v", got, err)
+	}
+
+	plugin = fake(t, `say '"progress":null'; say '"done":{"files":1}'`)
+	if _, err := plugin.Fetch(context.Background(), Access{}, Order{}, func(done, total int) { t.Errorf("progress %d/%d", done, total) }); err != nil {
+		t.Error(err)
+	}
+	plugin = fake(t, `say '"prompt":null'; say '"done":{"session":"s"}'`)
+	if _, err := plugin.Auth(context.Background(), Access{}, func(p Prompt) { t.Errorf("prompt %+v", p) }); err != nil {
+		t.Error(err)
+	}
+}
+
+// A field counts as secret unless the plugin says it is not.
+func TestFieldSecret(t *testing.T) {
+	plugin := fake(t, `say '"done":{"name":"x","protocol":1,"fields":[{"key":"password"},{"key":"pin","secret":null},{"key":"id","secret":false}]}'`)
+	got, err := plugin.Describe(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := got.Fields; len(f) != 3 || !f[0].Secret || !f[1].Secret || f[2].Secret {
+		t.Errorf("%+v", f)
 	}
 }
 

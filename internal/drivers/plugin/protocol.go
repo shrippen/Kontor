@@ -47,6 +47,17 @@ type Field struct {
 	Secret bool   `json:"secret"`
 }
 
+// UnmarshalJSON takes a field for a secret unless the plugin says no.
+func (f *Field) UnmarshalJSON(data []byte) error {
+	type plain Field
+	read := plain{Secret: true}
+	if err := json.Unmarshal(data, &read); err != nil {
+		return err
+	}
+	*f = Field(read)
+	return nil
+}
+
 // Access goes along with a request: what auth delivered and the settings.
 // Both are secrets, except the settings named in Open.
 type Access struct {

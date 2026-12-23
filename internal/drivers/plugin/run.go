@@ -89,6 +89,7 @@ func (r *reader) read(text []byte) {
 		return
 	}
 	line.Done, line.Error = given(line.Done), given(line.Error)
+	line.Prompt, line.Progress = given(line.Prompt), given(line.Progress)
 	if line.Done != nil || line.Error != nil {
 		r.last = &line
 		r.ended()

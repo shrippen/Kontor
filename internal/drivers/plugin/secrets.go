@@ -29,12 +29,25 @@ func secretsOf(access Access) secrets {
 		if value == "" {
 			continue
 		}
-		quoted, _ := json.Marshal(value)
-		inside := string(quoted[1 : len(quoted)-1])
-		out = append(out, value, inside, ascii(inside))
+		plain := quoted(value)
+		inside := htmlSafe.Replace(plain)
+		out = append(out, value, inside, ascii(inside), plain, ascii(plain))
 	}
 	slices.SortFunc(out, func(a, b string) int { return len(b) - len(a) })
 	return out
+}
+
+// htmlSafe escapes the signs of HTML, as Go does in JSON and others do not.
+var htmlSafe = strings.NewReplacer("&", `\u0026`, "<", `\u003c`, ">", `\u003e`)
+
+// quoted is a value as it looks inside JSON.
+func quoted(value string) string {
+	var out strings.Builder
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(value) // a string always fits
+	text := strings.TrimSuffix(out.String(), "\n")
+	return text[1 : len(text)-1]
 }
 
 // ascii writes JSON as Python does: "p\u00e4ss" for "päss".
