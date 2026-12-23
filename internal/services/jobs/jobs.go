@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 )
@@ -49,9 +50,10 @@ type Queue struct {
 	waiting chan *asked
 	serving atomic.Bool
 
-	mu     sync.Mutex        // guards open and failed
-	open   map[name][]*asked // the jobs that wait or run, oldest first
-	failed map[name]error    // the last failure, until a new job comes
+	mu      sync.Mutex        // guards what follows
+	running *asked            // the last one that began
+	open    map[name][]*asked // the jobs that wait or run, oldest first
+	failed  map[name]error    // the last failure, until a new job comes
 }
 
 // New returns an empty queue.
@@ -88,12 +90,18 @@ func (q *Queue) Busy(kind Kind, key string) bool {
 }
 
 // Stop ends the ctx of the job of this kind and key that runs, and those that
-// wait never run. That is no failure.
+// wait never run: they are over at once. That is no failure.
 func (q *Queue) Stop(kind Kind, key string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	for _, one := range q.open[name{kind, key}] {
+
+	n := name{kind, key}
+	q.open[n] = slices.DeleteFunc(q.open[n], func(one *asked) bool {
 		one.stop()
+		return one != q.running
+	})
+	if len(q.open[n]) == 0 {
+		delete(q.open, n)
 	}
 }
 
@@ -122,16 +130,27 @@ func (q *Queue) Serve(ctx context.Context) {
 	}
 }
 
+// begin says whether the job may run: nobody stopped it while it waited.
+func (q *Queue) begin(job *asked) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if job.ctx.Err() != nil {
+		return false
+	}
+	q.running = job
+	return true
+}
+
 func (q *Queue) run(ctx context.Context, job *asked) {
+	if !q.begin(job) {
+		return
+	}
 	defer job.stop()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	defer context.AfterFunc(job.ctx, cancel)()
 
-	var err error
-	if job.ctx.Err() == nil {
-		err = job.Run(ctx)
-	}
+	err := job.Run(ctx)
 	if ctx.Err() != nil || job.ctx.Err() != nil {
 		err = nil // cut short by Stop or the end of the program: no failure of the job
 	}

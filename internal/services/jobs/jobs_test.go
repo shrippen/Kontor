@@ -137,6 +137,31 @@ func TestCancel(t *testing.T) {
 	}
 }
 
+// A job stopped while it waits for another is over at once.
+func TestStopWaiting(t *testing.T) {
+	q := jobs.New()
+	serving(t, q)
+	started, end := make(chan struct{}), make(chan struct{})
+	add(t, q, "long", func(context.Context) error { close(started); <-end; return nil })
+	<-started
+	add(t, q, "a", func(context.Context) error { t.Error("ran though stopped"); return nil })
+
+	q.Stop(kind, "a")
+	if q.Busy(kind, "a") {
+		t.Error("busy after it was stopped")
+	}
+	fail := errors.New("no")
+	add(t, q, "a", func(context.Context) error { return fail })
+	if !q.Busy(kind, "a") || !q.Busy(kind, "long") {
+		t.Error("the others are not busy")
+	}
+	close(end)
+	until(t, func() bool { return !q.Busy(kind, "a") })
+	if err := q.Err(kind, "a"); !errors.Is(err, fail) {
+		t.Errorf("the next one: %v", err)
+	}
+}
+
 // Stop ends the job that runs and those of its name that wait, not others nor
 // one that comes after; none of them has failed.
 func TestStop(t *testing.T) {
