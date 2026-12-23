@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/url"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -50,7 +49,7 @@ func (s *Service) SetSource(folder, address string) error {
 		return err
 	}
 	name := path.Base(folder)
-	if err := s.matches.SetSource(name, withoutKeys(address)); err != nil {
+	if err := s.matches.SetSource(name, model.WithoutKeys(address)); err != nil {
 		return err
 	}
 	// The owner sees only the failure, so nothing is to be kept then.
@@ -59,27 +58,6 @@ func (s *Service) SetSource(folder, address string) error {
 	}
 	return nil
 }
-
-// withoutKeys keeps of what follows the "?" only the numbers, which name an
-// album: ".../item?id=12&token=x#top" is ".../item?id=12". The rest may be
-// a key to a download, and the address is stored and sent to MusicBrainz.
-func withoutKeys(address string) string {
-	address, _, _ = strings.Cut(address, "#")
-	page, query, _ := strings.Cut(address, "?")
-	var kept []string
-	for _, part := range strings.Split(query, "&") {
-		if _, value, _ := strings.Cut(part, "="); number.MatchString(value) {
-			kept = append(kept, part)
-		}
-	}
-	if len(kept) == 0 {
-		return page
-	}
-	return page + "?" + strings.Join(kept, "&")
-}
-
-// number is an album's number at a shop.
-var number = regexp.MustCompile(`^[0-9]{1,15}$`)
 
 // isPage says whether a text is the address of a web page. One with a
 // password is refused: it would be stored and sent to MusicBrainz.

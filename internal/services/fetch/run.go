@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
 	"kontor/internal/checks"
@@ -15,15 +16,15 @@ import (
 const progressEvery = time.Second
 
 // wantedQuality is asked for when a hit names none.
-const wantedQuality = string(model.QualityLossless)
+const wantedQuality = model.QualityLossless
 
 // outcome is what became of one plugin's turn.
 type outcome int
 
 const (
-	skipped outcome = iota // nothing was loaded; the staging folder is as before
-	broke                  // loading failed; the folder is empty
-	kept                   // loaded, but it failed the check: the files stay
+	skipped outcome = iota // nothing was loaded
+	broke                  // loading failed
+	kept                   // loaded, but it failed the check: files are held
 	handed                 // in the inbox
 	stopped                // no other plugin would do better
 )
@@ -40,6 +41,7 @@ func skip(flaw model.Flaw) turn { return turn{skipped, []model.Flaw{flaw}} }
 // and stores what became of it.
 func (s *Service) run(ctx context.Context, d model.Download) {
 	d.Note = model.DownloadNote{Anyway: d.Note.Anyway}
+	s.drop(d.ID) // of an earlier try
 	names := []string{d.Plugin}
 	if d.Plugin == "" {
 		names = s.inOrder()
@@ -75,22 +77,19 @@ func (s *Service) run(ctx context.Context, d model.Download) {
 	slog.Info("download ended", "id", d.ID, "state", d.State)
 }
 
-// after is the state of the download after one more turn: held while the
-// files of a failed check are there.
+// after is the state of the download after one more turn: once held it stays
+// so until a plugin brings a whole album.
 func after(before model.DownloadState, got turn) model.DownloadState {
 	switch got.outcome {
 	case handed:
 		return model.DownloadDone
 	case kept:
 		return model.DownloadHeld
-	case broke:
-		return model.DownloadFailed
 	case stopped:
 		// A failed handover keeps the files.
 		if got.reasons[0].Kind == model.FlawHandover {
 			return model.DownloadHeld
 		}
-		return model.DownloadFailed
 	}
 	return before
 }
@@ -175,6 +174,22 @@ func fill(d *model.Download, hit plugin.Release) {
 	d.Release = qualityOf(hit.Quality)
 }
 
+// ascending are the qualities a plugin may name, the worst first.
+var ascending = []model.Quality{model.QualityLossy, model.QualityLossless, model.QualityHiRes}
+
+// ordered is the quality to order, which is also compared with the library:
+// what the hit has, but no more than was wished for.
+func ordered(d model.Download) model.Quality {
+	wished, has := slices.Index(ascending, d.Quality), slices.Index(ascending, d.Release)
+	switch {
+	case wished < 0 && has < 0:
+		return wantedQuality
+	case wished < 0 || has >= 0 && has < wished:
+		return d.Release
+	}
+	return d.Quality
+}
+
 // qualityOf reads what a plugin calls a quality; "" if Kontor knows it not.
 func qualityOf(text string) model.Quality {
 	switch q := model.Quality(text); q {
@@ -194,7 +209,7 @@ func (s *Service) owned(d model.Download, hit plugin.Release) (string, bool, err
 	if err != nil {
 		return "", false, err
 	}
-	sought := checks.Sought{Artist: d.Artist, Title: d.Title, Tracks: max(d.Tracks, hit.Tracks), Quality: d.Release}
+	sought := checks.Sought{Artist: d.Artist, Title: d.Title, Tracks: max(d.Tracks, hit.Tracks), Quality: ordered(d)}
 	folder, owned := checks.Owned(cards, sought)
 	return folder, owned, nil
 }
@@ -213,7 +228,8 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 	if err != nil {
 		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: short(err.Error())}}}
 	}
-	order := plugin.Order{Ref: hit.Ref, Quality: d.Quality, Dir: dir}
+	defer s.dropFresh(d.ID)
+	order := plugin.Order{Ref: hit.Ref, Quality: string(ordered(*d)), Dir: dir}
 	got, err := src.plugin.Fetch(ctx, access, order, s.progress(d.ID))
 	if err != nil {
 		return turn{broke, []model.Flaw{pluginFlaw(err)}}
@@ -226,23 +242,52 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 	if expected <= 0 {
 		expected = got.Files
 	}
-	flaws, err := s.check(ctx, d.ID, expected)
+	flaws, err := s.check(ctx, s.staging.Fresh(d.ID), expected)
 	if err != nil {
 		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: short(err.Error())}}}
 	}
-	d.Note.Source = address(got.SourceURL)
 	if len(flaws) > 0 {
-		return turn{kept, flaws}
+		return s.hold(d, src.plugin.Name, got.SourceURL, flaws)
 	}
 
 	if !s.seal(ctx, d.ID) {
 		return turn{outcome: skipped}
+	}
+	if err := s.keepFiles(d, src.plugin.Name, got.SourceURL); err != nil {
+		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: short(err.Error())}}}
 	}
 	if d.Folder, err = s.handOver(*d); err != nil {
 		slog.Error("hand a download to the inbox", "id", d.ID, "err", err)
 		return turn{stopped, []model.Flaw{{Kind: model.FlawHandover, Text: short(err.Error())}}}
 	}
 	return turn{outcome: handed}
+}
+
+// hold keeps what failed the check for the owner. Of several the first
+// stays, unless it cannot be handed over.
+func (s *Service) hold(d *model.Download, name, from string, flaws []model.Flaw) turn {
+	if d.Note.Held != "" && handable(d.Note) {
+		return turn{kept, flaws}
+	}
+	if err := s.keepFiles(d, name, from); err != nil {
+		return turn{broke, append(flaws, model.Flaw{Kind: model.FlawPlugin, Text: short(err.Error())})}
+	}
+	return turn{kept, flaws}
+}
+
+// keepFiles puts what a plugin just loaded in place of what is held.
+func (s *Service) keepFiles(d *model.Download, name, from string) error {
+	if err := s.staging.Keep(d.ID); err != nil {
+		return err
+	}
+	d.Note.Held, d.Note.Source = name, model.WithoutKeys(address(from))
+	return nil
+}
+
+func (s *Service) dropFresh(id int64) {
+	if err := s.staging.DropFresh(id); err != nil {
+		slog.Error("remove what a plugin loaded", "id", id, "err", err)
+	}
 }
 
 // pluginFlaw keeps the start of what a plugin said; the driver hid the

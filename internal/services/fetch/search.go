@@ -126,7 +126,7 @@ func (s *Service) Queue(artist, title string, quality model.Quality) error {
 	if artist == "" || title == "" {
 		return ErrEmpty
 	}
-	return s.add(model.Download{Artist: artist, Title: title, Quality: string(quality)})
+	return s.add(model.Download{Artist: artist, Title: title, Quality: quality})
 }
 
 // Ready says whether a plugin could fetch an album queued by its names.
@@ -145,12 +145,6 @@ func (s *Service) Address(text string) error {
 // add puts a download in line.
 func (s *Service) add(d model.Download) error {
 	d.State, d.Created = model.DownloadWaiting, time.Now()
-	if d.Release != "" {
-		d.Quality = string(d.Release)
-	}
-	if d.Quality == "" {
-		d.Quality = wantedQuality
-	}
 	_, err := s.downloads.Add(d)
 	s.poke()
 	return err

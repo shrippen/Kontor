@@ -175,7 +175,7 @@ func newFetch(d *sql.DB, dir string, set settings.Settings, changes *change.Serv
 	}
 	return fetch.New(fetch.Parts{
 		Downloads: repos.NewDownloads(d), Plugins: repos.NewPlugins(d), Albums: repos.NewAlbums(d), Matches: repos.NewMatches(d),
-		Changes: changes, Name: name, Dir: filepath.Join(abs, pluginDir), Staging: filepath.Join(abs, stagingDir),
+		Changes: changes, Inbox: set.Folders(), Name: name, Dir: filepath.Join(abs, pluginDir), Staging: filepath.Join(abs, stagingDir),
 		Secret: os.Getenv(secretEnv), Mode: mode,
 	})
 }
