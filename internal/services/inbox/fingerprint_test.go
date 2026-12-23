@@ -198,6 +198,20 @@ func TestFingerprintRefused(t *testing.T) {
 	}
 }
 
+// What the sound told stays when it cannot be asked about any more.
+func TestFingerprintKept(t *testing.T) {
+	w, e := newEars(t)
+	w.files(t, "prepare/Bare", 1, nil)
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+
+	w.prints.refused.Store(true)
+	w.pass(t, now.Add(25*time.Hour))
+	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem != "" || row.Tries != 2 || e.lookups != 1 {
+		t.Errorf("%d lookups, row %+v", e.lookups, row)
+	}
+}
+
 // A folder of prepare without names is asked about on the beat: AcoustID may
 // learn of it.
 func TestFingerprintLearnt(t *testing.T) {

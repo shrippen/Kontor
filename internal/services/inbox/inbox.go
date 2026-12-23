@@ -390,17 +390,20 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 		return nil, info, unnamed
 	}
 
-	// Best match first, the unscored last. The score counts no missing
-	// or extra track, so among equals the closer number of tracks wins:
-	// for 12 files the album of 12 before the deluxe edition of 27. Then
-	// the one its source names.
-	have := len(found.Tracks)
+	rank(candidates, len(found.Tracks))
+	return candidates, info, nil
+}
+
+// rank sorts the candidates for a folder of so many tracks: best match first,
+// the unscored last. The score counts no missing or extra track, so among
+// equals the closer number of tracks wins: for 12 files the album of 12 before
+// the deluxe edition of 27. Then the one its source names.
+func rank(candidates []model.Candidate, have int) {
 	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
 		unscored := func(c model.Candidate) int { return min(len(c.Unscored), 1) }
 		off := func(c model.Candidate) int { return max(c.Tracks-have, have-c.Tracks) }
 		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
 	})
-	return candidates, info, nil
 }
 
 // score scores each release against the folder's tags, each file as the

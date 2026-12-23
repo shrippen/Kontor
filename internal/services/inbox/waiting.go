@@ -102,6 +102,14 @@ func (s *Service) next(f model.Found) time.Time {
 	return f.Searched.Add(s.rules.Again[wait])
 }
 
+// heardBefore are the releases an earlier search found by the sound of a
+// folder and this one lacks.
+func heardBefore(before model.Found, candidates []model.Candidate) []model.Candidate {
+	return slices.DeleteFunc(slices.Clone(before.Candidates), func(old model.Candidate) bool {
+		return !old.ByFingerprint || slices.ContainsFunc(candidates, func(c model.Candidate) bool { return c.ReleaseID == old.ReleaseID })
+	})
+}
+
 // unheard says whether the sound of a folder is still to be asked about, and
 // can be.
 func (s *Service) unheard(f model.Found) bool {
@@ -133,6 +141,11 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 		return nil
 	default:
 		f.Problem, f.Existing = "", ""
+	}
+	if kept := heardBefore(before, candidates); seen.unheard && len(kept) > 0 {
+		candidates = append(candidates, kept...)
+		rank(candidates, seen.sound.Tracks)
+		f.Problem = "" // only the names were missing
 	}
 	// Reported first: a sure folder is not searched again, so a crash after
 	// the search is stored would lose the hit.
