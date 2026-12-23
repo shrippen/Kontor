@@ -102,7 +102,7 @@
 | B-01 | Künstler beobachten; Vorschläge aus Bibliothek und Navidrome-Favoriten | M | 5 |
 | B-02 | Profil: Arten, ab Datum, Qualität, melden / nachfragen / sofort holen | M | 5 |
 | B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden | M | 5 |
-| B-04 | Meldungen über Apprise oder Webhook | S | 5 |
+| B-04 | Meldungen über Apprise oder Webhook (begonnen: Treiber, #NR; offen: Einstellung und Anlässe) | S | 5 |
 | B-05 | Labels und Reihen beobachten, etwa für Spielemusik | S | 5 |
 | P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert | M | 5 |
 | P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität | M | 5 |
