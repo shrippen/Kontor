@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files"
@@ -23,6 +24,8 @@ import (
 var (
 	// errChanged means the owner has seen other files than are there now.
 	errChanged = errors.New("the folder changed since it was read; it is read again once nobody writes to it")
+
+	errName = errors.New("the name of a file is not UTF-8, rename it")
 
 	errNoJoiner = errors.New("ffmpeg is missing: the files cannot be joined")
 	errDamaged  = errors.New("the file is damaged")
@@ -106,7 +109,12 @@ func (b build) unchanged(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !scan.Same(filesOf(b.book), units[b.book.Folder].files) {
+	now := units[b.book.Folder].files
+	// The list keeps such a name as another: it would seem to have changed.
+	if i := slices.IndexFunc(now, func(f model.File) bool { return !utf8.ValidString(f.Name) }); i >= 0 {
+		return fmt.Errorf("%w: %q", errName, now[i].Name)
+	}
+	if !scan.Same(filesOf(b.book), now) {
 		return errChanged
 	}
 	return nil

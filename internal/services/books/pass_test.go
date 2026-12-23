@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -228,5 +229,23 @@ func TestPassCover(t *testing.T) {
 	w.pass(t)
 	if from := w.arrival(t, fogFolder).CoverFrom; from != "cover.jpg" {
 		t.Errorf("cover from %s", from)
+	}
+}
+
+// A name that is not UTF-8 cannot be kept: the preview says which it is.
+func TestPreviewBadName(t *testing.T) {
+	const bad = "R\xfccken.txt" // Latin-1
+	w := newIntake(t)
+	testkit.Audio(t, w.path(fogFolder+"/1.m4b"), nil)
+	if err := os.WriteFile(w.path(fogFolder+"/"+bad), []byte("x"), 0o644); err != nil {
+		t.Skip("the file system wants UTF-8")
+	}
+	w.pass(t)
+	if err := w.AskPreview(fogFolder, fogBook); err != nil {
+		t.Fatal(err)
+	}
+	w.idle(t)
+	if err := w.arrival(t, fogFolder).Failed; err == nil || !strings.Contains(err.Error(), `R\xfccken.txt`) {
+		t.Errorf("failed: %v", err)
 	}
 }
