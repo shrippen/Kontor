@@ -3,11 +3,13 @@
 // a change can be finished after a crash. Each step is atomic:
 //
 //	copy  From ─► .kontor-name ─► tags, pictures ─► read tags and sound back ─► rename to To
-//	move  rename, never over an existing file
+//	move  rename, never over an existing file; to another file system see cross.go
 //	write content ─► .kontor-name ─► rename to To
 package apply
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -31,6 +33,16 @@ const (
 	lockName = ".lock"
 
 	probeName = model.OwnPrefix + "probe"
+
+	// longPrefix starts the temporary name of a file with a long name.
+	longPrefix = model.OwnPrefix + "long-"
+	// longestPlain is the longest name, in bytes, that still gets the prefix
+	// in front: most file systems take 255 bytes, encrypted ones (eCryptfs)
+	// 143.
+	longestPlain = 128
+	longestExt   = 16
+	// hashLength is how many bytes of a hash a file name has.
+	hashLength = 16
 
 	// maxImages bounds the pictures taken out of one file.
 	maxImages = 64
@@ -72,11 +84,15 @@ const (
 type Writer struct {
 	folders files.Folders
 	mode    Mode
+	copy    func(from, to string) error // see UseCopy; nil without
+	// What a move does on disk; tests let it fail.
+	rename func(from, to string) error
+	remove func(path string) error
 }
 
 // New returns a writer; in mode ReadOnly it refuses every step.
 func New(folders files.Folders, mode Mode) *Writer {
-	return &Writer{folders: folders, mode: mode}
+	return &Writer{folders: folders, mode: mode, rename: rename, remove: os.Remove}
 }
 
 // Lock makes this the only writer, also against another Kontor process. It
@@ -118,7 +134,7 @@ func wait(file *os.File) error {
 }
 
 // probe checks that all folders are there and that a file can go from the
-// library to the trash by renaming, which undo relies on.
+// library to the trash, which undo relies on.
 func (w *Writer) probe() error {
 	for root, dir := range w.folders {
 		info, err := os.Stat(dir)
@@ -130,7 +146,8 @@ func (w *Writer) probe() error {
 	return w.Trashable(model.RootLibrary)
 }
 
-// Trashable checks that a file can go from root to the trash by renaming.
+// Trashable checks that a file can go from root to the trash: by renaming,
+// or by copying if they are on two file systems.
 // Not part of Lock for the inbox: the watch would see each probe there and
 // start the next pass.
 func (w *Writer) Trashable(root model.Root) error {
@@ -139,11 +156,24 @@ func (w *Writer) Trashable(root model.Root) error {
 	if err := os.WriteFile(from, nil, fileMode); err != nil {
 		return err
 	}
-	if err := os.Rename(from, to); err != nil {
-		_ = os.Remove(from)
-		return fmt.Errorf("%s and trash must share a file system: %w", root, err)
+	// A crash may have left the last one there.
+	if err := removeAny(to); err != nil {
+		return err
 	}
-	return os.Remove(to)
+	err := w.rename(from, to)
+	if err == nil {
+		return os.Remove(to)
+	}
+	if err := os.Remove(from); err != nil {
+		return err
+	}
+	if !errors.Is(err, unix.EXDEV) {
+		return fmt.Errorf("%s to trash: %w", root, err)
+	}
+	if w.copy == nil {
+		return fmt.Errorf("%s and trash are on two file systems: %w: %w", root, errNoCopy, err)
+	}
+	return nil
 }
 
 // Mark reads the mark that tells this library from an empty mount point or
@@ -290,7 +320,7 @@ func (w *Writer) Do(step model.Step) error {
 	case model.StepCopy:
 		err = copyTagged(from, to, step.After, step.Images)
 	case model.StepMove:
-		err = w.move(step.From.Root, from, to)
+		err = w.move(step, from, to)
 	case model.StepWrite:
 		// A step read without its content would write an empty file.
 		if model.ContentSum(step.Content) != step.FromSum {
@@ -307,16 +337,26 @@ func (w *Writer) Do(step model.Step) error {
 	return nil
 }
 
-// Clean removes what an interrupted step may have left half written.
+// Clean removes what an interrupted step may have left half written, and
+// ends a move that broke off between two file systems: done or not begun.
+// What Status says of such a step holds only after it.
 func (w *Writer) Clean(step model.Step) error {
 	if w.mode == ReadOnly {
 		return ErrReadOnly
 	}
-	_, to, err := w.ends(step)
+	from, to, err := w.ends(step)
 	if err != nil {
 		return err
 	}
-	if err := os.Remove(temp(to)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if step.Kind == model.StepMove {
+		if err := w.settle(step, from, to); err != nil {
+			return err
+		}
+		if err := w.prune(step.From.Root, filepath.Dir(from)); err != nil {
+			return err
+		}
+	}
+	if err := removeAny(temp(to)); err != nil {
 		return err
 	}
 	return w.prune(step.To.Root, filepath.Dir(to))
@@ -520,14 +560,18 @@ func copyFile(from, to string) error {
 	return out.Close()
 }
 
-func (w *Writer) move(root model.Root, from, to string) error {
+func (w *Writer) move(step model.Step, from, to string) error {
 	if err := os.MkdirAll(filepath.Dir(to), dirMode); err != nil {
 		return err
 	}
-	if err := rename(from, to); err != nil {
+	err := w.rename(from, to)
+	if errors.Is(err, unix.EXDEV) {
+		err = w.carry(step, from, to)
+	}
+	if err != nil {
 		return err
 	}
-	return w.prune(root, filepath.Dir(from))
+	return w.prune(step.From.Root, filepath.Dir(from))
 }
 
 // prune removes the folders that became empty, up to the root. A link to a
@@ -573,8 +617,25 @@ func rename(from, to string) error {
 	return syncDir(filepath.Dir(to))
 }
 
+// temp is the name a file has until it is whole: ".kontor-01.flac", or for a
+// long one ".kontor-long-5e….flac", with a hash of the name. TagLib needs the
+// extension.
 func temp(path string) string {
-	return filepath.Join(filepath.Dir(path), model.OwnPrefix+filepath.Base(path))
+	dir, name := filepath.Split(path)
+	if len(name) <= longestPlain {
+		return filepath.Join(dir, model.OwnPrefix+name)
+	}
+	ext := filepath.Ext(name)
+	if len(ext) > longestExt {
+		ext = ""
+	}
+	return filepath.Join(dir, longPrefix+shortHash(name)+ext)
+}
+
+// shortHash stands for a text in a file name.
+func shortHash(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:hashLength])
 }
 
 func syncFile(path string) error {

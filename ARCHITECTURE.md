@@ -28,7 +28,7 @@ All under `internal/` unless the path starts elsewhere.
 | `files/watch/` | Telling that something was written below a folder (inotify), not what. |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags), the lists of people that ID3 keeps apart, and the tags of M4A that TagLib would damage. |
 | `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. |
-| `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, AcoustID, Discogs, Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc); `plugin` (start a plugin, speak JSON lines, stop it). |
+| `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, AcoustID, Discogs, Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |
 | `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
 | `paths/` | Pure: the rules of `kontor.yaml` + tags + the names already taken = path. No rule is built in. |
 | `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove). |
@@ -82,6 +82,9 @@ edit, cover, lyrics, moving folders, undo):
   it left empty are removed, except the lanes of the inbox. It never alters a file in
   place: it changes a copy and swaps it in. It refuses any path outside the configured
   folders, and everything while the read-only switch is on.
+- A move is one rename. To another file system rsync copies the file, `cmd/kontor` hands that
+  in; the copy is compared with the source and gets its place before the source goes.
+  Only what the step itself set aside or copied is removed (`files/apply/cross.go`).
 - Besides the steps, `files/apply` takes in a folder from the browser, through
   `services/change` too: only into the inbox, never over a folder that is there, and in one
   move once every file has come. That is no change: nothing was there to go back to, the
