@@ -144,6 +144,9 @@ func (w *Writer) Lock() (unlock func(), err error) {
 		if err := w.there(); err != nil {
 			return nil, err
 		}
+		if err := makeDir(w.lockDir); err != nil {
+			return nil, fmt.Errorf("lock: %w", err)
+		}
 	}
 	unlock, err = w.Hold()
 	if err != nil {
@@ -158,18 +161,16 @@ func (w *Writer) Lock() (unlock func(), err error) {
 
 // Hold is Lock for a run that only reads: it keeps the writers out and leaves
 // the library alone, which may not even be writable. While read-only nobody
-// writes.
+// writes. It makes no folder: without that of the lock it fails with
+// fs.ErrNotExist, and no writer runs, as each needs it.
 func (w *Writer) Hold() (unlock func(), err error) {
 	if w.mode == ReadOnly {
 		return nil, ErrReadOnly
 	}
 	dir := cmp.Or(w.lockDir, w.folders[model.RootTrash])
-	if err := makeDir(dir); err != nil {
-		return nil, fmt.Errorf("lock: %w", err)
-	}
 	file, err := os.OpenFile(filepath.Join(dir, lockName), os.O_CREATE|os.O_RDWR, fileMode)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("lock: %w", err)
 	}
 	if err := wait(file); err != nil {
 		file.Close()
