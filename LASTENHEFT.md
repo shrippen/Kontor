@@ -103,7 +103,7 @@
 | B-02 | Profil: Arten, ab Datum, Qualität, melden / nachfragen / sofort holen (gebaut: Arten und ab Datum, #87; Qualität, „melden, du entscheidest“ mit „Holen“ auf der Seite, oder „sofort holen“, #90) | M | 5 |
 | B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden (gebaut: je Veröffentlichungsgruppe einmal, „Ausblenden“; bisher ist MusicBrainz die einzige Quelle, #87) | M | 5 |
 | B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #87) | S | 5 |
-| B-05 | Labels und Reihen beobachten, etwa für Spielemusik | S | 5 |
+| B-05 | Labels und Reihen beobachten, etwa für Spielemusik (gebaut: Labels über die Suche von MusicBrainz ab dem Jahr des Profils, neu ab seinem Tag, Reihen von Release-Gruppen ganz, #96; offen: Reihen einzelner Releases) | S | 5 |
 | P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (gebaut: Treiber und Beschreibung, #84; Seite „Nachschub“ mit Reihenfolge, an/aus, Einstellungen und Anmeldung, #88) | M | 5 |
 | P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität (gebaut: `plugins/plugin`, gegen ein nachgebautes plugin geprüft, nicht gegen Tidal, #92) | M | 5 |
 | P-03 | Reihenfolge der Quellen; schlägt eine fehl, folgt die nächste (gebaut: Adresse und „Ersten Treffer holen“ fragen der Reihe nach, #88) | M | 5 |

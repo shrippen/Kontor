@@ -1,11 +1,11 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{.Name}}</h1>
-<p class="sub"><a href="/kuenstler">{{t $l "watch.title"}}</a> · <a href="https://musicbrainz.org/artist/{{.ID}}" rel="noreferrer">MusicBrainz</a>{{if not .Asked.IsZero}} · {{t $l "watch.asked" (when $l .Asked)}}{{end}}</p></div></div>
+<p class="sub"><a href="/kuenstler">{{t $l "watch.title"}}</a> · <a href="https://musicbrainz.org/{{.Kind}}/{{.ID}}" rel="noreferrer">MusicBrainz</a>{{if not .Asked.IsZero}} · {{t $l "watch.asked" (when $l .Asked)}}{{end}}{{with .Since}} · {{t $l "watch.from" .}}{{end}}</p></div></div>
 <div class="stack">
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
 {{if .Asking}}<p class="callout" aria-live="polite">{{t $l "watch.waiting"}} <a href="">{{t $l "watch.reload"}}</a></p>{{end}}
 <form class="btn-row" method="post" action="/kuenstler/{{.ID}}/fragen"><button class="btn btn-accent btn-sm">{{if .Asked.IsZero}}{{t $l "watch.load"}}{{else}}{{t $l "watch.ask"}}{{end}}</button></form>
-{{if not .Watched}}<form class="btn-row" method="post" action="/kuenstler/beobachten"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name.{{.ID}}" value="{{.Name}}"><button class="btn btn-outline btn-sm">{{t $l "watch.start"}}</button></form>{{end}}
+{{if not .Watched}}<form class="btn-row" method="post" action="/kuenstler/beobachten"><input type="hidden" name="was" value="{{.Kind}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name.{{.ID}}" value="{{.Name}}"><button class="btn btn-outline btn-sm">{{t $l "watch.start"}}</button></form>{{end}}
 
 {{if .All}}<div><p>{{t $l "watch.have" (num $l .Have) (num $l .All)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Have .All}}%"></i></div></div>
 {{else if not .Asked.IsZero}}<p class="sub">{{t $l "watch.noreleases"}}</p>{{end}}
@@ -15,7 +15,7 @@
   <thead><tr><th>{{t $l "watch.date"}}</th><th>{{t $l "col.title"}}</th><th>{{t $l "watch.library"}}</th></tr></thead>
   <tbody>{{range .Works}}<tr>
     <td data-label="{{t $l "watch.date"}}">{{or .Group.FirstDate "–"}}</td>
-    <td data-label="{{t $l "col.title"}}"><a href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{.Group.Title}}</a></td>
+    <td data-label="{{t $l "col.title"}}"><a href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{.Group.Title}}</a>{{with .Group.Artist}}<div class="sub">{{.}}</div>{{end}}</td>
     <td data-label="{{t $l "watch.library"}}">{{if .Folder}}<a class="pill" data-state="ok" href="{{albumURL .Folder}}">{{t $l "watch.here"}}</a>{{else}}<span class="pill" data-state="off">{{t $l "watch.lacks"}}</span>
       {{if eq .Got "failed"}}<a class="pill" data-state="failed" href="/nachschub">{{t $l "watch.got.failed"}}</a>{{end}}{{if and .Got (ne .Got "failed")}}<a class="pill" data-state="run" href="/nachschub">{{t $l "watch.fetched"}}</a>{{else if and $can (not .Coming)}}<form method="post" action="/kuenstler/{{$id}}/holen"><input type="hidden" name="werk" value="{{.Group.ID}}"><button class="btn btn-outline btn-sm">{{t $l "watch.fetch"}}</button></form>{{end}}{{end}}</td>
   </tr>{{end}}</tbody>

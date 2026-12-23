@@ -85,7 +85,7 @@ func TestArtistPages(t *testing.T) {
 		{ID: groupID(1), Title: "Old Fog", Type: "Album", FirstDate: "1999"},
 		{ID: groupID(4), Title: "Open Sea", Type: "Album", FirstDate: today},
 		{ID: groupID(5), Title: "Far Shore", Type: "Album", FirstDate: "2999"},
-	}, time.Now()); err != nil {
+	}, model.ListWhole, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	shows("/kuenstler", "Open Sea", "Far Shore", "Angekündigt", "release-group/"+groupID(4), "Nicht mehr beobachten", "Jetzt fragen")
@@ -114,6 +114,30 @@ func TestArtistPages(t *testing.T) {
 	shows("/kuenstler", "Noch wird niemand")
 }
 
+// A label shows as one, its releases with their artist (B-05).
+func TestLabelPages(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	watched := repos.NewWatched(d)
+	shows, form := visit(t, serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t))))
+
+	form("/kuenstler/beobachten", url.Values{"was": {"band"}, "id": {annID}}, http.StatusBadRequest)
+	form("/kuenstler/beobachten", url.Values{"was": {"label"}, "id": {annID}, "name." + annID: {"Harbour Records"}}, http.StatusSeeOther)
+	today := time.Now().Format(model.DateFormat)
+	if err := watched.SetGroups(annID, []model.ReleaseGroup{{ID: groupID(4), Title: "Open Sea", Type: "Album", Secondary: []string{"Soundtrack"}, FirstDate: today, Artist: "Bo & Cy"}}, model.ListWhole, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	shows("/kuenstler", "Harbour Records", ">Label</span>", "Open Sea", "Bo &amp; Cy", `<div class="sub">Harbour Records</div>`)
+	shows("/kuenstler/"+annID, "https://musicbrainz.org/label/"+annID, "Veröffentlichungen ab "+today[:4]+"<", "Bo &amp; Cy")
+
+	form("/kuenstler/suchen", url.Values{"was": {"series"}, "suche": {"Bo"}}, http.StatusSeeOther)
+	shows("/kuenstler?suche=Bo&was=series", "Kontor arbeitet", `<option value="series" selected>`)
+	form("/kuenstler/suchen", url.Values{"was": {"band"}, "suche": {"Bo"}}, http.StatusBadRequest)
+}
+
 // A new release goes to the downloads from both pages (B-02).
 func TestArtistFetch(t *testing.T) {
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
@@ -122,10 +146,10 @@ func TestArtistFetch(t *testing.T) {
 	}
 	defer d.Close()
 	watched := repos.NewWatched(d)
-	if err := watched.Add(model.Watched{ID: annID, Name: "Ann", Since: "2020-01-01", Kinds: []string{"Album"}, Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
+	if err := watched.Add(model.Watched{Kind: model.WatchArtist, ID: annID, Name: "Ann", Since: "2020-01-01", Kinds: []string{"Album"}, Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
 		t.Fatal(err)
 	}
-	if err := watched.SetGroups(annID, []model.ReleaseGroup{{ID: groupID(4), Title: "Open Sea", Type: "Album", FirstDate: "2021"}}, time.Now()); err != nil {
+	if err := watched.SetGroups(annID, []model.ReleaseGroup{{ID: groupID(4), Title: "Open Sea", Type: "Album", FirstDate: "2021"}}, model.ListWhole, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	shows, form := visit(t, serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t))))
@@ -168,11 +192,11 @@ func TestSpeedArtists(t *testing.T) {
 		for n := range 40 {
 			groups = append(groups, model.ReleaseGroup{ID: groupID(i*40 + n), Title: fmt.Sprintf("Release %d", n), Type: "Album", FirstDate: fmt.Sprintf("%d-05-01", 1980+n)})
 		}
-		artist := model.Watched{ID: id(i), Name: fmt.Sprintf("Artist %d", i), Since: "2019-01-01", Kinds: []string{"Album", "EP"}}
+		artist := model.Watched{Kind: model.WatchArtist, ID: id(i), Name: fmt.Sprintf("Artist %d", i), Since: "2019-01-01", Kinds: []string{"Album", "EP"}}
 		if err := watched.Add(artist); err != nil {
 			t.Fatal(err)
 		}
-		if err := watched.SetGroups(artist.ID, groups, time.Now()); err != nil {
+		if err := watched.SetGroups(artist.ID, groups, model.ListWhole, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}

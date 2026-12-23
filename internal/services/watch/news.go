@@ -180,12 +180,14 @@ func withIDs(liked []model.Artist, credits []model.Credit) []model.Artist {
 	return out
 }
 
-// Discography is the page of one artist (L-06).
+// Discography is the page of one artist (L-06), watched label or series.
 type Discography struct {
 	ID       string
 	Name     string // the ID when nothing names the artist
 	Watched  bool
-	Asked    time.Time // zero: never
+	Kind     model.WatchKind // artist unless it is or was watched as another
+	Since    string          // of a watched label: the year the list begins
+	Asked    time.Time       // zero: never
 	Asking   bool
 	Failed   error
 	Sections []model.Section
@@ -199,16 +201,12 @@ func (s *Service) Discography(id string) (Discography, error) {
 	if !musicbrainz.ValidID(id) {
 		return Discography{}, ErrID
 	}
-	name, err := s.store.Name(id)
+	kept, err := s.store.Kept(id)
 	if err != nil {
 		return Discography{}, err
 	}
-	out := Discography{ID: id, Name: cmp.Or(name, id), Asking: s.queue.Busy(runReleases, id), Failed: s.failure(id).err}
+	out := Discography{ID: id, Name: cmp.Or(kept.Name, id), Kind: kept.Kind, Asked: kept.Asked, Asking: s.queue.Busy(runReleases, id), Failed: s.failure(id).err}
 	groups, err := s.store.GroupsOf(id)
-	if err != nil {
-		return out, err
-	}
-	asked, err := s.store.Asked()
 	if err != nil {
 		return out, err
 	}
@@ -225,11 +223,14 @@ func (s *Service) Discography(id string) (Discography, error) {
 		out.Name = credits[i].Artist
 	}
 	if i := slices.IndexFunc(watched, func(w model.Watched) bool { return w.ID == id }); i >= 0 {
-		out.Name, out.Watched = watched[i].Name, true
+		out.Name, out.Watched, out.Kind = watched[i].Name, true, watched[i].Kind
+		if out.Kind == model.WatchLabel {
+			out.Since = watched[i].Since[:len("2006")] // MusicBrainz is asked for the whole year
+		}
 	}
-	out.Asked, out.All = asked[id], len(groups)
-	// A failure is forgotten on a restart, the number is not.
-	if out.Failed == nil && len(groups) >= musicbrainz.MaxGroups {
+	out.All = len(groups)
+	// A failure is forgotten on a restart, this is not.
+	if out.Failed == nil && kept.List == model.ListCut {
 		out.Failed = musicbrainz.ErrCut
 	}
 	fetched, err := s.store.Fetched()

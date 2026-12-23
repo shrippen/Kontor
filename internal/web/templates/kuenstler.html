@@ -9,9 +9,9 @@
 {{if .Announced.Rows}}<section><h2 class="h-label">{{t $l "watch.announced"}}</h2>{{template "news" (list $l .Announced)}}</section>{{end}}
 
 <section><h2 class="h-label">{{t $l "watch.watched"}}</h2>
-  {{range .Watched}}<details class="fold"><summary>{{.Name}}{{if .Asking}} <span class="pill" data-state="run">{{t $l "history.waiting"}}</span>{{else if .Failed}} <span class="pill" data-state="failed">{{t $l "watch.failed"}}</span>{{end}}</summary>
+  {{range .Watched}}<details class="fold"><summary>{{.Name}}{{if ne .Kind "artist"}} <span class="pill" data-state="off">{{t $l (print "watch.what." .Kind)}}</span>{{end}}{{if .Asking}} <span class="pill" data-state="run">{{t $l "history.waiting"}}</span>{{else if .Failed}} <span class="pill" data-state="failed">{{t $l "watch.failed"}}</span>{{end}}</summary>
     <div class="stack">
-    <p><a href="/kuenstler/{{.ID}}">{{t $l "watch.discography"}}</a></p>
+    <p><a href="/kuenstler/{{.ID}}">{{if eq .Kind "artist"}}{{t $l "watch.discography"}}{{else}}{{t $l "watch.releases"}}{{end}}</a></p>
     <form class="stack" method="post" action="/kuenstler/{{.ID}}/profil">
       <div class="btn-row">{{range .Boxes}}{{template "check" (list "art" .Kind .On (kindName $l .Kind))}}{{end}}</div>
       <label class="field watch-since"><span>{{t $l "watch.since"}}</span><input class="input" type="date" name="ab" value="{{.Since}}" required></label>
@@ -27,13 +27,13 @@
 
 <section id="suche"><h2 class="h-label">{{t $l "watch.search"}}</h2>
   <div class="stack">
-  <form class="btn-row" method="post" action="/kuenstler/suchen"><label><span class="sr-only">{{t $l "watch.search"}}</span><input class="input" type="search" name="suche" value="{{.Query}}" required></label><button class="btn btn-outline btn-sm">{{t $l "watch.find"}}</button></form>
+  <form class="btn-row" method="post" action="/kuenstler/suchen">{{$what := .What}}<label><span class="sr-only">{{t $l "watch.what"}}</span><select class="select" name="was">{{range .Whats}}<option value="{{.}}"{{if eq . $what}} selected{{end}}>{{t $l (print "watch.what." .)}}</option>{{end}}</select></label><label><span class="sr-only">{{t $l "watch.search"}}</span><input class="input" type="search" name="suche" value="{{.Query}}" required></label><button class="btn btn-outline btn-sm">{{t $l "watch.find"}}</button></form>
   {{if .Search.Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Search.Failed.Error}}</p>{{end}}
   {{if .Search.Waiting}}<p class="callout" aria-live="polite">{{t $l "watch.waiting"}} <a href="">{{t $l "watch.reload"}}</a></p>{{end}}
   {{if .Search.Done}}{{if .Search.Found}}<div class="table-wrap"><table class="table cards-sm">
-    <thead><tr><th>{{t $l "col.artist"}}</th><th>{{t $l "watch.comment"}}</th><th>{{t $l "watch.country"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
-    <tbody>{{range .Search.Found}}<tr><td data-label="{{t $l "col.artist"}}"><a href="/kuenstler/{{.ID}}">{{.Name}}</a></td><td data-label="{{t $l "watch.comment"}}">{{.Comment}}</td><td data-label="{{t $l "watch.country"}}">{{.Country}}</td>
-      <td data-label="{{t $l "inbox.action"}}"><form method="post" action="/kuenstler/beobachten"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name.{{.ID}}" value="{{.Name}}"><button class="btn btn-sm">{{t $l "watch.start"}}</button></form></td></tr>{{end}}</tbody>
+    <thead><tr><th>{{t $l (print "watch.what." .What)}}</th><th>{{t $l "watch.comment"}}</th><th>{{t $l "watch.country"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
+    <tbody>{{range .Search.Found}}<tr><td data-label="{{t $l (print "watch.what." $what)}}">{{if eq $what "artist"}}<a href="/kuenstler/{{.ID}}">{{.Name}}</a>{{else}}<a href="https://musicbrainz.org/{{$what}}/{{.ID}}" rel="noreferrer">{{.Name}}</a>{{end}}</td><td data-label="{{t $l "watch.comment"}}">{{.Comment}}</td><td data-label="{{t $l "watch.country"}}">{{.Country}}</td>
+      <td data-label="{{t $l "inbox.action"}}"><form method="post" action="/kuenstler/beobachten"><input type="hidden" name="was" value="{{$what}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name.{{.ID}}" value="{{.Name}}"><button class="btn btn-sm">{{t $l "watch.start"}}</button></form></td></tr>{{end}}</tbody>
   </table></div>{{else}}<p class="sub">{{t $l "watch.nothing"}}</p>{{end}}{{end}}
   </div></section>
 
@@ -54,7 +54,7 @@
   <thead><tr><th>{{t $l "col.title"}}</th><th>{{t $l "col.artist"}}</th><th>{{t $l "watch.type"}}</th><th>{{t $l "watch.date"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
   <tbody>{{range .Rows}}<tr>
     <td data-label="{{t $l "col.title"}}"><a href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{.Group.Title}}</a></td>
-    <td data-label="{{t $l "col.artist"}}">{{range $i, $a := .Artists}}{{if $i}}, {{end}}{{$a}}{{end}}</td>
+    <td data-label="{{t $l "col.artist"}}">{{range $i, $a := .Artists}}{{if $i}}, {{end}}{{$a}}{{end}}{{range .Through}}<div class="sub">{{.}}</div>{{end}}</td>
     <td data-label="{{t $l "watch.type"}}">{{kindName $l .Group.Type}}{{range .Group.Secondary}} · {{kindName $l .}}{{end}}</td>
     <td data-label="{{t $l "watch.date"}}">{{.Group.FirstDate}}</td>
     <td data-label="{{t $l "inbox.action"}}"><form method="post" action="/kuenstler/ausblenden"><input type="hidden" name="id" value="{{.Group.ID}}"><button class="btn btn-outline btn-sm">{{t $l "watch.hide"}}</button></form>

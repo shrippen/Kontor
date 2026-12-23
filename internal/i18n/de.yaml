@@ -85,6 +85,12 @@ watch.waiting: "Kontor arbeitet daran."
 watch.reload: "Seite neu laden"
 watch.title: Künstler
 watch.sum: "Beobachtet: %s"
+watch.what: Wonach
+watch.what.artist: Künstler
+watch.what.label: Label
+watch.what.series: Reihe
+watch.releases: Veröffentlichungen
+watch.from: "Veröffentlichungen ab %s"
 watch.new: Neu
 watch.nonew: Nichts Neues.
 watch.announced: Angekündigt
@@ -104,9 +110,9 @@ watch.save: Profil speichern
 watch.ask: Jetzt fragen
 watch.stop: Nicht mehr beobachten
 watch.failed: Fehler
-watch.search: Künstler suchen
+watch.search: "Künstler, Label oder Reihe suchen"
 watch.find: Suchen
-watch.nothing: MusicBrainz kennt keinen solchen Künstler.
+watch.nothing: MusicBrainz findet nichts mit diesem Namen.
 watch.comment: Zusatz
 watch.country: Land
 watch.start: Beobachten
@@ -124,7 +130,7 @@ watch.more: "Weitere: %s"
 watch.asked: "gefragt am %s"
 watch.load: Diskografie laden
 watch.have: "vorhanden %s von %s"
-watch.noreleases: MusicBrainz kennt von diesem Künstler keine Veröffentlichung.
+watch.noreleases: MusicBrainz kennt hier keine Veröffentlichung.
 watch.library: Bibliothek
 watch.here: vorhanden
 watch.lacks: fehlt

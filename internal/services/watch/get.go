@@ -1,6 +1,7 @@
 package watch
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"time"
@@ -42,19 +43,23 @@ func (s *Service) fetchNew(now time.Time) error {
 		return err
 	}
 	for _, n := range fresh {
-		if !n.Out || n.By.Mode != model.WatchFetch || n.By.Name == n.By.ID { // no name to ask for yet
+		artist := n.By.Name // as without the label that has it too
+		if n.By.Kind != model.WatchArtist {
+			artist = cmp.Or(n.Group.Artist, artist)
+		}
+		if !n.Out || n.By.Mode != model.WatchFetch || artist == n.By.ID { // no name to ask for yet
 			continue
 		}
 		if h, known := handed[n.Group.ID]; known {
 			if !failedLately(h, n.By.Quality, now) {
 				continue
 			}
-			if err := s.again(h, n.By.Name, n.Group, n.By.Quality, now); err != nil {
+			if err := s.again(h, artist, n.Group, n.By.Quality, now); err != nil {
 				return err
 			}
 			continue
 		}
-		if err := s.fetch(n.By.Name, n.Group, n.By.Quality, now); err != nil {
+		if err := s.fetch(artist, n.Group, n.By.Quality, now); err != nil {
 			return err
 		}
 	}
@@ -123,10 +128,11 @@ func (s *Service) Fetch(artistID, groupID string) error {
 			if work.Group.ID != groupID {
 				continue
 			}
+			artist := cmp.Or(work.Group.Artist, page.Name)
 			if h.State == model.DownloadFailed {
-				return s.again(h, page.Name, work.Group, quality, time.Now())
+				return s.again(h, artist, work.Group, quality, time.Now())
 			}
-			return s.fetch(page.Name, work.Group, quality, time.Now())
+			return s.fetch(artist, work.Group, quality, time.Now())
 		}
 	}
 	return ErrNoRelease
