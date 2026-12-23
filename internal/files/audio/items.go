@@ -77,8 +77,14 @@ func OddItem(from, to string, tags model.Tags) (string, error) {
 		return "", err
 	}
 
-	// TagLib turns the number of a genre into its name.
-	if _, coded := before[genreCode]; coded {
+	// TagLib turns the number of a genre into its name. Beside a genre as
+	// text it keeps only one of the two.
+	_, coded := before[genreCode]
+	_, worded := before[genreItem]
+	if coded && worded {
+		return model.TagGenre, nil
+	}
+	if coded {
 		for _, side := range []map[string][]string{before, after} {
 			delete(side, genreCode)
 			delete(side, genreItem)

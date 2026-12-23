@@ -65,12 +65,14 @@ func TestOddItem(t *testing.T) {
 		before, after []string
 		want          string
 	}{
-		"genre as number": {[]string{title, box("gnre", value(0, "\x00\x12"))}, []string{title, box("\xa9gen", value(1, "Rock"))}, ""},
-		"small letters":   {[]string{own("iTunNORM")}, []string{own("iTunNORM"), own("ITUNNORM")}, "iTunNORM"},
-		"other name":      {[]string{own("MUSICBRAINZ_ALBUMID")}, []string{own("MUSICBRAINZ_ALBUMID"), own("MusicBrainz Album Id")}, "MUSICBRAINZ_ALBUMID"},
-		"own date":        {[]string{own("DATE")}, []string{own("DATE"), box("\xa9day", value(1, "x"))}, "DATE"},
-		"code lost":       {[]string{title}, nil, "TITLE"},
-		"name lost":       {[]string{own("M\xf6")}, []string{own("")}, "M?"},
+		"genre as number":   {[]string{title, box("gnre", value(0, "\x00\x12"))}, []string{title, box("\xa9gen", value(1, "Rock"))}, ""},
+		"number, then text": {[]string{box("gnre", value(0, "\x00\x12")), box("\xa9gen", value(1, "Synthwave"))}, []string{box("\xa9gen", value(1, "Rock"))}, "GENRE"},
+		"text, then number": {[]string{box("\xa9gen", value(1, "Synthwave")), box("gnre", value(0, "\x00\x12"))}, []string{box("\xa9gen", value(1, "Synthwave"))}, "GENRE"},
+		"small letters":     {[]string{own("iTunNORM")}, []string{own("iTunNORM"), own("ITUNNORM")}, "iTunNORM"},
+		"other name":        {[]string{own("MUSICBRAINZ_ALBUMID")}, []string{own("MUSICBRAINZ_ALBUMID"), own("MusicBrainz Album Id")}, "MUSICBRAINZ_ALBUMID"},
+		"own date":          {[]string{own("DATE")}, []string{own("DATE"), box("\xa9day", value(1, "x"))}, "DATE"},
+		"code lost":         {[]string{title}, nil, "TITLE"},
+		"name lost":         {[]string{own("M\xf6")}, []string{own("")}, "M?"},
 	} {
 		got, err := OddItem(m4a(t, c.before...), m4a(t, c.after...), model.Tags{"ARTIST": {"x"}})
 		if err != nil || got != c.want {
