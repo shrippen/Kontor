@@ -10,14 +10,8 @@ import (
 	"kontor/internal/wrkit"
 )
 
-// Tags audiobookshelf takes for others that are missing. BookTags writes none
-// of them.
-const (
-	tagMovement     = "MOVEMENTNAME"
-	tagMovementPart = "MOVEMENTNUMBER"
-	tagPart         = "PART"
-	tagAudibleASIN  = "AUDIBLE_ASIN"
-)
+// tagAudibleASIN is read where ASIN is missing.
+const tagAudibleASIN = "AUDIBLE_ASIN"
 
 // numbered finds the part in a name such as "Fog Saga #2.5".
 var numbered = regexp.MustCompile(`^(.*\S)\s*#\s*(\d\S*)$`)
@@ -39,8 +33,8 @@ func ReadBook(tags model.Tags) model.Book {
 	}
 
 	// "Fog Saga #2; All Books #7" is in two; the first is the main one.
-	name, _, _ := strings.Cut(firstTag(tags, model.TagSeries, tagShow, tagMovement, tagGrouping), ";")
-	part := firstTag(tags, model.TagSeriesPart, tagEpisode, tagMovementPart, tagPart)
+	name, _, _ := strings.Cut(firstTag(tags, seriesTags...), ";")
+	part := firstTag(tags, partTags...)
 	if found := numbered.FindStringSubmatch(name); found != nil {
 		name = found[1]
 		if part == "" {

@@ -24,6 +24,13 @@ const (
 	tagPart        = "PART"
 )
 
+// Where audiobookshelf looks for the series of a book and its part, the first
+// that is there counts. ReadBook reads these, BookTags clears them.
+var (
+	seriesTags = []string{model.TagSeries, tagShow, tagMovement, tagGrouping}
+	partTags   = []string{model.TagSeriesPart, tagEpisode, tagMovementNo, tagPart}
+)
+
 // BookFiles is where a book comes from and where it goes.
 type BookFiles struct {
 	Track   model.Track // the finished m4b: joined in RootWork, or a file of Folder
@@ -110,7 +117,7 @@ func BookTags(book model.Book) model.Tags {
 	}
 
 	// Read as series or part where those are missing.
-	for _, name := range []string{model.TagSeries, model.TagSeriesPart, tagShow, tagEpisode, tagGrouping, tagMovement, tagMovementNo, tagPart} {
+	for _, name := range slices.Concat(seriesTags, partTags) {
 		out[name] = nil
 	}
 	if len(book.Series) == 0 {

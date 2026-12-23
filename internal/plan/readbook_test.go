@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"maps"
 	"reflect"
 	"testing"
 
@@ -26,7 +27,8 @@ func TestReadBookSeries(t *testing.T) {
 		want []model.BookSeries
 	}{
 		"show":            {model.Tags{"TVSHOW": {"Fog Saga"}, "TVEPISODEID": {"3"}}, []model.BookSeries{{Name: "Fog Saga", Part: "3"}}},
-		"movement":        {model.Tags{"MOVEMENTNAME": {"Fog Saga"}, "MOVEMENTNUMBER": {"3"}}, []model.BookSeries{{Name: "Fog Saga", Part: "3"}}},
+		"movement":        {model.Tags{"MVNM": {"Fog Saga"}, "MVIN": {"3"}}, []model.BookSeries{{Name: "Fog Saga", Part: "3"}}},
+		"grouping, part":  {model.Tags{"GROUPING": {"Fog Saga"}, "PART": {"3"}}, []model.BookSeries{{Name: "Fog Saga", Part: "3"}}},
 		"grouping":        {model.Tags{"GROUPING": {"Fog Saga #2.5; All #7"}}, []model.BookSeries{{Name: "Fog Saga", Part: "2.5"}}},
 		"grouping, plain": {model.Tags{"GROUPING": {"Fog Saga"}}, []model.BookSeries{{Name: "Fog Saga"}}},
 		"series wins":     {model.Tags{"SERIES": {"Sea"}, "SERIES-PART": {"1"}, "TVSHOW": {"Fog"}, "TVEPISODEID": {"9"}}, []model.BookSeries{{Name: "Sea", Part: "1"}}},
@@ -35,6 +37,26 @@ func TestReadBookSeries(t *testing.T) {
 	} {
 		if got := ReadBook(c.tags).Series; !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %+v, want %+v", name, got, c.want)
+		}
+	}
+}
+
+// No old series or part is left to read once BookTags wrote a book without one,
+// or in a series without a part. The names are those audiobookshelf reads.
+func TestReadBookAfterWrite(t *testing.T) {
+	for _, series := range []string{"SERIES", "TVSHOW", "MVNM", "GROUPING"} {
+		for _, part := range []string{"SERIES-PART", "TVEPISODEID", "MVIN", "PART"} {
+			old := model.Tags{series: {"Old"}, part: {"9"}}
+			if got := ReadBook(old).Series; !reflect.DeepEqual(got, []model.BookSeries{{Name: "Old", Part: "9"}}) {
+				t.Errorf("%s, %s: read as %+v", series, part, got)
+			}
+			for _, want := range [][]model.BookSeries{nil, {{Name: "New"}}} {
+				now := maps.Clone(old)
+				maps.Copy(now, BookTags(model.Book{Title: "Fog", Series: want}))
+				if got := ReadBook(now).Series; !reflect.DeepEqual(got, want) {
+					t.Errorf("%s, %s: %+v after writing %+v", series, part, got, want)
+				}
+			}
 		}
 	}
 }
