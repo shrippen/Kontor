@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -243,6 +244,119 @@ func TestFingerprintMoved(t *testing.T) {
 	}
 	if e.lookups != 2 {
 		t.Errorf("%d lookups with a refused key", e.lookups)
+	}
+}
+
+// movedSure is a world whose folder of prepare the sound told surely, moved
+// to auto while the key is refused.
+func movedSure(t *testing.T) (*waitWorld, time.Time) {
+	t.Helper()
+	w, _ := newEars(t)
+	if err := w.changes.Adopt(); err != nil {
+		t.Fatal(err)
+	}
+	w.files(t, "prepare/Fer", 2, ferryTags("Night Ferry", "Test Duo"))
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+	if row := w.row(t, "prepare/Fer"); !isSure(row, w.rules.Sure) || !row.Candidates[0].ByFingerprint {
+		t.Fatalf("not sure by sound: %+v", row)
+	}
+
+	w.prints.refused.Store(true)
+	move := ask{kind: askMove, folder: "prepare/Fer", lane: autoLane}
+	if err := w.takeAsked(context.Background(), move); err != nil {
+		t.Fatal(err)
+	}
+	return w, now.Add(time.Hour)
+}
+
+func ferryTags(album, artist string) func(int) model.Tags {
+	return func(i int) model.Tags {
+		return model.Tags{"ALBUM": {album}, "ALBUMARTIST": {artist}, "TRACKNUMBER": {fmt.Sprint(i)}}
+	}
+}
+
+// imported says whether the files of an inbox folder left it.
+func (w *waitWorld) imported(folder string) bool {
+	_, err := os.Stat(filepath.Join(w.folders[model.RootInbox], folder, "01.flac"))
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// Files retagged after a move keep their size, in FLAC: the old hit is not
+// theirs, also when the editor puts the time of writing back.
+func TestFingerprintRetagged(t *testing.T) {
+	for name, restore := range map[string]bool{"time of writing": false, "time put back": true} {
+		t.Run(name, func(t *testing.T) {
+			w, later := movedSure(t)
+			dir := filepath.Join(w.folders[model.RootInbox], "auto/Fer")
+			before := map[string]os.FileInfo{}
+			for _, file := range []string{"01.flac", "02.flac"} {
+				info, err := os.Stat(filepath.Join(dir, file))
+				if err != nil {
+					t.Fatal(err)
+				}
+				before[file] = info
+			}
+			// Names as long as the old ones, and the same comments.
+			of := ferryTags("Other Album", "Some Duo")
+			for i := 1; i <= 2; i++ {
+				tags := of(i)
+				tags["COMMENT"] = []string{fmt.Sprint("prepare/Fer", i)}
+				testkit.Audio(t, filepath.Join(dir, fmt.Sprintf("%02d.flac", i)), tags)
+			}
+			for file, was := range before {
+				path := filepath.Join(dir, file)
+				if info, err := os.Stat(path); err != nil || info.Size() != was.Size() {
+					t.Fatalf("size changed: the case tests nothing (%v)", err)
+				}
+				if !restore {
+					continue
+				}
+				if err := os.Chtimes(path, was.ModTime(), was.ModTime()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			w.pass(t, later)
+
+			if w.imported("auto/Fer") {
+				t.Error("imported")
+			}
+			if row := w.row(t, "auto/Fer"); len(row.Candidates) != 0 {
+				t.Errorf("old hit: %+v", row)
+			}
+		})
+	}
+}
+
+// A moved folder is not imported before it was searched where it lies.
+func TestFingerprintMovedUnsearched(t *testing.T) {
+	w, later := movedSure(t)
+	current, err := w.holding(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.importSure(context.Background(), later, current); err != nil {
+		t.Fatal(err)
+	}
+	if w.imported("auto/Fer") {
+		t.Fatal("imported without a search")
+	}
+
+	w.pass(t, later)
+	if !w.imported("auto/Fer") {
+		t.Errorf("not imported after the search: %+v", w.row(t, "auto/Fer"))
+	}
+}
+
+// What the owner asks for right after a move is done.
+func TestFingerprintMovedAsk(t *testing.T) {
+	w, _ := movedSure(t)
+	back := ask{kind: askMove, folder: "auto/Fer", lane: previewLane}
+	if err := w.takeAsked(context.Background(), back); err != nil {
+		t.Fatal(err)
+	}
+	if row := w.row(t, "preview/Fer"); len(row.Candidates) != 1 {
+		t.Errorf("ask dropped: %+v", w.row(t, "auto/Fer"))
 	}
 }
 

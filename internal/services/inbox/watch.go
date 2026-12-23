@@ -69,7 +69,7 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		if waits(folder) || now.Sub(unit.Changed) < s.rules.Quiet {
 			continue
 		}
-		if same(stored[folder], unit) {
+		if same(stored[folder], unit) && stored[folder].Tries != unsearched {
 			if err := s.complete(ctx, stored[folder]); err != nil {
 				return nil, err
 			}
@@ -262,7 +262,7 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
 		return nil
 	}
-	if seen.unheard && movedAs(before, found) {
+	if seen.unheard && before.Tries == unsearched && same(before, found) {
 		candidates = keepHeard(&found, before, candidates, seen.sound.Tracks)
 	}
 	found.Candidates, found.Sound, found.Albums, found.Unheard = candidates, seen.sound, seen.albums, seen.unheard

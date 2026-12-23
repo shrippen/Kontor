@@ -188,32 +188,34 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 	}
 	slog.Info("album "+what+" done", "folder", f.Folder)
 	if a.kind == askMove {
-		if err := s.carry(f, to.Rel); err != nil {
+		if err := s.carry(ctx, f, to.Rel); err != nil {
 			return err
 		}
 	}
 	return s.matches.Drop([]string{f.Folder})
 }
 
-// movedHere stands as Changed in the row of a moved folder until it is
-// searched where it lies now.
-var movedHere = time.Unix(0, 0)
+// unsearched as Tries marks the row of a moved folder until it is searched
+// where it lies now.
+const unsearched = 0
 
 // carry stores the row of a moved folder under its new name if it holds
-// hits of the sound: AcoustID may not be asked again (E-16).
-func (s *Service) carry(f model.Found, to string) error {
+// hits of the sound: AcoustID may not be asked again (E-16). A move sets the
+// ctime the time of the last write is read from, so the row takes what the
+// folder has now: any write after it shows.
+func (s *Service) carry(ctx context.Context, f model.Found, to string) error {
 	heard := func(c model.Candidate) bool { return c.ByFingerprint }
 	if !slices.ContainsFunc(f.Candidates, heard) {
 		return nil
 	}
-	f.Folder, f.Changed, f.Problem, f.Existing = to, movedHere, "", ""
+	current, err := s.holding(ctx)
+	if err != nil {
+		return err
+	}
+	f.Folder, f.Changed, f.Tries = to, current[to].Changed, unsearched
+	f.Searched = time.Now() // a preview of an earlier folder of this name is stale
+	f.Problem, f.Existing = "", ""
 	return s.matches.Set(f)
-}
-
-// movedAs says whether a row was moved to the folder and it holds as many
-// files of the same size: with a file added, what was heard may be wrong.
-func movedAs(before, now model.Found) bool {
-	return before.Changed.Equal(movedHere) && before.Files == now.Files && before.Bytes == now.Bytes
 }
 
 // shelve plans and carries out the move of every file of an inbox folder.

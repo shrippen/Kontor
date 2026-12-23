@@ -41,7 +41,7 @@ func (s *Service) searchWaiting(ctx context.Context, now time.Time, current map[
 		if !waits(folder) || now.Sub(unit.Changed) < s.rules.Quiet {
 			continue
 		}
-		again := same(f, unit)
+		again := same(f, unit) && f.Tries != unsearched
 		if again {
 			if err := s.complete(ctx, f); err != nil {
 				return err
@@ -213,5 +213,5 @@ func (s *Service) searchLocked(ctx context.Context, f model.Found) error {
 	if err != nil || !askable(state) {
 		return err
 	}
-	return s.searchAgain(ctx, f, time.Now(), f.Tries, askAnew)
+	return s.searchAgain(ctx, f, time.Now(), max(f.Tries, 1), askAnew) // searched now, also after a move
 }

@@ -50,7 +50,7 @@ type Choice struct {
 
 // Results lists what the background search found for the folders in auto
 // and preview, and the folders in bootleg, by folder. Nothing is searched
-// here; a folder not yet quiet is missing.
+// here; a folder not yet quiet is missing, unless it was just moved.
 func (s *Service) Results() ([]Result, error) {
 	found, err := s.matches.All()
 	if err != nil {
