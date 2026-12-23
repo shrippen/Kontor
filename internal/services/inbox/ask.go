@@ -175,8 +175,9 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 	if err != nil {
 		return err
 	}
-	// A search is stored only once its folder was quiet (refresh), so the
-	// same files still there mean it has been quiet since.
+	// A search is stored only once its folder was quiet (refresh), and a
+	// moved one with what the move left (carry), so the same files still
+	// there mean nobody wrote since.
 	if unit, ok := current[f.Folder]; !ok || !same(f, unit) {
 		slog.Warn("ask dropped: folder changed or not quiet", "folder", a.folder)
 		return nil
@@ -274,6 +275,8 @@ func (s *Service) leftovers(ctx context.Context, f model.Found, done model.Chang
 
 	f.Changed, f.Files, f.Bytes = unit.Changed, unit.Files, unit.Bytes
 	f.Problem, f.Existing = leftProblem, ""
+	// Searched: a row that was moved would be searched over the mark.
+	f.Tries = max(f.Tries, 1)
 	f.Damaged = nil // may name files that are gone; the next pass checks anew
 	return s.matches.Set(f)
 }
