@@ -54,15 +54,15 @@
 | W-02 | Quell-URL am Album speichern und in MusicBrainz danach suchen (gebaut: „Quelle“ in der Zeile auf „Eingang“, gilt in jeder Spur, auch nach dem Papierkorb; jede Suche fragt MusicBrainz nach Veröffentlichungen mit dieser Adresse, auch ohne Tags; #79) | M | 3 |
 | W-03 | Melden, wenn ein Treffer da ist (gebaut: die Seite „Eingang“ nennt die Ordner oben, #78; Nachricht je Ordner und Treffer einmal, #87) | M | 3 |
 | W-04 | Album nach `bootleg` geben, wenn es nie einen Eintrag geben wird (gebaut: „Verschieben“, #78) | M | 3 |
-| H-01 | Angaben aus Dateien: Titel, Künstler, Längen, Discs, Cover (gebaut: „Eintragen …“ am Ordner im Eingang; aus Tags, sonst aus Datei- und Ordnernamen, alles änderbar außer den Längen; die Bilder werden genannt, hochladen musst du sie bei MusicBrainz, #NR) | M | 3 |
-| H-02 | Harmony mit URL oder Barcode öffnen (gebaut, #NR) | M | 3 |
-| H-03 | VGMdb per Bookmarklet, mit Originalschrift, Umschrift und Katalognummer (gebaut: das Lesezeichen liest die offene Seite, jede Sprache ist eine Quelle, #NR) | M | 3 |
-| H-04 | Discogs über die API (gebaut: Ausgabe über ihre Adresse, `KONTOR_DISCOGS_TOKEN`, #NR) | S | 3 |
-| H-05 | Quellen nebeneinander, Wahl je Feld, von Hand änderbar (gebaut, #NR) | M | 3 |
-| H-06 | Vorher auf vorhandene Einträge prüfen (gebaut: über Barcode, Quelle, Künstler und Titel, nach dem Lesen und jedem Speichern, #NR) | M | 3 |
-| H-07 | MusicBrainz-Formular ausgefüllt öffnen, Quelle im Bearbeitungskommentar (gebaut, #NR) | M | 3 |
-| H-08 | Nach dem Absenden die neue ID übernehmen und importieren (gebaut: MusicBrainz führt zurück, dort „Vorschau mit diesem Eintrag“, #NR) | M | 3 |
-| H-09 | Kontor sendet nie selbst etwas an MusicBrainz ab (gebaut: das Formular schickt dein Browser, dort bestätigst du es, #NR) | M | 3 |
+| H-01 | Angaben aus Dateien: Titel, Künstler, Längen, Discs, Cover (gebaut: „Eintragen …“ am Ordner im Eingang; aus Tags, sonst aus Datei- und Ordnernamen, alles änderbar außer den Längen; die Bilder werden genannt, hochladen musst du sie bei MusicBrainz, #93) | M | 3 |
+| H-02 | Harmony mit URL oder Barcode öffnen (gebaut, #93) | M | 3 |
+| H-03 | VGMdb per Bookmarklet, mit Originalschrift, Umschrift und Katalognummer (gebaut: das Lesezeichen liest die offene Seite, jede Sprache ist eine Quelle, #94) | M | 3 |
+| H-04 | Discogs über die API (gebaut: Ausgabe über ihre Adresse, `KONTOR_DISCOGS_TOKEN`, #94) | S | 3 |
+| H-05 | Quellen nebeneinander, Wahl je Feld, von Hand änderbar (gebaut, #94) | M | 3 |
+| H-06 | Vorher auf vorhandene Einträge prüfen (gebaut: über Barcode, Quelle, Künstler und Titel, nach dem Lesen und jedem Speichern, #93) | M | 3 |
+| H-07 | MusicBrainz-Formular ausgefüllt öffnen, Quelle im Bearbeitungskommentar (gebaut, #93) | M | 3 |
+| H-08 | Nach dem Absenden die neue ID übernehmen und importieren (gebaut: MusicBrainz führt zurück, dort „Vorschau mit diesem Eintrag“, #93) | M | 3 |
+| H-09 | Kontor sendet nie selbst etwas an MusicBrainz ab (gebaut: das Formular schickt dein Browser, dort bestätigst du es, #93) | M | 3 |
 
 ## Pflege
 
@@ -85,7 +85,7 @@
 | S-01 | Pfadregeln in der Schreibweise von beets, mit Bedingungen je Feld (gebaut); in der Oberfläche änderbar | M | 0/4 |
 | S-05 | Tag-Regeln: nur füllen, nie anfassen, immer leeren (gebaut); in der Oberfläche änderbar | M | 0/4 |
 | S-06 | `%aunique` unterscheidet gleichnamige Alben (gebaut für die Wartung, wie beets; der Eingang noch nicht. Abweichungen: `albumtype` ist bei Kontor der erste Release-Typ, bei beets oft der zusammengefasste; `releasegroupdisambig` liest Kontor aus keinem Tag, es bleibt leer; trennt kein Feld, nimmt Kontor den Anfang der Release-ID, beets die Zeilennummer seiner Datenbank) | M | 2 |
-| S-02 | Regel an echten Alben vorab ansehen, Zahl der betroffenen Ordner (gebaut: Seite „Pfadregeln ausprobieren“ unter „Wartung“: Regeln eintippen, dann stehen dort die Alben in einem anderen Ordner als heute, belegte Ordner und Alben ohne Pfad; gerechnet aus dem Katalog mit dem ersten Titel je Album, nichts wird verschoben oder gespeichert, übernommen wird in `kontor.yaml`; #NR) | M | 4 |
+| S-02 | Regel an echten Alben vorab ansehen, Zahl der betroffenen Ordner (gebaut: Seite „Pfadregeln ausprobieren“ unter „Wartung“: Regeln eintippen, dann stehen dort die Alben in einem anderen Ordner als heute, belegte Ordner und Alben ohne Pfad; gerechnet aus dem Katalog mit dem ersten Titel je Album, nichts wird verschoben oder gespeichert, übernommen wird in `kontor.yaml`; #97) | M | 4 |
 | S-03 | Umzug als Plan, unterbrechbar, vollständig umkehrbar | M | 4 |
 | S-04 | Ordnerbaum ansehen; leere Ordner und fremde Dateien finden (begonnen: Wartung zeigt Ordner, die nur Liedtexte, Bilder und dergleichen halten, mit Zahl der Dateien, nur lesend) | M | 4 |
 | Z-01 | Zustand: unvollständig, ohne Cover, ohne Jahr, Dubletten, doppelte Schreibweisen | M | 4 |
@@ -99,11 +99,11 @@
 
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
-| B-01 | Künstler beobachten; Vorschläge aus Bibliothek und Navidrome-Favoriten (gebaut: Vorschläge der Bibliothek und Suche bei MusicBrainz, #87; Favoriten des Navidrome-Benutzers, dessen Anmeldung Kontor hat, #NR) | M | 5 |
+| B-01 | Künstler beobachten; Vorschläge aus Bibliothek und Navidrome-Favoriten (gebaut: Vorschläge der Bibliothek und Suche bei MusicBrainz, #87; Favoriten des Navidrome-Benutzers, dessen Anmeldung Kontor hat, #95) | M | 5 |
 | B-02 | Profil: Arten, ab Datum, Qualität, melden / nachfragen / sofort holen (gebaut: Arten und ab Datum, #87; Qualität, „melden, du entscheidest“ mit „Holen“ auf der Seite, oder „sofort holen“, #90) | M | 5 |
 | B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden (gebaut: je Veröffentlichungsgruppe einmal, „Ausblenden“; bisher ist MusicBrainz die einzige Quelle, #87) | M | 5 |
 | B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #87) | S | 5 |
-| B-05 | Labels und Reihen beobachten, etwa für Spielemusik (gebaut: Labels über die Suche von MusicBrainz ab dem Tag des Profils, Reihen von Release-Gruppen ganz, #NR; offen: Reihen einzelner Releases) | S | 5 |
+| B-05 | Labels und Reihen beobachten, etwa für Spielemusik (gebaut: Labels über die Suche von MusicBrainz ab dem Tag des Profils, Reihen von Release-Gruppen ganz, #96; offen: Reihen einzelner Releases) | S | 5 |
 | P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (gebaut: Treiber und Beschreibung, #84; Seite „Nachschub“ mit Reihenfolge, an/aus, Einstellungen und Anmeldung, #88) | M | 5 |
 | P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität (gebaut: `plugins/plugin`, gegen ein nachgebautes plugin geprüft, nicht gegen Tidal, #92) | M | 5 |
 | P-03 | Reihenfolge der Quellen; schlägt eine fehl, folgt die nächste (gebaut: Adresse und „Ersten Treffer holen“ fragen der Reihe nach, #88) | M | 5 |
