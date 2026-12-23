@@ -137,12 +137,12 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	}
 
 	tidy := s.rules.Tidy && !(releaseID == "" && isBootleg(folder))
-	wishes, err := s.wishesOf(found.Tracks, release.Tracks, folder, releaseID, tidy)
+	wishes, err := s.wishesOf(ctx, found.Tracks, release.Tracks, terms{folder, releaseID, tidy, fresh})
 	album, wishes, err := s.joining(mode, old, releaseID, whole, wishes, err)
 	if err != nil {
 		return Preview{}, err
 	}
-	if err := s.listen(ctx, wishes, album.gains(), fresh); err != nil {
+	if err := s.listen(ctx, wishes, album.gains()); err != nil {
 		return Preview{}, err
 	}
 
@@ -185,13 +185,28 @@ func (s *Service) newFiles(ctx context.Context, wishes []plan.Wish, come []sideF
 	return written, images, err
 }
 
+// terms say how an import turns proposals into wishes.
+type terms struct {
+	folder, releaseID string
+	tidy              bool
+	fresh             freshness
+}
+
 // wishesOf is what each track should become, with its path in the library
-// and the hash of its file; release holds the tags proposed for each.
-func (s *Service) wishesOf(tracks []model.Track, release []model.ReleaseTrack, folder, releaseID string, tidy bool) ([]plan.Wish, error) {
+// and the hash of its file; release holds the tags proposed for each. The
+// genres come first: a path rule may name them.
+func (s *Service) wishesOf(ctx context.Context, tracks []model.Track, release []model.ReleaseTrack, by terms) ([]plan.Wish, error) {
 	wishes := make([]plan.Wish, 0, len(tracks))
 	for i, track := range tracks {
-		want := s.wanted(track.Tags, release[i].Tags, folder, releaseID, tidy)
-		path, err := s.rules.Paths.Track(plan.Merge(track.Tags, want), filepath.Ext(track.Place.Rel))
+		wishes = append(wishes, plan.Wish{Track: track, Tags: s.wanted(track.Tags, release[i].Tags, by.folder, by.releaseID, by.tidy)})
+	}
+	if err := s.classify(ctx, wishes, by.fresh); err != nil {
+		return nil, err
+	}
+
+	for i := range wishes {
+		track := wishes[i].Track
+		path, err := s.rules.Paths.Track(plan.Merge(track.Tags, wishes[i].Tags), filepath.Ext(track.Place.Rel))
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", track.Place, err)
 		}
@@ -199,7 +214,7 @@ func (s *Service) wishesOf(tracks []model.Track, release []model.ReleaseTrack, f
 		if err != nil {
 			return nil, err
 		}
-		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Path: path, Tags: want})
+		wishes[i].Path, wishes[i].Sum = path, sum
 	}
 	return wishes, nil
 }

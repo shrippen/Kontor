@@ -4,10 +4,12 @@ import (
 	"context"
 	"log/slog"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/plan"
 	"kontor/internal/wrkit"
 )
@@ -18,8 +20,16 @@ type Genres interface {
 	Artist(ctx context.Context, artist string) ([]string, error)
 }
 
+// soundtrack is MusicBrainz' type of a soundtrack, and what some name its
+// album artist.
+const soundtrack = "soundtrack"
+
 // manyArtists are album artists that are no artist, in lower case.
-var manyArtists = []string{"various artists", "various", "soundtrack"}
+var manyArtists = []string{"various artists", "various", soundtrack}
+
+// oneGenre are the formats that get a single genre: TagLib reads several
+// back in another order, and the import would be refused.
+var oneGenre = []string{".wma"}
 
 // UseGenres has every import ask for the genres of tracks without one
 // (E-17). Call it before the first preview.
@@ -35,7 +45,7 @@ func (s *Service) classify(ctx context.Context, wishes []plan.Wish, fresh freshn
 	}
 	var lacking []int
 	for i, wish := range wishes {
-		if wrkit.Get(plan.Merge(wish.Track.Tags, wish.Tags), model.TagGenre) == "" {
+		if wrkit.Get(plan.Merge(wish.Track.Tags, wish.Tags), model.TagGenre) == "" && s.mayFill(wish) {
 			lacking = append(lacking, i)
 		}
 	}
@@ -49,7 +59,11 @@ func (s *Service) classify(ctx context.Context, wishes []plan.Wish, fresh freshn
 		return nil
 	}
 
-	genres, err := s.genresOf(ctx, artist, album, fresh)
+	ask := genreQuestion{Artist: artist, Album: album}
+	if !collective(first) {
+		ask.Else = artist
+	}
+	genres, err := s.genresOf(ctx, ask, fresh)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -61,21 +75,40 @@ func (s *Service) classify(ctx context.Context, wishes []plan.Wish, fresh freshn
 		return nil
 	}
 	for _, i := range lacking {
-		maps.Copy(wishes[i].Tags, s.rules.Tags.Only(wishes[i].Track.Tags, model.Tags{model.TagGenre: genres}))
+		found := genres
+		if slices.Contains(oneGenre, strings.ToLower(path.Ext(wishes[i].Track.Place.Rel))) {
+			found = genres[:1]
+		}
+		maps.Copy(wishes[i].Tags, s.rules.Tags.Only(wishes[i].Track.Tags, model.Tags{model.TagGenre: found}))
 	}
 	return nil
 }
 
-// askGenres asks for the genres of the album, else of its artist.
-func (s *Service) askGenres(ctx context.Context, artist, album string) ([]string, error) {
-	if album != "" {
-		genres, err := s.genres.Album(ctx, artist, album)
+// mayFill says whether the owner's rules let a genre into the file.
+func (s *Service) mayFill(wish plan.Wish) bool {
+	return len(s.rules.Tags.Only(wish.Track.Tags, model.Tags{model.TagGenre: {"any"}})[model.TagGenre]) > 0
+}
+
+// collective says whether the album artist's own genres say nothing of the
+// album: a compilation or a soundtrack, told as the path rules do.
+func collective(tags model.Tags) bool {
+	return paths.Various(tags) || slices.Contains(manyArtists, strings.ToLower(wrkit.Get(tags, model.TagAlbumArtist))) ||
+		slices.ContainsFunc(wrkit.Values(tags, model.TagReleaseType), func(kind string) bool { return strings.EqualFold(kind, soundtrack) })
+}
+
+// genreQuestion asks for the genres of an album, else for those of the
+// artist Else, "" for none.
+type genreQuestion struct{ Artist, Album, Else string }
+
+func (s *Service) askGenres(ctx context.Context, ask genreQuestion) ([]string, error) {
+	if ask.Album != "" {
+		genres, err := s.genres.Album(ctx, ask.Artist, ask.Album)
 		if err != nil || len(genres) > 0 {
 			return genres, err
 		}
 	}
-	if slices.Contains(manyArtists, strings.ToLower(artist)) {
+	if ask.Else == "" {
 		return nil, nil
 	}
-	return s.genres.Artist(ctx, artist)
+	return s.genres.Artist(ctx, ask.Else)
 }

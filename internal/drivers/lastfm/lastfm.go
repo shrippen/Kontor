@@ -158,11 +158,11 @@ func (l *tagList) UnmarshalJSON(data []byte) error {
 }
 
 // read takes the tags out of an answer. Errors come as
-// {"error":6,"message":"..."}, with whatever status.
+// {"error":6,"message":"..."}, with whatever status. The message is left
+// out: it could repeat the key.
 func read(data []byte, status int) (tagList, error) {
 	var answer struct {
-		Error   int    `json:"error"`
-		Message string `json:"message"`
+		Error   int `json:"error"`
 		TopTags struct {
 			Tag tagList `json:"tag"`
 		} `json:"toptags"`
@@ -177,7 +177,7 @@ func read(data []byte, status int) (tagList, error) {
 	case answer.Error == codeTooMany:
 		return nil, errBusy
 	case answer.Error != 0:
-		return nil, fmt.Errorf("error %d: %s", answer.Error, answer.Message)
+		return nil, fmt.Errorf("error %d", answer.Error)
 	case status != http.StatusOK:
 		return nil, fmt.Errorf("status %d", status)
 	}

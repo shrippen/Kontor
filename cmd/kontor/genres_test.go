@@ -13,6 +13,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
+	"kontor/internal/services/inbox"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
@@ -38,12 +39,16 @@ func (l *lastFM) Artist(_ context.Context, artist string) ([]string, error) {
 	return l.artist, l.err
 }
 
-// genreTrack writes a track of the inbox folder "new album".
-func genreTrack(t *testing.T, inbox, name, albumArtist, genre string) {
+// genreTrack writes a track of the inbox folder "new album"; more are tags
+// besides.
+func genreTrack(t *testing.T, inbox, name, albumArtist, genre string, more ...model.Tags) {
 	t.Helper()
 	tags := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {albumArtist}, "ARTIST": {"Ann"}, "TITLE": {name}, "TRACKNUMBER": {name}}
 	if genre != "" {
 		tags[model.TagGenre] = []string{genre}
+	}
+	for _, m := range more {
+		maps.Copy(tags, m)
 	}
 	testkit.Audio(t, filepath.Join(inbox, "new album", name+".flac"), tags)
 }
@@ -97,16 +102,19 @@ func TestImportGenresElse(t *testing.T) {
 		service           lastFM
 		genre             string
 		asked             []string
+		tags              model.Tags
 	}{
-		{"artist", "Ann", lastFM{artist: []string{"Rock"}}, "Rock", []string{"Ann - Fog", "Ann"}},
-		{"various", "Various Artists", lastFM{artist: []string{"Rock"}}, "", []string{"Various Artists - Fog"}},
-		{"soundtrack", "soundtrack", lastFM{artist: []string{"Rock"}}, "", []string{"soundtrack - Fog"}},
-		{"down", "Ann", lastFM{err: errors.New("down")}, "", []string{"Ann - Fog"}},
+		{"artist", "Ann", lastFM{artist: []string{"Rock"}}, "Rock", []string{"Ann - Fog", "Ann"}, nil},
+		{"various", "Various Artists", lastFM{artist: []string{"Rock"}}, "", []string{"Various Artists - Fog"}, nil},
+		{"various by id", "V.A.", lastFM{artist: []string{"Rock"}}, "", []string{"V.A. - Fog"}, model.Tags{"MUSICBRAINZ_ALBUMARTISTID": {"89ad4ac3-39f7-470e-963a-56509c546377"}}},
+		{"soundtrack by type", "Hans", lastFM{artist: []string{"Rock"}}, "", []string{"Hans - Fog"}, model.Tags{model.TagReleaseType: {"album", "Soundtrack"}}},
+		{"soundtrack", "soundtrack", lastFM{artist: []string{"Rock"}}, "", []string{"soundtrack - Fog"}, nil},
+		{"down", "Ann", lastFM{err: errors.New("down")}, "", []string{"Ann - Fog"}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			folders := testkit.Folders(t)
-			genreTrack(t, folders[model.RootInbox], "1", tt.albumArtist, "")
+			genreTrack(t, folders[model.RootInbox], "1", tt.albumArtist, "", tt.tags)
 			a := loudApp(t, folders, nil, plan.TagRules{})
 			a.inbox.UseGenres(&tt.service)
 
@@ -149,11 +157,54 @@ func TestGenresRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := loudApp(t, folders, nil, rules)
-	a.inbox.UseGenres(&lastFM{album: []string{"Rock"}})
+	service := &lastFM{album: []string{"Rock"}}
+	a.inbox.UseGenres(service)
 
 	importAlbum(t, a)
 	if got := genresBelow(t, folders[model.RootLibrary]); !slices.Equal(got, []string{"1:"}) {
 		t.Errorf("genres %q", got)
+	}
+	if len(service.asked) != 0 {
+		t.Errorf("asked %q for nothing", service.asked)
+	}
+}
+
+// A path rule may name the genre: the folder follows the one Last.fm told.
+func TestGenresPath(t *testing.T) {
+	folders := testkit.Folders(t)
+	genreTrack(t, folders[model.RootInbox], "1", "Ann", "")
+	a := loudApp(t, folders, nil, plan.TagRules{})
+	a.set.Paths.Rules = []settings.PathRule{{Path: "%if{$genre,$genre,NONE}/$album/$title"}}
+	rules, err := readRules(a.set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.inbox = inbox.New(folders, nil, nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
+	a.inbox.UseGenres(&lastFM{album: []string{"Rock"}})
+
+	planned, err := a.inbox.Preview(context.Background(), "new album", "", model.OriginOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if planned.Change.Folder != "Rock/Fog" {
+		t.Errorf("folder %q", planned.Change.Folder)
+	}
+}
+
+// TagLib reads several genres of a WMA file back in another order, which
+// refused the import: it gets one.
+func TestGenresWMA(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Audio(t, filepath.Join(folders[model.RootInbox], "new album", "1.wma"),
+		model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "ARTIST": {"Ann"}, "TITLE": {"1"}, "TRACKNUMBER": {"1"}})
+	a := loudApp(t, folders, nil, plan.TagRules{})
+	a.inbox.UseGenres(&lastFM{album: []string{"Rock", "Pop"}})
+
+	importAlbum(t, a)
+	for name, tags := range tagsBelow(t, folders[model.RootLibrary], ".wma") {
+		if !slices.Equal(tags[model.TagGenre], []string{"Rock"}) {
+			t.Errorf("%s: %q", name, tags[model.TagGenre])
+		}
 	}
 }
 

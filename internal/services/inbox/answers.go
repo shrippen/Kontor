@@ -178,10 +178,10 @@ func (s *Service) words(ctx context.Context, artist, title string, length time.D
 }
 
 // genresOf is askGenres, from memory if fresh allows.
-func (s *Service) genresOf(ctx context.Context, artist, album string, fresh freshness) ([]string, error) {
-	q := question{service: serviceGenres, request: fmt.Sprintf("%q %q", artist, album), fresh: fresh}
+func (s *Service) genresOf(ctx context.Context, ask genreQuestion, fresh freshness) ([]string, error) {
+	q := question{service: serviceGenres, request: fmt.Sprintf("%q %q %q", ask.Artist, ask.Album, ask.Else), fresh: fresh}
 	out, _, err := recall(ctx, s.memory, q, func() ([]string, bool, error) {
-		out, err := s.askGenres(ctx, artist, album)
+		out, err := s.askGenres(ctx, ask)
 		return out, len(out) > 0, err
 	})
 	return out, err

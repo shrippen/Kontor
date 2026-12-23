@@ -96,7 +96,7 @@ func TestGenresFail(t *testing.T) {
 			if err == nil || got != nil || tt.want != nil && !errors.Is(err, tt.want) {
 				t.Fatalf("got %q, %v", got, err)
 			}
-			if tt.name != "other" && strings.Contains(err.Error(), secret) {
+			if strings.Contains(err.Error(), secret) {
 				t.Errorf("the error tells the key: %v", err)
 			}
 		})
