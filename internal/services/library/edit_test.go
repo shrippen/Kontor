@@ -1,9 +1,11 @@
 package library_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image/color"
 	"maps"
 	"os"
 	"slices"
@@ -155,6 +157,38 @@ func TestEdit(t *testing.T) {
 	}
 	if entry, err := w.library.Album(editFolder); err != nil || entry.Album.Year != 2001 {
 		t.Errorf("catalogue: %+v %v", entry.Album, err)
+	}
+}
+
+// The cover of an edited album stays on the pages; no scan need come first.
+func TestEditCover(t *testing.T) {
+	w := editing(t)
+	if err := os.WriteFile(w.path(editFolder+"/cover.png"), png(t, color.RGBA{R: 200, A: 255}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	thumb := func() []byte {
+		data, err := repos.NewAlbums(w.db).Thumb(editFolder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	before := thumb()
+
+	want := w.untouched(t)
+	want.Album["GENRE"] = "Jazz"
+	if err := w.library.AskEdit(editFolder, want); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.library.AskWrite(editFolder, w.settled(t).Planned); err != nil {
+		t.Fatal(err)
+	}
+	if edit := w.settled(t); edit.Failed != nil {
+		t.Fatal(edit.Failed)
+	}
+	if len(before) == 0 || !bytes.Equal(thumb(), before) {
+		t.Errorf("%d bytes of cover, before %d", len(thumb()), len(before))
 	}
 }
 

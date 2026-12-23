@@ -387,12 +387,12 @@ func TestPeopleStay(t *testing.T) {
 	}
 }
 
-// oddM4A makes an M4A file in the inbox with a tag of its own. TagLib writes
+// oddM4A makes an MP4 file "x"+ext in the inbox with a tag of its own. TagLib writes
 // the name; named, of the same length, takes its place in the file, and kind
 // that of the type of its value: 1 is text.
-func oddM4A(t *testing.T, folders files.Folders, written, named string, kind byte) {
+func oddM4A(t *testing.T, folders files.Folders, ext, written, named string, kind byte) {
 	t.Helper()
-	path := filepath.Join(folders[model.RootInbox], "x.m4a")
+	path := filepath.Join(folders[model.RootInbox], "x"+ext)
 	testkit.Audio(t, path, model.Tags{written: {"hello"}, "TITLE": {"One"}})
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -436,11 +436,13 @@ func TestOddTagsM4A(t *testing.T) {
 		"capitals, changed":      {"MOOD2", "MOOD2", text, model.Tags{"MOOD2": {"a", "b"}}, nil},
 		"capitals, removed":      {"MOOD2", "MOOD2", text, model.Tags{"MOOD2": {}}, nil},
 	} {
-		folders := testkit.Folders(t)
-		oddM4A(t, folders, c.written, c.named, c.kind)
-		step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x.m4a"), To: place(model.RootLibrary, "x.m4a"), After: c.tags}
-		if err := apply.New(folders, apply.Writable).Do(step); !errors.Is(err, c.want) {
-			t.Errorf("%s: %v, want %v", name, err, c.want)
+		for _, ext := range []string{".m4a", ".m4b"} {
+			folders := testkit.Folders(t)
+			oddM4A(t, folders, ext, c.written, c.named, c.kind)
+			step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x"+ext), To: place(model.RootLibrary, "x"+ext), After: c.tags}
+			if err := apply.New(folders, apply.Writable).Do(step); !errors.Is(err, c.want) {
+				t.Errorf("%s, %s: %v, want %v", ext, name, err, c.want)
+			}
 		}
 	}
 }

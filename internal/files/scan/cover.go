@@ -52,6 +52,19 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 	return thumb(data), nil
 }
 
+// AlbumCover reads the cover of an album for the catalogue. An album without
+// a picture gets an empty one: it was read.
+func AlbumCover(folders files.Folders, album model.Entry) (*model.Cover, error) {
+	if album.Album.Cover == model.CoverNone {
+		return &model.Cover{}, nil
+	}
+	cover, err := Cover(folders, album.Picture)
+	if err != nil {
+		return nil, err
+	}
+	return &cover, nil
+}
+
 // frontType is TagLib's name for the front cover.
 const frontType = "Front Cover"
 

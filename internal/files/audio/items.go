@@ -143,10 +143,13 @@ func itemTitle(name string, before map[string][]string) string {
 	return strings.ToValidUTF8(name, "?")
 }
 
-// items returns the values of each tag of an M4A file by the name of its
+// mp4Formats are the extensions of MP4 files, which Hash reads as such.
+var mp4Formats = []string{".m4a", ".m4b", ".alac"}
+
+// items returns the values of each tag of an MP4 file by the name of its
 // item; other formats have none.
 func items(path string) (map[string][]string, error) {
-	if ext := strings.ToLower(filepath.Ext(path)); ext != ".m4a" && ext != ".alac" {
+	if !slices.Contains(mp4Formats, strings.ToLower(filepath.Ext(path))) {
 		return nil, nil
 	}
 	file, err := os.Open(path)
