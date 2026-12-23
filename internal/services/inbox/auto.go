@@ -125,12 +125,18 @@ func (s *Service) present(f model.Found, release string) (string, error) {
 		if c.ReleaseID != release {
 			continue
 		}
-		name := nameOf(c.Artist, c.Title)
-		named, err := s.named(map[string]bool{name: true})
-		if err != nil || len(named[name]) == 0 {
+		names := map[string]bool{}
+		for _, name := range namesOf(c) {
+			names[name] = true
+		}
+		named, err := s.named(names)
+		if err != nil {
 			return "", err
 		}
-		return errNamed.Error() + ": " + named[name][0], nil
+		for _, folders := range named {
+			return errNamed.Error() + ": " + folders[0], nil
+		}
+		return "", nil
 	}
 	return "", nil
 }

@@ -3,12 +3,17 @@ package inbox
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"kontor/internal/db"
+	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/wrkit"
 )
 
 // song is a Lyrics that says what it is told and counts the questions.
@@ -110,4 +115,33 @@ func TestAnswersFailed(t *testing.T) {
 	}
 	words.then, words.text = nil, "la"
 	words.ask(t, in, askKept, "la", 4)
+}
+
+// The setting for artist names counts for a kept release too: it is asked
+// for once.
+func TestReleaseNames(t *testing.T) {
+	const id = "11111111-1111-1111-1111-111111111111"
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked++
+		w.Write([]byte(`{"id":"` + id + `","artist-credit":[{"name":"久石譲","artist":{"id":"joe","name":"久石譲","aliases":[{"locale":"en","primary":true,"name":"Joe Hisaishi"}]}}],
+			"media":[{"tracks":[{"position":1,"title":"One"}]}]}`))
+	}))
+	defer srv.Close()
+
+	in := remembering(t, nil, time.Hour, time.Hour)
+	in.mb = musicbrainz.New(srv.URL, "test")
+	for names, want := range map[model.ArtistNames]string{model.NamesEnglish: "Joe Hisaishi", model.NamesOriginal: "久石譲", "": "久石譲"} {
+		in.rules.Names = names
+		release, err := in.release(context.Background(), id, askKept)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := wrkit.Get(release.Tracks[0].Tags, model.TagAlbumArtist); got != want {
+			t.Errorf("%q: %q, want %q", names, got, want)
+		}
+	}
+	if asked != 1 {
+		t.Errorf("asked %d times", asked)
+	}
 }

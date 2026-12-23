@@ -119,10 +119,25 @@ func (s *Service) candidates(ctx context.Context, folder string, query model.Que
 	return out, nil
 }
 
+// withNames gives a release the names of its artist an import writes: as the
+// album artist and as credited. The library may have the album under either.
+func withNames(c model.Candidate, written model.Tags) model.Candidate {
+	for _, tag := range []string{model.TagAlbumArtist, model.TagAlbumArtistCredit} {
+		name := wrkit.Get(written, tag)
+		if c.Artist == "" {
+			c.Artist = name
+		}
+		if c.OtherArtist == "" && name != c.Artist {
+			c.OtherArtist = name
+		}
+	}
+	return c
+}
+
 // completed fills what the link to a release does not tell.
 func completed(c model.Candidate, release model.Release) model.Candidate {
-	if c.Artist == "" && len(release.Tracks) > 0 {
-		c.Artist = wrkit.Get(release.Tracks[0].Tags, model.TagAlbumArtist)
+	if len(release.Tracks) > 0 {
+		c = withNames(c, release.Tracks[0].Tags)
 	}
 	if c.Tracks == 0 {
 		c.Tracks = len(release.Tracks)

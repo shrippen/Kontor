@@ -93,7 +93,7 @@ func (a *app) checkRevised(ctx context.Context) {
 			return
 		case <-tick.C:
 		}
-		if err := a.library.CheckRevised(ctx, a.source, time.Now()); err != nil && ctx.Err() == nil {
+		if err := a.library.CheckRevised(ctx, a.source, a.set.ArtistLanguage, time.Now()); err != nil && ctx.Err() == nil {
 			slog.Error("look for changed entries", "err", err)
 		}
 	}

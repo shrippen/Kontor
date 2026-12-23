@@ -10,6 +10,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/wrkit"
 )
 
 // catalogue answers by release ID; a missing one fails with err.
@@ -54,7 +55,7 @@ func TestCheckRevised(t *testing.T) {
 	from := &catalogue{releases: map[string]model.Release{"fog": fogRelease("The Fog")}, err: musicbrainz.ErrNotFound}
 	check := func(at time.Time, asked int, want string) {
 		t.Helper()
-		if err := w.library.CheckRevised(context.Background(), from, at); err != nil {
+		if err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, at); err != nil {
 			t.Fatal(err)
 		}
 		all, err := w.library.Revised()
@@ -102,7 +103,7 @@ func TestCheckRevisedOutage(t *testing.T) {
 	}
 	from := &catalogue{err: errors.New("down")}
 	for i, asked := range []int{3, 5, 5} {
-		err := w.library.CheckRevised(context.Background(), from, now.Add(time.Duration(i)*time.Hour))
+		err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, now.Add(time.Duration(i)*time.Hour))
 		if (err != nil) != (i == 0) || from.asked != asked {
 			t.Errorf("round %d: asked %d, want %d, %v", i, from.asked, asked, err)
 		}
@@ -113,7 +114,7 @@ func TestCheckRevisedOutage(t *testing.T) {
 	if done, all, err := w.library.AskedRevised(); err != nil || done != 1 || all != 5 {
 		t.Errorf("compared %d of %d, %v", done, all, err)
 	}
-	if err := w.library.CheckRevised(context.Background(), from, now.Add(26*time.Hour)); err == nil || from.asked != 8 {
+	if err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, now.Add(26*time.Hour)); err == nil || from.asked != 8 {
 		t.Errorf("a day later: asked %d, %v", from.asked, err)
 	}
 }
@@ -126,7 +127,7 @@ func TestCheckRevisedBadID(t *testing.T) {
 	}
 	from := &catalogue{err: fmt.Errorf("%w: 1", musicbrainz.ErrID)}
 	for range 2 {
-		if err := w.library.CheckRevised(context.Background(), from, now); err != nil || from.asked != 4 {
+		if err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, now); err != nil || from.asked != 4 {
 			t.Errorf("asked %d, %v", from.asked, err)
 		}
 	}
@@ -140,7 +141,7 @@ func TestCheckRevisedChanged(t *testing.T) {
 	from := &catalogue{releases: map[string]model.Release{"fog": fogRelease("The Fog"), "other": fogRelease("Fog")}}
 	from.during = func() { w.putFog(t, "Ann/Fog", "other") }
 	for range 2 {
-		if err := w.library.CheckRevised(context.Background(), from, now); err != nil {
+		if err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, now); err != nil {
 			t.Fatal(err)
 		}
 		from.during = nil
@@ -150,5 +151,67 @@ func TestCheckRevisedChanged(t *testing.T) {
 	}
 	if from.asked != 2 {
 		t.Errorf("asked %d", from.asked)
+	}
+}
+
+// With English names on import an album is right with its artists in either
+// script; another name is a difference.
+func TestCheckRevisedNames(t *testing.T) {
+	const source = `{"id":"fog","artist-credit":[{"name":"久石譲","artist":{"id":"joe","name":"久石譲","aliases":[{"locale":"en","primary":true,"name":"Joe Hisaishi"}]}}],
+		"media":[{"tracks":[{"position":1,"title":"One"}]}]}`
+	release, err := wrkit.ParseRelease([]byte(source))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for artist, want := range map[string]map[model.ArtistNames]string{
+		"Joe Hisaishi": {model.NamesEnglish: "", model.NamesOriginal: "久石譲"},
+		"久石譲":          {model.NamesEnglish: "", model.NamesOriginal: ""},
+		"Joe":          {model.NamesEnglish: "Joe Hisaishi", model.NamesOriginal: "久石譲"},
+	} {
+		for names, now := range want {
+			w := newWorld(t)
+			entry := model.Entry{Album: model.Album{Folder: "a", ReleaseID: "fog"},
+				Tracks: []model.TrackRow{{Name: "1.flac", Track: model.Track{Tags: model.Tags{model.TagAlbumArtist: {artist}, "TITLE": {"One"}, "TRACKNUMBER": {"1"}}}}}}
+			if err := w.albums.Put([]model.Entry{entry}); err != nil {
+				t.Fatal(err)
+			}
+			from := &catalogue{releases: map[string]model.Release{"fog": release}}
+			if err := w.library.CheckRevised(context.Background(), from, names, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			all, err := w.library.Revised()
+			got := ""
+			for _, album := range all {
+				got += album.Changes[0].Now
+			}
+			if err != nil || got != now {
+				t.Errorf("%s, %s: %q, want %q, %v", artist, names, got, now, err)
+			}
+		}
+	}
+}
+
+// An album completed later may have its artist in both scripts.
+func TestCheckRevisedMixed(t *testing.T) {
+	const joe = `[{"name":"久石譲","artist":{"id":"joe","name":"久石譲","aliases":[{"locale":"en","primary":true,"name":"Joe Hisaishi"}]}}]`
+	release, err := wrkit.ParseRelease([]byte(`{"id":"fog","media":[{"position":1,"tracks":[
+		{"position":1,"title":"One","artist-credit":` + joe + `},{"position":2,"title":"Two","artist-credit":` + joe + `}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := func(artist, title, number string) model.TrackRow {
+		return model.TrackRow{Name: number + ".flac", Track: model.Track{Tags: model.Tags{model.TagArtist: {artist}, "TITLE": {title}, "TRACKNUMBER": {number}}}}
+	}
+	w := newWorld(t)
+	entry := model.Entry{Album: model.Album{Folder: "a", ReleaseID: "fog"}, Tracks: []model.TrackRow{row("久石譲", "One", "1"), row("Joe Hisaishi", "Two", "2")}}
+	if err := w.albums.Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	from := &catalogue{releases: map[string]model.Release{"fog": release}}
+	if err := w.library.CheckRevised(context.Background(), from, model.NamesEnglish, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if all, err := w.library.Revised(); err != nil || len(all) != 0 {
+		t.Errorf("%+v %v", all, err)
 	}
 }
