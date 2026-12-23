@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"kontor/internal/model"
@@ -128,6 +129,24 @@ func TestNotAsked(t *testing.T) {
 	for _, region := range []string{"", "xx", "com"} {
 		if _, err := c.Search(context.Background(), "Ann", "Fog", region); !errors.Is(err, errRegion) {
 			t.Errorf("%q: %v", region, err)
+		}
+	}
+}
+
+// cut is an answer that breaks off.
+type cut struct{ err error }
+
+func (c cut) RoundTrip(req *http.Request) (*http.Response, error) {
+	body := io.MultiReader(strings.NewReader(`{"asin":`), iotest.ErrReader(c.err))
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body), Header: http.Header{}, Request: req}, nil
+}
+
+// An answer that did not arrive says nothing about its form.
+func TestCutAnswer(t *testing.T) {
+	for _, why := range []error{context.DeadlineExceeded, io.ErrUnexpectedEOF} {
+		c := New(&http.Client{Transport: cut{why}})
+		if _, err := c.Search(context.Background(), "Ann", "Fog", "de"); !errors.Is(err, why) || errors.Is(err, ErrAnswer) {
+			t.Errorf("%v: %v", why, err)
 		}
 	}
 }
