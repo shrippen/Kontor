@@ -140,3 +140,20 @@ func TestNewsOut(t *testing.T) {
 		}
 	}
 }
+
+// Of two artists of one release that both fetch, one whose day is sure is
+// enough.
+func TestNewsOutOfTwo(t *testing.T) {
+	artist := func(id, since string) model.Watched {
+		return model.Watched{ID: id, Name: id, Since: since, Kinds: []string{model.KindAlbum}, Mode: model.WatchFetch}
+	}
+	work := []model.ReleaseGroup{{ID: "work", Type: model.KindAlbum, FirstDate: "2026-06"}}
+	groups := map[string][]model.ReleaseGroup{"ann": work, "bo": work}
+	late, early := artist("ann", "2026-06-20"), artist("bo", "2026-01-01")
+	for _, watched := range [][]model.Watched{{late, early}, {early, late}} {
+		fresh, _ := News(watched, groups, Known{Today: "2026-12-23"})
+		if len(fresh) != 1 || !fresh[0].Out || fresh[0].By.ID != "bo" || len(fresh[0].Artists) != 2 {
+			t.Errorf("%+v", fresh)
+		}
+	}
+}
