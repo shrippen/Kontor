@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
@@ -52,6 +53,8 @@ type Arrival struct {
 	Open     int64         // the import that is not over, e.g. stuck; or 0
 	Twins    []Twin        // books of the libraries with the same ASIN
 	Writes   bool          // books are taken in now
+	Unheard  []string      // audio in hidden folders: not in the m4b, but going to the trash
+	Aside    []string      // the other hidden files
 }
 
 // Twin is a book of a library.
@@ -106,6 +109,13 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 		return out, ErrNoBook
 	}
 	out.WaitingBook, out.Joins = book, joins(book)
+	for _, name := range book.Hidden {
+		if scan.Music(name) && !hidden(model.File{Name: name}) {
+			out.Unheard = append(out.Unheard, name)
+		} else {
+			out.Aside = append(out.Aside, name)
+		}
+	}
 	out.Failed = queue.Err(askPreview, book.Folder)
 	if book.Plan == 0 {
 		// An undo may have stuck halfway: that is no book yet.

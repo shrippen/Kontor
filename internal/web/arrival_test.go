@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -56,6 +57,15 @@ func newArrivals(t *testing.T) arrivals {
 	fog := filepath.Join(inbox, fogArrival, "b.m4b")
 	testkit.Audio(t, fog, model.Tags{"ALBUM": {"<Fog>"}, "ARTIST": {"Lee, Ann; Cy"}, "COMMENT": {"Wet.\n\nVery."}, "LANGUAGE": {"german"}})
 	testkit.Pictures(t, fog, 1)
+	for name, text := range map[string]string{".rest/2.mp3": "x", ".rest/<note>.txt": "x", "._b.m4b": "a Mac was here"} {
+		file := filepath.Join(inbox, fogArrival, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, file := range []string{"loose.m4b", "Sea/one/1.mp3", "Sea/two/1.mp3"} {
 		testkit.Audio(t, filepath.Join(inbox, "auto/Audiobooks", file), nil)
 	}
@@ -139,6 +149,8 @@ func TestArrivalPages(t *testing.T) {
 	if strings.Contains(body, ">Vorschau</button>") {
 		t.Error("read-only, and a button")
 	}
+	// What the m4b will not have goes to the trash too.
+	a.page(t, fog, "versteckten Ordnern", "<li><code>.rest/2.mp3</code>", "Versteckte Dateien: 2", "<li><code>.rest/&lt;note&gt;.txt</code>", "<li><code>._b.m4b</code>")
 	a.page(t, arrivalAt("", "auto/Audiobooks"), "liegen lose im Ordner", "loose.m4b")
 	a.page(t, arrivalAt("", "auto/Audiobooks/Sea"), "nicht wie CDs heißen", "one/1.mp3")
 	a.page(t, arrivalAt("/cover", fogArrival))

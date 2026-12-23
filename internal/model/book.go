@@ -55,6 +55,9 @@ type BookEntry struct {
 	// CoverFrom is the file the cover was taken from: a picture, or an audio
 	// file that holds it. The catalogue does not keep it.
 	CoverFrom string
+	// Hidden are the files no book is made of: those in hidden folders, and
+	// what macOS leaves. Only a book of the inbox names them.
+	Hidden []string
 }
 
 // BookFile is a file of a book, "CD1/01.mp3".

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -247,5 +248,21 @@ func TestPreviewBadName(t *testing.T) {
 	w.idle(t)
 	if err := w.arrival(t, fogFolder).Failed; err == nil || !strings.Contains(err.Error(), `R\xfccken.txt`) {
 		t.Errorf("failed: %v", err)
+	}
+}
+
+// A hidden file that comes later is told; the preview stays.
+func TestPassHidden(t *testing.T) {
+	w := newIntake(t)
+	w.fog(t)
+	w.pass(t)
+	fog := w.planned(t, fogFolder, fogBook)
+	if !slices.Equal(fog.Aside, []string{"CD1/._2.mp3"}) || fog.Unheard != nil {
+		t.Errorf("aside %q, unheard %q", fog.Aside, fog.Unheard)
+	}
+	write(t, w.path(fogFolder+"/.rest/3.mp3"), "x")
+	w.pass(t)
+	if found := w.arrival(t, fogFolder); !slices.Equal(found.Unheard, []string{".rest/3.mp3"}) || found.Plan != fog.Plan {
+		t.Errorf("unheard %q, plan %d", found.Unheard, found.Plan)
 	}
 }

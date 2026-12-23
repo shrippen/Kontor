@@ -693,5 +693,7 @@ arrival.joins: "The preview joins these files in this order into one m4b. If it 
 arrival.asis: "A finished m4b: Kontor takes it as it is, without changing its sound."
 arrival.others: Other files
 arrival.others.hint: "Only the cover comes along into the library. All else goes to the trash with the originals; Kontor writes the description and the narrators anew from the fields."
+arrival.unheard: "These audio files lie in hidden folders. They do not come into the m4b, but go to the trash with the rest. If they belong to the book, put them into a folder whose name does not begin with a dot:"
+arrival.aside: "Hidden files: %s"
 arrival.cover: Cover
 book.files: Audio files

@@ -3,6 +3,7 @@ package books
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"path"
 	"slices"
@@ -95,6 +96,29 @@ type unit struct {
 // quiet says whether nobody wrote to the files since.
 func (u unit) quiet(since time.Time) bool {
 	return !slices.ContainsFunc(u.files, func(f model.File) bool { return f.Touched.After(since) })
+}
+
+// aside names the hidden files below the folder: they go to the trash with the
+// book though it has nothing of them. A folder of a library is no book.
+func (u unit) aside(place model.Place) ([]string, error) {
+	if strings.EqualFold(place.Rel, u.lib.Inbox) {
+		return nil, nil
+	}
+	names, err := scan.Names(u.lib.Folders, place)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{}
+	for _, file := range u.files {
+		known[file.Name] = true
+	}
+	var out []string
+	for _, name := range names {
+		if !known[name] {
+			out = append(out, strings.ToValidUTF8(name, "\uFFFD")) // as the list keeps it
+		}
+	}
+	return out, nil
 }
 
 // units finds the books in the inbox: each folder below that of a library,
@@ -243,15 +267,23 @@ func (s *Service) missed(folders []string) (seen, error) {
 // wait reads a book of the inbox and puts it on the list, unless it is there
 // as it is. done is false if a change moves it.
 func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one unit, before model.WaitingBook) (done bool, err error) {
+	place := model.Place{Root: model.RootInbox, Rel: folder}
+	aside, err := one.aside(place)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil // something moves it
+	}
+	if err != nil {
+		return false, err
+	}
+
 	preview := repos.DropPreview
 	if before.Library == one.lib.Name && scan.Same(filesOf(before), one.files) {
-		if !before.Again && (!before.Unchaptered || s.chapters == nil) {
+		if slices.Equal(before.Hidden, aside) && !before.Again && (!before.Unchaptered || s.chapters == nil) {
 			return true, nil
 		}
 		preview = repos.KeepPreview
 	}
 
-	place := model.Place{Root: model.RootInbox, Rel: folder}
 	found := model.WaitingBook{Library: one.lib.Name, Problem: model.BookLoose}
 	if strings.EqualFold(folder, one.lib.Inbox) {
 		found.BookEntry = loose(folder, one.files)
@@ -262,6 +294,7 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 		}
 		found.BookEntry, found.Problem = entry, problemOf(entry)
 	}
+	found.Hidden = aside
 
 	there, err := scan.Exists(one.lib.Folders, place)
 	if err != nil || !there {

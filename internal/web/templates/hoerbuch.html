@@ -7,6 +7,7 @@
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
 {{range .Twins}}<p class="callout callout-warn">{{t $l "arrival.twin" .Library}} <a href="{{bookURL .Library .Folder}}">{{.Folder}}</a></p>{{end}}
 {{if .Apart}}<p class="callout callout-warn">{{t $l "arrival.apart"}}</p>{{end}}
+{{if and .Unheard (not .Problem)}}<div class="callout callout-warn">{{t $l "arrival.unheard"}}<ul>{{range .Unheard}}<li><code>{{.}}</code></li>{{end}}</ul></div>{{end}}
 
 {{if .Storing}}<p class="callout" role="status">{{t $l "arrival.storing"}} <a href="/eingang">{{t $l "nav.inbox"}}</a></p>
 {{else if .Building}}<section class="callout" data-scan="{{arrivalURL "/stand" .Folder}}" aria-live="polite" data-of="{{t $l "arrival.joining" "%r"}}" data-done="{{t $l "arrival.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
@@ -44,9 +45,10 @@
   </tbody></table></div></section>
 {{if .Chapters}}<section><h2 class="h-label">{{t $l "book.chapters"}}</h2>
   <details class="fold"><summary>{{num $l (len .Chapters)}} {{t $l "book.chapters"}}</summary><ol>{{range .Chapters}}<li>{{.Title}} <span class="sub num">{{clock .Start}}</span></li>{{end}}</ol></details></section>{{end}}
-{{if and .Others (not .Problem)}}<section><h2 class="h-label">{{t $l "arrival.others"}}</h2>
+{{if and (or .Others .Aside) (not .Problem)}}<section><h2 class="h-label">{{t $l "arrival.others"}}</h2>
   <p class="sub">{{t $l "arrival.others.hint"}}</p>
-  <ul>{{range .Others}}<li><code>{{.Name}}</code>{{if eq .Name $v.CoverFrom}} <span class="pill" data-state="ok">{{t $l "arrival.cover"}}</span>{{end}}</li>{{end}}</ul></section>{{end}}
+  <ul>{{range .Others}}<li><code>{{.Name}}</code>{{if eq .Name $v.CoverFrom}} <span class="pill" data-state="ok">{{t $l "arrival.cover"}}</span>{{end}}</li>{{end}}</ul>
+  {{if .Aside}}<details class="fold"><summary>{{t $l "arrival.aside" (num $l (len .Aside))}}</summary><ul>{{range .Aside}}<li><code>{{.}}</code></li>{{end}}</ul></details>{{end}}</section>{{end}}
 {{if .Color}}<section><h2 class="h-label">{{t $l "arrival.cover"}}</h2><div class="arrival-cover">{{template "picture" (list .Color (arrivalURL "/cover" .Folder))}}</div></section>{{end}}
 </div>
 {{end}}{{end}}

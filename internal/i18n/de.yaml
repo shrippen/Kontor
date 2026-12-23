@@ -693,5 +693,7 @@ arrival.joins: "Die Vorschau fügt diese Dateien in dieser Reihenfolge zu einer 
 arrival.asis: "Eine fertige m4b: Kontor übernimmt sie, ohne ihren Ton zu ändern."
 arrival.others: Weitere Dateien
 arrival.others.hint: "Mit in die Bibliothek kommt nur das Cover. Alles andere geht mit den Originalen in den Papierkorb; Beschreibung und Sprecher schreibt Kontor aus den Feldern neu."
+arrival.unheard: "Diese Audiodateien liegen in versteckten Ordnern. Sie kommen nicht in die m4b, gehen aber mit in den Papierkorb. Gehören sie zum Buch, lege sie in einen Ordner, dessen Name nicht mit einem Punkt beginnt:"
+arrival.aside: "Versteckte Dateien: %s"
 arrival.cover: Cover
 book.files: Audiodateien
