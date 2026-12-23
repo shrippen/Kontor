@@ -105,7 +105,7 @@
 | B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #87) | S | 5 |
 | B-05 | Labels und Reihen beobachten, etwa für Spielemusik | S | 5 |
 | P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (gebaut: Treiber und Beschreibung, #84; Seite „Nachschub“ mit Reihenfolge, an/aus, Einstellungen und Anmeldung, #88) | M | 5 |
-| P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität (gebaut: `plugins/plugin`, gegen einen nachgebauten Dienst geprüft, #NR) | M | 5 |
+| P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität (gebaut: `plugins/plugin`, gegen einen nachgebauten Dienst geprüft, #92) | M | 5 |
 | P-03 | Reihenfolge der Quellen; schlägt eine fehl, folgt die nächste (gebaut: Adresse und „Ersten Treffer holen“ fragen der Reihe nach, #88) | M | 5 |
 | P-04 | Warteschlange mit Fortschritt, Anhalten, Wiederholen; Grenze je Plugin (gebaut: ein Abruf je Plugin, übersteht Neustarts, #88) | M | 5 |
 | P-05 | Vor der Übergabe Titelzahl, Längen und Lesbarkeit prüfen; Durchgefallenes mit Begründung zurückhalten (gebaut: „Trotzdem übergeben“ oder „Löschen“, #88) | M | 5 |
