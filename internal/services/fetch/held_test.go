@@ -268,3 +268,18 @@ func TestRestartKeepsHeld(t *testing.T) {
 	r.start("", fetch.Fetching)
 	r.stillHeld()
 }
+
+// Until the start has sorted out what ran before, a click could undo what it
+// finds: neither a pause nor a handover is taken.
+func TestNothingBeforeSettled(t *testing.T) {
+	r := interrupted(t, "auto/Ann - Fog")
+	r.build("", fetch.Fetching)
+	if err := r.s.Pause(1); !errors.Is(err, fetch.ErrNotNow) {
+		t.Error("pause:", err)
+	}
+	_, err := r.db.Exec("UPDATE downloads SET state = ?, folder = ''", model.DownloadHeld)
+	check(t, err)
+	if err := r.s.Hand(1); !errors.Is(err, fetch.ErrNotNow) {
+		t.Error("hand over:", err)
+	}
+}
