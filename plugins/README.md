@@ -19,6 +19,7 @@ antwortet mit JSON-Zeilen auf stdout und beendet sich.
 
 - Jede Zeile trägt die `id` der Anfrage. Andere ids, unbekannte Felder und unlesbare Zeilen werden
   überlesen.
+- Ein Feld mit `null` gilt als nicht vorhanden.
 - Die letzte Zeile ist `done` oder `error`. Ein Ende ohne sie ist ein Fehler, auch mit Exit 0.
 - Eine Zeile hat höchstens 1 MB.
 - stderr ist frei; Kontor nennt bei Fehlern die letzten 4 KB.
@@ -27,8 +28,9 @@ antwortet mit JSON-Zeilen auf stdout und beendet sich.
 {"id":"7","error":"nicht angemeldet"}
 ```
 
-`session` und `settings` (beides Geheimnisse) stehen nur in der Anfragezeile, nie in Argumenten
-oder Umgebung. Sie fehlen, wenn sie leer sind.
+`session` und `settings` stehen nur in der Anfragezeile, nie in Argumenten
+oder Umgebung. Sie fehlen, wenn sie leer sind. In Fehlern zeigt
+Kontor dafür `***`, außer bei Feldern, die `describe` mit `"secret":false` nennt.
 
 ## Umgebung
 
