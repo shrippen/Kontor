@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/url"
 	"path"
@@ -26,30 +27,33 @@ const (
 	maxAddress = 2000
 )
 
-var errNoFiles = errors.New("there is nothing to hand over")
+var (
+	errNoFiles = errors.New("there is nothing to hand over")
+	errCut     = errors.New("stopped before the files were in the inbox")
+)
 
-// stagedPlace is the folder of a download below the staging folder.
-func (s *Service) stagedPlace(id int64) model.Place {
-	return model.Place{Root: model.RootStaging, Rel: s.staging.Name(id)}
+// stagedPlace is a folder of a download, by its name in the staging folder.
+func stagedPlace(name string) model.Place {
+	return model.Place{Root: model.RootStaging, Rel: name}
 }
 
 // check reads what a plugin left and says what is wrong with it (P-05).
-func (s *Service) check(ctx context.Context, id int64, expected int) ([]model.Flaw, error) {
+func (s *Service) check(ctx context.Context, name string, expected int) ([]model.Flaw, error) {
 	// Before anything is read: a link could lead anywhere.
-	if err := s.staging.Plain(id); errors.Is(err, plugin.ErrOdd) {
-		name := strings.TrimPrefix(err.Error(), plugin.ErrOdd.Error()+": ")
-		return []model.Flaw{{Kind: model.FlawOdd, File: short(name)}}, nil
+	if err := s.staging.Plain(name); errors.Is(err, plugin.ErrOdd) {
+		file := strings.TrimPrefix(err.Error(), plugin.ErrOdd.Error()+": ")
+		return []model.Flaw{{Kind: model.FlawOdd, File: short(file)}}, nil
 	} else if err != nil {
 		return nil, err
 	}
 
-	folder, err := scan.Folder(s.staged, s.stagedPlace(id))
+	folder, err := scan.Folder(s.staged, stagedPlace(name))
 	// A file that cannot be read is a flaw, anything else an error.
 	broken := func(t model.Track) bool { return t.Problem != "" }
 	if err != nil && !slices.ContainsFunc(folder.Tracks, broken) {
 		return nil, err
 	}
-	damaged, err := scan.Damaged(ctx, s.staged, s.stagedPlace(id))
+	damaged, err := scan.Damaged(ctx, s.staged, stagedPlace(name))
 	if err != nil {
 		return nil, err
 	}
@@ -60,17 +64,13 @@ func (s *Service) check(ctx context.Context, id int64, expected int) ([]model.Fl
 // from and removes it from staging. It returns the folder.
 func (s *Service) handOver(d model.Download) (string, error) {
 	// Once more: a process the plugin left may have written since.
-	if err := s.staging.Plain(d.ID); err != nil {
+	if err := s.staging.Plain(s.staging.Name(d.ID)); err != nil {
 		return "", err
 	}
-	names, err := scan.Names(s.staged, s.stagedPlace(d.ID))
+	names, err := s.toHand(d.ID)
 	if err != nil {
 		return "", err
 	}
-	// Hidden files stay out, but no music is left out unsaid.
-	names = slices.DeleteFunc(names, func(name string) bool {
-		return strings.HasPrefix(path.Base(name), ".") && !scan.Music(name)
-	})
 	if !slices.ContainsFunc(names, scan.Music) {
 		return "", errNoFiles
 	}
@@ -79,15 +79,32 @@ func (s *Service) handOver(d model.Download) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// The folder is in the inbox: what fails now only leaves a trace.
-	if err := s.matches.SetSource(name, d.Note.Source); err != nil {
-		slog.Error("store the source of a download", "id", d.ID, "err", err)
-	}
-	s.drop(d.ID)
+	s.landed(d, name)
 	return model.LaneAuto + "/" + name, nil
 }
 
-// receive puts the files into a folder whose name is still free.
+// toHand lists the kept files of a download that go to the inbox. Hidden
+// ones stay out, but no music is left out unsaid.
+func (s *Service) toHand(id int64) ([]string, error) {
+	names, err := scan.Names(s.staged, stagedPlace(s.staging.Name(id)))
+	return slices.DeleteFunc(names, func(name string) bool {
+		return strings.HasPrefix(path.Base(name), ".") && !scan.Music(name)
+	}), err
+}
+
+// landed ends a handover once the folder is in the inbox: what fails now
+// only leaves a trace.
+func (s *Service) landed(d model.Download, name string) {
+	if d.Note.Source != "" {
+		if err := s.matches.SetSource(name, d.Note.Source); err != nil {
+			slog.Error("store the source of a download", "id", d.ID, "err", err)
+		}
+	}
+	s.drop(d.ID)
+}
+
+// receive puts the files into a folder whose name is still free. The folder
+// is noted before: after a crash settle looks there.
 func (s *Service) receive(d model.Download, names []string) (string, error) {
 	fill := func(put change.Put) error {
 		for _, rel := range names {
@@ -105,7 +122,11 @@ func (s *Service) receive(d model.Download, names []string) (string, error) {
 			end = fmt.Sprintf(" (%d)", n)
 		}
 		name := s.folderName(d, end)
-		err = s.changes.Receive(model.Place{Root: model.RootInbox, Rel: model.LaneAuto + "/" + name}, fill)
+		d.Folder = model.LaneAuto + "/" + name
+		if err := s.downloads.Update(d); err != nil {
+			return "", err
+		}
+		err = s.changes.Receive(model.Place{Root: model.RootInbox, Rel: d.Folder}, fill)
 		if errors.Is(err, change.ErrOccupied) || errors.Is(err, change.ErrUsed) {
 			continue
 		}
@@ -115,7 +136,7 @@ func (s *Service) receive(d model.Download, names []string) (string, error) {
 }
 
 func (s *Service) copyFile(id int64, rel string, put change.Put) error {
-	file, err := s.staging.Open(id, rel)
+	file, err := s.staging.Open(s.staging.Name(id), rel)
 	if err != nil {
 		return err
 	}
@@ -165,7 +186,7 @@ func (s *Service) Hand(id int64) error {
 	if err != nil {
 		return err
 	}
-	if !canHand(d) || s.staging.Plain(id) != nil {
+	if !canHand(d) || s.staging.Plain(s.staging.Name(id)) != nil {
 		return ErrNotNow
 	}
 
@@ -175,7 +196,7 @@ func (s *Service) Hand(id int64) error {
 	if err != nil || !moved {
 		return errors.Join(err, ErrNotNow)
 	}
-	s.running[id] = nil
+	s.running[id], d.State = nil, model.DownloadRunning
 	// No lane: it asks no plugin.
 	s.start(func(context.Context) {
 		defer func() {
@@ -203,7 +224,80 @@ func (s *Service) handHeld(d model.Download) {
 
 // canHand says whether the files of a held download may go to the inbox as
 // they are.
-func canHand(d model.Download) bool {
-	odd := func(f model.Flaw) bool { return f.Kind == model.FlawOdd || f.Kind == model.FlawNone }
-	return d.State == model.DownloadHeld && !slices.ContainsFunc(d.Note.Reasons, odd)
+func canHand(d model.Download) bool { return d.State == model.DownloadHeld && handable(d.Note) }
+
+// handable says whether what is held is music in plain files; what other
+// plugins brought does not count.
+func handable(note model.DownloadNote) bool {
+	return !slices.ContainsFunc(note.Reasons, func(f model.Flaw) bool {
+		return f.Plugin == note.Held && (f.Kind == model.FlawOdd || f.Kind == model.FlawNone)
+	})
+}
+
+// settle looks at what ran when Kontor was stopped. A download whose folder
+// is in the inbox is done. Else files that were kept are held for the owner:
+// a new try would remove them.
+func (s *Service) settle() error {
+	all, err := s.downloads.All()
+	if err != nil {
+		return err
+	}
+	for _, d := range all {
+		if d.State != model.DownloadRunning {
+			continue
+		}
+		kept, err := scan.Exists(s.staged, stagedPlace(s.staging.Name(d.ID)))
+		if err != nil {
+			return err
+		}
+		if d.Folder == "" && !kept {
+			continue
+		}
+		there := !kept // the files leave staging only after they arrived
+		if kept && d.Folder != "" {
+			if there, err = s.arrived(d); err != nil {
+				slog.Error("look for a download in the inbox", "id", d.ID, "err", err)
+			}
+		}
+		d.State, d.Ended = model.DownloadDone, time.Now()
+		if there {
+			s.landed(d, path.Base(d.Folder))
+		} else {
+			d.State, d.Folder = model.DownloadHeld, ""
+			d.Note.Reasons = append(d.Note.Reasons, model.Flaw{Kind: model.FlawHandover, Plugin: d.Note.Held, Text: errCut.Error()})
+		}
+		if err := s.downloads.Update(d); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// arrived says whether the kept files of a download are in its inbox folder.
+func (s *Service) arrived(d model.Download) (bool, error) {
+	kept := stagedPlace(s.staging.Name(d.ID))
+	to := model.Place{Root: model.RootInbox, Rel: d.Folder}
+	if there, err := scan.Exists(s.folders, to); err != nil || !there {
+		return false, err
+	}
+
+	// The folder may be another album's of that name.
+	names, err := s.toHand(d.ID)
+	if err != nil {
+		return false, err
+	}
+	for _, name := range names {
+		mine, err := scan.SumAt(s.staged, model.Place{Root: kept.Root, Rel: path.Join(kept.Rel, name)})
+		if err != nil {
+			return false, err
+		}
+		other, err := scan.SumAt(s.folders, model.Place{Root: to.Root, Rel: path.Join(to.Rel, name)})
+		if errors.Is(err, fs.ErrNotExist) || err == nil && mine != other {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }

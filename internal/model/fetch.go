@@ -22,9 +22,9 @@ type Download struct {
 	Artist  string
 	Title   string
 	Barcode string
-	Tracks  int    // 0: unknown
-	URL     string // address the user gave
-	Quality string // asked of the plugin
+	Tracks  int     // 0: unknown
+	URL     string  // address the user gave
+	Quality Quality // wished for; "": what the hit has
 	State   DownloadState
 	Note    DownloadNote
 	Done    int
@@ -39,6 +39,7 @@ type Download struct {
 type DownloadNote struct {
 	Anyway  bool   `yaml:"anyway,omitempty"` // fetch although the library has it
 	Source  string `yaml:"source,omitempty"` // address of what was loaded (W-02)
+	Held    string `yaml:"held,omitempty"`   // the plugin whose files are held
 	Reasons []Flaw `yaml:"reasons,omitempty"`
 }
 
