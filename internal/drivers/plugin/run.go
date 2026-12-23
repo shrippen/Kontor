@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -28,8 +27,6 @@ import (
 const (
 	maxLine   = 1 << 20
 	maxErrors = 4 << 10
-	// hidden stands for a secret in an error.
-	hidden = "***"
 )
 
 var (
@@ -67,6 +64,7 @@ func (r *reader) Write(data []byte) (int, error) {
 	for {
 		line, rest, whole := bytes.Cut(r.rest, []byte("\n"))
 		if len(line) > maxLine {
+			r.rest = nil // or its start would be read as the last line
 			r.fail(errTooLong)
 			return 0, errTooLong
 		}
@@ -90,6 +88,7 @@ func (r *reader) read(text []byte) {
 	if json.Unmarshal(text, &line) != nil || line.ID != r.id {
 		return
 	}
+	line.Done, line.Error = given(line.Done), given(line.Error)
 	if line.Done != nil || line.Error != nil {
 		r.last = &line
 		r.ended()
@@ -98,6 +97,14 @@ func (r *reader) read(text []byte) {
 	if r.seen != nil {
 		r.seen(line)
 	}
+}
+
+// given is the value of a field; null is as good as no field.
+func given(value json.RawMessage) json.RawMessage {
+	if string(value) == "null" {
+		return nil
+	}
+	return value
 }
 
 // tail keeps the end of what is written to it.
@@ -114,16 +121,17 @@ func (t *tail) Write(data []byte) (int, error) {
 	return len(data), nil
 }
 
-// run starts the plugin for one request and returns what came with done.
-func (p Plugin) run(ctx context.Context, ask request, seen func(reply)) (json.RawMessage, error) {
+// run starts the plugin for one request and puts what came with done into
+// into.
+func (p Plugin) run(ctx context.Context, ask request, seen func(reply), into any) error {
 	ask.ID = strconv.FormatUint(requests.Add(1), 10)
 	line, err := json.Marshal(ask)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	data := filepath.Join(p.dir, dataFolder)
 	if err := os.MkdirAll(data, 0o700); err != nil {
-		return nil, fmt.Errorf("plugin %s: %w", p.Name, err)
+		return fmt.Errorf("plugin %s: %w", p.Name, err)
 	}
 
 	running, cancel := context.WithCancelCause(ctx)
@@ -141,10 +149,7 @@ func (p Plugin) run(ctx context.Context, ask request, seen func(reply)) (json.Ra
 	}
 	// Longer than what is shown, so that no secret is cut in half and missed.
 	secrets := secretsOf(ask.Access)
-	said := &tail{size: maxErrors}
-	if len(secrets) > 0 {
-		said.size += len(secrets[0])
-	}
+	said := &tail{size: maxErrors + secrets.longest()}
 
 	cmd := p.process(running, data)
 	cmd.Stdin = bytes.NewReader(append(line, '\n'))
@@ -158,11 +163,17 @@ func (p Plugin) run(ctx context.Context, ask request, seen func(reply)) (json.Ra
 	// The last line may lack its newline.
 	out.read(out.rest)
 
-	done, err := out.result(cmp.Or(ctx.Err(), context.Cause(running)), exit)
-	if err != nil {
-		return nil, p.report(ask.Cmd, err, said.text, secrets)
+	done, err := out.result(cmp.Or(ctx.Err(), context.Cause(running)), exit, secrets)
+	if err == nil && into != nil {
+		if unfit := json.Unmarshal(done, into); unfit != nil {
+			// It may quote what the plugin sent.
+			return fmt.Errorf("plugin %s %s: the answer does not fit: %s", p.Name, ask.Cmd, secrets.hide(unfit.Error(), 0))
+		}
 	}
-	return done, nil
+	if err != nil {
+		return p.report(ask.Cmd, err, said.text, secrets)
+	}
+	return nil
 }
 
 // process is the plugin as a command: its own group, an environment with
@@ -204,14 +215,14 @@ func (p Plugin) limit(cmd Capability) time.Duration {
 
 // result says how the request ended. An answer counts even if the plugin
 // failed afterwards; without one it is an error, also with exit status 0.
-func (r *reader) result(stopped, exit error) (json.RawMessage, error) {
+func (r *reader) result(stopped, exit error, secrets secrets) (json.RawMessage, error) {
 	switch {
 	case r.last != nil && r.last.Error != nil:
 		var text string
 		if json.Unmarshal(r.last.Error, &text) != nil {
 			text = string(r.last.Error)
 		}
-		return nil, fmt.Errorf("%w: %s", errPlugin, text)
+		return nil, fmt.Errorf("%w: %s", errPlugin, secrets.hide(text, 0))
 	case r.last != nil:
 		return r.last.Done, nil
 	case stopped != nil:
@@ -222,50 +233,15 @@ func (r *reader) result(stopped, exit error) (json.RawMessage, error) {
 	return nil, errNoDone
 }
 
-// failure is an error with the secrets taken out of its text.
-type failure struct {
-	text  string
-	cause error
-}
-
-func (f failure) Error() string { return f.text }
-
-func (f failure) Unwrap() error { return f.cause }
-
 // report names the plugin, the command and the end of its stderr.
-func (p Plugin) report(cmd Capability, err error, said []byte, secrets []string) error {
-	hide := func(text string) string {
-		for _, secret := range secrets {
-			text = strings.ReplaceAll(text, secret, hidden)
-		}
-		return text
+func (p Plugin) report(cmd Capability, err error, said []byte, secrets secrets) error {
+	from := 0
+	if len(said) > maxErrors {
+		from = len(said) - maxErrors
 	}
-
-	text := fmt.Sprintf("plugin %s %s: %s", p.Name, cmd, hide(err.Error()))
-	shown := hide(string(said))
-	shown = strings.TrimSpace(shown[max(0, len(shown)-maxErrors):])
-	if shown != "" {
-		text += "; stderr: " + shown
+	shown := strings.TrimSpace(secrets.hide(string(said), from))
+	if shown == "" {
+		return fmt.Errorf("plugin %s %s: %w", p.Name, cmd, err)
 	}
-	return failure{text: text, cause: err}
-}
-
-// secretsOf lists the session and the settings, longest first, as they are
-// and as they look inside JSON.
-func secretsOf(access Access) []string {
-	values := []string{access.Session}
-	for _, value := range access.Settings {
-		values = append(values, value)
-	}
-
-	var secrets []string
-	for _, value := range values {
-		if value == "" {
-			continue
-		}
-		quoted, _ := json.Marshal(value)
-		secrets = append(secrets, value, string(quoted[1:len(quoted)-1]))
-	}
-	slices.SortFunc(secrets, func(a, b string) int { return len(b) - len(a) })
-	return secrets
+	return fmt.Errorf("plugin %s %s: %w; stderr: %s", p.Name, cmd, err, shown)
 }

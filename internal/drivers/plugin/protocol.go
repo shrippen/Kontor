@@ -48,10 +48,11 @@ type Field struct {
 }
 
 // Access goes along with a request: what auth delivered and the settings.
-// Both are secrets.
+// Both are secrets, except the settings named in Open.
 type Access struct {
 	Session  string            `json:"session,omitempty"`
 	Settings map[string]string `json:"settings,omitempty"`
+	Open     []string          `json:"-"`
 }
 
 // Prompt is what the user needs to sign in.
@@ -104,8 +105,8 @@ type request struct {
 
 // Describe asks what the plugin is; another protocol version is refused.
 func (p Plugin) Describe(ctx context.Context) (Description, error) {
-	done, err := p.run(ctx, request{Cmd: describe}, nil)
-	if err != nil {
+	var done json.RawMessage
+	if err := p.run(ctx, request{Cmd: describe}, nil, &done); err != nil {
 		return Description{}, err
 	}
 	// The version first: another one may give the rest another shape.
@@ -120,19 +121,20 @@ func (p Plugin) Describe(ctx context.Context) (Description, error) {
 	}
 
 	var description Description
-	err = p.decode(describe, done, &description)
+	err := p.decode(describe, done, &description)
 	return description, err
 }
 
 // Auth signs in. show gets what the user has to do; the session that comes
 // back is opaque and goes into Access from then on.
 func (p Plugin) Auth(ctx context.Context, access Access, show func(Prompt)) (string, error) {
-	done, err := p.run(ctx, request{Cmd: CanAuth, Access: access}, func(line reply) {
+	var done json.RawMessage
+	err := p.run(ctx, request{Cmd: CanAuth, Access: access}, func(line reply) {
 		var prompt Prompt
 		if json.Unmarshal(line.Prompt, &prompt) == nil {
 			show(prompt)
 		}
-	})
+	}, &done)
 	if err != nil {
 		return "", err
 	}
@@ -159,7 +161,8 @@ func (p Plugin) Search(ctx context.Context, access Access, query Query) ([]Relea
 
 // Fetch loads an album into order.Dir and reports how far it is.
 func (p Plugin) Fetch(ctx context.Context, access Access, order Order, progress func(done, total int)) (Download, error) {
-	done, err := p.run(ctx, request{Cmd: CanFetch, Access: access, Order: order}, func(line reply) {
+	var download Download
+	err := p.run(ctx, request{Cmd: CanFetch, Access: access, Order: order}, func(line reply) {
 		var at struct {
 			Done  int `json:"done"`
 			Total int `json:"total"`
@@ -167,27 +170,16 @@ func (p Plugin) Fetch(ctx context.Context, access Access, order Order, progress 
 		if json.Unmarshal(line.Progress, &at) == nil {
 			progress(at.Done, at.Total)
 		}
-	})
-	if err != nil {
-		return Download{}, err
-	}
-
-	var download Download
-	err = p.decode(CanFetch, done, &download)
+	}, &download)
 	return download, err
 }
 
 // list runs a command that answers with releases.
 func (p Plugin) list(ctx context.Context, ask request) ([]Release, error) {
-	done, err := p.run(ctx, ask, nil)
-	if err != nil {
-		return nil, err
-	}
-
 	var answer struct {
 		Releases []Release `json:"releases"`
 	}
-	if err := p.decode(ask.Cmd, done, &answer); err != nil {
+	if err := p.run(ctx, ask, nil, &answer); err != nil {
 		return nil, err
 	}
 	if len(answer.Releases) > maxReleases {

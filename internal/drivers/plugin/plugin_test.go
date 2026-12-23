@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -318,6 +319,71 @@ say '"error":"wrong password hunter22"'`)
 	_, err = plugin.Search(context.Background(), access, Query{})
 	if err == nil || strings.Contains(err.Error(), "er22") || strings.Contains(err.Error(), "start") || len(err.Error()) > maxErrors+200 {
 		t.Errorf("%v", err)
+	}
+}
+
+// A long secret written again and again: hiding makes the text shorter, and
+// the end of a cut one must not move into what is shown.
+func TestSecretsRepeated(t *testing.T) {
+	var secret strings.Builder
+	for i := range 300 {
+		fmt.Fprintf(&secret, "%05d", i*7919%100000)
+	}
+	plugin := fake(t, `for i in 1 2 3 4 5; do echo "$line" >&2; done; exit 1`)
+	_, err := plugin.Search(context.Background(), Access{Session: secret.String()}, Query{})
+	for at := 0; at+20 <= secret.Len(); at += 5 {
+		if part := secret.String()[at : at+20]; strings.Contains(err.Error(), part) {
+			t.Fatalf("%q of the secret at %d is left in %v", part, at, err)
+		}
+	}
+}
+
+// As Python writes it in JSON, and in an answer that does not fit.
+func TestSecretsElsewhere(t *testing.T) {
+	access := Access{Session: "98765432109876543210", Settings: map[string]string{"password": "pässwörd😀"}}
+	plugin := fake(t, `echo 'login p\u00e4ssw\u00f6rd\ud83d\ude00' >&2; exit 1`)
+	if _, err := plugin.Search(context.Background(), access, Query{}); err == nil || !strings.Contains(err.Error(), "login ***") {
+		t.Errorf("escaped: %v", err)
+	}
+	plugin = fake(t, `say '"done":{"releases":[{"tracks":98765432109876543210}]}'`)
+	if _, err := plugin.Search(context.Background(), access, Query{}); err == nil || strings.Contains(err.Error(), access.Session) {
+		t.Errorf("unfit: %v", err)
+	}
+}
+
+// What the plugin describes as no secret stays readable, and so do Kontor's
+// own words.
+func TestOpenSettings(t *testing.T) {
+	access := Access{Settings: map[string]string{"threads": "1", "pin": "e"}, Open: []string{"threads"}}
+	plugin := fake(t, `echo 'thread 1' >&2; exit 1`)
+	_, err := plugin.Search(context.Background(), access, Query{})
+	if err == nil || !strings.Contains(err.Error(), "ended without done: exit status 1; stderr: thr***ad 1") {
+		t.Errorf("%v", err)
+	}
+}
+
+// Plugins that always write every field.
+func TestNull(t *testing.T) {
+	plugin := fake(t, `say '"progress":{"done":1,"total":5},"done":null,"error":null'; say '"error":null,"done":{"files":5}'`)
+	got, err := plugin.Fetch(context.Background(), Access{}, Order{}, func(int, int) {})
+	if err != nil || got.Files != 5 {
+		t.Errorf("%+v %v", got, err)
+	}
+}
+
+// A line that is too long is no answer, although it is good JSON: neither
+// when it comes nor as the last line afterwards.
+func TestLongAnswer(t *testing.T) {
+	line := `{"id":"1","x":"` + strings.Repeat("a", maxLine) + `","done":{}}`
+	for _, end := range []string{"\n", ""} {
+		var why error
+		r := &reader{id: "1", alive: func() {}, ended: func() {}, fail: func(err error) { why = err }}
+		if _, err := r.Write([]byte(line + end)); !errors.Is(err, errTooLong) || !errors.Is(why, errTooLong) {
+			t.Errorf("ending %q: %v, %v", end, err, why)
+		}
+		if r.read(r.rest); r.last != nil {
+			t.Errorf("ending %q: taken for an answer", end)
+		}
 	}
 }
 
