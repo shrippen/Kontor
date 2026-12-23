@@ -208,6 +208,28 @@ func TestArrivalStored(t *testing.T) {
 	}
 }
 
+// A book with a problem is not offered its old preview.
+func TestArrivalFlaw(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	const store = `action="/eingang/hoerbuch/einlagern"`
+	fog := arrivalAt("", fogArrival)
+	post(t, a.server, "/eingang/hoerbuch/vorschau", fogForm(), "same-origin")
+	if found := a.idle(fogArrival); found.Change == nil {
+		t.Fatalf("no preview: %v", found.Failed)
+	}
+	a.page(t, fog, store)
+	if err := os.Symlink("nowhere", filepath.Join(a.inbox, fogArrival, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.books.Pass(context.Background(), time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if body := a.page(t, fog, "nicht alles lesen"); strings.Contains(body, store) || strings.Contains(body, ">Vorschau</h2>") {
+		t.Error("a preview to store beside the problem")
+	}
+}
+
 // A joining shows how far it is and can be stopped.
 func TestArrivalStopped(t *testing.T) {
 	const sea = "auto/Audiobooks/Sea"
