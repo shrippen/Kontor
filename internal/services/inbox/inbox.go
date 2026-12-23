@@ -84,6 +84,9 @@ type Rules struct {
 	Quiet time.Duration
 	// Target is the loudness ReplayGain leads to, in LUFS (E-17).
 	Target float64
+	// Names is the name artists get whose name is in another script; none:
+	// the original.
+	Names model.ArtistNames
 }
 
 // New returns the service.

@@ -60,6 +60,43 @@ func TestThereKind(t *testing.T) {
 	}
 }
 
+// An album is found under either name of its artist, the credited one or the
+// one an import writes, also for a release only the preview names.
+func TestThereOtherArtist(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	albums := repos.NewAlbums(d)
+	if err := albums.Put([]model.Entry{
+		{Album: model.Album{Folder: "J/Piano", ReleaseID: "old", Artist: "Joe Hisaishi", Title: "Piano"}},
+		{Album: model.Album{Folder: "K/Sea", ReleaseID: "old-2", Artist: "久石譲", Title: "Sea"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s := New(nil, nil, nil, nil, nil, albums, Rules{}, jobs.New())
+
+	for title, want := range map[string]string{"Piano": "J/Piano", "Sea": "K/Sea"} {
+		written := model.Tags{model.TagReleaseID: {"new"}, model.TagAlbum: {title}, model.TagAlbumArtist: {"Joe Hisaishi"}, model.TagAlbumArtistCredit: {"久石譲"}}
+		hit := completed(model.Candidate{ReleaseID: "new", Title: title, Artist: "久石譲"}, model.Release{Tracks: []model.ReleaseTrack{{Tags: written}}})
+		planned := model.Change{ID: 1, Folder: "new", Steps: []model.Step{{Kind: model.StepCopy, After: written}}}
+		for name, row := range map[string]asked{
+			"searched":  {Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{hit}}}, model.Change{}},
+			"previewed": {Result{Found: model.Found{Folder: "preview/x"}}, planned},
+			"by its source": {Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{
+				completed(model.Candidate{ReleaseID: "new", Title: title}, model.Release{Tracks: []model.ReleaseTrack{{Tags: written}}})}}}, model.Change{}},
+			"searched long ago": {Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{{ReleaseID: "new", Title: title, Artist: "久石譲"}}}}, planned},
+		} {
+			cat, err := s.read([]asked{row})
+			got := thereIn(row.r, row.planned, cat)
+			if err != nil || got == nil || got.Folder != want || got.Kind != ThereNames {
+				t.Errorf("%s, %s: %+v %v", title, name, got, err)
+			}
+		}
+	}
+}
+
 // The release of a preview that replaces an album is found behind the
 // steps that put the old one in the trash.
 func TestThereReplacePlan(t *testing.T) {

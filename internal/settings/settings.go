@@ -81,6 +81,9 @@ type Settings struct {
 	// SearchAgain is how long an album in prepare waits after each search
 	// for the next; the last one repeats.
 	SearchAgain []time.Duration `yaml:"search_again"`
+	// ArtistLanguage is the name artists get on import whose name is in
+	// another script.
+	ArtistLanguage model.ArtistNames `yaml:"artist_language"`
 	// Lyrics asks LRCLIB for the lyrics of each track on import.
 	Lyrics bool `yaml:"lyrics"`
 	// Loudness has ffmpeg decode each track on import, once, for its
@@ -197,7 +200,7 @@ func defaultAgain() []time.Duration {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), Lyrics: true, Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: model.NamesEnglish, Lyrics: true, Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
 	path := filepath.Join(configDir, FileName)
 
@@ -239,13 +242,11 @@ func (s Settings) check() error {
 	if s.QuietFor < shortestQuiet {
 		return fmt.Errorf("quiet_for: at least %v, got %v", shortestQuiet, s.QuietFor)
 	}
-	if len(s.SearchAgain) == 0 {
-		return errors.New("search_again: need at least one wait, e.g. [24h, 72h, 168h]")
+	if err := checkAgain(s.SearchAgain); err != nil {
+		return err
 	}
-	for _, wait := range s.SearchAgain {
-		if wait < shortestAgain {
-			return fmt.Errorf("search_again: each at least %v, got %v", shortestAgain, wait)
-		}
+	if s.ArtistLanguage != model.NamesEnglish && s.ArtistLanguage != model.NamesOriginal {
+		return fmt.Errorf("artist_language: %s or %s, got %q", model.NamesEnglish, model.NamesOriginal, s.ArtistLanguage)
 	}
 	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {
 		return fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget)
@@ -260,6 +261,19 @@ func (s Settings) check() error {
 		return fmt.Errorf("answers_for, misses_for: not below 0, got %v and %v", s.AnswersFor, s.MissesFor)
 	}
 	return checkFolders(s.Folders())
+}
+
+// checkAgain takes the waits between the searches of prepare.
+func checkAgain(waits []time.Duration) error {
+	if len(waits) == 0 {
+		return errors.New("search_again: need at least one wait, e.g. [24h, 72h, 168h]")
+	}
+	for _, wait := range waits {
+		if wait < shortestAgain {
+			return fmt.Errorf("search_again: each at least %v, got %v", shortestAgain, wait)
+		}
+	}
+	return nil
 }
 
 // checkFolders refuses folders that lie in one another, as a trash inside

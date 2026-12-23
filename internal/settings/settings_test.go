@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"kontor/internal/model"
 )
 
 func load(t *testing.T, text string) (Settings, error) {
@@ -127,6 +129,19 @@ func TestLoadAnswers(t *testing.T) {
 		if _, err := load(t, folders+text); err == nil {
 			t.Errorf("%q: accepted", text)
 		}
+	}
+}
+
+// Artists get their English name without a line in kontor.yaml (T-04).
+func TestLoadArtistLanguage(t *testing.T) {
+	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
+	for text, want := range map[string]model.ArtistNames{"": model.NamesEnglish, "artist_language: original\n": model.NamesOriginal} {
+		if set, err := load(t, folders+text); err != nil || set.ArtistLanguage != want {
+			t.Errorf("%q: %v %v, want %v", text, set.ArtistLanguage, err, want)
+		}
+	}
+	if _, err := load(t, folders+"artist_language: de\n"); err == nil {
+		t.Error("de: accepted")
 	}
 }
 

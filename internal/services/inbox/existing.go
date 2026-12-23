@@ -59,6 +59,11 @@ func nameOf(artist, title string) string {
 	return wrkit.TitleKey(artist) + "\x00" + wrkit.TitleKey(title)
 }
 
+// namesOf are the names the library may have a release under.
+func namesOf(c model.Candidate) []string {
+	return []string{nameOf(c.Artist, c.Title), nameOf(c.OtherArtist, c.Title)}
+}
+
 // named finds the folders of the albums with these names (nameOf).
 func (s *Service) named(names map[string]bool) (map[string][]string, error) {
 	delete(names, "")
@@ -86,7 +91,9 @@ func (s *Service) read(rows []asked) (catalogue, error) {
 		}
 		release := chosen(row.r, row.planned)
 		releases = append(releases, release.ReleaseID)
-		names[nameOf(release.Artist, release.Title)] = true
+		for _, name := range namesOf(release) {
+			names[name] = true
+		}
 	}
 	var cat catalogue
 	var err error
@@ -113,7 +120,11 @@ func (s *Service) read(rows []asked) (catalogue, error) {
 // with the release's ID, those with its names.
 func tryFolders(r Result, planned model.Change, cat catalogue) []string {
 	release := chosen(r, planned)
-	return slices.Concat([]string{r.Existing, target(r, planned)}, cat.ofRelease[release.ReleaseID], cat.named[nameOf(release.Artist, release.Title)])
+	out := slices.Concat([]string{r.Existing, target(r, planned)}, cat.ofRelease[release.ReleaseID])
+	for _, name := range namesOf(release) {
+		out = append(out, cat.named[name]...)
+	}
+	return out
 }
 
 // target is the folder the preview names, "" if none or it is stale: a
@@ -167,11 +178,11 @@ func chosen(r Result, planned model.Change) model.Candidate {
 		wanted := change.Wanted(planned)
 		for _, c := range r.Candidates {
 			if slices.Contains(wanted[model.TagReleaseID], c.ReleaseID) {
-				return c
+				return withNames(c, wanted)
 			}
 		}
 		if ids := wanted[model.TagReleaseID]; len(ids) > 0 {
-			return model.Candidate{ReleaseID: ids[0], Artist: wrkit.Get(wanted, model.TagAlbumArtist), Title: wrkit.Get(wanted, model.TagAlbum)}
+			return withNames(model.Candidate{ReleaseID: ids[0], Title: wrkit.Get(wanted, model.TagAlbum)}, wanted)
 		}
 	}
 	if len(r.Candidates) == 0 {
