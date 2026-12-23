@@ -60,6 +60,7 @@ var (
 	// ErrOdd means TagLib would damage a tag it is not asked to change.
 	ErrOdd    = errors.New("this file has a tag that writing would change, double or lose")
 	ErrFolder = errors.New("music folder is not there")
+	errWork   = errors.New("the folder of joined books is only copied from")
 )
 
 // Mode is the read-only switch.
@@ -168,9 +169,13 @@ func (w *Writer) probe() error {
 	return w.Trashable(model.RootLibrary)
 }
 
-// there checks that all folders are there.
+// there checks that all folders are there, but for that of the joined books:
+// taking a book back does not need it.
 func (w *Writer) there() error {
 	for root, dir := range w.folders {
+		if root == model.RootWork {
+			continue
+		}
 		info, err := os.Stat(dir)
 		if err != nil || !info.IsDir() {
 			return fmt.Errorf("%w: %s (%s)", ErrFolder, dir, root)
@@ -396,6 +401,10 @@ func (w *Writer) Clean(step model.Step) error {
 }
 
 func (w *Writer) ends(step model.Step) (from, to string, err error) {
+	taken := step.From.Root == model.RootWork && step.Kind != model.StepCopy
+	if taken || step.To.Root == model.RootWork {
+		return "", "", fmt.Errorf("%w: %s", errWork, step.To)
+	}
 	if from, err = w.folders.Abs(step.From); err != nil {
 		return "", "", err
 	}

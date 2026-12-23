@@ -132,6 +132,8 @@ type Library struct {
 	Kind    string `yaml:"kind"`
 	Library string `yaml:"library"`
 	Trash   string `yaml:"trash"`
+	// Paths are its rules for folder and file names, with the fields of a book.
+	Paths Paths `yaml:"paths"`
 }
 
 // kindAudiobook is the only kind of library besides the music so far.

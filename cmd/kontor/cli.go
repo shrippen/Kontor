@@ -133,6 +133,9 @@ func open() (*app, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", settings.FileName, err)
 	}
+	if err := checkBookRules(set); err != nil {
+		return nil, fmt.Errorf("%s: %w", settings.FileName, err)
+	}
 	d, err := db.Open(filepath.Join(dir, dbName))
 	if err != nil {
 		return nil, err
@@ -149,7 +152,7 @@ func open() (*app, error) {
 	if refresh != nil {
 		changes.OnApplied(refresh.Changed)
 	}
-	libraries := newLibraries(d, set, mode, changes)
+	libraries := newLibraries(d, dir, set, mode, changes)
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
 	var words inbox.Lyrics
 	if set.Lyrics {
@@ -195,10 +198,11 @@ func open() (*app, error) {
 // newLibraries wires a service for each library besides the music; all lock in
 // the trash of the music, as they share its inbox. It touches no folder: one
 // that is not there fails only what is asked of it.
-func newLibraries(d *sql.DB, set settings.Settings, mode apply.Mode, music *change.Service) change.Libraries {
+func newLibraries(d *sql.DB, dir string, set settings.Settings, mode apply.Mode, music *change.Service) change.Libraries {
 	out := change.Libraries{model.MusicLibrary: music}
 	for _, library := range set.Libraries {
 		folders := files.Folders(set.FoldersOf(library))
+		folders[model.RootWork] = filepath.Join(dir, workDir)
 		writer := newWriter(folders, mode)
 		writer.LockIn(set.Folders()[model.RootTrash])
 		out[library.Name] = change.New(repos.NewChanges(d).Of(library.Name), repos.NewMark(d).Of(library.Name), writer, folders)
@@ -298,6 +302,16 @@ func useFingerprint(in *inbox.Service, set settings.Settings) {
 		return
 	}
 	in.UseFingerprint(printer, acoustid.New(nil, key, user))
+}
+
+// checkBookRules lets a mistake in the rules of a library show at the start.
+func checkBookRules(set settings.Settings) error {
+	for _, library := range set.Libraries {
+		if _, err := paths.NewBooks(library.Paths); err != nil {
+			return fmt.Errorf("library %q: %w", library.Name, err)
+		}
+	}
+	return nil
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {

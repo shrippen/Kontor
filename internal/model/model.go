@@ -19,6 +19,11 @@ const (
 	// RootStaging is where plugins load into. It is no music folder: no
 	// setting names it, only the check of what a plugin fetched reads it.
 	RootStaging Root = "staging"
+	// RootWork is where the m4b joined from the files of a book waits for its
+	// change: a folder of Kontor's own data, only for libraries of audiobooks.
+	// A change copies from there and alters nothing in it; it need not be
+	// there.
+	RootWork Root = "work"
 )
 
 // LaneAuto is the inbox folder that imports by itself.
@@ -45,13 +50,16 @@ const (
 	TagAlbumArtistID     = "MUSICBRAINZ_ALBUMARTISTID"
 	TagAlbumComment      = "MUSICBRAINZ_ALBUMCOMMENT"
 	TagArtist            = "ARTIST"
+	TagASIN              = "ASIN"
 	TagBarcode           = "BARCODE"
 	TagCatalogNumber     = "CATALOGNUMBER"
+	TagComposer          = "COMPOSER" // of a book: who reads it
 	TagDate              = "DATE"
 	TagDisc              = "DISCNUMBER"
 	TagDiscSubtitle      = "DISCSUBTITLE"
 	TagGenre             = "GENRE"
 	TagLabel             = "LABEL"
+	TagLanguage          = "LANGUAGE"
 	TagLyrics            = "LYRICS"
 	TagMedia             = "MEDIA"
 	TagOriginalDate      = "ORIGINALDATE"
@@ -60,6 +68,8 @@ const (
 	TagReleaseID         = "MUSICBRAINZ_ALBUMID"
 	TagReleaseStatus     = "RELEASESTATUS"
 	TagReleaseType       = "RELEASETYPE"
+	TagSeries            = "SERIES"
+	TagSeriesPart        = "SERIES-PART"
 	TagTitle             = "TITLE"
 	TagTrack             = "TRACKNUMBER"
 	TagTrackTotal        = "TRACKTOTAL"

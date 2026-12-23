@@ -12,7 +12,17 @@ import (
 
 const variousArtists = "Various Artists"
 
-// fields are the names a rule may use, spelled as in beets.
+// vocabulary is what a rule may name.
+type vocabulary struct {
+	fields    map[string]func(model.Tags) string
+	functions map[string]function
+	needs     []string // the fields without which there is no path
+}
+
+// albums is that of the music, books that of an audiobook (books.go).
+var albums = vocabulary{fields: fields, functions: functions, needs: []string{"albumartist", "album", "title"}}
+
+// fields are the names a rule of the music may use, spelled as in beets.
 var fields = map[string]func(model.Tags) string{
 	"album":         tag(model.TagAlbum),
 	"albumartist":   tag(model.TagAlbumArtist),
@@ -22,7 +32,7 @@ var fields = map[string]func(model.Tags) string{
 	"artist":        tag(model.TagArtist),
 	"catalognum":    tag(model.TagCatalogNumber),
 	"comp":          various, // "1" for various artists, else ""
-	"composer":      tag("COMPOSER"),
+	"composer":      tag(model.TagComposer),
 	"country":       tag(model.TagReleaseCountry),
 	"disc":          number(model.TagDisc),
 	"disctitle":     tag(model.TagDiscSubtitle),
@@ -69,9 +79,9 @@ func various(tags model.Tags) string {
 
 // read takes all fields from the tags and makes them fit for a path: one
 // Unicode form, no separators ("AC/DC" becomes "AC_DC").
-func read(tags model.Tags) values {
-	out := make(values, len(fields))
-	for name, get := range fields {
+func (v vocabulary) read(tags model.Tags) values {
+	out := make(values, len(v.fields))
+	for name, get := range v.fields {
 		out[name] = strings.ReplaceAll(norm.NFC.String(get(tags)), "/", "_")
 	}
 	return out

@@ -34,7 +34,7 @@ func NewCatalogue() *Catalogue {
 
 // Add takes in the album in folder, from the tags of one of its tracks.
 func (c *Catalogue) Add(folder string, tags model.Tags) {
-	c.albums[folder] = read(tags)
+	c.albums[folder] = albums.read(tags)
 	clear(c.groups)
 }
 

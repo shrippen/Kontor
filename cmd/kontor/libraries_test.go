@@ -12,10 +12,14 @@ import (
 
 	"kontor/internal/files"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/testkit"
 )
 
-const booksName = "books"
+const (
+	booksName = "books"
+	bookPaths = "paths: { rules: [{ path: $author/$title/$title }] }"
+)
 
 // addBooks adds a library to the settings of a test and returns its
 // folders; those of the books are there and empty.
@@ -28,7 +32,7 @@ func addBooks(t *testing.T, folders files.Folders) files.Folders {
 			t.Fatal(err)
 		}
 	}
-	text := "\nlibraries:\n  - { name: " + booksName + ", kind: audiobook, library: " + books[model.RootLibrary] + ", trash: " + books[model.RootTrash] + " }\n"
+	text := "\nlibraries:\n  - { name: " + booksName + ", kind: audiobook, library: " + books[model.RootLibrary] + ", trash: " + books[model.RootTrash] + ", " + bookPaths + " }\n"
 	settingsText(t, func(old string) string { return old + text })
 	return books
 }
@@ -188,7 +192,7 @@ func TestAdoptRefusesOtherLibrary(t *testing.T) {
 
 	link, trash := filepath.Join(t.TempDir(), "link"), t.TempDir()
 	settingsText(t, func(text string) string {
-		return text + "  - { name: new, kind: audiobook, library: " + link + ", trash: " + trash + " }\n"
+		return text + "  - { name: new, kind: audiobook, library: " + link + ", trash: " + trash + ", " + bookPaths + " }\n"
 	})
 	for owner, folder := range map[string]string{"the music": folders[model.RootLibrary], `"books"`: books[model.RootLibrary]} {
 		if err := os.Symlink(folder, link); err != nil {
@@ -228,5 +232,68 @@ func TestAdoptRenamed(t *testing.T) {
 	kontor(t, "adopt", "novels")
 	if err := a.libraries["novels"].Writable(); err != nil {
 		t.Errorf("after adopt: %v", err)
+	}
+}
+
+// A library without rules, or with one that names no field of a book, is told
+// at the start.
+func TestLibraryNeedsPaths(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	addBooks(t, folders)
+	for paths, want := range map[string]string{"": "kontor.example.yaml", ", paths: { rules: [{ path: $album/$title }] }": "$album"} {
+		settingsText(t, func(text string) string {
+			before, _, _ := strings.Cut(text, "\nlibraries:")
+			return before + "\nlibraries:\n  - { name: novels, kind: audiobook, library: /novels, trash: /novels-trash" + paths + " }\n"
+		})
+		err := run(context.Background(), []string{"changes"}, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), `library "novels"`) {
+			t.Errorf("%q: %v", paths, err)
+		}
+	}
+}
+
+// An m4b joined in the work folder beside kontor.yaml comes in and goes back;
+// nobody makes that folder for it.
+func TestBookFromWork(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	books := addBooks(t, folders)
+	kontor(t, "adopt", booksName)
+	work := filepath.Join(os.Getenv(configEnv), workDir)
+	if exists(work) {
+		t.Error("a work folder without a book")
+	}
+
+	joined, original := filepath.Join(work, "7/book.m4b"), filepath.Join(folders[model.RootInbox], "auto/Fog/1.mp3")
+	testkit.Audio(t, joined, model.Tags{"TITLE": {"x"}})
+	testkit.Audio(t, original, model.Tags{"TITLE": {"x"}})
+	planned, err := plan.Book(model.Book{Title: "Fog"}, plan.BookFiles{
+		Track: model.Track{Place: model.Place{Root: model.RootWork, Rel: "7/book.m4b"}}, Sum: model.ContentSum(string(readFile(t, joined))),
+		Path: "Ann/Fog/Fog.m4b", Folder: "auto/Fog", Held: []plan.Held{{Name: "1.mp3", Sum: model.ContentSum(string(readFile(t, original)))}}}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = a.libraries[booksName].Preview(planned, model.OriginOwner)
+	a.db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	kontor(t, "apply", "1")
+	book := filepath.Join(books[model.RootLibrary], "Ann/Fog/Fog.m4b")
+	if !exists(book) || exists(original) || !exists(joined) {
+		t.Error("the book did not come in")
+	}
+	if err := os.RemoveAll(work); err != nil {
+		t.Fatal(err)
+	}
+	kontor(t, "undo", "1")
+	if exists(book) || !exists(original) {
+		t.Error("the book is not back")
 	}
 }

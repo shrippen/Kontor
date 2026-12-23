@@ -123,12 +123,13 @@ const (
 )
 
 type parser struct {
-	rest string
+	rest  string
+	words vocabulary
 }
 
 // parse reads a whole template and checks every name in it.
-func parse(text string) (nodes, error) {
-	p := parser{rest: text}
+func parse(text string, words vocabulary) (nodes, error) {
+	p := parser{rest: text, words: words}
 	return p.until(topLevel)
 }
 
@@ -177,7 +178,7 @@ func (p *parser) field() (node, error) {
 		}
 		p.take(1)
 	}
-	if _, ok := fields[name]; !ok {
+	if _, ok := p.words.fields[name]; !ok {
 		return nil, fmt.Errorf("unknown field $%s", name)
 	}
 	return fieldOf(name), nil
@@ -186,7 +187,7 @@ func (p *parser) field() (node, error) {
 func (p *parser) call() (node, error) {
 	p.take(1)
 	name := p.name()
-	do, ok := functions[name]
+	do, ok := p.words.functions[name]
 	if !ok {
 		return nil, fmt.Errorf("unknown function %%%s", name)
 	}

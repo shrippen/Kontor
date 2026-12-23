@@ -12,11 +12,33 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # <new name>", before anything changes in it; what was changed under the old
 # name is then only shown, not taken back. Nothing is taken into these
 # libraries yet, so they can stay out.
+#
+# A book joined from several files waits in work/ beside this file until it is
+# in its library: that takes several GB.
+#
+# Each library needs paths of its own, written as those of the music at the
+# end of this file; the file gets .m4b by itself.
+# Fields:    $asin $author (all: "Ann, Bob") $haspart (1 if there is a part)
+#            $inseries (1 for a book of a series) $language $narrator (all)
+#            $part ("1", "2.5", "1-3") $series $title $year
+# Functions: those of the music but %aunique; %if{$part,...} takes a part 0
+#            for none, so ask $haspart
 # libraries:
 #   - name: audiobooks
 #     kind: audiobook
 #     library: /mnt/blackmesa/Audio/Audiobooks
 #     trash: /mnt/blackmesa/Audio/.kontor-trash-books
+#     paths:
+#       rules:
+#         - when: { inseries: "1" }
+#           path: '$author/$series/%if{$haspart,Band $part - }%if{$year,$year - }$title%if{$narrator, {$narrator$}}/$title'
+#         - path: '$author/%if{$year,$year - }$title%if{$narrator, {$narrator$}}/$title'
+#       replace:
+#         - { find: '^\.', put: _ }
+#         - { find: '[\x00-\x1f]', put: _ }
+#         - { find: '[<>:"\?\*\|\\]', put: _ }
+#         - { find: '\.$', put: _ }
+#         - { find: '\s+$', put: '' }
 
 # While this is on, Kontor changes no music file.
 read_only: true

@@ -26,6 +26,7 @@ const (
 	secretEnv     = "KONTOR_SECRET_KEY"
 	pluginDir     = "plugins" // in the config folder
 	stagingDir    = "staging" // in the config folder
+	workDir       = "work"    // in the config folder; see model.RootWork
 	defaultConfig = "/config"
 
 	headerTimeout = 10 * time.Second
