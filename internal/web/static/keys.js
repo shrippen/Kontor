@@ -11,7 +11,6 @@
   // a row below it (its plan, its damaged files); -1 for none.
   function here(all) {
     const focus = document.activeElement;
-    if (focus === document.body) return -1;
     return all.findLastIndex((item) => item.contains(focus) || item.compareDocumentPosition(focus) & Node.DOCUMENT_POSITION_FOLLOWING);
   }
 
