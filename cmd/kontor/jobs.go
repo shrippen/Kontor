@@ -126,6 +126,21 @@ func (a *app) work(ctx context.Context) {
 	a.queue.Serve(ctx)
 }
 
+// getAlbums runs the downloads of the plugins beside the server. stop ends
+// them and returns once no plugin is left.
+func (a *app) getAlbums(ctx context.Context) (stop func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		a.fetch.Serve(ctx)
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
 // newRefresh tells Navidrome about changes (A-07), or is nil: no address,
 // no login, or read-only, where nothing changes.
 func newRefresh(set settings.Settings) *library.Refresh {

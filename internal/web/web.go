@@ -16,6 +16,7 @@ import (
 	"kontor/internal/i18n"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/change"
+	"kontor/internal/services/fetch"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
@@ -44,13 +45,14 @@ type server struct {
 	inbox   *inbox.Service
 	history *history.Service
 	artists *watch.Service
+	fetch   *fetch.Service
 	auth    *auth.Service
 	pages   map[string]*template.Template
 }
 
 // Handler returns all routes.
-func Handler(lib *library.Service, in *inbox.Service, past *history.Service, artists *watch.Service, signIn *auth.Service) http.Handler {
-	s := &server{library: lib, inbox: in, history: past, artists: artists, auth: signIn, pages: parse()}
+func Handler(lib *library.Service, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, signIn *auth.Service) http.Handler {
+	s := &server{library: lib, inbox: in, history: past, artists: artists, fetch: supply, auth: signIn, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -95,6 +97,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, art
 	mux.HandleFunc("POST "+signInPath, s.signIn)
 	mux.HandleFunc("POST /abmelden", s.signOut)
 	mux.HandleFunc("GET /stand", s.scanState)
+	s.fetchRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
 	return http.NewCrossOriginProtection().Handler(s.guard(mux))
@@ -103,7 +106,7 @@ func Handler(lib *library.Service, in *inbox.Service, past *history.Service, art
 // parse reads every page together with the frame around it.
 func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"regal", "bibliothek", "album", "anmelden", "wartung", "eingang", "bestaetigen", "verlauf", "aenderung", "kuenstler", "diskografie"} {
+	for _, page := range []string{"regal", "bibliothek", "album", "anmelden", "wartung", "eingang", "bestaetigen", "verlauf", "aenderung", "kuenstler", "diskografie", "nachschub"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
 	}
@@ -150,16 +153,21 @@ func (s *server) renderAs(w http.ResponseWriter, r *http.Request, status int, pa
 }
 
 func (s *server) fail(w http.ResponseWriter, err error) {
+	if errors.Is(err, fetch.ErrNoDownload) || errors.Is(err, fetch.ErrNoPlugin) {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
 	if errors.Is(err, library.ErrNoAlbum) || errors.Is(err, history.ErrNoChange) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
 	switch {
-	case errors.Is(err, watch.ErrID), errors.Is(err, watch.ErrSince), errors.Is(err, watch.ErrQuery), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
+	case errors.Is(err, fetch.ErrEmpty), errors.Is(err, fetch.ErrAddress), errors.Is(err, watch.ErrID), errors.Is(err, watch.ErrSince), errors.Is(err, watch.ErrQuery), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	case errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside), errors.Is(err, inbox.ErrNoSplit), errors.Is(err, inbox.ErrMoved), errors.Is(err, change.ErrOccupied),
-		errors.Is(err, history.ErrReadOnly), errors.Is(err, history.ErrNotNow), errors.Is(err, jobs.ErrFull):
+		errors.Is(err, history.ErrReadOnly), errors.Is(err, history.ErrNotNow), errors.Is(err, jobs.ErrFull),
+		errors.Is(err, fetch.ErrReadOnly), errors.Is(err, fetch.ErrBusy), errors.Is(err, fetch.ErrNotNow), errors.Is(err, fetch.ErrNoKey), errors.Is(err, fetch.ErrNoHit):
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}

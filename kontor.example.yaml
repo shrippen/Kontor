@@ -84,6 +84,11 @@ navidrome_library: 1
 answers_for: 168h
 misses_for: 24h
 
+# Plugins that fetch albums lie in plugins/ beside this file, one folder
+# each (plugins/README.md); what they load is checked in staging/ there.
+# Their sign-ins are stored encrypted with KONTOR_SECRET_KEY from the
+# environment ("openssl rand -base64 32"), never in this file.
+
 # Folder and file names, written as in beets. The first rule that fits
 # counts; the last has no "when". "when" names fields and a text each must
 # contain, upper and lower case alike.

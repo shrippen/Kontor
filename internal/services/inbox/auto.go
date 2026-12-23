@@ -16,7 +16,7 @@ import (
 
 const (
 	// autoLane is the inbox folder whose sure albums import themselves (E-01).
-	autoLane = "auto"
+	autoLane = model.LaneAuto
 	// previewLane is the inbox folder whose albums are searched and wait.
 	previewLane = "preview"
 )
