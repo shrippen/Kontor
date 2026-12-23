@@ -139,3 +139,13 @@ func TestLoadGenres(t *testing.T) {
 		}
 	}
 }
+
+// Fingerprints are asked for without a line in kontor.yaml (E-16).
+func TestLoadFingerprint(t *testing.T) {
+	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
+	for text, want := range map[string]bool{"": true, "fingerprint: false\n": false} {
+		if set, err := load(t, folders+text); err != nil || set.Fingerprint != want {
+			t.Errorf("%q: %v %v, want %v", text, set.Fingerprint, err, want)
+		}
+	}
+}

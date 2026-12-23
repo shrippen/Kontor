@@ -63,6 +63,14 @@ key: true
 # without one no genres are asked for.
 genres: true
 
+# When the tags of an inbox folder lead to no release that fits as well as
+# sure asks, take a fingerprint of each file with the program fpcalc
+# (Chromaprint) and ask AcoustID which releases it is known from; not in
+# bootleg, and only up to 40 files. A release found this way alone does not
+# import itself when the tags name no album or no artist. Needs an API key
+# in KONTOR_ACOUSTID_KEY, never in this file; without one nothing is asked.
+fingerprint: true
+
 # On import, empty the COMMENT tag of each track in the library and remove
 # its embedded pictures when the album keeps its cover as a file: its own
 # (cover.jpg ...) or the embedded front cover, saved as cover.*. Tracks with
@@ -80,7 +88,7 @@ navidrome: ""
 # folder it does not find without telling Kontor.
 navidrome_library: 1
 
-# How long an answer of MusicBrainz, LRCLIB or Last.fm is kept before it is asked
+# How long an answer of MusicBrainz, LRCLIB, Last.fm or AcoustID is kept before it is asked
 # again: answers_for what they had, misses_for "nothing there"; 0s keeps
 # none. A preview you ask for with a release, and kontor search, always ask.
 answers_for: 168h

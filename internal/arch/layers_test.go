@@ -49,6 +49,8 @@ var allowed = map[string][]string{
 	"internal/drivers/plugin":      {},
 	"internal/drivers/keyfinder":   {},
 	"internal/drivers/lastfm":      {},
+	"internal/drivers/fpcalc":      {},
+	"internal/drivers/acoustid":    {},
 
 	"internal/checks": {"internal/wrkit"},
 	"internal/match":  {"internal/wrkit"},

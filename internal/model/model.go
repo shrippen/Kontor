@@ -132,10 +132,27 @@ type Candidate struct {
 	Match         float64 // Kontor's, the folder's tags against the release, 0 to 100
 	Missing       int     // tracks of the release the folder lacks (E-09); 0 when complete
 	Unscored      string  // why there is no Match, e.g. "release has no audio tracks"; "" when scored
+	ByFingerprint bool    // only the sound of the files led to it (E-16)
+	// Untold means ByFingerprint while the tags name no album or no artist:
+	// too little to import without asking, whatever Match says (E-05).
+	Untold bool
+}
+
+// Heard is what AcoustID knows of the sound of one file (E-16).
+type Heard struct {
+	Releases   []HeardRelease // each once
+	Recordings []string       // MusicBrainz IDs
+}
+
+// HeardRelease is a release the sound of a file is known from.
+type HeardRelease struct {
+	ID    string
+	Score float64 // how alike the sounds are, 1 at most
 }
 
 // Found is what a search found for an inbox folder: up to five releases by
-// name and five by its source, best first, or the Problem that stopped it.
+// name, five by its source and five by its sound, best first, or the Problem
+// that stopped it.
 type Found struct {
 	Folder     string
 	Changed    time.Time // the last write to any of its files when it was searched

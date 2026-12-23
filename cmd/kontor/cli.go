@@ -14,7 +14,9 @@ import (
 	"strings"
 
 	"kontor/internal/db"
+	"kontor/internal/drivers/acoustid"
 	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/drivers/fpcalc"
 	"kontor/internal/drivers/keyfinder"
 	"kontor/internal/drivers/lastfm"
 	"kontor/internal/drivers/lyrics"
@@ -44,7 +46,8 @@ const (
 	replaceFlag = "--replace"
 	joinFlag    = "--join"
 
-	lastfmKeyEnv = "KONTOR_LASTFM_KEY"
+	lastfmKeyEnv   = "KONTOR_LASTFM_KEY"
+	acoustidKeyEnv = "KONTOR_ACOUSTID_KEY"
 )
 
 // previewFlags are what preview may do with the album that is there.
@@ -137,6 +140,7 @@ func open() (*app, error) {
 	useGenres(in, set)
 	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(in, set)
+	useFingerprint(in, set)
 	return &app{
 		set:     set,
 		db:      d,
@@ -191,6 +195,25 @@ func useGenres(in *inbox.Service, set settings.Settings) {
 		return
 	}
 	in.UseGenres(lastfm.New(nil, key))
+}
+
+// useFingerprint has the inbox ask AcoustID by the sound of the files, as far
+// as the settings ask for it and there are a key and fpcalc.
+func useFingerprint(in *inbox.Service, set settings.Settings) {
+	if !set.Fingerprint {
+		return
+	}
+	key := os.Getenv(acoustidKeyEnv)
+	if key == "" {
+		slog.Info("searching without fingerprints: " + acoustidKeyEnv + " is not set")
+		return
+	}
+	printer, err := fpcalc.New(fpcalc.Program)
+	if err != nil {
+		slog.Warn("searching without fingerprints", "err", err)
+		return
+	}
+	in.UseFingerprint(printer, acoustid.New(nil, key))
 }
 
 func readRules(set settings.Settings) (inbox.Rules, error) {

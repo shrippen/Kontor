@@ -138,9 +138,10 @@ func settled(f model.Found, current map[string]model.Found, now time.Time, quiet
 }
 
 // isSure says whether the best release of a search is sure. An album that
-// lacks tracks never is: it waits for the owner (E-09).
+// lacks tracks never is: it waits for the owner (E-09). So does one whose
+// release only the sound told, with tags that name no album or artist.
 func isSure(f model.Found, sure int) bool {
-	return len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" && f.Candidates[0].Missing == 0 && match.Sure(f.Candidates[0].Match, sure)
+	return len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" && f.Candidates[0].Missing == 0 && !f.Candidates[0].Untold && match.Sure(f.Candidates[0].Match, sure)
 }
 
 // importOne imports one album as a release, or with its own tags when

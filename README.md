@@ -42,6 +42,8 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 
 **Genres:** Mit einem API-Schlüssel von Last.fm in der Umgebungsvariable `KONTOR_LASTFM_KEY` bekommen Titel ohne Genre beim Import welche (`genres:`); ohne Schlüssel keine.
 
+**Fingerabdruck:** Mit einem API-Schlüssel von [AcoustID](https://acoustid.org) in `KONTOR_ACOUSTID_KEY` sucht Kontor Alben, deren Tags zu keinem sicheren Treffer führen, über den Klang der Dateien (`fingerprint:`, Programm `fpcalc`; nicht in `bootleg`, höchstens 40 Dateien). Dabei gehen Fingerabdruck und Länge jeder Datei an AcoustID. Die Seite „Eingang“ nennt solche Funde; ohne Albumname und Künstler in den Tags lagert Kontor sie nie von selbst ein.
+
 Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern in einer Viertelstunde lehnt Kontor jede Anmeldung ab, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.
 
 Solange `kontor serve` läuft, legt Kontor einmal am Tag eine Kopie von `kontor.db` in `backups/` neben die Datei und behält die letzten sieben. Die Kopien liegen auf derselben Platte; außer Haus sichert sie die eigene Sicherung des Servers.
