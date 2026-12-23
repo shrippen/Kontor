@@ -125,17 +125,24 @@ func (c *Client) get(ctx context.Context, address string, out any) error {
 	}
 	defer res.Body.Close()
 
-	switch res.StatusCode {
-	case http.StatusOK:
-	case http.StatusTooManyRequests:
-		return ErrBusy
-	default:
-		return fmt.Errorf("status %d", res.StatusCode)
+	if err := refused(res.StatusCode); err != nil {
+		return err
 	}
 	if err := json.NewDecoder(io.LimitReader(res.Body, maxAnswer)).Decode(out); err != nil {
 		return fmt.Errorf("%w: %w", ErrAnswer, err)
 	}
 	return nil
+}
+
+// refused says why there is no answer to read, or nil.
+func refused(status int) error {
+	switch status {
+	case http.StatusOK:
+		return nil
+	case http.StatusTooManyRequests:
+		return ErrBusy
+	}
+	return fmt.Errorf("status %d", status)
 }
 
 // answer is the answer of Audible, as far as it is used.

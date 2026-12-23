@@ -1,4 +1,4 @@
-{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$v := .}}
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$v := .}}{{$free := and .Writes (not .Problem) (not .Building) (not .Storing) (not .Open)}}
 <div class="page-head"><div><h1 class="page-title">{{if or .Problem (not .Wanted.Title)}}{{t $l "arrival.title"}}{{else}}{{.Wanted.Title}}{{end}}</h1>
 <p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a> · <code>{{.Folder}}</code> · {{t $l "arrival.for" .Library}}</p></div></div>
 <div class="stack">
@@ -48,10 +48,19 @@
 
   {{with .Offer}}<h3 class="field-label">{{t $l "arrival.data.offer" .Title .ASIN}}</h3>
   {{with lengthOff $l .Length $v.Length}}<p class="callout callout-warn">{{t $l "arrival.data.off" (clock $v.Offer.Length) (clock $v.Length) .}}</p>{{end}}
-  {{with $v.Choices}}<p class="sub">{{t $l "arrival.data.choose"}}</p>
-  {{range .}}<fieldset class="plain"><legend class="field-label">{{t $l (print "arrival.data.field." .Field)}}</legend><div class="entry-options">
+  {{with .NoCover}}<p class="callout callout-warn">{{t $l "arrival.data.nocover"}} {{t $l (print "arrival.data.failed." .)}}</p>{{end}}
+  {{with .NoChapters}}<p class="callout callout-warn">{{t $l "arrival.data.nochapters"}} {{t $l (print "arrival.data.failed." .)}}</p>{{end}}
+  {{if and .Chapters $v.Joins (not $v.ChapterChoice)}}<p class="sub">{{t $l "arrival.data.misfit" (clock .Chapters.Length) (clock $v.Length)}}</p>{{end}}
+  {{if or $v.Choices $v.CoverChoice $v.ChapterChoice}}<p class="sub">{{t $l "arrival.data.choose"}}</p>
+  {{range $v.Choices}}<fieldset class="plain"><legend class="field-label">{{t $l (print "arrival.data.field." .Field)}}</legend><div class="entry-options">
     <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.{{.Field}}" value=""{{if not .Preset}} checked{{end}}> {{t $l "entry.sources.mine"}}</span><span class="arrival-said">{{or .Mine "–"}}</span></label>
     <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.{{.Field}}" value="audible"{{if .Preset}} checked{{end}}> Audible</span><span class="arrival-said">{{.Theirs}}</span></label></div></fieldset>{{end}}
+  {{with $v.CoverChoice}}<fieldset class="plain"><legend class="field-label">{{t $l "arrival.cover"}}</legend><div class="entry-options">
+    <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.cover" value=""{{if not .Preset}} checked{{end}}> {{t $l "arrival.data.files"}}</span>{{if $v.Color}}<span class="arrival-cover">{{template "picture" (list $v.Color (arrivalURL "/cover" $v.Folder))}}</span>{{else}}<span class="arrival-said">–</span>{{end}}</label>
+    <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.cover" value="audible"{{if .Preset}} checked{{end}}> Audible</span><span class="arrival-cover"><span class="cover-art"><img src="{{offeredURL $v.Folder $v.Offer.Cover}}" alt=""></span></span></label></div></fieldset>{{end}}
+  {{with $v.ChapterChoice}}<fieldset class="plain"><legend class="field-label">{{t $l "book.chapters"}}</legend><div class="entry-options">
+    <div class="entry-option"><label class="entry-from"><input type="radio" form="buch" name="aus.chapters" value=""{{if not .Preset}} checked{{end}}> {{t $l "arrival.data.files"}}</label>{{template "chapters" (list $l $v.BookEntry.Chapters)}}</div>
+    <div class="entry-option"><label class="entry-from"><input type="radio" form="buch" name="aus.chapters" value="audible"{{if .Preset}} checked{{end}}> Audible</label>{{template "chapters" (list $l $v.Offer.Chapters.Chapters)}}</div></div></fieldset>{{end}}
   {{if not $v.Asking}}<div class="btn-row"><button class="btn btn-accent btn-sm" form="buch" formaction="/eingang/hoerbuch/uebernehmen" formnovalidate name="angebot" value="{{$v.Offer.ASIN}}">{{t $l "arrival.data.take"}}</button></div>{{end}}
   {{else}}<p class="sub">{{t $l "arrival.data.same"}}</p>{{end}}{{end}}
 
@@ -74,12 +83,19 @@
   <div class="table-wrap"><table class="table"><thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "folders.file"}}</th><th class="num">{{t $l "folders.size"}}</th></tr></thead><tbody>
   {{range $i, $f := .Parts}}<tr><td class="num">{{add $i 1}}</td><td>{{$f.Name}}{{if $f.Problem}} <span class="pill" data-state="bad">{{t $l "album.broken"}}</span>{{end}}</td><td class="num">{{size $l $f.Size}}</td></tr>{{end}}
   </tbody></table></div></section>{{end}}
-{{if .Chapters}}<section><h2 class="h-label">{{t $l "book.chapters"}}</h2>
-  <details class="fold"><summary>{{num $l (len .Chapters)}} {{t $l "book.chapters"}}</summary><ol>{{range .Chapters}}<li>{{.Title}} <span class="sub num">{{clock .Start}}</span></li>{{end}}</ol></details></section>{{end}}
+{{if or .Chapters .Chosen}}<section><h2 class="h-label">{{t $l "book.chapters"}}</h2>
+  {{if and .Chosen .Joins}}{{template "chapters" (list $l .Chosen.Chapters)}}<p class="sub">{{t $l "arrival.data.taken"}}</p>
+  {{if $free}}<div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/eigenes" formnovalidate name="was" value="chapters">{{t $l "arrival.data.own.chapters"}}</button></div>{{end}}
+  {{else}}{{template "chapters" (list $l .Chapters)}}{{end}}</section>{{end}}
 {{if and (or .Others .Aside) (not .Problem)}}<section><h2 class="h-label">{{t $l "arrival.others"}}</h2>
   <p class="sub">{{t $l "arrival.others.hint"}}</p>
-  <ul>{{range .Others}}<li><code>{{.Name}}</code>{{if eq .Name $v.CoverFrom}} <span class="pill" data-state="ok">{{t $l "arrival.cover"}}</span>{{end}}</li>{{end}}</ul>
+  <ul>{{range .Others}}<li><code>{{.Name}}</code>{{if and (eq .Name $v.CoverFrom) (not $v.Wanted.Cover)}} <span class="pill" data-state="ok">{{t $l "arrival.cover"}}</span>{{end}}</li>{{end}}</ul>
   {{if .Aside}}<details class="fold"><summary>{{t $l "arrival.aside" (num $l (len .Aside))}}</summary><ul>{{range .Aside}}<li><code>{{.}}</code></li>{{end}}</ul></details>{{end}}</section>{{end}}
-{{if .Color}}<section><h2 class="h-label">{{t $l "arrival.cover"}}</h2><div class="arrival-cover">{{template "picture" (list .Color (arrivalURL "/cover" .Folder))}}</div></section>{{end}}
+{{if .Wanted.Cover}}<section><h2 class="h-label">{{t $l "arrival.cover"}}</h2><div class="stack"><div class="arrival-cover"><span class="cover-art"><img src="{{offeredURL .Folder .Wanted.Cover}}" alt=""></span></div><p class="sub">{{t $l "arrival.data.taken"}}</p>
+  {{if $free}}<div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/eigenes" formnovalidate name="was" value="cover">{{if .Color}}{{t $l "arrival.data.own.cover"}}{{else}}{{t $l "arrival.data.no.cover"}}{{end}}</button></div>{{end}}</div></section>
+{{else if .Color}}<section><h2 class="h-label">{{t $l "arrival.cover"}}</h2><div class="arrival-cover">{{template "picture" (list .Color (arrivalURL "/cover" .Folder))}}</div></section>{{end}}
 </div>
 {{end}}{{end}}
+
+{{/* chapters folds a list of chapters: their number, then each with its start. */}}
+{{define "chapters"}}{{$l := index . 0}}{{$c := index . 1}}<details class="fold"><summary>{{num $l (len $c)}} {{t $l "book.chapters"}}</summary><ol>{{range $c}}<li>{{.Title}} <span class="sub num">{{clock .Start}}</span></li>{{end}}</ol></details>{{end}}

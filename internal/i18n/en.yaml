@@ -700,7 +700,7 @@ arrival.others.hint: "Only the cover comes along into the library. All else goes
 arrival.unheard: "These audio files lie in hidden folders. They do not come into the m4b, but go to the trash with the rest. If they belong to the book, put them into a folder whose name does not begin with a dot:"
 arrival.aside: "Hidden files: %s"
 arrival.data: Data from Audible
-arrival.data.hint: "Kontor asks only when you press a button. It sends the first author and the title of the fields above, or the ASIN, and the country of the library. What you entered above is kept."
+arrival.data.hint: "Kontor asks only when you press a button. It sends the first author and the title of the fields above, or the ASIN, and the country of the library. For the book you choose it also loads the cover from Amazon. What you entered above is kept."
 arrival.data.search: Search by author and title
 arrival.data.asin: Look up the ASIN
 arrival.data.asking: Asking Audible …
@@ -711,6 +711,15 @@ arrival.data.failed.busy: Audible has too many requests right now. Try again lat
 arrival.data.failed.answer: Audible answers in another way than expected. It may have changed its interface.
 arrival.data.failed.unknown: Audible does not have this book in the country set for the library.
 arrival.data.failed.away: Audible cannot be reached or is out of order.
+arrival.data.failed.picture: "The picture is too big, neither JPEG nor PNG, or not at Amazon."
+arrival.data.nocover: The cover of Audible is missing.
+arrival.data.nochapters: The chapters of Audible are missing.
+arrival.data.misfit: "Audible's chapters are for a recording of %s, your files last %s. Kontor offers them only if the two are at most two seconds apart."
+arrival.data.files: From the files
+arrival.data.taken: Taken from Audible.
+arrival.data.own.cover: Take the cover of the files
+arrival.data.no.cover: Store without a cover
+arrival.data.own.chapters: Take the chapters of the files
 arrival.data.found: "Hits for author “%s” and title “%s”."
 arrival.data.none: "Nothing found for author “%s” and title “%s”. A shorter title often helps."
 arrival.data.own: "Your files last %s."

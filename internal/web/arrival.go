@@ -114,7 +114,13 @@ func apart(parts []model.BookFile) bool {
 }
 
 func (s *server) arrivalCover(w http.ResponseWriter, r *http.Request) {
-	found, err := s.books.Arrival(r.URL.Query().Get(folderField))
+	folder := r.URL.Query().Get(folderField)
+	if address := r.URL.Query().Get(addressField); address != "" {
+		thumb, err := s.books.OfferedCover(folder, address)
+		s.picture(w, r, thumb, err)
+		return
+	}
+	found, err := s.books.Arrival(folder)
 	s.picture(w, r, found.Thumb, err)
 }
 

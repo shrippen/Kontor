@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"kontor/internal/drivers/audible"
@@ -41,14 +42,16 @@ var (
 	ErrASIN = errors.New("not an ASIN: ten letters and digits")
 )
 
-// Audible finds books by author and title (drivers/audible).
+// Audible finds books by author and title, and loads covers (drivers/audible).
 type Audible interface {
 	Search(ctx context.Context, author, title, shop string) ([]model.Book, error)
+	Cover(ctx context.Context, address string) ([]byte, error)
 }
 
-// Audnexus tells all of one book (drivers/audnexus).
+// Audnexus tells all of one book, and its chapters (drivers/audnexus).
 type Audnexus interface {
 	Book(ctx context.Context, asin, shop string) (model.Book, error)
+	Chapters(ctx context.Context, asin, shop string) ([]model.Chapter, time.Duration, error)
 }
 
 // Reason is why Audible was asked in vain; the page has a text for each.
@@ -58,6 +61,7 @@ const (
 	reasonBusy    Reason = "busy"
 	reasonAnswer  Reason = "answer"  // it has another form than it used to
 	reasonUnknown Reason = "unknown" // no such ASIN in this country
+	reasonPicture Reason = "picture" // the cover is none
 	reasonAway    Reason = "away"    // not reached, or out of order
 )
 
@@ -71,6 +75,8 @@ func reasonOf(err error) Reason {
 		return reasonAnswer
 	case errors.Is(err, audnexus.ErrUnknown):
 		return reasonUnknown
+	case errors.Is(err, audible.ErrPicture):
+		return reasonPicture
 	}
 	return reasonAway
 }
@@ -86,7 +92,7 @@ func (s *Service) AskSearch(folder string, draft model.Book) error {
 	if author == "" && draft.Title == "" {
 		wrong = ErrNoWords
 	}
-	return s.ask(folder, draft, wrong, func(ctx context.Context, shop string) error {
+	return s.ask(folder, draft, wrong, func(ctx context.Context, _ Arrival, shop string) error {
 		found, err := s.in.Audible.Search(ctx, author, draft.Title, shop)
 		if err != nil {
 			return err
@@ -109,20 +115,29 @@ func (s *Service) AskBook(folder string, draft model.Book, asin string) error {
 	if !draftASIN.MatchString(asin) {
 		wrong = ErrASIN
 	}
-	return s.ask(folder, draft, wrong, func(ctx context.Context, shop string) error {
+	return s.ask(folder, draft, wrong, func(ctx context.Context, book Arrival, shop string) error {
 		found, err := s.in.Audnexus.Book(ctx, asin, shop)
 		if err != nil {
 			return err
 		}
+		address := found.Cover
 		if found = cleanBook(found); found.ASIN != asin || found.Title == "" {
 			return fmt.Errorf("%w: asked for %s, got %q %q", audnexus.ErrAnswer, asin, found.ASIN, found.Title)
 		}
-		return s.in.Waiting.SetOffer(folder, found)
+		offer := model.BookOffer{Book: found}
+		picture, thumb := s.loadCover(ctx, &offer, address)
+		if book.Joins { // a finished m4b keeps those it has
+			s.loadChapters(ctx, &offer, shop)
+		}
+		if ctx.Err() != nil {
+			return ctx.Err() // cut short: what is missing did not fail
+		}
+		return s.in.Waiting.SetOffer(folder, offer, picture, thumb)
 	})
 }
 
 // ask keeps the fields even if what is asked for is wrong: they were typed.
-func (s *Service) ask(folder string, draft model.Book, wrong error, run func(ctx context.Context, shop string) error) error {
+func (s *Service) ask(folder string, draft model.Book, wrong error, run func(ctx context.Context, book Arrival, shop string) error) error {
 	found, err := s.free(folder)
 	switch {
 	case err != nil:
@@ -142,7 +157,7 @@ func (s *Service) ask(folder string, draft model.Book, wrong error, run func(ctx
 	}
 	shop := s.shelves[found.Library].Shop
 	return s.in.Asks.Add(jobs.Job{Kind: askAudible, Key: folder, Run: func(ctx context.Context) error {
-		err := run(ctx, shop)
+		err := run(ctx, found, shop)
 		if errors.Is(err, repos.ErrNoBook) {
 			return nil // the book left the inbox meanwhile
 		}
@@ -210,37 +225,13 @@ func (a Arrival) Choices() []Choice {
 	var out []Choice
 	mine := a.Wanted()
 	for _, f := range dataFields {
-		if f.text(*a.Offer) == "" || f.same(mine, *a.Offer) {
+		if f.text(a.Offer.Book) == "" || f.same(mine, a.Offer.Book) {
 			continue
 		}
 		byHand := !f.same(mine, a.Book) && (a.Taken == nil || !f.same(mine, *a.Taken))
-		out = append(out, Choice{Field: f.name, Mine: f.text(mine), Theirs: f.text(*a.Offer), Preset: !byHand})
+		out = append(out, Choice{Field: f.name, Mine: f.text(mine), Theirs: f.text(a.Offer.Book), Preset: !byHand})
 	}
 	return out
-}
-
-// Take puts fields of the offer with this ASIN into the draft, the others as
-// the owner has them. One changed on the page in the same go stays: what the
-// owner writes goes before what was marked.
-func (s *Service) Take(folder string, draft model.Book, asin string, fields []BookField) error {
-	found, err := s.free(folder)
-	if err != nil {
-		return err
-	}
-	if found.Offer == nil || found.Offer.ASIN != asin {
-		return ErrOffer
-	}
-	mine := found.Wanted()
-	for _, f := range dataFields {
-		if slices.Contains(fields, f.name) && f.same(mine, draft) && f.text(*found.Offer) != "" {
-			f.take(&draft, *found.Offer)
-		}
-	}
-	done, err := s.in.Waiting.Take(folder, draft, asin)
-	if err == nil && !done {
-		err = ErrOffer
-	}
-	return err
 }
 
 var paragraphs = regexp.MustCompile(`\n{3,}`)

@@ -14,16 +14,24 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
+	"kontor/internal/testkit"
 )
 
 // fakeAudible has one book, or fails.
 type fakeAudible struct {
-	book model.Book
-	err  error
+	book  model.Book
+	err   error
+	cover []byte
 }
 
 func (f *fakeAudible) Search(context.Context, string, string, string) ([]model.Book, error) {
 	return []model.Book{f.book}, f.err
+}
+
+func (f *fakeAudible) Cover(context.Context, string) ([]byte, error) { return f.cover, nil }
+
+func (f *fakeAudible) Chapters(context.Context, string, string) ([]model.Chapter, time.Duration, error) {
+	return []model.Chapter{{Title: "<b>Dawn"}, {Start: time.Second, Title: "Dusk"}}, 2 * time.Second, nil
 }
 
 func (f *fakeAudible) Book(context.Context, string, string) (model.Book, error) { return f.book, f.err }
@@ -104,6 +112,45 @@ func TestArrivalAudible(t *testing.T) {
 	}
 }
 
+// The cover shown is Kontor's copy; taken, the preview names it, and the
+// owner can go back.
+func TestArrivalAudibleCover(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	shop := a.ask(t)
+	const address = "https://m.example/f.jpg?a&b"
+	shop.book.Cover, shop.cover = address, testkit.Cover(t)
+	fog, form := arrivalAt("", fogArrival), fogForm()
+	form.Set("treffer", "B000000002")
+	a.send(t, "holen", form)
+	body := a.page(t, fog, `name="aus.cover" value="audible"`, "bild=https%3A%2F%2Fm.example")
+	if strings.Contains(body, `src="https:`) || strings.Contains(body, `name="aus.chapters"`) {
+		t.Error("a picture from elsewhere, or chapters for a finished m4b")
+	}
+	copied := "/eingang/hoerbuch" + "/cover?" + url.Values{"folder": {fogArrival}, "bild": {address}}.Encode()
+	a.page(t, copied)
+
+	form.Set("angebot", "B000000002")
+	form.Set("aus.cover", "audible")
+	a.send(t, "uebernehmen", form)
+	if status := post(t, a.server, "/eingang/hoerbuch"+"/vorschau", form, "same-origin"); status != http.StatusSeeOther {
+		t.Fatal(status)
+	}
+	if found := a.idle(fogArrival); found.Change == nil {
+		t.Fatal(found.Failed)
+	}
+	a.page(t, fog, "Lee, Ann/Fog/cover.jpg", "Von Audible übernommen", "Cover der Dateien nehmen")
+
+	form.Set("was", "cover")
+	a.send(t, "eigenes", form)
+	if strings.Contains(a.page(t, fog), "Von Audible übernommen") {
+		t.Error("still there")
+	}
+	if status, _ := get(t, a.server, copied, "de"); status != http.StatusNotFound {
+		t.Errorf("the copy: %d", status)
+	}
+}
+
 // Each reason has its text, in both languages.
 func TestArrivalUnasked(t *testing.T) {
 	a := newArrivals(t)
@@ -124,7 +171,7 @@ func TestArrivalUnasked(t *testing.T) {
 		a.page(t, a.send(t, what, none), text)
 	}
 	for _, lang := range []i18n.Lang{"de", "en"} {
-		for _, key := range []string{"failed.busy", "failed.answer", "failed.unknown", "failed.away", "not.worte", "not.asin", "field.title", "field.authors",
+		for _, key := range []string{"failed.busy", "failed.answer", "failed.unknown", "failed.away", "failed.picture", "not.worte", "not.asin", "field.title", "field.authors",
 			"field.narrators", "field.series", "field.year", "field.asin", "field.language", "field.about"} {
 			if i18n.T(lang, "arrival.data."+key) == "arrival.data."+key {
 				t.Errorf("%s: no text for %s", lang, key)

@@ -15,6 +15,8 @@ import (
 const (
 	// fromAudible is the value of a field to take from there.
 	fromAudible = "audible"
+	// addressField names a cover of Audible by where it came from.
+	addressField = "bild"
 	// whyField tells the page why Audible was not asked at all.
 	whyField = "grund"
 
@@ -31,6 +33,7 @@ func (s *server) bookDataRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+arrivalPath+"/suchen", s.searchBook)
 	mux.HandleFunc("POST "+arrivalPath+"/holen", s.fetchBook)
 	mux.HandleFunc("POST "+arrivalPath+"/uebernehmen", s.takeBook)
+	mux.HandleFunc("POST "+arrivalPath+"/eigenes", s.ownBook)
 }
 
 // bookForm reads the fields of a book as the page has them, saved or not.
@@ -78,6 +81,18 @@ func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.toArrival(w, r, folder, s.books.Take(folder, draft, r.PostForm.Get("angebot"), fields))
+}
+
+// ownBook gives the cover or the chapters of the files back.
+func (s *server) ownBook(w http.ResponseWriter, r *http.Request) {
+	if folder, draft, ok := s.bookForm(w, r); ok {
+		s.toArrival(w, r, folder, s.books.TakeOwn(folder, draft, books.BookField(r.PostForm.Get("was"))))
+	}
+}
+
+// offeredCover is an address of Kontor's copy of a cover of Audible.
+func offeredCover(folder, address string) string {
+	return arrivalPath + "/cover?" + url.Values{folderField: {folder}, addressField: {address}}.Encode()
 }
 
 // toAudible leads back to what Audible says, or to why it was not asked.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"kontor/internal/db"
 	"kontor/internal/model"
 )
 
@@ -15,7 +16,7 @@ type WaitingBooks struct{ db *sql.DB }
 // NewWaitingBooks returns the store on d.
 func NewWaitingBooks(d *sql.DB) *WaitingBooks { return &WaitingBooks{db: d} }
 
-const waitingCols = "folder, library, entry, problem, draft, work, plan, search, offer, taken"
+const waitingCols = "folder, library, entry, problem, draft, work, plan, search, offer, taken, chapters"
 
 // All returns every book that waits, by its folder.
 func (r *WaitingBooks) All() ([]model.WaitingBook, error) {
@@ -128,11 +129,22 @@ func (r *WaitingBooks) SetPlan(folder, work string, plan int64) error {
 }
 
 func (r *WaitingBooks) set(folder, what string, values ...any) error {
-	done, err := did(r.db.Exec("UPDATE waiting_books SET "+what+" WHERE folder = ?", append(values, folder)...))
-	if err != nil || done {
+	return db.Tx(r.db, func(tx *sql.Tx) error { return setWaiting(tx, folder, what, values...) })
+}
+
+// setWaiting changes a book and drops the covers it has no use for any more.
+func setWaiting(tx *sql.Tx, folder, what string, values ...any) error {
+	done, err := did(tx.Exec("UPDATE waiting_books SET "+what+" WHERE folder = ?", append(values, folder)...))
+	if err != nil {
 		return err
 	}
-	return ErrNoBook
+	if !done {
+		return ErrNoBook
+	}
+	_, err = tx.Exec(`DELETE FROM waiting_covers WHERE folder = ?1 AND address NOT IN (
+		SELECT ifnull(json_extract(nullif(draft, ''), '$.Cover'), '') FROM waiting_books WHERE folder = ?1
+		UNION SELECT ifnull(json_extract(nullif(offer, ''), '$.Cover'), '') FROM waiting_books WHERE folder = ?1)`, folder)
+	return err
 }
 
 // SetSearch keeps what a search found; an offer from before is settled.
@@ -144,24 +156,64 @@ func (r *WaitingBooks) SetSearch(folder string, search model.BookSearch) error {
 	return r.set(folder, "search = ?, offer = ''", string(data))
 }
 
-// SetOffer keeps what Audible says of the book the owner chose.
-func (r *WaitingBooks) SetOffer(folder string, offer model.Book) error {
+// SetOffer keeps what Audible says of the book the owner chose, and its cover
+// if it names one.
+func (r *WaitingBooks) SetOffer(folder string, offer model.BookOffer, picture, thumb []byte) error {
 	data, err := json.Marshal(offer)
 	if err != nil {
 		return err
 	}
-	return r.set(folder, "offer = ?", string(data))
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		if err := setWaiting(tx, folder, "offer = ?", string(data)); err != nil || offer.Cover == "" {
+			return err
+		}
+		_, err := tx.Exec("INSERT OR REPLACE INTO waiting_covers (folder, address, picture, thumb) VALUES (?, ?, ?, ?)", folder, offer.Cover, picture, thumb)
+		return err
+	})
 }
 
-// Take keeps the draft with fields of the offer and settles that. done is
-// false if the offer is not the one with this ASIN any more.
-func (r *WaitingBooks) Take(folder string, draft model.Book, asin string) (done bool, err error) {
+// Take keeps the draft with fields of the offer and the chapters chosen, nil
+// for its own, and settles the offer. done is false if that is not the one
+// with this ASIN any more.
+func (r *WaitingBooks) Take(folder string, draft model.Book, asin string, chosen *model.BookChapters) (done bool, err error) {
 	data, err := json.Marshal(draft)
 	if err != nil {
 		return false, err
 	}
-	return did(r.db.Exec("UPDATE waiting_books SET draft = ?, plan = 0, taken = offer, offer = '' WHERE folder = ? AND json_extract(nullif(offer, ''), '$.ASIN') = ?",
-		string(data), folder, asin))
+	chapters := ""
+	if chosen != nil {
+		text, err := json.Marshal(chosen)
+		if err != nil {
+			return false, err
+		}
+		chapters = string(text)
+	}
+	err = db.Tx(r.db, func(tx *sql.Tx) error {
+		err := tx.QueryRow("SELECT ifnull(json_extract(nullif(offer, ''), '$.ASIN'), '') = ? FROM waiting_books WHERE folder = ?", asin, folder).Scan(&done)
+		if err != nil || !done {
+			return err
+		}
+		return setWaiting(tx, folder, "draft = ?, plan = 0, chapters = ?, taken = offer, offer = ''", string(data), chapters)
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrNoBook
+	}
+	return done, err
+}
+
+// OwnChapters gives a book its own chapters back; its preview had others.
+func (r *WaitingBooks) OwnChapters(folder string) error {
+	return r.set(folder, "chapters = '', plan = 0")
+}
+
+// Cover is a picture of Audible kept for a book, whole and small; empty if
+// there is none from this address.
+func (r *WaitingBooks) Cover(folder, address string) (picture, thumb []byte, err error) {
+	err = r.db.QueryRow("SELECT picture, thumb FROM waiting_covers WHERE folder = ? AND address = ?", folder, address).Scan(&picture, &thumb)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, nil
+	}
+	return picture, thumb, err
 }
 
 // Drop forgets a book that was taken in.
@@ -172,8 +224,8 @@ func (r *WaitingBooks) Drop(folder string) error {
 
 func scanWaiting(row scanner) (model.WaitingBook, error) {
 	var out model.WaitingBook
-	var folder, entry, draft, search, offer, taken string
-	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan, &search, &offer, &taken); err != nil {
+	var folder, entry, draft, search, offer, taken, chapters string
+	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan, &search, &offer, &taken, &chapters); err != nil {
 		return out, err
 	}
 	if err := json.Unmarshal([]byte(entry), &out.BookEntry); err != nil {
@@ -181,7 +233,7 @@ func scanWaiting(row scanner) (model.WaitingBook, error) {
 	}
 	// JSON has no name that is not UTF-8: it holds another there.
 	out.Folder = folder
-	return out, errors.Join(optional(draft, &out.Draft), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken))
+	return out, errors.Join(optional(draft, &out.Draft), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken), optional(chapters, &out.Chosen))
 }
 
 // optional reads a JSON column where "" is nil.

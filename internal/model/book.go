@@ -20,7 +20,7 @@ type Book struct {
 	Genres      []string
 	ISBN        string
 	Description string // plain text, paragraphs apart
-	Cover       string // address of the picture
+	Cover       string // address of the picture; of a waiting book: the one taken from Audible
 	Length      time.Duration
 }
 
@@ -34,6 +34,21 @@ const AudibleShop = "de"
 type BookSearch struct {
 	Author, Title string
 	Books         []Book // the best first
+}
+
+// BookChapters are chapters, and the length of the sound they are for.
+type BookChapters struct {
+	Chapters []Chapter
+	Length   time.Duration
+}
+
+// BookOffer is what Audible says of one book. Its Cover is an address whose
+// picture Kontor has loaded; a reason says why something is not there.
+type BookOffer struct {
+	Book
+	Chapters   *BookChapters // nil: Audible has none, or nothing is joined
+	NoCover    string
+	NoChapters string
 }
 
 // BookSeries is a series and the place of a book in it.
@@ -128,9 +143,10 @@ type WaitingBook struct {
 	Work    string // the folder of RootWork its files are joined in, or ""
 	Plan    int64  // the change of its preview, or 0
 
-	Search *BookSearch // the last search at Audible; nil: none
-	Offer  *Book       // what Audible says of the book the owner chose; nil: nothing, or settled
-	Taken  *Book       // the offer the owner took fields from last
+	Search *BookSearch   // the last search at Audible; nil: none
+	Offer  *BookOffer    // what Audible says of the book the owner chose; nil: nothing, or settled
+	Taken  *Book         // the offer the owner took fields from last
+	Chosen *BookChapters // those of Audible the owner took; nil: its own
 }
 
 // Wanted is the book as it shall be taken in.

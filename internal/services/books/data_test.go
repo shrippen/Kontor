@@ -23,6 +23,10 @@ type shop struct {
 	asked []string
 	hits  []model.Book
 	book  model.Book
+	cover []byte
+	parts []model.Chapter
+	sound time.Duration // of the parts
+	extra error         // for cover and chapters
 	err   error
 	hold  chan struct{} // an answer waits for it, if not nil
 }
@@ -43,6 +47,12 @@ func (s *shop) Book(_ context.Context, asin, region string) (model.Book, error) 
 	return s.book, s.answer(asin + "|" + region)
 }
 
+func (s *shop) Cover(context.Context, string) ([]byte, error) { return s.cover, s.extra }
+
+func (s *shop) Chapters(context.Context, string, string) ([]model.Chapter, time.Duration, error) {
+	return s.parts, s.sound, s.extra
+}
+
 var audibleFog = model.Book{ASIN: "B000000001", Title: "Fog", Subtitle: "A Novel", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob; Ray", "Eve"},
 	Series: []model.BookSeries{{Name: "Weather", Part: "2.5"}, {Name: "All"}}, Date: "2021-05-24", Language: "german",
 	Description: "It is\tdark.\n\n\n\nVery <b>dark</b>.\u202e", Cover: "https://m.example/f.jpg", Length: time.Hour}
@@ -53,7 +63,7 @@ func asking(t *testing.T) (intake, *shop) {
 	w := newIntake(t)
 	w.fog(t)
 	w.pass(t)
-	answers := &shop{hits: []model.Book{audibleFog, {Title: "no number"}}, book: audibleFog}
+	answers := &shop{hits: []model.Book{audibleFog, {Title: "no number"}}, book: audibleFog, cover: testkit.Cover(t)}
 	w.in.Asks, w.in.Audible, w.in.Audnexus = jobs.New(), answers, answers
 	for _, lib := range w.shelves {
 		lib.Shop = "uk"
@@ -130,7 +140,9 @@ func TestAudibleSearch(t *testing.T) {
 func TestAudibleTake(t *testing.T) {
 	w, answers := asking(t)
 	found := w.asked(t, byHand, cleanFog.ASIN)
-	if found.Offer == nil || !reflect.DeepEqual(*found.Offer, cleanFog) {
+	want := cleanFog
+	want.Cover = audibleFog.Cover
+	if found.Offer == nil || !reflect.DeepEqual(found.Offer.Book, want) {
 		t.Fatalf("offer %+v", found.Offer)
 	}
 	if got := fieldsPreset(found.Choices()); got != "authors:false narrators:true series:true year:true asin:true language:false about:true" {
