@@ -15,6 +15,8 @@ Gezählt sind Programm, Tests, Werkzeuge und Plugins, ohne Entwürfe (`skizzen`)
 
 ## Funde
 ### 1. Wohin ein Album nach den Ordnerregeln gehört, wird an zwei Stellen berechnet.
+Behoben: #111
+
 Die Wartungsseite schlägt vor, welche Alben umziehen sollten. Die Seite „Regeln ausprobieren“ zeigt, was andere Regeln täten. Beide berechnen den Zielordner selbst. Beide entscheiden auch selbst, wann ein Ziel nicht geht, weil dort schon ein Album liegt oder mehrere dorthin wollen. Heute kommen beide zum selben Ergebnis. Wer die Regel für belegte Ordner ändert, muss aber beide Stellen finden; sonst verspricht die Probe etwas anderes, als die Wartung danach vorschlägt. Vorschlag: eine gemeinsame Funktion für Zielordner und Zusammenstoß, die beide Seiten benutzen. Aufwand klein, Risiko gering (beide Wege haben Tests, auch für Zusammenstöße). Beleg: `internal/services/library/library.go:168-214`, `internal/services/library/trial.go:41-86`, `internal/services/library/trial.go:112-118`.
 
 ### 2. Gemeinsame Namen und Listen stehen wieder mehrfach im Code.
