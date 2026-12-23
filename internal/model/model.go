@@ -172,6 +172,8 @@ type Found struct {
 	Existing   string    // the library folder its import ran into (E-10), or ""
 	Albums     []Group   // the albums its files belong to (E-12); nil: not known (searched before they were kept)
 	Damaged    []Damaged // its files that are not whole (E-13); nil: not known
+	BeforeM4B  bool      // searched when an m4b did not count as music
+	HasM4B     bool      // of what a folder holds now; not stored
 }
 
 // Damage says what is wrong with the sound of a file (E-13).
