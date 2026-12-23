@@ -217,7 +217,7 @@ func (r *Changes) Planned(folder string) (int64, error) {
 // and hold its folder (Tried). One that began after this import was planned
 // counts always: a preview older than that must not bring the album in again.
 func (r *Changes) Imported(change model.Change) ([]model.Change, error) {
-	holds, _, err := r.Tried(source(change))
+	holds, _, err := r.Tried(change.Source())
 	if err != nil {
 		return nil, err
 	}
@@ -245,22 +245,4 @@ func (r *Changes) Imported(change model.Change) ([]model.Change, error) {
 		out = append(out, other)
 	}
 	return out, rows.Err()
-}
-
-// source is the inbox folder an import takes its files from: the one all
-// of them lie below, e.g. "auto/Fog" for CD1 and CD2 in it.
-func source(change model.Change) string {
-	out := ""
-	for _, step := range change.Steps {
-		if step.From.Root != model.RootInbox {
-			continue
-		}
-		if out == "" {
-			out = path.Dir(step.From.Rel)
-		}
-		for out != "." && !strings.HasPrefix(step.From.Rel, out+"/") {
-			out = path.Dir(out)
-		}
-	}
-	return out
 }

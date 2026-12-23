@@ -32,6 +32,7 @@ const (
 
 // Rules are the owner's path rules, checked and ready to use.
 type Rules struct {
+	words   vocabulary
 	set     settings.Paths
 	rules   []rule
 	replace []replacement
@@ -48,10 +49,16 @@ type replacement struct {
 	put  string
 }
 
-// New checks the rules, so a typing error shows at the start and not in
-// the middle of an import.
-func New(set settings.Paths) (*Rules, error) {
-	out := &Rules{set: set, maxName: set.MaxName}
+// New checks the rules of the music, so a typing error shows at the start and
+// not in the middle of an import.
+func New(set settings.Paths) (*Rules, error) { return newRules(set, albums) }
+
+// NewBooks is New for the rules of a library of audiobooks: they name the
+// fields of a book.
+func NewBooks(set settings.Paths) (*Rules, error) { return newRules(set, books) }
+
+func newRules(set settings.Paths, words vocabulary) (*Rules, error) {
+	out := &Rules{words: words, set: set, maxName: set.MaxName}
 	if out.maxName == 0 {
 		out.maxName = defaultMaxName
 	}
@@ -71,7 +78,7 @@ func New(set settings.Paths) (*Rules, error) {
 	}
 
 	for i, r := range set.Rules {
-		compiled, err := compile(r)
+		compiled, err := compile(r, words)
 		if err != nil {
 			return nil, fmt.Errorf("%w %d (%s): %w", ErrRule, i+1, r.Path, err)
 		}
@@ -95,10 +102,10 @@ func checkOrder(rules []rule) error {
 	return nil
 }
 
-func compile(set settings.PathRule) (rule, error) {
+func compile(set settings.PathRule, words vocabulary) (rule, error) {
 	out := rule{when: map[string]string{}}
 	for name, text := range set.When {
-		if _, ok := fields[name]; !ok {
+		if _, ok := words.fields[name]; !ok {
 			return rule{}, fmt.Errorf("unknown field %s", name)
 		}
 		if text == "" {
@@ -111,7 +118,7 @@ func compile(set settings.PathRule) (rule, error) {
 		if strings.TrimSpace(part) == "" {
 			return rule{}, errors.New("a folder without a name")
 		}
-		parsed, err := parse(part)
+		parsed, err := parse(part, words)
 		if err != nil {
 			return rule{}, err
 		}
@@ -135,8 +142,8 @@ func (r *Rules) Track(tags model.Tags, ext string) (string, error) {
 // TrackAmong is Track among the albums of a catalogue; self is the
 // album's own folder there, "" for one not in it.
 func (r *Rules) TrackAmong(tags model.Tags, ext string, among *Catalogue, self string) (string, error) {
-	have := read(tags)
-	for _, need := range []string{"albumartist", "album", "title"} {
+	have := r.words.read(tags)
+	for _, need := range r.words.needs {
 		if have[need] == "" {
 			return "", fmt.Errorf("%w: %s", ErrTags, need)
 		}
@@ -155,7 +162,7 @@ func (r *Rules) TrackAmong(tags model.Tags, ext string, among *Catalogue, self s
 // soundtrack", and general the path of the last rule. Both are "" when
 // the general rule fits anyway.
 func (r *Rules) Special(tags model.Tags, ext string, among *Catalogue, self string) (when, general string, err error) {
-	have := read(tags)
+	have := r.words.read(tags)
 	last := r.rules[len(r.rules)-1]
 	for _, rule := range r.rules {
 		if !rule.fits(have) {

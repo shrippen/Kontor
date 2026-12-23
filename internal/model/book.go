@@ -30,6 +30,10 @@ type BookSeries struct {
 	Part string // "1", "2.5", "1-3" or ""
 }
 
+// PeopleSep stands between the names of several people in one tag of a book:
+// audiobookshelf takes "Ann, Bob" for one person called Bob Ann.
+const PeopleSep = "; "
+
 // role is what Audible appends to the name of a person: "Ken Liu - translator",
 // "Yôko Miyamoto — Translator". "Jean-Paul" has none.
 var role = regexp.MustCompile(` [-–—] .*$`)

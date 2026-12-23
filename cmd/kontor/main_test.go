@@ -32,7 +32,7 @@ func config(t *testing.T, folders files.Folders, readOnly bool) {
 		t.Fatal(err)
 	}
 	// The rules of the example, with the folders of the test.
-	_, rules, _ := strings.Cut(string(example), "paths:")
+	_, rules, _ := strings.Cut(string(example), "\npaths:")
 	text := fmt.Sprintf("inbox: %s\nlibrary: %s\ntrash: %s\nread_only: %v\nlyrics: false\nloudness: false\ntempo: false\nkey: false\ngenres: false\npaths:%s",
 		folders[model.RootInbox], folders[model.RootLibrary], folders[model.RootTrash], readOnly, rules)
 	if err := os.WriteFile(filepath.Join(dir, "kontor.yaml"), []byte(text), 0o600); err != nil {

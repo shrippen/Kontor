@@ -508,10 +508,18 @@ func (s *Service) unrestorable(step model.Step) error {
 
 // vacant makes sure the folder an import or a shelve creates is not there,
 // the folder an import joins is as the preview saw it, and the folder an
-// import replaces holds exactly the files it takes.
+// import replaces, or a book comes from, holds exactly the files it takes.
 func (s *Service) vacant(change model.Change) error {
 	switch change.Kind {
 	case model.ChangeImport:
+		// A book takes its whole folder: a part that came since would be
+		// missing in it. An album of the music leaves what it does not take.
+		if s.changes.Library() != model.MusicLibrary {
+			folder, names := plan.Drained(change)
+			if err := s.holds(model.Place{Root: model.RootInbox, Rel: folder}, names); err != nil {
+				return err
+			}
+		}
 		return s.vacantImport(change)
 	case model.ChangeShelve, model.ChangeUndo:
 		if change.Kind == model.ChangeUndo && change.Replaces != "" {
@@ -558,16 +566,20 @@ func (s *Service) vacantImport(change model.Change) error {
 // out of holds exactly those files: a file that came since would be put in
 // the trash unseen.
 func (s *Service) sameFiles(change model.Change) error {
-	names, err := scan.Names(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Replaces})
+	return s.holds(model.Place{Root: model.RootLibrary, Rel: change.Replaces}, plan.Vacated(change))
+}
+
+// holds makes sure a folder has these files, no more and no fewer.
+func (s *Service) holds(folder model.Place, planned []string) error {
+	names, err := scan.Names(s.folders, folder)
 	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("%w: %s is gone", ErrChanged, change.Replaces)
+		return fmt.Errorf("%w: %s is gone", ErrChanged, folder.Rel)
 	}
 	if err != nil {
 		return err
 	}
-	planned := plan.Vacated(change)
 	if !slices.Equal(slices.Sorted(slices.Values(names)), slices.Sorted(slices.Values(planned))) {
-		return fmt.Errorf("%w: the files of %s differ from the preview", ErrChanged, change.Replaces)
+		return fmt.Errorf("%w: the files of %s differ from the preview", ErrChanged, folder.Rel)
 	}
 	return nil
 }

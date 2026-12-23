@@ -80,6 +80,24 @@ type Change struct {
 	Steps   []Step
 }
 
+// Source is the inbox folder a change takes its files from: the one all
+// of them lie below, e.g. "auto/Fog" for CD1 and CD2 in it.
+func (c Change) Source() string {
+	out := ""
+	for _, step := range c.Steps {
+		if step.From.Root != RootInbox {
+			continue
+		}
+		if out == "" {
+			out = path.Dir(step.From.Rel)
+		}
+		for out != "." && !strings.HasPrefix(step.From.Rel, out+"/") {
+			out = path.Dir(out)
+		}
+	}
+	return out
+}
+
 // StepKind is one of the ways a file may be altered.
 type StepKind string
 

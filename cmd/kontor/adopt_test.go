@@ -56,7 +56,7 @@ func (s shelves) name(libraries ...string) {
 	text := s.yaml + "\nlibraries:\n"
 	for _, library := range libraries {
 		name, letter, _ := strings.Cut(library, "=")
-		text += fmt.Sprintf("  - { name: %s, kind: audiobook, library: %s, trash: %s-trash }\n", name, s.folder(letter), s.folder(letter))
+		text += fmt.Sprintf("  - { name: %s, kind: audiobook, library: %s, trash: %s-trash, %s }\n", name, s.folder(letter), s.folder(letter), bookPaths)
 	}
 	settingsText(s.t, func(string) string { return text })
 }

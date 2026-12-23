@@ -20,7 +20,8 @@ var ErrOutside = errors.New("path outside the configured folders")
 type Folders map[model.Root]string
 
 // Abs returns the real path of a place. It refuses "../x" and a link that
-// leads out of the root.
+// leads out of the root. RootWork may be missing: nothing is written there,
+// and what is not there is just not there.
 func (f Folders) Abs(place model.Place) (string, error) {
 	root, ok := f[place.Root]
 	if !ok || !filepath.IsLocal(place.Rel) {
@@ -28,7 +29,11 @@ func (f Folders) Abs(place model.Place) (string, error) {
 	}
 
 	abs := filepath.Join(root, place.Rel)
-	if err := inside(root, abs); err != nil {
+	err := inside(root, abs)
+	if place.Root == model.RootWork && errors.Is(err, fs.ErrNotExist) {
+		return abs, nil
+	}
+	if err != nil {
 		return "", fmt.Errorf("%w: %s", err, place)
 	}
 	return abs, nil

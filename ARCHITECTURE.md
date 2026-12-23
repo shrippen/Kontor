@@ -27,11 +27,11 @@ All under `internal/` unless the path starts elsewhere.
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
 | `files/watch/` | Telling that something was written below a folder (inotify), not what. |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags), the lists of people that ID3 keeps apart, and the tags of M4A that TagLib would damage. |
-| `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. |
+| `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. From `work/` beside `kontor.yaml` (`RootWork`: the m4b joined from the files of a book, before its change) it only copies. |
 | `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, AcoustID, Discogs, Audnexus, Audible (its search, not documented), Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |
 | `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
-| `paths/` | Pure: the rules of `kontor.yaml` + tags + the names already taken = path. No rule is built in. |
-| `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove). |
+| `paths/` | Pure: the rules of `kontor.yaml` + tags + the names already taken = path. No rule is built in. The music and audiobooks have fields of their own (`fields.go`, `books.go`). |
+| `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove), and an audiobook as audiobookshelf reads it (`Book`: one m4b comes in, its whole inbox folder goes to the trash). |
 | `checks/` | Pure: an album's files = its entry in the catalogue and its findings (incomplete, no cover, foreign files ...). |
 | `lrc/` | Pure: read, shift and write lyric lines with times. |
 | `wrkit/` | Pure: what Kontor borrows from wrtag's calculations, in Kontor's own types (tags a release would write, similarity), and reading values from tags (a year, a track number), and comparing file names (without extension, case and Unicode form) and names of artists and albums (without case and signs). |
@@ -99,9 +99,10 @@ edit, cover, lyrics, moving folders, undo):
   that does not look for is refused while writing, and the files stay as they were.
 - Undo is a change like any other: the reverse steps, checked against the files as
   they are now. If a file is no longer exactly what the change wrote, it is refused.
-- Unfinished changes are repaired before anything else may write; one that cannot be repaired
-  now blocks its own album only. A change that failed only goes back, also after a crash. The
-  library carries a mark, so an empty mount point is not taken for it.
+- Unfinished changes of a library are repaired before anything else may write in it; another
+  library does not wait for that. One that cannot be repaired now blocks its own album only.
+  A change that failed only goes back, also after a crash. The library carries a mark, so an
+  empty mount point is not taken for it.
 - Only `jobs` starts background work. A run locks every folder it will touch; two runs
   never hold the same folder. The list of runs is in `cmd/kontor/jobs.go`.
 - The pure blocks do no I/O and take the time as input. Folder names need to know which
@@ -136,7 +137,7 @@ edit, cover, lyrics, moving folders, undo):
 | A new folder rule | `kontor.yaml`, no code |
 | A new field or function for rules | `paths/` with a test, and the list in `kontor.example.yaml` |
 | A new plugin command | `drivers/plugin/`, the protocol version, the description in `plugins/` |
-| Another library | An entry below `libraries` in `kontor.yaml`, no code; `cmd/kontor` wires its `change.Service`. They share the inbox and one lock (in the music's trash); what `repos.Changes` finds by a library folder is of one library, by an inbox folder of all |
+| Another library | An entry below `libraries` in `kontor.yaml` with its own `paths`, no code; `cmd/kontor` wires its `change.Service`. They share the inbox and one lock (in the music's trash); what `repos.Changes` finds by a library folder is of one library, by an inbox folder of all |
 | A new table or column | A migration in `db/migrations` marked catalogue or record, its functions in `repos/` |
 | A new background run | The work in the service of its topic, its name in `model/`, an entry in `cmd/kontor/jobs.go` |
 | A design element that is missing | Kante first, then here; no colour or font outside Kante |
