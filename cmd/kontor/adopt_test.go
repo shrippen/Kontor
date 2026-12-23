@@ -289,6 +289,110 @@ func TestAdoptLostMarkOpenChange(t *testing.T) {
 	s.writes(true, "poems")
 }
 
+// takeOut stores a change of a library that is to move the book of the folder
+// dir to the trash and has not yet.
+func (s shelves) takeOut(library, dir string, state model.ChangeState) {
+	s.t.Helper()
+	a := s.open()
+	defer a.db.Close()
+	_, err := repos.NewChanges(a.db).Of(library).Add(model.Change{Kind: model.ChangeUndo, Title: "book", Folder: "Author/Book", State: state, Created: time.Now(), Steps: []model.Step{
+		{Kind: model.StepMove, From: model.Place{Root: model.RootLibrary, Rel: book}, To: model.Place{Root: model.RootTrash, Rel: book},
+			FromSum: model.ContentSum(string(readFile(s.t, filepath.Join(dir, book))))}}})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// loseMark removes the mark of a folder.
+func (s shelves) loseMark(dir string) {
+	s.t.Helper()
+	if err := os.Remove(filepath.Join(dir, scan.MarkName)); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// A file an open change has yet to take out of the library shows its folder
+// too, whichever of the open changes it belongs to.
+func TestAdoptLostMarkTakingOut(t *testing.T) {
+	for _, library := range []string{model.MusicLibrary, "books"} {
+		t.Run("library "+library, func(t *testing.T) {
+			s := newShelves(t)
+			testkit.Audio(t, filepath.Join(s.music, book), model.Tags{model.TagTitle: {"music"}})
+			s.make("a", true)
+			s.make("b", true)
+			s.name("books=a")
+			s.adopt("books")
+			folder := s.folder("a")
+			if library == model.MusicLibrary {
+				folder = s.music
+			}
+			// The first shows nothing: its file is of no folder here.
+			s.takeOut(library, s.folder("b"), model.StateStuck)
+			s.loseMark(folder)
+			s.adopt(library, "change 1")
+			s.takeOut(library, folder, model.StateStuck)
+			s.adopt(library)
+			s.writes(true, library)
+		})
+	}
+}
+
+// Adopted under a new name without its mark, a library has another one when
+// it comes back to the old name for its open change. The message says how.
+func TestAdoptBackWithOtherMark(t *testing.T) {
+	s := newShelves(t)
+	s.make("a", true)
+	s.make("b", true)
+	s.name("books=a")
+	s.adopt("books")
+	s.change("books", s.folder("a"), model.StateStuck)
+	s.loseMark(s.folder("a"))
+	s.name("novels=a")
+	s.adopt("novels")
+
+	s.name("books=a")
+	s.adopt("books", "change 1", scan.MarkName)
+	s.loseMark(s.folder("a"))
+	s.adopt("books")
+	s.writes(true, "books")
+}
+
+// The copy of a folder with an open change is not taken for it, though the
+// files of the change lie there too.
+func TestAdoptCopyWithOpenChange(t *testing.T) {
+	s := newShelves(t)
+	s.make("a", true)
+	s.name("books=a")
+	s.adopt("books")
+	s.change("books", s.folder("a"), model.StateStuck)
+	if err := os.CopyFS(s.folder("b"), os.DirFS(s.folder("a"))); err != nil {
+		t.Fatal(err)
+	}
+	s.loseMark(s.folder("b"))
+	s.name("books=a", "copy=b")
+	s.adopt("copy")
+
+	for _, names := range [][]string{{"books=b", "copy=a"}, {"books=b"}} {
+		s.name(names...)
+		s.adopt("books", "change 1")
+		s.writes(false, "books")
+	}
+}
+
+// A renamed library that may not be mounted: the message says so before it
+// names the command.
+func TestRenamedUnmounted(t *testing.T) {
+	s := newShelves(t)
+	s.make("a", true)
+	s.make("b", false)
+	s.name("books=a")
+	s.adopt("books")
+	s.name("novels=b")
+	s.refuses("novels", "empty", "mounted", `kontor adopt "novels"`)
+	s.name("novels=a")
+	s.refuses("novels", "not adopted", `kontor adopt "novels"`)
+}
+
 // The disk of the music is lost while a change is open: what the message
 // says is possible.
 func TestAdoptMusicOpenChange(t *testing.T) {

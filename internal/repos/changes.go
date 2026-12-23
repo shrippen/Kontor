@@ -178,16 +178,14 @@ func (r *Changes) Unfinished() ([]int64, error) {
 	return r.ids("SELECT id FROM changes WHERE library = ? AND state IN (?, ?) ORDER BY id", r.library, model.StateRunning, model.StateReverting)
 }
 
-// Open returns the first change of the library that is not over, or 0.
-func (r *Changes) Open() (int64, error) {
+// Open returns the numbers of the changes of the library that are not over.
+func (r *Changes) Open() ([]int64, error) {
 	args := []any{r.library}
 	for _, state := range model.OpenStates {
 		args = append(args, state)
 	}
-	var id int64
-	err := r.db.QueryRow("SELECT coalesce(min(id), 0) FROM changes WHERE library = ? AND state IN (?"+
-		strings.Repeat(", ?", len(model.OpenStates)-1)+")", args...).Scan(&id)
-	return id, err
+	return r.ids("SELECT id FROM changes WHERE library = ? AND state IN (?"+
+		strings.Repeat(", ?", len(model.OpenStates)-1)+") ORDER BY id", args...)
 }
 
 // ids reads the numbers a query selects.
