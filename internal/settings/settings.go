@@ -124,16 +124,19 @@ type Paths struct {
 // that line or without it.
 func ReadPaths(text string) (Paths, error) {
 	var file struct {
-		Paths *Paths `yaml:"paths"`
+		Paths Paths `yaml:"paths"`
 	}
-	if err := strict(text, &file); err == nil && file.Paths != nil {
-		return *file.Paths, nil
+	var into any = &file.Paths
+	var keys map[string]any
+	if err := yaml.Unmarshal([]byte(text), &keys); err == nil {
+		if _, whole := keys["paths"]; whole {
+			into = &file
+		}
 	}
-	var set Paths
-	if err := strict(text, &set); err != nil && !errors.Is(err, io.EOF) {
+	if err := strict(text, into); err != nil && !errors.Is(err, io.EOF) {
 		return Paths{}, err
 	}
-	return set, nil
+	return file.Paths, nil
 }
 
 func strict(text string, into any) error {

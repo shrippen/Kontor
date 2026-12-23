@@ -291,8 +291,8 @@ rules.now: "Today's rules: %s of %s albums are in place."
 rules.then: "These rules: %s of %s albums would be in place."
 rules.moves: "Albums wanted in another folder than today: %s."
 rules.renamed: "Albums of which only files get other names (told by the first track): %s."
-rules.clashes: "Folders taken: %s. An album is there already, or several want it. These albums would stay where they are."
-rules.nopath: "Albums whose tags give no path: %s."
+rules.clashes: "Albums whose new folder is taken: %s. An album is there already, or several want it. They would stay where they are."
+rules.nopath: "Albums whose tags give no path, also those where it is so today: %s."
 rules.today: Today's rules
 rules.new: These rules
 rules.file: First file
