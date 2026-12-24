@@ -100,6 +100,7 @@ func (a *app) rescanBooks(ctx context.Context, library string, wake <-chan struc
 			return
 		case <-wake:
 		}
+		a.books.AwaitFix(ctx, library) // each book it does rings again
 		result, err := a.scanBooks(ctx, library)
 		if err != nil && ctx.Err() == nil {
 			slog.Error("scan the audiobooks", "err", err)
@@ -210,7 +211,8 @@ func (a *app) workBooks(ctx context.Context) {
 	if a.set.ReadOnly {
 		return
 	}
-	go a.asks.Serve(ctx) // about a book while another is joined
+	go a.asks.Serve(ctx)
+	go a.fixes.Serve(ctx)
 	a.joins.Serve(ctx)
 }
 

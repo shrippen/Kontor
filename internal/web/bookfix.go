@@ -1,0 +1,167 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+	"unicode/utf8"
+
+	"kontor/internal/model"
+	"kontor/internal/services/books"
+	"kontor/internal/services/jobs"
+)
+
+const (
+	// fixLimit holds some thousand picked books.
+	fixLimit = 4 << 20
+	// pickField is a picked book, "<what the page showed>:<folder>".
+	pickField = "buch"
+	// tickField says which books are ticked at first: all, but for "keine".
+	tickField = "haken"
+	tickNone  = "keine"
+	// againField differs from that of the page in its links to tick all or none:
+	// one to the very address of the page would only scroll.
+	againField = "neu"
+	againOn    = "1"
+
+	// textShown is how many letters of a text the list shows, of which
+	// textBefore go before the first one that other programs show wrong.
+	textShown  = 240
+	textBefore = 60
+)
+
+// fixData is what the maintenance page has of putting right many books at once.
+type fixData struct {
+	Fix     books.Fixing
+	Texts   []textRow // to pick from; none while nothing can be changed
+	Left    []books.FixSkip
+	Can     bool   // changes are allowed at all
+	None    bool   // no book is ticked, as the owner asked
+	Again   string // againField for the links
+	Refused string // why the last request was, a key of fixRefused, or ""
+}
+
+type textRow struct {
+	books.TextFix
+	Was, Will string // some of the text, as other programs show it and as it will be
+	Odd       int    // letters of the whole text that others show wrong
+}
+
+// fixRefused are the reasons a request is refused for that the page explains.
+var fixRefused = map[string]error{"laeuft": books.ErrNotNow, "keins": books.ErrNonePicked, "aus": books.ErrReadOnly, "voll": jobs.ErrFull}
+
+// fixOf is what the page of a library shows of it, with kind listed.
+func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (data fixData, err error) {
+	if why := r.URL.Query().Get(whyField); fixRefused[why] != nil {
+		data.Refused = why
+	}
+	if data.Fix, err = s.books.Fixing(library); err != nil || kind != model.BookHintDesc {
+		return data, err
+	}
+	data.None = r.URL.Query().Get(tickField) == tickNone
+	if r.URL.Query().Get(againField) != againOn {
+		data.Again = againOn
+	}
+	fixes, left, can, err := s.books.Texts(library)
+	if data.Left, data.Can = left, can; err != nil || !can || data.Fix.Running || data.Fix.Stale {
+		return data, err
+	}
+	for _, fix := range fixes {
+		before, cut, after := excerpt(fix.Text)
+		data.Texts = append(data.Texts, textRow{TextFix: fix, Was: before + garbled(cut) + after, Will: before + cut + after, Odd: odd(fix.Text)})
+	}
+	return data, nil
+}
+
+// excerpt cuts a text to what shows best whether its letters are right: from
+// shortly before the first special one, "… für Müller". before and after are the
+// dots for what is missing, or "".
+func excerpt(text string) (before, cut, after string) {
+	first := strings.IndexFunc(text, func(r rune) bool { return r >= utf8.RuneSelf })
+	letters := []rune(text)
+	start := max(0, utf8.RuneCountInString(text[:max(first, 0)])-textBefore)
+	if start+textShown > len(letters) {
+		start = max(0, len(letters)-textShown)
+	}
+	end := min(start+textShown, len(letters))
+
+	if start > 0 {
+		before = "…"
+	}
+	if end < len(letters) {
+		after = "…"
+	}
+	return before, string(letters[start:end]), after
+}
+
+// odd counts the letters that are not the same in every encoding.
+func odd(text string) (count int) {
+	for _, r := range text {
+		if r >= utf8.RuneSelf {
+			count++
+		}
+	}
+	return count
+}
+
+// garbled is a text as a program shows it that takes it for UTF-8.
+func garbled(text string) string {
+	return strings.Map(func(r rune) rune {
+		if r < utf8.RuneSelf {
+			return r
+		}
+		return utf8.RuneError
+	}, text)
+}
+
+// fixTexts queues saving the picked descriptions. The page says how far it is.
+func (s *server) fixTexts(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, fixLimit)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	var picks []books.Pick
+	for _, value := range r.PostForm[pickField] {
+		seen, folder, _ := strings.Cut(value, ":")
+		picks = append(picks, books.Pick{Folder: folder, Seen: seen})
+	}
+
+	library := r.PathValue("library")
+	query := url.Values{"art": {string(model.BookHintDesc)}}
+	if err := s.books.AskTexts(library, picks); err != nil {
+		for why, known := range fixRefused {
+			if errors.Is(err, known) {
+				query.Set(whyField, why)
+			}
+		}
+		if !query.Has(whyField) {
+			s.fail(w, err)
+			return
+		}
+		if errors.Is(err, books.ErrNonePicked) {
+			query.Set(tickField, tickNone) // as the owner left them
+		}
+	}
+	http.Redirect(w, r, carePath(library)+"?"+query.Encode(), http.StatusSeeOther)
+}
+
+func (s *server) stopFix(w http.ResponseWriter, r *http.Request) {
+	library := r.PathValue("library")
+	s.books.StopFix(library)
+	http.Redirect(w, r, carePath(library), http.StatusSeeOther)
+}
+
+// fixState answers as /stand does, how far the run is.
+func (s *server) fixState(w http.ResponseWriter, r *http.Request) {
+	now, err := s.books.Fixing(r.PathValue("library"))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: now.Err})
+}

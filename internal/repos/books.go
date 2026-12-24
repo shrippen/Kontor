@@ -24,7 +24,7 @@ type Books struct {
 func NewBooks(d *sql.DB, library string) *Books { return &Books{db: d, library: library} }
 
 const bookCols = `folder, title, authors, narrators, series, part, year, asin, language, length_ms, format, audio,
-	broken, color, chapters_read, again, desc_other`
+	broken, color, chapters_read, again, desc_other, author_from, title_from`
 
 // Cards returns every book as lists show it.
 func (r *Books) Cards() ([]model.BookEntry, error) {
@@ -140,6 +140,25 @@ func (r *Books) Files() (map[string][]model.File, error) {
 	return out, rows.Err()
 }
 
+// Descriptions returns those of the books whose desc.txt is not in UTF-8.
+func (r *Books) Descriptions() (map[string]string, error) {
+	rows, err := r.db.Query("SELECT folder, description FROM books WHERE library = ? AND desc_other", r.library)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]string{}
+	for rows.Next() {
+		var folder, text string
+		if err := rows.Scan(&folder, &text); err != nil {
+			return nil, err
+		}
+		out[folder] = text
+	}
+	return out, rows.Err()
+}
+
 // Put replaces a book.
 func (r *Books) Put(book model.BookEntry) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
@@ -172,10 +191,10 @@ func (r *Books) put(tx execer, b model.BookEntry) error {
 	if len(b.Series) > 0 {
 		series = b.Series[0]
 	}
-	res, err := tx.Exec("INSERT INTO books (library, "+bookCols+", description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	res, err := tx.Exec("INSERT INTO books (library, "+bookCols+", description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		r.library, b.Folder, b.Title, strings.Join(b.Authors, model.PeopleSep), strings.Join(b.Narrators, model.PeopleSep),
 		series.Name, series.Part, b.Date, b.ASIN, b.Language, b.Length.Milliseconds(), b.Format, b.Audio, b.Broken, b.Color,
-		!b.Unchaptered, b.Again, b.DescOther, b.Description)
+		!b.Unchaptered, b.Again, b.DescOther, b.AuthorFrom, b.TitleFrom, b.Description)
 	if err != nil {
 		return err
 	}
@@ -211,7 +230,7 @@ func scanBook(row scanner, more ...any) (model.BookEntry, error) {
 	var length int64
 	var chaptersRead bool
 	err := row.Scan(append([]any{&b.Folder, &b.Title, &authors, &narrators, &series.Name, &series.Part, &b.Date, &b.ASIN,
-		&b.Language, &length, &b.Format, &b.Audio, &b.Broken, &b.Color, &chaptersRead, &b.Again, &b.DescOther}, more...)...)
+		&b.Language, &length, &b.Format, &b.Audio, &b.Broken, &b.Color, &chaptersRead, &b.Again, &b.DescOther, &b.AuthorFrom, &b.TitleFrom}, more...)...)
 	b.Authors, b.Narrators = people(authors), people(narrators)
 	if series.Name != "" {
 		b.Series = []model.BookSeries{series}

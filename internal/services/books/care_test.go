@@ -2,6 +2,7 @@ package books
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -171,6 +172,22 @@ Lone: book.nopath`
 	}
 }
 
+// Where a book belongs is told by its tags alone: what its folder says of it
+// is a guess.
+func TestHintsGuessed(t *testing.T) {
+	s, lib := ruled(t)
+	for folder, tags := range map[string]model.Tags{"Ann/[Fog]": {"ARTIST": {"Ann"}}, "Ann/[Sea]": {"ALBUM": {"Sea"}}, "Bob/Fog": {"ALBUM": {"[Fog]"}, "ARTIST": {"Ann"}}} {
+		tags["ASIN"] = []string{"B01"}
+		testkit.Audio(t, filepath.Join(lib, folder, "a.m4b"), tags)
+		write(t, filepath.Join(lib, folder, "cover.jpg"), string(testkit.Cover(t)))
+	}
+	scanned(t, s, Result{Books: 3, Read: 3})
+	hints, _, err := s.Hints(novels)
+	if got := toldOf(hints); err != nil || got != "Ann/[Fog]: book.nopath\nAnn/[Sea]: book.nopath\nBob/Fog: book.folder → Ann/[Fog] taken" {
+		t.Errorf("%v\n%s", err, got)
+	}
+}
+
 // Two books that belong into one folder are in each other's way.
 func TestHintsSameWant(t *testing.T) {
 	s, lib := ruled(t)
@@ -250,5 +267,38 @@ func TestHintsPartial(t *testing.T) {
 	scanned(t, s, Result{Books: 2, Read: 1})
 	if hints, _, _ = s.Hints(novels); s.Partial(novels) || !strings.Contains(toldOf(hints), "Ann/Loose: book.nested") {
 		t.Errorf("%s", toldOf(hints))
+	}
+}
+
+// After a scan that failed nobody knows what lies in the folders.
+func TestPartialFailed(t *testing.T) {
+	s, _ := ruled(t)
+	scanned(t, s, Result{})
+	if s.Partial(novels) {
+		t.Error("not whole after a scan")
+	}
+	if _, err := s.Scan(t.Context(), novels, func(func() error) error { return os.ErrPermission }); err == nil || !s.Partial(novels) {
+		t.Errorf("whole after %v", err)
+	}
+}
+
+// Only what lies in this very folder is in it, not in one with a like name.
+func TestHintsLikeNames(t *testing.T) {
+	s, lib := ruled(t)
+	for i, folder := range []string{"Ann/Fog", "ann/fog/x", "Ann/M\xfcller", "Ann/M\xf6ller/x"} {
+		made := filepath.Join(lib, "a.mp3")
+		testkit.Audio(t, made, model.Tags{"ALBUM": {fmt.Sprint("Sea ", i)}, "ARTIST": {"Bob"}})
+		to := filepath.Join(lib, folder)
+		if err := errors.Join(os.MkdirAll(to, 0o755), os.Rename(made, filepath.Join(to, "a.mp3"))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scanned(t, s, Result{Books: 4, Read: 4})
+	hints, _, err := s.Hints(novels)
+	if told := toldOf(hints); err != nil || strings.Contains(told, string(model.BookHintNested)) || strings.Contains(told, string(model.BookHintHolds)) {
+		t.Errorf("%v\n%q", err, told)
+	}
+	if got := taken([]spot{{"Ann/x", "Ann/M\xfcller"}, {folder: "ANN/M\xf6ller"}, {"Bob/x", "Bob/M\xfcller"}, {folder: "BOB/M\xfcller"}}); got[0] || !got[2] {
+		t.Errorf("taken: %v", got)
 	}
 }

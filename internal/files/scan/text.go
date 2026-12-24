@@ -2,6 +2,7 @@ package scan
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"strings"
@@ -16,8 +17,11 @@ import (
 	"kontor/internal/model"
 )
 
-// maxText is how much of a text file is read.
-const maxText = 1 << 20
+// MaxText is how much of a text file is read, in bytes.
+const MaxText = 1 << 20
+
+// sharpS is "ß" in Windows-1252, and starts the letters of N'Ko in UTF-8.
+const sharpS = 0xdf
 
 // TextForm says whether a text is as other programs read it.
 type TextForm string
@@ -27,27 +31,59 @@ const (
 	TextOther TextForm = "other"
 )
 
+var (
+	// ErrLong means a text file is longer than Kontor reads.
+	ErrLong = errors.New("the text is too long")
+	// ErrUnclear means nobody can say for sure what the letters of a text are.
+	ErrUnclear = errors.New("the encoding of the text is not clear")
+)
+
 // Text reads a text file, such as the desc.txt of a book: UTF-8, UTF-16, or
-// else Windows-1252, which holds ISO-8859-1.
+// else Windows-1252, which holds ISO-8859-1. What is too long is cut.
 func Text(folders files.Folders, place model.Place) (text string, form TextForm, err error) {
-	abs, err := folders.Abs(place)
+	data, err := raw(folders, place)
 	if err != nil {
 		return "", "", err
+	}
+	if len(data) > MaxText {
+		data = wholeRunes(data[:MaxText])
+	}
+	text, form, err = decoded(data)
+	return Shown(text), form, err
+}
+
+// Whole reads a text file that is to be written anew: every letter of it, or
+// an error, and the hash of the file.
+func Whole(folders files.Folders, place model.Place) (text, sum string, err error) {
+	data, err := raw(folders, place)
+	if err != nil {
+		return "", "", err
+	}
+	if len(data) > MaxText {
+		return "", "", ErrLong
+	}
+	text, _, err = decoded(data)
+	if err == nil && !Clear(text) {
+		err = ErrUnclear
+	}
+	return text, model.ContentSum(string(data)), err
+}
+
+// raw reads one byte more than MaxText of a longer file.
+func raw(folders files.Folders, place model.Place) ([]byte, error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return nil, err
 	}
 	file, err := os.Open(abs)
 	if err != nil {
-		return "", "", err
+		return nil, err
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxText))
-	if err != nil {
-		return "", "", err
-	}
+	return io.ReadAll(io.LimitReader(file, MaxText+1))
+}
 
-	if len(data) == maxText {
-		data = wholeRunes(data)
-	}
-
+func decoded(data []byte) (text string, form TextForm, err error) {
 	form = TextUTF8
 	wide := unmarked16(data)
 	if wide != nil || !utf8.Valid(data) {
@@ -61,8 +97,38 @@ func Text(folders files.Folders, place model.Place) (text string, form TextForm,
 			return "", "", err
 		}
 	}
-	text = strings.TrimPrefix(string(data), "\ufeff")
-	return strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n")), form, nil
+	return strings.TrimPrefix(string(data), "\ufeff"), form, nil
+}
+
+// Shown is a text as the catalogue keeps it.
+func Shown(text string) string { return strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n")) }
+
+// Clear says whether a decoded text has only letters: no sign for one that was
+// lost, none of the control codes Windows-1252 has no letters for, and no "Ã¼"
+// that was UTF-8 between letters of the old encoding.
+func Clear(text string) bool {
+	old, err := charmap.Windows1252.NewEncoder().String(text)
+	if err == nil && mixed([]byte(old)) {
+		return false
+	}
+	return !strings.ContainsFunc(text, func(r rune) bool { return r == utf8.RuneError || r >= 0x7f && r < 0xa0 || r == 0 })
+}
+
+// mixed finds a file that is UTF-8 in part: read as Windows-1252, its "ü" would
+// become "Ã¼". One such letter is enough. Real text of the old encoding seldom
+// has two that look like one, but it may: a capital or accented letter before a
+// quote or dots, "CAFÉ“" or "Hä…“". It is left out too, as a book too many left
+// out does less harm than a wrong text. Only "ß" is let through, the most common
+// ("groß“"): that would be a letter of N'Ko, a script of West Africa.
+func mixed(data []byte) bool {
+	letters, broken := false, false
+	for len(data) > 0 {
+		r, size := utf8.DecodeRune(data)
+		broken = broken || r == utf8.RuneError && size == 1
+		letters = letters || size > 1 && data[0] != sharpS
+		data = data[size:]
+	}
+	return broken && letters
 }
 
 // wholeRunes drops the letter of UTF-8 the limit cut in two: "aü" may end in
