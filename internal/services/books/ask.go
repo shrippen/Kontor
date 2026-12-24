@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -163,6 +164,11 @@ func (a Arrival) Held() model.BookHeld {
 		return ""
 	}
 	return auto.Held
+}
+
+// HeldByAny says whether a book of a library holds it that can be any.
+func (a Arrival) HeldByAny() bool {
+	return slices.Contains([]model.BookHeld{model.HeldCare, model.HeldName, model.HeldAuthor}, a.Held())
 }
 
 // HeldMore is what Held says no more than, such as an error; or "".

@@ -1,54 +1,120 @@
 package books
 
 import (
+	"cmp"
+	"errors"
+	"fmt"
 	"path"
 	"slices"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/repos"
 )
 
-// unclear is a book of a library of which the catalogue does not surely know which it is.
+// A book of a library is clear only if it is known that its folder holds one book, and
+// which: all its files were read, name one book, and that has a right ASIN. All else is
+// unclear, for whatever reason, and is compared by all that is known of it:
+//
+//	clear                          the same ASIN, or the same authors and title
+//	unclear                        that, or one that is like it
+//	unclear, nothing to compare    can be any: all books of the inbox wait
+
+// unclear is such a book.
 type unclear struct {
-	library string
-	card    model.BookEntry
-	names   []string // of its files
-	// any means it can be any book of its author, or any its names tell of: a file is
-	// damaged, or there are several m4b, each maybe a book. Else only its ASIN is missing.
-	any bool
+	library, folder string
+	one             bool     // it is one book by the tags of all its files: only the ASIN is missing
+	titles          []string // all that is known, as words
+	writers         []writer
 }
 
-// sort keeps what is unclear of a book. One that cannot be read just now, for want of a
-// right or as the disk fails, can be any: then all wait.
-func (r *round) sort(lib *shelf, card model.BookEntry, files []model.File) error {
-	several := card.Audio > 1 && slices.Contains([]string{m4b[1:], model.CodecMixed}, card.Format)
-	if card.Broken == 0 && card.ASIN != "" && !several {
-		return nil
-	}
-	one := unclear{library: lib.Name, card: card, any: several || card.Broken > 0}
-	for _, file := range files {
-		one.names = append(one.names, file.Name)
-	}
-	r.unclear = append(r.unclear, one)
-	if card.Broken == 0 {
-		return nil
-	}
+// Block are the books of a library that hold all of the inbox, for one reason.
+type Block struct {
+	Library string
+	Why     model.BookHeld // HeldCare, HeldName or HeldAuthor
+	Folders []string
+}
 
-	whole, err := lib.Books.Get(card.Folder)
-	if err != nil {
-		return err
+// shownBlocks is how many of them the page of a waiting book names; upkeep has all.
+const shownBlocks = 3
+
+// judge says what is unclear of a book of a library, or nil if nothing is. why is set if
+// it cannot be compared.
+func (l *shelf) judge(card model.BookEntry) (out *unclear, why model.BookHeld, err error) {
+	one := card.Broken == 0 && namesOne(card)
+	if one && draftASIN.MatchString(asinIn(card)) {
+		return nil, "", nil
 	}
-	for _, file := range whole.Files {
-		if file.Problem != "" && !lib.damaged(card.Folder, file.File) {
-			r.care = joinWith(r.care, lib.Name+": "+path.Join(card.Folder, file.Name))
+	if card.Broken > 0 {
+		if why, err = l.brokenBy(card); err != nil || why != "" {
+			return nil, why, err
 		}
 	}
-	return nil
+
+	folder := strings.Split(card.Folder, "/")
+	of := unclear{library: l.Name, folder: card.Folder, one: one && card.AuthorFrom == model.FromTags && card.TitleFrom == model.FromTags}
+	of.titles = []string{words(card.Title), words(folder[len(folder)-1])}
+	of.writers = writersOf(card.Authors)
+	all := card.Broken == 0 // each file says who wrote it
+	for _, said := range card.Said {
+		of.titles = append(of.titles, words(said.Title))
+		of.writers = append(of.writers, writersOf(said.Authors)...)
+		all = all && len(said.Authors) > 0
+	}
+	if len(folder) > 1 {
+		of.writers = append(of.writers, writersOf(folder[:1])...)
+	} else if !all {
+		return nil, model.HeldAuthor, nil
+	}
+	return &of, "", nil
+}
+
+// namesOne says whether the files of a book name one: all the same ASIN, or authors and
+// title, the disc aside. A single file is one book, whatever it says.
+func namesOne(card model.BookEntry) bool {
+	noASIN := slices.ContainsFunc(card.Said, func(said model.BookSaid) bool { return said.ASIN == "" })
+	if card.Audio == 1 || !noASIN && asinIn(card) != "" {
+		return true
+	}
+	titles, authors := mixed(card.Said)
+	open := slices.ContainsFunc(card.Said, func(said model.BookSaid) bool { return said.Title == "" || len(said.Authors) == 0 })
+	return !titles && !authors && !open
+}
+
+// asinIn is the one ASIN the files of a book name, or "".
+func asinIn(card model.BookEntry) string {
+	out := ""
+	for _, said := range card.Said {
+		if out != "" && said.ASIN != "" && said.ASIN != out {
+			return ""
+		}
+		out = cmp.Or(out, said.ASIN)
+	}
+	return out
+}
+
+// brokenBy says why a book with files the scan could not read cannot be compared: a name
+// that is not UTF-8, or a file that cannot be read just now. "" if they are damaged.
+func (l *shelf) brokenBy(card model.BookEntry) (model.BookHeld, error) {
+	whole, err := l.Books.Get(card.Folder)
+	switch {
+	case errors.Is(err, repos.ErrNoBook):
+		return model.HeldCare, nil // it changes just now
+	case err != nil:
+		return "", err
+	case badName(whole):
+		return model.HeldName, nil
+	}
+	for _, file := range whole.Files {
+		if file.Problem != "" && !l.damaged(card.Folder, file.File) {
+			return model.HeldCare, nil
+		}
+	}
+	return "", nil
 }
 
 // damaged says whether a file the scan could not read is broken for good: all of it can
@@ -70,37 +136,91 @@ func (l *shelf) damaged(folder string, file model.File) bool {
 	return true
 }
 
+// add sorts the books of a library.
+func (r *round) add(lib *shelf, cards []model.BookEntry) error {
+	for _, card := range cards {
+		if card.Said == nil {
+			r.old = lib.Name // the catalogue is older than Kontor keeps that; the next scan reads it
+			continue
+		}
+		r.count(append(card.Said, model.BookSaid{Title: card.Title, Authors: card.Authors, ASIN: card.ASIN}))
+		of, why, err := lib.judge(card)
+		if err != nil {
+			return err
+		}
+		if of != nil {
+			r.unclear = append(r.unclear, *of)
+		}
+		if why != "" {
+			r.block(lib.Name, card.Folder, why)
+		}
+	}
+	return nil
+}
+
+func (r *round) block(library, folder string, why model.BookHeld) {
+	i := slices.IndexFunc(r.blocks, func(b Block) bool { return b.Library == library && b.Why == why })
+	if i < 0 {
+		i, r.blocks = len(r.blocks), append(r.blocks, Block{Library: library, Why: why})
+	}
+	r.blocks[i].Folders = append(r.blocks[i].Folders, folder)
+}
+
+// Blocks are the books of a library that hold the whole inbox.
+func (s *Service) Blocks(library string) ([]Block, error) {
+	lib, err := s.shelf(library)
+	if err != nil || s.in == nil {
+		return nil, err
+	}
+	cards, err := lib.Books.Cards()
+	if err != nil {
+		return nil, err
+	}
+	r := round{s: s, have: map[string]int{}}
+	err = r.add(lib, cards)
+	return r.blocks, err
+}
+
+// String names the first of the books.
+func (b Block) String() string {
+	out := b.Library + ": " + strings.Join(b.Folders[:min(len(b.Folders), shownBlocks)], ", ")
+	if more := len(b.Folders) - shownBlocks; more > 0 {
+		out += fmt.Sprintf(" (+%d)", more)
+	}
+	return strings.ToValidUTF8(out, "\ufffd")
+}
+
 // alike names a book of a library that may be this one, or "".
 func (r round) alike(book model.WaitingBook) string {
+	wanted := book.Wanted()
+	title, writers := words(wanted.Title), writersOf(wanted.Authors)
 	for _, one := range r.unclear {
-		if one.like(book.Wanted()) {
-			return one.library + ": " + one.card.Folder
+		if one.like(title, writers) {
+			return one.library + ": " + one.folder
 		}
 	}
 	return ""
 }
 
-// like compares generously, as a wrong yes only has a book wait:
+// like compares generously, as a wrong yes only has a book wait. One book by its tags is
+// like another with both its names, any other with one of them:
 //
-//	damaged, "Ann Lee/x"                 like any by "Lee, Ann"
-//	damaged, "x/2020 - FOG {Bob Ray}"    like "Fog"
-//	no ASIN, "Fog. A Novel" by Ann Lee   like "Fog" by Ann Lee
-func (u unclear) like(book model.Book) bool {
-	folder := strings.Split(u.card.Folder, "/")
-	title, writer := words(book.Title), words(strings.Join(book.Authors, " "))
-	last := words(folder[len(folder)-1])
-	named := within(title, last) || within(title, words(u.card.Title)) || within(last, title) || within(words(u.card.Title), title) ||
-		slices.ContainsFunc(u.names, func(name string) bool { return within(title, words(name)) })
-	if !u.any && u.card.AuthorFrom != model.FromTags {
-		return named // who wrote it is only guessed
-	}
-
-	wrote := common(writer, words(strings.Join(u.card.Authors, " ")))
-	if !u.any {
+//	no ASIN, "Fog. A Novel" by Ann Lee    "Fog" by A. Lee
+//	damaged, "Lee, Ann/2020 - x"          any by Ann Lee
+//	damaged, "x/2020 - FOG {Bob Ray}"     any "Fog"
+func (u unclear) like(title string, writers []writer) bool {
+	named := slices.ContainsFunc(u.titles, func(known string) bool { return within(title, known) || known != noWord && within(known, title) })
+	wrote := slices.ContainsFunc(u.writers, func(known writer) bool { return slices.ContainsFunc(writers, known.like) })
+	if u.one {
 		return named && wrote
 	}
-	return named || wrote || common(writer, words(folder[0]))
+	return named || wrote
 }
+
+// spelt gives the two ways to write a letter one form, after the marks are gone.
+var spelt = strings.NewReplacer("ß", "ss", "ae", "a", "oe", "o", "ue", "u", "æ", "a", "ø", "o")
+
+const noWord = "  "
 
 // words is a text as its words alone: "Ender's Übung_2" is " enders ubung 2 ".
 func words(text string) string {
@@ -113,21 +233,29 @@ func words(text string) string {
 		}
 		return ' '
 	}, norm.NFD.String(text))
-	return " " + strings.Join(strings.Fields(out), " ") + " "
+	return " " + spelt.Replace(strings.Join(strings.Fields(out), " ")) + " "
 }
 
 // within says whether one text stands in the other. One without a word may be any.
-func within(one, other string) bool {
-	return strings.TrimSpace(one) == "" || strings.Contains(other, one)
+func within(one, other string) bool { return one == noWord || strings.Contains(other, one) }
+
+// writer is the name of an author, as words, and the last of them.
+type writer struct{ all, last string }
+
+func writersOf(names []string) (out []writer) {
+	for _, name := range names {
+		one := writer{all: words(name)}
+		before, _, _ := strings.Cut(name, ",") // "Lee, Ann"
+		if parts := strings.Fields(words(before)); len(parts) > 0 {
+			one.last = " " + parts[len(parts)-1] + " "
+		}
+		out = append(out, one)
+	}
+	return out
 }
 
-// shortName is the longest word that two names may share by chance, as "de".
-const shortName = 2
-
-// common says whether two names share a word, or one has none to compare.
-func common(one, other string) bool {
-	a, b := strings.Fields(one), strings.Fields(other)
-	short := func(word string) bool { return utf8.RuneCountInString(word) <= shortName }
-	a, b = slices.DeleteFunc(a, short), slices.DeleteFunc(b, short)
-	return len(a) == 0 || len(b) == 0 || slices.ContainsFunc(a, func(word string) bool { return slices.Contains(b, word) })
+// like says whether one of two writers has the last name of the other: Ann Lee, Lee, A.
+// and "Ann Lee & Bob Ray" may be the same, Ann Lee and Ann Meyer are not.
+func (w writer) like(other writer) bool {
+	return w.last == "" || other.last == "" || strings.Contains(other.all, w.last) || strings.Contains(w.all, other.last)
 }

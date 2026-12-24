@@ -82,6 +82,10 @@ type BookEntry struct {
 	Unchaptered bool
 	// DescOther means its desc.txt is not in UTF-8.
 	DescOther bool
+	// Said is what the audio files name that could be read, each book once: more than one
+	// is a folder of several, or tags that differ. nil in a catalogue older than it is.
+	// Of a waiting book each of the Files has its own.
+	Said []BookSaid `json:"-"`
 	// Again means something could not be read; the next scan tries again.
 	Again bool
 	Files []BookFile
@@ -219,29 +223,31 @@ type BookTry struct {
 type BookHeld string
 
 const (
-	HeldShown   BookHeld = "shown"   // the page says it anyway
-	HeldOwner   BookHeld = "owner"   // the owner has begun with it
-	HeldUnread  BookHeld = "unread"  // not all of it could be read yet
-	HeldTried   BookHeld = "tried"   // it was taken in before
-	HeldFolders BookHeld = "folders" // its audio files do not all lie as those of one book
-	HeldASIN    BookHeld = "asin"    // a file names no ASIN
-	HeldASINs   BookHeld = "asins"   // they name several, or what is none
-	HeldTags    BookHeld = "tags"    // the tags do not surely tell where it goes
-	HeldTwin    BookHeld = "twin"    // the libraries or the inbox may have it already
-	HeldLibrary BookHeld = "library" // folders of a library cannot be read: it may lie there
-	HeldScan    BookHeld = "scan"    // a library is not read since it changed: the same
-	HeldCare    BookHeld = "care"    // a file there cannot be read just now: the same
-	HeldAsk     BookHeld = "ask"     // Audible is still to be asked
-	HeldAway    BookHeld = "away"    // Audible did not answer; it is asked again, as after the next two
-	HeldBusy    BookHeld = "busy"    // it wants fewer questions
-	HeldAnswer  BookHeld = "answer"  // its answer is not about this book, or cannot be read
-	HeldUnknown BookHeld = "unknown" // Audible does not know the ASIN, or no length
-	HeldLength  BookHeld = "length"  // it is longer or shorter there
-	HeldNext    BookHeld = "next"    // nothing: it is sure, and its turn comes
-	HeldMoving  BookHeld = "moving"  // its files still change
-	HeldPlace   BookHeld = "place"   // its folder in the library is taken; it is looked at again
-	HeldRetry   BookHeld = "retry"   // it failed, see Flaw, and is tried again
-	HeldFailed  BookHeld = "failed"  // it failed for good
+	HeldShown   BookHeld = "shown"      // the page says it anyway
+	HeldOwner   BookHeld = "owner"      // the owner has begun with it
+	HeldUnread  BookHeld = "unread"     // not all of it could be read yet
+	HeldTried   BookHeld = "tried"      // it was taken in before
+	HeldFolders BookHeld = "folders"    // its audio files do not all lie as those of one book
+	HeldASIN    BookHeld = "asin"       // a file names no ASIN
+	HeldASINs   BookHeld = "asins"      // they name several, or what is none
+	HeldTags    BookHeld = "tags"       // the tags do not surely tell where it goes
+	HeldTwin    BookHeld = "twin"       // the libraries or the inbox may have it already
+	HeldLibrary BookHeld = "library"    // folders of a library cannot be read: it may lie there
+	HeldScan    BookHeld = "scan"       // a library is not read since it changed: the same
+	HeldCare    BookHeld = "care"       // a file there cannot be read just now: the same
+	HeldName    BookHeld = "carename"   // one there has a name that is not UTF-8: the same
+	HeldAuthor  BookHeld = "careauthor" // of one there nobody knows who wrote it: the same
+	HeldAsk     BookHeld = "ask"        // Audible is still to be asked
+	HeldAway    BookHeld = "away"       // Audible did not answer; it is asked again, as after the next two
+	HeldBusy    BookHeld = "busy"       // it wants fewer questions
+	HeldAnswer  BookHeld = "answer"     // its answer is not about this book, or cannot be read
+	HeldUnknown BookHeld = "unknown"    // Audible does not know the ASIN, or no length
+	HeldLength  BookHeld = "length"     // it is longer or shorter there
+	HeldNext    BookHeld = "next"       // nothing: it is sure, and its turn comes
+	HeldMoving  BookHeld = "moving"     // its files still change
+	HeldPlace   BookHeld = "place"      // its folder in the library is taken; it is looked at again
+	HeldRetry   BookHeld = "retry"      // it failed, see Flaw, and is tried again
+	HeldFailed  BookHeld = "failed"     // it failed for good
 )
 
 // Wanted is the book as it shall be taken in, in its clean form: what its files

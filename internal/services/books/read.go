@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"path"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -44,7 +45,7 @@ func described(found model.Folder) model.BookEntry {
 		tags = found.Tracks[first].Tags
 	}
 
-	out := model.BookEntry{Book: plan.ReadBook(tags), Folder: found.Place.Rel, Audio: len(found.Tracks)}
+	out := model.BookEntry{Book: plan.ReadBook(tags), Folder: found.Place.Rel, Audio: len(found.Tracks), Said: saidOf(found.Tracks)}
 	for _, track := range found.Tracks {
 		out.Length += track.Length
 		if !readable(track) {
@@ -80,6 +81,18 @@ func described(found model.Folder) model.BookEntry {
 	inLibrary := found.Place.Root == model.RootLibrary
 	if author, _, ok := strings.Cut(out.Folder, "/"); ok && inLibrary && len(out.Authors) == 0 {
 		out.Authors = []string{author}
+	}
+	return out
+}
+
+// saidOf is what the files name that can be read, each book once; never nil.
+func saidOf(tracks []model.Track) []model.BookSaid {
+	out := []model.BookSaid{}
+	for _, track := range tracks {
+		said := saidBy(track)
+		if readable(track) && !slices.ContainsFunc(out, func(one model.BookSaid) bool { return reflect.DeepEqual(one, said) }) {
+			out = append(out, said)
+		}
 	}
 	return out
 }

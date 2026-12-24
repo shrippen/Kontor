@@ -84,6 +84,10 @@ func TestOpenOldWaiting(t *testing.T) {
 	if _, err := old.Exec(`INSERT INTO waiting_books (folder, library, entry, problem) VALUES ('auto/a/Fog', 'novels', '{"Title":"Fog","Again":false}', '')`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := old.Exec(`INSERT INTO books (library, folder, title, authors, narrators, series, part, year, asin, language, length_ms, format, audio, broken, color, chapters_read, again, description, desc_other, author_from, title_from)
+		VALUES ('novels', 'Ann/Fog', 'Fog', 'Ann', '', '', '', '', '', '', 1, 'm4b', 1, 0, '', 1, 0, '', 0, 'tags', 'tags')`); err != nil {
+		t.Fatal(err)
+	}
 	old.Close()
 
 	d, err := Open(path)
@@ -91,6 +95,10 @@ func TestOpenOldWaiting(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.Close()
+	said := "?"
+	if err := d.QueryRow("SELECT said FROM books").Scan(&said); err != nil || said != "" {
+		t.Errorf("a book names %q, %v", said, err)
+	}
 	var entry, auto string
 	if err := d.QueryRow("SELECT entry, auto FROM waiting_books").Scan(&entry, &auto); err != nil || entry != `{"Title":"Fog","Again":true}` || auto != "" {
 		t.Errorf("%s %q %v", entry, auto, err)

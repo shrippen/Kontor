@@ -19,8 +19,9 @@ type round struct {
 	have    map[string]int               // the books of libraries and inbox, by twinKeys
 	shut    string                       // libraries with folders that cannot be read
 	unread  string                       // libraries the catalogue may lack books of, and why
-	care    string                       // books that cannot be read just now
-	unclear []unclear                    // books of which the catalogue does not know enough
+	old     string                       // a library whose catalogue lacks what is needed here
+	unclear []unclear                    // books of the libraries that may be any like them
+	blocks  []Block                      // books of the libraries that may be any at all
 	askFrom time.Time                    // Audible is left alone until then
 	stop    model.BookTry                // nothing is taken in until its Stop
 }
@@ -35,7 +36,8 @@ func (s *Service) newRound(now time.Time) (round, error) {
 	var folders []string
 	for _, book := range out.waiting {
 		folders = append(folders, book.Folder)
-		out.count(book.Wanted())
+		wanted := book.Wanted()
+		out.count([]model.BookSaid{{Title: wanted.Title, Authors: wanted.Authors, ASIN: wanted.ASIN}})
 		if auto := noted(book); auto.Failures > 0 && auto.Asked.Add(pauseAfter(1)).After(out.askFrom) {
 			out.askFrom = auto.Asked.Add(pauseAfter(1))
 		}
@@ -69,15 +71,8 @@ func (r *round) look(lib *shelf) error {
 	if err != nil {
 		return err
 	}
-	names, err := lib.Books.Files()
-	if err != nil {
+	if err := r.add(lib, cards); err != nil {
 		return err
-	}
-	for _, card := range cards {
-		r.count(card.Clean())
-		if err := r.sort(lib, card, names[card.Folder]); err != nil {
-			return err
-		}
 	}
 	if len(shut.Told()) > 0 {
 		r.shut = joinWith(r.shut, lib.Name)
@@ -116,8 +111,15 @@ func twinKeys(book model.Book) (out []string) {
 	return out
 }
 
-func (r round) count(book model.Book) {
-	for _, key := range twinKeys(book) {
+// count counts one book, by all its files name.
+func (r round) count(names []model.BookSaid) {
+	seen := map[string]bool{}
+	for _, one := range names {
+		for _, key := range twinKeys(model.Book{Title: one.Title, Authors: one.Authors, ASIN: one.ASIN}.Clean()) {
+			seen[key] = true
+		}
+	}
+	for key := range seen {
 		r.have[key]++
 	}
 }
@@ -152,8 +154,10 @@ func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, er
 		return model.HeldLibrary, r.shut, nil
 	case r.unread != "":
 		return model.HeldScan, r.unread, nil
-	case r.care != "":
-		return model.HeldCare, r.care, nil
+	case r.old != "":
+		return model.HeldScan, r.old, nil
+	case len(r.blocks) > 0:
+		return r.blocks[0].Why, r.blocks[0].String(), nil
 	}
 	return r.lengthOff(book), "", nil
 }

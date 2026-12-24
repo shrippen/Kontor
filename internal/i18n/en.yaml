@@ -88,6 +88,7 @@ care.sum: "%s findings in %s books."
 care.readonly: "Kontor shows what stands out. It changes nothing before you confirm a preview."
 care.books: To the books
 care.unread: "Books not read in full yet: %s. Findings may be missing there; the next scan tries again."
+care.blocks: "As long as it is not clear which book this is, Kontor takes nothing in from the inbox by itself:"
 care.partial: "Kontor has not read all folders of this library yet. A book that is missing here may still lie in one of them: findings that tell to move or rename are only shown after that."
 care.book: Book
 care.audio: Audio files
@@ -856,7 +857,11 @@ arrival.held.twin: maybe a duplicate
 arrival.held.library: library shut
 arrival.held.scan: library not read yet
 arrival.held.care: see Upkeep
-arrival.held.care.why: "Kontor cannot read this file just now; it may be the same book. Check its rights and the disk, then read the library again. Its upkeep page shows whether anything is still missing."
+arrival.held.carename: see Upkeep
+arrival.held.careauthor: see Upkeep
+arrival.held.care.why: "Kontor cannot read a file here just now; it may be the same book. Check its rights and the disk, then read the library again."
+arrival.held.carename.why: "The name of a folder or a file is not UTF-8, so Kontor cannot read the tags; it may be the same book. Rename it, then read the library again."
+arrival.held.careauthor.why: "Nobody knows who wrote this book; it may be the same one. Set the tags author, album and ASIN in all its audio files, replace a broken file, then read the library again."
 arrival.held.ask: length being checked
 arrival.held.away: Audible does not answer
 arrival.held.busy: Audible is busy

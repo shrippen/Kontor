@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
+	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
@@ -22,9 +24,6 @@ import (
 const (
 	// roomLeft stays free on each disk, for covers, the database and other programs.
 	roomLeft = 1 << 30
-	// roomTimes is how many copies of a book lie on one disk for a while: the joined
-	// sound beside the m4b made of it, that beside its copy in the library.
-	roomTimes = 2
 	// mostRate is the highest rate a book is encoded with, in bytes a second.
 	mostRate = 128_000 / 8
 )
@@ -33,29 +32,53 @@ var errNoRoom = errors.New("too little room")
 
 // roomFor makes sure that all disks have room for a book before it is joined.
 func (s *Service) roomFor(book model.WaitingBook) error {
-	size := int64(book.Length.Seconds() * mostRate)
-	var held int64
-	for _, file := range book.Files {
-		held += file.Size
-	}
-	need := roomTimes*max(size, held) + roomLeft
-
-	folders := s.shelves[book.Library].Folders
-	for _, root := range []model.Root{model.RootWork, model.RootLibrary, model.RootTrash} {
-		free, err := s.in.free(folders, root)
-		if err != nil {
+	rooms := map[model.Root]files.Room{}
+	for _, root := range []model.Root{model.RootInbox, model.RootWork, model.RootLibrary, model.RootTrash} {
+		var err error
+		if rooms[root], err = s.in.room(s.shelves[book.Library].Folders, root); err != nil {
 			return fmt.Errorf("%w: how much is free for %s is not known: %w", errNoRoom, root, err)
 		}
-		if free < need {
-			return fmt.Errorf("%w for %s: %d MB free, %d MB needed", errNoRoom, root, free>>20, need>>20)
+	}
+	need := needs(book, rooms)
+	for _, root := range []model.Root{model.RootWork, model.RootLibrary, model.RootTrash} {
+		if room := rooms[root]; need[room.Disk] > 0 && room.Free < need[room.Disk]+roomLeft {
+			return fmt.Errorf("%w for %s: %d MB free, %d MB needed", errNoRoom, root, room.Free>>20, (need[room.Disk]+roomLeft)>>20)
 		}
 	}
 	return nil
 }
 
+// needs is what a book takes for a while on each disk, the most of two moments:
+//
+//	joining    work: the joined sound, and the m4b made of it
+//	taking in  work: the m4b; library: its copy; trash: the files, if they cross to its disk
+func needs(book model.WaitingBook, rooms map[model.Root]files.Room) map[uint64]int64 {
+	var held int64
+	for _, file := range book.Files {
+		held += file.Size
+	}
+	size := max(held, int64(book.Length.Seconds()*mostRate))
+	joining, taking := map[uint64]int64{}, map[uint64]int64{}
+	if joins(book) {
+		joining[rooms[model.RootWork].Disk] = 2 * size
+		taking[rooms[model.RootWork].Disk] = size
+	}
+	taking[rooms[model.RootLibrary].Disk] += size
+	if trash := rooms[model.RootTrash].Disk; trash != rooms[model.RootInbox].Disk {
+		taking[trash] += held
+	}
+	for disk, size := range joining {
+		taking[disk] = max(taking[disk], size)
+	}
+	return taking
+}
+
 // diskFull says whether an error is about the room; ffmpeg only writes so.
 func diskFull(err error) bool {
-	return errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) || strings.Contains(strings.ToLower(err.Error()), syscall.ENOSPC.Error())
+	said := strings.ToLower(err.Error())
+	return slices.ContainsFunc([]syscall.Errno{syscall.ENOSPC, syscall.EDQUOT}, func(full syscall.Errno) bool {
+		return errors.Is(err, full) || strings.Contains(said, full.Error())
+	})
 }
 
 // stopOf is the last failure that stopped all books, or none. Did its book get other
@@ -80,7 +103,7 @@ func stopOf(waiting []model.WaitingBook) (out model.BookTry) {
 func (s *Service) failed(book model.WaitingBook, err error) (model.BookTry, error) {
 	slog.Warn("import an audiobook", "folder", book.Folder, "err", err)
 	if errors.Is(err, errHeld) || errors.Is(err, errMoving) || errors.Is(err, errChanged) || errors.Is(err, errEdited) || errors.Is(err, repos.ErrNoBook) {
-		return model.BookTry{}, nil
+		return model.BookTry{}, s.note(book.Folder, func(auto *model.BookAuto) { auto.Try = noted(book).Try }) // it was none
 	}
 	now := s.in.now()
 	failure := model.BookTry{End: model.HeldRetry, Flaw: err.Error(), Files: shown(filesOf(book)), Fails: 1 + failsOf(book)}
@@ -102,6 +125,13 @@ func (s *Service) failed(book model.WaitingBook, err error) (model.BookTry, erro
 		failure.Again, failure.Stop = now.Add(pauseAfter(failure.Fails)), soon
 	}
 	return failure, s.note(book.Folder, func(auto *model.BookAuto) { auto.Try = failure })
+}
+
+// trying notes a try as failed before it begins: if what becomes of it cannot be kept, it
+// is still known as one of Kontor, not of the owner. It holds nothing.
+func (s *Service) trying(book model.WaitingBook) error {
+	failure := model.BookTry{End: model.HeldRetry, Files: shown(filesOf(book)), Fails: 1 + failsOf(book), Again: s.in.now()}
+	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Try = failure })
 }
 
 // stopsSoFar counts the full disks in a row, also of those that could not be stored.

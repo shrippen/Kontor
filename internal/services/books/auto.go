@@ -388,6 +388,9 @@ func (s *Service) takeSure(ctx context.Context, folder string) (model.WaitingBoo
 	if now.err != nil || !now.quiet(time.Now().Add(-s.in.Quiet)) {
 		return book, errMoving
 	}
+	if err := s.trying(book); err != nil {
+		return book, err
+	}
 	if err := s.roomFor(book); err != nil {
 		return book, err
 	}

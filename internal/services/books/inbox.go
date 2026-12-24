@@ -65,8 +65,8 @@ type inbox struct {
 	joined map[string]Progress // by folder, in percent
 	agreed map[int64]string    // the previews that are taken in now, with what the owner said yes to
 	auto   auto                // under Service.turn
-	// free is how much room a root has, now the time; tests have others.
-	free func(files.Folders, model.Root) (int64, error)
+	// room is what a root has left, now the time; tests have others.
+	room func(files.Folders, model.Root) (files.Room, error)
 	now  func() time.Time
 }
 
@@ -81,7 +81,7 @@ func (s *Service) UseInbox(in Inbox) {
 	if in.Looks == nil {
 		in.Looks = jobs.New()
 	}
-	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, agreed: map[int64]string{}, auto: auto{rest: map[string]rest{}}, free: files.Folders.Free, now: time.Now}
+	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, agreed: map[int64]string{}, auto: auto{rest: map[string]rest{}}, room: files.Folders.Room, now: time.Now}
 	for _, lib := range s.shelves {
 		if lib.Changes != nil {
 			lib.Changes.Guard(s.mayStore)

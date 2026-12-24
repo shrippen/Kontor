@@ -168,7 +168,7 @@ func (s *Service) again(lib *shelf) (out []string, unsure bool, err error) {
 	for _, book := range cards {
 		old := book.AuthorFrom == ""
 		unsure = unsure || old
-		if old || book.Again || (book.Unchaptered && s.chapters != nil) {
+		if old || book.Said == nil || book.Again || (book.Unchaptered && s.chapters != nil) {
 			out = append(out, book.Folder)
 		}
 	}

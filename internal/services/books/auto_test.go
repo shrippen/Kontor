@@ -107,19 +107,25 @@ func (w intake) scanned(t *testing.T) {
 	w.settled(t)
 }
 
-// settled waits until nothing goes on by itself.
+// settled waits until nothing goes on by itself. A job queues the next as its last act,
+// so between two of them nothing seems to go on: only the second quiet look counts.
 func (w intake) settled(t *testing.T) {
 	t.Helper()
-	for end := time.Now().Add(time.Minute); time.Now().Before(end); time.Sleep(time.Millisecond) {
-		w.turn.Lock()
-		busy := w.in.auto.taking || w.in.auto.asking
-		w.turn.Unlock()
-		if !busy {
-			w.idle(t)
-			return
+	quiet := 0
+	for end := time.Now().Add(time.Minute); quiet < 2; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("it does not end")
 		}
+		if w.in.Asks.Serving() {
+			drained(t, w.in.Asks)
+		}
+		w.idle(t)
+		w.turn.Lock()
+		if quiet++; w.in.auto.taking || w.in.auto.asking {
+			quiet = 0
+		}
+		w.turn.Unlock()
 	}
-	t.Fatal("it does not end")
 }
 
 // watched is one look at the inbox as Watch has it.
