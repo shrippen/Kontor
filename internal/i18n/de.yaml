@@ -119,6 +119,10 @@ care.why.link: "Die Datei ist eine Verknüpfung."
 care.why.open: "Eine frühere Änderung an diesem Buch ist nicht zu Ende; siehe Verlauf."
 care.why.failed: "hat nicht geklappt:"
 care.text.hint: "Prüfe die Umlaute im neuen Text. Wo sie nicht stimmen, nimm den Haken heraus."
+care.text.all: Alle auswählen
+care.text.none: Keins auswählen
+care.text.odd: "Betroffene Zeichen: %s"
+care.text.wide: "Die Datei ist in UTF-16: Andere Programme zeigen Zeichensalat oder nichts."
 care.text.was.short: Andere zeigen
 care.text.will.short: Kontor speichert
 care.text.was: So zeigen es andere Programme

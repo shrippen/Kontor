@@ -22,12 +22,13 @@
 
 {{if .Kind}}{{$files := or (eq .Kind "book.files") (eq .Kind "book.several") (eq .Kind "book.broken") (eq .Kind "book.occupied") (eq .Kind "book.name")}}{{$folder := eq .Kind "book.folder"}}
 <section id="liste"><h2 class="h-label">{{t $l (print "hint." .Kind)}}</h2>
-  {{if .Texts}}<form method="post" action="{{careURL $lib}}/texte" class="stack">
+  {{if .Texts}}{{$none := .None}}<form method="post" action="{{careURL $lib}}/texte" class="stack">
   <p class="sub">{{t $l "care.text.hint"}}</p>
+  <div class="btn-row"><button class="btn btn-accent">{{t $l "care.text.save"}}</button> <a class="btn btn-outline btn-sm" href="{{careURL $lib}}?art={{.Kind}}#liste">{{t $l "care.text.all"}}</a> <a class="btn btn-outline btn-sm" href="{{careURL $lib}}?art={{.Kind}}&amp;haken=keine#liste">{{t $l "care.text.none"}}</a></div>
   <div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "care.book"}}</th><th>{{t $l "care.text.was"}}</th><th>{{t $l "care.text.will"}}</th></tr></thead>
-    <tbody>{{range .Texts}}<tr><td data-label="{{t $l "care.book"}}">{{template "check" (list "buch" (print .Seen ":" .Folder) true .Title)}} <a class="sub" href="{{bookURL $lib .Folder}}">{{.Folder}}</a></td>
-      <td data-label="{{t $l "care.text.was.short"}}"><span class="arrival-said">{{.Was}}</span></td><td data-label="{{t $l "care.text.will.short"}}"><span class="arrival-said">{{.Will}}</span></td></tr>{{end}}</tbody>
+    <tbody>{{range .Texts}}<tr><td data-label="{{t $l "care.book"}}">{{template "check" (list "buch" (print .Seen ":" .Folder) (not $none) .Title)}} <a class="sub" href="{{bookURL $lib .Folder}}">{{.Folder}}</a></td>
+      <td data-label="{{t $l "care.text.was.short"}}">{{if .Wide}}{{t $l "care.text.wide"}}{{else}}<span class="arrival-said">{{.Was}}</span> <span class="sub">{{t $l "care.text.odd" (num $l .Odd)}}</span>{{end}}</td><td data-label="{{t $l "care.text.will.short"}}"><span class="arrival-said">{{.Will}}</span></td></tr>{{end}}</tbody>
   </table></div>
   <p class="sub">{{t $l "care.text.safe"}}</p>
   <div class="btn-row"><button class="btn btn-accent">{{t $l "care.text.save"}}</button></div></form>

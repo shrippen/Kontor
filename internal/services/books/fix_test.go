@@ -147,7 +147,7 @@ func TestFixTexts(t *testing.T) {
 
 // What is not as the page showed it is left alone, and holds up no other book.
 func TestFixTextsChanged(t *testing.T) {
-	w, begin := fixable(t, map[string]string{"A": "\xfc", "B": "\xfc", "C": "\xfc", "D": "\xfc", "E": "\xfc", "F": "Käse Müller \xfc"})
+	w, begin := fixable(t, map[string]string{"A": "\xfc", "B": "\xfc", "C": "\xfc", "D": "\xfc", "E": "\xfc", "F": "\xfc"})
 	picks := w.picks(t)
 	picks[4].Seen = "of an older page"
 	if err := w.AskTexts(novels, append(picks, Pick{Folder: "../elsewhere"}, picks[3])); err != nil {
@@ -156,11 +156,11 @@ func TestFixTextsChanged(t *testing.T) {
 
 	// While the job waits.
 	write(t, w.annPath("A/desc.txt"), "\xe4\xe4")
-	if err := errors.Join(os.RemoveAll(w.annPath("B")), os.Rename(w.annPath("C/desc.txt"), w.annPath("C/x")), os.Symlink("x", w.annPath("C/desc.txt"))); err != nil {
+	if err := errors.Join(os.RemoveAll(w.annPath("B")), os.Rename(w.annPath("C/desc.txt"), w.annPath("C/x")), os.Symlink("x", w.annPath("C/desc.txt")), os.RemoveAll(w.annPath("F"))); err != nil {
 		t.Fatal(err)
 	}
 	begin()
-	if got := w.ended(t); got != "1 of 7, elsewhere changed, E changed, A changed, B changed, C link, F unclear" {
+	if got := w.ended(t); got != "1 of 7, elsewhere changed, E changed, A changed, B changed, C link, F changed" {
 		t.Error(got)
 	}
 	if got, _ := os.ReadFile(w.annPath("A/desc.txt")); string(got) != "\xe4\xe4" {
@@ -170,11 +170,11 @@ func TestFixTextsChanged(t *testing.T) {
 
 // Some cannot be done, and the page says which before anything is asked.
 func TestFixTextsLeft(t *testing.T) {
-	w, _ := fixable(t, map[string]string{"A": "\xfc", "B": "\x81\xfc", "C": "\xfc", "D": "\xfc", "E": "\xfc" + string(make([]byte, scan.MaxText))})
+	w, _ := fixable(t, map[string]string{"A": "\xfc", "B": "\x81\xfc", "C": "\xfc", "D": "\xfc", "E": "\xfc" + string(make([]byte, scan.MaxText)), "F": "K\xe4se, Müller"})
 	write(t, w.annPath("C/DESC.TXT"), "\xfc")
 	write(t, w.annPath("D/b.m4b"), "no sound")
 	w.rescan(t)
-	if got := w.left(t); got != "B unclear, C twice, D unread, E long, " || len(w.picks(t)) != 1 {
+	if got := w.left(t); got != "B unclear, C twice, D unread, E long, F unclear, " || len(w.picks(t)) != 1 {
 		t.Error(got)
 	}
 }
@@ -300,5 +300,54 @@ func TestSkipped(t *testing.T) {
 	}
 	if got := skipped("A", errors.New("disk full")); got.Why != fixFailed || got.Err != "disk full" {
 		t.Errorf("%+v", got)
+	}
+}
+
+// A library nobody can write in ends the run at once, and leaves no change
+// behind that was never carried out.
+func TestFixTextsNoRights(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc", "B": "\xfc"})
+	begin()
+	picks := w.picks(t)
+	// Where every write starts, also for root: a folder of that name.
+	if err := os.Mkdir(filepath.Join(w.folders[novels][model.RootLibrary], model.OwnPrefix+"probe"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.AskTexts(novels, picks); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.ended(t); got != "0 of 2" {
+		t.Error(got)
+	}
+	if now, _ := w.Fixing(novels); now.Err == "" {
+		t.Error("no reason")
+	}
+	if left, err := w.changes[novels].Get(1); err == nil {
+		t.Errorf("a change is left: %+v", left)
+	}
+}
+
+// A scan that looked at the folders before the run does not know what it did.
+func TestFixTextsDuringScan(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc"})
+	begin()
+	picks := w.picks(t)
+	during := func(look func() error) error {
+		err := look()
+		if err := w.AskTexts(novels, picks); err != nil {
+			t.Error(err)
+		}
+		w.AwaitFix(t.Context(), novels)
+		return err
+	}
+	if _, err := w.Scan(t.Context(), novels, during); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := w.Fixing(novels); now.Done != 1 || !now.Stale {
+		t.Errorf("%+v", now)
+	}
+	w.rescan(t)
+	if now, _ := w.Fixing(novels); now.Stale {
+		t.Error("the next scan has not seen it")
 	}
 }

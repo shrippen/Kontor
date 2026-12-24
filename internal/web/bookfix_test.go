@@ -144,3 +144,20 @@ func TestFixTextsStopped(t *testing.T) {
 		t.Errorf("%q", text)
 	}
 }
+
+// A text in UTF-16 is nowhere shown as it reads here, and the page says so. All
+// books can be picked or none, and the button is not only below them all.
+func TestFixTextsPick(t *testing.T) {
+	server, _, _, _ := fixing(t, map[string]string{"Ann/A": "H\x00i\x00!\x00\x20\x00H\x00o\x00", "Ann/B": "\xfc K\xe4se" + strings.Repeat(" und", 99) + " M\xfcller"})
+	const list = fixPage + "?art=book.desc"
+	body := says(t, server, list, "UTF-16", "Hi! Ho", "Betroffene Zeichen: 3")
+	if strings.Count(body, "Hi! Ho") != 1 || strings.Count(body, "Ausgewählte speichern") != 2 {
+		t.Error("shown as read, or one button")
+	}
+	if len(picked(body)["buch"]) != 2 {
+		t.Error("not all are picked")
+	}
+	if body = says(t, server, list+"&haken=keine", "Ann/B"); len(picked(body)) != 0 {
+		t.Error("some are picked")
+	}
+}

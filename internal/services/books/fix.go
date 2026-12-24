@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
@@ -77,6 +78,7 @@ type TextFix struct {
 	Pick
 	Title string
 	Text  string // as it will be read
+	Wide  bool   // in UTF-16: other programs show no word of it
 	file  model.File
 	book  model.BookEntry // as the catalogue has it
 	want  string          // the folder it belongs into
@@ -127,11 +129,17 @@ func (s *Service) Texts(library string) (fixes []TextFix, left []FixSkip, can bo
 		seen := fmt.Sprintf("%q %d %d %s", found[0].Name, found[0].Size, found[0].Changed.UnixNano(), text)
 		sum := sha256.Sum256([]byte(seen))
 		book.Files = asBook(files[book.Folder])
-		fixes = append(fixes, TextFix{Pick: Pick{Folder: book.Folder, Seen: hex.EncodeToString(sum[:8])}, Title: book.Title, Text: text, file: found[0], book: book, want: rooms[i].want})
+		fixes = append(fixes, TextFix{Pick: Pick{Folder: book.Folder, Seen: hex.EncodeToString(sum[:8])}, Title: book.Title, Text: text, Wide: wide(found[0], text), file: found[0], book: book, want: rooms[i].want})
 	}
 	slices.SortFunc(fixes, func(a, b TextFix) int { return strings.Compare(a.Folder, b.Folder) })
 	slices.SortFunc(left, func(a, b FixSkip) int { return strings.Compare(a.Folder, b.Folder) })
 	return fixes, left, s.in != nil && s.in.Fixes.Serving(), nil
+}
+
+// wide tells UTF-16 by the length of the file: two bytes for each letter, where
+// the older encoding has one.
+func wide(file model.File, text string) bool {
+	return file.Size >= int64(2*utf8.RuneCountInString(text))
 }
 
 // noFix says why nothing of a book may be put right, or "". While partial,
@@ -227,6 +235,11 @@ func (s *Service) StopFix(library string) {
 func (s *Service) fixTexts(ctx context.Context, lib *shelf, fixes []TextFix) {
 	for _, fix := range fixes {
 		if ctx.Err() != nil {
+			return
+		}
+		// Before the change is stored: it would stay planned for ever.
+		if err := lib.Changes.Writable(); err != nil {
+			lib.fixing.fail(err)
 			return
 		}
 		err := s.fixText(lib, fix)
@@ -326,8 +339,9 @@ func (f Fixing) Seen() int { return f.Done + len(f.Skipped) }
 
 // fixing is the Fixing a run writes and pages read at once.
 type fixing struct {
-	mu  sync.Mutex
-	now Fixing
+	mu      sync.Mutex
+	now     Fixing
+	changes int // of all runs so far
 }
 
 func (f *fixing) set(now Fixing) (before Fixing) {
@@ -348,17 +362,27 @@ func (f *fixing) count(folder string, err error) {
 	defer f.mu.Unlock()
 	if err == nil {
 		f.now.Done++
+		f.changes++
 		f.now.Stale = true
 		return
 	}
 	f.now.Skipped = append(f.now.Skipped, skipped(folder, err))
 }
 
-// read notes that a scan has seen what was done.
-func (f *fixing) read() {
+// changed counts the changes of all runs. A scan asks before it looks at the
+// folders, and gives the number to read once it is over.
+func (f *fixing) changed() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.now.Stale = false
+	return f.changes
+}
+
+// read notes that a scan has seen that many changes: if there are more, the
+// next one has to see them.
+func (f *fixing) read(changes int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.now.Stale = f.now.Stale && f.changes != changes
 }
 
 func skipped(folder string, err error) FixSkip {

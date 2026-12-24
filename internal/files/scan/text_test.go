@@ -55,6 +55,8 @@ func TestWhole(t *testing.T) {
 		"utf-16, no mark":   {"N\x00\xfc\x00", "Nü", nil},
 		"a lone pair":       {"\xbbGro\xdfer Spa\xdf\xab", "»Großer Spaß«", nil},
 		"utf-8 but a byte":  {"Müller, Käse, Gl\xfcck", "", ErrUnclear},
+		"one in utf-8":      {"K\xe4se M\xfcller S\xf6hne, Größe", "", ErrUnclear},
+		"ß before a quote":  {"\x84gro\xdf\x93 M\xfcller, blo\xdf\x85", "„groß“ Müller, bloß…", nil},
 		"no such letter":    {"M\xfcller \x81", "", ErrUnclear},
 		"utf-16, half":      {"\xff\xfeN\x00\xfc", "", ErrUnclear},
 		"as long as it may": {strings.Repeat("\xfc", MaxText), strings.Repeat("ü", MaxText), nil},

@@ -18,6 +18,8 @@ const (
 	fixLimit = 4 << 20
 	// pickField is a picked book, "<what the page showed>:<folder>".
 	pickField = "buch"
+	// tickField says which books are ticked at first: all, but for "keine".
+	tickField = "haken"
 
 	// textShown is how many letters of a text the list shows, of which
 	// textBefore go before the first one that other programs show wrong.
@@ -31,12 +33,14 @@ type fixData struct {
 	Texts   []textRow // to pick from; none while nothing can be changed
 	Left    []books.FixSkip
 	Can     bool   // changes are allowed at all
+	None    bool   // no book is ticked, as the owner asked
 	Refused string // why the last request was, a key of fixRefused, or ""
 }
 
 type textRow struct {
 	books.TextFix
 	Was, Will string // some of the text, as other programs show it and as it will be
+	Odd       int    // letters of the whole text that others show wrong
 }
 
 // fixRefused are the reasons a request is refused for that the page explains.
@@ -50,13 +54,14 @@ func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (da
 	if data.Fix, err = s.books.Fixing(library); err != nil || kind != model.BookHintDesc {
 		return data, err
 	}
+	data.None = r.URL.Query().Get(tickField) == "keine"
 	fixes, left, can, err := s.books.Texts(library)
 	if data.Left, data.Can = left, can; err != nil || !can || data.Fix.Running || data.Fix.Stale {
 		return data, err
 	}
 	for _, fix := range fixes {
 		will := excerpt(fix.Text)
-		data.Texts = append(data.Texts, textRow{TextFix: fix, Was: garbled(will), Will: will})
+		data.Texts = append(data.Texts, textRow{TextFix: fix, Was: garbled(will), Will: will, Odd: odd(fix.Text)})
 	}
 	return data, nil
 }
@@ -80,6 +85,16 @@ func excerpt(text string) string {
 		out += "…"
 	}
 	return out
+}
+
+// odd counts the letters that are not the same in every encoding.
+func odd(text string) (count int) {
+	for _, r := range text {
+		if r >= utf8.RuneSelf {
+			count++
+		}
+	}
+	return count
 }
 
 // garbled is a text as a program shows it that takes it for UTF-8.

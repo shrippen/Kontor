@@ -119,6 +119,10 @@ care.why.link: "The file is a link."
 care.why.open: "An earlier change of this book is not over; see the history."
 care.why.failed: "did not work:"
 care.text.hint: "Check the special letters in the new text. Where they are wrong, untick the book."
+care.text.all: Pick all
+care.text.none: Pick none
+care.text.odd: "Letters concerned: %s"
+care.text.wide: "The file is in UTF-16: other programs show garbage or nothing."
 care.text.was.short: Others show
 care.text.will.short: Kontor saves
 care.text.was: As other programs show it

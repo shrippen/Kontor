@@ -45,6 +45,7 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 	}
 
 	found.progress.set(Progress{Running: true})
+	known := found.fixing.changed()
 	var result Result
 	var todo map[string][]model.File
 	// First without the lock: a folder that does not answer must not hold up
@@ -66,7 +67,7 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 		end.Err = err.Error()
 	}
 	found.progress.set(end)
-	found.fixing.read()
+	found.fixing.read(known)
 	return result, err
 }
 

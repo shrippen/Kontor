@@ -149,7 +149,7 @@ edit, cover, lyrics, moving folders, undo):
 ## Known deviations
 
 - Phase 0 built only the first blocks. Missing: the topics under `services/` except
-  `auth`, `books` (edits none on the shelf yet), `fetch`, `history`, `inbox`, `library` (which also edits tags), `waiting`
+  `auth`, `books` (of those on the shelf it only saves `desc.txt` anew), `fetch`, `history`, `inbox`, `library` (which also edits tags), `waiting`
   and `watch`, the findings in `checks`, `lrc`, and the steps tags and picture. The repeated
   search of `prepare` is in `inbox`: it is the same search on a slower beat. The damage
   check of the library is in `library` until `health` exists.

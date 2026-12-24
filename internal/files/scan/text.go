@@ -20,6 +20,9 @@ import (
 // MaxText is how much of a text file is read, in bytes.
 const MaxText = 1 << 20
 
+// sharpS is "ß" in Windows-1252, and starts the letters of N'Ko in UTF-8.
+const sharpS = 0xdf
+
 // TextForm says whether a text is as other programs read it.
 type TextForm string
 
@@ -60,7 +63,7 @@ func Whole(folders files.Folders, place model.Place) (text, sum string, err erro
 		return "", "", ErrLong
 	}
 	text, _, err = decoded(data)
-	if err == nil && (mixed(data) || !Clear(text)) {
+	if err == nil && !Clear(text) {
 		err = ErrUnclear
 	}
 	return text, model.ContentSum(string(data)), err
@@ -101,29 +104,30 @@ func decoded(data []byte) (text string, form TextForm, err error) {
 func Shown(text string) string { return strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n")) }
 
 // Clear says whether a decoded text has only letters: no sign for one that was
-// lost, and none of the control codes Windows-1252 has no letters for.
+// lost, none of the control codes Windows-1252 has no letters for, and no "Ã¼"
+// that was UTF-8 between letters of the old encoding.
 func Clear(text string) bool {
+	old, err := charmap.Windows1252.NewEncoder().String(text)
+	if err == nil && mixed([]byte(old)) {
+		return false
+	}
 	return !strings.ContainsFunc(text, func(r rune) bool { return r == utf8.RuneError || r >= 0x7f && r < 0xa0 || r == 0 })
 }
 
-// mixed finds a file that is UTF-8 but for a few bytes: read as Windows-1252,
-// its "ü" would become "Ã¼". A lone pair says nothing: "ß«" looks like one.
+// mixed finds a file that is UTF-8 in part: read as Windows-1252, its "ü" would
+// become "Ã¼". One such letter is enough, as in real text of the old encoding
+// hardly any two letters look like one of UTF-8. Only "ß" at the end of a word
+// does, before a quote or dots ("groß“"): that would be a letter of N'Ko, a
+// script of West Africa.
 func mixed(data []byte) bool {
-	if bytes.HasPrefix(data, []byte("\xff\xfe")) || bytes.HasPrefix(data, []byte("\xfe\xff")) || unmarked16(data) != nil {
-		return false
-	}
-	letters, broken := 0, 0
+	letters, broken := false, false
 	for len(data) > 0 {
 		r, size := utf8.DecodeRune(data)
-		switch {
-		case r == utf8.RuneError && size == 1:
-			broken++
-		case size > 1:
-			letters++
-		}
+		broken = broken || r == utf8.RuneError && size == 1
+		letters = letters || size > 1 && data[0] != sharpS
 		data = data[size:]
 	}
-	return broken > 0 && letters >= broken
+	return broken && letters
 }
 
 // wholeRunes drops the letter of UTF-8 the limit cut in two: "aü" may end in
