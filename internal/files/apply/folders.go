@@ -8,12 +8,25 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"golang.org/x/sys/unix"
+
 	"kontor/internal/files"
 	"kontor/internal/model"
 )
 
 // folderBits are the rights of a folder that a new one takes over.
 const folderBits = fs.ModePerm | fs.ModeSetuid | fs.ModeSetgid | fs.ModeSticky
+
+const (
+	// ownMode is what the owner may always: Kontor writes in the folder next. A
+	// new folder has no more until it has its group.
+	ownMode = 0o700
+	// groupBits and otherBits are what the group and all others may.
+	groupBits, otherBits = 0o070, 0o007
+
+	// aclName is where the disk keeps who else may use a folder.
+	aclName = "system.posix_acl_access"
+)
 
 // foldersFor makes the folders a moved file goes to. Those of a book that gets
 // another place are like the ones they stand for, and new ones above it like the
@@ -24,44 +37,66 @@ func (w *Writer) foldersFor(step model.Step, from, to string) error {
 	if step.Depth == 0 {
 		return os.MkdirAll(filepath.Dir(to), dirMode)
 	}
-	return makeLike(filepath.Dir(from), filepath.Dir(to), step.Depth)
+	return w.makeLike(filepath.Dir(from), filepath.Dir(to), step.Depth)
 }
 
 // makeLike makes a folder and those above it that are missing: the lowest depth
 // ones like those of the other path, the rest like the one above.
-func makeLike(like, dir string, depth int) error {
+func (w *Writer) makeLike(like, dir string, depth int) error {
 	if there, err := files.Exists(dir); err != nil || there {
 		return err
 	}
 	above := filepath.Dir(dir)
-	if err := makeLike(filepath.Dir(like), above, depth-1); err != nil {
+	if err := w.makeLike(filepath.Dir(like), above, depth-1); err != nil {
 		return err
 	}
-	if err := os.Mkdir(dir, dirMode); err != nil {
+	if err := os.Mkdir(dir, ownMode); err != nil {
 		return err
 	}
 	if depth <= 0 {
 		like = above
 	}
-	if err := takeOver(like, dir); err != nil {
+	if err := w.takeOver(like, dir); err != nil {
 		slog.Warn("a new folder has not all rights it should", "folder", dir, "like", like, "err", err)
 	}
 	return nil
 }
 
 // takeOver gives a new folder owner, group and rights of another, as far as the
-// disk lets Kontor. Kontor itself can always write in it.
-func takeOver(like, dir string) error {
+// disk lets Kontor, and to nobody more than he had there. If the owner cannot be
+// given, Kontor's user is it.
+func (w *Writer) takeOver(like, dir string) error {
 	info, err := os.Stat(like)
 	if err != nil {
 		return err
 	}
-	var owner error
+	mode := info.Mode()&folderBits | ownMode
+	var foreign error // the group stays Kontor's
 	if at, ok := info.Sys().(*syscall.Stat_t); ok {
 		// Only root gives a folder away; the group may work without.
-		if os.Lchown(dir, int(at.Uid), int(at.Gid)) != nil {
-			owner = os.Lchown(dir, -1, int(at.Gid))
+		if w.chown(dir, int(at.Uid), int(at.Gid)) != nil {
+			foreign = w.chown(dir, -1, int(at.Gid))
 		}
 	}
-	return errors.Join(owner, os.Chmod(dir, info.Mode()&folderBits|0o700)) // after the owner: that may clear the bits
+	if foreign != nil {
+		mode = closed(mode) &^ fs.ModeSetgid
+	}
+	if hasACL(like) || hasACL(dir) {
+		mode = closed(mode)
+	}
+	return errors.Join(foreign, os.Chmod(dir, mode)) // last: a new owner may clear the bits
+}
+
+// closed leaves group and others only what both may: who was in the one may be
+// in the other now.
+func closed(mode fs.FileMode) fs.FileMode {
+	both := (mode & groupBits >> 3) & (mode & otherBits)
+	return mode&^(groupBits|otherBits) | both<<3 | both
+}
+
+// hasACL says whether a folder has an ACL: the bits of the group are then the
+// most anybody named in it may, not what the group may.
+func hasACL(dir string) bool {
+	_, err := unix.Getxattr(dir, aclName, nil)
+	return !errors.Is(err, unix.ENODATA) && !errors.Is(err, unix.ENOTSUP)
 }
