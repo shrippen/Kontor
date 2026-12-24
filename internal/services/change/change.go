@@ -400,7 +400,7 @@ func (s *Service) applyLocked(id int64) error {
 	if change.State != model.StatePlanned {
 		return fmt.Errorf("apply change %d (%s): %w", id, change.State, ErrState)
 	}
-	if s.guard != nil {
+	if s.guard != nil && change.Kind != model.ChangeUndo {
 		if err := s.guard(change); err != nil {
 			return fmt.Errorf("apply change %d: %w", id, err)
 		}

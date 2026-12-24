@@ -49,6 +49,8 @@ func TestStoreMixed(t *testing.T) {
 		"discs, title in []":   {files: []audio{{"Krimi (CD 1) [Fog]", "Ann"}, {"Krimi (CD 1) [Sea]", "Ann"}}, mixed: true},
 		"disc comma title":     {files: []audio{{"Saga (CD 1, Fog)", "Ann"}, {"Saga (CD 2, Sea)", "Ann"}}, mixed: true},
 		"discs first, two":     {files: []audio{{"CD1 - Fog", "Ann"}, {"CD1 - Sea", "Ann"}}, mixed: true},
+		"disc, title in ()":    {files: []audio{{"(CD 1) (Fog)", "Ann"}, {"Sea", "Ann"}}, mixed: true},
+		"discs, title in ()":   {files: []audio{{"(CD 1) (Fog)", "Ann"}, {"(CD 2) (Fog)", "Ann"}, {"Fog", "Ann"}}},
 		"disc in a word":       {files: []audio{{"Disc One", "Ann"}, {"Disc Two", "Ann"}}, mixed: true},
 		"discs, unabridged":    {files: []audio{{"Fog (CD 1) [Whole]", "Ann"}, {"Fog (CD 2) [whole]", "Ann"}, {"Fog (CD 3)", "Ann"}}},
 		"discs, comma":         {files: []audio{{"Fog (Disc 1 of 2, Unabridged)", "Ann"}, {"Fog (Disc 2 of 2, Unabridged)", "Ann"}}},

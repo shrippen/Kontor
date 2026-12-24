@@ -35,13 +35,18 @@ var (
 )
 
 // discless is a title in the form to compare, without the disc. rest is what
-// stood behind that: "whole", or the title of the book, "Saga CD 1 (Fog)".
+// stood behind that: "whole", or the title of the book, "Saga CD 1 (Fog)". If
+// nothing else names the book, "(CD 1) (Fog)", that is the name.
 func discless(title string) (name, rest string) {
 	title = strings.Join(strings.Fields(title), " ")
 	if found := discLast.FindStringSubmatchIndex(title); found != nil {
 		title, rest = title[:found[0]], title[found[2]:found[3]]
 	}
-	return oneName(discFirst.ReplaceAllString(title, "")), oneName(strings.Trim(rest, " ,()[]"))
+	name, rest = oneName(discFirst.ReplaceAllString(title, "")), oneName(strings.Trim(rest, " ,()[]"))
+	if name == "" {
+		return rest, ""
+	}
+	return name, rest
 }
 
 // writers is a list of names in the form to compare.
