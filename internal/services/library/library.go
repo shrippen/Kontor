@@ -115,6 +115,9 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 		}
 	}
 	slices.Sort(changed)
+	if slices.ContainsFunc(changed, func(folder string) bool { return before[folder] == nil }) {
+		s.progress.lack() // until the scan ends well
+	}
 	s.progress.reading(0, len(changed))
 
 	result := Result{Albums: len(now) + len(kept), Read: len(changed), Gone: len(gone)}
@@ -526,4 +529,17 @@ func (s *Service) identify() error {
 		return ErrNotLibrary
 	}
 	return nil
+}
+
+// Found is how many albums and folders have a hint, each once.
+func (s *Service) Found() (int, error) {
+	hints, err := s.Hints()
+	if err != nil {
+		return 0, err
+	}
+	folders := map[string]bool{}
+	for _, h := range hints {
+		folders[h.Card.Folder] = true
+	}
+	return len(folders), nil
 }

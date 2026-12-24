@@ -35,7 +35,7 @@
 {{.Text}}</textarea><input type="hidden" name="stand" value="{{.Stamp}}">
     <p class="sub">{{t $l "rules.save.hint"}}</p>
     <button class="btn btn-accent">{{t $l "rules.save"}}</button>
-  </form>{{else}}<p class="sub">{{t $l "rules.use"}}</p>{{end}}
+  </form>{{template "know" (list $l (t $l "rules.save.about") (t $l "rules.save.more"))}}{{else}}<p class="sub">{{t $l "rules.use"}}</p>{{end}}
 </section>{{end}}
 </div>
 {{end}}{{end}}

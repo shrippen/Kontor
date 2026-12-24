@@ -128,7 +128,7 @@ func TestEditWritten(t *testing.T) {
 			t.Errorf("preview lacks %q:\n%s", want, body)
 		}
 	}
-	if strings.Contains(body, "trash:") {
+	if strings.Contains(body, "trash:") || strings.Contains(body, "Papierkorb/") {
 		t.Errorf("the way over the trash shows:\n%s", body)
 	}
 	if strings.Contains(body, "GENRE") || strings.Contains(body, "ISRC") {

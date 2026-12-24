@@ -23,6 +23,7 @@ import (
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/menu"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 )
@@ -52,12 +53,13 @@ type server struct {
 	fetch   *fetch.Service
 	waiting *waiting.Service
 	auth    *auth.Service
+	counts  *menu.Service
 	pages   map[string]*template.Template
 }
 
 // Handler returns all routes.
-func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, signIn *auth.Service) http.Handler {
-	s := &server{library: lib, books: novels, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, auth: signIn, pages: parse()}
+func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, signIn *auth.Service, counts *menu.Service) http.Handler {
+	s := &server{library: lib, books: novels, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, auth: signIn, counts: counts, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -128,7 +130,7 @@ func parse() map[string]*template.Template {
 	out := map[string]*template.Template{}
 	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "durchgang", "kuenstler", "diskografie", "nachschub", "eintragen", "vgmdb", "tags"} {
 		t := template.New("layout.html").Funcs(funcs)
-		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/"+page+".html"))
+		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
 	}
 	return out
 }
@@ -143,7 +145,13 @@ type view struct {
 	Books []string   // the libraries of audiobooks
 	Shelf string     // the one of them the page is about, or ""
 	Shut  model.Shut // the folders of its library, or of the music, that nobody may look into
+	Menu  menu.Counts
+
+	Counted bool // Menu holds the numbers; they can be missing
 }
+
+// signInView is the page without a menu: nobody is signed in.
+const signInView = "anmelden"
 
 func (s *server) render(w http.ResponseWriter, r *http.Request, page, title string, data any) {
 	s.renderAs(w, r, http.StatusOK, page, title, data)
@@ -172,6 +180,7 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 		return
 	}
 	v.Shut = shut.Told()
+	s.count(&v)
 	var out strings.Builder
 	err = s.pages[v.Page].Execute(&out, v)
 	if err != nil {
@@ -192,6 +201,24 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 	packed := gzip.NewWriter(w)
 	io.WriteString(packed, out.String())
 	packed.Close()
+}
+
+// count fills in the numbers of the menu. A page opens without them when one
+// cannot be counted: the owner may need just this page to put things right.
+func (s *server) count(v *view) {
+	need := menu.Roughly
+	switch menuOf[v.Page] {
+	case "":
+		return // nobody is signed in
+	case menuInbox, menuNews, menuUpkeep:
+		need = menu.Exactly
+	}
+	counts, err := s.counts.Counts(need)
+	if err != nil {
+		slog.Error("menu without numbers", "err", err)
+		return
+	}
+	v.Menu, v.Counted = counts, true
 }
 
 func (s *server) fail(w http.ResponseWriter, err error) {

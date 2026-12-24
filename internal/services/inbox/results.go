@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -140,4 +141,24 @@ func (r Result) Seen() int64 {
 		return 0
 	}
 	return r.PlanID
+}
+
+// Waiting is how many folders wait: all that were found, but those a finished
+// import emptied.
+func (s *Service) Waiting() (int, error) {
+	found, err := s.matches.All()
+	if err != nil {
+		return 0, err
+	}
+	tried, err := s.changes.TriedStates(slices.Collect(maps.Keys(found)))
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for folder := range found {
+		if tried[folder] != model.StateApplied {
+			n++
+		}
+	}
+	return n, nil
 }

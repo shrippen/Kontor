@@ -2,6 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.shelf"}}</h1>
 <p class="sub">{{t $l "shelf.sum" (num $l .Albums) (num $l .Tracks)}}</p></div></div>
 
+{{if not .Albums}}{{template "empty" (list (t $l "stats.empty") "/eingang" (t $l "block.toinbox"))}}{{else}}
 <section class="shelf" aria-label="{{t $l "shelf.label"}}">
   <form class="shelf-tools" method="get" action="/">
     <span class="sub">{{t $l "shelf.tint"}}</span>
@@ -25,4 +26,4 @@
     <div class="strip-covers">{{range .Recent}}<a class="cover" href="{{albumURL .Folder}}" aria-label="{{.Title}}, {{.Artist}}">{{template "art" .}}</a>{{end}}</div>
   </section>
 </div>
-{{end}}{{end}}
+{{end}}{{end}}{{end}}

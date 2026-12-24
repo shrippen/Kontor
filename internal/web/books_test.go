@@ -80,8 +80,8 @@ func TestBookPages(t *testing.T) {
 		want       []string
 		not        string
 	}{
-		{"/", "de", []string{`<a href="` + strings.ReplaceAll(shelf, "&", "&amp;") + `">Novels &amp; Plays</a>`}, ""},
-		{shelf, "de", []string{"3 Bücher", "Fog", "Ann, Cy · Water 2", "Loose", `aria-current="page">Novels`, "data-item", `type="search"`}, ""},
+		{"/", "de", []string{`<a href="` + strings.ReplaceAll(shelf, "&", "&amp;") + `"><span>Hörbücher</span></a>`}, ""},
+		{shelf, "de", []string{"3 Bücher", "Fog", "Ann, Cy · Water 2", "Loose", `aria-current="page"><span>Hörbücher`, "data-item", `type="search"`}, ""},
 		{shelf + "?q=bob&sortierung=title", "en", []string{"1 books", "Fog", `value="title" selected`}, "Loose"},
 		{shelf + "?q=nobody", "de", []string{"Kein Buch passt"}, "Fog"},
 		{shelf + "?seite=100000000000000000", "de", []string{"3 Bücher"}, ""},

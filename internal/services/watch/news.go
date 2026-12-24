@@ -61,6 +61,16 @@ func (s *Service) Overview() (Overview, error) {
 	return out, nil
 }
 
+// Fresh is how many releases Overview shows as new.
+func (s *Service) Fresh() (int, error) {
+	credits, err := s.albums.Credits()
+	if err != nil {
+		return 0, err
+	}
+	_, fresh, _, _, err := s.news(credits, time.Now())
+	return len(fresh), err
+}
+
 // news reads what is new as of now, and what became of releases before.
 func (s *Service) news(credits []model.Credit, now time.Time) (watched []model.Watched, fresh, announced []model.News, seen map[string]model.NewsState, err error) {
 	if watched, err = s.store.All(); err != nil {

@@ -8,7 +8,7 @@
   <div class="kpi"><b>{{span $l .Length}}</b><span>{{t $l "stats.length"}}</span></div>
 </div>
 
-{{if not .Albums}}<p>{{t $l "stats.empty"}}</p>{{else}}
+{{if not .Albums}}{{template "empty" (list (t $l "stats.empty") "/eingang" (t $l "block.toinbox"))}}{{else}}
 <div class="cols">
   {{range .Bars}}<section><h2 class="h-label">{{t $l .Title}}</h2>
   {{if .Rows}}<div class="chart-wrap" data-readout><table class="table stats-bars"><thead><tr><th>{{t $l .Column}}</th><th class="num">{{t $l "stats.albums"}}</th><th class="num">%</th><th><span class="sr-only">{{t $l .Title}}</span></th></tr></thead><tbody>

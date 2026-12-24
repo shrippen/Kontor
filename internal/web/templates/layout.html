@@ -11,14 +11,14 @@
 {{if eq .Page "auswertung"}}<script src="/static/kante/shrippen.js"></script>{{end}}
 </head>
 <body>
-<nav class="nav brand-on" aria-label="{{t .Lang "nav.label"}}"><div class="nav-inner{{if .Books}} is-wrap{{end}}">{{/* room for their names */}}
+<nav class="nav brand-on" aria-label="{{t .Lang "nav.label"}}"><div class="nav-inner is-wrap">
   {{if eq .Page "anmelden"}}<span class="nav-brand">Kontor</span>{{else}}<a class="nav-brand" href="/">Kontor</a>
-  <div class="nav-links">{{template "navmain" .}}{{template "navmore" .}}</div>
-  <form method="post" action="/abmelden"><button class="btn btn-quiet btn-sm">{{t .Lang "signin.out"}}</button></form>{{end}}
+  <div class="nav-links">{{range .Items}}{{template "menu-item" (list $.Lang .)}}{{end}}</div>
+  <form class="nav-tools" method="post" action="/abmelden"><button class="btn btn-quiet btn-sm">{{t .Lang "signin.out"}}</button></form>{{end}}
 </div></nav>
 {{if ne .Page "anmelden"}}{{template "scan" .}}{{end}}
 <main id="view">{{template "page" .}}</main>
 {{if ne .Page "anmelden"}}<script src="/static/keys.js" defer></script>{{end}}
-{{if ne .Page "anmelden"}}<nav class="bottom-nav" aria-label="{{t .Lang "nav.label"}}">{{template "navmain" .}}<details class="dropdown"><summary>{{t .Lang "nav.more"}}</summary><div class="menu">{{template "navmore" .}}</div></details></nav>{{end}}
+{{if ne .Page "anmelden"}}<nav class="bottom-nav" aria-label="{{t .Lang "nav.label"}}">{{range .BarItems}}{{template "menu-item" (list $.Lang .)}}{{end}}<details class="dropdown"><summary{{if .MoreOn}} aria-current="true"{{end}}>{{t .Lang "nav.more"}}</summary><div class="menu">{{range .MoreItems}}{{template "menu-item" (list $.Lang .)}}{{end}}</div></details></nav>{{end}}
 </body>
 </html>

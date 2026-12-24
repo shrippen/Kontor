@@ -21,18 +21,35 @@ type finding struct {
 
 type upkeepData struct {
 	Albums   int // with at least one hint
-	Hints    int
+	Folders  int // without music
 	Checked  int // audio files checked for damage, of Files
 	Files    int
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []model.Hint
 	More     string // link to the next rows, or ""
+	Music    model.Gaps
+	Why      reason
 }
+
+// reason leads to where it says why not all is known.
+type reason struct {
+	Link string // "" when all is known
+	Name string // of a library of audiobooks, "" for the music
+}
+
+// reasonsAt is where the maintenance page says what of the music is not known.
+const reasonsAt = "#grund"
 
 // upkeep shows what the albums need (L-09): one finding per kind, and the
 // albums of the kind picked with ?art=.
 func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
+	// Asked first: a scan that ends meanwhile must not vouch for older findings.
+	music, err := s.library.Gaps()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	hints, err := s.library.Hints()
 	if err != nil {
 		s.fail(w, err)
@@ -40,19 +57,25 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	}
 
 	byKind := map[model.HintKind][]model.Hint{}
-	albums := map[string]bool{}
+	albums, bare := map[string]bool{}, map[string]bool{}
 	for _, h := range hints {
 		byKind[h.Kind] = append(byKind[h.Kind], h)
-		if h.Kind != model.HintBare { // a folder without music is no album
-			albums[h.Card.Folder] = true
+		if h.Kind == model.HintBare {
+			bare[h.Card.Folder] = true
+			continue
 		}
+		albums[h.Card.Folder] = true
 	}
-	data := upkeepData{Albums: len(albums), Hints: len(hints)}
+	data := upkeepData{Albums: len(albums), Folders: len(bare), Music: music}
 	if data.Checked, data.Files, err = s.library.Checked(); err != nil {
 		s.fail(w, err)
 		return
 	}
 	data.Findings = findings(model.HintKinds, byKind)
+	if data.Why, err = s.why(data.Music); err != nil {
+		s.fail(w, err)
+		return
+	}
 
 	kind := model.HintKind(r.URL.Query().Get("art"))
 	rows := byKind[kind]
@@ -70,6 +93,23 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	data.Kind = kind
 	data.Rows, data.More = upkeepPage(r, "/wartung", kind, rows)
 	s.render(w, r, "wartung", "nav.upkeep", data)
+}
+
+// why finds the first library that is not known in full, the music first.
+func (s *server) why(music model.Gaps) (reason, error) {
+	if !music.Known() {
+		return reason{Link: reasonsAt}, nil
+	}
+	for _, name := range s.books.Names() {
+		gaps, err := s.books.Gaps(name)
+		if err != nil {
+			return reason{}, err
+		}
+		if !gaps.Known() {
+			return reason{Link: carePath(name), Name: name}, nil
+		}
+	}
+	return reason{}, nil
 }
 
 // findings counts the hints of each kind there is, in the order of kinds.
