@@ -1,0 +1,146 @@
+package web_test
+
+import (
+	"context"
+	"html"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"kontor/internal/files/apply"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/books"
+	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+const fixPage = "/hoerbuecher/Novels%20&%20Plays/wartung"
+
+// fixing serves a library whose books, folder → desc.txt, are read; its runs
+// wait for begin.
+func fixing(t *testing.T, texts map[string]string) (server *httptest.Server, service *books.Service, begin func(), root string) {
+	t.Helper()
+	const name = "Novels & Plays"
+	d, folders := testkit.Database(t), testkit.Folders(t)
+	changes := change.New(repos.NewChanges(d).Of(name), repos.NewMark(d).Of(name), apply.New(folders, apply.Writable), folders)
+	if err := (change.Libraries{name: changes}).Adopt(name); err != nil {
+		t.Fatal(err)
+	}
+	root = folders[model.RootLibrary]
+	for folder, text := range texts {
+		testkit.Audio(t, filepath.Join(root, folder, "a.m4b"), model.Tags{"ALBUM": {filepath.Base(folder)}, "ARTIST": {"Ann"}})
+		if err := os.WriteFile(filepath.Join(root, folder, "desc.txt"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	queue := jobs.New()
+	service = books.New([]books.Library{{Name: name, Folders: folders, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name), Paths: bookRules(), Changes: changes}})
+	service.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: jobs.New(), Fixes: queue})
+	if _, err := service.Scan(t.Context(), name, func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
+	}
+	bookServices[d] = service
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	held := make(chan struct{})
+	if err := queue.Add(jobs.Job{Kind: "test", Run: func(context.Context) error { <-held; return nil }}); err != nil {
+		t.Fatal(err)
+	}
+	go queue.Serve(ctx)
+	for !queue.Serving() {
+		time.Sleep(time.Millisecond)
+	}
+	server = serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	return server, service, func() { close(held) }, root
+}
+
+// says makes sure a page has these texts.
+func says(t *testing.T, server *httptest.Server, path string, want ...string) string {
+	t.Helper()
+	status, body := get(t, server, path, "de")
+	for _, text := range want {
+		if status != http.StatusOK || !strings.Contains(body, text) {
+			t.Errorf("%s: %d, no %q", path, status, text)
+		}
+	}
+	return body
+}
+
+// picked are the values of the ticked boxes of a page, as a browser sends them.
+func picked(body string) url.Values {
+	out := url.Values{}
+	for _, box := range regexp.MustCompile(`name="buch" value="([^"]+)" checked`).FindAllStringSubmatch(body, -1) {
+		out.Add("buch", html.UnescapeString(box[1]))
+	}
+	return out
+}
+
+// The owner sees each text as it is read elsewhere and as it will be, picks,
+// and presses once; the page then says how far it is and what was left out.
+func TestFixTexts(t *testing.T) {
+	long := strings.Repeat("Nebel. ", 60)
+	server, service, begin, root := fixing(t, map[string]string{
+		"Ann/A <1> & 2": "F\xfcr <b>K\xe4the</b>", "Ann/B": long + "M\xfcller", "Ann/C": "\x81\xfc", "Ann/D": "K\xe4se"})
+	const list = fixPage + "?art=book.desc"
+	body := says(t, server, list, "F\ufffdr &lt;b&gt;K\ufffdthe", "Für &lt;b&gt;Käthe", "Nebel. M\ufffdller", "Nebel. Müller", "ist nicht sicher", "außen vor: 1")
+	form := picked(body)
+	if len(form["buch"]) != 3 {
+		t.Fatal(form)
+	}
+
+	if _, to := postLocation(t, server, fixPage+"/texte", url.Values{}); to != fixPage+"?art=book.desc&grund=keins" {
+		t.Error(to)
+	}
+	says(t, server, list+"&grund=keins", "Kein Buch ausgewählt")
+	if status, to := postLocation(t, server, fixPage+"/texte", form); status != http.StatusSeeOther || to != list {
+		t.Fatal(status, to)
+	}
+	if _, to := postLocation(t, server, fixPage+"/texte", form); to != list+"&grund=laeuft" {
+		t.Errorf("pressed twice: %s", to)
+	}
+	if body := says(t, server, list, "Bearbeitet: 0 von 3 Büchern", "/wartung/stopp"); len(picked(body)) != 0 {
+		t.Error("more can be picked while it runs")
+	}
+	says(t, server, fixPage+"/stand", `"running":true`, `"total":3`)
+
+	if err := os.WriteFile(filepath.Join(root, "Ann/D/desc.txt"), []byte("\xe4\xe4"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	begin()
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	if body := says(t, server, list, "2 von 3 Büchern geändert", "liest die geänderten Bücher", "Nicht geändert: 1", "nicht mehr die, die diese Seite zeigte"); len(picked(body)) != 0 {
+		t.Error("an old list can be picked from")
+	}
+	if text, _ := os.ReadFile(filepath.Join(root, "Ann/A <1> & 2/desc.txt")); string(text) != "Für <b>Käthe</b>" {
+		t.Errorf("%q", text)
+	}
+	says(t, server, "/verlauf", "Textdatei neu gespeichert")
+	says(t, server, "/verlauf/1", "desc.txt")
+}
+
+// A run that is stopped leaves the rest as it was, and says so.
+func TestFixTextsStopped(t *testing.T) {
+	server, service, begin, root := fixing(t, map[string]string{"Ann/A": "\xfc"})
+	form := picked(says(t, server, fixPage+"?art=book.desc"))
+	postLocation(t, server, fixPage+"/texte", form)
+	if status, to := postLocation(t, server, fixPage+"/stopp", nil); status != http.StatusSeeOther || to != fixPage {
+		t.Error(status, to)
+	}
+	begin()
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	says(t, server, fixPage, "0 von 1 Büchern geändert", "vorher beendet")
+	if text, _ := os.ReadFile(filepath.Join(root, "Ann/A/desc.txt")); string(text) != "\xfc" {
+		t.Errorf("%q", text)
+	}
+}

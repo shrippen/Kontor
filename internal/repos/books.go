@@ -140,6 +140,25 @@ func (r *Books) Files() (map[string][]model.File, error) {
 	return out, rows.Err()
 }
 
+// Descriptions returns those of the books whose desc.txt is not in UTF-8.
+func (r *Books) Descriptions() (map[string]string, error) {
+	rows, err := r.db.Query("SELECT folder, description FROM books WHERE library = ? AND desc_other", r.library)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]string{}
+	for rows.Next() {
+		var folder, text string
+		if err := rows.Scan(&folder, &text); err != nil {
+			return nil, err
+		}
+		out[folder] = text
+	}
+	return out, rows.Err()
+}
+
 // Put replaces a book.
 func (r *Books) Put(book model.BookEntry) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {

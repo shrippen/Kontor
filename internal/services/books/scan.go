@@ -66,6 +66,7 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 		end.Err = err.Error()
 	}
 	found.progress.set(end)
+	found.fixing.read()
 	return result, err
 }
 

@@ -85,13 +85,42 @@ books.empty: No book read yet.
 books.scan: "Reading the library: %s of %s books"
 care.title: "Maintenance: %s"
 care.sum: "%s findings in %s books."
-care.readonly: "Kontor only shows what stands out and changes nothing."
+care.readonly: "Kontor shows what stands out. It changes nothing before you confirm a preview."
 care.books: To the books
 care.unread: "Books not read in full yet: %s. Findings may be missing there; the next scan tries again."
 care.partial: "Kontor has not read all folders of this library yet. A book that is missing here may still lie in one of them: findings that tell to move or rename are only shown after that."
 care.book: Book
 care.audio: Audio files
 care.taken: taken
+care.fix.of: "Done: %s of %s books"
+care.fix.done: "Finished."
+care.fix.leave: "You can leave this page. A restart of Kontor ends the run; what is done stays."
+care.fix.stop: Stop after this book
+care.fix.stopped: "The run ended early. The other books are unchanged."
+care.fix.sum: "Last run: %s of %s books changed."
+care.fix.undo: Take back one by one in the history
+care.fix.stale: "Kontor is reading the changed books again. Until then they are still in the list."
+care.fix.skipped: "Not changed: %s"
+care.left: "Left out: %s"
+care.refused.laeuft: "A run is going on already. This choice was not added to it."
+care.refused.keins: "No book picked, nothing changed."
+care.refused.aus: "The switch “read only” is on: Kontor changes nothing."
+care.refused.voll: "Too many jobs wait already. Try again later."
+care.why.unread: "not read in full yet."
+care.why.twice: "several files are named desc.txt."
+care.why.long: "The file is larger than 1 MiB."
+care.why.unclear: "It is not certain which letters are meant."
+care.why.changed: "The file is no longer the one this page showed."
+care.why.link: "The file is a link."
+care.why.open: "An earlier change of this book is not over; see the history."
+care.why.failed: "did not work:"
+care.text.hint: "Check the special letters in the new text. Where they are wrong, untick the book."
+care.text.was.short: Others show
+care.text.will.short: Kontor saves
+care.text.was: As other programs show it
+care.text.will: As it will be saved
+care.text.safe: "Each book is a change of its own and can be taken back alone. The old file goes to the trash of the library."
+care.text.save: Save the picked ones
 hint.book.nested: Folder is not this book’s alone
 hint.book.nested.text: "The audio files lie beside other books, directly in the library or higher up than the rules want. Do not move or rename this folder: everything in it would go along, and the inbox would make one single book of it. First put only the files of this book into a new folder of their own; if they are several books, each into its own."
 hint.book.holds: Another book lies in the folder
@@ -115,7 +144,7 @@ hint.book.asin.text: "Without an ASIN the book cannot be told for sure at Audibl
 hint.book.cover: No cover
 hint.book.cover.text: "Kontor finds no picture it can show in the folder or in the audio files. You can put a JPEG of at most 64 megapixels into the folder as cover.jpg. If a cover.jpg is there already, Kontor cannot read it: keep a copy before you replace it."
 hint.book.desc: desc.txt not in UTF-8
-hint.book.desc.text: "The description is in an old encoding; other programs show its special letters wrong. You can save the file as UTF-8 in a text editor. See that it shows those letters right before you save: otherwise they stay wrong."
+hint.book.desc.text: "The description is in an old encoding; other programs show its special letters wrong. Kontor can save it as UTF-8: under “Show” you see each text before and after, before you confirm."
 book.part: "%s, part %s"
 book.readby: "Read by %s"
 book.audio: "Audio files: %s"
@@ -529,6 +558,7 @@ edit.tag.TRACKNUMBER: "No."
 edit.tag.TITLE: "Title"
 edit.tag.ARTIST: "Artist"
 history.kind.edit: "Tags edited"
+history.kind.text: Text file saved anew
 edit.values: "%s values"
 edit.cut: "The album has too many tracks to show all their tags here."
 edit.value: "1 value"

@@ -23,6 +23,9 @@ func (s *server) bookRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+booksPath+"/{library}", s.booksPage)
 	mux.HandleFunc("GET "+booksPath+"/{library}/buch/{folder...}", s.bookPage)
 	mux.HandleFunc("GET "+booksPath+"/{library}/wartung", s.carePage)
+	mux.HandleFunc("GET "+booksPath+"/{library}/wartung/stand", s.fixState)
+	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/texte", s.fixTexts)
+	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/stopp", s.stopFix)
 	mux.HandleFunc("GET "+booksPath+"/{library}/cover/{folder...}", s.bookCover)
 }
 

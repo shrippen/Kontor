@@ -85,13 +85,42 @@ books.empty: Noch kein Buch eingelesen.
 books.scan: "Liest die Bibliothek ein: %s von %s Büchern"
 care.title: "Wartung: %s"
 care.sum: "%s Befunde bei %s Büchern."
-care.readonly: "Kontor zeigt nur, was auffällt, und ändert nichts."
+care.readonly: "Kontor zeigt, was auffällt. Es ändert nichts, bevor du eine Vorschau bestätigst."
 care.books: Zu den Büchern
 care.unread: "Noch nicht ganz gelesene Bücher: %s. Dort können Befunde fehlen; das nächste Einlesen versucht es wieder."
 care.partial: "Kontor hat noch nicht alle Ordner dieser Bibliothek eingelesen. In einem Ordner kann noch ein Buch liegen, das hier fehlt: Befunde, die zum Verschieben oder Umbenennen raten, zeigt Kontor erst danach."
 care.book: Buch
 care.audio: Audiodateien
 care.taken: belegt
+care.fix.of: "Bearbeitet: %s von %s Büchern"
+care.fix.done: "Fertig."
+care.fix.leave: "Du kannst die Seite verlassen. Ein Neustart von Kontor beendet den Durchgang; was fertig ist, bleibt."
+care.fix.stop: Nach diesem Buch aufhören
+care.fix.stopped: "Der Durchgang wurde vorher beendet. Die übrigen Bücher sind unverändert."
+care.fix.sum: "Letzter Durchgang: %s von %s Büchern geändert."
+care.fix.undo: Im Verlauf einzeln zurücknehmen
+care.fix.stale: "Kontor liest die geänderten Bücher gerade neu ein. Bis dahin stehen sie noch in der Liste."
+care.fix.skipped: "Nicht geändert: %s"
+care.left: "Bleiben außen vor: %s"
+care.refused.laeuft: "Es läuft schon ein Durchgang. Diese Auswahl kam nicht dazu."
+care.refused.keins: "Kein Buch ausgewählt, nichts geändert."
+care.refused.aus: "Der Schalter „nur lesen“ ist an: Kontor ändert nichts."
+care.refused.voll: "Es warten schon zu viele Aufträge. Versuche es später noch einmal."
+care.why.unread: "noch nicht ganz gelesen."
+care.why.twice: "mehrere Dateien heißen desc.txt."
+care.why.long: "Die Datei ist größer als 1 MiB."
+care.why.unclear: "Welche Buchstaben gemeint sind, ist nicht sicher."
+care.why.changed: "Die Datei ist nicht mehr die, die diese Seite zeigte."
+care.why.link: "Die Datei ist eine Verknüpfung."
+care.why.open: "Eine frühere Änderung an diesem Buch ist nicht zu Ende; siehe Verlauf."
+care.why.failed: "hat nicht geklappt:"
+care.text.hint: "Prüfe die Umlaute im neuen Text. Wo sie nicht stimmen, nimm den Haken heraus."
+care.text.was.short: Andere zeigen
+care.text.will.short: Kontor speichert
+care.text.was: So zeigen es andere Programme
+care.text.will: So wird es gespeichert
+care.text.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen. Die alte Datei kommt in den Papierkorb der Bibliothek."
+care.text.save: Ausgewählte speichern
 hint.book.nested: Ordner gehört nicht nur diesem Buch
 hint.book.nested.text: "Die Audiodateien liegen neben anderen Büchern, direkt in der Bibliothek oder weiter oben, als es die Regeln wollen. Verschiebe oder benenne diesen Ordner nicht: Alles darin ginge mit, und im Eingang würde daraus ein einziges Buch. Lege zuerst nur die Dateien dieses Buchs in einen eigenen, neuen Ordner; sind es mehrere Bücher, jedes in seinen."
 hint.book.holds: Im Ordner liegt noch ein anderes Buch
@@ -115,7 +144,7 @@ hint.book.asin.text: "Ohne ASIN lässt sich das Buch bei Audible nicht eindeutig
 hint.book.cover: Kein Cover
 hint.book.cover.text: "Kontor findet im Ordner und in den Audiodateien kein Bild, das es zeigen kann. Du kannst ein JPEG mit höchstens 64 Megapixeln als cover.jpg in den Ordner legen. Liegt dort schon ein cover.jpg, kann Kontor es nicht lesen: Hebe es auf, bevor du es ersetzt."
 hint.book.desc: desc.txt nicht in UTF-8
-hint.book.desc.text: "Die Beschreibung liegt in einer alten Kodierung vor; andere Programme zeigen Umlaute darin falsch. Du kannst die Datei in einem Texteditor als UTF-8 speichern. Sieh nach, ob er die Umlaute richtig zeigt, bevor du speicherst: Sonst bleiben sie falsch."
+hint.book.desc.text: "Die Beschreibung liegt in einer alten Kodierung vor; andere Programme zeigen Umlaute darin falsch. Kontor kann sie als UTF-8 speichern: Unter „Zeigen“ siehst du jeden Text vorher und nachher, bevor du bestätigst."
 book.part: "%s, Teil %s"
 book.readby: "Gelesen von %s"
 book.audio: "Audiodateien: %s"
@@ -529,6 +558,7 @@ edit.tag.TRACKNUMBER: "Nr."
 edit.tag.TITLE: "Titel"
 edit.tag.ARTIST: "Künstler"
 history.kind.edit: "Tags geändert"
+history.kind.text: Textdatei neu gespeichert
 edit.values: "%s Werte"
 edit.cut: "Das Album hat zu viele Titel, um hier alle ihre Tags zu zeigen."
 edit.value: "1 Wert"
