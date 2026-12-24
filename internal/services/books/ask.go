@@ -64,6 +64,7 @@ type Arrival struct {
 	Asking   bool          // Audible is asked about it
 	Unasked  Reason        // why that failed the last time, or ""
 	Asks     bool          // Audible can be asked now
+	Mix      *Mix          // what its files name, if that may be several books
 }
 
 // Twin is a book of a library.
@@ -118,7 +119,7 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	if s.shelves[book.Library] == nil {
 		return out, ErrNoBook
 	}
-	out.WaitingBook, out.Joins = book, joins(book)
+	out.WaitingBook, out.Joins, out.Mix = book, joins(book), mixOf(book)
 	out.Asking, out.Asks, out.Unasked = asking, s.in.Asks.Serving(), reasonOf(s.in.Asks.Err(askAudible, folder))
 	for _, name := range book.Hidden {
 		if scan.Music(name) && !hidden(model.File{Name: name}) {
@@ -230,8 +231,13 @@ func complete(book model.Book) error {
 	return nil
 }
 
-// AskStore queues the import of the preview the owner saw.
-func (s *Service) AskStore(folder string, id int64) error {
+// AskStore queues the import of the preview the owner saw. It refuses files
+// that name different books: only StoreMixed takes these in.
+func (s *Service) AskStore(folder string, id int64) error { return s.StoreMixed(folder, id, "") }
+
+// StoreMixed is AskStore after the owner said that the files are one book.
+// shown is the Seen of the Mix he was shown.
+func (s *Service) StoreMixed(folder string, id int64, shown string) error {
 	s.turn.Lock()
 	defer s.turn.Unlock()
 	found, err := s.Arrival(folder)
@@ -250,7 +256,13 @@ func (s *Service) AskStore(folder string, id int64) error {
 	if found.Change.ID != id {
 		return ErrNoPlan
 	}
-	return s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(context.Context) error { return s.takeIn(found, id) }})
+	if !heard(found.WaitingBook) {
+		return ErrNotNow // the pass reads it again
+	}
+	if found.Mix != nil && found.Mix.Seen() != shown {
+		return ErrMixed
+	}
+	return s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(context.Context) error { return s.takeSaid(found, id, shown) }})
 }
 
 // takeIn is the job behind AskStore. A crash before the book leaves the list
@@ -260,6 +272,13 @@ func (s *Service) takeIn(book Arrival, id int64) error {
 		return &storeError{error: err, plan: id}
 	}
 	return s.in.Waiting.Drop(book.Folder)
+}
+
+// takeSaid is takeIn with what the owner said yes to, "" if nothing was asked.
+func (s *Service) takeSaid(book Arrival, id int64, shown string) error {
+	s.in.agree(id, shown)
+	defer s.in.done(id)
+	return s.takeIn(book, id)
 }
 
 // storeError is why a preview was not taken in.

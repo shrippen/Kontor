@@ -119,6 +119,14 @@ func (b BookEntry) Tagged() Book {
 type BookFile struct {
 	File
 	Problem string // why it cannot be read, or ""
+	// Said is what an audio file names. Only a book of the inbox keeps it.
+	Said *BookSaid `json:",omitempty"`
+}
+
+// BookSaid is the book a file names in its tags.
+type BookSaid struct {
+	Title   string
+	Authors []string
 }
 
 // PeopleSep stands between the names of several people in one tag of a book:
