@@ -17,6 +17,17 @@ func (w *Writer) HookRmdir(refuse func(dir string) error) {
 	}
 }
 
+// HookChown lets a test stand before each change of an owner or group.
+func (w *Writer) HookChown(refuse func(path string, uid, gid int) error) {
+	changing := w.chown
+	w.chown = func(path string, uid, gid int) error {
+		if err := refuse(path, uid, gid); err != nil {
+			return err
+		}
+		return changing(path, uid, gid)
+	}
+}
+
 // Hook lets a test stand between a move and the disk: around gets each
 // rename, copy and removal, and apart says which paths are to count as on
 // two file systems. Call it after UseCopy.
