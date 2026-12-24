@@ -158,7 +158,7 @@ edit, cover, lyrics, moving folders, undo):
   folders (`services/change` runs one change at a time under a lock of its own), and the
   other runs (scan of the music and of each library of audiobooks, damage check, comparing albums with MusicBrainz, backup and the inbox watch are goroutines of `cmd/kontor`;
   `watch` serves a queue of its own, so its requests run while read-only and delay no import, and so
-  does the inbox of `books`, as joining takes long, with a further one for what it asks of Audible and one for what is put right on the shelf; the limit
+  does the inbox of `books`, as joining takes long, with a further one for what it asks of Audible one for what is put right on the shelf and one for the looks around the books; the limit
   of one request per second to MusicBrainz holds per process).
 - Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
   new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the

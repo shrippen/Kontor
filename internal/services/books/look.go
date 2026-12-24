@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io/fs"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -31,11 +30,10 @@ const lookFresh = 10 * time.Minute
 
 // looked is what the last look at a library saw.
 type looked struct {
-	mu    sync.Mutex
-	of    string // the books it was for, see lookFor; "" before the first
-	at    time.Time
-	files besides
-	full  map[string]FixWhy // by folder of the book: what is wrong with its place
+	mu   sync.Mutex
+	of   string             // the books it was for, see lookFor; "" before the first
+	at   time.Time          // when it was over
+	left map[string]FixSkip // what holds a book back, by its folder
 }
 
 // lookFor stands for the books of a library and where those that can move go: a
@@ -63,14 +61,11 @@ func (s *looked) sort(fixes []FolderFix, left []FixSkip) ([]FolderFix, []FixSkip
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	fixes = slices.DeleteFunc(fixes, func(fix FolderFix) bool {
-		one := FixSkip{Folder: fix.Folder, Want: fix.Want, Why: s.full[fix.Folder], Beside: s.files.of(fix)}
-		if one.Beside != nil {
-			one.Why = fixBeside
-		}
-		if one.Why != "" {
+		one, held := s.left[fix.Folder]
+		if held {
 			left = append(left, one)
 		}
-		return one.Why != ""
+		return held
 	})
 	slices.SortFunc(left, func(a, b FixSkip) int { return strings.Compare(a.Folder, b.Folder) })
 	return fixes, left
@@ -126,57 +121,81 @@ func (s *Service) lookAt(lib *shelf) error {
 	return s.in.Looks.Add(jobs.Job{Kind: askLook, Key: lib.Name, Run: lib.lookAround})
 }
 
-// lookAround is the job behind lookAt. It reads names alone.
+// lookAround is the job behind lookAt. It reads names alone. It fails only if the
+// library itself cannot be read: all else is told of the book it is about.
 func (l *shelf) lookAround(ctx context.Context) error {
 	fixes, _, err := l.misplaced()
 	if err != nil {
 		return err
 	}
-	of, at, files, full := lookFor(fixes), time.Now(), besides{}, map[string]FixWhy{}
+	of, found := lookFor(fixes), map[string]FixSkip{}
+	var around besides
 	if len(fixes) > 0 {
-		if files, err = l.besides(ctx, ".", fixes[0].up); err != nil {
+		if around, err = l.besides(ctx, ".", fixes[0].up); err != nil {
 			return err
 		}
 	}
 	for _, fix := range fixes {
+		if one := l.obstructed(ctx, fix, around); one.Why != "" {
+			found[fix.Folder] = one
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
-		}
-		if full[fix.Folder], err = l.landing(fix); err != nil {
-			return err
 		}
 	}
 
 	l.seen.mu.Lock()
 	defer l.seen.mu.Unlock()
-	l.seen.of, l.seen.at, l.seen.files, l.seen.full = of, at, files, full
+	l.seen.of, l.seen.at, l.seen.left = of, time.Now(), found
 	return nil
 }
 
-// landing says what is wrong with the folder a book is to go to, by the measure of
-// the change that moves it, or "".
-func (l *shelf) landing(fix FolderFix) (FixWhy, error) {
+// obstructed says why a book cannot be moved as the disk is now, or nothing. List
+// and run both ask it.
+func (l *shelf) obstructed(ctx context.Context, fix FolderFix, around besides) FixSkip {
+	if one := around.holds(fix); one.Why != "" {
+		return one
+	}
+	return l.landing(ctx, fix)
+}
+
+// landing says why a book cannot go to its folder as that is now, or nothing: by
+// the measure of the change that moves it. What keeps Kontor from telling is a
+// reason too, and holds up no other book.
+func (l *shelf) landing(ctx context.Context, fix FolderFix) FixSkip {
 	from, to := model.Place{Root: model.RootLibrary, Rel: fix.Folder}, model.Place{Root: model.RootLibrary, Rel: fix.Want}
+	out := FixSkip{Folder: fix.Folder, Want: fix.Want}
+	fail := func(why FixWhy, files ...string) FixSkip {
+		out.Why, out.Files = why, files
+		return out
+	}
+	if name, err := scan.Obstacle(l.Folders, to); err != nil {
+		return fail(fixShut, name)
+	} else if name != "" {
+		return fail(fixWay, name)
+	}
 	one, err := scan.Within(l.Folders, from, to)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil // gone since the scan: the run says so
-	}
-	if err != nil {
-		return "", err
-	}
-	if one {
-		return fixOne, nil
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return fail(fixChanged)
+	case err != nil:
+		return skipped(fix.Folder, err)
+	case one:
+		return fail(fixOne)
 	}
 
-	names, err := scan.Every(l.Folders, to)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
+	names, shut, err := scan.Outside(ctx, l.Folders, to, func(folder string) bool { return folder == fix.Folder })
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return FixSkip{}
+	case err != nil:
+		return fail(fixShut, fix.Want)
+	case len(shut) > 0:
+		return fail(fixShut, shut...)
+	case len(names) > 0:
+		return fail(fixFull, names...)
 	}
-	others := slices.ContainsFunc(names, func(name string) bool { return !inside(fix.Folder, path.Join(fix.Want, name)) })
-	if err != nil || others {
-		return fixFull, nil // what cannot be read is there
-	}
-	return "", nil
+	return FixSkip{}
 }
 
 // ways are the books by their places, to tell which one is in the way of another.
@@ -221,6 +240,10 @@ func (w ways) of(i int) string {
 	return ""
 }
 
+// Holds says whether the book lies in the very folder it is to go to, beside the
+// files that are in the way: what the owner clears there must not be the book.
+func (f FixSkip) Holds() bool { return f.Why == fixFull && inside(f.Want, f.Folder) }
+
 // LeftOver are the books left out for one reason.
 type LeftOver struct {
 	Why   FixWhy
@@ -247,7 +270,7 @@ func LeftOvers(left []FixSkip) (out []LeftOver) {
 // that name different books. A list does not know it, and offers them again.
 func (f Fixing) Late(offered []Pick) (out []FixSkip) {
 	for _, one := range f.Skipped {
-		known := one.Why == fixBeside || one.Why == fixFull || one.Why == fixOne // the look sees these
+		known := slices.Contains([]FixWhy{fixBeside, fixFull, fixOne, fixWay, fixShut}, one.Why) // the look sees these
 		if !known && slices.Contains(offered, Pick{Folder: one.Folder, Seen: one.Seen}) {
 			out = append(out, one)
 		}

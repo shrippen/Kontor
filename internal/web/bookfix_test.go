@@ -239,11 +239,11 @@ func TestFixFoldersHeld(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := folderList(t, server, "außen vor: 8", "<code>Ann/&lt;all&gt;.pdf</code><br>Betroffene Bücher (7):", "und 2 weitere",
-		"lege es in Ann/g/Audio", "nenne es author.png", "außerhalb von Ann,", "außerhalb von Bob,", "<code>Bob/.old/1.mp3</code>", "wohl ein eigenes Buch")
+		"lege sie in Ann/g/Audio", "nenne es author.png", "außerhalb von Ann,", "außerhalb von Bob,", "<code>Bob/.old/1.mp3</code>", "wohl ein eigenes Buch")
 	if strings.Count(body, "&lt;all&gt;.pdf") != 1 || len(picked(body)["buch"]) != 0 {
 		t.Error("named for each book, or offered")
 	}
-	if strings.Contains(body, "lege es in Bob/x") {
+	if strings.Contains(body, "lege sie in Bob/x") {
 		t.Error("audio is told to go into a book")
 	}
 }

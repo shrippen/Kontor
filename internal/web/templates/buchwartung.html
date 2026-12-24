@@ -77,12 +77,12 @@
   <li>{{t $l "care.beside.none" .Top}}</li>
   {{with .Picture}}<li>{{t $l "care.beside.author" .}}</li>{{end}}</ul></li>{{end}}</ul>{{end}}
 {{with leftovers $left}}{{$parts := false}}{{range .}}<p><strong>{{t $l (print "care.short." .Why)}}.</strong> {{t $l (print "care.why." .Why)}}{{if or (eq .Why "taken") (eq .Why "parts")}}{{$parts = true}}{{end}}</p>
-<ul class="reasons">{{range .Books}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>{{with .Err}}: {{.}}{{end}}{{if and .Want (or (eq .Why "taken") (eq .Why "full"))}} → {{.Want}}{{end}}{{with .By}}. {{t $l "care.why.by"}} <a href="{{bookURL $lib .}}">{{.}}</a>{{end}}</li>{{end}}</ul>{{end}}
+<ul class="reasons">{{range .Books}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>{{with .Err}}: {{.}}{{end}}{{if and .Want (or (eq .Why "taken") (eq .Why "full"))}} → {{.Want}}{{end}}{{with .By}}. {{t $l "care.why.by"}} <a href="{{bookURL $lib .}}">{{.}}</a>{{end}}{{with .Files}}: {{template "some" (list $l . "")}}{{end}}{{if .Holds}}. {{t $l "care.why.itself" .Folder}}{{end}}</li>{{end}}</ul>{{end}}
 {{if $parts}}<p>{{t $l "care.parts"}}</p>{{end}}
 <p class="sub">{{t $l "care.left.then"}}</p>{{end}}</details>{{end}}
 
 {{/* some names the first of many files or books, and how many more there are: (language, names, library or "" for files). */}}
-{{define "some"}}{{$l := index . 0}}{{$names := index . 1}}{{$lib := index . 2}}{{range $i, $n := first $names}}{{if $i}}, {{end}}{{if $lib}}<a href="{{bookURL $lib $n}}">{{$n}}</a>{{else}}<code>{{$n}}</code>{{end}}{{end}}{{with more $names}} {{t $l "care.more" (num $l .)}}{{end}}{{end}}
+{{define "some"}}{{$l := index . 0}}{{$names := index . 1}}{{$lib := index . 2}}{{range $i, $n := first $names}}{{if $i}}, {{end}}{{if $lib}}<a href="{{bookURL $lib $n}}">{{$n}}</a>{{else}}<code>{{$n}}</code>{{if hidden $n}} ({{t $l "care.hidden"}}){{end}}{{end}}{{end}}{{with more $names}} {{t $l "care.more" (num $l .)}}{{end}}{{end}}
 
 {{/* picking has the button for the picked books, and links that tick all or none: (language, library, kind, label, value of neu).
      Return on a tick presses the first button of the form: one that only asks. */}}

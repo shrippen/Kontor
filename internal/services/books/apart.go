@@ -176,51 +176,82 @@ type Beside struct {
 	Files []string // by their paths in the library
 }
 
-// besides are the files of no book, by the deepest folder that holds books.
-type besides map[string]struct {
+// besides is what lies around the books, by the deepest folder that holds books.
+type besides struct {
+	files map[string]stray
+	shut  map[string][]string // the folders that cannot be read
+}
+
+// stray are the files of no book in a folder.
+type stray struct {
 	all    []string
 	others []string // without the pictures that lie in that very folder
 }
 
 // besides looks for the files of no book in a folder and all below it: the list
 // asks for the whole library, a run for what is around one book, and both get the
-// same of it. Only folders are read, and none that is all one book's. A folder that
-// cannot be opened counts as a file, as nobody knows what is in it.
+// same of it. Only folders are read, and none that is all one book's.
 func (l *shelf) besides(ctx context.Context, folder string, up parents) (besides, error) {
 	skip := func(at string) bool {
 		return up.books[at] && up.holds[at] == 1 || path.Dir(at) == "." && up.holds[at] == 0
 	}
-	names, err := scan.Outside(ctx, l.Folders, model.Place{Root: model.RootLibrary, Rel: folder}, skip)
+	names, shut, err := scan.Outside(ctx, l.Folders, model.Place{Root: model.RootLibrary, Rel: folder}, skip)
 	if err != nil {
-		return nil, err
+		return besides{}, err
 	}
 
-	out := besides{}
+	out := besides{files: map[string]stray{}, shut: map[string][]string{}}
 	for _, name := range names {
-		at := path.Dir(name)
-		for at != "." && up.holds[at] == 0 {
-			at = path.Dir(at)
-		}
+		at := up.around(path.Dir(name))
 		if at == "." || up.books[at] || ofNoBook(name) {
 			continue
 		}
-		one := out[at]
+		one := out.files[at]
 		one.all = append(one.all, name)
 		if path.Dir(name) != at || !isPicture(name) {
 			one.others = append(one.others, name)
 		}
-		out[at] = one
+		out.files[at] = one
+	}
+	for _, name := range shut {
+		if at := up.around(name); at == name || !up.books[at] {
+			out.shut[at] = append(out.shut[at], name)
+		}
 	}
 	return out, nil
 }
 
-// of are those that hold a book back: all in the folders above it. The folder
+// around is the folder itself, or the deepest one above it, that holds a book; "."
+// without any.
+func (p parents) around(folder string) string {
+	for folder != "." && p.holds[folder] == 0 {
+		folder = path.Dir(folder)
+	}
+	return folder
+}
+
+// holds says why what lies around a book keeps it, or nothing. In a folder that
+// cannot be read may lie what is its own.
+func (b besides) holds(fix FolderFix) FixSkip {
+	out := FixSkip{Folder: fix.Folder, Want: fix.Want}
+	for up := range above(fix.Folder) {
+		out.Files = append(out.Files, b.shut[up]...)
+	}
+	if out.Files != nil {
+		out.Why = fixShut
+	} else if out.Beside = b.of(fix); out.Beside != nil {
+		out.Why = fixBeside
+	}
+	return out
+}
+
+// of are the files that hold a book back: all in the folders above it. The folder
 // of its author or series may keep its pictures.
 func (b besides) of(fix FolderFix) (out []Beside) {
 	for up := range above(fix.Folder) {
-		files := b[up].all
+		files := b.files[up].all
 		if fix.ofMany(up) {
-			files = b[up].others
+			files = b.files[up].others
 		}
 		if len(files) > 0 {
 			out = append(out, Beside{At: up, Files: files})

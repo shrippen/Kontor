@@ -82,11 +82,15 @@ func around(file string, books map[string]audio) (at string, owned bool) {
 	return "", false
 }
 
-// filled works out whether a file, or a folder of a book, lies where a book belongs.
-func filled(fix, want string, others []string) bool {
-	return slices.ContainsFunc(others, func(file string) bool {
-		return strings.HasPrefix(file, want+"/") && !strings.HasPrefix(file, fix+"/")
-	})
+// filled works out which files lie where a book belongs, without its own.
+func filled(fix, want string, others []string) (out []string) {
+	for _, file := range others {
+		if strings.HasPrefix(file, want+"/") && !strings.HasPrefix(file, fix+"/") && !slices.Contains(out, file) {
+			out = append(out, file)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // movesAtOnce is movesAll without the pauses of AwaitFix.
@@ -124,8 +128,8 @@ func TestMoveJungle(t *testing.T) {
 						one.namesAll(t, books, others)
 					case fixFull:
 						full.Add(1)
-						if !filled(one.Folder, one.Want, others) {
-							t.Errorf("%s: nothing lies in %s", one.Folder, one.Want)
+						if want := filled(one.Folder, one.Want, others); len(want) == 0 || !slices.Equal(one.Files, want) {
+							t.Errorf("%s names %q in %s, want %q", one.Folder, one.Files, one.Want, want)
 						}
 					}
 				}

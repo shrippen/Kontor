@@ -31,6 +31,10 @@ func (o tidy) at(name string) string {
 // file writes a file: audio of an album and an author, "Fog|Ann", or any other.
 func (o tidy) file(name, tags string) {
 	o.Helper()
+	if to, link := strings.CutPrefix(tags, "->"); link {
+		o.must(os.Symlink(o.at(to), o.at(name)))
+		return
+	}
 	album, author, sounds := strings.Cut(tags, "|")
 	if !sounds {
 		o.must(os.MkdirAll(filepath.Dir(o.at(name)), 0o755))
@@ -90,7 +94,7 @@ type advice struct {
 }
 
 const (
-	partsJoin = "jeden Teil mit allem darin als Unterordner CD1, CD2"
+	partsJoin = "den ersten Teil mit allem darin als Unterordner CD1"
 	partsStay = "Ist einer eine m4b, lass sie, wie sie sind"
 	never     = "Teile eines Buchs, etwa Teil 1 und Teil 2, sind kein Doppel"
 )
@@ -105,7 +109,7 @@ var advices = map[string]advice{
 
 	"taken, a copy": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/y/1.m4b": "Fog|Ann"}, says: []string{never, "Ist es sicher dasselbe doppelt", "Im Weg:"},
 		do: func(o tidy) { o.move("Ann/x", "../x") }, moves: []string{"Ann/y"}},
-	"taken, one title": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/y/1.m4b": "Fog|Ann"}, says: []string{"gib einem einen eigenen (ALBUM)"},
+	"taken, one title": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/y/1.m4b": "Fog|Ann"}, says: []string{"gib nur einem einen anderen (ALBUM)"},
 		do: func(o tidy) { o.file("Ann/x/1.m4b", "Sea|Ann") }, moves: []string{"Ann/x", "Ann/y"}},
 	"taken, parts": {files: map[string]string{"Ann/Nebel/Teil 1/1.mp3": "Fog|Ann", "Ann/Nebel/Teil 1/cover.txt": "one", "Ann/Nebel/Teil 2/1.mp3": "Fog|Ann"}, says: []string{never, partsJoin},
 		do: func(o tidy) { o.move("Ann/Nebel/Teil 1", "Ann/new/CD1"); o.move("Ann/Nebel/Teil 2", "Ann/new/CD2") }, moves: []string{"Ann/new"}},
@@ -113,6 +117,8 @@ var advices = map[string]advice{
 		do: func(tidy) {}, stays: "taken"},
 	"taken, loose above": {files: map[string]string{"Ann/loose.m4b": "Sun|Ann", "Ann/x/1.m4b": "Fog|Ann", "Ann/y/1.m4b": "Sea|Ann"}, says: []string{`Im Weg: <a href="/hoerbuecher/Novels%20&amp;%20Plays/buch/Ann">Ann</a>`, "folge zuerst dem Rat dort", "in einen neuen, leeren Ordner"},
 		do: func(o tidy) { o.move("Ann/loose.m4b", "Ann/new/loose.m4b") }, moves: []string{"Ann/new", "Ann/x", "Ann/y"}},
+	"taken, offered itself": {files: map[string]string{"Ann/Fog/1.m4b": "Sea|Ann", "Ann/x/1.m4b": "Fog|Ann"}, says: []string{"Bietet Kontor es oben zum Verschieben an, verschiebe es zuerst"},
+		do: func(o tidy) { o.move("Ann/Fog", "Ann/Sea") }, moves: []string{"Ann/x"}},
 	"taken, swapped": {files: map[string]string{"Ann/Fog/1.m4b": "Sea|Ann", "Ann/Sea/1.m4b": "Fog|Ann"}, says: []string{"am Platz des anderen", "einen freien Namen"},
 		do: func(o tidy) { o.move("Ann/Fog", "Ann/free") }, moves: []string{"Ann/Sea"}},
 
@@ -152,7 +158,7 @@ var advices = map[string]advice{
 	"holds its place": {files: map[string]string{"Cid/1.m4b": "Deep|Cid"}, says: []string{"oder der Soll-Ordner läge darin"},
 		do: func(o tidy) { o.move("Cid/1.m4b", "Cid/new/1.m4b") }, moves: []string{"Cid/new"}},
 
-	"beside, its own": {files: map[string]string{"Ann/Nebel/Audio/1.m4b": "Fog|Ann", "Ann/Nebel/cover.jpg": "x"}, says: []string{"lege es in Ann/Nebel/Audio"},
+	"beside, its own": {files: map[string]string{"Ann/Nebel/Audio/1.m4b": "Fog|Ann", "Ann/Nebel/cover.jpg": "x"}, says: []string{"lege sie in Ann/Nebel/Audio"},
 		do: func(o tidy) { o.move("Ann/Nebel/cover.jpg", "Ann/Nebel/Audio/cover.jpg") }, moves: []string{"Ann/Nebel/Audio"}},
 	"beside, of none": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/map.pdf": "x"}, says: []string{"außerhalb von Ann,"},
 		do: func(o tidy) { o.move("Ann/map.pdf", "../map.pdf") }, moves: []string{"Ann/x"}},
@@ -160,14 +166,47 @@ var advices = map[string]advice{
 		do: func(o tidy) { o.move("Lee, Ann/me.jpg", "Lee, Ann/author.jpg") }, moves: []string{"Lee, Ann/x"}},
 	"beside, audio": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/.old/1.mp3": "Sea|Ann"}, says: []string{"oder ein fehlender Teil", "nicht mit einem Punkt beginnt"},
 		do: func(o tidy) { o.move("Ann/.old/1.mp3", "Ann/new/1.mp3") }, moves: []string{"Ann/new", "Ann/x"}},
-	"full": {files: map[string]string{"x/1.m4b": "Fog|Ann", "Ann/Fog/map.pdf": "x"}, says: []string{"aber lösche sie nicht"},
-		do: func(o tidy) { o.move("Ann/Fog", "../Fog") }, moves: []string{"x"}},
+	"full": {files: map[string]string{"x/1.m4b": "Fog|Ann", "Ann/Fog/map.pdf": "x"}, says: []string{"aber lösche sie nicht", "<code>Ann/Fog/map.pdf</code></li>"},
+		do: func(o tidy) { o.move("Ann/Fog/map.pdf", "../map.pdf") }, moves: []string{"x"}},
+	"full, the book in it": {files: map[string]string{"Ann/Fog/Audio/1.m4b": "Fog|Ann", "Ann/Fog/.DS_Store": "x"}, says: []string{"Lege genau sie", "<code>Ann/Fog/.DS_Store</code> (versteckt). Der Ordner Ann/Fog/Audio ist dein Buch: Lass ihn"},
+		do: func(o tidy) { o.move("Ann/Fog/.DS_Store", "../.DS_Store") }, moves: []string{"Ann/Fog/Audio"}},
+	"full, only of a system": {files: map[string]string{"x/1.m4b": "Fog|Ann", "Ann/Fog/@eaDir/1.jpg": "x"}, says: []string{"<code>Ann/Fog/@eaDir/1.jpg</code>"},
+		do: func(o tidy) { o.move("Ann/Fog/@eaDir/1.jpg", "../1.jpg") }, moves: []string{"x"}},
+	"way, a file": {files: map[string]string{"x/1.m4b": "Fog|Ann", "Ann": "x"}, says: []string{"einen anderen Namen", "<code>Ann</code>"},
+		do: func(o tidy) { o.move("Ann", "Ann.txt") }, moves: []string{"x"}},
+	"way, a link to books": {files: map[string]string{"x/1.m4b": "Fog|Ann", "../more/Sea/1.m4b": "Sea|Ann", "Ann": "->../more"}, says: []string{"lass alles, wie es ist", "<code>Ann</code>"},
+		do: func(tidy) {}, stays: "way"},
+}
+
+// clumsy is what the owner makes of the same advice who reads it in haste. He may
+// have to go on, but every book is still told of.
+var clumsy = map[string]advice{
+	"parts thrown together": {files: map[string]string{"Ann/a/1.mp3": "Fog|Ann", "Ann/b/1.mp3": "Fog|Ann"}, says: []string{"Ersetze nie eine Datei", "benenne vorher um"},
+		do: func(o tidy) { o.move("Ann/a/1.mp3", "Ann/new/1.mp3"); o.move("Ann/b/1.mp3", "Ann/new/1 (2).mp3") }, moves: []string{"Ann/new"}},
+	"one part into the other": {files: map[string]string{"Ann/a/1.mp3": "Fog|Ann", "Ann/b/1.mp3": "Fog|Ann"}, says: []string{"als Unterordner CD1"},
+		do: func(o tidy) { o.move("Ann/b", "Ann/a/CD2") }, moves: []string{"Ann/a"}},
+	"parts in m4b after all": {files: map[string]string{"Ann/a/1.m4b": "Fog Teil 1|Ann", "Ann/b/1.m4b": "Fog Teil 2|Ann"}, says: []string{partsStay},
+		do: func(o tidy) { o.move("Ann/a", "Ann/new/CD1"); o.move("Ann/b", "Ann/new/CD2") }, stays: "several"},
+	"parts, a title forgotten": {files: map[string]string{"Ann/a/1.mp3": "Fog Teil 1|Ann", "Ann/b/1.mp3": "Fog Teil 2|Ann"}, says: []string{"Gib allen Dateien denselben Titel"},
+		do: func(o tidy) { o.move("Ann/a", "Ann/new/CD1"); o.move("Ann/b", "Ann/new/CD2") }, moves: []string{"Ann/new"}}, // the run says "mixed"
+	"both of a pair renamed": {files: map[string]string{"Ann/Fog/1.m4b": "Sea|Ann", "Ann/Sea/1.m4b": "Fog|Ann"}, says: []string{"nur dem Ordner des einen"},
+		do: func(o tidy) { o.move("Ann/Fog", "Ann/f"); o.move("Ann/Sea", "Ann/s") }, moves: []string{"Ann/f", "Ann/s"}},
+	"others of two books": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/x/2.m4b": "Sea|Ann", "Ann/x/3.m4b": "Sun|Ann"}, says: []string{"in einen eigenen, neuen Ordner"},
+		do: func(o tidy) { o.move("Ann/x/2.m4b", "Ann/new/2.m4b"); o.move("Ann/x/3.m4b", "Ann/new/3.m4b") }, moves: []string{"Ann/x"}, stays: "several"},
+	"the inner book too": {files: map[string]string{"Ann/j/1.m4b": "Fog|Ann", "Ann/j/In/1.m4b": "Sea|Ann"}, says: []string{"Die Ordner der anderen Bücher lässt du liegen"},
+		do: func(o tidy) { o.move("Ann/j", "Ann/new") }, moves: []string{"Ann/new/In"}, stays: "holds"},
+	"the old file beside the new": {files: map[string]string{"Ann/x/1.mp3": "Fog|Ann", "Ann/x/2.m4a": "broken"}, says: []string{"hebe die alte auf"},
+		do: func(o tidy) { o.file("Ann/x/2.mp3", "Fog|Ann") }, stays: "unread"},
+	"a file into the wrong book": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/y/1.m4b": "Sea|Ann", "Ann/.old/1.mp3": "Sun|Ann"}, says: []string{"Lege sie nie in den Ordner eines anderen Buchs"},
+		do: func(o tidy) { o.move("Ann/.old/1.mp3", "Ann/x/1.mp3") }, moves: []string{"Ann/y"}, stays: "several"},
 }
 
 // Who does what the page says loses no file, and gets on: the book can be moved
 // then, or the page has said that it stays.
 func TestAdvice(t *testing.T) {
-	for name, c := range advices {
+	all := maps.Clone(advices)
+	maps.Copy(all, clumsy)
+	for name, c := range all {
 		t.Run(name, func(t *testing.T) {
 			server, service, _, root := fixing(t, nil)
 			o := tidy{t, root, t.TempDir()}
@@ -225,18 +264,14 @@ func TestAdviceLate(t *testing.T) {
 			says: []string{"lege jedes in einen eigenen, neuen Ordner"}, do: func(o tidy) { o.move("Ann/x/2.mp3", "Ann/new/2.mp3") }, moves: []string{"Ann/new", "Ann/x"}}},
 		"mixed, one book": {short: "Die Dateien nennen verschiedene Alben", advice: advice{files: map[string]string{"Ann/x/1.mp3": "One|Ann", "Ann/x/2.mp3": "Two|Ann"},
 			says: []string{"dasselbe Album und denselben Künstler"}, do: func(o tidy) { o.file("Ann/x/1.mp3", "Fog|Ann"); o.file("Ann/x/2.mp3", "Fog|Ann") }, moves: []string{"Ann/x"}}},
-		"link": {short: "Eine Datei ist eine Verknüpfung", advice: advice{files: map[string]string{"Ann/x/1.mp3": "Fog|Ann", "../map.pdf": "a map", "Ann/x/map.pdf": "->"},
-			says: []string{"auf die sie zeigt"}, do: func(o tidy) { o.must(os.Remove(o.at("Ann/x/map.pdf"))); o.file("Ann/x/map.pdf", "a map") }, moves: []string{"Ann/x"}}},
+		"link": {short: "Eine Datei ist eine Verknüpfung", advice: advice{files: map[string]string{"Ann/x/1.mp3": "Fog|Ann", "../map.pdf": "a map", "Ann/x/map.pdf": "->../map.pdf"},
+			says: []string{"nimm nur die Verknüpfung heraus"}, do: func(o tidy) { o.must(os.Remove(o.at("Ann/x/map.pdf"))); o.file("Ann/x/map.pdf", "a map") }, moves: []string{"Ann/x"}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			server, service, begin, root := fixing(t, nil)
 			begin()
 			o := tidy{t, root, t.TempDir()}
 			for _, file := range slices.Sorted(maps.Keys(c.files)) {
-				if c.files[file] == "->" {
-					o.must(os.Symlink(o.at("../map.pdf"), o.at(file)))
-					continue
-				}
 				o.file(file, c.files[file])
 			}
 			scan := func() {

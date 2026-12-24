@@ -189,14 +189,14 @@ func (s *Service) fixFolder(ctx context.Context, lib *shelf, pick Pick) error {
 	} else if sameName(to) != sameName(fix.to()) {
 		return errChanged
 	}
+	var around besides
 	if top(fix.Folder) != fix.Folder {
-		around, err := lib.besides(ctx, top(fix.Folder), fix.up)
-		if err != nil {
+		if around, err = lib.besides(ctx, top(fix.Folder), fix.up); err != nil {
 			return err
 		}
-		if files := around.of(fix); files != nil {
-			return FixSkip{Why: fixBeside, Beside: files}
-		}
+	}
+	if one := lib.obstructed(ctx, fix, around); one.Why != "" {
+		return one
 	}
 
 	return lib.move(ctx, fix)

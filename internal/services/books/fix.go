@@ -64,6 +64,8 @@ const (
 	fixMixed   FixWhy = "mixed"   // its files name different books
 	fixBeside  FixWhy = "beside"  // Beside, files around its folder, may be its
 	fixParts   FixWhy = "parts"   // one of many folders of a book
+	fixWay     FixWhy = "way"     // Files, a link or a file where a folder of its place would be
+	fixShut    FixWhy = "shut"    // Files, folders nobody can look into
 	fixOpen    FixWhy = "open"    // a change of the book is not over
 	fixFailed  FixWhy = "failed"  // see Err
 )
@@ -77,6 +79,7 @@ type FixSkip struct {
 	Want   string   // the folder it belongs into, or ""
 	By     string   // the book that is in the way there, or ""
 	Beside []Beside // the files that hold it back
+	Files  []string // what is in the way where it belongs, by the paths in the library
 	Err    string
 }
 
