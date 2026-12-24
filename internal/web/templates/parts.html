@@ -45,6 +45,9 @@
 {{else if .Why}}<span class="sub">{{if .Other}}{{t $l (print "history.why." .Why) (str .Other)}}{{else if eq .Why "library"}}{{t $l "history.why.library" .Library}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</span>{{end}}
 {{end}}{{end}}
 
+{{/* back is the button that takes back what stands of a run, if anything does: (language, run). */}}
+{{define "back"}}{{$l := index . 0}}{{with index . 1}}{{if .Changes}}<form method="post" action="{{careURL .Library}}/zuruecknehmen"><input type="hidden" name="durchgang" value="{{.Run}}"><button class="btn btn-outline btn-sm">{{t $l "care.back.all" (num $l (len .Changes))}}</button></form>{{end}}{{end}}{{end}}
+
 {{/* check is a Kante checkbox: (name, value, on, text). */}}
 {{define "check"}}<label class="check"><input type="checkbox" name="{{index . 0}}" value="{{index . 1}}"{{if index . 2}} checked{{end}}><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span>{{index . 3}}</label>{{end}}
 

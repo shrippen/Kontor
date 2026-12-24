@@ -198,11 +198,25 @@ func (s *Service) refusal(c model.Change) (Why, int64, error) {
 		}
 	}
 
+	return outdated(log, c)
+}
+
+// outdated is refusal for what came later. Where the files alone decide nothing does:
+// the page that asks names it.
+func outdated(log *repos.Changes, c model.Change) (Why, int64, error) {
+	if c.Kind.ByFiles() {
+		return "", 0, nil
+	}
 	later, err := log.Later(c)
 	if err != nil || later != 0 {
 		return whyLater, later, err
 	}
 	return "", 0, nil
+}
+
+// Newer returns the change that had better go back before this one, or 0.
+func (s *Service) Newer(e Entry) (int64, error) {
+	return s.log.Of(e.Library).Newer([]model.Change{e.Change})
 }
 
 // AskUndo queues taking an applied change back.

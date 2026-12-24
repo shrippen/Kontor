@@ -142,6 +142,28 @@ care.refused.laeuft: "Es läuft schon ein Durchgang. Diese Auswahl kam nicht daz
 care.refused.keins: "Kein Buch ausgewählt, nichts geändert."
 care.refused.aus: "Der Schalter „nur lesen“ ist an: Kontor ändert nichts."
 care.refused.voll: "Es warten schon zu viele Aufträge. Versuche es später noch einmal."
+care.refused.zurueck: "Von diesem Durchgang ist nichts mehr zurückzunehmen."
+care.back.all: "Alle dieses Durchgangs zurücknehmen (%s)"
+care.back.title: Durchgang zurücknehmen?
+care.back.count: "Änderungen, die noch gelten: %s"
+care.back.warn: "Jedes Buch kommt in den Zustand vor dem Durchgang. Was du seitdem geändert hast, bleibt, mit Grund. Nichts wird endgültig gelöscht."
+care.back.yes: "Ja, alle zurücknehmen"
+care.back.sum: "Durchgang zurückgenommen: %s von %s Büchern."
+care.back.skipped: "Nicht zurückgenommen: %s"
+care.short.later: "Eine spätere Änderung gilt noch"
+care.why.later: "Willst du auch sie nicht mehr, nimm zuerst sie zurück. Sonst lass alles, wie es ist."
+care.short.gone: "Dateien liegen nicht mehr dort, wohin Kontor sie gelegt hat"
+care.why.gone: "Hast du sie oder den Ordner umbenannt oder verschoben, mach nur das rückgängig. Sonst lass alles, wie es ist."
+care.short.new: "Seitdem kamen Dateien dazu"
+care.why.new: "Lege nur die genannten Dateien an einen Ort außerhalb der Bibliothek und hebe sie auf. Steht dabei „Im Weg“, lege den ganzen Ordner jedes genannten Buchs an einen freien Ort in der Bibliothek."
+care.short.since: "Dateien wurden seitdem geändert"
+care.why.since: "Kontor überschreibt sie nicht. Das Buch bleibt, wie es ist."
+care.short.old: "Am alten Ort liegen Dateien"
+care.why.old: "Steht dabei „Im Weg“, liegt dort ein anderes Buch: Lass alles, wie es ist. Sonst lege nur die genannten Dateien an einen Ort außerhalb der Bibliothek und hebe sie auf."
+care.short.over: "Auf dem Weg zum alten Ort steht eine Verknüpfung oder eine Datei"
+care.why.over: "Ist es eine Verknüpfung auf einen Ordner mit Büchern, lass alles, wie es ist: Kontor verschiebt nichts durch sie hindurch. Sonst gib ihr oder der Datei einen anderen Namen."
+care.short.trash: "Die alte Datei fehlt im Papierkorb oder ist verändert"
+care.why.trash: "Kontor kann sie nicht zurückholen. Die neue bleibt."
 care.short.unread: "Noch nicht ganz gelesen"
 care.short.coming: "Wird noch eingelesen"
 care.short.author: "Kein Autor in den Tags"
@@ -209,7 +231,7 @@ care.folder.m4b: "Name der m4b"
 care.folder.many: "%s Audiodateien, Namen bleiben"
 care.folder.same: "bleibt"
 care.folder.save: "Ausgewählte verschieben"
-care.folder.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen. Ordner, die dabei leer werden, entfernt Kontor. Unterordner, die schon leer waren, bleiben am alten Ort. Wird durch den Durchgang ein Soll-Ordner frei, steht das nächste Buch danach in der Liste."
+care.folder.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen, der Durchgang auch als Ganzes. Ordner, die dabei leer werden, entfernt Kontor. Unterordner, die schon leer waren, bleiben am alten Ort. Wird durch den Durchgang ein Soll-Ordner frei, steht das nächste Buch danach in der Liste."
 care.text.hint: "Prüfe die Umlaute im neuen Text. Wo sie nicht stimmen, nimm den Haken heraus."
 care.text.all: Alle auswählen
 care.text.none: Keins auswählen
@@ -219,7 +241,7 @@ care.text.was.short: Andere zeigen
 care.text.will.short: Kontor speichert
 care.text.was: So zeigen es andere Programme
 care.text.will: So wird es gespeichert
-care.text.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen. Die alte Datei kommt in den Papierkorb der Bibliothek."
+care.text.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen, der Durchgang auch als Ganzes. Die alte Datei kommt in den Papierkorb der Bibliothek."
 care.text.save: Ausgewählte speichern
 hint.book.nested: Ordner gehört nicht nur diesem Buch
 hint.book.nested.text: "Die Audiodateien liegen neben anderen Büchern, direkt in der Bibliothek oder weiter oben, als es die Regeln wollen. Verschiebe oder benenne diesen Ordner nicht: Alles darin ginge mit, und im Eingang würde daraus ein einziges Buch. Lege zuerst nur die Dateien dieses Buchs in einen eigenen, neuen Ordner; sind es mehrere Bücher, jedes in seinen."
@@ -620,6 +642,7 @@ history.why.undone: Schon zurückgenommen.
 history.why.failed: Fehlgeschlagen, nichts geändert.
 history.why.undo: Ein Rückgängig lässt sich nicht zurücknehmen.
 history.why.later: Erst die spätere Änderung %s zurücknehmen.
+history.newer: "Für diesen Ort gibt es eine neuere Änderung, nimm sie besser zuerst zurück:"
 history.why.open: Erst muss Änderung %s zu Ende gehen.
 history.why.library: "Ihre Bibliothek „%s“ steht nicht mehr in kontor.yaml."
 inbox.upload: Hochladen
