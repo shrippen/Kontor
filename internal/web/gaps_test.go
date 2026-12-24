@@ -13,9 +13,12 @@ import (
 	"time"
 
 	"kontor/internal/files"
+	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
+	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
@@ -28,6 +31,7 @@ type sides struct {
 	novels       *books.Service
 	albums       *repos.Albums
 	spines       *repos.Books
+	runs         *jobs.Queue // of the runs that change books
 }
 
 var errGone = errors.New("gone")
@@ -119,6 +123,62 @@ var musicOnly = map[string]string{
 // carePage is where a library of audiobooks says what of it is not known.
 const carePage = "/hoerbuecher/Novels/wartung"
 
+// move has a run put the one misplaced book right, and waits for its end.
+func (s sides) move() {
+	s.audio(s.shelf, "Lost/Fog.m4b")
+	s.file(s.shelf, "Lost/cover.jpg", string(testkit.Cover(s.t)))
+	musicRead(s)
+
+	var picks []books.Pick
+	s.await(func() bool { // Kontor looks around the book first
+		list, err := s.novels.Folders("Novels")
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		for _, fix := range list.Fixes {
+			picks = append(picks, fix.Pick)
+		}
+		return len(picks) > 0
+	})
+	if err := s.novels.AskFolders("Novels", picks); err != nil {
+		s.t.Fatal(err)
+	}
+	s.awaitRun()
+}
+
+// takeBack asks for the move to be taken back.
+func (s sides) takeBack() {
+	if err := s.novels.AskBack("Novels", 1); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// hold keeps the runs asked for from now on waiting until the test ends.
+func (s sides) hold() {
+	ctx := s.t.Context() // ends before the cleanups
+	if err := s.runs.Add(jobs.Job{Kind: "test", Run: func(context.Context) error { <-ctx.Done(); return nil }}); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+func (s sides) awaitRun() {
+	s.await(func() bool {
+		now, err := s.novels.Fixing("Novels")
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		return !now.Running
+	})
+}
+
+func (s sides) await(done func() bool) {
+	for end := time.Now().Add(writesWait); !done(); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			s.t.Fatal("the books never got there")
+		}
+	}
+}
+
 // gapCase is one cause that keeps a library from being known in full.
 type gapCase struct {
 	name   string
@@ -180,6 +240,11 @@ func gapCases() []gapCase {
 				return err == nil && p.Total > 0
 			})
 		}, at: carePage, says: "noch nicht alle Ordner"},
+		{name: "books moved and read", do: func(s sides) { s.move(); s.readBooks(nil) }, at: "/wartung"},
+		{name: "books taken back, not read", do: func(s sides) { s.move(); s.readBooks(nil); s.takeBack(); s.awaitRun() }, at: carePage,
+			says: "Kontor liest die geänderten Bücher gerade neu ein."},
+		{name: "books being taken back", do: func(s sides) { s.move(); s.readBooks(nil); s.hold(); s.takeBack() }, at: carePage,
+			says: `data-scan="/hoerbuecher/Novels/wartung/stand"`},
 	}
 }
 
@@ -188,7 +253,19 @@ func newSides(t *testing.T) (sides, *httptest.Server) {
 	t.Helper()
 	d := testkit.Database(t)
 	s := sides{t: t, music: testkit.Folders(t), shelf: testkit.Folders(t), albums: repos.NewAlbums(d), spines: repos.NewBooks(d, "Novels")}
-	s.novels = books.New([]books.Library{{Name: "Novels", Folders: s.shelf, Books: s.spines, Marks: repos.NewMark(d).Of("Novels"), Paths: bookRules()}})
+	changes := change.New(repos.NewChanges(d).Of("Novels"), repos.NewMark(d).Of("Novels"), apply.New(s.shelf, apply.Writable), s.shelf)
+	if err := (change.Libraries{"Novels": changes}).Adopt("Novels"); err != nil {
+		t.Fatal(err)
+	}
+	s.novels = books.New([]books.Library{{Name: "Novels", Folders: s.shelf, Books: s.spines, Marks: repos.NewMark(d).Of("Novels"), Paths: bookRules(), Changes: changes}})
+	looks := jobs.New()
+	s.runs = jobs.New()
+	s.novels.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: jobs.New(), Fixes: s.runs, Looks: looks})
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go s.runs.Serve(ctx)
+	go looks.Serve(ctx)
+	s.await(func() bool { return s.runs.Serving() && looks.Serving() })
 	bookServices[d] = s.novels
 	s.lib = library.New(s.albums, repos.NewMark(d), s.music, rules(t))
 	server, _ := serveInbox(t, d, s.lib, s.music, nil)

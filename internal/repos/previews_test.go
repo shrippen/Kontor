@@ -44,5 +44,3 @@ func TestPreviews(t *testing.T) {
 		}
 	}
 }
-
-func lib(rel string) model.Place { return model.Place{Root: model.RootLibrary, Rel: rel} }

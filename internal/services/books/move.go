@@ -163,7 +163,7 @@ func (s *Service) AskFolders(library string, picks []Pick) error {
 // fixFolder moves one book, if the catalogue and the files are still as shown.
 // The catalogue learns it at once: the next book of the run may want into the
 // folder this one left, or came to.
-func (s *Service) fixFolder(ctx context.Context, lib *shelf, pick Pick) error {
+func (s *Service) fixFolder(ctx context.Context, lib *shelf, run int64, pick Pick) error {
 	fixes, left, err := lib.misplaced()
 	if err != nil {
 		return err
@@ -199,11 +199,11 @@ func (s *Service) fixFolder(ctx context.Context, lib *shelf, pick Pick) error {
 		return one
 	}
 
-	return lib.move(ctx, fix)
+	return lib.move(ctx, run, fix)
 }
 
 // move carries out what fixFolder made sure of.
-func (l *shelf) move(ctx context.Context, fix FolderFix) error {
+func (l *shelf) move(ctx context.Context, run int64, fix FolderFix) error {
 	held, err := l.held(ctx, fix)
 	if err != nil {
 		return err
@@ -212,6 +212,7 @@ func (l *shelf) move(ctx context.Context, fix FolderFix) error {
 	if err != nil {
 		return err
 	}
+	planned.Run = run
 	planned, err = l.Changes.Preview(planned, model.OriginOwner)
 	if err == nil {
 		err = l.Changes.Apply(planned.ID)
