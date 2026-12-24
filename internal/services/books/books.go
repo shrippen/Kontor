@@ -42,9 +42,10 @@ type Library struct {
 	Books   *repos.Books
 	Marks   *repos.Mark
 
+	Paths *paths.Rules // where a book belongs
+
 	// For the inbox only.
 	Inbox   string // its folder there, "auto/Audiobooks"
-	Paths   *paths.Rules
 	Changes *change.Service
 	Shop    string // the country of Audible to ask, "de"
 }

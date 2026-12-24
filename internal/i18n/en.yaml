@@ -91,18 +91,24 @@ care.unread: "Books not read in full yet: %s. Findings may be missing there; the
 care.book: Book
 care.audio: Audio files
 care.taken: taken
+hint.book.nested: Folder is not this book’s alone
+hint.book.nested.text: "The audio files lie beside other books, directly in the library or higher up than the rules want. Do not move or rename this folder: everything in it would go along, and the inbox would make one single book of it. First put only the files of this book into a new folder of their own; if they are several books, each into its own."
 hint.book.files: Not one single m4b
-hint.book.files.text: "The book has several audio files or is no m4b. You can put its folder into the inbox of the library: there Kontor joins the files into one m4b after a preview."
+hint.book.files.text: "The book has several audio files or is no m4b. You can move its folder into the inbox of the library: there Kontor joins the files into one m4b after a preview. Until it is stored the book is missing from the shelf, afterwards the old files are in the trash. Only the cover comes along: first take out what else you want to keep, such as a PDF."
+hint.book.several: Finished m4b beside other audio files
+hint.book.several.text: "An m4b is a whole book. If they are different books, put each into a folder of its own. If they are parts of one book, Kontor cannot join them: the inbox does not accept such a folder."
+hint.book.broken: Audio file unreadable
+hint.book.broken.text: "Kontor cannot read at least one of the audio files, so the inbox does not accept the folder either. Check whether it plays, and replace it from a backup."
 hint.book.folder: Folder does not fit the rules
-hint.book.folder.text: "The tags and the path rules of the library in kontor.yaml give another folder. You can rename it or change the rule; if the tags lack something, the wanted folder is wrong too: complete them first. “Taken” means: another book belongs there too."
+hint.book.folder.text: "The tags and the path rules of the library in kontor.yaml give another folder. Check the tags first: if they are wrong or incomplete, so is the wanted folder. Then you can rename the folder or change the rule, which holds for all books. “Taken” means: another book lies there or belongs there. Do not rename it then, or two books get mixed up."
 hint.book.nopath: Tags not enough for the folder
-hint.book.nopath.text: "The path rules lack a tag, such as the author. You can add it to the files."
+hint.book.nopath.text: "The path rules lack a tag, such as the author. You can add it to all audio files of the book."
 hint.book.asin: Without an ASIN
-hint.book.asin.text: "Without an ASIN the book cannot be told for sure at Audible. You can write it into the audio file as the tag ASIN."
+hint.book.asin.text: "Without an ASIN the book cannot be told for sure at Audible. You can write it into all audio files of the book as the tag ASIN. Take the ASIN of this very edition: other narrators have another one."
 hint.book.cover: No cover
-hint.book.cover.text: "There is no picture in the folder or in the audio files. You can put one into the folder as cover.jpg."
+hint.book.cover.text: "Kontor finds no picture it can show in the folder or in the audio files. You can put a JPEG of at most 64 megapixels into the folder as cover.jpg. If a cover.jpg is there already, Kontor cannot read it: keep a copy before you replace it."
 hint.book.desc: desc.txt not in UTF-8
-hint.book.desc.text: "The description is in an old encoding; other programs show its special letters wrong. You can save the file as UTF-8 in a text editor."
+hint.book.desc.text: "The description is in an old encoding; other programs show its special letters wrong. You can save the file as UTF-8 in a text editor. See that it shows those letters right before you save: otherwise they stay wrong."
 book.part: "%s, part %s"
 book.readby: "Read by %s"
 book.audio: "Audio files: %s"

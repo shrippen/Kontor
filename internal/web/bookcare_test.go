@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"kontor/internal/files"
+	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
@@ -37,6 +38,15 @@ func TestBookCare(t *testing.T) {
 	put("Lone/Man", func(b *model.BookEntry) { b.Authors = nil })
 	put("Ann/Bare", func(b *model.BookEntry) { b.Color = "" })
 	put("Ann/Old", func(b *model.BookEntry) { b.DescOther, b.Again = true, true })
+	audio := func(names ...string) (out []model.BookFile) {
+		for _, name := range names {
+			out = append(out, model.BookFile{File: model.File{Name: name}})
+		}
+		return out
+	}
+	put("Ann/Twice", func(b *model.BookEntry) { b.Audio, b.Files = 2, audio("CD1/1.m4b", "CD2/1.m4b") })
+	put("Ann/Torn", func(b *model.BookEntry) { b.Audio, b.Broken, b.Format, b.Files = 2, 1, "mp3", audio("1.mp3", "2.mp3") })
+	put(".", func(b *model.BookEntry) { b.Title = "Top" })
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 
 	const care = "/hoerbuecher/Novels%20&%20Plays/wartung"
@@ -47,6 +57,9 @@ func TestBookCare(t *testing.T) {
 		care + "?art=book.asin":           {`/buch/Ann/%23000%20%3Cb%3E%3F">`, "#000 &lt;b&gt;?</a>", "ab=200#liste", `aria-current="true"`},
 		care + "?art=book.asin&ab=400":    {"#499 &lt;b&gt;?</a>"},
 		care + "?art=book.files":          {"1.234", "Gemischt"},
+		care + "?art=book.several":        {"<span>Twice</span>"},
+		care + "?art=book.broken":         {"<span>Torn</span>"},
+		care + "?art=book.nested":         {">Top</a>", "direkt in der Bibliothek"},
 		care + "?art=book.folder":         {"<span>01.01 - Fog</span>", "<span>Fog</span>", ">belegt<"},
 		care + "?art=book.nopath":         {"<span>Lone</span>"},
 		care + "?art=book.cover":          {"<span>Bare</span>"},
@@ -77,5 +90,26 @@ func TestBookCare(t *testing.T) {
 	}
 	if code, _ := get(t, server, "/hoerbuecher/other/wartung", "de"); code != http.StatusNotFound {
 		t.Errorf("another library: %d", code)
+	}
+}
+
+// A library nobody has read yet is not one without faults.
+func TestBookCareEmpty(t *testing.T) {
+	d := testkit.Database(t)
+	bookFolders[d] = map[string]files.Folders{"novels": testkit.Folders(t)}
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	if _, body := get(t, server, "/hoerbuecher/novels/wartung", "de"); strings.Contains(body, "Nichts zu tun") || !strings.Contains(body, "Noch kein Buch eingelesen") {
+		t.Error("nothing to do")
+	}
+}
+
+// What an owner would lose by following the advice to the letter is said.
+func TestBookCareAdvice(t *testing.T) {
+	for key, want := range map[string]string{
+		"hint.book.cover.text": "kein Bild, das es zeigen kann", "hint.book.folder.text": "dort liegt oder dorthin gehört", "hint.book.desc.text": "bevor du",
+	} {
+		if text := i18n.T(i18n.German, key); !strings.Contains(text, want) {
+			t.Errorf("%s: %q", key, text)
+		}
 	}
 }

@@ -12,7 +12,8 @@ func carePath(library string) string { return shelfPath(library) + "/wartung" }
 
 type careData struct {
 	Library  string
-	Books    int // with at least one hint
+	Empty    bool // no book was read yet
+	Books    int  // with at least one hint
 	Hints    int
 	Unread   int // books the last scan could not read in full
 	Findings []finding
@@ -37,6 +38,14 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		folders[h.Book.Folder] = true
 	}
 	data := careData{Library: name, Books: len(folders), Hints: len(hints), Unread: unread, Findings: findings(model.BookHintKinds, byKind)}
+	if len(hints) == 0 {
+		cards, err := s.books.Cards(name)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		data.Empty = len(cards) == 0
+	}
 
 	kind := model.HintKind(r.URL.Query().Get("art"))
 	if rows := byKind[kind]; len(rows) > 0 {

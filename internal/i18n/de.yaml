@@ -91,18 +91,24 @@ care.unread: "Noch nicht ganz gelesene Bücher: %s. Dort können Befunde fehlen;
 care.book: Buch
 care.audio: Audiodateien
 care.taken: belegt
+hint.book.nested: Ordner gehört nicht nur diesem Buch
+hint.book.nested.text: "Die Audiodateien liegen neben anderen Büchern, direkt in der Bibliothek oder weiter oben, als es die Regeln wollen. Verschiebe oder benenne diesen Ordner nicht: Alles darin ginge mit, und im Eingang würde daraus ein einziges Buch. Lege zuerst nur die Dateien dieses Buchs in einen eigenen, neuen Ordner; sind es mehrere Bücher, jedes in seinen."
 hint.book.files: Nicht eine einzige m4b
-hint.book.files.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b. Du kannst seinen Ordner in den Eingang der Bibliothek legen: Dort fügt Kontor die Dateien nach einer Vorschau zu einer m4b zusammen."
+hint.book.files.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b. Du kannst seinen Ordner in den Eingang der Bibliothek verschieben: Dort fügt Kontor die Dateien nach einer Vorschau zu einer m4b zusammen. Bis zum Einlagern fehlt das Buch im Regal, danach liegen die alten Dateien im Papierkorb. Nur das Cover kommt mit: Nimm vorher heraus, was du sonst behalten willst, etwa ein PDF."
+hint.book.several: Fertige m4b neben anderen Audiodateien
+hint.book.several.text: "Eine m4b ist ein ganzes Buch. Sind es verschiedene Bücher, lege jedes in einen eigenen Ordner. Sind es Teile eines Buchs, kann Kontor sie nicht zusammenfügen: Der Eingang nimmt so einen Ordner nicht an."
+hint.book.broken: Audiodatei nicht lesbar
+hint.book.broken.text: "Mindestens eine der Audiodateien kann Kontor nicht lesen, darum nimmt auch der Eingang den Ordner nicht an. Prüfe, ob sie sich abspielen lässt, und ersetze sie aus einer Sicherung."
 hint.book.folder: Ordner passt nicht zu den Regeln
-hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Du kannst ihn umbenennen oder die Regel ändern; fehlt den Tags etwas, stimmt auch der Soll-Ordner nicht, dann ergänze zuerst sie. „Belegt“ heißt: Dorthin gehört auch ein anderes Buch."
+hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Prüfe zuerst die Tags: Sind sie falsch oder unvollständig, ist es auch der Soll-Ordner. Danach kannst du den Ordner umbenennen oder die Regel ändern, die für alle Bücher gilt. „Belegt“ heißt: dort liegt oder dorthin gehört ein anderes Buch. Dann benenne nicht um, sonst geraten zwei Bücher durcheinander."
 hint.book.nopath: Tags reichen nicht für den Ordner
-hint.book.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Autor. Du kannst ihn in den Dateien ergänzen."
+hint.book.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Autor. Du kannst ihn in allen Audiodateien des Buchs ergänzen."
 hint.book.asin: Ohne ASIN
-hint.book.asin.text: "Ohne ASIN lässt sich das Buch bei Audible nicht eindeutig zuordnen. Du kannst sie als Tag ASIN in die Audiodatei schreiben."
+hint.book.asin.text: "Ohne ASIN lässt sich das Buch bei Audible nicht eindeutig zuordnen. Du kannst sie als Tag ASIN in alle Audiodateien des Buchs schreiben. Nimm die ASIN genau dieser Ausgabe: Andere Sprecher haben eine andere."
 hint.book.cover: Kein Cover
-hint.book.cover.text: "Weder im Ordner noch in den Audiodateien liegt ein Bild. Du kannst eines als cover.jpg in den Ordner legen."
+hint.book.cover.text: "Kontor findet im Ordner und in den Audiodateien kein Bild, das es zeigen kann. Du kannst ein JPEG mit höchstens 64 Megapixeln als cover.jpg in den Ordner legen. Liegt dort schon ein cover.jpg, kann Kontor es nicht lesen: Hebe es auf, bevor du es ersetzt."
 hint.book.desc: desc.txt nicht in UTF-8
-hint.book.desc.text: "Die Beschreibung liegt in einer alten Kodierung vor; andere Programme zeigen Umlaute darin falsch. Du kannst die Datei in einem Texteditor als UTF-8 speichern."
+hint.book.desc.text: "Die Beschreibung liegt in einer alten Kodierung vor; andere Programme zeigen Umlaute darin falsch. Du kannst die Datei in einem Texteditor als UTF-8 speichern. Sieh nach, ob er die Umlaute richtig zeigt, bevor du speicherst: Sonst bleiben sie falsch."
 book.part: "%s, Teil %s"
 book.readby: "Gelesen von %s"
 book.audio: "Audiodateien: %s"

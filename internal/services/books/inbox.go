@@ -290,7 +290,7 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 		if err != nil {
 			return s.flawed(look, folder, one, before, model.BookUnread, err.Error())
 		}
-		found.BookEntry, found.Problem = entry, problemOf(entry)
+		found.BookEntry, found.Problem = entry, problemOf(entry.Files[:entry.Audio], entry.Broken)
 	}
 	found.Hidden = one.hidden
 
@@ -379,12 +379,12 @@ func rank(file model.BookFile) int {
 
 // problemOf says why a folder cannot become one book. An m4b is a book of its
 // own: beside others one of them would go to the trash unheard.
-func problemOf(entry model.BookEntry) model.BookProblem {
-	ready := slices.ContainsFunc(entry.Files[:entry.Audio], func(f model.BookFile) bool { return isM4B(f.Name) })
+func problemOf(audio []model.BookFile, broken int) model.BookProblem {
+	ready := slices.ContainsFunc(audio, func(f model.BookFile) bool { return isM4B(f.Name) })
 	switch {
-	case ready && entry.Audio > 1:
+	case ready && len(audio) > 1:
 		return model.BookSeveral
-	case entry.Broken > 0:
+	case broken > 0:
 		return model.BookBroken
 	}
 	return ""
