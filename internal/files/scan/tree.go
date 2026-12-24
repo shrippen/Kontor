@@ -15,9 +15,9 @@ import (
 	"kontor/internal/model"
 )
 
-// errOdd is a link, a pipe or the like: it cannot be read like a file, or not
+// ErrOdd is a link, a pipe or the like: it cannot be read like a file, or not
 // be moved like one.
-var errOdd = errors.New("a link, or neither a file nor a folder")
+var ErrOdd = errors.New("a link, or neither a file nor a folder")
 
 // errGone is no fs.ErrNotExist, which says that the folder asked for is not there.
 var errGone = errors.New("it went while Kontor looked")
@@ -75,7 +75,7 @@ func Tree(ctx context.Context, folders files.Folders, place model.Place) (list [
 		case entry.IsDir(), isTemp(entry):
 			return nil
 		case !entry.Type().IsRegular():
-			first = cmp.Or(first, plain(rel, errOdd))
+			first = cmp.Or(first, plain(rel, ErrOdd))
 			return nil
 		case strings.HasPrefix(rel, ".") && path.Dir(rel) != ".", strings.Contains(path.Dir(rel), "/."):
 			hidden = append(hidden, rel)
@@ -115,12 +115,72 @@ func every(dir string, walk walker) ([]string, error) {
 		case entry.IsDir():
 			return nil
 		case !entry.Type().IsRegular():
-			return plain(rel, errOdd)
+			return plain(rel, ErrOdd)
 		}
 		out = append(out, filepath.ToSlash(rel))
 		return nil
 	})
 	return out, err
+}
+
+// Outside names all that lies in a folder and below, by its path below the root,
+// but not what is in a folder that skip names. names are files, links and the
+// like, shut the folders that cannot be read. No file is looked at. What goes
+// meanwhile is left out.
+func Outside(ctx context.Context, folders files.Folders, place model.Place, skip func(folder string) bool) (names, shut []string, err error) {
+	base, err := folders.Abs(model.Place{Root: place.Root, Rel: "."})
+	if err != nil {
+		return nil, nil, err
+	}
+	dir, err := folders.Abs(place)
+	if err != nil {
+		return nil, nil, err
+	}
+	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
+		rel, _ := filepath.Rel(base, abs) // abs is below base
+		rel = filepath.ToSlash(rel)
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case err != nil && abs == dir:
+			return plain(rel, err)
+		case errors.Is(err, fs.ErrNotExist):
+			return nil
+		case err != nil:
+			shut = append(shut, rel)
+			return nil
+		case entry.IsDir():
+			if abs != dir && skip(rel) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		names = append(names, rel)
+		return nil
+	})
+	return names, shut, err
+}
+
+// Obstacle names the first part of a path that is there and no folder, but a file
+// or a link: nothing gets past it. "" if there is none. With an error it names the
+// folder that does not let anybody look.
+func Obstacle(folders files.Folders, place model.Place) (string, error) {
+	at := "."
+	for _, name := range strings.Split(place.Rel, "/") {
+		next := path.Join(at, name)
+		info, err := os.Lstat(filepath.Join(folders[place.Root], next))
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", nil
+		}
+		if err != nil {
+			return at, plain(at, err)
+		}
+		if !info.IsDir() {
+			return next, nil
+		}
+		at = next
+	}
+	return "", nil
 }
 
 // Within says whether a place is a folder or would lie in it, whatever their

@@ -222,6 +222,11 @@ func folderHints(book model.BookEntry, at room) (out []model.BookHint) {
 	return out
 }
 
+// badName says whether the folder or a file of a book has a name that is not UTF-8.
+func badName(book model.BookEntry) bool {
+	return !utf8.ValidString(book.Folder) || slices.ContainsFunc(book.Files, func(f model.BookFile) bool { return !utf8.ValidString(f.Name) })
+}
+
 // filesHint is the hint for a book that is not one m4b. The inbox joins it
 // unless it refuses the folder: for a name it cannot use, for what problemOf
 // finds, or as the library has the folder already.
@@ -229,7 +234,7 @@ func filesHint(book model.BookEntry, taken bool) model.HintKind {
 	if book.Audio == 1 && "."+book.Format == m4b {
 		return ""
 	}
-	if !utf8.ValidString(book.Folder) || slices.ContainsFunc(book.Files, func(f model.BookFile) bool { return !utf8.ValidString(f.Name) }) {
+	if badName(book) {
 		return model.BookHintName
 	}
 	audio := book.Files[:min(book.Audio, len(book.Files))]

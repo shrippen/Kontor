@@ -1,6 +1,7 @@
 package books
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -26,8 +27,9 @@ import (
 //	catalogue ─► Texts: the list the owner sees ─► AskTexts ─► one job
 //	                                                 per book: still as shown? ─► Preview, Apply
 //
-// The list comes from the catalogue, as a page waits for no disk. So the job
-// looks at each file again, and leaves out what is not as it was shown.
+// The list comes from the catalogue, and for moving also from a look at what lies
+// around the books (look.go), which is a job too: no page reads the disk. So the
+// run looks at each file again, and leaves out what is not as it was shown.
 
 // askFix is the job for the picked books of a library.
 const askFix jobs.Kind = "fix"
@@ -54,21 +56,34 @@ const (
 	fixUnclear FixWhy = "unclear" // nobody knows what some letters are
 	fixChanged FixWhy = "changed" // not what the page showed any more
 	fixLink    FixWhy = "link"
-	fixOpen    FixWhy = "open"   // a change of the book is not over
-	fixFailed  FixWhy = "failed" // see Err
+	fixHolds   FixWhy = "holds"   // others lie in its folder, or it lies among them
+	fixSeveral FixWhy = "several" // a finished m4b beside other audio
+	fixName    FixWhy = "name"    // not in UTF-8
+	fixFull    FixWhy = "full"    // files lie where it would go, of no book
+	fixOne     FixWhy = "one"     // the disk takes both folders for one
+	fixMixed   FixWhy = "mixed"   // its files name different books
+	fixBeside  FixWhy = "beside"  // Beside, files around its folder, may be its
+	fixParts   FixWhy = "parts"   // one of many folders of a book
+	fixWay     FixWhy = "way"     // Files, a link or a file where a folder of its place would be
+	fixShut    FixWhy = "shut"    // Files, folders nobody can look into
+	fixOpen    FixWhy = "open"    // a change of the book is not over
+	fixFailed  FixWhy = "failed"  // see Err
 )
 
-// leftOut is the error of a book that is no longer to be put right.
-type leftOut FixWhy
-
-func (l leftOut) Error() string { return "left out: " + string(l) }
-
-// FixSkip is a book that was or will be left out.
+// FixSkip is a book that was or will be left out. As an error it says that the
+// book is not to be put right.
 type FixSkip struct {
 	Folder string
 	Why    FixWhy
+	Seen   string   // see Pick; "" when no run left it out
+	Want   string   // the folder it belongs into, or ""
+	By     string   // the book that is in the way there, or ""
+	Beside []Beside // the files that hold it back
+	Files  []string // what is in the way where it belongs, by the paths in the library
 	Err    string
 }
+
+func (f FixSkip) Error() string { return "left out: " + string(f.Why) }
 
 // Pick is a book the owner picked, with what the page showed of it.
 type Pick struct{ Folder, Seen string }
@@ -86,7 +101,8 @@ type TextFix struct {
 
 // Texts lists the books whose desc.txt is not in UTF-8, by folder: those that
 // can be put right, and the others. The owner wants no book touched that has no
-// author or whose place is taken, though its folder stays here. can is false while nothing may change.
+// author or whose place is taken, though its folder stays here. can is false
+// while nothing may change.
 func (s *Service) Texts(library string) (fixes []TextFix, left []FixSkip, can bool, err error) {
 	lib, err := s.shelf(library)
 	if err != nil {
@@ -126,14 +142,23 @@ func (s *Service) Texts(library string) (fixes []TextFix, left []FixSkip, can bo
 			left = append(left, FixSkip{Folder: book.Folder, Why: why})
 			continue
 		}
-		seen := fmt.Sprintf("%q %d %d %s", found[0].Name, found[0].Size, found[0].Changed.UnixNano(), text)
-		sum := sha256.Sum256([]byte(seen))
 		book.Files = asBook(files[book.Folder])
-		fixes = append(fixes, TextFix{Pick: Pick{Folder: book.Folder, Seen: hex.EncodeToString(sum[:8])}, Title: book.Title, Text: text, Wide: wide(found[0], text), file: found[0], book: book, want: rooms[i].want})
+		fixes = append(fixes, TextFix{Pick: Pick{Folder: book.Folder, Seen: shown(found, text)}, Title: book.Title, Text: text, Wide: wide(found[0], text), file: found[0], book: book, want: rooms[i].want})
 	}
 	slices.SortFunc(fixes, func(a, b TextFix) int { return strings.Compare(a.Folder, b.Folder) })
 	slices.SortFunc(left, func(a, b FixSkip) int { return strings.Compare(a.Folder, b.Folder) })
 	return fixes, left, s.in != nil && s.in.Fixes.Serving(), nil
+}
+
+// shown stands for what a page showed of a book: files, and what is to become
+// of them.
+func shown(files []model.File, will ...string) string {
+	sum := sha256.New()
+	for _, file := range files {
+		fmt.Fprintf(sum, "%q %d %d\n", file.Name, file.Size, file.Changed.UnixNano())
+	}
+	fmt.Fprintf(sum, "%q", will)
+	return hex.EncodeToString(sum.Sum(nil)[:8])
 }
 
 // wide tells UTF-16 by the length of the file: two bytes for each letter, where
@@ -148,6 +173,8 @@ func noFix(book model.BookEntry, at room, partial bool) FixWhy {
 	switch {
 	case partial, book.AuthorFrom == "":
 		return fixComing
+	case book.Again && badName(book):
+		return fixName // that is why it cannot be read
 	case book.Again:
 		return fixUnread
 	case book.AuthorFrom != model.FromTags:
@@ -160,15 +187,15 @@ func noFix(book model.BookEntry, at room, partial bool) FixWhy {
 	return ""
 }
 
-// stays says why a picked book is not among those to put right, or "".
-func stays(pick Pick, fixes []TextFix, left []FixSkip) FixWhy {
-	if slices.ContainsFunc(fixes, func(fix TextFix) bool { return fix.Pick == pick }) {
-		return ""
+// stays says why a picked book is not among those to put right, or nil.
+func stays(pick Pick, offered []Pick, left []FixSkip) error {
+	if slices.Contains(offered, pick) {
+		return nil
 	}
 	if i := slices.IndexFunc(left, func(one FixSkip) bool { return one.Folder == pick.Folder }); i >= 0 {
-		return left[i].Why
+		return left[i]
 	}
-	return fixChanged
+	return FixSkip{Why: fixChanged}
 }
 
 // noText says why the text of a book is left as it is, or "".
@@ -184,12 +211,38 @@ func noText(found []model.File, text string) FixWhy {
 	return ""
 }
 
+// repair is one way to put books right: what it offers now, and what it does
+// to a book it still offers.
+type repair struct {
+	kind   model.HintKind
+	offers func(library string) (picks []Pick, left []FixSkip, can bool, err error)
+	do     func(ctx context.Context, lib *shelf, pick Pick) error
+}
+
 // AskTexts queues saving the desc.txt of the picked books in UTF-8. What the
 // page showed of a book counts: is it another by now, the book is left out.
 func (s *Service) AskTexts(library string, picks []Pick) error {
+	return s.askFixes(library, picks, s.texts())
+}
+
+func (s *Service) texts() repair {
+	return repair{
+		kind: model.BookHintDesc,
+		offers: func(library string) (picks []Pick, left []FixSkip, can bool, err error) {
+			fixes, left, can, err := s.Texts(library)
+			for _, fix := range fixes {
+				picks = append(picks, fix.Pick)
+			}
+			return picks, left, can, err
+		},
+		do: s.fixText,
+	}
+}
+
+func (s *Service) askFixes(library string, picks []Pick, how repair) error {
 	s.turn.Lock()
 	defer s.turn.Unlock()
-	fixes, left, can, err := s.Texts(library)
+	offered, left, can, err := how.offers(library)
 	switch {
 	case err != nil:
 		return err
@@ -202,19 +255,20 @@ func (s *Service) AskTexts(library string, picks []Pick) error {
 	}
 
 	picks = slices.Compact(slices.SortedFunc(slices.Values(picks), func(a, b Pick) int { return strings.Compare(a.Folder+a.Seen, b.Folder+b.Seen) }))
-	now, todo := Fixing{Total: len(picks)}, []TextFix{}
+	now, todo := Fixing{Kind: how.kind, Total: len(picks)}, []Pick{}
 	for _, pick := range picks {
-		if why := stays(pick, fixes, left); why != "" {
-			now.Skipped = append(now.Skipped, FixSkip{Folder: pick.Folder, Why: why})
+		if err := stays(pick, offered, left); err != nil {
+			now.skip(pick, err)
+			continue
 		}
-	}
-	for _, fix := range fixes {
-		if slices.Contains(picks, fix.Pick) {
-			todo = append(todo, fix)
-		}
+		todo = append(todo, pick)
 	}
 	lib := s.shelves[library]
-	job := jobs.Job{Kind: askFix, Key: library, Run: func(ctx context.Context) error { s.fixTexts(ctx, lib, todo); return nil }}
+	job := jobs.Job{Kind: askFix, Key: library, Run: func(ctx context.Context) error {
+		s.fixAll(ctx, lib, todo, how)
+		s.lookAfter(lib)
+		return nil
+	}}
 	before := lib.fixing.next(now) // before the job may count
 	if err := s.in.Fixes.Add(job); err != nil {
 		lib.fixing.set(before)
@@ -230,10 +284,10 @@ func (s *Service) StopFix(library string) {
 	}
 }
 
-// fixTexts is the job behind AskTexts. What fails for one book does not hold
-// up the others, unless no book of the library can be changed.
-func (s *Service) fixTexts(ctx context.Context, lib *shelf, fixes []TextFix) {
-	for _, fix := range fixes {
+// fixAll is the job behind askFixes. What fails for one book does not hold up
+// the others, unless no book of the library can be changed.
+func (s *Service) fixAll(ctx context.Context, lib *shelf, picks []Pick, how repair) {
+	for _, pick := range picks {
 		if ctx.Err() != nil {
 			return
 		}
@@ -242,26 +296,30 @@ func (s *Service) fixTexts(ctx context.Context, lib *shelf, fixes []TextFix) {
 			lib.fixing.fail(err)
 			return
 		}
-		err := s.fixText(lib, fix)
+		err := how.do(ctx, lib, pick)
+		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+			return // stopped before anything was done to it
+		}
 		if change.Unwritable(err) {
 			lib.fixing.fail(err)
 			return
 		}
-		lib.fixing.count(fix.Folder, err)
+		lib.fixing.count(pick, err)
 	}
 }
 
 // fixText saves one desc.txt in UTF-8, if the catalogue and the files are
 // still as shown.
-func (s *Service) fixText(lib *shelf, fix TextFix) error {
+func (s *Service) fixText(_ context.Context, lib *shelf, pick Pick) error {
 	fixes, left, _, err := s.Texts(lib.Name)
 	if err != nil {
 		return err
 	}
-	if why := stays(fix.Pick, fixes, left); why != "" {
-		return leftOut(why)
+	i := slices.IndexFunc(fixes, func(fix TextFix) bool { return fix.Pick == pick })
+	if i < 0 {
+		return stays(pick, nil, left)
 	}
-	return lib.saveText(fix)
+	return lib.saveText(fixes[i])
 }
 
 func (l *shelf) saveText(fix TextFix) error {
@@ -271,15 +329,19 @@ func (l *shelf) saveText(fix TextFix) error {
 		return err
 	}
 	if slices.Contains(odd, fix.file.Name) {
-		return leftOut(fixLink)
+		return FixSkip{Why: fixLink}
 	}
 	i := slices.IndexFunc(list, func(f model.File) bool { return f.Name == fix.file.Name })
 	if i < 0 || !scan.Same([]model.File{fix.file}, list[i:i+1]) {
 		return errChanged
 	}
 
-	if err := l.sameTags(fix, folder); err != nil {
+	now, err := l.readNow(fix.book)
+	if err != nil {
 		return err
+	}
+	if to, err := l.placeNow(fix.book, now); err != nil || path.Dir(to) != fix.want {
+		return cmp.Or(err, errChanged)
 	}
 
 	file := path.Join(fix.Folder, fix.file.Name)
@@ -297,41 +359,53 @@ func (l *shelf) saveText(fix TextFix) error {
 	return l.Changes.Apply(planned.ID)
 }
 
-// sameTags makes sure the tags name an author and the place they did when the
-// book was last scanned.
-func (l *shelf) sameTags(fix TextFix, folder model.Place) error {
+// readNow reads the tags the files of a book have now.
+func (l *shelf) readNow(book model.BookEntry) (model.Folder, error) {
 	var audio []model.File
-	for _, file := range fix.book.Files {
+	for _, file := range book.Files {
 		if scan.Music(file.Name) {
 			audio = append(audio, file.File)
 		}
 	}
-	found, err := scan.Read(l.Folders, folder, audio)
-	if err != nil {
-		return err
-	}
+	found, err := scan.Read(l.Folders, model.Place{Root: model.RootLibrary, Rel: book.Folder}, audio)
 	inOrder(found.Tracks)
+	return found, err
+}
 
+// placeNow is where the m4b of a book belongs by the tags readNow found. They
+// must be readable, as they were at the last scan, and name an author.
+func (l *shelf) placeNow(book model.BookEntry, found model.Folder) (string, error) {
 	now := described(found)
-	now.Narrators = fix.book.Narrators // may be from reader.txt
-	if now.Broken == 0 && now.AuthorFrom != model.FromTags {
-		return leftOut(fixAuthor)
+	now.Narrators = book.Narrators // may be from reader.txt
+	if now.Broken > 0 {
+		return "", errChanged
 	}
-	if to, err := l.place(now.Tagged().Clean()); now.Broken > 0 || err != nil || path.Dir(to) != fix.want {
-		return errChanged
+	if now.AuthorFrom != model.FromTags {
+		return "", FixSkip{Why: fixAuthor}
 	}
-	return nil
+	to, err := l.place(now.Tagged().Clean())
+	if err != nil {
+		return "", errChanged
+	}
+	return to, nil
 }
 
 // Fixing is how far the last run of a library is, and what became of it. The
 // history has its changes; this is gone after a restart.
 type Fixing struct {
+	Kind    model.HintKind // the finding it puts right
 	Running bool
 	Total   int // books picked
 	Done    int // of them, those put right
 	Skipped []FixSkip
 	Err     string // why the run ended early, or ""
 	Stale   bool   // the catalogue does not know yet what was done
+}
+
+func (f *Fixing) skip(pick Pick, err error) {
+	one := skipped(pick.Folder, err)
+	one.Seen = pick.Seen
+	f.Skipped = append(f.Skipped, one)
 }
 
 // Seen counts the books the run is through with.
@@ -366,7 +440,7 @@ func (f *fixing) fail(err error) {
 	f.now.Err = err.Error()
 }
 
-func (f *fixing) count(folder string, err error) {
+func (f *fixing) count(pick Pick, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err == nil {
@@ -375,7 +449,7 @@ func (f *fixing) count(folder string, err error) {
 		f.now.Stale = true
 		return
 	}
-	f.now.Skipped = append(f.now.Skipped, skipped(folder, err))
+	f.now.skip(pick, err)
 }
 
 // changed counts the changes of all runs. A scan asks before it looks at the
@@ -395,15 +469,16 @@ func (f *fixing) read(changes int) {
 }
 
 func skipped(folder string, err error) FixSkip {
-	if left, ok := errors.AsType[leftOut](err); ok {
-		return FixSkip{Folder: folder, Why: FixWhy(left)}
+	if left, ok := errors.AsType[FixSkip](err); ok {
+		left.Folder = folder
+		return left
 	}
 	for _, known := range []struct {
 		err error
 		why FixWhy
 	}{
-		{errChanged, fixChanged}, {change.ErrChanged, fixChanged}, {fs.ErrNotExist, fixChanged}, {scan.ErrUnclear, fixUnclear},
-		{scan.ErrLong, fixLong}, {change.ErrUnfinished, fixOpen},
+		{scan.ErrOdd, fixLink}, {errChanged, fixChanged}, {change.ErrChanged, fixChanged}, {fs.ErrNotExist, fixChanged}, {scan.ErrUnclear, fixUnclear},
+		{scan.ErrLong, fixLong}, {change.ErrUnfinished, fixOpen}, {change.ErrOccupied, fixFull}, {change.ErrOneFolder, fixOne},
 	} {
 		if errors.Is(err, known.err) {
 			return FixSkip{Folder: folder, Why: known.why}

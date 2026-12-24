@@ -169,6 +169,18 @@ func (r *Books) Put(book model.BookEntry) error {
 	})
 }
 
+// Move notes that a book lies in another folder now. Did a file get another
+// name, the next scan reads it anew. What was noted of that folder is old.
+func (r *Books) Move(from, to string) error {
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		if err := r.drop(tx, to); err != nil {
+			return err
+		}
+		_, err := tx.Exec("UPDATE books SET folder = ? WHERE library = ? AND folder = ?", to, r.library, from)
+		return err
+	})
+}
+
 // Drop removes the books of folders that are gone.
 func (r *Books) Drop(folders []string) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {

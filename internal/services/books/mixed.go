@@ -1,6 +1,7 @@
 package books
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -21,32 +22,46 @@ import (
 // that they are one, or was shown something else.
 var ErrMixed = errors.New("the files name different albums or authors")
 
-// What an album name says of a disc, at its end or, by some programs, first:
+// mark is what a title says of a disc or a part, at its end or, by some programs,
+// first:
 //
-//	Fog (CD 1)   Fog_CD2 [Whole]   Fog (Disc 2 of 3, Whole)   CD1 - Fog   CD 1
+//	Fog (CD 1)   Fog_CD2 [Whole]   Fog (Disc 2 of 3, Whole)   Fog, 1. CD   CD1 - Fog   CD 1
+type mark struct{ last, first *regexp.Regexp }
+
+// discWords are for a disc: one book may have many. partWords may also be for books
+// of their own, so they count only where that is safe.
 const (
-	discNo    = `(?:cd|dis[ck])[ ._-]*(?:\d{1,3}|\b[ivx]+\b)(?:\s*(?:of|von|/)\s*\d{1,3})?`
-	discAfter = `((?:,[^)\]]*)?[\s)\]]*(?:[(\[][^)\]]*[)\]]\s*)*)` // what stands behind it
+	discWords = `cd|dis[ck]`
+	partWords = discWords + `|teil|part|pt\.?`
 )
 
-var (
-	discLast  = regexp.MustCompile(`(?i)[\s\-–—:,_(\[]+` + discNo + discAfter + `$`)
-	discFirst = regexp.MustCompile(`(?i)^[(\[]*` + discNo + `(?:$|[\s)\]\-–—:,_]+)`)
-)
+var discMark, partMark = markOf(discWords), markOf(partWords)
 
-// discless is a title in the form to compare, without the disc. rest is what
-// stood behind that: "whole", or the title of the book, "Saga CD 1 (Fog)". If
-// nothing else names the book, "(CD 1) (Fog)", that is the name.
-func discless(title string) (name, rest string) {
+func markOf(words string) mark {
+	no := `(?:(?:` + words + `)[ ._-]*(\d{1,3}|\b[ivx]+\b)(?:\s*(?:of|von|/)\s*\d{1,3})?|(\d{1,3})\. ?(?:` + words + `))`
+	return mark{
+		last:  regexp.MustCompile(`(?i)[\s\-–—:,_(\[]+` + no + `((?:,[^)\]]*)?[\s)\]]*(?:[(\[][^)\]]*[)\]]\s*)*)$`),
+		first: regexp.MustCompile(`(?i)^[(\[]*` + no + `(?:$|[\s)\]\-–—:,_]+)`),
+	}
+}
+
+// cut takes the mark off a title. name is the title in the form to compare, no the
+// number as written, or "". rest is what stood behind the mark: "whole", or the
+// title of the book, "Saga CD 1 (Fog)". If nothing else names the book, "(CD 1)
+// (Fog)", that is the name.
+func (m mark) cut(title string) (name, no, rest string) {
 	title = strings.Join(strings.Fields(title), " ")
-	if found := discLast.FindStringSubmatchIndex(title); found != nil {
-		title, rest = title[:found[0]], title[found[2]:found[3]]
+	if found := m.last.FindStringSubmatch(title); found != nil {
+		title, no, rest = strings.TrimSuffix(title, found[0]), found[1]+found[2], found[3]
 	}
-	name, rest = oneName(discFirst.ReplaceAllString(title, "")), oneName(strings.Trim(rest, " ,()[]"))
+	if found := m.first.FindStringSubmatch(title); found != nil {
+		title, no = strings.TrimPrefix(title, found[0]), cmp.Or(no, found[1]+found[2])
+	}
+	name, rest = oneName(title), oneName(strings.Trim(rest, " ,()[]"))
 	if name == "" {
-		return rest, ""
+		return rest, no, ""
 	}
-	return name, rest
+	return name, no, rest
 }
 
 // writers is a list of names in the form to compare.
@@ -71,7 +86,7 @@ func saidBy(track model.Track) model.BookSaid {
 func mixed(said []model.BookSaid) (titles, authors bool) {
 	names, rests, people := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, one := range said {
-		name, rest := discless(one.Title)
+		name, _, rest := discMark.cut(one.Title)
 		names[name], rests[rest], people[writers(one.Authors)] = true, true, true
 	}
 	for _, seen := range []map[string]bool{names, rests, people} {
@@ -105,7 +120,7 @@ func mixOf(book model.WaitingBook) *Mix {
 			continue
 		}
 		said = append(said, *file.Said)
-		name, rest := discless(file.Said.Title)
+		name, _, rest := discMark.cut(file.Said.Title)
 		key := strings.Join([]string{name, rest, writers(file.Said.Authors)}, "\n")
 		i, known := at[key]
 		if !known {

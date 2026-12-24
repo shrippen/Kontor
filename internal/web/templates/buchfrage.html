@@ -1,0 +1,8 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l (print "care.ask." .Kind)}}</h1>
+<p class="sub">{{t $l "care.ask.count" (num $l (len .Picks))}} · {{t $l "history.library" .Library}}</p></div></div>
+<form class="btn-row" method="post" action="{{.Action}}">{{range .Picks}}<input type="hidden" name="buch" value="{{.}}">{{end}}<input type="hidden" name="confirm" value="1">
+  <button class="btn btn-accent btn-sm">{{t $l (print "care.yes." .Kind)}}</button>
+  <a class="btn btn-outline btn-sm" href="{{careURL .Library}}?art={{.Kind}}&amp;haken=keine#liste">{{t $l "confirm.cancel"}}</a>
+</form>
+{{end}}{{end}}

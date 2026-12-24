@@ -35,12 +35,25 @@ const (
 // fixData is what the maintenance page has of putting right many books at once.
 type fixData struct {
 	Fix     books.Fixing
-	Texts   []textRow // to pick from; none while nothing can be changed
+	Texts   []textRow         // to pick from; none while nothing can be changed
+	Folders []books.FolderFix // the same for the books to move
 	Left    []books.FixSkip
-	Can     bool   // changes are allowed at all
-	None    bool   // no book is ticked, as the owner asked
-	Again   string // againField for the links
-	Refused string // why the last request was, a key of fixRefused, or ""
+	Late    []books.FixSkip // see books.Fixing.Late
+	Looks   bool            // Kontor still looks around the books
+	Blind   string          // why it could not, or ""
+	Can     bool            // changes are allowed at all
+	None    bool            // no book is ticked, as the owner asked
+	Again   string          // againField for the links
+	Refused string          // why the last request was, a key of fixRefused, or ""
+}
+
+// askData is the page that asks before a run begins. The buttons of the list
+// have confirm; Return on a tick has not, and must not move all at once.
+type askData struct {
+	Library string
+	Kind    model.HintKind
+	Action  string
+	Picks   []string // the values of pickField, sent again
 }
 
 type textRow struct {
@@ -57,22 +70,69 @@ func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (da
 	if why := r.URL.Query().Get(whyField); fixRefused[why] != nil {
 		data.Refused = why
 	}
-	if data.Fix, err = s.books.Fixing(library); err != nil || kind != model.BookHintDesc {
+	if data.Fix, err = s.books.Fixing(library); err != nil {
 		return data, err
 	}
 	data.None = r.URL.Query().Get(tickField) == tickNone
 	if r.URL.Query().Get(againField) != againOn {
 		data.Again = againOn
 	}
-	fixes, left, can, err := s.books.Texts(library)
-	if data.Left, data.Can = left, can; err != nil || !can || data.Fix.Running || data.Fix.Stale {
-		return data, err
+	switch kind {
+	case model.BookHintFolder:
+		err = data.folders(s.books.Folders(library))
+	case model.BookHintDesc:
+		var fixes []books.TextFix
+		fixes, data.Left, data.Can, err = s.books.Texts(library)
+		if data.Can && data.idle() {
+			data.Texts = textRows(fixes)
+			data.Late = data.late(kind, picksOf(fixes, func(fix books.TextFix) books.Pick { return fix.Pick }))
+		}
 	}
+	return data, err
+}
+
+// idle says whether books can be picked: no run goes on, and the catalogue knows
+// what the last one did.
+func (d *fixData) idle() bool { return !d.Fix.Running && !d.Fix.Stale }
+
+// folders takes over what can be moved, and what is known so far of the others.
+func (d *fixData) folders(list books.FolderList, err error) error {
+	d.Left, d.Can = list.Left, list.Can
+	if err != nil || !d.idle() {
+		return err
+	}
+	d.Looks = list.Looks
+	if list.Failed != nil {
+		d.Blind = list.Failed.Error()
+	}
+	if d.Can {
+		d.Folders = list.Fixes
+		d.Late = d.late(model.BookHintFolder, picksOf(list.Fixes, func(fix books.FolderFix) books.Pick { return fix.Pick }))
+	}
+	return nil
+}
+
+// late are the books of the list that the last run left out, if it was for kind.
+func (d *fixData) late(kind model.HintKind, offered []books.Pick) []books.FixSkip {
+	if d.Fix.Kind != kind {
+		return nil
+	}
+	return d.Fix.Late(offered)
+}
+
+func picksOf[T any](fixes []T, pick func(T) books.Pick) (out []books.Pick) {
+	for _, fix := range fixes {
+		out = append(out, pick(fix))
+	}
+	return out
+}
+
+func textRows(fixes []books.TextFix) (rows []textRow) {
 	for _, fix := range fixes {
 		before, cut, after := excerpt(fix.Text)
-		data.Texts = append(data.Texts, textRow{TextFix: fix, Was: before + garbled(cut) + after, Will: before + cut + after, Odd: odd(fix.Text)})
+		rows = append(rows, textRow{TextFix: fix, Was: before + garbled(cut) + after, Will: before + cut + after, Odd: odd(fix.Text)})
 	}
-	return data, nil
+	return rows
 }
 
 // excerpt cuts a text to what shows best whether its letters are right: from
@@ -116,42 +176,72 @@ func garbled(text string) string {
 	}, text)
 }
 
-// fixTexts queues saving the picked descriptions. The page says how far it is.
-func (s *server) fixTexts(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, fixLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	var picks []books.Pick
-	for _, value := range r.PostForm[pickField] {
-		seen, folder, _ := strings.Cut(value, ":")
-		picks = append(picks, books.Pick{Folder: folder, Seen: seen})
-	}
-
-	library := r.PathValue("library")
-	query := url.Values{"art": {string(model.BookHintDesc)}}
-	if err := s.books.AskTexts(library, picks); err != nil {
-		for why, known := range fixRefused {
-			if errors.Is(err, known) {
-				query.Set(whyField, why)
-			}
-		}
-		if !query.Has(whyField) {
-			s.fail(w, err)
+// askFixes queues putting right the picked books that have a finding. The page
+// says how far it is.
+func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []books.Pick) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, fixLimit)
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		if errors.Is(err, books.ErrNonePicked) {
-			query.Set(tickField, tickNone) // as the owner left them
+		var picks []books.Pick
+		for _, value := range r.PostForm[pickField] {
+			seen, folder, _ := strings.Cut(value, ":")
+			picks = append(picks, books.Pick{Folder: folder, Seen: seen})
 		}
+
+		library := r.PathValue("library")
+		if len(picks) > 0 && r.PostFormValue("confirm") != confirmed {
+			s.render(w, r, "buchfrage", "nav.upkeep", askData{Library: library, Kind: kind, Action: r.URL.EscapedPath(), Picks: r.PostForm[pickField]})
+			return
+		}
+		query := url.Values{"art": {string(kind)}}
+		if err := ask(library, picks); err != nil {
+			for why, known := range fixRefused {
+				if errors.Is(err, known) {
+					query.Set(whyField, why)
+				}
+			}
+			if !query.Has(whyField) {
+				s.fail(w, err)
+				return
+			}
+			if errors.Is(err, books.ErrNonePicked) {
+				query.Set(tickField, tickNone) // as the owner left them
+			}
+		}
+		http.Redirect(w, r, carePath(library)+"?"+query.Encode(), http.StatusSeeOther)
 	}
-	http.Redirect(w, r, carePath(library)+"?"+query.Encode(), http.StatusSeeOther)
 }
 
 func (s *server) stopFix(w http.ResponseWriter, r *http.Request) {
 	library := r.PathValue("library")
 	s.books.StopFix(library)
 	http.Redirect(w, r, carePath(library), http.StatusSeeOther)
+}
+
+// look has Kontor look around the books again, once the owner has tidied up.
+func (s *server) look(w http.ResponseWriter, r *http.Request) {
+	library := r.PathValue("library")
+	query := url.Values{"art": {string(model.BookHintFolder)}}
+	if err := s.books.Look(library); errors.Is(err, jobs.ErrFull) {
+		query.Set(whyField, "voll")
+	} else if err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, carePath(library)+"?"+query.Encode()+"#liste", http.StatusSeeOther)
+}
+
+// lookState answers as /stand does, whether the look goes on.
+func (s *server) lookState(w http.ResponseWriter, r *http.Request) {
+	running, err := s.books.Looking(r.PathValue("library"))
+	state := scanState{Running: running}
+	if err != nil {
+		state.Err = err.Error()
+	}
+	answerState(w, state)
 }
 
 // fixState answers as /stand does, how far the run is.
@@ -161,7 +251,11 @@ func (s *server) fixState(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: now.Err})
+}
+
+func answerState(w http.ResponseWriter, state scanState) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: now.Err})
+	json.NewEncoder(w).Encode(state)
 }

@@ -50,6 +50,9 @@ type Inbox struct {
 	// Fixes is the queue for what is put right in the libraries: many books at
 	// once take long, and none of those in the inbox waits for them.
 	Fixes *jobs.Queue
+	// Looks is the queue for the looks at what lies around the books. They only
+	// read, and wait for no run.
+	Looks *jobs.Queue
 	Quiet time.Duration // a folder written to is left alone this long
 }
 
@@ -68,6 +71,9 @@ func (s *Service) UseInbox(in Inbox) {
 	}
 	if in.Fixes == nil {
 		in.Fixes = jobs.New()
+	}
+	if in.Looks == nil {
+		in.Looks = jobs.New()
 	}
 	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, agreed: map[int64]string{}}
 	for _, lib := range s.shelves {
