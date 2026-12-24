@@ -1,0 +1,286 @@
+package web_test
+
+import (
+	"io/fs"
+	"maps"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"kontor/internal/model"
+	"kontor/internal/services/books"
+	"kontor/internal/testkit"
+)
+
+// tidy is a library whose owner follows an advice by hand.
+type tidy struct {
+	*testing.T
+	root, away string // the library, and a place outside it
+}
+
+func (o tidy) at(name string) string {
+	if rest, gone := strings.CutPrefix(name, "../"); gone {
+		return filepath.Join(o.away, rest)
+	}
+	return filepath.Join(o.root, name)
+}
+
+// file writes a file: audio of an album and an author, "Fog|Ann", or any other.
+func (o tidy) file(name, tags string) {
+	o.Helper()
+	album, author, sounds := strings.Cut(tags, "|")
+	if !sounds {
+		o.must(os.MkdirAll(filepath.Dir(o.at(name)), 0o755))
+		o.must(os.WriteFile(o.at(name), []byte(tags), 0o644))
+		return
+	}
+	set := model.Tags{}
+	if album != "" {
+		set["ALBUM"] = []string{album}
+	}
+	if author != "" {
+		set["ARTIST"] = []string{author}
+	}
+	testkit.Audio(o.T, o.at(name), set)
+}
+
+// move takes a file or folder to a place where nothing is yet.
+func (o tidy) move(from, to string) {
+	o.Helper()
+	if _, err := os.Lstat(o.at(to)); err == nil {
+		o.Fatalf("%s is there already", to)
+	}
+	o.must(os.MkdirAll(filepath.Dir(o.at(to)), 0o755))
+	o.must(os.Rename(o.at(from), o.at(to)))
+}
+
+func (o tidy) must(err error) {
+	o.Helper()
+	if err != nil {
+		o.Fatal(err)
+	}
+}
+
+// count is how many files are left, wherever they lie.
+func (o tidy) count() (n int) {
+	for _, dir := range []string{o.root, o.away} {
+		o.must(filepath.WalkDir(dir, func(_ string, entry fs.DirEntry, err error) error {
+			if err == nil && !entry.IsDir() {
+				n++
+			}
+			return err
+		}))
+	}
+	return n
+}
+
+// advice is a library with a book that is left out, what the page says of it, and
+// what the owner does then.
+type advice struct {
+	files map[string]string
+	says  []string
+	do    func(tidy)
+	// moves are the books that can be moved then; stays the reason one still has,
+	// where the page says that Kontor cannot do it.
+	moves []string
+	stays string
+}
+
+const (
+	partsJoin = "jeden Teil mit allem darin als Unterordner CD1, CD2"
+	partsStay = "Ist einer eine m4b, lass sie, wie sie sind"
+	never     = "Teile eines Buchs, etwa Teil 1 und Teil 2, sind kein Doppel"
+)
+
+var advices = map[string]advice{
+	"author": {files: map[string]string{"Ann/x/1.mp3": "Fog|"}, says: []string{"als Künstler (ARTIST)"},
+		do: func(o tidy) { o.file("Ann/x/1.mp3", "Fog|Ann") }, moves: []string{"Ann/x"}},
+	"place": {files: map[string]string{"Ann/x/1.mp3": "|Ann"}, says: []string{"als Album (ALBUM)"},
+		do: func(o tidy) { o.file("Ann/x/1.mp3", "Fog|Ann") }, moves: []string{"Ann/x"}},
+	"unread": {files: map[string]string{"Ann/x/1.mp3": "Fog|Ann", "Ann/x/2.m4a": "broken"}, says: []string{"aus einer Sicherung", "hebe die alte auf"},
+		do: func(o tidy) { o.move("Ann/x/2.m4a", "../2.m4a"); o.file("Ann/x/2.mp3", "Fog|Ann") }, moves: []string{"Ann/x"}},
+
+	"taken, a copy": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/y/1.m4b": "Fog|Ann"}, says: []string{never, "Ist es sicher dasselbe doppelt", "Im Weg:"},
+		do: func(o tidy) { o.move("Ann/x", "../x") }, moves: []string{"Ann/y"}},
+	"taken, one title": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/y/1.m4b": "Fog|Ann"}, says: []string{"gib einem einen eigenen (ALBUM)"},
+		do: func(o tidy) { o.file("Ann/x/1.m4b", "Sea|Ann") }, moves: []string{"Ann/x", "Ann/y"}},
+	"taken, parts": {files: map[string]string{"Ann/Nebel/Teil 1/1.mp3": "Fog|Ann", "Ann/Nebel/Teil 1/cover.txt": "one", "Ann/Nebel/Teil 2/1.mp3": "Fog|Ann"}, says: []string{never, partsJoin},
+		do: func(o tidy) { o.move("Ann/Nebel/Teil 1", "Ann/new/CD1"); o.move("Ann/Nebel/Teil 2", "Ann/new/CD2") }, moves: []string{"Ann/new"}},
+	"taken, parts in m4b": {files: map[string]string{"Ann/a/1.m4b": "Fog|Ann", "Ann/b/2.m4b": "Fog|Ann"}, says: []string{never, partsStay},
+		do: func(tidy) {}, stays: "taken"},
+	"taken, loose above": {files: map[string]string{"Ann/loose.m4b": "Sun|Ann", "Ann/x/1.m4b": "Fog|Ann", "Ann/y/1.m4b": "Sea|Ann"}, says: []string{`Im Weg: <a href="/hoerbuecher/Novels%20&amp;%20Plays/buch/Ann">Ann</a>`, "folge zuerst dem Rat dort", "in einen neuen, leeren Ordner"},
+		do: func(o tidy) { o.move("Ann/loose.m4b", "Ann/new/loose.m4b") }, moves: []string{"Ann/new", "Ann/x", "Ann/y"}},
+	"taken, swapped": {files: map[string]string{"Ann/Fog/1.m4b": "Sea|Ann", "Ann/Sea/1.m4b": "Fog|Ann"}, says: []string{"am Platz des anderen", "einen freien Namen"},
+		do: func(o tidy) { o.move("Ann/Fog", "Ann/free") }, moves: []string{"Ann/Sea"}},
+
+	"parts": {files: map[string]string{"Ann/a/1.mp3": "Fog Teil 1|Ann", "Ann/b/1.mp3": "Fog Teil 2|Ann"}, says: []string{"Nimm keinen Teil heraus", partsJoin, "denselben Titel (ALBUM)"},
+		do: func(o tidy) {
+			o.move("Ann/a", "Ann/new/CD1")
+			o.move("Ann/b", "Ann/new/CD2")
+			o.file("Ann/new/CD1/1.mp3", "Fog|Ann")
+			o.file("Ann/new/CD2/1.mp3", "Fog|Ann")
+		}, moves: []string{"Ann/new"}},
+	"parts with discs": {files: map[string]string{"Ann/a/CD1/1.mp3": "Fog Teil 1|Ann", "Ann/a/CD2/1.mp3": "Fog Teil 1|Ann", "Ann/b/1.mp3": "Fog Teil 2|Ann"}, says: []string{"zähle ihre Nummern fort"},
+		do: func(o tidy) {
+			o.move("Ann/a", "Ann/new")
+			o.move("Ann/b", "Ann/new/CD3")
+			for _, disc := range []string{"CD1", "CD2", "CD3"} {
+				o.file("Ann/new/"+disc+"/1.mp3", "Fog|Ann")
+			}
+		}, moves: []string{"Ann/new"}},
+	"parts in m4b": {files: map[string]string{"Ann/a/1.m4b": "Fog Teil 1|Ann", "Ann/b/2.m4b": "Fog Teil 2|Ann"}, says: []string{"Nimm keinen Teil heraus", partsStay},
+		do: func(tidy) {}, stays: "parts"},
+	"parts, books": {files: map[string]string{"Ann/a/1.m4b": "Fog Teil 1|Ann", "Ann/b/2.m4b": "Fog Teil 2|Ann"}, says: []string{"Sind es eigene Bücher"},
+		do: func(o tidy) { o.file("Ann/b/2.m4b", "Sea|Ann") }, moves: []string{"Ann/a", "Ann/b"}},
+
+	"several, parts": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/x/2.m4b": "Fog|Ann"}, says: []string{never, "auch mehrere m4b, lass alles, wie es ist"},
+		do: func(tidy) {}, stays: "several"},
+	"several, two books": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/x/2.mp3": "Sea|Ann"}, says: []string{"lege sie in einen eigenen, neuen Ordner"},
+		do: func(o tidy) { o.move("Ann/x/2.mp3", "Ann/new/2.mp3") }, moves: []string{"Ann/new", "Ann/x"}},
+	"several, whole": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/x/2.mp3": "Fog|Ann"}, says: []string{"Nur wenn die m4b sicher das ganze Buch enthält"},
+		do: func(o tidy) { o.move("Ann/x/2.mp3", "../2.mp3") }, moves: []string{"Ann/x"}},
+
+	"holds": {files: map[string]string{"Ann/j/CD1/1.mp3": "Fog|Ann", "Ann/j/CD2/1.mp3": "Fog|Ann", "Ann/j/desc.txt": "of Fog", "Ann/j/In/1.m4b": "Sea|Ann"}, says: []string{"seine Unterordner CD1, CD2"},
+		do: func(o tidy) {
+			for _, name := range []string{"CD1", "CD2", "desc.txt"} {
+				o.move("Ann/j/"+name, "Ann/new/"+name)
+			}
+		}, moves: []string{"Ann/j/In", "Ann/new"}},
+	"holds its place": {files: map[string]string{"Cid/1.m4b": "Deep|Cid"}, says: []string{"oder der Soll-Ordner läge darin"},
+		do: func(o tidy) { o.move("Cid/1.m4b", "Cid/new/1.m4b") }, moves: []string{"Cid/new"}},
+
+	"beside, its own": {files: map[string]string{"Ann/Nebel/Audio/1.m4b": "Fog|Ann", "Ann/Nebel/cover.jpg": "x"}, says: []string{"lege es in Ann/Nebel/Audio"},
+		do: func(o tidy) { o.move("Ann/Nebel/cover.jpg", "Ann/Nebel/Audio/cover.jpg") }, moves: []string{"Ann/Nebel/Audio"}},
+	"beside, of none": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/map.pdf": "x"}, says: []string{"außerhalb von Ann,"},
+		do: func(o tidy) { o.move("Ann/map.pdf", "../map.pdf") }, moves: []string{"Ann/x"}},
+	"beside, the author": {files: map[string]string{"Lee, Ann/x/1.m4b": "Fog|Ann", "Lee, Ann/me.jpg": "x"}, says: []string{"nenne es author.jpg"},
+		do: func(o tidy) { o.move("Lee, Ann/me.jpg", "Lee, Ann/author.jpg") }, moves: []string{"Lee, Ann/x"}},
+	"beside, audio": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/.old/1.mp3": "Sea|Ann"}, says: []string{"oder ein fehlender Teil", "nicht mit einem Punkt beginnt"},
+		do: func(o tidy) { o.move("Ann/.old/1.mp3", "Ann/new/1.mp3") }, moves: []string{"Ann/new", "Ann/x"}},
+	"full": {files: map[string]string{"x/1.m4b": "Fog|Ann", "Ann/Fog/map.pdf": "x"}, says: []string{"aber lösche sie nicht"},
+		do: func(o tidy) { o.move("Ann/Fog", "../Fog") }, moves: []string{"x"}},
+}
+
+// Who does what the page says loses no file, and gets on: the book can be moved
+// then, or the page has said that it stays.
+func TestAdvice(t *testing.T) {
+	for name, c := range advices {
+		t.Run(name, func(t *testing.T) {
+			server, service, _, root := fixing(t, nil)
+			o := tidy{t, root, t.TempDir()}
+			for _, file := range slices.Sorted(maps.Keys(c.files)) {
+				o.file(file, c.files[file])
+			}
+			o.file("Zoe/z/1.m4b", "Zed|Zoe") // else there may be no list
+			c.moves = slices.Sorted(slices.Values(append(c.moves, "Zoe/z")))
+			c.follow(o, service, func(want ...string) url.Values { return picked(folderList(t, server, want...)) })
+		})
+	}
+}
+
+func (c advice) follow(o tidy, service *books.Service, list func(want ...string) url.Values) {
+	o.Helper()
+	scan := func() {
+		_, err := service.Scan(o.Context(), "Novels & Plays", func(look func() error) error { return look() })
+		o.must(err)
+	}
+	scan()
+	before := o.count()
+	if offered := folders(list(c.says...)); c.stays == "" && slices.Equal(offered, c.moves) {
+		o.Fatalf("%q are offered already", offered)
+	}
+
+	c.do(o)
+	scan()
+	if now := o.count(); now < before {
+		o.Errorf("%d files, there were %d", now, before)
+	}
+	if got := folders(list()); !slices.Equal(got, c.moves) {
+		o.Errorf("%q can be moved, want %q", got, c.moves)
+	}
+	if now, err := service.Folders("Novels & Plays"); err != nil || (c.stays != "") != slices.ContainsFunc(now.Left, func(one books.FixSkip) bool { return string(one.Why) == c.stays }) {
+		o.Errorf("%+v %v, want %q", now.Left, err, c.stays)
+	}
+}
+
+func folders(form url.Values) (out []string) {
+	for _, value := range form["buch"] {
+		_, folder, _ := strings.Cut(value, ":")
+		out = append(out, folder)
+	}
+	return out
+}
+
+// What only a run sees is told after it: in the box by book and reason, the advice
+// in the list, until the owner has followed it.
+func TestAdviceLate(t *testing.T) {
+	for name, c := range map[string]struct {
+		short string
+		advice
+	}{
+		"mixed, two books": {short: "Die Dateien nennen verschiedene Alben", advice: advice{files: map[string]string{"Ann/x/1.mp3": "Fog|Ann", "Ann/x/2.mp3": "Sea|Ann"},
+			says: []string{"lege jedes in einen eigenen, neuen Ordner"}, do: func(o tidy) { o.move("Ann/x/2.mp3", "Ann/new/2.mp3") }, moves: []string{"Ann/new", "Ann/x"}}},
+		"mixed, one book": {short: "Die Dateien nennen verschiedene Alben", advice: advice{files: map[string]string{"Ann/x/1.mp3": "One|Ann", "Ann/x/2.mp3": "Two|Ann"},
+			says: []string{"dasselbe Album und denselben Künstler"}, do: func(o tidy) { o.file("Ann/x/1.mp3", "Fog|Ann"); o.file("Ann/x/2.mp3", "Fog|Ann") }, moves: []string{"Ann/x"}}},
+		"link": {short: "Eine Datei ist eine Verknüpfung", advice: advice{files: map[string]string{"Ann/x/1.mp3": "Fog|Ann", "../map.pdf": "a map", "Ann/x/map.pdf": "->"},
+			says: []string{"auf die sie zeigt"}, do: func(o tidy) { o.must(os.Remove(o.at("Ann/x/map.pdf"))); o.file("Ann/x/map.pdf", "a map") }, moves: []string{"Ann/x"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server, service, begin, root := fixing(t, nil)
+			begin()
+			o := tidy{t, root, t.TempDir()}
+			for _, file := range slices.Sorted(maps.Keys(c.files)) {
+				if c.files[file] == "->" {
+					o.must(os.Symlink(o.at("../map.pdf"), o.at(file)))
+					continue
+				}
+				o.file(file, c.files[file])
+			}
+			scan := func() {
+				_, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() })
+				o.must(err)
+			}
+			scan()
+			if _, to := postLocation(t, server, fixPage+"/verschieben", picked(folderList(t, server))); strings.Contains(to, "grund") {
+				t.Fatal(to)
+			}
+			service.AwaitFix(t.Context(), "Novels & Plays")
+			box, list, _ := strings.Cut(folderList(t, server, c.short, "0 von 1"), `id="liste"`)
+			if strings.Contains(box, c.says[0]) || !strings.Contains(box, c.short) || !strings.Contains(list, c.says[0]) {
+				t.Error("the advice belongs in the list, the reason in the box")
+			}
+
+			c.do(o)
+			scan()
+			body := folderList(t, server, c.short)
+			if got := folders(picked(body)); !slices.Equal(got, c.moves) || strings.Contains(body, c.says[0]) {
+				t.Errorf("%q can be moved, want %q, or the old advice is still there", got, c.moves)
+			}
+		})
+	}
+}
+
+// A page does not wait for the look: it says so, offers nothing, and has a button
+// to look again.
+func TestLookPage(t *testing.T) {
+	server, service, _, root := fixing(t, nil)
+	o := tidy{t, root, t.TempDir()}
+	o.file("Ann/Nebel/Audio/1.m4b", "Fog|Ann")
+	o.file("Ann/Nebel/cover.jpg", "x")
+	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
+	}
+	folderList(t, server, "Noch einmal nachsehen", "<code>Ann/Nebel/cover.jpg</code>")
+
+	o.move("Ann/Nebel/cover.jpg", "Ann/Nebel/Audio/cover.jpg")
+	if status, to := postLocation(t, server, fixPage+"/nachsehen", url.Values{}); status != 303 || to != fixPage+"?art=book.folder#liste" {
+		t.Error(status, to)
+	}
+	if got := folders(picked(folderList(t, server))); !slices.Equal(got, []string{"Ann/Nebel/Audio"}) {
+		t.Errorf("%q", got)
+	}
+	says(t, server, fixPage+"/nachsehen", `"running":false`)
+}

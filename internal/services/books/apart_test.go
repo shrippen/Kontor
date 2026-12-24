@@ -76,8 +76,8 @@ func TestMoveMixed(t *testing.T) {
 				want = "0 of 1, Weather mixed"
 			}
 			w := sound(t, files)
-			if fixes, _, _, err := w.Folders(t.Context(), novels); err != nil || len(fixes) != 1 || fixes[0].Audio != len(files) {
-				t.Fatalf("%+v %v", fixes, err)
+			if fixes, _ := w.offers(t); len(fixes) != 1 || fixes[0].Audio != len(files) {
+				t.Fatalf("%+v", fixes)
 			}
 			if got := w.movesAll(t); got != want {
 				t.Errorf("%s, want %s", got, want)
@@ -138,6 +138,9 @@ func TestMoveLayouts(t *testing.T) {
 		"author/books, desktop":     {books: map[string]audio{"Ann/a/a.m4b": fog, "Ann/b/a.m4b": {"Sea", "Ann"}}, above: "Ann/.directory|Ann/.nomedia", want: "2 of 2", stays: "Ann/.directory|Ann/.nomedia"},
 		"many/book, synology":       {books: crime, above: "Krimi/@eaDir/x/t.jpg", want: "3 of 3", stays: "Krimi/@eaDir/x/t.jpg"},
 		"book in another's":         {books: inner, above: "Ann/Old/desc.txt|Ann/Old/Extras/map.pdf", want: "1 of 2, Old holds"},
+		"loose above, cover":        {books: map[string]audio{"Krimi/deep/a.m4b": {"Sea", "Bob"}, "Krimi/deep/Nebel/Audio/a.m4b": fog}, above: "Krimi/deep/Nebel/cover.jpg|Krimi/deep/Nebel/desc.txt", want: "0 of 2, deep holds, Audio beside Krimi/deep/Nebel/cover.jpg Krimi/deep/Nebel/desc.txt"},
+		"in a placed book, text":    {books: map[string]audio{"Bob/Sea/a.m4b": {"Sea", "Bob"}, "Bob/Sea/Nebel/Audio/a.m4b": fog}, above: "Bob/Sea/Nebel/desc.txt", want: "0 of 1, Audio beside Bob/Sea/Nebel/desc.txt"},
+		"loose in a top folder":     {books: map[string]audio{"Krimi/loose.m4b": {"Ice", "Cid"}, "Krimi/x/a.m4b": fog, "Krimi/y/a.m4b": {"Sea", "Bob"}}, above: "Krimi/desc.txt", want: "2 of 3, Krimi holds"},
 		"beside other books":        {books: map[string]audio{"Ann/x/a.m4b": fog, "Ann/Sea/a.m4b": {"Sea", "Ann"}}, above: "Ann/Sea/Extras/map.pdf|Bob/map.pdf|map.pdf", want: "1 of 1", stays: "Bob/map.pdf|map.pdf"},
 		"beside a series":           {books: map[string]audio{"Ann/x/a.m4b": fog, "Ann/Rain/y/a.m4b": {"Sea", "Ann"}}, above: "Ann/Rain/Extras/map.pdf", want: "1 of 2, y beside Ann/Rain/Extras/map.pdf", stays: "Ann/Rain/Extras/map.pdf"},
 	} {
@@ -190,11 +193,8 @@ func (c layout) check(t *testing.T, w intake) {
 // files each reason names.
 func (w intake) movesTold(t *testing.T) string {
 	t.Helper()
-	fixes, left, _, err := w.Folders(t.Context(), novels)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := Fixing{}
+	fixes, left := w.offers(t)
+	now, err := Fixing{}, error(nil)
 	if len(fixes) > 0 {
 		w.movesAll(t)
 		if now, err = w.Fixing(novels); err != nil {
@@ -299,7 +299,7 @@ func TestMoveSameForm(t *testing.T) {
 	testkit.Audio(t, filepath.Join(w.library(), tagged, "Sun/Sun.m4b"), model.Tags{"ALBUM": {"Sun"}, "ARTIST": {tagged}})
 	testkit.Audio(t, filepath.Join(w.library(), "z/Ice.m4b"), model.Tags{"ALBUM": {"Ice"}, "ARTIST": {tagged}})
 	w.rescan(t)
-	if fixes, _, _, err := w.Folders(t.Context(), novels); err != nil || len(fixes) != 1 || fixes[0].Want != tagged+"/Ice" {
-		t.Errorf("%+v %v", fixes, err)
+	if fixes, _ := w.offers(t); len(fixes) != 1 || fixes[0].Want != tagged+"/Ice" {
+		t.Errorf("%+v", fixes)
 	}
 }

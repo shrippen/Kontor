@@ -44,9 +44,9 @@ func fixing(t *testing.T, texts map[string]string) (server *httptest.Server, ser
 		}
 	}
 
-	queue := jobs.New()
+	queue, looks := jobs.New(), jobs.New()
 	service = books.New([]books.Library{{Name: name, Folders: folders, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name), Paths: bookRules(), Changes: changes}})
-	service.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: jobs.New(), Fixes: queue})
+	service.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: jobs.New(), Fixes: queue, Looks: looks})
 	if _, err := service.Scan(t.Context(), name, func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,8 @@ func fixing(t *testing.T, texts map[string]string) (server *httptest.Server, ser
 		t.Fatal(err)
 	}
 	go queue.Serve(ctx)
-	for !queue.Serving() {
+	go looks.Serve(ctx)
+	for !queue.Serving() || !looks.Serving() {
 		time.Sleep(time.Millisecond)
 	}
 	server = serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
@@ -76,6 +77,16 @@ func says(t *testing.T, server *httptest.Server, path string, want ...string) st
 		}
 	}
 	return body
+}
+
+// folderList is the list of the books to move, once Kontor has looked around them.
+func folderList(t *testing.T, server *httptest.Server, want ...string) string {
+	t.Helper()
+	const list = fixPage + "?art=book.folder"
+	for strings.Contains(says(t, server, list), "/wartung/nachsehen\" aria-live") {
+		time.Sleep(time.Millisecond)
+	}
+	return says(t, server, list, want...)
 }
 
 // picked are the values of the ticked boxes of a page, as a browser sends them.
@@ -177,7 +188,7 @@ func TestFixFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	const list = fixPage + "?art=book.folder"
-	body := says(t, server, list, "a.m4b → Fog.m4b", "Sea &lt;1&gt;", "Stunden dauern", "den Zugang zu den verschobenen", "audiobookshelf", "außen vor: 2")
+	body := folderList(t, server, "a.m4b → Fog.m4b", "Sea &lt;1&gt;", "Stunden dauern", "den Zugang zu den verschobenen", "audiobookshelf", "außen vor: 2")
 	form := picked(body)
 	if len(form["buch"]) != 2 || strings.Count(body, "Ausgewählte verschieben") != 2 {
 		t.Fatal(form)
@@ -227,7 +238,7 @@ func TestFixFoldersHeld(t *testing.T) {
 	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
-	body := says(t, server, fixPage+"?art=book.folder", "außen vor: 8", "<code>Ann/&lt;all&gt;.pdf</code><br>Betroffene Bücher (7):", "und 2 weitere",
+	body := folderList(t, server, "außen vor: 8", "<code>Ann/&lt;all&gt;.pdf</code><br>Betroffene Bücher (7):", "und 2 weitere",
 		"lege es in Ann/g/Audio", "nenne es author.png", "außerhalb von Ann,", "außerhalb von Bob,", "<code>Bob/.old/1.mp3</code>", "wohl ein eigenes Buch")
 	if strings.Count(body, "&lt;all&gt;.pdf") != 1 || len(picked(body)["buch"]) != 0 {
 		t.Error("named for each book, or offered")
@@ -287,7 +298,7 @@ func TestFixReturnKey(t *testing.T) {
 	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
-	says(t, server, fixPage+"?art=book.folder", "2 Audiodateien")
+	folderList(t, server, "2 Audiodateien")
 	for list, to := range map[string]string{"?art=book.desc": "/texte", "?art=book.folder": "/verschieben"} {
 		body := says(t, server, fixPage+list)
 		_, form, _ := strings.Cut(body, `class="stack"`)

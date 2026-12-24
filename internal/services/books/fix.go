@@ -27,9 +27,9 @@ import (
 //	catalogue ─► Texts: the list the owner sees ─► AskTexts ─► one job
 //	                                                 per book: still as shown? ─► Preview, Apply
 //
-// The list comes from the catalogue, and for moving also from the names in the
-// folders around the books: no file is read for a page. So the job looks at each
-// file again, and leaves out what is not as it was shown.
+// The list comes from the catalogue, and for moving also from a look at what lies
+// around the books (look.go), which is a job too: no page reads the disk. So the
+// run looks at each file again, and leaves out what is not as it was shown.
 
 // askFix is the job for the picked books of a library.
 const askFix jobs.Kind = "fix"
@@ -73,7 +73,9 @@ const (
 type FixSkip struct {
 	Folder string
 	Why    FixWhy
+	Seen   string   // see Pick; "" when no run left it out
 	Want   string   // the folder it belongs into, or ""
+	By     string   // the book that is in the way there, or ""
 	Beside []Beside // the files that hold it back
 	Err    string
 }
@@ -207,6 +209,7 @@ func noText(found []model.File, text string) FixWhy {
 // repair is one way to put books right: what it offers now, and what it does
 // to a book it still offers.
 type repair struct {
+	kind   model.HintKind
 	offers func(library string) (picks []Pick, left []FixSkip, can bool, err error)
 	do     func(ctx context.Context, lib *shelf, pick Pick) error
 }
@@ -219,6 +222,7 @@ func (s *Service) AskTexts(library string, picks []Pick) error {
 
 func (s *Service) texts() repair {
 	return repair{
+		kind: model.BookHintDesc,
 		offers: func(library string) (picks []Pick, left []FixSkip, can bool, err error) {
 			fixes, left, can, err := s.Texts(library)
 			for _, fix := range fixes {
@@ -246,16 +250,20 @@ func (s *Service) askFixes(library string, picks []Pick, how repair) error {
 	}
 
 	picks = slices.Compact(slices.SortedFunc(slices.Values(picks), func(a, b Pick) int { return strings.Compare(a.Folder+a.Seen, b.Folder+b.Seen) }))
-	now, todo := Fixing{Total: len(picks)}, []Pick{}
+	now, todo := Fixing{Kind: how.kind, Total: len(picks)}, []Pick{}
 	for _, pick := range picks {
 		if err := stays(pick, offered, left); err != nil {
-			now.Skipped = append(now.Skipped, skipped(pick.Folder, err))
+			now.skip(pick, err)
 			continue
 		}
 		todo = append(todo, pick)
 	}
 	lib := s.shelves[library]
-	job := jobs.Job{Kind: askFix, Key: library, Run: func(ctx context.Context) error { s.fixAll(ctx, lib, todo, how); return nil }}
+	job := jobs.Job{Kind: askFix, Key: library, Run: func(ctx context.Context) error {
+		s.fixAll(ctx, lib, todo, how)
+		s.lookAfter(lib)
+		return nil
+	}}
 	before := lib.fixing.next(now) // before the job may count
 	if err := s.in.Fixes.Add(job); err != nil {
 		lib.fixing.set(before)
@@ -291,7 +299,7 @@ func (s *Service) fixAll(ctx context.Context, lib *shelf, picks []Pick, how repa
 			lib.fixing.fail(err)
 			return
 		}
-		lib.fixing.count(pick.Folder, err)
+		lib.fixing.count(pick, err)
 	}
 }
 
@@ -380,12 +388,19 @@ func (l *shelf) placeNow(book model.BookEntry, found model.Folder) (string, erro
 // Fixing is how far the last run of a library is, and what became of it. The
 // history has its changes; this is gone after a restart.
 type Fixing struct {
+	Kind    model.HintKind // the finding it puts right
 	Running bool
 	Total   int // books picked
 	Done    int // of them, those put right
 	Skipped []FixSkip
 	Err     string // why the run ended early, or ""
 	Stale   bool   // the catalogue does not know yet what was done
+}
+
+func (f *Fixing) skip(pick Pick, err error) {
+	one := skipped(pick.Folder, err)
+	one.Seen = pick.Seen
+	f.Skipped = append(f.Skipped, one)
 }
 
 // Seen counts the books the run is through with.
@@ -420,7 +435,7 @@ func (f *fixing) fail(err error) {
 	f.now.Err = err.Error()
 }
 
-func (f *fixing) count(folder string, err error) {
+func (f *fixing) count(pick Pick, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err == nil {
@@ -429,7 +444,7 @@ func (f *fixing) count(folder string, err error) {
 		f.now.Stale = true
 		return
 	}
-	f.now.Skipped = append(f.now.Skipped, skipped(folder, err))
+	f.now.skip(pick, err)
 }
 
 // changed counts the changes of all runs. A scan asks before it looks at the

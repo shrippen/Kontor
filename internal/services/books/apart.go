@@ -162,30 +162,33 @@ func (f FolderFix) ofMany(up string) bool {
 		slices.ContainsFunc(f.book.Series, func(one model.BookSeries) bool { return isName(up, one.Name) })
 }
 
-// Beside are files of no book, and the closest folder that holds books too:
-// they may be of any book in it, and would stay behind.
+// Beside are files of no book, and the deepest folder above them that holds
+// books: they may be of any book in it, and would stay behind. If that folder is
+// a book itself, they are its own and in nobody's way.
 //
-//	Ann/Nebel/Audio/a.m4b                     the book
+//	Ann/Nebel/Audio/a.m4b                      the book
 //	Ann/Nebel/cover.jpg, Ann/Nebel/Text/x.pdf  At Ann/Nebel
-//	Ann/Extras/map.pdf                        At Ann
-//	Ann/Rain/desc.txt                         of the books in Ann/Rain, not of this
+//	Ann/Extras/map.pdf                         At Ann
+//	Ann/Rain/desc.txt                          of the books in Ann/Rain, not of this
+//	Ann/b.m4b                                  a book in Ann: now the map is its own
 type Beside struct {
 	At    string
 	Files []string // by their paths in the library
 }
 
-// besides are the files of no book, by the closest folder that holds books.
+// besides are the files of no book, by the deepest folder that holds books.
 type besides map[string]struct {
 	all    []string
 	others []string // without the pictures that lie in that very folder
 }
 
-// besides looks for the files of no book in a folder and all below it. Only
-// folders are read, and none of a book: what lies in one is that book's. A
-// folder that cannot be opened counts as a file, as nobody knows what is in it.
+// besides looks for the files of no book in a folder and all below it: the list
+// asks for the whole library, a run for what is around one book, and both get the
+// same of it. Only folders are read, and none that is all one book's. A folder that
+// cannot be opened counts as a file, as nobody knows what is in it.
 func (l *shelf) besides(ctx context.Context, folder string, up parents) (besides, error) {
 	skip := func(at string) bool {
-		return up.books[at] || path.Dir(at) == "." && up.holds[at] == 0
+		return up.books[at] && up.holds[at] == 1 || path.Dir(at) == "." && up.holds[at] == 0
 	}
 	names, err := scan.Outside(ctx, l.Folders, model.Place{Root: model.RootLibrary, Rel: folder}, skip)
 	if err != nil {
@@ -198,7 +201,7 @@ func (l *shelf) besides(ctx context.Context, folder string, up parents) (besides
 		for at != "." && up.holds[at] == 0 {
 			at = path.Dir(at)
 		}
-		if at == "." || ofNoBook(name) {
+		if at == "." || up.books[at] || ofNoBook(name) {
 			continue
 		}
 		one := out[at]

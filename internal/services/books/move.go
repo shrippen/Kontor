@@ -33,42 +33,44 @@ type FolderFix struct {
 // to is where the m4b goes: placeNow must say the same.
 func (f FolderFix) to() string { return path.Join(f.Want, f.Name) }
 
-// Folders lists the books that do not lie where the path rules want them, by
-// folder: those that can be moved, and the others. can is false while nothing
-// may change. The files around them are looked for on the disk; where that
-// fails, the run still looks before it moves a book.
+// FolderList is what a page shows of the books that do not lie where the path
+// rules want them.
+type FolderList struct {
+	Fixes []FolderFix // can be moved, by folder
+	Left  []FixSkip   // the others
+	Can   bool        // changes are allowed at all
+	// Looks says that Kontor still looks around the books, and Failed why it could
+	// not: until it has, none is offered.
+	Looks  bool
+	Failed error
+}
+
+// Folders lists the books of a library that lie in the wrong folder. It reads no
+// disk: what lies around them the last look tells, see look.go. Is there none, or
+// an old one, it asks for another.
 //
 // A book whose place another one has is left out, even if that one is to move
 // away: "Ann/A" may go once "Ann/B" is gone, in the next run. Two that have each
 // other's place both stay.
-func (s *Service) Folders(ctx context.Context, library string) (fixes []FolderFix, left []FixSkip, can bool, err error) {
+func (s *Service) Folders(library string) (FolderList, error) {
 	lib, err := s.shelf(library)
 	if err != nil {
-		return nil, nil, false, err
+		return FolderList{}, err
 	}
-	fixes, left, err = lib.misplaced()
+	fixes, left, err := lib.misplaced()
 	if err != nil {
-		return nil, nil, false, err
+		return FolderList{}, err
 	}
-	can = s.in != nil && s.in.Fixes.Serving()
-	if len(fixes) == 0 {
-		return fixes, left, can, nil
+	out := FolderList{Fixes: fixes, Left: left, Can: s.in != nil && s.in.Fixes.Serving()}
+	if s.in == nil || len(fixes) == 0 {
+		return out, nil
 	}
-
-	around, err := lib.besides(ctx, ".", fixes[0].up)
-	if err != nil {
-		slog.Warn("look for files around the books", "library", library, "err", err)
-		return fixes, left, can, nil
+	if out.Looks, out.Failed = s.looking(lib, fixes); out.Looks || out.Failed != nil {
+		out.Fixes = nil
+		return out, nil
 	}
-	fixes = slices.DeleteFunc(fixes, func(fix FolderFix) bool {
-		files := around.of(fix)
-		if files != nil {
-			left = append(left, FixSkip{Folder: fix.Folder, Why: fixBeside, Beside: files})
-		}
-		return files != nil
-	})
-	slices.SortFunc(left, func(a, b FixSkip) int { return strings.Compare(a.Folder, b.Folder) })
-	return fixes, left, can, nil
+	out.Fixes, out.Left = lib.seen.sort(fixes, left)
+	return out, nil
 }
 
 // misplaced is what the catalogue alone knows for Folders.
@@ -85,6 +87,7 @@ func (l *shelf) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
 
 	rooms, up := l.rooms(cards), parentsOf(cards)
 	parts, again := partsOf(cards)
+	way := waysOf(cards, rooms)
 	for i, book := range cards {
 		if sameName(rooms[i].want) == sameName(book.Folder) {
 			continue
@@ -95,7 +98,11 @@ func (l *shelf) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
 			why = fixParts
 		}
 		if why != "" {
-			left = append(left, FixSkip{Folder: book.Folder, Why: why, Want: rooms[i].want})
+			one := FixSkip{Folder: book.Folder, Why: why, Want: rooms[i].want}
+			if why == fixTaken {
+				one.By = way.of(i)
+			}
+			left = append(left, one)
 			continue
 		}
 		to, err := l.place(book.Tagged().Clean())
@@ -137,12 +144,21 @@ func noMove(book model.BookEntry, at room, partial bool) FixWhy {
 // AskFolders queues moving the picked books to where the path rules want them.
 func (s *Service) AskFolders(library string, picks []Pick) error {
 	return s.askFixes(library, picks, repair{
+		kind: model.BookHintFolder,
+		// What the last look saw holds here, however old: the run looks again.
 		offers: func(library string) (picks []Pick, left []FixSkip, can bool, err error) {
-			fixes, left, can, err := s.Folders(context.Background(), library)
+			lib, err := s.shelf(library)
+			if err != nil {
+				return nil, nil, false, err
+			}
+			fixes, left, err := lib.misplaced()
+			if lib.seen.fits(fixes) {
+				fixes, left = lib.seen.sort(fixes, left)
+			}
 			for _, fix := range fixes {
 				picks = append(picks, fix.Pick)
 			}
-			return picks, left, can, err
+			return picks, left, s.in != nil && s.in.Fixes.Serving(), err
 		},
 		do: s.fixFolder,
 	})

@@ -8,7 +8,9 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,7 +25,7 @@ func jungle(dice *rand.Rand) (books map[string]audio, others []string) {
 	folder := func(most int) string {
 		out := any("Ann", "Bob", "Krimi")
 		for range dice.IntN(most) {
-			out = path.Join(out, any("Nebel", "Audio", "MP3", "Extras", ".old", "Rain", "Fog", "@eaDir"))
+			out = path.Join(out, any("Nebel", "Audio", "MP3", "Extras", ".old", "Rain", "Fog 1", "@eaDir"))
 		}
 		return out
 	}
@@ -32,6 +34,9 @@ func jungle(dice *rand.Rand) (books map[string]audio, others []string) {
 		at := folder(4)
 		if strings.Contains(at, ".old") || strings.Contains(at, "@eaDir") {
 			at = "Ann/Nebel/Audio" // no book lies hidden
+		}
+		if dice.IntN(20) == 0 {
+			at = "." // loose in the library
 		}
 		books[path.Join(at, "a.m4b")] = audio{fmt.Sprintf("Fog %d", i), any("Ann", "Bob")}
 	}
@@ -45,8 +50,8 @@ func jungle(dice *rand.Rand) (books map[string]audio, others []string) {
 // them, and a folder above the book is the closest one with a book in it.
 func strays(book string, books map[string]audio, others []string) (out []string) {
 	for _, file := range others {
-		at := around(file, books)
-		if at == "" || !strings.HasPrefix(book, at+"/") {
+		at, owned := around(file, books)
+		if at == "" || owned || !strings.HasPrefix(book, at+"/") {
 			continue
 		}
 		base := path.Base(file)
@@ -61,21 +66,27 @@ func strays(book string, books map[string]audio, others []string) (out []string)
 	return out
 }
 
-// around is the closest folder of a file with a book in it, "" if the file is a
-// book's or there is none.
-func around(file string, books map[string]audio) (at string) {
-	for one := range books {
-		one = path.Dir(one)
-		if strings.HasPrefix(file, one+"/") {
-			return ""
+// around is the deepest folder above a file that is a book or has one in it, ""
+// without any. owned says that it is a book: the file is that one's.
+func around(file string, books map[string]audio) (at string, owned bool) {
+	for up := path.Dir(file); up != "."; up = path.Dir(up) {
+		if _, owned := books[up+"/a.m4b"]; owned {
+			return up, true
 		}
-		for up := path.Dir(file); up != "."; up = path.Dir(up) {
-			if strings.HasPrefix(one+"/", up+"/") && len(up) > len(at) {
-				at = up
+		for one := range books {
+			if strings.HasPrefix(one, up+"/") {
+				return up, false
 			}
 		}
 	}
-	return at
+	return "", false
+}
+
+// filled works out whether a file, or a folder of a book, lies where a book belongs.
+func filled(fix, want string, others []string) bool {
+	return slices.ContainsFunc(others, func(file string) bool {
+		return strings.HasPrefix(file, want+"/") && !strings.HasPrefix(file, fix+"/")
+	})
 }
 
 // movesAtOnce is movesAll without the pauses of AwaitFix.
@@ -93,46 +104,80 @@ func (w intake) movesAtOnce(t *testing.T, fixes []FolderFix) {
 	}
 }
 
-// However books and files lie: above the old place of a book that moved, no file
-// is left that may be its own, and one that stays for such files names them all.
+// However books and files lie: as long as nobody touches the disk, each book that
+// is offered moves, with all that is its own, and leaves nothing that may be. One
+// that stays for files around names them all.
 func TestMoveJungle(t *testing.T) {
-	const trees = 150
-	moved, held := 0, 0
-	for seed := range uint64(trees) {
-		books, others := jungle(rand.New(rand.NewPCG(seed, 1)))
-		w := sound(t, books, others...)
-		fixes, left, _, err := w.Folders(t.Context(), novels)
-		if err != nil {
-			t.Fatal(err)
+	const trees = 1000
+	var moved, held, full atomic.Int32
+	t.Run("trees", func(t *testing.T) {
+		for seed := range uint64(trees) {
+			t.Run(strconv.FormatUint(seed, 10), func(t *testing.T) {
+				t.Parallel()
+				books, others := jungle(rand.New(rand.NewPCG(seed, 1)))
+				w := sound(t, books, others...)
+				fixes, left := w.offers(t)
+				for _, one := range left {
+					switch one.Why {
+					case fixBeside:
+						held.Add(1)
+						one.namesAll(t, books, others)
+					case fixFull:
+						full.Add(1)
+						if !filled(one.Folder, one.Want, others) {
+							t.Errorf("%s: nothing lies in %s", one.Folder, one.Want)
+						}
+					}
+				}
+				w.movesAtOnce(t, fixes)
+				for _, fix := range fixes {
+					w.wentWhole(t, fix, books, others)
+					moved.Add(1)
+				}
+				if t.Failed() {
+					t.Logf("%q\n%q", slices.Sorted(maps.Keys(books)), others)
+				}
+			})
 		}
-		for _, one := range left {
-			if one.Why != fixBeside {
-				continue
-			}
-			held++
-			var named []string
-			for _, files := range one.Beside {
-				named = append(named, files.Files...)
-			}
-			slices.Sort(named)
-			if want := strays(one.Folder, books, others); len(want) == 0 || !slices.Equal(named, want) {
-				t.Errorf("tree %d %q %q\n%s names %q, want %q", seed, slices.Sorted(maps.Keys(books)), others, one.Folder, named, want)
-			}
-		}
-		w.movesAtOnce(t, fixes)
-		for _, fix := range fixes {
-			if there, err := scan.Exists(w.folders[novels], model.Place{Root: model.RootLibrary, Rel: fix.Folder + "/a.m4b"}); err != nil || there {
-				continue // it stayed, which harms nothing
-			}
-			moved++
-			if behind := strays(fix.Folder, books, others); len(behind) > 0 {
-				t.Errorf("tree %d %q\n%s left %q behind", seed, slices.Sorted(maps.Keys(books)), fix.Folder, behind)
-			}
-		}
+	})
+	t.Logf("%d moved, %d held back, %d places full", moved.Load(), held.Load(), full.Load())
+	if moved.Load() < trees/2 || held.Load() < trees/4 || full.Load() == 0 {
+		t.Error("the trees prove little")
 	}
-	t.Logf("%d moved, %d held back", moved, held)
-	if moved < trees/2 || held < trees/4 {
-		t.Errorf("%d moved, %d held back: the trees prove little", moved, held)
+}
+
+func (f FixSkip) namesAll(t *testing.T, books map[string]audio, others []string) {
+	t.Helper()
+	var named []string
+	for _, files := range f.Beside {
+		named = append(named, files.Files...)
+	}
+	slices.Sort(named)
+	if want := strays(f.Folder, books, others); len(want) == 0 || !slices.Equal(named, want) {
+		t.Errorf("%s names %q, want %q", f.Folder, named, want)
+	}
+}
+
+// wentWhole makes sure an offered book is where it belongs with all its files,
+// and that no other may be its own.
+func (w intake) wentWhole(t *testing.T, fix FolderFix, books map[string]audio, others []string) {
+	t.Helper()
+	there := func(name string) bool {
+		found, err := scan.Exists(w.folders[novels], model.Place{Root: model.RootLibrary, Rel: name})
+		return err == nil && found
+	}
+	if there(fix.Folder+"/a.m4b") || !there(fix.Want+"/"+fix.Name) {
+		now, err := w.Fixing(novels)
+		t.Errorf("%s was offered and stayed: %+v %v", fix.Folder, now.Skipped, err)
+		return
+	}
+	if behind := strays(fix.Folder, books, others); len(behind) > 0 {
+		t.Errorf("%s left %q behind", fix.Folder, behind)
+	}
+	for _, file := range others {
+		if at, owned := around(file, books); owned && at == fix.Folder && !there(fix.Want+strings.TrimPrefix(file, at)) {
+			t.Errorf("%s went without %s", fix.Folder, file)
+		}
 	}
 }
 
@@ -163,10 +208,7 @@ func TestMoveBesideLate(t *testing.T) {
 func TestHoldups(t *testing.T) {
 	w := sound(t, map[string]audio{"Ann/a/a.m4b": {"Fog", "Ann"}, "Ann/b/a.m4b": {"Sea", "Ann"}, "Ann/c/a.m4b": {"Sun", "Bob"}, "Ann/d/x/a.m4b": {"Ice", "Ann"}},
 		"Ann/all.pdf", "Ann/x.jpg", "Ann/d/note.txt")
-	_, left, _, err := w.Folders(t.Context(), novels)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, left := w.offers(t)
 	var got []string
 	for _, one := range Holdups(left) {
 		got = append(got, fmt.Sprintf("%s %q %q %q", one.At, one.Files, one.Books, one.Picture()))

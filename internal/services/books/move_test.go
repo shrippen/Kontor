@@ -32,10 +32,10 @@ func wrong(t *testing.T, titles map[string]string) (w intake, begin func()) {
 // do; stays names the others with the reasons.
 func (w intake) moves(t *testing.T) (picks []Pick, moves, stays string) {
 	t.Helper()
-	fixes, left, can, err := w.Folders(t.Context(), novels)
-	if err != nil || !can {
-		t.Fatal(can, err)
+	if !w.in.Fixes.Serving() {
+		t.Fatal("nothing can be changed")
 	}
+	fixes, left := w.offers(t)
 	for _, fix := range fixes {
 		picks = append(picks, fix.Pick)
 		moves += strings.TrimSpace(filepath.Base(fix.Folder)+" → "+filepath.Base(fix.Want)+" "+fix.M4B) + ", "
@@ -189,8 +189,9 @@ func TestMoveBooksChanged(t *testing.T) {
 
 // Files of no book where a book belongs are not mixed with its own.
 func TestMoveBooksFull(t *testing.T) {
-	w := sound(t, map[string]audio{"x/a.m4b": {"Fog", "Ann"}}, "Ann/Fog/map.pdf")
+	w := sound(t, map[string]audio{"x/a.m4b": {"Fog", "Ann"}})
 	picks, _, _ := w.moves(t)
+	write(t, w.annPath("Fog/map.pdf"), "late")
 	if err := w.AskFolders(novels, picks); err != nil {
 		t.Fatal(err)
 	}
