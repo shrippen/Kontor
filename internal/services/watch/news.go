@@ -2,6 +2,7 @@ package watch
 
 import (
 	"cmp"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -19,7 +20,19 @@ type Profile struct {
 	model.Watched
 	Asking bool
 	Failed error
+	Lack   Lack
 }
+
+// Lack says why not all releases of a watched artist are surely known.
+type Lack string
+
+const (
+	LackNothing Lack = ""
+	LackAnswer  Lack = "answer" // never asked so far
+	LackFailed  Lack = "failed"
+	LackLate    Lack = "late" // the last answer is too old, as Kontor was off
+	LackRest    Lack = "rest" // MusicBrainz had more than is read
+)
 
 // Suggestion is an artist of the library or a favourite that is not watched.
 type Suggestion struct {
@@ -34,6 +47,7 @@ type Overview struct {
 	Fresh       []model.News
 	Announced   []model.News
 	Watched     []Profile
+	Unsure      int          // of them, whose releases are not surely all known
 	Suggestions []Suggestion // the favourites first, then by albums
 	Favourites  bool         // they are asked for
 	Unread      error        // why that failed last, or nil
@@ -42,6 +56,11 @@ type Overview struct {
 
 // Overview reads the news, the watched artists and the suggestions.
 func (s *Service) Overview() (Overview, error) {
+	// First: an answer that comes meanwhile must not vouch for older rows.
+	lacks, err := s.lacks(time.Now())
+	if err != nil {
+		return Overview{}, err
+	}
 	credits, err := s.albums.Credits()
 	if err != nil {
 		return Overview{}, err
@@ -54,9 +73,48 @@ func (s *Service) Overview() (Overview, error) {
 	s.mu.Lock()
 	liked, unread := s.liked, s.unread
 	s.mu.Unlock()
-	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched, liked), Favourites: s.likes != nil, Unread: unread, CanFetch: s.getter.Ready()}
+	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched, liked), Favourites: s.likes != nil, Unread: unread, Unsure: len(lacks), CanFetch: s.getter.Ready()}
 	for _, w := range watched {
-		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.failure(w.ID).err})
+		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.failure(w.ID).err, Lack: lacks[w.ID]})
+	}
+	return out, nil
+}
+
+// Unsure is of how many watched artists new releases may be missing: only
+// with none is "nothing new" known.
+func (s *Service) Unsure() (int, error) {
+	lacks, err := s.lacks(time.Now())
+	return len(lacks), err
+}
+
+// lacks are the watched artists of whom something may be missing, and why.
+func (s *Service) lacks(now time.Time) (map[string]Lack, error) {
+	watched, err := s.store.All()
+	if err != nil {
+		return nil, err
+	}
+	asked, err := s.store.Asked()
+	if err != nil {
+		return nil, err
+	}
+	whole, err := s.store.Whole()
+	if err != nil {
+		return nil, err
+	}
+
+	out := map[string]Lack{}
+	for _, w := range watched {
+		failed := s.failure(w.ID).err
+		switch {
+		case failed != nil && !errors.Is(failed, musicbrainz.ErrCut):
+			out[w.ID] = LackFailed
+		case asked[w.ID].IsZero():
+			out[w.ID] = LackAnswer
+		case !whole[w.ID]:
+			out[w.ID] = LackRest
+		case now.Sub(asked[w.ID]) > maxAge+retryAfter:
+			out[w.ID] = LackLate
+		}
 	}
 	return out, nil
 }
@@ -253,5 +311,31 @@ func (s *Service) Discography(id string) (Discography, error) {
 	}
 	out.Sections, out.Have = checks.Discography(groups, checks.Known{Owned: owned(credits), Got: states(fetched), Today: time.Now().Format(model.DateFormat)})
 	out.CanFetch = s.getter.Ready() && out.Name != id // it is asked for by name
-	return out, nil
+	return out, s.color(out.Sections)
+}
+
+// Sure says whether what the page does not list is surely not there.
+func (d Discography) Sure() bool { return !d.Asked.IsZero() && d.Failed == nil }
+
+// color adds the colours of the covers that are there.
+func (s *Service) color(sections []model.Section) error {
+	var folders []string
+	for _, section := range sections {
+		for _, work := range section.Works {
+			if work.Folder != "" {
+				folders = append(folders, work.Folder)
+			}
+		}
+	}
+	colors, err := s.albums.Colors(folders)
+	if err != nil {
+		return err
+	}
+
+	for _, section := range sections {
+		for i := range section.Works {
+			section.Works[i].Color = colors[section.Works[i].Folder]
+		}
+	}
+	return nil
 }

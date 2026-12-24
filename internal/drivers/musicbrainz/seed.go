@@ -65,10 +65,13 @@ func Seed(d model.Draft, pages []string, back string) []model.SeedField {
 		}
 	}
 
-	form.add("edit_note", note(pages))
+	form.add(NoteField, note(pages))
 	form.add("redirect_uri", back)
 	return form.fields
 }
+
+// NoteField holds what other editors read of the entry.
+const NoteField = "edit_note"
 
 // note tells other editors where the entry comes from (H-07).
 func note(pages []string) string {

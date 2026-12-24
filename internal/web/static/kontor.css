@@ -52,6 +52,16 @@ tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 @media(max-width:640px){.series-shelf>section{width:100%}.series-shelf .cover{width:calc(50% - .5rem)}}
 .reasons{overflow-wrap:anywhere}
 ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
+.news-wall{grid-template-columns:repeat(auto-fill,minmax(min(46%,12.5rem),1fr))}
+.news-wall .btn-row{gap:.2rem}.news-wall .btn-quiet{padding-inline:.35rem}
+.series-shelf .cover-cell{width:10.5rem}.series-shelf .cover-cell>.cover{width:auto}
+@media(max-width:640px){
+  .series-shelf .cover-cell{width:calc(50% - .5rem)}
+  .news-wall .btn-accent{padding-inline:.6rem}.news-wall .btn-quiet{padding-inline:.1rem;letter-spacing:.04em}
+}
+.h-label+:is(.cover-wall,.stack){margin-top:.9rem}
+.cover-cell .pill{white-space:normal;overflow-wrap:anywhere}
+.cover-cell>.btn-row{margin-top:.5rem}.cover-cell>p{margin:.5rem 0 0}.cover-cell[id]{scroll-margin-top:5rem}
 .watch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.9rem;padding:.4rem 0}
 .watch-since{max-width:22rem}
 .plain{border:0;margin:0;padding:0;min-width:0}
@@ -63,6 +73,15 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .entry-option ol{margin:.3rem 0 0;padding-left:1.8rem}
 .entry-steps{margin:0;padding-left:1.4rem;line-height:2}
 .entry-from{display:block;color:var(--fg2);font-size:.85em}
+.entry-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,24rem);gap:2rem;align-items:start}
+.entry-layout [id]{scroll-margin-top:5rem}
+.entry-result{position:sticky;top:5rem;max-height:calc(100dvh - 6rem)}
+.entry-body{flex:1 1 auto;min-height:8rem;overflow:auto}
+.entry-body h3{margin:1.1rem 0 .3rem}
+.entry-listing{list-style:none;margin:0;padding:0;font-size:.88rem}
+.entry-listing li{display:grid;grid-template-columns:2rem minmax(0,1fr) auto;gap:.5rem;padding:.25rem 0;overflow-wrap:anywhere}
+.entry-listing small{display:block}.entry-listing :is(small,li>span:first-child,li>span:last-child){color:var(--fg3)}
+@media(max-width:1000px){.entry-layout{grid-template-columns:minmax(0,1fr)}.entry-result{position:static;max-height:none}.entry-body{overflow:visible}}
 .entry-disc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.9rem;padding:.4rem 0}
 .entry-tracks{list-style:none;margin:0;padding:0}
 .entry-tracks li{display:grid;grid-template-columns:4.5rem minmax(0,3fr) minmax(0,2fr) 3.5rem;gap:.5rem;align-items:center;padding:.3rem 0}

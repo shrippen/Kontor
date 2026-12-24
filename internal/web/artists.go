@@ -13,12 +13,11 @@ import (
 	"kontor/internal/services/watch"
 )
 
-// The pages of the watched artists, labels and series (B-01 to B-03, B-05) and of one artist (L-06).
+// The page of the watched artists, labels and series (B-01, B-02, B-05) and that of one artist (L-06).
 const (
-	artistsPath = "/kuenstler"
+	artistsPath = "/kuenstler" // of one artist, and of the forms
 
 	suggestionsPage = 50
-	newsShown       = 200     // of the new and of the announced releases
 	artistsLimit    = 1 << 16 // of the form that watches a page of suggestions
 
 	idField    = "id"
@@ -28,20 +27,16 @@ const (
 	modeField  = "modus"
 	wantField  = "qualitaet"
 	groupField = "werk"
-	listField  = "liste" // set if the button is on the page of all artists
+	listField  = "liste" // the view of the news the button is on, or ""
 	queryField = "suche"
 	whatField  = "was" // artist, label or series
+
+	missingLook = "fehlt" // the look of a discography without what is there
 )
 
 // kindChoices are the boxes of a profile, primary kinds first.
 var kindChoices = []string{model.KindAlbum, model.KindEP, model.KindSingle,
 	model.KindLive, model.KindCompilation, model.KindSoundtrack, model.KindRemix}
-
-type newsList struct {
-	Rows     []model.News
-	More     int // not shown
-	CanFetch bool
-}
 
 // whatChoices are the choices of a search, as the page lists them.
 var whatChoices = []model.WatchKind{model.WatchArtist, model.WatchLabel, model.WatchSeries}
@@ -100,9 +95,7 @@ func taken(choices []choice, values ...string) []choice {
 	return out
 }
 
-type artistsData struct {
-	Fresh       newsList
-	Announced   newsList
+type watchedData struct {
 	Watched     []watchedRow
 	Query       string
 	What        model.WatchKind // the search is for
@@ -115,7 +108,7 @@ type artistsData struct {
 	Back, More  string
 }
 
-func (s *server) artistsPage(w http.ResponseWriter, r *http.Request) {
+func (s *server) watchedPage(w http.ResponseWriter, r *http.Request) {
 	found, err := s.artists.Overview()
 	if err != nil {
 		s.fail(w, err)
@@ -123,9 +116,7 @@ func (s *server) artistsPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	params := r.URL.Query()
-	data := artistsData{Fresh: shownNews(found.Fresh), Announced: shownNews(found.Announced), Query: params.Get(queryField), All: len(found.Suggestions),
-		Favourites: found.Favourites, Unread: found.Unread}
-	data.Fresh.CanFetch = found.CanFetch
+	data := watchedData{Query: params.Get(queryField), All: len(found.Suggestions), Favourites: found.Favourites, Unread: found.Unread}
 	data.What, data.Whats = watchKind(params.Get(whatField)), whatChoices
 	data.Search = s.artists.Searched(data.What, data.Query)
 	texts := newProfileTexts(i18n.Pick(r.Header.Get("Accept-Language")))
@@ -142,7 +133,7 @@ func (s *server) artistsPage(w http.ResponseWriter, r *http.Request) {
 	if page > 0 {
 		data.Back = with(params, "seite", strconv.Itoa(page-1))
 	}
-	s.render(w, r, "kuenstler", "watch.title", data)
+	s.render(w, r, "beobachtet", "watch.watched", data)
 }
 
 // watchKind is what a form or an address names; nothing is an artist.
@@ -150,9 +141,13 @@ func watchKind(name string) model.WatchKind {
 	return cmp.Or(model.WatchKind(name), model.WatchArtist)
 }
 
-func shownNews(all []model.News) newsList {
-	shown := min(len(all), newsShown)
-	return newsList{Rows: all[:shown], More: len(all) - shown}
+// discographyData is the page of an artist; Sections hides the field of that
+// name while only the missing show.
+type discographyData struct {
+	watch.Discography
+	Sections []model.Section
+	Looks    []look
+	Missing  bool
 }
 
 func (s *server) artistPage(w http.ResponseWriter, r *http.Request) {
@@ -161,7 +156,24 @@ func (s *server) artistPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, r, "diskografie", "watch.title", found)
+	params := r.URL.Query()
+	data := discographyData{Discography: found, Sections: found.Sections, Looks: looks(params, "watch.all", "watch.missing", missingLook), Missing: params.Get(lookParam) == missingLook}
+	if data.Missing {
+		data.Sections = missing(found.Sections)
+	}
+	s.render(w, r, "diskografie", "watch.title", data)
+}
+
+// missing leaves the works the library lacks; a section without any goes.
+func missing(sections []model.Section) []model.Section {
+	var out []model.Section
+	for _, section := range sections {
+		section.Works = slices.DeleteFunc(slices.Clone(section.Works), func(work model.Work) bool { return work.Folder != "" })
+		if len(section.Works) > 0 {
+			out = append(out, section)
+		}
+	}
+	return out
 }
 
 func (s *server) watchArtists(w http.ResponseWriter, r *http.Request) {
@@ -174,20 +186,20 @@ func (s *server) watchArtists(w http.ResponseWriter, r *http.Request) {
 	for _, id := range r.PostForm[idField] {
 		picked = append(picked, model.Artist{ID: id, Name: r.PostForm.Get(namePrefix + id)})
 	}
-	s.toArtists(w, r, artistsPath, s.artists.Watch(watchKind(r.PostForm.Get(whatField)), picked))
+	s.goOn(w, r, watchedPath, s.artists.Watch(watchKind(r.PostForm.Get(whatField)), picked))
 }
 
 func (s *server) searchArtist(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
 	query := strings.TrimSpace(r.PostFormValue(queryField))
 	what := watchKind(r.PostFormValue(whatField))
-	back := artistsPath + "?" + url.Values{queryField: {query}, whatField: {string(what)}}.Encode() + "#" + queryField
-	s.toArtists(w, r, back, s.artists.AskSearch(what, query))
+	back := watchedPath + "?" + url.Values{queryField: {query}, whatField: {string(what)}}.Encode() + "#" + queryField
+	s.goOn(w, r, back, s.artists.AskSearch(what, query))
 }
 
 func (s *server) hideRelease(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
-	s.toArtists(w, r, artistsPath, s.artists.Hide(r.PostFormValue(idField)))
+	s.goOn(w, r, newsView(r.PostFormValue(listField)), s.artists.Hide(r.PostFormValue(idField)))
 }
 
 func (s *server) setProfile(w http.ResponseWriter, r *http.Request) {
@@ -197,7 +209,7 @@ func (s *server) setProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kinds := slices.DeleteFunc(slices.Clone(kindChoices), func(kind string) bool { return !slices.Contains(r.PostForm[kindField], kind) })
-	s.toArtists(w, r, artistsPath, s.artists.SetProfile(model.Watched{
+	s.goOn(w, r, watchedPath, s.artists.SetProfile(model.Watched{
 		ID: r.PathValue(idField), Kinds: kinds, Since: r.PostForm.Get(sinceField),
 		Mode: model.WatchMode(r.PostForm.Get(modeField)), Quality: model.Quality(r.PostForm.Get(wantField)),
 	}))
@@ -207,26 +219,29 @@ func (s *server) setProfile(w http.ResponseWriter, r *http.Request) {
 // button was.
 func (s *server) fetchRelease(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
-	id := r.PathValue(idField)
+	id, group := r.PathValue(idField), r.PostFormValue(groupField)
 	back := artistsPath + "/" + url.PathEscape(id)
-	if r.PostFormValue(listField) != "" {
-		back = artistsPath
+	if r.PostFormValue(lookParam) == missingLook {
+		back += "?" + lookParam + "=" + missingLook
 	}
-	s.toArtists(w, r, back, s.artists.Fetch(id, r.PostFormValue(groupField)))
+	if view := r.PostFormValue(listField); view != "" {
+		back = newsView(view)
+	}
+	s.goOn(w, r, back+"#"+url.PathEscape(group), s.artists.Fetch(id, group))
 }
 
 // askReleases goes back to the artist's page, which shows how it went.
 func (s *server) askReleases(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue(idField)
-	s.toArtists(w, r, artistsPath+"/"+url.PathEscape(id), s.artists.AskReleases(id))
+	s.goOn(w, r, artistsPath+"/"+url.PathEscape(id), s.artists.AskReleases(id))
 }
 
 func (s *server) unwatch(w http.ResponseWriter, r *http.Request) {
-	s.toArtists(w, r, artistsPath, s.artists.Unwatch(r.PathValue(idField)))
+	s.goOn(w, r, watchedPath, s.artists.Unwatch(r.PathValue(idField)))
 }
 
-// toArtists goes on after a form of these pages.
-func (s *server) toArtists(w http.ResponseWriter, r *http.Request, back string, err error) {
+// goOn leads to a page after a form.
+func (s *server) goOn(w http.ResponseWriter, r *http.Request, back string, err error) {
 	if err != nil {
 		s.fail(w, err)
 		return

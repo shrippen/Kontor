@@ -58,6 +58,7 @@ type shelfData struct {
 	Legend        []swatch
 	Recent        []recent
 	Unread        unread
+	Unsure        int // of the watched artists, something new may be missing
 }
 
 // recent is an album or a book that came in lately.
@@ -89,7 +90,12 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	data := shelfData{Unread: missing, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
+	unsure, err := s.artists.Unsure()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data := shelfData{Unread: missing, Unsure: unsure, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
 	for _, key := range legendOrder[tint] {
 		data.Legend = append(data.Legend, swatch{Key: key, Color: tints[tint][key]})
 	}

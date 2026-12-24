@@ -160,6 +160,25 @@ func (r *Watched) Asked() (map[string]time.Time, error) {
 	return out, rows.Err()
 }
 
+// Whole says of which artists MusicBrainz' list came in full.
+func (r *Watched) Whole() (map[string]bool, error) {
+	rows, err := r.db.Query("SELECT artist_id FROM discography_asked WHERE asked > 0 AND list = ?", model.ListWhole)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 // Recent returns by artist the release groups of the watched artists that
 // may be dated since their day. It only spares reading the old ones; what
 // counts, checks.News decides.

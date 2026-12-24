@@ -15,11 +15,12 @@ type tile struct {
 
 // Tiles are the three numbers of the menu in words. With missing a library is
 // not read in full: then none to tidy up does not mean that all is in order.
-func (v view) Tiles(missing unread) []tile {
+// Unsure is of how many watched artists something new may be missing.
+func (v view) Tiles(missing unread, unsure int) []tile {
 	in, news, upkeep := v.Menu.Inbox, v.Menu.News, v.Menu.Upkeep
 	return []tile{
 		{"tile.inbox", "/eingang", in.All, v.sayInbox(in)},
-		{"tile.news", artistsPath, news.All, v.sayNews(news)},
+		{"tile.news", newsPath, news.All, v.sayNews(news, unsure)},
 		{"tile.upkeep", "/wartung", upkeep.All, v.sayUpkeep(upkeep, missing)},
 	}
 }
@@ -37,7 +38,10 @@ func (v view) sayInbox(c model.Count) string {
 	return v.both(part{"tile.inbox.ready", c.Ready}, part{needs, open})
 }
 
-func (v view) sayNews(c model.Count) string {
+func (v view) sayNews(c model.Count, unsure int) string {
+	if c.All == 0 && unsure > 0 {
+		return i18n.T(v.Lang, "tile.news.unsure")
+	}
 	if c.All == 0 {
 		return i18n.T(v.Lang, "tile.news.none")
 	}

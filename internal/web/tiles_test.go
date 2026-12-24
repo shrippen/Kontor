@@ -22,7 +22,7 @@ func TestTiles(t *testing.T) {
 		{model.Count{All: 1200, Ready: 1200}, model.Count{}, model.Count{All: 1, Coverless: 1},
 			[]string{"1.200 bereit", "Gerade nichts Neues.", "1 ohne Cover"}},
 	} {
-		tiles := view{Lang: "de", Menu: menu.Counts{Inbox: c.inbox, News: c.news, Upkeep: c.upkeep}}.Tiles(unread{})
+		tiles := view{Lang: "de", Menu: menu.Counts{Inbox: c.inbox, News: c.news, Upkeep: c.upkeep}}.Tiles(unread{}, 0)
 		var says []string
 		var counts []int
 		for _, one := range tiles {
@@ -31,6 +31,18 @@ func TestTiles(t *testing.T) {
 		if !slices.Equal(says, c.want) || !slices.Equal(counts, []int{c.inbox.All, c.news.All, c.upkeep.All}) {
 			t.Errorf("%q %v, want %q", says, counts, c.want)
 		}
+	}
+}
+
+// A date says as much as is known, as people write it.
+func TestDay(t *testing.T) {
+	for date, want := range map[string]string{"2026-12-03": "03.12.2026", "2026-12": "12.2026", "2026": "2026", "": ""} {
+		if got := day("de", date); got != want {
+			t.Errorf("%q is %q, want %q", date, got, want)
+		}
+	}
+	if got := day("en", "2026-12-03"); got != "2026-12-03" {
+		t.Errorf("in English %q", got)
 	}
 }
 

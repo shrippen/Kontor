@@ -71,7 +71,7 @@ func TestArtistPages(t *testing.T) {
 	}
 	shows, form := visit(t, serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t))))
 
-	if body := shows("/kuenstler", "Vorschläge", "Alben: 3", `value="`+annID+`"`, "Noch wird niemand"); strings.Contains(body, "Various Artists") {
+	if body := shows("/neues/beobachtet", "Vorschläge", "Alben: 3", `value="`+annID+`"`, "Noch wird niemand"); strings.Contains(body, "Various Artists") {
 		t.Error("Various Artists is suggested")
 	}
 	shows("/album/Ann/One", `href="/kuenstler/`+annID+`"`)
@@ -88,12 +88,15 @@ func TestArtistPages(t *testing.T) {
 	}, model.ListWhole, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	shows("/kuenstler", "Open Sea", "Far Shore", "Angekündigt", "release-group/"+groupID(4), "Nicht mehr beobachten", "Jetzt fragen")
+	shows("/neues", "Open Sea", "release-group/"+groupID(4))
+	shows("/neues/angekuendigt", "Far Shore")
+	shows("/neues/beobachtet", "Nicht mehr beobachten", "Jetzt fragen")
 	shows("/kuenstler/"+annID, "vorhanden 1 von 3", "Old Fog", `href="/album/Ann/One"`, "fehlt")
 	shows("/kuenstler/"+boID, "Diskografie laden", "Beobachten")
 
 	form("/kuenstler/ausblenden", url.Values{"id": {groupID(4)}}, http.StatusSeeOther)
-	if body := shows("/kuenstler", "Far Shore"); strings.Contains(body, "Open Sea") {
+	shows("/neues/angekuendigt", "Far Shore")
+	if body := shows("/neues"); strings.Contains(body, "Open Sea") {
 		t.Error("a hidden release shows")
 	}
 	form("/kuenstler/"+annID+"/profil", url.Values{"art": {"EP", "nonsense"}, "ab": {"2020-01-01"}, "modus": {"fetch"}, "qualitaet": {"hires"}}, http.StatusSeeOther)
@@ -109,9 +112,9 @@ func TestArtistPages(t *testing.T) {
 	form("/kuenstler/"+boID+"/fragen", nil, http.StatusSeeOther)
 	shows("/kuenstler/"+boID, "Kontor arbeitet")
 	form("/kuenstler/suchen", url.Values{"suche": {"Bo & Co"}}, http.StatusSeeOther)
-	shows("/kuenstler?suche=Bo+%26+Co", "Kontor arbeitet")
+	shows("/neues/beobachtet?suche=Bo+%26+Co", "Kontor arbeitet")
 	form("/kuenstler/"+annID+"/nicht-mehr", nil, http.StatusSeeOther)
-	shows("/kuenstler", "Noch wird niemand")
+	shows("/neues/beobachtet", "Noch wird niemand")
 }
 
 // A label shows as one, its releases with their artist (B-05).
@@ -130,11 +133,12 @@ func TestLabelPages(t *testing.T) {
 	if err := watched.SetGroups(annID, []model.ReleaseGroup{{ID: groupID(4), Title: "Open Sea", Type: "Album", Secondary: []string{"Soundtrack"}, FirstDate: today, Artist: "Bo & Cy"}}, model.ListWhole, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	shows("/kuenstler", "Harbour Records", ">Label</span>", "Open Sea", "Bo &amp; Cy", `<div class="sub">Harbour Records</div>`)
+	shows("/neues/beobachtet", "Harbour Records", ">Label</span>")
+	shows("/neues", "Open Sea", "Bo &amp; Cy", `<small>Harbour Records</small>`)
 	shows("/kuenstler/"+annID, "https://musicbrainz.org/label/"+annID, "Veröffentlichungen ab "+today[:4]+"<", "Bo &amp; Cy")
 
 	form("/kuenstler/suchen", url.Values{"was": {"series"}, "suche": {"Bo"}}, http.StatusSeeOther)
-	shows("/kuenstler?suche=Bo&was=series", "Kontor arbeitet", `<option value="series" selected>`)
+	shows("/neues/beobachtet?suche=Bo&was=series", "Kontor arbeitet", `<option value="series" selected>`)
 	form("/kuenstler/suchen", url.Values{"was": {"band"}, "suche": {"Bo"}}, http.StatusBadRequest)
 }
 
@@ -155,14 +159,14 @@ func TestArtistFetch(t *testing.T) {
 	shows, form := visit(t, serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t))))
 
 	// Without a plugin there is nothing to press; asked for anyway, it waits.
-	if body := shows("/kuenstler"); strings.Contains(body, "/holen") {
+	if body := shows("/neues"); strings.Contains(body, annID+"/holen") {
 		t.Error("a release can be fetched without a plugin")
 	}
 	form("/kuenstler/"+annID+"/holen", url.Values{"werk": {groupID(7)}}, http.StatusNotFound)
 	form("/kuenstler/"+annID+"/holen", url.Values{"werk": {groupID(4)}}, http.StatusSeeOther)
-	shows("/kuenstler", "im Nachschub")
-	shows("/kuenstler/"+annID, "im Nachschub")
-	shows("/nachschub", "Open Sea")
+	shows("/neues", ">wartet</a>")
+	shows("/kuenstler/"+annID, ">wartet</a>")
+	shows("/neues/holen", "Open Sea")
 }
 
 // The page of the artists stays quick with a full library and 500 artists of
@@ -202,7 +206,7 @@ func TestSpeedArtists(t *testing.T) {
 	}
 
 	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
-	for _, path := range []string{"/kuenstler", "/kuenstler?seite=3", "/kuenstler/" + id(7)} {
+	for _, path := range []string{"/neues", "/neues/angekuendigt", "/neues/beobachtet", "/neues/beobachtet?seite=3", "/kuenstler/" + id(7)} {
 		timed(t, server, path)
 	}
 }

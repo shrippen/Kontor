@@ -51,6 +51,39 @@ type entryData struct {
 	Tracks  int // of the files
 }
 
+// entryStep is a step of the way to an entry.
+type entryStep struct {
+	Text, Link string
+	Count      int // 0: none is shown
+	State      stepState
+}
+
+type stepState string
+
+const (
+	stepDone  stepState = "done"
+	stepNow   stepState = "now"
+	stepAhead stepState = ""
+)
+
+// Steps are the way through the page. With other sources it goes on to what
+// they see otherwise, then to sending; what is lacking stands with the second.
+func (d entryData) Steps() []entryStep {
+	steps := []entryStep{{Text: "entry.step.sources", Link: "#quellen"}, {Text: "entry.step.choices", Link: "#abweichungen", Count: len(d.Choices)}, {Text: "entry.step.send", Link: "#absenden"}}
+	if len(d.Places) > 0 {
+		steps[0].State = stepDone
+	}
+	switch {
+	case len(d.Choices) > 0 || len(d.Seed) == 0:
+		steps[1].State = stepNow
+	case len(d.Places) > 0:
+		steps[1].State, steps[2].State = stepDone, stepNow
+	default:
+		steps[0].State = stepNow
+	}
+	return steps
+}
+
 // placeRow is a place that was read; its languages share one row.
 type placeRow struct {
 	Name, Address string

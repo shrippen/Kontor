@@ -299,6 +299,18 @@ func fit(draft *model.Draft, before model.Draft) error {
 // Seed is MusicBrainz' form for the draft; back is the address the owner is
 // led to after entering it.
 func (p Page) Seed(back string) []model.SeedField {
+	return musicbrainz.Seed(p.Draft, p.Links(), back)
+}
+
+// Note is what the entry tells other editors.
+func (p Page) Note() string {
+	seed := p.Seed("")
+	return seed[slices.IndexFunc(seed, func(f model.SeedField) bool { return f.Name == musicbrainz.NoteField })].Value
+}
+
+// Links are the pages the entry links to: where the album comes from and each
+// source.
+func (p Page) Links() []string {
 	var pages []string
 	if p.Source != "" {
 		pages = append(pages, p.Source)
@@ -308,7 +320,7 @@ func (p Page) Seed(back string) []model.SeedField {
 			pages = append(pages, source.Address)
 		}
 	}
-	return musicbrainz.Seed(p.Draft, pages, back)
+	return pages
 }
 
 // Entered is the ID MusicBrainz led back with, or "" if it is none.

@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"net/url"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,8 +57,8 @@ var funcs = template.FuncMap{
 	"tagState":    tagState,
 	"rate":        rate,
 	"when":        when,
+	"day":         day,
 	"span":        span,
-	"month":       month,
 	"folded":      func(steps []change.StepView) bool { return len(steps) > foldAfter },
 	"kindName":    kindName,
 	"fetchReason": fetchReason,
@@ -105,6 +106,18 @@ func when(lang i18n.Lang, t time.Time) string {
 		return t.Format("02.01.2006 15:04")
 	}
 	return t.Format("2006-01-02 15:04")
+}
+
+// day writes a date as far as it is known: 2026, 2026-12 or 2026-12-23.
+//
+//	de: 2026-12-23 -> 23.12.2026, 2026-12 -> 12.2026
+func day(lang i18n.Lang, date string) string {
+	if lang != i18n.German {
+		return date
+	}
+	parts := strings.Split(date, "-")
+	slices.Reverse(parts)
+	return strings.Join(parts, ".")
 }
 
 // decade names a board of the shelf: "1990", or "no year".
@@ -170,15 +183,6 @@ func span(lang i18n.Lang, d time.Duration) string {
 		return number(lang, int(d.Minutes())) + " min"
 	}
 	return number(lang, int(d.Hours())) + " h"
-}
-
-// month writes a month of the statistics ("2026-03"), in German "03.2026".
-func month(lang i18n.Lang, name string) string {
-	year, m, ok := strings.Cut(name, "-")
-	if !ok || lang != i18n.German {
-		return name
-	}
-	return m + "." + year
 }
 
 // facetName names a value to filter by: a decade, or a quality or reach of

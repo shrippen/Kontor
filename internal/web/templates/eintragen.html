@@ -10,6 +10,8 @@
 {{if .Working}}<p class="callout" aria-live="polite">{{t $l "entry.reading"}} <a href="{{entryURL .Folder}}">{{t $l "watch.reload"}}</a></p>{{end}}
 
 {{if .There}}
+<ol class="steps is-row">{{range .Steps}}<li{{if eq .State "done"}} class="is-done"{{else if eq .State "now"}} aria-current="step"{{end}}><a href="{{.Link}}">{{t $l .Text}}{{if .Count}} ({{num $l .Count}}){{end}}</a></li>{{end}}</ol>
+<div class="entry-layout"><div class="stack">
 {{if not .Stale}}<section><h2 class="h-label">{{t $l "entry.known"}}</h2>
   {{if .Checking}}<p class="callout" aria-live="polite">{{t $l "entry.checking"}} <a href="{{entryURL .Folder}}">{{t $l "watch.reload"}}</a></p>
   {{else if .Checked.IsZero}}<p class="sub">{{t $l "entry.unchecked"}}</p>
@@ -27,7 +29,7 @@
   </table></div>
   {{else}}<p class="sub">{{t $l "entry.unknown"}}</p>{{end}}</section>{{end}}
 
-<section><h2 class="h-label">{{t $l "entry.sources"}}</h2>
+<section id="quellen"><h2 class="h-label">{{t $l "entry.sources"}}</h2>
   <div class="stack"><p class="sub">{{t $l "entry.sources.hint"}}</p>
   <p class="sub">{{t $l "entry.sources.links"}}</p>
   {{if .Places}}<ul class="entry-sources">{{range .Places}}<li><a href="{{.Address}}" target="_blank" rel="noopener noreferrer">{{.Name}}</a> <span class="sub">{{t $l "entry.sources.tracks" (num $l .Tracks) (num $l $v.Tracks)}}</span>
@@ -37,27 +39,18 @@
     <label class="field"><span class="field-label">{{t $l "entry.discogs.address"}}</span><input class="input" type="url" name="adresse" placeholder="https://www.discogs.com/release/…" required></label>
     <button class="btn btn-outline btn-sm">{{t $l "entry.discogs.read"}}</button></form>
   {{else}}<p class="sub">{{t $l "entry.discogs.off"}}</p>{{end}}
-  <p class="sub">{{t $l "entry.vgmdb.hint"}} <a href="/eingang/eintragen/vgmdb">{{t $l "entry.vgmdb.setup"}}</a></p>
+  <p class="sub">{{t $l "entry.vgmdb.hint"}} <a href="/eingang/eintragen/vgmdb">{{t $l "entry.vgmdb.setup"}}</a></p></div></section>
+
+<section id="abweichungen"><h2 class="h-label">{{t $l "entry.choices"}}</h2>
+  <div class="stack">
   {{if .Choices}}<form class="stack" method="post" action="/eingang/eintragen/uebernehmen"><input type="hidden" name="folder" value="{{.Folder}}">
     {{range .Choices}}{{$field := .Field}}<fieldset class="plain"><legend class="field-label">{{t $l (print "entry.field." .Field)}}</legend><div class="entry-options">
       {{range $i, $option := .Options}}<label class="entry-option"><span class="entry-from"><input type="radio" name="aus.{{$field}}" value="{{if $i}}{{index .Sources 0}}{{end}}"{{if not $i}} checked{{end}}> {{if not $i}}{{t $l "entry.sources.mine"}}{{if .Sources}}, {{end}}{{end}}{{range $j, $name := .Sources}}{{if $j}}, {{end}}{{$name}}{{end}}</span>
         {{if gt (len .Lines) 1}}<ol>{{range .Lines}}<li>{{or . "–"}}</li>{{end}}</ol>{{else}}<span>{{range .Lines}}{{or . "–"}}{{else}}–{{end}}</span>{{end}}</label>{{end}}
     </div></fieldset>{{end}}
     <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "entry.sources.take"}}</button></div><p class="sub">{{t $l "entry.sources.unsaved"}}</p></form>
-  {{else if .Sources}}<p class="sub">{{t $l "entry.sources.same"}}</p>{{end}}</div></section>
-
-<section><h2 class="h-label">{{t $l "entry.send"}}</h2>
-  <div class="stack"><p class="sub">{{t $l "entry.send.hint"}}</p>
-  {{if .Stale}}<div class="callout callout-warn"><p>{{t $l "entry.stale"}}</p>
-  <form class="btn-row" method="post" action="/eingang/eintragen/lesen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-accent btn-sm">{{t $l "entry.reread"}}</button><button class="btn btn-outline btn-sm" formaction="/eingang/eintragen/behalten">{{t $l "entry.keep"}}</button></form></div>
-  {{else if not .Seed}}<p class="callout callout-warn">{{t $l "entry.lacks"}}</p>{{end}}
-  <div class="btn-row">
-  {{if .Seed}}<form method="post" action="{{.FormURL}}" target="_blank" rel="noopener noreferrer">{{range .Seed}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="btn btn-accent">{{t $l "entry.open"}}</button></form>{{end}}
-  {{with .Harmony}}<a class="btn btn-outline" href="{{.}}" target="_blank" rel="noopener noreferrer">{{t $l "entry.harmony"}}</a>{{end}}
-  </div>
-  {{if .Harmony}}{{template "know" (list $l (t $l "entry.send.about") (t $l "entry.send.more") (t $l "entry.harmony.hint"))}}{{else}}{{template "know" (list $l (t $l "entry.send.about") (t $l "entry.send.more") (t $l "entry.harmony.none"))}}{{end}}</div></section>
-
-<section><h2 class="h-label">{{t $l "entry.draft"}}</h2>
+  {{else if .Sources}}<p class="sub">{{t $l "entry.sources.same"}}</p>{{else}}<p class="sub">{{t $l "entry.sources.none"}}</p>{{end}}
+  <details class="fold" id="angaben"{{if not (or .Seed .Stale)}} open{{end}}><summary>{{t $l "entry.draft"}}</summary>
   <div class="stack"><p class="sub">{{t $l "entry.draft.hint" (when $l .Read)}}</p>
   <form id="draft" class="panel-grid" method="post" action="/eingang/eintragen/speichern"><input type="hidden" name="folder" value="{{.Folder}}">
     <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel" value="{{.Title}}" maxlength="500" autocomplete="off"></label>
@@ -82,7 +75,34 @@
     <div class="btn-row wide"><button class="btn btn-accent btn-sm">{{t $l "entry.save"}}</button></div>
   </form>
   <form method="post" action="/eingang/eintragen/lesen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.reread"}}</button></form></div>
-</section>
+  </details></div></section>
+{{if .Harmony}}{{template "know" (list $l (t $l "entry.send.about") (t $l "entry.send.more") (t $l "entry.harmony.hint"))}}{{else}}{{template "know" (list $l (t $l "entry.send.about") (t $l "entry.send.more") (t $l "entry.harmony.none"))}}{{end}}
+</div>
+{{template "entry-result" (list $l .)}}</div>
 {{else if not .Working}}<form class="btn-row" method="post" action="/eingang/eintragen/lesen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-accent btn-sm">{{t $l "entry.read"}}</button></form>{{end}}
 </div>
 {{end}}{{end}}
+
+{{/* entry-result is the entry as it will be sent, and its button: (language, page). */}}
+{{define "entry-result"}}{{$l := index . 0}}{{with index . 1}}<aside class="entry-result stack" id="absenden" aria-labelledby="absenden-titel"><h2 class="h-label" id="absenden-titel">{{t $l "entry.result"}}</h2>
+  {{if .Stale}}<div class="callout callout-warn"><p>{{t $l "entry.stale"}}</p>
+  <form class="btn-row" method="post" action="/eingang/eintragen/lesen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-accent btn-sm">{{t $l "entry.reread"}}</button><button class="btn btn-outline btn-sm" formaction="/eingang/eintragen/behalten">{{t $l "entry.keep"}}</button></form></div>
+  {{else if not .Seed}}<p class="callout callout-warn">{{t $l "entry.lacks"}}</p>{{end}}
+  <div class="entry-body" tabindex="0" role="region" aria-labelledby="absenden-titel"><dl class="kv">
+    <dt>{{t $l "col.title"}}</dt><dd>{{or .Title "–"}}</dd>
+    <dt>{{t $l "col.artist"}}</dt><dd>{{or .Artist "–"}}</dd>
+    {{with .Comment}}<dt>{{t $l "entry.comment"}}</dt><dd>{{.}}</dd>{{end}}
+    <dt>{{t $l "watch.type"}}</dt><dd>{{if .Kind}}{{kindName $l .Kind}}{{else}}–{{end}}{{range .Secondary}} · {{kindName $l .}}{{end}}</dd>
+    <dt>{{t $l "entry.date"}}</dt><dd>{{or .Date "–"}}{{with .Country}} · {{.}}{{end}}</dd>
+    <dt>{{t $l "entry.label"}}</dt><dd>{{or .Label "–"}}{{with .CatalogNumber}} · {{.}}{{end}}</dd>
+    <dt>{{t $l "entry.field.barcode"}}</dt><dd>{{or .Barcode "–"}}</dd>
+    <dt>{{t $l "entry.status"}}</dt><dd>{{t $l "entry.status.official"}}</dd>
+    {{with .Links}}<dt>{{t $l "entry.links"}}</dt><dd>{{range .}}<div>{{.}}</div>{{end}}</dd>{{end}}
+    {{if .Seed}}<dt>{{t $l "entry.note"}}</dt><dd class="arrival-said">{{.Note}}</dd>{{end}}</dl>
+    {{range $i, $disc := .Discs}}<h3 class="h-label">{{t $l "entry.disc" (num $l (add $i 1))}}{{with .Format}} · {{.}}{{end}}{{with .Title}} · {{.}}{{end}}</h3>
+    <ol class="entry-listing">{{range .Tracks}}<li><span>{{or .Number "–"}}</span><span>{{or .Title "–"}}<small>{{.Artist}}</small></span><span>{{clock .Length}}</span></li>{{end}}</ol>{{end}}</div>
+  <div class="btn-row">
+  {{if .Seed}}<form method="post" action="{{.FormURL}}" target="_blank" rel="noopener noreferrer">{{range .Seed}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="btn btn-accent">{{t $l "entry.open"}}</button></form>{{end}}
+  {{with .Harmony}}<a class="btn btn-outline btn-sm" href="{{.}}" target="_blank" rel="noopener noreferrer">{{t $l "entry.harmony"}}</a>{{end}}
+  </div>
+  <p class="sub">{{t $l "entry.send.hint"}}</p></aside>{{end}}{{end}}

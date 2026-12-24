@@ -137,6 +137,7 @@ type Work struct {
 
 	Got    DownloadState // of its download, "" without one
 	Coming bool          // announced for a later day
+	Color  string        // of the cover of that album, "" without one
 }
 
 // Section is the works of one kind, e.g. "Album · Live".

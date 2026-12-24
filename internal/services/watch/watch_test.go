@@ -274,6 +274,73 @@ func TestCutDiscography(t *testing.T) {
 	}
 }
 
+// "Nothing new" is only known once every watched artist was asked of late,
+// without a failure and in full; else the page says of whom it is not.
+func TestLacks(t *testing.T) {
+	w := newWorld(t)
+	lacks := func(when string, now time.Time, want Lack) {
+		t.Helper()
+		found, err := w.lacks(now)
+		if err != nil || found[ann] != want {
+			t.Errorf("%s: %q, %v, want %q", when, found[ann], err, want)
+		}
+		n, err := w.Unsure()
+		if err != nil || (n == 0) != (want == LackNothing || want == LackLate) {
+			t.Errorf("%s: %d not known, %v", when, n, err)
+		}
+	}
+	if n, err := w.Unsure(); err != nil || n != 0 {
+		t.Errorf("nobody is watched: %d, %v", n, err)
+	}
+	if err := w.Watch(model.WatchArtist, []model.Artist{{ID: ann, Name: "Ann"}}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	lacks("never asked", now, LackAnswer)
+
+	w.pass(t, now)
+	lacks("failed", now, LackFailed)
+
+	w.source.groups[ann] = []model.ReleaseGroup{album("1", "1990")}
+	w.pass(t, now.Add(retryAfter))
+	lacks("answered", now, LackNothing)
+	lacks("a day later", now.Add(retryAfter+maxAge+beat), LackNothing)
+	lacks("off for a week", now.Add(7*maxAge), LackLate)
+
+	w.source.err = musicbrainz.ErrCut
+	w.pass(t, now.Add(2*maxAge))
+	lacks("cut short", now.Add(2*maxAge), LackRest)
+	w.open(t)
+	lacks("cut short, after a restart", now.Add(2*maxAge), LackRest)
+
+	got, err := w.Overview()
+	if err != nil || got.Unsure != 1 || got.Watched[0].Lack != LackRest {
+		t.Errorf("%+v, %v", got, err)
+	}
+}
+
+// The album that is there comes with the colour of its cover.
+func TestDiscographyColor(t *testing.T) {
+	w := newWorld(t)
+	w.source.groups[ann] = []model.ReleaseGroup{album("1", "1990"), album("2", "1991")}
+	if err := w.albums.Put([]model.Entry{{Album: model.Album{Folder: "Ann/One", Artist: "Ann"}, Cover: &model.Cover{Color: "#336699", Thumb: []byte{1}},
+		Tracks: []model.TrackRow{{Name: "1.flac", Tags: model.Tags{model.TagAlbumArtistID: {ann}, model.TagReleaseGroupID: {album("1", "").ID}}}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.releases(t.Context(), ann, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	page, err := w.Discography(ann)
+	if err != nil || len(page.Sections) != 1 {
+		t.Fatalf("%+v, %v", page, err)
+	}
+	for _, work := range page.Sections[0].Works {
+		if want := map[string]string{"Ann/One": "#336699"}[work.Folder]; work.Color != want {
+			t.Errorf("%q has the colour %q, want %q", work.Folder, work.Color, want)
+		}
+	}
+}
+
 // Who is watched anew is asked soon, whatever failed before.
 func TestWatchAfterFailure(t *testing.T) {
 	w := newWorld(t)
