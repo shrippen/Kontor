@@ -56,7 +56,8 @@ func described(found model.Folder) model.BookEntry {
 			format = model.CodecMixed
 		}
 		out.Format = format
-		out.Files = append(out.Files, model.BookFile{Problem: track.Problem,
+		said := saidBy(track)
+		out.Files = append(out.Files, model.BookFile{Problem: track.Problem, Said: &said,
 			File: model.File{Name: below(found, track), Size: track.Size, Changed: track.Changed}})
 	}
 	for _, file := range found.Others {

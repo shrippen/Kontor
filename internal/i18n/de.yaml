@@ -293,6 +293,10 @@ confirm.tracks: Titel
 confirm.stays: "Bleibt im alten Ordner:"
 confirm.nothingstays: Nichts bleibt im alten Ordner.
 confirm.yessplit: Ja, teilen
+confirm.mixed: Als ein einziges Buch einlagern?
+confirm.mixed.newer: "Die Dateien nennen inzwischen etwas anderes, als die Seite zeigte. Eingelagert ist nichts: Prüfe sie noch einmal."
+confirm.mixed.to: "Alle Dateien werden zu einem Buch in:"
+confirm.yesmixed: "Ja, es ist ein Buch"
 confirm.cancel: Abbrechen
 inbox.skip.unknown: unbekannt
 inbox.skip.computing: Vorschau läuft
@@ -757,6 +761,9 @@ arrival.gone.weg: "Dieses Buch liegt nicht mehr im Eingang: Sein Ordner wurde ve
 arrival.gone.weg-eingaben: "Dieses Buch liegt nicht mehr im Eingang: Sein Ordner wurde verschoben, umbenannt oder gelöscht, oder es wurde schon eingelagert. Mit diesem Klick wurde nichts eingelagert. Was du in den Feldern geändert hattest, ist nicht gespeichert."
 arrival.gone.eingelagert: "Dieses Buch ist schon eingelagert. Was du danach in den Feldern geändert hattest, ist nicht gespeichert."
 arrival.apart: "Die Dateien liegen in mehreren Unterordnern, die nicht wie CDs heißen. Prüfe, ob das wirklich ein einziges Buch ist."
+arrival.mixed: "Die Dateien in diesem Ordner nennen verschiedene Alben oder Autoren. Kontor fügt sie trotzdem zu einer einzigen m4b zusammen: Sind es mehrere Bücher, lege jedes in einen eigenen Ordner."
+arrival.mixed.titles: "Verschiedene Alben nennt auch ein einziges Buch, wenn in jeder Datei das Kapitel als Album steht."
+arrival.mixed.authors: "Verschiedene Autoren nennt auch ein einziges Buch, wenn bei einzelnen Dateien der Sprecher im Künstlerfeld steht."
 arrival.joining: "Fügt die Dateien zusammen: %s %%"
 arrival.done: Die Vorschau ist fertig.
 arrival.stop: Zusammenfügen abbrechen

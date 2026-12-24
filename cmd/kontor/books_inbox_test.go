@@ -5,6 +5,7 @@ import (
 	"context"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -105,5 +106,41 @@ func wantUnlisted(t *testing.T, a *app) {
 	t.Helper()
 	if found, err := a.inbox.Results(); err != nil || len(found) != 0 {
 		t.Errorf("the music lists %v, %v", found, err)
+	}
+}
+
+// The command line shows nobody what the files name: files of two books are
+// not taken in there.
+func TestApplyMixed(t *testing.T) {
+	if _, err := exec.LookPath(ffmpeg.Program); err != nil {
+		t.Skip(err)
+	}
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	books := addBooks(t, folders)
+	kontor(t, "adopt", booksName)
+	testkit.Audio(t, filepath.Join(books[model.RootLibrary], "Cy/Old/Old.m4b"), nil)
+	const folder = "auto/books/Weather"
+	for name, album := range map[string]string{"1.mp3": "Fog", "2.mp3": "Sea"} {
+		testkit.Audio(t, filepath.Join(folders[model.RootInbox], folder, name), model.Tags{"ALBUM": {album}})
+	}
+
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() { a.workBooks(ctx); close(stopped) }()
+	defer func() { cancel(); <-stopped }()
+	waitFor(t, "the queue", a.joins.Serving)
+	if err := a.books.Pass(ctx, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	id := previewed(t, a, folder)
+	err = a.onChange(&bytes.Buffer{}, "apply", strconv.FormatInt(id, 10))
+	if err == nil || exists(filepath.Join(books[model.RootLibrary], "Ann Lee")) {
+		t.Errorf("taken in: %v", err)
 	}
 }

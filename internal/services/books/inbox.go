@@ -278,7 +278,7 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 
 	preview := repos.DropPreview
 	if before.Library == one.lib.Name && scan.Same(filesOf(before), keptAll(one.files)) {
-		if before.Flaw == "" && slices.Equal(before.Hidden, one.hidden) && !before.Again && (!before.Unchaptered || s.chapters == nil) {
+		if slices.Equal(before.Hidden, one.hidden) && s.wasRead(before) {
 			return true, nil
 		}
 		preview = repos.KeepPreview
@@ -305,6 +305,11 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 		return true, err // it moved while it was read
 	}
 	return s.in.Waiting.Put(look, found, preview)
+}
+
+// wasRead says whether all of a book is known, as far as it can be.
+func (s *Service) wasRead(book model.WaitingBook) bool {
+	return book.Flaw == "" && !book.Again && (!book.Unchaptered || s.chapters == nil) && (book.Problem == model.BookLoose || heard(book))
 }
 
 // flawed puts a book on the list with why it cannot be read. What is known of
