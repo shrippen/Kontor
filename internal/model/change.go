@@ -100,6 +100,15 @@ func (c Change) Route() (from, to string) {
 	return c.Replaces, c.Folder
 }
 
+// DepthOf is the Depth of a step of this change.
+func (c Change) DepthOf(step Step) int {
+	if !c.Moves() {
+		return 0
+	}
+	_, to := c.Route()
+	return strings.Count(strings.TrimPrefix(step.To.Rel, to+"/"), "/") + 1
+}
+
 // Source is the inbox folder a change takes its files from: the one all
 // of them lie below, e.g. "auto/Fog" for CD1 and CD2 in it.
 func (c Change) Source() string {
@@ -148,6 +157,9 @@ type Step struct {
 	After   Tags
 	Content string      // of a write step (text or the bytes of a picture), else ""
 	Images  ImageAction // of a copy step, else ImagesKeep
+	// Depth is how many folders of a book a file lies in when the book moves:
+	// 1 for "Fog/x.m4b", 2 for "Fog/CD1/1.mp3"; else 0. Not stored, see DepthOf.
+	Depth int
 }
 
 // OwnPrefix starts the names of Kontor's own files: the mark of the library,
