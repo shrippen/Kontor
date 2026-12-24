@@ -1,9 +1,13 @@
 package books
 
 import (
+	"cmp"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"kontor/internal/files/scan"
@@ -58,11 +62,12 @@ func TestMoveMixed(t *testing.T) {
 		"one title of two":  {files: []audio{{"Fog", "Ann"}, {"Fog", "Bob"}}, mixed: true},
 		"chapters as album": {files: []audio{{"1. Rain", "Ann"}, {"2. Sun", "Ann"}}, mixed: true},
 		"an author unknown": {files: []audio{{"Fog", "Ann"}, {"", "Bob"}}, mixed: true},
-		"discs":             {files: []audio{{"Fog (CD 1)", "Ann"}, {"Fog (Disc 2)", "Ann"}, {"Fog - CD 3", "Ann"}, {"fog  disc 4 of 4", "Ann"}}},
+		"discs":             {files: []audio{{"Fog (CD 1)", "Ann"}, {"Fog (Disc 2)", "Ann"}, {"Fog - CD 3", "Ann"}, {"fog  disc 4 of 4", "Ann"}, {"Fog_CD5", "Ann"}, {"Fog (CD 6) [Whole]", "Ann"}}},
 		"no album":          {files: []audio{{"Fog", "Ann"}, {"", "Ann"}, {"", ""}}},
 		"case and form":     {files: []audio{{"F\u00f6g", "J\u00f6rg"}, {"FO\u0308G", "jo\u0308rg"}}},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			files, want := map[string]audio{}, "1 of 1"
 			for i, one := range c.files {
 				files["Weather/"+string(rune('1'+i))+".mp3"] = one
@@ -81,60 +86,164 @@ func TestMoveMixed(t *testing.T) {
 	}
 }
 
-// A book whose sound lies in a folder of its own below its cover and texts
-// would leave them behind. Pictures of an author or a series are not its.
-func TestMoveBeside(t *testing.T) {
+// layout is one way books lie in folders, with what lies above them.
+type layout struct {
+	books map[string]audio
+	above string // files there, "a|b", or ""
+	want  string // what becomes of the run
+	stays string // the files outside the wanted folders afterwards, if all went
+}
+
+// However books lie in folders: either all that may be a book's goes along, or
+// it stays with the reason, the same in each run. Only pictures of an author or
+// a series, and what a system leaves, may stay behind.
+func TestMoveLayouts(t *testing.T) {
 	fog := audio{"Fog", "Ann"}
-	for name, c := range map[string]struct {
-		book   string // the folder of the sound
-		others []string
-		more   string // the folder of another book
-		stays  string // the file that is told, or ""
-	}{
-		"cover above":         {book: "Ann/Nebel/Audio", others: []string{"Ann/Nebel/cover.jpg"}, stays: "Ann/Nebel/cover.jpg"},
-		"a folder beside":     {book: "Ann/Nebel/MP3", others: []string{"Ann/Nebel/Extras/map.pdf"}, stays: "Ann/Nebel/Extras/map.pdf"},
-		"higher up":           {book: "Ann/Nebel/a/b", others: []string{"Ann/Nebel/desc.txt"}, stays: "Ann/Nebel/desc.txt"},
-		"in the wanted":       {book: "Ann/Fog/Audio", others: []string{"Ann/Fog/desc.txt"}, stays: "Ann/Fog/desc.txt"},
-		"the author":          {book: "Ann/Nebel", others: []string{"Ann/folder.jpg"}},
-		"the author and more": {book: "Books/ANN/Nebel", others: []string{"Books/ANN/author.jpg", "Books/list.txt"}},
-		"another book there":  {book: "Old/Nebel", others: []string{"Old/folder.jpg"}, more: "Old/Sea"},
-		"in another book":     {book: "Ann/Old/Nebel", others: []string{"Ann/Old/desc.txt"}, more: "Ann/Old"},
-		"of the system":       {book: "Ann/Nebel/Audio", others: []string{"Ann/Nebel/Thumbs.db", "Ann/Nebel/.DS_Store"}},
+	one := func(folder string) map[string]audio { return map[string]audio{folder + "/a.m4b": fog} }
+	discs := map[string]audio{"Ann/Nebel/CD1/1.mp3": fog, "Ann/Nebel/CD2/1.mp3": fog}
+	apart := map[string]audio{"Ann/Nebel/Nebel CD1/1.mp3": {"Fog (CD 1)", "Ann"}, "Ann/Nebel/Nebel CD2/1.mp3": {"Fog (CD 2)", "Ann"}}
+	bonus := map[string]audio{"Ann/Nebel/Audio/a.m4b": fog, "Ann/Nebel/Bonus/b.mp3": {"Interview", "Ann"}}
+	crime := map[string]audio{"Krimi/x/a.m4b": fog, "Krimi/y/a.m4b": {"Sea", "Bob"}, "Krimi/z/a.m4b": {"Sun", "Cid"}}
+	turned := map[string]audio{"Lee, Ann/x/a.m4b": {"Fog", "Ann Lee"}, "Lee, Ann/y/a.m4b": {"Sea", "Ann Lee"}}
+	inner := map[string]audio{"Ann/Old/a.m4b": {"Sea", "Ann"}, "Ann/Old/Nebel/a.m4b": fog}
+	for name, c := range map[string]layout{
+		"author/book":               {books: one("Ann/x"), want: "1 of 1"},
+		"author/book, picture":      {books: one("Ann/x"), above: "Ann/folder.jpg", want: "1 of 1", stays: "Ann/folder.jpg"},
+		"author/book, text":         {books: one("Ann/x"), above: "Ann/desc.txt", want: "0 of 1, x beside Ann/desc.txt"},
+		"author/book/audio":         {books: one("Ann/Nebel/Audio"), want: "1 of 1"},
+		"author/book/audio, cover":  {books: one("Ann/Nebel/Audio"), above: "Ann/Nebel/cover.jpg", want: "0 of 1, Audio beside Ann/Nebel/cover.jpg"},
+		"author/book/audio, extras": {books: one("Ann/Nebel/Audio"), above: "Ann/Nebel/Extras/map.pdf", want: "0 of 1, Audio beside Ann/Nebel/Extras/map.pdf"},
+		"author/book/audio, system": {books: one("Ann/Nebel/Audio"), above: "Ann/Nebel/Thumbs.db|Ann/Nebel/.DS_Store", want: "1 of 1", stays: "Ann/Nebel/.DS_Store|Ann/Nebel/Thumbs.db"},
+		"author/book/a/b, text":     {books: one("Ann/Nebel/a/b"), above: "Ann/Nebel/desc.txt", want: "0 of 1, b beside Ann/Nebel/desc.txt"},
+		"wanted/audio, text":        {books: one("Ann/Fog/Audio"), above: "Ann/Fog/desc.txt", want: "0 of 1, Audio beside Ann/Fog/desc.txt"},
+		"author/book/CDn":           {books: discs, want: "1 of 1"},
+		"author/book/CDn, both":     {books: discs, above: "Ann/Nebel/cover.jpg|Ann/Nebel/desc.txt", want: "1 of 1"},
+		"author/book/book CDn":      {books: apart, want: "0 of 0"},
+		"author/book/book CDn, pic": {books: apart, above: "Ann/Nebel/cover.jpg", want: "0 of 0"},
+		"author/book/bonus":         {books: bonus, want: "2 of 2"},
+		"author/book/bonus, cover":  {books: bonus, above: "Ann/Nebel/cover.jpg", want: "0 of 2, Audio beside Ann/Nebel/cover.jpg, Bonus beside Ann/Nebel/cover.jpg"},
+		"author/book/bonus, text":   {books: bonus, above: "Ann/Nebel/desc.txt", want: "0 of 2, Audio beside Ann/Nebel/desc.txt, Bonus beside Ann/Nebel/desc.txt"},
+		"many/book":                 {books: crime, want: "3 of 3"},
+		"many/book, picture":        {books: crime, above: "Krimi/folder.jpg", want: "0 of 3, x beside Krimi/folder.jpg, y beside Krimi/folder.jpg, z beside Krimi/folder.jpg"},
+		"many/book, author.jpg":     {books: crime, above: "Krimi/author.jpg", want: "3 of 3", stays: "Krimi/author.jpg"},
+		"last, first/book":          {books: turned, want: "2 of 2"},
+		"last, first/book, author":  {books: turned, above: "Lee, Ann/Artist.PNG", want: "2 of 2", stays: "Lee, Ann/Artist.PNG"},
+		"last, first/book, picture": {books: turned, above: "Lee, Ann/folder.jpg", want: "0 of 2, x beside Lee, Ann/folder.jpg, y beside Lee, Ann/folder.jpg"},
+		"book/book":                 {books: inner, want: "0 of 1, Nebel beside Ann/Old/a.m4b"},
+	} {
+		t.Run(name, func(t *testing.T) { t.Parallel(); c.check(t, sound(t, c.books, others(c.above)...)) })
+	}
+}
+
+// others are the files of a list: "a|b".
+func others(list string) []string {
+	return strings.FieldsFunc(list, func(r rune) bool { return r == '|' })
+}
+
+func (c layout) check(t *testing.T, w intake) {
+	t.Helper()
+	before := testkit.Tree(t, w.library())
+	for range 2 {
+		if got := w.movesTold(t); got != c.want {
+			t.Fatalf("%s, want %s", got, c.want)
+		}
+		if strings.HasPrefix(c.want, "0 ") != maps.Equal(testkit.Tree(t, w.library()), before) {
+			t.Fatal("moved, or not")
+		}
+		if !strings.HasPrefix(c.want, "0 ") {
+			break
+		}
+		w.rescan(t)
+	}
+	if strings.HasPrefix(c.want, "0 ") {
+		return
+	}
+
+	names, err := scan.Every(w.folders[novels], model.Place{Root: model.RootLibrary, Rel: "."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.rescan(t)
+	cards, err := w.Cards(novels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	left := slices.DeleteFunc(names, func(name string) bool {
+		return name == scan.MarkName || slices.ContainsFunc(cards, func(book model.BookEntry) bool { return inside(book.Folder, name) })
+	})
+	if got := strings.Join(left, "|"); got != c.stays {
+		t.Errorf("left behind: %q", got)
+	}
+}
+
+// movesTold is movesAll with the file each reason names. Nothing to pick is
+// "0 of 0".
+func (w intake) movesTold(t *testing.T) string {
+	t.Helper()
+	if picks, _, _ := w.moves(t); len(picks) == 0 {
+		return "0 of 0"
+	}
+	w.movesAll(t)
+	now, err := w.Fixing(novels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := fmt.Sprintf("%d of %d", now.Done, now.Total)
+	for _, one := range now.Skipped {
+		out += fmt.Sprintf(", %s %s %s", filepath.Base(one.Folder), one.Why, one.Err)
+	}
+	return out
+}
+
+// The folder of a series may keep its picture, but no text, and no picture when
+// the book has the same name.
+func TestMoveLayoutsSeries(t *testing.T) {
+	for name, c := range map[string]struct{ folder, title, above, want, stays string }{
+		"series/book":           {folder: "x", title: "Fog", want: "1 of 1"},
+		"series/book, picture":  {folder: "x", title: "Fog", above: "folder.jpg", want: "1 of 1", stays: "Ann/Rain/folder.jpg"},
+		"series/book, text":     {folder: "x", title: "Fog", above: "desc.txt", want: "0 of 1, x beside Ann/Rain/desc.txt"},
+		"series/audio, both":    {folder: "MP3", title: "Rain 1", above: "cover.jpg|desc.txt", want: "0 of 1, MP3 beside Ann/Rain/desc.txt"},
+		"series = title":        {folder: "MP3", title: "Rain", want: "1 of 1"},
+		"series = title, cover": {folder: "MP3", title: "Rain", above: "cover.jpg", want: "0 of 1, MP3 beside Ann/Rain/cover.jpg"},
+		"series = title, disc":  {folder: "MP3", title: "Rain (CD 1)", above: "cover.jpg", want: "0 of 1, MP3 beside Ann/Rain/cover.jpg"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			files := map[string]audio{c.book + "/a.m4b": fog}
-			if c.more != "" {
-				files[c.more+"/a.m4b"] = audio{"Sea", ""}
+			t.Parallel()
+			w := newIntake(t)
+			testkit.Audio(t, w.annPath("Rain/"+c.folder+"/a.m4b"), model.Tags{"ALBUM": {c.title}, "ARTIST": {"Ann"}, "SERIES": {"Rain"}})
+			for _, file := range others(c.above) {
+				write(t, w.annPath("Rain/"+file), "above")
 			}
-			w := sound(t, files, c.others...)
-			got := w.movesAll(t)
-			now, err := w.Fixing(novels)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if c.stays == "" {
-				if got != "1 of 1" {
-					t.Error(got, now.Skipped)
-				}
-				return
-			}
-			if len(now.Skipped) != 1 || now.Skipped[0].Why != fixBeside || now.Skipped[0].Err != c.stays {
-				t.Errorf("%s: %+v", got, now.Skipped)
-			}
+			w.rescan(t)
+			w.holding(t)()
+			layout{want: c.want, stays: c.stays}.check(t, w)
 		})
 	}
 }
 
-// The folder of a series is that, unless the book has the same name.
-func TestMoveBesideSeries(t *testing.T) {
-	for title, want := range map[string]string{"Fog": "1 of 1", "Rain": "0 of 1, Audio beside"} {
-		w := newIntake(t)
-		testkit.Audio(t, w.annPath("Rain/Audio/a.m4b"), model.Tags{"ALBUM": {title}, "ARTIST": {"Ann"}, "SERIES": {"Rain"}})
-		write(t, w.annPath("Rain/folder.jpg"), "a picture")
-		w.rescan(t)
-		w.holding(t)()
-		if got := w.movesAll(t); got != want {
-			t.Errorf("%s: %s", title, got)
+// Parts of one book in folders of their own all stay, as the list says already;
+// books of a series do not.
+func TestMoveParts(t *testing.T) {
+	for _, c := range []struct {
+		one, two audio
+		folder   string // of the second, beside that of the first
+		parts    bool
+	}{
+		{one: audio{"Fog (CD 1)", "Ann"}, two: audio{"fog - Disc 2", "ann"}, parts: true},
+		{one: audio{"Fog Teil 1", "Ann"}, two: audio{"Fog, Teil 2", "Ann"}, parts: true},
+		{one: audio{"Fog (Part I)", "Ann"}, two: audio{"Fog (Part II)", "Ann"}, parts: true},
+		{one: audio{"Fog_CD1", "Ann"}, two: audio{"Fog (CD 2) [Whole]", "Ann"}, parts: true},
+		{one: audio{"Fog", "Ann"}, two: audio{"Fog CD 2", "Ann"}, parts: true},
+		{one: audio{"Fog Band 1", "Ann"}, two: audio{"Fog Band 2", "Ann"}},
+		{one: audio{"Fog 1", "Ann"}, two: audio{"Fog 2", "Ann"}},
+		{one: audio{"Fog Teil 1", "Ann"}, two: audio{"Fog Teil 2", "Bob"}},
+		{one: audio{"Fog Teil 1", "Ann"}, two: audio{"Fog Teil 2", "Ann"}, folder: "Other/b"},
+	} {
+		second := cmp.Or(c.folder, "Ann/b")
+		w := sound(t, map[string]audio{"Ann/a/1.mp3": c.one, second + "/1.mp3": c.two})
+		_, moves, stays := w.moves(t)
+		if want := "Ann/a parts, " + second + " parts, "; c.parts && (moves != "" || stays != want) || !c.parts && stays != "" {
+			t.Errorf("%v, %v: %q | %q", c.one, c.two, moves, stays)
 		}
 	}
 }
