@@ -26,11 +26,13 @@ type Trial struct {
 	Clashes int // of Moves: the folder is another album's, several want it, or nobody can look into it
 	NoPath  int // albums whose tags give no path, also where it is so today
 	Moves   []Move
+	Example Example // the first of Moves that can move, else an album that stays
 }
 
 // Move is an album the other rules want elsewhere than today's do.
 type Move struct {
 	Folder string // where it is
+	Title  string // of the album
 	Now    string // where today's rules want it; "" without a path
 	New    string // where the others want it; "" without a path
 	File   string // the name of its first file then
@@ -93,13 +95,9 @@ func (s *Service) SaveRules(text, stamp string) error {
 
 // Try tells what the rules in text would do.
 func (s *Service) Try(text string) (Trial, error) {
-	set, err := settings.ReadPaths(text)
+	rules, err := rulesOf(text)
 	if err != nil {
-		return Trial{}, errors.Join(ErrRules, err)
-	}
-	rules, err := paths.New(set)
-	if err != nil {
-		return Trial{}, errors.Join(ErrRules, err)
+		return Trial{}, err
 	}
 	firsts, among, err := s.firstTracks()
 	if err != nil {
@@ -137,7 +135,29 @@ func (s *Service) Try(text string) (Trial, error) {
 		}
 	}
 	slices.SortFunc(out.Moves, func(a, b Move) int { return cmp.Compare(a.Folder, b.Folder) })
-	return out, nil
+
+	names, err := s.names()
+	if err != nil {
+		return Trial{}, err
+	}
+	for i, m := range out.Moves {
+		out.Moves[i].Title = names.albums[m.Folder].title
+	}
+	out.Example, err = s.example(rules, names, out.Moves)
+	return out, err
+}
+
+// rulesOf reads path rules; ErrRules when they cannot be used.
+func rulesOf(text string) (*paths.Rules, error) {
+	set, err := settings.ReadPaths(text)
+	if err != nil {
+		return nil, errors.Join(ErrRules, err)
+	}
+	rules, err := paths.New(set)
+	if err != nil {
+		return nil, errors.Join(ErrRules, err)
+	}
+	return rules, nil
 }
 
 // count takes in one album.

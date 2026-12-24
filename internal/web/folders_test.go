@@ -65,3 +65,46 @@ func TestFoldersPage(t *testing.T) {
 		t.Error("an unknown folder:", code)
 	}
 }
+
+// What stands out comes first, folders and files alike; the rest follows by
+// name without a word on it.
+func TestFoldersOddFirst(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	albums := repos.NewAlbums(d)
+	var entries []model.Entry
+	for _, folder := range []string{"Ann/Fog", "Bo/Sea", "Yve/Old", "Zoe/Sun"} {
+		entries = append(entries, model.Entry{Album: model.Album{Folder: folder}, Others: []model.File{{Name: "01.flac"}, {Name: "zz.exe"}}})
+	}
+	if err := albums.Put(entries); err != nil {
+		t.Fatal(err)
+	}
+	foreign := []model.AlbumFile{{Folder: "Zoe/Sun", File: model.File{Name: "zz.exe"}}}
+	if err := albums.SetTree(map[string][]model.File{"Moe": {}}, []string{"Yve/Old"}, foreign); err != nil {
+		t.Fatal(err)
+	}
+	shows, _ := visit(t, serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t))))
+
+	inOrder(t, shows("/wartung/ordner"), "Auffällig: 3", ">Moe/<", ">Yve/<", ">Zoe/<", "Ohne Befund: 2", ">Ann/<", ">Bo/<")
+	inOrder(t, shows("/wartung/ordner/Zoe/Sun"), "zz.exe", "01.flac")
+	if body := shows("/wartung/ordner/Bo"); strings.Contains(body, "Auffällig") {
+		t.Error("a folder with nothing odd says something is")
+	}
+}
+
+// inOrder checks that a page names all of these, one after the other.
+func inOrder(t *testing.T, body string, names ...string) {
+	t.Helper()
+	at := 0
+	for _, name := range names {
+		next := strings.Index(body[at:], name)
+		if next < 0 {
+			t.Errorf("no %q after the one before in %v", name, names)
+			return
+		}
+		at += next + len(name)
+	}
+}

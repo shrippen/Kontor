@@ -19,6 +19,7 @@ import (
 var funcs = template.FuncMap{
 	"entryURL":    entryAt,
 	"moved":       moved,
+	"inLibrary":   func(folder string) string { return string(model.RootLibrary) + ":" + folder },
 	"placeName":   placeName,
 	"inboxFolder": inboxFolder,
 	"arrivalURL":  arrivalAt,

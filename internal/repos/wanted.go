@@ -16,7 +16,16 @@ const firstTracks = `SELECT a.folder, t.name, json_remove(g.tags, '$.LYRICS', '$
 // FirstTracks calls each with every album's first readable track: its file
 // name and tags without lyrics.
 func (r *Albums) FirstTracks(each func(folder, name string, tags model.Tags) error) error {
-	rows, err := r.db.Query(firstTracks)
+	return r.eachFirst(each, firstTracks)
+}
+
+// FirstTrack is FirstTracks for the album in one folder.
+func (r *Albums) FirstTrack(in string, each func(folder, name string, tags model.Tags) error) error {
+	return r.eachFirst(each, firstTracks+" WHERE a.folder = ?", in)
+}
+
+func (r *Albums) eachFirst(each func(folder, name string, tags model.Tags) error, query string, args ...any) error {
+	rows, err := r.db.Query(query, args...)
 	if err != nil {
 		return err
 	}

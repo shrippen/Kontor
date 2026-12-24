@@ -5,12 +5,10 @@
 {{if .Waits}}<p class="callout">{{t $l "rules.waits"}}</p>{{end}}
 {{if .Unread}}<p class="callout callout-warn">{{t $l "rules.unread"}}</p>{{end}}
 {{if .Stale}}<p class="callout callout-warn" id="ergebnis">{{t $l "rules.stale"}} <a href="/wartung/regeln">{{t $l "rules.reset"}}</a></p>{{end}}
-<form class="stack" method="post" action="/wartung/regeln#ergebnis">
-  <label class="field"><span class="field-label">{{t $l "rules.text"}}</span><textarea class="input rules-text" name="regeln" rows="16" spellcheck="false" autocomplete="off" required>
-{{.Text}}</textarea></label>
-  {{if .Stamp}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
-  <div class="btn-row"><button class="btn btn-accent">{{t $l "rules.try"}}</button><a class="btn btn-quiet" href="/wartung/regeln">{{t $l "rules.reset"}}</a></div>
-</form>
+{{with .Example}}{{if .Folder}}<section class="rules-example">{{template "titled" (list .Color (coverURL .Folder) (or .Title .Folder))}}
+  <div><h2><a href="{{albumURL .Folder}}">{{t $l "rules.example" (or .Title .Folder)}}</a></h2><dl class="kv"><dt>{{t $l "rules.example.is"}}</dt><dd><code class="path-move">{{.Folder}}</code></dd>
+  <dt>{{t $l "rules.example.new"}}</dt><dd>{{if eq .New .Folder}}<span class="pill" data-state="ok">{{t $l "rules.same"}}</span>{{else}}{{with moved $l (inLibrary .Folder) (inLibrary .New)}}<code class="diff path-move">{{.Same}}<ins>{{.New}}</ins></code>{{end}}{{end}}</dd>
+  <dt>{{t $l "rules.file"}}</dt><dd><code class="path-move">{{.File}}</code></dd></dl></div></section>{{else if not $.Data.Open}}<p class="sub">{{t $l "rules.example.none"}}</p>{{end}}{{end}}
 
 {{if .Wrong}}<div class="callout callout-warn" id="ergebnis"><p>{{t $l "rules.wrong"}}</p><p><code>{{.Wrong}}</code></p></div>{{end}}
 
@@ -22,22 +20,25 @@
   <p>{{t $l "rules.moves" (num $l (add (len .Moves) .Rest))}}{{if .Renamed}} {{t $l "rules.renamed" (num $l .Renamed)}}{{end}}</p>
   {{if .Clashes}}<p class="callout callout-warn">{{t $l "rules.clashes" (num $l .Clashes)}}</p>{{end}}
   {{if .NoPath}}<p class="callout callout-warn">{{t $l "rules.nopath" (num $l .NoPath)}}</p>{{end}}
-  {{if .Moves}}<div class="table-wrap"><table class="table cards-sm">
-    <thead><tr><th>{{t $l "upkeep.is"}}</th><th>{{t $l "rules.today"}}</th><th>{{t $l "rules.new"}}</th><th>{{t $l "rules.file"}}</th></tr></thead>
-    <tbody>{{range .Moves}}<tr>
-      <td data-label="{{t $l "upkeep.is"}}"><a href="{{albumURL .Folder}}">{{template "blocks" .Folder}}</a></td>
-      <td data-label="{{t $l "rules.today"}}">{{if eq .Now .Folder}}{{t $l "rules.same"}}{{else if .Now}}{{template "blocks" .Now}}{{else}}{{t $l "rules.none"}}{{end}}</td>
-      <td data-label="{{t $l "rules.new"}}">{{if eq .New .Folder}}{{t $l "rules.same"}}{{else if .New}}{{template "blocks" .New}}{{else}}{{t $l "rules.none"}}{{end}}{{if .Clash}} <span class="pill" data-state="failed">{{t $l "rules.clash"}}</span>{{end}}</td>
-      <td data-label="{{t $l "rules.file"}}">{{.File}}</td></tr>{{end}}</tbody>
-  </table></div>{{if .Rest}}<p class="sub">{{t $l "watch.more" (num $l .Rest)}}</p>{{end}}{{end}}
-  {{if .Stamp}}<form method="post" action="/wartung/regeln-speichern#ergebnis">
+  {{if .Stamp}}<form class="stack" method="post" action="/wartung/regeln-speichern#ergebnis">
     <textarea name="regeln" hidden>
 {{.Text}}</textarea><input type="hidden" name="stand" value="{{.Stamp}}">
     <p class="sub">{{t $l "rules.save.hint"}}</p>
-    <button class="btn btn-accent">{{t $l "rules.save"}}</button>
-  </form>{{template "know" (list $l (t $l "rules.save.about") (t $l "rules.save.more"))}}{{else}}<p class="sub">{{t $l "rules.use"}}</p>{{end}}
+    <div class="btn-row"><button class="btn btn-accent">{{t $l "rules.save"}}</button></div>
+  </form>{{else}}<p class="sub">{{t $l "rules.use"}}</p>{{end}}
+  {{if .Moves}}<div class="table-wrap"><table class="table cards-sm">
+    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "rules.move"}}</th></tr></thead>
+    <tbody>{{range .Moves}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{or .Title (base .Folder)}}</a></td>
+      <td data-label="{{t $l "rules.move"}}">{{if eq .New .Folder}}<code class="path-move">{{.Folder}}</code> <span class="pill" data-state="ok">{{t $l "rules.same"}}</span>{{else if .New}}{{template "move" (list $l (inLibrary .Folder) (inLibrary .New))}}{{else}}<code class="path-move">{{.Folder}}</code> <span class="pill" data-state="warn">{{t $l "rules.none"}}</span>{{end}}{{if .Clash}} <span class="pill" data-state="failed">{{t $l "rules.clash"}}</span>{{end}}</td></tr>{{end}}</tbody>
+  </table></div>{{if .Rest}}<p class="sub">{{t $l "watch.more" (num $l .Rest)}}</p>{{end}}{{end}}
+  {{if .Stamp}}{{template "know" (list $l (t $l "rules.save.about") (t $l "rules.save.more"))}}{{end}}
 </section>{{end}}
+
+<details class="fold"{{if .Open}} open{{end}}><summary>{{t $l "rules.edit"}}</summary><div class="body"><form class="stack" method="post" action="/wartung/regeln#ergebnis">
+  <label class="field"><span class="field-label">{{t $l "rules.text"}}</span><textarea class="input rules-text" name="regeln" rows="16" spellcheck="false" autocomplete="off" required>
+{{.Text}}</textarea></label>
+  {{if .Stamp}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
+  <div class="btn-row"><button class="btn btn-accent">{{t $l "rules.try"}}</button><a class="btn btn-quiet" href="/wartung/regeln">{{t $l "rules.reset"}}</a></div>
+</form></div></details>
 </div>
 {{end}}{{end}}
-
-{{define "blocks"}}<span class="path-blocks">{{range $i, $p := parts .}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span>{{end}}

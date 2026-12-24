@@ -9,8 +9,11 @@ import (
 // The page of the albums whose entry at MusicBrainz changed (Z-03).
 const revisedPath = "/wartung/eintraege"
 
+// changesShown is how many changes of an album show before the others fold.
+const changesShown = 3
+
 type revisedData struct {
-	Rows  []model.Revised
+	Rows  []revisedRow
 	All   int // albums that differ
 	Asked int // of Known
 	Known int // albums with an entry
@@ -19,13 +22,23 @@ type revisedData struct {
 // Rest is how many albums are not listed.
 func (d revisedData) Rest() int { return d.All - len(d.Rows) }
 
+// revisedRow is an album with the changes that show, and those that fold.
+type revisedRow struct {
+	model.Revised
+	Shown, Folded []model.Revision
+}
+
 func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
 	all, err := s.library.Revised()
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	data := revisedData{Rows: all[:min(len(all), upkeepRows)], All: len(all)}
+	data := revisedData{All: len(all)}
+	for _, album := range all[:min(len(all), upkeepRows)] {
+		at := min(len(album.Changes), changesShown)
+		data.Rows = append(data.Rows, revisedRow{Revised: album, Shown: album.Changes[:at], Folded: album.Changes[at:]})
+	}
 	if data.Asked, data.Known, err = s.library.AskedRevised(); err != nil {
 		s.fail(w, err)
 		return

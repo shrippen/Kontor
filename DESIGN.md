@@ -71,6 +71,9 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Diskografie** | Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
 | **Eintragen** | Drei Schritte: Quellen, Abweichungen (nur was nicht einig ist), Absenden; der fertige Eintrag steht daneben, alle Angaben zum Aufklappen |
 | **Wartung** | Zustand · Ordnerstruktur (Regel, Baum, Plan) · Lyrics (Abdeckung, Funde) |
+| **Ordner der Bibliothek** | Auffällige Ordner und Dateien zuerst, mit Etikett; darunter der Rest ohne |
+| **Pfadregeln** | Oben ein echtes Album: Ordner heute und mit diesen Regeln. Der Text der Regeln ist eingeklappt; Ausprobieren zeigt alt → neu |
+| **Geänderte Einträge** | Eine Zeile je Album: „Label: alt → neu“, ab der vierten Änderung eingeklappt; „MusicBrainz“ und „Ausblenden“ am Ende |
 | **Einstellungen** | Ordner, Schwelle, Quellen, Plugins, Navidrome (noch nicht skizziert) |
 
 Unter 640 px wandert die Navigation nach unten, Filter klappen ein, und die Albumdetails stehen

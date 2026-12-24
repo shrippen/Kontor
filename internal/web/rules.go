@@ -35,13 +35,22 @@ type rulesData struct {
 func (d rulesData) Fits() int    { return d.Albums - d.Off }
 func (d rulesData) FitsNow() int { return d.Albums - d.OffNow }
 
+// Open tells whether the text of the rules shows at once: the owner works on it.
+func (d rulesData) Open() bool { return d.Done || d.Stale || d.Wrong != "" }
+
 func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
 	text, err := s.library.RulesText()
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, r, "regeln", "rules.title", rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits, Unread: text.Unread})
+	data := rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits, Unread: text.Unread}
+	// Rules that do not work have no example; trying them says why.
+	if data.Example, err = s.library.Example(text.Text); err != nil && !errors.Is(err, library.ErrRules) {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, r, "regeln", "rules.title", data)
 }
 
 // rulesForm reads what was sent; false if it was too much.

@@ -59,7 +59,7 @@ func TestTry(t *testing.T) {
 		{Folder: "Ann/Fog", Now: "Ann/Fog", New: "Ann/2001 Fog", File: "A.flac", Clash: true},
 		{Folder: "Ann/Fog live", Now: "Ann/Fog", New: "Ann/2001 Fog", File: "A.flac", Clash: true},
 		{Folder: "Bo/Sea", Now: "Bo/Sea", New: "Bo/2002 Sea", File: "B.flac"},
-	}}
+	}, Example: Example{Folder: "Bo/Sea", New: "Bo/2002 Sea", File: "B.flac"}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, %v", got, err)
 	}

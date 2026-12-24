@@ -32,10 +32,12 @@ type crumb struct{ Name, Folder string }
 
 type foldersData struct {
 	library.Tree
-	Crumbs  []crumb // from the library down
-	Show    string  // showForeign, showEmpty or ""
-	Strange int     // foreign files in the library
-	Bare    int     // empty folders in the library
+	Odd     []model.Branch // of Branches: those that stand out
+	Plain   []model.Branch // and the others
+	Crumbs  []crumb        // from the library down
+	Show    string         // showForeign, showEmpty or ""
+	Strange int            // foreign files in the library
+	Bare    int            // empty folders in the library
 
 	Kinds       []kind // of the foreign files, the most first
 	Kind        string // the ending picked with ?art=, or ""
@@ -70,8 +72,24 @@ func (s *server) foldersPage(w http.ResponseWriter, r *http.Request) {
 		data.Rest = len(empty) - len(data.EmptyList)
 	default:
 		data.Show, data.Crumbs = "", crumbs(tree.Folder)
+		data.sort()
 	}
 	s.render(w, r, "ordner", "folders.title", data)
+}
+
+// sort puts what stands out first, else it would be lost in a long list.
+func (d *foldersData) sort() {
+	for _, b := range d.Branches {
+		if b.Empty || b.Foreign > 0 || b.Unread {
+			d.Odd = append(d.Odd, b)
+			continue
+		}
+		d.Plain = append(d.Plain, b)
+	}
+	files := d.Files
+	strange := func(f model.AlbumFile) bool { return d.Foreign[f.Name] }
+	d.Files = append(slices.DeleteFunc(slices.Clone(files), func(f model.AlbumFile) bool { return !strange(f) }),
+		slices.DeleteFunc(slices.Clone(files), strange)...)
 }
 
 func ending(f model.AlbumFile) string { return strings.ToLower(filepath.Ext(f.Name)) }
