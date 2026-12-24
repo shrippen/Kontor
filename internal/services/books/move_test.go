@@ -32,7 +32,7 @@ func wrong(t *testing.T, titles map[string]string) (w intake, begin func()) {
 // do; stays names the others with the reasons.
 func (w intake) moves(t *testing.T) (picks []Pick, moves, stays string) {
 	t.Helper()
-	fixes, left, can, err := w.Folders(novels)
+	fixes, left, can, err := w.Folders(t.Context(), novels)
 	if err != nil || !can {
 		t.Fatal(can, err)
 	}
@@ -159,9 +159,9 @@ func TestMoveBooksChain(t *testing.T) {
 // While the job waits, the disk goes on: what is not as shown stays where it
 // is, with the reason, and holds up no other book.
 func TestMoveBooksChanged(t *testing.T) {
-	w, begin := wrong(t, map[string]string{"[A]": "A", "[B]": "B", "[C]": "C", "[D]": "D", "[E]": "E", "[F]": "F", "[G]": "G", "[H]": "H"})
+	w, begin := wrong(t, map[string]string{"[A]": "A", "[B]": "B", "[C]": "C", "[D]": "D", "[E]": "E", "[G]": "G", "[H]": "H"})
 	picks, _, _ := w.moves(t)
-	picks[7].Seen = "of an older page"
+	picks[6].Seen = "of an older page"
 	if err := w.AskFolders(novels, picks); err != nil {
 		t.Fatal(err)
 	}
@@ -169,22 +169,36 @@ func TestMoveBooksChanged(t *testing.T) {
 	testkit.Audio(t, w.annPath("[B]/CD9/x.mp3"), model.Tags{"ALBUM": {"Another"}})
 	write(t, w.annPath("[D]/desc.txt"), "other")
 	testkit.Audio(t, w.annPath("[E]/a.m4b"), model.Tags{"ALBUM": {"New"}, "ARTIST": {"Ann"}})
-	write(t, w.annPath("F/of nobody.txt"), "in the way")
 	write(t, w.annPath("[G]/"+model.OwnPrefix+"x"), "half")
 	if err := os.Symlink("a.m4b", w.annPath("[C]/link.m4b")); err != nil {
 		t.Fatal(err)
 	}
 	begin()
-	if got := w.ended(t); got != "1 of 8, [H] changed, [B] changed, [C] link, [D] changed, [E] changed, [F] full, [G] failed" {
+	if got := w.ended(t); got != "1 of 7, [H] changed, [B] changed, [C] link, [D] changed, [E] changed, [G] failed" {
 		t.Error(got)
 	}
 	if _, err := os.Stat(w.annPath("A/new.pdf")); err != nil {
 		t.Error(err)
 	}
-	for _, folder := range []string{"[B]", "[C]", "[D]", "[E]", "[F]", "[G]", "[H]"} {
+	for _, folder := range []string{"[B]", "[C]", "[D]", "[E]", "[G]", "[H]"} {
 		if _, err := os.Stat(w.annPath(folder + "/a.m4b")); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+// Files of no book where a book belongs are not mixed with its own.
+func TestMoveBooksFull(t *testing.T) {
+	w := sound(t, map[string]audio{"x/a.m4b": {"Fog", "Ann"}}, "Ann/Fog/map.pdf")
+	picks, _, _ := w.moves(t)
+	if err := w.AskFolders(novels, picks); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.ended(t); got != "0 of 1, x full" {
+		t.Error(got)
+	}
+	if now, err := w.Fixing(novels); err != nil || now.Skipped[0].Want != "Ann/Fog" {
+		t.Errorf("%+v %v", now, err)
 	}
 }
 

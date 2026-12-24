@@ -2,9 +2,12 @@ package books
 
 import (
 	"cmp"
+	"context"
+	"fmt"
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"kontor/internal/files/scan"
@@ -12,39 +15,57 @@ import (
 	"kontor/internal/plan"
 )
 
-// Is a folder one whole book? The catalogue does not know, so the run looks
-// before it moves one: at the tags of its files, and at what lies beside it.
+// Is a folder one whole book? The tags of its files tell, which the run looks at
+// before it moves one, and what lies around it, which the list shows already.
 
 var (
 	// systemFiles are of no book, nor is what macOS leaves beside each file, "._x".
-	systemFiles = []string{".ds_store", "thumbs.db", "desktop.ini"}
+	systemFiles = []string{".ds_store", "thumbs.db", "desktop.ini", ".directory", ".nomedia"}
 	// peopleStems are the names of a picture of an author.
 	peopleStems = []string{"author", "artist"}
 )
+
+// systemFolder is where a Synology keeps previews of the files beside it.
+const systemFolder = "@eadir"
 
 // What an album name says at its end of a disc, "Fog (CD 1)", "Fog_CD2 [Whole]",
 // "Fog - Disc 2 of 3"; or of any part, "Fog, Teil 2", which may be a disc or a
 // book of its own.
 const (
-	markOpen  = `(?i)[\s\-–—:,_(\[]+(?:`
-	markWords = `cd|dis[ck]`
-	markEnd   = `)[ ._-]*(?:\d{1,3}|\b[ivx]+\b)(?:\s*(?:of|von|/)\s*\d{1,3})?[\s)\]]*(?:[(\[][^)\]]*[)\]]\s*)*$`
+	markOpen  = `(?i)[\s\-–—:,_(\[]+(?:(?:`
+	markDisc  = `cd|dis[ck]`
+	markPart  = markDisc + `|teil|part|pt\.?`
+	markNo    = `)[ ._-]*(\d{1,3}|\b[ivx]+\b)(?:\s*(?:of|von|/)\s*\d{1,3})?`
+	markFirst = `|(\d{1,3})\. ?(?:` // "Fog, 1. Teil"
+	markEnd   = `))[\s)\]]*(?:[(\[][^)\]]*[)\]]\s*)*$`
 )
 
 var (
-	discMark = regexp.MustCompile(markOpen + markWords + markEnd)
-	partMark = regexp.MustCompile(markOpen + markWords + `|teil|part` + markEnd)
+	discMark = regexp.MustCompile(markOpen + markDisc + markNo + markFirst + markDisc + markEnd)
+	partMark = regexp.MustCompile(markOpen + markPart + markNo + markFirst + markPart + markEnd)
 )
+
+// romans are the numbers a mark may have in letters, "Part II".
+var romans = []string{"", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"}
+
+// partNo is the number a title has at its end: "2" for "Fog, Teil 02", "Fog (Part
+// II)" and "Fog, 2. Teil". "" without one.
+func partNo(title string) string {
+	found := partMark.FindStringSubmatch(strings.Join(strings.Fields(title), " "))
+	if found == nil {
+		return ""
+	}
+	no := strings.ToLower(found[1] + found[2])
+	if i := slices.Index(romans, no); i > 0 {
+		return strconv.Itoa(i)
+	}
+	return strings.TrimLeft(no, "0")
+}
 
 // unmarked is a title in the form to compare, without a mark at its end.
 func unmarked(title string, mark *regexp.Regexp) string {
 	return oneName(mark.ReplaceAllString(strings.Join(strings.Fields(title), " "), ""))
 }
-
-// beside is the error for a book that would leave this file behind.
-type beside string
-
-func (b beside) Error() string { return "may belong to the book: " + string(b) }
 
 // mixed says whether the files name more than one album or author. A disc mark,
 // case and Unicode form aside: "Fog (CD 1)" and "fog - Disc 2" are one. A file
@@ -67,34 +88,40 @@ func writers(names []string) string {
 }
 
 // partsOf says which books are parts of one that lie in folders of their own,
-// side by side: of one author, with titles that differ only in the mark.
+// side by side: of one author, with titles that differ only in the mark. again
+// says that another one has the same number: two copies of a part.
 //
 //	Ann/Nebel/CD1 Fog: "Fog (CD 1)", Ann/Nebel/CD2 Fog: "Fog (CD 2)"
-func partsOf(cards []model.BookEntry) []bool {
-	keys, count, marked := make([]string, len(cards)), map[string]int{}, map[string]bool{}
+func partsOf(cards []model.BookEntry) (parts, again []bool) {
+	keys, numbers := make([]string, len(cards)), map[string]map[string]int{}
 	for i, book := range cards {
 		title := unmarked(book.Title, partMark)
 		keys[i] = strings.Join([]string{path.Dir(book.Folder), writers(book.Authors), title}, "\n")
-		count[keys[i]]++
-		marked[keys[i]] = marked[keys[i]] || partMark.MatchString(book.Title)
+		if numbers[keys[i]] == nil {
+			numbers[keys[i]] = map[string]int{}
+		}
+		numbers[keys[i]][partNo(book.Title)]++
 	}
-	out := make([]bool, len(cards))
+	parts, again = make([]bool, len(cards)), make([]bool, len(cards))
 	for i, key := range keys {
-		out[i] = count[key] > 1 && marked[key]
+		parts[i] = len(numbers[key]) > 1
+		again[i] = numbers[key][partNo(cards[i].Title)] > 1
 	}
-	return out
+	return parts, again
 }
 
 // parents are the folders of a library that books lie in, at any depth, and
 // those of the books.
 type parents struct {
 	holds map[string]int    // how many books, one that is the folder included
+	books map[string]bool   // the folders of the books
 	forms map[string]string // sameName → as the library has it
 }
 
 func parentsOf(cards []model.BookEntry) parents {
-	out := parents{holds: map[string]int{}, forms: map[string]string{}}
+	out := parents{holds: map[string]int{}, books: map[string]bool{}, forms: map[string]string{}}
 	for _, book := range cards {
+		out.books[book.Folder] = true
 		for _, up := range append(slices.Collect(above(book.Folder)), book.Folder) {
 			out.holds[up]++
 			if form := sameName(up); out.forms[form] == "" {
@@ -135,65 +162,129 @@ func (f FolderFix) ofMany(up string) bool {
 		slices.ContainsFunc(f.book.Series, func(one model.BookSeries) bool { return isName(up, one.Name) })
 }
 
-// noneBeside refuses a book if a file lies in a folder above it, or in one
-// beside it that holds no book: it may be the book's, and would stay behind. How
-// many books lie there does not count, or the last one of a run would be told
-// another reason than the first.
+// Beside are files of no book, and the closest folder that holds books too:
+// they may be of any book in it, and would stay behind.
 //
-//	Ann/Nebel/Audio/a.m4b, Ann/Nebel/cover.jpg, Ann/Nebel/Extras/map.pdf
-func (l *shelf) noneBeside(fix FolderFix) error {
-	for up := range above(fix.Folder) {
-		place := model.Place{Root: model.RootLibrary, Rel: up}
-		dirs, list, odd, err := scan.Level(l.Folders, place)
-		if err != nil {
-			return err
+//	Ann/Nebel/Audio/a.m4b                     the book
+//	Ann/Nebel/cover.jpg, Ann/Nebel/Text/x.pdf  At Ann/Nebel
+//	Ann/Extras/map.pdf                        At Ann
+//	Ann/Rain/desc.txt                         of the books in Ann/Rain, not of this
+type Beside struct {
+	At    string
+	Files []string // by their paths in the library
+}
+
+// besides are the files of no book, by the closest folder that holds books.
+type besides map[string]struct {
+	all    []string
+	others []string // without the pictures that lie in that very folder
+}
+
+// besides looks for the files of no book in a folder and all below it. Only
+// folders are read, and none of a book: what lies in one is that book's. A
+// folder that cannot be opened counts as a file, as nobody knows what is in it.
+func (l *shelf) besides(ctx context.Context, folder string, up parents) (besides, error) {
+	skip := func(at string) bool {
+		return up.books[at] || path.Dir(at) == "." && up.holds[at] == 0
+	}
+	names, err := scan.Outside(ctx, l.Folders, model.Place{Root: model.RootLibrary, Rel: folder}, skip)
+	if err != nil {
+		return nil, err
+	}
+
+	out := besides{}
+	for _, name := range names {
+		at := path.Dir(name)
+		for at != "." && up.holds[at] == 0 {
+			at = path.Dir(at)
 		}
-		for _, file := range list {
-			odd = append(odd, file.Name)
-		}
-		slices.Sort(odd)
-		many := fix.ofMany(up)
-		for _, name := range odd {
-			if !mayStay(name, many) {
-				return beside(path.Join(up, name))
-			}
-		}
-		if many || up != path.Dir(fix.Folder) {
+		if at == "." || ofNoBook(name) {
 			continue
 		}
-		for _, dir := range dirs {
-			if err := l.noneIn(path.Join(up, dir), fix.up); err != nil {
-				return err
-			}
+		one := out[at]
+		one.all = append(one.all, name)
+		if path.Dir(name) != at || !isPicture(name) {
+			one.others = append(one.others, name)
 		}
+		out[at] = one
 	}
-	return nil
+	return out, nil
 }
 
-// noneIn refuses files in a folder without a book.
-func (l *shelf) noneIn(folder string, up parents) error {
-	if up.holds[folder] > 0 {
-		return nil
-	}
-	names, err := scan.Every(l.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
-	if err != nil {
-		return err
-	}
-	for _, name := range names {
-		if !mayStay(path.Base(name), false) {
-			return beside(path.Join(folder, name))
+// of are those that hold a book back: all in the folders above it. The folder
+// of its author or series may keep its pictures.
+func (b besides) of(fix FolderFix) (out []Beside) {
+	for up := range above(fix.Folder) {
+		files := b[up].all
+		if fix.ofMany(up) {
+			files = b[up].others
+		}
+		if len(files) > 0 {
+			out = append(out, Beside{At: up, Files: files})
 		}
 	}
-	return nil
+	return out
 }
 
-// mayStay says whether a file above a book is surely not the book's: one of the
-// system, a picture of an author, or in a folder of many any picture.
-func mayStay(name string, many bool) bool {
+func isPicture(name string) bool { return model.PictureExts[strings.ToLower(path.Ext(name))] }
+
+// ofNoBook says whether a file is surely not a book's, wherever it lies: one of
+// the system, or a picture of an author.
+func ofNoBook(name string) bool {
 	name = strings.ToLower(name)
-	if strings.HasPrefix(name, "._") || slices.Contains(systemFiles, name) {
-		return true
+	base := path.Base(name)
+	return strings.HasPrefix(base, "._") || slices.Contains(systemFiles, base) || slices.Contains(strings.Split(name, "/"), systemFolder) ||
+		isPicture(base) && slices.Contains(peopleStems, strings.TrimSuffix(base, path.Ext(base)))
+}
+
+// Holdup is Beside with the books it holds back.
+type Holdup struct {
+	Beside
+	Books []string
+}
+
+// Top is the folder of the library it lies in: moved out of there, it holds
+// back none of its books.
+func (h Holdup) Top() string { return top(h.At) }
+
+// Picture is the name for the first picture if it is one of the author, or "".
+func (h Holdup) Picture() string {
+	i := slices.IndexFunc(h.Files, isPicture)
+	if i < 0 {
+		return ""
 	}
-	ext := path.Ext(name)
-	return model.PictureExts[ext] && (many || slices.Contains(peopleStems, strings.TrimSuffix(name, ext)))
+	return peopleStems[0] + strings.ToLower(path.Ext(h.Files[i]))
+}
+
+// Sounds says whether audio is among it: no part of any of the books.
+func (h Holdup) Sounds() bool { return slices.ContainsFunc(h.Files, scan.Music) }
+
+// Rest says whether there is more than audio, which may be of a book.
+func (h Holdup) Rest() bool {
+	return slices.ContainsFunc(h.Files, func(name string) bool { return !scan.Music(name) })
+}
+
+// top is the first folder of a path.
+func top(folder string) string {
+	first, _, _ := strings.Cut(folder, "/")
+	return first
+}
+
+// Holdups turns the books held back by files around: each file once, however
+// many books wait for it.
+func Holdups(left []FixSkip) (out []Holdup) {
+	at := map[string]int{}
+	for _, one := range left {
+		for _, files := range one.Beside {
+			// In one folder the pictures count or not, so the number tells which.
+			key := fmt.Sprintf("%s\n%d", files.At, len(files.Files))
+			i, known := at[key]
+			if !known {
+				i, at[key] = len(out), len(out)
+				out = append(out, Holdup{Beside: files})
+			}
+			out[i].Books = append(out[i].Books, one.Folder)
+		}
+	}
+	return out
 }

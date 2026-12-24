@@ -27,8 +27,9 @@ import (
 //	catalogue ─► Texts: the list the owner sees ─► AskTexts ─► one job
 //	                                                 per book: still as shown? ─► Preview, Apply
 //
-// The list comes from the catalogue, as a page waits for no disk. So the job
-// looks at each file again, and leaves out what is not as it was shown.
+// The list comes from the catalogue, and for moving also from the names in the
+// folders around the books: no file is read for a page. So the job looks at each
+// file again, and leaves out what is not as it was shown.
 
 // askFix is the job for the picked books of a library.
 const askFix jobs.Kind = "fix"
@@ -61,23 +62,23 @@ const (
 	fixFull    FixWhy = "full"    // files lie where it would go, of no book
 	fixOne     FixWhy = "one"     // the disk takes both folders for one
 	fixMixed   FixWhy = "mixed"   // its files name different books
-	fixBeside  FixWhy = "beside"  // Err, a file above its folder, may be its
+	fixBeside  FixWhy = "beside"  // Beside, files around its folder, may be its
 	fixParts   FixWhy = "parts"   // one of many folders of a book
 	fixOpen    FixWhy = "open"    // a change of the book is not over
 	fixFailed  FixWhy = "failed"  // see Err
 )
 
-// leftOut is the error of a book that is no longer to be put right.
-type leftOut FixWhy
-
-func (l leftOut) Error() string { return "left out: " + string(l) }
-
-// FixSkip is a book that was or will be left out.
+// FixSkip is a book that was or will be left out. As an error it says that the
+// book is not to be put right.
 type FixSkip struct {
 	Folder string
 	Why    FixWhy
+	Want   string   // the folder it belongs into, or ""
+	Beside []Beside // the files that hold it back
 	Err    string
 }
+
+func (f FixSkip) Error() string { return "left out: " + string(f.Why) }
 
 // Pick is a book the owner picked, with what the page showed of it.
 type Pick struct{ Folder, Seen string }
@@ -179,15 +180,15 @@ func noFix(book model.BookEntry, at room, partial bool) FixWhy {
 	return ""
 }
 
-// stays says why a picked book is not among those to put right, or "".
-func stays(pick Pick, offered []Pick, left []FixSkip) FixWhy {
+// stays says why a picked book is not among those to put right, or nil.
+func stays(pick Pick, offered []Pick, left []FixSkip) error {
 	if slices.Contains(offered, pick) {
-		return ""
+		return nil
 	}
 	if i := slices.IndexFunc(left, func(one FixSkip) bool { return one.Folder == pick.Folder }); i >= 0 {
-		return left[i].Why
+		return left[i]
 	}
-	return fixChanged
+	return FixSkip{Why: fixChanged}
 }
 
 // noText says why the text of a book is left as it is, or "".
@@ -247,8 +248,8 @@ func (s *Service) askFixes(library string, picks []Pick, how repair) error {
 	picks = slices.Compact(slices.SortedFunc(slices.Values(picks), func(a, b Pick) int { return strings.Compare(a.Folder+a.Seen, b.Folder+b.Seen) }))
 	now, todo := Fixing{Total: len(picks)}, []Pick{}
 	for _, pick := range picks {
-		if why := stays(pick, offered, left); why != "" {
-			now.Skipped = append(now.Skipped, FixSkip{Folder: pick.Folder, Why: why})
+		if err := stays(pick, offered, left); err != nil {
+			now.Skipped = append(now.Skipped, skipped(pick.Folder, err))
 			continue
 		}
 		todo = append(todo, pick)
@@ -303,7 +304,7 @@ func (s *Service) fixText(_ context.Context, lib *shelf, pick Pick) error {
 	}
 	i := slices.IndexFunc(fixes, func(fix TextFix) bool { return fix.Pick == pick })
 	if i < 0 {
-		return leftOut(stays(pick, nil, left))
+		return stays(pick, nil, left)
 	}
 	return lib.saveText(fixes[i])
 }
@@ -315,7 +316,7 @@ func (l *shelf) saveText(fix TextFix) error {
 		return err
 	}
 	if slices.Contains(odd, fix.file.Name) {
-		return leftOut(fixLink)
+		return FixSkip{Why: fixLink}
 	}
 	i := slices.IndexFunc(list, func(f model.File) bool { return f.Name == fix.file.Name })
 	if i < 0 || !scan.Same([]model.File{fix.file}, list[i:i+1]) {
@@ -367,7 +368,7 @@ func (l *shelf) placeNow(book model.BookEntry, found model.Folder) (string, erro
 		return "", errChanged
 	}
 	if now.AuthorFrom != model.FromTags {
-		return "", leftOut(fixAuthor)
+		return "", FixSkip{Why: fixAuthor}
 	}
 	to, err := l.place(now.Tagged().Clean())
 	if err != nil {
@@ -448,11 +449,9 @@ func (f *fixing) read(changes int) {
 }
 
 func skipped(folder string, err error) FixSkip {
-	if left, ok := errors.AsType[leftOut](err); ok {
-		return FixSkip{Folder: folder, Why: FixWhy(left)}
-	}
-	if file, ok := errors.AsType[beside](err); ok {
-		return FixSkip{Folder: folder, Why: fixBeside, Err: string(file)}
+	if left, ok := errors.AsType[FixSkip](err); ok {
+		left.Folder = folder
+		return left
 	}
 	for _, known := range []struct {
 		err error

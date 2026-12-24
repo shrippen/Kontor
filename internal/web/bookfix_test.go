@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -206,6 +207,34 @@ func TestFixFolders(t *testing.T) {
 		t.Error(err)
 	}
 	says(t, server, "/verlauf/1", "Ann/[Fog]", "Ann/Fog")
+}
+
+// What holds books back is in the list before any run: each file once, with what
+// to do by hand, by its real name.
+func TestFixFoldersHeld(t *testing.T) {
+	server, service, _, root := fixing(t, nil)
+	for i, folder := range []string{"Ann/a", "Ann/b", "Ann/c", "Ann/d", "Ann/e", "Ann/f", "Ann/g/Audio", "Bob/x"} {
+		testkit.Audio(t, filepath.Join(root, folder, "a.m4b"), model.Tags{"ALBUM": {"Fog " + strconv.Itoa(i)}, "ARTIST": {"Ann"}})
+	}
+	for _, name := range []string{"Ann/<all>.pdf", "Ann/g/front.png", "Bob/.old/1.mp3"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
+	}
+	body := says(t, server, fixPage+"?art=book.folder", "außen vor: 8", "<code>Ann/&lt;all&gt;.pdf</code><br>Betroffene Bücher (7):", "und 2 weitere",
+		"lege es in Ann/g/Audio", "nenne es author.png", "außerhalb von Ann,", "außerhalb von Bob,", "<code>Bob/.old/1.mp3</code>", "wohl ein eigenes Buch")
+	if strings.Count(body, "&lt;all&gt;.pdf") != 1 || len(picked(body)["buch"]) != 0 {
+		t.Error("named for each book, or offered")
+	}
+	if strings.Contains(body, "lege es in Bob/x") {
+		t.Error("audio is told to go into a book")
+	}
 }
 
 // A link to the address the page has only scrolls: the ticks would stay.

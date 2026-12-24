@@ -59,8 +59,19 @@
 {{end}}
 {{end}}{{end}}
 
-{{/* left lists the books that are left out, each with the reason: (language, library, books, heading). */}}
-{{define "left"}}{{$l := index . 0}}{{$lib := index . 1}}<details class="fold" open><summary>{{index . 3}}</summary><ul class="reasons">{{range index . 2}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>: {{t $l (print "care.why." .Why)}}{{if .Err}} {{.Err}}{{end}}</li>{{end}}</ul></details>{{end}}
+{{/* left lists the books that are left out: first the files that hold some back, each once, then the others with the reason: (language, library, books, heading). */}}
+{{define "left"}}{{$l := index . 0}}{{$lib := index . 1}}{{$left := index . 2}}<details class="fold" open><summary>{{index . 3}}</summary>
+{{with holdups $left}}<p>{{t $l "care.beside"}}</p><ul class="reasons">{{range .}}{{$one := eq (len .Books) 1}}{{$first := index .Books 0}}<li>{{template "some" (list $l .Files "")}}<br>{{t $l "care.beside.holds" (num $l (len .Books))}} {{template "some" (list $l .Books $lib)}}
+  <ul class="reasons">{{if .Sounds}}<li>{{t $l "care.beside.sound"}}</li>{{end}}
+  {{if .Rest}}<li>{{if $one}}{{t $l "care.beside.own" $first}}{{else}}{{t $l "care.beside.one" $first}}{{end}} {{t $l "care.beside.same"}}</li>{{end}}
+  <li>{{t $l "care.beside.none" .Top}}</li>
+  {{with .Picture}}<li>{{t $l "care.beside.author" .}}</li>{{end}}</ul></li>{{end}}</ul>
+<p class="sub">{{t $l "care.beside.then"}}</p>{{end}}
+<ul class="reasons">{{$tags := false}}{{range $left}}{{if not .Beside}}{{$tags = true}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>: {{t $l (print "care.why." .Why)}}{{if .Err}} {{.Err}}{{end}}{{if and .Want (or (eq .Why "taken") (eq .Why "full"))}} {{t $l "care.why.want" .Want}}{{end}}</li>{{end}}{{end}}</ul>
+{{if $tags}}<p class="sub">{{t $l "care.left.then"}}</p>{{end}}</details>{{end}}
+
+{{/* some names the first of many files or books, and how many more there are: (language, names, library or "" for files). */}}
+{{define "some"}}{{$l := index . 0}}{{$names := index . 1}}{{$lib := index . 2}}{{range $i, $n := first $names}}{{if $i}}, {{end}}{{if $lib}}<a href="{{bookURL $lib $n}}">{{$n}}</a>{{else}}<code>{{$n}}</code>{{end}}{{end}}{{with more $names}} {{t $l "care.more" (num $l .)}}{{end}}{{end}}
 
 {{/* picking has the button for the picked books, and links that tick all or none: (language, library, kind, label, value of neu).
      Return on a tick presses the first button of the form: one that only asks. */}}
