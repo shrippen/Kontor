@@ -97,6 +97,7 @@ type Writer struct {
 	remove func(path string) error
 	rmdir  func(path string) error
 	chown  func(path string, uid, gid int) error
+	chmod  func(path string, mode os.FileMode) error
 }
 
 // twins is what becomes of a tag another program keeps under the name of one
@@ -110,7 +111,7 @@ const (
 
 // New returns a writer; in mode ReadOnly it refuses every step.
 func New(folders files.Folders, mode Mode) *Writer {
-	return &Writer{folders: folders, mode: mode, rename: rename, remove: os.Remove, rmdir: unix.Rmdir, chown: os.Lchown}
+	return &Writer{folders: folders, mode: mode, rename: rename, remove: os.Remove, rmdir: unix.Rmdir, chown: os.Lchown, chmod: os.Chmod}
 }
 
 // LockIn has the writer take its lock in another folder than its own trash,

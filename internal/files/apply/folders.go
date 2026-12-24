@@ -2,6 +2,7 @@ package apply
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -81,10 +82,30 @@ func (w *Writer) takeOver(like, dir string) error {
 	if foreign != nil {
 		mode = closed(mode) &^ fs.ModeSetgid
 	}
-	if hasACL(like) || hasACL(dir) {
-		mode = closed(mode)
+	var cut error
+	if full := mode; hasACL(like) || hasACL(dir) {
+		mode = closed(full)
+		if mode != full {
+			cut = fmt.Errorf("%v instead of %v because of an ACL", mode|fs.ModeDir, full|fs.ModeDir)
+		}
 	}
-	return errors.Join(foreign, os.Chmod(dir, mode)) // last: a new owner may clear the bits
+	return errors.Join(foreign, cut, w.setMode(dir, mode)) // last: a new owner may clear the bits
+}
+
+// setMode sets the rights of a folder and looks whether it has them: without
+// root, Linux drops setgid without an error if Kontor is not in the group.
+func (w *Writer) setMode(dir string, mode fs.FileMode) error {
+	if err := w.chmod(dir, mode); err != nil {
+		return err
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		return err
+	}
+	if got := info.Mode() & folderBits; got != mode {
+		return fmt.Errorf("the disk made %v of %v", got|fs.ModeDir, mode|fs.ModeDir)
+	}
+	return nil
 }
 
 // closed leaves group and others only what both may: who was in the one may be

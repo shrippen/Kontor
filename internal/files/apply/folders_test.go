@@ -1,9 +1,12 @@
 package apply_test
 
 import (
+	"bytes"
 	"encoding/binary"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -84,5 +87,55 @@ func TestFolderNeverOpener(t *testing.T) {
 				t.Errorf("%v, want %v, %v", info.Mode(), c.want, err)
 			}
 		})
+	}
+}
+
+// moveLogged moves a book from Ann/a to Ann/b and returns the log.
+func moveLogged(t *testing.T, mode os.FileMode, before func(old string, w *apply.Writer)) string {
+	t.Helper()
+	folders := testkit.Folders(t)
+	old := filepath.Join(folders[model.RootLibrary], "Ann/a")
+	testkit.Audio(t, filepath.Join(old, "1.flac"), nil)
+	if err := os.Chmod(old, mode); err != nil {
+		t.Fatal(err)
+	}
+	w := apply.New(folders, apply.Writable)
+	before(old, w)
+
+	var log bytes.Buffer
+	was := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	defer slog.SetDefault(was)
+	step := model.Step{Kind: model.StepMove, From: place(model.RootLibrary, "Ann/a/1.flac"), To: place(model.RootLibrary, "Ann/b/1.flac"), Depth: 1}
+	if err := w.Do(step); err != nil {
+		t.Fatal(err)
+	}
+	return log.String()
+}
+
+// A folder that gets all it should is not worth a word.
+func TestFolderAllGivenQuiet(t *testing.T) {
+	if log := moveLogged(t, 0o775|os.ModeSetgid, func(string, *apply.Writer) {}); log != "" {
+		t.Errorf("log: %s", log)
+	}
+}
+
+// Rights cut because of an ACL shut others out: the log says so.
+func TestFolderACLCutWarns(t *testing.T) {
+	log := moveLogged(t, 0o770, func(old string, _ *apply.Writer) {
+		if err := unix.Setxattr(old, accessACL, acl(), 0); err != nil {
+			t.Skipf("no ACL here: %v", err)
+		}
+	})
+	if !strings.Contains(log, "level=WARN") || !strings.Contains(log, "ACL") {
+		t.Errorf("log: %q", log)
+	}
+}
+
+// The disk may drop setgid without an error: the log says so.
+func TestFolderSetgidLostWarns(t *testing.T) {
+	log := moveLogged(t, 0o775|os.ModeSetgid, func(_ string, w *apply.Writer) { w.DropSetgid() })
+	if !strings.Contains(log, "level=WARN") || !strings.Contains(log, "dgrwxrwxr-x") {
+		t.Errorf("log: %q", log)
 	}
 }
