@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"kontor/internal/files/scan"
@@ -74,13 +76,13 @@ func (w world) moving(t *testing.T, how string) model.Change {
 func (w world) exact(t *testing.T) map[string]string {
 	t.Helper()
 	out := w.library(t)
-	for path, sum := range out {
-		info, err := os.Lstat(path)
+	for name, sum := range out {
+		info, err := os.Lstat(name)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if !info.IsDir() {
-			out[path] = fmt.Sprint(sum, info.ModTime().UTC(), info.Mode())
+			out[name] = fmt.Sprint(sum, info.ModTime().UTC(), info.Mode())
 		}
 	}
 	for name, sum := range w.trash(t) {
@@ -345,22 +347,11 @@ func TestMoveOrder(t *testing.T) {
 	}
 	first := rewrite(moveFrom)
 	apply(first)
-	held, err := scan.Every(w.folders, model.Place{Root: model.RootLibrary, Rel: moveFrom})
+	w.moved(t, moveFrom, moveTo)
+	move, err := w.good().Get(first.ID + 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	book := plan.Relocation{Title: "Fog", From: moveFrom, To: moveTo}
-	for _, name := range held {
-		book.Held = append(book.Held, plan.Held{Name: name, Sum: w.sum(t, model.Place{Root: model.RootLibrary, Rel: moveFrom + "/" + name})})
-	}
-	move, err := plan.Move(book)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if move, err = w.good().Preview(move, model.OriginOwner); err != nil {
-		t.Fatal(err)
-	}
-	apply(move)
 	last := rewrite(moveTo)
 	apply(last)
 	for _, early := range []model.Change{first, move} {
@@ -372,5 +363,55 @@ func TestMoveOrder(t *testing.T) {
 		if _, err := w.good().Undo(next.ID); err != nil {
 			t.Errorf("%s: %v", next.Kind, err)
 		}
+	}
+}
+
+// moved plans the move of a folder of the library as it is, and carries it out.
+func (w world) moved(t *testing.T, from, to string) {
+	t.Helper()
+	held, err := scan.Every(w.folders, model.Place{Root: model.RootLibrary, Rel: from})
+	if err != nil {
+		t.Fatal(err)
+	}
+	book := plan.Relocation{Title: "Fog", From: from, To: to}
+	for _, name := range held {
+		book.Held = append(book.Held, plan.Held{Name: name, Sum: w.sum(t, model.Place{Root: model.RootLibrary, Rel: from + "/" + name})})
+	}
+	planned, err := plan.Move(book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if planned, err = w.good().Preview(planned, model.OriginOwner); err == nil {
+		err = w.good().Apply(planned.ID)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A book that was moved, even twice, is still in the library: a preview from
+// before its import does not take it in once more. Once the owner removed it,
+// that is free again.
+func TestMovedBookOnce(t *testing.T) {
+	w := newShelf(t)
+	old, first := w.plannedBook(t, joinedBook), w.plannedBook(t, joinedBook)
+	if err := w.good().Apply(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	w.moved(t, bookFolder, "Ann Lee/Fog")
+	w.moved(t, "Ann Lee/Fog", "Ann Lee/1 - Fog")
+
+	w.bookOf(t, joinedBook) // copied back into the inbox
+	if err := os.Rename(filepath.Join(w.folders[model.RootTrash], path.Dir(plan.InTrash("x", replaceTime).Rel)), filepath.Join(w.folders[model.RootTrash], "away")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Apply(old.ID); !errors.Is(err, change.ErrImported) || !strings.Contains(err.Error(), "Ann Lee/1 - Fog") {
+		t.Errorf("a second time: %v", err)
+	}
+	if err := os.RemoveAll(filepath.Join(w.folders[model.RootLibrary], "Ann Lee")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Apply(old.ID); err != nil {
+		t.Errorf("after it was removed: %v", err)
 	}
 }

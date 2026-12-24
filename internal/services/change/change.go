@@ -156,12 +156,16 @@ func (s *Service) once(change model.Change) error {
 		if other.Library != change.Library {
 			return fmt.Errorf("%w: %s (change %d)", ErrImported, other.Folder, other.ID)
 		}
-		there, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: other.Folder})
+		folder, err := s.changes.MovedTo(other.ID, other.Folder)
+		if err != nil {
+			return err
+		}
+		there, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
 		if err != nil {
 			return err
 		}
 		if there {
-			return fmt.Errorf("%w: %s", ErrImported, other.Folder)
+			return fmt.Errorf("%w: %s", ErrImported, folder)
 		}
 	}
 	return nil
