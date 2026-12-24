@@ -577,7 +577,10 @@ func printChange(out io.Writer, c model.Change) {
 	if c.Note != "" {
 		fmt.Fprintf(out, "  %s\n", c.Note)
 	}
-	if c.Replaces != "" {
+	if c.Moves() {
+		from, to := c.Route()
+		fmt.Fprintf(out, "  from folder %s\n    to %s\n", from, to)
+	} else if c.Replaces != "" {
 		fmt.Fprintf(out, "  replaces %s: its files go to the trash\n", c.Replaces)
 	}
 	if len(c.Joins) > 0 {

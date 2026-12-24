@@ -275,3 +275,25 @@ func TestHistoryStuck(t *testing.T) {
 		t.Errorf("with confirm: %d, want 303", got)
 	}
 }
+
+// A move says from which folder to which, its undo the other way round, and
+// neither that something was replaced.
+func TestHistoryMove(t *testing.T) {
+	d := testkit.Database(t)
+	moved, err := plan.Move(plan.Relocation{Title: "Fog", From: "Ann/x", To: "Ann/Fog", Held: []plan.Held{{Name: "1.mp3", Sum: "1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []model.Change{moved, plan.Reverse(moved)} {
+		c.State, c.Created = model.StateApplied, time.Now()
+		if _, err := repos.NewChanges(d).Of("novels").Add(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	for path, want := range map[string]string{"/verlauf/1": "Von Ann/x nach Ann/Fog", "/verlauf/2": "Von Ann/Fog nach Ann/x", "/verlauf": "Hörbuch verschoben"} {
+		if _, body := get(t, server, path, "de"); !strings.Contains(body, want) || strings.Contains(body, "Ersetzt") {
+			t.Errorf("%s: no %q", path, want)
+		}
+	}
+}

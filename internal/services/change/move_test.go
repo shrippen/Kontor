@@ -1,0 +1,376 @@
+package change_test
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/plan"
+	"kontor/internal/services/change"
+	"kontor/internal/testkit"
+)
+
+const moveFrom, moveTo = "Ann/[Fog]", "Ann/Rain/1 - Fog"
+
+// moves are the ways a book lies in its library, and where it goes.
+var moves = map[string]struct {
+	from, to string
+	m4b      string // gets the name "Fog.m4b"
+	files    []string
+}{
+	"m4b":           {moveFrom, moveTo, "x.m4b", []string{"x.m4b", "desc.txt", "cover.jpg", ".hidden", "Extras/.more/map.pdf"}},
+	"discs":         {moveFrom, moveTo, "", []string{"CD1/1.mp3", "CD2/1.mp3", "CD2/2.mp3", "reader.txt"}},
+	"up one folder": {"Ann/Fog/x/y", "Ann/Fog", "a.m4b", []string{"a.m4b", "z/desc.txt"}},
+}
+
+// relocated lays the files of a book into the library and plans its move; not
+// stored.
+func (w world) relocated(t *testing.T, how string) model.Change {
+	t.Helper()
+	c := moves[how]
+	book := plan.Relocation{Title: "Fog", From: c.from, To: c.to, M4B: c.m4b, Name: "Fog.m4b"}
+	for i, name := range c.files {
+		place := model.Place{Root: model.RootLibrary, Rel: c.from + "/" + name}
+		w.put(t, place.Rel, "text of "+name)
+		if err := errors.Join(os.Chmod(w.path(place), 0o600+os.FileMode(i)), os.Chtimes(w.path(place), replaceTime, replaceTime)); err != nil {
+			t.Fatal(err)
+		}
+		book.Held = append(book.Held, plan.Held{Name: name, Sum: w.sum(t, place)})
+	}
+	planned, err := plan.Move(book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return planned
+}
+
+// put writes a file of the library.
+func (w world) put(t *testing.T, rel, text string) {
+	t.Helper()
+	abs := w.path(model.Place{Root: model.RootLibrary, Rel: rel})
+	if err := errors.Join(os.MkdirAll(filepath.Dir(abs), 0o755), os.WriteFile(abs, []byte(text), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// moving is relocated beside another book, stored.
+func (w world) moving(t *testing.T, how string) model.Change {
+	t.Helper()
+	w.put(t, "Ann/Sea/Sea.m4b", "another")
+	planned, err := w.good().Preview(w.relocated(t, how), model.OriginOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return planned
+}
+
+// exact is the tree of the library with times and rights of the files, and
+// that of the trash.
+func (w world) exact(t *testing.T) map[string]string {
+	t.Helper()
+	out := w.library(t)
+	for path, sum := range out {
+		info, err := os.Lstat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !info.IsDir() {
+			out[path] = fmt.Sprint(sum, info.ModTime().UTC(), info.Mode())
+		}
+	}
+	for name, sum := range w.trash(t) {
+		out[filepath.Join(w.folders[model.RootTrash], name)] = sum
+	}
+	return out
+}
+
+// checkMoved makes sure each file of before is where the change says, as it
+// was, and no folder is left empty.
+func (w world) checkMoved(t *testing.T, what string, planned model.Change, before map[string]string) {
+	t.Helper()
+	got, files := w.exact(t), 0
+	for _, sum := range before {
+		if sum != "folder" {
+			files++
+		}
+	}
+	for _, step := range planned.Steps {
+		if sum := got[w.path(step.To)]; sum == "" || sum != before[w.path(step.From)] {
+			t.Errorf("%s: %s is %q, was %q", what, step.To, sum, before[w.path(step.From)])
+		}
+	}
+	for path, sum := range got {
+		if sum != "folder" {
+			files--
+		} else if entries, err := os.ReadDir(path); err != nil || (len(entries) == 0 && path != w.folders[model.RootTrash]) {
+			t.Errorf("%s: %s is empty, %v", what, path, err)
+		}
+	}
+	if files != 0 {
+		t.Errorf("%s: %d files are gone", what, files)
+	}
+}
+
+// A book goes with all its files, and undo gives back the same tree.
+func TestMoveAndUndo(t *testing.T) {
+	for how := range moves {
+		w := newShelf(t)
+		planned := w.moving(t, how)
+		before := w.exact(t)
+		if err := w.good().Apply(planned.ID); err != nil {
+			t.Fatalf("%s: %v", how, err)
+		}
+		w.checkMoved(t, how, planned, before)
+
+		undone, err := w.good().Undo(planned.ID)
+		if err != nil {
+			t.Fatalf("%s: undo: %v", how, err)
+		}
+		if got := w.exact(t); !maps.Equal(got, before) {
+			t.Errorf("%s: after undo:\n%v\nwant\n%v", how, got, before)
+		}
+		if w.state(t, planned.ID) != model.StateUndone || w.state(t, undone.ID) != model.StateApplied {
+			t.Errorf("%s: %s, %s", how, w.state(t, planned.ID), w.state(t, undone.ID))
+		}
+	}
+}
+
+// An error at any step leaves all as before.
+func TestMoveFails(t *testing.T) {
+	for how, c := range moves {
+		for at := range c.files {
+			what := fmt.Sprintf("%s at %d", how, at)
+			w := newShelf(t)
+			planned := w.moving(t, how)
+			before := w.exact(t)
+			if err := w.service(w.failing(at, testkit.FailError, nil)).Apply(planned.ID); !errors.Is(err, testkit.ErrFail) {
+				t.Errorf("%s: %v", what, err)
+			}
+			if got := w.exact(t); !maps.Equal(got, before) || w.state(t, planned.ID) != model.StateFailed {
+				t.Errorf("%s: %s %v", what, w.state(t, planned.ID), got)
+			}
+
+			// The undo keeps the book in its new folder then.
+			w = newShelf(t)
+			planned = w.moving(t, how)
+			before = w.exact(t)
+			if err := w.good().Apply(planned.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.service(w.failing(at, testkit.FailError, nil)).Undo(planned.ID); !errors.Is(err, testkit.ErrFail) {
+				t.Errorf("%s: undo: %v", what, err)
+			}
+			w.checkMoved(t, what, planned, before)
+		}
+	}
+}
+
+// A crash at any step of it or of its undo is repaired.
+func TestMoveCrash(t *testing.T) {
+	for how, c := range moves {
+		for _, dies := range crashes {
+			for at := range c.files {
+				what := fmt.Sprintf("%s, how %d at %d", how, dies, at)
+				w := newShelf(t)
+				planned := w.moving(t, how)
+				before := w.exact(t)
+
+				crash(t, func() { _ = w.service(w.failing(at, dies, nil)).Apply(planned.ID) })
+				if err := w.good().Repair(); err != nil {
+					t.Fatalf("%s: %v", what, err)
+				}
+				w.checkMoved(t, what, planned, before)
+
+				crash(t, func() { _, _ = w.service(w.failing(at, dies, nil)).Undo(planned.ID) })
+				if err := w.good().Repair(); err != nil {
+					t.Fatalf("%s: undo: %v", what, err)
+				}
+				if got := w.exact(t); !maps.Equal(got, before) || w.state(t, planned.ID) != model.StateUndone {
+					t.Errorf("%s: after undo: %s %v", what, w.state(t, planned.ID), got)
+				}
+			}
+		}
+	}
+}
+
+// A crash while a failed move is taken back is repaired too.
+func TestMoveCrashTakingBack(t *testing.T) {
+	for _, dies := range crashes {
+		w := newShelf(t)
+		planned := w.moving(t, "m4b")
+		before := w.exact(t)
+		then := &testkit.Failing{At: 4, How: dies}
+		crash(t, func() { _ = w.service(w.failing(3, testkit.FailError, then)).Apply(planned.ID) })
+		if err := w.good().Repair(); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.exact(t); !maps.Equal(got, before) || w.state(t, planned.ID) != model.StateFailed {
+			t.Errorf("how %d: %s %v", dies, w.state(t, planned.ID), got)
+		}
+	}
+}
+
+// inTheWay are what may come between the preview and the move, below the
+// library, and what is said of it.
+var inTheWay = map[string]struct {
+	do   func(w world, lib string) error
+	want error
+}{
+	"new file":         {func(_ world, lib string) error { return write(lib, moveFrom+"/new.txt") }, change.ErrChanged},
+	"new hidden file":  {func(_ world, lib string) error { return write(lib, moveFrom+"/.a/.b") }, change.ErrChanged},
+	"half written":     {func(_ world, lib string) error { return write(lib, moveFrom+"/.kontor-x.m4b") }, change.ErrChanged},
+	"new link":         {func(_ world, lib string) error { return os.Symlink("x.m4b", filepath.Join(lib, moveFrom, "l.m4b")) }, change.ErrChanged},
+	"file gone":        {func(_ world, lib string) error { return os.Remove(filepath.Join(lib, moveFrom, "desc.txt")) }, change.ErrChanged},
+	"file changed":     {func(_ world, lib string) error { return write(lib, moveFrom+"/desc.txt") }, change.ErrChanged},
+	"folder gone":      {func(_ world, lib string) error { return os.RemoveAll(filepath.Join(lib, moveFrom)) }, change.ErrChanged},
+	"target taken":     {func(_ world, lib string) error { return write(lib, moveTo+"/CD1/1.mp3") }, change.ErrOccupied},
+	"target half":      {func(_ world, lib string) error { return write(lib, moveTo+"/.kontor-x.m4b") }, change.ErrOccupied},
+	"target is a file": {func(_ world, lib string) error { return write(lib, moveTo) }, change.ErrOccupied},
+	"one folder": {func(_ world, lib string) error {
+		return errors.Join(os.Mkdir(filepath.Join(lib, "Ann/Rain"), 0o755), os.Symlink("../[Fog]", filepath.Join(lib, moveTo)))
+	}, change.ErrOneFolder},
+	"one folder above": {func(_ world, lib string) error { return os.Symlink("[Fog]", filepath.Join(lib, "Ann/Rain")) }, change.ErrOneFolder},
+}
+
+func write(lib, rel string) error {
+	abs := filepath.Join(lib, rel)
+	return errors.Join(os.MkdirAll(filepath.Dir(abs), 0o755), os.WriteFile(abs, []byte("other"), 0o644))
+}
+
+// What the preview did not see stops the move before its first step.
+func TestMoveRefuses(t *testing.T) {
+	for name, c := range inTheWay {
+		w := newShelf(t)
+		planned := w.moving(t, "m4b")
+		if err := c.do(w, w.folders[model.RootLibrary]); err != nil {
+			t.Fatal(name, err)
+		}
+		before, err := scan.Names(w.folders, model.Place{Root: model.RootLibrary, Rel: "."})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.good().Apply(planned.ID); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+		if _, err := w.good().Preview(planned, model.OriginOwner); !errors.Is(err, c.want) {
+			t.Errorf("%s: preview: %v, want %v", name, err, c.want)
+		}
+		after, err := scan.Names(w.folders, model.Place{Root: model.RootLibrary, Rel: "."})
+		if err != nil || fmt.Sprint(after) != fmt.Sprint(before) || w.state(t, planned.ID) != model.StatePlanned {
+			t.Errorf("%s: %s %v %v", name, w.state(t, planned.ID), after, err)
+		}
+	}
+}
+
+// Folders without a file are no obstacle where the book goes, there or back.
+func TestMoveIntoEmpty(t *testing.T) {
+	w := newShelf(t)
+	planned := w.moving(t, "m4b")
+	before := w.exact(t)
+	for _, folder := range []string{moveTo + "/Extras", moveTo + "/CD9/x"} {
+		if err := os.MkdirAll(filepath.Join(w.folders[model.RootLibrary], folder), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.good().Apply(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range []string{moveTo + "/CD9/x", moveTo + "/CD9"} { // nobody but the owner knows what for
+		if err := os.Remove(filepath.Join(w.folders[model.RootLibrary], folder)); err != nil {
+			t.Error(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(w.folders[model.RootLibrary], moveFrom), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.good().Undo(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.exact(t); !maps.Equal(got, before) {
+		t.Errorf("after undo: %v", got)
+	}
+}
+
+// The undo is refused, before its first step, when the old folder has a book
+// again, something came to the new one, or a later change wrote there.
+func TestMoveUndoRefuses(t *testing.T) {
+	for name, c := range map[string]struct {
+		file string
+		want error
+	}{
+		"old folder taken": {moveFrom + "/other.m4b", change.ErrOccupied},
+		"a file came":      {moveTo + "/new.txt", change.ErrChanged},
+		"a hidden one":     {moveTo + "/.x/y", change.ErrChanged},
+		"a file changed":   {moveTo + "/desc.txt", change.ErrChanged},
+	} {
+		w := newShelf(t)
+		planned := w.moving(t, "m4b")
+		if err := w.good().Apply(planned.ID); err != nil {
+			t.Fatal(err)
+		}
+		w.put(t, c.file, "other")
+		before := w.exact(t)
+		if _, err := w.good().Undo(planned.ID); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+		if got := w.exact(t); !maps.Equal(got, before) || w.state(t, planned.ID) != model.StateApplied {
+			t.Errorf("%s: %s %v", name, w.state(t, planned.ID), got)
+		}
+	}
+}
+
+// Changes of a book are undone in the reverse order, whichever of its folders
+// they name.
+func TestMoveOrder(t *testing.T) {
+	w := newShelf(t)
+	w.relocated(t, "m4b")
+	rewrite := func(folder string) model.Change {
+		file := folder + "/desc.txt"
+		sum := w.sum(t, model.Place{Root: model.RootLibrary, Rel: file})
+		planned, err := w.good().Preview(plan.Rewrite("Fog", file, sum, "new in "+folder, replaceTime), model.OriginOwner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return planned
+	}
+	apply := func(planned model.Change) {
+		if err := w.good().Apply(planned.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := rewrite(moveFrom)
+	apply(first)
+	held, err := scan.Every(w.folders, model.Place{Root: model.RootLibrary, Rel: moveFrom})
+	if err != nil {
+		t.Fatal(err)
+	}
+	book := plan.Relocation{Title: "Fog", From: moveFrom, To: moveTo}
+	for _, name := range held {
+		book.Held = append(book.Held, plan.Held{Name: name, Sum: w.sum(t, model.Place{Root: model.RootLibrary, Rel: moveFrom + "/" + name})})
+	}
+	move, err := plan.Move(book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if move, err = w.good().Preview(move, model.OriginOwner); err != nil {
+		t.Fatal(err)
+	}
+	apply(move)
+	last := rewrite(moveTo)
+	apply(last)
+	for _, early := range []model.Change{first, move} {
+		if _, err := w.good().Undo(early.ID); !errors.Is(err, change.ErrChanged) {
+			t.Errorf("%s before a later one: %v", early.Kind, err)
+		}
+	}
+	for _, next := range []model.Change{last, move, first} {
+		if _, err := w.good().Undo(next.ID); err != nil {
+			t.Errorf("%s: %v", next.Kind, err)
+		}
+	}
+}

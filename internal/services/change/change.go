@@ -509,7 +509,12 @@ func (s *Service) vacant(change model.Change) error {
 			}
 		}
 		return s.vacantImport(change)
+	case model.ChangeMove:
+		return s.vacantMove(change)
 	case model.ChangeShelve, model.ChangeUndo:
+		if change.Moves() {
+			return s.vacantMove(change)
+		}
 		if change.Kind == model.ChangeUndo && change.Replaces != "" {
 			return s.vacantUndo(change)
 		}
