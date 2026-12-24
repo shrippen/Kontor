@@ -106,9 +106,8 @@ edit, cover, lyrics, moving folders, undo):
   that start by themselves.
 - Undo is a change like any other: the reverse steps, checked against the files as
   they are now. If a file is no longer exactly what the change wrote, it is refused.
-  Before a moved audiobook goes back, the page names a later change that put a book into its old
-  folder, around or below it, or took one from there (`repos.Newer`): it had better go back first,
-  but need not. Only a later change of the same book holds it (`repos.Later`).
+  For a moved audiobook and its text the files alone decide; the history never refuses. It warns
+  before (`repos.Newer`) and explains a refusal (`repos.Took`).
 - Unfinished changes of a library are repaired before anything else may write in it; another
   library does not wait for that. One that cannot be repaired now blocks its own album only.
   A change that failed only goes back, also after a crash. The library carries a mark, so an

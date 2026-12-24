@@ -254,12 +254,8 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 		return change, fmt.Errorf("undo %s %d (%s): %w", change.Kind, id, change.State, ErrState)
 	}
 
-	later, err := s.changes.Later(change)
-	if err != nil {
+	if err := s.newest(change); err != nil {
 		return change, err
-	}
-	if later != 0 {
-		return change, &LaterError{ID: later}
 	}
 	if err := s.way(change); err != nil {
 		return change, err

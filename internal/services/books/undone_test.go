@@ -2,6 +2,7 @@ package books
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 	"math/rand/v2"
 	"os"
@@ -111,26 +112,34 @@ func TestBackJungle(t *testing.T) {
 	})
 }
 
-// In any order a change goes back as a whole or changes nothing, and no file is lost or
-// written over, though books are deleted and tagged anew meanwhile. What lies as it was
-// left, and has its way free, does go back. Before one book comes to lie in another it never lay in, a later change
-// is named that had better go back first.
+// In any order a move or a text goes back as a whole or changes nothing, and no file is
+// lost or written over, though books are deleted, tagged anew and put there by hand
+// meanwhile. It goes back just if its files lie as it left them and nothing is in the way.
+// Before one book that Kontor moved comes to lie in another it never lay in, a later
+// change is named that had better go back first.
 func TestBackJungleAnyOrder(t *testing.T) {
-	var warned, nested, refused atomic.Int32
+	var warned, nested, refused, texts atomic.Int32
 	jungles(t, func(t *testing.T, w intake, _ int64, dice *rand.Rand, before map[string]string, nests map[[2]string]bool) {
 		was := map[string]string{} // the new sum of a book with other tags → the first one
 		first := func(pair [2]string) [2]string {
 			return [2]string{cmp.Or(was[pair[0]], pair[0]), cmp.Or(was[pair[1]], pair[1])}
 		}
-		w.refill(t, dice, was)
-		for pair := range w.nests(t) {
-			nests[first(pair)] = true
+		know := func() {
+			for pair := range w.nests(t) {
+				nests[first(pair)] = true
+			}
 		}
+		w.oldTexts(t, dice)
+		w.refill(t, dice, was)
 		all, err := w.changes[novels].List(99)
 		must(t, err)
 		dice.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
+		meddled := dice.IntN(2) == 0
 		for _, one := range all {
-			w.meddle(t, dice, was)
+			if meddled {
+				w.meddle(t, dice, was, all)
+			}
+			know()
 			made, err := w.changes[novels].Get(one.ID)
 			must(t, err)
 			newer, err := w.Newer(novels, []model.Change{made})
@@ -138,24 +147,26 @@ func TestBackJungleAnyOrder(t *testing.T) {
 			if newer != 0 {
 				warned.Add(1)
 			}
-			had := testkit.Tree(t, w.library())
+			had := w.all(t)
 
 			_, err = w.changes[novels].Undo(made.ID)
-			now := testkit.Tree(t, w.library())
+			now := w.all(t)
+			if free := w.free(had, made); free != (err == nil) {
+				t.Errorf("%s %d: %v, by the files it goes: %v: %v", made.Kind, made.ID, err, free, had)
+			}
 			if err != nil {
 				refused.Add(1)
 				if !maps.Equal(now, had) {
 					t.Errorf("%d: %v, but %v, was %v", made.ID, err, now, had)
 				}
-				if w.free(had, made) {
-					t.Errorf("%d: %v, though all is as it was left: %v", made.ID, err, had)
-				}
+			} else if made.Kind == model.ChangeText {
+				texts.Add(1)
 			}
 			if !slices.Equal(sumsOf(now), sumsOf(had)) {
 				t.Errorf("%d: %v, had %v", made.ID, now, had)
 			}
 			for pair := range w.nests(t) {
-				if nests[first(pair)] {
+				if nests[first(pair)] || first(pair)[0] == laidByHand || first(pair)[1] == laidByHand {
 					continue
 				}
 				nested.Add(1)
@@ -165,8 +176,8 @@ func TestBackJungleAnyOrder(t *testing.T) {
 			}
 		}
 	})
-	t.Logf("%d warned, %d nested, %d refused", warned.Load(), nested.Load(), refused.Load())
-	if warned.Load() == 0 || nested.Load() == 0 || refused.Load() == 0 {
+	t.Logf("%d warned, %d nested, %d refused, %d texts back", warned.Load(), nested.Load(), refused.Load(), texts.Load())
+	if texts.Load() == 0 || warned.Load() == 0 || nested.Load() == 0 || refused.Load() == 0 {
 		t.Error("no order was wrong")
 	}
 }
@@ -182,21 +193,22 @@ func retag(t *testing.T, name, album, author string, was map[string]string) {
 	was[sum] = cmp.Or(was[old], old)
 }
 
-// refill has a run move other books into the very folders that the runs before left.
+// refill has a run move other books into the very folders that the runs before left, or
+// into those around them.
 func (w intake) refill(t *testing.T, dice *rand.Rand, was map[string]string) {
 	t.Helper()
 	made, err := w.changes[novels].List(99)
 	must(t, err)
 	for _, one := range made {
-		author, album := path.Split(one.Replaces)
-		author = path.Clean(author)
+		author, album, _ := strings.Cut(one.Replaces, "/")
+		album, _, _ = strings.Cut(album, "/")
 		var others []string
 		for name := range testkit.Tree(t, w.library()) {
 			if scan.Music(name) && !strings.HasPrefix(name, filepath.Join(w.library(), one.Folder)+"/") {
 				others = append(others, name)
 			}
 		}
-		if author == "." || path.Dir(author) != "." || len(others) == 0 {
+		if album == "" || len(others) == 0 {
 			continue
 		}
 		slices.Sort(others)
@@ -208,39 +220,98 @@ func (w intake) refill(t *testing.T, dice *rand.Rand, was map[string]string) {
 	w.rescan(t)
 }
 
-// meddle deletes a book by hand now and then, or gives it other tags.
-func (w intake) meddle(t *testing.T, dice *rand.Rand, was map[string]string) {
+// oldTexts has runs save the texts of some books, one of them twice.
+func (w intake) oldTexts(t *testing.T, dice *rand.Rand) {
+	t.Helper()
+	for range 2 {
+		for _, name := range slices.Sorted(maps.Keys(testkit.Tree(t, w.library()))) {
+			if scan.Music(name) && filepath.Dir(name) != w.library() && dice.IntN(2) == 0 {
+				write(t, filepath.Dir(name)+"/desc.txt", "M\xfcller "+strconv.Itoa(dice.IntN(3)))
+			}
+		}
+		w.rescan(t)
+		if picks := w.picks(t); len(picks) > 0 {
+			must(t, w.AskTexts(novels, picks))
+		}
+		for w.in.Fixes.Busy(askFix, novels) {
+			time.Sleep(time.Millisecond)
+		}
+	}
+	w.rescan(t)
+}
+
+// laidByHand is what was has for a book that was put there by hand: no change tells of it.
+const laidByHand = "by hand"
+
+// all is what lies in the library and the trash.
+func (w intake) all(t *testing.T) map[string]string {
+	t.Helper()
+	out := testkit.Tree(t, w.library())
+	if trash := w.folders[novels][model.RootTrash]; trash != "" {
+		if _, err := os.Stat(trash); err == nil {
+			for name, sum := range testkit.Tree(t, trash) {
+				if sum != "folder" {
+					out[name] = sum
+				}
+			}
+		}
+	}
+	return out
+}
+
+// meddle does by hand what an owner may: it deletes a book, gives it other tags or
+// another text, and puts a new one where a change has to do with.
+func (w intake) meddle(t *testing.T, dice *rand.Rand, was map[string]string, made []model.Change) {
 	t.Helper()
 	tree := testkit.Tree(t, w.library())
 	for _, name := range slices.Sorted(maps.Keys(tree)) {
 		if tree[name] == "folder" || !scan.Music(name) {
 			continue
 		}
-		switch dice.IntN(12) {
+		switch dice.IntN(16) {
 		case 0:
 			must(t, os.Remove(name))
 		case 1:
 			retag(t, name, "Other", "Ann", was)
+		case 2:
+			write(t, filepath.Dir(name)+"/desc.txt", "by hand")
+		}
+	}
+	if one := made[dice.IntN(len(made))]; dice.IntN(4) == 0 {
+		folder := []string{one.Folder, one.Replaces}[dice.IntN(2)]
+		if folder != "" && folder != "." {
+			name := filepath.Join(w.library(), folder, fmt.Sprintf("hand %d.m4b", dice.IntN(3)))
+			testkit.Audio(t, name, model.Tags{"ALBUM": {"Hand"}, "ARTIST": {"Ann"}, "GENRE": {"hand " + strconv.Itoa(dice.IntN(1e9))}})
+			sum, err := scan.Sum(name)
+			must(t, err)
+			was[sum] = laidByHand
 		}
 	}
 }
 
-// free says whether the book of a move lies as that left it, and nothing is in the way
-// of its old folder, by the files alone.
-func (w intake) free(tree map[string]string, move model.Change) bool {
+// free says by the files alone whether a change can go back: those it made lie as it
+// left them, and for a move there are no others, and nothing is in the way of the old
+// folder.
+func (w intake) free(tree map[string]string, made model.Change) bool {
 	left := map[string]bool{}
-	for _, step := range move.Steps {
+	for _, step := range made.Steps {
+		if step.To.Root != model.RootLibrary {
+			continue
+		}
 		name := filepath.Join(w.library(), step.To.Rel)
 		if left[name] = true; tree[name] != step.FromSum {
 			return false
 		}
 	}
-	old := filepath.Join(w.library(), move.Replaces)
+	if made.Kind == model.ChangeText {
+		return true
+	}
+	old := filepath.Join(w.library(), made.Replaces)
 	for name, sum := range tree {
 		if sum == "folder" || left[name] {
 			continue
 		}
-		if strings.HasPrefix(name, filepath.Join(w.library(), move.Folder)+"/") || strings.HasPrefix(name, old+"/") || strings.HasPrefix(old+"/", name+"/") {
+		if strings.HasPrefix(name, filepath.Join(w.library(), made.Folder)+"/") || strings.HasPrefix(name, old+"/") || strings.HasPrefix(old+"/", name+"/") {
 			return false
 		}
 	}

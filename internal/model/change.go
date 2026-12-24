@@ -92,6 +92,10 @@ func (c Change) Moves() bool {
 	})
 }
 
+// ByFiles says whether the files alone decide if a change of this kind can be taken back:
+// it is of one book, and refused unless they lie as it left them.
+func (k ChangeKind) ByFiles() bool { return k == ChangeMove || k == ChangeText }
+
 // Route is the folder a book leaves and the one it goes to, for a change that
 // Moves: an undo goes the other way.
 func (c Change) Route() (from, to string) {

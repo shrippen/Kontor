@@ -314,11 +314,8 @@ func (r *Changes) PlannedEdit(folder string) (int64, error) {
 // stands, or 0. A change that replaces a folder writes it, and one that
 // replaced the folder this one wrote or replaced counts too. So does an
 // import of what was put into the inbox folder a shelve emptied, or stayed
-// there: what came back would count as imported. For the move of a book see onward.
+// there: what came back would count as imported.
 func (r *Changes) Later(change model.Change) (int64, error) {
-	if change.Kind == model.ChangeMove {
-		return r.onward(change)
-	}
 	var id int64
 	args := append(r.inLibrary(), change.ID, model.ChangeUndo, model.StateApplied, change.Folder, change.Replaces, change.Folder, change.Replaces)
 	err := r.db.QueryRow(`SELECT id FROM changes WHERE `+ofLibrary+` AND id > ? AND kind <> ? AND state = ?
@@ -337,97 +334,152 @@ func (r *Changes) Later(change model.Change) (int64, error) {
 	return id, nil
 }
 
-// onward returns the change that wrote or moved the very book after a move put it
-// into its folder, and still stands, or 0. The first one there tells whose they are:
+// Took returns the change after one that took a file of the library from where that one
+// left it, and still stands, or 0. It took the very file, by its sum, or was the first
+// to have to do with the place: then the file was altered before.
 //
-//	1: Ann/x ─► Ann/Fog, 2: Ann/Fog ─► Ann/Sea      2 is of the same book
-//	1: Ann/x ─► Ann/Fog, 2: Ann/y ─► Ann/Fog        the book was gone: 2 is of another
-//
-// A book that came to the old place is no reason either: it may be gone again, and
-// else its files are in the way.
-func (r *Changes) onward(move model.Change) (int64, error) {
-	var id int64
-	var kind model.ChangeKind
-	var from string
-	err := r.db.QueryRow(`SELECT id, kind, replaces FROM changes WHERE library = ? AND id > ? AND kind NOT IN (?, ?) AND state = ?
-		AND (folder = ? OR replaces = ?) ORDER BY id LIMIT 1`,
-		r.library, move.ID, model.ChangeUndo, model.ChangeShelve, model.StateApplied, move.Folder, move.Folder).Scan(&id, &kind, &from)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	if came := kind == model.ChangeMove || kind == model.ChangeImport; came && from != move.Folder {
+//	1: ─► Ann/Fog/Fog.m4b, 2: Ann/Fog/Fog.m4b ─► Ann/Sea/Sea.m4b        2 took it
+//	1: ─► Ann/Fog/Fog.m4b, 2: Ann/x/a.m4b ─► Ann/Fog/Fog.m4b, 3: takes  another one
+func (r *Changes) Took(after int64, file, sum string) (int64, error) {
+	rows, err := r.db.Query(`SELECT c.id, s.from_root = ?2 AND s.from_rel = ?3, s.from_sum FROM steps s JOIN changes c ON c.id = s.change_id
+		WHERE c.library = ?1 AND c.id > ?4 AND c.kind <> ?5 AND c.state = ?6 AND ((s.from_root = ?2 AND s.from_rel = ?3) OR (s.to_root = ?2 AND s.to_rel = ?3))
+		ORDER BY c.id, s.seq`, r.library, model.RootLibrary, file, after, model.ChangeUndo, model.StateApplied)
+	if err != nil {
 		return 0, err
 	}
-	return id, err
+	defer rows.Close()
+
+	var first int64
+	for seen := false; rows.Next(); seen = true {
+		var id int64
+		var takes bool
+		var had string
+		if err := rows.Scan(&id, &takes, &had); err != nil {
+			return 0, err
+		}
+		if takes && had == sum {
+			return id, nil
+		}
+		if takes && !seen {
+			first = id
+		}
+	}
+	return first, rows.Err()
 }
 
-// Newer returns the newest change after one of these moves that put a book into the
-// folder the move left, one around it or one in it, or took one from there, and still
-// stands, or 0. If a move goes back before that one, one book may be in the way of the
-// other, or lie in it:
+// Newer returns the newest change that had better go back before these moves and texts,
+// and still stands, or 0. It came after one of them and
 //
-//	1: Ann/Box/[P] ─► Ann/P, 2: Ann/x ─► Ann/Box        2 had better go back first
+//   - put a book into the folder the move left, one around it or one in it, or took one
+//     from there: else one may be in the way of the other, or lie in it;
+//   - or changed the folder the book is in since: it may have taken it on.
 //
-// The moves themselves do not count: they go back together, the newest first.
-func (r *Changes) Newer(moves []model.Change) (int64, error) {
-	left, above, own := map[string]int64{}, map[string]int64{}, map[int64]bool{} // folder → oldest move
-	oldest := int64(math.MaxInt64)
+// Of an import only the preview has a time, and it may have been done after the move: any
+// near counts, but the one that brought the book itself. The changes themselves do not:
+// they go back together, the newest first.
+func (r *Changes) Newer(changes []model.Change) (int64, error) {
+	near := newNear(changes)
+	rows, err := r.db.Query("SELECT id, kind, folder, replaces FROM changes WHERE library = ? AND (id > ? OR kind = ?) AND kind IN (?, ?, ?) AND state = ? ORDER BY id DESC",
+		r.library, near.oldest, model.ChangeImport, model.ChangeMove, model.ChangeImport, model.ChangeText, model.StateApplied)
+	if err != nil {
+		return 0, err
+	}
+	var found []model.Change
+	for rows.Next() {
+		var one model.Change
+		if err := rows.Scan(&one.ID, &one.Kind, &one.Folder, &one.Replaces); err != nil {
+			return 0, errors.Join(err, rows.Close())
+		}
+		if near.has(one) {
+			found = append(found, one)
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return 0, err
+	}
+
+	for _, one := range found {
+		move := near.left[one.Folder]
+		if one.Kind != model.ChangeImport || move == 0 || one.ID > move {
+			return one.ID, nil
+		}
+		if own, err := r.brought(one.ID, move); err != nil || !own {
+			return one.ID, err
+		}
+	}
+	return 0, nil
+}
+
+// brought says whether an import put a file where a move took one.
+func (r *Changes) brought(imported, move int64) (own bool, err error) {
+	err = r.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM steps a JOIN steps b ON b.from_root = a.to_root AND b.from_rel = a.to_rel
+		WHERE a.change_id = ? AND a.to_root = ? AND b.change_id = ?)`, imported, model.RootLibrary, move).Scan(&own)
+	return own, err
+}
+
+// near is where changes that are to go back have to do with later ones: folder → the
+// oldest of them.
+type near struct {
+	own    map[int64]bool
+	oldest int64
+	at     map[string]int64 // where the books were put
+	left   map[string]int64 // what the moves left
+	above  map[string]int64 // the folders above those
+}
+
+func newNear(changes []model.Change) near {
+	out := near{own: map[int64]bool{}, oldest: math.MaxInt64, at: map[string]int64{}, left: map[string]int64{}, above: map[string]int64{}}
 	note := func(in map[string]int64, folder string, id int64) {
 		if known, ok := in[folder]; !ok || id < known {
 			in[folder] = id
 		}
 	}
-	for _, move := range moves {
-		own[move.ID] = true
-		if move.Kind != model.ChangeMove {
+	for _, one := range changes {
+		out.own[one.ID] = true
+		if !one.Kind.ByFiles() {
 			continue
 		}
-		oldest = min(oldest, move.ID)
-		note(left, move.Replaces, move.ID)
-		for up := path.Dir(move.Replaces); up != "."; up = path.Dir(up) {
-			note(above, up, move.ID)
+		out.oldest = min(out.oldest, one.ID)
+		note(out.at, one.Folder, one.ID)
+		if one.Kind != model.ChangeMove {
+			continue
+		}
+		note(out.left, one.Replaces, one.ID)
+		for up := path.Dir(one.Replaces); up != "."; up = path.Dir(up) {
+			note(out.above, up, one.ID)
 		}
 	}
-	if len(left) == 0 {
-		return 0, nil
-	}
-
-	near := func(folder string, id int64) bool {
-		if first, ok := above[folder]; ok && first < id {
-			return true
-		}
-		for up := folder; up != "."; up = path.Dir(up) {
-			if first, ok := left[up]; ok && first < id {
-				return true
-			}
-		}
-		return false
-	}
-	return r.newest(oldest, func(id int64, folder, replaces string) bool {
-		return !own[id] && (near(folder, id) || replaces != "" && near(replaces, id))
-	})
+	return out
 }
 
-// newest returns the newest move or import after a change that stands and is asked
-// for, or 0.
-func (r *Changes) newest(after int64, asked func(id int64, folder, replaces string) bool) (int64, error) {
-	rows, err := r.db.Query("SELECT id, folder, replaces FROM changes WHERE library = ? AND id > ? AND kind IN (?, ?) AND state = ? ORDER BY id DESC",
-		r.library, after, model.ChangeMove, model.ChangeImport, model.StateApplied)
-	if err != nil {
-		return 0, err
+func (n near) has(one model.Change) bool {
+	if n.own[one.ID] {
+		return false
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		var folder, replaces string
-		if err := rows.Scan(&id, &folder, &replaces); err != nil {
-			return 0, err
+	for _, folder := range []string{one.Folder, one.Replaces} {
+		if first, ok := n.at[folder]; ok && first < one.ID {
+			return true
 		}
-		if asked(id, folder, replaces) {
-			return id, nil
+		if folder != "" && one.Kind != model.ChangeText && n.around(folder, one) {
+			return true
 		}
 	}
-	return 0, rows.Err()
+	return false
+}
+
+// around says whether a folder a book came to or left is one a move left, or lies above
+// or below it.
+func (n near) around(folder string, one model.Change) bool {
+	late := func(first int64, ok bool) bool { return ok && (first < one.ID || one.Kind == model.ChangeImport) }
+	if first, ok := n.above[folder]; late(first, ok) {
+		return true
+	}
+	for up := folder; up != "."; up = path.Dir(up) {
+		if first, ok := n.left[up]; late(first, ok) {
+			return true
+		}
+	}
+	return false
 }
 
 // SetState moves a change on; note says why it failed.

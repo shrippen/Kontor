@@ -27,7 +27,7 @@ import (
 var ErrNoneBack = errors.New("nothing of this run is left to take back")
 
 const (
-	backLater FixWhy = "later" // Later wrote the book since
+	backLater FixWhy = "later" // Later took the files since
 	backGone  FixWhy = "gone"  // Files are not where the change put them
 	backNew   FixWhy = "new"   // Files came into the folder of the book since
 	backSince FixWhy = "since" // Files are not as the change left them
@@ -94,9 +94,6 @@ func (l *shelf) takeBack(ctx context.Context, id int64) error {
 	if err == nil || change.Unwritable(err) {
 		return err
 	}
-	if later, ok := errors.AsType[*change.LaterError](err); ok {
-		return FixSkip{Why: backLater, Later: later.ID}
-	}
 	made, get := l.Changes.Get(id)
 	switch {
 	case get != nil:
@@ -108,9 +105,40 @@ func (l *shelf) takeBack(ctx context.Context, id int64) error {
 	case errors.Is(err, change.ErrNoOriginal):
 		return FixSkip{Why: backTrash}
 	case errors.Is(err, change.ErrChanged), errors.Is(err, change.ErrOccupied), errors.Is(err, fs.ErrNotExist):
-		return l.unlike(ctx, made)
+		return l.told(made, l.unlike(ctx, made))
 	}
 	return err
+}
+
+// told gives a later change as the reason if that took the files which are gone or
+// altered now. The files have refused already: this only explains it.
+func (l *shelf) told(made model.Change, why error) error {
+	skip, ok := errors.AsType[FixSkip](why)
+	if !ok || skip.Why != backGone && skip.Why != backSince {
+		return why
+	}
+	left := leftBy(made)
+	for _, file := range skip.Files {
+		later, err := l.Changes.Took(made, file, left[file])
+		if err != nil {
+			return errors.Join(why, err)
+		}
+		if later != 0 {
+			return FixSkip{Why: backLater, Later: later}
+		}
+	}
+	return why
+}
+
+// leftBy are the files a change put into the library, with their sums.
+func leftBy(made model.Change) map[string]string {
+	left := map[string]string{}
+	for _, step := range made.Steps {
+		if step.To.Root == model.RootLibrary {
+			left[step.To.Rel] = step.FromSum
+		}
+	}
+	return left
 }
 
 // shutOff says why there is no right to take back a change. A file nobody may read is not
@@ -125,12 +153,7 @@ func (l *shelf) shutOff(ctx context.Context, made model.Change, err error) error
 // unlike says what is not as a change left it: the change tells of one file only,
 // the owner needs all, and first what he can put right.
 func (l *shelf) unlike(ctx context.Context, made model.Change) error {
-	left := map[string]string{} // the files it made → hash
-	for _, step := range made.Steps {
-		if step.To.Root == model.RootLibrary {
-			left[step.To.Rel] = step.FromSum
-		}
-	}
+	left := leftBy(made)
 	names, err := l.lies(ctx, made.Folder)
 	if err != nil {
 		return err

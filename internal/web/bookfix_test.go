@@ -421,6 +421,14 @@ func TestUndoNewer(t *testing.T) {
 			t.Errorf("%s %s: %d\n%s", c.path, c.run, status, body)
 		}
 	}
+
+	// The same book was moved on: the files will refuse, the history does not.
+	o.file("Ann/Fog/Fog.m4b", "Sun|Ann")
+	move()
+	says(t, server, "/verlauf", `action="/verlauf/1/zuruecknehmen"`)
+	if _, body := postBody(t, server, "/verlauf/1/zuruecknehmen", nil); !strings.Contains(body, `<a href="/verlauf/3">`) {
+		t.Errorf("not warned:\n%s", body)
+	}
 }
 
 // Return on a tick presses the first button of a form. That one only asks, and

@@ -100,13 +100,17 @@ func (s *Service) bare(folder, leaving model.Place) error {
 	return nil
 }
 
-// way makes sure no file or link stands where a folder above the one a book goes back
-// to would be: through a link it could land anywhere.
+// way makes sure no file or link stands where the folder a book or its text goes back to
+// would be, or one above it: through a link it could land anywhere.
 func (s *Service) way(change model.Change) error {
-	if !change.Moves() {
+	if !change.Kind.ByFiles() {
 		return nil
 	}
-	name, err := scan.Obstacle(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Replaces})
+	to := change.Folder
+	if change.Moves() {
+		to = change.Replaces
+	}
+	name, err := scan.Obstacle(s.folders, model.Place{Root: model.RootLibrary, Rel: to})
 	if err != nil {
 		return fmt.Errorf("%w: %s: %w", ErrOccupied, name, err)
 	}

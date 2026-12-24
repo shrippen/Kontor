@@ -6,9 +6,14 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/testkit"
 )
 
@@ -125,5 +130,135 @@ func TestBackSamePlace(t *testing.T) {
 				t.Error(got)
 			}
 		})
+	}
+}
+
+// texted has a run save the texts of all books anew that need it.
+func (w intake) texted(t *testing.T) {
+	t.Helper()
+	w.rescan(t)
+	must(t, w.AskTexts(novels, w.picks(t)))
+	for w.in.Fixes.Busy(askFix, novels) {
+		time.Sleep(time.Millisecond)
+	}
+	w.rescan(t)
+}
+
+func (w intake) steps(t *testing.T, want ...string) {
+	t.Helper()
+	for _, one := range want {
+		run, outcome, _ := strings.Cut(one, ": ")
+		id, err := strconv.ParseInt(run, 10, 64)
+		must(t, err)
+		if got := w.back(t, id); got != outcome {
+			t.Errorf("run %s: %s, want %s", run, got, outcome)
+		}
+	}
+}
+
+// Changes of another book in the same folder hold nothing, however the books came there
+// and went: taken back in their order, each goes whose files are as they were.
+func TestBackOtherBooks(t *testing.T) {
+	const old = "M\xfcller"
+	t.Run("a text", func(t *testing.T) {
+		w := sound(t, map[string]audio{"Ann/Rain/p.m4b": {"Sun", "Ann"}, "Ann/x/q.m4b": {"Rain", "Ann"}})
+		write(t, w.annPath("Rain/desc.txt"), old)
+		before := testkit.Tree(t, w.library())
+		w.texted(t)
+		w.inTurn(t, [][]string{{"Ann/Rain"}, {"Ann/x"}})
+		must(t, os.RemoveAll(w.annPath("Rain")))
+		w.steps(t, "3: 0 of 1, Rain gone", "2: 1 of 1", "1: 1 of 1")
+		for _, name := range []string{"Rain/p.m4b", "Rain/desc.txt"} {
+			if testkit.Tree(t, w.library())[w.annPath(name)] != before[w.annPath(name)] {
+				t.Errorf("%s is not as before", name)
+			}
+		}
+	})
+	t.Run("a book by hand", func(t *testing.T) {
+		w := sound(t, map[string]audio{"Ann/x/a.m4b": {"Rain", "Ann"}})
+		w.inTurn(t, [][]string{{"Ann/x"}})
+		tagged := func(name, album string) {
+			testkit.Audio(t, w.annPath(name), model.Tags{"ALBUM": {album}, "ARTIST": {"Ann"}})
+			w.rescan(t)
+		}
+		tagged("Rain/Rain.m4b", "Sun")
+		w.inTurn(t, [][]string{{"Ann/Rain"}})
+		tagged("Rain/b.m4b", "Snow")
+		w.inTurn(t, [][]string{{"Ann/Rain"}})
+		must(t, os.RemoveAll(w.annPath("Snow")))
+		// The tags are back as they were, too.
+		w.steps(t, "3: 0 of 1, Snow gone", "2: 1 of 1", "1: 0 of 1, Rain since")
+		testkit.Audio(t, w.annPath("Rain/Rain.m4b"), model.Tags{"ALBUM": {"Rain"}, "ARTIST": {"Ann"}})
+		w.steps(t, "1: 1 of 1")
+	})
+}
+
+// What took the files is named, though another book was in the folder before.
+func TestBackTellsLater(t *testing.T) {
+	w := sound(t, map[string]audio{"Ann/x/a.m4b": {"Fog", "Ann"}})
+	w.inTurn(t, [][]string{{"Ann/x"}})
+	w.move(t, "Ann/Fog", "Ann/Sea")
+	testkit.Audio(t, w.annPath("y/b.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "GENRE": {"B"}})
+	w.move(t, "Ann/y", "Ann/Fog")
+	must(t, os.RemoveAll(w.annPath("Fog")))
+	if _, err := w.changes[novels].Undo(2); err != nil {
+		t.Fatal(err)
+	}
+	last := w.move(t, "Ann/Fog", "Ann/New")
+	if got := w.back(t, 1); got != "0 of 1, Fog later" {
+		t.Error(got)
+	}
+	if now, err := w.Fixing(novels); err != nil || now.Skipped[0].Later != last {
+		t.Errorf("%+v %v, want change %d", now, err, last)
+	}
+}
+
+// move is a change of its own that moves the book of one file from one folder to another.
+func (w intake) move(t *testing.T, from, to string) int64 {
+	t.Helper()
+	files, err := scan.Every(w.folders[novels], model.Place{Root: model.RootLibrary, Rel: from})
+	must(t, err)
+	audio, held := "", []plan.Held{}
+	for _, name := range files {
+		sum, err := scan.Sum(filepath.Join(w.library(), from, name))
+		must(t, err)
+		if held = append(held, plan.Held{Name: name, Sum: sum}); scan.Music(name) {
+			audio = name
+		}
+	}
+	planned, err := plan.Move(plan.Relocation{Title: "Fog", From: from, To: to, M4B: audio, Name: path.Base(to) + ".m4b", Held: held})
+	must(t, err)
+	planned, err = w.changes[novels].Preview(planned, model.OriginOwner)
+	must(t, err)
+	must(t, w.changes[novels].Apply(planned.ID))
+	return planned.ID
+}
+
+// An import whose preview is older than the move, but which was done after it, is named.
+// The one that brought the moved book itself is not.
+func TestBackOldPreview(t *testing.T) {
+	w := newIntake(t)
+	w.fog(t)
+	w.pass(t)
+	testkit.Audio(t, w.library()+"/Ann Lee/a.m4b", model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob"}})
+	w.rescan(t)
+	w.holding(t)()
+	fog := w.planned(t, fogFolder, fogBook)
+	w.inTurn(t, [][]string{{"Ann Lee"}})
+	stand, err := w.Back(novels, 1)
+	must(t, err)
+	if got := w.newer(t, stand); got != 0 {
+		t.Errorf("only planned: %d", got)
+	}
+	w.stored(t, fog)
+	if got := w.newer(t, stand); got != fog.Change.ID || got > stand[0].ID {
+		t.Errorf("%d, want %d", got, fog.Change.ID)
+	}
+
+	own := w.move(t, fog.Change.Folder, "Ann Lee/New")
+	made, err := w.changes[novels].Get(own)
+	must(t, err)
+	if got := w.newer(t, []model.Change{made}); got != 0 {
+		t.Errorf("of the book itself: %d", got)
 	}
 }

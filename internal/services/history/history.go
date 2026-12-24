@@ -198,6 +198,15 @@ func (s *Service) refusal(c model.Change) (Why, int64, error) {
 		}
 	}
 
+	return outdated(log, c)
+}
+
+// outdated is refusal for what came later. Where the files alone decide nothing does:
+// the page that asks names it.
+func outdated(log *repos.Changes, c model.Change) (Why, int64, error) {
+	if c.Kind.ByFiles() {
+		return "", 0, nil
+	}
 	later, err := log.Later(c)
 	if err != nil || later != 0 {
 		return whyLater, later, err

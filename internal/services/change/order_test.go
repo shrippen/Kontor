@@ -25,8 +25,12 @@ func (w world) shifted(t *testing.T, from, to string) model.Change {
 		name = "x.m4b"
 		w.put(t, from+"/"+name, "text of "+from)
 	}
-	sum := w.sum(t, model.Place{Root: model.RootLibrary, Rel: from + "/" + name})
-	planned, err := plan.Move(plan.Relocation{Title: "Fog", From: from, To: to, M4B: name, Name: moved, Held: []plan.Held{{Name: name, Sum: sum}}})
+	held := []plan.Held{{Name: name, Sum: w.sum(t, model.Place{Root: model.RootLibrary, Rel: from + "/" + name})}}
+	text := model.Place{Root: model.RootLibrary, Rel: from + "/desc.txt"}
+	if there, err := scan.Exists(w.folders, text); err == nil && there {
+		held = append(held, plan.Held{Name: "desc.txt", Sum: w.sum(t, text)})
+	}
+	planned, err := plan.Move(plan.Relocation{Title: "Fog", From: from, To: to, M4B: name, Name: moved, Held: held})
 	if err == nil {
 		planned, err = w.good().Preview(planned, model.OriginOwner)
 	}
