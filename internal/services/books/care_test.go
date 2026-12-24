@@ -97,12 +97,22 @@ func TestHintsAdvice(t *testing.T) {
 		if _, err := s.Scan(t.Context(), novels, atOnce); err != nil {
 			t.Fatal(err)
 		}
-		found, _, err := s.Hints(novels)
+		found, err := s.Hints(novels)
 		found = slices.DeleteFunc(found, func(h model.BookHint) bool { return h.Kind == model.BookHintCover })
 		if got := toldOf(found); err != nil || got != c.want {
 			t.Errorf("%s: %v\n%s\nwant\n%s", name, err, got, c.want)
 		}
 	}
+}
+
+// unreadOf counts the books Gaps names as not read in full.
+func unreadOf(t *testing.T, s *Service) int {
+	t.Helper()
+	gaps, err := s.Gaps(novels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(gaps.Unread)
 }
 
 // Who reads it is in the folder's name: unread, that name is not known.
@@ -115,8 +125,8 @@ func TestHintsUnread(t *testing.T) {
 	if err := s.shelves[novels].Books.Put(entry); err != nil {
 		t.Fatal(err)
 	}
-	if found, unread, err := s.Hints(novels); err != nil || len(found) != 0 || unread != 1 {
-		t.Errorf("%s, %d not read, %v", toldOf(found), unread, err)
+	if found, err := s.Hints(novels); err != nil || len(found) != 0 || unreadOf(t, s) != 1 {
+		t.Errorf("%s, %d not read, %v", toldOf(found), unreadOf(t, s), err)
 	}
 }
 
@@ -148,7 +158,7 @@ func TestHints(t *testing.T) {
 	before := testkit.Tree(t, lib)
 	scanned(t, s, Result{Books: 11, Read: 11})
 
-	hints, unread, err := s.Hints(novels)
+	hints, err := s.Hints(novels)
 	want := `Ann/Bare: book.cover
 Ann/Copy: book.folder → Ann/Good taken
 Ann/Many: book.files
@@ -157,8 +167,8 @@ Ann/None: book.asin
 Ann/Old: book.desc
 Ann/[Sea]: book.folder → Ann/Sea
 Lone: book.nopath`
-	if got := toldOf(hints); err != nil || got != want || unread != 1 {
-		t.Errorf("%v, %d not read:\n%s", err, unread, got)
+	if got := toldOf(hints); err != nil || got != want || unreadOf(t, s) != 1 {
+		t.Errorf("%v, %d not read:\n%s", err, unreadOf(t, s), got)
 	}
 	if !maps.Equal(testkit.Tree(t, lib), before) {
 		t.Error("a file changed")
@@ -167,7 +177,7 @@ Lone: book.nopath`
 	// Saved in UTF-8, it is told no more.
 	write(t, filepath.Join(lib, "Ann/Old/desc.txt"), "Müller")
 	scanned(t, s, Result{Books: 11, Read: 2})
-	if hints, _, _ = s.Hints(novels); strings.Contains(toldOf(hints), "book.desc") {
+	if hints, _ = s.Hints(novels); strings.Contains(toldOf(hints), "book.desc") {
 		t.Error("still not in UTF-8")
 	}
 }
@@ -182,7 +192,7 @@ func TestHintsGuessed(t *testing.T) {
 		write(t, filepath.Join(lib, folder, "cover.jpg"), string(testkit.Cover(t)))
 	}
 	scanned(t, s, Result{Books: 3, Read: 3})
-	hints, _, err := s.Hints(novels)
+	hints, err := s.Hints(novels)
 	if got := toldOf(hints); err != nil || got != "Ann/[Fog]: book.nopath\nAnn/[Sea]: book.nopath\nBob/Fog: book.folder → Ann/[Fog] taken" {
 		t.Errorf("%v\n%s", err, got)
 	}
@@ -195,7 +205,7 @@ func TestHintsSameWant(t *testing.T) {
 		testkit.Audio(t, filepath.Join(lib, fmt.Sprintf("Ann/%d/a.m4b", i)), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "ASIN": {"B01"}})
 	}
 	scanned(t, s, Result{Books: 2, Read: 2})
-	hints, _, err := s.Hints(novels)
+	hints, err := s.Hints(novels)
 	if got := strings.Count(toldOf(hints), "→ Ann/Fog taken"); err != nil || got != 2 {
 		t.Errorf("%v\n%s", err, toldOf(hints))
 	}
@@ -208,8 +218,8 @@ func TestHintsTakenIn(t *testing.T) {
 	w.pass(t)
 	w.stored(t, w.planned(t, fogFolder, fogBook))
 	scanned(t, w.Service, Result{Books: 1, Read: 1})
-	if hints, unread, err := w.Hints(novels); err != nil || len(hints) != 0 || unread != 0 {
-		t.Errorf("a book Kontor took in needs %+v, %d not read, %v", hints, unread, err)
+	if hints, err := w.Hints(novels); err != nil || len(hints) != 0 || unreadOf(t, w.Service) != 0 {
+		t.Errorf("a book Kontor took in needs %+v, %d not read, %v", hints, unreadOf(t, w.Service), err)
 	}
 }
 
@@ -260,12 +270,12 @@ func TestHintsPartial(t *testing.T) {
 	if _, err := s.Scan(ctx, novels, func(look func() error) error { defer cancel(); return look() }); err == nil {
 		t.Fatal("read to the end")
 	}
-	hints, _, err := s.Hints(novels)
+	hints, err := s.Hints(novels)
 	if got := toldOf(hints); err != nil || !s.Partial(novels) || got != "Ann/Loose: book.asin, book.cover" {
 		t.Errorf("%v\n%s", err, got)
 	}
 	scanned(t, s, Result{Books: 2, Read: 1})
-	if hints, _, _ = s.Hints(novels); s.Partial(novels) || !strings.Contains(toldOf(hints), "Ann/Loose: book.nested") {
+	if hints, _ = s.Hints(novels); s.Partial(novels) || !strings.Contains(toldOf(hints), "Ann/Loose: book.nested") {
 		t.Errorf("%s", toldOf(hints))
 	}
 }
@@ -294,7 +304,7 @@ func TestHintsLikeNames(t *testing.T) {
 		}
 	}
 	scanned(t, s, Result{Books: 4, Read: 4})
-	hints, _, err := s.Hints(novels)
+	hints, err := s.Hints(novels)
 	if told := toldOf(hints); err != nil || strings.Contains(told, string(model.BookHintNested)) || strings.Contains(told, string(model.BookHintHolds)) {
 		t.Errorf("%v\n%q", err, told)
 	}

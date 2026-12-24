@@ -13,14 +13,14 @@ type tile struct {
 	Say   string
 }
 
-// Tiles are the three numbers of the menu in words. With missing a library is
-// not read in full: then none to tidy up does not mean that all is in order.
-func (v view) Tiles(missing unread) []tile {
+// Tiles are the three numbers of the menu in words. With a reason not all is
+// known: then none to tidy up does not mean that all is in order.
+func (v view) Tiles(why reason) []tile {
 	in, news, upkeep := v.Menu.Inbox, v.Menu.News, v.Menu.Upkeep
 	return []tile{
 		{"tile.inbox", "/eingang", in.All, v.sayInbox(in)},
 		{"tile.news", artistsPath, news.All, v.sayNews(news)},
-		{"tile.upkeep", "/wartung", upkeep.All, v.sayUpkeep(upkeep, missing)},
+		{"tile.upkeep", "/wartung", upkeep.All, v.sayUpkeep(upkeep, why)},
 	}
 }
 
@@ -46,9 +46,9 @@ func (v view) sayNews(c model.Count) string {
 
 // sayUpkeep names folders and covers, which most entries lack: "5 Ordner, 9
 // ohne Cover". Other findings alone are not told apart.
-func (v view) sayUpkeep(c model.Count, missing unread) string {
+func (v view) sayUpkeep(c model.Count, why reason) string {
 	switch {
-	case c.All == 0 && (missing.Link != "" || len(v.Shut) > 0):
+	case c.All == 0 && why.Link != "":
 		return i18n.T(v.Lang, "tile.upkeep.unread")
 	case c.All == 0:
 		return i18n.T(v.Lang, "tile.upkeep.none")

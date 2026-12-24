@@ -59,7 +59,7 @@ type shelfData struct {
 	Boards        []board
 	Legend        []swatch
 	Recent        []recent
-	Unread        unread
+	Why           reason // why the maintenance may not know all
 }
 
 // recent is an album or a book that came in lately.
@@ -71,6 +71,19 @@ type recent struct {
 }
 
 func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
+	// Asked first, as on the maintenance page: a scan that ends meanwhile must
+	// not vouch for older numbers.
+	music, err := s.library.Gaps()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	why, err := s.why(music)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
 	cards, err := s.library.Cards()
 	if err != nil {
 		s.fail(w, err)
@@ -86,12 +99,7 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	missing, err := s.unread()
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	data := shelfData{Unread: missing, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
+	data := shelfData{Why: why, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
 	for _, key := range legendOrder[tint] {
 		data.Legend = append(data.Legend, swatch{Key: key, Color: tints[tint][key]})
 	}
