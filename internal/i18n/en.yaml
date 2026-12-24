@@ -99,7 +99,7 @@ hint.book.holds.text: "This book lies where the path rules want it, but another 
 hint.book.files: Not one single m4b
 hint.book.files.text: "The book has several audio files or is no m4b. You can move its folder into the inbox of the library: there Kontor joins the files into one m4b after a preview. Until it is stored the book is missing from the shelf, afterwards the old files are in the trash. Only the cover comes along: first take out what else you want to keep, such as a PDF. If the preview fails, the reason is told there; then put the folder back."
 hint.book.occupied: "Not one single m4b, wanted folder taken"
-hint.book.occupied.text: "The book has several audio files or is no m4b, and another book belongs into its wanted folder too, or lies there already. Do not put it into the inbox: the preview would fail. First find out what the two are. Put parts of one book together into one folder, each part as CD1, CD2 …. Of the same book twice put one aside. If they are two different books, correct the tags or the path rule."
+hint.book.occupied.text: "The book has several audio files or is no m4b, and another book belongs into its wanted folder too, or lies there already. Do not put it into the inbox: the preview would fail. First find out what the two are. Put parts of one book together into one folder, each part in a subfolder: CD1, CD2 and so on. Of the same book twice put one aside. If they are two different books, correct the tags or the path rule."
 hint.book.name: Name not in UTF-8
 hint.book.name.text: "The book has several audio files or is no m4b, and the name of its folder or of a file is not written in UTF-8. The inbox does not accept it so. First rename the folder or the file."
 hint.book.several: Finished m4b beside other audio files
