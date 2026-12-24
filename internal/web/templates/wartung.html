@@ -1,6 +1,7 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
-<p class="sub">{{if .Hints}}{{t $l "upkeep.sum" (num $l .Hints) (num $l .Albums)}}{{else}}{{t $l "upkeep.none"}}{{end}}</p></div></div>
+<p class="sub">{{if .Hints}}{{t $l "upkeep.sum" (num $l .Hints) (num $l .Albums)}}{{else if not $.Shut}}{{t $l "upkeep.none"}}{{end}}</p></div></div>
+{{template "shut" $}}
 
 <p class="sub">{{t $l "upkeep.readonly"}} <a href="/wartung/ordner">{{t $l "folders.title"}}</a> · <a href="/wartung/regeln">{{t $l "rules.title"}}</a> · <a href="/wartung/eintraege">{{t $l "revised.title"}}</a>{{range $.Books}} · <a href="{{careURL .}}">{{t $l "care.title" .}}</a>{{end}}</p>
 {{if .Files}}<p class="sub">{{t $l "upkeep.checked" (num $l .Checked) (num $l .Files)}}</p>{{end}}

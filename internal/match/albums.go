@@ -1,30 +1,11 @@
 package match
 
 import (
-	"regexp"
 	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
 )
-
-// Pieces of discSuffix: the word for a disc, its number (up to two
-// digits, so a year stays; words and roman numerals after a space, so
-// "Discone" stays) and a bracketed group that may follow.
-const (
-	discWord   = `(?:disc|disk|cd)`
-	discNumber = `(?:[\s.]*\d{1,2}\b|[\s.]+(?:one|two|three|four|five|six|seven|eight|nine|ten|i|ii|iii|iv|v|vi|vii|viii|ix|x)\b)`
-	discMore   = `(?:\s+of\s+\d{1,2}|\s*/\s*\d{1,2}|\s*[:\-–—,][^)\]]*)?`
-	bracketed  = `\s*[(\[][^)\]]*[)\]]`
-)
-
-// discSuffix is a disc mark at the end of an album name, e.g. "X (Disc 1)",
-// "X [CD 2]", "X (Disc 1 of 2)", "X (Disc 1: Early)", "X (Bonus Disc)",
-// "X (Disc 1) [Remastered]", "X - Disc 3", "X CD1", "X Disc One".
-var discSuffix = regexp.MustCompile(`(?i)(?:` +
-	`\s*[(\[]\s*(?:bonus\s+)?` + discWord + `(?:` + discNumber + `|\s+[a-d]\b)?` + discMore + `\s*[)\]](?:` + bracketed + `)*` +
-	`|(?:\s*[-–—:,]\s*|\s+)` + discWord + discNumber + `(?:\s+of\s+\d{1,2})?` +
-	`)$`)
 
 // albumTags is what one file says about its album; "" says nothing.
 type albumTags struct {
@@ -54,7 +35,7 @@ func members(tracks []model.Track) ([]model.Group, []int) {
 	for n, track := range tracks {
 		of[n] = -1
 		t := albumTags{
-			name:    plainName(wrkit.Get(track.Tags, model.TagAlbum)),
+			name:    wrkit.CutDisc(wrkit.Get(track.Tags, model.TagAlbum)),
 			release: strings.TrimSpace(wrkit.Get(track.Tags, model.TagReleaseID)),
 		}
 		if t.name != "" || t.release != "" {
@@ -149,15 +130,6 @@ func first(a, b string) string {
 		return a
 	}
 	return b
-}
-
-// plainName is the album name with inner spaces joined and no disc mark.
-func plainName(name string) string {
-	name = strings.Join(strings.Fields(name), " ")
-	if plain := discSuffix.ReplaceAllString(name, ""); plain != "" {
-		return plain
-	}
-	return name
 }
 
 // idLen is how much of a release id tells two albums of one name apart.

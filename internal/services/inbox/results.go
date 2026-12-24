@@ -100,8 +100,9 @@ func (s *Service) resultOf(f model.Found, state model.ChangeState) (Result, mode
 		r.Percent = match.Percent(f.Candidates[0].Match)
 		r.Sure = isSure(f, s.rules.Sure)
 	}
-	r.Askable = s.Writes() && askable(r.Import)
-	r.Divisible = s.Writes() && divisible(f) && !standing(r.Import) && !s.computing(f.Folder)
+	open := r.Shut() == "" && !s.Shut().Set().Holds(f.Folder)
+	r.Askable = s.Writes() && open && askable(r.Import)
+	r.Divisible = s.Writes() && open && divisible(f) && !standing(r.Import) && !s.computing(f.Folder)
 	r.Searching = s.queue.Busy(askSearch, f.Folder)
 	if !r.Askable {
 		return r, model.Change{}, nil

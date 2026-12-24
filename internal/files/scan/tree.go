@@ -153,12 +153,26 @@ func Outside(ctx context.Context, folders files.Folders, place model.Place, skip
 			if abs != dir && skip(rel) {
 				return filepath.SkipDir
 			}
-			return nil
+			return enter(abs, rel, abs == dir, &shut)
 		}
 		names = append(names, rel)
 		return nil
 	})
 	return names, shut, err
+}
+
+// enter leaves out a folder that may be listed but not entered: of what lies in it
+// only the names are known. Of the folder asked for it is an error.
+func enter(abs, rel string, asked bool, shut *[]string) error {
+	_, err := os.Lstat(abs + "/.")
+	if !errors.Is(err, fs.ErrPermission) {
+		return nil
+	}
+	if asked {
+		return plain(rel, err)
+	}
+	*shut = append(*shut, rel)
+	return filepath.SkipDir
 }
 
 // Obstacle names the first part of a path that is there and no folder, but a file

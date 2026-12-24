@@ -15,7 +15,13 @@
 <script src="/static/kontor.js" defer></script>
 {{else if .Err}}
 <div class="scan-strip"><div class="callout callout-warn">{{t $.Lang "scan.failed" .Err}}</div></div>
-{{end}}{{end}}{{end}}
+{{end}}{{end}}{{if and .Shut (ne .Page "wartung") (ne .Page "buchwartung")}}
+<div class="scan-strip"><div class="callout callout-warn">{{t .Lang "shut.strip" (num .Lang (len .Shut))}} <a href="{{if .Shelf}}{{careURL .Shelf}}{{else}}/wartung{{end}}">{{t .Lang "nav.upkeep"}}</a></div></div>
+{{end}}{{end}}
+
+{{/* shut names the folders nobody may look into, why that matters and what helps: the view. */}}
+{{define "shut"}}{{$l := .Lang}}{{with .Shut}}<section class="callout callout-warn"><p><strong>{{t $l "shut.title"}}</strong> {{t $l "shut.advice"}}{{if not $.Shelf}} {{t $l "shut.waits"}}{{end}}</p>
+<details class="fold"{{if le (len .) 5}} open{{end}}><summary>{{t $l "shut.folders" (num $l (len .))}}</summary><ul class="reasons">{{range .}}<li><code>{{.}}</code></li>{{end}}</ul></details></section>{{end}}{{end}}
 
 {{/* steps lists what a change does, file by file: (language, views). */}}
 {{define "steps"}}{{$l := index . 0}}<ul class="stack">{{range index . 1}}<li>{{if .Written}}{{t $l "inbox.written"}} <code>{{.To}}</code>{{else if .Edited}}<code>{{.To}}</code>{{else if .Trashes}}{{t $l "inbox.trashed"}} <code>{{.From}} → {{.To}}</code>{{else}}<code>{{.From}} → {{.To}}</code>{{end}}

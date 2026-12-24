@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"kontor/internal/i18n"
+	"kontor/internal/model"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
@@ -139,8 +140,9 @@ type view struct {
 	Title string
 	Data  any
 	Scan  library.Progress
-	Books []string // the libraries of audiobooks
-	Shelf string   // the one of them the page is about, or ""
+	Books []string   // the libraries of audiobooks
+	Shelf string     // the one of them the page is about, or ""
+	Shut  model.Shut // the folders of its library, or of the music, that nobody may look into
 }
 
 func (s *server) render(w http.ResponseWriter, r *http.Request, page, title string, data any) {
@@ -153,11 +155,25 @@ func (s *server) renderAs(w http.ResponseWriter, r *http.Request, status int, pa
 	s.show(w, r, status, view{Page: page, Title: title, Data: data, Scan: s.library.Progress()})
 }
 
+// shutIn are the folders nobody may look into, of the music for "".
+func (s *server) shutIn(library string) (model.Shut, error) {
+	if library == "" {
+		return s.library.Shut()
+	}
+	return s.books.Shut(library)
+}
+
 // show writes a page; it fills in what all have in common.
 func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view) {
 	v.Lang, v.Books = i18n.Pick(r.Header.Get("Accept-Language")), s.books.Names()
+	shut, err := s.shutIn(v.Shelf)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	v.Shut = shut.Told()
 	var out strings.Builder
-	err := s.pages[v.Page].Execute(&out, v)
+	err = s.pages[v.Page].Execute(&out, v)
 	if err != nil {
 		s.fail(w, err)
 		return

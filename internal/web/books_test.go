@@ -151,4 +151,9 @@ func TestSpeedBooks(t *testing.T) {
 	for _, path := range []string{"/hoerbuecher/novels", "/hoerbuecher/novels?sortierung=series&q=book", "/hoerbuecher/novels/wartung", "/hoerbuecher/novels/wartung?art=book.asin", "/hoerbuecher/novels/buch/Author%207/Book%207"} {
 		timed(t, server, path)
 	}
+	if err := store.SetShut(speedShut("Author")); err != nil {
+		t.Fatal(err)
+	}
+	timed(t, server, "/hoerbuecher/novels/wartung")
+	timed(t, server, "/hoerbuecher/novels/wartung?art=book.folder")
 }

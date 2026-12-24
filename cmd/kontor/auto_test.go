@@ -497,3 +497,56 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+// A sure album may be in the library already, in a folder nobody may look into: it
+// waits until that can be read. The owner is not held up.
+func TestImportSureShut(t *testing.T) {
+	a, _, matches := autoApp(t, "auto/new album")
+	later := searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"auto/new album": 100})
+	for _, c := range []struct {
+		shut model.Shut
+		want int
+	}{{model.Shut{"Ann"}, 0}, {nil, 1}} {
+		if err := repos.NewAlbums(a.db).SetShut(c.shut); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.inbox.Pass(t.Context(), later, inbox.AlsoImport); err != nil {
+			t.Fatal(err)
+		}
+		if n := carried(t, a); n != c.want {
+			t.Errorf("%q: %d imports, want %d", c.shut, n, c.want)
+		}
+	}
+}
+
+// kontor scan names what it could not read.
+func TestScanTellsShut(t *testing.T) {
+	var out strings.Builder
+	if err := tellShut(&out, func() (model.Shut, error) { return model.Shut{"Ann/Fog"}, nil }); err != nil || !strings.Contains(out.String(), "Ann/Fog") {
+		t.Errorf("%q %v", out.String(), err)
+	}
+}
+
+// A scan that failed says nothing of what an earlier one could not read.
+func TestScanFailedShut(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	addBooks(t, folders)
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	for _, set := range []func(model.Shut) error{repos.NewAlbums(a.db).SetShut, repos.NewBooks(a.db, booksName).SetShut} {
+		if err := set(model.Shut{"Ann/Old"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var out strings.Builder
+	if err := a.scanAll(ctx, &out); err == nil || strings.Contains(out.String(), "Ann/Old") {
+		t.Errorf("%v\n%s", err, out.String())
+	}
+}

@@ -103,10 +103,21 @@ func (l *shelf) takeBack(ctx context.Context, id int64) error {
 		return err
 	case errors.Is(err, change.ErrState) && made.State == model.StateUndone:
 		return nil
+	case errors.Is(err, fs.ErrPermission):
+		return l.shutOff(ctx, made, err)
 	case errors.Is(err, change.ErrNoOriginal):
 		return FixSkip{Why: backTrash}
 	case errors.Is(err, change.ErrChanged), errors.Is(err, change.ErrOccupied), errors.Is(err, fs.ErrNotExist):
 		return l.unlike(ctx, made)
+	}
+	return err
+}
+
+// shutOff says why there is no right to take back a change. A file nobody may read is not
+// known to be altered.
+func (l *shelf) shutOff(ctx context.Context, made model.Change, err error) error {
+	if skip, ok := errors.AsType[FixSkip](l.unlike(ctx, made)); ok && skip.Why != backSince {
+		return skip
 	}
 	return err
 }

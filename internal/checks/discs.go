@@ -1,0 +1,48 @@
+package checks
+
+import (
+	"path"
+	"strings"
+
+	"golang.org/x/text/unicode/norm"
+
+	"kontor/internal/model"
+	"kontor/internal/wrkit"
+)
+
+// named is a folder without its disc, in a form to compare: "ann" and "fog" for
+// "Ann/Fog (Disc 2)", "ann/fog" and "" for "Ann/Fog/CD1".
+type named struct{ in, name string }
+
+func alike(folder string) string { return strings.ToLower(norm.NFC.String(folder)) }
+
+func albumOf(folder string) named {
+	folder = alike(folder)
+	return named{in: path.Dir(folder), name: wrkit.FolderAlbum(path.Base(folder))}
+}
+
+// Discs are the albums a shut folder may be another disc of.
+type Discs struct {
+	of   map[named]bool
+	near map[string]bool // the folders one lies right in
+}
+
+// DiscsOf finds them by the names of the folders.
+func DiscsOf(shut model.Shut) Discs {
+	out := Discs{of: map[named]bool{}, near: map[string]bool{}}
+	for _, folder := range shut.Told() {
+		one := albumOf(folder)
+		out.of[one], out.near[one.in] = true, true
+	}
+	return out
+}
+
+// May says whether one of them may be a disc of the album in a folder.
+//
+//	Ann/Fog            Ann/Fog/CD2, Ann/Fog (CD 2)
+//	Ann/Fog/CD1        Ann/Fog/CD2, Ann/Fog/Extra
+//	Ann/Fog (Disc 1)   Ann/Fog (Disc 2)
+func (d Discs) May(folder string) bool {
+	own := albumOf(folder)
+	return d.of[own] || d.of[named{in: alike(folder)}] || own.name == "" && d.near[own.in]
+}

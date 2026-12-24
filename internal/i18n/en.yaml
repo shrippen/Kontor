@@ -352,6 +352,7 @@ inbox.byfingerprint: found by its fingerprint
 inbox.sure: sure
 inbox.choose: choose
 inbox.problem: Problem
+inbox.shut: "Kontor may not look into %s. Give it the right to read and enter the folder; then it searches by itself."
 inbox.nothing: Nothing found
 inbox.action: Action
 inbox.preview: Preview
@@ -496,8 +497,8 @@ folders.all: All
 folders.empty: Empty folders
 folders.isempty: empty
 folders.isempty.long: This folder is empty.
-folders.unread: hidden content
-folders.unread.long: A hidden folder or an unfinished copy lies here. Kontor has not read it.
+folders.unread: content not read
+folders.unread.long: A hidden folder, an unfinished copy or a folder Kontor may not look into lies here. Kontor has not read it.
 folders.isforeign: foreign
 folders.none: Nothing found.
 folders.top: Library
@@ -563,6 +564,11 @@ scan.of: "Reading the library: %s of %s albums"
 scan.done: Read.
 scan.reload: Reload the page
 scan.failed: "Reading failed: %s"
+shut.strip: "Not read in full. Folders Kontor may not look into: %s."
+shut.title: "Not read in full: Kontor may not look into some folders."
+shut.advice: "Leave them where they are, and give Kontor the right to read and enter them. Until then, what Kontor knows of them stays."
+shut.waits: "Meanwhile it imports and downloads nothing by itself, as the album may lie there."
+shut.folders: "Folders: %s"
 scan.looking: Looking for what is new in the library …
 scan.lost: The server no longer answers how far the scan is.
 nav.history: History

@@ -115,16 +115,11 @@ func (s *Service) Texts(library string) (fixes []TextFix, left []FixSkip, can bo
 		return nil, nil, false, err
 	}
 	partial := lib.partial.Load()
-	cards, err := lib.Books.Cards()
-	if err != nil {
-		return nil, nil, false, err
-	}
-	files, err := lib.Books.Files()
+	cards, files, rooms, err := lib.known()
 	if err != nil {
 		return nil, nil, false, err
 	}
 
-	rooms := lib.rooms(cards)
 	for i, book := range cards {
 		text, there := texts[book.Folder]
 		if !there {
@@ -141,7 +136,7 @@ func (s *Service) Texts(library string) (fixes []TextFix, left []FixSkip, can bo
 			why = noText(found, text)
 		}
 		if why != "" {
-			left = append(left, FixSkip{Folder: book.Folder, Why: why})
+			left = append(left, FixSkip{Folder: book.Folder, Why: why, Files: rooms[i].inWay(why)})
 			continue
 		}
 		book.Files = asBook(files[book.Folder])
@@ -173,6 +168,8 @@ func wide(file model.File, text string) bool {
 // nobody knows whose the places are.
 func noFix(book model.BookEntry, at room, partial bool) FixWhy {
 	switch {
+	case at.shut != nil:
+		return fixShut
 	case partial, book.AuthorFrom == "":
 		return fixComing
 	case book.Again && badName(book):
@@ -187,6 +184,14 @@ func noFix(book model.BookEntry, at room, partial bool) FixWhy {
 		return fixTaken
 	}
 	return ""
+}
+
+// inWay names the shut folders, if they are why.
+func (r room) inWay(why FixWhy) []string {
+	if why != fixShut {
+		return nil
+	}
+	return r.shut
 }
 
 // stays says why a picked book is not among those to put right, or nil.
