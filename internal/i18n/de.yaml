@@ -88,19 +88,26 @@ care.sum: "%s Befunde bei %s Büchern."
 care.readonly: "Kontor zeigt nur, was auffällt, und ändert nichts."
 care.books: Zu den Büchern
 care.unread: "Noch nicht ganz gelesene Bücher: %s. Dort können Befunde fehlen; das nächste Einlesen versucht es wieder."
+care.partial: "Kontor hat noch nicht alle Ordner dieser Bibliothek eingelesen. In einem Ordner kann noch ein Buch liegen, das hier fehlt: Befunde, die zum Verschieben oder Umbenennen raten, zeigt Kontor erst danach."
 care.book: Buch
 care.audio: Audiodateien
 care.taken: belegt
 hint.book.nested: Ordner gehört nicht nur diesem Buch
 hint.book.nested.text: "Die Audiodateien liegen neben anderen Büchern, direkt in der Bibliothek oder weiter oben, als es die Regeln wollen. Verschiebe oder benenne diesen Ordner nicht: Alles darin ginge mit, und im Eingang würde daraus ein einziges Buch. Lege zuerst nur die Dateien dieses Buchs in einen eigenen, neuen Ordner; sind es mehrere Bücher, jedes in seinen."
+hint.book.holds: Im Ordner liegt noch ein anderes Buch
+hint.book.holds.text: "Dieses Buch liegt, wo die Pfadregeln es wollen, aber in seinem Ordner liegt ein weiteres. Verschiebe oder benenne diesen Ordner nicht, das andere ginge mit. Hat das andere hier einen Befund zum Ordner, folge zuerst dem. Hat es keinen, legen die Pfadregeln die beiden ineinander: Ändere die Regel in kontor.yaml oder die Tags, etwa die Reihe."
 hint.book.files: Nicht eine einzige m4b
-hint.book.files.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b. Du kannst seinen Ordner in den Eingang der Bibliothek verschieben: Dort fügt Kontor die Dateien nach einer Vorschau zu einer m4b zusammen. Bis zum Einlagern fehlt das Buch im Regal, danach liegen die alten Dateien im Papierkorb. Nur das Cover kommt mit: Nimm vorher heraus, was du sonst behalten willst, etwa ein PDF."
+hint.book.files.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b. Du kannst seinen Ordner in den Eingang der Bibliothek verschieben: Dort fügt Kontor die Dateien nach einer Vorschau zu einer m4b zusammen. Bis zum Einlagern fehlt das Buch im Regal, danach liegen die alten Dateien im Papierkorb. Nur das Cover kommt mit: Nimm vorher heraus, was du sonst behalten willst, etwa ein PDF. Scheitert die Vorschau, steht der Grund dort; lege den Ordner dann wieder zurück."
+hint.book.occupied: "Nicht eine einzige m4b, Soll-Ordner belegt"
+hint.book.occupied.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b, und in seinen Soll-Ordner gehört auch ein anderes Buch, oder es liegt schon eines dort. Lege es nicht in den Eingang: Die Vorschau würde scheitern. Kläre zuerst, was die beiden sind. Teile eines Buchs lege zusammen in einen Ordner, jeden Teil als CD1, CD2 …. Von einem Doppel lege eines beiseite. Sind es zwei verschiedene Bücher, berichtige die Tags oder die Pfadregel."
+hint.book.name: Name nicht in UTF-8
+hint.book.name.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b, und der Name seines Ordners oder einer Datei ist nicht in UTF-8 geschrieben. Der Eingang nimmt es so nicht an. Benenne zuerst den Ordner oder die Datei um."
 hint.book.several: Fertige m4b neben anderen Audiodateien
 hint.book.several.text: "Eine m4b ist ein ganzes Buch. Sind es verschiedene Bücher, lege jedes in einen eigenen Ordner. Sind es Teile eines Buchs, kann Kontor sie nicht zusammenfügen: Der Eingang nimmt so einen Ordner nicht an."
 hint.book.broken: Audiodatei nicht lesbar
 hint.book.broken.text: "Mindestens eine der Audiodateien kann Kontor nicht lesen, darum nimmt auch der Eingang den Ordner nicht an. Prüfe, ob sie sich abspielen lässt, und ersetze sie aus einer Sicherung."
 hint.book.folder: Ordner passt nicht zu den Regeln
-hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Prüfe zuerst die Tags: Sind sie falsch oder unvollständig, ist es auch der Soll-Ordner. Danach kannst du den Ordner umbenennen oder die Regel ändern, die für alle Bücher gilt. „Belegt“ heißt: dort liegt oder dorthin gehört ein anderes Buch. Dann benenne nicht um, sonst geraten zwei Bücher durcheinander."
+hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Prüfe zuerst die Tags: Sind sie falsch oder unvollständig, ist es auch der Soll-Ordner. Danach kannst du den Ordner umbenennen oder die Regel ändern, die für alle Bücher gilt. „Belegt“ heißt: Dort, darin oder darüber liegt ein anderes Buch oder gehört eines hin. Dann benenne nicht um, sonst geraten zwei Bücher durcheinander. Folge erst dem Befund des anderen Buchs. Gehören beide dorthin, sind es Teile eines Buchs oder ein Doppel, oder die Regel legt zwei Bücher ineinander: Dann ändere die Tags oder die Regel."
 hint.book.nopath: Tags reichen nicht für den Ordner
 hint.book.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Autor. Du kannst ihn in allen Audiodateien des Buchs ergänzen."
 hint.book.asin: Ohne ASIN
@@ -706,7 +713,9 @@ arrival.problem.name: "Der Name dieses Ordners oder einer Datei darin ist nicht 
 arrival.problem.unread: "Kontor kann in diesem Ordner nicht alles lesen oder verschieben. Es lagert ihn nicht ein, sonst ginge etwas in den Papierkorb, das hier nicht steht:"
 arrival.stuck: Das Einlagern dieses Buchs ist noch nicht zu Ende.
 arrival.twin: "Mit dieser ASIN gibt es schon ein Buch in %s:"
-arrival.gone: "Dieses Buch liegt nicht mehr im Eingang: Sein Ordner wurde verschoben, umbenannt oder gelöscht, oder es wurde schon eingelagert. Mit diesem Klick wurde nichts eingelagert."
+arrival.gone.weg: "Dieses Buch liegt nicht mehr im Eingang: Sein Ordner wurde verschoben, umbenannt oder gelöscht, oder es wurde schon eingelagert. Mit diesem Klick wurde nichts eingelagert."
+arrival.gone.weg-eingaben: "Dieses Buch liegt nicht mehr im Eingang: Sein Ordner wurde verschoben, umbenannt oder gelöscht, oder es wurde schon eingelagert. Mit diesem Klick wurde nichts eingelagert. Was du in den Feldern geändert hattest, ist nicht gespeichert."
+arrival.gone.eingelagert: "Dieses Buch ist schon eingelagert. Was du danach in den Feldern geändert hattest, ist nicht gespeichert."
 arrival.apart: "Die Dateien liegen in mehreren Unterordnern, die nicht wie CDs heißen. Prüfe, ob das wirklich ein einziges Buch ist."
 arrival.joining: "Fügt die Dateien zusammen: %s %%"
 arrival.done: Die Vorschau ist fertig.

@@ -23,9 +23,12 @@ const (
 	editedWhy = "felder"
 	// newerField names a field a choice left as it was.
 	newerField = "neuer"
-	// goneKey says on the inbox page that the book asked about left it.
-	goneKey  = "buch"
-	goneSaid = "weg"
+	// goneKey says on the inbox page that the book asked about left it; the
+	// texts are arrival.gone.<value>.
+	goneKey    = "buch"
+	goneAway   = "weg"
+	goneTyped  = "weg-eingaben" // with fields changed, which are lost
+	goneStored = "eingelagert"  // the same, but the book was taken in
 )
 
 func (s *server) arrivalRoutes(mux *http.ServeMux) {

@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -175,4 +176,33 @@ func TestArrivalGone(t *testing.T) {
 		}
 	}
 	a.page(t, "/eingang?buch=weg", "liegt nicht mehr im Eingang")
+}
+
+// Only a press that sends no changes is one too many: what was typed into the
+// page of a book that is taken in or gone is not kept, and that is said.
+func TestArrivalLost(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	a.send(t, "vorschau", fogForm())
+	found := a.idle(fogArrival)
+	if found.Change == nil {
+		t.Fatal(found.Failed)
+	}
+	form := a.window(t)
+	form.Set("change", strconv.FormatInt(found.Change.ID, 10))
+	a.send(t, "einlagern", form)
+	a.idle(fogArrival)
+
+	form.Set("titel", "Another")
+	for button, want := range map[string]string{"einlagern": "eingelagert", "vorschau": "weg-eingaben"} {
+		sent := url.Values{}
+		maps.Copy(sent, form)
+		if button != "einlagern" {
+			sent.Del("change") // only that button sends it
+		}
+		if status, to := postLocation(t, a.server, "/eingang/hoerbuch/"+button, sent); status != http.StatusSeeOther || to != "/eingang?buch="+want {
+			t.Errorf("%s: %d %s", button, status, to)
+		}
+		a.page(t, "/eingang?buch="+want, "nicht gespeichert")
+	}
 }

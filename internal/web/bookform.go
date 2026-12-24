@@ -81,17 +81,26 @@ var notDone = []struct {
 }
 
 // bookGone leads to the inbox, away from the page of a book that is no longer
-// there. Taken in with the change the page names, the button was pressed twice;
-// else its folder was moved, renamed or deleted, and the inbox says so.
+// there. Taken in with the change the page names, and no field changed since,
+// the button was pressed twice. Else the inbox says that its folder was moved,
+// renamed or deleted, and that what was typed is not kept.
 func (s *server) bookGone(w http.ResponseWriter, r *http.Request) {
-	to := "/eingang?" + goneKey + "=" + goneSaid
+	edits, _ := editsOf(r.PostForm) // none in a form without the fields
+	why := goneAway
+	if len(edits) > 0 {
+		why = goneTyped
+	}
 	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
 	if err == nil {
 		if entry, err := s.history.Entry(id); err == nil && entry.State == model.StateApplied {
-			to = "/eingang"
+			why = goneStored
 		}
 	}
-	http.Redirect(w, r, to, http.StatusSeeOther)
+	if why == goneStored && len(edits) == 0 {
+		http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/eingang?"+goneKey+"="+why, http.StatusSeeOther)
 }
 
 // refuseBook shows the page once more, with the reason. What was typed is

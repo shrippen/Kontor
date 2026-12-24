@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 
 	"kontor/internal/files"
 	"kontor/internal/model"
@@ -54,6 +55,7 @@ type Library struct {
 type shelf struct {
 	Library
 	progress progress
+	partial  atomic.Bool // see Partial
 }
 
 // Service reads the libraries of audiobooks and takes books in.
@@ -71,6 +73,7 @@ func New(libraries []Library) *Service {
 	for _, library := range libraries {
 		s.names = append(s.names, library.Name)
 		s.shelves[library.Name] = &shelf{Library: library}
+		s.shelves[library.Name].partial.Store(true)
 	}
 	return s
 }

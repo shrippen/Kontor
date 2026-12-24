@@ -81,7 +81,8 @@ func wholeRunes(data []byte) []byte {
 }
 
 // unmarked16 tells UTF-16 without its mark by the zeros: Latin letters have
-// one in every second byte, "N\x00e\x00b\x00". It returns nil for anything else.
+// one in every second byte, "N\x00e\x00b\x00". Other scripts have not, and are
+// taken for something else. It returns nil for that.
 func unmarked16(data []byte) encoding.Encoding {
 	zeros := [2]int{}
 	for i := range data {
