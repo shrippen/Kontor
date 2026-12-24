@@ -3,6 +3,8 @@
 <p class="sub">{{with .Data}}{{if .Waiting}}{{t $l "inbox.sum" (num $l .Waiting)}} {{end}}{{if .Books}}<a href="#hoerbuecher">{{t $l "nav.books"}} ({{num $l (len .Books)}})</a> {{end}}{{if .Stored}}{{t $l "inbox.stored" (num $l .Stored)}}{{end}}{{if not (or .Results .Books .Shut)}}{{t $l "inbox.none"}}{{end}}{{end}}</p></div></div>
 {{with .Data.Gone}}<p class="callout callout-warn" role="status">{{t $l (print "arrival.gone." .)}}</p>{{end}}
 {{range .Data.Shut}}<p class="callout callout-warn">{{t $l "inbox.shut" .}}</p>{{end}}
+{{if .Data.Empty}}<p class="callout callout-warn">{{t $l "inbox.newlibrary"}} <code>kontor adopt</code></p>
+{{else}}{{with .Data.Refused}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}{{end}}
 <p class="sub">{{t $l "inbox.readonly"}}</p>
 {{with .Data.Upload}}<p class="callout{{if ne . "done"}} callout-warn{{end}}" role="status">{{t $l (print "inbox.upload." .)}}</p>{{end}}
 {{if .Data.Pick}}<details class="fold"><summary>{{t $l "inbox.upload"}}</summary>
@@ -56,11 +58,13 @@
     {{else if .Candidates}}{{$best := index .Candidates 0}}<td data-label="{{t $l "inbox.best"}}">{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if $best.ByFingerprint}} <span class="sub">{{t $l "inbox.byfingerprint"}}</span>{{end}}</td>
     <td data-label="{{t $l "inbox.match"}}">{{if $best.Unscored}}–{{else}}{{.Percent}} %{{end}} {{if .Import}}<span class="pill" data-state="{{pill .Import}}">{{t $l (print "inbox.import." .Import)}}</span>{{else if .Sure}}<span class="pill" data-state="ok">{{t $l "inbox.sure"}}</span>{{else}}<span class="pill" data-state="warn">{{t $l "inbox.choose"}}</span>{{end}}</td>
     <td data-label="{{t $l "inbox.others"}}">{{num $l (add (len .Candidates) -1)}}</td>
-    {{else}}<td data-label="{{t $l "inbox.best"}}" colspan="3">{{t $l "inbox.nothing"}}</td>{{end}}
+    {{else}}<td data-label="{{t $l "inbox.best"}}" colspan="3">{{t $l "inbox.nothing"}}{{if and .Askable (eq .Stage "yours")}}<p class="sub">{{t $l "inbox.nothing.do"}}</p>{{end}}</td>{{end}}
     <td data-label="{{t $l "inbox.action"}}">{{if .Askable}}<form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Folder}}">
       {{if .Choices}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{range .Choices}}<option value="{{.ReleaseID}}">{{.Title}} – {{.Artist}}{{if .Year}} ({{.Year}}){{end}}{{if .Format}} · {{.Format}}{{end}}{{if not .Unscored}} · {{.Percent}} %{{end}}{{if .Missing}} · {{t $l "inbox.missing" (num $l .Missing)}}{{end}}{{if .ByFingerprint}} · {{t $l "inbox.byfingerprint"}}{{end}}</option>{{end}}</select></label>{{end}}
       {{if not .Bootleg}}<label><span class="sr-only">{{t $l "inbox.other"}}</span><input class="input" type="text" name="other" placeholder="{{t $l "inbox.other"}}" autocomplete="off"></label>{{end}}
       <button class="btn btn-sm" data-preview>{{t $l "inbox.preview"}}</button></form>{{end}}
+      {{with .Blocked}}<p class="sub">{{t $l (print "inbox.blocked." .)}}</p>{{end}}
+      {{if and (eq .Stage "yours") (or (eq .Import "running") (eq .Import "reverting"))}}<p class="sub">{{t $l "inbox.hung"}}</p>{{end}}
       {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if not .Next.IsZero}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}
       {{if and .Askable (not .Bootleg)}}<form method="post" action="/eingang/eintragen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.start"}}</button></form>
       <details class="fold"><summary>{{t $l "inbox.source"}}{{with .Source.Host}}: {{.}}{{end}}</summary>

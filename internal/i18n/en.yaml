@@ -380,6 +380,12 @@ inbox.choose: choose
 inbox.problem: Problem
 inbox.shut: "Kontor may not look into %s. Give it the right to read and enter the folder; then it searches by itself."
 inbox.nothing: Nothing found
+inbox.nothing.do: Name a release or enter the album yourself.
+inbox.hung: "Not finished: remove the cause and restart Kontor; it is made up for at the start."
+inbox.blocked.shut: "Not by itself: folders of the library cannot be read (see upkeep)."
+inbox.blocked.refused: "Not by itself: Kontor cannot write the library (see above)."
+inbox.newlibrary: "The library is empty and not confirmed yet: Kontor stores nothing. If the empty folder is right, run once:"
+inbox.refused: "Kontor cannot store anything:"
 inbox.action: Action
 inbox.preview: Preview
 inbox.other: or ID / address

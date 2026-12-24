@@ -1,0 +1,238 @@
+package web_test
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"kontor/internal/files"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/change"
+	"kontor/internal/services/inbox"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+// turnSides is what one case of the table may change.
+type turnSides struct {
+	t       *testing.T
+	d       *sql.DB
+	folders files.Folders
+	server  *httptest.Server
+	in      *inbox.Service
+}
+
+// change stores an import of the folder in this state.
+func (s turnSides) change(folder string, state model.ChangeState) {
+	s.t.Helper()
+	from := model.Place{Root: model.RootInbox, Rel: folder + "/1.flac"}
+	_, err := repos.NewChanges(s.d).Add(model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, State: state,
+		Title: "x", Folder: "Ann/X", Created: time.Now(), Steps: []model.Step{
+			{Kind: model.StepCopy, From: from, To: model.Place{Root: model.RootLibrary, Rel: "Ann/X/1.flac"}},
+			{Kind: model.StepMove, From: from, To: model.Place{Root: model.RootTrash, Rel: "1.flac"}},
+		}})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// What the start page says of one folder.
+const (
+	saysReady   = "1 bereit"
+	saysWorking = "1 in Arbeit"
+	saysOpen    = "1 braucht dich"
+)
+
+// turn is one state of a folder of music and what is expected of it.
+type turn struct {
+	name string
+	row  model.Found
+	set  func(turnSides)
+	says string
+	has  []string
+}
+
+// turns are the states of a folder of music.
+func turns() []turn {
+	now := time.Now()
+	found := func(folder string, change ...func(*model.Found)) model.Found {
+		f := model.Found{Folder: folder, Searched: now, Tries: 1, Damaged: []model.Damaged{}}
+		for _, do := range change {
+			do(&f)
+		}
+		return f
+	}
+	tries := func(n int) func(*model.Found) { return func(f *model.Found) { f.Tries = n } }
+	problem := func(why string) func(*model.Found) { return func(f *model.Found) { f.Problem = why } }
+	matches := func(percent ...float64) func(*model.Found) {
+		return func(f *model.Found) {
+			for _, p := range percent {
+				f.Candidates = append(f.Candidates, model.Candidate{ReleaseID: "rel", Title: "Sea", Artist: "Bo", Match: p})
+			}
+		}
+	}
+	mixed := func(f *model.Found) {
+		f.Albums = []model.Group{{Name: "Fog", Tracks: 1, Files: "1.flac"}, {Name: "Sea", Tracks: 1, Files: "2.flac"}}
+	}
+	damaged := func(f *model.Found) { f.Damaged = []model.Damaged{{File: "1.flac", What: "short"}} }
+
+	const hint, hung = "Nenne ein Release oder trage das Album selbst ein.", "Nicht zu Ende gebracht:"
+	return []turn{
+		{name: "preview, first search to come", row: found("preview/x", tries(0)), says: saysWorking},
+		{name: "preview, nothing found", row: found("preview/x"), says: saysOpen, has: []string{"Nichts gefunden", hint}},
+		{name: "preview, sure", row: found("preview/x", matches(99)), says: saysOpen, has: []string{">sicher</span>"}},
+		{name: "preview, two unsure", row: found("preview/x", matches(80, 70)), says: saysOpen, has: []string{">wählen</span>"}},
+		{name: "preview planned", row: found("preview/x", matches(80)), says: saysReady,
+			set: func(s turnSides) { s.change("preview/x", model.StatePlanned) }},
+
+		{name: "auto, sure", row: found("auto/x", matches(99)), says: saysWorking, has: []string{">sicher</span>"}},
+		{name: "auto, unsure", row: found("auto/x", matches(80)), says: saysOpen, has: []string{">wählen</span>"}},
+		{name: "auto, sure and damaged", row: found("auto/x", matches(99), damaged), says: saysOpen, has: []string{"1.flac"}},
+		{name: "auto, sure and several albums", row: found("auto/x", matches(99), mixed), says: saysOpen, has: []string{"Mehrere Alben"}},
+		{name: "auto, sure, the library not readable", row: found("auto/x", matches(99)), says: saysOpen,
+			set: func(s turnSides) {
+				if err := repos.NewAlbums(s.d).SetShut(model.Shut{"Ann/Sea"}); err != nil {
+					s.t.Fatal(err)
+				}
+			}, has: []string{"Ordner der Bibliothek sind nicht lesbar"}},
+
+		{name: "prepare, next search to come", row: found("prepare/x"), says: saysWorking, has: []string{"Nächste Suche:"}},
+		// The server of a test waits twice, the last wait repeats from then on.
+		{name: "prepare, the last wait repeats from here", row: found("prepare/x", tries(2)), says: saysOpen, has: []string{"Nichts gefunden", hint}},
+		{name: "prepare, two unsure", row: found("prepare/x", matches(80, 70)), says: saysOpen, has: []string{">wählen</span>"}},
+		{name: "prepare, several albums", row: found("prepare/x", mixed), says: saysOpen, has: []string{"Mehrere Alben", ">Teilen</button>"}},
+		{name: "prepare, no names", row: found("prepare/x", tries(2), problem("the tags name no album or no artist")), says: saysOpen, has: []string{">Problem</span>"}},
+		{name: "prepare, damaged", row: found("prepare/x", damaged), says: saysOpen, has: []string{"1.flac"}},
+		{name: "prepare, sure", row: found("prepare/x", matches(99)), says: saysOpen, has: []string{">sicher</span>"}},
+		{name: "prepare, moved here", row: found("prepare/x", tries(0)), says: saysWorking},
+		{name: "prepare, first search after unsure ones", row: found("prepare/x", tries(0), matches(80)), says: saysOpen},
+
+		{name: "bootleg", row: found("bootleg/x", tries(0)), says: saysOpen, has: []string{"Bootleg"}},
+		{name: "shut folder", row: found("preview/x", problem("no right to look into preview/x")), says: saysOpen, has: []string{"nicht hineinsehen"}},
+
+		{name: "import running, nobody at it", row: found("auto/x", matches(99)), says: saysOpen,
+			set: func(s turnSides) { s.change("auto/x", model.StateRunning) }, has: []string{">in Arbeit</span>", hung}},
+		{name: "taking back failed on the disk", row: found("auto/x", matches(99), problem("import: input/output error")), says: saysOpen,
+			set: func(s turnSides) { s.change("auto/x", model.StateReverting) }, has: []string{"input/output error", hung}},
+		{name: "import stuck", row: found("auto/x", matches(99)), says: saysOpen,
+			set: func(s turnSides) { s.change("auto/x", model.StateStuck) }, has: []string{"hängt, siehe Verlauf"}},
+		{name: "import failed", row: found("auto/x", matches(99)), says: saysOpen,
+			set: func(s turnSides) { s.change("auto/x", model.StateFailed) }, has: []string{"Import fehlgeschlagen"}},
+		{name: "import undone", row: found("auto/x", matches(99)), says: saysOpen,
+			set: func(s turnSides) { s.change("auto/x", model.StateUndone) }, has: []string{"zurückgenommen"}},
+	}
+}
+
+// Whose turn each state of a folder of music is: the tile, what its row says, and
+// the button to store it, which only a ready one has. In doubt it is the owner's.
+func TestInboxTurn(t *testing.T) {
+	for _, c := range turns() {
+		t.Run(c.name, func(t *testing.T) {
+			s := turnCase(t)
+			if c.set != nil {
+				c.set(s)
+			}
+			if err := repos.NewMatches(s.d).Set(c.row); err != nil {
+				t.Fatal(err)
+			}
+			tileSays(t, s.server, c.says)
+			_, body := get(t, s.server, "/eingang", "de")
+			for _, want := range c.has {
+				if !strings.Contains(body, want) {
+					t.Errorf("no %q", want)
+				}
+			}
+			if button := strings.Contains(body, storeForm); button != (c.says == saysReady) {
+				t.Errorf("a button to store: %v", button)
+			}
+		})
+	}
+}
+
+func turnCase(t *testing.T) turnSides {
+	t.Helper()
+	d := testkit.Database(t)
+	folders := testkit.Folders(t)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	served(t, in)
+	return turnSides{t, d, folders, server, in}
+}
+
+// A library that is empty and was not adopted yet takes nothing in by itself: the
+// inbox page says so, with the command, and the album is the owner's.
+func TestInboxNewLibrary(t *testing.T) {
+	s := turnCase(t)
+	// The server of a test adopts its library: forget that.
+	if _, err := s.d.Exec("DELETE FROM meta WHERE name = 'library'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(s.folders[model.RootLibrary], ".kontor-library")); err != nil {
+		t.Fatal(err)
+	}
+
+	// A bootleg is listed without MusicBrainz; moved to auto with a sure
+	// release it is what a search of auto would have left.
+	testkit.Album(t, s.folders, "bootleg/x", ".flac", 1)
+	pass := func() {
+		if err := s.in.Pass(context.Background(), time.Now().Add(2*neverQuiet), inbox.AlsoImport); err != nil && !errors.Is(err, change.ErrNewLibrary) {
+			t.Fatal(err)
+		}
+	}
+	pass()
+	matches := repos.NewMatches(s.d)
+	all, err := matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := all["bootleg/x"]
+	row.Folder, row.Albums = "auto/x", []model.Group{}
+	row.Candidates = []model.Candidate{{ReleaseID: "rel", Title: "Sea", Artist: "Bo", Match: 99}}
+	lane := s.folders[model.RootInbox]
+	if err := os.MkdirAll(filepath.Join(lane, "auto"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(lane, "bootleg/x"), filepath.Join(lane, "auto/x")); err != nil {
+		t.Fatal(err)
+	}
+	if err := matches.Set(row); err != nil {
+		t.Fatal(err)
+	}
+	pass()
+
+	tileSays(t, s.server, saysOpen)
+	for lang, want := range map[string][]string{
+		"de": {"Die Bibliothek ist leer und noch nicht bestätigt", "<code>kontor adopt</code>", "Nicht von selbst:"},
+		"en": {"The library is empty and not confirmed yet", "<code>kontor adopt</code>", "Not by itself:"},
+	} {
+		_, body := get(t, s.server, "/eingang", lang)
+		for _, part := range want {
+			if !strings.Contains(body, part) {
+				t.Errorf("%s: no %q in\n%s", lang, part, body)
+			}
+		}
+	}
+}
+
+// Kontor does not search in a lane it may not look into: what was moved there is
+// the owner's.
+func TestInboxShutLane(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		s := turnCase(t)
+		testkit.Album(t, s.folders, "preview/x", ".flac", 1)
+		if err := repos.NewMatches(s.d).Set(model.Found{Folder: "preview/x", Searched: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+		testkit.Close(t, filepath.Join(s.folders[model.RootInbox], "preview"))
+		if err := s.in.Pass(context.Background(), time.Now(), inbox.OnlySearch); err != nil {
+			t.Fatal(err)
+		}
+		tileSays(t, s.server, saysOpen)
+	})
+}

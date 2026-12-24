@@ -55,23 +55,25 @@ func (e *outsideError) Unwrap() error { return e.err }
 
 // Service previews imports.
 type Service struct {
-	folders files.Folders
-	mb      *musicbrainz.Client
-	lyrics  Lyrics  // nil: no lyrics are asked for
-	meter   Meter   // nil: no loudness tags
-	tempo   Tempo   // nil: no BPM
-	keys    Keys    // nil: no key
-	genres  Genres  // nil: no genres are asked for
-	prints  *prints // nil: no fingerprints are taken
-	memory  memory  // what mb, lyrics, genres and fingerprints answered (Remember)
-	changes *change.Service
-	matches *repos.Matches
-	albums  *repos.Albums // the catalogue: what the library holds already (E-10)
-	rules   Rules
-	queue   *jobs.Queue                // where the owner's requests wait
-	onHit   func(model.Hit) error      // nil: hits are told to no one
-	storing sync.Mutex                 // one import at a time, whoever asks
-	lanes   atomic.Pointer[model.Shut] // see Shut
+	folders   files.Folders
+	mb        *musicbrainz.Client
+	lyrics    Lyrics  // nil: no lyrics are asked for
+	meter     Meter   // nil: no loudness tags
+	tempo     Tempo   // nil: no BPM
+	keys      Keys    // nil: no key
+	genres    Genres  // nil: no genres are asked for
+	prints    *prints // nil: no fingerprints are taken
+	memory    memory  // what mb, lyrics, genres and fingerprints answered (Remember)
+	changes   *change.Service
+	matches   *repos.Matches
+	albums    *repos.Albums // the catalogue: what the library holds already (E-10)
+	rules     Rules
+	queue     *jobs.Queue                // where the owner's requests wait
+	onHit     func(model.Hit) error      // nil: hits are told to no one
+	storing   sync.Mutex                 // one import at a time, whoever asks
+	lanes     atomic.Pointer[model.Shut] // see Shut
+	refused   atomic.Pointer[refusal]    // see Refused
+	importing atomic.Pointer[string]     // see imported
 }
 
 // Rules are the owner's, from the settings.

@@ -1,7 +1,6 @@
 package inbox
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -35,6 +34,9 @@ type Result struct {
 	Source    Come              // the page it comes from (W-02); empty: not known
 	Searching bool              // the owner asked for a new search that waits or runs
 	Next      time.Time         // when it is searched again by itself (W-01); zero: never
+	Importing bool              // a pass imports it just now
+	Blocked   Block             // why it is not imported by itself, though it is in auto and sure
+	onward    bool              // without a job, Kontor gets on with it by itself
 	Bootleg   bool              // from bootleg: never searched, keeps its own tags (E-03)
 	There     *There            // the album of the library it is in already, with both sounds (E-10); nil if none
 }
@@ -73,14 +75,14 @@ func (s *Service) Results() ([]Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	auto, err := s.imports()
+	block, err := s.block()
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Result, 0, len(found))
 	rows := make([]asked, 0, len(found))
 	for _, f := range found {
-		r := s.resultOf(f, tried[f.Folder], auto)
+		r := s.resultOf(f, tried[f.Folder], block)
 		var planned model.Change
 		if r.Askable {
 			if planned, err = s.offer(&r); err != nil {
@@ -105,40 +107,43 @@ func (s *Service) Results() ([]Result, error) {
 	return out, nil
 }
 
-// imports says whether a pass imports what is sure in auto: not while folders of the
-// library cannot be read (see importSure).
-func (s *Service) imports() (bool, error) {
-	shut, err := s.albums.Shut()
-	return len(shut.Told()) == 0, err
-}
-
 // resultOf is what the row of one folder whose import is in this state says by
-// itself; stand adds what hangs on its preview. auto is imports.
-func (s *Service) resultOf(f model.Found, state model.ChangeState, auto bool) Result {
+// itself; stand adds what hangs on its preview. block is block.
+func (s *Service) resultOf(f model.Found, state model.ChangeState, block Block) Result {
 	r := Result{Found: f, Bootleg: isBootleg(f.Folder), Import: state}
 	if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 		r.Percent = match.Percent(f.Candidates[0].Match)
 		r.Sure = isSure(f, s.rules.Sure)
 	}
-	open := r.Shut() == "" && !s.Shut().Set().Holds(f.Folder)
+	open := r.Shut() == "" && !s.barred(f.Folder)
 	r.Askable = s.Writes() && open && askable(r.Import)
 	r.Divisible = s.Writes() && open && divisible(f) && !standing(r.Import) && !s.computing(f.Folder)
 	r.Searching = s.queue.Busy(askSearch, f.Folder)
 	r.Queued = slices.ContainsFunc([]jobs.Kind{askStore, askMove, askTrash, askSplit}, func(kind jobs.Kind) bool { return s.queue.Busy(kind, f.Folder) })
-	r.Auto = auto && r.Askable && r.Import == "" && takes(f, s.rules.Sure)
+	r.Importing = s.imported() == f.Folder
+	if r.Askable && r.Import == "" && takes(f, s.rules.Sure) {
+		r.Auto, r.Blocked = block == "", block
+	}
 	return r
 }
 
 // stand fills what hangs on the newest preview of the folder's import, the zero
-// preview for none.
+// preview for none, and then whether Kontor gets on with the folder.
 func (s *Service) stand(r *Result, planned model.Preview) {
-	if !r.Askable {
-		return
+	if r.Askable {
+		s.hang(r, planned)
 	}
+	r.onward = s.onward(*r)
+}
+
+// hang is what hangs on the preview of an askable folder.
+func (s *Service) hang(r *Result, planned model.Preview) {
 	r.PlanID = planned.ID
 	r.Stale = planned.ID != 0 && outdated(r.Found, planned)
 	r.Computing = s.computing(r.Folder)
-	r.Auto = r.Auto && planned.ID == 0 // a preview of the owner holds the folder
+	if planned.ID != 0 { // a preview of the owner holds the folder
+		r.Auto, r.Blocked = false, ""
+	}
 	if planned.ID == 0 || r.Stale {
 		r.Next = s.next(r.Found)
 	}
@@ -159,22 +164,6 @@ func (s *Service) offer(r *Result) (model.Change, error) {
 	}
 	return planned, err
 }
-
-// Stage says whose turn the folder is; the inbox page and the start page go by it.
-func (r Result) Stage() model.Stage {
-	switch {
-	case r.Computing || r.Searching || r.Queued || r.Import == model.StateRunning || r.Import == model.StateReverting:
-		return model.StageWorking
-	case r.Askable && r.Seen() != 0:
-		return model.StageReady
-	case r.Auto || r.Tries == unsearched && r.Problem == "" || !r.Next.IsZero():
-		return model.StageWorking
-	}
-	return model.StageYours
-}
-
-// Unsure names what Waiting hangs on that is not in the database.
-func (s *Service) Unsure() string { return fmt.Sprint(s.queue.Changes(), s.Shut()) }
 
 // Seen is the preview the row shows for storing together with others:
 // none while it is computing or stale (0).
@@ -197,7 +186,7 @@ func (s *Service) Waiting() (model.Count, error) {
 	if err != nil {
 		return model.Count{}, err
 	}
-	auto, err := s.imports()
+	block, err := s.block()
 	if err != nil {
 		return model.Count{}, err
 	}
@@ -206,7 +195,7 @@ func (s *Service) Waiting() (model.Count, error) {
 		if tried[folder] == model.StateApplied {
 			continue
 		}
-		r := s.resultOf(f, tried[folder], auto)
+		r := s.resultOf(f, tried[folder], block)
 		s.stand(&r, previews[folder])
 		out.Waits(r.Stage())
 	}

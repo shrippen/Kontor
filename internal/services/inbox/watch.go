@@ -13,6 +13,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/files/watch"
 	"kontor/internal/model"
+	"kontor/internal/services/change"
 )
 
 // searched are the inbox folders whose albums are looked up on their own;
@@ -35,12 +36,15 @@ func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 	if err != nil {
 		return err
 	}
+	// A library that cannot be written holds up no search.
+	var refused error
 	if mode == AlsoImport {
-		if err := s.importSure(ctx, now, current); err != nil {
-			return err
+		refused = s.importSure(ctx, now, current)
+		if refused != nil && !change.Unwritable(refused) {
+			return refused
 		}
 	}
-	return s.searchWaiting(ctx, now, current)
+	return errors.Join(refused, s.searchWaiting(ctx, now, current))
 }
 
 // refresh does the search, except in prepare, and returns what each folder holds now.

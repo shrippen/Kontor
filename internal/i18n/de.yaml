@@ -380,6 +380,12 @@ inbox.choose: wählen
 inbox.problem: Problem
 inbox.shut: "Kontor darf in %s nicht hineinsehen. Gib ihm das Recht, den Ordner zu lesen und zu betreten; dann sucht es von selbst."
 inbox.nothing: Nichts gefunden
+inbox.nothing.do: Nenne ein Release oder trage das Album selbst ein.
+inbox.hung: "Nicht zu Ende gebracht: Behebe die Ursache und starte Kontor neu; beim Start wird es nachgeholt."
+inbox.blocked.shut: "Nicht von selbst: Ordner der Bibliothek sind nicht lesbar (siehe Wartung)."
+inbox.blocked.refused: "Nicht von selbst: Kontor kann die Bibliothek nicht beschreiben (siehe oben)."
+inbox.newlibrary: "Die Bibliothek ist leer und noch nicht bestätigt: Kontor lagert nichts ein. Ist der leere Ordner richtig, führe einmal aus:"
+inbox.refused: "Kontor kann nichts einlagern:"
 inbox.action: Aktion
 inbox.preview: Vorschau
 inbox.other: oder ID / Adresse
