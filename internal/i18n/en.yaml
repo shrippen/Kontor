@@ -126,6 +126,7 @@ books.single: One by one
 books.byseries: By series
 books.volume: 1 volume
 books.volumes: "%s volumes"
+books.volumes.of: "%s of %s volumes"
 books.alone: No series
 books.none: No book fits this search.
 books.empty: "No book read yet. Your audiobooks show up here as soon as the first one is there."

@@ -99,3 +99,48 @@ func TestHintsOf(t *testing.T) {
 		}
 	}
 }
+
+// series names the groups of the pages, each with its count and books.
+func series(list []model.BookEntry) string {
+	var groups []string
+	for _, page := range BySeries(list, "", 100) {
+		for _, group := range page {
+			line := fmt.Sprintf("%s %d:", group.Series, group.Count)
+			for _, book := range group.Books {
+				line += " " + book.Title
+			}
+			groups = append(groups, line)
+		}
+	}
+	return strings.Join(groups, ", ")
+}
+
+// A series is one however its name is typed: in either Unicode form, with a
+// blank at an end, in any case. The most frequent spelling names it. Names
+// that are only equal as numbers stay two series, each in one place.
+func TestSeriesNames(t *testing.T) {
+	const composed, decomposed = "M\u00f6we", "Mo\u0308we"
+	for name, one := range map[string]struct {
+		list []model.BookEntry
+		want string
+	}{
+		"Unicode forms": {[]model.BookEntry{volume("A", decomposed, "1"), volume("B", composed, "2"), volume("C", composed, "3")}, composed + " 3: A B C"},
+		"blanks":        {[]model.BookEntry{volume("A", "sea ", "1"), volume("B", "Sea", "2"), volume("C", "Sea", "3")}, "Sea 3: A B C"},
+		"numbers": {[]model.BookEntry{volume("A", "Cycle 1", "1"), volume("B", "Cycle 01", "2"), volume("C", "Cycle 1", "3"), volume("D", "Cycle 01", "4")},
+			"Cycle 01 2: B D, Cycle 1 2: A C"},
+		"parts": {[]model.BookEntry{volume("E", "Bay", "10"), volume("D", "Bay", "2"), volume("C", "Bay", "1.5"), volume("B", "Bay", "1.25"), volume("A", "Bay", "1")},
+			"Bay 5: A B C D E"},
+	} {
+		if got := series(one.list); got != one.want {
+			t.Errorf("%s: %s, want %s", name, got, one.want)
+		}
+	}
+
+	list := []model.BookEntry{volume("A", decomposed, "1"), volume("B", composed+" ", "2")}
+	if near, all := volumes(list, list[0], 4); all != 1 || len(near) != 1 {
+		t.Errorf("other volumes: %d", all)
+	}
+	if got := Find(list, Query{Text: composed}); len(got) != 2 {
+		t.Errorf("a search for the series finds %d of 2", len(got))
+	}
+}

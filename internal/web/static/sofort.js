@@ -11,6 +11,17 @@
     });
   }
 
+  // The other look takes along what is typed and not sent yet.
+  for (const link of document.querySelectorAll("form[data-now] .seg a")) {
+    link.addEventListener("click", () => {
+      const typed = link.closest("form").querySelector('input[type="search"]');
+      const url = new URL(link.href);
+      if (typed.value) url.searchParams.set(typed.name, typed.value);
+      else url.searchParams.delete(typed.name);
+      link.href = url.href;
+    });
+  }
+
   // The new page has the focus where the old one had it, so that the arrow
   // keys go on.
   const last = sessionStorage.getItem(LAST);
