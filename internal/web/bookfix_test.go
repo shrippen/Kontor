@@ -270,7 +270,7 @@ func TestFixReturnKey(t *testing.T) {
 		pressed := picked(body)
 		pressed.Del("confirm")
 		status, asked := postBody(t, server, fixPage+to, pressed)
-		if status != http.StatusOK || !strings.Contains(asked, `value="`+html.EscapeString(pressed.Get("buch"))+`"`) || !strings.Contains(asked, `name="confirm" value="1"`) {
+		if status != http.StatusOK || !strings.Contains(asked, `value="`+html.EscapeString(pressed.Get("buch"))+`"`) || !strings.Contains(asked, `name="confirm" value="1"`) || !strings.Contains(asked, list+`&amp;haken=keine#liste"`) {
 			t.Errorf("%s: %d %s", list, status, asked)
 		}
 	}

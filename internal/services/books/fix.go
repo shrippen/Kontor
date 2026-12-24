@@ -62,6 +62,7 @@ const (
 	fixOne     FixWhy = "one"     // the disk takes both folders for one
 	fixMixed   FixWhy = "mixed"   // its files name different books
 	fixBeside  FixWhy = "beside"  // Err, a file above its folder, may be its
+	fixParts   FixWhy = "parts"   // one of many folders of a book
 	fixOpen    FixWhy = "open"    // a change of the book is not over
 	fixFailed  FixWhy = "failed"  // see Err
 )

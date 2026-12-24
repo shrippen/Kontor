@@ -25,7 +25,7 @@ type FolderFix struct {
 	M4B, Name string
 	Audio     int             // audio files
 	book      model.BookEntry // as the catalogue has it
-	lone      string          // the folder above that is its alone, or ""
+	up        parents         // of all books
 }
 
 // to is where the m4b goes: placeNow must say the same.
@@ -53,13 +53,17 @@ func (s *Service) Folders(library string) (fixes []FolderFix, left []FixSkip, ca
 		return nil, nil, false, err
 	}
 
-	rooms, up := lib.rooms(cards), parentsOf(cards)
+	rooms, up, parts := lib.rooms(cards), parentsOf(cards), partsOf(cards)
 	for i, book := range cards {
 		if sameName(rooms[i].want) == sameName(book.Folder) {
 			continue
 		}
 		book.Files = asBook(files[book.Folder])
-		if why := noMove(book, rooms[i], partial); why != "" {
+		why := noMove(book, rooms[i], partial)
+		if parts[i] && (why == "" || why == fixTaken) {
+			why = fixParts
+		}
+		if why != "" {
 			left = append(left, FixSkip{Folder: book.Folder, Why: why})
 			continue
 		}
@@ -67,7 +71,7 @@ func (s *Service) Folders(library string) (fixes []FolderFix, left []FixSkip, ca
 		if err != nil {
 			return nil, nil, false, err // rooms had it
 		}
-		fix := FolderFix{Title: book.Title, Want: up.spelled(rooms[i].want), lone: up.lone(book, rooms[i].want), Name: path.Base(to), Audio: book.Audio, book: book}
+		fix := FolderFix{Title: book.Title, Want: up.spelled(rooms[i].want), up: up, Name: path.Base(to), Audio: book.Audio, book: book}
 		if first := book.Files[0].Name; book.Audio == 1 && isM4B(first) && path.Base(first) != fix.Name {
 			fix.M4B = first
 		}
