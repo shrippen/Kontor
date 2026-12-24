@@ -16,21 +16,21 @@ import (
 	"kontor/internal/testkit"
 )
 
-// The maintenance of audiobooks: each finding with its texts, long lists in
-// pages, every book linked, nothing to press. That of the music has none of it.
-func TestBookCare(t *testing.T) {
-	d := testkit.Database(t)
-	const name = "Novels & Plays"
-	bookFolders[d] = map[string]files.Folders{name: testkit.Folders(t)}
-	store := repos.NewBooks(d, name)
-	// Before the books: the scan finds none of them.
-	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+// careBooks stores books that need each thing there is a hint for.
+func careBooks(t *testing.T, store *repos.Books) {
+	t.Helper()
 	put := func(folder string, change func(*model.BookEntry)) {
 		book := model.BookEntry{Folder: folder, Format: "m4b", Audio: 1, Color: "#336699", Book: model.Book{Title: folder[strings.Index(folder, "/")+1:], Authors: []string{"Ann"}, ASIN: "B01"}}
 		change(&book)
 		if err := store.Put(book); err != nil {
 			t.Fatal(err)
 		}
+	}
+	audio := func(names ...string) (out []model.BookFile) {
+		for _, name := range names {
+			out = append(out, model.BookFile{File: model.File{Name: name}})
+		}
+		return out
 	}
 	for i := range 500 {
 		put(fmt.Sprintf("Ann/#%03d <b>?", i), func(b *model.BookEntry) { b.ASIN = "" })
@@ -41,12 +41,6 @@ func TestBookCare(t *testing.T) {
 	put("Lone/Man", func(b *model.BookEntry) { b.Authors = nil })
 	put("Ann/Bare", func(b *model.BookEntry) { b.Color = "" })
 	put("Ann/Old", func(b *model.BookEntry) { b.DescOther, b.Again = true, true })
-	audio := func(names ...string) (out []model.BookFile) {
-		for _, name := range names {
-			out = append(out, model.BookFile{File: model.File{Name: name}})
-		}
-		return out
-	}
 	put("Ann/Twice", func(b *model.BookEntry) { b.Audio, b.Files = 2, audio("CD1/1.m4b", "CD2/1.m4b") })
 	put("Ann/Torn", func(b *model.BookEntry) { b.Audio, b.Broken, b.Format, b.Files = 2, 1, "mp3", audio("1.mp3", "2.mp3") })
 	put("Ann/Right", func(*model.BookEntry) {})
@@ -54,6 +48,17 @@ func TestBookCare(t *testing.T) {
 	put("Ann/Bytes\xfc", func(b *model.BookEntry) { b.Audio, b.Format, b.Title = 2, "mp3", "Bytes" })
 	put("Ann/Half", func(b *model.BookEntry) { b.Audio, b.Format, b.Title = 2, "mp3", "Fog" })
 	put(".", func(b *model.BookEntry) { b.Title = "Top" })
+}
+
+// The maintenance of audiobooks: each finding with its texts, long lists in
+// pages, every book linked, nothing to press. That of the music has none of it.
+func TestBookCare(t *testing.T) {
+	d := testkit.Database(t)
+	const name = "Novels & Plays"
+	bookFolders[d] = map[string]files.Folders{name: testkit.Folders(t)}
+	// Before the books: the scan finds none of them.
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	careBooks(t, repos.NewBooks(d, name))
 
 	const care = "/hoerbuecher/Novels%20&%20Plays/wartung"
 	for path, want := range map[string][]string{

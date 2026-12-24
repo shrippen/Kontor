@@ -163,29 +163,12 @@ type room struct {
 }
 
 // hintsOf says of one book only what is known: a cover or a tag may lie in what
-// could not be read. Each hint tells the owner to do something, so none is given
-// that would harm this book: a folder that holds others is not to be moved.
+// could not be read.
 func hintsOf(book model.BookEntry, at room) []model.BookHint {
-	var out []model.BookHint
+	out := folderHints(book, at)
 	add := func(kind model.HintKind) { out = append(out, model.BookHint{Kind: kind, Book: book}) }
-
-	placed := at.want != "" && !book.Again
 	if at.want == "" && !book.Again {
 		add(model.BookHintNoPath)
-	}
-	right := placed && sameName(at.want) == sameName(book.Folder)
-	switch {
-	case right && at.holds:
-		add(model.BookHintHolds)
-	case at.holds, book.Folder == ".", placed && inside(oneName(book.Folder), oneName(at.want)):
-		add(model.BookHintNested)
-	default:
-		if kind := filesHint(book, at.taken); kind != "" {
-			add(kind)
-		}
-		if placed && !right {
-			out = append(out, model.BookHint{Kind: model.BookHintFolder, Book: book, Want: at.want, Taken: at.taken})
-		}
 	}
 	if book.ASIN == "" && book.Broken < book.Audio {
 		add(model.BookHintASIN)
@@ -195,6 +178,27 @@ func hintsOf(book model.BookEntry, at room) []model.BookHint {
 	}
 	if book.DescOther {
 		add(model.BookHintDesc)
+	}
+	return out
+}
+
+// folderHints are the hints for the folder of a book and the files in it. Each
+// tells the owner to do something, so none is given that would harm this book:
+// a folder that holds others is not to be moved.
+func folderHints(book model.BookEntry, at room) (out []model.BookHint) {
+	placed := at.want != "" && !book.Again
+	right := placed && sameName(at.want) == sameName(book.Folder)
+	switch {
+	case right && at.holds:
+		return []model.BookHint{{Kind: model.BookHintHolds, Book: book}}
+	case at.holds, book.Folder == ".", placed && inside(oneName(book.Folder), oneName(at.want)):
+		return []model.BookHint{{Kind: model.BookHintNested, Book: book}}
+	}
+	if kind := filesHint(book, at.taken); kind != "" {
+		out = append(out, model.BookHint{Kind: kind, Book: book})
+	}
+	if placed && !right {
+		out = append(out, model.BookHint{Kind: model.BookHintFolder, Book: book, Want: at.want, Taken: at.taken})
 	}
 	return out
 }
