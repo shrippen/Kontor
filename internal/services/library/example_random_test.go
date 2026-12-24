@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"path"
+	"strings"
 	"testing"
 
 	"golang.org/x/text/unicode/norm"
@@ -17,6 +18,13 @@ import (
 
 // composed is a name whose umlaut can also be written as two characters.
 const composed = "Bj\u00f6"
+
+// variousArtists is the album artist of a sampler.
+const variousArtists = "Various Artists"
+
+// samplersWanted is how many albums the rule for samplers must place in the
+// trials, so that it is tried at all.
+const samplersWanted = 20
 
 // exampleRules are path rules with what makes one album's folder depend on
 // more than its own tags.
@@ -41,7 +49,7 @@ func randomLibrary(t *testing.T, r *rand.Rand) *repos.Albums {
 	var folders []string
 	used := map[string]bool{}
 	for i := range 1 + r.IntN(6) {
-		artist, title := pick("Ann", "Bo", "Ann?", "Ann*", composed), pick("Fog", "Fog?", "Fog*", "Sea", "2001", composed)
+		artist, title := pick("Ann", "Bo", "Ann?", "Ann*", composed, variousArtists), pick("Fog", "Fog?", "Fog*", "Sea", "2001", composed)
 		tags := model.Tags{"ALBUM": {title}, "ALBUMARTIST": {artist}, "TITLE": {pick("A", "B")}, "DATE": {pick("2001", "2002", "")},
 			"COMPILATION": {pick("", "", "1")}, "DISCNUMBER": {pick("1", "2")}, "TRACKNUMBER": {"1"}}
 		folder := pick(artist+"/"+title, artist+"/2001 "+title, artist+"/2001", artist, "new/"+fmt.Sprint(i), planned(t, pick(exampleRules...), tags))
@@ -91,6 +99,7 @@ func planned(t *testing.T, text string, tags model.Tags) string {
 // The example never says otherwise than the trial it stands over, nor, for
 // the rules in use, than the maintenance.
 func TestExampleAgrees(t *testing.T) {
+	samplers := 0
 	for seed := range uint64(600) {
 		r := rand.New(rand.NewPCG(seed, 1))
 		albums := randomLibrary(t, r)
@@ -111,7 +120,36 @@ func TestExampleAgrees(t *testing.T) {
 			folders, _ := albums.Folders()
 			t.Fatalf("seed %d, %q in use, %q tried, albums %q: %s", seed, inUse, text, folders, why)
 		}
+		samplers += sampled(t, s, text)
 	}
+	if samplers < samplersWanted {
+		t.Errorf("the rule for samplers placed %d albums", samplers)
+	}
+}
+
+// sampled counts the albums the rules in text want among the samplers.
+func sampled(t *testing.T, s *Service, text string) int {
+	t.Helper()
+	rules, err := rulesOf(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firsts, among, err := s.firstTracks()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	n := 0
+	for _, f := range firsts {
+		to, err := place(rules, f, among)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasPrefix(to.dir, "Sampler/") {
+			n++
+		}
+	}
+	return n
 }
 
 // disagreement is what the example of text says against the trial or the

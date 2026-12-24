@@ -262,8 +262,10 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	// A scan midway may have stored an album where an older proposal
 	// wanted another: no move onto a folder in the catalogue.
 	taken := make(map[string]bool, len(cards))
+	var all []string
 	for _, c := range cards {
-		taken[c.Folder] = true
+		taken[model.FolderForm(c.Folder)] = true
+		all = append(all, c.Folder)
 	}
 	shut, err := s.albums.Shut()
 	if err != nil {
@@ -275,7 +277,7 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	var out []model.Hint
 	for _, c := range cards {
 		want := wanted[c.Folder]
-		if taken[want.Path] {
+		if taken[model.FolderForm(want.Path)] {
 			want = model.Wanted{}
 		}
 		out = append(out, checks.Hints(known(c, want, hidden, others))...)
@@ -291,7 +293,7 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	if err != nil {
 		return nil, err
 	}
-	out = append(out, checks.Bare(rest, slices.Collect(maps.Keys(taken)))...)
+	out = append(out, checks.Bare(rest, all)...)
 
 	strays, err := s.albums.Strays()
 	if err != nil {

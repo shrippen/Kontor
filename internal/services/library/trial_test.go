@@ -122,3 +122,48 @@ func TestTakenDecomposed(t *testing.T) {
 		t.Errorf("a move onto its own folder: %+v, %v", wanted, err)
 	}
 }
+
+// A soundtrack beside its artist left only the special rule, also with the
+// umlaut in its folder written as two characters.
+func TestEscapedDecomposed(t *testing.T) {
+	s, entry := decomposedAlbum(t)
+	entry.Tracks[0].Tags[model.TagReleaseType] = []string{"soundtrack"}
+	if err := s.albums.Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := paths.New(settings.Paths{Rules: []settings.PathRule{
+		{When: map[string]string{"albumtypes": "soundtrack"}, Path: "Soundtracks/$album/$title"}, {Path: "$albumartist/$album/$title"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.rules = rules
+
+	if err := s.want(); err != nil {
+		t.Fatal(err)
+	}
+	if wanted, err := s.albums.Wanted(); err != nil || wanted[decomposed].Rule != "albumtypes: soundtrack" {
+		t.Errorf("%+v, %v", wanted, err)
+	}
+}
+
+// A folder a scan has filled since it was proposed is offered to no other,
+// however its umlaut is written.
+func TestHintsTakenDecomposed(t *testing.T) {
+	s, entry := decomposedAlbum(t)
+	entry.Album.Folder = "new/Sea"
+	if err := s.albums.Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.albums.SetWanted(map[string]model.Wanted{"new/Sea": {Path: "Bj\u00f6/Sea"}}); err != nil {
+		t.Fatal(err)
+	}
+	hints, err := s.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range hints {
+		if h.Kind == model.HintFolder {
+			t.Errorf("%s is to go to %q, which is taken", h.Card.Folder, h.Want)
+		}
+	}
+}
