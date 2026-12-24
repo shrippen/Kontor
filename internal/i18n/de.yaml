@@ -706,6 +706,7 @@ arrival.problem.name: "Der Name dieses Ordners oder einer Datei darin ist nicht 
 arrival.problem.unread: "Kontor kann in diesem Ordner nicht alles lesen oder verschieben. Es lagert ihn nicht ein, sonst ginge etwas in den Papierkorb, das hier nicht steht:"
 arrival.stuck: Das Einlagern dieses Buchs ist noch nicht zu Ende.
 arrival.twin: "Mit dieser ASIN gibt es schon ein Buch in %s:"
+arrival.gone: "Dieses Buch liegt nicht mehr im Eingang: Sein Ordner wurde verschoben, umbenannt oder gelöscht, oder es wurde schon eingelagert. Mit diesem Klick wurde nichts eingelagert."
 arrival.apart: "Die Dateien liegen in mehreren Unterordnern, die nicht wie CDs heißen. Prüfe, ob das wirklich ein einziges Buch ist."
 arrival.joining: "Fügt die Dateien zusammen: %s %%"
 arrival.done: Die Vorschau ist fertig.

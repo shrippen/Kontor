@@ -21,6 +21,7 @@ type inboxView struct {
 	Skipped int
 	Hits    []string // the folders of prepare with a sure release (W-03)
 	Pick    bool     // folders can be picked: Watch writes
+	Gone    bool     // the book of the last request is no longer there
 	Upload  string   // what became of the upload before; "" none
 	Limit   int64    // the most bytes one upload may hold
 }
@@ -45,6 +46,7 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	view.Pick = s.inbox.Writes()
+	view.Gone = r.URL.Query().Get(goneKey) == goneSaid
 	view.Upload = uploadSaid(r)
 	view.Limit = uploadLimit
 	q := r.URL.Query()

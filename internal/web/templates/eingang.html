@@ -2,6 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.inbox"}}</h1>
 <p class="sub">{{if .Data.Results}}{{t $l "inbox.sum" (num $l (len .Data.Results))}}{{else if not .Data.Books}}{{t $l "inbox.none"}}{{end}}</p></div></div>
 <p class="sub">{{t $l "inbox.readonly"}}</p>
+{{if .Data.Gone}}<p class="callout callout-warn" role="status">{{t $l "arrival.gone"}}</p>{{end}}
 {{with .Data.Upload}}<p class="callout{{if ne . "done"}} callout-warn{{end}}" role="status">{{t $l (print "inbox.upload." .)}}</p>{{end}}
 {{if .Data.Pick}}<details class="fold"><summary>{{t $l "inbox.upload"}}</summary>
 <form class="panel-grid" method="post" action="/eingang/hochladen" enctype="multipart/form-data" data-upload data-limit="{{.Data.Limit}}" data-big="{{t $l "inbox.upload.toobig"}}" data-lost="{{t $l "inbox.upload.lost"}}" data-landing="{{t $l "inbox.upload.landing"}}">

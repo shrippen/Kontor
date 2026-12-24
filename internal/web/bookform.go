@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"kontor/internal/model"
@@ -79,9 +80,27 @@ var notDone = []struct {
 	{"settled", books.ErrSettled}, {"offer", books.ErrOffer}, {"seen", books.ErrSeen}, {"full", jobs.ErrFull},
 }
 
+// bookGone leads to the inbox, away from the page of a book that is no longer
+// there. Taken in with the change the page names, the button was pressed twice;
+// else its folder was moved, renamed or deleted, and the inbox says so.
+func (s *server) bookGone(w http.ResponseWriter, r *http.Request) {
+	to := "/eingang?" + goneKey + "=" + goneSaid
+	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	if err == nil {
+		if entry, err := s.history.Entry(id); err == nil && entry.State == model.StateApplied {
+			to = "/eingang"
+		}
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
+}
+
 // refuseBook shows the page once more, with the reason. What was typed is
 // saved and in its fields again, except for ErrLate, which says so.
 func (s *server) refuseBook(w http.ResponseWriter, r *http.Request, folder string, err error) {
+	if errors.Is(err, books.ErrNoBook) {
+		s.bookGone(w, r)
+		return
+	}
 	for _, reason := range notDone {
 		if !errors.Is(err, reason.known) {
 			continue

@@ -706,6 +706,7 @@ arrival.problem.name: "The name of this folder or of a file in it is not UTF-8. 
 arrival.problem.unread: "Kontor cannot read or move all of this folder. It does not take it in, or something not named here would go to the trash:"
 arrival.stuck: The storing of this book is not over yet.
 arrival.twin: "There is a book with this ASIN in %s already:"
+arrival.gone: "This book is no longer in the inbox: its folder was moved, renamed or deleted, or it was stored already. This click stored nothing."
 arrival.apart: "The files lie in several subfolders that are not named like discs. Check that this really is one book."
 arrival.joining: "Joining the files: %s %%"
 arrival.done: The preview is ready.

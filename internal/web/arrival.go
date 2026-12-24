@@ -2,7 +2,6 @@ package web
 
 import (
 	"encoding/json"
-	"errors"
 	"maps"
 	"net/http"
 	"net/url"
@@ -24,6 +23,9 @@ const (
 	editedWhy = "felder"
 	// newerField names a field a choice left as it was.
 	newerField = "neuer"
+	// goneKey says on the inbox page that the book asked about left it.
+	goneKey  = "buch"
+	goneSaid = "weg"
 )
 
 func (s *server) arrivalRoutes(mux *http.ServeMux) {
@@ -161,8 +163,7 @@ func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	// Gone, the book was taken in: the button was pressed twice.
-	if err := s.books.AskStore(folder, id); err != nil && !errors.Is(err, books.ErrNoBook) {
+	if err := s.books.AskStore(folder, id); err != nil {
 		s.refuseBook(w, r, folder, err)
 		return
 	}
