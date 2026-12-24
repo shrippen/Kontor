@@ -23,20 +23,22 @@ func TestArrivalHeld(t *testing.T) {
 		}
 	}
 	for why, label := range map[model.BookHeld]string{
-		model.HeldTried: "schon versucht", model.HeldFolders: "Ordner prüfen", model.HeldASIN: "ASIN fehlt", model.HeldTags: "Tags reichen nicht",
-		model.HeldTwin: "vielleicht doppelt", model.HeldLibrary: "Bibliothek nicht ganz lesbar", model.HeldAsk: "Länge wird geprüft",
-		model.HeldAway: "Audible antwortet nicht", model.HeldUnknown: "Audible kennt es nicht", model.HeldLength: "Länge weicht ab",
+		model.HeldTried: "schon versucht", model.HeldFolders: "Ordner prüfen", model.HeldASIN: "ASIN fehlt", model.HeldASINs: "ASIN passt nicht", model.HeldTags: "Tags reichen nicht",
+		model.HeldTwin: "vielleicht doppelt", model.HeldOwner: "von dir begonnen", model.HeldUnread: "nicht alles gelesen", model.HeldLibrary: "Bibliothek gesperrt", model.HeldScan: "wartet auf Einlesen", model.HeldAsk: "Länge wird geprüft",
+		model.HeldAway: "Audible antwortet nicht", model.HeldUnknown: "Länge unbekannt", model.HeldLength: "Länge weicht ab",
+		model.HeldBusy: "Audible ausgelastet", model.HeldAnswer: "Antwort passt nicht",
+		model.HeldMoving: "ändert sich noch", model.HeldRetry: "klappt gerade nicht",
 		model.HeldPlace: "Zielordner belegt", model.HeldFailed: "hat nicht geklappt",
 	} {
 		held(model.BookAuto{Held: why})
 		a.page(t, "/eingang", `<span class="pill">`+label+`</span>`)
-		a.page(t, arrivalAt("", fogArrival), "Nicht von selbst eingelagert: "+label)
+		a.page(t, arrivalAt("", fogArrival), "Noch nicht eingelagert: "+label)
 	}
 	held(model.BookAuto{Held: model.HeldFailed, Flaw: "no <room>"})
 	a.page(t, arrivalAt("", fogArrival), "<code>no &lt;room&gt;</code>")
 
 	held(model.BookAuto{Held: model.HeldShown})
-	if body := a.page(t, arrivalAt("", fogArrival)); strings.Contains(body, "Nicht von selbst") {
+	if body := a.page(t, arrivalAt("", fogArrival)); strings.Contains(body, "Noch nicht eingelagert") {
 		t.Error("a label for what the page shows anyway")
 	}
 }

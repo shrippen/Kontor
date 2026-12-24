@@ -1,6 +1,7 @@
 package books
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"time"
@@ -12,16 +13,17 @@ import (
 // round is what sure depends on besides the book itself, read once for all of them.
 type round struct {
 	s       *Service
+	now     time.Time
 	waiting []model.WaitingBook
 	tried   map[string]model.ChangeState // by folder: what lay there came in before
 	have    map[string]int               // the books of libraries and inbox, by twinKeys
-	shut    bool                         // folders of a library cannot be read
-	partial bool                         // a library is not all read yet
+	shut    string                       // libraries with folders that cannot be read
+	unread  string                       // libraries the catalogue may lack books of, and why
 	askFrom time.Time                    // Audible is left alone until then
 }
 
-func (s *Service) newRound() (round, error) {
-	out := round{s: s, have: map[string]int{}}
+func (s *Service) newRound(now time.Time) (round, error) {
+	out := round{s: s, now: now, have: map[string]int{}}
 	var err error
 	if out.waiting, err = s.in.Waiting.All(); err != nil {
 		return out, err
@@ -41,30 +43,63 @@ func (s *Service) newRound() (round, error) {
 				return out, err
 			}
 		}
-		shut, err := lib.Books.Shut()
-		if err != nil {
+		if err := out.look(lib); err != nil {
 			return out, err
 		}
-		cards, err := lib.Books.Cards()
-		if err != nil {
-			return out, err
-		}
-		for _, card := range cards {
-			out.count(card.Clean())
-		}
-		out.shut = out.shut || len(shut.Told()) > 0
-		out.partial = out.partial || lib.partial.Load()
 	}
 	return out, nil
 }
 
-// twinKeys are what two copies of one book have in common: the ASIN, or title and
-// authors.
+// look adds what a library has, and whether that may be less than there is.
+func (r *round) look(lib *shelf) error {
+	// Before the books: a scan that ends in between only makes them more.
+	unread, err := lib.unread()
+	if err != nil {
+		return err
+	}
+	shut, err := lib.Books.Shut()
+	if err != nil {
+		return err
+	}
+	cards, err := lib.Books.Cards()
+	if err != nil {
+		return err
+	}
+	for _, card := range cards {
+		r.count(card.Clean())
+	}
+	if len(shut.Told()) > 0 {
+		r.shut = joinWith(r.shut, lib.Name)
+	}
+	if unread {
+		now, err := r.s.Progress(lib.Name)
+		if err != nil {
+			return err
+		}
+		why := lib.Name
+		if now.Err != "" {
+			why += ": " + now.Err
+		}
+		r.unread = joinWith(r.unread, why)
+	}
+	return nil
+}
+
+func joinWith(list, one string) string {
+	if list == "" {
+		return one
+	}
+	return list + ", " + one
+}
+
+// twinKeys are what two copies of one book have in common: the ASIN, or authors and
+// title, the disc or part aside.
 func twinKeys(book model.Book) (out []string) {
 	if book.ASIN != "" {
 		out = append(out, "asin "+book.ASIN)
 	}
-	if title, authors := oneName(book.Title), writers(book.Authors); title != "" && authors != "" {
+	title, _, _ := partMark.cut(book.Title)
+	if authors := writers(book.Authors); title != "" && authors != "" {
 		out = append(out, "name "+title+"\n"+authors)
 	}
 	return out
@@ -76,38 +111,41 @@ func (r round) count(book model.Book) {
 	}
 }
 
-// held says why a book is not to be taken in by itself, or "" if it is sure. In
-// doubt it is held. errLater means that cannot be told yet.
-func (r round) held(book model.WaitingBook) (model.BookHeld, error) {
-	auto := noted(book)
-	if owned, err := r.owned(book); err != nil || owned {
-		return model.HeldShown, err
-	}
+// held says why a book is not to be taken in by itself, with more of that or "";
+// "" if it is sure. In doubt it is held.
+func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, err error) {
+	owned, err := r.owned(book)
+	failure := noted(book).Try
 	switch {
-	case auto.End != "" && auto.Files == shown(filesOf(book)):
-		return auto.End, nil
-	case r.tried[book.Folder] != "":
-		return model.HeldTried, nil
+	case err != nil:
+		return "", "", err
+	case owned:
+		return model.HeldOwner, "", nil
+	case book.Problem != "", mixOf(book) != nil:
+		return model.HeldShown, "", nil
+	case !r.s.wasRead(book):
+		return model.HeldUnread, "", nil
+	case holds(failure, book, r.now):
+		return failure.End, failure.Flaw, nil
+	case r.tried[book.Folder] != "" && !(r.tried[book.Folder] == model.StateFailed && failure.Fails > 0):
+		return model.HeldTried, "", nil // what failed for Kontor may be tried again
 	}
 	if why := r.flaw(book); why != "" {
-		return why, nil
+		return why, "", nil
 	}
-	if r.shut {
-		return model.HeldLibrary, nil
+	switch {
+	case r.shut != "":
+		return model.HeldLibrary, r.shut, nil
+	case r.unread != "":
+		return model.HeldScan, r.unread, nil
 	}
-	if r.partial {
-		return "", errLater
-	}
-	return r.lengthOff(book), nil
+	return r.lengthOff(book), "", nil
 }
 
-// owned says whether the page tells of the book by itself why it waits, or the owner
-// has begun with it.
+// owned says whether the owner has begun with the book.
 func (r round) owned(book model.WaitingBook) (bool, error) {
-	if book.Problem != "" || !r.s.wasRead(book) || mixOf(book) != nil {
-		return true, nil
-	}
-	if book.Draft != nil || book.Search != nil || book.Offer != nil || book.Taken != nil || book.Chosen != nil {
+	// What he did before Kontor noted it shows in these.
+	if noted(book).Owner || book.Draft != nil || book.Search != nil || book.Offer != nil || book.Taken != nil || book.Chosen != nil {
 		return true, nil
 	}
 	if book.Plan == 0 {
@@ -126,9 +164,11 @@ func (r round) flaw(book model.WaitingBook) model.BookHeld {
 	switch {
 	case len(unheard) > 0, Apart(book.Files[:book.Audio]):
 		return model.HeldFolders
-	case asinOf(book) == "":
+	case !allNumbered(book):
 		return model.HeldASIN
-	case !r.placed(book):
+	case asinOf(book) == "":
+		return model.HeldASINs
+	case !oneNamed(book), !r.placed(book):
 		return model.HeldTags
 	case slices.ContainsFunc(twinKeys(book.Wanted()), func(key string) bool { return r.have[key] > 1 }): // itself is one
 		return model.HeldTwin
@@ -153,13 +193,18 @@ func (r round) lengthOff(book model.WaitingBook) model.BookHeld {
 	case !answersFor(book), auto.Shop != r.s.shelves[book.Library].Shop:
 		return model.HeldAsk
 	case auto.Failures > 0:
-		return model.HeldAway
+		return cmp.Or(auto.Miss, model.HeldAsk)
 	case auto.Length == 0:
 		return model.HeldUnknown
 	case off > mostOff:
 		return model.HeldLength
 	}
 	return ""
+}
+
+// allNumbered says whether every audio file names something as its ASIN.
+func allNumbered(book model.WaitingBook) bool {
+	return !slices.ContainsFunc(book.Files[:book.Audio], func(f model.BookFile) bool { return f.Said.ASIN == "" })
 }
 
 // asinOf is the ASIN all audio files of a book name, or "".

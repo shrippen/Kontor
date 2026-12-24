@@ -82,20 +82,31 @@ func (e Edits) has(name BookField) bool {
 func (s *Service) Save(folder string, edits Edits) error {
 	s.turn.Lock()
 	defer s.turn.Unlock()
+	if len(edits) == 0 {
+		_, err := s.Arrival(folder)
+		return err
+	}
 	_, err := s.save(folder, edits)
 	return err
 }
 
 // save comes first in all the owner asks for: refused or not, what he typed
-// is kept, unless the book is on its way out (ErrLate). The caller holds turn until the job is queued, so no other request
-// changes the fields in between.
+// is kept and the book is his, unless it is on its way out (ErrLate). The caller
+// holds turn until the job is queued, so no other request changes the fields in
+// between.
 func (s *Service) save(folder string, edits Edits) (Arrival, error) {
 	found, err := s.Arrival(folder)
-	if err != nil || len(edits) == 0 {
+	if err != nil {
 		return found, err
 	}
 	if found.Storing || found.Open != 0 {
+		if len(edits) == 0 {
+			return found, nil // refused by who asks
+		}
 		return found, ErrLate
+	}
+	if err := s.begun(found.WaitingBook); err != nil || len(edits) == 0 {
+		return found, err
 	}
 	err = s.in.Waiting.Change(folder, func(book *model.WaitingBook) error {
 		redraft(book, edits.on(book.Wanted()))

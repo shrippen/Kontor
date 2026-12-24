@@ -55,7 +55,8 @@ type Library struct {
 type shelf struct {
 	Library
 	progress progress
-	partial  atomic.Bool // see Partial
+	partial  atomic.Bool  // see Partial
+	ended    atomic.Int64 // the changes the last scan saw, see unread
 	fixing   fixing
 	seen     looked
 }

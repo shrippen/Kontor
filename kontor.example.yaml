@@ -22,7 +22,8 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # those inbox folders alone; without libraries, all in auto is music.
 #
 # A book is stored by itself, unless read_only is on, if every audio file names
-# the same ASIN and the length is within a minute of what Audible says. For that
+# the same ASIN, title and authors, no title one of a disc or part, and the length
+# is within a minute of what Audible says. For that
 # Kontor sends the ASIN and the country below to audnex.us without being asked.
 # All other books wait for you; the inbox says why.
 #

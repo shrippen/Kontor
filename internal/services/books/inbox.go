@@ -77,7 +77,7 @@ func (s *Service) UseInbox(in Inbox) {
 	if in.Looks == nil {
 		in.Looks = jobs.New()
 	}
-	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, agreed: map[int64]string{}, auto: auto{skipped: map[string]bool{}}}
+	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, agreed: map[int64]string{}, auto: auto{rest: map[string]rest{}}}
 	for _, lib := range s.shelves {
 		if lib.Changes != nil {
 			lib.Changes.Guard(s.mayStore)

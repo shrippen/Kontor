@@ -49,17 +49,24 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 	known := found.fixing.changed()
 	var result Result
 	var todo map[string][]model.File
+	var ended int64
 	// First without the lock: a folder that does not answer must not hold up
 	// the changes of the others. look asks again, as the wait can be long.
 	if err = identify(found); err == nil {
 		err = still(func() error {
 			var err error
+			if ended, err = found.changesEnded(); err != nil {
+				return err
+			}
 			result, todo, err = s.look(ctx, found)
 			return err
 		})
 	}
 	if err == nil {
 		err = s.readAll(ctx, found, todo)
+	}
+	if err == nil {
+		found.ended.Store(ended)
 	}
 	found.partial.Store(err != nil)
 
@@ -74,6 +81,21 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 		s.autoStart() // it is known now which books are there
 	}
 	return result, err
+}
+
+// changesEnded counts the changes of the library; none where nothing is changed.
+func (l *shelf) changesEnded() (int64, error) {
+	if l.Changes == nil {
+		return 0, nil
+	}
+	return l.Changes.Ended()
+}
+
+// unread says whether the catalogue may lack a book: not all is read, or a change
+// ended since, by whom ever.
+func (l *shelf) unread() (bool, error) {
+	ended, err := l.changesEnded()
+	return l.partial.Load() || ended != l.ended.Load(), err
 }
 
 // look compares the folders with the catalogue: it drops the books that are

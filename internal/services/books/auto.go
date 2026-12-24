@@ -1,10 +1,13 @@
 package books
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,20 +35,33 @@ const (
 	// mostOff is how much the files of a sure book may be longer or shorter than
 	// Audible says.
 	mostOff = time.Minute
-	// askPause is the wait after a question without an answer. It doubles each time
-	// for the book, and holds once for all others.
+	// askPause is the wait after a question without an answer, and after a book that
+	// could not be taken in. It doubles each time for the book; after a question it
+	// holds once for all others.
 	askPause = 10 * time.Minute
 	// askLongest is the longest such wait.
 	askLongest = 24 * time.Hour
 )
 
-// errLater is no fault of the book: a later round tries it again.
-var errLater = errors.New("the book is taken in later")
+var (
+	// errHeld means something holds the book by now: the next look says what.
+	errHeld = errors.New("the book is not sure any more")
+	// errMoving means somebody writes to the files; the next pass knows more.
+	errMoving = errors.New("the files of the book still change")
+)
 
-// auto is what the rounds share.
+// auto is what the rounds share. No way out of a job may lead to the same one at once,
+// also when nothing can be stored: askFrom and rest hold without the database.
 type auto struct {
 	taking, asking bool
-	skipped        map[string]bool // those that ended with errLater in this round
+	askFrom        time.Time       // Audible is left alone until then
+	rest           map[string]rest // by folder
+}
+
+// rest is a book that is not tried before until; zero: not in this round.
+type rest struct {
+	until time.Time
+	held  model.BookHeld // what to say meanwhile, if nothing else holds it
 }
 
 // autoStart begins a round: it looks which waiting books are sure, and has them taken
@@ -54,57 +70,60 @@ func (s *Service) autoStart() {
 	if s.in == nil || !s.in.Queue.Serving() {
 		return
 	}
+	now := time.Now()
 	s.turn.Lock()
-	s.in.auto.skipped = map[string]bool{}
+	maps.DeleteFunc(s.in.auto.rest, func(_ string, one rest) bool { return !now.Before(one.until) })
 	s.turn.Unlock()
-	s.sift()
+	s.sift("")
 }
 
 // sift is sifted with its failure told: nobody waits for it.
-func (s *Service) sift() {
-	if err := s.sifted(time.Now()); err != nil {
+func (s *Service) sift(over string) {
+	if err := s.sifted(time.Now(), over); err != nil {
 		slog.Error("look for sure audiobooks", "err", err)
 	}
 }
 
 // sifted notes with each waiting book why it is held, and queues the next to take in
-// and the next to ask about.
-func (s *Service) sifted(now time.Time) error {
+// and the next to ask about. over is the book whose job calls this as its last act: it
+// still counts as busy.
+func (s *Service) sifted(now time.Time, over string) error {
 	s.turn.Lock()
 	defer s.turn.Unlock()
-	round, err := s.newRound()
+	round, err := s.newRound(now)
 	if err != nil {
 		return err
 	}
 
 	take, ask := "", ""
 	for _, book := range round.waiting {
-		if s.shelves[book.Library] == nil || s.busy(book.Folder) {
+		if s.shelves[book.Library] == nil || book.Folder != over && s.busy(book.Folder) {
 			continue
 		}
-		held, err := round.held(book)
-		if errors.Is(err, errLater) {
-			continue
-		}
+		held, flaw, err := round.held(book)
 		if err != nil {
 			return err
 		}
-		if err := s.tell(book, held); err != nil {
-			return err
-		}
+		resting, rests := s.in.auto.rest[book.Folder]
 		switch {
-		case held == "" && take == "" && !s.in.auto.skipped[book.Folder]:
-			take = book.Folder
-		case ask == "" && round.asks(book, held, now):
+		case held == "" && rests:
+			held = resting.held
+		case held == "":
+			held, take = model.HeldNext, cmp.Or(take, book.Folder)
+		case ask == "" && round.asks(book, held) && !now.Before(s.in.auto.askFrom):
 			ask = book.Folder
+		}
+		if err := s.tell(book, held, flaw); err != nil {
+			return err
 		}
 	}
 	return errors.Join(s.queueTake(take), s.queueAsk(ask))
 }
 
 // asks says whether Audible is to be asked about a book now, all else being right.
-func (r round) asks(book model.WaitingBook, held model.BookHeld, now time.Time) bool {
-	return (held == model.HeldAsk || held == model.HeldAway) && due(book, now) && !now.Before(r.askFrom)
+func (r round) asks(book model.WaitingBook, held model.BookHeld) bool {
+	return slices.Contains([]model.BookHeld{model.HeldAsk, model.HeldAway, model.HeldBusy, model.HeldAnswer}, held) &&
+		due(book, r.now) && !r.now.Before(r.askFrom)
 }
 
 // busy says whether a job of the owner is about the book.
@@ -113,11 +132,19 @@ func (s *Service) busy(folder string) bool {
 }
 
 // tell keeps why a book is held, for the page.
-func (s *Service) tell(book model.WaitingBook, held model.BookHeld) error {
-	if held == noted(book).Held {
+func (s *Service) tell(book model.WaitingBook, held model.BookHeld, flaw string) error {
+	if auto := noted(book); held == auto.Held && flaw == auto.Flaw {
 		return nil
 	}
-	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Held = held })
+	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Held, auto.Flaw = held, flaw })
+}
+
+// begun notes that the book is the owner's from now on.
+func (s *Service) begun(book model.WaitingBook) error {
+	if noted(book).Owner {
+		return nil
+	}
+	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Owner = true })
 }
 
 func noted(book model.WaitingBook) model.BookAuto {
@@ -140,24 +167,24 @@ func (s *Service) note(folder string, change func(*model.BookAuto)) error {
 	return err
 }
 
-// end notes that a book is not taken in by itself as long as its files are these.
-func (s *Service) end(book model.WaitingBook, why model.BookHeld, flaw string) error {
-	return s.note(book.Folder, func(auto *model.BookAuto) {
-		auto.Held, auto.End, auto.Flaw, auto.Files = why, why, flaw, shown(filesOf(book))
-	})
+// holds says whether a try that failed still keeps the book, with its files, from another.
+func holds(failure model.BookTry, book model.WaitingBook, now time.Time) bool {
+	return failure.End != "" && failure.Files == shown(filesOf(book)) && (failure.Again.IsZero() || now.Before(failure.Again))
+}
+
+// pauseAfter is the wait after so many failures in a row.
+func pauseAfter(failures int) time.Duration {
+	wait := askPause
+	for i := 1; i < failures && wait < askLongest; i++ {
+		wait *= 2
+	}
+	return min(wait, askLongest)
 }
 
 // due says whether Audible may be asked about a book again.
 func due(book model.WaitingBook, now time.Time) bool {
 	auto := noted(book)
-	if auto.Failures == 0 || !answersFor(book) {
-		return true
-	}
-	wait := askPause
-	for i := 1; i < auto.Failures && wait < askLongest; i++ {
-		wait *= 2
-	}
-	return !now.Before(auto.Asked.Add(min(wait, askLongest)))
+	return auto.Failures == 0 || !answersFor(book) || !now.Before(auto.Asked.Add(pauseAfter(auto.Failures)))
 }
 
 // answersFor says whether the last question was about the ASIN of the files.
@@ -193,16 +220,25 @@ func full(err error) error {
 	return err
 }
 
-// askLength asks Audible for the length of a book, by its ASIN alone.
+// askLength asks Audible for the length of a book, by its ASIN alone, and has the next
+// job queued.
 func (s *Service) askLength(ctx context.Context, folder string) error {
-	defer func() {
-		s.turn.Lock()
-		s.in.auto.asking = false
-		s.turn.Unlock()
-		if ctx.Err() == nil {
-			s.sift()
-		}
-	}()
+	err := s.askedLength(ctx, folder)
+	s.turn.Lock()
+	s.in.auto.asking = false
+	if err != nil {
+		s.in.auto.askFrom = time.Now().Add(askPause)
+	}
+	s.turn.Unlock()
+	if ctx.Err() == nil {
+		s.sift("")
+	}
+	return err
+}
+
+// askedLength keeps the question as one without an answer before it asks: if the answer
+// is lost, by a crash or a full disk, the pause holds.
+func (s *Service) askedLength(ctx context.Context, folder string) error {
 	book, err := s.in.Waiting.Get(folder)
 	if errors.Is(err, repos.ErrNoBook) {
 		return nil
@@ -213,6 +249,16 @@ func (s *Service) askLength(ctx context.Context, folder string) error {
 	asin, shop := asinOf(book), s.shelves[book.Library].Shop
 	if asin == "" {
 		return nil // its files changed meanwhile
+	}
+	err = s.note(folder, func(auto *model.BookAuto) {
+		if auto.ASIN != asin || auto.Shop != shop {
+			auto.Failures = 0
+		}
+		auto.ASIN, auto.Shop, auto.Asked, auto.Length, auto.Miss = asin, shop, time.Now(), 0, ""
+		auto.Failures++
+	})
+	if err != nil {
+		return err
 	}
 
 	found, err := s.in.Audnexus.Book(ctx, asin, shop)
@@ -227,55 +273,74 @@ func (s *Service) askLength(ctx context.Context, folder string) error {
 	}
 	if err != nil {
 		slog.Warn("ask Audible for the length of a book; trying again later", "folder", folder, "err", err)
+		return s.note(folder, func(auto *model.BookAuto) { auto.Miss = missOf(err) })
 	}
-	return s.note(folder, func(auto *model.BookAuto) {
-		if auto.ASIN != asin || auto.Shop != shop {
-			auto.Failures = 0
-		}
-		auto.ASIN, auto.Shop, auto.Asked, auto.Length = asin, shop, time.Now(), 0
-		if err != nil {
-			auto.Failures++
-			return
-		}
-		auto.Failures, auto.Length = 0, max(found.Length, 0)
-	})
+	return s.note(folder, func(auto *model.BookAuto) { auto.Failures, auto.Length = 0, max(found.Length, 0) })
+}
+
+// missOf is the label for a question without an answer.
+func missOf(err error) model.BookHeld {
+	switch reasonOf(err) {
+	case reasonBusy:
+		return model.HeldBusy
+	case reasonAnswer:
+		return model.HeldAnswer
+	}
+	return model.HeldAway
 }
 
 // take takes one book in and goes on with the next.
 func (s *Service) take(ctx context.Context, folder string) error {
 	book, err := s.takeSure(ctx, folder)
-	if ctx.Err() == nil {
-		err = s.taken(book, err)
+	resting := rest{held: model.HeldMoving}
+	if errors.Is(err, errHeld) {
+		resting.held = model.HeldNext // it is over already, else the look says what
+	}
+	if err != nil && ctx.Err() == nil && s.failed(book, err) != nil {
+		resting = rest{until: time.Now().Add(askPause), held: model.HeldRetry} // the book cannot say it
 	}
 	s.turn.Lock()
 	s.in.auto.taking = false
 	if err != nil {
-		s.in.auto.skipped[folder] = true
+		s.in.auto.rest[folder] = resting
 	}
 	s.turn.Unlock()
 	if ctx.Err() == nil {
-		s.sift()
+		s.sift(folder)
 	}
 	return nil // the book says what went wrong
 }
 
-// taken keeps with the book why it was not taken in, and returns what a later round
-// tries again.
-func (s *Service) taken(book model.WaitingBook, err error) error {
-	switch {
-	case err == nil:
-		slog.Info("audiobook import done", "folder", book.Folder)
-		return nil
-	case errors.Is(err, errLater), errors.Is(err, errChanged), errors.Is(err, errEdited), errors.Is(err, repos.ErrNoBook), change.Unwritable(err):
-		slog.Warn("import an audiobook; trying again later", "folder", book.Folder, "err", err)
-		return err
-	}
+// failed keeps with the book why it was not taken in, and when that is tried again:
+//
+//	it changed or is held by now      the next round, which says why
+//	its folder or library is no good  after a short pause: looking costs little
+//	a fault of its own                not with these files
+//	all else, such as a full disk     after a pause that grows
+func (s *Service) failed(book model.WaitingBook, err error) error {
 	slog.Warn("import an audiobook", "folder", book.Folder, "err", err)
-	why := model.HeldFailed
-	if errors.As(err, new(*change.TakenError)) {
-		why = model.HeldPlace
+	if errors.Is(err, errHeld) || errors.Is(err, errMoving) || errors.Is(err, errChanged) || errors.Is(err, errEdited) || errors.Is(err, repos.ErrNoBook) {
+		return nil
 	}
-	return s.end(book, why, err.Error())
+	failure := model.BookTry{End: model.HeldRetry, Flaw: err.Error(), Files: shown(filesOf(book)), Fails: 1}
+	if last := noted(book).Try; last.Files == failure.Files {
+		failure.Fails += last.Fails
+	}
+	wait := pauseAfter(failure.Fails)
+	switch {
+	case errors.Is(err, change.ErrTaken):
+		failure.End, wait = model.HeldPlace, askPause
+	case change.Unwritable(err):
+		wait = askPause
+	case errors.Is(err, change.ErrImported):
+		failure.End, wait = model.HeldTwin, 0
+	case errors.Is(err, errDamaged):
+		failure.End, wait = model.HeldFailed, 0
+	}
+	if wait > 0 {
+		failure.Again = time.Now().Add(wait)
+	}
+	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Try = failure })
 }
 
 // takeSure makes the preview of a book and takes it in, if it is still sure then:
@@ -287,7 +352,7 @@ func (s *Service) takeSure(ctx context.Context, folder string) (model.WaitingBoo
 	}
 	now := s.shelves[book.Library].unit(ctx, folder)
 	if now.err != nil || !now.quiet(time.Now().Add(-s.in.Quiet)) {
-		return book, errLater
+		return book, errMoving
 	}
 	if err := s.preview(ctx, folder, model.OriginAuto); err != nil {
 		return book, err
@@ -300,26 +365,30 @@ func (s *Service) takeSure(ctx context.Context, folder string) (model.WaitingBoo
 		return book, err
 	}
 	if planned.Change == nil {
-		return book, errLater
+		return book, ErrNoPreview
 	}
-	return book, s.takeIn(planned, planned.Change.ID)
+	if err := s.takeIn(planned, planned.Change.ID); err != nil {
+		return book, err
+	}
+	slog.Info("audiobook import done", "folder", folder)
+	return book, nil
 }
 
-// stillSure returns the book of a folder, or errLater if anything holds it now.
+// stillSure returns the book of a folder, or errHeld if anything holds it now.
 func (s *Service) stillSure(folder string) (model.WaitingBook, error) {
-	round, err := s.newRound()
+	round, err := s.newRound(time.Now())
 	if err != nil {
-		return model.WaitingBook{Folder: folder}, err
+		return model.WaitingBook{BookEntry: model.BookEntry{Folder: folder}}, err
 	}
 	for _, book := range round.waiting {
 		if book.Folder != folder {
 			continue
 		}
-		held, err := round.held(book)
+		held, _, err := round.held(book)
 		if err == nil && held != "" {
-			err = errLater
+			err = errHeld
 		}
 		return book, err
 	}
-	return model.WaitingBook{Folder: folder}, errLater
+	return model.WaitingBook{BookEntry: model.BookEntry{Folder: folder}}, repos.ErrNoBook
 }

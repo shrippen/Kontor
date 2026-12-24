@@ -46,6 +46,10 @@ func markOf(words string) mark {
 	}
 }
 
+// partWord is a word for a disc or a part anywhere in a title, with or without a number:
+// "Fog (Disc One)".
+var partWord = regexp.MustCompile(`(?i)(?:^|\P{L})(?:` + partWords + `)(?:\P{L}|$)`)
+
 // cut takes the mark off a title. name is the title in the form to compare, no the
 // number as written, or "". rest is what stood behind the mark: "whole", or the
 // title of the book, "Saga CD 1 (Fog)". If nothing else names the book, "(CD 1)
@@ -196,6 +200,15 @@ func (m Mix) Seen() string {
 	data, _ := json.Marshal(m) // plain values
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:8])
+}
+
+// oneNamed says whether all audio files name the very same title and authors, and none
+// the disc or part it is of: then that is the name of the whole book.
+func oneNamed(book model.WaitingBook) bool {
+	first := book.Files[0].Said
+	return !partWord.MatchString(book.Wanted().Title) && !slices.ContainsFunc(book.Files[:book.Audio], func(f model.BookFile) bool {
+		return f.Said.Title != first.Title || !slices.Equal(f.Said.Authors, first.Authors)
+	})
 }
 
 // heard says whether it is known what the files name: not of a book listed

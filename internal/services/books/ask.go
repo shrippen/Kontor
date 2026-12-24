@@ -150,13 +150,27 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	return out, nil
 }
 
-// Held says why the book is not taken in by itself, or "" if the page shows that anyway.
+// Held says why the book is not taken in by itself, or "" if the page shows that
+// anyway or nothing would be.
 func (a Arrival) Held() model.BookHeld {
 	auto := noted(a.WaitingBook)
-	if auto.Held == model.HeldShown || a.Problem != "" || a.Mix != nil || a.Draft != nil || a.Change != nil || a.Open != 0 {
+	switch {
+	case a.Problem != "", a.Mix != nil, a.Open != 0, a.Change != nil && (auto.Owner || a.Change.Origin != model.OriginAuto):
+		return "" // a preview of Kontor's own says nothing of the doubt that came after it
+	case auto.Owner, a.Draft != nil:
+		return model.HeldOwner // told at once, before the next round
+	case auto.Held == model.HeldShown, auto.Held == model.HeldNext && !a.Writes:
 		return ""
 	}
 	return auto.Held
+}
+
+// HeldMore is what Held says no more than, such as an error; or "".
+func (a Arrival) HeldMore() string {
+	if auto := noted(a.WaitingBook); auto.Held == a.Held() {
+		return auto.Flaw
+	}
+	return ""
 }
 
 // aside parts the hidden files of a book into audio nobody would hear of, and others.
@@ -214,9 +228,6 @@ func (s *Service) AskPreview(folder string, edits Edits) error {
 	}
 	if err == nil {
 		err = complete(found.Wanted())
-	}
-	if err == nil {
-		err = s.end(found.WaitingBook, model.HeldShown, "") // the owner has it in hand
 	}
 	if err == nil {
 		err = s.in.Waiting.SetPlan(folder, found.Work, 0)
@@ -279,6 +290,9 @@ func (s *Service) StoreMixed(folder string, id int64, shown string) error {
 	}
 	if found.Mix != nil && found.Mix.Seen() != shown {
 		return ErrMixed
+	}
+	if err := s.begun(found.WaitingBook); err != nil {
+		return err
 	}
 	return s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(context.Context) error { return s.takeSaid(found, id, shown) }})
 }

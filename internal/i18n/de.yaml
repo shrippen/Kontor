@@ -830,7 +830,7 @@ vgmdb.step3: Kontor öffnet sich mit dem Gelesenen; wähle dein Album und bestä
 # Hörbücher im Eingang (G-01)
 arrival.title: Hörbuch im Eingang
 arrival.books: Hörbücher
-arrival.hint: "Kontor lagert ein Buch von selbst ein, wenn alle Dateien dieselbe ASIN nennen und die Länge auf höchstens eine Minute zu Audible passt. Sonst öffne es und lass dir die Vorschau zeigen."
+arrival.hint: "Kontor lagert ein Buch von selbst ein, wenn alle Dateien dieselbe ASIN, denselben Titel und dieselben Autoren nennen und die Länge auf höchstens eine Minute zu Audible passt. Sonst öffne es und lass dir die Vorschau zeigen."
 arrival.library: Kommt nach
 arrival.for: "Hörbuch für %s"
 arrival.new: neu
@@ -844,18 +844,27 @@ arrival.short.several: mehrere Bücher?
 arrival.short.broken: nicht lesbar
 arrival.short.name: Name nicht UTF-8
 arrival.short.unread: nicht alles lesbar
-arrival.held: "Nicht von selbst eingelagert:"
+arrival.held: "Noch nicht eingelagert:"
+arrival.held.owner: von dir begonnen
+arrival.held.unread: nicht alles gelesen
 arrival.held.tried: schon versucht
 arrival.held.folders: Ordner prüfen
 arrival.held.asin: ASIN fehlt
+arrival.held.asins: ASIN passt nicht
 arrival.held.tags: Tags reichen nicht
 arrival.held.twin: vielleicht doppelt
-arrival.held.library: Bibliothek nicht ganz lesbar
+arrival.held.library: Bibliothek gesperrt
+arrival.held.scan: wartet auf Einlesen
 arrival.held.ask: Länge wird geprüft
 arrival.held.away: Audible antwortet nicht
-arrival.held.unknown: Audible kennt es nicht
+arrival.held.busy: Audible ausgelastet
+arrival.held.answer: Antwort passt nicht
+arrival.held.unknown: Länge unbekannt
 arrival.held.length: Länge weicht ab
+arrival.held.next: kommt als Nächstes
+arrival.held.moving: ändert sich noch
 arrival.held.place: Zielordner belegt
+arrival.held.retry: klappt gerade nicht
 arrival.held.failed: hat nicht geklappt
 arrival.problem.loose: "Diese Dateien liegen lose im Ordner der Bibliothek. Kontor kann nicht wissen, welche zu einem Buch gehören: Lege jedes Buch in einen eigenen Ordner."
 arrival.problem.several: "Hier liegt eine fertige m4b neben anderen Audiodateien. Eine m4b ist ein ganzes Buch; Kontor lagert den Ordner nicht ein, damit keine ungehört im Papierkorb landet. Lege jedes Buch in einen eigenen Ordner."

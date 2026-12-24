@@ -830,7 +830,7 @@ vgmdb.step3: Kontor opens with what was read; choose your album and confirm.
 # Audiobooks in the inbox (G-01)
 arrival.title: Audiobook in the inbox
 arrival.books: Audiobooks
-arrival.hint: "Kontor stores a book by itself if all files name the same ASIN and the length is within a minute of what Audible says. Otherwise open it and ask for the preview."
+arrival.hint: "Kontor stores a book by itself if all files name the same ASIN, title and authors and the length is within a minute of what Audible says. Otherwise open it and ask for the preview."
 arrival.library: Goes to
 arrival.for: "Audiobook for %s"
 arrival.new: new
@@ -844,18 +844,27 @@ arrival.short.several: several books?
 arrival.short.broken: cannot be read
 arrival.short.name: name is not UTF-8
 arrival.short.unread: not all readable
-arrival.held: "Not stored by itself:"
+arrival.held: "Not stored yet:"
+arrival.held.owner: begun by you
+arrival.held.unread: not all read
 arrival.held.tried: tried before
 arrival.held.folders: check the folders
 arrival.held.asin: no ASIN
+arrival.held.asins: ASIN does not fit
 arrival.held.tags: tags do not suffice
 arrival.held.twin: maybe a duplicate
-arrival.held.library: library not all readable
+arrival.held.library: library shut
+arrival.held.scan: library not read yet
 arrival.held.ask: length being checked
 arrival.held.away: Audible does not answer
-arrival.held.unknown: unknown to Audible
+arrival.held.busy: Audible is busy
+arrival.held.answer: answer does not fit
+arrival.held.unknown: length unknown
 arrival.held.length: length differs
+arrival.held.next: comes next
+arrival.held.moving: files still change
 arrival.held.place: target folder taken
+arrival.held.retry: does not work now
 arrival.held.failed: did not work
 arrival.problem.loose: "These files lie loose in the folder of the library. Kontor cannot know which of them are one book: put each book into a folder of its own."
 arrival.problem.several: "A finished m4b lies here beside other audio files. An m4b is a whole book; Kontor does not store the folder, so that none ends in the trash unheard. Put each book into a folder of its own."

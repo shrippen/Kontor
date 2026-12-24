@@ -15,6 +15,10 @@ func (s *Service) NextRun() (int64, error) { return s.changes.NextRun() }
 // their steps.
 func (s *Service) OfRun(run int64) ([]model.Change, error) { return s.changes.OfRun(run) }
 
+// Ended counts the changes that altered the library: with a number the catalogue was read
+// at, it tells whether it is older than they are.
+func (s *Service) Ended() (int64, error) { return s.changes.Ended() }
+
 // Newer returns the newest change that had better go back before these, or 0. It hinders
 // nothing: see repos.Changes.
 func (s *Service) Newer(changes []model.Change) (int64, error) { return s.changes.Newer(changes) }

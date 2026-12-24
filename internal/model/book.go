@@ -188,36 +188,57 @@ type WaitingBook struct {
 // BookAuto is what is known of a waiting book that may be taken in by itself.
 type BookAuto struct {
 	Held BookHeld // why it waits, as last told
+	Flaw string   // more of that, or ""
+
+	// Owner says that the owner has begun with it. It stays so until the book
+	// leaves the inbox, whatever came of it and whichever files come.
+	Owner bool
 
 	// The last question to Audible, for the length. It holds for any files.
 	ASIN, Shop string
 	Asked      time.Time
 	Failures   int           // questions without an answer since the last with one
-	Length     time.Duration // as Audible has it; 0: no such book there
+	Miss       BookHeld      // why the last had none; "": not known
+	Length     time.Duration // as Audible has it; 0: no such book or no length there
 
-	// What ended the try, and the files it was for: with others it is over.
-	End   BookHeld
-	Flaw  string // the error, or ""
-	Files string
+	Try BookTry
+}
+
+// BookTry is the last try to take a book in that failed.
+type BookTry struct {
+	End   BookHeld  // "" for none
+	Flaw  string    // the error
+	Files string    // those it was for: with others it counts no more
+	Fails int       // in a row
+	Again time.Time // it is tried again then; zero: not with these files
 }
 
 // BookHeld is why a book of the inbox is not taken in by itself; "" for nothing.
 type BookHeld string
 
 const (
-	HeldShown   BookHeld = "shown"   // the page says it anyway, or the owner has it in hand
+	HeldShown   BookHeld = "shown"   // the page says it anyway
+	HeldOwner   BookHeld = "owner"   // the owner has begun with it
+	HeldUnread  BookHeld = "unread"  // not all of it could be read yet
 	HeldTried   BookHeld = "tried"   // it was taken in before
 	HeldFolders BookHeld = "folders" // its audio files do not all lie as those of one book
-	HeldASIN    BookHeld = "asin"    // not every file names the same ASIN
-	HeldTags    BookHeld = "tags"    // the tags do not tell where it goes
+	HeldASIN    BookHeld = "asin"    // a file names no ASIN
+	HeldASINs   BookHeld = "asins"   // they name several, or what is none
+	HeldTags    BookHeld = "tags"    // the tags do not surely tell where it goes
 	HeldTwin    BookHeld = "twin"    // the libraries or the inbox may have it already
 	HeldLibrary BookHeld = "library" // folders of a library cannot be read: it may lie there
+	HeldScan    BookHeld = "scan"    // a library is not read since it changed: the same
 	HeldAsk     BookHeld = "ask"     // Audible is still to be asked
-	HeldAway    BookHeld = "away"    // Audible did not answer; it is asked again
+	HeldAway    BookHeld = "away"    // Audible did not answer; it is asked again, as after the next two
+	HeldBusy    BookHeld = "busy"    // it wants fewer questions
+	HeldAnswer  BookHeld = "answer"  // its answer is not about this book, or cannot be read
 	HeldUnknown BookHeld = "unknown" // Audible does not know the ASIN, or no length
 	HeldLength  BookHeld = "length"  // it is longer or shorter there
-	HeldPlace   BookHeld = "place"   // its folder in the library is taken
-	HeldFailed  BookHeld = "failed"  // see Flaw
+	HeldNext    BookHeld = "next"    // nothing: it is sure, and its turn comes
+	HeldMoving  BookHeld = "moving"  // its files still change
+	HeldPlace   BookHeld = "place"   // its folder in the library is taken; it is looked at again
+	HeldRetry   BookHeld = "retry"   // it failed, see Flaw, and is tried again
+	HeldFailed  BookHeld = "failed"  // it failed for good
 )
 
 // Wanted is the book as it shall be taken in, in its clean form: what its files
