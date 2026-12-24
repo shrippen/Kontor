@@ -262,3 +262,71 @@ func TestBackOldPreview(t *testing.T) {
 		t.Errorf("of the book itself: %d", got)
 	}
 }
+
+// A change that took another book from the same place is not named, though that has a file
+// of the same name, or even the same cover.
+func TestBackTellsNoOther(t *testing.T) {
+	const cover = "one picture for both"
+	for name, lose := range map[string]func(t *testing.T, w intake){
+		"renamed": func(t *testing.T, w intake) { must(t, os.Rename(w.annPath("Fog"), w.annPath("Mine"))) },
+		"deleted": func(t *testing.T, w intake) { must(t, os.RemoveAll(w.annPath("Fog"))) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := sound(t, map[string]audio{"Ann/x/a.m4b": {"Fog", "Ann"}})
+			write(t, w.annPath("x/cover.jpg"), cover)
+			write(t, w.annPath("x/desc.txt"), "of Fog")
+			w.rescan(t)
+			w.inTurn(t, [][]string{{"Ann/x"}})
+			lose(t, w)
+			testkit.Audio(t, w.annPath("Fog/Fog.m4b"), model.Tags{"ALBUM": {"Sun"}, "ARTIST": {"Ann"}})
+			write(t, w.annPath("Fog/cover.jpg"), cover)
+			write(t, w.annPath("Fog/desc.txt"), "of Sun")
+			w.move(t, "Ann/Fog", "Ann/Sun")
+			if got := w.back(t, 1); got != "0 of 1, Fog gone" {
+				t.Error(got)
+			}
+		})
+	}
+}
+
+// A text that lies behind a link now is as it was: the link is the reason, and named.
+func TestBackTextLinked(t *testing.T) {
+	for _, linked := range []string{"Ann", "Ann/Fog"} {
+		t.Run(linked, func(t *testing.T) {
+			w := sound(t, map[string]audio{"Ann/Fog/Fog.m4b": {"Fog", "Ann"}})
+			write(t, w.annPath("Fog/desc.txt"), "M\xfcller")
+			w.texted(t)
+			at := filepath.Join(w.library(), linked)
+			must(t, os.Rename(at, at+" Lee"))
+			must(t, os.Symlink(at+" Lee", at))
+			if got := w.back(t, 1); got != "0 of 1, Fog over" {
+				t.Error(got)
+			}
+			if now, err := w.Fixing(novels); err != nil || !slices.Equal(now.Skipped[0].Files, []string{linked}) {
+				t.Errorf("%+v %v", now, err)
+			}
+			must(t, os.Remove(at))
+			must(t, os.Rename(at+" Lee", at))
+			w.steps(t, "1: 1 of 1")
+		})
+	}
+}
+
+// An import whose book was moved on since has nothing to do with the place any more, and
+// could not go back first.
+func TestBackMovedImport(t *testing.T) {
+	w := newIntake(t)
+	w.fog(t)
+	w.pass(t)
+	w.holding(t)()
+	fog := w.planned(t, fogFolder, fogBook)
+	w.stored(t, fog)
+	home := fog.Change.Folder
+	w.move(t, home, "Ann Lee/New")
+	testkit.Audio(t, filepath.Join(w.library(), home, "b.m4b"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob"}})
+	made, err := w.changes[novels].Get(w.move(t, home, "Bob/Sea"))
+	must(t, err)
+	if got := w.newer(t, []model.Change{made}); got != 0 {
+		t.Errorf("change %d, want none", got)
+	}
+}

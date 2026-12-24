@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"kontor/internal/model"
@@ -96,7 +97,7 @@ func (w world) undoes(t *testing.T, made model.Change, goes bool) {
 	t.Helper()
 	before := w.exact(t)
 	_, err := w.good().Undo(made.ID)
-	if (err == nil) != goes || errors.As(err, new(*change.LaterError)) {
+	if (err == nil) != goes || err != nil && strings.Contains(err.Error(), "from change") {
 		t.Errorf("%v, want it to go: %v", err, goes)
 	}
 	if err != nil && (!maps.Equal(w.exact(t), before) || w.state(t, made.ID) != model.StateApplied) {

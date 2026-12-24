@@ -100,12 +100,19 @@ func TestBackRun(t *testing.T) {
 // changes of run 1.
 func hindered(t *testing.T) (w intake, stand []model.Change) {
 	t.Helper()
-	w, _ = movedAll(t, map[string]string{"[A]": "A", "[B]": "B", "[C]": "C", "[D]": "D", "[E]": "E"})
+	w, begin := wrong(t, map[string]string{"[A]": "A", "[B]": "B", "[C]": "C", "[D]": "D", "[E]": "E"})
+	write(t, w.annPath("[B]/desc.txt"), "M\xfcller")
+	w.rescan(t)
+	begin()
+	picks, _, _ := w.moves(t)
+	must(t, w.AskFolders(novels, picks))
+	if got := w.ended(t); got != "5 of 5" {
+		t.Fatal(got)
+	}
 	stand, err := w.Back(novels, 1)
 	if err != nil || len(stand) != 5 || stand[0].Folder != "Ann/E" || stand[4].Folder != "Ann/A" {
 		t.Fatalf("%+v %v", stand, err)
 	}
-	write(t, w.annPath("B/desc.txt"), "M\xfcller")
 	w.rescan(t)
 	if err := w.AskTexts(novels, w.picks(t)); err != nil {
 		t.Fatal(err)
@@ -153,7 +160,7 @@ func TestBackRunRest(t *testing.T) {
 	if err := os.Remove(w.annPath("[D]/new.txt")); err != nil {
 		t.Fatal(err)
 	}
-	if got := w.back(t, 1); got != "1 of 3, C since, B since" {
+	if got := w.back(t, 1); got != "2 of 3, C since" {
 		t.Error(got)
 	}
 }
@@ -375,8 +382,9 @@ func TestBackSince(t *testing.T) {
 	}
 }
 
-// A run after it holds the book: told with that change, which once undone lets
-// the first one go too. What the owner undid by himself is not counted.
+// A run after it holds a book the owner tagged anew before. That run did not take the
+// files as the first left them, so it is not named: without it they would not fit either.
+// What the owner undid by himself is not counted.
 func TestBackTwoRuns(t *testing.T) {
 	w, _ := movedAll(t, map[string]string{"[A]": "A", "[B]": "B", "[C]": "C"})
 	testkit.Audio(t, w.annPath("A/A.m4b"), model.Tags{"ALBUM": {"New"}, "ARTIST": {"Ann"}})
@@ -394,11 +402,8 @@ func TestBackTwoRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := w.back(t, 1); got != "1 of 2, A later" {
+	if got := w.back(t, 1); got != "1 of 2, A gone" {
 		t.Error(got)
-	}
-	if now, err := w.Fixing(novels); err != nil || now.Skipped[0].Later != stand[0].ID {
-		t.Errorf("%+v %v", now, err)
 	}
 	if got := w.back(t, 2); got != "1 of 1" {
 		t.Error(got)

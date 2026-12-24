@@ -112,20 +112,29 @@ func (l *shelf) takeBack(ctx context.Context, id int64) error {
 
 // told gives a later change as the reason if that took the files which are gone or
 // altered now. The files have refused already: this only explains it.
+//
+// The audio tells: a cover or a name another book may have too. Only a book whose audio
+// is all in place, and a text, are known without.
 func (l *shelf) told(made model.Change, why error) error {
 	skip, ok := errors.AsType[FixSkip](why)
 	if !ok || skip.Why != backGone && skip.Why != backSince {
 		return why
 	}
-	left := leftBy(made)
-	for _, file := range skip.Files {
-		later, err := l.Changes.Took(made, file, left[file])
-		if err != nil {
-			return errors.Join(why, err)
-		}
-		if later != 0 {
-			return FixSkip{Why: backLater, Later: later}
-		}
+	files := slices.DeleteFunc(slices.Clone(skip.Files), func(name string) bool { return !scan.Music(name) })
+	if len(files) == 0 && (skip.Why == backSince || !made.Moves()) {
+		files = skip.Files
+	}
+
+	left, taken := leftBy(made), map[string]string{}
+	for _, file := range files {
+		taken[file] = left[file]
+	}
+	later, err := l.Changes.Took(made, taken)
+	if err != nil {
+		return errors.Join(why, err)
+	}
+	if later != 0 {
+		return FixSkip{Why: backLater, Later: later}
 	}
 	return why
 }
@@ -153,6 +162,11 @@ func (l *shelf) shutOff(ctx context.Context, made model.Change, err error) error
 // unlike says what is not as a change left it: the change tells of one file only,
 // the owner needs all, and first what he can put right.
 func (l *shelf) unlike(ctx context.Context, made model.Change) error {
+	if !made.Moves() {
+		if name, err := l.over(made.Folder); err != nil || name != "" {
+			return cmp.Or(err, error(FixSkip{Why: backWay, Files: []string{name}}))
+		}
+	}
 	left := leftBy(made)
 	names, err := l.lies(ctx, made.Folder)
 	if err != nil {
@@ -185,8 +199,8 @@ func (l *shelf) unlike(ctx context.Context, made model.Change) error {
 
 // noWay says what is on the way to the folder a book came from, or in it.
 func (l *shelf) noWay(ctx context.Context, made model.Change) error {
-	if name, err := scan.Obstacle(l.Folders, model.Place{Root: model.RootLibrary, Rel: made.Replaces}); err != nil {
-		return FixSkip{Why: fixShut, Files: []string{name}}
+	if name, err := l.over(made.Replaces); err != nil {
+		return err
 	} else if name != "" && name != made.Replaces {
 		return FixSkip{Why: backWay, Files: []string{name}}
 	}
@@ -197,6 +211,15 @@ func (l *shelf) noWay(ctx context.Context, made model.Change) error {
 		return cmp.Or(err, errChanged) // put right meanwhile
 	}
 	return inWay(backFull, old, made.Folder, nil)
+}
+
+// over names the file or link where a folder, or one above it, would be, or "".
+func (l *shelf) over(folder string) (string, error) {
+	name, err := scan.Obstacle(l.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	if err != nil {
+		return "", FixSkip{Why: fixShut, Files: []string{name}}
+	}
+	return name, nil
 }
 
 // lies names all in a folder of the library: nothing if it is gone.

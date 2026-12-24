@@ -334,37 +334,27 @@ func (r *Changes) Later(change model.Change) (int64, error) {
 	return id, nil
 }
 
-// Took returns the change after one that took a file of the library from where that one
-// left it, and still stands, or 0. It took the very file, by its sum, or was the first
-// to have to do with the place: then the file was altered before.
-//
-//	1: ─► Ann/Fog/Fog.m4b, 2: Ann/Fog/Fog.m4b ─► Ann/Sea/Sea.m4b        2 took it
-//	1: ─► Ann/Fog/Fog.m4b, 2: Ann/x/a.m4b ─► Ann/Fog/Fog.m4b, 3: takes  another one
-func (r *Changes) Took(after int64, file, sum string) (int64, error) {
-	rows, err := r.db.Query(`SELECT c.id, s.from_root = ?2 AND s.from_rel = ?3, s.from_sum FROM steps s JOIN changes c ON c.id = s.change_id
-		WHERE c.library = ?1 AND c.id > ?4 AND c.kind <> ?5 AND c.state = ?6 AND ((s.from_root = ?2 AND s.from_rel = ?3) OR (s.to_root = ?2 AND s.to_rel = ?3))
-		ORDER BY c.id, s.seq`, r.library, model.RootLibrary, file, after, model.ChangeUndo, model.StateApplied)
-	if err != nil {
-		return 0, err
+// Took returns the newest change after one that took all these files of the library, name →
+// sum, from where that one left them, and still stands, or 0.
+func (r *Changes) Took(after int64, files map[string]string) (int64, error) {
+	if len(files) == 0 {
+		return 0, nil
 	}
-	defer rows.Close()
+	args := []any{r.library, after, model.ChangeUndo, model.StateApplied, model.RootLibrary}
+	for name, sum := range files {
+		args = append(args, name, sum)
+	}
+	args = append(args, len(files))
 
-	var first int64
-	for seen := false; rows.Next(); seen = true {
-		var id int64
-		var takes bool
-		var had string
-		if err := rows.Scan(&id, &takes, &had); err != nil {
-			return 0, err
-		}
-		if takes && had == sum {
-			return id, nil
-		}
-		if takes && !seen {
-			first = id
-		}
+	var id int64
+	err := r.db.QueryRow(`SELECT c.id FROM changes c JOIN steps s ON s.change_id = c.id
+		WHERE c.library = ? AND c.id > ? AND c.kind <> ? AND c.state = ? AND s.from_root = ?
+		AND (s.from_rel, s.from_sum) IN (VALUES (?, ?)`+strings.Repeat(", (?, ?)", len(files)-1)+`)
+		GROUP BY c.id HAVING count(DISTINCT s.from_rel) = ? ORDER BY c.id DESC LIMIT 1`, args...).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
 	}
-	return first, rows.Err()
+	return id, err
 }
 
 // Newer returns the newest change that had better go back before these moves and texts,
@@ -375,46 +365,29 @@ func (r *Changes) Took(after int64, file, sum string) (int64, error) {
 //   - or changed the folder the book is in since: it may have taken it on.
 //
 // Of an import only the preview has a time, and it may have been done after the move: any
-// near counts, but the one that brought the book itself. The changes themselves do not:
-// they go back together, the newest first.
+// near counts, but those whose book a move that stands took on. The changes themselves do
+// not: they go back together, the newest first.
 func (r *Changes) Newer(changes []model.Change) (int64, error) {
 	near := newNear(changes)
-	rows, err := r.db.Query("SELECT id, kind, folder, replaces FROM changes WHERE library = ? AND (id > ? OR kind = ?) AND kind IN (?, ?, ?) AND state = ? ORDER BY id DESC",
-		r.library, near.oldest, model.ChangeImport, model.ChangeMove, model.ChangeImport, model.ChangeText, model.StateApplied)
+	rows, err := r.db.Query(`SELECT id, kind, folder, replaces FROM changes c WHERE library = ?1 AND (id > ?2 OR kind = ?3) AND kind IN (?3, ?4, ?5) AND state = ?6
+		AND NOT (kind = ?3 AND EXISTS (SELECT 1 FROM steps a JOIN steps b ON b.from_root = a.to_root AND b.from_rel = a.to_rel JOIN changes m ON m.id = b.change_id
+			WHERE a.change_id = c.id AND a.to_root = ?7 AND m.library = ?1 AND m.id > c.id AND m.kind = ?4 AND m.state = ?6)) ORDER BY id DESC`,
+		r.library, near.oldest, model.ChangeImport, model.ChangeMove, model.ChangeText, model.StateApplied, model.RootLibrary)
 	if err != nil {
 		return 0, err
 	}
-	var found []model.Change
+	defer rows.Close()
+
 	for rows.Next() {
 		var one model.Change
 		if err := rows.Scan(&one.ID, &one.Kind, &one.Folder, &one.Replaces); err != nil {
-			return 0, errors.Join(err, rows.Close())
+			return 0, err
 		}
 		if near.has(one) {
-			found = append(found, one)
-		}
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return 0, err
-	}
-
-	for _, one := range found {
-		move := near.left[one.Folder]
-		if one.Kind != model.ChangeImport || move == 0 || one.ID > move {
 			return one.ID, nil
 		}
-		if own, err := r.brought(one.ID, move); err != nil || !own {
-			return one.ID, err
-		}
 	}
-	return 0, nil
-}
-
-// brought says whether an import put a file where a move took one.
-func (r *Changes) brought(imported, move int64) (own bool, err error) {
-	err = r.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM steps a JOIN steps b ON b.from_root = a.to_root AND b.from_rel = a.to_rel
-		WHERE a.change_id = ? AND a.to_root = ? AND b.change_id = ?)`, imported, model.RootLibrary, move).Scan(&own)
-	return own, err
+	return 0, rows.Err()
 }
 
 // near is where changes that are to go back have to do with later ones: folder → the

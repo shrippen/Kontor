@@ -368,21 +368,23 @@ func TestUndoRunWhy(t *testing.T) {
 	begin()
 	const library = "Novels & Plays"
 	o := tidy{t, root, t.TempDir()}
-	move := func() {
+	scan := func() {
 		t.Helper()
 		_, err := service.Scan(t.Context(), library, func(look func() error) error { return look() })
 		o.must(err)
-		postLocation(t, server, fixPage+"/verschieben", picked(folderList(t, server)))
-		service.AwaitFix(t.Context(), library)
 	}
 	o.file("Ann/x/1.m4b", "Fog|Ann")
 	o.file("Ann/y/1.m4b", "Sea|Ann")
-	move()
+	o.file("Ann/y/desc.txt", "M\xfcller")
+	scan()
+	postLocation(t, server, fixPage+"/verschieben", picked(folderList(t, server)))
+	service.AwaitFix(t.Context(), library)
 
-	o.file("Ann/Sea/Sea.m4b", "Rain|Ann")
+	scan()
+	postLocation(t, server, fixPage+"/texte", picked(says(t, server, fixPage+"?art=book.desc")))
+	service.AwaitFix(t.Context(), library)
 	o.file("Ann/Fog/new.pdf", "x")
 	o.file("Ann/Fog/z/Zed.m4b", "Zed|") // of no author: it stays
-	move()
 	postLocation(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
 	service.AwaitFix(t.Context(), library)
 	says(t, server, fixPage, "zurückgenommen: 0 von 2", "Eine spätere Änderung gilt noch.", `<a href="/verlauf/2">Ann/Sea</a>: <a href="/verlauf/3">`,
