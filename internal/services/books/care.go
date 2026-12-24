@@ -35,13 +35,13 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 		return nil, 0, err
 	}
 
-	spots, below := make([]spot, len(cards)), map[string]bool{} // the folders others lie in
+	spots, below := make([]spot, len(cards)), map[string]bool{} // the very folders others lie in
 	for i, book := range cards {
 		spots[i].folder = book.Folder
 		if to, err := lib.place(book.Clean()); err == nil {
 			spots[i].want = path.Dir(to)
 		}
-		for folder := range above(oneName(book.Folder)) {
+		for folder := range above(book.Folder) {
 			below[folder] = true
 		}
 	}
@@ -51,7 +51,7 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 			unread++
 		}
 		book.Files = asBook(files[book.Folder])
-		hints = append(hints, hintsOf(book, room{want: spots[i].want, taken: occupied[i], holds: below[oneName(book.Folder)]})...)
+		hints = append(hints, hintsOf(book, room{want: spots[i].want, taken: occupied[i], holds: below[book.Folder]})...)
 	}
 	if partial {
 		hints = slices.DeleteFunc(hints, func(h model.BookHint) bool { return slices.Contains(moving, h.Kind) })
@@ -63,7 +63,7 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 var moving = []model.HintKind{model.BookHintNested, model.BookHintHolds, model.BookHintFiles, model.BookHintSeveral, model.BookHintOccupied, model.BookHintName, model.BookHintFolder}
 
 // Partial says whether folders lie in the library that are not in the
-// catalogue yet, or nobody knows: then no hint tells to move a book, as
+// catalogue yet, or nobody knows, as after a scan that failed: then no hint tells to move a book, as
 // another one may lie in it.
 func (s *Service) Partial(library string) bool {
 	lib := s.shelves[library]
@@ -151,8 +151,17 @@ func asBook(files []model.File) []model.BookFile {
 // two code points) one form: they look the same.
 func sameName(folder string) string { return norm.NFC.String(folder) }
 
-// oneName is sameName for any case of letters.
-func oneName(folder string) string { return strings.ToLower(sameName(folder)) }
+// oneName is sameName for any case of letters. A name that is not in UTF-8
+// keeps its case: ToLower would make all its odd bytes the same.
+func oneName(folder string) string {
+	names := strings.Split(sameName(folder), "/")
+	for i, name := range names {
+		if utf8.ValidString(name) {
+			names[i] = strings.ToLower(name)
+		}
+	}
+	return strings.Join(names, "/")
+}
 
 // room is what the folder of a book and the one it belongs into have to do
 // with other books.
