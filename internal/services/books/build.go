@@ -124,7 +124,7 @@ func (b build) target() (string, error) {
 		return "", err
 	}
 	folder := path.Dir(to)
-	taken, err := scan.Exists(b.lib.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	taken, err := scan.Taken(b.lib.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	if err == nil && taken {
 		err = &change.TakenError{Folder: folder}
 	}

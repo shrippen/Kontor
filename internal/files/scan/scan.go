@@ -100,6 +100,38 @@ func Exists(folders files.Folders, place model.Place) (bool, error) {
 	return files.Exists(abs)
 }
 
+// Taken tells whether something is at the place, other than a folder without
+// any file in it, at whatever depth: such a one may be left where the disk did
+// not let Kontor remove it.
+func Taken(folders files.Folders, place model.Place) (bool, error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return false, err
+	}
+	return taken(abs, filepath.WalkDir)
+}
+
+// walker is filepath.WalkDir; a test may have the disk change meanwhile.
+type walker func(root string, fn fs.WalkDirFunc) error
+
+func taken(dir string, walk walker) (bool, error) {
+	taken := false
+	err := walk(dir, func(at string, entry fs.DirEntry, err error) error {
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && at == dir:
+			return nil // the folder itself is not there
+		case errors.Is(err, fs.ErrNotExist):
+			// Gone since its name was read: somebody is at work here, and what
+			// comes after it was not looked at.
+		case err != nil || entry.IsDir():
+			return err
+		}
+		taken = true
+		return fs.SkipAll
+	})
+	return taken, err
+}
+
 // Folder reads an album folder with its subfolders (CD1, Scans). An audio
 // file that cannot be read is an error: half an album must not pass as whole.
 func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
