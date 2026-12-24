@@ -351,3 +351,26 @@ func TestFixTextsDuringScan(t *testing.T) {
 		t.Error("the next scan has not seen it")
 	}
 }
+
+// Ordered again from an old page, a run that changes nothing does not make the
+// catalogue know what the one before it did.
+func TestFixTextsStale(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc", "B": "\xe4"})
+	begin()
+	picks := w.picks(t)[:1]
+	for i, want := range []string{"1 of 1", "0 of 1, A changed"} {
+		if err := w.AskTexts(novels, picks); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.ended(t); got != want {
+			t.Errorf("run %d: %s", i, got)
+		}
+		if now, err := w.Fixing(novels); err != nil || !now.Stale {
+			t.Errorf("run %d: %+v %v", i, now, err)
+		}
+	}
+	w.rescan(t)
+	if now, err := w.Fixing(novels); err != nil || now.Stale {
+		t.Errorf("after a scan: %+v %v", now, err)
+	}
+}

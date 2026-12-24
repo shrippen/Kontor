@@ -99,10 +99,12 @@ func TestFixTexts(t *testing.T) {
 		t.Fatal(form)
 	}
 
-	if _, to := postLocation(t, server, fixPage+"/texte", url.Values{}); to != fixPage+"?art=book.desc&grund=keins" {
+	if _, to := postLocation(t, server, fixPage+"/texte", url.Values{}); to != fixPage+"?art=book.desc&grund=keins&haken=keine" {
 		t.Error(to)
 	}
-	says(t, server, list+"&grund=keins", "Kein Buch ausgewählt")
+	if body := says(t, server, list+"&grund=keins&haken=keine", "Kein Buch ausgewählt"); len(picked(body)) != 0 {
+		t.Error("all are ticked again")
+	}
 	if status, to := postLocation(t, server, fixPage+"/texte", form); status != http.StatusSeeOther || to != list {
 		t.Fatal(status, to)
 	}
@@ -160,4 +162,40 @@ func TestFixTextsPick(t *testing.T) {
 	if body = says(t, server, list+"&haken=keine", "Ann/B"); len(picked(body)) != 0 {
 		t.Error("some are picked")
 	}
+}
+
+// A link to the address the page has only scrolls: the ticks would stay.
+func TestFixTextsTicks(t *testing.T) {
+	server, _, _, _ := fixing(t, map[string]string{"Ann/A": "\xfc"})
+	links := regexp.MustCompile(`href="([^"]+)#liste">(Alle|Keins) auswählen`)
+	ticked := map[string]int{"Alle": 1, "Keins": 0}
+	for _, first := range []string{"?art=book.desc", "?art=book.desc&haken=keine"} {
+		page := fixPage + first
+		for range 3 {
+			found := links.FindAllStringSubmatch(says(t, server, page), -1)
+			if len(found) != len(ticked) {
+				t.Fatalf("%s: %q", page, found)
+			}
+			for _, link := range found {
+				to := html.UnescapeString(link[1])
+				if to == page {
+					t.Errorf("%s leads to itself: %s", link[2], to)
+				}
+				if got := len(picked(says(t, server, to))["buch"]); got != ticked[link[2]] {
+					t.Errorf("%s: %d ticked", to, got)
+				}
+			}
+			next := 0
+			if strings.Contains(first, "keine") {
+				next = 1
+			}
+			page = html.UnescapeString(found[next][1])
+		}
+	}
+}
+
+// Dots of the text itself are lost elsewhere too; those of the cut are not.
+func TestFixTextsDots(t *testing.T) {
+	server, _, _, _ := fixing(t, map[string]string{"Ann/A": "Und dann\x85", "Ann/B": "M\xfcller" + strings.Repeat(" und", 99)})
+	says(t, server, fixPage+"?art=book.desc", ">Und dann\ufffd<", ">Und dann…<", ">M\ufffdller und", "und u…<")
 }

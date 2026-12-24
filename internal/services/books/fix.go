@@ -215,7 +215,7 @@ func (s *Service) AskTexts(library string, picks []Pick) error {
 	}
 	lib := s.shelves[library]
 	job := jobs.Job{Kind: askFix, Key: library, Run: func(ctx context.Context) error { s.fixTexts(ctx, lib, todo); return nil }}
-	before := lib.fixing.set(now) // before the job may count
+	before := lib.fixing.next(now) // before the job may count
 	if err := s.in.Fixes.Add(job); err != nil {
 		lib.fixing.set(before)
 		return err
@@ -344,9 +344,18 @@ type fixing struct {
 	changes int // of all runs so far
 }
 
-func (f *fixing) set(now Fixing) (before Fixing) {
+func (f *fixing) set(now Fixing) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.now = now
+}
+
+// next starts the count of a new run. What the last one did is still not in the
+// catalogue, if it was not.
+func (f *fixing) next(now Fixing) (before Fixing) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	now.Stale = f.now.Stale
 	before, f.now = f.now, now
 	return before
 }
