@@ -64,7 +64,7 @@ func TestBookCare(t *testing.T) {
 	for path, want := range map[string][]string{
 		care:                              {"Wartung: Novels &amp; Plays", "gelesene Bücher: 1.", "?art=book.asin#liste"},
 		"/hoerbuecher/Novels%20&%20Plays": {`/wartung">Wartung</a>`},
-		"/wartung":                        {`/wartung">Wartung: Novels &amp; Plays</a>`},
+		"/wartung":                        {`/wartung">Hörbücher`},
 		care + "?art=book.asin":           {`/buch/Ann/%23000%20%3Cb%3E%3F">`, "#000 &lt;b&gt;?</a>", "ab=200#liste", `aria-current="true"`},
 		care + "?art=book.asin&ab=400":    {"#499 &lt;b&gt;?</a>"},
 		care + "?art=book.files":          {"1.234", "Gemischt"},

@@ -119,7 +119,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	t.Cleanup(func() { pulse.Close() })
 	type counts = []func() (int, error)
 	numbers := menu.New(pulse, menu.Sources{Inbox: counts{in.Waiting, novels.Waiting}, News: counts{artists.Fresh},
-		Upkeep: counts{lib.Found, novels.Found}, Unsure: novels.Unsure})
+		Upkeep: counts{lib.Found}, Books: novels.Found, Unsure: novels.Unsure})
 	server := httptest.NewServer(web.Handler(lib, novels, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn, numbers))
 	t.Cleanup(server.Close)
 	tokens[server] = token
@@ -554,7 +554,7 @@ func TestUpkeepBare(t *testing.T) {
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)))
 
 	_, body := get(t, server, "/wartung", "de")
-	if !strings.Contains(body, "Ordner ohne Musik") || !strings.Contains(body, "für 1 Alben") {
+	if !strings.Contains(body, "Ordner ohne Musik") || !strings.Contains(body, "Alben (1)") {
 		t.Errorf("no folder without music, or it counts as an album:\n%s", body)
 	}
 	_, body = get(t, server, "/wartung?art=bare", "de")

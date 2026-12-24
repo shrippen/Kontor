@@ -146,6 +146,8 @@ type view struct {
 	Shelf string     // the one of them the page is about, or ""
 	Shut  model.Shut // the folders of its library, or of the music, that nobody may look into
 	Menu  menu.Counts
+
+	Counted bool // Menu holds the numbers; they can be missing
 }
 
 // signInView is the page without a menu: nobody is signed in.
@@ -178,12 +180,7 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 		return
 	}
 	v.Shut = shut.Told()
-	if v.Page != signInView {
-		if v.Menu, err = s.counts.Counts(); err != nil {
-			s.fail(w, err)
-			return
-		}
-	}
+	s.count(&v)
 	var out strings.Builder
 	err = s.pages[v.Page].Execute(&out, v)
 	if err != nil {
@@ -204,6 +201,24 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 	packed := gzip.NewWriter(w)
 	io.WriteString(packed, out.String())
 	packed.Close()
+}
+
+// count fills in the numbers of the menu. A page opens without them when one
+// cannot be counted: the owner may need just this page to put things right.
+func (s *server) count(v *view) {
+	need := menu.Roughly
+	switch menuOf[v.Page] {
+	case "":
+		return // nobody is signed in
+	case menuInbox, menuNews, menuUpkeep:
+		need = menu.Exactly
+	}
+	counts, err := s.counts.Counts(need)
+	if err != nil {
+		slog.Error("menu without numbers", "err", err)
+		return
+	}
+	v.Menu, v.Counted = counts, true
 }
 
 func (s *server) fail(w http.ResponseWriter, err error) {

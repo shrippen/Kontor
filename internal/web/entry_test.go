@@ -134,7 +134,8 @@ func TestEntrySources(t *testing.T) {
 		t.Fatalf("%d", code)
 	}
 	const page = "/eingang/eintragen?folder=prepare%2FFog"
-	contains(t, server, page, `href="https://vgmdb.net/album/79"`, "霧 &lt;b&gt;", `name="aus.title" value="VGMdb (Japanese)"`, "KONTOR_DISCOGS_TOKEN")
+	contains(t, server, page, `href="https://vgmdb.net/album/79"`, "霧 &lt;b&gt;", `name="aus.title" value="VGMdb (Japanese)"`, "KONTOR_DISCOGS_TOKEN",
+		`<p class="sub">Jede Quelle hier steht auch als Link im Eintrag. Entferne eine`) // open, not folded: a wrong link cannot be taken back
 
 	for _, c := range []struct {
 		to, field, value string

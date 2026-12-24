@@ -19,18 +19,28 @@ const (
 
 // Counts are the numbers beside the entries of the menu.
 type Counts struct {
-	Inbox  int // folders and books that wait there
-	News   int // releases that are out and not hidden
-	Upkeep int // albums, books and folders with a finding
+	Inbox  int            // folders and books that wait there
+	News   int            // releases that are out and not hidden
+	Upkeep int            // albums, books and folders with a finding
+	Books  map[string]int // of Upkeep the books, by library
 }
 
 // Sources are the services that count. Several for one number add up.
 type Sources struct {
 	Inbox, News, Upkeep []func() (int, error)
+	Books               func() (map[string]int, error)
 
 	// Unsure names what the counts hang on that is not in the database.
 	Unsure func() string
 }
+
+// Need is how exact the numbers are to be.
+type Need string
+
+const (
+	Roughly Need = "roughly" // a slow count may be a moment old, see calm
+	Exactly Need = "exactly" // for a page that lists what is counted
+)
 
 // Service remembers the counts until something is written.
 type Service struct {
@@ -38,13 +48,29 @@ type Service struct {
 	unsure func() string
 	now    func() time.Time
 
-	inbox, news, upkeep number
+	inbox, news, upkeep number[int]
+	books               number[map[string]int]
 }
 
 // New returns the service; it counts when first asked.
 func New(pulse *repos.Pulse, from Sources) *Service {
-	return &Service{pulse: pulse, unsure: from.Unsure, now: time.Now,
-		inbox: number{count: from.Inbox}, news: number{count: from.News}, upkeep: number{count: from.Upkeep}}
+	return &Service{pulse: pulse, unsure: from.Unsure, now: time.Now, inbox: number[int]{count: sum(from.Inbox)},
+		news: number[int]{count: sum(from.News)}, upkeep: number[int]{count: sum(from.Upkeep)}, books: number[map[string]int]{count: from.Books}}
+}
+
+// sum makes one count of several.
+func sum(counts []func() (int, error)) func() (int, error) {
+	return func() (int, error) {
+		all := 0
+		for _, count := range counts {
+			one, err := count()
+			if err != nil {
+				return 0, err
+			}
+			all += one
+		}
+		return all, nil
+	}
 }
 
 // state is what a count holds for; the day, as releases come out on one.
@@ -55,55 +81,57 @@ type state struct {
 }
 
 // Counts are the numbers now, counted anew only after a change.
-func (s *Service) Counts() (Counts, error) {
+func (s *Service) Counts(need Need) (out Counts, err error) {
 	beat, err := s.pulse.Beat()
 	if err != nil {
 		return Counts{}, err
 	}
 	at := state{beat: beat, day: s.now().Format(model.DateFormat), unsure: s.unsure()}
 
-	var out Counts
-	for _, one := range []struct {
-		from *number
-		to   *int
-	}{{&s.inbox, &out.Inbox}, {&s.news, &out.News}, {&s.upkeep, &out.Upkeep}} {
-		if *one.to, err = one.from.get(at, s.now); err != nil {
-			return Counts{}, err
-		}
+	if out.Inbox, err = s.inbox.get(at, need, s.now); err != nil {
+		return Counts{}, err
+	}
+	if out.News, err = s.news.get(at, need, s.now); err != nil {
+		return Counts{}, err
+	}
+	if out.Upkeep, err = s.upkeep.get(at, need, s.now); err != nil {
+		return Counts{}, err
+	}
+	if out.Books, err = s.books.get(at, need, s.now); err != nil {
+		return Counts{}, err
+	}
+	for _, n := range out.Books {
+		out.Upkeep += n
 	}
 	return out, nil
 }
 
 // number is one count and how long it holds.
-type number struct {
-	count []func() (int, error)
+type number[T any] struct {
+	count func() (T, error)
 
 	mu    sync.Mutex
 	known bool
-	last  int
+	last  T
 	at    state
 	until time.Time // no new count before, see calm
 }
 
-func (n *number) get(at state, now func() time.Time) (int, error) {
+func (n *number[T]) get(at state, need Need, now func() time.Time) (T, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	start := now()
-	if n.known && (n.at == at || start.Before(n.until)) {
+	if n.known && (n.at == at || need == Roughly && start.Before(n.until)) {
 		return n.last, nil
 	}
 
-	sum := 0
-	for _, count := range n.count {
-		one, err := count()
-		if err != nil {
-			return 0, err
-		}
-		sum += one
+	last, err := n.count()
+	if err != nil {
+		return last, err
 	}
-	n.known, n.last, n.at = true, sum, at
+	n.known, n.last, n.at = true, last, at
 	if took := now().Sub(start); took > quick {
 		n.until = start.Add(took + calm*took)
 	}
-	return sum, nil
+	return last, nil
 }

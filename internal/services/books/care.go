@@ -49,21 +49,21 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 	return hints, unread, nil
 }
 
-// Found is how many books of all libraries have a hint, each once.
-func (s *Service) Found() (int, error) {
-	sum := 0
+// Found is how many books of each library have a hint, each once.
+func (s *Service) Found() (map[string]int, error) {
+	out := map[string]int{}
 	for _, library := range s.names {
 		hints, _, err := s.Hints(library)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		folders := map[string]bool{}
 		for _, h := range hints {
 			folders[h.Book.Folder] = true
 		}
-		sum += len(folders)
+		out[library] = len(folders)
 	}
-	return sum, nil
+	return out, nil
 }
 
 // Unsure names the libraries whose hints a scan has yet to complete, see Partial.

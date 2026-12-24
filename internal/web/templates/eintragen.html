@@ -29,7 +29,7 @@
 
 <section><h2 class="h-label">{{t $l "entry.sources"}}</h2>
   <div class="stack"><p class="sub">{{t $l "entry.sources.hint"}}</p>
-  {{template "know" (list $l (t $l "entry.sources.about") (t $l "entry.sources.links"))}}
+  <p class="sub">{{t $l "entry.sources.links"}}</p>
   {{if .Places}}<ul class="entry-sources">{{range .Places}}<li><a href="{{.Address}}" target="_blank" rel="noopener noreferrer">{{.Name}}</a> <span class="sub">{{t $l "entry.sources.tracks" (num $l .Tracks) (num $l $v.Tracks)}}</span>
     <form method="post" action="/eingang/eintragen/vergessen"><input type="hidden" name="folder" value="{{$v.Folder}}"><input type="hidden" name="ort" value="{{.Name}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.sources.drop"}}</button></form></li>{{end}}</ul>{{end}}
   {{if .Asking}}<p class="callout" aria-live="polite">{{t $l "entry.discogs.asking"}} <a href="{{entryURL .Folder}}">{{t $l "watch.reload"}}</a></p>

@@ -25,6 +25,11 @@ func entry(link, text, count string) string {
 	return `<a href="` + link + `"><span>` + text + count + `</span></a>`
 }
 
+// here is entry for the page it leads to.
+func here(link, text, count string) string {
+	return strings.Replace(entry(link, text, count), `"><span>`, `" aria-current="page"><span>`, 1)
+}
+
 // counts waits until the menu shows these points: on a busy machine a slow
 // count holds for a moment (services/menu).
 func counts(t *testing.T, server *httptest.Server, want ...string) {
@@ -83,6 +88,72 @@ func TestMenuCounts(t *testing.T) {
 	if body := shows("/hoerbuecher/Plays", `<a href="/hoerbuecher/Plays" aria-current="page">Plays</a>`, `<a href="/hoerbuecher/Novels">Novels</a>`,
 		`aria-current="page"><span>Hörbücher</span></a>`); strings.Count(body, "Abmelden") != 1 {
 		t.Error("the way out stands on the page more or less than once")
+	}
+}
+
+// What a page says never contradicts its number in the menu: with findings
+// in the audiobooks alone the maintenance has something to do, and each page
+// names the numbers the menu adds up.
+func TestMenuAgrees(t *testing.T) {
+	d := testkit.Database(t)
+	bookFolders[d] = map[string]files.Folders{"Novels": testkit.Folders(t)}
+	albums, watched, matches := repos.NewAlbums(d), repos.NewWatched(d), repos.NewMatches(d)
+	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
+	shows, _ := visit(t, server)
+	shows("/wartung", "Nichts zu tun", `<a href="/hoerbuecher/Novels/wartung">Hörbücher</a>`)
+
+	if err := repos.NewBooks(d, "Novels").Put(model.BookEntry{Folder: "Bo/Fog", Format: "m4b", Audio: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if body := shows("/wartung", here("/wartung", "Wartung", "1"), `<a href="/hoerbuecher/Novels/wartung">Hörbücher (1)</a>`); strings.Contains(body, "Nichts zu tun") {
+		t.Error("nothing to do, says the page, but a book waits")
+	}
+
+	if err := albums.Put([]model.Entry{credit("Ann/One", "Ann", annID, groupID(1))}); err != nil {
+		t.Fatal(err)
+	}
+	if err := albums.SetLeftovers(map[string]int{"Ann/Scans": 2, "Ann/Rest": 1}); err != nil {
+		t.Fatal(err)
+	}
+	shows("/wartung", here("/wartung", "Wartung", "4"), "Alben (1)", `<a href="/wartung?art=bare#liste">Ordner ohne Musik (2)</a>`, "Hörbücher (1)")
+
+	// One of the two folders is stored already: the page still lists it.
+	for _, folder := range []string{"auto/fog", "preview/sea"} {
+		if err := matches.Set(model.Found{Folder: folder}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	from, to := model.Place{Root: model.RootInbox, Rel: "auto/fog/1.flac"}, model.Place{Root: model.RootLibrary, Rel: "Ann/One/1.flac"}
+	if _, err := repos.NewChanges(d).Add(model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, Title: "fog", Folder: "Ann/One", State: model.StateApplied,
+		Steps: []model.Step{{Kind: model.StepCopy, From: from, To: to}}}); err != nil {
+		t.Fatal(err)
+	}
+	shows("/eingang", here("/eingang", "Eingang", "1"), "1 Ordner in auto", "schon eingelagert: 1")
+
+	if err := watched.Add(model.Watched{ID: annID, Name: "Ann", Kind: model.WatchArtist, Since: "2020-01-01", Kinds: []string{model.KindAlbum}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := watched.SetGroups(annID, []model.ReleaseGroup{{ID: groupID(4), Title: "Open Sea", Type: "Album", FirstDate: time.Now().Format(model.DateFormat)}}, model.ListWhole, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	shows("/kuenstler", here("/kuenstler", "Neues", "1"), "Neu (1)")
+}
+
+// A count that fails costs the numbers, not the page: the history with its
+// way back must open.
+func TestMenuUncounted(t *testing.T) {
+	d := testkit.Database(t)
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/fog"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec("UPDATE matches SET candidates = 'broken'"); err != nil {
+		t.Fatal(err)
+	}
+	shows, _ := visit(t, server)
+	shows("/verlauf", entry("/eingang", "Eingang", ""))
+	if body := shows("/wartung"); strings.Contains(body, "Nichts zu tun") {
+		t.Error("nothing to do, says the page, but nobody could count")
 	}
 }
 

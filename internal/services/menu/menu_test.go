@@ -17,6 +17,7 @@ type world struct {
 	time   time.Time
 	takes  time.Duration // each count of the maintenance
 	unsure string
+	need   Need
 	asked  int
 	found  int
 	broken error
@@ -24,7 +25,7 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	d := testkit.Database(t)
-	w := &world{t: t, mark: repos.NewMark(d), time: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC), found: 3}
+	w := &world{t: t, mark: repos.NewMark(d), time: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC), found: 3, need: Roughly}
 	pulse := repos.NewPulse(d)
 	t.Cleanup(func() { pulse.Close() })
 	fixed := func(n int) func() (int, error) { return func() (int, error) { return n, nil } }
@@ -33,7 +34,7 @@ func newWorld(t *testing.T) *world {
 			w.asked++
 			w.time = w.time.Add(w.takes)
 			return w.found, w.broken
-		}}, Unsure: func() string { return w.unsure }})
+		}}, Books: func() (map[string]int, error) { return map[string]int{"Novels": 10, "Plays": 20}, nil }, Unsure: func() string { return w.unsure }})
 	w.now = func() time.Time { return w.time }
 	return w
 }
@@ -41,8 +42,8 @@ func newWorld(t *testing.T) *world {
 // wants asks for the maintenance and says how many counts there were by then.
 func (w *world) wants(what string, upkeep, asked int) {
 	w.t.Helper()
-	got, err := w.Counts()
-	if err != nil || got != (Counts{Inbox: 7, News: 4, Upkeep: upkeep}) || w.asked != asked {
+	got, err := w.Counts(w.need)
+	if err != nil || got.Inbox != 7 || got.News != 4 || got.Upkeep != upkeep+30 || got.Books["Plays"] != 20 || w.asked != asked {
 		w.t.Errorf("%s: %+v after %d counts, %v; want %d after %d", what, got, w.asked, err, upkeep, asked)
 	}
 }
@@ -63,7 +64,7 @@ func TestCounts(t *testing.T) {
 
 	w.broken = errors.New("broken")
 	w.unsure = ""
-	if _, err := w.Counts(); err == nil {
+	if _, err := w.Counts(w.need); err == nil {
 		t.Error("a count that failed is no number")
 	}
 }
@@ -85,6 +86,13 @@ func TestCalm(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.wants("at once", 4, 2)
+	w.need = Exactly
+	w.wants("at once, for the page that lists them", 9, 3)
+	w.need, w.found = Roughly, 11
+	if err := w.mark.Set("b"); err != nil {
+		t.Fatal(err)
+	}
+	w.wants("at once again", 9, 3)
 	w.time = w.time.Add(time.Second)
-	w.wants("a second later", 9, 3)
+	w.wants("a second later", 11, 4)
 }

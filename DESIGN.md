@@ -36,6 +36,7 @@ Welche Seite zu welchem Punkt gehört, sagt `menuOf` in `internal/web/menu.go`.
 - „Neues“ führt zu Künstler und Nachschub, verbunden durch Reiter.
 - Zahlen, für Musik und Hörbücher zusammen, bei 0 keine: Eingang = was dort wartet, Neues =
   erschienen und nicht ausgeblendet, Wartung = Alben, Bücher und Ordner mit Befund, jeder einmal.
+  Die Seite dahinter nennt dieselbe Zahl, in ihre Teile zerlegt. Scheitert das Zählen, fehlen nur die Zahlen.
 - Unter 640 px stehen vier Punkte unten, der Rest unter „Mehr“.
 
 ## Bausteine
