@@ -249,6 +249,7 @@ func TestBackRunCrash(t *testing.T) {
 var since = map[string]struct {
 	do, put func(w intake) error
 	want    string
+	stale   bool // the catalogue has another folder for the book, as after the undo of a move
 }{
 	"retagged": {do: func(w intake) error {
 		return os.WriteFile(w.annPath("A/A.m4b"), []byte("other tags"), 0o644)
@@ -280,7 +281,28 @@ var since = map[string]struct {
 		put: func(w intake) error { return os.Remove(w.annPath("[A]")) }, want: "A old Ann/[A] |"},
 	"a shut folder": {do: func(w intake) error { return os.Mkdir(w.annPath("A/in"), 0) },
 		put: func(w intake) error { return os.Chmod(w.annPath("A/in"), 0o755) }, want: "A shut Ann/A/in |"},
+	"two books in it": {do: func(w intake) error {
+		return errors.Join(os.Rename(w.annPath("Other"), w.annPath("A/P")), os.MkdirAll(w.annPath("A/Q/CD1"), 0o755), os.WriteFile(w.annPath("A/Q/CD1/1.mp3"), nil, 0o644))
+	}, put: func(w intake) error {
+		return errors.Join(os.Rename(w.annPath("A/P"), w.annPath("P")), os.Rename(w.annPath("A/Q"), w.annPath("Q")))
+	}, want: "A new  | Ann/A/P Ann/A/Q"},
+	"loose audio, files in the old place": {do: func(w intake) error { return w.loose("[A]/x.pdf", "../l.m4b") },
+		put: func(w intake) error { return os.Remove(w.annPath("[A]/x.pdf")) }, want: "A old Ann/[A]/x.pdf |"},
+	"loose audio of the author, files in the old place": {do: func(w intake) error { return w.loose("[A]/x.pdf", "l.m4b") },
+		put: func(w intake) error { return os.Remove(w.annPath("[A]/x.pdf")) }, want: "A old Ann/[A]/x.pdf |"},
+	"loose audio, new files": {do: func(w intake) error { return w.loose("A/metadata.json", "../l.m4b") }, stale: true,
+		put: func(w intake) error { return os.Remove(w.annPath("A/metadata.json")) }, want: "A new Ann/A/metadata.json |"},
+	"loose audio of the author, new files": {do: func(w intake) error { return w.loose("A/metadata.json", "l.m4b") }, stale: true,
+		put: func(w intake) error { return os.Remove(w.annPath("A/metadata.json")) }, want: "A new Ann/A/metadata.json |"},
 	"nothing": {do: func(intake) error { return nil }},
+}
+
+// loose puts empty files into the library, by their paths below the author.
+func (w intake) loose(names ...string) (err error) {
+	for _, name := range names {
+		err = errors.Join(err, os.MkdirAll(path.Dir(w.annPath(name)), 0o755), os.WriteFile(w.annPath(name), nil, 0o644))
+	}
+	return err
 }
 
 // holdsAll makes sure a folder has all it had before, whatever came since.
@@ -310,6 +332,9 @@ func TestBackSince(t *testing.T) {
 				w.rescan(t)
 			}
 			t.Cleanup(func() { _ = os.Chmod(w.annPath("A/in"), 0o755) })
+			if c.stale {
+				must(t, w.shelves[novels].Books.Move("Ann/A", "Ann/New"))
+			}
 
 			w.back(t, 1)
 			now, err := w.Fixing(novels)
@@ -322,8 +347,7 @@ func TestBackSince(t *testing.T) {
 			if err != nil || now.Done != 1 || len(now.Skipped) != 1 {
 				t.Fatalf("%+v %v", now, err)
 			}
-			one := now.Skipped[0]
-			if got := strings.TrimSpace(path.Base(one.Folder) + " " + string(one.Why) + " " + strings.Join(one.Files, " ") + " | " + one.By); got != c.want {
+			if got := toldBack(now.Skipped[0]); got != c.want {
 				t.Errorf("%q, want %q", got, c.want)
 			}
 			if c.put == nil {
@@ -399,4 +423,82 @@ func TestBackNoTrash(t *testing.T) {
 		now, _ := w.Fixing(novels)
 		t.Errorf("%s %+v", got, now)
 	}
+}
+
+// toldBack is "folder why files | books in the way".
+func toldBack(one FixSkip) string {
+	return strings.TrimSpace(path.Base(one.Folder) + " " + string(one.Why) + " " + strings.Join(one.Files, " ") + " | " + strings.Join(one.By, " "))
+}
+
+// What stands where a folder above the old place was is named.
+func TestBackWay(t *testing.T) {
+	for name, c := range map[string]struct {
+		do   func(w intake) error
+		want string
+	}{
+		"a file":            {func(w intake) error { return w.loose("S") }, "A over Ann/S |"},
+		"a dead link":       {func(w intake) error { return os.Symlink("nowhere", w.annPath("S")) }, "A over Ann/S |"},
+		"a link to a book":  {func(w intake) error { return os.Symlink("[B]", w.annPath("S")) }, "A over Ann/S |"},
+		"a link elsewhere":  {func(w intake) error { return os.Symlink(t.TempDir(), w.annPath("S")) }, "A over Ann/S |"},
+		"a file, new files": {func(w intake) error { return w.loose("S", "A/x.pdf") }, "A new Ann/A/x.pdf |"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, _ := movedAll(t, map[string]string{"S/[A]": "A", "[B]": "B"})
+			must(t, c.do(w))
+			w.back(t, 1)
+			now, err := w.Fixing(novels)
+			if err != nil || now.Done != 1 || len(now.Skipped) != 1 || toldBack(now.Skipped[0]) != c.want {
+				t.Fatalf("%+v %v", now, err)
+			}
+			if strings.Contains(c.want, " new ") {
+				return
+			}
+			must(t, os.Rename(w.annPath("S"), w.annPath("S2")))
+			if got := w.back(t, 1); got != "1 of 1" {
+				t.Error("the advice did not help:", got)
+			}
+		})
+	}
+}
+
+// Run 1 moved [P] out of a folder that has been another book's since: by run 2, or
+// by hand. It would lie in that book, so it stays; the order of the runs is told.
+func TestBackInside(t *testing.T) {
+	w, begin := wrong(t, map[string]string{"Box/[P]": "P"})
+	begin()
+	before := testkit.Tree(t, w.library())
+	picks, _, _ := w.moves(t)
+	must(t, w.AskFolders(novels, picks))
+	w.ended(t)
+	testkit.Audio(t, w.annPath("x/a.m4b"), model.Tags{"ALBUM": {"Box"}, "ARTIST": {"Ann"}})
+	w.rescan(t)
+	picks, _, _ = w.moves(t)
+	must(t, w.AskFolders(novels, picks))
+	if got := w.ended(t); got != "1 of 1" {
+		t.Fatal(got)
+	}
+
+	refused := func(later int64) {
+		t.Helper()
+		if _, err := w.changes[novels].Undo(1); err == nil || !strings.Contains(err.Error(), "Ann/Box") {
+			t.Errorf("alone: %v", err)
+		}
+		if got := w.back(t, 1); got != "0 of 1, P inside" {
+			t.Fatal(got)
+		}
+		if now, err := w.Fixing(novels); err != nil || toldBack(now.Skipped[0]) != "P inside  | Ann/Box" || now.Skipped[0].Later != later {
+			t.Errorf("%+v %v", now, err)
+		}
+	}
+	refused(2)
+	if got := w.back(t, 2); got != "1 of 1" {
+		t.Error(got)
+	}
+	must(t, os.Rename(w.annPath("x"), w.annPath("Box")))
+	refused(0)
+	must(t, os.Rename(w.annPath("Box"), w.annPath("x")))
+	if got := w.back(t, 1); got != "1 of 1" {
+		t.Error(got)
+	}
+	holdsAll(t, w.library(), before)
 }

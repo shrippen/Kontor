@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"kontor/internal/files"
@@ -159,6 +160,26 @@ func Outside(ctx context.Context, folders files.Folders, place model.Place, skip
 		return nil
 	})
 	return names, shut, err
+}
+
+// disc is a folder that holds a part of the book in the folder above, as
+// audiobookshelf has it: "CD1", "Disc 02".
+var disc = regexp.MustCompile(`(?i)^(cd|dis[ck])[ _-]*\d{1,3}$`)
+
+// IsDisc says whether a folder has the name of a disc of a book.
+func IsDisc(folder string) bool { return disc.MatchString(folder) }
+
+// BookOf is the folder of the book a file is audio of, by its path below the root:
+// "Fog" for "Fog/CD1/1.mp3". "" for all else and what is hidden.
+func BookOf(name string) string {
+	folder := path.Dir(name)
+	if !isAudio(name) || strings.HasPrefix(path.Base(name), "._") || strings.Contains("/"+folder, "/.") && folder != "." {
+		return ""
+	}
+	if up := path.Dir(folder); up != "." && IsDisc(path.Base(folder)) {
+		return up
+	}
+	return folder
 }
 
 // Obstacle names the first part of a path that is there and no folder, but a file

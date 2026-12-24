@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io/fs"
 	"maps"
-	"path"
 	"slices"
 
 	"kontor/internal/files/scan"
@@ -26,12 +25,14 @@ import (
 var ErrNoneBack = errors.New("nothing of this run is left to take back")
 
 const (
-	backLater FixWhy = "later" // Later wrote the book since
-	backGone  FixWhy = "gone"  // Files are not where the change put them
-	backNew   FixWhy = "new"   // Files came into the folder of the book since
-	backSince FixWhy = "since" // Files are not as the change left them
-	backFull  FixWhy = "old"   // Files lie in the folder it came from
-	backTrash FixWhy = "trash" // the old file is no longer in the trash
+	backLater FixWhy = "later"  // Later wrote the book since
+	backGone  FixWhy = "gone"   // Files are not where the change put them
+	backNew   FixWhy = "new"    // Files came into the folder of the book since
+	backSince FixWhy = "since"  // Files are not as the change left them
+	backFull  FixWhy = "old"    // Files lie in the folder it came from
+	backWay   FixWhy = "over"   // Files, a link or a file where a folder above that would be
+	backIn    FixWhy = "inside" // By is around the folder it came from
+	backTrash FixWhy = "trash"  // the old file is no longer in the trash
 )
 
 // Back lists the changes of a run that can be taken back, newest first. There
@@ -95,14 +96,17 @@ func (l *shelf) takeBack(ctx context.Context, id int64) error {
 	case errors.Is(err, change.ErrNoOriginal):
 		return FixSkip{Why: backTrash}
 	case errors.Is(err, change.ErrChanged), errors.Is(err, change.ErrOccupied), errors.Is(err, fs.ErrNotExist):
-		return l.unlike(ctx, made)
+		var other *change.InBookError
+		errors.As(err, &other)
+		return l.unlike(ctx, made, other)
 	}
 	return err
 }
 
 // unlike says what is not as a change left it: the change tells of one file only,
-// the owner needs all, and first what he can put right.
-func (l *shelf) unlike(ctx context.Context, made model.Change) error {
+// the owner needs all, and first what he can put right. other is the book the
+// change found near the old place, or nil.
+func (l *shelf) unlike(ctx context.Context, made model.Change, other *change.InBookError) error {
 	left := map[string]string{} // the files it made → hash
 	for _, step := range made.Steps {
 		if step.To.Root == model.RootLibrary {
@@ -113,12 +117,12 @@ func (l *shelf) unlike(ctx context.Context, made model.Change) error {
 	if err != nil {
 		return err
 	}
-	var gone, other []string
+	var gone, altered []string
 	for _, name := range slices.Sorted(maps.Keys(left)) {
 		if !slices.Contains(names, name) {
 			gone = append(gone, name)
 		} else if now, err := scan.SumAt(l.Folders, model.Place{Root: model.RootLibrary, Rel: name}); err != nil || now != left[name] {
-			other = append(other, name)
+			altered = append(altered, name)
 		}
 	}
 	if gone != nil {
@@ -126,21 +130,44 @@ func (l *shelf) unlike(ctx context.Context, made model.Change) error {
 	}
 
 	if !made.Moves() {
-		return FixSkip{Why: backSince, Files: other}
+		return FixSkip{Why: backSince, Files: altered}
 	}
 	more := slices.DeleteFunc(names, func(name string) bool { return left[name] != "" })
 	if len(more) > 0 {
-		return l.inWay(backNew, more, made.Folder)
+		return inWay(backNew, more, made.Folder)
 	}
-	if other != nil {
-		return FixSkip{Why: backSince, Files: other}
+	if altered != nil {
+		return FixSkip{Why: backSince, Files: altered}
 	}
+	return l.noWay(ctx, made, other)
+}
+
+// noWay says what is around the folder a book came from or in it.
+func (l *shelf) noWay(ctx context.Context, made model.Change, other *change.InBookError) error {
+	if name, err := scan.Obstacle(l.Folders, model.Place{Root: model.RootLibrary, Rel: made.Replaces}); err != nil {
+		return FixSkip{Why: fixShut, Files: []string{name}}
+	} else if name != "" && name != made.Replaces {
+		return FixSkip{Why: backWay, Files: []string{name}}
+	}
+
 	old, err := l.lies(ctx, made.Replaces)
 	old = slices.DeleteFunc(old, func(name string) bool { return inside(made.Folder, name) })
-	if err != nil || len(old) == 0 {
-		return cmp.Or(err, errChanged) // put right meanwhile
+	if err != nil {
+		return err
 	}
-	return l.inWay(backFull, old, made.Folder)
+	var out FixSkip
+	switch {
+	case len(old) > 0:
+		out = inWay(backFull, old, made.Folder)
+	case other != nil:
+		out = FixSkip{Why: backIn, By: []string{other.Folder}}
+	default:
+		return errChanged // put right meanwhile
+	}
+	if other != nil {
+		out.Later = other.Later
+	}
+	return out
 }
 
 // lies names all in a folder of the library: nothing if it is gone.
@@ -155,26 +182,18 @@ func (l *shelf) lies(ctx context.Context, folder string) ([]string, error) {
 	return names, err
 }
 
-// inWay parts what is in the way of the book that lies in home: the files of no book
-// the catalogue knows, and a book, which is not to be torn apart.
-func (l *shelf) inWay(why FixWhy, names []string, home string) error {
-	cards, err := l.Books.Cards()
-	if err != nil {
-		return err
-	}
-	books := map[string]bool{}
-	for _, book := range cards {
-		books[book.Folder] = book.Folder != home
-	}
+// inWay parts what is in the way of the book that lies in home: files, and other
+// books, none of which is to be torn apart. The files tell what is a book, as the
+// catalogue may be older than them.
+func inWay(why FixWhy, names []string, home string) FixSkip {
 	out := FixSkip{Why: why}
 	for _, name := range names {
-		up := path.Dir(name)
-		for _, known := books[up]; !known && up != "."; _, known = books[up] {
-			up = path.Dir(up)
+		if book := scan.BookOf(name); book != "" && book != home && !slices.Contains(out.By, book) {
+			out.By = append(out.By, book)
 		}
-		if books[up] {
-			out.By = cmp.Or(out.By, up)
-		} else {
+	}
+	for _, name := range names {
+		if !slices.ContainsFunc(out.By, func(book string) bool { return inside(book, name) }) {
 			out.Files = append(out.Files, name)
 		}
 	}

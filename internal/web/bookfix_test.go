@@ -414,3 +414,32 @@ func TestFixReturnKey(t *testing.T) {
 		t.Errorf("a run began: %+v %v", now, err)
 	}
 }
+
+// What came into a book since is named to the last file, as the advice is to take
+// just these away; so are all the books in it. Of many the rest is folded.
+func TestBackNamesAll(t *testing.T) {
+	server, service, begin, root := fixing(t, nil)
+	testkit.Audio(t, filepath.Join(root, "Ann/[Fog]/a.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
+	}
+	form := picked(folderList(t, server, "Ann/[Fog]"))
+	begin()
+	postLocation(t, server, fixPage+"/verschieben", form)
+	service.AwaitFix(t.Context(), "Novels & Plays")
+
+	var want []string
+	for i := range 8 {
+		want = append(want, "<code>Ann/Fog/"+strconv.Itoa(i)+".pdf</code>")
+		if err := os.WriteFile(filepath.Join(root, "Ann/Fog", strconv.Itoa(i)+".pdf"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"P", "Q"} {
+		want = append(want, "/Ann/Fog/"+name+"\">Ann/Fog/"+name+"</a>")
+		testkit.Audio(t, filepath.Join(root, "Ann/Fog", name, "a.m4b"), nil)
+	}
+	postLocation(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	says(t, server, fixPage, append(want, "<details class=\"fold\"><summary>und 3 weitere</summary>")...)
+}

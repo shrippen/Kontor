@@ -332,6 +332,15 @@ func (r *Changes) Later(change model.Change) (int64, error) {
 	return id, nil
 }
 
+// Arrived returns the last change after this one that put something into a folder
+// and still stands, or 0.
+func (r *Changes) Arrived(folder string, after int64) (int64, error) {
+	var id int64
+	err := r.db.QueryRow("SELECT coalesce(max(id), 0) FROM changes WHERE library = ? AND kind IN (?, ?) AND state = ? AND folder = ? AND id > ?",
+		r.library, model.ChangeMove, model.ChangeImport, model.StateApplied, folder, after).Scan(&id)
+	return id, err
+}
+
 // SetState moves a change on; note says why it failed.
 func (r *Changes) SetState(id int64, state model.ChangeState, note string) error {
 	_, err := r.db.Exec("UPDATE changes SET state = ?, note = ? WHERE id = ?", state, note, id)

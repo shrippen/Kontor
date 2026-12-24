@@ -5,7 +5,6 @@ import (
 	"context"
 	"log/slog"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -18,12 +17,8 @@ import (
 // disk; few leave it and the CPU to a scan of the music.
 const readers = 2
 
-// disc is a folder that holds a part of the book in the folder above, as
-// audiobookshelf has it: "CD1", "Disc 02".
-var disc = regexp.MustCompile(`(?i)^(cd|dis[ck])[ _-]*\d{1,3}$`)
-
 // IsDisc says whether a folder has the name of a disc of a book.
-func IsDisc(folder string) bool { return disc.MatchString(folder) }
+func IsDisc(folder string) bool { return scan.IsDisc(folder) }
 
 // Result counts what a scan did.
 type Result struct {

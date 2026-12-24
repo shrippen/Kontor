@@ -77,7 +77,7 @@ type FixSkip struct {
 	Why    FixWhy
 	Seen   string   // see Pick; "" when no run left it out
 	Want   string   // the folder it belongs into, or ""
-	By     string   // the book that is in the way there, or ""
+	By     []string // the books that are in the way there
 	Beside []Beside // the files that hold it back
 	Files  []string // what is in the way where it belongs, by the paths in the library
 	Err    string
