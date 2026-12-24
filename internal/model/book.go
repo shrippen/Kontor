@@ -127,6 +127,7 @@ type BookFile struct {
 type BookSaid struct {
 	Title   string
 	Authors []string
+	ASIN    string `json:",omitempty"`
 }
 
 // PeopleSep stands between the names of several people in one tag of a book:
@@ -181,7 +182,43 @@ type WaitingBook struct {
 	Offer  *BookOffer    // what Audible says of the book the owner chose; nil: nothing, or settled
 	Taken  *Book         // the offer the owner took fields from last
 	Chosen *BookChapters // those of Audible the owner took; nil: its own
+	Auto   *BookAuto     // what taking it in by itself came to; nil: nothing yet
 }
+
+// BookAuto is what is known of a waiting book that may be taken in by itself.
+type BookAuto struct {
+	Held BookHeld // why it waits, as last told
+
+	// The last question to Audible, for the length. It holds for any files.
+	ASIN, Shop string
+	Asked      time.Time
+	Failures   int           // questions without an answer since the last with one
+	Length     time.Duration // as Audible has it; 0: no such book there
+
+	// What ended the try, and the files it was for: with others it is over.
+	End   BookHeld
+	Flaw  string // the error, or ""
+	Files string
+}
+
+// BookHeld is why a book of the inbox is not taken in by itself; "" for nothing.
+type BookHeld string
+
+const (
+	HeldShown   BookHeld = "shown"   // the page says it anyway, or the owner has it in hand
+	HeldTried   BookHeld = "tried"   // it was taken in before
+	HeldFolders BookHeld = "folders" // its audio files do not all lie as those of one book
+	HeldASIN    BookHeld = "asin"    // not every file names the same ASIN
+	HeldTags    BookHeld = "tags"    // the tags do not tell where it goes
+	HeldTwin    BookHeld = "twin"    // the libraries or the inbox may have it already
+	HeldLibrary BookHeld = "library" // folders of a library cannot be read: it may lie there
+	HeldAsk     BookHeld = "ask"     // Audible is still to be asked
+	HeldAway    BookHeld = "away"    // Audible did not answer; it is asked again
+	HeldUnknown BookHeld = "unknown" // Audible does not know the ASIN, or no length
+	HeldLength  BookHeld = "length"  // it is longer or shorter there
+	HeldPlace   BookHeld = "place"   // its folder in the library is taken
+	HeldFailed  BookHeld = "failed"  // see Flaw
+)
 
 // Wanted is the book as it shall be taken in, in its clean form: what its files
 // say stands in the database as they have it.

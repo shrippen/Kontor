@@ -830,7 +830,7 @@ vgmdb.step3: Kontor öffnet sich mit dem Gelesenen; wähle dein Album und bestä
 # Hörbücher im Eingang (G-01)
 arrival.title: Hörbuch im Eingang
 arrival.books: Hörbücher
-arrival.hint: "Diese Ordner gehören zu den Hörbuch-Bibliotheken. Kontor lagert davon nichts von selbst ein: Öffne ein Buch, prüfe seine Daten und lass dir die Vorschau zeigen."
+arrival.hint: "Kontor lagert ein Buch von selbst ein, wenn alle Dateien dieselbe ASIN nennen und die Länge auf höchstens eine Minute zu Audible passt. Sonst öffne es und lass dir die Vorschau zeigen."
 arrival.library: Kommt nach
 arrival.for: "Hörbuch für %s"
 arrival.new: neu
@@ -844,6 +844,19 @@ arrival.short.several: mehrere Bücher?
 arrival.short.broken: nicht lesbar
 arrival.short.name: Name nicht UTF-8
 arrival.short.unread: nicht alles lesbar
+arrival.held: "Nicht von selbst eingelagert:"
+arrival.held.tried: schon versucht
+arrival.held.folders: Ordner prüfen
+arrival.held.asin: ASIN fehlt
+arrival.held.tags: Tags reichen nicht
+arrival.held.twin: vielleicht doppelt
+arrival.held.library: Bibliothek nicht ganz lesbar
+arrival.held.ask: Länge wird geprüft
+arrival.held.away: Audible antwortet nicht
+arrival.held.unknown: Audible kennt es nicht
+arrival.held.length: Länge weicht ab
+arrival.held.place: Zielordner belegt
+arrival.held.failed: hat nicht geklappt
 arrival.problem.loose: "Diese Dateien liegen lose im Ordner der Bibliothek. Kontor kann nicht wissen, welche zu einem Buch gehören: Lege jedes Buch in einen eigenen Ordner."
 arrival.problem.several: "Hier liegt eine fertige m4b neben anderen Audiodateien. Eine m4b ist ein ganzes Buch; Kontor lagert den Ordner nicht ein, damit keine ungehört im Papierkorb landet. Lege jedes Buch in einen eigenen Ordner."
 arrival.problem.broken: "Mindestens eine Audiodatei ist nicht lesbar. Kontor lagert den Ordner nicht ein; ersetze die Datei."
@@ -856,6 +869,7 @@ arrival.gone.weg-eingaben: "Dieses Buch liegt nicht mehr im Eingang: Sein Ordner
 arrival.gone.eingelagert: "Dieses Buch ist schon eingelagert. Was du danach in den Feldern geändert hattest, ist nicht gespeichert."
 arrival.apart: "Die Dateien liegen in mehreren Unterordnern, die nicht wie CDs heißen. Prüfe, ob das wirklich ein einziges Buch ist."
 arrival.mixed: "Die Dateien in diesem Ordner nennen verschiedene Alben oder Autoren. Kontor fügt sie trotzdem zu einer einzigen m4b zusammen: Sind es mehrere Bücher, lege jedes in einen eigenen Ordner."
+arrival.mixed.beside: "Audiodateien liegen neben Unterordnern, die nicht wie CDs heißen. Kontor fügt alles zu einer m4b zusammen: Sind es mehrere Bücher, lege jedes in einen eigenen Ordner."
 arrival.mixed.titles: "Verschiedene Alben nennt auch ein einziges Buch, wenn in jeder Datei das Kapitel als Album steht oder seine CDs ungewohnt heißen, etwa „Disc One“."
 arrival.mixed.more: "Weitere verschiedene Angaben: %s"
 arrival.mixed.authors: "Verschiedene Autoren nennt auch ein einziges Buch, wenn bei einzelnen Dateien der Sprecher im Künstlerfeld steht."
@@ -878,7 +892,7 @@ arrival.others.hint: "Mit in die Bibliothek kommt nur das Cover. Alles andere ge
 arrival.unheard: "Diese Audiodateien liegen in versteckten Ordnern. Sie kommen nicht in die m4b, gehen aber mit in den Papierkorb. Gehören sie zum Buch, lege sie in einen Ordner, dessen Name nicht mit einem Punkt beginnt:"
 arrival.aside: "Versteckte Dateien: %s"
 arrival.data: Daten von Audible
-arrival.data.hint: "Kontor fragt nur, wenn du einen Knopf drückst. Es schickt den ersten Autor und den Titel aus den Feldern oben, oder die ASIN, dazu das Land der Bibliothek. Zum gewählten Buch lädt es auch das Cover von Amazon. Deine Angaben oben bleiben dabei gespeichert."
+arrival.data.hint: "Von selbst fragt Kontor nur mit der ASIN nach der Länge. Auf Knopfdruck schickt es den ersten Autor und den Titel aus den Feldern oben, oder die ASIN, dazu das Land der Bibliothek. Zum gewählten Buch lädt es auch das Cover von Amazon. Deine Angaben oben bleiben dabei gespeichert."
 arrival.data.search: Nach Autor und Titel suchen
 arrival.data.asin: Zur ASIN nachschlagen
 arrival.data.asking: Audible wird gefragt …

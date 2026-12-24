@@ -36,6 +36,7 @@ type Joiner interface {
 // Inbox is what the libraries share to take books in:
 //
 //	auto/Audiobooks/Fog ─Watch─► waiting book ─AskPreview─► joined m4b, plan ─AskStore─► library
+//	                                 └─ sure: auto.go ──────────────────────────────────┘
 //
 // The queue is its own: building a book takes long and must not hold up what
 // the owner asks for of the music.
@@ -62,6 +63,7 @@ type inbox struct {
 	mu     sync.Mutex
 	joined map[string]Progress // by folder, in percent
 	agreed map[int64]string    // the previews that are taken in now, with what the owner said yes to
+	auto   auto                // under Service.turn
 }
 
 // UseInbox has the libraries take in what lies in their folders of the inbox.
@@ -75,7 +77,7 @@ func (s *Service) UseInbox(in Inbox) {
 	if in.Looks == nil {
 		in.Looks = jobs.New()
 	}
-	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, agreed: map[int64]string{}}
+	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, agreed: map[int64]string{}, auto: auto{skipped: map[string]bool{}}}
 	for _, lib := range s.shelves {
 		if lib.Changes != nil {
 			lib.Changes.Guard(s.mayStore)
@@ -83,8 +85,8 @@ func (s *Service) UseInbox(in Inbox) {
 	}
 }
 
-// Watch keeps the list of waiting books up to date until ctx ends. It takes
-// nothing in: that is up to the owner.
+// Watch keeps the list of waiting books up to date until ctx ends, and has those
+// that are sure taken in; all others are up to the owner.
 func (s *Service) Watch(ctx context.Context) {
 	if len(s.names) == 0 {
 		return
@@ -108,6 +110,7 @@ func (s *Service) glance(ctx context.Context) left {
 	if err != nil && ctx.Err() == nil {
 		slog.Error("look for audiobooks in the inbox", "err", err)
 	}
+	s.autoStart()
 	return out
 }
 

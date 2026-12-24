@@ -577,7 +577,7 @@ func TestCrashWhileBuilding(t *testing.T) {
 		if err := w.Save(fogFolder, typed(fogBook)); err != nil {
 			t.Fatal(err)
 		}
-		dies(t, func() { _ = w.preview(context.Background(), fogFolder) })
+		dies(t, func() { _ = w.preview(context.Background(), fogFolder, model.OriginOwner) })
 
 		w.restart(t)
 		w.pass(t)

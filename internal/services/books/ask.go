@@ -121,13 +121,7 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	}
 	out.WaitingBook, out.Joins, out.Mix = book, joins(book), mixOf(book)
 	out.Asking, out.Asks, out.Unasked = asking, s.in.Asks.Serving(), reasonOf(s.in.Asks.Err(askAudible, folder))
-	for _, name := range book.Hidden {
-		if scan.Music(name) && !hidden(model.File{Name: name}) {
-			out.Unheard = append(out.Unheard, name)
-		} else {
-			out.Aside = append(out.Aside, name)
-		}
-	}
+	out.Unheard, out.Aside = aside(book)
 	out.Failed = queue.Err(askPreview, book.Folder)
 	if book.Plan == 0 {
 		// An undo may have stuck halfway: that is no book yet.
@@ -154,6 +148,27 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 		out.Open = planned.ID
 	}
 	return out, nil
+}
+
+// Held says why the book is not taken in by itself, or "" if the page shows that anyway.
+func (a Arrival) Held() model.BookHeld {
+	auto := noted(a.WaitingBook)
+	if auto.Held == model.HeldShown || a.Problem != "" || a.Mix != nil || a.Draft != nil || a.Change != nil || a.Open != 0 {
+		return ""
+	}
+	return auto.Held
+}
+
+// aside parts the hidden files of a book into audio nobody would hear of, and others.
+func aside(book model.WaitingBook) (unheard, others []string) {
+	for _, name := range book.Hidden {
+		if scan.Music(name) && !hidden(model.File{Name: name}) {
+			unheard = append(unheard, name)
+		} else {
+			others = append(others, name)
+		}
+	}
+	return unheard, others
 }
 
 // twins are the books the libraries have with this ASIN.
@@ -201,12 +216,15 @@ func (s *Service) AskPreview(folder string, edits Edits) error {
 		err = complete(found.Wanted())
 	}
 	if err == nil {
+		err = s.end(found.WaitingBook, model.HeldShown, "") // the owner has it in hand
+	}
+	if err == nil {
 		err = s.in.Waiting.SetPlan(folder, found.Work, 0)
 	}
 	if err != nil {
 		return err
 	}
-	return s.in.Queue.Add(jobs.Job{Kind: askPreview, Key: folder, Run: func(ctx context.Context) error { return s.preview(ctx, folder) }})
+	return s.in.Queue.Add(jobs.Job{Kind: askPreview, Key: folder, Run: func(ctx context.Context) error { return s.preview(ctx, folder, model.OriginOwner) }})
 }
 
 // complete checks what the owner entered. Nothing is corrected or guessed.

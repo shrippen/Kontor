@@ -76,3 +76,23 @@ func TestOpenOldRun(t *testing.T) {
 		t.Errorf("%d, %v", run, err)
 	}
 }
+
+// Of a database at 0046 nobody knows which ASIN each file of a waiting book names.
+func TestOpenOldWaiting(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old := openAt(t, path, "0047_book_auto.sql")
+	if _, err := old.Exec(`INSERT INTO waiting_books (folder, library, entry, problem) VALUES ('auto/a/Fog', 'novels', '{"Title":"Fog","Again":false}', '')`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	var entry, auto string
+	if err := d.QueryRow("SELECT entry, auto FROM waiting_books").Scan(&entry, &auto); err != nil || entry != `{"Title":"Fog","Again":true}` || auto != "" {
+		t.Errorf("%s %q %v", entry, auto, err)
+	}
+}

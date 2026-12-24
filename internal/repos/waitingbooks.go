@@ -16,7 +16,7 @@ type WaitingBooks struct{ db *sql.DB }
 // NewWaitingBooks returns the store on d.
 func NewWaitingBooks(d *sql.DB) *WaitingBooks { return &WaitingBooks{db: d} }
 
-const waitingCols = "folder, library, entry, problem, draft, work, plan, search, offer, taken, chapters"
+const waitingCols = "folder, library, entry, problem, draft, work, plan, search, offer, taken, chapters, auto"
 
 // All returns every book that waits, by its folder.
 func (r *WaitingBooks) All() ([]model.WaitingBook, error) {
@@ -148,7 +148,7 @@ type Cover struct {
 }
 
 // Change lets change alter what is not of the files: draft, work, plan, search,
-// offer, taken and chosen. Nothing else comes in between; an error leaves all as
+// offer, taken, chosen and auto. Nothing else comes in between; an error leaves all as
 // it was. Of the covers, new ones too, those of draft and offer are kept.
 func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) error, covers ...Cover) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
@@ -159,8 +159,8 @@ func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) err
 		if err := change(&book); err != nil {
 			return err
 		}
-		var texts [5]any
-		for i, part := range []any{book.Draft, book.Search, book.Offer, book.Taken, book.Chosen} {
+		var texts [6]any
+		for i, part := range []any{book.Draft, book.Search, book.Offer, book.Taken, book.Chosen, book.Auto} {
 			data, err := json.Marshal(part)
 			if err != nil {
 				return err
@@ -169,7 +169,7 @@ func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) err
 				texts[i] = ""
 			}
 		}
-		_, err = tx.Exec("UPDATE waiting_books SET draft = ?, search = ?, offer = ?, taken = ?, chapters = ?, work = ?, plan = ? WHERE folder = ?",
+		_, err = tx.Exec("UPDATE waiting_books SET draft = ?, search = ?, offer = ?, taken = ?, chapters = ?, auto = ?, work = ?, plan = ? WHERE folder = ?",
 			append(texts[:], book.Work, book.Plan, folder)...)
 		if err != nil {
 			return err
@@ -220,8 +220,8 @@ func (r *WaitingBooks) Drop(folder string) error {
 
 func scanWaiting(row scanner) (model.WaitingBook, error) {
 	var out model.WaitingBook
-	var folder, entry, draft, search, offer, taken, chapters string
-	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan, &search, &offer, &taken, &chapters); err != nil {
+	var folder, entry, draft, search, offer, taken, chapters, auto string
+	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan, &search, &offer, &taken, &chapters, &auto); err != nil {
 		return out, err
 	}
 	if err := json.Unmarshal([]byte(entry), &out.BookEntry); err != nil {
@@ -229,7 +229,7 @@ func scanWaiting(row scanner) (model.WaitingBook, error) {
 	}
 	// JSON has no name that is not UTF-8: it holds another there.
 	out.Folder = folder
-	return out, errors.Join(optional(draft, &out.Draft), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken), optional(chapters, &out.Chosen))
+	return out, errors.Join(optional(draft, &out.Draft), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken), optional(chapters, &out.Chosen), optional(auto, &out.Auto))
 }
 
 // optional reads a JSON column where "" is nil.

@@ -1,0 +1,60 @@
+package web_test
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/books"
+	"kontor/internal/testkit"
+)
+
+// Why a book is not taken in by itself is one label in the list; its page adds what
+// went wrong.
+func TestArrivalHeld(t *testing.T) {
+	a := newArrivals(t)
+	held := func(auto model.BookAuto) {
+		t.Helper()
+		err := repos.NewWaitingBooks(a.db).Change(fogArrival, func(book *model.WaitingBook) error { book.Auto = &auto; return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for why, label := range map[model.BookHeld]string{
+		model.HeldTried: "schon versucht", model.HeldFolders: "Ordner prüfen", model.HeldASIN: "ASIN fehlt", model.HeldTags: "Tags reichen nicht",
+		model.HeldTwin: "vielleicht doppelt", model.HeldLibrary: "Bibliothek nicht ganz lesbar", model.HeldAsk: "Länge wird geprüft",
+		model.HeldAway: "Audible antwortet nicht", model.HeldUnknown: "Audible kennt es nicht", model.HeldLength: "Länge weicht ab",
+		model.HeldPlace: "Zielordner belegt", model.HeldFailed: "hat nicht geklappt",
+	} {
+		held(model.BookAuto{Held: why})
+		a.page(t, "/eingang", `<span class="pill">`+label+`</span>`)
+		a.page(t, arrivalAt("", fogArrival), "Nicht von selbst eingelagert: "+label)
+	}
+	held(model.BookAuto{Held: model.HeldFailed, Flaw: "no <room>"})
+	a.page(t, arrivalAt("", fogArrival), "<code>no &lt;room&gt;</code>")
+
+	held(model.BookAuto{Held: model.HeldShown})
+	if body := a.page(t, arrivalAt("", fogArrival)); strings.Contains(body, "Nicht von selbst") {
+		t.Error("a label for what the page shows anyway")
+	}
+}
+
+// Loose files beside a folder are told in the list, and taking them in asks first.
+func TestArrivalBeside(t *testing.T) {
+	a := newArrivals(t)
+	a.books.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(a.db), Queue: a.queue, Joiner: quickJoiner{t}})
+	a.serve(t)
+	testkit.Audio(t, filepath.Join(a.inbox, heap, "Sea/1.mp3"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	a.add(t, "1.mp3", "Fog", "Ann")
+	button := a.preview(t)
+	a.page(t, "/eingang", "mehrere Bücher?")
+	page := a.page(t, arrivalAt("", heap), "neben Unterordnern, die nicht wie CDs heißen", "Sea/1.mp3")
+	if strings.Contains(page, "verschiedene Alben oder Autoren") || strings.Contains(page, "in mehreren Unterordnern") {
+		t.Error("told twice, or for the wrong reason")
+	}
+	if _, body := postBody(t, a.server, "/eingang/hoerbuch/einlagern", button); !strings.Contains(body, "Als ein einziges Buch einlagern?") {
+		t.Error("not asked")
+	}
+}

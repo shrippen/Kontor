@@ -65,7 +65,8 @@
 {{define "path"}}<span class="path-blocks">{{range $i, $p := parts .}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span>{{end}}
 
 {{/* mix says which files of a book name which album and author. */}}
-{{define "mix"}}{{$l := index . 0}}{{with index . 1}}<div class="callout callout-warn"><p>{{t $l "arrival.mixed"}}</p>
+{{define "mix"}}{{$l := index . 0}}{{with index . 1}}<div class="callout callout-warn">{{if or .Titles .Authors}}<p>{{t $l "arrival.mixed"}}</p>{{end}}
+{{if .Beside}}<p>{{t $l "arrival.mixed.beside"}}</p>{{end}}
 {{if .Titles}}<p>{{t $l "arrival.mixed.titles"}}</p>{{end}}{{if .Authors}}<p>{{t $l "arrival.mixed.authors"}}</p>{{end}}</div>
 {{template "mixgroups" (list $l .First)}}
 {{with .Others}}<details class="fold"><summary>{{t $l "arrival.mixed.more" (num $l (len .))}}</summary>{{template "mixgroups" (list $l .)}}</details>{{end}}{{end}}{{end}}

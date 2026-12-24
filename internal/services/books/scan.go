@@ -71,6 +71,7 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 	found.fixing.read(known)
 	if err == nil {
 		s.lookAfter(found)
+		s.autoStart() // it is known now which books are there
 	}
 	return result, err
 }

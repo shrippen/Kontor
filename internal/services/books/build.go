@@ -44,8 +44,8 @@ type build struct {
 	held []plan.Held
 }
 
-// preview is the job behind AskPreview.
-func (s *Service) preview(ctx context.Context, folder string) error {
+// preview is the job behind AskPreview, and the first half of takeSure.
+func (s *Service) preview(ctx context.Context, folder string, origin model.ChangeOrigin) error {
 	book, err := s.in.Waiting.Get(folder)
 	if err != nil {
 		return err
@@ -87,7 +87,7 @@ func (s *Service) preview(ctx context.Context, folder string) error {
 	if err != nil {
 		return err
 	}
-	if planned, err = lib.Changes.Preview(planned, model.OriginOwner); err != nil {
+	if planned, err = lib.Changes.Preview(planned, origin); err != nil {
 		return err
 	}
 	late := false

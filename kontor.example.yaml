@@ -21,6 +21,11 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # two of these libraries may have folders of the same name. The music leaves
 # those inbox folders alone; without libraries, all in auto is music.
 #
+# A book is stored by itself, unless read_only is on, if every audio file names
+# the same ASIN and the length is within a minute of what Audible says. For that
+# Kontor sends the ASIN and the country below to audnex.us without being asked.
+# All other books wait for you; the inbox says why.
+#
 # While the music above is not there, as when its disk is not mounted, no book
 # is stored or taken back.
 #
@@ -28,9 +33,9 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # in its library: that takes several GB.
 #
 # Audible has other books in each country. audible: is the shop Kontor asks for
-# the books of a library, only when you press a button on the page of a book in
-# the inbox: au, ca, de (the default), es, fr, in, it, jp, uk or us. It sends
-# author, title or ASIN, and this country, to Audible (its own search, not
+# the books of a library: au, ca, de (the default), es, fr, in, it, jp, uk or us. When you
+# press a button on the page of a book in the inbox, it sends author, title or
+# ASIN, and this country, to Audible (its own search, not
 # documented) and to audnex.us, nothing else. The cover of the book you
 # choose comes from Amazon.
 #
