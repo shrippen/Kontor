@@ -20,7 +20,7 @@ Ein fertiges Image gibt es noch nicht; gebaut wird aus dem Repo (amd64 und arm64
 
 ```sh
 docker build -t kontor .
-docker run -d --name kontor -p 8080:8080 -e PUID=1000 -e PGID=1000 \
+docker run -d --name kontor -p 8080:8080 -e PUID=1000 -e PGID=1000 -e TZ=Europe/Berlin \
   -v <Konfigurationsordner>:/config -v <Musikordner>:<Pfad wie in kontor.yaml> kontor
 ```
 
