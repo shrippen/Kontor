@@ -600,6 +600,7 @@ func (s *Service) vacantUndo(change model.Change) error {
 func (s *Service) run(change model.Change) error {
 	for seq := range change.Steps {
 		step := &change.Steps[seq]
+		step.Depth = change.DepthOf(*step)
 		if err := s.advance(step); err != nil {
 			return s.giveUp(change, err)
 		}
@@ -716,6 +717,7 @@ func (s *Service) takeBack(change model.Change) error {
 
 func (s *Service) reverse(change model.Change, seq int) error {
 	step := change.Steps[seq]
+	step.Depth = change.DepthOf(step)
 	// The step, or an earlier try to reverse it, may have broken off.
 	err := errors.Join(s.writer.Clean(step), s.writer.Clean(plan.ReverseStep(change, step)))
 	if errors.Is(err, files.ErrOutside) {

@@ -378,6 +378,29 @@ func TestMoveOrder(t *testing.T) {
 	}
 }
 
+// moved plans the move of a folder of the library as it is, and carries it out.
+func (w world) moved(t *testing.T, from, to string) {
+	t.Helper()
+	held, err := scan.Every(w.folders, model.Place{Root: model.RootLibrary, Rel: from})
+	if err != nil {
+		t.Fatal(err)
+	}
+	book := plan.Relocation{Title: "Fog", From: from, To: to}
+	for _, name := range held {
+		book.Held = append(book.Held, plan.Held{Name: name, Sum: w.sum(t, model.Place{Root: model.RootLibrary, Rel: from + "/" + name})})
+	}
+	planned, err := plan.Move(book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if planned, err = w.good().Preview(planned, model.OriginOwner); err == nil {
+		err = w.good().Apply(planned.ID)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // addingWriter has another program put a file into the library after a step.
 type addingWriter struct {
 	change.Writer
@@ -477,6 +500,83 @@ func TestMoveKeepsRights(t *testing.T) {
 	}
 	if got := w.folderModes(t); !maps.Equal(got, before) {
 		t.Errorf("after undo:\n%v\nwant\n%v", got, before)
+	}
+}
+
+// own gives a folder of the library to another owner and group, as root can.
+func (w world) own(t *testing.T, folder string, mode os.FileMode) {
+	t.Helper()
+	at := filepath.Join(w.folders[model.RootLibrary], folder)
+	if os.Getuid() == 0 {
+		if err := os.Chown(at, 1234, 4321); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(at, mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A new folder above the book stands for none: it is like the one it is made
+// in, there and back, whatever the book's own rights are.
+func TestMoveNewAuthor(t *testing.T) {
+	const shared = 0o775 | os.ModeSetgid
+	for to, bob := range map[string]bool{"Bob/a": false, "Bob/Series/a": false, "Bob/b": true} {
+		w := newShelf(t)
+		w.put(t, "Cid/Series/a/CD1/1.mp3", "one")
+		w.own(t, ".", shared)
+		w.own(t, "Cid", shared)
+		w.own(t, "Cid/Series", shared)
+		w.own(t, "Cid/Series/a", 0o750)
+		if bob {
+			w.put(t, "Bob/c/1.mp3", "another")
+		}
+		before := w.folderModes(t)
+		w.moved(t, "Cid/Series/a", to)
+		after := w.folderModes(t)
+		if after["/"+to] != before["/Cid/Series/a"] {
+			t.Errorf("%s: the book has %s", to, after["/"+to])
+		}
+		for _, folder := range []string{"/Bob", "/Bob/Series"} {
+			if got, there := after[folder]; there && !bob && got != before["/Cid"] {
+				t.Errorf("%s: %s has %s, want %s", to, folder, got, before["/Cid"])
+			}
+		}
+		done, err := w.good().List(1)
+		if err == nil {
+			_, err = w.good().Undo(done[0].ID)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := w.folderModes(t); !maps.Equal(got, before) {
+			t.Errorf("%s: after undo:\n%v\nwant\n%v", to, got, before)
+		}
+	}
+}
+
+// What another program puts in the place of a file that is moved keeps that one
+// file away, and the owner reads which it is.
+func TestMoveSameNameCame(t *testing.T) {
+	w := newShelf(t)
+	planned := w.moving(t, "m4b")
+	before := w.exact(t)
+	last := &addingWriter{Writer: w.writer(), after: len(planned.Steps) - 1, add: func() { w.put(t, moveFrom+"/desc.txt", "new") }}
+	if err := w.service(last).Apply(planned.ID); err == nil {
+		t.Fatal("done")
+	}
+	stuck, err := w.good().Get(planned.ID)
+	if err != nil || stuck.State != model.StateStuck || !strings.Contains(stuck.Note, moveFrom+"/desc.txt") {
+		t.Errorf("%s %q %v", stuck.State, stuck.Note, err)
+	}
+	if err := os.Remove(filepath.Join(w.folders[model.RootLibrary], moveFrom, "desc.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Retry(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.exact(t); !maps.Equal(got, before) {
+		t.Errorf("after the retry: %v", got)
 	}
 }
 

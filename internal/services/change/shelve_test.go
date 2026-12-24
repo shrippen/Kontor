@@ -82,6 +82,23 @@ func targets() map[string]model.Place {
 	}
 }
 
+// Only a book that moves takes the rights of its folders along: in the inbox a
+// new folder is Kontor's own, as any it makes.
+func TestShelveOwnRights(t *testing.T) {
+	w := newWorld(t)
+	w.shelf(t)
+	if err := os.Chmod(filepath.Join(w.folders[model.RootInbox], shelfFolder), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	to := targets()["lane"]
+	if err := w.good().Apply(w.plannedShelve(t, to).ID); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(w.path(to)); err != nil || info.Mode().Perm() != 0o755 {
+		t.Errorf("%v %v", info.Mode(), err)
+	}
+}
+
 // A moved or deleted folder is where the plan says, with every file; undo
 // gives back the same tree, and the library is not touched.
 func TestShelveAndUndo(t *testing.T) {

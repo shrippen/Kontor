@@ -15,36 +15,36 @@ import (
 // folderBits are the rights of a folder that a new one takes over.
 const folderBits = fs.ModePerm | fs.ModeSetuid | fs.ModeSetgid | fs.ModeSticky
 
-// foldersFor makes the folders a moved file goes to. Within one root, as a
-// book that gets another place in the library, each new one is like the one it
-// stands for, counted from the file up: other programs may write in them by
-// their group.
+// foldersFor makes the folders a moved file goes to. Those of a book that gets
+// another place are like the ones they stand for, and new ones above it like the
+// one they are made in: other programs may write in them by their group.
 //
-//	Ann/[Fog]/CD1/1.mp3 ─► Ann/Rain/1 - Fog/CD1/1.mp3   CD1 like CD1, "1 - Fog" like [Fog], Rain like Ann
+//	Ann/[Fog]/CD1/1.mp3 ─► Bob/Rain/Fog/CD1/1.mp3   CD1 like CD1, Fog like [Fog], Rain like Bob
 func (w *Writer) foldersFor(step model.Step, from, to string) error {
-	if step.From.Root != step.To.Root {
+	if step.Depth == 0 {
 		return os.MkdirAll(filepath.Dir(to), dirMode)
 	}
-	return makeLike(filepath.Dir(from), filepath.Dir(to), w.folders[step.From.Root])
+	return makeLike(filepath.Dir(from), filepath.Dir(to), step.Depth)
 }
 
-// makeLike makes a folder like another, with those above it that are missing.
-func makeLike(like, dir, root string) error {
+// makeLike makes a folder and those above it that are missing: the lowest depth
+// ones like those of the other path, the rest like the one above.
+func makeLike(like, dir string, depth int) error {
 	if there, err := files.Exists(dir); err != nil || there {
 		return err
 	}
-	above := root
-	if like != root {
-		above = filepath.Dir(like)
-	}
-	if err := makeLike(above, filepath.Dir(dir), root); err != nil {
+	above := filepath.Dir(dir)
+	if err := makeLike(filepath.Dir(like), above, depth-1); err != nil {
 		return err
 	}
-	if err := os.Mkdir(dir, dirMode); err != nil || like == root {
+	if err := os.Mkdir(dir, dirMode); err != nil {
 		return err
+	}
+	if depth <= 0 {
+		like = above
 	}
 	if err := takeOver(like, dir); err != nil {
-		slog.Warn("a new folder has not all rights of the old one", "folder", dir, "old", like, "err", err)
+		slog.Warn("a new folder has not all rights it should", "folder", dir, "like", like, "err", err)
 	}
 	return nil
 }

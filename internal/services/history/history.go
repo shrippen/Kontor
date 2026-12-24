@@ -189,6 +189,13 @@ func (s *Service) refusal(c model.Change) (Why, int64, error) {
 		if err != nil || open != 0 {
 			return whyOpen, open, err
 		}
+		if c.Kind != model.ChangeMove {
+			continue
+		}
+		// A book in this one would go back with it.
+		if open, _, err = log.BelowBusy(folder); err != nil || open != 0 {
+			return whyOpen, open, err
+		}
 	}
 
 	later, err := log.Later(c)
