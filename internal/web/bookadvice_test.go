@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/paths"
@@ -172,9 +173,11 @@ var advices = map[string]advice{
 		do: func(o tidy) { o.move("Lee, Ann/me.jpg", "Lee, Ann/author.jpg") }, moves: []string{"Lee, Ann/x"}},
 	"beside, audio": {files: map[string]string{"Ann/x/1.m4b": "Fog|Ann", "Ann/.old/1.mp3": "Sea|Ann"}, says: []string{"oder ein fehlender Teil", "nicht mit einem Punkt beginnt"},
 		do: func(o tidy) { o.move("Ann/.old/1.mp3", "Ann/new/1.mp3") }, moves: []string{"Ann/new", "Ann/x"}},
-	"full": {files: map[string]string{"x/1.m4b": "Fog|Ann", "Ann/Fog/map.pdf": "x"}, says: []string{"aber lösche sie nicht", "<code>Ann/Fog/map.pdf</code></li>"},
+	"full": {files: map[string]string{"x/1.m4b": "Fog|Ann", "Ann/Fog/map.pdf": "x"}, says: []string{"aber lösche nichts", "<code>Ann/Fog/map.pdf</code></li>"},
 		do: func(o tidy) { o.move("Ann/Fog/map.pdf", "../map.pdf") }, moves: []string{"x"}},
-	"full, the book in it": {files: map[string]string{"Ann/Fog/Audio/1.m4b": "Fog|Ann", "Ann/Fog/.DS_Store": "x"}, says: []string{"Lege genau sie", "<code>Ann/Fog/.DS_Store</code> (versteckt). Der Ordner Ann/Fog/Audio ist dein Buch: Lass ihn"},
+	"full, its cover": {files: map[string]string{"x/1.m4b": "Fog|Ann", "Ann/Fog/cover.jpg": "x"}, says: []string{"Audiodateien lege in einen eigenen, neuen Ordner", "lege in seinen Ordner", "<code>Ann/Fog/cover.jpg</code>"},
+		do: func(o tidy) { o.move("Ann/Fog/cover.jpg", "x/cover.jpg") }, moves: []string{"x"}},
+	"full, the book in it": {files: map[string]string{"Ann/Fog/Audio/1.m4b": "Fog|Ann", "Ann/Fog/.DS_Store": "x"}, says: []string{"Den Rest lege an einen Ort außerhalb", "<code>Ann/Fog/.DS_Store</code> (versteckt). Der Ordner Ann/Fog/Audio ist dein Buch: Lass ihn"},
 		do: func(o tidy) { o.move("Ann/Fog/.DS_Store", "../.DS_Store") }, moves: []string{"Ann/Fog/Audio"}},
 	"full, only of a system": {files: map[string]string{"x/1.m4b": "Fog|Ann", "Ann/Fog/@eaDir/1.jpg": "x"}, says: []string{"<code>Ann/Fog/@eaDir/1.jpg</code>"},
 		do: func(o tidy) { o.move("Ann/Fog/@eaDir/1.jpg", "../1.jpg") }, moves: []string{"x"}},
@@ -326,6 +329,20 @@ func TestLookPage(t *testing.T) {
 	says(t, server, fixPage+"/nachsehen", `"running":false`)
 }
 
+// idle waits until nobody looks around the books: the page does not wait for a look
+// that has none to offer.
+func idle(t *testing.T, service *books.Service) {
+	t.Helper()
+	for {
+		if running, err := service.Looking("Novels & Plays"); err != nil {
+			t.Fatal(err)
+		} else if !running {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 // A rule that puts the books of a series into the folder of the one that is called
 // like the series: the page names the rule and the tags, and either helps.
 func TestAdviceRule(t *testing.T) {
@@ -346,7 +363,7 @@ func TestAdviceRule(t *testing.T) {
 			o := tidy{t, root, t.TempDir()}
 			o.file("Ann/Saga/1.m4b", "Saga|Ann")
 			testkit.Audio(t, o.at("Ann/x/1.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "SERIES": {"Saga"}})
-			c := advice{says: []string{"Legt die Pfadregel ein Buch in den Ordner eines anderen", "Ann/Saga/Fog. Im Weg: "}, do: func(o tidy) { do(o, rules) }, moves: []string{"Ann/x"}}
+			c := advice{says: []string{"Legt die Pfadregel ein Buch in den Ordner eines anderen", "Ann/Saga/Fog. Im Weg: "}, do: func(o tidy) { idle(t, service); do(o, rules) }, moves: []string{"Ann/x"}}
 			c.follow(o, service, func(want ...string) url.Values { return picked(folderList(t, server, want...)) })
 		})
 	}

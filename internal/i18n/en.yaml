@@ -159,7 +159,7 @@ care.why.several: "If the others are of another book, put them into a new folder
 care.why.name: "Rename the folder or the file."
 care.why.mixed: "If they are several books, put each into a new folder of its own. If it is one, enter the same album and the same artist in all files."
 care.why.parts: "The titles differ only in the number. Take no part out. If they are books of their own, give them titles that differ in more than that."
-care.why.full: "The files named are of no book that Kontor knows. Put exactly these somewhere outside the library, but do not delete them: they may be of a book. Your file manager shows hidden ones only if you set it to."
+care.why.full: "The files named are of no book that Kontor knows. Put audio files into a new folder of their own, never to another book, and have the library scanned again. What else is of this book, put into its folder. Put the rest somewhere outside the library, but delete nothing. Your file manager shows hidden ones only if you set it to."
 care.why.one: "Only the spelling differs. Rename the folder that differs from the wanted one by hand: first to a very different, free name, then to the right one."
 care.more: "and %s more"
 care.beside: "These files are of no book but lie in a folder above books. They may belong to one of them, and would stay behind when it moves. What you can do:"
