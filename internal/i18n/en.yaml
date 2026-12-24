@@ -518,9 +518,10 @@ revised.sub: "Kontor asks MusicBrainz for each album of the library, at most eve
 revised.asked: "%s of %s albums with an entry compared"
 revised.count: "Albums that differ: %s"
 revised.none: "Where MusicBrainz says something else by now than your files shows up here. So far that is nowhere."
-revised.now: At MusicBrainz
+revised.now: New
 revised.gone: no longer there
 revised.tracks: "no."
+revised.tracks.all: "All tracks: %s"
 revised.hide: "What is hidden shows again once something changes there."
 revised.tag.ALBUM: Album
 revised.tag.ALBUMARTIST: Album artist
@@ -585,6 +586,7 @@ rules.unread: "This page cannot read the rules in kontor.yaml: a setting there i
 rules.stale: "Not saved: the rules in kontor.yaml are others by now."
 rules.save: Save in kontor.yaml
 rules.save.hint: "The rules only count from the next start of Kontor."
+rules.edited: "You changed the rules since trying them. Nothing is saved, they were tried again first."
 rules.use: "If you like the result, put the rules into kontor.yaml and restart Kontor. Maintenance then shows which albums are to move."
 upkeep.rule: Special rule
 hint.tracks: Tracks missing

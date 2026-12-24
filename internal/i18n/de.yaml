@@ -519,9 +519,10 @@ revised.sub: "Kontor fragt MusicBrainz nach jedem Album der Bibliothek, je Album
 revised.asked: "%s von %s Alben mit Eintrag verglichen"
 revised.count: "Abweichende Alben: %s"
 revised.none: "Hier erscheint, wo MusicBrainz inzwischen etwas anderes sagt als deine Dateien. Bisher ist das nirgends so."
-revised.now: Bei MusicBrainz
+revised.now: Neu
 revised.gone: gibt es dort nicht mehr
 revised.tracks: "Nr."
+revised.tracks.all: "Alle Titel: %s"
 revised.hide: "Ausgeblendetes erscheint wieder, sobald sich dort etwas ändert."
 revised.tag.ALBUM: Album
 revised.tag.ALBUMARTIST: Albumkünstler
@@ -586,6 +587,7 @@ rules.unread: "Diese Seite kann die Regeln in kontor.yaml nicht lesen: Eine Eins
 rules.stale: "Nicht gespeichert: Die Regeln in kontor.yaml sind inzwischen andere."
 rules.save: In kontor.yaml speichern
 rules.save.hint: "Die Regeln gelten erst ab dem nächsten Start von Kontor."
+rules.edited: "Du hast die Regeln seit dem Ausprobieren geändert. Nichts ist gespeichert, sie wurden erst neu ausprobiert."
 rules.use: "Gefällt dir das Ergebnis, trage die Regeln in kontor.yaml ein und starte Kontor neu. Danach zeigt die Wartung, welche Alben umziehen sollen."
 hint.tracks: Titel fehlen
 hint.tracks.text: "Das Album hat weniger Titel, als die Tags zählen. Vorschlag: die fehlenden suchen oder das Album als unvollständig führen."

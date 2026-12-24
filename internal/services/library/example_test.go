@@ -44,13 +44,16 @@ const (
 	yearRules = "rules: [{path: '$albumartist/$year $album/$title'}]"
 )
 
-// The example is an album that would move; where none would, one that stays.
-// Albums of one title are left out: %aunique needs all others to tell them
-// apart. So is an album whose new folder is taken.
+// The example is an album that would move; where none would, one that stays,
+// and else one whose new folder is taken, said as such. Never one that says
+// otherwise than the trial: %aunique and replacements see all albums, and a
+// folder nobody may look into is left alone.
 func TestExample(t *testing.T) {
 	fog := Example{Folder: "Ann/Fog", Artist: "Ann", Title: "Fog", New: "Ann/2001 Fog", File: "A.flac"}
 	stays := fog
 	stays.New = fog.Folder
+	taken := Example{Folder: "Ann/Fog", Artist: "Ann", Title: "Fog", New: "Ann", File: "A.flac", Clash: true}
+	const titleRules = "rules: [{path: $albumartist/$title}]"
 	for name, c := range map[string]struct {
 		folders []string
 		text    string
@@ -58,8 +61,8 @@ func TestExample(t *testing.T) {
 	}{
 		"moves":   {[]string{"Ann/Fog", "Bo/Sea"}, yearRules, fog},
 		"stays":   {[]string{"Ann/Fog", "Bo/Sea"}, sameRules, stays},
-		"twins":   {[]string{"Aaa/Sea", "Ann/Fog", "Bo/sea"}, yearRules, fog},
 		"taken":   {[]string{"Ann/1", "Ann/2001 1"}, yearRules, Example{Folder: "Ann/2001 1", Artist: "Ann", Title: "2001 1", New: "Ann/2001 2001 1", File: "A.flac"}},
+		"all":     {[]string{"Ann/Fog", "Ann/Sea", "Bo/Sun", "Bo/Moon"}, titleRules, taken},
 		"nothing": {nil, yearRules, Example{}},
 	} {
 		if got, err := exampleService(t, c.folders...).Example(c.text); err != nil || got != c.want {
@@ -71,18 +74,70 @@ func TestExample(t *testing.T) {
 	}
 }
 
-// An album the last scan found in the wrong folder comes before one in place,
-// however many are in place.
-func TestExampleWanted(t *testing.T) {
-	var folders []string
-	for _, title := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v"} {
-		folders = append(folders, "Ann/"+title)
+// %aunique may group by other fields than the title: the example counts all
+// albums, as the trial does.
+func TestExampleApart(t *testing.T) {
+	s := exampleService(t)
+	var entries []model.Entry
+	for _, title := range []string{"Fog", "Sea"} {
+		tags := model.Tags{"ALBUM": {title}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}, "DATE": {"2001"}}
+		entries = append(entries, model.Entry{Album: model.Album{Folder: "Ann/2001 [" + title + "]", Title: title},
+			Tracks: []model.TrackRow{{Name: "1.flac", Track: model.Track{Tags: tags}}}})
 	}
-	s := exampleService(t, append(folders, "Zoe/Sun")...)
-	if err := s.albums.SetWanted(map[string]model.Wanted{"Ann/a": {NoPath: true}, "Zoe/Sun": {Path: "Zoe/Moon"}}); err != nil {
+	if err := s.albums.Put(entries); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.Example(yearRules); err != nil || got.Folder != "Zoe/Sun" || got.New != "Zoe/2001 Sun" {
+	got, err := s.Example("rules: [{path: '$albumartist/$year%aunique{albumartist year,album}/$title'}]")
+	if err != nil || got.New != got.Folder || got.Folder != "Ann/2001 [Fog]" {
 		t.Errorf("%+v, %v", got, err)
+	}
+}
+
+// A folder nobody may look into takes no example, and one in it is none.
+func TestExampleShut(t *testing.T) {
+	s := exampleService(t, "Ann/Fog", "Bo/Sea")
+	if err := s.albums.SetShut(model.Shut{"Ann/2001 Fog"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Example(yearRules); err != nil || got.Folder != "Bo/Sea" || got.Clash {
+		t.Errorf("%+v, %v", got, err)
+	}
+}
+
+// An album the tried rules move comes before one that is misplaced anyway.
+func TestExampleAnew(t *testing.T) {
+	s := exampleService(t, "Ann/Fog", "new/Sea")
+	moved := "rules: [{when: {albumartist: Ann}, path: '$albumartist/$year $album/$title'}, {path: $albumartist/$album/$title}]"
+	if got, err := s.Example(moved); err != nil || got.Folder != "Ann/Fog" {
+		t.Errorf("%+v, %v", got, err)
+	}
+}
+
+// The example is worked out once until something is written; while that
+// takes long, the page is not held up.
+func TestExampleKept(t *testing.T) {
+	s := exampleService(t, "Ann/Fog")
+	var beat int64
+	s.UseBeat(func() (int64, error) { return beat, nil })
+	first, err := s.Example(yearRules)
+	if err != nil || first.New != "Ann/2001 Fog" {
+		t.Fatalf("%+v, %v", first, err)
+	}
+
+	if err := s.albums.Drop([]string{"Ann/Fog"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Example(yearRules); err != nil || got != first {
+		t.Errorf("not kept: %+v, %v", got, err)
+	}
+	beat++
+	if got, err := s.Example(yearRules); err != nil || got != (Example{}) {
+		t.Errorf("not counted anew: %+v, %v", got, err)
+	}
+
+	// Work that goes on is not waited for.
+	s.shown.last = &exampleJob{text: sameRules, beat: beat, done: make(chan struct{})}
+	if _, err := s.Example(sameRules); !errors.Is(err, ErrCounting) {
+		t.Error("the page waits:", err)
 	}
 }

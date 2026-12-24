@@ -46,6 +46,7 @@ type Service struct {
 	config   string // the folder of kontor.yaml; "": its rules cannot be saved
 	progress progress
 	edits    edits
+	shown    remembered // the example of the path rules
 }
 
 // New returns the service; rules say where an album belongs.

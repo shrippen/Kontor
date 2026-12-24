@@ -79,3 +79,31 @@ func TestRevisedLines(t *testing.T) {
 		t.Error("few changes fold too")
 	}
 }
+
+// Every title a change is about can be read, and when the album was compared.
+func TestRevisedTracks(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	albums := repos.NewAlbums(d)
+	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "Ann/Fog", Artist: "Ann", Title: "Fog", ReleaseID: groupID(1)}}}); err != nil {
+		t.Fatal(err)
+	}
+	var tracks []string
+	for i := range 12 {
+		tracks = append(tracks, fmt.Sprintf("1-%d", i+1))
+	}
+	asked := time.Date(2026, 12, 2, 8, 30, 0, 0, time.Local)
+	if err := albums.SetRevised("Ann/Fog", groupID(1), []model.Revision{{Tag: "ARTIST", Tracks: tracks, Is: "Joe", Now: "Jo"}}, asked, asked); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+
+	body := holds(t, server, "/wartung/eintraege", "gefragt am 02.12.2026 08:30", `data-label="Neu"`)
+	inOrder(t, body, "1-1, 1-2, 1-3, 1-4, 1-5 +7", `<details class="fold">`, "Alle Titel: 12", "1-6, 1-7, 1-8, 1-9, 1-10, 1-11, 1-12")
+	if _, body := get(t, server, "/wartung/eintraege", "en"); !strings.Contains(body, `data-label="New"`) {
+		t.Error("the label of the card is long:", body)
+	}
+}

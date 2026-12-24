@@ -47,10 +47,10 @@ func TestTry(t *testing.T) {
 	if want := "paths:\n  rules:\n    - path: $albumartist/$album/$title\n"; text.Text != want || text.Stamp != "" {
 		t.Errorf("text %+v, want %q", text, want)
 	}
-	if got, err := s.Try(text.Text); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2}) {
+	if got, err := s.Try(text.Text); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2, Example: Example{Folder: "Ann/Fog", New: "Ann/Fog", File: "A.flac"}}) {
 		t.Errorf("%+v, %v", got, err)
 	}
-	if got, err := s.Try("rules: [{path: $albumartist/$album/$track $title}]"); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2, Renamed: 3}) {
+	if got, err := s.Try("rules: [{path: $albumartist/$album/$track $title}]"); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2, Renamed: 3, Example: Example{Folder: "Ann/Fog", New: "Ann/Fog", File: "01 A.flac"}}) {
 		t.Errorf("other names: %+v, %v", got, err)
 	}
 
