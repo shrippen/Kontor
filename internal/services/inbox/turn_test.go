@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
+	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
@@ -193,5 +195,54 @@ func TestResultsDuringImport(t *testing.T) {
 		for w.queue.Busy(askStore, last) {
 			time.Sleep(time.Millisecond)
 		}
+	}
+}
+
+// The look at the library at the end of a pass is for the page alone: it waits for
+// no other writer, and what was known stays.
+func TestPassBesideAWriter(t *testing.T) {
+	for _, c := range []struct{ name, known string }{{"a preview", ""}, {"a refusal", "kept"}} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWait(t, "preview/Old")
+			start := time.Now().Add(time.Hour)
+			pass := func(now time.Time) {
+				t.Helper()
+				must(t, w.Pass(context.Background(), now, OnlySearch))
+			}
+			pass(start)
+			if c.known != "" {
+				w.refuse(errors.New(c.known))
+			} else {
+				w.planned(t, "preview/Old", time.Now())
+			}
+
+			unlock, err := apply.New(w.folders, apply.Writable).Lock()
+			must(t, err)
+			release := sync.OnceFunc(unlock)
+			defer release()
+			done := make(chan error, 2)
+			go func() {
+				done <- w.Pass(context.Background(), start, AlsoImport)
+				testkit.Album(t, w.folders, "preview/New", ".flac", 1)
+				done <- w.Pass(context.Background(), start.Add(time.Hour), AlsoImport)
+			}()
+			for range 2 {
+				select {
+				case err := <-done:
+					must(t, err)
+				case <-time.After(20 * time.Second):
+					release()
+					<-done
+					t.Fatal("a pass waits for the other writer")
+				}
+			}
+
+			if w.row(t, "preview/New").Folder == "" {
+				t.Error("the new album was not searched")
+			}
+			if why, _ := w.Refused(); why != c.known {
+				t.Errorf("refused %q, want %q", why, c.known)
+			}
+		})
 	}
 }

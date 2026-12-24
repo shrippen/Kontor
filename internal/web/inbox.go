@@ -60,6 +60,7 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	view.Pick = s.inbox.Writes()
 	view.Refused, view.Empty = s.inbox.Refused()
 	view.Stalled = s.inbox.Stalled()
+	s.inbox.AskRecheck() // for the next look: the cause may be gone
 	if why := r.URL.Query().Get(goneKey); why == goneAway || why == goneTyped || why == goneStored {
 		view.Gone = why
 	}

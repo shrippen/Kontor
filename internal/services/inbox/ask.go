@@ -34,6 +34,7 @@ const (
 	askTrash   jobs.Kind = "inbox.trash"   // put the folder in the trash
 	askSplit   jobs.Kind = "inbox.split"   // give each album of the folder its own
 	askSearch  jobs.Kind = "inbox.search"  // search the folder now
+	askRecheck jobs.Kind = "inbox.recheck" // see AskRecheck
 )
 
 // ask is the owner's request: a preview of a folder as a release (empty:

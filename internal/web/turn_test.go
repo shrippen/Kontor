@@ -207,6 +207,14 @@ func TestInboxNewLibrary(t *testing.T) {
 	pass()
 
 	tileSays(t, s.server, saysOpen)
+	defer func() {
+		// Once adopted, showing the page is enough to have it asked again.
+		if err := libraries[s.in].Adopt(model.MusicLibrary); err != nil {
+			t.Fatal(err)
+		}
+		noteGone(t, s, "noch nicht bestätigt")
+		tileSays(t, s.server, saysWorking)
+	}()
 	for lang, want := range map[string][]string{
 		"de": {"Die Bibliothek ist leer und noch nicht bestätigt", "<code>kontor adopt</code>", "Nicht von selbst:"},
 		"en": {"The library is empty and not confirmed yet", "<code>kontor adopt</code>", "Not by itself:"},
@@ -218,6 +226,19 @@ func TestInboxNewLibrary(t *testing.T) {
 			}
 		}
 	}
+}
+
+// noteGone waits until a look at the inbox page no longer shows the note; no pass runs
+// meanwhile.
+func noteGone(t *testing.T, s turnSides, note string) {
+	t.Helper()
+	var body string
+	for end := time.Now().Add(writesWait); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if _, body = get(t, s.server, "/eingang", "de"); !strings.Contains(body, note) {
+			return
+		}
+	}
+	t.Errorf("still %q", note)
 }
 
 // Kontor does not search in a lane it may not look into: what was moved there is
@@ -294,5 +315,9 @@ func TestInboxUnreadable(t *testing.T) {
 		if !strings.Contains(body, "Kontor kann den Eingang nicht durchsehen:") {
 			t.Errorf("not told:\n%s", body)
 		}
+		if err := os.Chmod(s.folders[model.RootInbox], 0o755); err != nil {
+			t.Fatal(err)
+		}
+		noteGone(t, s, "nicht durchsehen")
 	})
 }

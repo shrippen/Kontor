@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -40,8 +41,10 @@ func (s *Service) Refused() (why string, empty bool) {
 
 // writable is changes.Writable, kept for the page: else only the log has it.
 // Whatever it fails with is about the library as a whole, not about one album.
-func (s *Service) writable() error {
-	err := s.changes.Writable()
+func (s *Service) writable() error { return s.note(s.changes.Writable()) }
+
+// note keeps what the library answered.
+func (s *Service) note(err error) error {
 	if err != nil {
 		s.refuse(err)
 		return err
@@ -55,12 +58,40 @@ func (s *Service) refuse(err error) {
 }
 
 // recheck asks again whether the library can be written, where the page says so:
-// of a refusal that may be over, or a preview it shows as ready.
+// of a refusal that may be over, or a preview it shows as ready. It waits for no
+// other writer, which may scan for an hour: what was known stays then.
 func (s *Service) recheck() {
 	if s.refused.Load() == nil && !s.previewed() {
 		return
 	}
-	_ = s.writable() // kept for the page
+	if err := s.changes.TryWritable(); !errors.Is(err, change.ErrBusy) {
+		_ = s.note(err) // kept for the page
+	}
+}
+
+// AskRecheck queues a new look at what the page says keeps Kontor from storing:
+// the owner may have removed it, and the next pass is up to ten minutes away. The
+// queue does the looking, not the page.
+func (s *Service) AskRecheck() {
+	why, _ := s.Refused()
+	if !s.Writes() || why == "" && s.Stalled() == "" || s.queue.Busy(askRecheck, "") {
+		return
+	}
+	run := func(ctx context.Context) error {
+		if s.Stalled() != "" {
+			_, _, err := s.seeing(ctx)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			s.stall(err)
+		}
+		if why, _ := s.Refused(); why != "" {
+			s.recheck()
+		}
+		return nil
+	}
+	// A full queue: the next page asks again.
+	_ = s.queue.Add(jobs.Job{Kind: askRecheck, Run: run})
 }
 
 // previewed says whether any folder has a preview.
