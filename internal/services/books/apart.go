@@ -184,11 +184,24 @@ func (l *shelf) besides(ctx context.Context, folder string, up parents) (besides
 		out.files[at] = one
 	}
 	for _, name := range shut {
+		if l.harmless(name) {
+			continue
+		}
 		if at := up.around(name); at == name || !up.books[at] {
 			out.shut[at] = append(out.shut[at], name)
 		}
 	}
 	return out, nil
+}
+
+// harmless says whether a folder nobody may enter is empty or has nothing of a book, as
+// far as the names in it tell. What a folder in it has is unknown.
+func (l *shelf) harmless(folder string) bool {
+	names, dirs, err := scan.Listed(l.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	for _, dir := range dirs {
+		names = append(names, path.Join(dir, "unknown"))
+	}
+	return err == nil && !slices.ContainsFunc(names, func(name string) bool { return !ofNoBook(name) })
 }
 
 // around is the folder itself, or the deepest one above it, that holds a book; "."

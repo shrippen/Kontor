@@ -225,8 +225,8 @@ func waysOf(cards []model.BookEntry, rooms []room) ways {
 	return out
 }
 
-// of is the folder of a book that has the place of the i-th one, see taken.
-func (w ways) of(i int) string {
+// of names a book that has the place of the i-th one, see taken.
+func (w ways) of(i int) []string {
 	want := oneName(w.spots[i].want)
 	lists := [][]int{w.at[want], w.below[want]}
 	for up := range above(want) {
@@ -234,10 +234,10 @@ func (w ways) of(i int) string {
 	}
 	for _, other := range slices.Concat(lists...) {
 		if other != i {
-			return w.spots[other].folder
+			return []string{w.spots[other].folder}
 		}
 	}
-	return ""
+	return nil
 }
 
 // Holds says whether the book lies in the very folder it is to go to, beside the
