@@ -101,6 +101,8 @@ type Service struct {
 	queue *jobs.Queue   // the owner's requests, apart from those that change music
 	wake  chan struct{} // runs a pass before its beat
 
+	handing sync.Mutex // one hands releases to the downloads at a time
+
 	mu     sync.Mutex         // guards all below
 	failed map[string]failure // by artist, until asking works
 	query  searchKey          // of the last search that was answered
