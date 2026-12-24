@@ -55,7 +55,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 
 | Ansicht | Inhalt |
 |---|---|
-| **Regal** | Start: Sammlung als Regal, was dich braucht, Zustand, zuletzt eingelagert |
+| **Regal** | Start: drei Kacheln mit den Zahlen des Menüs und je einem Satz, zuletzt eingelagert (Musik und Hörbücher nach Zeit), Sammlung als Regal |
 | **Musik** | Coverwand oder Liste, Filter mit Anzahl, Suche, Auswahl mit Sammelaktionen |
 | **Album** | Titel · Lyrics (Zeilen mit Zeiten) · Tags (Datei gegen MusicBrainz) · Dateien · Verlauf |
 | **Eingang** | Reiter je Ordner: `auto`, `preview`, `prepare`, `bootleg`. Links die Alben, rechts der Vergleich |

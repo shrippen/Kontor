@@ -28,7 +28,7 @@ var funcs = template.FuncMap{
 	"albumURL":    albumPath,
 	"folderURL":   folderPath,
 	"size":        size,
-	"coverURL":    func(folder string) string { return "/cover/" + escapePath(folder) },
+	"coverURL":    coverPath,
 	"editURL":     editURL,
 	"editError":   editError,
 	"tagLabel":    tagLabel,
@@ -45,6 +45,7 @@ var funcs = template.FuncMap{
 	"str":         func(v any) string { return fmt.Sprint(v) },
 	"list":        func(items ...any) []any { return items },
 	"facetName":   facetName,
+	"format":      formatName,
 	"rest":        func(items []string) []string { return items[1:] },
 	"decade":      decade,
 	"parts":       func(path string) []string { return strings.Split(path, "/") },
@@ -111,6 +112,9 @@ func decade(lang i18n.Lang, d int) string {
 	}
 	return strconv.Itoa(d)
 }
+
+// coverPath is the address of an album's cover.
+func coverPath(folder string) string { return "/cover/" + escapePath(folder) }
 
 // albumPath is the address of an album's page.
 func albumPath(folder string) string { return "/album/" + escapePath(folder) }
@@ -182,6 +186,41 @@ func facetName(lang i18n.Lang, value string) string {
 		return decade(lang, d)
 	}
 	return i18n.T(lang, "value."+value)
+}
+
+// formatNames are the usual names of the formats whose name is not just what
+// TagLib or the end of a file name says, in capitals.
+var formatNames = map[string]string{
+	"mpeg":         "MP3",
+	"pcm":          "WAV/AIFF",
+	"opus":         "Opus",
+	"vorbis":       "Ogg Vorbis",
+	"speex":        "Speex",
+	"musepack":     "Musepack",
+	"wavpack":      "WavPack",
+	"shorten":      "Shorten",
+	"ape":          "Monkey’s Audio",
+	"tta":          "True Audio",
+	"asf":          "WMA",
+	"wma1":         "WMA 1",
+	"wma2":         "WMA 2",
+	"wma9pro":      "WMA Pro",
+	"wma9lossless": "WMA Lossless",
+}
+
+// formatName names the format of an album, a track ("mpeg" is MP3) or the
+// files of a book ("m4b" is M4B).
+func formatName(lang i18n.Lang, format string) string {
+	switch format {
+	case "":
+		return i18n.T(lang, "stats.unknown")
+	case model.CodecMixed:
+		return i18n.T(lang, "value.mixed")
+	}
+	if name := formatNames[format]; name != "" {
+		return name
+	}
+	return strings.ToUpper(format)
 }
 
 const (

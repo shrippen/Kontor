@@ -1,0 +1,77 @@
+package web
+
+import (
+	"kontor/internal/i18n"
+	"kontor/internal/model"
+)
+
+// tile is a way on from the start page: how much waits there, and what.
+type tile struct {
+	Text  string // key of its text
+	Link  string
+	Count int
+	Say   string
+}
+
+// Tiles are the three numbers of the menu in words.
+func (v view) Tiles() []tile {
+	in, news, upkeep := v.Menu.Inbox, v.Menu.News, v.Menu.Upkeep
+	return []tile{
+		{"tile.inbox", "/eingang", in.All, v.sayInbox(in)},
+		{"tile.news", artistsPath, news.All, v.sayNews(news)},
+		{"tile.upkeep", "/wartung", upkeep.All, v.sayUpkeep(upkeep)},
+	}
+}
+
+// sayInbox: "2 bereit, 4 brauchen dich".
+func (v view) sayInbox(c model.Count) string {
+	if c.All == 0 {
+		return i18n.T(v.Lang, "tile.inbox.none")
+	}
+	open := c.All - c.Ready
+	needs := "tile.inbox.open"
+	if open == 1 {
+		needs = "tile.inbox.one"
+	}
+	return v.both(part{"tile.inbox.ready", c.Ready}, part{needs, open})
+}
+
+func (v view) sayNews(c model.Count) string {
+	if c.All == 0 {
+		return i18n.T(v.Lang, "tile.news.none")
+	}
+	return i18n.T(v.Lang, "tile.news.latest", c.Latest)
+}
+
+// sayUpkeep names folders and covers, which most entries lack: "5 Ordner, 9
+// ohne Cover". Other findings alone are not told apart.
+func (v view) sayUpkeep(c model.Count) string {
+	switch {
+	case c.All == 0:
+		return i18n.T(v.Lang, "tile.upkeep.none")
+	case c.Misplaced+c.Coverless == 0:
+		return i18n.T(v.Lang, "tile.upkeep.other")
+	}
+	return v.both(part{"tile.upkeep.folders", c.Misplaced}, part{"tile.upkeep.covers", c.Coverless})
+}
+
+// part is a number with the key of its text.
+type part struct {
+	key   string
+	count int
+}
+
+// both joins two parts and leaves out one that is 0.
+func (v view) both(first, second part) string {
+	out := ""
+	for _, p := range []part{first, second} {
+		if p.count == 0 {
+			continue
+		}
+		if out != "" {
+			out += ", "
+		}
+		out += i18n.T(v.Lang, p.key, number(v.Lang, p.count))
+	}
+	return out
+}

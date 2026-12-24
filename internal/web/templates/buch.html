@@ -5,7 +5,7 @@
     <div><h1>{{$b.Title}}</h1><p>{{people $b.Authors}}</p>
     {{range $b.Series}}<p>{{if .Part}}{{t $l "book.part" .Name .Part}}{{else}}{{.Name}}{{end}}</p>{{end}}
     {{if $b.Narrators}}<p>{{t $l "book.readby" (people $b.Narrators)}}</p>{{end}}
-    <p class="num">{{if $b.Date}}{{$b.Date}} · {{end}}{{clock $b.Length}} · {{if eq $b.Format "mixed"}}{{t $l "value.mixed"}}{{else}}{{$b.Format}}{{end}} · {{t $l "book.audio" (num $l $b.Audio)}}{{if $b.Language}} · {{$b.Language}}{{end}}{{if $b.ASIN}} · ASIN {{$b.ASIN}}{{end}}</p>
+    <p class="num">{{if $b.Date}}{{$b.Date}} · {{end}}{{clock $b.Length}} · {{format $l $b.Format}} · {{t $l "book.audio" (num $l $b.Audio)}}{{if $b.Language}} · {{$b.Language}}{{end}}{{if $b.ASIN}} · ASIN {{$b.ASIN}}{{end}}</p>
     {{if $b.Broken}}<p><span class="pill" data-state="bad">{{t $l "book.broken" (num $l $b.Broken)}}</span></p>{{end}}</div>
   </div>
 </header>

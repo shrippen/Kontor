@@ -61,7 +61,7 @@ func TestInboxThere(t *testing.T) {
 
 	for lang, want := range map[string][]string{
 		"de": {"Schon in der Bibliothek: Bo/[2001] Sea", `<th scope="col">Bibliothek</th>`, `<th scope="col">Eingang</th>`, `<th scope="row">Titel</th>`,
-			"<td>2 von 3</td>", "<td>3 von 3</td>", "<td>flac</td>", "<td>mpeg</td>", "<td>96 kHz, 24 bit</td>", "<td>44,1 kHz, 192 kbit/s</td>", "<td>6:00</td>", "<td>12:05</td>"},
+			"<td>2 von 3</td>", "<td>3 von 3</td>", "<td>FLAC</td>", "<td>MP3</td>", "<td>96 kHz, 24 bit</td>", "<td>44,1 kHz, 192 kbit/s</td>", "<td>6:00</td>", "<td>12:05</td>"},
 		"en": {"Already in the library: Bo/[2001] Sea", `<th scope="col">Library</th>`, `<th scope="col">Inbox</th>`, `<th scope="row">Tracks</th>`,
 			"<td>2 of 3</td>", "<td>3 of 3</td>", "<td>96 kHz, 24 bit</td>", "<td>44.1 kHz, 192 kbit/s</td>"},
 	} {

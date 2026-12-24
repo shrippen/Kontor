@@ -59,7 +59,7 @@
     <tbody>{{range .Rows}}<tr><td data-label="{{t $l "care.book"}}"><a href="{{bookURL $lib .Book.Folder}}">{{or .Book.Title .Book.Folder}}</a></td><td data-label="{{t $l "books.sort.author"}}">{{people .Book.Authors}}</td>
       <td data-label="{{t $l "upkeep.is"}}">{{template "path" .Book.Folder}}</td>
       {{if $folder}}<td data-label="{{t $l "upkeep.want"}}">{{template "path" .Want}}{{if .Taken}} <span class="pill" data-state="warn">{{t $l "care.taken"}}</span>{{end}}</td>{{end}}
-      {{if $files}}<td data-label="{{t $l "upkeep.format"}}">{{if eq .Book.Format "mixed"}}{{t $l "value.mixed"}}{{else}}{{.Book.Format}}{{end}}</td><td data-label="{{t $l "care.audio"}}">{{num $l .Book.Audio}}</td>{{end}}</tr>{{end}}</tbody>
+      {{if $files}}<td data-label="{{t $l "upkeep.format"}}">{{format $l .Book.Format}}</td><td data-label="{{t $l "care.audio"}}">{{num $l .Book.Audio}}</td>{{end}}</tr>{{end}}</tbody>
   </table></div>
   {{if .More}}<nav class="btn-row"><a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "upkeep.more"}}</a></nav>{{end}}{{end}}
   {{if .Late}}{{template "left" (list $l $lib .Late (t $l "care.late" (num $l (len .Late))))}}{{end}}

@@ -144,21 +144,29 @@ func (r Result) Seen() int64 {
 }
 
 // Waiting is how many folders wait: all that were found, but those a finished
-// import emptied.
-func (s *Service) Waiting() (int, error) {
+// import emptied. Ready are those with a preview that can be stored now.
+func (s *Service) Waiting() (model.Count, error) {
 	found, err := s.matches.All()
 	if err != nil {
-		return 0, err
+		return model.Count{}, err
 	}
 	tried, err := s.changes.TriedStates(slices.Collect(maps.Keys(found)))
 	if err != nil {
-		return 0, err
+		return model.Count{}, err
 	}
-	n := 0
-	for folder := range found {
-		if tried[folder] != model.StateApplied {
-			n++
+	var out model.Count
+	for folder, f := range found {
+		if tried[folder] == model.StateApplied {
+			continue
+		}
+		out.All++
+		r, _, err := s.resultOf(f, tried[folder])
+		if err != nil {
+			return model.Count{}, err
+		}
+		if r.Askable && r.Seen() != 0 {
+			out.Ready++
 		}
 	}
-	return n, nil
+	return out, nil
 }

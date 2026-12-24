@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -94,16 +93,17 @@ func (s *Service) Arrivals() ([]Arrival, error) {
 	return out, nil
 }
 
-// Waiting is how many books Arrivals lists.
-func (s *Service) Waiting() (int, error) {
-	if s.in == nil {
-		return 0, nil
+// Waiting is how many books Arrivals lists; ready are those whose preview can
+// be taken in without another question.
+func (s *Service) Waiting() (model.Count, error) {
+	arrivals, err := s.Arrivals()
+	out := model.Count{All: len(arrivals)}
+	for _, a := range arrivals {
+		if a.Change != nil && a.Mix == nil && a.free() == nil {
+			out.Ready++
+		}
 	}
-	waiting, err := s.in.Waiting.All()
-	if err != nil {
-		return 0, err
-	}
-	return len(slices.DeleteFunc(waiting, func(b model.WaitingBook) bool { return s.shelves[b.Library] == nil })), nil
+	return out, err
 }
 
 // Arrival is one waiting book, or ErrNoBook.

@@ -12,9 +12,9 @@ func TestStatsPage(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("/auswertung: %d", code)
 	}
-	for _, want := range []string{"<b>2</b><span>Alben</span>", "<b>0 min</b>", "Alben je Format", ">flac</td>",
+	for _, want := range []string{"<b>2</b><span>Alben</span>", "<b>0 min</b>", "Alben je Format", ">FLAC</span>",
 		`href="/bibliothek?jahrzehnt=1990">1990</a>`, `href="/bibliothek?jahrzehnt=-1">ohne Jahr</a>`,
-		"Kein Album nennt ein Genre.", `data-tip="flac · 1 Alben (50 %)"`, "Zuwachs je Monat", `class="chart-axis"`,
+		"Kein Album nennt ein Genre.", `data-tip="FLAC · 1 Alben (50 %)"`, "Zuwachs je Monat", `class="chart-axis"`, "Zustand der Sammlung",
 		"/static/kante/shrippen.js", "data-own-lang"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)

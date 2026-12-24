@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"time"
 
 	"go.senan.xyz/natcmp"
 
@@ -17,6 +18,36 @@ func (s *Service) Cards(library string) ([]model.BookEntry, error) {
 		return nil, err
 	}
 	return found.Books.Cards()
+}
+
+// Arrived is a book with when it came in through Kontor.
+type Arrived struct {
+	model.BookEntry
+	Library string
+	Added   time.Time
+}
+
+// Latest returns the books of all libraries that came in last, up to count,
+// the newest first, and how many books there are.
+func (s *Service) Latest(count int) (latest []Arrived, all int, err error) {
+	for _, name := range s.names {
+		cards, err := s.shelves[name].Books.Cards()
+		if err != nil {
+			return nil, 0, err
+		}
+		came, err := s.shelves[name].Books.Arrived()
+		if err != nil {
+			return nil, 0, err
+		}
+		all += len(cards)
+		for _, book := range cards {
+			if at, ok := came[book.Folder]; ok {
+				latest = append(latest, Arrived{BookEntry: book, Library: name, Added: at})
+			}
+		}
+	}
+	slices.SortStableFunc(latest, func(a, b Arrived) int { return b.Added.Compare(a.Added) })
+	return latest[:min(count, len(latest))], all, nil
 }
 
 // Book returns a book with its description, chapters and files.

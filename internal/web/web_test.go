@@ -117,7 +117,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	novels, artists := shelves(d), watch.New(repos.NewWatched(d), repos.NewAlbums(d), nil, nil, supply)
 	pulse := repos.NewPulse(d)
 	t.Cleanup(func() { pulse.Close() })
-	type counts = []func() (int, error)
+	type counts = []menu.Counter
 	numbers := menu.New(pulse, menu.Sources{Inbox: counts{in.Waiting, novels.Waiting}, News: counts{artists.Fresh},
 		Upkeep: counts{lib.Found}, Books: novels.Found, Unsure: novels.Unsure})
 	server := httptest.NewServer(web.Handler(lib, novels, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn, numbers))
@@ -161,7 +161,7 @@ func TestPages(t *testing.T) {
 		path, lang string
 		want       []string
 	}{
-		{"/", "de", []string{"2 Alben, 2 Titel", "1990", "ohne Jahr", "Fog &amp; Sea"}},
+		{"/", "de", []string{"2 Alben</p>", "1990", "ohne Jahr", "Fog &amp; Sea"}},
 		{"/?farbe=words", "en", []string{"Colour by", "Synced", "Instrumental"}},
 		{"/bibliothek", "de", []string{"2 Alben", "Fog &amp; Sea", "Quiet"}},
 		{"/bibliothek?ansicht=liste&texte=instrumental", "de", []string{"1 Alben", "Quiet"}},
@@ -487,7 +487,7 @@ func TestUpkeepTwins(t *testing.T) {
 
 	server := serve(t, d, service)
 	_, body := get(t, server, "/wartung?art=twin", "de")
-	for _, want := range []string{"Doppelt", "<span>Fog (MP3)</span>", `data-label="Format">mpeg`, `data-label="Format">flac`} {
+	for _, want := range []string{"Doppelt", "<span>Fog (MP3)</span>", `data-label="Format">MP3`, `data-label="Format">FLAC`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)
 		}

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"kontor/internal/i18n"
+	"kontor/internal/model"
 	"kontor/internal/services/menu"
 )
 
@@ -35,7 +36,7 @@ func TestMenuOf(t *testing.T) {
 // A phone's bar and its "more" hold every entry once, with or without audiobooks.
 func TestMenuPhone(t *testing.T) {
 	for want, shelves := range map[int][]string{6: nil, 7: {"Novels", "Plays"}} {
-		v := view{Page: "regal", Books: shelves, Menu: menu.Counts{Inbox: 6, News: 4, Upkeep: 45}}
+		v := view{Page: "regal", Books: shelves, Menu: menu.Counts{Inbox: model.Count{All: 6}, News: model.Count{All: 4}, Upkeep: model.Count{All: 45}}}
 		all := v.Items()
 		if len(all) != want || !slices.Equal(slices.Concat(v.BarItems(), v.MoreItems()), all) {
 			t.Errorf("%d entries, want %d, all of them on a phone", len(all), want)

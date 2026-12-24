@@ -1,0 +1,45 @@
+package web
+
+import (
+	"slices"
+	"testing"
+
+	"kontor/internal/model"
+	"kontor/internal/services/menu"
+)
+
+// The tiles say in a sentence what the numbers of the menu stand for.
+func TestTiles(t *testing.T) {
+	for _, c := range []struct {
+		inbox, news, upkeep model.Count
+		want                []string
+	}{
+		{want: []string{"Alles einsortiert.", "Gerade nichts Neues.", "Alles in Ordnung."}},
+		{model.Count{All: 6, Ready: 2}, model.Count{All: 4, Latest: "Vignettes"}, model.Count{All: 45, Misplaced: 5, Coverless: 9},
+			[]string{"2 bereit, 4 brauchen dich", "zuletzt „Vignettes“", "5 Ordner, 9 ohne Cover"}},
+		{model.Count{All: 1}, model.Count{All: 1, Latest: "One"}, model.Count{All: 3},
+			[]string{"1 braucht dich", "zuletzt „One“", "Sieh nach, was auffällt."}},
+		{model.Count{All: 1200, Ready: 1200}, model.Count{}, model.Count{All: 1, Coverless: 1},
+			[]string{"1.200 bereit", "Gerade nichts Neues.", "1 ohne Cover"}},
+	} {
+		tiles := view{Lang: "de", Menu: menu.Counts{Inbox: c.inbox, News: c.news, Upkeep: c.upkeep}}.Tiles()
+		var says []string
+		var counts []int
+		for _, one := range tiles {
+			says, counts = append(says, one.Say), append(counts, one.Count)
+		}
+		if !slices.Equal(says, c.want) || !slices.Equal(counts, []int{c.inbox.All, c.news.All, c.upkeep.All}) {
+			t.Errorf("%q %v, want %q", says, counts, c.want)
+		}
+	}
+}
+
+// Formats have the names people know, not those of the decoder.
+func TestFormatName(t *testing.T) {
+	for codec, want := range map[string]string{"mpeg": "MP3", "mp3": "MP3", "flac": "FLAC", "aac": "AAC", "opus": "Opus", "vorbis": "Ogg Vorbis",
+		"wma2": "WMA 2", "m4b": "M4B", model.CodecMixed: "Gemischt", "": "unbekannt"} {
+		if got := formatName("de", codec); got != want {
+			t.Errorf("%q is %q, want %q", codec, got, want)
+		}
+	}
+}

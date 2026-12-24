@@ -266,6 +266,9 @@ func TestWaitingStalePreview(t *testing.T) {
 			t.Errorf("%s: stale %v, next %v", r.Folder, r.Stale, r.Next)
 		}
 	}
+	if got, err := w.Waiting(); err != nil || got.All != 2 || got.Ready != 1 {
+		t.Errorf("%+v wait, %v; only the current preview is ready", got, err)
+	}
 	if n := w.pass(t, now.Add(25*time.Hour)); n != 1 {
 		t.Errorf("%d searches, want 1 (prepare/Stale)", n)
 	}

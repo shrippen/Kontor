@@ -83,7 +83,7 @@
     {{if .There.New.Tracks}}<div class="table-wrap"><table class="table">
       <thead><tr><th scope="col">{{t $l "inbox.cmp.what"}}</th><th scope="col">{{t $l "inbox.cmp.old"}}</th><th scope="col">{{t $l "inbox.cmp.new"}}</th></tr></thead>
       <tbody><tr><th scope="row">{{t $l "inbox.cmp.tracks"}}</th><td>{{if .There.Old.Expected}}{{t $l "inbox.cmp.of" (num $l .There.Old.Tracks) (num $l .There.Old.Expected)}}{{else}}{{num $l .There.Old.Tracks}}{{end}}</td> <td>{{if .There.New.Expected}}{{t $l "inbox.cmp.of" (num $l .There.New.Tracks) (num $l .There.New.Expected)}}{{else}}{{num $l .There.New.Tracks}}{{end}}</td></tr>
-        <tr><th scope="row">{{t $l "inbox.cmp.format"}}</th><td>{{.There.Old.Codec}}</td><td>{{.There.New.Codec}}</td></tr>
+        <tr><th scope="row">{{t $l "inbox.cmp.format"}}</th><td>{{format $l .There.Old.Codec}}</td><td>{{format $l .There.New.Codec}}</td></tr>
         <tr><th scope="row">{{t $l "inbox.cmp.rate"}}</th><td>{{rate $l .There.Old}}</td><td>{{rate $l .There.New}}</td></tr>
         <tr><th scope="row">{{t $l "inbox.cmp.length"}}</th><td>{{clock .There.Old.Length}}</td><td>{{clock .There.New.Length}}</td></tr></tbody>
     </table></div>{{end}}</td></tr>{{end}}{{if or .Plan .Computing}}

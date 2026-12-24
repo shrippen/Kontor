@@ -29,14 +29,29 @@ entry.sources.links: "Jede Quelle hier steht auch als Link im Eintrag. Entferne 
 entry.send.about: "Der Weg über MusicBrainz und Harmony"
 entry.send.more: "Kontor füllt das Formular mit den gespeicherten Angaben aus. Nach dem Absenden führt MusicBrainz hierher zurück."
 vgmdb.about: "Warum ein Lesezeichen"
-shelf.sum: "%s Alben, %s Titel, geordnet nach Jahrzehnt."
 shelf.label: Alben je Jahrzehnt
 shelf.tint: Färben nach
 shelf.decade: "%s: %s Alben zeigen"
 shelf.noyear: ohne Jahr
 shelf.howto: Ein Rücken ist ein Album, so breit wie seine Titelzahl, in der Farbe seines Covers. Grau heißt ohne Cover.
-shelf.health: Zustand der Sammlung
+stats.health: Zustand der Sammlung
 shelf.recent: Zuletzt eingelagert
+shelf.books: "%s Hörbücher"
+shelf.empty: Hier erscheinen deine Alben und Hörbücher, sobald das erste eingelagert oder eingelesen ist.
+tile.inbox: Im Eingang
+tile.inbox.none: Alles einsortiert.
+tile.inbox.ready: "%s bereit"
+tile.inbox.open: "%s brauchen dich"
+tile.inbox.one: "%s braucht dich"
+tile.news: Neu erschienen
+tile.news.none: Gerade nichts Neues.
+tile.news.latest: "zuletzt „%s“"
+tile.upkeep: Aufzuräumen
+tile.upkeep.none: Alles in Ordnung.
+tile.upkeep.folders: "%s Ordner"
+tile.upkeep.covers: "%s ohne Cover"
+tile.upkeep.other: Sieh nach, was auffällt.
+stats.moregenres: "Weitere Genres (%s)"
 tint.cover: Cover
 tint.quality: Qualität
 tint.words: Liedtexte

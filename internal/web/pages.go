@@ -10,12 +10,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 	"kontor/internal/services/library"
 )
 
-// recentCount is how many albums "lately added" shows.
+// recentCount is how many albums and books "lately added" shows.
 const recentCount = 8
 
 // pageSize is how many covers the wall shows at once.
@@ -49,18 +51,20 @@ type board struct {
 
 type swatch struct{ Key, Color string }
 
-type share struct {
-	Key     string
-	Percent int
+type shelfData struct {
+	Albums, Books int
+	Tint          string
+	Boards        []board
+	Legend        []swatch
+	Recent        []recent
 }
 
-type shelfData struct {
-	Albums, Tracks int
-	Tint           string
-	Boards         []board
-	Legend         []swatch
-	Health         []share
-	Recent         []model.Card
+// recent is an album or a book that came in lately.
+type recent struct {
+	Title, By   string
+	Link, Cover string // addresses of its page and its small cover
+	Color       string // of the cover; "" without one
+	Added       time.Time
 }
 
 func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
@@ -74,16 +78,35 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 	if _, ok := tints[tint]; !ok {
 		tint = "cover"
 	}
-	data := shelfData{Albums: len(cards), Tint: tint, Boards: boards(cards, tint), Health: health(cards)}
-	for _, c := range cards {
-		data.Tracks += c.Tracks
+	latest, novels, err := s.books.Latest(recentCount)
+	if err != nil {
+		s.fail(w, err)
+		return
 	}
+	data := shelfData{Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
 	for _, key := range legendOrder[tint] {
 		data.Legend = append(data.Legend, swatch{Key: key, Color: tints[tint][key]})
 	}
-	recent := library.Find(cards, library.Query{Order: library.ByAdded})
-	data.Recent = recent[:min(recentCount, len(recent))]
 	s.render(w, r, "regal", "nav.shelf", data)
+}
+
+// lately mixes the albums and books that came in last, the newest first. What
+// has no date, as it lay in the library before Kontor, is not among them.
+func lately(cards []model.Card, latest []books.Arrived) []recent {
+	var out []recent
+	for _, b := range latest {
+		out = append(out, recent{Title: b.Title, By: strings.Join(b.Authors, ", "), Link: bookPath(b.Library, b.Folder),
+			Cover: thumbPath(b.Library, b.Folder), Color: b.Color, Added: b.Added})
+	}
+	for i, c := range library.Find(cards, library.Query{Order: library.ByAdded}) {
+		if i == recentCount || c.Added.IsZero() {
+			break
+		}
+		out = append(out, recent{Title: c.Title, By: c.Artist, Link: albumPath(c.Folder), Cover: coverPath(c.Folder), Color: c.Color, Added: c.Added})
+	}
+
+	slices.SortStableFunc(out, func(a, b recent) int { return b.Added.Compare(a.Added) })
+	return out[:min(recentCount, len(out))]
 }
 
 // boards puts the albums on one board per decade, oldest first; albums
@@ -147,27 +170,6 @@ func spineHeight(folder string) int {
 	h := fnv.New32a()
 	h.Write([]byte(folder))
 	return 72 + int(h.Sum32()%29)
-}
-
-// health says what share of the collection is in good order.
-func health(cards []model.Card) []share {
-	var lossless, words, complete, covered int
-	for _, c := range cards {
-		if c.Quality == model.QualityHiRes || c.Quality == model.QualityLossless {
-			lossless++
-		}
-		if c.Words != model.WordsPartial && c.Words != model.WordsMissing {
-			words++
-		}
-		if c.Expected == 0 || c.Tracks >= c.Expected {
-			complete++
-		}
-		if c.Color != "" {
-			covered++
-		}
-	}
-	pct := func(n int) int { return n * 100 / max(len(cards), 1) }
-	return []share{{"health.lossless", pct(lossless)}, {"health.words", pct(words)}, {"health.complete", pct(complete)}, {"health.cover", pct(covered)}}
 }
 
 // facet is a value to filter by, with how many albums have it.

@@ -50,18 +50,18 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 }
 
 // Found is how many books of each library have a hint, each once.
-func (s *Service) Found() (map[string]int, error) {
-	out := map[string]int{}
+func (s *Service) Found() (map[string]model.Count, error) {
+	out := map[string]model.Count{}
 	for _, library := range s.names {
 		hints, _, err := s.Hints(library)
 		if err != nil {
 			return nil, err
 		}
-		folders := map[string]bool{}
+		kinds := map[string][]model.HintKind{}
 		for _, h := range hints {
-			folders[h.Book.Folder] = true
+			kinds[h.Book.Folder] = append(kinds[h.Book.Folder], h.Kind)
 		}
-		out[library] = len(folders)
+		out[library] = model.CountHints(kinds)
 	}
 	return out, nil
 }

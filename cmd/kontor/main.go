@@ -69,9 +69,9 @@ func (a *app) serve(ctx context.Context) error {
 	pulse := repos.NewPulse(a.db)
 	defer pulse.Close()
 	counts := menu.New(pulse, menu.Sources{
-		Inbox:  []func() (int, error){a.inbox.Waiting, a.books.Waiting},
-		News:   []func() (int, error){a.artists.Fresh},
-		Upkeep: []func() (int, error){a.library.Found},
+		Inbox:  []menu.Counter{a.inbox.Waiting, a.books.Waiting},
+		News:   []menu.Counter{a.artists.Fresh},
+		Upkeep: []menu.Counter{a.library.Found},
 		Books:  a.books.Found,
 		Unsure: a.books.Unsure,
 	})

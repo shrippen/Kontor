@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/testkit"
 )
@@ -28,13 +29,15 @@ func newWorld(t *testing.T) *world {
 	w := &world{t: t, mark: repos.NewMark(d), time: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC), found: 3, need: Roughly}
 	pulse := repos.NewPulse(d)
 	t.Cleanup(func() { pulse.Close() })
-	fixed := func(n int) func() (int, error) { return func() (int, error) { return n, nil } }
-	w.Service = New(pulse, Sources{Inbox: []func() (int, error){fixed(2), fixed(5)}, News: []func() (int, error){fixed(4)},
-		Upkeep: []func() (int, error){func() (int, error) {
+	fixed := func(n int) Counter { return func() (model.Count, error) { return model.Count{All: n}, nil } }
+	w.Service = New(pulse, Sources{Inbox: []Counter{fixed(2), fixed(5)}, News: []Counter{fixed(4)},
+		Upkeep: []Counter{func() (model.Count, error) {
 			w.asked++
 			w.time = w.time.Add(w.takes)
-			return w.found, w.broken
-		}}, Books: func() (map[string]int, error) { return map[string]int{"Novels": 10, "Plays": 20}, nil }, Unsure: func() string { return w.unsure }})
+			return model.Count{All: w.found}, w.broken
+		}}, Books: func() (map[string]model.Count, error) {
+			return map[string]model.Count{"Novels": {All: 10}, "Plays": {All: 20}}, nil
+		}, Unsure: func() string { return w.unsure }})
 	w.now = func() time.Time { return w.time }
 	return w
 }
@@ -43,7 +46,7 @@ func newWorld(t *testing.T) *world {
 func (w *world) wants(what string, upkeep, asked int) {
 	w.t.Helper()
 	got, err := w.Counts(w.need)
-	if err != nil || got.Inbox != 7 || got.News != 4 || got.Upkeep != upkeep+30 || got.Books["Plays"] != 20 || w.asked != asked {
+	if err != nil || got.Inbox.All != 7 || got.News.All != 4 || got.Upkeep.All != upkeep+30 || got.Books["Plays"].All != 20 || w.asked != asked {
 		w.t.Errorf("%s: %+v after %d counts, %v; want %d after %d", what, got, w.asked, err, upkeep, asked)
 	}
 }
