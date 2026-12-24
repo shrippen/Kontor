@@ -1,11 +1,14 @@
 package apply_test
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -144,6 +147,11 @@ func TestFolderAboveShut(t *testing.T) {
 		w.must(os.Chmod(above, 0o555))
 		t.Cleanup(func() { _ = os.Chmod(above, 0o755) })
 	}
+	var log bytes.Buffer
+	usual := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	defer slog.SetDefault(usual)
+
 	before := w.kept()
 	w.must(w.service().Apply(first.ID))
 	if _, err := os.Stat(w.path(place(model.RootLibrary, "Old/CD1"))); err != nil {
@@ -161,6 +169,10 @@ func TestFolderAboveShut(t *testing.T) {
 	}
 	if got := w.kept(); !maps.Equal(got, before) {
 		t.Errorf("%v", got)
+	}
+	const stays = "an empty folder stays"
+	if said := log.String(); !strings.Contains(said, stays+", it cannot be removed\" folder="+w.path(place(model.RootLibrary, "Old/CD1"))) || strings.Contains(said, "Shut/a") {
+		t.Errorf("said of the wrong folders:\n%s", said)
 	}
 }
 
