@@ -1,10 +1,10 @@
 # Kontor
 
-Verwaltet eine Musiksammlung im Ganzen: neue Musik annehmen und taggen, fehlende Releases
+Verwaltet eine Musiksammlung im Ganzen, auch Hörbücher: neue Musik annehmen und taggen, fehlende Releases
 holen, Tags, Cover, Lyrics und Ordner pflegen. Ein Container, gedacht neben Navidrome. Go, auf
 Grundlage von [wrtag](https://github.com/sentriz/wrtag).
 
-Stand: Phase 0, 20.12.2026. Vorerst privat, Lizenz GPL-3.0.
+Vorerst privat, Lizenz GPL-3.0.
 
 | Datei | Inhalt |
 |---|---|
@@ -14,16 +14,30 @@ Stand: Phase 0, 20.12.2026. Vorerst privat, Lizenz GPL-3.0.
 | [DESIGN.md](DESIGN.md) | Ansichten und Bedienung |
 | [skizzen/index.html](skizzen/index.html) | Klickbare Skizze (im Browser öffnen, Daten erfunden) |
 
-## Ausprobieren
+## Installation
 
-`kontor serve` zeigt die Sammlung im Browser (Regal, Bibliothek, Albumseite, Eingang, Wartung, Verlauf; je Hörbuch-Bibliothek aus `libraries` ein Regal mit Buchseiten; Hörbücher aus `auto/<Ordner der Bibliothek>` fügt der Eingang zu einer m4b zusammen und lagert sie auf Knopfdruck ein), sonst arbeitet Kontor auf der Kommandozeile. Einstellungen: `kontor.example.yaml`
-als `config/kontor.yaml`. Dort stehen auch die Regeln für Ordner, Dateinamen und Tags. Solange `read_only: true` gilt, ändert Kontor keine Musikdatei. Lautheit und Tempo beim Import sowie Kapitel und Zusammenfügen der Hörbücher brauchen `ffmpeg`, die Tonart dazu `keyfinder-cli` (beide im Container dabei). Liegt der Papierkorb auf einem anderen Dateisystem als Eingang oder Bibliothek, braucht Kontor `rsync` (auch dabei).
+Ein fertiges Image gibt es noch nicht; gebaut wird aus dem Repo (amd64 und arm64):
+
+```sh
+docker build -t kontor .
+docker run -d --name kontor -p 8080:8080 -e PUID=1000 -e PGID=1000 \
+  -v <Konfigurationsordner>:/config -v <Musikordner>:<Pfad wie in kontor.yaml> kontor
+```
+
+Ins Konfigurationsverzeichnis gehört `kontor.yaml` (Vorlage `kontor.example.yaml`). Eingang, Bibliothek und Papierkorb liegen am besten in einem Volume. Ohne Container gilt der Ordner aus `KONTOR_CONFIG`, sonst `/config`; `make run` nimmt `./config`.
+
+## Benutzung
+
+`kontor serve` zeigt die Sammlung im Browser (Regal, Bibliothek, Albumseite, Eingang, Wartung, Verlauf; je Hörbuch-Bibliothek aus `libraries` ein Regal mit Buchseiten; Hörbücher aus `auto/<Ordner der Bibliothek>` fügt der Eingang zu einer m4b zusammen und lagert sie auf Knopfdruck ein), sonst arbeitet Kontor auf der Kommandozeile. In `kontor.yaml` stehen auch die Regeln für Ordner, Dateinamen und Tags. Solange `read_only: true` gilt, ändert Kontor keine Musikdatei. Lautheit und Tempo beim Import sowie Kapitel und Zusammenfügen der Hörbücher brauchen `ffmpeg`, die Tonart dazu `keyfinder-cli` (beide im Container dabei). Liegt der Papierkorb auf einem anderen Dateisystem als Eingang oder Bibliothek, braucht Kontor `rsync` (auch dabei).
 
 Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgängig“ und bei festgefahrenen Änderungen „Zustand davor herstellen“ tun nach einer Bestätigung, was `kontor undo` und `kontor retry` tun.
 
 | Befehl | Aufgabe |
 |---|---|
+| `kontor serve` | Server starten |
+| `kontor search <Ordner>` | Releases suchen, die ein Ordner im Eingang sein kann |
 | `kontor preview [--replace\|--join] <Ordner> [Release-ID oder -Adresse]` | Import planen, mit MusicBrainz oder den eigenen Tags; `--replace` legt das Album, das die Seite „Eingang“ als vorhanden nennt (am Zielordner oder an derselben Veröffentlichung), im selben Schritt in den Papierkorb (der Ordner muss vorher vom laufenden Server gesucht sein; ohne Release gilt der der Seite, ein anderer wird abgelehnt); `--join` kopiert stattdessen nur die Titel, die diesem Album fehlen, in dessen Ordner |
+| `kontor show <Nr>` | Schritte einer Änderung zeigen |
 | `kontor apply <Nr>` | Plan ausführen; ein Import legt danach die unveränderten Originale aus dem Eingang in den Papierkorb, was er nicht mitnimmt, bleibt |
 | `kontor undo <Nr>` | Zurücknehmen; geht nicht, wenn eine Datei seitdem geändert wurde |
 | `kontor retry <Nr>` | Festgefahrene Änderung weiter zurücknehmen, nachdem das Hindernis weg ist |
@@ -56,8 +70,14 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 
 Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern in einer Viertelstunde lehnt Kontor jede Anmeldung ab, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.
 
+Im Zeitfenster `check_hours` (Voreinstellung 02:00 bis 06:00) liest `kontor serve` die Dateien der Bibliothek, um beschädigte zu finden; jede einmal, danach nur neue und geänderte.
+
 Solange `kontor serve` läuft, legt Kontor einmal am Tag eine Kopie von `kontor.db` in `backups/` neben die Datei und behält die letzten sieben. Die Kopien liegen auf derselben Platte; außer Haus sichert sie die eigene Sicherung des Servers.
 
-Entwickeln: `make check`, `make build`. Die Oberfläche kommt aus [Kante](https://git.arianw.de/shrippen/Kante); `tools/sync-kante.sh <Kante/docs/v1>` holt einen neuen Stand ins Programm.
+## Entwickeln
 
-Lizenz: GPL-3.0, wie [wrtag](https://github.com/sentriz/wrtag), auf dem Kontor aufbaut.
+Voraussetzung: Go 1.27.5 (`go.mod`), für `make lint` auch `pipx`. `make check`, `make build` (Ergebnis `bin/kontor`). Die Oberfläche kommt aus [Kante](https://git.arianw.de/shrippen/Kante); `tools/sync-kante.sh <Kante/docs/v1>` holt einen neuen Stand ins Programm.
+
+## Lizenz
+
+[GPL-3.0](LICENSE), wie [wrtag](https://github.com/sentriz/wrtag), auf dem Kontor aufbaut.
