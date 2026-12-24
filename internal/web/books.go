@@ -137,8 +137,8 @@ type bookData struct {
 	Folded   bool             // Chapters are many
 	Hints    []model.HintKind // what it needs, as on the upkeep page
 
-	Volumes    []model.BookEntry // others of its series
-	AllVolumes string            // the query that lists them all, if Volumes are not; or ""
+	Volumes    books.Row // others of its series
+	AllVolumes string    // the query that lists them all, if not all are shown; or ""
 }
 
 // manyChapters is from how many on the chapters of a book are folded.
@@ -167,13 +167,12 @@ func (s *server) bookPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	var all int
-	if data.Volumes, all, err = s.books.Volumes(name, book, volumesShown); err != nil {
+	if data.Volumes, err = s.books.Volumes(name, book, volumesShown); err != nil {
 		s.fail(w, err)
 		return
 	}
-	if all > len(data.Volumes) {
-		data.AllVolumes = "?" + url.Values{lookParam: {bySeries}, "q": {book.Series[0].Name}}.Encode()
+	if data.Volumes.All > len(data.Volumes.Near) {
+		data.AllVolumes = "?" + url.Values{lookParam: {bySeries}, "q": {data.Volumes.Series}}.Encode()
 	}
 	if book.Color != "" {
 		data.Color = shownCover

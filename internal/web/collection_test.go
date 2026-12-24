@@ -152,3 +152,68 @@ func TestBookAround(t *testing.T) {
 	}
 	holds(t, server, "/hoerbuecher/novels/buch/Bo/Alone", "Part 9", "!Kapitel</summary>", "!Weitere Bände")
 }
+
+// A search that finds part of a series still says how long the series is.
+func TestSeriesSearched(t *testing.T) {
+	server := collection(t)
+	holds(t, server, "/hoerbuecher/novels?ansicht=reihe&q=ebb", "Water · 1 von 3 Bänden")
+	holds(t, server, "/hoerbuecher/novels?ansicht=reihe", "Water · 3 Bände", "!von 3")
+}
+
+// albumOf serves one album with these tracks.
+func albumOf(t *testing.T, artist string, tracks ...model.TrackRow) *httptest.Server {
+	t.Helper()
+	d := testkit.Database(t)
+	entry := model.Entry{Album: model.Album{Folder: "Ann/Fog", Artist: artist, Title: "Fog", Tracks: len(tracks)}, Tracks: tracks}
+	if err := repos.NewAlbums(d).Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	return serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+}
+
+// The tags of each track stand under a name that tells it apart: with its disc
+// when there are several, by its file without a title.
+func TestAlbumTagNames(t *testing.T) {
+	first, second, bare := track(1, "Intro", "Ann", nil), track(1, "Intro", "Ann", model.Tags{"MOOD": {"wet"}}), track(0, "", "Ann", model.Tags{"MOOD": {"dry"}})
+	first.Disc, first.Tags["MOOD"] = 1, []string{"calm"}
+	second.Disc, second.Name = 2, "201.flac"
+	bare.Disc, bare.Name = 2, "hidden.flac"
+	holds(t, albumOf(t, "Ann", first, second, bare), "/album/Ann/Fog?reiter=tags",
+		"<summary>1.1 · Intro</summary>", "<summary>2.1 · Intro</summary>", "<summary>hidden.flac</summary>", "!<summary>0 · ")
+}
+
+// Two values and one that reads the same are not shared: told as in the preview.
+func TestAlbumTagValues(t *testing.T) {
+	two, one := track(1, "One", "Ann", model.Tags{"GENRE": {"a", "b"}}), track(2, "Two", "Ann", model.Tags{"GENRE": {"a; b"}})
+	body := holds(t, albumOf(t, "Ann", two, one), "/album/Ann/Fog?reiter=tags",
+		`a; b <span class="sub">(2 Werte)</span>`, `a; b <span class="sub">(1 Wert)</span>`)
+	if whole, _, _ := strings.Cut(body, "1 · One"); strings.Contains(whole, "GENRE") {
+		t.Errorf("the genres count as shared:\n%s", whole)
+	}
+}
+
+// Without an album artist the tracks are compared with each other.
+func TestAlbumArtistless(t *testing.T) {
+	const column = "<th>Künstler</th>"
+	holds(t, albumOf(t, "", track(1, "One", "Ann", nil), track(2, "Two", "Ann", nil)), "/album/Ann/Fog", "!"+column)
+	holds(t, albumOf(t, "", track(1, "One", "Ann", nil), track(2, "Two", "Bo", nil)), "/album/Ann/Fog", column)
+}
+
+// On a phone each row of the form shows its file and what each field is.
+func TestEditFormNarrow(t *testing.T) {
+	server, in, _ := editServer(t)
+	watching(t, in)
+	until(t, queues[in].Serving)
+	holds(t, server, editPath, `<td data-label="Nr.">`, `<td data-label="Titel">`, `<td class="edit-file">1.flac</td>`)
+	if _, css := get(t, server, "/static/kontor.css", "de"); !strings.Contains(css, "content:attr(data-label)") || strings.Contains(css, ".edit-file:not([data-broken])") {
+		t.Error("the style hides the file or the label of a field")
+	}
+}
+
+// Switching between covers and list takes along what is typed but not sent. No
+// runner for scripts here: the test holds that the script sees to the links.
+func TestLooksKeepText(t *testing.T) {
+	server := collection(t)
+	holds(t, server, "/bibliothek", `type="search" name="q"`, `class="seg"`, nowScript)
+	holds(t, server, "/static/sofort.js", `.seg a`, `searchParams.set(typed.name, typed.value)`)
+}

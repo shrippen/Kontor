@@ -32,7 +32,7 @@
   <h2 class="h-label">{{t $l "edit.tracks"}}</h2>
   {{if $f.Cut}}<p class="sub">{{t $l "edit.cut"}}</p>{{end}}
   <table class="edit-tracks"><thead><tr>{{range .Heads}}<th>{{tagLabel $l .}}</th>{{end}}<th>{{t $l "folders.file"}}</th></tr></thead><tbody>
-  {{range $i, $t := $f.Tracks}}<tr>{{range $t.Fields}}<td><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off" aria-label="{{tagLabel $l .Name}}, {{$t.File}}" placeholder="{{tagLabel $l .Name}}"></td>{{else}}<td colspan="{{len $.Data.Heads}}"><span class="pill" data-state="bad">{{t $l "album.broken"}}</span></td>{{end}}<td class="edit-file"{{if not $t.Fields}} data-broken{{end}}>{{$t.File}}</td></tr>
+  {{range $i, $t := $f.Tracks}}<tr>{{range $t.Fields}}<td data-label="{{tagLabel $l .Name}}"><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off" aria-label="{{tagLabel $l .Name}}, {{$t.File}}" placeholder="{{tagLabel $l .Name}}"></td>{{else}}<td colspan="{{len $.Data.Heads}}"><span class="pill" data-state="bad">{{t $l "album.broken"}}</span></td>{{end}}<td class="edit-file">{{$t.File}}</td></tr>
   {{end}}</tbody></table>
   {{if .Odd}}<details class="fold"><summary>{{t $l "edit.own"}}</summary>{{range $i, $t := $f.Tracks}}{{if $t.More}}<fieldset class="edit-track"><legend>{{$t.File}}</legend><div class="edit-grid">{{range $t.More}}<label class="field"><span>{{.Name}}</span><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off"></label>{{end}}</div></fieldset>{{end}}{{end}}</details>{{end}}
   <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "edit.ask"}}</button></div>

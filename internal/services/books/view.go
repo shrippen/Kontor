@@ -2,7 +2,10 @@ package books
 
 import (
 	"cmp"
+	"maps"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -92,11 +95,11 @@ type Query struct {
 
 // Find returns the books that fit q, in its order.
 func Find(books []model.BookEntry, q Query) []model.BookEntry {
-	text := strings.ToLower(q.Text)
+	text, series := strings.ToLower(q.Text), seriesKey(q.Text)
 	var found []keyed
 	for _, book := range books {
 		k := keyOf(book)
-		if strings.Contains(strings.Join([]string{k.title, k.author, k.series, strings.ToLower(strings.Join(book.Narrators, " "))}, "\n"), text) {
+		if strings.Contains(k.series, series) || strings.Contains(strings.Join([]string{k.title, k.author, strings.ToLower(strings.Join(book.Narrators, " "))}, "\n"), text) {
 			found = append(found, k)
 		}
 	}
@@ -118,13 +121,14 @@ type keyed struct {
 func keyOf(book model.BookEntry) keyed {
 	k := keyed{BookEntry: book, author: strings.ToLower(strings.Join(book.Authors, " ")), title: strings.ToLower(book.Title)}
 	if len(book.Series) > 0 {
-		k.series, k.part = strings.ToLower(book.Series[0].Name), book.Series[0].Part
+		k.series, k.part = seriesKey(book.Series[0].Name), book.Series[0].Part
 	}
 	return k
 }
 
 func compare(a, b keyed, order Order) int {
-	within := cmp.Or(natcmp.Compare(a.series, b.series), natcmp.Compare(a.part, b.part), natcmp.Compare(a.title, b.title))
+	// "cycle 1" and "cycle 01" are equal as numbers: the letters part them.
+	within := cmp.Or(natcmp.Compare(a.series, b.series), cmp.Compare(a.series, b.series), byPart(a.part, b.part), natcmp.Compare(a.title, b.title))
 	switch order {
 	case byTitle:
 		return cmp.Or(natcmp.Compare(a.title, b.title), cmp.Compare(a.author, b.author))
@@ -132,6 +136,61 @@ func compare(a, b keyed, order Order) int {
 		return cmp.Or(alone(a)-alone(b), within, cmp.Compare(a.author, b.author))
 	}
 	return cmp.Or(cmp.Compare(a.author, b.author), within)
+}
+
+// seriesKey is what the volumes of one series share, however its name is
+// typed: "Möwe " and "möwe" are one.
+func seriesKey(name string) string { return oneName(strings.TrimSpace(name)) }
+
+// leading is the number a part starts with: "1.25" of "1.25-2".
+var leading = regexp.MustCompile(`^\d+(\.\d+)?`)
+
+// byPart orders parts by their number as a decimal, so 1.25 goes before 1.5,
+// and what follows it, or has none, as names are ordered.
+func byPart(a, b string) int {
+	x, y := leading.FindString(a), leading.FindString(b)
+	if x == "" || y == "" {
+		return natcmp.Compare(a, b)
+	}
+	// Digits with at most one point: they parse.
+	n, _ := strconv.ParseFloat(x, 64)
+	m, _ := strconv.ParseFloat(y, 64)
+	return cmp.Or(cmp.Compare(n, m), natcmp.Compare(a[len(x):], b[len(y):]))
+}
+
+// seriesSum is a series as the whole library has it.
+type seriesSum struct {
+	name  string // as most of its books spell it
+	count int
+}
+
+// sumSeries sums up the series of books by their key.
+func sumSeries(books []model.BookEntry) map[string]seriesSum {
+	spelt := map[string]map[string]int{}
+	for _, book := range books {
+		key := keyOf(book).series
+		if key == "" {
+			continue
+		}
+		if spelt[key] == nil {
+			spelt[key] = map[string]int{}
+		}
+		spelt[key][sameName(strings.TrimSpace(book.Series[0].Name))]++
+	}
+
+	out := map[string]seriesSum{}
+	for key, names := range spelt {
+		var sum seriesSum
+		most := 0
+		for _, name := range slices.Sorted(maps.Keys(names)) {
+			sum.count += names[name]
+			if names[name] > most {
+				sum.name, most = name, names[name]
+			}
+		}
+		out[key] = sum
+	}
+	return out
 }
 
 // alone is 1 for a book of no series, which then sorts last.
@@ -145,14 +204,27 @@ func alone(k keyed) int {
 // Group are books that stand together: the volumes of a series.
 type Group struct {
 	Series string // "" for books of none
-	Count  int    // how many the series has, also on other pages
+	Count  int    // how many the series has, also those a search leaves out; of no series those found
 	Books  []model.BookEntry
 }
 
 // BySeries returns the books with text in them, see Query, as groups on pages
 // of about size.
 func BySeries(books []model.BookEntry, text string, size int) [][]Group {
-	return grouped(Find(books, Query{Text: text, Order: bySeries}), size)
+	pages := grouped(Find(books, Query{Text: text, Order: bySeries}), size)
+
+	// A series is named and counted by all its books, found or not.
+	sums := sumSeries(books)
+	for _, page := range pages {
+		for i, group := range page {
+			if group.Series == "" {
+				continue
+			}
+			sum := sums[keyOf(group.Books[0]).series]
+			page[i].Series, page[i].Count = sum.name, sum.count
+		}
+	}
+	return pages
 }
 
 // grouped puts books in the order bySeries on pages of about size, no series
@@ -194,15 +266,23 @@ func grouped(books []model.BookEntry, size int) [][]Group {
 	return pages
 }
 
+// Row is the other books of the series of a book.
+type Row struct {
+	Series string // its name, as most of its books spell it
+	Near   []model.BookEntry
+	All    int // how many there are, Near or not
+}
+
 // Volumes returns the other books of the series of a book in their order: up
-// to most of those around it, and how many there are. None without a series.
-func (s *Service) Volumes(library string, book model.BookEntry, most int) (near []model.BookEntry, all int, err error) {
+// to most of those around it. None without a series.
+func (s *Service) Volumes(library string, book model.BookEntry, most int) (Row, error) {
 	cards, err := s.Cards(library)
 	if err != nil {
-		return nil, 0, err
+		return Row{}, err
 	}
-	near, all = volumes(cards, book, most)
-	return near, all, nil
+	out := Row{Series: sumSeries(cards)[keyOf(book).series].name}
+	out.Near, out.All = volumes(cards, book, most)
+	return out, nil
 }
 
 func volumes(cards []model.BookEntry, book model.BookEntry, most int) (near []model.BookEntry, all int) {

@@ -36,10 +36,12 @@ tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .edit-tracks .input{width:100%;min-height:var(--h-s);height:var(--h-s);padding-block:0}
 .edit-file{color:var(--fg3);font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:640px){
-  .edit-tracks,.edit-tracks tbody{display:block}.edit-tracks thead,.edit-file:not([data-broken]){display:none}
+  .edit-tracks,.edit-tracks tbody{display:block}.edit-tracks thead{display:none}
   .edit-tracks tr{display:grid;grid-template-columns:3.2rem 3.2rem minmax(0,1fr);gap:.3rem;padding:.4rem 0;border-top:1px solid var(--bg2)}
   .edit-tracks td{padding:0}.edit-tracks td:nth-child(n+4),.edit-tracks td[colspan]{grid-column:1/-1}
   .edit-tracks .input{height:var(--h-m)}
+  .edit-tracks td[data-label]::before{content:attr(data-label);display:block;font-size:.85rem;color:var(--fg3)}
+  .edit-tracks .edit-file{grid-column:1/-1;order:-1;white-space:normal;overflow-wrap:anywhere}
 }
 .album-list td{vertical-align:middle}
 .tag-table{table-layout:fixed}.tag-table td{overflow-wrap:anywhere}

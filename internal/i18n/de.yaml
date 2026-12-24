@@ -126,6 +126,7 @@ books.single: Einzeln
 books.byseries: Nach Reihe
 books.volume: 1 Band
 books.volumes: "%s Bände"
+books.volumes.of: "%s von %s Bänden"
 books.alone: Ohne Reihe
 books.none: Kein Buch passt zu dieser Suche.
 books.empty: "Noch kein Buch eingelesen. Hier erscheinen deine Hörbücher, sobald das erste da ist."

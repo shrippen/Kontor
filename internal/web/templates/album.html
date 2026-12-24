@@ -41,5 +41,5 @@
 
 {{/* tag-table lists tags with their values: (language, rows). */}}
 {{define "tag-table"}}{{$l := index . 0}}<div class="table-wrap"><table class="table tag-table"><thead><tr><th>{{t $l "col.tag"}}</th><th>{{t $l "col.value"}}</th></tr></thead><tbody>
-  {{range index . 1}}<tr><td>{{template "tag-name" (list $l .Name)}}</td><td>{{.Value}}</td></tr>{{end}}
+  {{range index . 1}}<tr><td>{{template "tag-name" (list $l .Name)}}</td><td>{{.Value}}{{if .Values}} <span class="sub">({{if eq .Values 1}}{{t $l "edit.value"}}{{else}}{{t $l "edit.values" (num $l .Values)}}{{end}})</span>{{end}}</td></tr>{{end}}
   </tbody></table></div>{{end}}
