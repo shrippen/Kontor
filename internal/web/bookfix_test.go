@@ -119,7 +119,7 @@ func TestFixTexts(t *testing.T) {
 	}
 	begin()
 	service.AwaitFix(t.Context(), "Novels & Plays")
-	if body := says(t, server, list, "2 von 3 Büchern geändert", "liest die geänderten Bücher", "Nicht geändert: 1", "nicht mehr die, die diese Seite zeigte"); len(picked(body)) != 0 {
+	if body := says(t, server, list, "2 von 3 Büchern geändert", "liest die geänderten Bücher", "Nicht geändert: 1", "nicht mehr so, wie diese Seite sie zeigte"); len(picked(body)) != 0 {
 		t.Error("an old list can be picked from")
 	}
 	if text, _ := os.ReadFile(filepath.Join(root, "Ann/A <1> & 2/desc.txt")); string(text) != "Für <b>Käthe</b>" {

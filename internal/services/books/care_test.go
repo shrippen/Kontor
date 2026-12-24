@@ -172,6 +172,22 @@ Lone: book.nopath`
 	}
 }
 
+// Where a book belongs is told by its tags alone: what its folder says of it
+// is a guess.
+func TestHintsGuessed(t *testing.T) {
+	s, lib := ruled(t)
+	for folder, tags := range map[string]model.Tags{"Ann/[Fog]": {"ARTIST": {"Ann"}}, "Ann/[Sea]": {"ALBUM": {"Sea"}}, "Bob/Fog": {"ALBUM": {"[Fog]"}, "ARTIST": {"Ann"}}} {
+		tags["ASIN"] = []string{"B01"}
+		testkit.Audio(t, filepath.Join(lib, folder, "a.m4b"), tags)
+		write(t, filepath.Join(lib, folder, "cover.jpg"), string(testkit.Cover(t)))
+	}
+	scanned(t, s, Result{Books: 3, Read: 3})
+	hints, _, err := s.Hints(novels)
+	if got := toldOf(hints); err != nil || got != "Ann/[Fog]: book.nopath\nAnn/[Sea]: book.nopath\nBob/Fog: book.folder → Ann/[Fog] taken" {
+		t.Errorf("%v\n%s", err, got)
+	}
+}
+
 // Two books that belong into one folder are in each other's way.
 func TestHintsSameWant(t *testing.T) {
 	s, lib := ruled(t)

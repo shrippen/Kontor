@@ -35,28 +35,38 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 		return nil, 0, err
 	}
 
+	rooms := lib.rooms(cards)
+	for i, book := range cards {
+		if book.Again {
+			unread++
+		}
+		book.Files = asBook(files[book.Folder])
+		hints = append(hints, hintsOf(book, rooms[i])...)
+	}
+	if partial {
+		hints = slices.DeleteFunc(hints, func(h model.BookHint) bool { return slices.Contains(moving, h.Kind) })
+	}
+	return hints, unread, nil
+}
+
+// rooms says of each of all the books of a library where it belongs, by its
+// tags alone, and which others are in its way.
+func (l *shelf) rooms(cards []model.BookEntry) []room {
 	spots, below := make([]spot, len(cards)), map[string]bool{} // the very folders others lie in
 	for i, book := range cards {
 		spots[i].folder = book.Folder
-		if to, err := lib.place(book.Clean()); err == nil {
+		if to, err := l.place(book.Tagged().Clean()); err == nil {
 			spots[i].want = path.Dir(to)
 		}
 		for folder := range above(book.Folder) {
 			below[folder] = true
 		}
 	}
-	occupied := taken(spots)
+	occupied, out := taken(spots), make([]room, len(cards))
 	for i, book := range cards {
-		if book.Again {
-			unread++
-		}
-		book.Files = asBook(files[book.Folder])
-		hints = append(hints, hintsOf(book, room{want: spots[i].want, taken: occupied[i], holds: below[book.Folder]})...)
+		out[i] = room{want: spots[i].want, taken: occupied[i], holds: below[book.Folder]}
 	}
-	if partial {
-		hints = slices.DeleteFunc(hints, func(h model.BookHint) bool { return slices.Contains(moving, h.Kind) })
-	}
-	return hints, unread, nil
+	return out
 }
 
 // moving are the hints that tell the owner to move or rename a folder.
