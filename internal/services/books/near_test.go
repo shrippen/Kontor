@@ -289,6 +289,57 @@ func TestBackTellsNoOther(t *testing.T) {
 	}
 }
 
+// A later run that wrote the same text anew did not take it: undoing that would not help.
+func TestBackTellsNoWriter(t *testing.T) {
+	const old = "M\xfcller"
+	for want, lose := range map[string]func(t *testing.T, text string){
+		"0 of 1, Fog since": func(t *testing.T, text string) { write(t, text, "by hand") },
+		"0 of 1, Fog gone":  func(t *testing.T, text string) { must(t, os.Remove(text)) },
+	} {
+		t.Run(want, func(t *testing.T) {
+			w := sound(t, map[string]audio{"Ann/Fog/Fog.m4b": {"Fog", "Ann"}})
+			text := w.annPath("Fog/desc.txt")
+			write(t, text, old)
+			w.texted(t)
+			write(t, text, old) // another program puts the old one back
+			w.texted(t)
+			lose(t, text)
+			if got := w.back(t, 1); got != want {
+				t.Error(got)
+			}
+		})
+	}
+}
+
+// A cover alone tells nothing, though a later change took one like it from that place.
+func TestBackTellsNoCover(t *testing.T) {
+	const cover = "one picture for both"
+	w := sound(t, map[string]audio{"Ann/x/a.m4b": {"Fog", "Ann"}})
+	write(t, w.annPath("x/cover.jpg"), cover)
+	w.rescan(t)
+	w.inTurn(t, [][]string{{"Ann/x"}})
+	must(t, os.Rename(w.annPath("Fog"), w.annPath("Mine")))
+	testkit.Audio(t, w.annPath("Fog/Fog.m4b"), model.Tags{"ALBUM": {"Sun"}, "ARTIST": {"Ann"}})
+	write(t, w.annPath("Fog/cover.jpg"), cover)
+	w.move(t, "Ann/Fog", "Ann/Sun")
+	must(t, os.Rename(w.annPath("Mine"), w.annPath("Fog")))
+	must(t, os.Remove(w.annPath("Fog/cover.jpg")))
+	if got := w.back(t, 1); got != "0 of 1, Fog gone" {
+		t.Error(got)
+	}
+}
+
+// A change that took one of two audio files is not named: the other one is gone anyway.
+func TestBackTellsNoPart(t *testing.T) {
+	w := sound(t, map[string]audio{"Ann/x/CD1/1.mp3": {"Fog", "Ann"}, "Ann/x/CD2/1.mp3": {"Fog", "Ann"}})
+	w.inTurn(t, [][]string{{"Ann/x"}})
+	must(t, os.RemoveAll(w.annPath("Fog/CD2")))
+	w.move(t, "Ann/Fog", "Ann/Sun")
+	if got := w.back(t, 1); got != "0 of 1, Fog gone" {
+		t.Error(got)
+	}
+}
+
 // A text that lies behind a link now is as it was: the link is the reason, and named.
 func TestBackTextLinked(t *testing.T) {
 	for _, linked := range []string{"Ann", "Ann/Fog"} {
