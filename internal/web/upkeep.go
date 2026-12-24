@@ -28,14 +28,18 @@ type upkeepData struct {
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []model.Hint
 	More     string // link to the next rows, or ""
-	Unread   unread
+	Music    model.Gaps
+	Why      reason
 }
 
-// unread is the first library that is not read in full.
-type unread struct {
-	Link string // the page that says why; "" when all are read
+// reason leads to where it says why not all is known.
+type reason struct {
+	Link string // "" when all is known
 	Name string // of a library of audiobooks, "" for the music
 }
+
+// reasonsAt is where the maintenance page says what of the music is not known.
+const reasonsAt = "#grund"
 
 // upkeep shows what the albums need (L-09): one finding per kind, and the
 // albums of the kind picked with ?art=.
@@ -62,7 +66,11 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Findings = findings(model.HintKinds, byKind)
-	if data.Unread, err = s.unread(); err != nil {
+	if data.Music, err = s.library.Gaps(); err != nil {
+		s.fail(w, err)
+		return
+	}
+	if data.Why, err = s.why(data.Music); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -85,22 +93,21 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "wartung", "nav.upkeep", data)
 }
 
-// unread finds what keeps the maintenance from knowing all there is to do:
-// by the state of the scans, so no folder is touched.
-func (s *server) unread() (unread, error) {
-	if s.library.Partial() {
-		return unread{Link: "/bibliothek"}, nil
+// why finds the first library that is not known in full, the music first.
+func (s *server) why(music model.Gaps) (reason, error) {
+	if !music.Known() {
+		return reason{Link: reasonsAt}, nil
 	}
 	for _, name := range s.books.Names() {
-		shut, err := s.books.Shut(name)
+		gaps, err := s.books.Gaps(name)
 		if err != nil {
-			return unread{}, err
+			return reason{}, err
 		}
-		if s.books.Partial(name) || len(shut.Told()) > 0 {
-			return unread{Link: carePath(name), Name: name}, nil
+		if !gaps.Known() {
+			return reason{Link: carePath(name), Name: name}, nil
 		}
 	}
-	return unread{}, nil
+	return reason{}, nil
 }
 
 // findings counts the hints of each kind there is, in the order of kinds.

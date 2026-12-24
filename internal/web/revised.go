@@ -14,6 +14,8 @@ type revisedData struct {
 	All   int // albums that differ
 	Asked int // of Known
 	Known int // albums with an entry
+
+	Sure bool // all of the music is known: the page may say nothing differs
 }
 
 // Rest is how many albums are not listed.
@@ -30,6 +32,12 @@ func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	gaps, err := s.library.Gaps()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data.Sure = gaps.Known()
 	s.render(w, r, "eintraege", "revised.title", data)
 }
 

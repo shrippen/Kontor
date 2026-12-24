@@ -449,6 +449,9 @@ upkeep.albums: "Albums (%s)"
 upkeep.folders: "Folders without music (%s)"
 upkeep.none: "Nothing to do. What stands out about albums and audiobooks shows up here."
 upkeep.unread: "Not everything is read yet: whether anything needs doing shows after that."
+upkeep.partial: The music is not read in full yet. Findings may be missing.
+upkeep.partly: "Albums not read in full yet: %s. Findings may be missing there; the next scan tries again."
+upkeep.why: Show why
 upkeep.checked: "Checked for damage: %s of %s files (at night, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."
 upkeep.show: Show

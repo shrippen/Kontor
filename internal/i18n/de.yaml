@@ -449,6 +449,9 @@ upkeep.albums: "Alben (%s)"
 upkeep.folders: "Ordner ohne Musik (%s)"
 upkeep.none: "Nichts zu tun. Hier erscheint, was an Alben und Hörbüchern auffällt."
 upkeep.unread: "Noch nicht alles eingelesen: Ob etwas zu tun ist, zeigt sich erst danach."
+upkeep.partial: Die Musik ist noch nicht ganz eingelesen. Befunde können fehlen.
+upkeep.partly: "Noch nicht ganz gelesene Alben: %s. Dort können Befunde fehlen; das nächste Einlesen versucht es wieder."
+upkeep.why: Zum Grund
 upkeep.checked: "Auf Schäden geprüft: %s von %s Dateien (nachts, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor zeigt die Vorschläge nur. Ändern wird es erst mit Vorschau, Schritt für Schritt bestätigt."
 upkeep.show: Zeigen

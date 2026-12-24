@@ -90,7 +90,7 @@ func TestFoldersShut(t *testing.T) {
 		if i < 0 || left[i].Why != fixShut || !slices.Equal(left[i].Files, []string{"Ann/Half/CD2"}) {
 			t.Errorf("%+v", left)
 		}
-		hints, _, err := w.Hints(novels)
+		hints, err := w.Hints(novels)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -135,7 +135,7 @@ func TestLooseShut(t *testing.T) {
 				must(t, os.MkdirAll(w.library()+"/"+folder, 0o755))
 				told := func() (string, []FixSkip) {
 					w.rescan(t)
-					hints, _, err := w.Hints(novels)
+					hints, err := w.Hints(novels)
 					if err != nil {
 						t.Fatal(err)
 					}

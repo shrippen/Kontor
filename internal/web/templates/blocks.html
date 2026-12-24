@@ -17,3 +17,9 @@
 
 {{/* shelf-tabs leads from one library of audiobooks to the others: the view. */}}
 {{define "shelf-tabs"}}{{if gt (len .Books) 1}}<nav class="tabs" aria-label="{{t .Lang "nav.books"}}">{{range .Books}}<a href="{{shelfURL .}}"{{if eq . $.Shelf}} aria-current="page"{{end}}>{{.}}</a>{{end}}</nav>{{end}}{{end}}
+
+{{/* unread folds what could not be read in full: (language, sentence with their number, folders, library of audiobooks or "" for albums). */}}
+{{define "unread"}}{{$l := index . 0}}{{$key := index . 1}}{{$lib := index . 3}}{{with index . 2}}<details class="fold"{{if le (len .) 5}} open{{end}}><summary>{{t $l $key (num $l (len .))}}</summary><ul class="reasons">{{range .}}<li><a href="{{if $lib}}{{bookURL $lib .}}{{else}}{{albumURL .}}{{end}}">{{.}}</a></li>{{end}}</ul></details>{{end}}{{end}}
+
+{{/* unknown stands where a page cannot say that there is nothing of the music: the language. */}}
+{{define "unknown"}}{{template "empty" (list (t . "upkeep.unread") "/wartung#grund" (t . "upkeep.why"))}}{{end}}
