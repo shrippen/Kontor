@@ -52,5 +52,5 @@ func (s *server) undoRun(w http.ResponseWriter, r *http.Request) {
 		s.toCare(w, r, library, nil, err)
 		return
 	}
-	s.render(w, r, "durchgang", "nav.history", back)
+	s.render(w, r, "durchgang", "nav.upkeep", back)
 }

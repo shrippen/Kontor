@@ -94,6 +94,21 @@ func (s *Service) Arrivals() ([]Arrival, error) {
 	return out, nil
 }
 
+// Waiting is how many books of Arrivals wait for the owner: not those Kontor is about to
+// take in.
+func (s *Service) Waiting() (int, error) {
+	if s.in == nil {
+		return 0, nil
+	}
+	waiting, err := s.in.Waiting.All()
+	if err != nil {
+		return 0, err
+	}
+	return len(slices.DeleteFunc(waiting, func(b model.WaitingBook) bool {
+		return s.shelves[b.Library] == nil || s.in.Queue.Serving() && noted(b).Held == model.HeldNext && !noted(b).Owner
+	})), nil
+}
+
 // Arrival is one waiting book, or ErrNoBook.
 func (s *Service) Arrival(folder string) (Arrival, error) {
 	if s.in == nil {

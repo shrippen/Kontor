@@ -204,8 +204,8 @@ func TestInboxReplacePlan(t *testing.T) {
 	}
 
 	for lang, want := range map[string][]string{
-		"de": {"Bo/[2001] Sea kommt in den Papierkorb", "in den Papierkorb: <code>library:Bo/[2001] Sea/track 1.flac → trash:"},
-		"en": {"Bo/[2001] Sea goes to the trash", "to the trash: <code>library:Bo/[2001] Sea/track 1.flac → trash:"},
+		"de": {"Bo/[2001] Sea kommt in den Papierkorb", `in den Papierkorb: <code class="diff path-move">Bo/[2001] Sea/track 1.flac → <ins>Papierkorb/`},
+		"en": {"Bo/[2001] Sea goes to the trash", `to the trash: <code class="diff path-move">Bo/[2001] Sea/track 1.flac → <ins>Trash/`},
 	} {
 		_, body := get(t, server, "/eingang", lang)
 		for _, w := range want {

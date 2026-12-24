@@ -59,7 +59,8 @@ type shelf struct {
 	ended    atomic.Int64 // the changes the last scan saw, see unread
 	fixing   fixing
 	seen     looked
-	broken   sync.Map // model.File: broken for good, see damaged
+	blocks   atomic.Pointer[[]Block] // see Blocks
+	broken   sync.Map                // model.File: broken for good, see damaged
 }
 
 // Service reads the libraries of audiobooks and takes books in.

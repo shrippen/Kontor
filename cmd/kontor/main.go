@@ -15,6 +15,8 @@ import (
 
 	"kontor/internal/db"
 	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/menu"
 	"kontor/internal/web"
 )
 
@@ -64,7 +66,16 @@ func (a *app) serve(ctx context.Context) error {
 	go a.workBooks(ctx)
 	go a.artists.Run(ctx)
 
-	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(a.library, a.books, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth), ReadHeaderTimeout: headerTimeout}
+	pulse := repos.NewPulse(a.db)
+	defer pulse.Close()
+	counts := menu.New(pulse, menu.Sources{
+		Inbox:  []func() (int, error){a.inbox.Waiting, a.books.Waiting},
+		News:   []func() (int, error){a.artists.Fresh},
+		Upkeep: []func() (int, error){a.library.Found},
+		Books:  a.books.Found,
+		Unsure: a.books.Unsure,
+	})
+	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(a.library, a.books, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth, counts), ReadHeaderTimeout: headerTimeout}
 	failed := make(chan error, 1)
 	go func() { failed <- server.ListenAndServe() }()
 	slog.Info("kontor runs", "version", version, "listen", a.set.Listen, "read_only", a.set.ReadOnly)

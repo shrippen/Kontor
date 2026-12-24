@@ -1,10 +1,11 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
-<div class="page-head"><div><h1 class="page-title">{{t $l "watch.title"}}</h1>
+<div class="page-head"><div><h1 class="page-title">{{t $l "nav.news"}}</h1>
 <p class="sub">{{t $l "watch.sum" (num $l (len .Watched))}}</p></div></div>
+{{template "news-tabs" $}}
 <div class="stack">
 
-<section><h2 class="h-label">{{t $l "watch.new"}}</h2>
-  {{if .Fresh.Rows}}{{template "news" (list $l .Fresh)}}{{else}}<p class="sub">{{t $l "watch.nonew"}}</p>{{end}}</section>
+<section><h2 class="h-label">{{t $l "watch.new"}}{{if .Fresh.Rows}} ({{num $l (add (len .Fresh.Rows) .Fresh.More)}}){{end}}</h2>
+  {{if .Fresh.Rows}}{{template "news" (list $l .Fresh)}}{{else}}{{if .Watched}}{{template "empty" (list (t $l "watch.nonew") "/nachschub" (t $l "watch.toget"))}}{{else}}{{template "empty" (list (t $l "watch.nonew") "#suche" (t $l "watch.search"))}}{{end}}{{end}}</section>
 
 {{if .Announced.Rows}}<section><h2 class="h-label">{{t $l "watch.announced"}}</h2>{{template "news" (list $l .Announced)}}</section>{{end}}
 

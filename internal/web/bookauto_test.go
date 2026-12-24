@@ -47,24 +47,36 @@ func TestArrivalHeld(t *testing.T) {
 	}
 }
 
-// Upkeep names the books that hold the whole inbox, and what to do.
+// Upkeep names the books that hold the whole inbox, and what to do; it never says that
+// there is nothing to do.
 func TestCareBlocks(t *testing.T) {
+	a := arrivalsBy(t, "$title/$title")
+	a.serve(t)
 	const shelf = "Novels & Plays"
-	a := newArrivals(t)
-	put := func(folder string, said model.BookSaid) {
+	care := "/hoerbuecher/" + url.PathEscape(shelf) + "/wartung"
+	scanned := func(tags model.Tags) {
 		t.Helper()
-		book := model.BookEntry{Folder: folder, Format: "m4b", Audio: 1, Said: []model.BookSaid{said}, Book: model.Book{Title: "x"}}
-		if err := repos.NewBooks(a.db, shelf).Put(book); err != nil {
+		file := filepath.Join(a.novels[model.RootLibrary], "Rain/Rain.m4b")
+		testkit.Audio(t, file, tags)
+		testkit.Pictures(t, file, 1)
+		if _, err := a.books.Scan(t.Context(), shelf, func(look func() error) error { return look() }); err != nil {
 			t.Fatal(err)
 		}
 	}
-	care := "/hoerbuecher/" + url.PathEscape(shelf) + "/wartung"
-	put("Ann/Fog", model.BookSaid{})
-	if body := a.page(t, care); strings.Contains(body, "lagert Kontor aus dem Eingang nichts") {
-		t.Error("told of a book that can be compared")
+
+	scanned(model.Tags{"ALBUM": {"Rain"}, "ARTIST": {"Eve"}, "ASIN": {"B000000008"}})
+	a.page(t, care, "nichts zu tun")
+	if body := a.page(t, "/wartung", `class="empty`); strings.Contains(body, "Hörbücher (") {
+		t.Error("something to do for a clear book")
 	}
-	put("Rain", model.BookSaid{})
-	a.page(t, care, "lagert Kontor aus dem Eingang nichts", ">Rain</a>. Niemand weiß, von wem")
+
+	scanned(model.Tags{"ALBUM": {"Rain"}, "ASIN": {"a number"}})
+	if body := a.page(t, care, "lagert Kontor aus dem Eingang nichts", ">Rain</a>. Niemand weiß, von wem"); strings.Contains(body, "nichts zu tun") {
+		t.Error("nothing to do, says its page")
+	}
+	if body := a.page(t, "/wartung", "Hörbücher (1)"); strings.Contains(body, `class="empty`) {
+		t.Error("nothing to do, says upkeep")
+	}
 }
 
 // Loose files beside a folder are told in the list, and taking them in asks first.

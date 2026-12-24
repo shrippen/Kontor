@@ -4,8 +4,8 @@
 <div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "confirm.from"}}</th><th>{{t $l "confirm.to"}}</th><th>{{t $l "confirm.skip"}}</th></tr></thead>
   <tbody>{{range .Rows}}<tr>
-    <td data-label="{{t $l "confirm.from"}}"><code>inbox/{{.Folder}}</code></td>
-    <td data-label="{{t $l "confirm.to"}}">{{if .Skip}}–{{else if .To}}<code>{{.To}}</code>{{else}}{{t $l "confirm.trashname"}}{{end}}</td>
+    <td data-label="{{t $l "confirm.from"}}"><code>{{inboxFolder $l .Folder}}</code></td>
+    <td data-label="{{t $l "confirm.to"}}">{{if .Skip}}–{{else if .To}}<code>{{inboxFolder $l .To}}</code>{{else}}{{t $l "confirm.trashname"}}{{end}}</td>
     <td data-label="{{t $l "confirm.skip"}}">{{if .Skip}}<span class="pill" data-state="warn">{{t $l (print "inbox.skip." .Skip)}}</span>{{end}}</td>
   </tr>{{end}}</tbody>
 </table></div>
@@ -22,13 +22,13 @@
 
 {{define "split"}}{{$l := index . 0}}{{with index . 1}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "confirm.split"}}</h1>
-<p class="sub"><code>inbox/{{.Folder}}</code></p></div></div>
+<p class="sub"><code>{{inboxFolder $l .Folder}}</code></p></div></div>
 <div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "confirm.album"}}</th><th>{{t $l "confirm.tracks"}}</th><th>{{t $l "confirm.to"}}</th></tr></thead>
   <tbody>{{range .Parts}}<tr>
     <td data-label="{{t $l "confirm.album"}}">{{.Name}}</td>
     <td data-label="{{t $l "confirm.tracks"}}">{{num $l .Tracks}}</td>
-    <td data-label="{{t $l "confirm.to"}}"><code>{{.To}}</code></td>
+    <td data-label="{{t $l "confirm.to"}}"><code>{{inboxFolder $l .To}}</code></td>
   </tr>{{end}}</tbody>
 </table></div>
 {{if .Stays}}<p class="callout">{{t $l "confirm.stays"}} {{range $i, $f := .Stays}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}</p>
@@ -44,7 +44,7 @@
 
 {{define "mixed"}}{{$l := index . 0}}{{$newer := index . 2}}{{with index . 1}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "confirm.mixed"}}</h1>
-<p class="sub"><code>inbox/{{.Folder}}</code> · {{t $l "arrival.for" .Library}}</p></div></div>
+<p class="sub"><code>{{inboxFolder $l .Folder}}</code> · {{t $l "arrival.for" .Library}}</p></div></div>
 <div class="stack">
 {{if $newer}}<p class="callout callout-warn" role="alert">{{t $l "confirm.mixed.newer"}}</p>{{end}}
 {{template "mix" (list $l .Mix)}}

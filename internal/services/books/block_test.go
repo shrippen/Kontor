@@ -467,3 +467,38 @@ func TestAutoOldCatalogue(t *testing.T) {
 		t.Errorf("not taken in: %+v", w.arrival(t, fogFolder).Auto)
 	}
 }
+
+// The menu counts what waits for the owner: a book that Kontor holds back, and not one it
+// is about to take in.
+func TestWaitingForOwner(t *testing.T) {
+	w, answers := newAuto(t)
+	answers.same = true
+	w.sureBooks(t, 1)
+	testkit.Audio(t, w.path("auto/Audiobooks/Sea/1.mp3"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob"}})
+	joining := make(chan int, 1)
+	w.joiner.do = func(_ context.Context, to string) error {
+		n, err := w.Waiting()
+		if err != nil {
+			t.Error(err)
+		}
+		joining <- n
+		testkit.Audio(t, to, nil)
+		return nil
+	}
+	w.watched(t)
+	if got := <-joining; got != 1 {
+		t.Errorf("%d wait while the sure one is taken in", got)
+	}
+}
+
+// A book that holds the inbox is one more to look after, also if nothing else is amiss.
+func TestFoundBlocks(t *testing.T) {
+	w := newIntake(t)
+	w.shelves[novels].blocks.Store(&[]Block{{Library: novels, Why: model.HeldCare, Folders: []string{"Rain", "Sea"}}})
+	if found, err := w.Found(); err != nil || found[novels] != 2 || found[plays] != 0 {
+		t.Errorf("%v, %v", found, err)
+	}
+	if !strings.Contains(w.Unsure(), "Rain") {
+		t.Error("the menu keeps the old number")
+	}
+}

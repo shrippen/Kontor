@@ -1,6 +1,7 @@
 package books
 
 import (
+	"fmt"
 	"iter"
 	"path"
 	"slices"
@@ -18,23 +19,20 @@ func (l Library) place(book model.Book) (string, error) {
 	return l.Paths.Track(plan.BookTags(book), m4b)
 }
 
-// Hints says what the books of a library need (G-07), going by the last scan,
-// and how many books that could not read in full. Nothing is changed.
-func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err error) {
+// Hints says what the books of a library need (G-07), going by the last scan.
+// Nothing is changed.
+func (s *Service) Hints(library string) (hints []model.BookHint, err error) {
 	lib, err := s.shelf(library)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	partial := lib.partial.Load()
 	cards, files, rooms, err := lib.known()
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 
 	for i, book := range cards {
-		if book.Again {
-			unread++
-		}
 		book.Files = asBook(files[book.Folder])
 		told := hintsOf(book, rooms[i])
 		if rooms[i].shut != nil {
@@ -46,7 +44,45 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 	if partial {
 		hints = slices.DeleteFunc(hints, func(h model.BookHint) bool { return slices.Contains(moving, h.Kind) })
 	}
-	return hints, unread, nil
+	return hints, nil
+}
+
+// Found is how many books of each library have a hint, each once.
+func (s *Service) Found() (map[string]int, error) {
+	out := map[string]int{}
+	for _, library := range s.names {
+		hints, err := s.Hints(library)
+		if err != nil {
+			return nil, err
+		}
+		blocks, err := s.Blocks(library)
+		if err != nil {
+			return nil, err
+		}
+		folders := map[string]bool{}
+		for _, h := range hints {
+			folders[h.Book.Folder] = true
+		}
+		for _, b := range blocks {
+			for _, folder := range b.Folders {
+				folders[folder] = true
+			}
+		}
+		out[library] = len(folders)
+	}
+	return out, nil
+}
+
+// Unsure names what Found hangs on that is not in the database: the libraries whose
+// hints a scan has yet to complete, see Partial, and the Blocks.
+func (s *Service) Unsure() string {
+	out := slices.DeleteFunc(slices.Clone(s.names), func(name string) bool { return !s.Partial(name) })
+	for _, name := range s.names {
+		if found := s.shelves[name].blocks.Load(); found != nil && len(*found) > 0 {
+			out = append(out, fmt.Sprintf("%q", *found))
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 // rooms says of each of all the books of a library where it belongs, by its

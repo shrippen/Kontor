@@ -155,6 +155,8 @@ func (r *round) add(lib *shelf, cards []model.BookEntry) error {
 			r.block(lib.Name, card.Folder, why)
 		}
 	}
+	own := slices.DeleteFunc(slices.Clone(r.blocks), func(b Block) bool { return b.Library != lib.Name })
+	lib.blocks.Store(&own)
 	return nil
 }
 
@@ -166,19 +168,17 @@ func (r *round) block(library, folder string, why model.BookHeld) {
 	r.blocks[i].Folders = append(r.blocks[i].Folders, folder)
 }
 
-// Blocks are the books of a library that hold the whole inbox.
+// Blocks are the books of a library that hold the whole inbox, by the last look for sure
+// ones; none while read-only. No folder is touched.
 func (s *Service) Blocks(library string) ([]Block, error) {
 	lib, err := s.shelf(library)
-	if err != nil || s.in == nil {
-		return nil, err
-	}
-	cards, err := lib.Books.Cards()
 	if err != nil {
 		return nil, err
 	}
-	r := round{s: s, have: map[string]int{}}
-	err = r.add(lib, cards)
-	return r.blocks, err
+	if found := lib.blocks.Load(); found != nil {
+		return *found, nil
+	}
+	return nil, nil
 }
 
 // String names the first of the books.

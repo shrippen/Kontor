@@ -1,8 +1,34 @@
 nav.label: Main navigation
 nav.more: More
 nav.shelf: Shelf
-nav.library: Library
+nav.library: Music
 nav.artists: Artists
+nav.books: Audiobooks
+nav.news: New
+place.inbox: Inbox
+place.trash: Trash
+place.staging: Work folder
+place.work: Work folder
+block.know: "Good to know: %s"
+block.toinbox: Go to the inbox
+wall.reset: Reset the filters
+books.reset: Reset the search
+watch.toget: Get an album
+folders.about: "What is listed here"
+folders.foreign.about: "Which files are foreign"
+folders.foreign.none: "Files that do not belong to your music show up here. Nothing found."
+folders.empty.none: "Folders without anything in them show up here. Nothing found."
+revised.about: "When Kontor asks"
+rules.save.about: "What saving does"
+rules.save.more: "Only the part paths is replaced. The version before stays next to it. After the restart, maintenance shows which albums are to move."
+upkeep.about: "Previews and the nightly check"
+edit.about: "Several values, empty fields"
+edit.more.values: "A semicolon separates several values, except in titles, album and dates."
+edit.more.empty: "An empty field removes the tag."
+entry.sources.links: "Each source here is also a link in the entry. Remove one that belongs to another edition."
+entry.send.about: "The way through MusicBrainz and Harmony"
+entry.send.more: "Kontor fills in the form with the saved details. After you submit it, MusicBrainz leads back here."
+vgmdb.about: "Why a bookmarklet"
 shelf.sum: "%s albums, %s tracks, by decade."
 shelf.label: Albums by decade
 shelf.tint: Colour by
@@ -57,7 +83,7 @@ stats.tip: "%s albums (%s %%)"
 stats.month: "%s albums"
 stats.undated: "Without a date added: %s albums"
 stats.nogenre: No album names a genre.
-stats.empty: No albums yet.
+stats.empty: Your albums show up here as soon as the first one is stored or read.
 sort.added: Newly added
 sort.year: Year
 sort.artist: Artist
@@ -81,7 +107,7 @@ books.sort.author: Author
 books.sort.series: Series
 books.sort.title: Title
 books.none: No book fits this search.
-books.empty: No book read yet.
+books.empty: "No book read yet. Your audiobooks show up here as soon as the first one is there."
 books.scan: "Reading the library: %s of %s books"
 care.title: "Maintenance: %s"
 care.sum: "%s findings in %s books."
@@ -89,6 +115,7 @@ care.readonly: "Kontor shows what stands out. It changes nothing before you conf
 care.books: To the books
 care.unread: "Books not read in full yet: %s. Findings may be missing there; the next scan tries again."
 care.blocks: "As long as it is not clear which book this is, Kontor takes nothing in from the inbox by itself:"
+care.none: Nothing to do for these audiobooks.
 care.partial: "Kontor has not read all folders of this library yet. A book that is missing here may still lie in one of them: findings that tell to move or rename are only shown after that."
 care.book: Book
 care.audio: Audio files
@@ -270,7 +297,7 @@ watch.what.series: Series
 watch.releases: Releases
 watch.from: "Releases since %s"
 watch.new: New
-watch.nonew: Nothing new.
+watch.nonew: New albums of everyone you watch show up here.
 watch.announced: Announced
 watch.watched: Watched
 watch.nobody: "Nobody is watched yet: search below or pick from the suggestions."
@@ -279,7 +306,7 @@ watch.since: Tell from
 watch.mode: "New releases"
 watch.mode.tell: "tell me, I decide"
 watch.mode.fetch: "fetch at once"
-watch.mode.hint: "“Fetch at once” fetches all that came out since this day and the library lacks, through the plugins under “Downloads”. While the day is not known, it waits."
+watch.mode.hint: "“Fetch at once” fetches all that came out since this day and the library lacks, through the plugins under “New”, “Get”. While the day is not known, it waits."
 watch.want: "Quality to fetch"
 watch.fetch: "Fetch"
 watch.fetched: "in the downloads"
@@ -332,9 +359,10 @@ signin.wrong: The password is wrong.
 signin.none: No password is set yet. Set one on the server with "kontor password".
 signin.out: Sign out
 signin.throttled: Too many wrong passwords in the last quarter of an hour. Try again later.
-nav.upkeep: Upkeep
+nav.upkeep: Maintenance
 nav.inbox: Inbox
 inbox.sum: "%s folders in auto, preview, prepare and bootleg; bootleg is not searched."
+inbox.stored: "Still in the inbox, but stored already: %s"
 inbox.none: No folder in auto, preview, prepare and bootleg has been quiet yet.
 inbox.readonly: "The search runs in the background, once nothing was written to a folder for a while (quiet_for in kontor.yaml, else 30 s); if MusicBrainz cannot be reached, it tries again later. This page only shows what it stored; a folder not yet quiet, or not yet answered by MusicBrainz, is missing here. Folders in bootleg show unsearched, within 10 minutes of being quiet. Kontor searches the folders in prepare again and again, at most ten in each pass (every 10 minutes and after each write to auto or preview), so many new ones show little by little (waits: search_again in kontor.yaml, else after 1, 3 and 7 days, then every week). Kontor imports a sure album in auto by itself, once. Storing puts the originals in the trash; what is not stored stays in the inbox. You store any other album in two steps: \"Preview\" works out in the background what Kontor would change (choose a match, or enter a MusicBrainz ID or address), then the list of changes appears below the row, and \"Store\" carries out exactly that list. Requests wait in a queue; after a restart they are gone. The state shows once the import has begun. With the read-only switch on, nothing is stored and there are no buttons."
 inbox.folder: Folder
@@ -440,8 +468,13 @@ inbox.import.running: in progress
 inbox.import.reverting: being undone
 inbox.import.failed: import failed
 inbox.import.stuck: "stuck, see History"
-upkeep.sum: "%s proposals for %s albums."
-upkeep.none: Nothing to do.
+upkeep.albums: "Albums (%s)"
+upkeep.folders: "Folders without music (%s)"
+upkeep.none: "Nothing to do. What stands out about albums and audiobooks shows up here."
+upkeep.unread: "Not everything is read yet: whether anything needs doing shows after that."
+upkeep.partial: The music is not read in full yet. Findings may be missing.
+upkeep.partly: "Albums not read in full yet: %s. Findings may be missing there; the next scan tries again."
+upkeep.why: Show why
 upkeep.checked: "Checked for damage: %s of %s files (at night, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."
 upkeep.show: Show
@@ -468,7 +501,7 @@ revised.title: Changed entries
 revised.sub: "Kontor asks MusicBrainz for each album of the library, at most every 30 days per album, and compares. This page only shows, it changes nothing."
 revised.asked: "%s of %s albums with an entry compared"
 revised.count: "Albums where MusicBrainz says otherwise than your files: %s"
-revised.none: No difference found so far.
+revised.none: "Where MusicBrainz says something else by now than your files shows up here. So far that is nowhere."
 revised.what: What
 revised.is: In the files
 revised.now: At MusicBrainz
@@ -501,7 +534,6 @@ folders.isempty.long: This folder is empty.
 folders.unread: content not read
 folders.unread.long: A hidden folder, an unfinished copy or a folder Kontor may not look into lies here. Kontor has not read it.
 folders.isforeign: foreign
-folders.none: Nothing found.
 folders.top: Library
 folders.folder: Folder
 folders.file: File
@@ -532,7 +564,7 @@ rules.waits: "kontor.yaml has other rules than those Kontor uses now. They count
 rules.unread: "This page cannot read the rules in kontor.yaml: a setting there is wrong, or the part paths is written in an unusual way. The log says more. These are the rules Kontor uses now; they cannot be saved."
 rules.stale: "Not saved: the rules in kontor.yaml are others by now."
 rules.save: Save in kontor.yaml
-rules.save.hint: "Replaces the part paths only. The version before stays next to it. The rules count from the next start of Kontor; maintenance then shows which albums are to move."
+rules.save.hint: "The rules only count from the next start of Kontor."
 rules.use: "If you like the result, put the rules into kontor.yaml and restart Kontor. Maintenance then shows which albums are to move."
 upkeep.rule: Special rule
 hint.tracks: Tracks missing
@@ -576,7 +608,7 @@ nav.history: History
 tab.verlauf: History
 album.nohistory: There is no change of this album.
 history.about: Every change to files, newest first.
-history.none: No change yet.
+history.none: "No change yet. Everything Kontor changes about your files shows up here."
 history.when: Date
 history.what: What
 history.state: State
@@ -635,7 +667,7 @@ inbox.upload.used: "Not uploaded: another album lay here under this name, and Ko
 inbox.upload.full: "Not uploaded: the inbox has not enough space left."
 inbox.upload.toobig: "Not uploaded: more than 50 GiB at once is not possible."
 edit.title: "Edit tags"
-edit.hint: "A semicolon separates several values, except in titles, album and dates. An empty field removes the tag. Kontor shows a preview before it writes."
+edit.hint: "Kontor shows a preview before it writes."
 edit.album: "Whole album"
 edit.tracks: "Single tracks"
 edit.more: "More tags (%s)"
@@ -681,7 +713,7 @@ fetch.key.weak: "KONTOR_SECRET_KEY is too weak: signing in and settings are lock
 fetch.key.wrong: "A stored sign-in cannot be read: is KONTOR_SECRET_KEY another than before? Set the old one, or sign in and save the settings again."
 fetch.broken: "Not every plugin could be read: %s"
 fetch.queue: "Queue"
-fetch.empty: "Nothing is in line."
+fetch.empty: "Albums that Kontor has yet to get wait here."
 fetch.source: "Source"
 fetch.inorder: "one after the other"
 fetch.state.waiting: "waiting"
@@ -762,7 +794,7 @@ entry.unknown: Nothing found by barcode, source, artist and title.
 entry.take: Preview
 entry.year: Year
 entry.send: Enter
-entry.send.hint: Kontor fills in the form at MusicBrainz with the saved details. Only you can submit it, there and with your account. MusicBrainz then leads back here.
+entry.send.hint: "Only you can submit it, at MusicBrainz and with your account."
 entry.stale: "The folder holds other files than when the draft was read. It may be another album. Reading again also removes the sources from Discogs and VGMdb."
 entry.keep: Keep the draft
 entry.lacks: "The form still needs a title and an artist: add them below and save."
@@ -785,7 +817,7 @@ entry.disctitle: Title of the disc
 entry.number: Number
 entry.save: Save and check
 entry.sources: Other sources
-entry.sources.hint: Get what Discogs or VGMdb say of this album and choose for each field. Each source here is also a link in the entry; remove one that belongs to another edition.
+entry.sources.hint: "Get what Discogs or VGMdb say of this album and choose for each field."
 entry.sources.tracks: "%s tracks, your album has %s"
 entry.sources.drop: Remove
 entry.sources.mine: Your data

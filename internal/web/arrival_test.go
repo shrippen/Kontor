@@ -55,6 +55,12 @@ type arrivals struct {
 
 func newArrivals(t *testing.T) arrivals {
 	t.Helper()
+	return arrivalsBy(t, "$author/$title/$title")
+}
+
+// arrivalsBy is newArrivals with another path rule for the library.
+func arrivalsBy(t *testing.T, rule string) arrivals {
+	t.Helper()
 	const name = "Novels & Plays"
 	d, folders := testkit.Database(t), testkit.Folders(t)
 	inbox := folders[model.RootInbox]
@@ -74,7 +80,7 @@ func newArrivals(t *testing.T) arrivals {
 		testkit.Audio(t, filepath.Join(inbox, "auto/Audiobooks", file), nil)
 	}
 
-	byPath, err := paths.NewBooks(settings.Paths{Rules: []settings.PathRule{{Path: "$author/$title/$title"}}})
+	byPath, err := paths.NewBooks(settings.Paths{Rules: []settings.PathRule{{Path: rule}}})
 	if err != nil {
 		t.Fatal(err)
 	}

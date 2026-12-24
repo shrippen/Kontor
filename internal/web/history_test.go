@@ -75,7 +75,7 @@ func TestHistoryPages(t *testing.T) {
 			t.Errorf("%s: no button:\n%s", path, body)
 		}
 	}
-	if _, body := get(t, server, "/verlauf/1", "en"); !strings.Contains(body, "inbox:auto/fog/1.flac → library:Ann/Fog/01.flac") || !strings.Contains(body, "Undo") {
+	if _, body := get(t, server, "/verlauf/1", "en"); !strings.Contains(body, "Inbox/auto/fog/1.flac → <ins>Ann/Fog/01.flac</ins>") || !strings.Contains(body, "Undo") {
 		t.Errorf("steps missing:\n%s", body)
 	}
 	if _, body := get(t, server, "/verlauf/1", "de"); !strings.Contains(body, "Ergänzt das Album in Ann/Fog") {

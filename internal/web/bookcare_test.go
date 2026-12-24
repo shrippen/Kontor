@@ -64,7 +64,7 @@ func TestBookCare(t *testing.T) {
 	for path, want := range map[string][]string{
 		care:                              {"Wartung: Novels &amp; Plays", "gelesene Bücher: 1.", "?art=book.asin#liste"},
 		"/hoerbuecher/Novels%20&%20Plays": {`/wartung">Wartung</a>`},
-		"/wartung":                        {`/wartung">Wartung: Novels &amp; Plays</a>`},
+		"/wartung":                        {`/wartung">Hörbücher`},
 		care + "?art=book.asin":           {`/buch/Ann/%23000%20%3Cb%3E%3F">`, "#000 &lt;b&gt;?</a>", "ab=200#liste", `aria-current="true"`},
 		care + "?art=book.asin&ab=400":    {"#499 &lt;b&gt;?</a>"},
 		care + "?art=book.files":          {"1.234", "Gemischt"},
@@ -114,6 +114,21 @@ func TestBookCareEmpty(t *testing.T) {
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 	if _, body := get(t, server, "/hoerbuecher/novels/wartung", "de"); strings.Contains(body, "Nichts zu tun") || !strings.Contains(body, "Noch kein Buch eingelesen") {
 		t.Error("nothing to do")
+	}
+}
+
+// A library without faults says so of itself: its page never lists albums.
+func TestBookCareNone(t *testing.T) {
+	d := testkit.Database(t)
+	bookFolders[d] = map[string]files.Folders{"novels": testkit.Folders(t)}
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	if err := repos.NewBooks(d, "novels").Put(model.BookEntry{Folder: "Ann/Fog", Audio: 1, Format: "m4b", Color: "#336699", Book: model.Book{Title: "Fog", Authors: []string{"Ann"}, ASIN: "B01"}}); err != nil {
+		t.Fatal(err)
+	}
+	for lang, says := range map[string]string{"de": "Bei diesen Hörbüchern ist nichts zu tun.", "en": "Nothing to do for these audiobooks."} {
+		if _, body := get(t, server, "/hoerbuecher/novels/wartung", lang); !strings.Contains(body, `<p class="sub">`+says+`</p>`) {
+			t.Errorf("%s: no %q in\n%s", lang, says, body)
+		}
 	}
 }
 

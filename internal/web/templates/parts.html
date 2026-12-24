@@ -1,6 +1,3 @@
-{{define "navmain"}}<a href="/"{{if eq .Page "regal"}} aria-current="page"{{end}}>{{t .Lang "nav.shelf"}}</a><a href="/bibliothek"{{if eq .Page "bibliothek" "tags"}} aria-current="page"{{end}}>{{t .Lang "nav.library"}}</a><a href="/eingang"{{if eq .Page "eingang" "eintragen" "hoerbuch"}} aria-current="page"{{end}}>{{t .Lang "nav.inbox"}}</a><a href="/nachschub"{{if eq .Page "nachschub"}} aria-current="page"{{end}}>{{t .Lang "fetch.title"}}</a>{{end}}
-{{define "navmore"}}<a href="/kuenstler"{{if eq .Page "kuenstler" "diskografie"}} aria-current="page"{{end}}>{{t .Lang "nav.artists"}}</a>{{range .Books}}<a href="{{shelfURL .}}"{{if and (eq . $.Shelf) (ne $.Page "buchwartung")}} aria-current="page"{{end}}>{{.}}</a>{{end}}<a href="/wartung"{{if eq .Page "wartung" "buchwartung"}} aria-current="page"{{end}}>{{t .Lang "nav.upkeep"}}</a><a href="/verlauf"{{if eq .Page "verlauf" "aenderung"}} aria-current="page"{{end}}>{{t .Lang "nav.history"}}</a>{{end}}
-
 {{define "art"}}{{template "picture" (list .Color (coverURL .Folder))}}{{end}}
 
 {{/* picture is a cover: (its colour or "" for none, address). */}}
@@ -24,7 +21,7 @@
 <details class="fold"{{if le (len .) 5}} open{{end}}><summary>{{t $l "shut.folders" (num $l (len .))}}</summary><ul class="reasons">{{range .}}<li><code>{{.}}</code></li>{{end}}</ul></details></section>{{end}}{{end}}
 
 {{/* steps lists what a change does, file by file: (language, views). */}}
-{{define "steps"}}{{$l := index . 0}}<ul class="stack">{{range index . 1}}<li>{{if .Written}}{{t $l "inbox.written"}} <code>{{.To}}</code>{{else if .Edited}}<code>{{.To}}</code>{{else if .Trashes}}{{t $l "inbox.trashed"}} <code>{{.From}} → {{.To}}</code>{{else}}<code>{{.From}} → {{.To}}</code>{{end}}
+{{define "steps"}}{{$l := index . 0}}<ul class="stack">{{range index . 1}}<li>{{if .Written}}{{t $l "inbox.written"}} {{else if .Trashes}}{{t $l "inbox.trashed"}} {{end}}{{if .Edited}}<code>{{placeName $l .To}}</code>{{else}}{{template "move" (list $l .From .To)}}{{end}}
       <ul>{{if .DropsImages}}<li><span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span> {{t $l "inbox.images"}}</li>{{end}}{{if .KeepsImages}}<li>{{t $l "inbox.images.kept"}}</li>{{end}}{{range .Tags}}<li><span class="pill" data-state="{{tagState .Kind}}">{{t $l (print "inbox.tag." .Kind)}}</span> <code>{{.Name}}</code>: {{if and .Was .Will}}{{.Was}} → {{end}}{{if .Will}}{{.Will}}{{if .Values}} <span class="sub">({{if eq .Values 1}}{{t $l "edit.value"}}{{else}}{{t $l "edit.values" (num $l .Values)}}{{end}})</span>{{end}}{{else}}{{.Was}}{{end}}</li>{{end}}</ul></li>{{end}}</ul>{{end}}
 
 {{/* changes is the table of changes: (language, entries). */}}

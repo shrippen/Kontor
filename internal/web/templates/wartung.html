@@ -1,10 +1,13 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
-<p class="sub">{{if .Hints}}{{t $l "upkeep.sum" (num $l .Hints) (num $l .Albums)}}{{else if not $.Shut}}{{t $l "upkeep.none"}}{{end}}</p></div></div>
-{{template "shut" $}}
+<p class="sub">{{if .Albums}}{{t $l "upkeep.albums" (num $l .Albums)}}{{end}}{{if .Folders}}{{if .Albums}} · {{end}}<a href="/wartung?art=bare#liste">{{t $l "upkeep.folders" (num $l .Folders)}}</a>{{end}}{{$some := or .Albums .Folders}}{{range $i, $lib := $.Books}}{{if or $i $some}} · {{end}}<a href="{{careURL $lib}}">{{if eq (len $.Books) 1}}{{t $l "nav.books"}}{{else}}{{$lib}}{{end}}{{with index $.Menu.Books $lib}} ({{num $l .}}){{end}}</a>{{end}}</p></div></div>
+{{if not .Music.Known}}<section id="grund">{{template "shut" $}}
+{{if .Music.Partial}}<p class="callout callout-warn" role="status">{{t $l "upkeep.partial"}}</p>{{end}}
+{{template "unread" (list $l "upkeep.partly" .Music.Unread "")}}</section>{{end}}
 
-<p class="sub">{{t $l "upkeep.readonly"}} <a href="/wartung/ordner">{{t $l "folders.title"}}</a> · <a href="/wartung/regeln">{{t $l "rules.title"}}</a> · <a href="/wartung/eintraege">{{t $l "revised.title"}}</a>{{range $.Books}} · <a href="{{careURL .}}">{{t $l "care.title" .}}</a>{{end}}</p>
-{{if .Files}}<p class="sub">{{t $l "upkeep.checked" (num $l .Checked) (num $l .Files)}}</p>{{end}}
+{{if and $.Counted (not $.Menu.Upkeep)}}{{if .Why.Link}}{{template "empty" (list (t $l "upkeep.unread") .Why.Link (or .Why.Name (t $l "upkeep.why")))}}{{else}}{{template "empty" (list (t $l "upkeep.none") "/bibliothek" (t $l "nav.library"))}}{{end}}{{end}}
+<p class="sub"><a href="/wartung/ordner">{{t $l "folders.title"}}</a> · <a href="/wartung/regeln">{{t $l "rules.title"}}</a> · <a href="/wartung/eintraege">{{t $l "revised.title"}}</a></p>
+{{if .Files}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly") (t $l "upkeep.checked" (num $l .Checked) (num $l .Files)))}}{{else}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly"))}}{{end}}
 {{template "finds" (list $l .Findings .Kind "/wartung")}}
 
 {{if .Kind}}

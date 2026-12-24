@@ -1,6 +1,7 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{.Name}}</h1>
-<p class="sub"><a href="/kuenstler">{{t $l "watch.title"}}</a> · <a href="https://musicbrainz.org/{{.Kind}}/{{.ID}}" rel="noreferrer">MusicBrainz</a>{{if not .Asked.IsZero}} · {{t $l "watch.asked" (when $l .Asked)}}{{end}}{{with .Since}} · {{t $l "watch.from" .}}{{end}}</p></div></div>
+<p class="sub"><a href="https://musicbrainz.org/{{.Kind}}/{{.ID}}" rel="noreferrer">MusicBrainz</a>{{if not .Asked.IsZero}} · {{t $l "watch.asked" (when $l .Asked)}}{{end}}{{with .Since}} · {{t $l "watch.from" .}}{{end}}</p></div></div>
+{{template "news-tabs" $}}
 <div class="stack">
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
 {{if .Asking}}<p class="callout" aria-live="polite">{{t $l "watch.waiting"}} <a href="">{{t $l "watch.reload"}}</a></p>{{end}}

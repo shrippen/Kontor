@@ -32,6 +32,8 @@ var allowed = map[string][]string{
 	// Not more than the inbox has (owner, 23.12.2026).
 	"internal/services/books": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/files/watch", "internal/paths", "internal/plan", "internal/wrkit"},
 
+	// It counts through functions cmd/kontor hands in and uses no other service.
+	"internal/services/menu":    {"internal/repos"},
 	"internal/services/auth":    {"internal/repos"},
 	"internal/services/library": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/paths", "internal/plan"},
 
