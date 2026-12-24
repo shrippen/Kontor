@@ -122,7 +122,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 		Upkeep: counts{lib.Found}, Books: novels.Found, Unsure: novels.Unsure})
 	server := httptest.NewServer(web.Handler(lib, novels, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn, numbers))
 	t.Cleanup(server.Close)
-	tokens[server] = token
+	tokens[server], databases[server] = token, d
 	return server, in
 }
 
@@ -136,6 +136,9 @@ var queues = map[*inbox.Service]*jobs.Queue{}
 
 // libraries holds those of each inbox; a test adds more before it asks for a page.
 var libraries = map[*inbox.Service]change.Libraries{}
+
+// databases holds that of each server.
+var databases = map[*httptest.Server]*sql.DB{}
 
 // tokens holds each server's sign-in.
 var tokens = map[*httptest.Server]string{}
