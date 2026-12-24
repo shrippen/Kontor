@@ -179,7 +179,7 @@ care.why.several: "Gehören die anderen zu einem anderen Buch, lege sie in einen
 care.why.name: "Benenne den Ordner oder die Datei um."
 care.why.mixed: "Sind es mehrere Bücher, lege jedes in einen eigenen, neuen Ordner. Ist es eines, trage bei allen Dateien dasselbe Album und denselben Künstler ein."
 care.why.parts: "Die Titel unterscheiden sich nur in der Nummer. Nimm keinen Teil heraus. Sind es eigene Bücher, gib ihnen Titel, die sich nicht nur darin unterscheiden."
-care.why.full: "Die genannten Dateien gehören zu keinem Buch, das Kontor kennt. Lege genau sie an einen Ort außerhalb der Bibliothek, aber lösche sie nicht: Sie können zu einem Buch gehören. Versteckte zeigt dein Dateimanager erst, wenn du es einstellst."
+care.why.full: "Die genannten Dateien gehören zu keinem Buch, das Kontor kennt. Audiodateien lege in einen eigenen, neuen Ordner, nie zu einem anderen Buch, und lass die Bibliothek neu einlesen. Was sonst zu diesem Buch gehört, lege in seinen Ordner. Den Rest lege an einen Ort außerhalb der Bibliothek, aber lösche nichts. Versteckte zeigt dein Dateimanager erst, wenn du es einstellst."
 care.why.one: "Nur die Schreibweise ist anders. Benenne den Ordner, der vom Soll-Ordner abweicht, von Hand um: zuerst in einen ganz anderen, freien Namen, dann in den richtigen."
 care.more: "und %s weitere"
 care.beside: "Diese Dateien gehören zu keinem Buch, liegen aber in einem Ordner über Büchern. Sie können zu einem davon gehören und blieben beim Verschieben zurück. So geht es weiter:"

@@ -29,15 +29,24 @@ const systemFolder = "@eadir"
 // romans are the numbers a mark may have in letters, "Part II".
 var romans = []string{"", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"}
 
-// partOf is a title in the form to compare, and the number of the part: "fog", "2"
-// for "Fog, Teil 02", "Fog (Part II)" and "Fog, 2. Teil". no is "" without one.
-func partOf(title string) (name, no string) {
-	name, no, _ = partMark.cut(title)
+// part is what a title says of a part of a book.
+type part struct{ no, rest string }
+
+// partOf is a title in the form to compare, and its part: "fog", "2" for "Fog, Teil
+// 02", "Fog (Part II)" and "Fog, 2. Teil". no is "" without one.
+func partOf(title string) (name string, one part) {
+	name, no, rest := partMark.cut(title)
 	no = strings.ToLower(no)
 	if i := slices.Index(romans, no); i > 0 {
-		return name, strconv.Itoa(i)
+		return name, part{strconv.Itoa(i), rest}
 	}
-	return name, strings.TrimLeft(no, "0")
+	return name, part{strings.TrimLeft(no, "0"), rest}
+}
+
+// ofOne says whether two may be of one book: not if both name what they are, "Saga 1
+// (Fog)" and "Saga 2 (Sea)".
+func (p part) ofOne(other part) bool {
+	return p.rest == other.rest || p.rest == "" || other.rest == ""
 }
 
 // partsOf says which books are parts of one that lie in folders of their own,
@@ -46,20 +55,27 @@ func partOf(title string) (name, no string) {
 //
 //	Ann/Nebel/CD1 Fog: "Fog (CD 1)", Ann/Nebel/CD2 Fog: "Fog (CD 2)"
 func partsOf(cards []model.BookEntry) (parts, again []bool) {
-	keys, nos, numbers := make([]string, len(cards)), make([]string, len(cards)), map[string]map[string]int{}
+	keys, mine, all := make([]string, len(cards)), make([]part, len(cards)), map[string]map[part]int{}
 	for i, book := range cards {
-		title, no := partOf(book.Title)
-		nos[i] = no
+		title, one := partOf(book.Title)
+		mine[i] = one
 		keys[i] = strings.Join([]string{path.Dir(book.Folder), writers(book.Authors), title}, "\n")
-		if numbers[keys[i]] == nil {
-			numbers[keys[i]] = map[string]int{}
+		if all[keys[i]] == nil {
+			all[keys[i]] = map[part]int{}
 		}
-		numbers[keys[i]][no]++
+		all[keys[i]][one]++
 	}
 	parts, again = make([]bool, len(cards)), make([]bool, len(cards))
 	for i, key := range keys {
-		parts[i] = len(numbers[key]) > 1
-		again[i] = numbers[key][nos[i]] > 1
+		for other, count := range all[key] {
+			switch {
+			case !mine[i].ofOne(other):
+			case other.no != mine[i].no:
+				parts[i] = true
+			case other != mine[i] || count > 1:
+				again[i] = true
+			}
+		}
 	}
 	return parts, again
 }
