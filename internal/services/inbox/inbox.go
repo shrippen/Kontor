@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"kontor/internal/drivers/musicbrainz"
@@ -67,9 +68,10 @@ type Service struct {
 	matches *repos.Matches
 	albums  *repos.Albums // the catalogue: what the library holds already (E-10)
 	rules   Rules
-	queue   *jobs.Queue           // where the owner's requests wait
-	onHit   func(model.Hit) error // nil: hits are told to no one
-	storing sync.Mutex            // one import at a time, whoever asks
+	queue   *jobs.Queue                // where the owner's requests wait
+	onHit   func(model.Hit) error      // nil: hits are told to no one
+	storing sync.Mutex                 // one import at a time, whoever asks
+	lanes   atomic.Pointer[model.Shut] // see Shut
 }
 
 // Rules are the owner's, from the settings.

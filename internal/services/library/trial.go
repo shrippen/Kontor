@@ -129,8 +129,9 @@ func (s *Service) Try(text string) (Trial, error) {
 	if err != nil {
 		return Trial{}, err
 	}
+	hidden := shut.Set()
 	for i, m := range out.Moves {
-		if users.clash(m.Folder, m.New) || m.New != "" && shut.Touches(m.New) {
+		if users.clash(m.Folder, m.New) || m.New != "" && hidden.Touches(m.New) {
 			out.Moves[i].Clash = true
 			out.Clashes++
 		}

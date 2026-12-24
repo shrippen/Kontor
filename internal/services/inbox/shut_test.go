@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -72,10 +73,47 @@ func TestPassShut(t *testing.T) {
 			}
 		}
 
-		// A lane is no album: as the inbox itself.
-		testkit.Close(t, dir("preview"))
-		if err := w.Pass(context.Background(), time.Now(), OnlySearch); err == nil || len(w.told(t)) < 4 {
-			t.Errorf("%v, %v", err, w.told(t))
+		// The album itself instead of what lies in it: the folder to unlock is told.
+		testkit.Close(t, dir(mix+"/CD2"))
+		pass()
+		testkit.Close(t, dir(mix))
+		if got := pass()[mix]; got != shutProblem+mix {
+			t.Errorf("told: %q", got)
+		}
+	})
+}
+
+// A lane nobody may look into holds up none of the others: it is told, and what was
+// known in it stays.
+func TestPassShutLane(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		w := newMix(t)
+		w.write(t, "bootleg/Live/1.flac")
+		pass := func() map[string]string {
+			t.Helper()
+			if err := w.Pass(context.Background(), time.Now().Add(time.Hour), OnlySearch); err != nil {
+				t.Fatal(err)
+			}
+			return w.told(t)
+		}
+		pass()
+		lane := filepath.Join(w.folders[model.RootInbox], "bootleg")
+		testkit.Close(t, lane)
+		w.write(t, "auto/New/1.flac")
+		got := pass()
+		if _, there := got["bootleg/Live"]; len(got) != 3 || !there || !slices.Equal(w.Shut(), model.Shut{"bootleg"}) {
+			t.Errorf("%v, shut %q", got, w.Shut())
+		}
+		if err := os.Chmod(lane, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if pass(); w.Shut() != nil {
+			t.Errorf("still shut: %q", w.Shut())
+		}
+
+		testkit.Close(t, w.folders[model.RootInbox])
+		if err := w.Pass(context.Background(), time.Now(), OnlySearch); err == nil || len(w.told(t)) != 3 {
+			t.Errorf("the inbox itself: %v, %v", err, w.told(t))
 		}
 	})
 }

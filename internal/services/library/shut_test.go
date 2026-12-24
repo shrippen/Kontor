@@ -168,3 +168,68 @@ func TestScanAllShut(t *testing.T) {
 		}
 	})
 }
+
+// kindsOf are all hints of one folder, sorted.
+func (w world) kindsOf(t *testing.T, folder string) string {
+	t.Helper()
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, h := range hints {
+		if h.Card.Folder == folder {
+			out = append(out, string(h.Kind))
+		}
+	}
+	slices.Sort(out)
+	return strings.Join(out, " ")
+}
+
+// A shut folder holds back only what depends on it. Of an album one below its folder
+// may be a disc, and the folder does not move with what nobody knows; loose files in
+// the library itself move without the folders beside them.
+func TestHintsBelowShut(t *testing.T) {
+	for name, c := range map[string]struct{ folder, shut, without string }{
+		"lost+found":            {folder: ".", shut: "lost+found"},
+		"any folder":            {folder: ".", shut: "Bob/Sea"},
+		"a disc beside loose":   {folder: ".", shut: "CD2", without: "tracks"},
+		"scans of an album":     {folder: "Ann/Fog", shut: "Ann/Fog/Scans", without: "folder"},
+		"a disc of an album":    {folder: "Ann/Fog", shut: "Ann/Fog/CD2", without: "folder tracks"},
+		"scans of another":      {folder: "Ann/Fog", shut: "Ann/Sea/Scans"},
+		"another album":         {folder: "Ann/Fog", shut: "Ann/Sea"},
+		"another that is alike": {folder: "Ann/Fog 1", shut: "Ann/Fog 2"},
+		"the other disc":        {folder: "Ann/Fog/CD1", shut: "Ann/Fog/cd 2", without: "tracks"},
+		"a disc without number": {folder: "Ann/Fog/CD1", shut: "Ann/Fog/Bonus", without: "tracks"},
+		"discs by their names":  {folder: "Ann/Fog (Disc 1)", shut: "Ann/fog - CD2", without: "tracks"},
+		"the first unnamed":     {folder: "Ann/Fog", shut: "Ann/Fog [CD 2]", without: "tracks"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			testkit.AsUser(t, func(t *testing.T) {
+				w := worldWith(t, "$albumartist/$album/$title")
+				w.audio(t, c.folder+"/1.flac", model.Tags{"ALBUM": {"Other"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"a"}, "TRACKNUMBER": {"1"}, "TRACKTOTAL": {"9"}})
+				w.audio(t, c.folder+"/2.mp3", model.Tags{"ALBUM": {"Other"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"b"}, "TRACKNUMBER": {"2"}, "TRACKTOTAL": {"9"}})
+				if err := os.MkdirAll(w.path(c.shut), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				scan := func() string {
+					if _, err := w.library.Scan(t.Context()); err != nil {
+						t.Fatal(err)
+					}
+					return w.kindsOf(t, c.folder)
+				}
+				before := scan()
+				if before != "cover folder mixed noid tracks year" {
+					t.Fatalf("before: %q", before)
+				}
+				for kind := range strings.FieldsSeq(c.without) {
+					before = strings.ReplaceAll(before, kind+" ", "")
+				}
+				testkit.Close(t, w.path(c.shut))
+				if got := scan(); got != before {
+					t.Errorf("%q, want %q", got, before)
+				}
+			})
+		})
+	}
+}

@@ -29,8 +29,9 @@ func (l *shelf) keepShut(shut model.Shut) error {
 // unseen are the books that stay as they are, as not all of them can be seen, by
 // their number, and those that are gone.
 func unseen(before, now map[string][]model.File, shut model.Shut) (kept int, gone []string) {
+	set := shut.Set()
 	for folder := range before {
-		if shut.Holds(folder) || lacksDisc(folder, shut) {
+		if set.Holds(folder) || lacksDisc(folder, shut) {
 			kept++
 		} else if now[folder] == nil {
 			gone = append(gone, folder)

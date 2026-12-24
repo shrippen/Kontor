@@ -3,6 +3,7 @@ package books
 import (
 	"errors"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -121,4 +122,38 @@ func TestScanAllShut(t *testing.T) {
 			t.Errorf("%d %v", len(cards), err)
 		}
 	})
+}
+
+// Files loose in the library itself lie in no folder that holds the shut one: each
+// hint for them stays, and why they are not moved.
+func TestLooseShut(t *testing.T) {
+	for _, folder := range []string{"lost+found", "Ann/Sea"} {
+		t.Run(folder, func(t *testing.T) {
+			testkit.AsUser(t, func(t *testing.T) {
+				w := newIntake(t)
+				testkit.Audio(t, w.library()+"/a.m4b", model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+				must(t, os.MkdirAll(w.library()+"/"+folder, 0o755))
+				told := func() (string, []FixSkip) {
+					w.rescan(t)
+					hints, _, err := w.Hints(novels)
+					if err != nil {
+						t.Fatal(err)
+					}
+					w.holding(t)()
+					_, left := w.offers(t)
+					return toldOf(hints), left
+				}
+				before, why := told()
+				for _, kind := range []model.HintKind{model.BookHintNested, model.BookHintASIN, model.BookHintCover} {
+					if !strings.Contains(before, string(kind)) {
+						t.Fatalf("no %s: %s", kind, before)
+					}
+				}
+				testkit.Close(t, w.library()+"/"+folder)
+				if after, now := told(); after != before || !reflect.DeepEqual(now, why) {
+					t.Errorf("%s: %+v, want %s: %+v", after, now, before, why)
+				}
+			})
+		})
+	}
 }

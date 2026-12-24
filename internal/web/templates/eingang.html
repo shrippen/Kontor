@@ -1,7 +1,8 @@
 {{define "page"}}{{$l := .Lang}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.inbox"}}</h1>
-<p class="sub">{{if .Data.Results}}{{t $l "inbox.sum" (num $l (len .Data.Results))}}{{else if not .Data.Books}}{{t $l "inbox.none"}}{{end}}</p></div></div>
+<p class="sub">{{if .Data.Results}}{{t $l "inbox.sum" (num $l (len .Data.Results))}}{{else if not (or .Data.Books .Data.Shut)}}{{t $l "inbox.none"}}{{end}}</p></div></div>
 {{with .Data.Gone}}<p class="callout callout-warn" role="status">{{t $l (print "arrival.gone." .)}}</p>{{end}}
+{{range .Data.Shut}}<p class="callout callout-warn">{{t $l "inbox.shut" .}}</p>{{end}}
 <p class="sub">{{t $l "inbox.readonly"}}</p>
 {{with .Data.Upload}}<p class="callout{{if ne . "done"}} callout-warn{{end}}" role="status">{{t $l (print "inbox.upload." .)}}</p>{{end}}
 {{if .Data.Pick}}<details class="fold"><summary>{{t $l "inbox.upload"}}</summary>

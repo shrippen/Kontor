@@ -268,15 +268,16 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	if err != nil {
 		return nil, err
 	}
+	hidden, others := shut.Set(), discsOf(shut)
 	// What is not seen now is no copy: the other one may be all there is.
-	cards = slices.DeleteFunc(cards, func(c model.Card) bool { return shut.Touches(c.Folder) })
+	cards = slices.DeleteFunc(cards, func(c model.Card) bool { return hidden.Holds(c.Folder) })
 	var out []model.Hint
 	for _, c := range cards {
 		want := wanted[c.Folder]
-		if taken[want.Path] || want.Path != "" && shut.Touches(want.Path) {
+		if taken[want.Path] {
 			want = model.Wanted{}
 		}
-		out = append(out, checks.Hints(partOf(c, shut), want)...)
+		out = append(out, checks.Hints(known(c, want, hidden, others))...)
 	}
 	contents, err := s.albums.Contents()
 	if err != nil {

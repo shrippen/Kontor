@@ -1,12 +1,16 @@
 package web_test
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
+	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
@@ -51,4 +55,25 @@ func TestShutPages(t *testing.T) {
 	has("/hoerbuecher/novels", "Nicht ganz eingelesen", true)
 	has("/hoerbuecher/novels/wartung", "<code>Ann/Sea</code>", true)
 	has("/hoerbuecher/novels/wartung", "lädt nichts herunter", false)
+}
+
+// A lane of the inbox nobody may look into is told on its page; the others are read.
+func TestShutLane(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		d, folders := testkit.Database(t), testkit.Folders(t)
+		server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+		testkit.Audio(t, filepath.Join(folders[model.RootInbox], "bootleg/Live/1.flac"), nil)
+		lane := filepath.Join(folders[model.RootInbox], "prepare")
+		if err := os.Mkdir(lane, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		testkit.Close(t, lane)
+		if err := in.Pass(t.Context(), time.Now().Add(time.Hour), inbox.OnlySearch); err != nil {
+			t.Fatal(err)
+		}
+		_, body := get(t, server, "/eingang", "de")
+		if !strings.Contains(body, "Kontor darf in prepare nicht hineinsehen") || !strings.Contains(body, `data-item="bootleg/Live"`) {
+			t.Error(body)
+		}
+	})
 }

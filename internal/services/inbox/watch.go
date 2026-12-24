@@ -54,6 +54,7 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		return nil, err
 	}
 
+	s.keepLanes(shut)
 	if err := s.keepShut(shut, stored, now); err != nil {
 		return nil, err
 	}
@@ -79,8 +80,9 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 	}
 
 	var gone []string
+	set := shut.Set()
 	for folder := range stored {
-		if _, ok := current[folder]; !ok && !shut.Touches(folder) {
+		if _, ok := current[folder]; !ok && !set.Touches(folder) {
 			gone = append(gone, folder)
 		}
 	}

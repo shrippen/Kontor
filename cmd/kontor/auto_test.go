@@ -523,7 +523,30 @@ func TestImportSureShut(t *testing.T) {
 // kontor scan names what it could not read.
 func TestScanTellsShut(t *testing.T) {
 	var out strings.Builder
-	if err := tellShut(&out, model.Shut{"Ann/Fog"}); err != nil || !strings.Contains(out.String(), "Ann/Fog") {
+	if err := tellShut(&out, func() (model.Shut, error) { return model.Shut{"Ann/Fog"}, nil }); err != nil || !strings.Contains(out.String(), "Ann/Fog") {
 		t.Errorf("%q %v", out.String(), err)
+	}
+}
+
+// A scan that failed says nothing of what an earlier one could not read.
+func TestScanFailedShut(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	addBooks(t, folders)
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	for _, set := range []func(model.Shut) error{repos.NewAlbums(a.db).SetShut, repos.NewBooks(a.db, booksName).SetShut} {
+		if err := set(model.Shut{"Ann/Old"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var out strings.Builder
+	if err := a.scanAll(ctx, &out); err == nil || strings.Contains(out.String(), "Ann/Old") {
+		t.Errorf("%v\n%s", err, out.String())
 	}
 }

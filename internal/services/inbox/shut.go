@@ -2,7 +2,7 @@ package inbox
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -33,14 +33,29 @@ func (s *Service) seeing(ctx context.Context) (current map[string]model.Found, s
 		return nil, nil, err
 	}
 	shut = slices.DeleteFunc(shut, s.rules.forBooks)
-	for _, folder := range shut {
-		if slices.Contains(listed, folder) { // no album, and with it all of them
-			return nil, nil, fmt.Errorf("%s%s", shutProblem, folder)
-		}
-	}
+	set := shut.Set()
 	current = units(s.rules.music(albums), s.rules.music(bare))
-	maps.DeleteFunc(current, func(folder string, _ model.Found) bool { return shut.Touches(folder) })
+	maps.DeleteFunc(current, func(folder string, _ model.Found) bool { return set.Touches(folder) })
 	return current, shut, nil
+}
+
+// Shut are whole lanes nobody may look into, as the last pass found them: what lies
+// there is not in the list, or as it was.
+func (s *Service) Shut() model.Shut {
+	if lanes := s.lanes.Load(); lanes != nil {
+		return *lanes
+	}
+	return nil
+}
+
+func (s *Service) keepLanes(shut model.Shut) {
+	lanes := slices.DeleteFunc(slices.Clone(shut), func(folder string) bool { return !slices.Contains(listed, folder) })
+	if len(lanes) == 0 {
+		s.lanes.Store(nil)
+		return
+	}
+	slog.Warn("folders of the inbox cannot be read", "folders", lanes)
+	s.lanes.Store(&lanes)
 }
 
 // keepShut stores the albums with a shut folder, with that as their problem. Without
@@ -48,7 +63,7 @@ func (s *Service) seeing(ctx context.Context) (current map[string]model.Found, s
 func (s *Service) keepShut(shut model.Shut, stored map[string]model.Found, now time.Time) error {
 	for _, folder := range shut {
 		name, ok := unitOf(folder)
-		if !ok || strings.HasPrefix(stored[name].Problem, shutProblem) && shut.Holds(strings.TrimPrefix(stored[name].Problem, shutProblem)) {
+		if !ok || slices.Contains(shut, Result{Found: stored[name]}.Shut()) {
 			continue
 		}
 		f := stored[name]

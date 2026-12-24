@@ -62,11 +62,11 @@ func (l *shelf) rooms(cards []model.BookEntry, shut model.Shut) []room {
 			below[folder] = true
 		}
 	}
-	occupied, out := taken(spots), make([]room, len(cards))
+	occupied, out, hidden := taken(spots), make([]room, len(cards)), shut.Set()
 	for i, book := range cards {
-		out[i] = room{want: spots[i].want, taken: occupied[i], holds: below[book.Folder], shut: shut.By(book.Folder)}
+		out[i] = room{want: spots[i].want, taken: occupied[i], holds: below[book.Folder], shut: hidden.By(book.Folder)}
 		if spots[i].want != "" {
-			out[i].shut = append(out[i].shut, shut.By(spots[i].want)...)
+			out[i].shut = append(out[i].shut, hidden.By(spots[i].want)...)
 		}
 		slices.Sort(out[i].shut)
 		out[i].shut = slices.Compact(out[i].shut)
