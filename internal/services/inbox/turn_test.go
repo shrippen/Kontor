@@ -3,12 +3,15 @@ package inbox
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
 )
 
@@ -74,5 +77,121 @@ func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Whatever keeps the library from being written is the whole library's: it is told,
+// the sure album is the owner's, and prepare is searched all the same.
+func TestPassUnwritable(t *testing.T) {
+	for _, root := range []model.Root{model.RootLibrary, model.RootTrash} {
+		t.Run(string(root), func(t *testing.T) {
+			testkit.AsUser(t, func(t *testing.T) {
+				w := newWait(t, "auto/Sure")
+				served(t, w.Service)
+				testkit.Audio(t, filepath.Join(w.folders[model.RootLibrary], "Ann/Fog/01.flac"), model.Tags{"TITLE": {"One"}})
+				must(t, change.Libraries{model.MusicLibrary: w.changes}.Adopt(model.MusicLibrary))
+				w.sure(t, "auto/Sure")
+				testkit.Album(t, w.folders, "prepare/New", ".flac", 1)
+
+				dir := w.folders[root]
+				t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+				must(t, os.Chmod(dir, 0o555))
+				err := w.Pass(context.Background(), time.Now().Add(2*time.Hour), AlsoImport)
+				if why, _ := w.Refused(); err == nil || why == "" {
+					t.Errorf("not told: %v, %q", err, why)
+				}
+				if w.row(t, "prepare/New").Folder == "" {
+					t.Error("prepare was not searched")
+				}
+				if got := w.stage(t, "auto/Sure"); got != model.StageYours {
+					t.Errorf("the sure album: %s", got)
+				}
+			})
+		})
+	}
+}
+
+// A pass that is cancelled ends, and says nothing of the library or the inbox.
+func TestPassCancelled(t *testing.T) {
+	w := newWait(t, "auto/Sure")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := w.Pass(ctx, time.Now().Add(time.Hour), AlsoImport)
+	if why, _ := w.Refused(); !errors.Is(err, context.Canceled) || why != "" || w.Stalled() != "" {
+		t.Errorf("%v, refused %q, stalled %q", err, why, w.Stalled())
+	}
+}
+
+// sure makes a row of auto one a pass imports: found once without a match, then
+// given one.
+func (w *waitWorld) sure(t *testing.T, folder string) {
+	t.Helper()
+	must(t, w.Pass(context.Background(), time.Now().Add(time.Hour), OnlySearch))
+	row := w.row(t, folder)
+	row.Candidates = []model.Candidate{{ReleaseID: ferry, Match: 99}}
+	must(t, w.matches.Set(row))
+}
+
+// stage is whose turn the folder is.
+func (w *waitWorld) stage(t *testing.T, folder string) model.Stage {
+	t.Helper()
+	found, err := w.Results()
+	must(t, err)
+	for _, r := range found {
+		if r.Folder == folder {
+			return r.Stage()
+		}
+	}
+	t.Fatalf("no %s", folder)
+	return ""
+}
+
+// A job that ends while a page is made does not make a healthy import look hung:
+// the queue is read before and after the state.
+func TestResultsDuringImport(t *testing.T) {
+	const folders, rounds = 100, 200
+	w := newWait(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() { w.queue.Serve(ctx); close(stopped) }()
+	t.Cleanup(func() { cancel(); <-stopped })
+	for !w.Writes() {
+		time.Sleep(time.Millisecond)
+	}
+	for i := range folders {
+		must(t, w.matches.Set(model.Found{Folder: fmt.Sprintf("preview/%03d", i), Searched: time.Now(), Tries: 1}))
+	}
+	const last = "preview/last"
+	must(t, w.matches.Set(model.Found{Folder: last, Searched: time.Now(), Tries: 1}))
+	from := model.Place{Root: model.RootInbox, Rel: last + "/1.flac"}
+	id, err := w.log.Add(model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, State: model.StatePlanned,
+		Title: "x", Folder: "Ann/X", Created: time.Now(), Steps: []model.Step{{Kind: model.StepMove, From: from, To: model.Place{Root: model.RootTrash, Rel: "1.flac"}}}})
+	must(t, err)
+
+	for round := range rounds {
+		must(t, w.log.SetState(id, model.StateRunning, ""))
+		end, done := make(chan struct{}), make(chan struct{})
+		job := func(context.Context) error {
+			defer close(done)
+			<-end
+			return w.log.SetState(id, model.StatePlanned, "")
+		}
+		must(t, w.queue.Add(jobs.Job{Kind: askStore, Key: last, Run: job}))
+		go func() {
+			time.Sleep(time.Duration(round%40) * 100 * time.Microsecond)
+			close(end)
+		}()
+
+		found, err := w.Results()
+		must(t, err)
+		for _, r := range found {
+			if r.Folder == last && r.Import == model.StateRunning && !r.Queued && !r.Importing {
+				t.Fatalf("round %d: running with nobody at it", round)
+			}
+		}
+		<-done
+		for w.queue.Busy(askStore, last) {
+			time.Sleep(time.Millisecond)
+		}
 	}
 }

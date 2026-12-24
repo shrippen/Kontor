@@ -21,6 +21,7 @@ type inboxView struct {
 	Shut    model.Shut // whole lanes nobody may look into
 	Refused string     // why nothing can be stored, or ""
 	Empty   bool       // the library is empty and not adopted yet
+	Stalled string     // why the inbox cannot be looked through, or ""
 	Books   []books.Arrival
 	Asked   bool
 	Taken   int
@@ -58,6 +59,7 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	}
 	view.Pick = s.inbox.Writes()
 	view.Refused, view.Empty = s.inbox.Refused()
+	view.Stalled = s.inbox.Stalled()
 	if why := r.URL.Query().Get(goneKey); why == goneAway || why == goneTyped || why == goneStored {
 		view.Gone = why
 	}

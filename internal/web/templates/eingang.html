@@ -3,6 +3,7 @@
 <p class="sub">{{with .Data}}{{if .Waiting}}{{t $l "inbox.sum" (num $l .Waiting)}} {{end}}{{if .Books}}<a href="#hoerbuecher">{{t $l "nav.books"}} ({{num $l (len .Books)}})</a> {{end}}{{if .Stored}}{{t $l "inbox.stored" (num $l .Stored)}}{{end}}{{if not (or .Results .Books .Shut)}}{{t $l "inbox.none"}}{{end}}{{end}}</p></div></div>
 {{with .Data.Gone}}<p class="callout callout-warn" role="status">{{t $l (print "arrival.gone." .)}}</p>{{end}}
 {{range .Data.Shut}}<p class="callout callout-warn">{{t $l "inbox.shut" .}}</p>{{end}}
+{{with .Data.Stalled}}<p class="callout callout-warn">{{t $l "inbox.stalled"}} {{.}}</p>{{end}}
 {{if .Data.Empty}}<p class="callout callout-warn">{{t $l "inbox.newlibrary"}} <code>kontor adopt</code></p>
 {{else}}{{with .Data.Refused}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}{{end}}
 <p class="sub">{{t $l "inbox.readonly"}}</p>

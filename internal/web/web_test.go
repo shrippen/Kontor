@@ -316,10 +316,6 @@ func speedShut(artist string) (out model.Shut) {
 	return out
 }
 
-// speedTries is how often a slow page is asked again: other work on the machine
-// delays one answer, a slow page is slow each time.
-const speedTries = 3
-
 // timed checks that a page answers within the budget.
 func timed(t *testing.T, server *httptest.Server, path string) {
 	t.Helper()
@@ -329,23 +325,6 @@ func timed(t *testing.T, server *httptest.Server, path string) {
 			t.Errorf("%s: %d", path, code)
 		}
 	})
-}
-
-// within checks that work ends within the budget in one of speedTries. Under
-// the race detector the budget grows; CI also measures without it.
-func within(t *testing.T, name string, budget time.Duration, work func()) {
-	t.Helper()
-	budget *= raceSlowdown
-	var took []time.Duration
-	for range speedTries {
-		start := time.Now()
-		work()
-		took = append(took, time.Since(start))
-		if took[len(took)-1] <= budget {
-			return
-		}
-	}
-	t.Errorf("%s took %v, more than %v each time", name, took, budget)
 }
 
 // Without a sign-in only the sign-in page, styles and the sign of life

@@ -9,7 +9,6 @@ import (
 	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
-	"kontor/internal/services/jobs"
 )
 
 // Result is an inbox folder with what its last search found.
@@ -67,6 +66,7 @@ func (s *Service) Results() ([]Result, error) {
 	for folder := range found {
 		folders = append(folders, folder)
 	}
+	before := s.atWorkIn(folders)
 	tried, err := s.changes.TriedStates(folders)
 	if err != nil {
 		return nil, err
@@ -82,7 +82,7 @@ func (s *Service) Results() ([]Result, error) {
 	out := make([]Result, 0, len(found))
 	rows := make([]asked, 0, len(found))
 	for _, f := range found {
-		r := s.resultOf(f, tried[f.Folder], block)
+		r := s.resultOf(f, tried[f.Folder], block, before[f.Folder])
 		var planned model.Change
 		if r.Askable {
 			if planned, err = s.offer(&r); err != nil {
@@ -108,8 +108,9 @@ func (s *Service) Results() ([]Result, error) {
 }
 
 // resultOf is what the row of one folder whose import is in this state says by
-// itself; stand adds what hangs on its preview. block is block.
-func (s *Service) resultOf(f model.Found, state model.ChangeState, block Block) Result {
+// itself; stand adds what hangs on its preview. block is block, before is work as
+// it was before the state was read.
+func (s *Service) resultOf(f model.Found, state model.ChangeState, block Block, before atWork) Result {
 	r := Result{Found: f, Bootleg: isBootleg(f.Folder), Import: state}
 	if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 		r.Percent = match.Percent(f.Candidates[0].Match)
@@ -118,9 +119,9 @@ func (s *Service) resultOf(f model.Found, state model.ChangeState, block Block) 
 	open := r.Shut() == "" && !s.barred(f.Folder)
 	r.Askable = s.Writes() && open && askable(r.Import)
 	r.Divisible = s.Writes() && open && divisible(f) && !standing(r.Import) && !s.computing(f.Folder)
-	r.Searching = s.queue.Busy(askSearch, f.Folder)
-	r.Queued = slices.ContainsFunc([]jobs.Kind{askStore, askMove, askTrash, askSplit}, func(kind jobs.Kind) bool { return s.queue.Busy(kind, f.Folder) })
-	r.Importing = s.imported() == f.Folder
+	now := before.or(s.work(f.Folder))
+	r.Searching, r.Queued, r.Importing = now.searching, now.queued, now.importing
+	r.Computing = r.Askable && now.computing
 	if r.Askable && r.Import == "" && takes(f, s.rules.Sure) {
 		r.Auto, r.Blocked = block == "", block
 	}
@@ -140,12 +141,15 @@ func (s *Service) stand(r *Result, planned model.Preview) {
 func (s *Service) hang(r *Result, planned model.Preview) {
 	r.PlanID = planned.ID
 	r.Stale = planned.ID != 0 && outdated(r.Found, planned)
-	r.Computing = s.computing(r.Folder)
+	r.Computing = r.Computing || s.computing(r.Folder)
 	if planned.ID != 0 { // a preview of the owner holds the folder
 		r.Auto, r.Blocked = false, ""
 	}
 	if planned.ID == 0 || r.Stale {
 		r.Next = s.next(r.Found)
+	}
+	if why, _ := s.Refused(); r.Seen() != 0 && (why != "" || s.Stalled() != "") {
+		r.Blocked = BlockHeld
 	}
 }
 
@@ -182,7 +186,9 @@ func (s *Service) Waiting() (model.Count, error) {
 	if err != nil {
 		return model.Count{}, err
 	}
-	tried, previews, err := s.changes.Previews(slices.Collect(maps.Keys(found)))
+	folders := slices.Collect(maps.Keys(found))
+	before := s.atWorkIn(folders)
+	tried, previews, err := s.changes.Previews(folders)
 	if err != nil {
 		return model.Count{}, err
 	}
@@ -195,7 +201,7 @@ func (s *Service) Waiting() (model.Count, error) {
 		if tried[folder] == model.StateApplied {
 			continue
 		}
-		r := s.resultOf(f, tried[folder], block)
+		r := s.resultOf(f, tried[folder], block, before[folder])
 		s.stand(&r, previews[folder])
 		out.Waits(r.Stage())
 	}

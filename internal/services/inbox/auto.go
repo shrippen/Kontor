@@ -34,12 +34,6 @@ const (
 // It imports nothing while folders of the library cannot be read: the album may lie
 // in one of them.
 func (s *Service) importSure(ctx context.Context, now time.Time, current map[string]model.Found) error {
-	// The owner may have adopted the library meanwhile.
-	if why, _ := s.Refused(); why != "" {
-		if err := s.writable(); err != nil && !change.Unwritable(err) {
-			return err
-		}
-	}
 	shut, err := s.albums.Shut()
 	if err != nil {
 		return err
@@ -238,6 +232,7 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case change.Unwritable(err):
+		s.refuse(err)
 		return err
 	case err == nil:
 		slog.Info("album "+what+" done", "folder", f.Folder)

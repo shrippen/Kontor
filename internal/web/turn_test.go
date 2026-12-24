@@ -83,7 +83,7 @@ func turns() []turn {
 	}
 	damaged := func(f *model.Found) { f.Damaged = []model.Damaged{{File: "1.flac", What: "short"}} }
 
-	const hint, hung = "Nenne ein Release oder trage das Album selbst ein.", "Nicht zu Ende gebracht:"
+	const hint, hung = "Nenne ein Release oder trage das Album selbst ein.", "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran,"
 	return []turn{
 		{name: "preview, first search to come", row: found("preview/x", tries(0)), says: saysWorking},
 		{name: "preview, nothing found", row: found("preview/x"), says: saysOpen, has: []string{"Nichts gefunden", hint}},
@@ -234,5 +234,65 @@ func TestInboxShutLane(t *testing.T) {
 			t.Fatal(err)
 		}
 		tileSays(t, s.server, saysOpen)
+	})
+}
+
+// A preview is not ready while Kontor knows that the library takes nothing in.
+func TestInboxReadyRefused(t *testing.T) {
+	s := turnCase(t)
+	testkit.Album(t, s.folders, "bootleg/x", ".flac", 1)
+	pass := func() {
+		// The pass says what keeps it from storing; the page is asked for that.
+		_ = s.in.Pass(context.Background(), time.Now().Add(2*neverQuiet), inbox.AlsoImport)
+	}
+	pass()
+	matches := repos.NewMatches(s.d)
+	all, err := matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := all["bootleg/x"]
+	row.Searched = time.Now().Add(-time.Hour)
+	if err := matches.Set(row); err != nil {
+		t.Fatal(err)
+	}
+	s.change("bootleg/x", model.StatePlanned)
+	tileSays(t, s.server, saysReady)
+
+	library := s.folders[model.RootLibrary]
+	if err := os.Rename(library, library+".away"); err != nil {
+		t.Fatal(err)
+	}
+	pass()
+	tileSays(t, s.server, saysOpen)
+	_, body := get(t, s.server, "/eingang", "de")
+	if strings.Contains(body, storeForm) || !strings.Contains(body, "Nicht einzulagern,") {
+		t.Errorf("still to be stored:\n%s", body)
+	}
+
+	if err := os.Rename(library+".away", library); err != nil {
+		t.Fatal(err)
+	}
+	pass()
+	tileSays(t, s.server, saysReady)
+}
+
+// An inbox that cannot be read holds up every search: the page says so.
+func TestInboxUnreadable(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		s := turnCase(t)
+		if err := repos.NewMatches(s.d).Set(model.Found{Folder: "prepare/x", Searched: time.Now(), Tries: 1}); err != nil {
+			t.Fatal(err)
+		}
+		tileSays(t, s.server, saysWorking)
+		testkit.Close(t, s.folders[model.RootInbox])
+		if err := s.in.Pass(context.Background(), time.Now(), inbox.OnlySearch); err == nil {
+			t.Fatal("no error")
+		}
+		tileSays(t, s.server, saysOpen)
+		_, body := get(t, s.server, "/eingang", "de")
+		if !strings.Contains(body, "Kontor kann den Eingang nicht durchsehen:") {
+			t.Errorf("not told:\n%s", body)
+		}
 	})
 }

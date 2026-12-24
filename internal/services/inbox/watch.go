@@ -13,7 +13,6 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/files/watch"
 	"kontor/internal/model"
-	"kontor/internal/services/change"
 )
 
 // searched are the inbox folders whose albums are looked up on their own;
@@ -33,18 +32,26 @@ var listed = append(slices.Clone(searched), waitLane, bootlegLane)
 // folders of prepare. now is the time to measure quiet against.
 func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 	current, err := s.refresh(ctx, now)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	s.stall(err)
 	if err != nil {
 		return err
 	}
-	// A library that cannot be written holds up no search.
-	var refused error
+	// What fails on the library holds up no search.
+	var imported error
 	if mode == AlsoImport {
-		refused = s.importSure(ctx, now, current)
-		if refused != nil && !change.Unwritable(refused) {
-			return refused
-		}
+		imported = s.importSure(ctx, now, current)
 	}
-	return errors.Join(refused, s.searchWaiting(ctx, now, current))
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	err = errors.Join(imported, s.searchWaiting(ctx, now, current))
+	if mode == AlsoImport {
+		s.recheck() // last: it may wait for another writer
+	}
+	return err
 }
 
 // refresh does the search, except in prepare, and returns what each folder holds now.
