@@ -117,6 +117,21 @@ func TestBookCareEmpty(t *testing.T) {
 	}
 }
 
+// A library without faults says so of itself: its page never lists albums.
+func TestBookCareNone(t *testing.T) {
+	d := testkit.Database(t)
+	bookFolders[d] = map[string]files.Folders{"novels": testkit.Folders(t)}
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	if err := repos.NewBooks(d, "novels").Put(model.BookEntry{Folder: "Ann/Fog", Audio: 1, Format: "m4b", Color: "#336699", Book: model.Book{Title: "Fog", Authors: []string{"Ann"}, ASIN: "B01"}}); err != nil {
+		t.Fatal(err)
+	}
+	for lang, says := range map[string]string{"de": "Bei diesen Hörbüchern ist nichts zu tun.", "en": "Nothing to do for these audiobooks."} {
+		if _, body := get(t, server, "/hoerbuecher/novels/wartung", lang); !strings.Contains(body, `<p class="sub">`+says+`</p>`) {
+			t.Errorf("%s: no %q in\n%s", lang, says, body)
+		}
+	}
+}
+
 // While the scan has not looked, nothing is said of moving books, nor that
 // nothing is to do.
 func TestBookCarePartial(t *testing.T) {

@@ -3,7 +3,7 @@
 <p class="sub">{{if .Albums}}{{t $l "upkeep.albums" (num $l .Albums)}}{{end}}{{if .Folders}}{{if .Albums}} · {{end}}<a href="/wartung?art=bare#liste">{{t $l "upkeep.folders" (num $l .Folders)}}</a>{{end}}{{$some := or .Albums .Folders}}{{range $i, $lib := $.Books}}{{if or $i $some}} · {{end}}<a href="{{careURL $lib}}">{{if eq (len $.Books) 1}}{{t $l "nav.books"}}{{else}}{{$lib}}{{end}}{{with index $.Menu.Books $lib}}{{if .All}} ({{num $l .All}}){{end}}{{end}}</a>{{end}}</p></div></div>
 {{template "shut" $}}
 
-{{if and $.Counted (not (or $.Menu.Upkeep.All $.Shut))}}{{template "empty" (list (t $l "upkeep.none") "/bibliothek" (t $l "nav.library"))}}{{end}}
+{{if and $.Counted (not (or $.Menu.Upkeep.All $.Shut))}}{{if .Unread.Link}}{{template "empty" (list (t $l "upkeep.unread") .Unread.Link (or .Unread.Name (t $l "nav.library")))}}{{else}}{{template "empty" (list (t $l "upkeep.none") "/bibliothek" (t $l "nav.library"))}}{{end}}{{end}}
 <p class="sub"><a href="/wartung/ordner">{{t $l "folders.title"}}</a> · <a href="/wartung/regeln">{{t $l "rules.title"}}</a> · <a href="/wartung/eintraege">{{t $l "revised.title"}}</a></p>
 {{if .Files}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly") (t $l "upkeep.checked" (num $l .Checked) (num $l .Files)))}}{{else}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly"))}}{{end}}
 {{template "finds" (list $l .Findings .Kind "/wartung")}}

@@ -74,6 +74,50 @@ func TestShelfPage(t *testing.T) {
 	}
 }
 
+// With nothing stored yet the page leads to the inbox, and names what waits
+// there. As nothing was read, it does not claim that all is in order.
+func TestShelfEmpty(t *testing.T) {
+	d := testkit.Database(t)
+	folders := testkit.Folders(t)
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	server, _ := serveInbox(t, d, lib, folders, nil)
+	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/fog"}); err != nil {
+		t.Fatal(err)
+	}
+	shows, _ := visit(t, server)
+	const fine = "Alles in Ordnung."
+	if body := shows("/", "0 Alben", "1 braucht dich", "sobald das erste eingelagert", "Noch nicht alles eingelesen."); strings.Contains(body, fine) {
+		t.Error("all in order, says the tile, but nothing was read")
+	}
+	if _, err := lib.Scan(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if body := shows("/", fine); strings.Contains(body, "Noch nicht alles eingelesen") {
+		t.Error("not all read, says the tile, but it is")
+	}
+}
+
+// Numbers that cannot be counted leave no tiles: they would say that nothing waits.
+func TestShelfUncounted(t *testing.T) {
+	d := testkit.Database(t)
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	if err := repos.NewAlbums(d).Put([]model.Entry{credit("Ann/Sea", "Ann", annID, groupID(1))}); err != nil {
+		t.Fatal(err)
+	}
+	shows, _ := visit(t, server)
+	const tiles = `class="next-tiles"`
+	shows("/", "1 Alben", tiles)
+	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/fog"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec("UPDATE matches SET candidates = 'broken'"); err != nil {
+		t.Fatal(err)
+	}
+	if body := shows("/", "1 Alben", `class="spines"`); strings.Contains(body, tiles) || strings.Contains(body, "Alles einsortiert.") {
+		t.Error("tiles without numbers")
+	}
+}
+
 // Ten genres show, the rest folds.
 func TestStatsGenres(t *testing.T) {
 	d := testkit.Database(t)
