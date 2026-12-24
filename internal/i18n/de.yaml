@@ -99,7 +99,7 @@ care.fix.stop: Nach diesem Buch aufhören
 care.fix.stopped: "Der Durchgang wurde vorher beendet. Die übrigen Bücher sind unverändert."
 care.fix.sum: "Letzter Durchgang: %s von %s Büchern geändert."
 care.fix.undo: Im Verlauf einzeln zurücknehmen
-care.fix.stale: "Kontor liest die geänderten Bücher gerade neu ein. Bis dahin stehen sie noch in der Liste."
+care.fix.stale: "Kontor liest die geänderten Bücher gerade neu ein. Danach kannst du wieder auswählen."
 care.fix.skipped: "Nicht geändert: %s"
 care.left: "Bleiben außen vor: %s"
 care.refused.laeuft: "Es läuft schon ein Durchgang. Diese Auswahl kam nicht dazu."
@@ -114,10 +114,21 @@ care.why.taken: "Der Soll-Ordner ist belegt: Dort, darin oder darüber liegt ein
 care.why.twice: "mehrere Dateien heißen desc.txt."
 care.why.long: "Die Datei ist größer als 1 MiB."
 care.why.unclear: "Welche Buchstaben gemeint sind, ist nicht sicher."
-care.why.changed: "Text oder Tags sind nicht mehr so, wie diese Seite sie zeigte."
-care.why.link: "Die Datei ist eine Verknüpfung."
+care.why.changed: "Das Buch ist nicht mehr so, wie diese Seite es zeigte."
+care.why.link: "Eine Datei ist eine Verknüpfung."
 care.why.open: "Eine frühere Änderung an diesem Buch ist nicht zu Ende; siehe Verlauf."
 care.why.failed: "hat nicht geklappt:"
+care.why.holds: "Der Ordner gehört nicht nur diesem Buch."
+care.why.several: "Eine fertige m4b liegt neben anderen Audiodateien."
+care.why.name: "Ein Name darin ist nicht in UTF-8."
+care.why.full: "Im Soll-Ordner liegen Dateien."
+care.why.one: "Auf dieser Platte sind beide Namen derselbe Ordner."
+care.folder.hint: "Prüfe den Soll-Ordner. Alles im Ordner kommt mit; Tags und Ton bleiben, wie sie sind. Nutzt du audiobookshelf, verschiebe zuerst ein einzelnes Buch und sieh dort nach, ob der Hörfortschritt noch stimmt."
+care.folder.slow: "Kontor liest vorher jede Datei ganz, zum Teil mehrmals. Bei vielen Büchern kann das Stunden dauern."
+care.folder.m4b: "Name der m4b"
+care.folder.same: "bleibt"
+care.folder.save: "Ausgewählte verschieben"
+care.folder.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen. Ordner, die dabei leer werden, entfernt Kontor. Unterordner, die schon leer waren, bleiben am alten Ort. Wird durch den Durchgang ein Soll-Ordner frei, steht das nächste Buch danach in der Liste."
 care.text.hint: "Prüfe die Umlaute im neuen Text. Wo sie nicht stimmen, nimm den Haken heraus."
 care.text.all: Alle auswählen
 care.text.none: Keins auswählen
@@ -144,7 +155,7 @@ hint.book.several.text: "Eine m4b ist ein ganzes Buch. Sind es verschiedene Büc
 hint.book.broken: Audiodatei nicht lesbar
 hint.book.broken.text: "Mindestens eine der Audiodateien kann Kontor nicht lesen, darum nimmt auch der Eingang den Ordner nicht an. Prüfe, ob sie sich abspielen lässt, und ersetze sie aus einer Sicherung."
 hint.book.folder: Ordner passt nicht zu den Regeln
-hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Prüfe zuerst die Tags: Sind sie falsch oder unvollständig, ist es auch der Soll-Ordner. Danach kannst du den Ordner umbenennen oder die Regel ändern, die für alle Bücher gilt. „Belegt“ heißt: Dort, darin oder darüber liegt ein anderes Buch oder gehört eines hin. Dann benenne nicht um, sonst geraten zwei Bücher durcheinander. Folge erst dem Befund des anderen Buchs; sind zwei vertauscht, benenne eines zuerst in einen freien Namen um. Gehören beide dorthin, sind es Teile eines Buchs oder ein Doppel, oder die Regel legt zwei Bücher ineinander: Dann ändere die Tags oder die Regel."
+hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Prüfe zuerst die Tags: Sind sie falsch oder unvollständig, ist es auch der Soll-Ordner. Danach kannst du unter „Zeigen“ Bücher auswählen, die Kontor verschiebt, oder die Regel ändern, die für alle Bücher gilt. „Belegt“ heißt: Dort, darin oder darüber liegt ein anderes Buch oder gehört eines hin. Solche Bücher verschiebt Kontor nicht. Benenne sie auch nicht selbst um, sonst geraten zwei Bücher durcheinander. Folge erst dem Befund des anderen Buchs; sind zwei vertauscht, benenne eines zuerst in einen freien Namen um. Gehören beide dorthin, sind es Teile eines Buchs oder ein Doppel, oder die Regel legt zwei Bücher ineinander: Dann ändere die Tags oder die Regel."
 hint.book.nopath: Tags reichen nicht für den Ordner
 hint.book.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Autor. Du kannst ihn in allen Audiodateien des Buchs ergänzen."
 hint.book.asin: Ohne ASIN

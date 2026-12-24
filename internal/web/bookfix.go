@@ -30,7 +30,8 @@ const (
 // fixData is what the maintenance page has of putting right many books at once.
 type fixData struct {
 	Fix     books.Fixing
-	Texts   []textRow // to pick from; none while nothing can be changed
+	Texts   []textRow         // to pick from; none while nothing can be changed
+	Folders []books.FolderFix // the same for the books to move
 	Left    []books.FixSkip
 	Can     bool   // changes are allowed at all
 	None    bool   // no book is ticked, as the owner asked
@@ -51,19 +52,34 @@ func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (da
 	if why := r.URL.Query().Get(whyField); fixRefused[why] != nil {
 		data.Refused = why
 	}
-	if data.Fix, err = s.books.Fixing(library); err != nil || kind != model.BookHintDesc {
+	if data.Fix, err = s.books.Fixing(library); err != nil {
 		return data, err
 	}
 	data.None = r.URL.Query().Get(tickField) == "keine"
-	fixes, left, can, err := s.books.Texts(library)
-	if data.Left, data.Can = left, can; err != nil || !can || data.Fix.Running || data.Fix.Stale {
-		return data, err
+	idle := !data.Fix.Running && !data.Fix.Stale
+	switch kind {
+	case model.BookHintFolder:
+		var fixes []books.FolderFix
+		fixes, data.Left, data.Can, err = s.books.Folders(library)
+		if data.Can && idle {
+			data.Folders = fixes
+		}
+	case model.BookHintDesc:
+		var fixes []books.TextFix
+		fixes, data.Left, data.Can, err = s.books.Texts(library)
+		if data.Can && idle {
+			data.Texts = textRows(fixes)
+		}
 	}
+	return data, err
+}
+
+func textRows(fixes []books.TextFix) (rows []textRow) {
 	for _, fix := range fixes {
 		will := excerpt(fix.Text)
-		data.Texts = append(data.Texts, textRow{TextFix: fix, Was: garbled(will), Will: will, Odd: odd(fix.Text)})
+		rows = append(rows, textRow{TextFix: fix, Was: garbled(will), Will: will, Odd: odd(fix.Text)})
 	}
-	return data, nil
+	return rows
 }
 
 // excerpt cuts a text to what shows best whether its letters are right: from
@@ -107,33 +123,36 @@ func garbled(text string) string {
 	}, text)
 }
 
-// fixTexts queues saving the picked descriptions. The page says how far it is.
-func (s *server) fixTexts(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, fixLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	var picks []books.Pick
-	for _, value := range r.PostForm[pickField] {
-		seen, folder, _ := strings.Cut(value, ":")
-		picks = append(picks, books.Pick{Folder: folder, Seen: seen})
-	}
-
-	library := r.PathValue("library")
-	query := url.Values{"art": {string(model.BookHintDesc)}}
-	if err := s.books.AskTexts(library, picks); err != nil {
-		for why, known := range fixRefused {
-			if errors.Is(err, known) {
-				query.Set(whyField, why)
-			}
-		}
-		if !query.Has(whyField) {
-			s.fail(w, err)
+// askFixes queues putting right the picked books that have a finding. The page
+// says how far it is.
+func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []books.Pick) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, fixLimit)
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		var picks []books.Pick
+		for _, value := range r.PostForm[pickField] {
+			seen, folder, _ := strings.Cut(value, ":")
+			picks = append(picks, books.Pick{Folder: folder, Seen: seen})
+		}
+
+		library := r.PathValue("library")
+		query := url.Values{"art": {string(kind)}}
+		if err := ask(library, picks); err != nil {
+			for why, known := range fixRefused {
+				if errors.Is(err, known) {
+					query.Set(whyField, why)
+				}
+			}
+			if !query.Has(whyField) {
+				s.fail(w, err)
+				return
+			}
+		}
+		http.Redirect(w, r, carePath(library)+"?"+query.Encode(), http.StatusSeeOther)
 	}
-	http.Redirect(w, r, carePath(library)+"?"+query.Encode(), http.StatusSeeOther)
 }
 
 func (s *server) stopFix(w http.ResponseWriter, r *http.Request) {

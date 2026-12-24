@@ -99,7 +99,7 @@ care.fix.stop: Stop after this book
 care.fix.stopped: "The run ended early. The other books are unchanged."
 care.fix.sum: "Last run: %s of %s books changed."
 care.fix.undo: Take back one by one in the history
-care.fix.stale: "Kontor is reading the changed books again. Until then they are still in the list."
+care.fix.stale: "Kontor is reading the changed books again. You can pick once more after that."
 care.fix.skipped: "Not changed: %s"
 care.left: "Left out: %s"
 care.refused.laeuft: "A run is going on already. This choice was not added to it."
@@ -114,10 +114,21 @@ care.why.taken: "The wanted folder is taken: another book lies or belongs there,
 care.why.twice: "several files are named desc.txt."
 care.why.long: "The file is larger than 1 MiB."
 care.why.unclear: "It is not certain which letters are meant."
-care.why.changed: "The text or the tags are not what this page showed any more."
-care.why.link: "The file is a link."
+care.why.changed: "The book is not what this page showed any more."
+care.why.link: "A file is a link."
 care.why.open: "An earlier change of this book is not over; see the history."
 care.why.failed: "did not work:"
+care.why.holds: "The folder is not of this book alone."
+care.why.several: "A finished m4b lies beside other audio files."
+care.why.name: "A name in it is not in UTF-8."
+care.why.full: "There are files in the wanted folder."
+care.why.one: "On this disk both names are the same folder."
+care.folder.hint: "Check the wanted folder. All that is in the folder comes along; tags and sound stay as they are. If you use audiobookshelf, first move a single book and check there that its progress is still right."
+care.folder.slow: "Kontor first reads every file as a whole, in part several times. With many books that can take hours."
+care.folder.m4b: "Name of the m4b"
+care.folder.same: "stays"
+care.folder.save: "Move the picked ones"
+care.folder.safe: "Each book is a change of its own and can be undone alone. Kontor removes folders this leaves empty. Subfolders that were empty before stay in the old place. If the run frees a wanted folder, the next book is in the list after it."
 care.text.hint: "Check the special letters in the new text. Where they are wrong, untick the book."
 care.text.all: Pick all
 care.text.none: Pick none
@@ -144,7 +155,7 @@ hint.book.several.text: "An m4b is a whole book. If they are different books, pu
 hint.book.broken: Audio file unreadable
 hint.book.broken.text: "Kontor cannot read at least one of the audio files, so the inbox does not accept the folder either. Check whether it plays, and replace it from a backup."
 hint.book.folder: Folder does not fit the rules
-hint.book.folder.text: "The tags and the path rules of the library in kontor.yaml give another folder. Check the tags first: if they are wrong or incomplete, so is the wanted folder. Then you can rename the folder or change the rule, which holds for all books. “Taken” means: another book lies or belongs there, in it or above it. Do not rename it then, or two books get mixed up. Follow the finding of the other book first; if two are swapped, first rename one to a free name. If both belong there, they are parts of one book or the same book twice, or the rule puts two books into each other: then change the tags or the rule."
+hint.book.folder.text: "The tags and the path rules of the library in kontor.yaml give another folder. Check the tags first: if they are wrong or incomplete, so is the wanted folder. Then you can pick books under “Show” for Kontor to move, or change the rule, which holds for all books. “Taken” means: another book lies or belongs there, in it or above it. Kontor does not move such books. Do not rename them yourself either, or two books get mixed up. Follow the finding of the other book first; if two are swapped, first rename one to a free name. If both belong there, they are parts of one book or the same book twice, or the rule puts two books into each other: then change the tags or the rule."
 hint.book.nopath: Tags not enough for the folder
 hint.book.nopath.text: "The path rules lack a tag, such as the author. You can add it to all audio files of the book."
 hint.book.asin: Without an ASIN

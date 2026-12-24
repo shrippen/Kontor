@@ -28,7 +28,12 @@ func fixable(t *testing.T, texts map[string]string) (w intake, begin func()) {
 		write(t, w.annPath(title+"/desc.txt"), text)
 	}
 	w.rescan(t)
+	return w, w.holding(t)
+}
 
+// holding serves the runs, which wait until begin is called.
+func (w intake) holding(t *testing.T) (begin func()) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	held := make(chan struct{})
@@ -46,7 +51,7 @@ func fixable(t *testing.T, texts map[string]string) (w intake, begin func()) {
 	for !w.in.Fixes.Serving() {
 		time.Sleep(time.Millisecond)
 	}
-	return w, func() { close(held) }
+	return func() { close(held) }
 }
 
 func (w intake) annPath(rel string) string {
@@ -260,8 +265,7 @@ func TestFixTextsStop(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	fixes, _, _, _ := w.Texts(novels)
-	w.fixTexts(ctx, w.shelves[novels], fixes)
+	w.fixAll(ctx, w.shelves[novels], picks, w.texts())
 	if got := w.ended(t); got != "0 of 1" {
 		t.Errorf("stopped as it ran: %s", got)
 	}

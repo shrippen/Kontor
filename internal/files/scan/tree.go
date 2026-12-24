@@ -15,9 +15,9 @@ import (
 	"kontor/internal/model"
 )
 
-// errOdd is a link, a pipe or the like: it cannot be read like a file, or not
+// ErrOdd is a link, a pipe or the like: it cannot be read like a file, or not
 // be moved like one.
-var errOdd = errors.New("a link, or neither a file nor a folder")
+var ErrOdd = errors.New("a link, or neither a file nor a folder")
 
 // Level names what lies directly in a folder, without opening it. Hidden
 // folders and half written files are left out; odd are links and the like.
@@ -72,7 +72,7 @@ func Tree(ctx context.Context, folders files.Folders, place model.Place) (list [
 		case entry.IsDir(), isTemp(entry):
 			return nil
 		case !entry.Type().IsRegular():
-			first = cmp.Or(first, plain(rel, errOdd))
+			first = cmp.Or(first, plain(rel, ErrOdd))
 			return nil
 		case strings.HasPrefix(rel, ".") && path.Dir(rel) != ".", strings.Contains(path.Dir(rel), "/."):
 			hidden = append(hidden, rel)
@@ -105,7 +105,7 @@ func Every(folders files.Folders, place model.Place) ([]string, error) {
 		case entry.IsDir():
 			return nil
 		case !entry.Type().IsRegular():
-			return plain(rel, errOdd)
+			return plain(rel, ErrOdd)
 		}
 		out = append(out, filepath.ToSlash(rel))
 		return nil

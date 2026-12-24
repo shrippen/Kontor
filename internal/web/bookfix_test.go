@@ -119,7 +119,7 @@ func TestFixTexts(t *testing.T) {
 	}
 	begin()
 	service.AwaitFix(t.Context(), "Novels & Plays")
-	if body := says(t, server, list, "2 von 3 Büchern geändert", "liest die geänderten Bücher", "Nicht geändert: 1", "nicht mehr so, wie diese Seite sie zeigte"); len(picked(body)) != 0 {
+	if body := says(t, server, list, "2 von 3 Büchern geändert", "liest die geänderten Bücher", "Nicht geändert: 1", "nicht mehr so, wie diese Seite es zeigte"); len(picked(body)) != 0 {
 		t.Error("an old list can be picked from")
 	}
 	if text, _ := os.ReadFile(filepath.Join(root, "Ann/A <1> & 2/desc.txt")); string(text) != "Für <b>Käthe</b>" {
@@ -160,4 +160,47 @@ func TestFixTextsPick(t *testing.T) {
 	if body = says(t, server, list+"&haken=keine", "Ann/B"); len(picked(body)) != 0 {
 		t.Error("some are picked")
 	}
+}
+
+// The owner sees where each book goes and what its m4b will be called, picks,
+// and presses once; the page says what was moved and why the rest was not.
+func TestFixFolders(t *testing.T) {
+	server, service, begin, root := fixing(t, nil)
+	for folder, title := range map[string]string{"Ann/[Fog]": "Fog", "Ann/Sea <1>": "Sea", "Ann/x": "Twice", "Ann/y": "Twice"} {
+		testkit.Audio(t, filepath.Join(root, folder, "a.m4b"), model.Tags{"ALBUM": {title}, "ARTIST": {"Ann"}})
+	}
+	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
+	}
+	const list = fixPage + "?art=book.folder"
+	body := says(t, server, list, "a.m4b → Fog.m4b", "Sea &lt;1&gt;", "Stunden dauern", "audiobookshelf", "außen vor: 2")
+	form := picked(body)
+	if len(form["buch"]) != 2 || strings.Count(body, "Ausgewählte verschieben") != 2 {
+		t.Fatal(form)
+	}
+	if body = says(t, server, list+"&haken=keine", "a.m4b → Fog.m4b"); len(picked(body)) != 0 {
+		t.Error("some are picked")
+	}
+
+	if _, to := postLocation(t, server, fixPage+"/verschieben", url.Values{}); to != list+"&grund=keins" {
+		t.Error(to)
+	}
+	if status, to := postLocation(t, server, fixPage+"/verschieben", form); status != http.StatusSeeOther || to != list {
+		t.Fatal(status, to)
+	}
+	if _, to := postLocation(t, server, fixPage+"/verschieben", form); to != list+"&grund=laeuft" {
+		t.Errorf("pressed twice: %s", to)
+	}
+	if err := os.WriteFile(filepath.Join(root, "Ann/Sea <1>/a.m4b"), []byte("other"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	begin()
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	if body := says(t, server, list, "1 von 2 Büchern geändert", "Nicht geändert: 1", "nicht mehr so, wie diese Seite es zeigte"); len(picked(body)) != 0 {
+		t.Error("an old list can be picked from")
+	}
+	if _, err := os.Stat(filepath.Join(root, "Ann/Fog/Fog.m4b")); err != nil {
+		t.Error(err)
+	}
+	says(t, server, "/verlauf/1", "Ann/[Fog]", "Ann/Fog")
 }

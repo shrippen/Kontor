@@ -1,0 +1,193 @@
+package books
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"path"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/plan"
+)
+
+// FolderFix is a book that lies in another folder than the path rules want,
+// and can be moved there.
+type FolderFix struct {
+	Pick
+	Title string
+	Want  string // the folder it belongs into
+	// M4B is the audio file that also gets the name Name; "" when it has the
+	// right one, or the book has several.
+	M4B, Name string
+	book      model.BookEntry // as the catalogue has it
+}
+
+// to is where the m4b goes: placeNow must say the same.
+func (f FolderFix) to() string { return path.Join(f.Want, f.Name) }
+
+// Folders lists the books that do not lie where the path rules want them, by
+// folder: those that can be moved, and the others. can is false while nothing
+// may change.
+//
+// A book whose place another one has is left out, even if that one is to move
+// away: "Ann/A" may go once "Ann/B" is gone, in the next run. Two that have each
+// other's place both stay.
+func (s *Service) Folders(library string) (fixes []FolderFix, left []FixSkip, can bool, err error) {
+	lib, err := s.shelf(library)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	partial := lib.partial.Load()
+	cards, err := lib.Books.Cards()
+	if err != nil {
+		return nil, nil, false, err
+	}
+	files, err := lib.Books.Files()
+	if err != nil {
+		return nil, nil, false, err
+	}
+
+	rooms := lib.rooms(cards)
+	for i, book := range cards {
+		if sameName(rooms[i].want) == sameName(book.Folder) {
+			continue
+		}
+		book.Files = asBook(files[book.Folder])
+		if why := noMove(book, rooms[i], partial); why != "" {
+			left = append(left, FixSkip{Folder: book.Folder, Why: why})
+			continue
+		}
+		to, err := lib.place(book.Tagged().Clean())
+		if err != nil {
+			return nil, nil, false, err // rooms had it
+		}
+		fix := FolderFix{Title: book.Title, Want: rooms[i].want, Name: path.Base(to), book: book}
+		if first := book.Files[0].Name; book.Audio == 1 && isM4B(first) && path.Base(first) != fix.Name {
+			fix.M4B = first
+		}
+		fix.Pick = Pick{Folder: book.Folder, Seen: shown(files[book.Folder], fix.Want, fix.M4B, fix.Name)}
+		fixes = append(fixes, fix)
+	}
+	slices.SortFunc(fixes, func(a, b FolderFix) int { return strings.Compare(a.Folder, b.Folder) })
+	slices.SortFunc(left, func(a, b FixSkip) int { return strings.Compare(a.Folder, b.Folder) })
+	return fixes, left, s.in != nil && s.in.Fixes.Serving(), nil
+}
+
+// noMove says why a book is not moved, or "".
+func noMove(book model.BookEntry, at room, partial bool) FixWhy {
+	if why := noFix(book, at, partial); why != "" && why != fixTaken {
+		return why
+	}
+	switch {
+	case at.holds, book.Folder == ".", inside(oneName(book.Folder), oneName(at.want)):
+		return fixHolds
+	case at.taken:
+		return fixTaken
+	case !utf8.ValidString(book.Folder):
+		return fixName
+	case len(book.Files) == 0:
+		return fixChanged
+	case problemOf(book.Files[:min(book.Audio, len(book.Files))], book.Broken) != "":
+		return fixSeveral
+	}
+	return ""
+}
+
+// AskFolders queues moving the picked books to where the path rules want them.
+func (s *Service) AskFolders(library string, picks []Pick) error {
+	return s.askFixes(library, picks, repair{
+		offers: func(library string) (picks []Pick, left []FixSkip, can bool, err error) {
+			fixes, left, can, err := s.Folders(library)
+			for _, fix := range fixes {
+				picks = append(picks, fix.Pick)
+			}
+			return picks, left, can, err
+		},
+		do: s.fixFolder,
+	})
+}
+
+// fixFolder moves one book, if the catalogue and the files are still as shown.
+// The catalogue learns it at once: the next book of the run may want into the
+// folder this one left, or came to.
+func (s *Service) fixFolder(ctx context.Context, lib *shelf, pick Pick) error {
+	fixes, left, _, err := s.Folders(lib.Name)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(fixes, func(fix FolderFix) bool { return fix.Pick == pick })
+	if i < 0 {
+		return leftOut(stays(pick, nil, left))
+	}
+	fix := fixes[i]
+	if to, err := lib.placeNow(fix.book); err != nil {
+		return err
+	} else if to != fix.to() {
+		return errChanged
+	}
+
+	held, err := lib.held(ctx, fix)
+	if err != nil {
+		return err
+	}
+	planned, err := plan.Move(plan.Relocation{Title: fix.Title, From: fix.Folder, To: fix.Want, Held: held, M4B: fix.M4B, Name: fix.Name})
+	if err != nil {
+		return err
+	}
+	if planned, err = lib.Changes.Preview(planned, model.OriginOwner); err != nil {
+		return err
+	}
+	if err := lib.Changes.Apply(planned.ID); err != nil {
+		return err
+	}
+	if err := lib.Books.Move(fix.Folder, fix.Want); err != nil {
+		slog.Warn("the catalogue learns of a moved book by the next scan", "library", lib.Name, "folder", fix.Want, "err", err)
+	}
+	return nil
+}
+
+// held is every file in the folder of a book, with its hash: what the
+// catalogue knows of it must be as it was, and no other audio may lie there, as
+// that would be another book.
+func (l *shelf) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
+	folder := model.Place{Root: model.RootLibrary, Rel: fix.Folder}
+	list, hidden, err := scan.Tree(ctx, l.Folders, folder)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{}
+	for _, file := range fix.book.Files {
+		known[file.Name] = true
+	}
+	var same []model.File
+	var names []string
+	for _, file := range list {
+		names = append(names, file.Name)
+		if known[file.Name] || scan.Music(file.Name) && !strings.HasPrefix(path.Base(file.Name), "._") {
+			same = append(same, file)
+		}
+	}
+	if !scan.Same(filesOf(model.WaitingBook{BookEntry: fix.book}), same) {
+		return nil, errChanged
+	}
+
+	var out []plan.Held
+	for _, name := range slices.Concat(names, hidden) {
+		if !utf8.ValidString(name) {
+			return nil, leftOut(fixName)
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		sum, err := scan.SumAt(l.Folders, model.Place{Root: model.RootLibrary, Rel: path.Join(fix.Folder, name)})
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		out = append(out, plan.Held{Name: name, Sum: sum})
+	}
+	return out, nil
+}
