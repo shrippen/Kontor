@@ -604,6 +604,7 @@ history.why.undone: Taken back already.
 history.why.failed: Failed, nothing changed.
 history.why.undo: An undo cannot be taken back.
 history.why.later: Take the later change %s back first.
+history.newer: "Another book was moved or imported here later, better take that back first:"
 history.why.open: Change %s must come to an end first.
 history.why.library: "Its library “%s” is no longer in kontor.yaml."
 inbox.upload: Upload

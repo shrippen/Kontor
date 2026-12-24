@@ -604,6 +604,7 @@ history.why.undone: Schon zurückgenommen.
 history.why.failed: Fehlgeschlagen, nichts geändert.
 history.why.undo: Ein Rückgängig lässt sich nicht zurücknehmen.
 history.why.later: Erst die spätere Änderung %s zurücknehmen.
+history.newer: "Hier wurde später noch ein Buch verschoben oder eingelagert, nimm das besser zuerst zurück:"
 history.why.open: Erst muss Änderung %s zu Ende gehen.
 history.why.library: "Ihre Bibliothek „%s“ steht nicht mehr in kontor.yaml."
 inbox.upload: Hochladen

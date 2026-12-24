@@ -37,19 +37,20 @@ func (w world) shifted(t *testing.T, from, to string) model.Change {
 }
 
 // A later change that put a book around the old place or into it, or took one from
-// there, goes back first. What came by hand or before is no reason.
+// there, had better go back first, and is named. What came by hand or before is not.
 func TestUndoOrder(t *testing.T) {
 	const from, to = "Ann/Box/[Fog]", "Ann/Fog"
 	for name, c := range map[string]struct {
 		moves [][2]string // later changes
 		undo  bool        // the last of them is taken back
 		file  string      // or this came by hand
-		later int         // the one of moves that is named, from 1; 0: it goes back
+		newer int         // the one of moves that is named, from 1; 0: none
+		stays bool        // something is in the way of the first
 	}{
-		"one came around it":       {moves: [][2]string{{"Bob/Sea", "Ann/Box"}}, later: 1},
-		"one came into it":         {moves: [][2]string{{"Bob/Sea", from + "/Sea"}}, later: 1},
-		"one around it left":       {moves: [][2]string{{"Ann/Box", "Ann/Sea"}}, later: 1},
-		"one came and left":        {moves: [][2]string{{"Bob/Sea", "Ann/Box"}, {"Ann/Box", "Ann/Sea"}}, later: 1},
+		"one came around it":       {moves: [][2]string{{"Bob/Sea", "Ann/Box"}}, newer: 1},
+		"one came into it":         {moves: [][2]string{{"Bob/Sea", from + "/Sea"}}, newer: 1, stays: true},
+		"one around it left":       {moves: [][2]string{{"Ann/Box", "Ann/Sea"}}, newer: 1},
+		"one came and left":        {moves: [][2]string{{"Bob/Sea", "Ann/Box"}, {"Ann/Box", "Ann/Sea"}}, newer: 2},
 		"one came and went back":   {moves: [][2]string{{"Bob/Sea", "Ann/Box"}}, undo: true},
 		"beside it":                {moves: [][2]string{{"Bob/Sea", "Ann/Box/Sea"}}},
 		"beside it, a longer name": {moves: [][2]string{{"Bob/Sea", from + "0"}, {"Bob/Ice", "Ann/Bo"}}},
@@ -59,41 +60,50 @@ func TestUndoOrder(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newShelf(t)
-			planned := w.shifted(t, from, to)
-			var ids []int64
+			made := []model.Change{w.shifted(t, from, to)}
 			for _, one := range c.moves {
-				ids = append(ids, w.shifted(t, one[0], one[1]).ID)
+				made = append(made, w.shifted(t, one[0], one[1]))
 			}
 			if c.undo {
-				if _, err := w.good().Undo(ids[len(ids)-1]); err != nil {
+				if _, err := w.good().Undo(made[len(made)-1].ID); err != nil {
 					t.Fatal(err)
 				}
+				made = made[:len(made)-1]
 			}
 			if c.file != "" {
 				w.put(t, c.file, "other")
 			}
-			before := w.exact(t)
 
-			_, err := w.good().Undo(planned.ID)
-			if c.later == 0 {
-				if err != nil {
-					t.Error(err)
-				}
-				return
+			want := int64(0)
+			if c.newer > 0 {
+				want = made[c.newer].ID
 			}
-			later, ok := errors.AsType[*change.LaterError](err)
-			if !ok || later.ID != ids[c.later-1] {
-				t.Errorf("%v", err)
+			if got, err := w.good().Newer(made[:1]); err != nil || got != want {
+				t.Errorf("%d %v, want %d", got, err, want)
 			}
-			if got := w.exact(t); !maps.Equal(got, before) || w.state(t, planned.ID) != model.StateApplied {
-				t.Errorf("%s %v", w.state(t, planned.ID), got)
+			if got, err := w.good().Newer(made); err != nil || got != 0 {
+				t.Errorf("together: %d %v", got, err)
 			}
-			for _, id := range slices.Backward(append([]int64{planned.ID}, ids...)) {
-				if _, err := w.good().Undo(id); err != nil {
-					t.Error("in this order it goes:", err)
-				}
-			}
+			w.undoAny(t, made, c.stays)
 		})
+	}
+}
+
+// undoAny takes back the oldest change first, then all from the newest on: each goes
+// back or changes nothing. stays says that the oldest cannot go first.
+func (w world) undoAny(t *testing.T, made []model.Change, stays bool) {
+	t.Helper()
+	order := slices.Clone(made)
+	slices.Reverse(order)
+	for i, one := range append(made[:1:1], order...) {
+		before := w.exact(t)
+		_, err := w.good().Undo(one.ID)
+		if i == 0 && (err != nil) != stays {
+			t.Error(err)
+		}
+		if err != nil && !maps.Equal(w.exact(t), before) {
+			t.Errorf("change %d: %v, but %v", one.ID, err, w.exact(t))
+		}
 	}
 }
 

@@ -205,6 +205,11 @@ func (s *Service) refusal(c model.Change) (Why, int64, error) {
 	return "", 0, nil
 }
 
+// Newer returns the change that had better go back before this one, or 0.
+func (s *Service) Newer(e Entry) (int64, error) {
+	return s.log.Of(e.Library).Newer([]model.Change{e.Change})
+}
+
 // AskUndo queues taking an applied change back.
 func (s *Service) AskUndo(id int64) error {
 	return s.ask(id, ActionUndo, runUndo, func(service *change.Service) error {

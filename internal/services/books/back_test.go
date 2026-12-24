@@ -474,8 +474,9 @@ func TestBackWay(t *testing.T) {
 	}
 }
 
-// Run 1 moved [P] out of a folder that run 2 gave to another book: it would lie in
-// that one, so it stays until run 2 is taken back. One that came by hand is no reason.
+// Run 1 moved [P] out of a folder that run 2 gave to another book. Run 2 had better go
+// back first, which is said. If it does not, [P] lies in that book, and is offered to
+// move out again.
 func TestBackInside(t *testing.T) {
 	w, begin := wrong(t, map[string]string{"Box/[P]": "P"})
 	begin()
@@ -491,21 +492,28 @@ func TestBackInside(t *testing.T) {
 		t.Fatal(got)
 	}
 
-	if _, err := w.changes[novels].Undo(1); err == nil || !strings.Contains(err.Error(), "change 2") {
-		t.Errorf("alone: %v", err)
+	stand, err := w.Back(novels, 1)
+	if err != nil || w.newer(t, stand) != 2 {
+		t.Errorf("%+v %v", stand, err)
 	}
-	if got := w.back(t, 1); got != "0 of 1, P later" {
+	if got := w.back(t, 1); got != "1 of 1" {
 		t.Fatal(got)
 	}
-	if now, err := w.Fixing(novels); err != nil || now.Skipped[0].Later != 2 {
-		t.Errorf("%+v %v", now, err)
-	}
-	if got := w.back(t, 2); got != "1 of 1" {
+	if got := w.back(t, 2); got != "0 of 1, Box new" {
 		t.Error(got)
 	}
-	must(t, os.Rename(w.annPath("x"), w.annPath("Box")))
-	if got := w.back(t, 1); got != "1 of 1" {
-		t.Error(got)
+
+	w.rescan(t)
+	picks, moves, _ := w.moves(t)
+	must(t, w.AskFolders(novels, picks))
+	if got := w.ended(t); got != "1 of 1" {
+		t.Error(moves, got)
 	}
+	for _, run := range []int64{2, 3} { // now in any order
+		if got := w.back(t, run); got != "1 of 1" {
+			t.Errorf("run %d: %s", run, got)
+		}
+	}
+	must(t, os.RemoveAll(w.annPath("x")))
 	holdsAll(t, w.library(), before)
 }

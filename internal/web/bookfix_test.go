@@ -20,6 +20,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
+	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
@@ -70,9 +71,13 @@ func fixingBy(t *testing.T, texts map[string]string, where *paths.Rules) (server
 	for !queue.Serving() || !looks.Serving() {
 		time.Sleep(time.Millisecond)
 	}
-	server = serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)), testkit.Folders(t), nil)
+	libraries[in][name], inboxes[server] = changes, in
 	return server, service, func() { close(held) }, root
 }
+
+// inboxes holds the inbox of each server that fixes: watched, it takes single changes back.
+var inboxes = map[*httptest.Server]*inbox.Service{}
 
 // says makes sure a page has these texts.
 func says(t *testing.T, server *httptest.Server, path string, want ...string) string {
@@ -382,6 +387,40 @@ func TestUndoRunWhy(t *testing.T) {
 	service.AwaitFix(t.Context(), library)
 	says(t, server, fixPage, "zurückgenommen: 0 von 2", "Eine spätere Änderung gilt noch.", `<a href="/verlauf/2">Ann/Sea</a>: <a href="/verlauf/3">`,
 		"Seitdem kamen Dateien dazu.", `<a href="/verlauf/1">Ann/Fog</a>: <code>Ann/Fog/new.pdf</code>. Im Weg: <a href="/hoerbuecher/Novels%20&amp;%20Plays/buch/Ann/Fog/z">`)
+}
+
+// Before a move goes back, alone or with its run, the page names the later one it had
+// better wait for. The history keeps its button.
+func TestUndoNewer(t *testing.T) {
+	server, service, begin, root := fixing(t, nil)
+	begin()
+	watching(t, inboxes[server])
+	until(t, queues[inboxes[server]].Serving)
+	const library = "Novels & Plays"
+	o := tidy{t, root, t.TempDir()}
+	move := func() {
+		t.Helper()
+		_, err := service.Scan(t.Context(), library, func(look func() error) error { return look() })
+		o.must(err)
+		postLocation(t, server, fixPage+"/verschieben", picked(folderList(t, server)))
+		service.AwaitFix(t.Context(), library)
+	}
+	o.file("Ann/Box/x/1.m4b", "Fog|Ann")
+	move()
+	o.file("Ann/y/1.m4b", "Box|Ann")
+	move()
+
+	const hint = `nimm das besser zuerst zurück: <a href="/verlauf/2">Änderung 2</a>`
+	says(t, server, "/verlauf", `action="/verlauf/1/zuruecknehmen"`, `action="/verlauf/2/zuruecknehmen"`)
+	for _, c := range []struct {
+		path, run string
+		hinted    bool
+	}{{"/verlauf/1/zuruecknehmen", "", true}, {"/verlauf/2/zuruecknehmen", "", false}, {fixPage + "/zuruecknehmen", "1", true}, {fixPage + "/zuruecknehmen", "2", false}} {
+		status, body := postBody(t, server, c.path, url.Values{"durchgang": {c.run}})
+		if status != http.StatusOK || !strings.Contains(body, `name="confirm"`) || strings.Contains(body, hint) != c.hinted {
+			t.Errorf("%s %s: %d\n%s", c.path, c.run, status, body)
+		}
+	}
 }
 
 // Return on a tick presses the first button of a form. That one only asks, and

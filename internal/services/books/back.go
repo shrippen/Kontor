@@ -46,6 +46,15 @@ func (s *Service) Back(library string, run int64) ([]model.Change, error) {
 	return lib.Changes.OfRun(run)
 }
 
+// Newer returns the change that had better go back before these of a library, or 0.
+func (s *Service) Newer(library string, changes []model.Change) (int64, error) {
+	lib, err := s.shelf(library)
+	if err != nil {
+		return 0, err
+	}
+	return lib.Changes.Newer(changes)
+}
+
 // NoBack says why Back lists nothing.
 func (s *Service) NoBack(library string) error {
 	if _, err := s.shelf(library); err != nil {

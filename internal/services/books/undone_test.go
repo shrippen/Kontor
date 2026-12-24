@@ -1,7 +1,6 @@
 package books
 
 import (
-	"errors"
 	"maps"
 	"math/rand/v2"
 	"os"
@@ -16,7 +15,6 @@ import (
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
-	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
 
@@ -112,50 +110,57 @@ func TestBackJungle(t *testing.T) {
 	})
 }
 
-// In any other order a change goes back or names a later one. No book comes to lie in
-// one it never lay in; with the advice followed, all goes back in the end.
+// In any order a change goes back as a whole or changes nothing, and no file is lost or
+// written over. Before one book comes to lie in another it never lay in, a later change
+// is named that had better go back first.
 func TestBackJungleAnyOrder(t *testing.T) {
-	var refused atomic.Int32
+	var warned, nested, refused atomic.Int32
 	jungles(t, func(t *testing.T, w intake, _ int64, dice *rand.Rand, before map[string]string, nests map[[2]string]bool) {
 		all, err := w.changes[novels].List(99)
 		must(t, err)
-		var undo func(id int64)
-		undo = func(id int64) {
-			_, err := w.changes[novels].Undo(id)
-			if later, ok := errors.AsType[*change.LaterError](err); ok && later.ID > id {
-				refused.Add(1)
-				undo(later.ID)
-				_, err = w.changes[novels].Undo(id)
-				for errors.As(err, &later) && later.ID > id { // there may be more
-					undo(later.ID)
-					_, err = w.changes[novels].Undo(id)
-				}
-			}
-			if err != nil {
-				t.Errorf("%d: %v", id, err)
-			}
-			for pair := range w.nests(t) {
-				if !nests[pair] {
-					t.Errorf("%d: a book lies in another", id)
-				}
-			}
-		}
+		sums := sumsOf(before)
 		dice.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
 		for _, one := range all {
-			if now, err := w.changes[novels].Get(one.ID); err != nil || now.State == model.StateApplied {
-				undo(one.ID)
+			made, err := w.changes[novels].Get(one.ID)
+			must(t, err)
+			newer, err := w.Newer(novels, []model.Change{made})
+			must(t, err)
+			if newer != 0 {
+				warned.Add(1)
 			}
-			if t.Failed() {
-				return
+			was := testkit.Tree(t, w.library())
+
+			_, err = w.changes[novels].Undo(made.ID)
+			now := testkit.Tree(t, w.library())
+			if err != nil {
+				refused.Add(1)
+				if !maps.Equal(now, was) {
+					t.Errorf("%d: %v, but %v, was %v", made.ID, err, now, was)
+				}
 			}
-		}
-		if got := testkit.Tree(t, w.library()); !maps.Equal(got, before) {
-			t.Errorf("%v, want %v", got, before)
+			if !slices.Equal(sumsOf(now), sums) {
+				t.Errorf("%d: %v, had %v", made.ID, now, before)
+			}
+			for pair := range w.nests(t) {
+				if nests[pair] {
+					continue
+				}
+				nested.Add(1)
+				if nests[pair] = true; newer == 0 {
+					t.Errorf("%d: a book lies in another, and nothing was said", made.ID)
+				}
+			}
 		}
 	})
-	if t.Logf("%d refused", refused.Load()); refused.Load() == 0 {
+	t.Logf("%d warned, %d nested, %d refused", warned.Load(), nested.Load(), refused.Load())
+	if warned.Load() == 0 || nested.Load() == 0 || refused.Load() == 0 {
 		t.Error("no order was wrong")
 	}
+}
+
+// sumsOf are the contents of the files of a tree, in order.
+func sumsOf(tree map[string]string) []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Values(tree)), func(sum string) bool { return sum == "folder" })
 }
 
 // Books that lay in the folder of another go back into it: it was there before them.
@@ -171,18 +176,10 @@ func TestBackIntoSeries(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w := sound(t, c.books)
 			before := testkit.Tree(t, w.library())
-			for _, run := range c.runs {
-				fixes, _ := w.offers(t)
-				fixes = slices.DeleteFunc(fixes, func(fix FolderFix) bool { return !slices.Contains(run, fix.Folder) })
-				if len(fixes) != len(run) {
-					t.Fatalf("%+v", fixes)
-				}
-				w.movesAtOnce(t, fixes)
-				w.rescan(t)
-			}
-			if len(c.runs) == 2 { // out of order the first is refused: the loose book could not go back
-				if got := w.back(t, 1); got != "0 of 1, A later" {
-					t.Error(got)
+			w.inTurn(t, c.runs)
+			if len(c.runs) == 2 { // the later run had better go first
+				if stand, err := w.Back(novels, 1); err != nil || w.newer(t, stand) != 2 {
+					t.Errorf("%+v %v", stand, err)
 				}
 			}
 			for run := len(c.runs); run > 0; run-- {

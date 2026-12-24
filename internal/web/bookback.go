@@ -15,6 +15,7 @@ type backData struct {
 	Library string
 	Run     int64
 	Changes []model.Change // that stand; none: there is no button
+	Newer   int64          // the change that had better go back first, or 0
 }
 
 // Moves says whether the run put books into other folders.
@@ -43,6 +44,9 @@ func (s *server) undoRun(w http.ResponseWriter, r *http.Request) {
 	back, err := s.backOf(library, run)
 	if err == nil && len(back.Changes) == 0 {
 		err = s.books.NoBack(library)
+	}
+	if err == nil {
+		back.Newer, err = s.books.Newer(library, back.Changes)
 	}
 	if err != nil {
 		s.toCare(w, r, library, nil, err)

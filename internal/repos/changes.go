@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"path"
 	"strings"
 	"time"
@@ -313,7 +314,7 @@ func (r *Changes) PlannedEdit(folder string) (int64, error) {
 // stands, or 0. A change that replaces a folder writes it, and one that
 // replaced the folder this one wrote or replaced counts too. So does an
 // import of what was put into the inbox folder a shelve emptied, or stayed
-// there: what came back would count as imported. For the move of a book see near.
+// there: what came back would count as imported.
 func (r *Changes) Later(change model.Change) (int64, error) {
 	var id int64
 	args := append(r.inLibrary(), change.ID, model.ChangeUndo, model.StateApplied, change.Folder, change.Replaces, change.Folder, change.Replaces)
@@ -322,11 +323,7 @@ func (r *Changes) Later(change model.Change) (int64, error) {
 	if err == nil || !errors.Is(err, sql.ErrNoRows) {
 		return id, err
 	}
-	switch change.Kind {
-	case model.ChangeMove:
-		return r.near(change)
-	case model.ChangeShelve:
-	default:
+	if change.Kind != model.ChangeShelve {
 		return 0, nil
 	}
 
@@ -337,36 +334,72 @@ func (r *Changes) Later(change model.Change) (int64, error) {
 	return id, nil
 }
 
-// near returns a later change that put a book into a folder around the one a move
-// left or into it, or took one from there, and still stands, or 0. Out of order one
-// book would come to lie in the other, or could not go back:
+// Newer returns the newest change after one of these moves that put a book into a
+// folder around the one the move left or into it, or took one from there, and still
+// stands, or 0. If a move goes back before that one, one book may lie in the other:
 //
-//	1: Ann/Box/[P] ─► Ann/P, 2: Ann/x ─► Ann/Box        2 goes back first
+//	1: Ann/Box/[P] ─► Ann/P, 2: Ann/x ─► Ann/Box        2 had better go back first
 //
-// What lay there before, or came by hand, is no reason: the book goes back to where
-// it was.
-func (r *Changes) near(move model.Change) (int64, error) {
-	var around []any
-	for up := path.Dir(move.Replaces); up != "."; up = path.Dir(up) {
-		around = append(around, up)
-	}
-	var where []string
-	args := []any{r.library, move.ID, model.ChangeMove, model.ChangeImport, model.StateApplied}
-	for _, column := range []string{"folder", "replaces"} {
-		where = append(where, column+" >= ? AND "+column+" < ?") // as in BelowBusy
-		args = append(args, move.Replaces+"/", move.Replaces+"0")
-		if len(around) > 0 {
-			where = append(where, column+" IN (?"+strings.Repeat(", ?", len(around)-1)+")")
-			args = append(args, around...)
+// The moves themselves do not count: they go back together, the newest first.
+func (r *Changes) Newer(moves []model.Change) (int64, error) {
+	left, above, own := map[string]int64{}, map[string]int64{}, map[int64]bool{} // folder → oldest move
+	oldest := int64(math.MaxInt64)
+	note := func(in map[string]int64, folder string, id int64) {
+		if known, ok := in[folder]; !ok || id < known {
+			in[folder] = id
 		}
 	}
-	var id int64
-	err := r.db.QueryRow("SELECT id FROM changes WHERE library = ? AND id > ? AND kind IN (?, ?) AND state = ? AND ("+
-		strings.Join(where, " OR ")+") ORDER BY id LIMIT 1", args...).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
+	for _, move := range moves {
+		own[move.ID] = true
+		if move.Kind != model.ChangeMove {
+			continue
+		}
+		oldest = min(oldest, move.ID)
+		note(left, move.Replaces, move.ID)
+		for up := path.Dir(move.Replaces); up != "."; up = path.Dir(up) {
+			note(above, up, move.ID)
+		}
+	}
+	if len(left) == 0 {
 		return 0, nil
 	}
-	return id, err
+
+	near := func(folder string, id int64) bool {
+		if first, ok := above[folder]; ok && first < id {
+			return true
+		}
+		for up := path.Dir(folder); up != "."; up = path.Dir(up) {
+			if first, ok := left[up]; ok && first < id {
+				return true
+			}
+		}
+		return false
+	}
+	return r.newest(oldest, func(id int64, folder, replaces string) bool {
+		return !own[id] && (near(folder, id) || replaces != "" && near(replaces, id))
+	})
+}
+
+// newest returns the newest move or import after a change that stands and is asked
+// for, or 0.
+func (r *Changes) newest(after int64, asked func(id int64, folder, replaces string) bool) (int64, error) {
+	rows, err := r.db.Query("SELECT id, folder, replaces FROM changes WHERE library = ? AND id > ? AND kind IN (?, ?) AND state = ? ORDER BY id DESC",
+		r.library, after, model.ChangeMove, model.ChangeImport, model.StateApplied)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var folder, replaces string
+		if err := rows.Scan(&id, &folder, &replaces); err != nil {
+			return 0, err
+		}
+		if asked(id, folder, replaces) {
+			return id, nil
+		}
+	}
+	return 0, rows.Err()
 }
 
 // SetState moves a change on; note says why it failed.

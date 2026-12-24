@@ -6,7 +6,8 @@
 {{if .Moves}}<p class="sub">{{if eq .Kind "undo"}}{{t $l "history.moved" .Folder .Replaces}}{{else}}{{t $l "history.moved" .Replaces .Folder}}{{end}}</p>{{else if .Replaces}}<p class="sub">{{t $l "history.replaced" .Replaces}}</p>{{end}}
 {{if .Joins}}<p class="sub">{{t $l "history.joined" .Folder}}</p>{{end}}
 {{if .Confirm}}<p class="callout callout-warn">{{t $l (print "history.warn." .Confirm)}}</p>
-<form class="btn-row" method="post" action="/verlauf/{{.ID}}/{{if eq .Confirm "undo"}}zuruecknehmen{{else}}erneut{{end}}"><input type="hidden" name="confirm" value="1">
+{{with .Newer}}<p class="callout callout-warn">{{t $l "history.newer"}} <a href="/verlauf/{{.}}">{{t $l "history.change" (str .)}}</a></p>
+{{end}}<form class="btn-row" method="post" action="/verlauf/{{.ID}}/{{if eq .Confirm "undo"}}zuruecknehmen{{else}}erneut{{end}}"><input type="hidden" name="confirm" value="1">
   <button class="btn btn-accent btn-sm">{{t $l (print "history.yes." .Confirm)}}</button>
   <a class="btn btn-outline btn-sm" href="/verlauf/{{.ID}}">{{t $l "confirm.cancel"}}</a>
 </form>{{else}}{{template "change-action" (list $l .Entry)}}{{template "back" (list $l .Back)}}{{end}}
