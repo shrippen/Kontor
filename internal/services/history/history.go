@@ -60,7 +60,10 @@ const (
 // Entry is a change as the pages show it.
 type Entry struct {
 	model.Change
-	Album   string
+	Deed    change.Deed // of an undo that of the change it takes back
+	Lane    string      // an inbox folder went to, or ""
+	Name    string      // of the album or book as the change says it, or ""
+	By      string      // whose it is, or ""
 	View    []change.StepView
 	Action  Action // ActionNone while read-only or while one waits
 	Why     Why    // why there is no undo, else ""
@@ -82,51 +85,27 @@ func New(libraries change.Libraries, log *repos.Changes, queue *jobs.Queue) *Ser
 	return &Service{libraries: libraries, log: log, queue: queue}
 }
 
-// Page lists a page of changes, newest first, from page 1 on, and says
-// whether older ones follow.
-func (s *Service) Page(page int) (entries []Entry, more bool, err error) {
-	// One more than shown tells whether a next page is there.
-	ids, err := s.log.Page(pageSize+1, (page-1)*pageSize)
-	if err != nil {
-		return nil, false, err
-	}
-	if more = len(ids) > pageSize; more {
-		ids = ids[:pageSize]
-	}
-	entries, err = s.entries(ids)
-	return entries, more, err
-}
-
 // Of lists the changes of a folder of the music, newest first.
-func (s *Service) Of(folder string) ([]Entry, error) {
+func (s *Service) Of(folder string) ([]Line, error) {
 	ids, err := s.log.OfFolder(folder)
 	if err != nil {
 		return nil, err
 	}
-	return s.entries(ids)
-}
-
-func (s *Service) entries(ids []int64) ([]Entry, error) {
-	out := make([]Entry, 0, len(ids))
-	for _, id := range ids {
-		e, err := s.Entry(id)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	return out, nil
+	return s.alone(ids)
 }
 
 // Entry returns one change with its steps and what may be done with it.
-func (s *Service) Entry(id int64) (Entry, error) {
+func (s *Service) Entry(id int64) (Entry, error) { return s.entry(id, nil) }
+
+// entry is Entry; writers, of a list, is as repos.Writers gives it, else nil.
+func (s *Service) entry(id int64, writers map[string]int64) (Entry, error) {
 	c, err := s.log.Get(id)
 	if err != nil {
 		return Entry{}, err
 	}
-	e := Entry{Change: c, Album: change.Album(c), View: change.View(c)}
-	if e.Album == "" {
-		e.Album = c.Title
+	e := Entry{Change: c, View: change.View(c)}
+	if err := s.told(&e); err != nil {
+		return Entry{}, err
 	}
 
 	action := ActionRetry
@@ -134,7 +113,7 @@ func (s *Service) Entry(id int64) (Entry, error) {
 		e.Why = whyLibrary
 	} else if c.State != model.StateStuck {
 		action = ActionUndo
-		if e.Why, e.Other, err = s.refusal(c); err != nil {
+		if e.Why, e.Other, err = s.refusal(c, writers); err != nil {
 			return Entry{}, err
 		}
 	}
@@ -165,7 +144,7 @@ func (s *Service) orphaned(c model.Change) bool {
 
 // refusal says why a change cannot be taken back, as far as the database
 // tells; change.Undo also looks at the files.
-func (s *Service) refusal(c model.Change) (Why, int64, error) {
+func (s *Service) refusal(c model.Change, writers map[string]int64) (Why, int64, error) {
 	switch c.State {
 	case model.StatePlanned:
 		return whyPlanned, 0, nil
@@ -198,16 +177,20 @@ func (s *Service) refusal(c model.Change) (Why, int64, error) {
 		}
 	}
 
-	return outdated(log, c)
+	return outdated(log, c, writers)
 }
 
 // outdated is refusal for what came later. Where the files alone decide nothing does:
 // the page that asks names it.
-func outdated(log *repos.Changes, c model.Change) (Why, int64, error) {
+func outdated(log *repos.Changes, c model.Change, writers map[string]int64) (Why, int64, error) {
 	if c.Kind.ByFiles() {
 		return "", 0, nil
 	}
-	later, err := log.Later(c)
+	look := log.Later
+	if writers != nil && writers[c.Folder] <= c.ID && writers[c.Replaces] <= c.ID {
+		look = log.LaterTaken
+	}
+	later, err := look(c)
 	if err != nil || later != 0 {
 		return whyLater, later, err
 	}

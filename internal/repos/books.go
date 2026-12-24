@@ -45,6 +45,11 @@ func (r *Books) Cards() ([]model.BookEntry, error) {
 	return out, rows.Err()
 }
 
+// Faces returns how lists show the books in these folders, by folder.
+func (r *Books) Faces(folders []string) (map[string]model.Face, error) {
+	return faces(r.db, "SELECT folder, title, replace(authors, '; ', ', '), color FROM books WHERE folder IN (SELECT value FROM json_each(?)) AND library = ?", folders, r.library)
+}
+
 // Get returns a book with its description, chapters and files.
 func (r *Books) Get(folder string) (model.BookEntry, error) {
 	var id int64

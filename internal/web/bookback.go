@@ -15,7 +15,6 @@ type backData struct {
 	Library string
 	Run     int64
 	Changes []model.Change // that stand; none: there is no button
-	Newer   int64          // the change that had better go back first, or 0
 }
 
 // Moves says whether the run put books into other folders.
@@ -45,12 +44,37 @@ func (s *server) undoRun(w http.ResponseWriter, r *http.Request) {
 	if err == nil && len(back.Changes) == 0 {
 		err = s.books.NoBack(library)
 	}
-	if err == nil {
-		back.Newer, err = s.books.Newer(library, back.Changes)
-	}
 	if err != nil {
 		s.toCare(w, r, library, nil, err)
 		return
 	}
-	s.render(w, r, "durchgang", "nav.upkeep", back)
+	ask, err := s.askRun(back)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, r, "buchfrage", "nav.upkeep", ask)
+}
+
+// askRun is the question about all that stands of a run.
+func (s *server) askRun(back backData) (question, error) {
+	ask := question{Title: say{Key: "care.back.title"}, Text: joined{say{Key: "care.back.count", Args: []any{len(back.Changes)}}, libraryName(back.Library)},
+		Warn: []said{say{Key: "care.back.warn"}}, Action: carePath(back.Library) + "/zuruecknehmen", Leave: carePath(back.Library),
+		Fields: []formValue{{runField, strconv.FormatInt(back.Run, 10)}}, Yes: "care.back.yes", Safe: "history.safe"}
+	if back.Moves() {
+		ask.Warn = append(ask.Warn, say{Key: "care.folder.slow"})
+	}
+	for _, c := range back.Changes {
+		one := named{Name: c.Title, Link: changePath(c.ID), From: libraryPlace(c.Folder)}
+		if c.Replaces != "" {
+			one.To = libraryPlace(c.Replaces)
+		}
+		ask.Names = append(ask.Names, one)
+	}
+
+	newer, err := s.books.Newer(back.Library, back.Changes)
+	if err == nil {
+		ask.Newer, err = s.rowOf(newer)
+	}
+	return ask, err
 }

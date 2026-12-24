@@ -1,16 +1,54 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
-<div class="page-head"><div><h1 class="page-title">{{if .Confirm}}{{t $l (print "history.confirm." .Confirm)}}{{else}}{{t $l "history.change" (str .ID)}}{{end}}</h1>
-<p class="sub">{{when $l .Created}} · {{t $l (print "history.kind." .Kind)}} · {{.Album}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}}</p></div></div>
-<p><span class="pill" data-state="{{pill .State}}">{{t $l (print "history.state." .State)}}</span></p>
+{{if .Ask}}{{template "ask" (list $l .Ask)}}
+{{template "ways" (list $l .Digest.Way true)}}
+{{with .Digest.Open}}<section><h2 class="h-label">{{t $l "history.returns"}}</h2>{{template "tag-table" (list $l . $.Data.Digest)}}</section>{{end}}
+{{template "ask-yes" (list $l .Ask)}}
+{{else}}
+<div class="page-head"><div><h1 class="page-title">{{title $l .Row}}</h1>
+<p class="sub">{{dayName $l .Created}}, {{hour .Created}}{{with .By}} · {{.}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}}</p></div>
+{{template "change-action" (list $l .Row "btn btn-outline")}}</div>
 {{if .Note}}<p class="callout callout-warn">{{.Note}}</p>{{end}}
-{{if .Moves}}<p class="sub">{{if eq .Kind "undo"}}{{t $l "history.moved" .Folder .Replaces}}{{else}}{{t $l "history.moved" .Replaces .Folder}}{{end}}</p>{{else if .Replaces}}<p class="sub">{{t $l "history.replaced" .Replaces}}</p>{{end}}
-{{if .Joins}}<p class="sub">{{t $l "history.joined" .Folder}}</p>{{end}}
-{{if .Confirm}}<p class="callout callout-warn">{{t $l (print "history.warn." .Confirm)}}</p>
-{{with .Newer}}<p class="callout callout-warn">{{t $l "history.newer"}} <a href="/verlauf/{{.}}">{{t $l "history.change" (str .)}}</a></p>
-{{end}}<form class="btn-row" method="post" action="/verlauf/{{.ID}}/{{if eq .Confirm "undo"}}zuruecknehmen{{else}}erneut{{end}}"><input type="hidden" name="confirm" value="1">
-  <button class="btn btn-accent btn-sm">{{t $l (print "history.yes." .Confirm)}}</button>
-  <a class="btn btn-outline btn-sm" href="/verlauf/{{.ID}}">{{t $l "confirm.cancel"}}</a>
-</form>{{else}}{{template "change-action" (list $l .Entry)}}{{template "back" (list $l .Back)}}{{end}}
-{{template "steps" (list $l .View)}}
-<p><a href="/verlauf">{{t $l "nav.history"}}</a></p>
+{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed}}</p>{{end}}
+{{if and .Why (not .Waiting)}}<p class="sub">{{if .Other}}{{t $l (print "history.why." .Why)}} <a href="/verlauf/{{.Other}}">{{line $l .Cause}}</a>{{else if eq .Why "library"}}{{t $l "history.why.library" .Library}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</p>{{end}}
+<div class="change-sum">{{if .Face.Title}}{{template "titled" (list .Face.Color .Cover .Called)}}{{end}}<div class="stack">
+  {{template "ways" (list $l .Digest.Way false)}}
+  {{if and .Replaces (not .Moves)}}<p>{{t $l "history.replaced" .Replaces}}</p>{{end}}{{if .Joins}}<p>{{t $l "history.joined" .Folder}}</p>{{end}}
+  {{with .Digest}}{{if .Kept}}<p>{{t $l "history.kept" (num $l .Kept)}}</p>{{end}}
+  {{if .Tagged}}<div class="kpi-row"><div class="kpi"><b>{{num $l .Tagged}}</b><span>{{if .Book}}{{t $l "book.files"}}{{else}}{{t $l "confirm.tracks.head"}}{{end}}</span></div>{{with .Changed}}<div class="kpi"><b>{{num $l .}}</b><span>{{if eq . 1}}{{t $l "history.changed.one"}}{{else}}{{t $l "history.changed"}}{{end}}</span></div>{{end}}{{with .New}}<div class="kpi"><b>{{num $l .}}</b><span>{{if eq . 1}}{{t $l "history.added.one"}}{{else}}{{t $l "history.added"}}{{end}}</span></div>{{end}}</div>{{end}}{{end}}
+</div></div>
+{{with .Digest.Open}}<section><h2 class="h-label">{{t $l "history.open"}}</h2>{{template "tag-table" (list $l . $.Data.Digest)}}</section>{{end}}
+{{with .Digest.Added}}<section><h2 class="h-label">{{t $l "history.new"}}</h2>{{template "tag-values" (list $l . $.Data.Digest)}}</section>{{end}}
+{{end}}
+<section class="change-folds">{{$d := .Digest}}
+{{if .Ask}}{{with $d.Added}}<details class="fold"><summary>{{t $l "history.leaves"}} <span class="count">{{num $l (len .)}}</span></summary><div class="body">{{template "tag-values" (list $l . $d)}}</div></details>{{end}}{{end}}
+{{with $d.Each}}<details class="fold"><summary>{{t $l "history.each"}} <span class="count">{{num $l (len .)}}</span></summary><div class="body">{{template "tag-table" (list $l . $d)}}</div></details>{{end}}
+{{with $d.Tech}}<details class="fold"><summary>{{t $l "history.tech"}} <span class="count">{{num $l (len .)}}</span></summary><div class="body">{{template "tag-table" (list $l . $d)}}</div></details>{{end}}
+{{if .Ask}}<details class="fold"><summary>{{t $l "history.files"}} <span class="count">{{num $l (len $d.Back)}}</span></summary><div class="body reasons">{{template "steps" (list $l $d.Back)}}</div></details>{{end}}
+<details class="fold"><summary>{{if .Ask}}{{t $l "history.did"}}{{else}}{{t $l "history.files"}}{{end}} <span class="count">{{num $l (len $d.Files)}}</span></summary><div class="body reasons">{{template "steps" (list $l $d.Files)}}</div></details>
+</section>
+{{if not .Ask}}{{template "back" (list $l .Run)}}{{end}}
 {{end}}{{end}}
+
+{{/* ways says from where to where files go; a question also names those for the trash: (language, flows, whether it asks). */}}
+{{define "ways"}}{{$l := index . 0}}{{$asks := index . 2}}{{range index . 1}}<div class="way"><p>{{if .From}}{{template "move" (list $l (briefly .Source) (briefly .Target))}}{{else}}{{t $l "history.written"}} <code>{{placeName $l .Target}}</code>{{end}} <span class="sub">{{template "files" (list $l (len .Files))}}</span></p>
+{{if and $asks (trashed .)}}{{template "ask-names" (list $l (filesNamed .Files))}}{{end}}</div>{{end}}{{end}}
+
+{{define "files"}}{{if eq (index . 1) 1}}{{t (index . 0) "history.file"}}{{else}}{{t (index . 0) "history.files.count" (num (index . 0) (index . 1))}}{{end}}{{end}}
+
+{{/* tag-table is what happens to tags, a question swaps before and after: (language, tags, digest). It says of how many files where not all are alike. */}}
+{{define "tag-table"}}{{$l := index . 0}}{{$d := index . 2}}<div class="table-wrap"><table class="table diff cards-sm">
+  <thead><tr><th>{{t $l "col.tag"}}</th><th>{{if $d.Asks}}{{t $l "history.now"}}{{else}}{{t $l "edit.was"}}{{end}}</th><th>{{if $d.Asks}}{{t $l "history.then"}}{{else}}{{t $l "edit.will"}}{{end}}</th></tr></thead>
+  <tbody>{{range swapRows (index . 1) $d}}<tr><td data-label="{{t $l "col.tag"}}">{{template "tag-name" (list $l .Name)}}{{template "tag-some" (list $l .Files $d.Tagged)}}</td>
+    <td class="was" data-label="{{if $d.Asks}}{{t $l "history.now"}}{{else}}{{t $l "edit.was"}}{{end}}">{{template "tag-said" (list $l .Before $d.Tagged)}}</td>
+    <td class="now" data-label="{{if $d.Asks}}{{t $l "history.then"}}{{else}}{{t $l "edit.will"}}{{end}}">{{template "tag-said" (list $l .After $d.Tagged)}}</td></tr>{{end}}</tbody></table></div>{{end}}
+
+{{/* tag-values is tag-table for tags no file had before. */}}
+{{define "tag-values"}}{{$l := index . 0}}{{$d := index . 2}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "col.tag"}}</th><th>{{t $l "col.value"}}</th></tr></thead>
+  <tbody>{{range swapRows (index . 1) $d}}<tr><td data-label="{{t $l "col.tag"}}">{{template "tag-name" (list $l .Name)}}{{template "tag-some" (list $l .Files $d.Tagged)}}</td>
+    <td data-label="{{t $l "col.value"}}">{{if $d.Asks}}{{template "tag-said" (list $l .Before $d.Tagged)}}{{else}}{{template "tag-said" (list $l .After $d.Tagged)}}{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}
+
+{{/* tag-said is the values of a cell, each on a line: (language, values, all files). */}}
+{{define "tag-said"}}{{$l := index . 0}}{{$all := index . 2}}{{range index . 1}}<span class="tag-line">{{or .Text "–"}}{{if .Values}} <small>({{if eq .Values 1}}{{t $l "edit.value"}}{{else}}{{t $l "edit.values" (num $l .Values)}}{{end}})</small>{{end}}{{template "tag-some" (list $l .Files $all)}}</span>{{end}}{{end}}
+
+{{define "tag-some"}}{{if index . 1}} <small>{{t (index . 0) "history.some" (num (index . 0) (index . 1)) (num (index . 0) (index . 2))}}</small>{{end}}{{end}}

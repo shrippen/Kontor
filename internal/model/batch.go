@@ -1,0 +1,22 @@
+package model
+
+// Batch names what one line of the history stands for: the changes of a run, or
+// those that took changes of it back. Run is 0 for a change on its own.
+type Batch struct {
+	Library string
+	Run     int64
+	Back    bool // the undos, not the run itself
+}
+
+// BatchSum is a Batch and how its changes stand.
+type BatchSum struct {
+	Batch
+	Newest int64      // its newest change
+	Kind   ChangeKind // of the changes of the run, also for Back
+	Total  int
+	Done   int // applied
+	Undone int
+	Failed int
+	Stuck  int
+	Busy   int // run now
+}

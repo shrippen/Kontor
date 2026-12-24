@@ -27,29 +27,27 @@
 {{define "steps"}}{{$l := index . 0}}<ul class="stack">{{range index . 1}}<li>{{if .Written}}{{t $l "inbox.written"}} {{else if .Trashes}}{{t $l "inbox.trashed"}} {{end}}{{if .Edited}}<code>{{placeName $l .To}}</code>{{else}}{{template "move" (list $l .From .To)}}{{end}}
       <ul>{{if .DropsImages}}<li><span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span> {{t $l "inbox.images"}}</li>{{end}}{{if .KeepsImages}}<li>{{t $l "inbox.images.kept"}}</li>{{end}}{{range .Tags}}<li><span class="pill" data-state="{{tagState .Kind}}">{{t $l (print "inbox.tag." .Kind)}}</span> <code>{{.Name}}</code>: {{if and .Was .Will}}{{.Was}} → {{end}}{{if .Will}}{{.Will}}{{if .Values}} <span class="sub">({{if eq .Values 1}}{{t $l "edit.value"}}{{else}}{{t $l "edit.values" (num $l .Values)}}{{end}})</span>{{end}}{{else}}{{.Was}}{{end}}</li>{{end}}</ul></li>{{end}}</ul>{{end}}
 
-{{/* changes is the table of changes: (language, entries). */}}
-{{define "changes"}}{{$l := index . 0}}<div class="table-wrap"><table class="table cards-sm">
-  <thead><tr><th>{{t $l "history.when"}}</th><th>{{t $l "history.what"}}</th><th>{{t $l "col.album"}}</th><th>{{t $l "history.state"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
-  <tbody>{{range index . 1}}<tr>
-    <td data-label="{{t $l "history.when"}}"><a href="/verlauf/{{.ID}}">{{when $l .Created}}</a></td>
-    <td data-label="{{t $l "history.what"}}">{{t $l (print "history.kind." .Kind)}}</td>
-    <td data-label="{{t $l "col.album"}}">{{.Album}}{{if .Library}} <span class="sub">{{t $l "history.library" .Library}}</span>{{end}}</td>
-    <td data-label="{{t $l "history.state"}}"><span class="pill" data-state="{{pill .State}}">{{t $l (print "history.state." .State)}}</span></td>
-    <td data-label="{{t $l "inbox.action"}}">{{template "change-action" (list $l .)}}</td>
-  </tr>{{end}}</tbody>
-</table></div>{{end}}
+{{/* changes lists changes by day: (language, days). A run is one line to unfold. */}}
+{{define "changes"}}{{$l := index . 0}}{{range index . 1}}<section class="history-day"><h2 class="h-label">{{dayName $l .Date}}</h2>
+<ul class="history-list">{{range .Rows}}<li><span class="cover-art is-row"{{with .Face.Color}} style="--c:{{css .}}"{{end}}>{{if .Face.Color}}<img src="{{.Cover}}" alt="" loading="lazy" decoding="async">{{end}}</span>
+  <div>{{if .Run}}{{template "run" (list $l .)}}{{else}}<a href="/verlauf/{{.ID}}">{{line $l .}}</a>{{end}}
+    <small>{{hour .Created}}{{if not .Run}}{{with .By}} · {{.}}{{end}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}}</small>
+    {{if not .Run}}{{with .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .}}</p>{{end}}{{end}}</div>
+  <div class="history-end">{{range offs $l .}}<span class="pill" data-state="{{pill .State}}">{{.Text}}</span>{{end}}{{if not .Run}}{{template "change-action" (list $l . "btn btn-quiet btn-sm")}}{{end}}</div></li>{{end}}</ul></section>{{end}}{{end}}
 
-{{/* change-action is the button of a change, or why it has none: (language, entry). */}}
-{{define "change-action"}}{{$l := index . 0}}{{with index . 1}}
-{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed}}</p>{{end}}
-{{if .Waiting}}<span class="pill" data-state="run">{{t $l "history.waiting"}}</span>
-{{else if eq .Action "undo"}}<form method="post" action="/verlauf/{{.ID}}/zuruecknehmen"><button class="btn btn-sm">{{t $l "history.undo"}}</button></form>
-{{else if eq .Action "retry"}}<form method="post" action="/verlauf/{{.ID}}/erneut"><button class="btn btn-sm">{{t $l "history.retry"}}</button></form>
-{{else if .Why}}<span class="sub">{{if .Other}}{{t $l (print "history.why." .Why) (str .Other)}}{{else if eq .Why "library"}}{{t $l "history.why.library" .Library}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</span>{{end}}
-{{end}}{{end}}
+{{/* run is a line for all changes of a run: (language, line). */}}
+{{define "run"}}{{$l := index . 0}}{{with index . 1}}<details class="fold"><summary>{{line $l .}}</summary><div class="body">
+  <ul class="reasons">{{range .Run.Some}}<li><a href="/verlauf/{{.ID}}">{{or .Title .Folder}}</a>{{if ne .State "applied"}} <span class="pill" data-state="{{pill .State}}">{{t $l (print "history.state." .State)}}</span>{{end}}</li>{{end}}</ul>
+  <div class="btn-row">{{if .Run.Rest}}<a class="btn btn-outline btn-sm" href="{{runURL .Run}}">{{t $l "history.run.all" (num $l .Run.Total)}}</a>{{end}}{{if .Back}}{{template "back-button" (list $l .Library .Run.BatchSum.Run .Back)}}{{end}}</div></div></details>{{end}}{{end}}
+
+{{/* change-action is the button of a change, if it has one: (language, entry, class). */}}
+{{define "change-action"}}{{$l := index . 0}}{{$class := index . 2}}{{with index . 1}}{{if .Waiting}}<span class="pill" data-state="run">{{t $l "history.waiting"}}</span>
+{{else if eq .Action "undo"}}<form method="post" action="/verlauf/{{.ID}}/zuruecknehmen"><button class="{{$class}}">{{t $l "history.undo"}}<span class="sr-only">: {{line $l .}}</span></button></form>
+{{else if eq .Action "retry"}}<form method="post" action="/verlauf/{{.ID}}/erneut"><button class="{{$class}}">{{t $l "history.retry"}}<span class="sr-only">: {{line $l .}}</span></button></form>{{end}}{{end}}{{end}}
 
 {{/* back is the button that takes back what stands of a run, if anything does: (language, run). */}}
-{{define "back"}}{{$l := index . 0}}{{with index . 1}}{{if .Changes}}<form method="post" action="{{careURL .Library}}/zuruecknehmen"><input type="hidden" name="durchgang" value="{{.Run}}"><button class="btn btn-outline btn-sm">{{t $l "care.back.all" (num $l (len .Changes))}}</button></form>{{end}}{{end}}{{end}}
+{{define "back"}}{{$l := index . 0}}{{with index . 1}}{{if .Changes}}{{template "back-button" (list $l .Library .Run (len .Changes))}}{{end}}{{end}}{{end}}
+{{define "back-button"}}{{$l := index . 0}}<form method="post" action="{{careURL (index . 1)}}/zuruecknehmen"><input type="hidden" name="durchgang" value="{{index . 2}}"><button class="btn btn-outline btn-sm">{{t $l "care.back.all" (num $l (index . 3))}}</button></form>{{end}}
 
 {{/* check is a Kante checkbox: (name, value, on, text). */}}
 {{define "check"}}<label class="check"><input type="checkbox" name="{{index . 0}}" value="{{index . 1}}"{{if index . 2}} checked{{end}}><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span>{{index . 3}}</label>{{end}}

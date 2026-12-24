@@ -1,0 +1,118 @@
+package repos
+
+import (
+	"encoding/json"
+
+	"kontor/internal/model"
+)
+
+// batched has each change with the batch it is in. An undo belongs to the run
+// of the change it takes back:
+//
+//	run 7: changes 1, 2, 3 ─► batch 7        undo 4 of 1, undo 5 of 2 ─► batch 7, back
+//
+// A preview changed nothing and is left out.
+const batched = `SELECT c.id, c.library, c.state, coalesce(u.run, c.run) AS batch, u.id IS NOT NULL AS back, coalesce(u.kind, c.kind) AS what
+	FROM changes c LEFT JOIN changes u ON c.kind = 'undo' AND u.id = c.undoes WHERE c.state <> 'planned'`
+
+// Batches returns limit batches of all libraries after the first offset, that
+// with the newest change first. A change of no run is a batch of its own.
+func (r *Changes) Batches(limit, offset int) ([]model.BatchSum, error) {
+	rows, err := r.db.Query(`SELECT max(id), library, batch, back AND batch > 0, max(what), count(*),
+		sum(state = ?), sum(state = ?), sum(state = ?), sum(state = ?), sum(state IN (?, ?))
+		FROM (`+batched+`) GROUP BY CASE batch WHEN 0 THEN id END, library, batch, back ORDER BY max(id) DESC LIMIT ? OFFSET ?`,
+		model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck, model.StateRunning, model.StateReverting, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []model.BatchSum
+	for rows.Next() {
+		var b model.BatchSum
+		if err := rows.Scan(&b.Newest, &b.Library, &b.Run, &b.Back, &b.Kind, &b.Total, &b.Done, &b.Undone, &b.Failed, &b.Stuck, &b.Busy); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+// OfBatch returns the numbers of limit changes of a batch after the first
+// offset, newest first.
+func (r *Changes) OfBatch(b model.Batch, limit, offset int) ([]int64, error) {
+	return r.ids("SELECT id FROM ("+batched+") WHERE library = ? AND batch = ? AND back = ? ORDER BY id DESC LIMIT ? OFFSET ?", b.Library, b.Run, b.Back, limit, offset)
+}
+
+// Samples returns up to limit changes of each of these batches without their
+// steps: first those that do not stand, then the newest.
+func (r *Changes) Samples(batches []model.Batch, limit int) (map[model.Batch][]model.Change, error) {
+	if len(batches) == 0 {
+		return nil, nil
+	}
+	list, err := json.Marshal(batches)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Query(`SELECT batch, back, `+changeCols+` FROM changes JOIN (
+			SELECT id AS at, batch, back, state <> ? AS off, row_number() OVER (PARTITION BY library, batch, back ORDER BY state <> ? DESC, id DESC) AS place
+			FROM (`+batched+`) WHERE (library, batch, back) IN (SELECT value ->> 'Library', value ->> 'Run', value ->> 'Back' FROM json_each(?))
+		) ON at = id WHERE place <= ? ORDER BY off DESC, id DESC`, model.StateApplied, model.StateApplied, string(list), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[model.Batch][]model.Change{}
+	for rows.Next() {
+		var in model.Batch
+		change, err := scanChange(prefixed{rows, []any{&in.Run, &in.Back}})
+		if err != nil {
+			return nil, err
+		}
+		in.Library = change.Library
+		out[in] = append(out[in], change)
+	}
+	return out, rows.Err()
+}
+
+// Writers returns the newest change of any library that wrote each folder of
+// these changes, itself or by replacing it, and still stands. Where none is
+// newer than a change, Later finds nothing but what LaterTaken does: one query
+// for a page in place of one for each line.
+func (r *Changes) Writers(ids []int64) (map[string]int64, error) {
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Query(`WITH asked AS (SELECT id, folder, replaces FROM changes WHERE id IN (SELECT value FROM json_each(?))),
+			names AS (SELECT folder AS name FROM asked UNION SELECT replaces FROM asked WHERE replaces <> '')
+		SELECT id, folder, replaces FROM changes WHERE id > (SELECT min(id) FROM asked) AND kind <> ? AND state = ?
+			AND (folder IN (SELECT name FROM names) OR replaces IN (SELECT name FROM names)) ORDER BY id`, string(list), model.ChangeUndo, model.StateApplied)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]int64{}
+	for rows.Next() {
+		var id int64
+		var folder, replaced string
+		if err := rows.Scan(&id, &folder, &replaced); err != nil {
+			return nil, err
+		}
+		out[folder] = id
+		if replaced != "" {
+			out[replaced] = id
+		}
+	}
+	return out, rows.Err()
+}
+
+// prefixed scans a row that has columns of its own before those of a change.
+type prefixed struct {
+	row   scanner
+	first []any
+}
+
+func (p prefixed) Scan(dest ...any) error { return p.row.Scan(append(p.first, dest...)...) }
