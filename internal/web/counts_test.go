@@ -167,6 +167,8 @@ const countBudget = 5 * time.Millisecond
 
 // With a large catalogue of both kinds the counts are made once, then known.
 func TestSpeedCounts(t *testing.T) {
+	skipRaced(t)
+
 	d := testkit.Database(t)
 	bookFolders[d] = map[string]files.Folders{"Novels": testkit.Folders(t)}
 	albums, shelf := repos.NewAlbums(d), repos.NewBooks(d, "Novels")

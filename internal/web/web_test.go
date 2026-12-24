@@ -272,6 +272,8 @@ func speedInbox(t *testing.T, d *sql.DB) {
 
 // A page of a full collection answers within the budget.
 func TestSpeed(t *testing.T) {
+	skipRaced(t)
+
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
 		t.Fatal(err)

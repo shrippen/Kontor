@@ -168,6 +168,8 @@ func TestArtistFetch(t *testing.T) {
 // The page of the artists stays quick with a full library and 500 artists of
 // 40 releases each.
 func TestSpeedArtists(t *testing.T) {
+	skipRaced(t)
+
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
 		t.Fatal(err)
