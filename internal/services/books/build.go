@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -30,6 +29,8 @@ var (
 
 	errEdited   = errors.New("the fields changed while the preview was made: make it again, the joined file is kept")
 	errNoJoiner = errors.New("ffmpeg is missing: the files cannot be joined")
+	errChapters = errors.New("the chapters of Audible do not fit the files any more: take their own")
+	errPicture  = errors.New("the cover of Audible is not there any more: look the book up again, or take that of the files")
 	errDamaged  = errors.New("the file is damaged")
 )
 
@@ -55,8 +56,8 @@ func (s *Service) preview(ctx context.Context, folder string) error {
 	b := build{s: s, lib: lib, book: book}
 
 	// What can fail at once comes before what takes long.
-	if err := complete(book.Wanted()); err != nil {
-		return err // changed since it was asked for
+	if err := ready(book); err != nil {
+		return err
 	}
 	to, err := b.target()
 	if err != nil {
@@ -90,8 +91,9 @@ func (s *Service) preview(ctx context.Context, folder string) error {
 	}
 	late := false
 	err = s.in.Waiting.Change(folder, func(now *model.WaitingBook) error {
-		// The owner may have gone on typing while the files were joined.
-		late = !reflect.DeepEqual(now.Wanted(), book.Wanted())
+		// The owner may have gone on typing while the files were joined, or
+		// more of the files could be read.
+		late = !now.SamePreview(book)
 		if now.Work = work; !late {
 			now.Plan = planned.ID
 		}
@@ -101,6 +103,15 @@ func (s *Service) preview(ctx context.Context, folder string) error {
 		err = errEdited
 	}
 	return err
+}
+
+// ready makes sure the fields are complete, which may have changed since the
+// preview was asked for, and that chapters of Audible fit the files.
+func ready(book model.WaitingBook) error {
+	if joins(book) && book.Chosen != nil && !chaptersFit(book, book.Chosen) {
+		return errChapters
+	}
+	return complete(book.Wanted())
 }
 
 // target is where the m4b goes in the library, which must have room for it.
@@ -246,7 +257,7 @@ func (b build) join(ctx context.Context) (work string, err error) {
 }
 
 // parts are the files by their names in the folder, each a chapter; or the
-// chapters, if a file has some of its own.
+// chapters, if a file has some of its own or the owner took Audible's.
 func (b build) parts() ([]ffmpeg.Part, []model.Chapter) {
 	one := len(b.book.Chapters) == b.book.Audio
 	parts := make([]ffmpeg.Part, b.book.Audio)
@@ -255,6 +266,9 @@ func (b build) parts() ([]ffmpeg.Part, []model.Chapter) {
 		if one {
 			parts[i].Name = model.OneLine(b.book.Chapters[i].Title)
 		}
+	}
+	if b.book.Chosen != nil {
+		return parts, b.book.Chosen.Chapters
 	}
 	if one {
 		return parts, nil // the driver knows better where each begins
@@ -288,15 +302,22 @@ func (b build) key(parts []ffmpeg.Part, chapters []model.Chapter) string {
 }
 
 // cover has the picture come along: a file beside the sound, or what was in a
-// file that is joined, as the m4b has it no more.
+// file that is joined, as the m4b has it no more. One of Audible takes its
+// place; the own goes to the trash with the folder.
 func (b build) cover(from *plan.BookFiles) error {
+	if sum := b.book.Wanted().Cover; sum != "" {
+		picture, _, err := b.s.in.Waiting.Cover(b.book.Folder, sum)
+		if err == nil && !b.written(from, picture) {
+			err = errPicture
+		}
+		return err
+	}
 	name := b.book.CoverFrom
 	if name == "" {
 		return nil
 	}
-	folder := path.Dir(from.Path)
 	if !scan.Music(name) {
-		side := plan.Side{From: b.at(name), Sum: b.sumOf(name), Path: path.Join(folder, model.CoverStem+strings.ToLower(path.Ext(name)))}
+		side := plan.Side{From: b.at(name), Sum: b.sumOf(name), Path: path.Join(path.Dir(from.Path), model.CoverStem+strings.ToLower(path.Ext(name)))}
 		from.Sides = append(from.Sides, side)
 		return nil
 	}
@@ -308,9 +329,16 @@ func (b build) cover(from *plan.BookFiles) error {
 	if err != nil {
 		return err
 	}
-	front := scan.Front(pictures)
-	if ext := scan.PictureExt(front); ext != "" {
-		from.Written = append(from.Written, plan.Written{Path: path.Join(folder, model.CoverStem+ext), Content: string(front)})
-	}
+	b.written(from, scan.Front(pictures)) // one that is none stays behind
 	return nil
+}
+
+// written makes a picture the cover file, if it can be one.
+func (b build) written(from *plan.BookFiles, picture []byte) bool {
+	ext := scan.PictureExt(picture)
+	if ext == "" {
+		return false
+	}
+	from.Written = append(from.Written, plan.Written{Path: path.Join(path.Dir(from.Path), model.CoverStem+ext), Content: string(picture)})
+	return true
 }

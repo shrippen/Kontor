@@ -75,12 +75,12 @@ var notDone = []struct {
 	why   string
 	known error
 }{
-	{"draft", books.ErrDraft}, {"notnow", books.ErrNotNow}, {"nopreview", books.ErrNoPreview}, {"noplan", books.ErrNoPlan},
-	{"offer", books.ErrOffer}, {"full", jobs.ErrFull},
+	{"series", books.ErrSeries}, {"draft", books.ErrDraft}, {"late", books.ErrLate}, {"notnow", books.ErrNotNow}, {"nopreview", books.ErrNoPreview}, {"noplan", books.ErrNoPlan},
+	{"settled", books.ErrSettled}, {"offer", books.ErrOffer}, {"seen", books.ErrSeen}, {"full", jobs.ErrFull},
 }
 
-// refuseBook shows the page once more, with the reason: what was typed is in
-// its fields again.
+// refuseBook shows the page once more, with the reason. What was typed is
+// saved and in its fields again, except for ErrLate, which says so.
 func (s *server) refuseBook(w http.ResponseWriter, r *http.Request, folder string, err error) {
 	for _, reason := range notDone {
 		if !errors.Is(err, reason.known) {
@@ -92,7 +92,7 @@ func (s *server) refuseBook(w http.ResponseWriter, r *http.Request, folder strin
 			return
 		}
 		status := http.StatusConflict
-		if reason.known == books.ErrDraft {
+		if errors.Is(err, books.ErrDraft) {
 			status = http.StatusBadRequest
 		}
 		data.Refused = reason.why

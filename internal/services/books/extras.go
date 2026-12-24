@@ -1,0 +1,263 @@
+package books
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"time"
+
+	"kontor/internal/drivers/audible"
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+)
+
+// The cover and the chapters of Audible. The rest of an answer counts without
+// them, and the browser never loads from there: the page shows Kontor's copy.
+//
+//	AskBook ─► offer, with chapters ──Take─► chosen: key of the m4b (build.go)
+//	    └────► picture in the database ──Take─► draft.Cover: cover.jpg beside it
+
+// Fields that are no text.
+const (
+	fieldCover    BookField = "cover"
+	fieldChapters BookField = "chapters"
+)
+
+const (
+	// chaptersOff is how far apart the lengths of the sound may be: more is
+	// another edition, or an intro more, and the chapters begin elsewhere.
+	chaptersOff = 2 * time.Second
+	maxChapters = 2000
+	maxAddress  = 1000 // characters
+)
+
+// loadCover loads the picture at an address and notes its sum in the offer: one
+// address may have another picture tomorrow.
+func (s *Service) loadCover(ctx context.Context, offer *model.BookOffer, address string) []repos.Cover {
+	if address == "" {
+		return nil
+	}
+	var picture, thumb []byte
+	err := error(audible.ErrPicture)
+	if len(address) <= maxAddress {
+		picture, err = s.in.Audible.Cover(ctx, address)
+	}
+	if err == nil {
+		thumb = scan.Small(picture).Thumb
+	}
+	if err == nil && len(thumb) == 0 {
+		err = audible.ErrPicture // broken behind its head
+	}
+	if err != nil {
+		offer.NoCover = string(reasonOf(err))
+		return nil
+	}
+	sum := sha256.Sum256(picture)
+	offer.Cover = hex.EncodeToString(sum[:])
+	return []repos.Cover{{Sum: offer.Cover, Picture: picture, Thumb: thumb}}
+}
+
+func (s *Service) loadChapters(ctx context.Context, offer *model.BookOffer, shop string) {
+	found, length, err := s.in.Audnexus.Chapters(ctx, offer.ASIN, shop)
+	switch why := reasonOf(err); why {
+	case "":
+		if offer.Chapters = cleanChapters(found, length); offer.Chapters == nil && len(found) > 0 {
+			offer.NoChapters = string(reasonOdd)
+		}
+	case reasonUnknown: // the book is there, so it has none
+	default:
+		offer.NoChapters = string(why)
+	}
+}
+
+// cleanChapters keeps foreign chapters only if all can stand in an m4b: the
+// first at 0, each after the one before.
+func cleanChapters(found []model.Chapter, length time.Duration) *model.BookChapters {
+	if len(found) == 0 || len(found) > maxChapters || found[0].Start != 0 {
+		return nil
+	}
+	out := &model.BookChapters{Length: length}
+	for i, chapter := range found {
+		chapter.Title = line(chapter.Title)
+		if chapter.Title == "" || i > 0 && chapter.Start <= found[i-1].Start {
+			return nil
+		}
+		out.Chapters = append(out.Chapters, chapter)
+	}
+	return out
+}
+
+// chaptersFit says whether chapters are for the sound of the files.
+func chaptersFit(book model.WaitingBook, chapters *model.BookChapters) bool {
+	return joins(book) && chapters != nil && (chapters.Length-book.Length).Abs() <= chaptersOff &&
+		chapters.Chapters[len(chapters.Chapters)-1].Start < book.Length
+}
+
+// Extra is a cover or chapters to choose. Preset says Audible's are marked.
+type Extra struct{ Preset bool }
+
+// CoverChoice is the cover to choose, or nil. Audible's is marked if the book
+// has none, or one of Audible already.
+func (a Arrival) CoverChoice() *Extra {
+	if a.Offer == nil || a.Offer.Cover == "" {
+		return nil
+	}
+	refused := a.Taken != nil && a.Taken.Cover == a.Offer.Cover
+	return &Extra{Preset: a.Wanted().Cover != "" || a.CoverFrom == "" && !refused}
+}
+
+// ChapterChoice are the chapters to choose, or nil. Its own are marked,
+// unless the owner took Audible's before.
+func (a Arrival) ChapterChoice() *Extra {
+	if a.Offer == nil || !chaptersFit(a.WaitingBook, a.Offer.Chapters) {
+		return nil
+	}
+	return &Extra{Preset: a.Chosen != nil}
+}
+
+// Source is where a field, the cover or the chapters come from.
+type Source string
+
+const (
+	sourceOwn     Source = "" // the files, or what the owner entered
+	sourceAudible Source = "audible"
+)
+
+// Picks are what the owner chose of an offer. A cover or chapters the page did
+// not offer are not named: they stay.
+type Picks struct {
+	ASIN string // of the offer
+	Seen string // Arrival.Seen of the page, always needed
+	From map[BookField]Source
+	// Newer says of a field as stored that the page showed another.
+	Newer func(field BookField, stored string) bool
+}
+
+// newer asks for the part with the series: they are chosen together.
+func (p Picks) newer(name BookField, stored map[BookField]string) bool {
+	return p.Newer(name, stored[name]) || name == FieldSeries && p.Newer(FieldPart, stored[FieldPart])
+}
+
+// ErrSeen means the offer, the cover or the chapters are not those the page
+// showed.
+var ErrSeen = errors.New("another offer, cover or chapters than the page showed")
+
+// Seen is a short hash of the offer, the cover and the chapters the page shows,
+// chosen ones too: files and other windows change them.
+func (a Arrival) Seen() string {
+	data, _ := json.Marshal([]any{a.Offer, a.CoverFrom, a.Color, a.BookEntry.Chapters, a.BookEntry.Length, a.Wanted().Cover, a.Chosen}) // plain values
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:8])
+}
+
+// Take keeps the edits and puts fields of an offer into the draft. A field
+// edited on the same page stays: what the owner writes goes before what was
+// marked. So does one stored since the page was opened; those are returned.
+func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookField, err error) {
+	err = s.settle(folder, edits, func(book *model.WaitingBook) error {
+		if book.Offer == nil {
+			return ErrSettled
+		}
+		if book.Offer.ASIN != picks.ASIN {
+			return ErrOffer
+		}
+		if picks.Seen != seen(*book) {
+			return ErrSeen
+		}
+		draft, offer := book.Wanted(), book.Offer.Book
+		stored := Texts(draft)
+		for _, f := range dataFields {
+			switch {
+			case picks.From[f.name] != sourceAudible || edits.has(f.name) || f.text(offer) == "" || f.same(draft, offer):
+			case picks.newer(f.name, stored):
+				newer = append(newer, f.name)
+			default:
+				f.take(&draft, offer)
+			}
+		}
+		chosen := picks.extras(*book, &draft)
+		redraft(book, draft)
+		rechapter(book, chosen)
+		book.Taken, book.Offer = &offer, nil
+		return nil
+	})
+	return newer, err
+}
+
+// extras puts the picked cover into the draft and returns the chapters picked.
+func (p Picks) extras(book model.WaitingBook, draft *model.Book) *model.BookChapters {
+	now, chosen := Arrival{WaitingBook: book, Joins: joins(book)}, book.Chosen
+	cover, coverPicked := p.From[fieldCover]
+	chapters, chaptersPicked := p.From[fieldChapters]
+	if coverPicked && now.CoverChoice() != nil {
+		draft.Cover = ""
+		if cover == sourceAudible {
+			draft.Cover = book.Offer.Cover
+		}
+	}
+	if chaptersPicked && now.ChapterChoice() != nil {
+		chosen = nil
+		if chapters == sourceAudible {
+			chosen = book.Offer.Chapters
+		}
+	}
+	return chosen
+}
+
+// seen is Arrival.Seen of a book as it is stored now.
+func seen(book model.WaitingBook) string { return Arrival{WaitingBook: book}.Seen() }
+
+// TakeOwn gives a book the cover or the chapters of its files back, if the page
+// showed those it has now (Arrival.Seen). Nothing is left to do the second time.
+func (s *Service) TakeOwn(folder string, edits Edits, shown string, what BookField) error {
+	return s.settle(folder, edits, func(book *model.WaitingBook) error {
+		own := what == fieldCover && book.Wanted().Cover == "" || what == fieldChapters && book.Chosen == nil
+		if !own && shown != seen(*book) {
+			return ErrSeen
+		}
+		switch what {
+		case fieldCover:
+			draft := book.Wanted()
+			draft.Cover = ""
+			redraft(book, draft)
+		case fieldChapters:
+			rechapter(book, nil)
+		}
+		return nil
+	})
+}
+
+// settle keeps the edits and changes the book, if nothing works on it.
+func (s *Service) settle(folder string, edits Edits, change func(*model.WaitingBook) error) error {
+	s.turn.Lock()
+	defer s.turn.Unlock()
+	found, err := s.save(folder, edits)
+	if err == nil {
+		err = found.free()
+	}
+	if err != nil {
+		return err
+	}
+	return s.in.Waiting.Change(folder, change)
+}
+
+// rechapter gives a book other chapters, nil for its own: another m4b.
+func rechapter(book *model.WaitingBook, chosen *model.BookChapters) {
+	if !reflect.DeepEqual(book.Chosen, chosen) {
+		book.Chosen, book.Plan = chosen, 0
+	}
+}
+
+// OfferedCover returns the small copy of a cover of Audible Kontor keeps for a
+// book, by the sum of the picture; empty if there is none.
+func (s *Service) OfferedCover(folder, sum string) ([]byte, error) {
+	if s.in == nil {
+		return nil, ErrNoBook
+	}
+	_, thumb, err := s.in.Waiting.Cover(folder, sum)
+	return thumb, err
+}

@@ -87,7 +87,7 @@ func (s *Service) Save(folder string, edits Edits) error {
 }
 
 // save comes first in all the owner asks for: refused or not, what he typed
-// is kept. The caller holds turn until the job is queued, so no other request
+// is kept, unless the book is on its way out (ErrLate). The caller holds turn until the job is queued, so no other request
 // changes the fields in between.
 func (s *Service) save(folder string, edits Edits) (Arrival, error) {
 	found, err := s.Arrival(folder)
@@ -95,7 +95,7 @@ func (s *Service) save(folder string, edits Edits) (Arrival, error) {
 		return found, err
 	}
 	if found.Storing || found.Open != 0 {
-		return found, ErrNotNow // it leaves the inbox as its preview says
+		return found, ErrLate
 	}
 	err = s.in.Waiting.Change(folder, func(book *model.WaitingBook) error {
 		redraft(book, edits.on(book.Wanted()))

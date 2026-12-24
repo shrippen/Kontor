@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"net/http"
 	"net/url"
@@ -111,7 +112,13 @@ func apart(parts []model.BookFile) bool {
 }
 
 func (s *server) arrivalCover(w http.ResponseWriter, r *http.Request) {
-	found, err := s.books.Arrival(r.URL.Query().Get(folderField))
+	folder := r.URL.Query().Get(folderField)
+	if sum := r.URL.Query().Get(pictureField); sum != "" {
+		thumb, err := s.books.OfferedCover(folder, sum)
+		s.picture(w, r, thumb, err)
+		return
+	}
+	found, err := s.books.Arrival(folder)
 	s.picture(w, r, found.Thumb, err)
 }
 
@@ -154,7 +161,8 @@ func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if err := s.books.AskStore(folder, id); err != nil {
+	// Gone, the book was taken in: the button was pressed twice.
+	if err := s.books.AskStore(folder, id); err != nil && !errors.Is(err, books.ErrNoBook) {
 		s.refuseBook(w, r, folder, err)
 		return
 	}

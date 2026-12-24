@@ -16,7 +16,7 @@ type WaitingBooks struct{ db *sql.DB }
 // NewWaitingBooks returns the store on d.
 func NewWaitingBooks(d *sql.DB) *WaitingBooks { return &WaitingBooks{db: d} }
 
-const waitingCols = "folder, library, entry, problem, draft, work, plan, search, offer, taken"
+const waitingCols = "folder, library, entry, problem, draft, work, plan, search, offer, taken, chapters"
 
 // All returns every book that waits, by its folder.
 func (r *WaitingBooks) All() ([]model.WaitingBook, error) {
@@ -59,7 +59,7 @@ func getWaiting(from querier, folder string) (model.WaitingBook, error) {
 type Preview string
 
 const (
-	KeepPreview Preview = "keep"
+	KeepPreview Preview = "keep" // unless more of them can be read now
 	DropPreview Preview = "drop" // its files changed
 )
 
@@ -95,17 +95,36 @@ func openStates() string {
 	return string(out)
 }
 
-// Put stores what the files of a book say. The draft stays. done is false if a
-// change moved some since the look: then nothing is stored.
+// Put stores what the files of a book say. The draft stays, the preview only if
+// it is one of what they say now. done is false if a change moved some since
+// the look: then nothing is stored.
 func (r *WaitingBooks) Put(look Look, book model.WaitingBook, preview Preview) (done bool, err error) {
 	entry, err := json.Marshal(book.BookEntry)
 	if err != nil {
 		return false, err
 	}
-	return did(r.db.Exec(`INSERT INTO waiting_books (folder, library, entry, problem) SELECT ?1, ?5, ?6, ?7 WHERE `+untouched+`
-		ON CONFLICT (folder) DO UPDATE SET library = ?5, entry = ?6, problem = ?7,
-			work = iif(?8 = 'keep', work, ''), plan = iif(?8 = 'keep', plan, 0)`,
-		book.Folder, look.last, look.open, openStates(), book.Library, string(entry), book.Problem, preview))
+	err = db.Tx(r.db, func(tx *sql.Tx) error {
+		before, err := getWaiting(tx, book.Folder)
+		if err != nil && !errors.Is(err, ErrNoBook) {
+			return err
+		}
+		done, err = did(tx.Exec(`INSERT INTO waiting_books (folder, library, entry, problem) SELECT ?1, ?5, ?6, ?7 WHERE `+untouched+`
+			ON CONFLICT (folder) DO UPDATE SET library = ?5, entry = ?6, problem = ?7,
+				work = iif(?8 = 'keep', work, ''), plan = iif(?8 = 'keep', plan, 0)`,
+			book.Folder, look.last, look.open, openStates(), book.Library, string(entry), book.Problem, preview))
+		if err != nil || !done || before.Plan == 0 {
+			return err
+		}
+
+		// Read back, as JSON may change a text: both are what the page shows.
+		now, err := getWaiting(tx, book.Folder)
+		if err != nil || now.SamePreview(before) {
+			return err
+		}
+		_, err = tx.Exec("UPDATE waiting_books SET plan = 0 WHERE folder = ?", book.Folder)
+		return err
+	})
+	return done, err
 }
 
 // Gone forgets a book whose folder a look did not find. done is false if a
@@ -122,9 +141,16 @@ func did(res sql.Result, err error) (bool, error) {
 	return n > 0, err
 }
 
+// Cover is a picture of Audible: whole, and small for the page.
+type Cover struct {
+	Sum            string // of Picture
+	Picture, Thumb []byte
+}
+
 // Change lets change alter what is not of the files: draft, work, plan, search,
-// offer and taken. Nothing else comes in between; an error leaves all as it was.
-func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) error) error {
+// offer, taken and chosen. Nothing else comes in between; an error leaves all as
+// it was. Of the covers, new ones too, those of draft and offer are kept.
+func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) error, covers ...Cover) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		book, err := getWaiting(tx, folder)
 		if err != nil {
@@ -133,8 +159,8 @@ func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) err
 		if err := change(&book); err != nil {
 			return err
 		}
-		var texts [4]any
-		for i, part := range []any{book.Draft, book.Search, book.Offer, book.Taken} {
+		var texts [5]any
+		for i, part := range []any{book.Draft, book.Search, book.Offer, book.Taken, book.Chosen} {
 			data, err := json.Marshal(part)
 			if err != nil {
 				return err
@@ -143,10 +169,27 @@ func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) err
 				texts[i] = ""
 			}
 		}
-		_, err = tx.Exec("UPDATE waiting_books SET draft = ?, search = ?, offer = ?, taken = ?, work = ?, plan = ? WHERE folder = ?",
+		_, err = tx.Exec("UPDATE waiting_books SET draft = ?, search = ?, offer = ?, taken = ?, chapters = ?, work = ?, plan = ? WHERE folder = ?",
 			append(texts[:], book.Work, book.Plan, folder)...)
-		return err
+		if err != nil {
+			return err
+		}
+		return keepCovers(tx, book, covers)
 	})
+}
+
+func keepCovers(tx *sql.Tx, book model.WaitingBook, covers []Cover) error {
+	for _, c := range covers {
+		if _, err := tx.Exec("INSERT OR REPLACE INTO waiting_covers (folder, sum, picture, thumb) VALUES (?, ?, ?, ?)", book.Folder, c.Sum, c.Picture, c.Thumb); err != nil {
+			return err
+		}
+	}
+	var offered string
+	if book.Offer != nil {
+		offered = book.Offer.Cover
+	}
+	_, err := tx.Exec("DELETE FROM waiting_covers WHERE folder = ? AND sum NOT IN (?, ?)", book.Folder, book.Wanted().Cover, offered)
+	return err
 }
 
 // SetPlan keeps the preview of a book and the folder of RootWork it needs;
@@ -159,6 +202,16 @@ func (r *WaitingBooks) SetPlan(folder, work string, plan int64) error {
 	return err
 }
 
+// Cover is a picture of Audible kept for a book, whole and small; empty if
+// there is none with this sum.
+func (r *WaitingBooks) Cover(folder, sum string) (picture, thumb []byte, err error) {
+	err = r.db.QueryRow("SELECT picture, thumb FROM waiting_covers WHERE folder = ? AND sum = ?", folder, sum).Scan(&picture, &thumb)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, nil
+	}
+	return picture, thumb, err
+}
+
 // Drop forgets a book that was taken in.
 func (r *WaitingBooks) Drop(folder string) error {
 	_, err := r.db.Exec("DELETE FROM waiting_books WHERE folder = ?", folder)
@@ -167,8 +220,8 @@ func (r *WaitingBooks) Drop(folder string) error {
 
 func scanWaiting(row scanner) (model.WaitingBook, error) {
 	var out model.WaitingBook
-	var folder, entry, draft, search, offer, taken string
-	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan, &search, &offer, &taken); err != nil {
+	var folder, entry, draft, search, offer, taken, chapters string
+	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan, &search, &offer, &taken, &chapters); err != nil {
 		return out, err
 	}
 	if err := json.Unmarshal([]byte(entry), &out.BookEntry); err != nil {
@@ -176,7 +229,7 @@ func scanWaiting(row scanner) (model.WaitingBook, error) {
 	}
 	// JSON has no name that is not UTF-8: it holds another there.
 	out.Folder = folder
-	return out, errors.Join(optional(draft, &out.Draft), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken))
+	return out, errors.Join(optional(draft, &out.Draft), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken), optional(chapters, &out.Chosen))
 }
 
 // optional reads a JSON column where "" is nil.

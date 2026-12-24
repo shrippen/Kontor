@@ -700,7 +700,7 @@ arrival.others.hint: "Mit in die Bibliothek kommt nur das Cover. Alles andere ge
 arrival.unheard: "Diese Audiodateien liegen in versteckten Ordnern. Sie kommen nicht in die m4b, gehen aber mit in den Papierkorb. Gehören sie zum Buch, lege sie in einen Ordner, dessen Name nicht mit einem Punkt beginnt:"
 arrival.aside: "Versteckte Dateien: %s"
 arrival.data: Daten von Audible
-arrival.data.hint: "Kontor fragt nur, wenn du einen Knopf drückst. Es schickt den ersten Autor und den Titel aus den Feldern oben, oder die ASIN, dazu das Land der Bibliothek. Deine Angaben oben bleiben dabei gespeichert."
+arrival.data.hint: "Kontor fragt nur, wenn du einen Knopf drückst. Es schickt den ersten Autor und den Titel aus den Feldern oben, oder die ASIN, dazu das Land der Bibliothek. Zum gewählten Buch lädt es auch das Cover von Amazon. Deine Angaben oben bleiben dabei gespeichert."
 arrival.data.search: Nach Autor und Titel suchen
 arrival.data.asin: Zur ASIN nachschlagen
 arrival.data.asking: Audible wird gefragt …
@@ -711,14 +711,28 @@ arrival.data.failed.busy: Audible hat gerade zu viele Anfragen. Versuche es spä
 arrival.data.failed.answer: Audible antwortet anders als erwartet. Vielleicht hat es seine Schnittstelle geändert.
 arrival.data.failed.unknown: Dieses Buch gibt es bei Audible in dem Land nicht, das für die Bibliothek eingestellt ist.
 arrival.data.failed.away: Audible ist nicht zu erreichen oder gestört.
+arrival.data.failed.odd: "Audible nennt welche, aber sie passen so in keine m4b, etwa weil eines keinen Namen hat."
+arrival.data.failed.picture: "Das Bild ist zu groß, kein JPEG oder PNG oder liegt nicht bei Amazon."
+arrival.data.nocover: Das Cover von Audible fehlt.
+arrival.data.nochapters: Die Kapitel von Audible fehlen.
+arrival.data.misfit: "Die Kapitel von Audible sind für eine Aufnahme von %s, deine Dateien dauern %s. Kontor bietet sie nur an, wenn beides höchstens zwei Sekunden auseinanderliegt und jedes Kapitel vor dem Ende beginnt."
+arrival.data.files: Aus den Dateien
+arrival.data.taken: Von Audible übernommen.
+arrival.data.own.cover: Cover der Dateien nehmen
+arrival.data.no.cover: Ohne Cover einlagern
+arrival.data.own.chapters: Kapitel der Dateien nehmen
 arrival.reload: Eingaben behalten und neu laden
 arrival.refused.felder: "Du hast Felder geändert. Sie sind gespeichert, aber die Vorschau galt den alten: Lass dir eine neue zeigen."
-arrival.refused.draft: "Titel und Autor braucht jedes Buch, das Jahr hat vier Ziffern, die ASIN zehn Zeichen, und ein Teil braucht eine Reihe. Deine Eingaben sind gespeichert."
+arrival.refused.draft: "Titel und Autor braucht jedes Buch, das Jahr hat vier Ziffern und beginnt nicht mit 0, die ASIN zehn Zeichen, und ein Teil braucht eine Reihe. Deine Eingaben sind gespeichert."
 arrival.refused.notnow: An diesem Buch arbeitet Kontor gerade. Versuche es danach noch einmal.
+arrival.refused.late: "Was du geändert hast, ist nicht gespeichert: Das Buch wird gerade eingelagert, so wie seine Vorschau es zeigte."
+arrival.refused.settled: "Diese Auswahl ist erledigt: Sie wurde schon übernommen, oder du hast Audible danach neu gefragt. Die Felder zeigen, was jetzt gilt; deine Eingaben sind gespeichert."
+arrival.refused.series: "Die Reihe endet auf eine andere Nummer, als im Feld Teil steht. Das Regal zeigte nur eine davon: Nimm die falsche heraus. Deine Eingaben sind gespeichert."
 arrival.newer: "Diese Felder waren inzwischen anders gespeichert, als die Seite zeigte, und sind so geblieben:"
 arrival.refused.nopreview: "Es gibt keine Vorschau mehr, weil sich Felder oder Dateien geändert haben. Lass dir eine neue zeigen."
 arrival.refused.noplan: Es gibt inzwischen eine andere Vorschau. Prüfe sie, bevor du einlagerst.
 arrival.refused.offer: "Audible wurde inzwischen etwas anderes gefragt. Übernommen ist nichts, deine Eingaben sind gespeichert."
+arrival.refused.seen: "Was Audible anbietet, das Cover oder die Kapitel sind nicht mehr die, die diese Seite zeigte. Übernommen ist nichts, deine Eingaben sind gespeichert: Wähle noch einmal."
 arrival.refused.full: "Es warten schon zu viele Aufträge. Deine Eingaben sind gespeichert, versuche es gleich noch einmal."
 arrival.data.failed.own: "Audible hat geantwortet, aber Kontor konnte die Antwort nicht speichern. Das Protokoll nennt den Grund."
 arrival.data.found: "Treffer für Autor „%s“ und Titel „%s“."
@@ -730,7 +744,7 @@ arrival.data.off: "Laut Audible dauert dieses Buch %s, deine Dateien dauern %s: 
 arrival.data.pick: Auswählen
 arrival.data.pick.of: "%s auswählen"
 arrival.data.offer: "Audible zu „%s“ (%s)"
-arrival.data.choose: "Wähle für jedes Feld. Vorgemerkt ist Audible, außer wo du das Feld selbst geändert hast. Was du oben gerade änderst, bleibt in jedem Fall."
+arrival.data.choose: "Wähle für jedes Feld. Vorgemerkt ist Audible, außer wo du das Feld selbst geändert hast. Bei Cover und Kapiteln sind es die der Dateien, wenn das Buch welche hat. Was du oben gerade änderst, bleibt in jedem Fall."
 arrival.data.take: Auswahl in die Felder übernehmen
 arrival.data.same: Audible sagt dasselbe wie deine Angaben.
 arrival.data.field.title: Titel

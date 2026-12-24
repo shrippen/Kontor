@@ -34,10 +34,14 @@ var (
 	ErrProblem = errors.New("this folder is not one book")
 	// ErrDraft means a field of the owner cannot be right.
 	ErrDraft = errors.New("a field of the book is wrong")
+	// ErrSeries means the name of the series ends in another number than its part.
+	ErrSeries = fmt.Errorf("%w: a series with two numbers", ErrDraft)
+	// ErrLate means what was typed is not kept: the book leaves the inbox.
+	ErrLate = fmt.Errorf("%w: it is taken in as its preview says", ErrNotNow)
 )
 
 var (
-	draftYear = regexp.MustCompile(`^\d{4}$`)
+	draftYear = regexp.MustCompile(`^[1-9]\d{3}$`)
 	draftASIN = regexp.MustCompile(`^[A-Z0-9]{10}$`)
 )
 
@@ -218,6 +222,10 @@ func complete(book model.Book) error {
 		if series.Name == "" {
 			return ErrDraft // a part of nothing
 		}
+		// The shelf would show one of the two.
+		if _, number := model.SplitSeries(series.Name); number != "" {
+			return ErrSeries
+		}
 	}
 	return nil
 }
@@ -227,6 +235,9 @@ func (s *Service) AskStore(folder string, id int64) error {
 	s.turn.Lock()
 	defer s.turn.Unlock()
 	found, err := s.Arrival(folder)
+	if err == nil && found.Storing && found.Plan == id {
+		return nil // pressed twice
+	}
 	if err == nil {
 		err = found.free()
 	}

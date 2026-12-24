@@ -157,3 +157,71 @@ func TestArrivalLocked(t *testing.T) {
 		t.Errorf("%d fields locked", n)
 	}
 }
+
+// A page opened before the book was taken in says that what was typed in it is
+// not kept.
+func TestArrivalLateTyped(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	a.send(t, "vorschau", fogForm())
+	found := a.idle(fogArrival)
+	old := a.window(t)
+	if _, err := a.db.Exec("UPDATE changes SET state = ? WHERE id = ?", model.StateStuck, found.Change.ID); err != nil {
+		t.Fatal(err)
+	}
+	const lost = "ist nicht gespeichert"
+	for _, button := range []string{"vorschau", "speichern", "einlagern"} {
+		old.Set("change", strconv.FormatInt(found.Change.ID, 10))
+		if _, body := postBody(t, a.server, "/eingang/hoerbuch/"+button, old); strings.Contains(body, lost) {
+			t.Errorf("%s: nothing was typed", button)
+		}
+	}
+	old.Set("beschreibung", "Typed late.")
+	for _, button := range []string{"vorschau", "speichern", "einlagern"} {
+		status, body := postBody(t, a.server, "/eingang/hoerbuch/"+button, old)
+		if status != http.StatusConflict || !strings.Contains(body, lost) {
+			t.Errorf("%s: %d, not told that it is lost", button, status)
+		}
+	}
+}
+
+// Sent twice, a choice is done, cover included: the page does not say that
+// nothing was taken.
+func TestArrivalTakenTwice(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	shop := a.ask(t)
+	shop.book.Cover, shop.cover = "https://m.example/f.jpg", testkit.Cover(t)
+	form := a.window(t)
+	form.Set("treffer", "B000000002")
+	a.send(t, "holen", form)
+	form = a.window(t)
+	form.Set("angebot", "B000000002")
+	form.Set("aus.cover", "audible")
+	a.send(t, "uebernehmen", form)
+	status, body := postBody(t, a.server, "/eingang/hoerbuch/uebernehmen", form)
+	if status != http.StatusConflict || strings.Contains(body, "Übernommen ist nichts") || !strings.Contains(body, "Diese Auswahl ist erledigt") {
+		t.Errorf("%d, not told that it is done", status)
+	}
+	if got := a.wanted(t); got.Cover == "" || got.Date != "2021" {
+		t.Errorf("%+v", got)
+	}
+}
+
+// A series that ends in a number and another part would be two numbers: the
+// page says why there is no preview. A year of zeros is none.
+func TestArrivalOddFields(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	form := fogForm()
+	form.Set("reihe", "Rain #2")
+	form.Set("teil", "3")
+	if status, body := postBody(t, a.server, "/eingang/hoerbuch/vorschau", form); status != http.StatusBadRequest || !strings.Contains(body, "endet auf eine andere Nummer") {
+		t.Errorf("two numbers: %d", status)
+	}
+	form.Set("teil", "2")
+	form.Set("jahr", "0000")
+	if status := post(t, a.server, "/eingang/hoerbuch/vorschau", form, "same-origin"); status != http.StatusBadRequest {
+		t.Errorf("year 0000: %d", status)
+	}
+}

@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"kontor/internal/drivers/audible"
@@ -36,6 +36,8 @@ const (
 var (
 	// ErrOffer means the page showed what Audible said before, or of another book.
 	ErrOffer = errors.New("not the newest answer about this book")
+	// ErrSettled means there is none any more: taken, or asked anew.
+	ErrSettled = fmt.Errorf("%w: there is none", ErrOffer)
 	// ErrNoWords means there is neither author nor title to search for.
 	ErrNoWords = errors.New("neither author nor title to search for")
 	errOwn     = errors.New("the answer could not be kept")
@@ -43,14 +45,16 @@ var (
 	ErrASIN = errors.New("not an ASIN: ten letters and digits")
 )
 
-// Audible finds books by author and title (drivers/audible).
+// Audible finds books by author and title, and loads covers (drivers/audible).
 type Audible interface {
 	Search(ctx context.Context, author, title, shop string) ([]model.Book, error)
+	Cover(ctx context.Context, address string) ([]byte, error)
 }
 
-// Audnexus tells all of one book (drivers/audnexus).
+// Audnexus tells all of one book, and its chapters (drivers/audnexus).
 type Audnexus interface {
 	Book(ctx context.Context, asin, shop string) (model.Book, error)
+	Chapters(ctx context.Context, asin, shop string) ([]model.Chapter, time.Duration, error)
 }
 
 // Reason is why Audible was asked in vain; the page has a text for each.
@@ -61,6 +65,8 @@ const (
 	reasonAnswer  Reason = "answer"  // it has another form than it used to
 	reasonUnknown Reason = "unknown" // no such ASIN in this country
 	reasonOwn     Reason = "own"     // the answer came, but Kontor could not keep it
+	reasonPicture Reason = "picture" // the cover is none
+	reasonOdd     Reason = "odd"     // chapters no m4b can have
 	reasonAway    Reason = "away"    // not reached, or out of order
 )
 
@@ -74,6 +80,8 @@ func reasonOf(err error) Reason {
 		return reasonAnswer
 	case errors.Is(err, audnexus.ErrUnknown):
 		return reasonUnknown
+	case errors.Is(err, audible.ErrPicture):
+		return reasonPicture
 	case errors.Is(err, errOwn):
 		return reasonOwn
 	}
@@ -82,7 +90,8 @@ func reasonOf(err error) Reason {
 
 // AskSearch keeps the edits and queues a search for the author and title.
 func (s *Service) AskSearch(folder string, edits Edits) error {
-	return s.ask(folder, edits, func(book model.Book) (question, error) {
+	return s.ask(folder, edits, func(now Arrival) (question, error) {
+		book := now.Wanted()
 		var author string
 		if len(book.Authors) > 0 {
 			author = book.Authors[0]
@@ -99,7 +108,7 @@ func (s *Service) AskSearch(folder string, edits Edits) error {
 					search.Books = append(search.Books, hit)
 				}
 			}
-			return func(book *model.WaitingBook) { book.Search, book.Offer = search, nil }, err
+			return answer{note: func(book *model.WaitingBook) { book.Search, book.Offer = search, nil }}, err
 		}, nil
 	})
 }
@@ -107,32 +116,42 @@ func (s *Service) AskSearch(folder string, edits Edits) error {
 // AskBook keeps the edits and queues reading what Audible says of the book
 // with this ASIN; "" is the one in the fields.
 func (s *Service) AskBook(folder string, edits Edits, asin string) error {
-	return s.ask(folder, edits, func(book model.Book) (question, error) {
-		asin := cmp.Or(asin, book.ASIN)
+	return s.ask(folder, edits, func(now Arrival) (question, error) {
+		asin := cmp.Or(asin, now.Wanted().ASIN)
 		if !draftASIN.MatchString(asin) {
 			return nil, ErrASIN
 		}
 		return func(ctx context.Context, shop string) (answer, error) {
 			found, err := s.in.Audnexus.Book(ctx, asin, shop)
 			if err != nil {
-				return nil, err
+				return answer{}, err
 			}
+			address := found.Cover
 			if found = cleanBook(found); found.ASIN != asin || found.Title == "" {
-				return nil, fmt.Errorf("%w: asked for %s, got %q %q", audnexus.ErrAnswer, asin, found.ASIN, found.Title)
+				return answer{}, fmt.Errorf("%w: asked for %s, got %q %q", audnexus.ErrAnswer, asin, found.ASIN, found.Title)
 			}
-			return func(book *model.WaitingBook) { book.Offer = &found }, nil
+			offer := &model.BookOffer{Book: found}
+			covers := s.loadCover(ctx, offer, address)
+			if now.Joins { // a finished m4b keeps those it has
+				s.loadChapters(ctx, offer, shop)
+			}
+			// Cut short, what is missing did not fail.
+			return answer{func(book *model.WaitingBook) { book.Offer = offer }, covers}, ctx.Err()
 		}, nil
 	})
 }
 
-// question asks a shop; answer notes with the book what came of it.
-type (
-	question func(ctx context.Context, shop string) (answer, error)
-	answer   func(*model.WaitingBook)
-)
+// question asks a shop.
+type question func(ctx context.Context, shop string) (answer, error)
+
+// answer notes with the book what came of it, and has the covers to keep.
+type answer struct {
+	note   func(*model.WaitingBook)
+	covers []repos.Cover
+}
 
 // ask queues the question that about makes of the fields.
-func (s *Service) ask(folder string, edits Edits, about func(model.Book) (question, error)) error {
+func (s *Service) ask(folder string, edits Edits, about func(Arrival) (question, error)) error {
 	s.turn.Lock()
 	defer s.turn.Unlock()
 	found, err := s.save(folder, edits)
@@ -147,18 +166,18 @@ func (s *Service) ask(folder string, edits Edits, about func(model.Book) (questi
 	case found.Asking:
 		return ErrNotNow
 	}
-	put, err := about(found.Wanted())
+	put, err := about(found)
 	if err != nil {
 		return err
 	}
 
 	shop := s.shelves[found.Library].Shop
 	return s.in.Asks.Add(jobs.Job{Kind: askAudible, Key: folder, Run: func(ctx context.Context) error {
-		note, err := put(ctx, shop)
+		got, err := put(ctx, shop)
 		if err != nil {
 			return err
 		}
-		err = s.in.Waiting.Change(folder, func(book *model.WaitingBook) error { note(book); return nil })
+		err = s.in.Waiting.Change(folder, func(book *model.WaitingBook) error { got.note(book); return nil }, got.covers...)
 		if errors.Is(err, repos.ErrNoBook) {
 			return nil // the book left the inbox meanwhile
 		}
@@ -222,61 +241,13 @@ func (a Arrival) Choices() []Choice {
 	var out []Choice
 	mine, files := a.Wanted(), a.Book.Clean()
 	for _, f := range dataFields {
-		if f.text(*a.Offer) == "" || f.same(mine, *a.Offer) {
+		if f.text(a.Offer.Book) == "" || f.same(mine, a.Offer.Book) {
 			continue
 		}
 		byHand := !f.same(mine, files) && (a.Taken == nil || !f.same(mine, *a.Taken))
-		out = append(out, Choice{Field: f.name, Mine: f.text(mine), Theirs: f.text(*a.Offer), Preset: !byHand})
+		out = append(out, Choice{Field: f.name, Mine: f.text(mine), Theirs: f.text(a.Offer.Book), Preset: !byHand})
 	}
 	return out
-}
-
-// Picks are what the owner chose of an offer, on a page that may be old.
-type Picks struct {
-	ASIN   string      // of the offer
-	Fields []BookField // to take from it
-	// Newer says of a field as stored that the page showed another.
-	Newer func(field BookField, stored string) bool
-}
-
-// Take keeps the edits and puts fields of an offer into the draft. A field
-// edited on the same page stays: what the owner writes goes before what was
-// marked. So does one stored since the page was opened; those are returned.
-func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookField, err error) {
-	s.turn.Lock()
-	defer s.turn.Unlock()
-	found, err := s.save(folder, edits)
-	if err == nil {
-		err = found.free()
-	}
-	if err != nil {
-		return nil, err
-	}
-	err = s.in.Waiting.Change(folder, func(book *model.WaitingBook) error {
-		if book.Offer == nil || book.Offer.ASIN != picks.ASIN {
-			return ErrOffer
-		}
-		draft := book.Wanted()
-		stored := Texts(draft)
-		for _, f := range dataFields {
-			switch {
-			case !slices.Contains(picks.Fields, f.name) || edits.has(f.name) || f.text(*book.Offer) == "" || f.same(draft, *book.Offer):
-			case picks.newer(f.name, stored):
-				newer = append(newer, f.name)
-			default:
-				f.take(&draft, *book.Offer)
-			}
-		}
-		redraft(book, draft)
-		book.Taken, book.Offer = book.Offer, nil
-		return nil
-	})
-	return newer, err
-}
-
-// newer asks for the part with the series: they are chosen together.
-func (p Picks) newer(name BookField, stored map[BookField]string) bool {
-	return p.Newer(name, stored[name]) || name == FieldSeries && p.Newer(FieldPart, stored[FieldPart])
 }
 
 var paragraphs = regexp.MustCompile(`\n{3,}`)

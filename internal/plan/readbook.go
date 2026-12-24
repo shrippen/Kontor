@@ -1,7 +1,7 @@
 package plan
 
 import (
-	"regexp"
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,9 +12,6 @@ import (
 
 // tagAudibleASIN is read where ASIN is missing.
 const tagAudibleASIN = "AUDIBLE_ASIN"
-
-// numbered finds the part in a name such as "Fog Saga #2.5".
-var numbered = regexp.MustCompile(`^(.*\S)\s*#\s*(\d\S*)$`)
 
 // ReadBook is the reverse of BookTags: what the tags of an audio file say of
 // its book. Files tagged for audiobookshelf by others may name the series as
@@ -34,13 +31,8 @@ func ReadBook(tags model.Tags) model.Book {
 
 	// "Fog Saga #2; All Books #7" is in two; the first is the main one.
 	name, _, _ := strings.Cut(firstTag(tags, seriesTags...), ";")
-	part := firstTag(tags, partTags...)
-	if found := numbered.FindStringSubmatch(name); found != nil {
-		name = found[1]
-		if part == "" {
-			part = found[2]
-		}
-	}
+	name, number := model.SplitSeries(name)
+	part := cmp.Or(firstTag(tags, partTags...), number)
 	if name = strings.TrimSpace(name); name != "" {
 		book.Series = []model.BookSeries{{Name: name, Part: part}}
 	}

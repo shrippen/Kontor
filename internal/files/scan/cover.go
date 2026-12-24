@@ -129,6 +129,9 @@ func PictureExt(data []byte) string {
 	return pictureExts[format]
 }
 
+// Small makes the small copy of a picture; an empty one if it is broken.
+func Small(data []byte) model.Cover { return thumb(data) }
+
 // Readable says whether the file at place is a picture that can be shown.
 // One of more than hugePixels is judged by its head alone: too big to
 // decode is not broken.
