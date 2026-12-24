@@ -148,15 +148,22 @@ func TestFetchAtOnce(t *testing.T) {
 	}
 }
 
-// A click while a pass hands over what is new queues nothing twice, neither
-// the release the pass is at nor one it comes to later.
-func TestFetchAtOnceWithPass(t *testing.T) {
+// twoNew watches Ann with two new albums, asked for but not yet handed over.
+func twoNew(t *testing.T, now time.Time) *world {
+	t.Helper()
 	w := newWorld(t)
 	watchToFetch(t, w, model.WatchFetch)
 	w.source.groups[ann] = []model.ReleaseGroup{album("1", today()), album("2", today())}
-	now := time.Now()
 	w.pass(t, now) // asks for the releases; no source to fetch from yet
 	w.getter.ready = true
+	return w
+}
+
+// A click while a pass hands over what is new queues nothing twice, neither
+// the release the pass is at nor one it comes to later.
+func TestFetchAtOnceWithPass(t *testing.T) {
+	now := time.Now()
+	w := twoNew(t, now)
 
 	clicked := make(chan struct{})
 	slow := &slowGetter{getter: w.getter}
@@ -173,6 +180,38 @@ func TestFetchAtOnceWithPass(t *testing.T) {
 	w.Service.getter = slow
 	w.pass(t, now)
 	<-clicked
+
+	slices.Sort(w.getter.queued)
+	if want := []string{"Ann – Title 1 – hires", "Ann – Title 2 – hires"}; !reflect.DeepEqual(w.getter.queued, want) {
+		t.Errorf("queued %d: %q", len(w.getter.queued), w.getter.queued)
+	}
+}
+
+// A pass that starts while a click is queueing waits for it: it does not
+// work from a list read before the click was kept.
+func TestPassDuringFetch(t *testing.T) {
+	now := time.Now()
+	w := twoNew(t, now)
+
+	passed := make(chan struct{})
+	slow := &slowGetter{getter: w.getter}
+	slow.during = func(string) {
+		go func() {
+			defer close(passed)
+			if err := w.Pass(context.Background(), now); err != nil {
+				t.Error(err)
+			}
+		}()
+		select { // a pass that has to wait for the click ends after it
+		case <-passed:
+		case <-time.After(time.Second):
+		}
+	}
+	w.Service.getter = slow
+	if err := w.Fetch(ann, album("1", "").ID); err != nil {
+		t.Fatal(err)
+	}
+	<-passed
 
 	slices.Sort(w.getter.queued)
 	if want := []string{"Ann – Title 1 – hires", "Ann – Title 2 – hires"}; !reflect.DeepEqual(w.getter.queued, want) {
