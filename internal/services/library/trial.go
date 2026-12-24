@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/settings"
 )
@@ -200,13 +201,18 @@ func (t *Trial) count(f first, now, then spot) {
 // spot is where rules want a track; empty when its tags give no path.
 type spot struct{ dir, file string }
 
-// place works out where rules want an album, told by its first track.
+// place works out where rules want an album, told by its first track. An
+// album in that very folder, however its letters are written, stays in it.
 func place(rules *paths.Rules, f first, among *paths.Catalogue) (spot, error) {
 	track, err := rules.TrackAmong(f.tags, path.Ext(f.name), among, f.folder)
 	if errors.Is(err, paths.ErrTags) {
 		return spot{}, nil
 	}
-	return spot{dir: path.Dir(track), file: path.Base(track)}, err
+	dir := path.Dir(track)
+	if model.SameFolder(dir, f.folder) {
+		dir = f.folder
+	}
+	return spot{dir: dir, file: path.Base(track)}, err
 }
 
 // users counts for a folder the album in it, read or not, and those that want
@@ -216,7 +222,7 @@ type users map[string]int
 func usersOf(folders []string) users {
 	out := users{}
 	for _, folder := range folders {
-		out[folder]++
+		out[model.FolderForm(folder)]++
 	}
 	return out
 }
@@ -224,12 +230,12 @@ func usersOf(folders []string) users {
 // want takes in that the album in from is wanted in to; "" is no folder.
 func (u users) want(from, to string) {
 	if to != "" && to != from {
-		u[to]++
+		u[model.FolderForm(to)]++
 	}
 }
 
 // clash says whether the album in from cannot go to to: another one is there,
 // or wants to go there too.
 func (u users) clash(from, to string) bool {
-	return to != "" && to != from && u[to] > 1
+	return to != "" && to != from && u[model.FolderForm(to)] > 1
 }

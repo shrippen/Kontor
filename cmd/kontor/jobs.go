@@ -198,8 +198,10 @@ func newWatch(d *sql.DB, mb *musicbrainz.Client, in *inbox.Service, getter watch
 }
 
 // work does what the owner asks for on the pages (store, move, undo), one
-// after the other; nothing while the read-only switch is on.
+// after the other; nothing while the read-only switch is on. The example of the
+// path rules changes nothing and has its own queue, so no music waits for it.
 func (a *app) work(ctx context.Context) {
+	go a.examples.Serve(ctx)
 	if a.set.ReadOnly {
 		return
 	}

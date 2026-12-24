@@ -1,6 +1,8 @@
 package library
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -9,12 +11,20 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
 	"kontor/internal/settings"
 )
 
 // exampleService knows the albums in these folders ("Artist/Album"), all of
 // 2001, under the rule $albumartist/$album.
 func exampleService(t *testing.T, folders ...string) *Service {
+	t.Helper()
+	s, _ := exampleIn(t, folders...)
+	return s
+}
+
+// exampleIn is exampleService with its database.
+func exampleIn(t *testing.T, folders ...string) (*Service, *sql.DB) {
 	t.Helper()
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
@@ -36,7 +46,7 @@ func exampleService(t *testing.T, folders ...string) *Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return New(albums, repos.NewMark(d), nil, rules)
+	return New(albums, repos.NewMark(d), nil, rules), d
 }
 
 const (
@@ -118,7 +128,7 @@ func TestExampleAnew(t *testing.T) {
 func TestExampleKept(t *testing.T) {
 	s := exampleService(t, "Ann/Fog")
 	var beat int64
-	s.UseBeat(func() (int64, error) { return beat, nil })
+	s.UseJobs(served(t), func() (int64, error) { return beat, nil })
 	first, err := s.Example(yearRules)
 	if err != nil || first.New != "Ann/2001 Fog" {
 		t.Fatalf("%+v, %v", first, err)
@@ -139,5 +149,63 @@ func TestExampleKept(t *testing.T) {
 	s.shown.last = &exampleJob{text: sameRules, beat: beat, done: make(chan struct{})}
 	if _, err := s.Example(sameRules); !errors.Is(err, ErrCounting) {
 		t.Error("the page waits:", err)
+	}
+}
+
+// served is a queue that runs its jobs until the test is over.
+func served(t *testing.T) *jobs.Queue {
+	t.Helper()
+	queue := jobs.New()
+	serve(t, queue)
+	return queue
+}
+
+func serve(t *testing.T, queue *jobs.Queue) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		queue.Serve(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+}
+
+// Only jobs work in the background: without them serving, no example comes.
+func TestExampleByJobs(t *testing.T) {
+	s := exampleService(t, "Ann/Fog")
+	queue := jobs.New()
+	s.UseJobs(queue, func() (int64, error) { return 0, nil })
+	if got, err := s.Example(yearRules); !errors.Is(err, ErrCounting) {
+		t.Fatalf("worked out beside the queue: %+v, %v", got, err)
+	}
+
+	serve(t, queue)
+	if got, err := s.Example(yearRules); err != nil || got.New != "Ann/2001 Fog" {
+		t.Errorf("%+v, %v", got, err)
+	}
+}
+
+// Work that failed is tried again, with nothing written meanwhile.
+func TestExampleRetried(t *testing.T) {
+	s, d := exampleIn(t, "Ann/Fog")
+	s.UseJobs(served(t), func() (int64, error) { return 0, nil })
+	rename := func(from, to string) {
+		t.Helper()
+		if _, err := d.Exec("ALTER TABLE " + from + " RENAME TO " + to); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rename("track_tags", "away")
+	if got, err := s.Example(yearRules); err == nil {
+		t.Fatalf("no tags, yet %+v", got)
+	}
+	rename("away", "track_tags")
+	if got, err := s.Example(yearRules); err != nil || got.New != "Ann/2001 Fog" {
+		t.Errorf("not tried again: %+v, %v", got, err)
 	}
 }

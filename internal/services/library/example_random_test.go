@@ -15,6 +15,9 @@ import (
 	"kontor/internal/testkit"
 )
 
+// composed is a name whose umlaut can also be written as two characters.
+const composed = "Bj\u00f6"
+
 // exampleRules are path rules with what makes one album's folder depend on
 // more than its own tags.
 var exampleRules = []string{
@@ -38,10 +41,13 @@ func randomLibrary(t *testing.T, r *rand.Rand) *repos.Albums {
 	var folders []string
 	used := map[string]bool{}
 	for i := range 1 + r.IntN(6) {
-		artist, title := pick("Ann", "Bo", "Ann?", "Ann*"), pick("Fog", "Fog?", "Fog*", "Sea", "2001")
+		artist, title := pick("Ann", "Bo", "Ann?", "Ann*", composed), pick("Fog", "Fog?", "Fog*", "Sea", "2001", composed)
 		tags := model.Tags{"ALBUM": {title}, "ALBUMARTIST": {artist}, "TITLE": {pick("A", "B")}, "DATE": {pick("2001", "2002", "")},
 			"COMPILATION": {pick("", "", "1")}, "DISCNUMBER": {pick("1", "2")}, "TRACKNUMBER": {"1"}}
 		folder := pick(artist+"/"+title, artist+"/2001 "+title, artist+"/2001", artist, "new/"+fmt.Sprint(i), planned(t, pick(exampleRules...), tags))
+		if r.IntN(3) == 0 {
+			folder = norm.NFD.String(folder) // as macOS writes an umlaut
+		}
 		if folder == "." || folder == "" || used[folder] {
 			folder = "other/" + fmt.Sprint(i)
 		}
@@ -137,6 +143,9 @@ func disagreement(t *testing.T, s *Service, inUse, text string) string {
 func againstList(t *testing.T, s *Service, listed []Move, example Example, moves bool) string {
 	t.Helper()
 	for _, m := range listed {
+		if m.New != m.Folder && norm.NFC.String(m.Folder) == norm.NFC.String(m.New) {
+			return fmt.Sprintf("listed a move to where it is: %+v", m)
+		}
 		if m.Folder == example.Folder && (m.New != example.New || m.Clash != example.Clash) {
 			return fmt.Sprintf("example %+v, listed %+v", example, m)
 		}

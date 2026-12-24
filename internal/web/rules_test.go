@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
@@ -183,7 +185,11 @@ func TestSpeedRules(t *testing.T) {
 	lib := library.New(albums, repos.NewMark(d), nil, rules(t))
 	pulse := repos.NewPulse(d)
 	defer pulse.Close()
-	lib.UseBeat(pulse.Beat)
+	queue := jobs.New()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go queue.Serve(ctx)
+	lib.UseJobs(queue, pulse.Beat)
 	server := serve(t, d, lib)
 
 	// The page is not held up by the example, which comes once it is there.

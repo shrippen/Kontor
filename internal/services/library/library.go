@@ -222,7 +222,7 @@ func (s *Service) escaped(f first, among *paths.Catalogue) (string, error) {
 	if errors.Is(err, paths.ErrTags) {
 		return "", nil
 	}
-	if err != nil || !strings.EqualFold(path.Dir(general), f.folder) {
+	if err != nil || !strings.EqualFold(model.FolderForm(path.Dir(general)), model.FolderForm(f.folder)) {
 		return "", err
 	}
 	return when, nil

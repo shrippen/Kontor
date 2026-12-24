@@ -74,3 +74,51 @@ func TestTryBad(t *testing.T) {
 		}
 	}
 }
+
+// decomposed is the folder of an album by "Bj\u00f6", "o" and the two dots apart.
+const decomposed = "Bjo\u0308/Sea"
+
+// decomposedAlbum is an album in that folder, in a catalogue of its own.
+func decomposedAlbum(t *testing.T) (*Service, model.Entry) {
+	t.Helper()
+	s := exampleService(t)
+	tags := model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bj\u00f6"}, "TITLE": {"A"}, "DATE": {"2001"}}
+	entry := model.Entry{Album: model.Album{Folder: decomposed, Title: "Sea"}, Tracks: []model.TrackRow{{Name: "1.flac", Track: model.Track{Tags: tags}}}}
+	if err := s.albums.Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	return s, entry
+}
+
+// An umlaut written as two characters names the same folder: the album is in
+// its place for the count, the list, the example and the maintenance.
+func TestTryDecomposed(t *testing.T) {
+	s, _ := decomposedAlbum(t)
+	for _, text := range []string{sameRules, "rules: [{path: '$albumartist/$album%aunique{}/$title'}]"} {
+		got, err := s.Try(text)
+		if err != nil || got.Off != 0 || got.OffNow != 0 || len(got.Moves) != 0 || got.Example.Folder != decomposed || got.Example.New != decomposed {
+			t.Errorf("%s: %+v, %v", text, got, err)
+		}
+	}
+	if err := s.want(); err != nil {
+		t.Fatal(err)
+	}
+	if wanted, err := s.albums.Wanted(); err != nil || len(wanted) != 0 {
+		t.Errorf("%+v, %v", wanted, err)
+	}
+}
+
+// Its folder is taken, also for one that would write the umlaut as one.
+func TestTakenDecomposed(t *testing.T) {
+	s, entry := decomposedAlbum(t)
+	entry.Album.Folder = "new/Sea"
+	if err := s.albums.Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.want(); err != nil {
+		t.Fatal(err)
+	}
+	if wanted, err := s.albums.Wanted(); err != nil || len(wanted) != 0 {
+		t.Errorf("a move onto its own folder: %+v, %v", wanted, err)
+	}
+}

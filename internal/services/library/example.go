@@ -1,13 +1,13 @@
 package library
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"time"
 
-	"golang.org/x/text/unicode/norm"
-
 	"kontor/internal/model"
+	"kontor/internal/services/jobs"
 )
 
 // exampleWait is how long a page waits for its example, which takes a look
@@ -26,11 +26,16 @@ type Example struct {
 	Clash                 bool   // New is taken: the album would stay
 }
 
+// askExample is the job that works the example out.
+const askExample jobs.Kind = "example"
+
 // remembered is the example last asked for; it holds until something is
 // written.
 type remembered struct {
+	queue *jobs.Queue // nil: nothing is kept, and every page works it out
+
 	mu   sync.Mutex
-	beat func() (int64, error) // nil: nothing is kept
+	beat func() (int64, error)
 	last *exampleJob
 }
 
@@ -42,9 +47,12 @@ type exampleJob struct {
 	err  error
 }
 
-// UseBeat lets the service keep an example until something is written, see
-// repos.Pulse. Call it before use.
-func (s *Service) UseBeat(beat func() (int64, error)) { s.shown.beat = beat }
+// UseJobs lets queue work the example out, and keep it until something is
+// written, see repos.Pulse. Call it before use; the queue must run beside
+// the pages, also while read-only, as it changes nothing.
+func (s *Service) UseJobs(queue *jobs.Queue, beat func() (int64, error)) {
+	s.shown.queue, s.shown.beat = queue, beat
+}
 
 // Example shows on one album what the rules in text do. It is that of Try,
 // worked out once; ErrCounting while that takes longer than a page may.
@@ -52,7 +60,7 @@ func (s *Service) Example(text string) (Example, error) {
 	if _, err := rulesOf(text); err != nil {
 		return Example{}, err
 	}
-	if s.shown.beat == nil {
+	if s.shown.queue == nil {
 		trial, err := s.Try(text)
 		return trial.Example, err
 	}
@@ -72,8 +80,8 @@ func (s *Service) Example(text string) (Example, error) {
 	return job.out, job.err
 }
 
-// exampleJob returns the work on the example of text, started if there is
-// none for what is stored now.
+// exampleJob returns the work on the example of text, queued if there is
+// none for what is stored now. One queued for before is dropped.
 func (s *Service) exampleJob(text string) (*exampleJob, error) {
 	beat, err := s.shown.beat()
 	if err != nil {
@@ -87,12 +95,17 @@ func (s *Service) exampleJob(text string) (*exampleJob, error) {
 	}
 
 	job := &exampleJob{text: text, beat: beat, done: make(chan struct{})}
-	s.shown.last = job
-	go func() {
+	run := func(context.Context) error {
 		defer close(job.done)
-		trial, err := s.Try(text)
+		trial, err := s.Try(job.text)
 		job.out, job.err = trial.Example, err
-	}()
+		return err
+	}
+	s.shown.queue.Stop(askExample, "")
+	if err := s.shown.queue.Add(jobs.Job{Kind: askExample, Run: run}); err != nil {
+		return nil, err
+	}
+	s.shown.last = job
 	return job, nil
 }
 
@@ -128,9 +141,7 @@ func pick(firsts []first, thens []spot, listed []Move, users users, hidden model
 	best := unfit
 	for i, f := range firsts {
 		to := thens[i]
-		// Folders that differ only in the Unicode form of a letter look
-		// the same; the maintenance proposes nothing there.
-		if to.dir == "" || hidden.Touches(f.folder) || to.dir != f.folder && norm.NFC.String(to.dir) == norm.NFC.String(f.folder) {
+		if to.dir == "" || hidden.Touches(f.folder) {
 			continue
 		}
 
