@@ -1,6 +1,10 @@
 package apply
 
-import "golang.org/x/sys/unix"
+import (
+	"os"
+
+	"golang.org/x/sys/unix"
+)
 
 // Temp is temp for the tests.
 var Temp = temp
@@ -25,6 +29,14 @@ func (w *Writer) HookChown(refuse func(path string, uid, gid int) error) {
 			return err
 		}
 		return changing(path, uid, gid)
+	}
+}
+
+// DropSetgid has the disk take setgid away without a word, as Linux does for a
+// user who is not in the group.
+func (w *Writer) DropSetgid() {
+	w.chmod = func(path string, mode os.FileMode) error {
+		return os.Chmod(path, mode&^os.ModeSetgid)
 	}
 }
 
