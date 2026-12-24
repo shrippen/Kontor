@@ -1,6 +1,3 @@
-{{define "navmain"}}<a href="/"{{if eq .Page "regal"}} aria-current="page"{{end}}>{{t .Lang "nav.shelf"}}</a><a href="/bibliothek"{{if eq .Page "bibliothek" "tags"}} aria-current="page"{{end}}>{{t .Lang "nav.library"}}</a><a href="/eingang"{{if eq .Page "eingang" "eintragen" "hoerbuch"}} aria-current="page"{{end}}>{{t .Lang "nav.inbox"}}</a><a href="/nachschub"{{if eq .Page "nachschub"}} aria-current="page"{{end}}>{{t .Lang "fetch.title"}}</a>{{end}}
-{{define "navmore"}}<a href="/kuenstler"{{if eq .Page "kuenstler" "diskografie"}} aria-current="page"{{end}}>{{t .Lang "nav.artists"}}</a>{{range .Books}}<a href="{{shelfURL .}}"{{if and (eq . $.Shelf) (ne $.Page "buchwartung")}} aria-current="page"{{end}}>{{.}}</a>{{end}}<a href="/wartung"{{if eq .Page "wartung" "buchwartung"}} aria-current="page"{{end}}>{{t .Lang "nav.upkeep"}}</a><a href="/verlauf"{{if eq .Page "verlauf" "aenderung"}} aria-current="page"{{end}}>{{t .Lang "nav.history"}}</a>{{end}}
-
 {{define "art"}}{{template "picture" (list .Color (coverURL .Folder))}}{{end}}
 
 {{/* picture is a cover: (its colour or "" for none, address). */}}

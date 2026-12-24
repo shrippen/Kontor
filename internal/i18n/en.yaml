@@ -114,6 +114,7 @@ care.sum: "%s findings in %s books."
 care.readonly: "Kontor shows what stands out. It changes nothing before you confirm a preview."
 care.books: To the books
 care.unread: "Books not read in full yet: %s. Findings may be missing there; the next scan tries again."
+care.none: Nothing to do for these audiobooks.
 care.partial: "Kontor has not read all folders of this library yet. A book that is missing here may still lie in one of them: findings that tell to move or rename are only shown after that."
 care.book: Book
 care.audio: Audio files
@@ -447,6 +448,7 @@ inbox.import.stuck: "stuck, see History"
 upkeep.albums: "Albums (%s)"
 upkeep.folders: "Folders without music (%s)"
 upkeep.none: "Nothing to do. What stands out about albums and audiobooks shows up here."
+upkeep.unread: "Not everything is read yet: whether anything needs doing shows after that."
 upkeep.checked: "Checked for damage: %s of %s files (at night, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."
 upkeep.show: Show

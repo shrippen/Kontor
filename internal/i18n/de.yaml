@@ -114,6 +114,7 @@ care.sum: "%s Befunde bei %s Büchern."
 care.readonly: "Kontor zeigt, was auffällt. Es ändert nichts, bevor du eine Vorschau bestätigst."
 care.books: Zu den Büchern
 care.unread: "Noch nicht ganz gelesene Bücher: %s. Dort können Befunde fehlen; das nächste Einlesen versucht es wieder."
+care.none: Bei diesen Hörbüchern ist nichts zu tun.
 care.partial: "Kontor hat noch nicht alle Ordner dieser Bibliothek eingelesen. In einem Ordner kann noch ein Buch liegen, das hier fehlt: Befunde, die zum Verschieben oder Umbenennen raten, zeigt Kontor erst danach."
 care.book: Buch
 care.audio: Audiodateien
@@ -447,6 +448,7 @@ inbox.import.stuck: "hängt, siehe Verlauf"
 upkeep.albums: "Alben (%s)"
 upkeep.folders: "Ordner ohne Musik (%s)"
 upkeep.none: "Nichts zu tun. Hier erscheint, was an Alben und Hörbüchern auffällt."
+upkeep.unread: "Noch nicht alles eingelesen: Ob etwas zu tun ist, zeigt sich erst danach."
 upkeep.checked: "Auf Schäden geprüft: %s von %s Dateien (nachts, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor zeigt die Vorschläge nur. Ändern wird es erst mit Vorschau, Schritt für Schritt bestätigt."
 upkeep.show: Zeigen
