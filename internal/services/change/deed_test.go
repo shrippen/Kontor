@@ -43,7 +43,7 @@ func TestDeeds(t *testing.T) {
 		"tags":         {model.Change{Kind: model.ChangeEdit, Steps: tagged("GENRE", "LYRICS")}, change.DeedTags, "", "", ""},
 		"words":        {model.Change{Kind: model.ChangeEdit, Steps: tagged("LYRICS")}, change.DeedLyrics, "", "", ""},
 		"cover": {model.Change{Kind: model.ChangeEdit, Steps: []model.Step{{Kind: model.StepMove, From: lib("A/cover.jpg"), To: trash("x/A/cover.jpg")}, {Kind: model.StepWrite, From: lib("A/cover.jpg"), To: lib("A/cover.jpg")}}},
-			change.DeedCover, "", "", ""},
+			change.DeedTags, "", "", ""},
 		"text":  {model.Change{Kind: model.ChangeText, Library: "Novels", Title: "Sea"}, change.DeedText, "Sea", "", ""},
 		"moved": {model.Change{Kind: model.ChangeMove, Library: "Novels", Title: "Sea"}, change.DeedMove, "Sea", "", ""},
 	} {
@@ -133,6 +133,7 @@ func TestDigestedFolders(t *testing.T) {
 		return change.View(c)
 	}
 	for want, from := range map[string][]string{"inbox:auto/Fog": {"auto/Fog/CD1/1.flac", "auto/Fog/CD2/1.flac", "auto/Fog/x.txt"}, "inbox:auto": {"auto/Fog/1.flac", "auto/Fog 2/1.flac"},
+		"inbox:auto/Box": {"auto/Box/Vol 1:/CD1/1.flac", "auto/Box/Vol 2:/CD1/1.flac"}, "inbox:auto/Vol 1:": {"auto/Vol 1:/CD1/1.flac", "auto/Vol 1:/CD2/1.flac"},
 		"inbox:": {"auto/Fog/1.flac", "preview/Fog/1.flac"}} {
 		if got := change.Digested(steps(from...)).Flows; len(got) != 1 || got[0].Source != want {
 			t.Errorf("%v: %+v, want %s", from, got, want)

@@ -110,7 +110,7 @@ func flowing(flows []Flow, step StepView) []Flow {
 // above is the folder two others lie in: "inbox:auto/Fog" for its CD1 and CD2.
 func above(a, b string) string {
 	for a != b && !strings.HasPrefix(b, a+"/") {
-		if a = folderOf(a); strings.HasSuffix(a, ":") {
+		if a = folderOf(a); a == string(rootOf(a))+":" {
 			return a
 		}
 	}

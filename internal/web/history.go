@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"kontor/internal/model"
-	"kontor/internal/services/change"
 	"kontor/internal/services/history"
 )
 
@@ -164,6 +163,9 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 	if row.Library != model.MusicLibrary {
 		ask.Text = joined{libraryName(row.Library), ask.Text}
 	}
+	if action == history.ActionRetry {
+		ask.Warn = append(ask.Warn, say{Key: "history.stuck.most"})
+	}
 	if action == history.ActionUndo {
 		newer, err := s.history.Newer(row.Entry)
 		if err == nil {
@@ -174,9 +176,7 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 			return
 		}
 	}
-	data := changeData{historyRow: *row, Digest: digestOf(row.Change, row.View), Ask: &ask}
-	data.Digest.Asks, data.Digest.Back = true, change.Reversal(row.Change)
-	data.Digest.Way = change.Digested(data.Digest.Back).Flows
+	data := changeData{historyRow: *row, Digest: askedDigest(row.Change, row.View), Ask: &ask}
 	s.render(w, r, "aenderung", "nav.history", data)
 }
 

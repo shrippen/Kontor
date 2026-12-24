@@ -49,6 +49,14 @@ func many(key string, count int) say {
 	return say{Key: key, Args: []any{count}}
 }
 
+// unit is the word below a big number: "Titel", or key + ".one" for a single.
+func unit(lang i18n.Lang, key string, count int) string {
+	if count == 1 {
+		return i18n.T(lang, key+".one")
+	}
+	return i18n.T(lang, key)
+}
+
 // question is what each page shows that asks before a change: the blocks "ask"
 // and "ask-yes".
 //
@@ -68,7 +76,7 @@ type question struct {
 
 	Action, Leave string // addresses
 	Fields        []formValue
-	Yes           string // key of the text of its button
+	Yes           string // key of the text of its button; "" where there is nothing to agree to
 	Risk          risk
 	Safe          string // key of the sentence about the way back
 }

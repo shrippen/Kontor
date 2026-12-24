@@ -45,7 +45,8 @@ func (r *Changes) OfBatch(b model.Batch, limit, offset int) ([]int64, error) {
 }
 
 // Samples returns up to limit changes of each of these batches without their
-// steps: first those that do not stand, then the newest.
+// steps: first those that need the owner, then all others that do not stand,
+// each the newest first.
 func (r *Changes) Samples(batches []model.Batch, limit int) (map[model.Batch][]model.Change, error) {
 	if len(batches) == 0 {
 		return nil, nil
@@ -55,9 +56,10 @@ func (r *Changes) Samples(batches []model.Batch, limit int) (map[model.Batch][]m
 		return nil, err
 	}
 	rows, err := r.db.Query(`SELECT batch, back, `+changeCols+` FROM changes JOIN (
-			SELECT id AS at, batch, back, state <> ? AS off, row_number() OVER (PARTITION BY library, batch, back ORDER BY state <> ? DESC, id DESC) AS place
+			SELECT id AS at, batch, back, row_number() OVER (PARTITION BY library, batch, back
+				ORDER BY CASE state WHEN ? THEN 0 WHEN ? THEN 0 WHEN ? THEN 2 WHEN ? THEN 3 ELSE 1 END, id DESC) AS place
 			FROM (`+batched+`) WHERE (library, batch, back) IN (SELECT value ->> 'Library', value ->> 'Run', value ->> 'Back' FROM json_each(?))
-		) ON at = id WHERE place <= ? ORDER BY off DESC, id DESC`, model.StateApplied, model.StateApplied, string(list), limit)
+		) ON at = id WHERE place <= ? ORDER BY place`, model.StateFailed, model.StateStuck, model.StateUndone, model.StateApplied, string(list), limit)
 	if err != nil {
 		return nil, err
 	}

@@ -133,7 +133,7 @@ func lineOffs(lang i18n.Lang, r historyRow) (out []off) {
 		count int
 	}{{model.StateStuck, r.Run.Stuck}, {model.StateFailed, r.Run.Failed}, {model.StateRunning, r.Run.Busy}, {model.StateUndone, r.Run.Undone}} {
 		if one.count > 0 {
-			out = append(out, off{one.state, number(lang, one.count) + " " + i18n.T(lang, "history.off."+string(one.state))})
+			out = append(out, off{one.state, many("history.off."+string(one.state), one.count).in(lang)})
 		}
 	}
 	return out
@@ -173,9 +173,8 @@ func dayName(lang i18n.Lang, now, t time.Time) string {
 func (s *server) rows(lines []history.Line) ([]historyRow, error) {
 	folders := map[string][]string{}
 	for _, l := range lines {
-		folders[l.Library] = append(folders[l.Library], l.Folder)
-		if l.Moves() {
-			folders[l.Library] = append(folders[l.Library], l.Replaces)
+		if at := homeOf(l.Entry); at != "" {
+			folders[l.Library] = append(folders[l.Library], at)
 		}
 	}
 	faces := map[string]map[string]model.Face{}
@@ -189,14 +188,8 @@ func (s *server) rows(lines []history.Line) ([]historyRow, error) {
 
 	out := make([]historyRow, 0, len(lines))
 	for _, l := range lines {
-		row, at := historyRow{Line: l}, l.Folder
-		face, ok := faces[l.Library][at]
-		if !ok && l.Moves() { // taken back, it lies where it came from
-			at = l.Replaces
-			face = faces[l.Library][at]
-		}
-		// A folder of the inbox may be called like one of the library.
-		if l.Deed != change.DeedLane && l.Deed != change.DeedTrash && l.Deed != change.DeedSplit {
+		row, at := historyRow{Line: l}, homeOf(l.Entry)
+		if face := faces[l.Library][at]; at != "" && isOf(face, l.Entry) {
 			row.Face, row.Cover = face, coverAt(l.Library, at)
 		}
 		if l.Run != nil && !l.Run.Back && s.books.CanBack(l.Library) {
@@ -205,6 +198,42 @@ func (s *server) rows(lines []history.Line) ([]historyRow, error) {
 		out = append(out, row)
 	}
 	return out, nil
+}
+
+// homeOf is the folder of the library the album or book of a change is in, as
+// far as the change tells; "" where it is in none or that is not sure.
+//
+//	Ann/x ─► Ann/Fog  applied: Ann/Fog, failed: Ann/x, stuck: ""
+func homeOf(e history.Entry) string {
+	stands, gone := e.State == model.StateApplied, e.State == model.StateUndone || e.State == model.StateFailed || e.State == model.StatePlanned
+	if e.Kind == model.ChangeUndo { // one that failed left all as the change had made it
+		stands, gone = gone, stands
+	}
+	switch e.Deed {
+	case change.DeedTags, change.DeedLyrics, change.DeedText, change.DeedJoin:
+		return e.Folder
+	case change.DeedStore:
+		if stands {
+			return e.Folder
+		}
+	case change.DeedMove:
+		if stands {
+			return e.Folder
+		}
+		if gone {
+			return e.Replaces
+		}
+	}
+	return ""
+}
+
+// isOf says whether what the catalogue has in the folder of a change is what the
+// change was about: another may have come there since.
+func isOf(face model.Face, e history.Entry) bool {
+	if e.Name == "" && e.Library == model.MusicLibrary && (e.Deed == change.DeedStore || e.Deed == change.DeedJoin) {
+		return true // the change names only the folder it came in
+	}
+	return face.Title != "" && (face.Title == e.Name || face.Title == e.Title || face.Title+" – "+face.By == e.Title)
 }
 
 func (s *server) faces(library string, folders []string) (map[string]model.Face, error) {

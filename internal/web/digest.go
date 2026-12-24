@@ -20,8 +20,31 @@ type digest struct {
 	Kept  int                // old versions in the trash, of a change that edits in place
 	Book  bool
 
-	Asks bool              // it asks whether all that goes back
-	Back []change.StepView // the steps that would take it back
+	State model.ChangeState
+	Asks  bool              // it asks whether all that goes back
+	Back  []change.StepView // the steps that would take it back
+	Plan  []change.StepView // for a question: all steps of the change
+}
+
+// Done says that the change stands: only then has any of this happened.
+func (d digest) Done() bool { return d.State == model.StateApplied }
+
+// Stuck says that some of it may be back already: the counts of a question are
+// the most there can be.
+func (d digest) Stuck() bool { return d.State == model.StateStuck }
+
+// Comes says that what is told is still to come; else it was to.
+func (d digest) Comes() bool {
+	return d.State == model.StatePlanned || d.State == model.StateRunning
+}
+
+// askedDigest is the digest of the question whether to take a change back: only
+// what can have happened goes back.
+func askedDigest(c model.Change, steps []change.StepView) digest {
+	out := digestOf(c, steps[:len(change.Reached(c))])
+	out.Asks, out.Back, out.Plan = true, change.Reversal(c), steps
+	out.Way = change.Digested(out.Back).Flows
+	return out
 }
 
 // swapRow is a line about a tag: the values that go and those that come. Files is how
@@ -91,7 +114,7 @@ func (d digest) New() (count int) {
 // digestOf tells a change by its steps. The tags of an edit the owner picked
 // himself: none is a detail.
 func digestOf(c model.Change, steps []change.StepView) digest {
-	out := digest{Digest: change.Digested(steps), Book: c.Library != model.MusicLibrary}
+	out := digest{Digest: change.Digested(steps), Book: c.Library != model.MusicLibrary, State: c.State}
 	for _, tag := range out.Tags {
 		switch {
 		case tag.Merges(): // what the files had is lost: always in the open

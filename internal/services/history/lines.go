@@ -19,7 +19,7 @@ type Line struct {
 type Run struct {
 	model.BatchSum
 	Deed change.Deed
-	Some []model.Change // first those that do not stand, then the newest
+	Some []model.Change // first those that need the owner, see repos.Samples
 }
 
 // Rest is how many changes Some leaves out.

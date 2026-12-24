@@ -36,6 +36,9 @@ func askShelve(kind shelveKind, rows []inbox.Shelving) question {
 		}
 		ask.Names = append(ask.Names, one)
 	}
+	if len(ask.Names) == 0 { // nothing to agree to: the page says why
+		return question{Title: say{Key: "confirm.none." + string(kind)}, Text: say{Key: "confirm.none"}, Stay: ask.Stay, Leave: ask.Leave}
+	}
 	ask.Title = many("confirm."+string(kind), len(ask.Names))
 	ask.Text = say{Key: "confirm.maybe"}
 	return ask

@@ -20,7 +20,6 @@ const (
 	DeedSplit  Deed = "split"  // or becomes several
 	DeedTags   Deed = "tags"   // tags of an album change
 	DeedLyrics Deed = "lyrics" // of them the words alone
-	DeedCover  Deed = "cover"  // only its cover
 	DeedText   Deed = "text"   // a text of a book is saved anew
 	DeedMove   Deed = "move"   // a book goes to another folder
 	DeedUndo   Deed = "undo"   // it takes back one that is no longer known
@@ -72,22 +71,16 @@ func targetsOf(c model.Change) (out []string) {
 	return out
 }
 
-// edited tells the words and the cover from all other tags.
+// edited tells the words from all other tags.
 func edited(c model.Change) Deed {
-	words, others, covers := false, false, false
+	words, others := false, false
 	for _, step := range c.Steps {
 		for name := range step.After {
 			words, others = words || name == model.TagLyrics, others || name != model.TagLyrics
 		}
-		covers = covers || step.Kind == model.StepWrite && model.IsCover(step.To.Rel)
 	}
-	switch {
-	case others:
-		return DeedTags
-	case words:
+	if words && !others {
 		return DeedLyrics
-	case covers:
-		return DeedCover
 	}
 	return DeedTags
 }
@@ -115,6 +108,27 @@ func NameOf(c model.Change) (name, by string) {
 	return name, by
 }
 
-// Reversal is what taking a change back does, step by step. One that got stuck
-// may have done only some of it: then only that goes back.
-func Reversal(c model.Change) []StepView { return View(plan.Reverse(c)) }
+// Reversal is what taking a change back does, step by step. Of one that got
+// stuck it is the most that can: see Reached.
+func Reversal(c model.Change) []StepView {
+	c.Steps = Reached(c)
+	return View(plan.Reverse(c))
+}
+
+// Reached is the steps of a change that can have run. The log notes each step
+// once it is done, in order, so one that got stuck may also have done the first
+// without a note, but none after it. What of them is back already only the disk
+// knows.
+//
+//	done, done, ?, –, – ─► the first three
+func Reached(c model.Change) []model.Step {
+	if c.State != model.StateStuck {
+		return c.Steps
+	}
+	for i, step := range c.Steps {
+		if step.ToSum == "" {
+			return c.Steps[:i+1]
+		}
+	}
+	return c.Steps
+}

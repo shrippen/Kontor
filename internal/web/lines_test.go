@@ -118,8 +118,6 @@ func kinds() map[string]struct {
 			{Kind: model.StepMove, From: at(model.RootLibrary, "Ann/Fog/1.flac"), To: at(model.RootTrash, "x/1.flac")},
 			{Kind: model.StepCopy, From: at(model.RootTrash, "x/1.flac"), To: at(model.RootLibrary, "Ann/Fog/1.flac"), Before: model.Tags{tag: {"a"}}, After: model.Tags{tag: {"b"}}}}}
 	}
-	cover := model.Change{Kind: model.ChangeEdit, Title: "Fog – Ann", Folder: "Ann/Fog", Steps: []model.Step{
-		{Kind: model.StepWrite, From: at(model.RootLibrary, "Ann/Fog/cover.jpg"), To: at(model.RootLibrary, "Ann/Fog/cover.jpg")}}}
 	joins := imported()
 	joins.Joins = []string{"3.flac"}
 	book := model.Change{Kind: model.ChangeImport, Library: "Novels", Title: "Sea", Folder: "Bob/Sea"}
@@ -138,7 +136,6 @@ func kinds() map[string]struct {
 		"split":  {change: shelve(at(model.RootInbox, "auto/Fog - A"), at(model.RootInbox, "auto/Fog - B")), done: "Fog geteilt", wish: "Fog teilen"},
 		"tags":   {change: edit("GENRE"), done: "Tags von Fog geändert", wish: "Tags von Fog ändern"},
 		"words":  {change: edit("LYRICS"), done: "Liedtexte von Fog geändert", wish: "Liedtexte von Fog ändern"},
-		"cover":  {change: cover, done: "Cover von Fog geändert", wish: "Cover von Fog ändern"},
 		"book":   {change: book, done: "Sea eingelagert", wish: "Sea einlagern"},
 		"text":   {change: text, done: "Text von Sea neu gespeichert", wish: "Text von Sea neu speichern"},
 		"move":   {change: move, done: "Sea verschoben", wish: "Sea verschieben"},

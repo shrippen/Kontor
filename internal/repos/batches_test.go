@@ -111,3 +111,24 @@ func TestWriters(t *testing.T) {
 		t.Errorf("%v", got)
 	}
 }
+
+// The changes of a run that need the owner come first, however many went back
+// after them.
+func TestSampleOrder(t *testing.T) {
+	log := NewChanges(testkit.Database(t))
+	states := []model.ChangeState{model.StateFailed, model.StateStuck, model.StateApplied, model.StateRunning, model.StateUndone, model.StateUndone, model.StateUndone}
+	for i, state := range states {
+		if _, err := log.Add(model.Change{Kind: model.ChangeMove, Run: 1, State: state, Folder: fmt.Sprint(i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := model.Batch{Run: 1}
+	some, err := log.Samples([]model.Batch{run}, 5)
+	got := ""
+	for _, c := range some[run] {
+		got += c.Folder
+	}
+	if err != nil || got != "10365" {
+		t.Errorf("%v %s", err, got)
+	}
+}
