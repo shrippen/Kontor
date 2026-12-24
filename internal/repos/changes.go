@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"strings"
 	"time"
 
@@ -312,7 +313,7 @@ func (r *Changes) PlannedEdit(folder string) (int64, error) {
 // stands, or 0. A change that replaces a folder writes it, and one that
 // replaced the folder this one wrote or replaced counts too. So does an
 // import of what was put into the inbox folder a shelve emptied, or stayed
-// there: what came back would count as imported.
+// there: what came back would count as imported. For the move of a book see near.
 func (r *Changes) Later(change model.Change) (int64, error) {
 	var id int64
 	args := append(r.inLibrary(), change.ID, model.ChangeUndo, model.StateApplied, change.Folder, change.Replaces, change.Folder, change.Replaces)
@@ -321,7 +322,11 @@ func (r *Changes) Later(change model.Change) (int64, error) {
 	if err == nil || !errors.Is(err, sql.ErrNoRows) {
 		return id, err
 	}
-	if change.Kind != model.ChangeShelve {
+	switch change.Kind {
+	case model.ChangeMove:
+		return r.near(change)
+	case model.ChangeShelve:
+	default:
 		return 0, nil
 	}
 
@@ -332,12 +337,35 @@ func (r *Changes) Later(change model.Change) (int64, error) {
 	return id, nil
 }
 
-// Arrived returns the last change after this one that put something into a folder
-// and still stands, or 0.
-func (r *Changes) Arrived(folder string, after int64) (int64, error) {
+// near returns a later change that put a book into a folder around the one a move
+// left or into it, or took one from there, and still stands, or 0. Out of order one
+// book would come to lie in the other, or could not go back:
+//
+//	1: Ann/Box/[P] ─► Ann/P, 2: Ann/x ─► Ann/Box        2 goes back first
+//
+// What lay there before, or came by hand, is no reason: the book goes back to where
+// it was.
+func (r *Changes) near(move model.Change) (int64, error) {
+	var around []any
+	for up := path.Dir(move.Replaces); up != "."; up = path.Dir(up) {
+		around = append(around, up)
+	}
+	var where []string
+	args := []any{r.library, move.ID, model.ChangeMove, model.ChangeImport, model.StateApplied}
+	for _, column := range []string{"folder", "replaces"} {
+		where = append(where, column+" >= ? AND "+column+" < ?") // as in BelowBusy
+		args = append(args, move.Replaces+"/", move.Replaces+"0")
+		if len(around) > 0 {
+			where = append(where, column+" IN (?"+strings.Repeat(", ?", len(around)-1)+")")
+			args = append(args, around...)
+		}
+	}
 	var id int64
-	err := r.db.QueryRow("SELECT coalesce(max(id), 0) FROM changes WHERE library = ? AND kind IN (?, ?) AND state = ? AND folder = ? AND id > ?",
-		r.library, model.ChangeMove, model.ChangeImport, model.StateApplied, folder, after).Scan(&id)
+	err := r.db.QueryRow("SELECT id FROM changes WHERE library = ? AND id > ? AND kind IN (?, ?) AND state = ? AND ("+
+		strings.Join(where, " OR ")+") ORDER BY id LIMIT 1", args...).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
 	return id, err
 }
 

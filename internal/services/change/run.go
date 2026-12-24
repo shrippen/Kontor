@@ -15,10 +15,11 @@ func (s *Service) NextRun() (int64, error) { return s.changes.NextRun() }
 // their steps.
 func (s *Service) OfRun(run int64) ([]model.Change, error) { return s.changes.OfRun(run) }
 
-// LaterError is ErrChanged with the later change of the folder that still stands.
+// LaterError is ErrChanged with the later change that still stands: of the folder, or
+// of one around or in that a book is to go back to.
 type LaterError struct{ ID int64 }
 
 func (e *LaterError) Error() string {
-	return fmt.Sprintf("%s: the album is from change %d now", ErrChanged, e.ID)
+	return fmt.Sprintf("%s: take change %d back first", ErrChanged, e.ID)
 }
 func (e *LaterError) Is(target error) bool { return target == ErrChanged }

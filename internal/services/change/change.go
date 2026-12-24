@@ -261,7 +261,7 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 	if later != 0 {
 		return change, &LaterError{ID: later}
 	}
-	if err := s.keepsOut(change); err != nil {
+	if err := s.way(change); err != nil {
 		return change, err
 	}
 

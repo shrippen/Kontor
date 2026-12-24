@@ -101,7 +101,8 @@ edit, cover, lyrics, moving folders, undo):
   that does not look for is refused while writing, and the files stay as they were.
 - Undo is a change like any other: the reverse steps, checked against the files as
   they are now. If a file is no longer exactly what the change wrote, it is refused.
-  A moved audiobook goes back into no other book and around none (`change/apart.go`).
+  A moved audiobook waits for later changes that put a book around or into its old folder, or
+  took one from there (`repos.Later`): the newest goes back first.
 - Unfinished changes of a library are repaired before anything else may write in it; another
   library does not wait for that. One that cannot be repaired now blocks its own album only.
   A change that failed only goes back, also after a crash. The library carries a mark, so an

@@ -100,6 +100,22 @@ func (s *Service) bare(folder, leaving model.Place) error {
 	return nil
 }
 
+// way makes sure no file or link stands where a folder above the one a book goes back
+// to would be: through a link it could land anywhere.
+func (s *Service) way(change model.Change) error {
+	if !change.Moves() {
+		return nil
+	}
+	name, err := scan.Obstacle(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Replaces})
+	if err != nil {
+		return fmt.Errorf("%w: %s: %w", ErrOccupied, name, err)
+	}
+	if name != "" {
+		return fmt.Errorf("%w: %s", ErrOccupied, name)
+	}
+	return nil
+}
+
 // lacking returns a name of the first list that the second lacks, or "".
 func lacking(names, in []string) string {
 	known := map[string]bool{}

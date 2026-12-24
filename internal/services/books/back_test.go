@@ -17,7 +17,17 @@ import (
 // movedAll moves the books of a library in one run, whose number is 1.
 func movedAll(t *testing.T, titles map[string]string) (w intake, before map[string]string) {
 	t.Helper()
+	return movedWith(t, titles, "")
+}
+
+// movedWith is movedAll with one more file, "" for none.
+func movedWith(t *testing.T, titles map[string]string, extra string) (w intake, before map[string]string) {
+	t.Helper()
 	w, begin := wrong(t, titles)
+	if extra != "" {
+		must(t, w.loose(extra))
+		w.rescan(t)
+	}
 	begin()
 	before = testkit.Tree(t, w.library())
 	picks, _, _ := w.moves(t)
@@ -249,7 +259,8 @@ func TestBackRunCrash(t *testing.T) {
 var since = map[string]struct {
 	do, put func(w intake) error
 	want    string
-	stale   bool // the catalogue has another folder for the book, as after the undo of a move
+	extra   string // a file of the book from the start
+	stale   bool   // the catalogue has another folder for the book, as after the undo of a move
 }{
 	"retagged": {do: func(w intake) error {
 		return os.WriteFile(w.annPath("A/A.m4b"), []byte("other tags"), 0o644)
@@ -286,6 +297,8 @@ var since = map[string]struct {
 	}, put: func(w intake) error {
 		return errors.Join(os.Rename(w.annPath("A/P"), w.annPath("P")), os.Rename(w.annPath("A/Q"), w.annPath("Q")))
 	}, want: "A new  | Ann/A/P Ann/A/Q"},
+	"audio beside a file of it": {do: func(w intake) error { return w.loose("A/extras/b.m4b") }, extra: "[A]/extras/map.pdf",
+		put: func(w intake) error { return os.Remove(w.annPath("A/extras/b.m4b")) }, want: "A new Ann/A/extras/b.m4b |"},
 	"loose audio, files in the old place": {do: func(w intake) error { return w.loose("[A]/x.pdf", "../l.m4b") },
 		put: func(w intake) error { return os.Remove(w.annPath("[A]/x.pdf")) }, want: "A old Ann/[A]/x.pdf |"},
 	"loose audio of the author, files in the old place": {do: func(w intake) error { return w.loose("[A]/x.pdf", "l.m4b") },
@@ -324,7 +337,7 @@ func TestBackSince(t *testing.T) {
 			if strings.Contains(c.want, " shut ") && os.Geteuid() == 0 && !unprivileged() {
 				t.Skip("root opens everything")
 			}
-			w, before := movedAll(t, map[string]string{"[A]": "A", "[B]": "B"})
+			w, before := movedWith(t, map[string]string{"[A]": "A", "[B]": "B"}, c.extra)
 			testkit.Audio(t, w.annPath("Other/a.m4b"), model.Tags{"ALBUM": {"Other"}, "ARTIST": {"Ann"}})
 			write(t, w.annPath("Other/desc.txt"), "x")
 			must(t, c.do(w))
@@ -461,8 +474,8 @@ func TestBackWay(t *testing.T) {
 	}
 }
 
-// Run 1 moved [P] out of a folder that has been another book's since: by run 2, or
-// by hand. It would lie in that book, so it stays; the order of the runs is told.
+// Run 1 moved [P] out of a folder that run 2 gave to another book: it would lie in
+// that one, so it stays until run 2 is taken back. One that came by hand is no reason.
 func TestBackInside(t *testing.T) {
 	w, begin := wrong(t, map[string]string{"Box/[P]": "P"})
 	begin()
@@ -478,25 +491,19 @@ func TestBackInside(t *testing.T) {
 		t.Fatal(got)
 	}
 
-	refused := func(later int64) {
-		t.Helper()
-		if _, err := w.changes[novels].Undo(1); err == nil || !strings.Contains(err.Error(), "Ann/Box") {
-			t.Errorf("alone: %v", err)
-		}
-		if got := w.back(t, 1); got != "0 of 1, P inside" {
-			t.Fatal(got)
-		}
-		if now, err := w.Fixing(novels); err != nil || toldBack(now.Skipped[0]) != "P inside  | Ann/Box" || now.Skipped[0].Later != later {
-			t.Errorf("%+v %v", now, err)
-		}
+	if _, err := w.changes[novels].Undo(1); err == nil || !strings.Contains(err.Error(), "change 2") {
+		t.Errorf("alone: %v", err)
 	}
-	refused(2)
+	if got := w.back(t, 1); got != "0 of 1, P later" {
+		t.Fatal(got)
+	}
+	if now, err := w.Fixing(novels); err != nil || now.Skipped[0].Later != 2 {
+		t.Errorf("%+v %v", now, err)
+	}
 	if got := w.back(t, 2); got != "1 of 1" {
 		t.Error(got)
 	}
 	must(t, os.Rename(w.annPath("x"), w.annPath("Box")))
-	refused(0)
-	must(t, os.Rename(w.annPath("Box"), w.annPath("x")))
 	if got := w.back(t, 1); got != "1 of 1" {
 		t.Error(got)
 	}
