@@ -2,6 +2,7 @@ package books
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path"
@@ -12,6 +13,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/change"
 )
 
 // FolderFix is a book that lies in another folder than the path rules want,
@@ -33,43 +35,72 @@ func (f FolderFix) to() string { return path.Join(f.Want, f.Name) }
 
 // Folders lists the books that do not lie where the path rules want them, by
 // folder: those that can be moved, and the others. can is false while nothing
-// may change.
+// may change. The files around them are looked for on the disk; where that
+// fails, the run still looks before it moves a book.
 //
 // A book whose place another one has is left out, even if that one is to move
 // away: "Ann/A" may go once "Ann/B" is gone, in the next run. Two that have each
 // other's place both stay.
-func (s *Service) Folders(library string) (fixes []FolderFix, left []FixSkip, can bool, err error) {
+func (s *Service) Folders(ctx context.Context, library string) (fixes []FolderFix, left []FixSkip, can bool, err error) {
 	lib, err := s.shelf(library)
 	if err != nil {
 		return nil, nil, false, err
 	}
-	partial := lib.partial.Load()
-	cards, err := lib.Books.Cards()
+	fixes, left, err = lib.misplaced()
 	if err != nil {
 		return nil, nil, false, err
 	}
-	files, err := lib.Books.Files()
-	if err != nil {
-		return nil, nil, false, err
+	can = s.in != nil && s.in.Fixes.Serving()
+	if len(fixes) == 0 {
+		return fixes, left, can, nil
 	}
 
-	rooms, up, parts := lib.rooms(cards), parentsOf(cards), partsOf(cards)
+	around, err := lib.besides(ctx, ".", fixes[0].up)
+	if err != nil {
+		slog.Warn("look for files around the books", "library", library, "err", err)
+		return fixes, left, can, nil
+	}
+	fixes = slices.DeleteFunc(fixes, func(fix FolderFix) bool {
+		files := around.of(fix)
+		if files != nil {
+			left = append(left, FixSkip{Folder: fix.Folder, Why: fixBeside, Beside: files})
+		}
+		return files != nil
+	})
+	slices.SortFunc(left, func(a, b FixSkip) int { return strings.Compare(a.Folder, b.Folder) })
+	return fixes, left, can, nil
+}
+
+// misplaced is what the catalogue alone knows for Folders.
+func (l *shelf) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
+	partial := l.partial.Load()
+	cards, err := l.Books.Cards()
+	if err != nil {
+		return nil, nil, err
+	}
+	files, err := l.Books.Files()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	rooms, up := l.rooms(cards), parentsOf(cards)
+	parts, again := partsOf(cards)
 	for i, book := range cards {
 		if sameName(rooms[i].want) == sameName(book.Folder) {
 			continue
 		}
 		book.Files = asBook(files[book.Folder])
 		why := noMove(book, rooms[i], partial)
-		if parts[i] && (why == "" || why == fixTaken) {
+		if parts[i] && (why == "" || why == fixTaken && !again[i]) {
 			why = fixParts
 		}
 		if why != "" {
-			left = append(left, FixSkip{Folder: book.Folder, Why: why})
+			left = append(left, FixSkip{Folder: book.Folder, Why: why, Want: rooms[i].want})
 			continue
 		}
-		to, err := lib.place(book.Tagged().Clean())
+		to, err := l.place(book.Tagged().Clean())
 		if err != nil {
-			return nil, nil, false, err // rooms had it
+			return nil, nil, err // rooms had it
 		}
 		fix := FolderFix{Title: book.Title, Want: up.spelled(rooms[i].want), up: up, Name: path.Base(to), Audio: book.Audio, book: book}
 		if first := book.Files[0].Name; book.Audio == 1 && isM4B(first) && path.Base(first) != fix.Name {
@@ -80,7 +111,7 @@ func (s *Service) Folders(library string) (fixes []FolderFix, left []FixSkip, ca
 	}
 	slices.SortFunc(fixes, func(a, b FolderFix) int { return strings.Compare(a.Folder, b.Folder) })
 	slices.SortFunc(left, func(a, b FixSkip) int { return strings.Compare(a.Folder, b.Folder) })
-	return fixes, left, s.in != nil && s.in.Fixes.Serving(), nil
+	return fixes, left, nil
 }
 
 // noMove says why a book is not moved, or "".
@@ -107,7 +138,7 @@ func noMove(book model.BookEntry, at room, partial bool) FixWhy {
 func (s *Service) AskFolders(library string, picks []Pick) error {
 	return s.askFixes(library, picks, repair{
 		offers: func(library string) (picks []Pick, left []FixSkip, can bool, err error) {
-			fixes, left, can, err := s.Folders(library)
+			fixes, left, can, err := s.Folders(context.Background(), library)
 			for _, fix := range fixes {
 				picks = append(picks, fix.Pick)
 			}
@@ -121,13 +152,13 @@ func (s *Service) AskFolders(library string, picks []Pick) error {
 // The catalogue learns it at once: the next book of the run may want into the
 // folder this one left, or came to.
 func (s *Service) fixFolder(ctx context.Context, lib *shelf, run int64, pick Pick) error {
-	fixes, left, _, err := s.Folders(lib.Name)
+	fixes, left, err := lib.misplaced()
 	if err != nil {
 		return err
 	}
 	i := slices.IndexFunc(fixes, func(fix FolderFix) bool { return fix.Pick == pick })
 	if i < 0 {
-		return leftOut(stays(pick, nil, left))
+		return stays(pick, nil, left)
 	}
 	fix := fixes[i]
 	now, err := lib.readNow(fix.book)
@@ -135,18 +166,29 @@ func (s *Service) fixFolder(ctx context.Context, lib *shelf, run int64, pick Pic
 		return err
 	}
 	if mixed(now.Tracks) {
-		return leftOut(fixMixed)
+		return FixSkip{Why: fixMixed}
 	}
 	if to, err := lib.placeNow(fix.book, now); err != nil {
 		return err
 	} else if sameName(to) != sameName(fix.to()) {
 		return errChanged
 	}
-	if err := lib.noneBeside(fix); err != nil {
-		return err
+	if top(fix.Folder) != fix.Folder {
+		around, err := lib.besides(ctx, top(fix.Folder), fix.up)
+		if err != nil {
+			return err
+		}
+		if files := around.of(fix); files != nil {
+			return FixSkip{Why: fixBeside, Beside: files}
+		}
 	}
 
-	held, err := lib.held(ctx, fix)
+	return lib.move(ctx, run, fix)
+}
+
+// move carries out what fixFolder made sure of.
+func (l *shelf) move(ctx context.Context, run int64, fix FolderFix) error {
+	held, err := l.held(ctx, fix)
 	if err != nil {
 		return err
 	}
@@ -155,14 +197,18 @@ func (s *Service) fixFolder(ctx context.Context, lib *shelf, run int64, pick Pic
 		return err
 	}
 	planned.Run = run
-	if planned, err = lib.Changes.Preview(planned, model.OriginOwner); err != nil {
+	planned, err = l.Changes.Preview(planned, model.OriginOwner)
+	if err == nil {
+		err = l.Changes.Apply(planned.ID)
+	}
+	if errors.Is(err, change.ErrOccupied) {
+		return FixSkip{Why: fixFull, Want: fix.Want}
+	}
+	if err != nil {
 		return err
 	}
-	if err := lib.Changes.Apply(planned.ID); err != nil {
-		return err
-	}
-	if err := lib.Books.Move(fix.Folder, fix.Want); err != nil {
-		slog.Warn("the catalogue learns of a moved book by the next scan", "library", lib.Name, "folder", fix.Want, "err", err)
+	if err := l.Books.Move(fix.Folder, fix.Want); err != nil {
+		slog.Warn("the catalogue learns of a moved book by the next scan", "library", l.Name, "folder", fix.Want, "err", err)
 	}
 	return nil
 }
@@ -197,7 +243,7 @@ func (l *shelf) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
 	var out []plan.Held
 	for _, name := range names {
 		if !utf8.ValidString(name) {
-			return nil, leftOut(fixName)
+			return nil, FixSkip{Why: fixName}
 		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

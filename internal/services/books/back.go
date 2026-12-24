@@ -85,7 +85,7 @@ func (l *shelf) takeBack(id int64) error {
 		{fs.ErrNotExist, backSince}, {change.ErrOccupied, backFull},
 	} {
 		if errors.Is(err, known.err) && !change.Unwritable(err) {
-			return leftOut(known.why)
+			return FixSkip{Why: known.why}
 		}
 	}
 	return err

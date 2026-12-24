@@ -123,6 +123,42 @@ func every(dir string, walk walker) ([]string, error) {
 	return out, err
 }
 
+// Outside names all that lies in a folder and below, by its path below the root,
+// but not what is in a folder that skip names. That is files, links and the like,
+// and folders that cannot be opened. No file is looked at. What goes meanwhile is
+// left out.
+func Outside(ctx context.Context, folders files.Folders, place model.Place, skip func(folder string) bool) ([]string, error) {
+	base, err := folders.Abs(model.Place{Root: place.Root, Rel: "."})
+	if err != nil {
+		return nil, err
+	}
+	dir, err := folders.Abs(place)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
+		rel, _ := filepath.Rel(base, abs) // abs is below base
+		rel = filepath.ToSlash(rel)
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case err != nil && abs == dir:
+			return plain(rel, err)
+		case errors.Is(err, fs.ErrNotExist):
+			return nil
+		case err == nil && entry.IsDir():
+			if abs != dir && skip(rel) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		out = append(out, rel)
+		return nil
+	})
+	return out, err
+}
+
 // Within says whether a place is a folder or would lie in it, whatever their
 // names say: the disk may not tell "Fog" from "fog", or a link leads there.
 func Within(folders files.Folders, folder, place model.Place) (bool, error) {

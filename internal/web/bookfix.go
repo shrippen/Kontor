@@ -82,7 +82,7 @@ func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (da
 	switch kind {
 	case model.BookHintFolder:
 		var fixes []books.FolderFix
-		fixes, data.Left, data.Can, err = s.books.Folders(library)
+		fixes, data.Left, data.Can, err = s.books.Folders(r.Context(), library)
 		if data.Can && idle {
 			data.Folders = fixes
 		}
