@@ -10,3 +10,7 @@ type Gaps struct {
 // Known says whether all is known. Who says that there is nothing to see or
 // to do asks this.
 func (g Gaps) Known() bool { return !g.Partial && len(g.Shut) == 0 && len(g.Unread) == 0 }
+
+// NamesKnown says whether all files and folders are known. That one could not
+// be read does not hide its name, so lists of names ask only this.
+func (g Gaps) NamesKnown() bool { return !g.Partial && len(g.Shut) == 0 }

@@ -44,6 +44,12 @@ const reasonsAt = "#grund"
 // upkeep shows what the albums need (L-09): one finding per kind, and the
 // albums of the kind picked with ?art=.
 func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
+	// Asked first: a scan that ends meanwhile must not vouch for older findings.
+	music, err := s.library.Gaps()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	hints, err := s.library.Hints()
 	if err != nil {
 		s.fail(w, err)
@@ -60,16 +66,12 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		}
 		albums[h.Card.Folder] = true
 	}
-	data := upkeepData{Albums: len(albums), Folders: len(bare)}
+	data := upkeepData{Albums: len(albums), Folders: len(bare), Music: music}
 	if data.Checked, data.Files, err = s.library.Checked(); err != nil {
 		s.fail(w, err)
 		return
 	}
 	data.Findings = findings(model.HintKinds, byKind)
-	if data.Music, err = s.library.Gaps(); err != nil {
-		s.fail(w, err)
-		return
-	}
 	if data.Why, err = s.why(data.Music); err != nil {
 		s.fail(w, err)
 		return

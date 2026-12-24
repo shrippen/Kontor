@@ -105,6 +105,9 @@ func (s sides) stall(to files.Folders, folder string, scan func(), runs func() b
 	}
 }
 
+// foldersPages list files and folders by their names alone.
+const foldersPages = "/wartung/ordner"
+
 // musicOnly are the other pages that may say that there is nothing, each with
 // how it says so. They know of the music alone.
 var musicOnly = map[string]string{
@@ -123,6 +126,7 @@ type gapCase struct {
 	at     string // the page that says why
 	says   string // why, "" when all is known
 	listed bool   // findings are there, so /wartung says neither
+	unread bool   // only a file could not be read: the lists of names are whole
 }
 
 // musicRead reads both sides, the start of most cases.
@@ -142,12 +146,12 @@ func gapCases() []gapCase {
 			}
 		}, at: "/wartung", says: "<code>Ann/Sea</code>"},
 		{name: "music damaged", do: func(s sides) { s.file(s.music, "Ann/Fog/1.flac", "broken"); musicRead(s) }, at: "/wartung",
-			says: `Noch nicht ganz gelesene Alben: 1.`, listed: true},
+			says: `Noch nicht ganz gelesene Alben: 1.`, listed: true, unread: true},
 		{name: "music cover unreadable", do: func(s sides) {
 			s.audio(s.music, "Ann/Fog/1.flac")
 			s.dangling(s.music, "Ann/Fog/cover.jpg")
 			musicRead(s)
-		}, at: "/wartung", says: `<a href="/album/Ann/Fog">Ann/Fog</a>`, listed: true},
+		}, at: "/wartung", says: `<a href="/album/Ann/Fog">Ann/Fog</a>`, listed: true, unread: true},
 		{name: "music still reading", do: func(s sides) {
 			musicRead(s)
 			s.stall(s.music, "Ann/Fog", func() { s.read(nil) }, func() bool { return s.lib.Progress().Total > 0 })
@@ -191,16 +195,24 @@ func newSides(t *testing.T) (sides, *httptest.Server) {
 	return s, server
 }
 
+// checkLists looks at the other pages: they say that there is nothing only
+// while they can know it.
+func (one gapCase) checkLists(t *testing.T, server *httptest.Server) {
+	t.Helper()
+	for path, nothing := range musicOnly {
+		_, body := get(t, server, path, "de")
+		known := one.says == "" || one.at == carePage || one.unread && strings.HasPrefix(path, foldersPages)
+		if strings.Contains(body, nothing) != known {
+			t.Errorf("%s: %q is there: %v", path, nothing, !known)
+		}
+	}
+}
+
 // check looks at what the pages say of the case.
 func (one gapCase) check(t *testing.T, server *httptest.Server) {
 	t.Helper()
 	_, upkeep := get(t, server, "/wartung", "de")
-	for path, nothing := range musicOnly {
-		_, body := get(t, server, path, "de")
-		if known := one.says == "" || one.at == carePage; strings.Contains(body, nothing) != known {
-			t.Errorf("%s: %q is there: %v", path, nothing, !known)
-		}
-	}
+	one.checkLists(t, server)
 	_, why := get(t, server, one.at, "de")
 	if one.says == "" {
 		if !strings.Contains(upkeep, "Nichts zu tun") || strings.Contains(upkeep, "Noch nicht alles eingelesen") {

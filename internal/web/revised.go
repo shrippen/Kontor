@@ -22,6 +22,12 @@ type revisedData struct {
 func (d revisedData) Rest() int { return d.All - len(d.Rows) }
 
 func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
+	// Asked first: a scan that ends meanwhile must not vouch for older rows.
+	gaps, err := s.library.Gaps()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	all, err := s.library.Revised()
 	if err != nil {
 		s.fail(w, err)
@@ -29,11 +35,6 @@ func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
 	}
 	data := revisedData{Rows: all[:min(len(all), upkeepRows)], All: len(all)}
 	if data.Asked, data.Known, err = s.library.AskedRevised(); err != nil {
-		s.fail(w, err)
-		return
-	}
-	gaps, err := s.library.Gaps()
-	if err != nil {
 		s.fail(w, err)
 		return
 	}

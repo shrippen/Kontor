@@ -26,6 +26,12 @@ type careData struct {
 // carePage is the maintenance page of a library of audiobooks (G-07).
 func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("library")
+	// Asked first: a scan that ends meanwhile must not vouch for older findings.
+	gaps, err := s.books.Gaps(name)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	hints, err := s.books.Hints(name)
 	if err != nil {
 		s.fail(w, err)
@@ -38,11 +44,7 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		byKind[h.Kind] = append(byKind[h.Kind], h)
 		folders[h.Book.Folder] = true
 	}
-	data := careData{Library: name, Books: len(folders), Hints: len(hints), Findings: findings(model.BookHintKinds, byKind)}
-	if data.Gaps, err = s.books.Gaps(name); err != nil {
-		s.fail(w, err)
-		return
-	}
+	data := careData{Library: name, Gaps: gaps, Books: len(folders), Hints: len(hints), Findings: findings(model.BookHintKinds, byKind)}
 	if len(hints) == 0 {
 		cards, err := s.books.Cards(name)
 		if err != nil {
