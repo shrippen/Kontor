@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -8,6 +9,11 @@ import (
 	"strings"
 
 	"kontor/internal/model"
+)
+
+var (
+	errPlace = errors.New("the book lies in that folder already; a name of the m4b alone is not changed")
+	errHalf  = errors.New("a file Kontor left half written lies with the book")
 )
 
 // Relocation is a book of the library and the folder it belongs into.
@@ -30,7 +36,7 @@ type Relocation struct {
 func Move(book Relocation) (model.Change, error) {
 	from, to := path.Clean(book.From), path.Clean(book.To)
 	if from == to {
-		return model.Change{}, ErrSame
+		return model.Change{}, errPlace
 	}
 	if err := movable(book, from, to); err != nil {
 		return model.Change{}, err
@@ -69,6 +75,11 @@ func movable(book Relocation, from, to string) error {
 	}
 	if len(book.Held) == 0 {
 		return fmt.Errorf("%w: no files in %q", ErrPlan, from)
+	}
+	// Other steps take such a name for their own, and remove the file.
+	half := func(held Held) bool { return strings.HasPrefix(path.Base(held.Name), model.OwnPrefix) }
+	if i := slices.IndexFunc(book.Held, half); i >= 0 {
+		return fmt.Errorf("%w: %q", errHalf, book.Held[i].Name)
 	}
 	if book.M4B == "" {
 		return nil

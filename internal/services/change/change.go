@@ -160,7 +160,7 @@ func (s *Service) once(change model.Change) error {
 		if err != nil {
 			return err
 		}
-		there, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
+		there, err := scan.Taken(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
 		if err != nil {
 			return err
 		}
@@ -498,7 +498,7 @@ func (s *Service) unrestorable(step model.Step) error {
 	return fmt.Errorf("%w: %w: %s", ErrChanged, ErrBlocked, step.To)
 }
 
-// vacant makes sure the folder an import or a shelve creates is not there,
+// vacant makes sure the folder an import or a shelve creates holds no file,
 // the folder an import joins is as the preview saw it, and the folder an
 // import replaces, or a book comes from, holds exactly the files it takes.
 func (s *Service) vacant(change model.Change) error {
@@ -527,10 +527,10 @@ func (s *Service) vacant(change model.Change) error {
 	return nil
 }
 
-// unoccupied makes sure none of the folders is there.
+// unoccupied makes sure no file is in any of the folders.
 func (s *Service) unoccupied(places []model.Place) error {
 	for _, place := range places {
-		taken, err := scan.Exists(s.folders, place)
+		taken, err := scan.Taken(s.folders, place)
 		if err != nil {
 			return err
 		}
@@ -545,7 +545,7 @@ func (s *Service) vacantImport(change model.Change) error {
 	if len(change.Joins) > 0 {
 		return s.vacantJoin(change)
 	}
-	taken, err := scan.Exists(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Folder})
+	taken, err := scan.Taken(s.folders, model.Place{Root: model.RootLibrary, Rel: change.Folder})
 	if err != nil {
 		return err
 	}
@@ -589,7 +589,7 @@ func (s *Service) vacantUndo(change model.Change) error {
 		return s.sameFiles(change)
 	}
 	place := model.Place{Root: model.RootLibrary, Rel: change.Replaces}
-	taken, err := scan.Exists(s.folders, place)
+	taken, err := scan.Taken(s.folders, place)
 	if err != nil {
 		return err
 	}
@@ -610,6 +610,9 @@ func (s *Service) run(change model.Change) error {
 		if err := s.changes.MarkDone(change.ID, seq, step.ToSum); err != nil {
 			return err
 		}
+	}
+	if err := s.leftNone(change); err != nil {
+		return s.giveUp(change, err)
 	}
 
 	// A change of inbox and trash leaves the catalogue as it is.

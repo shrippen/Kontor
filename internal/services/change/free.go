@@ -1,6 +1,7 @@
 package change
 
 import (
+	"errors"
 	"fmt"
 
 	"kontor/internal/model"
@@ -48,6 +49,14 @@ func (s *Service) freeAll(change model.Change) error {
 			continue
 		}
 		if err := s.free(folder); err != nil {
+			return err
+		}
+		if !change.Moves() {
+			continue
+		}
+		// A book in this one goes along: a retry would look for it here.
+		inner, state, err := s.changes.BelowBusy(folder)
+		if err := errors.Join(err, unfinished(inner, state, "the next change")); err != nil {
 			return err
 		}
 	}

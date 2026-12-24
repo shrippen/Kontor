@@ -175,7 +175,7 @@ func TestMoveBooksChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	begin()
-	if got := w.ended(t); got != "1 of 8, [H] changed, [B] changed, [C] link, [D] changed, [E] changed, [F] full, [G] changed" {
+	if got := w.ended(t); got != "1 of 8, [H] changed, [B] changed, [C] link, [D] changed, [E] changed, [F] full, [G] failed" {
 		t.Error(got)
 	}
 	if _, err := os.Stat(w.annPath("A/new.pdf")); err != nil {

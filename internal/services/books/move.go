@@ -155,7 +155,7 @@ func (s *Service) fixFolder(ctx context.Context, lib *shelf, pick Pick) error {
 // that would be another book.
 func (l *shelf) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
 	folder := model.Place{Root: model.RootLibrary, Rel: fix.Folder}
-	list, hidden, err := scan.Tree(ctx, l.Folders, folder)
+	list, _, err := scan.Tree(ctx, l.Folders, folder)
 	if err != nil {
 		return nil, err
 	}
@@ -164,9 +164,7 @@ func (l *shelf) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
 		known[file.Name] = true
 	}
 	var same []model.File
-	var names []string
 	for _, file := range list {
-		names = append(names, file.Name)
 		if known[file.Name] || scan.Music(file.Name) && !strings.HasPrefix(path.Base(file.Name), "._") {
 			same = append(same, file)
 		}
@@ -175,8 +173,12 @@ func (l *shelf) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
 		return nil, errChanged
 	}
 
+	names, err := scan.Every(l.Folders, folder)
+	if err != nil {
+		return nil, err
+	}
 	var out []plan.Held
-	for _, name := range slices.Concat(names, hidden) {
+	for _, name := range names {
 		if !utf8.ValidString(name) {
 			return nil, leftOut(fixName)
 		}

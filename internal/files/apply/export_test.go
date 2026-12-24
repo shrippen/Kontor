@@ -5,6 +5,18 @@ import "golang.org/x/sys/unix"
 // Temp is temp for the tests.
 var Temp = temp
 
+// HookRmdir lets a test stand before each removal of a folder: what refuse
+// returns is what the disk says, unless nil.
+func (w *Writer) HookRmdir(refuse func(dir string) error) {
+	removing := w.rmdir
+	w.rmdir = func(dir string) error {
+		if err := refuse(dir); err != nil {
+			return err
+		}
+		return removing(dir)
+	}
+}
+
 // Hook lets a test stand between a move and the disk: around gets each
 // rename, copy and removal, and apart says which paths are to count as on
 // two file systems. Call it after UseCopy.

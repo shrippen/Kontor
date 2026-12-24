@@ -8,11 +8,13 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
@@ -413,5 +415,131 @@ func TestMovedBookOnce(t *testing.T) {
 	}
 	if err := w.good().Apply(old.ID); err != nil {
 		t.Errorf("after it was removed: %v", err)
+	}
+}
+
+// addingWriter has another program put a file into the library after a step.
+type addingWriter struct {
+	change.Writer
+	after int
+	add   func()
+	count int
+}
+
+func (a *addingWriter) Do(step model.Step) error {
+	err := a.Writer.Do(step)
+	if a.count == a.after {
+		a.add()
+	}
+	a.count++
+	return err
+}
+
+// A file that comes to the old folder while the book moves would stay alone:
+// the book goes back to it, there and at the undo.
+func TestMoveFileCame(t *testing.T) {
+	for at := range moves["m4b"].files {
+		w := newShelf(t)
+		planned := w.moving(t, "m4b")
+		came := func(folder string) change.Writer {
+			return &addingWriter{Writer: w.writer(), after: at, add: func() { w.put(t, folder+"/new.txt", "new") }}
+		}
+		if err := w.service(came(moveFrom)).Apply(planned.ID); !errors.Is(err, change.ErrChanged) || w.state(t, planned.ID) != model.StateFailed {
+			t.Errorf("after %d: %v, %s", at, err, w.state(t, planned.ID))
+		}
+		lib := w.folders[model.RootLibrary]
+		if names, err := scan.Every(w.folders, model.Place{Root: model.RootLibrary, Rel: moveFrom}); err != nil || len(names) != len(planned.Steps)+1 {
+			t.Errorf("after %d: %q %v", at, names, err)
+		}
+
+		if err := os.Remove(filepath.Join(lib, moveFrom, "new.txt")); err != nil {
+			t.Fatal(err)
+		}
+		again, err := w.good().Preview(planned, model.OriginOwner)
+		if err == nil {
+			err = w.good().Apply(again.ID)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.service(came(moveTo)).Undo(again.ID); !errors.Is(err, change.ErrChanged) || w.state(t, again.ID) != model.StateApplied {
+			t.Errorf("undo, after %d: %v, %s", at, err, w.state(t, again.ID))
+		}
+	}
+}
+
+// folderModes are the rights of all folders of the library.
+func (w world) folderModes(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for name, sum := range w.library(t) {
+		if sum != "folder" {
+			continue
+		}
+		info, err := os.Stat(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := info.Sys().(*syscall.Stat_t)
+		out[strings.TrimPrefix(name, w.folders[model.RootLibrary])] = fmt.Sprint(info.Mode(), at.Uid, at.Gid)
+	}
+	return out
+}
+
+// Other programs write in the folders by their group: a folder made for a book
+// gets the rights, the owner and the group of the one it comes from.
+func TestMoveKeepsRights(t *testing.T) {
+	w := newShelf(t)
+	planned := w.moving(t, "discs")
+	lib := w.folders[model.RootLibrary]
+	for folder, mode := range map[string]os.FileMode{"Ann": 0o750, moveFrom: 0o775 | os.ModeSetgid, moveFrom + "/CD1": 0o770 | os.ModeSetgid, moveFrom + "/CD2": 0o711} {
+		if os.Getuid() == 0 {
+			if err := os.Chown(filepath.Join(lib, folder), 1234, 4321); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Chmod(filepath.Join(lib, folder), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := w.folderModes(t)
+	if err := w.good().Apply(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	after := w.folderModes(t)
+	for to, from := range map[string]string{"/Ann/Rain": "/Ann", "/" + moveTo: "/" + moveFrom, "/" + moveTo + "/CD1": "/" + moveFrom + "/CD1", "/" + moveTo + "/CD2": "/" + moveFrom + "/CD2"} {
+		if after[to] != before[from] {
+			t.Errorf("%s: %s, was %s", to, after[to], before[from])
+		}
+	}
+	if _, err := w.good().Undo(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.folderModes(t); !maps.Equal(got, before) {
+		t.Errorf("after undo:\n%v\nwant\n%v", got, before)
+	}
+}
+
+// A book lies in the one that is to move, and a change of it is stuck: its
+// retry would put a file where the book no longer is.
+func TestMoveAroundStuck(t *testing.T) {
+	w := newShelf(t)
+	w.put(t, moveFrom+"/N/desc.txt", "old")
+	file := moveFrom + "/N/desc.txt"
+	inner, err := w.good().Preview(plan.Rewrite("N", file, w.sum(t, model.Place{Root: model.RootLibrary, Rel: file}), "new", replaceTime), model.OriginOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	book := w.relocated(t, "m4b")
+	book.Steps = append(book.Steps, model.Step{Kind: model.StepMove, From: model.Place{Root: model.RootLibrary, Rel: file}, To: model.Place{Root: model.RootLibrary, Rel: moveTo + "/N/desc.txt"}, FromSum: w.sum(t, model.Place{Root: model.RootLibrary, Rel: file})})
+	planned, err := w.good().Preview(book, model.OriginOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repos.NewChanges(w.db).Of(w.of).SetState(inner.ID, model.StateStuck, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Apply(planned.ID); !errors.Is(err, change.ErrUnfinished) {
+		t.Errorf("%v", err)
 	}
 }
