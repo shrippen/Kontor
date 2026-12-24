@@ -35,6 +35,7 @@
   {{else if .Folders}}{{$none := .None}}<form method="post" action="{{careURL $lib}}/verschieben" class="stack">
   <p class="sub">{{t $l "care.folder.hint"}}</p>
   <p class="callout callout-warn">{{t $l "care.folder.slow"}}</p>
+  <p class="callout callout-warn">{{t $l "care.folder.access"}}</p>
   {{template "picking" (list $l $lib .Kind (t $l "care.folder.save") .Again)}}
   <div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "care.book"}}</th><th>{{t $l "upkeep.is"}}</th><th>{{t $l "upkeep.want"}}</th><th>{{t $l "care.folder.m4b"}}</th></tr></thead>

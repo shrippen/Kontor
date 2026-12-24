@@ -175,7 +175,7 @@ func TestFixFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	const list = fixPage + "?art=book.folder"
-	body := says(t, server, list, "a.m4b → Fog.m4b", "Sea &lt;1&gt;", "Stunden dauern", "audiobookshelf", "außen vor: 2")
+	body := says(t, server, list, "a.m4b → Fog.m4b", "Sea &lt;1&gt;", "Stunden dauern", "den Zugang zu den verschobenen", "audiobookshelf", "außen vor: 2")
 	form := picked(body)
 	if len(form["buch"]) != 2 || strings.Count(body, "Ausgewählte verschieben") != 2 {
 		t.Fatal(form)
