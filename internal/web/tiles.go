@@ -17,7 +17,7 @@ type tile struct {
 // Tiles are the three numbers of the menu in words. With missing a library is
 // not read in full: then none to tidy up does not mean that all is in order.
 // Doubt is why something new may be missing.
-func (v view) Tiles(missing unread, doubt watch.Doubt) []tile {
+func (v view) Tiles(missing reason, doubt watch.Doubt) []tile {
 	in, news, upkeep := v.Menu.Inbox, v.Menu.News, v.Menu.Upkeep
 	return []tile{
 		{"tile.inbox", "/eingang", in.All, v.sayInbox(in)},
@@ -57,7 +57,7 @@ func (v view) sayNews(c model.Count, doubt watch.Doubt) string {
 
 // sayUpkeep names folders and covers, which most entries lack: "5 Ordner, 9
 // ohne Cover". Other findings alone are not told apart.
-func (v view) sayUpkeep(c model.Count, missing unread) string {
+func (v view) sayUpkeep(c model.Count, missing reason) string {
 	switch {
 	case c.All == 0 && (missing.Link != "" || len(v.Shut) > 0):
 		return i18n.T(v.Lang, "tile.upkeep.unread")

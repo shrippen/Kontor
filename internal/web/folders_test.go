@@ -11,6 +11,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
+	"kontor/internal/testkit"
 )
 
 // The folders of a full library show within the budget, their names as text.
@@ -21,12 +22,20 @@ func TestFoldersPage(t *testing.T) {
 	}
 	defer d.Close()
 	albums := repos.NewAlbums(d)
+
+	// Read while empty, else the page cannot say that a list has nothing.
+	folders := testkit.Folders(t)
+	lib := library.New(albums, repos.NewMark(d), folders, rules(t))
+	server, _ := serveInbox(t, d, lib, folders, nil)
+	if _, err := lib.Scan(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	entries := make([]model.Entry, 0, speedAlbums)
 	bare := map[string][]model.File{"Bare": {}}
 	var foreign []model.AlbumFile
 	for i := range speedAlbums {
 		folder := fmt.Sprintf("Artist %d/Album %d", i%900, i)
-		entry := model.Entry{Album: model.Album{Folder: folder}}
+		entry := model.Entry{Album: model.Album{Folder: folder}, Cover: &model.Cover{}} // read in full
 		for n := range 12 {
 			entry.Others = append(entry.Others, model.File{Name: fmt.Sprintf("%02d.flac", n), Size: 12_345_678})
 		}
@@ -42,7 +51,6 @@ func TestFoldersPage(t *testing.T) {
 	if err := albums.SetTree(bare, []string{"Artist 1"}, foreign); err != nil {
 		t.Fatal(err)
 	}
-	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
 
 	for path, want := range map[string][]string{
 		"/wartung/ordner":                       {`href="/wartung/ordner/Artist%200"`, "Fremde Dateien (700)", "Leere Ordner (1)", "leer</span>"},

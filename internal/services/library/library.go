@@ -115,6 +115,9 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 		}
 	}
 	slices.Sort(changed)
+	if slices.ContainsFunc(changed, func(folder string) bool { return before[folder] == nil }) {
+		s.progress.lack() // until the scan ends well
+	}
 	s.progress.reading(0, len(changed))
 
 	result := Result{Albums: len(now) + len(kept), Read: len(changed), Gone: len(gone)}

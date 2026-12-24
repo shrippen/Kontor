@@ -18,23 +18,20 @@ func (l Library) place(book model.Book) (string, error) {
 	return l.Paths.Track(plan.BookTags(book), m4b)
 }
 
-// Hints says what the books of a library need (G-07), going by the last scan,
-// and how many books that could not read in full. Nothing is changed.
-func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err error) {
+// Hints says what the books of a library need (G-07), going by the last scan.
+// Nothing is changed.
+func (s *Service) Hints(library string) (hints []model.BookHint, err error) {
 	lib, err := s.shelf(library)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	partial := lib.partial.Load()
 	cards, files, rooms, err := lib.known()
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 
 	for i, book := range cards {
-		if book.Again {
-			unread++
-		}
 		book.Files = asBook(files[book.Folder])
 		told := hintsOf(book, rooms[i])
 		if rooms[i].shut != nil {
@@ -46,12 +43,12 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 	if partial {
 		hints = slices.DeleteFunc(hints, func(h model.BookHint) bool { return slices.Contains(moving, h.Kind) })
 	}
-	return hints, unread, nil
+	return hints, nil
 }
 
 // HintsOf returns the kinds of the Hints of one book.
 func (s *Service) HintsOf(library, folder string) ([]model.HintKind, error) {
-	hints, _, err := s.Hints(library)
+	hints, err := s.Hints(library)
 	var kinds []model.HintKind
 	for _, h := range hints {
 		if h.Book.Folder == folder {
@@ -65,7 +62,7 @@ func (s *Service) HintsOf(library, folder string) ([]model.HintKind, error) {
 func (s *Service) Found() (map[string]model.Count, error) {
 	out := map[string]model.Count{}
 	for _, library := range s.names {
-		hints, _, err := s.Hints(library)
+		hints, err := s.Hints(library)
 		if err != nil {
 			return nil, err
 		}

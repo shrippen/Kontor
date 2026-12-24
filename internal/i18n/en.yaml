@@ -167,6 +167,28 @@ care.refused.laeuft: "A run is going on already. This choice was not added to it
 care.refused.keins: "No book picked, nothing changed."
 care.refused.aus: "The switch “read only” is on: Kontor changes nothing."
 care.refused.voll: "Too many jobs wait already. Try again later."
+care.refused.zurueck: "Nothing of this run is left to undo."
+care.back.all: "Undo all of this run (%s)"
+care.back.title: Undo the run?
+care.back.count: "Changes that still stand: %s"
+care.back.warn: "Each book goes back to what it was before the run. What you changed since stays, with the reason. Nothing is deleted for good."
+care.back.yes: "Yes, undo all"
+care.back.sum: "Run undone: %s of %s books."
+care.back.skipped: "Not undone: %s"
+care.short.later: "A later change still stands"
+care.why.later: "If you do not want that one either, undo it first. Else leave all as it is."
+care.short.gone: "Files are no longer where Kontor put them"
+care.why.gone: "If you renamed or moved them or the folder, undo only that. Else leave all as it is."
+care.short.new: "Files came since"
+care.why.new: "Put only the files named somewhere outside the library, and keep them. Where it says “In the way”, put the whole folder of each book named in a free place in the library."
+care.short.since: "Files were changed since"
+care.why.since: "Kontor does not overwrite them. The book stays as it is."
+care.short.old: "Files lie in the old place"
+care.why.old: "Where it says “In the way”, another book lies there: leave all as it is. Else put only the files named somewhere outside the library, and keep them."
+care.short.over: "A link or a file stands on the way to the old place"
+care.why.over: "If it is a link to a folder with books, leave all as it is: Kontor moves nothing through it. Else give the link or the file another name."
+care.short.trash: "The old file is missing in the trash or changed"
+care.why.trash: "Kontor cannot bring it back. The new one stays."
 care.short.unread: "Not fully read yet"
 care.short.coming: "Still being scanned"
 care.short.author: "No author in the tags"
@@ -234,7 +256,7 @@ care.folder.m4b: "Name of the m4b"
 care.folder.many: "%s audio files, names stay"
 care.folder.same: "stays"
 care.folder.save: "Move the picked ones"
-care.folder.safe: "Each book is a change of its own and can be undone alone. Kontor removes folders this leaves empty. Subfolders that were empty before stay in the old place. If the run frees a wanted folder, the next book is in the list after it."
+care.folder.safe: "Each book is a change of its own and can be undone alone, or the whole run at once. Kontor removes folders this leaves empty. Subfolders that were empty before stay in the old place. If the run frees a wanted folder, the next book is in the list after it."
 care.text.hint: "Check the special letters in the new text. Where they are wrong, untick the book."
 care.text.all: Pick all
 care.text.none: Pick none
@@ -244,7 +266,7 @@ care.text.was.short: Others show
 care.text.will.short: Kontor saves
 care.text.was: As other programs show it
 care.text.will: As it will be saved
-care.text.safe: "Each book is a change of its own and can be taken back alone. The old file goes to the trash of the library."
+care.text.safe: "Each book is a change of its own and can be undone alone, or the whole run at once. The old file goes to the trash of the library."
 care.text.save: Save the picked ones
 hint.book.nested: Folder is not this book’s alone
 hint.book.nested.text: "The audio files lie beside other books, directly in the library or higher up than the rules want. Do not move or rename this folder: everything in it would go along, and the inbox would make one single book of it. First put only the files of this book into a new folder of their own; if they are several books, each into its own."
@@ -491,6 +513,9 @@ upkeep.albums: "Albums (%s)"
 upkeep.folders: "Folders without music (%s)"
 upkeep.none: "Nothing to do. What stands out about albums and audiobooks shows up here."
 upkeep.unread: "Not everything is read yet: whether anything needs doing shows after that."
+upkeep.partial: The music is not read in full yet. Findings may be missing.
+upkeep.partly: "Albums not read in full yet: %s. Findings may be missing there; the next scan tries again."
+upkeep.why: Show why
 upkeep.checked: "Checked for damage: %s of %s files (at night, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."
 upkeep.show: Show
@@ -663,6 +688,7 @@ history.why.undone: Taken back already.
 history.why.failed: Failed, nothing changed.
 history.why.undo: An undo cannot be taken back.
 history.why.later: Take the later change %s back first.
+history.newer: "There is a newer change at this place, better take it back first:"
 history.why.open: Change %s must come to an end first.
 history.why.library: "Its library “%s” is no longer in kontor.yaml."
 inbox.upload: Upload
