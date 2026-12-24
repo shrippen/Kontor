@@ -115,14 +115,20 @@ type disks struct {
 	apart func(folders files.Folders) func(a, b string) bool
 }
 
-// played is a boundary around the trash that any machine has.
+// farFolder is a folder of the library on a file system of its own, where one is
+// played.
+const farFolder = "Far"
+
+// played is a boundary around the trash and farFolder that any machine has.
 var played = disks{
 	name:  "played",
 	copy:  goCopy,
 	trash: func(*testing.T, files.Folders) {},
 	apart: func(folders files.Folders) func(a, b string) bool {
-		inTrash := func(path string) bool { return strings.HasPrefix(path, folders[model.RootTrash]+"/") }
-		return func(a, b string) bool { return inTrash(a) != inTrash(b) }
+		beyond := func(path string) bool {
+			return strings.HasPrefix(path, folders[model.RootTrash]+"/") || strings.HasPrefix(path, filepath.Join(folders[model.RootLibrary], farFolder)+"/")
+		}
+		return func(a, b string) bool { return beyond(a) != beyond(b) }
 	},
 }
 
@@ -230,7 +236,7 @@ var longName = strings.Repeat("ü", 122) + "x.flac"
 
 // crossKinds are changes that move files over the boundary: an import takes
 // the originals from the inbox to the trash, an edit those of the library,
-// and puts a file in their place.
+// and puts a file in their place. A move stays in the library.
 var crossKinds = map[string]func(w crossWorld) model.Change{
 	"import": func(w crossWorld) model.Change {
 		wish := w.track(place(model.RootInbox, crossInbox+"/-a:b ü\n.flac"))
@@ -251,6 +257,10 @@ var crossKinds = map[string]func(w crossWorld) model.Change{
 	"edit": func(w crossWorld) model.Change {
 		wish := w.track(place(model.RootLibrary, crossFolder+"/1.flac"))
 		return w.preview(plan.Edit("Fog", crossFolder, []plan.Wish{wish}, oldTime))
+	},
+	"move": func(w crossWorld) model.Change {
+		wish := w.track(place(model.RootLibrary, crossFolder+"/CD1/1.flac"))
+		return w.preview(plan.Move(plan.Relocation{Title: "Fog", From: crossFolder, To: farFolder + "/Fog", Held: []plan.Held{{Name: "CD1/1.flac", Sum: wish.Sum}}}))
 	},
 }
 

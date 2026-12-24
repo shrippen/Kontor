@@ -402,5 +402,5 @@ func ReverseStep(change model.Change, step model.Step) model.Step {
 	if step.Kind == model.StepCopy || step.Kind == model.StepWrite {
 		back = model.Place{Root: model.RootTrash, Rel: path.Join(trashName(change), step.To.Rel)}
 	}
-	return model.Step{Kind: model.StepMove, From: step.To, To: back, FromSum: step.ToSum}
+	return model.Step{Kind: model.StepMove, From: step.To, To: back, FromSum: step.ToSum, Depth: step.Depth}
 }

@@ -17,6 +17,7 @@ const (
 	ChangeShelve ChangeKind = "shelve" // an inbox folder moved to another lane or to the trash, or split
 	ChangeEdit   ChangeKind = "edit"   // tags of an album changed where it lies
 	ChangeText   ChangeKind = "text"   // a text file of a book written anew where it lies
+	ChangeMove   ChangeKind = "move"   // a book moved to another folder of its library
 	ChangeUndo   ChangeKind = "undo"
 )
 
@@ -66,8 +67,9 @@ type Change struct {
 	Title   string
 	Folder  string // the library folder it touches; of a shelve, the inbox folder
 	// Replaces is the library folder an import puts in the trash as a whole
-	// before it copies the new files (E-10), else "". It may be Folder. The
-	// undo of such a change has it too.
+	// before it copies the new files (E-10), else "". It may be Folder. Of a
+	// move it is the folder the book leaves. The undo of such a change has it
+	// too.
 	Replaces string
 	// Joins marks an import that adds the lacking tracks of an album to
 	// its folder, which is there (E-10): the names of the audio files the
@@ -79,6 +81,32 @@ type Change struct {
 	Undoes  int64  // the change this one takes back, or 0
 	Created time.Time
 	Steps   []Step
+}
+
+// Moves says whether a change, or the one it undoes, only moves a book from
+// Replaces to Folder.
+func (c Change) Moves() bool {
+	return c.Replaces != "" && len(c.Steps) > 0 && !slices.ContainsFunc(c.Steps, func(step Step) bool {
+		return step.Kind != StepMove || step.From.Root != RootLibrary || step.To.Root != RootLibrary
+	})
+}
+
+// Route is the folder a book leaves and the one it goes to, for a change that
+// Moves: an undo goes the other way.
+func (c Change) Route() (from, to string) {
+	if c.Kind == ChangeUndo {
+		return c.Folder, c.Replaces
+	}
+	return c.Replaces, c.Folder
+}
+
+// DepthOf is the Depth of a step of this change.
+func (c Change) DepthOf(step Step) int {
+	if !c.Moves() {
+		return 0
+	}
+	_, to := c.Route()
+	return strings.Count(strings.TrimPrefix(step.To.Rel, to+"/"), "/") + 1
 }
 
 // Source is the inbox folder a change takes its files from: the one all
@@ -129,6 +157,9 @@ type Step struct {
 	After   Tags
 	Content string      // of a write step (text or the bytes of a picture), else ""
 	Images  ImageAction // of a copy step, else ImagesKeep
+	// Depth is how many folders of a book a file lies in when the book moves:
+	// 1 for "Fog/x.m4b", 2 for "Fog/CD1/1.mp3"; else 0. Not stored, see DepthOf.
+	Depth int
 }
 
 // OwnPrefix starts the names of Kontor's own files: the mark of the library,

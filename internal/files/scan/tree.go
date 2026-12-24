@@ -19,6 +19,9 @@ import (
 // be moved like one.
 var errOdd = errors.New("a link, or neither a file nor a folder")
 
+// errGone is no fs.ErrNotExist, which says that the folder asked for is not there.
+var errGone = errors.New("it went while Kontor looked")
+
 // Level names what lies directly in a folder, without opening it. Hidden
 // folders and half written files are left out; odd are links and the like.
 func Level(folders files.Folders, place model.Place) (dirs []string, list []model.File, odd []string, err error) {
@@ -87,6 +90,67 @@ func Tree(ctx context.Context, folders files.Folders, place model.Place) (list [
 		return nil
 	})
 	return list, hidden, cmp.Or(err, first)
+}
+
+// Every names every file below a folder as Names does, also what Kontor left
+// half written. A link or the like is an error, as in Tree, and so is what goes
+// meanwhile; fs.ErrNotExist is said of the folder itself alone.
+func Every(folders files.Folders, place model.Place) ([]string, error) {
+	dir, err := folders.Abs(place)
+	if err != nil {
+		return nil, err
+	}
+	return every(dir, filepath.WalkDir)
+}
+
+func every(dir string, walk walker) ([]string, error) {
+	var out []string
+	err := walk(dir, func(abs string, entry fs.DirEntry, err error) error {
+		rel, _ := filepath.Rel(dir, abs) // abs is below dir
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && abs != dir:
+			return plain(rel, errGone)
+		case err != nil:
+			return plain(rel, err)
+		case entry.IsDir():
+			return nil
+		case !entry.Type().IsRegular():
+			return plain(rel, errOdd)
+		}
+		out = append(out, filepath.ToSlash(rel))
+		return nil
+	})
+	return out, err
+}
+
+// Within says whether a place is a folder or would lie in it, whatever their
+// names say: the disk may not tell "Fog" from "fog", or a link leads there.
+func Within(folders files.Folders, folder, place model.Place) (bool, error) {
+	dir, err := folders.Abs(folder)
+	if err != nil {
+		return false, err
+	}
+	outer, err := os.Stat(dir)
+	if err != nil {
+		return false, err
+	}
+	at, err := folders.Abs(place)
+	if err != nil {
+		return false, err
+	}
+	for ; at != folders[place.Root]; at = filepath.Dir(at) {
+		info, err := os.Stat(at)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if os.SameFile(outer, info) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // plain says what is wrong with a file by its name in the folder, not by the

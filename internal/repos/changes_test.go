@@ -7,6 +7,7 @@ import (
 	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/testkit"
 )
 
 // The content of a write step comes back as it went in.
@@ -189,5 +190,25 @@ func TestTriedStates(t *testing.T) {
 	if got["a/applied"] != model.StateApplied || got["a/applied0"] != model.StateFailed || got["a/undone"] != model.StateUndone ||
 		got["a/clearing"] != model.StateRunning || got["a/restored"] != model.StateUndone || len(got) != 7 {
 		t.Errorf("got %v", got)
+	}
+}
+
+// Below a folder counts what lies in it, not the folder or one named alike.
+func TestBelowBusy(t *testing.T) {
+	changes := repos.NewChanges(testkit.Database(t))
+	id, err := changes.Add(model.Change{Kind: model.ChangeMove, Origin: model.OriginOwner, Title: "x", Folder: "B/New/x", Replaces: "A/Old", State: model.StateStuck})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for folder, want := range map[string]int64{"B/New": id, "B": id, "A": id, "A/Old": 0, "B/Ne": 0, "B/New/x": 0, "C": 0} {
+		if got, _, err := changes.BelowBusy(folder); err != nil || got != want {
+			t.Errorf("below %s busy %d %v, want %d", folder, got, err, want)
+		}
+	}
+	if err := changes.SetState(id, model.StateApplied, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, err := changes.BelowBusy("B"); err != nil || got != 0 {
+		t.Errorf("over, still busy %d %v", got, err)
 	}
 }

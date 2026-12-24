@@ -483,6 +483,7 @@ history.when: Datum
 history.what: Was
 history.state: Zustand
 history.change: Änderung %s
+history.moved: "Von %s nach %s"
 history.replaced: "Ersetzt: %s"
 history.joined: "Ergänzt das Album in %s"
 history.library: "Bibliothek: %s"
@@ -566,6 +567,7 @@ edit.tag.TRACKNUMBER: "Nr."
 edit.tag.TITLE: "Titel"
 edit.tag.ARTIST: "Künstler"
 history.kind.edit: "Tags geändert"
+history.kind.move: Hörbuch verschoben
 history.kind.text: Textdatei neu gespeichert
 edit.values: "%s Werte"
 edit.cut: "Das Album hat zu viele Titel, um hier alle ihre Tags zu zeigen."

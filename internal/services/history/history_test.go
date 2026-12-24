@@ -309,3 +309,24 @@ func TestRetry(t *testing.T) {
 		t.Errorf("after the retry: %+v", got)
 	}
 }
+
+// A book lies in one that was moved, and a change of it is stuck: change.Undo
+// would refuse, so no button is offered.
+func TestUndoAroundStuck(t *testing.T) {
+	w := newWorld(t).serving(t)
+	log := repos.NewChanges(w.db)
+	add := func(c model.Change) int64 {
+		c.Origin, c.Title = model.OriginOwner, c.Folder
+		id, err := log.Add(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	move := add(model.Change{Kind: model.ChangeMove, Folder: "Ann/b", Replaces: "Ann/a", State: model.StateApplied})
+	if got := w.entry(t, move); got.Action != history.ActionUndo {
+		t.Fatalf("%+v", got)
+	}
+	inner := add(model.Change{Kind: model.ChangeText, Folder: "Ann/b/N", State: model.StateStuck})
+	w.refused(t, move, "open", inner)
+}

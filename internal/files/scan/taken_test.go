@@ -61,3 +61,17 @@ func TestTakenWhileItChanges(t *testing.T) {
 		t.Errorf("none there: %v %v", free, err)
 	}
 }
+
+// Who asks for every file takes "not there" for "nothing in it": that is so of
+// the folder itself alone.
+func TestEveryWhileItChanges(t *testing.T) {
+	for gone, itself := range map[string]bool{".": true, "a.part": false, "b/a.part": false} {
+		dir := filepath.Join(t.TempDir(), "New")
+		if err := errors.Join(os.MkdirAll(filepath.Join(dir, "a.part"), 0o755), os.MkdirAll(filepath.Join(dir, "b/a.part"), 0o755), os.WriteFile(filepath.Join(dir, "z.flac"), nil, 0o644)); err != nil {
+			t.Fatal(err)
+		}
+		if names, err := every(dir, vanishing(gone)); err == nil || errors.Is(err, fs.ErrNotExist) != itself {
+			t.Errorf("%s gone: %q %v", gone, names, err)
+		}
+	}
+}

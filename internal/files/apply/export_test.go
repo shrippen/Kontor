@@ -1,6 +1,10 @@
 package apply
 
-import "golang.org/x/sys/unix"
+import (
+	"os"
+
+	"golang.org/x/sys/unix"
+)
 
 // Temp is temp for the tests.
 var Temp = temp
@@ -14,6 +18,25 @@ func (w *Writer) HookRmdir(refuse func(dir string) error) {
 			return err
 		}
 		return removing(dir)
+	}
+}
+
+// HookChown lets a test stand before each change of an owner or group.
+func (w *Writer) HookChown(refuse func(path string, uid, gid int) error) {
+	changing := w.chown
+	w.chown = func(path string, uid, gid int) error {
+		if err := refuse(path, uid, gid); err != nil {
+			return err
+		}
+		return changing(path, uid, gid)
+	}
+}
+
+// DropSetgid has the disk take setgid away without a word, as Linux does for a
+// user who is not in the group.
+func (w *Writer) DropSetgid() {
+	w.chmod = func(path string, mode os.FileMode) error {
+		return os.Chmod(path, mode&^os.ModeSetgid)
 	}
 }
 

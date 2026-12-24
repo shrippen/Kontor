@@ -509,7 +509,12 @@ func (s *Service) vacant(change model.Change) error {
 			}
 		}
 		return s.vacantImport(change)
+	case model.ChangeMove:
+		return s.vacantMove(change)
 	case model.ChangeShelve, model.ChangeUndo:
+		if change.Moves() {
+			return s.vacantMove(change)
+		}
 		if change.Kind == model.ChangeUndo && change.Replaces != "" {
 			return s.vacantUndo(change)
 		}
@@ -595,12 +600,16 @@ func (s *Service) vacantUndo(change model.Change) error {
 func (s *Service) run(change model.Change) error {
 	for seq := range change.Steps {
 		step := &change.Steps[seq]
+		step.Depth = change.DepthOf(*step)
 		if err := s.advance(step); err != nil {
 			return s.giveUp(change, err)
 		}
 		if err := s.changes.MarkDone(change.ID, seq, step.ToSum); err != nil {
 			return err
 		}
+	}
+	if err := s.leftNone(change); err != nil {
+		return s.giveUp(change, err)
 	}
 
 	// A change of inbox and trash leaves the catalogue as it is.
@@ -708,6 +717,7 @@ func (s *Service) takeBack(change model.Change) error {
 
 func (s *Service) reverse(change model.Change, seq int) error {
 	step := change.Steps[seq]
+	step.Depth = change.DepthOf(step)
 	// The step, or an earlier try to reverse it, may have broken off.
 	err := errors.Join(s.writer.Clean(step), s.writer.Clean(plan.ReverseStep(change, step)))
 	if errors.Is(err, files.ErrOutside) {

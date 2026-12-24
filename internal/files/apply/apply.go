@@ -96,6 +96,8 @@ type Writer struct {
 	rename func(from, to string) error
 	remove func(path string) error
 	rmdir  func(path string) error
+	chown  func(path string, uid, gid int) error
+	chmod  func(path string, mode os.FileMode) error
 }
 
 // twins is what becomes of a tag another program keeps under the name of one
@@ -109,7 +111,7 @@ const (
 
 // New returns a writer; in mode ReadOnly it refuses every step.
 func New(folders files.Folders, mode Mode) *Writer {
-	return &Writer{folders: folders, mode: mode, rename: rename, remove: os.Remove, rmdir: unix.Rmdir}
+	return &Writer{folders: folders, mode: mode, rename: rename, remove: os.Remove, rmdir: unix.Rmdir, chown: os.Lchown, chmod: os.Chmod}
 }
 
 // LockIn has the writer take its lock in another folder than its own trash,
@@ -650,7 +652,7 @@ func copyFile(from, to string) error {
 }
 
 func (w *Writer) move(step model.Step, from, to string) error {
-	if err := os.MkdirAll(filepath.Dir(to), dirMode); err != nil {
+	if err := w.foldersFor(step, from, to); err != nil {
 		return err
 	}
 	err := w.rename(from, to)
