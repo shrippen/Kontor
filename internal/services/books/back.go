@@ -183,7 +183,12 @@ func (l *shelf) lies(ctx context.Context, folder string) ([]string, error) {
 		return nil, nil
 	}
 	if errors.Is(err, fs.ErrPermission) {
-		shut = []string{folder}
+		// The folder itself, or one above it that lets nobody in.
+		at, look := scan.Obstacle(l.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
+		if look == nil {
+			at = folder
+		}
+		shut = []string{at}
 	}
 	if shut != nil {
 		return nil, FixSkip{Why: fixShut, Files: shut}

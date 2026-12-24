@@ -161,6 +161,25 @@ func Outside(ctx context.Context, folders files.Folders, place model.Place, skip
 	return names, shut, err
 }
 
+// Listed names the files and folders right in a folder, by their paths below the root.
+// It looks at none of them, so it needs no right to enter the folder.
+func Listed(folders files.Folders, place model.Place) (names, dirs []string, err error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return nil, nil, err
+	}
+	entries, err := os.ReadDir(abs)
+	for _, entry := range entries {
+		name := path.Join(place.Rel, entry.Name())
+		if entry.IsDir() {
+			dirs = append(dirs, name)
+		} else {
+			names = append(names, name)
+		}
+	}
+	return names, dirs, err
+}
+
 // enter leaves out a folder that may be listed but not entered: of what lies in it
 // only the names are known. Of the folder asked for it is an error.
 func enter(abs, rel string, asked bool, shut *[]string) error {

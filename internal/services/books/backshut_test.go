@@ -60,6 +60,57 @@ func TestBackShut(t *testing.T) {
 	}
 }
 
+// If the folder of the author is shut, that is the one to name, not those in it.
+func TestBackShutAuthor(t *testing.T) {
+	for _, mode := range []os.FileMode{0, 0o444} {
+		t.Run(mode.String(), func(t *testing.T) {
+			testkit.AsUser(t, func(t *testing.T) {
+				w, _ := movedAll(t, map[string]string{"[A]": "A", "[B]": "B"})
+				testkit.Close(t, w.annPath("."))
+				must(t, os.Chmod(w.annPath("."), mode))
+				w.back(t, 1)
+				now, err := w.Fixing(novels)
+				if err != nil || len(now.Skipped) != 2 || toldBack(now.Skipped[0]) != "B shut Ann |" || toldBack(now.Skipped[1]) != "A shut Ann |" {
+					t.Errorf("%+v %v", now, err)
+				}
+			})
+		})
+	}
+}
+
+// A folder that may only be listed holds back no book beside it, if it is empty or what
+// it has is no book's.
+func TestMoveBesideListed(t *testing.T) {
+	for name, c := range map[string]struct {
+		folder, file string
+		held         int // books
+	}{
+		"of the system":         {"@eaDir", "x.jpg", 0},
+		"folders of the system": {"@eaDir", "a.m4b/x.jpg", 0},
+		"empty":                 {"empty", "", 0},
+		"a file of nobody":      {"more", ".DS_Store", 0},
+		"a file":                {"more", "x.jpg", 2},
+		"a folder in it":        {"more", "in/.DS_Store", 2},
+		"empty, a new place":    {"A", "", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			testkit.AsUser(t, func(t *testing.T) {
+				w := sound(t, map[string]audio{"Ann/[A]/a.m4b": {"A", "Ann"}, "Ann/[B]/a.m4b": {"B", "Ann"}})
+				must(t, os.MkdirAll(w.annPath(c.folder), 0o755))
+				if c.file != "" {
+					must(t, w.loose(c.folder+"/"+c.file))
+				}
+				testkit.Close(t, w.annPath(c.folder))
+				must(t, os.Chmod(w.annPath(c.folder), 0o444))
+				fixes, left := w.offers(t)
+				if held := len(left); held != c.held || len(fixes)+len(left) != 2 {
+					t.Errorf("%+v, left %+v", fixes, left)
+				}
+			})
+		})
+	}
+}
+
 // What later changes left is no less known when it is shut: the warning stays.
 func TestBackShutNewer(t *testing.T) {
 	testkit.AsUser(t, func(t *testing.T) {

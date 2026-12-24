@@ -410,7 +410,7 @@ func TestUndoNewer(t *testing.T) {
 	o.file("Ann/y/1.m4b", "Box|Ann")
 	move()
 
-	const hint = `nimm das besser zuerst zurück: <a href="/verlauf/2">Änderung 2</a>`
+	const hint = `nimm sie besser zuerst zurück: <a href="/verlauf/2">Änderung 2</a>`
 	says(t, server, "/verlauf", `action="/verlauf/1/zuruecknehmen"`, `action="/verlauf/2/zuruecknehmen"`)
 	for _, c := range []struct {
 		path, run string

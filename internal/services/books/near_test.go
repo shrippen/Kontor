@@ -97,3 +97,33 @@ func TestBackNextToImport(t *testing.T) {
 		t.Errorf("%v, want %v", got, before)
 	}
 }
+
+// Another book came to the very place a book left. Said before; and once it is gone, or
+// was moved on and cannot go back, nothing holds the first any more.
+func TestBackSamePlace(t *testing.T) {
+	for name, c := range map[string]struct {
+		do   func(t *testing.T, w intake)
+		want string
+	}{
+		"it lies there": {func(*testing.T, intake) {}, "0 of 1, Sun old"},
+		"deleted":       {func(t *testing.T, w intake) { must(t, os.RemoveAll(w.annPath("Rain"))) }, "1 of 1"},
+		"moved on": {func(t *testing.T, w intake) {
+			testkit.Audio(t, w.annPath("Rain/Rain.m4b"), model.Tags{"ALBUM": {"Snow"}, "ARTIST": {"Ann"}})
+			w.rescan(t)
+			w.inTurn(t, [][]string{{"Ann/Rain"}})
+			testkit.Audio(t, w.annPath("Snow/Snow.m4b"), model.Tags{"ALBUM": {"Other"}, "ARTIST": {"Ann"}})
+		}, "1 of 1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := sound(t, map[string]audio{"Ann/Rain/p.m4b": {"Sun", "Ann"}, "Ann/x/q.m4b": {"Rain", "Ann"}})
+			w.inTurn(t, [][]string{{"Ann/Rain"}, {"Ann/x"}})
+			c.do(t, w)
+			if stand, err := w.Back(novels, 1); err != nil || w.newer(t, stand) < 2 {
+				t.Errorf("no warning: %v", err)
+			}
+			if got := w.back(t, 1); got != c.want {
+				t.Error(got)
+			}
+		})
+	}
+}

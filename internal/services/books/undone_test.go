@@ -1,6 +1,7 @@
 package books
 
 import (
+	"cmp"
 	"maps"
 	"math/rand/v2"
 	"os"
@@ -111,16 +112,25 @@ func TestBackJungle(t *testing.T) {
 }
 
 // In any order a change goes back as a whole or changes nothing, and no file is lost or
-// written over. Before one book comes to lie in another it never lay in, a later change
+// written over, though books are deleted and tagged anew meanwhile. What lies as it was
+// left, and has its way free, does go back. Before one book comes to lie in another it never lay in, a later change
 // is named that had better go back first.
 func TestBackJungleAnyOrder(t *testing.T) {
 	var warned, nested, refused atomic.Int32
 	jungles(t, func(t *testing.T, w intake, _ int64, dice *rand.Rand, before map[string]string, nests map[[2]string]bool) {
+		was := map[string]string{} // the new sum of a book with other tags → the first one
+		first := func(pair [2]string) [2]string {
+			return [2]string{cmp.Or(was[pair[0]], pair[0]), cmp.Or(was[pair[1]], pair[1])}
+		}
+		w.refill(t, dice, was)
+		for pair := range w.nests(t) {
+			nests[first(pair)] = true
+		}
 		all, err := w.changes[novels].List(99)
 		must(t, err)
-		sums := sumsOf(before)
 		dice.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
 		for _, one := range all {
+			w.meddle(t, dice, was)
 			made, err := w.changes[novels].Get(one.ID)
 			must(t, err)
 			newer, err := w.Newer(novels, []model.Change{made})
@@ -128,25 +138,28 @@ func TestBackJungleAnyOrder(t *testing.T) {
 			if newer != 0 {
 				warned.Add(1)
 			}
-			was := testkit.Tree(t, w.library())
+			had := testkit.Tree(t, w.library())
 
 			_, err = w.changes[novels].Undo(made.ID)
 			now := testkit.Tree(t, w.library())
 			if err != nil {
 				refused.Add(1)
-				if !maps.Equal(now, was) {
-					t.Errorf("%d: %v, but %v, was %v", made.ID, err, now, was)
+				if !maps.Equal(now, had) {
+					t.Errorf("%d: %v, but %v, was %v", made.ID, err, now, had)
+				}
+				if w.free(had, made) {
+					t.Errorf("%d: %v, though all is as it was left: %v", made.ID, err, had)
 				}
 			}
-			if !slices.Equal(sumsOf(now), sums) {
-				t.Errorf("%d: %v, had %v", made.ID, now, before)
+			if !slices.Equal(sumsOf(now), sumsOf(had)) {
+				t.Errorf("%d: %v, had %v", made.ID, now, had)
 			}
 			for pair := range w.nests(t) {
-				if nests[pair] {
+				if nests[first(pair)] {
 					continue
 				}
 				nested.Add(1)
-				if nests[pair] = true; newer == 0 {
+				if nests[first(pair)] = true; newer == 0 {
 					t.Errorf("%d: a book lies in another, and nothing was said", made.ID)
 				}
 			}
@@ -156,6 +169,82 @@ func TestBackJungleAnyOrder(t *testing.T) {
 	if warned.Load() == 0 || nested.Load() == 0 || refused.Load() == 0 {
 		t.Error("no order was wrong")
 	}
+}
+
+// retag gives a book of one file other tags, and notes in was which it is.
+func retag(t *testing.T, name, album, author string, was map[string]string) {
+	t.Helper()
+	old, err := scan.Sum(name)
+	must(t, err)
+	testkit.Audio(t, name, model.Tags{"ALBUM": {album}, "ARTIST": {author}, "GENRE": {strconv.Itoa(len(was))}}) // no two are the same
+	sum, err := scan.Sum(name)
+	must(t, err)
+	was[sum] = cmp.Or(was[old], old)
+}
+
+// refill has a run move other books into the very folders that the runs before left.
+func (w intake) refill(t *testing.T, dice *rand.Rand, was map[string]string) {
+	t.Helper()
+	made, err := w.changes[novels].List(99)
+	must(t, err)
+	for _, one := range made {
+		author, album := path.Split(one.Replaces)
+		author = path.Clean(author)
+		var others []string
+		for name := range testkit.Tree(t, w.library()) {
+			if scan.Music(name) && !strings.HasPrefix(name, filepath.Join(w.library(), one.Folder)+"/") {
+				others = append(others, name)
+			}
+		}
+		if author == "." || path.Dir(author) != "." || len(others) == 0 {
+			continue
+		}
+		slices.Sort(others)
+		retag(t, others[dice.IntN(len(others))], album, author, was)
+	}
+	w.rescan(t)
+	fixes, _ := w.offers(t)
+	w.movesAtOnce(t, fixes)
+	w.rescan(t)
+}
+
+// meddle deletes a book by hand now and then, or gives it other tags.
+func (w intake) meddle(t *testing.T, dice *rand.Rand, was map[string]string) {
+	t.Helper()
+	tree := testkit.Tree(t, w.library())
+	for _, name := range slices.Sorted(maps.Keys(tree)) {
+		if tree[name] == "folder" || !scan.Music(name) {
+			continue
+		}
+		switch dice.IntN(12) {
+		case 0:
+			must(t, os.Remove(name))
+		case 1:
+			retag(t, name, "Other", "Ann", was)
+		}
+	}
+}
+
+// free says whether the book of a move lies as that left it, and nothing is in the way
+// of its old folder, by the files alone.
+func (w intake) free(tree map[string]string, move model.Change) bool {
+	left := map[string]bool{}
+	for _, step := range move.Steps {
+		name := filepath.Join(w.library(), step.To.Rel)
+		if left[name] = true; tree[name] != step.FromSum {
+			return false
+		}
+	}
+	old := filepath.Join(w.library(), move.Replaces)
+	for name, sum := range tree {
+		if sum == "folder" || left[name] {
+			continue
+		}
+		if strings.HasPrefix(name, filepath.Join(w.library(), move.Folder)+"/") || strings.HasPrefix(name, old+"/") || strings.HasPrefix(old+"/", name+"/") {
+			return false
+		}
+	}
+	return true
 }
 
 // sumsOf are the contents of the files of a tree, in order.

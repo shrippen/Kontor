@@ -314,8 +314,11 @@ func (r *Changes) PlannedEdit(folder string) (int64, error) {
 // stands, or 0. A change that replaces a folder writes it, and one that
 // replaced the folder this one wrote or replaced counts too. So does an
 // import of what was put into the inbox folder a shelve emptied, or stayed
-// there: what came back would count as imported.
+// there: what came back would count as imported. For the move of a book see onward.
 func (r *Changes) Later(change model.Change) (int64, error) {
+	if change.Kind == model.ChangeMove {
+		return r.onward(change)
+	}
 	var id int64
 	args := append(r.inLibrary(), change.ID, model.ChangeUndo, model.StateApplied, change.Folder, change.Replaces, change.Folder, change.Replaces)
 	err := r.db.QueryRow(`SELECT id FROM changes WHERE `+ofLibrary+` AND id > ? AND kind <> ? AND state = ?
@@ -334,9 +337,34 @@ func (r *Changes) Later(change model.Change) (int64, error) {
 	return id, nil
 }
 
-// Newer returns the newest change after one of these moves that put a book into a
-// folder around the one the move left or into it, or took one from there, and still
-// stands, or 0. If a move goes back before that one, one book may lie in the other:
+// onward returns the change that wrote or moved the very book after a move put it
+// into its folder, and still stands, or 0. The first one there tells whose they are:
+//
+//	1: Ann/x ─► Ann/Fog, 2: Ann/Fog ─► Ann/Sea      2 is of the same book
+//	1: Ann/x ─► Ann/Fog, 2: Ann/y ─► Ann/Fog        the book was gone: 2 is of another
+//
+// A book that came to the old place is no reason either: it may be gone again, and
+// else its files are in the way.
+func (r *Changes) onward(move model.Change) (int64, error) {
+	var id int64
+	var kind model.ChangeKind
+	var from string
+	err := r.db.QueryRow(`SELECT id, kind, replaces FROM changes WHERE library = ? AND id > ? AND kind NOT IN (?, ?) AND state = ?
+		AND (folder = ? OR replaces = ?) ORDER BY id LIMIT 1`,
+		r.library, move.ID, model.ChangeUndo, model.ChangeShelve, model.StateApplied, move.Folder, move.Folder).Scan(&id, &kind, &from)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if came := kind == model.ChangeMove || kind == model.ChangeImport; came && from != move.Folder {
+		return 0, err
+	}
+	return id, err
+}
+
+// Newer returns the newest change after one of these moves that put a book into the
+// folder the move left, one around it or one in it, or took one from there, and still
+// stands, or 0. If a move goes back before that one, one book may be in the way of the
+// other, or lie in it:
 //
 //	1: Ann/Box/[P] ─► Ann/P, 2: Ann/x ─► Ann/Box        2 had better go back first
 //
@@ -368,7 +396,7 @@ func (r *Changes) Newer(moves []model.Change) (int64, error) {
 		if first, ok := above[folder]; ok && first < id {
 			return true
 		}
-		for up := path.Dir(folder); up != "."; up = path.Dir(up) {
+		for up := folder; up != "."; up = path.Dir(up) {
 			if first, ok := left[up]; ok && first < id {
 				return true
 			}
