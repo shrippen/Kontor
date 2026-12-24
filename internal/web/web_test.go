@@ -332,11 +332,9 @@ func timed(t *testing.T, server *httptest.Server, path string) {
 	})
 }
 
-// within checks that work ends within the budget in one of speedTries. Under
-// the race detector the budget grows; CI also measures without it.
+// within checks that work ends within the budget in one of speedTries.
 func within(t *testing.T, name string, budget time.Duration, work func()) {
 	t.Helper()
-	budget *= raceSlowdown
 	var took []time.Duration
 	for range speedTries {
 		start := time.Now()

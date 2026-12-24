@@ -38,9 +38,12 @@ func visit(t *testing.T, server *httptest.Server) (shows func(string, ...string)
 	shows = func(path string, want ...string) string {
 		t.Helper()
 		code, body := get(t, server, path, "de")
+		if code != http.StatusOK {
+			t.Errorf("%s: %d", path, code)
+		}
 		for _, part := range want {
-			if code != http.StatusOK || !strings.Contains(body, part) {
-				t.Errorf("%s: %d, no %q", path, code, part)
+			if !strings.Contains(body, part) {
+				t.Errorf("%s: no %q", path, part)
 			}
 		}
 		return body
