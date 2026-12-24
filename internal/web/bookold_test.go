@@ -2,12 +2,16 @@ package web_test
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
@@ -142,5 +146,63 @@ func TestArrivalStoreTwice(t *testing.T) {
 	form.Set("change", id) // it is on the shelf by now
 	if status, to := postLocation(t, a.server, "/eingang/hoerbuch/einlagern", form); status != http.StatusSeeOther || to != "/eingang" {
 		t.Errorf("taken in already: %d %s", status, to)
+	}
+}
+
+// A book that left the inbox some other way was not taken in, and every button
+// of its old page says so.
+func TestArrivalGone(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	a.send(t, "vorschau", fogForm())
+	found := a.idle(fogArrival)
+	if found.Change == nil {
+		t.Fatal(found.Failed)
+	}
+	form := a.window(t)
+	if err := os.Rename(filepath.Join(a.inbox, fogArrival), filepath.Join(a.inbox, "elsewhere")); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.books.Pass(t.Context(), time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+
+	form.Set("change", strconv.FormatInt(found.Change.ID, 10))
+	bare := url.Values{"folder": {fogArrival}, "change": form["change"]}
+	for button, sent := range map[string]url.Values{"einlagern": form, "einlagern ": bare, "vorschau": form, "speichern": form, "abbrechen": form, "holen": form, "eigenes": form} {
+		status, to := postLocation(t, a.server, "/eingang/hoerbuch/"+strings.TrimSpace(button), sent)
+		if status != http.StatusSeeOther || to != "/eingang?buch=weg" {
+			t.Errorf("%s: %d %s", button, status, to)
+		}
+	}
+	a.page(t, "/eingang?buch=weg", "liegt nicht mehr im Eingang")
+}
+
+// Only a press that sends no changes is one too many: what was typed into the
+// page of a book that is taken in or gone is not kept, and that is said.
+func TestArrivalLost(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	a.send(t, "vorschau", fogForm())
+	found := a.idle(fogArrival)
+	if found.Change == nil {
+		t.Fatal(found.Failed)
+	}
+	form := a.window(t)
+	form.Set("change", strconv.FormatInt(found.Change.ID, 10))
+	a.send(t, "einlagern", form)
+	a.idle(fogArrival)
+
+	form.Set("titel", "Another")
+	for button, want := range map[string]string{"einlagern": "eingelagert", "vorschau": "weg-eingaben"} {
+		sent := url.Values{}
+		maps.Copy(sent, form)
+		if button != "einlagern" {
+			sent.Del("change") // only that button sends it
+		}
+		if status, to := postLocation(t, a.server, "/eingang/hoerbuch/"+button, sent); status != http.StatusSeeOther || to != "/eingang?buch="+want {
+			t.Errorf("%s: %d %s", button, status, to)
+		}
+		a.page(t, "/eingang?buch="+want, "nicht gespeichert")
 	}
 }

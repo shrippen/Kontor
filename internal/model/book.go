@@ -77,6 +77,8 @@ type BookEntry struct {
 	Chapters []Chapter
 	// Unchaptered means nobody looked for chapters: the program is missing.
 	Unchaptered bool
+	// DescOther means its desc.txt is not in UTF-8.
+	DescOther bool
 	// Again means something could not be read; the next scan tries again.
 	Again bool
 	Files []BookFile

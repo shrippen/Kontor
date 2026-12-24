@@ -1,0 +1,227 @@
+package books
+
+import (
+	"iter"
+	"path"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
+
+	"kontor/internal/model"
+	"kontor/internal/plan"
+)
+
+// place is where the m4b of a book belongs in the library, by its path rules.
+func (l Library) place(book model.Book) (string, error) {
+	return l.Paths.Track(plan.BookTags(book), m4b)
+}
+
+// Hints says what the books of a library need (G-07), going by the last scan,
+// and how many books that could not read in full. Nothing is changed.
+func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err error) {
+	lib, err := s.shelf(library)
+	if err != nil {
+		return nil, 0, err
+	}
+	partial := lib.partial.Load()
+	cards, err := lib.Books.Cards()
+	if err != nil {
+		return nil, 0, err
+	}
+	files, err := lib.Books.Files()
+	if err != nil {
+		return nil, 0, err
+	}
+
+	spots, below := make([]spot, len(cards)), map[string]bool{} // the folders others lie in
+	for i, book := range cards {
+		spots[i].folder = book.Folder
+		if to, err := lib.place(book.Clean()); err == nil {
+			spots[i].want = path.Dir(to)
+		}
+		for folder := range above(oneName(book.Folder)) {
+			below[folder] = true
+		}
+	}
+	occupied := taken(spots)
+	for i, book := range cards {
+		if book.Again {
+			unread++
+		}
+		book.Files = asBook(files[book.Folder])
+		hints = append(hints, hintsOf(book, room{want: spots[i].want, taken: occupied[i], holds: below[oneName(book.Folder)]})...)
+	}
+	if partial {
+		hints = slices.DeleteFunc(hints, func(h model.BookHint) bool { return slices.Contains(moving, h.Kind) })
+	}
+	return hints, unread, nil
+}
+
+// moving are the hints that tell the owner to move or rename a folder.
+var moving = []model.HintKind{model.BookHintNested, model.BookHintHolds, model.BookHintFiles, model.BookHintSeveral, model.BookHintOccupied, model.BookHintName, model.BookHintFolder}
+
+// Partial says whether folders lie in the library that are not in the
+// catalogue yet, or nobody knows: then no hint tells to move a book, as
+// another one may lie in it.
+func (s *Service) Partial(library string) bool {
+	lib := s.shelves[library]
+	return lib != nil && lib.partial.Load()
+}
+
+// spot is where a book lies and where it belongs, "" when the rules cannot tell.
+type spot struct{ folder, want string }
+
+// taken says of each book whether the folder it belongs into is another's: the
+// same as one of the two places of another book, above it or below it.
+//
+//	Ann/Fog      lies there, right
+//	Ann/x        belongs into Ann/Fog        taken: the same folder
+//	Ann/y        belongs into Ann/Fog/Sea    taken: it would lie in the other
+//
+// Names that differ only in case are one, as a file system may treat them so.
+// The library itself is no place: a loose file there is in nobody's way.
+func taken(spots []spot) []bool {
+	at, below := map[string]int{}, map[string]int{} // how many places are this folder, and lie in it
+	for _, one := range spots {
+		for _, place := range one.places() {
+			at[place]++
+			for folder := range above(place) {
+				below[folder]++
+			}
+		}
+	}
+
+	out := make([]bool, len(spots))
+	for i, one := range spots {
+		if one.want == "" {
+			continue
+		}
+		want := oneName(one.want)
+		n := at[want] + below[want]
+		for folder := range above(want) {
+			n += at[folder]
+		}
+		for _, own := range one.places() {
+			if own == want || inside(own, want) || inside(want, own) {
+				n--
+			}
+		}
+		out[i] = n > 0
+	}
+	return out
+}
+
+// places are the one or two places of a book.
+func (s spot) places() []string {
+	var out []string
+	for _, folder := range []string{s.folder, s.want} {
+		if name := oneName(folder); name != "" && name != "." && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// above yields the folders a folder lies in: "A/B" and "A" for "A/B/C".
+// The library itself is none of them.
+func above(folder string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for up := path.Dir(folder); up != "." && yield(up); {
+			up = path.Dir(up)
+		}
+	}
+}
+
+// inside says whether a folder lies somewhere in another one.
+func inside(outer, folder string) bool { return strings.HasPrefix(folder, outer+"/") }
+
+// asBook are the files of a book as problemOf wants them: the audio first.
+func asBook(files []model.File) []model.BookFile {
+	var out []model.BookFile
+	for _, file := range files {
+		out = append(out, model.BookFile{File: file})
+	}
+	slices.SortStableFunc(out, func(a, b model.BookFile) int { return rank(a) - rank(b) })
+	return out
+}
+
+// sameName gives names that differ only in their Unicode form ("ö" as one or
+// two code points) one form: they look the same.
+func sameName(folder string) string { return norm.NFC.String(folder) }
+
+// oneName is sameName for any case of letters.
+func oneName(folder string) string { return strings.ToLower(sameName(folder)) }
+
+// room is what the folder of a book and the one it belongs into have to do
+// with other books.
+type room struct {
+	want  string // where it belongs, "" when the rules cannot tell
+	taken bool   // want is another's, see taken
+	holds bool   // others lie in the folder of the book
+}
+
+// hintsOf says of one book only what is known: a cover or a tag may lie in what
+// could not be read.
+func hintsOf(book model.BookEntry, at room) []model.BookHint {
+	out := folderHints(book, at)
+	add := func(kind model.HintKind) { out = append(out, model.BookHint{Kind: kind, Book: book}) }
+	if at.want == "" && !book.Again {
+		add(model.BookHintNoPath)
+	}
+	if book.ASIN == "" && book.Broken < book.Audio {
+		add(model.BookHintASIN)
+	}
+	if book.Color == "" && !book.Again {
+		add(model.BookHintCover)
+	}
+	if book.DescOther {
+		add(model.BookHintDesc)
+	}
+	return out
+}
+
+// folderHints are the hints for the folder of a book and the files in it. Each
+// tells the owner to do something, so none is given that would harm this book:
+// a folder that holds others is not to be moved.
+func folderHints(book model.BookEntry, at room) (out []model.BookHint) {
+	placed := at.want != "" && !book.Again
+	right := placed && sameName(at.want) == sameName(book.Folder)
+	switch {
+	case right && at.holds:
+		return []model.BookHint{{Kind: model.BookHintHolds, Book: book}}
+	case at.holds, book.Folder == ".", placed && inside(oneName(book.Folder), oneName(at.want)):
+		return []model.BookHint{{Kind: model.BookHintNested, Book: book}}
+	}
+	if kind := filesHint(book, at.taken); kind != "" {
+		out = append(out, model.BookHint{Kind: kind, Book: book})
+	}
+	if placed && !right {
+		out = append(out, model.BookHint{Kind: model.BookHintFolder, Book: book, Want: at.want, Taken: at.taken})
+	}
+	return out
+}
+
+// filesHint is the hint for a book that is not one m4b. The inbox joins it
+// unless it refuses the folder: for a name it cannot use, for what problemOf
+// finds, or as the library has the folder already.
+func filesHint(book model.BookEntry, taken bool) model.HintKind {
+	if book.Audio == 1 && "."+book.Format == m4b {
+		return ""
+	}
+	if !utf8.ValidString(book.Folder) || slices.ContainsFunc(book.Files, func(f model.BookFile) bool { return !utf8.ValidString(f.Name) }) {
+		return model.BookHintName
+	}
+	audio := book.Files[:min(book.Audio, len(book.Files))]
+	switch problemOf(audio, book.Broken) {
+	case model.BookSeveral:
+		return model.BookHintSeveral
+	case model.BookBroken:
+		return model.BookHintBroken
+	}
+	if taken {
+		return model.BookHintOccupied
+	}
+	return model.BookHintFiles
+}

@@ -1,6 +1,6 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{.Library}}</h1>
-<p class="sub">{{t $l "books.found" (num $l .Found)}}</p></div></div>
+<p class="sub">{{t $l "books.found" (num $l .Found)}} · <a href="{{careURL .Library}}">{{t $l "nav.upkeep"}}</a></p></div></div>
 
 <div class="stack">
   <form class="btn-row" method="get" action="{{shelfURL .Library}}">

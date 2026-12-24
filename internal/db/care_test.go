@@ -1,0 +1,36 @@
+package db
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+// Of a database at 0043 the books with a desc.txt are read once more; the
+// others, and what is known of all, stay.
+func TestOpenOldBooks(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old := openAt(t, path, "0044_book_care.sql")
+	for folder, file := range map[string]string{"Fog": "Desc.TXT", "Sea": "reader.txt"} {
+		res, err := old.Exec(`INSERT INTO books (library, folder, title, authors, narrators, series, part, year, asin, language, length_ms, format, audio, broken, color, chapters_read, again, description)
+			VALUES ('novels', ?1, ?1, '', '', '', '', '', '', '', 0, 'm4b', 1, 0, '', 1, 0, 'Wet.')`, folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := res.LastInsertId()
+		if _, err := old.Exec("INSERT INTO book_files (book_id, name, size, changed, problem) VALUES (?, ?, 1, 1, '')", id, file); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	var again string
+	var kept int
+	if err := d.QueryRow("SELECT group_concat(folder) FILTER (WHERE again), count(*) FILTER (WHERE description = 'Wet.' AND NOT desc_other) FROM books").Scan(&again, &kept); err != nil || again != "Fog" || kept != 2 {
+		t.Errorf("read again: %q, %d kept, %v", again, kept, err)
+	}
+}

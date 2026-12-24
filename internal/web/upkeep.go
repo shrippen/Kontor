@@ -52,11 +52,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	for _, kind := range model.HintKinds {
-		if n := len(byKind[kind]); n > 0 {
-			data.Findings = append(data.Findings, finding{Kind: kind, Count: n})
-		}
-	}
+	data.Findings = findings(model.HintKinds, byKind)
 
 	kind := model.HintKind(r.URL.Query().Get("art"))
 	rows := byKind[kind]
@@ -71,12 +67,29 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		}
 		return strings.Compare(a.Card.Folder, b.Card.Folder)
 	})
+	data.Kind = kind
+	data.Rows, data.More = upkeepPage(r, "/wartung", kind, rows)
+	s.render(w, r, "wartung", "nav.upkeep", data)
+}
+
+// findings counts the hints of each kind there is, in the order of kinds.
+func findings[H any](kinds []model.HintKind, byKind map[model.HintKind][]H) []finding {
+	var out []finding
+	for _, kind := range kinds {
+		if n := len(byKind[kind]); n > 0 {
+			out = append(out, finding{Kind: kind, Count: n})
+		}
+	}
+	return out
+}
+
+// upkeepPage cuts the rows ?ab= asks for out of all, and links the next.
+func upkeepPage[H any](r *http.Request, path string, kind model.HintKind, rows []H) (shown []H, more string) {
 	start, _ := strconv.Atoi(r.URL.Query().Get("ab"))
 	start = min(max(start, 0), len(rows))
 	end := min(start+upkeepRows, len(rows))
-	data.Kind, data.Rows = kind, rows[start:end]
 	if end < len(rows) {
-		data.More = "/wartung?art=" + string(kind) + "&ab=" + strconv.Itoa(end) + "#liste"
+		more = path + "?art=" + string(kind) + "&ab=" + strconv.Itoa(end) + "#liste"
 	}
-	s.render(w, r, "wartung", "nav.upkeep", data)
+	return rows[start:end], more
 }

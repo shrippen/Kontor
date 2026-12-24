@@ -83,6 +83,39 @@ books.sort.title: Title
 books.none: No book fits this search.
 books.empty: No book read yet.
 books.scan: "Reading the library: %s of %s books"
+care.title: "Maintenance: %s"
+care.sum: "%s findings in %s books."
+care.readonly: "Kontor only shows what stands out and changes nothing."
+care.books: To the books
+care.unread: "Books not read in full yet: %s. Findings may be missing there; the next scan tries again."
+care.partial: "Kontor has not read all folders of this library yet. A book that is missing here may still lie in one of them: findings that tell to move or rename are only shown after that."
+care.book: Book
+care.audio: Audio files
+care.taken: taken
+hint.book.nested: Folder is not this book’s alone
+hint.book.nested.text: "The audio files lie beside other books, directly in the library or higher up than the rules want. Do not move or rename this folder: everything in it would go along, and the inbox would make one single book of it. First put only the files of this book into a new folder of their own; if they are several books, each into its own."
+hint.book.holds: Another book lies in the folder
+hint.book.holds.text: "This book lies where the path rules want it, but another lies in its folder. Do not move or rename this folder, the other would go along. If the other has a finding about its folder here, follow that first. If it has none, the path rules put the two into each other: change the rule in kontor.yaml or the tags, such as the series."
+hint.book.files: Not one single m4b
+hint.book.files.text: "The book has several audio files or is no m4b. You can move its folder into the inbox of the library: there Kontor joins the files into one m4b after a preview. Until it is stored the book is missing from the shelf, afterwards the old files are in the trash. Only the cover comes along: first take out what else you want to keep, such as a PDF. If the preview fails, the reason is told there; then put the folder back."
+hint.book.occupied: "Not one single m4b, wanted folder taken"
+hint.book.occupied.text: "The book has several audio files or is no m4b, and another book belongs into its wanted folder too, or lies there already. Do not put it into the inbox: the preview would fail. First find out what the two are. Put parts of one book together into one folder, each part in a subfolder: CD1, CD2 and so on. Of the same book twice put one aside. If they are two different books, correct the tags or the path rule."
+hint.book.name: Name not in UTF-8
+hint.book.name.text: "The book has several audio files or is no m4b, and the name of its folder or of a file is not written in UTF-8. The inbox does not accept it so. First rename the folder or the file."
+hint.book.several: Finished m4b beside other audio files
+hint.book.several.text: "An m4b is a whole book. If they are different books, put each into a folder of its own. If they are parts of one book, Kontor cannot join them: the inbox does not accept such a folder."
+hint.book.broken: Audio file unreadable
+hint.book.broken.text: "Kontor cannot read at least one of the audio files, so the inbox does not accept the folder either. Check whether it plays, and replace it from a backup."
+hint.book.folder: Folder does not fit the rules
+hint.book.folder.text: "The tags and the path rules of the library in kontor.yaml give another folder. Check the tags first: if they are wrong or incomplete, so is the wanted folder. Then you can rename the folder or change the rule, which holds for all books. “Taken” means: another book lies or belongs there, in it or above it. Do not rename it then, or two books get mixed up. Follow the finding of the other book first. If both belong there, they are parts of one book or the same book twice, or the rule puts two books into each other: then change the tags or the rule."
+hint.book.nopath: Tags not enough for the folder
+hint.book.nopath.text: "The path rules lack a tag, such as the author. You can add it to all audio files of the book."
+hint.book.asin: Without an ASIN
+hint.book.asin.text: "Without an ASIN the book cannot be told for sure at Audible. You can write it into all audio files of the book as the tag ASIN. Take the ASIN of this very edition: other narrators have another one."
+hint.book.cover: No cover
+hint.book.cover.text: "Kontor finds no picture it can show in the folder or in the audio files. You can put a JPEG of at most 64 megapixels into the folder as cover.jpg. If a cover.jpg is there already, Kontor cannot read it: keep a copy before you replace it."
+hint.book.desc: desc.txt not in UTF-8
+hint.book.desc.text: "The description is in an old encoding; other programs show its special letters wrong. You can save the file as UTF-8 in a text editor. See that it shows those letters right before you save: otherwise they stay wrong."
 book.part: "%s, part %s"
 book.readby: "Read by %s"
 book.audio: "Audio files: %s"
@@ -680,6 +713,9 @@ arrival.problem.name: "The name of this folder or of a file in it is not UTF-8. 
 arrival.problem.unread: "Kontor cannot read or move all of this folder. It does not take it in, or something not named here would go to the trash:"
 arrival.stuck: The storing of this book is not over yet.
 arrival.twin: "There is a book with this ASIN in %s already:"
+arrival.gone.weg: "This book is no longer in the inbox: its folder was moved, renamed or deleted, or it was stored already. This click stored nothing."
+arrival.gone.weg-eingaben: "This book is no longer in the inbox: its folder was moved, renamed or deleted, or it was stored already. This click stored nothing. What you had changed in the fields is not saved."
+arrival.gone.eingelagert: "This book is stored already. What you had changed in the fields since is not saved."
 arrival.apart: "The files lie in several subfolders that are not named like discs. Check that this really is one book."
 arrival.joining: "Joining the files: %s %%"
 arrival.done: The preview is ready.

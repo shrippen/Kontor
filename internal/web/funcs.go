@@ -29,6 +29,7 @@ var funcs = template.FuncMap{
 	"editError":   editError,
 	"tagLabel":    tagLabel,
 	"shelfURL":    shelfPath,
+	"careURL":     carePath,
 	"bookURL":     bookPath,
 	"thumbURL":    thumbPath,
 	"stateURL":    stateURL,

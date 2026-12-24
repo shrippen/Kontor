@@ -59,6 +59,9 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 	if err == nil {
 		err = s.readAll(ctx, found, todo)
 	}
+	if err == nil {
+		found.partial.Store(false)
+	}
 
 	end := Progress{Read: result.Read, Total: result.Read}
 	if err != nil {
@@ -91,12 +94,14 @@ func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]mo
 		return Result{}, nil, err
 	}
 
-	todo := map[string][]model.File{}
+	todo, partial := map[string][]model.File{}, false
 	for folder, list := range now {
+		partial = partial || before[folder] == nil
 		if slices.Contains(again, folder) || !scan.Same(before[folder], list) {
 			todo[folder] = list
 		}
 	}
+	lib.partial.Store(partial)
 	var gone []string
 	for folder := range before {
 		if now[folder] == nil {

@@ -111,10 +111,13 @@ func (r reader) texts() {
 		if name != model.BookDesc && name != model.BookReader {
 			continue
 		}
-		text, err := scan.Text(r.lib.Folders, r.at(file.Name))
+		text, form, err := scan.Text(r.lib.Folders, r.at(file.Name))
 		if err != nil {
 			r.failed(name, r.at(file.Name), err)
 			continue
+		}
+		if name == model.BookDesc {
+			r.book.DescOther = form == scan.TextOther
 		}
 		if text == "" {
 			continue
