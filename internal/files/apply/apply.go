@@ -95,6 +95,7 @@ type Writer struct {
 	// What a move does on disk; tests let it fail.
 	rename func(from, to string) error
 	remove func(path string) error
+	rmdir  func(path string) error
 }
 
 // twins is what becomes of a tag another program keeps under the name of one
@@ -108,7 +109,7 @@ const (
 
 // New returns a writer; in mode ReadOnly it refuses every step.
 func New(folders files.Folders, mode Mode) *Writer {
-	return &Writer{folders: folders, mode: mode, rename: rename, remove: os.Remove}
+	return &Writer{folders: folders, mode: mode, rename: rename, remove: os.Remove, rmdir: unix.Rmdir}
 }
 
 // LockIn has the writer take its lock in another folder than its own trash,
@@ -664,13 +665,23 @@ func (w *Writer) move(step model.Step, from, to string) error {
 
 // prune removes the folders that became empty, up to the root. A link to a
 // folder stays; so does a lane of the inbox (auto, preview, bootleg): the
-// watch does not see one made again.
+// watch does not see one made again. So does one the disk does not let go: the
+// files are where they belong, and an empty folder harms nobody.
 func (w *Writer) prune(root model.Root, dir string) error {
 	for dir != w.folders[root] {
 		if root == model.RootInbox && w.isLane(dir) {
 			return nil
 		}
-		err := unix.Rmdir(dir)
+		// Asked first: where Kontor may not write in the folder above, rmdir
+		// says "permission denied" of a full one too.
+		if full(dir) {
+			return nil
+		}
+		err := w.rmdir(dir)
+		if held(err) {
+			slog.Warn("an empty folder stays, it cannot be removed", "folder", dir, "err", err)
+			return nil
+		}
 		if errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, unix.EEXIST) || errors.Is(err, unix.ENOTDIR) {
 			return nil
 		}
@@ -680,6 +691,23 @@ func (w *Writer) prune(root model.Root, dir string) error {
 		dir = filepath.Dir(dir)
 	}
 	return nil
+}
+
+// full says whether something is in a folder; false also if nobody can tell.
+func full(dir string) bool {
+	folder, err := os.Open(dir)
+	if err != nil {
+		return false
+	}
+	defer folder.Close()
+	names, _ := folder.Readdirnames(1)
+	return len(names) > 0
+}
+
+// held says whether the disk keeps an empty folder: Kontor may not write in the
+// one above, or it is a mount point.
+func held(err error) bool {
+	return errors.Is(err, unix.EACCES) || errors.Is(err, unix.EPERM) || errors.Is(err, unix.EBUSY) || errors.Is(err, unix.EROFS)
 }
 
 func (w *Writer) isLane(dir string) bool {
