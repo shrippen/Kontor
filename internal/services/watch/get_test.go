@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -72,6 +74,109 @@ func TestFetchAsked(t *testing.T) {
 	}
 	if want := []string{"Ann – Title 2 – hires"}; !reflect.DeepEqual(w.getter.queued, want) {
 		t.Errorf("queued %q", w.getter.queued)
+	}
+}
+
+// slowGetter takes its time to queue, so requests that are not held apart
+// overlap for sure.
+type slowGetter struct {
+	*getter
+	mu     sync.Mutex
+	during func(title string) // runs once, before the first is queued
+}
+
+func (g *slowGetter) Queue(artist, title string, quality model.Quality) (int64, error) {
+	g.mu.Lock()
+	during := g.during
+	g.during = nil
+	g.mu.Unlock()
+	if during != nil {
+		during(title)
+	}
+	time.Sleep(50 * time.Millisecond)
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.getter.Queue(artist, title, quality)
+}
+
+func (g *slowGetter) Retry(id int64) error {
+	time.Sleep(50 * time.Millisecond)
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.getter.Retry(id)
+}
+
+// clicks asks for each of the releases many times at once.
+func clicks(t *testing.T, w *world, releases ...string) {
+	t.Helper()
+	const each = 20
+	var all sync.WaitGroup
+	for _, release := range releases {
+		for range each {
+			all.Go(func() {
+				if err := w.Fetch(ann, album(release, "").ID); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+	}
+	all.Wait()
+}
+
+// Asked many times at once, a release is queued once and a failed download
+// gets one more try; different releases do not stand in each other's way.
+func TestFetchAtOnce(t *testing.T) {
+	w := newWorld(t)
+	watchToFetch(t, w, model.WatchTell)
+	w.getter.ready = true
+	w.pass(t, time.Now())
+	w.Service.getter = &slowGetter{getter: w.getter}
+
+	clicks(t, w, "1", "2")
+	slices.Sort(w.getter.queued)
+	if want := []string{"Ann – Title 1 – hires", "Ann – Title 2 – hires"}; !reflect.DeepEqual(w.getter.queued, want) {
+		t.Fatalf("queued %d: %q", len(w.getter.queued), w.getter.queued)
+	}
+
+	w.getter.end(t, 1, model.DownloadFailed, time.Now())
+	w.getter.queued = nil
+	clicks(t, w, "1", "2") // download 1 is either of them
+	if want := []string{"again 1"}; !reflect.DeepEqual(w.getter.queued, want) {
+		t.Errorf("queued %d: %q", len(w.getter.queued), w.getter.queued)
+	}
+}
+
+// A click while a pass hands over what is new queues nothing twice, neither
+// the release the pass is at nor one it comes to later.
+func TestFetchAtOnceWithPass(t *testing.T) {
+	w := newWorld(t)
+	watchToFetch(t, w, model.WatchFetch)
+	w.source.groups[ann] = []model.ReleaseGroup{album("1", today()), album("2", today())}
+	now := time.Now()
+	w.pass(t, now) // asks for the releases; no source to fetch from yet
+	w.getter.ready = true
+
+	clicked := make(chan struct{})
+	slow := &slowGetter{getter: w.getter}
+	slow.during = func(string) {
+		go func() {
+			defer close(clicked)
+			clicks(t, w, "1", "2")
+		}()
+		select { // clicks that have to wait for the pass end after it
+		case <-clicked:
+		case <-time.After(time.Second):
+		}
+	}
+	w.Service.getter = slow
+	w.pass(t, now)
+	<-clicked
+
+	slices.Sort(w.getter.queued)
+	if want := []string{"Ann – Title 1 – hires", "Ann – Title 2 – hires"}; !reflect.DeepEqual(w.getter.queued, want) {
+		t.Errorf("queued %d: %q", len(w.getter.queued), w.getter.queued)
 	}
 }
 
