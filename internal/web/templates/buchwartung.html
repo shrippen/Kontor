@@ -24,7 +24,7 @@
 <section id="liste"><h2 class="h-label">{{t $l (print "hint." .Kind)}}</h2>
   {{if .Texts}}{{$none := .None}}<form method="post" action="{{careURL $lib}}/texte" class="stack">
   <p class="sub">{{t $l "care.text.hint"}}</p>
-  {{template "picking" (list $l $lib .Kind (t $l "care.text.save"))}}
+  {{template "picking" (list $l $lib .Kind (t $l "care.text.save") .Again)}}
   <div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "care.book"}}</th><th>{{t $l "care.text.was"}}</th><th>{{t $l "care.text.will"}}</th></tr></thead>
     <tbody>{{range .Texts}}<tr><td data-label="{{t $l "care.book"}}">{{template "check" (list "buch" (print .Seen ":" .Folder) (not $none) .Title)}} <a class="sub" href="{{bookURL $lib .Folder}}">{{.Folder}}</a></td>
@@ -35,7 +35,7 @@
   {{else if .Folders}}{{$none := .None}}<form method="post" action="{{careURL $lib}}/verschieben" class="stack">
   <p class="sub">{{t $l "care.folder.hint"}}</p>
   <p class="callout callout-warn">{{t $l "care.folder.slow"}}</p>
-  {{template "picking" (list $l $lib .Kind (t $l "care.folder.save"))}}
+  {{template "picking" (list $l $lib .Kind (t $l "care.folder.save") .Again)}}
   <div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "care.book"}}</th><th>{{t $l "upkeep.is"}}</th><th>{{t $l "upkeep.want"}}</th><th>{{t $l "care.folder.m4b"}}</th></tr></thead>
     <tbody>{{range .Folders}}<tr><td data-label="{{t $l "care.book"}}">{{template "check" (list "buch" (print .Seen ":" .Folder) (not $none) .Title)}}</td>
@@ -61,5 +61,5 @@
 {{/* left lists the books that are left out, each with the reason: (language, library, books, heading). */}}
 {{define "left"}}{{$l := index . 0}}{{$lib := index . 1}}<details class="fold" open><summary>{{index . 3}}</summary><ul class="reasons">{{range index . 2}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>: {{t $l (print "care.why." .Why)}}{{if .Err}} {{.Err}}{{end}}</li>{{end}}</ul></details>{{end}}
 
-{{/* picking has the button for the picked books, and links that tick all or none: (language, library, kind, label). */}}
-{{define "picking"}}{{$l := index . 0}}{{$page := print (careURL (index . 1)) "?art=" (index . 2)}}<div class="btn-row"><button class="btn btn-accent">{{index . 3}}</button> <a class="btn btn-outline btn-sm" href="{{$page}}#liste">{{t $l "care.text.all"}}</a> <a class="btn btn-outline btn-sm" href="{{$page}}&amp;haken=keine#liste">{{t $l "care.text.none"}}</a></div>{{end}}
+{{/* picking has the button for the picked books, and links that tick all or none: (language, library, kind, label, value of neu). */}}
+{{define "picking"}}{{$l := index . 0}}{{$page := print (careURL (index . 1)) "?art=" (index . 2)}}{{$again := index . 4}}<div class="btn-row"><button class="btn btn-accent">{{index . 3}}</button> <a class="btn btn-outline btn-sm" href="{{$page}}{{with $again}}&amp;neu={{.}}{{end}}#liste">{{t $l "care.text.all"}}</a> <a class="btn btn-outline btn-sm" href="{{$page}}&amp;haken=keine{{with $again}}&amp;neu={{.}}{{end}}#liste">{{t $l "care.text.none"}}</a></div>{{end}}
