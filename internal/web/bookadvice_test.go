@@ -11,7 +11,9 @@ import (
 	"testing"
 
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/services/books"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
 
@@ -100,6 +102,10 @@ const (
 )
 
 var advices = map[string]advice{
+	"a file not in UTF-8": {
+		files: map[string]string{"Ann/x/1.mp3": "Fog|Ann", "Ann/x/K\xe4se.pdf": "x"},
+		says:  []string{"Ein Name ist nicht in UTF-8", "Benenne den Ordner oder die Datei um"},
+		do:    func(o tidy) { o.move("Ann/x/K\xe4se.pdf", "Ann/x/K\u00e4se.pdf") }, moves: []string{"Ann/x"}},
 	"author": {files: map[string]string{"Ann/x/1.mp3": "Fog|"}, says: []string{"als Künstler (ARTIST)"},
 		do: func(o tidy) { o.file("Ann/x/1.mp3", "Fog|Ann") }, moves: []string{"Ann/x"}},
 	"place": {files: map[string]string{"Ann/x/1.mp3": "|Ann"}, says: []string{"als Album (ALBUM)"},
@@ -318,4 +324,96 @@ func TestLookPage(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 	says(t, server, fixPage+"/nachsehen", `"running":false`)
+}
+
+// A rule that puts the books of a series into the folder of the one that is called
+// like the series: the page names the rule and the tags, and either helps.
+func TestAdviceRule(t *testing.T) {
+	inSeries := func() *paths.Rules {
+		out, err := paths.NewBooks(settings.Paths{Rules: []settings.PathRule{{When: map[string]string{"inseries": "1"}, Path: "$author/$series/$title/$title"}, {Path: "$author/$title/$title"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for name, do := range map[string]func(o tidy, rules *paths.Rules){
+		"the tags": func(o tidy, _ *paths.Rules) { o.file("Ann/x/1.m4b", "Fog|Ann") },
+		"the rule": func(_ tidy, rules *paths.Rules) { *rules = *bookRules() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			rules := inSeries()
+			server, service, _, root := fixingBy(t, nil, rules)
+			o := tidy{t, root, t.TempDir()}
+			o.file("Ann/Saga/1.m4b", "Saga|Ann")
+			testkit.Audio(t, o.at("Ann/x/1.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "SERIES": {"Saga"}})
+			c := advice{says: []string{"Legt die Pfadregel ein Buch in den Ordner eines anderen", "Ann/Saga/Fog. Im Weg: "}, do: func(o tidy) { do(o, rules) }, moves: []string{"Ann/x"}}
+			c.follow(o, service, func(want ...string) url.Values { return picked(folderList(t, server, want...)) })
+		})
+	}
+}
+
+// Kontor may not look into a folder: with the right to, all goes on. Not for root,
+// who needs no right; "unshare -U" makes one who does.
+func TestAdviceShut(t *testing.T) {
+	server, service, _, root := fixing(t, nil)
+	o := tidy{t, root, t.TempDir()}
+	o.file("Ann/Nebel/Audio/1.m4b", "Fog|Ann")
+	o.file("Ann/Nebel/Text/x.pdf", "x")
+	_, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() })
+	o.must(err)
+	files, shut := o.count(), o.at("Ann/Nebel/Text")
+	t.Cleanup(func() { _ = os.Chmod(shut, 0o755) }) // so that the test can be cleared away
+	o.must(os.Chmod(shut, 0))
+	if _, err := os.ReadDir(shut); err == nil {
+		t.Skip("this user opens everything")
+	}
+
+	again := func(want ...string) []string {
+		if status, _ := postLocation(t, server, fixPage+"/nachsehen", url.Values{}); status != 303 {
+			t.Error(status)
+		}
+		return folders(picked(folderList(t, server, want...)))
+	}
+	if got := again("Lass sie, wo sie sind", "<code>Ann/Nebel/Text</code>"); got != nil {
+		t.Errorf("%q", got)
+	}
+
+	// Then what lies in there is told, and that done, the book can be moved.
+	o.must(os.Chmod(shut, 0o755))
+	if got := again("<code>Ann/Nebel/Text/x.pdf</code>"); got != nil {
+		t.Errorf("%q", got)
+	}
+	o.move("Ann/Nebel/Text", "Ann/Nebel/Audio/Text")
+	if got := again(); !slices.Equal(got, []string{"Ann/Nebel/Audio"}) || o.count() != files {
+		t.Errorf("%q", got)
+	}
+}
+
+// The names are not in UTF-8, of the folder or of a file in it: renamed, the book
+// can be moved. So it is where only the case of letters was wrong, by way of
+// another name.
+func TestAdviceNames(t *testing.T) {
+	t.Run("folder", func(t *testing.T) {
+		server, service, _, root := fixing(t, nil)
+		o := tidy{t, root, t.TempDir()}
+		o.file("new/1.m4b", "Fog|Ann") // TagLib writes to no other name but in UTF-8
+		if err := os.Rename(o.at("new"), o.at("M\xfcller")); err != nil {
+			t.Skip("the file system wants UTF-8")
+		}
+		o.file("Zoe/z/1.m4b", "Zed|Zoe")
+		c := advice{says: []string{"Ein Name ist nicht in UTF-8", "Benenne den Ordner oder die Datei um"}, do: func(o tidy) { o.move("M\xfcller", "M\u00fcller") }, moves: []string{"M\u00fcller", "Zoe/z"}}
+		c.follow(o, service, func(want ...string) url.Values { return picked(folderList(t, server, want...)) })
+	})
+	t.Run("case", func(t *testing.T) {
+		_, service, _, root := fixing(t, nil)
+		o := tidy{t, root, t.TempDir()}
+		o.file("ann/Fog/1.m4b", "Fog|Ann")
+		o.move("ann", "other")
+		o.move("other", "Ann")
+		_, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() })
+		o.must(err)
+		if now, err := service.Folders("Novels & Plays"); err != nil || len(now.Fixes)+len(now.Left) != 0 {
+			t.Errorf("%+v %v", now, err)
+		}
+	})
 }

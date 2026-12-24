@@ -29,7 +29,8 @@
       {{else if .Open}}<span class="pill" data-state="bad">{{t $l "arrival.open"}}</span>
       {{else if .Failed}}<span class="pill" data-state="bad">{{t $l "arrival.failed"}}</span>
       {{else if .Change}}<span class="pill" data-state="ok">{{t $l "arrival.ready"}}</span>
-      {{else}}<span class="pill">{{t $l "arrival.new"}}</span>{{end}}</td>
+      {{else}}<span class="pill">{{t $l "arrival.new"}}</span>{{end}}
+      {{if and .Mix (not .Storing)}}<span class="pill" data-state="warn">{{t $l "arrival.short.several"}}</span>{{end}}</td>
   </tr>{{end}}</tbody>
 </table></div></section>{{end}}
 {{if .Data.Results}}

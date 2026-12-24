@@ -191,10 +191,13 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
 }
 
-// confirmView is the page that asks before a move, the trash or a split.
+// confirmView is the page that asks before a move, the trash, a split, or an
+// import of files that name different books.
 type confirmView struct {
-	Kind  string // "move", "trash" or "split"
+	Kind  string // "move", "trash", "split" or "mixed"
 	Split inbox.Splitting
+	Book  books.Arrival // of "mixed"
+	Newer bool          // it is not what the page asked about before
 	Lane  string
 	Picks []string // the values of the chosen check boxes, sent again
 	Rows  []inbox.Shelving

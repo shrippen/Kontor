@@ -16,6 +16,7 @@ import (
 
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
@@ -29,6 +30,12 @@ const fixPage = "/hoerbuecher/Novels%20&%20Plays/wartung"
 // fixing serves a library whose books, folder → desc.txt, are read; its runs
 // wait for begin.
 func fixing(t *testing.T, texts map[string]string) (server *httptest.Server, service *books.Service, begin func(), root string) {
+	t.Helper()
+	return fixingBy(t, texts, bookRules())
+}
+
+// fixingBy is fixing with other path rules.
+func fixingBy(t *testing.T, texts map[string]string, where *paths.Rules) (server *httptest.Server, service *books.Service, begin func(), root string) {
 	t.Helper()
 	const name = "Novels & Plays"
 	d, folders := testkit.Database(t), testkit.Folders(t)
@@ -45,7 +52,7 @@ func fixing(t *testing.T, texts map[string]string) (server *httptest.Server, ser
 	}
 
 	queue, looks := jobs.New(), jobs.New()
-	service = books.New([]books.Library{{Name: name, Folders: folders, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name), Paths: bookRules(), Changes: changes}})
+	service = books.New([]books.Library{{Name: name, Folders: folders, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name), Paths: where, Changes: changes}})
 	service.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: jobs.New(), Fixes: queue, Looks: looks})
 	if _, err := service.Scan(t.Context(), name, func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)

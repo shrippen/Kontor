@@ -160,7 +160,7 @@ care.why.name: "Rename the folder or the file."
 care.why.mixed: "If they are several books, put each into a new folder of its own. If it is one, enter the same album and the same artist in all files."
 care.why.parts: "The titles differ only in the number. Take no part out. If they are books of their own, give them titles that differ in more than that."
 care.why.full: "The files named are of no book that Kontor knows. Put exactly these somewhere outside the library, but do not delete them: they may be of a book. Your file manager shows hidden ones only if you set it to."
-care.why.one: "Rename it by hand, first to a very different name and then to the right one."
+care.why.one: "Only the spelling differs. Rename the folder that differs from the wanted one by hand: first to a very different, free name, then to the right one."
 care.more: "and %s more"
 care.beside: "These files are of no book but lie in a folder above books. They may belong to one of them, and would stay behind when it moves. What you can do:"
 care.beside.holds: "Books it holds back (%s):"
@@ -358,6 +358,10 @@ confirm.tracks: Tracks
 confirm.stays: "Stays in the old folder:"
 confirm.nothingstays: Nothing stays in the old folder.
 confirm.yessplit: Yes, split
+confirm.mixed: Take it in as one single book?
+confirm.mixed.newer: "The files name something else by now than the page showed. Nothing was taken in: check them again."
+confirm.mixed.to: "All files become one book in:"
+confirm.yesmixed: "Yes, it is one book"
 confirm.cancel: Cancel
 inbox.skip.unknown: unknown
 inbox.skip.computing: a preview runs
@@ -822,6 +826,10 @@ arrival.gone.weg: "This book is no longer in the inbox: its folder was moved, re
 arrival.gone.weg-eingaben: "This book is no longer in the inbox: its folder was moved, renamed or deleted, or it was stored already. This click stored nothing. What you had changed in the fields is not saved."
 arrival.gone.eingelagert: "This book is stored already. What you had changed in the fields since is not saved."
 arrival.apart: "The files lie in several subfolders that are not named like discs. Check that this really is one book."
+arrival.mixed: "The files in this folder name different albums or authors. Kontor joins them into one single m4b all the same: if they are several books, put each into a folder of its own."
+arrival.mixed.titles: "A single book names different albums too if each file has its chapter as the album, or its discs have unusual names, such as \"Disc One\"."
+arrival.mixed.more: "More that differ: %s"
+arrival.mixed.authors: "A single book names different authors too if some files have the narrator in the artist field."
 arrival.joining: "Joining the files: %s %%"
 arrival.done: The preview is ready.
 arrival.stop: Stop joining

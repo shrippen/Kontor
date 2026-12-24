@@ -5,14 +5,12 @@ import (
 	"context"
 	"fmt"
 	"path"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
-	"kontor/internal/plan"
 )
 
 // Is a folder one whole book? The tags of its files tell, which the run looks at
@@ -28,63 +26,18 @@ var (
 // systemFolder is where a Synology keeps previews of the files beside it.
 const systemFolder = "@eadir"
 
-// What an album name says at its end of a disc, "Fog (CD 1)", "Fog_CD2 [Whole]",
-// "Fog - Disc 2 of 3"; or of any part, "Fog, Teil 2", which may be a disc or a
-// book of its own.
-const (
-	markOpen  = `(?i)[\s\-–—:,_(\[]+(?:(?:`
-	markDisc  = `cd|dis[ck]`
-	markPart  = markDisc + `|teil|part|pt\.?`
-	markNo    = `)[ ._-]*(\d{1,3}|\b[ivx]+\b)(?:\s*(?:of|von|/)\s*\d{1,3})?`
-	markFirst = `|(\d{1,3})\. ?(?:` // "Fog, 1. Teil"
-	markEnd   = `))[\s)\]]*(?:[(\[][^)\]]*[)\]]\s*)*$`
-)
-
-var (
-	discMark = regexp.MustCompile(markOpen + markDisc + markNo + markFirst + markDisc + markEnd)
-	partMark = regexp.MustCompile(markOpen + markPart + markNo + markFirst + markPart + markEnd)
-)
-
 // romans are the numbers a mark may have in letters, "Part II".
 var romans = []string{"", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"}
 
-// partNo is the number a title has at its end: "2" for "Fog, Teil 02", "Fog (Part
-// II)" and "Fog, 2. Teil". "" without one.
-func partNo(title string) string {
-	found := partMark.FindStringSubmatch(strings.Join(strings.Fields(title), " "))
-	if found == nil {
-		return ""
-	}
-	no := strings.ToLower(found[1] + found[2])
+// partOf is a title in the form to compare, and the number of the part: "fog", "2"
+// for "Fog, Teil 02", "Fog (Part II)" and "Fog, 2. Teil". no is "" without one.
+func partOf(title string) (name, no string) {
+	name, no, _ = partMark.cut(title)
+	no = strings.ToLower(no)
 	if i := slices.Index(romans, no); i > 0 {
-		return strconv.Itoa(i)
+		return name, strconv.Itoa(i)
 	}
-	return strings.TrimLeft(no, "0")
-}
-
-// unmarked is a title in the form to compare, without a mark at its end.
-func unmarked(title string, mark *regexp.Regexp) string {
-	return oneName(mark.ReplaceAllString(strings.Join(strings.Fields(title), " "), ""))
-}
-
-// mixed says whether the files name more than one album or author. A disc mark,
-// case and Unicode form aside: "Fog (CD 1)" and "fog - Disc 2" are one. A file
-// that names none says nothing.
-func mixed(tracks []model.Track) bool {
-	albums, authors := map[string]bool{}, map[string]bool{}
-	for _, track := range tracks {
-		book := plan.ReadBook(track.Tags)
-		albums[unmarked(book.Title, discMark)] = true
-		authors[writers(book.Authors)] = true
-	}
-	delete(albums, "")
-	delete(authors, "")
-	return len(albums) > 1 || len(authors) > 1
-}
-
-// writers is a list of names in the form to compare.
-func writers(names []string) string {
-	return oneName(strings.Join(slices.Sorted(slices.Values(names)), ";"))
+	return name, strings.TrimLeft(no, "0")
 }
 
 // partsOf says which books are parts of one that lie in folders of their own,
@@ -93,19 +46,20 @@ func writers(names []string) string {
 //
 //	Ann/Nebel/CD1 Fog: "Fog (CD 1)", Ann/Nebel/CD2 Fog: "Fog (CD 2)"
 func partsOf(cards []model.BookEntry) (parts, again []bool) {
-	keys, numbers := make([]string, len(cards)), map[string]map[string]int{}
+	keys, nos, numbers := make([]string, len(cards)), make([]string, len(cards)), map[string]map[string]int{}
 	for i, book := range cards {
-		title := unmarked(book.Title, partMark)
+		title, no := partOf(book.Title)
+		nos[i] = no
 		keys[i] = strings.Join([]string{path.Dir(book.Folder), writers(book.Authors), title}, "\n")
 		if numbers[keys[i]] == nil {
 			numbers[keys[i]] = map[string]int{}
 		}
-		numbers[keys[i]][partNo(book.Title)]++
+		numbers[keys[i]][no]++
 	}
 	parts, again = make([]bool, len(cards)), make([]bool, len(cards))
 	for i, key := range keys {
 		parts[i] = len(numbers[key]) > 1
-		again[i] = numbers[key][partNo(cards[i].Title)] > 1
+		again[i] = numbers[key][nos[i]] > 1
 	}
 	return parts, again
 }
@@ -155,7 +109,7 @@ func (f FolderFix) ofMany(up string) bool {
 	if slices.ContainsFunc(f.book.Authors, func(name string) bool { return isName(up, name) }) {
 		return true
 	}
-	if isName(up, unmarked(f.book.Title, discMark)) || isName(up, f.book.Title) {
+	if name, _, _ := discMark.cut(f.book.Title); isName(up, name) || isName(up, f.book.Title) {
 		return false
 	}
 	return slices.Contains(slices.Collect(above(oneName(f.Want))), oneName(up)) ||

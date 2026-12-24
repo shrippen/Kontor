@@ -173,6 +173,8 @@ func noFix(book model.BookEntry, at room, partial bool) FixWhy {
 	switch {
 	case partial, book.AuthorFrom == "":
 		return fixComing
+	case book.Again && badName(book):
+		return fixName // that is why it cannot be read
 	case book.Again:
 		return fixUnread
 	case book.AuthorFrom != model.FromTags:

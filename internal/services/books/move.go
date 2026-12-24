@@ -131,7 +131,7 @@ func noMove(book model.BookEntry, at room, partial bool) FixWhy {
 		return fixHolds
 	case at.taken:
 		return fixTaken
-	case !utf8.ValidString(book.Folder):
+	case badName(book):
 		return fixName
 	case len(book.Files) == 0:
 		return fixChanged
@@ -181,7 +181,11 @@ func (s *Service) fixFolder(ctx context.Context, lib *shelf, pick Pick) error {
 	if err != nil {
 		return err
 	}
-	if mixed(now.Tracks) {
+	var said []model.BookSaid
+	for _, track := range now.Tracks {
+		said = append(said, saidBy(track))
+	}
+	if titles, authors := mixed(said); titles || authors {
 		return FixSkip{Why: fixMixed}
 	}
 	if to, err := lib.placeNow(fix.book, now); err != nil {

@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"net/http"
 	"net/url"
@@ -166,11 +167,35 @@ func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if err := s.books.AskStore(folder, id); err != nil {
+	if r.PostFormValue("confirm") == confirmed {
+		err = s.books.StoreMixed(folder, id, r.PostFormValue("seen"))
+	} else {
+		err = s.books.AskStore(folder, id)
+	}
+	if errors.Is(err, books.ErrMixed) {
+		s.askMixed(w, r, folder)
+		return
+	}
+	if err != nil {
 		s.refuseBook(w, r, folder, err)
 		return
 	}
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+}
+
+// askMixed shows what the files of a book name, and asks whether they are one.
+// Asked again after a yes, they name something else by now.
+func (s *server) askMixed(w http.ResponseWriter, r *http.Request, folder string) {
+	found, err := s.books.Arrival(folder)
+	if err != nil || found.Mix == nil || found.Change == nil {
+		s.toArrival(w, r, folder, err) // it changed just now
+		return
+	}
+	view, status := confirmView{Kind: "mixed", Book: found}, http.StatusOK
+	if r.PostFormValue("confirm") == confirmed {
+		view.Newer, status = true, http.StatusConflict
+	}
+	s.renderAs(w, r, status, "bestaetigen", "nav.inbox", view)
 }
 
 // stopBook ends the preview, whatever becomes of the fields.

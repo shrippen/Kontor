@@ -15,9 +15,6 @@ import (
 	"kontor/internal/testkit"
 )
 
-// audio is an album and an author of a file.
-type audio struct{ album, author string }
-
 // sound writes the files of the library, name → tags, with others, and reads it.
 func sound(t *testing.T, files map[string]audio, others ...string) intake {
 	t.Helper()
@@ -63,6 +60,10 @@ func TestMoveMixed(t *testing.T) {
 		"chapters as album": {files: []audio{{"1. Rain", "Ann"}, {"2. Sun", "Ann"}}, mixed: true},
 		"an author unknown": {files: []audio{{"Fog", "Ann"}, {"", "Bob"}}, mixed: true},
 		"discs":             {files: []audio{{"Fog (CD 1)", "Ann"}, {"Fog (Disc 2)", "Ann"}, {"Fog - CD 3", "Ann"}, {"fog  disc 4 of 4", "Ann"}, {"Fog_CD5", "Ann"}, {"Fog (CD 6) [Whole]", "Ann"}}},
+		"discs, two titles": {files: []audio{{"Saga CD 1 (Fog)", "Ann"}, {"Saga CD 2 (Sea)", "Ann"}}, mixed: true},
+		"disc and a title":  {files: []audio{{"(CD 1) (Fog)", "Ann"}, {"Sea", "Ann"}}, mixed: true},
+		"discs first":       {files: []audio{{"CD1 - Fog", "Ann"}, {"CD 2: Fog", "Ann"}, {"Fog, 3. CD", "Ann"}}},
+		"authors, order":    {files: []audio{{"Fog", "Ann; Bob"}, {"Fog", "bob; ann"}}},
 		"no album":          {files: []audio{{"Fog", "Ann"}, {"", "Ann"}, {"", ""}}},
 		"case and form":     {files: []audio{{"F\u00f6g", "J\u00f6rg"}, {"FO\u0308G", "jo\u0308rg"}}},
 	} {
@@ -256,6 +257,10 @@ func TestMoveParts(t *testing.T) {
 		{one: audio{"Fog, 1. Teil", "Ann"}, two: audio{"Fog, 2. Teil", "Ann"}, parts: true},
 		{one: audio{"Fog, Pt. 1", "Ann"}, two: audio{"Fog Pt 2", "Ann"}, parts: true},
 		{one: audio{"Fog Teil 1", "Ann"}, two: audio{"Fog, 2. Teil", "Ann"}, parts: true},
+		{one: audio{"CD1 - Fog", "Ann"}, two: audio{"CD2 - Fog", "Ann"}, parts: true},
+		{one: audio{"CD 1", "Ann"}, two: audio{"CD 2", "Ann"}, parts: true},
+		{one: audio{"(CD 1) (Fog)", "Ann"}, two: audio{"(CD 2) (Sea)", "Ann"}},
+		{one: audio{"Fog Teil 1", "Ann; Bob"}, two: audio{"Fog Teil 2", "bob; ann"}, parts: true},
 		{one: audio{"Fog Teil 1", "Ann"}, two: audio{"Fog Teil 1", "Ann"}, taken: true},
 		{one: audio{"Fog Teil 1", "Ann"}, two: audio{"Fog, 01. Teil", "Ann"}},
 		{one: audio{"Fog Part II", "Ann"}, two: audio{"Fog Part 2", "Ann"}},

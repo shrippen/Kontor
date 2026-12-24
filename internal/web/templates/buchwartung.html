@@ -77,7 +77,7 @@
   <li>{{t $l "care.beside.none" .Top}}</li>
   {{with .Picture}}<li>{{t $l "care.beside.author" .}}</li>{{end}}</ul></li>{{end}}</ul>{{end}}
 {{with leftovers $left}}{{$parts := false}}{{range .}}<p><strong>{{t $l (print "care.short." .Why)}}.</strong> {{t $l (print "care.why." .Why)}}{{if or (eq .Why "taken") (eq .Why "parts")}}{{$parts = true}}{{end}}</p>
-<ul class="reasons">{{range .Books}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>{{with .Err}}: {{.}}{{end}}{{if and .Want (or (eq .Why "taken") (eq .Why "full"))}} → {{.Want}}{{end}}{{with .By}}. {{t $l "care.why.by"}} <a href="{{bookURL $lib .}}">{{.}}</a>{{end}}{{with .Files}}: {{template "some" (list $l . "")}}{{end}}{{if .Holds}}. {{t $l "care.why.itself" .Folder}}{{end}}</li>{{end}}</ul>{{end}}
+<ul class="reasons">{{range .Books}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>{{with .Err}}: {{.}}{{end}}{{if and .Want (or (eq .Why "taken") (eq .Why "full") (eq .Why "one"))}} → {{.Want}}{{end}}{{with .By}}. {{t $l "care.why.by"}} <a href="{{bookURL $lib .}}">{{.}}</a>{{end}}{{with .Files}}: {{template "some" (list $l . "")}}{{end}}{{if .Holds}}. {{t $l "care.why.itself" .Folder}}{{end}}</li>{{end}}</ul>{{end}}
 {{if $parts}}<p>{{t $l "care.parts"}}</p>{{end}}
 <p class="sub">{{t $l "care.left.then"}}</p>{{end}}</details>{{end}}
 
