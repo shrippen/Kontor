@@ -108,17 +108,27 @@ func Taken(folders files.Folders, place model.Place) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	return taken(abs, filepath.WalkDir)
+}
+
+// walker is filepath.WalkDir; a test may have the disk change meanwhile.
+type walker func(root string, fn fs.WalkDirFunc) error
+
+func taken(dir string, walk walker) (bool, error) {
 	taken := false
-	err = filepath.WalkDir(abs, func(_ string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
+	err := walk(dir, func(at string, entry fs.DirEntry, err error) error {
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && at == dir:
+			return nil // the folder itself is not there
+		case errors.Is(err, fs.ErrNotExist):
+			// Gone since its name was read: somebody is at work here, and what
+			// comes after it was not looked at.
+		case err != nil || entry.IsDir():
 			return err
 		}
 		taken = true
 		return fs.SkipAll
 	})
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
 	return taken, err
 }
 
