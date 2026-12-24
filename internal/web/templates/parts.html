@@ -1,5 +1,8 @@
 {{define "art"}}{{template "picture" (list .Color (coverURL .Folder))}}{{end}}
 
+{{/* titled is a cover, or the title where there is none: (its colour or "", address, title). */}}
+{{define "titled"}}{{if index . 0}}{{template "picture" .}}{{else}}<span class="cover-art"><span class="cover-title" aria-hidden="true">{{index . 2}}</span></span>{{end}}{{end}}
+
 {{/* picture is a cover: (its colour or "" for none, address). */}}
 {{define "picture"}}{{$c := index . 0}}<span class="cover-art"{{if $c}} style="--c:{{css $c}}"{{end}}>{{if $c}}<img src="{{index . 1}}" alt="" loading="lazy" decoding="async">{{end}}</span>{{end}}
 
@@ -73,3 +76,6 @@
     <td data-label="{{t $l "book.files"}}">{{if gt (len .Files) 3}}<details class="fold"><summary>{{num $l (len .Files)}}</summary><ul>{{range .Files}}<li><code>{{.}}</code></li>{{end}}</ul></details>{{else}}{{range $i, $f := .Files}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}{{end}}</td>
   </tr>{{end}}</tbody>
 </table></div>{{end}}
+
+{{/* tag-name is a tag as people say it and as the files do: (language, name). */}}
+{{define "tag-name"}}{{$name := index . 1}}{{$label := tagLabel (index . 0) $name}}{{if ne $label $name}}{{$label}} {{end}}<code>{{$name}}</code>{{end}}

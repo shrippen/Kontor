@@ -148,7 +148,7 @@ func TestSpeedBooks(t *testing.T) {
 
 	bookFolders[d] = map[string]files.Folders{"novels": testkit.Folders(t)}
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
-	for _, path := range []string{"/hoerbuecher/novels", "/hoerbuecher/novels?sortierung=series&q=book", "/hoerbuecher/novels/wartung", "/hoerbuecher/novels/wartung?art=book.asin", "/hoerbuecher/novels/buch/Author%207/Book%207"} {
+	for _, path := range []string{"/hoerbuecher/novels", "/hoerbuecher/novels?sortierung=series&q=book", "/hoerbuecher/novels?ansicht=reihe", "/hoerbuecher/novels/wartung", "/hoerbuecher/novels/wartung?art=book.asin", "/hoerbuecher/novels/buch/Author%207/Book%207"} {
 		timed(t, server, path)
 	}
 	if err := store.SetShut(speedShut("Author")); err != nil {

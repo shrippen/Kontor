@@ -141,3 +141,87 @@ func alone(k keyed) int {
 	}
 	return 0
 }
+
+// Group are books that stand together: the volumes of a series.
+type Group struct {
+	Series string // "" for books of none
+	Count  int    // how many the series has, also on other pages
+	Books  []model.BookEntry
+}
+
+// BySeries returns the books with text in them, see Query, as groups on pages
+// of about size.
+func BySeries(books []model.BookEntry, text string, size int) [][]Group {
+	return grouped(Find(books, Query{Text: text, Order: bySeries}), size)
+}
+
+// grouped puts books in the order bySeries on pages of about size, no series
+// torn apart; one longer than size has a page of its own. Only the books of no
+// series, which come last, go on from page to page.
+func grouped(books []model.BookEntry, size int) [][]Group {
+	var pages [][]Group
+	room := 0 // on the last page
+	add := func(group Group) {
+		if len(group.Books) > room {
+			pages, room = append(pages, nil), size
+		}
+		pages[len(pages)-1] = append(pages[len(pages)-1], group)
+		room -= len(group.Books)
+	}
+
+	for len(books) > 0 {
+		series := keyOf(books[0]).series
+		end := 1
+		for end < len(books) && keyOf(books[end]).series == series {
+			end++
+		}
+		of := books[:end]
+		books = books[end:]
+		if series != "" {
+			add(Group{Series: of[0].Series[0].Name, Count: end, Books: of})
+			continue
+		}
+		for len(of) > 0 {
+			fits := room
+			if fits <= 0 {
+				fits = size
+			}
+			part := of[:min(fits, len(of))]
+			add(Group{Count: end, Books: part})
+			of = of[len(part):]
+		}
+	}
+	return pages
+}
+
+// Volumes returns the other books of the series of a book in their order: up
+// to most of those around it, and how many there are. None without a series.
+func (s *Service) Volumes(library string, book model.BookEntry, most int) (near []model.BookEntry, all int, err error) {
+	cards, err := s.Cards(library)
+	if err != nil {
+		return nil, 0, err
+	}
+	near, all = volumes(cards, book, most)
+	return near, all, nil
+}
+
+func volumes(cards []model.BookEntry, book model.BookEntry, most int) (near []model.BookEntry, all int) {
+	series := keyOf(book).series
+	if series == "" {
+		return nil, 0
+	}
+	var row []model.BookEntry
+	for _, card := range cards {
+		if keyOf(card).series == series {
+			row = append(row, card)
+		}
+	}
+	row = Find(row, Query{Order: bySeries})
+
+	at := slices.IndexFunc(row, func(card model.BookEntry) bool { return card.Folder == book.Folder })
+	if at >= 0 {
+		row = slices.Delete(row, at, at+1)
+	}
+	from := max(0, min(at-most/2, len(row)-most))
+	return row[from:min(from+most, len(row))], len(row)
+}

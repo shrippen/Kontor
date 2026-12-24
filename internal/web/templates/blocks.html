@@ -17,3 +17,9 @@
 
 {{/* shelf-tabs leads from one library of audiobooks to the others: the view. */}}
 {{define "shelf-tabs"}}{{if gt (len .Books) 1}}<nav class="tabs" aria-label="{{t .Lang "nav.books"}}">{{range .Books}}<a href="{{shelfURL .}}"{{if eq . $.Shelf}} aria-current="page"{{end}}>{{.}}</a>{{end}}</nav>{{end}}{{end}}
+
+{{/* looks switches how a list is shown: (language, looks). */}}
+{{define "looks"}}{{$l := index . 0}}<nav class="seg" aria-label="{{t $l "wall.look"}}">{{range index . 1}}<a href="{{.Link}}"{{if .On}} aria-current="true"{{end}}>{{t $l .Text}}</a>{{end}}</nav>{{end}}
+
+{{/* send is the button of a form with data-now: without scripts alone. (language) */}}
+{{define "send"}}<noscript><button class="btn btn-outline btn-sm">{{t . "wall.apply"}}</button></noscript><script src="/static/sofort.js" defer></script>{{end}}

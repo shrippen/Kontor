@@ -49,6 +49,18 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 	return hints, unread, nil
 }
 
+// HintsOf returns the kinds of the Hints of one book.
+func (s *Service) HintsOf(library, folder string) ([]model.HintKind, error) {
+	hints, _, err := s.Hints(library)
+	var kinds []model.HintKind
+	for _, h := range hints {
+		if h.Book.Folder == folder {
+			kinds = append(kinds, h.Kind)
+		}
+	}
+	return kinds, err
+}
+
 // Found is how many books of each library have a hint, each once.
 func (s *Service) Found() (map[string]model.Count, error) {
 	out := map[string]model.Count{}

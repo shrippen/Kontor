@@ -12,24 +12,24 @@
   </aside></details>
 
   <div class="stack">
-    <form class="btn-row" method="get" action="/bibliothek">
+    <form class="btn-row" data-now method="get" action="/bibliothek">
       {{if .Query.Decade}}<input type="hidden" name="jahrzehnt" value="{{.Query.Decade}}">{{end}}
       {{if .Query.Quality}}<input type="hidden" name="qualitaet" value="{{.Query.Quality}}">{{end}}
       {{if .Query.Words}}<input type="hidden" name="texte" value="{{.Query.Words}}">{{end}}
       {{if .List}}<input type="hidden" name="ansicht" value="liste">{{end}}
       <label class="search"><span class="sr-only">{{t $l "wall.search"}}</span><input class="input" type="search" name="q" placeholder="{{t $l "wall.search"}}" value="{{.Query.Text}}"><kbd aria-hidden="true">/</kbd></label>
-      <label><span class="sr-only">{{t $l "wall.sort"}}</span><select class="select" name="sortierung">{{range $o := list "added" "year" "artist"}}<option value="{{$o}}"{{if eq $o (str $.Data.Query.Order)}} selected{{end}}>{{t $l (print "sort." $o)}}</option>{{end}}</select></label>
-      <button class="btn btn-outline btn-sm">{{t $l "wall.apply"}}</button>
-      <div class="seg" role="group"><button name="ansicht" value="" aria-pressed="{{not .List}}">{{t $l "wall.covers"}}</button><button name="ansicht" value="liste" aria-pressed="{{.List}}">{{t $l "wall.list"}}</button></div>
+      <label><span class="sr-only">{{t $l "wall.sort"}}</span><select class="select" name="sortierung" autocomplete="off">{{range $o := list "added" "year" "artist"}}<option value="{{$o}}"{{if eq $o (str $.Data.Query.Order)}} selected{{end}}>{{t $l (print "sort." $o)}}</option>{{end}}</select></label>
+      {{template "send" $l}}
+      {{template "looks" (list $l .Looks)}}
     </form>
 
     {{if not .Cards}}{{if or .Query.Text .Query.Decade .Query.Quality .Query.Words}}{{template "empty" (list (t $l "wall.none") "/bibliothek" (t $l "wall.reset"))}}{{else}}{{template "empty" (list (t $l "stats.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
     {{else if .List}}
-    <div class="table-wrap"><table class="table"><thead><tr><th>{{t $l "col.album"}}</th><th>{{t $l "col.artist"}}</th><th class="num">{{t $l "col.year"}}</th><th class="num">{{t $l "col.tracks"}}</th><th>{{t $l "wall.quality"}}</th><th>{{t $l "wall.words"}}</th></tr></thead><tbody>
-    {{range .Cards}}<tr><td><a data-item href="{{albumURL .Folder}}">{{.Title}}</a></td><td>{{.Artist}}</td><td class="num">{{if .Year}}{{.Year}}{{end}}</td><td class="num">{{.Tracks}}</td><td>{{t $l (print "value." .Quality)}}</td><td>{{t $l (print "value." .Words)}}</td></tr>{{end}}
+    <div class="table-wrap"><table class="table album-list"><thead><tr><th><span class="sr-only">{{t $l "wall.covers"}}</span></th><th>{{t $l "col.album"}}</th><th>{{t $l "col.artist"}}</th><th class="num">{{t $l "col.year"}}</th><th class="num">{{t $l "col.tracks"}}</th><th>{{t $l "wall.quality"}}</th><th>{{t $l "wall.words"}}</th></tr></thead><tbody>
+    {{range .Cards}}<tr><td><span class="cover-art is-row"{{if .Color}} style="--c:{{css .Color}}"{{end}}>{{if .Color}}<img src="{{coverURL .Folder}}" alt="" loading="lazy" decoding="async">{{end}}</span></td><td><a data-item href="{{albumURL .Folder}}">{{.Title}}</a></td><td>{{.Artist}}</td><td class="num">{{if .Year}}{{.Year}}{{end}}</td><td class="num">{{.Tracks}}</td><td>{{t $l (print "value." .Quality)}}</td><td>{{t $l (print "value." .Words)}}</td></tr>{{end}}
     </tbody></table></div>
     {{else}}
-    <div class="cover-wall">{{range .Cards}}<a data-item class="cover{{if not .Color}} is-missing{{end}}" href="{{albumURL .Folder}}">{{template "art" .}}{{if and .Expected (lt .Tracks .Expected)}}<em>{{t $l "wall.incomplete"}}</em>{{end}}<b>{{.Title}}</b><small>{{.Artist}}{{if .Year}} · {{.Year}}{{end}}</small></a>{{end}}</div>
+    <div class="cover-wall">{{range .Cards}}<a data-item class="cover" href="{{albumURL .Folder}}">{{template "titled" (list .Color (coverURL .Folder) .Title)}}{{if and .Expected (lt .Tracks .Expected)}}<em>{{t $l "wall.incomplete"}}</em>{{end}}<b>{{.Title}}</b><small>{{.Artist}}{{if .Year}} · {{.Year}}{{end}}</small></a>{{end}}</div>
     {{end}}
     <nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{if .Back}}<a class="btn btn-outline btn-sm" href="{{.Back}}">{{t $l "wall.back"}}</a>{{end}}{{if .More}}<a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "wall.more"}}</a>{{end}}</nav>
   </div>

@@ -28,8 +28,28 @@ tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .edit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.9rem;padding:.4rem 0}
 .edit-track{border:0;border-top:1px solid var(--bg2);margin:0;padding:.7rem 0;min-width:0}
 .edit-track>legend{padding:0;color:var(--fg3);font-size:.85rem;overflow-wrap:anywhere}
-.edit-row{display:grid;grid-template-columns:4.5rem 4.5rem minmax(0,3fr) minmax(0,2fr);gap:.7rem}
-@media(max-width:640px){.edit-row{grid-template-columns:1fr 1fr}.edit-row>:nth-child(n+3){grid-column:1/-1}}
+.edit-tracks{width:100%;border-collapse:collapse;table-layout:fixed}
+.edit-tracks th{padding:0 .4rem .3rem 0;text-align:start;font-weight:500;font-size:.85rem;color:var(--fg3)}
+.edit-tracks td{padding:.15rem .4rem .15rem 0}
+.edit-tracks th:nth-child(-n+2):not(:last-child){width:4rem}
+.edit-tracks th:last-child{width:22%}
+.edit-tracks .input{width:100%;min-height:var(--h-s);height:var(--h-s);padding-block:0}
+.edit-file{color:var(--fg3);font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:640px){
+  .edit-tracks,.edit-tracks tbody{display:block}.edit-tracks thead,.edit-file:not([data-broken]){display:none}
+  .edit-tracks tr{display:grid;grid-template-columns:3.2rem 3.2rem minmax(0,1fr);gap:.3rem;padding:.4rem 0;border-top:1px solid var(--bg2)}
+  .edit-tracks td{padding:0}.edit-tracks td:nth-child(n+4),.edit-tracks td[colspan]{grid-column:1/-1}
+  .edit-tracks .input{height:var(--h-m)}
+}
+.album-list td{vertical-align:middle}
+.tag-table{table-layout:fixed}.tag-table td{overflow-wrap:anywhere}
+.book-hints{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}.book-hints>.pill{white-space:normal}
+.series-shelf{display:flex;flex-wrap:wrap;gap:1.8rem 2.4rem}
+.series-shelf>section{max-width:100%}
+.series-shelf h2{width:0;min-width:100%;overflow-wrap:anywhere}
+.series-shelf .cover-wall{display:flex;flex-wrap:wrap}
+.series-shelf .cover{width:10.5rem}
+@media(max-width:640px){.series-shelf>section{width:100%}.series-shelf .cover{width:calc(50% - .5rem)}}
 .reasons{overflow-wrap:anywhere}
 ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .watch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.9rem;padding:.4rem 0}
