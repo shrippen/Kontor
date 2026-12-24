@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -112,18 +113,24 @@ var musicOnly = map[string]string{
 	"/wartung/eintraege":           "nirgends so",
 }
 
-// Whatever keeps a library from being known in full, no page says that there is
-// nothing to do, and the maintenance leads to where the reason stands.
-func TestGapPages(t *testing.T) {
-	const care = "/hoerbuecher/Novels/wartung"
-	musicRead := func(s sides) { s.read(nil); s.readBooks(nil) }
-	for _, one := range []struct {
-		name   string
-		do     func(sides)
-		at     string // the page that says why
-		says   string // why, "" when all is known
-		listed bool   // findings are there, so /wartung says neither
-	}{
+// carePage is where a library of audiobooks says what of it is not known.
+const carePage = "/hoerbuecher/Novels/wartung"
+
+// gapCase is one cause that keeps a library from being known in full.
+type gapCase struct {
+	name   string
+	do     func(sides)
+	at     string // the page that says why
+	says   string // why, "" when all is known
+	listed bool   // findings are there, so /wartung says neither
+}
+
+// musicRead reads both sides, the start of most cases.
+func musicRead(s sides) { s.read(nil); s.readBooks(nil) }
+
+// gapCases has one row for each cause and kind of library.
+func gapCases() []gapCase {
+	return []gapCase{
 		{name: "all read", do: musicRead, at: "/wartung"},
 
 		{name: "music never read", do: func(s sides) { s.readBooks(nil) }, at: "/wartung", says: "Die Musik ist noch nicht ganz eingelesen."},
@@ -146,69 +153,87 @@ func TestGapPages(t *testing.T) {
 			s.stall(s.music, "Ann/Fog", func() { s.read(nil) }, func() bool { return s.lib.Progress().Total > 0 })
 		}, at: "/wartung", says: "Die Musik ist noch nicht ganz eingelesen."},
 
-		{name: "books never read", do: func(s sides) { s.read(nil) }, at: care, says: "noch nicht alle Ordner"},
-		{name: "books failed", do: func(s sides) { musicRead(s); s.readBooks(errGone) }, at: care, says: "Einlesen gescheitert: gone"},
+		{name: "books never read", do: func(s sides) { s.read(nil) }, at: carePage, says: "noch nicht alle Ordner"},
+		{name: "books failed", do: func(s sides) { musicRead(s); s.readBooks(errGone) }, at: carePage, says: "Einlesen gescheitert: gone"},
 		{name: "books shut", do: func(s sides) {
 			musicRead(s)
 			if err := s.spines.SetShut(model.Shut{"Ann/Sea"}); err != nil {
 				s.t.Fatal(err)
 			}
-		}, at: care, says: "<code>Ann/Sea</code>"},
-		{name: "books damaged", do: func(s sides) { s.file(s.shelf, "Ann/Fog/Fog.m4b", "broken"); musicRead(s) }, at: care,
+		}, at: carePage, says: "<code>Ann/Sea</code>"},
+		{name: "books damaged", do: func(s sides) { s.file(s.shelf, "Ann/Fog/Fog.m4b", "broken"); musicRead(s) }, at: carePage,
 			says: `<a href="/hoerbuecher/Novels/buch/Ann/Fog">Ann/Fog</a>`},
 		{name: "books desc.txt unreadable", do: func(s sides) {
 			s.audio(s.shelf, "Ann/Fog/Fog.m4b")
 			s.file(s.shelf, "Ann/Fog/cover.jpg", string(testkit.Cover(s.t)))
 			s.dangling(s.shelf, "Ann/Fog/desc.txt")
 			musicRead(s)
-		}, at: care, says: "Noch nicht ganz gelesene Bücher: 1."},
+		}, at: carePage, says: "Noch nicht ganz gelesene Bücher: 1."},
 		{name: "books still reading", do: func(s sides) {
 			musicRead(s)
 			s.stall(s.shelf, "Ann/Fog", func() { s.readBooks(nil) }, func() bool {
 				p, err := s.novels.Progress("Novels")
 				return err == nil && p.Total > 0
 			})
-		}, at: care, says: "noch nicht alle Ordner"},
-	} {
+		}, at: carePage, says: "noch nicht alle Ordner"},
+	}
+}
+
+// newSides serves the pages over two empty libraries that nothing has read.
+func newSides(t *testing.T) (sides, *httptest.Server) {
+	t.Helper()
+	d := testkit.Database(t)
+	s := sides{t: t, music: testkit.Folders(t), shelf: testkit.Folders(t), albums: repos.NewAlbums(d), spines: repos.NewBooks(d, "Novels")}
+	s.novels = books.New([]books.Library{{Name: "Novels", Folders: s.shelf, Books: s.spines, Marks: repos.NewMark(d).Of("Novels"), Paths: bookRules()}})
+	bookServices[d] = s.novels
+	s.lib = library.New(s.albums, repos.NewMark(d), s.music, rules(t))
+	server, _ := serveInbox(t, d, s.lib, s.music, nil)
+	return s, server
+}
+
+// check looks at what the pages say of the case.
+func (one gapCase) check(t *testing.T, server *httptest.Server) {
+	t.Helper()
+	_, upkeep := get(t, server, "/wartung", "de")
+	for path, nothing := range musicOnly {
+		_, body := get(t, server, path, "de")
+		if known := one.says == "" || one.at == carePage; strings.Contains(body, nothing) != known {
+			t.Errorf("%s: %q is there: %v", path, nothing, !known)
+		}
+	}
+	_, why := get(t, server, one.at, "de")
+	if one.says == "" {
+		if !strings.Contains(upkeep, "Nichts zu tun") || strings.Contains(upkeep, "Noch nicht alles eingelesen") {
+			t.Errorf("all is known, but /wartung does not say there is nothing to do:\n%s", upkeep)
+		}
+		return
+	}
+	if strings.Contains(upkeep, "Nichts zu tun") || strings.Contains(why, "ist nichts zu tun") {
+		t.Errorf("nothing to do, says a page:\n%s\n%s", upkeep, why)
+	}
+	if !strings.Contains(why, one.says) {
+		t.Errorf("%s: no %q in\n%s", one.at, one.says, why)
+	}
+
+	link := `href="#grund">Zum Grund</a>`
+	if one.at == carePage {
+		link = `href="` + carePage + `">Novels</a>`
+	} else if !strings.Contains(why, `<section id="grund">`) {
+		t.Error("the button leads nowhere")
+	}
+	if !one.listed && !strings.Contains(upkeep, link) {
+		t.Errorf("/wartung: no %q in\n%s", link, upkeep)
+	}
+}
+
+// Whatever keeps a library from being known in full, no page says that there is
+// nothing to do, and the maintenance leads to where the reason stands.
+func TestGapPages(t *testing.T) {
+	for _, one := range gapCases() {
 		t.Run(one.name, func(t *testing.T) {
-			d := testkit.Database(t)
-			s := sides{t: t, music: testkit.Folders(t), shelf: testkit.Folders(t), albums: repos.NewAlbums(d), spines: repos.NewBooks(d, "Novels")}
-			s.novels = books.New([]books.Library{{Name: "Novels", Folders: s.shelf, Books: s.spines, Marks: repos.NewMark(d).Of("Novels"), Paths: bookRules()}})
-			bookServices[d] = s.novels
-			s.lib = library.New(s.albums, repos.NewMark(d), s.music, rules(t))
-			server, _ := serveInbox(t, d, s.lib, s.music, nil)
+			s, server := newSides(t)
 			one.do(s)
-
-			_, upkeep := get(t, server, "/wartung", "de")
-			for path, nothing := range musicOnly {
-				_, body := get(t, server, path, "de")
-				if known := one.says == "" || one.at == care; strings.Contains(body, nothing) != known {
-					t.Errorf("%s: %q is there: %v", path, nothing, !known)
-				}
-			}
-			_, why := get(t, server, one.at, "de")
-			if one.says == "" {
-				if !strings.Contains(upkeep, "Nichts zu tun") || strings.Contains(upkeep, "Noch nicht alles eingelesen") {
-					t.Errorf("all is known, but /wartung does not say there is nothing to do:\n%s", upkeep)
-				}
-				return
-			}
-			if strings.Contains(upkeep, "Nichts zu tun") || strings.Contains(why, "ist nichts zu tun") {
-				t.Errorf("nothing to do, says a page:\n%s\n%s", upkeep, why)
-			}
-			if !strings.Contains(why, one.says) {
-				t.Errorf("%s: no %q in\n%s", one.at, one.says, why)
-			}
-
-			link := `href="#grund">Zum Grund</a>`
-			if one.at == care {
-				link = `href="` + care + `">Novels</a>`
-			} else if !strings.Contains(why, `<section id="grund">`) {
-				t.Error("the button leads nowhere")
-			}
-			if !one.listed && !strings.Contains(upkeep, link) {
-				t.Errorf("/wartung: no %q in\n%s", link, upkeep)
-			}
+			one.check(t, server)
 		})
 	}
 }
