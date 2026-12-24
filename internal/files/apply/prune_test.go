@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"kontor/internal/files/apply"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/services/change"
@@ -28,7 +29,19 @@ func leaving() map[string]func(w crossWorld) model.Change {
 		w.must(err)
 		return w.preview(plan.Replace(plan.Clear(planned, crossInbox, oldTime), "Old", []plan.Held{{Name: "CD1/1.flac", Sum: old.Sum}}, oldTime))
 	}
+	out["text"] = func(w crossWorld) model.Change {
+		return w.text("Ann/Fog/desc.txt", oldTime)
+	}
 	return out
+}
+
+// text plans to save a description anew, as the maintenance page does.
+func (w crossWorld) text(file string, now time.Time) model.Change {
+	at := place(model.RootLibrary, file)
+	w.must(errors.Join(os.MkdirAll(filepath.Dir(w.path(at)), 0o755), os.WriteFile(w.path(at), []byte("K\xe4se"), 0o644)))
+	sum, err := scan.SumAt(w.folders, at)
+	w.must(err)
+	return w.preview(plan.Rewrite("Fog", file, sum, "Käse", now), nil)
 }
 
 // kept are the files of inbox and library, without the folders.
@@ -125,6 +138,7 @@ func TestFolderAboveShut(t *testing.T) {
 	first := leaving()["replace"](w)
 	other := w.track(place(model.RootLibrary, "Shut/a/1.flac"))
 	w.track(place(model.RootLibrary, "Shut/a/2.flac"))
+	text := w.text("Shut/b/desc.txt", oldTime)
 	for _, dir := range []string{"Old", "Shut"} {
 		above := w.path(place(model.RootLibrary, dir))
 		w.must(os.Chmod(above, 0o555))
@@ -139,9 +153,11 @@ func TestFolderAboveShut(t *testing.T) {
 		t.Fatal(err)
 	}
 	edit := w.preview(plan.Edit("Fog", "Shut/a", []plan.Wish{other}, oldTime.Add(time.Hour)))
-	w.must(w.service().Apply(edit.ID))
-	if _, err := w.service().Undo(edit.ID); err != nil {
-		t.Fatal(err)
+	for _, planned := range []model.Change{edit, text} {
+		w.must(w.service().Apply(planned.ID))
+		if _, err := w.service().Undo(planned.ID); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if got := w.kept(); !maps.Equal(got, before) {
 		t.Errorf("%v", got)
