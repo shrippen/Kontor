@@ -268,7 +268,7 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	if err != nil {
 		return nil, err
 	}
-	hidden, others := shut.Set(), discsOf(shut)
+	hidden, others := shut.Set(), checks.DiscsOf(shut)
 	// What is not seen now is no copy: the other one may be all there is.
 	cards = slices.DeleteFunc(cards, func(c model.Card) bool { return hidden.Holds(c.Folder) })
 	var out []model.Hint

@@ -104,6 +104,24 @@ func TestPassShutLane(t *testing.T) {
 		if _, there := got["bootleg/Live"]; len(got) != 3 || !there || !slices.Equal(w.Shut(), model.Shut{"bootleg"}) {
 			t.Errorf("%v, shut %q", got, w.Shut())
 		}
+		// Nothing can be done with what was known in it.
+		found, err := w.Results()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range found {
+			if in := r.Folder == "bootleg/Live"; r.Askable == in {
+				t.Errorf("%s: may be asked for: %v", r.Folder, r.Askable)
+			}
+		}
+
+		// With the right to list it alone, it is not the album in it that is shut.
+		if err := os.Chmod(lane, 0o444); err != nil {
+			t.Fatal(err)
+		}
+		if got := pass()["bootleg/Live"]; got != "" || !slices.Equal(w.Shut(), model.Shut{"bootleg"}) {
+			t.Errorf("listed: %q, shut %q", got, w.Shut())
+		}
 		if err := os.Chmod(lane, 0o755); err != nil {
 			t.Fatal(err)
 		}

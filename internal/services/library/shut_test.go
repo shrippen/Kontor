@@ -203,6 +203,16 @@ func TestHintsBelowShut(t *testing.T) {
 		"a disc without number": {folder: "Ann/Fog/CD1", shut: "Ann/Fog/Bonus", without: "tracks"},
 		"discs by their names":  {folder: "Ann/Fog (Disc 1)", shut: "Ann/fog - CD2", without: "tracks"},
 		"the first unnamed":     {folder: "Ann/Fog", shut: "Ann/Fog [CD 2]", without: "tracks"},
+		"discs with a title":    {folder: "Ann/Fog/CD1 - Studio", shut: "Ann/Fog/CD2 - Live", without: "tracks"},
+		"discs in words":        {folder: "Ann/Fog/Disc One", shut: "Ann/Fog/Disc Two", without: "tracks"},
+		"discs of how many":     {folder: "Ann/Fog (Disc 1 of 2)", shut: "Ann/Fog (Disc 2 of 2)", without: "tracks"},
+		"discs, remastered":     {folder: "Ann/Fog (Disc 1) [Remastered]", shut: "Ann/Fog (Disc 2) [Remastered]", without: "tracks"},
+		"a bonus disc":          {folder: "Ann/Fog", shut: "Ann/Fog (Bonus Disc)", without: "tracks"},
+		"a disc with a title":   {folder: "Ann/Fog", shut: "Ann/Fog/CD2 - Live", without: "folder tracks"},
+		"a disc in words":       {folder: "Ann/Fog", shut: "Ann/Fog/Disc Two", without: "folder tracks"},
+		"a bonus in an album":   {folder: "Ann/Fog", shut: "Ann/Fog/Bonus", without: "folder tracks"},
+		"discs, underscore":     {folder: "Ann/Fog_CD1", shut: "Ann/Fog_CD-2", without: "tracks"},
+		"no disc":               {folder: "Ann/Fog", shut: "Ann/Fog/Discography", without: "folder"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			testkit.AsUser(t, func(t *testing.T) {

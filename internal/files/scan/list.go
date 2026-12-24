@@ -38,7 +38,7 @@ func list(ctx context.Context, folders files.Folders, root model.Root, walk walk
 	dirs, parents := []string{}, map[string]bool{}
 	err = walk(base, func(abs string, entry fs.DirEntry, err error) error {
 		if err := errors.Join(err, ctx.Err()); err != nil {
-			return skipShut(base, abs, err, &shut)
+			return skipShut(base, lacking(base, abs, entry), err, &shut)
 		}
 		if entry.IsDir() {
 			return listDir(base, abs, entry, &dirs, parents, &hidden)
@@ -95,6 +95,18 @@ func list(ctx context.Context, folders files.Folders, root model.Root, walk walk
 		bare[folder] = nil
 	}
 	return out, bare, &ShutError{Folders: shut}
+}
+
+// lacking is the folder the right lacks at if abs cannot be read: that above it, if
+// that may be listed but not entered.
+func lacking(base, abs string, entry fs.DirEntry) string {
+	if abs == base || entry == nil {
+		return abs
+	}
+	if _, err := entry.Info(); errors.Is(err, fs.ErrPermission) {
+		return filepath.Dir(abs)
+	}
+	return abs
 }
 
 // skipShut leaves out a folder below base if err only says that there is no right to
