@@ -16,6 +16,7 @@ const (
 	ChangeImport ChangeKind = "import"
 	ChangeShelve ChangeKind = "shelve" // an inbox folder moved to another lane or to the trash, or split
 	ChangeEdit   ChangeKind = "edit"   // tags of an album changed where it lies
+	ChangeText   ChangeKind = "text"   // a text file of a book written anew where it lies
 	ChangeUndo   ChangeKind = "undo"
 )
 

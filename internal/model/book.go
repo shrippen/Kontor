@@ -68,7 +68,10 @@ const (
 // out Description, Chapters and Files.
 type BookEntry struct {
 	Book
-	Folder   string
+	Folder string
+	// AuthorFrom and TitleFrom are "" in a catalogue older than they are.
+	AuthorFrom, TitleFrom BookSource
+
 	Format   string // the extension of its audio files, "m4b"; CodecMixed if they differ
 	Audio    int    // audio files
 	Broken   int    // of them, those that cannot be read
@@ -90,6 +93,26 @@ type BookEntry struct {
 	Hidden []string
 	// Flaw is what keeps a book of the inbox from being read, or "".
 	Flaw string
+}
+
+// BookSource is where a scan has the author or the title of a book from.
+type BookSource string
+
+const (
+	FromTags   BookSource = "tags"
+	FromFolder BookSource = "folder" // the tags have none: a guess, or nothing
+)
+
+// Tagged is the book without what was only guessed from its folder.
+func (b BookEntry) Tagged() Book {
+	out := b.Book
+	if b.AuthorFrom == FromFolder {
+		out.Authors = nil
+	}
+	if b.TitleFrom == FromFolder {
+		out.Title = ""
+	}
+	return out
 }
 
 // BookFile is a file of a book, "CD1/01.mp3".

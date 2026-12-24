@@ -56,6 +56,7 @@ type shelf struct {
 	Library
 	progress progress
 	partial  atomic.Bool // see Partial
+	fixing   fixing
 }
 
 // Service reads the libraries of audiobooks and takes books in.

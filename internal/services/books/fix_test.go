@@ -1,0 +1,376 @@
+package books
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"kontor/internal/files/apply"
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
+	"kontor/internal/testkit"
+)
+
+// fixable is an intake whose library has these books, title → desc.txt, read,
+// and whose runs wait until begin is called.
+func fixable(t *testing.T, texts map[string]string) (w intake, begin func()) {
+	t.Helper()
+	w = newIntake(t)
+	for title, text := range texts {
+		testkit.Audio(t, w.annPath(title+"/a.m4b"), model.Tags{"ALBUM": {title}, "ARTIST": {"Ann"}})
+		write(t, w.annPath(title+"/desc.txt"), text)
+	}
+	w.rescan(t)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	held := make(chan struct{})
+	hold := func(ctx context.Context) error {
+		select {
+		case <-held:
+		case <-ctx.Done():
+		}
+		return nil
+	}
+	if err := w.in.Fixes.Add(jobs.Job{Kind: "test", Run: hold}); err != nil {
+		t.Fatal(err)
+	}
+	go w.in.Fixes.Serve(ctx)
+	for !w.in.Fixes.Serving() {
+		time.Sleep(time.Millisecond)
+	}
+	return w, func() { close(held) }
+}
+
+func (w intake) annPath(rel string) string {
+	return filepath.Join(w.folders[novels][model.RootLibrary], "Ann", rel)
+}
+
+func (w intake) rescan(t *testing.T) {
+	t.Helper()
+	if _, err := w.Scan(t.Context(), novels, atOnce); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// ended waits for the run and says what became of it.
+func (w intake) ended(t *testing.T) string {
+	t.Helper()
+	w.AwaitFix(t.Context(), novels)
+	now, err := w.Fixing(novels)
+	if err != nil || now.Running {
+		t.Fatalf("%+v %v", now, err)
+	}
+	out := fmt.Sprintf("%d of %d", now.Done, now.Total)
+	for _, one := range now.Skipped {
+		out += fmt.Sprintf(", %s %s", filepath.Base(one.Folder), one.Why)
+	}
+	return out
+}
+
+func (w intake) picks(t *testing.T) []Pick {
+	t.Helper()
+	fixes, _, can, err := w.Texts(novels)
+	if err != nil || !can {
+		t.Fatal(can, err)
+	}
+	var out []Pick
+	for _, fix := range fixes {
+		out = append(out, fix.Pick)
+	}
+	return out
+}
+
+// left names the books that are not offered, with the reasons.
+func (w intake) left(t *testing.T) (out string) {
+	t.Helper()
+	_, left, _, err := w.Texts(novels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, one := range left {
+		out += filepath.Base(one.Folder) + " " + string(one.Why) + ", "
+	}
+	return out
+}
+
+// Each picked text is a change of its own; undone, each file is the old one.
+func TestFixTexts(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "M\xfcller\r\n", "B": "N\x00\xfc\x00", "C": "K\xe4se", "D": "Müller"})
+	begin()
+	before := testkit.Tree(t, w.folders[novels][model.RootLibrary])
+	picks := w.picks(t)
+	if len(picks) != 3 {
+		t.Fatalf("%+v", picks)
+	}
+	if err := w.AskTexts(novels, picks[:2]); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.ended(t); got != "2 of 2" {
+		t.Error(got)
+	}
+	for title, want := range map[string]string{"A": "Müller\r\n", "B": "Nü", "C": "K\xe4se", "D": "Müller"} {
+		if got, err := os.ReadFile(w.annPath(title + "/desc.txt")); err != nil || string(got) != want {
+			t.Errorf("%s: %q %v", title, got, err)
+		}
+	}
+
+	// The catalogue learns it from the next scan.
+	if now, _ := w.Fixing(novels); !now.Stale {
+		t.Error("the catalogue knows already")
+	}
+	w.rescan(t)
+	if now, _ := w.Fixing(novels); now.Stale || len(w.picks(t)) != 1 {
+		t.Errorf("%+v, still to do %+v", now, w.picks(t))
+	}
+
+	done, err := w.changes[novels].List(9)
+	if err != nil || len(done) != 2 {
+		t.Fatal(done, err)
+	}
+	for _, one := range done {
+		if _, err := w.changes[novels].Undo(one.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := testkit.Tree(t, w.folders[novels][model.RootLibrary]); !maps.Equal(got, before) {
+		t.Errorf("after undo: %v", got)
+	}
+}
+
+// What is not as the page showed it is left alone, and holds up no other book.
+func TestFixTextsChanged(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc", "B": "\xfc", "C": "\xfc", "D": "\xfc", "E": "\xfc", "F": "\xfc"})
+	picks := w.picks(t)
+	picks[4].Seen = "of an older page"
+	if err := w.AskTexts(novels, append(picks, Pick{Folder: "../elsewhere"}, picks[3])); err != nil {
+		t.Fatal(err)
+	}
+
+	// While the job waits.
+	write(t, w.annPath("A/desc.txt"), "\xe4\xe4")
+	if err := errors.Join(os.RemoveAll(w.annPath("B")), os.Rename(w.annPath("C/desc.txt"), w.annPath("C/x")), os.Symlink("x", w.annPath("C/desc.txt")), os.RemoveAll(w.annPath("F"))); err != nil {
+		t.Fatal(err)
+	}
+	begin()
+	if got := w.ended(t); got != "1 of 7, elsewhere changed, E changed, A changed, B changed, C link, F changed" {
+		t.Error(got)
+	}
+	if got, _ := os.ReadFile(w.annPath("A/desc.txt")); string(got) != "\xe4\xe4" {
+		t.Errorf("%q", got)
+	}
+}
+
+// Some cannot be done, and the page says which before anything is asked.
+func TestFixTextsLeft(t *testing.T) {
+	w, _ := fixable(t, map[string]string{"A": "\xfc", "B": "\x81\xfc", "C": "\xfc", "D": "\xfc", "E": "\xfc" + string(make([]byte, scan.MaxText)), "F": "K\xe4se, Müller"})
+	write(t, w.annPath("C/DESC.TXT"), "\xfc")
+	write(t, w.annPath("D/b.m4b"), "no sound")
+	w.rescan(t)
+	if got := w.left(t); got != "B unclear, C twice, D unread, E long, F unclear, " || len(w.picks(t)) != 1 {
+		t.Error(got)
+	}
+}
+
+// The owner wants no book touched that names no author, whatever its folder
+// says, or whose place is another's.
+func TestFixTextsPlaced(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc", "B": "\xfc", "C": "\xfc", "D": "\xfc", "E": "\xfc", "F": "\xfc", "G": "\xfc"})
+	picks := w.picks(t)
+	if len(picks) != 7 {
+		t.Fatalf("%+v", picks)
+	}
+	testkit.Audio(t, w.annPath("B/a.m4b"), model.Tags{"ALBUM": {"B"}})
+	testkit.Audio(t, w.annPath("C/a.m4b"), model.Tags{"ARTIST": {"Ann"}})
+	testkit.Audio(t, w.annPath("x/a.m4b"), model.Tags{"ALBUM": {"D"}, "ARTIST": {"Ann"}})
+	w.rescan(t)
+	if got := w.left(t); got != "B author, C place, D taken, " {
+		t.Error(got)
+	}
+
+	// Each is looked at again when it is picked and before it is saved: here
+	// the tags of E and F change, and a scan finds a book that belongs to G.
+	if err := w.AskTexts(novels, picks); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Audio(t, w.annPath("E/a.m4b"), model.Tags{"ALBUM": {"E"}})
+	testkit.Audio(t, w.annPath("F/a.m4b"), model.Tags{"ALBUM": {"Other"}, "ARTIST": {"Ann"}})
+	entry := book(t, w.Service, "Ann/x")
+	entry.Folder, entry.Title = "Ann/y", "G"
+	if err := w.shelves[novels].Books.Put(entry); err != nil {
+		t.Fatal(err)
+	}
+	begin()
+	if got := w.ended(t); got != "1 of 7, B author, C place, D taken, E author, F changed, G taken" {
+		t.Error(got)
+	}
+}
+
+// Before all is read nobody knows whose the places are, nor, in a catalogue
+// older than that, whether the tags name an author.
+func TestFixTextsComing(t *testing.T) {
+	w, _ := fixable(t, map[string]string{"A": "\xfc", "B": "\xfc"})
+	old := book(t, w.Service, "Ann/A")
+	old.AuthorFrom, old.TitleFrom = "", ""
+	if err := w.shelves[novels].Books.Put(old); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.left(t); got != "A coming, " {
+		t.Error(got)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	if _, err := w.Scan(ctx, novels, func(look func() error) error { defer cancel(); return look() }); err == nil || !w.Partial(novels) {
+		t.Errorf("whole though A is not read again: %v", err)
+	}
+	if got := w.left(t); got != "A coming, B coming, " {
+		t.Error(got)
+	}
+	w.rescan(t)
+	if got := w.left(t); got != "" || w.Partial(novels) {
+		t.Error(got)
+	}
+}
+
+// One run at a time; it ends between two books when asked.
+func TestFixTextsStop(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc"})
+	picks := w.picks(t)
+	if err := w.AskTexts(novels, nil); !errors.Is(err, ErrNonePicked) {
+		t.Error(err)
+	}
+	if err := w.AskTexts(novels, picks); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.AskTexts(novels, picks); !errors.Is(err, ErrNotNow) {
+		t.Errorf("pressed twice: %v", err)
+	}
+	w.StopFix(novels)
+	begin()
+	if got := w.ended(t); got != "0 of 1" {
+		t.Error(got)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	fixes, _, _, _ := w.Texts(novels)
+	w.fixTexts(ctx, w.shelves[novels], fixes)
+	if got := w.ended(t); got != "0 of 1" {
+		t.Errorf("stopped as it ran: %s", got)
+	}
+}
+
+// Once the library is not the known one, no other book is tried; read-only,
+// none is asked for.
+func TestFixTextsUnwritable(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc", "B": "\xfc"})
+	begin()
+	picks := w.picks(t)
+	if err := os.Remove(filepath.Join(w.folders[novels][model.RootLibrary], scan.MarkName)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.AskTexts(novels, picks); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.ended(t); got != "0 of 2" {
+		t.Error(got)
+	}
+	if now, _ := w.Fixing(novels); now.Err == "" {
+		t.Error("no reason")
+	}
+
+	w.use(novels, apply.New(w.folders[novels], apply.ReadOnly))
+	w.restart(t)
+	if err := w.AskTexts(novels, picks); !errors.Is(err, ErrReadOnly) {
+		t.Error(err)
+	}
+}
+
+// What stands in the way of one book is told.
+func TestSkipped(t *testing.T) {
+	if got := skipped("A", fmt.Errorf("x: %w", change.ErrUnfinished)); got.Why != fixOpen {
+		t.Errorf("%+v", got)
+	}
+	if got := skipped("A", errors.New("disk full")); got.Why != fixFailed || got.Err != "disk full" {
+		t.Errorf("%+v", got)
+	}
+}
+
+// A library nobody can write in ends the run at once, and leaves no change
+// behind that was never carried out.
+func TestFixTextsNoRights(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc", "B": "\xfc"})
+	begin()
+	picks := w.picks(t)
+	// Where every write starts, also for root: a folder of that name.
+	if err := os.Mkdir(filepath.Join(w.folders[novels][model.RootLibrary], model.OwnPrefix+"probe"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.AskTexts(novels, picks); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.ended(t); got != "0 of 2" {
+		t.Error(got)
+	}
+	if now, _ := w.Fixing(novels); now.Err == "" {
+		t.Error("no reason")
+	}
+	if left, err := w.changes[novels].Get(1); err == nil {
+		t.Errorf("a change is left: %+v", left)
+	}
+}
+
+// A scan that looked at the folders before the run does not know what it did.
+func TestFixTextsDuringScan(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc"})
+	begin()
+	picks := w.picks(t)
+	during := func(look func() error) error {
+		err := look()
+		if err := w.AskTexts(novels, picks); err != nil {
+			t.Error(err)
+		}
+		w.AwaitFix(t.Context(), novels)
+		return err
+	}
+	if _, err := w.Scan(t.Context(), novels, during); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := w.Fixing(novels); now.Done != 1 || !now.Stale {
+		t.Errorf("%+v", now)
+	}
+	w.rescan(t)
+	if now, _ := w.Fixing(novels); now.Stale {
+		t.Error("the next scan has not seen it")
+	}
+}
+
+// Ordered again from an old page, a run that changes nothing does not make the
+// catalogue know what the one before it did.
+func TestFixTextsStale(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc", "B": "\xe4"})
+	begin()
+	picks := w.picks(t)[:1]
+	for i, want := range []string{"1 of 1", "0 of 1, A changed"} {
+		if err := w.AskTexts(novels, picks); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.ended(t); got != want {
+			t.Errorf("run %d: %s", i, got)
+		}
+		if now, err := w.Fixing(novels); err != nil || !now.Stale {
+			t.Errorf("run %d: %+v %v", i, now, err)
+		}
+	}
+	w.rescan(t)
+	if now, err := w.Fixing(novels); err != nil || now.Stale {
+		t.Errorf("after a scan: %+v %v", now, err)
+	}
+}

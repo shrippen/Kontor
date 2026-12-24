@@ -49,6 +49,19 @@ func Edit(title, folder string, wishes []Wish, now time.Time) (model.Change, err
 	return change, nil
 }
 
+// Rewrite puts a file of the library in the trash and writes this text in its
+// place, under the same name; undo brings the very file back:
+//
+//	library/A/desc.txt ─► trash/…-edited/A/desc.txt, text ─► library/A/desc.txt
+func Rewrite(title, file, sum, text string, now time.Time) model.Change {
+	here := model.Place{Root: model.RootLibrary, Rel: file}
+	kept := model.Place{Root: model.RootTrash, Rel: path.Join(now.UTC().Format(editedStamp), file)}
+	return model.Change{Kind: model.ChangeText, Title: title, Folder: path.Dir(file), State: model.StatePlanned, Steps: []model.Step{
+		{Kind: model.StepMove, From: here, To: kept, FromSum: sum},
+		{Kind: model.StepWrite, From: here, To: here, FromSum: model.ContentSum(text), Content: text},
+	}}
+}
+
 // exact is diff by the very names of the tags.
 func exact(now, want model.Tags) (before, after model.Tags) {
 	before, after = model.Tags{}, model.Tags{}

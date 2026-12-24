@@ -67,6 +67,13 @@ func described(found model.Folder) model.BookEntry {
 	if out.Title == "" && len(found.Tracks) == 1 {
 		out.Title = wrkit.Get(tags, model.TagTitle)
 	}
+	out.AuthorFrom, out.TitleFrom = model.FromTags, model.FromTags
+	if len(out.Authors) == 0 {
+		out.AuthorFrom = model.FromFolder
+	}
+	if out.Title == "" {
+		out.TitleFrom = model.FromFolder
+	}
 	out.Title = cmp.Or(out.Title, path.Base(out.Folder))
 	// "Author/Title", "Author/Series/Title"; the inbox has no such order.
 	inLibrary := found.Place.Root == model.RootLibrary

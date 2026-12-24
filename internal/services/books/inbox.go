@@ -47,7 +47,10 @@ type Inbox struct {
 	Asks     *jobs.Queue
 	Audible  Audible
 	Audnexus Audnexus
-	Quiet    time.Duration // a folder written to is left alone this long
+	// Fixes is the queue for what is put right in the libraries: many books at
+	// once take long, and none of those in the inbox waits for them.
+	Fixes *jobs.Queue
+	Quiet time.Duration // a folder written to is left alone this long
 }
 
 // inbox is Inbox with how far the joining is.
@@ -61,6 +64,9 @@ type inbox struct {
 func (s *Service) UseInbox(in Inbox) {
 	if in.Asks == nil {
 		in.Asks = jobs.New() // never served: nothing is asked
+	}
+	if in.Fixes == nil {
+		in.Fixes = jobs.New()
 	}
 	s.in = &inbox{Inbox: in, joined: map[string]Progress{}}
 }

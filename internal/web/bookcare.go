@@ -21,6 +21,7 @@ type careData struct {
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []model.BookHint
 	More     string // link to the next rows, or ""
+	fixData
 }
 
 // carePage is the maintenance page of a library of audiobooks (G-07).
@@ -53,6 +54,10 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		slices.SortFunc(rows, func(a, b model.BookHint) int { return strings.Compare(a.Book.Folder, b.Book.Folder) })
 		data.Kind = kind
 		data.Rows, data.More = upkeepPage(r, carePath(name), kind, rows)
+	}
+	if data.fixData, err = s.fixOf(r, name, data.Kind); err != nil {
+		s.fail(w, err)
+		return
 	}
 	s.showBooks(w, r, "buchwartung", "nav.upkeep", data)
 }

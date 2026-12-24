@@ -22,8 +22,17 @@ import (
 	"kontor/internal/settings"
 )
 
+// bookQueues hold what is asked for of the audiobooks; none waits for another.
+type bookQueues struct {
+	joins *jobs.Queue // joining and storing
+	asks  *jobs.Queue // what Audible is asked
+	fixes *jobs.Queue // what is put right in the libraries
+}
+
+func newBookQueues() bookQueues { return bookQueues{jobs.New(), jobs.New(), jobs.New()} }
+
 // newBooks wires what reads the libraries of audiobooks. It touches no folder.
-func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, changes change.Libraries, queue, asks *jobs.Queue) *books.Service {
+func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, changes change.Libraries, queues bookQueues) *books.Service {
 	var libraries []books.Library
 	for _, library := range set.Libraries {
 		libraries = append(libraries, books.Library{Name: library.Name, Folders: bookFolders(dir, set, library),
@@ -31,8 +40,8 @@ func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*pa
 			Inbox: library.Inbox(), Paths: rules[library.Name], Changes: changes[library.Name], Shop: library.Shop()})
 	}
 	out := books.New(libraries)
-	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queue, Quiet: set.QuietFor,
-		Asks: asks, Audible: audible.New(nil), Audnexus: audnexus.New(nil)}
+	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queues.joins, Fixes: queues.fixes, Quiet: set.QuietFor,
+		Asks: queues.asks, Audible: audible.New(nil), Audnexus: audnexus.New(nil)}
 	if len(libraries) > 0 {
 		program, err := ffmpeg.New(ffmpeg.Program)
 		if err != nil {

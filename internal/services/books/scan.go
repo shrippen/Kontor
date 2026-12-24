@@ -45,6 +45,7 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 	}
 
 	found.progress.set(Progress{Running: true})
+	known := found.fixing.changed()
 	var result Result
 	var todo map[string][]model.File
 	// First without the lock: a folder that does not answer must not hold up
@@ -59,15 +60,14 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 	if err == nil {
 		err = s.readAll(ctx, found, todo)
 	}
-	if err == nil {
-		found.partial.Store(false)
-	}
+	found.partial.Store(err != nil)
 
 	end := Progress{Read: result.Read, Total: result.Read}
 	if err != nil {
 		end.Err = err.Error()
 	}
 	found.progress.set(end)
+	found.fixing.read(known)
 	return result, err
 }
 
@@ -89,12 +89,12 @@ func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]mo
 	if len(now) == 0 && len(before) > 0 {
 		return Result{}, nil, errEmpty
 	}
-	again, err := s.again(lib)
+	again, unsure, err := s.again(lib)
 	if err != nil {
 		return Result{}, nil, err
 	}
 
-	todo, partial := map[string][]model.File{}, false
+	todo, partial := map[string][]model.File{}, unsure
 	for folder, list := range now {
 		partial = partial || before[folder] == nil
 		if slices.Contains(again, folder) || !scan.Same(before[folder], list) {
@@ -131,19 +131,21 @@ func identify(lib *shelf) error {
 
 // again names the books to read whether they changed or not: what could not
 // be read may have been the network, and the program for chapters may be there
-// by now.
-func (s *Service) again(lib *shelf) ([]string, error) {
+// by now. unsure says that some are not known to belong where they seem to, as
+// the catalogue is older than BookSource.
+func (s *Service) again(lib *shelf) (out []string, unsure bool, err error) {
 	cards, err := lib.Books.Cards()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	var out []string
 	for _, book := range cards {
-		if book.Again || (book.Unchaptered && s.chapters != nil) {
+		old := book.AuthorFrom == ""
+		unsure = unsure || old
+		if old || book.Again || (book.Unchaptered && s.chapters != nil) {
 			out = append(out, book.Folder)
 		}
 	}
-	return out, nil
+	return out, unsure, nil
 }
 
 // gather makes the books of the folders scan.List found. The files of a

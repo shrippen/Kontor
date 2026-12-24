@@ -85,21 +85,58 @@ books.empty: Noch kein Buch eingelesen.
 books.scan: "Liest die Bibliothek ein: %s von %s Büchern"
 care.title: "Wartung: %s"
 care.sum: "%s Befunde bei %s Büchern."
-care.readonly: "Kontor zeigt nur, was auffällt, und ändert nichts."
+care.readonly: "Kontor zeigt, was auffällt. Es ändert nichts, bevor du eine Vorschau bestätigst."
 care.books: Zu den Büchern
 care.unread: "Noch nicht ganz gelesene Bücher: %s. Dort können Befunde fehlen; das nächste Einlesen versucht es wieder."
 care.partial: "Kontor hat noch nicht alle Ordner dieser Bibliothek eingelesen. In einem Ordner kann noch ein Buch liegen, das hier fehlt: Befunde, die zum Verschieben oder Umbenennen raten, zeigt Kontor erst danach."
 care.book: Buch
 care.audio: Audiodateien
 care.taken: belegt
+care.fix.of: "Bearbeitet: %s von %s Büchern"
+care.fix.done: "Fertig."
+care.fix.leave: "Du kannst die Seite verlassen. Ein Neustart von Kontor beendet den Durchgang; was fertig ist, bleibt."
+care.fix.stop: Nach diesem Buch aufhören
+care.fix.stopped: "Der Durchgang wurde vorher beendet. Die übrigen Bücher sind unverändert."
+care.fix.sum: "Letzter Durchgang: %s von %s Büchern geändert."
+care.fix.undo: Im Verlauf einzeln zurücknehmen
+care.fix.stale: "Kontor liest die geänderten Bücher gerade neu ein. Bis dahin stehen sie noch in der Liste."
+care.fix.skipped: "Nicht geändert: %s"
+care.left: "Bleiben außen vor: %s"
+care.refused.laeuft: "Es läuft schon ein Durchgang. Diese Auswahl kam nicht dazu."
+care.refused.keins: "Kein Buch ausgewählt, nichts geändert."
+care.refused.aus: "Der Schalter „nur lesen“ ist an: Kontor ändert nichts."
+care.refused.voll: "Es warten schon zu viele Aufträge. Versuche es später noch einmal."
+care.why.unread: "noch nicht ganz gelesen."
+care.why.coming: "wird noch eingelesen."
+care.why.author: "Die Tags nennen keinen Autor."
+care.why.place: "Den Pfadregeln fehlt ein Tag, etwa der Titel."
+care.why.taken: "Der Soll-Ordner ist belegt: Dort, darin oder darüber liegt ein anderes Buch oder gehört eines hin."
+care.why.twice: "mehrere Dateien heißen desc.txt."
+care.why.long: "Die Datei ist größer als 1 MiB."
+care.why.unclear: "Welche Buchstaben gemeint sind, ist nicht sicher."
+care.why.changed: "Text oder Tags sind nicht mehr so, wie diese Seite sie zeigte."
+care.why.link: "Die Datei ist eine Verknüpfung."
+care.why.open: "Eine frühere Änderung an diesem Buch ist nicht zu Ende; siehe Verlauf."
+care.why.failed: "hat nicht geklappt:"
+care.text.hint: "Prüfe die Umlaute im neuen Text. Wo sie nicht stimmen, nimm den Haken heraus."
+care.text.all: Alle auswählen
+care.text.none: Keins auswählen
+care.text.odd: "Betroffene Zeichen: %s"
+care.text.wide: "Die Datei ist in UTF-16: Andere Programme zeigen Zeichensalat oder nichts."
+care.text.was.short: Andere zeigen
+care.text.will.short: Kontor speichert
+care.text.was: So zeigen es andere Programme
+care.text.will: So wird es gespeichert
+care.text.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen. Die alte Datei kommt in den Papierkorb der Bibliothek."
+care.text.save: Ausgewählte speichern
 hint.book.nested: Ordner gehört nicht nur diesem Buch
 hint.book.nested.text: "Die Audiodateien liegen neben anderen Büchern, direkt in der Bibliothek oder weiter oben, als es die Regeln wollen. Verschiebe oder benenne diesen Ordner nicht: Alles darin ginge mit, und im Eingang würde daraus ein einziges Buch. Lege zuerst nur die Dateien dieses Buchs in einen eigenen, neuen Ordner; sind es mehrere Bücher, jedes in seinen."
 hint.book.holds: Im Ordner liegt noch ein anderes Buch
 hint.book.holds.text: "Dieses Buch liegt, wo die Pfadregeln es wollen, aber in seinem Ordner liegt ein weiteres. Verschiebe oder benenne diesen Ordner nicht, das andere ginge mit. Hat das andere hier einen Befund zum Ordner, folge zuerst dem. Hat es keinen, legen die Pfadregeln die beiden ineinander: Ändere die Regel in kontor.yaml oder die Tags, etwa die Reihe."
 hint.book.files: Nicht eine einzige m4b
-hint.book.files.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b. Du kannst seinen Ordner in den Eingang der Bibliothek verschieben: Dort fügt Kontor die Dateien nach einer Vorschau zu einer m4b zusammen. Bis zum Einlagern fehlt das Buch im Regal, danach liegen die alten Dateien im Papierkorb. Nur das Cover kommt mit: Nimm vorher heraus, was du sonst behalten willst, etwa ein PDF. Scheitert die Vorschau, steht der Grund dort; lege den Ordner dann wieder zurück."
+hint.book.files.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b. Du kannst seinen Ordner in den Eingang der Bibliothek verschieben: Dort fügt Kontor die Dateien nach einer Vorschau zu einer m4b zusammen. Bis zum Einlagern fehlt das Buch im Regal, danach liegen die alten Dateien im Papierkorb. Nur das Cover kommt mit: Nimm vorher heraus, was du sonst behalten willst, etwa ein PDF. Scheitert die Vorschau, steht der Grund dort; lege den Ordner dann wieder zurück. Lag er tiefer als sein Soll-Ordner, lösche vorher die leeren Ordner, die in der Bibliothek zurückbleiben: Auch an ihnen scheitert sie."
 hint.book.occupied: "Nicht eine einzige m4b, Soll-Ordner belegt"
-hint.book.occupied.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b, und in seinen Soll-Ordner gehört auch ein anderes Buch, oder es liegt schon eines dort. Lege es nicht in den Eingang: Die Vorschau würde scheitern. Kläre zuerst, was die beiden sind. Teile eines Buchs lege zusammen in einen Ordner, jeden Teil in einen Unterordner: CD1, CD2 und so weiter. Von einem Doppel lege eines beiseite. Sind es zwei verschiedene Bücher, berichtige die Tags oder die Pfadregel."
+hint.book.occupied.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b, und in seinem Soll-Ordner, darin oder darüber liegt ein anderes Buch oder gehört eines hin. Lege es nicht in den Eingang: Die Vorschau kann scheitern. Hat das andere Buch einen Befund zum Ordner, folge zuerst dem. Sonst kläre, was die beiden sind. Teile eines Buchs lege zusammen in einen Ordner, jeden Teil in einen Unterordner: CD1, CD2 und so weiter. Von einem Doppel lege eines beiseite. Sind es zwei verschiedene Bücher, berichtige die Tags oder die Pfadregel."
 hint.book.name: Name nicht in UTF-8
 hint.book.name.text: "Das Buch besteht aus mehreren Audiodateien oder ist keine m4b, und der Name seines Ordners oder einer Datei ist nicht in UTF-8 geschrieben. Der Eingang nimmt es so nicht an. Benenne zuerst den Ordner oder die Datei um."
 hint.book.several: Fertige m4b neben anderen Audiodateien
@@ -107,7 +144,7 @@ hint.book.several.text: "Eine m4b ist ein ganzes Buch. Sind es verschiedene Büc
 hint.book.broken: Audiodatei nicht lesbar
 hint.book.broken.text: "Mindestens eine der Audiodateien kann Kontor nicht lesen, darum nimmt auch der Eingang den Ordner nicht an. Prüfe, ob sie sich abspielen lässt, und ersetze sie aus einer Sicherung."
 hint.book.folder: Ordner passt nicht zu den Regeln
-hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Prüfe zuerst die Tags: Sind sie falsch oder unvollständig, ist es auch der Soll-Ordner. Danach kannst du den Ordner umbenennen oder die Regel ändern, die für alle Bücher gilt. „Belegt“ heißt: Dort, darin oder darüber liegt ein anderes Buch oder gehört eines hin. Dann benenne nicht um, sonst geraten zwei Bücher durcheinander. Folge erst dem Befund des anderen Buchs. Gehören beide dorthin, sind es Teile eines Buchs oder ein Doppel, oder die Regel legt zwei Bücher ineinander: Dann ändere die Tags oder die Regel."
+hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Prüfe zuerst die Tags: Sind sie falsch oder unvollständig, ist es auch der Soll-Ordner. Danach kannst du den Ordner umbenennen oder die Regel ändern, die für alle Bücher gilt. „Belegt“ heißt: Dort, darin oder darüber liegt ein anderes Buch oder gehört eines hin. Dann benenne nicht um, sonst geraten zwei Bücher durcheinander. Folge erst dem Befund des anderen Buchs; sind zwei vertauscht, benenne eines zuerst in einen freien Namen um. Gehören beide dorthin, sind es Teile eines Buchs oder ein Doppel, oder die Regel legt zwei Bücher ineinander: Dann ändere die Tags oder die Regel."
 hint.book.nopath: Tags reichen nicht für den Ordner
 hint.book.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Autor. Du kannst ihn in allen Audiodateien des Buchs ergänzen."
 hint.book.asin: Ohne ASIN
@@ -115,7 +152,7 @@ hint.book.asin.text: "Ohne ASIN lässt sich das Buch bei Audible nicht eindeutig
 hint.book.cover: Kein Cover
 hint.book.cover.text: "Kontor findet im Ordner und in den Audiodateien kein Bild, das es zeigen kann. Du kannst ein JPEG mit höchstens 64 Megapixeln als cover.jpg in den Ordner legen. Liegt dort schon ein cover.jpg, kann Kontor es nicht lesen: Hebe es auf, bevor du es ersetzt."
 hint.book.desc: desc.txt nicht in UTF-8
-hint.book.desc.text: "Die Beschreibung liegt in einer alten Kodierung vor; andere Programme zeigen Umlaute darin falsch. Du kannst die Datei in einem Texteditor als UTF-8 speichern. Sieh nach, ob er die Umlaute richtig zeigt, bevor du speicherst: Sonst bleiben sie falsch."
+hint.book.desc.text: "Die Beschreibung liegt in einer alten Kodierung vor; andere Programme zeigen Umlaute darin falsch. Kontor kann sie als UTF-8 speichern: Unter „Zeigen“ siehst du jeden Text vorher und nachher, bevor du bestätigst."
 book.part: "%s, Teil %s"
 book.readby: "Gelesen von %s"
 book.audio: "Audiodateien: %s"
@@ -529,6 +566,7 @@ edit.tag.TRACKNUMBER: "Nr."
 edit.tag.TITLE: "Titel"
 edit.tag.ARTIST: "Künstler"
 history.kind.edit: "Tags geändert"
+history.kind.text: Textdatei neu gespeichert
 edit.values: "%s Werte"
 edit.cut: "Das Album hat zu viele Titel, um hier alle ihre Tags zu zeigen."
 edit.value: "1 Wert"

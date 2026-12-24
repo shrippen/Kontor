@@ -34,3 +34,25 @@ func TestOpenOldBooks(t *testing.T) {
 		t.Errorf("read again: %q, %d kept, %v", again, kept, err)
 	}
 }
+
+// Of a database at 0044 nobody knows whose the author and the title are.
+func TestOpenOldSource(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old := openAt(t, path, "0045_book_source.sql")
+	_, err := old.Exec(`INSERT INTO books (library, folder, title, authors, narrators, series, part, year, asin, language, length_ms, format, audio, broken, color, chapters_read, again, description)
+		VALUES ('novels', 'Ann/Fog', 'Fog', 'Ann', '', '', '', '', '', '', 0, 'm4b', 1, 0, '', 1, 0, '')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	var got string
+	if err := d.QueryRow("SELECT authors || '|' || title || '|' || author_from || '|' || title_from FROM books").Scan(&got); err != nil || got != "Ann|Fog||" {
+		t.Errorf("%q, %v", got, err)
+	}
+}
