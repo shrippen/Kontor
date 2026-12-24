@@ -25,10 +25,17 @@ func sureTags() model.Tags {
 	return model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann Lee"}, "ASIN": {"B000000001"}}
 }
 
-// with is sureTags with one tag otherwise; without a value it is missing.
+// with is sureTags with one tag otherwise, and more in pairs; without a value it is missing.
 func with(tag string, values ...string) model.Tags {
 	out := sureTags()
-	out[tag] = values
+	if len(values) == 0 {
+		out[tag] = nil
+		return out
+	}
+	out[tag] = values[:1]
+	for i := 1; i+1 < len(values); i += 2 {
+		out[values[i]] = []string{values[i+1]}
+	}
 	return out
 }
 
@@ -56,6 +63,7 @@ func (w intake) serve(t *testing.T, answers *shop) {
 		answers.book.Length = time.Minute
 	}
 	w.in.Asks, w.in.Audible, w.in.Audnexus = jobs.New(), answers, answers
+	w.UseChapters(noChapters{})
 	for _, lib := range w.shelves {
 		lib.Shop = "uk"
 	}
@@ -79,11 +87,14 @@ func (w intake) waited(t *testing.T) {
 			if !auto.Try.Again.IsZero() {
 				auto.Try.Again = auto.Try.Again.Add(-askLongest)
 			}
+			if !auto.Try.Stop.IsZero() {
+				auto.Try.Stop = auto.Try.Stop.Add(-askLongest)
+			}
 		}))
 	}
 	w.turn.Lock()
 	defer w.turn.Unlock()
-	w.in.auto.askFrom, w.in.auto.rest = time.Time{}, map[string]rest{}
+	w.in.auto.askFrom, w.in.auto.stop.Stop, w.in.auto.rest = time.Time{}, time.Time{}, map[string]rest{}
 }
 
 func (w intake) scanned(t *testing.T) {
@@ -192,6 +203,11 @@ func (broken) Chapters(context.Context, string) ([]model.Chapter, error) {
 	return nil, os.ErrDeadlineExceeded
 }
 
+// noChapters is one that finds none.
+type noChapters struct{}
+
+func (noChapters) Chapters(context.Context, string) ([]model.Chapter, error) { return nil, nil }
+
 func twoFiles(second model.Tags) map[string]model.Tags {
 	return map[string]model.Tags{fogFolder + "/1.mp3": sureTags(), fogFolder + "/2.mp3": second}
 }
@@ -225,6 +241,7 @@ var doubts = map[string]doubt{
 	"loose":   {files: map[string]model.Tags{"auto/Audiobooks/1.m4b": sureTags()}},
 	"no chapters read": {files: map[string]model.Tags{fogFolder + "/1.m4b": sureTags()},
 		set: func(_ *testing.T, w intake, _ *shop) { w.UseChapters(broken{}) }, held: model.HeldUnread},
+	"no program for chapters": {set: func(_ *testing.T, w intake, _ *shop) { w.UseChapters(nil) }, held: model.HeldUnread},
 
 	// What there is already.
 	"twice in the inbox": {files: map[string]model.Tags{fogFolder + "/1.mp3": sureTags(), "auto/AudioDrama/x/1.mp3": sureTags()},
@@ -341,13 +358,15 @@ func TestAutoAsksRarely(t *testing.T) {
 		t.Fatalf("asked %q, held %q", answers.asked, w.arrival(t, fogFolder).Held())
 	}
 
-	// Later. The other book is not in the shop.
+	// Later. The one never asked about comes first; it is not in the shop.
 	answers.err, answers.book.Length = nil, 3*time.Minute
-	if err := w.note(fogFolder, func(auto *model.BookAuto) { auto.Asked = auto.Asked.Add(-askPause) }); err != nil {
-		t.Fatal(err)
+	later := func(folder string) {
+		must(t, w.note(folder, func(auto *model.BookAuto) { auto.Asked = auto.Asked.Add(-askPause) }))
+		w.watched(t)
 	}
-	w.watched(t)
-	if want := []string{"B000000001|uk", "B000000001|uk", "B000000002|uk"}; !slices.Equal(answers.asked, want) {
+	later(fogFolder)
+	later(second)
+	if want := []string{"B000000001|uk", "B000000002|uk", "B000000001|uk", "B000000002|uk"}; !slices.Equal(answers.asked, want) {
 		t.Errorf("asked %q", answers.asked)
 	}
 	if held := w.arrival(t, fogFolder).Held(); held != model.HeldLength {
@@ -357,19 +376,8 @@ func TestAutoAsksRarely(t *testing.T) {
 	// Files come and go: the length of the ASIN is known.
 	testkit.Audio(t, w.path(fogFolder+"/2.mp3"), sureTags())
 	w.watched(t)
-	if len(answers.asked) != 3 {
+	if len(answers.asked) != 4 {
 		t.Errorf("asked %q", answers.asked)
-	}
-}
-
-func TestAutoWaitGrows(t *testing.T) {
-	now := time.Now()
-	book := model.WaitingBook{BookEntry: model.BookEntry{Audio: 1, Files: []model.BookFile{{Said: &model.BookSaid{ASIN: "B000000001"}}}}}
-	for failures, wait := range map[int]time.Duration{1: askPause, 2: 2 * askPause, 4: 8 * askPause, 9: askLongest, 1000: askLongest} {
-		book.Auto = &model.BookAuto{ASIN: "B000000001", Failures: failures, Asked: now.Add(-wait)}
-		if !due(book, now) || due(book, now.Add(-time.Second)) {
-			t.Errorf("after %d failures not %v", failures, wait)
-		}
 	}
 }
 

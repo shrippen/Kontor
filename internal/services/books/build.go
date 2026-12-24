@@ -57,7 +57,7 @@ func (s *Service) preview(ctx context.Context, folder string, origin model.Chang
 	b := build{s: s, lib: lib, book: book}
 
 	// What can fail at once comes before what takes long.
-	if err := ready(book); err != nil {
+	if err := b.ready(); err != nil {
 		return err
 	}
 	to, err := b.target()
@@ -107,12 +107,16 @@ func (s *Service) preview(ctx context.Context, folder string, origin model.Chang
 }
 
 // ready makes sure the fields are complete, which may have changed since the
-// preview was asked for, and that chapters of Audible fit the files.
-func ready(book model.WaitingBook) error {
-	if joins(book) && book.Chosen != nil && !chaptersFit(book, book.Chosen) {
+// preview was asked for, that chapters of Audible fit the files, and that the
+// program is there.
+func (b build) ready() error {
+	if joins(b.book) && b.book.Chosen != nil && !chaptersFit(b.book, b.book.Chosen) {
 		return errChapters
 	}
-	return complete(book.Wanted())
+	if joins(b.book) && b.s.in.Joiner == nil {
+		return errNoJoiner
+	}
+	return complete(b.book.Wanted())
 }
 
 // target is where the m4b goes in the library, which must have room for it.

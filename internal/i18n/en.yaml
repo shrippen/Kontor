@@ -855,6 +855,8 @@ arrival.held.tags: tags do not suffice
 arrival.held.twin: maybe a duplicate
 arrival.held.library: library shut
 arrival.held.scan: library not read yet
+arrival.held.care: see Upkeep
+arrival.held.care.why: "Kontor cannot read this file just now; it may be the same book. Check its rights and the disk, then read the library again. Its upkeep page shows whether anything is still missing."
 arrival.held.ask: length being checked
 arrival.held.away: Audible does not answer
 arrival.held.busy: Audible is busy

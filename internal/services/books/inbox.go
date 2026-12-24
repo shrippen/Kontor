@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/files"
 	"kontor/internal/files/scan"
 	"kontor/internal/files/watch"
 	"kontor/internal/model"
@@ -64,6 +65,9 @@ type inbox struct {
 	joined map[string]Progress // by folder, in percent
 	agreed map[int64]string    // the previews that are taken in now, with what the owner said yes to
 	auto   auto                // under Service.turn
+	// free is how much room a root has, now the time; tests have others.
+	free func(files.Folders, model.Root) (int64, error)
+	now  func() time.Time
 }
 
 // UseInbox has the libraries take in what lies in their folders of the inbox.
@@ -77,7 +81,7 @@ func (s *Service) UseInbox(in Inbox) {
 	if in.Looks == nil {
 		in.Looks = jobs.New()
 	}
-	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, agreed: map[int64]string{}, auto: auto{rest: map[string]rest{}}}
+	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, agreed: map[int64]string{}, auto: auto{rest: map[string]rest{}}, free: files.Folders.Free, now: time.Now}
 	for _, lib := range s.shelves {
 		if lib.Changes != nil {
 			lib.Changes.Guard(s.mayStore)

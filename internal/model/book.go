@@ -211,6 +211,8 @@ type BookTry struct {
 	Files string    // those it was for: with others it counts no more
 	Fails int       // in a row
 	Again time.Time // it is tried again then; zero: not with these files
+	Stop  time.Time // no other book is taken in until then; zero: the fault is its own
+	Stops int       // full disks in a row, of whichever books
 }
 
 // BookHeld is why a book of the inbox is not taken in by itself; "" for nothing.
@@ -228,6 +230,7 @@ const (
 	HeldTwin    BookHeld = "twin"    // the libraries or the inbox may have it already
 	HeldLibrary BookHeld = "library" // folders of a library cannot be read: it may lie there
 	HeldScan    BookHeld = "scan"    // a library is not read since it changed: the same
+	HeldCare    BookHeld = "care"    // a file there cannot be read just now: the same
 	HeldAsk     BookHeld = "ask"     // Audible is still to be asked
 	HeldAway    BookHeld = "away"    // Audible did not answer; it is asked again, as after the next two
 	HeldBusy    BookHeld = "busy"    // it wants fewer questions

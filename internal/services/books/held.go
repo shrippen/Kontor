@@ -19,7 +19,10 @@ type round struct {
 	have    map[string]int               // the books of libraries and inbox, by twinKeys
 	shut    string                       // libraries with folders that cannot be read
 	unread  string                       // libraries the catalogue may lack books of, and why
+	care    string                       // books that cannot be read just now
+	unclear []unclear                    // books of which the catalogue does not know enough
 	askFrom time.Time                    // Audible is left alone until then
+	stop    model.BookTry                // nothing is taken in until its Stop
 }
 
 func (s *Service) newRound(now time.Time) (round, error) {
@@ -28,12 +31,13 @@ func (s *Service) newRound(now time.Time) (round, error) {
 	if out.waiting, err = s.in.Waiting.All(); err != nil {
 		return out, err
 	}
+	out.stop = stopOf(out.waiting)
 	var folders []string
 	for _, book := range out.waiting {
 		folders = append(folders, book.Folder)
 		out.count(book.Wanted())
-		if auto := noted(book); auto.Failures > 0 && auto.Asked.Add(askPause).After(out.askFrom) {
-			out.askFrom = auto.Asked.Add(askPause)
+		if auto := noted(book); auto.Failures > 0 && auto.Asked.Add(pauseAfter(1)).After(out.askFrom) {
+			out.askFrom = auto.Asked.Add(pauseAfter(1))
 		}
 	}
 	for _, name := range s.names {
@@ -65,8 +69,15 @@ func (r *round) look(lib *shelf) error {
 	if err != nil {
 		return err
 	}
+	names, err := lib.Books.Files()
+	if err != nil {
+		return err
+	}
 	for _, card := range cards {
 		r.count(card.Clean())
+		if err := r.sort(lib, card, names[card.Folder]); err != nil {
+			return err
+		}
 	}
 	if len(shut.Told()) > 0 {
 		r.shut = joinWith(r.shut, lib.Name)
@@ -123,7 +134,7 @@ func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, er
 		return model.HeldOwner, "", nil
 	case book.Problem != "", mixOf(book) != nil:
 		return model.HeldShown, "", nil
-	case !r.s.wasRead(book):
+	case !r.s.wasRead(book), book.Unchaptered: // joining would lose chapters nobody looked for
 		return model.HeldUnread, "", nil
 	case holds(failure, book, r.now):
 		return failure.End, failure.Flaw, nil
@@ -133,11 +144,16 @@ func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, er
 	if why := r.flaw(book); why != "" {
 		return why, "", nil
 	}
+	if like := r.alike(book); like != "" {
+		return model.HeldTwin, like, nil
+	}
 	switch {
 	case r.shut != "":
 		return model.HeldLibrary, r.shut, nil
 	case r.unread != "":
 		return model.HeldScan, r.unread, nil
+	case r.care != "":
+		return model.HeldCare, r.care, nil
 	}
 	return r.lengthOff(book), "", nil
 }

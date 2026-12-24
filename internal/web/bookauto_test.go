@@ -24,7 +24,7 @@ func TestArrivalHeld(t *testing.T) {
 	}
 	for why, label := range map[model.BookHeld]string{
 		model.HeldTried: "schon versucht", model.HeldFolders: "Ordner prüfen", model.HeldASIN: "ASIN fehlt", model.HeldASINs: "ASIN passt nicht", model.HeldTags: "Tags reichen nicht",
-		model.HeldTwin: "vielleicht doppelt", model.HeldOwner: "von dir begonnen", model.HeldUnread: "nicht alles gelesen", model.HeldLibrary: "Bibliothek gesperrt", model.HeldScan: "wartet auf Einlesen", model.HeldAsk: "Länge wird geprüft",
+		model.HeldTwin: "vielleicht doppelt", model.HeldOwner: "von dir begonnen", model.HeldUnread: "nicht alles gelesen", model.HeldLibrary: "Bibliothek gesperrt", model.HeldScan: "wartet auf Einlesen", model.HeldCare: "siehe Wartung", model.HeldAsk: "Länge wird geprüft",
 		model.HeldAway: "Audible antwortet nicht", model.HeldUnknown: "Länge unbekannt", model.HeldLength: "Länge weicht ab",
 		model.HeldBusy: "Audible ausgelastet", model.HeldAnswer: "Antwort passt nicht",
 		model.HeldMoving: "ändert sich noch", model.HeldRetry: "klappt gerade nicht",
@@ -36,6 +36,9 @@ func TestArrivalHeld(t *testing.T) {
 	}
 	held(model.BookAuto{Held: model.HeldFailed, Flaw: "no <room>"})
 	a.page(t, arrivalAt("", fogArrival), "<code>no &lt;room&gt;</code>")
+
+	held(model.BookAuto{Held: model.HeldCare, Flaw: "Romane: Eve/x.m4b"})
+	a.page(t, arrivalAt("", fogArrival), "<code>Romane: Eve/x.m4b</code>. Kontor kann diese Datei gerade nicht lesen")
 
 	held(model.BookAuto{Held: model.HeldShown})
 	if body := a.page(t, arrivalAt("", fogArrival)); strings.Contains(body, "Noch nicht eingelagert") {

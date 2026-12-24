@@ -855,6 +855,8 @@ arrival.held.tags: Tags reichen nicht
 arrival.held.twin: vielleicht doppelt
 arrival.held.library: Bibliothek gesperrt
 arrival.held.scan: wartet auf Einlesen
+arrival.held.care: siehe Wartung
+arrival.held.care.why: "Kontor kann diese Datei gerade nicht lesen; es könnte dasselbe Buch sein. Prüfe Rechte und Platte und lies die Bibliothek neu ein. Ihre Wartung zeigt, ob noch etwas fehlt."
 arrival.held.ask: Länge wird geprüft
 arrival.held.away: Audible antwortet nicht
 arrival.held.busy: Audible ausgelastet

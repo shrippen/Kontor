@@ -8,7 +8,7 @@
 {{if .Problem}}<p class="callout callout-warn">{{t $l (print "arrival.problem." .Problem)}}{{if .Flaw}} <code>{{.Flaw}}</code>{{end}}</p>{{end}}
 {{if .Open}}<p class="callout callout-warn">{{t $l "arrival.stuck"}} <a href="/verlauf/{{.Open}}">{{t $l "history.change" (str .Open)}}</a></p>{{end}}
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
-{{if and .Held (not .Storing) (not .Building)}}<p class="callout">{{t $l "arrival.held"}} {{t $l (print "arrival.held." .Held)}}{{with .HeldMore}}: <code>{{.}}</code>{{end}}</p>{{end}}
+{{if and .Held (not .Storing) (not .Building)}}<p class="callout">{{t $l "arrival.held"}} {{t $l (print "arrival.held." .Held)}}{{with .HeldMore}}: <code>{{.}}</code>{{end}}{{if eq .Held "care"}}. {{t $l "arrival.held.care.why"}}{{end}}</p>{{end}}
 {{range .Twins}}<p class="callout callout-warn">{{t $l "arrival.twin" .Library}} <a href="{{bookURL .Library .Folder}}">{{.Folder}}</a></p>{{end}}
 {{if .Mix}}{{template "mix" (list $l .Mix)}}{{end}}
 {{if .Apart}}<p class="callout callout-warn">{{t $l "arrival.apart"}}</p>{{end}}
