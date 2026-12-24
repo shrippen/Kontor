@@ -32,6 +32,10 @@ func leaving() map[string]func(w crossWorld) model.Change {
 		w.must(err)
 		return w.preview(plan.Replace(plan.Clear(planned, crossInbox, oldTime), "Old", []plan.Held{{Name: "CD1/1.flac", Sum: old.Sum}}, oldTime))
 	}
+	out["move"] = func(w crossWorld) model.Change {
+		one, two := w.track(place(model.RootLibrary, "Ann/a/1.flac")), w.track(place(model.RootLibrary, "Ann/a/CD2/2.flac"))
+		return w.preview(plan.Move(plan.Relocation{Title: "Fog", From: "Ann/a", To: "Bob/a", Held: []plan.Held{{Name: "1.flac", Sum: one.Sum}, {Name: "CD2/2.flac", Sum: two.Sum}}}))
+	}
 	out["text"] = func(w crossWorld) model.Change {
 		return w.text("Ann/Fog/desc.txt", oldTime)
 	}

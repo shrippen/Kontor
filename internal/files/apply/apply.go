@@ -650,7 +650,7 @@ func copyFile(from, to string) error {
 }
 
 func (w *Writer) move(step model.Step, from, to string) error {
-	if err := os.MkdirAll(filepath.Dir(to), dirMode); err != nil {
+	if err := w.foldersFor(step, from, to); err != nil {
 		return err
 	}
 	err := w.rename(from, to)

@@ -56,6 +56,31 @@ func (s *Service) vacantMove(change model.Change) error {
 	return s.bare(dest, old)
 }
 
+// leftNone makes sure a move left no file in the old folder: one that came
+// since vacantMove looked, while Kontor read or moved the others, would stay
+// there alone.
+func (s *Service) leftNone(change model.Change) error {
+	if !change.Moves() {
+		return nil
+	}
+	from, _ := change.Route()
+	names, err := scan.Every(s.folders, model.Place{Root: model.RootLibrary, Rel: from})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %s: %w", ErrChanged, from, err)
+	}
+	var landed []string // the new folder may lie in the old one, at an undo
+	for _, step := range change.Steps {
+		landed = append(landed, strings.TrimPrefix(step.To.Rel, from+"/"))
+	}
+	if name := lacking(names, landed); name != "" {
+		return fmt.Errorf("%w: %s is new", ErrChanged, path.Join(from, name))
+	}
+	return nil
+}
+
 // bare makes sure no file lies in a folder, but for those in the folder a book
 // leaves, which may lie in it.
 func (s *Service) bare(folder, leaving model.Place) error {

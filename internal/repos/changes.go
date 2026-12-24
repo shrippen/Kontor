@@ -236,11 +236,25 @@ func (r *Changes) ids(query string, args ...any) ([]int64, error) {
 // the one it replaces, that has not come to an end, or 0. A stuck one
 // counts: its retry must not meet files of a later change.
 func (r *Changes) FolderBusy(folder string) (id int64, state model.ChangeState, err error) {
-	args := append(r.inLibrary(), folder, folder)
+	return r.open("folder = ? OR replaces = ?", folder, folder)
+}
+
+// BelowBusy is FolderBusy for all that lies below a folder: "Ann/Fog/x" for
+// "Ann/Fog". The names from "Ann/Fog/" on end before "Ann/Fog0", as "0" is the
+// sign after "/".
+func (r *Changes) BelowBusy(folder string) (id int64, state model.ChangeState, err error) {
+	first, end := folder+"/", folder+"0"
+	return r.open("folder >= ? AND folder < ? OR replaces >= ? AND replaces < ?", first, end, first, end)
+}
+
+// open returns the first change of the library, of those where is true for,
+// that has not come to an end, or 0.
+func (r *Changes) open(where string, of ...any) (id int64, state model.ChangeState, err error) {
+	args := append(r.inLibrary(), of...)
 	for _, state := range model.OpenStates {
 		args = append(args, state)
 	}
-	err = r.db.QueryRow("SELECT id, state FROM changes WHERE "+ofLibrary+" AND (folder = ? OR replaces = ?) AND state IN (?"+
+	err = r.db.QueryRow("SELECT id, state FROM changes WHERE "+ofLibrary+" AND ("+where+") AND state IN (?"+
 		strings.Repeat(", ?", len(model.OpenStates)-1)+") ORDER BY id LIMIT 1", args...).Scan(&id, &state)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, "", nil

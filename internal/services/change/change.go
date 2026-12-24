@@ -607,6 +607,9 @@ func (s *Service) run(change model.Change) error {
 			return err
 		}
 	}
+	if err := s.leftNone(change); err != nil {
+		return s.giveUp(change, err)
+	}
 
 	// A change of inbox and trash leaves the catalogue as it is.
 	if !touchesLibrary(change) {

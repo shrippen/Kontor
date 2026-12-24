@@ -19,6 +19,9 @@ import (
 // be moved like one.
 var errOdd = errors.New("a link, or neither a file nor a folder")
 
+// errGone is no fs.ErrNotExist, which says that the folder asked for is not there.
+var errGone = errors.New("it went while Kontor looked")
+
 // Level names what lies directly in a folder, without opening it. Hidden
 // folders and half written files are left out; odd are links and the like.
 func Level(folders files.Folders, place model.Place) (dirs []string, list []model.File, odd []string, err error) {
@@ -90,16 +93,23 @@ func Tree(ctx context.Context, folders files.Folders, place model.Place) (list [
 }
 
 // Every names every file below a folder as Names does, also what Kontor left
-// half written. A link or the like is an error, as in Tree.
+// half written. A link or the like is an error, as in Tree, and so is what goes
+// meanwhile; fs.ErrNotExist is said of the folder itself alone.
 func Every(folders files.Folders, place model.Place) ([]string, error) {
 	dir, err := folders.Abs(place)
 	if err != nil {
 		return nil, err
 	}
+	return every(dir, filepath.WalkDir)
+}
+
+func every(dir string, walk walker) ([]string, error) {
 	var out []string
-	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
+	err := walk(dir, func(abs string, entry fs.DirEntry, err error) error {
 		rel, _ := filepath.Rel(dir, abs) // abs is below dir
 		switch {
+		case errors.Is(err, fs.ErrNotExist) && abs != dir:
+			return plain(rel, errGone)
 		case err != nil:
 			return plain(rel, err)
 		case entry.IsDir():

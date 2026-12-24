@@ -43,7 +43,9 @@ func TestMoveRefuses(t *testing.T) {
 		book Relocation
 		want error
 	}{
-		"same folder":       {Relocation{From: "A/B", To: "A/B/"}, ErrSame},
+		"same folder":       {Relocation{From: "A/B", To: "A/B/"}, errPlace},
+		"only another name": {Relocation{From: "A/B", To: "A/B", Held: []Held{{Name: "x.m4b"}}, M4B: "x.m4b", Name: "B.m4b"}, errPlace},
+		"half written":      {Relocation{From: "A/B", To: "A/C", Held: []Held{{Name: "x.m4b"}, {Name: "CD1/" + model.OwnPrefix + "x.m4b"}}}, errHalf},
 		"into itself":       {Relocation{From: "A", To: "A/B"}, ErrPlan},
 		"the library":       {Relocation{From: ".", To: "A"}, ErrPlan},
 		"to the library":    {Relocation{From: "A", To: "."}, ErrPlan},
