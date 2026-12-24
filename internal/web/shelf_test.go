@@ -136,7 +136,9 @@ func TestShelfEmpty(t *testing.T) {
 // Numbers that cannot be counted leave no tiles: they would say that nothing waits.
 func TestShelfUncounted(t *testing.T) {
 	d := testkit.Database(t)
-	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	folders := testkit.Folders(t)
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	server, _ := serveInbox(t, d, lib, folders, nil)
 	if err := repos.NewAlbums(d).Put([]model.Entry{credit("Ann/Sea", "Ann", annID, groupID(1))}); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +151,11 @@ func TestShelfUncounted(t *testing.T) {
 	if _, err := d.Exec("UPDATE matches SET candidates = 'broken'"); err != nil {
 		t.Fatal(err)
 	}
-	if body := shows("/", "1 Album<", `class="spines"`); strings.Contains(body, tiles) || strings.Contains(body, "Alles einsortiert.") {
+	// Asked of a server that has not counted yet: the first one may still hold the
+	// numbers of before, as a slow count does for a moment (services/menu).
+	other, _ := serveInbox(t, d, lib, folders, nil)
+	anew, _ := visit(t, other)
+	if body := anew("/", "1 Album<", `class="spines"`); strings.Contains(body, tiles) || strings.Contains(body, "Alles einsortiert.") {
 		t.Error("tiles without numbers")
 	}
 }
