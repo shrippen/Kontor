@@ -343,12 +343,13 @@ func (r *Changes) Later(change model.Change) (int64, error) {
 }
 
 // Took returns the newest change after one that took all these files of the library, name →
-// sum, from where that one left them, and still stands, or 0.
+// sum, from where that one left them, and still stands, or 0. Only a move takes a file: a
+// step that writes a text names its place and sum too.
 func (r *Changes) Took(after int64, files map[string]string) (int64, error) {
 	if len(files) == 0 {
 		return 0, nil
 	}
-	args := []any{r.library, after, model.ChangeUndo, model.StateApplied, model.RootLibrary}
+	args := []any{r.library, after, model.ChangeUndo, model.StateApplied, model.StepMove, model.RootLibrary}
 	for name, sum := range files {
 		args = append(args, name, sum)
 	}
@@ -356,7 +357,7 @@ func (r *Changes) Took(after int64, files map[string]string) (int64, error) {
 
 	var id int64
 	err := r.db.QueryRow(`SELECT c.id FROM changes c JOIN steps s ON s.change_id = c.id
-		WHERE c.library = ? AND c.id > ? AND c.kind <> ? AND c.state = ? AND s.from_root = ?
+		WHERE c.library = ? AND c.id > ? AND c.kind <> ? AND c.state = ? AND s.kind = ? AND s.from_root = ?
 		AND (s.from_rel, s.from_sum) IN (VALUES (?, ?)`+strings.Repeat(", (?, ?)", len(files)-1)+`)
 		GROUP BY c.id HAVING count(DISTINCT s.from_rel) = ? ORDER BY c.id DESC LIMIT 1`, args...).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -377,25 +378,50 @@ func (r *Changes) Took(after int64, files map[string]string) (int64, error) {
 // not: they go back together, the newest first.
 func (r *Changes) Newer(changes []model.Change) (int64, error) {
 	near := newNear(changes)
-	rows, err := r.db.Query(`SELECT id, kind, folder, replaces FROM changes c WHERE library = ?1 AND (id > ?2 OR kind = ?3) AND kind IN (?3, ?4, ?5) AND state = ?6
-		AND NOT (kind = ?3 AND EXISTS (SELECT 1 FROM steps a JOIN steps b ON b.from_root = a.to_root AND b.from_rel = a.to_rel JOIN changes m ON m.id = b.change_id
-			WHERE a.change_id = c.id AND a.to_root = ?7 AND m.library = ?1 AND m.id > c.id AND m.kind = ?4 AND m.state = ?6)) ORDER BY id DESC`,
-		r.library, near.oldest, model.ChangeImport, model.ChangeMove, model.ChangeText, model.StateApplied, model.RootLibrary)
+	if near.oldest == math.MaxInt64 {
+		return 0, nil // no move or text: nothing holds
+	}
+
+	rows, err := r.db.Query("SELECT id, kind, folder, replaces FROM changes WHERE library = ? AND (id > ? OR kind = ?) AND kind IN (?, ?, ?) AND state = ? ORDER BY id DESC",
+		r.library, near.oldest, model.ChangeImport, model.ChangeMove, model.ChangeImport, model.ChangeText, model.StateApplied)
 	if err != nil {
 		return 0, err
 	}
-	defer rows.Close()
-
+	var found []model.Change
 	for rows.Next() {
 		var one model.Change
 		if err := rows.Scan(&one.ID, &one.Kind, &one.Folder, &one.Replaces); err != nil {
-			return 0, err
+			return 0, errors.Join(err, rows.Close())
 		}
 		if near.has(one) {
-			return one.ID, nil
+			found = append(found, one)
 		}
 	}
-	return 0, rows.Err()
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return 0, err
+	}
+
+	for _, one := range found {
+		if one.Kind != model.ChangeImport {
+			return one.ID, nil
+		}
+		if on, err := r.movedOn(one.ID); err != nil || !on {
+			return one.ID, err
+		}
+	}
+	return 0, nil
+}
+
+// movedOn says whether a later move that stands took on the book an import brought.
+// From the steps of this import to those that took from the same places, not through
+// all steps of the library: CROSS JOIN keeps the order, + keeps a.to_root off its index.
+func (r *Changes) movedOn(imported int64) (on bool, err error) {
+	err = r.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM steps a
+		CROSS JOIN steps b ON b.from_root = a.to_root AND b.from_rel = a.to_rel
+		CROSS JOIN changes m ON m.id = b.change_id
+		WHERE a.change_id = ?1 AND +a.to_root = ?2 AND m.id > ?1 AND m.library = ?3 AND m.kind = ?4 AND m.state = ?5)`,
+		imported, model.RootLibrary, r.library, model.ChangeMove, model.StateApplied).Scan(&on)
+	return on, err
 }
 
 // near is where changes that are to go back have to do with later ones: folder → the
