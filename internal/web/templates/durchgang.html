@@ -1,0 +1,10 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "care.back.title"}}</h1>
+<p class="sub">{{t $l "care.back.count" (num $l (len .Changes))}} · {{t $l "history.library" .Library}}</p></div></div>
+<p class="callout callout-warn">{{t $l "care.back.warn"}}{{if .Moves}} {{t $l "care.folder.slow"}}{{end}}</p>
+<form class="btn-row" method="post" action="{{careURL .Library}}/zuruecknehmen"><input type="hidden" name="durchgang" value="{{.Run}}"><input type="hidden" name="confirm" value="1">
+  <button class="btn btn-accent btn-sm">{{t $l "care.back.yes"}}</button>
+  <a class="btn btn-outline btn-sm" href="{{careURL .Library}}">{{t $l "confirm.cancel"}}</a>
+</form>
+<ul class="reasons">{{range .Changes}}<li><a href="/verlauf/{{.ID}}">{{t $l "history.change" (str .ID)}}</a>: {{if .Replaces}}{{t $l "history.moved" .Replaces .Folder}}{{else}}{{.Folder}}{{end}}</li>{{end}}</ul>
+{{end}}{{end}}

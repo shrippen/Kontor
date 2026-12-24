@@ -23,6 +23,7 @@ type historyData struct {
 type changeData struct {
 	history.Entry
 	Confirm history.Action
+	Back    backData // the run it was made in
 }
 
 // historyPage lists the changes, newest first (A-02).
@@ -57,7 +58,12 @@ func (s *server) showChange(w http.ResponseWriter, r *http.Request, confirm hist
 		http.Error(w, history.ErrNotNow.Error(), http.StatusConflict)
 		return
 	}
-	s.render(w, r, "aenderung", "nav.history", changeData{Entry: entry, Confirm: confirm})
+	back, err := s.backOf(entry.Library, entry.Run)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, r, "aenderung", "nav.history", changeData{Entry: entry, Confirm: confirm, Back: back})
 }
 
 func (s *server) undo(w http.ResponseWriter, r *http.Request) {

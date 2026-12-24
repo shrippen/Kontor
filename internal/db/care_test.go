@@ -56,3 +56,23 @@ func TestOpenOldSource(t *testing.T) {
 		t.Errorf("%q, %v", got, err)
 	}
 }
+
+// A change of a database at 0045 is of no run.
+func TestOpenOldRun(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old := openAt(t, path, "0046_change_run.sql")
+	if _, err := old.Exec("INSERT INTO changes (library, kind, title, folder, state, created, origin, replaces, joins) VALUES ('novels', 'move', 'Fog', 'Ann/Fog', 'applied', 1, 'owner', 'Ann/x', '')"); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	run := -1
+	if err := d.QueryRow("SELECT run FROM changes WHERE replaces = 'Ann/x'").Scan(&run); err != nil || run != 0 {
+		t.Errorf("%d, %v", run, err)
+	}
+}

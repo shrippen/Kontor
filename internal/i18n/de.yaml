@@ -106,6 +106,18 @@ care.refused.laeuft: "Es läuft schon ein Durchgang. Diese Auswahl kam nicht daz
 care.refused.keins: "Kein Buch ausgewählt, nichts geändert."
 care.refused.aus: "Der Schalter „nur lesen“ ist an: Kontor ändert nichts."
 care.refused.voll: "Es warten schon zu viele Aufträge. Versuche es später noch einmal."
+care.refused.zurueck: "Von diesem Durchgang ist nichts mehr zurückzunehmen."
+care.back.all: "Alle dieses Durchgangs zurücknehmen (%s)"
+care.back.title: Durchgang zurücknehmen?
+care.back.count: "Änderungen, die noch gelten: %s"
+care.back.warn: "Kontor stellt für jedes dieser Bücher den Zustand vor dem Durchgang her, die neueste Änderung zuerst. Was danach noch einmal geändert wurde, bleibt, wie es ist, mit Grund. Nichts wird endgültig gelöscht."
+care.back.yes: "Ja, alle zurücknehmen"
+care.back.sum: "Durchgang zurückgenommen: %s von %s Büchern."
+care.back.skipped: "Nicht zurückgenommen: %s"
+care.why.later: "Eine spätere Änderung an diesem Buch gilt noch. Nimm zuerst sie zurück."
+care.why.since: "Die Dateien sind nicht mehr so, wie Kontor sie hinterlassen hat."
+care.why.old: "Am alten Ort liegen schon Dateien."
+care.why.trash: "Die alte Datei liegt nicht mehr im Papierkorb, wie Kontor sie hineingelegt hat."
 care.why.unread: "noch nicht ganz gelesen."
 care.why.coming: "wird noch eingelesen."
 care.why.author: "Die Tags nennen keinen Autor."
@@ -129,7 +141,7 @@ care.folder.access: "Hat die Bibliothek ACLs oder eine Gruppe, der Kontor nicht 
 care.folder.m4b: "Name der m4b"
 care.folder.same: "bleibt"
 care.folder.save: "Ausgewählte verschieben"
-care.folder.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen. Ordner, die dabei leer werden, entfernt Kontor. Unterordner, die schon leer waren, bleiben am alten Ort. Wird durch den Durchgang ein Soll-Ordner frei, steht das nächste Buch danach in der Liste."
+care.folder.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen, der Durchgang auch als Ganzes. Ordner, die dabei leer werden, entfernt Kontor. Unterordner, die schon leer waren, bleiben am alten Ort. Wird durch den Durchgang ein Soll-Ordner frei, steht das nächste Buch danach in der Liste."
 care.text.hint: "Prüfe die Umlaute im neuen Text. Wo sie nicht stimmen, nimm den Haken heraus."
 care.text.all: Alle auswählen
 care.text.none: Keins auswählen
@@ -139,7 +151,7 @@ care.text.was.short: Andere zeigen
 care.text.will.short: Kontor speichert
 care.text.was: So zeigen es andere Programme
 care.text.will: So wird es gespeichert
-care.text.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen. Die alte Datei kommt in den Papierkorb der Bibliothek."
+care.text.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen, der Durchgang auch als Ganzes. Die alte Datei kommt in den Papierkorb der Bibliothek."
 care.text.save: Ausgewählte speichern
 hint.book.nested: Ordner gehört nicht nur diesem Buch
 hint.book.nested.text: "Die Audiodateien liegen neben anderen Büchern, direkt in der Bibliothek oder weiter oben, als es die Regeln wollen. Verschiebe oder benenne diesen Ordner nicht: Alles darin ginge mit, und im Eingang würde daraus ein einziges Buch. Lege zuerst nur die Dateien dieses Buchs in einen eigenen, neuen Ordner; sind es mehrere Bücher, jedes in seinen."

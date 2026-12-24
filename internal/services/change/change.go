@@ -28,6 +28,8 @@ import (
 var (
 	// ErrChanged means the files are no longer what the change expects.
 	ErrChanged = errors.New("files changed since")
+	// ErrLater means a later change wrote the folder and still stands.
+	ErrLater = errors.New("a later change stands")
 	// ErrTaken means another album has the folder.
 	ErrTaken = errors.New("the library has this folder already")
 	// ErrOccupied means the folder a shelved folder would go to is there.
@@ -253,7 +255,7 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 		return change, err
 	}
 	if later != 0 {
-		return change, fmt.Errorf("%w: the album is from change %d now", ErrChanged, later)
+		return change, fmt.Errorf("%w: the album is from change %d now, %w", ErrChanged, later, ErrLater)
 	}
 
 	reverse, err := s.Preview(plan.Reverse(change), model.OriginOwner)

@@ -106,6 +106,18 @@ care.refused.laeuft: "A run is going on already. This choice was not added to it
 care.refused.keins: "No book picked, nothing changed."
 care.refused.aus: "The switch “read only” is on: Kontor changes nothing."
 care.refused.voll: "Too many jobs wait already. Try again later."
+care.refused.zurueck: "Nothing of this run is left to undo."
+care.back.all: "Undo all of this run (%s)"
+care.back.title: Undo the run?
+care.back.count: "Changes that still stand: %s"
+care.back.warn: "Kontor puts each of these books back to what it was before the run, the newest change first. What was changed once more since stays as it is, with the reason. Nothing is deleted for good."
+care.back.yes: "Yes, undo all"
+care.back.sum: "Run undone: %s of %s books."
+care.back.skipped: "Not undone: %s"
+care.why.later: "A later change of this book still stands. Undo that first."
+care.why.since: "The files are no longer as Kontor left them."
+care.why.old: "There are files in the old place already."
+care.why.trash: "The old file is no longer in the trash as Kontor put it there."
 care.why.unread: "not read in full yet."
 care.why.coming: "is still being read."
 care.why.author: "The tags name no author."
@@ -129,7 +141,7 @@ care.folder.access: "If the library has ACLs or a group Kontor is not in, other 
 care.folder.m4b: "Name of the m4b"
 care.folder.same: "stays"
 care.folder.save: "Move the picked ones"
-care.folder.safe: "Each book is a change of its own and can be undone alone. Kontor removes folders this leaves empty. Subfolders that were empty before stay in the old place. If the run frees a wanted folder, the next book is in the list after it."
+care.folder.safe: "Each book is a change of its own and can be undone alone, or the whole run at once. Kontor removes folders this leaves empty. Subfolders that were empty before stay in the old place. If the run frees a wanted folder, the next book is in the list after it."
 care.text.hint: "Check the special letters in the new text. Where they are wrong, untick the book."
 care.text.all: Pick all
 care.text.none: Pick none
@@ -139,7 +151,7 @@ care.text.was.short: Others show
 care.text.will.short: Kontor saves
 care.text.was: As other programs show it
 care.text.will: As it will be saved
-care.text.safe: "Each book is a change of its own and can be taken back alone. The old file goes to the trash of the library."
+care.text.safe: "Each book is a change of its own and can be undone alone, or the whole run at once. The old file goes to the trash of the library."
 care.text.save: Save the picked ones
 hint.book.nested: Folder is not this book’s alone
 hint.book.nested.text: "The audio files lie beside other books, directly in the library or higher up than the rules want. Do not move or rename this folder: everything in it would go along, and the inbox would make one single book of it. First put only the files of this book into a new folder of their own; if they are several books, each into its own."

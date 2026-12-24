@@ -30,7 +30,7 @@ func (r *Changes) Of(library string) *Changes { return &Changes{db: r.db, librar
 // Library is the one the store is for.
 func (r *Changes) Library() string { return r.library }
 
-const changeCols = "id, library, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins"
+const changeCols = "id, library, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins, run"
 
 // ofLibrary picks the changes that count for a folder of one library: its
 // own, and every shelve or undo of one, whose folder is one of the inbox.
@@ -51,8 +51,8 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 	}
 	err = db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
-		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins)
+		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins, run) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins, change.Run)
 		if err != nil {
 			return err
 		}
@@ -143,7 +143,24 @@ func (r *Changes) Full(id int64) (model.Change, error) {
 
 // List returns the newest changes of all libraries first, without their steps.
 func (r *Changes) List(limit int) ([]model.Change, error) {
-	rows, err := r.db.Query("SELECT "+changeCols+" FROM changes ORDER BY id DESC LIMIT ?", limit)
+	return r.list("ORDER BY id DESC LIMIT ?", limit)
+}
+
+// NextRun is a number no change of this library has as its run.
+func (r *Changes) NextRun() (run int64, err error) {
+	err = r.db.QueryRow("SELECT coalesce(max(run), 0) + 1 FROM changes WHERE library = ?", r.library).Scan(&run)
+	return run, err
+}
+
+// OfRun returns the changes of a run that stand, newest first, without their
+// steps.
+func (r *Changes) OfRun(run int64) ([]model.Change, error) {
+	return r.list("WHERE library = ? AND run = ? AND state = ? ORDER BY id DESC", r.library, run, model.StateApplied)
+}
+
+// list returns the changes a query picks, without their steps.
+func (r *Changes) list(which string, args ...any) ([]model.Change, error) {
+	rows, err := r.db.Query("SELECT "+changeCols+" FROM changes "+which, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -424,7 +441,7 @@ func scanChange(row scanner) (model.Change, error) {
 	var change model.Change
 	var created int64
 	var joins string
-	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins)
+	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins, &change.Run)
 	change.Created = time.Unix(created, 0)
 	if err != nil || joins == "" {
 		return change, err

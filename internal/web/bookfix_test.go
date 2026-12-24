@@ -246,3 +246,64 @@ func TestFixTextsDots(t *testing.T) {
 	server, _, _, _ := fixing(t, map[string]string{"Ann/A": "Und dann\x85", "Ann/B": "M\xfcller" + strings.Repeat(" und", 99)})
 	says(t, server, fixPage+"?art=book.desc", ">Und dann\ufffd<", ">Und dann…<", ">M\ufffdller und", "und u…<")
 }
+
+// A run can be taken back from its result and, after a restart too, from each
+// of its changes. The page asks first; pressed twice, it is done once.
+func TestUndoRun(t *testing.T) {
+	server, service, begin, root := fixing(t, map[string]string{"Ann/A <1>": "\xfc", "Ann/B": "\xe4"})
+	begin()
+	const back, all = fixPage + "/zuruecknehmen", "Alle dieses Durchgangs zurücknehmen (2)"
+	postLocation(t, server, fixPage+"/texte", picked(says(t, server, fixPage+"?art=book.desc")))
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	says(t, server, fixPage, all, `name="durchgang" value="1"`)
+	says(t, server, "/verlauf/1", all, `action="/hoerbuecher/Novels%20&amp;%20Plays/wartung/zuruecknehmen"`)
+
+	status, body := postBody(t, server, back, url.Values{"durchgang": {"1"}})
+	for _, want := range []string{"Durchgang zurücknehmen?", "noch gelten: 2", "Ann/A &lt;1&gt;", `name="confirm" value="1"`} {
+		if status != http.StatusOK || !strings.Contains(body, want) {
+			t.Errorf("%d, no %q", status, want)
+		}
+	}
+	if text, _ := os.ReadFile(filepath.Join(root, "Ann/B/desc.txt")); string(text) != "ä" {
+		t.Errorf("not asked yet: %q", text)
+	}
+
+	form := url.Values{"durchgang": {"1"}, "confirm": {"1"}}
+	if status, to := postLocation(t, server, back, form); status != http.StatusSeeOther || to != fixPage {
+		t.Fatal(status, to)
+	}
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	if body := says(t, server, fixPage, "zurückgenommen: 2 von 2"); strings.Contains(body, "dieses Durchgangs") {
+		t.Error("still a button")
+	}
+	for _, again := range []url.Values{form, {"durchgang": {"1"}}} {
+		if _, to := postLocation(t, server, back, again); to != fixPage+"?grund=zurueck" {
+			t.Error(to)
+		}
+	}
+	says(t, server, fixPage+"?grund=zurueck", "nichts mehr zurückzunehmen")
+	if text, _ := os.ReadFile(filepath.Join(root, "Ann/B/desc.txt")); string(text) != "\xe4" {
+		t.Errorf("%q", text)
+	}
+}
+
+// What was not taken back is told with the reason, and leads to its change.
+func TestUndoRunLeft(t *testing.T) {
+	server, service, begin, root := fixing(t, map[string]string{"Ann/A": "\xfc", "Ann/B": "\xe4"})
+	begin()
+	postLocation(t, server, fixPage+"/texte", picked(says(t, server, fixPage+"?art=book.desc")))
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	if err := os.WriteFile(filepath.Join(root, "Ann/A/desc.txt"), []byte("by hand"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	postLocation(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	says(t, server, fixPage, "zurückgenommen: 1 von 2", "Nicht zurückgenommen: 1", `<a href="/verlauf/1">Ann/A</a>`, "wie Kontor sie hinterlassen hat", "zurücknehmen (1)")
+
+	if status, _ := postBody(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"x"}}); status != http.StatusBadRequest {
+		t.Error(status)
+	}
+	if status, _ := postBody(t, server, "/hoerbuecher/None/wartung/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}}); status != http.StatusNotFound {
+		t.Error(status)
+	}
+}

@@ -80,6 +80,7 @@ type Change struct {
 	Note    string // why it failed
 	Undoes  int64  // the change this one takes back, or 0
 	Created time.Time
+	Run     int64 // the run of many it was made in, as its library counts them, or 0
 	Steps   []Step
 }
 
