@@ -121,12 +121,20 @@ care.why.failed: "did not work:"
 care.why.holds: "The folder is not of this book alone."
 care.why.several: "A finished m4b lies beside other audio files."
 care.why.name: "A name in it is not in UTF-8."
+care.why.mixed: "The files name different albums or authors. If they are several books, put each into a folder of its own; if it is one, make the tags the same."
+care.why.beside: "Beside the folder lies a file that may belong to the book and would stay behind. Put all into one folder:"
 care.why.full: "There are files in the wanted folder."
 care.why.one: "On this disk both names are the same folder."
-care.folder.hint: "Check the wanted folder. All that is in the folder comes along; tags and sound stay as they are. If you use audiobookshelf, first move a single book and check there that its progress is still right."
+care.ask.book.desc: Save the texts anew?
+care.ask.book.folder: Move the books?
+care.ask.count: "Picked books: %s"
+care.yes.book.desc: Yes, save
+care.yes.book.folder: Yes, move
+care.folder.hint: "Check the wanted folder. What lies in the present folder and below comes along; tags and sound stay as they are. Whether more beside it belongs to the book, or the files name different books, Kontor only looks before it moves one: then the book stays, with the reason. If you use audiobookshelf, first move a single book and check there that its progress is still right."
 care.folder.slow: "Kontor first reads every file as a whole, in part several times. With many books that can take hours."
 care.folder.access: "If the library has ACLs or a group Kontor is not in, other programs may lose access to the moved books. Undoing does not bring it back. Try it with a single book first."
 care.folder.m4b: "Name of the m4b"
+care.folder.many: "%s audio files, names stay"
 care.folder.same: "stays"
 care.folder.save: "Move the picked ones"
 care.folder.safe: "Each book is a change of its own and can be undone alone. Kontor removes folders this leaves empty. Subfolders that were empty before stay in the old place. If the run frees a wanted folder, the next book is in the list after it."

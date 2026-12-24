@@ -82,6 +82,7 @@ func picked(body string) url.Values {
 	out := url.Values{}
 	for _, box := range regexp.MustCompile(`name="buch" value="([^"]+)" checked`).FindAllStringSubmatch(body, -1) {
 		out.Add("buch", html.UnescapeString(box[1]))
+		out.Set("confirm", "1") // as the button has it
 	}
 	return out
 }
@@ -245,4 +246,35 @@ func TestFixTextsTicks(t *testing.T) {
 func TestFixTextsDots(t *testing.T) {
 	server, _, _, _ := fixing(t, map[string]string{"Ann/A": "Und dann\x85", "Ann/B": "M\xfcller" + strings.Repeat(" und", 99)})
 	says(t, server, fixPage+"?art=book.desc", ">Und dann\ufffd<", ">Und dann…<", ">M\ufffdller und", "und u…<")
+}
+
+// Return on a tick presses the first button of a form. That one only asks, and
+// keeps what is ticked.
+func TestFixReturnKey(t *testing.T) {
+	server, service, begin, root := fixing(t, map[string]string{"Ann/A <1>": "\xfc"})
+	begin()
+	testkit.Audio(t, filepath.Join(root, "Ann/[B]/1.mp3"), model.Tags{"ALBUM": {"B"}, "ARTIST": {"Ann"}})
+	testkit.Audio(t, filepath.Join(root, "Ann/[B]/2.mp3"), model.Tags{"ALBUM": {"B"}, "ARTIST": {"Ann"}})
+	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
+	}
+	says(t, server, fixPage+"?art=book.folder", "2 Audiodateien")
+	for list, to := range map[string]string{"?art=book.desc": "/texte", "?art=book.folder": "/verschieben"} {
+		body := says(t, server, fixPage+list)
+		_, form, _ := strings.Cut(body, `class="stack"`)
+		buttons := regexp.MustCompile(`<button[^>]*>`).FindAllString(form, -1)
+		if len(buttons) != 3 || strings.Contains(buttons[0], "confirm") || !strings.Contains(buttons[1], `name="confirm" value="1"`) || !strings.Contains(buttons[2], `name="confirm" value="1"`) {
+			t.Errorf("%s: %q", list, buttons)
+		}
+
+		pressed := picked(body)
+		pressed.Del("confirm")
+		status, asked := postBody(t, server, fixPage+to, pressed)
+		if status != http.StatusOK || !strings.Contains(asked, `value="`+html.EscapeString(pressed.Get("buch"))+`"`) || !strings.Contains(asked, `name="confirm" value="1"`) {
+			t.Errorf("%s: %d %s", list, status, asked)
+		}
+	}
+	if now, err := service.Fixing("Novels & Plays"); err != nil || now.Total != 0 {
+		t.Errorf("a run began: %+v %v", now, err)
+	}
 }

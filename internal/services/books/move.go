@@ -23,7 +23,9 @@ type FolderFix struct {
 	// M4B is the audio file that also gets the name Name; "" when it has the
 	// right one, or the book has several.
 	M4B, Name string
+	Audio     int             // audio files
 	book      model.BookEntry // as the catalogue has it
+	lone      string          // the folder above that is its alone, or ""
 }
 
 // to is where the m4b goes: placeNow must say the same.
@@ -51,7 +53,7 @@ func (s *Service) Folders(library string) (fixes []FolderFix, left []FixSkip, ca
 		return nil, nil, false, err
 	}
 
-	rooms := lib.rooms(cards)
+	rooms, up := lib.rooms(cards), parentsOf(cards)
 	for i, book := range cards {
 		if sameName(rooms[i].want) == sameName(book.Folder) {
 			continue
@@ -65,11 +67,11 @@ func (s *Service) Folders(library string) (fixes []FolderFix, left []FixSkip, ca
 		if err != nil {
 			return nil, nil, false, err // rooms had it
 		}
-		fix := FolderFix{Title: book.Title, Want: rooms[i].want, Name: path.Base(to), book: book}
+		fix := FolderFix{Title: book.Title, Want: up.spelled(rooms[i].want), lone: up.lone(book, rooms[i].want), Name: path.Base(to), Audio: book.Audio, book: book}
 		if first := book.Files[0].Name; book.Audio == 1 && isM4B(first) && path.Base(first) != fix.Name {
 			fix.M4B = first
 		}
-		fix.Pick = Pick{Folder: book.Folder, Seen: shown(files[book.Folder], fix.Want, fix.M4B, fix.Name)}
+		fix.Pick = Pick{Folder: book.Folder, Seen: shown(files[book.Folder], rooms[i].want, fix.M4B, fix.Name)}
 		fixes = append(fixes, fix)
 	}
 	slices.SortFunc(fixes, func(a, b FolderFix) int { return strings.Compare(a.Folder, b.Folder) })
@@ -124,10 +126,20 @@ func (s *Service) fixFolder(ctx context.Context, lib *shelf, pick Pick) error {
 		return leftOut(stays(pick, nil, left))
 	}
 	fix := fixes[i]
-	if to, err := lib.placeNow(fix.book); err != nil {
+	now, err := lib.readNow(fix.book)
+	if err != nil {
 		return err
-	} else if to != fix.to() {
+	}
+	if mixed(now.Tracks) {
+		return leftOut(fixMixed)
+	}
+	if to, err := lib.placeNow(fix.book, now); err != nil {
+		return err
+	} else if sameName(to) != sameName(fix.to()) {
 		return errChanged
+	}
+	if err := lib.noneBeside(fix); err != nil {
+		return err
 	}
 
 	held, err := lib.held(ctx, fix)

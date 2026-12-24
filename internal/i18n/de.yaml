@@ -121,12 +121,20 @@ care.why.failed: "hat nicht geklappt:"
 care.why.holds: "Der Ordner gehört nicht nur diesem Buch."
 care.why.several: "Eine fertige m4b liegt neben anderen Audiodateien."
 care.why.name: "Ein Name darin ist nicht in UTF-8."
+care.why.mixed: "Die Dateien nennen verschiedene Alben oder Autoren. Sind es mehrere Bücher, lege jedes in einen eigenen Ordner; ist es eines, gleiche die Tags an."
+care.why.beside: "Neben dem Ordner liegt eine Datei, die zum Buch gehören kann und zurückbliebe. Lege alles in einen Ordner:"
 care.why.full: "Im Soll-Ordner liegen Dateien."
 care.why.one: "Auf dieser Platte sind beide Namen derselbe Ordner."
-care.folder.hint: "Prüfe den Soll-Ordner. Alles im Ordner kommt mit; Tags und Ton bleiben, wie sie sind. Nutzt du audiobookshelf, verschiebe zuerst ein einzelnes Buch und sieh dort nach, ob der Hörfortschritt noch stimmt."
+care.ask.book.desc: Texte neu speichern?
+care.ask.book.folder: Bücher verschieben?
+care.ask.count: "Ausgewählte Bücher: %s"
+care.yes.book.desc: Ja, speichern
+care.yes.book.folder: Ja, verschieben
+care.folder.hint: "Prüfe den Soll-Ordner. Mit kommt, was im Ist-Ordner und darunter liegt; Tags und Ton bleiben, wie sie sind. Ob daneben noch etwas zum Buch gehört oder die Dateien verschiedene Bücher nennen, sieht Kontor erst vor dem Verschieben nach: Dann bleibt das Buch, mit Grund. Nutzt du audiobookshelf, verschiebe zuerst ein einzelnes Buch und sieh dort nach, ob der Hörfortschritt noch stimmt."
 care.folder.slow: "Kontor liest vorher jede Datei ganz, zum Teil mehrmals. Bei vielen Büchern kann das Stunden dauern."
 care.folder.access: "Hat die Bibliothek ACLs oder eine Gruppe, der Kontor nicht angehört, können andere Programme danach den Zugang zu den verschobenen Büchern verlieren. Zurücknehmen bringt ihn nicht wieder. Probiere es zuerst mit einem einzelnen Buch."
 care.folder.m4b: "Name der m4b"
+care.folder.many: "%s Audiodateien, Namen bleiben"
 care.folder.same: "bleibt"
 care.folder.save: "Ausgewählte verschieben"
 care.folder.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen. Ordner, die dabei leer werden, entfernt Kontor. Unterordner, die schon leer waren, bleiben am alten Ort. Wird durch den Durchgang ein Soll-Ordner frei, steht das nächste Buch danach in der Liste."

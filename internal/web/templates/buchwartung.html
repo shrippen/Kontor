@@ -31,7 +31,7 @@
       <td data-label="{{t $l "care.text.was.short"}}">{{if .Wide}}{{t $l "care.text.wide"}}{{else}}<span class="arrival-said">{{.Was}}</span> <span class="sub">{{t $l "care.text.odd" (num $l .Odd)}}</span>{{end}}</td><td data-label="{{t $l "care.text.will.short"}}"><span class="arrival-said">{{.Will}}</span></td></tr>{{end}}</tbody>
   </table></div>
   <p class="sub">{{t $l "care.text.safe"}}</p>
-  <div class="btn-row"><button class="btn btn-accent">{{t $l "care.text.save"}}</button></div></form>
+  <div class="btn-row"><button class="btn btn-accent" name="confirm" value="1">{{t $l "care.text.save"}}</button></div></form>
   {{else if .Folders}}{{$none := .None}}<form method="post" action="{{careURL $lib}}/verschieben" class="stack">
   <p class="sub">{{t $l "care.folder.hint"}}</p>
   <p class="callout callout-warn">{{t $l "care.folder.slow"}}</p>
@@ -41,10 +41,10 @@
     <thead><tr><th>{{t $l "care.book"}}</th><th>{{t $l "upkeep.is"}}</th><th>{{t $l "upkeep.want"}}</th><th>{{t $l "care.folder.m4b"}}</th></tr></thead>
     <tbody>{{range .Folders}}<tr><td data-label="{{t $l "care.book"}}">{{template "check" (list "buch" (print .Seen ":" .Folder) (not $none) .Title)}}</td>
       <td data-label="{{t $l "upkeep.is"}}"><a href="{{bookURL $lib .Folder}}">{{template "path" .Folder}}</a></td><td data-label="{{t $l "upkeep.want"}}">{{template "path" .Want}}</td>
-      <td data-label="{{t $l "care.folder.m4b"}}">{{if .M4B}}{{.M4B}} → {{.Name}}{{else}}<span class="sub">{{t $l "care.folder.same"}}</span>{{end}}</td></tr>{{end}}</tbody>
+      <td data-label="{{t $l "care.folder.m4b"}}">{{if .M4B}}{{.M4B}} → {{.Name}}{{else}}<span class="sub">{{if gt .Audio 1}}{{t $l "care.folder.many" (num $l .Audio)}}{{else}}{{t $l "care.folder.same"}}{{end}}</span>{{end}}</td></tr>{{end}}</tbody>
   </table></div>
   <p class="sub">{{t $l "care.folder.safe"}}</p>
-  <div class="btn-row"><button class="btn btn-accent">{{t $l "care.folder.save"}}</button></div></form>
+  <div class="btn-row"><button class="btn btn-accent" name="confirm" value="1">{{t $l "care.folder.save"}}</button></div></form>
   {{else}}{{if and (or (eq .Kind "book.desc") (eq .Kind "book.folder")) (not .Can)}}<p class="sub">{{t $l "care.refused.aus"}}</p>{{end}}
   <div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "care.book"}}</th><th>{{t $l "books.sort.author"}}</th><th>{{t $l "upkeep.is"}}</th>{{if $folder}}<th>{{t $l "upkeep.want"}}</th>{{end}}{{if $files}}<th>{{t $l "upkeep.format"}}</th><th>{{t $l "care.audio"}}</th>{{end}}</tr></thead>
@@ -62,5 +62,6 @@
 {{/* left lists the books that are left out, each with the reason: (language, library, books, heading). */}}
 {{define "left"}}{{$l := index . 0}}{{$lib := index . 1}}<details class="fold" open><summary>{{index . 3}}</summary><ul class="reasons">{{range index . 2}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>: {{t $l (print "care.why." .Why)}}{{if .Err}} {{.Err}}{{end}}</li>{{end}}</ul></details>{{end}}
 
-{{/* picking has the button for the picked books, and links that tick all or none: (language, library, kind, label, value of neu). */}}
-{{define "picking"}}{{$l := index . 0}}{{$page := print (careURL (index . 1)) "?art=" (index . 2)}}{{$again := index . 4}}<div class="btn-row"><button class="btn btn-accent">{{index . 3}}</button> <a class="btn btn-outline btn-sm" href="{{$page}}{{with $again}}&amp;neu={{.}}{{end}}#liste">{{t $l "care.text.all"}}</a> <a class="btn btn-outline btn-sm" href="{{$page}}&amp;haken=keine{{with $again}}&amp;neu={{.}}{{end}}#liste">{{t $l "care.text.none"}}</a></div>{{end}}
+{{/* picking has the button for the picked books, and links that tick all or none: (language, library, kind, label, value of neu).
+     Return on a tick presses the first button of the form: one that only asks. */}}
+{{define "picking"}}{{$l := index . 0}}{{$page := print (careURL (index . 1)) "?art=" (index . 2)}}{{$again := index . 4}}<button class="sr-only" tabindex="-1" aria-hidden="true"></button><div class="btn-row"><button class="btn btn-accent" name="confirm" value="1">{{index . 3}}</button> <a class="btn btn-outline btn-sm" href="{{$page}}{{with $again}}&amp;neu={{.}}{{end}}#liste">{{t $l "care.text.all"}}</a> <a class="btn btn-outline btn-sm" href="{{$page}}&amp;haken=keine{{with $again}}&amp;neu={{.}}{{end}}#liste">{{t $l "care.text.none"}}</a></div>{{end}}
