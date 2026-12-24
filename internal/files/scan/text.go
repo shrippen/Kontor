@@ -115,10 +115,11 @@ func Clear(text string) bool {
 }
 
 // mixed finds a file that is UTF-8 in part: read as Windows-1252, its "ü" would
-// become "Ã¼". One such letter is enough, as in real text of the old encoding
-// hardly any two letters look like one of UTF-8. Only "ß" at the end of a word
-// does, before a quote or dots ("groß“"): that would be a letter of N'Ko, a
-// script of West Africa.
+// become "Ã¼". One such letter is enough. Real text of the old encoding seldom
+// has two that look like one, but it may: a capital or accented letter before a
+// quote or dots, "CAFÉ“" or "Hä…“". It is left out too, as a book too many left
+// out does less harm than a wrong text. Only "ß" is let through, the most common
+// ("groß“"): that would be a letter of N'Ko, a script of West Africa.
 func mixed(data []byte) bool {
 	letters, broken := false, false
 	for len(data) > 0 {

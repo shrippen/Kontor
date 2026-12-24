@@ -20,6 +20,11 @@ const (
 	pickField = "buch"
 	// tickField says which books are ticked at first: all, but for "keine".
 	tickField = "haken"
+	tickNone  = "keine"
+	// againField differs from that of the page in its links to tick all or none:
+	// one to the very address of the page would only scroll.
+	againField = "neu"
+	againOn    = "1"
 
 	// textShown is how many letters of a text the list shows, of which
 	// textBefore go before the first one that other programs show wrong.
@@ -34,6 +39,7 @@ type fixData struct {
 	Left    []books.FixSkip
 	Can     bool   // changes are allowed at all
 	None    bool   // no book is ticked, as the owner asked
+	Again   string // againField for the links
 	Refused string // why the last request was, a key of fixRefused, or ""
 }
 
@@ -54,21 +60,25 @@ func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (da
 	if data.Fix, err = s.books.Fixing(library); err != nil || kind != model.BookHintDesc {
 		return data, err
 	}
-	data.None = r.URL.Query().Get(tickField) == "keine"
+	data.None = r.URL.Query().Get(tickField) == tickNone
+	if r.URL.Query().Get(againField) != againOn {
+		data.Again = againOn
+	}
 	fixes, left, can, err := s.books.Texts(library)
 	if data.Left, data.Can = left, can; err != nil || !can || data.Fix.Running || data.Fix.Stale {
 		return data, err
 	}
 	for _, fix := range fixes {
-		will := excerpt(fix.Text)
-		data.Texts = append(data.Texts, textRow{TextFix: fix, Was: garbled(will), Will: will, Odd: odd(fix.Text)})
+		before, cut, after := excerpt(fix.Text)
+		data.Texts = append(data.Texts, textRow{TextFix: fix, Was: before + garbled(cut) + after, Will: before + cut + after, Odd: odd(fix.Text)})
 	}
 	return data, nil
 }
 
 // excerpt cuts a text to what shows best whether its letters are right: from
-// shortly before the first special one, "… für Müller".
-func excerpt(text string) string {
+// shortly before the first special one, "… für Müller". before and after are the
+// dots for what is missing, or "".
+func excerpt(text string) (before, cut, after string) {
 	first := strings.IndexFunc(text, func(r rune) bool { return r >= utf8.RuneSelf })
 	letters := []rune(text)
 	start := max(0, utf8.RuneCountInString(text[:max(first, 0)])-textBefore)
@@ -77,14 +87,13 @@ func excerpt(text string) string {
 	}
 	end := min(start+textShown, len(letters))
 
-	out := string(letters[start:end])
 	if start > 0 {
-		out = "…" + out
+		before = "…"
 	}
 	if end < len(letters) {
-		out += "…"
+		after = "…"
 	}
-	return out
+	return before, string(letters[start:end]), after
 }
 
 // odd counts the letters that are not the same in every encoding.
@@ -100,7 +109,7 @@ func odd(text string) (count int) {
 // garbled is a text as a program shows it that takes it for UTF-8.
 func garbled(text string) string {
 	return strings.Map(func(r rune) rune {
-		if r < utf8.RuneSelf || r == '…' {
+		if r < utf8.RuneSelf {
 			return r
 		}
 		return utf8.RuneError
@@ -131,6 +140,9 @@ func (s *server) fixTexts(w http.ResponseWriter, r *http.Request) {
 		if !query.Has(whyField) {
 			s.fail(w, err)
 			return
+		}
+		if errors.Is(err, books.ErrNonePicked) {
+			query.Set(tickField, tickNone) // as the owner left them
 		}
 	}
 	http.Redirect(w, r, carePath(library)+"?"+query.Encode(), http.StatusSeeOther)
