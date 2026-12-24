@@ -15,6 +15,7 @@
   <a class="btn btn-outline btn-sm" href="{{editURL .Album.Folder}}?neu">{{t $l "edit.again"}}</a></form>
 {{else}}
 <p class="sub">{{t $l "edit.hint"}}</p>
+{{template "know" (list $l (t $l "edit.about") (t $l "edit.more.values") (t $l "edit.more.empty"))}}
 <form class="stack" method="post" action="{{editURL .Album.Folder}}"><input type="hidden" name="stand" value="{{$f.Stamp}}">
   <h2 class="h-label">{{t $l "edit.album"}}</h2>
   <div class="edit-grid">{{range $f.Fields}}{{template "edit-field" (list $l .)}}{{end}}</div>

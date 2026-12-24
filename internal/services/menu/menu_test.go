@@ -1,0 +1,90 @@
+package menu
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"kontor/internal/repos"
+	"kontor/internal/testkit"
+)
+
+// world counts how often each number is asked for, on a clock of its own.
+type world struct {
+	*Service
+	t      *testing.T
+	mark   *repos.Mark
+	time   time.Time
+	takes  time.Duration // each count of the maintenance
+	unsure string
+	asked  int
+	found  int
+	broken error
+}
+
+func newWorld(t *testing.T) *world {
+	d := testkit.Database(t)
+	w := &world{t: t, mark: repos.NewMark(d), time: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC), found: 3}
+	pulse := repos.NewPulse(d)
+	t.Cleanup(func() { pulse.Close() })
+	fixed := func(n int) func() (int, error) { return func() (int, error) { return n, nil } }
+	w.Service = New(pulse, Sources{Inbox: []func() (int, error){fixed(2), fixed(5)}, News: []func() (int, error){fixed(4)},
+		Upkeep: []func() (int, error){func() (int, error) {
+			w.asked++
+			w.time = w.time.Add(w.takes)
+			return w.found, w.broken
+		}}, Unsure: func() string { return w.unsure }})
+	w.now = func() time.Time { return w.time }
+	return w
+}
+
+// wants asks for the maintenance and says how many counts there were by then.
+func (w *world) wants(what string, upkeep, asked int) {
+	w.t.Helper()
+	got, err := w.Counts()
+	if err != nil || got != (Counts{Inbox: 7, News: 4, Upkeep: upkeep}) || w.asked != asked {
+		w.t.Errorf("%s: %+v after %d counts, %v; want %d after %d", what, got, w.asked, err, upkeep, asked)
+	}
+}
+
+func TestCounts(t *testing.T) {
+	w := newWorld(t)
+	w.wants("first", 3, 1)
+	w.found = 8
+	w.wants("nothing written", 3, 1)
+	if err := w.mark.Set("a"); err != nil {
+		t.Fatal(err)
+	}
+	w.wants("written", 8, 2)
+	w.unsure = "Novels"
+	w.wants("a scan began", 8, 3)
+	w.time = w.time.Add(24 * time.Hour)
+	w.wants("another day", 8, 4)
+
+	w.broken = errors.New("broken")
+	w.unsure = ""
+	if _, err := w.Counts(); err == nil {
+		t.Error("a count that failed is no number")
+	}
+}
+
+// Beside a scan, which writes all the time, a slow count is not repeated for
+// each page; the last write still counts.
+func TestCalm(t *testing.T) {
+	w := newWorld(t)
+	w.takes = quick
+	w.wants("quick", 3, 1)
+	w.found = 4
+	if err := w.mark.Set("0"); err != nil {
+		t.Fatal(err)
+	}
+	w.takes = 5 * quick
+	w.wants("a quick count is made after each write", 4, 2)
+	w.found = 9
+	if err := w.mark.Set("a"); err != nil {
+		t.Fatal(err)
+	}
+	w.wants("at once", 4, 2)
+	w.time = w.time.Add(time.Second)
+	w.wants("a second later", 9, 3)
+}

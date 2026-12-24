@@ -18,16 +18,48 @@ der Albumseite leuchtet das Cover den Kopf aus.
 3. **Erst zeigen, dann ändern.** Vor jedem Schreiben steht der Plan, danach der Verlauf.
 4. **Nichts verschwindet.** Papierkorb und Rückgängig überall.
 
+## Fünf Regeln gegen Textwüsten
+
+1. **Ein Satz pro Abschnitt.** Alles Weitere klappt unter „Gut zu wissen“ auf. Was vor Schaden
+   schützt, steht zusätzlich in der Rückfrage.
+2. **Oben steht, was du tun kannst,** mit einem gelben Knopf je Abschnitt. Seltenes liegt unter „Mehr“.
+3. **Zustände sind kurze Etiketten** („Autor fehlt“), die Erklärung steht erst beim Eintrag.
+4. **Alt → neu statt technischer Pfade,** der neue Teil hervorgehoben: `Eingang/…`, nie `inbox:…`.
+5. **Leere Seiten** sagen in einem Satz, was hier erscheinen wird, und bieten den nächsten Schritt an.
+
+## Menü
+
+Regal · Musik · Hörbücher · Eingang · Neues · Wartung · Verlauf, „Abmelden“ abgesetzt am Ende.
+Welche Seite zu welchem Punkt gehört, sagt `menuOf` in `internal/web/menu.go`.
+
+- „Hörbücher“ erscheint, wenn es eine solche Bibliothek gibt; mehrere wechseln über Reiter.
+- „Neues“ führt zu Künstler und Nachschub, verbunden durch Reiter.
+- Zahlen, für Musik und Hörbücher zusammen, bei 0 keine: Eingang = was dort wartet, Neues =
+  erschienen und nicht ausgeblendet, Wartung = Alben, Bücher und Ordner mit Befund, jeder einmal.
+- Unter 640 px stehen vier Punkte unten, der Rest unter „Mehr“.
+
+## Bausteine
+
+In `internal/web/templates/blocks.html`, aus Teilen von Kante:
+
+| Baustein | Wofür | Aus Kante |
+|---|---|---|
+| `know` | „Gut zu wissen: …“ zum Aufklappen | `.fold` |
+| `empty` | Leere Seite oder Liste mit nächstem Schritt | `.empty` |
+| `move` | Alt → neu, der neue Teil hervorgehoben | `.diff` |
+| `menu-item` | Menüpunkt mit Zahl | `.count` |
+| `news-tabs`, `shelf-tabs` | Reiter über „Neues“ und über mehreren Hörbuch-Bibliotheken | `.tabs` |
+
 ## Ansichten
 
 | Ansicht | Inhalt |
 |---|---|
 | **Regal** | Start: Sammlung als Regal, was dich braucht, Zustand, zuletzt eingelagert |
-| **Bibliothek** | Coverwand oder Liste, Filter mit Anzahl, Suche, Auswahl mit Sammelaktionen |
+| **Musik** | Coverwand oder Liste, Filter mit Anzahl, Suche, Auswahl mit Sammelaktionen |
 | **Album** | Titel · Lyrics (Zeilen mit Zeiten) · Tags (Datei gegen MusicBrainz) · Dateien · Verlauf |
 | **Eingang** | Reiter je Ordner: `auto`, `preview`, `prepare`, `bootleg`. Links die Alben, rechts der Vergleich |
-| **Nachschub** | Neu erschienen, angekündigt, Diskografie mit Lücken, Warteschlange, Durchgefallenes |
-| **Pflege** | Zustand · Ordnerstruktur (Regel, Baum, Plan) · Lyrics (Abdeckung, Funde) |
+| **Neues** | Neu erschienen, angekündigt, Diskografie mit Lücken, Warteschlange, Durchgefallenes |
+| **Wartung** | Zustand · Ordnerstruktur (Regel, Baum, Plan) · Lyrics (Abdeckung, Funde) |
 | **Einstellungen** | Ordner, Schwelle, Quellen, Plugins, Navidrome (noch nicht skizziert) |
 
 Unter 640 px wandert die Navigation nach unten, Filter klappen ein, und die Albumdetails stehen

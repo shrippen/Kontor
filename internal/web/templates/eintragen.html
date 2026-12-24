@@ -29,6 +29,7 @@
 
 <section><h2 class="h-label">{{t $l "entry.sources"}}</h2>
   <div class="stack"><p class="sub">{{t $l "entry.sources.hint"}}</p>
+  {{template "know" (list $l (t $l "entry.sources.about") (t $l "entry.sources.links"))}}
   {{if .Places}}<ul class="entry-sources">{{range .Places}}<li><a href="{{.Address}}" target="_blank" rel="noopener noreferrer">{{.Name}}</a> <span class="sub">{{t $l "entry.sources.tracks" (num $l .Tracks) (num $l $v.Tracks)}}</span>
     <form method="post" action="/eingang/eintragen/vergessen"><input type="hidden" name="folder" value="{{$v.Folder}}"><input type="hidden" name="ort" value="{{.Name}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.sources.drop"}}</button></form></li>{{end}}</ul>{{end}}
   {{if .Asking}}<p class="callout" aria-live="polite">{{t $l "entry.discogs.asking"}} <a href="{{entryURL .Folder}}">{{t $l "watch.reload"}}</a></p>
@@ -54,7 +55,7 @@
   {{if .Seed}}<form method="post" action="{{.FormURL}}" target="_blank" rel="noopener noreferrer">{{range .Seed}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="btn btn-accent">{{t $l "entry.open"}}</button></form>{{end}}
   {{with .Harmony}}<a class="btn btn-outline" href="{{.}}" target="_blank" rel="noopener noreferrer">{{t $l "entry.harmony"}}</a>{{end}}
   </div>
-  <p class="sub">{{if .Harmony}}{{t $l "entry.harmony.hint"}}{{else}}{{t $l "entry.harmony.none"}}{{end}}</p></div></section>
+  {{if .Harmony}}{{template "know" (list $l (t $l "entry.send.about") (t $l "entry.send.more") (t $l "entry.harmony.hint"))}}{{else}}{{template "know" (list $l (t $l "entry.send.about") (t $l "entry.send.more") (t $l "entry.harmony.none"))}}{{end}}</div></section>
 
 <section><h2 class="h-label">{{t $l "entry.draft"}}</h2>
   <div class="stack"><p class="sub">{{t $l "entry.draft.hint" (when $l .Read)}}</p>

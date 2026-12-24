@@ -1,6 +1,7 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}{{$v := .}}
-<div class="page-head"><div><h1 class="page-title">{{t $l "fetch.title"}}</h1>
+<div class="page-head"><div><h1 class="page-title">{{t $l "nav.news"}}</h1>
 <p class="sub">{{t $l "fetch.sum" (num $l (len .Queue)) (num $l (len .Held))}}</p></div></div>
+{{template "news-tabs" $}}
 <div class="stack"{{if .Busy}} data-live="{{.Stamp}}" data-of="{{t $l "fetch.of" "%d" "%t"}}"{{end}}>
 {{if .ReadOnly}}<p class="callout callout-warn">{{t $l "fetch.readonly"}}</p>{{end}}
 {{with .Key}}<p class="callout callout-warn">{{t $l (print "fetch.key." .)}}</p>{{end}}
@@ -20,7 +21,7 @@
       {{if eq .State "paused"}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/fortsetzen">{{t $l "fetch.resume"}}</button>{{else}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/anhalten">{{t $l "fetch.pause"}}</button>{{end}}
       <button class="btn btn-danger btn-sm" formaction="/nachschub/eintrag/{{.ID}}/loeschen">{{t $l "fetch.delete"}}</button></form></td>
   </tr>{{end}}</tbody>
-</table></div>{{else}}<p class="sub">{{t $l "fetch.empty"}}</p>{{end}}
+</table></div>{{else}}{{template "empty" (list (t $l "fetch.empty") "#holen" (t $l "fetch.get"))}}{{end}}
 
 {{if .Held}}<h2>{{t $l "fetch.held"}}</h2>
 <p class="sub">{{t $l "fetch.held.hint"}}</p>
@@ -31,7 +32,7 @@
     <button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/wiederholen">{{t $l "fetch.retry"}}</button>
     <button class="btn btn-danger btn-sm" formaction="/nachschub/eintrag/{{.ID}}/loeschen">{{t $l "fetch.delete"}}</button></form></div>{{end}}{{end}}
 
-<h2>{{t $l "fetch.get"}}</h2>
+<h2 id="holen">{{t $l "fetch.get"}}</h2>
 <form class="panel-grid" method="post" action="/nachschub/suchen">
   <label class="field"><span class="field-label">{{t $l "fetch.artist"}}</span><input class="input" type="text" name="artist" value="{{.Search.Artist}}" maxlength="200" autocomplete="off"></label>
   <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" type="text" name="title" value="{{.Search.Title}}" maxlength="200" autocomplete="off"></label>

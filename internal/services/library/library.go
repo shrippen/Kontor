@@ -527,3 +527,16 @@ func (s *Service) identify() error {
 	}
 	return nil
 }
+
+// Found is how many albums and folders have a hint, each once.
+func (s *Service) Found() (int, error) {
+	hints, err := s.Hints()
+	if err != nil {
+		return 0, err
+	}
+	folders := map[string]bool{}
+	for _, h := range hints {
+		folders[h.Card.Folder] = true
+	}
+	return len(folders), nil
+}

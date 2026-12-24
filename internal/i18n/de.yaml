@@ -1,8 +1,35 @@
 nav.label: Hauptnavigation
 nav.more: Mehr
 nav.shelf: Regal
-nav.library: Bibliothek
+nav.library: Musik
 nav.artists: Künstler
+nav.books: Hörbücher
+nav.news: Neues
+place.inbox: Eingang
+place.trash: Papierkorb
+place.staging: Zwischenablage
+place.work: Zwischenablage
+block.know: "Gut zu wissen: %s"
+block.toinbox: Zum Eingang
+wall.reset: Filter zurücksetzen
+books.reset: Suche zurücksetzen
+watch.toget: Album holen
+folders.about: "Was hier steht"
+folders.foreign.about: "Welche Dateien fremd sind"
+folders.foreign.none: "Hier erscheinen Dateien, die nicht zu deiner Musik gehören. Nichts gefunden."
+folders.empty.none: "Hier erscheinen Ordner ohne Inhalt. Nichts gefunden."
+revised.about: "Wann Kontor fragt"
+rules.save.about: "Was beim Speichern geschieht"
+rules.save.more: "Ersetzt wird nur der Abschnitt paths. Die Fassung davor bleibt daneben liegen. Nach dem Neustart zeigt die Wartung, welche Alben umziehen sollen."
+upkeep.about: "Vorschau und nächtliche Prüfung"
+edit.about: "Mehrere Werte, leere Felder"
+edit.more.values: "Mehrere Werte trennt ein Strichpunkt, außer bei Titel, Album und Datum."
+edit.more.empty: "Ein leeres Feld entfernt den Tag."
+entry.sources.about: "Links im Eintrag"
+entry.sources.links: "Jede Quelle hier steht auch als Link im Eintrag. Entferne eine, die zu einer anderen Ausgabe gehört."
+entry.send.about: "Der Weg über MusicBrainz und Harmony"
+entry.send.more: "Kontor füllt das Formular mit den gespeicherten Angaben aus. Nach dem Absenden führt MusicBrainz hierher zurück."
+vgmdb.about: "Warum ein Lesezeichen"
 shelf.sum: "%s Alben, %s Titel, geordnet nach Jahrzehnt."
 shelf.label: Alben je Jahrzehnt
 shelf.tint: Färben nach
@@ -57,7 +84,7 @@ stats.tip: "%s Alben (%s %%)"
 stats.month: "%s Alben"
 stats.undated: "Ohne Aufnahmedatum: %s Alben"
 stats.nogenre: Kein Album nennt ein Genre.
-stats.empty: Noch keine Alben.
+stats.empty: Hier erscheinen deine Alben, sobald das erste eingelagert oder eingelesen ist.
 sort.added: Neu eingelagert
 sort.year: Jahr
 sort.artist: Künstler
@@ -81,7 +108,7 @@ books.sort.author: Autor
 books.sort.series: Reihe
 books.sort.title: Titel
 books.none: Kein Buch passt zu dieser Suche.
-books.empty: Noch kein Buch eingelesen.
+books.empty: "Noch kein Buch eingelesen. Hier erscheinen deine Hörbücher, sobald das erste da ist."
 books.scan: "Liest die Bibliothek ein: %s von %s Büchern"
 care.title: "Wartung: %s"
 care.sum: "%s Befunde bei %s Büchern."
@@ -247,7 +274,7 @@ watch.what.series: Reihe
 watch.releases: Veröffentlichungen
 watch.from: "Veröffentlichungen ab %s"
 watch.new: Neu
-watch.nonew: Nichts Neues.
+watch.nonew: Hier erscheinen neue Alben von allen, die du beobachtest.
 watch.announced: Angekündigt
 watch.watched: Beobachtet
 watch.nobody: "Noch wird niemand beobachtet: unten suchen oder aus den Vorschlägen wählen."
@@ -256,7 +283,7 @@ watch.since: Melden ab
 watch.mode: "Neues"
 watch.mode.tell: "melden, du entscheidest"
 watch.mode.fetch: "sofort holen"
-watch.mode.hint: "„Sofort holen“ holt alles, was seit diesem Tag erschienen ist und in der Bibliothek fehlt, über die Plugins unter „Nachschub“. Steht der Tag nicht fest, wartet es."
+watch.mode.hint: "„Sofort holen“ holt alles, was seit diesem Tag erschienen ist und in der Bibliothek fehlt, über die Plugins unter „Neues“, „Nachschub“. Steht der Tag nicht fest, wartet es."
 watch.want: "Qualität beim Holen"
 watch.fetch: "Holen"
 watch.fetched: "im Nachschub"
@@ -418,7 +445,7 @@ inbox.import.reverting: wird zurückgenommen
 inbox.import.failed: Import fehlgeschlagen
 inbox.import.stuck: "hängt, siehe Verlauf"
 upkeep.sum: "%s Vorschläge für %s Alben."
-upkeep.none: Nichts zu tun.
+upkeep.none: "Nichts zu tun. Hier erscheint, was an deinen Alben auffällt."
 upkeep.checked: "Auf Schäden geprüft: %s von %s Dateien (nachts, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor zeigt die Vorschläge nur. Ändern wird es erst mit Vorschau, Schritt für Schritt bestätigt."
 upkeep.show: Zeigen
@@ -446,7 +473,7 @@ revised.title: Geänderte Einträge
 revised.sub: "Kontor fragt MusicBrainz nach jedem Album der Bibliothek, je Album höchstens alle 30 Tage, und vergleicht. Hier wird nur gezeigt, nichts geändert."
 revised.asked: "%s von %s Alben mit Eintrag verglichen"
 revised.count: "MusicBrainz sagt bei so vielen Alben etwas anderes als deine Dateien: %s"
-revised.none: Bisher kein Unterschied gefunden.
+revised.none: "Hier erscheint, wo MusicBrainz inzwischen etwas anderes sagt als deine Dateien. Bisher ist das nirgends so."
 revised.what: Angabe
 revised.is: In den Dateien
 revised.now: Bei MusicBrainz
@@ -479,7 +506,6 @@ folders.isempty.long: Dieser Ordner ist leer.
 folders.unread: nicht gelesener Inhalt
 folders.unread.long: Hier liegt ein versteckter Ordner, eine unfertige Kopie oder ein Ordner, in den Kontor nicht hineinsehen darf. Kontor hat den Inhalt nicht gelesen.
 folders.isforeign: fremd
-folders.none: Nichts gefunden.
 folders.top: Bibliothek
 folders.folder: Ordner
 folders.file: Datei
@@ -510,7 +536,7 @@ rules.waits: "In kontor.yaml stehen andere Regeln, als Kontor gerade benutzt. Si
 rules.unread: "Diese Seite kann die Regeln in kontor.yaml nicht lesen: Eine Einstellung dort ist falsch, oder der Abschnitt paths ist ungewöhnlich geschrieben. Genaueres steht im Log. Hier stehen die Regeln, die Kontor gerade benutzt; speichern geht nicht."
 rules.stale: "Nicht gespeichert: Die Regeln in kontor.yaml sind inzwischen andere."
 rules.save: In kontor.yaml speichern
-rules.save.hint: "Ersetzt nur den Abschnitt paths. Die Fassung davor bleibt daneben liegen. Die Regeln gelten ab dem nächsten Start von Kontor; danach zeigt die Wartung, welche Alben umziehen sollen."
+rules.save.hint: "Die Regeln gelten erst ab dem nächsten Start von Kontor."
 rules.use: "Gefällt dir das Ergebnis, trage die Regeln in kontor.yaml ein und starte Kontor neu. Danach zeigt die Wartung, welche Alben umziehen sollen."
 hint.tracks: Titel fehlen
 hint.tracks.text: "Das Album hat weniger Titel, als die Tags zählen. Vorschlag: die fehlenden suchen oder das Album als unvollständig führen."
@@ -553,7 +579,7 @@ nav.history: Verlauf
 tab.verlauf: Verlauf
 album.nohistory: Zu diesem Album gibt es keine Änderung.
 history.about: Alle Änderungen an Dateien, die neueste zuerst.
-history.none: Noch keine Änderung.
+history.none: "Noch keine Änderung. Hier erscheint alles, was Kontor an deinen Dateien ändert."
 history.when: Datum
 history.what: Was
 history.state: Zustand
@@ -611,7 +637,7 @@ inbox.upload.used: "Nicht hochgeladen: Unter diesem Namen lag hier schon ein and
 inbox.upload.full: "Nicht hochgeladen: Der Speicherplatz im Eingang reicht nicht."
 inbox.upload.toobig: "Nicht hochgeladen: Mehr als 50 GiB auf einmal gehen nicht."
 edit.title: "Tags ändern"
-edit.hint: "Mehrere Werte trennt ein Strichpunkt, außer bei Titel, Album und Datum. Ein leeres Feld entfernt den Tag. Vor dem Schreiben zeigt Kontor eine Vorschau."
+edit.hint: "Vor dem Schreiben zeigt Kontor eine Vorschau."
 edit.album: "Ganzes Album"
 edit.tracks: "Einzelne Titel"
 edit.more: "Weitere Tags (%s)"
@@ -657,7 +683,7 @@ fetch.key.weak: "KONTOR_SECRET_KEY ist zu schwach: Anmeldung und Einstellungen s
 fetch.key.wrong: "Eine gespeicherte Anmeldung lässt sich nicht lesen: Ist KONTOR_SECRET_KEY ein anderer als vorher? Den alten setzen, oder neu anmelden und die Einstellungen speichern."
 fetch.broken: "Nicht jedes Plugin ließ sich lesen: %s"
 fetch.queue: "Warteschlange"
-fetch.empty: "Nichts wartet."
+fetch.empty: "Hier warten Alben, die Kontor noch holt."
 fetch.source: "Quelle"
 fetch.inorder: "der Reihe nach"
 fetch.state.waiting: "wartet"
@@ -738,7 +764,7 @@ entry.unknown: Nichts gefunden über Barcode, Quelle, Künstler und Titel.
 entry.take: Vorschau
 entry.year: Jahr
 entry.send: Eintragen
-entry.send.hint: Kontor füllt das Formular bei MusicBrainz aus, mit den gespeicherten Angaben. Absenden kannst nur du, dort und mit deinem Konto. Danach führt MusicBrainz hierher zurück.
+entry.send.hint: "Absenden kannst nur du, bei MusicBrainz und mit deinem Konto."
 entry.stale: "Der Ordner hält andere Dateien als beim Lesen der Angaben. Vielleicht ist es ein anderes Album. Neu lesen entfernt auch die Quellen von Discogs und VGMdb."
 entry.keep: Angaben behalten
 entry.lacks: "Für das Formular fehlen noch Titel oder Künstler: unten ergänzen und speichern."
@@ -761,7 +787,7 @@ entry.disctitle: Titel der Disc
 entry.number: Nummer
 entry.save: Speichern und prüfen
 entry.sources: Andere Quellen
-entry.sources.hint: Hol dir, was Discogs oder VGMdb zu diesem Album sagen, und wähle für jedes Feld. Jede Quelle hier steht auch als Link im Eintrag; entferne eine, die zu einer anderen Ausgabe gehört.
+entry.sources.hint: "Hol dir, was Discogs oder VGMdb zu diesem Album sagen, und wähle für jedes Feld."
 entry.sources.tracks: "%s Titel, dein Album hat %s"
 entry.sources.drop: Entfernen
 entry.sources.mine: Deine Angaben

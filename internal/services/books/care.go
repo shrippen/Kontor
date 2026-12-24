@@ -49,6 +49,28 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 	return hints, unread, nil
 }
 
+// Found is how many books of all libraries have a hint, each once.
+func (s *Service) Found() (int, error) {
+	sum := 0
+	for _, library := range s.names {
+		hints, _, err := s.Hints(library)
+		if err != nil {
+			return 0, err
+		}
+		folders := map[string]bool{}
+		for _, h := range hints {
+			folders[h.Book.Folder] = true
+		}
+		sum += len(folders)
+	}
+	return sum, nil
+}
+
+// Unsure names the libraries whose hints a scan has yet to complete, see Partial.
+func (s *Service) Unsure() string {
+	return strings.Join(slices.DeleteFunc(slices.Clone(s.names), func(name string) bool { return !s.Partial(name) }), "\n")
+}
+
 // rooms says of each of all the books of a library where it belongs, by its
 // tags alone, and which others are in its way.
 func (l *shelf) rooms(cards []model.BookEntry, shut model.Shut) []room {

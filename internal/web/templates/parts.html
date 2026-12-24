@@ -24,7 +24,7 @@
 <details class="fold"{{if le (len .) 5}} open{{end}}><summary>{{t $l "shut.folders" (num $l (len .))}}</summary><ul class="reasons">{{range .}}<li><code>{{.}}</code></li>{{end}}</ul></details></section>{{end}}{{end}}
 
 {{/* steps lists what a change does, file by file: (language, views). */}}
-{{define "steps"}}{{$l := index . 0}}<ul class="stack">{{range index . 1}}<li>{{if .Written}}{{t $l "inbox.written"}} <code>{{.To}}</code>{{else if .Edited}}<code>{{.To}}</code>{{else if .Trashes}}{{t $l "inbox.trashed"}} <code>{{.From}} → {{.To}}</code>{{else}}<code>{{.From}} → {{.To}}</code>{{end}}
+{{define "steps"}}{{$l := index . 0}}<ul class="stack">{{range index . 1}}<li>{{if .Written}}{{t $l "inbox.written"}} {{else if .Trashes}}{{t $l "inbox.trashed"}} {{end}}{{if .Edited}}<code>{{placeName $l .To}}</code>{{else}}{{template "move" (list $l .From .To)}}{{end}}
       <ul>{{if .DropsImages}}<li><span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span> {{t $l "inbox.images"}}</li>{{end}}{{if .KeepsImages}}<li>{{t $l "inbox.images.kept"}}</li>{{end}}{{range .Tags}}<li><span class="pill" data-state="{{tagState .Kind}}">{{t $l (print "inbox.tag." .Kind)}}</span> <code>{{.Name}}</code>: {{if and .Was .Will}}{{.Was}} → {{end}}{{if .Will}}{{.Will}}{{if .Values}} <span class="sub">({{if eq .Values 1}}{{t $l "edit.value"}}{{else}}{{t $l "edit.values" (num $l .Values)}}{{end}})</span>{{end}}{{else}}{{.Was}}{{end}}</li>{{end}}</ul></li>{{end}}</ul>{{end}}
 
 {{/* changes is the table of changes: (language, entries). */}}

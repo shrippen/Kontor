@@ -23,7 +23,7 @@
       <div class="seg" role="group"><button name="ansicht" value="" aria-pressed="{{not .List}}">{{t $l "wall.covers"}}</button><button name="ansicht" value="liste" aria-pressed="{{.List}}">{{t $l "wall.list"}}</button></div>
     </form>
 
-    {{if not .Cards}}<p>{{t $l "wall.none"}}</p>
+    {{if not .Cards}}{{if or .Query.Text .Query.Decade .Query.Quality .Query.Words}}{{template "empty" (list (t $l "wall.none") "/bibliothek" (t $l "wall.reset"))}}{{else}}{{template "empty" (list (t $l "stats.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
     {{else if .List}}
     <div class="table-wrap"><table class="table"><thead><tr><th>{{t $l "col.album"}}</th><th>{{t $l "col.artist"}}</th><th class="num">{{t $l "col.year"}}</th><th class="num">{{t $l "col.tracks"}}</th><th>{{t $l "wall.quality"}}</th><th>{{t $l "wall.words"}}</th></tr></thead><tbody>
     {{range .Cards}}<tr><td><a data-item href="{{albumURL .Folder}}">{{.Title}}</a></td><td>{{.Artist}}</td><td class="num">{{if .Year}}{{.Year}}{{end}}</td><td class="num">{{.Tracks}}</td><td>{{t $l (print "value." .Quality)}}</td><td>{{t $l (print "value." .Words)}}</td></tr>{{end}}

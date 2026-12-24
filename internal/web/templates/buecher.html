@@ -1,7 +1,8 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
-<div class="page-head"><div><h1 class="page-title">{{.Library}}</h1>
+<div class="page-head"><div><h1 class="page-title">{{t $l "nav.books"}}</h1>
 <p class="sub">{{t $l "books.found" (num $l .Found)}} · <a href="{{careURL .Library}}">{{t $l "nav.upkeep"}}</a></p></div></div>
 
+{{template "shelf-tabs" $}}
 <div class="stack">
   <form class="btn-row" method="get" action="{{shelfURL .Library}}">
     <label class="search"><span class="sr-only">{{t $l "books.search"}}</span><input class="input" type="search" name="q" placeholder="{{t $l "books.search"}}" value="{{.Query.Text}}"><kbd aria-hidden="true">/</kbd></label>
@@ -11,8 +12,8 @@
 
   {{if .Books}}
   <div class="cover-wall">{{range .Books}}<a data-item class="cover{{if not .Color}} is-missing{{end}}" href="{{bookURL $.Data.Library .Folder}}">{{template "picture" (list .Color (thumbURL $.Data.Library .Folder))}}{{if .Broken}}<em>{{t $l "album.broken"}}</em>{{end}}<b>{{.Title}}</b><small>{{people .Authors}}{{range .Series}} · {{.Name}}{{if .Part}} {{.Part}}{{end}}{{end}}</small></a>{{end}}</div>
-  {{else if .All}}<p>{{t $l "books.none"}}</p>
-  {{else}}<p>{{t $l "books.empty"}}</p>{{end}}
+  {{else if .All}}{{template "empty" (list (t $l "books.none") (shelfURL .Library) (t $l "books.reset"))}}
+  {{else}}{{template "empty" (list (t $l "books.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
   <nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{if .Back}}<a class="btn btn-outline btn-sm" href="{{.Back}}">{{t $l "wall.back"}}</a>{{end}}{{if .More}}<a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "wall.more"}}</a>{{end}}</nav>
 </div>
 {{end}}{{end}}
