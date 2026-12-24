@@ -27,9 +27,9 @@ import (
 //	catalogue ─► Texts: the list the owner sees ─► AskTexts ─► one job
 //	                                                 per book: still as shown? ─► Preview, Apply
 //
-// The list comes from the catalogue, and for moving also from the names in the
-// folders around the books: no file is read for a page. So the job looks at each
-// file again, and leaves out what is not as it was shown.
+// The list comes from the catalogue, and for moving also from a look at what lies
+// around the books (look.go), which is a job too: no page reads the disk. So the
+// run looks at each file again, and leaves out what is not as it was shown.
 
 // askFix is the job for the picked books of a library.
 const askFix jobs.Kind = "fix"
@@ -64,6 +64,8 @@ const (
 	fixMixed   FixWhy = "mixed"   // its files name different books
 	fixBeside  FixWhy = "beside"  // Beside, files around its folder, may be its
 	fixParts   FixWhy = "parts"   // one of many folders of a book
+	fixWay     FixWhy = "way"     // Files, a link or a file where a folder of its place would be
+	fixShut    FixWhy = "shut"    // Files, folders nobody can look into
 	fixOpen    FixWhy = "open"    // a change of the book is not over
 	fixFailed  FixWhy = "failed"  // see Err
 )
@@ -73,10 +75,14 @@ const (
 type FixSkip struct {
 	Folder string
 	Why    FixWhy
+	Seen   string   // see Pick; "" when no run left it out
 	Want   string   // the folder it belongs into, or ""
+	By     string   // the book that is in the way there, or ""
 	Beside []Beside // the files that hold it back
+	Files  []string // what is in the way where it belongs, by the paths in the library
 	Err    string
 	Change int64 // the change that was not taken back, or 0
+	Later  int64 // the change to take back before it, or 0
 }
 
 func (f FixSkip) Error() string { return "left out: " + string(f.Why) }
@@ -169,6 +175,8 @@ func noFix(book model.BookEntry, at room, partial bool) FixWhy {
 	switch {
 	case partial, book.AuthorFrom == "":
 		return fixComing
+	case book.Again && badName(book):
+		return fixName // that is why it cannot be read
 	case book.Again:
 		return fixUnread
 	case book.AuthorFrom != model.FromTags:
@@ -208,13 +216,14 @@ func noText(found []model.File, text string) FixWhy {
 // repair is one way to put books right: what it offers now, and what it does
 // to a book it still offers.
 type repair struct {
+	kind   model.HintKind
 	offers func(library string) (picks []Pick, left []FixSkip, can bool, err error)
 	do     func(ctx context.Context, lib *shelf, run int64, pick Pick) error
 }
 
 // task is what a run does to one book; change is the one it takes back, or 0.
 type task struct {
-	folder string
+	pick   Pick
 	change int64
 	do     func(ctx context.Context) error
 }
@@ -227,6 +236,7 @@ func (s *Service) AskTexts(library string, picks []Pick) error {
 
 func (s *Service) texts() repair {
 	return repair{
+		kind: model.BookHintDesc,
 		offers: func(library string) (picks []Pick, left []FixSkip, can bool, err error) {
 			fixes, left, can, err := s.Texts(library)
 			for _, fix := range fixes {
@@ -260,13 +270,13 @@ func (s *Service) askFixes(library string, picks []Pick, how repair) error {
 	}
 
 	picks = slices.Compact(slices.SortedFunc(slices.Values(picks), func(a, b Pick) int { return strings.Compare(a.Folder+a.Seen, b.Folder+b.Seen) }))
-	now, tasks := Fixing{Total: len(picks), Run: run}, []task{}
+	now, tasks := Fixing{Kind: how.kind, Total: len(picks), Run: run}, []task{}
 	for _, pick := range picks {
 		if err := stays(pick, offered, left); err != nil {
-			now.Skipped = append(now.Skipped, skipped(pick.Folder, err))
+			now.skip(pick, err)
 			continue
 		}
-		tasks = append(tasks, task{folder: pick.Folder, do: func(ctx context.Context) error { return how.do(ctx, lib, run, pick) }})
+		tasks = append(tasks, task{pick: pick, do: func(ctx context.Context) error { return how.do(ctx, lib, run, pick) }})
 	}
 	return s.start(lib, now, tasks)
 }
@@ -284,7 +294,11 @@ func (s *Service) fixable(library string) error {
 
 // start queues a run, whose count begins with now.
 func (s *Service) start(lib *shelf, now Fixing, tasks []task) error {
-	job := jobs.Job{Kind: askFix, Key: lib.Name, Run: func(ctx context.Context) error { lib.fixAll(ctx, tasks); return nil }}
+	job := jobs.Job{Kind: askFix, Key: lib.Name, Run: func(ctx context.Context) error {
+		lib.fixAll(ctx, tasks)
+		s.lookAfter(lib)
+		return nil
+	}}
 	before := lib.fixing.next(now) // before the job may count
 	if err := s.in.Fixes.Add(job); err != nil {
 		lib.fixing.set(before)
@@ -410,6 +424,7 @@ func (l *shelf) placeNow(book model.BookEntry, found model.Folder) (string, erro
 // Fixing is how far the last run of a library is, and what became of it. The
 // history has its changes; this is gone after a restart.
 type Fixing struct {
+	Kind    model.HintKind // the finding it puts right
 	Running bool
 	Total   int // books picked
 	Done    int // of them, those put right
@@ -418,6 +433,12 @@ type Fixing struct {
 	Stale   bool   // the catalogue does not know yet what was done
 	Run     int64  // the number its changes have, or those it takes back
 	Back    bool   // it takes changes back
+}
+
+func (f *Fixing) skip(pick Pick, err error) {
+	one := skipped(pick.Folder, err)
+	one.Seen = pick.Seen
+	f.Skipped = append(f.Skipped, one)
 }
 
 // Seen counts the books the run is through with.
@@ -461,8 +482,8 @@ func (f *fixing) count(of task, err error) {
 		f.now.Stale = true
 		return
 	}
-	skip := skipped(of.folder, err)
-	skip.Change = of.change
+	skip := skipped(of.pick.Folder, err)
+	skip.Seen, skip.Change = of.pick.Seen, of.change
 	f.now.Skipped = append(f.now.Skipped, skip)
 }
 

@@ -38,9 +38,12 @@ type fixData struct {
 	Texts   []textRow         // to pick from; none while nothing can be changed
 	Folders []books.FolderFix // the same for the books to move
 	Left    []books.FixSkip
-	Can     bool   // changes are allowed at all
-	None    bool   // no book is ticked, as the owner asked
-	Again   string // againField for the links
+	Late    []books.FixSkip // see books.Fixing.Late
+	Looks   bool            // Kontor still looks around the books
+	Blind   string          // why it could not, or ""
+	Can     bool            // changes are allowed at all
+	None    bool            // no book is ticked, as the owner asked
+	Again   string          // againField for the links
 	Back    backData
 	Refused string // why the last request was, a key of fixRefused, or ""
 }
@@ -78,22 +81,54 @@ func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (da
 	if r.URL.Query().Get(againField) != againOn {
 		data.Again = againOn
 	}
-	idle := !data.Fix.Running && !data.Fix.Stale
 	switch kind {
 	case model.BookHintFolder:
-		var fixes []books.FolderFix
-		fixes, data.Left, data.Can, err = s.books.Folders(r.Context(), library)
-		if data.Can && idle {
-			data.Folders = fixes
-		}
+		err = data.folders(s.books.Folders(library))
 	case model.BookHintDesc:
 		var fixes []books.TextFix
 		fixes, data.Left, data.Can, err = s.books.Texts(library)
-		if data.Can && idle {
+		if data.Can && data.idle() {
 			data.Texts = textRows(fixes)
+			data.Late = data.late(kind, picksOf(fixes, func(fix books.TextFix) books.Pick { return fix.Pick }))
 		}
 	}
 	return data, err
+}
+
+// idle says whether books can be picked: no run goes on, and the catalogue knows
+// what the last one did.
+func (d *fixData) idle() bool { return !d.Fix.Running && !d.Fix.Stale }
+
+// folders takes over what can be moved, and what is known so far of the others.
+func (d *fixData) folders(list books.FolderList, err error) error {
+	d.Left, d.Can = list.Left, list.Can
+	if err != nil || !d.idle() {
+		return err
+	}
+	d.Looks = list.Looks
+	if list.Failed != nil {
+		d.Blind = list.Failed.Error()
+	}
+	if d.Can {
+		d.Folders = list.Fixes
+		d.Late = d.late(model.BookHintFolder, picksOf(list.Fixes, func(fix books.FolderFix) books.Pick { return fix.Pick }))
+	}
+	return nil
+}
+
+// late are the books of the list that the last run left out, if it was for kind.
+func (d *fixData) late(kind model.HintKind, offered []books.Pick) []books.FixSkip {
+	if d.Fix.Kind != kind {
+		return nil
+	}
+	return d.Fix.Late(offered)
+}
+
+func picksOf[T any](fixes []T, pick func(T) books.Pick) (out []books.Pick) {
+	for _, fix := range fixes {
+		out = append(out, pick(fix))
+	}
+	return out
 }
 
 func textRows(fixes []books.TextFix) (rows []textRow) {
@@ -202,6 +237,29 @@ func (s *server) stopFix(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, carePath(library), http.StatusSeeOther)
 }
 
+// look has Kontor look around the books again, once the owner has tidied up.
+func (s *server) look(w http.ResponseWriter, r *http.Request) {
+	library := r.PathValue("library")
+	query := url.Values{"art": {string(model.BookHintFolder)}}
+	if err := s.books.Look(library); errors.Is(err, jobs.ErrFull) {
+		query.Set(whyField, "voll")
+	} else if err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, carePath(library)+"?"+query.Encode()+"#liste", http.StatusSeeOther)
+}
+
+// lookState answers as /stand does, whether the look goes on.
+func (s *server) lookState(w http.ResponseWriter, r *http.Request) {
+	running, err := s.books.Looking(r.PathValue("library"))
+	state := scanState{Running: running}
+	if err != nil {
+		state.Err = err.Error()
+	}
+	answerState(w, state)
+}
+
 // fixState answers as /stand does, how far the run is.
 func (s *server) fixState(w http.ResponseWriter, r *http.Request) {
 	now, err := s.books.Fixing(r.PathValue("library"))
@@ -209,7 +267,11 @@ func (s *server) fixState(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: now.Err})
+}
+
+func answerState(w http.ResponseWriter, state scanState) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: now.Err})
+	json.NewEncoder(w).Encode(state)
 }

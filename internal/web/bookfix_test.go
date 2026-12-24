@@ -16,6 +16,7 @@ import (
 
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
@@ -29,6 +30,12 @@ const fixPage = "/hoerbuecher/Novels%20&%20Plays/wartung"
 // fixing serves a library whose books, folder → desc.txt, are read; its runs
 // wait for begin.
 func fixing(t *testing.T, texts map[string]string) (server *httptest.Server, service *books.Service, begin func(), root string) {
+	t.Helper()
+	return fixingBy(t, texts, bookRules())
+}
+
+// fixingBy is fixing with other path rules.
+func fixingBy(t *testing.T, texts map[string]string, where *paths.Rules) (server *httptest.Server, service *books.Service, begin func(), root string) {
 	t.Helper()
 	const name = "Novels & Plays"
 	d, folders := testkit.Database(t), testkit.Folders(t)
@@ -44,9 +51,9 @@ func fixing(t *testing.T, texts map[string]string) (server *httptest.Server, ser
 		}
 	}
 
-	queue := jobs.New()
-	service = books.New([]books.Library{{Name: name, Folders: folders, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name), Paths: bookRules(), Changes: changes}})
-	service.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: jobs.New(), Fixes: queue})
+	queue, looks := jobs.New(), jobs.New()
+	service = books.New([]books.Library{{Name: name, Folders: folders, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name), Paths: where, Changes: changes}})
+	service.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: jobs.New(), Fixes: queue, Looks: looks})
 	if _, err := service.Scan(t.Context(), name, func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +66,8 @@ func fixing(t *testing.T, texts map[string]string) (server *httptest.Server, ser
 		t.Fatal(err)
 	}
 	go queue.Serve(ctx)
-	for !queue.Serving() {
+	go looks.Serve(ctx)
+	for !queue.Serving() || !looks.Serving() {
 		time.Sleep(time.Millisecond)
 	}
 	server = serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
@@ -76,6 +84,16 @@ func says(t *testing.T, server *httptest.Server, path string, want ...string) st
 		}
 	}
 	return body
+}
+
+// folderList is the list of the books to move, once Kontor has looked around them.
+func folderList(t *testing.T, server *httptest.Server, want ...string) string {
+	t.Helper()
+	const list = fixPage + "?art=book.folder"
+	for strings.Contains(says(t, server, list), "/wartung/nachsehen\" aria-live") {
+		time.Sleep(time.Millisecond)
+	}
+	return says(t, server, list, want...)
 }
 
 // picked are the values of the ticked boxes of a page, as a browser sends them.
@@ -177,7 +195,7 @@ func TestFixFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	const list = fixPage + "?art=book.folder"
-	body := says(t, server, list, "a.m4b → Fog.m4b", "Sea &lt;1&gt;", "Stunden dauern", "den Zugang zu den verschobenen", "audiobookshelf", "außen vor: 2")
+	body := folderList(t, server, "a.m4b → Fog.m4b", "Sea &lt;1&gt;", "Stunden dauern", "den Zugang zu den verschobenen", "audiobookshelf", "außen vor: 2")
 	form := picked(body)
 	if len(form["buch"]) != 2 || strings.Count(body, "Ausgewählte verschieben") != 2 {
 		t.Fatal(form)
@@ -227,12 +245,12 @@ func TestFixFoldersHeld(t *testing.T) {
 	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
-	body := says(t, server, fixPage+"?art=book.folder", "außen vor: 8", "<code>Ann/&lt;all&gt;.pdf</code><br>Betroffene Bücher (7):", "und 2 weitere",
-		"lege es in Ann/g/Audio", "nenne es author.png", "außerhalb von Ann,", "außerhalb von Bob,", "<code>Bob/.old/1.mp3</code>", "wohl ein eigenes Buch")
+	body := folderList(t, server, "außen vor: 8", "<code>Ann/&lt;all&gt;.pdf</code><br>Betroffene Bücher (7):", "und 2 weitere",
+		"lege sie in Ann/g/Audio", "nenne es author.png", "außerhalb von Ann,", "außerhalb von Bob,", "<code>Bob/.old/1.mp3</code>", "wohl ein eigenes Buch")
 	if strings.Count(body, "&lt;all&gt;.pdf") != 1 || len(picked(body)["buch"]) != 0 {
 		t.Error("named for each book, or offered")
 	}
-	if strings.Contains(body, "lege es in Bob/x") {
+	if strings.Contains(body, "lege sie in Bob/x") {
 		t.Error("audio is told to go into a book")
 	}
 }
@@ -328,7 +346,7 @@ func TestUndoRunLeft(t *testing.T) {
 	}
 	postLocation(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
 	service.AwaitFix(t.Context(), "Novels & Plays")
-	says(t, server, fixPage, "zurückgenommen: 1 von 2", "Nicht zurückgenommen: 1", `<a href="/verlauf/1">Ann/A</a>`, "wie Kontor sie hinterlassen hat", "zurücknehmen (1)")
+	says(t, server, fixPage, "zurückgenommen: 1 von 2", "Nicht zurückgenommen: 1", `<a href="/verlauf/1">Ann/A</a>`, "Kontor überschreibt sie nicht", "<code>Ann/A/desc.txt</code>", "zurücknehmen (1)")
 
 	if status, _ := postBody(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"x"}}); status != http.StatusBadRequest {
 		t.Error(status)
@@ -336,6 +354,34 @@ func TestUndoRunLeft(t *testing.T) {
 	if status, _ := postBody(t, server, "/hoerbuecher/None/wartung/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}}); status != http.StatusNotFound {
 		t.Error(status)
 	}
+}
+
+// Of a book that cannot go back the page names the change that came later, the files
+// and the book in the way.
+func TestUndoRunWhy(t *testing.T) {
+	server, service, begin, root := fixing(t, nil)
+	begin()
+	const library = "Novels & Plays"
+	o := tidy{t, root, t.TempDir()}
+	move := func() {
+		t.Helper()
+		_, err := service.Scan(t.Context(), library, func(look func() error) error { return look() })
+		o.must(err)
+		postLocation(t, server, fixPage+"/verschieben", picked(folderList(t, server)))
+		service.AwaitFix(t.Context(), library)
+	}
+	o.file("Ann/x/1.m4b", "Fog|Ann")
+	o.file("Ann/y/1.m4b", "Sea|Ann")
+	move()
+
+	o.file("Ann/Sea/Sea.m4b", "Rain|Ann")
+	o.file("Ann/Fog/new.pdf", "x")
+	o.file("Ann/Fog/z/Zed.m4b", "Zed|") // of no author: it stays
+	move()
+	postLocation(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
+	service.AwaitFix(t.Context(), library)
+	says(t, server, fixPage, "zurückgenommen: 0 von 2", "Eine spätere Änderung gilt noch.", `<a href="/verlauf/2">Ann/Sea</a>: <a href="/verlauf/3">`,
+		"Seitdem kamen Dateien dazu.", `<a href="/verlauf/1">Ann/Fog</a>: <code>Ann/Fog/new.pdf</code>. Im Weg: <a href="/hoerbuecher/Novels%20&amp;%20Plays/buch/Ann/Fog/z">`)
 }
 
 // Return on a tick presses the first button of a form. That one only asks, and
@@ -348,7 +394,7 @@ func TestFixReturnKey(t *testing.T) {
 	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
-	says(t, server, fixPage+"?art=book.folder", "2 Audiodateien")
+	folderList(t, server, "2 Audiodateien")
 	for list, to := range map[string]string{"?art=book.desc": "/texte", "?art=book.folder": "/verschieben"} {
 		body := says(t, server, fixPage+list)
 		_, form, _ := strings.Cut(body, `class="stack"`)

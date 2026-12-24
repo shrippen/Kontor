@@ -124,19 +124,18 @@ func every(dir string, walk walker) ([]string, error) {
 }
 
 // Outside names all that lies in a folder and below, by its path below the root,
-// but not what is in a folder that skip names. That is files, links and the like,
-// and folders that cannot be opened. No file is looked at. What goes meanwhile is
-// left out.
-func Outside(ctx context.Context, folders files.Folders, place model.Place, skip func(folder string) bool) ([]string, error) {
+// but not what is in a folder that skip names. names are files, links and the
+// like, shut the folders that cannot be read. No file is looked at. What goes
+// meanwhile is left out.
+func Outside(ctx context.Context, folders files.Folders, place model.Place, skip func(folder string) bool) (names, shut []string, err error) {
 	base, err := folders.Abs(model.Place{Root: place.Root, Rel: "."})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	dir, err := folders.Abs(place)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []string
 	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
 		rel, _ := filepath.Rel(base, abs) // abs is below base
 		rel = filepath.ToSlash(rel)
@@ -147,16 +146,41 @@ func Outside(ctx context.Context, folders files.Folders, place model.Place, skip
 			return plain(rel, err)
 		case errors.Is(err, fs.ErrNotExist):
 			return nil
-		case err == nil && entry.IsDir():
+		case err != nil:
+			shut = append(shut, rel)
+			return nil
+		case entry.IsDir():
 			if abs != dir && skip(rel) {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		out = append(out, rel)
+		names = append(names, rel)
 		return nil
 	})
-	return out, err
+	return names, shut, err
+}
+
+// Obstacle names the first part of a path that is there and no folder, but a file
+// or a link: nothing gets past it. "" if there is none. With an error it names the
+// folder that does not let anybody look.
+func Obstacle(folders files.Folders, place model.Place) (string, error) {
+	at := "."
+	for _, name := range strings.Split(place.Rel, "/") {
+		next := path.Join(at, name)
+		info, err := os.Lstat(filepath.Join(folders[place.Root], next))
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", nil
+		}
+		if err != nil {
+			return at, plain(at, err)
+		}
+		if !info.IsDir() {
+			return next, nil
+		}
+		at = next
+	}
+	return "", nil
 }
 
 // Within says whether a place is a folder or would lie in it, whatever their

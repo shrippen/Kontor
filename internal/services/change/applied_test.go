@@ -1,6 +1,7 @@
 package change_test
 
 import (
+	"errors"
 	"os"
 	"reflect"
 	"testing"
@@ -121,3 +122,24 @@ func TestToldRetry(t *testing.T) {
 }
 
 func (w world) writer() change.Writer { return apply.New(w.folders, apply.Writable) }
+
+// A guard is asked before a change is carried out, and not when it is taken back:
+// what is done can always be undone.
+func TestGuard(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	service, no := w.service(w.writer()), errors.New("no")
+	service.Guard(func(model.Change) error { return no })
+	if err := service.Apply(planned.ID); !errors.Is(err, no) {
+		t.Fatalf("not asked: %v", err)
+	}
+
+	service.Guard(func(model.Change) error { return nil })
+	if err := service.Apply(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	service.Guard(func(model.Change) error { return no })
+	if _, err := service.Undo(planned.ID); err != nil {
+		t.Errorf("undo: %v", err)
+	}
+}

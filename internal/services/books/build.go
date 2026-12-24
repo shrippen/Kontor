@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"slices"
@@ -123,12 +124,40 @@ func (b build) target() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	folder := path.Dir(to)
+	folder, err := b.lib.spelled(path.Dir(to))
+	if err != nil {
+		return "", err
+	}
+	to = path.Join(folder, path.Base(to))
 	taken, err := scan.Taken(b.lib.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	if err == nil && taken {
 		err = &change.TakenError{Folder: folder}
 	}
 	return to, err
+}
+
+// spelled writes a folder as the library has it, if only the Unicode form
+// differs: else an author would get a second folder that looks the same.
+func (l *shelf) spelled(folder string) (string, error) {
+	out := "."
+	for name := range strings.SplitSeq(folder, "/") {
+		there, err := scan.Exists(l.Folders, model.Place{Root: model.RootLibrary, Rel: path.Join(out, name)})
+		if err != nil {
+			return "", err
+		}
+		if !there {
+			dirs, _, odd, err := scan.Level(l.Folders, model.Place{Root: model.RootLibrary, Rel: out})
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return "", err
+			}
+			dirs = append(dirs, odd...) // a link may lead to a folder
+			if i := slices.IndexFunc(dirs, func(dir string) bool { return sameName(dir) == sameName(name) }); i >= 0 {
+				name = dirs[i]
+			}
+		}
+		out = path.Join(out, name)
+	}
+	return out, nil
 }
 
 // unchanged makes sure the folder holds what the page showed.

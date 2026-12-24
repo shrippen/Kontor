@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
@@ -32,10 +33,10 @@ func wrong(t *testing.T, titles map[string]string) (w intake, begin func()) {
 // do; stays names the others with the reasons.
 func (w intake) moves(t *testing.T) (picks []Pick, moves, stays string) {
 	t.Helper()
-	fixes, left, can, err := w.Folders(t.Context(), novels)
-	if err != nil || !can {
-		t.Fatal(can, err)
+	if !w.in.Fixes.Serving() {
+		t.Fatal("nothing can be changed")
 	}
+	fixes, left := w.offers(t)
 	for _, fix := range fixes {
 		picks = append(picks, fix.Pick)
 		moves += strings.TrimSpace(filepath.Base(fix.Folder)+" → "+filepath.Base(fix.Want)+" "+fix.M4B) + ", "
@@ -189,8 +190,9 @@ func TestMoveBooksChanged(t *testing.T) {
 
 // Files of no book where a book belongs are not mixed with its own.
 func TestMoveBooksFull(t *testing.T) {
-	w := sound(t, map[string]audio{"x/a.m4b": {"Fog", "Ann"}}, "Ann/Fog/map.pdf")
+	w := sound(t, map[string]audio{"x/a.m4b": {"Fog", "Ann"}})
 	picks, _, _ := w.moves(t)
+	write(t, w.annPath("Fog/map.pdf"), "late")
 	if err := w.AskFolders(novels, picks); err != nil {
 		t.Fatal(err)
 	}
@@ -230,5 +232,34 @@ func TestMoveBooksBeforeStore(t *testing.T) {
 	}
 	if got := w.tree(t, novels, model.RootInbox); !maps.Equal(got, inbox) {
 		t.Errorf("the inbox changed: %v", got)
+	}
+}
+
+// The guard for what comes in from the inbox stops no move, however many files the
+// book has or name different albums, nor the repair of one that a crash cut short.
+func TestMoveCrash(t *testing.T) {
+	const files = 3
+	for _, how := range []testkit.FailHow{testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter} {
+		for at := range files {
+			w := sound(t, map[string]audio{"Ann/x/CD1/1.mp3": {"Fog (CD 1)", "Ann"}, "Ann/x/CD2/1.mp3": {"Fog (CD 2)", "Ann"}}, "Ann/x/desc.txt")
+			fixes, _ := w.offers(t)
+			w.use(novels, &testkit.Failing{Writer: apply.New(w.folders[novels], apply.Writable), Folders: w.folders[novels], At: at, How: how})
+			w.restart(t)
+			dies(t, func() { _ = w.shelves[novels].move(t.Context(), 1, fixes[0]) })
+
+			w.use(novels, apply.New(w.folders[novels], apply.Writable))
+			w.restart(t)
+			if err := w.changes[novels].Repair(); err != nil {
+				t.Fatalf("crash %d at %d: %v", how, at, err)
+			}
+			names, err := scan.Every(w.folders[novels], model.Place{Root: model.RootLibrary, Rel: fixes[0].Want})
+			if err != nil || len(names) != files {
+				t.Errorf("crash %d at %d: %q %v", how, at, names, err)
+			}
+			w.undone(t, 1)
+			if _, err := os.Stat(w.annPath("x/CD2/1.mp3")); err != nil {
+				t.Error(err)
+			}
+		}
 	}
 }

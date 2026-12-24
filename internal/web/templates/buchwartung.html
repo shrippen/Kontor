@@ -16,13 +16,21 @@
 {{else if .Total}}<section class="callout{{if or .Err .Skipped (lt .Seen .Total)}} callout-warn{{end}}"><p>{{if .Back}}{{t $l "care.back.sum" (num $l .Done) (num $l .Total)}} <a href="/verlauf">{{t $l "nav.history"}}</a>{{else}}{{t $l "care.fix.sum" (num $l .Done) (num $l .Total)}} <a href="/verlauf">{{t $l "care.fix.undo"}}</a>{{end}}</p>
   {{if .Err}}<p>{{t $l "history.refused" .Err}}</p>{{else if lt .Seen .Total}}<p>{{t $l "care.fix.stopped"}}</p>{{end}}
   {{if .Stale}}<p>{{t $l "care.fix.stale"}}</p>{{end}}
-  {{if .Skipped}}{{template "left" (list $l $lib .Skipped (t $l (print (or (and .Back "care.back") "care.fix") ".skipped") (num $l (len .Skipped))))}}{{end}}
+  {{if and .Back .Skipped}}{{template "kept" (list $l $lib .Skipped)}}
+  {{else if .Skipped}}<details class="fold" open><summary>{{t $l "care.fix.skipped" (num $l (len .Skipped))}}</summary>
+  <ul class="reasons">{{range .Skipped}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>: {{t $l (print "care.short." .Why)}}{{with .Err}}: {{.}}{{end}}</li>{{end}}</ul>
+  <p class="sub">{{t $l "care.fix.see"}} <a href="{{careURL $lib}}?art={{.Kind}}#liste">{{t $l (print "hint." .Kind)}}</a></p></details>{{end}}
   {{template "back" (list $l $back)}}
 </section>{{end}}{{end}}
 {{template "finds" (list $l .Findings .Kind (careURL .Library))}}
 
 {{if .Kind}}{{$files := or (eq .Kind "book.files") (eq .Kind "book.several") (eq .Kind "book.broken") (eq .Kind "book.occupied") (eq .Kind "book.name")}}{{$folder := eq .Kind "book.folder"}}
 <section id="liste"><h2 class="h-label">{{t $l (print "hint." .Kind)}}</h2>
+  {{if .Looks}}<div class="callout" data-scan="{{careURL $lib}}/nachsehen" aria-live="polite" data-of="" data-done="{{t $l "care.look.done"}}" data-failed="{{t $l "care.look.failed" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+  <div class="detail-progress"><div class="progress-bar is-indeterminate"><i></i></div>
+  <span><span data-scan-text>{{t $l "care.look.runs"}}</span> <a href="{{careURL $lib}}?art={{.Kind}}" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div></div>
+  <script src="/static/kontor.js" defer></script>{{end}}
+  {{with .Blind}}<p class="callout callout-warn" role="status">{{t $l "care.look.failed" .}}</p>{{end}}
   {{if .Texts}}{{$none := .None}}<form method="post" action="{{careURL $lib}}/texte" class="stack">
   <p class="sub">{{t $l "care.text.hint"}}</p>
   {{template "picking" (list $l $lib .Kind (t $l "care.text.save") .Again)}}
@@ -55,24 +63,33 @@
       {{if $files}}<td data-label="{{t $l "upkeep.format"}}">{{if eq .Book.Format "mixed"}}{{t $l "value.mixed"}}{{else}}{{.Book.Format}}{{end}}</td><td data-label="{{t $l "care.audio"}}">{{num $l .Book.Audio}}</td>{{end}}</tr>{{end}}</tbody>
   </table></div>
   {{if .More}}<nav class="btn-row"><a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "upkeep.more"}}</a></nav>{{end}}{{end}}
+  {{if .Late}}{{template "left" (list $l $lib .Late (t $l "care.late" (num $l (len .Late))))}}{{end}}
   {{if .Left}}{{template "left" (list $l $lib .Left (t $l "care.left" (num $l (len .Left))))}}{{end}}
+  {{if and $folder (not .Looks) (or .Left .Blind)}}<form method="post" action="{{careURL $lib}}/nachsehen" class="btn-row"><button class="btn btn-outline btn-sm">{{t $l "care.look.again"}}</button> <span class="sub">{{t $l "care.look.hint"}}</span></form>{{end}}
 </section>
 {{end}}
 {{end}}{{end}}
 
-{{/* left lists the books that are left out: first the files that hold some back, each once, then the others with the reason: (language, library, books, heading). */}}
+{{/* left lists the books that are left out: first the files that hold some back, each once, then the others by reason, with one advice for all: (language, library, books, heading). */}}
 {{define "left"}}{{$l := index . 0}}{{$lib := index . 1}}{{$left := index . 2}}<details class="fold" open><summary>{{index . 3}}</summary>
+<p class="callout callout-warn">{{t $l "care.safe"}}</p>
 {{with holdups $left}}<p>{{t $l "care.beside"}}</p><ul class="reasons">{{range .}}{{$one := eq (len .Books) 1}}{{$first := index .Books 0}}<li>{{template "some" (list $l .Files "")}}<br>{{t $l "care.beside.holds" (num $l (len .Books))}} {{template "some" (list $l .Books $lib)}}
   <ul class="reasons">{{if .Sounds}}<li>{{t $l "care.beside.sound"}}</li>{{end}}
-  {{if .Rest}}<li>{{if $one}}{{t $l "care.beside.own" $first}}{{else}}{{t $l "care.beside.one" $first}}{{end}} {{t $l "care.beside.same"}}</li>{{end}}
+  {{if .Rest}}<li>{{if $one}}{{t $l "care.beside.own" $first}}{{else}}{{t $l "care.beside.one" $first}}{{end}}</li>{{end}}
   <li>{{t $l "care.beside.none" .Top}}</li>
-  {{with .Picture}}<li>{{t $l "care.beside.author" .}}</li>{{end}}</ul></li>{{end}}</ul>
-<p class="sub">{{t $l "care.beside.then"}}</p>{{end}}
-<ul class="reasons">{{$tags := false}}{{range $left}}{{if not .Beside}}{{if not .Change}}{{$tags = true}}{{end}}<li><a href="{{if .Change}}/verlauf/{{.Change}}{{else}}{{bookURL $lib .Folder}}{{end}}">{{.Folder}}</a>: {{t $l (print "care.why." .Why)}}{{if .Err}} {{.Err}}{{end}}{{if and .Want (or (eq .Why "taken") (eq .Why "full"))}} {{t $l "care.why.want" .Want}}{{end}}</li>{{end}}{{end}}</ul>
-{{if $tags}}<p class="sub">{{t $l "care.left.then"}}</p>{{end}}</details>{{end}}
+  {{with .Picture}}<li>{{t $l "care.beside.author" .}}</li>{{end}}</ul></li>{{end}}</ul>{{end}}
+{{with leftovers $left}}{{$parts := false}}{{range .}}<p><strong>{{t $l (print "care.short." .Why)}}.</strong> {{t $l (print "care.why." .Why)}}{{if or (eq .Why "taken") (eq .Why "parts")}}{{$parts = true}}{{end}}</p>
+<ul class="reasons">{{range .Books}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>{{with .Err}}: {{.}}{{end}}{{if and .Want (or (eq .Why "taken") (eq .Why "full") (eq .Why "one"))}} → {{.Want}}{{end}}{{with .By}}. {{t $l "care.why.by"}} <a href="{{bookURL $lib .}}">{{.}}</a>{{end}}{{with .Files}}: {{template "some" (list $l . "")}}{{end}}{{if .Holds}}. {{t $l "care.why.itself" .Folder}}{{end}}</li>{{end}}</ul>{{end}}
+{{if $parts}}<p>{{t $l "care.parts"}}</p>{{end}}
+<p class="sub">{{t $l "care.left.then"}}</p>{{end}}</details>{{end}}
+
+{{/* kept lists what a run that takes back left, by reason: (language, library, books). */}}
+{{define "kept"}}{{$l := index . 0}}{{$lib := index . 1}}{{$left := index . 2}}<details class="fold" open><summary>{{t $l "care.back.skipped" (num $l (len $left))}}</summary>
+{{range leftovers $left}}<p><strong>{{t $l (print "care.short." .Why)}}.</strong> {{t $l (print "care.why." .Why)}}</p>
+<ul class="reasons">{{range .Books}}<li><a href="/verlauf/{{.Change}}">{{.Folder}}</a>{{with .Err}}: {{.}}{{end}}{{with .Later}}: <a href="/verlauf/{{.}}">{{t $l "history.change" (str .)}}</a>{{end}}{{with .Files}}: {{template "some" (list $l . "")}}{{end}}{{with .By}}. {{t $l "care.why.by"}} <a href="{{bookURL $lib .}}">{{.}}</a>{{end}}</li>{{end}}</ul>{{end}}</details>{{end}}
 
 {{/* some names the first of many files or books, and how many more there are: (language, names, library or "" for files). */}}
-{{define "some"}}{{$l := index . 0}}{{$names := index . 1}}{{$lib := index . 2}}{{range $i, $n := first $names}}{{if $i}}, {{end}}{{if $lib}}<a href="{{bookURL $lib $n}}">{{$n}}</a>{{else}}<code>{{$n}}</code>{{end}}{{end}}{{with more $names}} {{t $l "care.more" (num $l .)}}{{end}}{{end}}
+{{define "some"}}{{$l := index . 0}}{{$names := index . 1}}{{$lib := index . 2}}{{range $i, $n := first $names}}{{if $i}}, {{end}}{{if $lib}}<a href="{{bookURL $lib $n}}">{{$n}}</a>{{else}}<code>{{$n}}</code>{{if hidden $n}} ({{t $l "care.hidden"}}){{end}}{{end}}{{end}}{{with more $names}} {{t $l "care.more" (num $l .)}}{{end}}{{end}}
 
 {{/* picking has the button for the picked books, and links that tick all or none: (language, library, kind, label, value of neu).
      Return on a tick presses the first button of the form: one that only asks. */}}

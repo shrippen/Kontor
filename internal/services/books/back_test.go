@@ -2,9 +2,10 @@ package books
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"os"
-	"path/filepath"
+	"path"
 	"strings"
 	"testing"
 
@@ -207,16 +208,22 @@ func TestBackRunStop(t *testing.T) {
 	}
 }
 
-// The program dies at a step of taking a book back: the next order repairs
-// that first and takes all back.
+// The program dies at any step of taking a run back, whichever book it is at: the
+// guard for the inbox stops neither the repair nor the rest.
 func TestBackRunCrash(t *testing.T) {
+	const steps = 4 // two of each book
 	for _, how := range []testkit.FailHow{testkit.FailCrashBefore, testkit.FailCrashHalf, testkit.FailCrashAfter} {
-		for at := range 2 {
+		for at := range steps {
 			w, before := movedAll(t, map[string]string{"[A]": "A", "[B]": "B"})
+			stand, err := w.changes[novels].OfRun(1)
+			if err != nil {
+				t.Fatal(err)
+			}
 			folders := w.folders[novels]
 			w.use(novels, &testkit.Failing{Writer: apply.New(folders, apply.Writable), Folders: folders, At: at, How: how})
 			w.restart(t)
-			dies(t, func() { _ = w.shelves[novels].takeBack(2) })
+			lib := w.shelves[novels]
+			dies(t, func() { lib.fixAll(t.Context(), lib.backTasks(stand)) })
 
 			w.use(novels, apply.New(folders, apply.Writable))
 			w.restart(t)
@@ -224,13 +231,172 @@ func TestBackRunCrash(t *testing.T) {
 			if err := w.changes[novels].Repair(); err != nil {
 				t.Fatal(err)
 			}
-			w.back(t, 1)
+			if left, err := w.Back(novels, 1); err != nil || len(left) > 0 && w.back(t, 1) != fmt.Sprintf("%d of %[1]d", len(left)) {
+				t.Errorf("crash %d at %d: %v", how, at, err)
+			}
 			if got := testkit.Tree(t, w.library()); !maps.Equal(got, before) {
 				t.Errorf("crash %d at %d: %v", how, at, got)
 			}
-			if _, err := os.Stat(filepath.Join(w.library(), "Ann/A")); err == nil {
+			if _, err := os.Stat(w.annPath("A")); err == nil {
 				t.Errorf("crash %d at %d: the new folder is left", how, at)
 			}
 		}
+	}
+}
+
+// What came to be since a run moved [A] to A, what is told of it, and what the
+// advice makes the owner do. want ends in "| <book in the way>". No put: nothing helps.
+var since = map[string]struct {
+	do, put func(w intake) error
+	want    string
+}{
+	"retagged": {do: func(w intake) error {
+		return os.WriteFile(w.annPath("A/A.m4b"), []byte("other tags"), 0o644)
+	}, want: "A since Ann/A/A.m4b |"},
+	"moved by hand": {do: func(w intake) error { return os.Rename(w.annPath("A"), w.annPath("Mine")) },
+		put: func(w intake) error { return os.Rename(w.annPath("Mine"), w.annPath("A")) }, want: "A gone Ann/A/A.m4b Ann/A/desc.txt |"},
+	"a file renamed": {do: func(w intake) error { return os.Rename(w.annPath("A/A.m4b"), w.annPath("A/b.m4b")) },
+		put: func(w intake) error { return os.Rename(w.annPath("A/b.m4b"), w.annPath("A/A.m4b")) }, want: "A gone Ann/A/A.m4b |"},
+	"new files": {do: func(w intake) error {
+		return errors.Join(os.WriteFile(w.annPath("A/metadata.json"), nil, 0o644), os.WriteFile(w.annPath("A/.DS_Store"), nil, 0o644))
+	}, put: func(w intake) error {
+		return errors.Join(os.Remove(w.annPath("A/metadata.json")), os.Remove(w.annPath("A/.DS_Store")))
+	}, want: "A new Ann/A/.DS_Store Ann/A/metadata.json |"},
+	"a new link": {do: func(w intake) error { return os.Symlink("nowhere", w.annPath("A/l")) },
+		put: func(w intake) error { return os.Remove(w.annPath("A/l")) }, want: "A new Ann/A/l |"},
+	"a book in it": {do: func(w intake) error {
+		return errors.Join(os.Rename(w.annPath("Other"), w.annPath("A/Other")), os.WriteFile(w.annPath("A/loose.pdf"), nil, 0o644))
+	}, put: func(w intake) error {
+		return errors.Join(os.Rename(w.annPath("A/Other"), w.annPath("Other")), os.Remove(w.annPath("A/loose.pdf")))
+	}, want: "A new Ann/A/loose.pdf | Ann/A/Other"},
+	"files in the old place": {do: func(w intake) error {
+		return errors.Join(os.MkdirAll(w.annPath("[A]/x"), 0o755), os.WriteFile(w.annPath("[A]/x/y.pdf"), nil, 0o644))
+	}, put: func(w intake) error { return os.Remove(w.annPath("[A]/x/y.pdf")) }, want: "A old Ann/[A]/x/y.pdf |"},
+	"a book in the old place": {do: func(w intake) error { return os.Rename(w.annPath("Other"), w.annPath("[A]")) },
+		want: "A old  | Ann/[A]"},
+	"a link for the old place": {do: func(w intake) error { return os.Symlink("Other", w.annPath("[A]")) },
+		put: func(w intake) error { return os.Remove(w.annPath("[A]")) }, want: "A old Ann/[A] |"},
+	"a file for the old place": {do: func(w intake) error { return os.WriteFile(w.annPath("[A]"), nil, 0o644) },
+		put: func(w intake) error { return os.Remove(w.annPath("[A]")) }, want: "A old Ann/[A] |"},
+	"a shut folder": {do: func(w intake) error { return os.Mkdir(w.annPath("A/in"), 0) },
+		put: func(w intake) error { return os.Chmod(w.annPath("A/in"), 0o755) }, want: "A shut Ann/A/in |"},
+	"nothing": {do: func(intake) error { return nil }},
+}
+
+// holdsAll makes sure a folder has all it had before, whatever came since.
+func holdsAll(t *testing.T, dir string, before map[string]string) {
+	t.Helper()
+	tree := testkit.Tree(t, dir)
+	for file, sum := range before {
+		if tree[file] != sum {
+			t.Errorf("%s is not as before", file)
+		}
+	}
+}
+
+// One book of a run that cannot go back is told with all files that are why, the
+// other goes; with the advice followed, it goes too.
+func TestBackSince(t *testing.T) {
+	for name, c := range since {
+		t.Run(name, func(t *testing.T) {
+			if strings.Contains(c.want, " shut ") && os.Geteuid() == 0 && !unprivileged() {
+				t.Skip("root opens everything")
+			}
+			w, before := movedAll(t, map[string]string{"[A]": "A", "[B]": "B"})
+			testkit.Audio(t, w.annPath("Other/a.m4b"), model.Tags{"ALBUM": {"Other"}, "ARTIST": {"Ann"}})
+			write(t, w.annPath("Other/desc.txt"), "x")
+			must(t, c.do(w))
+			if !strings.Contains(c.want, " shut ") {
+				w.rescan(t)
+			}
+			t.Cleanup(func() { _ = os.Chmod(w.annPath("A/in"), 0o755) })
+
+			w.back(t, 1)
+			now, err := w.Fixing(novels)
+			if c.want == "" {
+				if err != nil || now.Done != 2 {
+					t.Errorf("%+v %v", now, err)
+				}
+				return
+			}
+			if err != nil || now.Done != 1 || len(now.Skipped) != 1 {
+				t.Fatalf("%+v %v", now, err)
+			}
+			one := now.Skipped[0]
+			if got := strings.TrimSpace(path.Base(one.Folder) + " " + string(one.Why) + " " + strings.Join(one.Files, " ") + " | " + one.By); got != c.want {
+				t.Errorf("%q, want %q", got, c.want)
+			}
+			if c.put == nil {
+				return
+			}
+			must(t, c.put(w))
+			if got := w.back(t, 1); got != "1 of 1" {
+				t.Error("the advice did not help:", got)
+			}
+			holdsAll(t, w.library(), before)
+		})
+	}
+}
+
+// A run after it holds the book: told with that change, which once undone lets
+// the first one go too. What the owner undid by himself is not counted.
+func TestBackTwoRuns(t *testing.T) {
+	w, _ := movedAll(t, map[string]string{"[A]": "A", "[B]": "B", "[C]": "C"})
+	testkit.Audio(t, w.annPath("A/A.m4b"), model.Tags{"ALBUM": {"New"}, "ARTIST": {"Ann"}})
+	w.rescan(t)
+	picks, _, _ := w.moves(t)
+	must(t, w.AskFolders(novels, picks))
+	if got := w.ended(t); got != "1 of 1" {
+		t.Fatal(got)
+	}
+	stand, err := w.Back(novels, 2)
+	if err != nil || len(stand) != 1 || stand[0].Folder != "Ann/New" {
+		t.Fatalf("%+v %v", stand, err)
+	}
+	if _, err := w.changes[novels].Undo(3); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := w.back(t, 1); got != "1 of 2, A later" {
+		t.Error(got)
+	}
+	if now, err := w.Fixing(novels); err != nil || now.Skipped[0].Later != stand[0].ID {
+		t.Errorf("%+v %v", now, err)
+	}
+	if got := w.back(t, 2); got != "1 of 1" {
+		t.Error(got)
+	}
+	if got := w.back(t, 1); got != "0 of 1, A since" {
+		t.Error(got) // the owner tagged it by hand
+	}
+}
+
+// A run is taken back while a scan reads: what it saw is old then, and nothing is
+// offered until the next one.
+func TestBackWhileScanning(t *testing.T) {
+	w, before := movedAll(t, map[string]string{"[A]": "A", "[B]": "B"})
+	_, err := w.Scan(t.Context(), novels, func(look func() error) error {
+		err := look()
+		if got := w.back(t, 1); got != "2 of 2" {
+			t.Error(got)
+		}
+		return err
+	})
+	if now, get := w.Fixing(novels); get != nil || !now.Stale {
+		t.Errorf("%+v %v, scan: %v", now, get, err)
+	}
+	w.rescan(t)
+	if picks, _, _ := w.moves(t); len(picks) != 2 || !maps.Equal(testkit.Tree(t, w.library()), before) {
+		t.Errorf("%v", picks)
+	}
+}
+
+// Moves need no trash: it may be gone altogether.
+func TestBackNoTrash(t *testing.T) {
+	w, before := movedAll(t, map[string]string{"[A]": "A", "[B]": "B"})
+	must(t, os.RemoveAll(w.folders[novels][model.RootTrash]))
+	if got := w.back(t, 1); got != "2 of 2" || !maps.Equal(testkit.Tree(t, w.library()), before) {
+		now, _ := w.Fixing(novels)
+		t.Errorf("%s %+v", got, now)
 	}
 }

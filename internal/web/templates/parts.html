@@ -57,3 +57,19 @@
 
 {{/* path is a folder, each part a block of its own. */}}
 {{define "path"}}<span class="path-blocks">{{range $i, $p := parts .}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span>{{end}}
+
+{{/* mix says which files of a book name which album and author. */}}
+{{define "mix"}}{{$l := index . 0}}{{with index . 1}}<div class="callout callout-warn"><p>{{t $l "arrival.mixed"}}</p>
+{{if .Titles}}<p>{{t $l "arrival.mixed.titles"}}</p>{{end}}{{if .Authors}}<p>{{t $l "arrival.mixed.authors"}}</p>{{end}}</div>
+{{template "mixgroups" (list $l .First)}}
+{{with .Others}}<details class="fold"><summary>{{t $l "arrival.mixed.more" (num $l (len .))}}</summary>{{template "mixgroups" (list $l .)}}</details>{{end}}{{end}}{{end}}
+
+{{/* mixgroups is the table of mix: (language, groups). */}}
+{{define "mixgroups"}}{{$l := index . 0}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "confirm.album"}}</th><th>{{t $l "arrival.authors"}}</th><th>{{t $l "book.files"}}</th></tr></thead>
+  <tbody>{{range index . 1}}<tr>
+    <td data-label="{{t $l "confirm.album"}}">{{or .Title "–"}}</td>
+    <td data-label="{{t $l "arrival.authors"}}">{{or (people .Authors) "–"}}</td>
+    <td data-label="{{t $l "book.files"}}">{{if gt (len .Files) 3}}<details class="fold"><summary>{{num $l (len .Files)}}</summary><ul>{{range .Files}}<li><code>{{.}}</code></li>{{end}}</ul></details>{{else}}{{range $i, $f := .Files}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}{{end}}</td>
+  </tr>{{end}}</tbody>
+</table></div>{{end}}

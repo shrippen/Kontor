@@ -28,6 +28,8 @@ func (s *server) bookRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/verschieben", s.askFixes(model.BookHintFolder, s.books.AskFolders))
 	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/stopp", s.stopFix)
 	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/zuruecknehmen", s.undoRun)
+	mux.HandleFunc("GET "+booksPath+"/{library}/wartung/nachsehen", s.lookState)
+	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/nachsehen", s.look)
 	mux.HandleFunc("GET "+booksPath+"/{library}/cover/{folder...}", s.bookCover)
 }
 

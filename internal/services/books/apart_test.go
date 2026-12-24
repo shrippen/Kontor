@@ -15,9 +15,6 @@ import (
 	"kontor/internal/testkit"
 )
 
-// audio is an album and an author of a file.
-type audio struct{ album, author string }
-
 // sound writes the files of the library, name → tags, with others, and reads it.
 func sound(t *testing.T, files map[string]audio, others ...string) intake {
 	t.Helper()
@@ -63,6 +60,10 @@ func TestMoveMixed(t *testing.T) {
 		"chapters as album": {files: []audio{{"1. Rain", "Ann"}, {"2. Sun", "Ann"}}, mixed: true},
 		"an author unknown": {files: []audio{{"Fog", "Ann"}, {"", "Bob"}}, mixed: true},
 		"discs":             {files: []audio{{"Fog (CD 1)", "Ann"}, {"Fog (Disc 2)", "Ann"}, {"Fog - CD 3", "Ann"}, {"fog  disc 4 of 4", "Ann"}, {"Fog_CD5", "Ann"}, {"Fog (CD 6) [Whole]", "Ann"}}},
+		"discs, two titles": {files: []audio{{"Saga CD 1 (Fog)", "Ann"}, {"Saga CD 2 (Sea)", "Ann"}}, mixed: true},
+		"disc and a title":  {files: []audio{{"(CD 1) (Fog)", "Ann"}, {"Sea", "Ann"}}, mixed: true},
+		"discs first":       {files: []audio{{"CD1 - Fog", "Ann"}, {"CD 2: Fog", "Ann"}, {"Fog, 3. CD", "Ann"}}},
+		"authors, order":    {files: []audio{{"Fog", "Ann; Bob"}, {"Fog", "bob; ann"}}},
 		"no album":          {files: []audio{{"Fog", "Ann"}, {"", "Ann"}, {"", ""}}},
 		"case and form":     {files: []audio{{"F\u00f6g", "J\u00f6rg"}, {"FO\u0308G", "jo\u0308rg"}}},
 	} {
@@ -76,8 +77,8 @@ func TestMoveMixed(t *testing.T) {
 				want = "0 of 1, Weather mixed"
 			}
 			w := sound(t, files)
-			if fixes, _, _, err := w.Folders(t.Context(), novels); err != nil || len(fixes) != 1 || fixes[0].Audio != len(files) {
-				t.Fatalf("%+v %v", fixes, err)
+			if fixes, _ := w.offers(t); len(fixes) != 1 || fixes[0].Audio != len(files) {
+				t.Fatalf("%+v", fixes)
 			}
 			if got := w.movesAll(t); got != want {
 				t.Errorf("%s, want %s", got, want)
@@ -138,6 +139,9 @@ func TestMoveLayouts(t *testing.T) {
 		"author/books, desktop":     {books: map[string]audio{"Ann/a/a.m4b": fog, "Ann/b/a.m4b": {"Sea", "Ann"}}, above: "Ann/.directory|Ann/.nomedia", want: "2 of 2", stays: "Ann/.directory|Ann/.nomedia"},
 		"many/book, synology":       {books: crime, above: "Krimi/@eaDir/x/t.jpg", want: "3 of 3", stays: "Krimi/@eaDir/x/t.jpg"},
 		"book in another's":         {books: inner, above: "Ann/Old/desc.txt|Ann/Old/Extras/map.pdf", want: "1 of 2, Old holds"},
+		"loose above, cover":        {books: map[string]audio{"Krimi/deep/a.m4b": {"Sea", "Bob"}, "Krimi/deep/Nebel/Audio/a.m4b": fog}, above: "Krimi/deep/Nebel/cover.jpg|Krimi/deep/Nebel/desc.txt", want: "0 of 2, deep holds, Audio beside Krimi/deep/Nebel/cover.jpg Krimi/deep/Nebel/desc.txt"},
+		"in a placed book, text":    {books: map[string]audio{"Bob/Sea/a.m4b": {"Sea", "Bob"}, "Bob/Sea/Nebel/Audio/a.m4b": fog}, above: "Bob/Sea/Nebel/desc.txt", want: "0 of 1, Audio beside Bob/Sea/Nebel/desc.txt"},
+		"loose in a top folder":     {books: map[string]audio{"Krimi/loose.m4b": {"Ice", "Cid"}, "Krimi/x/a.m4b": fog, "Krimi/y/a.m4b": {"Sea", "Bob"}}, above: "Krimi/desc.txt", want: "2 of 3, Krimi holds"},
 		"beside other books":        {books: map[string]audio{"Ann/x/a.m4b": fog, "Ann/Sea/a.m4b": {"Sea", "Ann"}}, above: "Ann/Sea/Extras/map.pdf|Bob/map.pdf|map.pdf", want: "1 of 1", stays: "Bob/map.pdf|map.pdf"},
 		"beside a series":           {books: map[string]audio{"Ann/x/a.m4b": fog, "Ann/Rain/y/a.m4b": {"Sea", "Ann"}}, above: "Ann/Rain/Extras/map.pdf", want: "1 of 2, y beside Ann/Rain/Extras/map.pdf", stays: "Ann/Rain/Extras/map.pdf"},
 	} {
@@ -190,11 +194,8 @@ func (c layout) check(t *testing.T, w intake) {
 // files each reason names.
 func (w intake) movesTold(t *testing.T) string {
 	t.Helper()
-	fixes, left, _, err := w.Folders(t.Context(), novels)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := Fixing{}
+	fixes, left := w.offers(t)
+	now, err := Fixing{}, error(nil)
 	if len(fixes) > 0 {
 		w.movesAll(t)
 		if now, err = w.Fixing(novels); err != nil {
@@ -256,6 +257,10 @@ func TestMoveParts(t *testing.T) {
 		{one: audio{"Fog, 1. Teil", "Ann"}, two: audio{"Fog, 2. Teil", "Ann"}, parts: true},
 		{one: audio{"Fog, Pt. 1", "Ann"}, two: audio{"Fog Pt 2", "Ann"}, parts: true},
 		{one: audio{"Fog Teil 1", "Ann"}, two: audio{"Fog, 2. Teil", "Ann"}, parts: true},
+		{one: audio{"CD1 - Fog", "Ann"}, two: audio{"CD2 - Fog", "Ann"}, parts: true},
+		{one: audio{"CD 1", "Ann"}, two: audio{"CD 2", "Ann"}, parts: true},
+		{one: audio{"(CD 1) (Fog)", "Ann"}, two: audio{"(CD 2) (Sea)", "Ann"}},
+		{one: audio{"Fog Teil 1", "Ann; Bob"}, two: audio{"Fog Teil 2", "bob; ann"}, parts: true},
 		{one: audio{"Fog Teil 1", "Ann"}, two: audio{"Fog Teil 1", "Ann"}, taken: true},
 		{one: audio{"Fog Teil 1", "Ann"}, two: audio{"Fog, 01. Teil", "Ann"}},
 		{one: audio{"Fog Part II", "Ann"}, two: audio{"Fog Part 2", "Ann"}},
@@ -299,7 +304,7 @@ func TestMoveSameForm(t *testing.T) {
 	testkit.Audio(t, filepath.Join(w.library(), tagged, "Sun/Sun.m4b"), model.Tags{"ALBUM": {"Sun"}, "ARTIST": {tagged}})
 	testkit.Audio(t, filepath.Join(w.library(), "z/Ice.m4b"), model.Tags{"ALBUM": {"Ice"}, "ARTIST": {tagged}})
 	w.rescan(t)
-	if fixes, _, _, err := w.Folders(t.Context(), novels); err != nil || len(fixes) != 1 || fixes[0].Want != tagged+"/Ice" {
-		t.Errorf("%+v %v", fixes, err)
+	if fixes, _ := w.offers(t); len(fixes) != 1 || fixes[0].Want != tagged+"/Ice" {
+		t.Errorf("%+v", fixes)
 	}
 }
