@@ -15,6 +15,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/books"
 	"kontor/internal/services/library"
+	"kontor/internal/services/watch"
 )
 
 // recentCount is how many albums and books "lately added" shows.
@@ -58,7 +59,7 @@ type shelfData struct {
 	Legend        []swatch
 	Recent        []recent
 	Unread        unread
-	Unsure        int // of the watched artists, something new may be missing
+	Doubt         watch.Doubt
 }
 
 // recent is an album or a book that came in lately.
@@ -90,12 +91,12 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	unsure, err := s.artists.Unsure()
+	doubt, err := s.artists.Doubt()
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	data := shelfData{Unread: missing, Unsure: unsure, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
+	data := shelfData{Unread: missing, Doubt: doubt, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
 	for _, key := range legendOrder[tint] {
 		data.Legend = append(data.Legend, swatch{Key: key, Color: tints[tint][key]})
 	}

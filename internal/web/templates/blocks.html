@@ -27,6 +27,9 @@
 {{/* news-unsure says that something may be missing from a list: (language, newsData). */}}
 {{define "news-unsure"}}{{$l := index . 0}}{{with (index . 1).Unsure}}<p class="callout">{{t $l "watch.unsure" (num $l .)}} <a href="/neues/beobachtet">{{t $l "watch.unsure.show"}}</a></p>{{end}}{{end}}
 
+{{/* news-undated leads to releases that lack but have no date: (language, newsData). */}}
+{{define "news-undated"}}{{$l := index . 0}}{{with (index . 1).Undated}}{{if .Albums}}<p class="callout">{{t $l "watch.undated" (num $l .Albums)}}{{range .By}} <a href="/kuenstler/{{.ID}}?ansicht=fehlt">{{.Name}}</a>{{end}}{{with .More}} <a href="/neues/beobachtet">{{t $l "watch.more" (num $l .)}}</a>{{end}}</p>{{end}}{{end}}{{end}}
+
 {{/* got is how the download of a release stands: (language, state). */}}
 {{define "got"}}{{$l := index . 0}}{{$state := index . 1}}<p><a class="pill" data-state="{{if eq $state "failed"}}failed{{else if eq $state "done"}}ok{{else}}run{{end}}" href="/neues/holen">{{if eq $state "failed"}}{{t $l "watch.got.failed"}}{{else}}{{t $l (print "fetch.state." $state)}}{{end}}</a></p>{{end}}
 

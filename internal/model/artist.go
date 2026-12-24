@@ -122,6 +122,13 @@ type News struct {
 	Got     DownloadState // of its download, "" without one
 }
 
+// Undated are the releases the library lacks that only a date keeps from
+// being new.
+type Undated struct {
+	Albums int
+	By     []Watched // who has one
+}
+
 // Credit is what an album of the library says of its artist and its work.
 type Credit struct {
 	Folder   string

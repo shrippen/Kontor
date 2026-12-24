@@ -3,7 +3,7 @@
 <p class="sub">{{t $l "wall.found" (num $l .Albums)}}{{if $.Books}} · {{t $l "shelf.books" (num $l .Books)}}{{end}}</p></div></div>
 
 {{$none := not (or .Albums .Books)}}
-{{if and $.Counted (or (not $none) $.Menu.Inbox.All)}}<div class="next-tiles">{{range $.Tiles .Unread .Unsure}}<a class="link-tile" href="{{.Link}}"{{if .Count}} style="--c:var(--primary)"{{end}}>{{if .Count}}<b class="figure">{{num $l .Count}}</b>{{end}}<span class="name">{{t $l .Text}}</span><span class="text">{{.Say}}</span></a>{{end}}</div>{{end}}
+{{if and $.Counted (or (not $none) $.Menu.Inbox.All)}}<div class="next-tiles">{{range $.Tiles .Unread .Doubt}}<a class="link-tile" href="{{.Link}}"{{if .Count}} style="--c:var(--primary)"{{end}}>{{if .Count}}<b class="figure">{{num $l .Count}}</b>{{end}}<span class="name">{{t $l .Text}}</span><span class="text">{{.Say}}</span></a>{{end}}</div>{{end}}
 {{if $none}}{{template "empty" (list (t $l "shelf.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
 
 {{if .Recent}}<section class="shelf-recent"><h2 class="h-label">{{t $l "shelf.recent"}}</h2>

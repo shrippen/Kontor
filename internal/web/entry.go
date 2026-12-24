@@ -68,12 +68,15 @@ const (
 
 // Steps are the way through the page. With other sources it goes on to what
 // they see otherwise, then to sending; what is lacking stands with the second.
+// A changed folder is answered at the last, where the warning is.
 func (d entryData) Steps() []entryStep {
 	steps := []entryStep{{Text: "entry.step.sources", Link: "#quellen"}, {Text: "entry.step.choices", Link: "#abweichungen", Count: len(d.Choices)}, {Text: "entry.step.send", Link: "#absenden"}}
 	if len(d.Places) > 0 {
 		steps[0].State = stepDone
 	}
 	switch {
+	case d.Stale:
+		steps[2].State = stepNow
 	case len(d.Choices) > 0 || len(d.Seed) == 0:
 		steps[1].State = stepNow
 	case len(d.Places) > 0:

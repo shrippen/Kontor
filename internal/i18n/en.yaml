@@ -45,6 +45,8 @@ tile.inbox.one: "%s needs you"
 tile.news: Newly released
 tile.news.none: Nothing new right now.
 tile.news.unsure: "Not everyone was asked yet."
+tile.news.lacking: "Answers are incomplete or old."
+tile.news.undated: "Nothing new with a date."
 tile.news.latest: "latest “%s”"
 tile.upkeep: To tidy up
 tile.upkeep.none: Everything is fine.
@@ -304,7 +306,8 @@ watch.new.hint: "New albums of everyone you watch."
 watch.new.show: "What came out"
 watch.nonew: New albums of everyone you watch show up here.
 watch.announced: Announced
-watch.announced.hint: "New albums still to come."
+watch.announced.hint: "New albums still to come, or without a certain day."
+watch.undated: "Albums without a date are lacking: %s. They do not count as new."
 watch.announced.none: "Nothing announced."
 watch.unsure: "No full answer for %s yet. There may be something new."
 watch.unsure.show: "For whom?"
@@ -823,6 +826,10 @@ entry.stale: "The folder holds other files than when the draft was read. It may 
 entry.keep: Keep the draft
 entry.lacks: "The form still needs a title and an artist: add them under “Change all details” and save."
 entry.open: Open the form at MusicBrainz
+entry.count.track: "1 track"
+entry.count.tracks: "%s tracks"
+entry.count.disc: "1 disc"
+entry.count.discs: "%s discs"
 entry.harmony: Look up with Harmony
 entry.harmony.hint: Harmony gets the details from Tidal, Deezer, Bandcamp and others and fills in the form itself. It does not lead back here; put the new ID into the inbox.
 entry.harmony.none: With a source (in the inbox) or a barcode, Harmony can look up the album too.

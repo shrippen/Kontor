@@ -1,12 +1,14 @@
 package web_test
 
 import (
+	"fmt"
 	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -165,7 +167,103 @@ func TestDiscographyWall(t *testing.T) {
 	}
 }
 
-var tagged = regexp.MustCompile(`<[^>]*>`)
+var (
+	tagged  = regexp.MustCompile(`<[^>]*>`)
+	termed  = regexp.MustCompile(`(?s)<dt>(.*?)</dt>\s*<dd[^>]*>(.*?)</dd>`)
+	blocks  = regexp.MustCompile(`</div>`)
+	medium  = regexp.MustCompile(`(?s)<h3 class="h-label">(.*?)</h3>\s*<ol class="entry-listing">(.*?)</ol>`)
+	listing = regexp.MustCompile(`(?s)<li><span>(.*?)</span><span>(.*?)<small>(.*?)</small></span><span>(.*?)</span></li>`)
+)
+
+// text is a piece of a page as it reads.
+func text(piece string) string {
+	return strings.TrimSpace(html.UnescapeString(tagged.ReplaceAllString(piece, "")))
+}
+
+// displayed is what the finished entry shows, by the name of the field that
+// is sent for it.
+func displayed(t *testing.T, body string) map[string][]string {
+	t.Helper()
+	_, panel, ok := strings.Cut(body, `id="absenden"`)
+	if !ok {
+		t.Fatal("no finished entry")
+	}
+	panel, _, _ = strings.Cut(panel, "</aside>")
+
+	out := map[string][]string{}
+	terms := map[string]string{}
+	for _, found := range termed.FindAllStringSubmatch(panel, -1) {
+		terms[text(found[1])] = found[2]
+	}
+	read := func(term string) []string { return strings.Split(text(terms[term]), " · ") }
+	out["name"] = []string{text(terms["Titel"])}
+	out["comment"] = []string{text(terms["Unterscheidung"])}
+	out["status"] = []string{text(terms["Status"])}
+	out["type"] = read("Art")
+	out["barcode"] = []string{text(terms["Barcode"])}
+	out["artist_credit.names.0.name"] = []string{text(terms["Künstler"])}
+	out["artist_credit.names.0.artist.name"] = out["artist_credit.names.0.name"]
+
+	date := read("Erschienen")
+	for i, part := range strings.Split(date[0], "-") {
+		out["events.0.date."+[]string{"year", "month", "day"}[i]] = []string{part}
+	}
+	out["events.0.country"] = date[1:]
+	label := read("Label")
+	out["labels.0.name"], out["labels.0.catalog_number"] = label[:1], label[1:]
+	for i, link := range blocks.Split(terms["Links"], -1) {
+		out[fmt.Sprintf("urls.%d.url", i)] = []string{text(link)}
+	}
+	out["edit_note"] = []string{text(terms["Bemerkung"])}
+
+	for i, disc := range medium.FindAllStringSubmatch(panel, -1) {
+		at := fmt.Sprintf("mediums.%d.", i)
+		head := strings.Split(text(disc[1]), " · ")
+		out[at+"format"], out[at+"name"] = head[1:2], head[2:]
+		for j, track := range listing.FindAllStringSubmatch(disc[2], -1) {
+			on := fmt.Sprintf("%strack.%d.", at, j)
+			out[on+"number"] = []string{text(track[1])}
+			out[on+"name"] = []string{text(track[2])}
+			out[on+"artist_credit.names.0.name"] = []string{text(track[3])}
+			out[on+"artist_credit.names.0.artist.name"] = []string{text(track[3])}
+			out[on+"length"] = []string{text(track[4])}
+		}
+	}
+	return out
+}
+
+// asRead is a value of the form as the page writes it: the status as a word,
+// a length in minutes.
+func asRead(t *testing.T, name, value string) string {
+	t.Helper()
+	if name == "status" && value == "official" {
+		return "Offiziell erschienen"
+	}
+	if !strings.HasSuffix(name, ".length") {
+		return value
+	}
+	ms, err := strconv.Atoi(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("%d:%02d", ms/60000, ms/1000%60)
+}
+
+// shownAtItsPlace wants every value of the form at its own field, but the
+// way back.
+func shownAtItsPlace(t *testing.T, body string) {
+	t.Helper()
+	shown := displayed(t, body)
+	for _, sent := range sends(t, body, "https://musicbrainz.org/release/add") {
+		name, value, _ := strings.Cut(sent, "=")
+		if name == "redirect_uri" {
+			continue
+		}
+		if want := asRead(t, name, value); !slices.Contains(shown[name], want) {
+			t.Errorf("%s is sent as %q, shown there is %q", name, value, shown[name])
+		}
+	}
+}
 
 // The entry stands in full beside its button before it is sent, and only
 // what the sources see otherwise is asked; the rest is folded, not gone.
@@ -178,30 +276,7 @@ func TestEntrySteps(t *testing.T) {
 		`name="aus.title"`, "!name=\"aus.artist\"", `<details class="fold" id="angaben">`,
 		`<p class="sub">Jede Quelle hier steht auch als Link im Eintrag.`)
 
-	_, panel, ok := strings.Cut(body, `id="absenden"`)
-	if !ok {
-		t.Fatal("no finished entry")
-	}
-	panel, _, _ = strings.Cut(panel, "</aside>")
-	shown := html.UnescapeString(tagged.ReplaceAllString(panel, "\n"))
-	lines := strings.Split(shown, "\n")
-	for _, want := range []string{"Fog & Sea", "Ann", "live in Bonn", "Album", "Live", "Remix", "2021-05-04", "DE", "4006381333931", "Harbour", "HB 7",
-		"Mist", "Rain <x>", "Bo", "Tide", "Cy", "1:01", "2:05", "0:03", "https://www.discogs.com/release/1"} {
-		if !slices.ContainsFunc(lines, func(line string) bool { return strings.Contains(line, want) }) {
-			t.Errorf("the entry does not show %q:\n%s", want, shown)
-		}
-	}
-
-	// Every value of the form, but the way back and what is written otherwise.
-	for _, sent := range sends(t, body, "https://musicbrainz.org/release/add") {
-		name, value, _ := strings.Cut(sent, "=")
-		if name == "redirect_uri" || name == "status" || strings.HasSuffix(name, ".length") {
-			continue
-		}
-		if !strings.Contains(shown, value) {
-			t.Errorf("%s is sent as %q, but not shown", name, value)
-		}
-	}
+	shownAtItsPlace(t, body)
 
 	// All agree: the last step is on, and nothing is asked.
 	same := drafted(t, fullDraft(), model.DraftSource{Place: "Discogs", Address: "https://www.discogs.com/release/1", Draft: fullDraft()})
@@ -210,4 +285,96 @@ func TestEntrySteps(t *testing.T) {
 	// Without a title nothing can be sent: the fields are open.
 	lacking := drafted(t, model.Draft{Artist: "Ann"})
 	holds(t, lacking, fogEntry, `<details class="fold" id="angaben" open>`, "!musicbrainz.org/release/add")
+}
+
+// releases are the albums of Ann, newest first: group i+1 has the i-th date.
+func releases(t *testing.T, watched *repos.Watched, list model.ListState, dates ...string) {
+	t.Helper()
+	var groups []model.ReleaseGroup
+	for i, date := range dates {
+		groups = append(groups, model.ReleaseGroup{ID: groupID(i + 1), Title: fmt.Sprintf("Fog %d", i+1), Type: "Album", FirstDate: date})
+	}
+	if err := watched.SetGroups(annID, groups, list, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// After hiding a release the list goes on at the next one, else the one
+// before, also past what one page lists.
+func TestHideGoesOn(t *testing.T) {
+	server, watched := newsWorld(t)
+	dates := []string{"2000"} // group 1 is in the library
+	for i := range 203 {
+		dates = append(dates, time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -i).Format(time.DateOnly))
+	}
+	dates = append(dates, "2998-01-01", "2999-01-01")
+	releases(t, watched, model.ListWhole, dates...)
+
+	hide := func(id int, view, want string) {
+		t.Helper()
+		_, to := postLocation(t, server, "/kuenstler/ausblenden", url.Values{"id": {groupID(id)}, "liste": {view}})
+		if to != want {
+			t.Errorf("hiding %d leads to %q, want %q", id, to, want)
+		}
+	}
+	hide(2, "neu", "/neues#"+groupID(3))
+	hide(202, "neu", "/neues#"+groupID(203)) // 201st of then 202: not yet on the page
+	holds(t, server, "/neues", `id="`+groupID(203)+`"`)
+	hide(204, "neu", "/neues#"+groupID(203)) // the last: the one before
+	hide(204, "neu", "/neues")               // gone already
+	hide(205, "angekuendigt", "/neues/angekuendigt#"+groupID(206))
+	hide(206, "angekuendigt", "/neues/angekuendigt")
+}
+
+// A month or year that is not surely over is not "out": it stands with the
+// announced, and menu, tab and tile count alike.
+func TestNewsUnsureDay(t *testing.T) {
+	server, watched := newsWorld(t)
+	year, month := time.Now().Format("2006"), time.Now().Format("2006-01")
+	releases(t, watched, model.ListWhole, "2000", "2021-05-04", year, month)
+
+	holds(t, server, "/neues", "Fog 2", "!Fog 3", "!Fog 4", `Erschienen <span class="count">1</span>`, `<span>Neues <span class="count">1</span></span>`)
+	holds(t, server, "/neues/angekuendigt", "Fog 3", "Fog 4", "!Fog 2", "· "+year+"</small>", `!name="werk"`)
+	holds(t, server, "/", `<b class="figure">1</b><span class="name">Neu erschienen</span><span class="text">zuletzt „Fog 2“</span>`)
+}
+
+// "Nothing new" says no more than is known: the tile names the reason, and
+// releases without a date have a way to them.
+func TestNewsKnowsLess(t *testing.T) {
+	server, watched := newsWorld(t)
+	const undated, way = "Alben ohne Datum", `href="/kuenstler/` + annID + `?ansicht=fehlt"`
+	holds(t, server, "/neues", "!"+undated)
+
+	releases(t, watched, model.ListCut, "2000")
+	holds(t, server, "/", "Auskunft unvollständig oder alt.", "!Noch nicht alle gefragt.", "!"+noNews)
+	holds(t, server, "/neues/beobachtet", "nicht vollständig")
+
+	releases(t, watched, model.ListWhole, "", "", "") // the first is in the library
+	holds(t, server, "/", "Nichts Neues mit Datum.", "!"+noNews)
+	holds(t, server, "/neues", noNews, undated+" fehlen: 2.", way)
+
+	postLocation(t, server, "/kuenstler/ausblenden", url.Values{"id": {groupID(2)}})
+	postLocation(t, server, "/kuenstler/ausblenden", url.Values{"id": {groupID(3)}})
+	holds(t, server, "/", noNews)
+	holds(t, server, "/neues", "!"+undated)
+}
+
+// An unknown length is not none, and the button says how much it sends.
+func TestEntryListing(t *testing.T) {
+	draft := fullDraft()
+	draft.Discs[1].Tracks[0].Length = 0
+	server := drafted(t, draft)
+	holds(t, server, fogEntry, "!0:00", `<span>Tide<small>Cy</small></span><span>–</span>`, `<span class="sub">–</span>`, `<p class="sub">3 Titel, 2 Discs</p>`)
+
+	draft.Discs = []model.DraftDisc{{Tracks: []model.DraftTrack{{Title: "Mist", Length: time.Second}}}}
+	holds(t, drafted(t, draft), fogEntry, `<p class="sub">1 Titel, 1 Disc</p>`)
+}
+
+// The step that asks for an answer is the one that is on.
+func TestEntryStaleStep(t *testing.T) {
+	server, d := draftedIn(t, fullDraft(), model.DraftSource{Place: "Discogs", Address: "https://www.discogs.com/release/1", Draft: fullDraft()})
+	if err := repos.NewMatches(d).Set(model.Found{Folder: "prepare/Fog", Searched: time.Now(), Tries: 1, Files: 9}); err != nil {
+		t.Fatal(err)
+	}
+	holds(t, server, fogEntry, "Angaben behalten", `<li aria-current="step"><a href="#absenden">`, `<li><a href="#abweichungen">`)
 }

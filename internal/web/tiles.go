@@ -3,6 +3,7 @@ package web
 import (
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/services/watch"
 )
 
 // tile is a way on from the start page: how much waits there, and what.
@@ -15,12 +16,12 @@ type tile struct {
 
 // Tiles are the three numbers of the menu in words. With missing a library is
 // not read in full: then none to tidy up does not mean that all is in order.
-// Unsure is of how many watched artists something new may be missing.
-func (v view) Tiles(missing unread, unsure int) []tile {
+// Doubt is why something new may be missing.
+func (v view) Tiles(missing unread, doubt watch.Doubt) []tile {
 	in, news, upkeep := v.Menu.Inbox, v.Menu.News, v.Menu.Upkeep
 	return []tile{
 		{"tile.inbox", "/eingang", in.All, v.sayInbox(in)},
-		{"tile.news", newsPath, news.All, v.sayNews(news, unsure)},
+		{"tile.news", newsPath, news.All, v.sayNews(news, doubt)},
 		{"tile.upkeep", "/wartung", upkeep.All, v.sayUpkeep(upkeep, missing)},
 	}
 }
@@ -38,14 +39,18 @@ func (v view) sayInbox(c model.Count) string {
 	return v.both(part{"tile.inbox.ready", c.Ready}, part{needs, open})
 }
 
-func (v view) sayNews(c model.Count, unsure int) string {
-	if c.All == 0 && unsure > 0 {
+func (v view) sayNews(c model.Count, doubt watch.Doubt) string {
+	switch {
+	case c.All > 0:
+		return i18n.T(v.Lang, "tile.news.latest", c.Latest)
+	case doubt.Unasked:
 		return i18n.T(v.Lang, "tile.news.unsure")
+	case doubt.Lacking:
+		return i18n.T(v.Lang, "tile.news.lacking")
+	case doubt.Undated:
+		return i18n.T(v.Lang, "tile.news.undated")
 	}
-	if c.All == 0 {
-		return i18n.T(v.Lang, "tile.news.none")
-	}
-	return i18n.T(v.Lang, "tile.news.latest", c.Latest)
+	return i18n.T(v.Lang, "tile.news.none")
 }
 
 // sayUpkeep names folders and covers, which most entries lack: "5 Ordner, 9

@@ -199,7 +199,37 @@ func (s *server) searchArtist(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) hideRelease(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
-	s.goOn(w, r, newsView(r.PostFormValue(listField)), s.artists.Hide(r.PostFormValue(idField)))
+	view, id := r.PostFormValue(listField), r.PostFormValue(idField)
+	back, err := s.besides(view, id)
+	if err == nil {
+		err = s.artists.Hide(id)
+	}
+	s.goOn(w, r, back, err)
+}
+
+// besides is the address a view goes on at once a release is gone from it:
+// at the next one, else the one before, else at the top. It is read before
+// the release is hidden. The address is built here, none comes with the form.
+func (s *server) besides(view, id string) (string, error) {
+	found, err := s.artists.Overview()
+	if err != nil {
+		return "", err
+	}
+	back, list := newsView(view), found.Fresh
+	if back == soonPath {
+		list = found.Announced
+	}
+
+	at := slices.IndexFunc(list, func(n model.News) bool { return n.Group.ID == id })
+	switch {
+	case at < 0 || len(list) == 1:
+		return back, nil
+	case at+1 < len(list):
+		at++
+	default:
+		at--
+	}
+	return back + "#" + url.PathEscape(list[at].Group.ID), nil
 }
 
 func (s *server) setProfile(w http.ResponseWriter, r *http.Request) {
