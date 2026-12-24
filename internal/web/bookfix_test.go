@@ -312,7 +312,7 @@ func TestUndoRun(t *testing.T) {
 	says(t, server, "/verlauf/1", all, `action="/hoerbuecher/Novels%20&amp;%20Plays/wartung/zuruecknehmen"`)
 
 	status, body := postBody(t, server, back, url.Values{"durchgang": {"1"}})
-	for _, want := range []string{"Durchgang zurücknehmen?", "noch gelten: 2", "Ann/A &lt;1&gt;", `name="confirm" value="1"`} {
+	for _, want := range []string{"<title>Wartung · Kontor</title>", "Durchgang zurücknehmen?", "noch gelten: 2", "Ann/A &lt;1&gt;", `name="confirm" value="1"`} {
 		if status != http.StatusOK || !strings.Contains(body, want) {
 			t.Errorf("%d, no %q", status, want)
 		}
