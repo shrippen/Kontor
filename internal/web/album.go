@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"net/http"
@@ -19,7 +20,10 @@ var tabs = []string{"titel", "texte", "tags", "dateien", historyTab}
 // historyTab lists the changes of the album.
 const historyTab = "verlauf"
 
-type tagRow struct{ Name, Value string }
+type tagRow struct {
+	Name, Value string
+	Values      int // how many Value are, told when some track has several; else 0
+}
 
 // trackTags are the tags that a track does not share with all others.
 type trackTags struct {
@@ -80,7 +84,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	if len(entry.Tracks) > 0 {
 		data.Lyrics = lines(strings.Join(entry.Tracks[track].Tags[model.TagLyrics], "\n"))
 	}
-	data.Mixed = slices.ContainsFunc(entry.Tracks, func(t model.TrackRow) bool { return t.Artist != "" && t.Artist != entry.Album.Artist })
+	data.Mixed = mixed(entry)
 	data.Tags, data.Own = tagsOf(entry.Tracks)
 	data.Art = art{Folder: entry.Album.Folder}
 	if thumb, err := s.library.Thumb(entry.Album.Folder); err == nil && len(thumb) > 0 {
@@ -101,12 +105,24 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "album", entry.Album.Title, data)
 }
 
+// mixed says whether a track is by another than the album or, without an
+// album artist, than another track.
+func mixed(entry model.Entry) bool {
+	by := entry.Album.Artist
+	return slices.ContainsFunc(entry.Tracks, func(t model.TrackRow) bool {
+		by = cmp.Or(by, t.Artist)
+		return t.Artist != "" && t.Artist != by
+	})
+}
+
 // tagsOf splits the tags of an album, all but the lyrics, into those all its
 // tracks have alike and the rest of each track.
 func tagsOf(tracks []model.TrackRow) (shared []tagRow, own []trackTags) {
 	times, read := map[tagRow]int{}, 0
 	rows := make([][]tagRow, len(tracks))
+	several, discs := severalIn(tracks), false
 	for i, track := range tracks {
+		discs = discs || track.Disc > 1
 		if track.Problem != "" {
 			continue
 		}
@@ -115,7 +131,11 @@ func tagsOf(tracks []model.TrackRow) (shared []tagRow, own []trackTags) {
 			if name == model.TagLyrics {
 				continue
 			}
+			// Two values and one that reads the same differ, as in the preview.
 			row := tagRow{Name: name, Value: strings.Join(track.Tags[name], "; ")}
+			if several[name] {
+				row.Values = len(track.Tags[name])
+			}
 			rows[i] = append(rows[i], row)
 			times[row]++
 		}
@@ -131,10 +151,34 @@ func tagsOf(tracks []model.TrackRow) (shared []tagRow, own []trackTags) {
 			shared = slices.DeleteFunc(slices.Clone(rows[i]), func(row tagRow) bool { return !alike(row) })
 		}
 		if left := slices.DeleteFunc(rows[i], alike); len(left) > 0 {
-			own = append(own, trackTags{Name: fmt.Sprintf("%d · %s", track.Number, track.Title), Tags: left})
+			own = append(own, trackTags{Name: trackName(track, discs), Tags: left})
 		}
 	}
 	return shared, own
+}
+
+// severalIn names the tags that have more than one value in some track.
+func severalIn(tracks []model.TrackRow) map[string]bool {
+	out := map[string]bool{}
+	for _, track := range tracks {
+		for name, values := range track.Tags {
+			out[name] = out[name] || len(values) > 1
+		}
+	}
+	return out
+}
+
+// trackName tells a track of an album apart: "3 · Rain", with several discs
+// "2.3 · Rain", without a title its file.
+func trackName(track model.TrackRow, discs bool) string {
+	if track.Title == "" {
+		return track.Name
+	}
+	number := strconv.Itoa(track.Number)
+	if discs {
+		number = fmt.Sprintf("%d.%s", max(track.Disc, 1), number)
+	}
+	return number + " · " + track.Title
 }
 
 // lines splits lyrics into lines, each with its time if it has one.

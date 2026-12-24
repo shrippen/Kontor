@@ -6,6 +6,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/services/menu"
+	"kontor/internal/services/watch"
 )
 
 // The tiles say in a sentence what the numbers of the menu stand for.
@@ -22,7 +23,7 @@ func TestTiles(t *testing.T) {
 		{model.Count{All: 1200, Ready: 1200}, model.Count{}, model.Count{All: 1, Coverless: 1},
 			[]string{"1.200 bereit", "Gerade nichts Neues.", "1 ohne Cover"}},
 	} {
-		tiles := view{Lang: "de", Menu: menu.Counts{Inbox: c.inbox, News: c.news, Upkeep: c.upkeep}}.Tiles(unread{}, 0)
+		tiles := view{Lang: "de", Menu: menu.Counts{Inbox: c.inbox, News: c.news, Upkeep: c.upkeep}}.Tiles(unread{}, watch.Doubt{})
 		var says []string
 		var counts []int
 		for _, one := range tiles {

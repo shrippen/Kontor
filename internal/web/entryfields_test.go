@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"database/sql"
 	"html"
 	"net/http/httptest"
 	"net/url"
@@ -33,6 +34,13 @@ func fullDraft() model.Draft {
 // drafted serves the entry page of a draft with these sources.
 func drafted(t *testing.T, draft model.Draft, sources ...model.DraftSource) *httptest.Server {
 	t.Helper()
+	server, _ := draftedIn(t, draft, sources...)
+	return server
+}
+
+// draftedIn is drafted with the database behind it.
+func draftedIn(t *testing.T, draft model.Draft, sources ...model.DraftSource) (*httptest.Server, *sql.DB) {
+	t.Helper()
 	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "prepare/Fog", ".flac", 3)
@@ -56,7 +64,7 @@ func drafted(t *testing.T, draft model.Draft, sources ...model.DraftSource) *htt
 			t.Fatal(err)
 		}
 	}
-	return serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)))
+	return serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))), d
 }
 
 var (

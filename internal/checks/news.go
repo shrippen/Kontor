@@ -63,12 +63,60 @@ func News(watched []model.Watched, groups map[string][]model.ReleaseGroup, known
 		}
 		fresh = append(fresh, *news)
 	}
-	byDate := func(a, b model.News) int {
-		return cmp.Or(strings.Compare(a.Group.FirstDate, b.Group.FirstDate), strings.Compare(a.Group.Title, b.Group.Title), strings.Compare(a.Group.ID, b.Group.ID))
-	}
 	slices.SortFunc(announced, byDate)
 	slices.SortFunc(fresh, func(a, b model.News) int { return byDate(b, a) })
 	return fresh, announced
+}
+
+// byDate orders releases by date, then by name.
+func byDate(a, b model.News) int {
+	return cmp.Or(strings.Compare(a.Group.FirstDate, b.Group.FirstDate), strings.Compare(a.Group.Title, b.Group.Title), strings.Compare(a.Group.ID, b.Group.ID))
+}
+
+// Hold moves what may not be out yet from fresh to announced, soonest first:
+// on 2026-12-23 a release of "2026" or "2026-12" waits there.
+func Hold(fresh, announced []model.News, today string) (out, soon []model.News) {
+	soon = slices.Clone(announced)
+	for _, news := range fresh {
+		if pending(news.Group.FirstDate, today) {
+			soon = append(soon, news)
+			continue
+		}
+		out = append(out, news)
+	}
+	slices.SortFunc(soon, byDate)
+	return out, soon
+}
+
+// Begun counts the announced that may be out by now: of "2026" or "2026-12"
+// that year or month runs.
+func Begun(announced []model.News, today string) int {
+	n := 0
+	for _, news := range announced {
+		if begun(news.Group.FirstDate, today) {
+			n++
+		}
+	}
+	return n
+}
+
+// Undated finds what News leaves out only for want of a date: of groups,
+// which have none and could be new else, those of a wanted kind.
+func Undated(watched []model.Watched, groups map[string][]model.ReleaseGroup) model.Undated {
+	out := model.Undated{Groups: map[string]bool{}}
+	for _, artist := range watched {
+		has := false
+		for _, g := range groups[artist.ID] {
+			if !wantedKind(g, artist.Kinds) {
+				continue
+			}
+			has, out.Groups[g.ID] = true, true
+		}
+		if has {
+			out.By = append(out.By, artist)
+		}
+	}
+	return out
 }
 
 // add notes who it is new for: an artist by name, a label or series beside
@@ -138,6 +186,17 @@ func after(date, today string) bool {
 	return date > today[:min(len(date), len(today))]
 }
 
+// pending says whether a release may not be out yet: dated after today, or
+// with a month or year that runs.
+func pending(date, today string) bool {
+	return after(date, today) || begun(date, today)
+}
+
+// begun says whether a month or year without a day runs today.
+func begun(date, today string) bool {
+	return date != "" && len(date) < len(today) && strings.HasPrefix(today, date)
+}
+
 // Discography sorts the release groups of an artist into sections by kind,
 // each newest first, and counts those the library holds (L-06).
 func Discography(groups []model.ReleaseGroup, known Known) (sections []model.Section, have int) {
@@ -148,7 +207,7 @@ func Discography(groups []model.ReleaseGroup, known Known) (sections []model.Sec
 		if ok {
 			have++
 		}
-		byKind[kind] = append(byKind[kind], model.Work{Group: g, Folder: folder, Got: known.Got[g.ID], Coming: known.Today != "" && after(g.FirstDate, known.Today)})
+		byKind[kind] = append(byKind[kind], model.Work{Group: g, Folder: folder, Got: known.Got[g.ID], Coming: known.Today != "" && pending(g.FirstDate, known.Today)})
 	}
 
 	for kind, works := range byKind {

@@ -17,8 +17,8 @@
   {{if $b.Unchaptered}}<p>{{t $l "book.unchaptered"}}</p>{{end}}
   {{if .Folded}}<details class="fold"><summary>{{t $l "book.chapters.all" (num $l (len .Chapters))}}</summary>{{template "chapters" (list $l .Chapters)}}</details>{{else if .Chapters}}{{template "chapters" (list $l .Chapters)}}{{else if $b.Again}}<p>{{t $l "book.unread"}}</p>{{else if not $b.Unchaptered}}<p>{{t $l "book.nochapters"}}</p>{{end}}</section>
 
-  {{if .Volumes}}<section><h2 class="h-label">{{t $l "book.volumes" (index $b.Series 0).Name}}</h2>
-  <div class="strip-covers is-wide">{{range .Volumes}}<a class="cover" href="{{bookURL $.Data.Library .Folder}}">{{template "titled" (list .Color (thumbURL $.Data.Library .Folder) .Title)}}<b>{{.Title}}</b>{{with (index .Series 0).Part}}<small>{{t $l "book.volume" .}}</small>{{end}}</a>{{end}}</div>
+  {{if .Volumes.Near}}<section><h2 class="h-label">{{t $l "book.volumes" .Volumes.Series}}</h2>
+  <div class="strip-covers is-wide">{{range .Volumes.Near}}<a class="cover" href="{{bookURL $.Data.Library .Folder}}">{{template "titled" (list .Color (thumbURL $.Data.Library .Folder) .Title)}}<b>{{.Title}}</b>{{with (index .Series 0).Part}}<small>{{t $l "book.volume" .}}</small>{{end}}</a>{{end}}</div>
   {{if .AllVolumes}}<p><a href="{{shelfURL .Library}}{{.AllVolumes}}">{{t $l "book.volumes.all"}}</a></p>{{end}}</section>{{end}}
 
   <section><h2 class="h-label">{{t $l "tab.dateien"}}</h2>

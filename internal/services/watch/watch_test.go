@@ -284,13 +284,13 @@ func TestLacks(t *testing.T) {
 		if err != nil || found[ann] != want {
 			t.Errorf("%s: %q, %v, want %q", when, found[ann], err, want)
 		}
-		n, err := w.Unsure()
-		if err != nil || (n == 0) != (want == LackNothing || want == LackLate) {
-			t.Errorf("%s: %d not known, %v", when, n, err)
+		doubt, err := w.Doubt() // as of today: nothing is late yet
+		if err != nil || doubt.Unasked != (want == LackAnswer) || doubt.Lacking != (want == LackFailed || want == LackRest) {
+			t.Errorf("%s: %+v, %v", when, doubt, err)
 		}
 	}
-	if n, err := w.Unsure(); err != nil || n != 0 {
-		t.Errorf("nobody is watched: %d, %v", n, err)
+	if doubt, err := w.Doubt(); err != nil || doubt != (Doubt{}) {
+		t.Errorf("nobody is watched: %+v, %v", doubt, err)
 	}
 	if err := w.Watch(model.WatchArtist, []model.Artist{{ID: ann, Name: "Ann"}}); err != nil {
 		t.Fatal(err)

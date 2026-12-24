@@ -187,6 +187,17 @@ func (r *Watched) Recent() (map[string][]model.ReleaseGroup, error) {
 		JOIN watched w ON w.artist_id = d.artist_id WHERE d.date >= substr(w.since, 1, length(d.date))`)
 }
 
+// Undated returns by artist the release groups without a date that the
+// library lacks and the owner did not hide, unless another watched one has a
+// date for them.
+func (r *Watched) Undated() (map[string][]model.ReleaseGroup, error) {
+	return r.groups(`SELECT d.artist_id, group_id, title, type, secondary, date, artist FROM discography d
+		JOIN watched w ON w.artist_id = d.artist_id WHERE d.date = ''
+		AND group_id NOT IN (SELECT group_id FROM albums)
+		AND group_id NOT IN (SELECT group_id FROM news_seen WHERE state = ?)
+		AND group_id NOT IN (SELECT k.group_id FROM discography k JOIN watched kw ON kw.artist_id = k.artist_id WHERE k.date <> '')`, model.NewsHidden)
+}
+
 // GroupsOf returns the release groups of one artist.
 func (r *Watched) GroupsOf(id string) ([]model.ReleaseGroup, error) {
 	found, err := r.groups("SELECT artist_id, group_id, title, type, secondary, date, artist FROM discography WHERE artist_id = ?", id)

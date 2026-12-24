@@ -45,6 +45,9 @@ tile.inbox.one: "%s braucht dich"
 tile.news: Neu erschienen
 tile.news.none: Gerade nichts Neues.
 tile.news.unsure: "Noch nicht alle gefragt."
+tile.news.lacking: "Auskunft unvollständig oder alt."
+tile.news.maybe: "Nichts sicher Neues."
+tile.news.undated: "Nichts Neues mit Datum."
 tile.news.latest: "zuletzt „%s“"
 tile.upkeep: Aufzuräumen
 tile.upkeep.none: Alles in Ordnung.
@@ -126,6 +129,7 @@ books.single: Einzeln
 books.byseries: Nach Reihe
 books.volume: 1 Band
 books.volumes: "%s Bände"
+books.volumes.of: "%s von %s Bänden"
 books.alone: Ohne Reihe
 books.none: Kein Buch passt zu dieser Suche.
 books.empty: "Noch kein Buch eingelesen. Hier erscheinen deine Hörbücher, sobald das erste da ist."
@@ -303,7 +307,9 @@ watch.new.hint: "Neue Alben von allen, die du beobachtest."
 watch.new.show: "Was erschienen ist"
 watch.nonew: Hier erscheinen neue Alben von allen, die du beobachtest.
 watch.announced: Angekündigt
-watch.announced.hint: "Neue Alben, die noch kommen."
+watch.announced.hint: "Neue Alben, die noch kommen oder deren Tag nicht feststeht."
+watch.undated: "Alben ohne Datum fehlen: %s. Sie zählen nicht als neu."
+watch.maybe: "Alben mit ungenauem Datum, die schon erschienen sein können: %s."
 watch.announced.none: "Nichts angekündigt."
 watch.unsure: "Von %s fehlt noch die Auskunft. Vielleicht gibt es dort Neues."
 watch.unsure.show: "Von wem?"
@@ -826,6 +832,10 @@ entry.stale: "Der Ordner hält andere Dateien als beim Lesen der Angaben. Vielle
 entry.keep: Angaben behalten
 entry.lacks: "Für das Formular fehlen noch Titel oder Künstler: unter „Alle Angaben ändern“ ergänzen und speichern."
 entry.open: Formular bei MusicBrainz öffnen
+entry.count.track: "1 Titel"
+entry.count.tracks: "%s Titel"
+entry.count.disc: "1 Disc"
+entry.count.discs: "%s Discs"
 entry.harmony: Mit Harmony nachschlagen
 entry.harmony.hint: Harmony holt die Angaben von Tidal, Deezer, Bandcamp und anderen und füllt das Formular selbst aus. Es führt nicht hierher zurück; trage die neue ID im Eingang ein.
 entry.harmony.none: Mit einer Quelle (im Eingang) oder einem Barcode kann auch Harmony das Album nachschlagen.

@@ -71,7 +71,7 @@
         <label><span class="sr-only">{{t $l "entry.number"}}</span><input class="input" name="{{$i}}.{{$j}}.nummer" value="{{.Number}}" maxlength="20" autocomplete="off"></label>
         <label><span class="sr-only">{{t $l "col.title"}}</span><input class="input" name="{{$i}}.{{$j}}.titel" value="{{.Title}}" maxlength="1000" autocomplete="off"></label>
         <label><span class="sr-only">{{t $l "col.artist"}}</span><input class="input" name="{{$i}}.{{$j}}.kuenstler" value="{{.Artist}}" maxlength="1000" autocomplete="off"></label>
-        <span class="sub">{{clock .Length}}</span></li>{{end}}</ol></fieldset>{{end}}
+        <span class="sub">{{template "entry-length" .Length}}</span></li>{{end}}</ol></fieldset>{{end}}
     <div class="btn-row wide"><button class="btn btn-accent btn-sm">{{t $l "entry.save"}}</button></div>
   </form>
   <form method="post" action="/eingang/eintragen/lesen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.reread"}}</button></form></div>
@@ -82,6 +82,9 @@
 {{else if not .Working}}<form class="btn-row" method="post" action="/eingang/eintragen/lesen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-accent btn-sm">{{t $l "entry.read"}}</button></form>{{end}}
 </div>
 {{end}}{{end}}
+
+{{/* entry-length is the length of a track, "–" for one that is not known. */}}
+{{define "entry-length"}}{{if .}}{{clock .}}{{else}}–{{end}}{{end}}
 
 {{/* entry-result is the entry as it will be sent, and its button: (language, page). */}}
 {{define "entry-result"}}{{$l := index . 0}}{{with index . 1}}<aside class="entry-result stack" id="absenden" aria-labelledby="absenden-titel"><h2 class="h-label" id="absenden-titel">{{t $l "entry.result"}}</h2>
@@ -100,7 +103,8 @@
     {{with .Links}}<dt>{{t $l "entry.links"}}</dt><dd>{{range .}}<div>{{.}}</div>{{end}}</dd>{{end}}
     {{if .Seed}}<dt>{{t $l "entry.note"}}</dt><dd class="arrival-said">{{.Note}}</dd>{{end}}</dl>
     {{range $i, $disc := .Discs}}<h3 class="h-label">{{t $l "entry.disc" (num $l (add $i 1))}}{{with .Format}} · {{.}}{{end}}{{with .Title}} · {{.}}{{end}}</h3>
-    <ol class="entry-listing">{{range .Tracks}}<li><span>{{or .Number "–"}}</span><span>{{or .Title "–"}}<small>{{.Artist}}</small></span><span>{{clock .Length}}</span></li>{{end}}</ol>{{end}}</div>
+    <ol class="entry-listing">{{range .Tracks}}<li><span>{{or .Number "–"}}</span><span>{{or .Title "–"}}<small>{{.Artist}}</small></span><span>{{template "entry-length" .Length}}</span></li>{{end}}</ol>{{end}}</div>
+  {{if .Discs}}<p class="sub">{{if eq .Tracks 1}}{{t $l "entry.count.track"}}{{else}}{{t $l "entry.count.tracks" (num $l .Tracks)}}{{end}}, {{if eq (len .Discs) 1}}{{t $l "entry.count.disc"}}{{else}}{{t $l "entry.count.discs" (num $l (len .Discs))}}{{end}}</p>{{end}}
   <div class="btn-row">
   {{if .Seed}}<form method="post" action="{{.FormURL}}" target="_blank" rel="noopener noreferrer">{{range .Seed}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="btn btn-accent">{{t $l "entry.open"}}</button></form>{{end}}
   {{with .Harmony}}<a class="btn btn-outline btn-sm" href="{{.}}" target="_blank" rel="noopener noreferrer">{{t $l "entry.harmony"}}</a>{{end}}

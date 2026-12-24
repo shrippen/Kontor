@@ -47,7 +47,9 @@ type Overview struct {
 	Fresh       []model.News
 	Announced   []model.News
 	Watched     []Profile
-	Unsure      int          // of them, whose releases are not surely all known
+	Unsure      int // of them, whose releases are not surely all known
+	Undated     model.Undated
+	Maybe       int          // of Announced: may be out by now
 	Suggestions []Suggestion // the favourites first, then by albums
 	Favourites  bool         // they are asked for
 	Unread      error        // why that failed last, or nil
@@ -65,7 +67,12 @@ func (s *Service) Overview() (Overview, error) {
 	if err != nil {
 		return Overview{}, err
 	}
-	watched, fresh, announced, _, err := s.news(credits, time.Now())
+	now := time.Now()
+	watched, fresh, announced, _, err := s.news(credits, now)
+	if err != nil {
+		return Overview{}, err
+	}
+	undated, err := s.undated()
 	if err != nil {
 		return Overview{}, err
 	}
@@ -73,18 +80,39 @@ func (s *Service) Overview() (Overview, error) {
 	s.mu.Lock()
 	liked, unread := s.liked, s.unread
 	s.mu.Unlock()
-	out := Overview{Fresh: fresh, Announced: announced, Suggestions: suggest(credits, watched, liked), Favourites: s.likes != nil, Unread: unread, Unsure: len(lacks), CanFetch: s.getter.Ready()}
+	today := now.Format(model.DateFormat)
+	fresh, announced = checks.Hold(fresh, announced, today)
+	out := Overview{Maybe: checks.Begun(announced, today), Fresh: fresh, Announced: announced, Undated: undated, Suggestions: suggest(credits, watched, liked), Favourites: s.likes != nil, Unread: unread, Unsure: len(lacks), CanFetch: s.getter.Ready()}
 	for _, w := range watched {
 		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.failure(w.ID).err, Lack: lacks[w.ID]})
 	}
 	return out, nil
 }
 
-// Unsure is of how many watched artists new releases may be missing: only
-// with none is "nothing new" known.
-func (s *Service) Unsure() (int, error) {
+// Doubt is why "nothing new" may say too much.
+type Doubt struct {
+	Unasked bool // somebody watched was never asked
+	Lacking bool // of somebody the answer failed, is old or is cut short
+	Undated bool // releases without a date are lacking
+}
+
+// Doubt reads what is in the way of "nothing new".
+func (s *Service) Doubt() (Doubt, error) {
 	lacks, err := s.lacks(time.Now())
-	return len(lacks), err
+	if err != nil {
+		return Doubt{}, err
+	}
+	undated, err := s.undated()
+	if err != nil {
+		return Doubt{}, err
+	}
+
+	out := Doubt{Undated: len(undated.Groups) > 0}
+	for _, lack := range lacks {
+		out.Unasked = out.Unasked || lack == LackAnswer
+		out.Lacking = out.Lacking || lack != LackAnswer
+	}
+	return out, nil
 }
 
 // lacks are the watched artists of whom something may be missing, and why.
@@ -125,8 +153,11 @@ func (s *Service) Fresh() (model.Count, error) {
 	if err != nil {
 		return model.Count{}, err
 	}
-	_, fresh, _, _, err := s.news(credits, time.Now())
-	out := model.Count{All: len(fresh)}
+	now := time.Now()
+	_, fresh, announced, _, err := s.news(credits, now)
+	today := now.Format(model.DateFormat)
+	fresh, announced = checks.Hold(fresh, announced, today)
+	out := model.Count{All: len(fresh), Maybe: checks.Begun(announced, today)}
 	if len(fresh) > 0 {
 		out.Latest = fresh[0].Group.Title
 	}
@@ -157,6 +188,20 @@ func (s *Service) news(credits []model.Credit, now time.Time) (watched []model.W
 	}
 	fresh, announced = checks.News(watched, groups, known)
 	return
+}
+
+// undated reads the releases that only a date keeps from being new. It does
+// without the albums: every start page asks.
+func (s *Service) undated() (model.Undated, error) {
+	watched, err := s.store.All()
+	if err != nil {
+		return model.Undated{}, err
+	}
+	groups, err := s.store.Undated()
+	if err != nil {
+		return model.Undated{}, err
+	}
+	return checks.Undated(watched, groups), nil
 }
 
 // states is how each release handed to the downloads stands there.
@@ -311,7 +356,24 @@ func (s *Service) Discography(id string) (Discography, error) {
 	}
 	out.Sections, out.Have = checks.Discography(groups, checks.Known{Owned: owned(credits), Got: states(fetched), Today: time.Now().Format(model.DateFormat)})
 	out.CanFetch = s.getter.Ready() && out.Name != id // it is asked for by name
+	if err := s.markDateless(out.Sections); err != nil {
+		return out, err
+	}
 	return out, s.color(out.Sections)
+}
+
+// markDateless marks the works the news count as lacking a date.
+func (s *Service) markDateless(sections []model.Section) error {
+	undated, err := s.undated()
+	if err != nil {
+		return err
+	}
+	for _, section := range sections {
+		for i := range section.Works {
+			section.Works[i].Dateless = undated.Groups[section.Works[i].Group.ID]
+		}
+	}
+	return nil
 }
 
 // Sure says whether what the page does not list is surely not there.

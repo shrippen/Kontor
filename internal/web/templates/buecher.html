@@ -12,7 +12,7 @@
   </form>
 
   {{if .Groups}}
-  <div class="series-shelf">{{range .Groups}}<section><h2 class="h-label">{{if .Series}}{{.Series}} · {{if eq .Count 1}}{{t $l "books.volume"}}{{else}}{{t $l "books.volumes" (num $l .Count)}}{{end}}{{else}}{{t $l "books.alone"}} · {{num $l .Count}}{{end}}</h2>
+  <div class="series-shelf">{{range .Groups}}<section><h2 class="h-label">{{if .Series}}{{.Series}} · {{if lt (len .Books) .Count}}{{t $l "books.volumes.of" (num $l (len .Books)) (num $l .Count)}}{{else if eq .Count 1}}{{t $l "books.volume"}}{{else}}{{t $l "books.volumes" (num $l .Count)}}{{end}}{{else}}{{t $l "books.alone"}} · {{num $l .Count}}{{end}}</h2>
     {{template "book-wall" (list $l $.Data.Library .Books .Series)}}</section>{{end}}</div>
   {{else if .Books}}{{template "book-wall" (list $l .Library .Books "")}}
   {{else if .All}}{{template "empty" (list (t $l "books.none") (shelfURL .Library) (t $l "books.reset"))}}
