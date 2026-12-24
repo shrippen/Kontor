@@ -84,10 +84,12 @@ func TestBackRun(t *testing.T) {
 	}
 }
 
-// The newest goes first. What cannot be taken back stays with the reason and
-// holds up no other; what the owner undid meanwhile is no failure.
-func TestBackRunLeft(t *testing.T) {
-	w, _ := movedAll(t, map[string]string{"[A]": "A", "[B]": "B", "[C]": "C", "[D]": "D", "[E]": "E"})
+// hindered is a library whose run 1 moved the books A to E. Run 2 wrote B
+// since, somebody changed C, and a file lies where D came from. stand are the
+// changes of run 1.
+func hindered(t *testing.T) (w intake, stand []model.Change) {
+	t.Helper()
+	w, _ = movedAll(t, map[string]string{"[A]": "A", "[B]": "B", "[C]": "C", "[D]": "D", "[E]": "E"})
 	stand, err := w.Back(novels, 1)
 	if err != nil || len(stand) != 5 || stand[0].Folder != "Ann/E" || stand[4].Folder != "Ann/A" {
 		t.Fatalf("%+v %v", stand, err)
@@ -102,8 +104,14 @@ func TestBackRunLeft(t *testing.T) {
 	}
 	write(t, w.annPath("C/desc.txt"), "by hand")
 	write(t, w.annPath("[D]/new.txt"), "in the way")
-
 	w.restart(t)
+	return w, stand
+}
+
+// The newest goes first. What cannot be taken back stays with the reason and
+// holds up no other; what the owner undid meanwhile is no failure.
+func TestBackRunLeft(t *testing.T) {
+	w, stand := hindered(t)
 	begin := w.holding(t)
 	if err := w.AskBack(novels, 1); err != nil {
 		t.Fatal(err)
@@ -119,8 +127,15 @@ func TestBackRunLeft(t *testing.T) {
 	if err != nil || len(now.Skipped) != 3 || now.Skipped[2].Change != stand[3].ID {
 		t.Errorf("%+v %v", now, err)
 	}
+}
 
-	// With the reasons gone, the rest follows.
+// With the reasons gone, the rest follows.
+func TestBackRunRest(t *testing.T) {
+	w, _ := hindered(t)
+	w.holding(t)()
+	if got := w.back(t, 1); got != "2 of 5, D old, C since, B later" {
+		t.Error(got)
+	}
 	if got := w.back(t, 2); got != "1 of 1" {
 		t.Error(got)
 	}

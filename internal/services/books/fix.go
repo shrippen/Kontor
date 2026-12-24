@@ -60,6 +60,8 @@ const (
 	fixName    FixWhy = "name"    // not in UTF-8
 	fixFull    FixWhy = "full"    // files lie where it would go, of no book
 	fixOne     FixWhy = "one"     // the disk takes both folders for one
+	fixMixed   FixWhy = "mixed"   // its files name different books
+	fixBeside  FixWhy = "beside"  // Err, a file above its folder, may be its
 	fixOpen    FixWhy = "open"    // a change of the book is not over
 	fixFailed  FixWhy = "failed"  // see Err
 )
@@ -348,7 +350,11 @@ func (l *shelf) saveText(fix TextFix, run int64) error {
 		return errChanged
 	}
 
-	if to, err := l.placeNow(fix.book); err != nil || path.Dir(to) != fix.want {
+	now, err := l.readNow(fix.book)
+	if err != nil {
+		return err
+	}
+	if to, err := l.placeNow(fix.book, now); err != nil || path.Dir(to) != fix.want {
 		return cmp.Or(err, errChanged)
 	}
 
@@ -368,9 +374,8 @@ func (l *shelf) saveText(fix TextFix, run int64) error {
 	return l.Changes.Apply(planned.ID)
 }
 
-// placeNow is where the m4b of a book belongs by the tags its files have now.
-// They must be readable, as they were at the last scan, and name an author.
-func (l *shelf) placeNow(book model.BookEntry) (string, error) {
+// readNow reads the tags the files of a book have now.
+func (l *shelf) readNow(book model.BookEntry) (model.Folder, error) {
 	var audio []model.File
 	for _, file := range book.Files {
 		if scan.Music(file.Name) {
@@ -378,11 +383,13 @@ func (l *shelf) placeNow(book model.BookEntry) (string, error) {
 		}
 	}
 	found, err := scan.Read(l.Folders, model.Place{Root: model.RootLibrary, Rel: book.Folder}, audio)
-	if err != nil {
-		return "", err
-	}
 	inOrder(found.Tracks)
+	return found, err
+}
 
+// placeNow is where the m4b of a book belongs by the tags readNow found. They
+// must be readable, as they were at the last scan, and name an author.
+func (l *shelf) placeNow(book model.BookEntry, found model.Folder) (string, error) {
 	now := described(found)
 	now.Narrators = book.Narrators // may be from reader.txt
 	if now.Broken > 0 {
@@ -476,6 +483,9 @@ func (f *fixing) read(changes int) {
 func skipped(folder string, err error) FixSkip {
 	if left, ok := errors.AsType[leftOut](err); ok {
 		return FixSkip{Folder: folder, Why: FixWhy(left)}
+	}
+	if file, ok := errors.AsType[beside](err); ok {
+		return FixSkip{Folder: folder, Why: fixBeside, Err: string(file)}
 	}
 	for _, known := range []struct {
 		err error

@@ -45,6 +45,15 @@ type fixData struct {
 	Refused string // why the last request was, a key of fixRefused, or ""
 }
 
+// askData is the page that asks before a run begins. The buttons of the list
+// have confirm; Return on a tick has not, and must not move all at once.
+type askData struct {
+	Library string
+	Kind    model.HintKind
+	Action  string
+	Picks   []string // the values of pickField, sent again
+}
+
 type textRow struct {
 	books.TextFix
 	Was, Will string // some of the text, as other programs show it and as it will be
@@ -152,6 +161,10 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 		}
 
 		library := r.PathValue("library")
+		if len(picks) > 0 && r.PostFormValue("confirm") != confirmed {
+			s.render(w, r, "buchfrage", "nav.upkeep", askData{Library: library, Kind: kind, Action: r.URL.EscapedPath(), Picks: r.PostForm[pickField]})
+			return
+		}
 		query := url.Values{"art": {string(kind)}}
 		err := ask(library, picks)
 		if errors.Is(err, books.ErrNonePicked) {
