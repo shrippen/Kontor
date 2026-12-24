@@ -86,6 +86,7 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 		return Result{}, err
 	}
 	now, bare, err := scan.List(ctx, s.folders, model.RootLibrary)
+	shut, err := scan.Open(err)
 	if err != nil {
 		return Result{}, err
 	}
@@ -94,8 +95,12 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 		return Result{}, err
 	}
 
-	if len(now) == 0 && len(before) > 0 {
+	kept, gone := unseen(before, now, shut)
+	if len(now) == 0 && len(gone) > 0 {
 		return Result{}, ErrEmpty
+	}
+	if err := s.keepShut(shut); err != nil {
+		return Result{}, err
 	}
 
 	again, err := s.again()
@@ -103,38 +108,34 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 		return Result{}, err
 	}
 
-	var changed, gone []string
+	var changed []string
 	for folder, list := range now {
 		if again[folder] || !scan.Same(before[folder], list) {
 			changed = append(changed, folder)
 		}
 	}
-	for folder := range before {
-		if _, ok := now[folder]; !ok {
-			gone = append(gone, folder)
-		}
-	}
 	slices.Sort(changed)
 	s.progress.reading(0, len(changed))
 
-	result := Result{Albums: len(now), Read: len(changed), Gone: len(gone)}
+	result := Result{Albums: len(now) + len(kept), Read: len(changed), Gone: len(gone)}
 	if err := s.readAll(ctx, changed, now); err != nil {
 		return result, err
 	}
 	if err := s.albums.Drop(gone); err != nil {
 		return result, err
 	}
-	return result, s.proposals(now, bare)
+	maps.Copy(now, kept)
+	return result, s.proposals(now, bare, shut)
 }
 
 // proposals stores what the maintenance pages show and propose beyond each album's
 // own files: the folder the rules want, the folders without music, the
 // lyrics left in them, and the albums' plain lyrics.
-func (s *Service) proposals(albums, bare map[string][]model.File) error {
+func (s *Service) proposals(albums, bare map[string][]model.File, shut model.Shut) error {
 	if err := s.want(); err != nil {
 		return err
 	}
-	if err := s.albums.SetTree(bare, checks.Unread(bare), checks.Foreign(scan.Music, albums, bare)); err != nil {
+	if err := s.albums.SetTree(bare, append(checks.Unread(bare), shut...), checks.Foreign(scan.Music, albums, bare)); err != nil {
 		return err
 	}
 	rest := checks.Leftovers(slices.Collect(maps.Keys(albums)), bare)
@@ -263,13 +264,20 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	for _, c := range cards {
 		taken[c.Folder] = true
 	}
+	shut, err := s.albums.Shut()
+	if err != nil {
+		return nil, err
+	}
+	hidden, others := shut.Set(), checks.DiscsOf(shut)
+	// What is not seen now is no copy: the other one may be all there is.
+	cards = slices.DeleteFunc(cards, func(c model.Card) bool { return hidden.Holds(c.Folder) })
 	var out []model.Hint
 	for _, c := range cards {
 		want := wanted[c.Folder]
 		if taken[want.Path] {
 			want = model.Wanted{}
 		}
-		out = append(out, checks.Hints(c, want)...)
+		out = append(out, checks.Hints(known(c, want, hidden, others))...)
 	}
 	contents, err := s.albums.Contents()
 	if err != nil {
@@ -282,11 +290,7 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	if err != nil {
 		return nil, err
 	}
-	folders := make([]string, 0, len(cards))
-	for _, c := range cards {
-		folders = append(folders, c.Folder)
-	}
-	out = append(out, checks.Bare(rest, folders)...)
+	out = append(out, checks.Bare(rest, slices.Collect(maps.Keys(taken)))...)
 
 	strays, err := s.albums.Strays()
 	if err != nil {

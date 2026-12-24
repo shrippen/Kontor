@@ -291,6 +291,21 @@ func TestSpeed(t *testing.T) {
 	for _, path := range []string{"/eingang", "/", "/?farbe=words", "/bibliothek", "/bibliothek?ansicht=liste&sortierung=artist", "/bibliothek?q=album%2012", "/wartung", "/wartung?art=noid"} {
 		timed(t, server, path)
 	}
+	if err := albums.SetShut(speedShut("Artist")); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/", "/wartung"} {
+		timed(t, server, path)
+	}
+}
+
+// speedShut are many folders nobody may look into, as after a copy that lost the
+// rights of each.
+func speedShut(artist string) (out model.Shut) {
+	for i := range 500 {
+		out = append(out, fmt.Sprintf("%s %d/Scans %d", artist, i%200, i))
+	}
+	return out
 }
 
 // speedTries is how often a slow page is asked again: other work on the machine

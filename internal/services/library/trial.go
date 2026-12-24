@@ -23,7 +23,7 @@ type Trial struct {
 	OffNow  int // whose folder is not where today's rules want it
 	Off     int // the same with the other rules
 	Renamed int // whose files get other names, told by the first; the folder stays
-	Clashes int // of Moves: the folder is another album's, or several want it
+	Clashes int // of Moves: the folder is another album's, several want it, or nobody can look into it
 	NoPath  int // albums whose tags give no path, also where it is so today
 	Moves   []Move
 }
@@ -125,8 +125,13 @@ func (s *Service) Try(text string) (Trial, error) {
 		out.count(f, now, then)
 	}
 
+	shut, err := s.albums.Shut()
+	if err != nil {
+		return Trial{}, err
+	}
+	hidden := shut.Set()
 	for i, m := range out.Moves {
-		if users.clash(m.Folder, m.New) {
+		if users.clash(m.Folder, m.New) || m.New != "" && hidden.Touches(m.New) {
 			out.Moves[i].Clash = true
 			out.Clashes++
 		}

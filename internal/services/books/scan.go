@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"log/slog"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -81,6 +82,7 @@ func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]mo
 		return Result{}, nil, err
 	}
 	audio, bare, err := scan.List(ctx, lib.Folders, model.RootLibrary)
+	shut, err := scan.Open(err)
 	if err != nil {
 		return Result{}, nil, err
 	}
@@ -89,8 +91,13 @@ func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]mo
 		return Result{}, nil, err
 	}
 	now := gather(audio, bare)
-	if len(now) == 0 && len(before) > 0 {
+	maps.DeleteFunc(now, func(folder string, _ []model.File) bool { return lacksDisc(folder, shut) })
+	kept, gone := unseen(before, now, shut)
+	if len(now) == 0 && len(gone) > 0 {
 		return Result{}, nil, errEmpty
+	}
+	if err := lib.keepShut(shut); err != nil {
+		return Result{}, nil, err
 	}
 	again, unsure, err := s.again(lib)
 	if err != nil {
@@ -105,13 +112,7 @@ func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]mo
 		}
 	}
 	lib.partial.Store(partial)
-	var gone []string
-	for folder := range before {
-		if now[folder] == nil {
-			gone = append(gone, folder)
-		}
-	}
-	return Result{Books: len(now), Read: len(todo), Gone: len(gone)}, todo, lib.Books.Drop(gone)
+	return Result{Books: len(now) + kept, Read: len(todo), Gone: len(gone)}, todo, lib.Books.Drop(gone)
 }
 
 // identify makes sure the folder is not another than the one adopted. Unlike

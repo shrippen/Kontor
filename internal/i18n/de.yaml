@@ -330,6 +330,7 @@ inbox.byfingerprint: über den Fingerabdruck gefunden
 inbox.sure: sicher
 inbox.choose: wählen
 inbox.problem: Problem
+inbox.shut: "Kontor darf in %s nicht hineinsehen. Gib ihm das Recht, den Ordner zu lesen und zu betreten; dann sucht es von selbst."
 inbox.nothing: Nichts gefunden
 inbox.action: Aktion
 inbox.preview: Vorschau
@@ -475,8 +476,8 @@ folders.all: Alle
 folders.empty: Leere Ordner
 folders.isempty: leer
 folders.isempty.long: Dieser Ordner ist leer.
-folders.unread: versteckter Inhalt
-folders.unread.long: Hier liegt ein versteckter Ordner oder eine unfertige Kopie. Kontor hat den Inhalt nicht gelesen.
+folders.unread: nicht gelesener Inhalt
+folders.unread.long: Hier liegt ein versteckter Ordner, eine unfertige Kopie oder ein Ordner, in den Kontor nicht hineinsehen darf. Kontor hat den Inhalt nicht gelesen.
 folders.isforeign: fremd
 folders.none: Nichts gefunden.
 folders.top: Bibliothek
@@ -541,6 +542,11 @@ scan.of: "Liest die Bibliothek ein: %s von %s Alben"
 scan.done: Eingelesen.
 scan.reload: Seite neu laden
 scan.failed: "Einlesen gescheitert: %s"
+shut.strip: "Nicht ganz eingelesen. Ordner, in die Kontor nicht hineinsehen darf: %s."
+shut.title: "Nicht ganz eingelesen: Kontor darf in manche Ordner nicht hineinsehen."
+shut.advice: "Lass sie, wo sie sind, und gib Kontor das Recht, sie zu lesen und zu betreten. Bis dahin bleibt stehen, was Kontor daraus kennt."
+shut.waits: "So lange lagert es von selbst nichts ein und lädt nichts herunter, denn das Album könnte dort liegen."
+shut.folders: "Ordner: %s"
 scan.looking: Sucht nach Neuem in der Bibliothek …
 scan.lost: Der Server antwortet nicht mehr auf die Frage nach dem Stand.
 nav.history: Verlauf

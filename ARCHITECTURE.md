@@ -99,6 +99,11 @@ edit, cover, lyrics, moving folders, undo):
 - An edit that `files/apply` would refuse because of its format or an M4A tag is refused at the preview
   (`Fits`, which lets TagLib try on a copy without sound in the temporary folder of the system). What
   that does not look for is refused while writing, and the files stay as they were.
+- A scan leaves out a folder it has no right to look into and goes on (`files/scan/list.go`,
+  `ShutError`); any other error ends it, as it may be of the whole disk. The store keeps these
+  folders (`model.Shut`) until a scan can read them. What the catalogue has of them stays, and
+  who takes the catalogue for complete asks for them first: hints, moves, imports and downloads
+  that start by themselves.
 - Undo is a change like any other: the reverse steps, checked against the files as
   they are now. If a file is no longer exactly what the change wrote, it is refused.
 - Unfinished changes of a library are repaired before anything else may write in it; another
