@@ -1,6 +1,7 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}{{$lib := .Library}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "care.title" .Library}}</h1>
-<p class="sub">{{if .Hints}}{{t $l "care.sum" (num $l .Hints) (num $l .Books)}}{{else if .Empty}}{{t $l "books.empty"}}{{else if not .Partial}}{{t $l "upkeep.none"}}{{end}}</p></div></div>
+<p class="sub">{{if .Hints}}{{t $l "care.sum" (num $l .Hints) (num $l .Books)}}{{else if .Empty}}{{t $l "books.empty"}}{{else if not (or .Partial $.Shut)}}{{t $l "upkeep.none"}}{{end}}</p></div></div>
+{{template "shut" $}}
 
 <p class="sub">{{t $l "care.readonly"}} <a href="{{shelfURL .Library}}">{{t $l "care.books"}}</a></p>
 {{if .Partial}}<p class="callout callout-warn" role="status">{{t $l "care.partial"}}</p>{{end}}

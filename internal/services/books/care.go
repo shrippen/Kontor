@@ -26,22 +26,22 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 		return nil, 0, err
 	}
 	partial := lib.partial.Load()
-	cards, err := lib.Books.Cards()
-	if err != nil {
-		return nil, 0, err
-	}
-	files, err := lib.Books.Files()
+	cards, files, rooms, err := lib.known()
 	if err != nil {
 		return nil, 0, err
 	}
 
-	rooms := lib.rooms(cards)
 	for i, book := range cards {
 		if book.Again {
 			unread++
 		}
 		book.Files = asBook(files[book.Folder])
-		hints = append(hints, hintsOf(book, rooms[i])...)
+		told := hintsOf(book, rooms[i])
+		if rooms[i].shut != nil {
+			// That its folder is another than the wanted one is still known.
+			told = slices.DeleteFunc(told, func(h model.BookHint) bool { return h.Kind != model.BookHintFolder && slices.Contains(moving, h.Kind) })
+		}
+		hints = append(hints, told...)
 	}
 	if partial {
 		hints = slices.DeleteFunc(hints, func(h model.BookHint) bool { return slices.Contains(moving, h.Kind) })
@@ -51,7 +51,7 @@ func (s *Service) Hints(library string) (hints []model.BookHint, unread int, err
 
 // rooms says of each of all the books of a library where it belongs, by its
 // tags alone, and which others are in its way.
-func (l *shelf) rooms(cards []model.BookEntry) []room {
+func (l *shelf) rooms(cards []model.BookEntry, shut model.Shut) []room {
 	spots, below := make([]spot, len(cards)), map[string]bool{} // the very folders others lie in
 	for i, book := range cards {
 		spots[i].folder = book.Folder
@@ -64,7 +64,12 @@ func (l *shelf) rooms(cards []model.BookEntry) []room {
 	}
 	occupied, out := taken(spots), make([]room, len(cards))
 	for i, book := range cards {
-		out[i] = room{want: spots[i].want, taken: occupied[i], holds: below[book.Folder]}
+		out[i] = room{want: spots[i].want, taken: occupied[i], holds: below[book.Folder], shut: shut.By(book.Folder)}
+		if spots[i].want != "" {
+			out[i].shut = append(out[i].shut, shut.By(spots[i].want)...)
+		}
+		slices.Sort(out[i].shut)
+		out[i].shut = slices.Compact(out[i].shut)
 	}
 	return out
 }
@@ -176,9 +181,10 @@ func oneName(folder string) string {
 // room is what the folder of a book and the one it belongs into have to do
 // with other books.
 type room struct {
-	want  string // where it belongs, "" when the rules cannot tell
-	taken bool   // want is another's, see taken
-	holds bool   // others lie in the folder of the book
+	want  string     // where it belongs, "" when the rules cannot tell
+	taken bool       // want is another's, see taken
+	holds bool       // others lie in the folder of the book
+	shut  model.Shut // folders nobody may look into, at either place
 }
 
 // hintsOf says of one book only what is known: a cover or a tag may lie in what

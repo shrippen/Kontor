@@ -12,7 +12,7 @@
 
 | Nr. | Anforderung | Prio | Phase |
 |---|---|---|---|
-| L-01 | Alle Musikdateien einlesen; Änderungen von außen beim Abgleich erkennen (gebaut: `kontor scan`, erstmals 68 min, danach 34 s) | M | 1 |
+| L-01 | Alle Musikdateien einlesen; Änderungen von außen beim Abgleich erkennen (gebaut: `kontor scan`, erstmals 68 min, danach 34 s; einen Ordner ohne Leserecht lässt es aus, behält, was daraus bekannt war, und nennt ihn auf der Seite, bis er lesbar ist) | M | 1 |
 | L-02 | Aus der beets-`library.db` Aufnahmedatum, Quelle und Instrumental-Kennzeichen übernehmen (gebaut: `kontor beets`) | M | 1 |
 | L-03 | Regal: alle Alben nach Jahrzehnt, färbbar nach Cover, Qualität, Lyrics (gebaut) | M | 1 |
 | L-04 | Bibliothek als Coverwand und Liste; filtern, sortieren, suchen (gebaut, ohne Auswahl für Sammelaktionen) | M | 1 |

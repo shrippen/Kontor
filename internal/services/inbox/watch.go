@@ -45,12 +45,16 @@ func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 
 // refresh does the search, except in prepare, and returns what each folder holds now.
 func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.Found, error) {
-	current, err := s.holding(ctx)
+	current, shut, err := s.seeing(ctx)
 	if err != nil {
 		return nil, err
 	}
 	stored, err := s.matches.All()
 	if err != nil {
+		return nil, err
+	}
+
+	if err := s.keepShut(shut, stored, now); err != nil {
 		return nil, err
 	}
 
@@ -76,7 +80,7 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 
 	var gone []string
 	for folder := range stored {
-		if _, ok := current[folder]; !ok {
+		if _, ok := current[folder]; !ok && !shut.Touches(folder) {
 			gone = append(gone, folder)
 		}
 	}
@@ -147,13 +151,11 @@ func (s *Service) damaged(ctx context.Context, folder string) []model.Damaged {
 	return out
 }
 
-// holding scans the inbox and returns what each folder of music holds now.
+// holding scans the inbox and returns what each folder of music holds now, but for
+// those not all of which can be seen.
 func (s *Service) holding(ctx context.Context) (map[string]model.Found, error) {
-	albums, bare, err := scan.List(ctx, s.folders, model.RootInbox)
-	if err != nil {
-		return nil, err
-	}
-	return units(s.rules.music(albums), s.rules.music(bare)), nil
+	current, _, err := s.seeing(ctx)
+	return current, err
 }
 
 // Mode says whether Watch also imports.

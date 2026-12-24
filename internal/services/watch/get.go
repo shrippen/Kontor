@@ -3,6 +3,7 @@ package watch
 import (
 	"cmp"
 	"errors"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -26,8 +27,8 @@ var ErrNoRelease = errors.New("this artist has no such release")
 // the owner deleted stays away. Without a source all wait for a later pass:
 // a download nobody can fetch would only lie there.
 func (s *Service) fetchNew(now time.Time) error {
-	if !s.getter.Ready() {
-		return nil
+	if ready, err := s.ready(); !ready || err != nil {
+		return err
 	}
 	credits, err := s.albums.Credits()
 	if err != nil {
@@ -64,6 +65,19 @@ func (s *Service) fetchNew(now time.Time) error {
 		}
 	}
 	return nil
+}
+
+// ready says whether what seems to lack may be fetched now: there is a source, and it
+// does not lie in a folder nobody may look into.
+func (s *Service) ready() (bool, error) {
+	if !s.getter.Ready() {
+		return false, nil
+	}
+	shut, err := s.albums.Shut()
+	if shut = shut.Told(); len(shut) > 0 {
+		slog.Warn("no new release is fetched while folders of the library cannot be read", "folders", shut)
+	}
+	return len(shut) == 0, err
 }
 
 // fetch queues a release and keeps that it did. In between, a crash fetches

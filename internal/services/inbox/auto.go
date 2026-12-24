@@ -30,7 +30,18 @@ const (
 // by an ask, origin owner): it waits for "Einlagern" or a new plan; what
 // an import of its own left planned does not hold it. A failure to reach MusicBrainz is tried again on
 // the next pass. The imported files leave the inbox (LASTENHEFT O-7).
+//
+// It imports nothing while folders of the library cannot be read: the album may lie
+// in one of them.
 func (s *Service) importSure(ctx context.Context, now time.Time, current map[string]model.Found) error {
+	shut, err := s.albums.Shut()
+	if err != nil {
+		return err
+	}
+	if shut = shut.Told(); len(shut) > 0 {
+		slog.Warn("nothing is imported by itself while folders of the library cannot be read", "folders", shut)
+		return nil
+	}
 	found, err := s.matches.All()
 	if err != nil {
 		return err

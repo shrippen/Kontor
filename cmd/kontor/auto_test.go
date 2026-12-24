@@ -497,3 +497,33 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+// A sure album may be in the library already, in a folder nobody may look into: it
+// waits until that can be read. The owner is not held up.
+func TestImportSureShut(t *testing.T) {
+	a, _, matches := autoApp(t, "auto/new album")
+	later := searchAll(t, a)
+	makeSure(t, matches, map[string]float64{"auto/new album": 100})
+	for _, c := range []struct {
+		shut model.Shut
+		want int
+	}{{model.Shut{"Ann"}, 0}, {nil, 1}} {
+		if err := repos.NewAlbums(a.db).SetShut(c.shut); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.inbox.Pass(t.Context(), later, inbox.AlsoImport); err != nil {
+			t.Fatal(err)
+		}
+		if n := carried(t, a); n != c.want {
+			t.Errorf("%q: %d imports, want %d", c.shut, n, c.want)
+		}
+	}
+}
+
+// kontor scan names what it could not read.
+func TestScanTellsShut(t *testing.T) {
+	var out strings.Builder
+	if err := tellShut(&out, model.Shut{"Ann/Fog"}); err != nil || !strings.Contains(out.String(), "Ann/Fog") {
+		t.Errorf("%q %v", out.String(), err)
+	}
+}

@@ -201,3 +201,25 @@ func TestWatchLearnedName(t *testing.T) {
 		t.Errorf("%q %v", page.Name, err)
 	}
 }
+
+// What seems to lack may lie in a folder nobody may look into: nothing is fetched by
+// itself until it can be read.
+func TestFetchShut(t *testing.T) {
+	w := newWorld(t)
+	watchToFetch(t, w, model.WatchFetch)
+	w.getter.ready = true
+	now := time.Now()
+	if err := w.albums.SetShut(model.Shut{"Ann"}); err != nil {
+		t.Fatal(err)
+	}
+	if w.pass(t, now); len(w.getter.queued) != 0 {
+		t.Errorf("queued %q", w.getter.queued)
+	}
+	// What a check of the disk left at the top has no albums.
+	if err := w.albums.SetShut(model.Shut{"lost+found"}); err != nil {
+		t.Fatal(err)
+	}
+	if w.pass(t, now); len(w.getter.queued) != 1 {
+		t.Errorf("queued %q", w.getter.queued)
+	}
+}

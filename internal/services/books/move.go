@@ -76,16 +76,12 @@ func (s *Service) Folders(library string) (FolderList, error) {
 // misplaced is what the catalogue alone knows for Folders.
 func (l *shelf) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
 	partial := l.partial.Load()
-	cards, err := l.Books.Cards()
-	if err != nil {
-		return nil, nil, err
-	}
-	files, err := l.Books.Files()
+	cards, files, rooms, err := l.known()
 	if err != nil {
 		return nil, nil, err
 	}
 
-	rooms, up := l.rooms(cards), parentsOf(cards)
+	up := parentsOf(cards)
 	parts, again := partsOf(cards)
 	way := waysOf(cards, rooms)
 	for i, book := range cards {
@@ -98,7 +94,7 @@ func (l *shelf) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
 			why = fixParts
 		}
 		if why != "" {
-			one := FixSkip{Folder: book.Folder, Why: why, Want: rooms[i].want}
+			one := FixSkip{Folder: book.Folder, Why: why, Want: rooms[i].want, Files: rooms[i].inWay(why)}
 			if why == fixTaken {
 				one.By = way.of(i)
 			}
