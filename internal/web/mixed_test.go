@@ -92,3 +92,16 @@ func TestArrivalMixed(t *testing.T) {
 		t.Error("still in the inbox")
 	}
 }
+
+// Where each file has its chapter as the album, the table does not push all
+// else off the page.
+func TestArrivalMixedMany(t *testing.T) {
+	a := newArrivals(t)
+	for i := range 8 {
+		a.add(t, strconv.Itoa(i+1)+".mp3", "Chapter "+strconv.Itoa(i+1), "Ann")
+	}
+	body := a.page(t, arrivalAt("", heap), "Weitere verschiedene Angaben: 3")
+	if before, _, _ := strings.Cut(body, "Weitere verschiedene"); !strings.Contains(before, "Chapter 5</td>") || strings.Contains(before, "Chapter 6</td>") {
+		t.Error("not the first five at once")
+	}
+}

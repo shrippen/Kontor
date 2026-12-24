@@ -262,7 +262,7 @@ func (s *Service) StoreMixed(folder string, id int64, shown string) error {
 	if found.Mix != nil && found.Mix.Seen() != shown {
 		return ErrMixed
 	}
-	return s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(context.Context) error { return s.takeIn(found, id) }})
+	return s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(context.Context) error { return s.takeSaid(found, id, shown) }})
 }
 
 // takeIn is the job behind AskStore. A crash before the book leaves the list
@@ -272,6 +272,13 @@ func (s *Service) takeIn(book Arrival, id int64) error {
 		return &storeError{error: err, plan: id}
 	}
 	return s.in.Waiting.Drop(book.Folder)
+}
+
+// takeSaid is takeIn with what the owner said yes to, "" if nothing was asked.
+func (s *Service) takeSaid(book Arrival, id int64, shown string) error {
+	s.in.agree(id, shown)
+	defer s.in.done(id)
+	return s.takeIn(book, id)
 }
 
 // storeError is why a preview was not taken in.

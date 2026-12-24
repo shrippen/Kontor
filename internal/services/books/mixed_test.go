@@ -45,6 +45,17 @@ func TestStoreMixed(t *testing.T) {
 		"narrator as artist":   {files: []audio{{"Fog", "Ann"}, {"Fog", "Ann"}, {"Fog", "Rob"}}, mixed: true},
 		"an author unknown":    {files: []audio{{"Fog", "Ann"}, {"", "Bob"}}, mixed: true},
 		"discs":                {files: []audio{{"Fog (CD 1)", "Ann"}, {"Fog (Disc 2)", "Ann"}, {"Fog - CD 3", "Ann"}, {"fog  disc 4 of 4", "Ann"}, {"Fog_CD5", "Ann"}, {"Fog (CD 6) [Whole]", "Ann"}}},
+		"discs, title behind":  {files: []audio{{"Saga CD 1 (Fog)", "Ann"}, {"Saga CD 2 (Sea)", "Ann"}}, mixed: true},
+		"discs, title in []":   {files: []audio{{"Krimi (CD 1) [Fog]", "Ann"}, {"Krimi (CD 1) [Sea]", "Ann"}}, mixed: true},
+		"disc comma title":     {files: []audio{{"Saga (CD 1, Fog)", "Ann"}, {"Saga (CD 2, Sea)", "Ann"}}, mixed: true},
+		"discs first, two":     {files: []audio{{"CD1 - Fog", "Ann"}, {"CD1 - Sea", "Ann"}}, mixed: true},
+		"disc in a word":       {files: []audio{{"Disc One", "Ann"}, {"Disc Two", "Ann"}}, mixed: true},
+		"discs, unabridged":    {files: []audio{{"Fog (CD 1) [Whole]", "Ann"}, {"Fog (CD 2) [whole]", "Ann"}, {"Fog (CD 3)", "Ann"}}},
+		"discs, comma":         {files: []audio{{"Fog (Disc 1 of 2, Unabridged)", "Ann"}, {"Fog (Disc 2 of 2, Unabridged)", "Ann"}}},
+		"discs alone":          {files: []audio{{"CD 1", "Ann"}, {"[CD 2/3]", "Ann"}, {"Disc 3", "Ann"}}},
+		"discs first":          {files: []audio{{"CD1 - Fog", "Ann"}, {"CD 2: Fog", "Ann"}, {"(CD 3) Fog", "Ann"}, {"Fog", "Ann"}}},
+		"authors, case":        {files: []audio{{"Fog", "Ann; Bob"}, {"Fog", "Bob; ann"}, {"Fog", "ann; Bob"}}},
+		"authors, form":        {files: []audio{{"Fog", "Paul; \u00d6rn"}, {"Fog", "Paul; O\u0308rn"}}},
 		"no album":             {files: []audio{{"Fog", "Ann"}, {"", "Ann"}, {"", ""}}},
 		"case and form":        {files: []audio{{"F\u00f6g", "J\u00f6rg"}, {"FO\u0308G", "jo\u0308rg"}}},
 		"authors, other order": {files: []audio{{"Fog", "Ann; Bob"}, {"Fog", "Bob; Ann"}}},
@@ -154,7 +165,7 @@ func TestStoreMixedOldList(t *testing.T) {
 	if err := w.AskStore(heap, found.Change.ID); !errors.Is(err, ErrNotNow) {
 		t.Errorf("nobody knows what the files name: %v", err)
 	}
-	if err := w.Unasked(found.Change.ID); !errors.Is(err, ErrMixed) {
+	if err := w.changes[novels].Apply(found.Change.ID); !errors.Is(err, ErrNotNow) {
 		t.Errorf("the same on the command line: %v", err)
 	}
 	w.pass(t)

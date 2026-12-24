@@ -762,7 +762,8 @@ arrival.gone.weg-eingaben: "This book is no longer in the inbox: its folder was 
 arrival.gone.eingelagert: "This book is stored already. What you had changed in the fields since is not saved."
 arrival.apart: "The files lie in several subfolders that are not named like discs. Check that this really is one book."
 arrival.mixed: "The files in this folder name different albums or authors. Kontor joins them into one single m4b all the same: if they are several books, put each into a folder of its own."
-arrival.mixed.titles: "A single book names different albums too if each file has its chapter as the album."
+arrival.mixed.titles: "A single book names different albums too if each file has its chapter as the album, or its discs have unusual names, such as \"Disc One\"."
+arrival.mixed.more: "More that differ: %s"
 arrival.mixed.authors: "A single book names different authors too if some files have the narrator in the artist field."
 arrival.joining: "Joining the files: %s %%"
 arrival.done: The preview is ready.

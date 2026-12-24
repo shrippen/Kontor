@@ -58,6 +58,7 @@ type inbox struct {
 	Inbox
 	mu     sync.Mutex
 	joined map[string]Progress // by folder, in percent
+	agreed map[int64]string    // the previews that are taken in now, with what the owner said yes to
 }
 
 // UseInbox has the libraries take in what lies in their folders of the inbox.
@@ -68,7 +69,12 @@ func (s *Service) UseInbox(in Inbox) {
 	if in.Fixes == nil {
 		in.Fixes = jobs.New()
 	}
-	s.in = &inbox{Inbox: in, joined: map[string]Progress{}}
+	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, agreed: map[int64]string{}}
+	for _, lib := range s.shelves {
+		if lib.Changes != nil {
+			lib.Changes.Guard(s.mayStore)
+		}
+	}
 }
 
 // Watch keeps the list of waiting books up to date until ctx ends. It takes

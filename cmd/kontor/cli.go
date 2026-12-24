@@ -455,9 +455,6 @@ func (a *app) onChange(out io.Writer, command, number string) error {
 	}
 	switch command {
 	case "apply":
-		if err := a.books.Unasked(id); err != nil {
-			return err
-		}
 		if err := service.Apply(id); err != nil {
 			return err
 		}

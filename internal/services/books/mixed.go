@@ -21,24 +21,37 @@ import (
 // that they are one, or was shown something else.
 var ErrMixed = errors.New("the files name different albums or authors")
 
-// What an album name says at its end of a disc: "Fog (CD 1)", "Fog_CD2 [Whole]",
-// "Fog - Disc 2 of 3".
+// What an album name says of a disc, at its end or, by some programs, first:
+//
+//	Fog (CD 1)   Fog_CD2 [Whole]   Fog (Disc 2 of 3, Whole)   CD1 - Fog   CD 1
 const (
-	markOpen  = `(?i)[\s\-–—:,_(\[]+(?:`
-	markWords = `cd|dis[ck]`
-	markEnd   = `)[ ._-]*(?:\d{1,3}|\b[ivx]+\b)(?:\s*(?:of|von|/)\s*\d{1,3})?[\s)\]]*(?:[(\[][^)\]]*[)\]]\s*)*$`
+	discNo    = `(?:cd|dis[ck])[ ._-]*(?:\d{1,3}|\b[ivx]+\b)(?:\s*(?:of|von|/)\s*\d{1,3})?`
+	discAfter = `((?:,[^)\]]*)?[\s)\]]*(?:[(\[][^)\]]*[)\]]\s*)*)` // what stands behind it
 )
 
-var discMark = regexp.MustCompile(markOpen + markWords + markEnd)
+var (
+	discLast  = regexp.MustCompile(`(?i)[\s\-–—:,_(\[]+` + discNo + discAfter + `$`)
+	discFirst = regexp.MustCompile(`(?i)^[(\[]*` + discNo + `(?:$|[\s)\]\-–—:,_]+)`)
+)
 
-// unmarked is a title in the form to compare, without a mark at its end.
-func unmarked(title string, mark *regexp.Regexp) string {
-	return oneName(mark.ReplaceAllString(strings.Join(strings.Fields(title), " "), ""))
+// discless is a title in the form to compare, without the disc. rest is what
+// stood behind that: "whole", or the title of the book, "Saga CD 1 (Fog)".
+func discless(title string) (name, rest string) {
+	title = strings.Join(strings.Fields(title), " ")
+	if found := discLast.FindStringSubmatchIndex(title); found != nil {
+		title, rest = title[:found[0]], title[found[2]:found[3]]
+	}
+	return oneName(discFirst.ReplaceAllString(title, "")), oneName(strings.Trim(rest, " ,()[]"))
 }
 
 // writers is a list of names in the form to compare.
 func writers(names []string) string {
-	return oneName(strings.Join(slices.Sorted(slices.Values(names)), ";"))
+	var out []string
+	for _, name := range names {
+		out = append(out, oneName(name))
+	}
+	slices.Sort(out)
+	return strings.Join(out, ";")
 }
 
 // saidBy is what a file names.
@@ -48,17 +61,18 @@ func saidBy(track model.Track) model.BookSaid {
 }
 
 // mixed says whether files name more than one album, and more than one author.
-// A disc mark, case and Unicode form aside: "Fog (CD 1)" and "fog - Disc 2" are
-// one. A file that names none says nothing.
+// The disc, case and Unicode form aside: "Fog (CD 1)" and "fog - Disc 2" are one.
+// A file that names none says nothing.
 func mixed(said []model.BookSaid) (titles, authors bool) {
-	seenTitles, seenAuthors := map[string]bool{}, map[string]bool{}
+	names, rests, people := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, one := range said {
-		seenTitles[unmarked(one.Title, discMark)] = true
-		seenAuthors[writers(one.Authors)] = true
+		name, rest := discless(one.Title)
+		names[name], rests[rest], people[writers(one.Authors)] = true, true, true
 	}
-	delete(seenTitles, "")
-	delete(seenAuthors, "")
-	return len(seenTitles) > 1, len(seenAuthors) > 1
+	for _, seen := range []map[string]bool{names, rests, people} {
+		delete(seen, "")
+	}
+	return len(names) > 1 || len(rests) > 1, len(people) > 1
 }
 
 // Mix is what the files of a folder name, if that may be several books.
@@ -86,7 +100,8 @@ func mixOf(book model.WaitingBook) *Mix {
 			continue
 		}
 		said = append(said, *file.Said)
-		key := unmarked(file.Said.Title, discMark) + "\n" + writers(file.Said.Authors)
+		name, rest := discless(file.Said.Title)
+		key := strings.Join([]string{name, rest, writers(file.Said.Authors)}, "\n")
 		i, known := at[key]
 		if !known {
 			i, at[key] = len(out.Groups), len(out.Groups)
@@ -99,6 +114,15 @@ func mixOf(book model.WaitingBook) *Mix {
 	}
 	return &out
 }
+
+// mixShown is how many groups a page shows before the others fold.
+const mixShown = 5
+
+// First are the groups a page shows at once, Others those it folds.
+func (m Mix) First() []MixGroup { return m.Groups[:min(len(m.Groups), mixShown)] }
+
+// Others are the groups after the First.
+func (m Mix) Others() []MixGroup { return m.Groups[len(m.First()):] }
 
 // Seen names what a page showed of it, so a word of the owner holds for no other.
 func (m Mix) Seen() string {
@@ -113,20 +137,60 @@ func heard(book model.WaitingBook) bool {
 	return !slices.ContainsFunc(book.Files[:book.Audio], func(f model.BookFile) bool { return f.Said == nil })
 }
 
-// Unasked refuses the preview of a waiting book that needs the word of the
-// owner, for a caller that cannot show him what its files name.
-func (s *Service) Unasked(id int64) error {
-	if s.in == nil {
+// several says whether a change takes more than one file from the inbox. One
+// alone cannot be of two books.
+func several(planned model.Change) bool {
+	taken := map[string]bool{}
+	for _, step := range planned.Steps {
+		if step.From.Root == model.RootInbox {
+			taken[step.From.Rel] = true
+		}
+	}
+	return len(taken) > 1
+}
+
+// mayStore refuses a change that takes files from the inbox, unless it is the
+// newest preview of a waiting book, all of which is known, and which is one book
+// or what the owner said yes to. Every import comes through here, by a page or by
+// the command line; other changes pass.
+func (s *Service) mayStore(planned model.Change) error {
+	if !several(planned) {
 		return nil
 	}
 	waiting, err := s.in.Waiting.All()
 	if err != nil {
 		return err
 	}
-	for _, book := range waiting {
-		if book.Plan == id && (!heard(book) || mixOf(book) != nil) {
-			return fmt.Errorf("%w: take the book in on its page in the inbox", ErrMixed)
-		}
+	i := slices.IndexFunc(waiting, func(book model.WaitingBook) bool { return book.Plan == planned.ID })
+	switch {
+	case i < 0:
+		return ErrNoPlan
+	case waiting[i].Problem != "":
+		return ErrProblem
+	case !heard(waiting[i]):
+		return ErrNotNow
+	}
+	if mix := mixOf(waiting[i]); mix != nil && mix.Seen() != s.in.said(planned.ID) {
+		return fmt.Errorf("%w: take the book in on its page in the inbox", ErrMixed)
 	}
 	return nil
+}
+
+// agree notes what the owner said yes to, for as long as it is taken in.
+func (in *inbox) agree(plan int64, shown string) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	in.agreed[plan] = shown
+}
+
+func (in *inbox) said(plan int64) string {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	return in.agreed[plan]
+}
+
+func (in *inbox) done(plan int64) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	delete(in.agreed, plan)
 }

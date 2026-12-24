@@ -94,7 +94,8 @@ type Service struct {
 	writer  Writer
 	folders files.Folders
 	applied func(folders []string)
-	music   *Service // see Require; nil: nothing else is needed
+	guard   func(model.Change) error // see Guard; nil: nothing is asked
+	music   *Service                 // see Require; nil: nothing else is needed
 }
 
 // New returns the service.
@@ -106,6 +107,11 @@ func New(changes *repos.Changes, mark *repos.Mark, writer Writer, folders files.
 // altered the library or was taken back. It runs under the lock and must not block. Set it
 // before the first change.
 func (s *Service) OnApplied(tell func(folders []string)) { s.applied = tell }
+
+// Guard has allow called with every planned change that is to be carried out,
+// whoever asks for it; an error refuses it. A repair, which finishes what was
+// allowed, and an undo are not asked about. Set it before the first change.
+func (s *Service) Guard(allow func(model.Change) error) { s.guard = allow }
 
 func (s *Service) announce(change model.Change) {
 	if s.applied == nil || !touchesLibrary(change) {
@@ -393,6 +399,11 @@ func (s *Service) applyLocked(id int64) error {
 	}
 	if change.State != model.StatePlanned {
 		return fmt.Errorf("apply change %d (%s): %w", id, change.State, ErrState)
+	}
+	if s.guard != nil {
+		if err := s.guard(change); err != nil {
+			return fmt.Errorf("apply change %d: %w", id, err)
+		}
 	}
 	// Never half: an old preview is planned anew, not carried out.
 	if change.Kind == model.ChangeImport && !plan.Cleared(change) {

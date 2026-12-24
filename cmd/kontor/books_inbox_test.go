@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -117,9 +119,9 @@ func TestApplyMixed(t *testing.T) {
 	}
 	folders := testkit.Folders(t)
 	config(t, folders, false)
-	books := addBooks(t, folders)
+	library := addBooks(t, folders)[model.RootLibrary]
 	kontor(t, "adopt", booksName)
-	testkit.Audio(t, filepath.Join(books[model.RootLibrary], "Cy/Old/Old.m4b"), nil)
+	testkit.Audio(t, filepath.Join(library, "Cy/Old/Old.m4b"), nil)
 	const folder = "auto/books/Weather"
 	for name, album := range map[string]string{"1.mp3": "Fog", "2.mp3": "Sea"} {
 		testkit.Audio(t, filepath.Join(folders[model.RootInbox], folder, name), model.Tags{"ALBUM": {album}})
@@ -138,9 +140,34 @@ func TestApplyMixed(t *testing.T) {
 	if err := a.books.Pass(ctx, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	id := previewed(t, a, folder)
-	err = a.onChange(&bytes.Buffer{}, "apply", strconv.FormatInt(id, 10))
-	if err == nil || exists(filepath.Join(books[model.RootLibrary], "Ann Lee")) {
-		t.Errorf("taken in: %v", err)
+	apply := func(id int64, want error) {
+		t.Helper()
+		err := run(ctx, []string{"apply", strconv.FormatInt(id, 10)}, &bytes.Buffer{})
+		if !errors.Is(err, want) || exists(filepath.Join(library, "Ann Lee")) {
+			t.Errorf("apply %d: %v, want %v", id, err, want)
+		}
 	}
+	first := previewed(t, a, folder)
+	apply(first, books.ErrMixed)
+
+	// Older previews are still planned, and nobody asks for them any more.
+	if err := a.books.Save(folder, books.Edits{books.FieldYear: "2020"}); err != nil {
+		t.Fatal(err)
+	}
+	apply(first, books.ErrNoPlan)
+	second := previewed(t, a, folder)
+	apply(first, books.ErrNoPlan)
+
+	// What could not be read for a moment is not known to be one book.
+	link := filepath.Join(folders[model.RootInbox], folder, "x.mp3")
+	if err := os.Symlink("nowhere", link); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.books.Pass(ctx, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	apply(second, books.ErrProblem)
 }
