@@ -46,6 +46,7 @@ type Service struct {
 	config   string // the folder of kontor.yaml; "": its rules cannot be saved
 	progress progress
 	edits    edits
+	shown    remembered // the example of the path rules
 }
 
 // New returns the service; rules say where an album belongs.
@@ -224,7 +225,7 @@ func (s *Service) escaped(f first, among *paths.Catalogue) (string, error) {
 	if errors.Is(err, paths.ErrTags) {
 		return "", nil
 	}
-	if err != nil || !strings.EqualFold(path.Dir(general), f.folder) {
+	if err != nil || !strings.EqualFold(model.FolderForm(path.Dir(general)), model.FolderForm(f.folder)) {
 		return "", err
 	}
 	return when, nil

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/settings"
 )
@@ -26,7 +27,7 @@ type Trial struct {
 	Clashes int // of Moves: the folder is another album's, several want it, or nobody can look into it
 	NoPath  int // albums whose tags give no path, also where it is so today
 	Moves   []Move
-	Example Example // the first of Moves that can move, else an album that stays
+	Example Example // an album that moves, of Moves if one can, else one that stays
 }
 
 // Move is an album the other rules want elsewhere than today's do.
@@ -108,9 +109,12 @@ func (s *Service) Try(text string) (Trial, error) {
 		return Trial{}, err
 	}
 
+	slices.SortFunc(firsts, func(a, b first) int { return cmp.Compare(a.folder, b.folder) })
+
 	users := usersOf(folders)
 	out := Trial{Albums: len(firsts)}
-	for _, f := range firsts {
+	thens := make([]spot, len(firsts))
+	for i, f := range firsts {
 		now, err := place(s.rules, f, among)
 		if err != nil {
 			return Trial{}, err
@@ -119,6 +123,7 @@ func (s *Service) Try(text string) (Trial, error) {
 		if err != nil {
 			return Trial{}, errors.Join(ErrRules, err)
 		}
+		thens[i] = then
 		users.want(f.folder, then.dir)
 		out.count(f, now, then)
 	}
@@ -134,17 +139,30 @@ func (s *Service) Try(text string) (Trial, error) {
 			out.Clashes++
 		}
 	}
-	slices.SortFunc(out.Moves, func(a, b Move) int { return cmp.Compare(a.Folder, b.Folder) })
+	return out, s.name(&out, pick(firsts, thens, out.Moves, users, hidden))
+}
 
-	names, err := s.names()
+// name adds what the albums of a trial and its example are called, and the
+// colour of the example's cover.
+func (s *Service) name(out *Trial, example Example) error {
+	names := map[string]Example{}
+	err := s.albums.Names(func(folder, artist, title string) {
+		names[folder] = Example{Artist: artist, Title: title}
+	})
 	if err != nil {
-		return Trial{}, err
+		return err
 	}
 	for i, m := range out.Moves {
-		out.Moves[i].Title = names.albums[m.Folder].title
+		out.Moves[i].Title = names[m.Folder].Title
 	}
-	out.Example, err = s.example(rules, names, out.Moves)
-	return out, err
+
+	if example.Folder == "" {
+		return nil
+	}
+	colors, err := s.albums.Colors([]string{example.Folder})
+	example.Artist, example.Title, example.Color = names[example.Folder].Artist, names[example.Folder].Title, colors[example.Folder]
+	out.Example = example
+	return err
 }
 
 // rulesOf reads path rules; ErrRules when they cannot be used.
@@ -183,13 +201,18 @@ func (t *Trial) count(f first, now, then spot) {
 // spot is where rules want a track; empty when its tags give no path.
 type spot struct{ dir, file string }
 
-// place works out where rules want an album, told by its first track.
+// place works out where rules want an album, told by its first track. An
+// album in that very folder, however its letters are written, stays in it.
 func place(rules *paths.Rules, f first, among *paths.Catalogue) (spot, error) {
 	track, err := rules.TrackAmong(f.tags, path.Ext(f.name), among, f.folder)
 	if errors.Is(err, paths.ErrTags) {
 		return spot{}, nil
 	}
-	return spot{dir: path.Dir(track), file: path.Base(track)}, err
+	dir := path.Dir(track)
+	if model.SameFolder(dir, f.folder) {
+		dir = f.folder
+	}
+	return spot{dir: dir, file: path.Base(track)}, err
 }
 
 // users counts for a folder the album in it, read or not, and those that want
@@ -199,7 +222,7 @@ type users map[string]int
 func usersOf(folders []string) users {
 	out := users{}
 	for _, folder := range folders {
-		out[folder]++
+		out[model.FolderForm(folder)]++
 	}
 	return out
 }
@@ -207,12 +230,12 @@ func usersOf(folders []string) users {
 // want takes in that the album in from is wanted in to; "" is no folder.
 func (u users) want(from, to string) {
 	if to != "" && to != from {
-		u[to]++
+		u[model.FolderForm(to)]++
 	}
 }
 
 // clash says whether the album in from cannot go to to: another one is there,
 // or wants to go there too.
 func (u users) clash(from, to string) bool {
-	return to != "" && to != from && u[to] > 1
+	return to != "" && to != from && u[model.FolderForm(to)] > 1
 }
