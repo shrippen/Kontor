@@ -46,6 +46,7 @@ tile.news: Newly released
 tile.news.none: Nothing new right now.
 tile.news.unsure: "Not everyone was asked yet."
 tile.news.lacking: "Answers are incomplete or old."
+tile.news.maybe: "Nothing surely new."
 tile.news.undated: "Nothing new with a date."
 tile.news.latest: "latest “%s”"
 tile.upkeep: To tidy up
@@ -308,6 +309,7 @@ watch.nonew: New albums of everyone you watch show up here.
 watch.announced: Announced
 watch.announced.hint: "New albums still to come, or without a certain day."
 watch.undated: "Albums without a date are lacking: %s. They do not count as new."
+watch.maybe: "Albums with a vague date that may be out already: %s."
 watch.announced.none: "Nothing announced."
 watch.unsure: "No full answer for %s yet. There may be something new."
 watch.unsure.show: "For whom?"

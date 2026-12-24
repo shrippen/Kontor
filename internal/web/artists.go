@@ -28,6 +28,7 @@ const (
 	wantField  = "qualitaet"
 	groupField = "werk"
 	listField  = "liste" // the view of the news the button is on, or ""
+	ofField    = "von"   // the artist whose page the button is on, or ""
 	queryField = "suche"
 	whatField  = "was" // artist, label or series
 
@@ -199,17 +200,23 @@ func (s *server) searchArtist(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) hideRelease(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
-	view, id := r.PostFormValue(listField), r.PostFormValue(idField)
-	back, err := s.besides(view, id)
+	id := r.PostFormValue(idField)
+	var back string
+	var err error
+	if artist := r.PostFormValue(ofField); artist != "" {
+		back, err = s.besidesWork(artist, r.PostFormValue(lookParam), id)
+	} else {
+		back, err = s.besides(r.PostFormValue(listField), id)
+	}
+
 	if err == nil {
 		err = s.artists.Hide(id)
 	}
 	s.goOn(w, r, back, err)
 }
 
-// besides is the address a view goes on at once a release is gone from it:
-// at the next one, else the one before, else at the top. It is read before
-// the release is hidden. The address is built here, none comes with the form.
+// besides is the address a view of the news goes on at once a release is
+// gone from it.
 func (s *server) besides(view, id string) (string, error) {
 	found, err := s.artists.Overview()
 	if err != nil {
@@ -220,16 +227,50 @@ func (s *server) besides(view, id string) (string, error) {
 		list = found.Announced
 	}
 
-	at := slices.IndexFunc(list, func(n model.News) bool { return n.Group.ID == id })
+	ids := make([]string, len(list))
+	for i, n := range list {
+		ids[i] = n.Group.ID
+	}
+	return besideIn(back, ids, id), nil
+}
+
+// besidesWork is the same for the page of an artist, where only the releases
+// without a date can be hidden: it goes on among them.
+func (s *server) besidesWork(artist, look, id string) (string, error) {
+	found, err := s.artists.Discography(artist)
+	if err != nil {
+		return "", err
+	}
+	var ids []string
+	for _, section := range found.Sections {
+		for _, work := range section.Works {
+			if work.Dateless {
+				ids = append(ids, work.Group.ID)
+			}
+		}
+	}
+
+	back := artistsPath + "/" + url.PathEscape(artist)
+	if look == missingLook {
+		back += "?" + lookParam + "=" + missingLook
+	}
+	return besideIn(back, ids, id), nil
+}
+
+// besideIn is the address of a list once id is gone from it: at the next
+// one, else the one before, else at the top. It is read before the release
+// is hidden. The address is built here, none comes with the form.
+func besideIn(back string, ids []string, id string) string {
+	at := slices.Index(ids, id)
 	switch {
-	case at < 0 || len(list) == 1:
-		return back, nil
-	case at+1 < len(list):
+	case at < 0 || len(ids) == 1:
+		return back
+	case at+1 < len(ids):
 		at++
 	default:
 		at--
 	}
-	return back + "#" + url.PathEscape(list[at].Group.ID), nil
+	return back + "#" + url.PathEscape(ids[at])
 }
 
 func (s *server) setProfile(w http.ResponseWriter, r *http.Request) {

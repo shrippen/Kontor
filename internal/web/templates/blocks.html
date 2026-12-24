@@ -27,6 +27,9 @@
 {{/* news-unsure says that something may be missing from a list: (language, newsData). */}}
 {{define "news-unsure"}}{{$l := index . 0}}{{with (index . 1).Unsure}}<p class="callout">{{t $l "watch.unsure" (num $l .)}} <a href="/neues/beobachtet">{{t $l "watch.unsure.show"}}</a></p>{{end}}{{end}}
 
+{{/* news-maybe leads to the announced that may be out by now: (language, newsData). */}}
+{{define "news-maybe"}}{{$l := index . 0}}{{with (index . 1).Maybe}}<p class="callout">{{t $l "watch.maybe" (num $l .)}} <a href="/neues/angekuendigt">{{t $l "watch.announced"}}</a></p>{{end}}{{end}}
+
 {{/* news-undated leads to releases that lack but have no date: (language, newsData). */}}
 {{define "news-undated"}}{{$l := index . 0}}{{with (index . 1).Undated}}{{if .Albums}}<p class="callout">{{t $l "watch.undated" (num $l .Albums)}}{{range .By}} <a href="/kuenstler/{{.ID}}?ansicht=fehlt">{{.Name}}</a>{{end}}{{with .More}} <a href="/neues/beobachtet">{{t $l "watch.more" (num $l .)}}</a>{{end}}</p>{{end}}{{end}}{{end}}
 

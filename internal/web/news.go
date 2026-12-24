@@ -49,6 +49,7 @@ type newsData struct {
 	Watched  int
 	Unsure   int // of them, whose releases are not surely all known
 	Undated  undated
+	Maybe    int // announced releases that may be out by now
 }
 
 // undated are the releases without a date, with the way to them: the first
@@ -72,9 +73,10 @@ func (s *server) newsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	data := shownNews(found.Fresh)
 	data.View, data.CanFetch, data.Watched, data.Unsure = "neu", found.CanFetch, len(found.Watched), found.Unsure
+	data.Maybe = found.Maybe
 	by := found.Undated.By
 	named := min(len(by), namesShown)
-	data.Undated = undated{Albums: found.Undated.Albums, By: by[:named], More: len(by) - named}
+	data.Undated = undated{Albums: len(found.Undated.Groups), By: by[:named], More: len(by) - named}
 	s.render(w, r, "neues", "watch.new", data)
 }
 

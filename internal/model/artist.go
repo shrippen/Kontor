@@ -125,8 +125,8 @@ type News struct {
 // Undated are the releases the library lacks that only a date keeps from
 // being new.
 type Undated struct {
-	Albums int
-	By     []Watched // who has one
+	Groups map[string]bool // their release groups
+	By     []Watched       // who has one
 }
 
 // Credit is what an album of the library says of its artist and its work.
@@ -142,9 +142,10 @@ type Work struct {
 	Group  ReleaseGroup
 	Folder string // "" when the library lacks it
 
-	Got    DownloadState // of its download, "" without one
-	Coming bool          // announced for a later day
-	Color  string        // of the cover of that album, "" without one
+	Got      DownloadState // of its download, "" without one
+	Coming   bool          // announced: may not be out yet
+	Dateless bool          // the news count it as lacking a date; it can be hidden
+	Color    string        // of the cover of that album, "" without one
 }
 
 // Section is the works of one kind, e.g. "Album · Live".

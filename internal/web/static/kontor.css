@@ -55,11 +55,11 @@ tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .reasons{overflow-wrap:anywhere}
 ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .news-wall{grid-template-columns:repeat(auto-fill,minmax(min(46%,12.5rem),1fr))}
-.news-wall .btn-row{gap:.2rem}.news-wall .btn-quiet{padding-inline:.35rem}
+:is(.news-wall .btn-row,.work-acts){gap:.2rem}:is(.news-wall,.work-acts) .btn-quiet{padding-inline:.35rem}
 .series-shelf .cover-cell{width:10.5rem}.series-shelf .cover-cell>.cover{width:auto}
 @media(max-width:640px){
   .series-shelf .cover-cell{width:calc(50% - .5rem)}
-  .news-wall .btn-accent{padding-inline:.6rem}.news-wall .btn-quiet{padding-inline:.1rem;letter-spacing:.04em}
+  :is(.news-wall,.work-acts) .btn-accent{padding-inline:.6rem}:is(.news-wall,.work-acts) .btn-quiet{padding-inline:.1rem;letter-spacing:.04em}
 }
 .h-label+:is(.cover-wall,.stack){margin-top:.9rem}
 .cover-cell .pill{white-space:normal;overflow-wrap:anywhere}

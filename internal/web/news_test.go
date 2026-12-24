@@ -378,3 +378,70 @@ func TestEntryStaleStep(t *testing.T) {
 	}
 	holds(t, server, fogEntry, "Angaben behalten", `<li aria-current="step"><a href="#absenden">`, `<li><a href="#abweichungen">`)
 }
+
+// "Nothing new" also names what may be out by now, with a way to it.
+func TestNewsMaybeOut(t *testing.T) {
+	server, watched := newsWorld(t)
+	const maybe, way = "die schon erschienen sein können", `können: 1. <a href="/neues/angekuendigt">Angekündigt</a>`
+	year := time.Now().Year()
+
+	releases(t, watched, model.ListWhole, "2000", strconv.Itoa(year+1))
+	holds(t, server, "/", noNews)
+	holds(t, server, "/neues", noNews, "!"+maybe)
+
+	releases(t, watched, model.ListWhole, "2000", strconv.Itoa(year))
+	holds(t, server, "/", "Nichts sicher Neues.", "!"+noNews)
+	holds(t, server, "/neues", noNews, way)
+}
+
+// The page of an artist tells apart what may not be out yet as the news do.
+func TestDiscographyUnsureDay(t *testing.T) {
+	server, watched := newsWorld(t)
+	releases(t, watched, model.ListWhole, "2000", time.Now().Format("2006"))
+	holds(t, server, "/kuenstler/"+annID, "<em>angekündigt</em>", "!<em>fehlt</em>")
+}
+
+// An album another watched one has a date for does not lack one.
+func TestUndatedKnownElsewhere(t *testing.T) {
+	server, watched := newsWorld(t)
+	releases(t, watched, model.ListWhole, "", "")
+	if err := watched.Add(model.Watched{ID: boID, Name: "Harbour", Kind: model.WatchLabel, Since: "2020-01-01", Kinds: []string{model.KindAlbum}}); err != nil {
+		t.Fatal(err)
+	}
+	dated := []model.ReleaseGroup{{ID: groupID(2), Title: "Fog 2", Type: "Album", FirstDate: "2024-05-04"}}
+	if err := watched.SetGroups(boID, dated, model.ListWhole, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	holds(t, server, "/neues", "Fog 2", "!Alben ohne Datum")
+}
+
+// What the hint on albums without a date counts can be hidden where it leads,
+// and the page goes on at the next one.
+func TestHideUndated(t *testing.T) {
+	server, watched := newsWorld(t)
+	releases(t, watched, model.ListWhole, "", "", "", "", "2021-05-04") // the first is in the library
+	page := "/kuenstler/" + annID
+	hides := func(id int) string {
+		return `name="id" value="` + groupID(id) + `"`
+	}
+	holds(t, server, page+"?ansicht=fehlt", hides(2), hides(3), hides(4), "!"+hides(1), "!"+hides(5),
+		`<input type="hidden" name="von" value="`+annID+`"><input type="hidden" name="ansicht" value="fehlt">`)
+
+	hide := func(id int, look, want string) {
+		t.Helper()
+		_, to := postLocation(t, server, "/kuenstler/ausblenden", url.Values{"id": {groupID(id)}, "von": {annID}, "ansicht": {look}})
+		if to != want {
+			t.Errorf("hiding %d leads to %q, want %q", id, to, want)
+		}
+	}
+	hide(3, "fehlt", page+"?ansicht=fehlt#"+groupID(4))
+	hide(4, "", page+"#"+groupID(2))
+	hide(2, "", page)
+	holds(t, server, page, "Fog 2", "!"+hides(2))
+	holds(t, server, "/neues", "!Alben ohne Datum")
+
+	status, to := postLocation(t, server, "/kuenstler/ausblenden", url.Values{"id": {groupID(2)}, "von": {"https://elsewhere.example"}})
+	if status == http.StatusSeeOther {
+		t.Errorf("a made-up artist leads to %q", to)
+	}
+}
