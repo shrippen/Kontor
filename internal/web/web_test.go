@@ -119,7 +119,8 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	t.Cleanup(func() { pulse.Close() })
 	type counts = []menu.Counter
 	numbers := menu.New(pulse, menu.Sources{Inbox: counts{in.Waiting, novels.Waiting}, News: counts{artists.Fresh},
-		Upkeep: counts{lib.Found}, Books: novels.Found, Unsure: novels.Unsure})
+		Upkeep: counts{lib.Found}, Books: novels.Found,
+		Unsure: func() string { return in.Unsure() + novels.Unsure() }})
 	server := httptest.NewServer(web.Handler(lib, novels, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn, numbers))
 	t.Cleanup(server.Close)
 	tokens[server] = token

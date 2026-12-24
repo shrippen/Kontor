@@ -1,12 +1,14 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"hash/fnv"
 	"html"
 	"html/template"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -101,14 +103,14 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 func lately(cards []model.Card, latest []books.Arrived) []recent {
 	var out []recent
 	for _, b := range latest {
-		out = append(out, recent{Title: b.Title, By: strings.Join(b.Authors, ", "), Link: bookPath(b.Library, b.Folder),
+		out = append(out, recent{Title: cmp.Or(b.Title, path.Base(b.Folder)), By: strings.Join(b.Authors, ", "), Link: bookPath(b.Library, b.Folder),
 			Cover: thumbPath(b.Library, b.Folder), Color: b.Color, Added: b.Added})
 	}
 	for i, c := range library.Find(cards, library.Query{Order: library.ByAdded}) {
 		if i == recentCount || c.Added.IsZero() {
 			break
 		}
-		out = append(out, recent{Title: c.Title, By: c.Artist, Link: albumPath(c.Folder), Cover: coverPath(c.Folder), Color: c.Color, Added: c.Added})
+		out = append(out, recent{Title: cmp.Or(c.Title, path.Base(c.Folder)), By: c.Artist, Link: albumPath(c.Folder), Cover: coverPath(c.Folder), Color: c.Color, Added: c.Added})
 	}
 
 	slices.SortStableFunc(out, func(a, b recent) int { return b.Added.Compare(a.Added) })

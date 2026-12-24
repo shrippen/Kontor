@@ -1,6 +1,7 @@
 package books
 
 import (
+	"fmt"
 	"iter"
 	"path"
 	"slices"
@@ -66,9 +67,15 @@ func (s *Service) Found() (map[string]model.Count, error) {
 	return out, nil
 }
 
-// Unsure names the libraries whose hints a scan has yet to complete, see Partial.
+// Unsure names what the counts hang on that is not in the database: the libraries
+// whose hints a scan has yet to complete, see Partial, and what the queues of the
+// inbox have done so far, see Stage.
 func (s *Service) Unsure() string {
-	return strings.Join(slices.DeleteFunc(slices.Clone(s.names), func(name string) bool { return !s.Partial(name) }), "\n")
+	partial := strings.Join(slices.DeleteFunc(slices.Clone(s.names), func(name string) bool { return !s.Partial(name) }), "\n")
+	if s.in == nil {
+		return partial
+	}
+	return fmt.Sprint(s.in.Queue.Changes(), s.in.Asks.Changes(), partial)
 }
 
 // rooms says of each of all the books of a library where it belongs, by its

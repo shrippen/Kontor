@@ -49,6 +49,7 @@ type asked struct {
 type Queue struct {
 	wake    chan struct{} // something was added
 	serving atomic.Bool
+	changes atomic.Int64 // see Changes
 
 	mu      sync.Mutex        // guards what follows
 	waiting []*asked          // in the order they were added
@@ -74,6 +75,7 @@ func (q *Queue) Add(job Job) error {
 	one := &asked{Job: job}
 	one.ctx, one.stop = context.WithCancel(context.Background())
 	q.waiting = append(q.waiting, one)
+	q.changes.Add(1)
 	select {
 	case q.wake <- struct{}{}:
 	default: // it is told already
@@ -98,6 +100,7 @@ func (q *Queue) Stop(kind Kind, key string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
+	q.changes.Add(1)
 	n := name{kind, key}
 	q.open[n] = slices.DeleteFunc(q.open[n], func(one *asked) bool {
 		one.stop()
@@ -119,9 +122,14 @@ func (q *Queue) Err(kind Kind, key string) error {
 // Serving says whether Serve runs: else what is added only waits.
 func (q *Queue) Serving() bool { return q.serving.Load() }
 
+// Changes is another number after each change of what Busy, Err and Serving say: for
+// who remembers something that hangs on them.
+func (q *Queue) Changes() int64 { return q.changes.Load() }
+
 // Serve runs one job after the other until ctx ends. Call it once.
 func (q *Queue) Serve(ctx context.Context) {
 	q.serving.Store(true)
+	q.changes.Add(1)
 	defer q.serving.Store(false)
 
 	for ctx.Err() == nil {
@@ -164,6 +172,7 @@ func (q *Queue) run(ctx context.Context, job *asked) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
+	q.changes.Add(1)
 	n := name{job.Kind, job.Key}
 	if q.open[n] = q.open[n][1:]; len(q.open[n]) > 0 {
 		return // a newer job waits: the old failure is not of interest

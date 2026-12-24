@@ -29,6 +29,7 @@
       {{else if .Problem}}<span class="pill" data-state="warn">{{t $l (print "arrival.short." .Problem)}}</span>
       {{else if .Open}}<span class="pill" data-state="bad">{{t $l "arrival.open"}}</span>
       {{else if .Failed}}<span class="pill" data-state="bad">{{t $l "arrival.failed"}}</span>
+      {{else if eq .Stage "working"}}<span class="pill" data-state="run">{{t $l "arrival.busy"}}</span>
       {{else if .Change}}<span class="pill" data-state="ok">{{t $l "arrival.ready"}}</span>
       {{else}}<span class="pill">{{t $l "arrival.new"}}</span>{{end}}
       {{if and .Mix (not .Storing)}}<span class="pill" data-state="warn">{{t $l "arrival.short.several"}}</span>{{end}}</td>
@@ -86,7 +87,7 @@
         <tr><th scope="row">{{t $l "inbox.cmp.format"}}</th><td>{{format $l .There.Old.Codec}}</td><td>{{format $l .There.New.Codec}}</td></tr>
         <tr><th scope="row">{{t $l "inbox.cmp.rate"}}</th><td>{{rate $l .There.Old}}</td><td>{{rate $l .There.New}}</td></tr>
         <tr><th scope="row">{{t $l "inbox.cmp.length"}}</th><td>{{clock .There.Old.Length}}</td><td>{{clock .There.New.Length}}</td></tr></tbody>
-    </table></div>{{end}}</td></tr>{{end}}{{if or .Plan .Computing}}
+    </table></div>{{end}}</td></tr>{{end}}{{if or .Plan .Computing .Queued}}
   <tr><td colspan="5">{{if .Plan}}<p class="sub">{{t $l "inbox.for" .Album}}</p>
     <details class="fold"{{if not (folded .Plan)}} open{{end}}><summary>{{t $l "inbox.plan" (num $l (len .Plan))}}</summary>
     {{if .Replaces}}<p class="callout callout-warn">{{t $l "inbox.replaces" .Replaces}}</p>{{end}}
@@ -94,8 +95,9 @@
     {{template "steps" (list $l .Plan)}}
     {{if .Originals}}<p class="sub">{{t $l "inbox.originals" (num $l .Originals)}}</p>{{end}}</details>{{end}}
     {{if .Computing}}<p class="callout">{{t $l "inbox.computing"}}</p>
+    {{else if .Queued}}<p class="callout">{{t $l "inbox.queued"}}</p>
     {{else if .Stale}}<p class="callout callout-warn">{{t $l "inbox.stale"}}</p>
-    {{else if .Plan}}<form class="btn-row" method="post" action="/eingang/einlagern"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="change" value="{{.PlanID}}">
+    {{else if eq .Stage "ready"}}<form class="btn-row" method="post" action="/eingang/einlagern"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="change" value="{{.PlanID}}">
       <button class="btn btn-accent btn-sm">{{t $l "inbox.store"}}</button></form>{{end}}</td></tr>{{end}}{{end}}</tbody>
 </table></div>
 {{end}}

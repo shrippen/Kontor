@@ -83,6 +83,13 @@ type Change struct {
 	Steps   []Step
 }
 
+// Preview is what says whether the planned import of a folder still holds.
+type Preview struct {
+	ID      int64
+	Created time.Time
+	Cleared bool // it takes all it copies out of the inbox (plan.Cleared)
+}
+
 // Moves says whether a change, or the one it undoes, only moves a book from
 // Replaces to Folder.
 func (c Change) Moves() bool {

@@ -157,16 +157,18 @@ func (s *Service) present(f model.Found, release string) (string, error) {
 func ready(found, current map[string]model.Found, now time.Time, rules Rules) []model.Found {
 	var out []model.Found
 	for _, folder := range slices.Sorted(maps.Keys(found)) {
-		f := found[folder]
-		switch {
-		case !strings.HasPrefix(folder, autoLane+"/"), f.Problem != "", mixed(f), !whole(f), !isSure(f, rules.Sure):
-		case f.Tries == unsearched: // moved here: search first
-		case !settled(f, current, now, rules.Quiet):
-		default:
+		if f := found[folder]; takes(f, rules.Sure) && settled(f, current, now, rules.Quiet) {
 			out = append(out, f)
 		}
 	}
 	return out
+}
+
+// takes says whether a search in auto is one a pass imports without being asked, once
+// the folder has been quiet: sure, whole and without a problem. A folder moved there
+// is searched first.
+func takes(f model.Found, sure int) bool {
+	return strings.HasPrefix(f.Folder, autoLane+"/") && f.Problem == "" && !mixed(f) && whole(f) && isSure(f, sure) && f.Tries != unsearched
 }
 
 // whole says whether every file of a folder was checked and is not damaged

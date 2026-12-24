@@ -24,17 +24,17 @@ func (v view) Tiles(missing unread) []tile {
 	}
 }
 
-// sayInbox: "2 bereit, 4 brauchen dich".
+// sayInbox: "2 bereit, 1 in Arbeit, 3 brauchen dich".
 func (v view) sayInbox(c model.Count) string {
 	if c.All == 0 {
 		return i18n.T(v.Lang, "tile.inbox.none")
 	}
-	open := c.All - c.Ready
+	open := c.All - c.Ready - c.Working
 	needs := "tile.inbox.open"
 	if open == 1 {
 		needs = "tile.inbox.one"
 	}
-	return v.both(part{"tile.inbox.ready", c.Ready}, part{needs, open})
+	return v.parts(part{"tile.inbox.ready", c.Ready}, part{"tile.inbox.working", c.Working}, part{needs, open})
 }
 
 func (v view) sayNews(c model.Count) string {
@@ -55,7 +55,7 @@ func (v view) sayUpkeep(c model.Count, missing unread) string {
 	case c.Misplaced+c.Coverless == 0:
 		return i18n.T(v.Lang, "tile.upkeep.other")
 	}
-	return v.both(part{"tile.upkeep.folders", c.Misplaced}, part{"tile.upkeep.covers", c.Coverless})
+	return v.parts(part{"tile.upkeep.folders", c.Misplaced}, part{"tile.upkeep.covers", c.Coverless})
 }
 
 // part is a number with the key of its text.
@@ -64,10 +64,10 @@ type part struct {
 	count int
 }
 
-// both joins two parts and leaves out one that is 0.
-func (v view) both(first, second part) string {
+// parts joins the parts and leaves out those that are 0.
+func (v view) parts(all ...part) string {
 	out := ""
-	for _, p := range []part{first, second} {
+	for _, p := range all {
 		if p.count == 0 {
 			continue
 		}

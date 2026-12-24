@@ -1,13 +1,12 @@
 package repos
 
 import (
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"math"
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"kontor/internal/model"
 )
@@ -34,6 +33,10 @@ type event struct {
 	undoes  int64
 	undone  model.ChangeKind // the kind of the change it takes back
 	in      bool             // it put a file into the folder
+	out     bool             // it took or takes a file from the folder
+	owner   bool             // the owner asked for it
+	created int64            // when it was made, s since 1970
+	cleared bool             // of a plan: what it copies from the folder it also takes out, see events
 	trash   bool             // it moved a file of the folder to the trash
 }
 
@@ -125,18 +128,23 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.Query(`SELECT t.folder, c.id, c.library, c.kind, c.state, ifnull(c.undoes, 0), ifnull(u.kind, ''), max(t.came), max(t.trash)
+	// plan.Clear gives each copy from the inbox a move of its own into the trash, so
+	// a preview with fewer such moves than copies is not cleared (plan.Cleared).
+	// Comparing the places themselves made a full inbox slow.
+	rows, err := r.db.Query(`SELECT t.folder, c.id, c.library, c.kind, c.state, ifnull(c.undoes, 0), ifnull(u.kind, ''), max(t.came), max(t.trash),
+			min(t.came) = 0, c.origin = ?, c.created, sum(t.copy) <= sum(t.trash)
 		FROM (
-			SELECT f.value AS folder, s.change_id AS id, 0 AS came, s.kind = ? AND s.to_root = ? AS trash
+			SELECT f.value AS folder, s.change_id AS id, 0 AS came, s.kind = ? AND s.to_root = ? AS trash, s.kind = ? AS copy
 			FROM json_each(?) f CROSS JOIN steps s
 			WHERE s.from_root = ? AND s.from_rel > f.value || '/' AND s.from_rel < f.value || '0'
 			UNION ALL
-			SELECT f.value, s.change_id, 1, 0
+			SELECT f.value, s.change_id, 1, 0, 0
 			FROM json_each(?) f CROSS JOIN steps s
 			WHERE s.to_root = ? AND s.to_rel > f.value || '/' AND s.to_rel < f.value || '0'
 		) t JOIN changes c ON c.id = t.id LEFT JOIN changes u ON u.id = c.undoes
 		GROUP BY t.folder, c.id ORDER BY c.id DESC`,
-		model.StepMove, model.RootTrash, string(names), model.RootInbox, string(names), model.RootInbox)
+		model.OriginOwner,
+		model.StepMove, model.RootTrash, model.StepCopy, string(names), model.RootInbox, string(names), model.RootInbox)
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +154,7 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 	for rows.Next() {
 		var folder string
 		var e event
-		if err := rows.Scan(&folder, &e.id, &e.library, &e.kind, &e.state, &e.undoes, &e.undone, &e.in, &e.trash); err != nil {
+		if err := rows.Scan(&folder, &e.id, &e.library, &e.kind, &e.state, &e.undoes, &e.undone, &e.in, &e.trash, &e.out, &e.owner, &e.created, &e.cleared); err != nil {
 			return nil, err
 		}
 		out[folder] = append(out[folder], e)
@@ -193,23 +201,40 @@ func (r *Changes) Planned(folder string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	var last int64
-	for _, e := range events[folder] {
+	return r.plannedOf(events[folder]).id, nil
+}
+
+// plannedOf is Planned for the events of one folder, the newest first; the zero
+// event for none.
+func (r *Changes) plannedOf(events []event) event {
+	for _, e := range events {
 		if e.happened() {
-			last = e.id
 			break
 		}
+		if e.library == r.library && e.kind == model.ChangeImport && e.state == model.StatePlanned && e.owner && e.out {
+			return e
+		}
 	}
+	return event{}
+}
 
-	var id int64
-	err = r.db.QueryRow(`SELECT c.id FROM changes c WHERE c.library = ? AND c.kind = ? AND c.state = ? AND c.origin = ? AND c.id > ?
-		AND c.id IN (SELECT s.change_id FROM steps s WHERE s.from_root = ? AND s.from_rel > ? || '/' AND s.from_rel < ? || '0')
-		ORDER BY c.id DESC LIMIT 1`,
-		r.library, model.ChangeImport, model.StatePlanned, model.OriginOwner, last, model.RootInbox, folder, folder).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
+// Previews is TriedStates and, for each folder that has one, what counts of the
+// preview Planned gives, in one query however many folders there are.
+func (r *Changes) Previews(folders []string) (states map[string]model.ChangeState, previews map[string]model.Preview, err error) {
+	events, err := r.events(folders)
+	if err != nil {
+		return nil, nil, err
 	}
-	return id, err
+	states, previews = map[string]model.ChangeState{}, map[string]model.Preview{}
+	for folder, list := range events {
+		if id, state := decide(list); id != 0 {
+			states[folder] = state
+		}
+		if e := r.plannedOf(list); e.id != 0 {
+			previews[folder] = model.Preview{ID: e.id, Created: time.Unix(e.created, 0), Cleared: e.cleared}
+		}
+	}
+	return states, previews, nil
 }
 
 // Imported returns the other imports, into any library and without their

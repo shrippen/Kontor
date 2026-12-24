@@ -32,15 +32,19 @@ vgmdb.about: "Warum ein Lesezeichen"
 shelf.label: Alben je Jahrzehnt
 shelf.tint: Färben nach
 shelf.decade: "%s: %s Alben zeigen"
+shelf.decade.one: "%s: 1 Album zeigen"
 shelf.noyear: ohne Jahr
 shelf.howto: Ein Rücken ist ein Album, so breit wie seine Titelzahl, in der Farbe seines Covers. Grau heißt ohne Cover.
 stats.health: Zustand der Sammlung
 shelf.recent: Zuletzt eingelagert
+shelf.album: 1 Album
+shelf.book: 1 Hörbuch
 shelf.books: "%s Hörbücher"
 shelf.empty: Hier erscheinen deine Alben und Hörbücher, sobald das erste eingelagert oder eingelesen ist.
 tile.inbox: Im Eingang
 tile.inbox.none: Alles einsortiert.
 tile.inbox.ready: "%s bereit"
+tile.inbox.working: "%s in Arbeit"
 tile.inbox.open: "%s brauchen dich"
 tile.inbox.one: "%s braucht dich"
 tile.news: Neu erschienen
@@ -49,7 +53,7 @@ tile.news.latest: "zuletzt „%s“"
 tile.upkeep: Aufzuräumen
 tile.upkeep.none: Alles in Ordnung.
 tile.upkeep.unread: Noch nicht alles eingelesen.
-tile.upkeep.folders: "%s Ordner"
+tile.upkeep.folders: "%s im falschen Ordner"
 tile.upkeep.covers: "%s ohne Cover"
 tile.upkeep.other: Sieh nach, was auffällt.
 stats.moregenres: "Weitere Genres (%s)"
@@ -421,6 +425,7 @@ inbox.asked: "%s Aufträge angenommen, %s übersprungen."
 inbox.stale: Die Vorschau ist veraltet; neue Vorschau nötig.
 inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet
+inbox.queued: Kontor ist dran.
 inbox.damaged: "Beschädigte Dateien: %s"
 inbox.damaged.hint: "auto lagert diesen Ordner nicht ein. Lade die Dateien am besten neu; von Hand kannst du ihn trotzdem einlagern."
 inbox.damaged.cut: "das Ende fehlt (bei MP3 kann es auch nur der letzte Bruchteil einer Sekunde sein)"
@@ -859,6 +864,7 @@ arrival.new: neu
 arrival.ready: Vorschau bereit
 arrival.building: Vorschau wird vorbereitet
 arrival.storing: Wird eingelagert
+arrival.busy: in Arbeit
 arrival.failed: hat nicht geklappt
 arrival.open: Einlagern hängt
 arrival.short.loose: liegt in keinem Ordner
