@@ -12,11 +12,9 @@ const (
 	speedRest  = 200 * time.Millisecond
 )
 
-// within checks that work ends within the budget in one of its tries. Under
-// the race detector the budget grows; CI also measures without it.
+// within checks that work ends within the budget in one of its tries.
 func within(t *testing.T, name string, budget time.Duration, work func()) {
 	t.Helper()
-	budget *= raceSlowdown
 	if took, ok := inTime(budget, work); !ok {
 		t.Errorf("%s took %v, more than %v each time", name, took, budget)
 	}
@@ -38,7 +36,9 @@ func inTime(budget time.Duration, work func()) (took []time.Duration, ok bool) {
 }
 
 // Other programs on the machine may slow some tries down, not the work itself.
-func TestInTime(t *testing.T) {
+func TestSpeedInTime(t *testing.T) {
+	skipRaced(t)
+
 	const budget = 10 * time.Millisecond
 	slow := func() { time.Sleep(2 * budget) }
 	runs := 0
