@@ -13,6 +13,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/testkit"
 	"kontor/internal/wrkit"
 )
 
@@ -130,7 +131,7 @@ func TestReleaseNames(t *testing.T) {
 	defer srv.Close()
 
 	in := remembering(t, nil, time.Hour, time.Hour)
-	in.mb = musicbrainz.New(srv.URL, "test")
+	in.mb = testkit.Unpaced(musicbrainz.New(srv.URL, "test"))
 	for names, want := range map[model.ArtistNames]string{model.NamesEnglish: "Joe Hisaishi", model.NamesOriginal: "久石譲", "": "久石譲"} {
 		in.rules.Names = names
 		release, err := in.release(context.Background(), id, askKept)
