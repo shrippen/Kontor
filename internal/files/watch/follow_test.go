@@ -58,3 +58,10 @@ func TestPaceBeatInWait(t *testing.T) {
 		}
 	}
 }
+
+// Stopped before it starts, pace looks no more.
+func TestPaceStopped(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	pace(ctx, nil, time.Hour, time.Hour, func() { t.Error("looked after the stop") })
+}

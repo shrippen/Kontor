@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -32,7 +33,8 @@ const (
 	defaultConfig = "/config"
 
 	headerTimeout = 10 * time.Second
-	stopTimeout   = 20 * time.Second
+	stopTimeout   = 8 * time.Second // Docker kills 10 s after it asked to stop
+	tellReserve   = 2 * time.Second // of stopTimeout, to tell Navidrome last
 	healthTimeout = 4 * time.Second
 	backupLook    = time.Hour
 	cutLook       = time.Minute
@@ -48,25 +50,29 @@ func main() {
 	}
 }
 
-// serve repairs what a crash left behind, then answers until told to stop.
+// serve repairs what a crash left behind, then answers until told to stop. It
+// returns once what it started is over, or stopTimeout after that.
 func (a *app) serve(ctx context.Context) error {
 	if err := a.changes.Repair(); err != nil {
 		slog.Error("repair unfinished changes", "err", err)
 	}
+	// First the port: if it is taken, nothing is begun.
+	listener, err := net.Listen("tcp", a.set.Listen)
+	if err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	a.repairOthers()
 
-	defer a.tellNavidrome(ctx)()
-	defer a.getAlbums(ctx)()
-	go a.noteCut(ctx)
-	go a.backup(ctx)
-	go a.rescan(ctx)
-	go a.checkSound(ctx)
-	go a.checkRevised(ctx)
-	go a.watchInbox(ctx)
-	go a.books.Watch(ctx)
-	go a.work(ctx)
-	go a.workBooks(ctx)
-	go a.artists.Run(ctx)
+	tell := a.tellNavidrome(ctx)
+	for _, work := range []func(context.Context){
+		a.fetch.Serve, a.noteCut, a.backup, a.rescan, a.checkSound, a.checkRevised,
+		a.watchInbox, a.books.Watch, a.work, a.workBooks, a.artists.Run,
+	} {
+		a.start(ctx, work)
+	}
 
 	pulse := repos.NewPulse(a.db)
 	defer pulse.Close()
@@ -80,18 +86,52 @@ func (a *app) serve(ctx context.Context) error {
 	})
 	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(a.library, a.books, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth, counts), ReadHeaderTimeout: headerTimeout}
 	failed := make(chan error, 1)
-	go func() { failed <- server.ListenAndServe() }()
+	go func() { failed <- server.Serve(listener) }()
 	slog.Info("kontor runs", "version", version, "listen", a.set.Listen, "read_only", a.set.ReadOnly)
 
 	select {
-	case err := <-failed:
-		return err
+	case err = <-failed:
 	case <-ctx.Done():
 	}
+	cancel()
+	return cmp.Or(err, a.stop(server, tell))
+}
 
-	ctx, cancel := context.WithTimeout(context.Background(), stopTimeout)
+// start runs work beside the server, which waits for it when it stops.
+func (a *app) start(ctx context.Context, work func(context.Context)) {
+	a.running.Go(func() { work(ctx) })
+}
+
+// stop ends the server in order: the pages, what runs beside them, then tell
+// for Navidrome, as that work may change files. All within stopTimeout.
+func (a *app) stop(server *http.Server, tell func()) error {
+	all, cancel := context.WithTimeout(context.Background(), stopTimeout)
 	defer cancel()
-	return server.Shutdown(ctx)
+	most, cancelMost := context.WithTimeout(all, stopTimeout-tellReserve)
+	defer cancelMost()
+
+	err := server.Shutdown(most)
+	waited := await(most, a.running.Wait)
+	told := await(all, tell)
+	if !waited || !told {
+		slog.Warn("stopped while work still ran; the next start repairs an unfinished change")
+	}
+	return err
+}
+
+// await runs wait and returns once it is over, or false once ctx ends.
+func await(ctx context.Context, wait func()) bool {
+	over := make(chan struct{})
+	go func() {
+		defer close(over)
+		wait()
+	}()
+	select {
+	case <-over:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 // repairOthers starts repairing the libraries besides the music, each beside
@@ -102,11 +142,11 @@ func (a *app) repairOthers() {
 		if name == model.MusicLibrary {
 			continue
 		}
-		go func() {
+		a.running.Go(func() {
 			if err := service.Repair(); err != nil {
 				slog.Error("repair unfinished changes", "library", name, "err", err)
 			}
-		}()
+		})
 	}
 }
 
@@ -140,7 +180,7 @@ func healthy(ctx context.Context, listen string) error {
 func (a *app) backup(ctx context.Context) {
 	tick := time.NewTicker(backupLook)
 	defer tick.Stop()
-	for {
+	for ctx.Err() == nil {
 		if err := db.Backup(a.db, a.backups, time.Now()); err != nil {
 			slog.Error("backup kontor.db", "dir", a.backups, "err", err)
 		}
