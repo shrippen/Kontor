@@ -178,9 +178,7 @@ func missing(sections []model.Section) []model.Section {
 }
 
 func (s *server) watchArtists(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, artistsLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, artistsLimit) {
 		return
 	}
 	var picked []model.Artist
@@ -278,9 +276,7 @@ func besideIn(back string, ids []string, id string) string {
 }
 
 func (s *server) setProfile(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, formLimit) {
 		return
 	}
 	kinds := slices.DeleteFunc(slices.Clone(kindChoices), func(kind string) bool { return !slices.Contains(r.PostForm[kindField], kind) })

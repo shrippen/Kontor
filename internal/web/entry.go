@@ -179,9 +179,7 @@ func (s *server) toEntry(w http.ResponseWriter, r *http.Request, folder string, 
 }
 
 func (s *server) saveEntry(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, entryLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, entryLimit) {
 		return
 	}
 	folder := r.PostForm.Get(folderField)

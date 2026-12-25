@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -23,47 +24,69 @@ func cutOff(server *httptest.Server, path, sent string) *httptest.ResponseRecord
 	return out
 }
 
-// saysCutOff tells whether the answer names the error of reading the body.
+// saysCutOff tells whether the answer is that of a form that did not arrive.
 func saysCutOff(out *httptest.ResponseRecorder) bool {
-	return out.Code == http.StatusBadRequest && strings.Contains(out.Body.String(), os.ErrDeadlineExceeded.Error())
+	return out.Code == http.StatusBadRequest && out.Body.String() == "the form did not arrive whole\n"
 }
 
 // A form cut off by the deadline is answered with that, not with what its
 // missing fields would mean.
 func TestFormCutOff(t *testing.T) {
 	server := site(t)
-	for _, path := range []string{
-		"/anmelden",
-		"/eingang/hoerbuch/einlagern",
-		"/eingang/hoerbuch/abbrechen",
-		"/hoerbuecher/x/wartung/zuruecknehmen",
-		"/kuenstler/suchen",
-		"/kuenstler/ausblenden",
-		"/kuenstler/x/holen",
-		"/wartung/eintraege/ausblenden",
-		"/eingang/vorschau",
-		"/eingang/einlagern",
-		"/eingang/quelle",
-		"/eingang/teilen",
-		"/verlauf/1/zuruecknehmen",
-		"/verlauf/1/erneut",
-		"/tags-schreiben/x",
-		"/nachschub/suchen",
-		"/nachschub/holen",
-		"/nachschub/adresse",
-		"/nachschub/treffer",
-		"/eingang/eintragen",
-		"/eingang/eintragen/lesen",
-		"/eingang/eintragen/behalten",
-		"/eingang/eintragen/discogs",
-		"/eingang/eintragen/uebernehmen",
-		"/eingang/eintragen/vergessen",
-		"/eingang/eintragen/vgmdb",
-	} {
+	for _, path := range formPaths {
 		if out := cutOff(server, path, "change=5"); !saysCutOff(out) {
 			t.Errorf("%s: %d %q %q", path, out.Code, out.Header().Get("Location"), firstLine(out.Body.String()))
 		}
 	}
+}
+
+// formPaths are the addresses that take a form, but the upload.
+var formPaths = []string{
+	"/anmelden",
+	"/eingang/hoerbuch/einlagern",
+	"/eingang/hoerbuch/abbrechen",
+	"/hoerbuecher/x/wartung/zuruecknehmen",
+	"/kuenstler/suchen",
+	"/kuenstler/ausblenden",
+	"/kuenstler/x/holen",
+	"/wartung/eintraege/ausblenden",
+	"/eingang/vorschau",
+	"/eingang/einlagern",
+	"/eingang/quelle",
+	"/eingang/teilen",
+	"/verlauf/1/zuruecknehmen",
+	"/verlauf/1/erneut",
+	"/tags-schreiben/x",
+	"/nachschub/suchen",
+	"/nachschub/holen",
+	"/nachschub/adresse",
+	"/nachschub/treffer",
+	"/eingang/eintragen",
+	"/eingang/eintragen/lesen",
+	"/eingang/eintragen/behalten",
+	"/eingang/eintragen/discogs",
+	"/eingang/eintragen/uebernehmen",
+	"/eingang/eintragen/vergessen",
+	"/eingang/eintragen/vgmdb",
+	"/eingang/hoerbuch/vorschau",
+	"/eingang/hoerbuch/suchen",
+	"/eingang/hoerbuch/speichern",
+	"/eingang/hoerbuch/holen",
+	"/eingang/hoerbuch/uebernehmen",
+	"/eingang/hoerbuch/eigenes",
+	"/hoerbuecher/x/wartung/texte",
+	"/hoerbuecher/x/wartung/verschieben",
+	"/kuenstler/beobachten",
+	"/kuenstler/x/profil",
+	"/wartung/regeln",
+	"/eingang/vorschau-alle",
+	"/eingang/einlagern-alle",
+	"/eingang/verschieben-alle",
+	"/eingang/loeschen-alle",
+	"/eingang/suchen-alle",
+	"/tags/x",
+	"/nachschub/plugin/x/speichern",
+	"/eingang/eintragen/speichern",
 }
 
 func firstLine(text string) string {
@@ -103,5 +126,75 @@ func TestSignInCutOff(t *testing.T) {
 	cuts()
 	if code := signIn(password); code != http.StatusTooManyRequests {
 		t.Errorf("after five wrong passwords: %d", code)
+	}
+}
+
+// sendAs sends a form of a kind, signed in, and returns the answer.
+func sendAs(server *httptest.Server, path, kind, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", kind)
+	req.AddCookie(&http.Cookie{Name: "kontor_session", Value: tokens[server]})
+	out := httptest.NewRecorder()
+	server.Config.Handler.ServeHTTP(out, req)
+	return out
+}
+
+// multipartForm is a whole form as curl -F sends it.
+func multipartForm(field, value string) (kind, body string) {
+	var out strings.Builder
+	form := multipart.NewWriter(&out)
+	_ = form.WriteField(field, value) // a Builder takes all
+	_ = form.Close()
+	return form.FormDataContentType(), out.String()
+}
+
+// Forms come URL-encoded; a multipart one is turned away as such.
+func TestFormMultipart(t *testing.T) {
+	server := site(t)
+	kind, body := multipartForm("change", "5")
+	for _, path := range formPaths {
+		out := sendAs(server, path, kind, body)
+		if out.Code != http.StatusUnsupportedMediaType || out.Body.String() != "a multipart form is not taken here\n" {
+			t.Errorf("%s: %d %q", path, out.Code, firstLine(out.Body.String()))
+		}
+	}
+}
+
+// A sign-in refused for its form counts as no wrong password and checks none.
+func TestSignInRefused(t *testing.T) {
+	const urlencoded = "application/x-www-form-urlencoded"
+	server := site(t)
+	signIn := func(word string) int {
+		return post(t, server, "/anmelden", url.Values{"passwort": {word}}, "")
+	}
+	rightKind, right := multipartForm("passwort", password)
+	wrongKind, wrong := multipartForm("passwort", "guess")
+	long := "&more=" + strings.Repeat("x", 8<<10)
+
+	for _, c := range []struct {
+		name, kind, right, wrong string
+		status                   int
+		says                     string
+	}{
+		{"multipart", rightKind, right, "", http.StatusUnsupportedMediaType, "a multipart form is not taken here\n"},
+		{"multipart guess", wrongKind, wrong, "", http.StatusUnsupportedMediaType, "a multipart form is not taken here\n"},
+		{"too large", urlencoded, url.Values{"passwort": {password}}.Encode() + long, "passwort=guess" + long, http.StatusRequestEntityTooLarge, "the form is too large\n"},
+		{"garbled", urlencoded, url.Values{"passwort": {password}}.Encode() + "&%zz", "passwort=guess&%zz", http.StatusBadRequest, "the form cannot be read\n"},
+	} {
+		// More of them than wrong passwords are allowed.
+		for range 10 {
+			for _, body := range []string{c.right, c.wrong} {
+				if body == "" {
+					continue
+				}
+				out := sendAs(server, "/anmelden", c.kind, body)
+				if out.Code != c.status || out.Body.String() != c.says || out.Header().Get("Set-Cookie") != "" {
+					t.Fatalf("%s: %d %q", c.name, out.Code, firstLine(out.Body.String()))
+				}
+			}
+		}
+		if code := signIn(password); code != http.StatusSeeOther {
+			t.Fatalf("right password after %s: %d", c.name, code)
+		}
 	}
 }

@@ -118,7 +118,6 @@ func (s *server) fetchReload(w http.ResponseWriter, r *http.Request) {
 
 // fetchPlugin does what a button of a plugin asks for.
 func (s *server) fetchPlugin(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, settingsLimit)
 	name := r.PathValue("name")
 	switch r.PathValue("was") {
 	case "hoch":
@@ -141,8 +140,7 @@ func (s *server) fetchPlugin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) saveSettings(w http.ResponseWriter, r *http.Request, name string) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, settingsLimit) {
 		return
 	}
 	values := map[string]string{}

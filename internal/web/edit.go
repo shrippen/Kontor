@@ -79,9 +79,7 @@ func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
 
 // edit queues the preview of what the form asks for.
 func (s *server) edit(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, editLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, editLimit) {
 		return
 	}
 	folder := r.PathValue("folder")

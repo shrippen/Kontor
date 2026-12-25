@@ -354,9 +354,7 @@ func (s *server) askAll(w http.ResponseWriter, r *http.Request, ask func([]inbox
 // chosen reads the chosen folders of a form: the values of the check boxes and
 // what they mean. If there are none it answers itself; ok is false then.
 func chosen(w http.ResponseWriter, r *http.Request) (picks []string, plans []inbox.Plan, broken int, ok bool) {
-	r.Body = http.MaxBytesReader(w, r.Body, manyLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, manyLimit) {
 		return nil, nil, 0, false
 	}
 	picks = r.PostForm["pick"]
