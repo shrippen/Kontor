@@ -7,5 +7,6 @@ CREATE TABLE inbox_covers (
     files   INTEGER NOT NULL,
     bytes   INTEGER NOT NULL,
     color   TEXT NOT NULL,
+    sum     TEXT NOT NULL, -- of thumb: names it in its address
     thumb   BLOB
 );

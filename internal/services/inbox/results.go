@@ -42,6 +42,7 @@ type Result struct {
 	release   model.Candidate   // the release it stands for, see chosen
 	tagged    model.Candidate   // the names in the tags of a bootleg
 	Cover     string            // the colour of its cover, "" none; see Service.Cover
+	CoverSum  string            // names that picture: another one, another sum
 	short     bool              // the preview lacks tracks of that release (E-09)
 	shut      bool              // folders of the library cannot be read, see importSure
 }
@@ -100,7 +101,7 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 		r := s.resultOf(f, tried[f.Folder], block, before[f.Folder])
 		s.recall(&r)
 		if kept := covers[f.Folder]; same(kept.Unit, f) {
-			r.Cover = kept.Color
+			r.Cover, r.CoverSum = kept.Color, kept.Sum
 		}
 		var planned model.Change
 		if r.Askable {

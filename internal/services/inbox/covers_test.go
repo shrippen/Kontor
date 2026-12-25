@@ -2,16 +2,21 @@ package inbox
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/jpeg"
 	"image/png"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"go.senan.xyz/taglib"
 
@@ -150,6 +155,12 @@ func TestInboxCover(t *testing.T) {
 		{"only broken", "", func(w coverWorld) { w.file(t, "preview/A/cover.jpg", broken) }},
 		{"too big a file", "", func(w coverWorld) { w.file(t, "preview/A/cover.png", huge) }},
 		{"too big in the track", "", func(w coverWorld) { w.track(t, "preview/A/02.mp3", huge) }},
+		{"a link to nothing, the next", "blue", func(w coverWorld) {
+			w.file(t, "preview/A/folder.png", plain(t, blue, 8))
+			if err := os.Symlink("gone.png", filepath.Join(w.folders[model.RootInbox], "preview/A/cover.png")); err != nil {
+				t.Fatal(err)
+			}
+		}},
 		{"a link to nothing", "", func(w coverWorld) {
 			if err := os.Symlink("gone.png", filepath.Join(w.folders[model.RootInbox], "preview/A/cover.png")); err != nil {
 				t.Fatal(err)
@@ -235,5 +246,114 @@ func TestInboxCoverFollows(t *testing.T) {
 	w.pass(t, quietNow())
 	if kept := w.covered(t); len(kept) != 0 {
 		t.Errorf("gone, but kept %v", slices.Collect(maps.Keys(kept)))
+	}
+}
+
+// A pipe is waited for by whoever opens it: none holds up a pass, whatever
+// its name says it is.
+func TestInboxCoverPipe(t *testing.T) {
+	w := newCovers(t, "preview/A", "preview/B")
+	w.file(t, "preview/B/cover.png", plain(t, blue, 8))
+	dir := filepath.Join(w.folders[model.RootInbox], "preview/A")
+	for _, name := range []string{"cover.jpg", "02.flac"} {
+		path := filepath.Join(dir, name)
+		if err := syscall.Mkfifo(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if end, err := os.OpenFile(path, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
+				end.Close()
+			}
+		})
+	}
+	if err := os.Symlink("02.flac", filepath.Join(dir, "folder.jpg")); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() { done <- w.Pass(context.Background(), quietNow(), OnlySearch) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the pass still waits")
+	}
+	if got := w.hue(t, "preview/B"); got != "blue" {
+		t.Errorf("the other folder: %q", got)
+	}
+	if got := w.hue(t, "preview/A"); got != "" {
+		t.Errorf("the folder of the pipes: %q", got)
+	}
+}
+
+// What could not be read is not kept as having no picture: it is tried again
+// later, not at each pass, and said once.
+func TestInboxCoverRetried(t *testing.T) {
+	var said bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&said, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	w := newCovers(t, "preview/A")
+	w.file(t, "preview/A/cover.png", plain(t, red, 8))
+	current, err := w.holding(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lane := filepath.Join(w.folders[model.RootInbox], "preview")
+	if err := os.Rename(lane, lane+".away"); err != nil {
+		t.Fatal(err)
+	}
+	start := quietNow()
+	for range 3 {
+		if err := w.keepCovers(context.Background(), start, current, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if kept := w.covered(t); len(kept) != 0 {
+		t.Errorf("kept though not read: %v", kept)
+	}
+	if n := strings.Count(said.String(), "cover of an inbox folder"); n != 1 {
+		t.Errorf("said %d times:\n%s", n, said.String())
+	}
+
+	if err := os.Rename(lane+".away", lane); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t, start)
+	if got := w.hue(t, "preview/A"); got != "" {
+		t.Errorf("read again at once: %q", got)
+	}
+	w.pass(t, start.Add(time.Hour))
+	if got := w.hue(t, "preview/A"); got != "red" {
+		t.Errorf("later: cover %q", got)
+	}
+}
+
+// Of the pictures of a track the row shows the one an import takes out: that
+// named the front, of the first track in playing order.
+func TestInboxCoverFront(t *testing.T) {
+	w := newCovers(t, "preview/A")
+	dir := filepath.Join(w.folders[model.RootInbox], "preview/A")
+	for name, number := range map[string]string{"01.flac": "2", "02.flac": "1", "03.flac": "3"} {
+		testkit.Audio(t, filepath.Join(dir, name), model.Tags{model.TagAlbum: {"Fog"}, model.TagTrack: {number}})
+	}
+	for i, p := range []struct {
+		kind string
+		of   color.Color
+	}{{"Back Cover", blue}, {"Front Cover", green}} {
+		if err := taglib.WriteImageOptions(filepath.Join(dir, "02.flac"), plain(t, p.of, 8), i, p.kind, "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := taglib.WriteImageOptions(filepath.Join(dir, "01.flac"), plain(t, red, 8), 0, "Front Cover", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t, quietNow())
+
+	if got := w.hue(t, "preview/A"); got != "green" {
+		t.Errorf("cover %q, want the front of track 1", got)
 	}
 }

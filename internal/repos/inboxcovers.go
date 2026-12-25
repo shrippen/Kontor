@@ -13,19 +13,20 @@ import (
 type KeptCover struct {
 	Unit  model.Found // Folder, Changed, Files and Bytes when it was read
 	Color string      // "" if it has no picture
+	Sum   string      // of the small picture
 }
 
 // SetCover keeps the small cover of an inbox folder as it holds unit; the
 // zero Cover for one without a picture.
 func (r *Matches) SetCover(unit model.Found, cover model.Cover) error {
-	_, err := r.db.Exec("INSERT OR REPLACE INTO inbox_covers (folder, changed, files, bytes, color, thumb) VALUES (?, ?, ?, ?, ?, ?)",
-		unit.Folder, unit.Changed.UnixNano(), unit.Files, unit.Bytes, cover.Color, cover.Thumb)
+	_, err := r.db.Exec("INSERT OR REPLACE INTO inbox_covers (folder, changed, files, bytes, color, sum, thumb) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		unit.Folder, unit.Changed.UnixNano(), unit.Files, unit.Bytes, cover.Color, model.ContentSum(string(cover.Thumb)), cover.Thumb)
 	return err
 }
 
 // Covers says of which inbox folders a cover was read, by folder.
 func (r *Matches) Covers() (map[string]KeptCover, error) {
-	rows, err := r.db.Query("SELECT folder, changed, files, bytes, color FROM inbox_covers")
+	rows, err := r.db.Query("SELECT folder, changed, files, bytes, color, sum FROM inbox_covers")
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +36,7 @@ func (r *Matches) Covers() (map[string]KeptCover, error) {
 	for rows.Next() {
 		var k KeptCover
 		var changed int64
-		if err := rows.Scan(&k.Unit.Folder, &changed, &k.Unit.Files, &k.Unit.Bytes, &k.Color); err != nil {
+		if err := rows.Scan(&k.Unit.Folder, &changed, &k.Unit.Files, &k.Unit.Bytes, &k.Color, &k.Sum); err != nil {
 			return nil, err
 		}
 		k.Unit.Changed = time.Unix(0, changed)

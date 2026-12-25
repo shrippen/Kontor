@@ -45,9 +45,9 @@ type inboxView struct {
 const musicCoverPath = "/eingang/cover"
 
 // musicCoverAt is the address of the cover of a folder of the music in the
-// inbox; version tells a browser that the folder changed.
-func musicCoverAt(folder string, version int64) string {
-	return musicCoverPath + "?" + url.Values{folderField: {folder}, "v": {strconv.FormatInt(version, 10)}}.Encode()
+// inbox; sum tells a browser that it is another picture.
+func musicCoverAt(folder, sum string) string {
+	return musicCoverPath + "?" + url.Values{folderField: {folder}, "v": {sum}}.Encode()
 }
 
 func (s *server) musicCover(w http.ResponseWriter, r *http.Request) {
