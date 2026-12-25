@@ -4,13 +4,14 @@
 <a class="btn btn-outline btn-sm" href="/auswertung">{{t $l "stats.title"}}</a></div>
 
 <div class="filter-layout">
-  <details class="filter-fold" open><summary class="btn btn-outline btn-sm">{{t $l "wall.filter"}}</summary>
-  <aside class="facets">
+  <aside class="filter-side facets" id="filter">
     {{template "facets" (list $l "wall.decade" .Decades)}}
     {{template "facets" (list $l "wall.quality" .Qualities)}}
     {{template "facets" (list $l "wall.words" .Words)}}
-  </aside></details>
+  </aside>
 
+  <div class="filter-main">
+  <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "wall.filter"}}{{if .Set}} ({{num $l .Set}}){{end}}</button></div>
   <div class="stack">
     <form class="btn-row" data-now method="get" action="/bibliothek">
       {{if .Query.Decade}}<input type="hidden" name="jahrzehnt" value="{{.Query.Decade}}">{{end}}
@@ -32,6 +33,7 @@
     <div class="cover-wall">{{range .Cards}}<a data-item class="cover" href="{{albumURL .Folder}}">{{template "titled" (list .Color (coverURL .Folder) .Title)}}{{if and .Expected (lt .Tracks .Expected)}}<em>{{t $l "wall.incomplete"}}</em>{{end}}<b>{{.Title}}</b><small>{{.Artist}}{{if .Year}} · {{.Year}}{{end}}</small></a>{{end}}</div>
     {{end}}
     <nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{if .Back}}<a class="btn btn-outline btn-sm" href="{{.Back}}">{{t $l "wall.back"}}</a>{{end}}{{if .More}}<a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "wall.more"}}</a>{{end}}</nav>
+  </div>
   </div>
 </div>
 {{end}}{{end}}

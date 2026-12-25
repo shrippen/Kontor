@@ -38,9 +38,12 @@ func visit(t *testing.T, server *httptest.Server) (shows func(string, ...string)
 	shows = func(path string, want ...string) string {
 		t.Helper()
 		code, body := get(t, server, path, "de")
+		if code != http.StatusOK {
+			t.Errorf("%s: %d", path, code)
+		}
 		for _, part := range want {
-			if code != http.StatusOK || !strings.Contains(body, part) {
-				t.Errorf("%s: %d, no %q", path, code, part)
+			if !strings.Contains(body, part) {
+				t.Errorf("%s: no %q", path, part)
 			}
 		}
 		return body
@@ -172,6 +175,8 @@ func TestArtistFetch(t *testing.T) {
 // The page of the artists stays quick with a full library and 500 artists of
 // 40 releases each.
 func TestSpeedArtists(t *testing.T) {
+	skipRaced(t)
+
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
 		t.Fatal(err)

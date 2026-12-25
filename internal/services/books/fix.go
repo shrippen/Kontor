@@ -77,10 +77,12 @@ type FixSkip struct {
 	Why    FixWhy
 	Seen   string   // see Pick; "" when no run left it out
 	Want   string   // the folder it belongs into, or ""
-	By     string   // the book that is in the way there, or ""
+	By     []string // the books that are in the way there
 	Beside []Beside // the files that hold it back
 	Files  []string // what is in the way where it belongs, by the paths in the library
 	Err    string
+	Change int64 // the change that was not taken back, or 0
+	Later  int64 // the change to take back before it, or 0
 }
 
 func (f FixSkip) Error() string { return "left out: " + string(f.Why) }
@@ -221,7 +223,14 @@ func noText(found []model.File, text string) FixWhy {
 type repair struct {
 	kind   model.HintKind
 	offers func(library string) (picks []Pick, left []FixSkip, can bool, err error)
-	do     func(ctx context.Context, lib *shelf, pick Pick) error
+	do     func(ctx context.Context, lib *shelf, run int64, pick Pick) error
+}
+
+// task is what a run does to one book; change is the one it takes back, or 0.
+type task struct {
+	pick   Pick
+	change int64
+	do     func(ctx context.Context) error
 }
 
 // AskTexts queues saving the desc.txt of the picked books in UTF-8. What the
@@ -255,22 +264,43 @@ func (s *Service) askFixes(library string, picks []Pick, how repair) error {
 		return ErrReadOnly
 	case len(picks) == 0:
 		return ErrNonePicked
-	case s.in.Fixes.Busy(askFix, library):
-		return ErrNotNow // pressed twice, or in another window
+	}
+	if err := s.fixable(library); err != nil {
+		return err
+	}
+	lib := s.shelves[library]
+	run, err := lib.Changes.NextRun()
+	if err != nil {
+		return err
 	}
 
 	picks = slices.Compact(slices.SortedFunc(slices.Values(picks), func(a, b Pick) int { return strings.Compare(a.Folder+a.Seen, b.Folder+b.Seen) }))
-	now, todo := Fixing{Kind: how.kind, Total: len(picks)}, []Pick{}
+	now, tasks := Fixing{Kind: how.kind, Total: len(picks), Run: run}, []task{}
 	for _, pick := range picks {
 		if err := stays(pick, offered, left); err != nil {
 			now.skip(pick, err)
 			continue
 		}
-		todo = append(todo, pick)
+		tasks = append(tasks, task{pick: pick, do: func(ctx context.Context) error { return how.do(ctx, lib, run, pick) }})
 	}
-	lib := s.shelves[library]
-	job := jobs.Job{Kind: askFix, Key: library, Run: func(ctx context.Context) error {
-		s.fixAll(ctx, lib, todo, how)
+	return s.start(lib, now, tasks)
+}
+
+// fixable says why no run of a library may start now, or nil.
+func (s *Service) fixable(library string) error {
+	if s.in == nil || !s.in.Fixes.Serving() {
+		return ErrReadOnly
+	}
+	if s.in.Fixes.Busy(askFix, library) {
+		return ErrNotNow // pressed twice, or in another window
+	}
+	return nil
+}
+
+// start queues a run, whose count begins with now.
+func (s *Service) start(lib *shelf, now Fixing, tasks []task) error {
+	job := jobs.Job{Kind: askFix, Key: lib.Name, Run: func(ctx context.Context) error {
+		lib.fixAll(ctx, tasks)
 		s.lookAfter(lib)
 		return nil
 	}}
@@ -289,33 +319,33 @@ func (s *Service) StopFix(library string) {
 	}
 }
 
-// fixAll is the job behind askFixes. What fails for one book does not hold up
+// fixAll is the job of a run. What fails for one book does not hold up
 // the others, unless no book of the library can be changed.
-func (s *Service) fixAll(ctx context.Context, lib *shelf, picks []Pick, how repair) {
-	for _, pick := range picks {
+func (l *shelf) fixAll(ctx context.Context, tasks []task) {
+	for _, one := range tasks {
 		if ctx.Err() != nil {
 			return
 		}
 		// Before the change is stored: it would stay planned for ever.
-		if err := lib.Changes.Writable(); err != nil {
-			lib.fixing.fail(err)
+		if err := l.Changes.Writable(); err != nil {
+			l.fixing.fail(err)
 			return
 		}
-		err := how.do(ctx, lib, pick)
+		err := one.do(ctx)
 		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 			return // stopped before anything was done to it
 		}
 		if change.Unwritable(err) {
-			lib.fixing.fail(err)
+			l.fixing.fail(err)
 			return
 		}
-		lib.fixing.count(pick, err)
+		l.fixing.count(one, err)
 	}
 }
 
 // fixText saves one desc.txt in UTF-8, if the catalogue and the files are
 // still as shown.
-func (s *Service) fixText(_ context.Context, lib *shelf, pick Pick) error {
+func (s *Service) fixText(_ context.Context, lib *shelf, run int64, pick Pick) error {
 	fixes, left, _, err := s.Texts(lib.Name)
 	if err != nil {
 		return err
@@ -324,10 +354,10 @@ func (s *Service) fixText(_ context.Context, lib *shelf, pick Pick) error {
 	if i < 0 {
 		return stays(pick, nil, left)
 	}
-	return lib.saveText(fixes[i])
+	return lib.saveText(fixes[i], run)
 }
 
-func (l *shelf) saveText(fix TextFix) error {
+func (l *shelf) saveText(fix TextFix, run int64) error {
 	folder := model.Place{Root: model.RootLibrary, Rel: fix.Folder}
 	_, list, odd, err := scan.Level(l.Folders, folder)
 	if err != nil {
@@ -357,8 +387,9 @@ func (l *shelf) saveText(fix TextFix) error {
 	if scan.Shown(text) != fix.Text {
 		return errChanged
 	}
-	planned, err := l.Changes.Preview(plan.Rewrite(fix.Title, file, sum, text, time.Now()), model.OriginOwner)
-	if err != nil {
+	planned := plan.Rewrite(fix.Title, file, sum, text, time.Now())
+	planned.Run = run
+	if planned, err = l.Changes.Preview(planned, model.OriginOwner); err != nil {
 		return err
 	}
 	return l.Changes.Apply(planned.ID)
@@ -405,6 +436,8 @@ type Fixing struct {
 	Skipped []FixSkip
 	Err     string // why the run ended early, or ""
 	Stale   bool   // the catalogue does not know yet what was done
+	Run     int64  // the number its changes have, or those it takes back
+	Back    bool   // it takes changes back
 }
 
 func (f *Fixing) skip(pick Pick, err error) {
@@ -445,7 +478,7 @@ func (f *fixing) fail(err error) {
 	f.now.Err = err.Error()
 }
 
-func (f *fixing) count(pick Pick, err error) {
+func (f *fixing) count(of task, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err == nil {
@@ -454,7 +487,9 @@ func (f *fixing) count(pick Pick, err error) {
 		f.now.Stale = true
 		return
 	}
-	f.now.skip(pick, err)
+	skip := skipped(of.pick.Folder, err)
+	skip.Seen, skip.Change = of.pick.Seen, of.change
+	f.now.Skipped = append(f.now.Skipped, skip)
 }
 
 // changed counts the changes of all runs. A scan asks before it looks at the

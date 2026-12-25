@@ -217,3 +217,21 @@ func TestLooksKeepText(t *testing.T) {
 	holds(t, server, "/bibliothek", `type="search" name="q"`, `class="seg"`, nowScript)
 	holds(t, server, "/static/sofort.js", `.seg a`, `searchParams.set(typed.name, typed.value)`)
 }
+
+// On a phone the filters fold behind a button that says how many are set.
+func TestFiltersFold(t *testing.T) {
+	server := site(t)
+
+	_, body := get(t, server, "/bibliothek", "de")
+	for _, want := range []string{`<aside class="filter-side facets" id="filter">`,
+		`aria-controls="filter" aria-expanded="false">Filter</button>`, "/static/kante/shrippen.js", "data-own-lang"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q", want)
+		}
+	}
+
+	_, body = get(t, server, "/bibliothek?jahrzehnt=1990&qualitaet=lossless", "de")
+	if want := `aria-expanded="false">Filter (2)</button>`; !strings.Contains(body, want) {
+		t.Errorf("no %q", want)
+	}
+}

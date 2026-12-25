@@ -66,11 +66,11 @@ var funcs = template.FuncMap{
 	"leftovers":   books.LeftOvers,
 	"hidden":      func(name string) bool { return strings.Contains("/"+name, "/.") },
 	"first":       func(names []string) []string { return names[:min(len(names), namesShown)] },
-	"more":        func(names []string) int { return max(0, len(names)-namesShown) },
+	"others":      func(names []string) []string { return names[min(len(names), namesShown):] },
 }
 
-// namesShown is how many of the files that hold books back are named, and how
-// many of the books.
+// namesShown is how many of the files that hold books back show before the list
+// folds, and how many of the books.
 const namesShown = 5
 
 // foldAfter is how many files of a preview show before the list folds.

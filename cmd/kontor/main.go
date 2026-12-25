@@ -73,7 +73,7 @@ func (a *app) serve(ctx context.Context) error {
 		News:   []menu.Counter{a.artists.Fresh},
 		Upkeep: []menu.Counter{a.library.Found},
 		Books:  a.books.Found,
-		Unsure: a.books.Unsure,
+		Unsure: func() string { return a.inbox.Unsure() + a.books.Unsure() },
 	})
 	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(a.library, a.books, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth, counts), ReadHeaderTimeout: headerTimeout}
 	failed := make(chan error, 1)

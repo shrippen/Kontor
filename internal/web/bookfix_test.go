@@ -20,6 +20,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
+	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
@@ -70,9 +71,13 @@ func fixingBy(t *testing.T, texts map[string]string, where *paths.Rules) (server
 	for !queue.Serving() || !looks.Serving() {
 		time.Sleep(time.Millisecond)
 	}
-	server = serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)), testkit.Folders(t), nil)
+	libraries[in][name], inboxes[server] = changes, in
 	return server, service, func() { close(held) }, root
 }
+
+// inboxes holds the inbox of each server that fixes: watched, it takes single changes back.
+var inboxes = map[*httptest.Server]*inbox.Service{}
 
 // says makes sure a page has these texts.
 func says(t *testing.T, server *httptest.Server, path string, want ...string) string {
@@ -295,6 +300,139 @@ func TestFixTextsDots(t *testing.T) {
 	says(t, server, fixPage+"?art=book.desc", ">Und dann\ufffd<", ">Und dann…<", ">M\ufffdller und", "und u…<")
 }
 
+// A run can be taken back from its result and, after a restart too, from each
+// of its changes. The page asks first; pressed twice, it is done once.
+func TestUndoRun(t *testing.T) {
+	server, service, begin, root := fixing(t, map[string]string{"Ann/A <1>": "\xfc", "Ann/B": "\xe4"})
+	begin()
+	const back, all = fixPage + "/zuruecknehmen", "Alle dieses Durchgangs zurücknehmen (2)"
+	postLocation(t, server, fixPage+"/texte", picked(says(t, server, fixPage+"?art=book.desc")))
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	says(t, server, fixPage, all, `name="durchgang" value="1"`)
+	says(t, server, "/verlauf/1", all, `action="/hoerbuecher/Novels%20&amp;%20Plays/wartung/zuruecknehmen"`)
+
+	status, body := postBody(t, server, back, url.Values{"durchgang": {"1"}})
+	for _, want := range []string{"<title>Wartung · Kontor</title>", "Durchgang zurücknehmen?", "noch gelten: 2", "Ann/A &lt;1&gt;", `name="confirm" value="1"`} {
+		if status != http.StatusOK || !strings.Contains(body, want) {
+			t.Errorf("%d, no %q", status, want)
+		}
+	}
+	if text, _ := os.ReadFile(filepath.Join(root, "Ann/B/desc.txt")); string(text) != "ä" {
+		t.Errorf("not asked yet: %q", text)
+	}
+
+	form := url.Values{"durchgang": {"1"}, "confirm": {"1"}}
+	if status, to := postLocation(t, server, back, form); status != http.StatusSeeOther || to != fixPage {
+		t.Fatal(status, to)
+	}
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	if body := says(t, server, fixPage, "zurückgenommen: 2 von 2"); strings.Contains(body, "dieses Durchgangs") {
+		t.Error("still a button")
+	}
+	for _, again := range []url.Values{form, {"durchgang": {"1"}}} {
+		if _, to := postLocation(t, server, back, again); to != fixPage+"?grund=zurueck" {
+			t.Error(to)
+		}
+	}
+	says(t, server, fixPage+"?grund=zurueck", "nichts mehr zurückzunehmen")
+	if text, _ := os.ReadFile(filepath.Join(root, "Ann/B/desc.txt")); string(text) != "\xe4" {
+		t.Errorf("%q", text)
+	}
+}
+
+// What was not taken back is told with the reason, and leads to its change.
+func TestUndoRunLeft(t *testing.T) {
+	server, service, begin, root := fixing(t, map[string]string{"Ann/A": "\xfc", "Ann/B": "\xe4"})
+	begin()
+	postLocation(t, server, fixPage+"/texte", picked(says(t, server, fixPage+"?art=book.desc")))
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	if err := os.WriteFile(filepath.Join(root, "Ann/A/desc.txt"), []byte("by hand"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	postLocation(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	says(t, server, fixPage, "zurückgenommen: 1 von 2", "Nicht zurückgenommen: 1", `<a href="/verlauf/1">Ann/A</a>`, "Kontor überschreibt sie nicht", "<code>Ann/A/desc.txt</code>", "zurücknehmen (1)")
+
+	if status, _ := postBody(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"x"}}); status != http.StatusBadRequest {
+		t.Error(status)
+	}
+	if status, _ := postBody(t, server, "/hoerbuecher/None/wartung/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}}); status != http.StatusNotFound {
+		t.Error(status)
+	}
+}
+
+// Of a book that cannot go back the page names the change that came later, the files
+// and the book in the way.
+func TestUndoRunWhy(t *testing.T) {
+	server, service, begin, root := fixing(t, nil)
+	begin()
+	const library = "Novels & Plays"
+	o := tidy{t, root, t.TempDir()}
+	scan := func() {
+		t.Helper()
+		_, err := service.Scan(t.Context(), library, func(look func() error) error { return look() })
+		o.must(err)
+	}
+	o.file("Ann/x/1.m4b", "Fog|Ann")
+	o.file("Ann/y/1.m4b", "Sea|Ann")
+	o.file("Ann/y/desc.txt", "M\xfcller")
+	scan()
+	postLocation(t, server, fixPage+"/verschieben", picked(folderList(t, server)))
+	service.AwaitFix(t.Context(), library)
+
+	scan()
+	postLocation(t, server, fixPage+"/texte", picked(says(t, server, fixPage+"?art=book.desc")))
+	service.AwaitFix(t.Context(), library)
+	o.file("Ann/Fog/new.pdf", "x")
+	o.file("Ann/Fog/z/Zed.m4b", "Zed|") // of no author: it stays
+	postLocation(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
+	service.AwaitFix(t.Context(), library)
+	says(t, server, fixPage, "zurückgenommen: 0 von 2", "Eine spätere Änderung gilt noch.", `<a href="/verlauf/2">Ann/Sea</a>: <a href="/verlauf/3">`,
+		"Seitdem kamen Dateien dazu.", `<a href="/verlauf/1">Ann/Fog</a>: <code>Ann/Fog/new.pdf</code>. Im Weg: <a href="/hoerbuecher/Novels%20&amp;%20Plays/buch/Ann/Fog/z">`)
+}
+
+// Before a move goes back, alone or with its run, the page names the later one it had
+// better wait for. The history keeps its button.
+func TestUndoNewer(t *testing.T) {
+	server, service, begin, root := fixing(t, nil)
+	begin()
+	watching(t, inboxes[server])
+	until(t, queues[inboxes[server]].Serving)
+	const library = "Novels & Plays"
+	o := tidy{t, root, t.TempDir()}
+	move := func() {
+		t.Helper()
+		_, err := service.Scan(t.Context(), library, func(look func() error) error { return look() })
+		o.must(err)
+		postLocation(t, server, fixPage+"/verschieben", picked(folderList(t, server)))
+		service.AwaitFix(t.Context(), library)
+	}
+	o.file("Ann/Box/x/1.m4b", "Fog|Ann")
+	move()
+	o.file("Ann/y/1.m4b", "Box|Ann")
+	move()
+
+	const hint = `nimm sie besser zuerst zurück: <a href="/verlauf/2">Änderung 2</a>`
+	says(t, server, "/verlauf", `action="/verlauf/1/zuruecknehmen"`, `action="/verlauf/2/zuruecknehmen"`)
+	for _, c := range []struct {
+		path, run string
+		hinted    bool
+	}{{"/verlauf/1/zuruecknehmen", "", true}, {"/verlauf/2/zuruecknehmen", "", false}, {fixPage + "/zuruecknehmen", "1", true}, {fixPage + "/zuruecknehmen", "2", false}} {
+		status, body := postBody(t, server, c.path, url.Values{"durchgang": {c.run}})
+		if status != http.StatusOK || !strings.Contains(body, `name="confirm"`) || strings.Contains(body, hint) != c.hinted {
+			t.Errorf("%s %s: %d\n%s", c.path, c.run, status, body)
+		}
+	}
+
+	// The same book was moved on: the files will refuse, the history does not.
+	o.file("Ann/Fog/Fog.m4b", "Sun|Ann")
+	move()
+	says(t, server, "/verlauf", `action="/verlauf/1/zuruecknehmen"`)
+	if _, body := postBody(t, server, "/verlauf/1/zuruecknehmen", nil); !strings.Contains(body, `<a href="/verlauf/3">`) {
+		t.Errorf("not warned:\n%s", body)
+	}
+}
+
 // Return on a tick presses the first button of a form. That one only asks, and
 // keeps what is ticked.
 func TestFixReturnKey(t *testing.T) {
@@ -324,4 +462,33 @@ func TestFixReturnKey(t *testing.T) {
 	if now, err := service.Fixing("Novels & Plays"); err != nil || now.Total != 0 {
 		t.Errorf("a run began: %+v %v", now, err)
 	}
+}
+
+// What came into a book since is named to the last file, as the advice is to take
+// just these away; so are all the books in it. Of many the rest is folded.
+func TestBackNamesAll(t *testing.T) {
+	server, service, begin, root := fixing(t, nil)
+	testkit.Audio(t, filepath.Join(root, "Ann/[Fog]/a.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
+	}
+	form := picked(folderList(t, server, "Ann/[Fog]"))
+	begin()
+	postLocation(t, server, fixPage+"/verschieben", form)
+	service.AwaitFix(t.Context(), "Novels & Plays")
+
+	var want []string
+	for i := range 8 {
+		want = append(want, "<code>Ann/Fog/"+strconv.Itoa(i)+".pdf</code>")
+		if err := os.WriteFile(filepath.Join(root, "Ann/Fog", strconv.Itoa(i)+".pdf"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"P", "Q"} {
+		want = append(want, "/Ann/Fog/"+name+"\">Ann/Fog/"+name+"</a>")
+		testkit.Audio(t, filepath.Join(root, "Ann/Fog", name, "a.m4b"), nil)
+	}
+	postLocation(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
+	service.AwaitFix(t.Context(), "Novels & Plays")
+	says(t, server, fixPage, append(want, "<details class=\"fold\"><summary>und 3 weitere</summary>")...)
 }

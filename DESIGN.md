@@ -37,6 +37,7 @@ Welche Seite zu welchem Punkt gehört, sagt `menuOf` in `internal/web/menu.go`.
 - Zahlen, für Musik und Hörbücher zusammen, bei 0 keine: Eingang = was dort wartet, Neues =
   erschienen und nicht ausgeblendet, Wartung = Alben, Bücher und Ordner mit Befund, jeder einmal.
   Die Seite dahinter nennt dieselbe Zahl, in ihre Teile zerlegt. Scheitert das Zählen, fehlen nur die Zahlen.
+- „Nichts zu tun“ oder „nichts gefunden“ sagt eine Seite nur, wenn `Gaps` des Dienstes alles bekannt nennt.
 - Unter 640 px stehen vier Punkte unten, der Rest unter „Mehr“.
 
 ## Bausteine
@@ -48,6 +49,8 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | `know` | „Gut zu wissen: …“ zum Aufklappen | `.fold` |
 | `empty` | Leere Seite oder Liste mit nächstem Schritt | `.empty` |
 | `move` | Alt → neu, der neue Teil hervorgehoben | `.diff` |
+| `unread` | Nicht ganz gelesene Alben oder Bücher, mit Link | `.fold` |
+| `unknown` | Statt „nichts da“, solange die Musik nicht ganz bekannt ist | `.empty` |
 | `menu-item` | Menüpunkt mit Zahl | `.count` |
 | `looks` | Umschalter, wie eine Liste gezeigt wird: Cover oder Liste, einzeln oder nach Reihe | `.seg` |
 | `titled` | Cover, ohne Bild der Titel auf der Fläche | `.cover-title` |
@@ -73,8 +76,8 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Wartung** | Zustand · Ordnerstruktur (Regel, Baum, Plan) · Lyrics (Abdeckung, Funde) |
 | **Einstellungen** | Ordner, Schwelle, Quellen, Plugins, Navidrome (noch nicht skizziert) |
 
-Unter 640 px wandert die Navigation nach unten, Filter klappen ein, und die Albumdetails stehen
-unter der Liste.
+Unter 640 px wandert die Navigation nach unten, Filter klappen hinter einen Knopf mit der Zahl der
+gesetzten (ohne Skripte bleiben sie offen), und die Albumdetails stehen unter der Liste.
 
 ## Was Kante noch braucht
 

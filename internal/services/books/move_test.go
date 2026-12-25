@@ -245,7 +245,7 @@ func TestMoveCrash(t *testing.T) {
 			fixes, _ := w.offers(t)
 			w.use(novels, &testkit.Failing{Writer: apply.New(w.folders[novels], apply.Writable), Folders: w.folders[novels], At: at, How: how})
 			w.restart(t)
-			dies(t, func() { _ = w.shelves[novels].move(t.Context(), fixes[0]) })
+			dies(t, func() { _ = w.shelves[novels].move(t.Context(), 1, fixes[0]) })
 
 			w.use(novels, apply.New(w.folders[novels], apply.Writable))
 			w.restart(t)
