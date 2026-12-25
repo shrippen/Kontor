@@ -61,7 +61,7 @@ type arrivalData struct {
 	Steps     []change.StepView
 	Originals int
 	Refused   string // why the last request was, a key of notDone or editedWhy, or ""
-	WhyNot    string // why Audible was not asked, a key of unasked, or ""
+	WhyNot    string // why nothing was asked, a key of unasked, or ""
 }
 
 // seriesWhy is the key of books.ErrSeries in notDone.

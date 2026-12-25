@@ -198,7 +198,7 @@ func open() (*app, error) {
 		changes:    changes,
 		inbox:      in,
 		library:    lib,
-		books:      newBooks(d, dir, set, bookRules, libraries, queues),
+		books:      newBooks(d, dir, set, bookRules, libraries, queues, mb),
 		history:    history.New(libraries, log, queue),
 		fetch:      supply,
 		queue:      queue,

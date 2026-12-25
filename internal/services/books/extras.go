@@ -15,8 +15,9 @@ import (
 	"kontor/internal/repos"
 )
 
-// The cover and the chapters of Audible. The rest of an answer counts without
-// them, and the browser never loads from there: the page shows Kontor's copy.
+// The cover of Audible, and the chapters of either service. The rest of an
+// answer counts without them, and the browser never loads from there: the page
+// shows Kontor's copy.
 //
 //	AskBook ─► offer, with chapters ──Take─► chosen: key of the m4b (build.go)
 //	    └────► picture in the database ──Take─► draft.Cover: cover.jpg beside it
@@ -65,12 +66,21 @@ func (s *Service) loadChapters(ctx context.Context, offer *model.BookOffer, shop
 	found, length, err := s.in.Audnexus.Chapters(ctx, offer.ASIN, shop)
 	switch why := reasonOf(err); why {
 	case "":
-		if offer.Chapters = cleanChapters(found, length); offer.Chapters == nil && len(found) > 0 {
-			offer.NoChapters = string(reasonOdd)
-		}
+		offerChapters(offer, found, length)
 	case reasonUnknown: // the book is there, so it has none
 	default:
 		offer.NoChapters = string(why)
+	}
+}
+
+// offerChapters puts the chapters of the offer's service into it, or why not.
+func offerChapters(offer *model.BookOffer, found []model.Chapter, length time.Duration) {
+	if offer.Chapters = cleanChapters(found, length); offer.Chapters != nil {
+		offer.Chapters.Service = offer.Service
+		return
+	}
+	if len(found) > 0 {
+		offer.NoChapters = string(reasonOdd)
 	}
 }
 
@@ -97,7 +107,7 @@ func chaptersFit(book model.WaitingBook, chapters *model.BookChapters) bool {
 		chapters.Chapters[len(chapters.Chapters)-1].Start < book.Length
 }
 
-// Extra is a cover or chapters to choose. Preset says Audible's are marked.
+// Extra is a cover or chapters to choose. Preset says those of the service are marked.
 type Extra struct{ Preset bool }
 
 // CoverChoice is the cover to choose, or nil. Audible's is marked if the book
@@ -111,7 +121,7 @@ func (a Arrival) CoverChoice() *Extra {
 }
 
 // ChapterChoice are the chapters to choose, or nil. Its own are marked,
-// unless the owner took Audible's before.
+// unless the owner took those of a service before.
 func (a Arrival) ChapterChoice() *Extra {
 	if a.Offer == nil || !chaptersFit(a.WaitingBook, a.Offer.Chapters) {
 		return nil
@@ -123,16 +133,34 @@ func (a Arrival) ChapterChoice() *Extra {
 type Source string
 
 const (
-	sourceOwn     Source = "" // the files, or what the owner entered
-	sourceAudible Source = "audible"
+	sourceOwn         Source = "" // the files, or what the owner entered
+	sourceAudible     Source = "audible"
+	sourceMusicBrainz Source = "musicbrainz"
 )
+
+// sourceOf is what the page marks to take from an offer of a service.
+func sourceOf(service model.BookService) Source {
+	if service == model.FromMusicBrainz {
+		return sourceMusicBrainz
+	}
+	return sourceAudible
+}
+
+// Source is the value of the offer's side of a choice.
+func (a Arrival) Source() Source {
+	if a.Offer == nil {
+		return sourceOwn
+	}
+	return sourceOf(a.Offer.Service)
+}
 
 // Picks are what the owner chose of an offer. A cover or chapters the page did
 // not offer are not named: they stay.
 type Picks struct {
-	ASIN string // of the offer
-	Seen string // Arrival.Seen of the page, always needed
-	From map[BookField]Source
+	ID      string // BookOffer.Key of the offer, at its Service
+	Service model.BookService
+	Seen    string // Arrival.Seen of the page, always needed
+	From    map[BookField]Source
 	// Newer says of a field as stored that the page showed another.
 	Newer func(field BookField, stored string) bool
 }
@@ -162,17 +190,17 @@ func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookFie
 		if book.Offer == nil {
 			return ErrSettled
 		}
-		if book.Offer.ASIN != picks.ASIN {
+		if book.Offer.Service != picks.Service || book.Offer.Key() != picks.ID {
 			return ErrOffer
 		}
 		if picks.Seen != seen(*book) {
 			return ErrSeen
 		}
-		draft, offer := book.Wanted(), book.Offer.Book
+		draft, offer, theirs := book.Wanted(), book.Offer.Book, sourceOf(book.Offer.Service)
 		stored := Texts(draft)
 		for _, f := range dataFields {
 			switch {
-			case picks.From[f.name] != sourceAudible || edits.has(f.name) || f.text(offer) == "" || f.same(draft, offer):
+			case picks.From[f.name] != theirs || edits.has(f.name) || f.text(offer) == "" || f.same(draft, offer):
 			case picks.newer(f.name, stored):
 				newer = append(newer, f.name)
 			default:
@@ -182,10 +210,20 @@ func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookFie
 		chosen := picks.extras(*book, &draft)
 		redraft(book, draft)
 		rechapter(book, chosen)
-		book.Taken, book.Offer = &offer, nil
+		book.Taken, book.Offer = lastTaken(*book), nil
 		return nil
 	})
 	return newer, err
+}
+
+// lastTaken is what counts as taken from a service from now on. What MusicBrainz
+// never has stays as taken before: else it would count as typed by the owner.
+func lastTaken(book model.WaitingBook) *model.Book {
+	out := book.Offer.Book
+	if book.Offer.Service == model.FromMusicBrainz && book.Taken != nil {
+		out.ASIN, out.Description, out.Cover = book.Taken.ASIN, book.Taken.Description, book.Taken.Cover
+	}
+	return &out
 }
 
 // extras puts the picked cover into the draft and returns the chapters picked.
@@ -193,15 +231,16 @@ func (p Picks) extras(book model.WaitingBook, draft *model.Book) *model.BookChap
 	now, chosen := Arrival{WaitingBook: book, Joins: joins(book)}, book.Chosen
 	cover, coverPicked := p.From[fieldCover]
 	chapters, chaptersPicked := p.From[fieldChapters]
+	theirs := sourceOf(book.Offer.Service)
 	if coverPicked && now.CoverChoice() != nil {
 		draft.Cover = ""
-		if cover == sourceAudible {
+		if cover == theirs {
 			draft.Cover = book.Offer.Cover
 		}
 	}
 	if chaptersPicked && now.ChapterChoice() != nil {
 		chosen = nil
-		if chapters == sourceAudible {
+		if chapters == theirs {
 			chosen = book.Offer.Chapters
 		}
 	}

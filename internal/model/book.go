@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"reflect"
 	"regexp"
 	"slices"
@@ -31,36 +32,62 @@ var AudibleShops = []string{"au", "ca", AudibleShop, "es", "fr", "in", "it", "jp
 
 const AudibleShop = "de"
 
-// BookSearch is what Audible found for an author and a title.
-type BookSearch struct {
-	Author, Title string
-	Books         []Book // the best first
+// BookService is who a search or an offer is from (G-03).
+type BookService string
+
+const (
+	FromAudible     BookService = "" // also what was stored before there were two
+	FromMusicBrainz BookService = "musicbrainz"
+)
+
+// Name is what the service calls itself.
+func (s BookService) Name() string {
+	if s == FromMusicBrainz {
+		return "MusicBrainz"
+	}
+	return "Audible"
 }
 
-// BookHit is a release a search for books found (G-03), and what tells it from
-// others of the same book.
+// BookSearch is what a service found for an author and a title.
+type BookSearch struct {
+	Service       BookService `json:",omitempty"`
+	Author, Title string
+	Books         []BookHit // the best first
+}
+
+// BookHit is a book a search found (G-03), and what tells a release of
+// MusicBrainz from others of the same book.
 type BookHit struct {
 	Book
-	ID      string
+	ID      string // of the release; "" at Audible, where the ASIN names it
 	Country string // "DE"
 	Format  string // "CD + CD"
 	Tracks  int
 }
 
+// Key is what the book is asked for with.
+func (h BookHit) Key() string { return cmp.Or(h.ID, h.ASIN) }
+
 // BookChapters are chapters, and the length of the sound they are for.
 type BookChapters struct {
+	Service  BookService `json:",omitempty"`
 	Chapters []Chapter
 	Length   time.Duration
 }
 
-// BookOffer is what Audible says of one book. Its Cover is the sum of the
+// BookOffer is what a service says of one book. Its Cover is the sum of the
 // picture Kontor has loaded; a reason says why something is not there.
 type BookOffer struct {
 	Book
-	Chapters   *BookChapters // nil: Audible has none, or nothing is joined
+	Service    BookService   `json:",omitempty"`
+	ID         string        `json:",omitempty"` // as BookHit.ID
+	Chapters   *BookChapters // nil: the service has none, or nothing is joined
 	NoCover    string
 	NoChapters string
 }
+
+// Key is what the book was asked for with.
+func (o BookOffer) Key() string { return cmp.Or(o.ID, o.ASIN) }
 
 // BookSeries is a series and the place of a book in it.
 type BookSeries struct {
@@ -192,10 +219,10 @@ type WaitingBook struct {
 	Work    string // the folder of RootWork its files are joined in, or ""
 	Plan    int64  // the change of its preview, or 0
 
-	Search *BookSearch   // the last search at Audible; nil: none
-	Offer  *BookOffer    // what Audible says of the book the owner chose; nil: nothing, or settled
+	Search *BookSearch   // the last search; nil: none
+	Offer  *BookOffer    // what a service says of the book the owner chose; nil: nothing, or settled
 	Taken  *Book         // the offer the owner took fields from last
-	Chosen *BookChapters // those of Audible the owner took; nil: its own
+	Chosen *BookChapters // those of a service the owner took; nil: its own
 	Auto   *BookAuto     // what taking it in by itself came to; nil: nothing yet
 
 	Gone time.Time // its folder was first not found then, and it is on no list; zero: it is there

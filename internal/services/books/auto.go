@@ -189,7 +189,8 @@ func (r round) asks(book model.WaitingBook, held model.BookHeld) bool {
 
 // busy says whether a job of the owner is about the book.
 func (s *Service) busy(folder string) bool {
-	return s.in.Queue.Busy(askPreview, folder) || s.in.Queue.Busy(askStore, folder) || s.in.Asks.Busy(askAudible, folder)
+	return s.in.Queue.Busy(askPreview, folder) || s.in.Queue.Busy(askStore, folder) ||
+		s.in.Asks.Busy(askAudible, folder) || s.in.Asks.Busy(askMusicBrainz, folder)
 }
 
 // tell keeps why a book is held, for the page.

@@ -1237,25 +1237,25 @@ arrival.others: Weitere Dateien
 arrival.others.hint: "Mit in die Bibliothek kommt nur das Cover. Alles andere geht mit den Originalen in den Papierkorb; Beschreibung und Sprecher schreibt Kontor aus den Feldern neu."
 arrival.unheard: "Diese Audiodateien liegen in versteckten Ordnern. Sie kommen nicht in die m4b, gehen aber mit in den Papierkorb. Gehören sie zum Buch, lege sie in einen Ordner, dessen Name nicht mit einem Punkt beginnt:"
 arrival.aside: "Versteckte Dateien: %s"
-arrival.data: Daten von Audible
-arrival.data.hint: "Von selbst fragt Kontor nur mit der ASIN nach der Länge. Auf Knopfdruck schickt es den ersten Autor und den Titel aus den Feldern, oder die ASIN, dazu das Land der Bibliothek. Zum gewählten Buch lädt es auch das Cover von Amazon. Deine Angaben bleiben dabei gespeichert."
-arrival.data.search: Nach Autor und Titel suchen
+arrival.data: Daten suchen
+arrival.data.hint: "Von selbst fragt Kontor nur Audible nach der Länge, mit der ASIN. Auf Knopfdruck schickt es den ersten Autor und den Titel aus den Feldern: an Audible (oder die ASIN) mit dem Land der Bibliothek, an MusicBrainz ohne. Dann die Nummer des gewählten Treffers. Das Cover lädt es von Amazon. Deine Angaben bleiben gespeichert."
+arrival.data.search: Bei Audible suchen
 arrival.data.asin: Zur ASIN nachschlagen
-arrival.data.asking: Audible wird gefragt …
+arrival.data.asking: "%s wird gefragt …"
 arrival.data.byhand: Du kannst die Felder jederzeit von Hand ausfüllen.
 arrival.data.not.worte: Zum Suchen braucht es einen Autor oder einen Titel.
 arrival.data.not.asin: Eine ASIN hat zehn Buchstaben und Ziffern. Trage sie im Feld ASIN ein.
-arrival.data.failed.busy: Audible hat gerade zu viele Anfragen. Versuche es später noch einmal.
-arrival.data.failed.answer: Audible antwortet anders als erwartet. Vielleicht hat es seine Schnittstelle geändert.
-arrival.data.failed.unknown: Dieses Buch gibt es bei Audible in dem Land nicht, das für die Bibliothek eingestellt ist.
-arrival.data.failed.away: Audible ist nicht zu erreichen oder gestört.
-arrival.data.failed.odd: "Audible nennt welche, aber sie passen so in keine m4b, etwa weil eines keinen Namen hat."
+arrival.data.failed.busy: "%s hat gerade zu viele Anfragen. Versuche es später noch einmal."
+arrival.data.failed.answer: "%s antwortet anders als erwartet. Vielleicht hat sich die Schnittstelle geändert."
+arrival.data.failed.unknown: Dieses Buch gibt es bei %s in dem Land nicht, das für die Bibliothek eingestellt ist.
+arrival.data.failed.away: "%s ist nicht zu erreichen oder gestört."
+arrival.data.failed.odd: "%s nennt welche, aber sie passen so in keine m4b, etwa weil eines keinen Namen hat."
 arrival.data.failed.picture: "Das Bild ist zu groß, kein JPEG oder PNG oder liegt nicht bei Amazon."
-arrival.data.nocover: Das Cover von Audible fehlt.
-arrival.data.nochapters: Die Kapitel von Audible fehlen.
-arrival.data.misfit: "Die Kapitel von Audible sind für eine Aufnahme von %s, deine Dateien dauern %s. Kontor bietet sie nur an, wenn beides höchstens zwei Sekunden auseinanderliegt und jedes Kapitel vor dem Ende beginnt."
+arrival.data.nocover: Das Cover von %s fehlt.
+arrival.data.nochapters: Die Kapitel von %s fehlen.
+arrival.data.misfit: "Die Kapitel von %s sind für eine Aufnahme von %s, deine Dateien dauern %s. Kontor bietet sie nur an, wenn beides höchstens zwei Sekunden auseinanderliegt und jedes Kapitel vor dem Ende beginnt."
 arrival.data.files: Aus den Dateien
-arrival.data.taken: Von Audible übernommen.
+arrival.data.taken: Von %s übernommen.
 arrival.data.own.cover: Cover der Dateien nehmen
 arrival.data.no.cover: Ohne Cover einlagern
 arrival.data.own.chapters: Kapitel der Dateien nehmen
@@ -1264,27 +1264,27 @@ arrival.refused.felder: "Du hast Felder geändert. Sie sind gespeichert, aber di
 arrival.refused.draft: "Titel und Autor braucht jedes Buch, das Jahr hat vier Ziffern und beginnt nicht mit 0, die ASIN zehn Zeichen, und ein Teil braucht eine Reihe. Deine Eingaben sind gespeichert."
 arrival.refused.notnow: An diesem Buch arbeitet Kontor gerade. Versuche es danach noch einmal.
 arrival.refused.late: "Was du geändert hast, ist nicht gespeichert: Das Buch wird gerade eingelagert, so wie seine Vorschau es zeigte."
-arrival.refused.settled: "Diese Auswahl ist erledigt: Sie wurde schon übernommen, oder du hast Audible danach neu gefragt. Die Felder zeigen, was jetzt gilt; deine Eingaben sind gespeichert."
+arrival.refused.settled: "Diese Auswahl ist erledigt: Sie wurde schon übernommen, oder du hast danach neu gefragt. Die Felder zeigen, was jetzt gilt; deine Eingaben sind gespeichert."
 arrival.refused.series: "Die Reihe endet auf eine andere Nummer, als im Feld Teil steht. Das Regal zeigte nur eine davon: Nimm die falsche heraus. Deine Eingaben sind gespeichert."
 arrival.newer: "Diese Felder waren inzwischen anders gespeichert, als die Seite zeigte, und sind so geblieben:"
 arrival.refused.nopreview: "Es gibt keine Vorschau mehr, weil sich Felder oder Dateien geändert haben. Lass dir eine neue zeigen."
 arrival.refused.noplan: Es gibt inzwischen eine andere Vorschau. Prüfe sie, bevor du einlagerst.
-arrival.refused.offer: "Audible wurde inzwischen etwas anderes gefragt. Übernommen ist nichts, deine Eingaben sind gespeichert."
-arrival.refused.seen: "Was Audible anbietet, das Cover oder die Kapitel sind nicht mehr die, die diese Seite zeigte. Übernommen ist nichts, deine Eingaben sind gespeichert: Wähle noch einmal."
+arrival.refused.offer: "Inzwischen wurde etwas anderes gefragt. Übernommen ist nichts, deine Eingaben sind gespeichert."
+arrival.refused.seen: "Das Angebot, das Cover oder die Kapitel sind nicht mehr die, die diese Seite zeigte. Übernommen ist nichts, deine Eingaben sind gespeichert: Wähle noch einmal."
 arrival.refused.full: "Es warten schon zu viele Aufträge. Deine Eingaben sind gespeichert, versuche es gleich noch einmal."
-arrival.data.failed.own: "Audible hat geantwortet, aber Kontor konnte die Antwort nicht speichern. Das Protokoll nennt den Grund."
-arrival.data.found: "Treffer für Autor „%s“ und Titel „%s“."
-arrival.data.none: "Nichts gefunden für Autor „%s“ und Titel „%s“. Oft hilft ein kürzerer Titel."
+arrival.data.failed.own: "%s hat geantwortet, aber Kontor konnte die Antwort nicht speichern. Das Protokoll nennt den Grund."
+arrival.data.found: "Treffer bei %s für Autor „%s“ und Titel „%s“."
+arrival.data.none: "Bei %s nichts gefunden für Autor „%s“ und Titel „%s“. Oft hilft ein kürzerer Titel."
 arrival.data.own: "Deine Dateien dauern %s."
 arrival.data.longer: "%s länger"
 arrival.data.shorter: "%s kürzer"
-arrival.data.off: "Laut Audible dauert dieses Buch %s, deine Dateien dauern %s: %s. Es kann eine andere Fassung sein."
+arrival.data.off: "Laut %s dauert dieses Buch %s, deine Dateien dauern %s: %s. Es kann eine andere Fassung sein."
 arrival.data.pick: Auswählen
 arrival.data.pick.of: "%s auswählen"
-arrival.data.offer: "Audible zu „%s“ (%s)"
-arrival.data.choose: "Wähle für jedes Feld. Vorgemerkt ist Audible, außer wo du das Feld selbst geändert hast. Bei Cover und Kapiteln sind es die der Dateien, wenn das Buch welche hat. Was du in den Feldern gerade änderst, bleibt in jedem Fall."
+arrival.data.offer: "%s zu „%s“"
+arrival.data.choose: "Wähle für jedes Feld. Vorgemerkt ist %s, außer wo du das Feld selbst geändert hast. Bei Cover und Kapiteln sind es die der Dateien, wenn das Buch welche hat. Was du in den Feldern gerade änderst, bleibt in jedem Fall."
 arrival.data.take: Auswahl in die Felder übernehmen
-arrival.data.same: Audible sagt dasselbe wie deine Angaben.
+arrival.data.same: "%s sagt dasselbe wie deine Angaben."
 arrival.data.field.title: Titel
 arrival.data.field.authors: Autoren
 arrival.data.field.narrators: Sprecher
@@ -1293,5 +1293,10 @@ arrival.data.field.year: Jahr
 arrival.data.field.asin: ASIN
 arrival.data.field.language: Sprache
 arrival.data.field.about: Beschreibung
+arrival.data.release: Bei MusicBrainz suchen
+arrival.data.failed.norelease: MusicBrainz kennt diese Veröffentlichung nicht.
+arrival.data.edition: Ausgabe
+arrival.data.tracks.one: "1 Titel"
+arrival.data.tracks: "%s Titel"
 arrival.cover: Cover
 book.files: Audiodateien

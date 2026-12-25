@@ -1237,25 +1237,25 @@ arrival.others: Other files
 arrival.others.hint: "Only the cover comes along into the library. All else goes to the trash with the originals; Kontor writes the description and the narrators anew from the fields."
 arrival.unheard: "These audio files lie in hidden folders. They do not come into the m4b, but go to the trash with the rest. If they belong to the book, put them into a folder whose name does not begin with a dot:"
 arrival.aside: "Hidden files: %s"
-arrival.data: Data from Audible
-arrival.data.hint: "By itself Kontor only asks for the length, with the ASIN. When you press a button it sends the first author and the title of the fields, or the ASIN, and the country of the library. For the book you choose it also loads the cover from Amazon. What you entered is kept."
-arrival.data.search: Search by author and title
+arrival.data: Find data
+arrival.data.hint: "By itself Kontor only asks Audible for the length, with the ASIN. When you press a button it sends the first author and the title of the fields: to Audible (or the ASIN) with the country of the library, to MusicBrainz without it. Then the number of the hit you choose. It loads the cover from Amazon. What you entered is kept."
+arrival.data.search: Search Audible
 arrival.data.asin: Look up the ASIN
-arrival.data.asking: Asking Audible …
+arrival.data.asking: Asking %s …
 arrival.data.byhand: You can always fill in the fields by hand.
 arrival.data.not.worte: A search needs an author or a title.
 arrival.data.not.asin: An ASIN has ten letters and digits. Enter it in the ASIN field.
-arrival.data.failed.busy: Audible has too many requests right now. Try again later.
-arrival.data.failed.answer: Audible answers in another way than expected. It may have changed its interface.
-arrival.data.failed.unknown: Audible does not have this book in the country set for the library.
-arrival.data.failed.away: Audible cannot be reached or is out of order.
-arrival.data.failed.odd: "Audible names some, but no m4b can hold them so, for example as one has no name."
+arrival.data.failed.busy: "%s has too many requests right now. Try again later."
+arrival.data.failed.answer: "%s answers in another way than expected. It may have changed its interface."
+arrival.data.failed.unknown: "%s does not have this book in the country set for the library."
+arrival.data.failed.away: "%s cannot be reached or is out of order."
+arrival.data.failed.odd: "%s names some, but no m4b can hold them so, for example as one has no name."
 arrival.data.failed.picture: "The picture is too big, neither JPEG nor PNG, or not at Amazon."
-arrival.data.nocover: The cover of Audible is missing.
-arrival.data.nochapters: The chapters of Audible are missing.
-arrival.data.misfit: "Audible's chapters are for a recording of %s, your files last %s. Kontor offers them only if the two are at most two seconds apart and each chapter begins before the end."
+arrival.data.nocover: The cover of %s is missing.
+arrival.data.nochapters: The chapters of %s are missing.
+arrival.data.misfit: "The chapters of %s are for a recording of %s, your files last %s. Kontor offers them only if the two are at most two seconds apart and each chapter begins before the end."
 arrival.data.files: From the files
-arrival.data.taken: Taken from Audible.
+arrival.data.taken: Taken from %s.
 arrival.data.own.cover: Take the cover of the files
 arrival.data.no.cover: Store without a cover
 arrival.data.own.chapters: Take the chapters of the files
@@ -1264,27 +1264,27 @@ arrival.refused.felder: "You changed fields. They are saved, but the preview was
 arrival.refused.draft: "Every book needs a title and an author, the year has four digits and does not begin with 0, the ASIN ten characters, and a part needs a series. What you entered is saved."
 arrival.refused.notnow: Kontor is working on this book. Try again after that.
 arrival.refused.late: "What you changed is not saved: the book is being taken in as its preview showed."
-arrival.refused.settled: "This choice is settled: it was taken over already, or you asked Audible anew since. The fields show what holds now; what you entered is saved."
+arrival.refused.settled: "This choice is settled: it was taken over already, or you asked anew since. The fields show what holds now; what you entered is saved."
 arrival.refused.series: "The series ends in another number than the part. The shelf would show only one of them: take out the wrong one. What you entered is saved."
 arrival.newer: "These fields were stored otherwise by now than the page showed, and stayed so:"
 arrival.refused.nopreview: "There is no preview any more, as fields or files changed. Have a new one made."
 arrival.refused.noplan: There is another preview by now. Check it before you take the book in.
-arrival.refused.offer: "Audible was asked something else by now. Nothing was taken over, what you entered is saved."
-arrival.refused.seen: "What Audible offers, the cover or the chapters are no longer those this page showed. Nothing was taken over, what you entered is saved: choose again."
+arrival.refused.offer: "Something else was asked by now. Nothing was taken over, what you entered is saved."
+arrival.refused.seen: "The offer, the cover or the chapters are no longer those this page showed. Nothing was taken over, what you entered is saved: choose again."
 arrival.refused.full: "Too many jobs are waiting. What you entered is saved, try again in a moment."
-arrival.data.failed.own: "Audible answered, but Kontor could not keep the answer. The log says why."
-arrival.data.found: "Hits for author “%s” and title “%s”."
-arrival.data.none: "Nothing found for author “%s” and title “%s”. A shorter title often helps."
+arrival.data.failed.own: "%s answered, but Kontor could not keep the answer. The log says why."
+arrival.data.found: "Hits at %s for author “%s” and title “%s”."
+arrival.data.none: "Nothing found at %s for author “%s” and title “%s”. A shorter title often helps."
 arrival.data.own: "Your files last %s."
 arrival.data.longer: "%s longer"
 arrival.data.shorter: "%s shorter"
-arrival.data.off: "Audible says this book lasts %s, your files last %s: %s. It may be another edition."
+arrival.data.off: "%s says this book lasts %s, your files last %s: %s. It may be another edition."
 arrival.data.pick: Choose
 arrival.data.pick.of: "Choose %s"
-arrival.data.offer: "Audible on “%s” (%s)"
-arrival.data.choose: "Choose for each field. Audible is marked, except where you changed the field yourself. For cover and chapters it is those of the files, if the book has any. What you are changing in the fields right now stays in any case."
+arrival.data.offer: "%s on “%s”"
+arrival.data.choose: "Choose for each field. %s is marked, except where you changed the field yourself. For cover and chapters it is those of the files, if the book has any. What you are changing in the fields right now stays in any case."
 arrival.data.take: Take the choice into the fields
-arrival.data.same: Audible says the same as you.
+arrival.data.same: "%s says the same as you."
 arrival.data.field.title: Title
 arrival.data.field.authors: Authors
 arrival.data.field.narrators: Narrators
@@ -1293,5 +1293,10 @@ arrival.data.field.year: Year
 arrival.data.field.asin: ASIN
 arrival.data.field.language: Language
 arrival.data.field.about: Description
+arrival.data.release: Search MusicBrainz
+arrival.data.failed.norelease: MusicBrainz does not know this release.
+arrival.data.edition: Release
+arrival.data.tracks.one: "1 track"
+arrival.data.tracks: "%s tracks"
 arrival.cover: Cover
 book.files: Audio files
