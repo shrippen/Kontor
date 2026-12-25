@@ -150,3 +150,114 @@ func TestCareNothingToDo(t *testing.T) {
 		t.Errorf("nothing to do, says the page\n%s", body)
 	}
 }
+
+// The tile of the start page says that all is in order only where the maintenance may.
+func TestTileTroubles(t *testing.T) {
+	// A book with nothing to be tidied up is there, so the start page has its tiles.
+	const fine, wrong, nothing = "Alles in Ordnung.", "Etwas hat nicht geklappt.", "Nichts zu tun"
+	s, server := newSides(t)
+	testkit.Audio(t, filepath.Join(s.shelf[model.RootLibrary], "Ann/Fog/Fog.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "ASIN": {"B0ABCDEFGH"}})
+	s.file(s.shelf, "Ann/Fog/cover.jpg", string(testkit.Cover(t)))
+	musicRead(s)
+	d := databases[server]
+	agree := func(want bool) {
+		t.Helper()
+		_, start := get(t, server, "/", "de")
+		_, care := get(t, server, "/wartung", "de")
+		if strings.Contains(start, fine) != want || strings.Contains(start, wrong) == want || strings.Contains(care, nothing) != want {
+			t.Errorf("in order: want %v on both\n%s\n%s", want, start, care)
+		}
+	}
+	agree(true)
+
+	log := repos.NewChanges(d)
+	for _, c := range []model.Change{
+		{Kind: model.ChangeEdit, State: model.StateStuck},
+		{Kind: model.ChangeImport, State: model.StateRunning}, // and interrupted
+		{Library: "Novels", Kind: model.ChangeText, State: model.StateFailed},
+	} {
+		c.Folder, c.Created = "Ann/Fog", time.Now()
+		id, err := log.Of(c.Library).Add(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := libraries[inboxes[server]][model.MusicLibrary].NoteCut(); err != nil {
+			t.Fatal(err)
+		}
+		agree(false)
+		if err := log.SetState(id, model.StateApplied, ""); err != nil {
+			t.Fatal(err)
+		}
+		agree(true)
+	}
+}
+
+// A book whose last change failed is told like an album, where it is: one that could not
+// be moved is still in its old folder.
+func TestCareBookFailed(t *testing.T) {
+	_, server := silent(t)
+	log := repos.NewChanges(databases[server]).Of("Novels")
+	add := func(kind model.ChangeKind, from, to string, state model.ChangeState) {
+		t.Helper()
+		if _, err := log.Add(model.Change{Library: "Novels", Kind: kind, Folder: to, Replaces: from, State: state, Created: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const book, one = "Ann/Fog", `">Bei einem Hörbuch ist die letzte Änderung gescheitert`
+	add(model.ChangeImport, "", book, model.StateFailed) // the inbox tells
+	add(model.ChangeText, "", "Bob/Gone", model.StateFailed)
+	add(model.ChangeMove, "Bob/Gone", book, model.StateFailed) // another book, that did not come
+	careSays(t, server, "de")
+
+	add(model.ChangeMove, book, "Ann/Box/Fog", model.StateFailed) // 4
+	careSays(t, server, "de", "/verlauf/4"+one)
+	careSays(t, server, "en", `/verlauf/4">The last change of one audiobook failed`)
+	add(model.ChangeMove, "Bob/Sea", book, model.StateFailed) // is about neither
+	add(model.ChangeText, "", book, model.StateFailed)        // 6, of the same book
+	careSays(t, server, "de", "/verlauf/6"+one)
+	add(model.ChangeText, "", book, model.StateApplied)
+	careSays(t, server, "de")
+
+	add(model.ChangeUndo, "Ann/Old", book, model.StateFailed) // 8, of a move: it stays
+	careSays(t, server, "de", "/verlauf/8"+one)
+	add(model.ChangeMove, book, "Ann/New", model.StateApplied)
+	add(model.ChangeUndo, book, "Ann/New", model.StateApplied) // there and back
+	careSays(t, server, "de")
+}
+
+// The history calls a change that was interrupted so wherever it shows it, alone or
+// in a run, and not running.
+func TestHistoryInterrupted(t *testing.T) {
+	_, server := silent(t)
+	log := repos.NewChanges(databases[server])
+	for _, run := range []int64{0, 5, 5} {
+		if _, err := log.Of("Novels").Add(model.Change{Library: "Novels", Kind: model.ChangeMove, Title: "Sea", Folder: "Ann/Sea", Replaces: "Bob/Sea", State: model.StateRunning, Run: run, Created: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pages := func(want, not string) {
+		t.Helper()
+		for path, count := range map[string]int{"/verlauf": 3, "/verlauf?durchgang=5&bibliothek=Novels": 2, "/verlauf/1": 1} {
+			_, body := get(t, server, path, "de")
+			body = strings.ToLower(body)
+			if n := strings.Count(body, want); n < count {
+				t.Errorf("%s: %q %d times, want %d\n%s", path, want, n, count, body)
+			}
+			if strings.Contains(body, not) {
+				t.Errorf("%s: %q\n%s", path, not, body)
+			}
+		}
+	}
+	pages("läuft", "unterbrochen</span>")
+
+	if err := libraries[inboxes[server]][model.MusicLibrary].NoteCut(); err != nil {
+		t.Fatal(err)
+	}
+	pages("unterbrochen", "läuft")
+	if _, body := get(t, server, "/verlauf", "de"); !strings.Contains(body, ">2 unterbrochen</span>") || strings.Contains(body, "laufen") {
+		t.Errorf("not told of the run\n%s", body)
+	}
+	if _, body := get(t, server, "/verlauf/1", "de"); pageTitle(body) != "Unterbrochen: Sea verschieben" || strings.Contains(body, "Das ist vorgesehen") {
+		t.Errorf("title %q, or still to come\n%s", pageTitle(body), body)
+	}
+}

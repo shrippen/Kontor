@@ -21,7 +21,7 @@ type locks interface {
 // NoteCut, asked of the music, notes with each change that is running, of any library, that it was interrupted,
 // if no writer is at work: only who holds the lock carries one out, in this process or
 // another. The repair takes the note back before it goes on. So a page can tell from the
-// database alone. While a writer is at work nothing is noted.
+// database alone. While a writer is at work nothing is noted, nor while a scan holds the lock.
 func (s *Service) NoteCut() error {
 	running, err := s.changes.Uncut()
 	if err != nil || !running {

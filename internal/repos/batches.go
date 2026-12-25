@@ -12,16 +12,16 @@ import (
 //	run 7: changes 1, 2, 3 ─► batch 7        undo 4 of 1, undo 5 of 2 ─► batch 7, back
 //
 // A preview changed nothing and is left out.
-const batched = `SELECT c.id, c.library, c.state, coalesce(u.run, c.run) AS batch, u.id IS NOT NULL AS back, coalesce(u.kind, c.kind) AS what
+const batched = `SELECT c.id, c.library, c.state, c.note, coalesce(u.run, c.run) AS batch, u.id IS NOT NULL AS back, coalesce(u.kind, c.kind) AS what
 	FROM changes c LEFT JOIN changes u ON c.kind = 'undo' AND u.id = c.undoes WHERE c.state <> 'planned'`
 
 // Batches returns limit batches of all libraries after the first offset, that
 // with the newest change first. A change of no run is a batch of its own.
 func (r *Changes) Batches(limit, offset int) ([]model.BatchSum, error) {
 	rows, err := r.db.Query(`SELECT max(id), library, batch, back AND batch > 0, max(what), count(*),
-		sum(state = ?), sum(state = ?), sum(state = ?), sum(state = ?), sum(state IN (?, ?))
+		sum(state = ?), sum(state = ?), sum(state = ?), sum(state = ?), sum(state = ? AND note = ?), sum(state IN (?, ?))
 		FROM (`+batched+`) GROUP BY CASE batch WHEN 0 THEN id END, library, batch, back ORDER BY max(id) DESC LIMIT ? OFFSET ?`,
-		model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck, model.StateRunning, model.StateReverting, limit, offset)
+		model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck, model.StateRunning, cutNote, model.StateRunning, model.StateReverting, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -30,9 +30,10 @@ func (r *Changes) Batches(limit, offset int) ([]model.BatchSum, error) {
 	var out []model.BatchSum
 	for rows.Next() {
 		var b model.BatchSum
-		if err := rows.Scan(&b.Newest, &b.Library, &b.Run, &b.Back, &b.Kind, &b.Total, &b.Done, &b.Undone, &b.Failed, &b.Stuck, &b.Busy); err != nil {
+		if err := rows.Scan(&b.Newest, &b.Library, &b.Run, &b.Back, &b.Kind, &b.Total, &b.Done, &b.Undone, &b.Failed, &b.Stuck, &b.Cut, &b.Busy); err != nil {
 			return nil, err
 		}
+		b.Busy -= b.Cut
 		out = append(out, b)
 	}
 	return out, rows.Err()

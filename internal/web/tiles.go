@@ -14,15 +14,15 @@ type tile struct {
 	Say   string
 }
 
-// Tiles are the three numbers of the menu in words. With a reason not all is
-// known: then none to tidy up does not mean that all is in order. Doubt is why
-// something new may be missing.
-func (v view) Tiles(why reason, doubt watch.Doubt) []tile {
+// Tiles are the three numbers of the menu in words. None to tidy up does not
+// mean that all is in order: that takes the verdict of the maintenance. Doubt is
+// why something new may be missing.
+func (v view) Tiles(state verdict, doubt watch.Doubt) []tile {
 	in, news, upkeep := v.Menu.Inbox, v.Menu.News, v.Menu.Upkeep
 	return []tile{
 		{"tile.inbox", "/eingang", in.All, v.sayInbox(in)},
 		{"tile.news", newsPath, news.All, v.sayNews(news, doubt)},
-		{"tile.upkeep", "/wartung", upkeep.All, v.sayUpkeep(upkeep, why)},
+		{"tile.upkeep", "/wartung", upkeep.All, v.sayUpkeep(upkeep, state)},
 	}
 }
 
@@ -59,12 +59,14 @@ func (v view) sayNews(c model.Count, doubt watch.Doubt) string {
 
 // sayUpkeep names folders and covers, which most entries lack: "5 Ordner, 9
 // ohne Cover". Other findings alone are not told apart.
-func (v view) sayUpkeep(c model.Count, why reason) string {
+func (v view) sayUpkeep(c model.Count, state verdict) string {
 	switch {
-	case c.All == 0 && why.Link != "":
-		return i18n.T(v.Lang, "tile.upkeep.unread")
-	case c.All == 0:
+	case c.All == 0 && state.Fine():
 		return i18n.T(v.Lang, "tile.upkeep.none")
+	case c.All == 0 && state.Any():
+		return i18n.T(v.Lang, "tile.upkeep.wrong")
+	case c.All == 0:
+		return i18n.T(v.Lang, "tile.upkeep.unread")
 	case c.Misplaced+c.Coverless == 0:
 		return i18n.T(v.Lang, "tile.upkeep.other")
 	}

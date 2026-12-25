@@ -197,3 +197,14 @@ func ContentSum(content string) string {
 	sum := sha256.Sum256([]byte(content))
 	return hex.EncodeToString(sum[:])
 }
+
+// StateCut is how a running change that was interrupted is told; it is not stored.
+const StateCut ChangeState = "interrupted"
+
+// Told is the state to show.
+func (c Change) Told() ChangeState {
+	if c.Cut {
+		return StateCut
+	}
+	return c.State
+}

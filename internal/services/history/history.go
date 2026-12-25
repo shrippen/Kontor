@@ -99,8 +99,8 @@ func (s *Service) Of(folder string) ([]Line, error) {
 // interrupted.
 func (s *Service) NotOver() (model.NotOver, error) { return s.log.NotOver() }
 
-// Failed tells of the albums of the music whose newest change failed.
-func (s *Service) Failed() (model.NotOver, error) { return s.log.Failed() }
+// Failed tells, by library, of the albums and books whose newest change failed.
+func (s *Service) Failed() (map[string]model.NotOver, error) { return s.log.Failed() }
 
 // Entry returns one change with its steps and what may be done with it.
 func (s *Service) Entry(id int64) (Entry, error) { return s.entry(id, nil) }

@@ -6,7 +6,7 @@
 {{if .Music.Partial}}<p class="callout callout-warn" role="status">{{t $l "upkeep.partial"}}</p>{{end}}
 {{template "unread" (list $l "upkeep.partly" .Music.Unread "" (list "unread.why"))}}</section>{{end}}
 
-{{if and $.Counted (not $.Menu.Upkeep.All)}}{{if .Why.Link}}{{template "empty" (list (t $l "upkeep.unread") .Why.Link (or .Why.Name (t $l "upkeep.why")))}}{{else if not .Troubles.Any}}{{template "empty" (list (t $l "upkeep.none") "/bibliothek" (t $l "nav.library"))}}{{end}}{{end}}
+{{if and $.Counted (not $.Menu.Upkeep.All)}}{{if .Why.Link}}{{template "empty" (list (t $l "upkeep.unread") .Why.Link (or .Why.Name (t $l "upkeep.why")))}}{{else if .Fine}}{{template "empty" (list (t $l "upkeep.none") "/bibliothek" (t $l "nav.library"))}}{{end}}{{end}}
 
 <div class="filter-layout">
   <aside class="filter-side" id="filter">

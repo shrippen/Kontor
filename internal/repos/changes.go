@@ -286,27 +286,42 @@ func (r *Changes) Ended() (int64, error) {
 // NotOver counts the changes of all libraries that left files half done: stuck, going
 // back, which one stays in while the disk fails, or interrupted. One that runs is not
 // counted, see NoteCut.
-func (r *Changes) NotOver() (model.NotOver, error) {
-	return r.sum("SELECT count(*), coalesce(min(id), 0) FROM changes WHERE state IN (?, ?) OR state = ? AND note = ?",
-		model.StateReverting, model.StateStuck, model.StateRunning, cutNote)
-}
-
-// Failed counts the albums of this library whose newest change where they lie failed: it
-// went back and the album is as before. An import is told in the inbox.
-func (r *Changes) Failed() (model.NotOver, error) {
-	// Beside max a bare column is that of the same row.
-	return r.sum(`SELECT count(*), coalesce(min(id), 0) FROM (
-			SELECT folder, state, max(id) AS id FROM changes
-			WHERE library = ?2 AND state <> ?5 AND NOT (state = ?1 AND kind IN (?3, ?4))
-				AND folder IN (SELECT folder FROM changes WHERE state = ?1)
-			GROUP BY folder)
-		WHERE state = ?1 AND folder IN (SELECT folder FROM albums)`,
-		model.StateFailed, r.library, model.ChangeImport, model.ChangeShelve, model.StatePlanned)
-}
-
-func (r *Changes) sum(query string, args ...any) (out model.NotOver, err error) {
-	err = r.db.QueryRow(query, args...).Scan(&out.Count, &out.Oldest)
+func (r *Changes) NotOver() (out model.NotOver, err error) {
+	err = r.db.QueryRow("SELECT count(*), coalesce(min(id), 0) FROM changes WHERE state IN (?, ?) OR state = ? AND note = ?",
+		model.StateReverting, model.StateStuck, model.StateRunning, cutNote).Scan(&out.Count, &out.Oldest)
 	return out, err
+}
+
+// Failed counts, by library, the albums and books whose newest change failed: it went
+// back and they are as before. An import is told in the inbox.
+//
+//	move Ann/x ─► Ann/Fog  failed: about what is in Ann/x, else about both folders
+func (r *Changes) Failed() (map[string]model.NotOver, error) {
+	// Beside max a bare column is that of the same row.
+	rows, err := r.db.Query(`WITH done AS (SELECT id, library, state, folder, replaces, state = ?1 AS off, kind = ?2 AS moves
+				FROM changes WHERE state <> ?3 AND NOT (state = ?1 AND kind IN (?4, ?5))),
+			about AS (SELECT id, library, state, folder AS at FROM done WHERE NOT (off AND moves)
+				UNION ALL SELECT id, library, state, replaces FROM done WHERE replaces <> '' AND (moves OR NOT off)),
+			newest AS (SELECT library, at, state, max(id) AS id FROM about
+				WHERE (library, at) IN (SELECT library, at FROM about WHERE state = ?1) GROUP BY library, at)
+		SELECT library, count(*), min(id) FROM newest WHERE state = ?1
+			AND (library, at) IN (SELECT ?6, folder FROM albums UNION ALL SELECT library, folder FROM books) GROUP BY library`,
+		model.StateFailed, model.ChangeMove, model.StatePlanned, model.ChangeImport, model.ChangeShelve, model.MusicLibrary)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]model.NotOver{}
+	for rows.Next() {
+		var library string
+		var found model.NotOver
+		if err := rows.Scan(&library, &found.Count, &found.Oldest); err != nil {
+			return nil, err
+		}
+		out[library] = found
+	}
+	return out, rows.Err()
 }
 
 // cutNote is the note of a running change that was interrupted.

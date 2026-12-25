@@ -89,7 +89,7 @@ func changeTitle(lang i18n.Lang, r historyRow) string {
 	if r.State == model.StateApplied {
 		return r.headline(lang)
 	}
-	return i18n.T(lang, "history.title."+string(r.State), r.in(lang))
+	return i18n.T(lang, "history.title."+string(r.Told()), r.in(lang))
 }
 
 // lineTitle is what a line of the history says. A run counts what stands:
@@ -124,14 +124,14 @@ type off struct {
 func lineOffs(lang i18n.Lang, r historyRow) (out []off) {
 	if r.Run == nil {
 		if r.State != model.StateApplied {
-			out = append(out, off{r.State, i18n.T(lang, "history.state."+string(r.State))})
+			out = append(out, off{r.Told(), i18n.T(lang, "history.state."+string(r.Told()))})
 		}
 		return out
 	}
 	for _, one := range []struct {
 		state model.ChangeState
 		count int
-	}{{model.StateStuck, r.Run.Stuck}, {model.StateFailed, r.Run.Failed}, {model.StateRunning, r.Run.Busy}, {model.StateUndone, r.Run.Undone}} {
+	}{{model.StateStuck, r.Run.Stuck}, {model.StateFailed, r.Run.Failed}, {model.StateCut, r.Run.Cut}, {model.StateRunning, r.Run.Busy}, {model.StateUndone, r.Run.Undone}} {
 		if one.count > 0 {
 			out = append(out, off{one.state, many("history.off."+string(one.state), one.count).in(lang)})
 		}

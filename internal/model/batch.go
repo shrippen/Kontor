@@ -24,5 +24,6 @@ type BatchSum struct {
 	Undone int
 	Failed int
 	Stuck  int
+	Cut    int // interrupted
 	Busy   int // run now
 }

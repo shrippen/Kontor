@@ -182,11 +182,16 @@ func TestSpeedNotOver(t *testing.T) {
 		INSERT INTO changes (kind, title, folder, state, created) SELECT 'edit', 'x', 'Ann/' || (i % 3000), iif(i % 10 = 0, 'failed', 'applied'), 0 FROM n`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := w.db.Exec(`UPDATE changes SET library = 'Novels', kind = 'text' WHERE folder < 'Ann/2';
+		INSERT INTO books (library, folder, title, authors, narrators, series, part, year, asin, language, length_ms, format, audio, broken, color, chapters_read, again, description)
+			SELECT DISTINCT library, folder, '', '', '', '', '', '', '', '', 0, '', 1, 0, '', 0, 0, '' FROM changes WHERE library <> ''`); err != nil {
+		t.Fatal(err)
+	}
 	log := repos.NewChanges(w.db)
 	start := time.Now()
 	_, err := log.NotOver()
-	if _, failed := log.Failed(); err != nil || failed != nil {
-		t.Fatal(err, failed)
+	if found, failed := log.Failed(); err != nil || failed != nil || found["Novels"].Count == 0 {
+		t.Fatal(found, err, failed)
 	}
 	if took := time.Since(start); took > time.Second {
 		t.Errorf("took %v", took)

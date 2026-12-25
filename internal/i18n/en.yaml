@@ -58,6 +58,7 @@ tile.news.latest: "latest “%s”"
 tile.upkeep: To tidy up
 tile.upkeep.none: Everything is fine.
 tile.upkeep.unread: Not everything is read yet.
+tile.upkeep.wrong: Something did not work.
 tile.upkeep.folders: "in the wrong folder: %s"
 tile.upkeep.covers: "no cover: %s"
 tile.upkeep.other: See what stands out.
@@ -154,6 +155,8 @@ care.unmoved: "%s albums could not be imported"
 care.unmoved.one: "One album could not be imported"
 care.unmade: "The last change of %s albums failed"
 care.unmade.one: "The last change of one album failed"
+care.unmade.book: "The last change of %s audiobooks failed"
+care.unmade.book.one: "The last change of one audiobook failed"
 care.switch: Collection
 care.tools: Tools
 care.findings: Findings
@@ -776,6 +779,7 @@ history.joined: "The album in %s was completed"
 history.library: "Library: %s"
 history.state.planned: planned
 history.state.running: running
+history.state.interrupted: interrupted
 history.state.applied: done
 history.state.undone: taken back
 history.state.failed: failed
@@ -896,6 +900,7 @@ history.audio.one: "Audio file"
 history.off.stuck.one: "1 stuck"
 history.off.failed.one: "1 failed"
 history.off.running.one: "1 running"
+history.off.interrupted.one: "1 interrupted"
 history.off.undone.one: "1 taken back"
 care.more.one: "and 1 more"
 confirm.none.move: "Nothing to move"
@@ -915,6 +920,7 @@ history.added.one: "detail added"
 history.all: "Whole history"
 history.title.planned: "Planned: %s"
 history.title.running: "Running: %s"
+history.title.interrupted: "Interrupted: %s"
 history.title.reverting: "Being taken back: %s"
 history.title.undone: "Taken back: %s"
 history.title.failed: "Failed: %s"
@@ -922,6 +928,7 @@ history.title.stuck: "Stuck: %s"
 history.off.stuck: "%s stuck"
 history.off.failed: "%s failed"
 history.off.running: "%s running"
+history.off.interrupted: "%s interrupted"
 history.off.undone: "%s taken back"
 history.run.title: "One run"
 history.run.all: "Show all %s"
