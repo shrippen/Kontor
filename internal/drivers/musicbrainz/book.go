@@ -71,7 +71,7 @@ func (c *Client) SearchBooks(ctx context.Context, author, title string) ([]model
 // bookFields is what a release says of a book, in a search and by itself.
 type bookFields struct {
 	Title   string   `json:"title"`
-	Date    string   `json:"date"` // "2004-10-04", "2004" or ""
+	Date    string   `json:"date"` // "2004-10-04", "2004-10", "2004" or ""
 	Credits []credit `json:"artist-credit"`
 	Text    struct {
 		Language string `json:"language"`
@@ -130,6 +130,7 @@ type relation struct {
 	Attributes []string `json:"attributes"`
 	Credited   string   `json:"target-credit"` // the name used here, mostly ""
 	Artist     struct {
+		ID   string `json:"id"`
 		Name string `json:"name"`
 	} `json:"artist"`
 	Series struct {
@@ -164,13 +165,18 @@ type bookRelease struct {
 	} `json:"media"`
 }
 
+// video says whether a medium of this format is one for pictures.
+func video(format string) bool {
+	return strings.Contains(format, "DVD") || strings.Contains(format, "Blu-ray")
+}
+
 // tracks are those of all media that can be files, by the rule of
 // wrkit.audioTracks, which takes wrtag's types and is not exported: no DVD or
 // Blu-ray, no video, no data track.
 func (r bookRelease) tracks() []bookTrack {
 	var out []bookTrack
 	for _, m := range r.Media {
-		if strings.Contains(m.Format, "DVD") || strings.Contains(m.Format, "Blu-ray") {
+		if video(m.Format) {
 			continue
 		}
 		all := m.Tracks
@@ -224,10 +230,21 @@ func (r bookRelease) narrators(names []string) []string {
 		relations = append(relations, t.Recording.Relations...)
 	}
 
-	for _, rel := range relations {
-		if rel.Type == "vocal" && slices.Contains(rel.Attributes, "spoken vocals") {
-			names = appendName(names, cmp.Or(rel.Credited, rel.Artist.Name))
+	// An artist counts once, by the name the credit has for him.
+	credited, named := map[string]string{}, map[string]bool{} // by artist ID
+	for _, c := range r.Credits {
+		if id, name := c.Artist.ID, strings.TrimSpace(c.Name); id != "" {
+			credited[id], named[id] = name, slices.Contains(names, name)
 		}
+	}
+
+	for _, rel := range relations {
+		id := rel.Artist.ID
+		if rel.Type != "vocal" || !slices.Contains(rel.Attributes, "spoken vocals") || named[id] {
+			continue
+		}
+		names = appendName(names, cmp.Or(credited[id], rel.Credited, rel.Artist.Name))
+		named[id] = id != "" // without an ID only the name tells
 	}
 	return names
 }
@@ -249,8 +266,14 @@ func (r bookRelease) series() []model.BookSeries {
 }
 
 // chapters makes each of the tracks one; each begins where those before it
-// end. One unknown length leaves none.
+// end. One unknown length leaves none, and so does a disc without tracks.
 func (r bookRelease) chapters() model.BookChapters {
+	for _, m := range r.Media {
+		if len(m.Tracks) == 0 && !video(m.Format) {
+			return model.BookChapters{}
+		}
+	}
+
 	var out model.BookChapters
 	for _, t := range r.tracks() {
 		if t.Length <= 0 {

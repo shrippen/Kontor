@@ -63,8 +63,11 @@ func (c *Client) named(ctx context.Context, kind, query string) ([]model.Artist,
 
 // credit is one of the names a release is by, with what follows it.
 type credit struct {
-	Name string `json:"name"`
-	Join string `json:"joinphrase"`
+	Name   string `json:"name"`
+	Join   string `json:"joinphrase"`
+	Artist struct {
+		ID string `json:"id"`
+	} `json:"artist"`
 }
 
 func joined(credits []credit) string {
