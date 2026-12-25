@@ -10,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/services/change"
@@ -193,4 +194,64 @@ func TestNoAlbumUnread(t *testing.T) {
 			})
 		})
 	}
+}
+
+// oldRow makes the row of a folder one as after a failed read before: no
+// albums and no sound.
+func (w *waitWorld) oldRow(t *testing.T, folder string) model.Found {
+	t.Helper()
+	row := w.row(t, folder)
+	row.Albums, row.Sound = []model.Group{}, model.Sound{}
+	must(t, w.matches.Set(row))
+	return w.row(t, folder)
+}
+
+// Albums and sound of an old row are stored as one: if that fails, nothing
+// says the folder was read.
+func TestMixedSaveFails(t *testing.T) {
+	w := mixedWorld(t)
+	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
+	w.oldRow(t, "auto/Mix")
+	_, err := w.db.Exec("CREATE TRIGGER full BEFORE UPDATE OF albums ON matches BEGIN SELECT RAISE(ABORT, 'disk full'); END")
+	must(t, err)
+	if err := w.Pass(context.Background(), quietNow(), AlsoImport); err == nil {
+		t.Fatal("saved")
+	}
+	_, err = w.db.Exec("DROP TRIGGER full")
+	must(t, err)
+	w.stays(t)
+}
+
+// A read that fails says only the problem, and only of the row the pass had.
+func TestMixedReadErrorLate(t *testing.T) {
+	broken := func(t *testing.T) (*waitWorld, model.Found) {
+		t.Helper()
+		w := mixedWorld(t)
+		must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
+		had := w.oldRow(t, "auto/Mix")
+		must(t, os.WriteFile(w.inInbox("auto/Mix/13.flac"), []byte("not audio"), 0o644))
+		return w, had
+	}
+
+	t.Run("searched meanwhile", func(t *testing.T) {
+		w, had := broken(t)
+		now := had
+		now.Searched, now.Candidates = had.Searched.Add(time.Second), []model.Candidate{{ReleaseID: "new"}}
+		must(t, w.matches.Set(now))
+		must(t, w.keepAlbums(had))
+		if row := w.row(t, "auto/Mix"); row.Problem != "" || len(row.Candidates) != 1 || row.Candidates[0].ReleaseID != "new" {
+			t.Errorf("problem %q, releases %v", row.Problem, row.Candidates)
+		}
+	})
+	t.Run("trashed meanwhile", func(t *testing.T) {
+		w, had := broken(t)
+		must(t, os.RemoveAll(w.inInbox("auto/Mix")))
+		must(t, w.matches.Drop([]string{"auto/Mix"}))
+		must(t, w.keepAlbums(had))
+		rows, err := w.matches.All()
+		must(t, err)
+		if row, ok := rows["auto/Mix"]; ok {
+			t.Errorf("listed again: %q", row.Problem)
+		}
+	})
 }

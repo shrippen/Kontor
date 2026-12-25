@@ -166,19 +166,20 @@ func (s *Service) keepAlbums(f model.Found) error {
 		if f.Albums != nil {
 			return nil // known, but for the files of each
 		}
-		f.Problem = problemOf(err) // so it is not read on every pass
-		return s.matches.Set(f)
+		failed := f
+		failed.Problem = problemOf(err) // so it is not read on every pass
+		return s.matches.SetSearch(f, failed)
 	}
 	if lacksFiles {
 		return s.matches.SetFiles(f.Folder, albums)
 	}
 	// Read with them, the sound tells "no album named" from "not read".
-	if f.Sound.Tracks == 0 {
-		if err := s.matches.SetSound(f.Folder, model.SoundOf(found.Tracks, 0)); err != nil {
-			return err
-		}
+	read := f
+	read.Albums = albums
+	if read.Sound.Tracks == 0 {
+		read.Sound = model.SoundOf(found.Tracks, 0)
 	}
-	return s.matches.SetAlbums(f.Folder, albums)
+	return s.matches.SetAlbums(f, read)
 }
 
 // keepDamaged checks the files of a stored search that was made before
