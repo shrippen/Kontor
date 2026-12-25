@@ -432,7 +432,8 @@ inbox.nothing: Nichts gefunden
 inbox.nothing.do: Nenne ein Release oder trage das Album selbst ein.
 inbox.hung: "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran, behebe die Ursache und starte Kontor neu; beim Start wird es nachgeholt."
 inbox.blocked.held: "Nicht einzulagern, solange der Hinweis oben gilt."
-inbox.blocked.unchecked: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann; lade die Seite neu."
+inbox.blocked.unchecked: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann; lade die Seite neu. Während Kontor einliest, geht das erst danach."
+inbox.blocked.reading: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann: Kontor liest gerade ein; lade die Seite neu, wenn das fertig ist."
 inbox.stalled: "Kontor kann den Eingang nicht durchsehen:"
 inbox.blocked.shut: "Nicht von selbst: Ordner der Bibliothek sind nicht lesbar (siehe Wartung)."
 inbox.blocked.refused: "Nicht von selbst: Kontor kann die Bibliothek nicht beschreiben (siehe oben)."
