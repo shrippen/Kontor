@@ -82,9 +82,11 @@ func TestFrontAbsent(t *testing.T) {
 
 // Anything but 404 ends the search.
 func TestFrontFails(t *testing.T) {
-	s := &served{status: map[string]int{releaseAt: http.StatusServiceUnavailable}}
-	if got, err := fetch(s, "g"); !errors.Is(err, ErrBusy) || got != nil || len(s.asked) != 1 {
-		t.Errorf("overloaded: %v, asked %q", err, s.asked)
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+		s := &served{status: map[string]int{releaseAt: status}}
+		if got, err := fetch(s, "g"); !errors.Is(err, ErrBusy) || got != nil || len(s.asked) != 1 {
+			t.Errorf("%d: %v, asked %q", status, err, s.asked)
+		}
 	}
 	for name, body := range map[string]string{"a page": "<html>", "too long": jpegOf(t, 10) + strings.Repeat("x", maxPicture), "too wide": jpegOf(t, maxSide+1)} {
 		if got, err := fetch(&served{body: body}, "g"); !errors.Is(err, ErrPicture) || got != nil {
@@ -118,5 +120,32 @@ func TestFrontCancelled(t *testing.T) {
 	defer cancel()
 	if got, err := c.Front(ctx, "r", "g"); err == nil || got != nil || len(s.asked) != 1 {
 		t.Errorf("%d bytes, %v, asked %q", len(got), err, s.asked)
+	}
+}
+
+// slow answers 404 after a while, if it is still wanted.
+type slow struct {
+	after time.Duration
+	asked int
+}
+
+func (s *slow) RoundTrip(req *http.Request) (*http.Response, error) {
+	s.asked++
+	select {
+	case <-req.Context().Done():
+		return nil, req.Context().Err()
+	case <-time.After(s.after):
+	}
+	return &http.Response{StatusCode: http.StatusNotFound, Request: req, Body: io.NopCloser(strings.NewReader(""))}, nil
+}
+
+// Release and group share one deadline: each alone would be in time.
+func TestFrontDeadline(t *testing.T) {
+	s := &slow{after: 150 * time.Millisecond}
+	c := New(&http.Client{Transport: s}, "test")
+	c.archive.limiter.SetLimit(rate.Inf)
+	c.deadline = 250 * time.Millisecond
+	if got, err := c.Front(context.Background(), "r", "g"); !errors.Is(err, context.DeadlineExceeded) || got != nil || s.asked != 2 {
+		t.Errorf("%d bytes, %v, asked %d times", len(got), err, s.asked)
 	}
 }

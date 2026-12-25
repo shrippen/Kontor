@@ -32,7 +32,8 @@ const (
 	maxSide    = 5000     // pixels
 	redirects  = 3
 	perSecond  = 1
-	// timeout is for a picture with its redirects and the waits between them.
+	// timeout is for a picture with its redirects and the waits between them;
+	// at the archive for release and group together.
 	timeout = 30 * time.Second
 
 	// amazonAgent names neither the user nor the program.
@@ -82,6 +83,7 @@ type source struct {
 type Client struct {
 	client          *http.Client
 	amazon, archive source
+	deadline        time.Duration // of Front
 }
 
 // New returns a client; version goes into the User-Agent the archive sees, as
@@ -92,7 +94,8 @@ func New(client *http.Client, version string) *Client {
 	}
 	limit := func() *rate.Limiter { return rate.NewLimiter(rate.Limit(perSecond), 1) }
 	return &Client{
-		client: client,
+		client:   client,
+		deadline: timeout,
 		amazon: source{agent: amazonAgent, limiter: limit(), has: func(host string) bool { return slices.Contains(pictureHosts, host) }},
 		archive: source{agent: "kontor/" + version, limiter: limit(), plain: plainRaised, has: func(host string) bool {
 			return host == archiveAPI || host == archiveOrg || strings.HasSuffix(host, "."+archiveOrg)
@@ -113,6 +116,10 @@ func (c *Client) Amazon(ctx context.Context, address string) ([]byte, error) {
 // which may be of another edition; group may be "". nil without an error
 // means the archive has none.
 func (c *Client) Front(ctx context.Context, release, group string) ([]byte, error) {
+	// One deadline for both, else a slow archive holds the answer twice as long.
+	ctx, cancel := context.WithTimeout(ctx, c.deadline)
+	defer cancel()
+
 	data, err := c.picture(ctx, c.archive, archive+"release/"+url.PathEscape(release)+front)
 	if errors.Is(err, errAbsent) && group != "" {
 		data, err = c.picture(ctx, c.archive, archive+"release-group/"+url.PathEscape(group)+front)
