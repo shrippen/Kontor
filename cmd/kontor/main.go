@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -32,10 +33,10 @@ const (
 	defaultConfig = "/config"
 
 	headerTimeout = 10 * time.Second
-	stopTimeout   = 20 * time.Second
 	healthTimeout = 4 * time.Second
 	backupLook    = time.Hour
 	cutLook       = time.Minute
+	webAddress    = ":http" // for listen: "", as for http.Server
 )
 
 func main() {
@@ -48,25 +49,32 @@ func main() {
 	}
 }
 
-// serve repairs what a crash left behind, then answers until told to stop.
+// serve repairs what a crash left behind, then answers until told to stop. It
+// returns once what it started is over, or stopTimeout after that.
 func (a *app) serve(ctx context.Context) error {
+	// First the port: if it is taken, nothing is begun, no repair either. Until
+	// the server runs, a connection gets no answer: not healthy.
+	listener, err := net.Listen("tcp", cmp.Or(a.set.Listen, webAddress))
+	if err != nil {
+		return err
+	}
 	if err := a.changes.Repair(); err != nil {
 		slog.Error("repair unfinished changes", "err", err)
 	}
-	a.repairOthers()
 
-	defer a.tellNavidrome(ctx)()
-	defer a.getAlbums(ctx)()
-	go a.noteCut(ctx)
-	go a.backup(ctx)
-	go a.rescan(ctx)
-	go a.checkSound(ctx)
-	go a.checkRevised(ctx)
-	go a.watchInbox(ctx)
-	go a.books.Watch(ctx)
-	go a.work(ctx)
-	go a.workBooks(ctx)
-	go a.artists.Run(ctx)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if ctx.Err() == nil {
+		a.repairOthers()
+	}
+
+	tell := a.tellNavidrome(ctx)
+	for _, work := range []func(context.Context){
+		a.fetch.Serve, a.noteCut, a.backup, a.rescan, a.checkSound, a.checkRevised,
+		a.watchInbox, a.books.Watch, a.work, a.workBooks, a.artists.Run,
+	} {
+		a.start(ctx, work)
+	}
 
 	pulse := repos.NewPulse(a.db)
 	defer pulse.Close()
@@ -80,18 +88,15 @@ func (a *app) serve(ctx context.Context) error {
 	})
 	server := &http.Server{Addr: a.set.Listen, Handler: web.Handler(a.library, a.books, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth, counts), ReadHeaderTimeout: headerTimeout}
 	failed := make(chan error, 1)
-	go func() { failed <- server.ListenAndServe() }()
+	go func() { failed <- server.Serve(listener) }()
 	slog.Info("kontor runs", "version", version, "listen", a.set.Listen, "read_only", a.set.ReadOnly)
 
 	select {
-	case err := <-failed:
-		return err
+	case err = <-failed:
 	case <-ctx.Done():
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), stopTimeout)
-	defer cancel()
-	return server.Shutdown(ctx)
+	cancel()
+	return cmp.Or(err, a.stop(server, tell))
 }
 
 // repairOthers starts repairing the libraries besides the music, each beside
@@ -102,11 +107,11 @@ func (a *app) repairOthers() {
 		if name == model.MusicLibrary {
 			continue
 		}
-		go func() {
+		a.running.Go(func() {
 			if err := service.Repair(); err != nil {
 				slog.Error("repair unfinished changes", "library", name, "err", err)
 			}
-		}()
+		})
 	}
 }
 
@@ -140,7 +145,7 @@ func healthy(ctx context.Context, listen string) error {
 func (a *app) backup(ctx context.Context) {
 	tick := time.NewTicker(backupLook)
 	defer tick.Stop()
-	for {
+	for ctx.Err() == nil {
 		if err := db.Backup(a.db, a.backups, time.Now()); err != nil {
 			slog.Error("backup kontor.db", "dir", a.backups, "err", err)
 		}

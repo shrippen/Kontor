@@ -37,7 +37,7 @@ var defaults = limits{
 	ask:      time.Minute,
 	auth:     10 * time.Minute,
 	silence:  5 * time.Minute,
-	stop:     10 * time.Second,
+	stop:     4 * time.Second, // below what a stop of Kontor waits (6 s)
 }
 
 // Plugin is one plugin folder.
