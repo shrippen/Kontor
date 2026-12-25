@@ -2,13 +2,11 @@ package inbox
 
 import (
 	"fmt"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -48,11 +46,7 @@ func stored(t *testing.T, changes *repos.Changes, folder string, state model.Cha
 // The inbox page lists its folders without the bytes of the covers the
 // history and the open previews hold: it stays as fast as without them.
 func TestResultsLoadNoContent(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	changes, matches := repos.NewChanges(d), repos.NewMatches(d)
 	service := change.New(changes, repos.NewMark(d), apply.New(folders, apply.Writable), folders)

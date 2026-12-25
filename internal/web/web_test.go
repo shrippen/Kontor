@@ -19,7 +19,6 @@ import (
 	"go.senan.xyz/taglib"
 	"golang.org/x/crypto/bcrypt"
 
-	"kontor/internal/db"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
@@ -46,11 +45,7 @@ const writesWait = 30 * time.Second
 // site serves a catalogue of two albums, one with a cover and lyrics.
 func site(t *testing.T) *httptest.Server {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 
 	folders := testkit.Folders(t)
 	lib := folders[model.RootLibrary]
@@ -293,11 +288,7 @@ func speedInbox(t *testing.T, d *sql.DB) {
 func TestSpeed(t *testing.T) {
 	skipRaced(t)
 
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	albums := repos.NewAlbums(d)
 	entries := make([]model.Entry, 0, speedAlbums)
@@ -457,11 +448,7 @@ func rules(t *testing.T) *paths.Rules {
 // The copies of one release share their title: the list tells them apart
 // by folder and format.
 func TestUpkeepTwins(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	lib := folders[model.RootLibrary]
 	tags := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Harbour"}, "MUSICBRAINZ_ALBUMID": {"rel-1"}}
@@ -525,11 +512,7 @@ func with(tags model.Tags, name, value string) model.Tags {
 // What is left of a moved album (lyrics, a cover) shows as a folder
 // without music; folders in or above an album do not.
 func TestUpkeepBare(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	lib := folders[model.RootLibrary]
 	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.flac"), model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}})
@@ -569,11 +552,7 @@ func TestUpkeepBare(t *testing.T) {
 // The page names each damaged file and what is wrong with it, and how many
 // files were checked (Z-02).
 func TestUpkeepDamaged(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	albums, file := repos.NewAlbums(d), model.File{Name: "1.flac", Size: 7, Changed: time.Unix(1, 0)}
 	entry := model.Entry{Album: model.Album{Folder: "Ann/Fog", Title: "Fog"}, Tracks: []model.TrackRow{{Track: model.Track{Size: file.Size, Changed: file.Changed}, Name: file.Name}}}
 	if err := albums.Put([]model.Entry{entry}); err != nil {
@@ -595,11 +574,7 @@ func TestUpkeepDamaged(t *testing.T) {
 // A soundtrack beside its artist is listed apart from a folder that fits
 // no rule, with the rule it escaped.
 func TestUpkeepRule(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	lib := folders[model.RootLibrary]
 	score := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}, model.TagReleaseType: {"soundtrack"}}
@@ -648,11 +623,7 @@ func TestUpkeepRule(t *testing.T) {
 // Lyrics left in Soundtracks/Fog after the album moved to Ann/Fog are
 // proposed for Ann/Fog, one of them where a lyric already lies.
 func TestUpkeepLyrics(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	lib := folders[model.RootLibrary]
 	fog := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}}
@@ -684,11 +655,7 @@ func TestUpkeepLyrics(t *testing.T) {
 
 // A folder with nothing in it shows as a folder without music too.
 func TestUpkeepEmpty(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	lib := folders[model.RootLibrary]
 	testkit.Audio(t, filepath.Join(lib, "Ann/Fog/01.flac"), model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}})
@@ -710,11 +677,7 @@ func TestUpkeepEmpty(t *testing.T) {
 // An album's .txt lyrics show with how many become .lrc and how many are
 // spare.
 func TestUpkeepPlain(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	lib := folders[model.RootLibrary]
 	for i, title := range []string{"A", "B"} {
@@ -741,11 +704,7 @@ func TestUpkeepPlain(t *testing.T) {
 // what stopped a search. A match is cut, not rounded: 94.6 is not sure, so
 // it shows 94 %.
 func TestInboxPage(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	matches := repos.NewMatches(d)
 	found := []model.Found{
 		{Folder: "auto/Fog", Candidates: []model.Candidate{{Title: "Fog", Artist: "Ann", Year: 2001, Match: 97}, {Title: "Fog (Live)", Artist: "Ann", Match: 60}}},

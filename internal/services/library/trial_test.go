@@ -2,24 +2,19 @@ package library
 
 import (
 	"errors"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/settings"
+	"kontor/internal/testkit"
 )
 
 func TestTry(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	var entries []model.Entry
 	for folder, tags := range map[string]model.Tags{

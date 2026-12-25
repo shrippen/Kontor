@@ -5,12 +5,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
@@ -35,11 +33,7 @@ func (e entered) ByBarcode(ctx context.Context, _ string) ([]model.Candidate, er
 // From the inbox to MusicBrainz' form and back with the new ID (H-01, H-06
 // to H-08): Kontor fills the form in, only the browser sends it.
 func TestEntryPage(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "prepare/Fog", ".flac", 2)
 	if err := repos.NewMatches(d).Set(model.Found{Folder: "prepare/Fog", Searched: time.Now(), Tries: 1}); err != nil {
@@ -106,11 +100,7 @@ func TestEntryPage(t *testing.T) {
 // The bookmarklet brings an album of VGMdb; the owner confirms it and takes
 // a title from it. Discogs is off without a token (H-03 to H-05).
 func TestEntrySources(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "prepare/Fog", ".flac", 2)
 	if err := repos.NewMatches(d).Set(model.Found{Folder: "prepare/Fog", Searched: time.Now(), Tries: 1}); err != nil {

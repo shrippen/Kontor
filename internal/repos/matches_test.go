@@ -1,22 +1,17 @@
 package repos
 
 import (
-	"path/filepath"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
+	"kontor/internal/testkit"
 )
 
 // SetAlbums sets the albums of a row that has none, and nothing else; it
 // makes no row, and leaves the albums of a row that knows them.
 func TestSetAlbums(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	matches := NewMatches(d)
 	known := []model.Group{{Name: "Known", Tracks: 1}}
@@ -54,11 +49,7 @@ func TestSetAlbums(t *testing.T) {
 // SetFiles knows a row without files by the field, not by the word: an
 // album may be called "Files".
 func TestSetFiles(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	matches := NewMatches(d)
 	if err := matches.Set(model.Found{Folder: "auto/mix", Albums: []model.Group{{Name: "Files", Tracks: 1}, {Name: "B", Tracks: 1}}}); err != nil {

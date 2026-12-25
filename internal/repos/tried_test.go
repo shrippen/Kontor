@@ -1,12 +1,11 @@
 package repos_test
 
 import (
-	"path/filepath"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/testkit"
 )
 
 // The newest change that touched a folder says what lies there; the undo of
@@ -56,11 +55,7 @@ func TestTriedByNewestChange(t *testing.T) {
 		"undo running":                           {[]did{imported, {model.ChangeUndo, model.StateRunning, 1, trash, in}}, 2, model.StateRunning},
 	} {
 		t.Run(name, func(t *testing.T) {
-			d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer d.Close()
+			d := testkit.Database(t)
 			changes := repos.NewChanges(d)
 			for _, e := range c.did {
 				step := model.Step{Kind: model.StepMove, From: e.from, To: e.to}

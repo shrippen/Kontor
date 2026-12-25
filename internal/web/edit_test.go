@@ -16,7 +16,6 @@ import (
 
 	"go.senan.xyz/taglib"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
@@ -53,11 +52,7 @@ func editForm(body string) url.Values {
 // nothing writes before watching.
 func editServer(t *testing.T, add ...func(dir string)) (server *httptest.Server, in *inbox.Service, dir string) {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	dir = filepath.Join(folders[model.RootLibrary], "Ann B", "Fog #1")
 	testkit.Audio(t, filepath.Join(dir, "1.flac"), model.Tags{"ALBUM": {"Fog"}, "TITLE": {"One"}, "GENRE": {"Pop"}, "ISRC": {"X1"}})

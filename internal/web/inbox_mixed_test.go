@@ -1,11 +1,9 @@
 package web_test
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
@@ -15,11 +13,7 @@ import (
 // A folder of several albums shows them with their tracks in both
 // languages, and a folder of one shows nothing of the kind (E-12).
 func TestInboxMixed(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 
 	matches := repos.NewMatches(d)
 	for _, f := range []model.Found{

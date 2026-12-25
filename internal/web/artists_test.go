@@ -5,16 +5,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
+	"kontor/internal/testkit"
 )
 
 const (
@@ -61,11 +60,7 @@ func visit(t *testing.T, server *httptest.Server) (shows func(string, ...string)
 // From the suggestions to a watched artist with a new release, its
 // discography, hiding and stopping; the forms refuse what is not one.
 func TestArtistPages(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	albums, watched := repos.NewAlbums(d), repos.NewWatched(d)
 	entries := []model.Entry{credit("Ann/One", "Ann", annID, groupID(1)), credit("Ann/Two", "Ann", annID, groupID(2)),
 		credit("Ann/Three", "Ann", annID, groupID(3)), credit("V/A", "Various Artists", model.VariousArtistsID, groupID(9)),
@@ -123,11 +118,7 @@ func TestArtistPages(t *testing.T) {
 
 // A label shows as one, its releases with their artist (B-05).
 func TestLabelPages(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	watched := repos.NewWatched(d)
 	shows, form := visit(t, serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t))))
 
@@ -148,11 +139,7 @@ func TestLabelPages(t *testing.T) {
 
 // A new release goes to the downloads from both pages (B-02).
 func TestArtistFetch(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	watched := repos.NewWatched(d)
 	if err := watched.Add(model.Watched{Kind: model.WatchArtist, ID: annID, Name: "Ann", Since: "2020-01-01", Kinds: []string{"Album"}, Mode: model.WatchTell, Quality: model.QualityLossless}); err != nil {
 		t.Fatal(err)
@@ -178,11 +165,7 @@ func TestArtistFetch(t *testing.T) {
 func TestSpeedArtists(t *testing.T) {
 	skipRaced(t)
 
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	id := func(i int) string { return fmt.Sprintf("aaaaaaaa-0000-0000-0000-%012d", i) }
 
 	albums, watched := repos.NewAlbums(d), repos.NewWatched(d)

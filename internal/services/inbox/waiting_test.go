@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
@@ -68,11 +67,7 @@ func newWait(t *testing.T, folders ...string) *waitWorld {
 		_, _ = out.Write([]byte(`{"releases":[]}`))
 	}))
 	t.Cleanup(mb.Close)
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	for _, folder := range folders {
 		testkit.Album(t, w.folders, folder, ".flac", 1)
 	}

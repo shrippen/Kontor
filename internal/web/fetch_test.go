@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
@@ -76,11 +75,7 @@ func send(t *testing.T, server, token, path, origin string, form url.Values) (in
 // describer and a paused download that holds files.
 func supplied(t *testing.T) *httptest.Server {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	dir := t.TempDir()
 	plugin := filepath.Join(dir, "fake")
 	if err := os.MkdirAll(plugin, 0o755); err != nil {

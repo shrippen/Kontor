@@ -6,13 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
@@ -65,11 +63,7 @@ func pageHas(t *testing.T, server *httptest.Server, want string) string {
 // address; from bootleg only the button. A folder with a problem keeps its
 // form, so another ID can be tried. None with the read-only switch on.
 func TestInboxPreviewForm(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	matches := repos.NewMatches(d)
 	for _, f := range []model.Found{
 		{Folder: "preview/Sea", Candidates: []model.Candidate{{ReleaseID: "rel-1", Title: "Sea", Artist: "Bo", Year: 2001, Format: "CD", Match: 97.5}, {ReleaseID: "rel-2", Title: "Sea (Live)", Artist: "Bo", Match: 60}}},
@@ -113,11 +107,7 @@ func TestInboxPreviewForm(t *testing.T) {
 
 // A release the folder lacks tracks of shows how many, in both languages.
 func TestInboxLackingChoice(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	found := model.Found{Folder: "preview/Sea", Candidates: []model.Candidate{{ReleaseID: "rel-1", Title: "Sea", Artist: "Bo", Match: 97.5, Missing: 2}, {ReleaseID: "rel-2", Title: "Sea (Live)", Artist: "Bo", Match: 60}}}
 	if err := repos.NewMatches(d).Set(found); err != nil {
 		t.Fatal(err)
@@ -144,11 +134,7 @@ func TestInboxLackingChoice(t *testing.T) {
 // An album in prepare shows when it is searched again, or that it was found;
 // the owner can have it searched now (W-01, W-03).
 func TestInboxWaiting(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.Local)
 	for _, f := range []model.Found{
 		{Folder: "prepare/Fog", Searched: at, Tries: 2},
@@ -182,11 +168,7 @@ func TestInboxWaiting(t *testing.T) {
 // The page an album comes from is kept and shown as a link (W-02).
 func TestInboxSource(t *testing.T) {
 	const page = "https://ann.bandcamp.com/album/fog?a=1&b=2"
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "prepare/Fog", ".flac", 1)
 	if err := repos.NewMatches(d).Set(model.Found{Folder: "prepare/Fog", Searched: time.Now(), Tries: 1}); err != nil {
@@ -213,11 +195,7 @@ func TestInboxSource(t *testing.T) {
 
 // A damaged file is named with what is wrong, in both languages (E-13).
 func TestInboxDamaged(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	found := model.Found{Folder: "auto/Sea", Damaged: []model.Damaged{{File: "CD1/01.flac", What: model.Cut}, {File: "CD1/02.flac", What: model.Holed}, {File: "CD1/03.flac", What: model.Alien}}}
 	if err := repos.NewMatches(d).Set(found); err != nil {
 		t.Fatal(err)
@@ -263,11 +241,7 @@ func (sungLyrics) Find(_ context.Context, _, title string, _ time.Duration) (str
 // the inbox.
 func inboxWith(t *testing.T) (*httptest.Server, *inbox.Service) {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "bootleg/Live", ".flac", 2)
 	testkit.Album(t, folders, "bootleg/Many", ".flac", 5)
@@ -370,11 +344,7 @@ func TestInboxStore(t *testing.T) {
 // A step that drops the pictures embedded in its copy says so in the plan,
 // in the language of the page (E-18).
 func TestInboxImagesShown(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "bootleg/Live", ".flac", 1)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
@@ -384,7 +354,7 @@ func TestInboxImagesShown(t *testing.T) {
 	searchedNow(t, d)
 	watching(t, in)
 
-	_, err = repos.NewChanges(d).Add(model.Change{
+	_, err := repos.NewChanges(d).Add(model.Change{
 		Kind: model.ChangeImport, Origin: model.OriginOwner, Title: "Live", Folder: "A/Live", State: model.StatePlanned,
 		Steps: []model.Step{
 			{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: "bootleg/Live/track 1.flac"},

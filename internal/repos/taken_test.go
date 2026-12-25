@@ -2,12 +2,11 @@ package repos_test
 
 import (
 	"maps"
-	"path/filepath"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/testkit"
 )
 
 // Only a change that did take files out of a folder counts.
@@ -29,11 +28,7 @@ func TestTaken(t *testing.T) {
 		"nothing taken out": {model.StateApplied, other, in, map[string]int{}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer d.Close()
+			d := testkit.Database(t)
 			changes := repos.NewChanges(d)
 			step := model.Step{Kind: model.StepMove, From: c.from, To: c.to}
 			if _, err := changes.Add(model.Change{Kind: model.ChangeShelve, Title: "A", Folder: "A", State: c.state, Steps: []model.Step{step}}); err != nil {

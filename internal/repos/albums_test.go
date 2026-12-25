@@ -1,26 +1,21 @@
 package repos_test
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/testkit"
 )
 
 // OfRelease finds the albums of a release, none for no release.
 func TestOfRelease(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	albums := repos.NewAlbums(d)
-	err = albums.Put([]model.Entry{
+	err := albums.Put([]model.Entry{
 		{Album: model.Album{Folder: "B/Two", ReleaseID: "rel-1"}},
 		{Album: model.Album{Folder: "A/One", ReleaseID: "rel-1"}},
 		{Album: model.Album{Folder: "C/Three", ReleaseID: "rel-2"}},
@@ -39,11 +34,7 @@ func TestOfRelease(t *testing.T) {
 
 // A stored search keeps the sound of its folder and the folder it ran into.
 func TestMatchesSound(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	matches := repos.NewMatches(d)
 	want := model.Found{Folder: "auto/A", Existing: "A/One", Sound: model.Sound{Tracks: 9, Expected: 10, Codec: "flac", SampleRate: 96000, BitDepth: 24, Length: time.Hour}}
@@ -61,14 +52,10 @@ func TestMatchesSound(t *testing.T) {
 
 // OfReleases finds the albums of many releases at once, as OfRelease does.
 func TestOfReleases(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	albums := repos.NewAlbums(d)
-	err = albums.Put([]model.Entry{
+	err := albums.Put([]model.Entry{
 		{Album: model.Album{Folder: "B/Two", ReleaseID: "rel-1"}},
 		{Album: model.Album{Folder: "A/One", ReleaseID: "rel-1"}},
 		{Album: model.Album{Folder: "C/Three", ReleaseID: "rel-2"}},
@@ -85,17 +72,13 @@ func TestOfReleases(t *testing.T) {
 
 // Sounds gives what Sound gives for each album, none for a folder with no album.
 func TestSounds(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	track := func(name string, n int) model.TrackRow {
 		return model.TrackRow{Track: model.Track{Length: time.Minute, Audio: model.Audio{Codec: "flac", SampleRate: 44100, BitDepth: 16}}, Name: name, Number: n}
 	}
 	albums := repos.NewAlbums(d)
-	err = albums.Put([]model.Entry{
+	err := albums.Put([]model.Entry{
 		{Album: model.Album{Folder: "A/One", Expected: 3}, Tracks: []model.TrackRow{track("1.flac", 1), track("2.flac", 2)}},
 		{Album: model.Album{Folder: "B/Two"}, Tracks: []model.TrackRow{track("1.flac", 1)}},
 		{Album: model.Album{Folder: "C/Empty", Expected: 5}},

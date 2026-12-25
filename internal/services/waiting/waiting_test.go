@@ -4,17 +4,16 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
+	"kontor/internal/testkit"
 )
 
 func track(rel string, length time.Duration, tags ...string) model.Track {
@@ -94,11 +93,7 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	w := &world{source: &catalogue{}, drafts: repos.NewDrafts(d), matches: repos.NewMatches(d)}
 	if err := w.matches.Set(model.Found{Folder: fog}); err != nil {
 		t.Fatal(err)

@@ -1,11 +1,9 @@
 package web_test
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
@@ -15,11 +13,7 @@ import (
 // The page says of a release that only the sound of the files led to it
 // (E-16).
 func TestInboxFingerprint(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	found := model.Found{Folder: "preview/Sea", Candidates: []model.Candidate{{ReleaseID: "rel-1", Title: "Sea", Artist: "Bo", Match: 60, ByFingerprint: true}}}
 	if err := repos.NewMatches(d).Set(found); err != nil {
 		t.Fatal(err)
