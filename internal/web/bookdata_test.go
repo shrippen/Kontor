@@ -155,12 +155,12 @@ func TestArrivalAudibleCover(t *testing.T) {
 	if found := a.idle(fogArrival); found.Change == nil {
 		t.Fatal(found.Failed)
 	}
-	a.page(t, fog, "Lee, Ann/Fog/cover.jpg", "Von Audible übernommen", "Cover der Dateien nehmen")
+	a.page(t, fog, "Lee, Ann/Fog/cover.jpg", "Übernommen: Audible", "Cover der Dateien nehmen")
 
 	form = a.window(t)
 	form.Set("was", "cover")
 	a.send(t, "eigenes", form)
-	if strings.Contains(a.page(t, fog), "Von Audible übernommen") {
+	if strings.Contains(a.page(t, fog), "Übernommen: Audible") {
 		t.Error("still there")
 	}
 	if status, _ := get(t, a.server, copied, "de"); status != http.StatusNotFound {

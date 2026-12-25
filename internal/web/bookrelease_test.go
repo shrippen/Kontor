@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -132,7 +133,7 @@ func TestArrivalReleaseChapters(t *testing.T) {
 	send("holen", url.Values{"treffer": {"B000000002"}})
 	send("uebernehmen", url.Values{"angebot": {"B000000002"}, "aus.chapters": {"audible"}})
 	send("holen", url.Values{"release": {releaseID}})
-	body := a.page(t, arrivalAt("", two), `name="aus.chapters" value="kept" checked> Von Audible übernommen.`, `name="aus.chapters" value="musicbrainz">`)
+	body := a.page(t, arrivalAt("", two), `name="aus.chapters" value="kept" checked> Übernommen: Audible`, `name="aus.chapters" value="musicbrainz">`)
 	if strings.Contains(body, `name="aus.chapters" value=""`) {
 		t.Error("the chapters of the files as a third choice")
 	}
@@ -155,7 +156,7 @@ func TestArrivalReleaseUnasked(t *testing.T) {
 	fog, form := arrivalAt("", fogArrival), fogForm()
 	form.Set("bei", "musicbrainz")
 	a.send(t, "suchen", form)
-	a.page(t, fog, "MusicBrainz ist nicht zu erreichen")
+	a.page(t, fog, "nicht zu erreichen oder gestört (MusicBrainz)")
 
 	mb.err = musicbrainz.ErrNotFound
 	form.Set("release", releaseID)
@@ -195,5 +196,38 @@ func TestArrivalReleaseCover(t *testing.T) {
 	form.Set("angebot", releaseID)
 	form.Set("aus.cover", "musicbrainz")
 	a.send(t, "uebernehmen", form)
-	a.page(t, fog, "Von Cover Art Archive übernommen")
+	a.page(t, fog, "Übernommen: Cover Art Archive")
+}
+
+// A chosen cover of Audible is the one button marked at an offer of the
+// archive, and the page sent as it is keeps picture and source.
+func TestArrivalKeptCover(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	shop := a.askBoth(t, &fakeBrainz{front: testkit.Cover(t)})
+	shop.book.Cover, shop.cover = "https://m.example/f.jpg", append(testkit.Cover(t), "audible"...)
+	fog, form := arrivalAt("", fogArrival), fogForm()
+	form.Set("treffer", "B000000002")
+	a.send(t, "holen", form)
+	form = a.window(t)
+	form.Set("angebot", "B000000002")
+	form.Set("aus.cover", "audible")
+	a.send(t, "uebernehmen", form)
+	kept := a.wanted(t).Cover
+
+	form = a.window(t)
+	form.Set("release", releaseID)
+	a.send(t, "holen", form)
+	body := a.page(t, fog, `name="aus.cover" value="kept" checked> Übernommen: Audible`)
+	marked := regexp.MustCompile(`name="aus\.cover" value="[^"]*" checked`).FindAllString(body, -1)
+	if len(marked) != 1 {
+		t.Errorf("marked: %q", marked)
+	}
+
+	form = a.window(t)
+	form.Set("angebot", releaseID)
+	a.send(t, "uebernehmen", form) // as the page shows it
+	if got := a.wanted(t); kept == "" || got.Cover != kept || got.CoverBy != model.FromAudible {
+		t.Errorf("%q became %q of %q", kept, got.Cover, got.CoverBy)
+	}
 }

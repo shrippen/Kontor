@@ -1245,17 +1245,17 @@ arrival.data.asking: Asking %s …
 arrival.data.byhand: You can always fill in the fields by hand.
 arrival.data.not.worte: A search needs an author or a title.
 arrival.data.not.asin: An ASIN has ten letters and digits. Enter it in the ASIN field.
-arrival.data.failed.busy: "%s has too many requests right now. Try again later."
+arrival.data.failed.busy: "Too many requests (%s). Try again later."
 arrival.data.failed.answer: "%s answers in another way than expected. It may have changed its interface."
 arrival.data.failed.unknown: "%s does not have this book in the country set for the library."
-arrival.data.failed.away: "%s cannot be reached or is out of order."
+arrival.data.failed.away: "Cannot be reached or out of order (%s)."
 arrival.data.failed.odd: "%s names some, but no m4b can hold them so, for example as one has no name."
 arrival.data.failed.picture: "The picture is too big, neither JPEG nor PNG, or at a foreign address."
-arrival.data.nocover: The cover of %s is missing.
+arrival.data.nocover: Cover missing (%s).
 arrival.data.nochapters: The chapters of %s are missing.
 arrival.data.misfit: "The chapters of %s are for a recording of %s, your files last %s. Kontor offers them only if the two are at most two seconds apart and each chapter begins before the end."
 arrival.data.files: From the files
-arrival.data.taken: Taken from %s.
+arrival.data.taken: "Taken from: %s"
 arrival.data.own.cover: Take the cover of the files
 arrival.data.no.cover: Store without a cover
 arrival.data.own.chapters: Take the chapters of the files
