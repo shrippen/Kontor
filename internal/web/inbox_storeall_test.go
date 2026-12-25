@@ -292,7 +292,8 @@ func TestInboxLeftOutShut(t *testing.T) {
 	if where != "/eingang?angenommen=0&uebersprungen=2" {
 		t.Fatalf("to %q", where)
 	}
-	_, body := get(t, server, "/eingang", "de")
+	// Not before Kontor knows it may write to the library: until then nothing is ready.
+	body := pageHas(t, server, `id="bereit"`)
 	for _, want := range []string{"dagegen spricht: <code>preview/A</code>, <code>preview/B</code>", `name="pick"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q:\n%s", want, body)
@@ -309,8 +310,15 @@ func TestInboxLeftOutShut(t *testing.T) {
 	if err = albums.SetShut(nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, body := get(t, server, "/eingang", "de"); strings.Contains(body, "dagegen spricht") {
-		t.Errorf("still named:\n%s", body)
+	// The album lies there a moment before its import is over.
+	for deadline := time.Now().Add(pageWait); ; time.Sleep(10 * time.Millisecond) {
+		_, body := get(t, server, "/eingang", "de")
+		if !strings.Contains(body, "dagegen spricht") {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("still named:\n%s", body)
+		}
 	}
 }
 
