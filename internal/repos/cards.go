@@ -114,13 +114,17 @@ func (r *Albums) Sounds(folders []string) (map[string]model.Sound, error) {
 		return nil, err
 	}
 	rows, err := r.db.Query(`SELECT folder, length_ms, codec, bitrate, sample_rate, bit_depth, problem FROM tracks
-		WHERE folder IN (SELECT value FROM json_each(?))`, string(names))
+		WHERE folder IN (SELECT value FROM json_each(?)) ORDER BY folder`, string(names))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	tracks := map[string][]model.Track{}
+	// One folder after the other, all in the same slice: a slice of its own for
+	// each of hundreds of albums is much to throw away for a page.
+	out := make(map[string]model.Sound, len(expected))
+	var tracks []model.Track
+	last := ""
 	for rows.Next() {
 		var folder string
 		var t model.Track
@@ -129,15 +133,23 @@ func (r *Albums) Sounds(folders []string) (map[string]model.Sound, error) {
 			return nil, err
 		}
 		t.Length = time.Duration(length) * time.Millisecond
-		tracks[folder] = append(tracks[folder], t)
+		if folder != last {
+			out[last] = model.SoundOf(tracks, expected[last])
+			tracks, last = tracks[:0], folder
+		}
+		tracks = append(tracks, t)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	out[last] = model.SoundOf(tracks, expected[last])
+	delete(out, "") // of the start, before the first folder
 
-	out := make(map[string]model.Sound, len(expected))
+	// An album without tracks has a sound too.
 	for folder, n := range expected {
-		out[folder] = model.SoundOf(tracks[folder], n)
+		if _, ok := out[folder]; !ok {
+			out[folder] = model.SoundOf(nil, n)
+		}
 	}
 	return out, nil
 }
