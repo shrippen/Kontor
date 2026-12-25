@@ -11,8 +11,8 @@ import (
 // FreeTrash gives each folder of the trash the change fills a free name. Their
 // names are made from the time, so another change of that second may have
 // used one: "…-inbox" is then "…-inbox-2". occupied says whether the trash
-// has something of that name.
-func FreeTrash(change model.Change, occupied func(model.Place) (bool, error)) (model.Change, error) {
+// is known to have something of that name.
+func FreeTrash(change model.Change, occupied func(model.Place) bool) model.Change {
 	names := map[string]string{} // a folder of the trash and what it is called instead
 	for _, step := range change.Steps {
 		// What comes out of the trash lies where it lies.
@@ -23,11 +23,7 @@ func FreeTrash(change model.Change, occupied func(model.Place) (bool, error)) (m
 		if names[folder] != "" {
 			continue
 		}
-		name, err := freeName(folder, occupied)
-		if err != nil {
-			return change, err
-		}
-		names[folder] = name
+		names[folder] = freeName(folder, occupied)
 	}
 
 	renamed := func(place model.Place) model.Place {
@@ -41,18 +37,15 @@ func FreeTrash(change model.Change, occupied func(model.Place) (bool, error)) (m
 	for i, step := range change.Steps {
 		change.Steps[i].From, change.Steps[i].To = renamed(step.From), renamed(step.To)
 	}
-	return change, nil
+	return change
 }
 
 // freeName is folder, or else the first of folder-2, folder-3, … the trash
 // does not have.
-func freeName(folder string, occupied func(model.Place) (bool, error)) (string, error) {
+func freeName(folder string, occupied func(model.Place) bool) string {
 	name := folder
-	for n := 2; ; n++ {
-		taken, err := occupied(model.Place{Root: model.RootTrash, Rel: name})
-		if err != nil || !taken {
-			return name, err
-		}
+	for n := 2; occupied(model.Place{Root: model.RootTrash, Rel: name}); n++ {
 		name = fmt.Sprintf("%s-%d", folder, n)
 	}
+	return name
 }

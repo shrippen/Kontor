@@ -1,14 +1,17 @@
 package change_test
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
 
@@ -105,5 +108,22 @@ func TestTrashTakenLater(t *testing.T) {
 	}
 	if got, err := os.ReadFile(to); err != nil || string(got) != "another's" {
 		t.Errorf("%q, %v", got, err)
+	}
+}
+
+// Without its trash a preview still names the album in the library first: an
+// import from the inbox is told apart by that.
+func TestNoTrashAlbumThere(t *testing.T) {
+	const album = "Artist/[2018] Album"
+	w := newWorld(t)
+	imp := w.plannedAs(t, ".flac", "new", album)
+	testkit.Audio(t, filepath.Join(w.folders[model.RootLibrary], album, "x.flac"), nil)
+	if err := os.RemoveAll(w.folders[model.RootTrash]); err != nil {
+		t.Fatal(err)
+	}
+	imp = plan.Clear(imp, "new", time.Now())
+
+	if _, err := w.good().Preview(imp, model.OriginOwner); !errors.Is(err, change.ErrTaken) {
+		t.Errorf("preview: %v, want the album there", err)
 	}
 }

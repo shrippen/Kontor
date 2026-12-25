@@ -127,10 +127,7 @@ func (s *Service) announce(change model.Change) {
 // Preview checks a plan against the files and stores it, marked with who
 // asked for it. No file changes.
 func (s *Service) Preview(change model.Change, origin model.ChangeOrigin) (model.Change, error) {
-	change, err := plan.FreeTrash(change, func(place model.Place) (bool, error) { return scan.Exists(s.folders, place) })
-	if err != nil {
-		return change, err
-	}
+	change = s.freeTrash(change)
 	if err := s.check(change); err != nil {
 		return change, err
 	}
