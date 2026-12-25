@@ -19,13 +19,20 @@ type Progress struct {
 type progress struct {
 	mu    sync.Mutex
 	now   Progress
-	whole bool // the last scan that ended went well
+	whole bool // the last scan went well, and none found a new album since
 }
 
 func (p *progress) start() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.now = Progress{Running: true, Ended: p.now.Ended, Result: p.now.Result}
+}
+
+// lack notes that the scan found albums the catalogue does not have yet.
+func (p *progress) lack() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.whole = false
 }
 
 func (p *progress) reading(read, total int) {
@@ -49,12 +56,4 @@ func (s *Service) Progress() Progress {
 	s.progress.mu.Lock()
 	defer s.progress.mu.Unlock()
 	return s.progress.now
-}
-
-// Partial says whether the music may not be read in full: no scan has ended
-// yet, or the last one failed. A scan that runs does not change that.
-func (s *Service) Partial() bool {
-	s.progress.mu.Lock()
-	defer s.progress.mu.Unlock()
-	return !s.progress.whole
 }

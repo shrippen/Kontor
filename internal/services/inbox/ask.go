@@ -34,6 +34,7 @@ const (
 	askTrash   jobs.Kind = "inbox.trash"   // put the folder in the trash
 	askSplit   jobs.Kind = "inbox.split"   // give each album of the folder its own
 	askSearch  jobs.Kind = "inbox.search"  // search the folder now
+	askRecheck jobs.Kind = "inbox.recheck" // see AskRecheck
 )
 
 // ask is the owner's request: a preview of a folder as a release (empty:
@@ -145,8 +146,16 @@ func (s *Service) known(folder string) (model.Found, error) {
 // was searched again after it was made: a search is stored only when the
 // folder was written to. A write shows there once the folder has been
 // quiet. Only Kontor's own clock counts; Created has whole seconds.
-func stale(f model.Found, planned model.Change) bool {
-	return !plan.Cleared(planned) || f.Searched.Unix() > planned.Created.Unix()
+func stale(f model.Found, planned model.Change) bool { return outdated(f, previewOf(planned)) }
+
+// outdated is stale for what counts of a preview.
+func outdated(f model.Found, p model.Preview) bool {
+	return !p.Cleared || f.Searched.Unix() > p.Created.Unix()
+}
+
+// previewOf is what counts of a planned change.
+func previewOf(planned model.Change) model.Preview {
+	return model.Preview{ID: planned.ID, Created: planned.Created, Cleared: plan.Cleared(planned)}
 }
 
 // enqueue hands the ask to the queue; a failure is handled as in a pass.
@@ -210,6 +219,9 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 	if err == nil {
 		_, err = s.preview(ctx, f.Folder, release, model.OriginOwner, mode, old)
 	}
+	if !s.checked.Load() {
+		s.recheck() // else the new preview is not ready to be stored
+	}
 	if err != nil || f.Problem == "" {
 		return s.outcome(ctx, f, "preview", err, retryNever)
 	}
@@ -239,7 +251,7 @@ func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) erro
 	}
 
 	// Before each album, as in importLocked.
-	if err := s.changes.Writable(); err != nil {
+	if err := s.writable(); err != nil {
 		return err
 	}
 	if err := s.changes.Apply(id); err != nil {

@@ -1,8 +1,6 @@
 package web_test
 
 import (
-	"cmp"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,7 +13,6 @@ import (
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
-	"kontor/internal/services/books"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
@@ -147,65 +144,6 @@ func TestMenuAgrees(t *testing.T) {
 	shows("/kuenstler", here("/kuenstler", "Neues", "1"), "Neu (1)")
 }
 
-// "Nothing to do" is only said once everything is read; else the page leads to
-// where the reason stands.
-func TestUpkeepUnread(t *testing.T) {
-	d := testkit.Database(t)
-	novels := books.New([]books.Library{{Name: "Novels", Folders: testkit.Folders(t), Books: repos.NewBooks(d, "Novels"), Marks: repos.NewMark(d).Of("Novels"), Paths: bookRules()}})
-	bookServices[d] = novels
-	folders := testkit.Folders(t)
-	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
-	server, _ := serveInbox(t, d, lib, folders, nil)
-
-	// scan reads one side, or has it fail before the folders are looked at.
-	gone := errors.New("gone")
-	music := func(end error) {
-		t.Helper()
-		_, err := lib.ScanWithin(t.Context(), func(scan func() error) error { return cmp.Or(end, scan()) })
-		if !errors.Is(err, end) {
-			t.Fatal(err)
-		}
-	}
-	audiobooks := func(end error) {
-		t.Helper()
-		_, err := novels.Scan(t.Context(), "Novels", func(look func() error) error {
-			if end != nil {
-				return end
-			}
-			return look()
-		})
-		if !errors.Is(err, end) {
-			t.Fatal(err)
-		}
-	}
-	unread := func(when, link, name string) {
-		t.Helper()
-		_, body := get(t, server, "/wartung", "de")
-		want := `<p>Noch nicht alles eingelesen: Ob etwas zu tun ist, zeigt sich erst danach.</p><a class="btn btn-outline btn-sm" href="` + link + `">` + name + `</a>`
-		if !strings.Contains(body, want) || strings.Contains(body, "Nichts zu tun") {
-			t.Errorf("%s: no %q in\n%s", when, want, body)
-		}
-	}
-	const care = "/hoerbuecher/Novels/wartung"
-
-	unread("nothing was read yet", "/bibliothek", "Musik")
-	music(nil)
-	unread("no audiobook was read yet", care, "Novels")
-	audiobooks(nil)
-	if _, body := get(t, server, "/wartung", "de"); !strings.Contains(body, "Nichts zu tun") || strings.Contains(body, "Noch nicht alles eingelesen") {
-		t.Error("all is read, but the page does not say there is nothing to do")
-	}
-	audiobooks(gone)
-	unread("the audiobooks failed", care, "Novels")
-	audiobooks(nil)
-	if err := repos.NewBooks(d, "Novels").SetShut(model.Shut{"Ann/Sea"}); err != nil {
-		t.Fatal(err)
-	}
-	unread("a folder of the audiobooks is shut", care, "Novels")
-	music(gone)
-	unread("the music failed", "/bibliothek", "Musik")
-}
-
 // A count that fails costs the numbers, not the page: the history with its
 // way back must open.
 func TestMenuUncounted(t *testing.T) {
@@ -229,6 +167,8 @@ const countBudget = 5 * time.Millisecond
 
 // With a large catalogue of both kinds the counts are made once, then known.
 func TestSpeedCounts(t *testing.T) {
+	skipRaced(t)
+
 	d := testkit.Database(t)
 	bookFolders[d] = map[string]files.Folders{"Novels": testkit.Folders(t)}
 	albums, shelf := repos.NewAlbums(d), repos.NewBooks(d, "Novels")

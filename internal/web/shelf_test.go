@@ -47,7 +47,7 @@ func TestShelfPage(t *testing.T) {
 		}
 	}
 	book("Bo/Hand", 0)
-	lacks(shows("/", "0 Alben · 1 Hörbücher", tiles, "Aufzuräumen"), strip, spines, "sobald das erste")
+	lacks(shows("/", "0 Alben · 1 Hörbuch<", tiles, "Aufzuräumen"), strip, spines, "sobald das erste")
 
 	book("Bo/Tide", 3*time.Hour)
 	book("Bo/Fog", time.Hour)
@@ -74,6 +74,42 @@ func TestShelfPage(t *testing.T) {
 	}
 }
 
+// Without names in its tags an album or a book goes by its folder, and one of a
+// kind is said as one.
+func TestShelfNames(t *testing.T) {
+	d := testkit.Database(t)
+	bookFolders[d] = map[string]files.Folders{"Novels": testkit.Folders(t)}
+	albums := repos.NewAlbums(d)
+	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
+	nameless := credit("Ann/Sea", "Ann", annID, groupID(1))
+	nameless.Album.Artist, nameless.Album.Title, nameless.Album.Year = "", "", 1999
+	if err := albums.Put([]model.Entry{nameless}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec("INSERT INTO album_notes (folder, added, source) VALUES ('Ann/Sea', ?, '')", time.Now().Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if err := repos.NewBooks(d, "Novels").Put(model.BookEntry{Folder: "Bo/Tide", Format: "m4b", Audio: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repos.NewChanges(d).Of("Novels").Add(model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, State: model.StateApplied,
+		Title: "Tide", Folder: "Bo/Tide", Created: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+
+	for lang, want := range map[string][]string{
+		"de": {`title="Sea" aria-label="Sea"`, `title="Tide" aria-label="Tide"`, "1 Album · 1 Hörbuch<", "1990: 1 Album zeigen"},
+		"en": {`title="Sea" aria-label="Sea"`, "1 album · 1 audiobook<", "1990: show 1 album\""},
+	} {
+		_, body := get(t, server, "/", lang)
+		for _, part := range want {
+			if !strings.Contains(body, part) {
+				t.Errorf("%s: no %q in\n%s", lang, part, body)
+			}
+		}
+	}
+}
+
 // With nothing stored yet the page leads to the inbox, and names what waits
 // there. As nothing was read, it does not claim that all is in order.
 func TestShelfEmpty(t *testing.T) {
@@ -81,7 +117,7 @@ func TestShelfEmpty(t *testing.T) {
 	folders := testkit.Folders(t)
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
 	server, _ := serveInbox(t, d, lib, folders, nil)
-	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/fog"}); err != nil {
+	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/fog", Tries: 1}); err != nil {
 		t.Fatal(err)
 	}
 	shows, _ := visit(t, server)
@@ -100,20 +136,26 @@ func TestShelfEmpty(t *testing.T) {
 // Numbers that cannot be counted leave no tiles: they would say that nothing waits.
 func TestShelfUncounted(t *testing.T) {
 	d := testkit.Database(t)
-	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	folders := testkit.Folders(t)
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	server, _ := serveInbox(t, d, lib, folders, nil)
 	if err := repos.NewAlbums(d).Put([]model.Entry{credit("Ann/Sea", "Ann", annID, groupID(1))}); err != nil {
 		t.Fatal(err)
 	}
 	shows, _ := visit(t, server)
 	const tiles = `class="next-tiles"`
-	shows("/", "1 Alben", tiles)
+	shows("/", "1 Album<", tiles)
 	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/fog"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.Exec("UPDATE matches SET candidates = 'broken'"); err != nil {
 		t.Fatal(err)
 	}
-	if body := shows("/", "1 Alben", `class="spines"`); strings.Contains(body, tiles) || strings.Contains(body, "Alles einsortiert.") {
+	// Asked of a server that has not counted yet: the first one may still hold the
+	// numbers of before, as a slow count does for a moment (services/menu).
+	other, _ := serveInbox(t, d, lib, folders, nil)
+	anew, _ := visit(t, other)
+	if body := anew("/", "1 Album<", `class="spines"`); strings.Contains(body, tiles) || strings.Contains(body, "Alles einsortiert.") {
 		t.Error("tiles without numbers")
 	}
 }

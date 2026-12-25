@@ -41,10 +41,17 @@ type foldersData struct {
 	Kind        string // the ending picked with ?art=, or ""
 	StrangeList []model.AlbumFile
 	EmptyList   []string
-	Rest        int // of either list, not shown
+	Rest        int  // of either list, not shown
+	Known       bool // all files and folders are known: a list may say it has none
 }
 
 func (s *server) foldersPage(w http.ResponseWriter, r *http.Request) {
+	// Asked first: a scan that ends meanwhile must not vouch for older lists.
+	gaps, err := s.library.Gaps()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	tree, err := s.library.Tree(r.PathValue("folder"))
 	if err != nil {
 		s.fail(w, err)
@@ -56,7 +63,7 @@ func (s *server) foldersPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := foldersData{Tree: tree, Strange: len(foreign), Bare: len(empty), Show: r.URL.Query().Get("zeige")}
+	data := foldersData{Known: gaps.NamesKnown(), Tree: tree, Strange: len(foreign), Bare: len(empty), Show: r.URL.Query().Get("zeige")}
 	switch data.Show {
 	case showForeign:
 		data.Kinds, data.Kind = kinds(foreign), r.URL.Query().Get("art")

@@ -1,12 +1,14 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"hash/fnv"
 	"html"
 	"html/template"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -57,7 +59,7 @@ type shelfData struct {
 	Boards        []board
 	Legend        []swatch
 	Recent        []recent
-	Unread        unread
+	Why           reason // why the maintenance may not know all
 }
 
 // recent is an album or a book that came in lately.
@@ -69,6 +71,19 @@ type recent struct {
 }
 
 func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
+	// Asked first, as on the maintenance page: a scan that ends meanwhile must
+	// not vouch for older numbers.
+	music, err := s.library.Gaps()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	why, err := s.why(music)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
 	cards, err := s.library.Cards()
 	if err != nil {
 		s.fail(w, err)
@@ -84,12 +99,7 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	missing, err := s.unread()
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	data := shelfData{Unread: missing, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
+	data := shelfData{Why: why, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
 	for _, key := range legendOrder[tint] {
 		data.Legend = append(data.Legend, swatch{Key: key, Color: tints[tint][key]})
 	}
@@ -101,14 +111,14 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 func lately(cards []model.Card, latest []books.Arrived) []recent {
 	var out []recent
 	for _, b := range latest {
-		out = append(out, recent{Title: b.Title, By: strings.Join(b.Authors, ", "), Link: bookPath(b.Library, b.Folder),
+		out = append(out, recent{Title: cmp.Or(b.Title, path.Base(b.Folder)), By: strings.Join(b.Authors, ", "), Link: bookPath(b.Library, b.Folder),
 			Cover: thumbPath(b.Library, b.Folder), Color: b.Color, Added: b.Added})
 	}
 	for i, c := range library.Find(cards, library.Query{Order: library.ByAdded}) {
 		if i == recentCount || c.Added.IsZero() {
 			break
 		}
-		out = append(out, recent{Title: c.Title, By: c.Artist, Link: albumPath(c.Folder), Cover: coverPath(c.Folder), Color: c.Color, Added: c.Added})
+		out = append(out, recent{Title: cmp.Or(c.Title, path.Base(c.Folder)), By: c.Artist, Link: albumPath(c.Folder), Cover: coverPath(c.Folder), Color: c.Color, Added: c.Added})
 	}
 
 	slices.SortStableFunc(out, func(a, b recent) int { return b.Added.Compare(a.Added) })
@@ -195,6 +205,7 @@ type wallData struct {
 	Decades   []facet
 	Qualities []facet
 	Words     []facet
+	Set       int    // how many filters are set
 	More      string // link to the next page, or ""
 	Back      string
 }
@@ -214,6 +225,11 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 	from, to, back, more := pageOf(params, len(found))
 	data := wallData{Query: q, List: params.Get(lookParam) == "liste", Looks: looks(params, "wall.covers", "wall.list", "liste"), Found: len(found), Cards: found[from:to], Back: back, More: more}
 	data.Decades, data.Qualities, data.Words = facets(cards, params)
+	for _, set := range []bool{q.Decade != 0, q.Quality != "", q.Words != ""} {
+		if set {
+			data.Set++
+		}
+	}
 	s.render(w, r, "bibliothek", "nav.library", data)
 }
 

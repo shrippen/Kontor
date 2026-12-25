@@ -32,22 +32,33 @@ var listed = append(slices.Clone(searched), waitLane, bootlegLane)
 // folders of prepare. now is the time to measure quiet against.
 func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 	current, err := s.refresh(ctx, now)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	s.stall(err)
 	if err != nil {
 		return err
 	}
+	// What fails on the library holds up no search.
+	var imported error
 	if mode == AlsoImport {
-		if err := s.importSure(ctx, now, current); err != nil {
-			return err
-		}
+		imported = s.importSure(ctx, now, current)
 	}
-	return s.searchWaiting(ctx, now, current)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	err = errors.Join(imported, s.searchWaiting(ctx, now, current))
+	if mode == AlsoImport {
+		s.recheck() // last, as the searches matter more; it waits for no writer
+	}
+	return err
 }
 
 // refresh does the search, except in prepare, and returns what each folder holds now.
 func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.Found, error) {
 	current, shut, err := s.seeing(ctx)
 	if err != nil {
-		return nil, err
+		return nil, unreadable(err)
 	}
 	stored, err := s.matches.All()
 	if err != nil {
