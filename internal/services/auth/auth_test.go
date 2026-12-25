@@ -2,21 +2,16 @@ package auth
 
 import (
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/repos"
+	"kontor/internal/testkit"
 )
 
 func newService(t *testing.T) *Service {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	return New(repos.NewAuth(d))
 }
 

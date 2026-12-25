@@ -6,12 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
@@ -81,11 +79,7 @@ func TestInboxShelveAsk(t *testing.T) {
 // A folder an older Kontor stored and left in the inbox has its check box
 // too.
 func TestInboxShelveStoredRow(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "bootleg/Live", ".flac", 1)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)

@@ -1,20 +1,15 @@
 package repos
 
 import (
-	"path/filepath"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
+	"kontor/internal/testkit"
 )
 
 // Get and Expire bound an answer and a miss each by its own age.
 func TestAnswers(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	r := NewAnswers(d)
 
 	now := time.Now()

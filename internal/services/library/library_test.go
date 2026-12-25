@@ -19,7 +19,6 @@ import (
 
 	"go.senan.xyz/taglib"
 
-	"kontor/internal/db"
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/paths"
@@ -44,11 +43,7 @@ func newWorld(t *testing.T) world {
 // worldWith is a world whose library has one path rule.
 func worldWith(t *testing.T, rule string) world {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders, albums := testkit.Folders(t), repos.NewAlbums(d)
 	rules, err := paths.New(settings.Paths{Rules: []settings.PathRule{{Path: rule}}})
 	if err != nil {

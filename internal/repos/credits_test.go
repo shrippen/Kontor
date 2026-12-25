@@ -1,21 +1,16 @@
 package repos_test
 
 import (
-	"path/filepath"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/testkit"
 )
 
 // The first track by disc and number counts, and two artists are none.
 func TestCredits(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	track := func(name string, disc, number int, artists ...string) model.TrackRow {
 		return model.TrackRow{Name: name, Disc: disc, Number: number, Tags: model.Tags{

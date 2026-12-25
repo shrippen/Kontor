@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
@@ -32,11 +31,7 @@ type previewed struct{ folder, release, title, into string }
 // storeWorld is an inbox of previewed folders.
 func storeWorld(t *testing.T, all []previewed) (*httptest.Server, *sql.DB, files.Folders, []string) {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 

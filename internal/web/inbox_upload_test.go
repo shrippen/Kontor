@@ -18,18 +18,12 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
-
-	"kontor/internal/db"
 )
 
 // uploadSite serves the pages on folders of its own, with asks taken.
 func uploadSite(t *testing.T) (*httptest.Server, files.Folders, *repos.Changes) {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 	watching(t, in)

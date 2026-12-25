@@ -83,7 +83,9 @@ type rig struct {
 func newRig(t *testing.T, names ...string) *rig {
 	t.Helper()
 	r := &rig{t: t, folders: testkit.Folders(t), config: t.TempDir(), stop: func() {}}
-	d, err := db.Open(filepath.Join(r.config, "kontor.db"))
+	path := filepath.Join(r.config, "kontor.db")
+	testkit.NewDatabase(t, path)
+	d, err := db.Open(path)
 	check(t, err)
 	r.db = d
 	t.Cleanup(func() {

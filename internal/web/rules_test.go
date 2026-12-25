@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
@@ -24,11 +23,7 @@ import (
 // Other rules are tried on the library without a change (S-02): what moves,
 // what would collide, and why rules do not work.
 func TestTryRules(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	tags := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"<i>A</i>"}, "DATE": {"2001"}}
 	entry := model.Entry{Album: model.Album{Folder: "Ann/[2001] Fog", Artist: "Ann", Title: "Fog", Tracks: 1}, Tracks: []model.TrackRow{{Name: "x.flac", Track: model.Track{Tags: tags}}}}
@@ -69,11 +64,7 @@ func TestTryRules(t *testing.T) {
 // Rules that were tried are saved in kontor.yaml and count from the next start;
 // not when the file got others meanwhile, nor rules that do not work.
 func TestSaveRules(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "kontor.yaml")
 	const inUse = "paths:\n  # mine\n  rules:\n    - path: $albumartist/[$year] $album/$title\n"
@@ -166,11 +157,7 @@ func fileHolds(t *testing.T, path, text string) {
 func TestSpeedRules(t *testing.T) {
 	skipRaced(t)
 
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	entries := make([]model.Entry, 0, speedAlbums)
 	for i := range speedAlbums {

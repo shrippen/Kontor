@@ -3,13 +3,12 @@ package repos_test
 import (
 	"database/sql"
 	"fmt"
-	"path/filepath"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/testkit"
 )
 
 // history is an invented one, written by hand: through Add it would take minutes.
@@ -41,11 +40,7 @@ func (h history) add(kind model.ChangeKind, folder, replaces string, files int, 
 // invented fills a new database in one transaction.
 func invented(t *testing.T, fill func(history)) *repos.Changes {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 
 	tx, err := d.Begin()
 	if err != nil {

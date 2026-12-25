@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
@@ -25,11 +24,7 @@ import (
 // A row of the music shows its cover, as a small JPEG of its own address;
 // without one the placeholder stays (#184).
 func TestInboxMusicCover(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 
@@ -61,11 +56,7 @@ func TestInboxMusicCover(t *testing.T) {
 // The address of a picture changes with the picture, also when the newest
 // write of the folder stays: else the browser shows the old one.
 func TestInboxMusicCoverAddress(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 	dir := filepath.Join(folders[model.RootInbox], "bootleg/A")

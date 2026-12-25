@@ -20,6 +20,7 @@ import (
 	"kontor/internal/drivers/notify"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/testkit"
 )
 
 const (
@@ -147,6 +148,7 @@ type world struct {
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	w := &world{path: filepath.Join(t.TempDir(), "kontor.db"), source: &source{groups: map[string][]model.ReleaseGroup{}}, outbox: &outbox{}, getter: &getter{}}
+	testkit.NewDatabase(t, w.path)
 	w.open(t)
 	return w
 }

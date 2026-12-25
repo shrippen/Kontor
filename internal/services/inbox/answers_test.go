@@ -5,11 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -36,11 +34,7 @@ func (s *song) Find(context.Context, string, string, time.Duration) (string, err
 // remembering is a service that keeps the answers of words.
 func remembering(t *testing.T, words Lyrics, found, missed time.Duration) *Service {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	s := &Service{lyrics: words}
 	s.Remember(repos.NewAnswers(d), found, missed)
 	return s

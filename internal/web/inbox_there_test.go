@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
@@ -27,17 +26,13 @@ import (
 // sounds side by side, in both languages; a folder without shows no table
 // (E-10).
 func TestInboxThere(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 
 	flac := model.Audio{Codec: "flac", SampleRate: 96000, BitDepth: 24}
 	row := func(n int) model.TrackRow {
 		return model.TrackRow{Track: model.Track{Length: 3 * time.Minute, Audio: flac}, Name: "0" + string(rune('0'+n)) + ".flac", Number: n}
 	}
-	err = repos.NewAlbums(d).Put([]model.Entry{{
+	err := repos.NewAlbums(d).Put([]model.Entry{{
 		Album:  model.Album{Folder: "Bo/[2001] Sea", ReleaseID: "rel-1", Tracks: 2, Expected: 3},
 		Tracks: []model.TrackRow{row(1), row(2)},
 	}})
@@ -131,13 +126,9 @@ const (
 // preview/Sea with its release, preview/Fresh with another.
 func replaceWorld(t *testing.T) (*httptest.Server, *inbox.Service, *sql.DB, files.Folders) {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 
-	err = repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: replaceHome, ReleaseID: replaceRelease, Tracks: 2}}})
+	err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: replaceHome, ReleaseID: replaceRelease, Tracks: 2}}})
 	if err != nil {
 		t.Fatal(err)
 	}
