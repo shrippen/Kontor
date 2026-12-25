@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"path"
 	"slices"
 	"strings"
@@ -12,10 +13,95 @@ import (
 	"kontor/internal/model"
 )
 
+// errBackupAway means the mark of a change is not in backup.
+var errBackupAway = errors.New("backup is not the folder this change began in; is it mounted?")
+
+// backupMarks are the marks of the writer for changes that retire, see
+// apply.Writer.MarkOpen.
+type backupMarks interface {
+	MarkOpen(id int64) error
+	MarkedOpen(id int64) (bool, error)
+	Unmark(id int64) error
+	OpenMarks() ([]int64, error)
+}
+
+// markBackup lays the mark of a change that retires, before it counts as begun:
+// an open one has had its mark. Marks left of changes that are over go.
+func (s *Service) markBackup(change model.Change) error {
+	if !change.Retires() {
+		return nil
+	}
+	ids, err := s.writer.OpenMarks()
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		// Of any library, as they share backup; an unknown number stays.
+		other, err := s.changes.Get(id)
+		if err == nil && !other.State.Open() {
+			s.unmarkBackup(other)
+		}
+	}
+	return s.writer.MarkOpen(change.ID)
+}
+
+// sameBackup makes sure backup is the folder an open change began in: in another
+// one, such as an empty mount point, its files would seem lost, and those in
+// the trash would go back to the wrong place. Then nothing is touched.
+func (s *Service) sameBackup(change model.Change) error {
+	if !change.Retires() {
+		return nil
+	}
+	marked, err := s.writer.MarkedOpen(change.ID)
+	if err == nil && !marked {
+		err = errBackupAway
+	}
+	if err != nil {
+		return fmt.Errorf("change %d: %w", change.ID, err)
+	}
+	return nil
+}
+
+// unmarkBackup removes the mark of a change that is over. One that stays harms
+// nothing: the next change that retires removes it.
+func (s *Service) unmarkBackup(change model.Change) {
+	if !change.Retires() {
+		return
+	}
+	if err := s.writer.Unmark(change.ID); err != nil {
+		slog.Warn("the mark in backup stays", "change", change.ID, "err", err)
+	}
+}
+
+// leftOfEntry makes sure retiring left no file in the entry: one that came since
+// vacantRetire looked, while Kontor moved the others, would stay there alone.
+func (s *Service) leftOfEntry(change model.Change) error {
+	if change.Kind == model.ChangeUndo {
+		return nil
+	}
+	place := model.Place{Root: model.RootBackup, Rel: entryOf(change)}
+	names, err := scan.Every(s.folders, place)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %s: %w", ErrChanged, place, err)
+	}
+	if len(names) > 0 {
+		return fmt.Errorf("%w: %s came into %s", ErrChanged, names[0], place)
+	}
+	return nil
+}
+
+// entryOf is the entry of backup a change retires.
+func entryOf(change model.Change) string {
+	return strings.TrimPrefix(change.Folder, model.Place{Root: model.RootBackup}.String())
+}
+
 // vacantRetire makes sure an entry of backup holds exactly the files the change
 // takes, so none stays behind unseen; for the undo, that no file is there.
 func (s *Service) vacantRetire(change model.Change) error {
-	entry := strings.TrimPrefix(change.Folder, model.Place{Root: model.RootBackup}.String())
+	entry := entryOf(change)
 	place := model.Place{Root: model.RootBackup, Rel: entry}
 	if change.Kind == model.ChangeUndo {
 		return s.unoccupied([]model.Place{place})

@@ -439,3 +439,26 @@ func TestRetireBackupAway(t *testing.T) {
 		t.Errorf("a book: %v", err)
 	}
 }
+
+// A file that comes while the entry is moved does not stay behind alone: all of
+// it stays.
+func TestRetireFileCameMeanwhile(t *testing.T) {
+	for _, name := range []string{"Fog/CD1/02.mp3", "Fog/.kontor-new"} {
+		for at := range original {
+			w := newBackup(t)
+			planned := w.retirement(t, "Fog")
+			adding := &addingWriter{Writer: w.writer(), after: at, add: func() { w.keep(t, name, "came meanwhile") }}
+			if err := w.service(adding).Apply(planned.ID); !errors.Is(err, change.ErrChanged) {
+				t.Errorf("%s after %d: %v", name, at, err)
+			}
+			if state := w.state(t, planned.ID); state != model.StateFailed || w.retiredFiles(t, planned) != 0 {
+				t.Errorf("%s after %d: %s, %d in the trash", name, at, state, w.retiredFiles(t, planned))
+			}
+			for _, step := range planned.Steps {
+				if w.sum(t, step.From) != step.FromSum {
+					t.Errorf("%s after %d: %s is not back", name, at, step.From)
+				}
+			}
+		}
+	}
+}

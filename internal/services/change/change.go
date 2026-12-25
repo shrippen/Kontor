@@ -82,6 +82,7 @@ type Writer interface {
 	Fits(model.Place, model.Tags) error
 	Do(model.Step) error
 	Clean(model.Step) error
+	backupMarks
 	Receive() (*apply.Incoming, error)
 }
 
@@ -363,6 +364,10 @@ func (s *Service) repairLocked() error {
 		if err != nil {
 			return err
 		}
+		if err := s.sameBackup(change); err != nil {
+			errs = append(errs, err)
+			continue
+		}
 		if change.State == model.StateReverting {
 			errs = append(errs, s.takeBack(change))
 			continue
@@ -428,6 +433,9 @@ func (s *Service) applyLocked(id int64) error {
 		}
 	}
 
+	if err := s.markBackup(change); err != nil {
+		return err
+	}
 	if err := s.changes.SetState(id, model.StateRunning, ""); err != nil {
 		return err
 	}
@@ -631,7 +639,11 @@ func (s *Service) run(change model.Change) error {
 
 	// A change of inbox and trash leaves the catalogue as it is.
 	if !touchesLibrary(change) {
-		return s.changes.End(change)
+		if err := s.changes.End(change); err != nil {
+			return err
+		}
+		s.unmarkBackup(change)
+		return nil
 	}
 	// The catalogue is that of the music.
 	if change.Library != model.MusicLibrary {
@@ -704,6 +716,9 @@ func (s *Service) giveUp(change model.Change, cause error) error {
 // asks for a retry. An error of the disk leaves the change as it is: the
 // next repair tries again.
 func (s *Service) takeBack(change model.Change) error {
+	if err := s.sameBackup(change); err != nil {
+		return err
+	}
 	var blocked, broken []error
 	for seq := len(change.Steps) - 1; seq >= 0; seq-- {
 		err := s.reverse(change, seq)
@@ -720,7 +735,11 @@ func (s *Service) takeBack(change model.Change) error {
 	if len(blocked) == 0 {
 		// The files are back, but what was there half-done may have been read.
 		s.announce(change)
-		return s.changes.SetState(change.ID, model.StateFailed, change.Note)
+		if err := s.changes.SetState(change.ID, model.StateFailed, change.Note); err != nil {
+			return err
+		}
+		s.unmarkBackup(change)
+		return nil
 	}
 	why := errors.Join(blocked...)
 	return errors.Join(why, s.changes.SetState(change.ID, model.StateStuck, why.Error()))
