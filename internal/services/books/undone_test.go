@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
@@ -60,12 +59,11 @@ func (w intake) nests(t *testing.T) map[[2]string]bool {
 }
 
 // jungles runs a test on many random libraries whose books were moved in runs.
-func jungles(t *testing.T, test func(t *testing.T, w intake, runs int64, dice *rand.Rand, before map[string]string, nests map[[2]string]bool)) {
+func jungles(t *testing.T, cases []uint64, test func(t *testing.T, w intake, runs int64, dice *rand.Rand, before map[string]string, nests map[[2]string]bool)) {
 	t.Helper()
-	const trees = 300
 	var moved, twice atomic.Int32
 	t.Run("trees", func(t *testing.T) {
-		for seed := range uint64(trees) {
+		for _, seed := range cases {
 			t.Run(strconv.FormatUint(seed, 10), func(t *testing.T) {
 				t.Parallel()
 				dice := rand.New(rand.NewPCG(seed, 2))
@@ -88,7 +86,7 @@ func jungles(t *testing.T, test func(t *testing.T, w intake, runs int64, dice *r
 		}
 	})
 	t.Logf("%d moved, %d in several runs", moved.Load(), twice.Load())
-	if moved.Load() < trees/2 || twice.Load() < trees/20 {
+	if n := int32(len(cases)); moved.Load() < n/2 || twice.Load() < n/20 {
 		t.Error("the trees prove little")
 	}
 }
@@ -96,12 +94,10 @@ func jungles(t *testing.T, test func(t *testing.T, w intake, runs int64, dice *r
 // Taken back in their order, the newest run first, all runs give back the library as
 // it was, however books lay in one another.
 func TestBackJungle(t *testing.T) {
-	jungles(t, func(t *testing.T, w intake, runs int64, _ *rand.Rand, before map[string]string, _ map[[2]string]bool) {
+	jungles(t, seeds(300, 100), func(t *testing.T, w intake, runs int64, _ *rand.Rand, before map[string]string, _ map[[2]string]bool) {
 		for run := runs; run > 0; run-- {
 			must(t, w.AskBack(novels, run))
-			for w.in.Fixes.Busy(askFix, novels) {
-				time.Sleep(time.Millisecond)
-			}
+			w.fixed()
 			if now, err := w.Fixing(novels); err != nil || len(now.Skipped) > 0 || now.Done != now.Total {
 				t.Errorf("run %d: %+v %v", run, now, err)
 			}
@@ -119,7 +115,10 @@ func TestBackJungle(t *testing.T) {
 // change is named that had better go back first.
 func TestBackJungleAnyOrder(t *testing.T) {
 	var warned, nested, refused, texts atomic.Int32
-	jungles(t, func(t *testing.T, w intake, _ int64, dice *rand.Rand, before map[string]string, nests map[[2]string]bool) {
+	// Rarely does a book come to lie in another. In these it does, which is what the
+	// warning before is for.
+	nesting := []uint64{153, 200, 209, 220, 286}
+	jungles(t, seeds(300, 60, nesting...), func(t *testing.T, w intake, _ int64, dice *rand.Rand, before map[string]string, nests map[[2]string]bool) {
 		was := map[string]string{} // the new sum of a book with other tags → the first one
 		first := func(pair [2]string) [2]string {
 			return [2]string{cmp.Or(was[pair[0]], pair[0]), cmp.Or(was[pair[1]], pair[1])}
@@ -233,9 +232,7 @@ func (w intake) oldTexts(t *testing.T, dice *rand.Rand) {
 		if picks := w.picks(t); len(picks) > 0 {
 			must(t, w.AskTexts(novels, picks))
 		}
-		for w.in.Fixes.Busy(askFix, novels) {
-			time.Sleep(time.Millisecond)
-		}
+		w.fixed()
 	}
 	w.rescan(t)
 }

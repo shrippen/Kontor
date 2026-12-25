@@ -51,6 +51,7 @@ type arrivals struct {
 	inbox  string
 	db     *sql.DB
 	novels files.Folders
+	anew   func() *httptest.Server // another over the same, that has not counted yet
 }
 
 func newArrivals(t *testing.T) arrivals {
@@ -99,7 +100,11 @@ func arrivalsBy(t *testing.T, rule string) arrivals {
 	if err := a.books.Pass(context.Background(), time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	a.server, _ = serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	a.anew = func() *httptest.Server {
+		server, _ := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+		return server
+	}
+	a.server = a.anew()
 	return a
 }
 
