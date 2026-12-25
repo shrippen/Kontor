@@ -18,6 +18,8 @@ const (
 	artMusic    inboxArt = "musik"
 	artBooks    inboxArt = "hoerbuecher"
 	storeAtOnce          = 2 // so many ready albums get one button for all
+	onlyField            = "nur"
+	onlyClean            = "warnlos" // the value of the one button for all
 )
 
 // inboxRow is a folder of the music or a book, one of both.
@@ -55,7 +57,7 @@ type inboxList struct {
 	All, Music, Books     int // how many wait, for the tabs
 	Ready, Yours, Working []inboxRow
 	Stored                []inboxRow
-	Picks                 []string // the ready albums, as their boxes name them
+	Picks                 []string // the ready albums nothing is wrong with, as their boxes name them
 }
 
 // List is what the page shows, in its blocks.
@@ -108,7 +110,7 @@ func (l *inboxList) add(stage model.Stage, row inboxRow) {
 	switch stage {
 	case model.StageReady:
 		l.Ready = append(l.Ready, row)
-		if row.Music != nil {
+		if row.Music != nil && len(row.Music.Warnings()) == 0 {
 			l.Picks = append(l.Picks, strconv.FormatInt(row.Music.Seen(), 10)+":"+row.Music.Folder)
 		}
 	case model.StageWorking:
@@ -131,16 +133,17 @@ func (r inboxRow) Label() rowLabel {
 		return working(*m)
 	}
 	switch {
-	case m.Import != "":
+	case m.Import == model.StateRunning, m.Import == model.StateReverting:
+		return rowLabel{"inbox.label.hung", "bad"} // nobody is at it
+	case m.Import != "" && m.Import != model.StateUndone:
 		return rowLabel{"inbox.import." + string(m.Import), "bad"}
 	case m.Problem != "":
 		return rowLabel{"inbox.problem", "warn"}
-	case len(m.Damaged) > 0:
-		return rowLabel{"inbox.label.damaged", "warn"}
-	case len(m.Albums) > 1:
-		return rowLabel{"inbox.label.mixed", "warn"}
-	case m.There != nil:
-		return rowLabel{"inbox.label.there", "warn"}
+	}
+	if warnings := m.Warnings(); len(warnings) > 0 {
+		return warned(warnings[0])
+	}
+	switch {
 	case m.Stage() == model.StageReady:
 		return rowLabel{"inbox.label.ready", "ok"}
 	case m.Stale:
@@ -155,6 +158,25 @@ func (r inboxRow) Label() rowLabel {
 		return rowLabel{"inbox.sure", "ok"}
 	}
 	return rowLabel{"inbox.choose", "warn"}
+}
+
+// warned is how a warning reads; one taken back is no fault, so it is grey.
+func warned(w inbox.Warning) rowLabel {
+	if w == inbox.WarnUndone {
+		return rowLabel{"inbox.import.undone", "off"}
+	}
+	return rowLabel{"inbox.label." + string(w), "warn"}
+}
+
+// Also are the warnings of a folder its label does not say.
+func (r inboxRow) Also() (keys []string) {
+	label := r.Label()
+	for _, w := range r.Music.Warnings() {
+		if one := warned(w); one != label {
+			keys = append(keys, one.Key)
+		}
+	}
+	return keys
 }
 
 // working is what Kontor is at with a folder.

@@ -59,7 +59,7 @@
     </tr>{{end}}</tbody></table></div>{{end}}{{end}}</div></section>{{end}}
 
 
-{{if not .Problem}}<form id="buch" class="stack" method="post" action="/eingang/hoerbuch/vorschau"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="gesehen" value="{{.Seen}}">{{range $name, $hash := .Shown}}<input type="hidden" name="war.{{$name}}" value="{{$hash}}">{{end}}
+{{if not .Problem}}<form id="buch" class="stack" method="post" action="/eingang/hoerbuch/vorschau" novalidate><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="gesehen" value="{{.Seen}}">{{range $name, $hash := .Shown}}<input type="hidden" name="war.{{$name}}" value="{{$hash}}">{{end}}
   <p class="sub">{{t $l "arrival.fields.hint"}}</p>{{with .Fields}}
   <div class="detail-pair">
     <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel"{{if $locked}} disabled{{end}} value="{{.title}}" maxlength="500" autocomplete="off" required></label>
@@ -75,7 +75,8 @@
   </div></details>
   <details class="fold"><summary>{{t $l "book.about"}}{{if not .about}} <span class="sub">{{t $l "arrival.empty"}}</span>{{end}}</summary><label class="field"><span class="sr-only">{{t $l "book.about"}}</span><textarea class="input arrival-text" name="beschreibung"{{if $locked}} disabled{{end}} rows="8">
 {{.about}}</textarea></label></details>{{end}}
-</form>{{end}}
+</form>
+<script src="/static/book.js" defer></script>{{end}}
 
 {{if .Parts}}<details class="fold"><summary>{{many $l "arrival.audio" (len .Parts)}}</summary>
   <h2 class="h-label">{{t $l "arrival.parts"}}</h2>

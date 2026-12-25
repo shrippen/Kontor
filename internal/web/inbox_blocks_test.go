@@ -1,7 +1,10 @@
 package web_test
 
 import (
+	"context"
 	"fmt"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +13,8 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/inbox"
+	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
 
@@ -93,5 +98,42 @@ func TestInboxRowNames(t *testing.T) {
 		if got := strings.Count(page, want); got != n {
 			t.Errorf("%q %d times, want %d:\n%s", want, got, n, page)
 		}
+	}
+}
+
+// The one button for all is checked by the server too: a folder with a warning
+// is skipped, unless the owner ticked it.
+func TestInboxStoreClean(t *testing.T) {
+	d := testkit.Database(t)
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "bootleg/Live", ".flac", 2)
+	testkit.Album(t, folders, "bootleg/Many", ".flac", 5)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, sungLyrics{})
+	if err := in.Pass(context.Background(), time.Now().Add(2*neverQuiet), inbox.OnlySearch); err != nil {
+		t.Fatal(err)
+	}
+	searchedNow(t, d)
+	watching(t, in)
+	both := url.Values{"pick": {pickOf("0", "bootleg/Live"), pickOf("0", "bootleg/Many")}}
+	if status, _ := postLocation(t, server, manyPreview, both); status != http.StatusSeeOther {
+		t.Fatal(status)
+	}
+	picks := shownPicks(t, server, 2)
+
+	matches := repos.NewMatches(d)
+	all, err := matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cut := all["bootleg/Many"]
+	cut.Damaged = []model.Damaged{{File: "01.flac", What: model.Cut}}
+	if err := matches.Set(cut); err != nil {
+		t.Fatal(err)
+	}
+
+	// As if the page had been shown before the damage was found.
+	status, where := postLocation(t, server, manyStore, url.Values{"pick": picks, "nur": {"warnlos"}})
+	if status != http.StatusSeeOther || where != "/eingang?angenommen=1&uebersprungen=1" {
+		t.Errorf("store all: %d to %q, want the damaged one skipped", status, where)
 	}
 }

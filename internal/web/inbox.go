@@ -258,7 +258,13 @@ func foldersOf(plans []inbox.Plan) []string {
 // storeAll queues the import of the previews the page showed for the
 // chosen folders (E-11) and shows the page with how many were taken.
 func (s *server) storeAll(w http.ResponseWriter, r *http.Request) {
-	s.askAll(w, r, s.inbox.AskStores)
+	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) {
+		// The form is read by now: the one button for all names itself.
+		if r.PostForm.Get(onlyField) == onlyClean {
+			return s.inbox.AskCleanStores(plans)
+		}
+		return s.inbox.AskStores(plans)
+	})
 }
 
 func (s *server) askAll(w http.ResponseWriter, r *http.Request, ask func([]inbox.Plan) (int, int, error)) {

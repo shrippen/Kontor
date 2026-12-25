@@ -6,7 +6,8 @@
 // data-item, in the inbox with its folder in it.
 (function () {
   const LAST = "kontor-last-item"; // the album whose preview was asked for
-  const items = () => [...document.querySelectorAll("[data-item]")];
+  // Those in a closed fold take no focus: they are passed over.
+  const items = () => [...document.querySelectorAll("[data-item]")].filter((item) => !item.closest("details:not([open])"));
 
   // here is the place of the album that has the focus, also when that is in
   // a row below it (its plan, its damaged files); -1 for none.

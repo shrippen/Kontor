@@ -1,19 +1,36 @@
-// The bar for many folders sticks to the lower edge, and what the keyboard
-// focuses is scrolled above it, or above the menu of a phone. Without
-// JavaScript the bar stays below the lists and covers nothing.
+// The bar for many folders says how many are ticked and sticks to the lower
+// edge; what the keyboard focuses is scrolled above it, or above the menu of a
+// phone. Without JavaScript the bar stays below the lists and covers nothing.
 (function () {
   const bar = document.querySelector(".inbox-many");
+  const count = bar.querySelector("[data-of]");
+  const ticked = () => [...document.querySelectorAll("input[name=pick]:checked")];
   bar.classList.add("is-sticky");
+
+  function say() {
+    count.textContent = count.dataset.of.replace("%s", ticked().length);
+  }
+
+  // A browser brings ticks back after "back", but not the fold they are in.
+  window.addEventListener("pageshow", () => {
+    for (const box of ticked()) {
+      const fold = box.closest("details");
+      if (fold) fold.open = true;
+    }
+    say();
+  });
+  document.addEventListener("change", say);
 
   // low is how much of the window's lower edge is covered.
   function low() {
-    if (bar.offsetHeight) return bar.offsetHeight + parseFloat(getComputedStyle(bar).bottom);
+    if (bar.offsetHeight) return Math.ceil(bar.getBoundingClientRect().height + parseFloat(getComputedStyle(bar).bottom)) + 1;
     return document.querySelector(".bottom-nav")?.offsetHeight ?? 0; // 0 where the menu is hidden
   }
 
   document.addEventListener("focusin", (event) => {
     if (bar.contains(event.target) || !event.target.matches(":focus-visible")) return;
-    const focused = event.target;
+    // A check box is a dot under its label: that is what has to be seen.
+    const focused = event.target.closest("label.check") ?? event.target;
     // After the browser has scrolled by itself.
     requestAnimationFrame(() => {
       document.documentElement.style.scrollPaddingBottom = low() + "px";
