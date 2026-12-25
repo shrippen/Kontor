@@ -2,7 +2,6 @@ package checks
 
 import (
 	"path"
-	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
@@ -12,10 +11,8 @@ import (
 // "Ann/Fog (Disc 2)", "ann/fog" and "" for "Ann/Fog/CD1".
 type named struct{ in, name string }
 
-func alike(folder string) string { return strings.ToLower(model.FolderForm(folder)) }
-
 func albumOf(folder string) named {
-	folder = alike(folder)
+	folder = model.AnyCaseForm(folder)
 	return named{in: path.Dir(folder), name: wrkit.FolderAlbum(path.Base(folder))}
 }
 
@@ -42,5 +39,5 @@ func DiscsOf(shut model.Shut) Discs {
 //	Ann/Fog (Disc 1)   Ann/Fog (Disc 2)
 func (d Discs) May(folder string) bool {
 	own := albumOf(folder)
-	return d.of[own] || d.of[named{in: alike(folder)}] || own.name == "" && d.near[own.in]
+	return d.of[own] || d.of[named{in: model.AnyCaseForm(folder)}] || own.name == "" && d.near[own.in]
 }

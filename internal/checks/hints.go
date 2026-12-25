@@ -26,7 +26,7 @@ func Hints(c model.Card, want model.Wanted) []model.Hint {
 	case want.NoPath:
 		add(model.HintNoPath)
 	case path == "" || path == folder:
-	case strings.EqualFold(path, folder):
+	case model.SameAnyCase(want.Path, c.Folder):
 		out = append(out, model.Hint{Kind: model.HintCase, Card: c, Want: want.Path})
 	case want.Rule != "":
 		out = append(out, model.Hint{Kind: model.HintRule, Card: c, Want: want.Path, Rule: want.Rule})
