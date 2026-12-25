@@ -244,12 +244,21 @@ func Damaged(ctx context.Context, folders files.Folders, place model.Place) ([]m
 }
 
 // Here reads one folder without its subfolders, as the catalogue sees it.
+// fs.ErrNotExist is said of the folder itself alone: a file that goes meanwhile
+// is another error, as half an album must not pass as whole.
 func Here(folders files.Folders, place model.Place) (model.Folder, error) {
 	dir, err := folders.Abs(place)
 	if err != nil {
 		return model.Folder{}, err
 	}
-	entries, err := os.ReadDir(dir)
+	return here(dir, place, os.ReadDir)
+}
+
+// lister is os.ReadDir; a test may have the disk change meanwhile.
+type lister func(dir string) ([]fs.DirEntry, error)
+
+func here(dir string, place model.Place, list lister) (model.Folder, error) {
+	entries, err := list(dir)
 	if err != nil {
 		return model.Folder{}, err
 	}
@@ -260,12 +269,36 @@ func Here(folders files.Folders, place model.Place) (model.Folder, error) {
 			continue
 		}
 		file, err := describe(entry.Name(), entry)
+		if errors.Is(err, fs.ErrNotExist) {
+			return model.Folder{}, plain(entry.Name(), errGone)
+		}
 		if err != nil {
 			return model.Folder{}, err
 		}
 		names = append(names, file)
 	}
-	return read(dir, place, names), nil
+
+	out := read(dir, place, names)
+	if err := stayed(dir, out.Tracks); err != nil {
+		return model.Folder{}, err
+	}
+	return out, nil
+}
+
+// stayed makes sure no track that could not be read went meanwhile; one that is
+// there and broken belongs to the album as it is.
+func stayed(dir string, tracks []model.Track) error {
+	for _, track := range tracks {
+		if track.Problem == "" {
+			continue
+		}
+		name := filepath.Base(track.Place.Rel)
+		_, err := os.Lstat(filepath.Join(dir, name))
+		if errors.Is(err, fs.ErrNotExist) {
+			return plain(name, errGone)
+		}
+	}
+	return nil
 }
 
 // Same tells whether a folder is as the catalogue knows it.

@@ -570,24 +570,20 @@ func (r *Changes) MarkDone(id int64, seq int, sum string) error {
 }
 
 // Finish marks a change applied and brings the catalogue up to date, in one
-// transaction. Without an entry the folder is gone. A change that replaces
-// another folder than the one it writes (change.Replaces) also takes
-// replaced, the entry of that folder now, in the same way.
-func (r *Changes) Finish(change model.Change, entry, replaced *model.Entry, now time.Time) error {
+// transaction. read has the folders to write anew, the one the change writes
+// and the one it replaces (change.Replaces): a folder without an entry is gone,
+// one that is not named stays as the catalogue has it.
+func (r *Changes) Finish(change model.Change, read map[string]*model.Entry, now time.Time) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		if err := end(tx, change); err != nil {
 			return err
 		}
-		if err := keep(tx, change.Folder, entry); err != nil {
-			return err
+		for folder, entry := range read {
+			if err := keep(tx, folder, entry); err != nil {
+				return err
+			}
 		}
-		if err := came(tx, change, now); err != nil {
-			return err
-		}
-		if change.Replaces == "" || change.Replaces == change.Folder {
-			return nil
-		}
-		return keep(tx, change.Replaces, replaced)
+		return came(tx, change, now)
 	})
 }
 

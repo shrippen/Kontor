@@ -16,7 +16,6 @@ import (
 	"slices"
 	"time"
 
-	"kontor/internal/checks"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
@@ -641,14 +640,8 @@ func (s *Service) run(change model.Change) error {
 	}
 
 	// A broken file of someone else must not keep the change open.
-	entry, unread := s.entry(change.Folder)
-	var replaced *model.Entry
-	if change.Replaces != "" && change.Replaces != change.Folder {
-		var unreadOld error
-		replaced, unreadOld = s.entry(change.Replaces)
-		unread = errors.Join(unread, unreadOld)
-	}
-	if err := s.changes.Finish(change, entry, replaced, time.Now()); err != nil {
+	read, unread := s.entries(change.Folder, change.Replaces)
+	if err := s.changes.Finish(change, read, time.Now()); err != nil {
 		return err
 	}
 	s.announce(change)
@@ -777,21 +770,4 @@ func emptiedBefore(change model.Change, seq int) bool {
 	return slices.ContainsFunc(change.Steps[:seq], func(step model.Step) bool {
 		return step.Kind == model.StepMove && step.From == change.Steps[seq].To
 	})
-}
-
-// entry reads the catalogue entry of a folder from its files, with its cover;
-// nil if gone. A cover that cannot be read is read by the next scan.
-func (s *Service) entry(folder string) (*model.Entry, error) {
-	found, err := scan.Here(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
-	if errors.Is(err, fs.ErrNotExist) || (err == nil && len(found.Tracks) == 0) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	entry := checks.Entry(found)
-	if entry.Cover, err = scan.AlbumCover(s.folders, entry); err != nil {
-		slog.Warn("cover", "folder", folder, "err", err)
-	}
-	return &entry, nil
 }

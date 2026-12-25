@@ -619,3 +619,19 @@ func TestHintsAunique(t *testing.T) {
 		t.Errorf("hints %v, want %v", got, want)
 	}
 }
+
+// An album that left the catalogue although its files are there, as after a
+// change that read it half, comes back with the next scan.
+func TestScanBringsBackDropped(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if err := w.albums.Drop([]string{"A/One"}); err != nil {
+		t.Fatal(err)
+	}
+
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if album, err := w.albums.Get("A/One"); err != nil || album.Tracks != 1 {
+		t.Errorf("%+v %v", album, err)
+	}
+}
