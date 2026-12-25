@@ -222,6 +222,10 @@ func (s *Service) carry(ctx context.Context, f model.Found, to string) error {
 	f.Folder, f.Changed, f.Tries = to, current[to].Changed, unsearched
 	f.Searched = time.Now() // a preview of an earlier folder of this name is stale
 	f.Problem, f.Existing = "", ""
+	// The row shows at once: a bootleg warns of the library with it.
+	if isBootleg(to) {
+		s.readBootleg(f)
+	}
 	return s.matches.Set(f)
 }
 

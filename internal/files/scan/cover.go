@@ -66,6 +66,48 @@ func AlbumCover(folders files.Folders, album model.Entry) (*model.Cover, error) 
 	return &cover, nil
 }
 
+// SmallCover is Cover for a picture nobody has looked at yet, as in the
+// inbox. Of a track it takes the front cover, as an import does (Front).
+// What is no ordinary file or is over 20 MB gives an empty Cover; an error
+// means it could not be read and is worth another try.
+func SmallCover(folders files.Folders, place model.Place) (model.Cover, error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return model.Cover{}, err
+	}
+	// Stat follows a link: a pipe or a device would be read without end.
+	info, err := os.Stat(abs)
+	if err != nil {
+		return model.Cover{}, fmt.Errorf("read cover: %w", err)
+	}
+	if !info.Mode().IsRegular() || (!isAudio(abs) && info.Size() > maxPicture) {
+		return model.Cover{}, nil
+	}
+
+	data, err := pictureAt(folders, place, abs)
+	if err != nil || len(data) > maxPicture {
+		return model.Cover{}, err
+	}
+	return thumb(data), nil
+}
+
+// pictureAt reads a picture file, or the front picture of a track.
+func pictureAt(folders files.Folders, place model.Place, abs string) ([]byte, error) {
+	if !isAudio(abs) {
+		data, err := os.ReadFile(abs)
+		if err != nil {
+			return nil, fmt.Errorf("read cover: %w", err)
+		}
+		return data, nil
+	}
+
+	pictures, err := Pictures(folders, place)
+	if err == nil && len(Front(pictures)) == 0 {
+		err = errNoPicture
+	}
+	return Front(pictures), err
+}
+
 // frontType is TagLib's name for the front cover.
 const frontType = "Front Cover"
 
