@@ -49,6 +49,7 @@ tile.inbox.one: "%s needs you"
 tile.news: Newly released
 tile.news.none: Nothing new right now.
 tile.news.unsure: "Not everyone was asked yet."
+tile.news.unread: Cannot read the answers.
 tile.news.lacking: "Answers are incomplete or old."
 tile.news.maybe: "Nothing surely new."
 tile.news.undated: "Nothing new with a date."
@@ -431,7 +432,8 @@ inbox.nothing: Nothing found
 inbox.nothing.do: Name a release or enter the album yourself.
 inbox.hung: "Not finished yet. If no Kontor command is working on it, remove the cause and restart Kontor; it is made up for at the start."
 inbox.blocked.held: "Cannot be stored while the note above holds."
-inbox.blocked.unchecked: "Not checked yet whether Kontor can write the library; reload the page."
+inbox.blocked.unchecked: "Not checked yet whether Kontor can write the library; reload the page. While Kontor is reading, that works only afterwards."
+inbox.blocked.reading: "Not checked yet whether Kontor can write the library: Kontor is reading; reload the page once that is done."
 inbox.stalled: "Kontor cannot look through the inbox:"
 inbox.blocked.shut: "Not by itself: folders of the library cannot be read (see upkeep)."
 inbox.blocked.refused: "Not by itself: Kontor cannot write the library (see above)."
