@@ -1,0 +1,240 @@
+package books
+
+import (
+	"fmt"
+	"path"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"kontor/internal/model"
+)
+
+const (
+	asinFog = "B000000001"
+	asinSea = "B000000002"
+)
+
+// m4bBook is a book of one m4b, "Ann Lee/Fog" by its folder.
+func m4bBook(folder string, length time.Duration) shelved {
+	return shelved{library: novels, card: model.BookEntry{
+		Book:   model.Book{Title: path.Base(folder), Authors: []string{path.Dir(folder)}, Length: length},
+		Folder: folder, Format: "m4b", Audio: 1,
+	}}
+}
+
+func (b shelved) asin(asin string) shelved { b.card.ASIN = asin; return b }
+
+// chaptered gives the book chapters as long as these, one after the other.
+func (b shelved) chaptered(lengths ...time.Duration) shelved {
+	var at time.Duration
+	for _, length := range lengths {
+		b.chapters = append(b.chapters, at)
+		at += length
+	}
+	return b
+}
+
+// sounding is an original with audio files of these lengths.
+func sounding(name string, said model.BookSaid, lengths ...time.Duration) model.Original {
+	out := model.Original{Name: name}
+	for i, length := range lengths {
+		out.Files = append(out.Files, model.OriginalFile{File: model.File{Name: fmt.Sprintf("%02d.mp3", i+1), Size: 1}, Length: length, Said: said})
+	}
+	return out
+}
+
+func fog() model.BookSaid { return model.BookSaid{Title: "Fog", Authors: []string{"Ann Lee"}} }
+
+// told says each match in one line.
+func toldMatches(found []Match) (out []string) {
+	for _, one := range found {
+		var books []string
+		for _, book := range one.Books {
+			books = append(books, book.Folder)
+		}
+		out = append(out, strings.TrimSpace(fmt.Sprintf("%s %s %s %s", one.Name, one.Kind, one.Why, strings.Join(books, ", "))))
+	}
+	return out
+}
+
+const minute = time.Minute
+
+var (
+	noTags    = model.BookSaid{}
+	fogParts  = []time.Duration{10 * minute, 12 * minute, 9 * minute}
+	fogLength = 31 * minute
+
+	fogM4B  = m4bBook("Ann Lee/Fog", fogLength)
+	seaM4B  = m4bBook("Cy Orr/Sea", fogLength)
+	mistM4B = m4bBook("Zed/Mist", fogLength) // the book under another name: only chapters or the ASIN tell it
+)
+
+// altered is an original changed in one way.
+func altered(one model.Original, change func(*model.Original)) model.Original {
+	change(&one)
+	return one
+}
+
+// addFile adds a file that is no audio file Kontor reads.
+func addFile(name string) func(*model.Original) {
+	return func(o *model.Original) {
+		o.Files = append(o.Files, model.OriginalFile{File: model.File{Name: name, Size: 1}})
+	}
+}
+
+func markedAs(p model.OriginalProblem) func(*model.Original) {
+	return func(o *model.Original) { o.Problem = p }
+}
+
+// Every trap of the plan, and the edges of the rules.
+var matchCases = map[string]struct {
+	originals []model.Original
+	books     []shelved
+	read      coverage
+	want      []string
+}{
+	"same names and length": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{fogM4B, m4bBook("Cy Orr/Sea", 2*fogLength)}, allRead,
+		[]string{"x sure  Ann Lee/Fog"}},
+	"names of the folder": {[]model.Original{sounding("Ann Lee - Fog", noTags, fogParts...)}, []shelved{fogM4B}, allRead,
+		[]string{"Ann Lee - Fog sure  Ann Lee/Fog"}},
+	"names of a loose file": {[]model.Original{{Name: "Ann Lee - Fog.mp3", Loose: true, Files: sounding("", noTags, fogLength).Files}}, []shelved{fogM4B}, allRead,
+		[]string{"Ann Lee - Fog.mp3 sure  Ann Lee/Fog"}},
+	"the folder does not overrule the tags": {[]model.Original{sounding("Ann Lee - Fog", model.BookSaid{Title: "Sea", Authors: []string{"Ann Lee"}}, fogParts...)}, []shelved{fogM4B}, allRead,
+		[]string{"Ann Lee - Fog unsure noproof Ann Lee/Fog"}},
+	"a title without its author": {[]model.Original{sounding("Fog", noTags, fogParts...)}, []shelved{fogM4B}, allRead,
+		[]string{"Fog unsure noproof Ann Lee/Fog"}},
+	"same ASIN, renamed": {[]model.Original{sounding("x", model.BookSaid{ASIN: asinFog}, fogParts...)}, []shelved{mistM4B.asin(asinFog)}, allRead,
+		[]string{"x sure  Zed/Mist"}},
+	"chapters on the borders, renamed": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{mistM4B.chaptered(fogParts...)}, allRead,
+		[]string{"x sure  Zed/Mist"}},
+	"two files tell no chapters": {[]model.Original{sounding("x", noTags, 15*minute, 16*minute)}, []shelved{mistM4B.chaptered(15*minute, 16*minute)}, allRead,
+		[]string{"x unsure noproof Zed/Mist"}},
+	"files all as long but the last": {[]model.Original{sounding("x", noTags, 5*minute, 5*minute, 5*minute, minute)}, []shelved{m4bBook("Zed/Mist", 16*minute).chaptered(5*minute, 5*minute, 5*minute, minute)}, allRead,
+		[]string{"x unsure noproof Zed/Mist"}},
+	"chapters elsewhere": {[]model.Original{sounding("x", noTags, fogParts...)}, []shelved{mistM4B.chaptered(12*minute, 10*minute, 9*minute)}, allRead,
+		[]string{"x unsure noproof Zed/Mist"}},
+	"chapters, but the tags name another book": {[]model.Original{sounding("x", fog(), fogParts...)},
+		[]shelved{m4bBook("Ann Lee/Fog", 2*fogLength), mistM4B.chaptered(fogParts...)}, allRead,
+		[]string{"x unsure conflict Zed/Mist"}},
+	"another edition by its ASIN": {[]model.Original{sounding("x", model.BookSaid{Title: "Fog", Authors: []string{"Ann Lee"}, ASIN: asinSea}, fogParts...)},
+		[]shelved{fogM4B.asin(asinFog)}, allRead,
+		[]string{"x unsure conflict Ann Lee/Fog"}},
+	"two editions, one as long": {[]model.Original{sounding("x", fog(), fogParts...)},
+		[]shelved{fogM4B, m4bBook("Ann Lee/Fog", fogLength-20*minute)}, allRead,
+		[]string{"x sure  Ann Lee/Fog"}},
+	"two editions of one length": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{fogM4B, fogM4B}, allRead,
+		[]string{"x unsure books Ann Lee/Fog, Ann Lee/Fog"}},
+	"audio dramas of one length": {[]model.Original{sounding("x", noTags, fogParts...)}, []shelved{fogM4B, seaM4B}, allRead,
+		[]string{"x unsure noproof Ann Lee/Fog, Cy Orr/Sea"}},
+	"one original to two books": {[]model.Original{sounding("x", model.BookSaid{Title: "Fog", Authors: []string{"Ann Lee"}, ASIN: asinFog}, fogParts...)},
+		[]shelved{fogM4B, mistM4B.asin(asinFog)}, allRead,
+		[]string{"x unsure books Ann Lee/Fog, Zed/Mist"}},
+	"two originals to one book": {[]model.Original{sounding("x", fog(), fogParts...), sounding("y", fog(), fogLength)}, []shelved{fogM4B}, allRead,
+		[]string{"x unsure originals Ann Lee/Fog", "y unsure originals Ann Lee/Fog"}},
+	"a second original that cannot be moved": {[]model.Original{sounding("x", fog(), fogParts...), altered(sounding("y", fog(), fogLength), markedAs(model.OriginalOdd))},
+		[]shelved{fogM4B}, allRead,
+		[]string{"x unsure originals Ann Lee/Fog", "y unsure odd Ann Lee/Fog"}},
+	"one part of several": {[]model.Original{sounding("Fog Teil 1", model.BookSaid{Title: "Fog Teil 1", Authors: []string{"Ann Lee"}}, 10*minute)}, []shelved{fogM4B}, allRead,
+		[]string{"Fog Teil 1 unsure length Ann Lee/Fog"}},
+	"one disc of several": {[]model.Original{sounding("x", model.BookSaid{Title: "Fog (CD 1)", Authors: []string{"Ann Lee"}}, 10*minute)}, []shelved{fogM4B}, allRead,
+		[]string{"x unsure length Ann Lee/Fog"}},
+	"several books in one folder": {[]model.Original{altered(sounding("x", fog(), fogParts...), func(o *model.Original) { o.Files[2].Said.Title = "Sea" })},
+		[]shelved{fogM4B}, allRead,
+		[]string{"x unsure mixed Ann Lee/Fog"}},
+	"several books, none known": {[]model.Original{altered(sounding("x", fog(), minute, minute), func(o *model.Original) { o.Files[1].Said.Authors = []string{"Bo"} })}, nil, allRead,
+		[]string{"x unsure mixed"}},
+	"several editions in one folder": {[]model.Original{altered(sounding("x", model.BookSaid{ASIN: asinFog}, fogParts...), func(o *model.Original) { o.Files[1].Said.ASIN = asinSea })},
+		[]shelved{fogM4B.asin(asinFog)}, allRead,
+		[]string{"x unsure mixed Ann Lee/Fog"}},
+	"cover and notes left": {[]model.Original{altered(sounding("Ann Lee - Fog", noTags), addFile("cover.jpg"))}, []shelved{fogM4B}, allRead,
+		[]string{"Ann Lee - Fog none noaudio"}},
+	"half a copy": {[]model.Original{sounding("x", fog(), 10*minute)}, []shelved{fogM4B}, allRead,
+		[]string{"x unsure length Ann Lee/Fog"}},
+	"nothing known": {[]model.Original{sounding("x", noTags, 10*minute)}, []shelved{fogM4B}, allRead,
+		[]string{"x none nobook"}},
+	"the book was built anew, longer": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{m4bBook("Ann Lee/Fog", fogLength+minute)}, allRead,
+		[]string{"x unsure length Ann Lee/Fog"}},
+	"the book is many files": {[]model.Original{sounding("x", fog(), fogParts...)},
+		[]shelved{{library: novels, card: model.BookEntry{Book: fogM4B.card.Book, Folder: "Ann Lee/Fog", Format: "mp3", Audio: 3}}}, allRead,
+		[]string{"x unsure nom4b Ann Lee/Fog"}},
+	"the edge of the slack": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{m4bBook("Ann Lee/Fog", fogLength+1300*time.Millisecond)}, allRead,
+		[]string{"x sure  Ann Lee/Fog"}},
+	"beyond the slack": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{m4bBook("Ann Lee/Fog", fogLength+1301*time.Millisecond)}, allRead,
+		[]string{"x unsure length Ann Lee/Fog"}},
+	"beyond the slack, shorter": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{m4bBook("Ann Lee/Fog", fogLength-1301*time.Millisecond)}, allRead,
+		[]string{"x unsure length Ann Lee/Fog"}},
+	"a length guessed": {[]model.Original{altered(sounding("x", fog(), fogParts...), func(o *model.Original) { o.Files[0].Estimated = true })}, []shelved{fogM4B}, allRead,
+		[]string{"x unsure estimated Ann Lee/Fog"}},
+	"a length guessed wrong": {[]model.Original{altered(sounding("x", fog(), 10*minute), func(o *model.Original) { o.Files[0].Estimated = true })}, []shelved{fogM4B}, allRead,
+		[]string{"x unsure estimated Ann Lee/Fog"}},
+	"a library not read": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{fogM4B}, someRead,
+		[]string{"x unsure libraries Ann Lee/Fog"}},
+	"a broken file": {[]model.Original{altered(sounding("x", fog(), fogParts...), func(o *model.Original) { o.Files[1].Problem = "torn" })}, []shelved{fogM4B}, allRead,
+		[]string{"x unsure broken Ann Lee/Fog"}},
+	"a locked book beside": {[]model.Original{altered(sounding("x", fog(), fogParts...), addFile("Fog.aax"))}, []shelved{fogM4B}, allRead,
+		[]string{"x unsure unheard Ann Lee/Fog"}},
+	"an archive alone": {[]model.Original{altered(sounding("x", noTags), addFile("Fog.zip"))}, []shelved{fogM4B}, allRead,
+		[]string{"x unsure unheard"}},
+	"left by macOS": {[]model.Original{altered(sounding("x", fog(), fogParts...), addFile("._01.mp3"))}, []shelved{fogM4B}, allRead,
+		[]string{"x sure  Ann Lee/Fog"}},
+	"not all to be seen": {[]model.Original{altered(sounding("x", noTags), markedAs(model.OriginalShut))}, []shelved{fogM4B}, allRead,
+		[]string{"x unsure shut"}},
+	"half written by Kontor": {[]model.Original{altered(sounding("x", fog(), fogParts...), markedAs(model.OriginalOwn))}, []shelved{fogM4B}, allRead,
+		[]string{"x unsure own Ann Lee/Fog"}},
+}
+
+func TestMatchOriginals(t *testing.T) {
+	for name, c := range matchCases {
+		if got := toldMatches(match(c.originals, c.books, c.read)); !slices.Equal(got, c.want) {
+			t.Errorf("%s:\n got %q\nwant %q", name, got, c.want)
+		}
+	}
+}
+
+// The size is that of all files, and a long list of candidates is cut.
+func TestMatchShown(t *testing.T) {
+	var books []shelved
+	for i := range 2 * shownCandidates {
+		books = append(books, m4bBook(fmt.Sprintf("Bo/%02d", i), time.Hour))
+	}
+	got := match([]model.Original{sounding("x", model.BookSaid{}, 30*time.Minute, 30*time.Minute)}, books, allRead)[0]
+	want := Match{Name: "x", Size: 2, Kind: MatchUnsure, Why: WhyNoProof}
+	if len(got.Books) != shownCandidates {
+		t.Errorf("%d books shown", len(got.Books))
+	}
+	if got.Books = nil; !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v, want %+v", got, want)
+	}
+}
+
+// 1,000 originals against 2,000 books: comparing all with all, names taken
+// apart for each pair, would take far longer than this. Audio dramas of one
+// length all fit by their length, the worst case.
+func TestMatchMany(t *testing.T) {
+	const manyBooks, many, limit = 2000, 1000, 10 * time.Second
+	for name, apart := range map[string]time.Duration{"all of other lengths": time.Minute, "all of one length": 0} {
+		var books []shelved
+		var originals []model.Original
+		for i := range manyBooks {
+			books = append(books, m4bBook(fmt.Sprintf("Author %d/Title %d", i, i), time.Hour+time.Duration(i)*apart))
+		}
+		for i := range many {
+			said := model.BookSaid{Title: fmt.Sprintf("Title %d", i), Authors: []string{fmt.Sprintf("Author %d", i)}}
+			originals = append(originals, sounding(fmt.Sprintf("%d", i), said, 30*time.Minute, 30*time.Minute+time.Duration(i)*apart))
+		}
+
+		start := time.Now()
+		found := match(originals, books, allRead)
+		if took := time.Since(start); took > limit {
+			t.Errorf("%s: took %v", name, took)
+		}
+		for _, one := range found {
+			if one.Kind != MatchSure {
+				t.Fatalf("%s: %+v", name, one)
+			}
+		}
+	}
+}

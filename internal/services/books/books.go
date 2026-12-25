@@ -73,6 +73,7 @@ type Service struct {
 	chapters ChapterReader // nil: the program is missing
 	in       *inbox        // nil: books are only read
 	turn     sync.Mutex    // one request of the owner about a waiting book at a time
+	backup   *backup       // nil: kontor.yaml names no folder of originals
 }
 
 // New returns the service for these libraries; it touches none of their folders.
