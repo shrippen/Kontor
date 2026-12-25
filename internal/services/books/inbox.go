@@ -278,7 +278,10 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 		one, here := units[book.Folder]
 		// Other files lie there, as after a swap: those it had may be elsewhere by now.
 		if here && !scan.Same(filesOf(book), keptAll(one.files)) {
-			note(book.Folder, true, s.barBegun(book))
+			if err := s.barBegun(book); err != nil {
+				note(book.Folder, false, err)
+				units[book.Folder] = unit{err: fs.ErrNotExist} // not read, so the next pass bars it
+			}
 		}
 		// Nobody knows what lies in the folder of a library that cannot be read.
 		if here || units[path.Dir(book.Folder)].err != nil {

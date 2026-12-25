@@ -2,6 +2,7 @@ package books
 
 import (
 	"path"
+	"slices"
 	"time"
 
 	"kontor/internal/model"
@@ -157,6 +158,12 @@ func (s *Service) barBegun(book model.WaitingBook) error {
 	asin := asinOf(book)
 	if err != nil || !owned || asin != noted(book).Of {
 		return err // with another ASIN it is another book
+	}
+	// Not again at every pass while its files are copied in.
+	known, err := s.marksOf(book)
+	fresh := func(one model.MarkedBook) bool { return s.in.now().Sub(one.Seen) < marksFresh }
+	if err != nil || slices.ContainsFunc(known[barKey(asin)], fresh) {
+		return err
 	}
 	return s.bar(asin, model.HeldOwner)
 }

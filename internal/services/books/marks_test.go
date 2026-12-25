@@ -155,7 +155,17 @@ func TestMarksBarSeen(t *testing.T) {
 
 // Its files get an ASIN while their chapters cannot be read, and at once another book
 // takes their place: its folder is never gone.
+// A bar that cannot be written then is made by the next look.
 func TestMarksSwapped(t *testing.T) {
+	for name, full := range map[string]bool{"written": false, "disk full": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			swaps(t, full)
+		})
+	}
+}
+
+func swaps(t *testing.T, full bool) {
 	const moved = newShelf + "x"
 	w, answers := newAuto(t)
 	answers.same = true
@@ -168,6 +178,16 @@ func TestMarksSwapped(t *testing.T) {
 	must(t, os.Rename(w.path(fogFolder), w.path(moved)))
 	testkit.Audio(t, w.path(fogFolder+"/1.m4b"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob Ray"}, "ASIN": {"B000000002"}})
 	w.UseChapters(noChapters{})
+	if full {
+		_, err := w.db.Exec("CREATE TRIGGER full BEFORE INSERT ON book_marks WHEN NEW.name LIKE '/%' BEGIN SELECT RAISE(ABORT, 'disk full'); END")
+		must(t, err)
+		if err := w.Pass(context.Background(), time.Now().Add(time.Hour)); err == nil {
+			t.Fatal("no error")
+		}
+		w.idle(t)
+		_, err = w.db.Exec("DROP TRIGGER full")
+		must(t, err)
+	}
 	w.looksTwice(t)
 	if got := w.onShelf(t); strings.Contains(got, "Fog") {
 		t.Errorf("taken in unasked: %s", got)
@@ -233,5 +253,27 @@ func TestMarksBarWhileJoined(t *testing.T) {
 	w.watched(t) // after a try it rests for a round
 	if held := w.arrival(t, fogFolder).Held(); held != model.HeldTried || w.onShelf(t) != "" {
 		t.Errorf("held %q, in the library: %q", held, w.onShelf(t))
+	}
+}
+
+// While files are still copied into a begun book, its bar is written once.
+func TestMarksBarCopying(t *testing.T) {
+	w, _ := newAuto(t)
+	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
+	w.pass(t)
+	must(t, w.Save(fogFolder, Edits{FieldTitle: "Mist"}))
+	testkit.Audio(t, w.path(fogFolder+"/2.mp3"), sureTags())
+	for _, query := range []string{"CREATE TABLE writes (name TEXT)", "CREATE TRIGGER counted BEFORE INSERT ON book_marks BEGIN INSERT INTO writes VALUES (NEW.name); END"} {
+		_, err := w.db.Exec(query)
+		must(t, err)
+	}
+	w.in.Quiet = time.Hour
+	for range 3 {
+		must(t, w.Pass(context.Background(), time.Now()))
+	}
+	var writes int
+	must(t, w.db.QueryRow("SELECT count(*) FROM writes WHERE name = '/B000000001'").Scan(&writes))
+	if writes != 1 {
+		t.Errorf("written %d times", writes)
 	}
 }
