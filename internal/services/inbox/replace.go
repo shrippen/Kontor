@@ -89,17 +89,21 @@ func (s *Service) confirm(folder, old, release string) error {
 	return nil
 }
 
-// thereOf is thereIn for one folder, as the page of the inbox shows it.
+// thereOf is the album of the library an import of the folder may replace
+// or complete, as the page of the inbox shows it. Nil for a bootleg: the
+// page only warns of its album, it is no release of that one.
 func (s *Service) thereOf(folder string) (*There, error) {
+	if isBootleg(folder) {
+		return nil, nil
+	}
 	f, err := s.known(folder)
 	if err != nil {
 		return nil, err
 	}
-	r := Result{Found: f, Bootleg: isBootleg(folder)}
+	r := Result{Found: f}
 	if _, r.Import, err = s.changes.Tried(folder); err != nil {
 		return nil, err
 	}
-	s.recall(&r)
 	planned, err := s.offer(&r)
 	if err != nil {
 		return nil, err

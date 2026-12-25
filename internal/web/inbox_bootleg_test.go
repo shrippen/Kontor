@@ -2,6 +2,8 @@ package web_test
 
 import (
 	"context"
+	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -50,6 +52,12 @@ func TestInboxBootlegTwice(t *testing.T) {
 	for _, want := range []string{`data-state="warn">doppelt</span>`, "Schon in der Bibliothek: Ann/Fog", "Einlagern legt das Album ein zweites Mal an.", `class="table"`, `action="/eingang/einlagern"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("want %q on the page:\n%s", want, page)
+		}
+	}
+	// A form of one's own is refused too.
+	for _, field := range []string{"replace", "join"} {
+		if code, _ := postBody(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Live"}, field: {"Ann/Fog"}}); code != http.StatusConflict {
+			t.Errorf("%s of a bootleg: %d, want 409", field, code)
 		}
 	}
 	for _, not := range []string{`name="replace"`, `name="join"`} {
