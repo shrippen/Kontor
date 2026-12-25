@@ -12,9 +12,6 @@ import (
 	"kontor/internal/model"
 )
 
-// The searches below each take a second, MusicBrainz' rate: hence few
-// passes, and the tests run side by side.
-
 // album puts a folder of one track of the named album into the inbox; one
 // named "broken …" is a search that always fails, "" one that asks nothing.
 func (w *waitWorld) album(t *testing.T, folder, name string) {
