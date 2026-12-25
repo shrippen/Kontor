@@ -29,9 +29,8 @@ const (
 	editWait   = 30 * time.Second
 )
 
-// editing is a world with an album of two tracks in the catalogue, whose
-// owner may edit it.
-func editing(t *testing.T) world {
+// editable is a world whose owner may edit, with nothing in it yet.
+func editable(t *testing.T) world {
 	t.Helper()
 	w := newWorld(t)
 	changes := change.New(repos.NewChanges(w.db), repos.NewMark(w.db), apply.New(w.folders, apply.Writable), w.folders)
@@ -47,7 +46,14 @@ func editing(t *testing.T) world {
 	for !queue.Serving() {
 		time.Sleep(time.Millisecond)
 	}
+	return w
+}
 
+// editing is a world with an album of two tracks in the catalogue, whose
+// owner may edit it.
+func editing(t *testing.T) world {
+	t.Helper()
+	w := editable(t)
 	w.audio(t, editFolder+"/1.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}, "GENRE": {"Pop"}, "COMMENT": {"a\nb"}, "ISRC": {"X1"}, "YEAR": {"1999"}})
 	w.audio(t, editFolder+"/2.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Two"}, "GENRE": {"Rock", "Folk"}, "COMMENT": {"a\nb"}, "ISRC": {"X2"}, "YEAR": {"1999"}})
 	w.scan(t, library.Result{Albums: 1, Read: 1})
