@@ -1,21 +1,18 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "revised.title"}}</h1>
-<p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a></p></div></div>
+<p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a>{{if .All}} · {{t $l "revised.count" (num $l .All)}}{{end}}</p></div></div>
 <div class="stack">
-<div><p>{{t $l "revised.asked" (num $l .Asked) (num $l .Known)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Asked .Known}}%"></i></div></div>
-{{if .Rows}}<p>{{t $l "revised.count" (num $l .All)}}</p>{{else if .Sure}}{{template "empty" (list (t $l "revised.none") "/wartung" (t $l "nav.upkeep"))}}{{else}}{{template "unknown" $l}}{{end}}
-{{range .Rows}}<section><h2 class="h-label"><a href="{{albumURL .Folder}}">{{.Artist}} – {{or .Title .Folder}}</a></h2>
-  <div class="table-wrap"><table class="table cards-sm">
-    <thead><tr><th>{{t $l "revised.what"}}</th><th>{{t $l "revised.is"}}</th><th>{{t $l "revised.now"}}</th></tr></thead>
-    <tbody>{{range .Changes}}<tr>
-      <td data-label="{{t $l "revised.what"}}">{{t $l (print "revised.tag." .Tag)}}{{with .Tracks}}<div class="sub">{{t $l "revised.tracks"}} {{range $i, $n := .}}{{if $i}}, {{end}}{{$n}}{{end}}</div>{{end}}</td>
-      <td data-label="{{t $l "revised.is"}}">{{.Is}}</td>
-      <td data-label="{{t $l "revised.now"}}">{{or .Now (t $l "revised.gone")}}</td></tr>{{end}}</tbody>
-  </table></div>
-  <form class="btn-row" method="post" action="/wartung/eintraege/ausblenden"><input type="hidden" name="folder" value="{{.Folder}}">
-    <a class="btn btn-outline btn-sm" href="https://musicbrainz.org/release/{{.ReleaseID}}" rel="noreferrer">MusicBrainz</a>
-    <button class="btn btn-quiet btn-sm">{{t $l "revised.hide"}}</button> <span class="sub">{{t $l "watch.asked" (when $l .Asked)}}</span></form></section>{{end}}
+{{if lt .Asked .Known}}<div><p>{{t $l "revised.asked" (num $l .Asked) (num $l .Known)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Asked .Known}}%"></i></div></div>{{end}}
+{{if .Rows}}<div class="table-wrap"><table class="table cards-sm revised">
+  <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "revised.now"}}</th><th><span class="sr-only">{{t $l "inbox.action"}}</span></th></tr></thead>
+  <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{or .Title .Folder}}</a><br><small>{{.Artist}}</small><br><small>{{t $l "watch.asked" (when $l .Asked)}}</small></td>
+    <td data-label="{{t $l "revised.now"}}">{{range .Shown}}{{template "revision" (list $l .)}}{{end}}{{if .Folded}}<details class="fold"><summary>{{t $l "watch.more" (num $l (len .Folded))}}</summary><div class="body">{{range .Folded}}{{template "revision" (list $l .)}}{{end}}</div></details>{{end}}</td>
+    <td><form class="btn-row" method="post" action="/wartung/eintraege/ausblenden"><input type="hidden" name="folder" value="{{.Folder}}"><a class="btn btn-quiet btn-sm" href="https://musicbrainz.org/release/{{.ReleaseID}}" rel="noreferrer">MusicBrainz<span class="sr-only"> {{.Title}}</span></a><button class="btn btn-quiet btn-sm">{{t $l "watch.hide"}}<span class="sr-only"> {{.Title}}</span></button></form></td></tr>{{end}}</tbody>
+</table></div>{{else if .Sure}}{{template "empty" (list (t $l "revised.none") "/wartung" (t $l "nav.upkeep"))}}{{else}}{{template "unknown" $l}}{{end}}
 {{if .Rest}}<p class="sub">{{t $l "watch.more" (num $l .Rest)}}</p>{{end}}
-{{template "know" (list $l (t $l "revised.about") (t $l "revised.sub"))}}
+{{template "know" (list $l (t $l "revised.about") (t $l "revised.sub") (t $l "revised.hide"))}}
 </div>
 {{end}}{{end}}
+
+{{/* revision is one detail before and after: (language, model.Revision). */}}
+{{define "revision"}}{{$l := index . 0}}{{with index . 1}}{{$entry := eq .Tag "MUSICBRAINZ_ALBUMID"}}<p class="diff">{{t $l (print "revised.tag." .Tag)}}{{with .Tracks}} ({{t $l "revised.tracks"}} {{range $i, $n := first .}}{{if $i}}, {{end}}{{$n}}{{end}}{{with others .}} +{{num $l (len .)}}{{end}}){{end}}: {{if not .Now}}{{if not $entry}}{{.Is}} → {{end}}<ins>{{t $l "revised.gone"}}</ins>{{else}}{{if .Is}}{{.Is}} → {{end}}<ins>{{.Now}}</ins>{{end}}</p>{{if others .Tracks}}<details class="fold"><summary>{{t $l "revised.tracks.all" (num $l (len .Tracks))}}</summary><div class="body"><p class="sub">{{range $i, $n := .Tracks}}{{if $i}}, {{end}}{{$n}}{{end}}</p></div></details>{{end}}{{end}}{{end}}

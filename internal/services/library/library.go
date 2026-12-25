@@ -46,6 +46,7 @@ type Service struct {
 	config   string // the folder of kontor.yaml; "": its rules cannot be saved
 	progress progress
 	edits    edits
+	shown    remembered // the example of the path rules
 }
 
 // New returns the service; rules say where an album belongs.
@@ -224,7 +225,7 @@ func (s *Service) escaped(f first, among *paths.Catalogue) (string, error) {
 	if errors.Is(err, paths.ErrTags) {
 		return "", nil
 	}
-	if err != nil || !strings.EqualFold(path.Dir(general), f.folder) {
+	if err != nil || !strings.EqualFold(model.FolderForm(path.Dir(general)), model.FolderForm(f.folder)) {
 		return "", err
 	}
 	return when, nil
@@ -264,8 +265,10 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	// A scan midway may have stored an album where an older proposal
 	// wanted another: no move onto a folder in the catalogue.
 	taken := make(map[string]bool, len(cards))
+	var all []string
 	for _, c := range cards {
-		taken[c.Folder] = true
+		taken[model.FolderForm(c.Folder)] = true
+		all = append(all, c.Folder)
 	}
 	shut, err := s.albums.Shut()
 	if err != nil {
@@ -277,7 +280,7 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	var out []model.Hint
 	for _, c := range cards {
 		want := wanted[c.Folder]
-		if taken[want.Path] {
+		if taken[model.FolderForm(want.Path)] {
 			want = model.Wanted{}
 		}
 		out = append(out, checks.Hints(known(c, want, hidden, others))...)
@@ -293,7 +296,7 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	if err != nil {
 		return nil, err
 	}
-	out = append(out, checks.Bare(rest, slices.Collect(maps.Keys(taken)))...)
+	out = append(out, checks.Bare(rest, all)...)
 
 	strays, err := s.albums.Strays()
 	if err != nil {

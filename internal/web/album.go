@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"kontor/internal/model"
-	"kontor/internal/services/history"
 )
 
 // tabs of the album page, in order.
@@ -59,7 +58,7 @@ type albumData struct {
 	Path   []string    // the folders down to the album
 	Files  []string    // its files, tracks first
 
-	History []history.Entry // its changes, on historyTab
+	History []historyDay // its changes, on historyTab
 }
 
 func (s *server) album(w http.ResponseWriter, r *http.Request) {
@@ -97,7 +96,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 		data.Files = append(data.Files, f.Name)
 	}
 	if data.Tab == historyTab {
-		if data.History, err = s.history.Of(entry.Album.Folder); err != nil {
+		if data.History, err = s.daysOf(entry.Album.Folder); err != nil {
 			s.fail(w, err)
 			return
 		}

@@ -101,6 +101,36 @@ func (r *Albums) Colors(folders []string) (map[string]string, error) {
 	return out, rows.Err()
 }
 
+// Faces returns how lists show the albums in these folders, by folder.
+func (r *Albums) Faces(folders []string) (map[string]model.Face, error) {
+	return faces(r.db, "SELECT folder, title, artist, coalesce(color, '') FROM albums LEFT JOIN covers USING (folder) WHERE folder IN (SELECT value FROM json_each(?))", folders)
+}
+
+// faces reads folder, title, by whom and colour with a query that takes the
+// folders as JSON.
+func faces(d *sql.DB, query string, folders []string, args ...any) (map[string]model.Face, error) {
+	list, err := json.Marshal(folders)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := d.Query(query, append([]any{string(list)}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]model.Face{}
+	for rows.Next() {
+		var folder string
+		var face model.Face
+		if err := rows.Scan(&folder, &face.Title, &face.By, &face.Color); err != nil {
+			return nil, err
+		}
+		out[folder] = face
+	}
+	return out, rows.Err()
+}
+
 // OfReleases returns the folders of the albums of each of the releases, by
 // release, in one query.
 func (r *Albums) OfReleases(releaseIDs []string) (map[string][]string, error) {

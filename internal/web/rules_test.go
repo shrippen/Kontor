@@ -1,12 +1,14 @@
 package web_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,7 +16,9 @@ import (
 	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/testkit"
 )
 
 // Other rules are tried on the library without a change (S-02): what moves,
@@ -27,7 +31,7 @@ func TestTryRules(t *testing.T) {
 	defer d.Close()
 	albums := repos.NewAlbums(d)
 	tags := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"<i>A</i>"}, "DATE": {"2001"}}
-	entry := model.Entry{Album: model.Album{Folder: "Ann/[2001] Fog", Tracks: 1}, Tracks: []model.TrackRow{{Name: "x.flac", Track: model.Track{Tags: tags}}}}
+	entry := model.Entry{Album: model.Album{Folder: "Ann/[2001] Fog", Artist: "Ann", Title: "Fog", Tracks: 1}, Tracks: []model.TrackRow{{Name: "x.flac", Track: model.Track{Tags: tags}}}}
 	if err := albums.Put([]model.Entry{entry}); err != nil {
 		t.Fatal(err)
 	}
@@ -35,6 +39,8 @@ func TestTryRules(t *testing.T) {
 
 	if _, body := get(t, server, "/wartung/regeln", "de"); !strings.Contains(body, "path: $albumartist/[$year] $album/$title") {
 		t.Error("the rules in use are missing:", body)
+	} else {
+		inOrder(t, body, "Ein Beispiel: Fog", "Heute", "Ann/[2001] Fog", "Mit diesen Regeln", "bleibt", `<details class="fold"><summary>Regeln ansehen und ändern`, "<textarea")
 	}
 	try := func(text string) string {
 		t.Helper()
@@ -45,12 +51,17 @@ func TestTryRules(t *testing.T) {
 		return body
 	}
 	body := try("paths:\r\n  rules:\r\n    - path: $albumartist/$album/$title\r\n")
-	for _, want := range []string{"Heutige Regeln: 1 von 1", "Diese Regeln: 0 von 1", "<span>Fog</span>", "&lt;i&gt;A&lt;_i&gt;.flac", "bleibt"} {
+	for _, want := range []string{"Heutige Regeln: 1 von 1", "Diese Regeln: 0 von 1", "&lt;i&gt;A&lt;_i&gt;.flac"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q in %s", want, body)
 		}
 	}
-	if body := try("rules: [{path: a/$nonsense}]"); !strings.Contains(body, "So gehen die Regeln nicht") || !strings.Contains(body, "nonsense") {
+	const move = "Ann/[2001] Fog → Ann/<ins>Fog</ins>"
+	inOrder(t, body, "Ein Beispiel: Fog", "Ann/<ins>Fog</ins>", ">Fog</a>", move)
+	if folders, err := albums.Folders(); err != nil || !slices.Equal(folders, []string{"Ann/[2001] Fog"}) {
+		t.Errorf("trying moved an album: %v, %v", folders, err)
+	}
+	if body := try("rules: [{path: a/$nonsense}]"); !strings.Contains(body, "So gehen die Regeln nicht") || !strings.Contains(body, "nonsense") || !strings.Contains(body, `<details class="fold" open>`) {
 		t.Error(body)
 	}
 }
@@ -83,8 +94,9 @@ func TestSaveRules(t *testing.T) {
 	if _, body := send(t, server.URL, tokens[server], "/wartung/regeln", "", form); !strings.Contains(body, "In kontor.yaml speichern") {
 		t.Error("tried rules cannot be saved:", body)
 	}
+	fileHolds(t, path, inUse) // trying writes nothing
 	save := func(text string) (int, string) {
-		return send(t, server.URL, tokens[server], "/wartung/regeln-speichern", "", url.Values{"regeln": {text}, "stand": {stamp[1]}})
+		return send(t, server.URL, tokens[server], "/wartung/regeln-speichern", "", url.Values{"regeln": {text}, "probiert": {text}, "stand": {stamp[1]}})
 	}
 	if _, body := save("rules: [{path: a/$nonsense}]"); !strings.Contains(body, "So gehen die Regeln nicht") {
 		t.Error("wrong rules:", body)
@@ -106,6 +118,49 @@ func TestSaveRules(t *testing.T) {
 	}
 }
 
+// Only what the field shows is saved: rules changed since they were tried
+// are tried first, also without scripts.
+func TestSaveWhatShows(t *testing.T) {
+	d := testkit.Database(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "kontor.yaml")
+	const inUse = "paths:\n  rules:\n    - path: $albumartist/[$year] $album/$title\n"
+	if err := os.WriteFile(path, []byte(inUse), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t))
+	lib.UseConfig(dir)
+	server := serve(t, d, lib)
+	_, body := get(t, server, "/wartung/regeln", "de")
+	stamp := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`).FindStringSubmatch(body)
+	if len(stamp) != 2 {
+		t.Fatal(body)
+	}
+
+	const tried = "paths:\n  rules:\n    - path: $albumartist/$album/$title"
+	const typed = "paths:\n  rules:\n    - path: $albumartist/$year/$album/$title"
+	_, body = send(t, server.URL, tokens[server], "/wartung/regeln", "", url.Values{"regeln": {tried}, "stand": {stamp[1]}})
+	inOrder(t, body, `name="probiert" hidden>`, `form="rules-form" formaction="/wartung/regeln-speichern#ergebnis"`, `id="rules-form"`, `name="regeln"`)
+	if strings.Count(body, `name="regeln"`) != 1 {
+		t.Error("more than what shows can be sent:", body)
+	}
+
+	save := url.Values{"regeln": {strings.ReplaceAll(typed, "\n", "\r\n")}, "probiert": {tried}, "stand": {stamp[1]}}
+	_, body = send(t, server.URL, tokens[server], "/wartung/regeln-speichern", "", save)
+	inOrder(t, body, `id="ergebnis"`, "seit dem Ausprobieren geändert", "Diese Regeln", `name="probiert" hidden>`+"\n"+typed)
+	fileHolds(t, path, inUse)
+	save.Set("probiert", typed)
+	send(t, server.URL, tokens[server], "/wartung/regeln-speichern", "", save)
+	fileHolds(t, path, "$year/$album")
+}
+
+func fileHolds(t *testing.T, path, text string) {
+	t.Helper()
+	if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), text) {
+		t.Errorf("%s: %q %v", path, data, err)
+	}
+}
+
 // Rules are tried on a full library within a second: it is a click, not a
 // page that is only opened.
 func TestSpeedRules(t *testing.T) {
@@ -119,7 +174,7 @@ func TestSpeedRules(t *testing.T) {
 	albums := repos.NewAlbums(d)
 	entries := make([]model.Entry, 0, speedAlbums)
 	for i := range speedAlbums {
-		entry := model.Entry{Album: model.Album{Folder: fmt.Sprintf("Artist %d/Album %d", i%900, i), Tracks: 12}}
+		entry := model.Entry{Album: model.Album{Folder: fmt.Sprintf("Artist %d/Album %d", i%900, i), Title: fmt.Sprintf("Album %d", i), Tracks: 12}}
 		for n := range 12 {
 			entry.Tracks = append(entry.Tracks, model.TrackRow{Name: fmt.Sprintf("%02d.flac", n), Number: n + 1, Track: model.Track{Tags: model.Tags{
 				"ALBUM": {fmt.Sprintf("Album %d", i)}, "ALBUMARTIST": {fmt.Sprintf("Artist %d", i%900)}, "TITLE": {"Harbour"}, "DATE": {"2001"}, "LYRICS": {strings.Repeat("la la la\n", 200)}}}})
@@ -129,7 +184,23 @@ func TestSpeedRules(t *testing.T) {
 	if err := albums.Put(entries); err != nil {
 		t.Fatal(err)
 	}
-	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+	lib := library.New(albums, repos.NewMark(d), nil, rules(t))
+	pulse := repos.NewPulse(d)
+	defer pulse.Close()
+	queue := jobs.New()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go queue.Serve(ctx)
+	lib.UseJobs(queue, pulse.Beat)
+	server := serve(t, d, lib)
+
+	// The page is not held up by the example, which comes once it is there.
+	within(t, "the rules, first opened", pageBudget, func() { get(t, server, "/wartung/regeln", "de") })
+	until(t, func() bool {
+		_, body := get(t, server, "/wartung/regeln", "de")
+		return strings.Contains(body, "Ein Beispiel: Album")
+	})
+	timed(t, server, "/wartung/regeln")
 	form := url.Values{"regeln": {"rules: [{path: '$albumartist/$year $album%aunique{}/$title'}]"}}
 
 	within(t, "trying rules", time.Second, func() {

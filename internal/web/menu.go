@@ -44,7 +44,6 @@ var menuOf = map[string]menuEntry{
 	"wartung":      menuUpkeep,
 	"buchwartung":  menuUpkeep,
 	"buchfrage":    menuUpkeep,
-	"durchgang":    menuUpkeep,
 	"ordner":       menuUpkeep,
 	"regeln":       menuUpkeep,
 	"eintraege":    menuUpkeep,
@@ -96,8 +95,10 @@ const inboxPrefix = string(model.RootInbox) + "/"
 
 // inboxFolder names a folder of the inbox: "auto/Fog" is "Eingang/auto/Fog".
 func inboxFolder(lang i18n.Lang, folder string) string {
-	return i18n.T(lang, "nav.inbox") + "/" + strings.TrimPrefix(folder, inboxPrefix)
+	return i18n.T(lang, "nav.inbox") + "/" + withoutInbox(folder)
 }
+
+func withoutInbox(folder string) string { return strings.TrimPrefix(folder, inboxPrefix) }
 
 // placeName writes a model.Place without its technical name: what lies in the
 // library by its path alone.
@@ -108,10 +109,10 @@ func placeName(lang i18n.Lang, place string) string {
 	if !ok {
 		return place
 	}
-	if root == string(model.RootLibrary) {
+	if root == string(model.RootLibrary) && rel != "" {
 		return rel
 	}
-	return i18n.T(lang, "place."+root) + "/" + rel
+	return strings.TrimSuffix(i18n.T(lang, "place."+root)+"/"+rel, "/")
 }
 
 // move is a path before and after. Same is what the new one keeps of the old
@@ -120,7 +121,8 @@ type move struct {
 	From, Same, New string
 }
 
-// moved compares two places folder by folder; without from all is new.
+// moved compares two places folder by folder; without from all is new. A
+// folder stays the same however its umlauts are written.
 //
 //	Ann/Fog/1.flac, Ann/[1994] Fog/1.flac -> Same "Ann/", New "[1994] Fog/1.flac"
 func moved(lang i18n.Lang, from, to string) move {
@@ -129,13 +131,13 @@ func moved(lang i18n.Lang, from, to string) move {
 		return out
 	}
 	out.From = placeName(lang, from)
-	old := strings.SplitAfter(out.From, "/")
-	for _, part := range old {
-		if !strings.HasSuffix(part, "/") || !strings.HasPrefix(out.New, part) {
+	for _, part := range strings.SplitAfter(out.From, "/") {
+		next, rest, deeper := strings.Cut(out.New, "/")
+		if !strings.HasSuffix(part, "/") || !deeper || !model.SameFolder(part, next+"/") {
 			break
 		}
-		out.Same += part
-		out.New = strings.TrimPrefix(out.New, part)
+		out.Same += next + "/"
+		out.New = rest
 	}
 	return out
 }

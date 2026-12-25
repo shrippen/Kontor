@@ -19,6 +19,23 @@ import (
 var funcs = template.FuncMap{
 	"entryURL":    entryAt,
 	"moved":       moved,
+	"inLibrary":   libraryPlace,
+	"told":        func(lang i18n.Lang, text said) string { return text.in(lang) },
+	"title":       changeTitle,
+	"wish":        func(lang i18n.Lang, r historyRow) string { return r.in(lang) },
+	"line":        lineTitle,
+	"offs":        lineOffs,
+	"many":        func(lang i18n.Lang, key string, count int) string { return many(key, count).in(lang) },
+	"dayName":     func(lang i18n.Lang, t time.Time) string { return dayName(lang, time.Now(), t) },
+	"hour":        func(t time.Time) string { return t.Format("15:04") },
+	"kpi":         unit,
+	"runURL":      runLink,
+	"swapRows":    swapRows,
+	"briefly":     briefly,
+	"shownNames":  shownNames,
+	"foldedNames": foldedNames,
+	"filesNamed":  filesNamed,
+	"trashed":     func(flow change.Flow) bool { return flow.To == model.RootTrash },
 	"placeName":   placeName,
 	"inboxFolder": inboxFolder,
 	"arrivalURL":  arrivalAt,
@@ -75,6 +92,9 @@ const namesShown = 5
 
 // foldAfter is how many files of a preview show before the list folds.
 const foldAfter = 4
+
+// libraryPlace is a folder of the library as model.Place writes it.
+func libraryPlace(folder string) string { return string(model.RootLibrary) + ":" + folder }
 
 // tagState is the Kante state of the pill for a changed tag.
 func tagState(kind change.TagKind) string {

@@ -179,15 +179,9 @@ func (r *Changes) list(which string, args ...any) ([]model.Change, error) {
 	return out, rows.Err()
 }
 
-// Page returns the numbers of limit changes of all libraries after the first
-// offset, newest first. Here and in OfFolder a preview is left out: it
-// changed nothing.
-func (r *Changes) Page(limit, offset int) ([]int64, error) {
-	return r.ids("SELECT id FROM changes WHERE state <> ? ORDER BY id DESC LIMIT ? OFFSET ?", model.StatePlanned, limit, offset)
-}
-
 // OfFolder returns the numbers of the changes that write or replace a
-// library folder, newest first; a shelve's folder is one of the inbox.
+// library folder, newest first; a shelve's folder is one of the inbox. A
+// preview is left out: it changed nothing.
 func (r *Changes) OfFolder(folder string) ([]int64, error) {
 	return r.ids("SELECT id FROM changes WHERE library = ? AND (folder = ? OR replaces = ?) AND kind <> ? AND state <> ? ORDER BY id DESC", r.library, folder, folder, model.ChangeShelve, model.StatePlanned)
 }
@@ -323,6 +317,11 @@ func (r *Changes) Later(change model.Change) (int64, error) {
 	if err == nil || !errors.Is(err, sql.ErrNoRows) {
 		return id, err
 	}
+	return r.LaterTaken(change)
+}
+
+// LaterTaken is the part of Later about the inbox folder a shelve emptied.
+func (r *Changes) LaterTaken(change model.Change) (int64, error) {
 	if change.Kind != model.ChangeShelve {
 		return 0, nil
 	}

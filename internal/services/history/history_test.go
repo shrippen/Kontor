@@ -147,7 +147,7 @@ func TestUndo(t *testing.T) {
 	c := w.imported(t)
 	w = w.serving(t)
 
-	if got := w.entry(t, c.ID); got.Action != history.ActionUndo || got.Why != "" || got.Album != "Album – Artist" {
+	if got := w.entry(t, c.ID); got.Action != history.ActionUndo || got.Why != "" || got.Name != "Album" || got.By != "Artist" {
 		t.Errorf("entry %+v", got)
 	}
 	if err := w.history.AskUndo(c.ID); err != nil {
