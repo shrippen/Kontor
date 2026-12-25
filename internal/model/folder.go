@@ -23,8 +23,8 @@ func SameAnyCase(a, b string) bool {
 }
 
 // sameLetters compares one name of a path in several ways, as none does all:
-// as written, only taken apart "T̈" is the capital of "ẗ", and only ToLower pairs
-// "İ" with "i".
+// only taken apart "λόγος" is "ΛΌΓΟΣ" with its accent as a sign of its own (two
+// small letters for one capital), and only ToLower pairs "İ" with "i".
 func sameLetters(x, y string) bool {
 	if !utf8.ValidString(x) || !utf8.ValidString(y) {
 		return x == y

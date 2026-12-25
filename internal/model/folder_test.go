@@ -26,6 +26,8 @@ func TestAnyCase(t *testing.T) {
 		{"auto/I\u0307", "auto/i\u0307", true},
 		// As either of the two inboxes took it before.
 		{"auto/\u03bb\u03bf\u03b3\u03bf\u03c2", "auto/\u039b\u039f\u0393\u039f\u03a3", true},
+		// An accent put together in one and not in the other: only NFD finds it.
+		{"auto/\u03bb\u03cc\u03b3\u03bf\u03c2", "auto/\u039b\u039f\u0301\u0393\u039f\u03a3", true},
 		{"auto/\u0130x", "auto/ix", true},
 		{"auto/I\u0307x", "auto/ix", true},
 		{"auto/\u0130\u0300", "auto/i\u0300", true},
