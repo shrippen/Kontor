@@ -3,7 +3,7 @@
 <p class="sub">{{if eq .Albums 1}}{{t $l "shelf.album"}}{{else}}{{t $l "wall.found" (num $l .Albums)}}{{end}}{{if $.Books}} · {{if eq .Books 1}}{{t $l "shelf.book"}}{{else}}{{t $l "shelf.books" (num $l .Books)}}{{end}}{{end}}</p></div></div>
 
 {{$none := not (or .Albums .Books)}}
-{{if and $.Counted (or (not $none) $.Menu.Inbox.All)}}<div class="next-tiles">{{range $.Tiles .Why}}<a class="link-tile" href="{{.Link}}"{{if .Count}} style="--c:var(--primary)"{{end}}>{{if .Count}}<b class="figure">{{num $l .Count}}</b>{{end}}<span class="name">{{t $l .Text}}</span><span class="text">{{.Say}}</span></a>{{end}}</div>{{end}}
+{{if and $.Counted (or (not $none) $.Menu.Inbox.All)}}<div class="next-tiles">{{range $.Tiles .Why .Doubt}}<a class="link-tile" href="{{.Link}}"{{if .Count}} style="--c:var(--primary)"{{end}}>{{if .Count}}<b class="figure">{{num $l .Count}}</b>{{end}}<span class="name">{{t $l .Text}}</span><span class="text">{{.Say}}</span></a>{{end}}</div>{{end}}
 {{if $none}}{{template "empty" (list (t $l "shelf.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
 
 {{if .Recent}}<section class="shelf-recent"><h2 class="h-label">{{t $l "shelf.recent"}}</h2>

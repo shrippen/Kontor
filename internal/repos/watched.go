@@ -160,12 +160,64 @@ func (r *Watched) Asked() (map[string]time.Time, error) {
 	return out, rows.Err()
 }
 
+// Whole says of which artists MusicBrainz' list came in full.
+func (r *Watched) Whole() (map[string]bool, error) {
+	rows, err := r.db.Query("SELECT artist_id FROM discography_asked WHERE asked > 0 AND list = ?", model.ListWhole)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 // Recent returns by artist the release groups of the watched artists that
 // may be dated since their day. It only spares reading the old ones; what
 // counts, checks.News decides.
 func (r *Watched) Recent() (map[string][]model.ReleaseGroup, error) {
 	return r.groups(`SELECT d.artist_id, group_id, title, type, secondary, date, artist FROM discography d
 		JOIN watched w ON w.artist_id = d.artist_id WHERE d.date >= substr(w.since, 1, length(d.date))`)
+}
+
+// Undated returns by artist the release groups without a date that the
+// library lacks and the owner did not hide, unless another watched one has a
+// date for them.
+func (r *Watched) Undated() (map[string][]model.ReleaseGroup, error) {
+	return r.groups(`SELECT d.artist_id, group_id, title, type, secondary, date, artist FROM discography d
+		JOIN watched w ON w.artist_id = d.artist_id WHERE d.date = ''
+		AND group_id NOT IN (SELECT group_id FROM albums)
+		AND group_id NOT IN (SELECT group_id FROM news_seen WHERE state = ?)
+		AND group_id NOT IN (SELECT k.group_id FROM discography k JOIN watched kw ON kw.artist_id = k.artist_id WHERE k.date <> '')`, model.NewsHidden)
+}
+
+// Dates returns by release group what the lists of the watched ones say of its
+// date, where the lists differ, e.g. "" of an artist and "2026" of a label.
+func (r *Watched) Dates() (map[string][]string, error) {
+	rows, err := r.db.Query(`SELECT DISTINCT d.group_id, d.date FROM discography d
+		JOIN watched w ON w.artist_id = d.artist_id WHERE d.date <> ''
+		AND d.group_id IN (SELECT group_id FROM discography GROUP BY group_id HAVING min(date) <> max(date))`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string][]string{}
+	for rows.Next() {
+		var id, date string
+		if err := rows.Scan(&id, &date); err != nil {
+			return nil, err
+		}
+		out[id] = append(out[id], date)
+	}
+	return out, rows.Err()
 }
 
 // GroupsOf returns the release groups of one artist.

@@ -117,7 +117,7 @@ func TestBackJungleAnyOrder(t *testing.T) {
 	var warned, nested, refused, texts atomic.Int32
 	// Rarely does a book come to lie in another. In these it does, which is what the
 	// warning before is for.
-	nesting := []uint64{153, 200, 209, 220, 286}
+	nesting := []uint64{153, 200, 209, 286}
 	jungles(t, seeds(300, 60, nesting...), func(t *testing.T, w intake, _ int64, dice *rand.Rand, before map[string]string, nests map[[2]string]bool) {
 		was := map[string]string{} // the new sum of a book with other tags → the first one
 		first := func(pair [2]string) [2]string {

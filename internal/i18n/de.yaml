@@ -2,7 +2,6 @@ nav.label: Hauptnavigation
 nav.more: Mehr
 nav.shelf: Regal
 nav.library: Musik
-nav.artists: Künstler
 nav.books: Hörbücher
 nav.news: Neues
 place.inbox: Eingang
@@ -49,6 +48,11 @@ tile.inbox.open: "%s brauchen dich"
 tile.inbox.one: "%s braucht dich"
 tile.news: Neu erschienen
 tile.news.none: Gerade nichts Neues.
+tile.news.unsure: "Noch nicht alle gefragt."
+tile.news.unread: Auskunft nicht lesbar.
+tile.news.lacking: "Auskunft unvollständig oder alt."
+tile.news.maybe: "Nichts sicher Neues."
+tile.news.undated: "Nichts Neues mit Datum."
 tile.news.latest: "zuletzt „%s“"
 tile.upkeep: Aufzuräumen
 tile.upkeep.none: Alles in Ordnung.
@@ -326,25 +330,35 @@ watch.what.label: Label
 watch.what.series: Reihe
 watch.releases: Veröffentlichungen
 watch.from: "Veröffentlichungen ab %s"
-watch.new: Neu
+watch.new: "Erschienen"
+watch.new.hint: "Neue Alben von allen, die du beobachtest."
+watch.new.show: "Was erschienen ist"
 watch.nonew: Hier erscheinen neue Alben von allen, die du beobachtest.
 watch.announced: Angekündigt
+watch.announced.hint: "Neue Alben, die noch kommen oder deren Tag nicht feststeht."
+watch.undated: "Alben ohne Datum fehlen: %s. Sie zählen nicht als neu."
+watch.maybe: "Alben mit ungenauem Datum, die schon erschienen sein können: %s."
+watch.announced.none: "Nichts angekündigt."
+watch.unsure: "Von %s fehlt noch die Auskunft. Vielleicht gibt es dort Neues."
+watch.unsure.show: "Von wem?"
+watch.lack.answer: "noch nicht gefragt"
+watch.lack.failed: "Fehler"
+watch.lack.late: "lange nicht gefragt"
+watch.lack.rest: "nicht vollständig"
 watch.watched: Beobachtet
-watch.nobody: "Noch wird niemand beobachtet: unten suchen oder aus den Vorschlägen wählen."
+watch.nobody: "Noch wird niemand beobachtet: oben suchen oder aus den Vorschlägen wählen."
 watch.discography: Diskografie
 watch.since: Melden ab
 watch.mode: "Neues"
 watch.mode.tell: "melden, du entscheidest"
 watch.mode.fetch: "sofort holen"
-watch.mode.hint: "„Sofort holen“ holt alles, was seit diesem Tag erschienen ist und in der Bibliothek fehlt, über die Plugins unter „Neues“, „Nachschub“. Steht der Tag nicht fest, wartet es."
+watch.mode.hint: "„Sofort holen“ holt alles, was seit diesem Tag erschienen ist und in der Bibliothek fehlt, über die Plugins im Reiter „Holen“. Steht der Tag nicht fest, wartet es."
 watch.want: "Qualität beim Holen"
 watch.fetch: "Holen"
-watch.fetched: "im Nachschub"
 watch.got.failed: "Holen fehlgeschlagen"
 watch.save: Profil speichern
 watch.ask: Jetzt fragen
 watch.stop: Nicht mehr beobachten
-watch.failed: Fehler
 watch.search: "Künstler, Label oder Reihe suchen"
 watch.find: Suchen
 watch.nothing: MusicBrainz findet nichts mit diesem Namen.
@@ -366,9 +380,12 @@ watch.asked: "gefragt am %s"
 watch.load: Diskografie laden
 watch.have: "vorhanden %s von %s"
 watch.noreleases: MusicBrainz kennt hier keine Veröffentlichung.
-watch.library: Bibliothek
 watch.here: vorhanden
 watch.lacks: fehlt
+watch.coming: "angekündigt"
+watch.all: "Alles"
+watch.missing: "Nur Fehlendes"
+watch.missing.none: "Nichts fehlt."
 watch.kind.none: Ohne Art
 watch.kind.Album: Album
 watch.kind.EP: EP
@@ -752,7 +769,7 @@ edit.was: "Vorher"
 edit.will: "Nachher"
 edit.also: "Steht in den Dateien als %s, siehe „Weitere Tags“."
 fetch.page: "Seite neu laden"
-fetch.title: "Nachschub"
+fetch.title: "Holen"
 fetch.sum: "In der Warteschlange: %s · zurückgehalten: %s"
 fetch.readonly: "read_only ist an: Es wird nichts geholt. Die Einträge warten."
 fetch.key.missing: "Kein Schlüssel für Geheimnisse: Anmeldung und Einstellungen sind gesperrt. Mit „openssl rand -base64 32“ einen erzeugen, als KONTOR_SECRET_KEY setzen und neu starten. Plugins ohne Anmeldung gehen."
@@ -825,6 +842,15 @@ fetch.why.key: "die gespeicherte Anmeldung ist nicht lesbar"
 fetch.why.have: "schon da: %s"
 fetch.why.handover: "nicht übergeben: %s"
 entry.title: Bei MusicBrainz eintragen
+entry.step.sources: "Quellen"
+entry.step.choices: "Abweichungen"
+entry.step.send: "Absenden"
+entry.choices: "Abweichungen"
+entry.result: "So wird es eingetragen"
+entry.status: "Status"
+entry.status.official: "Offiziell erschienen"
+entry.links: "Links"
+entry.note: "Bemerkung"
 entry.start: Eintragen …
 entry.entered: "Eingetragen als %s."
 entry.import: Vorschau mit diesem Eintrag
@@ -840,16 +866,19 @@ entry.unchecked: MusicBrainz wurde zu diesen Angaben noch nicht gefragt. „Spei
 entry.unknown: Nichts gefunden über Barcode, Quelle, Künstler und Titel.
 entry.take: Vorschau
 entry.year: Jahr
-entry.send: Eintragen
 entry.send.hint: "Absenden kannst nur du, bei MusicBrainz und mit deinem Konto."
 entry.stale: "Der Ordner hält andere Dateien als beim Lesen der Angaben. Vielleicht ist es ein anderes Album. Neu lesen entfernt auch die Quellen von Discogs und VGMdb."
 entry.keep: Angaben behalten
-entry.lacks: "Für das Formular fehlen noch Titel oder Künstler: unten ergänzen und speichern."
+entry.lacks: "Für das Formular fehlen noch Titel oder Künstler: unter „Alle Angaben ändern“ ergänzen und speichern."
 entry.open: Formular bei MusicBrainz öffnen
+entry.count.track: "1 Titel"
+entry.count.tracks: "%s Titel"
+entry.count.disc: "1 Disc"
+entry.count.discs: "%s Discs"
 entry.harmony: Mit Harmony nachschlagen
 entry.harmony.hint: Harmony holt die Angaben von Tidal, Deezer, Bandcamp und anderen und füllt das Formular selbst aus. Es führt nicht hierher zurück; trage die neue ID im Eingang ein.
 entry.harmony.none: Mit einer Quelle (im Eingang) oder einem Barcode kann auch Harmony das Album nachschlagen.
-entry.draft: Angaben
+entry.draft: "Alle Angaben ändern"
 entry.draft.hint: "Aus den Dateien gelesen am %s. Die Längen kommen aus den Dateien."
 entry.comment: Unterscheidung
 entry.date: Erschienen
@@ -870,7 +899,8 @@ entry.sources.drop: Entfernen
 entry.sources.mine: Deine Angaben
 entry.sources.unsaved: "Änderungen unten vorher speichern, sonst gehen sie verloren."
 entry.sources.take: Auswahl übernehmen und prüfen
-entry.sources.same: Die Quellen sagen dasselbe wie deine Angaben, oder ihre Zahl an Titeln passt nicht.
+entry.sources.same: "Alles einig, oder die Zahl der Titel passt nicht."
+entry.sources.none: "Ohne andere Quelle gibt es nichts zu vergleichen."
 entry.discogs.address: Adresse der Ausgabe bei Discogs
 entry.discogs.read: Von Discogs holen
 entry.discogs.asking: Discogs wird gefragt.

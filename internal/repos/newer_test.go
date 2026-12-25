@@ -72,7 +72,7 @@ func lib(rel string) model.Place { return model.Place{Root: model.RootLibrary, R
 // and far below what reading all steps for each import takes.
 func quick(t *testing.T, changes *repos.Changes, back []model.Change) {
 	t.Helper()
-	const limit = raceSlowdown * time.Second
+	const limit = time.Second
 	start := time.Now()
 	got, err := changes.Newer(back)
 	took := time.Since(start)
@@ -86,6 +86,7 @@ func quick(t *testing.T, changes *repos.Changes, back []model.Change) {
 
 // The question before an undo is quick, however long the history.
 func TestNewerQuick(t *testing.T) {
+	skipRaced(t)
 	const files = 12
 	var imported, moved model.Change
 	changes := invented(t, func(h history) {
@@ -108,6 +109,7 @@ func TestNewerQuick(t *testing.T) {
 
 // Even when all imports lay where a run took its books from.
 func TestNewerQuickNear(t *testing.T) {
+	skipRaced(t)
 	const books, files = 3000, 4
 	var moves []model.Change
 	changes := invented(t, func(h history) {

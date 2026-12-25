@@ -12,8 +12,29 @@
 {{/* move is a file or folder before and after, the new part marked: (language, from or "", to), as model.Place writes them. */}}
 {{define "move"}}{{with moved (index . 0) (index . 1) (index . 2)}}<code class="diff path-move">{{if .From}}{{.From}} → {{end}}{{.Same}}<ins>{{.New}}</ins></code>{{end}}{{end}}
 
-{{/* news-tabs joins the pages about new music: the view. */}}
-{{define "news-tabs"}}<nav class="tabs" aria-label="{{t .Lang "nav.news"}}"><a href="/kuenstler"{{if ne .Page "nachschub"}} aria-current="page"{{end}}>{{t .Lang "nav.artists"}}</a><a href="/nachschub"{{if eq .Page "nachschub"}} aria-current="page"{{end}}>{{t .Lang "fetch.title"}}</a></nav>{{end}}
+{{/* news-tabs leads between the views of the news: the view. */}}
+{{define "news-tabs"}}<nav class="tabs" aria-label="{{t .Lang "nav.news"}}">{{$l := .Lang}}{{range .NewsTabs}}<a href="{{.Link}}"{{if .On}} aria-current="page"{{end}}>{{t $l .Text}}{{if .Count}} <span class="count">{{num $l .Count}}</span>{{end}}</a>{{end}}</nav>{{end}}
+
+{{/* news-head is the head of a list of releases: (language, key of a line about it). */}}
+{{define "news-head"}}<div class="page-head"><div><h1 class="page-title">{{t (index . 0) "nav.news"}}</h1><p class="sub">{{t (index . 0) (index . 1)}}</p></div></div>{{end}}
+
+{{/* news-wall shows releases as covers with what can be done: (language, newsData). */}}
+{{define "news-wall"}}{{$l := index . 0}}{{with index . 1}}{{$list := .}}<div class="cover-wall has-two-lines news-wall">{{range .Rows}}<div class="cover-cell" id="{{.Group.ID}}">
+  <a class="cover" href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{template "titled" (list "" "" .Group.Title)}}<b>{{.Group.Title}}</b><small>{{people .Artists}}</small>{{range .Through}}<small>{{.}}</small>{{end}}<small>{{kindName $l .Group.Type}}{{range .Group.Secondary}} · {{kindName $l .}}{{end}} · {{day $l .Group.FirstDate}}</small></a>
+  {{if .Got}}{{template "got" (list $l .Got)}}{{end}}<div class="btn-row">{{if and $list.CanFetch (or (not .Got) (eq .Got "failed"))}}<form method="post" action="/kuenstler/{{.By.ID}}/holen"><input type="hidden" name="werk" value="{{.Group.ID}}"><input type="hidden" name="liste" value="{{$list.View}}"><button class="btn btn-accent btn-sm">{{t $l "watch.fetch"}}<span class="sr-only"> {{.Group.Title}}</span></button></form>{{end}}<form method="post" action="/kuenstler/ausblenden"><input type="hidden" name="id" value="{{.Group.ID}}"><input type="hidden" name="liste" value="{{$list.View}}"><button class="btn btn-quiet btn-sm">{{t $l "watch.hide"}}<span class="sr-only"> {{.Group.Title}}</span></button></form></div></div>{{end}}</div>
+{{if .More}}<p class="sub">{{t $l "watch.more" (num $l .More)}}</p>{{end}}{{end}}{{end}}
+
+{{/* news-unsure says that something may be missing from a list: (language, newsData). */}}
+{{define "news-unsure"}}{{$l := index . 0}}{{with (index . 1).Unsure}}<p class="callout">{{t $l "watch.unsure" (num $l .)}} <a href="/neues/beobachtet">{{t $l "watch.unsure.show"}}</a></p>{{end}}{{end}}
+
+{{/* news-maybe leads to the announced that may be out by now: (language, newsData). */}}
+{{define "news-maybe"}}{{$l := index . 0}}{{with (index . 1).Maybe}}<p class="callout">{{t $l "watch.maybe" (num $l .)}} <a href="/neues/angekuendigt">{{t $l "watch.announced"}}</a></p>{{end}}{{end}}
+
+{{/* news-undated leads to releases that lack but have no date: (language, newsData). */}}
+{{define "news-undated"}}{{$l := index . 0}}{{with (index . 1).Undated}}{{if .Albums}}<p class="callout">{{t $l "watch.undated" (num $l .Albums)}}{{range .By}} <a href="/kuenstler/{{.ID}}?ansicht=fehlt">{{.Name}}</a>{{end}}{{with .More}} <a href="/neues/beobachtet">{{t $l "watch.more" (num $l .)}}</a>{{end}}</p>{{end}}{{end}}{{end}}
+
+{{/* got is how the download of a release stands: (language, state). */}}
+{{define "got"}}{{$l := index . 0}}{{$state := index . 1}}<p><a class="pill" data-state="{{if eq $state "failed"}}failed{{else if eq $state "done"}}ok{{else}}run{{end}}" href="/neues/holen">{{if eq $state "failed"}}{{t $l "watch.got.failed"}}{{else}}{{t $l (print "fetch.state." $state)}}{{end}}</a></p>{{end}}
 
 {{/* shelf-tabs leads from one library of audiobooks to the others: the view. */}}
 {{define "shelf-tabs"}}{{if gt (len .Books) 1}}<nav class="tabs" aria-label="{{t .Lang "nav.books"}}">{{range .Books}}<a href="{{shelfURL .}}"{{if eq . $.Shelf}} aria-current="page"{{end}}>{{.}}</a>{{end}}</nav>{{end}}{{end}}

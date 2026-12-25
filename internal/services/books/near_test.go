@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
@@ -138,9 +137,7 @@ func (w intake) texted(t *testing.T) {
 	t.Helper()
 	w.rescan(t)
 	must(t, w.AskTexts(novels, w.picks(t)))
-	for w.in.Fixes.Busy(askFix, novels) {
-		time.Sleep(time.Millisecond)
-	}
+	w.fixed()
 	w.rescan(t)
 }
 

@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"go.senan.xyz/taglib"
 
@@ -124,8 +125,12 @@ func Pictures(t *testing.T, path string, n int) {
 	}
 }
 
+// probe is the file a writer moves to the trash and removes, to see whether
+// it can: a program that runs does so at any moment.
+const probe = model.OwnPrefix + "probe"
+
 // Tree maps every file and folder below dir to a hash of its content. The
-// mark of the library is left out.
+// mark of the library is left out, and a probe that is on its way.
 func Tree(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -141,10 +146,24 @@ func Tree(t *testing.T, dir string) map[string]string {
 			return nil
 		}
 		data, err := os.ReadFile(path)
+		if entry.Name() == probe && (errors.Is(err, fs.ErrNotExist) || goes(path)) {
+			return nil
+		}
 		out[path] = fmt.Sprintf("%x", sha256.Sum256(data))
 		return err
 	}))
 	return out
+}
+
+// goes says whether a probe is removed soon; one that stays was left behind.
+func goes(path string) bool {
+	const stays = 5 * time.Second
+	for end := time.Now().Add(stays); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+			return true
+		}
+	}
+	return false
 }
 
 // ErrFail is what a failing writer reports.

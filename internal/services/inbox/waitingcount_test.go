@@ -24,6 +24,7 @@ const (
 
 // Counting a full inbox for the menu reads its previews at once, not one by one.
 func TestWaitingQuick(t *testing.T) {
+	skipRaced(t)
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +64,7 @@ func TestWaitingQuick(t *testing.T) {
 	if err != nil || got.All != fullInbox || got.Ready != fullInbox {
 		t.Fatalf("%+v %v", got, err)
 	}
-	if limit := raceSlowdown * waitingBudget; took > limit {
-		t.Errorf("took %v, more than %v", took, limit)
+	if took > waitingBudget {
+		t.Errorf("took %v, more than %v", took, waitingBudget)
 	}
 }

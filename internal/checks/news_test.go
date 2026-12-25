@@ -141,6 +141,23 @@ func TestNewsOut(t *testing.T) {
 	}
 }
 
+// What may not be out yet waits with the announced, soonest first.
+func TestHold(t *testing.T) {
+	news := func(dates ...string) (out []model.News) {
+		for _, date := range dates {
+			out = append(out, model.News{Group: model.ReleaseGroup{ID: date, FirstDate: date}})
+		}
+		return out
+	}
+	fresh, soon := Hold(news("2026-12-23", "2026-12", "2026-11", "2026", "2025"), news("2026-12-24"), "2026-12-23")
+	if want := news("2026-12-23", "2026-11", "2025"); !reflect.DeepEqual(fresh, want) {
+		t.Errorf("out %+v", fresh)
+	}
+	if want := news("2026", "2026-12", "2026-12-24"); !reflect.DeepEqual(soon, want) {
+		t.Errorf("soon %+v", soon)
+	}
+}
+
 // Of two artists of one release that both fetch, one whose day is sure is
 // enough.
 func TestNewsOutOfTwo(t *testing.T) {

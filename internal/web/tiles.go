@@ -3,6 +3,7 @@ package web
 import (
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/services/watch"
 )
 
 // tile is a way on from the start page: how much waits there, and what.
@@ -14,12 +15,13 @@ type tile struct {
 }
 
 // Tiles are the three numbers of the menu in words. With a reason not all is
-// known: then none to tidy up does not mean that all is in order.
-func (v view) Tiles(why reason) []tile {
+// known: then none to tidy up does not mean that all is in order. Doubt is why
+// something new may be missing.
+func (v view) Tiles(why reason, doubt watch.Doubt) []tile {
 	in, news, upkeep := v.Menu.Inbox, v.Menu.News, v.Menu.Upkeep
 	return []tile{
 		{"tile.inbox", "/eingang", in.All, v.sayInbox(in)},
-		{"tile.news", artistsPath, news.All, v.sayNews(news)},
+		{"tile.news", newsPath, news.All, v.sayNews(news, doubt)},
 		{"tile.upkeep", "/wartung", upkeep.All, v.sayUpkeep(upkeep, why)},
 	}
 }
@@ -37,11 +39,22 @@ func (v view) sayInbox(c model.Count) string {
 	return v.parts(part{"tile.inbox.ready", c.Ready}, part{"tile.inbox.working", c.Working}, part{needs, open})
 }
 
-func (v view) sayNews(c model.Count) string {
-	if c.All == 0 {
-		return i18n.T(v.Lang, "tile.news.none")
+func (v view) sayNews(c model.Count, doubt watch.Doubt) string {
+	switch {
+	case c.All > 0:
+		return i18n.T(v.Lang, "tile.news.latest", c.Latest)
+	case doubt.Unread:
+		return i18n.T(v.Lang, "tile.news.unread")
+	case doubt.Unasked:
+		return i18n.T(v.Lang, "tile.news.unsure")
+	case doubt.Lacking:
+		return i18n.T(v.Lang, "tile.news.lacking")
+	case c.Maybe > 0:
+		return i18n.T(v.Lang, "tile.news.maybe")
+	case doubt.Undated:
+		return i18n.T(v.Lang, "tile.news.undated")
 	}
-	return i18n.T(v.Lang, "tile.news.latest", c.Latest)
+	return i18n.T(v.Lang, "tile.news.none")
 }
 
 // sayUpkeep names folders and covers, which most entries lack: "5 Ordner, 9
