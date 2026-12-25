@@ -2,6 +2,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -445,27 +446,102 @@ func (s *Service) FromBeets(file string) ([]Difference, error) {
 // inLibrary gives each album of beets the folder it has on disk. beets may
 // know it in another case ("AIR" for "Air"), which a disk on the network
 // does not tell apart, or with "ö" as one code point where the disk has two.
+// Rows of one album that end up in one folder are one.
 func inLibrary(known []beets.Album, all []model.Album) []beets.Album {
-	exact := make(map[string]bool, len(all))
-	byName := make(map[string]string, len(all))
-	for _, album := range all {
-		exact[album.Folder] = true
-		byName[model.AnyCaseForm(album.Folder)] = album.Folder
-	}
+	disk := foldersOf(all)
 
-	out := slices.Clone(known)
-	for i, album := range out {
-		folder, found := byName[model.AnyCaseForm(album.Note.Folder)]
-		if album.Outside || exact[album.Note.Folder] || !found {
+	// Those beets writes as the disk does go first: of two albums in one folder
+	// the first keeps its notes.
+	moved := func(album beets.Album) int {
+		if folder, found := disk.find(album.Note.Folder); !album.Outside && found && folder != album.Note.Folder {
+			return 1
+		}
+		return 0
+	}
+	sorted := slices.Clone(known)
+	slices.SortStableFunc(sorted, func(a, b beets.Album) int { return moved(a) - moved(b) })
+
+	type spot struct {
+		id     int64
+		folder string
+	}
+	var out []beets.Album
+	at := map[spot]int{}
+	for _, album := range sorted {
+		if !album.Outside {
+			album = disk.place(album)
+		}
+		key := spot{album.ID, album.Note.Folder}
+		if i, found := at[key]; found {
+			out[i] = joined(out[i], album)
 			continue
 		}
-		// Only another case is told: the Unicode forms look the same.
-		if !model.SameFolder(album.Note.Folder, folder) {
-			out[i].BeetsFolder = album.Note.Folder
-		}
-		out[i].Note.Folder = folder
+		at[key] = len(out)
+		out = append(out, album)
 	}
 	return out
+}
+
+// onDisk are the folders of the albums, to find those of beets among them.
+type onDisk struct {
+	exact  map[string]bool
+	byCase map[string]string // of several, the last by name
+	byName map[string]string // by model.AnyCaseForm; "" for several
+}
+
+func foldersOf(all []model.Album) onDisk {
+	out := onDisk{exact: map[string]bool{}, byCase: map[string]string{}, byName: map[string]string{}}
+	for _, album := range all {
+		out.exact[album.Folder] = true
+
+		lower := strings.ToLower(album.Folder)
+		out.byCase[lower] = max(out.byCase[lower], album.Folder)
+
+		name := model.AnyCaseForm(album.Folder)
+		if _, several := out.byName[name]; several {
+			out.byName[name] = ""
+			continue
+		}
+		out.byName[name] = album.Folder
+	}
+	return out
+}
+
+// find looks for a folder as written, then in another case, then in another
+// Unicode form too, if only one folder is meant then.
+func (d onDisk) find(folder string) (string, bool) {
+	if d.exact[folder] {
+		return folder, true
+	}
+	if found, ok := d.byCase[strings.ToLower(folder)]; ok {
+		return found, true
+	}
+	found := d.byName[model.AnyCaseForm(folder)]
+	return found, found != ""
+}
+
+// place moves an album of beets to its folder on disk.
+func (d onDisk) place(album beets.Album) beets.Album {
+	folder, found := d.find(album.Note.Folder)
+	if !found || folder == album.Note.Folder {
+		return album
+	}
+
+	// Only another case is told: the Unicode forms look the same.
+	if !model.SameFolder(album.Note.Folder, folder) {
+		album.BeetsFolder = album.Note.Folder
+	}
+	album.Note.Folder = folder
+	return album
+}
+
+// joined is one album of beets whose rows name its folder in two ways.
+func joined(first, more beets.Album) beets.Album {
+	first.Tracks += more.Tracks
+	first.Note.Instrumental = append(first.Note.Instrumental, more.Note.Instrumental...)
+	first.Note.Source = cmp.Or(first.Note.Source, more.Note.Source)
+	first.BeetsFolder = cmp.Or(first.BeetsFolder, more.BeetsFolder)
+	return first
 }
 
 func compare(known []beets.Album, all []model.Album) []Difference {
