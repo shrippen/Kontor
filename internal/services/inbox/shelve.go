@@ -181,9 +181,9 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 		return err
 	}
 
-	what, to := "move", plan.InLane(f.Folder, a.lane)
+	what, to := workMove, plan.InLane(f.Folder, a.lane)
 	if a.kind == askTrash {
-		what, to = "delete", plan.InTrash(f.Folder, time.Now())
+		what, to = workDelete, plan.InTrash(f.Folder, time.Now())
 	}
 	err = s.shelve(ctx, f, to, a.kind)
 	if errors.Is(err, errWritten) {

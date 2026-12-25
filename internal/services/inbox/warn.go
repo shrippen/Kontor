@@ -38,7 +38,7 @@ const (
 // excused are the reasons that are none against storing a preview the owner
 // has seen, each with why.
 var excused = map[Warning]string{
-	doubtLane:       "outside auto the owner decides",
+	doubtLane:       "a preview the owner made; AtOnce takes no other lane outside auto",
 	doubtUnsure:     "the preview shows the release he takes, in place of a match of 95 %",
 	doubtUnsearched: "a moved folder is searched again; its preview holds until then",
 	doubtUnsettled:  "a changed folder makes the preview stale, and the ask is dropped",
@@ -66,6 +66,14 @@ func doubts(f model.Found, c model.Candidate, sure int) (out []Warning) {
 	add(len(f.Candidates) == 0 || c.Unscored != "" || c.Untold || !match.Sure(c.Match, sure), doubtUnsure)
 	add(f.Tries == unsearched, doubtUnsearched)
 	return out
+}
+
+// AtOnce says whether the one button for all may take the album: one of auto or
+// preview with nothing against it. Those of prepare and bootleg the owner stores
+// one by one; a pass imports neither.
+func (r Result) AtOnce() bool {
+	lane, _, _ := strings.Cut(r.Folder, "/")
+	return (lane == autoLane || lane == previewLane) && len(r.Warnings()) == 0
 }
 
 // Warnings are those that hold for the folder, the most serious first; none

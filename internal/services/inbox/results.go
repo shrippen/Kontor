@@ -154,7 +154,7 @@ func (s *Service) stand(r *Result, planned model.Preview) {
 // hang is what hangs on the preview of an askable folder.
 func (s *Service) hang(r *Result, planned model.Preview) {
 	r.PlanID = planned.ID
-	r.Stale = planned.ID != 0 && (outdated(r.Found, planned) || s.orders.written(r.Folder, planned.ID))
+	r.Stale = planned.ID != 0 && s.isStale(r.Found, planned)
 	r.Computing = r.Computing || s.computing(r.Folder)
 	if planned.ID != 0 { // a preview of the owner holds the folder
 		r.Auto, r.Blocked = false, ""
@@ -181,6 +181,12 @@ func (s *Service) offer(r *Result) (model.Change, error) {
 		r.Joins = planned.Folder
 	}
 	return planned, err
+}
+
+// isStale says whether a preview of the folder holds no longer, as its row has
+// it: outdated, or written past, as an order for all found.
+func (s *Service) isStale(f model.Found, planned model.Preview) bool {
+	return outdated(f, planned) || s.orders.written(f.Folder, planned.ID)
 }
 
 // Seen is the preview the row shows for storing together with others:

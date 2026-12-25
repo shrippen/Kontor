@@ -27,6 +27,7 @@ type inboxView struct {
 	Unlisted   []string   // folders not listed, as their search fails
 	Books      []books.Arrival
 	Unready    []string // libraries of Books that take nothing in now, and why
+	ShutBooks  []shutLibrary
 	Asked      bool
 	Taken      int
 	Skipped    int
@@ -55,6 +56,12 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	}
 	view := inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels, Unready: s.books.Refused(), Libraries: s.books.Names()}
 	view.Art = inboxArt(r.URL.Query().Get(artKey))
+	if view.Art == artBooks {
+		if view.ShutBooks, err = s.shutBooks(); err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
 	view.QueueLimit = jobs.Limit
 	view.LeftOut = stillLeftOut(results, s.inbox.LeftOut())
 	for _, r := range results {
@@ -132,6 +139,26 @@ func (s *server) store(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+}
+
+// shutLibrary is a library of audiobooks with folders nobody may look into.
+type shutLibrary struct {
+	Name    string
+	Folders int
+}
+
+// shutBooks are the libraries of audiobooks that cannot be read in full.
+func (s *server) shutBooks() (out []shutLibrary, err error) {
+	for _, name := range s.books.Names() {
+		shut, err := s.books.Shut(name)
+		if err != nil {
+			return nil, err
+		}
+		if n := len(shut.Told()); n > 0 {
+			out = append(out, shutLibrary{name, n})
+		}
+	}
+	return out, nil
 }
 
 // stillLeftOut are the folders the orders for all left out that the button for

@@ -1,7 +1,6 @@
 package web_test
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -13,8 +12,6 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
-	"kontor/internal/services/inbox"
-	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
 
@@ -104,28 +101,17 @@ func TestInboxRowNames(t *testing.T) {
 // The one button for all is checked by the server too: a folder with a warning
 // is skipped, unless the owner ticked it.
 func TestInboxStoreClean(t *testing.T) {
-	d := testkit.Database(t)
-	folders := testkit.Folders(t)
-	testkit.Album(t, folders, "bootleg/Live", ".flac", 2)
-	testkit.Album(t, folders, "bootleg/Many", ".flac", 5)
-	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, sungLyrics{})
-	if err := in.Pass(context.Background(), time.Now().Add(2*neverQuiet), inbox.OnlySearch); err != nil {
-		t.Fatal(err)
-	}
-	searchedNow(t, d)
-	watching(t, in)
-	both := url.Values{"pick": {pickOf("0", "bootleg/Live"), pickOf("0", "bootleg/Many")}}
-	if status, _ := postLocation(t, server, manyPreview, both); status != http.StatusSeeOther {
-		t.Fatal(status)
-	}
-	picks := shownPicks(t, server, 2)
-
+	// Of preview: the button for all takes nothing of bootleg.
+	server, d, _, picks := storeWorld(t, []previewed{
+		{"preview/A", "11111111-1111-1111-1111-111111111111", "A", "Bo/A"},
+		{"preview/B", "22222222-2222-2222-2222-222222222222", "B", "Bo/B"},
+	})
 	matches := repos.NewMatches(d)
 	all, err := matches.All()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cut := all["bootleg/Many"]
+	cut := all["preview/B"]
 	cut.Damaged = []model.Damaged{{File: "01.flac", What: model.Cut}}
 	if err := matches.Set(cut); err != nil {
 		t.Fatal(err)

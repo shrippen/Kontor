@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"kontor/internal/match"
@@ -92,7 +93,7 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 	// before the albums were kept has none: they come from the files.
 	if f.Albums == nil {
 		if f.Albums, err = s.albumsOf(f.Folder); err != nil {
-			return s.outcome(ctx, f, "import", err, retryLater)
+			return s.outcome(ctx, f, workImport, err, retryLater)
 		}
 		if err := s.matches.Set(f); err != nil {
 			return err
@@ -203,7 +204,7 @@ func sureOne(c model.Candidate, sure int) bool {
 // ctx ending and a library that cannot be written stop the pass.
 func (s *Service) importOne(ctx context.Context, f model.Found, release string) error {
 	if err := s.importAs(ctx, f.Folder, release); err != nil {
-		return s.outcome(ctx, f, "import", err, retryLater)
+		return s.outcome(ctx, f, workImport, err, retryLater)
 	}
 	slog.Info("album import done", "folder", f.Folder)
 
@@ -221,6 +222,23 @@ const (
 	// failure is shown as the folder's problem.
 	retryNever
 )
+
+// The kinds of work on an album; the problem of a failed one begins with its
+// name: "import: no space".
+const (
+	workImport  = "import"
+	workPreview = "preview"
+	workMove    = "move"
+	workDelete  = "delete"
+	workSplit   = "split"
+)
+
+// Attempted says whether the folder's problem is one of work tried on the album,
+// not of its search, nor why a pass left it.
+func (r Result) Attempted() bool {
+	what, _, _ := strings.Cut(r.Problem, ":")
+	return slices.Contains([]string{workImport, workPreview, workMove, workDelete, workSplit}, what)
+}
 
 // outcome handles the end of the work "what" on one album. ctx ending and
 // a library that cannot be written stop the pass. A failure to reach

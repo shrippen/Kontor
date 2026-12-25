@@ -17,10 +17,11 @@
 {{with $list}}
 {{if and (eq .Art "musik") (not .Music) (not $v.Data.Unlisted)}}<p>{{t $l "inbox.empty.music"}}</p>{{end}}
 {{if and (eq .Art "hoerbuecher") (not .Books)}}<p>{{t $l "inbox.empty.books"}}</p>{{end}}
-{{with $.Shut}}<article class="hint-card is-row" data-tier="yellow">
+{{if eq .Art "hoerbuecher"}}{{range $v.Data.ShutBooks}}<p class="callout callout-warn">{{t $l "shut.strip" (num $l .Folders)}} <a href="{{careURL .Name}}">{{t $l "nav.upkeep"}}</a></p>{{end}}
+{{else}}{{with $.Shut}}<article class="hint-card is-row" data-tier="yellow">
   <div class="row-main"><span class="title">{{t $l "inbox.libshut"}}</span>
-    <span class="meta">{{t $l "inbox.why.shut"}}: {{range $i, $f := .}}{{if lt $i 5}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}{{end}}{{if gt (len .) 5}} …{{end}}</span></div>
-  <div class="actions"><a class="btn btn-outline btn-sm" href="/wartung#grund">{{t $l "nav.upkeep"}}</a></div></article>{{end}}
+    <span class="meta break">{{t $l "inbox.why.shut"}}: {{range $i, $f := .}}{{if lt $i 5}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}{{end}}{{if gt (len .) 5}} …{{end}}</span></div>
+  <div class="actions"><a class="btn btn-outline btn-sm" href="/wartung#grund">{{t $l "nav.upkeep"}}</a></div></article>{{end}}{{end}}
 {{if .Ready}}<section id="bereit"><div class="page-head"><h2>{{t $l "inbox.block.ready"}}</h2>
   {{if and $v.Data.Pick .AtOnce}}<form method="post" action="/eingang/einlagern-alle"><input type="hidden" name="nur" value="warnlos">{{range .Picks}}<input type="hidden" name="pick" value="{{.}}">{{end}}<button class="btn btn-accent">{{t $l "inbox.storeall" (num $l (len .Picks))}}</button></form>{{end}}</div>
   <ul class="feed">{{range .Ready}}{{template "inbox-row" (list $v .)}}{{end}}</ul></section>{{end}}

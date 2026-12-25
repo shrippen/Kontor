@@ -320,6 +320,9 @@ func saidOnce(t *testing.T, body string) {
 	t.Helper()
 	const sentence = "darf einen Ordner der Bibliothek nicht lesen"
 	top, rows, _ := strings.Cut(body, `id="bereit"`)
+	if !strings.Contains(top, `class="meta break"`) {
+		t.Error("a long folder name would not wrap")
+	}
 	if strings.Count(top, sentence) != 1 || !strings.Contains(top, "<code>Bo (alt)</code>") || !strings.Contains(top, `href="/wartung#grund"`) {
 		t.Errorf("above the albums:\n%s", top)
 	}

@@ -142,7 +142,7 @@ func (s *Service) AskCleanStores(plans []Plan) (taken, skipped int, err error) {
 
 // clean says whether the preview id of the row may be stored unasked.
 func clean(r Result, id int64) bool {
-	return r.Askable && id != 0 && r.Seen() == id && len(r.Warnings()) == 0
+	return r.Askable && id != 0 && r.Seen() == id && r.AtOnce()
 }
 
 // storeAll stores one album after the other. What fails on an album leaves
@@ -214,7 +214,7 @@ func (s *Service) stillClean(ctx context.Context, f model.Found, id int64) (bool
 	// Searched before the albums were kept: they come from the files (E-12).
 	if f.Albums == nil {
 		if f.Albums, err = s.albumsOf(f.Folder); err != nil {
-			return false, s.outcome(ctx, f, "import", err, retryLater)
+			return false, s.outcome(ctx, f, workImport, err, retryLater)
 		}
 		if err := s.matches.Set(f); err != nil {
 			return false, err

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"testing"
 	"time"
@@ -83,10 +84,19 @@ func inLibrary(album model.Album) arrange {
 	return func(t *testing.T, w *waitWorld, _ string) { must(t, w.albums.Put([]model.Entry{{Album: album}})) }
 }
 
-func closed(sub string) arrange {
-	return func(t *testing.T, w *waitWorld, _ string) {
-		testkit.Close(t, filepath.Join(w.folders[model.RootInbox], sub))
+// closedLane takes the right to look into the lane of the folder.
+func closedLane(t *testing.T, w *waitWorld, folder string) {
+	testkit.Close(t, filepath.Join(w.folders[model.RootInbox], path.Dir(folder)))
+}
+
+func closedInbox(t *testing.T, w *waitWorld, _ string) { testkit.Close(t, w.folders[model.RootInbox]) }
+
+// best is the release a row stands for, one added where the search found none.
+func best(f *model.Found) *model.Candidate {
+	if len(f.Candidates) == 0 {
+		f.Candidates = []model.Candidate{{ReleaseID: foggy, Match: 99}}
 	}
+	return &f.Candidates[0]
 }
 
 func writtenTo(t *testing.T, w *waitWorld, folder string) {
@@ -105,26 +115,25 @@ type state struct {
 	pass    bool    // a pass imports it
 	button  bool    // the button stores it
 	why     Warning // excused: why the button may, though a pass does not
-	folder  string  // auto/Fog if empty
 	release string  // of the preview; foggy if empty
 	unkept  bool    // the library was never adopted
 	user    bool    // needs a user who can be refused
 	loud    bool    // the pass comes before the folder is quiet
+	folder  string  // set by the test: the lane under test
 }
 
 // states are all of them, with who takes the album in each.
 func states() []state {
 	return []state{
 		{name: "sure", pass: true, button: true},
-		{name: "outside auto", folder: "preview/Fog", button: true, why: doubtLane},
-		{name: "below sure", arrange: changed(func(f *model.Found) { f.Candidates[0].Match = 0.5 }), button: true, why: doubtUnsure},
-		{name: "told by sound only", arrange: changed(func(f *model.Found) { f.Candidates[0].Untold = true }), button: true, why: doubtUnsure},
+		{name: "below sure", arrange: changed(func(f *model.Found) { best(f).Match = 0.5 }), button: true, why: doubtUnsure},
+		{name: "told by sound only", arrange: changed(func(f *model.Found) { best(f).Untold = true }), button: true, why: doubtUnsure},
 		// A pass searches a moved folder first, and then imports it.
 		{name: "moved, not searched", arrange: changed(func(f *model.Found) { f.Tries = unsearched }), pass: true, button: true},
 		{name: "written to", arrange: writtenTo, loud: true},
 		{name: "several albums", arrange: changed(func(f *model.Found) { f.Albums = []model.Group{{Name: "a", Files: "1"}, {Name: "b", Files: "2"}} })},
 		{name: "damaged", arrange: changed(func(f *model.Found) { f.Damaged = []model.Damaged{{File: "01.flac", What: model.Cut}} })},
-		{name: "lacking", arrange: changed(func(f *model.Found) { f.Candidates[0].Missing = 1 })},
+		{name: "lacking", arrange: changed(func(f *model.Found) { best(f).Missing = 1 })},
 		{name: "lacking a disc, typed", arrange: changed(func(f *model.Found) { f.Candidates = nil }), release: twoDisc},
 		{name: "failed", arrange: changed(func(f *model.Found) { f.Problem = "import: no space" })},
 		{name: "target taken", arrange: changed(func(f *model.Found) { f.Problem, f.Existing = "import: taken", "Ann/x" })},
@@ -135,9 +144,47 @@ func states() []state {
 		{name: "import hung", arrange: tried(model.StateRunning)},
 		{name: "library folder shut", arrange: shutInLibrary},
 		{name: "library not adopted", unkept: true},
-		{name: "lane shut", arrange: closed("auto"), user: true},
-		{name: "inbox shut", arrange: closed("."), user: true},
+		{name: "lane shut", arrange: closedLane, user: true},
+		{name: "inbox shut", arrange: closedInbox, user: true},
 	}
+}
+
+// in is the state of an album in a lane, with who takes it there.
+func (s state) in(lane string) state {
+	s.folder = lane + "/Fog"
+	if s.release == "" {
+		s.release = foggy
+	}
+	if lane == bootlegLane {
+		s.release = "" // as it is (E-03)
+	}
+
+	s.button = s.button && (lane == autoLane || lane == previewLane)
+	if lane != autoLane {
+		s.pass, s.why = false, doubtLane
+	}
+	return s
+}
+
+// check holds the pass and the button against what the state expects.
+func (s state) check(t *testing.T) {
+	run := func(t *testing.T) {
+		if got := s.passes(t); got != s.pass {
+			t.Errorf("a pass imports: %v", got)
+		}
+		got := s.stores(t)
+		if got != s.button {
+			t.Errorf("the button stores: %v", got)
+		}
+		if got && !s.pass && excused[s.why] == "" {
+			t.Error("the button stores what a pass leaves, with no reason excused")
+		}
+	}
+	if s.user {
+		testkit.AsUser(t, run)
+		return
+	}
+	run(t)
 }
 
 // world is a fresh one for the state, not yet brought into it.
@@ -180,35 +227,14 @@ func (s state) stores(t *testing.T) bool {
 	return w.audioIn(t) > 0
 }
 
-// Over every state, the one button for all stores no album a pass leaves,
-// but for a reason excused with why.
+// Over every lane and state, the one button for all stores no album a pass
+// leaves, but for a reason excused with why. A pass takes from auto only, the
+// button from auto and preview only.
 func TestButtonAsPass(t *testing.T) {
-	for _, s := range states() {
-		if s.folder == "" {
-			s.folder = "auto/Fog"
+	for _, lane := range []string{autoLane, previewLane, waitLane, bootlegLane} {
+		for _, s := range states() {
+			t.Run(lane+"/"+s.name, func(t *testing.T) { s.in(lane).check(t) })
 		}
-		if s.release == "" {
-			s.release = foggy
-		}
-		t.Run(s.name, func(t *testing.T) {
-			check := func(t *testing.T) {
-				if got := s.passes(t); got != s.pass {
-					t.Errorf("a pass imports: %v", got)
-				}
-				got := s.stores(t)
-				if got != s.button {
-					t.Errorf("the button stores: %v", got)
-				}
-				if got && !s.pass && excused[s.why] == "" {
-					t.Error("the button stores what a pass leaves, with no reason excused")
-				}
-			}
-			if s.user {
-				testkit.AsUser(t, check)
-				return
-			}
-			check(t)
-		})
 	}
 
 	// A preview of the owner holds the folder from a pass, and is what the button stores.
@@ -220,4 +246,21 @@ func TestButtonAsPass(t *testing.T) {
 			t.Error("a pass imports a previewed folder")
 		}
 	})
+}
+
+// A preview a job found written past is stale for the row, and so "Vorschau
+// für Gewählte" makes a new one.
+func TestPreviewManyAfterWrite(t *testing.T) {
+	w := fogWorld(t, "preview/Fog", true)
+	must(t, w.previewLocked(context.Background(), w.row(t, "preview/Fog"), foggy, PreviewAdd, ""))
+	planned, err := w.changes.Planned("preview/Fog")
+	must(t, err)
+	if taken, _, err := w.AskPreviews([]string{"preview/Fog"}); err != nil || taken != 0 {
+		t.Fatalf("a current preview: %d taken, %v", taken, err)
+	}
+
+	w.orders.write("preview/Fog", planned.ID)
+	if taken, _, err := w.AskPreviews([]string{"preview/Fog"}); err != nil || taken != 1 {
+		t.Errorf("a stale preview: %d taken, %v", taken, err)
+	}
 }

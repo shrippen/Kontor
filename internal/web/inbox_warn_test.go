@@ -40,6 +40,8 @@ func TestInboxAtOnce(t *testing.T) {
 		ready("preview/short", func(r *inbox.Result) { r.Candidates[0].Missing = 2 }),
 		ready("preview/again", func(r *inbox.Result) { r.Problem = "import: input/output error" }),
 		ready("preview/taken", func(r *inbox.Result) { r.Problem, r.Existing = "import: taken", "Bo/x" }),
+		ready("bootleg/Live", func(r *inbox.Result) { r.Bootleg = true }),
+		ready("prepare/Fog", nil),
 		ready("preview/unnamed", func(r *inbox.Result) { r.Candidates, r.Problem = nil, "the tags name no album or no artist" }),
 		ready("preview/unchecked", func(r *inbox.Result) { r.Damaged = nil }),
 		ready("preview/undone", func(r *inbox.Result) { r.Import = model.StateUndone }),
@@ -65,6 +67,7 @@ func TestInboxAtOnce(t *testing.T) {
 		"preview/again":     {"inbox.label.tried", "warn"},
 		"preview/taken":     {"inbox.label.taken", "warn"},
 		"preview/unnamed":   {"inbox.problem", "warn"}, // nothing was tried
+		"bootleg/Live":      {"inbox.label.bootleg", ""},
 		"preview/all":       {"inbox.label.damaged", "warn"},
 	}
 	for _, row := range list.Ready {
@@ -90,21 +93,40 @@ func TestInboxAtOnce(t *testing.T) {
 // What went wrong is said by the label; its raw text stands only behind the
 // button.
 func TestInboxRowNoRawText(t *testing.T) {
-	for raw, r := range map[string]inbox.Result{
-		"import: input/output error": ready("preview/again", func(r *inbox.Result) { r.Problem = "import: input/output error" }),
-		"import: taken":              ready("preview/taken", func(r *inbox.Result) { r.Problem, r.Existing = "import: taken", "Bo/x" }),
-		"the tags name no album":     ready("preview/unnamed", func(r *inbox.Result) { r.Candidates, r.Problem = nil, "the tags name no album" }),
+	// bare is a row without a release, as in bootleg.
+	bare := func(folder, problem string) inbox.Result {
+		return ready(folder, func(r *inbox.Result) {
+			r.Candidates, r.Problem, r.Bootleg = nil, problem, strings.HasPrefix(folder, "bootleg/")
+		})
+	}
+	const tried, problem = ">letzter Versuch gescheitert</span>", ">Problem</span>"
+	for _, c := range []struct {
+		raw, says string // what the row holds
+		r         inbox.Result
+	}{
+		{"import: input/output error", tried, ready("preview/again", func(r *inbox.Result) { r.Problem = "import: input/output error" })},
+		{"import: taken", ">Ziel belegt</span>", ready("preview/taken", func(r *inbox.Result) { r.Problem, r.Existing = "import: taken", "Bo/x" })},
+		{"the tags name no album", problem, bare("preview/unnamed", "the tags name no album")},
+		{"import: no space", tried, bare("bootleg/Live", "import: no space")},
+		{"preview: no answer", tried, bare("preview/typed", "preview: no answer")},
+		// A pass left it, without a try.
+		{"this release is in the library already", ">doppelt</span>", ready("auto/there", func(r *inbox.Result) {
+			r.Problem, r.There = "this release is in the library already: Bo/x", &inbox.There{Folder: "Bo/x", Kind: inbox.ThereRelease}
+		})},
 	} {
 		var page strings.Builder
-		if err := parse()["eingang"].Execute(&page, view{Page: "eingang", Lang: i18n.Lang("de"), Data: inboxView{Results: []inbox.Result{r}}}); err != nil {
+		if err := parse()["eingang"].Execute(&page, view{Page: "eingang", Lang: i18n.Lang("de"), Data: inboxView{Results: []inbox.Result{c.r}}}); err != nil {
 			t.Fatal(err)
 		}
 		row, behind, _ := strings.Cut(page.String(), "<details class=\"actions\"")
-		if strings.Contains(row, raw) || !strings.Contains(behind, raw) || strings.Contains(row, ">Problem</span>") != (r.Candidates == nil) {
-			t.Errorf("%s: the row says:\n%s", r.Folder, row)
+		if strings.Contains(row, c.raw) || !strings.Contains(behind, c.raw) || !strings.Contains(row, c.says) {
+			t.Errorf("%s: the row says:\n%s", c.r.Folder, row)
 		}
-		if r.Candidates == nil && strings.Contains(row, "letzter Versuch") {
-			t.Errorf("%s: nothing was tried:\n%s", r.Folder, row)
+		if c.says != tried && strings.Contains(row, "letzter Versuch") {
+			t.Errorf("%s: nothing was tried:\n%s", c.r.Folder, row)
+		}
+		if c.says != problem && strings.Contains(row, problem) {
+			t.Errorf("%s: a bare problem:\n%s", c.r.Folder, row)
 		}
 	}
 }

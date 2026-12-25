@@ -223,7 +223,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 		s.recheck() // else the new preview is not ready to be stored
 	}
 	if err != nil || f.Problem == "" {
-		return s.outcome(ctx, f, "preview", err, retryNever)
+		return s.outcome(ctx, f, workPreview, err, retryNever)
 	}
 
 	// A plan that works lifts the problem an earlier try left.
@@ -231,7 +231,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 	if err := s.matches.Set(f); err != nil {
 		return err
 	}
-	return s.outcome(ctx, f, "preview", nil, retryNever)
+	return s.outcome(ctx, f, workPreview, nil, retryNever)
 }
 
 // storeLocked carries out the plan the owner saw, if it is still the
@@ -255,7 +255,7 @@ func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) erro
 		return err
 	}
 	if err := s.changes.Apply(id); err != nil {
-		return s.outcome(ctx, f, "import", err, retryLater)
+		return s.outcome(ctx, f, workImport, err, retryLater)
 	}
 	slog.Info("album import done", "folder", f.Folder)
 	return s.leftovers(ctx, f, planned)

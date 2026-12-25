@@ -122,7 +122,7 @@ func (l *inboxList) add(stage model.Stage, row inboxRow) {
 }
 
 // atOnce says whether the one button for all takes an album.
-func atOnce(r inbox.Result) bool { return r.Stage() == model.StageReady && len(r.Warnings()) == 0 }
+func atOnce(r inbox.Result) bool { return r.Stage() == model.StageReady && r.AtOnce() }
 
 // AtOnce says whether the ready albums get one button for all of them.
 func (l inboxList) AtOnce() bool { return len(l.Picks) >= storeAtOnce }
@@ -143,13 +143,15 @@ func (r inboxRow) Label() rowLabel {
 		return rowLabel{"inbox.import.applied", pill(m.Import)}
 	case m.Import != "" && m.Import != model.StateUndone:
 		return rowLabel{"inbox.import." + string(m.Import), "bad"}
-	case m.Problem != "" && r.untried():
-		return rowLabel{"inbox.problem", "warn"}
 	}
-	if warnings := m.Warnings(); len(warnings) > 0 {
+	if warnings := r.shown(); len(warnings) > 0 {
 		return warned(leading(warnings))
 	}
 	switch {
+	case m.Problem != "":
+		return rowLabel{"inbox.problem", "warn"}
+	case m.Bootleg && m.Stage() == model.StageReady:
+		return rowLabel{"inbox.label.bootleg", ""}
 	case m.Stage() == model.StageReady:
 		return rowLabel{"inbox.label.ready", "ok"}
 	case m.Stale:
@@ -186,19 +188,19 @@ func warned(w inbox.Warning) rowLabel {
 	return rowLabel{"inbox.label." + string(w), "warn"}
 }
 
-// untried says whether the folder's problem came before anything was tried on
-// an album: its search found none, or nobody may look into it.
-func (r inboxRow) untried() bool {
-	m := r.Music
-	return m.Shut() != "" || len(m.Candidates) == 0 && m.Existing == ""
+// shown are the warnings a row says: a failed try only where one was made.
+func (r inboxRow) shown() []inbox.Warning {
+	return slices.DeleteFunc(r.Music.Warnings(), func(w inbox.Warning) bool {
+		return w == inbox.WarnFailed && !r.Music.Attempted()
+	})
 }
 
 // Also are the warnings of a folder its label does not say.
 func (r inboxRow) Also() (keys []string) {
 	label := r.Label()
-	for _, w := range r.Music.Warnings() {
-		// A shut library is told once above the list; a failed try needs one.
-		if w == inbox.WarnShut || w == inbox.WarnFailed && r.untried() {
+	for _, w := range r.shown() {
+		// A shut library is told once above the list.
+		if w == inbox.WarnShut {
 			continue
 		}
 		if one := warned(w); one != label {
