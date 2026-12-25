@@ -21,7 +21,7 @@ const (
 // too, but those do not run with the race detector.
 func TestListVariants(t *testing.T) {
 	d := testkit.Database(t)
-	bookFolders[d] = map[string]files.Folders{"novels": testkit.Folders(t)}
+	keep(t, bookFolders, d, map[string]files.Folders{"novels": testkit.Folders(t)})
 	albums := repos.NewAlbums(d)
 	if err := albums.Put([]model.Entry{credit("Ann/One", "Ann", annID, groupID(1))}); err != nil {
 		t.Fatal(err)

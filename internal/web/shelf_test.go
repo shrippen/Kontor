@@ -17,7 +17,7 @@ import (
 // mixed by time. Without either it says what to do first.
 func TestShelfPage(t *testing.T) {
 	d := testkit.Database(t)
-	bookFolders[d] = map[string]files.Folders{"Novels": testkit.Folders(t)}
+	keep(t, bookFolders, d, map[string]files.Folders{"Novels": testkit.Folders(t)})
 	albums, novels := repos.NewAlbums(d), repos.NewBooks(d, "Novels")
 	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
 	shows, _ := visit(t, server)
@@ -78,7 +78,7 @@ func TestShelfPage(t *testing.T) {
 // kind is said as one.
 func TestShelfNames(t *testing.T) {
 	d := testkit.Database(t)
-	bookFolders[d] = map[string]files.Folders{"Novels": testkit.Folders(t)}
+	keep(t, bookFolders, d, map[string]files.Folders{"Novels": testkit.Folders(t)})
 	albums := repos.NewAlbums(d)
 	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
 	nameless := credit("Ann/Sea", "Ann", annID, groupID(1))
