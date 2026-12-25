@@ -293,7 +293,8 @@ func (r *Changes) NotOver() (out model.NotOver, err error) {
 }
 
 // Failed counts, by library, the albums and books whose newest change failed: it went
-// back and they are as before. An import is told in the inbox.
+// back and they are as before. An import is told in the inbox. Newest is the last one
+// planned: when a change was carried out is not stored.
 //
 //	move Ann/x ─► Ann/Fog  failed: about what is in Ann/x, else about both folders
 func (r *Changes) Failed() (map[string]model.NotOver, error) {

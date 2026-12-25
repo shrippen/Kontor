@@ -35,6 +35,23 @@ func TestTiles(t *testing.T) {
 	}
 }
 
+// What went wrong is said also where there is something to tidy up.
+func TestTileWrongToo(t *testing.T) {
+	const wrong = "Etwas hat nicht geklappt."
+	for want, c := range map[string]model.Count{
+		wrong:                   {},
+		wrong + " 1 ohne Cover": {All: 1, Coverless: 1},
+		wrong + " 5 im falschen Ordner, 9 ohne Cover": {All: 45, Misplaced: 5, Coverless: 9},
+		wrong + " Sieh nach, was auffällt.":           {All: 3},
+	} {
+		state := verdict{troubles: troubles{NotOver: model.NotOver{Count: 1, Oldest: 1}}}
+		tiles := view{Lang: "de", Menu: menu.Counts{Upkeep: c}}.Tiles(state, watch.Doubt{})
+		if got := tiles[len(tiles)-1].Say; got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
 // A date says as much as is known, as people write it.
 func TestDay(t *testing.T) {
 	for date, want := range map[string]string{"2026-12-03": "03.12.2026", "2026-12": "12.2026", "2026": "2026", "": ""} {

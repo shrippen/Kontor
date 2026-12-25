@@ -58,15 +58,18 @@ func (v view) sayNews(c model.Count, doubt watch.Doubt) string {
 }
 
 // sayUpkeep names folders and covers, which most entries lack: "5 Ordner, 9
-// ohne Cover". Other findings alone are not told apart.
+// ohne Cover". Other findings alone are not told apart. What went wrong comes first.
 func (v view) sayUpkeep(c model.Count, state verdict) string {
+	wrong := i18n.T(v.Lang, "tile.upkeep.wrong")
 	switch {
 	case c.All == 0 && state.Fine():
 		return i18n.T(v.Lang, "tile.upkeep.none")
 	case c.All == 0 && state.Any():
-		return i18n.T(v.Lang, "tile.upkeep.wrong")
+		return wrong
 	case c.All == 0:
 		return i18n.T(v.Lang, "tile.upkeep.unread")
+	case state.Any():
+		return wrong + " " + v.sayUpkeep(c, verdict{})
 	case c.Misplaced+c.Coverless == 0:
 		return i18n.T(v.Lang, "tile.upkeep.other")
 	}
