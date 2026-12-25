@@ -83,7 +83,7 @@ func TestBackupGoneDuringUndo(t *testing.T) {
 		writer := &swappingWriter{Writer: apply.New(w.folders, apply.Writable), before: 1, swap: func() { w.unplug(t) }}
 		_, err := w.service(writer).Undo(planned.ID)
 		mark := filepath.Join(w.folders[model.RootBackup], fmt.Sprintf("%sopen-%d", model.OwnPrefix, w.newest(t).ID))
-		if err == nil || !strings.HasSuffix(err.Error(), "make the empty file "+mark) {
+		if err == nil || !strings.HasSuffix(err.Error(), "the empty file "+mark) {
 			t.Errorf("%s: %v", entry, err)
 		}
 		if state := w.newest(t).State; state != model.StateRunning {
@@ -247,7 +247,13 @@ func TestBackupMarkUntilEnd(t *testing.T) {
 	if _, err := w.service(writer).Undo(planned.ID); err != nil {
 		t.Fatal(err)
 	}
-	if unmarked != 2 {
+
+	// One that is taken back ends too.
+	failed := w.retirement(t, "Sea")
+	if err := w.service(&failingOnce{Writer: writer, at: 0, then: writer}).Apply(failed.ID); !errors.Is(err, testkit.ErrFail) {
+		t.Fatal(err)
+	}
+	if unmarked != 3 {
 		t.Errorf("%d unmarked", unmarked)
 	}
 }

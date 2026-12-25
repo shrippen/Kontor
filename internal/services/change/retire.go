@@ -55,7 +55,7 @@ func (s *Service) sameBackup(change model.Change) error {
 	mark, marked, err := s.writer.MarkedOpen(change.ID)
 	if err == nil && !marked {
 		// A mark removed by hand: the owner can make it anew.
-		err = fmt.Errorf("%w If only its mark is gone, make the empty file %s", errBackupAway, mark)
+		err = fmt.Errorf("%w Only if your other files are in that folder: make its lost mark anew, the empty file %s", errBackupAway, mark)
 	}
 	if err != nil {
 		return fmt.Errorf("change %d: %w", change.ID, err)
