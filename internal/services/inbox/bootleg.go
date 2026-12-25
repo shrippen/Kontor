@@ -72,16 +72,21 @@ func (s *Service) asRead(unit model.Found) (bootleg, bool) {
 	return read, ok && same(read.unit, unit)
 }
 
-// forget drops what was read of folders that are gone from the inbox; one
-// that cannot be seen now stays.
+// forget drops what was read, or could not be, of folders that are gone from
+// the inbox; one that cannot be seen now stays.
 func (s *Service) forget(current map[string]model.Found, shut model.ShutSet) {
-	s.bootlegs.mu.Lock()
-	defer s.bootlegs.mu.Unlock()
-
-	maps.DeleteFunc(s.bootlegs.by, func(folder string, _ bootleg) bool {
+	gone := func(folder string) bool {
 		_, ok := current[folder]
 		return !ok && !shut.Touches(folder)
-	})
+	}
+
+	s.bootlegs.mu.Lock()
+	defer s.bootlegs.mu.Unlock()
+	maps.DeleteFunc(s.bootlegs.by, func(folder string, _ bootleg) bool { return gone(folder) })
+
+	s.misread.mu.Lock()
+	defer s.misread.mu.Unlock()
+	maps.DeleteFunc(s.misread.by, func(folder string, _ attempt) bool { return gone(folder) })
 }
 
 // recall gives the row of a bootleg what its files say, for the comparison

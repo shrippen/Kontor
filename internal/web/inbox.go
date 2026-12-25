@@ -41,6 +41,20 @@ type inboxView struct {
 	Limit      int64    // the most bytes one upload may hold
 }
 
+// musicCoverPath serves the covers of the music in the inbox.
+const musicCoverPath = "/eingang/cover"
+
+// musicCoverAt is the address of the cover of a folder of the music in the
+// inbox; sum tells a browser that it is another picture.
+func musicCoverAt(folder, sum string) string {
+	return musicCoverPath + "?" + url.Values{folderField: {folder}, "v": {sum}}.Encode()
+}
+
+func (s *server) musicCover(w http.ResponseWriter, r *http.Request) {
+	thumb, err := s.inbox.Cover(r.URL.Query().Get(folderField))
+	s.picture(w, r, thumb, err)
+}
+
 // inboxPage lists the folders in auto, preview, prepare and bootleg with the releases the
 // background search found (E-06, E-07). It reads only what is stored.
 func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
