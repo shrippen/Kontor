@@ -134,6 +134,18 @@ func TestAutoLockedShelf(t *testing.T) {
 		"a folder in Latin-1":     {noSound("J\xf6rg/\xdcbung/x.aax"), model.HeldName},
 		"a file in Latin-1":       {noSound("Eve/Rain/\xdcbung.mp4"), model.HeldName},
 		"no book, but in Latin-1": {noSound("Eve/\xdcbung/x.txt"), ""},
+		"beside discs": {func(t *testing.T, w intake) {
+			tagged("Ann Lee/Rain/CD1/1.mp3", with("ALBUM", "Rain", "ASIN", "B000000008"))(t, w)
+			noSound("Ann Lee/Rain/Bonus.mp4")(t, w)
+		}, ""},
+		"beside discs, in Latin-1": {func(t *testing.T, w intake) {
+			tagged("Eve/Rain/CD1/1.mp3", model.Tags{"ALBUM": {"Rain"}, "ARTIST": {"Eve"}, "ASIN": {"B000000008"}})(t, w)
+			noSound("Eve/Rain/\xdcbung.mp4")(t, w)
+		}, ""},
+		"on a disc of its own": {func(t *testing.T, w intake) {
+			tagged("Eve/Fog/CD1/1.mp3", model.Tags{"ALBUM": {"Rain"}, "ARTIST": {"Eve"}, "ASIN": {"B000000008"}})(t, w)
+			noSound("Eve/Fog/CD2/1.aax")(t, w)
+		}, model.HeldTwin},
 	} {
 		t.Run(name, func(t *testing.T) { t.Parallel(); c.check(t) })
 	}

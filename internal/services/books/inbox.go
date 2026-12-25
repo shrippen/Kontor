@@ -26,6 +26,10 @@ import (
 // m4b is the format every book is taken in as.
 const m4b = ".m4b"
 
+// awayKept is how long all is kept of a book whose folder is gone: a disk may be back
+// only after days.
+const awayKept = 30 * 24 * time.Hour
+
 // errNowhere is a folder that cannot be read, for its link has no end.
 var errNowhere = errors.New("a link to nothing")
 
@@ -253,6 +257,10 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 	if err != nil {
 		return none, err
 	}
+	away, err := s.in.Waiting.Away()
+	if err != nil {
+		return none, err
+	}
 
 	out := none
 	var errs []error
@@ -263,34 +271,78 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 			out = some
 		}
 	}
-	before := map[string]model.WaitingBook{}
-	for _, book := range waiting {
+	before, lost := map[string]model.WaitingBook{}, []model.WaitingBook{}
+	for _, book := range slices.Concat(waiting, away) {
 		before[book.Folder] = book
 		_, here := units[book.Folder]
 		// Nobody knows what lies in the folder of a library that cannot be read.
 		if here || units[path.Dir(book.Folder)].err != nil {
 			continue
 		}
-		done, err := s.in.Waiting.Gone(look, book.Folder)
+		done, err := s.gone(look, book, now)
 		note(book.Folder, done, err)
+		lost = append(lost, book)
 	}
 	for folder, one := range units {
 		if ctx.Err() != nil {
 			return none, ctx.Err()
 		}
 		if one.quiet(now.Add(-s.in.Quiet)) {
-			done, err := s.wait(ctx, look, folder, one, before[folder])
+			done, err := s.wait(ctx, look, folder, one, before[folder], lost)
 			note(folder, done, err)
 		}
 	}
 	return out, errors.Join(append(errs, s.tidy())...)
 }
 
+// gone takes a book off the list whose folder is not there. It may be back, also with
+// others of its files, so it is noted whether it is the owner's:
+//
+//	the disk of the inbox is not mounted, a folder is moved for a while
+func (s *Service) gone(look repos.Look, book model.WaitingBook, now time.Time) (done bool, err error) {
+	if !book.Gone.IsZero() {
+		if now.Sub(book.Gone) > awayKept {
+			err = s.in.Waiting.Drop(book.Folder)
+		}
+		return true, err
+	}
+	owned, err := round{s: s}.owned(book)
+	if err == nil && owned {
+		err = s.begun(book)
+	}
+	if err != nil {
+		return false, err
+	}
+	return s.in.Waiting.Gone(look, book.Folder, now)
+}
+
+// renamed is the folder of a lost book that has the very files of this new one, or "". Of
+// several it is one the owner began with.
+//
+//	Fog is gone, "Ann Lee - Fog" is new, with the same names, sizes and times
+func (u unit) renamed(before model.WaitingBook, lost []model.WaitingBook) (from string) {
+	files := keptAll(u.files)
+	if before.Folder != "" && (before.Gone.IsZero() || scan.Same(filesOf(before), files)) {
+		return "" // it is known here
+	}
+	for _, book := range lost {
+		if (from == "" || noted(book).Owner) && scan.Same(filesOf(book), files) {
+			from = book.Folder
+		}
+	}
+	return from
+}
+
 // wait reads a book of the inbox and puts it on the list, unless it is there
 // as it is. done is false if something moves it.
-func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one unit, before model.WaitingBook) (done bool, err error) {
+func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one unit, before model.WaitingBook, lost []model.WaitingBook) (done bool, err error) {
 	if errors.Is(one.err, fs.ErrNotExist) {
 		return false, nil
+	}
+	if old := one.renamed(before, lost); old != "" {
+		if before, done, err = s.in.Waiting.Rename(old, folder); err != nil || !done {
+			return false, err
+		}
 	}
 	if problem, flaw := one.flaw(folder); problem != "" {
 		return s.flawed(look, folder, one, before, problem, flaw)
@@ -299,7 +351,7 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 	preview := repos.DropPreview
 	if before.Library == one.lib.Name && scan.Same(filesOf(before), keptAll(one.files)) {
 		if slices.Equal(before.Hidden, one.hidden) && s.wasRead(before) {
-			return true, nil
+			return s.back(look, before)
 		}
 		preview = repos.KeepPreview
 	}
@@ -327,6 +379,14 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 	return s.in.Waiting.Put(look, found, preview)
 }
 
+// back puts a book that is as it was on the list again, if it was gone.
+func (s *Service) back(look repos.Look, book model.WaitingBook) (done bool, err error) {
+	if book.Gone.IsZero() {
+		return true, nil
+	}
+	return s.in.Waiting.Put(look, book, repos.KeepPreview)
+}
+
 // wasRead says whether all of a book is known, as far as it can be.
 func (s *Service) wasRead(book model.WaitingBook) bool {
 	return book.Flaw == "" && !book.Again && (!book.Unchaptered || s.chapters == nil) && (book.Problem == model.BookLoose || heard(book))
@@ -342,7 +402,7 @@ func (s *Service) flawed(look repos.Look, folder string, one unit, before model.
 		found = model.WaitingBook{Library: one.lib.Name, BookEntry: loose(folder, files)}
 		preview = repos.DropPreview
 	} else if before.Problem == problem && before.Flaw == flaw && slices.Equal(before.Hidden, aside) {
-		return true, nil
+		return s.back(look, before)
 	}
 	found.Hidden, found.Problem, found.Flaw = aside, problem, flaw
 	return s.in.Waiting.Put(look, found, preview)
@@ -437,7 +497,8 @@ func (s *Service) tidy() error {
 }
 
 // tidyWork leaves in the work folder what a waiting book was joined to, which
-// its preview needs, and what a change needs that is not over.
+// its preview needs, also while the book is gone, and what a change needs that
+// is not over.
 func (s *Service) tidyWork() error {
 	lib := s.shelves[s.names[0]]
 	needed := map[string]bool{}
@@ -445,11 +506,15 @@ func (s *Service) tidyWork() error {
 	if err != nil {
 		return err
 	}
+	away, err := s.in.Waiting.Away()
+	if err != nil {
+		return err
+	}
 	joined, err := lib.Changes.Joined()
 	if err != nil {
 		return err
 	}
-	for _, book := range waiting {
+	for _, book := range slices.Concat(waiting, away) {
 		needed[book.Work] = true
 	}
 	for _, file := range joined {

@@ -84,15 +84,16 @@ type unheard struct {
 	named   []string // with a name that is not UTF-8, so nothing to compare
 }
 
-// silent finds the folders with locked files and no audio. Only names tell of them, and
+// silent finds the folders with locked files that hold no audio and are no book: what
+// lies beside the discs of a book is a part of it. Only names tell of them, and
 // each may be that of the author or the title:
 //
 //	Ann Lee/2020 - Fog/x.aax    any by Ann Lee, any "Fog"
-func silent(library string, folders ...map[string][]model.File) (out unheard) {
+func silent(library string, books map[string][]model.File, folders ...map[string][]model.File) (out unheard) {
 	for _, some := range folders {
 		for folder, list := range some {
 			files := lockedIn(list)
-			if len(files) == 0 || sounds(list) {
+			if len(files) == 0 || sounds(list) || books[folder] != nil {
 				continue
 			}
 			at := path.Join(folder, files[0]) // no page shows it: say which file

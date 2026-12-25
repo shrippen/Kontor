@@ -5,22 +5,30 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"kontor/internal/db"
 	"kontor/internal/model"
 )
 
-// WaitingBooks keeps the audiobooks of the inbox, of all libraries.
+// WaitingBooks keeps the audiobooks of the inbox, of all libraries. One whose folder is
+// gone is kept too, for it may come back; only Away, Gone, Rename, Put, SetPlan
+// and Drop know of it.
 type WaitingBooks struct{ db *sql.DB }
 
 // NewWaitingBooks returns the store on d.
 func NewWaitingBooks(d *sql.DB) *WaitingBooks { return &WaitingBooks{db: d} }
 
-const waitingCols = "folder, library, entry, problem, draft, work, plan, search, offer, taken, chapters, auto"
+const waitingCols = "folder, library, entry, problem, draft, work, plan, search, offer, taken, chapters, auto, gone"
 
 // All returns every book that waits, by its folder.
-func (r *WaitingBooks) All() ([]model.WaitingBook, error) {
-	rows, err := r.db.Query("SELECT " + waitingCols + " FROM waiting_books ORDER BY folder")
+func (r *WaitingBooks) All() ([]model.WaitingBook, error) { return r.list("gone = 0") }
+
+// Away returns those whose folder is gone, by it.
+func (r *WaitingBooks) Away() ([]model.WaitingBook, error) { return r.list("gone > 0") }
+
+func (r *WaitingBooks) list(which string) ([]model.WaitingBook, error) {
+	rows, err := r.db.Query("SELECT " + waitingCols + " FROM waiting_books WHERE " + which + " ORDER BY folder")
 	if err != nil {
 		return nil, err
 	}
@@ -39,12 +47,21 @@ func (r *WaitingBooks) All() ([]model.WaitingBook, error) {
 
 // Get returns the book of a folder, or ErrNoBook.
 func (r *WaitingBooks) Get(folder string) (model.WaitingBook, error) {
-	return getWaiting(r.db, folder)
+	return listed(r.db, folder)
 }
 
 // querier is the database, or a transaction in it.
 type querier interface {
 	QueryRow(query string, args ...any) *sql.Row
+}
+
+// listed is getWaiting for a book whose folder is there.
+func listed(from querier, folder string) (model.WaitingBook, error) {
+	book, err := getWaiting(from, folder)
+	if err == nil && !book.Gone.IsZero() {
+		return model.WaitingBook{}, ErrNoBook
+	}
+	return book, err
 }
 
 func getWaiting(from querier, folder string) (model.WaitingBook, error) {
@@ -85,7 +102,7 @@ func (r *WaitingBooks) Look() (Look, error) {
 //	a stuck one, if the book is not on the list: the owner has to see it there
 var untouched = fmt.Sprintf(`(?1 NOT LIKE '%%/%%/%%' OR NOT EXISTS (
 	SELECT 1 FROM changes c JOIN steps s ON s.change_id = c.id
-	WHERE c.state <> '%s' AND NOT (c.state = '%[3]s' AND NOT EXISTS (SELECT 1 FROM waiting_books w WHERE w.folder = ?1))
+	WHERE c.state <> '%s' AND NOT (c.state = '%[3]s' AND NOT EXISTS (SELECT 1 FROM waiting_books w WHERE w.folder = ?1 AND w.gone = 0))
 		AND (c.id > ?2 OR c.id IN (SELECT value FROM json_each(?3)) OR c.state IN (SELECT value FROM json_each(?4)))
 		AND ((s.from_root = '%[2]s' AND s.from_rel > ?1 || '/' AND s.from_rel < ?1 || '0')
 			OR (s.to_root = '%[2]s' AND s.to_rel > ?1 || '/' AND s.to_rel < ?1 || '0'))))`, model.StatePlanned, model.RootInbox, model.StateStuck)
@@ -98,6 +115,9 @@ func openStates() string {
 // Put stores what the files of a book say. The draft stays, the preview only if
 // it is one of what they say now. done is false if a change moved some since
 // the look: then nothing is stored.
+//
+// A book that was gone is back. Dropping the preview of one means that others of its
+// files came: then all else goes too, and only whether it is the owner's stays.
 func (r *WaitingBooks) Put(look Look, book model.WaitingBook, preview Preview) (done bool, err error) {
 	entry, err := json.Marshal(book.BookEntry)
 	if err != nil {
@@ -109,9 +129,12 @@ func (r *WaitingBooks) Put(look Look, book model.WaitingBook, preview Preview) (
 			return err
 		}
 		done, err = did(tx.Exec(`INSERT INTO waiting_books (folder, library, entry, problem) SELECT ?1, ?5, ?6, ?7 WHERE `+untouched+`
-			ON CONFLICT (folder) DO UPDATE SET library = ?5, entry = ?6, problem = ?7,
+			ON CONFLICT (folder) DO UPDATE SET library = ?5, entry = ?6, problem = ?7, gone = 0,
 				work = iif(?8 = 'keep', work, ''), plan = iif(?8 = 'keep', plan, 0)`,
 			book.Folder, look.last, look.open, openStates(), book.Library, string(entry), book.Problem, preview))
+		if err == nil && done && !before.Gone.IsZero() && preview == DropPreview {
+			return write(tx, model.WaitingBook{BookEntry: book.BookEntry, Auto: owners(before)}, nil)
+		}
 		if err != nil || !done || before.Plan == 0 {
 			return err
 		}
@@ -127,10 +150,49 @@ func (r *WaitingBooks) Put(look Look, book model.WaitingBook, preview Preview) (
 	return done, err
 }
 
-// Gone forgets a book whose folder a look did not find. done is false if a
-// change moved it since: then it stays.
-func (r *WaitingBooks) Gone(look Look, folder string) (done bool, err error) {
-	return did(r.db.Exec("DELETE FROM waiting_books WHERE folder = ?1 AND "+untouched, folder, look.last, look.open, openStates()))
+// owners is what stays of a book when others of its files come: whose it is.
+func owners(book model.WaitingBook) *model.BookAuto {
+	if book.Auto == nil || !book.Auto.Owner {
+		return nil
+	}
+	return &model.BookAuto{Owner: true}
+}
+
+// Gone takes a book off the list whose folder a look at that time did not find. All that
+// is known of it stays until Put or Drop, unless its change took it in: then it does not
+// come back. done is false if a change moved it since: then it stays on the list.
+func (r *WaitingBooks) Gone(look Look, folder string, at time.Time) (done bool, err error) {
+	done, err = did(r.db.Exec("DELETE FROM waiting_books WHERE folder = ?1 AND plan IN (SELECT id FROM changes WHERE state = ?5) AND "+untouched,
+		folder, look.last, look.open, openStates(), model.StateApplied))
+	if err != nil || done {
+		return done, err
+	}
+	return did(r.db.Exec("UPDATE waiting_books SET gone = ?5 WHERE folder = ?1 AND "+untouched, folder, look.last, look.open, openStates(), at.Unix()))
+}
+
+// Rename moves what is known of a book that is gone to the folder its files are in now.
+// Put has to follow: its files are read again, and it is gone until then. Its preview
+// named the old folder. done is false if it is not gone.
+func (r *WaitingBooks) Rename(from, to string) (book model.WaitingBook, done bool, err error) {
+	err = db.Tx(r.db, func(tx *sql.Tx) error {
+		// The covers follow their book: in between they have none.
+		if _, err := tx.Exec("PRAGMA defer_foreign_keys = on"); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("DELETE FROM waiting_books WHERE folder = ?2 AND gone > 0 AND EXISTS (SELECT 1 FROM waiting_books WHERE folder = ?1 AND gone > 0)", from, to); err != nil {
+			return err
+		}
+		done, err = did(tx.Exec("UPDATE waiting_books SET folder = ?2, plan = 0, entry = json_set(entry, '$.Again', json('true')) WHERE folder = ?1 AND gone > 0", from, to))
+		if err != nil || !done {
+			return err
+		}
+		if _, err := tx.Exec("UPDATE waiting_covers SET folder = ?2 WHERE folder = ?1", from, to); err != nil {
+			return err
+		}
+		book, err = getWaiting(tx, to)
+		return err
+	})
+	return book, done, err
 }
 
 func did(res sql.Result, err error) (bool, error) {
@@ -152,30 +214,35 @@ type Cover struct {
 // it was. Of the covers, new ones too, those of draft and offer are kept.
 func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) error, covers ...Cover) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
-		book, err := getWaiting(tx, folder)
+		book, err := listed(tx, folder)
 		if err != nil {
 			return err
 		}
 		if err := change(&book); err != nil {
 			return err
 		}
-		var texts [6]any
-		for i, part := range []any{book.Draft, book.Search, book.Offer, book.Taken, book.Chosen, book.Auto} {
-			data, err := json.Marshal(part)
-			if err != nil {
-				return err
-			}
-			if texts[i] = string(data); texts[i] == "null" {
-				texts[i] = ""
-			}
-		}
-		_, err = tx.Exec("UPDATE waiting_books SET draft = ?, search = ?, offer = ?, taken = ?, chapters = ?, auto = ?, work = ?, plan = ? WHERE folder = ?",
-			append(texts[:], book.Work, book.Plan, folder)...)
+		return write(tx, book, covers)
+	})
+}
+
+// write stores what is not of the files, and which covers that needs.
+func write(tx *sql.Tx, book model.WaitingBook, covers []Cover) error {
+	var texts [6]any
+	for i, part := range []any{book.Draft, book.Search, book.Offer, book.Taken, book.Chosen, book.Auto} {
+		data, err := json.Marshal(part)
 		if err != nil {
 			return err
 		}
-		return keepCovers(tx, book, covers)
-	})
+		if texts[i] = string(data); texts[i] == "null" {
+			texts[i] = ""
+		}
+	}
+	_, err := tx.Exec("UPDATE waiting_books SET draft = ?, search = ?, offer = ?, taken = ?, chapters = ?, auto = ?, work = ?, plan = ? WHERE folder = ?",
+		append(texts[:], book.Work, book.Plan, book.Folder)...)
+	if err != nil {
+		return err
+	}
+	return keepCovers(tx, book, covers)
 }
 
 func keepCovers(tx *sql.Tx, book model.WaitingBook, covers []Cover) error {
@@ -212,7 +279,7 @@ func (r *WaitingBooks) Cover(folder, sum string) (picture, thumb []byte, err err
 	return picture, thumb, err
 }
 
-// Drop forgets a book that was taken in.
+// Drop forgets a book: it was taken in, or is gone for long.
 func (r *WaitingBooks) Drop(folder string) error {
 	_, err := r.db.Exec("DELETE FROM waiting_books WHERE folder = ?", folder)
 	return err
@@ -220,8 +287,9 @@ func (r *WaitingBooks) Drop(folder string) error {
 
 func scanWaiting(row scanner) (model.WaitingBook, error) {
 	var out model.WaitingBook
+	var gone int64
 	var folder, entry, draft, search, offer, taken, chapters, auto string
-	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan, &search, &offer, &taken, &chapters, &auto); err != nil {
+	if err := row.Scan(&folder, &out.Library, &entry, &out.Problem, &draft, &out.Work, &out.Plan, &search, &offer, &taken, &chapters, &auto, &gone); err != nil {
 		return out, err
 	}
 	if err := json.Unmarshal([]byte(entry), &out.BookEntry); err != nil {
@@ -229,6 +297,9 @@ func scanWaiting(row scanner) (model.WaitingBook, error) {
 	}
 	// JSON has no name that is not UTF-8: it holds another there.
 	out.Folder = folder
+	if gone > 0 {
+		out.Gone = time.Unix(gone, 0)
+	}
 	return out, errors.Join(optional(draft, &out.Draft), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken), optional(chapters, &out.Chosen), optional(auto, &out.Auto))
 }
 

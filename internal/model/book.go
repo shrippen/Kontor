@@ -187,6 +187,8 @@ type WaitingBook struct {
 	Taken  *Book         // the offer the owner took fields from last
 	Chosen *BookChapters // those of Audible the owner took; nil: its own
 	Auto   *BookAuto     // what taking it in by itself came to; nil: nothing yet
+
+	Gone time.Time // its folder was first not found then, and it is on no list; zero: it is there
 }
 
 // BookAuto is what is known of a waiting book that may be taken in by itself.
@@ -195,7 +197,7 @@ type BookAuto struct {
 	Flaw string   // more of that, or ""
 
 	// Owner says that the owner has begun with it. It stays so until the book
-	// leaves the inbox, whatever came of it and whichever files come.
+	// is taken in or long gone, whatever came of it and whichever files come.
 	Owner bool
 
 	// The last question to Audible, for the length. It holds for any files.

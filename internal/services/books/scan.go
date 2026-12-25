@@ -115,6 +115,7 @@ func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]mo
 		return Result{}, nil, err
 	}
 	now := gather(audio, bare)
+	found := silent(lib.Name, now, audio, bare)
 	maps.DeleteFunc(now, func(folder string, _ []model.File) bool { return lacksDisc(folder, shut) })
 	kept, gone := unseen(before, now, shut)
 	if len(now) == 0 && len(gone) > 0 {
@@ -135,7 +136,6 @@ func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]mo
 			todo[folder] = list
 		}
 	}
-	found := silent(lib.Name, audio, bare)
 	lib.silent.Store(&found) // before partial, which holds all until it is known
 	lib.partial.Store(partial)
 	return Result{Books: len(now) + kept, Read: len(todo), Gone: len(gone)}, todo, lib.Books.Drop(gone)

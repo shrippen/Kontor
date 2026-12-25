@@ -185,7 +185,11 @@ func (s *Service) dropJoined(folder string) error {
 	if err != nil {
 		return err
 	}
-	for _, book := range round.waiting {
+	away, err := s.in.Waiting.Away()
+	if err != nil {
+		return err
+	}
+	for _, book := range slices.Concat(round.waiting, away) {
 		if book.Work == "" || book.Folder == folder || s.shelves[book.Library] == nil {
 			continue
 		}

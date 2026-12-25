@@ -168,10 +168,11 @@ func (r round) owned(book model.WaitingBook) (bool, error) {
 	if noted(book).Owner || book.Draft != nil || book.Search != nil || book.Offer != nil || book.Taken != nil || book.Chosen != nil {
 		return true, nil
 	}
-	if book.Plan == 0 {
+	lib := r.s.shelves[book.Library]
+	if book.Plan == 0 || lib == nil {
 		return false, nil
 	}
-	planned, err := r.s.shelves[book.Library].Changes.Get(book.Plan)
+	planned, err := lib.Changes.Get(book.Plan)
 	if errors.Is(err, repos.ErrNoChange) {
 		return false, nil
 	}

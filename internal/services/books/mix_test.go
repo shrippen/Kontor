@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"math/rand/v2"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -113,13 +114,17 @@ func (l laid) write(t *testing.T, root string) {
 	}
 }
 
-// Whatever lies in the library and in the inbox: no book gets into the library a second
-// time, and no file is lost.
+// Whatever lies in the library and in the inbox, and whichever of it is gone for a while:
+// no book gets into the library a second time, or while it is the owner's, and no file is
+// lost.
 func TestAutoNeverTwice(t *testing.T) {
-	const cases = 360 / raceShare
+	// In these a book the owner began with is gone for a while and would else be taken in:
+	// 80, 81, 198 and 289 have it come back under another name.
+	begun := []uint64{75, 78, 80, 81, 198, 289}
+	cases := seeds(360, 60, begun...)
 	var took, waits atomic.Int32
 	t.Run("cases", func(t *testing.T) {
-		for seed := range uint64(cases) { // each its own test: its files go as soon as it ends
+		for _, seed := range cases { // each its own test: its files go as soon as it ends
 			t.Run(strconv.FormatUint(seed, 10), func(t *testing.T) {
 				t.Parallel()
 				taken, left := mixedCase(t, seed)
@@ -130,7 +135,7 @@ func TestAutoNeverTwice(t *testing.T) {
 	})
 	t.Logf("%d taken in, %d wait", took.Load(), waits.Load())
 	// Else the test says nothing.
-	if took.Load() < cases/2 || waits.Load() < cases {
+	if took.Load() < int32(len(cases)/2) || waits.Load() < int32(len(cases)) {
 		t.Error("the cases prove little")
 	}
 }
@@ -164,8 +169,11 @@ func mixedCase(t *testing.T, seed uint64) (took, waits int) {
 
 	before := w.allFiles(t)
 	w.scanned(t)
+	chance := rand.New(rand.NewPCG(173, seed))
+	begun := w.begins(t, chance)
 	for had := -1; had < w.taken(t); { // one gets in with each look, until none does
 		had = w.taken(t)
+		w.vanishes(t, chance)
 		w.watched(t)
 		w.scanned(t)
 	}
@@ -192,7 +200,51 @@ func mixedCase(t *testing.T, seed uint64) (took, waits int) {
 	}
 	left, err := w.Arrivals()
 	must(t, err)
+	if his := func(a Arrival) bool { return a.Draft != nil && a.Draft.Date == begunYear }; begun != "" && !slices.ContainsFunc(left, his) {
+		t.Errorf("%s was the owner's", begun)
+	}
 	return took, len(left)
+}
+
+// begunYear is what the owner enters.
+const begunYear = "1999"
+
+// begins has the owner begin with one of the books, in every other case.
+func (w intake) begins(t *testing.T, chance *rand.Rand) (folder string) {
+	t.Helper()
+	w.pass(t)
+	all, err := w.Arrivals()
+	must(t, err)
+	if len(all) == 0 || chance.IntN(2) == 0 {
+		return ""
+	}
+	folder = all[chance.IntN(len(all))].Folder
+	must(t, w.Save(folder, Edits{FieldYear: begunYear}))
+	return folder
+}
+
+// vanishes hides a book, or all, for a look or two, in one of three cases. A book may come
+// back under another name.
+func (w intake) vanishes(t *testing.T, chance *rand.Rand) {
+	t.Helper()
+	if chance.IntN(3) > 0 {
+		return
+	}
+	folders := []string{hides["its library"], hides["the inbox"]}
+	all, err := w.Arrivals()
+	must(t, err)
+	for _, one := range all {
+		folders = append(folders, one.Folder)
+	}
+	folder := folders[chance.IntN(len(folders))]
+	show := w.hide(t, folder)
+	for range 1 + chance.IntN(2) {
+		w.watched(t)
+	}
+	show()
+	if slices.Contains(folders[2:], folder) && chance.IntN(2) == 0 {
+		must(t, os.Rename(w.path(folder), w.path(folder+" neu")))
+	}
 }
 
 // mixedShelf fills the library, and has some of its books lie in the inbox too. It
