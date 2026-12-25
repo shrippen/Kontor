@@ -81,7 +81,7 @@
 
 {{/* inbox-album is a folder of the music: one row, and behind its button all there is to do: (view, row, result). */}}
 {{define "inbox-album"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}{{$label := $row.Label}}<li class="hint-card is-row" data-item="{{.Folder}}" tabindex="-1">
-  {{if $v.Data.Pick}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Folder}}" form="many" aria-label="{{t $l "inbox.pick" .Folder}}"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg></span></label>{{end}}
+  {{if $v.Data.Pick}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Folder}}" form="many" aria-label="{{t $l "inbox.pick" .Folder}}"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7-8"/></svg></span></label>{{end}}
   {{template "row-cover" (list "" "")}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
     <span class="meta">{{if $row.Path}}<code>{{dir .Folder}}</code> {{end}}{{if .Problem}}{{with .Shut}}{{t $l "inbox.shut" .}}{{else}}{{.Problem}}{{end}}{{else if and .Candidates (not .Bootleg)}}{{$best := index .Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{end}}{{range $row.Also}} · <b>{{t $l .}}</b>{{end}}</span></div>
