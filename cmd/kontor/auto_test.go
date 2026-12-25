@@ -160,7 +160,7 @@ func autoApp(t *testing.T, albums ...string) (*app, files.Folders, *repos.Matche
 		t.Fatal(err)
 	}
 	matches := repos.NewMatches(a.db)
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), nil, a.changes, matches, repos.NewAlbums(a.db), rules, a.queue)
+	a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, a.changes, matches, repos.NewAlbums(a.db), rules, a.queue)
 	return a, folders, matches
 }
 
@@ -283,7 +283,7 @@ func withFading(t *testing.T, a *app, folders files.Folders, srv *httptest.Serve
 	}
 	w := &fading{Writer: apply.New(folders, apply.Writable), from: from}
 	a.changes = change.New(repos.NewChanges(a.db), repos.NewMark(a.db), w, folders)
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
+	a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
 }
 
 // The library going away during a pass is no album's fault: the pass
@@ -407,7 +407,7 @@ func TestImportSureSetting(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a.inbox = inbox.New(folders, musicbrainz.New(counting(t, new(int)).URL, "test"), nil, a.changes, matches, repos.NewAlbums(a.db), rules, a.queue)
+		a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(counting(t, new(int)).URL, "test")), nil, a.changes, matches, repos.NewAlbums(a.db), rules, a.queue)
 		later := searchAll(t, a)
 		makeSure(t, matches, map[string]float64{"auto/new album": 92})
 

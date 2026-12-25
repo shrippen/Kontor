@@ -280,6 +280,9 @@ func TestShelveTakenPlaceIsNew(t *testing.T) {
 		t.Fatal(err)
 	}
 	makeSure(t, matches, map[string]float64{"auto/sure": 100})
+	// The trash names its folders by the second: the import of the second
+	// album clears its tracks to where those of the first one went.
+	nextSecond()
 
 	if r := resultOf(t, a, "auto/sure"); r.Import != "" || !r.Askable {
 		t.Errorf("auto/sure: import %q, askable %v, want a new album", r.Import, r.Askable)
@@ -291,6 +294,9 @@ func TestShelveTakenPlaceIsNew(t *testing.T) {
 		t.Errorf("%d imports applied, want 1: the new album at its match", n)
 	}
 }
+
+// nextSecond waits until the clock shows another second.
+func nextSecond() { time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second))) }
 
 // An import that was taken back stands for nothing: its folder is moved
 // like any other.
