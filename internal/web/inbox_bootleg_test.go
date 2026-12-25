@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
@@ -20,11 +19,7 @@ import (
 // A bootleg that is in the library says so in its row and at its preview,
 // with both sounds to compare, and can still be stored (#192).
 func TestInboxBootlegTwice(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 	testkit.Audio(t, filepath.Join(folders[model.RootInbox], "bootleg/Live/01.flac"), model.Tags{model.TagAlbum: {"Fog"}, model.TagAlbumArtist: {"Ann"}, model.TagTitle: {"One"}})
