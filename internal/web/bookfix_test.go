@@ -161,7 +161,7 @@ func TestFixTexts(t *testing.T) {
 	if text, _ := os.ReadFile(filepath.Join(root, "Ann/A <1> & 2/desc.txt")); string(text) != "Für <b>Käthe</b>" {
 		t.Errorf("%q", text)
 	}
-	says(t, server, "/verlauf", "Textdatei neu gespeichert")
+	says(t, server, "/verlauf", "Texte von 2 Hörbüchern neu gespeichert")
 	says(t, server, "/verlauf/1", "desc.txt")
 }
 
@@ -238,7 +238,7 @@ func TestFixFolders(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "Ann/Fog/Fog.m4b")); err != nil {
 		t.Error(err)
 	}
-	says(t, server, "/verlauf/1", "Ann/[Fog]", "Ann/Fog")
+	says(t, server, "/verlauf/1", "Ann/[Fog] → Ann/<ins>Fog</ins>", "Fog verschoben</h1>")
 }
 
 // What holds books back is in the list before any run: each file once, with what
@@ -421,7 +421,7 @@ func TestUndoNewer(t *testing.T) {
 	o.file("Ann/y/1.m4b", "Box|Ann")
 	move()
 
-	const hint = `nimm sie besser zuerst zurück: <a href="/verlauf/2">Änderung 2</a>`
+	const hint = `nimm sie besser zuerst zurück: <a href="/verlauf/2">Box verschoben</a>`
 	says(t, server, "/verlauf", `action="/verlauf/1/zuruecknehmen"`, `action="/verlauf/2/zuruecknehmen"`)
 	for _, c := range []struct {
 		path, run string

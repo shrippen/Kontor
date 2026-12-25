@@ -58,6 +58,8 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | `news-wall` | Neue Alben als Cover mit „Holen“ und „Ausblenden“ | `.cover-wall`, `.cover-cell` |
 | `news-unsure` | Statt „nichts Neues“, solange nicht alle Auskünfte da sind | `.callout` |
 | `news-tabs`, `shelf-tabs` | Reiter über „Neues“ und über mehreren Hörbuch-Bibliotheken | `.tabs` |
+| `ask`, `ask-yes` | Jede Rückfrage: was passiert und wie viele, Warnungen offen, die ersten fünf mit Namen (Rest eingeklappt mit Zahl), wie man es zurücknimmt, zwei Knöpfe | `.callout`, `.fold`, `.btn` |
+| `changes` (in `parts.html`) | Änderungen nach Tagen mit Cover; ein Durchgang ist eine Zeile zum Aufklappen, ein Etikett nur für Abweichendes | `.cover-art.is-row`, `.fold`, `.pill` |
 
 ## Ansichten
 
@@ -77,6 +79,8 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Ordner der Bibliothek** | Auffällige Ordner und Dateien zuerst, mit Etikett; darunter der Rest ohne |
 | **Pfadregeln** | Oben ein echtes Album: Ordner heute und mit diesen Regeln. Der Text der Regeln ist eingeklappt; Ausprobieren zeigt alt → neu |
 | **Geänderte Einträge** | Eine Zeile je Album: „Label: alt → neu“, ab der vierten Änderung eingeklappt; „MusicBrainz“ und „Ausblenden“ am Ende |
+| **Verlauf** | Je Zeile, was geschehen ist („Orchard Road eingelagert“); Vergangenheit nur, wenn es fertig ist, sonst „einlagern“ mit Etikett |
+| **Änderung** | Woher, wohin und Zahlen; je Angabe eine Zeile; verschiedene alte Werte immer offen; Technisches und einzelne Dateien eingeklappt |
 | **Einstellungen** | Ordner, Schwelle, Quellen, Plugins, Navidrome (noch nicht skizziert) |
 
 Unter 640 px wandert die Navigation nach unten, Filter klappen hinter einen Knopf mit der Zahl der

@@ -44,7 +44,6 @@ var menuOf = map[string]menuEntry{
 	"wartung":      menuUpkeep,
 	"buchwartung":  menuUpkeep,
 	"buchfrage":    menuUpkeep,
-	"durchgang":    menuUpkeep,
 	"ordner":       menuUpkeep,
 	"regeln":       menuUpkeep,
 	"eintraege":    menuUpkeep,
@@ -96,8 +95,10 @@ const inboxPrefix = string(model.RootInbox) + "/"
 
 // inboxFolder names a folder of the inbox: "auto/Fog" is "Eingang/auto/Fog".
 func inboxFolder(lang i18n.Lang, folder string) string {
-	return i18n.T(lang, "nav.inbox") + "/" + strings.TrimPrefix(folder, inboxPrefix)
+	return i18n.T(lang, "nav.inbox") + "/" + withoutInbox(folder)
 }
+
+func withoutInbox(folder string) string { return strings.TrimPrefix(folder, inboxPrefix) }
 
 // placeName writes a model.Place without its technical name: what lies in the
 // library by its path alone.
@@ -108,10 +109,10 @@ func placeName(lang i18n.Lang, place string) string {
 	if !ok {
 		return place
 	}
-	if root == string(model.RootLibrary) {
+	if root == string(model.RootLibrary) && rel != "" {
 		return rel
 	}
-	return i18n.T(lang, "place."+root) + "/" + rel
+	return strings.TrimSuffix(i18n.T(lang, "place."+root)+"/"+rel, "/")
 }
 
 // move is a path before and after. Same is what the new one keeps of the old

@@ -142,7 +142,7 @@ func TestEditWritten(t *testing.T) {
 	if tags, err := taglib.ReadTags(filepath.Join(dir, "2.flac")); err != nil || !slices.Equal(tags["TITLE"], []string{"Second"}) || !slices.Equal(tags["GENRE"], []string{"Rock"}) {
 		t.Errorf("file: %v %v", tags, err)
 	}
-	if _, body := get(t, server, "/verlauf", "de"); !strings.Contains(body, "Tags geändert") {
+	if _, body := get(t, server, "/verlauf", "de"); !strings.Contains(body, "Tags von Fog geändert") {
 		t.Errorf("not in the history:\n%s", body)
 	}
 }
