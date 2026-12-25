@@ -49,10 +49,11 @@ type Inbox struct {
 	Waiting *repos.WaitingBooks
 	Queue   *jobs.Queue
 	Joiner  Joiner // nil: the program is missing
-	// Asks is the queue for what is asked of Audible, beside the long joining.
-	Asks     *jobs.Queue
-	Audible  Audible
-	Audnexus Audnexus
+	// Asks is the queue for what is asked of the services, beside the long joining.
+	Asks        *jobs.Queue
+	Audible     Audible
+	Audnexus    Audnexus
+	MusicBrainz MusicBrainz
 	// Fixes is the queue for what is put right in the libraries: many books at
 	// once take long, and none of those in the inbox waits for them.
 	Fixes *jobs.Queue
@@ -66,9 +67,10 @@ type Inbox struct {
 type inbox struct {
 	Inbox
 	mu     sync.Mutex
-	joined map[string]Progress // by folder, in percent
-	agreed map[int64]string    // the previews that are taken in now, with what the owner said yes to
-	auto   auto                // under Service.turn
+	joined map[string]Progress          // by folder, in percent
+	asked  map[string]model.BookService // by folder: who was asked last; only its failure counts
+	agreed map[int64]string             // the previews that are taken in now, with what the owner said yes to
+	auto   auto                         // under Service.turn
 	// room is what a root has left, now the time; tests have others.
 	room func(files.Folders, model.Root) (files.Room, error)
 	now  func() time.Time
@@ -85,7 +87,7 @@ func (s *Service) UseInbox(in Inbox) {
 	if in.Looks == nil {
 		in.Looks = jobs.New()
 	}
-	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, agreed: map[int64]string{}, auto: auto{rest: map[string]rest{}}, room: files.Folders.Room, now: time.Now}
+	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, asked: map[string]model.BookService{}, agreed: map[int64]string{}, auto: auto{rest: map[string]rest{}}, room: files.Folders.Room, now: time.Now}
 	for _, lib := range s.shelves {
 		if lib.Changes != nil {
 			lib.Changes.Guard(s.mayStore)

@@ -31,7 +31,7 @@ func pictureSum(picture []byte) string { return fmt.Sprintf("%x", sha256.Sum256(
 
 // picked takes these fields of an offer from Audible.
 func picked(asin string, fields ...BookField) Picks {
-	out := Picks{ASIN: asin, From: map[BookField]Source{}, Newer: func(BookField, string) bool { return false }}
+	out := Picks{ID: asin, From: map[BookField]Source{}, Newer: func(BookField, string) bool { return false }}
 	for _, f := range fields {
 		out.From[f] = sourceAudible
 	}
