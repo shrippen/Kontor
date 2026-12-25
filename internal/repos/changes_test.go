@@ -1,10 +1,8 @@
 package repos_test
 
 import (
-	"path/filepath"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/testkit"
@@ -12,11 +10,7 @@ import (
 
 // The content of a write step comes back as it went in.
 func TestStepContent(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	const content = "[00:01.00]grüße\n\"quoted\"\n\x00\xff\xfe" // any bytes
 	place := model.Place{Root: model.RootLibrary, Rel: "A/One/1.lrc"}
@@ -50,11 +44,7 @@ func TestStepContent(t *testing.T) {
 
 // Whether a copy step drops the pictures comes back as it went in.
 func TestStepImages(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	from := model.Place{Root: model.RootInbox, Rel: "a/1.flac"}
 	to := model.Place{Root: model.RootLibrary, Rel: "A/One/1.flac"}
@@ -83,11 +73,7 @@ func TestStepImages(t *testing.T) {
 // of the change: busy while the change is unfinished, and a later change
 // of it blocks the undo; one of an unrelated folder does not.
 func TestChangeReplaces(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	changes := repos.NewChanges(d)
 	add := func(folder, replaces string, state model.ChangeState) model.Change {
@@ -134,11 +120,7 @@ func TestChangeReplaces(t *testing.T) {
 // TriedStates gives for each folder what Tried gives: the newest import
 // that began, none for a planned one or one a later shelve took away.
 func TestTriedStates(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 
 	changes := repos.NewChanges(d)
 	add := func(kind model.ChangeKind, folder string, state model.ChangeState) {

@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
@@ -52,11 +51,7 @@ func newMix(t *testing.T) mixWorld {
 	t.Helper()
 	mb := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"releases":[]}`)) }))
 	t.Cleanup(mb.Close)
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 
 	folders := testkit.Folders(t)
 	log := repos.NewChanges(d)

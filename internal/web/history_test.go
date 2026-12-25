@@ -6,12 +6,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
@@ -41,11 +39,7 @@ func changed(t *testing.T, d *sql.DB) {
 // The list and the page of a change have the button only while changing is
 // on; taking back asks first.
 func TestHistoryPages(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	changed(t, d)
 	albums := repos.NewAlbums(d)
 	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "Ann/Fog", Title: "Fog", Artist: "Ann"}}}); err != nil {
@@ -85,11 +79,7 @@ func TestHistoryPages(t *testing.T) {
 
 // An unknown number is no change, a form from another site is refused.
 func TestHistoryRefusals(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	changed(t, d)
 	folders := testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
@@ -116,11 +106,7 @@ func TestHistoryRefusals(t *testing.T) {
 // Without confirm the form only asks; with it the undo is queued, and what
 // it refuses shows on the page.
 func TestHistoryUndo(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	changed(t, d)
 	folders := testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
@@ -157,11 +143,7 @@ func TestHistoryUndo(t *testing.T) {
 // The list, the page of a change and the question before an undo name a
 // library that is not the music.
 func TestHistoryNamesLibrary(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	changed(t, d) // change 1, of the music
 	book := model.Change{Kind: model.ChangeImport, State: model.StateApplied, Title: "book", Folder: "Ann/Fog", Created: time.Now()}
 	if _, err := repos.NewChanges(d).Of("Books & more").Add(book); err != nil {
@@ -230,11 +212,7 @@ func speedHistory(t *testing.T, d *sql.DB) {
 func TestSpeedHistory(t *testing.T) {
 	skipRaced(t)
 
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	speedHistory(t, d)
 
 	folders := testkit.Folders(t)
@@ -249,11 +227,7 @@ func TestSpeedHistory(t *testing.T) {
 // A stuck change says what its button does, and asks first: it goes back,
 // it does not go on.
 func TestHistoryStuck(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	changed(t, d)
 	log := repos.NewChanges(d)
 	if err := log.SetState(1, model.StateStuck, "in the way"); err != nil {

@@ -3,23 +3,18 @@ package repos_test
 import (
 	"fmt"
 	"maps"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/testkit"
 )
 
 // Dates returns the groups asked for alone, not those of the whole table.
 func TestDatesOfAsked(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	watched := repos.NewWatched(d)
 
 	// Two lists date "a" and "b" differently and "same" alike; one no longer

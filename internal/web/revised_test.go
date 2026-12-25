@@ -4,24 +4,19 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
+	"kontor/internal/testkit"
 )
 
 // The changed entries show side by side and can be hidden (Z-03).
 func TestRevisedPage(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	const more = 5
 	for i := range 200 + more {
@@ -50,11 +45,7 @@ func TestRevisedPage(t *testing.T) {
 // A single change takes a single line; of many the first show, the others
 // fold. Albums not asked for yet are told.
 func TestRevisedLines(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	many := []model.Revision{{Tag: "ALBUM", Is: "a", Now: "b"}, {Tag: "DATE", Is: "1", Now: "2"}, {Tag: "LABEL", Is: "c", Now: "d"}, {Tag: "BARCODE", Is: "", Now: "4"}, {Tag: "RELEASECOUNTRY", Is: "XE", Now: "DE"}}
 	changes := map[string][]model.Revision{"Ann/Fog": {{Tag: "LABEL", Is: "Paper Kite", Now: "Kaimauer Records"}}, "Bo/Sea": many, "Cy/Sun": nil}
@@ -82,11 +73,7 @@ func TestRevisedLines(t *testing.T) {
 
 // Every title a change is about can be read, and when the album was compared.
 func TestRevisedTracks(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "Ann/Fog", Artist: "Ann", Title: "Fog", ReleaseID: groupID(1)}}}); err != nil {
 		t.Fatal(err)

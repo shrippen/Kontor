@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"kontor/internal/model"
@@ -277,5 +278,21 @@ func TestJoinBlocksUndoOfImport(t *testing.T) {
 		if _, err := w.good().Undo(id); err != nil {
 			t.Errorf("undo %d: %v", id, err)
 		}
+	}
+}
+
+// A folder that cannot be read refuses the import as changed, and is named.
+func TestJoinUnreadFolder(t *testing.T) {
+	w := newWorld(t)
+	w.halfAlbum(t)
+	planned := w.plannedJoin(t)
+	dir := filepath.Join(w.folders[model.RootLibrary], joinFolder)
+	if err := errors.Join(os.Rename(dir, dir+".away"), os.WriteFile(dir, nil, 0o644)); err != nil {
+		t.Fatal(err)
+	}
+
+	err := w.good().Apply(planned.ID)
+	if !errors.Is(err, change.ErrChanged) || !strings.Contains(err.Error(), ": "+joinFolder+": ") {
+		t.Errorf("%v", err)
 	}
 }

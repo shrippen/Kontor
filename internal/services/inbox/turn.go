@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -120,11 +119,11 @@ func (s *Service) AskRecheck() {
 
 // previewed says whether any folder has a preview.
 func (s *Service) previewed() bool {
-	found, err := s.matches.All()
+	folders, err := s.matches.Folders() // what was found there is not needed
 	if err != nil {
 		return false
 	}
-	_, previews, err := s.changes.Previews(slices.Collect(maps.Keys(found)))
+	_, previews, err := s.changes.Previews(folders)
 	return err == nil && len(previews) > 0
 }
 

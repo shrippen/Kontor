@@ -91,6 +91,7 @@ func TestHintsShut(t *testing.T) {
 		"another":        {files: map[string]model.Tags{"x": {"ALBUM": {"Fog"}}, "z": {"ALBUM": {"Sea"}}}, shut: "z", after: "x: folder"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel() // the program of its own rests a second at its end
 			testkit.AsUser(t, func(t *testing.T) {
 				w := worldWith(t, "$albumartist/$album/$title")
 				for folder, tags := range c.files {
@@ -215,6 +216,7 @@ func TestHintsBelowShut(t *testing.T) {
 		"no disc":               {folder: "Ann/Fog", shut: "Ann/Fog/Discography", without: "folder"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel() // the program of its own rests a second at its end
 			testkit.AsUser(t, func(t *testing.T) {
 				w := worldWith(t, "$albumartist/$album/$title")
 				w.audio(t, c.folder+"/1.flac", model.Tags{"ALBUM": {"Other"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"a"}, "TRACKNUMBER": {"1"}, "TRACKTOTAL": {"9"}})

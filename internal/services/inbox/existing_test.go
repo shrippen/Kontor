@@ -1,26 +1,21 @@
 package inbox
 
 import (
-	"path/filepath"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
+	"kontor/internal/testkit"
 	"kontor/internal/wrkit"
 )
 
 // The hint that storing adds the album twice belongs to a release found
 // in another folder; a folder the import would take is not twice (E-10).
 func TestThereKind(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
-	err = albums.Put([]model.Entry{
+	err := albums.Put([]model.Entry{
 		{Album: model.Album{Folder: "A/One", ReleaseID: "rel-1"}},
 		{Album: model.Album{Folder: "B/Two", ReleaseID: "rel-2"}},
 	})
@@ -64,11 +59,7 @@ func TestThereKind(t *testing.T) {
 // An album is found under either name of its artist, the credited one or the
 // one an import writes, also for a release only the preview names.
 func TestThereOtherArtist(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	if err := albums.Put([]model.Entry{
 		{Album: model.Album{Folder: "J/Piano", ReleaseID: "old", Artist: "Joe Hisaishi", Title: "Piano"}},
@@ -101,11 +92,7 @@ func TestThereOtherArtist(t *testing.T) {
 // Also when the release credits the English name already, so the tags
 // written no longer say the original one.
 func TestThereCreditedEnglish(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "K/Sea", ReleaseID: "old", Artist: "久石譲", Title: "Sea"}}}); err != nil {
 		t.Fatal(err)
@@ -131,11 +118,7 @@ func TestThereCreditedEnglish(t *testing.T) {
 // The release of a preview that replaces an album is found behind the
 // steps that put the old one in the trash.
 func TestThereReplacePlan(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "B/Two", ReleaseID: "rel-2"}}}); err != nil {
 		t.Fatal(err)
@@ -157,11 +140,7 @@ func TestThereReplacePlan(t *testing.T) {
 // A release the owner named, which the search did not find, is compared by
 // the names its preview writes.
 func TestThereNamedPlan(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "B/Two", Artist: "Bo", Title: "Two"}}}); err != nil {
 		t.Fatal(err)

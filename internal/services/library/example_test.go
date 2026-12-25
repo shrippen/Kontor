@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 	"kontor/internal/settings"
+	"kontor/internal/testkit"
 )
 
 // exampleService knows the albums in these folders ("Artist/Album"), all of
@@ -26,11 +26,7 @@ func exampleService(t *testing.T, folders ...string) *Service {
 // exampleIn is exampleService with its database.
 func exampleIn(t *testing.T, folders ...string) (*Service, *sql.DB) {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	for _, folder := range folders {
 		artist, title := filepath.Split(folder)

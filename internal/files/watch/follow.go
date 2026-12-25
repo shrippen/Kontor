@@ -27,9 +27,15 @@ func Follow(ctx context.Context, roots []string, quiet time.Duration, look func(
 
 // pace runs work at once, wait after the last of a burst of changes, and
 // on each beat, until ctx ends. A beat does not move a wait that runs. A
-// nil changes only paces by the beat.
+// nil changes only paces by the beat. Once ctx ended, no work begins.
 func pace(ctx context.Context, changes <-chan struct{}, wait, beat time.Duration, work func()) {
-	work()
+	// A select may take a change or a beat that came with the end.
+	begin := func() {
+		if ctx.Err() == nil {
+			work()
+		}
+	}
+	begin()
 	due := time.NewTimer(wait)
 	due.Stop()
 	defer due.Stop()
@@ -42,9 +48,9 @@ func pace(ctx context.Context, changes <-chan struct{}, wait, beat time.Duration
 		case <-changes:
 			due.Reset(wait)
 		case <-tick.C:
-			work()
+			begin()
 		case <-due.C:
-			work()
+			begin()
 		}
 	}
 }

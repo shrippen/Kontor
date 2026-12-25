@@ -2,11 +2,9 @@ package inbox
 
 import (
 	"fmt"
-	"path/filepath"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -28,11 +26,7 @@ func TestWaitingQuick(t *testing.T) {
 		tracks = 2 // only the counts are checked then
 	}
 
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	folders := testkit.Folders(t)
 	changes, matches := repos.NewChanges(d), repos.NewMatches(d)
 	service := change.New(changes, repos.NewMark(d), apply.New(folders, apply.Writable), folders)

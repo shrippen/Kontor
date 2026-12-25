@@ -4,11 +4,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
@@ -21,11 +19,7 @@ const splitPath = "/eingang/teilen"
 // mixedPage serves an inbox with a folder of two albums and one of one.
 func mixedPage(t *testing.T) (*httptest.Server, *inbox.Service) {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 
 	matches := repos.NewMatches(d)
 	for _, f := range []model.Found{

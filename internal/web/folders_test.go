@@ -4,11 +4,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
@@ -26,11 +24,7 @@ var folderPaths = []string{"/wartung/ordner", "/wartung/ordner/Artist%200/Album%
 // file, one empty folder and one not read.
 func folderSite(t *testing.T, count, nth int) *httptest.Server {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 
 	// Read while empty, else the page cannot say that a list has nothing.
@@ -107,11 +101,7 @@ func TestSpeedFolders(t *testing.T) {
 // What stands out comes first, folders and files alike; the rest follows by
 // name without a word on it.
 func TestFoldersOddFirst(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
 	var entries []model.Entry
 	for _, folder := range []string{"Ann/Fog", "Bo/Sea", "Yve/Old", "Zoe/Sun"} {

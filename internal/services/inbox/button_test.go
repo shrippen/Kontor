@@ -231,6 +231,7 @@ func (s state) stores(t *testing.T) bool {
 // leaves, but for a reason excused with why. A pass takes from auto only, the
 // button from auto and preview only.
 func TestButtonAsPass(t *testing.T) {
+	t.Parallel() // beside TestWatchWaitsQuiet, which waits as long
 	for _, lane := range []string{autoLane, previewLane, waitLane, bootlegLane} {
 		for _, s := range states() {
 			t.Run(lane+"/"+s.name, func(t *testing.T) { s.in(lane).check(t) })

@@ -33,6 +33,9 @@ func isAudio(name string) bool { return audioExts[strings.ToLower(filepath.Ext(n
 
 // Tags reads the tags of one audio file, every name as it is in the file.
 func Tags(abs string) (model.Tags, error) {
+	if err := files.Ordinary(abs); err != nil {
+		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
+	}
 	tags, err := taglib.ReadTags(abs)
 	if err != nil {
 		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
@@ -51,7 +54,7 @@ func SumAt(folders files.Folders, place model.Place) (string, error) {
 
 // Sum returns the hash of a whole file.
 func Sum(abs string) (string, error) {
-	file, err := os.Open(abs)
+	file, err := files.Open(abs)
 	if err != nil {
 		return "", err
 	}
@@ -134,6 +137,7 @@ func taken(dir string, walk walker) (bool, error) {
 
 // Folder reads an album folder with its subfolders (CD1, Scans). An audio
 // file that cannot be read is an error: half an album must not pass as whole.
+// With a pipe, socket or device in it nothing is read: an OddError names it.
 func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 	out := model.Folder{Place: place}
 	dir, err := folders.Abs(place)
@@ -150,6 +154,9 @@ func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 		if err != nil {
 			return err
 		}
+		if special(abs, entry) {
+			return &OddError{File: filepath.ToSlash(rel)}
+		}
 		file, err := describe(rel, entry)
 		names = append(names, file)
 		return err
@@ -165,6 +172,46 @@ func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 		}
 	}
 	return out, nil
+}
+
+// OddError names a pipe, a socket or a device in a folder, or a link to one, by
+// its "/" path in the folder.
+type OddError struct{ File string }
+
+func (e *OddError) Error() string { return fmt.Sprintf("%q: %v", e.File, files.ErrOdd) }
+
+func (e *OddError) Unwrap() error { return files.ErrOdd }
+
+// Odd names the first pipe or the like in a folder and below, as Folder finds
+// it; "" for none. No file is read.
+func Odd(folders files.Folders, place model.Place) (string, error) {
+	dir, err := folders.Abs(place)
+	if err != nil {
+		return "", err
+	}
+	name := ""
+	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || isTemp(entry) || !special(abs, entry) {
+			return err
+		}
+		rel, err := filepath.Rel(dir, abs)
+		if err != nil {
+			return err
+		}
+		name = filepath.ToSlash(rel)
+		return fs.SkipAll
+	})
+	return name, err
+}
+
+// special says whether an entry is a pipe or the like, or leads to one. A link
+// that leads nowhere is none.
+func special(abs string, entry fs.DirEntry) bool {
+	if entry.Type()&fs.ModeSymlink == 0 {
+		return files.Special(entry.Type())
+	}
+	info, err := os.Stat(abs)
+	return err == nil && files.Special(info.Mode())
 }
 
 // Names lists every file below a folder, subfolders included, as "/" paths
@@ -219,12 +266,21 @@ func Damaged(ctx context.Context, folders files.Folders, place model.Place) ([]m
 }
 
 // Here reads one folder without its subfolders, as the catalogue sees it.
+// fs.ErrNotExist is said of the folder itself alone: a file that goes meanwhile
+// is another error, as half an album must not pass as whole.
 func Here(folders files.Folders, place model.Place) (model.Folder, error) {
 	dir, err := folders.Abs(place)
 	if err != nil {
 		return model.Folder{}, err
 	}
-	entries, err := os.ReadDir(dir)
+	return here(dir, place, os.ReadDir)
+}
+
+// lister is os.ReadDir; a test may have the disk change meanwhile.
+type lister func(dir string) ([]fs.DirEntry, error)
+
+func here(dir string, place model.Place, list lister) (model.Folder, error) {
+	entries, err := list(dir)
 	if err != nil {
 		return model.Folder{}, err
 	}
@@ -235,12 +291,36 @@ func Here(folders files.Folders, place model.Place) (model.Folder, error) {
 			continue
 		}
 		file, err := describe(entry.Name(), entry)
+		if errors.Is(err, fs.ErrNotExist) {
+			return model.Folder{}, plain(entry.Name(), errGone)
+		}
 		if err != nil {
 			return model.Folder{}, err
 		}
 		names = append(names, file)
 	}
-	return read(dir, place, names), nil
+
+	out := read(dir, place, names)
+	if err := stayed(dir, out.Tracks); err != nil {
+		return model.Folder{}, err
+	}
+	return out, nil
+}
+
+// stayed makes sure no track that could not be read went meanwhile; one that is
+// there and broken belongs to the album as it is.
+func stayed(dir string, tracks []model.Track) error {
+	for _, track := range tracks {
+		if track.Problem == "" {
+			continue
+		}
+		name := filepath.Base(track.Place.Rel)
+		_, err := os.Lstat(filepath.Join(dir, name))
+		if errors.Is(err, fs.ErrNotExist) {
+			return plain(name, errGone)
+		}
+	}
+	return nil
 }
 
 // Same tells whether a folder is as the catalogue knows it.
@@ -294,6 +374,9 @@ func readTrack(abs string) (model.Track, error) {
 	// TagLib only says "invalid file" to a name in an old encoding.
 	if !utf8.ValidString(abs) {
 		return model.Track{}, fmt.Errorf("the name of %q is not UTF-8, rename it", abs)
+	}
+	if err := files.Ordinary(abs); err != nil {
+		return model.Track{}, fmt.Errorf("read tags: %w", err)
 	}
 	tags, err := taglib.ReadTags(abs)
 	if err != nil {

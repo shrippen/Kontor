@@ -1,11 +1,9 @@
 package web_test
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
@@ -15,11 +13,7 @@ import (
 // The pages hold what keys.js looks for: the albums, the releases to choose
 // from, the box to tick and the button for the preview.
 func TestKeysTargets(t *testing.T) {
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 
 	if err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: "Bo/Sea", Artist: "Bo", Title: "Sea", Tracks: 2}}}); err != nil {
 		t.Fatal(err)

@@ -174,6 +174,9 @@ func statements(t *testing.T, page string) (out []string) {
 		if slices.ContainsFunc(strings.Split(text, "%s"), func(part string) bool { return !strings.Contains(page, part) }) {
 			continue
 		}
+		// A gap at an end can be empty, so it decides nothing; without it the search
+		// jumps to the first fixed part instead of trying at every letter.
+		text = strings.TrimSuffix(strings.TrimPrefix(text, "%s"), "%s")
 		pattern := strings.ReplaceAll(regexp.QuoteMeta(text), "%s", ".{0,200}?")
 		if regexp.MustCompile(pattern).MatchString(page) {
 			out = append(out, "SAYS "+key)

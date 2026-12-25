@@ -2,6 +2,7 @@ package books
 
 import (
 	"path"
+	"slices"
 	"time"
 
 	"kontor/internal/model"
@@ -19,6 +20,11 @@ import (
 //
 // In its own folder a book is held whatever its files say by now. With another ASIN there
 // it is held, but not kept: it is another book, and free once it lies elsewhere.
+//
+// Some things these marks miss. Bars make up for them: an ASIN kept under a name no file
+// has ("/B000000001"). A bar, like a single file known by name and size that names an ASIN
+// by now, only keeps a book that would be taken in (also). It changes nothing that is
+// noted of any book.
 
 const (
 	marksKept  = 365 * 24 * time.Hour // since a book was last seen
@@ -26,6 +32,8 @@ const (
 	// lately is how many of the newest changes are looked at for one taken back that is
 	// not kept yet: the owner may move its folder before the next look.
 	lately = 100
+	// barName begins the name a bar is kept under.
+	barName = "/"
 )
 
 // markKey is what a file is known by: its ASIN, or its name and size.
@@ -48,7 +56,8 @@ func (s *Service) marksOf(books ...model.WaitingBook) (marks, error) {
 	for _, book := range books {
 		for _, file := range book.Files[:book.Audio] {
 			// A file marked before it had an ASIN is known by its name.
-			asins, names = append(asins, fileMark(file).asin), append(names, path.Base(file.Name))
+			asin := fileMark(file).asin
+			asins, names = append(asins, asin), append(names, path.Base(file.Name), barName+asin)
 		}
 	}
 	found, err := s.in.Waiting.Marked(asins, names)
@@ -84,6 +93,81 @@ func (m marks) held(book model.WaitingBook) (why model.BookHeld, of string) {
 	return why, of
 }
 
+func barKey(asin string) markKey { return markKey{name: barName + asin} }
+
+// found are the bars that hold a book, each ASIN once: those there are, else one to be
+// made for a file known by name and size. That one tells only that it may be the same book.
+func (m marks) found(book model.WaitingBook) (out []model.MarkedBook) {
+	seen := map[string]bool{}
+	for _, file := range book.Files[:book.Audio] {
+		asin := fileMark(file).asin
+		if asin == "" || seen[asin] {
+			continue
+		}
+		bars := m[barKey(asin)]
+		if len(bars) == 0 && len(m[markKey{name: path.Base(file.Name), size: file.Size}]) > 0 {
+			bars = []model.MarkedBook{{Name: barName + asin, Why: model.HeldTwin}}
+		}
+		seen[asin] = len(bars) > 0
+		out = append(out, bars...)
+	}
+	return out
+}
+
+// also says why a book that is sure by all else waits all the same, or "": the surest of
+// what its bars say.
+func (m marks) also(book model.WaitingBook) (why model.BookHeld) {
+	for _, one := range m.found(book) {
+		if why == "" || why == model.HeldTwin || one.Why == model.HeldOwner {
+			why = one.Why
+		}
+	}
+	return why
+}
+
+// bar holds books with this ASIN. It forgets no marks: only keep does.
+func (s *Service) bar(asin string, why model.BookHeld) error {
+	if asin == "" {
+		return nil
+	}
+	one := model.MarkedBook{Name: barName + asin, Why: why, Seen: s.in.now()}
+	return s.in.Waiting.Mark([]model.MarkedBook{one}, time.Time{})
+}
+
+// keepBars makes the bars of a book that also holds, so it waits when the file that told
+// is gone, and has those of one that still lies there be seen.
+func (s *Service) keepBars(book model.WaitingBook, known marks) error {
+	var due []model.MarkedBook
+	for _, one := range known.found(book) {
+		if s.in.now().Sub(one.Seen) < marksFresh {
+			continue
+		}
+		one.Seen = s.in.now()
+		due = append(due, one)
+	}
+	if len(due) == 0 {
+		return nil
+	}
+	return s.in.Waiting.Mark(due, time.Time{}) // as bar
+}
+
+// barBegun bars a book the owner began with whose files are about to leave its folder. The
+// looks mark nothing while not all of it is read, as when its chapters cannot be.
+func (s *Service) barBegun(book model.WaitingBook) error {
+	owned, err := round{s: s}.owned(book)
+	asin := asinOf(book)
+	if err != nil || !owned || asin != noted(book).Of {
+		return err // with another ASIN it is another book
+	}
+	// Not again at every pass while its files are copied in.
+	known, err := s.marksOf(book)
+	fresh := func(one model.MarkedBook) bool { return s.in.now().Sub(one.Seen) < marksFresh }
+	if err != nil || slices.ContainsFunc(known[barKey(asin)], fresh) {
+		return err
+	}
+	return s.bar(asin, model.HeldOwner)
+}
+
 // firmer is the reason to tell of two.
 func firmer(a, b model.BookHeld) model.BookHeld {
 	if a == model.HeldOwner {
@@ -102,6 +186,15 @@ func (s *Service) all(book model.WaitingBook, why model.BookHeld) (out []model.M
 		}
 	}
 	return out
+}
+
+// keepTaken marks a book that was taken in: by its files, and by the ASIN its m4b got,
+// which the owner may have typed.
+func (s *Service) keepTaken(book model.WaitingBook) error {
+	if err := s.keep(s.all(book, model.HeldTried)); err != nil {
+		return err
+	}
+	return s.bar(book.Wanted().ASIN, model.HeldTried)
 }
 
 func (s *Service) keep(list []model.MarkedBook) error {

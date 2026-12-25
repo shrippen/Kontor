@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
@@ -39,11 +38,7 @@ type world struct {
 // newWorld has a library and a queue nobody serves yet.
 func newWorld(t *testing.T) world {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 
 	w := world{folders: testkit.Folders(t), db: d, log: repos.NewChanges(d), queue: jobs.New()}
 	w.changes = w.service(apply.New(w.folders, apply.Writable))

@@ -537,6 +537,7 @@ inbox.sure: sure
 inbox.choose: choose
 inbox.problem: Problem
 inbox.shut: "Kontor may not look into %s. Give it the right to read and enter the folder; then it searches by itself."
+inbox.odd: "%s is not an ordinary file (pipe, socket or device). Kontor does not read this folder; take it out."
 inbox.nothing: Nothing found
 inbox.nothing.do: Name a release or enter the album yourself.
 inbox.hung: "Not finished yet. If no Kontor command is working on it, remove the cause and restart Kontor; it is made up for at the start."
@@ -841,6 +842,7 @@ edit.reload: "Reload the page"
 edit.off: "Editing is not possible now: the read-only switch is on, or Kontor is still starting."
 edit.same: "You changed nothing."
 edit.stale: "The files are no longer as Kontor knows them. Open the form again; if that does not help, wait for the next scan."
+edit.unread: "The change is done. The page is right after the next scan."
 edit.format: "%s: Kontor writes no tags in this format."
 edit.odd: "%s: writing would lose or change the tag “%s”."
 edit.tag.CATALOGNUMBER: "Catalogue number"

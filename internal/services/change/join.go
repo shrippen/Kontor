@@ -23,7 +23,7 @@ func (s *Service) vacantJoin(change model.Change) error {
 		return fmt.Errorf("%w: %s is gone", ErrChanged, change.Folder)
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %s: %w", ErrChanged, change.Folder, err)
 	}
 	audio := make([]string, 0, len(found.Tracks))
 	for _, track := range found.Tracks {

@@ -19,7 +19,6 @@ import (
 
 	"go.senan.xyz/taglib"
 
-	"kontor/internal/db"
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/paths"
@@ -44,11 +43,7 @@ func newWorld(t *testing.T) world {
 // worldWith is a world whose library has one path rule.
 func worldWith(t *testing.T, rule string) world {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 	folders, albums := testkit.Folders(t), repos.NewAlbums(d)
 	rules, err := paths.New(settings.Paths{Rules: []settings.PathRule{{Path: rule}}})
 	if err != nil {
@@ -622,5 +617,21 @@ func TestHintsAunique(t *testing.T) {
 	}
 	if want := map[string]string{"Ann/One": "Ann/One [2001]"}; !maps.Equal(got, want) {
 		t.Errorf("hints %v, want %v", got, want)
+	}
+}
+
+// An album that left the catalogue although its files are there, as after a
+// change that read it half, comes back with the next scan.
+func TestScanBringsBackDropped(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/One/1.flac", model.Tags{"ALBUM": {"One"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if err := w.albums.Drop([]string{"A/One"}); err != nil {
+		t.Fatal(err)
+	}
+
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if album, err := w.albums.Get("A/One"); err != nil || album.Tracks != 1 {
+		t.Errorf("%+v %v", album, err)
 	}
 }

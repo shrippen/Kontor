@@ -275,7 +275,14 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 	before := map[string]model.WaitingBook{}
 	for _, book := range slices.Concat(waiting, away) {
 		before[book.Folder] = book
-		_, here := units[book.Folder]
+		one, here := units[book.Folder]
+		// Other files lie there, as after a swap: those it had may be elsewhere by now.
+		if here && !scan.Same(filesOf(book), keptAll(one.files)) {
+			if err := s.barBegun(book); err != nil {
+				note(book.Folder, false, err)
+				units[book.Folder] = unit{err: fs.ErrNotExist} // not read, so the next pass bars it
+			}
+		}
 		// Nobody knows what lies in the folder of a library that cannot be read.
 		if here || units[path.Dir(book.Folder)].err != nil {
 			continue
@@ -310,12 +317,15 @@ func (s *Service) gone(look repos.Look, book model.WaitingBook, now time.Time) (
 	if err == nil && owned && noted(book).Of == "" { // else that is kept, or it is another
 		err = s.begun(book)
 	}
+	if err == nil {
+		err = s.barBegun(book)
+	}
 	if err != nil {
 		return false, err
 	}
 	imported, err := s.imported(book)
 	if err == nil && imported {
-		err = s.keep(s.all(book, model.HeldTried))
+		err = s.keepTaken(book)
 	}
 	if err != nil {
 		return false, err

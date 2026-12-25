@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
@@ -53,11 +51,7 @@ func noAsks(t *testing.T, s *Service, folders ...string) {
 // shelver is a service that takes asks but serves none.
 func shelver(t *testing.T, folders ...string) (*Service, *repos.Changes) {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { d.Close() })
+	d := testkit.Database(t)
 
 	matches := repos.NewMatches(d)
 	for _, folder := range folders {

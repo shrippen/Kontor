@@ -299,7 +299,8 @@ func TestUnreadableCoverFile(t *testing.T) {
 func hugePicture(t *testing.T) []byte {
 	t.Helper()
 	var out bytes.Buffer
-	if err := png.Encode(&out, image.NewGray(image.Rect(0, 0, 8001, 8001))); err != nil {
+	encoder := png.Encoder{CompressionLevel: png.BestSpeed} // the content does not matter
+	if err := encoder.Encode(&out, image.NewGray(image.Rect(0, 0, 8001, 8001))); err != nil {
 		t.Fatal(err)
 	}
 	return out.Bytes()
