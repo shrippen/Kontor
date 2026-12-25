@@ -30,7 +30,7 @@ var (
 
 	errEdited   = errors.New("the fields changed while the preview was made: make it again, the joined file is kept")
 	errNoJoiner = errors.New("ffmpeg is missing: the files cannot be joined")
-	errChapters = errors.New("the chapters of Audible do not fit the files any more: take their own")
+	errChapters = errors.New("the chapters taken do not fit the files any more: take their own")
 	errPicture  = errors.New("the cover of Audible is not there any more: look the book up again, or take that of the files")
 	errDamaged  = errors.New("the file is damaged")
 )
@@ -107,7 +107,7 @@ func (s *Service) preview(ctx context.Context, folder string, origin model.Chang
 }
 
 // ready makes sure the fields are complete, which may have changed since the
-// preview was asked for, that chapters of Audible fit the files, and that the
+// preview was asked for, that the chapters taken fit the files, and that the
 // program is there.
 func (b build) ready() error {
 	if joins(b.book) && b.book.Chosen != nil && !chaptersFit(b.book, b.book.Chosen) {

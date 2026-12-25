@@ -137,7 +137,7 @@ func TestAudibleSearch(t *testing.T) {
 	if !slices.Equal(answers.asked, []string{"A. Lee|Fog|uk"}) || found.Draft == nil || found.Draft.Language != "deutsch" {
 		t.Errorf("asked %q, draft %+v", answers.asked, found.Draft)
 	}
-	want := &model.BookSearch{Author: "A. Lee", Title: "Fog", Books: []model.Book{cleanFog}}
+	want := &model.BookSearch{Author: "A. Lee", Title: "Fog", Books: []model.BookHit{{Book: cleanFog}}}
 	if !reflect.DeepEqual(found.Search, want) || found.Choices() != nil {
 		t.Errorf("search %+v", found.Search)
 	}
@@ -158,7 +158,7 @@ func TestAudibleTake(t *testing.T) {
 	}
 
 	edits := Edits{FieldYear: "1999"}
-	if _, err := w.Take(fogFolder, edits, Picks{ASIN: "B000000002"}); !errors.Is(err, ErrOffer) {
+	if _, err := w.Take(fogFolder, edits, Picks{ID: "B000000002"}); !errors.Is(err, ErrOffer) {
 		t.Errorf("another book: %v", err)
 	}
 	picks := picked(cleanFog.ASIN, "narrators", "series", "year", "asin", "authors", "nonsense")

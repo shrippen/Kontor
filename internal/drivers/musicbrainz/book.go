@@ -25,11 +25,16 @@ const (
 	bookIn    = "artist-credits recordings release-groups artist-rels series-rels recording-level-rels release-group-level-rels"
 )
 
+// ErrAnswer means an answer about books that cannot be read, or names none.
+var ErrAnswer = errors.New("the answer of MusicBrainz cannot be read")
+
 var (
 	// errBookQuery means a search for books without author and title.
 	errBookQuery = errors.New("a search needs author or title")
 	// errNoTitle means an answer that is not about a release.
-	errNoTitle = errors.New("the answer of MusicBrainz names no title")
+	errNoTitle = fmt.Errorf("%w: it names no title", ErrAnswer)
+	// errNoList means an answer that is not one to a search.
+	errNoList = errors.New("no list of releases")
 )
 
 // narratorHints are what a credit writes between authors and narrators:
@@ -65,7 +70,11 @@ func (c *Client) SearchBooks(ctx context.Context, author, title string) ([]model
 	if err != nil {
 		return nil, fmt.Errorf("search books %s: %w", query, err)
 	}
-	return bookHits(data)
+	hits, err := bookHits(data)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrAnswer, err)
+	}
+	return hits, nil
 }
 
 // bookFields is what a release says of a book, in a search and by itself.
@@ -115,6 +124,10 @@ func bookHits(data []byte) ([]model.BookHit, error) {
 	}
 	if err := json.Unmarshal(data, &answer); err != nil {
 		return nil, fmt.Errorf("read search: %w", err)
+	}
+	// "releases": [] is nothing found; no list at all is another answer.
+	if answer.Releases == nil {
+		return nil, errNoList
 	}
 
 	out := make([]model.BookHit, 0, len(releases))
@@ -211,7 +224,7 @@ func (c *Client) Book(ctx context.Context, id string) (model.Book, model.BookCha
 	}
 	var release bookRelease
 	if err := json.Unmarshal(data, &release); err != nil {
-		return model.Book{}, model.BookChapters{}, fmt.Errorf("read book %s: %w", id, err)
+		return model.Book{}, model.BookChapters{}, fmt.Errorf("read book %s: %w: %w", id, ErrAnswer, err)
 	}
 	if strings.TrimSpace(release.Title) == "" {
 		return model.Book{}, model.BookChapters{}, fmt.Errorf("book %s: %w", id, errNoTitle)

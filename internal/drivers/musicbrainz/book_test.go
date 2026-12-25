@@ -223,3 +223,20 @@ func TestNarratorHints(t *testing.T) {
 		}
 	}
 }
+
+// An answer of another form is told apart from no answer.
+func TestBookAnswer(t *testing.T) {
+	for _, body := range []string{"<html>", `{}`} {
+		if _, _, err := bookServer(t, body, nil).Book(context.Background(), id); !errors.Is(err, ErrAnswer) {
+			t.Errorf("book %s: %v", body, err)
+		}
+	}
+	for _, body := range []string{"<html>", `{}`, `{"error":"x"}`} {
+		if _, err := bookServer(t, body, nil).SearchBooks(context.Background(), "Ann", "Fog"); !errors.Is(err, ErrAnswer) {
+			t.Errorf("search %s: %v", body, err)
+		}
+	}
+	if hits, err := bookServer(t, `{"releases":[]}`, nil).SearchBooks(context.Background(), "Ann", "Fog"); err != nil || len(hits) != 0 {
+		t.Errorf("nothing found: %v, %v", hits, err)
+	}
+}
