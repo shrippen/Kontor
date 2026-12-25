@@ -78,6 +78,29 @@ func (r *Albums) Below(folder string) ([]string, error) {
 	return r.folders("SELECT folder FROM albums WHERE substr(folder, 1, length(?)) = ? ORDER BY folder", folder+"/", folder+"/")
 }
 
+// Colors returns the colour of the cover of each of these folders that has one.
+func (r *Albums) Colors(folders []string) (map[string]string, error) {
+	list, err := json.Marshal(folders)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Query("SELECT folder, color FROM covers WHERE folder IN (SELECT value FROM json_each(?))", string(list))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]string{}
+	for rows.Next() {
+		var folder, color string
+		if err := rows.Scan(&folder, &color); err != nil {
+			return nil, err
+		}
+		out[folder] = color
+	}
+	return out, rows.Err()
+}
+
 // OfReleases returns the folders of the albums of each of the releases, by
 // release, in one query.
 func (r *Albums) OfReleases(releaseIDs []string) (map[string][]string, error) {

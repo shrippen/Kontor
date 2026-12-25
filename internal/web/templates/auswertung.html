@@ -25,9 +25,9 @@
     <div class="chart-axis"><span>{{num $l .Top}}</span><span>{{num $l .Half}}</span><span>0</span></div>
     <div class="chart-wrap" data-readout><svg class="chart" viewBox="0 0 {{.Width}} {{.Height}}" preserveAspectRatio="none" role="img" aria-label="{{t $l "stats.growth"}}">
       <line class="grid" x1="0" x2="{{.Width}}" y1="0" y2="0"></line>
-      {{$g := .}}{{range .Bars}}<g data-tip="{{month $l .Name}} · {{t $l "stats.month" (num $l .Count)}}"><rect x="{{.Slot}}" y="0" width="{{$g.SlotWidth}}" height="{{$g.Height}}" fill-opacity="0"></rect><rect class="bar s1" x="{{.X}}" y="{{.Y}}" width="{{$g.BarWidth}}" height="{{.Height}}"></rect></g>{{end}}
+      {{$g := .}}{{range .Bars}}<g data-tip="{{day $l .Name}} · {{t $l "stats.month" (num $l .Count)}}"><rect x="{{.Slot}}" y="0" width="{{$g.SlotWidth}}" height="{{$g.Height}}" fill-opacity="0"></rect><rect class="bar s1" x="{{.X}}" y="{{.Y}}" width="{{$g.BarWidth}}" height="{{.Height}}"></rect></g>{{end}}
     </svg><div class="readout"></div></div>
-    <div class="detail-ticks"><span>{{month $l .First}}</span><span>{{month $l .Middle}}</span><span>{{month $l .Last}}</span></div>
+    <div class="detail-ticks"><span>{{day $l .First}}</span><span>{{day $l .Middle}}</span><span>{{day $l .Last}}</span></div>
   </div>{{end}}
   {{if .Undated}}<p class="sub">{{t $l "stats.undated" (num $l .Undated)}}</p>{{end}}
 </div></section>

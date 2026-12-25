@@ -131,7 +131,7 @@ func supplied(t *testing.T) *httptest.Server {
 func shows(t *testing.T, server *httptest.Server, want string) string {
 	t.Helper()
 	for end := time.Now().Add(2 * time.Minute); ; time.Sleep(10 * time.Millisecond) {
-		code, body := get(t, server, "/nachschub", "de")
+		code, body := get(t, server, "/neues/holen", "de")
 		if code == http.StatusOK && strings.Contains(body, want) {
 			return body
 		}
@@ -144,7 +144,7 @@ func shows(t *testing.T, server *httptest.Server, want string) string {
 func TestFetchPage(t *testing.T) {
 	server := supplied(t)
 	body := shows(t, server, "<strong>fake</strong>")
-	for _, want := range []string{"Nachschub", "read_only ist an", "Album holen", "&lt;i&gt;2&lt;/i&gt;", "Anmelden", `type="password"`, "Dateien liegen schon"} {
+	for _, want := range []string{`aria-current="page">Holen</a>`, "read_only ist an", "Album holen", "&lt;i&gt;2&lt;/i&gt;", "Anmelden", `type="password"`, "Dateien liegen schon"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)
 		}
