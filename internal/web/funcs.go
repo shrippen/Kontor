@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -40,6 +41,7 @@ var funcs = template.FuncMap{
 	"scanText":    scanText,
 	"people":      func(names []string) string { return strings.Join(names, ", ") },
 	"path":        escapePath,
+	"base":        path.Base,
 	"css":         func(s string) template.CSS { return template.CSS(s) },
 	"add":         func(a, b int) int { return a + b },
 	"str":         func(v any) string { return fmt.Sprint(v) },

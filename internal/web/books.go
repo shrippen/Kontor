@@ -87,9 +87,15 @@ type booksData struct {
 	Query      books.Query
 	Orders     []books.Order
 	All, Found int
+	Looks      []look
+	Series     string        // bySeries, or ""
+	Groups     []books.Group // bySeries, else Books
 	Books      []model.BookEntry
 	More, Back string // links to the pages beside this one, or ""
 }
+
+// bySeries is the look that puts the volumes of a series together.
+const bySeries = "reihe"
 
 func (s *server) booksPage(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("library")
@@ -101,8 +107,23 @@ func (s *server) booksPage(w http.ResponseWriter, r *http.Request) {
 
 	params := r.URL.Query()
 	q := books.Query{Text: params.Get("q"), Order: books.Order(params.Get("sortierung"))}
+	data := booksData{Library: name, Query: q, Orders: books.Orders, All: len(all), Looks: looks(params, "books.single", "books.byseries", bySeries)}
+	if params.Get(lookParam) == bySeries {
+		data.Series = bySeries
+		pages := books.BySeries(all, q.Text, pageSize)
+		var page int
+		page, data.Back, data.More = turn(params, len(pages))
+		for _, group := range slices.Concat(pages...) {
+			data.Found += len(group.Books)
+		}
+		if len(pages) > 0 {
+			data.Groups = pages[page]
+		}
+		s.showBooks(w, r, "buecher", name, data)
+		return
+	}
 	found := books.Find(all, q)
-	data := booksData{Library: name, Query: q, Orders: books.Orders, All: len(all), Found: len(found)}
+	data.Found = len(found)
 	from, to, back, more := pageOf(params, len(found))
 	data.Books, data.Back, data.More = found[from:to], back, more
 	s.showBooks(w, r, "buecher", name, data)
@@ -114,7 +135,18 @@ type bookData struct {
 	Color    string
 	About    []string // the paragraphs of its description
 	Chapters []chapterRow
+	Folded   bool             // Chapters are many
+	Hints    []model.HintKind // what it needs, as on the upkeep page
+
+	Volumes    books.Row // others of its series
+	AllVolumes string    // the query that lists them all, if not all are shown; or ""
 }
+
+// manyChapters is from how many on the chapters of a book are folded.
+const manyChapters = 10
+
+// volumesShown is how many other volumes of its series a book shows.
+const volumesShown = 8
 
 // chapterRow is a chapter with its length, which the files do not say.
 type chapterRow struct {
@@ -131,6 +163,18 @@ func (s *server) bookPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := bookData{Library: name, Book: book, Chapters: chapterRows(book)}
+	data.Folded = len(data.Chapters) >= manyChapters
+	if data.Hints, err = s.books.HintsOf(name, book.Folder); err != nil {
+		s.fail(w, err)
+		return
+	}
+	if data.Volumes, err = s.books.Volumes(name, book, volumesShown); err != nil {
+		s.fail(w, err)
+		return
+	}
+	if data.Volumes.All > len(data.Volumes.Near) {
+		data.AllVolumes = "?" + url.Values{lookParam: {bySeries}, "q": {data.Volumes.Series}}.Encode()
+	}
 	if book.Color != "" {
 		data.Color = shownCover
 	}

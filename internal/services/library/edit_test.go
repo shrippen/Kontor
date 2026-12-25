@@ -29,9 +29,8 @@ const (
 	editWait   = 30 * time.Second
 )
 
-// editing is a world with an album of two tracks in the catalogue, whose
-// owner may edit it.
-func editing(t *testing.T) world {
+// editable is a world whose owner may edit, with nothing in it yet.
+func editable(t *testing.T) world {
 	t.Helper()
 	w := newWorld(t)
 	changes := change.New(repos.NewChanges(w.db), repos.NewMark(w.db), apply.New(w.folders, apply.Writable), w.folders)
@@ -47,7 +46,14 @@ func editing(t *testing.T) world {
 	for !queue.Serving() {
 		time.Sleep(time.Millisecond)
 	}
+	return w
+}
 
+// editing is a world with an album of two tracks in the catalogue, whose
+// owner may edit it.
+func editing(t *testing.T) world {
+	t.Helper()
+	w := editable(t)
 	w.audio(t, editFolder+"/1.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}, "GENRE": {"Pop"}, "COMMENT": {"a\nb"}, "ISRC": {"X1"}, "YEAR": {"1999"}})
 	w.audio(t, editFolder+"/2.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Two"}, "GENRE": {"Rock", "Folk"}, "COMMENT": {"a\nb"}, "ISRC": {"X2"}, "YEAR": {"1999"}})
 	w.scan(t, library.Result{Albums: 1, Read: 1})
@@ -119,6 +125,9 @@ func TestForm(t *testing.T) {
 	}
 }
 
+// sizes is how many files, changes of all files and files with others there are.
+func sizes(s change.Summary) [3]int { return [3]int{len(s.Files), len(s.Common), len(s.Apart)} }
+
 // Nothing is written before the owner's yes; then the files and the
 // catalogue have the new tags.
 func TestEdit(t *testing.T) {
@@ -133,7 +142,7 @@ func TestEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	edit := w.settled(t)
-	if edit.Failed != nil || edit.Planned == 0 || len(edit.View) != 2 || edit.Originals != 2 {
+	if edit.Failed != nil || edit.Planned == 0 || sizes(edit.Summary) != [3]int{2, 3, 2} || edit.Originals != 2 {
 		t.Fatalf("preview: %+v", edit)
 	}
 	if !maps.Equal(testkit.Tree(t, w.folders[model.RootLibrary]), before) {
@@ -202,7 +211,7 @@ func TestEditClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	edit := w.settled(t)
-	if edit.Failed != nil || len(edit.View) != 2 || len(edit.View[0].Tags) != 1 || edit.View[0].Tags[0].Name != "GENRE" || edit.View[0].Tags[0].Kind != change.TagRemoved {
+	if edit.Failed != nil || len(edit.Summary.Apart) != 2 || len(edit.Summary.Apart[0].Tags) != 1 || edit.Summary.Apart[0].Tags[0].Name != "GENRE" || edit.Summary.Apart[0].Tags[0].Kind != change.TagRemoved {
 		t.Errorf("%+v", edit)
 	}
 }
@@ -281,7 +290,7 @@ func TestEditPreviewOutdated(t *testing.T) {
 		w.settled(t)
 	}
 	edit := w.settled(t)
-	if len(edit.View) == 0 || edit.View[0].Tags[0].Will != "B" {
+	if len(edit.Summary.Common) == 0 || edit.Summary.Common[0].Will != "B" {
 		t.Fatalf("not the newest preview: %+v", edit)
 	}
 	if err := w.library.AskWrite(editFolder, edit.Planned); err != nil {

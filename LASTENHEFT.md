@@ -15,7 +15,7 @@
 | L-01 | Alle Musikdateien einlesen; Änderungen von außen beim Abgleich erkennen (gebaut: `kontor scan`, erstmals 68 min, danach 34 s; einen Ordner ohne Leserecht lässt es aus, behält, was daraus bekannt war, und nennt ihn auf der Seite, bis er lesbar ist) | M | 1 |
 | L-02 | Aus der beets-`library.db` Aufnahmedatum, Quelle und Instrumental-Kennzeichen übernehmen (gebaut: `kontor beets`) | M | 1 |
 | L-03 | Regal: alle Alben nach Jahrzehnt, färbbar nach Cover, Qualität, Lyrics (gebaut) | M | 1 |
-| L-04 | Bibliothek als Coverwand und Liste; filtern, sortieren, suchen (gebaut, ohne Auswahl für Sammelaktionen) | M | 1 |
+| L-04 | Bibliothek als Coverwand und Liste; filtern, sortieren, suchen (gebaut, Sortieren wirkt sofort, #168, ohne Auswahl für Sammelaktionen) | M | 1 |
 | L-05 | Albumseite mit Titeln, Lyrics, Tags, Dateien, Verlauf (gebaut; Verlauf als Reiter mit „Rückgängig“, #67) | M | 1 |
 | L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes (gebaut: Seite je Künstler mit Diskografie nach Art, vorhanden oder fehlend, #87) | M | 5 |
 | L-07 | Auswahl über viele Alben, gemeinsame Aktionen | M | 4 |
@@ -148,7 +148,7 @@ mp3-Originale, `To Sort` 11.152 mp3).
 | G-05 | Ordner nach dem Schema von audiobookshelf: `Autor/Reihe/Band N - Jahr - Titel {Sprecher}/Titel.m4b`, ohne Reihe `Autor/Jahr - Titel {Sprecher}/…`; als Regeln in `kontor.yaml` (gebaut: `paths` je Bibliothek, das Schema in `kontor.example.yaml`, vom Eingang benutzt) | M | 6 |
 | G-06 | `AudiobooksImport` ist der Hörbuch-Eingang mit `auto` und `preview`; fertige m4b (`untagged`) brauchen nur Tags und Ordner (begonnen: Kontor liest, prüft und taggt m4b, #91; der Eingang ist `auto/<Bibliothek>` im gemeinsamen Eingang (Eigentümer 23.12.2026), je Buch ein Ordner; eine fertige m4b wird nicht neu gebaut, die Felder trägt der Eigentümer ein; mehrere m4b in einem Ordner und lose Dateien werden gezeigt, nicht eingelagert; nennen die Dateien eines Ordners verschiedene Alben oder Autoren, fragt Kontor vor dem Einlagern nach (#155); Felder von Audible nach G-03; offen: `preview`) | M | 6 |
 | G-07 | Wartung: mehr als eine Datei oder keine m4b, keine ASIN, kein Cover, Ordner nicht nach G-05 (heute 56 mit `[ ]`, 448 mit `01.01 - `), `desc.txt` nicht in UTF-8 (heute 427 in ISO-8859-1), Originale in `backup`, deren m4b geprüft in der Bibliothek liegt (begonnen: je Bibliothek eine Seite, die alles davon zeigt außer den Originalen in `backup`, dazu Bücher, deren Tags für den Ordner nicht reichen; behoben werden auf Knopfdruck `desc.txt` und der Ordner samt Namen der m4b, viele auf einmal nach einer Vorschau, einzeln oder als ganzer Durchgang zurückzunehmen; ein Buch, neben oder über dem noch eine Datei liegt, die dazugehören kann, bleibt, und die Seite nennt die Datei und was von Hand zu tun ist; offen: `backup`) | M | 6 |
-| G-08 | Seiten: Regal und Bibliothek je Bibliothek, Buchseite mit Kapiteln statt Titeln (gebaut: je Bibliothek eine Coverwand mit Suche und Ordnung nach Autor, Reihe oder Titel, und die Buchseite) | S | 6 |
+| G-08 | Seiten: Regal und Bibliothek je Bibliothek, Buchseite mit Kapiteln statt Titeln (gebaut: je Bibliothek eine Coverwand mit Suche und Ordnung nach Autor, Reihe oder Titel, die Ansicht „Nach Reihe“, und die Buchseite mit Befunden und weiteren Bänden, #168) | S | 6 |
 
 ## Nicht dabei
 

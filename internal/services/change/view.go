@@ -137,3 +137,36 @@ func Wanted(c model.Change) model.Tags {
 	}
 	return nil
 }
+
+// Summary tells an edit of tags briefly: what happens to all files alike once,
+// the rest file by file. Together they are each change of each file.
+type Summary struct {
+	Files  []string
+	Common []TagView  // done to each of several Files
+	Apart  []StepView // the files with more than Common, without it
+}
+
+// Summed makes the Summary of an edit from its steps, see Originals.
+func Summed(steps []StepView) Summary {
+	var out Summary
+	times := map[TagView]int{}
+	for _, step := range steps {
+		out.Files = append(out.Files, step.To)
+		for _, tag := range step.Tags {
+			times[tag]++
+		}
+	}
+	if len(steps) == 0 {
+		return out
+	}
+
+	own := func(tag TagView) bool { return len(steps) == 1 || times[tag] < len(steps) }
+	out.Common = slices.DeleteFunc(slices.Clone(steps[0].Tags), own)
+	for _, step := range steps {
+		step.Tags = slices.DeleteFunc(slices.Clone(step.Tags), func(tag TagView) bool { return !own(tag) })
+		if len(step.Tags) > 0 {
+			out.Apart = append(out.Apart, step)
+		}
+	}
+	return out
+}

@@ -8,7 +8,12 @@
 {{else if not .Edit.Can}}<p class="callout">{{t $l "edit.off"}}</p>
 {{else if and .Edit.Planned (not .Fresh)}}
 <p class="sub">{{t $l "edit.preview"}}</p>
-{{template "steps" (list $l .Edit.View)}}
+{{$n := len .Edit.Summary.Files}}{{$all := len $f.Tracks}}
+{{with .Edit.Summary.Common}}<section><h2 class="h-label">{{if eq $n $all}}{{t $l "edit.alike" (num $l $n)}}{{else}}{{t $l "edit.alike.some" (num $l $n) (num $l $all)}}{{end}}</h2>
+  <div class="table-wrap"><table class="table diff cards-sm"><thead><tr>{{template "diff-head" $l}}</tr></thead><tbody>{{range .}}<tr>{{template "diff-tag" (list $l .)}}</tr>{{end}}</tbody></table></div>
+  <details class="fold"><summary>{{t $l "edit.files" (num $l $n)}}</summary><ul class="reasons">{{range $.Data.Edit.Summary.Files}}<li><code>{{placeName $l .}}</code></li>{{end}}</ul></details></section>{{end}}
+{{with .Edit.Summary.Apart}}<section><h2 class="h-label">{{t $l "edit.tracks"}}</h2>
+  <div class="table-wrap"><table class="table diff cards-sm"><thead><tr><th>{{t $l "folders.file"}}</th>{{template "diff-head" $l}}</tr></thead><tbody>{{range $step := .}}{{range .Tags}}<tr><td data-label="{{t $l "folders.file"}}">{{base $step.To}}</td>{{template "diff-tag" (list $l .)}}</tr>{{end}}{{end}}</tbody></table></div></section>{{end}}
 <p class="sub">{{t $l "inbox.originals" (num $l .Edit.Originals)}} {{t $l "edit.undo"}}</p>
 <form class="btn-row" method="post" action="/tags-schreiben/{{path .Album.Folder}}"><input type="hidden" name="change" value="{{.Edit.Planned}}">
   <button class="btn btn-accent btn-sm">{{t $l "edit.write"}}</button>
@@ -26,10 +31,10 @@
 
   <h2 class="h-label">{{t $l "edit.tracks"}}</h2>
   {{if $f.Cut}}<p class="sub">{{t $l "edit.cut"}}</p>{{end}}
-  {{range $i, $t := $f.Tracks}}<fieldset class="edit-track"><legend>{{$t.File}}</legend>
-    {{if $t.Fields}}<div class="edit-row">{{range $t.Fields}}<label class="field"><span>{{tagLabel $l .Name}}</span><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off"></label>{{end}}</div>
-    {{if $t.More}}<details class="fold"><summary>{{t $l "edit.more" (num $l (len $t.More))}}</summary><div class="edit-grid">{{range $t.More}}<label class="field"><span>{{.Name}}</span><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off"></label>{{end}}</div></details>{{end}}
-    {{else}}<p class="sub">{{t $l "album.broken"}}</p>{{end}}</fieldset>{{end}}
+  <table class="edit-tracks"><thead><tr>{{range .Heads}}<th>{{tagLabel $l .}}</th>{{end}}<th>{{t $l "folders.file"}}</th></tr></thead><tbody>
+  {{range $i, $t := $f.Tracks}}<tr>{{range $t.Fields}}<td data-label="{{tagLabel $l .Name}}"><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off" aria-label="{{tagLabel $l .Name}}, {{$t.File}}" placeholder="{{tagLabel $l .Name}}"></td>{{else}}<td colspan="{{len $.Data.Heads}}"><span class="pill" data-state="bad">{{t $l "album.broken"}}</span></td>{{end}}<td class="edit-file">{{$t.File}}</td></tr>
+  {{end}}</tbody></table>
+  {{if .Odd}}<details class="fold"><summary>{{t $l "edit.own"}}</summary>{{range $i, $t := $f.Tracks}}{{if $t.More}}<fieldset class="edit-track"><legend>{{$t.File}}</legend><div class="edit-grid">{{range $t.More}}<label class="field"><span>{{.Name}}</span><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off"></label>{{end}}</div></fieldset>{{end}}{{end}}</details>{{end}}
   <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "edit.ask"}}</button></div>
 </form>
 {{end}}
@@ -41,3 +46,7 @@
   <input class="input" id="a-{{.Name}}" name="a.{{.Name}}" value="{{.Value}}" autocomplete="off"{{if .Mixed}} placeholder="{{t $l "edit.mixed"}}"{{end}}>
   {{if .Also}}<span class="field-hint">{{t $l "edit.also" .Also}}</span>{{end}}
   {{if .Mixed}}<input type="hidden" name="gemischt.{{.Name}}" value="1"><label class="field-hint"><input type="checkbox" name="leeren" value="{{.Name}}"> {{t $l "edit.clear"}}</label>{{end}}</div>{{end}}{{end}}
+
+{{/* diff-head and diff-tag are the columns of a tag before and after: (language), (language, tag). */}}
+{{define "diff-head"}}<th>{{t . "col.tag"}}</th><th>{{t . "edit.was"}}</th><th>{{t . "edit.will"}}</th>{{end}}
+{{define "diff-tag"}}{{$l := index . 0}}{{with index . 1}}<td data-label="{{t $l "col.tag"}}">{{template "tag-name" (list $l .Name)}}</td>{{if .Was}}<td class="was" data-label="{{t $l "edit.was"}}">{{.Was}}</td>{{else}}<td data-label="{{t $l "edit.was"}}">–</td>{{end}}<td class="now" data-label="{{t $l "edit.will"}}">{{if .Will}}{{.Will}}{{if .Values}} <span class="sub">({{if eq .Values 1}}{{t $l "edit.value"}}{{else}}{{t $l "edit.values" (num $l .Values)}}{{end}})</span>{{end}}{{else}}<span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span>{{end}}</td>{{end}}{{end}}

@@ -103,7 +103,7 @@ type Edit struct {
 	Waiting   bool // a preview or the writing waits or runs
 	Failed    error
 	Planned   int64 // the change the preview shows, or 0
-	View      []change.StepView
+	Summary   change.Summary
 	Originals int // the files it puts in the trash
 }
 
@@ -208,10 +208,13 @@ func shown(tags model.Tags) map[string]string {
 	return out
 }
 
-// stampOf changes with every file and tag of the album.
+// stampOf changes with every file and tag of the album, not with the order of
+// its tracks: the catalogue has them by number ("2", "10"), the folder by name
+// ("10.flac", "2.flac").
 func stampOf(entry model.Entry) string {
+	tracks := slices.SortedFunc(slices.Values(entry.Tracks), func(a, b model.TrackRow) int { return strings.Compare(a.Name, b.Name) })
 	hash := sha256.New()
-	for _, track := range entry.Tracks {
+	for _, track := range tracks {
 		names := slices.Sorted(maps.Keys(track.Tags))
 		_ = json.NewEncoder(hash).Encode([]any{track.Name, track.Problem, len(names)})
 		for _, name := range names {
@@ -315,7 +318,8 @@ func (s *Service) Editing(folder string) (Edit, error) {
 		return out, err
 	}
 	out.Planned = planned.ID
-	out.View, out.Originals = change.Originals(change.View(planned))
+	steps, originals := change.Originals(change.View(planned))
+	out.Summary, out.Originals = change.Summed(steps), originals
 	return out, nil
 }
 

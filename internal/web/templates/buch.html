@@ -6,18 +6,20 @@
     {{range $b.Series}}<p>{{if .Part}}{{t $l "book.part" .Name .Part}}{{else}}{{.Name}}{{end}}</p>{{end}}
     {{if $b.Narrators}}<p>{{t $l "book.readby" (people $b.Narrators)}}</p>{{end}}
     <p class="num">{{if $b.Date}}{{$b.Date}} · {{end}}{{clock $b.Length}} · {{format $l $b.Format}} · {{t $l "book.audio" (num $l $b.Audio)}}{{if $b.Language}} · {{$b.Language}}{{end}}{{if $b.ASIN}} · ASIN {{$b.ASIN}}{{end}}</p>
-    {{if $b.Broken}}<p><span class="pill" data-state="bad">{{t $l "book.broken" (num $l $b.Broken)}}</span></p>{{end}}</div>
+    {{if or $b.Broken .Hints}}<p class="book-hints">{{if $b.Broken}}<span class="pill" data-state="bad">{{t $l "book.broken" (num $l $b.Broken)}}</span>{{end}}{{range .Hints}}<a class="pill" data-state="warn" href="{{careURL $.Data.Library}}?art={{.}}#liste">{{t $l (print "hint." .)}}</a>{{end}}</p>{{end}}</div>
   </div>
 </header>
 
 <div class="stack">
   {{if .About}}<section><h2 class="h-label">{{t $l "book.about"}}</h2>{{range .About}}<p>{{.}}</p>{{end}}</section>{{end}}
 
-  <section><h2 class="h-label">{{t $l "book.chapters"}}</h2>
+  <section>{{if not .Folded}}<h2 class="h-label">{{t $l "book.chapters"}}</h2>{{end}}
   {{if $b.Unchaptered}}<p>{{t $l "book.unchaptered"}}</p>{{end}}
-  {{if .Chapters}}<div class="table-wrap"><table class="table"><thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "book.chapter"}}</th><th class="num">{{t $l "book.start"}}</th><th class="num">{{t $l "col.length"}}</th></tr></thead><tbody>
-  {{range $i, $c := .Chapters}}<tr><td class="num">{{add $i 1}}</td><td>{{$c.Title}}</td><td class="num">{{clock $c.Start}}</td><td class="num">{{clock $c.Length}}</td></tr>{{end}}
-  </tbody></table></div>{{else if $b.Again}}<p>{{t $l "book.unread"}}</p>{{else if not $b.Unchaptered}}<p>{{t $l "book.nochapters"}}</p>{{end}}</section>
+  {{if .Folded}}<details class="fold"><summary>{{t $l "book.chapters.all" (num $l (len .Chapters))}}</summary>{{template "chapters" (list $l .Chapters)}}</details>{{else if .Chapters}}{{template "chapters" (list $l .Chapters)}}{{else if $b.Again}}<p>{{t $l "book.unread"}}</p>{{else if not $b.Unchaptered}}<p>{{t $l "book.nochapters"}}</p>{{end}}</section>
+
+  {{if .Volumes.Near}}<section><h2 class="h-label">{{t $l "book.volumes" .Volumes.Series}}</h2>
+  <div class="strip-covers is-wide">{{range .Volumes.Near}}<a class="cover" href="{{bookURL $.Data.Library .Folder}}">{{template "titled" (list .Color (thumbURL $.Data.Library .Folder) .Title)}}<b>{{.Title}}</b>{{with (index .Series 0).Part}}<small>{{t $l "book.volume" .}}</small>{{end}}</a>{{end}}</div>
+  {{if .AllVolumes}}<p><a href="{{shelfURL .Library}}{{.AllVolumes}}">{{t $l "book.volumes.all"}}</a></p>{{end}}</section>{{end}}
 
   <section><h2 class="h-label">{{t $l "tab.dateien"}}</h2>
   <p class="sub"><code>{{$b.Folder}}</code></p>
@@ -26,3 +28,8 @@
   </tbody></table></div></section>
 </div>
 {{end}}{{end}}
+
+{{/* chapters is the table of the chapters: (language, rows). */}}
+{{define "chapters"}}{{$l := index . 0}}<div class="table-wrap"><table class="table"><thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "book.chapter"}}</th><th class="num">{{t $l "book.start"}}</th><th class="num">{{t $l "col.length"}}</th></tr></thead><tbody>
+  {{range $i, $c := index . 1}}<tr><td class="num">{{add $i 1}}</td><td>{{$c.Title}}</td><td class="num">{{clock $c.Start}}</td><td class="num">{{clock $c.Length}}</td></tr>{{end}}
+  </tbody></table></div>{{end}}

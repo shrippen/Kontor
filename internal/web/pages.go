@@ -199,11 +199,13 @@ type facet struct {
 type wallData struct {
 	Query     library.Query
 	List      bool
+	Looks     []look
 	Found     int
 	Cards     []model.Card
 	Decades   []facet
 	Qualities []facet
 	Words     []facet
+	Set       int    // how many filters are set
 	More      string // link to the next page, or ""
 	Back      string
 }
@@ -221,22 +223,49 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 		Words: model.Words(params.Get("texte")), Order: library.Order(params.Get("sortierung"))}
 	found := library.Find(cards, q)
 	from, to, back, more := pageOf(params, len(found))
-	data := wallData{Query: q, List: params.Get("ansicht") == "liste", Found: len(found), Cards: found[from:to], Back: back, More: more}
+	data := wallData{Query: q, List: params.Get(lookParam) == "liste", Looks: looks(params, "wall.covers", "wall.list", "liste"), Found: len(found), Cards: found[from:to], Back: back, More: more}
 	data.Decades, data.Qualities, data.Words = facets(cards, params)
+	for _, set := range []bool{q.Decade != 0, q.Quality != "", q.Words != ""} {
+		if set {
+			data.Set++
+		}
+	}
 	s.render(w, r, "bibliothek", "nav.library", data)
 }
 
 // pageOf picks pageSize of count, by ?seite=, and links the pages beside it.
 func pageOf(params url.Values, count int) (from, to int, back, more string) {
-	page, _ := strconv.Atoi(params.Get("seite"))
-	page = min(max(page, 0), count/pageSize) // a made-up big page would overflow
+	page, back, more := turn(params, (count+pageSize-1)/pageSize)
+	return page * pageSize, min((page+1)*pageSize, count), back, more
+}
+
+// turn picks one of pages by ?seite=, and links those beside it.
+func turn(params url.Values, pages int) (page int, back, more string) {
+	page, _ = strconv.Atoi(params.Get("seite"))
+	page = max(min(page, pages-1), 0) // a made-up big page would overflow
 	if page > 0 {
 		back = with(params, "seite", strconv.Itoa(page-1))
 	}
-	if (page+1)*pageSize < count {
+	if page+1 < pages {
 		more = with(params, "seite", strconv.Itoa(page+1))
 	}
-	return min(page*pageSize, count), min((page+1)*pageSize, count), back, more
+	return page, back, more
+}
+
+// lookParam in the address picks how a list is shown.
+const lookParam = "ansicht"
+
+// look is one way to show a list.
+type look struct {
+	Text, Link string
+	On         bool
+}
+
+// looks offers the usual way and another, value in the address.
+func looks(params url.Values, usual, other, value string) []look {
+	on := params.Get(lookParam) == value
+	first := without(params, "seite")
+	return []look{{usual, with(first, lookParam, ""), !on}, {other, with(first, lookParam, value), on}}
 }
 
 // facets counts the albums per decade, quality and reach of lyrics.

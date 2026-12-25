@@ -88,6 +88,7 @@ wall.incomplete: incomplete
 wall.pages: Pages
 wall.back: Back
 wall.more: Next
+wall.look: View
 stats.title: Statistics
 stats.albums: Albums
 stats.tracks: Tracks
@@ -120,12 +121,17 @@ album.tracks: "%s tracks"
 album.broken: unreadable
 album.better: Look for a better copy
 album.nolyrics: This track has no lyrics.
-album.tagsof: "Tags of %s"
 books.found: "%s books"
 books.search: "Title, author, series or narrator"
 books.sort.author: Author
 books.sort.series: Series
 books.sort.title: Title
+books.single: One by one
+books.byseries: By series
+books.volume: 1 volume
+books.volumes: "%s volumes"
+books.volumes.of: "%s of %s volumes"
+books.alone: No series
 books.none: No book fits this search.
 books.empty: "No book read yet. Your audiobooks show up here as soon as the first one is there."
 books.scan: "Reading the library: %s of %s books"
@@ -298,6 +304,10 @@ book.start: Start
 book.nochapters: The file has no chapters.
 book.unread: "Not all could be read, nor any chapters. The next scan tries again."
 book.unchaptered: "The chapters are not read: Kontor needs the program ffmpeg for that."
+book.chapters.all: "%s chapters"
+book.volumes: "More volumes: %s"
+book.volume: "Part %s"
+book.volumes.all: Show all volumes
 tab.titel: Tracks
 tab.texte: Lyrics
 tab.tags: Tags
@@ -407,7 +417,8 @@ inbox.nothing: Nothing found
 inbox.nothing.do: Name a release or enter the album yourself.
 inbox.hung: "Not finished yet. If no Kontor command is working on it, remove the cause and restart Kontor; it is made up for at the start."
 inbox.blocked.held: "Cannot be stored while the note above holds."
-inbox.blocked.unchecked: "Not checked yet whether Kontor can write the library; reload the page."
+inbox.blocked.unchecked: "Not checked yet whether Kontor can write the library; reload the page. While Kontor is reading, that works only afterwards."
+inbox.blocked.reading: "Not checked yet whether Kontor can write the library: Kontor is reading; reload the page once that is done."
 inbox.stalled: "Kontor cannot look through the inbox:"
 inbox.blocked.shut: "Not by itself: folders of the library cannot be read (see upkeep)."
 inbox.blocked.refused: "Not by itself: Kontor cannot write the library (see above)."
@@ -734,6 +745,12 @@ history.kind.text: Text file saved anew
 edit.values: "%s values"
 edit.cut: "The album has too many tracks to show all their tags here."
 edit.value: "1 value"
+edit.own: "More tags per track"
+edit.alike: "The same on all %s tracks"
+edit.alike.some: "The same on %s of %s tracks"
+edit.files: "Files it changes (%s)"
+edit.was: "Before"
+edit.will: "After"
 edit.also: "The files have it as %s, see “More tags”."
 fetch.page: "Reload the page"
 fetch.title: "Get"

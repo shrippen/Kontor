@@ -76,7 +76,7 @@ func editServer(t *testing.T, add ...func(dir string)) (server *httptest.Server,
 // The form is there only while changing is on, and holds what the files do.
 func TestEditForm(t *testing.T) {
 	server, in, _ := editServer(t)
-	if _, body := get(t, server, editPath, "de"); !strings.Contains(body, "Ändern ist gerade nicht möglich") || strings.Contains(body, "<fieldset") {
+	if _, body := get(t, server, editPath, "de"); !strings.Contains(body, "Ändern ist gerade nicht möglich") || strings.Contains(body, `name="stand"`) {
 		t.Errorf("a form while read-only:\n%s", body)
 	}
 	watching(t, in)
@@ -123,7 +123,7 @@ func TestEditWritten(t *testing.T) {
 		t.Fatalf("preview: %d to %s", code, at)
 	}
 	body = editShows(t, server, "In die Dateien schreiben")
-	for _, want := range []string{"Two → Second", "<code>MOOD</code>: calm", "Papierkorb (2 Dateien)"} {
+	for _, want := range []string{`<td class="was" data-label="Vorher">Two</td><td class="now" data-label="Nachher">Second</td>`, "Bei allen 2 Titeln gleich", "<code>MOOD</code>", `data-label="Nachher">calm</td>`, "Papierkorb (2 Dateien)"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("preview lacks %q:\n%s", want, body)
 		}
