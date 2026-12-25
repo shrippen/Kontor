@@ -38,14 +38,16 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 
 	var data []byte
 	if isAudio(abs) {
-		data, err = taglib.ReadImage(abs)
+		if err = files.Ordinary(abs); err == nil {
+			data, err = taglib.ReadImage(abs)
+		}
 		// The track was chosen for its picture; nothing back means TagLib
 		// could not open it (gone, locked, network away).
 		if err == nil && len(data) == 0 {
 			err = errNoPicture
 		}
 	} else {
-		data, err = os.ReadFile(abs)
+		data, err = files.ReadFile(abs)
 	}
 	if err != nil {
 		return model.Cover{}, fmt.Errorf("read cover: %w", err)
@@ -94,7 +96,7 @@ func SmallCover(folders files.Folders, place model.Place) (model.Cover, error) {
 // pictureAt reads a picture file, or the front picture of a track.
 func pictureAt(folders files.Folders, place model.Place, abs string) ([]byte, error) {
 	if !isAudio(abs) {
-		data, err := os.ReadFile(abs)
+		data, err := files.ReadFile(abs)
 		if err != nil {
 			return nil, fmt.Errorf("read cover: %w", err)
 		}
@@ -131,6 +133,9 @@ func Pictures(folders files.Folders, place model.Place) ([]Picture, error) {
 	abs, err := folders.Abs(place)
 	if err != nil {
 		return nil, err
+	}
+	if err := files.Ordinary(abs); err != nil {
+		return nil, fmt.Errorf("read pictures of %s: %w", place, err)
 	}
 	props, err := taglib.ReadProperties(abs)
 	if err != nil {
@@ -182,7 +187,10 @@ func Readable(folders files.Folders, place model.Place) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	file, err := os.Open(abs)
+	file, err := files.Open(abs)
+	if errors.Is(err, files.ErrOdd) {
+		return false, nil // no picture
+	}
 	if err != nil {
 		return false, err
 	}

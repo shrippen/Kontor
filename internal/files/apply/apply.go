@@ -295,7 +295,10 @@ func (w *Writer) arrived(step model.Step, from, to string) (bool, error) {
 		return hasSum(to, step.FromSum)
 	}
 
-	// What cannot be read is not ours.
+	// What cannot be read is not ours; TagLib would wait for a pipe.
+	if files.Ordinary(to) != nil {
+		return false, nil
+	}
 	if step.Images == model.ImagesDrop {
 		count, err := imageCount(to)
 		if count != 0 || err != nil {
@@ -384,8 +387,13 @@ func (w *Writer) ends(step model.Step) (from, to string, err error) {
 	return from, to, nil
 }
 
+// hasSum says whether the file at path has this hash. A pipe or the like that
+// took its place is another file, not a failure to read: the change ends.
 func hasSum(path, want string) (bool, error) {
 	got, err := scan.Sum(path)
+	if errors.Is(err, files.ErrOdd) {
+		return false, nil
+	}
 	return err == nil && got == want, err
 }
 
@@ -558,7 +566,7 @@ func writeNew(to, content string) error {
 }
 
 func copyFile(from, to string) error {
-	in, err := os.Open(from)
+	in, err := files.Open(from)
 	if err != nil {
 		return err
 	}

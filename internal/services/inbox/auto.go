@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"kontor/internal/files"
 	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
@@ -47,6 +48,12 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 		return err
 	}
 	for _, f := range ready(found, current, now, s.rules) {
+		// Stopped: no further album. One whose answers are kept asks nobody
+		// who would tell.
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+
 		// A preview of the owner holds the folder: it waits for "Einlagern".
 		planned, err := s.changes.Planned(f.Folder)
 		if err != nil {
@@ -265,6 +272,12 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 
 	slog.Warn(what+" an album", "folder", f.Folder, "err", err)
 	f.Problem = what + ": " + err.Error()
+	// A pipe that came after the search is said like one the search found.
+	if errors.Is(err, files.ErrOdd) {
+		if name, _ := s.oddIn(f.Folder); name != "" {
+			f.Problem, f.Damaged = oddProblem+name, nil
+		}
+	}
 	if taken := new(change.TakenError); errors.As(err, &taken) {
 		f.Existing = taken.Folder
 	}

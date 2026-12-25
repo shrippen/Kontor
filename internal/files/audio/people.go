@@ -3,7 +3,6 @@ package audio
 import (
 	"encoding/binary"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,7 +18,7 @@ var peopleFrames = []string{"TIPL", "TMCL", "IPLS", "IPL"}
 // lower case. TagLib hides such a list, and drops it on writing, if it does
 // not know one of the roles. Formats without ID3v2 have none.
 func roles(path string) ([]string, error) {
-	file, err := os.Open(path)
+	file, err := open(path)
 	if err != nil {
 		return nil, err
 	}

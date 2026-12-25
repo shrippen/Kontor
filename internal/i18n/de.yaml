@@ -537,6 +537,7 @@ inbox.sure: sicher
 inbox.choose: wählen
 inbox.problem: Problem
 inbox.shut: "Kontor darf in %s nicht hineinsehen. Gib ihm das Recht, den Ordner zu lesen und zu betreten; dann sucht es von selbst."
+inbox.odd: "%s ist keine gewöhnliche Datei (Pipe, Socket oder Gerät). Kontor liest diesen Ordner nicht; nimm das heraus."
 inbox.nothing: Nichts gefunden
 inbox.nothing.do: Nenne ein Release oder trage das Album selbst ein.
 inbox.hung: "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran, behebe die Ursache und starte Kontor neu; beim Start wird es nachgeholt."

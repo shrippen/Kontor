@@ -101,7 +101,8 @@
 {{/* inbox-do is all there is to do with a folder of the music: (view, row, result). */}}
 {{define "inbox-do"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}
     {{if .Bootleg}}<p>{{t $l "inbox.bootleg"}}</p>{{end}}
-    {{if and .Problem (not .Shut)}}<p class="callout callout-warn">{{.Problem}}</p>{{end}}
+    {{if and .Problem (not .Shut) (not .Odd)}}<p class="callout callout-warn">{{.Problem}}</p>{{end}}
+    {{with .Odd}}<p class="callout callout-warn">{{t $l "inbox.odd" .}}</p>{{end}}
     {{if $row.Shut}}<p class="callout callout-warn">{{t $l "inbox.why.shut"}}</p>{{end}}
     {{with .Import}}<p><span class="pill" data-state="{{pill .}}">{{t $l (print "inbox.import." .)}}</span></p>{{end}}
     {{if and .Candidates (not .Problem) (not .Bootleg)}}{{$best := index .Candidates 0}}{{$match := $row.Matched}}{{$more := add (len .Candidates) -1}}{{if or $match.Key $best.ByFingerprint $more}}<p class="sub">{{if $match.Key}}<span class="pill" data-state="{{$match.State}}">{{t $l $match.Key}}</span> {{end}}{{if $best.ByFingerprint}}{{t $l "inbox.byfingerprint"}} {{end}}{{if $more}}{{t $l "inbox.others"}}: {{num $l $more}}{{end}}</p>{{end}}{{end}}

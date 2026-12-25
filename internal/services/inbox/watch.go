@@ -65,6 +65,10 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		return nil, err
 	}
 
+	if err := s.lookAgainAt(stored, current); err != nil {
+		return nil, err
+	}
+
 	s.keepLanes(shut)
 	s.forget(current, shut.Set())
 	if err := s.keepShut(shut, stored, now); err != nil {
@@ -127,7 +131,14 @@ func (s *Service) hearAgain(ctx context.Context, f model.Found, now time.Time, l
 // complete adds to a stored search what was not kept when it was made.
 func (s *Service) complete(ctx context.Context, f model.Found) error {
 	if isBootleg(f.Folder) {
-		s.readBootleg(f)
+		// Read again after a restart, a pipe may show that no list of files does.
+		if err := s.readBootleg(f); errors.As(err, new(*scan.OddError)) && (Result{Found: f}).Odd() == "" {
+			f.Problem, f.Damaged = problemOf(err), nil
+			return s.matches.Set(f)
+		}
+	}
+	if (Result{Found: f}).Odd() != "" {
+		return nil // not read, so not checked
 	}
 	if err := s.keepAlbums(f); err != nil {
 		return err
@@ -240,7 +251,9 @@ func same(last, now model.Found) bool {
 func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time) (outcome, error) {
 	found.Searched, found.Tries = now, 1
 	if isBootleg(found.Folder) {
-		s.readBootleg(found)
+		if err := s.readBootleg(found); errors.As(err, new(*scan.OddError)) {
+			found.Problem = problemOf(err)
+		}
 		return notAsked, s.keepFound(ctx, found) // listed, never searched
 	}
 	taken, err := s.takenFrom(found.Folder)
@@ -253,8 +266,9 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 	case ctx.Err() != nil:
 		return notAsked, ctx.Err()
 	case errors.As(err, new(*folderError)):
-		found.Problem, out = err.Error(), notAsked // e.g. no audio files, a file not readable
-		if seen.albums == nil {
+		found.Problem, out = problemOf(err), notAsked // e.g. no audio files, a file not readable
+		// Of a folder with a pipe nothing is read: its albums stay not known.
+		if seen.albums == nil && !errors.As(err, new(*scan.OddError)) {
 			seen.albums = []model.Group{} // known: none, so no pass reads it again for them
 		}
 	case err != nil:
@@ -274,7 +288,10 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 // stores its row. The check
 // comes last: a search that failed would have read them for nothing.
 func (s *Service) keepFound(ctx context.Context, found model.Found) error {
-	found.Damaged = s.damaged(ctx, found.Folder)
+	// What was not read does not count as checked, and so is not imported.
+	if (Result{Found: found}).Odd() == "" {
+		found.Damaged = s.damaged(ctx, found.Folder)
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

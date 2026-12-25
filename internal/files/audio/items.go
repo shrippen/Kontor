@@ -222,7 +222,7 @@ func items(path string) (map[string][]string, error) {
 	if !HasItems(path) {
 		return nil, nil
 	}
-	file, err := os.Open(path)
+	file, err := open(path)
 	if err != nil {
 		return nil, err
 	}

@@ -119,6 +119,7 @@ func turns() []turn {
 
 		{name: "bootleg", row: found("bootleg/x", tries(0)), says: saysOpen, has: []string{"Bootleg"}},
 		{name: "shut folder", row: found("preview/x", problem("no right to look into preview/x")), says: saysOpen, has: []string{"nicht hineinsehen"}},
+		{name: "pipe in the folder", row: found("preview/x", problem("no ordinary file: 02.flac")), says: saysOpen, has: []string{"02.flac ist keine gewöhnliche Datei"}},
 
 		{name: "import running, nobody at it", row: found("auto/x", matches(99)), says: saysOpen,
 			set: func(s turnSides) { s.change("auto/x", model.StateRunning) }, has: []string{">in Arbeit</span>", hung}},
