@@ -147,7 +147,7 @@ care.held: "Kontor wird aufgehalten:"
 care.halted: "Kontor lagert nichts von selbst ein:"
 care.failing: "%s Bücher klappen gerade nicht"
 care.failing.one: "Ein Buch klappt gerade nicht"
-care.failing.others: "und andere Gründe"
+care.failing.such: ", zum Beispiel"
 care.switch: Sammlung
 care.tools: Werkzeuge
 care.findings: Befunde

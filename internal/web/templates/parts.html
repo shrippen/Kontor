@@ -55,7 +55,7 @@
 {{/* care-head heads the maintenance, of the music and of each library of audiobooks: (view, what holds up on any of them, whose waiting books do not work). */}}
 {{define "care-head"}}{{$v := index . 0}}{{$held := index . 1}}{{$failing := index . 2}}{{$l := $v.Lang}}<div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
 {{if $v.Menu.Upkeep.All}}<p class="sub">{{many $l "care.total" $v.Menu.Upkeep.All}}{{if not (or $held $failing)}} {{t $l "care.calm"}}{{end}}</p>{{end}}{{with $held}}<p class="sub">{{t $l "care.held"}} {{range $i, $h := .}}{{if $i}}, {{end}}<a href="{{.Link}}">{{if not .Name}}{{t $l "nav.library"}}{{else if eq (len $v.Books) 1}}{{t $l "nav.books"}}{{else}}{{.Name}}{{end}}</a>{{end}}</p>{{end}}
-{{range $failing}}<p class="sub reasons">{{if gt (len $v.Books) 1}}{{.Library}}: {{end}}<a href="/eingang#hoerbuecher">{{many $l "care.failing" .Count}}</a>{{with .Flaw}}: <code>{{.}}</code>{{end}}{{if .Others}} {{t $l "care.failing.others"}}{{end}}</p>
+{{range $failing}}<p class="sub reasons">{{if gt (len $v.Books) 1}}{{.Library}}: {{end}}<a href="/eingang#hoerbuecher">{{many $l "care.failing" .Count}}</a>{{if .Flaw}}{{if gt .Count 1}}{{t $l "care.failing.such"}}{{end}}: <code>{{.Flaw}}</code>{{end}}</p>
 {{end}}</div>
 {{if $v.Books}}<nav class="seg" aria-label="{{t $l "care.switch"}}"><a href="/wartung"{{if not $v.Shelf}} aria-current="true"{{end}}>{{t $l "nav.library"}}{{with $v.MusicUpkeep}} {{num $l .}}{{end}}</a>{{range $v.Books}}<a href="{{careURL .}}"{{if eq . $v.Shelf}} aria-current="true"{{end}}>{{if eq (len $v.Books) 1}}{{t $l "nav.books"}}{{else}}{{.}}{{end}}{{with (index $v.Menu.Books .).All}} {{num $l .}}{{end}}</a>{{end}}</nav>{{end}}</div>{{end}}
 

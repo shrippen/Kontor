@@ -147,7 +147,7 @@ care.held: "Kontor is held up:"
 care.halted: "Kontor takes nothing in by itself:"
 care.failing: "%s books do not work now"
 care.failing.one: "One book does not work now"
-care.failing.others: "and other reasons"
+care.failing.such: ", for example"
 care.switch: Collection
 care.tools: Tools
 care.findings: Findings

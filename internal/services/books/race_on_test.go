@@ -11,3 +11,6 @@ const raceShare = 6
 func seeds(_, few uint64, rare ...uint64) []uint64 {
 	return append(upTo(few), rare...)
 }
+
+// failingMinutes is how long TestFailingForDays plays: a sample of two hours.
+const failingMinutes = 2 * 60

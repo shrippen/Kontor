@@ -189,8 +189,8 @@ func TestFailingTold(t *testing.T) {
 		over     string // the book the owner takes over
 		says, en string // "" for calm
 	}{
-		{"", link + "3 Bücher klappen gerade nicht</a>: <code>no &lt;b&gt; room</code> und andere Gründe</p>", link + "3 books do not work now</a>: <code>no &lt;b&gt; room</code> and other reasons</p>"},
-		{"2", link + "2 Bücher klappen gerade nicht</a>: <code>no &lt;b&gt; room</code></p>", link + "2 books do not work now</a>"},
+		{"", link + "3 Bücher klappen gerade nicht</a>, zum Beispiel: <code>no &lt;b&gt; room</code></p>", link + "3 books do not work now</a>, for example: <code>no &lt;b&gt; room</code></p>"},
+		{"2", link + "2 Bücher klappen gerade nicht</a>, zum Beispiel: <code>no &lt;b&gt; room</code></p>", link + "2 books do not work now</a>"},
 		{"0", link + "Ein Buch klappt gerade nicht</a>: <code>no &lt;b&gt; room</code></p>", link + "One book does not work now</a>"},
 		{"1", "", ""},
 	} {
