@@ -64,7 +64,9 @@ func (a *app) serve(ctx context.Context) error {
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	a.repairOthers()
+	if ctx.Err() == nil {
+		a.repairOthers()
+	}
 
 	tell := a.tellNavidrome(ctx)
 	for _, work := range []func(context.Context){

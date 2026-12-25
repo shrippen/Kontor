@@ -404,3 +404,24 @@ func TestServeListenEmpty(t *testing.T) {
 		t.Error("served elsewhere than on port 80")
 	}
 }
+
+// A stop that came during the repair of the music begins no repair of another
+// library.
+func TestServeStoppedRepairsNoMore(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	settingsText(t, func(text string) string { return text + "\nlisten: 127.0.0.1:0\n" })
+	books := addBooks(t, folders)
+	kontor(t, "adopt", booksName)
+	book := plannedBook(t, model.StateRunning)
+	a := opened(t)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := <-served(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	if exists(filepath.Join(books[model.RootLibrary], book)) {
+		t.Error("the book was repaired after the stop")
+	}
+}
