@@ -2,6 +2,7 @@ package books
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -120,7 +121,8 @@ func TestMarksMoreUnread(t *testing.T) {
 	if got := w.onShelf(t); got != "" {
 		t.Fatalf("taken in unasked: %s", got)
 	}
-	if held := w.arrival(t, old).Held(); held != model.HeldOwner {
+	// One file tells no more than that it may be that book.
+	if held := w.arrival(t, old).Held(); held != model.HeldTwin {
 		t.Errorf("held %q", held)
 	}
 
@@ -146,6 +148,89 @@ func TestMarksBarSeen(t *testing.T) {
 		must(t, w.keep([]model.MarkedBook{{ASIN: "B000000099", Why: model.HeldTried, Seen: w.in.now()}}))
 		w.watched(t)
 	}
+	if held := w.arrival(t, fogFolder).Held(); held != model.HeldTried || w.onShelf(t) != "" {
+		t.Errorf("held %q, in the library: %q", held, w.onShelf(t))
+	}
+}
+
+// Its files get an ASIN while their chapters cannot be read, and at once another book
+// takes their place: its folder is never gone.
+func TestMarksSwapped(t *testing.T) {
+	const moved = newShelf + "x"
+	w, answers := newAuto(t)
+	answers.same = true
+	testkit.Audio(t, w.path(fogFolder+"/1.m4b"), with("ASIN"))
+	w.pass(t)
+	must(t, w.Save(fogFolder, Edits{FieldTitle: "Mist"}))
+	testkit.Audio(t, w.path(fogFolder+"/1.m4b"), with("COMMENT", strings.Repeat("new ", 500)))
+	w.UseChapters(broken{})
+	w.watched(t)
+	must(t, os.Rename(w.path(fogFolder), w.path(moved)))
+	testkit.Audio(t, w.path(fogFolder+"/1.m4b"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob Ray"}, "ASIN": {"B000000002"}})
+	w.UseChapters(noChapters{})
+	w.looksTwice(t)
+	if got := w.onShelf(t); strings.Contains(got, "Fog") {
+		t.Errorf("taken in unasked: %s", got)
+	}
+}
+
+// A book that came back lies beside one nobody touched: that one is free on its own.
+func TestMarksBarNotBeside(t *testing.T) {
+	const both = newShelf + "Both"
+	w, answers := newAuto(t)
+	answers.same = true
+	w.furnish(t)
+	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), with("ASIN"))
+	w.pass(t)
+	must(t, w.Save(fogFolder, Edits{FieldASIN: "B000000001"}))
+	must(t, w.preview(context.Background(), fogFolder, model.OriginOwner))
+	must(t, w.AskStore(fogFolder, w.arrival(t, fogFolder).Plan))
+	w.idle(t)
+	w.scanned(t)
+
+	must(t, os.MkdirAll(w.path(both), 0o755))
+	must(t, os.Rename(w.library()+"/Ann Lee/Fog", w.path(both+"/CD1")))
+	testkit.Audio(t, w.path(both+"/CD2/2.mp3"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob Ray"}, "ASIN": {"B000000002"}})
+	w.looksTwice(t)
+	must(t, os.Rename(w.path(both+"/CD2"), w.path(newShelf+"Sea")))
+	w.looksTwice(t)
+	if got := w.onShelf(t); !strings.Contains(got, "Bob Ray/Sea/Sea.m4b") || strings.Contains(got, "Fog") {
+		t.Errorf("in the library: %s", got)
+	}
+}
+
+// A barred book of many files is written once, not once a file.
+func TestMarksBarOnce(t *testing.T) {
+	w, _ := newAuto(t)
+	for n := range 3 {
+		testkit.Audio(t, w.path(fmt.Sprintf("%s/%d.mp3", fogFolder, n)), sureTags())
+	}
+	w.pass(t)
+	w.in.now = func() time.Time { return time.Now().Add(-2 * marksFresh) }
+	must(t, w.bar("B000000001", model.HeldTried))
+	w.in.now = time.Now
+	for _, query := range []string{"CREATE TABLE writes (name TEXT)", "CREATE TRIGGER counted BEFORE INSERT ON book_marks BEGIN INSERT INTO writes VALUES (NEW.name); END"} {
+		_, err := w.db.Exec(query)
+		must(t, err)
+	}
+	w.watched(t)
+	var writes int
+	must(t, w.db.QueryRow("SELECT count(*) FROM writes WHERE name = '/B000000001'").Scan(&writes))
+	if writes != 1 {
+		t.Errorf("written %d times", writes)
+	}
+}
+
+// A bar made while the book is joined holds it all the same.
+func TestMarksBarWhileJoined(t *testing.T) {
+	w, _ := newAuto(t)
+	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
+	w.joiner.do = func(_ context.Context, to string) error {
+		testkit.Audio(t, to, nil)
+		return w.bar("B000000001", model.HeldTried)
+	}
+	w.watched(t)
+	w.watched(t) // after a try it rests for a round
 	if held := w.arrival(t, fogFolder).Held(); held != model.HeldTried || w.onShelf(t) != "" {
 		t.Errorf("held %q, in the library: %q", held, w.onShelf(t))
 	}

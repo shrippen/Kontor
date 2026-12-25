@@ -275,7 +275,11 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 	before := map[string]model.WaitingBook{}
 	for _, book := range slices.Concat(waiting, away) {
 		before[book.Folder] = book
-		_, here := units[book.Folder]
+		one, here := units[book.Folder]
+		// Other files lie there, as after a swap: those it had may be elsewhere by now.
+		if here && !scan.Same(filesOf(book), keptAll(one.files)) {
+			note(book.Folder, true, s.barBegun(book))
+		}
 		// Nobody knows what lies in the folder of a library that cannot be read.
 		if here || units[path.Dir(book.Folder)].err != nil {
 			continue
@@ -310,10 +314,8 @@ func (s *Service) gone(look repos.Look, book model.WaitingBook, now time.Time) (
 	if err == nil && owned && noted(book).Of == "" { // else that is kept, or it is another
 		err = s.begun(book)
 	}
-	// The looks mark nothing of a book while not all of it is read, as when its chapters
-	// cannot be. Then this is the last that is seen of it.
-	if asin := asinOf(book); err == nil && owned && asin == noted(book).Of {
-		err = s.bar(asin, model.HeldOwner)
+	if err == nil {
+		err = s.barBegun(book)
 	}
 	if err != nil {
 		return false, err

@@ -2,7 +2,6 @@ package books
 
 import (
 	"path"
-	"slices"
 	"time"
 
 	"kontor/internal/model"
@@ -95,15 +94,31 @@ func (m marks) held(book model.WaitingBook) (why model.BookHeld, of string) {
 
 func barKey(asin string) markKey { return markKey{name: barName + asin} }
 
-// also says why a book that is sure by all else waits all the same, or "".
-func (m marks) also(book model.WaitingBook) (why model.BookHeld) {
+// found are the bars that hold a book, each ASIN once: those there are, else one to be
+// made for a file known by name and size. That one tells only that it may be the same book.
+func (m marks) found(book model.WaitingBook) (out []model.MarkedBook) {
+	seen := map[string]bool{}
 	for _, file := range book.Files[:book.Audio] {
 		asin := fileMark(file).asin
-		if asin == "" {
+		if asin == "" || seen[asin] {
 			continue
 		}
-		for _, one := range slices.Concat(m[barKey(asin)], m[markKey{name: path.Base(file.Name), size: file.Size}]) {
-			why = firmer(why, one.Why)
+		bars := m[barKey(asin)]
+		if len(bars) == 0 && len(m[markKey{name: path.Base(file.Name), size: file.Size}]) > 0 {
+			bars = []model.MarkedBook{{Name: barName + asin, Why: model.HeldTwin}}
+		}
+		seen[asin] = len(bars) > 0
+		out = append(out, bars...)
+	}
+	return out
+}
+
+// also says why a book that is sure by all else waits all the same, or "": the surest of
+// what its bars say.
+func (m marks) also(book model.WaitingBook) (why model.BookHeld) {
+	for _, one := range m.found(book) {
+		if why == "" || why == model.HeldTwin || one.Why == model.HeldOwner {
+			why = one.Why
 		}
 	}
 	return why
@@ -118,23 +133,32 @@ func (s *Service) bar(asin string, why model.BookHeld) error {
 	return s.in.Waiting.Mark([]model.MarkedBook{one}, time.Time{})
 }
 
-// keepBars bars a book that also holds, so it waits when the file that told is gone,
-// and has the bars of one that still lies there be seen.
+// keepBars makes the bars of a book that also holds, so it waits when the file that told
+// is gone, and has those of one that still lies there be seen.
 func (s *Service) keepBars(book model.WaitingBook, known marks) error {
-	why := known.also(book)
-	if why == "" {
-		return nil
-	}
-	for _, file := range book.Files[:book.Audio] {
-		asin := fileMark(file).asin
-		if old := known[barKey(asin)]; len(old) > 0 && s.in.now().Sub(old[0].Seen) < marksFresh {
+	var due []model.MarkedBook
+	for _, one := range known.found(book) {
+		if s.in.now().Sub(one.Seen) < marksFresh {
 			continue
 		}
-		if err := s.bar(asin, why); err != nil {
-			return err
-		}
+		one.Seen = s.in.now()
+		due = append(due, one)
 	}
-	return nil
+	if len(due) == 0 {
+		return nil
+	}
+	return s.in.Waiting.Mark(due, time.Time{}) // as bar
+}
+
+// barBegun bars a book the owner began with whose files are about to leave its folder. The
+// looks mark nothing while not all of it is read, as when its chapters cannot be.
+func (s *Service) barBegun(book model.WaitingBook) error {
+	owned, err := round{s: s}.owned(book)
+	asin := asinOf(book)
+	if err != nil || !owned || asin != noted(book).Of {
+		return err // with another ASIN it is another book
+	}
+	return s.bar(asin, model.HeldOwner)
 }
 
 // firmer is the reason to tell of two.

@@ -231,7 +231,7 @@ type MarkedBook struct {
 	ASIN string
 	Name string // of the file, without the folders; "" beside an ASIN, as Size 0
 	Size int64
-	Why  BookHeld  // HeldOwner or HeldTried
+	Why  BookHeld  // HeldOwner or HeldTried; of a bar HeldTwin too
 	Seen time.Time // about when it last was in the inbox
 }
 
