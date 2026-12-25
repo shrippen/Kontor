@@ -86,7 +86,7 @@ func (s *Service) read(rows []asked) (catalogue, error) {
 	var releases []string
 	names := map[string]bool{}
 	for _, row := range rows {
-		if !askable(row.r.Import) || row.r.Bootleg {
+		if !askable(row.r.Import) {
 			continue
 		}
 		release := chosen(row.r, row.planned)
@@ -106,7 +106,7 @@ func (s *Service) read(rows []asked) (catalogue, error) {
 
 	var folders []string
 	for _, row := range rows {
-		if !askable(row.r.Import) || row.r.Bootleg {
+		if !askable(row.r.Import) {
 			continue
 		}
 		folders = append(folders, tryFolders(row.r, row.planned, cat)...)
@@ -141,7 +141,7 @@ func target(r Result, planned model.Change) string {
 // an album with the release's ID, or one with its names. Nil when there is none, or the
 // folder is held by an import (the album is its own).
 func thereIn(r Result, planned model.Change, cat catalogue) *There {
-	if !askable(r.Import) || r.Bootleg {
+	if !askable(r.Import) {
 		return nil
 	}
 	release := chosen(r, planned)
@@ -172,8 +172,12 @@ func withExpected(sound model.Sound, expected int) model.Sound {
 }
 
 // chosen is the release the row stands for: the one of the current
-// preview, else the best of the search; empty when there is none.
+// preview, else the best of the search; empty when there is none. A
+// bootleg stands for no release, only for the names in its tags.
 func chosen(r Result, planned model.Change) model.Candidate {
+	if r.Bootleg {
+		return r.tagged
+	}
 	if planned.ID != 0 && !r.Stale && len(planned.Steps) > 0 {
 		wanted := change.Wanted(planned)
 		for _, c := range r.Candidates {
