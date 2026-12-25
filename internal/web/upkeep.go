@@ -28,6 +28,7 @@ type upkeepData struct {
 	More     string // link to the next rows, or ""
 	Music    model.Gaps
 	Why      reason
+	Held     []reason // see holdups
 }
 
 // reason leads to where it says why not all is known.
@@ -68,6 +69,10 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if data.Held, err = s.holdups(); err != nil {
+		s.fail(w, err)
+		return
+	}
 
 	kind := picked(r, data.Findings)
 	rows := byKind[kind]
@@ -85,6 +90,34 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	data.Kind = kind
 	data.Rows, data.More = upkeepPage(r, "/wartung", kind, rows)
 	s.render(w, r, "wartung", "nav.upkeep", data)
+}
+
+// holdups lead to what keeps Kontor from going on by itself, the music first:
+// folders nobody may look into, and books it cannot tell apart. The maintenance
+// of each side tells of all.
+func (s *server) holdups() (out []reason, err error) {
+	shut, err := s.shutIn("")
+	if err != nil {
+		return nil, err
+	}
+	if len(shut.Told()) > 0 {
+		out = append(out, reason{Link: "/wartung" + reasonsAt})
+	}
+
+	for _, name := range s.books.Names() {
+		shut, err := s.shutIn(name)
+		if err != nil {
+			return nil, err
+		}
+		blocks, err := s.books.Blocks(name)
+		if err != nil {
+			return nil, err
+		}
+		if len(shut.Told()) > 0 || len(blocks) > 0 {
+			out = append(out, reason{Link: carePath(name) + reasonsAt, Name: name})
+		}
+	}
+	return out, nil
 }
 
 // picked is the finding ?art= asks for, or else the first: the page always

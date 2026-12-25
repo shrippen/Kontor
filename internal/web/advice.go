@@ -19,16 +19,10 @@ const (
 	whyFull    books.FixWhy = "full"
 )
 
-// Cases that the books of a list can rule out.
-const (
-	caseOffered = "taken.offered"
-	caseListed  = "taken.listed"
-	caseSwapped = "taken.swapped"
-)
-
-// cases are what may be behind a reason; the texts are care.case.<case>.
+// cases are what may be behind a reason; the texts are care.case.<case>. All of
+// a reason are told: which one holds, only the owner can tell.
 var cases = map[books.FixWhy][]string{
-	whyTaken:   {caseOffered, caseListed, caseSwapped, "taken.title", "taken.rule", "taken.copy", "parts.m4b", "parts.join"},
+	whyTaken:   {"taken.offered", "taken.listed", "taken.swapped", "taken.title", "taken.rule", "taken.copy", "parts.m4b", "parts.join"},
 	whyParts:   {"parts.own", "parts.m4b", "parts.join"},
 	whySeveral: {"several.other", "several.parts", "several.whole"},
 	whyMixed:   {"mixed.many", "mixed.one"},
@@ -38,8 +32,8 @@ var cases = map[books.FixWhy][]string{
 // advised are the books left out for one reason, with its advice.
 type advised struct {
 	Why   books.FixWhy
-	Intro bool     // care.why.<why> says more than the cases do
-	Cases []string // those the books do not rule out
+	Intro bool // care.why.<why> says more than the cases do
+	Cases []string
 	Books []waiter
 }
 
@@ -62,48 +56,12 @@ func (d fixData) Advice() (out []advised) {
 			}
 			i := slices.IndexFunc(out, func(a advised) bool { return a.Why == one.Why })
 			if i < 0 {
-				i, out = len(out), append(out, advised{Why: one.Why, Intro: one.Why != whySeveral && one.Why != whyMixed})
+				i, out = len(out), append(out, advised{Why: one.Why, Intro: one.Why != whySeveral && one.Why != whyMixed, Cases: cases[one.Why]})
 			}
 			out[i].Books = append(out[i].Books, waiter{FixSkip: one, Late: late})
 		}
 	}
 	add(d.Late, true)
 	add(d.Left, false)
-
-	for i := range out {
-		out[i].Cases = d.possible(out[i])
-	}
 	return out
-}
-
-// possible are the cases of a reason without those that none of its books can be:
-// there is no other book to move first, none to look up here, none lies crosswise.
-func (d fixData) possible(a advised) []string {
-	offered, left := map[string]bool{}, map[string]books.FixSkip{}
-	for _, fix := range d.Folders {
-		offered[fix.Folder] = true
-	}
-	for _, one := range slices.Concat(d.Late, d.Left) {
-		left[one.Folder] = one
-	}
-	inWay := func(fits func(book waiter, other string) bool) bool {
-		return slices.ContainsFunc(a.Books, func(book waiter) bool {
-			return slices.ContainsFunc(book.By, func(other string) bool { return fits(book, other) })
-		})
-	}
-
-	return slices.DeleteFunc(slices.Clone(cases[a.Why]), func(c string) bool {
-		switch c {
-		case caseOffered:
-			return !inWay(func(_ waiter, other string) bool { return offered[other] })
-		case caseListed:
-			return !inWay(func(_ waiter, other string) bool { _, ok := left[other]; return ok })
-		case caseSwapped:
-			return !inWay(func(book waiter, other string) bool {
-				one, ok := left[other]
-				return ok && one.Want == book.Folder && book.Want == other
-			})
-		}
-		return false
-	})
 }

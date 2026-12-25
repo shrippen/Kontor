@@ -21,30 +21,58 @@ func (l Library) place(book model.Book) (string, error) {
 
 // Hints says what the books of a library need (G-07), going by the last scan.
 // Nothing is changed.
-func (s *Service) Hints(library string) (hints []model.BookHint, err error) {
+func (s *Service) Hints(library string) ([]model.BookHint, error) {
+	read, err := s.Read(library)
+	if err != nil {
+		return nil, err
+	}
+	return read.Hints(), nil
+}
+
+// Reading is a library's catalogue with the place of each book, read once for a
+// page that asks both for its hints and its folders: with thousands of books a
+// reading takes a good part of the page's time.
+type Reading struct {
+	service *Service
+	lib     *shelf
+	partial bool // asked before the books were read
+	cards   []model.BookEntry
+	files   map[string][]model.File
+	rooms   []room
+}
+
+// Read reads the catalogue of a library.
+func (s *Service) Read(library string) (Reading, error) {
 	lib, err := s.shelf(library)
 	if err != nil {
-		return nil, err
+		return Reading{}, err
 	}
-	partial := lib.partial.Load()
-	cards, files, rooms, err := lib.known()
-	if err != nil {
-		return nil, err
-	}
+	out, err := lib.read()
+	out.service = s
+	return out, err
+}
 
-	for i, book := range cards {
-		book.Files = asBook(files[book.Folder])
-		told := hintsOf(book, rooms[i])
-		if rooms[i].shut != nil {
+func (l *shelf) read() (out Reading, err error) {
+	out = Reading{lib: l, partial: l.partial.Load()}
+	out.cards, out.files, out.rooms, err = l.known()
+	return out, err
+}
+
+// Hints is Service.Hints of what was read.
+func (r Reading) Hints() (hints []model.BookHint) {
+	for i, book := range r.cards {
+		book.Files = asBook(r.files[book.Folder])
+		told := hintsOf(book, r.rooms[i])
+		if r.rooms[i].shut != nil {
 			// That its folder is another than the wanted one is still known.
 			told = slices.DeleteFunc(told, func(h model.BookHint) bool { return h.Kind != model.BookHintFolder && slices.Contains(moving, h.Kind) })
 		}
 		hints = append(hints, told...)
 	}
-	if partial {
+	if r.partial {
 		hints = slices.DeleteFunc(hints, func(h model.BookHint) bool { return slices.Contains(moving, h.Kind) })
 	}
-	return hints, nil
+	return hints
 }
 
 // HintsOf returns the kinds of the Hints of one book.
