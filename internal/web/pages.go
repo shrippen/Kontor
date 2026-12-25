@@ -6,6 +6,7 @@ import (
 	"hash/fnv"
 	"html"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"path"
@@ -101,10 +102,11 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	// Only the news tile hangs on it: the page opens without what it says.
 	doubt, err := s.artists.Doubt()
 	if err != nil {
-		s.fail(w, err)
-		return
+		slog.Error("start page without the doubts about the news", "err", err)
+		doubt = watch.Doubt{Unread: true}
 	}
 	data := shelfData{Why: why, Doubt: doubt, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
 	for _, key := range legendOrder[tint] {

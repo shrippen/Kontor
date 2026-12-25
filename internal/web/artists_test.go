@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -173,7 +174,7 @@ func TestArtistFetch(t *testing.T) {
 }
 
 // The page of the artists stays quick with a full library and 500 artists of
-// 40 releases each.
+// 100 releases each, 50,000 in all, a label dating some of them otherwise.
 func TestSpeedArtists(t *testing.T) {
 	skipRaced(t)
 
@@ -196,10 +197,14 @@ func TestSpeedArtists(t *testing.T) {
 	if err := albums.Put(entries); err != nil {
 		t.Fatal(err)
 	}
+	var shared []model.ReleaseGroup
 	for i := range 500 {
 		var groups []model.ReleaseGroup
-		for n := range 40 {
-			groups = append(groups, model.ReleaseGroup{ID: groupID(i*40 + n), Title: fmt.Sprintf("Release %d", n), Type: "Album", FirstDate: fmt.Sprintf("%d-05-01", 1980+n)})
+		for n := range 100 {
+			groups = append(groups, model.ReleaseGroup{ID: groupID(i*100 + n), Title: fmt.Sprintf("Release %d", n), Type: "Album", FirstDate: fmt.Sprintf("%d-05-01", 1980+n%40)})
+		}
+		if i == 7 {
+			shared = slices.Clone(groups)
 		}
 		artist := model.Watched{Kind: model.WatchArtist, ID: id(i), Name: fmt.Sprintf("Artist %d", i), Since: "2019-01-01", Kinds: []string{"Album", "EP"}}
 		if err := watched.Add(artist); err != nil {
@@ -210,8 +215,19 @@ func TestSpeedArtists(t *testing.T) {
 		}
 	}
 
+	for i := range shared {
+		shared[i].FirstDate = "1979"
+	}
+	label := model.Watched{Kind: model.WatchLabel, ID: boID, Name: "Harbour", Since: "2019-01-01", Kinds: []string{"Album"}}
+	if err := watched.Add(label); err != nil {
+		t.Fatal(err)
+	}
+	if err := watched.SetGroups(label.ID, shared, model.ListWhole, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
 	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
-	for _, path := range []string{"/neues", "/neues/angekuendigt", "/neues/beobachtet", "/neues/beobachtet?seite=3", "/kuenstler/" + id(7)} {
+	for _, path := range []string{"/", "/neues", "/neues/angekuendigt", "/neues/beobachtet", "/neues/beobachtet?seite=3", "/kuenstler/" + id(7)} {
 		timed(t, server, path)
 	}
 }

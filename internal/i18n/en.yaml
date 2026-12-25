@@ -49,6 +49,7 @@ tile.inbox.one: "%s needs you"
 tile.news: Newly released
 tile.news.none: Nothing new right now.
 tile.news.unsure: "Not everyone was asked yet."
+tile.news.unread: Cannot read the answers.
 tile.news.lacking: "Answers are incomplete or old."
 tile.news.maybe: "Nothing surely new."
 tile.news.undated: "Nothing new with a date."

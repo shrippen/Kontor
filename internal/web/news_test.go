@@ -445,3 +445,85 @@ func TestHideUndated(t *testing.T) {
 		t.Errorf("a made-up artist leads to %q", to)
 	}
 }
+
+// labelled has a label list the album that Ann's list dates ann: under date,
+// watched since and for the kind.
+func labelled(t *testing.T, watched *repos.Watched, ann, date, since, kind string) {
+	t.Helper()
+	releases(t, watched, model.ListWhole, "", ann) // the first is in the library
+	if err := watched.Add(model.Watched{ID: boID, Name: "Harbour", Kind: model.WatchLabel, Since: since, Kinds: []string{kind}}); err != nil {
+		t.Fatal(err)
+	}
+	groups := []model.ReleaseGroup{{ID: groupID(2), Title: "Fog 2", Type: "Album", FirstDate: date}}
+	if err := watched.SetGroups(boID, groups, model.ListWhole, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Tile, news and discography say the same of an album: a date one watched one
+// knows holds for all.
+func TestNewsAgree(t *testing.T) {
+	year := time.Now().Format("2006")
+	const (
+		album, ep = model.KindAlbum, model.KindEP
+		fresh     = `<b class="figure">1</b><span class="name">Neu erschienen</span><span class="text">zuletzt „Fog 2“</span>`
+		lacking   = "Alben ohne Datum"
+		soon      = "<em>angekündigt</em>"
+		missing   = "<em>fehlt</em>"
+	)
+	for _, c := range []struct {
+		name, ann, label, since, kind string
+		tile                          string
+		news, announced, page         []string
+	}{
+		{"label watched later", "", "2024-05-04", "2026-06-01", album, fresh, []string{"Fog 2", "!" + lacking}, []string{"!Fog 2"}, []string{missing, "2024", "!" + soon}},
+		{"label watched for EPs", "", "2024-05-04", "2020-01-01", ep, fresh, []string{"Fog 2", "!" + lacking}, []string{"!Fog 2"}, []string{missing, "2024", "!" + soon}},
+		{"the label's is sooner", "2999", "2024-05-04", "2020-01-01", album, fresh, []string{"Fog 2"}, []string{"!Fog 2"}, []string{missing, "2024", "!2999"}},
+		{"this year", "", year, "2020-01-01", ep, "Nichts sicher Neues.", []string{"!Fog 2", "!" + lacking}, []string{"Fog 2"}, []string{soon, "!" + missing}},
+		{"to come", "", "2999", "2020-01-01", album, noNews, []string{"!Fog 2", "!" + lacking}, []string{"Fog 2"}, []string{soon, "!" + missing}},
+		{"old", "", "1999", "2020-01-01", album, noNews, []string{noNews, "!" + lacking}, []string{"!Fog 2"}, []string{missing, "1999", "!" + soon}},
+		{"no date anywhere", "", "", "2020-01-01", album, "Nichts Neues mit Datum.", []string{lacking}, []string{"!Fog 2"}, []string{missing}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			server, watched := newsWorld(t)
+			labelled(t, watched, c.ann, c.label, c.since, c.kind)
+			holds(t, server, "/", c.tile)
+			holds(t, server, "/neues", c.news...)
+			holds(t, server, "/neues/angekuendigt", c.announced...)
+			holds(t, server, "/kuenstler/"+annID, c.page...)
+		})
+	}
+}
+
+// The start page opens when the doubts about the news cannot be read, and then
+// says nothing about them: whether the count of the news fails with them or not.
+func TestNewsUnread(t *testing.T) {
+	for _, c := range []struct{ broken, want string }{
+		{"UPDATE discography SET secondary = 'broken'", "!<b class=\"figure\">"},
+		{"UPDATE discography_asked SET asked = 'broken'", "Auskunft nicht lesbar."},
+	} {
+		unreadable(t, c.broken, c.want)
+	}
+}
+
+func unreadable(t *testing.T, broken, want string) {
+	t.Helper()
+	d := testkit.Database(t)
+	// Without an album the start page has no tiles.
+	if err := repos.NewAlbums(d).Put([]model.Entry{credit("Ann/One", "Ann", annID, groupID(1))}); err != nil {
+		t.Fatal(err)
+	}
+	watched := repos.NewWatched(d)
+	if err := watched.Add(model.Watched{ID: annID, Name: "Ann", Kind: model.WatchArtist, Since: "2020-01-01", Kinds: []string{model.KindAlbum}}); err != nil {
+		t.Fatal(err)
+	}
+	releases(t, watched, model.ListWhole, "")
+	if _, err := d.Exec(broken); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	if code, _ := get(t, server, "/", "de"); code != http.StatusOK {
+		t.Fatalf("/: %d", code)
+	}
+	holds(t, server, "/", want, "!"+noNews, "!Nichts Neues mit Datum.")
+}

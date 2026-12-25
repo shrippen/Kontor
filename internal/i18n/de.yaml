@@ -49,6 +49,7 @@ tile.inbox.one: "%s braucht dich"
 tile.news: Neu erschienen
 tile.news.none: Gerade nichts Neues.
 tile.news.unsure: "Noch nicht alle gefragt."
+tile.news.unread: Auskunft nicht lesbar.
 tile.news.lacking: "Auskunft unvollständig oder alt."
 tile.news.maybe: "Nichts sicher Neues."
 tile.news.undated: "Nichts Neues mit Datum."

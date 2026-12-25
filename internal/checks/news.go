@@ -22,6 +22,20 @@ type Known struct {
 	Got map[string]model.DownloadState // of the download by release group
 }
 
+// Lend gives each release the soonest date any watched one knows for it, so
+// that the news and every discography say the same of it: a list without a
+// date takes "2026" of another, and a label's later release does not make an
+// old album new. dates are by release group.
+func Lend(groups []model.ReleaseGroup, dates map[string][]string) {
+	for i := range groups {
+		for _, date := range dates[groups[i].ID] {
+			if wrkit.Sooner(date, groups[i].FirstDate) {
+				groups[i].FirstDate = date
+			}
+		}
+	}
+}
+
 // News picks what is new for the watched artists (B-03): a release group of
 // a kind they are watched for, dated from their day on, not in the library
 // and not hidden. One of several artists comes once. What is dated after
