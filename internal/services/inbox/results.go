@@ -33,6 +33,7 @@ type Result struct {
 	Source    Come              // the page it comes from (W-02); empty: not known
 	Searching bool              // the owner asked for a new search that waits or runs
 	Next      time.Time         // when it is searched again by itself (W-01); zero: never
+	Failed    bool              // the last search failed; Next is from when it is tried again
 	Importing bool              // a pass imports it just now
 	Blocked   Block             // why it is not imported by itself, though it is in auto and sure
 	onward    bool              // without a job, Kontor gets on with it by itself
@@ -90,6 +91,7 @@ func (s *Service) Results() ([]Result, error) {
 			}
 		}
 		s.stand(&r, previewOf(planned))
+		s.sayMiss(&r)
 		r.Source = comeFrom(sources, f.Folder)
 		out = append(out, r)
 		rows = append(rows, asked{r, planned})

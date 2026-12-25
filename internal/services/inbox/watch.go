@@ -239,8 +239,10 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 		}
 	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
+		s.missed(found, now)
 		return nil
 	}
+	s.found(found.Folder)
 	if seen.unheard && before.Tries == unsearched && same(before, found) {
 		candidates = keepHeard(&found, before, candidates, seen.sound.Tracks)
 	}

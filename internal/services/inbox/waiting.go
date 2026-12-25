@@ -29,44 +29,85 @@ var errNoNames = errors.New("the tags name no album or no artist")
 func waits(folder string) bool { return strings.HasPrefix(folder, waitLane+"/") }
 
 // searchWaiting searches the folders of prepare that are new, were written
-// to or are due again, a few in each pass.
+// to or are due again, a few in each pass: new ones first, then the longest
+// not tried. After a pass in which all failed, MusicBrainz is likely gone:
+// one folder asks, until it answers.
 func (s *Service) searchWaiting(ctx context.Context, now time.Time, current map[string]model.Found) error {
-	stored, err := s.matches.All()
+	s.forgetMisses(current)
+	turns, err := s.turns(ctx, now, current)
 	if err != nil {
 		return err
 	}
-	left := waitBatch
+	batch := waitBatch
+	if s.lost.Load() {
+		batch = 1
+	}
+	turns = turns[:min(len(turns), batch)]
+
+	failed := 0
+	for _, t := range turns {
+		if t.again {
+			err = s.again(ctx, t.stored, now)
+		} else {
+			err = s.store(ctx, t.unit, t.stored, now)
+		}
+		if err != nil {
+			return err
+		}
+		if _, ok := s.lastMiss(t.unit); ok {
+			failed++
+		}
+	}
+	switch {
+	case failed == waitBatch:
+		s.lost.Store(true)
+	case failed < len(turns):
+		s.lost.Store(false)
+	}
+	return nil
+}
+
+// turn is a folder of prepare that is to be searched.
+type turn struct {
+	unit, stored model.Found
+	again        bool      // it holds what it held at its last search
+	last         time.Time // when it was last tried; zero: never
+}
+
+// turns are the folders to be searched now, the next one first.
+func (s *Service) turns(ctx context.Context, now time.Time, current map[string]model.Found) ([]turn, error) {
+	stored, err := s.matches.All()
+	if err != nil {
+		return nil, err
+	}
+	var out []turn
 	for _, folder := range slices.Sorted(maps.Keys(current)) {
 		unit, f := current[folder], stored[folder]
 		if !waits(folder) || now.Sub(unit.Changed) < s.rules.Quiet {
 			continue
 		}
-		again := same(f, unit) && f.Tries != unsearched
-		if again {
+		t := turn{unit: unit, stored: f, again: same(f, unit) && f.Tries != unsearched}
+		if t.again {
 			if err := s.complete(ctx, f); err != nil {
-				return err
+				return nil, err
 			}
 			if due, err := s.due(f, now); err != nil {
-				return err
+				return nil, err
 			} else if !due {
 				continue
 			}
+			t.last = f.Searched
 		}
-
-		if left == 0 {
-			return nil
+		if m, ok := s.lastMiss(unit); ok {
+			if now.Before(m.retry()) {
+				continue
+			}
+			t.last = m.at
 		}
-		left--
-		if again {
-			err = s.again(ctx, f, now)
-		} else {
-			err = s.store(ctx, unit, f, now)
-		}
-		if err != nil {
-			return err
-		}
+		out = append(out, t)
 	}
-	return nil
+	slices.SortStableFunc(out, func(a, b turn) int { return a.last.Compare(b.last) })
+	return out, nil
 }
 
 // due says whether a folder is to be searched again. What waits
@@ -151,10 +192,12 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 		f.Problem = err.Error()
 	case err != nil:
 		slog.Warn("search inbox folder again", "folder", f.Folder, "err", err)
+		s.missed(before, now)
 		return nil
 	default:
 		f.Problem, f.Existing = "", ""
 	}
+	s.found(f.Folder)
 	if seen.unheard {
 		candidates = keepHeard(&f, before, candidates, seen.sound.Tracks)
 	}

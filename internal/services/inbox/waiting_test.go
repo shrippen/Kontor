@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,15 +35,22 @@ type waitWorld struct {
 	down     bool
 	answers  map[string]string // by path, else no releases
 	refused  string            // the path answered with 414
+	bad      string            // queries naming it are answered with 414
+	asked    map[string]int    // how often each of those was asked
 }
 
 func newWait(t *testing.T, folders ...string) *waitWorld {
 	t.Helper()
-	w := &waitWorld{folders: testkit.Folders(t)}
+	w := &waitWorld{folders: testkit.Folders(t), asked: map[string]int{}}
 	mb := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, in *http.Request) {
 		w.searches++
 		if w.down {
 			http.Error(out, "gone", http.StatusForbidden)
+			return
+		}
+		if query := in.URL.Query().Get("query"); w.bad != "" && strings.Contains(query, w.bad) {
+			w.asked[query]++
+			http.Error(out, "no", http.StatusRequestURITooLong)
 			return
 		}
 		if in.URL.Path == w.refused {
