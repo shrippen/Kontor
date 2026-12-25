@@ -36,6 +36,19 @@ var (
 	errPlugin  = errors.New("the plugin reports")
 )
 
+// Known is the fixed error of this package that err is or wraps, nil if it
+// is none: its words are Kontor's own, nothing of a plugin or a request is in
+// them. "plugin x fetch: ended without done; stderr: …" -> "ended without done".
+func Known(err error) error {
+	// Not errPlugin: what counts there is the plugin's text.
+	for _, known := range []error{errTooSlow, errTooLong, errNoDone, errVersion, errTooMany, errNoResult, ErrOdd} {
+		if errors.Is(err, known) {
+			return known
+		}
+	}
+	return nil
+}
+
 // requests numbers them, so that each has its own id.
 var requests atomic.Uint64
 

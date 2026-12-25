@@ -1056,6 +1056,7 @@ fetch.why.unusable: "kein Plugin kann das holen"
 fetch.why.key: "die gespeicherte Anmeldung ist nicht lesbar"
 fetch.why.have: "schon da: %s"
 fetch.why.handover: "nicht übergeben: %s"
+fetch.why.dropped: "Meldung nicht gezeigt, sie könnte einen Schlüssel aus der Adresse enthalten"
 entry.title: Bei MusicBrainz eintragen
 entry.step.sources: "Quellen"
 entry.step.choices: "Abweichungen"

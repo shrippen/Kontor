@@ -166,6 +166,10 @@ func fetchReason(lang i18n.Lang, flaw model.Flaw) string {
 	case model.FlawEmpty, model.FlawUnreadable, model.FlawOdd, model.FlawHave:
 		text = i18n.T(lang, key, flaw.File)
 	case model.FlawPlugin, model.FlawHandover:
+		// Not kept where it may quote a key of the address.
+		if flaw.Text == "" {
+			flaw.Text = i18n.T(lang, "fetch.why.dropped")
+		}
 		text = i18n.T(lang, key, flaw.Text)
 	default:
 		text = i18n.T(lang, key)
