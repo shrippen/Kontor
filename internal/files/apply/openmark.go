@@ -36,13 +36,13 @@ func (w *Writer) MarkOpen(id int64) error {
 	return syncDir(filepath.Dir(path))
 }
 
-// MarkedOpen says whether backup has the mark of a change.
-func (w *Writer) MarkedOpen(id int64) (bool, error) {
-	path, err := w.openMark(id)
-	if err != nil {
-		return false, err
+// MarkedOpen says whether backup has the mark of a change, and names the file.
+func (w *Writer) MarkedOpen(id int64) (mark string, marked bool, err error) {
+	if mark, err = w.openMark(id); err != nil {
+		return "", false, err
 	}
-	return files.Exists(path)
+	marked, err = files.Exists(mark)
+	return mark, marked, err
 }
 
 // Unmark removes the mark of a change, if it is there.

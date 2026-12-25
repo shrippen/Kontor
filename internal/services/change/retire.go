@@ -20,7 +20,7 @@ var errBackupAway = errors.New("backup is not the folder this change began in; i
 // apply.Writer.MarkOpen.
 type backupMarks interface {
 	MarkOpen(id int64) error
-	MarkedOpen(id int64) (bool, error)
+	MarkedOpen(id int64) (mark string, marked bool, err error)
 	Unmark(id int64) error
 	OpenMarks() ([]int64, error)
 }
@@ -52,9 +52,10 @@ func (s *Service) sameBackup(change model.Change) error {
 	if !change.Retires() {
 		return nil
 	}
-	marked, err := s.writer.MarkedOpen(change.ID)
+	mark, marked, err := s.writer.MarkedOpen(change.ID)
 	if err == nil && !marked {
-		err = errBackupAway
+		// A mark removed by hand: the owner can make it anew.
+		err = fmt.Errorf("%w If only its mark is gone, make the empty file %s", errBackupAway, mark)
 	}
 	if err != nil {
 		return fmt.Errorf("change %d: %w", change.ID, err)
