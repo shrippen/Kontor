@@ -47,8 +47,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := run(ctx, os.Args[1:], os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "kontor:", err)
+	// Names of others reach both: none may steer the terminal.
+	out, errs := &visible{out: os.Stdout}, &visible{out: os.Stderr}
+	err := cmp.Or(run(ctx, os.Args[1:], out), out.flush())
+	if err != nil {
+		fmt.Fprintln(errs, "kontor:", err)
 		os.Exit(1)
 	}
 }
