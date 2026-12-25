@@ -41,8 +41,8 @@ func statements(t *testing.T, d *sql.DB) *int {
 	return n
 }
 
-// The inbox page reads all its folders at once: as many queries for a full
-// inbox as for one folder, however many have no preview.
+// Folders without a preview cost the inbox page no query each: as many for a
+// hundred of them as for one. A folder with a preview is still read by itself.
 func TestResultsQueries(t *testing.T) {
 	d := testkit.Database(t)
 	folders := testkit.Folders(t)
