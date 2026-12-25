@@ -135,6 +135,8 @@ func (r inboxRow) Label() rowLabel {
 	switch {
 	case m.Import == model.StateRunning, m.Import == model.StateReverting:
 		return rowLabel{"inbox.label.hung", "bad"} // nobody is at it
+	case m.Import == model.StateApplied:
+		return rowLabel{"inbox.import.applied", pill(m.Import)}
 	case m.Import != "" && m.Import != model.StateUndone:
 		return rowLabel{"inbox.import." + string(m.Import), "bad"}
 	case m.Problem != "":
@@ -162,8 +164,11 @@ func (r inboxRow) Label() rowLabel {
 
 // warned is how a warning reads; one taken back is no fault, so it is grey.
 func warned(w inbox.Warning) rowLabel {
-	if w == inbox.WarnUndone {
+	switch w {
+	case inbox.WarnUndone:
 		return rowLabel{"inbox.import.undone", "off"}
+	case inbox.WarnFailed:
+		return rowLabel{"inbox.label.tried", "warn"} // "failed" is the search's
 	}
 	return rowLabel{"inbox.label." + string(w), "warn"}
 }

@@ -480,6 +480,12 @@ inbox.label.hung: "hängt: du musst eingreifen"
 inbox.chosen: "%s gewählt"
 inbox.empty.music: "Keine Musik wartet. Lege einen Ordner nach auto, preview, prepare oder bootleg, oder lade ihn hoch."
 inbox.empty.books: "Kein Hörbuch wartet. Lege jedes Buch als eigenen Ordner nach auto, in den Ordner, der wie seine Bibliothek heißt, etwa auto/Audiobooks."
+inbox.label.unchecked: "nicht geprüft"
+inbox.label.lacking: "Titel fehlen"
+inbox.label.taken: "Ziel belegt"
+inbox.label.tried: "letzter Versuch gescheitert"
+inbox.leftout: "Nicht eingelagert, weil inzwischen etwas dagegen spricht:"
+inbox.skipped.why: "Übersprungen wird, was gerade nicht geht oder nicht mehr wartet: Die Warteschlange fasst %s Aufträge. Wähle die übrigen noch einmal, sobald diese fertig sind."
 inbox.label.damaged: beschädigt
 inbox.label.mixed: mehrere Alben
 inbox.label.there: doppelt

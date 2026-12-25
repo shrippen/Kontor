@@ -64,14 +64,18 @@ type arrivalData struct {
 	WhyNot    string // why Audible was not asked, a key of unasked, or ""
 }
 
+// seriesWhy is the key of books.ErrSeries in notDone.
+const seriesWhy = "series"
+
 // asinShape is what the field takes, see the pattern of the form.
 var asinShape = regexp.MustCompile(`^[A-Za-z0-9]{10}$`)
 
-// Odd says whether a folded field holds what the form would not send: its fold
-// is open then, so that the browser can point to it.
+// Odd says whether a folded field holds what is refused: its fold is open
+// then, so that it can be seen and pointed to.
 func (d arrivalData) Odd() bool {
 	asin := d.Fields[string(books.FieldASIN)]
-	return asin != "" && !asinShape.MatchString(asin)
+	part, series := d.Fields[string(books.FieldPart)], d.Fields[string(books.FieldSeries)]
+	return asin != "" && !asinShape.MatchString(asin) || part != "" && series == "" || d.Refused == seriesWhy
 }
 
 func (s *server) arrivalPage(w http.ResponseWriter, r *http.Request) {

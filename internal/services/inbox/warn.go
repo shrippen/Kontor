@@ -1,55 +1,124 @@
 package inbox
 
-import "kontor/internal/model"
+import (
+	"slices"
+	"strings"
 
-// Warning is why an album is better looked at before it is stored.
+	"kontor/internal/match"
+	"kontor/internal/model"
+	"kontor/internal/wrkit"
+)
+
+// Warning is a reason for which a pass does not import an album by itself.
+// Those the owner does not settle by looking at the preview warn him: the
+// one button for all leaves such an album out.
 type Warning string
 
 const (
-	WarnDamaged  Warning = "damaged"  // files of it are not whole
-	WarnMixed    Warning = "mixed"    // its files belong to several albums
-	WarnReplaces Warning = "replaces" // the preview puts an album in the trash
-	WarnThere    Warning = "there"    // it is in the library already
-	WarnUndone   Warning = "undone"   // the owner took its import back
+	WarnDamaged   Warning = "damaged"   // files of it are not whole (E-13)
+	WarnUnchecked Warning = "unchecked" // nobody has checked whether they are
+	WarnMixed     Warning = "mixed"     // its files belong to several albums (E-12)
+	WarnLacking   Warning = "lacking"   // it lacks tracks of its release (E-09)
+	WarnReplaces  Warning = "replaces"  // the preview puts an album in the trash
+	WarnTaken     Warning = "taken"     // the folder it would take is there
+	WarnThere     Warning = "there"     // it is in the library already (E-10)
+	WarnFailed    Warning = "failed"    // the last try on it failed
+	WarnUndone    Warning = "undone"    // the owner took its import back
+
+	// The excused ones, see excused.
+	doubtLane       Warning = "lane"
+	doubtUnsure     Warning = "unsure"
+	doubtUnsearched Warning = "unsearched"
+	doubtUnsettled  Warning = "unsettled"
+	doubtPreviewed  Warning = "previewed"
+	doubtShut       Warning = "shut"
 )
 
-// Warnings are those that hold for the folder, the most serious first.
+// excused are the reasons that are none against storing a preview the owner
+// has seen, each with why.
+var excused = map[Warning]string{
+	doubtLane:       "outside auto the owner decides",
+	doubtUnsure:     "the preview shows the release he takes, in place of a match of 95 %",
+	doubtUnsearched: "a moved folder is searched again; its preview holds until then",
+	doubtUnsettled:  "a changed folder makes the preview stale, and the ask is dropped",
+	doubtPreviewed:  "that preview is what gets stored",
+	doubtShut:       "it holds every album: none is ready then",
+}
+
+// severity orders the warnings, the most serious first.
+var severity = []Warning{WarnDamaged, WarnUnchecked, WarnMixed, WarnLacking, WarnReplaces, WarnTaken, WarnThere, WarnFailed, WarnUndone}
+
+// doubts are why a search is not imported by itself as the release c. ready,
+// importSure and importLocked have the reasons that are not in the search.
+func doubts(f model.Found, c model.Candidate, sure int) (out []Warning) {
+	add := func(holds bool, why Warning) {
+		if holds {
+			out = append(out, why)
+		}
+	}
+	add(!strings.HasPrefix(f.Folder, autoLane+"/"), doubtLane)
+	add(f.Problem != "" && f.Existing == "", WarnFailed)
+	add(f.Existing != "", WarnTaken)
+	add(mixed(f), WarnMixed)
+	add(len(f.Damaged) > 0, WarnDamaged)
+	add(f.Damaged == nil, WarnUnchecked)
+	add(c.Missing > 0, WarnLacking)
+	add(len(f.Candidates) == 0 || c.Unscored != "" || c.Untold || !match.Sure(c.Match, sure), doubtUnsure)
+	add(f.Tries == unsearched, doubtUnsearched)
+	return out
+}
+
+// Warnings are those that hold for the folder, the most serious first; none
+// once its import stands.
 func (r Result) Warnings() (out []Warning) {
-	if len(r.Damaged) > 0 {
-		out = append(out, WarnDamaged)
+	if r.Import == model.StateApplied {
+		return nil
 	}
-	if len(r.Albums) > 1 {
-		out = append(out, WarnMixed)
+	release := r.release
+	if release.ReleaseID == "" && len(r.Candidates) > 0 {
+		release = r.Candidates[0]
 	}
+
+	// The threshold tells only how sure, which the owner settles himself.
+	out = doubts(r.Found, release, 0)
 	switch {
 	case r.Replaces != "":
 		out = append(out, WarnReplaces)
+	case r.There != nil && r.There.Kind == ThereFolder && r.Joins == "":
+		out = append(out, WarnTaken)
 	case r.There != nil:
 		out = append(out, WarnThere)
+	}
+	if r.short {
+		out = append(out, WarnLacking)
 	}
 	if r.Import == model.StateUndone {
 		out = append(out, WarnUndone)
 	}
-	return out
+
+	out = slices.DeleteFunc(out, func(w Warning) bool { return excused[w] != "" })
+	slices.SortFunc(out, func(a, b Warning) int { return slices.Index(severity, a) - slices.Index(severity, b) })
+	return slices.Compact(out)
 }
 
-// AskCleanStores is AskStores for one click on all: a folder with a warning is
-// skipped and counted, whatever the page showed.
-func (s *Service) AskCleanStores(plans []Plan) (taken, skipped int, err error) {
-	results, err := s.Results()
-	if err != nil {
-		return 0, 0, err
+// short says whether a preview stores fewer tracks of a disc than the release
+// has: a release typed by its ID tells no other way. A whole disc that lacks
+// shows only in the matches of a search.
+func short(planned model.Change) bool {
+	total, have := map[int]int{}, map[int]int{}
+	for _, step := range planned.Steps {
+		tracks := wrkit.Number(step.After, model.TagTrackTotal)
+		if step.Kind != model.StepCopy || tracks == 0 {
+			continue
+		}
+		disc := max(wrkit.Number(step.After, model.TagDisc), 1)
+		total[disc] = tracks
+		have[disc]++
 	}
-	clean := map[string]bool{}
-	for _, r := range results {
-		clean[r.Folder] = len(r.Warnings()) == 0
-	}
-	var kept []Plan
-	for _, p := range plans {
-		if clean[p.Folder] {
-			kept = append(kept, p)
+	for disc, tracks := range total {
+		if have[disc] < tracks {
+			return true
 		}
 	}
-	taken, skipped, err = s.AskStores(kept)
-	return taken, skipped + len(plans) - len(kept), err
+	return false
 }

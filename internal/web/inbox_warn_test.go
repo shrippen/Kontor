@@ -14,7 +14,7 @@ import (
 
 // ready is a folder of the music whose preview a click would store.
 func ready(folder string, change func(*inbox.Result)) inbox.Result {
-	r := inbox.Result{Found: model.Found{Folder: folder, Candidates: []model.Candidate{{Title: "x", Match: 99}}}, Sure: true, Askable: true, PlanID: 1}
+	r := inbox.Result{Found: model.Found{Folder: folder, Damaged: []model.Damaged{}, Candidates: []model.Candidate{{Title: "x", Match: 99}}}, Sure: true, Askable: true, PlanID: 1}
 	if change != nil {
 		change(&r)
 	}
@@ -31,11 +31,16 @@ func TestInboxAtOnce(t *testing.T) {
 		ready("preview/other", nil),
 		ready("preview/cut", func(r *inbox.Result) { r.Damaged = cut }),
 		ready("preview/mixed", func(r *inbox.Result) { r.Albums = two }),
-		ready("preview/twice", func(r *inbox.Result) { r.There = &inbox.There{Folder: "Bo/x"} }),
+		ready("preview/twice", func(r *inbox.Result) { r.There = &inbox.There{Folder: "Bo/x", Kind: inbox.ThereRelease} }),
+		ready("preview/inplace", func(r *inbox.Result) { r.There = &inbox.There{Folder: "Bo/x"} }),
 		ready("preview/replaces", func(r *inbox.Result) { r.There, r.Replaces = &inbox.There{Folder: "Bo/x"}, "Bo/x" }),
+		ready("preview/short", func(r *inbox.Result) { r.Candidates[0].Missing = 2 }),
+		ready("preview/again", func(r *inbox.Result) { r.Problem = "import: input/output error" }),
+		ready("preview/taken", func(r *inbox.Result) { r.Problem, r.Existing = "import: taken", "Bo/x" }),
+		ready("preview/unchecked", func(r *inbox.Result) { r.Damaged = nil }),
 		ready("preview/undone", func(r *inbox.Result) { r.Import = model.StateUndone }),
 		ready("preview/all", func(r *inbox.Result) {
-			r.Damaged, r.Albums, r.There, r.Import = cut, two, &inbox.There{Folder: "Bo/x"}, model.StateUndone
+			r.Damaged, r.Albums, r.There, r.Import = cut, two, &inbox.There{Folder: "Bo/x", Kind: inbox.ThereNames}, model.StateUndone
 		}),
 	}, nil, artAll)
 
@@ -43,13 +48,16 @@ func TestInboxAtOnce(t *testing.T) {
 		t.Errorf("at once: %v, want %v", list.Picks, want)
 	}
 	labels := map[string]rowLabel{
-		"preview/clean":    {"inbox.label.ready", "ok"},
-		"preview/cut":      {"inbox.label.damaged", "warn"},
-		"preview/mixed":    {"inbox.label.mixed", "warn"},
-		"preview/twice":    {"inbox.label.there", "warn"},
-		"preview/replaces": {"inbox.label.replaces", "warn"},
-		"preview/undone":   {"inbox.import.undone", "off"},
-		"preview/all":      {"inbox.label.damaged", "warn"},
+		"preview/clean":     {"inbox.label.ready", "ok"},
+		"preview/cut":       {"inbox.label.damaged", "warn"},
+		"preview/mixed":     {"inbox.label.mixed", "warn"},
+		"preview/twice":     {"inbox.label.there", "warn"},
+		"preview/replaces":  {"inbox.label.replaces", "warn"},
+		"preview/undone":    {"inbox.import.undone", "off"},
+		"preview/short":     {"inbox.label.lacking", "warn"},
+		"preview/inplace":   {"inbox.label.taken", "warn"},
+		"preview/unchecked": {"inbox.label.unchecked", "warn"},
+		"preview/all":       {"inbox.label.damaged", "warn"},
 	}
 	for _, row := range list.Ready {
 		want, named := labels[row.Music.Folder]
@@ -135,5 +143,13 @@ func TestInboxEmptyTab(t *testing.T) {
 		if got := page.String(); !strings.Contains(got, c.has) || strings.Contains(got, c.lacks) {
 			t.Errorf("want %q and not %q:\n%s", c.has, c.lacks, got)
 		}
+	}
+}
+
+// What lies in the inbox though it is stored is no fault.
+func TestInboxStoredLabel(t *testing.T) {
+	row := inboxRow{Music: &inbox.Result{Found: model.Found{Folder: "auto/x"}, Import: model.StateApplied}}
+	if got := row.Label(); got != (rowLabel{"inbox.import.applied", "applied"}) {
+		t.Errorf("label %v", got)
 	}
 }

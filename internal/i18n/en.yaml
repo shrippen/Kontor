@@ -480,6 +480,12 @@ inbox.label.hung: "stuck: you have to act"
 inbox.chosen: "%s chosen"
 inbox.empty.music: "No music is waiting. Put a folder into auto, preview, prepare or bootleg, or upload it."
 inbox.empty.books: "No audiobook is waiting. Put each book as a folder of its own into auto, into the folder named like its library, e.g. auto/Audiobooks."
+inbox.label.unchecked: "not checked"
+inbox.label.lacking: "tracks lacking"
+inbox.label.taken: "target taken"
+inbox.label.tried: "last try failed"
+inbox.leftout: "Not stored, as something speaks against it by now:"
+inbox.skipped.why: "What cannot be done now, or would no longer wait, is skipped: The queue holds %s requests. Choose the rest again once these are done."
 inbox.label.damaged: damaged
 inbox.label.mixed: mixed folder
 inbox.label.there: twice

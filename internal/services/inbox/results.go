@@ -39,6 +39,8 @@ type Result struct {
 	onward    bool              // without a job, Kontor gets on with it by itself
 	Bootleg   bool              // from bootleg: never searched, keeps its own tags (E-03)
 	There     *There            // the album of the library it is in already, with both sounds (E-10); nil if none
+	release   model.Candidate   // the release it stands for, see chosen
+	short     bool              // the preview lacks tracks of that release (E-09)
 }
 
 // Hit says whether an album that waited in prepare has a sure release now
@@ -63,6 +65,11 @@ func (s *Service) Results() ([]Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.resultsOf(found)
+}
+
+// resultsOf is Results of these searches.
+func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 	folders := make([]string, 0, len(found))
 	for folder := range found {
 		folders = append(folders, folder)
@@ -106,6 +113,8 @@ func (s *Service) Results() ([]Result, error) {
 	}
 	for i, row := range rows {
 		out[i].There = thereIn(row.r, row.planned, cat)
+		out[i].release = chosen(row.r, row.planned)
+		out[i].short = out[i].Seen() != 0 && len(row.planned.Joins) == 0 && short(row.planned)
 	}
 	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
 	return out, nil

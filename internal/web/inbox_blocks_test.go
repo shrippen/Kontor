@@ -137,3 +137,23 @@ func TestInboxStoreClean(t *testing.T) {
 		t.Errorf("store all: %d to %q, want the damaged one skipped", status, where)
 	}
 }
+
+// Each field folded away opens its fold when it is what is wrong.
+func TestArrivalFoldOpens(t *testing.T) {
+	for name, set := range map[string]map[string]string{
+		"a part of no series": {"reihe": "", "teil": "2"},
+		"a number twice":      {"reihe": "Weather #2", "teil": "3"},
+		"a bad ASIN":          {"asin": "B1"},
+	} {
+		a := newArrivals(t)
+		a.serve(t)
+		form := a.window(t)
+		for field, value := range set {
+			form.Set(field, value)
+		}
+		status, body := postBody(t, a.server, "/eingang/hoerbuch/vorschau", form)
+		if !strings.Contains(body, `<details class="fold" open><summary>Reihe, Teil`) {
+			t.Errorf("%s: %d, the fold is shut", name, status)
+		}
+	}
+}

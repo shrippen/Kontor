@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	"kontor/internal/match"
@@ -170,12 +169,12 @@ func ready(found, current map[string]model.Found, now time.Time, rules Rules) []
 // the folder has been quiet: sure, whole and without a problem. A folder moved there
 // is searched first.
 func takes(f model.Found, sure int) bool {
-	return strings.HasPrefix(f.Folder, autoLane+"/") && f.Problem == "" && !mixed(f) && whole(f) && isSure(f, sure) && f.Tries != unsearched
+	var best model.Candidate
+	if len(f.Candidates) > 0 {
+		best = f.Candidates[0]
+	}
+	return len(doubts(f, best, sure)) == 0
 }
-
-// whole says whether every file of a folder was checked and is not damaged
-// (E-13). What could not be checked waits for the owner.
-func whole(f model.Found) bool { return f.Damaged != nil && len(f.Damaged) == 0 }
 
 // mixed says whether the files of a folder belong to several albums (E-12).
 func mixed(f model.Found) bool { return len(f.Albums) > 1 }
