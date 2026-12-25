@@ -184,6 +184,7 @@ type crossWorld struct {
 func newCross(t *testing.T, on disks) crossWorld {
 	t.Helper()
 	w := crossWorld{t: t, disks: on, folders: testkit.Folders(t), db: testkit.Database(t)}
+	w.folders[model.RootBackup] = t.TempDir()
 	on.trash(t, w.folders)
 	w.must((change.Libraries{model.MusicLibrary: w.service()}).Adopt(model.MusicLibrary))
 	return w
@@ -234,10 +235,20 @@ func (w crossWorld) preview(planned model.Change, err error) model.Change {
 // longName has 250 bytes; a file system allows 255.
 var longName = strings.Repeat("ü", 122) + "x.flac"
 
+// retired is the change that puts the entry of backup with this one file in the
+// trash; name is that of the file below the entry, "" for a loose one.
+func (w crossWorld) retired(entry, name string) model.Change {
+	wish := w.track(place(model.RootBackup, filepath.Join(entry, name)))
+	return w.preview(plan.Retire(entry, []plan.Held{{Name: name, Sum: wish.Sum}}, oldTime))
+}
+
 // crossKinds are changes that move files over the boundary: an import takes
 // the originals from the inbox to the trash, an edit those of the library,
-// and puts a file in their place. A move stays in the library.
+// and puts a file in their place, a retirement those of backup. A move stays
+// in the library.
 var crossKinds = map[string]func(w crossWorld) model.Change{
+	"retire":       func(w crossWorld) model.Change { return w.retired("Fog", "CD1/1.flac") },
+	"retire loose": func(w crossWorld) model.Change { return w.retired("Fog.flac", "") },
 	"import": func(w crossWorld) model.Change {
 		wish := w.track(place(model.RootInbox, crossInbox+"/-a:b ü\n.flac"))
 		wish.Path = crossFolder + "/1.flac"
@@ -264,11 +275,11 @@ var crossKinds = map[string]func(w crossWorld) model.Change{
 	},
 }
 
-// files lists what is in inbox and library, with time and rights.
+// files lists what is in inbox, library and backup, with time and rights.
 func (w crossWorld) files() map[string]string {
 	w.t.Helper()
 	out := map[string]string{}
-	for _, root := range []model.Root{model.RootInbox, model.RootLibrary} {
+	for _, root := range []model.Root{model.RootInbox, model.RootLibrary, model.RootBackup} {
 		for path, sum := range testkit.Tree(w.t, w.folders[root]) {
 			info, err := os.Lstat(path)
 			w.must(err)
