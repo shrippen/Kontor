@@ -15,22 +15,23 @@ import (
 // inboxView is the inbox page's data: the folders, and what the last
 // request for many of them did (the query of the redirect; "" before).
 type inboxView struct {
-	Results []inbox.Result
-	Waiting int        // of Results, those not stored yet
-	Stored  int        // the others: some of their files lie there still
-	Shut    model.Shut // whole lanes nobody may look into
-	Refused string     // why nothing can be stored, or ""
-	Empty   bool       // the library is empty and not adopted yet
-	Stalled string     // why the inbox cannot be looked through, or ""
-	Books   []books.Arrival
-	Asked   bool
-	Taken   int
-	Skipped int
-	Hits    []string // the folders of prepare with a sure release (W-03)
-	Pick    bool     // folders can be picked: Watch writes
-	Gone    string   // why the book of the last request is not there, or ""
-	Upload  string   // what became of the upload before; "" none
-	Limit   int64    // the most bytes one upload may hold
+	Results  []inbox.Result
+	Waiting  int        // of Results, those not stored yet
+	Stored   int        // the others: some of their files lie there still
+	Shut     model.Shut // whole lanes nobody may look into
+	Refused  string     // why nothing can be stored, or ""
+	Empty    bool       // the library is empty and not adopted yet
+	Stalled  string     // why the inbox cannot be looked through, or ""
+	Unlisted []string   // folders not listed, as their search fails
+	Books    []books.Arrival
+	Asked    bool
+	Taken    int
+	Skipped  int
+	Hits     []string // the folders of prepare with a sure release (W-03)
+	Pick     bool     // folders can be picked: Watch writes
+	Gone     string   // why the book of the last request is not there, or ""
+	Upload   string   // what became of the upload before; "" none
+	Limit    int64    // the most bytes one upload may hold
 }
 
 // inboxPage lists the folders in auto, preview, prepare and bootleg with the releases the
@@ -60,6 +61,10 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	view.Pick = s.inbox.Writes()
 	view.Refused, view.Empty = s.inbox.Refused()
 	view.Stalled = s.inbox.Stalled()
+	if view.Unlisted, err = s.inbox.Unlisted(results); err != nil {
+		s.fail(w, err)
+		return
+	}
 	s.inbox.AskRecheck() // for the next look: the cause may be gone
 	if why := r.URL.Query().Get(goneKey); why == goneAway || why == goneTyped || why == goneStored {
 		view.Gone = why
