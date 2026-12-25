@@ -1,13 +1,14 @@
 package books
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
+	"strings"
 	"time"
 
 	"kontor/internal/drivers/coverart"
@@ -136,7 +137,7 @@ func (a Arrival) CoverChoice() *Extra {
 	if mine.Cover != "" {
 		return &Extra{Preset: a.KeptCover() == ""}
 	}
-	refused := a.Taken != nil && a.Taken.Cover == a.Offer.Cover
+	refused := a.Taken != nil && slices.Contains(strings.Fields(a.Taken.Cover), a.Offer.Cover)
 	return &Extra{Preset: a.CoverFrom == "" && !refused}
 }
 
@@ -262,6 +263,8 @@ func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookFie
 
 // lastTaken is what counts as taken from a service from now on. What the offer
 // leaves empty stays as taken before: else it would count as typed by the owner.
+// Its Cover lists the sums of all covers seen, "a1… 9f…": one not on the book
+// now was refused, whichever service offered another since.
 func lastTaken(book model.WaitingBook) *model.Book {
 	out := book.Offer.Book
 	if book.Taken == nil {
@@ -272,7 +275,11 @@ func lastTaken(book model.WaitingBook) *model.Book {
 			f.take(&out, *book.Taken)
 		}
 	}
-	out.Cover = cmp.Or(out.Cover, book.Taken.Cover)
+	covers := strings.Fields(book.Taken.Cover)
+	if out.Cover != "" && !slices.Contains(covers, out.Cover) {
+		covers = append(covers, out.Cover)
+	}
+	out.Cover = strings.Join(covers, " ")
 	return &out
 }
 

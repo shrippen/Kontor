@@ -2,6 +2,7 @@ package books
 
 import (
 	"context"
+	"os"
 	"slices"
 	"testing"
 
@@ -64,5 +65,28 @@ func TestReleaseCoverFails(t *testing.T) {
 		if o := found.Offer; o == nil || o.Title != "Fog" || o.NoCover != want || o.Cover != "" || found.Unasked != "" || found.CoverChoice() != nil {
 			t.Errorf("%v: %+v", err, o)
 		}
+	}
+}
+
+// A cover refused once is not marked again, though another service's was
+// refused since.
+func TestRefusedCoverStaysSo(t *testing.T) {
+	w, answers, _ := brainzed(t)
+	if err := os.Remove(w.path(fogFolder + "/cover.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t)
+	answers.front = append(testkit.Cover(t), "archive"...)
+	for _, service := range []model.BookService{model.FromAudible, model.FromMusicBrainz} {
+		if c := w.askOf(t, service).CoverChoice(); c == nil || !c.Preset {
+			t.Fatalf("%q first: %+v", service, c)
+		}
+		w.takeFrom(t)
+	}
+	for _, service := range []model.BookService{model.FromAudible, model.FromMusicBrainz} {
+		if c := w.askOf(t, service).CoverChoice(); c == nil || c.Preset {
+			t.Errorf("%q again: %+v", service, c)
+		}
+		w.takeFrom(t)
 	}
 }
