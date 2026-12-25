@@ -25,7 +25,7 @@ import (
 // bookQueues hold what is asked for of the audiobooks; none waits for another.
 type bookQueues struct {
 	joins *jobs.Queue // joining and storing
-	asks  *jobs.Queue // what Audible is asked
+	asks  *jobs.Queue // what Audible and MusicBrainz are asked
 	fixes *jobs.Queue // what is put right in the libraries
 	looks *jobs.Queue // what lies around the books; it only reads
 }
@@ -33,7 +33,7 @@ type bookQueues struct {
 func newBookQueues() bookQueues { return bookQueues{jobs.New(), jobs.New(), jobs.New(), jobs.New()} }
 
 // newBooks wires what reads the libraries of audiobooks. It touches no folder.
-func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, changes change.Libraries, queues bookQueues) *books.Service {
+func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, changes change.Libraries, queues bookQueues, mb books.MusicBrainz) *books.Service {
 	var libraries []books.Library
 	for _, library := range set.Libraries {
 		libraries = append(libraries, books.Library{Name: library.Name, Folders: bookFolders(dir, set, library),
@@ -42,7 +42,7 @@ func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*pa
 	}
 	out := books.New(libraries)
 	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queues.joins, Fixes: queues.fixes, Looks: queues.looks, Quiet: set.QuietFor,
-		Asks: queues.asks, Audible: audible.New(nil), Audnexus: audnexus.New(nil)}
+		Asks: queues.asks, Audible: audible.New(nil), Audnexus: audnexus.New(nil), MusicBrainz: mb}
 	if len(libraries) > 0 {
 		program, err := ffmpeg.New(ffmpeg.Program)
 		if err != nil {

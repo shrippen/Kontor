@@ -45,10 +45,16 @@ func (f *fakeAudible) Book(context.Context, string, string) (model.Book, error) 
 // ask lets the books ask it.
 func (a arrivals) ask(t *testing.T) *fakeAudible {
 	t.Helper()
+	return a.askBoth(t, nil)
+}
+
+// askBoth is ask with MusicBrainz beside it.
+func (a arrivals) askBoth(t *testing.T, mb books.MusicBrainz) *fakeAudible {
+	t.Helper()
 	shop := &fakeAudible{book: model.Book{ASIN: "B000000002", Title: "Fog <i>&", Authors: []string{"Lee, Ann"}, Narrators: []string{"<script>Eve"},
 		Series: []model.BookSeries{{Name: "Weather", Part: "1"}}, Date: "2021-05-24", Language: "german", Length: 3 * time.Hour}}
 	asks := jobs.New()
-	a.books.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(a.db), Queue: a.queue, Joiner: a.joiner, Asks: asks, Audible: shop, Audnexus: shop})
+	a.books.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(a.db), Queue: a.queue, Joiner: a.joiner, Asks: asks, Audible: shop, Audnexus: shop, MusicBrainz: mb})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { asks.Serve(ctx); close(done) }()

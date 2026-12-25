@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"kontor/internal/i18n"
+	"kontor/internal/model"
 	"kontor/internal/services/books"
 )
 
@@ -16,7 +17,13 @@ const (
 	pictureField = "bild"
 	// seenField has books.Arrival.Seen of the page.
 	seenField = "gesehen"
-	// whyField tells the page why Audible was not asked at all.
+	// searchAt names the service to search, offerFrom the one of the offer
+	// shown; releaseField a hit of MusicBrainz, hitField one of Audible.
+	searchAt     = "bei"
+	offerFrom    = "von"
+	releaseField = "release"
+	hitField     = "treffer"
+	// whyField tells the page why nothing was asked at all.
 	whyField = "grund"
 
 	// A length further off than both is another recording, or a part of one:
@@ -57,16 +64,28 @@ func (s *server) saveBook(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) searchBook(w http.ResponseWriter, r *http.Request) {
-	if folder, edits, ok := s.bookForm(w, r); ok {
-		s.toAudible(w, r, folder, s.books.AskSearch(folder, edits))
+	folder, edits, ok := s.bookForm(w, r)
+	if !ok {
+		return
 	}
+	search := s.books.AskSearch
+	if model.BookService(r.PostForm.Get(searchAt)) == model.FromMusicBrainz {
+		search = s.books.AskReleaseSearch
+	}
+	s.toData(w, r, folder, search(folder, edits))
 }
 
 // fetchBook asks about the hit that was chosen, else about the ASIN entered.
 func (s *server) fetchBook(w http.ResponseWriter, r *http.Request) {
-	if folder, edits, ok := s.bookForm(w, r); ok {
-		s.toAudible(w, r, folder, s.books.AskBook(folder, edits, r.PostForm.Get("treffer")))
+	folder, edits, ok := s.bookForm(w, r)
+	if !ok {
+		return
 	}
+	if release := r.PostForm.Get(releaseField); release != "" {
+		s.toData(w, r, folder, s.books.AskRelease(folder, edits, release))
+		return
+	}
+	s.toData(w, r, folder, s.books.AskBook(folder, edits, r.PostForm.Get(hitField)))
 }
 
 func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
@@ -74,7 +93,7 @@ func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	picks := books.Picks{ASIN: r.PostForm.Get("angebot"), Seen: r.PostForm.Get(seenField), From: map[books.BookField]books.Source{}, Newer: newerThan(r.PostForm)}
+	picks := books.Picks{ID: r.PostForm.Get("angebot"), Service: model.BookService(r.PostForm.Get(offerFrom)), Seen: r.PostForm.Get(seenField), From: map[books.BookField]books.Source{}, Newer: newerThan(r.PostForm)}
 	for name := range r.PostForm {
 		if field, ok := strings.CutPrefix(name, takeField); ok {
 			picks.From[books.BookField(field)] = books.Source(r.PostForm.Get(name))
@@ -104,8 +123,8 @@ func offeredCover(folder, sum string) string {
 	return arrivalPath + "/cover?" + url.Values{folderField: {folder}, pictureField: {sum}}.Encode()
 }
 
-// toAudible leads back to what Audible says, or to why it was not asked.
-func (s *server) toAudible(w http.ResponseWriter, r *http.Request, folder string, err error) {
+// toData leads back to what the service says, or to why it was not asked.
+func (s *server) toData(w http.ResponseWriter, r *http.Request, folder string, err error) {
 	query := url.Values{folderField: {folder}}
 	for why, known := range unasked {
 		if errors.Is(err, known) {
@@ -120,7 +139,7 @@ func (s *server) toAudible(w http.ResponseWriter, r *http.Request, folder string
 	http.Redirect(w, r, arrivalPath+"?"+query.Encode()+"#audible", http.StatusSeeOther)
 }
 
-// lengthOff says how far a length of Audible is from that of the files, or ""
+// lengthOff says how far a length of a service is from that of the files, or ""
 // if they may be one recording.
 func lengthOff(lang i18n.Lang, theirs, own time.Duration) string {
 	off := theirs - own

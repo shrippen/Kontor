@@ -53,23 +53,24 @@ const percent = 100
 // Arrival is a waiting book with what is going on with it.
 type Arrival struct {
 	model.WaitingBook
-	Joins     bool          // several files, or one that is no m4b, become one
-	Building  bool          // its preview waits or is made
-	Storing   bool          // its import waits or runs
-	Failed    error         // why the last of them failed, or nil
-	Change    *model.Change // its preview, to take in; nil: none
-	Open      int64         // the import that is not over, e.g. stuck; or 0
-	Twins     []Twin        // books of the libraries with the same ASIN
-	Writes    bool          // books are taken in now
-	Unheard   []string      // audio in hidden folders: not in the m4b, but going to the trash
-	Aside     []string      // the other hidden files
-	Asking    bool          // Audible is asked about it
-	Unasked   Reason        // why that failed the last time, or ""
-	Asks      bool          // Audible can be asked now
-	Mix       *Mix          // what its files name, if that may be several books
-	Unready   Unready       // why its preview cannot be taken in now, or ""
-	Goal      string        // where the m4b goes by the path rules, "" if the tags do not tell
-	unscanned bool          // the last scan of a library failed
+	Joins     bool              // several files, or one that is no m4b, become one
+	Building  bool              // its preview waits or is made
+	Storing   bool              // its import waits or runs
+	Failed    error             // why the last of them failed, or nil
+	Change    *model.Change     // its preview, to take in; nil: none
+	Open      int64             // the import that is not over, e.g. stuck; or 0
+	Twins     []Twin            // books of the libraries with the same ASIN
+	Writes    bool              // books are taken in now
+	Unheard   []string          // audio in hidden folders: not in the m4b, but going to the trash
+	Aside     []string          // the other hidden files
+	Asking    bool              // a service is asked about it
+	AskedOf   model.BookService // which one, now or last
+	Unasked   Reason            // why that failed the last time, or ""
+	Asks      bool              // a service can be asked now
+	Mix       *Mix              // what its files name, if that may be several books
+	Unready   Unready           // why its preview cannot be taken in now, or ""
+	Goal      string            // where the m4b goes by the path rules, "" if the tags do not tell
+	unscanned bool              // the last scan of a library failed
 }
 
 // Twin is a book of a library.
@@ -126,7 +127,8 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	// is read below. The other way round it would seem to have done nothing.
 	queue := s.in.Queue
 	out := Arrival{Building: queue.Busy(askPreview, folder), Storing: queue.Busy(askStore, folder), Writes: queue.Serving()}
-	asking := s.in.Asks.Busy(askAudible, folder)
+	service := s.in.askedOf(folder)
+	asking := s.in.Asks.Busy(askKind(service), folder)
 	book, err := s.in.Waiting.Get(folder)
 	if err != nil {
 		return out, err
@@ -137,7 +139,8 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	}
 	out.WaitingBook, out.Joins, out.Mix, out.Unready = book, joins(book), mixOf(book), lib.checked.Load().state()
 	out.unscanned = s.scanFailed()
-	out.Asking, out.Asks, out.Unasked = asking, s.in.Asks.Serving(), reasonOf(s.in.Asks.Err(askAudible, folder))
+	out.Asking, out.Asks, out.Unasked = asking, s.in.Asks.Serving(), reasonOf(s.in.Asks.Err(askKind(service), folder))
+	out.AskedOf = service
 	out.Unheard, out.Aside = aside(book)
 	if wanted := out.Wanted(); wanted.Title != "" && len(wanted.Authors) > 0 {
 		out.Goal, _ = lib.place(wanted) // "" also if a rule lacks a tag
@@ -380,6 +383,19 @@ func (in *inbox) joining(folder string, done, all time.Duration) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	in.joined[folder] = Progress{Read: min(percent, int(done*percent/all)), Total: percent}
+}
+
+// asking notes which service is asked about a book.
+func (in *inbox) asking(folder string, service model.BookService) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	in.asked[folder] = service
+}
+
+func (in *inbox) askedOf(folder string) model.BookService {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	return in.asked[folder]
 }
 
 func (in *inbox) forget(folder string) {

@@ -12,20 +12,34 @@ import (
 
 	"kontor/internal/drivers/audible"
 	"kontor/internal/drivers/audnexus"
+	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 )
 
-// What Audible knows of a book (G-03). Each step is a click of the owner:
+// What Audible and MusicBrainz know of a book (G-03). Each step is a click of
+// the owner:
 //
-//	author, title ─AskSearch─► hits ─AskBook(ASIN)─► offer ─Take─► draft
+//	author, title ─AskSearch, AskReleaseSearch─► hits
+//	ASIN, release ─AskBook, AskRelease─────────► offer ─Take─► draft
 //
 // Nothing here touches a file, and whatever fails, the fields stay to be
 // filled in by hand.
 
-// askAudible is a job that asks about one book.
-const askAudible jobs.Kind = "audible"
+// Jobs that ask about one book, one kind for each service: the page names it.
+const (
+	askAudible     jobs.Kind = "audible"
+	askMusicBrainz jobs.Kind = "musicbrainz"
+)
+
+// askKind is the kind of the jobs that ask a service.
+func askKind(service model.BookService) jobs.Kind {
+	if service == model.FromMusicBrainz {
+		return askMusicBrainz
+	}
+	return askAudible
+}
 
 const (
 	maxLine = 500   // characters of a title or name
@@ -57,13 +71,19 @@ type Audnexus interface {
 	Chapters(ctx context.Context, asin, shop string) ([]model.Chapter, time.Duration, error)
 }
 
-// Reason is why Audible was asked in vain; the page has a text for each.
+// MusicBrainz finds releases of books, and reads one (drivers/musicbrainz).
+type MusicBrainz interface {
+	SearchBooks(ctx context.Context, author, title string) ([]model.BookHit, error)
+	Book(ctx context.Context, id string) (model.Book, model.BookChapters, error)
+}
+
+// Reason is why a service was asked in vain; the page has a text for each.
 type Reason string
 
 const (
 	reasonBusy    Reason = "busy"
 	reasonAnswer  Reason = "answer"  // it has another form than it used to
-	reasonUnknown Reason = "unknown" // no such ASIN in this country
+	reasonUnknown Reason = "unknown" // no such ASIN in this country, or no such release
 	reasonOwn     Reason = "own"     // the answer came, but Kontor could not keep it
 	reasonPicture Reason = "picture" // the cover is none
 	reasonOdd     Reason = "odd"     // chapters no m4b can have
@@ -76,9 +96,9 @@ func reasonOf(err error) Reason {
 		return ""
 	case errors.Is(err, audible.ErrBusy), errors.Is(err, audnexus.ErrBusy):
 		return reasonBusy
-	case errors.Is(err, audible.ErrAnswer), errors.Is(err, audnexus.ErrAnswer):
+	case errors.Is(err, audible.ErrAnswer), errors.Is(err, audnexus.ErrAnswer), errors.Is(err, musicbrainz.ErrAnswer):
 		return reasonAnswer
-	case errors.Is(err, audnexus.ErrUnknown):
+	case errors.Is(err, audnexus.ErrUnknown), errors.Is(err, musicbrainz.ErrNotFound):
 		return reasonUnknown
 	case errors.Is(err, audible.ErrPicture):
 		return reasonPicture
@@ -88,9 +108,42 @@ func reasonOf(err error) Reason {
 	return reasonAway
 }
 
-// AskSearch keeps the edits and queues a search for the author and title.
+// AskSearch keeps the edits and queues a search at Audible for the author and
+// title.
 func (s *Service) AskSearch(folder string, edits Edits) error {
-	return s.ask(folder, edits, func(now Arrival) (question, error) {
+	return s.search(folder, edits, model.FromAudible, func(ctx context.Context, author, title, shop string) ([]model.BookHit, error) {
+		found, err := s.in.Audible.Search(ctx, author, title, shop)
+		var hits []model.BookHit
+		for _, book := range found {
+			// One without a right number cannot be chosen.
+			if draftASIN.MatchString(cleanBook(book).ASIN) {
+				hits = append(hits, model.BookHit{Book: book})
+			}
+		}
+		return hits, err
+	})
+}
+
+// AskReleaseSearch is AskSearch at MusicBrainz, which knows no countries.
+func (s *Service) AskReleaseSearch(folder string, edits Edits) error {
+	return s.search(folder, edits, model.FromMusicBrainz, func(ctx context.Context, author, title, _ string) ([]model.BookHit, error) {
+		found, err := s.in.MusicBrainz.SearchBooks(ctx, author, title)
+		var hits []model.BookHit
+		for _, hit := range found {
+			if id, ok := musicbrainz.ReleaseID(hit.ID); ok {
+				hit.ID, hit.Country, hit.Format = id, line(hit.Country), line(hit.Format)
+				hits = append(hits, hit)
+			}
+		}
+		return hits, err
+	})
+}
+
+// finder searches a service; its hits can all be chosen.
+type finder func(ctx context.Context, author, title, shop string) ([]model.BookHit, error)
+
+func (s *Service) search(folder string, edits Edits, service model.BookService, find finder) error {
+	return s.ask(folder, edits, service, func(now Arrival) (question, error) {
 		book := now.Wanted()
 		var author string
 		if len(book.Authors) > 0 {
@@ -100,13 +153,11 @@ func (s *Service) AskSearch(folder string, edits Edits) error {
 			return nil, ErrNoWords
 		}
 		return func(ctx context.Context, shop string) (answer, error) {
-			found, err := s.in.Audible.Search(ctx, author, book.Title, shop)
-			search := &model.BookSearch{Author: author, Title: book.Title}
+			found, err := find(ctx, author, book.Title, shop)
+			search := &model.BookSearch{Service: service, Author: author, Title: book.Title}
 			for _, hit := range found[:min(len(found), maxList)] {
-				// One without a right number cannot be chosen.
-				if hit = cleanBook(hit); draftASIN.MatchString(hit.ASIN) {
-					search.Books = append(search.Books, hit)
-				}
+				hit.Book = cleanBook(hit.Book)
+				search.Books = append(search.Books, hit)
 			}
 			return answer{note: func(book *model.WaitingBook) { book.Search, book.Offer = search, nil }}, err
 		}, nil
@@ -116,7 +167,7 @@ func (s *Service) AskSearch(folder string, edits Edits) error {
 // AskBook keeps the edits and queues reading what Audible says of the book
 // with this ASIN; "" is the one in the fields.
 func (s *Service) AskBook(folder string, edits Edits, asin string) error {
-	return s.ask(folder, edits, func(now Arrival) (question, error) {
+	return s.ask(folder, edits, model.FromAudible, func(now Arrival) (question, error) {
 		asin := cmp.Or(asin, now.Wanted().ASIN)
 		if !draftASIN.MatchString(asin) {
 			return nil, ErrASIN
@@ -141,6 +192,31 @@ func (s *Service) AskBook(folder string, edits Edits, asin string) error {
 	})
 }
 
+// AskRelease keeps the edits and queues reading what MusicBrainz says of the
+// release with this ID. It has no ASIN, description or cover to offer.
+func (s *Service) AskRelease(folder string, edits Edits, release string) error {
+	return s.ask(folder, edits, model.FromMusicBrainz, func(now Arrival) (question, error) {
+		id, ok := musicbrainz.ReleaseID(release)
+		if !ok {
+			return nil, ErrOffer // no page shows such a hit
+		}
+		return func(ctx context.Context, _ string) (answer, error) {
+			found, chapters, err := s.in.MusicBrainz.Book(ctx, id)
+			if err != nil {
+				return answer{}, err
+			}
+			if found = cleanBook(found); found.Title == "" {
+				return answer{}, fmt.Errorf("%w: release %s without a title", musicbrainz.ErrAnswer, id)
+			}
+			offer := &model.BookOffer{Book: found, Service: model.FromMusicBrainz, ID: id}
+			if now.Joins {
+				offerChapters(offer, chapters.Chapters, chapters.Length)
+			}
+			return answer{note: func(book *model.WaitingBook) { book.Offer = offer }}, nil
+		}, nil
+	})
+}
+
 // question asks a shop.
 type question func(ctx context.Context, shop string) (answer, error)
 
@@ -150,8 +226,8 @@ type answer struct {
 	covers []repos.Cover
 }
 
-// ask queues the question that about makes of the fields.
-func (s *Service) ask(folder string, edits Edits, about func(Arrival) (question, error)) error {
+// ask queues the question for a service that about makes of the fields.
+func (s *Service) ask(folder string, edits Edits, service model.BookService, about func(Arrival) (question, error)) error {
 	s.turn.Lock()
 	defer s.turn.Unlock()
 	found, err := s.save(folder, edits)
@@ -172,7 +248,8 @@ func (s *Service) ask(folder string, edits Edits, about func(Arrival) (question,
 	}
 
 	shop := s.shelves[found.Library].Shop
-	return s.in.Asks.Add(jobs.Job{Kind: askAudible, Key: folder, Run: func(ctx context.Context) error {
+	s.in.asking(folder, service)
+	return s.in.Asks.Add(jobs.Job{Kind: askKind(service), Key: folder, Run: func(ctx context.Context) error {
 		got, err := put(ctx, shop)
 		if err != nil {
 			return err
@@ -188,7 +265,7 @@ func (s *Service) ask(folder string, edits Edits, about func(Arrival) (question,
 	}})
 }
 
-// BookField is a field the owner can take from Audible.
+// BookField is a field the owner can take from a service.
 type BookField string
 
 // field is how one is read and copied. Values are compared as text.
@@ -225,7 +302,7 @@ func seriesOf(b model.Book) string {
 // same compares a field of two books in their clean form.
 func (f field) same(a, b model.Book) bool { return f.text(a) == f.text(b) }
 
-// Choice is a field Audible has otherwise. Preset says that its value is
+// Choice is a field the service has otherwise. Preset says that its value is
 // marked: not where the owner has changed the field by hand.
 type Choice struct {
 	Field        BookField
@@ -233,7 +310,7 @@ type Choice struct {
 	Preset       bool
 }
 
-// Choices are the fields to choose, once Audible told of a book.
+// Choices are the fields to choose, once a service told of a book.
 func (a Arrival) Choices() []Choice {
 	if a.Offer == nil {
 		return nil
