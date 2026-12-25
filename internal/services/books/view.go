@@ -2,6 +2,7 @@ package books
 
 import (
 	"cmp"
+	"errors"
 	"maps"
 	"regexp"
 	"slices"
@@ -22,6 +23,19 @@ func (s *Service) Cards(library string) ([]model.BookEntry, error) {
 		return nil, err
 	}
 	return found.Books.Cards()
+}
+
+// Faces returns how lists show the books in these folders of a library, by
+// folder; none of one that is no longer there.
+func (s *Service) Faces(library string, folders []string) (map[string]model.Face, error) {
+	found, err := s.shelf(library)
+	if errors.Is(err, ErrNoLibrary) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return found.Books.Faces(folders)
 }
 
 // Arrived is a book with when it came in through Kontor.

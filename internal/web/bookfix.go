@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -46,15 +47,6 @@ type fixData struct {
 	Again   string          // againField for the links
 	Back    backData
 	Refused string // why the last request was, a key of fixRefused, or ""
-}
-
-// askData is the page that asks before a run begins. The buttons of the list
-// have confirm; Return on a tick has not, and must not move all at once.
-type askData struct {
-	Library string
-	Kind    model.HintKind
-	Action  string
-	Picks   []string // the values of pickField, sent again
 }
 
 type textRow struct {
@@ -197,7 +189,13 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 
 		library := r.PathValue("library")
 		if len(picks) > 0 && r.PostFormValue("confirm") != confirmed {
-			s.render(w, r, "buchfrage", "nav.upkeep", askData{Library: library, Kind: kind, Action: r.URL.EscapedPath(), Picks: r.PostForm[pickField]})
+			ask, err := s.askPicked(library, kind, picks)
+			if err != nil {
+				s.fail(w, err)
+				return
+			}
+			ask.Action, ask.Fields = r.URL.EscapedPath(), fieldsOf(pickField, r.PostForm[pickField])
+			s.render(w, r, "buchfrage", "nav.upkeep", ask)
 			return
 		}
 		query := url.Values{"art": {string(kind)}}
@@ -208,6 +206,39 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 		s.toCare(w, r, library, query, err)
 	}
 }
+
+// askPicked is the question before a run begins. The buttons of the list have
+// confirm; Return on a tick has not, and must not change all at once.
+func (s *server) askPicked(library string, kind model.HintKind, picks []books.Pick) (question, error) {
+	ask := question{Title: many("care.ask."+string(kind), len(picks)), Text: libraryName(library),
+		Leave: carePath(library) + "?art=" + string(kind) + "&" + tickField + "=" + tickNone + "#liste", Yes: "care.yes." + string(kind), Safe: "confirm.undo"}
+	known := map[string]named{}
+	if kind == model.BookHintFolder {
+		ask.Warn = []said{say{Key: "care.folder.slow"}, say{Key: "care.folder.access"}}
+		list, err := s.books.Folders(library)
+		if err != nil {
+			return ask, err
+		}
+		for _, fix := range list.Fixes {
+			known[fix.Folder] = named{Name: fix.Title, To: libraryPlace(fix.Want)}
+		}
+	}
+
+	folders := make([]string, len(picks))
+	for i, pick := range picks {
+		folders[i] = pick.Folder
+	}
+	faces, err := s.books.Faces(library, folders)
+	for _, folder := range folders {
+		one := known[folder]
+		one.Name, one.Link, one.From = cmp.Or(one.Name, faces[folder].Title, folder), bookPath(library, folder), libraryPlace(folder)
+		ask.Names = append(ask.Names, one)
+	}
+	return ask, err
+}
+
+// libraryName names a library of audiobooks: "Bibliothek: Romane".
+func libraryName(library string) say { return say{Key: "history.library", Args: []any{library}} }
 
 // toCare leads to the maintenance page once a run is asked for, or was refused
 // with err.

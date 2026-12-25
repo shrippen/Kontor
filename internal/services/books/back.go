@@ -40,10 +40,15 @@ const (
 // are none while nothing may change or a run of the library goes on.
 func (s *Service) Back(library string, run int64) ([]model.Change, error) {
 	lib := s.shelves[library]
-	if lib == nil || run == 0 || s.fixable(library) != nil {
+	if run == 0 || !s.CanBack(library) {
 		return nil, nil
 	}
 	return lib.Changes.OfRun(run)
+}
+
+// CanBack says whether a run of the library can be taken back now.
+func (s *Service) CanBack(library string) bool {
+	return s.shelves[library] != nil && s.fixable(library) == nil
 }
 
 // Newer returns the change that had better go back before these of a library, or 0.

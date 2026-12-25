@@ -114,6 +114,8 @@ type app struct {
 	history *history.Service
 	fetch   *fetch.Service
 	queue   *jobs.Queue
+	// examples works out what the path rules show, also while read-only.
+	examples *jobs.Queue
 	bookQueues
 	due     map[string]chan struct{} // has a library of them read again
 	artists *watch.Service
@@ -198,6 +200,7 @@ func open() (*app, error) {
 		history:    history.New(libraries, log, queue),
 		fetch:      supply,
 		queue:      queue,
+		examples:   jobs.New(),
 		bookQueues: queues,
 		due:        followBooks(libraries),
 		artists:    artists,

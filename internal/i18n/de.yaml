@@ -4,6 +4,7 @@ nav.shelf: Regal
 nav.library: Musik
 nav.books: Hörbücher
 nav.news: Neues
+place.library: Bibliothek
 place.inbox: Eingang
 place.trash: Papierkorb
 place.staging: Arbeitsordner
@@ -176,7 +177,7 @@ care.refused.zurueck: "Von diesem Durchgang ist nichts mehr zurückzunehmen."
 care.back.all: "Alle dieses Durchgangs zurücknehmen (%s)"
 care.back.title: Durchgang zurücknehmen?
 care.back.count: "Änderungen, die noch gelten: %s"
-care.back.warn: "Jedes Buch kommt in den Zustand vor dem Durchgang. Was du seitdem geändert hast, bleibt, mit Grund. Nichts wird endgültig gelöscht."
+care.back.warn: "Jedes Buch kommt in den Zustand vor dem Durchgang. Was du seitdem geändert hast, bleibt, mit Grund."
 care.back.yes: "Ja, alle zurücknehmen"
 care.back.sum: "Durchgang zurückgenommen: %s von %s Büchern."
 care.back.skipped: "Nicht zurückgenommen: %s"
@@ -249,9 +250,8 @@ care.beside.one: "Gehören sie zu einem der Bücher, lege sie in dessen Ordner, 
 care.beside.none: "Gehören sie zu keinem, lege genau diese Dateien an einen Ort außerhalb von %s, am besten außerhalb der Bibliothek."
 care.beside.author: "Ist es ein Bild des Autors, nenne es %s, falls es dort noch keines gibt. Dann darf es liegen bleiben."
 care.left.then: "Hast du Tags, Dateien oder Ordner von Büchern geändert, muss Kontor die Bibliothek neu einlesen. Das tut es regelmäßig (scan_every) und bei jedem Start, sofort mit „kontor scan“."
-care.ask.book.desc: Texte neu speichern?
-care.ask.book.folder: Bücher verschieben?
-care.ask.count: "Ausgewählte Bücher: %s"
+care.ask.book.desc: "Texte von %s Büchern neu speichern?"
+care.ask.book.folder: "%s Bücher verschieben?"
 care.yes.book.desc: Ja, speichern
 care.yes.book.folder: Ja, verschieben
 care.folder.hint: "Prüfe den Soll-Ordner. Mit kommt, was im Ist-Ordner und darunter liegt; Tags und Ton bleiben, wie sie sind. Ob die Dateien verschiedene Bücher nennen, sieht Kontor erst vor dem Verschieben nach: Dann bleibt das Buch, mit Grund. Nutzt du audiobookshelf, verschiebe zuerst ein einzelnes Buch und sieh dort nach, ob der Hörfortschritt noch stimmt."
@@ -418,6 +418,9 @@ inbox.others: Weitere
 inbox.searchmany: Jetzt suchen
 inbox.searching: "Wird gleich neu gesucht."
 inbox.next: "Nächste Suche: %s"
+inbox.failed: "Suche gescheitert; Kontor versucht es weiter."
+inbox.failed.next: "Suche gescheitert; nächste Suche: %s"
+inbox.unlisted: "Ordner, deren Suche scheitert: %s"
 inbox.hits: "Im Warteplatz (prepare) gefunden, bereit für die Vorschau:"
 inbox.source: Quelle
 inbox.source.url: "Adresse der Seite, von der das Album stammt"
@@ -449,26 +452,19 @@ inbox.lane: Zielspur
 inbox.movemany: Verschieben
 inbox.trashmany: In den Papierkorb
 inbox.shelvehint: "Verschieben und Löschen überspringt Ordner mit laufender Vorschau; ein eingelagerter Ordner geht nur in den Papierkorb. Vor dem Ausführen kommt eine Bestätigung."
-confirm.move: Ordner verschieben?
-confirm.trash: Ordner in den Papierkorb legen?
-confirm.sum: "%s von %s Ordnern werden angefasst."
-confirm.from: Von
-confirm.to: Nach
-confirm.skip: Übersprungen
-confirm.trashname: Papierkorb
+confirm.move: "%s Ordner verschieben?"
+confirm.trash: "%s Ordner in den Papierkorb legen?"
 confirm.undo: Jede Änderung lässt sich unter „Verlauf“ zurücknehmen; nichts wird endgültig gelöscht.
 confirm.yesmove: Ja, verschieben
 confirm.yestrash: Ja, in den Papierkorb
 inbox.split: Teilen
-confirm.split: Ordner teilen?
+confirm.split: "„%s“ in %s Ordner teilen?"
 confirm.album: Album
-confirm.tracks: Titel
+confirm.tracks: "%s Titel"
 confirm.stays: "Bleibt im alten Ordner:"
-confirm.nothingstays: Nichts bleibt im alten Ordner.
 confirm.yessplit: Ja, teilen
 confirm.mixed: Als ein einziges Buch einlagern?
 confirm.mixed.newer: "Die Dateien nennen inzwischen etwas anderes, als die Seite zeigte. Eingelagert ist nichts: Prüfe sie noch einmal."
-confirm.mixed.to: "Alle Dateien werden zu einem Buch in:"
 confirm.yesmixed: "Ja, es ist ein Buch"
 confirm.cancel: Abbrechen
 inbox.skip.unknown: unbekannt
@@ -558,14 +554,13 @@ upkeep.rule: Sonderregel
 revised.title: Geänderte Einträge
 revised.sub: "Kontor fragt MusicBrainz nach jedem Album der Bibliothek, je Album höchstens alle 30 Tage, und vergleicht. Hier wird nur gezeigt, nichts geändert."
 revised.asked: "%s von %s Alben mit Eintrag verglichen"
-revised.count: "MusicBrainz sagt bei so vielen Alben etwas anderes als deine Dateien: %s"
+revised.count: "Abweichende Alben: %s"
 revised.none: "Hier erscheint, wo MusicBrainz inzwischen etwas anderes sagt als deine Dateien. Bisher ist das nirgends so."
-revised.what: Angabe
-revised.is: In den Dateien
-revised.now: Bei MusicBrainz
+revised.now: Neu
 revised.gone: gibt es dort nicht mehr
-revised.tracks: "Titel:"
-revised.hide: Ausblenden, bis sich wieder etwas ändert
+revised.tracks: "Nr."
+revised.tracks.all: "Alle Titel: %s"
+revised.hide: "Ausgeblendetes erscheint wieder, sobald sich dort etwas ändert."
 revised.tag.ALBUM: Album
 revised.tag.ALBUMARTIST: Albumkünstler
 revised.tag.DATE: Datum
@@ -589,7 +584,7 @@ folders.all: Alle
 folders.empty: Leere Ordner
 folders.isempty: leer
 folders.isempty.long: Dieser Ordner ist leer.
-folders.unread: nicht gelesener Inhalt
+folders.unread: nicht gelesen
 folders.unread.long: Hier liegt ein versteckter Ordner, eine unfertige Kopie oder ein Ordner, in den Kontor nicht hineinsehen darf. Kontor hat den Inhalt nicht gelesen.
 folders.isforeign: fremd
 folders.top: Bibliothek
@@ -598,10 +593,18 @@ folders.file: Datei
 folders.size: Größe
 folders.albums: Alben
 folders.found: Auffällig
+folders.odd: "Auffällig: %s"
+folders.plain: "Ohne Befund: %s"
 folders.album: Zum Album
 rules.title: Pfadregeln
-rules.sub: "Zeigt an deinen Alben, was andere Regeln bewirken. Verschoben wird dabei nichts."
+rules.sub: "Beim Ausprobieren wird nichts verschoben."
 rules.text: "Regeln, wie unter paths in kontor.yaml"
+rules.example: "Ein Beispiel: %s"
+rules.example.is: Heute
+rules.example.new: Mit diesen Regeln
+rules.example.none: "Hier steht ein Beispiel, sobald ein Album dazu passt."
+rules.edit: Regeln ansehen und ändern
+rules.move: Alt → neu
 rules.try: Ausprobieren
 rules.reset: Regeln aus kontor.yaml zeigen
 rules.wrong: "So gehen die Regeln nicht:"
@@ -612,8 +615,6 @@ rules.moves: "Alben, die in einen anderen Ordner sollen als heute: %s."
 rules.renamed: "Alben, bei denen nur Dateien anders heißen (am ersten Titel gemessen): %s."
 rules.clashes: "Alben, deren neuer Ordner belegt ist: %s. Dort liegt schon ein Album, oder mehrere sollen hinein. Sie blieben, wo sie sind."
 rules.nopath: "Alben, deren Tags keinen Pfad ergeben, auch solche, bei denen das heute schon so ist: %s."
-rules.today: Heutige Regeln
-rules.new: Diese Regeln
 rules.file: Erste Datei
 rules.same: bleibt
 rules.none: kein Pfad
@@ -623,6 +624,7 @@ rules.unread: "Diese Seite kann die Regeln in kontor.yaml nicht lesen: Eine Eins
 rules.stale: "Nicht gespeichert: Die Regeln in kontor.yaml sind inzwischen andere."
 rules.save: In kontor.yaml speichern
 rules.save.hint: "Die Regeln gelten erst ab dem nächsten Start von Kontor."
+rules.edited: "Du hast die Regeln seit dem Ausprobieren geändert. Nichts ist gespeichert, sie wurden erst neu ausprobiert."
 rules.use: "Gefällt dir das Ergebnis, trage die Regeln in kontor.yaml ein und starte Kontor neu. Danach zeigt die Wartung, welche Alben umziehen sollen."
 hint.tracks: Titel fehlen
 hint.tracks.text: "Das Album hat weniger Titel, als die Tags zählen. Vorschlag: die fehlenden suchen oder das Album als unvollständig führen."
@@ -664,34 +666,26 @@ scan.lost: Der Server antwortet nicht mehr auf die Frage nach dem Stand.
 nav.history: Verlauf
 tab.verlauf: Verlauf
 album.nohistory: Zu diesem Album gibt es keine Änderung.
-history.about: Alle Änderungen an Dateien, die neueste zuerst.
+history.about: "Was Kontor an deinen Dateien geändert hat, das Neueste zuerst."
 history.none: "Noch keine Änderung. Hier erscheint alles, was Kontor an deinen Dateien ändert."
-history.when: Datum
-history.what: Was
 history.state: Zustand
 history.change: Änderung %s
-history.moved: "Von %s nach %s"
-history.replaced: "Ersetzt: %s"
-history.joined: "Ergänzt das Album in %s"
+history.replaced: "„%s“ kam dafür in den Papierkorb."
+history.joined: "Ergänzt wurde das Album in %s"
 history.library: "Bibliothek: %s"
-history.kind.import: Einlagern
-history.kind.shelve: Ordner verschoben
-history.kind.undo: Rückgängig
 history.state.planned: geplant
 history.state.running: läuft
 history.state.applied: ausgeführt
 history.state.undone: zurückgenommen
-history.state.failed: fehlgeschlagen
+history.state.failed: gescheitert
 history.state.reverting: wird zurückgenommen
 history.state.stuck: hängt
 history.undo: Rückgängig
 history.retry: Zustand davor herstellen
 history.waiting: wartet
-history.confirm.undo: Änderung zurücknehmen?
-history.warn.undo: Die Schritte unten werden rückgängig gemacht. Wurde eine der Dateien seitdem geändert, passiert nichts. Nichts wird endgültig gelöscht.
+history.confirm.undo: "„%s“ rückgängig machen?"
 history.yes.undo: Ja, zurücknehmen
-history.confirm.retry: Zustand vor dieser Änderung herstellen?
-history.warn.retry: Die Änderung blieb hängen. Was sie schon getan hat, wird rückgängig gemacht; sie wird nicht zu Ende geführt. Räume vorher weg, was im Weg ist. Nichts wird endgültig gelöscht.
+history.confirm.retry: "Zustand vor „%s“ herstellen?"
 history.yes.retry: Ja, herstellen
 history.refused: "Hat nicht geklappt: %s"
 history.why.planned: Nur geplant, nichts geändert.
@@ -699,9 +693,9 @@ history.why.running: Läuft, oder wurde unterbrochen. Dann räumt Kontor vor der
 history.why.undone: Schon zurückgenommen.
 history.why.failed: Fehlgeschlagen, nichts geändert.
 history.why.undo: Ein Rückgängig lässt sich nicht zurücknehmen.
-history.why.later: Erst die spätere Änderung %s zurücknehmen.
+history.why.later: "Erst muss diese spätere Änderung zurück:"
 history.newer: "Für diesen Ort gibt es eine neuere Änderung, nimm sie besser zuerst zurück:"
-history.why.open: Erst muss Änderung %s zu Ende gehen.
+history.why.open: "Erst muss diese Änderung zu Ende gehen:"
 history.why.library: "Ihre Bibliothek „%s“ steht nicht mehr in kontor.yaml."
 inbox.upload: Hochladen
 inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, oder einzelne Dateien. Er erscheint im Eingang erst, wenn alles übertragen ist, und in der Liste nach der Wartezeit (quiet_for). Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit; ist Musik darunter, die Kontor dort nicht fände, wird abgelehnt. Höchstens 50 GiB auf einmal."
@@ -743,6 +737,15 @@ edit.same: "Du hast nichts geändert."
 edit.stale: "Die Dateien sind nicht mehr so, wie Kontor sie kennt. Öffne das Formular noch einmal; hilft das nicht, warte das nächste Einlesen ab."
 edit.format: "%s: In dieses Format schreibt Kontor keine Tags."
 edit.odd: "%s: Beim Schreiben ginge der Tag „%s“ verloren oder würde verändert."
+edit.tag.CATALOGNUMBER: "Katalognummer"
+edit.tag.RELEASECOUNTRY: "Land"
+edit.tag.MEDIA: "Medium"
+edit.tag.RELEASESTATUS: "Status"
+edit.tag.LANGUAGE: "Sprache"
+edit.tag.SERIES: "Reihe"
+edit.tag.SERIES-PART: "Band"
+edit.tag.LYRICS: "Liedtext"
+edit.tag.COMMENT: "Kommentar"
 edit.tag.ALBUM: "Album"
 edit.tag.ALBUMARTIST: "Albumkünstler"
 edit.tag.DATE: "Datum"
@@ -754,9 +757,110 @@ edit.tag.DISCNUMBER: "Disc"
 edit.tag.TRACKNUMBER: "Nr."
 edit.tag.TITLE: "Titel"
 edit.tag.ARTIST: "Künstler"
-history.kind.edit: "Tags geändert"
-history.kind.move: Hörbuch verschoben
-history.kind.text: Textdatei neu gespeichert
+history.ask.undo: "Wurde eine der Dateien seitdem geändert, passiert nichts."
+history.ask.retry: "Die Änderung blieb hängen. Was sie schon getan hat, geht zurück; zu Ende geführt wird sie nicht. Räume vorher weg, was im Weg ist."
+history.safe: "Nichts wird endgültig gelöscht. Das Zurücknehmen selbst lässt sich nicht umkehren."
+history.note: "Grund: %s"
+history.returns: "Diese Angaben bekommen ihren alten Wert zurück"
+history.open: "Geändert"
+history.new: "Ergänzt"
+history.each: "Je Datei verschieden"
+history.now: "Jetzt"
+history.then: "Danach"
+history.leaves: "Fällt wieder weg"
+history.did: "Was die Änderung getan hat"
+history.replaces: "Dafür in den Papierkorb: „%s“"
+history.joins: "Zum Album in %s"
+history.kept.one: "Die alte Fassung kam in den Papierkorb."
+history.plan.comes: "Das ist vorgesehen:"
+history.plan.was: "Das war vorgesehen:"
+history.plan.stuck: "Was davon noch gilt, prüft Kontor erst, wenn du den Zustand davor herstellst."
+history.change.count: "Angaben zu ändern"
+history.change.count.one: "Angabe zu ändern"
+history.add.count: "Angaben zu ergänzen"
+history.add.count.one: "Angabe zu ergänzen"
+history.open.plan: "Zu ändern"
+history.new.plan: "Zu ergänzen"
+history.returns.most: "Diese Angaben bekommen ihren alten Wert, wo er noch fehlt"
+history.meant: "Was die Änderung vorhatte"
+history.most: "höchstens %s"
+history.stuck.most: "Ein Teil kann schon zurück sein. Kontor prüft das erst beim Herstellen, deshalb steht hier „höchstens“."
+history.writes: "Neu zu schreiben in"
+history.files.count.one: "1 Datei"
+history.tracks: "Titel"
+history.tracks.one: "Titel"
+history.audio: "Audiodateien"
+history.audio.one: "Audiodatei"
+history.off.stuck.one: "1 hängt"
+history.off.failed.one: "1 gescheitert"
+history.off.running.one: "1 läuft"
+history.off.undone.one: "1 zurückgenommen"
+care.more.one: "und noch 1"
+confirm.none.move: "Nichts zu verschieben"
+confirm.none.trash: "Nichts für den Papierkorb"
+confirm.none: "Keiner der gewählten Ordner kommt dafür in Frage."
+confirm.back: "Zurück"
+history.tech: "Technische Angaben"
+history.files: "Alle Dateien einzeln"
+history.some: "%s von %s Dateien"
+history.files.count: "%s Dateien"
+history.written: "Neu geschrieben in"
+history.kept: "Die alten Fassungen kamen in den Papierkorb: %s Dateien."
+history.changed: "Angaben geändert"
+history.changed.one: "Angabe geändert"
+history.added: "Angaben ergänzt"
+history.added.one: "Angabe ergänzt"
+history.all: "Ganzer Verlauf"
+history.title.planned: "Geplant: %s"
+history.title.running: "Läuft: %s"
+history.title.reverting: "Wird zurückgenommen: %s"
+history.title.undone: "Zurückgenommen: %s"
+history.title.failed: "Gescheitert: %s"
+history.title.stuck: "Hängt: %s"
+history.off.stuck: "%s hängen"
+history.off.failed: "%s gescheitert"
+history.off.running: "%s laufen"
+history.off.undone: "%s zurückgenommen"
+history.run.title: "Ein Durchgang"
+history.run.all: "Alle %s zeigen"
+history.run.back: "„%s“: %s zurückgenommen"
+history.run.wish.move: "Hörbücher verschieben"
+history.run.wish.text: "Texte von Hörbüchern neu speichern"
+history.run.wish.other: "Mehrere Änderungen"
+history.run.one.move: "1 Hörbuch verschoben"
+history.run.one.text: "Text von 1 Hörbuch neu gespeichert"
+history.run.one.other: "1 Änderung"
+history.run.done.move: "%s Hörbücher verschoben"
+history.run.done.text: "Texte von %s Hörbüchern neu gespeichert"
+history.run.done.other: "%s Änderungen"
+deed.done.store: "%s eingelagert"
+deed.done.join: "%s ergänzt"
+deed.done.lane: "%s nach „%s“ verschoben"
+deed.done.trash: "%s in den Papierkorb gelegt"
+deed.done.split: "%s geteilt"
+deed.done.tags: "Tags von %s geändert"
+deed.done.lyrics: "Liedtexte von %s geändert"
+deed.done.text: "Text von %s neu gespeichert"
+deed.done.move: "%s verschoben"
+deed.done.undo: "„%s“ rückgängig gemacht"
+deed.wish.store: "%s einlagern"
+deed.wish.join: "%s ergänzen"
+deed.wish.lane: "%s nach „%s“ verschieben"
+deed.wish.trash: "%s in den Papierkorb legen"
+deed.wish.split: "%s teilen"
+deed.wish.tags: "Tags von %s ändern"
+deed.wish.lyrics: "Liedtexte von %s ändern"
+deed.wish.text: "Text von %s neu speichern"
+deed.wish.move: "%s verschieben"
+deed.wish.undo: "„%s“ rückgängig machen"
+day.today: "Heute"
+day.yesterday: "Gestern"
+confirm.move.one: "Einen Ordner verschieben?"
+confirm.trash.one: "Einen Ordner in den Papierkorb legen?"
+confirm.tracks.one: "1 Titel"
+confirm.stay: "Bleiben liegen: %s"
+care.ask.book.desc.one: "Text von einem Buch neu speichern?"
+care.ask.book.folder.one: "Ein Buch verschieben?"
 edit.values: "%s Werte"
 edit.cut: "Das Album hat zu viele Titel, um hier alle ihre Tags zu zeigen."
 edit.value: "1 Wert"

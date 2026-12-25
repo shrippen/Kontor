@@ -1,9 +1,9 @@
-{{define "page"}}{{$l := .Lang}}
-<div class="page-head"><div><h1 class="page-title">{{t $l "nav.history"}}</h1>
-<p class="sub">{{if .Data.Entries}}{{t $l "history.about"}}{{end}}</p></div></div>
-{{if .Data.Entries}}{{template "changes" (list $l .Data.Entries)}}{{else}}{{template "empty" (list (t $l "history.none") "/eingang" (t $l "block.toinbox"))}}{{end}}
-{{if or .Data.More (gt .Data.Page 1)}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">
-  {{if gt .Data.Page 1}}<a class="btn btn-outline btn-sm" href="/verlauf?seite={{add .Data.Page -1}}">{{t $l "wall.back"}}</a>{{end}}
-  {{if .Data.More}}<a class="btn btn-outline btn-sm" href="/verlauf?seite={{add .Data.Page 1}}">{{t $l "wall.more"}}</a>{{end}}
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{if .Of}}{{t $l "history.run.title"}}{{else}}{{t $l "nav.history"}}{{end}}</h1>
+<p class="sub">{{if .Of}}{{with .Of.Library}}{{t $l "history.library" .}} · {{end}}<a href="/verlauf">{{t $l "history.all"}}</a>{{else if .Days}}{{t $l "history.about"}}{{end}}</p></div></div>
+{{if .Days}}{{template "changes" (list $l .Days)}}{{else}}{{template "empty" (list (t $l "history.none") "/eingang" (t $l "block.toinbox"))}}{{end}}
+{{if or .Newer .Older}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">
+  {{with .Newer}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.back"}}</a>{{end}}
+  {{with .Older}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.more"}}</a>{{end}}
 </nav>{{end}}
-{{end}}
+{{end}}{{end}}

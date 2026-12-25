@@ -15,22 +15,23 @@ import (
 // inboxView is the inbox page's data: the folders, and what the last
 // request for many of them did (the query of the redirect; "" before).
 type inboxView struct {
-	Results []inbox.Result
-	Waiting int        // of Results, those not stored yet
-	Stored  int        // the others: some of their files lie there still
-	Shut    model.Shut // whole lanes nobody may look into
-	Refused string     // why nothing can be stored, or ""
-	Empty   bool       // the library is empty and not adopted yet
-	Stalled string     // why the inbox cannot be looked through, or ""
-	Books   []books.Arrival
-	Asked   bool
-	Taken   int
-	Skipped int
-	Hits    []string // the folders of prepare with a sure release (W-03)
-	Pick    bool     // folders can be picked: Watch writes
-	Gone    string   // why the book of the last request is not there, or ""
-	Upload  string   // what became of the upload before; "" none
-	Limit   int64    // the most bytes one upload may hold
+	Results  []inbox.Result
+	Waiting  int        // of Results, those not stored yet
+	Stored   int        // the others: some of their files lie there still
+	Shut     model.Shut // whole lanes nobody may look into
+	Refused  string     // why nothing can be stored, or ""
+	Empty    bool       // the library is empty and not adopted yet
+	Stalled  string     // why the inbox cannot be looked through, or ""
+	Unlisted []string   // folders not listed, as their search fails
+	Books    []books.Arrival
+	Asked    bool
+	Taken    int
+	Skipped  int
+	Hits     []string // the folders of prepare with a sure release (W-03)
+	Pick     bool     // folders can be picked: Watch writes
+	Gone     string   // why the book of the last request is not there, or ""
+	Upload   string   // what became of the upload before; "" none
+	Limit    int64    // the most bytes one upload may hold
 }
 
 // inboxPage lists the folders in auto, preview, prepare and bootleg with the releases the
@@ -60,6 +61,10 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	view.Pick = s.inbox.Writes()
 	view.Refused, view.Empty = s.inbox.Refused()
 	view.Stalled = s.inbox.Stalled()
+	if view.Unlisted, err = s.inbox.Unlisted(results); err != nil {
+		s.fail(w, err)
+		return
+	}
 	s.inbox.AskRecheck() // for the next look: the cause may be gone
 	if why := r.URL.Query().Get(goneKey); why == goneAway || why == goneTyped || why == goneStored {
 		view.Gone = why
@@ -165,7 +170,7 @@ const confirmed = "1"
 // (E-11) and shows the inbox with how many were taken.
 func (s *server) moveAll(w http.ResponseWriter, r *http.Request) {
 	s.shelveAll(w, r, shelveForm{
-		kind: "move",
+		kind: shelveMove,
 		show: func(folders []string) ([]inbox.Shelving, error) {
 			return s.inbox.ShowMoves(folders, r.PostFormValue("lane"))
 		},
@@ -175,12 +180,20 @@ func (s *server) moveAll(w http.ResponseWriter, r *http.Request) {
 
 // trashAll is moveAll for the trash.
 func (s *server) trashAll(w http.ResponseWriter, r *http.Request) {
-	s.shelveAll(w, r, shelveForm{kind: "trash", show: s.inbox.ShowTrash, ask: s.inbox.AskTrash})
+	s.shelveAll(w, r, shelveForm{kind: shelveTrash, show: s.inbox.ShowTrash, ask: s.inbox.AskTrash})
 }
+
+// shelveKind says where chosen folders go.
+type shelveKind string
+
+const (
+	shelveMove  shelveKind = "move"
+	shelveTrash shelveKind = "trash"
+)
 
 // shelveForm is what moveAll and trashAll differ in.
 type shelveForm struct {
-	kind string
+	kind shelveKind
 	show func([]string) ([]inbox.Shelving, error)
 	ask  func([]string) (int, int, error)
 }
@@ -196,7 +209,7 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, err)
 			return
 		}
-		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{Kind: "split", Split: shown})
+		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{question: askSplit(shown), Stays: shown.Stays})
 		return
 	}
 	if err := s.inbox.AskSplit(folder, r.PostFormValue("seen")); err != nil {
@@ -204,19 +217,6 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
-}
-
-// confirmView is the page that asks before a move, the trash, a split, or an
-// import of files that name different books.
-type confirmView struct {
-	Kind  string // "move", "trash", "split" or "mixed"
-	Split inbox.Splitting
-	Book  books.Arrival // of "mixed"
-	Newer bool          // it is not what the page asked about before
-	Lane  string
-	Picks []string // the values of the chosen check boxes, sent again
-	Rows  []inbox.Shelving
-	Goes  int // the rows that are not skipped
 }
 
 func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveForm) {
@@ -232,11 +232,10 @@ func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveFo
 			s.fail(w, err)
 			return
 		}
-		view := confirmView{Kind: form.kind, Lane: r.PostFormValue("lane"), Picks: picks, Rows: rows}
-		for _, row := range rows {
-			if row.Skip == "" {
-				view.Goes++
-			}
+		view := confirmView{question: askShelve(form.kind, rows)}
+		view.Fields = fieldsOf("pick", picks)
+		if form.kind == shelveMove {
+			view.Fields = append(view.Fields, formValue{"lane", r.PostFormValue("lane")})
 		}
 		s.render(w, r, "bestaetigen", "nav.inbox", view)
 		return

@@ -69,7 +69,7 @@ func TestChangesOfLibrary(t *testing.T) {
 	want(t, "later than the album", int64(0))(music.Later(first))
 
 	// The history is one for all.
-	want(t, "history", []int64{applied.ID, running.ID, first.ID})(music.Page(9, 0))
+	want(t, "history", []int64{applied.ID, running.ID, first.ID})(newest(music.Batches(9, 0)))
 	for id, library := range map[int64]string{first.ID: model.MusicLibrary, applied.ID: "books"} {
 		if got, err := music.Get(id); err != nil || got.Library != library {
 			t.Errorf("change %d is of %q %v, want %q", id, got.Library, err, library)
@@ -112,4 +112,12 @@ func TestInboxOfAll(t *testing.T) {
 	want(t, "later", shelve.ID)(music.Later(mine))
 	undo := a.add(books, model.ChangeUndo, folder, model.StateRunning, shelve.ID)
 	wantBusy(t, "undo of the shelve", undo.ID)(music.FolderBusy(folder))
+}
+
+// newest are the numbers batches are listed by.
+func newest(batches []model.BatchSum, err error) (ids []int64, _ error) {
+	for _, b := range batches {
+		ids = append(ids, b.Newest)
+	}
+	return ids, err
 }

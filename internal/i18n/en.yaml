@@ -4,6 +4,7 @@ nav.shelf: Shelf
 nav.library: Music
 nav.books: Audiobooks
 nav.news: New
+place.library: Library
 place.inbox: Inbox
 place.trash: Trash
 place.staging: Work folder
@@ -176,7 +177,7 @@ care.refused.zurueck: "Nothing of this run is left to undo."
 care.back.all: "Undo all of this run (%s)"
 care.back.title: Undo the run?
 care.back.count: "Changes that still stand: %s"
-care.back.warn: "Each book goes back to what it was before the run. What you changed since stays, with the reason. Nothing is deleted for good."
+care.back.warn: "Each book goes back to what it was before the run. What you changed since stays, with the reason."
 care.back.yes: "Yes, undo all"
 care.back.sum: "Run undone: %s of %s books."
 care.back.skipped: "Not undone: %s"
@@ -249,9 +250,8 @@ care.beside.one: "If they are of one of the books, put them into its folder, suc
 care.beside.none: "If they are of none, put exactly these files somewhere outside %s, best outside the library."
 care.beside.author: "If it is a picture of the author, name it %s, unless there is one already. Then it may stay."
 care.left.then: "If you changed tags, files or folders of books, Kontor has to scan the library again. It does so regularly (scan_every) and at each start, at once with \"kontor scan\"."
-care.ask.book.desc: Save the texts anew?
-care.ask.book.folder: Move the books?
-care.ask.count: "Picked books: %s"
+care.ask.book.desc: "Save the texts of %s books anew?"
+care.ask.book.folder: "Move %s books?"
 care.yes.book.desc: Yes, save
 care.yes.book.folder: Yes, move
 care.folder.hint: "Check the wanted folder. What lies in the present folder and below comes along; tags and sound stay as they are. Whether the files name different books, Kontor only looks before it moves one: then the book stays, with the reason. If you use audiobookshelf, first move a single book and check there that its progress is still right."
@@ -418,6 +418,9 @@ inbox.others: Others
 inbox.searchmany: Search now
 inbox.searching: "Will be searched again shortly."
 inbox.next: "Next search: %s"
+inbox.failed: "Search failed; Kontor keeps trying."
+inbox.failed.next: "Search failed; next search: %s"
+inbox.unlisted: "Folders whose search fails: %s"
 inbox.hits: "Found in the waiting place (prepare), ready for the preview:"
 inbox.source: Source
 inbox.source.url: "Address of the page the album comes from"
@@ -449,26 +452,19 @@ inbox.lane: Target lane
 inbox.movemany: Move
 inbox.trashmany: To the trash
 inbox.shelvehint: "Moving and deleting skips folders with a running preview; a stored folder goes to the trash only. A confirmation comes first."
-confirm.move: Move folders?
-confirm.trash: Put folders in the trash?
-confirm.sum: "%s of %s folders will be touched."
-confirm.from: From
-confirm.to: To
-confirm.skip: Skipped
-confirm.trashname: Trash
+confirm.move: "Move %s folders?"
+confirm.trash: "Put %s folders in the trash?"
 confirm.undo: Every change can be taken back under "History"; nothing is deleted for good.
 confirm.yesmove: Yes, move
 confirm.yestrash: Yes, to the trash
 inbox.split: Split
-confirm.split: Split the folder?
+confirm.split: "Split “%s” into %s folders?"
 confirm.album: Album
-confirm.tracks: Tracks
+confirm.tracks: "%s tracks"
 confirm.stays: "Stays in the old folder:"
-confirm.nothingstays: Nothing stays in the old folder.
 confirm.yessplit: Yes, split
 confirm.mixed: Take it in as one single book?
 confirm.mixed.newer: "The files name something else by now than the page showed. Nothing was taken in: check them again."
-confirm.mixed.to: "All files become one book in:"
 confirm.yesmixed: "Yes, it is one book"
 confirm.cancel: Cancel
 inbox.skip.unknown: unknown
@@ -557,14 +553,13 @@ hint.rule.text: "The album lies where the general rule puts it, but a special ru
 revised.title: Changed entries
 revised.sub: "Kontor asks MusicBrainz for each album of the library, at most every 30 days per album, and compares. This page only shows, it changes nothing."
 revised.asked: "%s of %s albums with an entry compared"
-revised.count: "Albums where MusicBrainz says otherwise than your files: %s"
+revised.count: "Albums that differ: %s"
 revised.none: "Where MusicBrainz says something else by now than your files shows up here. So far that is nowhere."
-revised.what: What
-revised.is: In the files
-revised.now: At MusicBrainz
+revised.now: New
 revised.gone: no longer there
-revised.tracks: "Tracks:"
-revised.hide: Hide until something changes again
+revised.tracks: "no."
+revised.tracks.all: "All tracks: %s"
+revised.hide: "What is hidden shows again once something changes there."
 revised.tag.ALBUM: Album
 revised.tag.ALBUMARTIST: Album artist
 revised.tag.DATE: Date
@@ -588,7 +583,7 @@ folders.all: All
 folders.empty: Empty folders
 folders.isempty: empty
 folders.isempty.long: This folder is empty.
-folders.unread: content not read
+folders.unread: not read
 folders.unread.long: A hidden folder, an unfinished copy or a folder Kontor may not look into lies here. Kontor has not read it.
 folders.isforeign: foreign
 folders.top: Library
@@ -597,10 +592,18 @@ folders.file: File
 folders.size: Size
 folders.albums: Albums
 folders.found: Notable
+folders.odd: "Notable: %s"
+folders.plain: "Nothing found: %s"
 folders.album: To the album
 rules.title: Path rules
-rules.sub: "Shows on your albums what other rules would do. Nothing is moved."
+rules.sub: "Trying rules moves nothing."
 rules.text: "Rules, as below paths in kontor.yaml"
+rules.example: "An example: %s"
+rules.example.is: Today
+rules.example.new: With these rules
+rules.example.none: "An example shows up here once an album fits."
+rules.edit: See and change the rules
+rules.move: Old → new
 rules.try: Try
 rules.reset: Show the rules of kontor.yaml
 rules.wrong: "These rules do not work:"
@@ -611,8 +614,6 @@ rules.moves: "Albums wanted in another folder than today: %s."
 rules.renamed: "Albums of which only files get other names (told by the first track): %s."
 rules.clashes: "Albums whose new folder is taken: %s. An album is there already, or several want it. They would stay where they are."
 rules.nopath: "Albums whose tags give no path, also those where it is so today: %s."
-rules.today: Today's rules
-rules.new: These rules
 rules.file: First file
 rules.same: stays
 rules.none: no path
@@ -622,6 +623,7 @@ rules.unread: "This page cannot read the rules in kontor.yaml: a setting there i
 rules.stale: "Not saved: the rules in kontor.yaml are others by now."
 rules.save: Save in kontor.yaml
 rules.save.hint: "The rules only count from the next start of Kontor."
+rules.edited: "You changed the rules since trying them. Nothing is saved, they were tried again first."
 rules.use: "If you like the result, put the rules into kontor.yaml and restart Kontor. Maintenance then shows which albums are to move."
 upkeep.rule: Special rule
 hint.tracks: Tracks missing
@@ -664,19 +666,13 @@ scan.lost: The server no longer answers how far the scan is.
 nav.history: History
 tab.verlauf: History
 album.nohistory: There is no change of this album.
-history.about: Every change to files, newest first.
+history.about: "What Kontor changed about your files, newest first."
 history.none: "No change yet. Everything Kontor changes about your files shows up here."
-history.when: Date
-history.what: What
 history.state: State
 history.change: Change %s
-history.moved: "From %s to %s"
-history.replaced: "Replaces: %s"
-history.joined: "Adds to the album in %s"
+history.replaced: "“%s” went to the trash for it."
+history.joined: "The album in %s was completed"
 history.library: "Library: %s"
-history.kind.import: Store
-history.kind.shelve: Folder moved
-history.kind.undo: Undo
 history.state.planned: planned
 history.state.running: running
 history.state.applied: done
@@ -687,11 +683,9 @@ history.state.stuck: stuck
 history.undo: Undo
 history.retry: Restore the state before
 history.waiting: waiting
-history.confirm.undo: Take this change back?
-history.warn.undo: The steps below are reversed. If one of the files was changed since, nothing happens. Nothing is deleted for good.
+history.confirm.undo: "Undo “%s”?"
 history.yes.undo: Yes, take it back
-history.confirm.retry: Restore the state before this change?
-history.warn.retry: The change got stuck. What it has done so far is reversed; it is not carried on. First remove what is in the way. Nothing is deleted for good.
+history.confirm.retry: "Restore the state before “%s”?"
 history.yes.retry: Yes, restore
 history.refused: "Did not work: %s"
 history.why.planned: Only planned, nothing changed.
@@ -699,9 +693,9 @@ history.why.running: Running, or interrupted. Then Kontor cleans up before the n
 history.why.undone: Taken back already.
 history.why.failed: Failed, nothing changed.
 history.why.undo: An undo cannot be taken back.
-history.why.later: Take the later change %s back first.
+history.why.later: "This later change has to go back first:"
 history.newer: "There is a newer change at this place, better take it back first:"
-history.why.open: Change %s must come to an end first.
+history.why.open: "This change must come to an end first:"
 history.why.library: "Its library “%s” is no longer in kontor.yaml."
 inbox.upload: Upload
 inbox.upload.hint: "Choose a folder, also one with CD folders in it, or single files. It shows in the inbox only once everything has come, and in the list after the waiting time (quiet_for). If it breaks off, nothing stays behind. Hidden files are left out; if there is music among them that Kontor would not find, the upload is refused. At most 50 GiB at once."
@@ -743,6 +737,15 @@ edit.same: "You changed nothing."
 edit.stale: "The files are no longer as Kontor knows them. Open the form again; if that does not help, wait for the next scan."
 edit.format: "%s: Kontor writes no tags in this format."
 edit.odd: "%s: writing would lose or change the tag “%s”."
+edit.tag.CATALOGNUMBER: "Catalogue number"
+edit.tag.RELEASECOUNTRY: "Country"
+edit.tag.MEDIA: "Medium"
+edit.tag.RELEASESTATUS: "Status"
+edit.tag.LANGUAGE: "Language"
+edit.tag.SERIES: "Series"
+edit.tag.SERIES-PART: "Volume"
+edit.tag.LYRICS: "Lyrics"
+edit.tag.COMMENT: "Comment"
 edit.tag.ALBUM: "Album"
 edit.tag.ALBUMARTIST: "Album artist"
 edit.tag.DATE: "Date"
@@ -754,9 +757,110 @@ edit.tag.DISCNUMBER: "Disc"
 edit.tag.TRACKNUMBER: "No."
 edit.tag.TITLE: "Title"
 edit.tag.ARTIST: "Artist"
-history.kind.edit: "Tags edited"
-history.kind.move: Audiobook moved
-history.kind.text: Text file saved anew
+history.ask.undo: "If one of the files was changed since, nothing happens."
+history.ask.retry: "The change got stuck. What it has done so far goes back; it is not carried on. First remove what is in the way."
+history.safe: "Nothing is deleted for good. Taking back cannot be reversed itself."
+history.note: "Reason: %s"
+history.returns: "These details get their old value back"
+history.open: "Changed"
+history.new: "Added"
+history.each: "Different for each file"
+history.now: "Now"
+history.then: "Afterwards"
+history.leaves: "Is removed again"
+history.did: "What the change did"
+history.replaces: "To the trash for it: “%s”"
+history.joins: "To the album in %s"
+history.kept.one: "The old version went to the trash."
+history.plan.comes: "This is planned:"
+history.plan.was: "This was planned:"
+history.plan.stuck: "Kontor checks what of it still holds only when you restore the state before."
+history.change.count: "details to change"
+history.change.count.one: "detail to change"
+history.add.count: "details to add"
+history.add.count.one: "detail to add"
+history.open.plan: "To change"
+history.new.plan: "To add"
+history.returns.most: "These details get their old value where it is still missing"
+history.meant: "What the change meant to do"
+history.most: "at most %s"
+history.stuck.most: "Some of it may be back already. Kontor checks that only when it restores, so it says “at most” here."
+history.writes: "To write anew in"
+history.files.count.one: "1 file"
+history.tracks: "Tracks"
+history.tracks.one: "Track"
+history.audio: "Audio files"
+history.audio.one: "Audio file"
+history.off.stuck.one: "1 stuck"
+history.off.failed.one: "1 failed"
+history.off.running.one: "1 running"
+history.off.undone.one: "1 taken back"
+care.more.one: "and 1 more"
+confirm.none.move: "Nothing to move"
+confirm.none.trash: "Nothing for the trash"
+confirm.none: "None of the chosen folders can be used for this."
+confirm.back: "Back"
+history.tech: "Technical details"
+history.files: "All files one by one"
+history.some: "%s of %s files"
+history.files.count: "%s files"
+history.written: "Written anew in"
+history.kept: "The old versions went to the trash: %s files."
+history.changed: "details changed"
+history.changed.one: "detail changed"
+history.added: "details added"
+history.added.one: "detail added"
+history.all: "Whole history"
+history.title.planned: "Planned: %s"
+history.title.running: "Running: %s"
+history.title.reverting: "Being taken back: %s"
+history.title.undone: "Taken back: %s"
+history.title.failed: "Failed: %s"
+history.title.stuck: "Stuck: %s"
+history.off.stuck: "%s stuck"
+history.off.failed: "%s failed"
+history.off.running: "%s running"
+history.off.undone: "%s taken back"
+history.run.title: "One run"
+history.run.all: "Show all %s"
+history.run.back: "“%s”: %s taken back"
+history.run.wish.move: "Move audiobooks"
+history.run.wish.text: "Save texts of audiobooks anew"
+history.run.wish.other: "Several changes"
+history.run.one.move: "1 audiobook moved"
+history.run.one.text: "Text of 1 audiobook saved anew"
+history.run.one.other: "1 change"
+history.run.done.move: "%s audiobooks moved"
+history.run.done.text: "Texts of %s audiobooks saved anew"
+history.run.done.other: "%s changes"
+deed.done.store: "%s added"
+deed.done.join: "%s completed"
+deed.done.lane: "%s moved to “%s”"
+deed.done.trash: "%s put in the trash"
+deed.done.split: "%s split"
+deed.done.tags: "Tags of %s changed"
+deed.done.lyrics: "Lyrics of %s changed"
+deed.done.text: "Text of %s saved anew"
+deed.done.move: "%s moved"
+deed.done.undo: "“%s” undone"
+deed.wish.store: "Add %s"
+deed.wish.join: "Complete %s"
+deed.wish.lane: "Move %s to “%s”"
+deed.wish.trash: "Put %s in the trash"
+deed.wish.split: "Split %s"
+deed.wish.tags: "Change tags of %s"
+deed.wish.lyrics: "Change lyrics of %s"
+deed.wish.text: "Save text of %s anew"
+deed.wish.move: "Move %s"
+deed.wish.undo: "Undo “%s”"
+day.today: "Today"
+day.yesterday: "Yesterday"
+confirm.move.one: "Move one folder?"
+confirm.trash.one: "Put one folder in the trash?"
+confirm.tracks.one: "1 track"
+confirm.stay: "Staying where they are: %s"
+care.ask.book.desc.one: "Save the text of one book anew?"
+care.ask.book.folder.one: "Move one book?"
 edit.values: "%s values"
 edit.cut: "The album has too many tracks to show all their tags here."
 edit.value: "1 value"

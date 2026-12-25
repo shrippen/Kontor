@@ -90,7 +90,7 @@
 <ul class="reasons">{{range .Books}}{{$files := .Files}}<li><a href="/verlauf/{{.Change}}">{{.Folder}}</a>{{with .Err}}: {{.}}{{end}}{{with .Later}}: <a href="/verlauf/{{.}}">{{t $l "history.change" (str .)}}</a>{{end}}{{with .Files}}: {{template "some" (list $l . "")}}{{end}}{{with .By}}{{if not (others $files)}}.{{end}} {{t $l "care.why.by"}} {{template "some" (list $l . $lib)}}{{end}}</li>{{end}}</ul>{{end}}</details>{{end}}
 
 {{/* some names files or books, all of them, as the advice is about each; of many the rest is folded: (language, names, library or "" for files). */}}
-{{define "some"}}{{$l := index . 0}}{{$lib := index . 2}}{{template "names" (list $l (first (index . 1)) $lib)}}{{with others (index . 1)}}<details class="fold"><summary>{{t $l "care.more" (num $l (len .))}}</summary>{{template "names" (list $l . $lib)}}</details>{{end}}{{end}}
+{{define "some"}}{{$l := index . 0}}{{$lib := index . 2}}{{template "names" (list $l (first (index . 1)) $lib)}}{{with others (index . 1)}}<details class="fold"><summary>{{many $l "care.more" (len .)}}</summary>{{template "names" (list $l . $lib)}}</details>{{end}}{{end}}
 {{define "names"}}{{$l := index . 0}}{{$lib := index . 2}}{{range $i, $n := index . 1}}{{if $i}}, {{end}}{{if $lib}}<a href="{{bookURL $lib $n}}">{{$n}}</a>{{else}}<code>{{$n}}</code>{{if hidden $n}} ({{t $l "care.hidden"}}){{end}}{{end}}{{end}}{{end}}
 
 {{/* picking has the button for the picked books, and links that tick all or none: (language, library, kind, label, value of neu).
