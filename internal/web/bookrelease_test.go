@@ -2,19 +2,28 @@ package web_test
 
 import (
 	"context"
+	"html"
+	"maps"
 	"net/http"
+	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/testkit"
 )
 
 const releaseID = "11111111-2222-3333-4444-555555555555"
 
 // fakeBrainz has one release, or fails.
-type fakeBrainz struct{ err error }
+type fakeBrainz struct {
+	err      error
+	chapters model.BookChapters
+}
 
 func (f *fakeBrainz) SearchBooks(context.Context, string, string) ([]model.BookHit, error) {
 	book := model.Book{Title: "Fog <i>&", Authors: []string{"Lee, Ann"}, Narrators: []string{"<script>Eve"}, Date: "2004", Language: "german"}
@@ -23,7 +32,7 @@ func (f *fakeBrainz) SearchBooks(context.Context, string, string) ([]model.BookH
 }
 
 func (f *fakeBrainz) Book(context.Context, string) (model.Book, model.BookChapters, error) {
-	return model.Book{Title: "Fog <i>&", Narrators: []string{"<script>Eve"}, Date: "2004"}, model.BookChapters{}, f.err
+	return model.Book{Title: "Fog <i>&", Narrators: []string{"<script>Eve"}, Date: "2004"}, f.chapters, f.err
 }
 
 // Search, choice, fields, as with Audible: the page names MusicBrainz, and an
@@ -66,6 +75,63 @@ func TestArrivalRelease(t *testing.T) {
 	a.send(t, "uebernehmen", form)
 	if got := a.wanted(t); got.Narrators[0] != "<script>Eve" || got.ASIN != "B000000001" {
 		t.Errorf("%+v", got)
+	}
+}
+
+// Chapters taken from Audible are the marked choice beside those of
+// MusicBrainz, and stay when the page is sent as it is.
+func TestArrivalReleaseChapters(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	mb := &fakeBrainz{}
+	a.askBoth(t, mb)
+
+	const two = "auto/Audiobooks/Two"
+	for _, name := range []string{"1.mp3", "2.mp3"} {
+		testkit.Audio(t, filepath.Join(a.inbox, two, name), model.Tags{"ALBUM": {"Two"}, "ARTIST": {"Ann"}})
+	}
+	if err := a.books.Pass(context.Background(), time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	found, err := a.books.Arrival(two)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mb.chapters = model.BookChapters{Length: found.Length, Chapters: []model.Chapter{{Title: "Night"}}}
+
+	// send takes the page as it shows, with these changes.
+	send := func(what string, change url.Values) {
+		t.Helper()
+		body := a.page(t, arrivalAt("", two), `id="buch"`)
+		form := url.Values{}
+		for _, m := range append(formInput.FindAllStringSubmatch(body, -1), formText.FindAllStringSubmatch(body, -1)...) {
+			if !strings.Contains(m[0], `type="radio"`) || strings.Contains(m[3], "checked") {
+				form.Set(m[1], html.UnescapeString(m[2]))
+			}
+		}
+		maps.Copy(form, change)
+		if status := post(t, a.server, "/eingang/hoerbuch/"+what, form, "same-origin"); status != http.StatusSeeOther {
+			t.Fatalf("%s: %d", what, status)
+		}
+		for found, err := a.books.Arrival(two); err == nil && found.Asking; found, err = a.books.Arrival(two) {
+			time.Sleep(time.Millisecond)
+		}
+	}
+
+	send("holen", url.Values{"treffer": {"B000000002"}})
+	send("uebernehmen", url.Values{"angebot": {"B000000002"}, "aus.chapters": {"audible"}})
+	send("holen", url.Values{"release": {releaseID}})
+	body := a.page(t, arrivalAt("", two), `name="aus.chapters" value="kept" checked> Von Audible übernommen.`, `name="aus.chapters" value="musicbrainz">`)
+	if strings.Contains(body, `name="aus.chapters" value=""`) {
+		t.Error("the chapters of the files as a third choice")
+	}
+
+	send("uebernehmen", url.Values{"angebot": {releaseID}})
+	if found, err = a.books.Arrival(two); err != nil {
+		t.Fatal(err)
+	}
+	if found.Chosen == nil || found.Chosen.Service != model.FromAudible || len(found.Chosen.Chapters) != 2 {
+		t.Errorf("%+v", found.Chosen)
 	}
 }
 

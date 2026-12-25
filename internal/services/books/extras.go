@@ -121,12 +121,22 @@ func (a Arrival) CoverChoice() *Extra {
 }
 
 // ChapterChoice are the chapters to choose, or nil. Its own are marked,
-// unless the owner took those of a service before.
+// unless the owner took some before: those of the same service are marked
+// then, else what was taken (KeptChapters).
 func (a Arrival) ChapterChoice() *Extra {
 	if a.Offer == nil || !chaptersFit(a.WaitingBook, a.Offer.Chapters) {
 		return nil
 	}
-	return &Extra{Preset: a.Chosen != nil}
+	return &Extra{Preset: a.Chosen != nil && a.KeptChapters() == nil}
+}
+
+// KeptChapters are those taken from another service than the offer's, or nil.
+// The page offers to keep them, in the place of the files' own.
+func (a Arrival) KeptChapters() *model.BookChapters {
+	if a.Offer == nil || a.Chosen == nil || a.Chosen.Service == a.Offer.Service {
+		return nil
+	}
+	return a.Chosen
 }
 
 // Source is where a field, the cover or the chapters come from.
@@ -136,6 +146,7 @@ const (
 	sourceOwn         Source = "" // the files, or what the owner entered
 	sourceAudible     Source = "audible"
 	sourceMusicBrainz Source = "musicbrainz"
+	sourceKept        Source = "kept" // Arrival.KeptChapters
 )
 
 // sourceOf is what the page marks to take from an offer of a service.
@@ -238,7 +249,7 @@ func (p Picks) extras(book model.WaitingBook, draft *model.Book) *model.BookChap
 			draft.Cover = book.Offer.Cover
 		}
 	}
-	if chaptersPicked && now.ChapterChoice() != nil {
+	if chaptersPicked && chapters != sourceKept && now.ChapterChoice() != nil {
 		chosen = nil
 		if chapters == theirs {
 			chosen = book.Offer.Chapters

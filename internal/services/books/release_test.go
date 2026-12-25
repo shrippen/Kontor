@@ -244,3 +244,62 @@ func TestReleaseNeverByItself(t *testing.T) {
 		t.Errorf("%q, asked %q", held, mb.asked)
 	}
 }
+
+// Chapters taken from one service stay when the owner takes from the other
+// only, say, the narrators: the page marks them, not the other's.
+func TestReleaseKeepsChapters(t *testing.T) {
+	for _, first := range []model.BookService{model.FromAudible, model.FromMusicBrainz} {
+		t.Run("taken from "+first.Name(), func(t *testing.T) {
+			w, answers, mb := brainzed(t)
+			length := w.arrival(t, fogFolder).Length
+			answers.parts, answers.sound = []model.Chapter{{Title: "Audible's"}}, length
+			mb.chapters = model.BookChapters{Length: length, Chapters: []model.Chapter{{Title: "MusicBrainz's"}}}
+
+			ask := func(service model.BookService) Arrival {
+				if service == model.FromMusicBrainz {
+					return w.released(t, nil)
+				}
+				must(t, w.AskBook(fogFolder, nil, cleanFog.ASIN))
+				return w.answered(t)
+			}
+			other := model.FromMusicBrainz
+			if first == other {
+				other = model.FromAudible
+			}
+
+			ask(first)
+			chosen := w.takeFrom(t, fieldChapters).Chosen
+			before := w.planned(t, fogFolder, fogBook)
+
+			// The chapters as the page marks them, and nothing else.
+			marked := func() Arrival {
+				found := ask(other)
+				c := found.ChapterChoice()
+				if c == nil || c.Preset {
+					t.Errorf("chapters of %s: %+v", other.Name(), c)
+				}
+				return found
+			}
+			keep := func(found Arrival, fields ...BookField) Arrival {
+				picks := Picks{ID: found.Offer.Key(), Service: found.Offer.Service, Seen: found.Seen(), Newer: func(BookField, string) bool { return false },
+					From: map[BookField]Source{fieldChapters: sourceKept}}
+				if c := found.ChapterChoice(); c != nil && c.Preset {
+					picks.From[fieldChapters] = found.Source()
+				}
+				for _, f := range fields {
+					picks.From[f] = found.Source()
+				}
+				_, err := w.Take(fogFolder, nil, picks)
+				must(t, err)
+				return w.arrival(t, fogFolder)
+			}
+
+			if got := keep(marked()); got.Plan != before.Plan || !reflect.DeepEqual(got.Chosen, chosen) {
+				t.Errorf("nothing picked: plan %d, not %d; chapters %+v", got.Plan, before.Plan, got.Chosen)
+			}
+			if got := keep(marked(), FieldNarrators); !reflect.DeepEqual(got.Chosen, chosen) {
+				t.Errorf("narrators picked: chapters %+v", got.Chosen)
+			}
+		})
+	}
+}

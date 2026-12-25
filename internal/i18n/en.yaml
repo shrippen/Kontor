@@ -1282,7 +1282,7 @@ arrival.data.off: "%s says this book lasts %s, your files last %s: %s. It may be
 arrival.data.pick: Choose
 arrival.data.pick.of: "Choose %s"
 arrival.data.offer: "%s on “%s”"
-arrival.data.choose: "Choose for each field. %s is marked, except where you changed the field yourself. For cover and chapters it is those of the files, if the book has any. What you are changing in the fields right now stays in any case."
+arrival.data.choose: "Choose for each field. %s is marked, except where you changed the field yourself. For cover and chapters it is what the book already has. What you are changing in the fields right now stays in any case."
 arrival.data.take: Take the choice into the fields
 arrival.data.same: "%s says the same as you."
 arrival.data.field.title: Title
