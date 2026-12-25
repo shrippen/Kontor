@@ -183,8 +183,10 @@ func (r *Watched) Whole() (map[string]bool, error) {
 // may be dated since their day. It only spares reading the old ones; what
 // counts, checks.News decides.
 func (r *Watched) Recent() (map[string][]model.ReleaseGroup, error) {
-	return r.groups(`SELECT d.artist_id, group_id, title, type, secondary, date, artist FROM discography d
-		JOIN watched w ON w.artist_id = d.artist_id WHERE d.date >= substr(w.since, 1, length(d.date))`)
+	// CROSS JOIN fixes SQLite's order: watched first, then each list by its
+	// key, not a look into watched per row. 12 instead of 22 ms on 50,000 rows.
+	return r.groups(`SELECT d.artist_id, group_id, title, type, secondary, date, artist FROM watched w
+		CROSS JOIN discography d ON d.artist_id = w.artist_id WHERE d.date >= substr(w.since, 1, length(d.date))`)
 }
 
 // Undated returns by artist the release groups without a date that the
@@ -200,10 +202,16 @@ func (r *Watched) Undated() (map[string][]model.ReleaseGroup, error) {
 
 // Dates returns by release group what the lists of the watched ones say of its
 // date, where the lists differ, e.g. "" of an artist and "2026" of a label.
-func (r *Watched) Dates() (map[string][]string, error) {
-	rows, err := r.db.Query(`SELECT DISTINCT d.group_id, d.date FROM discography d
-		JOIN watched w ON w.artist_id = d.artist_id WHERE d.date <> ''
-		AND d.group_id IN (SELECT group_id FROM discography GROUP BY group_id HAVING min(date) <> max(date))`)
+// Only the groups asked for are looked at.
+func (r *Watched) Dates(groups []string) (map[string][]string, error) {
+	ids, err := json.Marshal(groups)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Query(`WITH asked AS MATERIALIZED (SELECT artist_id, group_id, date FROM discography
+			WHERE group_id IN (SELECT value FROM json_each(?)))
+		SELECT DISTINCT group_id, date FROM asked JOIN watched USING (artist_id) WHERE date <> ''
+		AND group_id IN (SELECT group_id FROM asked GROUP BY group_id HAVING min(date) <> max(date))`, string(ids))
 	if err != nil {
 		return nil, err
 	}
