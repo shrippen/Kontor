@@ -61,9 +61,19 @@ func (r *Matches) SetSearch(before, f model.Found) error {
 	return err
 }
 
-// noAlbums is a row stored after a search that could not read its folder, as
-// none instead of not known (#206). A folder that was read has at least one.
+// noAlbums is a list of no albums: of a folder that was read and names none, or
+// of one an earlier search could not read (#206). Only the latter has no sound.
 const noAlbums = "[]"
+
+// SetSound sets the sound of a stored search, and nothing else.
+func (r *Matches) SetSound(folder string, sound model.Sound) error {
+	data, err := json.Marshal(sound)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec("UPDATE matches SET sound = ? WHERE folder = ?", data, folder)
+	return err
+}
 
 // SetAlbums sets the albums of a stored search that has none (E-12), and
 // nothing else: a row gone or already known is left as it is.
@@ -129,7 +139,7 @@ func (r *Matches) All() (map[string]model.Found, error) {
 				return nil, err
 			}
 		}
-		if albums != "" && albums != noAlbums { // old rows: not known
+		if albums != "" && (albums != noAlbums || f.Sound.Tracks > 0) { // else not known
 			if err := json.Unmarshal([]byte(albums), &f.Albums); err != nil {
 				return nil, err
 			}

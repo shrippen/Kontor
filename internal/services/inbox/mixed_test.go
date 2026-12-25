@@ -1,10 +1,14 @@
 package inbox
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 
 	"kontor/internal/model"
@@ -72,7 +76,7 @@ func TestMixedStoredAsNone(t *testing.T) {
 	w := mixedWorld(t)
 	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
 	row := w.row(t, "auto/Mix")
-	row.Albums = []model.Group{}
+	row.Albums, row.Sound = []model.Group{}, model.Sound{} // that search told no sound either
 	must(t, w.matches.Set(row))
 	w.stays(t)
 }
@@ -91,5 +95,102 @@ func TestSearchAfterProblemKeepsHeard(t *testing.T) {
 	must(t, w.searchLocked(context.Background(), w.row(t, "prepare/Bare")))
 	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem != "" {
 		t.Errorf("problem %q, %d releases", row.Problem, len(row.Candidates))
+	}
+}
+
+// bareWorld holds preview/Bare, searched once: two tracks without an album tag
+// that the sound told, so the row has no problem and names no album.
+func bareWorld(t *testing.T) *waitWorld {
+	t.Helper()
+	w, _ := newEars(t)
+	w.files(t, "preview/Bare", 2, nil)
+	w.pass(t, quietNow())
+	if row := w.row(t, "preview/Bare"); row.Problem != "" || len(row.Albums) != 0 {
+		t.Fatalf("problem %q, albums %v", row.Problem, row.Albums)
+	}
+	return w
+}
+
+// opened counts how often the files of a folder were opened while run ran.
+func opened(t *testing.T, dir string, run func()) int {
+	t.Helper()
+	fd, err := syscall.InotifyInit1(syscall.IN_NONBLOCK)
+	must(t, err)
+	defer syscall.Close(fd)
+	_, err = syscall.InotifyAddWatch(fd, dir, syscall.IN_OPEN)
+	must(t, err)
+
+	run()
+
+	n, buf := 0, make([]byte, 1<<16)
+	for {
+		size, err := syscall.Read(fd, buf)
+		if err != nil {
+			return n // nothing left
+		}
+		for at := 0; at < size; {
+			mask, length := binary.NativeEndian.Uint32(buf[at+4:]), binary.NativeEndian.Uint32(buf[at+12:])
+			if mask&syscall.IN_ISDIR == 0 && length > 0 {
+				n++
+			}
+			at += syscall.SizeofInotifyEvent + int(length)
+		}
+	}
+}
+
+func (w *waitWorld) passes(t *testing.T, n int) {
+	t.Helper()
+	for range n {
+		w.pass(t, quietNow())
+	}
+}
+
+// A folder that was read and names no album is not read again. A row from
+// before, with neither albums nor sound, is read once.
+func TestNoAlbumReadOnce(t *testing.T) {
+	w := bareWorld(t)
+	dir := w.inInbox("preview/Bare")
+	w.passes(t, 1)
+	if n := opened(t, dir, func() { w.passes(t, 3) }); n != 0 {
+		t.Errorf("searched: %d files opened", n)
+	}
+
+	row := w.row(t, "preview/Bare")
+	row.Albums, row.Sound = []model.Group{}, model.Sound{}
+	must(t, w.matches.Set(row))
+	if n := opened(t, dir, func() { w.passes(t, 1) }); n == 0 {
+		t.Error("an old row was not read")
+	}
+	if n := opened(t, dir, func() { w.passes(t, 3) }); n != 0 {
+		t.Errorf("old row: %d files opened", n)
+	}
+}
+
+// A folder that cannot be read any more is warned of once at most, also with
+// an old row.
+func TestNoAlbumUnread(t *testing.T) {
+	for name, old := range map[string]bool{"searched": false, "old row": true} {
+		t.Run(name, func(t *testing.T) {
+			testkit.AsUser(t, func(t *testing.T) {
+				w := bareWorld(t)
+				if old {
+					row := w.row(t, "preview/Bare")
+					row.Albums, row.Sound = []model.Group{}, model.Sound{}
+					must(t, w.matches.Set(row))
+				}
+				hidden := w.inInbox("preview/Bare/.sync")
+				must(t, os.Mkdir(hidden, 0o755))
+				testkit.Close(t, hidden)
+
+				var log bytes.Buffer
+				before := slog.Default()
+				slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+				t.Cleanup(func() { slog.SetDefault(before) })
+				w.passes(t, 3)
+				if n := strings.Count(log.String(), "tell the albums"); n > 1 {
+					t.Errorf("%d warnings", n)
+				}
+			})
+		})
 	}
 }

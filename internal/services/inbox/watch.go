@@ -156,13 +156,27 @@ func (s *Service) keepAlbums(f model.Found) error {
 	if (f.Albums != nil && !lacksFiles) || unread || isBootleg(f.Folder) {
 		return nil
 	}
-	albums, err := s.albumsOf(f.Folder)
+	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: f.Folder})
+	var albums []model.Group
+	if err == nil {
+		albums, err = s.partsOf(f.Folder, found.Tracks)
+	}
 	if err != nil {
 		slog.Warn("tell the albums of an inbox folder", "folder", f.Folder, "err", err)
-		return nil
+		if f.Albums != nil {
+			return nil // known, but for the files of each
+		}
+		f.Problem = problemOf(err) // so it is not read on every pass
+		return s.matches.Set(f)
 	}
 	if lacksFiles {
 		return s.matches.SetFiles(f.Folder, albums)
+	}
+	// Read with them, the sound tells "no album named" from "not read".
+	if f.Sound.Tracks == 0 {
+		if err := s.matches.SetSound(f.Folder, model.SoundOf(found.Tracks, 0)); err != nil {
+			return err
+		}
 	}
 	return s.matches.SetAlbums(f.Folder, albums)
 }
