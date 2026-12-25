@@ -105,5 +105,9 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if data.SendTo != "" {
+		http.Redirect(w, r, carePath(name)+data.SendTo, http.StatusFound)
+		return
+	}
 	s.showBooks(w, r, "buchwartung", "nav.upkeep", data)
 }

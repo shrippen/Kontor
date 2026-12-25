@@ -45,6 +45,8 @@ type fixData struct {
 	Picks   cut             // of Texts or Folders, which hold what the page shows
 	Waits   cut             // of Late and Left, which hold all
 	waits   []waiter        // what of them the page shows
+	Reload  string          // the query of this page, for after the look
+	SendTo  string          // where the book asked for waits, or ""
 	Looks   bool            // Kontor still looks around the books
 	Blind   string          // why it could not, or ""
 	Can     bool            // changes are allowed at all
@@ -90,6 +92,7 @@ func (s *server) fixOf(r *http.Request, read books.Reading, library string, kind
 			data.Late = data.late(kind, picksOf(fixes, func(fix books.TextFix) books.Pick { return fix.Pick }))
 		}
 	}
+	data.Reload = afterLook(kind, r.URL.Query())
 	data.cutLists(r.URL.Query(), texts)
 	return data, err
 }

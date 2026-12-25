@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"context"
 	"fmt"
 	"html"
 	"net/http"
@@ -8,12 +9,14 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"kontor/internal/model"
 	"kontor/internal/services/books"
+	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
 )
 
@@ -65,7 +68,7 @@ func TestCarePages(t *testing.T) {
 		{"&seite=99", 200, 250, 200, nil},
 		{"&seite=-1", 0, 200, 200, nil},
 		{"&buch=Ann/old+249", 200, 250, 200, nil}, // a link of the book's page
-		{"&buch=Ann/old+459", 0, 200, 10, []string{next}},
+		{"&buch=Ann/old+459", 0, 200, 10, []string{`href="?art=book.folder&seite=1&wartet=1#liste">Weiter<`}},
 		{"&buch=gone&grund=voll", 0, 200, 200, []string{next}},
 	} {
 		body := html.UnescapeString(says(t, server, movesPage+c.query, "250 Bücher können umziehen", "210 Bücher warten auf dich"))
@@ -91,6 +94,67 @@ func TestCarePages(t *testing.T) {
 	}
 	says(t, server, "/static/kontor.css", "#wartet{scroll-margin-top") // else the bar covers it
 	says(t, server, "/hoerbuecher/Novels%20&%20Plays/buch/Ann/old%20249", "?art=book.folder&amp;buch=Ann%2fold%20249#liste")
+}
+
+// The link of a book that waits leads on to the list it is in; to turn the pages of one
+// list leaves the other where it is.
+func TestCarePagesBook(t *testing.T) {
+	server, _, _ := manyBooks(t)
+	for book, want := range map[string]string{"249": "", "250": movesPage + "#wartet", "459": movesPage + "&wartet=1#wartet", "gone": ""} {
+		if got := leads(t, server, movesPage+"&buch=Ann/old+"+book); got != want {
+			t.Errorf("%s: on to %q, want %q", book, got, want)
+		}
+	}
+	body := html.UnescapeString(says(t, server, movesPage+"&buch=Ann/old+249"))
+	if want := `href="?art=book.folder&seite=1&wartet=1#wartet">Weiter<`; !strings.Contains(body, want) {
+		t.Errorf("the books to move turn back: no %q", want)
+	}
+}
+
+// While Kontor looks around the books, the way back to the list keeps book and pages.
+func TestCarePagesLook(t *testing.T) {
+	server, service, _ := manyBooks(t)
+	done := make(chan struct{})
+	wait := func(ctx context.Context) error {
+		select {
+		case <-done:
+		case <-ctx.Done():
+		}
+		return nil
+	}
+	if err := lookQueues[service].Add(jobs.Job{Kind: "test", Run: wait}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Look("Novels & Plays"); err != nil {
+		t.Fatal(err)
+	}
+	reload := regexp.MustCompile(`href="([^"]*)" data-scan-reload`)
+	ways := map[string]string{} // by query
+	for query, want := range map[string]string{
+		"":                               "",
+		"&buch=Ann/old+249":              "&buch=Ann%2Fold+249",
+		"&buch=Ann/old+459":              "&buch=Ann%2Fold+459",
+		"&seite=1&wartet=1&grund=voll":   "&seite=1&wartet=1",
+		"&buch=Ann/old+249&haken=x&ab=9": "&buch=Ann%2Fold+249",
+	} {
+		found := reload.FindStringSubmatch(html.UnescapeString(says(t, server, movesPage+query)))
+		if found == nil || found[1] != movesPage+want {
+			t.Errorf("%q: back by %q", query, found)
+			continue
+		}
+		ways[query] = found[1]
+	}
+	if body := html.UnescapeString(says(t, server, movesPage+"&buch=Ann/old+249")); !strings.Contains(body, `href="?art=book.folder&buch=Ann%2Fold+249&wartet=1#wartet">Weiter<`) {
+		t.Error("the pages of those that wait forget the book")
+	}
+
+	close(done)
+	idle(t, service)
+	for query, book := range map[string]string{"&buch=Ann/old+249": "249", "&buch=Ann/old+459": "459", "&seite=1&wartet=1&grund=voll": "459"} {
+		if body := says(t, server, ways[query]); !strings.Contains(body, "/buch/Ann/old%20"+book+`"`) {
+			t.Errorf("%q: led to no %s", query, book)
+		}
+	}
 }
 
 // The button takes what is ticked on its page, no book more, and every way back leads to

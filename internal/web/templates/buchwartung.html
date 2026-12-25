@@ -49,7 +49,7 @@
   {{if not .Texts}}<details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l (print "hint." .Kind ".text")}}</p></details>{{end}}{{end}}
   {{if .Looks}}<div class="callout" data-scan="{{careURL $lib}}/nachsehen" aria-live="polite" data-of="" data-done="{{t $l "care.look.done"}}" data-failed="{{t $l "care.look.failed" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar is-indeterminate"><i></i></div>
-  <span><span data-scan-text>{{t $l "care.look.runs"}}</span> <a href="{{careURL $lib}}?art={{.Kind}}" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div></div>
+  <span><span data-scan-text>{{t $l "care.look.runs"}}</span> <a href="{{print (careURL $lib) .Reload}}" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div></div>
   <script src="/static/kontor.js" defer></script>{{end}}
   {{with .Blind}}<p class="callout callout-warn" role="status">{{t $l "care.look.failed" .}}</p>{{end}}
   {{if .Texts}}{{$none := .None}}<form method="post" action="{{careURL $lib}}/texte{{with .Picks.Page}}?seite={{.}}{{end}}" class="stack">
