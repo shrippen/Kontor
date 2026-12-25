@@ -498,10 +498,10 @@ func (a *app) preview(ctx context.Context, out io.Writer, folder, release string
 	}
 	printChange(out, found.Change)
 	if found.Existing != "" {
-		fmt.Fprintf(out, "already in the library: %s\n", found.Existing)
+		fmt.Fprintf(out, "already in the library: %s\n", oneLine(found.Existing))
 	}
 	for _, file := range found.Others {
-		fmt.Fprintf(out, "stays behind: %s\n", file.Name)
+		fmt.Fprintf(out, "stays behind: %s\n", oneLine(file.Name))
 	}
 	return nil
 }
@@ -522,7 +522,7 @@ func (a *app) search(ctx context.Context, out io.Writer, folder string) error {
 		if c.Unscored != "" {
 			match = "–"
 		}
-		fmt.Fprintf(out, "%s\t%d\t%s\t%s – %s\t%s\n", c.ReleaseID, c.Score, match, c.Artist, c.Title, details(c))
+		fmt.Fprintf(out, "%s\t%d\t%s\t%s – %s\t%s\n", oneLine(c.ReleaseID), c.Score, match, oneLine(c.Artist), oneLine(c.Title), oneLine(details(c)))
 	}
 	return nil
 }
@@ -554,7 +554,7 @@ func (a *app) beets(out io.Writer, file string) error {
 		return err
 	}
 	for _, d := range differences {
-		fmt.Fprintf(out, "%s\t%s\t%s\t%s\n", d.What, d.Folder, d.Beets, d.Kontor)
+		fmt.Fprintf(out, "%s\t%s\t%s\t%s\n", d.What, oneLine(d.Folder), oneLine(d.Beets), oneLine(d.Kontor))
 	}
 	return nil
 }
@@ -565,9 +565,9 @@ func (a *app) list(out io.Writer) error {
 		return err
 	}
 	for _, c := range changes {
-		fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s", c.ID, c.Created.Format("2006-01-02 15:04"), c.Kind, c.Told(), c.Title)
+		fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s", c.ID, c.Created.Format("2006-01-02 15:04"), c.Kind, c.Told(), oneLine(c.Title))
 		if c.Library != model.MusicLibrary {
-			fmt.Fprintf(out, "\tlibrary %s", c.Library)
+			fmt.Fprintf(out, "\tlibrary %s", oneLine(c.Library))
 		}
 		fmt.Fprintln(out)
 	}
@@ -577,26 +577,26 @@ func (a *app) list(out io.Writer) error {
 func printChange(out io.Writer, c model.Change) {
 	fmt.Fprintf(out, "change %d: %s %q, %s\n", c.ID, c.Kind, c.Title, c.Told())
 	if c.Library != model.MusicLibrary {
-		fmt.Fprintf(out, "  library %s\n", c.Library)
+		fmt.Fprintf(out, "  library %s\n", oneLine(c.Library))
 	}
 	if c.Note != "" {
-		fmt.Fprintf(out, "  %s\n", c.Note)
+		fmt.Fprintf(out, "  %s\n", oneLine(c.Note))
 	}
 	if c.Moves() {
 		from, to := c.Route()
-		fmt.Fprintf(out, "  from folder %s\n    to %s\n", from, to)
+		fmt.Fprintf(out, "  from folder %s\n    to %s\n", oneLine(from), oneLine(to))
 	} else if c.Replaces != "" {
-		fmt.Fprintf(out, "  replaces %s: its files go to the trash\n", c.Replaces)
+		fmt.Fprintf(out, "  replaces %s: its files go to the trash\n", oneLine(c.Replaces))
 	}
 	if len(c.Joins) > 0 {
-		fmt.Fprintf(out, "  joins %s: only the lacking tracks, what is there stays\n", c.Folder)
+		fmt.Fprintf(out, "  joins %s: only the lacking tracks, what is there stays\n", oneLine(c.Folder))
 	}
 	steps, originals := change.Originals(change.View(c))
 	for _, step := range steps {
 		if step.From == "" {
-			fmt.Fprintf(out, "  %s %s\n", step.Kind, step.To)
+			fmt.Fprintf(out, "  %s %s\n", step.Kind, oneLine(step.To))
 		} else {
-			fmt.Fprintf(out, "  %s %s\n    to %s\n", step.Kind, step.From, step.To)
+			fmt.Fprintf(out, "  %s %s\n    to %s\n", step.Kind, oneLine(step.From), oneLine(step.To))
 		}
 		if step.DropsImages {
 			fmt.Fprintln(out, "    - embedded pictures")
@@ -616,13 +616,14 @@ func printChange(out io.Writer, c model.Change) {
 // printTag marks a new tag with "+", a removed one with "-" and a changed
 // one with "~".
 func printTag(out io.Writer, tag change.TagView) {
+	name := oneLine(tag.Name)
 	switch tag.Kind {
 	case change.TagRemoved:
-		fmt.Fprintf(out, "    - %s: %q\n", tag.Name, tag.Was)
+		fmt.Fprintf(out, "    - %s: %q\n", name, tag.Was)
 	case change.TagNew:
-		fmt.Fprintf(out, "    + %s: %q\n", tag.Name, tag.Will)
+		fmt.Fprintf(out, "    + %s: %q\n", name, tag.Will)
 	default:
-		fmt.Fprintf(out, "    ~ %s: %q becomes %q\n", tag.Name, tag.Was, tag.Will)
+		fmt.Fprintf(out, "    ~ %s: %q becomes %q\n", name, tag.Was, tag.Will)
 	}
 }
 
