@@ -33,6 +33,8 @@ var (
 	errBookQuery = errors.New("a search needs author or title")
 	// errNoTitle means an answer that is not about a release.
 	errNoTitle = fmt.Errorf("%w: it names no title", ErrAnswer)
+	// errNoList means an answer that is not one to a search.
+	errNoList = errors.New("no list of releases")
 )
 
 // narratorHints are what a credit writes between authors and narrators:
@@ -122,6 +124,10 @@ func bookHits(data []byte) ([]model.BookHit, error) {
 	}
 	if err := json.Unmarshal(data, &answer); err != nil {
 		return nil, fmt.Errorf("read search: %w", err)
+	}
+	// "releases": [] is nothing found; no list at all is another answer.
+	if answer.Releases == nil {
+		return nil, errNoList
 	}
 
 	out := make([]model.BookHit, 0, len(releases))

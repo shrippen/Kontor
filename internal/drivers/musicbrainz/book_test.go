@@ -231,7 +231,12 @@ func TestBookAnswer(t *testing.T) {
 			t.Errorf("book %s: %v", body, err)
 		}
 	}
-	if _, err := bookServer(t, "<html>", nil).SearchBooks(context.Background(), "Ann", "Fog"); !errors.Is(err, ErrAnswer) {
-		t.Errorf("search: %v", err)
+	for _, body := range []string{"<html>", `{}`, `{"error":"x"}`} {
+		if _, err := bookServer(t, body, nil).SearchBooks(context.Background(), "Ann", "Fog"); !errors.Is(err, ErrAnswer) {
+			t.Errorf("search %s: %v", body, err)
+		}
+	}
+	if hits, err := bookServer(t, `{"releases":[]}`, nil).SearchBooks(context.Background(), "Ann", "Fog"); err != nil || len(hits) != 0 {
+		t.Errorf("nothing found: %v, %v", hits, err)
 	}
 }
