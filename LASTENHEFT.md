@@ -17,7 +17,7 @@
 | L-03 | Regal: alle Alben nach Jahrzehnt, färbbar nach Cover, Qualität, Lyrics (gebaut) | M | 1 |
 | L-04 | Bibliothek als Coverwand und Liste; filtern, sortieren, suchen (gebaut, Sortieren wirkt sofort, #168, ohne Auswahl für Sammelaktionen) | M | 1 |
 | L-05 | Albumseite mit Titeln, Lyrics, Tags, Dateien, Verlauf (gebaut; Verlauf als Reiter mit „Rückgängig“, #67) | M | 1 |
-| L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes (gebaut: Seite je Künstler mit Diskografie nach Art, vorhanden oder fehlend, #87) | M | 5 |
+| L-06 | Künstlerseite mit Diskografie, Vorhandenes und Fehlendes (gebaut: Seite je Künstler mit Diskografie nach Art, vorhanden oder fehlend, #87; als Coverwand, „Nur Fehlendes“, #169) | M | 5 |
 | L-07 | Auswahl über viele Alben, gemeinsame Aktionen | M | 4 |
 | L-08 | Auswertung: Formate, Jahre, Genres, Zuwachs (gebaut: eigene Seite, von der Bibliothek verlinkt; Zustand der Sammlung, Balken für Alben je Format, Jahrzehnt und die zehn häufigsten Genres, die übrigen aufklappbar, Zuwachs der letzten 24 Monate, Alben, Titel, Gesamtdauer, #85) | K | 4 |
 | L-09 | Wartung: eigene Ansicht mit Vorschlägen, was die Alben brauchen, je Art gezählt; ändern erst mit Vorschau (Eigentümer 21.12.2026: „ein Muss“) (gebaut: Ansicht mit Ordner gegen Pfadregeln, Sonderregel nicht befolgt (z. B. Soundtrack beim Künstler; Eigentümer 21.12.2026: Regel bleibt, eigene Art), nur Schreibweise anders, Tags reichen nicht für den Pfad, fehlende Titel, nicht lesbar, kein Cover, Jahr, gemischte Formate, ohne MusicBrainz-ID, dasselbe Release doppelt, gleiche ID mit anderen Titeln, Ordner ohne Musik (auch leere; Eigentümer 21.12.2026: Kontor soll auf jeden solchen Ordner hinweisen), Liedtexte am alten Ort (nach CD und Titelnummer dem Album gleichen Ordnernamens zugeordnet), Liedtexte als `.txt` (Y-06); nur lesend; ein Ziel, das schon belegt ist oder mehrere Alben wollen, ist kein Vorschlag; gleichnamige Alben trennt `%aunique`, S-06) | M | 1 |
@@ -58,9 +58,9 @@
 | H-02 | Harmony mit URL oder Barcode öffnen (gebaut, #93) | M | 3 |
 | H-03 | VGMdb per Bookmarklet, mit Originalschrift, Umschrift und Katalognummer (gebaut: das Lesezeichen liest die offene Seite, jede Sprache ist eine Quelle, #94) | M | 3 |
 | H-04 | Discogs über die API (gebaut: Ausgabe über ihre Adresse, `KONTOR_DISCOGS_TOKEN`, #94) | S | 3 |
-| H-05 | Quellen nebeneinander, Wahl je Feld, von Hand änderbar (gebaut, #94) | M | 3 |
+| H-05 | Quellen nebeneinander, Wahl je Feld, von Hand änderbar (gebaut, #94; gefragt wird nur, wo sie sich unterscheiden, #169) | M | 3 |
 | H-06 | Vorher auf vorhandene Einträge prüfen (gebaut: über Barcode, Quelle, Künstler und Titel, nach dem Lesen und jedem Speichern, #93) | M | 3 |
-| H-07 | MusicBrainz-Formular ausgefüllt öffnen, Quelle im Bearbeitungskommentar (gebaut, #93) | M | 3 |
+| H-07 | MusicBrainz-Formular ausgefüllt öffnen, Quelle im Bearbeitungskommentar (gebaut, #93; der ganze Eintrag steht vorher daneben, #169) | M | 3 |
 | H-08 | Nach dem Absenden die neue ID übernehmen und importieren (gebaut: MusicBrainz führt zurück, dort „Vorschau mit diesem Eintrag“, #93) | M | 3 |
 | H-09 | Kontor sendet nie selbst etwas an MusicBrainz ab (gebaut: das Formular schickt dein Browser, dort bestätigst du es, #93) | M | 3 |
 
@@ -92,7 +92,7 @@
 | Z-02 | Dateien auf Lesbarkeit prüfen, in Ruhezeiten (gebaut: `check_hours`, sonst 2 bis 6 Uhr; jede Datei einmal, danach nur neue und geänderte; Ergebnis in der Wartung; was je Format auffällt, steht bei E-13; #80) | S | 4 |
 | Z-03 | Seit dem Import geänderte MusicBrainz-Einträge zeigen (gebaut: Seite „Geänderte Einträge“ unter „Wartung“; verglichen werden Album, Künstler, Titel, Datum, Land, Label, Nummern und ob es Eintrag und Titel noch gibt, je Album höchstens alle 30 Tage, 30 Alben je Stunde; übernehmen kommt mit T-02, #101) | S | 4 |
 | Z-04 | Lautheit (ReplayGain, R128) mit ffmpeg nachberechnen | S | 4 |
-| Z-05 | Vorhandene MP3-Alben in besserer Qualität suchen (gebaut: Knopf auf der Seite eines verlustbehafteten oder gemischten Albums, wenn ein Plugin suchen kann; er sucht mit Künstler und Titel im „Nachschub“, der Treffer kommt in den Eingang, und dort steht der Vergleich mit dem vorhandenen Album; `auto` hält auch bei gleichem Künstler und Titel an, #98) | K | 5 |
+| Z-05 | Vorhandene MP3-Alben in besserer Qualität suchen (gebaut: Knopf auf der Seite eines verlustbehafteten oder gemischten Albums, wenn ein Plugin suchen kann; er sucht mit Künstler und Titel unter „Neues“, „Holen“, der Treffer kommt in den Eingang, und dort steht der Vergleich mit dem vorhandenen Album; `auto` hält auch bei gleichem Künstler und Titel an, #98) | K | 5 |
 | Z-06 | Doppelte Titel über den Fingerabdruck (AcoustID) finden, auch bei anderen Tags oder Formaten (Eigentümer 21.12.2026, Idee aus music-magic) | S | 4 |
 
 ## Nachschub
@@ -104,7 +104,7 @@
 | B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden (gebaut: je Veröffentlichungsgruppe einmal, „Ausblenden“; bisher ist MusicBrainz die einzige Quelle, #87) | M | 5 |
 | B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #87) | S | 5 |
 | B-05 | Labels und Reihen beobachten, etwa für Spielemusik (gebaut: Labels über die Suche von MusicBrainz ab dem Jahr des Profils, neu ab seinem Tag, Reihen von Release-Gruppen ganz, #96; offen: Reihen einzelner Releases) | S | 5 |
-| P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (gebaut: Treiber und Beschreibung, #84; Seite „Nachschub“ mit Reihenfolge, an/aus, Einstellungen und Anmeldung, #88) | M | 5 |
+| P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (gebaut: Treiber und Beschreibung, #84; Seite „Holen“ unter „Neues“ mit Reihenfolge, an/aus, Einstellungen und Anmeldung, #88) | M | 5 |
 | P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität (gebaut: `plugins/plugin`, gegen ein nachgebautes plugin geprüft, nicht gegen Tidal, #92) | M | 5 |
 | P-03 | Reihenfolge der Quellen; schlägt eine fehl, folgt die nächste (gebaut: Adresse und „Ersten Treffer holen“ fragen der Reihe nach, #88) | M | 5 |
 | P-04 | Warteschlange mit Fortschritt, Anhalten, Wiederholen; Grenze je Plugin (gebaut: ein Abruf je Plugin, übersteht Neustarts, #88) | M | 5 |

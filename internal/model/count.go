@@ -9,6 +9,7 @@ type Count struct {
 	Ready   int    // in the inbox: a click stores them
 	Working int    // in the inbox: Kontor is at them
 	Latest  string // of the new releases: the title of the newest
+	Maybe   int    // of the announced releases: may be out by now
 
 	// Of the entries to tidy up, each once in either:
 	Misplaced int // the rules want another folder
@@ -37,7 +38,7 @@ func (c *Count) Waits(stage Stage) {
 
 // Plus adds the count of another part, such as the audiobooks to the music.
 func (c Count) Plus(other Count) Count {
-	return Count{All: c.All + other.All, Ready: c.Ready + other.Ready, Working: c.Working + other.Working, Latest: cmp.Or(c.Latest, other.Latest),
+	return Count{All: c.All + other.All, Ready: c.Ready + other.Ready, Working: c.Working + other.Working, Latest: cmp.Or(c.Latest, other.Latest), Maybe: c.Maybe + other.Maybe,
 		Misplaced: c.Misplaced + other.Misplaced, Coverless: c.Coverless + other.Coverless}
 }
 

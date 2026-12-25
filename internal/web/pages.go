@@ -6,6 +6,7 @@ import (
 	"hash/fnv"
 	"html"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"path"
@@ -17,6 +18,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/books"
 	"kontor/internal/services/library"
+	"kontor/internal/services/watch"
 )
 
 // recentCount is how many albums and books "lately added" shows.
@@ -60,6 +62,7 @@ type shelfData struct {
 	Legend        []swatch
 	Recent        []recent
 	Why           reason // why the maintenance may not know all
+	Doubt         watch.Doubt
 }
 
 // recent is an album or a book that came in lately.
@@ -99,7 +102,13 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	data := shelfData{Why: why, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
+	// Only the news tile hangs on it: the page opens without what it says.
+	doubt, err := s.artists.Doubt()
+	if err != nil {
+		slog.Error("start page without the doubts about the news", "err", err)
+		doubt = watch.Doubt{Unread: true}
+	}
+	data := shelfData{Why: why, Doubt: doubt, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
 	for _, key := range legendOrder[tint] {
 		data.Legend = append(data.Legend, swatch{Key: key, Color: tints[tint][key]})
 	}

@@ -52,7 +52,7 @@ func TestMenuCounts(t *testing.T) {
 	albums, watched, matches := repos.NewAlbums(d), repos.NewWatched(d), repos.NewMatches(d)
 	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
 	shows, form := visit(t, server)
-	shows("/verlauf", entry("/eingang", "Eingang", ""), entry("/kuenstler", "Neues", ""), entry("/wartung", "Wartung", ""))
+	shows("/verlauf", entry("/eingang", "Eingang", ""), entry("/neues", "Neues", ""), entry("/wartung", "Wartung", ""))
 
 	// Two hints of one album (no year, no cover) are one entry.
 	if err := albums.Put([]model.Entry{credit("Ann/One", "Ann", annID, groupID(1))}); err != nil {
@@ -81,10 +81,10 @@ func TestMenuCounts(t *testing.T) {
 	}, model.ListWhole, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	counts(t, server, entry("/eingang", "Eingang", "2"), entry("/kuenstler", "Neues", "2"), entry("/wartung", "Wartung", "3"))
+	counts(t, server, entry("/eingang", "Eingang", "2"), entry("/neues", "Neues", "2"), entry("/wartung", "Wartung", "3"))
 
 	form("/kuenstler/ausblenden", url.Values{"id": {groupID(4)}}, http.StatusSeeOther)
-	counts(t, server, entry("/kuenstler", "Neues", "1"))
+	counts(t, server, entry("/neues", "Neues", "1"))
 	if body := shows("/hoerbuecher/Plays", `<a href="/hoerbuecher/Plays" aria-current="page">Plays</a>`, `<a href="/hoerbuecher/Novels">Novels</a>`,
 		`aria-current="page"><span>Hörbücher</span></a>`); strings.Count(body, "Abmelden") != 1 {
 		t.Error("the way out stands on the page more or less than once")
@@ -141,7 +141,7 @@ func TestMenuAgrees(t *testing.T) {
 	if err := watched.SetGroups(annID, []model.ReleaseGroup{{ID: groupID(4), Title: "Open Sea", Type: "Album", FirstDate: time.Now().Format(model.DateFormat)}}, model.ListWhole, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	shows("/kuenstler", here("/kuenstler", "Neues", "1"), "Neu (1)")
+	shows("/neues", here("/neues", "Neues", "1"), `Erschienen <span class="count">1</span>`)
 }
 
 // A count that fails costs the numbers, not the page: the history with its

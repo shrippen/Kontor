@@ -2,7 +2,6 @@ nav.label: Main navigation
 nav.more: More
 nav.shelf: Shelf
 nav.library: Music
-nav.artists: Artists
 nav.books: Audiobooks
 nav.news: New
 place.inbox: Inbox
@@ -49,6 +48,11 @@ tile.inbox.open: "%s need you"
 tile.inbox.one: "%s needs you"
 tile.news: Newly released
 tile.news.none: Nothing new right now.
+tile.news.unsure: "Not everyone was asked yet."
+tile.news.unread: Cannot read the answers.
+tile.news.lacking: "Answers are incomplete or old."
+tile.news.maybe: "Nothing surely new."
+tile.news.undated: "Nothing new with a date."
 tile.news.latest: "latest “%s”"
 tile.upkeep: To tidy up
 tile.upkeep.none: Everything is fine.
@@ -325,25 +329,35 @@ watch.what.label: Label
 watch.what.series: Series
 watch.releases: Releases
 watch.from: "Releases since %s"
-watch.new: New
+watch.new: "Released"
+watch.new.hint: "New albums of everyone you watch."
+watch.new.show: "What came out"
 watch.nonew: New albums of everyone you watch show up here.
 watch.announced: Announced
+watch.announced.hint: "New albums still to come, or without a certain day."
+watch.undated: "Albums without a date are lacking: %s. They do not count as new."
+watch.maybe: "Albums with a vague date that may be out already: %s."
+watch.announced.none: "Nothing announced."
+watch.unsure: "No full answer for %s yet. There may be something new."
+watch.unsure.show: "For whom?"
+watch.lack.answer: "not asked yet"
+watch.lack.failed: "Failed"
+watch.lack.late: "not asked for long"
+watch.lack.rest: "not complete"
 watch.watched: Watched
-watch.nobody: "Nobody is watched yet: search below or pick from the suggestions."
+watch.nobody: "Nobody is watched yet: search above or pick from the suggestions."
 watch.discography: Discography
 watch.since: Tell from
 watch.mode: "New releases"
 watch.mode.tell: "tell me, I decide"
 watch.mode.fetch: "fetch at once"
-watch.mode.hint: "“Fetch at once” fetches all that came out since this day and the library lacks, through the plugins under “New”, “Get”. While the day is not known, it waits."
+watch.mode.hint: "“Fetch at once” fetches all that came out since this day and the library lacks, through the plugins in the tab “Get”. While the day is not known, it waits."
 watch.want: "Quality to fetch"
 watch.fetch: "Fetch"
-watch.fetched: "in the downloads"
 watch.got.failed: "Fetching failed"
 watch.save: Save profile
 watch.ask: Ask now
 watch.stop: Stop watching
-watch.failed: Failed
 watch.search: "Search for an artist, label or series"
 watch.find: Search
 watch.nothing: MusicBrainz finds nothing of this name.
@@ -365,9 +379,12 @@ watch.asked: "asked %s"
 watch.load: Load discography
 watch.have: "%s of %s in the library"
 watch.noreleases: MusicBrainz knows no release here.
-watch.library: Library
 watch.here: there
 watch.lacks: lacking
+watch.coming: "announced"
+watch.all: "All"
+watch.missing: "Only missing"
+watch.missing.none: "Nothing is missing."
 watch.kind.none: No type
 watch.kind.Album: Album
 watch.kind.EP: EP
@@ -827,6 +844,15 @@ fetch.why.key: "the stored sign-in cannot be read"
 fetch.why.have: "already there: %s"
 fetch.why.handover: "not handed over: %s"
 entry.title: Enter at MusicBrainz
+entry.step.sources: "Sources"
+entry.step.choices: "Differences"
+entry.step.send: "Submit"
+entry.choices: "Differences"
+entry.result: "What will be entered"
+entry.status: "Status"
+entry.status.official: "Official release"
+entry.links: "Links"
+entry.note: "Note"
 entry.start: Enter …
 entry.entered: "Entered as %s."
 entry.import: Preview with this entry
@@ -842,16 +868,19 @@ entry.unchecked: MusicBrainz was not asked about these details yet. “Save and 
 entry.unknown: Nothing found by barcode, source, artist and title.
 entry.take: Preview
 entry.year: Year
-entry.send: Enter
 entry.send.hint: "Only you can submit it, at MusicBrainz and with your account."
 entry.stale: "The folder holds other files than when the draft was read. It may be another album. Reading again also removes the sources from Discogs and VGMdb."
 entry.keep: Keep the draft
-entry.lacks: "The form still needs a title and an artist: add them below and save."
+entry.lacks: "The form still needs a title and an artist: add them under “Change all details” and save."
 entry.open: Open the form at MusicBrainz
+entry.count.track: "1 track"
+entry.count.tracks: "%s tracks"
+entry.count.disc: "1 disc"
+entry.count.discs: "%s discs"
 entry.harmony: Look up with Harmony
 entry.harmony.hint: Harmony gets the details from Tidal, Deezer, Bandcamp and others and fills in the form itself. It does not lead back here; put the new ID into the inbox.
 entry.harmony.none: With a source (in the inbox) or a barcode, Harmony can look up the album too.
-entry.draft: Details
+entry.draft: "Change all details"
 entry.draft.hint: "Read from the files on %s. The lengths come from the files."
 entry.comment: Disambiguation
 entry.date: Released
@@ -872,7 +901,8 @@ entry.sources.drop: Remove
 entry.sources.mine: Your data
 entry.sources.unsaved: "Save changes below first, or they are lost."
 entry.sources.take: Take the choice and check
-entry.sources.same: The sources say the same as your data, or their number of tracks does not fit.
+entry.sources.same: "All agree, or the number of tracks does not fit."
+entry.sources.none: "Without another source there is nothing to compare."
 entry.discogs.address: Address of the release at Discogs
 entry.discogs.read: Get from Discogs
 entry.discogs.asking: Discogs is asked.
