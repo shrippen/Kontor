@@ -147,25 +147,7 @@ func (r inboxRow) Label() rowLabel {
 	if warnings := r.shown(); len(warnings) > 0 {
 		return warned(leading(warnings))
 	}
-	switch {
-	case m.Problem != "":
-		return rowLabel{"inbox.problem", "warn"}
-	case m.Bootleg && m.Stage() == model.StageReady:
-		return rowLabel{"inbox.label.bootleg", ""}
-	case m.Stage() == model.StageReady:
-		return rowLabel{"inbox.label.ready", "ok"}
-	case m.Stale:
-		return rowLabel{"inbox.label.stale", "warn"}
-	case m.Failed:
-		return rowLabel{"inbox.label.failed", "warn"}
-	case m.Bootleg:
-		return rowLabel{"inbox.label.bootleg", ""}
-	case len(m.Candidates) == 0:
-		return rowLabel{"inbox.nothing", "warn"}
-	case m.Sure:
-		return rowLabel{"inbox.sure", "ok"}
-	}
-	return rowLabel{"inbox.choose", "warn"}
+	return r.plain()
 }
 
 // leading is the warning a row is labelled with: the most serious one of the
@@ -186,6 +168,30 @@ func warned(w inbox.Warning) rowLabel {
 		return rowLabel{"inbox.label.tried", "warn"} // "failed" is the search's
 	}
 	return rowLabel{"inbox.label." + string(w), "warn"}
+}
+
+// plain is the label of a folder with no warning to say.
+func (r inboxRow) plain() rowLabel {
+	m := r.Music
+	switch {
+	case m.Problem != "":
+		return rowLabel{"inbox.problem", "warn"}
+	case m.Bootleg && m.Stage() == model.StageReady:
+		return rowLabel{"inbox.label.bootleg", ""}
+	case m.Stage() == model.StageReady:
+		return rowLabel{"inbox.label.ready", "ok"}
+	case m.Stale:
+		return rowLabel{"inbox.label.stale", "warn"}
+	case m.Failed:
+		return rowLabel{"inbox.label.failed", "warn"}
+	case m.Bootleg:
+		return rowLabel{"inbox.label.bootleg", ""}
+	case len(m.Candidates) == 0:
+		return rowLabel{"inbox.nothing", "warn"}
+	case m.Sure:
+		return rowLabel{"inbox.sure", "ok"}
+	}
+	return rowLabel{"inbox.choose", "warn"}
 }
 
 // shown are the warnings a row says: a failed try only where one was made.
