@@ -635,3 +635,29 @@ func TestScanBringsBackDropped(t *testing.T) {
 		t.Errorf("%+v %v", album, err)
 	}
 }
+
+// beets may write an umlaut as one sign where the disk has two, as after a copy
+// from macOS: it is one album, under the name of the disk.
+func TestFromBeetsUmlaut(t *testing.T) {
+	const mac, typed = "Bjo\u0308rk/Fog", "Bj\u00f6rk/Fog"
+	w := newWorld(t)
+	w.audio(t, mac+"/1.flac", model.Tags{"ALBUM": {"Fog"}})
+	w.audio(t, "Mo\u0308we/Sea/1.flac", model.Tags{"ALBUM": {"Sea"}})
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+
+	got, err := w.library.FromBeets(beetsWith(t, `
+INSERT INTO albums VALUES (1, 100, '', 'Fog', 0, NULL), (2, 100, '', 'Sea', 0, NULL);
+INSERT INTO items VALUES (1, cast('`+typed+`/1.flac' AS BLOB), 1), (2, cast('M`+"\u00d6"+`WE/Sea/1.flac' AS BLOB), 2);`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only the capitals are a difference.
+	want := []library.Difference{{Folder: "Mo\u0308we/Sea", What: "folder", Beets: "M\u00d6WE/Sea", Kontor: "Mo\u0308we/Sea"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %+q", got)
+	}
+	var folders string
+	if err := w.db.QueryRow("SELECT group_concat(folder, ';' ORDER BY folder) FROM album_notes").Scan(&folders); err != nil || folders != mac+";Mo\u0308we/Sea" {
+		t.Errorf("notes of %+q, %v", folders, err)
+	}
+}

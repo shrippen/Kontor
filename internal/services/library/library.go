@@ -444,22 +444,26 @@ func (s *Service) FromBeets(file string) ([]Difference, error) {
 
 // inLibrary gives each album of beets the folder it has on disk. beets may
 // know it in another case ("AIR" for "Air"), which a disk on the network
-// does not tell apart.
+// does not tell apart, or with "ö" as one code point where the disk has two.
 func inLibrary(known []beets.Album, all []model.Album) []beets.Album {
 	exact := make(map[string]bool, len(all))
-	byCase := make(map[string]string, len(all))
+	byName := make(map[string]string, len(all))
 	for _, album := range all {
 		exact[album.Folder] = true
-		byCase[strings.ToLower(album.Folder)] = album.Folder
+		byName[model.AnyCaseForm(album.Folder)] = album.Folder
 	}
 
 	out := slices.Clone(known)
 	for i, album := range out {
-		folder, found := byCase[strings.ToLower(album.Note.Folder)]
+		folder, found := byName[model.AnyCaseForm(album.Note.Folder)]
 		if album.Outside || exact[album.Note.Folder] || !found {
 			continue
 		}
-		out[i].BeetsFolder, out[i].Note.Folder = album.Note.Folder, folder
+		// Only another case is told: the Unicode forms look the same.
+		if !model.SameFolder(album.Note.Folder, folder) {
+			out[i].BeetsFolder = album.Note.Folder
+		}
+		out[i].Note.Folder = folder
 	}
 	return out
 }
