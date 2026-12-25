@@ -79,6 +79,19 @@ func TestUmlautBooksAreNoMusic(t *testing.T) {
 	}
 }
 
+// The music leaves alone what the audiobooks take as their own.
+func TestBooksOfOtherLetters(t *testing.T) {
+	for books, folder := range map[string]string{
+		"auto/t\u0308x":                       "auto/T\u0308x/Fog",
+		"auto/\u03bb\u03bf\u03b3\u03bf\u03c2": "auto/\u039b\u039f\u0393\u039f\u03a3/Fog",
+		"auto/\u0130x":                        "auto/ix",
+	} {
+		if !(Rules{Books: []string{books}}).forBooks(folder) {
+			t.Errorf("%+q is music beside %+q", folder, books)
+		}
+	}
+}
+
 // Without libraries every folder of auto is music, and so is one that only
 // starts like that of the books.
 func TestOtherNamesAreMusic(t *testing.T) {

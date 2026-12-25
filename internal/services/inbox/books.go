@@ -28,8 +28,9 @@ func (r Rules) touchBooks(folder string) bool {
 }
 
 func within(folder, above string) bool {
-	folder, above = model.AnyCaseForm(folder), model.AnyCaseForm(above)
-	return folder == above || strings.HasPrefix(folder, above+"/")
+	// As many names from the top of the folder as above has.
+	names, depth := strings.Split(folder, "/"), strings.Count(above, "/")+1
+	return len(names) >= depth && model.SameAnyCase(strings.Join(names[:depth], "/"), above)
 }
 
 // music leaves the folders for audiobooks out of what scan.List found.
