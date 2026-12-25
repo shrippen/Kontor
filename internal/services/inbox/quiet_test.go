@@ -44,6 +44,7 @@ func TestQuietIsARule(t *testing.T) {
 // The running server waits as long as the rules say and the margin: no
 // fixed time (the default would take 35 s), nor the margin alone.
 func TestWatchWaitsQuiet(t *testing.T) {
+	t.Parallel() // it only waits
 	w := newMix(t)
 	w.rules.Quiet = 2 * time.Second
 	const first, later = "preview/First", "preview/Later"
