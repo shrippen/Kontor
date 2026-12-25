@@ -489,6 +489,7 @@ inbox.skipped.full: "Die Warteschlange fasst %s Aufträge. Wähle die übrigen n
 inbox.label.joins: "ergänzt"
 inbox.label.shut: "vielleicht schon da"
 inbox.why.shut: "Kontor darf einen Ordner der Bibliothek nicht lesen; das Album könnte dort schon liegen"
+inbox.libshut: "Nicht ganz eingelesen"
 inbox.label.damaged: beschädigt
 inbox.label.mixed: mehrere Alben
 inbox.label.there: doppelt

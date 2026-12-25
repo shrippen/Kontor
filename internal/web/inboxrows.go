@@ -2,6 +2,7 @@ package web
 
 import (
 	"path"
+	"slices"
 	"strconv"
 
 	"kontor/internal/model"
@@ -142,7 +143,7 @@ func (r inboxRow) Label() rowLabel {
 		return rowLabel{"inbox.import.applied", pill(m.Import)}
 	case m.Import != "" && m.Import != model.StateUndone:
 		return rowLabel{"inbox.import." + string(m.Import), "bad"}
-	case m.Problem != "":
+	case m.Problem != "" && r.untried():
 		return rowLabel{"inbox.problem", "warn"}
 	}
 	if warnings := m.Warnings(); len(warnings) > 0 {
@@ -176,18 +177,30 @@ func warned(w inbox.Warning) rowLabel {
 	return rowLabel{"inbox.label." + string(w), "warn"}
 }
 
+// untried says whether the folder's problem came before anything was tried on
+// an album: its search found none, or nobody may look into it.
+func (r inboxRow) untried() bool {
+	m := r.Music
+	return m.Shut() != "" || len(m.Candidates) == 0 && m.Existing == ""
+}
+
 // Also are the warnings of a folder its label does not say.
 func (r inboxRow) Also() (keys []string) {
 	label := r.Label()
 	for _, w := range r.Music.Warnings() {
-		if w == inbox.WarnShut {
-			keys = append(keys, "inbox.why.shut") // the label cannot say it all
-		} else if one := warned(w); one != label {
+		// A shut library is told once above the list; a failed try needs one.
+		if w == inbox.WarnShut || w == inbox.WarnFailed && r.untried() {
+			continue
+		}
+		if one := warned(w); one != label {
 			keys = append(keys, one.Key)
 		}
 	}
 	return keys
 }
+
+// Shut says whether the album may lie in a library folder nobody may read.
+func (r inboxRow) Shut() bool { return slices.Contains(r.Music.Warnings(), inbox.WarnShut) }
 
 // working is what Kontor is at with a folder.
 func working(r inbox.Result) rowLabel {

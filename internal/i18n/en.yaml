@@ -489,6 +489,7 @@ inbox.skipped.full: "The queue holds %s requests. Choose the rest again once the
 inbox.label.joins: "completes"
 inbox.label.shut: "maybe there already"
 inbox.why.shut: "Kontor may not read a folder of the library; the album may lie in it already"
+inbox.libshut: "Not read in full"
 inbox.label.damaged: damaged
 inbox.label.mixed: mixed folder
 inbox.label.there: twice

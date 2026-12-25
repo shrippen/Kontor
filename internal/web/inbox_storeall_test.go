@@ -293,15 +293,12 @@ func TestInboxLeftOutShut(t *testing.T) {
 		t.Fatalf("to %q", where)
 	}
 	_, body := get(t, server, "/eingang", "de")
-	for _, want := range []string{"dagegen spricht: <code>preview/A</code>, <code>preview/B</code>", "darf einen Ordner der Bibliothek nicht lesen", `name="pick"`} {
+	for _, want := range []string{"dagegen spricht: <code>preview/A</code>, <code>preview/B</code>", `name="pick"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q:\n%s", want, body)
 		}
 	}
-	// The sentence says it: the short form beside it would say it twice.
-	if strings.Contains(body, "<b>vielleicht schon da</b>") {
-		t.Error("said twice")
-	}
+	saidOnce(t, body)
 	// Alone, by choice, it may still be stored.
 	_, where = postLocation(t, server, manyStore, url.Values{"pick": picks[:1]})
 	if where != "/eingang?angenommen=1&uebersprungen=0" {
@@ -314,5 +311,26 @@ func TestInboxLeftOutShut(t *testing.T) {
 	}
 	if _, body := get(t, server, "/eingang", "de"); strings.Contains(body, "dagegen spricht") {
 		t.Errorf("still named:\n%s", body)
+	}
+}
+
+// saidOnce checks that the unreadable folder is told once above the albums,
+// with the way to it, and at no row, which keeps its short label.
+func saidOnce(t *testing.T, body string) {
+	t.Helper()
+	const sentence = "darf einen Ordner der Bibliothek nicht lesen"
+	top, rows, _ := strings.Cut(body, `id="bereit"`)
+	if strings.Count(top, sentence) != 1 || !strings.Contains(top, "<code>Bo (alt)</code>") || !strings.Contains(top, `href="/wartung#grund"`) {
+		t.Errorf("above the albums:\n%s", top)
+	}
+	// One box, not the strip of every page and this one.
+	if strings.Contains(body, "in die Kontor nicht hineinsehen darf") {
+		t.Error("the strip stands too")
+	}
+	for _, li := range strings.Split(rows, `<li class="hint-card`)[1:] {
+		row, behind, _ := strings.Cut(li, `<details class="actions"`)
+		if strings.Contains(row, sentence) || strings.Contains(row, "<b>vielleicht schon da</b>") || !strings.Contains(behind, sentence) {
+			t.Errorf("the row:\n%s", row)
+		}
 	}
 }

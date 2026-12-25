@@ -17,6 +17,10 @@
 {{with $list}}
 {{if and (eq .Art "musik") (not .Music) (not $v.Data.Unlisted)}}<p>{{t $l "inbox.empty.music"}}</p>{{end}}
 {{if and (eq .Art "hoerbuecher") (not .Books)}}<p>{{t $l "inbox.empty.books"}}</p>{{end}}
+{{with $.Shut}}<article class="hint-card is-row" data-tier="yellow">
+  <div class="row-main"><span class="title">{{t $l "inbox.libshut"}}</span>
+    <span class="meta">{{t $l "inbox.why.shut"}}: {{range $i, $f := .}}{{if lt $i 5}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}{{end}}{{if gt (len .) 5}} …{{end}}</span></div>
+  <div class="actions"><a class="btn btn-outline btn-sm" href="/wartung#grund">{{t $l "nav.upkeep"}}</a></div></article>{{end}}
 {{if .Ready}}<section id="bereit"><div class="page-head"><h2>{{t $l "inbox.block.ready"}}</h2>
   {{if and $v.Data.Pick .AtOnce}}<form method="post" action="/eingang/einlagern-alle"><input type="hidden" name="nur" value="warnlos">{{range .Picks}}<input type="hidden" name="pick" value="{{.}}">{{end}}<button class="btn btn-accent">{{t $l "inbox.storeall" (num $l (len .Picks))}}</button></form>{{end}}</div>
   <ul class="feed">{{range .Ready}}{{template "inbox-row" (list $v .)}}{{end}}</ul></section>{{end}}
@@ -85,7 +89,7 @@
   {{if $v.Data.Pick}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Folder}}" form="many" aria-label="{{t $l "inbox.pick" .Folder}}"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7-8"/></svg></span></label>{{end}}
   {{template "row-cover" (list "" "")}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
-    <span class="meta">{{if $row.Path}}<code>{{dir .Folder}}</code> {{end}}{{if .Problem}}{{with .Shut}}{{t $l "inbox.shut" .}}{{else}}{{.Problem}}{{end}}{{else if and .Candidates (not .Bootleg)}}{{$best := index .Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{end}}{{range $row.Also}} · <b>{{t $l .}}</b>{{end}}</span>{{if and .Failed (not .Searching)}}<p class="sub">{{if .Next.IsZero}}{{t $l "inbox.failed"}}{{else}}{{t $l "inbox.failed.next" (when $l .Next)}}{{end}}</p>{{end}}</div>
+    <span class="meta">{{if $row.Path}}<code>{{dir .Folder}}</code> {{end}}{{if .Shut}}{{t $l "inbox.shut" .Shut}}{{else if and .Candidates (not .Bootleg)}}{{$best := index .Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{end}}{{range $row.Also}} · <b>{{t $l .}}</b>{{end}}</span>{{if and .Failed (not .Searching)}}<p class="sub">{{if .Next.IsZero}}{{t $l "inbox.failed"}}{{else}}{{t $l "inbox.failed.next" (when $l .Next)}}{{end}}</p>{{end}}</div>
   <span class="pill"{{with $label.State}} data-state="{{.}}"{{end}}>{{t $l $label.Key}}</span>
   <details class="actions"><summary class="btn btn-outline btn-sm">{{t $l $row.Button}}</summary></details>
   <div class="inbox-do stack"><p class="sub"><code>{{.Folder}}</code></p>
@@ -96,6 +100,8 @@
 {{/* inbox-do is all there is to do with a folder of the music: (view, row, result). */}}
 {{define "inbox-do"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}
     {{if .Bootleg}}<p>{{t $l "inbox.bootleg"}}</p>{{end}}
+    {{if and .Problem (not .Shut)}}<p class="callout callout-warn">{{.Problem}}</p>{{end}}
+    {{if $row.Shut}}<p class="callout callout-warn">{{t $l "inbox.why.shut"}}</p>{{end}}
     {{with .Import}}<p><span class="pill" data-state="{{pill .}}">{{t $l (print "inbox.import." .)}}</span></p>{{end}}
     {{if and .Candidates (not .Problem) (not .Bootleg)}}{{$best := index .Candidates 0}}{{$match := $row.Matched}}{{$more := add (len .Candidates) -1}}{{if or $match.Key $best.ByFingerprint $more}}<p class="sub">{{if $match.Key}}<span class="pill" data-state="{{$match.State}}">{{t $l $match.Key}}</span> {{end}}{{if $best.ByFingerprint}}{{t $l "inbox.byfingerprint"}} {{end}}{{if $more}}{{t $l "inbox.others"}}: {{num $l $more}}{{end}}</p>{{end}}{{end}}
     {{if and (not .Candidates) (not .Problem) .Askable (eq .Stage "yours")}}<p class="sub">{{t $l "inbox.nothing.do"}}</p>{{end}}

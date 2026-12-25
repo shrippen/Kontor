@@ -40,6 +40,7 @@ func TestInboxAtOnce(t *testing.T) {
 		ready("preview/short", func(r *inbox.Result) { r.Candidates[0].Missing = 2 }),
 		ready("preview/again", func(r *inbox.Result) { r.Problem = "import: input/output error" }),
 		ready("preview/taken", func(r *inbox.Result) { r.Problem, r.Existing = "import: taken", "Bo/x" }),
+		ready("preview/unnamed", func(r *inbox.Result) { r.Candidates, r.Problem = nil, "the tags name no album or no artist" }),
 		ready("preview/unchecked", func(r *inbox.Result) { r.Damaged = nil }),
 		ready("preview/undone", func(r *inbox.Result) { r.Import = model.StateUndone }),
 		ready("preview/all", func(r *inbox.Result) {
@@ -61,6 +62,9 @@ func TestInboxAtOnce(t *testing.T) {
 		"preview/inplace":   {"inbox.label.taken", "warn"},
 		"preview/joins":     {"inbox.label.joins", "warn"},
 		"preview/unchecked": {"inbox.label.unchecked", "warn"},
+		"preview/again":     {"inbox.label.tried", "warn"},
+		"preview/taken":     {"inbox.label.taken", "warn"},
+		"preview/unnamed":   {"inbox.problem", "warn"}, // nothing was tried
 		"preview/all":       {"inbox.label.damaged", "warn"},
 	}
 	for _, row := range list.Ready {
@@ -79,6 +83,28 @@ func TestInboxAtOnce(t *testing.T) {
 	for _, want := range []string{">beschädigt</span>", "mehrere Alben", "doppelt", "zurückgenommen"} {
 		if !strings.Contains(row, want) {
 			t.Errorf("the row does not say %q:\n%s", want, row)
+		}
+	}
+}
+
+// What went wrong is said by the label; its raw text stands only behind the
+// button.
+func TestInboxRowNoRawText(t *testing.T) {
+	for raw, r := range map[string]inbox.Result{
+		"import: input/output error": ready("preview/again", func(r *inbox.Result) { r.Problem = "import: input/output error" }),
+		"import: taken":              ready("preview/taken", func(r *inbox.Result) { r.Problem, r.Existing = "import: taken", "Bo/x" }),
+		"the tags name no album":     ready("preview/unnamed", func(r *inbox.Result) { r.Candidates, r.Problem = nil, "the tags name no album" }),
+	} {
+		var page strings.Builder
+		if err := parse()["eingang"].Execute(&page, view{Page: "eingang", Lang: i18n.Lang("de"), Data: inboxView{Results: []inbox.Result{r}}}); err != nil {
+			t.Fatal(err)
+		}
+		row, behind, _ := strings.Cut(page.String(), "<details class=\"actions\"")
+		if strings.Contains(row, raw) || !strings.Contains(behind, raw) || strings.Contains(row, ">Problem</span>") != (r.Candidates == nil) {
+			t.Errorf("%s: the row says:\n%s", r.Folder, row)
+		}
+		if r.Candidates == nil && strings.Contains(row, "letzter Versuch") {
+			t.Errorf("%s: nothing was tried:\n%s", r.Folder, row)
 		}
 	}
 }

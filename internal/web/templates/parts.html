@@ -15,7 +15,7 @@
 <script src="/static/kontor.js" defer></script>
 {{else if .Err}}
 <div class="scan-strip"><div class="callout callout-warn">{{t $.Lang "scan.failed" .Err}}</div></div>
-{{end}}{{end}}{{if and .Shut (ne .Page "wartung") (ne .Page "buchwartung")}}
+{{end}}{{end}}{{if and .Shut (ne .Page "wartung") (ne .Page "buchwartung") (ne .Page "eingang")}}
 <div class="scan-strip"><div class="callout callout-warn">{{t .Lang "shut.strip" (num .Lang (len .Shut))}} <a href="{{if .Shelf}}{{careURL .Shelf}}{{else}}/wartung{{end}}">{{t .Lang "nav.upkeep"}}</a></div></div>
 {{end}}{{end}}
 
