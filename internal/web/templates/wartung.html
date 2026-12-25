@@ -1,6 +1,7 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 {{template "care-head" (list $ .Held)}}
-{{if not .Music.Known}}<section id="grund">{{template "shut" $}}
+{{if or (not .Music.Known) .Halts}}<section id="grund">{{template "shut" $}}
+{{range .Halts}}<p class="callout callout-warn" role="status">{{t $l "care.halted"}} <code>{{.Flaw}}</code></p>{{end}}
 {{if .Music.Partial}}<p class="callout callout-warn" role="status">{{t $l "upkeep.partial"}}</p>{{end}}
 {{template "unread" (list $l "upkeep.partly" .Music.Unread "" (list "unread.why"))}}</section>{{end}}
 

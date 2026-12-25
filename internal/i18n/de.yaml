@@ -144,6 +144,7 @@ care.total: "%s Dinge fallen auf."
 care.total.one: "Eine Sache fällt auf."
 care.calm: "Nichts davon eilt."
 care.held: "Kontor wird aufgehalten:"
+care.halted: "Kontor lagert nichts von selbst ein:"
 care.switch: Sammlung
 care.tools: Werkzeuge
 care.findings: Befunde

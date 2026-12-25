@@ -59,19 +59,24 @@ func (s *Service) newRound(now time.Time) (round, error) {
 // look adds what a library has, and whether that may be less than there is.
 func (r *round) look(lib *shelf) error {
 	// Before the books: a scan that ends in between only makes them more.
-	unread, err := lib.unread()
-	if err != nil {
-		return err
-	}
-	shut, err := lib.Books.Shut()
-	if err != nil {
+	if err := r.state(lib); err != nil {
 		return err
 	}
 	cards, err := lib.Books.Cards()
 	if err != nil {
 		return err
 	}
-	if err := r.add(lib, cards); err != nil {
+	return r.add(lib, cards)
+}
+
+// state notes whether a library shows less than it has. No folder is touched.
+func (r *round) state(lib *shelf) error {
+	unread, err := lib.unread()
+	if err != nil {
+		return err
+	}
+	shut, err := lib.Books.Shut()
+	if err != nil {
 		return err
 	}
 	if len(shut.Told()) > 0 {
@@ -149,15 +154,8 @@ func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, er
 	if like := r.alike(book); like != "" {
 		return model.HeldTwin, like, nil
 	}
-	switch {
-	case r.shut != "":
-		return model.HeldLibrary, r.shut, nil
-	case r.unread != "":
-		return model.HeldScan, r.unread, nil
-	case r.old != "":
-		return model.HeldScan, r.old, nil
-	case len(r.blocks) > 0:
-		return r.blocks[0].Why, r.blocks[0].String(), nil
+	if all := r.halts(); len(all) > 0 {
+		return all[0].Why, all[0].Flaw, nil
 	}
 	return r.lengthOff(book), "", nil
 }

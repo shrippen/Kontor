@@ -65,6 +65,12 @@ type auto struct {
 	rest           map[string]rest // by folder
 }
 
+// unkept is auto.stop with the library of its book.
+type unkept struct {
+	library string
+	stop    model.BookTry
+}
+
 // rest is a book that is not tried before until; zero: not in this round.
 type rest struct {
 	until time.Time
@@ -373,6 +379,7 @@ func (s *Service) take(ctx context.Context, folder string) error {
 	}
 	if err == nil || !stop.Stop.IsZero() {
 		s.in.auto.stop = stop
+		s.in.unkept.Store(&unkept{book.Library, stop})
 	}
 	s.turn.Unlock()
 	if ctx.Err() == nil {

@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"kontor/internal/model"
+	"kontor/internal/services/books"
+	"kontor/internal/services/inbox"
 )
 
 // upkeepRows is how many albums of one kind the maintenance page lists at once.
@@ -29,6 +31,7 @@ type upkeepData struct {
 	Music    model.Gaps
 	Why      reason
 	Held     []reason // see holdups
+	Halts    []books.Halt
 }
 
 // reason leads to where it says why not all is known.
@@ -73,6 +76,10 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if data.Halts, err = s.musicHalts(); err != nil {
+		s.fail(w, err)
+		return
+	}
 
 	kind := picked(r, data.Findings)
 	rows := byKind[kind]
@@ -92,32 +99,52 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "wartung", "nav.upkeep", data)
 }
 
-// holdups lead to what keeps Kontor from going on by itself, the music first:
-// folders nobody may look into, and books it cannot tell apart. The maintenance
-// of each side tells of all.
+// holdups lead to what keeps Kontor from going on by itself, the music first.
+// What that is, the services say that do the work. The maintenance of each side
+// tells of all.
 func (s *server) holdups() (out []reason, err error) {
 	shut, err := s.shutIn("")
 	if err != nil {
 		return nil, err
 	}
-	if len(shut.Told()) > 0 {
+	music, err := s.musicHalts()
+	if err != nil {
+		return nil, err
+	}
+	// No import of music asks for the last scan, but after a failed one nothing
+	// is calm: the folder may be away.
+	scan := s.library.Progress()
+	if len(shut.Told()) > 0 || len(music) > 0 || !scan.Running && scan.Err != "" {
 		out = append(out, reason{Link: "/wartung" + reasonsAt})
 	}
 
 	for _, name := range s.books.Names() {
-		shut, err := s.shutIn(name)
+		halts, err := s.books.Halts(name)
 		if err != nil {
 			return nil, err
 		}
-		blocks, err := s.books.Blocks(name)
-		if err != nil {
-			return nil, err
-		}
-		if len(shut.Told()) > 0 || len(blocks) > 0 {
+		if len(halts) > 0 {
 			out = append(out, reason{Link: carePath(name) + reasonsAt, Name: name})
 		}
 	}
 	return out, nil
+}
+
+// musicHalts is what holds up the music, its folders nobody may look into aside:
+// those have their own words.
+func (s *server) musicHalts() ([]books.Halt, error) {
+	block, why, err := s.inbox.Halt()
+	if err != nil || block == "" || block == inbox.BlockShut {
+		return nil, err
+	}
+	return []books.Halt{{Flaw: why}}, nil
+}
+
+// toTell are the halts the care page of a library names nowhere else: its folders
+// nobody may look into and its unclear books stand above already.
+func toTell(halts []books.Halt) []books.Halt {
+	told := []model.BookHeld{model.HeldLibrary, model.HeldCare, model.HeldName, model.HeldAuthor}
+	return slices.DeleteFunc(halts, func(h books.Halt) bool { return slices.Contains(told, h.Why) })
 }
 
 // picked is the finding ?art= asks for, or else the first: the page always

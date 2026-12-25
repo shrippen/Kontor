@@ -202,6 +202,23 @@ func (s *Service) holdup() Block {
 	return ""
 }
 
+// Halt says why no album is imported by itself just now, as block and holdup have
+// it for each, with what was said then; "" if nothing does, or what passes by
+// itself. No folder is touched.
+func (s *Service) Halt() (Block, string, error) {
+	block, err := s.block()
+	if err != nil || block == BlockShut {
+		return block, "", err
+	}
+	if why, _ := s.Refused(); why != "" {
+		return BlockRefused, why, nil
+	}
+	if why := s.Stalled(); why != "" {
+		return BlockHeld, why, nil
+	}
+	return block, "", nil // unchecked passes
+}
+
 // barred says whether the lane of a folder may not be looked into.
 func (s *Service) barred(folder string) bool { return s.Shut().Set().Holds(folder) }
 
