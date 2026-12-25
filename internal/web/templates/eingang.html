@@ -17,10 +17,10 @@
 {{with $list}}
 {{if .Ready}}<section id="bereit"><div class="page-head"><h2>{{t $l "inbox.block.ready"}}</h2>
   {{if and $v.Data.Pick .AtOnce}}<form method="post" action="/eingang/einlagern-alle">{{range .Picks}}<input type="hidden" name="pick" value="{{.}}">{{end}}<button class="btn btn-accent">{{t $l "inbox.storeall" (num $l (len .Picks))}}</button></form>{{end}}</div>
-  <div class="stack">{{range .Ready}}{{template "inbox-row" (list $v .)}}{{end}}</div></section>{{end}}
-{{if .Yours}}<section id="deins"><h2>{{t $l "inbox.block.yours"}}</h2><div class="stack">{{range .Yours}}{{template "inbox-row" (list $v .)}}{{end}}</div></section>{{end}}
-{{if .Working}}<details class="fold" id="arbeit" open><summary>{{t $l "inbox.block.working" (num $l (len .Working))}}</summary><div class="stack">{{range .Working}}{{template "inbox-row" (list $v .)}}{{end}}</div></details>{{end}}
-{{if .Stored}}<details class="fold"><summary>{{t $l "inbox.stored" (num $l (len .Stored))}}</summary><div class="stack">{{range .Stored}}{{template "inbox-row" (list $v .)}}{{end}}</div></details>{{end}}
+  <ul class="feed">{{range .Ready}}{{template "inbox-row" (list $v .)}}{{end}}</ul></section>{{end}}
+{{if .Yours}}<section id="deins"><h2>{{t $l "inbox.block.yours"}}</h2><ul class="feed">{{range .Yours}}{{template "inbox-row" (list $v .)}}{{end}}</ul></section>{{end}}
+{{if .Working}}<details class="fold" id="arbeit" open><summary>{{t $l "inbox.block.working" (num $l (len .Working))}}</summary><ul class="feed">{{range .Working}}{{template "inbox-row" (list $v .)}}{{end}}</ul></details>{{end}}
+{{if .Stored}}<details class="fold"><summary>{{t $l "inbox.stored" (num $l (len .Stored))}}</summary><ul class="feed">{{range .Stored}}{{template "inbox-row" (list $v .)}}{{end}}</ul></details>{{end}}
 {{end}}
 
 {{if and .Data.Results .Data.Pick}}<form id="many" class="bulk-bar is-sticky inbox-many" method="post" action="/eingang/vorschau-alle"><button class="btn btn-sm">{{t $l "inbox.previewmany"}}</button>
@@ -55,10 +55,10 @@
 {{define "inbox-row"}}{{$v := index . 0}}{{with index . 1}}{{if .Music}}{{template "inbox-album" (list $v . .Music)}}{{else}}{{template "inbox-book" (list $v.Lang .Book)}}{{end}}{{end}}{{end}}
 
 {{/* inbox-book is a book that waits; its page has all there is to do: (language, arrival). */}}
-{{define "inbox-book"}}{{$l := index . 0}}{{with index . 1}}<article class="hint-card is-row">
+{{define "inbox-book"}}{{$l := index . 0}}{{with index . 1}}<li class="hint-card is-row">
+  {{template "row-cover" (list .Color (arrivalURL "/cover" .Folder))}}
   <div class="row-main"><span class="title">{{or .Wanted.Title .Folder}}</span>
-    <span class="meta">{{t $l "arrival.for" .Library}}{{with .Wanted.Authors}} · {{people .}}{{end}} · {{many $l "arrival.audio" .Audio}}{{if .Length}} · {{clock .Length}}{{end}}</span>
-    <span class="meta"><code>{{.Folder}}</code></span></div>
+    <span class="meta">{{with .Wanted.Authors}}{{people .}} · {{end}}{{t $l "arrival.for" .Library}} · {{many $l "arrival.audio" .Audio}}{{if .Length}} · {{clock .Length}}{{end}} · <code>{{.Folder}}</code>{{if .Change}}{{with .Unready}} · {{t $l (print "inbox.blocked." .)}}{{end}}{{end}}</span></div>
   {{if .Storing}}<span class="pill" data-state="run">{{t $l "arrival.storing"}}</span>
   {{else if .Building}}<span class="pill" data-state="run">{{t $l "arrival.building"}}</span>
   {{else if .Problem}}<span class="pill" data-state="warn">{{t $l (print "arrival.short." .Problem)}}</span>
@@ -70,19 +70,22 @@
   {{else if .Change}}<span class="pill"{{if eq .Stage "ready"}} data-state="ok"{{end}}>{{t $l "arrival.ready"}}</span>
   {{else}}<span class="pill">{{t $l "arrival.new"}}</span>{{end}}
   <div class="actions"><a class="btn btn-outline btn-sm" href="{{arrivalURL "" .Folder}}">{{if eq .Stage "yours"}}{{t $l "inbox.check"}}{{else}}{{t $l "inbox.view"}}{{end}}</a></div>
-  {{if .Change}}{{with .Unready}}<p class="sub">{{t $l (print "inbox.blocked." .)}}</p>{{end}}{{end}}
-</article>{{end}}{{end}}
+</li>{{end}}{{end}}
+
+{{/* row-cover is the picture at the start of a row, empty if there is none: (colour, address). */}}
+{{define "row-cover"}}{{$c := index . 0}}<span class="cover-art is-row"{{if $c}} style="--c:{{css $c}}"{{end}}>{{if $c}}<img src="{{index . 1}}" alt="" loading="lazy" decoding="async">{{end}}</span>{{end}}
 
 {{/* inbox-album is a folder of the music: one row, and behind its button all there is to do: (view, row, result). */}}
-{{define "inbox-album"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}{{$label := $row.Label}}<article class="hint-card is-row" data-item="{{.Folder}}" tabindex="-1">
-  {{if $v.Data.Pick}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Folder}}" form="many"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg></span><span class="sr-only">{{t $l "inbox.pick" .Folder}}</span></label>{{end}}
-  <div class="row-main"><span class="title path-blocks">{{range $i, $p := parts .Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span>
-    <span class="meta">{{if .Problem}}{{with .Shut}}{{t $l "inbox.shut" .}}{{else}}{{.Problem}}{{end}}{{else if .Bootleg}}{{t $l "inbox.label.bootleg"}}{{else if .Candidates}}{{$best := index .Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{else}}{{t $l "inbox.nothing"}}{{end}}</span></div>
+{{define "inbox-album"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}{{$label := $row.Label}}<li class="hint-card is-row" data-item="{{.Folder}}" tabindex="-1">
+  {{if $v.Data.Pick}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Folder}}" form="many" aria-label="{{t $l "inbox.pick" .Folder}}"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg></span></label>{{end}}
+  {{template "row-cover" (list "" "")}}
+  <div class="row-main"><span class="title">{{base .Folder}}</span>
+    <span class="meta"><code>{{dir .Folder}}</code> · {{if .Problem}}{{with .Shut}}{{t $l "inbox.shut" .}}{{else}}{{.Problem}}{{end}}{{else if .Bootleg}}{{t $l "inbox.label.bootleg"}}{{else if .Candidates}}{{$best := index .Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{else}}{{t $l "inbox.nothing"}}{{end}}</span></div>
   <span class="pill"{{with $label.State}} data-state="{{.}}"{{end}}>{{t $l $label.Key}}</span>
   <details class="actions"><summary class="btn btn-outline btn-sm">{{t $l $row.Button}}</summary><div class="stack">
     {{template "inbox-do" (list $v .)}}
   </div></details>
-</article>{{end}}{{end}}
+</li>{{end}}{{end}}
 
 {{/* inbox-do is all there is to do with a folder of the music: (view, result). */}}
 {{define "inbox-do"}}{{$v := index . 0}}{{$l := $v.Lang}}{{with index . 1}}

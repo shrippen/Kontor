@@ -30,13 +30,13 @@ func TestInboxBlocks(t *testing.T) {
 	a.serve(t)
 
 	_, page := get(t, a.server, "/eingang", "de")
-	rows := strings.Count(page, `<article class="hint-card is-row"`)
+	rows := strings.Count(page, `<li class="hint-card is-row"`)
 	a.page(t, "/eingang", fmt.Sprintf("Alle %d</a>", rows), "Musik 2</a>", fmt.Sprintf("Hörbücher %d</a>", rows-2), `id="deins"`, "So arbeitet der Eingang")
 	a.page(t, "/", fmt.Sprintf(`<span>Eingang <span class="count">%d</span></span>`, rows))
 
 	// A tab lists its kind alone, the counts stay.
 	_, music := get(t, a.server, "/eingang?art=musik", "de")
-	if got := strings.Count(music, `<article class="hint-card is-row"`); got != 2 || strings.Contains(music, "/eingang/hoerbuch?") {
+	if got := strings.Count(music, `<li class="hint-card is-row"`); got != 2 || strings.Contains(music, "/eingang/hoerbuch?") {
 		t.Errorf("music: %d rows, or a book:\n%s", got, music)
 	}
 	a.page(t, "/eingang?art=hoerbuecher", fmt.Sprintf("Alle %d</a>", rows), "/eingang/hoerbuch?")
