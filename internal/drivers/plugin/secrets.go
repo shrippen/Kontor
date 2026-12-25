@@ -14,10 +14,10 @@ const hidden = "***"
 // secrets are what no error may show, the longest first.
 type secrets []string
 
-// secretsOf lists the session, the settings that are not open and what else
-// is to be hidden, as they are and as they look inside JSON.
+// secretsOf lists the session and the settings that are not open, as they
+// are and as they look inside JSON.
 func secretsOf(access Access) secrets {
-	values := append([]string{access.Session}, access.Hidden...)
+	values := []string{access.Session}
 	for key, value := range access.Settings {
 		if !slices.Contains(access.Open, key) {
 			values = append(values, value)

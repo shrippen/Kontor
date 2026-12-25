@@ -2,7 +2,6 @@ package fetch
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"slices"
 	"time"
@@ -108,12 +107,9 @@ func (s *Service) attempt(ctx context.Context, d *model.Download, name string) t
 	if err != nil {
 		return skip(model.Flaw{Kind: model.FlawKey})
 	}
-	// A plugin may quote the address the owner gave in its errors.
-	access.Hidden = model.Keys(d.URL)
-
 	hit, found, err := s.hit(ctx, src, access, *d)
 	if err != nil {
-		return skip(pluginFlaw(err))
+		return skip(pluginFlaw(err, name, d.URL))
 	}
 	if !found {
 		return skip(model.Flaw{Kind: model.FlawNoHit})
@@ -121,7 +117,7 @@ func (s *Service) attempt(ctx context.Context, d *model.Download, name string) t
 	fill(d, hit)
 
 	if folder, owned, err := s.owned(*d, hit); err != nil {
-		return skip(model.Flaw{Kind: model.FlawPlugin, Text: short(err.Error())})
+		return skip(model.Flaw{Kind: model.FlawPlugin, Text: stored(err, d.URL)})
 	} else if owned {
 		return turn{stopped, []model.Flaw{{Kind: model.FlawHave, File: folder}}}
 	}
@@ -257,13 +253,13 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 
 	dir, err := s.staging.Make(d.ID)
 	if err != nil {
-		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: short(err.Error())}}}
+		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: stored(err, d.URL)}}}
 	}
 	defer s.dropFresh(d.ID)
 	order := plugin.Order{Ref: hit.Ref, Quality: string(ordered(*d)), Dir: dir}
 	got, err := src.plugin.Fetch(ctx, access, order, s.progress(d.ID))
 	if err != nil {
-		return turn{broke, []model.Flaw{pluginFlaw(err)}}
+		return turn{broke, []model.Flaw{pluginFlaw(err, src.plugin.Name, d.URL)}}
 	}
 
 	expected := d.Tracks
@@ -275,7 +271,7 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 	}
 	flaws, err := s.check(ctx, s.staging.Fresh(d.ID), expected)
 	if err != nil {
-		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: short(err.Error())}}}
+		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: stored(err, d.URL)}}}
 	}
 	if len(flaws) > 0 {
 		return s.hold(d, src.plugin.Name, got.SourceURL, flaws)
@@ -285,11 +281,11 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 		return turn{outcome: skipped}
 	}
 	if err := s.keepFiles(d, src.plugin.Name, got.SourceURL, nil); err != nil {
-		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: short(err.Error())}}}
+		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: stored(err, d.URL)}}}
 	}
 	if d.Folder, err = s.handOver(*d); err != nil {
-		slog.Error("hand a download to the inbox", "id", d.ID, "err", err)
-		return turn{stopped, []model.Flaw{{Kind: model.FlawHandover, Text: short(err.Error())}}}
+		slog.Error("hand a download to the inbox", "id", d.ID, "err", logged(err, d.URL))
+		return turn{stopped, []model.Flaw{{Kind: model.FlawHandover, Text: stored(err, d.URL)}}}
 	}
 	return turn{outcome: handed}
 }
@@ -301,7 +297,7 @@ func (s *Service) hold(d *model.Download, name, from string, flaws []model.Flaw)
 		return turn{kept, flaws}
 	}
 	if err := s.keepFiles(d, name, from, flaws); err != nil {
-		return turn{broke, append(flaws, model.Flaw{Kind: model.FlawPlugin, Text: short(err.Error())})}
+		return turn{broke, append(flaws, model.Flaw{Kind: model.FlawPlugin, Text: stored(err, d.URL)})}
 	}
 	return turn{kept, flaws}
 }
@@ -331,15 +327,6 @@ func (s *Service) dropFresh(id int64) {
 	if err := s.staging.DropFresh(id); err != nil {
 		slog.Error("remove what a plugin loaded", "id", id, "err", err)
 	}
-}
-
-// pluginFlaw keeps the start of what a plugin said; the driver hid the
-// secrets already.
-func pluginFlaw(err error) model.Flaw {
-	if !errors.Is(err, context.Canceled) {
-		slog.Warn("a plugin failed", "err", short(err.Error()))
-	}
-	return model.Flaw{Kind: model.FlawPlugin, Text: short(err.Error())}
 }
 
 // progress stores how far a fetch is, at most once per progressEvery.

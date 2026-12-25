@@ -59,13 +59,11 @@ func (f *Field) UnmarshalJSON(data []byte) error {
 }
 
 // Access goes along with a request: what auth delivered and the settings.
-// Both are secrets, except the settings named in Open. Hidden are further
-// secrets of the request that no error may show; the plugin is not sent them.
+// Both are secrets, except the settings named in Open.
 type Access struct {
 	Session  string            `json:"session,omitempty"`
 	Settings map[string]string `json:"settings,omitempty"`
 	Open     []string          `json:"-"`
-	Hidden   []string          `json:"-"`
 }
 
 // Prompt is what the user needs to sign in.

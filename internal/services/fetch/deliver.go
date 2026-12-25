@@ -212,9 +212,9 @@ func (s *Service) handHeld(d model.Download) {
 	folder, err := s.handOver(d)
 	d.State, d.Folder, d.Ended = model.DownloadDone, folder, time.Now()
 	if err != nil {
-		slog.Error("hand a download to the inbox", "id", d.ID, "err", err)
+		slog.Error("hand a download to the inbox", "id", d.ID, "err", logged(err, d.URL))
 		d.State = model.DownloadHeld
-		d.Note.Reasons = append(d.Note.Reasons, model.Flaw{Kind: model.FlawHandover, Text: short(err.Error())})
+		d.Note.Reasons = append(d.Note.Reasons, model.Flaw{Kind: model.FlawHandover, Text: stored(err, d.URL)})
 	}
 	if err := s.store(d); err != nil {
 		slog.Error("store a download", "id", d.ID, "err", err)
@@ -225,7 +225,7 @@ func (s *Service) handHeld(d model.Download) {
 // more, so a key in it goes. A failed or held one keeps it for a new try.
 func (s *Service) store(d model.Download) error {
 	if d.State == model.DownloadDone {
-		d.URL = model.WithoutKeys(d.URL)
+		forgetKeys(&d)
 	}
 	return s.downloads.Update(d)
 }
@@ -267,7 +267,7 @@ func (s *Service) settle() error {
 		there := !kept // the files leave staging only after they arrived
 		if kept && d.Folder != "" {
 			if there, err = s.arrived(d); err != nil {
-				slog.Error("look for a download in the inbox", "id", d.ID, "err", err)
+				slog.Error("look for a download in the inbox", "id", d.ID, "err", logged(err, d.URL))
 			}
 		}
 		d.State, d.Ended = model.DownloadDone, time.Now()
@@ -289,21 +289,17 @@ func (s *Service) settle() error {
 }
 
 // shortenDone cuts the addresses of downloads that were done before they
-// were cut at once. Their texts were stored with the key not hidden, maybe
-// cut in half: they are emptied.
+// were cut at once.
 func (s *Service) shortenDone() error {
 	all, err := s.downloads.All()
 	if err != nil {
 		return err
 	}
 	for _, d := range all {
-		if d.State != model.DownloadDone || d.URL == model.WithoutKeys(d.URL) {
+		if d.State != model.DownloadDone || !hasKey(d.URL) {
 			continue
 		}
-		d.URL = model.WithoutKeys(d.URL)
-		for i := range d.Note.Reasons {
-			d.Note.Reasons[i].Text = ""
-		}
+		forgetKeys(&d)
 		if err := s.downloads.Shorten(d); err != nil {
 			return err
 		}

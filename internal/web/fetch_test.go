@@ -213,7 +213,7 @@ func TestBetterCopy(t *testing.T) {
 	}
 }
 
-// A reason whose text was dropped with a key still says something.
+// A reason whose text is not kept says why.
 func TestFetchReasonWithoutText(t *testing.T) {
 	d := testkit.Database(t)
 	downloads := repos.NewDownloads(d)
@@ -223,5 +223,5 @@ func TestFetchReasonWithoutText(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
-	shows(t, server, "<li>fake: Meldung entfernt</li>")
+	shows(t, server, "<li>fake: Meldung nicht gezeigt, sie könnte einen Schlüssel aus der Adresse enthalten</li>")
 }
