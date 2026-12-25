@@ -20,6 +20,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"kontor/internal/db"
+	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
@@ -95,6 +96,12 @@ func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 // words finds the lyrics of the previews, nil none.
 func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Folders, words inbox.Lyrics) (*httptest.Server, *inbox.Service) {
 	t.Helper()
+	return serveAsking(t, d, lib, folders, words, nil)
+}
+
+// serveAsking is serveInbox whose inbox asks this MusicBrainz.
+func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Folders, words inbox.Lyrics, mb *musicbrainz.Client) (*httptest.Server, *inbox.Service) {
+	t.Helper()
 	if err := repos.NewAuth(d).SetPassword(passwordHash()); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +116,7 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	}
 	queue := jobs.New()
 	lib.UseChanges(changes, queue)
-	in := inbox.New(folders, nil, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}, queue)
+	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}, queue)
 	keep(t, queues, in, queue)
 	keep(t, libraries, in, change.Libraries{model.MusicLibrary: changes})
 	past := history.New(libraries[in], repos.NewChanges(d), queue)

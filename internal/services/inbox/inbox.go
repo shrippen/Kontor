@@ -76,6 +76,7 @@ type Service struct {
 	stalled   atomic.Pointer[stall]      // see Stalled
 	checked   atomic.Bool                // the library could be written once since the start
 	importing atomic.Pointer[string]     // see imported
+	misses    misses                     // the folders whose search failed
 }
 
 // Rules are the owner's, from the settings.
