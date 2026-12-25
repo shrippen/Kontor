@@ -79,6 +79,7 @@ var formPaths = []string{
 	"/kuenstler/beobachten",
 	"/kuenstler/x/profil",
 	"/wartung/regeln",
+	"/wartung/regeln-speichern",
 	"/eingang/vorschau-alle",
 	"/eingang/einlagern-alle",
 	"/eingang/verschieben-alle",
