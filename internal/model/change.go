@@ -80,7 +80,15 @@ type Change struct {
 	Note    string // why it failed
 	Undoes  int64  // the change this one takes back, or 0
 	Created time.Time
+	Run     int64 // the run of many it was made in, as its library counts them, or 0
 	Steps   []Step
+}
+
+// Preview is what says whether the planned import of a folder still holds.
+type Preview struct {
+	ID      int64
+	Created time.Time
+	Cleared bool // it takes all it copies out of the inbox (plan.Cleared)
 }
 
 // Moves says whether a change, or the one it undoes, only moves a book from
@@ -90,6 +98,10 @@ func (c Change) Moves() bool {
 		return step.Kind != StepMove || step.From.Root != RootLibrary || step.To.Root != RootLibrary
 	})
 }
+
+// ByFiles says whether the files alone decide if a change of this kind can be taken back:
+// it is of one book, and refused unless they lie as it left them.
+func (k ChangeKind) ByFiles() bool { return k == ChangeMove || k == ChangeText }
 
 // Route is the folder a book leaves and the one it goes to, for a change that
 // Moves: an undo goes the other way.

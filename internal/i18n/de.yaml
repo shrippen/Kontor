@@ -31,15 +31,19 @@ vgmdb.about: "Warum ein Lesezeichen"
 shelf.label: Alben je Jahrzehnt
 shelf.tint: Färben nach
 shelf.decade: "%s: %s Alben zeigen"
+shelf.decade.one: "%s: 1 Album zeigen"
 shelf.noyear: ohne Jahr
 shelf.howto: Ein Rücken ist ein Album, so breit wie seine Titelzahl, in der Farbe seines Covers. Grau heißt ohne Cover.
 stats.health: Zustand der Sammlung
 shelf.recent: Zuletzt eingelagert
+shelf.album: 1 Album
+shelf.book: 1 Hörbuch
 shelf.books: "%s Hörbücher"
 shelf.empty: Hier erscheinen deine Alben und Hörbücher, sobald das erste eingelagert oder eingelesen ist.
 tile.inbox: Im Eingang
 tile.inbox.none: Alles einsortiert.
 tile.inbox.ready: "%s bereit"
+tile.inbox.working: "%s in Arbeit"
 tile.inbox.open: "%s brauchen dich"
 tile.inbox.one: "%s braucht dich"
 tile.news: Neu erschienen
@@ -52,7 +56,7 @@ tile.news.latest: "zuletzt „%s“"
 tile.upkeep: Aufzuräumen
 tile.upkeep.none: Alles in Ordnung.
 tile.upkeep.unread: Noch nicht alles eingelesen.
-tile.upkeep.folders: "%s Ordner"
+tile.upkeep.folders: "%s im falschen Ordner"
 tile.upkeep.covers: "%s ohne Cover"
 tile.upkeep.other: Sieh nach, was auffällt.
 stats.moregenres: "Weitere Genres (%s)"
@@ -167,6 +171,28 @@ care.refused.laeuft: "Es läuft schon ein Durchgang. Diese Auswahl kam nicht daz
 care.refused.keins: "Kein Buch ausgewählt, nichts geändert."
 care.refused.aus: "Der Schalter „nur lesen“ ist an: Kontor ändert nichts."
 care.refused.voll: "Es warten schon zu viele Aufträge. Versuche es später noch einmal."
+care.refused.zurueck: "Von diesem Durchgang ist nichts mehr zurückzunehmen."
+care.back.all: "Alle dieses Durchgangs zurücknehmen (%s)"
+care.back.title: Durchgang zurücknehmen?
+care.back.count: "Änderungen, die noch gelten: %s"
+care.back.warn: "Jedes Buch kommt in den Zustand vor dem Durchgang. Was du seitdem geändert hast, bleibt, mit Grund. Nichts wird endgültig gelöscht."
+care.back.yes: "Ja, alle zurücknehmen"
+care.back.sum: "Durchgang zurückgenommen: %s von %s Büchern."
+care.back.skipped: "Nicht zurückgenommen: %s"
+care.short.later: "Eine spätere Änderung gilt noch"
+care.why.later: "Willst du auch sie nicht mehr, nimm zuerst sie zurück. Sonst lass alles, wie es ist."
+care.short.gone: "Dateien liegen nicht mehr dort, wohin Kontor sie gelegt hat"
+care.why.gone: "Hast du sie oder den Ordner umbenannt oder verschoben, mach nur das rückgängig. Sonst lass alles, wie es ist."
+care.short.new: "Seitdem kamen Dateien dazu"
+care.why.new: "Lege nur die genannten Dateien an einen Ort außerhalb der Bibliothek und hebe sie auf. Steht dabei „Im Weg“, lege den ganzen Ordner jedes genannten Buchs an einen freien Ort in der Bibliothek."
+care.short.since: "Dateien wurden seitdem geändert"
+care.why.since: "Kontor überschreibt sie nicht. Das Buch bleibt, wie es ist."
+care.short.old: "Am alten Ort liegen Dateien"
+care.why.old: "Steht dabei „Im Weg“, liegt dort ein anderes Buch: Lass alles, wie es ist. Sonst lege nur die genannten Dateien an einen Ort außerhalb der Bibliothek und hebe sie auf."
+care.short.over: "Auf dem Weg zum alten Ort steht eine Verknüpfung oder eine Datei"
+care.why.over: "Ist es eine Verknüpfung auf einen Ordner mit Büchern, lass alles, wie es ist: Kontor verschiebt nichts durch sie hindurch. Sonst gib ihr oder der Datei einen anderen Namen."
+care.short.trash: "Die alte Datei fehlt im Papierkorb oder ist verändert"
+care.why.trash: "Kontor kann sie nicht zurückholen. Die neue bleibt."
 care.short.unread: "Noch nicht ganz gelesen"
 care.short.coming: "Wird noch eingelesen"
 care.short.author: "Kein Autor in den Tags"
@@ -234,7 +260,7 @@ care.folder.m4b: "Name der m4b"
 care.folder.many: "%s Audiodateien, Namen bleiben"
 care.folder.same: "bleibt"
 care.folder.save: "Ausgewählte verschieben"
-care.folder.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen. Ordner, die dabei leer werden, entfernt Kontor. Unterordner, die schon leer waren, bleiben am alten Ort. Wird durch den Durchgang ein Soll-Ordner frei, steht das nächste Buch danach in der Liste."
+care.folder.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen, der Durchgang auch als Ganzes. Ordner, die dabei leer werden, entfernt Kontor. Unterordner, die schon leer waren, bleiben am alten Ort. Wird durch den Durchgang ein Soll-Ordner frei, steht das nächste Buch danach in der Liste."
 care.text.hint: "Prüfe die Umlaute im neuen Text. Wo sie nicht stimmen, nimm den Haken heraus."
 care.text.all: Alle auswählen
 care.text.none: Keins auswählen
@@ -244,7 +270,7 @@ care.text.was.short: Andere zeigen
 care.text.will.short: Kontor speichert
 care.text.was: So zeigen es andere Programme
 care.text.will: So wird es gespeichert
-care.text.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen. Die alte Datei kommt in den Papierkorb der Bibliothek."
+care.text.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen, der Durchgang auch als Ganzes. Die alte Datei kommt in den Papierkorb der Bibliothek."
 care.text.save: Ausgewählte speichern
 hint.book.nested: Ordner gehört nicht nur diesem Buch
 hint.book.nested.text: "Die Audiodateien liegen neben anderen Büchern, direkt in der Bibliothek oder weiter oben, als es die Regeln wollen. Verschiebe oder benenne diesen Ordner nicht: Alles darin ginge mit, und im Eingang würde daraus ein einziges Buch. Lege zuerst nur die Dateien dieses Buchs in einen eigenen, neuen Ordner; sind es mehrere Bücher, jedes in seinen."
@@ -402,6 +428,15 @@ inbox.choose: wählen
 inbox.problem: Problem
 inbox.shut: "Kontor darf in %s nicht hineinsehen. Gib ihm das Recht, den Ordner zu lesen und zu betreten; dann sucht es von selbst."
 inbox.nothing: Nichts gefunden
+inbox.nothing.do: Nenne ein Release oder trage das Album selbst ein.
+inbox.hung: "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran, behebe die Ursache und starte Kontor neu; beim Start wird es nachgeholt."
+inbox.blocked.held: "Nicht einzulagern, solange der Hinweis oben gilt."
+inbox.blocked.unchecked: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann; lade die Seite neu."
+inbox.stalled: "Kontor kann den Eingang nicht durchsehen:"
+inbox.blocked.shut: "Nicht von selbst: Ordner der Bibliothek sind nicht lesbar (siehe Wartung)."
+inbox.blocked.refused: "Nicht von selbst: Kontor kann die Bibliothek nicht beschreiben (siehe oben)."
+inbox.newlibrary: "Die Bibliothek ist leer und noch nicht bestätigt: Kontor lagert nichts ein. Ist der leere Ordner richtig, führe einmal aus:"
+inbox.refused: "Kontor kann nichts einlagern:"
 inbox.action: Aktion
 inbox.preview: Vorschau
 inbox.other: oder ID / Adresse
@@ -447,6 +482,7 @@ inbox.asked: "%s Aufträge angenommen, %s übersprungen."
 inbox.stale: Die Vorschau ist veraltet; neue Vorschau nötig.
 inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet
+inbox.queued: Kontor ist dran.
 inbox.damaged: "Beschädigte Dateien: %s"
 inbox.damaged.hint: "auto lagert diesen Ordner nicht ein. Lade die Dateien am besten neu; von Hand kannst du ihn trotzdem einlagern."
 inbox.damaged.cut: "das Ende fehlt (bei MP3 kann es auch nur der letzte Bruchteil einer Sekunde sein)"
@@ -491,6 +527,9 @@ upkeep.albums: "Alben (%s)"
 upkeep.folders: "Ordner ohne Musik (%s)"
 upkeep.none: "Nichts zu tun. Hier erscheint, was an Alben und Hörbüchern auffällt."
 upkeep.unread: "Noch nicht alles eingelesen: Ob etwas zu tun ist, zeigt sich erst danach."
+upkeep.partial: Die Musik ist noch nicht ganz eingelesen. Befunde können fehlen.
+upkeep.partly: "Noch nicht ganz gelesene Alben: %s. Dort können Befunde fehlen; das nächste Einlesen versucht es wieder."
+upkeep.why: Zum Grund
 upkeep.checked: "Auf Schäden geprüft: %s von %s Dateien (nachts, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor zeigt die Vorschläge nur. Ändern wird es erst mit Vorschau, Schritt für Schritt bestätigt."
 upkeep.show: Zeigen
@@ -665,6 +704,7 @@ history.why.undone: Schon zurückgenommen.
 history.why.failed: Fehlgeschlagen, nichts geändert.
 history.why.undo: Ein Rückgängig lässt sich nicht zurücknehmen.
 history.why.later: Erst die spätere Änderung %s zurücknehmen.
+history.newer: "Für diesen Ort gibt es eine neuere Änderung, nimm sie besser zuerst zurück:"
 history.why.open: Erst muss Änderung %s zu Ende gehen.
 history.why.library: "Ihre Bibliothek „%s“ steht nicht mehr in kontor.yaml."
 inbox.upload: Hochladen
@@ -910,6 +950,7 @@ arrival.new: neu
 arrival.ready: Vorschau bereit
 arrival.building: Vorschau wird vorbereitet
 arrival.storing: Wird eingelagert
+arrival.busy: in Arbeit
 arrival.failed: hat nicht geklappt
 arrival.open: Einlagern hängt
 arrival.short.loose: liegt in keinem Ordner

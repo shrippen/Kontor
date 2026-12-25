@@ -73,7 +73,7 @@ type UnfitError = apply.UnfitError
 
 // Writer is what carries out steps (files/apply); tests let it fail.
 type Writer interface {
-	Lock() (unlock func(), err error)
+	locks // Lock and TryLock
 	Hold() (unlock func(), err error)
 	Trashable(root model.Root) error
 	Mark() (string, error)
@@ -254,12 +254,11 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 		return change, fmt.Errorf("undo %s %d (%s): %w", change.Kind, id, change.State, ErrState)
 	}
 
-	later, err := s.changes.Later(change)
-	if err != nil {
+	if err := s.newest(change); err != nil {
 		return change, err
 	}
-	if later != 0 {
-		return change, fmt.Errorf("%w: the album is from change %d now", ErrChanged, later)
+	if err := s.way(change); err != nil {
+		return change, err
 	}
 
 	reverse, err := s.Preview(plan.Reverse(change), model.OriginOwner)

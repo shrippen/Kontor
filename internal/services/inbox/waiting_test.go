@@ -253,6 +253,8 @@ func TestWaitingStalePreview(t *testing.T) {
 	w.pass(t, now)
 	w.planned(t, "prepare/Current", now.Add(time.Hour))
 	w.planned(t, "prepare/Stale", now.Add(-time.Hour))
+	must(t, change.Libraries{model.MusicLibrary: w.changes}.Adopt(model.MusicLibrary))
+	w.recheck() // as a pass or the job that planned would
 
 	results, err := w.Results()
 	if err != nil {

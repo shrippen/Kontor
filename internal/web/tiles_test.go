@@ -16,14 +16,14 @@ func TestTiles(t *testing.T) {
 		want                []string
 	}{
 		{want: []string{"Alles einsortiert.", "Gerade nichts Neues.", "Alles in Ordnung."}},
-		{model.Count{All: 6, Ready: 2}, model.Count{All: 4, Latest: "Vignettes"}, model.Count{All: 45, Misplaced: 5, Coverless: 9},
-			[]string{"2 bereit, 4 brauchen dich", "zuletzt „Vignettes“", "5 Ordner, 9 ohne Cover"}},
+		{model.Count{All: 6, Ready: 2, Working: 1}, model.Count{All: 4, Latest: "Vignettes"}, model.Count{All: 45, Misplaced: 5, Coverless: 9},
+			[]string{"2 bereit, 1 in Arbeit, 3 brauchen dich", "zuletzt „Vignettes“", "5 im falschen Ordner, 9 ohne Cover"}},
 		{model.Count{All: 1}, model.Count{All: 1, Latest: "One"}, model.Count{All: 3},
 			[]string{"1 braucht dich", "zuletzt „One“", "Sieh nach, was auffällt."}},
 		{model.Count{All: 1200, Ready: 1200}, model.Count{}, model.Count{All: 1, Coverless: 1},
 			[]string{"1.200 bereit", "Gerade nichts Neues.", "1 ohne Cover"}},
 	} {
-		tiles := view{Lang: "de", Menu: menu.Counts{Inbox: c.inbox, News: c.news, Upkeep: c.upkeep}}.Tiles(unread{}, watch.Doubt{})
+		tiles := view{Lang: "de", Menu: menu.Counts{Inbox: c.inbox, News: c.news, Upkeep: c.upkeep}}.Tiles(reason{}, watch.Doubt{})
 		var says []string
 		var counts []int
 		for _, one := range tiles {

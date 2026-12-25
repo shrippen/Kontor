@@ -44,7 +44,8 @@ type fixData struct {
 	Can     bool            // changes are allowed at all
 	None    bool            // no book is ticked, as the owner asked
 	Again   string          // againField for the links
-	Refused string          // why the last request was, a key of fixRefused, or ""
+	Back    backData
+	Refused string // why the last request was, a key of fixRefused, or ""
 }
 
 // askData is the page that asks before a run begins. The buttons of the list
@@ -63,7 +64,7 @@ type textRow struct {
 }
 
 // fixRefused are the reasons a request is refused for that the page explains.
-var fixRefused = map[string]error{"laeuft": books.ErrNotNow, "keins": books.ErrNonePicked, "aus": books.ErrReadOnly, "voll": jobs.ErrFull}
+var fixRefused = map[string]error{"laeuft": books.ErrNotNow, "keins": books.ErrNonePicked, "aus": books.ErrReadOnly, "voll": jobs.ErrFull, "zurueck": books.ErrNoneBack}
 
 // fixOf is what the page of a library shows of it, with kind listed.
 func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (data fixData, err error) {
@@ -71,6 +72,9 @@ func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (da
 		data.Refused = why
 	}
 	if data.Fix, err = s.books.Fixing(library); err != nil {
+		return data, err
+	}
+	if data.Back, err = s.backOf(library, data.Fix.Run); err != nil {
 		return data, err
 	}
 	data.None = r.URL.Query().Get(tickField) == tickNone
@@ -197,22 +201,34 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 			return
 		}
 		query := url.Values{"art": {string(kind)}}
-		if err := ask(library, picks); err != nil {
-			for why, known := range fixRefused {
-				if errors.Is(err, known) {
-					query.Set(whyField, why)
-				}
-			}
-			if !query.Has(whyField) {
-				s.fail(w, err)
-				return
-			}
-			if errors.Is(err, books.ErrNonePicked) {
-				query.Set(tickField, tickNone) // as the owner left them
-			}
+		err := ask(library, picks)
+		if errors.Is(err, books.ErrNonePicked) {
+			query.Set(tickField, tickNone) // as the owner left them
 		}
-		http.Redirect(w, r, carePath(library)+"?"+query.Encode(), http.StatusSeeOther)
+		s.toCare(w, r, library, query, err)
 	}
+}
+
+// toCare leads to the maintenance page once a run is asked for, or was refused
+// with err.
+func (s *server) toCare(w http.ResponseWriter, r *http.Request, library string, query url.Values, err error) {
+	if query == nil {
+		query = url.Values{}
+	}
+	for why, known := range fixRefused {
+		if errors.Is(err, known) {
+			query.Set(whyField, why)
+		}
+	}
+	if err != nil && !query.Has(whyField) {
+		s.fail(w, err)
+		return
+	}
+	to := carePath(library)
+	if len(query) > 0 {
+		to += "?" + query.Encode()
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 func (s *server) stopFix(w http.ResponseWriter, r *http.Request) {

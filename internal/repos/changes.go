@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"path"
 	"strings"
 	"time"
 
@@ -30,7 +32,7 @@ func (r *Changes) Of(library string) *Changes { return &Changes{db: r.db, librar
 // Library is the one the store is for.
 func (r *Changes) Library() string { return r.library }
 
-const changeCols = "id, library, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins"
+const changeCols = "id, library, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins, run"
 
 // ofLibrary picks the changes that count for a folder of one library: its
 // own, and every shelve or undo of one, whose folder is one of the inbox.
@@ -51,8 +53,8 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 	}
 	err = db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
-		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins)
+		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins, run) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins, change.Run)
 		if err != nil {
 			return err
 		}
@@ -143,7 +145,24 @@ func (r *Changes) Full(id int64) (model.Change, error) {
 
 // List returns the newest changes of all libraries first, without their steps.
 func (r *Changes) List(limit int) ([]model.Change, error) {
-	rows, err := r.db.Query("SELECT "+changeCols+" FROM changes ORDER BY id DESC LIMIT ?", limit)
+	return r.list("ORDER BY id DESC LIMIT ?", limit)
+}
+
+// NextRun is a number no change of this library has as its run.
+func (r *Changes) NextRun() (run int64, err error) {
+	err = r.db.QueryRow("SELECT coalesce(max(run), 0) + 1 FROM changes WHERE library = ?", r.library).Scan(&run)
+	return run, err
+}
+
+// OfRun returns the changes of a run that stand, newest first, without their
+// steps.
+func (r *Changes) OfRun(run int64) ([]model.Change, error) {
+	return r.list("WHERE library = ? AND run = ? AND state = ? ORDER BY id DESC", r.library, run, model.StateApplied)
+}
+
+// list returns the changes a query picks, without their steps.
+func (r *Changes) list(which string, args ...any) ([]model.Change, error) {
+	rows, err := r.db.Query("SELECT "+changeCols+" FROM changes "+which, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -315,6 +334,153 @@ func (r *Changes) Later(change model.Change) (int64, error) {
 	return id, nil
 }
 
+// Took returns the newest change after one that took all these files of the library, name →
+// sum, from where that one left them, and still stands, or 0. Only a move takes a file: a
+// step that writes a text names its place and sum too.
+func (r *Changes) Took(after int64, files map[string]string) (int64, error) {
+	if len(files) == 0 {
+		return 0, nil
+	}
+	args := []any{r.library, after, model.ChangeUndo, model.StateApplied, model.StepMove, model.RootLibrary}
+	for name, sum := range files {
+		args = append(args, name, sum)
+	}
+	args = append(args, len(files))
+
+	var id int64
+	err := r.db.QueryRow(`SELECT c.id FROM changes c JOIN steps s ON s.change_id = c.id
+		WHERE c.library = ? AND c.id > ? AND c.kind <> ? AND c.state = ? AND s.kind = ? AND s.from_root = ?
+		AND (s.from_rel, s.from_sum) IN (VALUES (?, ?)`+strings.Repeat(", (?, ?)", len(files)-1)+`)
+		GROUP BY c.id HAVING count(DISTINCT s.from_rel) = ? ORDER BY c.id DESC LIMIT 1`, args...).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
+}
+
+// Newer returns the newest change that had better go back before these moves and texts,
+// and still stands, or 0. It came after one of them and
+//
+//   - put a book into the folder the move left, one around it or one in it, or took one
+//     from there: else one may be in the way of the other, or lie in it;
+//   - or changed the folder the book is in since: it may have taken it on.
+//
+// Of an import only the preview has a time, and it may have been done after the move: any
+// near counts, but those whose book a move that stands took on. The changes themselves do
+// not: they go back together, the newest first.
+func (r *Changes) Newer(changes []model.Change) (int64, error) {
+	near := newNear(changes)
+	if near.oldest == math.MaxInt64 {
+		return 0, nil // no move or text: nothing holds
+	}
+
+	rows, err := r.db.Query("SELECT id, kind, folder, replaces FROM changes WHERE library = ? AND (id > ? OR kind = ?) AND kind IN (?, ?, ?) AND state = ? ORDER BY id DESC",
+		r.library, near.oldest, model.ChangeImport, model.ChangeMove, model.ChangeImport, model.ChangeText, model.StateApplied)
+	if err != nil {
+		return 0, err
+	}
+	var found []model.Change
+	for rows.Next() {
+		var one model.Change
+		if err := rows.Scan(&one.ID, &one.Kind, &one.Folder, &one.Replaces); err != nil {
+			return 0, errors.Join(err, rows.Close())
+		}
+		if near.has(one) {
+			found = append(found, one)
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return 0, err
+	}
+
+	for _, one := range found {
+		if one.Kind != model.ChangeImport {
+			return one.ID, nil
+		}
+		if on, err := r.movedOn(one.ID); err != nil || !on {
+			return one.ID, err
+		}
+	}
+	return 0, nil
+}
+
+// movedOn says whether a later move that stands took on the book an import brought.
+// From the steps of this import to those that took from the same places, not through
+// all steps of the library: CROSS JOIN keeps the order, + keeps a.to_root off its index.
+func (r *Changes) movedOn(imported int64) (on bool, err error) {
+	err = r.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM steps a
+		CROSS JOIN steps b ON b.from_root = a.to_root AND b.from_rel = a.to_rel
+		CROSS JOIN changes m ON m.id = b.change_id
+		WHERE a.change_id = ?1 AND +a.to_root = ?2 AND m.id > ?1 AND m.library = ?3 AND m.kind = ?4 AND m.state = ?5)`,
+		imported, model.RootLibrary, r.library, model.ChangeMove, model.StateApplied).Scan(&on)
+	return on, err
+}
+
+// near is where changes that are to go back have to do with later ones: folder → the
+// oldest of them.
+type near struct {
+	own    map[int64]bool
+	oldest int64
+	at     map[string]int64 // where the books were put
+	left   map[string]int64 // what the moves left
+	above  map[string]int64 // the folders above those
+}
+
+func newNear(changes []model.Change) near {
+	out := near{own: map[int64]bool{}, oldest: math.MaxInt64, at: map[string]int64{}, left: map[string]int64{}, above: map[string]int64{}}
+	note := func(in map[string]int64, folder string, id int64) {
+		if known, ok := in[folder]; !ok || id < known {
+			in[folder] = id
+		}
+	}
+	for _, one := range changes {
+		out.own[one.ID] = true
+		if !one.Kind.ByFiles() {
+			continue
+		}
+		out.oldest = min(out.oldest, one.ID)
+		note(out.at, one.Folder, one.ID)
+		if one.Kind != model.ChangeMove {
+			continue
+		}
+		note(out.left, one.Replaces, one.ID)
+		for up := path.Dir(one.Replaces); up != "."; up = path.Dir(up) {
+			note(out.above, up, one.ID)
+		}
+	}
+	return out
+}
+
+func (n near) has(one model.Change) bool {
+	if n.own[one.ID] {
+		return false
+	}
+	for _, folder := range []string{one.Folder, one.Replaces} {
+		if first, ok := n.at[folder]; ok && first < one.ID {
+			return true
+		}
+		if folder != "" && one.Kind != model.ChangeText && n.around(folder, one) {
+			return true
+		}
+	}
+	return false
+}
+
+// around says whether a folder a book came to or left is one a move left, or lies above
+// or below it.
+func (n near) around(folder string, one model.Change) bool {
+	late := func(first int64, ok bool) bool { return ok && (first < one.ID || one.Kind == model.ChangeImport) }
+	if first, ok := n.above[folder]; late(first, ok) {
+		return true
+	}
+	for up := folder; up != "."; up = path.Dir(up) {
+		if first, ok := n.left[up]; late(first, ok) {
+			return true
+		}
+	}
+	return false
+}
+
 // SetState moves a change on; note says why it failed.
 func (r *Changes) SetState(id int64, state model.ChangeState, note string) error {
 	_, err := r.db.Exec("UPDATE changes SET state = ?, note = ? WHERE id = ?", state, note, id)
@@ -424,7 +590,7 @@ func scanChange(row scanner) (model.Change, error) {
 	var change model.Change
 	var created int64
 	var joins string
-	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins)
+	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins, &change.Run)
 	change.Created = time.Unix(created, 0)
 	if err != nil || joins == "" {
 		return change, err

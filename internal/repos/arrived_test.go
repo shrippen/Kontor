@@ -10,8 +10,8 @@ import (
 	"kontor/internal/testkit"
 )
 
-// A book came in with its import, or when its m4b was written if a join took
-// longer; a move keeps the time. What was put there by hand has none.
+// A book came in with its import, however its files were altered since; a move
+// keeps the time. What was put there by hand has none.
 func TestArrived(t *testing.T) {
 	d := testkit.Database(t)
 	day := func(n int) time.Time { return time.Date(2026, 12, n, 12, 0, 0, 0, time.UTC) }
@@ -46,7 +46,7 @@ func TestArrived(t *testing.T) {
 	log(changes.Of("Plays"), model.ChangeImport, model.StateApplied, "Cy/Plays", "", 6)
 
 	got, err := books.Arrived()
-	want := map[string]time.Time{"Ann/Fog": day(2), "Ann/Sea": day(9), "Bo/Tide": day(4)}
+	want := map[string]time.Time{"Ann/Fog": day(2), "Ann/Sea": day(2), "Bo/Tide": day(4)}
 	if err != nil || !maps.EqualFunc(got, want, time.Time.Equal) {
 		t.Errorf("%v, %v; want %v", got, err, want)
 	}
