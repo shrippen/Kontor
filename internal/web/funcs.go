@@ -48,6 +48,7 @@ var funcs = template.FuncMap{
 	"folderURL":   folderPath,
 	"size":        size,
 	"coverURL":    coverPath,
+	"musicCover":  musicCoverAt,
 	"editURL":     editURL,
 	"editError":   editError,
 	"tagLabel":    tagLabel,

@@ -83,6 +83,24 @@ func (r *Matches) SetFiles(folder string, albums []model.Group) error {
 	return err
 }
 
+// Folders returns the folders with a search, without what it found.
+func (r *Matches) Folders() (out []string, err error) {
+	rows, err := r.db.Query("SELECT folder FROM matches")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var folder string
+		if err := rows.Scan(&folder); err != nil {
+			return nil, err
+		}
+		out = append(out, folder)
+	}
+	return out, rows.Err()
+}
+
 // All returns what was found, by folder.
 func (r *Matches) All() (map[string]model.Found, error) {
 	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries, unheard, before_m4b FROM matches")

@@ -97,6 +97,7 @@ func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, pas
 	mux.HandleFunc("GET "+revisedPath, s.revisedPage)
 	mux.HandleFunc("POST "+revisedPath+"/ausblenden", s.hideRevised)
 	mux.HandleFunc("GET /eingang", s.inboxPage)
+	mux.HandleFunc("GET "+musicCoverPath, s.musicCover)
 	mux.HandleFunc("POST /eingang/vorschau", s.preview)
 	mux.HandleFunc("POST /eingang/einlagern", s.store)
 	mux.HandleFunc("POST /eingang/vorschau-alle", s.previewAll)

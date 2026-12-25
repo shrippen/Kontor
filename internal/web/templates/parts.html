@@ -37,7 +37,7 @@
 
 {{/* run is a line for all changes of a run: (language, line). */}}
 {{define "run"}}{{$l := index . 0}}{{with index . 1}}<details class="fold"><summary>{{line $l .}}</summary><div class="body">
-  <ul class="reasons">{{range .Run.Some}}<li><a href="/verlauf/{{.ID}}">{{or .Title .Folder}}</a>{{if ne .State "applied"}} <span class="pill" data-state="{{pill .State}}">{{t $l (print "history.state." .State)}}</span>{{end}}</li>{{end}}</ul>
+  <ul class="reasons">{{range .Run.Some}}<li><a href="/verlauf/{{.ID}}">{{or .Title .Folder}}</a>{{if ne .State "applied"}} <span class="pill" data-state="{{pill .Told}}">{{t $l (print "history.state." .Told)}}</span>{{end}}</li>{{end}}</ul>
   <div class="btn-row">{{if .Run.Rest}}<a class="btn btn-outline btn-sm" href="{{runURL .Run}}">{{t $l "history.run.all" (num $l .Run.Total)}}</a>{{end}}{{if .Back}}{{template "back-button" (list $l .Library .Run.BatchSum.Run .Back)}}{{end}}</div></div></details>{{end}}{{end}}
 
 {{/* change-action is the button of a change, if it has one: (language, entry, class). */}}
@@ -52,11 +52,14 @@
 {{/* check is a Kante checkbox: (name, value, on, text). */}}
 {{define "check"}}<label class="check"><input type="checkbox" name="{{index . 0}}" value="{{index . 1}}"{{if index . 2}} checked{{end}}><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span>{{index . 3}}</label>{{end}}
 
-{{/* care-head heads the maintenance, of the music and of each library of audiobooks: (view, what holds up on any of them, whose waiting books do not work, the changes that are not over). */}}
-{{define "care-head"}}{{$v := index . 0}}{{$held := index . 1}}{{$failing := index . 2}}{{$open := index . 3}}{{$l := $v.Lang}}<div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
-{{if $v.Menu.Upkeep.All}}<p class="sub">{{many $l "care.total" $v.Menu.Upkeep.All}}{{if not (or $held $failing $open.Count)}} {{t $l "care.calm"}}{{end}}</p>{{end}}{{with $held}}<p class="sub">{{t $l "care.held"}} {{range $i, $h := .}}{{if $i}}, {{end}}<a href="{{.Link}}">{{if not .Name}}{{t $l "nav.library"}}{{else if eq (len $v.Books) 1}}{{t $l "nav.books"}}{{else}}{{.Name}}{{end}}</a>{{end}}</p>{{end}}
-{{range $failing}}<p class="sub reasons">{{if gt (len $v.Books) 1}}{{.Library}}: {{end}}<a href="/eingang#hoerbuecher">{{many $l "care.failing" .Count}}</a>{{if .Flaw}}{{if gt .Count 1}}{{t $l "care.failing.such"}}{{end}}: <code>{{.Flaw}}</code>{{end}}</p>
-{{end}}{{with $open.Oldest}}<p class="sub"><a href="/verlauf/{{.}}">{{many $l "care.notover" $open.Count}}</a></p>{{end}}</div>
+{{/* care-head heads the maintenance, of the music and of each library of audiobooks: (view, what holds up on any of them, what went wrong). */}}
+{{define "care-head"}}{{$v := index . 0}}{{$held := index . 1}}{{$wrong := index . 2}}{{$l := $v.Lang}}<div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
+{{if $v.Menu.Upkeep.All}}<p class="sub">{{many $l "care.total" $v.Menu.Upkeep.All}}{{if not (or $held $wrong.Any)}} {{t $l "care.calm"}}{{end}}</p>{{end}}{{with $held}}<p class="sub">{{t $l "care.held"}} {{range $i, $h := .}}{{if $i}}, {{end}}<a href="{{.Link}}">{{if not .Name}}{{t $l "nav.library"}}{{else if eq (len $v.Books) 1}}{{t $l "nav.books"}}{{else}}{{.Name}}{{end}}</a>{{end}}</p>{{end}}
+{{range $wrong.Failing}}<p class="sub reasons">{{if gt (len $v.Books) 1}}{{.Library}}: {{end}}<a href="/eingang#hoerbuecher">{{many $l "care.failing" .Count}}</a>{{if .Flaw}}{{if gt .Count 1}}{{t $l "care.failing.such"}}{{end}}: <code>{{.Flaw}}</code>{{end}}</p>
+{{end}}{{with $wrong.Unmoved}}<p class="sub"><a href="/eingang">{{many $l "care.unmoved" .}}</a></p>{{end}}
+{{range $wrong.Unmade}}<p class="sub">{{if and .Library (gt (len $v.Books) 1)}}{{.Library}}: {{end}}<a href="/verlauf/{{.Oldest}}">{{if .Library}}{{many $l "care.unmade.book" .Count}}{{else}}{{many $l "care.unmade" .Count}}{{end}}</a></p>
+{{end}}
+{{with $wrong.NotOver}}{{if .Count}}<p class="sub"><a href="/verlauf/{{.Oldest}}">{{many $l "care.notover" .Count}}</a></p>{{end}}{{end}}</div>
 {{if $v.Books}}<nav class="seg" aria-label="{{t $l "care.switch"}}"><a href="/wartung"{{if not $v.Shelf}} aria-current="true"{{end}}>{{t $l "nav.library"}}{{with $v.MusicUpkeep}} {{num $l .}}{{end}}</a>{{range $v.Books}}<a href="{{careURL .}}"{{if eq . $v.Shelf}} aria-current="true"{{end}}>{{if eq (len $v.Books) 1}}{{t $l "nav.books"}}{{else}}{{.}}{{end}}{{with (index $v.Menu.Books .).All}} {{num $l .}}{{end}}</a>{{end}}</nav>{{end}}</div>{{end}}
 
 {{/* care-finds lists what needs work, by kind with its number: (language, findings, the kind listed, address of the page). */}}

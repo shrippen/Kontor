@@ -35,6 +35,7 @@ const (
 	stopTimeout   = 20 * time.Second
 	healthTimeout = 4 * time.Second
 	backupLook    = time.Hour
+	cutLook       = time.Minute
 )
 
 func main() {
@@ -56,6 +57,7 @@ func (a *app) serve(ctx context.Context) error {
 
 	defer a.tellNavidrome(ctx)()
 	defer a.getAlbums(ctx)()
+	go a.noteCut(ctx)
 	go a.backup(ctx)
 	go a.rescan(ctx)
 	go a.checkSound(ctx)

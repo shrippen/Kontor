@@ -66,7 +66,12 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 	}
 
 	s.keepLanes(shut)
+	s.forget(current, shut.Set())
 	if err := s.keepShut(shut, stored, now); err != nil {
+		return nil, err
+	}
+	// Before the searches, so that a row comes with its picture.
+	if err := s.keepCovers(ctx, now, current, shut); err != nil {
 		return nil, err
 	}
 
@@ -90,14 +95,19 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		}
 	}
 
-	var gone []string
+	return current, s.matches.Drop(goneFrom(stored, current, shut))
+}
+
+// goneFrom lists the folders of what is kept that are gone from the inbox; one
+// that cannot be looked into is not gone.
+func goneFrom[T any](kept map[string]T, current map[string]model.Found, shut model.Shut) (gone []string) {
 	set := shut.Set()
-	for folder := range stored {
+	for folder := range kept {
 		if _, ok := current[folder]; !ok && !set.Touches(folder) {
 			gone = append(gone, folder)
 		}
 	}
-	return current, s.matches.Drop(gone)
+	return gone
 }
 
 // hearAgain searches a folder again whose sound could not be asked about,
@@ -116,6 +126,9 @@ func (s *Service) hearAgain(ctx context.Context, f model.Found, now time.Time, l
 
 // complete adds to a stored search what was not kept when it was made.
 func (s *Service) complete(ctx context.Context, f model.Found) error {
+	if isBootleg(f.Folder) {
+		s.readBootleg(f)
+	}
 	if err := s.keepAlbums(f); err != nil {
 		return err
 	}
@@ -227,6 +240,7 @@ func same(last, now model.Found) bool {
 func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time) (outcome, error) {
 	found.Searched, found.Tries = now, 1
 	if isBootleg(found.Folder) {
+		s.readBootleg(found)
 		return notAsked, s.keepFound(ctx, found) // listed, never searched
 	}
 	taken, err := s.takenFrom(found.Folder)

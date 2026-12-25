@@ -19,14 +19,13 @@ type careData struct {
 	Hints    int
 	Blocks   []books.Block // what holds the inbox
 	Held     []reason      // see holdups
-	Failing  []failing
-	NotOver  model.NotOver
-	Halts    []books.Halt // see toTell
+	Halts    []books.Halt  // see toTell
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []model.BookHint
 	More     string // link to the next rows, or ""
 	fixData
+	troubles
 }
 
 // rankOf puts the findings with something to press first.
@@ -79,11 +78,7 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if data.Failing, err = s.failing(); err != nil {
-		s.fail(w, err)
-		return
-	}
-	if data.NotOver, err = s.history.NotOver(); err != nil {
+	if data.troubles, err = s.troubles(); err != nil {
 		s.fail(w, err)
 		return
 	}
