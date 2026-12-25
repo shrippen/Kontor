@@ -107,7 +107,7 @@ func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, pas
 	mux.HandleFunc("POST /eingang/teilen", s.split)
 	mux.HandleFunc("POST /eingang/suchen-alle", s.searchAll)
 	mux.HandleFunc("POST /eingang/quelle", s.source)
-	mux.HandleFunc("POST /eingang/hochladen", s.upload)
+	mux.HandleFunc("POST "+uploadPath, s.upload)
 	mux.HandleFunc("GET "+historyPath, s.historyPage)
 	mux.HandleFunc("GET "+historyPath+"/{id}", s.changePage)
 	mux.HandleFunc("POST "+historyPath+"/{id}/zuruecknehmen", s.undo)
@@ -127,7 +127,7 @@ func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, pas
 	s.arrivalRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
-	return http.NewCrossOriginProtection().Handler(s.guard(mux))
+	return limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout)
 }
 
 // parse reads every page together with the frame around it, once: they are part
