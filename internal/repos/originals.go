@@ -53,6 +53,28 @@ func (r *Originals) All() ([]model.Original, error) {
 	return out, rows.Err()
 }
 
+// Retired returns the names of the originals a change of any library moved to
+// the trash and nobody took back.
+func (r *Originals) Retired() ([]string, error) {
+	prefix := model.Place{Root: model.RootBackup}.String() // of Change.Folder
+	rows, err := r.db.Query("SELECT substr(folder, length(?1) + 1) FROM changes WHERE kind = ?2 AND state = ?3 AND instr(folder, ?1) = 1",
+		prefix, model.ChangeShelve, model.StateApplied)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
 // Put replaces an original.
 func (r *Originals) Put(one model.Original) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {

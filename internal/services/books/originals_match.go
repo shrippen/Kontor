@@ -19,6 +19,8 @@ import (
 //	                                         │              └─ the same authors and title
 //	only one book and only one original fit ─┘
 //
+// Authors and title are no proof where several books or originals have them.
+//
 // Books are found by ASIN, name and length, never by comparing all with all.
 
 const (
@@ -62,6 +64,7 @@ const (
 	WhyNoProof   MatchWhy = "noproof"   // the length fits, nothing else
 	WhyConflict  MatchWhy = "conflict"  // its tags speak of another book or edition
 	WhyBooks     MatchWhy = "books"     // several books fit
+	WhyNamesakes MatchWhy = "namesakes" // authors and title alone, and others have them
 	WhyOriginals MatchWhy = "originals" // several originals fit the book
 	WhyLibraries MatchWhy = "libraries" // not every library is read in full
 )
@@ -291,15 +294,19 @@ func (x index) proof(from source, i int) proof {
 type judged struct {
 	Match
 	proven []int
+	byName string // the key of authors and title, if nothing else proves it
 }
 
 // match assigns every original to the books.
 func match(originals []model.Original, books []shelved, all coverage) []Match {
 	x := indexOf(books)
 	found := make([]judged, len(originals))
-	claims := map[int]int{} // how many originals have length and proof for a book
+	claims := map[int]int{}   // how many originals have length and proof for a book
+	names := map[string]int{} // how many have these authors and title
 	for i, one := range originals {
-		found[i] = x.judge(sumUp(one), all)
+		from := sumUp(one)
+		names[from.name]++
+		found[i] = x.judge(from, all)
 		for _, book := range found[i].proven {
 			claims[book]++
 		}
@@ -307,8 +314,12 @@ func match(originals []model.Original, books []shelved, all coverage) []Match {
 
 	out := make([]Match, len(found))
 	for i, one := range found {
-		if one.Kind == MatchSure && claims[one.proven[0]] > 1 {
+		switch {
+		case one.Kind != MatchSure:
+		case claims[one.proven[0]] > 1:
 			one.Kind, one.Why = MatchUnsure, WhyOriginals
+		case one.byName != "" && names[one.byName] > 1:
+			one.Kind, one.Why = MatchUnsure, WhyNamesakes
 		}
 		out[i] = one.Match
 	}
@@ -347,6 +358,9 @@ func (x index) judge(from source, all coverage) judged {
 	}
 	if out.Why == "" {
 		out.Kind = MatchSure
+		if x.nameOnly(from, out.proven[0]) {
+			out.byName = from.name
+		}
 	}
 
 	shown := out.proven
@@ -395,6 +409,12 @@ func severalIn(from source) bool {
 	return titles || authors || other
 }
 
+// nameOnly says whether authors and title are all that proves a book.
+func (x index) nameOnly(from source, i int) bool {
+	found := x.proof(from, i)
+	return !found.asin && !found.chapters
+}
+
 // doubt is why the one book with length and proof is not sure after all, or "".
 func (x index) doubt(from source, i int, all coverage) MatchWhy {
 	found := x.proof(from, i)
@@ -405,6 +425,8 @@ func (x index) doubt(from source, i int, all coverage) MatchWhy {
 	switch {
 	case other || elsewhere:
 		return WhyConflict
+	case x.nameOnly(from, i) && len(x.name[from.name]) > 1:
+		return WhyNamesakes
 	case from.guess:
 		return WhyEstimated
 	case all != allRead:

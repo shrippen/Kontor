@@ -16,6 +16,10 @@ import (
 // ErrNoBackup means kontor.yaml names no folder of originals.
 var ErrNoBackup = errors.New("no folder of originals")
 
+// errNoneLeft means that backup lost at once all the originals that are known,
+// and not by Kontor: another disk, or one not mounted, in its place.
+var errNoneLeft = errors.New("none of the known originals is in backup; is it mounted?")
+
 // backup is the folder of the originals and its catalogue.
 type backup struct {
 	store   *repos.Originals
@@ -30,7 +34,8 @@ func (s *Service) UseOriginals(store *repos.Originals, folders files.Folders) {
 
 // ScanOriginals reads every original that is new, has changed or could not be
 // read, drops those that are gone and returns how many it read. It writes to no
-// file. Stopped halfway, the next goes on from there.
+// file. Stopped halfway, the next goes on from there. An error and no change if
+// all that was known is gone at once, see stillThere.
 func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 	if s.backup == nil {
 		return 0, ErrNoBackup
@@ -44,6 +49,9 @@ func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 	}
 	stored, err := s.backup.store.All()
 	if err != nil {
+		return 0, err
+	}
+	if err := s.backup.stillThere(stored, now); err != nil {
 		return 0, err
 	}
 	before := map[string]model.Original{}
@@ -74,6 +82,27 @@ func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 		gone = append(gone, name)
 	}
 	return read, s.backup.store.Drop(gone)
+}
+
+// stillThere is errNoneLeft if none of the known originals is found, unless
+// Kontor retired each of them.
+func (b *backup) stillThere(known, now []model.Original) error {
+	found := map[string]bool{}
+	for _, one := range now {
+		found[one.Name] = true
+	}
+	if slices.ContainsFunc(known, func(one model.Original) bool { return found[one.Name] }) {
+		return nil
+	}
+
+	retired, err := b.store.Retired()
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(known, func(one model.Original) bool { return !slices.Contains(retired, one.Name) }) {
+		return errNoneLeft
+	}
+	return nil
 }
 
 // unchanged says whether an original is as it was read: the same files by size

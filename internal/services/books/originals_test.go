@@ -12,9 +12,11 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/testkit"
 )
@@ -204,5 +206,54 @@ func TestScanNoBackup(t *testing.T) {
 	}
 	if found, err := s.Originals(); err != nil || !strings.HasPrefix(toldMatches(found)[0], "notes.txt") {
 		t.Errorf("forgotten: %+v, %v", found, err)
+	}
+}
+
+// A backup that lost all that is known at once is not mounted, or another disk:
+// the catalogue stays. What Kontor retired may be gone.
+func TestScanEmptied(t *testing.T) {
+	folders, d := testkit.Folders(t), testkit.Database(t)
+	folders[model.RootBackup] = t.TempDir()
+	s := New([]Library{libraryOn(d, novels, folders)})
+	s.UseOriginals(repos.NewOriginals(d), folders)
+	backup, changes := folders[model.RootBackup], repos.NewChanges(d).Of(novels)
+	for _, name := range []string{"Fog.txt", "Sea.txt"} {
+		write(t, filepath.Join(backup, name), "x")
+	}
+	readOriginals(t, s, 2)
+
+	// refused scans, and says how many originals are still known.
+	refused := func(what string) {
+		t.Helper()
+		_, err := s.ScanOriginals(context.Background())
+		found, readErr := s.Originals()
+		if !errors.Is(err, errNoneLeft) || readErr != nil || len(found) != 2 {
+			t.Errorf("%s: %v, %d known, %v", what, err, len(found), readErr)
+		}
+	}
+	retired := func(name string, state model.ChangeState) {
+		t.Helper()
+		change, err := plan.Retire(name, []plan.Held{{Sum: "s"}}, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		change.State = state
+		if _, err := changes.Add(change); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.RemoveAll(filepath.Join(backup, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	retired("Fog.txt", model.StateApplied)
+	retired("Sea.txt", model.StateUndone) // taken back, so it should be there
+	refused("empty")
+	write(t, filepath.Join(backup, "other.txt"), "x")
+	refused("another disk")
+
+	retired("Sea.txt", model.StateApplied)
+	if got := readOriginals(t, s, 1); !slices.Equal(got, []string{"other.txt none noaudio"}) {
+		t.Errorf("after all were retired: %q", got)
 	}
 }
