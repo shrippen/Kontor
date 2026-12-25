@@ -57,6 +57,7 @@ const (
 	TagDate              = "DATE"
 	TagDisc              = "DISCNUMBER"
 	TagDiscSubtitle      = "DISCSUBTITLE"
+	TagDiscTotal         = "DISCTOTAL"
 	TagGenre             = "GENRE"
 	TagLabel             = "LABEL"
 	TagLanguage          = "LANGUAGE"

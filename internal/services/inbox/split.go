@@ -157,7 +157,7 @@ func (s *Service) splitLocked(ctx context.Context, f model.Found, seen string) e
 
 	stale, err := s.split(f)
 	if err != nil {
-		return s.outcome(ctx, f, "split", err, retryNever)
+		return s.outcome(ctx, f, workSplit, err, retryNever)
 	}
 	slog.Info("album split done", "folder", f.Folder)
 	return s.matches.Drop(stale)

@@ -93,7 +93,7 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 	// before the albums were kept has none: they come from the files.
 	if f.Albums == nil {
 		if f.Albums, err = s.albumsOf(f.Folder); err != nil {
-			return s.outcome(ctx, f, "import", err, retryLater)
+			return s.outcome(ctx, f, workImport, err, retryLater)
 		}
 		if err := s.matches.Set(f); err != nil {
 			return err
@@ -170,12 +170,12 @@ func ready(found, current map[string]model.Found, now time.Time, rules Rules) []
 // the folder has been quiet: sure, whole and without a problem. A folder moved there
 // is searched first.
 func takes(f model.Found, sure int) bool {
-	return strings.HasPrefix(f.Folder, autoLane+"/") && f.Problem == "" && !mixed(f) && whole(f) && isSure(f, sure) && f.Tries != unsearched
+	var best model.Candidate
+	if len(f.Candidates) > 0 {
+		best = f.Candidates[0]
+	}
+	return len(doubts(f, best, sure)) == 0
 }
-
-// whole says whether every file of a folder was checked and is not damaged
-// (E-13). What could not be checked waits for the owner.
-func whole(f model.Found) bool { return f.Damaged != nil && len(f.Damaged) == 0 }
 
 // mixed says whether the files of a folder belong to several albums (E-12).
 func mixed(f model.Found) bool { return len(f.Albums) > 1 }
@@ -204,7 +204,7 @@ func sureOne(c model.Candidate, sure int) bool {
 // ctx ending and a library that cannot be written stop the pass.
 func (s *Service) importOne(ctx context.Context, f model.Found, release string) error {
 	if err := s.importAs(ctx, f.Folder, release); err != nil {
-		return s.outcome(ctx, f, "import", err, retryLater)
+		return s.outcome(ctx, f, workImport, err, retryLater)
 	}
 	slog.Info("album import done", "folder", f.Folder)
 
@@ -222,6 +222,27 @@ const (
 	// failure is shown as the folder's problem.
 	retryNever
 )
+
+// The kinds of work on an album; the problem of a failed one begins with its
+// name: "import: no space".
+const (
+	workImport  = "import"
+	workPreview = "preview"
+	workMove    = "move"
+	workDelete  = "delete"
+	workSplit   = "split"
+)
+
+// Attempted says whether the folder's problem is one of work tried on the album,
+// not of its search, nor why a pass left it, nor what an import left behind.
+func (r Result) Attempted() bool {
+	if r.Problem == leftProblem {
+		return false
+	}
+
+	what, _, _ := strings.Cut(r.Problem, ":")
+	return slices.Contains([]string{workImport, workPreview, workMove, workDelete, workSplit}, what)
+}
 
 // outcome handles the end of the work "what" on one album. ctx ending and
 // a library that cannot be written stop the pass. A failure to reach

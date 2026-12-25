@@ -71,7 +71,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Tags ändern** | Ganzes Album, darunter eine Zeile je Titel. Vorschau: was bei allen gleich ist, einmal; der Rest je Titel |
 | **Hörbücher** | Coverwand mit Suche, einzeln oder nach Reihe |
 | **Buch** | Kopf mit Befunden als Weg zur Wartung, Kapitel (ab zehn eingeklappt), weitere Bände, Dateien |
-| **Eingang** | Reiter je Ordner: `auto`, `preview`, `prepare`, `bootleg`. Links die Alben, rechts der Vergleich |
+| **Eingang** | Reiter Alle, Musik, Hörbücher; Blöcke „Bereit“, „Braucht dich“, „In Arbeit“. Je Zeile Cover, Name, Etikett, ein Knopf; der Rest dahinter. Ein Knopf für alle nimmt nur Alben ohne Warnung |
 | **Neues** | Erschienen und Angekündigt als Cover · Beobachtet: Suche oben, dann die Künstler, dann Vorschläge · Holen: Warteschlange, Durchgefallenes, Plugins |
 | **Diskografie** | Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
 | **Eintragen** | Drei Schritte: Quellen, Abweichungen (nur was nicht einig ist), Absenden; der fertige Eintrag steht daneben, alle Angaben zum Aufklappen |

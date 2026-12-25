@@ -188,7 +188,7 @@ func (s *Service) AskSearches(folders []string) (taken, skipped int, err error) 
 	if !s.Writes() {
 		return 0, 0, ErrReadOnly
 	}
-	return askEach(folders, s.askSearch)
+	return s.askEach(folders, s.askSearch)
 }
 
 func (s *Service) askSearch(folder string) error {

@@ -1,6 +1,6 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}{{$v := .}}{{$free := and .Writes (not .Problem) (not .Building) (not .Storing) (not .Open)}}{{$locked := or .Storing .Open}}
 <div class="page-head"><div><h1 class="page-title">{{if or .Problem (not .Wanted.Title)}}{{t $l "arrival.title"}}{{else}}{{.Wanted.Title}}{{end}}</h1>
-<p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a> · <code>{{.Folder}}</code> · {{t $l "arrival.for" .Library}}</p></div></div>
+<p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a> · {{t $l "arrival.for" .Library}}{{if .Length}} · {{clock .Length}}{{end}} · <code>{{.Folder}}</code></p></div></div>
 <div class="stack">
 {{if not .Problem}}{{/* The first button of a form is the one Enter presses: it must not take the book in. */}}<button form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate hidden></button>{{end}}
 {{if .Refused}}<p class="callout callout-warn" role="alert">{{t $l (print "arrival.refused." .Refused)}}</p>{{end}}
@@ -14,37 +14,12 @@
 {{if .Apart}}<p class="callout callout-warn">{{t $l "arrival.apart"}}</p>{{end}}
 {{if and .Unheard (not .Problem)}}<div class="callout callout-warn">{{t $l "arrival.unheard"}}<ul>{{range .Unheard}}<li><code>{{.}}</code></li>{{end}}</ul></div>{{end}}
 
-{{if .Storing}}<p class="callout" role="status">{{t $l "arrival.storing"}} <a href="/eingang">{{t $l "nav.inbox"}}</a></p>
-{{else if .Building}}<section class="callout" data-scan="{{arrivalURL "/stand" .Folder}}" aria-live="polite" data-of="{{t $l "arrival.joining" "%r"}}" data-done="{{t $l "arrival.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
-  <div class="detail-progress"><div class="progress-bar{{if not .State.Total}} is-indeterminate{{end}}"><i style="--p:{{percent .State.Read .State.Total}}%"></i></div>
-  <span><span data-scan-text>{{if .State.Total}}{{t $l "arrival.joining" (num $l .State.Read)}}{{else}}{{t $l "arrival.building"}}{{end}}</span> <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate data-scan-reload hidden>{{t $l "arrival.reload"}}</button></span></div>
-  <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/abbrechen" formnovalidate>{{t $l "arrival.stop"}}</button>
-</section>
-<script src="/static/kontor.js" defer></script>
-{{else if and .Steps (not .Problem)}}<section><h2 class="h-label">{{t $l "inbox.preview"}}</h2>
-  <div class="stack reasons">{{template "steps" (list $l .Steps)}}
-  <p class="sub">{{t $l "inbox.originals" (num $l .Originals)}}</p>
-  {{if .Writes}}<div class="btn-row"><button class="btn btn-accent" form="buch" formaction="/eingang/hoerbuch/einlagern" formnovalidate name="change" value="{{.Change.ID}}">{{t $l "inbox.store"}}</button></div>{{end}}</div></section>{{end}}
+</div>
 
-{{if not .Problem}}<section><h2 class="h-label">{{t $l "arrival.fields"}}</h2>
-  <div class="stack"><p class="sub">{{t $l "arrival.fields.hint"}}</p>
-  <form id="buch" class="panel-grid" method="post" action="/eingang/hoerbuch/vorschau"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="gesehen" value="{{.Seen}}">{{range $name, $hash := .Shown}}<input type="hidden" name="war.{{$name}}" value="{{$hash}}">{{end}}{{with .Fields}}
-    <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel"{{if $locked}} disabled{{end}} value="{{.title}}" maxlength="500" autocomplete="off" required></label>
-    <label class="field"><span class="field-label">{{t $l "arrival.authors"}}</span><input class="input" name="autoren"{{if $locked}} disabled{{end}} value="{{.authors}}" maxlength="1000" autocomplete="off" required></label>
-    <label class="field"><span class="field-label">{{t $l "arrival.narrators"}}</span><input class="input" name="sprecher"{{if $locked}} disabled{{end}} value="{{.narrators}}" maxlength="1000" autocomplete="off"></label>
-    <label class="field"><span class="field-label">{{t $l "books.sort.series"}}</span><input class="input" name="reihe"{{if $locked}} disabled{{end}} value="{{.series}}" maxlength="500" autocomplete="off"></label>
-    <label class="field"><span class="field-label">{{t $l "arrival.part"}}</span><input class="input" name="teil"{{if $locked}} disabled{{end}} value="{{.part}}" maxlength="20" autocomplete="off"></label>
-    <label class="field"><span class="field-label">{{t $l "col.year"}}</span><input class="input" name="jahr"{{if $locked}} disabled{{end}} value="{{.year}}" pattern="[1-9]\d{3}" inputmode="numeric" autocomplete="off"></label>
-    <label class="field"><span class="field-label">ASIN</span><input class="input" name="asin"{{if $locked}} disabled{{end}} value="{{.asin}}" pattern="[A-Za-z0-9]{10}" autocomplete="off"></label>
-    <label class="field"><span class="field-label">{{t $l "arrival.language"}}</span><input class="input" name="sprache"{{if $locked}} disabled{{end}} value="{{.language}}" maxlength="50" autocomplete="off"></label>
-    <label class="field wide"><span class="field-label">{{t $l "book.about"}}</span><textarea class="input arrival-text" name="beschreibung"{{if $locked}} disabled{{end}} rows="8">
-{{.about}}</textarea></label>{{end}}
-    {{if and .Writes (not .Building) (not .Storing) (not .Open)}}<div class="btn-row wide"><button class="btn{{if not .Steps}} btn-accent{{end}}">{{if .Steps}}{{t $l "arrival.again"}}{{else}}{{t $l "inbox.preview"}}{{end}}</button></div>
-    {{else if not .Writes}}<p class="sub wide">{{t $l "arrival.readonly"}}</p>{{end}}
-  </form></div></section>{{end}}
-
+<div class="entry-layout">
+<div class="stack">
 {{if and (not .Problem) .Asks (not .Building) (not .Storing) (not .Open)}}<section id="audible"><h2 class="h-label">{{t $l "arrival.data"}}</h2>
-  <div class="stack"><p class="sub">{{t $l "arrival.data.hint"}}</p>
+  <div class="stack"><details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l "arrival.data.hint"}}</p></details>
   {{if .Asking}}<p class="callout" role="status">{{t $l "arrival.data.asking"}} <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate>{{t $l "arrival.reload"}}</button></p>
   {{else}}{{if .WhyNot}}<p class="callout callout-warn">{{t $l (print "arrival.data.not." .WhyNot)}}</p>
   {{else if .Unasked}}<p class="callout callout-warn">{{t $l (print "arrival.data.failed." .Unasked)}} {{t $l "arrival.data.byhand"}}</p>{{end}}
@@ -83,24 +58,66 @@
       <td data-label="{{t $l "inbox.action"}}">{{if not $v.Asking}}<button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/holen" formnovalidate name="treffer" value="{{.ASIN}}" aria-label="{{t $l "arrival.data.pick.of" .Title}}">{{t $l "arrival.data.pick"}}</button>{{end}}</td>
     </tr>{{end}}</tbody></table></div>{{end}}{{end}}</div></section>{{end}}
 
-{{if .Parts}}<section><h2 class="h-label">{{t $l "arrival.parts"}}</h2>
+
+{{if not .Problem}}<form id="buch" class="stack" method="post" action="/eingang/hoerbuch/vorschau" novalidate><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="gesehen" value="{{.Seen}}">{{range $name, $hash := .Shown}}<input type="hidden" name="war.{{$name}}" value="{{$hash}}">{{end}}
+  <p class="sub">{{t $l "arrival.fields.hint"}}</p>{{with .Fields}}
+  <div class="detail-pair">
+    <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel"{{if $locked}} disabled{{end}} value="{{.title}}" maxlength="500" autocomplete="off" required></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.authors"}}</span><input class="input" name="autoren"{{if $locked}} disabled{{end}} value="{{.authors}}" maxlength="1000" autocomplete="off" required></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.narrators"}}</span><input class="input" name="sprecher"{{if $locked}} disabled{{end}} value="{{.narrators}}" maxlength="1000" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "col.year"}}</span><input class="input" name="jahr"{{if $locked}} disabled{{end}} value="{{.year}}" pattern="[1-9]\d{3}" inputmode="numeric" autocomplete="off"></label>
+  </div>
+  <details class="fold"{{if $v.Odd}} open{{end}}><summary>{{t $l "arrival.rare"}}</summary><div class="panel-grid">
+    <label class="field"><span class="field-label">{{t $l "books.sort.series"}}</span><input class="input" name="reihe"{{if $locked}} disabled{{end}} value="{{.series}}" maxlength="500" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.part"}}</span><input class="input" name="teil"{{if $locked}} disabled{{end}} value="{{.part}}" maxlength="20" autocomplete="off"></label>
+    <label class="field"><span class="field-label">ASIN</span><input class="input" name="asin"{{if $locked}} disabled{{end}} value="{{.asin}}" pattern="[A-Za-z0-9]{10}" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.language"}}</span><input class="input" name="sprache"{{if $locked}} disabled{{end}} value="{{.language}}" maxlength="50" autocomplete="off"></label>
+  </div></details>
+  <details class="fold"><summary>{{t $l "book.about"}}{{if not .about}} <span class="sub">{{t $l "arrival.empty"}}</span>{{end}}</summary><label class="field"><span class="sr-only">{{t $l "book.about"}}</span><textarea class="input arrival-text" name="beschreibung"{{if $locked}} disabled{{end}} rows="8">
+{{.about}}</textarea></label></details>{{end}}
+</form>
+<script src="/static/book.js" defer></script>{{end}}
+
+{{if .Parts}}<details class="fold"><summary>{{many $l "arrival.audio" (len .Parts)}}</summary>
+  <h2 class="h-label">{{t $l "arrival.parts"}}</h2>
   {{if not .Problem}}<p class="sub">{{if .Joins}}{{t $l "arrival.joins"}}{{else}}{{t $l "arrival.asis"}}{{end}}</p>{{end}}
   <div class="table-wrap"><table class="table"><thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "folders.file"}}</th><th class="num">{{t $l "folders.size"}}</th></tr></thead><tbody>
   {{range $i, $f := .Parts}}<tr><td class="num">{{add $i 1}}</td><td>{{$f.Name}}{{if $f.Problem}} <span class="pill" data-state="bad">{{t $l "album.broken"}}</span>{{end}}</td><td class="num">{{size $l $f.Size}}</td></tr>{{end}}
-  </tbody></table></div></section>{{end}}
-{{if or .Chapters .Chosen}}<section><h2 class="h-label">{{t $l "book.chapters"}}</h2>
+  </tbody></table></div></details>{{end}}
+{{if or .Chapters .Chosen}}<section>
   {{if and .Chosen .Joins}}{{template "chapters" (list $l .Chosen.Chapters)}}<p class="sub">{{t $l "arrival.data.taken"}}</p>
   {{if $free}}<div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/eigenes" formnovalidate name="was" value="chapters">{{t $l "arrival.data.own.chapters"}}</button></div>{{end}}
   {{else}}{{template "chapters" (list $l .Chapters)}}{{end}}</section>{{end}}
-{{if and (or .Others .Aside) (not .Problem)}}<section><h2 class="h-label">{{t $l "arrival.others"}}</h2>
+{{if and (or .Others .Aside) (not .Problem)}}<details class="fold"><summary>{{t $l "arrival.others"}}</summary>
   <p class="sub">{{t $l "arrival.others.hint"}}</p>
   <ul>{{range .Others}}<li><code>{{.Name}}</code>{{if and (eq .Name $v.CoverFrom) (not $v.Wanted.Cover)}} <span class="pill" data-state="ok">{{t $l "arrival.cover"}}</span>{{end}}</li>{{end}}</ul>
-  {{if .Aside}}<details class="fold"><summary>{{t $l "arrival.aside" (num $l (len .Aside))}}</summary><ul>{{range .Aside}}<li><code>{{.}}</code></li>{{end}}</ul></details>{{end}}</section>{{end}}
-{{if .Wanted.Cover}}<section><h2 class="h-label">{{t $l "arrival.cover"}}</h2><div class="stack"><div class="arrival-cover"><span class="cover-art"><img src="{{offeredURL .Folder .Wanted.Cover}}" alt=""></span></div><p class="sub">{{t $l "arrival.data.taken"}}</p>
-  {{if $free}}<div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/eigenes" formnovalidate name="was" value="cover">{{if .Color}}{{t $l "arrival.data.own.cover"}}{{else}}{{t $l "arrival.data.no.cover"}}{{end}}</button></div>{{end}}</div></section>
-{{else if .Color}}<section><h2 class="h-label">{{t $l "arrival.cover"}}</h2><div class="arrival-cover">{{template "picture" (list .Color (arrivalURL "/cover" .Folder))}}</div></section>{{end}}
+  {{if .Aside}}<details class="fold"><summary>{{t $l "arrival.aside" (num $l (len .Aside))}}</summary><ul>{{range .Aside}}<li><code>{{.}}</code></li>{{end}}</ul></details>{{end}}</details>{{end}}
+</div>
+{{template "arrival-goal" (list $l . $free)}}
 </div>
 {{end}}{{end}}
+
+{{/* arrival-goal is how the book will lie in the library, with the one button that brings it there: (language, page, whether it may be changed). */}}
+{{define "arrival-goal"}}{{$l := index . 0}}{{$free := index . 2}}{{with index . 1}}{{$v := .}}<aside class="entry-result detail-card stack" id="ziel" aria-labelledby="ziel-titel">
+  <h2 class="h-label" id="ziel-titel">{{t $l "arrival.goal"}}</h2>
+  {{if .Wanted.Cover}}<div class="arrival-cover"><span class="cover-art"><img src="{{offeredURL .Folder .Wanted.Cover}}" alt="{{t $l "arrival.cover"}}"></span></div><p class="sub">{{t $l "arrival.data.taken"}}</p>
+  {{if $free}}<div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/eigenes" formnovalidate name="was" value="cover">{{if .Color}}{{t $l "arrival.data.own.cover"}}{{else}}{{t $l "arrival.data.no.cover"}}{{end}}</button></div>{{end}}
+  {{else if .Color}}<div class="arrival-cover">{{template "picture" (list .Color (arrivalURL "/cover" .Folder))}}</div>{{end}}
+  {{if and .Goal (not .Problem)}}<p class="arrival-goal"><code>{{range parts (dir .Goal)}}{{.}}/{{end}}</code><br><code><ins>{{base .Goal}}</ins></code><br><span class="sub">{{t $l "arrival.into.m4b"}}{{if or .Wanted.Cover .Color}}, {{t $l "arrival.into.cover"}}{{end}}{{if .Wanted.Description}}, {{t $l "arrival.into.about"}}{{end}}</span></p>{{end}}
+  {{if .Storing}}<p class="callout" role="status">{{t $l "arrival.storing"}} <a href="/eingang">{{t $l "nav.inbox"}}</a></p>
+  {{else if .Building}}<section class="callout" data-scan="{{arrivalURL "/stand" .Folder}}" aria-live="polite" data-of="{{t $l "arrival.joining" "%r"}}" data-done="{{t $l "arrival.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+    <div class="detail-progress"><div class="progress-bar{{if not .State.Total}} is-indeterminate{{end}}"><i style="--p:{{percent .State.Read .State.Total}}%"></i></div>
+    <span><span data-scan-text>{{if .State.Total}}{{t $l "arrival.joining" (num $l .State.Read)}}{{else}}{{t $l "arrival.building"}}{{end}}</span> <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate data-scan-reload hidden>{{t $l "arrival.reload"}}</button></span></div>
+    <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/abbrechen" formnovalidate>{{t $l "arrival.stop"}}</button>
+  </section>
+  <script src="/static/kontor.js" defer></script>
+  {{else if not .Problem}}
+  {{if .Steps}}{{if .Writes}}<div class="btn-row"><button class="btn btn-accent" form="buch" formaction="/eingang/hoerbuch/einlagern" formnovalidate name="change" value="{{.Change.ID}}">{{t $l "inbox.store"}}</button></div>{{end}}
+  <p class="sub">{{many $l "inbox.originals" .Originals}}</p>
+  <details class="fold"><summary>{{t $l "arrival.steps" (num $l (len .Steps))}}</summary><div class="stack reasons">{{template "steps" (list $l .Steps)}}</div></details>{{end}}
+  {{if and .Writes (not .Open)}}<div class="btn-row"><button class="btn{{if .Steps}} btn-outline btn-sm{{else}} btn-accent{{end}}" form="buch">{{if .Steps}}{{t $l "arrival.again"}}{{else}}{{t $l "inbox.preview"}}{{end}}</button></div>
+  {{else if not .Writes}}<p class="sub">{{t $l "arrival.readonly"}}</p>{{end}}{{end}}
+</aside>{{end}}{{end}}
 
 {{/* chapters folds a list of chapters: their number, then each with its start. */}}
 {{define "chapters"}}{{$l := index . 0}}{{$c := index . 1}}<details class="fold"><summary>{{num $l (len $c)}} {{t $l "book.chapters"}}</summary><ol>{{range $c}}<li>{{.Title}} <span class="sub num">{{clock .Start}}</span></li>{{end}}</ol></details>{{end}}

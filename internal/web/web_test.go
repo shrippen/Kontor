@@ -762,7 +762,7 @@ func TestInboxPage(t *testing.T) {
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 
 	_, body := get(t, server, "/eingang", "de")
-	for _, want := range []string{"5 Ordner in auto", "Bootleg: behält seine Tags", "Fog – Ann (2001)", "97 %", ">sicher<", "Sea – Bo", ">wählen<", "no audio files", `data-label="Weitere">1<`, `94 % <span class="pill" data-state="warn">`} {
+	for _, want := range []string{"5 Ordner in auto", "Bootleg: behält seine Tags", "Fog – Ann (2001)", "97 %", ">sicher<", "Sea – Bo", ">wählen<", "no audio files", `Weitere: 1<`, `· 94 %</span></div>`, `data-state="warn">wählen<`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%q missing:\n%s", want, body)
 		}

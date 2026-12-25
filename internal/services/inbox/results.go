@@ -39,6 +39,9 @@ type Result struct {
 	onward    bool              // without a job, Kontor gets on with it by itself
 	Bootleg   bool              // from bootleg: never searched, keeps its own tags (E-03)
 	There     *There            // the album of the library it is in already, with both sounds (E-10); nil if none
+	release   model.Candidate   // the release it stands for, see chosen
+	short     bool              // the preview lacks tracks of that release (E-09)
+	shut      bool              // folders of the library cannot be read, see importSure
 }
 
 // Hit says whether an album that waited in prepare has a sure release now
@@ -63,6 +66,11 @@ func (s *Service) Results() ([]Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.resultsOf(found)
+}
+
+// resultsOf is Results of these searches.
+func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 	folders := make([]string, 0, len(found))
 	for folder := range found {
 		folders = append(folders, folder)
@@ -106,6 +114,8 @@ func (s *Service) Results() ([]Result, error) {
 	}
 	for i, row := range rows {
 		out[i].There = thereIn(row.r, row.planned, cat)
+		out[i].release = chosen(row.r, row.planned)
+		out[i].short = out[i].Seen() != 0 && len(row.planned.Joins) == 0 && short(row.planned, checkOf(row.r.Candidates, out[i].release))
 	}
 	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
 	return out, nil
@@ -115,7 +125,7 @@ func (s *Service) Results() ([]Result, error) {
 // itself; stand adds what hangs on its preview. block is block, before is work as
 // it was before the state was read.
 func (s *Service) resultOf(f model.Found, state model.ChangeState, block Block, before atWork) Result {
-	r := Result{Found: f, Bootleg: isBootleg(f.Folder), Import: state}
+	r := Result{Found: f, Bootleg: isBootleg(f.Folder), Import: state, shut: block == BlockShut}
 	if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 		r.Percent = match.Percent(f.Candidates[0].Match)
 		r.Sure = isSure(f, s.rules.Sure)
@@ -144,7 +154,7 @@ func (s *Service) stand(r *Result, planned model.Preview) {
 // hang is what hangs on the preview of an askable folder.
 func (s *Service) hang(r *Result, planned model.Preview) {
 	r.PlanID = planned.ID
-	r.Stale = planned.ID != 0 && outdated(r.Found, planned)
+	r.Stale = planned.ID != 0 && s.isStale(r.Found, planned)
 	r.Computing = r.Computing || s.computing(r.Folder)
 	if planned.ID != 0 { // a preview of the owner holds the folder
 		r.Auto, r.Blocked = false, ""
@@ -171,6 +181,12 @@ func (s *Service) offer(r *Result) (model.Change, error) {
 		r.Joins = planned.Folder
 	}
 	return planned, err
+}
+
+// isStale says whether a preview of the folder holds no longer, as its row has
+// it: outdated, or written past, as an order for all found.
+func (s *Service) isStale(f model.Found, planned model.Preview) bool {
+	return outdated(f, planned) || s.orders.written(f.Folder, planned.ID)
 }
 
 // Seen is the preview the row shows for storing together with others:

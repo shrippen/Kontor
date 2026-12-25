@@ -176,7 +176,7 @@ func TestArrivalUnasked(t *testing.T) {
 	none.Set("titel", "")
 	none.Set("autoren", "")
 	none.Set("asin", "B1")
-	for what, text := range map[string]string{"suchen": "braucht es oben einen Autor", "holen": "zehn Buchstaben"} {
+	for what, text := range map[string]string{"suchen": "braucht es einen Autor", "holen": "zehn Buchstaben"} {
 		a.page(t, a.send(t, what, none), text)
 	}
 	for _, lang := range []i18n.Lang{"de", "en"} {

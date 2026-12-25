@@ -91,7 +91,7 @@ func (s *Service) show(folders []string, a ask) ([]Shelving, error) {
 }
 
 func (s *Service) askShelves(folders []string, a ask) (taken, skipped int, err error) {
-	return askEach(folders, func(folder string) error {
+	return s.askEach(folders, func(folder string) error {
 		a.folder = folder
 		return s.askShelf(a)
 	})
@@ -181,9 +181,9 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 		return err
 	}
 
-	what, to := "move", plan.InLane(f.Folder, a.lane)
+	what, to := workMove, plan.InLane(f.Folder, a.lane)
 	if a.kind == askTrash {
-		what, to = "delete", plan.InTrash(f.Folder, time.Now())
+		what, to = workDelete, plan.InTrash(f.Folder, time.Now())
 	}
 	err = s.shelve(ctx, f, to, a.kind)
 	if errors.Is(err, errWritten) {

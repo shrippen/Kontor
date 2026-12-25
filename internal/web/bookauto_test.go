@@ -78,7 +78,7 @@ func TestBookNumbers(t *testing.T) {
 		// slow (services/menu).
 		a.server = a.anew()
 		a.page(t, "/", `<b class="figure">3</b><span class="name">Im Eingang</span><span class="text">`+c.tile+`</span>`, `<span>Eingang <span class="count">3</span></span>`)
-		a.page(t, "/eingang", c.row, "Hörbücher (3)")
+		a.page(t, "/eingang", c.row, "Hörbücher 3</a>")
 	}
 }
 

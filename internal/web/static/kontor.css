@@ -109,6 +109,8 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .arrival-text{height:auto;line-height:1.5}
 .arrival-said{display:block;white-space:pre-line;max-height:16rem;overflow:auto}
 .arrival-cover{display:block;max-width:12rem}
+.arrival-goal{overflow-wrap:anywhere}
+.entry-result>.btn-row>.btn-accent{flex:1}
 .tabs+.stack{margin-top:1.4rem}
 .filter-main>#liste{margin-top:0}.filter-main>#liste>*+*{margin-top:.9rem}.pick-text>.diff{font-size:.8rem}.pick-text>small{overflow-wrap:anywhere}
 #liste .fold .status-row{grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))}
@@ -134,3 +136,17 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .tag-line{display:block}
 .ask-safe{margin-top:1.6rem}.ask-safe+.btn-row{margin-top:.7rem}
 .tag-line small{display:inline-block}
+/* The bar for many folders shows once one is ticked; it wraps on a phone. */
+.inbox-many{display:none;flex-wrap:wrap}
+main:has(input[name=pick]:checked) .inbox-many{display:flex}
+/* A row of the inbox keeps its button where it is when opened: what it opens
+   is beside the details, below the row. The buttons stand on one line. */
+.hint-card.is-row>.actions{gap:0}
+.hint-card.is-row>.actions>:is(.btn,summary){width:9.5rem;justify-content:center;color:var(--fg1)}
+.hint-card.is-row>details.actions[open]>summary{--bc:var(--fg1);background-color:var(--bg2)}
+.hint-card.is-row>.inbox-do{display:none}
+.hint-card.is-row>details.actions[open]~.inbox-do{display:flex;flex:1 1 100%;min-width:0}
+.hint-card.is-row:has(>details.actions[open]){flex-wrap:wrap}
+/* The bar stands above the menu of a phone. */
+@media(max-width:640px){.bulk-bar.inbox-many{bottom:calc(var(--h-l) + 1rem + env(safe-area-inset-bottom,0px))}}
+.entry-result.detail-card{overflow:auto}

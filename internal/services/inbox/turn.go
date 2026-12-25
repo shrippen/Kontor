@@ -159,7 +159,7 @@ func (s *Service) work(folder string) atWork {
 	return atWork{
 		computing: s.computing(folder),
 		searching: s.queue.Busy(askSearch, folder),
-		queued:    slices.ContainsFunc(stores, func(kind jobs.Kind) bool { return s.queue.Busy(kind, folder) }),
+		queued:    s.orders.holds(folder) || slices.ContainsFunc(stores, func(kind jobs.Kind) bool { return s.queue.Busy(kind, folder) }),
 		importing: s.imported() == folder,
 	}
 }

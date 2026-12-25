@@ -68,6 +68,7 @@ type Arrival struct {
 	Asks      bool          // Audible can be asked now
 	Mix       *Mix          // what its files name, if that may be several books
 	Unready   Unready       // why its preview cannot be taken in now, or ""
+	Goal      string        // where the m4b goes by the path rules, "" if the tags do not tell
 	unscanned bool          // the last scan of a library failed
 }
 
@@ -138,6 +139,9 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	out.unscanned = s.scanFailed()
 	out.Asking, out.Asks, out.Unasked = asking, s.in.Asks.Serving(), reasonOf(s.in.Asks.Err(askAudible, folder))
 	out.Unheard, out.Aside = aside(book)
+	if wanted := out.Wanted(); wanted.Title != "" && len(wanted.Authors) > 0 {
+		out.Goal, _ = lib.place(wanted) // "" also if a rule lacks a tag
+	}
 	out.Failed = queue.Err(askPreview, book.Folder)
 	if book.Plan == 0 {
 		// An undo may have stuck halfway: that is no book yet.

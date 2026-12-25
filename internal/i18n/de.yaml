@@ -468,13 +468,51 @@ signin.out: Abmelden
 signin.throttled: Zu viele falsche Passwörter in der letzten Viertelstunde. Versuch es später wieder.
 nav.upkeep: Wartung
 nav.inbox: Eingang
+inbox.background: Kontor sucht im Hintergrund.
+inbox.ready: "%s sind bereit."
+inbox.ready.one: "Eines ist bereit."
+inbox.yours: "%s brauchen dich."
+inbox.yours.one: "Eines braucht dich."
+inbox.all: Alle
+inbox.block.ready: Bereit
+inbox.block.yours: Braucht dich
+inbox.block.working: "In Arbeit: %s"
+inbox.storeall: "Alben einlagern (%s)"
+inbox.how: So arbeitet der Eingang
+inbox.check: Daten prüfen
+inbox.view: Ansehen
+inbox.assign: Zuordnen
+inbox.compare: Vergleichen
+inbox.label.replaces: "ersetzt ein Album"
+inbox.label.hung: "hängt: du musst eingreifen"
+inbox.chosen: "%s gewählt"
+inbox.empty.music: "Keine Musik wartet. Lege einen Ordner nach auto, preview, prepare oder bootleg, oder lade ihn hoch."
+inbox.empty.books: "Kein Hörbuch wartet. Lege jedes Buch als eigenen Ordner nach auto, in den Ordner, der wie seine Bibliothek heißt, etwa auto/Audiobooks."
+inbox.label.unchecked: "nicht geprüft"
+inbox.label.lacking: "Titel fehlen"
+inbox.label.taken: "Ziel belegt"
+inbox.label.tried: "letzter Versuch gescheitert"
+inbox.leftout: "Nicht eingelagert, weil inzwischen etwas dagegen spricht:"
+inbox.skipped.full: "Die Warteschlange fasst %s Aufträge. Wähle die übrigen noch einmal, sobald diese fertig sind."
+inbox.label.joins: "ergänzt"
+inbox.label.shut: "vielleicht schon da"
+inbox.why.shut: "Kontor darf einen Ordner der Bibliothek nicht lesen; das Album könnte dort schon liegen"
+inbox.libshut: "Nicht ganz eingelesen"
+inbox.single: "einzeln einlagern"
+inbox.label.damaged: beschädigt
+inbox.label.mixed: mehrere Alben
+inbox.label.there: doppelt
+inbox.label.ready: Vorschau fertig
+inbox.label.stale: Vorschau veraltet
+inbox.label.failed: Suche gescheitert
+inbox.label.bootleg: Bootleg
+inbox.label.searching: wird gesucht
+inbox.label.next: kommt als Nächstes
+inbox.book: Hörbuch
 inbox.sum: "%s Ordner in auto, preview, prepare und bootleg; in bootleg wird nicht gesucht."
 inbox.stored: "Noch im Eingang, aber schon eingelagert: %s"
 inbox.none: In auto, preview, prepare und bootleg liegt noch kein Ordner, der schon ruht.
-inbox.readonly: "Die Suche läuft im Hintergrund, sobald eine Weile nichts mehr in einen Ordner geschrieben wurde (quiet_for in kontor.yaml, sonst 30 s); ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gespeichert hat; ein Ordner, der noch nicht ruht oder den MusicBrainz noch nicht beantwortet hat, fehlt hier. Ordner in bootleg erscheinen ungesucht, innerhalb von 10 Minuten, nachdem sie ruhen. Ordner in prepare sucht Kontor immer wieder, höchstens zehn je Durchgang (alle 10 Minuten und nach jedem Schreiben in auto oder preview); viele neue erscheinen also nach und nach (Abstände: search_again in kontor.yaml, sonst nach 1, 3 und 7 Tagen, dann wöchentlich). Ein sicheres Album in auto importiert Kontor selbst, einmal. Beim Einlagern kommen die Originale in den Papierkorb; was nicht eingelagert wird, bleibt im Eingang. Jedes andere Album lagerst du in zwei Schritten ein: „Vorschau“ rechnet im Hintergrund aus, was Kontor ändern würde (Treffer wählen oder eine MusicBrainz-ID oder -Adresse eintragen), dann erscheint die Liste der Änderungen unter der Zeile, und „Einlagern“ führt genau diese Liste aus. Aufträge warten in einer Schlange; nach einem Neustart sind sie weg. Der Zustand erscheint, sobald der Import begonnen hat. Ist der Schalter „nur lesen“ an, wird nichts eingelagert und es gibt keine Knöpfe."
-inbox.folder: Ordner
-inbox.best: Bester Fund
-inbox.match: Übereinstimmung
+inbox.readonly: "Die Suche läuft im Hintergrund, sobald eine Weile nichts mehr in einen Ordner geschrieben wurde (quiet_for in kontor.yaml, sonst 30 s); ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gespeichert hat; ein Ordner, der noch nicht ruht oder den MusicBrainz noch nicht beantwortet hat, fehlt hier. Ordner in bootleg erscheinen ungesucht, innerhalb von 10 Minuten, nachdem sie ruhen. Ordner in prepare sucht Kontor immer wieder, höchstens zehn je Durchgang (alle 10 Minuten und nach jedem Schreiben in auto oder preview); viele neue erscheinen also nach und nach (Abstände: search_again in kontor.yaml, sonst nach 1, 3 und 7 Tagen, dann wöchentlich). Ein sicheres Album in auto importiert Kontor selbst, einmal. Beim Einlagern kommen die Originale in den Papierkorb; was nicht eingelagert wird, bleibt im Eingang. Jedes andere Album lagerst du in zwei Schritten ein: „Vorschau“ rechnet im Hintergrund aus, was Kontor ändern würde (Treffer wählen oder eine MusicBrainz-ID oder -Adresse eintragen), dann steht die Liste der Änderungen hinter „Ansehen“ oder „Vergleichen“, und „Einlagern“ führt genau diese Liste aus. Aufträge warten in einer Schlange; nach einem Neustart sind sie weg. Der Zustand erscheint, sobald der Import begonnen hat. Ist der Schalter „nur lesen“ an, wird nichts eingelagert und es gibt keine Knöpfe."
 inbox.others: Weitere
 inbox.searchmany: Jetzt suchen
 inbox.searching: "Wird gleich neu gesucht."
@@ -495,12 +533,12 @@ inbox.shut: "Kontor darf in %s nicht hineinsehen. Gib ihm das Recht, den Ordner 
 inbox.nothing: Nichts gefunden
 inbox.nothing.do: Nenne ein Release oder trage das Album selbst ein.
 inbox.hung: "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran, behebe die Ursache und starte Kontor neu; beim Start wird es nachgeholt."
-inbox.blocked.held: "Nicht einzulagern, solange der Hinweis oben gilt."
+inbox.blocked.held: "Nicht einzulagern, solange der Hinweis zur Bibliothek gilt."
 inbox.blocked.unchecked: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann; lade die Seite neu. Während Kontor einliest, geht das erst danach."
 inbox.blocked.reading: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann: Kontor liest gerade ein; lade die Seite neu, wenn das fertig ist."
 inbox.stalled: "Kontor kann den Eingang nicht durchsehen:"
 inbox.blocked.shut: "Nicht von selbst: Ordner der Bibliothek sind nicht lesbar (siehe Wartung)."
-inbox.blocked.refused: "Nicht von selbst: Kontor kann die Bibliothek nicht beschreiben (siehe oben)."
+inbox.blocked.refused: "Nicht von selbst: Kontor kann die Bibliothek nicht beschreiben, siehe den Hinweis dazu."
 inbox.newlibrary: "Die Bibliothek ist leer und noch nicht bestätigt: Kontor lagert nichts ein. Ist der leere Ordner richtig, führe einmal aus:"
 inbox.refused: "Kontor kann nichts einlagern:"
 inbox.action: Aktion
@@ -554,6 +592,7 @@ inbox.there: "Schon in der Bibliothek: %s"
 inbox.replace: "Ersetzen (Vorschau)"
 inbox.replaces: "%s kommt in den Papierkorb, das neue Album an seine Stelle; „Rückgängig“ holt es zurück."
 inbox.join: "Fehlende ergänzen (Vorschau)"
+inbox.originals.one: "Die Originale kommen in den Papierkorb (1 Datei)."
 inbox.originals: Die Originale kommen in den Papierkorb (%s Dateien).
 inbox.joins: "Die fehlenden Titel kommen in den Ordner %s. Was dort liegt, bleibt."
 inbox.trashed: "in den Papierkorb:"
@@ -1099,10 +1138,17 @@ vgmdb.step3: Kontor öffnet sich mit dem Gelesenen; wähle dein Album und bestä
 "watch.kind.Audio drama": Hörspiel
 
 # Hörbücher im Eingang (G-01)
+arrival.rare: "Reihe, Teil, Sprache, ASIN"
+arrival.empty: "(leer)"
+arrival.goal: So wird es eingelagert
+arrival.into.m4b: eine m4b
+arrival.into.cover: Cover
+arrival.into.about: Beschreibung
+arrival.audio: "%s Audiodateien"
+arrival.audio.one: "1 Audiodatei"
+arrival.steps: "Alle Schritte: %s"
 arrival.title: Hörbuch im Eingang
-arrival.books: Hörbücher
 arrival.hint: "Kontor lagert ein Buch von selbst ein, wenn alle Dateien dieselbe ASIN, denselben Titel und dieselben Autoren nennen und die Länge auf höchstens eine Minute zu Audible passt. Sonst öffne es und lass dir die Vorschau zeigen."
-arrival.library: Kommt nach
 arrival.for: "Hörbuch für %s"
 arrival.new: neu
 arrival.ready: Vorschau bereit
@@ -1163,7 +1209,6 @@ arrival.mixed.authors: "Verschiedene Autoren nennt auch ein einziges Buch, wenn 
 arrival.joining: "Fügt die Dateien zusammen: %s %%"
 arrival.done: Die Vorschau ist fertig.
 arrival.stop: Zusammenfügen abbrechen
-arrival.fields: Daten des Buchs
 arrival.fields.hint: "Vorausgefüllt ist, was die Dateien und der Name des Ordners sagen. Titel und Autor braucht jedes Buch; mehrere Namen trennst du mit Semikolon."
 arrival.authors: Autoren
 arrival.narrators: Sprecher
@@ -1179,13 +1224,13 @@ arrival.others.hint: "Mit in die Bibliothek kommt nur das Cover. Alles andere ge
 arrival.unheard: "Diese Audiodateien liegen in versteckten Ordnern. Sie kommen nicht in die m4b, gehen aber mit in den Papierkorb. Gehören sie zum Buch, lege sie in einen Ordner, dessen Name nicht mit einem Punkt beginnt:"
 arrival.aside: "Versteckte Dateien: %s"
 arrival.data: Daten von Audible
-arrival.data.hint: "Von selbst fragt Kontor nur mit der ASIN nach der Länge. Auf Knopfdruck schickt es den ersten Autor und den Titel aus den Feldern oben, oder die ASIN, dazu das Land der Bibliothek. Zum gewählten Buch lädt es auch das Cover von Amazon. Deine Angaben oben bleiben dabei gespeichert."
+arrival.data.hint: "Von selbst fragt Kontor nur mit der ASIN nach der Länge. Auf Knopfdruck schickt es den ersten Autor und den Titel aus den Feldern, oder die ASIN, dazu das Land der Bibliothek. Zum gewählten Buch lädt es auch das Cover von Amazon. Deine Angaben bleiben dabei gespeichert."
 arrival.data.search: Nach Autor und Titel suchen
 arrival.data.asin: Zur ASIN nachschlagen
 arrival.data.asking: Audible wird gefragt …
 arrival.data.byhand: Du kannst die Felder jederzeit von Hand ausfüllen.
-arrival.data.not.worte: Zum Suchen braucht es oben einen Autor oder einen Titel.
-arrival.data.not.asin: Eine ASIN hat zehn Buchstaben und Ziffern. Trage sie oben ein.
+arrival.data.not.worte: Zum Suchen braucht es einen Autor oder einen Titel.
+arrival.data.not.asin: Eine ASIN hat zehn Buchstaben und Ziffern. Trage sie im Feld ASIN ein.
 arrival.data.failed.busy: Audible hat gerade zu viele Anfragen. Versuche es später noch einmal.
 arrival.data.failed.answer: Audible antwortet anders als erwartet. Vielleicht hat es seine Schnittstelle geändert.
 arrival.data.failed.unknown: Dieses Buch gibt es bei Audible in dem Land nicht, das für die Bibliothek eingestellt ist.
@@ -1223,7 +1268,7 @@ arrival.data.off: "Laut Audible dauert dieses Buch %s, deine Dateien dauern %s: 
 arrival.data.pick: Auswählen
 arrival.data.pick.of: "%s auswählen"
 arrival.data.offer: "Audible zu „%s“ (%s)"
-arrival.data.choose: "Wähle für jedes Feld. Vorgemerkt ist Audible, außer wo du das Feld selbst geändert hast. Bei Cover und Kapiteln sind es die der Dateien, wenn das Buch welche hat. Was du oben gerade änderst, bleibt in jedem Fall."
+arrival.data.choose: "Wähle für jedes Feld. Vorgemerkt ist Audible, außer wo du das Feld selbst geändert hast. Bei Cover und Kapiteln sind es die der Dateien, wenn das Buch welche hat. Was du in den Feldern gerade änderst, bleibt in jedem Fall."
 arrival.data.take: Auswahl in die Felder übernehmen
 arrival.data.same: Audible sagt dasselbe wie deine Angaben.
 arrival.data.field.title: Titel

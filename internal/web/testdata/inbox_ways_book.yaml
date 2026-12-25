@@ -1,0 +1,136 @@
+apart:
+    - LINK /eingang
+    - SAYS arrival.apart
+    - SAYS arrival.fields.hint
+    - SAYS arrival.joins
+    - SAYS arrival.parts
+    - SAYS arrival.readonly
+    - SEND /eingang/hoerbuch/speichern asin autoren beschreibung folder=auto/Audiobooks/Sea gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+building:
+    - LINK /eingang
+    - SAYS arrival.done
+    - SAYS arrival.fields.hint
+    - SAYS arrival.joins
+    - SAYS arrival.parts
+    - SAYS arrival.reload
+    - SAYS history.refused
+    - SAYS scan.lost
+    - SEND /eingang/hoerbuch/abbrechen asin autoren beschreibung folder=auto/Audiobooks/Two gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/speichern asin autoren beschreibung folder=auto/Audiobooks/Two gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+found:
+    - LINK /eingang
+    - SAYS arrival.asis
+    - SAYS arrival.data.hint
+    - SAYS arrival.data.search
+    - SAYS arrival.fields.hint
+    - SAYS arrival.others.hint
+    - SAYS arrival.parts
+    - SAYS arrival.unheard
+    - SAYS care.beside.own
+    - SEND /eingang/hoerbuch/holen asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/speichern asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/suchen asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/vorschau asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_
+list:
+    - LINK /eingang/hoerbuch?folder=auto%2FAudiobooks
+    - LINK /eingang/hoerbuch?folder=auto%2FAudiobooks%2F%231+Fog%3F
+    - LINK /eingang/hoerbuch?folder=auto%2FAudiobooks%2FSea
+    - LINK /eingang/hoerbuch?folder=auto%2FAudiobooks%2FTwo
+    - SAYS arrival.hint
+    - SAYS arrival.short.loose
+    - SAYS history.some
+    - SAYS inbox.readonly
+loose:
+    - LINK /eingang
+    - SAYS arrival.parts
+    - SAYS arrival.problem.loose
+offered:
+    - LINK /eingang
+    - SAYS arrival.asis
+    - SAYS arrival.data.choose
+    - SAYS arrival.data.found
+    - SAYS arrival.data.hint
+    - SAYS arrival.data.off
+    - SAYS arrival.data.offer
+    - SAYS arrival.data.own
+    - SAYS arrival.data.search
+    - SAYS arrival.data.take
+    - SAYS arrival.fields.hint
+    - SAYS arrival.others.hint
+    - SAYS arrival.parts
+    - SAYS arrival.unheard
+    - SAYS care.beside.own
+    - SEND /eingang/hoerbuch/holen asin aus.asin= aus.asin=audible aus.cover= aus.cover=audible aus.narrators= aus.narrators=audible aus.series= aus.series=audible aus.title= aus.title=audible aus.year= aus.year=audible autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ button treffer=B000000002 unchecked
+    - SEND /eingang/hoerbuch/holen asin aus.asin= aus.asin=audible aus.cover= aus.cover=audible aus.narrators= aus.narrators=audible aus.series= aus.series=audible aus.title= aus.title=audible aus.year= aus.year=audible autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/speichern asin aus.asin= aus.asin=audible aus.cover= aus.cover=audible aus.narrators= aus.narrators=audible aus.series= aus.series=audible aus.title= aus.title=audible aus.year= aus.year=audible autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/suchen asin aus.asin= aus.asin=audible aus.cover= aus.cover=audible aus.narrators= aus.narrators=audible aus.series= aus.series=audible aus.title= aus.title=audible aus.year= aus.year=audible autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/uebernehmen asin aus.asin= aus.asin=audible aus.cover= aus.cover=audible aus.narrators= aus.narrators=audible aus.series= aus.series=audible aus.title= aus.title=audible aus.year= aus.year=audible autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ button angebot=B000000002 unchecked
+    - SEND /eingang/hoerbuch/vorschau asin aus.asin= aus.asin=audible aus.cover= aus.cover=audible aus.narrators= aus.narrators=audible aus.series= aus.series=audible aus.title= aus.title=audible aus.year= aus.year=audible autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_
+read-only:
+    - LINK /eingang
+    - SAYS arrival.asis
+    - SAYS arrival.fields.hint
+    - SAYS arrival.others.hint
+    - SAYS arrival.parts
+    - SAYS arrival.readonly
+    - SAYS arrival.unheard
+    - SAYS care.beside.own
+    - SEND /eingang/hoerbuch/speichern asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+ready:
+    - LINK /eingang
+    - SAYS arrival.asis
+    - SAYS arrival.data.found
+    - SAYS arrival.data.hint
+    - SAYS arrival.data.own
+    - SAYS arrival.data.own.cover
+    - SAYS arrival.data.search
+    - SAYS arrival.fields.hint
+    - SAYS arrival.others.hint
+    - SAYS arrival.parts
+    - SAYS arrival.unheard
+    - SAYS care.beside.own
+    - SAYS inbox.images.kept
+    - SAYS inbox.originals
+    - SEND /eingang/hoerbuch/eigenes asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ button was=cover unchecked
+    - SEND /eingang/hoerbuch/einlagern asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ button change=_ unchecked
+    - SEND /eingang/hoerbuch/holen asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ button treffer=B000000002 unchecked
+    - SEND /eingang/hoerbuch/holen asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/speichern asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/suchen asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/vorschau asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_
+searched:
+    - LINK /eingang
+    - SAYS arrival.asis
+    - SAYS arrival.data.found
+    - SAYS arrival.data.hint
+    - SAYS arrival.data.own
+    - SAYS arrival.data.search
+    - SAYS arrival.fields.hint
+    - SAYS arrival.others.hint
+    - SAYS arrival.parts
+    - SAYS arrival.unheard
+    - SAYS care.beside.own
+    - SEND /eingang/hoerbuch/holen asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ button treffer=B000000002 unchecked
+    - SEND /eingang/hoerbuch/holen asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/speichern asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/suchen asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/vorschau asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_
+taken:
+    - LINK /eingang
+    - SAYS arrival.asis
+    - SAYS arrival.data.found
+    - SAYS arrival.data.hint
+    - SAYS arrival.data.own
+    - SAYS arrival.data.own.cover
+    - SAYS arrival.data.search
+    - SAYS arrival.fields.hint
+    - SAYS arrival.others.hint
+    - SAYS arrival.parts
+    - SAYS arrival.unheard
+    - SAYS care.beside.own
+    - SEND /eingang/hoerbuch/eigenes asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ button was=cover unchecked
+    - SEND /eingang/hoerbuch/holen asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ button treffer=B000000002 unchecked
+    - SEND /eingang/hoerbuch/holen asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/speichern asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/suchen asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_ unchecked
+    - SEND /eingang/hoerbuch/vorschau asin autoren beschreibung folder=auto/Audiobooks/#1 Fog? gesehen=_ jahr reihe sprache sprecher teil titel war.asin=_ war.autoren=_ war.beschreibung=_ war.jahr=_ war.reihe=_ war.sprache=_ war.sprecher=_ war.teil=_ war.titel=_

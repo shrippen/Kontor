@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 
@@ -61,6 +62,20 @@ type arrivalData struct {
 	Originals int
 	Refused   string // why the last request was, a key of notDone or editedWhy, or ""
 	WhyNot    string // why Audible was not asked, a key of unasked, or ""
+}
+
+// seriesWhy is the key of books.ErrSeries in notDone.
+const seriesWhy = "series"
+
+// asinShape is what the field takes, see the pattern of the form.
+var asinShape = regexp.MustCompile(`^[A-Za-z0-9]{10}$`)
+
+// Odd says whether a folded field holds what is refused: its fold is open
+// then, so that it can be seen and pointed to.
+func (d arrivalData) Odd() bool {
+	asin := d.Fields[string(books.FieldASIN)]
+	part, series := d.Fields[string(books.FieldPart)], d.Fields[string(books.FieldSeries)]
+	return asin != "" && !asinShape.MatchString(asin) || part != "" && series == "" || d.Refused == seriesWhy
 }
 
 func (s *server) arrivalPage(w http.ResponseWriter, r *http.Request) {

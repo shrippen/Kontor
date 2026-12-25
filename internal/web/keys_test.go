@@ -34,7 +34,7 @@ func TestKeysTargets(t *testing.T) {
 	watching(t, in)
 
 	for path, wants := range map[string][]string{
-		"/eingang":                  {`<tr data-item="preview/Fog"`, `<select class="select" name="release"`, `name="pick"`, "data-preview"},
+		"/eingang":                  {`data-item="preview/Fog"`, `<select class="select" name="release"`, `name="pick"`, "data-preview"},
 		"/bibliothek":               {"<a data-item", `type="search"`},
 		"/bibliothek?ansicht=liste": {"<a data-item"},
 	} {

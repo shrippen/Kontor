@@ -4,35 +4,41 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/books"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/jobs"
 )
 
 // inboxView is the inbox page's data: the folders, and what the last
 // request for many of them did (the query of the redirect; "" before).
 type inboxView struct {
-	Results  []inbox.Result
-	Waiting  int        // of Results, those not stored yet
-	Stored   int        // the others: some of their files lie there still
-	Shut     model.Shut // whole lanes nobody may look into
-	Refused  string     // why nothing can be stored, or ""
-	Empty    bool       // the library is empty and not adopted yet
-	Stalled  string     // why the inbox cannot be looked through, or ""
-	Unlisted []string   // folders not listed, as their search fails
-	Books    []books.Arrival
-	Unready  []string // libraries of Books that take nothing in now, and why
-	Asked    bool
-	Taken    int
-	Skipped  int
-	Hits     []string // the folders of prepare with a sure release (W-03)
-	Pick     bool     // folders can be picked: Watch writes
-	Gone     string   // why the book of the last request is not there, or ""
-	Upload   string   // what became of the upload before; "" none
-	Limit    int64    // the most bytes one upload may hold
+	Results    []inbox.Result
+	Art        inboxArt
+	Libraries  []string   // of audiobooks; with several a row names its own
+	Shut       model.Shut // whole lanes nobody may look into
+	Refused    string     // why nothing can be stored, or ""
+	Empty      bool       // the library is empty and not adopted yet
+	Stalled    string     // why the inbox cannot be looked through, or ""
+	Unlisted   []string   // folders not listed, as their search fails
+	Books      []books.Arrival
+	Unready    []string // libraries of Books that take nothing in now, and why
+	ShutBooks  []shutLibrary
+	Asked      bool
+	Taken      int
+	Skipped    int
+	Full       bool     // the queue's limit left some of them out
+	Hits       []string // the folders of prepare with a sure release (W-03)
+	LeftOut    []string // what the one order for all did not store, and still is here
+	QueueLimit int      // how many requests wait at most
+	Pick       bool     // folders can be picked: Watch writes
+	Gone       string   // why the book of the last request is not there, or ""
+	Upload     string   // what became of the upload before; "" none
+	Limit      int64    // the most bytes one upload may hold
 }
 
 // inboxPage lists the folders in auto, preview, prepare and bootleg with the releases the
@@ -48,13 +54,17 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	view := inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels, Unready: s.books.Refused()}
-	for _, r := range results {
-		if r.Import == model.StateApplied {
-			view.Stored++
-		} else {
-			view.Waiting++
+	view := inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels, Unready: s.books.Refused(), Libraries: s.books.Names()}
+	view.Art = inboxArt(r.URL.Query().Get(artKey))
+	if view.Art == artBooks {
+		if view.ShutBooks, err = s.shutBooks(); err != nil {
+			s.fail(w, err)
+			return
 		}
+	}
+	view.QueueLimit = jobs.Limit
+	view.LeftOut = stillLeftOut(results, s.inbox.LeftOut())
+	for _, r := range results {
 		if r.Hit() {
 			view.Hits = append(view.Hits, r.Folder)
 		}
@@ -78,6 +88,7 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	skipped, errSkipped := strconv.Atoi(q.Get(skippedKey))
 	if errTaken == nil && errSkipped == nil && taken >= 0 && skipped >= 0 {
 		view.Asked, view.Taken, view.Skipped = true, taken, skipped
+		view.Full = q.Get(fullKey) != ""
 	}
 	s.render(w, r, "eingang", "nav.inbox", view)
 }
@@ -130,11 +141,43 @@ func (s *server) store(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
 }
 
+// shutLibrary is a library of audiobooks with folders nobody may look into.
+type shutLibrary struct {
+	Name    string
+	Folders int
+}
+
+// shutBooks are the libraries of audiobooks that cannot be read in full.
+func (s *server) shutBooks() (out []shutLibrary, err error) {
+	for _, name := range s.books.Names() {
+		shut, err := s.books.Shut(name)
+		if err != nil {
+			return nil, err
+		}
+		if n := len(shut.Told()); n > 0 {
+			out = append(out, shutLibrary{name, n})
+		}
+	}
+	return out, nil
+}
+
+// stillLeftOut are the folders the orders for all left out that the button for
+// all would still not take.
+func stillLeftOut(results []inbox.Result, left []string) (out []string) {
+	for _, r := range results {
+		if slices.Contains(left, r.Folder) && r.Import != model.StateApplied && !r.Queued && !atOnce(r) {
+			out = append(out, r.Folder)
+		}
+	}
+	return out
+}
+
 // takenKey and skippedKey carry the count of a request for many folders
 // back to the page.
 const (
 	takenKey   = "angenommen"
 	skippedKey = "uebersprungen"
+	fullKey    = "voll"
 )
 
 // manyLimit is the most a form of many folders may hold: every folder of
@@ -243,12 +286,13 @@ func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveFo
 		return
 	}
 
+	fulls := s.inbox.Fulls()
 	taken, skipped, err := form.ask(folders)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	showTaken(w, r, taken, skipped+broken)
+	s.showTaken(w, r, taken, skipped+broken, fulls)
 }
 
 func foldersOf(plans []inbox.Plan) []string {
@@ -262,7 +306,13 @@ func foldersOf(plans []inbox.Plan) []string {
 // storeAll queues the import of the previews the page showed for the
 // chosen folders (E-11) and shows the page with how many were taken.
 func (s *server) storeAll(w http.ResponseWriter, r *http.Request) {
-	s.askAll(w, r, s.inbox.AskStores)
+	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) {
+		// The form is read by now: the one button for all names itself.
+		if r.PostForm.Get(onlyField) == onlyClean {
+			return s.inbox.AskCleanStores(plans)
+		}
+		return s.inbox.AskStores(plans)
+	})
 }
 
 func (s *server) askAll(w http.ResponseWriter, r *http.Request, ask func([]inbox.Plan) (int, int, error)) {
@@ -270,12 +320,13 @@ func (s *server) askAll(w http.ResponseWriter, r *http.Request, ask func([]inbox
 	if !ok {
 		return
 	}
+	fulls := s.inbox.Fulls()
 	taken, skipped, err := ask(plans)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	showTaken(w, r, taken, skipped+broken)
+	s.showTaken(w, r, taken, skipped+broken, fulls)
 }
 
 // chosen reads the chosen folders of a form: the values of the check boxes and
@@ -295,9 +346,13 @@ func chosen(w http.ResponseWriter, r *http.Request) (picks []string, plans []inb
 	return picks, plans, broken, true
 }
 
-// showTaken goes back to the inbox, which says how many folders were taken.
-func showTaken(w http.ResponseWriter, r *http.Request, taken, skipped int) {
+// showTaken goes back to the inbox, which says how many folders were taken,
+// and whether the queue's limit left some out, as Fulls grew since before.
+func (s *server) showTaken(w http.ResponseWriter, r *http.Request, taken, skipped int, before int64) {
 	query := url.Values{takenKey: {strconv.Itoa(taken)}, skippedKey: {strconv.Itoa(skipped)}}
+	if s.inbox.Fulls() != before {
+		query.Set(fullKey, "1")
+	}
 	http.Redirect(w, r, "/eingang?"+query.Encode(), http.StatusSeeOther)
 }
 

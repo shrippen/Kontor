@@ -60,6 +60,7 @@ var funcs = template.FuncMap{
 	"people":      func(names []string) string { return strings.Join(names, ", ") },
 	"path":        escapePath,
 	"base":        path.Base,
+	"dir":         path.Dir,
 	"css":         func(s string) template.CSS { return template.CSS(s) },
 	"add":         func(a, b int) int { return a + b },
 	"str":         func(v any) string { return fmt.Sprint(v) },
