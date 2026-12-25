@@ -68,7 +68,7 @@ func (s *Service) Overview() (Overview, error) {
 		return Overview{}, err
 	}
 	now := time.Now()
-	watched, fresh, announced, _, err := s.news(credits, now)
+	watched, fresh, announced, err := s.shown(credits, now)
 	if err != nil {
 		return Overview{}, err
 	}
@@ -80,9 +80,7 @@ func (s *Service) Overview() (Overview, error) {
 	s.mu.Lock()
 	liked, unread := s.liked, s.unread
 	s.mu.Unlock()
-	today := now.Format(model.DateFormat)
-	fresh, announced = checks.Hold(fresh, announced, today)
-	out := Overview{Maybe: checks.Begun(announced, today), Fresh: fresh, Announced: announced, Undated: undated, Suggestions: suggest(credits, watched, liked), Favourites: s.likes != nil, Unread: unread, Unsure: len(lacks), CanFetch: s.getter.Ready()}
+	out := Overview{Maybe: checks.Begun(announced, now.Format(model.DateFormat)), Fresh: fresh, Announced: announced, Undated: undated, Suggestions: suggest(credits, watched, liked), Favourites: s.likes != nil, Unread: unread, Unsure: len(lacks), CanFetch: s.getter.Ready()}
 	for _, w := range watched {
 		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.failure(w.ID).err, Lack: lacks[w.ID]})
 	}
@@ -155,47 +153,59 @@ func (s *Service) Fresh() (model.Count, error) {
 		return model.Count{}, err
 	}
 	now := time.Now()
-	_, fresh, announced, _, err := s.news(credits, now)
-	today := now.Format(model.DateFormat)
-	fresh, announced = checks.Hold(fresh, announced, today)
-	out := model.Count{All: len(fresh), Maybe: checks.Begun(announced, today)}
+	_, fresh, announced, err := s.shown(credits, now)
+	out := model.Count{All: len(fresh), Maybe: checks.Begun(announced, now.Format(model.DateFormat))}
 	if len(fresh) > 0 {
 		out.Latest = fresh[0].Group.Title
 	}
 	return out, err
 }
 
-// news reads what is new as of now, and what became of releases before.
+// news is what is new as of now by each list's own dates, to tell and fetch,
+// and what became of releases before.
 func (s *Service) news(credits []model.Credit, now time.Time) (watched []model.Watched, fresh, announced []model.News, seen map[string]model.NewsState, err error) {
+	watched, groups, seen, known, err := s.basis(credits, now)
+	if err != nil {
+		return
+	}
+	fresh, announced = checks.News(watched, groups, known)
+	return
+}
+
+// shown is what is new as the pages tell it, see checks.ShownNews.
+func (s *Service) shown(credits []model.Credit, now time.Time) (watched []model.Watched, fresh, announced []model.News, err error) {
+	watched, groups, _, known, err := s.basis(credits, now)
+	if err != nil {
+		return
+	}
+	dates, err := s.store.Dates()
+	if err != nil {
+		return
+	}
+	fresh, announced = checks.ShownNews(watched, groups, known, dates)
+	return
+}
+
+// basis reads what news are picked from.
+func (s *Service) basis(credits []model.Credit, now time.Time) (watched []model.Watched, groups map[string][]model.ReleaseGroup, seen map[string]model.NewsState, known checks.Known, err error) {
 	if watched, err = s.store.All(); err != nil {
 		return
 	}
-	groups, err := s.store.Recent()
-	if err != nil {
+	if groups, err = s.store.Recent(); err != nil {
 		return
 	}
 	if seen, err = s.store.Seen(); err != nil {
 		return
 	}
-
 	fetched, err := s.store.Fetched()
 	if err != nil {
 		return
 	}
 
-	dates, err := s.store.Dates()
-	if err != nil {
-		return
-	}
-	for _, list := range groups {
-		checks.Lend(list, dates)
-	}
-
-	known := checks.Known{Owned: owned(credits), Hidden: map[string]bool{}, Today: now.Format(model.DateFormat), Got: states(fetched)}
+	known = checks.Known{Owned: owned(credits), Hidden: map[string]bool{}, Today: now.Format(model.DateFormat), Got: states(fetched)}
 	for id, state := range seen {
 		known.Hidden[id] = state == model.NewsHidden
 	}
-	fresh, announced = checks.News(watched, groups, known)
 	return
 }
 
