@@ -51,6 +51,7 @@ type arrivals struct {
 	inbox  string
 	db     *sql.DB
 	novels files.Folders
+	music  files.Folders
 	anew   func() *httptest.Server // another over the same, that has not counted yet
 }
 
@@ -92,7 +93,7 @@ func arrivalsBy(t *testing.T, rule string) arrivals {
 	if err := (change.Libraries{model.MusicLibrary: music, name: changes}).Adopt(name); err != nil {
 		t.Fatal(err)
 	}
-	a := arrivals{inbox: inbox, db: d, novels: novels, queue: jobs.New(), joiner: stuckJoiner{make(chan struct{})}}
+	a := arrivals{inbox: inbox, db: d, novels: novels, music: folders, queue: jobs.New(), joiner: stuckJoiner{make(chan struct{})}}
 	a.books = books.New([]books.Library{{Name: name, Folders: novels, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name),
 		Inbox: "auto/Audiobooks", Paths: byPath, Changes: changes}})
 	a.books.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: a.queue, Joiner: a.joiner})

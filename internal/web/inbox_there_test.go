@@ -160,14 +160,10 @@ func replaceWorld(t *testing.T) (*httptest.Server, *inbox.Service, *sql.DB, file
 	return server, in, d, folders
 }
 
-// The preview of a replacement says the old album goes to the trash, in
-// both languages (E-10).
-func TestInboxReplacePlan(t *testing.T) {
-	server, in, d, folders := replaceWorld(t)
-	watching(t, in)
-
-	// What the background run makes of the button is this preview; it is
-	// stored at once, as the page needs no MusicBrainz.
+// replacePreview stores what the background run makes of the button to replace
+// the album of replaceWorld; the page needs no MusicBrainz for it.
+func replacePreview(t *testing.T, d *sql.DB, folders files.Folders) {
+	t.Helper()
 	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, apply.Writable), folders)
 	var wishes []plan.Wish
 	for _, name := range []string{"track 1.flac", "track 2.flac"} {
@@ -202,6 +198,15 @@ func TestInboxReplacePlan(t *testing.T) {
 	if _, err := changes.Preview(planned, model.OriginOwner); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// The preview of a replacement says the old album goes to the trash, in
+// both languages (E-10).
+func TestInboxReplacePlan(t *testing.T) {
+	server, in, d, folders := replaceWorld(t)
+	watching(t, in)
+
+	replacePreview(t, d, folders)
 
 	for lang, want := range map[string][]string{
 		"de": {"Bo/[2001] Sea kommt in den Papierkorb", `in den Papierkorb: <code class="diff path-move">Bo/[2001] Sea/track 1.flac → <ins>Papierkorb/`},

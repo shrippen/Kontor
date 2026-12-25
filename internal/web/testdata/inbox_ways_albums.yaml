@@ -1,0 +1,90 @@
+mixed:
+    - SAYS inbox.mixed
+    - SAYS inbox.nothing.do
+    - SAYS inbox.other
+    - SAYS inbox.previewmany.hint
+    - SAYS inbox.readonly
+    - SAYS inbox.shelvehint
+    - SAYS inbox.source.hint
+    - SAYS inbox.source.url
+    - SAYS inbox.sum
+    - SAYS inbox.upload.hint
+    - SAYS inbox.upload.landing
+    - SAYS inbox.upload.lost
+    - SAYS inbox.upload.name
+    - SAYS inbox.upload.toobig
+    - SEND /eingang/einlagern-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/eintragen folder=preview/Mix
+    - SEND /eingang/eintragen folder=preview/One
+    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] name
+    - SEND /eingang/loeschen-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/quelle folder=preview/Mix source
+    - SEND /eingang/quelle folder=preview/One source
+    - SEND /eingang/suchen-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/teilen folder=preview/Mix
+    - SEND /eingang/verschieben-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/vorschau folder=preview/Mix other
+    - SEND /eingang/vorschau folder=preview/One other
+    - SEND /eingang/vorschau-alle lane[auto,preview,prepare,bootleg]
+    - TICK /eingang/vorschau-alle pick=_:preview/Mix
+    - TICK /eingang/vorschau-alle pick=_:preview/One
+planned:
+    - SAYS inbox.other
+    - SAYS inbox.previewmany.hint
+    - SAYS inbox.readonly
+    - SAYS inbox.replaces
+    - SAYS inbox.shelvehint
+    - SAYS inbox.source.hint
+    - SAYS inbox.source.url
+    - SAYS inbox.stale
+    - SAYS inbox.sum
+    - SAYS inbox.there
+    - SAYS inbox.upload.hint
+    - SAYS inbox.upload.landing
+    - SAYS inbox.upload.lost
+    - SAYS inbox.upload.name
+    - SAYS inbox.upload.toobig
+    - SEND /eingang/einlagern-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/eintragen folder=preview/Fresh
+    - SEND /eingang/eintragen folder=preview/Sea
+    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] name
+    - SEND /eingang/loeschen-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/quelle folder=preview/Fresh source
+    - SEND /eingang/quelle folder=preview/Sea source
+    - SEND /eingang/suchen-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/verschieben-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/vorschau folder=preview/Fresh other release[99999999-2222-3333-4444-555555555555]
+    - SEND /eingang/vorschau folder=preview/Sea other release[11111111-2222-3333-4444-555555555555]
+    - SEND /eingang/vorschau folder=preview/Sea release=11111111-2222-3333-4444-555555555555 replace=Bo/[2001] Sea
+    - SEND /eingang/vorschau-alle lane[auto,preview,prepare,bootleg]
+    - TICK /eingang/vorschau-alle pick=_:preview/Fresh
+    - TICK /eingang/vorschau-alle pick=_:preview/Sea
+there:
+    - SAYS inbox.other
+    - SAYS inbox.previewmany.hint
+    - SAYS inbox.readonly
+    - SAYS inbox.shelvehint
+    - SAYS inbox.source.hint
+    - SAYS inbox.source.url
+    - SAYS inbox.sum
+    - SAYS inbox.there
+    - SAYS inbox.upload.hint
+    - SAYS inbox.upload.landing
+    - SAYS inbox.upload.lost
+    - SAYS inbox.upload.name
+    - SAYS inbox.upload.toobig
+    - SEND /eingang/einlagern-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/eintragen folder=preview/Fresh
+    - SEND /eingang/eintragen folder=preview/Sea
+    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] name
+    - SEND /eingang/loeschen-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/quelle folder=preview/Fresh source
+    - SEND /eingang/quelle folder=preview/Sea source
+    - SEND /eingang/suchen-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/verschieben-alle lane[auto,preview,prepare,bootleg]
+    - SEND /eingang/vorschau folder=preview/Fresh other release[99999999-2222-3333-4444-555555555555]
+    - SEND /eingang/vorschau folder=preview/Sea other release[11111111-2222-3333-4444-555555555555]
+    - SEND /eingang/vorschau folder=preview/Sea release=11111111-2222-3333-4444-555555555555 replace=Bo/[2001] Sea
+    - SEND /eingang/vorschau-alle lane[auto,preview,prepare,bootleg]
+    - TICK /eingang/vorschau-alle pick=_:preview/Fresh
+    - TICK /eingang/vorschau-alle pick=_:preview/Sea
