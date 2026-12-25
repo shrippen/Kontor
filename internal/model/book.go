@@ -225,7 +225,8 @@ type BookTry struct {
 }
 
 // MarkedBook tells of a book that Kontor takes in by itself no more, whatever folder it
-// lies in: an ASIN its files name, or a file that names none.
+// lies in: an ASIN its files name, or a file that names none. A Name "/<ASIN>" beside no
+// ASIN is a bar (services/books/marks.go).
 type MarkedBook struct {
 	ASIN string
 	Name string // of the file, without the folders; "" beside an ASIN, as Size 0

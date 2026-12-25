@@ -310,12 +310,17 @@ func (s *Service) gone(look repos.Look, book model.WaitingBook, now time.Time) (
 	if err == nil && owned && noted(book).Of == "" { // else that is kept, or it is another
 		err = s.begun(book)
 	}
+	// The looks mark nothing of a book while not all of it is read, as when its chapters
+	// cannot be. Then this is the last that is seen of it.
+	if asin := asinOf(book); err == nil && owned && asin == noted(book).Of {
+		err = s.bar(asin, model.HeldOwner)
+	}
 	if err != nil {
 		return false, err
 	}
 	imported, err := s.imported(book)
 	if err == nil && imported {
-		err = s.keep(s.all(book, model.HeldTried))
+		err = s.keepTaken(book)
 	}
 	if err != nil {
 		return false, err
