@@ -40,3 +40,22 @@ func TestAnyCase(t *testing.T) {
 		}
 	}
 }
+
+// The key of a path: put together after the small letters, and odd names as
+// they are.
+func TestAnyCaseForm(t *testing.T) {
+	for _, one := range []struct {
+		a, b string
+		same bool
+	}{
+		{"auto/H\u00f6rb\u00fccher", "AUTO/ho\u0308rbu\u0308cher", true},
+		{"auto/T\u0308", "auto/\u1e97", true},
+		{"AUTO/\xff", "auto/\xff", true},
+		{"auto/\xff", "auto/\xfe", false},
+		{"auto/o\u0308\xff", "auto/\u00f6\xff", false},
+	} {
+		if got := AnyCaseForm(one.a) == AnyCaseForm(one.b); got != one.same {
+			t.Errorf("AnyCaseForm of %+q and %+q: %v", one.a, one.b, got)
+		}
+	}
+}
