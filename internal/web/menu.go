@@ -120,7 +120,8 @@ type move struct {
 	From, Same, New string
 }
 
-// moved compares two places folder by folder; without from all is new.
+// moved compares two places folder by folder; without from all is new. A
+// folder stays the same however its umlauts are written.
 //
 //	Ann/Fog/1.flac, Ann/[1994] Fog/1.flac -> Same "Ann/", New "[1994] Fog/1.flac"
 func moved(lang i18n.Lang, from, to string) move {
@@ -129,13 +130,13 @@ func moved(lang i18n.Lang, from, to string) move {
 		return out
 	}
 	out.From = placeName(lang, from)
-	old := strings.SplitAfter(out.From, "/")
-	for _, part := range old {
-		if !strings.HasSuffix(part, "/") || !strings.HasPrefix(out.New, part) {
+	for _, part := range strings.SplitAfter(out.From, "/") {
+		next, rest, deeper := strings.Cut(out.New, "/")
+		if !strings.HasSuffix(part, "/") || !deeper || !model.SameFolder(part, next+"/") {
 			break
 		}
-		out.Same += part
-		out.New = strings.TrimPrefix(out.New, part)
+		out.Same += next + "/"
+		out.New = rest
 	}
 	return out
 }

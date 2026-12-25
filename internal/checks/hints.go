@@ -4,8 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/text/unicode/norm"
-
 	"kontor/internal/model"
 )
 
@@ -23,7 +21,7 @@ func Hints(c model.Card, want model.Wanted) []model.Hint {
 	// often a spelling the owner chose and is renamed differently. Names
 	// equal but for their Unicode form ("ö" as one or two code points)
 	// look the same and are left alone.
-	folder, path := norm.NFC.String(c.Folder), norm.NFC.String(want.Path)
+	folder, path := model.FolderForm(c.Folder), model.FolderForm(want.Path)
 	switch {
 	case want.NoPath:
 		add(model.HintNoPath)

@@ -557,14 +557,13 @@ hint.rule.text: "The album lies where the general rule puts it, but a special ru
 revised.title: Changed entries
 revised.sub: "Kontor asks MusicBrainz for each album of the library, at most every 30 days per album, and compares. This page only shows, it changes nothing."
 revised.asked: "%s of %s albums with an entry compared"
-revised.count: "Albums where MusicBrainz says otherwise than your files: %s"
+revised.count: "Albums that differ: %s"
 revised.none: "Where MusicBrainz says something else by now than your files shows up here. So far that is nowhere."
-revised.what: What
-revised.is: In the files
-revised.now: At MusicBrainz
+revised.now: New
 revised.gone: no longer there
-revised.tracks: "Tracks:"
-revised.hide: Hide until something changes again
+revised.tracks: "no."
+revised.tracks.all: "All tracks: %s"
+revised.hide: "What is hidden shows again once something changes there."
 revised.tag.ALBUM: Album
 revised.tag.ALBUMARTIST: Album artist
 revised.tag.DATE: Date
@@ -588,7 +587,7 @@ folders.all: All
 folders.empty: Empty folders
 folders.isempty: empty
 folders.isempty.long: This folder is empty.
-folders.unread: content not read
+folders.unread: not read
 folders.unread.long: A hidden folder, an unfinished copy or a folder Kontor may not look into lies here. Kontor has not read it.
 folders.isforeign: foreign
 folders.top: Library
@@ -597,10 +596,18 @@ folders.file: File
 folders.size: Size
 folders.albums: Albums
 folders.found: Notable
+folders.odd: "Notable: %s"
+folders.plain: "Nothing found: %s"
 folders.album: To the album
 rules.title: Path rules
-rules.sub: "Shows on your albums what other rules would do. Nothing is moved."
+rules.sub: "Trying rules moves nothing."
 rules.text: "Rules, as below paths in kontor.yaml"
+rules.example: "An example: %s"
+rules.example.is: Today
+rules.example.new: With these rules
+rules.example.none: "An example shows up here once an album fits."
+rules.edit: See and change the rules
+rules.move: Old → new
 rules.try: Try
 rules.reset: Show the rules of kontor.yaml
 rules.wrong: "These rules do not work:"
@@ -611,8 +618,6 @@ rules.moves: "Albums wanted in another folder than today: %s."
 rules.renamed: "Albums of which only files get other names (told by the first track): %s."
 rules.clashes: "Albums whose new folder is taken: %s. An album is there already, or several want it. They would stay where they are."
 rules.nopath: "Albums whose tags give no path, also those where it is so today: %s."
-rules.today: Today's rules
-rules.new: These rules
 rules.file: First file
 rules.same: stays
 rules.none: no path
@@ -622,6 +627,7 @@ rules.unread: "This page cannot read the rules in kontor.yaml: a setting there i
 rules.stale: "Not saved: the rules in kontor.yaml are others by now."
 rules.save: Save in kontor.yaml
 rules.save.hint: "The rules only count from the next start of Kontor."
+rules.edited: "You changed the rules since trying them. Nothing is saved, they were tried again first."
 rules.use: "If you like the result, put the rules into kontor.yaml and restart Kontor. Maintenance then shows which albums are to move."
 upkeep.rule: Special rule
 hint.tracks: Tracks missing
