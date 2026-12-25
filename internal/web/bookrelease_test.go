@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ const releaseID = "11111111-2222-3333-4444-555555555555"
 
 // fakeBrainz has one release, or fails.
 type fakeBrainz struct {
+	front    []byte // at the Cover Art Archive; nil: it has none
 	err      error
 	chapters model.BookChapters
 }
@@ -31,8 +33,18 @@ func (f *fakeBrainz) SearchBooks(context.Context, string, string) ([]model.BookH
 	return []model.BookHit{{Book: book, ID: releaseID, Country: "DE", Format: "CD + CD", Tracks: 24}, one}, f.err
 }
 
-func (f *fakeBrainz) Book(context.Context, string) (model.Book, model.BookChapters, error) {
-	return model.Book{Title: "Fog <i>&", Narrators: []string{"<script>Eve"}, Date: "2004"}, f.chapters, f.err
+// fakeCovers is Amazon's pictures with the archive's.
+type fakeCovers struct {
+	*fakeAudible
+	brainz *fakeBrainz
+}
+
+func (f fakeCovers) Front(context.Context, string, string) ([]byte, error) {
+	return f.brainz.front, nil
+}
+
+func (f *fakeBrainz) Book(context.Context, string) (model.Book, model.BookChapters, string, error) {
+	return model.Book{Title: "Fog <i>&", Narrators: []string{"<script>Eve"}, Date: "2004"}, f.chapters, "", f.err
 }
 
 // Search, choice, fields, as with Audible: the page names MusicBrainz, and an
@@ -121,7 +133,7 @@ func TestArrivalReleaseChapters(t *testing.T) {
 	send("holen", url.Values{"treffer": {"B000000002"}})
 	send("uebernehmen", url.Values{"angebot": {"B000000002"}, "aus.chapters": {"audible"}})
 	send("holen", url.Values{"release": {releaseID}})
-	body := a.page(t, arrivalAt("", two), `name="aus.chapters" value="kept" checked> Von Audible übernommen.`, `name="aus.chapters" value="musicbrainz">`)
+	body := a.page(t, arrivalAt("", two), `name="aus.chapters" value="kept" checked> Übernommen: Audible`, `name="aus.chapters" value="musicbrainz">`)
 	if strings.Contains(body, `name="aus.chapters" value=""`) {
 		t.Error("the chapters of the files as a third choice")
 	}
@@ -144,7 +156,7 @@ func TestArrivalReleaseUnasked(t *testing.T) {
 	fog, form := arrivalAt("", fogArrival), fogForm()
 	form.Set("bei", "musicbrainz")
 	a.send(t, "suchen", form)
-	a.page(t, fog, "MusicBrainz ist nicht zu erreichen")
+	a.page(t, fog, "nicht zu erreichen oder gestört (MusicBrainz)")
 
 	mb.err = musicbrainz.ErrNotFound
 	form.Set("release", releaseID)
@@ -162,5 +174,60 @@ func TestArrivalReleaseUnasked(t *testing.T) {
 				t.Errorf("%s %s: %q", lang, key, got)
 			}
 		}
+	}
+}
+
+// The cover that comes with a release is named as the archive's, offered,
+// taken and in the preview.
+func TestArrivalReleaseCover(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	mb := &fakeBrainz{front: testkit.Cover(t)}
+	a.askBoth(t, mb)
+	fog, form := arrivalAt("", fogArrival), fogForm()
+	form.Set("release", releaseID)
+	a.send(t, "holen", form)
+	body := a.page(t, fog, `name="aus.cover" value="musicbrainz"`, "Cover Art Archive</span>")
+	if strings.Contains(body, `src="https:`) {
+		t.Error("a picture from elsewhere")
+	}
+
+	form = a.window(t)
+	form.Set("angebot", releaseID)
+	form.Set("aus.cover", "musicbrainz")
+	a.send(t, "uebernehmen", form)
+	a.page(t, fog, "Übernommen: Cover Art Archive")
+}
+
+// A chosen cover of Audible is the one button marked at an offer of the
+// archive, and the page sent as it is keeps picture and source.
+func TestArrivalKeptCover(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	shop := a.askBoth(t, &fakeBrainz{front: testkit.Cover(t)})
+	shop.book.Cover, shop.cover = "https://m.example/f.jpg", append(testkit.Cover(t), "audible"...)
+	fog, form := arrivalAt("", fogArrival), fogForm()
+	form.Set("treffer", "B000000002")
+	a.send(t, "holen", form)
+	form = a.window(t)
+	form.Set("angebot", "B000000002")
+	form.Set("aus.cover", "audible")
+	a.send(t, "uebernehmen", form)
+	kept := a.wanted(t).Cover
+
+	form = a.window(t)
+	form.Set("release", releaseID)
+	a.send(t, "holen", form)
+	body := a.page(t, fog, `name="aus.cover" value="kept" checked> Übernommen: Audible`)
+	marked := regexp.MustCompile(`name="aus\.cover" value="[^"]*" checked`).FindAllString(body, -1)
+	if len(marked) != 1 {
+		t.Errorf("marked: %q", marked)
+	}
+
+	form = a.window(t)
+	form.Set("angebot", releaseID)
+	a.send(t, "uebernehmen", form) // as the page shows it
+	if got := a.wanted(t); kept == "" || got.Cover != kept || got.CoverBy != model.FromAudible {
+		t.Errorf("%q became %q of %q", kept, got.Cover, got.CoverBy)
 	}
 }

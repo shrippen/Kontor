@@ -31,6 +31,10 @@ type shop struct {
 	hold  chan struct{}           // an answer waits for it, if not nil
 	say   func(asin string) error // instead of err, if not nil
 	same  bool                    // it has every ASIN
+
+	front    []byte // of a release of MusicBrainz; nil: the archive has none
+	frontErr error
+	fronts   []string // what was asked for it
 }
 
 func (s *shop) answer(what string) error {
@@ -55,7 +59,12 @@ func (s *shop) Book(_ context.Context, asin, region string) (model.Book, error) 
 	return s.book, s.answer(asin + "|" + region)
 }
 
-func (s *shop) Cover(context.Context, string) ([]byte, error) { return s.cover, s.extra }
+func (s *shop) Amazon(context.Context, string) ([]byte, error) { return s.cover, s.extra }
+
+func (s *shop) Front(_ context.Context, release, group string) ([]byte, error) {
+	s.fronts = append(s.fronts, release+"|"+group)
+	return s.front, s.frontErr
+}
 
 func (s *shop) Chapters(context.Context, string, string) ([]model.Chapter, time.Duration, error) {
 	return s.parts, s.sound, s.extra
@@ -72,7 +81,7 @@ func asking(t *testing.T) (intake, *shop) {
 	w.fog(t)
 	w.pass(t)
 	answers := &shop{hits: []model.Book{audibleFog, {Title: "no number"}}, book: audibleFog, cover: testkit.Cover(t)}
-	w.in.Asks, w.in.Audible, w.in.Audnexus = jobs.New(), answers, answers
+	w.in.Asks, w.in.Audible, w.in.Audnexus, w.in.Covers = jobs.New(), answers, answers, answers
 	for _, lib := range w.shelves {
 		lib.Shop = "uk"
 	}

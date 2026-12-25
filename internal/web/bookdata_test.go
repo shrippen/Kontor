@@ -34,7 +34,7 @@ func (f *fakeAudible) Search(context.Context, string, string, string) ([]model.B
 	return []model.Book{f.book}, f.err
 }
 
-func (f *fakeAudible) Cover(context.Context, string) ([]byte, error) { return f.cover, nil }
+func (f *fakeAudible) Amazon(context.Context, string) ([]byte, error) { return f.cover, nil }
 
 func (f *fakeAudible) Chapters(context.Context, string, string) ([]model.Chapter, time.Duration, error) {
 	return []model.Chapter{{Title: "<b>Dawn"}, {Start: time.Second, Title: "Dusk"}}, 2 * time.Second, nil
@@ -54,7 +54,9 @@ func (a arrivals) askBoth(t *testing.T, mb books.MusicBrainz) *fakeAudible {
 	shop := &fakeAudible{book: model.Book{ASIN: "B000000002", Title: "Fog <i>&", Authors: []string{"Lee, Ann"}, Narrators: []string{"<script>Eve"},
 		Series: []model.BookSeries{{Name: "Weather", Part: "1"}}, Date: "2021-05-24", Language: "german", Length: 3 * time.Hour}}
 	asks := jobs.New()
-	a.books.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(a.db), Queue: a.queue, Joiner: a.joiner, Asks: asks, Audible: shop, Audnexus: shop, MusicBrainz: mb})
+	brainz, _ := mb.(*fakeBrainz)
+	a.books.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(a.db), Queue: a.queue, Joiner: a.joiner, Asks: asks, Audible: shop, Audnexus: shop, MusicBrainz: mb,
+		Covers: fakeCovers{shop, brainz}})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { asks.Serve(ctx); close(done) }()
@@ -153,12 +155,12 @@ func TestArrivalAudibleCover(t *testing.T) {
 	if found := a.idle(fogArrival); found.Change == nil {
 		t.Fatal(found.Failed)
 	}
-	a.page(t, fog, "Lee, Ann/Fog/cover.jpg", "Von Audible übernommen", "Cover der Dateien nehmen")
+	a.page(t, fog, "Lee, Ann/Fog/cover.jpg", "Übernommen: Audible", "Cover der Dateien nehmen")
 
 	form = a.window(t)
 	form.Set("was", "cover")
 	a.send(t, "eigenes", form)
-	if strings.Contains(a.page(t, fog), "Von Audible übernommen") {
+	if strings.Contains(a.page(t, fog), "Übernommen: Audible") {
 		t.Error("still there")
 	}
 	if status, _ := get(t, a.server, copied, "de"); status != http.StatusNotFound {

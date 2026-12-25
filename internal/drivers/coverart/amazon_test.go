@@ -1,4 +1,4 @@
-package audible
+package coverart
 
 import (
 	"bytes"
@@ -44,9 +44,9 @@ func (m *moved) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func load(m *moved, address string) ([]byte, error) {
-	c := New(&http.Client{Transport: m})
-	c.limiter.SetLimit(rate.Inf)
-	return c.Cover(context.Background(), address)
+	c := New(&http.Client{Transport: m}, "test")
+	c.amazon.limiter.SetLimit(rate.Inf)
+	return c.Amazon(context.Background(), address)
 }
 
 func TestCover(t *testing.T) {

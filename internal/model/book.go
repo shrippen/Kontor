@@ -21,8 +21,9 @@ type Book struct {
 	Language    string // "german", as Audible names it
 	Genres      []string
 	ISBN        string
-	Description string // plain text, paragraphs apart
-	Cover       string // address of the picture; of a waiting book: the one taken from Audible
+	Description string      // plain text, paragraphs apart
+	Cover       string      // address of the picture; of a waiting book: the sum of the one taken from a service
+	CoverBy     BookService `json:",omitempty"` // whose offer a waiting book's Cover is from
 	Length      time.Duration
 }
 
@@ -46,6 +47,14 @@ func (s BookService) Name() string {
 		return "MusicBrainz"
 	}
 	return "Audible"
+}
+
+// Covers is where the covers of the service's offers come from.
+func (s BookService) Covers() string {
+	if s == FromMusicBrainz {
+		return "Cover Art Archive"
+	}
+	return s.Name()
 }
 
 // BookSearch is what a service found for an author and a title.
