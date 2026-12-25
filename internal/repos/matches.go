@@ -61,6 +61,10 @@ func (r *Matches) SetSearch(before, f model.Found) error {
 	return err
 }
 
+// noAlbums is a row stored after a search that could not read its folder, as
+// none instead of not known (#206). A folder that was read has at least one.
+const noAlbums = "[]"
+
 // SetAlbums sets the albums of a stored search that has none (E-12), and
 // nothing else: a row gone or already known is left as it is.
 func (r *Matches) SetAlbums(folder string, albums []model.Group) error {
@@ -68,7 +72,7 @@ func (r *Matches) SetAlbums(folder string, albums []model.Group) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec("UPDATE matches SET albums = ? WHERE folder = ? AND CAST(albums AS TEXT) IN ('', 'null')", string(data), folder)
+	_, err = r.db.Exec("UPDATE matches SET albums = ? WHERE folder = ? AND CAST(albums AS TEXT) IN ('', 'null', ?)", string(data), folder, noAlbums)
 	return err
 }
 
@@ -125,7 +129,7 @@ func (r *Matches) All() (map[string]model.Found, error) {
 				return nil, err
 			}
 		}
-		if albums != "" { // old rows: not known
+		if albums != "" && albums != noAlbums { // old rows: not known
 			if err := json.Unmarshal([]byte(albums), &f.Albums); err != nil {
 				return nil, err
 			}
