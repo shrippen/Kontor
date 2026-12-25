@@ -387,8 +387,13 @@ func (w *Writer) ends(step model.Step) (from, to string, err error) {
 	return from, to, nil
 }
 
+// hasSum says whether the file at path has this hash. A pipe or the like that
+// took its place is another file, not a failure to read: the change ends.
 func hasSum(path, want string) (bool, error) {
 	got, err := scan.Sum(path)
+	if errors.Is(err, files.ErrOdd) {
+		return false, nil
+	}
 	return err == nil && got == want, err
 }
 
