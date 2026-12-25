@@ -380,22 +380,37 @@ type jumble struct {
 	since map[string]int64  // by ASIN: the newest change by then
 	names int
 	log   []string
+
+	more      []func(*testing.T) // further steps
+	unchapter bool               // no chapters can be read
 }
 
 // Whatever the owner does to the folders in between, no book he began with or took back
-// comes into the library by itself.
+// comes into the library by itself. With more steps none does that was there before.
 func TestAutoNeverUnasked(t *testing.T) {
 	var his, took atomic.Int32
+	run := func(t *testing.T, seed uint64, more func(*jumble) []func(*testing.T)) {
+		t.Run(strconv.FormatUint(seed, 10), func(t *testing.T) {
+			t.Parallel()
+			w := newIntake(t)
+			j := jumble{intake: &w, draw: rand.New(rand.NewPCG(174, seed)), his: map[string]string{}, since: map[string]int64{}}
+			j.more = more(&j)
+			j.play(t)
+			his.Add(int32(len(j.his)))
+			took.Add(int32(w.taken(t)))
+		})
+	}
 	t.Run("cases", func(t *testing.T) {
 		// Without what is kept when the owner begins, these end wrongly.
 		for _, seed := range seeds(240, 20, 29, 34, 35, 45) {
-			t.Run(strconv.FormatUint(seed, 10), func(t *testing.T) {
-				t.Parallel()
-				w := newIntake(t)
-				j := jumble{intake: &w, draw: rand.New(rand.NewPCG(174, seed)), his: map[string]string{}, since: map[string]int64{}}
-				j.play(t)
-				his.Add(int32(len(j.his)))
-				took.Add(int32(w.taken(t)))
+			run(t, seed, func(*jumble) []func(*testing.T) { return nil })
+		}
+	})
+	t.Run("more steps", func(t *testing.T) {
+		// In these a typed ASIN comes back from the library.
+		for _, seed := range seeds(240, 20, 46, 60) {
+			run(t, seed, func(j *jumble) []func(*testing.T) {
+				return []func(*testing.T){j.copies, j.types, j.stores, j.stores, j.returns, j.returns, j.unchapters, j.unreads, j.readOnly, j.spoils}
 			})
 		}
 	})
@@ -418,9 +433,12 @@ func (j *jumble) play(t *testing.T) {
 	}
 	j.pass(t)
 	steps := []func(*testing.T){j.begins, j.begins, j.takes, j.looks, j.looks, j.renames, j.deepens, j.raises, j.swaps, j.hides, j.changes, j.restarts, j.joins, j.joins, j.splits, j.adds}
+	steps = append(steps, j.more...)
 	for range 10 {
 		steps[j.draw.IntN(len(steps))](t)
 	}
+	j.unchapter = false
+	j.UseChapters(noChapters{})
 	for range 3 {
 		j.looks(t)
 	}
@@ -648,5 +666,6 @@ func (j *jumble) changes(t *testing.T) {
 func (j *jumble) restarts(t *testing.T) {
 	j.restart(t)
 	j.opens(t)
+	j.chapters()
 	j.log = append(j.log, "restart")
 }
