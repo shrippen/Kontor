@@ -283,6 +283,12 @@ func (r *Changes) Ended() (int64, error) {
 	return n, err
 }
 
+// Stuck counts the changes of all libraries that wait for the owner to clear the way.
+func (r *Changes) Stuck() (n int, err error) {
+	err = r.db.QueryRow("SELECT count(*) FROM changes WHERE state = ?", model.StateStuck).Scan(&n)
+	return n, err
+}
+
 // MovedTo returns the folder a book is in now that a change of this library
 // put into another: moves that stand took it on.
 //

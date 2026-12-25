@@ -211,3 +211,45 @@ func TestFailingTold(t *testing.T) {
 		}
 	}
 }
+
+// A stuck change of either side waits for the owner: both pages count it, lead to the
+// history, and are calm only once none is left. One on its way is no matter.
+func TestCalmStuck(t *testing.T) {
+	s, server := newSides(t)
+	testkit.Audio(t, filepath.Join(s.shelf[model.RootLibrary], "Ann/Fog/Fog.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	musicRead(s)
+	log := repos.NewChanges(databases[server])
+	var ids []int64
+	for _, library := range []string{model.MusicLibrary, "Novels"} {
+		id, err := log.Of(library).Add(model.Change{Kind: model.ChangeImport, Folder: "Ann/Sea", State: model.StateRunning, Created: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+
+	const link = `<a href="/verlauf">`
+	for _, c := range []struct {
+		music, books model.ChangeState
+		says, en     string // "" for calm
+	}{
+		{model.StateRunning, model.StateRunning, "", ""},
+		{model.StateStuck, model.StateRunning, "Eine Änderung hängt", "One change is stuck"},
+		{model.StateApplied, model.StateStuck, "Eine Änderung hängt", "One change is stuck"},
+		{model.StateStuck, model.StateStuck, "2 Änderungen hängen", "2 changes are stuck"},
+		{model.StateUndone, model.StateUndone, "", ""},
+	} {
+		for i, state := range []model.ChangeState{c.music, c.books} {
+			if err := log.SetState(ids[i], state, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, path := range []string{"/wartung", carePage} {
+			_, body := get(t, server, path, "de")
+			_, english := get(t, server, path, "en")
+			if strings.Contains(body, calm) != (c.says == "") || strings.Contains(body, link+c.says+"</a></p>") != (c.says != "") || strings.Contains(english, link+c.en+"</a></p>") != (c.en != "") {
+				t.Errorf("%s, music %s, books %s: want %q\n%s", path, c.music, c.books, c.says, body)
+			}
+		}
+	}
+}

@@ -148,6 +148,8 @@ care.halted: "Kontor takes nothing in by itself:"
 care.failing: "%s books do not work now"
 care.failing.one: "One book does not work now"
 care.failing.such: ", for example"
+care.stuck: "%s changes are stuck"
+care.stuck.one: "One change is stuck"
 care.switch: Collection
 care.tools: Tools
 care.findings: Findings

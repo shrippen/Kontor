@@ -1,5 +1,5 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}{{$lib := .Library}}
-{{template "care-head" (list $ .Held .Failing)}}
+{{template "care-head" (list $ .Held .Failing .Stuck)}}
 {{if or .Blocks $.Shut .Halts}}<section id="grund">{{template "shut" $}}
 {{range .Halts}}<p class="callout callout-warn" role="status">{{t $l "care.halted"}} {{t $l (print "arrival.held." .Why)}}: <code>{{.Flaw}}</code></p>{{end}}
 {{with .Blocks}}<div class="callout callout-warn"><p>{{t $l "care.blocks"}}</p><ul class="reasons">{{range .}}<li>{{if .Files}}{{template "some" (list $l .Files "")}}{{else}}{{template "some" (list $l .Folders $lib)}}{{end}}. {{t $l (print "arrival.held." .Why ".why")}}</li>{{end}}</ul></div>{{end}}</section>{{end}}

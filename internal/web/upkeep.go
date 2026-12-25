@@ -32,6 +32,7 @@ type upkeepData struct {
 	Why      reason
 	Held     []reason // see holdups
 	Failing  []failing
+	Stuck    int // changes, of all libraries
 	Halts    []books.Halt
 	Lanes    model.Shut // of the inbox, that nobody may look into
 }
@@ -87,6 +88,10 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if data.Failing, err = s.failing(); err != nil {
+		s.fail(w, err)
+		return
+	}
+	if data.Stuck, err = s.history.Stuck(); err != nil {
 		s.fail(w, err)
 		return
 	}
