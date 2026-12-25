@@ -2028,7 +2028,7 @@ color:var(--fg2);font:inherit;font-size:.86rem;text-align:start;text-decoration:
 .hint-card.is-row>.actions{flex:none;margin:0;flex-wrap:nowrap}
 @media(max-width:640px){
 .hint-card.is-row>.row-main{flex-basis:11rem}
-.hint-card.is-row>.actions{width:max-content;max-width:100%;flex-wrap:wrap}
+.hint-card.is-row>.actions{max-width:100%;flex-wrap:wrap}
 }
 .hint-card.is-row>.actions:has(>details[open]){flex:1 1 100%;flex-wrap:wrap}
 .hint-card.is-row>.actions>details[open]{flex:1 1 100%;order:1}
