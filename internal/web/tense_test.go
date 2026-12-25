@@ -21,8 +21,9 @@ var happened = []string{"Geändert</h2>", "Ergänzt</h2>", "Angabe geändert", "
 	"Neu geschrieben", "Ergänzt wurde", "Ergänzt das Album", "Ersetzt hat das", "liegen im Papierkorb", "kam dafür"}
 
 // planTold is the plan right after the words that announce it, in the open: from
-// where to where files go, or the change in words.
-var planTold = regexp.MustCompile(`vorgesehen:</p>\s*(<div class="way"><p>|<p class="plan">)[^<]*\S`)
+// where to where files go, or the change in words, as a paragraph without a
+// class: Kante's .plan, for one, is a preview of fixed height that cuts it off.
+var planTold = regexp.MustCompile(`vorgesehen:</p>\s*(<div class="way"><p>|<p>)[^<]*\S`)
 
 // deeds adds to kinds those with a page of their own: what replaces an album,
 // and a text with its old version.

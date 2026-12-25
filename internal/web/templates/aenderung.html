@@ -11,7 +11,7 @@
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed}}</p>{{end}}
 {{if and .Why (not .Waiting)}}<p class="sub">{{if .Other}}{{t $l (print "history.why." .Why)}} <a href="/verlauf/{{.Other}}">{{line $l .Cause}}</a>{{else if eq .Why "library"}}{{t $l "history.why.library" .Library}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</p>{{end}}
 <div class="change-sum">{{if .Face.Title}}{{template "titled" (list .Face.Color .Cover .Called)}}{{end}}<div class="stack">
-  {{if not .Digest.Done}}<p>{{if .Digest.Comes}}{{t $l "history.plan.comes"}}{{else}}{{t $l "history.plan.was"}}{{end}}</p>{{if not .Digest.Way}}<p class="plan">{{wish $l .Row}}{{with .Digest.Kept}} ({{many $l "history.files.count" .}}){{end}}</p>{{end}}{{end}}
+  {{if not .Digest.Done}}<p>{{if .Digest.Comes}}{{t $l "history.plan.comes"}}{{else}}{{t $l "history.plan.was"}}{{end}}</p>{{if not .Digest.Way}}<p>{{wish $l .Row}}{{with .Digest.Kept}} ({{many $l "history.files.count" .}}){{end}}</p>{{end}}{{end}}
   {{template "ways" (list $l .Digest.Way .Digest)}}
   {{if .Digest.Stuck}}<p>{{t $l "history.plan.stuck"}}</p>{{end}}
   {{if ne .Kind "undo"}}{{if and .Replaces (not .Moves)}}<p>{{if .Digest.Done}}{{t $l "history.replaced" .Replaces}}{{else}}{{t $l "history.replaces" .Replaces}}{{end}}</p>{{end}}{{if .Joins}}<p>{{if .Digest.Done}}{{t $l "history.joined" .Folder}}{{else}}{{t $l "history.joins" .Folder}}{{end}}</p>{{end}}{{end}}
