@@ -45,3 +45,24 @@ func TestEnglishArtists(t *testing.T) {
 		t.Errorf("the release given was changed: %q", is)
 	}
 }
+
+// A legal name is not the English name: an artist with no other keeps the
+// original one, even where the legal name leads the aliases.
+func TestEnglishArtistsLegalName(t *testing.T) {
+	const source = `{"id":"r","title":"夜","artist-credit":[{"name":"月影","joinphrase":" & ","artist":{"id":"t","name":"月影",
+			"aliases":[{"locale":"en","type":"Legal name","primary":true,"name":"Taro Tsukimura"}]}},
+			{"name":"星屑","artist":{"id":"h","name":"星屑","aliases":[{"locale":"en","type":"Legal name","primary":true,"name":"Hanako Hoshida"},
+			{"locale":"en","type":"Artist name","name":"Stardust"}]}}],
+		"media":[{"tracks":[{"position":1,"title":"One"}]}]}`
+	release, err := ParseRelease([]byte(source))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := EnglishArtists(release)
+
+	const want = "月影 & Stardust"
+	if is := Get(got.Tracks[0].Tags, model.TagAlbumArtist); is != want {
+		t.Errorf("%q, want %q", is, want)
+	}
+}

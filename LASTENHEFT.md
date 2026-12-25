@@ -71,7 +71,7 @@
 | T-01 | Tags ändern, einzeln und für viele Alben (begonnen: ein Album und seine Titel, mit Vorschau und Rückgängig; offen: viele Alben, mit L-07) | M | 4 |
 | T-02 | Mit MusicBrainz abgleichen, Feld für Feld übernehmen | M | 4 |
 | T-03 | Einzelne Felder vor dem Abgleich schützen | M | 4 |
-| T-04 | Schreibweisen von Künstlern und Genres zusammenführen (begonnen: `artist_language: en` schreibt beim Import den englischen Namen, wo MusicBrainz einen kennt, Eigentümer 23.12.2026, #108; alte Alben bleiben) | S | 4 |
+| T-04 | Schreibweisen von Künstlern und Genres zusammenführen (begonnen: `artist_language: en` schreibt beim Import den englischen Namen, wo MusicBrainz einen kennt (nie den bürgerlichen, #131), Eigentümer 23.12.2026, #108; alte Alben bleiben) | S | 4 |
 | C-01 | Cover suchen, vergleichen, ersetzen; als Datei und eingebettet | M | 4 |
 | C-02 | Künstlerbilder verwalten: `artist.jpg` im Künstlerordner, wo es einen gibt; sonst (Soundtracks, Zusammenarbeiten) im Bilderordner für Navidromes `ArtistImageFolder` als `<MusicBrainz-ID>.jpg` (Eigentümer 21.12.2026: beides) | S | 4 |
 | C-03 | Hat das Cover Art Archive kein Bild, das Cover über die ISRC eines Titels bei Deezer suchen (Eigentümer 21.12.2026, Idee aus music-magic) | S | 4 |
