@@ -58,10 +58,13 @@ func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*pa
 }
 
 // bookFolders are the folders of a library of audiobooks, with the one its
-// m4b files are joined in.
+// m4b files are joined in and that of the originals, if there is one.
 func bookFolders(dir string, set settings.Settings, library settings.Library) files.Folders {
 	folders := files.Folders(set.FoldersOf(library))
 	folders[model.RootWork] = filepath.Join(dir, workDir)
+	if set.Backup != "" {
+		folders[model.RootBackup] = filepath.Clean(set.Backup)
+	}
 	return folders
 }
 

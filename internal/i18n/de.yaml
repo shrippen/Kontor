@@ -9,6 +9,7 @@ place.inbox: Eingang
 place.trash: Papierkorb
 place.staging: Arbeitsordner
 place.work: Arbeitsordner
+place.backup: Originale
 block.know: "Gut zu wissen: %s"
 block.toinbox: Zum Eingang
 wall.reset: Filter zurücksetzen

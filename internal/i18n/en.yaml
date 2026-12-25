@@ -9,6 +9,7 @@ place.inbox: Inbox
 place.trash: Trash
 place.staging: Work folder
 place.work: Work folder
+place.backup: Originals
 block.know: "Good to know: %s"
 block.toinbox: Go to the inbox
 wall.reset: Reset the filters
