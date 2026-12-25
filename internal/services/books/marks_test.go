@@ -277,3 +277,31 @@ func TestMarksBarCopying(t *testing.T) {
 		t.Errorf("written %d times", writes)
 	}
 }
+
+// Without an ASIN a book is the one he began if half of its files are, not with fewer.
+func TestMarksHalf(t *testing.T) {
+	const again = newShelf + "Fog new"
+	part := func(n int) model.Tags { return with("ASIN", "", "TITLE", strings.Repeat("part ", 200*n)) } // each of another size
+	for name, c := range map[string]struct {
+		more int
+		want model.BookHeld
+	}{"half": {2, model.HeldOwner}, "fewer": {3, model.HeldASIN}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, _ := newAuto(t)
+			for n := 1; n <= 2; n++ {
+				testkit.Audio(t, w.path(fmt.Sprintf("%s/%d.mp3", fogFolder, n)), part(n))
+			}
+			w.pass(t)
+			must(t, w.Save(fogFolder, Edits{FieldTitle: "Mist"}))
+			must(t, os.Rename(w.path(fogFolder), w.path(again)))
+			for n := 3; n < 3+c.more; n++ {
+				testkit.Audio(t, w.path(fmt.Sprintf("%s/%d.mp3", again, n)), part(n))
+			}
+			w.looksTwice(t)
+			if held := w.arrival(t, again).Held(); held != c.want {
+				t.Errorf("held %q, want %q", held, c.want)
+			}
+		})
+	}
+}
