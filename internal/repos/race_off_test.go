@@ -2,7 +2,6 @@
 
 package repos_test
 
-import "testing"
-
-// skipRaced leaves a test of speed to the run without the race detector.
-func skipRaced(*testing.T) {}
+// raced says that the race detector runs: what takes how long is not
+// measured then.
+const raced = false

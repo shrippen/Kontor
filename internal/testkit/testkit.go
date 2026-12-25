@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -155,14 +156,24 @@ func Tree(t *testing.T, dir string) map[string]string {
 	return out
 }
 
+// probeStays is how long a probe may take to be removed.
+const probeStays = time.Second
+
+// leftBehind says that a probe was waited for in vain: something is broken
+// then, and no other one is waited for, or each tree of a failing test would.
+var leftBehind atomic.Bool
+
 // goes says whether a probe is removed soon; one that stays was left behind.
 func goes(path string) bool {
-	const stays = 5 * time.Second
-	for end := time.Now().Add(stays); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+	if leftBehind.Load() {
+		return false
+	}
+	for end := time.Now().Add(probeStays); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
 			return true
 		}
 	}
+	leftBehind.Store(true)
 	return false
 }
 
