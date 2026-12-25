@@ -127,8 +127,12 @@ func TestCookieSignOutSameName(t *testing.T) {
 		by, signedBy scheme // how one signs out, and where the cookie came from
 	}{{overHTTP, overHTTP}, {overHTTPS, overHTTPS}, {overHTTPS, overHTTP}} {
 		real := signedInBy(t, server, c.signedBy)
-		planted := &http.Cookie{Name: real.Name, Value: "planted"}
-		ask(t, server, c.by, http.MethodPost, "/abmelden", nil, planted, real)
+		sent := []*http.Cookie{{Name: real.Name, Value: "planted"}, real}
+		// Only who is signed in gets to sign out.
+		if c.by != c.signedBy {
+			sent = append(sent, signedInBy(t, server, c.by))
+		}
+		ask(t, server, c.by, http.MethodPost, "/abmelden", nil, sent...)
 
 		if got := ask(t, server, c.signedBy, http.MethodGet, "/", nil, real).StatusCode; got != http.StatusSeeOther {
 			t.Errorf("%s after signing out over %s: %d", real.Name, c.by, got)
