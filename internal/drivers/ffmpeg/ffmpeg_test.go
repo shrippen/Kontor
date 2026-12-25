@@ -34,8 +34,9 @@ func fake(t *testing.T, body string) *Client {
 // a file of four milliseconds, and two seconds loud, then two far quieter,
 // which do not weigh.
 func TestMeasure(t *testing.T) {
-	dir, err := filepath.Abs("testdata")
-	if err != nil {
+	// A copy: Go runs a test again only for files the test itself reads, not cat.
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS("testdata")); err != nil {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]model.Loudness{
