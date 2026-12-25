@@ -73,9 +73,9 @@ func (v view) Items() []menuItem {
 	if len(v.Books) > 0 {
 		add(menuBooks, shelfPath(v.Books[0]), 0)
 	}
-	add(menuInbox, "/eingang", v.Menu.Inbox)
-	add(menuNews, artistsPath, v.Menu.News)
-	add(menuUpkeep, "/wartung", v.Menu.Upkeep)
+	add(menuInbox, "/eingang", v.Menu.Inbox.All)
+	add(menuNews, artistsPath, v.Menu.News.All)
+	add(menuUpkeep, "/wartung", v.Menu.Upkeep.All)
 	add(menuHistory, historyPath, 0)
 	return out
 }

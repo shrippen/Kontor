@@ -1,6 +1,7 @@
 package books
 
 import (
+	"fmt"
 	"iter"
 	"path"
 	"slices"
@@ -47,25 +48,31 @@ func (s *Service) Hints(library string) (hints []model.BookHint, err error) {
 }
 
 // Found is how many books of each library have a hint, each once.
-func (s *Service) Found() (map[string]int, error) {
-	out := map[string]int{}
+func (s *Service) Found() (map[string]model.Count, error) {
+	out := map[string]model.Count{}
 	for _, library := range s.names {
 		hints, err := s.Hints(library)
 		if err != nil {
 			return nil, err
 		}
-		folders := map[string]bool{}
+		kinds := map[string][]model.HintKind{}
 		for _, h := range hints {
-			folders[h.Book.Folder] = true
+			kinds[h.Book.Folder] = append(kinds[h.Book.Folder], h.Kind)
 		}
-		out[library] = len(folders)
+		out[library] = model.CountHints(kinds)
 	}
 	return out, nil
 }
 
-// Unsure names the libraries whose hints a scan has yet to complete, see Partial.
+// Unsure names what the counts hang on that is not in the database: the libraries
+// whose hints a scan has yet to complete, see Partial, and what the queues of the
+// inbox have done so far, see Stage.
 func (s *Service) Unsure() string {
-	return strings.Join(slices.DeleteFunc(slices.Clone(s.names), func(name string) bool { return !s.Partial(name) }), "\n")
+	partial := strings.Join(slices.DeleteFunc(slices.Clone(s.names), func(name string) bool { return !s.Partial(name) }), "\n")
+	if s.in == nil {
+		return partial
+	}
+	return fmt.Sprint(s.in.Queue.Changes(), s.in.Asks.Changes(), partial)
 }
 
 // rooms says of each of all the books of a library where it belongs, by its

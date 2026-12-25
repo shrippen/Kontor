@@ -9,16 +9,14 @@
 </div>
 
 {{if not .Albums}}{{template "empty" (list (t $l "stats.empty") "/eingang" (t $l "block.toinbox"))}}{{else}}
-<div class="cols">
+<div class="cols stats-cols">
+  <section><h2 class="h-label">{{t $l "stats.health"}}</h2>
+    <div class="chart-wrap" data-readout><div class="detail-rows"><b></b><span></span><b>{{t $l "stats.albums"}}</b>
+    {{range .Health}}<span>{{t $l .Key}}</span><div class="progress-bar" role="img" aria-label="{{t $l .Key}}: {{.Percent}} %" data-tip="{{t $l .Key}} · {{.Percent}} %"><i style="--p:{{.Percent}}%"></i></div><span>{{.Percent}} %</span>{{end}}</div><div class="readout"></div></div>
+  </section>
   {{range .Bars}}<section><h2 class="h-label">{{t $l .Title}}</h2>
-  {{if .Rows}}<div class="chart-wrap" data-readout><table class="table stats-bars"><thead><tr><th>{{t $l .Column}}</th><th class="num">{{t $l "stats.albums"}}</th><th class="num">%</th><th><span class="sr-only">{{t $l .Title}}</span></th></tr></thead><tbody>
-  {{range .Rows}}{{$name := .Name}}{{if .Key}}{{$name = t $l .Key}}{{else if .Link}}{{$name = facetName $l .Name}}{{end}}<tr>
-    <td>{{if .Link}}<a href="{{.Link}}">{{$name}}</a>{{else}}{{$name}}{{end}}</td>
-    <td class="num">{{num $l .Count}}</td>
-    <td class="num">{{.Percent}}</td>
-    <td><div class="progress-bar" data-tip="{{$name}} · {{t $l "stats.tip" (num $l .Count) .Percent}}"><i style="--p:{{.Width}}%"></i></div></td>
-  </tr>{{end}}
-  </tbody></table><div class="readout"></div></div>
+  {{if .Rows}}{{template "bars" (list $l .Column .Rows)}}
+  {{if .Rest}}<details class="fold"><summary>{{t $l .More (num $l (len .Rest))}}</summary><div class="body">{{template "bars" (list $l .Column .Rest)}}</div></details>{{end}}
   {{else}}<p>{{t $l "stats.nogenre"}}</p>{{end}}</section>{{end}}
 </div>
 
@@ -35,3 +33,8 @@
 </div></section>
 {{end}}
 {{end}}{{end}}
+
+{{/* bars are the rows of a chart, name, bar and number: (language, what the names are, rows). */}}
+{{define "bars"}}{{$l := index . 0}}<div class="chart-wrap" data-readout><div class="detail-rows"><b>{{t $l (index . 1)}}</b><span></span><b>{{t $l "stats.albums"}}</b>
+{{range index . 2}}<span title="{{.Name}}">{{if .Link}}<a href="{{.Link}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span><div class="progress-bar" role="img" aria-label="{{.Name}}: {{t $l "stats.tip" (num $l .Count) .Percent}}" data-tip="{{.Name}} · {{t $l "stats.tip" (num $l .Count) .Percent}}"><i style="--p:{{.Width}}%"></i></div><span>{{num $l .Count}}</span>
+{{end}}</div><div class="readout"></div></div>{{end}}

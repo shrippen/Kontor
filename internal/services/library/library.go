@@ -532,14 +532,14 @@ func (s *Service) identify() error {
 }
 
 // Found is how many albums and folders have a hint, each once.
-func (s *Service) Found() (int, error) {
+func (s *Service) Found() (model.Count, error) {
 	hints, err := s.Hints()
 	if err != nil {
-		return 0, err
+		return model.Count{}, err
 	}
-	folders := map[string]bool{}
+	kinds := map[string][]model.HintKind{}
 	for _, h := range hints {
-		folders[h.Card.Folder] = true
+		kinds[h.Card.Folder] = append(kinds[h.Card.Folder], h.Kind)
 	}
-	return len(folders), nil
+	return model.CountHints(kinds), nil
 }

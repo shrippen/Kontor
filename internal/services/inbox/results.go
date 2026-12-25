@@ -26,11 +26,16 @@ type Result struct {
 	Replaces  string            // the library folder the preview puts in the trash (E-10), or ""
 	Joins     string            // the library folder the preview adds lacking tracks to (E-10), or ""
 	Computing bool              // a preview of it waits or runs
+	Queued    bool              // its import, move, trash or split waits or runs
+	Auto      bool              // it is in auto and sure: Kontor imports it by itself
 	Divisible bool              // the owner may ask to split it now (AskSplit)
 	Stale     bool              // the folder changed after the preview: a new one is needed
 	Source    Come              // the page it comes from (W-02); empty: not known
 	Searching bool              // the owner asked for a new search that waits or runs
 	Next      time.Time         // when it is searched again by itself (W-01); zero: never
+	Importing bool              // a pass imports it just now
+	Blocked   Block             // why it is not imported by itself, though it is in auto and sure
+	onward    bool              // without a job, Kontor gets on with it by itself
 	Bootleg   bool              // from bootleg: never searched, keeps its own tags (E-03)
 	There     *There            // the album of the library it is in already, with both sounds (E-10); nil if none
 }
@@ -61,6 +66,7 @@ func (s *Service) Results() ([]Result, error) {
 	for folder := range found {
 		folders = append(folders, folder)
 	}
+	before := s.atWorkIn(folders)
 	tried, err := s.changes.TriedStates(folders)
 	if err != nil {
 		return nil, err
@@ -69,13 +75,21 @@ func (s *Service) Results() ([]Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	block, err := s.block()
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Result, 0, len(found))
 	rows := make([]asked, 0, len(found))
 	for _, f := range found {
-		r, planned, err := s.resultOf(f, tried[f.Folder])
-		if err != nil {
-			return nil, err
+		r := s.resultOf(f, tried[f.Folder], block, before[f.Folder])
+		var planned model.Change
+		if r.Askable {
+			if planned, err = s.offer(&r); err != nil {
+				return nil, err
+			}
 		}
+		s.stand(&r, previewOf(planned))
 		r.Source = comeFrom(sources, f.Folder)
 		out = append(out, r)
 		rows = append(rows, asked{r, planned})
@@ -93,26 +107,50 @@ func (s *Service) Results() ([]Result, error) {
 	return out, nil
 }
 
-// resultOf is the row of one folder whose import is in this state, and the
-// newest preview of it.
-func (s *Service) resultOf(f model.Found, state model.ChangeState) (Result, model.Change, error) {
+// resultOf is what the row of one folder whose import is in this state says by
+// itself; stand adds what hangs on its preview. block is block, before is work as
+// it was before the state was read.
+func (s *Service) resultOf(f model.Found, state model.ChangeState, block Block, before atWork) Result {
 	r := Result{Found: f, Bootleg: isBootleg(f.Folder), Import: state}
 	if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 		r.Percent = match.Percent(f.Candidates[0].Match)
 		r.Sure = isSure(f, s.rules.Sure)
 	}
-	open := r.Shut() == "" && !s.Shut().Set().Holds(f.Folder)
+	open := r.Shut() == "" && !s.barred(f.Folder)
 	r.Askable = s.Writes() && open && askable(r.Import)
 	r.Divisible = s.Writes() && open && divisible(f) && !standing(r.Import) && !s.computing(f.Folder)
-	r.Searching = s.queue.Busy(askSearch, f.Folder)
-	if !r.Askable {
-		return r, model.Change{}, nil
+	now := before.or(s.work(f.Folder))
+	r.Searching, r.Queued, r.Importing = now.searching, now.queued, now.importing
+	r.Computing = r.Askable && now.computing
+	if r.Askable && r.Import == "" && takes(f, s.rules.Sure) {
+		r.Auto, r.Blocked = block == "", block
 	}
-	planned, err := s.offer(&r)
+	return r
+}
+
+// stand fills what hangs on the newest preview of the folder's import, the zero
+// preview for none, and then whether Kontor gets on with the folder.
+func (s *Service) stand(r *Result, planned model.Preview) {
+	if r.Askable {
+		s.hang(r, planned)
+	}
+	r.onward = s.onward(*r)
+}
+
+// hang is what hangs on the preview of an askable folder.
+func (s *Service) hang(r *Result, planned model.Preview) {
+	r.PlanID = planned.ID
+	r.Stale = planned.ID != 0 && outdated(r.Found, planned)
+	r.Computing = r.Computing || s.computing(r.Folder)
+	if planned.ID != 0 { // a preview of the owner holds the folder
+		r.Auto, r.Blocked = false, ""
+	}
 	if planned.ID == 0 || r.Stale {
-		r.Next = s.next(f)
+		r.Next = s.next(r.Found)
 	}
-	return r, planned, err
+	if r.Seen() != 0 {
+		r.Blocked = s.holdup()
+	}
 }
 
 // offer fills what an askable folder shows: the releases to choose from
@@ -122,15 +160,12 @@ func (s *Service) offer(r *Result) (model.Change, error) {
 		r.Choices = append(r.Choices, Choice{Candidate: c, Percent: match.Percent(c.Match)})
 	}
 	planned, err := s.changes.Planned(r.Folder)
-	r.PlanID = planned.ID
 	r.Plan, r.Originals = change.Originals(change.View(planned))
-	r.Stale = planned.ID != 0 && stale(r.Found, planned)
 	r.Album = change.Album(planned)
 	r.Replaces = planned.Replaces
 	if len(planned.Joins) > 0 {
 		r.Joins = planned.Folder
 	}
-	r.Computing = s.computing(r.Folder)
 	return planned, err
 }
 
@@ -143,22 +178,32 @@ func (r Result) Seen() int64 {
 	return r.PlanID
 }
 
-// Waiting is how many folders wait: all that were found, but those a finished
-// import emptied.
-func (s *Service) Waiting() (int, error) {
+// Waiting is how many folders wait, by whose turn each is: all that were found,
+// but those a finished import emptied. The previews are read at once: one look
+// per folder is too slow for a full inbox.
+func (s *Service) Waiting() (model.Count, error) {
 	found, err := s.matches.All()
 	if err != nil {
-		return 0, err
+		return model.Count{}, err
 	}
-	tried, err := s.changes.TriedStates(slices.Collect(maps.Keys(found)))
+	folders := slices.Collect(maps.Keys(found))
+	before := s.atWorkIn(folders)
+	tried, previews, err := s.changes.Previews(folders)
 	if err != nil {
-		return 0, err
+		return model.Count{}, err
 	}
-	n := 0
-	for folder := range found {
-		if tried[folder] != model.StateApplied {
-			n++
+	block, err := s.block()
+	if err != nil {
+		return model.Count{}, err
+	}
+	var out model.Count
+	for folder, f := range found {
+		if tried[folder] == model.StateApplied {
+			continue
 		}
+		r := s.resultOf(f, tried[folder], block, before[folder])
+		s.stand(&r, previews[folder])
+		out.Waits(r.Stage())
 	}
-	return n, nil
+	return out, nil
 }

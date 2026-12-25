@@ -1,29 +1,27 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.shelf"}}</h1>
-<p class="sub">{{t $l "shelf.sum" (num $l .Albums) (num $l .Tracks)}}</p></div></div>
+<p class="sub">{{if eq .Albums 1}}{{t $l "shelf.album"}}{{else}}{{t $l "wall.found" (num $l .Albums)}}{{end}}{{if $.Books}} · {{if eq .Books 1}}{{t $l "shelf.book"}}{{else}}{{t $l "shelf.books" (num $l .Books)}}{{end}}{{end}}</p></div></div>
 
-{{if not .Albums}}{{template "empty" (list (t $l "stats.empty") "/eingang" (t $l "block.toinbox"))}}{{else}}
-<section class="shelf" aria-label="{{t $l "shelf.label"}}">
+{{$none := not (or .Albums .Books)}}
+{{if and $.Counted (or (not $none) $.Menu.Inbox.All)}}<div class="next-tiles">{{range $.Tiles .Why}}<a class="link-tile" href="{{.Link}}"{{if .Count}} style="--c:var(--primary)"{{end}}>{{if .Count}}<b class="figure">{{num $l .Count}}</b>{{end}}<span class="name">{{t $l .Text}}</span><span class="text">{{.Say}}</span></a>{{end}}</div>{{end}}
+{{if $none}}{{template "empty" (list (t $l "shelf.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
+
+{{if .Recent}}<section class="shelf-recent"><h2 class="h-label">{{t $l "shelf.recent"}}</h2>
+  <div class="strip-covers is-wide">{{range .Recent}}<a class="cover" href="{{.Link}}" title="{{.Title}}{{with .By}}, {{.}}{{end}}" aria-label="{{.Title}}{{with .By}}, {{.}}{{end}}">{{template "picture" (list .Color .Cover)}}{{if not .Color}}<small>{{.Title}}</small>{{end}}</a>{{end}}</div>
+</section>{{end}}
+
+{{if .Albums}}<section class="shelf" aria-label="{{t $l "shelf.label"}}">
   <form class="shelf-tools" method="get" action="/">
     <span class="sub">{{t $l "shelf.tint"}}</span>
     <div class="seg" role="group">{{range $k := list "cover" "quality" "words"}}<button name="farbe" value="{{$k}}" aria-pressed="{{eq $k $.Data.Tint}}">{{t $l (print "tint." $k)}}</button>{{end}}</div>
   </form>
   {{range .Boards}}
   <div class="shelf-board">
-    <a href="/bibliothek?jahrzehnt={{.Decade}}&amp;sortierung=year" aria-label="{{t $l "shelf.decade" (decade $l .Decade) (num $l .Count)}}">{{decade $l .Decade}}</a>
+    <a href="/bibliothek?jahrzehnt={{.Decade}}&amp;sortierung=year" aria-label="{{if eq .Count 1}}{{t $l "shelf.decade.one" (decade $l .Decade)}}{{else}}{{t $l "shelf.decade" (decade $l .Decade) (num $l .Count)}}{{end}}">{{decade $l .Decade}}</a>
     <div class="spines" aria-hidden="true">{{.Spines}}</div>
     <span class="num">{{num $l .Count}}</span>
   </div>
   {{end}}
   <ul class="legend">{{if .Legend}}{{range .Legend}}<li><i style="background:{{css .Color}}"></i>{{t $l (print "value." .Key)}}</li>{{end}}{{else}}<li>{{t $l "shelf.howto"}}</li>{{end}}</ul>
-</section>
-
-<div class="cols">
-  <section><h2 class="h-label">{{t $l "shelf.health"}}</h2>
-    <div class="detail-rows">{{range .Health}}<span>{{t $l .Key}}</span><div class="progress-bar" role="img" aria-label="{{t $l .Key}}: {{.Percent}} %"><i style="--p:{{.Percent}}%"></i></div><span>{{.Percent}} %</span>{{end}}</div>
-  </section>
-  <section><h2 class="h-label">{{t $l "shelf.recent"}}</h2>
-    <div class="strip-covers">{{range .Recent}}<a class="cover" href="{{albumURL .Folder}}" aria-label="{{.Title}}, {{.Artist}}">{{template "art" .}}</a>{{end}}</div>
-  </section>
-</div>
-{{end}}{{end}}{{end}}
+</section>{{end}}
+{{end}}{{end}}

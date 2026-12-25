@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/library"
 )
@@ -17,8 +18,12 @@ const (
 	barWidth   = 7
 )
 
+// topGenres is how many genres show before the list folds.
+const topGenres = 10
+
 type statsData struct {
 	library.Summary
+	Health []share
 	Bars   []barChart
 	Growth growthChart
 }
@@ -27,11 +32,12 @@ type statsData struct {
 type barChart struct {
 	Title, Column string // keys of texts
 	Rows          []barRow
+	Rest          []barRow // folded, below More
+	More          string   // key of a text
 }
 
 type barRow struct {
-	Name    string // as the library names it
-	Key     string // of a text instead of the name, or ""
+	Name    string // in the language of the page
 	Link    string // to the library with this filter, or ""
 	Count   int
 	Width   int    // in percent of the longest bar
@@ -57,16 +63,47 @@ func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sum := library.Stats(cards, time.Now())
-	data := statsData{Summary: sum, Growth: plot(sum.Months), Bars: []barChart{
-		{"stats.formats", "stats.format", rows(sum.Formats, sum.Albums, formatRow)},
-		{"stats.decades", "wall.decade", rows(sum.Decades, sum.Albums, decadeRow)},
-		{"stats.genres", "stats.genre", rows(sum.Genres, sum.Albums, nil)},
+	lang, sum := i18n.Pick(r.Header.Get("Accept-Language")), library.Stats(cards, time.Now())
+	genres := rows(sum.Genres, sum.Albums, func(row *barRow) {})
+	shown := min(topGenres, len(genres))
+	data := statsData{Summary: sum, Health: health(cards), Growth: plot(sum.Months), Bars: []barChart{
+		{Title: "stats.decades", Column: "wall.decade", Rows: rows(sum.Decades, sum.Albums, func(row *barRow) {
+			row.Name, row.Link = facetName(lang, row.Name), "/bibliothek?jahrzehnt="+row.Name
+		})},
+		{Title: "stats.formats", Column: "stats.format", Rows: rows(sum.Formats, sum.Albums, func(row *barRow) { row.Name = formatName(lang, row.Name) })},
+		{Title: "stats.genres", Column: "stats.genre", Rows: genres[:shown], Rest: genres[shown:], More: "stats.moregenres"},
 	}}
 	s.render(w, r, "auswertung", "stats.title", data)
 }
 
-// rows makes the bars of a chart; mark adds what its names mean.
+// share is how much of the collection is in good order in one way.
+type share struct {
+	Key     string
+	Percent int
+}
+
+// health says what share of the collection is in good order.
+func health(cards []model.Card) []share {
+	var lossless, words, complete, covered int
+	for _, c := range cards {
+		if c.Quality == model.QualityHiRes || c.Quality == model.QualityLossless {
+			lossless++
+		}
+		if c.Words != model.WordsPartial && c.Words != model.WordsMissing {
+			words++
+		}
+		if c.Expected == 0 || c.Tracks >= c.Expected {
+			complete++
+		}
+		if c.Color != "" {
+			covered++
+		}
+	}
+	pct := func(n int) int { return n * 100 / max(len(cards), 1) }
+	return []share{{"health.lossless", pct(lossless)}, {"health.words", pct(words)}, {"health.complete", pct(complete)}, {"health.cover", pct(covered)}}
+}
+
+// rows makes the bars of a chart; mark names each and may link it.
 func rows(tallies []library.Tally, albums int, mark func(*barRow)) []barRow {
 	longest := 1
 	for _, t := range tallies {
@@ -76,9 +113,7 @@ func rows(tallies []library.Tally, albums int, mark func(*barRow)) []barRow {
 	out := make([]barRow, len(tallies))
 	for i, t := range tallies {
 		out[i] = barRow{Name: t.Name, Count: t.Count, Width: t.Count * 100 / longest, Percent: ofAll(t.Count, albums)}
-		if mark != nil {
-			mark(&out[i])
-		}
+		mark(&out[i])
 	}
 	return out
 }
@@ -90,19 +125,6 @@ func ofAll(count, all int) string {
 	}
 	return strconv.Itoa(count * 100 / max(all, 1))
 }
-
-// formatRow words the formats that are no codec.
-func formatRow(row *barRow) {
-	switch row.Name {
-	case "":
-		row.Key = "stats.unknown"
-	case model.CodecMixed:
-		row.Key = "value.mixed"
-	}
-}
-
-// decadeRow links to the library's albums of the decade.
-func decadeRow(row *barRow) { row.Link = "/bibliothek?jahrzehnt=" + row.Name }
 
 // plot places one bar per month below a top the axis can halve.
 func plot(months []library.Tally) growthChart {

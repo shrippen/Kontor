@@ -253,6 +253,8 @@ func TestWaitingStalePreview(t *testing.T) {
 	w.pass(t, now)
 	w.planned(t, "prepare/Current", now.Add(time.Hour))
 	w.planned(t, "prepare/Stale", now.Add(-time.Hour))
+	must(t, change.Libraries{model.MusicLibrary: w.changes}.Adopt(model.MusicLibrary))
+	w.recheck() // as a pass or the job that planned would
 
 	results, err := w.Results()
 	if err != nil {
@@ -265,6 +267,9 @@ func TestWaitingStalePreview(t *testing.T) {
 		if stale := r.Folder == "prepare/Stale"; r.Stale != stale || r.Next.IsZero() == stale {
 			t.Errorf("%s: stale %v, next %v", r.Folder, r.Stale, r.Next)
 		}
+	}
+	if got, err := w.Waiting(); err != nil || got.All != 2 || got.Ready != 1 {
+		t.Errorf("%+v wait, %v; only the current preview is ready", got, err)
 	}
 	if n := w.pass(t, now.Add(25*time.Hour)); n != 1 {
 		t.Errorf("%d searches, want 1 (prepare/Stale)", n)

@@ -177,7 +177,7 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 		slog.Warn("ask dropped: a change of the folder is not over", "folder", f.Folder)
 		return nil
 	}
-	if err := s.changes.Writable(); err != nil {
+	if err := s.writable(); err != nil {
 		return err
 	}
 

@@ -180,7 +180,9 @@ func TestSpeedCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 3 * speedBooks {
-		if err := shelf.Put(model.BookEntry{Folder: fmt.Sprintf("Author %d/Book %d", i%200, i), Format: "m4b", Audio: 1}); err != nil {
+		folder := fmt.Sprintf("Author %d/Book %d", i%200, i)
+		file := model.BookFile{File: model.File{Name: "book.m4b", Changed: time.Unix(int64(1700000000+i), 0)}}
+		if err := shelf.Put(model.BookEntry{Folder: folder, Format: "m4b", Audio: 1, Files: []model.BookFile{file}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -195,4 +197,17 @@ func TestSpeedCounts(t *testing.T) {
 			t.Error("not every album and book is counted")
 		}
 	})
+	// For the start page everything has a day it came in.
+	if _, err := d.Exec("INSERT INTO album_notes (folder, added, source) SELECT folder, 1700000000 + rowid, '' FROM albums"); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 * speedBooks {
+		folder := fmt.Sprintf("Author %d/Book %d", i%200, i)
+		if _, err := repos.NewChanges(d).Of("Novels").Add(model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, State: model.StateApplied,
+			Title: folder, Folder: folder, Created: time.Unix(1700000000, 0)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	within(t, "the start page", pageBudget, func() { get(t, server, "/", "de") })
+	within(t, "the statistics", pageBudget, func() { get(t, server, "/auswertung", "de") })
 }
