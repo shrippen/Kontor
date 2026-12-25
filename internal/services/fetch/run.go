@@ -117,7 +117,7 @@ func (s *Service) attempt(ctx context.Context, d *model.Download, name string) t
 	fill(d, hit)
 
 	if folder, owned, err := s.owned(*d, hit); err != nil {
-		return skip(model.Flaw{Kind: model.FlawPlugin, Text: stored(err, d.URL)})
+		return skip(broken("look for the album in the library", *d, err))
 	} else if owned {
 		return turn{stopped, []model.Flaw{{Kind: model.FlawHave, File: folder}}}
 	}
@@ -253,7 +253,7 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 
 	dir, err := s.staging.Make(d.ID)
 	if err != nil {
-		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: stored(err, d.URL)}}}
+		return turn{broke, []model.Flaw{broken("make the staging folder", *d, err)}}
 	}
 	defer s.dropFresh(d.ID)
 	order := plugin.Order{Ref: hit.Ref, Quality: string(ordered(*d)), Dir: dir}
@@ -271,7 +271,7 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 	}
 	flaws, err := s.check(ctx, s.staging.Fresh(d.ID), expected)
 	if err != nil {
-		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: stored(err, d.URL)}}}
+		return turn{broke, []model.Flaw{broken("check a download", *d, err)}}
 	}
 	if len(flaws) > 0 {
 		return s.hold(d, src.plugin.Name, got.SourceURL, flaws)
@@ -281,7 +281,7 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 		return turn{outcome: skipped}
 	}
 	if err := s.keepFiles(d, src.plugin.Name, got.SourceURL, nil); err != nil {
-		return turn{broke, []model.Flaw{{Kind: model.FlawPlugin, Text: stored(err, d.URL)}}}
+		return turn{broke, []model.Flaw{broken("keep a download", *d, err)}}
 	}
 	if d.Folder, err = s.handOver(*d); err != nil {
 		slog.Error("hand a download to the inbox", "id", d.ID, "err", logged(err, d.URL))
@@ -297,7 +297,7 @@ func (s *Service) hold(d *model.Download, name, from string, flaws []model.Flaw)
 		return turn{kept, flaws}
 	}
 	if err := s.keepFiles(d, name, from, flaws); err != nil {
-		return turn{broke, append(flaws, model.Flaw{Kind: model.FlawPlugin, Text: stored(err, d.URL)})}
+		return turn{broke, append(flaws, broken("keep a held download", *d, err))}
 	}
 	return turn{kept, flaws}
 }

@@ -29,6 +29,10 @@ antwortet mit JSON-Zeilen auf stdout und beendet sich.
 - Die letzte Zeile ist `done` oder `error`. Ein Ende ohne sie ist ein Fehler, auch mit Exit 0.
 - Eine Zeile hat höchstens 1 MB.
 - stderr ist frei; Kontor nennt bei Fehlern die letzten 4 KB.
+- Hat die Adresse, die der Nutzer nannte, einen möglichen Schlüssel (alles nach `#`, nach `?` alles
+  außer Nummern), zeigt und protokolliert Kontor bei diesem Download weder `error` noch stderr. Zum
+  Suchen des Fehlers eine Adresse ohne Schlüssel holen oder das Plugin von Hand starten, mit der
+  Anfragezeile auf stdin.
 
 ```json
 {"id":"7","error":"nicht angemeldet"}

@@ -1,6 +1,7 @@
 package fetch_test
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -16,6 +17,8 @@ import (
 const (
 	secretAddress = "https://example.org/album?id=7&token=hunter2token"
 	cutAddress    = "https://example.org/album?id=7"
+	// unshown is what the log says in place of a foreign text.
+	unshown = "not shown: the address may hold a key"
 )
 
 // dump is every value of every table.
@@ -132,7 +135,8 @@ func TestAddressKeyQuoted(t *testing.T) {
 					t.Errorf("%q shows: %.200s", c.part, line)
 				}
 			}
-			if len(got.Note.Reasons) != 1 || got.Note.Reasons[0].Text != "" {
+			// Kontor's own words stay.
+			if len(got.Note.Reasons) != 1 || !slices.Contains([]string{"", "ended without done"}, got.Note.Reasons[0].Text) {
 				t.Errorf("%+v", got.Note.Reasons)
 			}
 			if !strings.Contains(log, `msg="a plugin failed" plugin=one`) {
@@ -151,7 +155,7 @@ func TestAddressWithoutKeyKeepsMessage(t *testing.T) {
 }
 
 // Why a handover failed may name files the plugin named after the address.
-func TestAddressHandoverSaysNothing(t *testing.T) {
+func TestAddressHandoverNamesNoPath(t *testing.T) {
 	var log logs
 	before := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
@@ -165,7 +169,7 @@ func TestAddressHandoverSaysNothing(t *testing.T) {
 	held := r.ended(model.DownloadHeld)
 	r.stop()
 	r.stop = func() {}
-	want := []model.Flaw{{Kind: model.FlawHandover, Plugin: "one"}}
+	want := []model.Flaw{{Kind: model.FlawHandover, Plugin: "one", Text: "not a directory"}}
 	if !slices.Equal(held.Note.Reasons, want) || strings.Contains(log.String(), "inbox/"+model.LaneAuto) {
 		t.Errorf("%+v %s", held.Note.Reasons, log.String())
 	}
@@ -233,5 +237,96 @@ func TestOldAddressIsCut(t *testing.T) {
 	got := r.view().Past[0]
 	if got.URL != cutAddress || len(got.Note.Reasons) != 1 || got.Note.Reasons[0].Text != "" {
 		t.Errorf("%q, %+v", got.URL, got.Note.Reasons)
+	}
+}
+
+// Where a step of Kontor's own fails, the log names it, and both show the
+// cause without a path or other foreign text.
+func TestAddressStepFails(t *testing.T) {
+	// plays has the plugin do more, or else, than fetch its music.
+	plays := func(then string) func(*rig) {
+		return func(r *rig) { r.write("one", "run.sh", strings.Replace(script, `cp -R music/. "$dir"`, then, 1)) }
+	}
+	// A folder that is in the way of what is to be kept.
+	const inTheWay = `cp -R music/. "$dir"; mkdir -p "$dir/../1/a" "$dir/../1-old/x"`
+	// No folder can come into a file.
+	noInbox := func(r *rig) {
+		check(r.t, os.WriteFile(filepath.Join(r.folders[model.RootInbox], model.LaneAuto), nil, 0o644))
+	}
+	short := func(r *rig) { r.music("one", 1) }
+
+	for name, c := range map[string]failing{
+		"library": {before: func(r *rig) {
+			_, err := r.db.Exec("DROP TABLE track_tags")
+			check(r.t, err)
+		}, step: "look for the album in the library", want: unshown, stored: true},
+		"staging": {before: func(r *rig) {
+			check(r.t, os.WriteFile(filepath.Join(r.config, "staging"), nil, 0o644))
+		}, step: "make the staging folder", want: "not a directory", stored: true},
+		"check": {before: plays(`rmdir "$dir"`), step: "check a download", want: "no such file or directory", stored: true},
+		"keep":  {before: plays(inTheWay), step: "keep a download", want: "file exists", stored: true},
+		"keep held": {before: func(r *rig) {
+			short(r)
+			plays(inTheWay)(r)
+		}, step: "keep a held download", want: "file exists", stored: true},
+		"hand over anyway": {before: short, after: func(r *rig, id int64) {
+			noInbox(r)
+			check(r.t, r.s.Hand(id))
+		}, step: "hand a download to the inbox", want: "not a directory", stored: true},
+		"look after a crash": {before: short, after: func(r *rig, _ int64) {
+			r.stop()
+			noInbox(r)
+			_, err := r.db.Exec("UPDATE downloads SET state = ?, folder = 'auto/Ann - Fog'", model.DownloadRunning)
+			check(r.t, err)
+			r.start("", fetch.Fetching)
+		}, step: "look for a download in the inbox", want: "not a directory"},
+	} {
+		t.Run(name, c.run)
+	}
+}
+
+// failing is one step of a download with a key that goes wrong.
+type failing struct {
+	before func(*rig)
+	after  func(*rig, int64) // what is done with the held download
+	step   string
+	want   string // the cause the log shows
+	stored bool   // the download keeps it too
+}
+
+func (c failing) run(t *testing.T) {
+	var log logs
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	r := newRig(t, "one")
+	c.before(r)
+	r.start("", fetch.Fetching)
+	check(t, r.s.Address(secretAddress))
+	r.until("it ends", func(v fetch.View) bool { return len(v.Queue) == 0 && len(v.Held)+len(v.Past) > 0 })
+	if c.after != nil {
+		c.after(r, 1)
+		r.until("it ends again", func(v fetch.View) bool { return len(v.Queue) == 0 && len(v.Held) == 1 })
+	}
+	r.stop()
+	r.stop = func() {}
+
+	line := `msg="` + c.step + `" id=1 err=` + fmt.Sprintf("%q", c.want)
+	if !strings.Contains(log.String(), line) {
+		t.Errorf("log lacks %s: %s", line, log.String())
+	}
+	if !c.stored {
+		return
+	}
+	want := c.want
+	if want == unshown {
+		want = ""
+	}
+	got, err := repos.NewDownloads(r.db).Get(1)
+	check(t, err)
+	reasons := got.Note.Reasons
+	if len(reasons) == 0 || reasons[len(reasons)-1].Text != want {
+		t.Errorf("want %q: %+v", want, reasons)
 	}
 }
