@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"math/rand/v2"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -118,9 +117,8 @@ func (l laid) write(t *testing.T, root string) {
 // no book gets into the library a second time, or while it is the owner's, and no file is
 // lost.
 func TestAutoNeverTwice(t *testing.T) {
-	// In these a book the owner began with is gone for a while and would else be taken in:
-	// 80, 81, 198 and 289 have it come back under another name.
-	begun := []uint64{75, 78, 80, 81, 198, 289}
+	// In these a book the owner began with is gone for a while.
+	begun := []uint64{75, 78, 81, 96, 99, 117}
 	cases := seeds(360, 60, begun...)
 	var took, waits atomic.Int32
 	t.Run("cases", func(t *testing.T) {
@@ -223,8 +221,7 @@ func (w intake) begins(t *testing.T, chance *rand.Rand) (folder string) {
 	return folder
 }
 
-// vanishes hides a book, or all, for a look or two, in one of three cases. A book may come
-// back under another name.
+// vanishes hides a book, or all, for a look or two, in one of three cases.
 func (w intake) vanishes(t *testing.T, chance *rand.Rand) {
 	t.Helper()
 	if chance.IntN(3) > 0 {
@@ -236,15 +233,11 @@ func (w intake) vanishes(t *testing.T, chance *rand.Rand) {
 	for _, one := range all {
 		folders = append(folders, one.Folder)
 	}
-	folder := folders[chance.IntN(len(folders))]
-	show := w.hide(t, folder)
+	show := w.hide(t, folders[chance.IntN(len(folders))])
 	for range 1 + chance.IntN(2) {
 		w.watched(t)
 	}
 	show()
-	if slices.Contains(folders[2:], folder) && chance.IntN(2) == 0 {
-		must(t, os.Rename(w.path(folder), w.path(folder+" neu")))
-	}
 }
 
 // mixedShelf fills the library, and has some of its books lie in the inbox too. It

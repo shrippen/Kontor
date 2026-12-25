@@ -96,7 +96,7 @@ func arrivalsBy(t *testing.T, rule string) arrivals {
 	a.books = books.New([]books.Library{{Name: name, Folders: novels, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name),
 		Inbox: "auto/Audiobooks", Paths: byPath, Changes: changes}})
 	a.books.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: a.queue, Joiner: a.joiner})
-	bookServices[d] = a.books
+	keep(t, bookServices, d, a.books)
 	if err := a.books.Pass(context.Background(), time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}

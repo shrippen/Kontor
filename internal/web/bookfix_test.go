@@ -58,12 +58,20 @@ func fixingBy(t *testing.T, texts map[string]string, where *paths.Rules) (server
 	if _, err := service.Scan(t.Context(), name, func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
-	bookServices[d] = service
+	keep(t, bookServices, d, service)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	held := make(chan struct{})
-	if err := queue.Add(jobs.Job{Kind: "test", Run: func(context.Context) error { <-held; return nil }}); err != nil {
+	// Without begin it ends with the test: a job that waits on keeps all of it.
+	wait := func(ctx context.Context) error {
+		select {
+		case <-held:
+		case <-ctx.Done():
+		}
+		return nil
+	}
+	if err := queue.Add(jobs.Job{Kind: "test", Run: wait}); err != nil {
 		t.Fatal(err)
 	}
 	go queue.Serve(ctx)
@@ -72,7 +80,8 @@ func fixingBy(t *testing.T, texts map[string]string, where *paths.Rules) (server
 		time.Sleep(time.Millisecond)
 	}
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)), testkit.Folders(t), nil)
-	libraries[in][name], inboxes[server] = changes, in
+	libraries[in][name] = changes
+	keep(t, inboxes, server, in)
 	return server, service, func() { close(held) }, root
 }
 

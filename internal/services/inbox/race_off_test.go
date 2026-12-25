@@ -2,5 +2,11 @@
 
 package inbox
 
-// raceSlowdown is 1 without the race detector.
-const raceSlowdown = 1
+import "testing"
+
+// raced says that the race detector runs: what takes how long is not
+// measured then.
+const raced = false
+
+// skipRaced leaves a test of speed to the run without the race detector.
+func skipRaced(*testing.T) {}
