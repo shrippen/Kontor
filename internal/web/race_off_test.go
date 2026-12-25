@@ -2,5 +2,7 @@
 
 package web_test
 
-// raceSlowdown is 1 without the race detector.
-const raceSlowdown = 1
+import "testing"
+
+// skipRaced lets a test of speed run.
+func skipRaced(*testing.T) {}

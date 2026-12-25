@@ -19,16 +19,19 @@ const (
 
 // Counts are the numbers beside the entries of the menu.
 type Counts struct {
-	Inbox  int            // folders and books that wait there
-	News   int            // releases that are out and not hidden
-	Upkeep int            // albums, books and folders with a finding
-	Books  map[string]int // of Upkeep the books, by library
+	Inbox  model.Count            // folders and books that wait there
+	News   model.Count            // releases that are out and not hidden
+	Upkeep model.Count            // albums, books and folders with a finding
+	Books  map[string]model.Count // of Upkeep the books, by library
 }
+
+// Counter counts for one part of the program.
+type Counter = func() (model.Count, error)
 
 // Sources are the services that count. Several for one number add up.
 type Sources struct {
-	Inbox, News, Upkeep []func() (int, error)
-	Books               func() (map[string]int, error)
+	Inbox, News, Upkeep []Counter
+	Books               func() (map[string]model.Count, error)
 
 	// Unsure names what the counts hang on that is not in the database.
 	Unsure func() string
@@ -48,26 +51,26 @@ type Service struct {
 	unsure func() string
 	now    func() time.Time
 
-	inbox, news, upkeep number[int]
-	books               number[map[string]int]
+	inbox, news, upkeep number[model.Count]
+	books               number[map[string]model.Count]
 }
 
 // New returns the service; it counts when first asked.
 func New(pulse *repos.Pulse, from Sources) *Service {
-	return &Service{pulse: pulse, unsure: from.Unsure, now: time.Now, inbox: number[int]{count: sum(from.Inbox)},
-		news: number[int]{count: sum(from.News)}, upkeep: number[int]{count: sum(from.Upkeep)}, books: number[map[string]int]{count: from.Books}}
+	return &Service{pulse: pulse, unsure: from.Unsure, now: time.Now, inbox: number[model.Count]{count: sum(from.Inbox)},
+		news: number[model.Count]{count: sum(from.News)}, upkeep: number[model.Count]{count: sum(from.Upkeep)}, books: number[map[string]model.Count]{count: from.Books}}
 }
 
 // sum makes one count of several.
-func sum(counts []func() (int, error)) func() (int, error) {
-	return func() (int, error) {
-		all := 0
+func sum(counts []Counter) Counter {
+	return func() (model.Count, error) {
+		var all model.Count
 		for _, count := range counts {
 			one, err := count()
 			if err != nil {
-				return 0, err
+				return model.Count{}, err
 			}
-			all += one
+			all = all.Plus(one)
 		}
 		return all, nil
 	}
@@ -101,7 +104,7 @@ func (s *Service) Counts(need Need) (out Counts, err error) {
 		return Counts{}, err
 	}
 	for _, n := range out.Books {
-		out.Upkeep += n
+		out.Upkeep = out.Upkeep.Plus(n)
 	}
 	return out, nil
 }

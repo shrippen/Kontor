@@ -61,14 +61,18 @@ func (s *Service) Overview() (Overview, error) {
 	return out, nil
 }
 
-// Fresh is how many releases Overview shows as new.
-func (s *Service) Fresh() (int, error) {
+// Fresh is how many releases Overview shows as new, and the newest of them.
+func (s *Service) Fresh() (model.Count, error) {
 	credits, err := s.albums.Credits()
 	if err != nil {
-		return 0, err
+		return model.Count{}, err
 	}
 	_, fresh, _, _, err := s.news(credits, time.Now())
-	return len(fresh), err
+	out := model.Count{All: len(fresh)}
+	if len(fresh) > 0 {
+		out.Latest = fresh[0].Group.Title
+	}
+	return out, err
 }
 
 // news reads what is new as of now, and what became of releases before.

@@ -47,6 +47,35 @@ func TestArrivalHeld(t *testing.T) {
 	}
 }
 
+// The menu, the tile of the start page and the list tell the same of the books, also if
+// one of a library holds all of them.
+func TestBookNumbers(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	all, err := a.books.Arrivals()
+	if err != nil || len(all) != 3 {
+		t.Fatalf("%d books, %v", len(all), err)
+	}
+	for _, c := range []struct {
+		why       model.BookHeld
+		tile, row string
+	}{
+		{model.HeldNext, "1 in Arbeit, 2 brauchen dich", `<span class="pill" data-state="run">kommt als Nächstes</span>`},
+		{model.HeldScan, "1 in Arbeit, 2 brauchen dich", `<span class="pill" data-state="run">wartet auf Einlesen</span>`},
+		{model.HeldCare, "3 brauchen dich", `<span class="pill">siehe Wartung</span>`},
+	} {
+		err := repos.NewWaitingBooks(a.db).Change(fogArrival, func(book *model.WaitingBook) error {
+			book.Auto = &model.BookAuto{Held: c.why}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.page(t, "/", `<b class="figure">3</b><span class="name">Im Eingang</span><span class="text">`+c.tile+`</span>`, `<span>Eingang <span class="count">3</span></span>`)
+		a.page(t, "/eingang", c.row, "Hörbücher (3)")
+	}
+}
+
 // Upkeep names the books that hold the whole inbox, and what to do; it never says that
 // there is nothing to do.
 func TestCareBlocks(t *testing.T) {

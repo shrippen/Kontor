@@ -375,7 +375,16 @@ func TestTakeInReady(t *testing.T) {
 		t.Errorf("read %+v", sea.Book)
 	}
 
-	w.stored(t, w.planned(t, folder, model.Book{Title: "Sea", Authors: []string{"Ann Lee"}}))
+	waits := func(ready int) {
+		t.Helper()
+		if got, err := w.Waiting(); err != nil || got.All != 1 || got.Ready != ready {
+			t.Errorf("%+v wait, %v; want 1 with %d ready", got, err, ready)
+		}
+	}
+	waits(0)
+	plan := w.planned(t, folder, model.Book{Title: "Sea", Authors: []string{"Ann Lee"}})
+	waits(1)
+	w.stored(t, plan)
 	if len(w.joiner.calls) != 0 {
 		t.Error("a finished m4b was joined")
 	}

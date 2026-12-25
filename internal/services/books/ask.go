@@ -20,6 +20,7 @@ const (
 	askPreview jobs.Kind = "preview"
 	askStore   jobs.Kind = "store"
 	askTidy    jobs.Kind = "tidy"
+	askRecheck jobs.Kind = "recheck"
 )
 
 var (
@@ -52,20 +53,22 @@ const percent = 100
 // Arrival is a waiting book with what is going on with it.
 type Arrival struct {
 	model.WaitingBook
-	Joins    bool          // several files, or one that is no m4b, become one
-	Building bool          // its preview waits or is made
-	Storing  bool          // its import waits or runs
-	Failed   error         // why the last of them failed, or nil
-	Change   *model.Change // its preview, to take in; nil: none
-	Open     int64         // the import that is not over, e.g. stuck; or 0
-	Twins    []Twin        // books of the libraries with the same ASIN
-	Writes   bool          // books are taken in now
-	Unheard  []string      // audio in hidden folders: not in the m4b, but going to the trash
-	Aside    []string      // the other hidden files
-	Asking   bool          // Audible is asked about it
-	Unasked  Reason        // why that failed the last time, or ""
-	Asks     bool          // Audible can be asked now
-	Mix      *Mix          // what its files name, if that may be several books
+	Joins     bool          // several files, or one that is no m4b, become one
+	Building  bool          // its preview waits or is made
+	Storing   bool          // its import waits or runs
+	Failed    error         // why the last of them failed, or nil
+	Change    *model.Change // its preview, to take in; nil: none
+	Open      int64         // the import that is not over, e.g. stuck; or 0
+	Twins     []Twin        // books of the libraries with the same ASIN
+	Writes    bool          // books are taken in now
+	Unheard   []string      // audio in hidden folders: not in the m4b, but going to the trash
+	Aside     []string      // the other hidden files
+	Asking    bool          // Audible is asked about it
+	Unasked   Reason        // why that failed the last time, or ""
+	Asks      bool          // Audible can be asked now
+	Mix       *Mix          // what its files name, if that may be several books
+	Unready   Unready       // why its preview cannot be taken in now, or ""
+	unscanned bool          // the last scan of a library failed
 }
 
 // Twin is a book of a library.
@@ -94,19 +97,14 @@ func (s *Service) Arrivals() ([]Arrival, error) {
 	return out, nil
 }
 
-// Waiting is how many books of Arrivals wait for the owner: not those Kontor is about to
-// take in.
-func (s *Service) Waiting() (int, error) {
-	if s.in == nil {
-		return 0, nil
+// Waiting is how many books Arrivals lists, by whose turn each is.
+func (s *Service) Waiting() (model.Count, error) {
+	arrivals, err := s.Arrivals()
+	var out model.Count
+	for _, a := range arrivals {
+		out.Waits(a.Stage())
 	}
-	waiting, err := s.in.Waiting.All()
-	if err != nil {
-		return 0, err
-	}
-	return len(slices.DeleteFunc(waiting, func(b model.WaitingBook) bool {
-		return s.shelves[b.Library] == nil || s.in.Queue.Serving() && noted(b).Held == model.HeldNext && !noted(b).Owner
-	})), nil
+	return out, err
 }
 
 // Arrival is one waiting book, or ErrNoBook.
@@ -132,10 +130,12 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	if err != nil {
 		return out, err
 	}
-	if s.shelves[book.Library] == nil {
+	lib := s.shelves[book.Library]
+	if lib == nil {
 		return out, ErrNoBook
 	}
-	out.WaitingBook, out.Joins, out.Mix = book, joins(book), mixOf(book)
+	out.WaitingBook, out.Joins, out.Mix, out.Unready = book, joins(book), mixOf(book), lib.checked.Load().state()
+	out.unscanned = s.scanFailed()
 	out.Asking, out.Asks, out.Unasked = asking, s.in.Asks.Serving(), reasonOf(s.in.Asks.Err(askAudible, folder))
 	out.Unheard, out.Aside = aside(book)
 	out.Failed = queue.Err(askPreview, book.Folder)

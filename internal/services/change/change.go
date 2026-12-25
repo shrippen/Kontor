@@ -73,7 +73,7 @@ type UnfitError = apply.UnfitError
 
 // Writer is what carries out steps (files/apply); tests let it fail.
 type Writer interface {
-	Lock() (unlock func(), err error)
+	locks // Lock and TryLock
 	Hold() (unlock func(), err error)
 	Trashable(root model.Root) error
 	Mark() (string, error)

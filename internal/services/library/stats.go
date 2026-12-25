@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	topGenres    = 15
 	growthMonths = 24
 	monthName    = "2006-01"
 	// genreSep joins the genres of an album in the catalogue.
@@ -25,7 +24,7 @@ type Summary struct {
 	Length         time.Duration
 	Formats        []Tally // by codec, most first; "" is unknown
 	Decades        []Tally // oldest first, then NoYear; the name is the number
-	Genres         []Tally // the most frequent ones
+	Genres         []Tally // most first
 	Months         []Tally // albums added, oldest first, "2026-03"
 	Undated        int     // albums without a date added
 }
@@ -50,7 +49,6 @@ func Stats(cards []model.Card, now time.Time) Summary {
 
 	out.Formats = ranked(formats)
 	out.Genres = ranked(oneSpelling(genres))
-	out.Genres = out.Genres[:min(topGenres, len(out.Genres))]
 	out.Decades = byDecade(decades)
 	out.Months, out.Undated = growth(cards, now)
 	return out

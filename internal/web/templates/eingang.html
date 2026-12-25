@@ -3,6 +3,9 @@
 <p class="sub">{{with .Data}}{{if .Waiting}}{{t $l "inbox.sum" (num $l .Waiting)}} {{end}}{{if .Books}}<a href="#hoerbuecher">{{t $l "nav.books"}} ({{num $l (len .Books)}})</a> {{end}}{{if .Stored}}{{t $l "inbox.stored" (num $l .Stored)}}{{end}}{{if not (or .Results .Books .Shut)}}{{t $l "inbox.none"}}{{end}}{{end}}</p></div></div>
 {{with .Data.Gone}}<p class="callout callout-warn" role="status">{{t $l (print "arrival.gone." .)}}</p>{{end}}
 {{range .Data.Shut}}<p class="callout callout-warn">{{t $l "inbox.shut" .}}</p>{{end}}
+{{with .Data.Stalled}}<p class="callout callout-warn">{{t $l "inbox.stalled"}} {{.}}</p>{{end}}
+{{if .Data.Empty}}<p class="callout callout-warn">{{t $l "inbox.newlibrary"}} <code>kontor adopt</code></p>
+{{else}}{{with .Data.Refused}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}{{end}}
 <p class="sub">{{t $l "inbox.readonly"}}</p>
 {{with .Data.Upload}}<p class="callout{{if ne . "done"}} callout-warn{{end}}" role="status">{{t $l (print "inbox.upload." .)}}</p>{{end}}
 {{if .Data.Pick}}<details class="fold"><summary>{{t $l "inbox.upload"}}</summary>
@@ -18,6 +21,7 @@
 <script src="/static/upload.js" defer></script>{{end}}
 {{if .Data.Books}}<section id="hoerbuecher"><h2 class="h-label">{{t $l "arrival.books"}}</h2>
 <p class="sub">{{t $l "arrival.hint"}}</p>
+{{range .Data.Unready}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}
 <div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "inbox.folder"}}</th><th>{{t $l "arrival.library"}}</th><th>{{t $l "book.files"}}</th><th>{{t $l "history.state"}}</th></tr></thead>
   <tbody>{{range .Data.Books}}<tr>
@@ -29,8 +33,9 @@
       {{else if .Problem}}<span class="pill" data-state="warn">{{t $l (print "arrival.short." .Problem)}}</span>
       {{else if .Open}}<span class="pill" data-state="bad">{{t $l "arrival.open"}}</span>
       {{else if .Failed}}<span class="pill" data-state="bad">{{t $l "arrival.failed"}}</span>
-      {{else if .Held}}<span class="pill">{{t $l (print "arrival.held." .Held)}}</span>
-      {{else if .Change}}<span class="pill" data-state="ok">{{t $l "arrival.ready"}}</span>
+      {{else if and (eq .Stage "working") (or .Asking (not .Held))}}<span class="pill" data-state="run">{{t $l "arrival.busy"}}</span>
+      {{else if .Held}}<span class="pill"{{if eq .Stage "working"}} data-state="run"{{end}}>{{t $l (print "arrival.held." .Held)}}</span>
+      {{else if .Change}}<span class="pill"{{if eq .Stage "ready"}} data-state="ok"{{end}}>{{t $l "arrival.ready"}}</span>{{with .Unready}}<p class="sub">{{t $l (print "inbox.blocked." .)}}</p>{{end}}
       {{else}}<span class="pill">{{t $l "arrival.new"}}</span>{{end}}
       {{if and .Mix (not .Storing)}}<span class="pill" data-state="warn">{{t $l "arrival.short.several"}}</span>{{end}}</td>
   </tr>{{end}}</tbody>
@@ -56,11 +61,13 @@
     {{else if .Candidates}}{{$best := index .Candidates 0}}<td data-label="{{t $l "inbox.best"}}">{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if $best.ByFingerprint}} <span class="sub">{{t $l "inbox.byfingerprint"}}</span>{{end}}</td>
     <td data-label="{{t $l "inbox.match"}}">{{if $best.Unscored}}–{{else}}{{.Percent}} %{{end}} {{if .Import}}<span class="pill" data-state="{{pill .Import}}">{{t $l (print "inbox.import." .Import)}}</span>{{else if .Sure}}<span class="pill" data-state="ok">{{t $l "inbox.sure"}}</span>{{else}}<span class="pill" data-state="warn">{{t $l "inbox.choose"}}</span>{{end}}</td>
     <td data-label="{{t $l "inbox.others"}}">{{num $l (add (len .Candidates) -1)}}</td>
-    {{else}}<td data-label="{{t $l "inbox.best"}}" colspan="3">{{t $l "inbox.nothing"}}</td>{{end}}
+    {{else}}<td data-label="{{t $l "inbox.best"}}" colspan="3">{{t $l "inbox.nothing"}}{{if and .Askable (eq .Stage "yours")}}<p class="sub">{{t $l "inbox.nothing.do"}}</p>{{end}}</td>{{end}}
     <td data-label="{{t $l "inbox.action"}}">{{if .Askable}}<form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Folder}}">
       {{if .Choices}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{range .Choices}}<option value="{{.ReleaseID}}">{{.Title}} – {{.Artist}}{{if .Year}} ({{.Year}}){{end}}{{if .Format}} · {{.Format}}{{end}}{{if not .Unscored}} · {{.Percent}} %{{end}}{{if .Missing}} · {{t $l "inbox.missing" (num $l .Missing)}}{{end}}{{if .ByFingerprint}} · {{t $l "inbox.byfingerprint"}}{{end}}</option>{{end}}</select></label>{{end}}
       {{if not .Bootleg}}<label><span class="sr-only">{{t $l "inbox.other"}}</span><input class="input" type="text" name="other" placeholder="{{t $l "inbox.other"}}" autocomplete="off"></label>{{end}}
       <button class="btn btn-sm" data-preview>{{t $l "inbox.preview"}}</button></form>{{end}}
+      {{with .Blocked}}<p class="sub">{{t $l (print "inbox.blocked." .)}}</p>{{end}}
+      {{if and (eq .Stage "yours") (or (eq .Import "running") (eq .Import "reverting"))}}<p class="sub">{{t $l "inbox.hung"}}</p>{{end}}
       {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if not .Next.IsZero}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}
       {{if and .Askable (not .Bootleg)}}<form method="post" action="/eingang/eintragen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.start"}}</button></form>
       <details class="fold"><summary>{{t $l "inbox.source"}}{{with .Source.Host}}: {{.}}{{end}}</summary>
@@ -84,10 +91,10 @@
     {{if .There.New.Tracks}}<div class="table-wrap"><table class="table">
       <thead><tr><th scope="col">{{t $l "inbox.cmp.what"}}</th><th scope="col">{{t $l "inbox.cmp.old"}}</th><th scope="col">{{t $l "inbox.cmp.new"}}</th></tr></thead>
       <tbody><tr><th scope="row">{{t $l "inbox.cmp.tracks"}}</th><td>{{if .There.Old.Expected}}{{t $l "inbox.cmp.of" (num $l .There.Old.Tracks) (num $l .There.Old.Expected)}}{{else}}{{num $l .There.Old.Tracks}}{{end}}</td> <td>{{if .There.New.Expected}}{{t $l "inbox.cmp.of" (num $l .There.New.Tracks) (num $l .There.New.Expected)}}{{else}}{{num $l .There.New.Tracks}}{{end}}</td></tr>
-        <tr><th scope="row">{{t $l "inbox.cmp.format"}}</th><td>{{.There.Old.Codec}}</td><td>{{.There.New.Codec}}</td></tr>
+        <tr><th scope="row">{{t $l "inbox.cmp.format"}}</th><td>{{format $l .There.Old.Codec}}</td><td>{{format $l .There.New.Codec}}</td></tr>
         <tr><th scope="row">{{t $l "inbox.cmp.rate"}}</th><td>{{rate $l .There.Old}}</td><td>{{rate $l .There.New}}</td></tr>
         <tr><th scope="row">{{t $l "inbox.cmp.length"}}</th><td>{{clock .There.Old.Length}}</td><td>{{clock .There.New.Length}}</td></tr></tbody>
-    </table></div>{{end}}</td></tr>{{end}}{{if or .Plan .Computing}}
+    </table></div>{{end}}</td></tr>{{end}}{{if or .Plan .Computing .Queued}}
   <tr><td colspan="5">{{if .Plan}}<p class="sub">{{t $l "inbox.for" .Album}}</p>
     <details class="fold"{{if not (folded .Plan)}} open{{end}}><summary>{{t $l "inbox.plan" (num $l (len .Plan))}}</summary>
     {{if .Replaces}}<p class="callout callout-warn">{{t $l "inbox.replaces" .Replaces}}</p>{{end}}
@@ -95,8 +102,9 @@
     {{template "steps" (list $l .Plan)}}
     {{if .Originals}}<p class="sub">{{t $l "inbox.originals" (num $l .Originals)}}</p>{{end}}</details>{{end}}
     {{if .Computing}}<p class="callout">{{t $l "inbox.computing"}}</p>
+    {{else if .Queued}}<p class="callout">{{t $l "inbox.queued"}}</p>
     {{else if .Stale}}<p class="callout callout-warn">{{t $l "inbox.stale"}}</p>
-    {{else if .Plan}}<form class="btn-row" method="post" action="/eingang/einlagern"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="change" value="{{.PlanID}}">
+    {{else if eq .Stage "ready"}}<form class="btn-row" method="post" action="/eingang/einlagern"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="change" value="{{.PlanID}}">
       <button class="btn btn-accent btn-sm">{{t $l "inbox.store"}}</button></form>{{end}}</td></tr>{{end}}{{end}}</tbody>
 </table></div>
 {{end}}

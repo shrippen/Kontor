@@ -117,9 +117,10 @@ func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fol
 	novels, artists := shelves(d), watch.New(repos.NewWatched(d), repos.NewAlbums(d), nil, nil, supply)
 	pulse := repos.NewPulse(d)
 	t.Cleanup(func() { pulse.Close() })
-	type counts = []func() (int, error)
+	type counts = []menu.Counter
 	numbers := menu.New(pulse, menu.Sources{Inbox: counts{in.Waiting, novels.Waiting}, News: counts{artists.Fresh},
-		Upkeep: counts{lib.Found}, Books: novels.Found, Unsure: novels.Unsure})
+		Upkeep: counts{lib.Found}, Books: novels.Found,
+		Unsure: func() string { return in.Unsure() + novels.Unsure() }})
 	server := httptest.NewServer(web.Handler(lib, novels, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn, numbers))
 	t.Cleanup(server.Close)
 	tokens[server] = token
@@ -161,7 +162,7 @@ func TestPages(t *testing.T) {
 		path, lang string
 		want       []string
 	}{
-		{"/", "de", []string{"2 Alben, 2 Titel", "1990", "ohne Jahr", "Fog &amp; Sea"}},
+		{"/", "de", []string{"2 Alben</p>", "1990", "ohne Jahr", "Fog &amp; Sea"}},
 		{"/?farbe=words", "en", []string{"Colour by", "Synced", "Instrumental"}},
 		{"/bibliothek", "de", []string{"2 Alben", "Fog &amp; Sea", "Quiet"}},
 		{"/bibliothek?ansicht=liste&texte=instrumental", "de", []string{"1 Alben", "Quiet"}},
@@ -272,6 +273,8 @@ func speedInbox(t *testing.T, d *sql.DB) {
 
 // A page of a full collection answers within the budget.
 func TestSpeed(t *testing.T) {
+	skipRaced(t)
+
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -315,10 +318,6 @@ func speedShut(artist string) (out model.Shut) {
 	return out
 }
 
-// speedTries is how often a slow page is asked again: other work on the machine
-// delays one answer, a slow page is slow each time.
-const speedTries = 3
-
 // timed checks that a page answers within the budget.
 func timed(t *testing.T, server *httptest.Server, path string) {
 	t.Helper()
@@ -328,23 +327,6 @@ func timed(t *testing.T, server *httptest.Server, path string) {
 			t.Errorf("%s: %d", path, code)
 		}
 	})
-}
-
-// within checks that work ends within the budget in one of speedTries. Under
-// the race detector the budget grows; CI also measures without it.
-func within(t *testing.T, name string, budget time.Duration, work func()) {
-	t.Helper()
-	budget *= raceSlowdown
-	var took []time.Duration
-	for range speedTries {
-		start := time.Now()
-		work()
-		took = append(took, time.Since(start))
-		if took[len(took)-1] <= budget {
-			return
-		}
-	}
-	t.Errorf("%s took %v, more than %v each time", name, took, budget)
 }
 
 // Without a sign-in only the sign-in page, styles and the sign of life
@@ -487,7 +469,7 @@ func TestUpkeepTwins(t *testing.T) {
 
 	server := serve(t, d, service)
 	_, body := get(t, server, "/wartung?art=twin", "de")
-	for _, want := range []string{"Doppelt", "<span>Fog (MP3)</span>", `data-label="Format">mpeg`, `data-label="Format">flac`} {
+	for _, want := range []string{"Doppelt", "<span>Fog (MP3)</span>", `data-label="Format">MP3`, `data-label="Format">FLAC`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)
 		}

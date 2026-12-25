@@ -114,6 +114,7 @@ func (s *Service) glance(ctx context.Context) left {
 	if err != nil && ctx.Err() == nil {
 		slog.Error("look for audiobooks in the inbox", "err", err)
 	}
+	s.recheck()
 	s.autoStart()
 	return out
 }

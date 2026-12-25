@@ -78,6 +78,7 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 	found.fixing.read(known)
 	if err == nil {
 		s.lookAfter(found)
+		s.recheck()   // the look at the inbox may have come while this one wrote
 		s.autoStart() // it is known now which books are there
 	}
 	return result, err

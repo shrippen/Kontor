@@ -61,6 +61,7 @@ type shelf struct {
 	seen     looked
 	blocks   atomic.Pointer[[]Block]   // see Blocks
 	silent   atomic.Pointer[[]unclear] // by the last look at the folders, see silent
+	checked  atomic.Pointer[checked]   // whether it can be written
 	broken   sync.Map                  // model.File: broken for good, see damaged
 }
 

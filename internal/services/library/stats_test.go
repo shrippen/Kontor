@@ -48,14 +48,14 @@ func TestStats(t *testing.T) {
 	}
 }
 
-// Only the 15 most frequent genres are kept, equal ones by name.
-func TestStatsTopGenres(t *testing.T) {
+// The most frequent genre comes first, equal ones by name; none is dropped.
+func TestStatsGenreOrder(t *testing.T) {
 	var cards []model.Card
 	for i := range 20 {
 		cards = append(cards, model.Card{Genre: fmt.Sprintf("G%02d; Zulu", i)})
 	}
 	got := library.Stats(cards, time.Now()).Genres
-	if len(got) != 15 || got[0] != (library.Tally{"Zulu", 20}) || got[1].Name != "G00" || got[14].Name != "G13" {
+	if len(got) != 21 || got[0] != (library.Tally{"Zulu", 20}) || got[1].Name != "G00" || got[20].Name != "G19" {
 		t.Errorf("genres: %v", got)
 	}
 }
