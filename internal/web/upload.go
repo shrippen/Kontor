@@ -18,6 +18,8 @@ import (
 )
 
 const (
+	// uploadPath takes the upload; its body has no deadline for the whole.
+	uploadPath = "/eingang/hochladen"
 	// uploadLimit is the most one upload may hold: a big box in high
 	// resolution, and an end for one that never stops.
 	uploadLimit = 50 << 30
