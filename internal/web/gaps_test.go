@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -81,31 +80,32 @@ func (s sides) dangling(to files.Folders, name string) {
 	}
 }
 
-// stall starts a scan that hangs on the cover of a new folder, until the test ends.
-func (s sides) stall(to files.Folders, folder string, scan func(), runs func() bool) {
+// stall starts a scan of a new folder that does not end before the test does: it
+// waits where changes are kept off (change.Alone), once run has looked. Pages
+// are not kept waiting.
+func (s sides) stall(to files.Folders, folder string, scan func(within func(run func() error) error) error) {
 	s.audio(to, folder+"/1.m4a")
-	cover := filepath.Join(to[model.RootLibrary], folder, "cover.jpg")
-	if err := syscall.Mkfifo(cover, 0o644); err != nil {
-		s.t.Fatal(err)
-	}
-	done := make(chan struct{})
+	held, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
-		scan()
-	}()
-	s.t.Cleanup(func() {
-		pipe, err := os.OpenFile(cover, os.O_WRONLY, 0) // waits for the reader
+		err := scan(func(run func() error) error {
+			err := run()
+			close(held)
+			<-release
+			return err
+		})
 		if err != nil {
 			s.t.Error(err)
-			return
 		}
-		pipe.Close()
+	}()
+	s.t.Cleanup(func() {
+		close(release)
 		<-done
 	})
-	for end := time.Now().Add(writesWait); !runs(); time.Sleep(time.Millisecond) {
-		if time.Now().After(end) {
-			s.t.Fatal("the scan never got to the new folder")
-		}
+	select {
+	case <-held:
+	case <-time.After(writesWait):
+		s.t.Fatal("the scan never got to the new folder")
 	}
 }
 
@@ -214,7 +214,13 @@ func gapCases() []gapCase {
 		}, at: "/wartung", says: `<a href="/album/Ann/Fog">Ann/Fog</a>`, listed: true, unread: true},
 		{name: "music still reading", do: func(s sides) {
 			musicRead(s)
-			s.stall(s.music, "Ann/Fog", func() { s.read(nil) }, func() bool { return s.lib.Progress().Total > 0 })
+			s.stall(s.music, "Ann/Fog", func(within func(func() error) error) error {
+				_, err := s.lib.ScanWithin(context.WithoutCancel(s.t.Context()), func(run func() error) error {
+					// The scan has stored the new album by now; one still reading has not.
+					return within(func() error { return cmp.Or(run(), s.albums.Drop([]string{"Ann/Fog"})) })
+				})
+				return err
+			})
 		}, at: "/wartung", says: "Die Musik ist noch nicht ganz eingelesen."},
 
 		{name: "books never read", do: func(s sides) { s.read(nil) }, at: carePage, says: "noch nicht alle Ordner"},
@@ -235,9 +241,9 @@ func gapCases() []gapCase {
 		}, at: carePage, says: "Noch nicht ganz gelesene Bücher: 1<"},
 		{name: "books still reading", do: func(s sides) {
 			musicRead(s)
-			s.stall(s.shelf, "Ann/Fog", func() { s.readBooks(nil) }, func() bool {
-				p, err := s.novels.Progress("Novels")
-				return err == nil && p.Total > 0
+			s.stall(s.shelf, "Ann/Fog", func(within func(func() error) error) error {
+				_, err := s.novels.Scan(context.WithoutCancel(s.t.Context()), "Novels", within)
+				return err
 			})
 		}, at: carePage, says: "noch nicht alle Ordner"},
 		{name: "books moved and read", do: func(s sides) { s.move(); s.readBooks(nil) }, at: "/wartung"},

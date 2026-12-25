@@ -33,6 +33,9 @@ func isAudio(name string) bool { return audioExts[strings.ToLower(filepath.Ext(n
 
 // Tags reads the tags of one audio file, every name as it is in the file.
 func Tags(abs string) (model.Tags, error) {
+	if err := files.Ordinary(abs); err != nil {
+		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
+	}
 	tags, err := taglib.ReadTags(abs)
 	if err != nil {
 		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
@@ -51,7 +54,7 @@ func SumAt(folders files.Folders, place model.Place) (string, error) {
 
 // Sum returns the hash of a whole file.
 func Sum(abs string) (string, error) {
-	file, err := os.Open(abs)
+	file, err := files.Open(abs)
 	if err != nil {
 		return "", err
 	}
@@ -294,6 +297,9 @@ func readTrack(abs string) (model.Track, error) {
 	// TagLib only says "invalid file" to a name in an old encoding.
 	if !utf8.ValidString(abs) {
 		return model.Track{}, fmt.Errorf("the name of %q is not UTF-8, rename it", abs)
+	}
+	if err := files.Ordinary(abs); err != nil {
+		return model.Track{}, fmt.Errorf("read tags: %w", err)
 	}
 	tags, err := taglib.ReadTags(abs)
 	if err != nil {

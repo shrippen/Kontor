@@ -26,7 +26,7 @@ var errBroken = errors.New("file is cut short or broken")
 
 // Sum returns the hash of the sound in a file.
 func Sum(path string) (string, error) {
-	file, err := os.Open(path)
+	file, err := open(path)
 	if err != nil {
 		return "", err
 	}
