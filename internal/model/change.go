@@ -100,6 +100,15 @@ func (c Change) Moves() bool {
 	})
 }
 
+// Retires says whether a change, or the one it undoes, only moves originals
+// between backup and the trash. Its Folder is "backup:<entry>": a plain name
+// would be taken for a folder of the inbox or the library.
+func (c Change) Retires() bool {
+	return len(c.Steps) > 0 && !slices.ContainsFunc(c.Steps, func(step Step) bool {
+		return step.From.Root != RootBackup && step.To.Root != RootBackup
+	})
+}
+
 // ByFiles says whether the files alone decide if a change of this kind can be taken back:
 // it is of one book, and refused unless they lie as it left them.
 func (k ChangeKind) ByFiles() bool { return k == ChangeMove || k == ChangeText }
