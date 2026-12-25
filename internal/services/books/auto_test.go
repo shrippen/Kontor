@@ -301,26 +301,33 @@ func (w intake) tries(t *testing.T, answers *shop) int {
 	return out
 }
 
+// arrange is a doubt set up and read, with the inbox as it was before.
+func arrange(t *testing.T, name string, c doubt) (intake, *shop, map[string]string) {
+	t.Helper()
+	w, answers := newAuto(t)
+	if c.files == nil {
+		c.files = oneFile(sureTags())
+	}
+	for file, tags := range c.files {
+		testkit.Audio(t, w.path(file), tags)
+	}
+	before := w.tree(t, novels, model.RootInbox)
+	if c.set != nil {
+		c.set(t, w, answers)
+	}
+	if !slices.Contains(unscanned, name) {
+		w.scanned(t)
+	}
+	return w, answers, before
+}
+
 // In doubt a book waits, with the reason; Audible is asked only if nothing else holds it;
 // and whatever fails is not tried again at once.
 func TestAutoHeld(t *testing.T) {
 	for name, c := range doubts {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, answers := newAuto(t)
-			if c.files == nil {
-				c.files = oneFile(sureTags())
-			}
-			for file, tags := range c.files {
-				testkit.Audio(t, w.path(file), tags)
-			}
-			before := w.tree(t, novels, model.RootInbox)
-			if c.set != nil {
-				c.set(t, w, answers)
-			}
-			if !slices.Contains(unscanned, name) {
-				w.scanned(t)
-			}
+			w, answers, before := arrange(t, name, c)
 			holds := func(tries int) {
 				t.Helper()
 				w.watched(t)

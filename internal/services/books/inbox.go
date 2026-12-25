@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -66,9 +67,10 @@ type Inbox struct {
 type inbox struct {
 	Inbox
 	mu     sync.Mutex
-	joined map[string]Progress // by folder, in percent
-	agreed map[int64]string    // the previews that are taken in now, with what the owner said yes to
-	auto   auto                // under Service.turn
+	joined map[string]Progress    // by folder, in percent
+	agreed map[int64]string       // the previews that are taken in now, with what the owner said yes to
+	auto   auto                   // under Service.turn
+	unkept atomic.Pointer[unkept] // auto.stop, for the pages: they wait for no turn
 	// room is what a root has left, now the time; tests have others.
 	room func(files.Folders, model.Root) (files.Room, error)
 	now  func() time.Time

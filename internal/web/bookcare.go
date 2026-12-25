@@ -19,6 +19,7 @@ type careData struct {
 	Hints    int
 	Blocks   []books.Block // what holds the inbox
 	Held     []reason      // see holdups
+	Halts    []books.Halt  // see toTell
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []model.BookHint
@@ -76,6 +77,12 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	halts, err := s.books.Halts(name)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data.Halts = toTell(halts)
 
 	// What the page can put right stands first.
 	slices.SortStableFunc(data.Findings, func(a, b finding) int { return cmp.Compare(rankOf(a.Kind), rankOf(b.Kind)) })

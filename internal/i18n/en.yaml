@@ -144,6 +144,7 @@ care.total: "%s things stand out."
 care.total.one: "One thing stands out."
 care.calm: "None of it is urgent."
 care.held: "Kontor is held up:"
+care.halted: "Kontor takes nothing in by itself:"
 care.switch: Collection
 care.tools: Tools
 care.findings: Findings

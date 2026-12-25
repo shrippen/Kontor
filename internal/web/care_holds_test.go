@@ -60,6 +60,36 @@ func TestCalmMusicShut(t *testing.T) {
 	said(false)
 }
 
+// A library that could not be read is not told as nothing urgent: the page it
+// leads to says what failed.
+func TestCalmScanFailed(t *testing.T) {
+	for _, c := range []struct {
+		name, at, says string // says: in the section the link leads to
+		fail           func(sides)
+	}{
+		{"music", "/wartung", "noch nicht ganz eingelesen", func(s sides) { s.read(errGone) }},
+		{"books", carePage, "Kontor lagert nichts von selbst ein: wartet auf Einlesen", func(s sides) { s.readBooks(errGone) }},
+	} {
+		s, server := newSides(t)
+		testkit.Audio(t, filepath.Join(s.shelf[model.RootLibrary], "Ann/Fog/Fog.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+		musicRead(s)
+		c.fail(s)
+
+		for _, path := range []string{"/wartung", carePage} {
+			_, body := get(t, server, path, "de")
+			if strings.Contains(body, calm) || !strings.Contains(body, c.at+`#grund">`) {
+				t.Errorf("%s, %s: calm, or no link to what holds up\n%s", c.name, path, body)
+			}
+		}
+		_, body := get(t, server, c.at, "de")
+		_, reasons, _ := strings.Cut(body, `<section id="grund">`)
+		reasons, _, _ = strings.Cut(reasons, "</section>")
+		if !strings.Contains(html.UnescapeString(reasons), c.says) || !strings.Contains(body, "Einlesen gescheitert: gone") {
+			t.Errorf("%s: the link leads to no reason\n%s", c.name, body)
+		}
+	}
+}
+
 // That the music is not read whole stands in the open, once, however many
 // albums are folded away below it.
 func TestPartlyReadOpen(t *testing.T) {
@@ -76,5 +106,14 @@ func TestPartlyReadOpen(t *testing.T) {
 		if strings.Count(body, want) != 1 || strings.Count(body, "Die Musik ist noch nicht ganz eingelesen.") != 1 {
 			t.Errorf("%d albums: not said once in the open\n%s", albums, body)
 		}
+	}
+}
+
+// A card of the advice names folders and files, which wrap however long their
+// words are: the page stays as wide as a phone.
+func TestAdviceCardsWrap(t *testing.T) {
+	_, server := newSides(t)
+	if _, css := get(t, server, "/static/kontor.css", "de"); !strings.Contains(css, ".detail-card>small{overflow-wrap:anywhere}") {
+		t.Error("a long name makes the page wider than the phone")
 	}
 }
