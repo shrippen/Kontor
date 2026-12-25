@@ -49,6 +49,27 @@ func (s *Service) miss(unit model.Found, now time.Time, taken int) {
 	s.misses.by[unit.Folder] = miss{unit, now, taken}
 }
 
+// standing are the failures of these folders that still count: of one whose
+// files a change took since, the folder that failed is no longer there, though
+// no pass may have seen that yet.
+func (s *Service) standing(folders []string) (map[string]miss, error) {
+	out := map[string]miss{}
+	for _, folder := range folders {
+		if m, ok := s.lastMiss(folder); ok {
+			out[folder] = m
+		}
+	}
+	if len(out) == 0 {
+		return out, nil
+	}
+	taken, err := s.changes.Taken(slices.Collect(maps.Keys(out)))
+	if err != nil {
+		return nil, err
+	}
+	maps.DeleteFunc(out, func(folder string, m miss) bool { return taken[folder] != m.taken })
+	return out, nil
+}
+
 // takenFrom is how many changes took files out of a folder; asked before a
 // search, so that one made while it runs counts.
 func (s *Service) takenFrom(folder string) (int, error) {
@@ -140,9 +161,10 @@ func (s *Service) take(ctx context.Context, now time.Time, t turn) (outcome, boo
 // again by itself. Its date stays only while it lies ahead: after a search by
 // hand the next one by itself may be days away.
 func (s *Service) sayMiss(r *Result) error {
-	m, ok := s.lastMiss(r.Folder)
+	standing, err := s.standing([]string{r.Folder})
+	m, ok := standing[r.Folder]
 	if !ok {
-		return nil
+		return err
 	}
 	// Written to since, or moved here: searched like a new one.
 	if !same(m.unit, r.Found) || r.Tries == unsearched {
@@ -159,20 +181,19 @@ func (s *Service) sayMiss(r *Result) error {
 }
 
 // Unlisted are the folders of prepare that have none of these rows, as their
-// search fails. One whose files a change took since is left out: it is no
-// longer there, though no pass has seen that yet.
+// search fails.
 func (s *Service) Unlisted(rows []Result) ([]string, error) {
 	listed := map[string]bool{}
 	for _, r := range rows {
 		listed[r.Folder] = true
 	}
 	folders := slices.DeleteFunc(s.missedFolders(), func(folder string) bool { return listed[folder] })
-	taken, err := s.changes.Taken(folders)
+	standing, err := s.standing(folders)
 	if err != nil {
 		return nil, err
 	}
 	return slices.DeleteFunc(folders, func(folder string) bool {
-		m, ok := s.lastMiss(folder)
-		return !ok || taken[folder] != m.taken
+		_, ok := standing[folder]
+		return !ok
 	}), nil
 }

@@ -217,6 +217,50 @@ func TestFailingByHand(t *testing.T) {
 	}
 }
 
+// The row says nothing of a search that failed before the folder was moved
+// away and back, and does once a search fails where it is now.
+func TestFailingMovedBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w, _ := heardSure(t)
+
+	w.down = true
+	must(t, w.searchLocked(ctx, w.row(t, "prepare/Fer")))
+	if _, ok := w.lastMiss("prepare/Fer"); !ok {
+		t.Fatal("the search did not fail")
+	}
+	for _, move := range []ask{{kind: askMove, folder: "prepare/Fer", lane: previewLane}, {kind: askMove, folder: "preview/Fer", lane: waitLane}} {
+		must(t, w.takeAsked(ctx, move))
+	}
+	row, _ := w.shown(t, "prepare/Fer")
+	if row.Folder == "" || row.Failed {
+		t.Errorf("moved back and not searched since: %+v", row)
+	}
+
+	must(t, w.searchLocked(ctx, w.row(t, "prepare/Fer")))
+	if row, _ := w.shown(t, "prepare/Fer"); !row.Failed {
+		t.Error("its failing search is not said where it lies now")
+	}
+}
+
+// A folder that was answered before, came back under its name and fails: the
+// row says so.
+func TestFailingCameBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := newWait(t)
+	served(t, w.Service)
+	w.album(t, "prepare/Old", "Fog")
+	w.pass(t, time.Now().Add(time.Minute))
+	w.moved(t, "prepare/Old")
+
+	w.down = true
+	must(t, w.searchLocked(ctx, w.row(t, "prepare/Old")))
+	if row, _ := w.shown(t, "prepare/Old"); !row.Failed {
+		t.Error("its failing search is not said")
+	}
+}
+
 // A folder written to is searched again, whatever held it before.
 func TestFailingWritten(t *testing.T) {
 	t.Parallel()
@@ -261,7 +305,12 @@ func TestFailingMovedOn(t *testing.T) {
 		t.Errorf("unlisted %q after the move", unlisted)
 	}
 
-	// It came back under that name and fails again, moved during the search.
+	// It came back under that name and fails again: named again, until a
+	// change takes its files during the search.
+	now = w.requests(t, now, 1)
+	if _, unlisted := w.shown(t, ""); !slices.Equal(unlisted, []string{"prepare/New"}) {
+		t.Fatalf("unlisted %q after it came back", unlisted)
+	}
 	w.onSearch = func() { w.moved(t, "prepare/New") }
 	w.requests(t, now, 1)
 	if _, unlisted := w.shown(t, ""); len(unlisted) != 0 {
