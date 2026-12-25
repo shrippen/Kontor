@@ -79,7 +79,9 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 		folders = append(folders, folder)
 	}
 	before := s.atWorkIn(folders)
-	tried, err := s.changes.TriedStates(folders)
+	// Which folders have a preview, at once: a query per folder to learn that
+	// most have none is slow for a full inbox.
+	tried, previews, err := s.changes.Previews(folders)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +107,7 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 		}
 		var planned model.Change
 		if r.Askable {
-			if planned, err = s.offer(&r); err != nil {
+			if planned, err = s.offerListed(&r, previews[f.Folder]); err != nil {
 				return nil, err
 			}
 		}
@@ -181,9 +183,30 @@ func (s *Service) hang(r *Result, planned model.Preview) {
 // offer fills what an askable folder shows: the releases to choose from
 // and the newest preview of its import, which it returns.
 func (s *Service) offer(r *Result) (model.Change, error) {
+	choose(r)
+	return s.planOf(r)
+}
+
+// offerListed is offer for a row of the list: the preview is read only where
+// listed, what Previews told of the folder, has one.
+func (s *Service) offerListed(r *Result, listed model.Preview) (model.Change, error) {
+	choose(r)
+	if listed.ID == 0 {
+		return model.Change{}, nil
+	}
+	return s.planOf(r)
+}
+
+// choose fills the releases to choose from.
+func choose(r *Result) {
 	for _, c := range r.Candidates {
 		r.Choices = append(r.Choices, Choice{Candidate: c, Percent: match.Percent(c.Match)})
 	}
+}
+
+// planOf fills what the newest preview of the folder's import shows and
+// returns it.
+func (s *Service) planOf(r *Result) (model.Change, error) {
 	planned, err := s.changes.Planned(r.Folder)
 	r.Plan, r.Originals = change.Originals(change.View(planned))
 	r.Album = change.Album(planned)
