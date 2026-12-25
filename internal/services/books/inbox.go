@@ -271,7 +271,7 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 			out = some
 		}
 	}
-	before, lost := map[string]model.WaitingBook{}, []model.WaitingBook{}
+	before := map[string]model.WaitingBook{}
 	for _, book := range slices.Concat(waiting, away) {
 		before[book.Folder] = book
 		_, here := units[book.Folder]
@@ -281,24 +281,23 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 		}
 		done, err := s.gone(look, book, now)
 		note(book.Folder, done, err)
-		lost = append(lost, book)
 	}
 	for folder, one := range units {
 		if ctx.Err() != nil {
 			return none, ctx.Err()
 		}
 		if one.quiet(now.Add(-s.in.Quiet)) {
-			done, err := s.wait(ctx, look, folder, one, before[folder], lost)
+			done, err := s.wait(ctx, look, folder, one, before[folder])
 			note(folder, done, err)
 		}
 	}
 	return out, errors.Join(append(errs, s.tidy())...)
 }
 
-// gone takes a book off the list whose folder is not there. It may be back, also with
-// others of its files, so it is noted whether it is the owner's:
+// gone takes a book off the list whose folder is not there. It may be back, here or in
+// another folder, also with others of its files, so it is noted whose it is:
 //
-//	the disk of the inbox is not mounted, a folder is moved for a while
+//	the disk of the inbox is not mounted, a folder is moved for a while or for good
 func (s *Service) gone(look repos.Look, book model.WaitingBook, now time.Time) (done bool, err error) {
 	if !book.Gone.IsZero() {
 		if now.Sub(book.Gone) > awayKept {
@@ -313,36 +312,35 @@ func (s *Service) gone(look repos.Look, book model.WaitingBook, now time.Time) (
 	if err != nil {
 		return false, err
 	}
+	imported, err := s.imported(book)
+	if err == nil && imported {
+		err = s.mark(book, model.HeldTried, nil)
+	}
+	if err != nil {
+		return false, err
+	}
 	return s.in.Waiting.Gone(look, book.Folder, now)
 }
 
-// renamed is the folder of a lost book that has the very files of this new one, or "". Of
-// several it is one the owner began with.
-//
-//	Fog is gone, "Ann Lee - Fog" is new, with the same names, sizes and times
-func (u unit) renamed(before model.WaitingBook, lost []model.WaitingBook) (from string) {
-	files := keptAll(u.files)
-	if before.Folder != "" && (before.Gone.IsZero() || scan.Same(filesOf(before), files)) {
-		return "" // it is known here
+// imported says whether the preview of a book was taken in, by the command line or before
+// a crash.
+func (s *Service) imported(book model.WaitingBook) (bool, error) {
+	lib := s.shelves[book.Library]
+	if book.Plan == 0 || lib == nil {
+		return false, nil
 	}
-	for _, book := range lost {
-		if (from == "" || noted(book).Owner) && scan.Same(filesOf(book), files) {
-			from = book.Folder
-		}
+	planned, err := lib.Changes.Get(book.Plan)
+	if errors.Is(err, repos.ErrNoChange) {
+		return false, nil
 	}
-	return from
+	return planned.State == model.StateApplied, err
 }
 
 // wait reads a book of the inbox and puts it on the list, unless it is there
 // as it is. done is false if something moves it.
-func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one unit, before model.WaitingBook, lost []model.WaitingBook) (done bool, err error) {
+func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one unit, before model.WaitingBook) (done bool, err error) {
 	if errors.Is(one.err, fs.ErrNotExist) {
 		return false, nil
-	}
-	if old := one.renamed(before, lost); old != "" {
-		if before, done, err = s.in.Waiting.Rename(old, folder); err != nil || !done {
-			return false, err
-		}
 	}
 	if problem, flaw := one.flaw(folder); problem != "" {
 		return s.flawed(look, folder, one, before, problem, flaw)

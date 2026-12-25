@@ -9,3 +9,14 @@ ALTER TABLE books ADD COLUMN said TEXT NOT NULL DEFAULT '';
 -- When the folder of a waiting book was first not found, in seconds; 0: it is there.
 -- Until it is back the book is on no list.
 ALTER TABLE waiting_books ADD COLUMN gone INTEGER NOT NULL DEFAULT 0;
+-- Record: the audio files of books Kontor takes in by itself no more, wherever they lie
+-- now. name is without the folders, asin what the file names or '', why a
+-- model.BookHeld, seen in seconds.
+CREATE TABLE book_marks (
+    name TEXT    NOT NULL,
+    size INTEGER NOT NULL,
+    asin TEXT    NOT NULL,
+    why  TEXT    NOT NULL,
+    seen INTEGER NOT NULL,
+    PRIMARY KEY (name, size, asin, why)
+) WITHOUT ROWID;

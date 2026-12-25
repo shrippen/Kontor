@@ -12,8 +12,7 @@ import (
 )
 
 // WaitingBooks keeps the audiobooks of the inbox, of all libraries. One whose folder is
-// gone is kept too, for it may come back; only Away, Gone, Rename, Put, SetPlan
-// and Drop know of it.
+// gone is kept too, for it may come back; only Away, Gone, Put, SetPlan and Drop know of it.
 type WaitingBooks struct{ db *sql.DB }
 
 // NewWaitingBooks returns the store on d.
@@ -168,31 +167,6 @@ func (r *WaitingBooks) Gone(look Look, folder string, at time.Time) (done bool, 
 		return done, err
 	}
 	return did(r.db.Exec("UPDATE waiting_books SET gone = ?5 WHERE folder = ?1 AND "+untouched, folder, look.last, look.open, openStates(), at.Unix()))
-}
-
-// Rename moves what is known of a book that is gone to the folder its files are in now.
-// Put has to follow: its files are read again, and it is gone until then. Its preview
-// named the old folder. done is false if it is not gone.
-func (r *WaitingBooks) Rename(from, to string) (book model.WaitingBook, done bool, err error) {
-	err = db.Tx(r.db, func(tx *sql.Tx) error {
-		// The covers follow their book: in between they have none.
-		if _, err := tx.Exec("PRAGMA defer_foreign_keys = on"); err != nil {
-			return err
-		}
-		if _, err := tx.Exec("DELETE FROM waiting_books WHERE folder = ?2 AND gone > 0 AND EXISTS (SELECT 1 FROM waiting_books WHERE folder = ?1 AND gone > 0)", from, to); err != nil {
-			return err
-		}
-		done, err = did(tx.Exec("UPDATE waiting_books SET folder = ?2, plan = 0, entry = json_set(entry, '$.Again', json('true')) WHERE folder = ?1 AND gone > 0", from, to))
-		if err != nil || !done {
-			return err
-		}
-		if _, err := tx.Exec("UPDATE waiting_covers SET folder = ?2 WHERE folder = ?1", from, to); err != nil {
-			return err
-		}
-		book, err = getWaiting(tx, to)
-		return err
-	})
-	return book, done, err
 }
 
 func did(res sql.Result, err error) (bool, error) {

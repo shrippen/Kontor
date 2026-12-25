@@ -23,6 +23,7 @@ type round struct {
 	unclear []unclear                    // books of the libraries that may be any like them
 	blocks  []Block                      // books of the libraries that may be any at all
 	askFrom time.Time                    // Audible is left alone until then
+	marks   marks                        // files of books that are not taken in by themselves
 	stop    model.BookTry                // nothing is taken in until its Stop
 }
 
@@ -30,6 +31,9 @@ func (s *Service) newRound(now time.Time) (round, error) {
 	out := round{s: s, now: now, have: map[string]int{}}
 	var err error
 	if out.waiting, err = s.in.Waiting.All(); err != nil {
+		return out, err
+	}
+	if out.marks, err = s.marksOf(out.waiting...); err != nil {
 		return out, err
 	}
 	out.stop = stopOf(out.waiting)
@@ -143,7 +147,7 @@ func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, er
 	case r.tried[book.Folder] != "" && !(r.tried[book.Folder] == model.StateFailed && failure.Fails > 0):
 		return model.HeldTried, "", nil // what failed for Kontor may be tried again
 	}
-	if why := r.flaw(book); why != "" {
+	if why := cmp.Or(r.marks.held(book), r.flaw(book)); why != "" {
 		return why, "", nil
 	}
 	if like := r.alike(book); like != "" {

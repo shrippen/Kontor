@@ -221,6 +221,16 @@ type BookTry struct {
 	Stops int       // full disks in a row, of whichever books
 }
 
+// MarkedFile is an audio file of a book that Kontor takes in by itself no more, whatever
+// folder it lies in.
+type MarkedFile struct {
+	Name string // without the folders
+	Size int64
+	ASIN string    // what it names, or "": not known
+	Why  BookHeld  // HeldOwner or HeldTried
+	Seen time.Time // about when it last was in the inbox
+}
+
 // BookHeld is why a book of the inbox is not taken in by itself; "" for nothing.
 type BookHeld string
 

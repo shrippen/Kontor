@@ -324,6 +324,9 @@ func (s *Service) takeIn(book Arrival, id int64) error {
 	if err := s.shelves[book.Library].Changes.Apply(id); err != nil {
 		return &storeError{error: err, plan: id}
 	}
+	if err := s.mark(book.WaitingBook, model.HeldTried, nil); err != nil {
+		return err
+	}
 	return s.in.Waiting.Drop(book.Folder)
 }
 

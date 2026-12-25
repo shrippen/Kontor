@@ -122,7 +122,7 @@ func (s *Service) sifted(now time.Time, over string) error {
 		} else if round.asks(book, held) {
 			next.ask(book)
 		}
-		if err := s.tell(book, held, flaw); err != nil {
+		if err := errors.Join(s.tell(book, held, flaw), round.remark(book, held)); err != nil {
 			return err
 		}
 	}
@@ -188,8 +188,15 @@ func (s *Service) tell(book model.WaitingBook, held model.BookHeld, flaw string)
 	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Held, auto.Flaw = held, flaw })
 }
 
-// begun notes that the book is the owner's from now on.
+// begun notes that the book is the owner's from now on, and so are its files.
 func (s *Service) begun(book model.WaitingBook) error {
+	known, err := s.marksOf(book)
+	if err == nil {
+		err = s.mark(book, model.HeldOwner, known)
+	}
+	if err != nil {
+		return err
+	}
 	if noted(book).Owner {
 		return nil
 	}
