@@ -249,7 +249,7 @@ func TestImportSureNoWait(t *testing.T) {
 		select {
 		case err := <-done:
 			return err
-		case <-time.After(2 * time.Second):
+		case <-time.After(waitLimit):
 			t.Error("the pass waits for the lock with nothing to import")
 			return nil
 		}
@@ -482,9 +482,10 @@ func done(t *testing.T, a *app) (n int) {
 	return n
 }
 
-// waitLimit is how long waitFor waits: long enough for a busy machine (load 30
-// made 5 s fail once), short enough to end a hung test.
-const waitLimit = 30 * time.Second
+// waitLimit is how long a test waits for something: long enough for a slow
+// machine (the CI's disk takes seconds to save a change, which made 30 s
+// fail), short enough to end a hung test. What happens ends the wait at once.
+const waitLimit = 2 * time.Minute
 
 // waitFor polls until ok, for at most waitLimit.
 func waitFor(t *testing.T, what string, ok func() bool) {

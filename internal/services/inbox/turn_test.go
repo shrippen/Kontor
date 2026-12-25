@@ -231,7 +231,7 @@ func TestPassBesideAWriter(t *testing.T) {
 				select {
 				case err := <-done:
 					must(t, err)
-				case <-time.After(20 * time.Second):
+				case <-time.After(2 * time.Minute): // a slow disk, not the lock
 					release()
 					<-done
 					t.Fatal("a pass waits for the other writer")
