@@ -11,7 +11,7 @@ import (
 
 // EnglishArtists names the artists of a release in English where their name
 // is in another script and MusicBrainz has an English alias, e.g. "久石譲"
-// becomes "Joe Hisaishi". How the release itself credits them (ARTIST_CREDIT)
+// becomes "Joe Hisaishi". A legal name does not count. How the release itself credits them (ARTIST_CREDIT)
 // stays, and so do people who only wrote or played: MusicBrainz sends no
 // aliases for them. A release without the service's answer stays as it is.
 func EnglishArtists(release model.Release) model.Release {
