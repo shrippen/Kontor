@@ -1,7 +1,13 @@
 # Plugin-Protokoll, Version 1
 
-Ein Plugin ist ein Programm in beliebiger Sprache in `/config/plugins/<name>/`. Kontor vertraut
-ihm nicht und prüft Geladenes selbst.
+Ein Plugin ist ein Programm in beliebiger Sprache in `/config/plugins/<name>/`.
+
+**Ein Plugin darf alles, was Kontor darf:** Zugangsdaten aus Umgebungsvariablen und Datenbank
+lesen, Musikdateien ändern. Es läuft schon beim Einlesen (`describe`, beim Start von
+`kontor serve`), auch ohne eingeschaltet oder angemeldet zu sein. Nur Plugins installieren, deren
+Autor du traust.
+
+Kontor prüft Geladenes und die Antworten, sperrt das Plugin aber nicht ein.
 
 ## plugin.yaml
 

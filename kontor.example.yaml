@@ -70,6 +70,8 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # While this is on, Kontor changes no music file.
 read_only: true
 
+# Without a container and behind a proxy for HTTPS: "127.0.0.1:8080". In a
+# container keep all addresses.
 listen: ":8080"
 
 # How often the server reads what changed in the libraries; at least 10m.
