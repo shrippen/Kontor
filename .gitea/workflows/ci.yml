@@ -41,3 +41,13 @@ jobs:
       # The image is built but not published yet.
       - name: Image
         run: docker build -t kontor:ci .
+      # setup-go saves the whole build cache after every run, so it only grew
+      # (5.4 GB) and took half of the run to load and save. What this run used
+      # stays: go renews the time of an entry it uses once that is an hour old.
+      - name: Drop unused build cache
+        run: |
+          cache="$(go env GOCACHE)"
+          du -sh "$cache"
+          # An entry is a file, or a folder with a built tool; of that only the folder is renewed.
+          find "$cache" -mindepth 2 -maxdepth 2 -mmin +120 -exec rm -rf {} +
+          du -sh "$cache"
