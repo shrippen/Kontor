@@ -215,14 +215,15 @@ func (s *Service) searchLocked(ctx context.Context, f model.Found) error {
 	if err != nil || !askable(state) {
 		return err
 	}
-	// Nothing to search while the pipe is there; once gone, as a new folder.
-	if (Result{Found: f}).Odd() != "" {
+	// After a problem, albums and damage are read anew: searched as a new
+	// folder, but not while a pipe is there.
+	if f.Problem != "" {
 		gone, err := s.lookAgain(f)
-		if err != nil || gone.Problem != "" {
+		if err != nil || (Result{Found: gone}).Odd() != "" {
 			return err
 		}
 		unit := model.Found{Folder: f.Folder, Changed: f.Changed, Files: f.Files, Bytes: f.Bytes}
-		_, err = s.store(ctx, unit, gone, time.Now())
+		_, err = s.store(ctx, unit, gone, time.Now(), askAnew)
 		return err
 	}
 	_, err = s.searchAgain(ctx, f, time.Now(), max(f.Tries, 1), askAnew) // searched now, also after a move
