@@ -18,10 +18,12 @@ const (
 	WarnDamaged   Warning = "damaged"   // files of it are not whole (E-13)
 	WarnUnchecked Warning = "unchecked" // nobody has checked whether they are
 	WarnMixed     Warning = "mixed"     // its files belong to several albums (E-12)
+	WarnJoins     Warning = "joins"     // the preview adds tracks to an album that is there
 	WarnLacking   Warning = "lacking"   // it lacks tracks of its release (E-09)
 	WarnReplaces  Warning = "replaces"  // the preview puts an album in the trash
 	WarnTaken     Warning = "taken"     // the folder it would take is there
 	WarnThere     Warning = "there"     // it is in the library already (E-10)
+	WarnShut      Warning = "shut"      // it may lie in a library folder Kontor cannot read
 	WarnFailed    Warning = "failed"    // the last try on it failed
 	WarnUndone    Warning = "undone"    // the owner took its import back
 
@@ -31,7 +33,6 @@ const (
 	doubtUnsearched Warning = "unsearched"
 	doubtUnsettled  Warning = "unsettled"
 	doubtPreviewed  Warning = "previewed"
-	doubtShut       Warning = "shut"
 )
 
 // excused are the reasons that are none against storing a preview the owner
@@ -42,11 +43,10 @@ var excused = map[Warning]string{
 	doubtUnsearched: "a moved folder is searched again; its preview holds until then",
 	doubtUnsettled:  "a changed folder makes the preview stale, and the ask is dropped",
 	doubtPreviewed:  "that preview is what gets stored",
-	doubtShut:       "it holds every album: none is ready then",
 }
 
 // severity orders the warnings, the most serious first.
-var severity = []Warning{WarnDamaged, WarnUnchecked, WarnMixed, WarnLacking, WarnReplaces, WarnTaken, WarnThere, WarnFailed, WarnUndone}
+var severity = []Warning{WarnDamaged, WarnUnchecked, WarnMixed, WarnJoins, WarnLacking, WarnReplaces, WarnTaken, WarnThere, WarnShut, WarnFailed, WarnUndone}
 
 // doubts are why a search is not imported by itself as the release c. ready,
 // importSure and importLocked have the reasons that are not in the search.
@@ -82,15 +82,21 @@ func (r Result) Warnings() (out []Warning) {
 	// The threshold tells only how sure, which the owner settles himself.
 	out = doubts(r.Found, release, 0)
 	switch {
+	case r.Joins != "": // the album it adds to is there, on purpose
+		out = append(out, WarnJoins)
 	case r.Replaces != "":
 		out = append(out, WarnReplaces)
-	case r.There != nil && r.There.Kind == ThereFolder && r.Joins == "":
+	case r.There != nil && r.There.Kind == ThereFolder:
 		out = append(out, WarnTaken)
 	case r.There != nil:
 		out = append(out, WarnThere)
 	}
 	if r.short {
 		out = append(out, WarnLacking)
+	}
+	// Only a preview can be stored past the folders a pass waits for.
+	if r.shut && r.Seen() != 0 {
+		out = append(out, WarnShut)
 	}
 	if r.Import == model.StateUndone {
 		out = append(out, WarnUndone)
@@ -101,11 +107,20 @@ func (r Result) Warnings() (out []Warning) {
 	return slices.Compact(out)
 }
 
-// short says whether a preview stores fewer tracks of a disc than the release
-// has: a release typed by its ID tells no other way. A whole disc that lacks
-// shows only in the matches of a search.
-func short(planned model.Change) bool {
-	total, have := map[int]int{}, map[int]int{}
+// discCheck says whether short also looks for a disc that lacks as a whole.
+type discCheck int
+
+const (
+	// discsScored: the release was scored, which counted what lacks (E-09).
+	discsScored discCheck = iota
+	// discsTagged: only the tags of the preview tell, as for a release typed by
+	// its ID. They count discs without audio too: a DVD then reads as lacking.
+	discsTagged
+)
+
+// short says whether a preview stores fewer tracks than the release has.
+func short(planned model.Change, check discCheck) bool {
+	total, have, discs := map[int]int{}, map[int]int{}, 0
 	for _, step := range planned.Steps {
 		tracks := wrkit.Number(step.After, model.TagTrackTotal)
 		if step.Kind != model.StepCopy || tracks == 0 {
@@ -114,11 +129,22 @@ func short(planned model.Change) bool {
 		disc := max(wrkit.Number(step.After, model.TagDisc), 1)
 		total[disc] = tracks
 		have[disc]++
+		discs = max(discs, wrkit.Number(step.After, model.TagDiscTotal))
 	}
 	for disc, tracks := range total {
 		if have[disc] < tracks {
 			return true
 		}
 	}
-	return false
+	return check == discsTagged && len(total) > 0 && discs > len(total)
+}
+
+// checkOf says how to look for what a preview of the release lacks.
+func checkOf(candidates []model.Candidate, release model.Candidate) discCheck {
+	for _, c := range candidates {
+		if c.ReleaseID == release.ReleaseID && c.Unscored == "" {
+			return discsScored
+		}
+	}
+	return discsTagged
 }

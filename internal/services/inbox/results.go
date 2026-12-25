@@ -41,6 +41,7 @@ type Result struct {
 	There     *There            // the album of the library it is in already, with both sounds (E-10); nil if none
 	release   model.Candidate   // the release it stands for, see chosen
 	short     bool              // the preview lacks tracks of that release (E-09)
+	shut      bool              // folders of the library cannot be read, see importSure
 }
 
 // Hit says whether an album that waited in prepare has a sure release now
@@ -114,7 +115,7 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 	for i, row := range rows {
 		out[i].There = thereIn(row.r, row.planned, cat)
 		out[i].release = chosen(row.r, row.planned)
-		out[i].short = out[i].Seen() != 0 && len(row.planned.Joins) == 0 && short(row.planned)
+		out[i].short = out[i].Seen() != 0 && len(row.planned.Joins) == 0 && short(row.planned, checkOf(row.r.Candidates, out[i].release))
 	}
 	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
 	return out, nil
@@ -124,7 +125,7 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 // itself; stand adds what hangs on its preview. block is block, before is work as
 // it was before the state was read.
 func (s *Service) resultOf(f model.Found, state model.ChangeState, block Block, before atWork) Result {
-	r := Result{Found: f, Bootleg: isBootleg(f.Folder), Import: state}
+	r := Result{Found: f, Bootleg: isBootleg(f.Folder), Import: state, shut: block == BlockShut}
 	if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 		r.Percent = match.Percent(f.Candidates[0].Match)
 		r.Sure = isSure(f, s.rules.Sure)
@@ -153,7 +154,7 @@ func (s *Service) stand(r *Result, planned model.Preview) {
 // hang is what hangs on the preview of an askable folder.
 func (s *Service) hang(r *Result, planned model.Preview) {
 	r.PlanID = planned.ID
-	r.Stale = planned.ID != 0 && outdated(r.Found, planned)
+	r.Stale = planned.ID != 0 && (outdated(r.Found, planned) || s.orders.written(r.Folder, planned.ID))
 	r.Computing = r.Computing || s.computing(r.Folder)
 	if planned.ID != 0 { // a preview of the owner holds the folder
 		r.Auto, r.Blocked = false, ""

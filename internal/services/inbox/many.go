@@ -18,10 +18,13 @@ func skips(err error) bool {
 
 // askEach asks for every folder once and counts the ones taken and skipped.
 // Any other failure stops it.
-func askEach(folders []string, ask func(folder string) error) (taken, skipped int, err error) {
+func (s *Service) askEach(folders []string, ask func(folder string) error) (taken, skipped int, err error) {
 	for _, folder := range distinct(folders) {
 		err := ask(folder)
 		if skips(err) {
+			if errors.Is(err, ErrFull) {
+				s.fulls.Add(1)
+			}
 			skipped++
 			continue
 		}
@@ -47,7 +50,7 @@ func (s *Service) AskPreviews(folders []string) (taken, skipped int, err error) 
 	if !s.Writes() {
 		return 0, 0, ErrReadOnly
 	}
-	return askEach(folders, s.askBest)
+	return s.askEach(folders, s.askBest)
 }
 
 // askBest queues the preview of a folder as the search's best release.
@@ -90,8 +93,12 @@ func (s *Service) AskStores(plans []Plan) (taken, skipped int, err error) {
 			folders = append(folders, p.Folder)
 		}
 	}
-	return askEach(folders, func(folder string) error { return s.AskStore(folder, seen[folder]) })
+	return s.askEach(folders, func(folder string) error { return s.AskStore(folder, seen[folder]) })
 }
+
+// Fulls counts what the queue's limit left out of requests for many: a page
+// that sees it grow with its request can say so.
+func (s *Service) Fulls() int64 { return s.fulls.Load() }
 
 // distinct is the folders in order, each once.
 func distinct(folders []string) []string {

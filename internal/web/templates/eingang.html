@@ -10,7 +10,7 @@
 {{else}}{{with .Data.Refused}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}{{end}}
 {{if $list.Books}}{{range .Data.Unready}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}{{end}}
 {{with .Data.Upload}}<p class="callout{{if ne . "done"}} callout-warn{{end}}" role="status">{{t $l (print "inbox.upload." .)}}</p>{{end}}
-{{if .Data.Asked}}<p class="callout" role="status">{{t $l "inbox.asked" (num $l .Data.Taken) (num $l .Data.Skipped)}}{{if .Data.Skipped}} {{t $l "inbox.skipped.why" (num $l .Data.QueueLimit)}}{{end}}</p>{{end}}
+{{if .Data.Asked}}<p class="callout" role="status">{{t $l "inbox.asked" (num $l .Data.Taken) (num $l .Data.Skipped)}}{{if .Data.Full}} {{t $l "inbox.skipped.full" (num $l .Data.QueueLimit)}}{{end}}</p>{{end}}
 {{with .Data.LeftOut}}<p class="callout callout-warn" role="status">{{t $l "inbox.leftout"}} {{range $i, $f := .}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}</p>{{end}}
 {{if .Data.Hits}}<p class="callout" role="status">{{t $l "inbox.hits"}} {{range $i, $f := .Data.Hits}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}</p>{{end}}
 {{if .Data.Pick}}{{template "upload" (list $l .Data.Limit)}}{{end}}

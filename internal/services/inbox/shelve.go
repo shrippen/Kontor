@@ -91,7 +91,7 @@ func (s *Service) show(folders []string, a ask) ([]Shelving, error) {
 }
 
 func (s *Service) askShelves(folders []string, a ask) (taken, skipped int, err error) {
-	return askEach(folders, func(folder string) error {
+	return s.askEach(folders, func(folder string) error {
 		a.folder = folder
 		return s.askShelf(a)
 	})

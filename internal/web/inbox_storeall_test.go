@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -160,11 +161,11 @@ func TestInboxStoreAllMany(t *testing.T) {
 func TestInboxQueueFullSays(t *testing.T) {
 	server, _, _, _ := storeWorld(t, nil)
 	for lang, want := range map[string]string{"de": "Die Warteschlange fasst 16 Aufträge", "en": "The queue holds 16 requests"} {
-		if _, body := get(t, server, "/eingang?angenommen=17&uebersprungen=13", lang); !strings.Contains(body, want) {
+		if _, body := get(t, server, "/eingang?angenommen=17&uebersprungen=13&voll=1", lang); !strings.Contains(body, want) {
 			t.Errorf("%s: no %q", lang, want)
 		}
-		if _, body := get(t, server, "/eingang?angenommen=2&uebersprungen=0", lang); strings.Contains(body, want) {
-			t.Errorf("%s: %q though nothing was skipped", lang, want)
+		if _, body := get(t, server, "/eingang?angenommen=2&uebersprungen=1", lang); strings.Contains(body, want) {
+			t.Errorf("%s: %q though the queue was not full", lang, want)
 		}
 	}
 }
@@ -193,5 +194,108 @@ func TestInboxStoreAllFails(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatalf("B is not named or does not say why:\n%s", body)
 		}
+	}
+}
+
+// A second click finds its albums taken: that is not the queue's limit.
+func TestInboxStoreAllClickedTwice(t *testing.T) {
+	server, _, folders, picks := storeWorld(t, []previewed{
+		{"preview/A", "11111111-1111-1111-1111-111111111111", "A", "Bo/A"},
+		{"preview/B", "22222222-2222-2222-2222-222222222222", "B", "Bo/B"},
+	})
+	postLocation(t, server, manyStore, url.Values{"pick": picks, "nur": {"warnlos"}})
+	stored(t, folders, "Bo/[AB]", 2)
+	untilInbox(t, server, "the folders are gone", func(body string) bool { return !strings.Contains(body, `data-item="preview/`) })
+
+	_, where := postLocation(t, server, manyStore, url.Values{"pick": picks, "nur": {"warnlos"}})
+	if _, body := get(t, server, where, "de"); !strings.Contains(body, "2 übersprungen") || strings.Contains(body, "Warteschlange") {
+		t.Errorf("%s says:\n%s", where, body)
+	}
+}
+
+// untilInbox reads the inbox until it is as the caller says.
+func untilInbox(t *testing.T, server *httptest.Server, what string, as func(body string) bool) {
+	t.Helper()
+	for deadline := time.Now().Add(pageWait); ; time.Sleep(10 * time.Millisecond) {
+		_, body := get(t, server, "/eingang", "de")
+		if as(body) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("not %s:\n%s", what, body)
+		}
+	}
+}
+
+// An album written to after the page was loaded is left out, is counted by the
+// button no more and is named until it is ready again.
+func TestInboxLeftOutWritten(t *testing.T) {
+	var all []previewed
+	for i, name := range []string{"A", "B", "C", "D"} {
+		all = append(all, previewed{"preview/" + name, fmt.Sprintf("%08d-1111-1111-1111-111111111111", i), name, "Bo/" + name})
+	}
+	server, d, folders, picks := storeWorld(t, all)
+	added := filepath.Join(folders[model.RootInbox], "preview/B/new.flac")
+	testkit.Audio(t, added, model.Tags{})
+
+	const named = "dagegen spricht: <code>preview/B</code>"
+	postLocation(t, server, manyStore, url.Values{"pick": picks[:2], "nur": {"warnlos"}})
+	stored(t, folders, "Bo/A", 1)
+	untilInbox(t, server, "B named and counted no more", func(body string) bool {
+		return strings.Contains(body, named) && strings.Contains(body, "Alben einlagern (2)")
+	})
+
+	// A new preview of it: ready again, so nothing is left to say.
+	if err := os.Remove(added); err != nil {
+		t.Fatal(err)
+	}
+	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, apply.Writable), folders)
+	planned, err := changes.Planned("preview/B")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again := planned
+	again.ID = 0
+	if _, err := changes.Preview(again, model.OriginOwner); err != nil {
+		t.Fatal(err)
+	}
+	untilInbox(t, server, "B ready and named no more", func(body string) bool {
+		return !strings.Contains(body, named) && strings.Contains(body, "Alben einlagern (3)")
+	})
+}
+
+// A library folder Kontor cannot read holds the button as it holds a pass,
+// and the note goes with the reason.
+func TestInboxLeftOutShut(t *testing.T) {
+	server, d, folders, picks := storeWorld(t, []previewed{
+		{"preview/A", "11111111-1111-1111-1111-111111111111", "A", "Bo/A"},
+		{"preview/B", "22222222-2222-2222-2222-222222222222", "B", "Bo/B"},
+	})
+	albums := repos.NewAlbums(d)
+	if err := albums.SetShut(model.Shut{"Bo (alt)"}); err != nil {
+		t.Fatal(err)
+	}
+	_, where := postLocation(t, server, manyStore, url.Values{"pick": picks, "nur": {"warnlos"}})
+	if where != "/eingang?angenommen=0&uebersprungen=2" {
+		t.Fatalf("to %q", where)
+	}
+	_, body := get(t, server, "/eingang", "de")
+	for _, want := range []string{"dagegen spricht: <code>preview/A</code>, <code>preview/B</code>", "darf einen Ordner der Bibliothek nicht lesen", `name="pick"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q:\n%s", want, body)
+		}
+	}
+	// Alone, by choice, it may still be stored.
+	_, where = postLocation(t, server, manyStore, url.Values{"pick": picks[:1]})
+	if where != "/eingang?angenommen=1&uebersprungen=0" {
+		t.Fatalf("to %q", where)
+	}
+	stored(t, folders, "Bo/A", 1)
+
+	if err := albums.SetShut(nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, body := get(t, server, "/eingang", "de"); strings.Contains(body, "dagegen spricht") {
+		t.Errorf("still named:\n%s", body)
 	}
 }

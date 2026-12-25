@@ -30,6 +30,7 @@ type inboxView struct {
 	Asked      bool
 	Taken      int
 	Skipped    int
+	Full       bool     // the queue's limit left some of them out
 	Hits       []string // the folders of prepare with a sure release (W-03)
 	LeftOut    []string // what the one order for all did not store, and still is here
 	QueueLimit int      // how many requests wait at most
@@ -55,11 +56,8 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	view := inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels, Unready: s.books.Refused(), Libraries: s.books.Names()}
 	view.Art = inboxArt(r.URL.Query().Get(artKey))
 	view.QueueLimit = jobs.Limit
-	left := s.inbox.LeftOut()
+	view.LeftOut = stillLeftOut(results, s.inbox.LeftOut())
 	for _, r := range results {
-		if slices.Contains(left, r.Folder) && r.Import != model.StateApplied {
-			view.LeftOut = append(view.LeftOut, r.Folder)
-		}
 		if r.Hit() {
 			view.Hits = append(view.Hits, r.Folder)
 		}
@@ -83,6 +81,7 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	skipped, errSkipped := strconv.Atoi(q.Get(skippedKey))
 	if errTaken == nil && errSkipped == nil && taken >= 0 && skipped >= 0 {
 		view.Asked, view.Taken, view.Skipped = true, taken, skipped
+		view.Full = q.Get(fullKey) != ""
 	}
 	s.render(w, r, "eingang", "nav.inbox", view)
 }
@@ -135,11 +134,23 @@ func (s *server) store(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
 }
 
+// stillLeftOut are the folders the orders for all left out that the button for
+// all would still not take.
+func stillLeftOut(results []inbox.Result, left []string) (out []string) {
+	for _, r := range results {
+		if slices.Contains(left, r.Folder) && r.Import != model.StateApplied && !r.Queued && !atOnce(r) {
+			out = append(out, r.Folder)
+		}
+	}
+	return out
+}
+
 // takenKey and skippedKey carry the count of a request for many folders
 // back to the page.
 const (
 	takenKey   = "angenommen"
 	skippedKey = "uebersprungen"
+	fullKey    = "voll"
 )
 
 // manyLimit is the most a form of many folders may hold: every folder of
@@ -248,12 +259,13 @@ func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveFo
 		return
 	}
 
+	fulls := s.inbox.Fulls()
 	taken, skipped, err := form.ask(folders)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	showTaken(w, r, taken, skipped+broken)
+	s.showTaken(w, r, taken, skipped+broken, fulls)
 }
 
 func foldersOf(plans []inbox.Plan) []string {
@@ -281,12 +293,13 @@ func (s *server) askAll(w http.ResponseWriter, r *http.Request, ask func([]inbox
 	if !ok {
 		return
 	}
+	fulls := s.inbox.Fulls()
 	taken, skipped, err := ask(plans)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	showTaken(w, r, taken, skipped+broken)
+	s.showTaken(w, r, taken, skipped+broken, fulls)
 }
 
 // chosen reads the chosen folders of a form: the values of the check boxes and
@@ -306,9 +319,13 @@ func chosen(w http.ResponseWriter, r *http.Request) (picks []string, plans []inb
 	return picks, plans, broken, true
 }
 
-// showTaken goes back to the inbox, which says how many folders were taken.
-func showTaken(w http.ResponseWriter, r *http.Request, taken, skipped int) {
+// showTaken goes back to the inbox, which says how many folders were taken,
+// and whether the queue's limit left some out, as Fulls grew since before.
+func (s *server) showTaken(w http.ResponseWriter, r *http.Request, taken, skipped int, before int64) {
 	query := url.Values{takenKey: {strconv.Itoa(taken)}, skippedKey: {strconv.Itoa(skipped)}}
+	if s.inbox.Fulls() != before {
+		query.Set(fullKey, "1")
+	}
 	http.Redirect(w, r, "/eingang?"+query.Encode(), http.StatusSeeOther)
 }
 

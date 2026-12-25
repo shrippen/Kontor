@@ -110,7 +110,7 @@ func (l *inboxList) add(stage model.Stage, row inboxRow) {
 	switch stage {
 	case model.StageReady:
 		l.Ready = append(l.Ready, row)
-		if row.Music != nil && len(row.Music.Warnings()) == 0 {
+		if row.Music != nil && atOnce(*row.Music) {
 			l.Picks = append(l.Picks, strconv.FormatInt(row.Music.Seen(), 10)+":"+row.Music.Folder)
 		}
 	case model.StageWorking:
@@ -119,6 +119,9 @@ func (l *inboxList) add(stage model.Stage, row inboxRow) {
 		l.Yours = append(l.Yours, row)
 	}
 }
+
+// atOnce says whether the one button for all takes an album.
+func atOnce(r inbox.Result) bool { return r.Stage() == model.StageReady && len(r.Warnings()) == 0 }
 
 // AtOnce says whether the ready albums get one button for all of them.
 func (l inboxList) AtOnce() bool { return len(l.Picks) >= storeAtOnce }
@@ -179,6 +182,9 @@ func (r inboxRow) Also() (keys []string) {
 	for _, w := range r.Music.Warnings() {
 		if one := warned(w); one != label {
 			keys = append(keys, one.Key)
+		}
+		if w == inbox.WarnShut {
+			keys = append(keys, "inbox.why.shut") // the label cannot say it all
 		}
 	}
 	return keys

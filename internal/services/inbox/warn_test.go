@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"kontor/internal/model"
+	"kontor/internal/services/jobs"
 )
 
 // declared reads the reasons warn.go declares; the excused ones follow them in
@@ -47,6 +49,8 @@ var warning = map[Warning]func(*Result){
 	WarnThere:     func(r *Result) { r.There = &There{Folder: "Bo/x", Kind: ThereNames} },
 	WarnFailed:    func(r *Result) { r.Problem = "import: input/output error" },
 	WarnUndone:    func(r *Result) { r.Import = model.StateUndone },
+	WarnJoins:     func(r *Result) { r.Joins = "Bo/x" },
+	WarnShut:      func(r *Result) { r.shut, r.PlanID = true, 1 },
 }
 
 // Every reason for which a pass leaves an album warns, or is excused with why.
@@ -86,19 +90,42 @@ func TestWarningsAll(t *testing.T) {
 
 // A release typed by its ID tells what lacks only by the track numbers.
 func TestShortPreview(t *testing.T) {
-	track := func(disc string) model.Step {
-		return model.Step{Kind: model.StepCopy, After: model.Tags{model.TagDisc: {disc}, model.TagTrackTotal: {"2"}}}
+	track := func(disc string, total ...string) model.Step {
+		return model.Step{Kind: model.StepCopy, After: model.Tags{model.TagDisc: {disc}, model.TagTrackTotal: {"2"}, model.TagDiscTotal: total}}
 	}
 	for name, c := range map[string]struct {
 		steps []model.Step
+		check discCheck
 		short bool
 	}{
-		"both discs whole": {[]model.Step{track("1"), track("1"), track("2"), track("2")}, false},
-		"one lacks":        {[]model.Step{track("1"), track("1"), track("2")}, true},
-		"no totals":        {[]model.Step{{Kind: model.StepCopy}}, false},
+		"both discs whole": {[]model.Step{track("1", "2"), track("1", "2"), track("2", "2"), track("2", "2")}, discsTagged, false},
+		"one track lacks":  {[]model.Step{track("1"), track("1"), track("2")}, discsScored, true},
+		"one disc lacks":   {[]model.Step{track("1", "2"), track("1", "2")}, discsTagged, true},
+		"a DVD, scored":    {[]model.Step{track("1", "2"), track("1", "2")}, discsScored, false},
+		"one disc of one":  {[]model.Step{track("1", "1"), track("1", "1")}, discsTagged, false},
+		"no disc total":    {[]model.Step{track("1"), track("1")}, discsTagged, false},
+		"no track totals":  {[]model.Step{{Kind: model.StepCopy}}, discsTagged, false},
 	} {
-		if got := short(model.Change{Steps: c.steps}); got != c.short {
+		if got := short(model.Change{Steps: c.steps}, c.check); got != c.short {
 			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+// Only what the queue's limit leaves out counts for Fulls.
+func TestFulls(t *testing.T) {
+	var folders []string
+	for i := range jobs.Limit + 3 {
+		folders = append(folders, fmt.Sprintf("preview/album %02d", i))
+	}
+	s, _ := shelver(t, folders...)
+
+	for _, c := range []struct {
+		folders []string
+		fulls   int64
+	}{{folders, 3}, {[]string{"preview/none"}, 3}} {
+		if _, _, err := s.AskTrash(c.folders); err != nil || s.Fulls() != c.fulls {
+			t.Errorf("%d folders: %d left out by the limit, %v, want %d", len(c.folders), s.Fulls(), err, c.fulls)
 		}
 	}
 }

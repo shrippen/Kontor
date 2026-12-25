@@ -485,7 +485,10 @@ inbox.label.lacking: "tracks lacking"
 inbox.label.taken: "target taken"
 inbox.label.tried: "last try failed"
 inbox.leftout: "Not stored, as something speaks against it by now:"
-inbox.skipped.why: "What cannot be done now, or would no longer wait, is skipped: The queue holds %s requests. Choose the rest again once these are done."
+inbox.skipped.full: "The queue holds %s requests. Choose the rest again once these are done."
+inbox.label.joins: "completes"
+inbox.label.shut: "maybe there already"
+inbox.why.shut: "Kontor may not read a folder of the library; the album may lie in it already"
 inbox.label.damaged: damaged
 inbox.label.mixed: mixed folder
 inbox.label.there: twice

@@ -485,7 +485,10 @@ inbox.label.lacking: "Titel fehlen"
 inbox.label.taken: "Ziel belegt"
 inbox.label.tried: "letzter Versuch gescheitert"
 inbox.leftout: "Nicht eingelagert, weil inzwischen etwas dagegen spricht:"
-inbox.skipped.why: "Übersprungen wird, was gerade nicht geht oder nicht mehr wartet: Die Warteschlange fasst %s Aufträge. Wähle die übrigen noch einmal, sobald diese fertig sind."
+inbox.skipped.full: "Die Warteschlange fasst %s Aufträge. Wähle die übrigen noch einmal, sobald diese fertig sind."
+inbox.label.joins: "ergänzt"
+inbox.label.shut: "vielleicht schon da"
+inbox.why.shut: "Kontor darf einen Ordner der Bibliothek nicht lesen; das Album könnte dort schon liegen"
 inbox.label.damaged: beschädigt
 inbox.label.mixed: mehrere Alben
 inbox.label.there: doppelt

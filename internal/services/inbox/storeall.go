@@ -27,7 +27,8 @@ type orders struct {
 	mu      sync.Mutex
 	waiting map[string]int // folders, by the number of jobs that name them
 	left    []string
-	last    int // the number of the last job
+	stale   map[string]int64 // previews a job found written past, by folder
+	last    int              // the number of the last job
 }
 
 func (o *orders) holds(folder string) bool {
@@ -67,6 +68,23 @@ func (o *orders) leave(folder string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.left = append(o.left, folder)
+}
+
+// write keeps that the folder was written to since this preview: the row says so
+// without a look at the disk, until a new preview or search replaces it.
+func (o *orders) write(folder string, preview int64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.stale == nil {
+		o.stale = map[string]int64{}
+	}
+	o.stale[folder] = preview
+}
+
+func (o *orders) written(folder string, preview int64) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.stale[folder] == preview
 }
 
 // LeftOut are the folders the last orders for all did not store, as something
@@ -116,6 +134,7 @@ func (s *Service) AskCleanStores(plans []Plan) (taken, skipped int, err error) {
 		}
 	}
 	if errors.Is(err, jobs.ErrFull) {
+		s.fulls.Add(1)
 		return 0, len(kept) + len(left), nil
 	}
 	return len(kept), len(left), err
@@ -188,14 +207,14 @@ func (s *Service) stillClean(ctx context.Context, f model.Found, id int64) (bool
 		return false, err
 	}
 	if unit, there := current[f.Folder]; !there || !same(f, unit) {
+		s.orders.write(f.Folder, id)
 		return false, nil
 	}
 
 	// Searched before the albums were kept: they come from the files (E-12).
 	if f.Albums == nil {
 		if f.Albums, err = s.albumsOf(f.Folder); err != nil {
-			slog.Warn("read the albums of a folder", "folder", f.Folder, "err", err)
-			return false, nil
+			return false, s.outcome(ctx, f, "import", err, retryLater)
 		}
 		if err := s.matches.Set(f); err != nil {
 			return false, err

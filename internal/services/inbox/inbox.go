@@ -78,6 +78,7 @@ type Service struct {
 	importing atomic.Pointer[string]     // see imported
 	misses    misses                     // the folders whose search failed
 	orders    orders                     // what one order for all still has to store
+	fulls     atomic.Int64               // see Fulls
 }
 
 // Rules are the owner's, from the settings.

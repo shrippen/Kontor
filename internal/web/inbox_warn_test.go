@@ -32,6 +32,9 @@ func TestInboxAtOnce(t *testing.T) {
 		ready("preview/cut", func(r *inbox.Result) { r.Damaged = cut }),
 		ready("preview/mixed", func(r *inbox.Result) { r.Albums = two }),
 		ready("preview/twice", func(r *inbox.Result) { r.There = &inbox.There{Folder: "Bo/x", Kind: inbox.ThereRelease} }),
+		ready("preview/joins", func(r *inbox.Result) {
+			r.There, r.Joins = &inbox.There{Folder: "Bo/x", Kind: inbox.ThereRelease}, "Bo/x"
+		}),
 		ready("preview/inplace", func(r *inbox.Result) { r.There = &inbox.There{Folder: "Bo/x"} }),
 		ready("preview/replaces", func(r *inbox.Result) { r.There, r.Replaces = &inbox.There{Folder: "Bo/x"}, "Bo/x" }),
 		ready("preview/short", func(r *inbox.Result) { r.Candidates[0].Missing = 2 }),
@@ -56,6 +59,7 @@ func TestInboxAtOnce(t *testing.T) {
 		"preview/undone":    {"inbox.import.undone", "off"},
 		"preview/short":     {"inbox.label.lacking", "warn"},
 		"preview/inplace":   {"inbox.label.taken", "warn"},
+		"preview/joins":     {"inbox.label.joins", "warn"},
 		"preview/unchecked": {"inbox.label.unchecked", "warn"},
 		"preview/all":       {"inbox.label.damaged", "warn"},
 	}
