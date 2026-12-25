@@ -39,6 +39,11 @@ func (s *Service) fetchNew(now time.Time) error {
 		return err
 	}
 
+	// Held to the end: a click on the page must not come between the list
+	// of what was handed over and what follows from it.
+	s.handing.Lock()
+	defer s.handing.Unlock()
+
 	handed, err := s.store.Fetched()
 	if err != nil {
 		return err
@@ -119,6 +124,12 @@ func (s *Service) Fetch(artistID, groupID string) error {
 	if page.Name == artistID {
 		return ErrNoRelease
 	}
+
+	// Looking up and queueing are one step: of requests at once, the first
+	// queues and the others find its download.
+	s.handing.Lock()
+	defer s.handing.Unlock()
+
 	handed, err := s.store.Fetched()
 	if err != nil {
 		return err

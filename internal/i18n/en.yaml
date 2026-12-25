@@ -32,15 +32,19 @@ vgmdb.about: "Why a bookmarklet"
 shelf.label: Albums by decade
 shelf.tint: Colour by
 shelf.decade: "%s: show %s albums"
+shelf.decade.one: "%s: show 1 album"
 shelf.noyear: no year
 shelf.howto: A spine is an album, as wide as its number of tracks, in the colour of its cover. Grey means no cover.
 stats.health: State of the collection
 shelf.recent: Added lately
+shelf.album: 1 album
+shelf.book: 1 audiobook
 shelf.books: "%s audiobooks"
 shelf.empty: Your albums and audiobooks show up here once the first one is stored or scanned.
 tile.inbox: In the inbox
 tile.inbox.none: Everything is sorted.
 tile.inbox.ready: "%s ready"
+tile.inbox.working: "%s in the works"
 tile.inbox.open: "%s need you"
 tile.inbox.one: "%s needs you"
 tile.news: Newly released
@@ -53,7 +57,7 @@ tile.news.latest: "latest “%s”"
 tile.upkeep: To tidy up
 tile.upkeep.none: Everything is fine.
 tile.upkeep.unread: Not everything is read yet.
-tile.upkeep.folders: "folders: %s"
+tile.upkeep.folders: "in the wrong folder: %s"
 tile.upkeep.covers: "no cover: %s"
 tile.upkeep.other: See what stands out.
 stats.moregenres: "More genres (%s)"
@@ -424,6 +428,15 @@ inbox.choose: choose
 inbox.problem: Problem
 inbox.shut: "Kontor may not look into %s. Give it the right to read and enter the folder; then it searches by itself."
 inbox.nothing: Nothing found
+inbox.nothing.do: Name a release or enter the album yourself.
+inbox.hung: "Not finished yet. If no Kontor command is working on it, remove the cause and restart Kontor; it is made up for at the start."
+inbox.blocked.held: "Cannot be stored while the note above holds."
+inbox.blocked.unchecked: "Not checked yet whether Kontor can write the library; reload the page."
+inbox.stalled: "Kontor cannot look through the inbox:"
+inbox.blocked.shut: "Not by itself: folders of the library cannot be read (see upkeep)."
+inbox.blocked.refused: "Not by itself: Kontor cannot write the library (see above)."
+inbox.newlibrary: "The library is empty and not confirmed yet: Kontor stores nothing. If the empty folder is right, run once:"
+inbox.refused: "Kontor cannot store anything:"
 inbox.action: Action
 inbox.preview: Preview
 inbox.other: or ID / address
@@ -462,6 +475,7 @@ inbox.asked: "%s requests taken, %s skipped."
 inbox.stale: The preview is out of date; a new preview is needed.
 inbox.for: "Preview for: %s"
 inbox.computing: Preview is being worked out
+inbox.queued: Kontor is on it.
 inbox.damaged: "Damaged files: %s"
 inbox.damaged.hint: "auto does not store this folder. Best get the files again; you can still store it by hand."
 inbox.damaged.cut: "the end is missing (of an MP3 perhaps only the last fraction of a second)"
@@ -1031,6 +1045,7 @@ arrival.new: new
 arrival.ready: preview ready
 arrival.building: Preview is being prepared
 arrival.storing: Being stored
+arrival.busy: in the works
 arrival.failed: did not work
 arrival.open: storing is stuck
 arrival.short.loose: in no folder

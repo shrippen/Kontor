@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{.Lang}}" data-theme="dark"{{if eq .Page "auswertung"}} data-own-lang{{end}}>
+<html lang="{{.Lang}}" data-theme="dark"{{if or (eq .Page "auswertung") (eq .Page "bibliothek")}} data-own-lang{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/static/kante/fonts.css">
 <link rel="stylesheet" href="/static/kante/shrippen.css">
 <link rel="stylesheet" href="/static/kontor.css">
-{{if eq .Page "auswertung"}}<script src="/static/kante/shrippen.js"></script>{{end}}
+{{if or (eq .Page "auswertung") (eq .Page "bibliothek")}}<script src="/static/kante/shrippen.js"></script>{{end}}
 </head>
 <body>
 <nav class="nav brand-on" aria-label="{{t .Lang "nav.label"}}"><div class="nav-inner is-wrap">

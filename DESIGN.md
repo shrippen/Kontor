@@ -83,8 +83,8 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Änderung** | Woher, wohin und Zahlen; je Angabe eine Zeile; verschiedene alte Werte immer offen; Technisches und einzelne Dateien eingeklappt |
 | **Einstellungen** | Ordner, Schwelle, Quellen, Plugins, Navidrome (noch nicht skizziert) |
 
-Unter 640 px wandert die Navigation nach unten, Filter klappen ein, und die Albumdetails stehen
-unter der Liste.
+Unter 640 px wandert die Navigation nach unten, Filter klappen hinter einen Knopf mit der Zahl der
+gesetzten (ohne Skripte bleiben sie offen), und die Albumdetails stehen unter der Liste.
 
 ## Was Kante noch braucht
 

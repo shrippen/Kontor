@@ -228,6 +228,8 @@ func speedHistory(t *testing.T, d *sql.DB) {
 
 // A page of a long history answers within the budget, with its buttons.
 func TestSpeedHistory(t *testing.T) {
+	skipRaced(t)
+
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
 		t.Fatal(err)

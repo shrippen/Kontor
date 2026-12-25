@@ -14,29 +14,29 @@ type tile struct {
 	Say   string
 }
 
-// Tiles are the three numbers of the menu in words. With missing a library is
-// not read in full: then none to tidy up does not mean that all is in order.
-// Doubt is why something new may be missing.
-func (v view) Tiles(missing reason, doubt watch.Doubt) []tile {
+// Tiles are the three numbers of the menu in words. With a reason not all is
+// known: then none to tidy up does not mean that all is in order. Doubt is why
+// something new may be missing.
+func (v view) Tiles(why reason, doubt watch.Doubt) []tile {
 	in, news, upkeep := v.Menu.Inbox, v.Menu.News, v.Menu.Upkeep
 	return []tile{
 		{"tile.inbox", "/eingang", in.All, v.sayInbox(in)},
 		{"tile.news", newsPath, news.All, v.sayNews(news, doubt)},
-		{"tile.upkeep", "/wartung", upkeep.All, v.sayUpkeep(upkeep, missing)},
+		{"tile.upkeep", "/wartung", upkeep.All, v.sayUpkeep(upkeep, why)},
 	}
 }
 
-// sayInbox: "2 bereit, 4 brauchen dich".
+// sayInbox: "2 bereit, 1 in Arbeit, 3 brauchen dich".
 func (v view) sayInbox(c model.Count) string {
 	if c.All == 0 {
 		return i18n.T(v.Lang, "tile.inbox.none")
 	}
-	open := c.All - c.Ready
+	open := c.All - c.Ready - c.Working
 	needs := "tile.inbox.open"
 	if open == 1 {
 		needs = "tile.inbox.one"
 	}
-	return v.both(part{"tile.inbox.ready", c.Ready}, part{needs, open})
+	return v.parts(part{"tile.inbox.ready", c.Ready}, part{"tile.inbox.working", c.Working}, part{needs, open})
 }
 
 func (v view) sayNews(c model.Count, doubt watch.Doubt) string {
@@ -57,16 +57,16 @@ func (v view) sayNews(c model.Count, doubt watch.Doubt) string {
 
 // sayUpkeep names folders and covers, which most entries lack: "5 Ordner, 9
 // ohne Cover". Other findings alone are not told apart.
-func (v view) sayUpkeep(c model.Count, missing reason) string {
+func (v view) sayUpkeep(c model.Count, why reason) string {
 	switch {
-	case c.All == 0 && (missing.Link != "" || len(v.Shut) > 0):
+	case c.All == 0 && why.Link != "":
 		return i18n.T(v.Lang, "tile.upkeep.unread")
 	case c.All == 0:
 		return i18n.T(v.Lang, "tile.upkeep.none")
 	case c.Misplaced+c.Coverless == 0:
 		return i18n.T(v.Lang, "tile.upkeep.other")
 	}
-	return v.both(part{"tile.upkeep.folders", c.Misplaced}, part{"tile.upkeep.covers", c.Coverless})
+	return v.parts(part{"tile.upkeep.folders", c.Misplaced}, part{"tile.upkeep.covers", c.Coverless})
 }
 
 // part is a number with the key of its text.
@@ -75,10 +75,10 @@ type part struct {
 	count int
 }
 
-// both joins two parts and leaves out one that is 0.
-func (v view) both(first, second part) string {
+// parts joins the parts and leaves out those that are 0.
+func (v view) parts(all ...part) string {
 	out := ""
-	for _, p := range []part{first, second} {
+	for _, p := range all {
 		if p.count == 0 {
 			continue
 		}

@@ -93,17 +93,29 @@ func (s *Service) Arrivals() ([]Arrival, error) {
 	return out, nil
 }
 
-// Waiting is how many books Arrivals lists; ready are those whose preview can
-// be taken in without another question.
+// Waiting is how many books Arrivals lists, by whose turn each is.
 func (s *Service) Waiting() (model.Count, error) {
 	arrivals, err := s.Arrivals()
-	out := model.Count{All: len(arrivals)}
+	var out model.Count
 	for _, a := range arrivals {
-		if a.Change != nil && a.Mix == nil && a.free() == nil {
-			out.Ready++
-		}
+		out.Waits(a.Stage())
 	}
 	return out, err
+}
+
+// Stage says whose turn the book is; the list of the inbox and the start page go by it.
+func (a Arrival) Stage() model.Stage {
+	switch {
+	case a.Storing || a.Building:
+		return model.StageWorking
+	case a.Problem != "" || a.Open != 0 || a.Failed != nil:
+		return model.StageYours
+	case a.Change != nil && a.Mix == nil && a.Writes:
+		return model.StageReady
+	case a.Change == nil && a.Asking:
+		return model.StageWorking
+	}
+	return model.StageYours
 }
 
 // Arrival is one waiting book, or ErrNoBook.

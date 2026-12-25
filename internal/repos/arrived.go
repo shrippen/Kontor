@@ -7,8 +7,8 @@ import (
 )
 
 // Arrived says when each book came in through Kontor, by the folder it has
-// now; a book put there by hand is missing. The preview of an import may wait
-// for days, so the time its m4b was written counts if it is later.
+// now; a book put there by hand is missing. The time is that of its import:
+// what alters its files later, as tagging, does not bring it in again.
 func (r *Books) Arrived() (map[string]time.Time, error) {
 	rows, err := r.db.Query("SELECT kind, folder, replaces, created FROM changes WHERE library = ? AND state = ? AND kind IN (?, ?) ORDER BY id",
 		r.library, model.StateApplied, model.ChangeImport, model.ChangeMove)
@@ -34,34 +34,5 @@ func (r *Books) Arrived() (map[string]time.Time, error) {
 			out[folder] = came
 		}
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return out, r.written(out)
-}
-
-// written moves each time on to when the m4b of the book was written.
-func (r *Books) written(came map[string]time.Time) error {
-	if len(came) == 0 {
-		return nil
-	}
-	rows, err := r.db.Query(`SELECT b.folder, max(f.changed) FROM books b JOIN book_files f ON f.book_id = b.id
-		WHERE b.library = ? AND f.name LIKE '%.m4b' AND b.folder IN (SELECT folder FROM changes WHERE library = ?) GROUP BY b.folder`,
-		r.library, r.library)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var folder string
-		var changed int64
-		if err := rows.Scan(&folder, &changed); err != nil {
-			return err
-		}
-		if at := time.Unix(0, changed); !came[folder].IsZero() && at.After(came[folder]) {
-			came[folder] = at
-		}
-	}
-	return rows.Err()
+	return out, rows.Err()
 }

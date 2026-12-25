@@ -164,6 +164,8 @@ func fileHolds(t *testing.T, path, text string) {
 // Rules are tried on a full library within a second: it is a click, not a
 // page that is only opened.
 func TestSpeedRules(t *testing.T) {
+	skipRaced(t)
+
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
 		t.Fatal(err)

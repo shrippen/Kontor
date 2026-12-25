@@ -375,7 +375,9 @@ func TestQuestionNames(t *testing.T) {
 
 // The history stays quick with 20,000 changes, 5,000 of them in one run: its
 // first page, a late one, that of the run and the question about a change.
-func TestHistorySpeed(t *testing.T) {
+func TestSpeedRuns(t *testing.T) {
+	skipRaced(t)
+
 	d := testkit.Database(t)
 	for _, fill := range []string{
 		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
