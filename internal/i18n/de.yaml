@@ -157,7 +157,6 @@ care.what: "Was tun?"
 care.beside.yes: "Gehört zum Buch"
 care.beside.no: "Gehört nicht dazu"
 care.beside.pic: "Bild des Autors"
-care.title: "Wartung: %s"
 care.sum: "%s Befunde bei %s Büchern."
 care.readonly: "Kontor zeigt, was auffällt. Es ändert nichts, bevor du eine Vorschau bestätigst."
 care.books: Zu den Büchern
@@ -277,7 +276,6 @@ care.folder.slow: "Kontor liest vorher jede Datei ganz, zum Teil mehrmals. Bei v
 care.folder.access: "Hat die Bibliothek ACLs oder eine Gruppe, der Kontor nicht angehört, können andere Programme danach den Zugang zu den verschobenen Büchern verlieren. Zurücknehmen bringt ihn nicht wieder. Probiere es zuerst mit einem einzelnen Buch."
 care.folder.m4b: "Name der m4b"
 care.folder.many: "%s Audiodateien, Namen bleiben"
-care.folder.same: "bleibt"
 care.folder.save: "Ausgewählte verschieben"
 care.folder.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen, der Durchgang auch als Ganzes. Ordner, die dabei leer werden, entfernt Kontor. Unterordner, die schon leer waren, bleiben am alten Ort. Wird durch den Durchgang ein Soll-Ordner frei, steht das nächste Buch danach in der Liste."
 care.text.hint: "Prüfe die Umlaute im neuen Text. Wo sie nicht stimmen, nimm den Haken heraus."
@@ -545,7 +543,6 @@ upkeep.partly: "Noch nicht ganz gelesene Alben: %s. Dort können Befunde fehlen;
 upkeep.why: Zum Grund
 upkeep.checked: "Auf Schäden geprüft: %s von %s Dateien (nachts, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor zeigt die Vorschläge nur. Ändern wird es erst mit Vorschau, Schritt für Schritt bestätigt."
-upkeep.show: Zeigen
 upkeep.more: Weitere
 upkeep.album: Album
 upkeep.artist: Künstler

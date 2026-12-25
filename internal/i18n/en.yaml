@@ -157,7 +157,6 @@ care.what: "What to do?"
 care.beside.yes: "Belongs to the book"
 care.beside.no: "Does not belong"
 care.beside.pic: "Picture of the author"
-care.title: "Maintenance: %s"
 care.sum: "%s findings in %s books."
 care.readonly: "Kontor shows what stands out. It changes nothing before you confirm a preview."
 care.books: To the books
@@ -277,7 +276,6 @@ care.folder.slow: "Kontor first reads every file as a whole, in part several tim
 care.folder.access: "If the library has ACLs or a group Kontor is not in, other programs may lose access to the moved books. Undoing does not bring it back. Try it with a single book first."
 care.folder.m4b: "Name of the m4b"
 care.folder.many: "%s audio files, names stay"
-care.folder.same: "stays"
 care.folder.save: "Move the picked ones"
 care.folder.safe: "Each book is a change of its own and can be undone alone, or the whole run at once. Kontor removes folders this leaves empty. Subfolders that were empty before stay in the old place. If the run frees a wanted folder, the next book is in the list after it."
 care.text.hint: "Check the special letters in the new text. Where they are wrong, untick the book."
@@ -545,7 +543,6 @@ upkeep.partly: "Albums not read in full yet: %s. Findings may be missing there; 
 upkeep.why: Show why
 upkeep.checked: "Checked for damage: %s of %s files (at night, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."
-upkeep.show: Show
 upkeep.more: More
 upkeep.album: Album
 upkeep.artist: Artist
