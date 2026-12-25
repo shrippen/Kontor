@@ -81,12 +81,18 @@ func diskFull(err error) bool {
 	})
 }
 
+// stop is a failure that stops all books, with its book.
+type stop struct {
+	model.BookTry
+	library, folder string
+}
+
 // stopOf is the last failure that stopped all books, or none. Did its book get other
 // files, that is over, unless the disk was full.
-func stopOf(waiting []model.WaitingBook) (out model.BookTry) {
+func stopOf(waiting []model.WaitingBook) (out stop) {
 	for _, book := range waiting {
 		if failure := noted(book).Try; failure.Stop.After(out.Stop) && (failure.Stops > 0 || failsOf(book) > 0) {
-			out = failure
+			out = stop{failure, book.Library, book.Folder}
 		}
 	}
 	return out

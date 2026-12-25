@@ -268,7 +268,8 @@ func newSides(t *testing.T) (sides, *httptest.Server) {
 	s.await(func() bool { return s.runs.Serving() && looks.Serving() })
 	keep(t, bookServices, d, s.novels)
 	s.lib = library.New(s.albums, repos.NewMark(d), s.music, rules(t))
-	server, _ := serveInbox(t, d, s.lib, s.music, nil)
+	server, in := serveInbox(t, d, s.lib, s.music, nil)
+	keep(t, inboxes, server, in)
 	return s, server
 }
 

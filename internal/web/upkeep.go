@@ -32,12 +32,15 @@ type upkeepData struct {
 	Why      reason
 	Held     []reason // see holdups
 	Halts    []books.Halt
+	Lanes    model.Shut // of the inbox, that nobody may look into
 }
 
 // reason leads to where it says why not all is known.
 type reason struct {
 	Link string // "" when all is known
 	Name string // of a library of audiobooks, "" for the music
+
+	halts []books.Halt // what the service says of it, if anything
 }
 
 // reasonsAt is where the maintenance page says what of the music is not known.
@@ -76,10 +79,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if data.Halts, err = s.musicHalts(); err != nil {
-		s.fail(w, err)
-		return
-	}
+	data.Halts, data.Lanes = haltsOf(data.Held, ""), s.inbox.Shut()
 
 	kind := picked(r, data.Findings)
 	rows := byKind[kind]
@@ -114,8 +114,8 @@ func (s *server) holdups() (out []reason, err error) {
 	// No import of music asks for the last scan, but after a failed one nothing
 	// is calm: the folder may be away.
 	scan := s.library.Progress()
-	if len(shut.Told()) > 0 || len(music) > 0 || !scan.Running && scan.Err != "" {
-		out = append(out, reason{Link: "/wartung" + reasonsAt})
+	if len(shut.Told()) > 0 || len(s.inbox.Shut()) > 0 || len(music) > 0 || !scan.Running && scan.Err != "" {
+		out = append(out, reason{Link: "/wartung" + reasonsAt, halts: music})
 	}
 
 	for _, name := range s.books.Names() {
@@ -124,17 +124,27 @@ func (s *server) holdups() (out []reason, err error) {
 			return nil, err
 		}
 		if len(halts) > 0 {
-			out = append(out, reason{Link: carePath(name) + reasonsAt, Name: name})
+			out = append(out, reason{Link: carePath(name) + reasonsAt, Name: name, halts: halts})
 		}
 	}
 	return out, nil
 }
 
-// musicHalts is what holds up the music, its folders nobody may look into aside:
-// those have their own words.
+// haltsOf are the halts of the music or a library among what holdups found.
+func haltsOf(held []reason, name string) []books.Halt {
+	for _, one := range held {
+		if one.Name == name {
+			return one.halts
+		}
+	}
+	return nil
+}
+
+// musicHalts is what holds up the music, the folders of library and inbox nobody may
+// look into aside: those have their own words.
 func (s *server) musicHalts() ([]books.Halt, error) {
 	block, why, err := s.inbox.Halt()
-	if err != nil || block == "" || block == inbox.BlockShut {
+	if err != nil || block == "" || block == inbox.BlockShut || block == inbox.BlockLane {
 		return nil, err
 	}
 	return []books.Halt{{Flaw: why}}, nil

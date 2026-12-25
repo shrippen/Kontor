@@ -61,14 +61,8 @@ var (
 type auto struct {
 	taking, asking bool
 	askFrom        time.Time       // Audible is left alone until then
-	stop           model.BookTry   // one that could not be stored: nothing is taken in until its Stop
+	stop           stop            // one that could not be stored: nothing is taken in until its Stop
 	rest           map[string]rest // by folder
-}
-
-// unkept is auto.stop with the library of its book.
-type unkept struct {
-	library string
-	stop    model.BookTry
 }
 
 // rest is a book that is not tried before until; zero: not in this round.
@@ -109,6 +103,7 @@ func (s *Service) sifted(now time.Time, over string) error {
 	}
 
 	s.in.auto.longer(&round)
+	s.keepStop(round)
 	var next turns
 	var kept []model.MarkedBook
 	for _, book := range round.waiting {
@@ -378,7 +373,7 @@ func (s *Service) take(ctx context.Context, folder string) error {
 	if errors.Is(err, errHeld) {
 		resting.held = model.HeldNext // it is over already, else the look says what
 	}
-	var stop model.BookTry // what the book cannot say
+	var unkept stop // what the book cannot say
 	var kept error
 	switch {
 	case ctx.Err() != nil:
@@ -387,7 +382,7 @@ func (s *Service) take(ctx context.Context, folder string) error {
 	default:
 		var failure model.BookTry
 		if failure, kept = s.failed(book, err); kept != nil {
-			stop = failure
+			unkept = stop{failure, book.Library, folder}
 			resting = rest{until: s.in.now().Add(pauseAfter(1)), held: model.HeldRetry}
 		}
 		kept = errors.Join(kept, s.dropJoined(""))
@@ -401,9 +396,8 @@ func (s *Service) take(ctx context.Context, folder string) error {
 	if err != nil {
 		s.in.auto.rest[folder] = resting
 	}
-	if err == nil || !stop.Stop.IsZero() {
-		s.in.auto.stop = stop
-		s.in.unkept.Store(&unkept{book.Library, stop})
+	if err == nil || !unkept.Stop.IsZero() {
+		s.in.auto.stop = unkept
 	}
 	s.turn.Unlock()
 	if ctx.Err() == nil {

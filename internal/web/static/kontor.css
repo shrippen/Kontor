@@ -29,7 +29,7 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
 [data-item]{scroll-margin-top:5rem}
 tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .signin{max-width:22rem;margin:4rem auto}
-.scan-strip{max-width:var(--max-w-wide);margin:0 auto;padding:.8rem var(--gutter) 0}
+.scan-strip{max-width:var(--max-w-wide);margin:0 auto;padding:.8rem var(--gutter) 0;overflow-wrap:anywhere}
 #liste{scroll-margin-top:5rem;margin-top:2rem}
 .edit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.9rem;padding:.4rem 0}
 .edit-track{border:0;border-top:1px solid var(--bg2);margin:0;padding:.7rem 0;min-width:0}

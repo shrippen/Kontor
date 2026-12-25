@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/change"
@@ -24,6 +25,8 @@ const (
 	BlockHeld Block = "held"
 	// BlockUnchecked: a preview of a library nobody looked at since the start.
 	BlockUnchecked Block = "unchecked"
+	// BlockLane: lanes of the inbox cannot be read (see Shut). No album says so.
+	BlockLane Block = "lane"
 )
 
 // stall is why the last pass could not look through the inbox.
@@ -215,6 +218,9 @@ func (s *Service) Halt() (Block, string, error) {
 	}
 	if why := s.Stalled(); why != "" {
 		return BlockHeld, why, nil
+	}
+	if lanes := s.Shut(); len(lanes) > 0 {
+		return BlockLane, strings.Join(lanes, ", "), nil
 	}
 	return block, "", nil // unchecked passes
 }
