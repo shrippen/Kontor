@@ -334,3 +334,29 @@ func saidOnce(t *testing.T, body string) {
 		}
 	}
 }
+
+// Beside a label of its own an unreadable folder yields: the row says what is
+// wrong with the album.
+func TestInboxShutYields(t *testing.T) {
+	server, d, _, _ := storeWorld(t, []previewed{{"preview/A", "11111111-1111-1111-1111-111111111111", "A", "Bo/A"}})
+	matches := repos.NewMatches(d)
+	rows, err := matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed := rows["preview/A"]
+	failed.Problem = "import: input/output error"
+	if err := matches.Set(failed); err != nil {
+		t.Fatal(err)
+	}
+	if err := repos.NewAlbums(d).SetShut(model.Shut{"Bo (alt)"}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := get(t, server, "/eingang", "de")
+	_, row, _ := strings.Cut(body, `data-item="preview/A"`)
+	row, _, _ = strings.Cut(row, `<details class="actions"`)
+	if !strings.Contains(row, ">letzter Versuch gescheitert</span>") || strings.Contains(row, "vielleicht schon da") {
+		t.Errorf("the row says:\n%s", row)
+	}
+}

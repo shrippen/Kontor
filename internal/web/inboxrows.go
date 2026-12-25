@@ -147,7 +147,7 @@ func (r inboxRow) Label() rowLabel {
 		return rowLabel{"inbox.problem", "warn"}
 	}
 	if warnings := m.Warnings(); len(warnings) > 0 {
-		return warned(warnings[0])
+		return warned(leading(warnings))
 	}
 	switch {
 	case m.Stage() == model.StageReady:
@@ -164,6 +164,15 @@ func (r inboxRow) Label() rowLabel {
 		return rowLabel{"inbox.sure", "ok"}
 	}
 	return rowLabel{"inbox.choose", "warn"}
+}
+
+// leading is the warning a row is labelled with: the most serious one of the
+// album itself, before a shut library, which the list tells above.
+func leading(warnings []inbox.Warning) inbox.Warning {
+	if warnings[0] == inbox.WarnShut && len(warnings) > 1 {
+		return warnings[1]
+	}
+	return warnings[0]
 }
 
 // warned is how a warning reads; one taken back is no fault, so it is grey.
