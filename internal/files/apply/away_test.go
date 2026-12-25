@@ -139,8 +139,7 @@ func (w crossWorld) newest() int64 {
 	return list[0].ID
 }
 
-// A mark left of a change that is over goes with the next one; one of an open
-// change stays.
+// A mark left of a change that is over goes with the next one.
 func TestBackupMarkLeftOver(t *testing.T) {
 	w := newCross(t, single)
 	mark := func(id int64) string {

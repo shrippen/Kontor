@@ -64,15 +64,18 @@ func within(outer, inner string) bool {
 	return err == nil && filepath.IsLocal(rel)
 }
 
+// statDir is os.Stat; a test plays a second mount point with it.
+var statDir = os.Stat
+
 // sameAbove says whether outer is inner or a folder above it on the disk,
 // whatever their names: one mounted in two places has two.
 func sameAbove(outer, inner string) bool {
-	want, err := os.Stat(outer)
+	want, err := statDir(outer)
 	if err != nil {
 		return false
 	}
 	for {
-		if info, err := os.Stat(inner); err == nil && os.SameFile(want, info) {
+		if info, err := statDir(inner); err == nil && os.SameFile(want, info) {
 			return true
 		}
 		up := filepath.Dir(inner)
