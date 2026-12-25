@@ -37,6 +37,16 @@ type BookSearch struct {
 	Books         []Book // the best first
 }
 
+// BookHit is a release a search for books found (G-03), and what tells it from
+// others of the same book.
+type BookHit struct {
+	Book
+	ID      string
+	Country string // "DE"
+	Format  string // "CD + CD"
+	Tracks  int
+}
+
 // BookChapters are chapters, and the length of the sound they are for.
 type BookChapters struct {
 	Chapters []Chapter
