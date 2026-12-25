@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
@@ -125,4 +126,61 @@ func TestBootlegPipeSaidAgain(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A bootleg read again with a pipe in it, as after a restart, says so, and
+// gets its names back once the pipe is gone.
+func TestBootlegPipeReadAgain(t *testing.T) {
+	w := newWait(t, "bootleg/A")
+	testkit.Within(t, func() { w.pass(t, quietNow()) })
+	name, takeOut := oddOnes["hidden"](t, w.inInbox("bootleg/A"))
+	w.bootlegs.by = nil
+	testkit.Within(t, func() { w.pass(t, quietNow()) })
+	if row := (Result{Found: w.row(t, "bootleg/A")}); row.Odd() != name {
+		t.Errorf("problem %q", row.Problem)
+	}
+
+	takeOut()
+	testkit.Within(t, func() { w.pass(t, quietNow()) })
+	read, _ := w.asRead(w.row(t, "bootleg/A"))
+	if row := w.row(t, "bootleg/A"); row.Problem != "" || read.names.Title == "" {
+		t.Errorf("after: problem %q, names %+v", row.Problem, read.names)
+	}
+}
+
+// A search asked for after the pipe is gone searches, and its row holds for a
+// preview.
+func TestSearchAskedAfterPipe(t *testing.T) {
+	w := fogWorld(t, "preview/Fog", true)
+	_, takeOut := oddOnes["link"](t, w.inInbox("preview/Fog"))
+	testkit.Within(t, func() { w.pass(t, quietNow()) })
+
+	takeOut()
+	testkit.Within(t, func() { must(t, w.searchLocked(context.Background(), w.row(t, "preview/Fog"))) })
+	current, err := w.holding(context.Background())
+	must(t, err)
+	row := w.row(t, "preview/Fog")
+	if len(row.Candidates) == 0 || row.Damaged == nil || !same(row, current["preview/Fog"]) {
+		t.Errorf("problem %q, %d releases, damaged %v, changed %v", row.Problem, len(row.Candidates), row.Damaged, row.Changed)
+	}
+}
+
+// The cover is read at once when the pipe is gone, not after its wait.
+func TestCoverAfterPipe(t *testing.T) {
+	w := newCovers(t, "preview/A")
+	w.file(t, "preview/A/cover.png", plain(t, red, 8))
+	_, takeOut := oddOnes["hidden"](t, w.inInbox("preview/A"))
+	now := quietNow()
+	testkit.Within(t, func() {
+		for range 8 {
+			w.pass(t, now)
+			now = now.Add(3 * time.Hour)
+		}
+	})
+
+	takeOut()
+	testkit.Within(t, func() { w.pass(t, now) })
+	if got := w.hue(t, "preview/A"); got != "red" {
+		t.Errorf("cover %q", got)
+	}
 }

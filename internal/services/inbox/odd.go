@@ -51,6 +51,9 @@ func (s *Service) lookAgain(f model.Found) (model.Found, error) {
 	s.bootlegs.mu.Lock()
 	delete(s.bootlegs.by, f.Folder)
 	s.bootlegs.mu.Unlock()
+	s.misread.mu.Lock()
+	delete(s.misread.by, f.Folder) // nor does its cover wait
+	s.misread.mu.Unlock()
 
 	f.Problem, f.Changed, f.Damaged, f.Albums = "", time.Unix(0, 0), nil, nil
 	return f, s.matches.Set(f)

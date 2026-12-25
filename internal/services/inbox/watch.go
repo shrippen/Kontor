@@ -131,7 +131,11 @@ func (s *Service) hearAgain(ctx context.Context, f model.Found, now time.Time, l
 // complete adds to a stored search what was not kept when it was made.
 func (s *Service) complete(ctx context.Context, f model.Found) error {
 	if isBootleg(f.Folder) {
-		_ = s.readBootleg(f) // said there
+		// Read again after a restart, a pipe may show that no list of files does.
+		if err := s.readBootleg(f); errors.As(err, new(*scan.OddError)) && (Result{Found: f}).Odd() == "" {
+			f.Problem, f.Damaged = problemOf(err), nil
+			return s.matches.Set(f)
+		}
 	}
 	if (Result{Found: f}).Odd() != "" {
 		return nil // not read, so not checked
