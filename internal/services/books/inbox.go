@@ -306,7 +306,7 @@ func (s *Service) gone(look repos.Look, book model.WaitingBook, now time.Time) (
 		return true, err
 	}
 	owned, err := round{s: s}.owned(book)
-	if err == nil && owned {
+	if err == nil && owned && noted(book).Of == "" { // else that is kept, or it is another
 		err = s.begun(book)
 	}
 	if err != nil {
@@ -314,7 +314,7 @@ func (s *Service) gone(look repos.Look, book model.WaitingBook, now time.Time) (
 	}
 	imported, err := s.imported(book)
 	if err == nil && imported {
-		err = s.mark(book, model.HeldTried, nil)
+		err = s.keep(s.all(book, model.HeldTried))
 	}
 	if err != nil {
 		return false, err

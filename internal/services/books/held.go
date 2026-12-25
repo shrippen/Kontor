@@ -23,7 +23,8 @@ type round struct {
 	unclear []unclear                    // books of the libraries that may be any like them
 	blocks  []Block                      // books of the libraries that may be any at all
 	askFrom time.Time                    // Audible is left alone until then
-	marks   marks                        // files of books that are not taken in by themselves
+	marks   marks                        // books that are not taken in by themselves
+	undone  map[string]bool              // by library and folder: the imports taken back lately
 	stop    model.BookTry                // nothing is taken in until its Stop
 }
 
@@ -49,6 +50,11 @@ func (s *Service) newRound(now time.Time) (round, error) {
 	for _, name := range s.names {
 		lib := s.shelves[name]
 		if out.tried == nil && lib.Changes != nil {
+			newest, err := lib.Changes.List(lately) // of all libraries
+			if err != nil {
+				return out, err
+			}
+			out.undone = undos(newest)
 			if out.tried, err = lib.Changes.TriedStates(folders); err != nil { // of all libraries
 				return out, err
 			}
@@ -147,7 +153,7 @@ func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, er
 	case r.tried[book.Folder] != "" && !(r.tried[book.Folder] == model.StateFailed && failure.Fails > 0):
 		return model.HeldTried, "", nil // what failed for Kontor may be tried again
 	}
-	if why := cmp.Or(r.marks.held(book), r.flaw(book)); why != "" {
+	if why := r.flaw(book); why != "" {
 		return why, "", nil
 	}
 	if like := r.alike(book); like != "" {
@@ -163,7 +169,7 @@ func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, er
 	case len(r.blocks) > 0:
 		return r.blocks[0].Why, r.blocks[0].String(), nil
 	}
-	return r.lengthOff(book), "", nil
+	return cmp.Or(r.kept(book), r.lengthOff(book)), "", nil
 }
 
 // owned says whether the owner has begun with the book.

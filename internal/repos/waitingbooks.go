@@ -149,12 +149,13 @@ func (r *WaitingBooks) Put(look Look, book model.WaitingBook, preview Preview) (
 	return done, err
 }
 
-// owners is what stays of a book when others of its files come: whose it is.
+// owners is what stays of a book when others of its files come: whose it is, and which it
+// was.
 func owners(book model.WaitingBook) *model.BookAuto {
-	if book.Auto == nil || !book.Auto.Owner {
+	if book.Auto == nil {
 		return nil
 	}
-	return &model.BookAuto{Owner: true}
+	return &model.BookAuto{Owner: book.Auto.Owner, Of: book.Auto.Of}
 }
 
 // Gone takes a book off the list whose folder a look at that time did not find. All that

@@ -103,6 +103,195 @@ func TestAutoMovedOlder(t *testing.T) {
 	}
 }
 
+// Joined with more files than it had, or split, a book that is his stays his.
+func TestAutoJoinedOwner(t *testing.T) {
+	part := func(n int) model.Tags { return with("TITLE", strings.Repeat("part ", 200*n)) } // each of another size
+	discs := func(t *testing.T, w intake) {
+		for n := 1; n <= 3; n++ {
+			testkit.Audio(t, w.path(fmt.Sprintf("%sFog CD%d/1.mp3", newShelf, n)), part(n))
+		}
+	}
+	for name, c := range map[string]struct {
+		lay   func(t *testing.T, w intake)
+		begun string
+		then  func(t *testing.T, w intake)
+	}{
+		"joined": {discs, "Fog CD1", func(t *testing.T, w intake) {
+			must(t, os.Mkdir(w.path(newShelf+"Fog"), 0o755))
+			for _, n := range []string{"1", "2", "3"} {
+				must(t, os.Rename(w.path(newShelf+"Fog CD"+n), w.path(newShelf+"Fog/CD"+n)))
+			}
+		}},
+		"away, more and renamed": {func(t *testing.T, w intake) { testkit.Audio(t, w.path(fogFolder+"/CD1/1.mp3"), part(1)) }, "Fog", func(t *testing.T, w intake) {
+			show := w.hide(t, fogFolder)
+			w.watched(t)
+			show()
+			for n := 2; n <= 3; n++ {
+				testkit.Audio(t, w.path(fmt.Sprintf("%s/CD%d/1.mp3", fogFolder, n)), part(n))
+			}
+			must(t, os.Rename(w.path(fogFolder), w.path(newShelf+"Ann Lee - Fog")))
+		}},
+		"a new part alone": {discs, "Fog CD1", func(t *testing.T, w intake) {
+			w.hide(t, newShelf+"Fog CD1")
+			w.hide(t, newShelf+"Fog CD2")
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, _ := newAuto(t)
+			w.furnish(t)
+			c.lay(t, w)
+			w.pass(t)
+			must(t, w.AskPreview(newShelf+c.begun, Edits{FieldTitle: "Mist"}))
+			w.idle(t)
+			c.then(t, w)
+			w.scanned(t)
+			w.watched(t)
+			if got := w.onShelf(t); got != furniture {
+				t.Errorf("taken in unasked: %s", got)
+			}
+		})
+	}
+}
+
+// Another book in the folder of one that is his is held there, and free in one of its own.
+func TestAutoSwappedOwner(t *testing.T) {
+	const old, sea = newShelf + "Old", newShelf + "Sea"
+	begun := func(t *testing.T, w intake) { w.pass(t); must(t, w.Save(fogFolder, Edits{FieldTitle: "Mist"})) }
+	undone := func(t *testing.T, w intake) { w.watched(t); w.takesBack(t) }
+	for name, hold := range map[string]func(t *testing.T, w intake){
+		"begun": begun, "taken back": undone, "begun, after a look": begun, "taken back, after a look": undone,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, answers := newAuto(t)
+			answers.same = true
+			w.furnish(t)
+			testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
+			hold(t, w)
+			w.watched(t)
+			must(t, os.Rename(w.path(fogFolder), w.path(old)))
+			if strings.HasSuffix(name, "a look") {
+				w.watched(t)
+			}
+			testkit.Audio(t, w.path(fogFolder+"/1.mp3"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob Ray"}, "ASIN": {"B000000002"}})
+			w.watched(t)
+			if got := w.onShelf(t); got != furniture {
+				t.Fatalf("in the old folder: %s", got)
+			}
+			must(t, os.Rename(w.path(fogFolder), w.path(sea)))
+			for range 2 {
+				w.watched(t)
+				w.scanned(t)
+			}
+			if got := w.onShelf(t); !strings.Contains(got, "Bob Ray/Sea/Sea.m4b") || strings.Contains(got, "Fog") {
+				t.Errorf("in the library: %s, held %q", got, w.arrival(t, sea).Held())
+			}
+		})
+	}
+}
+
+// Its files may get an ASIN, or another, in its new folder: it stays his there.
+func TestAutoRetaggedOwner(t *testing.T) {
+	const renamed = newShelf + "Fog new"
+	for name, tags := range map[string]model.Tags{"it had none": with("ASIN"), "it had another": with("ASIN", "B000000007")} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, answers := newAuto(t)
+			answers.same = true
+			for _, file := range []string{"/1.mp3", "/2.mp3"} {
+				testkit.Audio(t, w.path(fogFolder+file), tags)
+			}
+			w.pass(t)
+			must(t, w.Save(fogFolder, Edits{FieldTitle: "Mist"}))
+			must(t, os.Rename(w.path(fogFolder), w.path(renamed)))
+			w.watched(t)
+			for _, file := range []string{"/1.mp3", "/2.mp3"} {
+				testkit.Audio(t, w.path(renamed+file), with("COMMENT", strings.Repeat("new ", 500)))
+			}
+			for range 2 {
+				w.watched(t)
+			}
+			if found := w.arrival(t, renamed); w.onShelf(t) != "" || found.Held() != model.HeldOwner {
+				t.Errorf("held %q, in the library: %q", found.Held(), w.onShelf(t))
+			}
+		})
+	}
+}
+
+// A book that came in once waits when it comes again, though the library has it no more.
+func TestAutoCameAgain(t *testing.T) {
+	for name, comes := range map[string]func(t *testing.T, w intake){
+		"by itself": func(t *testing.T, w intake) { w.watched(t) },
+		"before a crash": func(t *testing.T, w intake) {
+			w.pass(t)
+			must(t, w.preview(context.Background(), fogFolder, model.OriginAuto))
+			must(t, w.changes[novels].Apply(w.arrival(t, fogFolder).Plan))
+			w.pass(t)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, _ := newAuto(t)
+			w.furnish(t)
+			testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
+			comes(t, w)
+			w.scanned(t)
+			must(t, os.RemoveAll(w.library()+"/Ann Lee"))
+			w.scanned(t)
+			testkit.Audio(t, w.path(newShelf+"Fog new/1.mp3"), sureTags())
+			w.watched(t)
+			if held := w.arrival(t, newShelf+"Fog new").Held(); held != model.HeldTried || w.onShelf(t) != furniture {
+				t.Errorf("held %q, in the library: %q", held, w.onShelf(t))
+			}
+		})
+	}
+}
+
+// One taken back is his at once, also if nothing was kept when it came in.
+func TestAutoUndoneRenamed(t *testing.T) {
+	w, _ := newAuto(t)
+	w.furnish(t)
+	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
+	w.watched(t)
+	if _, err := w.db.Exec("DELETE FROM book_marks"); err != nil {
+		t.Fatal(err)
+	}
+	all, err := w.changes[novels].List(1)
+	must(t, err)
+	_, err = w.changes[novels].Undo(all[0].ID)
+	must(t, err)
+	must(t, os.Rename(w.path(fogFolder), w.path(newShelf+"Fog new")))
+	for range 2 {
+		w.watched(t)
+		w.scanned(t)
+	}
+	if got := w.onShelf(t); got != furniture {
+		t.Errorf("taken in unasked: %s", got)
+	}
+}
+
+// Before a book is read again after an update, nobody knows its ASIN: a name and a size kept
+// then would hold others.
+func TestMarksWaitForReading(t *testing.T) {
+	w, answers := newAuto(t)
+	answers.same = true
+	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
+	w.pass(t)
+	must(t, w.Save(fogFolder, Edits{FieldTitle: "Mist"}))
+	for _, before := range []string{"DELETE FROM book_marks", "UPDATE waiting_books SET auto = '', entry = json_remove(json_set(entry, '$.Again', json('true')), '$.Files[0].Said')"} {
+		if _, err := w.db.Exec(before); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.scanned(t) // ends before the inbox is read
+	testkit.Audio(t, w.path(newShelf+"Sea/1.mp3"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob Ray"}, "ASIN": {"B000000002"}})
+	w.watched(t)
+	if got := w.onShelf(t); got != "Bob Ray/Sea/Sea.m4b" {
+		t.Errorf("in the library: %q", got)
+	}
+}
+
 // Parts of one length have the same names and sizes in many books: these are others.
 func TestAutoSameSizes(t *testing.T) {
 	w, answers := newAuto(t)
@@ -141,7 +330,7 @@ func TestMarksEnd(t *testing.T) {
 	}{{time.Hour, 2}, {marksKept + 2*marksFresh, 1}} {
 		w.in.now = func() time.Time { return clock.now().Add(c.after) }
 		w.watched(t)
-		found, err := w.in.Waiting.Marked([]string{"1.mp3", "2.mp3"})
+		found, err := w.in.Waiting.Marked([]string{"B000000001", "B000000002"}, nil)
 		must(t, err)
 		if len(found) != c.want {
 			t.Errorf("after %v: %+v", c.after, found)
@@ -188,6 +377,7 @@ type jumble struct {
 	*intake
 	draw  *rand.Rand
 	his   map[string]string // by ASIN: how the book became his
+	since map[string]int64  // by ASIN: the newest change by then
 	names int
 	log   []string
 }
@@ -197,12 +387,12 @@ type jumble struct {
 func TestAutoNeverUnasked(t *testing.T) {
 	var his, took atomic.Int32
 	t.Run("cases", func(t *testing.T) {
-		// Each fault built in so far shows in the first ten.
-		for _, seed := range seeds(240, 20) {
+		// Without what is kept when the owner begins, these end wrongly.
+		for _, seed := range seeds(240, 20, 29, 34, 35, 45) {
 			t.Run(strconv.FormatUint(seed, 10), func(t *testing.T) {
 				t.Parallel()
 				w := newIntake(t)
-				j := jumble{intake: &w, draw: rand.New(rand.NewPCG(174, seed)), his: map[string]string{}}
+				j := jumble{intake: &w, draw: rand.New(rand.NewPCG(174, seed)), his: map[string]string{}, since: map[string]int64{}}
 				j.play(t)
 				his.Add(int32(len(j.his)))
 				took.Add(int32(w.taken(t)))
@@ -227,8 +417,8 @@ func (j *jumble) play(t *testing.T) {
 		}
 	}
 	j.pass(t)
-	steps := []func(*testing.T){j.begins, j.begins, j.takes, j.looks, j.looks, j.renames, j.deepens, j.raises, j.swaps, j.hides, j.changes, j.restarts}
-	for range 9 {
+	steps := []func(*testing.T){j.begins, j.begins, j.takes, j.looks, j.looks, j.renames, j.deepens, j.raises, j.swaps, j.hides, j.changes, j.restarts, j.joins, j.joins, j.splits, j.adds}
+	for range 10 {
 		steps[j.draw.IntN(len(steps))](t)
 	}
 	for range 3 {
@@ -248,10 +438,18 @@ func (j *jumble) looks(t *testing.T) {
 	t.Helper()
 	j.watched(t)
 	j.scanned(t)
-	cards, err := j.shelves[novels].Books.Cards()
+	changes, err := j.intake.changes[novels].List(100)
 	must(t, err)
-	for _, card := range cards {
-		if how := j.his[card.ASIN]; how != "" {
+	for _, one := range changes {
+		if one.Kind != model.ChangeImport || one.State != model.StateApplied {
+			continue
+		}
+		card, err := j.shelves[novels].Books.Get(one.Folder)
+		if errors.Is(err, repos.ErrNoBook) {
+			continue // the next look
+		}
+		must(t, err)
+		if how := j.his[card.ASIN]; how != "" && one.ID > j.since[card.ASIN] {
 			t.Fatalf("%s was %s and got in after %q", card.ASIN, how, j.log)
 		}
 	}
@@ -271,16 +469,27 @@ func (j *jumble) begins(t *testing.T) {
 	}
 	for _, file := range one.Files[:one.Audio] {
 		if file.Said != nil && file.Said.ASIN != "" {
-			j.his[file.Said.ASIN] = "begun"
+			j.owns(t, file.Said.ASIN, "begun")
 		}
 	}
 	j.log = append(j.log, "begin "+one.Folder)
 }
 
+// owns notes a book as his. A part of it may have come in before.
+func (j *jumble) owns(t *testing.T, asin, how string) {
+	t.Helper()
+	newest, err := j.intake.changes[novels].List(1)
+	must(t, err)
+	j.his[asin] = how
+	if len(newest) > 0 {
+		j.since[asin] = newest[0].ID
+	}
+}
+
 func (j *jumble) takes(t *testing.T) {
 	t.Helper()
 	if asin := j.takesBack(t); asin != "" {
-		j.his[asin] = "taken back"
+		j.owns(t, asin, "taken back")
 		j.log = append(j.log, "take back "+asin)
 	}
 }
@@ -346,6 +555,62 @@ func (j *jumble) swaps(t *testing.T) {
 	j.moves(t, aside, other)
 }
 
+// joins puts a book into another, as a disc.
+func (j *jumble) joins(t *testing.T) {
+	one, other := j.folder(t), j.folder(t)
+	if one != other && !strings.HasPrefix(one+"/", other+"/") && !strings.HasPrefix(other+"/", one+"/") {
+		j.moves(t, one, other+"/CD9"+strings.TrimPrefix(j.name(), "x")) // none has so many
+	}
+}
+
+// splits takes a disc or a file out of a book.
+func (j *jumble) splits(t *testing.T) {
+	one := j.folder(t)
+	if one == "" {
+		return
+	}
+	inside, err := os.ReadDir(j.path(newShelf + one))
+	must(t, err)
+	if len(inside) < 2 {
+		return
+	}
+	part := inside[j.draw.IntN(len(inside))]
+	if part.IsDir() {
+		j.moves(t, one+"/"+part.Name(), j.name())
+		return
+	}
+	j.moves(t, one+"/"+part.Name(), j.name()+"/"+part.Name())
+}
+
+// adds lays more files of a book beside those it has.
+func (j *jumble) adds(t *testing.T) {
+	one := j.folder(t)
+	if one == "" {
+		return
+	}
+	found, err := scan.Read(j.folders[novels], model.Place{Root: model.RootInbox, Rel: newShelf + one}, j.sound(t, one))
+	must(t, err)
+	if len(found.Tracks) == 0 {
+		return // on discs
+	}
+	for range 1 + j.draw.IntN(4) {
+		testkit.Audio(t, j.path(newShelf+one+"/"+j.name()+".mp3"), found.Tracks[0].Tags)
+	}
+	j.log = append(j.log, "add to "+one)
+}
+
+func (j *jumble) sound(t *testing.T, folder string) (out []model.File) {
+	t.Helper()
+	inside, err := os.ReadDir(j.path(newShelf + folder))
+	must(t, err)
+	for _, one := range inside {
+		if !one.IsDir() {
+			return []model.File{{Name: one.Name()}}
+		}
+	}
+	return nil
+}
+
 func (j *jumble) hides(t *testing.T) {
 	folders := []string{hides["its library"], hides["the inbox"]}
 	one := j.folder(t)
@@ -366,7 +631,8 @@ func (j *jumble) changes(t *testing.T) {
 		return
 	}
 	for _, names := range [][]string{{"1.mp3", "2.mp3"}, {"CD1/1.mp3", "CD2/1.mp3"}} {
-		if _, err := os.Stat(j.path(newShelf + one + "/" + names[1])); err != nil {
+		_, first := os.Stat(j.path(newShelf + one + "/" + names[0]))
+		if _, second := os.Stat(j.path(newShelf + one + "/" + names[1])); first != nil || second != nil {
 			continue
 		}
 		found, err := scan.Read(j.folders[novels], model.Place{Root: model.RootInbox, Rel: newShelf + one}, []model.File{{Name: names[0]}})
