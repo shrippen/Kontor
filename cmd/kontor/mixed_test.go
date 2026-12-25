@@ -109,7 +109,7 @@ func TestRefreshKeepsAlbums(t *testing.T) {
 	}
 }
 
-// A folder whose search failed on its files has its albums known (none):
+// A folder whose search failed on its files has its albums not known (#206):
 // later passes do not read it again for them (E-12).
 func TestRefreshBrokenOnce(t *testing.T) {
 	a, folders, matches := autoApp(t, "preview/broken")
@@ -131,7 +131,7 @@ func TestRefreshBrokenOnce(t *testing.T) {
 	if n := strings.Count(log.String(), "tell the albums"); n > 1 {
 		t.Errorf("%d warnings, want at most 1:\n%s", n, log.String())
 	}
-	if got := stored(t, matches)["preview/broken"]; got.Problem == "" || got.Albums == nil {
-		t.Errorf("problem %q, albums %v: want the problem and albums known", got.Problem, got.Albums)
+	if got := stored(t, matches)["preview/broken"]; got.Problem == "" || got.Albums != nil {
+		t.Errorf("problem %q, albums %v: want the problem and albums not known", got.Problem, got.Albums)
 	}
 }

@@ -146,7 +146,7 @@ func (s *Service) turns(ctx context.Context, now time.Time, current map[string]m
 // during the pass holds it back.
 func (s *Service) take(ctx context.Context, now time.Time, t turn) (outcome, bool, error) {
 	if !t.again {
-		out, err := s.store(ctx, t.unit, t.stored, now)
+		out, err := s.store(ctx, t.unit, t.stored, now, askKept)
 		return out, true, err
 	}
 	due, err := s.due(t.stored, now)

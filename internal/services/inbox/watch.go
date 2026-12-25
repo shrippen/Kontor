@@ -94,7 +94,7 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 			}
 			continue
 		}
-		if _, err := s.store(ctx, unit, stored[folder], now); err != nil {
+		if _, err := s.store(ctx, unit, stored[folder], now, askKept); err != nil {
 			return nil, err
 		}
 	}
@@ -148,21 +148,38 @@ func (s *Service) complete(ctx context.Context, f model.Found) error {
 
 // keepAlbums gives a stored search that lacks them (made before they were
 // kept, E-12) the albums its files belong to, or the files of each; the
-// search stays as it was.
+// search stays as it was. One that could not read the folder leaves them not
+// known, until it changes or a search is asked for.
 func (s *Service) keepAlbums(f model.Found) error {
 	lacksFiles := mixed(f) && f.Albums[0].Files == ""
-	if (f.Albums != nil && !lacksFiles) || isBootleg(f.Folder) {
+	unread := f.Albums == nil && f.Problem != ""
+	if (f.Albums != nil && !lacksFiles) || unread || isBootleg(f.Folder) {
 		return nil
 	}
-	albums, err := s.albumsOf(f.Folder)
+	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: f.Folder})
+	var albums []model.Group
+	if err == nil {
+		albums, err = s.partsOf(f.Folder, found.Tracks)
+	}
 	if err != nil {
 		slog.Warn("tell the albums of an inbox folder", "folder", f.Folder, "err", err)
-		return nil
+		if f.Albums != nil {
+			return nil // known, but for the files of each
+		}
+		failed := f
+		failed.Problem = problemOf(err) // so it is not read on every pass
+		return s.matches.SetSearch(f, failed)
 	}
 	if lacksFiles {
 		return s.matches.SetFiles(f.Folder, albums)
 	}
-	return s.matches.SetAlbums(f.Folder, albums)
+	// Read with them, the sound tells "no album named" from "not read".
+	read := f
+	read.Albums = albums
+	if read.Sound.Tracks == 0 {
+		read.Sound = model.SoundOf(found.Tracks, 0)
+	}
+	return s.matches.SetAlbums(f, read)
 }
 
 // keepDamaged checks the files of a stored search that was made before
@@ -247,8 +264,8 @@ func same(last, now model.Found) bool {
 // store searches one folder and keeps what it found, or why the folder
 // cannot be searched, until the folder changes. A failure of MusicBrainz
 // (busy, gone, refusing) is only logged, so the next run tries again.
-// before is the stored row: one that was moved here keeps what was heard.
-func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time) (outcome, error) {
+// before is the stored row: of the same files, what was heard is kept.
+func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time, fresh freshness) (outcome, error) {
 	found.Searched, found.Tries = now, 1
 	if isBootleg(found.Folder) {
 		if err := s.readBootleg(found); errors.As(err, new(*scan.OddError)) {
@@ -260,24 +277,20 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 	if err != nil {
 		return notAsked, err
 	}
-	candidates, seen, err := s.look(ctx, found.Folder, askKept)
+	candidates, seen, err := s.look(ctx, found.Folder, fresh)
 	out := answered
 	switch {
 	case ctx.Err() != nil:
 		return notAsked, ctx.Err()
 	case errors.As(err, new(*folderError)):
 		found.Problem, out = problemOf(err), notAsked // e.g. no audio files, a file not readable
-		// Of a folder with a pipe nothing is read: its albums stay not known.
-		if seen.albums == nil && !errors.As(err, new(*scan.OddError)) {
-			seen.albums = []model.Group{} // known: none, so no pass reads it again for them
-		}
 	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
 		s.miss(found, now, taken)
 		return missed, nil
 	}
 	s.unmiss(found.Folder)
-	if seen.unheard && before.Tries == unsearched && same(before, found) {
+	if seen.unheard && same(before, found) {
 		candidates = keepHeard(&found, before, candidates, seen.sound.Tracks)
 	}
 	found.Candidates, found.Sound, found.Albums, found.Unheard = candidates, seen.sound, seen.albums, seen.unheard
