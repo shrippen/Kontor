@@ -39,7 +39,7 @@ func importLinked(t *testing.T, folders map[model.Root]string, file, ext string)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, musicbrainz.New(srv.URL, "test"), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
+	a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
 
 	found, err := a.inbox.Preview(context.Background(), "new album", "11111111-2222-3333-4444-555555555555", model.OriginOwner)
 	if err != nil {

@@ -11,25 +11,25 @@ import (
 // A run moved A, with a folder of its own, and B. Then a folder is shut. Only A stays,
 // with that folder as the reason, and still counts. With the right given it goes back.
 func TestBackShut(t *testing.T) {
-	for name, c := range map[string]struct {
-		folder string // below Ann, made if it is not there
-		mode   os.FileMode
-		want   string // what the run says of the book
-	}{
-		"the book":               {"A", 0, "A shut Ann/A |"},
-		"the book, listed":       {"A", 0o444, "A shut Ann/A |"},
-		"the book, entered":      {"A", 0o111, "A shut Ann/A |"},
-		"a part of it":           {"A/more", 0, "A shut Ann/A/more |"},
-		"a part of it, listed":   {"A/more", 0o444, "A shut Ann/A/more |"},
-		"a new folder in it":     {"A/new", 0, "A shut Ann/A/new |"},
-		"the way":                {"S", 0, "A shut Ann/S |"},
-		"the way, listed":        {"S", 0o444, "A shut Ann/S |"},
-		"the old place":          {"S/[A]", 0, "A shut Ann/S/[A] |"},
-		"a folder in it":         {"S/[A]/more", 0, "A shut Ann/S/[A]/more |"},
-		"a folder in it, listed": {"S/[A]/more", 0o444, "A shut Ann/S/[A]/more |"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			testkit.AsUser(t, func(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		for name, c := range map[string]struct {
+			folder string // below Ann, made if it is not there
+			mode   os.FileMode
+			want   string // what the run says of the book
+		}{
+			"the book":               {"A", 0, "A shut Ann/A |"},
+			"the book, listed":       {"A", 0o444, "A shut Ann/A |"},
+			"the book, entered":      {"A", 0o111, "A shut Ann/A |"},
+			"a part of it":           {"A/more", 0, "A shut Ann/A/more |"},
+			"a part of it, listed":   {"A/more", 0o444, "A shut Ann/A/more |"},
+			"a new folder in it":     {"A/new", 0, "A shut Ann/A/new |"},
+			"the way":                {"S", 0, "A shut Ann/S |"},
+			"the way, listed":        {"S", 0o444, "A shut Ann/S |"},
+			"the old place":          {"S/[A]", 0, "A shut Ann/S/[A] |"},
+			"a folder in it":         {"S/[A]/more", 0, "A shut Ann/S/[A]/more |"},
+			"a folder in it, listed": {"S/[A]/more", 0o444, "A shut Ann/S/[A]/more |"},
+		} {
+			t.Run(name, func(t *testing.T) {
 				w := sound(t, map[string]audio{"Ann/S/[A]/a.m4b": {"A", "Ann"}, "Ann/[B]/a.m4b": {"B", "Ann"}}, "Ann/S/[A]/more/x.jpg")
 				before := testkit.Tree(t, w.library())
 				w.inTurn(t, [][]string{{"Ann/S/[A]", "Ann/[B]"}})
@@ -56,15 +56,15 @@ func TestBackShut(t *testing.T) {
 					t.Errorf("%v, want %v", got, before)
 				}
 			})
-		})
-	}
+		}
+	})
 }
 
 // If the folder of the author is shut, that is the one to name, not those in it.
 func TestBackShutAuthor(t *testing.T) {
-	for _, mode := range []os.FileMode{0, 0o444} {
-		t.Run(mode.String(), func(t *testing.T) {
-			testkit.AsUser(t, func(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		for _, mode := range []os.FileMode{0, 0o444} {
+			t.Run(mode.String(), func(t *testing.T) {
 				w, _ := movedAll(t, map[string]string{"[A]": "A", "[B]": "B"})
 				testkit.Close(t, w.annPath("."))
 				must(t, os.Chmod(w.annPath("."), mode))
@@ -74,27 +74,27 @@ func TestBackShutAuthor(t *testing.T) {
 					t.Errorf("%+v %v", now, err)
 				}
 			})
-		})
-	}
+		}
+	})
 }
 
 // A folder that may only be listed holds back no book beside it, if it is empty or what
 // it has is no book's.
 func TestMoveBesideListed(t *testing.T) {
-	for name, c := range map[string]struct {
-		folder, file string
-		held         int // books
-	}{
-		"of the system":         {"@eaDir", "x.jpg", 0},
-		"folders of the system": {"@eaDir", "a.m4b/x.jpg", 0},
-		"empty":                 {"empty", "", 0},
-		"a file of nobody":      {"more", ".DS_Store", 0},
-		"a file":                {"more", "x.jpg", 2},
-		"a folder in it":        {"more", "in/.DS_Store", 2},
-		"empty, a new place":    {"A", "", 1},
-	} {
-		t.Run(name, func(t *testing.T) {
-			testkit.AsUser(t, func(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		for name, c := range map[string]struct {
+			folder, file string
+			held         int // books
+		}{
+			"of the system":         {"@eaDir", "x.jpg", 0},
+			"folders of the system": {"@eaDir", "a.m4b/x.jpg", 0},
+			"empty":                 {"empty", "", 0},
+			"a file of nobody":      {"more", ".DS_Store", 0},
+			"a file":                {"more", "x.jpg", 2},
+			"a folder in it":        {"more", "in/.DS_Store", 2},
+			"empty, a new place":    {"A", "", 1},
+		} {
+			t.Run(name, func(t *testing.T) {
 				w := sound(t, map[string]audio{"Ann/[A]/a.m4b": {"A", "Ann"}, "Ann/[B]/a.m4b": {"B", "Ann"}})
 				must(t, os.MkdirAll(w.annPath(c.folder), 0o755))
 				if c.file != "" {
@@ -107,8 +107,8 @@ func TestMoveBesideListed(t *testing.T) {
 					t.Errorf("%+v, left %+v", fixes, left)
 				}
 			})
-		})
-	}
+		}
+	})
 }
 
 // What later changes left is no less known when it is shut: the warning stays.

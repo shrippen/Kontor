@@ -21,7 +21,7 @@ const (
 	history     = 100             // imports carried out, each with a cover
 	waiting     = 10              // folders with an open preview
 	coverBytes  = 1 << 20         // what each of them writes
-	listBudget  = 3 * time.Second // the race detector included
+	listBudget  = 3 * time.Second // not measured with the race detector
 	listMemory  = 4 << 20         // far less than the covers of the previews
 	imported    = model.StateApplied
 	openPreview = model.StatePlanned
@@ -82,7 +82,7 @@ func TestResultsLoadNoContent(t *testing.T) {
 
 	used := after.TotalAlloc - before.TotalAlloc
 	t.Logf("Results took %v and allocated %d KB", took, used>>10)
-	if took > listBudget {
+	if !raced && took > listBudget {
 		t.Errorf("took %v, more than %v", took, listBudget)
 	}
 	if used > listMemory {

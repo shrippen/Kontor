@@ -117,8 +117,8 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 	queue := jobs.New()
 	lib.UseChanges(changes, queue)
 	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}, queue)
-	queues[in] = queue
-	libraries[in] = change.Libraries{model.MusicLibrary: changes}
+	keep(t, queues, in, queue)
+	keep(t, libraries, in, change.Libraries{model.MusicLibrary: changes})
 	past := history.New(libraries[in], repos.NewChanges(d), queue)
 	supply := supplyOf(t, d, changes)
 	novels, artists := shelves(d), watch.New(repos.NewWatched(d), repos.NewAlbums(d), nil, nil, supply)
@@ -130,7 +130,7 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 		Unsure: func() string { return in.Unsure() + novels.Unsure() }})
 	server := httptest.NewServer(web.Handler(lib, novels, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn, numbers))
 	t.Cleanup(server.Close)
-	tokens[server] = token
+	keep(t, tokens, server, token)
 	return server, in
 }
 
@@ -138,6 +138,13 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 // MusicBrainz: with 30 s a slow machine got that far and crashed.
 // A test that wants a folder listed runs a pass that much later itself.
 const neverQuiet = time.Hour
+
+// keep remembers what belongs to a server or database of a test until it ends:
+// whatever stays in a map keeps its server in memory, with all parsed pages.
+func keep[K comparable, V any](t testing.TB, in map[K]V, key K, value V) {
+	in[key] = value
+	t.Cleanup(func() { delete(in, key) })
+}
 
 // queues holds the queue of each inbox, which watching serves.
 var queues = map[*inbox.Service]*jobs.Queue{}
