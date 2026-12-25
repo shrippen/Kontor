@@ -52,9 +52,9 @@
 {{/* check is a Kante checkbox: (name, value, on, text). */}}
 {{define "check"}}<label class="check"><input type="checkbox" name="{{index . 0}}" value="{{index . 1}}"{{if index . 2}} checked{{end}}><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span>{{index . 3}}</label>{{end}}
 
-{{/* care-head heads the maintenance, of the music and of each library of audiobooks: (view, whether nothing holds up). */}}
-{{define "care-head"}}{{$v := index . 0}}{{$calm := index . 1}}{{$l := $v.Lang}}<div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
-{{if $v.Menu.Upkeep.All}}<p class="sub">{{many $l "care.total" $v.Menu.Upkeep.All}}{{if $calm}} {{t $l "care.calm"}}{{end}}</p>{{end}}</div>
+{{/* care-head heads the maintenance, of the music and of each library of audiobooks: (view, what holds up on any of them). */}}
+{{define "care-head"}}{{$v := index . 0}}{{$held := index . 1}}{{$l := $v.Lang}}<div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
+{{if $v.Menu.Upkeep.All}}<p class="sub">{{many $l "care.total" $v.Menu.Upkeep.All}}{{if not $held}} {{t $l "care.calm"}}{{end}}</p>{{end}}{{with $held}}<p class="sub">{{t $l "care.held"}} {{range $i, $h := .}}{{if $i}}, {{end}}<a href="{{.Link}}">{{if not .Name}}{{t $l "nav.library"}}{{else if eq (len $v.Books) 1}}{{t $l "nav.books"}}{{else}}{{.Name}}{{end}}</a>{{end}}</p>{{end}}</div>
 {{if $v.Books}}<nav class="seg" aria-label="{{t $l "care.switch"}}"><a href="/wartung"{{if not $v.Shelf}} aria-current="true"{{end}}>{{t $l "nav.library"}}{{with $v.MusicUpkeep}} {{num $l .}}{{end}}</a>{{range $v.Books}}<a href="{{careURL .}}"{{if eq . $v.Shelf}} aria-current="true"{{end}}>{{if eq (len $v.Books) 1}}{{t $l "nav.books"}}{{else}}{{.}}{{end}}{{with (index $v.Menu.Books .).All}} {{num $l .}}{{end}}</a>{{end}}</nav>{{end}}</div>{{end}}
 
 {{/* care-finds lists what needs work, by kind with its number: (language, findings, the kind listed, address of the page). */}}

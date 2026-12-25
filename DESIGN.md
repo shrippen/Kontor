@@ -75,7 +75,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Neues** | Erschienen und Angekündigt als Cover · Beobachtet: Suche oben, dann die Künstler, dann Vorschläge · Holen: Warteschlange, Durchgefallenes, Plugins |
 | **Diskografie** | Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
 | **Eintragen** | Drei Schritte: Quellen, Abweichungen (nur was nicht einig ist), Absenden; der fertige Eintrag steht daneben, alle Angaben zum Aufklappen |
-| **Wartung** | Zustand · Ordnerstruktur (Regel, Baum, Plan) · Lyrics (Abdeckung, Funde) |
+| **Wartung** | Musik und Hörbücher gleich, oben umschaltbar. Links die Befunde mit Zahl, darunter die Werkzeuge; rechts die Alben oder Bücher des Befunds. Was Kontor aufhält, steht im Kopf beider Seiten |
 | **Ordner der Bibliothek** | Auffällige Ordner und Dateien zuerst, mit Etikett; darunter der Rest ohne |
 | **Pfadregeln** | Oben ein echtes Album: Ordner heute und mit diesen Regeln. Der Text der Regeln ist eingeklappt; Ausprobieren zeigt alt → neu |
 | **Geänderte Einträge** | Eine Zeile je Album: „Label: alt → neu“, ab der vierten Änderung eingeklappt; „MusicBrainz“ und „Ausblenden“ am Ende |

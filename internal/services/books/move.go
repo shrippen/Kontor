@@ -53,11 +53,17 @@ type FolderList struct {
 // away: "Ann/A" may go once "Ann/B" is gone, in the next run. Two that have each
 // other's place both stay.
 func (s *Service) Folders(library string) (FolderList, error) {
-	lib, err := s.shelf(library)
+	read, err := s.Read(library)
 	if err != nil {
 		return FolderList{}, err
 	}
-	fixes, left, err := lib.misplaced()
+	return read.Folders()
+}
+
+// Folders is Service.Folders of what was read.
+func (r Reading) Folders() (FolderList, error) {
+	s, lib := r.service, r.lib
+	fixes, left, err := r.misplaced()
 	if err != nil {
 		return FolderList{}, err
 	}
@@ -75,12 +81,16 @@ func (s *Service) Folders(library string) (FolderList, error) {
 
 // misplaced is what the catalogue alone knows for Folders.
 func (l *shelf) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
-	partial := l.partial.Load()
-	cards, files, rooms, err := l.known()
+	read, err := l.read()
 	if err != nil {
 		return nil, nil, err
 	}
+	return read.misplaced()
+}
 
+// misplaced is shelf.misplaced of what was read.
+func (r Reading) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
+	l, partial, cards, files, rooms := r.lib, r.partial, r.cards, r.files, r.rooms
 	up := parentsOf(cards)
 	parts, again := partsOf(cards)
 	way := waysOf(cards, rooms)

@@ -143,6 +143,7 @@ books.scan: "Reading the library: %s of %s books"
 care.total: "%s things stand out."
 care.total.one: "One thing stands out."
 care.calm: "None of it is urgent."
+care.held: "Kontor is held up:"
 care.switch: Collection
 care.tools: Tools
 care.findings: Findings
@@ -310,7 +311,6 @@ care.yes.book.folder: Yes, move
 care.folder.hint: "Check the wanted folder. What lies in the present folder and below comes along; tags and sound stay as they are. Whether the files name different books, Kontor only looks before it moves one: then the book stays, with the reason. If you use audiobookshelf, first move a single book and check there that its progress is still right."
 care.folder.slow: "Kontor first reads every file as a whole, in part several times. With many books that can take hours."
 care.folder.access: "If the library has ACLs or a group Kontor is not in, other programs may lose access to the moved books. Undoing does not bring it back. Try it with a single book first."
-care.folder.m4b: "Name of the m4b"
 care.folder.many: "%s audio files, names stay"
 care.folder.save: "Move the picked ones"
 care.folder.safe: "Each book is a change of its own and can be undone alone, or the whole run at once. Kontor removes folders this leaves empty. Subfolders that were empty before stay in the old place. If the run frees a wanted folder, the next book is in the list after it."

@@ -60,7 +60,7 @@ type textRow struct {
 var fixRefused = map[string]error{"laeuft": books.ErrNotNow, "keins": books.ErrNonePicked, "aus": books.ErrReadOnly, "voll": jobs.ErrFull, "zurueck": books.ErrNoneBack}
 
 // fixOf is what the page of a library shows of it, with kind listed.
-func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (data fixData, err error) {
+func (s *server) fixOf(r *http.Request, read books.Reading, library string, kind model.HintKind) (data fixData, err error) {
 	if why := r.URL.Query().Get(whyField); fixRefused[why] != nil {
 		data.Refused = why
 	}
@@ -76,7 +76,7 @@ func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (da
 	}
 	switch kind {
 	case model.BookHintFolder:
-		err = data.folders(s.books.Folders(library))
+		err = data.folders(read.Folders())
 	case model.BookHintDesc:
 		var fixes []books.TextFix
 		fixes, data.Left, data.Can, err = s.books.Texts(library)

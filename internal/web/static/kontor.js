@@ -51,7 +51,9 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
 });
 
 // The button of a list of ticks says how many are picked; without this script it
-// keeps its plain words.
+// keeps its plain words. After "back" the browser puts the ticks back only after
+// this script has run, so it counts once the page is shown, and until then keeps
+// the plain words.
 document.querySelectorAll("button[data-count]").forEach(function (button) {
   if (button.dataset.counting) return; // the script comes with each list
   button.dataset.counting = "1";
@@ -60,5 +62,9 @@ document.querySelectorAll("button[data-count]").forEach(function (button) {
     button.textContent = button.dataset.count.replace("%s", form.querySelectorAll('input[name="buch"]:checked').length);
   }
   form.addEventListener("change", count);
-  count();
+  addEventListener("pageshow", function () {
+    count();
+    setTimeout(count); // should the ticks come back later still
+  });
+  if (performance.getEntriesByType("navigation")[0]?.type !== "back_forward") count();
 });

@@ -143,6 +143,7 @@ books.scan: "Liest die Bibliothek ein: %s von %s Büchern"
 care.total: "%s Dinge fallen auf."
 care.total.one: "Eine Sache fällt auf."
 care.calm: "Nichts davon eilt."
+care.held: "Kontor wird aufgehalten:"
 care.switch: Sammlung
 care.tools: Werkzeuge
 care.findings: Befunde
@@ -310,7 +311,6 @@ care.yes.book.folder: Ja, verschieben
 care.folder.hint: "Prüfe den Soll-Ordner. Mit kommt, was im Ist-Ordner und darunter liegt; Tags und Ton bleiben, wie sie sind. Ob die Dateien verschiedene Bücher nennen, sieht Kontor erst vor dem Verschieben nach: Dann bleibt das Buch, mit Grund. Nutzt du audiobookshelf, verschiebe zuerst ein einzelnes Buch und sieh dort nach, ob der Hörfortschritt noch stimmt."
 care.folder.slow: "Kontor liest vorher jede Datei ganz, zum Teil mehrmals. Bei vielen Büchern kann das Stunden dauern."
 care.folder.access: "Hat die Bibliothek ACLs oder eine Gruppe, der Kontor nicht angehört, können andere Programme danach den Zugang zu den verschobenen Büchern verlieren. Zurücknehmen bringt ihn nicht wieder. Probiere es zuerst mit einem einzelnen Buch."
-care.folder.m4b: "Name der m4b"
 care.folder.many: "%s Audiodateien, Namen bleiben"
 care.folder.save: "Ausgewählte verschieben"
 care.folder.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln zurücknehmen, der Durchgang auch als Ganzes. Ordner, die dabei leer werden, entfernt Kontor. Unterordner, die schon leer waren, bleiben am alten Ort. Wird durch den Durchgang ein Soll-Ordner frei, steht das nächste Buch danach in der Liste."
