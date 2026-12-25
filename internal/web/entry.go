@@ -146,20 +146,26 @@ func entryAt(folder string) string {
 
 // openEntry comes from the inbox and has the files read the first time.
 func (s *server) openEntry(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	folder := r.PostFormValue(folderField)
 	s.toEntry(w, r, folder, s.waiting.Open(folder))
 }
 
 func (s *server) readEntry(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	folder := r.PostFormValue(folderField)
 	s.toEntry(w, r, folder, s.waiting.AskRead(folder))
 }
 
 // keepEntry says that the draft fits the changed files of its folder.
 func (s *server) keepEntry(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	folder := r.PostFormValue(folderField)
 	s.toEntry(w, r, folder, s.waiting.Keep(folder))
 }
@@ -202,13 +208,17 @@ func draftOf(form url.Values) model.Draft {
 }
 
 func (s *server) askDiscogs(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	folder := r.PostFormValue(folderField)
 	s.toEntry(w, r, folder, s.waiting.AskDiscogs(folder, r.PostFormValue("adresse")))
 }
 
 func (s *server) takeSources(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	folder := r.PostFormValue(folderField)
 	from := map[waiting.Field]string{}
 	for name := range r.PostForm {
@@ -220,7 +230,9 @@ func (s *server) takeSources(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) forgetSource(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	folder := r.PostFormValue(folderField)
 	s.toEntry(w, r, folder, s.waiting.Forget(folder, r.PostFormValue("ort")))
 }
@@ -248,7 +260,9 @@ func (s *server) vgmdbPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) addVGMdb(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, entryLimit)
+	if !readForm(w, r, entryLimit) {
+		return
+	}
 	folder := r.PostFormValue(folderField)
 	s.toEntry(w, r, folder, s.waiting.AddVGMdb(folder, r.PostFormValue("daten")))
 }

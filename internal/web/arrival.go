@@ -152,7 +152,9 @@ func (s *server) previewBook(w http.ResponseWriter, r *http.Request) {
 // what becomes of it: the page is gone with the book. Fields changed since are
 // not in that preview: they are kept, and nothing is taken in.
 func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, arrivalLimit)
+	if !readForm(w, r, arrivalLimit) {
+		return
+	}
 	folder := r.PostFormValue(folderField)
 	// A form without the fields asks for no more than the preview it names.
 	if edits, err := editsOf(r.PostForm); err == nil && len(edits) > 0 {
@@ -201,7 +203,9 @@ func (s *server) askMixed(w http.ResponseWriter, r *http.Request, folder string)
 
 // stopBook ends the preview, whatever becomes of the fields.
 func (s *server) stopBook(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, arrivalLimit)
+	if !readForm(w, r, arrivalLimit) {
+		return
+	}
 	folder := r.PostFormValue(folderField)
 	s.books.StopPreview(folder)
 	edits, err := editsOf(r.PostForm)

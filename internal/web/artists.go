@@ -191,7 +191,9 @@ func (s *server) watchArtists(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) searchArtist(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	query := strings.TrimSpace(r.PostFormValue(queryField))
 	what := watchKind(r.PostFormValue(whatField))
 	back := watchedPath + "?" + url.Values{queryField: {query}, whatField: {string(what)}}.Encode() + "#" + queryField
@@ -199,7 +201,9 @@ func (s *server) searchArtist(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) hideRelease(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	id := r.PostFormValue(idField)
 	var back string
 	var err error
@@ -289,7 +293,9 @@ func (s *server) setProfile(w http.ResponseWriter, r *http.Request) {
 // fetchRelease hands a release to the downloads and goes back to where the
 // button was.
 func (s *server) fetchRelease(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	id, group := r.PathValue(idField), r.PostFormValue(groupField)
 	back := artistsPath + "/" + url.PathEscape(id)
 	if r.PostFormValue(lookParam) == missingLook {
