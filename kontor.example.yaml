@@ -100,10 +100,10 @@ search_again: [24h, 72h, 168h]
 lyrics: true
 
 # The name an artist gets on import whose name is in another script: en takes
-# the English one where MusicBrainz has it (Joe Hisaishi for 久石譲), original
-# the one MusicBrainz leads with, as beets does. ARTIST_CREDIT and
-# ALBUMARTIST_CREDIT always say what the release itself says. Albums already
-# in the library stay as they are.
+# the English one where MusicBrainz has it (Joe Hisaishi for 久石譲; a legal
+# name does not count), original the one MusicBrainz leads with, as beets
+# does. ARTIST_CREDIT and ALBUMARTIST_CREDIT always say what the release
+# itself says. Albums already in the library stay as they are.
 artist_language: en
 
 # On import, have ffmpeg decode each track once. Writes the loudness tags
