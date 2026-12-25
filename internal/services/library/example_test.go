@@ -209,3 +209,17 @@ func TestExampleRetried(t *testing.T) {
 		t.Errorf("not tried again: %+v, %v", got, err)
 	}
 }
+
+// Work that waits for rules or a library that changed since is dropped: a
+// queue that stands still does not run full.
+func TestExampleDropped(t *testing.T) {
+	s := exampleService(t, "Ann/Fog")
+	var beat int64
+	s.UseJobs(jobs.New(), func() (int64, error) { return beat, nil })
+	for range jobs.Limit + 2 {
+		beat++
+		if _, err := s.Example(yearRules); !errors.Is(err, ErrCounting) {
+			t.Fatalf("after %d writes: %v", beat, err)
+		}
+	}
+}
