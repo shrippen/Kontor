@@ -1,15 +1,20 @@
 package inbox
 
 import (
+	"context"
 	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/testkit"
 )
 
 // Every reason why a sure album is not imported is told as holding up Kontor, or
@@ -19,6 +24,7 @@ func TestHaltAll(t *testing.T) {
 		BlockShut:    func(w *waitWorld) { must(t, w.albums.SetShut(model.Shut{"Ann"})) },
 		BlockRefused: func(w *waitWorld) { w.refuse(errors.New("read-only")) },
 		BlockHeld:    func(w *waitWorld) { w.stall(errors.New("the inbox is away")) },
+		BlockLane:    func(w *waitWorld) { w.keepLanes(model.Shut{autoLane}) },
 	}
 	passes := []Block{BlockUnchecked}
 
@@ -45,6 +51,34 @@ func TestHaltAll(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A lane nobody may look into is told, also while nothing waits.
+func TestHaltLaneShut(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		for _, lane := range append([]string{"."}, listed...) {
+			t.Run(lane, func(t *testing.T) {
+				w := newWait(t)
+				for _, one := range listed {
+					must(t, os.MkdirAll(filepath.Join(w.folders[model.RootInbox], one), 0o755))
+				}
+				dir := filepath.Join(w.folders[model.RootInbox], lane)
+				told := func(want bool) {
+					t.Helper()
+					_ = w.Pass(context.Background(), time.Now(), OnlySearch) // it fails if the inbox itself is shut
+					block, why, err := w.Halt()
+					if (block != "") != want || lane != "." && want && why != lane || err != nil {
+						t.Errorf("told %q %q, %v", block, why, err)
+					}
+				}
+				told(false)
+				testkit.Close(t, dir)
+				told(true)
+				must(t, os.Chmod(dir, 0o755))
+				told(false)
+			})
+		}
+	})
 }
 
 // blocks reads the reasons turn.go declares.

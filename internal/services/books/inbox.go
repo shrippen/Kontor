@@ -67,10 +67,10 @@ type Inbox struct {
 type inbox struct {
 	Inbox
 	mu     sync.Mutex
-	joined map[string]Progress    // by folder, in percent
-	agreed map[int64]string       // the previews that are taken in now, with what the owner said yes to
-	auto   auto                   // under Service.turn
-	unkept atomic.Pointer[unkept] // auto.stop, for the pages: they wait for no turn
+	joined map[string]Progress  // by folder, in percent
+	agreed map[int64]string     // the previews that are taken in now, with what the owner said yes to
+	auto   auto                 // under Service.turn
+	halted atomic.Pointer[stop] // see stopped; nil: nothing was sifted yet
 	// room is what a root has left, now the time; tests have others.
 	room func(files.Folders, model.Root) (files.Room, error)
 	now  func() time.Time
@@ -252,6 +252,7 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 		return none, err
 	}
 	units, there, err := s.units(ctx)
+	s.keepUnseen(ctx, units, err)
 	if err != nil || !there {
 		return none, err
 	}

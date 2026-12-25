@@ -5,9 +5,15 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"kontor/internal/files"
+	"kontor/internal/files/watch"
 	"kontor/internal/model"
 	"kontor/internal/testkit"
 )
@@ -148,12 +154,148 @@ func TestHaltsScanRuns(t *testing.T) {
 	}
 }
 
-// The full disk that could not be kept with the book is told all the same.
+// A failure that cannot be kept with its book is told all the same, and no longer than
+// the book waits.
 func TestHaltsUnkept(t *testing.T) {
-	w := newIntake(t)
-	w.scanned(t)
+	w, _ := newAuto(t)
+	clock := newClock()
+	w.in.now = clock.now
+	w.in.Joiner = nil
 	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
-	w.in.unkept.Store(&unkept{plays, model.BookTry{Stop: w.in.now().Add(askPause), Flaw: "full"}})
+	w.pass(t)
+	_, err := w.db.Exec("CREATE TRIGGER full BEFORE UPDATE OF auto ON waiting_books WHEN NEW.auto LIKE '%ffmpeg is missing%' BEGIN SELECT RAISE(ABORT, 'disk full'); END")
+	must(t, err)
+	w.sift("")
+	w.settled(t)
+	_, err = w.db.Exec("DROP TRIGGER full")
+	must(t, err)
+	for range 2 {
+		if got := w.halted(t); len(got) != 1 || got[0] != model.HeldRetry {
+			t.Errorf("told %q", got)
+		}
+		clock.beat()
+	}
+	must(t, os.RemoveAll(w.path(fogFolder)))
+	w.watched(t)
+	if got := w.halted(t); len(got) != 0 {
+		t.Errorf("no book waits: told %q", got)
+	}
+}
+
+// What stops all is told until a book gets in, not only while its pause runs: the pages
+// and the books say the same in every minute of an hour, with a look each tenth.
+func TestHaltsEachMinute(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		for name, c := range map[string]struct{ stop, free func(t *testing.T, w intake) }{
+			"full disk": {
+				func(_ *testing.T, w intake) {
+					w.in.room = func(files.Folders, model.Root) (files.Room, error) { return files.Room{}, nil }
+				},
+				func(_ *testing.T, w intake) { w.in.room = files.Folders.Room },
+			},
+			"no program": {
+				func(_ *testing.T, w intake) { w.in.Joiner = nil },
+				func(_ *testing.T, w intake) { w.in.Joiner = w.joiner },
+			},
+			"read-only library": {
+				func(t *testing.T, w intake) { must(t, os.Chmod(w.library(), 0o555)) },
+				func(t *testing.T, w intake) { must(t, os.Chmod(w.library(), 0o755)) },
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				w, answers := newAuto(t)
+				answers.same = true
+				var minutes atomic.Int64
+				start := time.Now()
+				w.in.now = func() time.Time { return start.Add(time.Duration(minutes.Load()) * time.Minute) }
+				w.sureBooks(t, 2)
+				c.stop(t, w)
+				for range 60 {
+					w.eachMinute(t, minutes.Load())
+					minutes.Add(1)
+				}
+
+				// It is over only once a book got in, not when the cause is gone.
+				c.free(t, w)
+				w.eachMinute(t, 1)
+				for range 10 { // a book that failed often waits longer than the others
+					w.watched(t)
+					all, err := w.Arrivals()
+					must(t, err)
+					if len(all) == 1 {
+						break
+					}
+					w.eachMinute(t, 1)
+					minutes.Add(int64(watch.Every / time.Minute))
+				}
+				if got := w.onShelf(t); strings.Count(got, ".m4b") != 1 || len(w.halted(t)) != 0 {
+					t.Errorf("in the library %q, told %q", got, w.halted(t))
+				}
+			})
+		}
+	})
+}
+
+// eachMinute looks if it is time to, and has the pages say what the waiting books do.
+func (w intake) eachMinute(t *testing.T, minute int64) {
+	t.Helper()
+	if minute%int64(watch.Every/time.Minute) == 0 {
+		w.watched(t)
+	}
+	all, err := w.Arrivals()
+	must(t, err)
+	halts, err := w.Halts(novels)
+	must(t, err)
+	if len(all) != 2 || len(halts) != 1 {
+		t.Fatalf("minute %d: %d books wait, told %q", minute, len(all), halts)
+	}
+	for _, book := range all {
+		if halts[0].Why != book.Held() || halts[0].Flaw != book.HeldMore() {
+			t.Errorf("minute %d: told %q, %s: %q %q", minute, halts, book.Folder, book.Held(), book.HeldMore())
+		}
+	}
+}
+
+// A folder of the inbox each look must read, and may not, holds up its library, also
+// while nothing waits.
+func TestHaltsInboxShut(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		for dir, only := range map[string]string{".": "", "auto": "", "auto/Audiobooks": novels, "auto/AudioDrama": plays} {
+			t.Run(dir, func(t *testing.T) {
+				w := newIntake(t)
+				w.scanned(t)
+				for _, folder := range []string{"auto/Audiobooks", "auto/AudioDrama"} {
+					must(t, os.MkdirAll(w.path(folder), 0o755))
+				}
+				told := func(want bool) {
+					t.Helper()
+					w.watched(t)
+					for _, name := range w.Names() {
+						halts, err := w.Halts(name)
+						must(t, err)
+						if want := want && (only == "" || only == name); (len(halts) == 1) != want || want && !strings.Contains(halts[0].Flaw, "permission denied") {
+							t.Errorf("%s: told %q, want %v", name, halts, want)
+						}
+					}
+				}
+				told(false)
+				testkit.Close(t, w.path(dir))
+				told(true)
+				must(t, os.Chmod(w.path(dir), 0o755))
+				told(false)
+			})
+		}
+	})
+}
+
+// The pages ask often: once a round has looked, no waiting book is read for them.
+func TestHaltsReadNoBooks(t *testing.T) {
+	w, _ := newAuto(t)
+	w.in.Joiner = nil
+	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
+	w.watched(t)
+	_, err := w.db.Exec("ALTER TABLE waiting_books RENAME TO unread_books")
+	must(t, err)
 	if got := w.halted(t); len(got) != 1 || got[0] != model.HeldRetry {
 		t.Errorf("told %q", got)
 	}

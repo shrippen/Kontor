@@ -77,12 +77,7 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	halts, err := s.books.Halts(name)
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	data.Halts = toTell(halts)
+	data.Halts = toTell(haltsOf(data.Held, name))
 
 	// What the page can put right stands first.
 	slices.SortStableFunc(data.Findings, func(a, b finding) int { return cmp.Compare(rankOf(a.Kind), rankOf(b.Kind)) })

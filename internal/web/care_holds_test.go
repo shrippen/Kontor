@@ -4,11 +4,14 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/inbox"
 	"kontor/internal/testkit"
 )
 
@@ -116,4 +119,43 @@ func TestAdviceCardsWrap(t *testing.T) {
 	if _, css := get(t, server, "/static/kontor.css", "de"); !strings.Contains(css, ".detail-card>small{overflow-wrap:anywhere}") {
 		t.Error("a long name makes the page wider than the phone")
 	}
+}
+
+// So does why the last scan failed, below the bar on every page.
+func TestScanStripWraps(t *testing.T) {
+	_, server := newSides(t)
+	_, css := get(t, server, "/static/kontor.css", "de")
+	_, strip, _ := strings.Cut(css, ".scan-strip{")
+	if rule, _, _ := strings.Cut(strip, "}"); !strings.Contains(rule, "overflow-wrap:anywhere") {
+		t.Errorf("a long name makes the page wider than the phone: %q", rule)
+	}
+}
+
+// A lane of the inbox nobody may look into is no calm either, with nothing waiting: the
+// link leads to its name.
+func TestCalmLaneShut(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		s, server := newSides(t)
+		testkit.Audio(t, filepath.Join(s.shelf[model.RootLibrary], "Ann/Fog/Fog.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+		musicRead(s)
+		lane := filepath.Join(s.music[model.RootInbox], model.LaneAuto)
+		if err := os.MkdirAll(lane, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		testkit.Close(t, lane)
+		if err := inboxes[server].Pass(t.Context(), time.Now(), inbox.OnlySearch); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{"/wartung", carePage} {
+			_, body := get(t, server, path, "de")
+			if strings.Contains(body, calm) || !strings.Contains(body, `href="/wartung#grund">Musik`) {
+				t.Errorf("%s: calm, or no link to what holds up\n%s", path, body)
+			}
+		}
+		_, body := get(t, server, "/wartung", "de")
+		_, reasons, _ := strings.Cut(body, `<section id="grund">`)
+		if !strings.Contains(reasons, "Kontor darf in auto nicht hineinsehen") {
+			t.Errorf("the link leads to no reason\n%s", body)
+		}
+	})
 }
