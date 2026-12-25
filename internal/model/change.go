@@ -78,6 +78,7 @@ type Change struct {
 	Joins   []string
 	State   ChangeState
 	Note    string // why it failed
+	Cut     bool   // it is running, but was interrupted: nobody is at it
 	Undoes  int64  // the change this one takes back, or 0
 	Created time.Time
 	Run     int64 // the run of many it was made in, as its library counts them, or 0
@@ -195,4 +196,15 @@ func IsCover(rel string) bool {
 func ContentSum(content string) string {
 	sum := sha256.Sum256([]byte(content))
 	return hex.EncodeToString(sum[:])
+}
+
+// StateCut is how a running change that was interrupted is told; it is not stored.
+const StateCut ChangeState = "interrupted"
+
+// Told is the state to show.
+func (c Change) Told() ChangeState {
+	if c.Cut {
+		return StateCut
+	}
+	return c.State
 }

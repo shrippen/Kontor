@@ -1,5 +1,5 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}{{$lib := .Library}}
-{{template "care-head" (list $ .Held .Failing .NotOver)}}
+{{template "care-head" (list $ .Held .Troubles)}}
 {{if or .Blocks $.Shut .Halts}}<section id="grund">{{template "shut" $}}
 {{range .Halts}}<p class="callout callout-warn" role="status">{{t $l "care.halted"}} {{t $l (print "arrival.held." .Why)}}: <code>{{.Flaw}}</code></p>{{end}}
 {{with .Blocks}}<div class="callout callout-warn"><p>{{t $l "care.blocks"}}</p><ul class="reasons">{{range .}}<li>{{if .Files}}{{template "some" (list $l .Files "")}}{{else}}{{template "some" (list $l .Folders $lib)}}{{end}}. {{t $l (print "arrival.held." .Why ".why")}}</li>{{end}}</ul></div>{{end}}</section>{{end}}
@@ -16,7 +16,7 @@
   <div class="filter-main">
     <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "care.findings"}}{{if .Findings}} ({{num $l (len .Findings)}}){{end}}</button></div>
     {{template "care-run" (list $l .)}}
-    {{if not .Hints}}<p class="sub">{{if .Empty}}{{t $l "books.empty"}}{{else if and .Gaps.Known (not .Blocks)}}{{t $l "care.none"}}{{end}}</p>{{end}}
+    {{if not .Hints}}<p class="sub">{{if .Empty}}{{t $l "books.empty"}}{{else if and .Gaps.Known (not .Blocks) (not .Troubles.Any)}}{{t $l "care.none"}}{{end}}</p>{{end}}
     {{if .Kind}}{{template "book-rows" (list $l .)}}{{end}}
     {{template "know" (list $l (t $l "care.about") (t $l "care.readonly"))}}
   </div>

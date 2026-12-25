@@ -49,6 +49,7 @@ type Why string
 const (
 	whyPlanned Why = "planned"
 	whyRunning Why = "running"
+	whyCut     Why = "cut" // it was interrupted
 	whyUndone  Why = "undone"
 	whyFailed  Why = "failed"
 	whyUndo    Why = "undo"    // it is an undo itself
@@ -94,8 +95,12 @@ func (s *Service) Of(folder string) ([]Line, error) {
 	return s.alone(ids)
 }
 
-// NotOver tells of the changes that go back and are not back yet, or stuck.
+// NotOver tells of the changes that go back and are not back yet, are stuck or were
+// interrupted.
 func (s *Service) NotOver() (model.NotOver, error) { return s.log.NotOver() }
+
+// Failed tells, by library, of the albums and books whose newest change failed.
+func (s *Service) Failed() (map[string]model.NotOver, error) { return s.log.Failed() }
 
 // Entry returns one change with its steps and what may be done with it.
 func (s *Service) Entry(id int64) (Entry, error) { return s.entry(id, nil) }
@@ -152,6 +157,9 @@ func (s *Service) refusal(c model.Change, writers map[string]int64) (Why, int64,
 	case model.StatePlanned:
 		return whyPlanned, 0, nil
 	case model.StateRunning, model.StateReverting:
+		if c.Cut {
+			return whyCut, 0, nil
+		}
 		return whyRunning, 0, nil
 	case model.StateUndone:
 		return whyUndone, 0, nil

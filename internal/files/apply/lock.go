@@ -84,6 +84,30 @@ func (w *Writer) hold(wanted patience) (unlock func(), err error) {
 	return func() { file.Close() }, nil
 }
 
+// Idle fails with ErrBusy while a writer holds the lock, of this process or another. It
+// waits for none, makes and writes nothing and works in either mode. Without the folder of
+// the lock no writer runs. If only the file is missing it fails with fs.ErrNotExist: the
+// folder is an empty mount point, or somebody removed the file, maybe under a writer.
+func (w *Writer) Idle() error {
+	dir := cmp.Or(w.lockDir, w.folders[model.RootTrash])
+	file, err := os.Open(filepath.Join(dir, lockName))
+	if errors.Is(err, fs.ErrNotExist) {
+		if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("lock: %w", err)
+	}
+	defer file.Close() // it gives the lock back
+
+	err = unix.Flock(int(file.Fd()), unix.LOCK_SH|unix.LOCK_NB)
+	if errors.Is(err, unix.EWOULDBLOCK) {
+		return ErrBusy
+	}
+	return err
+}
+
 // makeDir makes a trash that is not there yet.
 func makeDir(dir string) error {
 	if err := os.Mkdir(dir, dirMode); err != nil && !errors.Is(err, fs.ErrExist) {

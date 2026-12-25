@@ -58,6 +58,7 @@ tile.news.latest: "zuletzt „%s“"
 tile.upkeep: Aufzuräumen
 tile.upkeep.none: Alles in Ordnung.
 tile.upkeep.unread: Noch nicht alles eingelesen.
+tile.upkeep.wrong: Etwas hat nicht geklappt.
 tile.upkeep.folders: "%s im falschen Ordner"
 tile.upkeep.covers: "%s ohne Cover"
 tile.upkeep.other: Sieh nach, was auffällt.
@@ -150,6 +151,12 @@ care.failing.one: "Ein Buch klappt gerade nicht"
 care.failing.such: ", zum Beispiel"
 care.notover: "%s Änderungen sind nicht zu Ende"
 care.notover.one: "Eine Änderung ist nicht zu Ende"
+care.unmoved: "%s Alben ließen sich nicht einlagern"
+care.unmoved.one: "Ein Album ließ sich nicht einlagern"
+care.unmade: "Bei %s Alben ist die letzte Änderung gescheitert"
+care.unmade.one: "Bei einem Album ist die letzte Änderung gescheitert"
+care.unmade.book: "Bei %s Hörbüchern ist die letzte Änderung gescheitert"
+care.unmade.book.one: "Bei einem Hörbuch ist die letzte Änderung gescheitert"
 care.switch: Sammlung
 care.tools: Werkzeuge
 care.findings: Befunde
@@ -772,6 +779,7 @@ history.joined: "Ergänzt wurde das Album in %s"
 history.library: "Bibliothek: %s"
 history.state.planned: geplant
 history.state.running: läuft
+history.state.interrupted: unterbrochen
 history.state.applied: ausgeführt
 history.state.undone: zurückgenommen
 history.state.failed: gescheitert
@@ -787,6 +795,7 @@ history.yes.retry: Ja, herstellen
 history.refused: "Hat nicht geklappt: %s"
 history.why.planned: Nur geplant, nichts geändert.
 history.why.running: Läuft, oder wurde unterbrochen. Dann räumt Kontor vor der nächsten Änderung oder beim Neustart auf.
+history.why.cut: Wurde unterbrochen. Kontor räumt vor der nächsten Änderung oder beim Neustart auf, sobald es die Bibliothek erreicht und beschreiben kann.
 history.why.undone: Schon zurückgenommen.
 history.why.failed: Fehlgeschlagen, nichts geändert.
 history.why.undo: Ein Rückgängig lässt sich nicht zurücknehmen.
@@ -891,6 +900,7 @@ history.audio.one: "Audiodatei"
 history.off.stuck.one: "1 hängt"
 history.off.failed.one: "1 gescheitert"
 history.off.running.one: "1 läuft"
+history.off.interrupted.one: "1 unterbrochen"
 history.off.undone.one: "1 zurückgenommen"
 care.more.one: "und noch 1"
 confirm.none.move: "Nichts zu verschieben"
@@ -910,6 +920,7 @@ history.added.one: "Angabe ergänzt"
 history.all: "Ganzer Verlauf"
 history.title.planned: "Geplant: %s"
 history.title.running: "Läuft: %s"
+history.title.interrupted: "Unterbrochen: %s"
 history.title.reverting: "Wird zurückgenommen: %s"
 history.title.undone: "Zurückgenommen: %s"
 history.title.failed: "Gescheitert: %s"
@@ -917,6 +928,7 @@ history.title.stuck: "Hängt: %s"
 history.off.stuck: "%s hängen"
 history.off.failed: "%s gescheitert"
 history.off.running: "%s laufen"
+history.off.interrupted: "%s unterbrochen"
 history.off.undone: "%s zurückgenommen"
 history.run.title: "Ein Durchgang"
 history.run.all: "Alle %s zeigen"

@@ -29,12 +29,33 @@ type upkeepData struct {
 	Rows     []model.Hint
 	More     string // link to the next rows, or ""
 	Music    model.Gaps
-	Why      reason
 	Held     []reason // see holdups
-	Failing  []failing
-	NotOver  model.NotOver
 	Halts    []books.Halt
 	Lanes    model.Shut // of the inbox, that nobody may look into
+	verdict
+}
+
+// verdict is what the start page and the maintenance go by to say that all is in order.
+type verdict struct {
+	Why reason // why not all is known
+	troubles
+}
+
+// Fine says whether all is in order, but for what is to be tidied up.
+func (v verdict) Fine() bool { return v.Why.Link == "" && !v.Any() }
+
+// troubles are what went wrong, in the music and the books alike.
+type troubles struct {
+	Failing []failing
+	Unmoved int      // folders of the inbox whose import failed
+	Unmade  []unmade // the music first
+	NotOver model.NotOver
+}
+
+// unmade are the albums or books of a library whose last change failed.
+type unmade struct {
+	Library string
+	model.NotOver
 }
 
 // reason leads to where it says why not all is known.
@@ -79,19 +100,11 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Findings = findings(model.HintKinds, byKind)
-	if data.Why, err = s.why(data.Music); err != nil {
+	if data.verdict, err = s.verdict(data.Music); err != nil {
 		s.fail(w, err)
 		return
 	}
 	if data.Held, err = s.holdups(); err != nil {
-		s.fail(w, err)
-		return
-	}
-	if data.Failing, err = s.failing(); err != nil {
-		s.fail(w, err)
-		return
-	}
-	if data.NotOver, err = s.history.NotOver(); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -145,6 +158,43 @@ func (s *server) holdups() (out []reason, err error) {
 	}
 	return out, nil
 }
+
+// verdict looks at all libraries. Gaps are those of the music: they were asked first.
+func (s *server) verdict(music model.Gaps) (out verdict, err error) {
+	if out.Why, err = s.why(music); err != nil {
+		return out, err
+	}
+	out.troubles, err = s.troubles()
+	return out, err
+}
+
+func (s *server) troubles() (out troubles, err error) {
+	if out.Failing, err = s.failing(); err != nil {
+		return out, err
+	}
+	if out.Unmoved, err = s.inbox.Failing(); err != nil {
+		return out, err
+	}
+	failed, err := s.history.Failed()
+	if err != nil {
+		return out, err
+	}
+	for _, name := range append([]string{model.MusicLibrary}, s.books.Names()...) {
+		if found, ok := failed[name]; ok {
+			out.Unmade = append(out.Unmade, unmade{name, found})
+		}
+	}
+	out.NotOver, err = s.history.NotOver()
+	return out, err
+}
+
+// Any says whether anything went wrong.
+func (t troubles) Any() bool {
+	return len(t.Failing) > 0 || t.Unmoved > 0 || len(t.Unmade) > 0 || t.NotOver.Count > 0
+}
+
+// Troubles is for the head both pages share.
+func (t troubles) Troubles() troubles { return t }
 
 // failing are the libraries with waiting books that do not work now.
 func (s *server) failing() (out []failing, err error) {

@@ -114,7 +114,7 @@ func (d digest) New() (count int) {
 // digestOf tells a change by its steps. The tags of an edit the owner picked
 // himself: none is a detail.
 func digestOf(c model.Change, steps []change.StepView) digest {
-	out := digest{Digest: change.Digested(steps), Book: c.Library != model.MusicLibrary, State: c.State}
+	out := digest{Digest: change.Digested(steps), Book: c.Library != model.MusicLibrary, State: c.Told()}
 	for _, tag := range out.Tags {
 		switch {
 		case tag.Merges(): // what the files had is lost: always in the open

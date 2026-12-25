@@ -61,8 +61,8 @@ type shelfData struct {
 	Boards        []board
 	Legend        []swatch
 	Recent        []recent
-	Why           reason // why the maintenance may not know all
 	Doubt         watch.Doubt
+	Verdict       verdict
 }
 
 // recent is an album or a book that came in lately.
@@ -81,7 +81,7 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	why, err := s.why(music)
+	state, err := s.verdict(music)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -108,7 +108,7 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 		slog.Error("start page without the doubts about the news", "err", err)
 		doubt = watch.Doubt{Unread: true}
 	}
-	data := shelfData{Why: why, Doubt: doubt, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
+	data := shelfData{Verdict: state, Doubt: doubt, Albums: len(cards), Books: novels, Tint: tint, Boards: boards(cards, tint), Recent: lately(cards, latest)}
 	for _, key := range legendOrder[tint] {
 		data.Legend = append(data.Legend, swatch{Key: key, Color: tints[tint][key]})
 	}

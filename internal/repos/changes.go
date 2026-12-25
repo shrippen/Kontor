@@ -283,12 +283,73 @@ func (r *Changes) Ended() (int64, error) {
 	return n, err
 }
 
-// NotOver counts the changes of all libraries that left files half done: stuck, or going
-// back, which one stays in while the disk fails. A running one is not counted: whether
-// another process is still at it, the database does not tell.
+// NotOver counts the changes of all libraries that left files half done: stuck, going
+// back, which one stays in while the disk fails, or interrupted. One that runs is not
+// counted, see NoteCut.
 func (r *Changes) NotOver() (out model.NotOver, err error) {
-	err = r.db.QueryRow("SELECT count(*), coalesce(min(id), 0) FROM changes WHERE state IN (?, ?)", model.StateReverting, model.StateStuck).Scan(&out.Count, &out.Oldest)
+	err = r.db.QueryRow("SELECT count(*), coalesce(min(id), 0) FROM changes WHERE state IN (?, ?) OR state = ? AND note = ?",
+		model.StateReverting, model.StateStuck, model.StateRunning, cutNote).Scan(&out.Count, &out.Oldest)
 	return out, err
+}
+
+// Failed counts, by library, the albums and books whose newest change failed: it went
+// back and they are as before. An import is told in the inbox. Newest is the last one
+// planned: when a change was carried out is not stored.
+//
+//	move Ann/x ─► Ann/Fog  failed: about what is in Ann/x, else about both folders
+func (r *Changes) Failed() (map[string]model.NotOver, error) {
+	// Beside max a bare column is that of the same row.
+	rows, err := r.db.Query(`WITH done AS (SELECT id, library, state, folder, replaces, state = ?1 AS off, kind = ?2 AS moves
+				FROM changes WHERE state <> ?3 AND NOT (state = ?1 AND kind IN (?4, ?5))),
+			about AS (SELECT id, library, state, folder AS at FROM done WHERE NOT (off AND moves)
+				UNION ALL SELECT id, library, state, replaces FROM done WHERE replaces <> '' AND (moves OR NOT off)),
+			newest AS (SELECT library, at, state, max(id) AS id FROM about
+				WHERE (library, at) IN (SELECT library, at FROM about WHERE state = ?1) GROUP BY library, at)
+		SELECT library, count(*), min(id) FROM newest WHERE state = ?1
+			AND (library, at) IN (SELECT ?6, folder FROM albums UNION ALL SELECT library, folder FROM books) GROUP BY library`,
+		model.StateFailed, model.ChangeMove, model.StatePlanned, model.ChangeImport, model.ChangeShelve, model.MusicLibrary)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]model.NotOver{}
+	for rows.Next() {
+		var library string
+		var found model.NotOver
+		if err := rows.Scan(&library, &found.Count, &found.Oldest); err != nil {
+			return nil, err
+		}
+		out[library] = found
+	}
+	return out, rows.Err()
+}
+
+// cutNote is the note of a running change that was interrupted.
+const cutNote = "interrupted"
+
+// Uncut says whether a change of any library is running and not noted as interrupted.
+func (r *Changes) Uncut() (is bool, err error) {
+	err = r.db.QueryRow("SELECT EXISTS (SELECT 1 FROM changes WHERE state = ? AND note <> ?)", model.StateRunning, cutNote).Scan(&is)
+	return is, err
+}
+
+// NoteCut notes that the running changes of all libraries were interrupted, unless idle
+// fails. That is asked while the database takes no other write: a writer that begins then
+// takes the lock first and writes after.
+func (r *Changes) NoteCut(idle func() error) error {
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		if _, err := tx.Exec("UPDATE changes SET note = ? WHERE state = ?", cutNote, model.StateRunning); err != nil {
+			return err
+		}
+		return idle()
+	})
+}
+
+// Resume takes the note of NoteCut from the changes of this library.
+func (r *Changes) Resume() error {
+	_, err := r.db.Exec("UPDATE changes SET note = '' WHERE state = ? AND note = ? AND library = ?", model.StateRunning, cutNote, r.library)
+	return err
 }
 
 // MovedTo returns the folder a book is in now that a change of this library
@@ -607,6 +668,9 @@ func scanChange(row scanner) (model.Change, error) {
 	var joins string
 	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins, &change.Run)
 	change.Created = time.Unix(created, 0)
+	if change.State == model.StateRunning && change.Note == cutNote {
+		change.Cut, change.Note = true, "" // no text of a failure
+	}
 	if err != nil || joins == "" {
 		return change, err
 	}
