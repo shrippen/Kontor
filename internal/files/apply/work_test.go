@@ -214,8 +214,10 @@ func TestWorkOnlyRead(t *testing.T) {
 func TestBookLaneStays(t *testing.T) {
 	folders := testkit.Folders(t)
 	w := apply.New(folders, apply.Writable)
-	w.KeepLanes([]string{"auto/Audiobooks"})
-	for from, left := range map[string]string{"auto/Audiobooks/Fog/CD1/1.mp3": "auto/Audiobooks", "auto/Other/Fog/1.mp3": "auto"} {
+	// The settings may write "ö" as one sign where the disk has two.
+	w.KeepLanes([]string{"auto/Audiobooks", "auto/H\u00f6rb\u00fccher"})
+	const mac = "auto/Ho\u0308rbu\u0308cher"
+	for from, left := range map[string]string{"auto/Audiobooks/Fog/CD1/1.mp3": "auto/Audiobooks", mac + "/Fog/1.mp3": mac, "auto/Other/Fog/1.mp3": "auto"} {
 		abs := filepath.Join(folders[model.RootInbox], from)
 		testkit.Audio(t, abs, nil)
 		sum, err := w.Sum(place(model.RootInbox, from))

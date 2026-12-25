@@ -329,8 +329,8 @@ func (s Settings) checkLibraries() error {
 		if !slices.Contains(model.AudibleShops, library.Shop()) {
 			return fmt.Errorf("libraries: %s: audible: one of %s, got %q", library.Name, strings.Join(model.AudibleShops, ", "), library.Audible)
 		}
-		// Without case: a file system may treat both as one folder.
-		inbox := strings.ToLower(library.Inbox())
+		// Without case and Unicode form: a file system may treat both as one folder.
+		inbox := model.AnyCaseForm(library.Inbox())
 		if other, taken := inboxes[inbox]; taken {
 			return fmt.Errorf("libraries: %s and %s: their folders need different names, as both would take their books from %s of the inbox", other, library.Name, library.Inbox())
 		}

@@ -217,11 +217,12 @@ func (l *shelf) units(ctx context.Context, top string, out map[string]unit) {
 }
 
 // libraryOf finds the library a folder of auto is for; nil for one of the
-// music. Upper and lower case are one: a file system may treat both as one
-// folder.
+// music. Upper and lower case are one, and so are the Unicode forms: a file
+// system may treat both as one folder. Two such folders side by side are both
+// of the library, each with its books under its own name.
 func (s *Service) libraryOf(folder string) *shelf {
 	for _, name := range s.names {
-		if strings.EqualFold(folder, s.shelves[name].Inbox) {
+		if model.SameAnyCase(folder, s.shelves[name].Inbox) {
 			return s.shelves[name]
 		}
 	}
@@ -369,7 +370,7 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 
 	place := model.Place{Root: model.RootInbox, Rel: folder}
 	found := model.WaitingBook{Library: one.lib.Name, Problem: model.BookLoose}
-	if strings.EqualFold(folder, one.lib.Inbox) {
+	if model.SameAnyCase(folder, one.lib.Inbox) {
 		found.BookEntry = loose(folder, one.files)
 	} else {
 		entry, err := s.read(ctx, one.lib, place, one.files)

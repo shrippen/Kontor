@@ -61,6 +61,24 @@ func TestBooksAreNoMusic(t *testing.T) {
 	}
 }
 
+// A folder for audiobooks is one also as macOS writes its name, each umlaut as
+// two signs.
+func TestUmlautBooksAreNoMusic(t *testing.T) {
+	const typed, mac = "auto/H\u00f6rb\u00fccher", "auto/Ho\u0308rbu\u0308cher"
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, mac+"/Fog", ".mp3", 1)
+	rules := Rules{Books: []string{typed}}
+	s := New(folders, nil, nil, nil, nil, nil, rules, nil)
+	if found, err := s.holding(context.Background()); err != nil || len(found) != 0 {
+		t.Errorf("taken for music: %v, %v", found, err)
+	}
+	for _, folder := range []string{mac, mac + "/Fog", "auto"} {
+		if !rules.touchBooks(folder) {
+			t.Errorf("%+q holds no books", folder)
+		}
+	}
+}
+
 // Without libraries every folder of auto is music, and so is one that only
 // starts like that of the books.
 func TestOtherNamesAreMusic(t *testing.T) {
