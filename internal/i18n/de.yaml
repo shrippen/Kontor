@@ -150,6 +150,10 @@ care.failing.one: "Ein Buch klappt gerade nicht"
 care.failing.such: ", zum Beispiel"
 care.notover: "%s Änderungen sind nicht zu Ende"
 care.notover.one: "Eine Änderung ist nicht zu Ende"
+care.unmoved: "%s Alben ließen sich nicht einlagern"
+care.unmoved.one: "Ein Album ließ sich nicht einlagern"
+care.unmade: "Bei %s Alben ist die letzte Änderung gescheitert"
+care.unmade.one: "Bei einem Album ist die letzte Änderung gescheitert"
 care.switch: Sammlung
 care.tools: Werkzeuge
 care.findings: Befunde
@@ -787,6 +791,7 @@ history.yes.retry: Ja, herstellen
 history.refused: "Hat nicht geklappt: %s"
 history.why.planned: Nur geplant, nichts geändert.
 history.why.running: Läuft, oder wurde unterbrochen. Dann räumt Kontor vor der nächsten Änderung oder beim Neustart auf.
+history.why.cut: Wurde unterbrochen. Kontor räumt vor der nächsten Änderung oder beim Neustart auf, sobald es die Bibliothek erreicht und beschreiben kann.
 history.why.undone: Schon zurückgenommen.
 history.why.failed: Fehlgeschlagen, nichts geändert.
 history.why.undo: Ein Rückgängig lässt sich nicht zurücknehmen.

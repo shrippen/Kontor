@@ -353,7 +353,7 @@ func (s *Service) lock() (unlock func(), err error) {
 }
 
 func (s *Service) repairLocked() error {
-	ids, err := s.changes.Unfinished()
+	ids, err := s.resumed()
 	if err != nil {
 		return err
 	}

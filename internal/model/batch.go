@@ -8,7 +8,7 @@ type Batch struct {
 	Back    bool // the undos, not the run itself
 }
 
-// NotOver are changes that go back and are not back yet, or stuck.
+// NotOver counts changes that are not over, or failed, and names the first of them.
 type NotOver struct {
 	Count  int
 	Oldest int64 // its number, 0 for none

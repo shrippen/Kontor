@@ -32,6 +32,23 @@ const (
 	navidromePasswordEnv = "KONTOR_NAVIDROME_PASSWORD"
 )
 
+// noteCut notes the changes no writer is at any more, for the pages: one that a crash cut
+// short and the repair could not reach, or one of another process that was killed.
+func (a *app) noteCut(ctx context.Context) {
+	tick := time.NewTicker(cutLook)
+	defer tick.Stop()
+	for {
+		if err := a.changes.NoteCut(); err != nil {
+			slog.Error("look for interrupted changes", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
 // rescan reads what changed in the library when the server starts and then
 // every scan_every, so the pages follow the files without kontor scan. The
 // audiobooks come after the music.

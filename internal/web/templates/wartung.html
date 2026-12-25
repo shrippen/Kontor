@@ -1,12 +1,12 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
-{{template "care-head" (list $ .Held .Failing .NotOver)}}
+{{template "care-head" (list $ .Held .Troubles)}}
 {{if or (not .Music.Known) .Halts .Lanes}}<section id="grund">{{template "shut" $}}
 {{range .Halts}}<p class="callout callout-warn" role="status">{{t $l "care.halted"}} <code>{{.Flaw}}</code></p>{{end}}
 {{range .Lanes}}<p class="callout callout-warn" role="status">{{t $l "inbox.shut" .}}</p>{{end}}
 {{if .Music.Partial}}<p class="callout callout-warn" role="status">{{t $l "upkeep.partial"}}</p>{{end}}
 {{template "unread" (list $l "upkeep.partly" .Music.Unread "" (list "unread.why"))}}</section>{{end}}
 
-{{if and $.Counted (not $.Menu.Upkeep.All)}}{{if .Why.Link}}{{template "empty" (list (t $l "upkeep.unread") .Why.Link (or .Why.Name (t $l "upkeep.why")))}}{{else}}{{template "empty" (list (t $l "upkeep.none") "/bibliothek" (t $l "nav.library"))}}{{end}}{{end}}
+{{if and $.Counted (not $.Menu.Upkeep.All)}}{{if .Why.Link}}{{template "empty" (list (t $l "upkeep.unread") .Why.Link (or .Why.Name (t $l "upkeep.why")))}}{{else if not .Troubles.Any}}{{template "empty" (list (t $l "upkeep.none") "/bibliothek" (t $l "nav.library"))}}{{end}}{{end}}
 
 <div class="filter-layout">
   <aside class="filter-side" id="filter">

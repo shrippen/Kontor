@@ -198,6 +198,26 @@ func (r Result) Seen() int64 {
 	return r.PlanID
 }
 
+// Failing is how many folders there are whose import failed, so their files are back. It
+// counts until the album got in, but not while a job or a pass is at it.
+func (s *Service) Failing() (n int, err error) {
+	folders, err := s.matches.Folders()
+	if err != nil {
+		return 0, err
+	}
+	before := s.atWorkIn(folders)
+	states, err := s.changes.TriedStates(folders)
+	if err != nil {
+		return 0, err
+	}
+	for folder, state := range states {
+		if state == model.StateFailed && before[folder].or(s.work(folder)) == (atWork{}) {
+			n++
+		}
+	}
+	return n, nil
+}
+
 // Waiting is how many folders wait, by whose turn each is: all that were found,
 // but those a finished import emptied. The previews are read at once: one look
 // per folder is too slow for a full inbox.

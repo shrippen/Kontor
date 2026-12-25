@@ -283,12 +283,57 @@ func (r *Changes) Ended() (int64, error) {
 	return n, err
 }
 
-// NotOver counts the changes of all libraries that left files half done: stuck, or going
-// back, which one stays in while the disk fails. A running one is not counted: whether
-// another process is still at it, the database does not tell.
-func (r *Changes) NotOver() (out model.NotOver, err error) {
-	err = r.db.QueryRow("SELECT count(*), coalesce(min(id), 0) FROM changes WHERE state IN (?, ?)", model.StateReverting, model.StateStuck).Scan(&out.Count, &out.Oldest)
+// NotOver counts the changes of all libraries that left files half done: stuck, going
+// back, which one stays in while the disk fails, or interrupted. One that runs is not
+// counted, see NoteCut.
+func (r *Changes) NotOver() (model.NotOver, error) {
+	return r.sum("SELECT count(*), coalesce(min(id), 0) FROM changes WHERE state IN (?, ?) OR state = ? AND note = ?",
+		model.StateReverting, model.StateStuck, model.StateRunning, cutNote)
+}
+
+// Failed counts the albums of this library whose newest change where they lie failed: it
+// went back and the album is as before. An import is told in the inbox.
+func (r *Changes) Failed() (model.NotOver, error) {
+	// Beside max a bare column is that of the same row.
+	return r.sum(`SELECT count(*), coalesce(min(id), 0) FROM (
+			SELECT folder, state, max(id) AS id FROM changes
+			WHERE library = ?2 AND state <> ?5 AND NOT (state = ?1 AND kind IN (?3, ?4))
+				AND folder IN (SELECT folder FROM changes WHERE state = ?1)
+			GROUP BY folder)
+		WHERE state = ?1 AND folder IN (SELECT folder FROM albums)`,
+		model.StateFailed, r.library, model.ChangeImport, model.ChangeShelve, model.StatePlanned)
+}
+
+func (r *Changes) sum(query string, args ...any) (out model.NotOver, err error) {
+	err = r.db.QueryRow(query, args...).Scan(&out.Count, &out.Oldest)
 	return out, err
+}
+
+// cutNote is the note of a running change that was interrupted.
+const cutNote = "interrupted"
+
+// Uncut says whether a change of any library is running and not noted as interrupted.
+func (r *Changes) Uncut() (is bool, err error) {
+	err = r.db.QueryRow("SELECT EXISTS (SELECT 1 FROM changes WHERE state = ? AND note <> ?)", model.StateRunning, cutNote).Scan(&is)
+	return is, err
+}
+
+// NoteCut notes that the running changes of all libraries were interrupted, unless idle
+// fails. That is asked while the database takes no other write: a writer that begins then
+// takes the lock first and writes after.
+func (r *Changes) NoteCut(idle func() error) error {
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		if _, err := tx.Exec("UPDATE changes SET note = ? WHERE state = ?", cutNote, model.StateRunning); err != nil {
+			return err
+		}
+		return idle()
+	})
+}
+
+// Resume takes the note of NoteCut from the changes of this library.
+func (r *Changes) Resume() error {
+	_, err := r.db.Exec("UPDATE changes SET note = '' WHERE state = ? AND note = ? AND library = ?", model.StateRunning, cutNote, r.library)
+	return err
 }
 
 // MovedTo returns the folder a book is in now that a change of this library
@@ -607,6 +652,9 @@ func scanChange(row scanner) (model.Change, error) {
 	var joins string
 	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins, &change.Run)
 	change.Created = time.Unix(created, 0)
+	if change.State == model.StateRunning && change.Note == cutNote {
+		change.Cut, change.Note = true, "" // no text of a failure
+	}
 	if err != nil || joins == "" {
 		return change, err
 	}

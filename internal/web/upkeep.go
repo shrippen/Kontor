@@ -31,10 +31,17 @@ type upkeepData struct {
 	Music    model.Gaps
 	Why      reason
 	Held     []reason // see holdups
-	Failing  []failing
-	NotOver  model.NotOver
 	Halts    []books.Halt
 	Lanes    model.Shut // of the inbox, that nobody may look into
+	troubles
+}
+
+// troubles are what went wrong, in the music and the books alike.
+type troubles struct {
+	Failing []failing
+	Unmoved int           // folders of the inbox whose import failed
+	Unmade  model.NotOver // albums whose last change failed
+	NotOver model.NotOver
 }
 
 // reason leads to where it says why not all is known.
@@ -87,11 +94,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if data.Failing, err = s.failing(); err != nil {
-		s.fail(w, err)
-		return
-	}
-	if data.NotOver, err = s.history.NotOver(); err != nil {
+	if data.troubles, err = s.troubles(); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -145,6 +148,28 @@ func (s *server) holdups() (out []reason, err error) {
 	}
 	return out, nil
 }
+
+func (s *server) troubles() (out troubles, err error) {
+	if out.Failing, err = s.failing(); err != nil {
+		return out, err
+	}
+	if out.Unmoved, err = s.inbox.Failing(); err != nil {
+		return out, err
+	}
+	if out.Unmade, err = s.history.Failed(); err != nil {
+		return out, err
+	}
+	out.NotOver, err = s.history.NotOver()
+	return out, err
+}
+
+// Any says whether anything went wrong.
+func (t troubles) Any() bool {
+	return len(t.Failing) > 0 || t.Unmoved > 0 || t.Unmade.Count > 0 || t.NotOver.Count > 0
+}
+
+// Troubles is for the head both pages share.
+func (t troubles) Troubles() troubles { return t }
 
 // failing are the libraries with waiting books that do not work now.
 func (s *server) failing() (out []failing, err error) {
