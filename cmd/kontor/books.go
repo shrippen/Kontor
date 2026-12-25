@@ -98,7 +98,7 @@ func (a *app) scanAll(ctx context.Context, out io.Writer) error {
 	}
 	for _, library := range a.books.Names() {
 		result, err := a.scanBooks(ctx, library)
-		fmt.Fprintf(out, "%s: %d books, %d read, %d gone\n", library, result.Books, result.Read, result.Gone)
+		fmt.Fprintf(out, "%s: %d books, %d read, %d gone\n", oneLine(library), result.Books, result.Read, result.Gone)
 		errs = append(errs, err)
 		if err == nil {
 			errs = append(errs, tellShut(out, func() (model.Shut, error) { return a.books.Shut(library) }))
@@ -111,7 +111,7 @@ func (a *app) scanAll(ctx context.Context, out io.Writer) error {
 func tellShut(out io.Writer, of func() (model.Shut, error)) error {
 	shut, err := of()
 	for _, folder := range shut {
-		_, now := fmt.Fprintf(out, "  not read, no right to look into: %s\n", folder)
+		_, now := fmt.Fprintf(out, "  not read, no right to look into: %s\n", oneLine(folder))
 		err = errors.Join(err, now)
 	}
 	return err
