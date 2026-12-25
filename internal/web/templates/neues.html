@@ -1,0 +1,7 @@
+{{define "page"}}{{$l := .Lang}}{{template "news-head" (list $l "watch.new.hint")}}
+{{template "news-tabs" $}}
+<div class="stack">{{with .Data}}{{if .Rows}}{{template "news-wall" (list $l .)}}{{template "news-unsure" (list $l .)}}
+{{else if not .Watched}}{{template "empty" (list (t $l "watch.nonew") "/neues/beobachtet" (t $l "watch.search"))}}
+{{else if .Unsure}}{{template "news-unsure" (list $l .)}}
+{{else}}{{template "empty" (list (t $l "tile.news.none") "/neues/holen" (t $l "watch.toget"))}}{{end}}{{template "news-maybe" (list $l .)}}{{template "news-undated" (list $l .)}}{{end}}</div>
+{{end}}

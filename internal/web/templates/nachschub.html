@@ -6,9 +6,9 @@
 {{if .ReadOnly}}<p class="callout callout-warn">{{t $l "fetch.readonly"}}</p>{{end}}
 {{with .Key}}<p class="callout callout-warn">{{t $l (print "fetch.key." .)}}</p>{{end}}
 {{with .Broken}}<p class="callout callout-warn">{{t $l "fetch.broken" .}}</p>{{end}}
-<p class="callout" data-live-reload hidden><a href="/nachschub">{{t $l "fetch.page"}}</a></p>
+<p class="callout" data-live-reload hidden><a href="/neues/holen">{{t $l "fetch.page"}}</a></p>
 
-<h2>{{t $l "fetch.queue"}}</h2>
+<h2 class="h-label">{{t $l "fetch.queue"}}</h2>
 {{if .Queue}}<div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "col.album"}}</th><th>{{t $l "fetch.source"}}</th><th>{{t $l "history.state"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
   <tbody>{{range .Queue}}<tr>
@@ -23,7 +23,7 @@
   </tr>{{end}}</tbody>
 </table></div>{{else}}{{template "empty" (list (t $l "fetch.empty") "#holen" (t $l "fetch.get"))}}{{end}}
 
-{{if .Held}}<h2>{{t $l "fetch.held"}}</h2>
+{{if .Held}}<h2 class="h-label">{{t $l "fetch.held"}}</h2>
 <p class="sub">{{t $l "fetch.held.hint"}}</p>
 {{range .Held}}<div class="callout callout-warn"><p><strong>{{template "album-name" .}}</strong></p>
   <ul class="reasons">{{range .Note.Reasons}}<li>{{fetchReason $l .}}</li>{{end}}</ul>
@@ -32,7 +32,7 @@
     <button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/wiederholen">{{t $l "fetch.retry"}}</button>
     <button class="btn btn-danger btn-sm" formaction="/nachschub/eintrag/{{.ID}}/loeschen">{{t $l "fetch.delete"}}</button></form></div>{{end}}{{end}}
 
-<h2 id="holen">{{t $l "fetch.get"}}</h2>
+<h2 class="h-label" id="holen">{{t $l "fetch.get"}}</h2>
 <form class="panel-grid" method="post" action="/nachschub/suchen">
   <label class="field"><span class="field-label">{{t $l "fetch.artist"}}</span><input class="input" type="text" name="artist" value="{{.Search.Artist}}" maxlength="200" autocomplete="off"></label>
   <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" type="text" name="title" value="{{.Search.Title}}" maxlength="200" autocomplete="off"></label>
@@ -74,7 +74,7 @@
   </tr>{{end}}</tbody>
 </table></div></details>{{end}}
 
-<h2>{{t $l "fetch.plugins"}}</h2>
+<h2 class="h-label">{{t $l "fetch.plugins"}}</h2>
 {{if .Loading}}<p class="callout" aria-live="polite">{{t $l "fetch.loading"}}</p>
 {{else if not .Plugins}}<p class="callout">{{t $l "fetch.noplugins"}}</p>{{end}}
 {{range .Plugins}}{{$p := .}}<div class="callout">
