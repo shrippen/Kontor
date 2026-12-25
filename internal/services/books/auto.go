@@ -113,18 +113,18 @@ func (s *Service) sifted(now time.Time, over string) error {
 		if err != nil {
 			return err
 		}
+		var also model.BookHeld // keeps from being taken in; all that is noted goes by held
 		if resting, rests := s.in.auto.rest[book.Folder]; held == "" && rests {
 			held = resting.held
 		} else if held == "" && now.Before(round.stop.Stop) {
 			held, flaw = model.HeldRetry, round.stop.Flaw
 		} else if held == "" {
-			held = model.HeldNext
-			next.take(book)
+			held, also = model.HeldNext, next.sure(book, round.marks)
 		} else if round.asks(book, held) {
 			next.ask(book)
 		}
 		kept = append(kept, round.remark(book, held)...)
-		if err := errors.Join(s.tell(book, held, flaw), s.settleHeld(book, held, round.marks)); err != nil {
+		if err := errors.Join(s.tell(book, cmp.Or(also, held), flaw), s.settleHeld(book, held, round.marks), s.keepBars(book, round.marks)); err != nil {
 			return err
 		}
 	}
@@ -143,6 +143,16 @@ func (a *auto) longer(r *round) {
 
 // turns are the books whose turn is next, of all that were looked at; none has no Folder.
 type turns struct{ taken, asked model.WaitingBook }
+
+// sure takes its turn for a book that nothing holds, unless the marks also do: then it
+// says why.
+func (t *turns) sure(book model.WaitingBook, known marks) model.BookHeld {
+	why := known.also(book)
+	if why == "" {
+		t.take(book)
+	}
+	return why
+}
 
 func (t *turns) take(book model.WaitingBook) {
 	if t.taken.Folder == "" || sooner(book, t.taken) {
@@ -467,7 +477,7 @@ func (s *Service) stillSure(folder string) (model.WaitingBook, error) {
 			continue
 		}
 		held, _, err := round.held(book)
-		if err == nil && held != "" {
+		if err == nil && cmp.Or(held, round.marks.also(book)) != "" {
 			err = errHeld
 		}
 		return book, err
