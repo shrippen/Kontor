@@ -72,14 +72,14 @@ func lib(rel string) model.Place { return model.Place{Root: model.RootLibrary, R
 // and far below what reading all steps for each import takes.
 func quick(t *testing.T, changes *repos.Changes, back []model.Change) {
 	t.Helper()
-	const limit = raceSlowdown * time.Second
+	const limit = time.Second
 	start := time.Now()
 	got, err := changes.Newer(back)
 	took := time.Since(start)
 	if err != nil || got != 0 {
 		t.Errorf("change %d, %v, want none", got, err)
 	}
-	if took > limit {
+	if !raced && took > limit {
 		t.Errorf("took %s", took)
 	}
 }

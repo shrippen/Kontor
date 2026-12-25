@@ -176,7 +176,7 @@ func TestLookOneBook(t *testing.T) {
 				t.Errorf("the list leaves out %q, want %q, of %d", tell(left), want, len(fixes)+len(left))
 			}
 			must(t, w.AskFolders(novels, picks))
-			w.AwaitFix(t.Context(), novels)
+			w.fixed()
 			if now, err := w.Fixing(novels); err != nil || !slices.Equal(tell(now.Skipped), want) || now.Done != 2-len(want) {
 				t.Errorf("the run leaves out %q, want %q %v", tell(now.Skipped), want, err)
 			}

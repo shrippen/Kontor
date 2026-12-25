@@ -52,7 +52,7 @@ func collection(t *testing.T) *httptest.Server {
 			t.Fatal(err)
 		}
 	}
-	bookFolders[d] = map[string]files.Folders{"novels": testkit.Folders(t)}
+	keep(t, bookFolders, d, map[string]files.Folders{"novels": testkit.Folders(t)})
 	return serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 }
 

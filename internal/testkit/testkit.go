@@ -14,7 +14,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"go.senan.xyz/taglib"
 
@@ -43,14 +46,27 @@ func Folders(t *testing.T) files.Folders {
 	return folders
 }
 
+// tagged are the files Audio made, by format and tags: writing the tags takes far
+// longer than the bytes, and the large tests want the same few again and again.
+var tagged sync.Map
+
 // Audio writes a silent file with these tags.
 func Audio(t *testing.T, path string, tags model.Tags) {
 	t.Helper()
+	key := fmt.Sprintf("%s %q", filepath.Ext(path), tags)
+	if made, ok := tagged.Load(key); ok {
+		check(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		check(t, os.WriteFile(path, made.([]byte), 0o644))
+		return
+	}
 	data, err := samples.ReadFile("testdata/silence" + filepath.Ext(path))
 	check(t, err)
 	check(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	check(t, os.WriteFile(path, data, 0o644))
 	check(t, taglib.WriteTags(path, tags, taglib.Clear))
+	data, err = os.ReadFile(path)
+	check(t, err)
+	tagged.Store(key, data)
 }
 
 // ToneSpace is the namespace the program tone keeps tags of an m4b in, as
@@ -110,8 +126,12 @@ func Pictures(t *testing.T, path string, n int) {
 	}
 }
 
+// probe is the file a writer moves to the trash and removes, to see whether
+// it can: a program that runs does so at any moment.
+const probe = model.OwnPrefix + "probe"
+
 // Tree maps every file and folder below dir to a hash of its content. The
-// mark of the library is left out.
+// mark of the library is left out, and a probe that is on its way.
 func Tree(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -127,10 +147,34 @@ func Tree(t *testing.T, dir string) map[string]string {
 			return nil
 		}
 		data, err := os.ReadFile(path)
+		if entry.Name() == probe && (errors.Is(err, fs.ErrNotExist) || goes(path)) {
+			return nil
+		}
 		out[path] = fmt.Sprintf("%x", sha256.Sum256(data))
 		return err
 	}))
 	return out
+}
+
+// probeStays is how long a probe may take to be removed.
+const probeStays = time.Second
+
+// leftBehind says that a probe was waited for in vain: something is broken
+// then, and no other one is waited for, or each tree of a failing test would.
+var leftBehind atomic.Bool
+
+// goes says whether a probe is removed soon; one that stays was left behind.
+func goes(path string) bool {
+	if leftBehind.Load() {
+		return false
+	}
+	for end := time.Now().Add(probeStays); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+			return true
+		}
+	}
+	leftBehind.Store(true)
+	return false
 }
 
 // ErrFail is what a failing writer reports.

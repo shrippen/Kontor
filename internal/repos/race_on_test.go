@@ -2,6 +2,6 @@
 
 package repos_test
 
-// raceSlowdown is how much slower the race detector makes the code; the
-// queries here run about 14 times slower.
-const raceSlowdown = 14
+// raced says that the race detector runs: what takes how long is not
+// measured then.
+const raced = true

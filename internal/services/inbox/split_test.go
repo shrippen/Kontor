@@ -64,7 +64,7 @@ func newMix(t *testing.T) mixWorld {
 	if err := (change.Libraries{model.MusicLibrary: changes}).Adopt(model.MusicLibrary); err != nil {
 		t.Fatal(err)
 	}
-	s := New(folders, musicbrainz.New(mb.URL, "test"), nil, changes, repos.NewMatches(d), repos.NewAlbums(d), Rules{Paths: splitRules(t), Sure: 95, Quiet: 30 * time.Second}, jobs.New())
+	s := New(folders, testkit.Unpaced(musicbrainz.New(mb.URL, "test")), nil, changes, repos.NewMatches(d), repos.NewAlbums(d), Rules{Paths: splitRules(t), Sure: 95, Quiet: 30 * time.Second}, jobs.New())
 	w := mixWorld{s, log, d}
 
 	for name, album := range map[string]string{"01.flac": "Fog", "02.flac": "Fog", "CD2/01.flac": "Sea"} {
