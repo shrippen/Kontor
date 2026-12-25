@@ -66,7 +66,7 @@
       {{if .Choices}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{range .Choices}}<option value="{{.ReleaseID}}">{{.Title}} – {{.Artist}}{{if .Year}} ({{.Year}}){{end}}{{if .Format}} · {{.Format}}{{end}}{{if not .Unscored}} · {{.Percent}} %{{end}}{{if .Missing}} · {{t $l "inbox.missing" (num $l .Missing)}}{{end}}{{if .ByFingerprint}} · {{t $l "inbox.byfingerprint"}}{{end}}</option>{{end}}</select></label>{{end}}
       {{if not .Bootleg}}<label><span class="sr-only">{{t $l "inbox.other"}}</span><input class="input" type="text" name="other" placeholder="{{t $l "inbox.other"}}" autocomplete="off"></label>{{end}}
       <button class="btn btn-sm" data-preview>{{t $l "inbox.preview"}}</button></form>{{end}}
-      {{with .Blocked}}<p class="sub">{{t $l (print "inbox.blocked." .)}}</p>{{end}}
+      {{with .Blocked}}<p class="sub">{{if and (eq . "unchecked") $.Scan.Running}}{{t $l "inbox.blocked.reading"}}{{else}}{{t $l (print "inbox.blocked." .)}}{{end}}</p>{{end}}
       {{if and (eq .Stage "yours") (or (eq .Import "running") (eq .Import "reverting"))}}<p class="sub">{{t $l "inbox.hung"}}</p>{{end}}
       {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if not .Next.IsZero}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}
       {{if and .Askable (not .Bootleg)}}<form method="post" action="/eingang/eintragen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.start"}}</button></form>

@@ -37,6 +37,9 @@ type editData struct {
 	Edit  library.Edit
 	Same  bool // the form sent changed nothing
 	Fresh bool // the form is shown although there is a preview
+
+	Heads []string // the tags each track has a field for
+	Odd   bool     // some track has further tags of its own
 }
 
 // editPage shows the tags of an album to change, or the preview (T-01).
@@ -58,7 +61,17 @@ func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params := r.URL.Query()
-	s.render(w, r, "tags", "edit.title", editData{Album: entry.Album, Form: form, Edit: edit, Same: params.Has(sameKey), Fresh: params.Has("neu")})
+	data := editData{Album: entry.Album, Form: form, Edit: edit, Same: params.Has(sameKey), Fresh: params.Has("neu")}
+	for _, track := range form.Tracks {
+		data.Odd = data.Odd || len(track.More) > 0
+		if len(data.Heads) > 0 {
+			continue
+		}
+		for _, field := range track.Fields {
+			data.Heads = append(data.Heads, field.Name)
+		}
+	}
+	s.render(w, r, "tags", "edit.title", data)
 }
 
 // edit queues the preview of what the form asks for.

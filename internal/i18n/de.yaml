@@ -88,6 +88,7 @@ wall.incomplete: unvollständig
 wall.pages: Seiten
 wall.back: Zurück
 wall.more: Weiter
+wall.look: Ansicht
 stats.title: Auswertung
 stats.albums: Alben
 stats.tracks: Titel
@@ -120,12 +121,17 @@ album.tracks: "%s Titel"
 album.broken: nicht lesbar
 album.better: In besserer Qualität suchen
 album.nolyrics: Dieser Titel hat keinen Liedtext.
-album.tagsof: "Tags von %s"
 books.found: "%s Bücher"
 books.search: "Titel, Autor, Reihe oder Sprecher"
 books.sort.author: Autor
 books.sort.series: Reihe
 books.sort.title: Titel
+books.single: Einzeln
+books.byseries: Nach Reihe
+books.volume: 1 Band
+books.volumes: "%s Bände"
+books.volumes.of: "%s von %s Bänden"
+books.alone: Ohne Reihe
 books.none: Kein Buch passt zu dieser Suche.
 books.empty: "Noch kein Buch eingelesen. Hier erscheinen deine Hörbücher, sobald das erste da ist."
 books.scan: "Liest die Bibliothek ein: %s von %s Büchern"
@@ -299,6 +305,10 @@ book.start: Beginn
 book.nochapters: Die Datei hat keine Kapitel.
 book.unread: "Nicht alles ließ sich lesen, auch keine Kapitel. Das nächste Einlesen versucht es wieder."
 book.unchaptered: "Die Kapitel sind nicht gelesen: Dafür braucht Kontor das Programm ffmpeg."
+book.chapters.all: "%s Kapitel"
+book.volumes: "Weitere Bände: %s"
+book.volume: "Teil %s"
+book.volumes.all: Alle Bände zeigen
 tab.titel: Titel
 tab.texte: Liedtexte
 tab.tags: Tags
@@ -406,7 +416,8 @@ inbox.nothing: Nichts gefunden
 inbox.nothing.do: Nenne ein Release oder trage das Album selbst ein.
 inbox.hung: "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran, behebe die Ursache und starte Kontor neu; beim Start wird es nachgeholt."
 inbox.blocked.held: "Nicht einzulagern, solange der Hinweis oben gilt."
-inbox.blocked.unchecked: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann; lade die Seite neu."
+inbox.blocked.unchecked: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann; lade die Seite neu. Während Kontor einliest, geht das erst danach."
+inbox.blocked.reading: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann: Kontor liest gerade ein; lade die Seite neu, wenn das fertig ist."
 inbox.stalled: "Kontor kann den Eingang nicht durchsehen:"
 inbox.blocked.shut: "Nicht von selbst: Ordner der Bibliothek sind nicht lesbar (siehe Wartung)."
 inbox.blocked.refused: "Nicht von selbst: Kontor kann die Bibliothek nicht beschreiben (siehe oben)."
@@ -733,6 +744,12 @@ history.kind.text: Textdatei neu gespeichert
 edit.values: "%s Werte"
 edit.cut: "Das Album hat zu viele Titel, um hier alle ihre Tags zu zeigen."
 edit.value: "1 Wert"
+edit.own: "Weitere Tags je Titel"
+edit.alike: "Bei allen %s Titeln gleich"
+edit.alike.some: "Bei %s von %s Titeln gleich"
+edit.files: "Betroffene Dateien (%s)"
+edit.was: "Vorher"
+edit.will: "Nachher"
 edit.also: "Steht in den Dateien als %s, siehe „Weitere Tags“."
 fetch.page: "Seite neu laden"
 fetch.title: "Nachschub"

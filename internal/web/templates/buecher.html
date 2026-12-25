@@ -4,16 +4,22 @@
 
 {{template "shelf-tabs" $}}
 <div class="stack">
-  <form class="btn-row" method="get" action="{{shelfURL .Library}}">
+  <form class="btn-row" data-now method="get" action="{{shelfURL .Library}}">
     <label class="search"><span class="sr-only">{{t $l "books.search"}}</span><input class="input" type="search" name="q" placeholder="{{t $l "books.search"}}" value="{{.Query.Text}}"><kbd aria-hidden="true">/</kbd></label>
-    <label><span class="sr-only">{{t $l "wall.sort"}}</span><select class="select" name="sortierung">{{range .Orders}}<option value="{{.}}"{{if eq . $.Data.Query.Order}} selected{{end}}>{{t $l (print "books.sort." .)}}</option>{{end}}</select></label>
-    <button class="btn btn-outline btn-sm">{{t $l "wall.apply"}}</button>
+    {{if .Series}}<input type="hidden" name="ansicht" value="{{.Series}}">{{with .Query.Order}}<input type="hidden" name="sortierung" value="{{.}}">{{end}}{{else}}<label><span class="sr-only">{{t $l "wall.sort"}}</span><select class="select" name="sortierung" autocomplete="off">{{range .Orders}}<option value="{{.}}"{{if eq . $.Data.Query.Order}} selected{{end}}>{{t $l (print "books.sort." .)}}</option>{{end}}</select></label>{{end}}
+    {{template "send" $l}}
+    {{template "looks" (list $l .Looks)}}
   </form>
 
-  {{if .Books}}
-  <div class="cover-wall">{{range .Books}}<a data-item class="cover{{if not .Color}} is-missing{{end}}" href="{{bookURL $.Data.Library .Folder}}">{{template "picture" (list .Color (thumbURL $.Data.Library .Folder))}}{{if .Broken}}<em>{{t $l "album.broken"}}</em>{{end}}<b>{{.Title}}</b><small>{{people .Authors}}{{range .Series}} · {{.Name}}{{if .Part}} {{.Part}}{{end}}{{end}}</small></a>{{end}}</div>
+  {{if .Groups}}
+  <div class="series-shelf">{{range .Groups}}<section><h2 class="h-label">{{if .Series}}{{.Series}} · {{if lt (len .Books) .Count}}{{t $l "books.volumes.of" (num $l (len .Books)) (num $l .Count)}}{{else if eq .Count 1}}{{t $l "books.volume"}}{{else}}{{t $l "books.volumes" (num $l .Count)}}{{end}}{{else}}{{t $l "books.alone"}} · {{num $l .Count}}{{end}}</h2>
+    {{template "book-wall" (list $l $.Data.Library .Books .Series)}}</section>{{end}}</div>
+  {{else if .Books}}{{template "book-wall" (list $l .Library .Books "")}}
   {{else if .All}}{{template "empty" (list (t $l "books.none") (shelfURL .Library) (t $l "books.reset"))}}
   {{else}}{{template "empty" (list (t $l "books.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
   <nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{if .Back}}<a class="btn btn-outline btn-sm" href="{{.Back}}">{{t $l "wall.back"}}</a>{{end}}{{if .More}}<a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "wall.more"}}</a>{{end}}</nav>
 </div>
 {{end}}{{end}}
+
+{{/* book-wall is a wall of books: (language, library, books, the series they stand under or ""). */}}
+{{define "book-wall"}}{{$l := index . 0}}{{$library := index . 1}}<div class="cover-wall has-two-lines">{{range index . 2}}<a data-item class="cover" href="{{bookURL $library .Folder}}">{{template "titled" (list .Color (thumbURL $library .Folder) .Title)}}{{if .Broken}}<em>{{t $l "album.broken"}}</em>{{end}}<b>{{.Title}}</b><small>{{if index $ 3}}{{with (index .Series 0).Part}}{{t $l "book.volume" .}} · {{end}}{{people .Authors}}{{else}}{{people .Authors}}{{range .Series}} · {{.Name}}{{if .Part}} {{.Part}}{{end}}{{end}}{{end}}</small></a>{{end}}</div>{{end}}
