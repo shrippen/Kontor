@@ -77,6 +77,7 @@ type Service struct {
 	checked   atomic.Bool                // the library could be written once since the start
 	importing atomic.Pointer[string]     // see imported
 	misses    misses                     // the folders whose search failed
+	bootlegs  bootlegs                   // what the files in bootleg say
 	orders    orders                     // what one order for all still has to store
 	fulls     atomic.Int64               // see Fulls
 }

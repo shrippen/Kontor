@@ -1,0 +1,78 @@
+package inbox
+
+import (
+	"log/slog"
+	"slices"
+	"sync"
+
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/wrkit"
+)
+
+// bootlegs is what the files of the folders in bootleg say. They are never
+// searched, so no search keeps it, and a page reads no file. In memory
+// only: a pass reads it again after a start.
+type bootlegs struct {
+	mu sync.Mutex
+	by map[string]bootleg
+}
+
+type bootleg struct {
+	unit  model.Found     // what the folder held when it was read
+	names model.Candidate // the artist and title it is stored under (E-03)
+	sound model.Sound
+}
+
+// readBootleg reads a folder of bootleg that is new or written to since it
+// was read. As in the catalogue, the first readable track names the album.
+func (s *Service) readBootleg(unit model.Found) {
+	if _, ok := s.asRead(unit); ok {
+		return
+	}
+	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: unit.Folder})
+	if err != nil {
+		slog.Warn("read the tags of a bootleg", "folder", unit.Folder, "err", err)
+		return
+	}
+
+	read := bootleg{unit: unit, sound: model.SoundOf(found.Tracks, 0)}
+	if i := slices.IndexFunc(found.Tracks, func(t model.Track) bool { return t.Problem == "" }); i >= 0 {
+		tags := found.Tracks[i].Tags
+		artist := wrkit.Get(tags, model.TagAlbumArtist)
+		if artist == "" {
+			artist = wrkit.Get(tags, model.TagArtist)
+		}
+		read.names = model.Candidate{Artist: artist, OtherArtist: wrkit.Get(tags, model.TagAlbumArtistCredit), Title: wrkit.Get(tags, model.TagAlbum)}
+	}
+
+	s.bootlegs.mu.Lock()
+	defer s.bootlegs.mu.Unlock()
+
+	if s.bootlegs.by == nil {
+		s.bootlegs.by = map[string]bootleg{}
+	}
+	s.bootlegs.by[unit.Folder] = read
+}
+
+// asRead is what was read of a bootleg, if the folder still holds that.
+func (s *Service) asRead(unit model.Found) (bootleg, bool) {
+	s.bootlegs.mu.Lock()
+	defer s.bootlegs.mu.Unlock()
+
+	read, ok := s.bootlegs.by[unit.Folder]
+	return read, ok && same(read.unit, unit)
+}
+
+// recall gives the row of a bootleg what its files say, for the comparison
+// with the library (E-10).
+func (s *Service) recall(r *Result) {
+	if !r.Bootleg {
+		return
+	}
+	read, ok := s.asRead(r.Found)
+	if !ok {
+		return
+	}
+	r.tagged, r.Sound = read.names, read.sound
+}

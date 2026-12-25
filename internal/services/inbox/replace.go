@@ -99,6 +99,7 @@ func (s *Service) thereOf(folder string) (*There, error) {
 	if _, r.Import, err = s.changes.Tried(folder); err != nil {
 		return nil, err
 	}
+	s.recall(&r)
 	planned, err := s.offer(&r)
 	if err != nil {
 		return nil, err

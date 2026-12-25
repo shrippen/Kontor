@@ -116,6 +116,9 @@ func (s *Service) hearAgain(ctx context.Context, f model.Found, now time.Time, l
 
 // complete adds to a stored search what was not kept when it was made.
 func (s *Service) complete(ctx context.Context, f model.Found) error {
+	if isBootleg(f.Folder) {
+		s.readBootleg(f)
+	}
 	if err := s.keepAlbums(f); err != nil {
 		return err
 	}
@@ -227,6 +230,7 @@ func same(last, now model.Found) bool {
 func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time) (outcome, error) {
 	found.Searched, found.Tries = now, 1
 	if isBootleg(found.Folder) {
+		s.readBootleg(found)
 		return notAsked, s.keepFound(ctx, found) // listed, never searched
 	}
 	taken, err := s.takenFrom(found.Folder)
