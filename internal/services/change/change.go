@@ -433,13 +433,18 @@ func (s *Service) applyLocked(id int64) error {
 		}
 	}
 
-	if err := s.markBackup(change); err != nil {
-		return err
-	}
-	if err := s.changes.SetState(id, model.StateRunning, ""); err != nil {
+	if err := s.started(change); err != nil {
 		return err
 	}
 	return s.run(change)
+}
+
+// started notes that a change has begun; one that retires lays its mark first.
+func (s *Service) started(change model.Change) error {
+	if err := s.markBackup(change); err != nil {
+		return err
+	}
+	return s.changes.SetState(change.ID, model.StateRunning, "")
 }
 
 // crossing says whether a step takes a file from the inbox to the trash or
