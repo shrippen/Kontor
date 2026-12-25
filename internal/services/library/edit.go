@@ -41,6 +41,9 @@ var (
 	ErrNoEdit = errors.New("there is no such preview")
 	// ErrTagName means a tag cannot have this name.
 	ErrTagName = errors.New("not a name for a tag")
+	// ErrUnread means the tags are written, but the catalogue has not read the
+	// album since.
+	ErrUnread = errors.New("written, but not read since")
 )
 
 // between separates the values of a tag in a form, as the pages show them.
@@ -358,8 +361,20 @@ func (s *Service) AskWrite(folder string, id int64) error {
 		if done, err := s.edits.changes.Get(id); err != nil || done.State == model.StateApplied {
 			return err
 		}
-		return s.edits.changes.Apply(id)
+		return s.written(id, s.edits.changes.Apply(id))
 	}})
+}
+
+// written tells an error after which the change is done from one that stopped it.
+func (s *Service) written(id int64, failed error) error {
+	if failed == nil {
+		return nil
+	}
+	done, err := s.edits.changes.Get(id)
+	if err != nil || done.State != model.StateApplied {
+		return errors.Join(failed, err)
+	}
+	return fmt.Errorf("%w: %w", ErrUnread, failed)
 }
 
 // editable returns the album, if changing is on.

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"kontor/internal/files/apply"
@@ -11,44 +12,56 @@ import (
 	"kontor/internal/repos"
 )
 
-// blocking makes a folder unreadable once the step into last is done and
-// hashed: a link out of the library takes its place.
-type blocking struct {
+// losing has something happen to the disk once the step into last is done and
+// hashed.
+type losing struct {
 	*apply.Writer
 	last model.Place
-	dir  string
+	lose func() error
 	done bool
 }
 
-func (b *blocking) Do(step model.Step) error {
-	b.done = step.To == b.last
-	return b.Writer.Do(step)
+func (l *losing) Do(step model.Step) error {
+	l.done = step.To == l.last
+	return l.Writer.Do(step)
 }
 
-func (b *blocking) Sum(place model.Place) (string, error) {
-	sum, err := b.Writer.Sum(place)
-	if !b.done {
+func (l *losing) Sum(place model.Place) (string, error) {
+	sum, err := l.Writer.Sum(place)
+	if !l.done {
 		return sum, err
 	}
-	b.done = false
-	return sum, errors.Join(err, os.Rename(b.dir, b.dir+".away"), os.Symlink(os.TempDir(), b.dir))
+	l.done = false
+	return sum, errors.Join(err, l.lose())
 }
 
 // What cannot be read after a change stays in the catalogue as it was: the
 // next scan tells.
 func TestUnreadAlbumStays(t *testing.T) {
-	w := newWorld(t)
-	planned := w.edited(t, ".flac")
-	writer := &blocking{Writer: apply.New(w.folders, apply.Writable), last: planned.Steps[len(planned.Steps)-1].To,
-		dir: filepath.Join(w.folders[model.RootLibrary], editFolder)}
+	for name, lose := range map[string]func(library string) error{
+		"a link out of the library takes the place of the folder": func(library string) error {
+			dir := filepath.Join(library, editFolder)
+			return errors.Join(os.Rename(dir, dir+".away"), os.Symlink(os.TempDir(), dir))
+		},
+		// As when its disk is not mounted any more: the folder is not there.
+		"the library goes": func(library string) error { return os.Rename(library, library+".away") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			planned := w.edited(t, ".flac")
+			writer := &losing{Writer: apply.New(w.folders, apply.Writable), last: planned.Steps[len(planned.Steps)-1].To,
+				lose: func() error { return lose(w.folders[model.RootLibrary]) }}
 
-	if err := w.service(writer).Apply(planned.ID); err == nil {
-		t.Error("no word of the unread folder")
-	}
-	if state := w.state(t, planned.ID); state != model.StateApplied {
-		t.Errorf("state %s", state)
-	}
-	if _, err := repos.NewAlbums(w.db).Get(editFolder); err != nil {
-		t.Errorf("out of the catalogue: %v", err)
+			err := w.service(writer).Apply(planned.ID)
+			if err == nil || !strings.Contains(err.Error(), editFolder) {
+				t.Errorf("no word of the unread folder: %v", err)
+			}
+			if state := w.state(t, planned.ID); state != model.StateApplied {
+				t.Errorf("state %s", state)
+			}
+			if _, err := repos.NewAlbums(w.db).Get(editFolder); err != nil {
+				t.Errorf("out of the catalogue: %v", err)
+			}
+		})
 	}
 }

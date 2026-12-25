@@ -2,6 +2,7 @@ package change
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 
@@ -22,7 +23,7 @@ func (s *Service) entries(folders ...string) (map[string]*model.Entry, error) {
 		}
 		entry, err := s.entry(folder)
 		if err != nil {
-			unread = append(unread, err)
+			unread = append(unread, fmt.Errorf("%s: %w", folder, err))
 			continue
 		}
 		out[folder] = entry
@@ -35,7 +36,8 @@ func (s *Service) entries(folders ...string) (map[string]*model.Entry, error) {
 func (s *Service) entry(folder string) (*model.Entry, error) {
 	found, err := scan.Here(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	if errors.Is(err, fs.ErrNotExist) || (err == nil && len(found.Tracks) == 0) {
-		return nil, nil
+		// Unless all of the library is gone: its disk may only not be mounted.
+		return nil, s.identify()
 	}
 	if err != nil {
 		return nil, err

@@ -38,6 +38,8 @@ type editData struct {
 	Same  bool // the form sent changed nothing
 	Fresh bool // the form is shown although there is a preview
 
+	Unread bool // written, but the page does not show it yet
+
 	Heads []string // the tags each track has a field for
 	Odd   bool     // some track has further tags of its own
 }
@@ -62,6 +64,7 @@ func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
 	}
 	params := r.URL.Query()
 	data := editData{Album: entry.Album, Form: form, Edit: edit, Same: params.Has(sameKey), Fresh: params.Has("neu")}
+	data.Unread = errors.Is(edit.Failed, library.ErrUnread)
 	for _, track := range form.Tracks {
 		data.Odd = data.Odd || len(track.More) > 0
 		if len(data.Heads) > 0 {
