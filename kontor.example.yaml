@@ -37,8 +37,10 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # the books of a library: au, ca, de (the default), es, fr, in, it, jp, uk or us. When you
 # press a button on the page of a book in the inbox, it sends author, title or
 # ASIN, and this country, to Audible (its own search, not
-# documented) and to audnex.us, nothing else. The cover of the book you
-# choose comes from Amazon.
+# documented) and to audnex.us. The button for MusicBrainz sends the first
+# author and the title there, then the number of the release you choose, without
+# the country. Nothing else is sent. The cover of the book you choose at Audible
+# comes from Amazon.
 #
 # Each library needs paths of its own, written as those of the music at the
 # end of this file; the file gets .m4b by itself.
