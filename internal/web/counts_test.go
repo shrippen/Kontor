@@ -110,7 +110,7 @@ func TestMenuAgrees(t *testing.T) {
 	if err := repos.NewBooks(d, "Novels").Put(model.BookEntry{Folder: "Bo/Fog", Format: "m4b", Audio: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if body := shows("/wartung", here("/wartung", "Wartung", "1"), `<a href="/hoerbuecher/Novels/wartung">Hörbücher (1)</a>`); strings.Contains(body, "Nichts zu tun") {
+	if body := shows("/wartung", here("/wartung", "Wartung", "1"), `<a href="/hoerbuecher/Novels/wartung">Hörbücher 1</a>`); strings.Contains(body, "Nichts zu tun") {
 		t.Error("nothing to do, says the page, but a book waits")
 	}
 
@@ -120,7 +120,7 @@ func TestMenuAgrees(t *testing.T) {
 	if err := albums.SetLeftovers(map[string]int{"Ann/Scans": 2, "Ann/Rest": 1}); err != nil {
 		t.Fatal(err)
 	}
-	shows("/wartung", here("/wartung", "Wartung", "4"), "Alben (1)", `<a href="/wartung?art=bare#liste">Ordner ohne Musik (2)</a>`, "Hörbücher (1)")
+	shows("/wartung", here("/wartung", "Wartung", "4"), `?art=bare#liste">Ordner ohne Musik<small>2</small></a>`, `">Hörbücher 1</a>`)
 
 	// One of the two folders is stored already: the page still lists it.
 	for _, folder := range []string{"auto/fog", "preview/sea"} {

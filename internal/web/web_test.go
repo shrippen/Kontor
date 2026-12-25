@@ -188,7 +188,7 @@ func TestPages(t *testing.T) {
 		{"/bibliothek?seite=100000000000000000", "de", []string{"2 Alben"}},
 		{"/wartung", "de", []string{"Wartung", "Jahr fehlt oder unplausibel", "Kein Cover", "?art=cover"}},
 		{"/wartung?art=year", "en", []string{"Year missing or unlikely", "Quiet", `data-label="Album"`, "cards-sm",
-			`id="liste"`, `href="/wartung?art=cover#liste"`, `class="btn btn-accent btn-sm" href="/wartung?art=year#liste" aria-current="true"`}},
+			`id="liste"`, `href="/wartung?art=cover#liste"`, `href="/wartung?art=year#liste" aria-current="true"`}},
 		{"/wartung?art=gibtsnicht", "de", []string{"Wartung"}},
 		{album, "de", []string{"Harbour", "Mitlaufend"}},
 		{album + "?reiter=texte", "de", []string{"0:12", "Fog on the water"}},
@@ -554,8 +554,8 @@ func TestUpkeepBare(t *testing.T) {
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)))
 
 	_, body := get(t, server, "/wartung", "de")
-	if !strings.Contains(body, "Ordner ohne Musik") || !strings.Contains(body, "Alben (1)") {
-		t.Errorf("no folder without music, or it counts as an album:\n%s", body)
+	if !strings.Contains(body, "Ordner ohne Musik<small>") {
+		t.Errorf("no folder without music:\n%s", body)
 	}
 	_, body = get(t, server, "/wartung?art=bare", "de")
 	if !strings.Contains(body, "<span>Old</span>") || !strings.Contains(body, `data-label="Dateien">3<`) {

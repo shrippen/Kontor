@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/change"
@@ -24,6 +25,8 @@ const (
 	BlockHeld Block = "held"
 	// BlockUnchecked: a preview of a library nobody looked at since the start.
 	BlockUnchecked Block = "unchecked"
+	// BlockLane: lanes of the inbox cannot be read (see Shut). No album says so.
+	BlockLane Block = "lane"
 )
 
 // stall is why the last pass could not look through the inbox.
@@ -200,6 +203,26 @@ func (s *Service) holdup() Block {
 		return BlockUnchecked
 	}
 	return ""
+}
+
+// Halt says why no album is imported by itself just now, as block and holdup have
+// it for each, with what was said then; "" if nothing does, or what passes by
+// itself. No folder is touched.
+func (s *Service) Halt() (Block, string, error) {
+	block, err := s.block()
+	if err != nil || block == BlockShut {
+		return block, "", err
+	}
+	if why, _ := s.Refused(); why != "" {
+		return BlockRefused, why, nil
+	}
+	if why := s.Stalled(); why != "" {
+		return BlockHeld, why, nil
+	}
+	if lanes := s.Shut(); len(lanes) > 0 {
+		return BlockLane, strings.Join(lanes, ", "), nil
+	}
+	return block, "", nil // unchecked passes
 }
 
 // barred says whether the lane of a folder may not be looked into.

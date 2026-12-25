@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -40,6 +42,11 @@ type fixData struct {
 	Folders []books.FolderFix // the same for the books to move
 	Left    []books.FixSkip
 	Late    []books.FixSkip // see books.Fixing.Late
+	Picks   cut             // of Texts or Folders, which hold what the page shows
+	Waits   cut             // of Late and Left, which hold all
+	waits   []waiter        // what of them the page shows
+	Reload  string          // the query of this page, for after the look
+	SendTo  string          // where the book asked for waits, or ""
 	Looks   bool            // Kontor still looks around the books
 	Blind   string          // why it could not, or ""
 	Can     bool            // changes are allowed at all
@@ -59,7 +66,7 @@ type textRow struct {
 var fixRefused = map[string]error{"laeuft": books.ErrNotNow, "keins": books.ErrNonePicked, "aus": books.ErrReadOnly, "voll": jobs.ErrFull, "zurueck": books.ErrNoneBack}
 
 // fixOf is what the page of a library shows of it, with kind listed.
-func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (data fixData, err error) {
+func (s *server) fixOf(r *http.Request, read books.Reading, library string, kind model.HintKind) (data fixData, err error) {
 	if why := r.URL.Query().Get(whyField); fixRefused[why] != nil {
 		data.Refused = why
 	}
@@ -73,18 +80,30 @@ func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (da
 	if r.URL.Query().Get(againField) != againOn {
 		data.Again = againOn
 	}
+	var texts []books.TextFix
 	switch kind {
 	case model.BookHintFolder:
-		err = data.folders(s.books.Folders(library))
+		err = data.folders(read.Folders())
 	case model.BookHintDesc:
 		var fixes []books.TextFix
 		fixes, data.Left, data.Can, err = s.books.Texts(library)
 		if data.Can && data.idle() {
-			data.Texts = textRows(fixes)
+			texts = fixes
 			data.Late = data.late(kind, picksOf(fixes, func(fix books.TextFix) books.Pick { return fix.Pick }))
 		}
 	}
+	data.Reload = afterLook(kind, r.URL.Query())
+	data.cutLists(r.URL.Query(), texts)
 	return data, err
+}
+
+// Waiting is how many books are left out, each counted once.
+func (d fixData) Waiting() int {
+	books := map[string]bool{}
+	for _, one := range slices.Concat(d.Late, d.Left) {
+		books[one.Folder] = true
+	}
+	return len(books)
 }
 
 // idle says whether books can be picked: no run goes on, and the catalogue knows
@@ -187,14 +206,14 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 			picks = append(picks, books.Pick{Folder: folder, Seen: seen})
 		}
 
-		library := r.PathValue("library")
+		library, page := r.PathValue("library"), pageAsked(r.URL.Query())
 		if len(picks) > 0 && r.PostFormValue("confirm") != confirmed {
-			ask, err := s.askPicked(library, kind, picks)
+			ask, err := s.askPicked(library, kind, picks, page)
 			if err != nil {
 				s.fail(w, err)
 				return
 			}
-			ask.Action, ask.Fields = r.URL.EscapedPath(), fieldsOf(pickField, r.PostForm[pickField])
+			ask.Action, ask.Fields = r.URL.EscapedPath()+onPage("?", page), fieldsOf(pickField, r.PostForm[pickField])
 			s.render(w, r, "buchfrage", "nav.upkeep", ask)
 			return
 		}
@@ -203,15 +222,18 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 		if errors.Is(err, books.ErrNonePicked) {
 			query.Set(tickField, tickNone) // as the owner left them
 		}
+		if err != nil && page > 0 {
+			query.Set(pageField, strconv.Itoa(page))
+		}
 		s.toCare(w, r, library, query, err)
 	}
 }
 
 // askPicked is the question before a run begins. The buttons of the list have
 // confirm; Return on a tick has not, and must not change all at once.
-func (s *server) askPicked(library string, kind model.HintKind, picks []books.Pick) (question, error) {
+func (s *server) askPicked(library string, kind model.HintKind, picks []books.Pick, page int) (question, error) {
 	ask := question{Title: many("care.ask."+string(kind), len(picks)), Text: libraryName(library),
-		Leave: carePath(library) + "?art=" + string(kind) + "&" + tickField + "=" + tickNone + "#liste", Yes: "care.yes." + string(kind), Safe: "confirm.undo"}
+		Leave: carePath(library) + "?art=" + string(kind) + "&" + tickField + "=" + tickNone + onPage("&", page) + listAnchor, Yes: "care.yes." + string(kind), Safe: "confirm.undo"}
 	known := map[string]named{}
 	if kind == model.BookHintFolder {
 		ask.Warn = []said{say{Key: "care.folder.slow"}, say{Key: "care.folder.access"}}

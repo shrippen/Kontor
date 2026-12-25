@@ -1,18 +1,32 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
-<div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
-<p class="sub">{{if .Albums}}{{t $l "upkeep.albums" (num $l .Albums)}}{{end}}{{if .Folders}}{{if .Albums}} · {{end}}<a href="/wartung?art=bare#liste">{{t $l "upkeep.folders" (num $l .Folders)}}</a>{{end}}{{$some := or .Albums .Folders}}{{range $i, $lib := $.Books}}{{if or $i $some}} · {{end}}<a href="{{careURL $lib}}">{{if eq (len $.Books) 1}}{{t $l "nav.books"}}{{else}}{{$lib}}{{end}}{{with index $.Menu.Books $lib}}{{if .All}} ({{num $l .All}}){{end}}{{end}}</a>{{end}}</p></div></div>
-{{if not .Music.Known}}<section id="grund">{{template "shut" $}}
+{{template "care-head" (list $ .Held .Failing .NotOver)}}
+{{if or (not .Music.Known) .Halts .Lanes}}<section id="grund">{{template "shut" $}}
+{{range .Halts}}<p class="callout callout-warn" role="status">{{t $l "care.halted"}} <code>{{.Flaw}}</code></p>{{end}}
+{{range .Lanes}}<p class="callout callout-warn" role="status">{{t $l "inbox.shut" .}}</p>{{end}}
 {{if .Music.Partial}}<p class="callout callout-warn" role="status">{{t $l "upkeep.partial"}}</p>{{end}}
-{{template "unread" (list $l "upkeep.partly" .Music.Unread "")}}</section>{{end}}
+{{template "unread" (list $l "upkeep.partly" .Music.Unread "" (list "unread.why"))}}</section>{{end}}
 
 {{if and $.Counted (not $.Menu.Upkeep.All)}}{{if .Why.Link}}{{template "empty" (list (t $l "upkeep.unread") .Why.Link (or .Why.Name (t $l "upkeep.why")))}}{{else}}{{template "empty" (list (t $l "upkeep.none") "/bibliothek" (t $l "nav.library"))}}{{end}}{{end}}
-<p class="sub"><a href="/wartung/ordner">{{t $l "folders.title"}}</a> · <a href="/wartung/regeln">{{t $l "rules.title"}}</a> · <a href="/wartung/eintraege">{{t $l "revised.title"}}</a></p>
-{{if .Files}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly") (t $l "upkeep.checked" (num $l .Checked) (num $l .Files)))}}{{else}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly"))}}{{end}}
-{{template "finds" (list $l .Findings .Kind "/wartung")}}
 
-{{if .Kind}}
+<div class="filter-layout">
+  <aside class="filter-side" id="filter">
+    {{template "care-finds" (list $l .Findings .Kind "/wartung")}}
+    <h2 class="h-label">{{t $l "care.tools"}}</h2>
+    <ul class="filter-list"><li><a href="/wartung/ordner">{{t $l "folders.title"}}</a></li><li><a href="/wartung/regeln">{{t $l "rules.title"}}</a></li><li><a href="/wartung/eintraege">{{t $l "revised.title"}}</a></li></ul>
+  </aside>
+  <div class="filter-main">
+    <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "care.findings"}}{{if .Findings}} ({{num $l (len .Findings)}}){{end}}</button></div>
+    {{if .Kind}}{{template "music-rows" (list $l .)}}{{end}}
+    {{if .Files}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly") (t $l "upkeep.checked" (num $l .Checked) (num $l .Files)))}}{{else}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly"))}}{{end}}
+  </div>
+</div>
+{{end}}{{end}}
+
+{{/* music-rows lists the albums of the finding picked: (language, data). */}}
+{{define "music-rows"}}{{$l := index . 0}}{{with index . 1}}
 <section id="liste"><h2 class="h-label">{{t $l (print "hint." .Kind)}}</h2>
-  {{$folders := or (eq .Kind "case") (eq .Kind "folder") (eq .Kind "rule")}}{{$rule := eq .Kind "rule"}}{{$twin := or (eq .Kind "twin") (eq .Kind "clash")}}
+  <details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l (print "hint." .Kind ".text")}}</p></details>
+    {{$folders := or (eq .Kind "case") (eq .Kind "folder") (eq .Kind "rule")}}{{$rule := eq .Kind "rule"}}{{$twin := or (eq .Kind "twin") (eq .Kind "clash")}}
   <div class="table-wrap"><table class="table cards-sm">
   {{if eq .Kind "bare"}}
     <thead><tr><th>{{t $l "upkeep.is"}}</th><th>{{t $l "upkeep.files"}}</th></tr></thead>
@@ -38,5 +52,4 @@
   </table></div>
   {{if .More}}<nav class="btn-row"><a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "upkeep.more"}}</a></nav>{{end}}
 </section>
-{{end}}
 {{end}}{{end}}

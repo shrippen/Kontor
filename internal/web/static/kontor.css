@@ -29,8 +29,9 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
 [data-item]{scroll-margin-top:5rem}
 tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .signin{max-width:22rem;margin:4rem auto}
-.scan-strip{max-width:var(--max-w-wide);margin:0 auto;padding:.8rem var(--gutter) 0}
+.scan-strip{max-width:var(--max-w-wide);margin:0 auto;padding:.8rem var(--gutter) 0;overflow-wrap:anywhere}
 #liste{scroll-margin-top:5rem;margin-top:2rem}
+#wartet{scroll-margin-top:5rem}
 .edit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.9rem;padding:.4rem 0}
 .edit-track{border:0;border-top:1px solid var(--bg2);margin:0;padding:.7rem 0;min-width:0}
 .edit-track>legend{padding:0;color:var(--fg3);font-size:.85rem;overflow-wrap:anywhere}
@@ -108,7 +109,11 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .arrival-text{height:auto;line-height:1.5}
 .arrival-said{display:block;white-space:pre-line;max-height:16rem;overflow:auto}
 .arrival-cover{display:block;max-width:12rem}
-.tabs+.stack,.fold+.finds{margin-top:1.4rem}
+.tabs+.stack{margin-top:1.4rem}
+.filter-main>#liste{margin-top:0}.filter-main>#liste>*+*{margin-top:.9rem}.pick-text>.diff{font-size:.8rem}.pick-text>small{overflow-wrap:anywhere}
+#liste .fold .status-row{grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))}
+.detail-card>small{overflow-wrap:anywhere}
+#liste .row-main>.reasons{list-style:none;margin:0;padding:0;font-size:.85rem}
 .path-move{overflow-wrap:anywhere}
 .history-day{margin-top:1.8rem}
 .history-list{list-style:none;margin:.5rem 0 0;padding:0}

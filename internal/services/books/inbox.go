@@ -250,6 +250,7 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 		return none, err
 	}
 	units, there, err := s.units(ctx)
+	s.keepUnseen(ctx, units, err)
 	if err != nil || !there {
 		return none, err
 	}

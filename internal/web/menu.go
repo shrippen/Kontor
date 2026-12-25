@@ -62,6 +62,21 @@ type menuItem struct {
 // barItems is how many points the bar of a phone has room for beside "more".
 const barItems = 4
 
+// Folds says whether the page needs Kante's script: it folds what stands at the
+// side, or names its charts.
+func (v view) Folds() bool {
+	return slices.Contains([]string{"auswertung", "bibliothek", "wartung", "buchwartung"}, v.Page)
+}
+
+// MusicUpkeep is what of the maintenance's number is the music's.
+func (v view) MusicUpkeep() int {
+	n := v.Menu.Upkeep.All
+	for _, books := range v.Menu.Books {
+		n -= books.All
+	}
+	return n
+}
+
 // Items are the points of the menu. All audiobooks are one: it leads to the
 // first library, whose page leads to the others.
 func (v view) Items() []menuItem {

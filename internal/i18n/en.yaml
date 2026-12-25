@@ -140,11 +140,32 @@ books.alone: No series
 books.none: No book fits this search.
 books.empty: "No book read yet. Your audiobooks show up here as soon as the first one is there."
 books.scan: "Reading the library: %s of %s books"
-care.title: "Maintenance: %s"
-care.sum: "%s findings in %s books."
+care.total: "%s things stand out."
+care.total.one: "One thing stands out."
+care.calm: "None of it is urgent."
+care.held: "Kontor is held up:"
+care.halted: "Kontor takes nothing in by itself:"
+care.failing: "%s books do not work now"
+care.failing.one: "One book does not work now"
+care.failing.such: ", for example"
+care.notover: "%s changes are not over"
+care.notover.one: "One change is not over"
+care.switch: Collection
+care.tools: Tools
+care.findings: Findings
+care.about: What maintenance changes
+care.move.can: "%s books can move"
+care.move.can.one: "One book can move"
+care.move.sub: "You see old → new. Every move can be undone."
+care.move.know: "Duration, access rights, audiobookshelf"
+care.waiting: "%s books wait for you"
+care.waiting.one: "One book waits for you"
+care.beside.yes: "Belongs to the book"
+care.beside.no: "Does not belong"
+care.beside.pic: "Picture of the author"
 care.readonly: "Kontor shows what stands out. It changes nothing before you confirm a preview."
 care.books: To the books
-care.unread: "Books not read in full yet: %s. Findings may be missing there; the next scan tries again."
+care.unread: "Books not read in full yet: %s"
 care.blocks: "As long as it is not clear which book this is, Kontor takes nothing in from the inbox by itself:"
 care.none: Nothing to do for these audiobooks.
 care.partial: "Kontor has not read all folders of this library yet. A book that is missing here may still lie in one of them: findings that tell to move or rename are only shown after that."
@@ -161,15 +182,13 @@ care.fix.undo: Take back one by one in the history
 care.fix.stale: "Kontor is reading the changed books again. You can pick once more after that."
 care.fix.skipped: "Not changed: %s"
 care.fix.see: "What you can do is in the list. If that offers a book again without a hint, it has changed since: try once more."
-care.late: "Not changed in the last run: %s"
+care.late: Not changed in the last run
 care.look.runs: "Kontor looks at what lies around the books. Then you can choose."
 care.look.done: "Done."
 care.look.failed: "Kontor could not look at what lies around the books: %s"
 care.look.again: "Look again"
 care.look.hint: "After tidying up by hand."
-care.safe: "Take nothing out of the library unless you are sure that it is there twice: listen to both and compare how long they are. Parts of a book, such as part 1 and part 2, are no copies, even with the same name; all of them have to stay. Never replace a file: if the name is there already, rename first."
-care.parts: "Parts of a book: if one of them is an m4b, leave them as they are. Kontor can neither join nor move several m4b. Else put them into a new folder together: the first part with all that is in it as the subfolder CD1, the second as CD2 and so on; if a part has such subfolders already, count their numbers on. Give all files the same title (ALBUM)."
-care.left: "Left out: %s"
+care.safe: "Take nothing out of the library unless you are sure that it is there twice."
 care.refused.laeuft: "A run is going on already. This choice was not added to it."
 care.refused.keins: "No book picked, nothing changed."
 care.refused.aus: "The switch “read only” is on: Kontor changes nothing."
@@ -183,6 +202,48 @@ care.back.yes: "Yes, undo all"
 care.back.sum: "Run undone: %s of %s books."
 care.back.skipped: "Not undone: %s"
 care.short.later: "A later change still stands"
+care.whattodo: "What to do: %s"
+care.safe.know: Comparing, parts, names
+care.tobook: To the book
+care.explain: Explanation
+care.folder.count: "Move %s"
+care.text.count: "Save %s"
+care.safe.more: "Listen to both and compare how long they are. Parts of a book, such as part 1 and part 2, are no copies, even with the same name; all of them have to stay. Never replace a file: if the name is there already, rename first."
+care.case.taken.offered: "The other one is offered above"
+care.case.taken.offered.text: "If Kontor offers to move that one above, move it first."
+care.case.taken.listed: "The other one is in this list too"
+care.case.taken.listed.text: "If it is in this list itself, with another reason, follow the advice there first."
+care.case.taken.swapped: "They lie crosswise"
+care.case.taken.swapped.text: "If each of the two lies in the place of the other, give only the folder of one a free name."
+care.case.taken.title: "They are two different books"
+care.case.taken.title.text: "If they are two books with the same title, give only one another title (ALBUM)."
+care.case.taken.rule: "The path rule puts one into the other"
+care.case.taken.rule.text: "If the path rule puts a book into the folder of another, change the rule in kontor.yaml or the tags."
+care.case.taken.copy: "It is the same one twice"
+care.case.taken.copy.text: "If it is surely the same book twice, put only one of the two somewhere outside the library."
+care.case.parts.m4b: "Parts of a book, with m4b"
+care.case.parts.m4b.text: "If one of them is an m4b, leave them as they are. Kontor can neither join nor move several m4b."
+care.case.parts.join: "Parts of a book without m4b"
+care.case.parts.join.text: "Else put them into a new folder together: the first part with all that is in it as the subfolder CD1, the second as CD2 and so on; if a part has such subfolders already, count their numbers on. Give all files the same title (ALBUM)."
+care.case.parts.own: "They are books of their own"
+care.case.parts.own.text: "If they are books of their own, give them titles that differ in more than that."
+care.case.several.other: "The others are another book"
+care.case.several.other.text: "If the others are of another book, put them into a new folder of their own."
+care.case.several.parts: "They are parts of this book"
+care.case.several.parts.text: "If they are parts of this book, also several m4b, leave all as it is: Kontor can neither join nor move that."
+care.case.several.whole: "The m4b has the whole book"
+care.case.several.whole.text: "Only if the m4b surely has the whole book, put the other audio files somewhere outside the library."
+care.case.mixed.many: "They are several books"
+care.case.mixed.many.text: "If they are several books, put each into a new folder of its own."
+care.case.mixed.one: "It is one book"
+care.case.mixed.one.text: "If it is one, enter the same album and the same artist in all files."
+care.case.full.audio: "They are audio files"
+care.case.full.audio.text: "Put audio files into a new folder of their own, never to another book, and have the library scanned again."
+care.case.full.own: "They are of this book otherwise"
+care.case.full.own.text: "What else is of this book, put into its folder."
+care.case.full.rest: "Everything else"
+care.case.full.rest.text: "Put the rest somewhere outside the library, but delete nothing. Your file manager shows hidden ones only if you set it to."
+unread.why: Findings may be missing there; the next scan tries again.
 care.why.later: "If you do not want that one either, undo it first. Else leave all as it is."
 care.short.gone: "Files are no longer where Kontor put them"
 care.why.gone: "If you renamed or moved them or the folder, undo only that. Else leave all as it is."
@@ -227,7 +288,7 @@ care.why.unread: "The next scan tries again. If that does not help, an audio fil
 care.why.coming: "Wait until the scan is over."
 care.why.author: "Enter the author in each audio file as the artist (ARTIST)."
 care.why.place: "The path rules lack a tag, such as the title. Enter it in each audio file as the album (ALBUM)."
-care.why.taken: "Another book lies there, in it or above it, or belongs there. If Kontor offers to move that one above, move it first. If it is in this list itself, with another reason, follow the advice there first. If each of the two lies in the place of the other, give only the folder of one a free name. If they are two books with the same title, give only one another title (ALBUM). If the path rule puts a book into the folder of another, change the rule in kontor.yaml or the tags. If it is surely the same book twice, put only one of the two somewhere outside the library."
+care.why.taken: "Another book lies there, in it or above it, or belongs there."
 care.why.twice: "Give all but the right one another name."
 care.why.long: "Kontor does not change texts this long. You can save the file as UTF-8 yourself in a text editor; keep a copy first."
 care.why.unclear: "Kontor does not change the file. You can save it as UTF-8 yourself in a text editor; keep a copy first."
@@ -236,11 +297,9 @@ care.why.link: "Put a copy of the file or folder it points to in its place. If i
 care.why.open: "See the history."
 care.why.failed: "Try once more."
 care.why.holds: "Another one lies in it, or the wanted folder would. Put all files of this book into a new, empty folder, also its cover, texts and subfolders CD1, CD2. Leave the folders of the other books where they are."
-care.why.several: "If the others are of another book, put them into a new folder of their own. If they are parts of this book, also several m4b, leave all as it is: Kontor can neither join nor move that. Only if the m4b surely has the whole book, put the other audio files somewhere outside the library."
 care.why.name: "Rename the folder or the file."
-care.why.mixed: "If they are several books, put each into a new folder of its own. If it is one, enter the same album and the same artist in all files."
-care.why.parts: "The titles differ only in the number. Take no part out. If they are books of their own, give them titles that differ in more than that."
-care.why.full: "The files named are of no book that Kontor knows. Put audio files into a new folder of their own, never to another book, and have the library scanned again. What else is of this book, put into its folder. Put the rest somewhere outside the library, but delete nothing. Your file manager shows hidden ones only if you set it to."
+care.why.parts: "The titles differ only in the number. Take no part out."
+care.why.full: "The files named are of no book that Kontor knows."
 care.why.one: "Only the spelling differs. Rename the folder that differs from the wanted one by hand: first to a very different, free name, then to the right one."
 care.more: "and %s more"
 care.beside: "These files are of no book but lie in a folder above books. They may belong to one of them, and would stay behind when it moves. What you can do:"
@@ -258,14 +317,15 @@ care.yes.book.folder: Yes, move
 care.folder.hint: "Check the wanted folder. What lies in the present folder and below comes along; tags and sound stay as they are. Whether the files name different books, Kontor only looks before it moves one: then the book stays, with the reason. If you use audiobookshelf, first move a single book and check there that its progress is still right."
 care.folder.slow: "Kontor first reads every file as a whole, in part several times. With many books that can take hours."
 care.folder.access: "If the library has ACLs or a group Kontor is not in, other programs may lose access to the moved books. Undoing does not bring it back. Try it with a single book first."
-care.folder.m4b: "Name of the m4b"
 care.folder.many: "%s audio files, names stay"
-care.folder.same: "stays"
 care.folder.save: "Move the picked ones"
 care.folder.safe: "Each book is a change of its own and can be undone alone, or the whole run at once. Kontor removes folders this leaves empty. Subfolders that were empty before stay in the old place. If the run frees a wanted folder, the next book is in the list after it."
 care.text.hint: "Check the special letters in the new text. Where they are wrong, untick the book."
 care.text.all: Pick all
 care.text.none: Pick none
+care.page: "Page %s of %s"
+care.page.all: Pick all on this page
+care.page.rows: "%s–%s of %s. The button takes only what is ticked on this page."
 care.text.odd: "Letters concerned: %s"
 care.text.wide: "The file is in UTF-16: other programs show garbage or nothing."
 care.text.was.short: Others show
@@ -289,7 +349,7 @@ hint.book.several.text: "An m4b is a whole book. If they are different books, pu
 hint.book.broken: Audio file unreadable
 hint.book.broken.text: "Kontor cannot read at least one of the audio files, so the inbox does not accept the folder either. Check whether it plays, and replace it from a backup."
 hint.book.folder: Folder does not fit the rules
-hint.book.folder.text: "The tags and the path rules of the library in kontor.yaml give another folder. Check the tags first: if they are wrong or incomplete, so is the wanted folder. Then you can pick books under “Show” for Kontor to move, or change the rule, which holds for all books. “Taken” means: another book lies or belongs there, in it or above it. Kontor does not move such books. What you can do is told there for each reason."
+hint.book.folder.text: "The tags and the path rules of the library in kontor.yaml give another folder. Check the tags first: if they are wrong or incomplete, so is the wanted folder. Then you can pick books here for Kontor to move, or change the rule, which holds for all books. “Taken” means: another book lies or belongs there, in it or above it. Kontor does not move such books. What you can do is told below for each reason."
 hint.book.nopath: Tags not enough for the folder
 hint.book.nopath.text: "The path rules lack a tag, such as the author. You can add it to all audio files of the book."
 hint.book.asin: Without an ASIN
@@ -297,7 +357,7 @@ hint.book.asin.text: "Without an ASIN the book cannot be told for sure at Audibl
 hint.book.cover: No cover
 hint.book.cover.text: "Kontor finds no picture it can show in the folder or in the audio files. You can put a JPEG of at most 64 megapixels into the folder as cover.jpg. If a cover.jpg is there already, Kontor cannot read it: keep a copy before you replace it."
 hint.book.desc: desc.txt not in UTF-8
-hint.book.desc.text: "The description is in an old encoding; other programs show its special letters wrong. Kontor can save it as UTF-8: under “Show” you see each text before and after, before you confirm."
+hint.book.desc.text: "The description is in an old encoding; other programs show its special letters wrong. Kontor can save it as UTF-8: here you see each text before and after, before you confirm."
 book.part: "%s, part %s"
 book.readby: "Read by %s"
 book.audio: "Audio files: %s"
@@ -522,16 +582,13 @@ inbox.import.running: in progress
 inbox.import.reverting: being undone
 inbox.import.failed: import failed
 inbox.import.stuck: "stuck, see History"
-upkeep.albums: "Albums (%s)"
-upkeep.folders: "Folders without music (%s)"
 upkeep.none: "Nothing to do. What stands out about albums and audiobooks shows up here."
 upkeep.unread: "Not everything is read yet: whether anything needs doing shows after that."
 upkeep.partial: The music is not read in full yet. Findings may be missing.
-upkeep.partly: "Albums not read in full yet: %s. Findings may be missing there; the next scan tries again."
+upkeep.partly: "Albums not read in full yet: %s"
 upkeep.why: Show why
 upkeep.checked: "Checked for damage: %s of %s files (at night, check_hours in kontor.yaml)."
 upkeep.readonly: "Kontor only shows the proposals. It will change things only with a preview, confirmed step by step."
-upkeep.show: Show
 upkeep.more: More
 upkeep.album: Album
 upkeep.artist: Artist

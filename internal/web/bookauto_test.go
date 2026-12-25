@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -100,7 +101,7 @@ func TestCareBlocks(t *testing.T) {
 
 	scanned(model.Tags{"ALBUM": {"Rain"}, "ARTIST": {"Eve"}, "ASIN": {"B000000008"}})
 	a.page(t, care, "nichts zu tun")
-	if body := a.page(t, "/wartung", `class="empty`); strings.Contains(body, "Hörbücher (") {
+	if body := a.page(t, "/wartung", `class="empty`); regexp.MustCompile(`Hörbücher \d`).MatchString(body) {
 		t.Error("something to do for a clear book")
 	}
 
@@ -108,7 +109,7 @@ func TestCareBlocks(t *testing.T) {
 	if body := a.page(t, care, "lagert Kontor aus dem Eingang nichts", ">Rain</a>. Niemand weiß, von wem"); strings.Contains(body, "nichts zu tun") {
 		t.Error("nothing to do, says its page")
 	}
-	if body := a.page(t, "/wartung", "Hörbücher (1)"); strings.Contains(body, `class="empty`) {
+	if body := a.page(t, "/wartung", "Hörbücher 1</a>"); strings.Contains(body, `class="empty`) {
 		t.Error("nothing to do, says upkeep")
 	}
 
@@ -119,7 +120,7 @@ func TestCareBlocks(t *testing.T) {
 	}
 	scanned(model.Tags{"ALBUM": {"Rain"}, "ARTIST": {"Eve"}, "ASIN": {"B000000008"}})
 	a.page(t, care, "<code>\ufffdbung/x.aax</code>. Der Name eines Ordners")
-	a.page(t, "/wartung", "Hörbücher (1)")
+	a.page(t, "/wartung", "Hörbücher 1</a>")
 }
 
 // Loose files beside a folder are told in the list, and taking them in asks first.

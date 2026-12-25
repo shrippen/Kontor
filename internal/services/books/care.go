@@ -21,30 +21,60 @@ func (l Library) place(book model.Book) (string, error) {
 
 // Hints says what the books of a library need (G-07), going by the last scan.
 // Nothing is changed.
-func (s *Service) Hints(library string) (hints []model.BookHint, err error) {
+func (s *Service) Hints(library string) ([]model.BookHint, error) {
+	read, err := s.Read(library)
+	if err != nil {
+		return nil, err
+	}
+	return read.Hints(), nil
+}
+
+// Reading is a library's catalogue with the place of each book, read once for a
+// page that asks both for its hints and its folders: with thousands of books a
+// reading takes a good part of the page's time.
+type Reading struct {
+	service *Service
+	lib     *shelf
+	partial bool // asked before the books were read
+	cards   []model.BookEntry
+	files   map[string][]model.File
+	rooms   []room
+}
+
+// Read reads the catalogue of a library.
+func (s *Service) Read(library string) (Reading, error) {
 	lib, err := s.shelf(library)
 	if err != nil {
-		return nil, err
+		return Reading{}, err
 	}
-	partial := lib.partial.Load()
-	cards, files, rooms, err := lib.known()
-	if err != nil {
-		return nil, err
-	}
+	out, err := lib.read()
+	out.service = s
+	return out, err
+}
 
-	for i, book := range cards {
-		book.Files = asBook(files[book.Folder])
-		told := hintsOf(book, rooms[i])
-		if rooms[i].shut != nil {
+func (l *shelf) read() (out Reading, err error) {
+	out = Reading{lib: l, partial: l.partial.Load()}
+	out.cards, out.files, out.rooms, err = l.known()
+	return out, err
+}
+
+// Hints is Service.Hints of what was read.
+func (r Reading) Hints() (hints []model.BookHint) {
+	hints = make([]model.BookHint, 0, 2*len(r.cards)) // each is large: growing would copy them again and again
+	for i, book := range r.cards {
+		book.Files = asBook(r.files[book.Folder])
+		before := len(hints)
+		hints = hintsOf(hints, book, r.rooms[i])
+		if r.rooms[i].shut != nil {
 			// That its folder is another than the wanted one is still known.
-			told = slices.DeleteFunc(told, func(h model.BookHint) bool { return h.Kind != model.BookHintFolder && slices.Contains(moving, h.Kind) })
+			told := slices.DeleteFunc(hints[before:], func(h model.BookHint) bool { return h.Kind != model.BookHintFolder && slices.Contains(moving, h.Kind) })
+			hints = hints[:before+len(told)]
 		}
-		hints = append(hints, told...)
 	}
-	if partial {
+	if r.partial {
 		hints = slices.DeleteFunc(hints, func(h model.BookHint) bool { return slices.Contains(moving, h.Kind) })
 	}
-	return hints, nil
+	return hints
 }
 
 // HintsOf returns the kinds of the Hints of one book.
@@ -116,18 +146,19 @@ func (s *Service) Unsure() string {
 // tags alone, and which others are in its way.
 func (l *shelf) rooms(cards []model.BookEntry, shut model.Shut) []room {
 	spots, below := make([]spot, len(cards)), map[string]bool{} // the very folders others lie in
+	out := make([]room, len(cards))
 	for i, book := range cards {
 		spots[i].folder = book.Folder
 		if to, err := l.place(book.Tagged().Clean()); err == nil {
-			spots[i].want = path.Dir(to)
+			spots[i].want, out[i].name = path.Dir(to), path.Base(to)
 		}
 		for folder := range above(book.Folder) {
 			below[folder] = true
 		}
 	}
-	occupied, out, hidden := taken(spots), make([]room, len(cards)), shut.Set()
+	occupied, hidden := taken(spots), shut.Set()
 	for i, book := range cards {
-		out[i] = room{want: spots[i].want, taken: occupied[i], holds: below[book.Folder], shut: hidden.By(book.Folder)}
+		out[i] = room{want: spots[i].want, name: out[i].name, taken: occupied[i], holds: below[book.Folder], shut: hidden.By(book.Folder)}
 		if spots[i].want != "" {
 			out[i].shut = append(out[i].shut, hidden.By(spots[i].want)...)
 		}
@@ -245,15 +276,16 @@ func oneName(folder string) string {
 // with other books.
 type room struct {
 	want  string     // where it belongs, "" when the rules cannot tell
+	name  string     // of the m4b there
 	taken bool       // want is another's, see taken
 	holds bool       // others lie in the folder of the book
 	shut  model.Shut // folders nobody may look into, at either place
 }
 
-// hintsOf says of one book only what is known: a cover or a tag may lie in what
-// could not be read.
-func hintsOf(book model.BookEntry, at room) []model.BookHint {
-	out := folderHints(book, at)
+// hintsOf adds to out what is known of one book, no more: a cover or a tag may lie in
+// what could not be read.
+func hintsOf(out []model.BookHint, book model.BookEntry, at room) []model.BookHint {
+	out = append(out, folderHints(book, at)...)
 	add := func(kind model.HintKind) { out = append(out, model.BookHint{Kind: kind, Book: book}) }
 	if at.want == "" && !book.Again {
 		add(model.BookHintNoPath)
