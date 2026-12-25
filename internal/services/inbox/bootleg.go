@@ -27,8 +27,8 @@ type bootleg struct {
 
 // readBootleg reads a folder of bootleg that is new or written to since it
 // was read. As in the catalogue, the first readable track names the album.
-// A state of the folder nothing can be read of is kept too, without names,
-// so no pass reads and logs it again.
+// A read that fails without one readable track is not kept, so the next
+// pass tries again: the drive may be gone only for a moment.
 func (s *Service) readBootleg(unit model.Found) {
 	if _, ok := s.asRead(unit); ok {
 		return
@@ -39,8 +39,13 @@ func (s *Service) readBootleg(unit model.Found) {
 		slog.Warn("read the tags of a bootleg", "folder", unit.Folder, "err", err)
 	}
 
+	i := slices.IndexFunc(found.Tracks, func(t model.Track) bool { return t.Problem == "" })
+	if i < 0 && err != nil {
+		return
+	}
+
 	read := bootleg{unit: unit, sound: model.SoundOf(found.Tracks, 0)}
-	if i := slices.IndexFunc(found.Tracks, func(t model.Track) bool { return t.Problem == "" }); i >= 0 {
+	if i >= 0 {
 		tags := found.Tracks[i].Tags
 		artist := wrkit.Get(tags, model.TagAlbumArtist)
 		if artist == "" {
