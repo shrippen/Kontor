@@ -2,5 +2,7 @@
 
 package repos_test
 
-// raceSlowdown is 1 without the race detector.
-const raceSlowdown = 1
+import "testing"
+
+// skipRaced leaves a test of speed to the run without the race detector.
+func skipRaced(*testing.T) {}
