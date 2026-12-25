@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	// pictureField names a cover of Audible by its sum.
+	// pictureField names a cover of a service by its sum.
 	pictureField = "bild"
 	// seenField has books.Arrival.Seen of the page.
 	seenField = "gesehen"
@@ -118,7 +118,7 @@ func (s *server) ownBook(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// offeredCover is the address of Kontor's copy of a cover of Audible.
+// offeredCover is the address of Kontor's copy of a cover of a service.
 func offeredCover(folder, sum string) string {
 	return arrivalPath + "/cover?" + url.Values{folderField: {folder}, pictureField: {sum}}.Encode()
 }

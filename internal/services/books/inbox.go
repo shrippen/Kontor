@@ -52,6 +52,7 @@ type Inbox struct {
 	// Asks is the queue for what is asked of the services, beside the long joining.
 	Asks        *jobs.Queue
 	Audible     Audible
+	Covers      Covers
 	Audnexus    Audnexus
 	MusicBrainz MusicBrainz
 	// Fixes is the queue for what is put right in the libraries: many books at

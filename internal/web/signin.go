@@ -8,8 +8,13 @@ import (
 	"kontor/internal/services/auth"
 )
 
-// cookieName holds the sign-in token.
-const cookieName = "kontor_session"
+// The cookie that holds the sign-in token, over HTTP and over HTTPS. A
+// browser takes a "__Host-" name only from HTTPS, with Secure, Path=/ and no
+// Domain: no HTTP page and no other hostname can plant it.
+const (
+	cookieName     = "kontor_session"
+	hostCookieName = "__Host-" + cookieName
+)
 
 // signInPath shows and takes the password.
 const signInPath = "/anmelden"
@@ -51,11 +56,14 @@ type signInData struct {
 
 // signedIn tells whether the request carries a valid sign-in.
 func (s *server) signedIn(r *http.Request) (bool, error) {
-	cookie, _ := r.Cookie(cookieName)
-	if cookie == nil {
-		return s.auth.SignedIn("")
+	// Any of that name counts: a neighbour can put one of its own first,
+	// e.g. a subdomain over HTTP, which must not lock the owner out.
+	for _, cookie := range r.CookiesNamed(sessionName(r)) {
+		if ok, err := s.auth.SignedIn(cookie.Value); ok || err != nil {
+			return ok, err
+		}
 	}
-	return s.auth.SignedIn(cookie.Value)
+	return false, nil
 }
 
 // signInPage sends who is signed in already to the shelf, as the page
@@ -95,20 +103,45 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", MaxAge: int(auth.Lasting.Seconds()),
+	http.SetCookie(w, &http.Cookie{Name: sessionName(r), Value: token, Path: "/", MaxAge: int(auth.Lasting.Seconds()),
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (s *server) signOut(w http.ResponseWriter, r *http.Request) {
-	if cookie, _ := r.Cookie(cookieName); cookie != nil {
-		if err := s.auth.SignOut(cookie.Value); err != nil {
+	names := []string{sessionName(r)}
+	// Over HTTPS a plain cookie that is still there goes too.
+	if _, err := r.Cookie(cookieName); err == nil && secure(r) {
+		names = append(names, cookieName)
+	}
+
+	for _, name := range names {
+		if err := s.endSession(w, r, name); err != nil {
 			s.fail(w, err)
 			return
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
 	http.Redirect(w, r, signInPath, http.StatusSeeOther)
+}
+
+// endSession ends the sign-in of every cookie with this name and removes it.
+func (s *server) endSession(w http.ResponseWriter, r *http.Request, name string) error {
+	for _, cookie := range r.CookiesNamed(name) {
+		if err := s.auth.SignOut(cookie.Value); err != nil {
+			return err
+		}
+	}
+	http.SetCookie(w, &http.Cookie{Name: name, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+	return nil
+}
+
+// sessionName is the only cookie that counts for this request. Over HTTPS a
+// plain one is ignored, as any service on this hostname could have set it.
+func sessionName(r *http.Request) string {
+	if secure(r) {
+		return hostCookieName
+	}
+	return cookieName
 }
 
 // secure tells whether the browser came over HTTPS, also behind a proxy.

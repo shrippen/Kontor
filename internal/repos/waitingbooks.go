@@ -191,7 +191,7 @@ func did(res sql.Result, err error) (bool, error) {
 	return n > 0, err
 }
 
-// Cover is a picture of Audible: whole, and small for the page.
+// Cover is a picture of a service: whole, and small for the page.
 type Cover struct {
 	Sum            string // of Picture
 	Picture, Thumb []byte
@@ -257,7 +257,7 @@ func (r *WaitingBooks) SetPlan(folder, work string, plan int64) error {
 	return err
 }
 
-// Cover is a picture of Audible kept for a book, whole and small; empty if
+// Cover is a picture of a service kept for a book, whole and small; empty if
 // there is none with this sum.
 func (r *WaitingBooks) Cover(folder, sum string) (picture, thumb []byte, err error) {
 	err = r.db.QueryRow("SELECT picture, thumb FROM waiting_covers WHERE folder = ? AND sum = ?", folder, sum).Scan(&picture, &thumb)
