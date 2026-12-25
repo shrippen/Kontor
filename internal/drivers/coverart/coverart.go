@@ -96,7 +96,7 @@ func New(client *http.Client, version string) *Client {
 	return &Client{
 		client:   client,
 		deadline: timeout,
-		amazon: source{agent: amazonAgent, limiter: limit(), has: func(host string) bool { return slices.Contains(pictureHosts, host) }},
+		amazon:   source{agent: amazonAgent, limiter: limit(), has: func(host string) bool { return slices.Contains(pictureHosts, host) }},
 		archive: source{agent: "kontor/" + version, limiter: limit(), plain: plainRaised, has: func(host string) bool {
 			return host == archiveAPI || host == archiveOrg || strings.HasSuffix(host, "."+archiveOrg)
 		}},
