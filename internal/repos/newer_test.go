@@ -79,14 +79,13 @@ func quick(t *testing.T, changes *repos.Changes, back []model.Change) {
 	if err != nil || got != 0 {
 		t.Errorf("change %d, %v, want none", got, err)
 	}
-	if took > limit {
+	if !raced && took > limit {
 		t.Errorf("took %s", took)
 	}
 }
 
 // The question before an undo is quick, however long the history.
 func TestNewerQuick(t *testing.T) {
-	skipRaced(t)
 	const files = 12
 	var imported, moved model.Change
 	changes := invented(t, func(h history) {
@@ -109,7 +108,6 @@ func TestNewerQuick(t *testing.T) {
 
 // Even when all imports lay where a run took its books from.
 func TestNewerQuickNear(t *testing.T) {
-	skipRaced(t)
 	const books, files = 3000, 4
 	var moves []model.Change
 	changes := invented(t, func(h history) {
