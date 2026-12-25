@@ -15,25 +15,25 @@ func FolderForm(folder string) string { return norm.NFC.String(folder) }
 // SameFolder says whether two paths name the same folder.
 func SameFolder(a, b string) bool { return FolderForm(a) == FolderForm(b) }
 
-// AnyCaseForm is FolderForm for any case of letters. A name of the path that is
-// not in UTF-8 stays as it is: ToLower would make all its odd bytes the same.
-func AnyCaseForm(folder string) string {
-	names := strings.Split(FolderForm(folder), "/")
-	for i, name := range names {
-		if utf8.ValidString(name) {
-			names[i] = strings.ToLower(name)
-		}
-	}
-	return strings.Join(names, "/")
+// SameAnyCase is SameFolder for any case of letters: a file system may treat
+// both as one folder. A name of the path that is not in UTF-8 is taken as it is,
+// the same only byte by byte.
+func SameAnyCase(a, b string) bool {
+	return slices.EqualFunc(strings.Split(a, "/"), strings.Split(b, "/"), sameLetters)
 }
 
-// SameAnyCase is SameFolder for any case of letters: a file system may treat
-// both as one folder. Names not in UTF-8 are the same only byte by byte.
-func SameAnyCase(a, b string) bool {
-	return slices.EqualFunc(strings.Split(a, "/"), strings.Split(b, "/"), func(x, y string) bool {
-		if !utf8.ValidString(x) || !utf8.ValidString(y) {
-			return x == y
-		}
-		return strings.EqualFold(FolderForm(x), FolderForm(y))
-	})
+// sameLetters compares one name of a path in several ways, as none does all:
+// as written, only taken apart "T̈" is the capital of "ẗ", and only ToLower pairs
+// "İ" with "i".
+func sameLetters(x, y string) bool {
+	if !utf8.ValidString(x) || !utf8.ValidString(y) {
+		return x == y
+	}
+	//lint:ignore SA6005 EqualFold does not pair "İ" with "i"
+	return strings.EqualFold(x, y) || strings.ToLower(x) == strings.ToLower(y) ||
+		strings.EqualFold(norm.NFD.String(x), norm.NFD.String(y)) || lowered(x) == lowered(y)
 }
+
+// lowered is a name in small letters, put together again: of "İ" with an accent
+// "i" and the accent are left, which are one sign.
+func lowered(name string) string { return FolderForm(strings.ToLower(FolderForm(name))) }

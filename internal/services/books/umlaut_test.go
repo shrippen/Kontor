@@ -9,6 +9,7 @@ import (
 
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
+	"kontor/internal/testkit"
 )
 
 // "Hörbücher" as the settings name it, each umlaut one sign, and as macOS writes
@@ -75,6 +76,28 @@ func TestUmlautFolderUnread(t *testing.T) {
 	w.pass(t)
 	if why := w.shelves[novels].unseen.Load(); why == nil {
 		t.Error("nothing is told")
+	}
+}
+
+// Audio files in the folder of the library itself are no book, however it is
+// written.
+func TestUmlautFolderLoose(t *testing.T) {
+	w := newUmlautIntake(t)
+	testkit.Audio(t, w.path(macShelf+"/1.mp3"), nil)
+	w.pass(t)
+	if found := w.arrival(t, macShelf); found.Problem != model.BookLoose {
+		t.Errorf("problem %q", found.Problem)
+	}
+}
+
+// Letters whose case the music takes as one, the audiobooks do too.
+func TestLibraryOfOtherLetters(t *testing.T) {
+	w := newIntake(t)
+	for inbox, folder := range map[string]string{"auto/t\u0308x": "auto/T\u0308x", "auto/\u0130x": "auto/ix"} {
+		w.shelves[novels].Inbox = inbox
+		if w.libraryOf(folder) == nil {
+			t.Errorf("%+q is not taken for %+q", folder, inbox)
+		}
 	}
 }
 

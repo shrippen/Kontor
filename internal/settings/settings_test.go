@@ -275,4 +275,15 @@ func TestLibraryInbox(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "novels and plays") {
 		t.Errorf("one name written two ways: %v", err)
 	}
+
+	// The same letters in another case, as the inboxes take them.
+	for a, b := range map[string]string{
+		"t\u0308x":                       "T\u0308x",
+		"\u03bb\u03bf\u03b3\u03bf\u03c2": "\u039b\u039f\u0393\u039f\u03a3",
+		"\u0130x":                        "ix",
+	} {
+		if _, err = load(t, folders+entry("novels", "/b/"+a)+entry("plays", "/c/"+b)); err == nil || !strings.Contains(err.Error(), "novels and plays") {
+			t.Errorf("%+q and %+q: %v", a, b, err)
+		}
+	}
 }
