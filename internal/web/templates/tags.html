@@ -3,7 +3,8 @@
 <p class="sub"><a href="{{albumURL .Album.Folder}}?reiter=tags">{{.Album.Title}}{{if .Album.Artist}} – {{.Album.Artist}}{{end}}</a></p></div></div>
 <div class="stack">
 {{if .Same}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}
-{{if .Edit.Failed}}<p class="callout callout-warn">{{t $l "history.refused" (editError $l .Edit.Failed)}}</p>{{end}}
+{{if .Unread}}<p class="callout">{{t $l "edit.unread"}}</p>
+{{else if .Edit.Failed}}<p class="callout callout-warn">{{t $l "history.refused" (editError $l .Edit.Failed)}}</p>{{end}}
 {{if .Edit.Waiting}}<p class="callout" aria-live="polite">{{t $l "edit.waiting"}} <a href="{{editURL .Album.Folder}}">{{t $l "edit.reload"}}</a></p>
 {{else if not .Edit.Can}}<p class="callout">{{t $l "edit.off"}}</p>
 {{else if and .Edit.Planned (not .Fresh)}}
