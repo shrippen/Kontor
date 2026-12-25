@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"kontor/internal/db"
 	"kontor/internal/drivers/acoustid"
@@ -123,6 +124,7 @@ type app struct {
 	auth    *auth.Service
 	refresh *library.Refresh // nil: Navidrome is not told
 	source  *musicbrainz.Client
+	running sync.WaitGroup // what serve has started and waits for
 }
 
 func configDir() string {

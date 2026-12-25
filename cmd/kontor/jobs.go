@@ -37,7 +37,7 @@ const (
 func (a *app) noteCut(ctx context.Context) {
 	tick := time.NewTicker(cutLook)
 	defer tick.Stop()
-	for {
+	for ctx.Err() == nil {
 		if err := a.changes.NoteCut(); err != nil {
 			slog.Error("look for interrupted changes", "err", err)
 		}
@@ -56,7 +56,7 @@ func (a *app) rescan(ctx context.Context) {
 	tick := time.NewTicker(a.set.ScanEvery)
 	defer tick.Stop()
 	books := a.followMusic(ctx)
-	for {
+	for ctx.Err() == nil {
 		result, err := a.scan(ctx)
 		if err != nil && ctx.Err() == nil {
 			slog.Error("scan the library", "err", err)
@@ -78,7 +78,7 @@ func (a *app) rescan(ctx context.Context) {
 // holds up neither the music nor the others.
 func (a *app) followMusic(ctx context.Context) (next func()) {
 	for library, wake := range a.due {
-		go a.rescanBooks(ctx, library, wake)
+		a.running.Go(func() { a.rescanBooks(ctx, library, wake) })
 	}
 	return func() {
 		for _, wake := range a.due {
@@ -118,6 +118,9 @@ func (a *app) rescanBooks(ctx context.Context, library string, wake <-chan struc
 		case <-wake:
 		}
 		a.books.AwaitFix(ctx, library) // each book it does rings again
+		if ctx.Err() != nil {
+			return
+		}
 		result, err := a.scanBooks(ctx, library)
 		if err != nil && ctx.Err() == nil {
 			slog.Error("scan the audiobooks", "err", err)
@@ -218,7 +221,7 @@ func newWatch(d *sql.DB, mb *musicbrainz.Client, in *inbox.Service, getter watch
 // after the other; nothing while the read-only switch is on. The example of the
 // path rules changes nothing and has its own queue, so no music waits for it.
 func (a *app) work(ctx context.Context) {
-	go a.examples.Serve(ctx)
+	a.start(ctx, a.examples.Serve)
 	if a.set.ReadOnly {
 		return
 	}
@@ -228,28 +231,13 @@ func (a *app) work(ctx context.Context) {
 // workBooks is work for the audiobooks, whose joining takes long. The looks around
 // the books change nothing, so they go on while read-only.
 func (a *app) workBooks(ctx context.Context) {
-	go a.looks.Serve(ctx)
+	a.start(ctx, a.looks.Serve)
 	if a.set.ReadOnly {
 		return
 	}
-	go a.asks.Serve(ctx)
-	go a.fixes.Serve(ctx)
+	a.start(ctx, a.asks.Serve)
+	a.start(ctx, a.fixes.Serve)
 	a.joins.Serve(ctx)
-}
-
-// getAlbums runs the downloads of the plugins beside the server. stop ends
-// them and returns once no plugin is left.
-func (a *app) getAlbums(ctx context.Context) (stop func()) {
-	ctx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		a.fetch.Serve(ctx)
-	}()
-	return func() {
-		cancel()
-		<-done
-	}
 }
 
 // newRefresh tells Navidrome about changes (A-07), or is nil: no address,

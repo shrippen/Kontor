@@ -276,3 +276,34 @@ func TestPreviewJobLooks(t *testing.T) {
 		t.Errorf("%s, problem %q", got, w.row(t, folder).Problem)
 	}
 }
+
+// Told to stop while it imports, a pass begins no further album.
+func TestPassStopsImporting(t *testing.T) {
+	const sea = "33333333-2222-3333-4444-555555555555"
+	w := newWait(t)
+	w.answers = map[string]string{}
+	must(t, change.Libraries{model.MusicLibrary: w.changes}.Adopt(model.MusicLibrary))
+	for folder, album := range map[string]struct{ name, id string }{"auto/One": {"Fog", foggy}, "auto/Two": {"Sea", sea}} {
+		w.answers["/release/"+album.id] = `{"id":"` + album.id + `","title":"` + album.name + `","date":"2001",` + byAnn + `,"media":[` + disc("1", "One") + `]}`
+		testkit.Audio(t, filepath.Join(w.folders[model.RootInbox], folder, "01.flac"), model.Tags{"ALBUM": {album.name}, "ARTIST": {"Ann"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}})
+		w.sure(t, folder)
+		row := w.row(t, folder)
+		row.Candidates = []model.Candidate{{ReleaseID: album.id, Match: 99}}
+		must(t, w.matches.Set(row))
+		// The answer is kept: the import asks nobody who could hear the stop.
+		_, err := w.release(context.Background(), album.id, askKept)
+		must(t, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	imports := 0
+	w.changes.OnApplied(func([]string) {
+		imports++
+		cancel()
+	})
+
+	err := w.Pass(ctx, time.Now().Add(time.Hour), AlsoImport)
+	if !errors.Is(err, context.Canceled) || imports != 1 {
+		t.Errorf("%d imports, %v", imports, err)
+	}
+}

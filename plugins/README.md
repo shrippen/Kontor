@@ -36,8 +36,8 @@ Kontor dafür `***`, außer bei Feldern, die `describe` mit `"secret":false` nen
 
 - Umgebungsvariablen nur `PATH`, `HOME` (`<plugin>/data`, für eigene Dateien) und `LANG`.
 - Arbeitsordner ist der Plugin-Ordner.
-- Eigene Prozessgruppe. Bei Abbruch `SIGTERM` an die Gruppe, nach 10 s `SIGKILL`. Nach `done`
-  bleiben 10 s zum Beenden. Was danach noch in der Gruppe läuft, wird beendet.
+- Eigene Prozessgruppe. Bei Abbruch `SIGTERM` an die Gruppe, nach 4 s `SIGKILL`. Nach `done`
+  bleiben 4 s zum Beenden. Was danach noch in der Gruppe läuft, wird beendet.
 
 | Befehl | Zeitlimit |
 |---|---|

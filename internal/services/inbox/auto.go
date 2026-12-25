@@ -47,6 +47,12 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 		return err
 	}
 	for _, f := range ready(found, current, now, s.rules) {
+		// Stopped: no further album. One whose answers are kept asks nobody
+		// who would tell.
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+
 		// A preview of the owner holds the folder: it waits for "Einlagern".
 		planned, err := s.changes.Planned(f.Folder)
 		if err != nil {
