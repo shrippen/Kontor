@@ -30,7 +30,7 @@ const short = 64 << 10
 // M4A, M4B and WAV: there they may be silence.
 // Other formats are always Whole.
 func check(abs string) (model.Damage, error) {
-	f, err := os.Open(abs)
+	f, err := files.Open(abs)
 	if err != nil {
 		return model.Whole, err
 	}

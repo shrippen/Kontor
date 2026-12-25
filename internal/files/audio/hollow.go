@@ -15,7 +15,7 @@ import (
 //
 //	ftyp, moov (with the tags), mdat (sound) ─► ftyp, moov, mdat (empty)
 func Hollow(from, to string) error {
-	in, err := os.Open(from)
+	in, err := open(from)
 	if err != nil {
 		return err
 	}

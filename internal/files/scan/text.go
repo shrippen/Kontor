@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"os"
 	"strings"
 	"unicode/utf8"
 
@@ -75,7 +74,7 @@ func raw(folders files.Folders, place model.Place) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	file, err := os.Open(abs)
+	file, err := files.Open(abs)
 	if err != nil {
 		return nil, err
 	}

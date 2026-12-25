@@ -224,7 +224,7 @@ func (s *Service) carry(ctx context.Context, f model.Found, to string) error {
 	f.Problem, f.Existing = "", ""
 	// The row shows at once: a bootleg warns of the library with it.
 	if isBootleg(to) {
-		s.readBootleg(f)
+		_ = s.readBootleg(f) // said there
 	}
 	return s.matches.Set(f)
 }

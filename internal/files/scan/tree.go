@@ -15,9 +15,8 @@ import (
 	"kontor/internal/model"
 )
 
-// ErrOdd is a link, a pipe or the like: it cannot be read like a file, or not
-// be moved like one.
-var ErrOdd = errors.New("a link, or neither a file nor a folder")
+// ErrOdd is files.ErrOdd.
+var ErrOdd = files.ErrOdd
 
 // errGone is no fs.ErrNotExist, which says that the folder asked for is not there.
 var errGone = errors.New("it went while Kontor looked")

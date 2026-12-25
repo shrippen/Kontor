@@ -148,7 +148,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	case ctx.Err() != nil:
 		return notAsked, ctx.Err()
 	case errors.As(err, new(*folderError)):
-		f.Problem, out = err.Error(), notAsked
+		f.Problem, out = problemOf(err), notAsked
 	case err != nil:
 		slog.Warn("search inbox folder again", "folder", f.Folder, "err", err)
 		s.miss(before, now, taken)
@@ -213,6 +213,16 @@ func (s *Service) askSearch(folder string) error {
 func (s *Service) searchLocked(ctx context.Context, f model.Found) error {
 	_, state, err := s.changes.Tried(f.Folder)
 	if err != nil || !askable(state) {
+		return err
+	}
+	// Nothing to search while the pipe is there; once gone, as a new folder.
+	if (Result{Found: f}).Odd() != "" {
+		gone, err := s.lookAgain(f)
+		if err != nil || gone.Problem != "" {
+			return err
+		}
+		unit := model.Found{Folder: f.Folder, Changed: f.Changed, Files: f.Files, Bytes: f.Bytes}
+		_, err = s.store(ctx, unit, gone, time.Now())
 		return err
 	}
 	_, err = s.searchAgain(ctx, f, time.Now(), max(f.Tries, 1), askAnew) // searched now, also after a move
