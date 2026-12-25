@@ -11,6 +11,7 @@ import (
 
 	"kontor/internal/drivers/audible"
 	"kontor/internal/drivers/audnexus"
+	"kontor/internal/drivers/coverart"
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files"
 	"kontor/internal/model"
@@ -42,7 +43,7 @@ func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*pa
 	}
 	out := books.New(libraries)
 	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queues.joins, Fixes: queues.fixes, Looks: queues.looks, Quiet: set.QuietFor,
-		Asks: queues.asks, Audible: audible.New(nil), Audnexus: audnexus.New(nil), MusicBrainz: mb}
+		Asks: queues.asks, Audible: audible.New(nil), Covers: coverart.New(nil, version), Audnexus: audnexus.New(nil), MusicBrainz: mb}
 	if len(libraries) > 0 {
 		program, err := ffmpeg.New(ffmpeg.Program)
 		if err != nil {

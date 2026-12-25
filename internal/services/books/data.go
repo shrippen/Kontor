@@ -12,6 +12,7 @@ import (
 
 	"kontor/internal/drivers/audible"
 	"kontor/internal/drivers/audnexus"
+	"kontor/internal/drivers/coverart"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -59,10 +60,15 @@ var (
 	ErrASIN = errors.New("not an ASIN: ten letters and digits")
 )
 
-// Audible finds books by author and title, and loads covers (drivers/audible).
+// Audible finds books by author and title (drivers/audible).
 type Audible interface {
 	Search(ctx context.Context, author, title, shop string) ([]model.Book, error)
-	Cover(ctx context.Context, address string) ([]byte, error)
+}
+
+// Covers loads covers (drivers/coverart).
+type Covers interface {
+	Amazon(ctx context.Context, address string) ([]byte, error)
+	Front(ctx context.Context, release, group string) ([]byte, error)
 }
 
 // Audnexus tells all of one book, and its chapters (drivers/audnexus).
@@ -74,7 +80,7 @@ type Audnexus interface {
 // MusicBrainz finds releases of books, and reads one (drivers/musicbrainz).
 type MusicBrainz interface {
 	SearchBooks(ctx context.Context, author, title string) ([]model.BookHit, error)
-	Book(ctx context.Context, id string) (model.Book, model.BookChapters, error)
+	Book(ctx context.Context, id string) (model.Book, model.BookChapters, string, error)
 }
 
 // Reason is why a service was asked in vain; the page has a text for each.
@@ -94,13 +100,13 @@ func reasonOf(err error) Reason {
 	switch {
 	case err == nil:
 		return ""
-	case errors.Is(err, audible.ErrBusy), errors.Is(err, audnexus.ErrBusy):
+	case errors.Is(err, audible.ErrBusy), errors.Is(err, audnexus.ErrBusy), errors.Is(err, coverart.ErrBusy):
 		return reasonBusy
 	case errors.Is(err, audible.ErrAnswer), errors.Is(err, audnexus.ErrAnswer), errors.Is(err, musicbrainz.ErrAnswer):
 		return reasonAnswer
 	case errors.Is(err, audnexus.ErrUnknown), errors.Is(err, musicbrainz.ErrNotFound):
 		return reasonUnknown
-	case errors.Is(err, audible.ErrPicture):
+	case errors.Is(err, coverart.ErrPicture):
 		return reasonPicture
 	case errors.Is(err, errOwn):
 		return reasonOwn
@@ -193,7 +199,8 @@ func (s *Service) AskBook(folder string, edits Edits, asin string) error {
 }
 
 // AskRelease keeps the edits and queues reading what MusicBrainz says of the
-// release with this ID. It has no ASIN, description or cover to offer.
+// release with this ID, with the cover the Cover Art Archive has for it. It
+// has no ASIN or description to offer.
 func (s *Service) AskRelease(folder string, edits Edits, release string) error {
 	return s.ask(folder, edits, model.FromMusicBrainz, func(now Arrival) (question, error) {
 		id, ok := musicbrainz.ReleaseID(release)
@@ -201,7 +208,7 @@ func (s *Service) AskRelease(folder string, edits Edits, release string) error {
 			return nil, ErrOffer // no page shows such a hit
 		}
 		return func(ctx context.Context, _ string) (answer, error) {
-			found, chapters, err := s.in.MusicBrainz.Book(ctx, id)
+			found, chapters, group, err := s.in.MusicBrainz.Book(ctx, id)
 			if err != nil {
 				return answer{}, err
 			}
@@ -212,7 +219,9 @@ func (s *Service) AskRelease(folder string, edits Edits, release string) error {
 			if now.Joins {
 				offerChapters(offer, chapters.Chapters, chapters.Length)
 			}
-			return answer{note: func(book *model.WaitingBook) { book.Offer = offer }}, nil
+			covers := s.loadFront(ctx, offer, id, group)
+			// Cut short, what is missing did not fail.
+			return answer{func(book *model.WaitingBook) { book.Offer = offer }, covers}, ctx.Err()
 		}, nil
 	})
 }

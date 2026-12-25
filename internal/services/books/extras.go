@@ -10,18 +10,18 @@ import (
 	"reflect"
 	"time"
 
-	"kontor/internal/drivers/audible"
+	"kontor/internal/drivers/coverart"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 )
 
-// The cover of Audible, and the chapters of either service. The rest of an
+// The cover of either service, and the chapters of either service. The rest of an
 // answer counts without them, and the browser never loads from there: the page
 // shows Kontor's copy.
 //
-//	AskBook ─► offer, with chapters ──Take─► chosen: key of the m4b (build.go)
-//	    └────► picture in the database ──Take─► draft.Cover: cover.jpg beside it
+//	AskBook, AskRelease ─► offer, with chapters ──Take─► chosen: key of the m4b (build.go)
+//	           └─────────► picture in the database ──Take─► draft.Cover: cover.jpg beside it
 
 // Fields that are no text.
 const (
@@ -37,22 +37,37 @@ const (
 	maxAddress  = 1000 // characters
 )
 
-// loadCover loads the picture at an address and notes its sum in the offer: one
-// address may have another picture tomorrow.
+// loadCover loads the picture at an address Audible names into the offer.
 func (s *Service) loadCover(ctx context.Context, offer *model.BookOffer, address string) []repos.Cover {
 	if address == "" {
 		return nil
 	}
-	var picture, thumb []byte
-	err := error(audible.ErrPicture)
-	if len(address) <= maxAddress {
-		picture, err = s.in.Audible.Cover(ctx, address)
+	if len(address) > maxAddress {
+		return keepCover(offer, nil, coverart.ErrPicture)
 	}
+	picture, err := s.in.Covers.Amazon(ctx, address)
+	return keepCover(offer, picture, err)
+}
+
+// loadFront loads what the Cover Art Archive has for a release or its group
+// into the offer. None is no failure.
+func (s *Service) loadFront(ctx context.Context, offer *model.BookOffer, release, group string) []repos.Cover {
+	picture, err := s.in.Covers.Front(ctx, release, group)
+	if err == nil && picture == nil {
+		return nil
+	}
+	return keepCover(offer, picture, err)
+}
+
+// keepCover notes the sum of a loaded picture in the offer, as one address may
+// have another picture tomorrow, or why there is none.
+func keepCover(offer *model.BookOffer, picture []byte, err error) []repos.Cover {
+	var thumb []byte
 	if err == nil {
 		thumb = scan.Small(picture).Thumb
 	}
 	if err == nil && len(thumb) == 0 {
-		err = audible.ErrPicture // broken behind its head
+		err = coverart.ErrPicture // broken behind its head
 	}
 	if err != nil {
 		offer.NoCover = string(reasonOf(err))
@@ -111,14 +126,31 @@ func chaptersFit(book model.WaitingBook, chapters *model.BookChapters) bool {
 // Extra is a cover or chapters to choose. Preset says those of the service are marked.
 type Extra struct{ Preset bool }
 
-// CoverChoice is the cover to choose, or nil. Audible's is marked if the book
-// has none, or one of Audible already.
+// CoverChoice is the cover to choose, or nil. The offer's is marked if the
+// book has none, or one of the same service already.
 func (a Arrival) CoverChoice() *Extra {
 	if a.Offer == nil || a.Offer.Cover == "" {
 		return nil
 	}
+	mine := a.Wanted()
+	if mine.Cover != "" {
+		return &Extra{Preset: a.KeptCover() == ""}
+	}
 	refused := a.Taken != nil && a.Taken.Cover == a.Offer.Cover
-	return &Extra{Preset: a.Wanted().Cover != "" || a.CoverFrom == "" && !refused}
+	return &Extra{Preset: a.CoverFrom == "" && !refused}
+}
+
+// KeptCover is the sum of a cover taken from another service than the offer's,
+// or "". The page offers to keep it, and marks that.
+func (a Arrival) KeptCover() string {
+	if a.Offer == nil {
+		return ""
+	}
+	mine := a.Wanted()
+	if mine.Cover == a.Offer.Cover || mine.CoverBy == a.Offer.Service {
+		return ""
+	}
+	return mine.Cover
 }
 
 // ChapterChoice are the chapters to choose, or nil. Its own are marked,
@@ -147,7 +179,7 @@ const (
 	sourceOwn         Source = "" // the files, or what the owner entered
 	sourceAudible     Source = "audible"
 	sourceMusicBrainz Source = "musicbrainz"
-	sourceKept        Source = "kept" // Arrival.KeptChapters
+	sourceKept        Source = "kept" // Arrival.KeptCover, Arrival.KeptChapters
 )
 
 // sourceOf is what the page marks to take from an offer of a service.
@@ -250,10 +282,10 @@ func (p Picks) extras(book model.WaitingBook, draft *model.Book) *model.BookChap
 	cover, coverPicked := p.From[fieldCover]
 	chapters, chaptersPicked := p.From[fieldChapters]
 	theirs := sourceOf(book.Offer.Service)
-	if coverPicked && now.CoverChoice() != nil {
-		draft.Cover = ""
+	if coverPicked && cover != sourceKept && now.CoverChoice() != nil {
+		draft.Cover, draft.CoverBy = "", ""
 		if cover == theirs {
-			draft.Cover = book.Offer.Cover
+			draft.Cover, draft.CoverBy = book.Offer.Cover, book.Offer.Service
 		}
 	}
 	if chaptersPicked && chapters != sourceKept && now.ChapterChoice() != nil {
@@ -279,7 +311,7 @@ func (s *Service) TakeOwn(folder string, edits Edits, shown string, what BookFie
 		switch what {
 		case fieldCover:
 			draft := book.Wanted()
-			draft.Cover = ""
+			draft.Cover, draft.CoverBy = "", ""
 			redraft(book, draft)
 		case fieldChapters:
 			rechapter(book, nil)
@@ -309,7 +341,7 @@ func rechapter(book *model.WaitingBook, chosen *model.BookChapters) {
 	}
 }
 
-// OfferedCover returns the small copy of a cover of Audible Kontor keeps for a
+// OfferedCover returns the small copy of a cover of a service Kontor keeps for a
 // book, by the sum of the picture; empty if there is none.
 func (s *Service) OfferedCover(folder, sum string) ([]byte, error) {
 	if s.in == nil {

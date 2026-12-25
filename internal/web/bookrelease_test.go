@@ -21,6 +21,7 @@ const releaseID = "11111111-2222-3333-4444-555555555555"
 
 // fakeBrainz has one release, or fails.
 type fakeBrainz struct {
+	front    []byte // at the Cover Art Archive; nil: it has none
 	err      error
 	chapters model.BookChapters
 }
@@ -31,8 +32,18 @@ func (f *fakeBrainz) SearchBooks(context.Context, string, string) ([]model.BookH
 	return []model.BookHit{{Book: book, ID: releaseID, Country: "DE", Format: "CD + CD", Tracks: 24}, one}, f.err
 }
 
-func (f *fakeBrainz) Book(context.Context, string) (model.Book, model.BookChapters, error) {
-	return model.Book{Title: "Fog <i>&", Narrators: []string{"<script>Eve"}, Date: "2004"}, f.chapters, f.err
+// fakeCovers is Amazon's pictures with the archive's.
+type fakeCovers struct {
+	*fakeAudible
+	brainz *fakeBrainz
+}
+
+func (f fakeCovers) Front(context.Context, string, string) ([]byte, error) {
+	return f.brainz.front, nil
+}
+
+func (f *fakeBrainz) Book(context.Context, string) (model.Book, model.BookChapters, string, error) {
+	return model.Book{Title: "Fog <i>&", Narrators: []string{"<script>Eve"}, Date: "2004"}, f.chapters, "", f.err
 }
 
 // Search, choice, fields, as with Audible: the page names MusicBrainz, and an
@@ -163,4 +174,26 @@ func TestArrivalReleaseUnasked(t *testing.T) {
 			}
 		}
 	}
+}
+
+// The cover that comes with a release is named as the archive's, offered,
+// taken and in the preview.
+func TestArrivalReleaseCover(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	mb := &fakeBrainz{front: testkit.Cover(t)}
+	a.askBoth(t, mb)
+	fog, form := arrivalAt("", fogArrival), fogForm()
+	form.Set("release", releaseID)
+	a.send(t, "holen", form)
+	body := a.page(t, fog, `name="aus.cover" value="musicbrainz"`, "Cover Art Archive</span>")
+	if strings.Contains(body, `src="https:`) {
+		t.Error("a picture from elsewhere")
+	}
+
+	form = a.window(t)
+	form.Set("angebot", releaseID)
+	form.Set("aus.cover", "musicbrainz")
+	a.send(t, "uebernehmen", form)
+	a.page(t, fog, "Von Cover Art Archive übernommen")
 }

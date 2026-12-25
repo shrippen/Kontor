@@ -108,7 +108,7 @@ func TestBook(t *testing.T) {
    {"title":"Two","length":2000,"recording":{"relations":[{"type":"vocal","attributes":["spoken vocals"],"target-credit":"Old Gil","artist":{"name":"Gil"}}]}}]},
  {"tracks":[{"title":"Three","length":500,"recording":{"relations":[]}}]}]}`
 	var asked []*http.Request
-	book, chapters, err := bookServer(t, body, &asked).Book(context.Background(), "https://musicbrainz.org/release/"+id)
+	book, chapters, _, err := bookServer(t, body, &asked).Book(context.Background(), "https://musicbrainz.org/release/"+id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestBookSparse(t *testing.T) {
 	body := `{"id":"new","title":"Sea","text-representation":{"language":"mul"},
 "relations":[` + series("Tides", "") + `],"release-group":{"relations":[]},
 "media":[{"tracks":[{"title":"One","length":1000}]},{"tracks":[{"title":"Two","length":null}]}]}`
-	book, chapters, err := bookServer(t, body, nil).Book(context.Background(), id)
+	book, chapters, _, err := bookServer(t, body, nil).Book(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,14 +146,14 @@ func TestBookSparse(t *testing.T) {
 
 func TestBookErrors(t *testing.T) {
 	for name, body := range map[string]string{"broken": "<html>", "no title": `{"id":"` + id + `","title":" "}`} {
-		if _, _, err := bookServer(t, body, nil).Book(context.Background(), id); err == nil {
+		if _, _, _, err := bookServer(t, body, nil).Book(context.Background(), id); err == nil {
 			t.Errorf("%s: taken", name)
 		}
 	}
-	if _, _, err := server(t, "", http.StatusNotFound).Book(context.Background(), id); !errors.Is(err, ErrNotFound) {
+	if _, _, _, err := server(t, "", http.StatusNotFound).Book(context.Background(), id); !errors.Is(err, ErrNotFound) {
 		t.Errorf("unknown: %v", err)
 	}
-	if _, _, err := server(t, "").Book(context.Background(), "../artist/x"); !errors.Is(err, ErrID) {
+	if _, _, _, err := server(t, "").Book(context.Background(), "../artist/x"); !errors.Is(err, ErrID) {
 		t.Errorf("bad id: %v", err)
 	}
 }
@@ -170,7 +170,7 @@ func TestBookSkipsVideo(t *testing.T) {
 		track("Clip", "Bo", true) + `,` + track("[data track]", "Cy", false) + `]},
 {"format":"DVD-Video","tracks":[` + track("Making of", "Di", false) + `]},
 {"format":"Blu-ray","tracks":[{"title":"Film","length":null}]}]}`
-	book, chapters, err := bookServer(t, body, nil).Book(context.Background(), id)
+	book, chapters, _, err := bookServer(t, body, nil).Book(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestBookSkipsVideo(t *testing.T) {
 func TestBookEmptyMedium(t *testing.T) {
 	body := `{"id":"` + id + `","title":"Sea","media":[
 {"format":"CD","tracks":[{"title":"One","length":1000}]},{"format":"CD","track-count":0}]}`
-	book, chapters, err := bookServer(t, body, nil).Book(context.Background(), id)
+	book, chapters, _, err := bookServer(t, body, nil).Book(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestBookNarratorOnce(t *testing.T) {
 {"name":"Ann","joinphrase":" read by ","artist":{"id":"1"}},{"name":"Bob Ray","artist":{"id":"2"}}],
 "relations":[` + speaker("2", "Robert Ray", "") + `,` + speaker("1", "Ann Lee", "") + `,` +
 		speaker("3", "Gil", "Old Gil") + `,` + speaker("3", "Gil", "") + `,` + speaker("", "Di", "") + `,` + speaker("", "Eve", "") + `]}`
-	book, _, err := bookServer(t, body, nil).Book(context.Background(), id)
+	book, _, _, err := bookServer(t, body, nil).Book(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestNarratorHints(t *testing.T) {
 // An answer of another form is told apart from no answer.
 func TestBookAnswer(t *testing.T) {
 	for _, body := range []string{"<html>", `{}`} {
-		if _, _, err := bookServer(t, body, nil).Book(context.Background(), id); !errors.Is(err, ErrAnswer) {
+		if _, _, _, err := bookServer(t, body, nil).Book(context.Background(), id); !errors.Is(err, ErrAnswer) {
 			t.Errorf("book %s: %v", body, err)
 		}
 	}
@@ -238,5 +238,15 @@ func TestBookAnswer(t *testing.T) {
 	}
 	if hits, err := bookServer(t, `{"releases":[]}`, nil).SearchBooks(context.Background(), "Ann", "Fog"); err != nil || len(hits) != 0 {
 		t.Errorf("nothing found: %v, %v", hits, err)
+	}
+}
+
+// The cover may lie under the release group: its ID comes along, if it is one.
+func TestBookGroup(t *testing.T) {
+	for named, want := range map[string]string{id: id, "../x": "", "": ""} {
+		body := `{"title":"Fog","release-group":{"id":"` + named + `"}}`
+		if _, _, group, err := bookServer(t, body, nil).Book(context.Background(), id); err != nil || group != want {
+			t.Errorf("%q: %q, %v", named, group, err)
+		}
 	}
 }
