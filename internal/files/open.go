@@ -16,8 +16,17 @@ var ErrOdd = errors.New("a link, or neither a file nor a folder")
 // is ErrOdd: a pipe would be waited for without end. So the open does not wait,
 // and what was opened is looked at, not the name: that may change meanwhile.
 // files/audio has a copy: by internal/arch no block both may use is for files.
+//
+// A write lease, as a file server on this machine takes one, fails the open that
+// does not wait. An ordinary file is then opened again and waits for the holder;
+// a pipe put there between the look at the name and that open is waited for.
 func Open(path string) (*os.File, error) {
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOCTTY, 0)
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		if err = Ordinary(path); err == nil {
+			file, err = os.OpenFile(path, os.O_RDONLY|syscall.O_NOCTTY, 0)
+		}
+	}
 	// What a socket, or a device without its hardware, answers.
 	if errors.Is(err, syscall.ENXIO) || errors.Is(err, syscall.ENODEV) {
 		return nil, &fs.PathError{Op: "open", Path: path, Err: ErrOdd}
