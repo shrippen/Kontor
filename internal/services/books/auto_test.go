@@ -563,28 +563,30 @@ func TestAutoNext(t *testing.T) {
 // A book with a disc nobody may look into is not whole, so it waits, unasked. With the
 // right given it is taken in with that disc.
 func TestAutoShutDisc(t *testing.T) {
-	for name, mode := range map[string]os.FileMode{"shut": 0, "listed": 0o444} {
-		t.Run(name, func(t *testing.T) {
-			testkit.AsUser(t, func(t *testing.T) {
-				w, answers := newAuto(t)
-				for _, disc := range []string{"CD1", "CD2"} {
-					testkit.Audio(t, w.path(fogFolder+"/"+disc+"/1.mp3"), sureTags())
-				}
-				disc := w.path(fogFolder + "/CD2")
-				testkit.Close(t, disc)
-				must(t, os.Chmod(disc, mode))
-				w.watched(t)
-				w.watched(t)
-				if found := w.arrival(t, fogFolder); found.Problem != model.BookUnread || len(answers.asked) != 0 || w.onShelf(t) != "" {
-					t.Errorf("%q, asked %q, in the library: %s", found.Problem, answers.asked, w.onShelf(t))
-				}
+	testkit.AsUser(t, func(t *testing.T) {
+		for name, mode := range map[string]os.FileMode{"shut": 0, "listed": 0o444} {
+			t.Run(name, func(t *testing.T) { shutDisc(t, mode) })
+		}
+	})
+}
 
-				must(t, os.Chmod(disc, 0o755))
-				w.watched(t)
-				if trash := w.tree(t, novels, model.RootTrash); w.onShelf(t) != "Ann Lee/Fog/Fog.m4b" || len(trash) != 2 {
-					t.Errorf("in the library: %s, in the trash: %s", w.onShelf(t), names(trash))
-				}
-			})
-		})
+func shutDisc(t *testing.T, mode os.FileMode) {
+	w, answers := newAuto(t)
+	for _, disc := range []string{"CD1", "CD2"} {
+		testkit.Audio(t, w.path(fogFolder+"/"+disc+"/1.mp3"), sureTags())
+	}
+	disc := w.path(fogFolder + "/CD2")
+	testkit.Close(t, disc)
+	must(t, os.Chmod(disc, mode))
+	w.watched(t)
+	w.watched(t)
+	if found := w.arrival(t, fogFolder); found.Problem != model.BookUnread || len(answers.asked) != 0 || w.onShelf(t) != "" {
+		t.Errorf("%q, asked %q, in the library: %s", found.Problem, answers.asked, w.onShelf(t))
+	}
+
+	must(t, os.Chmod(disc, 0o755))
+	w.watched(t)
+	if trash := w.tree(t, novels, model.RootTrash); w.onShelf(t) != "Ann Lee/Fog/Fog.m4b" || len(trash) != 2 {
+		t.Errorf("in the library: %s, in the trash: %s", w.onShelf(t), names(trash))
 	}
 }

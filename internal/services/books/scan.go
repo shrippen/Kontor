@@ -134,6 +134,8 @@ func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]mo
 			todo[folder] = list
 		}
 	}
+	unheard := silent(lib.Name, bare)
+	lib.silent.Store(&unheard) // before partial, which holds all until it is known
 	lib.partial.Store(partial)
 	return Result{Books: len(now) + kept, Read: len(todo), Gone: len(gone)}, todo, lib.Books.Drop(gone)
 }

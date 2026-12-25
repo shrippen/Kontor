@@ -118,7 +118,7 @@ func (s *Service) failed(book model.WaitingBook, err error) (model.BookTry, erro
 	case change.Unwritable(err), errors.Is(err, errNoRoom), errors.Is(err, errNoJoiner):
 		failure.Again, failure.Stop = soon, soon
 	case diskFull(err):
-		failure.Stops = 1 + s.stopsSoFar()
+		failure.Stops = 1 + s.stopsSoFar(book)
 		failure.Stop = now.Add(pauseAfter(failure.Stops))
 		failure.Again = failure.Stop
 	default:
@@ -128,16 +128,18 @@ func (s *Service) failed(book model.WaitingBook, err error) (model.BookTry, erro
 }
 
 // trying notes a try as failed before it begins: if what becomes of it cannot be kept, it
-// is still known as one of Kontor, not of the owner. It holds nothing.
+// is still known as one of Kontor, not of the owner. It holds nothing, but keeps the
+// count of full disks, which is nowhere else if no other book waits.
 func (s *Service) trying(book model.WaitingBook) error {
-	failure := model.BookTry{End: model.HeldRetry, Files: shown(filesOf(book)), Fails: 1 + failsOf(book), Again: s.in.now()}
+	failure := model.BookTry{End: model.HeldRetry, Files: shown(filesOf(book)), Fails: 1 + failsOf(book), Again: s.in.now(), Stops: noted(book).Try.Stops}
 	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Try = failure })
 }
 
-// stopsSoFar counts the full disks in a row, also of those that could not be stored.
-func (s *Service) stopsSoFar() int {
+// stopsSoFar counts the full disks in a row, also of those that could not be
+// stored, and those of the book tried now, as it was before.
+func (s *Service) stopsSoFar(book model.WaitingBook) int {
 	s.turn.Lock()
-	out := s.in.auto.stop.Stops
+	out := max(s.in.auto.stop.Stops, noted(book).Try.Stops)
 	s.turn.Unlock()
 	waiting, err := s.in.Waiting.All()
 	if err != nil {
@@ -163,7 +165,7 @@ func (s *Service) freed() error {
 	}
 	var errs []error
 	for _, book := range waiting {
-		if noted(book).Try.Stop.IsZero() {
+		if last := noted(book).Try; last.Stop.IsZero() && last.Stops == 0 {
 			continue
 		}
 		errs = append(errs, s.note(book.Folder, func(auto *model.BookAuto) {

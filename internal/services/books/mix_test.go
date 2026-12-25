@@ -7,7 +7,9 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -84,8 +86,11 @@ var unclearWays = map[string]func(story) laid{
 	"albums by chapter": func(s story) laid {
 		return laid{s.author + "/x" + s.asin + "/1.mp3": s.tags("ALBUM", "Aufbruch", "ASIN", ""), s.author + "/x" + s.asin + "/2.mp3": s.tags("ALBUM", "Heimkehr", "ASIN", "")}
 	},
-	"in a heap":     func(s story) laid { return laid{"Alle/" + s.asin + ".mp3": s.tags()} }, // with others
-	"heap, no ASIN": func(s story) laid { return laid{"Alle/" + s.asin + ".m4a": s.tags("ASIN", "")} },
+	"in a heap":          func(s story) laid { return laid{"Alle/" + s.asin + ".mp3": s.tags()} }, // with others
+	"locked":             func(s story) laid { return laid{s.author + "/2020 - " + s.title + "/x.aax": nil} },
+	"under a genre":      func(s story) laid { return laid{"Krimis/" + s.author + "/" + s.asin + "/x.m4b": nil} },
+	"damaged, no author": func(s story) laid { return laid{"Krimis/2020 - " + s.title + "/x.m4b": nil} },
+	"heap, no ASIN":      func(s story) laid { return laid{"Alle/" + s.asin + ".m4a": s.tags("ASIN", "")} },
 }
 
 // blockingWays are those that say nothing at all.
@@ -111,61 +116,45 @@ func (l laid) write(t *testing.T, root string) {
 // Whatever lies in the library and in the inbox: no book gets into the library a second
 // time, and no file is lost.
 func TestAutoNeverTwice(t *testing.T) {
-	const cases, groups = 240 / raceShare, 6
-	var took, waits [groups]int
+	const cases = 360 / raceShare
+	var took, waits atomic.Int32
 	t.Run("cases", func(t *testing.T) {
-		for group := range groups {
-			t.Run(fmt.Sprint(group), func(t *testing.T) {
+		for seed := range uint64(cases) { // each its own test: its files go as soon as it ends
+			t.Run(strconv.FormatUint(seed, 10), func(t *testing.T) {
 				t.Parallel()
-				for i := range cases / groups {
-					seed := uint64(group*cases + i)
-					n, left := mixedCase(t, rand.New(rand.NewPCG(125, seed)))
-					took[group], waits[group] = took[group]+n, waits[group]+left
-					if t.Failed() {
-						t.Fatalf("seed %d", seed)
-					}
-				}
+				taken, left := mixedCase(t, seed)
+				took.Add(int32(taken))
+				waits.Add(int32(left))
 			})
 		}
 	})
-	sum := func(of [groups]int) (out int) {
-		for _, n := range of {
-			out += n
-		}
-		return out
-	}
-	t.Logf("%d taken in, %d wait", sum(took), sum(waits))
+	t.Logf("%d taken in, %d wait", took.Load(), waits.Load())
 	// Else the test says nothing.
-	if sum(took) < cases/2 || sum(waits) < cases {
-		t.Errorf("%d taken in, %d wait", sum(took), sum(waits))
+	if took.Load() < cases/2 || waits.Load() < cases {
+		t.Error("the cases prove little")
 	}
 }
 
-func mixedCase(t *testing.T, draw *rand.Rand) (took, waits int) {
+// turn is the way whose turn it is.
+func turn(seed uint64) (string, map[string]func(story) laid) {
+	for _, all := range []map[string]func(story) laid{clearWays, unclearWays, blockingWays} {
+		if seed < uint64(len(all)) {
+			return kinds(all)[seed], all
+		}
+		seed -= uint64(len(all))
+	}
+	return turn(seed)
+}
+
+func mixedCase(t *testing.T, seed uint64) (took, waits int) {
 	t.Helper()
+	draw := rand.New(rand.NewPCG(125, seed))
 	w := newIntake(t)
 	answers := &shop{same: true, book: audibleFog}
 	answers.book.Length = time.Minute
 	w.serve(t, answers)
 
-	there := map[string]string{} // ASIN: how it lies in the library
-	for i := range 6 {
-		one, all := invent(draw, i), clearWays
-		if chance := draw.IntN(20); chance == 0 {
-			all = blockingWays
-		} else if chance < 5 {
-			all = unclearWays
-		}
-		way := kinds(all)[draw.IntN(len(all))]
-		all[way](one).write(t, w.library())
-		there[one.asin] = way
-		if draw.IntN(3) == 0 { // the same in the inbox, any way it can come
-			from := []string{"m4b", "mp3 by chapter"}[draw.IntN(2)]
-			for name, tags := range clearWays[from](one) {
-				testkit.Audio(t, w.path("auto/Audiobooks/"+one.asin+"/"+path.Base(name)), tags)
-			}
-		}
-	}
+	there := w.mixedShelf(t, draw, seed)
 	for i := range 3 {
 		one := invent(draw, 100+i)
 		for copies := range 1 + draw.IntN(5)/4 {
@@ -175,7 +164,8 @@ func mixedCase(t *testing.T, draw *rand.Rand) (took, waits int) {
 
 	before := w.allFiles(t)
 	w.scanned(t)
-	for range 3 {
+	for had := -1; had < w.taken(t); { // one gets in with each look, until none does
+		had = w.taken(t)
 		w.watched(t)
 		w.scanned(t)
 	}
@@ -205,6 +195,42 @@ func mixedCase(t *testing.T, draw *rand.Rand) (took, waits int) {
 	return took, len(left)
 }
 
+// mixedShelf fills the library, and has some of its books lie in the inbox too. It
+// returns by ASIN how each lies in the library.
+func (w intake) mixedShelf(t *testing.T, draw *rand.Rand, seed uint64) map[string]string {
+	t.Helper()
+	there := map[string]string{}
+	for i := range 6 {
+		one, all := invent(draw, i), clearWays
+		if chance := draw.IntN(20); chance == 0 {
+			all = blockingWays
+		} else if chance < 3 {
+			all = unclearWays
+		}
+		way := kinds(all)[draw.IntN(len(all))]
+		if i == 0 { // each way in turn, and the same in the inbox
+			way, all = turn(seed)
+		}
+		all[way](one).write(t, w.library())
+		there[one.asin] = way
+		if i == 0 || draw.IntN(3) == 0 { // the same in the inbox, any way it can come
+			from := []string{"m4b", "mp3 by chapter"}[draw.IntN(2)]
+			for name, tags := range clearWays[from](one) {
+				testkit.Audio(t, w.path("auto/Audiobooks/"+one.asin+"/"+path.Base(name)), tags)
+			}
+		}
+	}
+	return there
+}
+
+// taken counts the books that got in.
+func (w intake) taken(t *testing.T) int {
+	t.Helper()
+	changes, err := w.changes[novels].List(20)
+	must(t, err)
+	return len(changes)
+}
+
 // allFiles counts all files of the inbox, the library and the trash by their content.
 func (w intake) allFiles(t *testing.T) map[string]int {
 	t.Helper()
@@ -230,6 +256,7 @@ func TestAutoLargeLibrary(t *testing.T) {
 	w := newIntake(t)
 	lib, draw := w.shelves[novels], rand.New(rand.NewPCG(125, 0))
 	unclearly := 0
+	var cards []model.BookEntry
 	for i := range books {
 		at, share := i%100, 0
 		for at >= shares[share].of {
@@ -240,15 +267,17 @@ func TestAutoLargeLibrary(t *testing.T) {
 			way = unclearWays[shares[share].way]
 			unclearly++
 		}
-		must(t, lib.Books.Put(cardOf(t, w, way(invent(draw, i)))))
+		card := cardOf(t, w, way(invent(draw, i)))
+		if card.Broken > 0 {
+			must(t, lib.Books.Put(card)) // only these are looked up
+		}
+		cards = append(cards, card)
 	}
 
-	cards, err := lib.Books.Cards()
-	must(t, err)
 	r := round{s: w.Service, have: map[string]int{}}
 	start := time.Now()
 	must(t, r.add(lib, cards))
-	if len(r.unclear) != unclearly || len(r.blocks) != 0 || len(cards) != books {
+	if len(r.unclear) != unclearly || len(r.blocks) != 0 {
 		t.Errorf("of %d books %d are unclear, want %d; %v", len(cards), len(r.unclear), unclearly, r.blocks)
 	}
 	held := 0

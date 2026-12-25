@@ -103,6 +103,11 @@ func TestAutoNoProgramFirst(t *testing.T) {
 	}
 }
 
+// noSound lays a file nobody can hear into the library.
+func noSound(name string) func(t *testing.T, w intake) {
+	return func(t *testing.T, w intake) { write(t, w.library()+"/"+name, "no sound") }
+}
+
 // What the catalogue does not surely know may be the same book.
 func TestAutoUnclearShelf(t *testing.T) {
 	shelf := func(name string, tags model.Tags) func(t *testing.T, w intake) {
@@ -149,7 +154,16 @@ func TestAutoUnclearShelf(t *testing.T) {
 				shelf("Ann Lee/Rain/CD"+name+"/1.mp3", with("ALBUM", "Rain (CD "+name+")", "ASIN", "B000000008"))(t, w)
 			}
 		}, ""},
-		"damaged, written another way": {func(t *testing.T, w intake) { write(t, w.library()+"/Anna Leigh/Föhn/x.m4b", "no sound") }, ""},
+		"no title, the author not on top":      {shelf("Krimis/Ann Lee/01/x.m4b", nil), model.HeldTwin},
+		"damaged, the author not on top":       {noSound("Krimis/Ann Lee/01/x.m4b"), model.HeldTwin},
+		"no ASIN, the author only in a folder": {shelf("Krimis/Ann Lee/Fog/x.m4b", with("ASIN", "", "ARTIST", "Bob Ray")), model.HeldTwin},
+		"locked":                               {noSound("Ann Lee/2020 - Fog/Fog.aax"), model.HeldTwin},
+		"locked, only the file says it":        {noSound("Neu/1/Fog.AA"), model.HeldTwin},
+		"a film, the author not on top":        {noSound("Krimis/Ann Lee/01/1.mp4"), model.HeldTwin},
+		"locked, in no folder":                 {noSound("Fog.aax"), model.HeldTwin},
+		"locked, in no folder, another title":  {noSound("Rain.aax"), ""},
+		"locked, nothing alike":                {noSound("Eve/Rain/Rain.aax"), ""},
+		"damaged, written another way":         {func(t *testing.T, w intake) { write(t, w.library()+"/Anna Leigh/Föhn/x.m4b", "no sound") }, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -171,6 +185,27 @@ func TestAutoUnclearShelf(t *testing.T) {
 				t.Errorf("held %q", held)
 			}
 		})
+	}
+}
+
+// The page names the file, as the catalogue does not have it.
+func TestAutoLocked(t *testing.T) {
+	w, _ := newAuto(t)
+	write(t, w.library()+"/Ann Lee/2020 - Fog/Fog.aax", "no sound")
+	w.scanned(t)
+	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
+	w.watched(t)
+	if more := w.arrival(t, fogFolder).HeldMore(); more != novels+": Ann Lee/2020 - Fog/Fog.aax" {
+		t.Errorf("held by %q", more)
+	}
+	if cards, err := w.shelves[novels].Books.Cards(); err != nil || len(cards) != 0 {
+		t.Errorf("in the catalogue: %v %v", cards, err)
+	}
+
+	must(t, os.RemoveAll(w.library()+"/Ann Lee/2020 - Fog"))
+	w.scanned(t)
+	if got := w.onShelf(t); got != "Ann Lee/Fog/Fog.m4b" {
+		t.Errorf("it is gone, in the library: %s", got)
 	}
 }
 
@@ -372,17 +407,19 @@ func TestAutoKeepsPreviews(t *testing.T) {
 // restart; one that gets in ends it.
 func TestAutoStopGrows(t *testing.T) {
 	for _, said := range []string{"No space left on device", "Disk quota exceeded"} {
-		t.Run(said, func(t *testing.T) { stopGrows(t, said) })
+		for _, books := range []int{1, 3} {
+			t.Run(fmt.Sprintf("%s, %d", said, books), func(t *testing.T) { stopGrows(t, said, books) })
+		}
 	}
 }
 
-func stopGrows(t *testing.T, said string) {
+func stopGrows(t *testing.T, said string, books int) {
 	w, answers := newAuto(t)
 	answers.same = true
 	clock := newClock()
 	w.in.now = clock.now
 	w.joiner.do = func(context.Context, string) error { return errors.New("write: " + said) }
-	w.sureBooks(t, 3)
+	w.sureBooks(t, books)
 	var tries []int
 	for beat := range 16 {
 		before := len(w.joiner.calls)

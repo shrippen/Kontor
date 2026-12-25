@@ -65,12 +65,45 @@ func (l *shelf) judge(card model.BookEntry) (out *unclear, why model.BookHeld, e
 		of.writers = append(of.writers, writersOf(said.Authors)...)
 		all = all && len(said.Authors) > 0
 	}
-	if len(folder) > 1 {
-		of.writers = append(of.writers, writersOf(folder[:1])...)
+	if above := folder[:len(folder)-1]; len(above) > 0 { // any may be the author: Krimis/Ann Lee/01
+		of.writers = append(of.writers, writersOf(above)...)
 	} else if !all {
 		return nil, model.HeldAuthor, nil
 	}
 	return &of, "", nil
+}
+
+// locked are files that may be a book though Kontor cannot hear them.
+var locked = []string{".aax", ".aa", ".mp4"}
+
+// silent are the folders with such files and no audio, which the catalogue does not
+// have. Only names tell of them, and each may be that of the author or the title:
+//
+//	Ann Lee/2020 - Fog/x.aax    any by Ann Lee, any "Fog"
+func silent(library string, bare map[string][]model.File) (out []unclear) {
+	for folder, list := range bare {
+		var names []string
+		if folder != "." {
+			names = strings.Split(folder, "/")
+		}
+		one := unclear{library: library, writers: writersOf(names)}
+		for _, file := range list {
+			end := path.Ext(file.Name)
+			if !hidden(file) && slices.Contains(locked, strings.ToLower(end)) {
+				names = append(names, strings.TrimSuffix(file.Name, end))
+				one.folder = cmp.Or(one.folder, path.Join(folder, file.Name)) // no page shows it: say which file
+			}
+		}
+		if one.folder == "" {
+			continue
+		}
+		for _, name := range names {
+			one.titles = append(one.titles, words(name))
+		}
+		out = append(out, one)
+	}
+	slices.SortFunc(out, func(a, b unclear) int { return cmp.Compare(a.folder, b.folder) })
+	return out
 }
 
 // namesOne says whether the files of a book name one: all the same ASIN, or authors and
@@ -154,6 +187,9 @@ func (r *round) add(lib *shelf, cards []model.BookEntry) error {
 		if why != "" {
 			r.block(lib.Name, card.Folder, why)
 		}
+	}
+	if found := lib.silent.Load(); found != nil {
+		r.unclear = append(r.unclear, *found...)
 	}
 	own := slices.DeleteFunc(slices.Clone(r.blocks), func(b Block) bool { return b.Library != lib.Name })
 	lib.blocks.Store(&own)
