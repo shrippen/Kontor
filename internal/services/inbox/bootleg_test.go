@@ -152,14 +152,27 @@ func TestBootlegThereBroken(t *testing.T) {
 	}
 }
 
-// A folder with nothing readable is read once, not by every pass.
+// A read that yields no track says nothing lasting: the drive may be gone for
+// a moment, and the warning must come back with it.
 func TestBootlegUnreadable(t *testing.T) {
-	w := bootlegWorld(t, model.Tags{})
-	w.spoil(t, "01.flac")
+	w := bootlegWorld(t, model.Tags{model.TagAlbum: {"Fog"}, model.TagAlbumArtist: {"Ann"}})
+	current, err := w.holding(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	inbox := w.folders[model.RootInbox]
+	if err := os.Rename(inbox, inbox+".gone"); err != nil {
+		t.Fatal(err)
+	}
+	w.readBootleg(current["bootleg/Live"])
+	if err := os.Rename(inbox+".gone", inbox); err != nil {
+		t.Fatal(err)
+	}
 	w.pass(t, quietNow())
 
-	if _, ok := w.bootlegs.by["bootleg/Live"]; !ok {
-		t.Error("not remembered: every pass reads and logs it again")
+	if w.there(t) == nil {
+		t.Error("not there")
 	}
 }
 

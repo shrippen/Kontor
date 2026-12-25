@@ -170,6 +170,10 @@ func statements(t *testing.T, page string) (out []string) {
 		if len(strings.Fields(text)) < statement {
 			continue
 		}
+		// The pattern is slow on a whole page, so first a look for its fixed parts.
+		if slices.ContainsFunc(strings.Split(text, "%s"), func(part string) bool { return !strings.Contains(page, part) }) {
+			continue
+		}
 		pattern := strings.ReplaceAll(regexp.QuoteMeta(text), "%s", ".{0,200}?")
 		if regexp.MustCompile(pattern).MatchString(page) {
 			out = append(out, "SAYS "+key)
