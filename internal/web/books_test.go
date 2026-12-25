@@ -132,6 +132,8 @@ const speedBooks = 1000
 
 // A shelf at full size and a book of many chapters answer within the budget.
 func TestSpeedBooks(t *testing.T) {
+	skipRaced(t)
+
 	d := testkit.Database(t)
 	store := repos.NewBooks(d, "novels")
 	for i := range speedBooks {
