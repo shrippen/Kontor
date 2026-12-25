@@ -17,14 +17,17 @@ import (
 
 const (
 	fullInbox = 1000
-	tracks    = 14 // of each album: a step into the library and one out of the inbox
 	// waitingBudget is far above what one look takes, and far below a look per folder.
 	waitingBudget = 200 * time.Millisecond
 )
 
 // Counting a full inbox for the menu reads its previews at once, not one by one.
 func TestWaitingQuick(t *testing.T) {
-	skipRaced(t)
+	tracks := 14 // of each album: a step into the library and one out of the inbox
+	if raced {
+		tracks = 2 // only the counts are checked then
+	}
+
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +67,7 @@ func TestWaitingQuick(t *testing.T) {
 	if err != nil || got.All != fullInbox || got.Ready != fullInbox {
 		t.Fatalf("%+v %v", got, err)
 	}
-	if took > waitingBudget {
+	if !raced && took > waitingBudget {
 		t.Errorf("took %v, more than %v", took, waitingBudget)
 	}
 }
