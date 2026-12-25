@@ -180,11 +180,10 @@ func warned(w inbox.Warning) rowLabel {
 func (r inboxRow) Also() (keys []string) {
 	label := r.Label()
 	for _, w := range r.Music.Warnings() {
-		if one := warned(w); one != label {
-			keys = append(keys, one.Key)
-		}
 		if w == inbox.WarnShut {
 			keys = append(keys, "inbox.why.shut") // the label cannot say it all
+		} else if one := warned(w); one != label {
+			keys = append(keys, one.Key)
 		}
 	}
 	return keys

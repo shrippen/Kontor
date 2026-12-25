@@ -273,8 +273,19 @@ func TestInboxLeftOutShut(t *testing.T) {
 		{"preview/A", "11111111-1111-1111-1111-111111111111", "A", "Bo/A"},
 		{"preview/B", "22222222-2222-2222-2222-222222222222", "B", "Bo/B"},
 	})
+	// A lacks a track too: its label says that, and the line beside it the rest.
+	matches := repos.NewMatches(d)
+	rows, err := matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	short := rows["preview/A"]
+	short.Candidates[0].Missing = 1
+	if err := matches.Set(short); err != nil {
+		t.Fatal(err)
+	}
 	albums := repos.NewAlbums(d)
-	if err := albums.SetShut(model.Shut{"Bo (alt)"}); err != nil {
+	if err = albums.SetShut(model.Shut{"Bo (alt)"}); err != nil {
 		t.Fatal(err)
 	}
 	_, where := postLocation(t, server, manyStore, url.Values{"pick": picks, "nur": {"warnlos"}})
@@ -287,6 +298,10 @@ func TestInboxLeftOutShut(t *testing.T) {
 			t.Errorf("no %q:\n%s", want, body)
 		}
 	}
+	// The sentence says it: the short form beside it would say it twice.
+	if strings.Contains(body, "<b>vielleicht schon da</b>") {
+		t.Error("said twice")
+	}
 	// Alone, by choice, it may still be stored.
 	_, where = postLocation(t, server, manyStore, url.Values{"pick": picks[:1]})
 	if where != "/eingang?angenommen=1&uebersprungen=0" {
@@ -294,7 +309,7 @@ func TestInboxLeftOutShut(t *testing.T) {
 	}
 	stored(t, folders, "Bo/A", 1)
 
-	if err := albums.SetShut(nil); err != nil {
+	if err = albums.SetShut(nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, body := get(t, server, "/eingang", "de"); strings.Contains(body, "dagegen spricht") {
