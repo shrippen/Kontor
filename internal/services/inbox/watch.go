@@ -49,7 +49,7 @@ func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 	}
 	err = errors.Join(imported, s.searchWaiting(ctx, now, current))
 	if mode == AlsoImport {
-		s.recheck() // last: it may wait for another writer
+		s.recheck() // last, as the searches matter more; it waits for no writer
 	}
 	return err
 }
@@ -58,7 +58,7 @@ func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.Found, error) {
 	current, shut, err := s.seeing(ctx)
 	if err != nil {
-		return nil, err
+		return nil, unreadable(err)
 	}
 	stored, err := s.matches.All()
 	if err != nil {

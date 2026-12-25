@@ -22,7 +22,26 @@ const (
 	BlockRefused Block = "refused"
 	// BlockHeld: a preview that cannot be stored while Refused or Stalled.
 	BlockHeld Block = "held"
+	// BlockUnchecked: a preview of a library nobody looked at since the start.
+	BlockUnchecked Block = "unchecked"
 )
+
+// stall is why the last pass could not look through the inbox.
+type stall struct {
+	why    string
+	unread bool // the inbox could not be read: reading it again tells
+}
+
+// inboxError is a failure to read the inbox, not one of what is kept about it.
+type inboxError struct{ error }
+
+// unreadable marks err, if any, as a failure to read the inbox.
+func unreadable(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &inboxError{err}
+}
 
 // refusal is why the library could not be written the last time.
 type refusal struct {
@@ -50,6 +69,7 @@ func (s *Service) note(err error) error {
 		return err
 	}
 	s.refused.Store(nil)
+	s.checked.Store(true)
 	return nil
 }
 
@@ -74,18 +94,19 @@ func (s *Service) recheck() {
 // queue does the looking, not the page.
 func (s *Service) AskRecheck() {
 	why, _ := s.Refused()
-	if !s.Writes() || why == "" && s.Stalled() == "" || s.queue.Busy(askRecheck, "") {
+	nothing := why == "" && !s.unread() && (s.checked.Load() || !s.previewed())
+	if !s.Writes() || nothing || s.queue.Busy(askRecheck, "") {
 		return
 	}
 	run := func(ctx context.Context) error {
-		if s.Stalled() != "" {
+		if s.unread() {
 			_, _, err := s.seeing(ctx)
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			s.stall(err)
+			s.stall(unreadable(err))
 		}
-		if why, _ := s.Refused(); why != "" {
+		if why, _ := s.Refused(); why != "" || !s.checked.Load() {
 			s.recheck()
 		}
 		return nil
@@ -107,10 +128,16 @@ func (s *Service) previewed() bool {
 // Stalled says why the last pass could not look through the inbox, or "": nothing
 // is searched or imported then.
 func (s *Service) Stalled() string {
-	if why := s.stalled.Load(); why != nil {
-		return *why
+	if last := s.stalled.Load(); last != nil {
+		return last.why
 	}
 	return ""
+}
+
+// unread says whether the inbox itself could not be read.
+func (s *Service) unread() bool {
+	last := s.stalled.Load()
+	return last != nil && last.unread
 }
 
 func (s *Service) stall(err error) {
@@ -118,8 +145,7 @@ func (s *Service) stall(err error) {
 		s.stalled.Store(nil)
 		return
 	}
-	why := err.Error()
-	s.stalled.Store(&why)
+	s.stalled.Store(&stall{why: err.Error(), unread: errors.As(err, new(*inboxError))})
 }
 
 // atWork is what a job or the running pass does with a folder.
@@ -164,6 +190,18 @@ func (s *Service) block() (Block, error) {
 	return "", nil
 }
 
+// holdup is why no preview can be stored now, or "".
+func (s *Service) holdup() Block {
+	why, _ := s.Refused()
+	switch {
+	case why != "" || s.Stalled() != "":
+		return BlockHeld
+	case !s.checked.Load():
+		return BlockUnchecked
+	}
+	return ""
+}
+
 // barred says whether the lane of a folder may not be looked into.
 func (s *Service) barred(folder string) bool { return s.Shut().Set().Holds(folder) }
 
@@ -196,7 +234,7 @@ func (r Result) Stage() model.Stage {
 	switch {
 	case r.Computing || r.Searching || r.Queued || r.Importing:
 		return model.StageWorking
-	case r.Askable && r.Seen() != 0 && r.Blocked != BlockHeld:
+	case r.Askable && r.Seen() != 0 && r.Blocked != BlockHeld && r.Blocked != BlockUnchecked:
 		return model.StageReady
 	case r.onward:
 		return model.StageWorking
@@ -207,5 +245,5 @@ func (r Result) Stage() model.Stage {
 // Unsure names what Waiting hangs on that is not in the database.
 func (s *Service) Unsure() string {
 	why, _ := s.Refused()
-	return fmt.Sprint(s.queue.Changes(), s.Shut(), s.imported(), why, s.Stalled())
+	return fmt.Sprint(s.queue.Changes(), s.Shut(), s.imported(), why, s.Stalled(), s.checked.Load())
 }

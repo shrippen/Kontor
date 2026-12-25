@@ -73,7 +73,8 @@ type Service struct {
 	storing   sync.Mutex                 // one import at a time, whoever asks
 	lanes     atomic.Pointer[model.Shut] // see Shut
 	refused   atomic.Pointer[refusal]    // see Refused
-	stalled   atomic.Pointer[string]     // see Stalled
+	stalled   atomic.Pointer[stall]      // see Stalled
+	checked   atomic.Bool                // the library could be written once since the start
 	importing atomic.Pointer[string]     // see imported
 }
 

@@ -148,8 +148,8 @@ func (s *Service) hang(r *Result, planned model.Preview) {
 	if planned.ID == 0 || r.Stale {
 		r.Next = s.next(r.Found)
 	}
-	if why, _ := s.Refused(); r.Seen() != 0 && (why != "" || s.Stalled() != "") {
-		r.Blocked = BlockHeld
+	if r.Seen() != 0 {
+		r.Blocked = s.holdup()
 	}
 }
 

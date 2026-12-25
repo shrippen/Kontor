@@ -83,6 +83,7 @@ func TestShelfQueue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	get(t, server, "/eingang", "de") // has the library looked at
 	tileSays(t, server, "1 bereit")
 
 	// hold blocks the queue, so what is asked next waits, until it is called.

@@ -219,6 +219,9 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 	if err == nil {
 		_, err = s.preview(ctx, f.Folder, release, model.OriginOwner, mode, old)
 	}
+	if !s.checked.Load() {
+		s.recheck() // else the new preview is not ready to be stored
+	}
 	if err != nil || f.Problem == "" {
 		return s.outcome(ctx, f, "preview", err, retryNever)
 	}

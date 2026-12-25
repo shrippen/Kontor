@@ -34,6 +34,9 @@ func TestWaitingQuick(t *testing.T) {
 	service := change.New(changes, repos.NewMark(d), apply.New(folders, apply.Writable), folders)
 	s := New(folders, nil, nil, service, matches, repos.NewAlbums(d), Rules{}, jobs.New())
 	served(t, s)
+	if err := (change.Libraries{model.MusicLibrary: service}).Adopt(model.MusicLibrary); err != nil {
+		t.Fatal(err)
+	}
 
 	for i := range fullInbox {
 		folder := fmt.Sprintf("preview/open %d", i)
@@ -51,6 +54,8 @@ func TestWaitingQuick(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+
+	s.recheck() // nothing is ready before the library was looked at
 
 	start := time.Now()
 	got, err := s.Waiting()

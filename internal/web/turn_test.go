@@ -8,14 +8,17 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"kontor/internal/files"
+	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
@@ -142,6 +145,7 @@ func TestInboxTurn(t *testing.T) {
 			if err := repos.NewMatches(s.d).Set(c.row); err != nil {
 				t.Fatal(err)
 			}
+			get(t, s.server, "/eingang", "de") // has the library looked at
 			tileSays(t, s.server, c.says)
 			_, body := get(t, s.server, "/eingang", "de")
 			for _, want := range c.has {
@@ -278,6 +282,7 @@ func TestInboxReadyRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.change("bootleg/x", model.StatePlanned)
+	get(t, s.server, "/eingang", "de") // has the library looked at
 	tileSays(t, s.server, saysReady)
 
 	library := s.folders[model.RootLibrary]
@@ -320,4 +325,67 @@ func TestInboxUnreadable(t *testing.T) {
 		}
 		noteGone(t, s, "nicht durchsehen")
 	})
+}
+
+// Until one look at the library succeeded since the start, no preview is ready:
+// nobody knows yet whether it can be stored.
+func TestInboxUnchecked(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		d := testkit.Database(t)
+		folders := testkit.Folders(t)
+		server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+		// Not served: no look at the library of the test.
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() { queues[in].Serve(ctx); close(done) }()
+		t.Cleanup(func() { cancel(); <-done })
+		until(t, in.Writes)
+		s := turnSides{t, d, folders, server, in}
+
+		testkit.Album(t, folders, "preview/x", ".flac", 1)
+		s.change("preview/x", model.StatePlanned)
+		if err := repos.NewMatches(d).Set(model.Found{Folder: "preview/x", Searched: time.Now().Add(-time.Hour), Tries: 1}); err != nil {
+			t.Fatal(err)
+		}
+		unlock, err := apply.New(folders, apply.Writable).Lock()
+		if err != nil {
+			t.Fatal(err)
+		}
+		release := sync.OnceFunc(unlock)
+		t.Cleanup(release)
+		shut := folders[model.RootLibrary]
+		t.Cleanup(func() { _ = os.Chmod(shut, 0o755) })
+		if err := os.Chmod(shut, 0o555); err != nil {
+			t.Fatal(err)
+		}
+
+		tileSays(t, server, saysOpen)
+		_, body := get(t, server, "/eingang", "de")
+		if strings.Contains(body, storeForm) || !strings.Contains(body, "Noch nicht geprüft") {
+			t.Errorf("to be stored unseen:\n%s", body)
+		}
+	})
+}
+
+// Only what came from reading the inbox is taken back by reading it.
+func TestInboxStillStalled(t *testing.T) {
+	s := turnCase(t)
+	testkit.Album(t, s.folders, "bootleg/x", ".flac", 1)
+	if _, err := s.d.Exec("CREATE TRIGGER full BEFORE INSERT ON matches BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.in.Pass(context.Background(), time.Now().Add(2*neverQuiet), inbox.OnlySearch); err == nil {
+		t.Fatal("no error")
+	}
+
+	const note = "database or disk is full"
+	get(t, s.server, "/eingang", "de") // asks for another look
+	looked := make(chan struct{})
+	if err := queues[s.in].Add(jobs.Job{Kind: "test", Run: func(context.Context) error { close(looked); return nil }}); err != nil {
+		t.Fatal(err)
+	}
+	<-looked
+	if _, body := get(t, s.server, "/eingang", "de"); !strings.Contains(body, note) {
+		t.Errorf("the note is gone:\n%s", body)
+	}
 }
