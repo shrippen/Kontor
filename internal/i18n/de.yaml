@@ -140,6 +140,23 @@ books.alone: Ohne Reihe
 books.none: Kein Buch passt zu dieser Suche.
 books.empty: "Noch kein Buch eingelesen. Hier erscheinen deine Hörbücher, sobald das erste da ist."
 books.scan: "Liest die Bibliothek ein: %s von %s Büchern"
+care.total: "%s Dinge fallen auf."
+care.total.one: "Eine Sache fällt auf."
+care.calm: "Nichts davon eilt."
+care.switch: Sammlung
+care.tools: Werkzeuge
+care.findings: Befunde
+care.about: Was die Wartung ändert
+care.move.can: "%s Bücher können umziehen"
+care.move.can.one: "Ein Buch kann umziehen"
+care.move.sub: "Du siehst alt → neu. Jeder Umzug lässt sich zurücknehmen."
+care.move.know: "Dauer, Zugriffsrechte, audiobookshelf"
+care.waiting: "%s Bücher warten auf dich"
+care.waiting.one: "Ein Buch wartet auf dich"
+care.what: "Was tun?"
+care.beside.yes: "Gehört zum Buch"
+care.beside.no: "Gehört nicht dazu"
+care.beside.pic: "Bild des Autors"
 care.title: "Wartung: %s"
 care.sum: "%s Befunde bei %s Büchern."
 care.readonly: "Kontor zeigt, was auffällt. Es ändert nichts, bevor du eine Vorschau bestätigst."

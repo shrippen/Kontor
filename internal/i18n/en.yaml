@@ -140,6 +140,23 @@ books.alone: No series
 books.none: No book fits this search.
 books.empty: "No book read yet. Your audiobooks show up here as soon as the first one is there."
 books.scan: "Reading the library: %s of %s books"
+care.total: "%s things stand out."
+care.total.one: "One thing stands out."
+care.calm: "None of it is urgent."
+care.switch: Collection
+care.tools: Tools
+care.findings: Findings
+care.about: What maintenance changes
+care.move.can: "%s books can move"
+care.move.can.one: "One book can move"
+care.move.sub: "You see old → new. Every move can be undone."
+care.move.know: "Duration, access rights, audiobookshelf"
+care.waiting: "%s books wait for you"
+care.waiting.one: "One book waits for you"
+care.what: "What to do?"
+care.beside.yes: "Belongs to the book"
+care.beside.no: "Does not belong"
+care.beside.pic: "Picture of the author"
 care.title: "Maintenance: %s"
 care.sum: "%s findings in %s books."
 care.readonly: "Kontor shows what stands out. It changes nothing before you confirm a preview."

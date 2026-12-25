@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -85,6 +86,15 @@ func (s *server) fixOf(r *http.Request, library string, kind model.HintKind) (da
 		}
 	}
 	return data, err
+}
+
+// Waiting is how many books are left out, each counted once.
+func (d fixData) Waiting() int {
+	books := map[string]bool{}
+	for _, one := range slices.Concat(d.Late, d.Left) {
+		books[one.Folder] = true
+	}
+	return len(books)
 }
 
 // idle says whether books can be picked: no run goes on, and the catalogue knows

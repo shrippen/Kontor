@@ -62,7 +62,7 @@ func TestBookCare(t *testing.T) {
 
 	const care = "/hoerbuecher/Novels%20&%20Plays/wartung"
 	for path, want := range map[string][]string{
-		care:                              {"Wartung: Novels &amp; Plays", "gelesene Bücher: 1.", "?art=book.asin#liste"},
+		care:                              {`aria-current="true">Hörbücher`, "gelesene Bücher: 1.", "?art=book.asin#liste"},
 		"/hoerbuecher/Novels%20&%20Plays": {`/wartung">Wartung</a>`},
 		"/wartung":                        {`/wartung">Hörbücher`},
 		care + "?art=book.asin":           {`/buch/Ann/%23000%20%3Cb%3E%3F">`, "#000 &lt;b&gt;?</a>", "ab=200#liste", `aria-current="true"`},
@@ -89,17 +89,18 @@ func TestBookCare(t *testing.T) {
 	}
 	for _, lang := range []string{"de", "en"} {
 		_, body := get(t, server, care, lang)
-		if n := strings.Count(body, `<li class="find">`); n != len(model.BookHintKinds) {
+		if n := len(regexp.MustCompile(`<li><a href="[^"]*\?art=book\.[a-z]+#liste"`).FindAllString(body, -1)); n != len(model.BookHintKinds) {
 			t.Errorf("%s: %d findings", lang, n)
 		}
 		if missing := regexp.MustCompile(`>(hint|care|upkeep)\.[a-z.]+<`).FindString(body); missing != "" {
 			t.Errorf("%s: no text for %s", lang, missing)
 		}
-		if n := strings.Count(body, "<form"); n > 1 { // to sign out
+		_, plain := get(t, server, care+"?art=book.asin", lang)
+		if n := strings.Count(plain, "<form"); n > 1 { // to sign out
 			t.Errorf("%s: %d forms", lang, n)
 		}
 	}
-	if _, body := get(t, server, "/wartung", "de"); strings.Contains(body, `<li class="find">`) {
+	if _, body := get(t, server, "/wartung", "de"); strings.Contains(body, "?art=book.asin") {
 		t.Error("findings of books among those of the music")
 	}
 	if code, _ := get(t, server, "/hoerbuecher/other/wartung", "de"); code != http.StatusNotFound {

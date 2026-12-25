@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"net/http"
 	"slices"
 	"strings"
@@ -23,6 +24,17 @@ type careData struct {
 	Rows     []model.BookHint
 	More     string // link to the next rows, or ""
 	fixData
+}
+
+// rankOf puts the findings with something to press first.
+func rankOf(kind model.HintKind) int {
+	switch kind {
+	case model.BookHintFolder:
+		return 0
+	case model.BookHintDesc:
+		return 1
+	}
+	return 2
 }
 
 // carePage is the maintenance page of a library of audiobooks (G-07).
@@ -61,7 +73,9 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	kind := model.HintKind(r.URL.Query().Get("art"))
+	// What the page can put right stands first.
+	slices.SortStableFunc(data.Findings, func(a, b finding) int { return cmp.Compare(rankOf(a.Kind), rankOf(b.Kind)) })
+	kind := picked(r, data.Findings)
 	if rows := byKind[kind]; len(rows) > 0 {
 		slices.SortFunc(rows, func(a, b model.BookHint) int { return strings.Compare(a.Book.Folder, b.Book.Folder) })
 		data.Kind = kind

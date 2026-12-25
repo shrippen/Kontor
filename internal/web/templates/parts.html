@@ -52,12 +52,13 @@
 {{/* check is a Kante checkbox: (name, value, on, text). */}}
 {{define "check"}}<label class="check"><input type="checkbox" name="{{index . 0}}" value="{{index . 1}}"{{if index . 2}} checked{{end}}><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span>{{index . 3}}</label>{{end}}
 
-{{/* finds counts what needs work, by kind: (language, findings, the kind listed, address of the page). */}}
-{{define "finds"}}{{$l := index . 0}}{{$kind := index . 2}}{{$path := index . 3}}<ul class="finds">{{range index . 1}}
-  <li class="find"><b>{{num $l .Count}}</b><strong>{{t $l (print "hint." .Kind)}}</strong>
-    <p>{{t $l (print "hint." .Kind ".text")}}</p>
-    <div>{{if eq .Kind $kind}}<a class="btn btn-accent btn-sm" href="{{$path}}?art={{.Kind}}#liste" aria-current="true">{{else}}<a class="btn btn-outline btn-sm" href="{{$path}}?art={{.Kind}}#liste">{{end}}{{t $l "upkeep.show"}}</a></div></li>
-{{end}}</ul>{{end}}
+{{/* care-head heads the maintenance, of the music and of each library of audiobooks: (view, whether nothing holds up). */}}
+{{define "care-head"}}{{$v := index . 0}}{{$calm := index . 1}}{{$l := $v.Lang}}<div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
+{{if $v.Menu.Upkeep.All}}<p class="sub">{{many $l "care.total" $v.Menu.Upkeep.All}}{{if $calm}} {{t $l "care.calm"}}{{end}}</p>{{end}}</div>
+{{if $v.Books}}<nav class="seg" aria-label="{{t $l "care.switch"}}"><a href="/wartung"{{if not $v.Shelf}} aria-current="true"{{end}}>{{t $l "nav.library"}}{{with $v.MusicUpkeep}} {{num $l .}}{{end}}</a>{{range $v.Books}}<a href="{{careURL .}}"{{if eq . $v.Shelf}} aria-current="true"{{end}}>{{if eq (len $v.Books) 1}}{{t $l "nav.books"}}{{else}}{{.}}{{end}}{{with (index $v.Menu.Books .).All}} {{num $l .}}{{end}}</a>{{end}}</nav>{{end}}</div>{{end}}
+
+{{/* care-finds lists what needs work, by kind with its number: (language, findings, the kind listed, address of the page). */}}
+{{define "care-finds"}}{{$l := index . 0}}{{$kind := index . 2}}{{$path := index . 3}}{{with index . 1}}<ul class="filter-list">{{range .}}<li><a href="{{$path}}?art={{.Kind}}#liste"{{if eq .Kind $kind}} aria-current="true"{{end}}>{{t $l (print "hint." .Kind)}}<small>{{num $l .Count}}</small></a></li>{{end}}</ul>{{end}}{{end}}
 
 {{/* path is a folder, each part a block of its own. */}}
 {{define "path"}}<span class="path-blocks">{{range $i, $p := parts .}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span>{{end}}

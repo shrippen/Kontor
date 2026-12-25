@@ -77,7 +77,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	kind := model.HintKind(r.URL.Query().Get("art"))
+	kind := picked(r, data.Findings)
 	rows := byKind[kind]
 	if len(rows) == 0 {
 		s.render(w, r, "wartung", "nav.upkeep", data)
@@ -93,6 +93,16 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	data.Kind = kind
 	data.Rows, data.More = upkeepPage(r, "/wartung", kind, rows)
 	s.render(w, r, "wartung", "nav.upkeep", data)
+}
+
+// picked is the finding ?art= asks for, or else the first: the page always
+// lists one.
+func picked(r *http.Request, found []finding) model.HintKind {
+	kind := model.HintKind(r.URL.Query().Get("art"))
+	if len(found) == 0 || slices.ContainsFunc(found, func(f finding) bool { return f.Kind == kind }) {
+		return kind
+	}
+	return found[0].Kind
 }
 
 // why finds the first library that is not known in full, the music first.
