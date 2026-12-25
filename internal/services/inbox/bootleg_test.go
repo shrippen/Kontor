@@ -2,6 +2,8 @@ package inbox
 
 import (
 	"context"
+	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -105,5 +107,93 @@ func TestBootlegThereAgain(t *testing.T) {
 	w.pass(t, quietNow())
 	if got := w.there(t); got != nil {
 		t.Errorf("after the tags changed: there %+v", got)
+	}
+}
+
+// A bootleg never replaces or completes the album it warns of: it is no
+// release of it, so its empty one must not pass for that of the album.
+func TestBootlegNeverReplaces(t *testing.T) {
+	w := bootlegWorld(t, model.Tags{model.TagAlbum: {"Fog"}, model.TagAlbumArtist: {"Ann"}, model.TagTitle: {"One"}})
+	w.pass(t, quietNow())
+	served(t, w.Service)
+
+	for name, mode := range map[string]PreviewMode{"replace": PreviewReplace, "join": PreviewJoin} {
+		if err := w.AskPreview("bootleg/Live", "", mode, "Ann/Fog"); !errors.Is(err, ErrNoThere) {
+			t.Errorf("AskPreview %s: %v, want ErrNoThere", name, err)
+		}
+		if err := w.confirm("bootleg/Live", "Ann/Fog", ""); !errors.Is(err, ErrNoThere) {
+			t.Errorf("confirm before %s: %v, want ErrNoThere", name, err)
+		}
+	}
+	for name, preview := range map[string]func(context.Context, string, string) (Preview, error){"replace": w.PreviewReplace, "join": w.PreviewJoin} {
+		if _, err := preview(context.Background(), "bootleg/Live", ""); !errors.Is(err, ErrNoThere) {
+			t.Errorf("Preview %s: %v, want ErrNoThere", name, err)
+		}
+	}
+}
+
+// spoil puts a file into bootleg/Live that no tags can be read of.
+func (w *waitWorld) spoil(t *testing.T, name string) {
+	t.Helper()
+	path := filepath.Join(w.folders[model.RootInbox], "bootleg/Live", name)
+	if err := os.WriteFile(path, []byte("no audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A broken file beside good ones does not hide the names of the album.
+func TestBootlegThereBroken(t *testing.T) {
+	w := bootlegWorld(t, model.Tags{model.TagAlbum: {"Fog"}, model.TagAlbumArtist: {"Ann"}})
+	w.spoil(t, "00.flac")
+	w.pass(t, quietNow())
+
+	if w.there(t) == nil {
+		t.Error("not there")
+	}
+}
+
+// A folder with nothing readable is read once, not by every pass.
+func TestBootlegUnreadable(t *testing.T) {
+	w := bootlegWorld(t, model.Tags{})
+	w.spoil(t, "01.flac")
+	w.pass(t, quietNow())
+
+	if _, ok := w.bootlegs.by["bootleg/Live"]; !ok {
+		t.Error("not remembered: every pass reads and logs it again")
+	}
+}
+
+// A moved row is shown at once; so it warns at once, not only once the next
+// pass has found the folder quiet.
+func TestBootlegThereMoved(t *testing.T) {
+	w := bootlegWorld(t, model.Tags{model.TagAlbum: {"Fog"}, model.TagAlbumArtist: {"Ann"}})
+	current, err := w.holding(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := current["bootleg/Live"]
+	row.Folder, row.Candidates = "prepare/Live", []model.Candidate{{ByFingerprint: true}}
+
+	if err := w.carry(context.Background(), row, "bootleg/Live"); err != nil {
+		t.Fatal(err)
+	}
+	if w.there(t) == nil {
+		t.Error("not there")
+	}
+}
+
+// What was read of a folder is forgotten once it is gone.
+func TestBootlegForgotten(t *testing.T) {
+	w := bootlegWorld(t, model.Tags{model.TagAlbum: {"Fog"}, model.TagAlbumArtist: {"Ann"}})
+	w.pass(t, quietNow())
+
+	lane := filepath.Join(w.folders[model.RootInbox], "bootleg")
+	if err := os.Rename(filepath.Join(lane, "Live"), filepath.Join(lane, "Other")); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t, quietNow())
+
+	if _, ok := w.bootlegs.by["bootleg/Live"]; ok || len(w.bootlegs.by) != 1 {
+		t.Errorf("read of %d folders, want only bootleg/Other", len(w.bootlegs.by))
 	}
 }

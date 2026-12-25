@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 
@@ -26,14 +27,16 @@ type bootleg struct {
 
 // readBootleg reads a folder of bootleg that is new or written to since it
 // was read. As in the catalogue, the first readable track names the album.
+// A state of the folder nothing can be read of is kept too, without names,
+// so no pass reads and logs it again.
 func (s *Service) readBootleg(unit model.Found) {
 	if _, ok := s.asRead(unit); ok {
 		return
 	}
+	// A broken file is an error, with the tracks all read nonetheless.
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: unit.Folder})
 	if err != nil {
 		slog.Warn("read the tags of a bootleg", "folder", unit.Folder, "err", err)
-		return
 	}
 
 	read := bootleg{unit: unit, sound: model.SoundOf(found.Tracks, 0)}
@@ -62,6 +65,18 @@ func (s *Service) asRead(unit model.Found) (bootleg, bool) {
 
 	read, ok := s.bootlegs.by[unit.Folder]
 	return read, ok && same(read.unit, unit)
+}
+
+// forget drops what was read of folders that are gone from the inbox; one
+// that cannot be seen now stays.
+func (s *Service) forget(current map[string]model.Found, shut model.ShutSet) {
+	s.bootlegs.mu.Lock()
+	defer s.bootlegs.mu.Unlock()
+
+	maps.DeleteFunc(s.bootlegs.by, func(folder string, _ bootleg) bool {
+		_, ok := current[folder]
+		return !ok && !shut.Touches(folder)
+	})
 }
 
 // recall gives the row of a bootleg what its files say, for the comparison

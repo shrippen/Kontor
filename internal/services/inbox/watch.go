@@ -66,6 +66,7 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 	}
 
 	s.keepLanes(shut)
+	s.forget(current, shut.Set())
 	if err := s.keepShut(shut, stored, now); err != nil {
 		return nil, err
 	}
