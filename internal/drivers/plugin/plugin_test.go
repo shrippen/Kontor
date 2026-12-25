@@ -449,3 +449,16 @@ func TestSurroundings(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// Of an error only the fixed words are known, never what came along.
+func TestKnown(t *testing.T) {
+	plugin := fake(t, `echo foreign >&2; exit 1`)
+	_, err := plugin.Search(context.Background(), Access{}, Query{})
+	if known := Known(err); known != errNoDone || strings.Contains(known.Error(), "foreign") {
+		t.Errorf("%v of %v", known, err)
+	}
+	plugin = fake(t, `say '"error":"ended without done"'`)
+	if _, err := plugin.Search(context.Background(), Access{}, Query{}); Known(err) != nil {
+		t.Errorf("%v of %v", Known(err), err)
+	}
+}

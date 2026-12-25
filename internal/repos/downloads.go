@@ -136,16 +136,17 @@ func (r *Downloads) Progress(id int64, done, total int) error {
 	return err
 }
 
-// Update stores what a run found out about its download. One paused or
+// Update stores what a run found out about its download, and the address,
+// which is cut once it is done. One paused or
 // deleted meanwhile is left alone.
 func (r *Downloads) Update(d model.Download) error {
 	note, err := yaml.Marshal(d.Note)
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec(`UPDATE downloads SET artist = ?, title = ?, release_quality = ?, state = ?, note = ?, folder = ?, ended = ?
+	_, err = r.db.Exec(`UPDATE downloads SET artist = ?, title = ?, release_quality = ?, url = ?, state = ?, note = ?, folder = ?, ended = ?
 		WHERE id = ? AND state = ?`,
-		d.Artist, d.Title, d.Release, d.State, string(note), d.Folder, nanos(d.Ended), d.ID, model.DownloadRunning)
+		d.Artist, d.Title, d.Release, d.URL, d.State, string(note), d.Folder, nanos(d.Ended), d.ID, model.DownloadRunning)
 	return err
 }
 
@@ -156,6 +157,16 @@ func (r *Downloads) Note(id int64, note model.DownloadNote) error {
 		return err
 	}
 	_, err = r.db.Exec("UPDATE downloads SET note = ? WHERE id = ?", string(text), id)
+	return err
+}
+
+// Shorten stores the address and the note of a download as they are now.
+func (r *Downloads) Shorten(d model.Download) error {
+	note, err := yaml.Marshal(d.Note)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec("UPDATE downloads SET url = ?, note = ? WHERE id = ?", d.URL, string(note), d.ID)
 	return err
 }
 
