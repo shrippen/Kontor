@@ -39,7 +39,6 @@ func storeWorld(t *testing.T, all []previewed) (*httptest.Server, *sql.DB, files
 	t.Cleanup(func() { d.Close() })
 	folders := testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
-	watching(t, in)
 
 	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, apply.Writable), folders)
 	var picks []string
@@ -80,6 +79,9 @@ func storeWorld(t *testing.T, all []previewed) (*httptest.Server, *sql.DB, files
 		}
 		picks = append(picks, fmt.Sprintf("%d:%s", made.ID, p.folder))
 	}
+	// Only now: a first pass running meanwhile drops rows of folders it did
+	// not see.
+	watching(t, in)
 	return server, d, folders, picks
 }
 
