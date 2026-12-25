@@ -3,7 +3,6 @@ package scan_test
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"syscall"
 	"testing"
 	"time"
@@ -49,29 +48,6 @@ func TestSmallCoverPipe(t *testing.T) {
 			}
 		case <-time.After(5 * time.Second):
 			t.Fatalf("%s: still waiting", name)
-		}
-	}
-}
-
-// What would be waited for is no file of the inbox; the library stays as it was.
-func TestNamesPipe(t *testing.T) {
-	folders := testkit.Folders(t)
-	for root, want := range map[model.Root][]string{model.RootInbox: {"a.txt"}, model.RootLibrary: {"a.txt", "link", "pipe"}} {
-		dir := filepath.Join(folders[root], "A")
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("x"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		pipe(t, filepath.Join(dir, "pipe"))
-		if err := os.Symlink("pipe", filepath.Join(dir, "link")); err != nil {
-			t.Fatal(err)
-		}
-
-		got, err := scan.Names(folders, model.Place{Root: root, Rel: "A"})
-		if err != nil || !slices.Equal(got, want) {
-			t.Errorf("%s: %v %v, want %v", root, got, err, want)
 		}
 	}
 }

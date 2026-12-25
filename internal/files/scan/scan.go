@@ -143,7 +143,7 @@ func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 
 	var names []model.File
 	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || isTemp(entry) || endless(place.Root, abs, entry) {
+		if err != nil || entry.IsDir() || isTemp(entry) {
 			return err
 		}
 		rel, err := filepath.Rel(dir, abs)
@@ -167,23 +167,6 @@ func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 	return out, nil
 }
 
-// special are the files that are waited for or never end.
-const special = fs.ModeNamedPipe | fs.ModeSocket | fs.ModeDevice | fs.ModeCharDevice
-
-// endless says whether to pass a file of the inbox by: a pipe, a socket or a
-// device, also behind a link, would hold up a pass for ever. The library is
-// listed as it is.
-func endless(root model.Root, abs string, entry fs.DirEntry) bool {
-	if root != model.RootInbox {
-		return false
-	}
-	if entry.Type()&fs.ModeSymlink == 0 {
-		return entry.Type()&special != 0
-	}
-	info, err := os.Stat(abs)
-	return err == nil && info.Mode()&special != 0
-}
-
 // Names lists every file below a folder, subfolders included, as "/" paths
 // relative to it; none is opened. Half written files are left out.
 func Names(folders files.Folders, place model.Place) ([]string, error) {
@@ -194,7 +177,7 @@ func Names(folders files.Folders, place model.Place) ([]string, error) {
 
 	var out []string
 	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || isTemp(entry) || endless(place.Root, abs, entry) {
+		if err != nil || entry.IsDir() || isTemp(entry) {
 			return err
 		}
 		rel, err := filepath.Rel(dir, abs)

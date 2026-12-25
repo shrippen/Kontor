@@ -14,6 +14,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/match"
 	"kontor/internal/model"
+	"kontor/internal/repos"
 )
 
 // Cover is the small picture of an inbox folder; empty if it has none.
@@ -29,7 +30,8 @@ const (
 )
 
 // misread are the folders whose cover could not be read. In memory only:
-// after a restart they are tried at once.
+// after a restart they are tried at once, as nothing or only a stand-in is
+// kept of them.
 type misread struct {
 	mu sync.Mutex
 	by map[string]attempt
@@ -59,7 +61,7 @@ func (s *Service) keepCovers(ctx context.Context, now time.Time, current map[str
 			continue
 		}
 		before, ok := kept[folder]
-		if !s.coverDue(unit, now, ok && same(before.Unit, unit)) {
+		if !s.coverDue(unit, now, ok && before.Kind == repos.CoverRead && same(before.Unit, unit)) {
 			continue
 		}
 		cover, err := s.coverAmong(folder)
@@ -68,7 +70,11 @@ func (s *Service) keepCovers(ctx context.Context, now time.Time, current map[str
 		if err != nil && cover.Thumb == nil {
 			continue
 		}
-		if err := s.matches.SetCover(unit, cover); err != nil {
+		kind := repos.CoverRead
+		if err != nil {
+			kind = repos.CoverStandIn
+		}
+		if err := s.matches.SetCover(unit, cover, kind); err != nil {
 			return err
 		}
 	}

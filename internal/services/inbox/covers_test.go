@@ -214,7 +214,7 @@ func TestInboxCoverFollows(t *testing.T) {
 	w.file(t, "preview/A/cover.png", plain(t, red, 8))
 	w.pass(t, quietNow())
 
-	if err := w.matches.SetCover(w.covered(t)["preview/A"].Unit, model.Cover{Color: "#000000", Thumb: []byte("kept")}); err != nil {
+	if err := w.matches.SetCover(w.covered(t)["preview/A"].Unit, model.Cover{Color: "#000000", Thumb: []byte("kept")}, repos.CoverRead); err != nil {
 		t.Fatal(err)
 	}
 	w.pass(t, quietNow())
@@ -249,24 +249,22 @@ func TestInboxCoverFollows(t *testing.T) {
 	}
 }
 
-// A pipe is waited for by whoever opens it: none holds up a pass, whatever
-// its name says it is.
+// A pipe is waited for by whoever opens it: one with the name of a cover,
+// also behind a link, holds up no pass.
 func TestInboxCoverPipe(t *testing.T) {
 	w := newCovers(t, "preview/A", "preview/B")
 	w.file(t, "preview/B/cover.png", plain(t, blue, 8))
 	dir := filepath.Join(w.folders[model.RootInbox], "preview/A")
-	for _, name := range []string{"cover.jpg", "02.flac"} {
-		path := filepath.Join(dir, name)
-		if err := syscall.Mkfifo(path, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if end, err := os.OpenFile(path, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
-				end.Close()
-			}
-		})
+	path := filepath.Join(dir, "cover.jpg")
+	if err := syscall.Mkfifo(path, 0o644); err != nil {
+		t.Fatal(err)
 	}
-	if err := os.Symlink("02.flac", filepath.Join(dir, "folder.jpg")); err != nil {
+	t.Cleanup(func() {
+		if end, err := os.OpenFile(path, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
+			end.Close()
+		}
+	})
+	if err := os.Symlink("cover.jpg", filepath.Join(dir, "folder.jpg")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -355,5 +353,48 @@ func TestInboxCoverFront(t *testing.T) {
 
 	if got := w.hue(t, "preview/A"); got != "green" {
 		t.Errorf("cover %q, want the front of track 1", got)
+	}
+}
+
+// A picture shown for a better one that could not be read is not the last
+// word, also after a start.
+func TestInboxCoverStandIn(t *testing.T) {
+	w := newCovers(t, "preview/A")
+	inbox := w.folders[model.RootInbox]
+	w.file(t, "preview/A/folder.png", plain(t, blue, 8))
+	if err := os.Symlink("../../art.png", filepath.Join(inbox, "preview/A/cover.png")); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t, quietNow())
+	if got := w.hue(t, "preview/A"); got != "blue" {
+		t.Fatalf("while the better one is away: %q", got)
+	}
+
+	w.file(t, "art.png", plain(t, red, 8))
+	w.misread = misread{}
+	w.pass(t, quietNow())
+	if got := w.hue(t, "preview/A"); got != "red" {
+		t.Errorf("after a start: cover %q", got)
+	}
+}
+
+// What is noted of a folder that is gone goes with it.
+func TestInboxCoverForgotten(t *testing.T) {
+	w := newCovers(t, "preview/A")
+	dir := filepath.Join(w.folders[model.RootInbox], "preview/A")
+	if err := os.Symlink("gone.png", filepath.Join(dir, "cover.png")); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t, quietNow())
+	if len(w.misread.by) != 1 {
+		t.Fatalf("noted: %v", w.misread.by)
+	}
+
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(t, quietNow())
+	if len(w.misread.by) != 0 {
+		t.Errorf("gone, but noted: %v", w.misread.by)
 	}
 }

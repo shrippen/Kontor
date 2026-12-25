@@ -53,9 +53,6 @@ func list(ctx context.Context, folders files.Folders, root model.Root, walk walk
 			}
 			return nil
 		}
-		if endless(root, abs, entry) {
-			return nil
-		}
 		file, err := describe(entry.Name(), entry)
 		if err != nil {
 			return skipShut(base, filepath.Dir(abs), err, &shut)
