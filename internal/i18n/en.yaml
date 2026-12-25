@@ -1090,6 +1090,15 @@ vgmdb.step3: Kontor opens with what was read; choose your album and confirm.
 "watch.kind.Audio drama": Audio drama
 
 # Audiobooks in the inbox (G-01)
+arrival.rare: "Series, part, language, ASIN"
+arrival.empty: empty
+arrival.goal: How it will be stored
+arrival.into.m4b: one m4b
+arrival.into.cover: cover
+arrival.into.about: description
+arrival.audio: "%s audio files"
+arrival.audio.one: "1 audio file"
+arrival.steps: "All steps: %s"
 arrival.title: Audiobook in the inbox
 arrival.books: Audiobooks
 arrival.hint: "Kontor stores a book by itself if all files name the same ASIN, title and authors and the length is within a minute of what Audible says. Otherwise open it and ask for the preview."
@@ -1154,7 +1163,6 @@ arrival.mixed.authors: "A single book names different authors too if some files 
 arrival.joining: "Joining the files: %s %%"
 arrival.done: The preview is ready.
 arrival.stop: Stop joining
-arrival.fields: Details of the book
 arrival.fields.hint: "Filled in is what the files and the name of the folder say. Every book needs a title and an author; part several names with a semicolon."
 arrival.authors: Authors
 arrival.narrators: Narrators

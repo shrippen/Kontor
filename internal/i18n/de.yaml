@@ -1090,6 +1090,15 @@ vgmdb.step3: Kontor öffnet sich mit dem Gelesenen; wähle dein Album und bestä
 "watch.kind.Audio drama": Hörspiel
 
 # Hörbücher im Eingang (G-01)
+arrival.rare: "Reihe, Teil, Sprache, ASIN"
+arrival.empty: leer
+arrival.goal: So wird es eingelagert
+arrival.into.m4b: eine m4b
+arrival.into.cover: Cover
+arrival.into.about: Beschreibung
+arrival.audio: "%s Audiodateien"
+arrival.audio.one: "1 Audiodatei"
+arrival.steps: "Alle Schritte: %s"
 arrival.title: Hörbuch im Eingang
 arrival.books: Hörbücher
 arrival.hint: "Kontor lagert ein Buch von selbst ein, wenn alle Dateien dieselbe ASIN, denselben Titel und dieselben Autoren nennen und die Länge auf höchstens eine Minute zu Audible passt. Sonst öffne es und lass dir die Vorschau zeigen."
@@ -1154,7 +1163,6 @@ arrival.mixed.authors: "Verschiedene Autoren nennt auch ein einziges Buch, wenn 
 arrival.joining: "Fügt die Dateien zusammen: %s %%"
 arrival.done: Die Vorschau ist fertig.
 arrival.stop: Zusammenfügen abbrechen
-arrival.fields: Daten des Buchs
 arrival.fields.hint: "Vorausgefüllt ist, was die Dateien und der Name des Ordners sagen. Titel und Autor braucht jedes Buch; mehrere Namen trennst du mit Semikolon."
 arrival.authors: Autoren
 arrival.narrators: Sprecher
