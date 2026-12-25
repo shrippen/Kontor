@@ -96,7 +96,7 @@ func reasonOf(err error) Reason {
 		return ""
 	case errors.Is(err, audible.ErrBusy), errors.Is(err, audnexus.ErrBusy):
 		return reasonBusy
-	case errors.Is(err, audible.ErrAnswer), errors.Is(err, audnexus.ErrAnswer):
+	case errors.Is(err, audible.ErrAnswer), errors.Is(err, audnexus.ErrAnswer), errors.Is(err, musicbrainz.ErrAnswer):
 		return reasonAnswer
 	case errors.Is(err, audnexus.ErrUnknown), errors.Is(err, musicbrainz.ErrNotFound):
 		return reasonUnknown
@@ -206,7 +206,7 @@ func (s *Service) AskRelease(folder string, edits Edits, release string) error {
 				return answer{}, err
 			}
 			if found = cleanBook(found); found.Title == "" {
-				return answer{}, fmt.Errorf("release %s: no title", id)
+				return answer{}, fmt.Errorf("%w: release %s without a title", musicbrainz.ErrAnswer, id)
 			}
 			offer := &model.BookOffer{Book: found, Service: model.FromMusicBrainz, ID: id}
 			if now.Joins {

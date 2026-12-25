@@ -1282,7 +1282,7 @@ arrival.data.off: "Laut %s dauert dieses Buch %s, deine Dateien dauern %s: %s. E
 arrival.data.pick: Auswählen
 arrival.data.pick.of: "%s auswählen"
 arrival.data.offer: "%s zu „%s“"
-arrival.data.choose: "Wähle für jedes Feld. Vorgemerkt ist %s, außer wo du das Feld selbst geändert hast. Bei Cover und Kapiteln gilt, was das Buch schon hat. Was du in den Feldern gerade änderst, bleibt in jedem Fall."
+arrival.data.choose: "Wähle für jedes Feld. Vorgemerkt ist %s, außer wo du das Feld selbst geändert hast. Bei Cover und Kapiteln kann es anders sein. Was du in den Feldern gerade änderst, bleibt in jedem Fall."
 arrival.data.take: Auswahl in die Felder übernehmen
 arrival.data.same: "%s sagt dasselbe wie deine Angaben."
 arrival.data.field.title: Titel

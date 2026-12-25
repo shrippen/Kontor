@@ -1,6 +1,7 @@
 package books
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -122,18 +123,18 @@ func (a Arrival) CoverChoice() *Extra {
 
 // ChapterChoice are the chapters to choose, or nil. Its own are marked,
 // unless the owner took some before: those of the same service are marked
-// then, else what was taken (KeptChapters).
+// then, else what was taken, if it still fits (KeptChapters).
 func (a Arrival) ChapterChoice() *Extra {
 	if a.Offer == nil || !chaptersFit(a.WaitingBook, a.Offer.Chapters) {
 		return nil
 	}
-	return &Extra{Preset: a.Chosen != nil && a.KeptChapters() == nil}
+	return &Extra{Preset: a.Chosen != nil && a.Chosen.Service == a.Offer.Service}
 }
 
-// KeptChapters are those taken from another service than the offer's, or nil.
-// The page offers to keep them, in the place of the files' own.
+// KeptChapters are those taken from another service than the offer's that fit
+// the files, or nil. The page offers to keep them, in the place of the files' own.
 func (a Arrival) KeptChapters() *model.BookChapters {
-	if a.Offer == nil || a.Chosen == nil || a.Chosen.Service == a.Offer.Service {
+	if a.Offer == nil || a.Chosen == nil || a.Chosen.Service == a.Offer.Service || !chaptersFit(a.WaitingBook, a.Chosen) {
 		return nil
 	}
 	return a.Chosen
@@ -227,13 +228,19 @@ func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookFie
 	return newer, err
 }
 
-// lastTaken is what counts as taken from a service from now on. What MusicBrainz
-// never has stays as taken before: else it would count as typed by the owner.
+// lastTaken is what counts as taken from a service from now on. What the offer
+// leaves empty stays as taken before: else it would count as typed by the owner.
 func lastTaken(book model.WaitingBook) *model.Book {
 	out := book.Offer.Book
-	if book.Offer.Service == model.FromMusicBrainz && book.Taken != nil {
-		out.ASIN, out.Description, out.Cover = book.Taken.ASIN, book.Taken.Description, book.Taken.Cover
+	if book.Taken == nil {
+		return &out
 	}
+	for _, f := range dataFields {
+		if f.text(out) == "" {
+			f.take(&out, *book.Taken)
+		}
+	}
+	out.Cover = cmp.Or(out.Cover, book.Taken.Cover)
 	return &out
 }
 

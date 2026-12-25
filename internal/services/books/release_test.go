@@ -89,6 +89,13 @@ func TestReleaseSearch(t *testing.T) {
 	}
 }
 
+// askBrainz has MusicBrainz say this of the release.
+func (w intake) askBrainz(t *testing.T, book model.Book) Arrival {
+	t.Helper()
+	w.in.MusicBrainz.(*brainz).book = book
+	return w.released(t, nil)
+}
+
 // takenFromAudible is fog with the ASIN, description and cover of Audible, taken
 // with nothing typed.
 func takenFromAudible(t *testing.T) (intake, *shop, model.Book) {
@@ -180,7 +187,7 @@ func TestReleaseOldRows(t *testing.T) {
 // Each failure counts for its service alone.
 func TestReleaseFails(t *testing.T) {
 	w, answers, mb := brainzed(t)
-	for want, err := range map[Reason]error{reasonUnknown: musicbrainz.ErrNotFound, reasonAway: musicbrainz.ErrRefused} {
+	for want, err := range map[Reason]error{reasonUnknown: musicbrainz.ErrNotFound, reasonAway: musicbrainz.ErrRefused, reasonAnswer: musicbrainz.ErrAnswer} {
 		mb.err = err
 		if found := w.released(t, typed(fogBook)); found.Unasked != want || found.Offer != nil || found.AskedOf != model.FromMusicBrainz {
 			t.Errorf("%v: %q of %q", err, found.Unasked, found.AskedOf)
@@ -207,7 +214,7 @@ func TestReleaseEmpty(t *testing.T) {
 	}
 
 	mb.book = model.Book{Title: "\u200b"}
-	if found := w.released(t, typed(fogBook)); found.Unasked != reasonAway {
+	if found := w.released(t, typed(fogBook)); found.Unasked != reasonAnswer {
 		t.Errorf("no title: %q", found.Unasked)
 	}
 }
@@ -309,5 +316,43 @@ func keepsChapters(t *testing.T, first, other model.BookService) {
 	}
 	if got := w.keepMarked(t, other, FieldNarrators); !reflect.DeepEqual(got.Chosen, chosen) {
 		t.Errorf("narrators picked: chapters %+v", got.Chosen)
+	}
+}
+
+// Chapters of the other service that fit the files no more are not marked, if
+// those offered do.
+func TestReleaseUnfitChapters(t *testing.T) {
+	w, answers, mb := brainzed(t)
+	answers.parts, answers.sound = []model.Chapter{{Title: "Audible's"}}, w.arrival(t, fogFolder).Length
+	w.askOf(t, model.FromAudible)
+	w.takeFrom(t, fieldChapters)
+
+	for _, name := range []string{"1", "2", "3"} {
+		testkit.Audio(t, w.path(fogFolder+"/CD3/"+name+".mp3"), nil)
+	}
+	w.pass(t)
+	length := w.arrival(t, fogFolder).Length
+	mb.chapters = model.BookChapters{Length: length, Chapters: []model.Chapter{{Title: "MusicBrainz's"}}}
+	found := w.askOf(t, model.FromMusicBrainz)
+	if c := found.ChapterChoice(); c == nil || c.Preset || found.KeptChapters() != nil {
+		t.Errorf("length %v, was %v: %+v, kept %v", length, answers.sound, c, found.KeptChapters())
+	}
+}
+
+// Whatever a service leaves empty stays as taken before, so that it does not
+// count as the owner's own afterwards.
+func TestReleaseKeepsEveryField(t *testing.T) {
+	w, answers, _ := brainzed(t)
+	w.askOf(t, model.FromAudible)
+	w.takeFrom(t, FieldSeries, FieldLanguage, FieldASIN)
+
+	w.askBrainz(t, model.Book{Title: "Fog", Narrators: []string{"Di"}})
+	w.takeFrom(t, FieldNarrators)
+
+	answers.book.Series, answers.book.Language = []model.BookSeries{{Name: "Tides"}}, "english"
+	for _, c := range w.askOf(t, model.FromAudible).Choices() {
+		if (c.Field == FieldSeries || c.Field == FieldLanguage) && !c.Preset {
+			t.Errorf("%s counts as typed by the owner", c.Field)
+		}
 	}
 }
