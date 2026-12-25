@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ const (
 	askPreview jobs.Kind = "preview"
 	askStore   jobs.Kind = "store"
 	askTidy    jobs.Kind = "tidy"
+	askRecheck jobs.Kind = "recheck"
 )
 
 var (
@@ -51,20 +53,22 @@ const percent = 100
 // Arrival is a waiting book with what is going on with it.
 type Arrival struct {
 	model.WaitingBook
-	Joins    bool          // several files, or one that is no m4b, become one
-	Building bool          // its preview waits or is made
-	Storing  bool          // its import waits or runs
-	Failed   error         // why the last of them failed, or nil
-	Change   *model.Change // its preview, to take in; nil: none
-	Open     int64         // the import that is not over, e.g. stuck; or 0
-	Twins    []Twin        // books of the libraries with the same ASIN
-	Writes   bool          // books are taken in now
-	Unheard  []string      // audio in hidden folders: not in the m4b, but going to the trash
-	Aside    []string      // the other hidden files
-	Asking   bool          // Audible is asked about it
-	Unasked  Reason        // why that failed the last time, or ""
-	Asks     bool          // Audible can be asked now
-	Mix      *Mix          // what its files name, if that may be several books
+	Joins     bool          // several files, or one that is no m4b, become one
+	Building  bool          // its preview waits or is made
+	Storing   bool          // its import waits or runs
+	Failed    error         // why the last of them failed, or nil
+	Change    *model.Change // its preview, to take in; nil: none
+	Open      int64         // the import that is not over, e.g. stuck; or 0
+	Twins     []Twin        // books of the libraries with the same ASIN
+	Writes    bool          // books are taken in now
+	Unheard   []string      // audio in hidden folders: not in the m4b, but going to the trash
+	Aside     []string      // the other hidden files
+	Asking    bool          // Audible is asked about it
+	Unasked   Reason        // why that failed the last time, or ""
+	Asks      bool          // Audible can be asked now
+	Mix       *Mix          // what its files name, if that may be several books
+	Unready   Unready       // why its preview cannot be taken in now, or ""
+	unscanned bool          // the last scan of a library failed
 }
 
 // Twin is a book of a library.
@@ -103,21 +107,6 @@ func (s *Service) Waiting() (model.Count, error) {
 	return out, err
 }
 
-// Stage says whose turn the book is; the list of the inbox and the start page go by it.
-func (a Arrival) Stage() model.Stage {
-	switch {
-	case a.Storing || a.Building:
-		return model.StageWorking
-	case a.Problem != "" || a.Open != 0 || a.Failed != nil:
-		return model.StageYours
-	case a.Change != nil && a.Mix == nil && a.Writes:
-		return model.StageReady
-	case a.Change == nil && a.Asking:
-		return model.StageWorking
-	}
-	return model.StageYours
-}
-
 // Arrival is one waiting book, or ErrNoBook.
 func (s *Service) Arrival(folder string) (Arrival, error) {
 	if s.in == nil {
@@ -141,18 +130,14 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	if err != nil {
 		return out, err
 	}
-	if s.shelves[book.Library] == nil {
+	lib := s.shelves[book.Library]
+	if lib == nil {
 		return out, ErrNoBook
 	}
-	out.WaitingBook, out.Joins, out.Mix = book, joins(book), mixOf(book)
+	out.WaitingBook, out.Joins, out.Mix, out.Unready = book, joins(book), mixOf(book), lib.checked.Load().state()
+	out.unscanned = s.scanFailed()
 	out.Asking, out.Asks, out.Unasked = asking, s.in.Asks.Serving(), reasonOf(s.in.Asks.Err(askAudible, folder))
-	for _, name := range book.Hidden {
-		if scan.Music(name) && !hidden(model.File{Name: name}) {
-			out.Unheard = append(out.Unheard, name)
-		} else {
-			out.Aside = append(out.Aside, name)
-		}
-	}
+	out.Unheard, out.Aside = aside(book)
 	out.Failed = queue.Err(askPreview, book.Folder)
 	if book.Plan == 0 {
 		// An undo may have stuck halfway: that is no book yet.
@@ -179,6 +164,46 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 		out.Open = planned.ID
 	}
 	return out, nil
+}
+
+// Held says why the book is not taken in by itself, or "" if the page shows that
+// anyway or nothing would be.
+func (a Arrival) Held() model.BookHeld {
+	auto := noted(a.WaitingBook)
+	switch {
+	case a.Problem != "", a.Mix != nil, a.Open != 0, a.Change != nil && (auto.Owner || a.Change.Origin != model.OriginAuto):
+		return "" // a preview of Kontor's own says nothing of the doubt that came after it
+	case auto.Owner, a.Draft != nil:
+		return model.HeldOwner // told at once, before the next round
+	case auto.Held == model.HeldShown, auto.Held == model.HeldNext && !a.Writes:
+		return ""
+	}
+	return auto.Held
+}
+
+// HeldByAny says whether a book of a library holds it that can be any.
+func (a Arrival) HeldByAny() bool {
+	return slices.Contains([]model.BookHeld{model.HeldCare, model.HeldName, model.HeldAuthor}, a.Held())
+}
+
+// HeldMore is what Held says no more than, such as an error; or "".
+func (a Arrival) HeldMore() string {
+	if auto := noted(a.WaitingBook); auto.Held == a.Held() {
+		return auto.Flaw
+	}
+	return ""
+}
+
+// aside parts the hidden files of a book into audio nobody would hear of, and others.
+func aside(book model.WaitingBook) (unheard, others []string) {
+	for _, name := range book.Hidden {
+		if scan.Music(name) && !hidden(model.File{Name: name}) {
+			unheard = append(unheard, name)
+		} else {
+			others = append(others, name)
+		}
+	}
+	return unheard, others
 }
 
 // twins are the books the libraries have with this ASIN.
@@ -231,7 +256,7 @@ func (s *Service) AskPreview(folder string, edits Edits) error {
 	if err != nil {
 		return err
 	}
-	return s.in.Queue.Add(jobs.Job{Kind: askPreview, Key: folder, Run: func(ctx context.Context) error { return s.preview(ctx, folder) }})
+	return s.in.Queue.Add(jobs.Job{Kind: askPreview, Key: folder, Run: func(ctx context.Context) error { return s.preview(ctx, folder, model.OriginOwner) }})
 }
 
 // complete checks what the owner entered. Nothing is corrected or guessed.
@@ -287,6 +312,9 @@ func (s *Service) StoreMixed(folder string, id int64, shown string) error {
 	if found.Mix != nil && found.Mix.Seen() != shown {
 		return ErrMixed
 	}
+	if err := s.begun(found.WaitingBook); err != nil {
+		return err
+	}
 	return s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(context.Context) error { return s.takeSaid(found, id, shown) }})
 }
 
@@ -295,6 +323,9 @@ func (s *Service) StoreMixed(folder string, id int64, shown string) error {
 func (s *Service) takeIn(book Arrival, id int64) error {
 	if err := s.shelves[book.Library].Changes.Apply(id); err != nil {
 		return &storeError{error: err, plan: id}
+	}
+	if err := s.keep(s.all(book.WaitingBook, model.HeldTried)); err != nil {
+		return err
 	}
 	return s.in.Waiting.Drop(book.Folder)
 }

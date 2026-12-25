@@ -9,6 +9,40 @@ import (
 	"kontor/internal/testkit"
 )
 
+// A book that was gone is listed again though a change of it is stuck: the owner has to
+// see it there. One on the list is left alone.
+func TestWaitingBooksStuck(t *testing.T) {
+	d := testkit.Database(t)
+	waiting, changes := repos.NewWaitingBooks(d), repos.NewChanges(d).Of("novels")
+	book := model.WaitingBook{BookEntry: model.BookEntry{Folder: "auto/Audiobooks/Fog"}, Library: "novels"}
+	look := func() repos.Look {
+		t.Helper()
+		now, err := waiting.Look()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return now
+	}
+	puts := func(when string, want bool) {
+		t.Helper()
+		if done, err := waiting.Put(look(), book, repos.KeepPreview); err != nil || done != want {
+			t.Errorf("%s: put %v, %v", when, done, err)
+		}
+	}
+
+	puts("new", true)
+	if done, err := waiting.Gone(look(), book.Folder, time.Now()); err != nil || !done {
+		t.Fatalf("gone %v, %v", done, err)
+	}
+	_, err := changes.Add(model.Change{Kind: model.ChangeImport, Folder: "Fog", State: model.StateStuck, Created: time.Now(), Steps: []model.Step{
+		{Kind: model.StepMove, From: model.Place{Root: model.RootInbox, Rel: book.Folder + "/1.mp3"}, To: model.Place{Root: model.RootTrash, Rel: "1.mp3"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	puts("back, a change is stuck", true)
+	puts("on the list, a change is stuck", false)
+}
+
 // A change that began after the look, over by now or not, makes the list of
 // the files outdated; a preview does not.
 func TestWaitingBooksLook(t *testing.T) {
@@ -38,7 +72,7 @@ func TestWaitingBooksLook(t *testing.T) {
 		if err != nil || put != want {
 			t.Errorf("%s: put %v, %v", when, put, err)
 		}
-		gone, err := waiting.Gone(at, book.Folder)
+		gone, err := waiting.Gone(at, book.Folder, time.Now())
 		if err != nil || gone != want {
 			t.Errorf("%s: gone %v, %v", when, gone, err)
 		}

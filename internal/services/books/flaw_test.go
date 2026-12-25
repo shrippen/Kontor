@@ -40,9 +40,10 @@ func (w intake) flawed(t *testing.T, folder string, problem model.BookProblem) A
 	return list[i]
 }
 
+// rows counts the books on the list; one that is away is not on it.
 func (w intake) rows(t *testing.T) (n int) {
 	t.Helper()
-	if err := w.db.QueryRow("SELECT count(*) FROM waiting_books").Scan(&n); err != nil {
+	if err := w.db.QueryRow("SELECT count(*) FROM waiting_books WHERE gone = 0").Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

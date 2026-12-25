@@ -22,6 +22,7 @@
 <script src="/static/upload.js" defer></script>{{end}}
 {{if .Data.Books}}<section id="hoerbuecher"><h2 class="h-label">{{t $l "arrival.books"}}</h2>
 <p class="sub">{{t $l "arrival.hint"}}</p>
+{{range .Data.Unready}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}
 <div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "inbox.folder"}}</th><th>{{t $l "arrival.library"}}</th><th>{{t $l "book.files"}}</th><th>{{t $l "history.state"}}</th></tr></thead>
   <tbody>{{range .Data.Books}}<tr>
@@ -33,8 +34,9 @@
       {{else if .Problem}}<span class="pill" data-state="warn">{{t $l (print "arrival.short." .Problem)}}</span>
       {{else if .Open}}<span class="pill" data-state="bad">{{t $l "arrival.open"}}</span>
       {{else if .Failed}}<span class="pill" data-state="bad">{{t $l "arrival.failed"}}</span>
-      {{else if eq .Stage "working"}}<span class="pill" data-state="run">{{t $l "arrival.busy"}}</span>
-      {{else if .Change}}<span class="pill" data-state="ok">{{t $l "arrival.ready"}}</span>
+      {{else if and (eq .Stage "working") (or .Asking (not .Held))}}<span class="pill" data-state="run">{{t $l "arrival.busy"}}</span>
+      {{else if .Held}}<span class="pill"{{if eq .Stage "working"}} data-state="run"{{end}}>{{t $l (print "arrival.held." .Held)}}</span>
+      {{else if .Change}}<span class="pill"{{if eq .Stage "ready"}} data-state="ok"{{end}}>{{t $l "arrival.ready"}}</span>{{with .Unready}}<p class="sub">{{t $l (print "inbox.blocked." .)}}</p>{{end}}
       {{else}}<span class="pill">{{t $l "arrival.new"}}</span>{{end}}
       {{if and .Mix (not .Storing)}}<span class="pill" data-state="warn">{{t $l "arrival.short.several"}}</span>{{end}}</td>
   </tr>{{end}}</tbody>

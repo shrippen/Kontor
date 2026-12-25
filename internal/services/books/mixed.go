@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -45,6 +46,10 @@ func markOf(words string) mark {
 	}
 }
 
+// partWord is a word for a disc or a part anywhere in a title, with or without a number:
+// "Fog (Disc One)".
+var partWord = regexp.MustCompile(`(?i)(?:^|\P{L})(?:` + partWords + `)(?:\P{L}|$)`)
+
 // cut takes the mark off a title. name is the title in the form to compare, no the
 // number as written, or "". rest is what stood behind the mark: "whole", or the
 // title of the book, "Saga CD 1 (Fog)". If nothing else names the book, "(CD 1)
@@ -77,7 +82,7 @@ func writers(names []string) string {
 // saidBy is what a file names.
 func saidBy(track model.Track) model.BookSaid {
 	book := plan.ReadBook(track.Tags)
-	return model.BookSaid{Title: book.Title, Authors: book.Authors}
+	return model.BookSaid{Title: book.Title, Authors: book.Authors, ASIN: book.Clean().ASIN}
 }
 
 // mixed says whether files name more than one album, and more than one author.
@@ -98,6 +103,7 @@ func mixed(said []model.BookSaid) (titles, authors bool) {
 // Mix is what the files of a folder name, if that may be several books.
 type Mix struct {
 	Titles, Authors bool // what differs
+	Beside          bool // some lie beside folders that are no discs
 	Groups          []MixGroup
 }
 
@@ -112,7 +118,7 @@ func mixOf(book model.WaitingBook) *Mix {
 	if book.Problem != "" {
 		return nil // it cannot be taken in anyway
 	}
-	var out Mix
+	out := Mix{Beside: beside(book.Files[:book.Audio])}
 	var said []model.BookSaid
 	at := map[string]int{}
 	for _, file := range book.Files[:book.Audio] {
@@ -122,6 +128,9 @@ func mixOf(book model.WaitingBook) *Mix {
 		said = append(said, *file.Said)
 		name, _, rest := discMark.cut(file.Said.Title)
 		key := strings.Join([]string{name, rest, writers(file.Said.Authors)}, "\n")
+		if out.Beside {
+			key += "\n" + path.Dir(file.Name)
+		}
 		i, known := at[key]
 		if !known {
 			i, at[key] = len(out.Groups), len(out.Groups)
@@ -129,10 +138,52 @@ func mixOf(book model.WaitingBook) *Mix {
 		}
 		out.Groups[i].Files = append(out.Groups[i].Files, file.Name)
 	}
-	if out.Titles, out.Authors = mixed(said); !out.Titles && !out.Authors {
+	if out.Titles, out.Authors = mixed(said); !out.Titles && !out.Authors && !out.Beside {
 		return nil
 	}
 	return &out
+}
+
+// Apart says whether the audio files of a book lie in several folders not all of
+// which look like its discs: they may be several books.
+func Apart(parts []model.BookFile) bool {
+	folders := foldersOf(parts)
+	delete(folders, ".")
+	named := false
+	for folder := range folders {
+		named = named || !IsDisc(path.Base(folder))
+	}
+	return named && len(foldersOf(parts)) > 1
+}
+
+// beside is Apart where one folder lies in another: loose files, and a book of its
+// own below them.
+//
+//	1.mp3, Sea/1.mp3   but not 1.mp3, CD1/1.mp3
+func beside(parts []model.BookFile) bool {
+	folders := foldersOf(parts)
+	for folder := range folders {
+		if folder == "." || IsDisc(path.Base(folder)) {
+			continue
+		}
+		for up := range above(folder) {
+			if folders[up] {
+				return true
+			}
+		}
+		if folders["."] {
+			return true
+		}
+	}
+	return false
+}
+
+func foldersOf(parts []model.BookFile) map[string]bool {
+	out := map[string]bool{}
+	for _, part := range parts {
+		out[path.Dir(part.Name)] = true
+	}
+	return out
 }
 
 // mixShown is how many groups a page shows before the others fold.
@@ -149,6 +200,15 @@ func (m Mix) Seen() string {
 	data, _ := json.Marshal(m) // plain values
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:8])
+}
+
+// oneNamed says whether all audio files name the very same title and authors, and none
+// the disc or part it is of: then that is the name of the whole book.
+func oneNamed(book model.WaitingBook) bool {
+	first := book.Files[0].Said
+	return !partWord.MatchString(book.Wanted().Title) && !slices.ContainsFunc(book.Files[:book.Audio], func(f model.BookFile) bool {
+		return f.Said.Title != first.Title || !slices.Equal(f.Said.Authors, first.Authors)
+	})
 }
 
 // heard says whether it is known what the files name: not of a book listed

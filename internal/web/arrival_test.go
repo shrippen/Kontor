@@ -51,9 +51,16 @@ type arrivals struct {
 	inbox  string
 	db     *sql.DB
 	novels files.Folders
+	anew   func() *httptest.Server // another over the same, that has not counted yet
 }
 
 func newArrivals(t *testing.T) arrivals {
+	t.Helper()
+	return arrivalsBy(t, "$author/$title/$title")
+}
+
+// arrivalsBy is newArrivals with another path rule for the library.
+func arrivalsBy(t *testing.T, rule string) arrivals {
 	t.Helper()
 	const name = "Novels & Plays"
 	d, folders := testkit.Database(t), testkit.Folders(t)
@@ -74,7 +81,7 @@ func newArrivals(t *testing.T) arrivals {
 		testkit.Audio(t, filepath.Join(inbox, "auto/Audiobooks", file), nil)
 	}
 
-	byPath, err := paths.NewBooks(settings.Paths{Rules: []settings.PathRule{{Path: "$author/$title/$title"}}})
+	byPath, err := paths.NewBooks(settings.Paths{Rules: []settings.PathRule{{Path: rule}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +100,11 @@ func newArrivals(t *testing.T) arrivals {
 	if err := a.books.Pass(context.Background(), time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	a.server, _ = serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	a.anew = func() *httptest.Server {
+		server, _ := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+		return server
+	}
+	a.server = a.anew()
 	return a
 }
 
