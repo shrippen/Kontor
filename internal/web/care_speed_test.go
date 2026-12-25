@@ -34,11 +34,12 @@ func TestSpeedCare(t *testing.T) {
 	body := folderList(t, server)
 	t.Logf("%d bytes, %d to move, %d with advice", len(body), strings.Count(body, `name="buch"`), strings.Count(body, "hint-card is-row"))
 	timed(t, server, fixPage+"?art=book.folder")
+	timed(t, server, fixPage+"?art=book.folder&seite=9&wartet=4")
 	timed(t, server, fixPage+"?art=book.asin")
 	timed(t, server, "/wartung")
 }
 
-// manyWait has 1000 books of 30 files wait in the inbox.
+// manyWait has 1000 books of 30 files wait in the inbox, all for a full disk.
 func manyWait(t *testing.T, d *sql.DB) {
 	t.Helper()
 	waiting := repos.NewWaitingBooks(d)
@@ -54,6 +55,12 @@ func manyWait(t *testing.T, d *sql.DB) {
 	for i := range 1000 {
 		entry := model.BookEntry{Folder: fmt.Sprintf("auto/Audiobooks/%03d", i), Audio: len(files), Files: files}
 		if _, err := waiting.Put(look, model.WaitingBook{Library: "Novels & Plays", BookEntry: entry}, repos.DropPreview); err != nil {
+			t.Fatal(err)
+		}
+		if err := waiting.Change(entry.Folder, func(book *model.WaitingBook) error {
+			book.Auto = &model.BookAuto{Held: model.HeldRetry, Flaw: "no room"}
+			return nil
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}

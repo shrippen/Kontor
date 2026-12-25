@@ -94,6 +94,9 @@ func (s *Service) Of(folder string) ([]Line, error) {
 	return s.alone(ids)
 }
 
+// NotOver tells of the changes that go back and are not back yet, or stuck.
+func (s *Service) NotOver() (model.NotOver, error) { return s.log.NotOver() }
+
 // Entry returns one change with its steps and what may be done with it.
 func (s *Service) Entry(id int64) (Entry, error) { return s.entry(id, nil) }
 

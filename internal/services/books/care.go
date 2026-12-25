@@ -60,14 +60,16 @@ func (l *shelf) read() (out Reading, err error) {
 
 // Hints is Service.Hints of what was read.
 func (r Reading) Hints() (hints []model.BookHint) {
+	hints = make([]model.BookHint, 0, 2*len(r.cards)) // each is large: growing would copy them again and again
 	for i, book := range r.cards {
 		book.Files = asBook(r.files[book.Folder])
-		told := hintsOf(book, r.rooms[i])
+		before := len(hints)
+		hints = hintsOf(hints, book, r.rooms[i])
 		if r.rooms[i].shut != nil {
 			// That its folder is another than the wanted one is still known.
-			told = slices.DeleteFunc(told, func(h model.BookHint) bool { return h.Kind != model.BookHintFolder && slices.Contains(moving, h.Kind) })
+			told := slices.DeleteFunc(hints[before:], func(h model.BookHint) bool { return h.Kind != model.BookHintFolder && slices.Contains(moving, h.Kind) })
+			hints = hints[:before+len(told)]
 		}
-		hints = append(hints, told...)
 	}
 	if r.partial {
 		hints = slices.DeleteFunc(hints, func(h model.BookHint) bool { return slices.Contains(moving, h.Kind) })
@@ -144,18 +146,19 @@ func (s *Service) Unsure() string {
 // tags alone, and which others are in its way.
 func (l *shelf) rooms(cards []model.BookEntry, shut model.Shut) []room {
 	spots, below := make([]spot, len(cards)), map[string]bool{} // the very folders others lie in
+	out := make([]room, len(cards))
 	for i, book := range cards {
 		spots[i].folder = book.Folder
 		if to, err := l.place(book.Tagged().Clean()); err == nil {
-			spots[i].want = path.Dir(to)
+			spots[i].want, out[i].name = path.Dir(to), path.Base(to)
 		}
 		for folder := range above(book.Folder) {
 			below[folder] = true
 		}
 	}
-	occupied, out, hidden := taken(spots), make([]room, len(cards)), shut.Set()
+	occupied, hidden := taken(spots), shut.Set()
 	for i, book := range cards {
-		out[i] = room{want: spots[i].want, taken: occupied[i], holds: below[book.Folder], shut: hidden.By(book.Folder)}
+		out[i] = room{want: spots[i].want, name: out[i].name, taken: occupied[i], holds: below[book.Folder], shut: hidden.By(book.Folder)}
 		if spots[i].want != "" {
 			out[i].shut = append(out[i].shut, hidden.By(spots[i].want)...)
 		}
@@ -273,15 +276,16 @@ func oneName(folder string) string {
 // with other books.
 type room struct {
 	want  string     // where it belongs, "" when the rules cannot tell
+	name  string     // of the m4b there
 	taken bool       // want is another's, see taken
 	holds bool       // others lie in the folder of the book
 	shut  model.Shut // folders nobody may look into, at either place
 }
 
-// hintsOf says of one book only what is known: a cover or a tag may lie in what
-// could not be read.
-func hintsOf(book model.BookEntry, at room) []model.BookHint {
-	out := folderHints(book, at)
+// hintsOf adds to out what is known of one book, no more: a cover or a tag may lie in
+// what could not be read.
+func hintsOf(out []model.BookHint, book model.BookEntry, at room) []model.BookHint {
+	out = append(out, folderHints(book, at)...)
 	add := func(kind model.HintKind) { out = append(out, model.BookHint{Kind: kind, Book: book}) }
 	if at.want == "" && !book.Again {
 		add(model.BookHintNoPath)

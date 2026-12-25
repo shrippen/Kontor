@@ -59,6 +59,7 @@ func fixingBy(t *testing.T, texts map[string]string, where *paths.Rules) (server
 		t.Fatal(err)
 	}
 	keep(t, bookServices, d, service)
+	keep(t, lookQueues, service, looks)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -84,6 +85,9 @@ func fixingBy(t *testing.T, texts map[string]string, where *paths.Rules) (server
 	keep(t, inboxes, server, in)
 	return server, service, func() { close(held) }, root
 }
+
+// lookQueues holds the queue of each service that fixes for its looks around the books.
+var lookQueues = map[*books.Service]*jobs.Queue{}
 
 // inboxes holds the inbox of each server that fixes: watched, it takes single changes back.
 var inboxes = map[*httptest.Server]*inbox.Service{}

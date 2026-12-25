@@ -283,6 +283,14 @@ func (r *Changes) Ended() (int64, error) {
 	return n, err
 }
 
+// NotOver counts the changes of all libraries that left files half done: stuck, or going
+// back, which one stays in while the disk fails. A running one is not counted: whether
+// another process is still at it, the database does not tell.
+func (r *Changes) NotOver() (out model.NotOver, err error) {
+	err = r.db.QueryRow("SELECT count(*), coalesce(min(id), 0) FROM changes WHERE state IN (?, ?)", model.StateReverting, model.StateStuck).Scan(&out.Count, &out.Oldest)
+	return out, err
+}
+
 // MovedTo returns the folder a book is in now that a change of this library
 // put into another: moves that stand took it on.
 //

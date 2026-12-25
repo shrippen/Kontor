@@ -37,31 +37,69 @@ type advised struct {
 	Books []waiter
 }
 
-// waiter is a book that is left out.
+// waiter is a book that is left out, or files that hold some back.
 type waiter struct {
 	books.FixSkip
-	Late bool // the last run left it out, the list would offer it
+	Late   bool          // the last run left it out, the list would offer it
+	Beside *books.Holdup // the files, then all else is empty
+}
+
+func (w waiter) isOf(folder string) bool {
+	return w.Folder == folder || w.Beside != nil && slices.Contains(w.Beside.Books, folder)
 }
 
 // Long says whether the list of books to put right is longer than a screen.
 func (d fixData) Long() bool { return max(len(d.Folders), len(d.Texts)) > pickScreen }
 
-// Advice gathers the books left out by reason, so that the page gives each advice
-// once. Those that files hold back have their own.
-func (d fixData) Advice() (out []advised) {
-	add := func(left []books.FixSkip, late bool) {
-		for _, one := range left {
+// waitingOf lists what waits: first the files that hold books back, then the other books,
+// those of one reason together.
+func waitingOf(late, left []books.FixSkip) (out []waiter) {
+	for _, one := range slices.Concat(books.Holdups(late), books.Holdups(left)) {
+		out = append(out, waiter{Beside: &one})
+	}
+	var whys []books.FixWhy // in the order the reasons come up
+	byWhy := map[books.FixWhy][]waiter{}
+	add := func(list []books.FixSkip, late bool) {
+		for _, one := range list {
 			if one.Beside != nil {
 				continue
 			}
-			i := slices.IndexFunc(out, func(a advised) bool { return a.Why == one.Why })
-			if i < 0 {
-				i, out = len(out), append(out, advised{Why: one.Why, Intro: one.Why != whySeveral && one.Why != whyMixed, Cases: cases[one.Why]})
+			if byWhy[one.Why] == nil {
+				whys = append(whys, one.Why)
 			}
-			out[i].Books = append(out[i].Books, waiter{FixSkip: one, Late: late})
+			byWhy[one.Why] = append(byWhy[one.Why], waiter{FixSkip: one, Late: late})
 		}
 	}
-	add(d.Late, true)
-	add(d.Left, false)
+	add(late, true)
+	add(left, false)
+	for _, why := range whys {
+		out = append(out, byWhy[why]...)
+	}
+	return out
+}
+
+// Beside are the files on this page that hold books back.
+func (d fixData) Beside() (out []books.Holdup) {
+	for _, one := range d.waits {
+		if one.Beside != nil {
+			out = append(out, *one.Beside)
+		}
+	}
+	return out
+}
+
+// Advice gathers the books left out by reason, so that the page gives each advice
+// once. Those that files hold back have their own.
+func (d fixData) Advice() (out []advised) {
+	for _, one := range d.waits {
+		if one.Beside != nil {
+			continue
+		}
+		if len(out) == 0 || out[len(out)-1].Why != one.Why {
+			out = append(out, advised{Why: one.Why, Intro: one.Why != whySeveral && one.Why != whyMixed, Cases: cases[one.Why]})
+		}
+		last := &out[len(out)-1]
+		last.Books = append(last.Books, one)
+	}
 	return out
 }

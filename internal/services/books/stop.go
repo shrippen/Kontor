@@ -129,9 +129,13 @@ func (s *Service) failed(book model.WaitingBook, err error) (model.BookTry, erro
 
 // trying notes a try as failed before it begins: if what becomes of it cannot be kept, it
 // is still known as one of Kontor, not of the owner. It holds nothing, but keeps the
-// count of full disks, which is nowhere else if no other book waits.
+// count of full disks, which is nowhere else if no other book waits, and why it failed
+// before, for the pages.
 func (s *Service) trying(book model.WaitingBook) error {
 	failure := model.BookTry{End: model.HeldRetry, Files: shown(filesOf(book)), Fails: 1 + failsOf(book), Again: s.in.now(), Stops: noted(book).Try.Stops}
+	if last := noted(book).Try; last.End == model.HeldRetry && failsOf(book) > 0 {
+		failure.Flaw = last.Flaw
+	}
 	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Try = failure })
 }
 

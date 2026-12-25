@@ -145,6 +145,11 @@ care.total.one: "One thing stands out."
 care.calm: "None of it is urgent."
 care.held: "Kontor is held up:"
 care.halted: "Kontor takes nothing in by itself:"
+care.failing: "%s books do not work now"
+care.failing.one: "One book does not work now"
+care.failing.such: ", for example"
+care.notover: "%s changes are not over"
+care.notover.one: "One change is not over"
 care.switch: Collection
 care.tools: Tools
 care.findings: Findings
@@ -318,6 +323,9 @@ care.folder.safe: "Each book is a change of its own and can be undone alone, or 
 care.text.hint: "Check the special letters in the new text. Where they are wrong, untick the book."
 care.text.all: Pick all
 care.text.none: Pick none
+care.page: "Page %s of %s"
+care.page.all: Pick all on this page
+care.page.rows: "%s–%s of %s. The button takes only what is ticked on this page."
 care.text.odd: "Letters concerned: %s"
 care.text.wide: "The file is in UTF-16: other programs show garbage or nothing."
 care.text.was.short: Others show

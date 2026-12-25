@@ -19,7 +19,9 @@ type careData struct {
 	Hints    int
 	Blocks   []books.Block // what holds the inbox
 	Held     []reason      // see holdups
-	Halts    []books.Halt  // see toTell
+	Failing  []failing
+	NotOver  model.NotOver
+	Halts    []books.Halt // see toTell
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []model.BookHint
@@ -54,9 +56,9 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 	}
 	hints := read.Hints()
 
-	byKind := map[model.HintKind][]model.BookHint{}
-	for _, h := range hints {
-		byKind[h.Kind] = append(byKind[h.Kind], h)
+	byKind := map[model.HintKind][]int{} // by number, as each hint is large
+	for i := range hints {
+		byKind[hints[i].Kind] = append(byKind[hints[i].Kind], i)
 	}
 	data := careData{Library: name, Gaps: gaps, Hints: len(hints), Findings: findings(model.BookHintKinds, byKind)}
 	if len(hints) == 0 {
@@ -77,18 +79,34 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if data.Failing, err = s.failing(); err != nil {
+		s.fail(w, err)
+		return
+	}
+	if data.NotOver, err = s.history.NotOver(); err != nil {
+		s.fail(w, err)
+		return
+	}
 	data.Halts = toTell(haltsOf(data.Held, name))
 
 	// What the page can put right stands first.
 	slices.SortStableFunc(data.Findings, func(a, b finding) int { return cmp.Compare(rankOf(a.Kind), rankOf(b.Kind)) })
 	kind := picked(r, data.Findings)
-	if rows := byKind[kind]; len(rows) > 0 {
+	if found := byKind[kind]; len(found) > 0 {
+		rows := make([]model.BookHint, len(found))
+		for i, at := range found {
+			rows[i] = hints[at]
+		}
 		slices.SortFunc(rows, func(a, b model.BookHint) int { return strings.Compare(a.Book.Folder, b.Book.Folder) })
 		data.Kind = kind
 		data.Rows, data.More = upkeepPage(r, carePath(name), kind, rows)
 	}
 	if data.fixData, err = s.fixOf(r, read, name, data.Kind); err != nil {
 		s.fail(w, err)
+		return
+	}
+	if data.SendTo != "" {
+		http.Redirect(w, r, carePath(name)+data.SendTo, http.StatusFound)
 		return
 	}
 	s.showBooks(w, r, "buchwartung", "nav.upkeep", data)

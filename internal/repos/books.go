@@ -46,6 +46,11 @@ func (r *Books) Cards() ([]model.BookEntry, error) {
 	return out, rows.Err()
 }
 
+// Unread returns the folders of the books not all of which could be read.
+func (r *Books) Unread() ([]string, error) {
+	return NewAlbums(r.db).folders("SELECT folder FROM books WHERE library = ? AND again ORDER BY folder", r.library)
+}
+
 // Faces returns how lists show the books in these folders, by folder.
 func (r *Books) Faces(folders []string) (map[string]model.Face, error) {
 	return faces(r.db, "SELECT folder, title, replace(authors, '; ', ', '), color FROM books WHERE folder IN (SELECT value FROM json_each(?)) AND library = ?", folders, r.library)

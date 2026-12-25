@@ -1,10 +1,6 @@
 package books
 
-import (
-	"slices"
-
-	"kontor/internal/model"
-)
+import "kontor/internal/model"
 
 // Gaps says what of a library is not known, by the last scan, the one that runs
 // and the last run of changes. No folder is touched.
@@ -27,15 +23,6 @@ func (s *Service) Gaps(library string) (model.Gaps, error) {
 	}
 	out.Shut = shut.Told()
 
-	cards, err := lib.Books.Cards()
-	if err != nil {
-		return model.Gaps{}, err
-	}
-	for _, book := range cards {
-		if book.Again {
-			out.Unread = append(out.Unread, book.Folder)
-		}
-	}
-	slices.Sort(out.Unread)
-	return out, nil
+	out.Unread, err = lib.Books.Unread()
+	return out, err
 }

@@ -1,8 +1,11 @@
 package web_test
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"html"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -10,7 +13,12 @@ import (
 	"testing"
 	"time"
 
+	"kontor/internal/files/apply"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/plan"
+	"kontor/internal/repos"
+	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
 	"kontor/internal/testkit"
 )
@@ -158,4 +166,185 @@ func TestCalmLaneShut(t *testing.T) {
 			t.Errorf("the link leads to no reason\n%s", body)
 		}
 	})
+}
+
+// What failed is told on every page of the maintenance, by number and with the first reason,
+// and while any did nothing is calm. A book the owner took over counts no more.
+func TestFailingTold(t *testing.T) {
+	s, server := newSides(t)
+	testkit.Audio(t, filepath.Join(s.shelf[model.RootLibrary], "Ann/Fog/Fog.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	musicRead(s)
+	waiting := repos.NewWaitingBooks(databases[server])
+	look, err := waiting.Look()
+	if err != nil {
+		t.Fatal(err)
+	}
+	books := map[string]*model.BookAuto{}
+	for i, auto := range []model.BookAuto{
+		{Held: model.HeldRetry, Flaw: "no <b> room"}, {Held: model.HeldRetry, Flaw: "no <b> room"}, {Held: model.HeldRetry, Flaw: "ffmpeg cannot"},
+		{Held: model.HeldTwin}, {Held: model.HeldRetry, Owner: true, Flaw: "his"},
+	} {
+		folder := fmt.Sprint("auto/Audiobooks/", i)
+		books[folder] = &auto
+		if _, err := waiting.Put(look, model.WaitingBook{Library: "Novels", BookEntry: model.BookEntry{Folder: folder}}, repos.DropPreview); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const link = `<a href="/eingang#hoerbuecher">`
+	for _, c := range []struct {
+		over     string // the book the owner takes over
+		says, en string // "" for calm
+	}{
+		{"", link + "3 Bücher klappen gerade nicht</a>, zum Beispiel: <code>no &lt;b&gt; room</code></p>", link + "3 books do not work now</a>, for example: <code>no &lt;b&gt; room</code></p>"},
+		{"2", link + "2 Bücher klappen gerade nicht</a>, zum Beispiel: <code>no &lt;b&gt; room</code></p>", link + "2 books do not work now</a>"},
+		{"0", link + "Ein Buch klappt gerade nicht</a>: <code>no &lt;b&gt; room</code></p>", link + "One book does not work now</a>"},
+		{"1", "", ""},
+	} {
+		if c.over != "" {
+			books["auto/Audiobooks/"+c.over].Owner = true
+		}
+		for folder, auto := range books {
+			if err := waiting.Change(folder, func(book *model.WaitingBook) error { book.Auto = auto; return nil }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, path := range []string{"/wartung", carePage} {
+			_, body := get(t, server, path, "de")
+			_, english := get(t, server, path, "en")
+			if strings.Contains(body, calm) != (c.says == "") || strings.Contains(body, link) != (c.says != "") || !strings.Contains(body, c.says) || !strings.Contains(english, c.en) {
+				t.Errorf("%s after %q is his: want %q\n%s", path, c.over, c.says, body)
+			}
+		}
+	}
+}
+
+// A change of either side that goes back and is not back yet, or stuck, is not over: both
+// pages count it, lead to the oldest, and are calm only once none is left. One on its way
+// is no matter.
+func TestCalmNotOver(t *testing.T) {
+	s, server := newSides(t)
+	testkit.Audio(t, filepath.Join(s.shelf[model.RootLibrary], "Ann/Fog/Fog.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	musicRead(s)
+	log := repos.NewChanges(databases[server])
+	for _, library := range []string{model.MusicLibrary, "Novels"} { // 1, 2
+		if _, err := log.Of(library).Add(model.Change{Kind: model.ChangeImport, Folder: "Ann/Sea", State: model.StateRunning, Created: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, c := range []struct {
+		music, books model.ChangeState
+		says, en     string // "" for calm
+	}{
+		{model.StateRunning, model.StateRunning, "", ""},
+		{model.StateStuck, model.StateRunning, `1">Eine Änderung ist nicht zu Ende<`, `1">One change is not over<`},
+		{model.StateReverting, model.StateApplied, `1">Eine Änderung ist nicht zu Ende<`, `1">One change is not over<`},
+		{model.StateApplied, model.StateStuck, `2">Eine Änderung ist nicht zu Ende<`, `2">One change is not over<`},
+		{model.StateReverting, model.StateStuck, `1">2 Änderungen sind nicht zu Ende<`, `1">2 changes are not over<`},
+		{model.StateUndone, model.StateFailed, "", ""},
+	} {
+		for i, state := range []model.ChangeState{c.music, c.books} {
+			if err := log.SetState(int64(i+1), state, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		notOver(t, server, "de", c.says)
+		notOver(t, server, "en", c.en)
+	}
+}
+
+// notOver looks for this link to a change on both pages of the maintenance, or with "" for
+// calm.
+func notOver(t *testing.T, server *httptest.Server, lang, says string) {
+	t.Helper()
+	const link = `<p class="sub"><a href="/verlauf/`
+	calms := map[string]string{"de": calm, "en": "None of it is urgent"}
+	for _, path := range []string{"/wartung", carePage} {
+		_, body := get(t, server, path, lang)
+		if strings.Contains(body, calms[lang]) != (says == "") || strings.Contains(body, link) != (says != "") || says != "" && !strings.Contains(body, link+says) {
+			t.Errorf("%s: want %q\n%s", path, says, body)
+		}
+	}
+}
+
+// brokenDisk writes one step; from the next on nothing works.
+type brokenDisk struct {
+	*apply.Writer
+	left int
+}
+
+func (b *brokenDisk) broken() error {
+	if b.left > 0 {
+		return nil
+	}
+	return testkit.ErrFail
+}
+
+func (b *brokenDisk) Do(step model.Step) error {
+	if err := b.broken(); err != nil {
+		return err
+	}
+	b.left--
+	return b.Writer.Do(step)
+}
+
+func (b *brokenDisk) Status(step model.Step) (apply.Status, error) {
+	if err := b.broken(); err != nil {
+		return "", err
+	}
+	return b.Writer.Status(step)
+}
+
+func (b *brokenDisk) Clean(step model.Step) error {
+	return cmp.Or(b.broken(), b.Writer.Clean(step))
+}
+
+// An album that is half in the library, as the disk failed, is told until it is back: also
+// after a new start that could not repair it.
+func TestCalmDiskFails(t *testing.T) {
+	s, server := newSides(t)
+	testkit.Audio(t, filepath.Join(s.shelf[model.RootLibrary], "Ann/Fog/Fog.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	musicRead(s)
+	testkit.Album(t, s.music, "auto/Sea", ".flac", 2)
+	var wishes []plan.Wish
+	for _, name := range []string{"track 1.flac", "track 2.flac"} {
+		place := model.Place{Root: model.RootInbox, Rel: "auto/Sea/" + name}
+		sum, err := scan.SumAt(s.music, place)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wishes = append(wishes, plan.Wish{Track: model.Track{Place: place}, Sum: sum, Path: "New/Sea/" + name, Tags: model.Tags{"ALBUM": {"Sea"}}})
+	}
+	planned, err := plan.Import("Sea", wishes, nil, nil, model.ImagesKeep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := func(steps int) *change.Service {
+		d := databases[server]
+		return change.New(repos.NewChanges(d), repos.NewMark(d), &brokenDisk{apply.New(s.music, apply.Writable), steps}, s.music)
+	}
+	changes := start(1)
+	if planned, err = changes.Preview(plan.Clear(planned, "auto/Sea", time.Now()), model.OriginOwner); err != nil {
+		t.Fatal(err)
+	}
+
+	says := fmt.Sprintf(`%d">Eine Änderung ist nicht zu Ende<`, planned.ID)
+	if err := changes.Apply(planned.ID); !errors.Is(err, testkit.ErrFail) {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(s.music[model.RootLibrary], "New/Sea/track 1.flac")); err != nil {
+		t.Fatal(err)
+	}
+	notOver(t, server, "de", says)
+
+	if err := start(0).Repair(); !errors.Is(err, testkit.ErrFail) {
+		t.Fatal(err)
+	}
+	notOver(t, server, "de", says)
+
+	if err := start(100).Repair(); err != nil {
+		t.Fatal(err)
+	}
+	notOver(t, server, "de", "")
 }

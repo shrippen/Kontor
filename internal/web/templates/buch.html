@@ -6,7 +6,7 @@
     {{range $b.Series}}<p>{{if .Part}}{{t $l "book.part" .Name .Part}}{{else}}{{.Name}}{{end}}</p>{{end}}
     {{if $b.Narrators}}<p>{{t $l "book.readby" (people $b.Narrators)}}</p>{{end}}
     <p class="num">{{if $b.Date}}{{$b.Date}} · {{end}}{{clock $b.Length}} · {{format $l $b.Format}} · {{t $l "book.audio" (num $l $b.Audio)}}{{if $b.Language}} · {{$b.Language}}{{end}}{{if $b.ASIN}} · ASIN {{$b.ASIN}}{{end}}</p>
-    {{if or $b.Broken .Hints}}<p class="book-hints">{{if $b.Broken}}<span class="pill" data-state="bad">{{t $l "book.broken" (num $l $b.Broken)}}</span>{{end}}{{range .Hints}}<a class="pill" data-state="warn" href="{{careURL $.Data.Library}}?art={{.}}#liste">{{t $l (print "hint." .)}}</a>{{end}}</p>{{end}}</div>
+    {{if or $b.Broken .Hints}}<p class="book-hints">{{if $b.Broken}}<span class="pill" data-state="bad">{{t $l "book.broken" (num $l $b.Broken)}}</span>{{end}}{{range .Hints}}<a class="pill" data-state="warn" href="{{careURL $.Data.Library}}?art={{.}}{{if or (eq . "book.folder") (eq . "book.desc")}}&amp;buch={{$b.Folder}}{{end}}#liste">{{t $l (print "hint." .)}}</a>{{end}}</p>{{end}}</div>
   </div>
 </header>
 
