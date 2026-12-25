@@ -127,9 +127,9 @@ func TestScanAllShut(t *testing.T) {
 // Files loose in the library itself lie in no folder that holds the shut one: each
 // hint for them stays, and why they are not moved.
 func TestLooseShut(t *testing.T) {
-	for _, folder := range []string{"lost+found", "Ann/Sea"} {
-		t.Run(folder, func(t *testing.T) {
-			testkit.AsUser(t, func(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		for _, folder := range []string{"lost+found", "Ann/Sea"} {
+			t.Run(folder, func(t *testing.T) {
 				w := newIntake(t)
 				testkit.Audio(t, w.library()+"/a.m4b", model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
 				must(t, os.MkdirAll(w.library()+"/"+folder, 0o755))
@@ -154,6 +154,6 @@ func TestLooseShut(t *testing.T) {
 					t.Errorf("%s: %+v, want %s: %+v", after, now, before, why)
 				}
 			})
-		})
-	}
+		}
+	})
 }

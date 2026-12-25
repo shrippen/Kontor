@@ -67,9 +67,20 @@ func (s *Service) Found() (map[string]model.Count, error) {
 		if err != nil {
 			return nil, err
 		}
+		blocks, err := s.Blocks(library)
+		if err != nil {
+			return nil, err
+		}
 		kinds := map[string][]model.HintKind{}
 		for _, h := range hints {
 			kinds[h.Book.Folder] = append(kinds[h.Book.Folder], h.Kind)
+		}
+		for _, block := range blocks {
+			for _, folder := range slices.Concat(block.Folders, block.Files) {
+				if kinds[folder] == nil { // it counts, but lacks neither folder nor cover
+					kinds[folder] = []model.HintKind{}
+				}
+			}
 		}
 		out[library] = model.CountHints(kinds)
 	}
@@ -77,14 +88,28 @@ func (s *Service) Found() (map[string]model.Count, error) {
 }
 
 // Unsure names what the counts hang on that is not in the database: the libraries
-// whose hints a scan has yet to complete, see Partial, and what the queues of the
-// inbox have done so far, see Stage.
+// whose hints a scan has yet to complete, see Partial, the Blocks, and for the inbox,
+// see Stage, how the last scans ended, whether the libraries can be written, and what
+// the queues have done so far.
 func (s *Service) Unsure() string {
-	partial := strings.Join(slices.DeleteFunc(slices.Clone(s.names), func(name string) bool { return !s.Partial(name) }), "\n")
-	if s.in == nil {
-		return partial
+	var out []any
+	for _, name := range s.names {
+		lib := s.shelves[name]
+		if s.Partial(name) {
+			out = append(out, name)
+		}
+		if found := lib.blocks.Load(); found != nil && len(*found) > 0 {
+			out = append(out, *found)
+		}
+		if s.in != nil {
+			now, _ := s.Progress(name)
+			out = append(out, now.Err, lib.checked.Load().state())
+		}
 	}
-	return fmt.Sprint(s.in.Queue.Changes(), s.in.Asks.Changes(), partial)
+	if s.in != nil {
+		out = append(out, s.in.Queue.Changes(), s.in.Asks.Changes())
+	}
+	return fmt.Sprintf("%q", out)
 }
 
 // rooms says of each of all the books of a library where it belongs, by its

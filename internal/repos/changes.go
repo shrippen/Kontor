@@ -275,6 +275,14 @@ func (r *Changes) open(where string, of ...any) (id int64, state model.ChangeSta
 	return id, state, err
 }
 
+// Ended counts the changes of this library that altered it for good. An undo is one
+// more, so the number only grows.
+func (r *Changes) Ended() (int64, error) {
+	var n int64
+	err := r.db.QueryRow("SELECT count(*) FROM changes WHERE library = ? AND state IN (?, ?)", r.library, model.StateApplied, model.StateUndone).Scan(&n)
+	return n, err
+}
+
 // MovedTo returns the folder a book is in now that a change of this library
 // put into another: moves that stand took it on.
 //

@@ -6,7 +6,6 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"path"
 	"slices"
 	"strconv"
 
@@ -94,7 +93,7 @@ func (s *server) arrivalOf(folder string) (arrivalData, error) {
 	for field, text := range books.Texts(found.Wanted()) {
 		data.Fields[string(field)] = text // a template asks a map for strings only
 	}
-	data.Apart = apart(data.Parts)
+	data.Apart = books.Apart(data.Parts) && (data.Mix == nil || !data.Mix.Beside)
 	if data.State, err = s.books.Joining(folder); err != nil {
 		return data, err
 	}
@@ -102,19 +101,6 @@ func (s *server) arrivalOf(folder string) (arrivalData, error) {
 		data.Steps, data.Originals = change.Originals(change.View(*found.Change))
 	}
 	return data, nil
-}
-
-// apart says whether the parts of a book lie in folders that do not look like
-// its discs: they may be two books.
-func apart(parts []model.BookFile) bool {
-	folders := map[string]bool{}
-	discs := true
-	for _, part := range parts {
-		folder := path.Dir(part.Name)
-		folders[folder] = true
-		discs = discs && (folder == top || books.IsDisc(path.Base(folder)))
-	}
-	return len(folders) > 1 && !discs
 }
 
 func (s *server) arrivalCover(w http.ResponseWriter, r *http.Request) {

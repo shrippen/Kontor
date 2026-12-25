@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 )
 
 func carePath(library string) string { return shelfPath(library) + "/wartung" }
@@ -16,6 +17,7 @@ type careData struct {
 	Gaps     model.Gaps
 	Books    int // with at least one hint
 	Hints    int
+	Blocks   []books.Block // what holds the inbox
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []model.BookHint
@@ -52,6 +54,11 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data.Empty = len(cards) == 0
+	}
+
+	if data.Blocks, err = s.books.Blocks(name); err != nil {
+		s.fail(w, err)
+		return
 	}
 
 	kind := model.HintKind(r.URL.Query().Get("art"))

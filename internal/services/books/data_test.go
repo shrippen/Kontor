@@ -28,7 +28,9 @@ type shop struct {
 	sound time.Duration // of the parts
 	extra error         // for cover and chapters
 	err   error
-	hold  chan struct{} // an answer waits for it, if not nil
+	hold  chan struct{}           // an answer waits for it, if not nil
+	say   func(asin string) error // instead of err, if not nil
+	same  bool                    // it has every ASIN
 }
 
 func (s *shop) answer(what string) error {
@@ -44,6 +46,12 @@ func (s *shop) Search(_ context.Context, author, title, region string) ([]model.
 }
 
 func (s *shop) Book(_ context.Context, asin, region string) (model.Book, error) {
+	if s.same {
+		s.book.ASIN = asin
+	}
+	if s.say != nil {
+		s.err = s.say(asin)
+	}
 	return s.book, s.answer(asin + "|" + region)
 }
 

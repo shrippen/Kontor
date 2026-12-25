@@ -145,6 +145,7 @@ care.sum: "%s findings in %s books."
 care.readonly: "Kontor shows what stands out. It changes nothing before you confirm a preview."
 care.books: To the books
 care.unread: "Books not read in full yet: %s. Findings may be missing there; the next scan tries again."
+care.blocks: "As long as it is not clear which book this is, Kontor takes nothing in from the inbox by itself:"
 care.none: Nothing to do for these audiobooks.
 care.partial: "Kontor has not read all folders of this library yet. A book that is missing here may still lie in one of them: findings that tell to move or rename are only shown after that."
 care.book: Book
@@ -1040,7 +1041,7 @@ vgmdb.step3: Kontor opens with what was read; choose your album and confirm.
 # Audiobooks in the inbox (G-01)
 arrival.title: Audiobook in the inbox
 arrival.books: Audiobooks
-arrival.hint: "These folders belong to the libraries of audiobooks. Kontor stores none of them by itself: open a book, check its details and ask for the preview."
+arrival.hint: "Kontor stores a book by itself if all files name the same ASIN, title and authors and the length is within a minute of what Audible says. Otherwise open it and ask for the preview."
 arrival.library: Goes to
 arrival.for: "Audiobook for %s"
 arrival.new: new
@@ -1055,6 +1056,34 @@ arrival.short.several: several books?
 arrival.short.broken: cannot be read
 arrival.short.name: name is not UTF-8
 arrival.short.unread: not all readable
+arrival.held: "Not stored yet:"
+arrival.held.owner: begun by you
+arrival.held.unread: not all read
+arrival.held.tried: tried before
+arrival.held.folders: check the folders
+arrival.held.asin: no ASIN
+arrival.held.asins: ASIN does not fit
+arrival.held.tags: tags do not suffice
+arrival.held.twin: maybe a duplicate
+arrival.held.library: library shut
+arrival.held.scan: library not read yet
+arrival.held.care: see Upkeep
+arrival.held.carename: see Upkeep
+arrival.held.careauthor: see Upkeep
+arrival.held.care.why: "Kontor cannot read a file here just now; it may be the same book. Check its rights and the disk, then read the library again."
+arrival.held.carename.why: "The name of a folder or a file is not UTF-8, so Kontor cannot read the tags; it may be the same book. Rename it, then read the library again."
+arrival.held.careauthor.why: "Nobody knows who wrote this book; it may be the same one. Set the tags author, album and ASIN in all its audio files, replace a broken file, then read the library again."
+arrival.held.ask: length being checked
+arrival.held.away: Audible does not answer
+arrival.held.busy: Audible is busy
+arrival.held.answer: answer does not fit
+arrival.held.unknown: length unknown
+arrival.held.length: length differs
+arrival.held.next: comes next
+arrival.held.moving: files still change
+arrival.held.place: target folder taken
+arrival.held.retry: does not work now
+arrival.held.failed: did not work
 arrival.problem.loose: "These files lie loose in the folder of the library. Kontor cannot know which of them are one book: put each book into a folder of its own."
 arrival.problem.several: "A finished m4b lies here beside other audio files. An m4b is a whole book; Kontor does not store the folder, so that none ends in the trash unheard. Put each book into a folder of its own."
 arrival.problem.broken: "At least one audio file cannot be read. Kontor does not store the folder; replace the file."
@@ -1067,6 +1096,7 @@ arrival.gone.weg-eingaben: "This book is no longer in the inbox: its folder was 
 arrival.gone.eingelagert: "This book is stored already. What you had changed in the fields since is not saved."
 arrival.apart: "The files lie in several subfolders that are not named like discs. Check that this really is one book."
 arrival.mixed: "The files in this folder name different albums or authors. Kontor joins them into one single m4b all the same: if they are several books, put each into a folder of its own."
+arrival.mixed.beside: "Audio files lie beside subfolders that are not named like discs. Kontor joins everything into one m4b: if they are several books, put each into a folder of its own."
 arrival.mixed.titles: "A single book names different albums too if each file has its chapter as the album, or its discs have unusual names, such as \"Disc One\"."
 arrival.mixed.more: "More that differ: %s"
 arrival.mixed.authors: "A single book names different authors too if some files have the narrator in the artist field."
@@ -1089,7 +1119,7 @@ arrival.others.hint: "Only the cover comes along into the library. All else goes
 arrival.unheard: "These audio files lie in hidden folders. They do not come into the m4b, but go to the trash with the rest. If they belong to the book, put them into a folder whose name does not begin with a dot:"
 arrival.aside: "Hidden files: %s"
 arrival.data: Data from Audible
-arrival.data.hint: "Kontor asks only when you press a button. It sends the first author and the title of the fields above, or the ASIN, and the country of the library. For the book you choose it also loads the cover from Amazon. What you entered above is kept."
+arrival.data.hint: "By itself Kontor only asks for the length, with the ASIN. When you press a button it sends the first author and the title of the fields above, or the ASIN, and the country of the library. For the book you choose it also loads the cover from Amazon. What you entered above is kept."
 arrival.data.search: Search by author and title
 arrival.data.asin: Look up the ASIN
 arrival.data.asking: Asking Audible …

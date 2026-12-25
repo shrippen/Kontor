@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"go.senan.xyz/taglib"
@@ -43,14 +44,27 @@ func Folders(t *testing.T) files.Folders {
 	return folders
 }
 
+// tagged are the files Audio made, by format and tags: writing the tags takes far
+// longer than the bytes, and the large tests want the same few again and again.
+var tagged sync.Map
+
 // Audio writes a silent file with these tags.
 func Audio(t *testing.T, path string, tags model.Tags) {
 	t.Helper()
+	key := fmt.Sprintf("%s %q", filepath.Ext(path), tags)
+	if made, ok := tagged.Load(key); ok {
+		check(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		check(t, os.WriteFile(path, made.([]byte), 0o644))
+		return
+	}
 	data, err := samples.ReadFile("testdata/silence" + filepath.Ext(path))
 	check(t, err)
 	check(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	check(t, os.WriteFile(path, data, 0o644))
 	check(t, taglib.WriteTags(path, tags, taglib.Clear))
+	data, err = os.ReadFile(path)
+	check(t, err)
+	tagged.Store(key, data)
 }
 
 // ToneSpace is the namespace the program tone keeps tags of an m4b in, as

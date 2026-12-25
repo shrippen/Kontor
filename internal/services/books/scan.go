@@ -49,17 +49,24 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 	known := found.fixing.changed()
 	var result Result
 	var todo map[string][]model.File
+	var ended int64
 	// First without the lock: a folder that does not answer must not hold up
 	// the changes of the others. look asks again, as the wait can be long.
 	if err = identify(found); err == nil {
 		err = still(func() error {
 			var err error
+			if ended, err = found.changesEnded(); err != nil {
+				return err
+			}
 			result, todo, err = s.look(ctx, found)
 			return err
 		})
 	}
 	if err == nil {
 		err = s.readAll(ctx, found, todo)
+	}
+	if err == nil {
+		found.ended.Store(ended)
 	}
 	found.partial.Store(err != nil)
 
@@ -71,8 +78,25 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 	found.fixing.read(known)
 	if err == nil {
 		s.lookAfter(found)
+		s.recheck()   // the look at the inbox may have come while this one wrote
+		s.autoStart() // it is known now which books are there
 	}
 	return result, err
+}
+
+// changesEnded counts the changes of the library; none where nothing is changed.
+func (l *shelf) changesEnded() (int64, error) {
+	if l.Changes == nil {
+		return 0, nil
+	}
+	return l.Changes.Ended()
+}
+
+// unread says whether the catalogue may lack a book: not all is read, or a change
+// ended since, by whom ever.
+func (l *shelf) unread() (bool, error) {
+	ended, err := l.changesEnded()
+	return l.partial.Load() || ended != l.ended.Load(), err
 }
 
 // look compares the folders with the catalogue: it drops the books that are
@@ -91,6 +115,7 @@ func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]mo
 		return Result{}, nil, err
 	}
 	now := gather(audio, bare)
+	found := silent(lib.Name, now, audio, bare)
 	maps.DeleteFunc(now, func(folder string, _ []model.File) bool { return lacksDisc(folder, shut) })
 	kept, gone := unseen(before, now, shut)
 	if len(now) == 0 && len(gone) > 0 {
@@ -111,6 +136,7 @@ func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]mo
 			todo[folder] = list
 		}
 	}
+	lib.silent.Store(&found) // before partial, which holds all until it is known
 	lib.partial.Store(partial)
 	return Result{Books: len(now) + kept, Read: len(todo), Gone: len(gone)}, todo, lib.Books.Drop(gone)
 }
@@ -145,7 +171,7 @@ func (s *Service) again(lib *shelf) (out []string, unsure bool, err error) {
 	for _, book := range cards {
 		old := book.AuthorFrom == ""
 		unsure = unsure || old
-		if old || book.Again || (book.Unchaptered && s.chapters != nil) {
+		if old || book.Said == nil || book.Again || (book.Unchaptered && s.chapters != nil) {
 			out = append(out, book.Folder)
 		}
 	}

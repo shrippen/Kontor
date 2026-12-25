@@ -23,6 +23,7 @@ type inboxView struct {
 	Empty   bool       // the library is empty and not adopted yet
 	Stalled string     // why the inbox cannot be looked through, or ""
 	Books   []books.Arrival
+	Unready []string // libraries of Books that take nothing in now, and why
 	Asked   bool
 	Taken   int
 	Skipped int
@@ -46,7 +47,7 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	view := inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels}
+	view := inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels, Unready: s.books.Refused()}
 	for _, r := range results {
 		if r.Import == model.StateApplied {
 			view.Stored++
@@ -61,6 +62,7 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	view.Refused, view.Empty = s.inbox.Refused()
 	view.Stalled = s.inbox.Stalled()
 	s.inbox.AskRecheck() // for the next look: the cause may be gone
+	s.books.AskRecheck()
 	if why := r.URL.Query().Get(goneKey); why == goneAway || why == goneTyped || why == goneStored {
 		view.Gone = why
 	}

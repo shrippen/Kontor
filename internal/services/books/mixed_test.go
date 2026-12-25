@@ -175,3 +175,46 @@ func TestStoreMixedOldList(t *testing.T) {
 		t.Errorf("read again: %v", err)
 	}
 }
+
+// Loose files beside a folder that is no disc may be a book of their own, whatever
+// they name: the owner is asked. Discs are not.
+func TestStoreBeside(t *testing.T) {
+	for name, c := range map[string]struct {
+		files  []string
+		beside bool
+	}{
+		"a folder":         {files: []string{"1.mp3", "Sea/1.mp3"}, beside: true},
+		"one deeper":       {files: []string{"1.mp3", "CD1/Sea/1.mp3"}, beside: true},
+		"below a folder":   {files: []string{"Fog/1.mp3", "Fog/Sea/1.mp3"}, beside: true},
+		"discs":            {files: []string{"1.mp3", "CD1/1.mp3", "Disc 2/1.mp3"}},
+		"folders alone":    {files: []string{"Fog/1.mp3", "Sea/1.mp3"}},
+		"one folder alone": {files: []string{"Fog/1.mp3"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newIntake(t)
+			for _, file := range c.files {
+				testkit.Audio(t, w.path(heap+"/"+file), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+			}
+			w.pass(t)
+			found := w.planned(t, heap, model.Book{Title: "Fog", Authors: []string{"Ann"}})
+			err := w.AskStore(heap, found.Change.ID)
+			if errors.Is(err, ErrMixed) != c.beside || (found.Mix != nil && found.Mix.Beside) != c.beside {
+				t.Fatalf("%v, %+v", err, found.Mix)
+			}
+			if !c.beside {
+				return
+			}
+			if len(found.Mix.Groups) != 2 {
+				t.Errorf("groups %+v", found.Mix.Groups)
+			}
+			if err := w.StoreMixed(heap, found.Change.ID, w.said(t)); err != nil {
+				t.Fatal(err)
+			}
+			w.idle(t)
+			if len(w.tree(t, novels, model.RootLibrary)) == 0 {
+				t.Error("a yes counts for nothing")
+			}
+		})
+	}
+}

@@ -137,12 +137,18 @@ func (w intake) pass(t *testing.T) {
 // idle waits until nothing is queued.
 func (w intake) idle(t *testing.T) {
 	t.Helper()
+	drained(t, w.in.Queue)
+}
+
+// drained waits until a queue has done what is in it now.
+func drained(t *testing.T, queue *jobs.Queue) {
+	t.Helper()
 	done := make(chan struct{})
-	if err := w.in.Queue.Add(jobs.Job{Kind: "test", Run: func(context.Context) error { close(done); return nil }}); err != nil {
+	if err := queue.Add(jobs.Job{Kind: "test", Run: func(context.Context) error { close(done); return nil }}); err != nil {
 		t.Fatal(err)
 	}
 	<-done
-	for w.in.Queue.Busy("test", "") {
+	for queue.Busy("test", "") {
 		time.Sleep(time.Millisecond)
 	}
 }
@@ -586,7 +592,7 @@ func TestCrashWhileBuilding(t *testing.T) {
 		if err := w.Save(fogFolder, typed(fogBook)); err != nil {
 			t.Fatal(err)
 		}
-		dies(t, func() { _ = w.preview(context.Background(), fogFolder) })
+		dies(t, func() { _ = w.preview(context.Background(), fogFolder, model.OriginOwner) })
 
 		w.restart(t)
 		w.pass(t)

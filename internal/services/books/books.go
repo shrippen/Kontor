@@ -55,9 +55,14 @@ type Library struct {
 type shelf struct {
 	Library
 	progress progress
-	partial  atomic.Bool // see Partial
+	partial  atomic.Bool  // see Partial
+	ended    atomic.Int64 // the changes the last scan saw, see unread
 	fixing   fixing
 	seen     looked
+	blocks   atomic.Pointer[[]Block] // see Blocks
+	silent   atomic.Pointer[unheard] // by the last look at the folders, see silent
+	checked  atomic.Pointer[checked] // whether it can be written
+	broken   sync.Map                // model.File: broken for good, see damaged
 }
 
 // Service reads the libraries of audiobooks and takes books in.
