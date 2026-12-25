@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"kontor/internal/db"
@@ -26,8 +27,20 @@ func (r *WaitingBooks) All() ([]model.WaitingBook, error) { return r.list("gone 
 // Away returns those whose folder is gone, by it.
 func (r *WaitingBooks) Away() ([]model.WaitingBook, error) { return r.list("gone > 0") }
 
+// Labelled are those of All in one library that can be read and that the last round left
+// with one of these labels. What their files say is missing: a page asks for many.
+func (r *WaitingBooks) Labelled(library string, labels ...model.BookHeld) ([]model.WaitingBook, error) {
+	wanted, _ := json.Marshal(labels) // strings
+	return r.query(strings.Replace(waitingCols, "entry", "'{}'", 1), `gone = 0 AND library = ? AND problem = ''
+		AND CASE auto WHEN '' THEN '' ELSE json_extract(auto, '$.Held') END IN (SELECT value FROM json_each(?))`, library, string(wanted))
+}
+
 func (r *WaitingBooks) list(which string) ([]model.WaitingBook, error) {
-	rows, err := r.db.Query("SELECT " + waitingCols + " FROM waiting_books WHERE " + which + " ORDER BY folder")
+	return r.query(waitingCols, which)
+}
+
+func (r *WaitingBooks) query(cols, which string, args ...any) ([]model.WaitingBook, error) {
+	rows, err := r.db.Query("SELECT "+cols+" FROM waiting_books WHERE "+which+" ORDER BY folder", args...)
 	if err != nil {
 		return nil, err
 	}

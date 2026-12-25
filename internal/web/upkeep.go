@@ -31,6 +31,7 @@ type upkeepData struct {
 	Music    model.Gaps
 	Why      reason
 	Held     []reason // see holdups
+	Failing  []failing
 	Halts    []books.Halt
 	Lanes    model.Shut // of the inbox, that nobody may look into
 }
@@ -41,6 +42,12 @@ type reason struct {
 	Name string // of a library of audiobooks, "" for the music
 
 	halts []books.Halt // what the service says of it, if anything
+}
+
+// failing are the waiting books of one library whose tries failed.
+type failing struct {
+	Library string
+	books.Failing
 }
 
 // reasonsAt is where the maintenance page says what of the music is not known.
@@ -76,6 +83,10 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if data.Held, err = s.holdups(); err != nil {
+		s.fail(w, err)
+		return
+	}
+	if data.Failing, err = s.failing(); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -125,6 +136,20 @@ func (s *server) holdups() (out []reason, err error) {
 		}
 		if len(halts) > 0 {
 			out = append(out, reason{Link: carePath(name) + reasonsAt, Name: name, halts: halts})
+		}
+	}
+	return out, nil
+}
+
+// failing are the libraries with waiting books that do not work now.
+func (s *server) failing() (out []failing, err error) {
+	for _, name := range s.books.Names() {
+		found, err := s.books.Failing(name)
+		if err != nil {
+			return nil, err
+		}
+		if found.Count > 0 {
+			out = append(out, failing{name, found})
 		}
 	}
 	return out, nil

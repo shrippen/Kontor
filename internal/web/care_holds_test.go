@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
 	"kontor/internal/testkit"
 )
@@ -158,4 +159,55 @@ func TestCalmLaneShut(t *testing.T) {
 			t.Errorf("the link leads to no reason\n%s", body)
 		}
 	})
+}
+
+// What failed is told on every page of the maintenance, by number and with the first reason,
+// and while any did nothing is calm. A book the owner took over counts no more.
+func TestFailingTold(t *testing.T) {
+	s, server := newSides(t)
+	testkit.Audio(t, filepath.Join(s.shelf[model.RootLibrary], "Ann/Fog/Fog.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	musicRead(s)
+	waiting := repos.NewWaitingBooks(databases[server])
+	look, err := waiting.Look()
+	if err != nil {
+		t.Fatal(err)
+	}
+	books := map[string]*model.BookAuto{}
+	for i, auto := range []model.BookAuto{
+		{Held: model.HeldRetry, Flaw: "no <b> room"}, {Held: model.HeldRetry, Flaw: "no <b> room"}, {Held: model.HeldRetry, Flaw: "ffmpeg cannot"},
+		{Held: model.HeldTwin}, {Held: model.HeldRetry, Owner: true, Flaw: "his"},
+	} {
+		folder := fmt.Sprint("auto/Audiobooks/", i)
+		books[folder] = &auto
+		if _, err := waiting.Put(look, model.WaitingBook{Library: "Novels", BookEntry: model.BookEntry{Folder: folder}}, repos.DropPreview); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const link = `<a href="/eingang#hoerbuecher">`
+	for _, c := range []struct {
+		over     string // the book the owner takes over
+		says, en string // "" for calm
+	}{
+		{"", link + "3 Bücher klappen gerade nicht</a>: <code>no &lt;b&gt; room</code> und andere Gründe</p>", link + "3 books do not work now</a>: <code>no &lt;b&gt; room</code> and other reasons</p>"},
+		{"2", link + "2 Bücher klappen gerade nicht</a>: <code>no &lt;b&gt; room</code></p>", link + "2 books do not work now</a>"},
+		{"0", link + "Ein Buch klappt gerade nicht</a>: <code>no &lt;b&gt; room</code></p>", link + "One book does not work now</a>"},
+		{"1", "", ""},
+	} {
+		if c.over != "" {
+			books["auto/Audiobooks/"+c.over].Owner = true
+		}
+		for folder, auto := range books {
+			if err := waiting.Change(folder, func(book *model.WaitingBook) error { book.Auto = auto; return nil }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, path := range []string{"/wartung", carePage} {
+			_, body := get(t, server, path, "de")
+			_, english := get(t, server, path, "en")
+			if strings.Contains(body, calm) != (c.says == "") || strings.Contains(body, link) != (c.says != "") || !strings.Contains(body, c.says) || !strings.Contains(english, c.en) {
+				t.Errorf("%s after %q is his: want %q\n%s", path, c.over, c.says, body)
+			}
+		}
+	}
 }

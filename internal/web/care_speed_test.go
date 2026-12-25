@@ -38,7 +38,7 @@ func TestSpeedCare(t *testing.T) {
 	timed(t, server, "/wartung")
 }
 
-// manyWait has 1000 books of 30 files wait in the inbox.
+// manyWait has 1000 books of 30 files wait in the inbox, all for a full disk.
 func manyWait(t *testing.T, d *sql.DB) {
 	t.Helper()
 	waiting := repos.NewWaitingBooks(d)
@@ -54,6 +54,12 @@ func manyWait(t *testing.T, d *sql.DB) {
 	for i := range 1000 {
 		entry := model.BookEntry{Folder: fmt.Sprintf("auto/Audiobooks/%03d", i), Audio: len(files), Files: files}
 		if _, err := waiting.Put(look, model.WaitingBook{Library: "Novels & Plays", BookEntry: entry}, repos.DropPreview); err != nil {
+			t.Fatal(err)
+		}
+		if err := waiting.Change(entry.Folder, func(book *model.WaitingBook) error {
+			book.Auto = &model.BookAuto{Held: model.HeldRetry, Flaw: "no room"}
+			return nil
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}

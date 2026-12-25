@@ -145,6 +145,9 @@ care.total.one: "One thing stands out."
 care.calm: "None of it is urgent."
 care.held: "Kontor is held up:"
 care.halted: "Kontor takes nothing in by itself:"
+care.failing: "%s books do not work now"
+care.failing.one: "One book does not work now"
+care.failing.others: "and other reasons"
 care.switch: Collection
 care.tools: Tools
 care.findings: Findings

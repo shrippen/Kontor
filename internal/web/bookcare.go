@@ -19,7 +19,8 @@ type careData struct {
 	Hints    int
 	Blocks   []books.Block // what holds the inbox
 	Held     []reason      // see holdups
-	Halts    []books.Halt  // see toTell
+	Failing  []failing
+	Halts    []books.Halt // see toTell
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []model.BookHint
@@ -74,6 +75,10 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if data.Held, err = s.holdups(); err != nil {
+		s.fail(w, err)
+		return
+	}
+	if data.Failing, err = s.failing(); err != nil {
 		s.fail(w, err)
 		return
 	}
