@@ -33,11 +33,10 @@ const (
 	defaultConfig = "/config"
 
 	headerTimeout = 10 * time.Second
-	stopTimeout   = 8 * time.Second // Docker kills 10 s after it asked to stop
-	tellReserve   = 2 * time.Second // of stopTimeout, to tell Navidrome last
 	healthTimeout = 4 * time.Second
 	backupLook    = time.Hour
 	cutLook       = time.Minute
+	webAddress    = ":http" // for listen: "", as for http.Server
 )
 
 func main() {
@@ -53,13 +52,14 @@ func main() {
 // serve repairs what a crash left behind, then answers until told to stop. It
 // returns once what it started is over, or stopTimeout after that.
 func (a *app) serve(ctx context.Context) error {
-	if err := a.changes.Repair(); err != nil {
-		slog.Error("repair unfinished changes", "err", err)
-	}
-	// First the port: if it is taken, nothing is begun.
-	listener, err := net.Listen("tcp", a.set.Listen)
+	// First the port: if it is taken, nothing is begun, no repair either. Until
+	// the server runs, a connection gets no answer: not healthy.
+	listener, err := net.Listen("tcp", cmp.Or(a.set.Listen, webAddress))
 	if err != nil {
 		return err
+	}
+	if err := a.changes.Repair(); err != nil {
+		slog.Error("repair unfinished changes", "err", err)
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
@@ -95,43 +95,6 @@ func (a *app) serve(ctx context.Context) error {
 	}
 	cancel()
 	return cmp.Or(err, a.stop(server, tell))
-}
-
-// start runs work beside the server, which waits for it when it stops.
-func (a *app) start(ctx context.Context, work func(context.Context)) {
-	a.running.Go(func() { work(ctx) })
-}
-
-// stop ends the server in order: the pages, what runs beside them, then tell
-// for Navidrome, as that work may change files. All within stopTimeout.
-func (a *app) stop(server *http.Server, tell func()) error {
-	all, cancel := context.WithTimeout(context.Background(), stopTimeout)
-	defer cancel()
-	most, cancelMost := context.WithTimeout(all, stopTimeout-tellReserve)
-	defer cancelMost()
-
-	err := server.Shutdown(most)
-	waited := await(most, a.running.Wait)
-	told := await(all, tell)
-	if !waited || !told {
-		slog.Warn("stopped while work still ran; the next start repairs an unfinished change")
-	}
-	return err
-}
-
-// await runs wait and returns once it is over, or false once ctx ends.
-func await(ctx context.Context, wait func()) bool {
-	over := make(chan struct{})
-	go func() {
-		defer close(over)
-		wait()
-	}()
-	select {
-	case <-over:
-		return true
-	case <-ctx.Done():
-		return false
-	}
 }
 
 // repairOthers starts repairing the libraries besides the music, each beside
