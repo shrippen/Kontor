@@ -89,17 +89,22 @@ func TestReleaseSearch(t *testing.T) {
 	}
 }
 
-// What MusicBrainz has not stays, also what was taken from Audible before, and
-// that does not count as the owner's own at the next answer of Audible.
-func TestReleaseKeeps(t *testing.T) {
+// takenFromAudible is fog with the ASIN, description and cover of Audible, taken
+// with nothing typed.
+func takenFromAudible(t *testing.T) (intake, *shop, model.Book) {
+	t.Helper()
 	w, answers, _ := brainzed(t)
-	must(t, w.AskBook(fogFolder, nil, cleanFog.ASIN))
-	w.answered(t)
-	before := w.takeFrom(t, FieldASIN, FieldAbout, fieldCover).Wanted()
-	if before.ASIN == "" || before.Description == "" || before.Cover == "" {
-		t.Fatalf("%+v", before)
+	w.askOf(t, model.FromAudible)
+	got := w.takeFrom(t, FieldASIN, FieldAbout, fieldCover).Wanted()
+	if got.ASIN == "" || got.Description == "" || got.Cover == "" {
+		t.Fatalf("%+v", got)
 	}
+	return w, answers, got
+}
 
+// What MusicBrainz has not stays, also what was taken from Audible before.
+func TestReleaseKeeps(t *testing.T) {
+	w, _, before := takenFromAudible(t)
 	found := w.released(t, nil)
 	if found.Offer == nil || found.Offer.Service != model.FromMusicBrainz || found.Offer.Key() != releaseID || found.CoverChoice() != nil {
 		t.Fatalf("offer %+v", found.Offer)
@@ -109,24 +114,32 @@ func TestReleaseKeeps(t *testing.T) {
 			t.Errorf("%s offered", c.Field)
 		}
 	}
+
 	got := w.takeFrom(t, FieldNarrators, FieldYear, FieldASIN, FieldAbout, fieldCover).Wanted()
-	if got.ASIN != before.ASIN || got.Description != before.Description || got.Cover != before.Cover || got.Date != "2004" || !slices.Equal(got.Narrators, []string{"Di"}) {
-		t.Errorf("%+v", got)
+	want := before
+	want.Narrators, want.Date = []string{"Di"}, "2004"
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v, not %+v", got, want)
 	}
+}
+
+// After a take from MusicBrainz, what came from Audible does not count as the
+// owner's own at its next answer.
+func TestReleaseKeepsTaken(t *testing.T) {
+	w, answers, _ := takenFromAudible(t)
+	w.released(t, nil)
+	w.takeFrom(t, FieldNarrators)
 
 	answers.book.Description, answers.book.ASIN = "Other.", "B000000009"
 	must(t, w.AskBook(fogFolder, nil, "B000000009"))
-	seen := 0
+	var marked []BookField
 	for _, c := range w.answered(t).Choices() {
-		if c.Field != FieldAbout && c.Field != FieldASIN {
-			continue
-		}
-		if seen++; !c.Preset {
-			t.Errorf("%s counts as typed by the owner", c.Field)
+		if c.Preset && (c.Field == FieldAbout || c.Field == FieldASIN) {
+			marked = append(marked, c.Field)
 		}
 	}
-	if seen != 2 {
-		t.Errorf("%d of the two fields offered", seen)
+	if !slices.Equal(marked, []BookField{FieldASIN, FieldAbout}) {
+		t.Errorf("marked %q", marked)
 	}
 }
 
@@ -245,61 +258,56 @@ func TestReleaseNeverByItself(t *testing.T) {
 	}
 }
 
+// askOf asks a service for the book or release of the tests.
+func (w intake) askOf(t *testing.T, service model.BookService) Arrival {
+	t.Helper()
+	if service == model.FromMusicBrainz {
+		return w.released(t, nil)
+	}
+	must(t, w.AskBook(fogFolder, nil, cleanFog.ASIN))
+	return w.answered(t)
+}
+
+// keepMarked asks a service and takes the chapters as its page marks them, with
+// these fields.
+func (w intake) keepMarked(t *testing.T, service model.BookService, fields ...BookField) Arrival {
+	t.Helper()
+	found := w.askOf(t, service)
+	picks := Picks{ID: found.Offer.Key(), Service: service, Seen: found.Seen(), Newer: func(BookField, string) bool { return false },
+		From: map[BookField]Source{fieldChapters: sourceKept}}
+	if c := found.ChapterChoice(); c == nil || c.Preset {
+		t.Errorf("chapters of %s: %+v", service.Name(), c)
+		picks.From[fieldChapters] = found.Source() // as the page would mark them
+	}
+	for _, f := range fields {
+		picks.From[f] = found.Source()
+	}
+	_, err := w.Take(fogFolder, nil, picks)
+	must(t, err)
+	return w.arrival(t, fogFolder)
+}
+
 // Chapters taken from one service stay when the owner takes from the other
 // only, say, the narrators: the page marks them, not the other's.
 func TestReleaseKeepsChapters(t *testing.T) {
-	for _, first := range []model.BookService{model.FromAudible, model.FromMusicBrainz} {
-		t.Run("taken from "+first.Name(), func(t *testing.T) {
-			w, answers, mb := brainzed(t)
-			length := w.arrival(t, fogFolder).Length
-			answers.parts, answers.sound = []model.Chapter{{Title: "Audible's"}}, length
-			mb.chapters = model.BookChapters{Length: length, Chapters: []model.Chapter{{Title: "MusicBrainz's"}}}
+	for first, other := range map[model.BookService]model.BookService{model.FromAudible: model.FromMusicBrainz, model.FromMusicBrainz: model.FromAudible} {
+		t.Run("taken from "+first.Name(), func(t *testing.T) { keepsChapters(t, first, other) })
+	}
+}
 
-			ask := func(service model.BookService) Arrival {
-				if service == model.FromMusicBrainz {
-					return w.released(t, nil)
-				}
-				must(t, w.AskBook(fogFolder, nil, cleanFog.ASIN))
-				return w.answered(t)
-			}
-			other := model.FromMusicBrainz
-			if first == other {
-				other = model.FromAudible
-			}
+func keepsChapters(t *testing.T, first, other model.BookService) {
+	w, answers, mb := brainzed(t)
+	length := w.arrival(t, fogFolder).Length
+	answers.parts, answers.sound = []model.Chapter{{Title: "Audible's"}}, length
+	mb.chapters = model.BookChapters{Length: length, Chapters: []model.Chapter{{Title: "MusicBrainz's"}}}
+	w.askOf(t, first)
+	chosen := w.takeFrom(t, fieldChapters).Chosen
+	before := w.planned(t, fogFolder, fogBook)
 
-			ask(first)
-			chosen := w.takeFrom(t, fieldChapters).Chosen
-			before := w.planned(t, fogFolder, fogBook)
-
-			// The chapters as the page marks them, and nothing else.
-			marked := func() Arrival {
-				found := ask(other)
-				c := found.ChapterChoice()
-				if c == nil || c.Preset {
-					t.Errorf("chapters of %s: %+v", other.Name(), c)
-				}
-				return found
-			}
-			keep := func(found Arrival, fields ...BookField) Arrival {
-				picks := Picks{ID: found.Offer.Key(), Service: found.Offer.Service, Seen: found.Seen(), Newer: func(BookField, string) bool { return false },
-					From: map[BookField]Source{fieldChapters: sourceKept}}
-				if c := found.ChapterChoice(); c != nil && c.Preset {
-					picks.From[fieldChapters] = found.Source()
-				}
-				for _, f := range fields {
-					picks.From[f] = found.Source()
-				}
-				_, err := w.Take(fogFolder, nil, picks)
-				must(t, err)
-				return w.arrival(t, fogFolder)
-			}
-
-			if got := keep(marked()); got.Plan != before.Plan || !reflect.DeepEqual(got.Chosen, chosen) {
-				t.Errorf("nothing picked: plan %d, not %d; chapters %+v", got.Plan, before.Plan, got.Chosen)
-			}
-			if got := keep(marked(), FieldNarrators); !reflect.DeepEqual(got.Chosen, chosen) {
-				t.Errorf("narrators picked: chapters %+v", got.Chosen)
-			}
-		})
+	if got := w.keepMarked(t, other); got.Plan != before.Plan || !reflect.DeepEqual(got.Chosen, chosen) {
+		t.Errorf("nothing picked: plan %d, not %d; chapters %+v", got.Plan, before.Plan, got.Chosen)
+	}
+	if got := w.keepMarked(t, other, FieldNarrators); !reflect.DeepEqual(got.Chosen, chosen) {
+		t.Errorf("narrators picked: chapters %+v", got.Chosen)
 	}
 }
