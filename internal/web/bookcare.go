@@ -20,7 +20,7 @@ type careData struct {
 	Blocks   []books.Block // what holds the inbox
 	Held     []reason      // see holdups
 	Failing  []failing
-	Stuck    int          // changes, of all libraries
+	NotOver  model.NotOver
 	Halts    []books.Halt // see toTell
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
@@ -83,7 +83,7 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if data.Stuck, err = s.history.Stuck(); err != nil {
+	if data.NotOver, err = s.history.NotOver(); err != nil {
 		s.fail(w, err)
 		return
 	}

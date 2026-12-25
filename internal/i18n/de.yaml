@@ -148,8 +148,8 @@ care.halted: "Kontor lagert nichts von selbst ein:"
 care.failing: "%s Bücher klappen gerade nicht"
 care.failing.one: "Ein Buch klappt gerade nicht"
 care.failing.such: ", zum Beispiel"
-care.stuck: "%s Änderungen hängen"
-care.stuck.one: "Eine Änderung hängt"
+care.notover: "%s Änderungen sind nicht zu Ende"
+care.notover.one: "Eine Änderung ist nicht zu Ende"
 care.switch: Sammlung
 care.tools: Werkzeuge
 care.findings: Befunde

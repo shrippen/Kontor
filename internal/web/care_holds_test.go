@@ -1,8 +1,11 @@
 package web_test
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"html"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -10,8 +13,12 @@ import (
 	"testing"
 	"time"
 
+	"kontor/internal/files/apply"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
 	"kontor/internal/testkit"
 )
@@ -212,44 +219,132 @@ func TestFailingTold(t *testing.T) {
 	}
 }
 
-// A stuck change of either side waits for the owner: both pages count it, lead to the
-// history, and are calm only once none is left. One on its way is no matter.
-func TestCalmStuck(t *testing.T) {
+// A change of either side that goes back and is not back yet, or stuck, is not over: both
+// pages count it, lead to the oldest, and are calm only once none is left. One on its way
+// is no matter.
+func TestCalmNotOver(t *testing.T) {
 	s, server := newSides(t)
 	testkit.Audio(t, filepath.Join(s.shelf[model.RootLibrary], "Ann/Fog/Fog.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
 	musicRead(s)
 	log := repos.NewChanges(databases[server])
-	var ids []int64
-	for _, library := range []string{model.MusicLibrary, "Novels"} {
-		id, err := log.Of(library).Add(model.Change{Kind: model.ChangeImport, Folder: "Ann/Sea", State: model.StateRunning, Created: time.Now()})
-		if err != nil {
+	for _, library := range []string{model.MusicLibrary, "Novels"} { // 1, 2
+		if _, err := log.Of(library).Add(model.Change{Kind: model.ChangeImport, Folder: "Ann/Sea", State: model.StateRunning, Created: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
-		ids = append(ids, id)
 	}
 
-	const link = `<a href="/verlauf">`
 	for _, c := range []struct {
 		music, books model.ChangeState
 		says, en     string // "" for calm
 	}{
 		{model.StateRunning, model.StateRunning, "", ""},
-		{model.StateStuck, model.StateRunning, "Eine Änderung hängt", "One change is stuck"},
-		{model.StateApplied, model.StateStuck, "Eine Änderung hängt", "One change is stuck"},
-		{model.StateStuck, model.StateStuck, "2 Änderungen hängen", "2 changes are stuck"},
-		{model.StateUndone, model.StateUndone, "", ""},
+		{model.StateStuck, model.StateRunning, `1">Eine Änderung ist nicht zu Ende<`, `1">One change is not over<`},
+		{model.StateReverting, model.StateApplied, `1">Eine Änderung ist nicht zu Ende<`, `1">One change is not over<`},
+		{model.StateApplied, model.StateStuck, `2">Eine Änderung ist nicht zu Ende<`, `2">One change is not over<`},
+		{model.StateReverting, model.StateStuck, `1">2 Änderungen sind nicht zu Ende<`, `1">2 changes are not over<`},
+		{model.StateUndone, model.StateFailed, "", ""},
 	} {
 		for i, state := range []model.ChangeState{c.music, c.books} {
-			if err := log.SetState(ids[i], state, ""); err != nil {
+			if err := log.SetState(int64(i+1), state, ""); err != nil {
 				t.Fatal(err)
 			}
 		}
-		for _, path := range []string{"/wartung", carePage} {
-			_, body := get(t, server, path, "de")
-			_, english := get(t, server, path, "en")
-			if strings.Contains(body, calm) != (c.says == "") || strings.Contains(body, link+c.says+"</a></p>") != (c.says != "") || strings.Contains(english, link+c.en+"</a></p>") != (c.en != "") {
-				t.Errorf("%s, music %s, books %s: want %q\n%s", path, c.music, c.books, c.says, body)
-			}
+		notOver(t, server, "de", c.says)
+		notOver(t, server, "en", c.en)
+	}
+}
+
+// notOver looks for this link to a change on both pages of the maintenance, or with "" for
+// calm.
+func notOver(t *testing.T, server *httptest.Server, lang, says string) {
+	t.Helper()
+	const link = `<p class="sub"><a href="/verlauf/`
+	calms := map[string]string{"de": calm, "en": "None of it is urgent"}
+	for _, path := range []string{"/wartung", carePage} {
+		_, body := get(t, server, path, lang)
+		if strings.Contains(body, calms[lang]) != (says == "") || strings.Contains(body, link) != (says != "") || says != "" && !strings.Contains(body, link+says) {
+			t.Errorf("%s: want %q\n%s", path, says, body)
 		}
 	}
+}
+
+// brokenDisk writes one step; from the next on nothing works.
+type brokenDisk struct {
+	*apply.Writer
+	left int
+}
+
+func (b *brokenDisk) broken() error {
+	if b.left > 0 {
+		return nil
+	}
+	return testkit.ErrFail
+}
+
+func (b *brokenDisk) Do(step model.Step) error {
+	if err := b.broken(); err != nil {
+		return err
+	}
+	b.left--
+	return b.Writer.Do(step)
+}
+
+func (b *brokenDisk) Status(step model.Step) (apply.Status, error) {
+	if err := b.broken(); err != nil {
+		return "", err
+	}
+	return b.Writer.Status(step)
+}
+
+func (b *brokenDisk) Clean(step model.Step) error {
+	return cmp.Or(b.broken(), b.Writer.Clean(step))
+}
+
+// An album that is half in the library, as the disk failed, is told until it is back: also
+// after a new start that could not repair it.
+func TestCalmDiskFails(t *testing.T) {
+	s, server := newSides(t)
+	testkit.Audio(t, filepath.Join(s.shelf[model.RootLibrary], "Ann/Fog/Fog.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	musicRead(s)
+	testkit.Album(t, s.music, "auto/Sea", ".flac", 2)
+	var wishes []plan.Wish
+	for _, name := range []string{"track 1.flac", "track 2.flac"} {
+		place := model.Place{Root: model.RootInbox, Rel: "auto/Sea/" + name}
+		sum, err := scan.SumAt(s.music, place)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wishes = append(wishes, plan.Wish{Track: model.Track{Place: place}, Sum: sum, Path: "New/Sea/" + name, Tags: model.Tags{"ALBUM": {"Sea"}}})
+	}
+	planned, err := plan.Import("Sea", wishes, nil, nil, model.ImagesKeep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := func(steps int) *change.Service {
+		d := databases[server]
+		return change.New(repos.NewChanges(d), repos.NewMark(d), &brokenDisk{apply.New(s.music, apply.Writable), steps}, s.music)
+	}
+	changes := start(1)
+	if planned, err = changes.Preview(plan.Clear(planned, "auto/Sea", time.Now()), model.OriginOwner); err != nil {
+		t.Fatal(err)
+	}
+
+	says := fmt.Sprintf(`%d">Eine Änderung ist nicht zu Ende<`, planned.ID)
+	if err := changes.Apply(planned.ID); !errors.Is(err, testkit.ErrFail) {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(s.music[model.RootLibrary], "New/Sea/track 1.flac")); err != nil {
+		t.Fatal(err)
+	}
+	notOver(t, server, "de", says)
+
+	if err := start(0).Repair(); !errors.Is(err, testkit.ErrFail) {
+		t.Fatal(err)
+	}
+	notOver(t, server, "de", says)
+
+	if err := start(100).Repair(); err != nil {
+		t.Fatal(err)
+	}
+	notOver(t, server, "de", "")
 }

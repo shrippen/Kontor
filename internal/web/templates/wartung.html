@@ -1,5 +1,5 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
-{{template "care-head" (list $ .Held .Failing .Stuck)}}
+{{template "care-head" (list $ .Held .Failing .NotOver)}}
 {{if or (not .Music.Known) .Halts .Lanes}}<section id="grund">{{template "shut" $}}
 {{range .Halts}}<p class="callout callout-warn" role="status">{{t $l "care.halted"}} <code>{{.Flaw}}</code></p>{{end}}
 {{range .Lanes}}<p class="callout callout-warn" role="status">{{t $l "inbox.shut" .}}</p>{{end}}
