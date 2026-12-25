@@ -69,3 +69,29 @@ func TestInboxSpeed(t *testing.T) {
 	a.page(t, "/eingang", "Album 499", "Book 200")
 	timed(t, a.server, "/eingang")
 }
+
+// A row names its folder only if it is needed to tell what it is.
+func TestInboxRowNames(t *testing.T) {
+	a := newArrivals(t)
+	matches := repos.NewMatches(a.db)
+	for _, folder := range []string{"preview/Fog", "auto/Fog", "preview/Sea"} {
+		testkit.Album(t, a.music, folder, ".flac", 1)
+		if err := matches.Set(model.Found{Folder: folder, Candidates: []model.Candidate{{ReleaseID: "r", Title: "X", Artist: "Bo", Match: 97}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.serve(t)
+
+	_, page := get(t, a.server, "/eingang?art=musik", "de")
+	for want, n := range map[string]int{
+		`<span class="title">Fog</span>`: 2,
+		`<code>preview</code> X`:         1,
+		`<code>auto</code> X`:            1,
+		`<span class="meta">X – Bo`:      1, // Sea has its title to itself
+		`Weitere:`:                       0,
+	} {
+		if got := strings.Count(page, want); got != n {
+			t.Errorf("%q %d times, want %d:\n%s", want, got, n, page)
+		}
+	}
+}

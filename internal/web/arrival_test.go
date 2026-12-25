@@ -164,8 +164,8 @@ func fogForm() url.Values {
 func TestArrivalPages(t *testing.T) {
 	a := newArrivals(t)
 	fog := arrivalAt("", fogArrival)
-	a.page(t, "/eingang", "Hörbuch für Novels &amp; Plays", strings.ReplaceAll(fog, "+", "&#43;"), "liegt in keinem Ordner")
-	body := a.page(t, fog, `value="&lt;Fog&gt;"`, `value="Lee, Ann; Cy"`, `value="german"`, "Wet.\n\nVery.", "Eine fertige m4b", "nur lesen")
+	a.page(t, "/eingang", "Hörbuch · 0:0", strings.ReplaceAll(fog, "+", "&#43;"), "liegt in keinem Ordner")
+	body := a.page(t, fog, "Hörbuch für Novels &amp; Plays", `value="&lt;Fog&gt;"`, `value="Lee, Ann; Cy"`, `value="german"`, "Wet.\n\nVery.", "Eine fertige m4b", "nur lesen")
 	if strings.Contains(body, ">Vorschau</button>") {
 		t.Error("read-only, and a button")
 	}

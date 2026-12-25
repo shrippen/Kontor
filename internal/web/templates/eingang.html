@@ -18,17 +18,19 @@
 {{if .Ready}}<section id="bereit"><div class="page-head"><h2>{{t $l "inbox.block.ready"}}</h2>
   {{if and $v.Data.Pick .AtOnce}}<form method="post" action="/eingang/einlagern-alle">{{range .Picks}}<input type="hidden" name="pick" value="{{.}}">{{end}}<button class="btn btn-accent">{{t $l "inbox.storeall" (num $l (len .Picks))}}</button></form>{{end}}</div>
   <ul class="feed">{{range .Ready}}{{template "inbox-row" (list $v .)}}{{end}}</ul></section>{{end}}
-{{if .Yours}}<section id="deins"><h2>{{t $l "inbox.block.yours"}}</h2><ul class="feed">{{range .Yours}}{{template "inbox-row" (list $v .)}}{{end}}</ul></section>{{end}}
+{{if .Yours}}<section id="deins"><div class="page-head"><h2>{{t $l "inbox.block.yours"}}</h2></div>
+  <ul class="feed">{{range .Yours}}{{template "inbox-row" (list $v .)}}{{end}}</ul></section>{{end}}
 {{if .Working}}<details class="fold" id="arbeit" open><summary>{{t $l "inbox.block.working" (num $l (len .Working))}}</summary><ul class="feed">{{range .Working}}{{template "inbox-row" (list $v .)}}{{end}}</ul></details>{{end}}
 {{if .Stored}}<details class="fold"><summary>{{t $l "inbox.stored" (num $l (len .Stored))}}</summary><ul class="feed">{{range .Stored}}{{template "inbox-row" (list $v .)}}{{end}}</ul></details>{{end}}
 {{end}}
 
-{{if and .Data.Results .Data.Pick}}<form id="many" class="bulk-bar is-sticky inbox-many" method="post" action="/eingang/vorschau-alle"><button class="btn btn-sm">{{t $l "inbox.previewmany"}}</button>
+{{if and .Data.Results .Data.Pick}}<form id="many" class="bulk-bar inbox-many" method="post" action="/eingang/vorschau-alle"><button class="btn btn-sm">{{t $l "inbox.previewmany"}}</button>
   <button class="btn btn-accent btn-sm" formaction="/eingang/einlagern-alle">{{t $l "inbox.storemany"}}</button>
   <button class="btn btn-sm" formaction="/eingang/suchen-alle">{{t $l "inbox.searchmany"}}</button>
   <label><span class="sr-only">{{t $l "inbox.lane"}}</span><select class="select" name="lane"><option value="auto">auto</option><option value="preview">preview</option><option value="prepare">prepare</option><option value="bootleg">bootleg</option></select></label>
   <button class="btn btn-sm" formaction="/eingang/verschieben-alle">{{t $l "inbox.movemany"}}</button>
-  <button class="btn btn-danger btn-sm" formaction="/eingang/loeschen-alle">{{t $l "inbox.trashmany"}}</button></form>{{end}}
+  <button class="btn btn-danger btn-sm" formaction="/eingang/loeschen-alle">{{t $l "inbox.trashmany"}}</button></form>
+<script src="/static/bar.js" defer></script>{{end}}
 
 <details class="fold"><summary>{{t $l "inbox.how"}}</summary><div class="body">
   <p>{{t $l "inbox.readonly"}}</p>
@@ -52,13 +54,13 @@
 </form></details>
 <script src="/static/upload.js" defer></script>{{end}}
 
-{{define "inbox-row"}}{{$v := index . 0}}{{with index . 1}}{{if .Music}}{{template "inbox-album" (list $v . .Music)}}{{else}}{{template "inbox-book" (list $v.Lang .Book)}}{{end}}{{end}}{{end}}
+{{define "inbox-row"}}{{$v := index . 0}}{{with index . 1}}{{if .Music}}{{template "inbox-album" (list $v . .Music)}}{{else}}{{template "inbox-book" (list $v . .Book)}}{{end}}{{end}}{{end}}
 
-{{/* inbox-book is a book that waits; its page has all there is to do: (language, arrival). */}}
-{{define "inbox-book"}}{{$l := index . 0}}{{with index . 1}}<li class="hint-card is-row">
+{{/* inbox-book is a book that waits; its page has all there is to do: (view, row, arrival). */}}
+{{define "inbox-book"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}<li class="hint-card is-row">
   {{template "row-cover" (list .Color (arrivalURL "/cover" .Folder))}}
-  <div class="row-main"><span class="title">{{or .Wanted.Title .Folder}}</span>
-    <span class="meta">{{with .Wanted.Authors}}{{people .}} · {{end}}{{t $l "arrival.for" .Library}} · {{many $l "arrival.audio" .Audio}}{{if .Length}} · {{clock .Length}}{{end}} · <code>{{.Folder}}</code>{{if .Change}}{{with .Unready}} · {{t $l (print "inbox.blocked." .)}}{{end}}{{end}}</span></div>
+  <div class="row-main"><span class="title">{{$row.Title}}</span>
+    <span class="meta">{{with .Wanted.Authors}}{{people .}} · {{end}}{{if gt (len $v.Data.Libraries) 1}}{{t $l "arrival.for" .Library}}{{else}}{{t $l "inbox.book"}}{{end}}{{if .Length}} · {{clock .Length}}{{end}}{{if $row.Path}} · <code>{{.Folder}}</code>{{end}}{{if .Change}}{{with .Unready}} · {{t $l (print "inbox.blocked." .)}}{{end}}{{end}}</span></div>
   {{if .Storing}}<span class="pill" data-state="run">{{t $l "arrival.storing"}}</span>
   {{else if .Building}}<span class="pill" data-state="run">{{t $l "arrival.building"}}</span>
   {{else if .Problem}}<span class="pill" data-state="warn">{{t $l (print "arrival.short." .Problem)}}</span>
@@ -79,19 +81,20 @@
 {{define "inbox-album"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}{{$label := $row.Label}}<li class="hint-card is-row" data-item="{{.Folder}}" tabindex="-1">
   {{if $v.Data.Pick}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Folder}}" form="many" aria-label="{{t $l "inbox.pick" .Folder}}"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg></span></label>{{end}}
   {{template "row-cover" (list "" "")}}
-  <div class="row-main"><span class="title">{{base .Folder}}</span>
-    <span class="meta"><code>{{dir .Folder}}</code> · {{if .Problem}}{{with .Shut}}{{t $l "inbox.shut" .}}{{else}}{{.Problem}}{{end}}{{else if .Bootleg}}{{t $l "inbox.label.bootleg"}}{{else if .Candidates}}{{$best := index .Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{else}}{{t $l "inbox.nothing"}}{{end}}</span></div>
+  <div class="row-main"><span class="title">{{$row.Title}}</span>
+    <span class="meta">{{if $row.Path}}<code>{{dir .Folder}}</code> {{end}}{{if .Problem}}{{with .Shut}}{{t $l "inbox.shut" .}}{{else}}{{.Problem}}{{end}}{{else if and .Candidates (not .Bootleg)}}{{$best := index .Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{end}}</span></div>
   <span class="pill"{{with $label.State}} data-state="{{.}}"{{end}}>{{t $l $label.Key}}</span>
-  <details class="actions"><summary class="btn btn-outline btn-sm">{{t $l $row.Button}}</summary><div class="stack">
-    {{template "inbox-do" (list $v .)}}
-  </div></details>
+  <details class="actions"><summary class="btn btn-outline btn-sm">{{t $l $row.Button}}</summary></details>
+  <div class="inbox-do stack"><p class="sub"><code>{{.Folder}}</code></p>
+    {{template "inbox-do" (list $v $row .)}}
+  </div>
 </li>{{end}}{{end}}
 
-{{/* inbox-do is all there is to do with a folder of the music: (view, result). */}}
-{{define "inbox-do"}}{{$v := index . 0}}{{$l := $v.Lang}}{{with index . 1}}
+{{/* inbox-do is all there is to do with a folder of the music: (view, row, result). */}}
+{{define "inbox-do"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}
     {{if .Bootleg}}<p>{{t $l "inbox.bootleg"}}</p>{{end}}
     {{with .Import}}<p><span class="pill" data-state="{{pill .}}">{{t $l (print "inbox.import." .)}}</span></p>{{end}}
-    {{if and .Candidates (not .Problem) (not .Bootleg)}}{{$best := index .Candidates 0}}<p class="sub">{{if $best.Unscored}}–{{else}}{{.Percent}} %{{end}} <span class="pill" data-state="{{if .Sure}}ok">{{t $l "inbox.sure"}}{{else}}warn">{{t $l "inbox.choose"}}{{end}}</span>{{if $best.ByFingerprint}} · {{t $l "inbox.byfingerprint"}}{{end}} · {{t $l "inbox.others"}}: {{num $l (add (len .Candidates) -1)}}</p>{{end}}
+    {{if and .Candidates (not .Problem) (not .Bootleg)}}{{$best := index .Candidates 0}}{{$match := $row.Matched}}{{$more := add (len .Candidates) -1}}{{if or $match.Key $best.ByFingerprint $more}}<p class="sub">{{if $match.Key}}<span class="pill" data-state="{{$match.State}}">{{t $l $match.Key}}</span> {{end}}{{if $best.ByFingerprint}}{{t $l "inbox.byfingerprint"}} {{end}}{{if $more}}{{t $l "inbox.others"}}: {{num $l $more}}{{end}}</p>{{end}}{{end}}
     {{if and (not .Candidates) (not .Problem) .Askable (eq .Stage "yours")}}<p class="sub">{{t $l "inbox.nothing.do"}}</p>{{end}}
     {{if .Askable}}<form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Folder}}">
       {{if .Choices}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{range .Choices}}<option value="{{.ReleaseID}}">{{.Title}} – {{.Artist}}{{if .Year}} ({{.Year}}){{end}}{{if .Format}} · {{.Format}}{{end}}{{if not .Unscored}} · {{.Percent}} %{{end}}{{if .Missing}} · {{t $l "inbox.missing" (num $l .Missing)}}{{end}}{{if .ByFingerprint}} · {{t $l "inbox.byfingerprint"}}{{end}}</option>{{end}}</select></label>{{end}}
@@ -111,7 +114,7 @@
       {{if .Replaces}}<p class="callout callout-warn">{{t $l "inbox.replaces" .Replaces}}</p>{{end}}
       {{if .Joins}}<p class="callout">{{t $l "inbox.joins" .Joins}}</p>{{end}}
       {{template "steps" (list $l .Plan)}}
-      {{if .Originals}}<p class="sub">{{t $l "inbox.originals" (num $l .Originals)}}</p>{{end}}</details>{{end}}
+      {{if .Originals}}<p class="sub">{{many $l "inbox.originals" .Originals}}</p>{{end}}</details>{{end}}
     {{if or .Plan .Computing .Queued}}{{if .Computing}}<p class="callout">{{t $l "inbox.computing"}}</p>
       {{else if .Queued}}<p class="callout">{{t $l "inbox.queued"}}</p>
       {{else if .Stale}}<p class="callout callout-warn">{{t $l "inbox.stale"}}</p>

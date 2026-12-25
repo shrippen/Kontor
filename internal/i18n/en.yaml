@@ -483,6 +483,7 @@ inbox.label.failed: search failed
 inbox.label.bootleg: Bootleg
 inbox.label.searching: being searched
 inbox.label.next: comes next
+inbox.book: Audiobook
 inbox.sum: "%s folders in auto, preview, prepare and bootleg; bootleg is not searched."
 inbox.stored: "Still in the inbox, but stored already: %s"
 inbox.none: No folder in auto, preview, prepare and bootleg has been quiet yet.
@@ -566,6 +567,7 @@ inbox.there: "Already in the library: %s"
 inbox.replace: "Replace (preview)"
 inbox.replaces: "%s goes to the trash and the new album takes its place; undo brings it back."
 inbox.join: "Add missing tracks (preview)"
+inbox.originals.one: "The originals go to the trash (1 file)."
 inbox.originals: The originals go to the trash (%s files).
 inbox.joins: "The missing tracks go into the folder %s. What is there stays."
 inbox.trashed: "to the trash:"
@@ -1112,7 +1114,7 @@ vgmdb.step3: Kontor opens with what was read; choose your album and confirm.
 
 # Audiobooks in the inbox (G-01)
 arrival.rare: "Series, part, language, ASIN"
-arrival.empty: empty
+arrival.empty: "(empty)"
 arrival.goal: How it will be stored
 arrival.into.m4b: one m4b
 arrival.into.cover: cover

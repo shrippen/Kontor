@@ -1,6 +1,7 @@
 package web
 
 import (
+	"path"
 	"strconv"
 
 	"kontor/internal/model"
@@ -23,6 +24,24 @@ const (
 type inboxRow struct {
 	Music *inbox.Result
 	Book  *books.Arrival
+	Twin  bool // another row has its title: the folder tells them apart
+}
+
+// Title names the row: the title of a book, else the name of the folder.
+func (r inboxRow) Title() string {
+	if r.Music != nil {
+		return path.Base(r.Music.Folder)
+	}
+	if title := r.Book.Wanted().Title; title != "" {
+		return title
+	}
+	return path.Base(r.Book.Folder)
+}
+
+// Path says whether a row names its folder: two would read the same, or a
+// book is not called like its folder.
+func (r inboxRow) Path() bool {
+	return r.Twin || r.Book != nil && r.Title() != path.Base(r.Book.Folder)
 }
 
 // inboxList is the inbox in blocks by whose turn it is.
@@ -65,7 +84,24 @@ func listOf(results []inbox.Result, arrivals []books.Arrival, art inboxArt) inbo
 		}
 	}
 	out.All = out.Music + out.Books
+	out.markTwins()
 	return out
+}
+
+// markTwins marks the rows whose title another row has too.
+func (l *inboxList) markTwins() {
+	blocks := [][]inboxRow{l.Ready, l.Yours, l.Working, l.Stored}
+	seen := map[string]int{}
+	for _, block := range blocks {
+		for _, row := range block {
+			seen[row.Title()]++
+		}
+	}
+	for _, block := range blocks {
+		for i := range block {
+			block[i].Twin = seen[block[i].Title()] > 1
+		}
+	}
 }
 
 func (l *inboxList) add(stage model.Stage, row inboxRow) {
@@ -132,6 +168,18 @@ func working(r inbox.Result) rowLabel {
 		return rowLabel{"inbox.import.running", "run"}
 	}
 	return rowLabel{"inbox.label.next", "run"}
+}
+
+// Matched says how sure the best release is, where the label of the row does
+// not: the key of a text and the state of its pill.
+func (r inboxRow) Matched() rowLabel {
+	switch label := r.Label().Key; {
+	case label == "inbox.sure", label == "inbox.choose":
+		return rowLabel{}
+	case r.Music.Sure:
+		return rowLabel{"inbox.sure", "ok"}
+	}
+	return rowLabel{"inbox.choose", "warn"}
 }
 
 // Button names what opens a folder of the music: what there is to do with it.

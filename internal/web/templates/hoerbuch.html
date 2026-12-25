@@ -61,7 +61,7 @@
 
 {{if not .Problem}}<form id="buch" class="stack" method="post" action="/eingang/hoerbuch/vorschau"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="gesehen" value="{{.Seen}}">{{range $name, $hash := .Shown}}<input type="hidden" name="war.{{$name}}" value="{{$hash}}">{{end}}
   <p class="sub">{{t $l "arrival.fields.hint"}}</p>{{with .Fields}}
-  <div class="panel-grid">
+  <div class="detail-pair">
     <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel"{{if $locked}} disabled{{end}} value="{{.title}}" maxlength="500" autocomplete="off" required></label>
     <label class="field"><span class="field-label">{{t $l "arrival.authors"}}</span><input class="input" name="autoren"{{if $locked}} disabled{{end}} value="{{.authors}}" maxlength="1000" autocomplete="off" required></label>
     <label class="field"><span class="field-label">{{t $l "arrival.narrators"}}</span><input class="input" name="sprecher"{{if $locked}} disabled{{end}} value="{{.narrators}}" maxlength="1000" autocomplete="off"></label>
@@ -97,7 +97,7 @@
 {{end}}{{end}}
 
 {{/* arrival-goal is how the book will lie in the library, with the one button that brings it there: (language, page, whether it may be changed). */}}
-{{define "arrival-goal"}}{{$l := index . 0}}{{$free := index . 2}}{{with index . 1}}{{$v := .}}<aside class="entry-result stack" id="ziel" aria-labelledby="ziel-titel">
+{{define "arrival-goal"}}{{$l := index . 0}}{{$free := index . 2}}{{with index . 1}}{{$v := .}}<aside class="entry-result detail-card stack" id="ziel" aria-labelledby="ziel-titel">
   <h2 class="h-label" id="ziel-titel">{{t $l "arrival.goal"}}</h2>
   {{if .Wanted.Cover}}<div class="arrival-cover"><span class="cover-art"><img src="{{offeredURL .Folder .Wanted.Cover}}" alt="{{t $l "arrival.cover"}}"></span></div><p class="sub">{{t $l "arrival.data.taken"}}</p>
   {{if $free}}<div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/eigenes" formnovalidate name="was" value="cover">{{if .Color}}{{t $l "arrival.data.own.cover"}}{{else}}{{t $l "arrival.data.no.cover"}}{{end}}</button></div>{{end}}
@@ -112,7 +112,7 @@
   <script src="/static/kontor.js" defer></script>
   {{else if not .Problem}}
   {{if .Steps}}{{if .Writes}}<div class="btn-row"><button class="btn btn-accent" form="buch" formaction="/eingang/hoerbuch/einlagern" formnovalidate name="change" value="{{.Change.ID}}">{{t $l "inbox.store"}}</button></div>{{end}}
-  <p class="sub">{{t $l "inbox.originals" (num $l .Originals)}}</p>
+  <p class="sub">{{many $l "inbox.originals" .Originals}}</p>
   <details class="fold"><summary>{{t $l "arrival.steps" (num $l (len .Steps))}}</summary><div class="stack reasons">{{template "steps" (list $l .Steps)}}</div></details>{{end}}
   {{if and .Writes (not .Open)}}<div class="btn-row"><button class="btn{{if .Steps}} btn-outline btn-sm{{else}} btn-accent{{end}}" form="buch">{{if .Steps}}{{t $l "arrival.again"}}{{else}}{{t $l "inbox.preview"}}{{end}}</button></div>
   {{else if not .Writes}}<p class="sub">{{t $l "arrival.readonly"}}</p>{{end}}{{end}}
