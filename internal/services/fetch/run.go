@@ -75,7 +75,7 @@ func (s *Service) run(ctx context.Context, d model.Download) {
 	if state != model.DownloadHeld {
 		s.drop(d.ID)
 	}
-	if err := s.downloads.Update(d); err != nil {
+	if err := s.store(d); err != nil {
 		slog.Error("store a download", "id", d.ID, "err", err)
 	}
 	slog.Info("download ended", "id", d.ID, "state", d.State)
@@ -111,7 +111,7 @@ func (s *Service) attempt(ctx context.Context, d *model.Download, name string) t
 
 	hit, found, err := s.hit(ctx, src, access, *d)
 	if err != nil {
-		return skip(pluginFlaw(err))
+		return skip(pluginFlaw(err, d.URL))
 	}
 	if !found {
 		return skip(model.Flaw{Kind: model.FlawNoHit})
@@ -261,7 +261,7 @@ func (s *Service) load(ctx context.Context, d *model.Download, src *source, acce
 	order := plugin.Order{Ref: hit.Ref, Quality: string(ordered(*d)), Dir: dir}
 	got, err := src.plugin.Fetch(ctx, access, order, s.progress(d.ID))
 	if err != nil {
-		return turn{broke, []model.Flaw{pluginFlaw(err)}}
+		return turn{broke, []model.Flaw{pluginFlaw(err, d.URL)}}
 	}
 
 	expected := d.Tracks
@@ -331,13 +331,15 @@ func (s *Service) dropFresh(id int64) {
 	}
 }
 
-// pluginFlaw keeps the start of what a plugin said; the driver hid the
-// secrets already.
-func pluginFlaw(err error) model.Flaw {
+// pluginFlaw keeps the start of what a plugin said; the driver hid its
+// secrets already, a key in the address the owner gave is hidden here.
+func pluginFlaw(err error, address string) model.Flaw {
+	// Before it is cut short: half a key would be missed.
+	said := short(model.HideKeys(err.Error(), address))
 	if !errors.Is(err, context.Canceled) {
-		slog.Warn("a plugin failed", "err", short(err.Error()))
+		slog.Warn("a plugin failed", "err", said)
 	}
-	return model.Flaw{Kind: model.FlawPlugin, Text: short(err.Error())}
+	return model.Flaw{Kind: model.FlawPlugin, Text: said}
 }
 
 // progress stores how far a fetch is, at most once per progressEvery.

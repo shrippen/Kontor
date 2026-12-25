@@ -23,6 +23,10 @@ func WebPage(text string, longest int) *url.URL {
 	return page
 }
 
+// shortestKey is the length from which HideKeys hides a part of an address
+// quoted by itself; shorter ones are ordinary words.
+const shortestKey = 6
+
 // WithoutKeys keeps of what follows the "?" of an address only the numbers,
 // which name an album: ".../item?id=12&token=x#top" is ".../item?id=12". The
 // rest may be a key to a download, and where an album comes from is stored
@@ -32,7 +36,7 @@ func WithoutKeys(address string) string {
 	page, query, _ := strings.Cut(address, "?")
 	var kept []string
 	for _, part := range strings.Split(query, "&") {
-		if _, value, _ := strings.Cut(part, "="); albumNumber.MatchString(value) {
+		if namesAlbum(part) {
 			kept = append(kept, part)
 		}
 	}
@@ -40,4 +44,40 @@ func WithoutKeys(address string) string {
 		return page
 	}
 	return page + "?" + strings.Join(kept, "&")
+}
+
+// namesAlbum says whether a part of a query is a number, as "id=12".
+func namesAlbum(part string) bool {
+	_, value, _ := strings.Cut(part, "=")
+	return albumNumber.MatchString(value)
+}
+
+// HideKeys is a text that may quote address, without what WithoutKeys takes
+// from it: the address is cut, a part quoted by itself becomes "***".
+func HideKeys(text, address string) string {
+	cut := WithoutKeys(address)
+	if cut == address {
+		return text
+	}
+	text = strings.ReplaceAll(text, address, cut)
+
+	rest, fragment, _ := strings.Cut(address, "#")
+	_, query, _ := strings.Cut(rest, "?")
+	for _, part := range append(strings.Split(query, "&"), fragment) {
+		if namesAlbum(part) {
+			continue
+		}
+		name, value, named := strings.Cut(part, "=")
+		if !named {
+			value = name
+		}
+		if len(value) < shortestKey {
+			continue
+		}
+		text = strings.ReplaceAll(text, value, "***")
+		if plain, err := url.QueryUnescape(value); err == nil {
+			text = strings.ReplaceAll(text, plain, "***")
+		}
+	}
+	return text
 }

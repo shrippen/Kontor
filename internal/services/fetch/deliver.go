@@ -216,9 +216,27 @@ func (s *Service) handHeld(d model.Download) {
 		d.State = model.DownloadHeld
 		d.Note.Reasons = append(d.Note.Reasons, model.Flaw{Kind: model.FlawHandover, Text: short(err.Error())})
 	}
-	if err := s.downloads.Update(d); err != nil {
+	if err := s.store(d); err != nil {
 		slog.Error("store a download", "id", d.ID, "err", err)
 	}
+}
+
+// store is Update at the end of a run: a done download needs its address no
+// more, so a key in it goes. A failed or held one keeps it for a new try.
+func (s *Service) store(d model.Download) error {
+	if d.State == model.DownloadDone {
+		forgetKeys(&d)
+	}
+	return s.downloads.Update(d)
+}
+
+// forgetKeys cuts the address of a download, in its errors too.
+func forgetKeys(d *model.Download) {
+	d.Note.Reasons = slices.Clone(d.Note.Reasons)
+	for i := range d.Note.Reasons {
+		d.Note.Reasons[i].Text = model.HideKeys(d.Note.Reasons[i].Text, d.URL)
+	}
+	d.URL = model.WithoutKeys(d.URL)
 }
 
 // canHand says whether the files of a held download may go to the inbox as
@@ -268,7 +286,26 @@ func (s *Service) settle() error {
 			d.State, d.Folder = model.DownloadHeld, ""
 			d.Note.Reasons = append(d.Note.Reasons, model.Flaw{Kind: model.FlawHandover, Plugin: d.Note.Held, Text: errCut.Error()})
 		}
-		if err := s.downloads.Update(d); err != nil {
+		if err := s.store(d); err != nil {
+			return err
+		}
+	}
+	return s.shortenDone()
+}
+
+// shortenDone cuts the addresses of downloads that were done before they
+// were cut at once.
+func (s *Service) shortenDone() error {
+	all, err := s.downloads.All()
+	if err != nil {
+		return err
+	}
+	for _, d := range all {
+		if d.State != model.DownloadDone || d.URL == model.WithoutKeys(d.URL) {
+			continue
+		}
+		forgetKeys(&d)
+		if err := s.downloads.Shorten(d); err != nil {
 			return err
 		}
 	}

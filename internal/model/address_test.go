@@ -30,3 +30,20 @@ func TestWebPage(t *testing.T) {
 		}
 	}
 }
+
+func TestHideKeys(t *testing.T) {
+	const address = "https://shop.example/a?id=12&sig=ab%2Fcdefg&raw-key-1234&l=de#frag-secret"
+	for text, want := range map[string]string{
+		"no " + address + " found": "no https://shop.example/a?id=12 found",
+		"ab%2Fcdefg, ab/cdefg":     "***, ***",
+		"raw-key-1234 frag-secret": "*** ***",
+		"de 12 id":                 "de 12 id",
+	} {
+		if got := HideKeys(text, address); got != want {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+	}
+	if got := HideKeys("as it was", ""); got != "as it was" {
+		t.Error(got)
+	}
+}
