@@ -92,7 +92,7 @@ func TestInboxSplit(t *testing.T) {
 func checkQuestion(t *testing.T, server *httptest.Server, form url.Values) {
 	t.Helper()
 	status, body := postBody(t, server, splitPath, form)
-	for _, want := range []string{"Ordner teilen?", ">Fog</td>", "<code>Eingang/preview/Mix - Sea</code>", "Bleibt im alten Ordner: <code>cover.jpg</code>", ">Ja, teilen<", `name="confirm" value="1"`, `name="folder" value="preview/Mix"`} {
+	for _, want := range []string{"„Mix“ in 2 Ordner teilen?", "<strong>Fog</strong>", "2 Titel", "Eingang/preview/Mix → Eingang/preview/<ins>Mix - Sea</ins>", "Bleibt im alten Ordner: <code>cover.jpg</code>", ">Ja, teilen<", `name="confirm" value="1"`, `name="folder" value="preview/Mix"`} {
 		if status != http.StatusOK || !strings.Contains(body, want) {
 			t.Errorf("%d, %q missing:\n%s", status, want, body)
 		}

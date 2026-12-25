@@ -167,7 +167,7 @@ const confirmed = "1"
 // (E-11) and shows the inbox with how many were taken.
 func (s *server) moveAll(w http.ResponseWriter, r *http.Request) {
 	s.shelveAll(w, r, shelveForm{
-		kind: "move",
+		kind: shelveMove,
 		show: func(folders []string) ([]inbox.Shelving, error) {
 			return s.inbox.ShowMoves(folders, r.PostFormValue("lane"))
 		},
@@ -177,12 +177,20 @@ func (s *server) moveAll(w http.ResponseWriter, r *http.Request) {
 
 // trashAll is moveAll for the trash.
 func (s *server) trashAll(w http.ResponseWriter, r *http.Request) {
-	s.shelveAll(w, r, shelveForm{kind: "trash", show: s.inbox.ShowTrash, ask: s.inbox.AskTrash})
+	s.shelveAll(w, r, shelveForm{kind: shelveTrash, show: s.inbox.ShowTrash, ask: s.inbox.AskTrash})
 }
+
+// shelveKind says where chosen folders go.
+type shelveKind string
+
+const (
+	shelveMove  shelveKind = "move"
+	shelveTrash shelveKind = "trash"
+)
 
 // shelveForm is what moveAll and trashAll differ in.
 type shelveForm struct {
-	kind string
+	kind shelveKind
 	show func([]string) ([]inbox.Shelving, error)
 	ask  func([]string) (int, int, error)
 }
@@ -198,7 +206,7 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, err)
 			return
 		}
-		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{Kind: "split", Split: shown})
+		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{question: askSplit(shown), Stays: shown.Stays})
 		return
 	}
 	if err := s.inbox.AskSplit(folder, r.PostFormValue("seen")); err != nil {
@@ -206,19 +214,6 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
-}
-
-// confirmView is the page that asks before a move, the trash, a split, or an
-// import of files that name different books.
-type confirmView struct {
-	Kind  string // "move", "trash", "split" or "mixed"
-	Split inbox.Splitting
-	Book  books.Arrival // of "mixed"
-	Newer bool          // it is not what the page asked about before
-	Lane  string
-	Picks []string // the values of the chosen check boxes, sent again
-	Rows  []inbox.Shelving
-	Goes  int // the rows that are not skipped
 }
 
 func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveForm) {
@@ -234,11 +229,10 @@ func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveFo
 			s.fail(w, err)
 			return
 		}
-		view := confirmView{Kind: form.kind, Lane: r.PostFormValue("lane"), Picks: picks, Rows: rows}
-		for _, row := range rows {
-			if row.Skip == "" {
-				view.Goes++
-			}
+		view := confirmView{question: askShelve(form.kind, rows)}
+		view.Fields = fieldsOf("pick", picks)
+		if form.kind == shelveMove {
+			view.Fields = append(view.Fields, formValue{"lane", r.PostFormValue("lane")})
 		}
 		s.render(w, r, "bestaetigen", "nav.inbox", view)
 		return

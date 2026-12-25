@@ -177,9 +177,9 @@ func (s *server) askMixed(w http.ResponseWriter, r *http.Request, folder string)
 		s.toArrival(w, r, folder, err) // it changed just now
 		return
 	}
-	view, status := confirmView{Kind: "mixed", Book: found}, http.StatusOK
+	view, status := confirmView{question: askMix(found), Mix: found.Mix}, http.StatusOK
 	if r.PostFormValue("confirm") == confirmed {
-		view.Newer, status = true, http.StatusConflict
+		view.Warn, status = []said{say{Key: "confirm.mixed.newer"}}, http.StatusConflict
 	}
 	s.renderAs(w, r, status, "bestaetigen", "nav.inbox", view)
 }

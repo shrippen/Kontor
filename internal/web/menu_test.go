@@ -66,6 +66,8 @@ func TestMoved(t *testing.T) {
 		{"inbox:auto/fog/1.flac", "library:Ann/Fog/01.flac", move{"Eingang/auto/fog/1.flac", "", "Ann/Fog/01.flac"}},
 		{"library:Ann/Fog: Two/1.flac", "trash:3/Ann/Fog: Two/1.flac", move{"Ann/Fog: Two/1.flac", "", "Papierkorb/3/Ann/Fog: Two/1.flac"}},
 		{"", "library:Ann/Fog/cover.jpg", move{New: "Ann/Fog/cover.jpg"}},
+		// "ö" as two characters, as macOS writes it, names the same folder.
+		{"library:Bjo\u0308/[2001] Fog", "library:Bj\u00f6/Fog", move{"Bjo\u0308/[2001] Fog", "Bj\u00f6/", "Fog"}},
 	} {
 		if got := moved(i18n.German, c.from, c.to); got != c.want {
 			t.Errorf("%s to %s: %+v, want %+v", c.from, c.to, got, c.want)

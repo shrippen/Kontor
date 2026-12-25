@@ -57,7 +57,7 @@ func TestHistoryPages(t *testing.T) {
 	paths := []string{"/verlauf", "/verlauf/1", "/album/Ann/Fog?reiter=verlauf"}
 	for _, path := range paths {
 		code, body := get(t, server, path, "de")
-		if code != http.StatusOK || !strings.Contains(body, "Einlagern") || !strings.Contains(body, "ausgeführt") || !strings.Contains(body, `href="/verlauf"`) {
+		if code != http.StatusOK || !strings.Contains(body, "Fog ergänzt") || strings.Contains(body, "ausgeführt") || !strings.Contains(body, `href="/verlauf"`) {
 			t.Errorf("%s: %d\n%s", path, code, body)
 		}
 		if strings.Contains(body, undoButton) {
@@ -78,7 +78,7 @@ func TestHistoryPages(t *testing.T) {
 	if _, body := get(t, server, "/verlauf/1", "en"); !strings.Contains(body, "Inbox/auto/fog/1.flac → <ins>Ann/Fog/01.flac</ins>") || !strings.Contains(body, "Undo") {
 		t.Errorf("steps missing:\n%s", body)
 	}
-	if _, body := get(t, server, "/verlauf/1", "de"); !strings.Contains(body, "Ergänzt das Album in Ann/Fog") {
+	if _, body := get(t, server, "/verlauf/1", "de"); !strings.Contains(body, "Ergänzt wurde das Album in Ann/Fog") {
 		t.Errorf("not said that it joined an album:\n%s", body)
 	}
 }
@@ -149,7 +149,7 @@ func TestHistoryUndo(t *testing.T) {
 		_, page = get(t, server, "/verlauf/1", "de")
 		return strings.Contains(page, "Hat nicht geklappt: ")
 	})
-	if !strings.Contains(page, "ausgeführt") {
+	if !strings.Contains(page, "Fog ergänzt</h1>") {
 		t.Errorf("the state changed:\n%s", page)
 	}
 }
@@ -293,7 +293,7 @@ func TestHistoryMove(t *testing.T) {
 		}
 	}
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
-	for path, want := range map[string]string{"/verlauf/1": "Von Ann/x nach Ann/Fog", "/verlauf/2": "Von Ann/Fog nach Ann/x", "/verlauf": "Hörbuch verschoben"} {
+	for path, want := range map[string]string{"/verlauf/1": "Ann/x → Ann/<ins>Fog</ins>", "/verlauf/2": "Ann/Fog → Ann/<ins>x</ins>", "/verlauf": "Fog verschoben"} {
 		if _, body := get(t, server, path, "de"); !strings.Contains(body, want) || strings.Contains(body, "Ersetzt") {
 			t.Errorf("%s: no %q", path, want)
 		}

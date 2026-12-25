@@ -26,6 +26,11 @@ func (s *Service) Cards() ([]model.Card, error) {
 // Thumb returns the small cover of an album; empty if there is none.
 func (s *Service) Thumb(folder string) ([]byte, error) { return s.albums.Thumb(folder) }
 
+// Faces returns how lists show the albums in these folders, by folder.
+func (s *Service) Faces(folders []string) (map[string]model.Face, error) {
+	return s.albums.Faces(folders)
+}
+
 // Album returns an album with its tracks, their tags and its other files.
 func (s *Service) Album(folder string) (model.Entry, error) { return s.albums.Entry(folder) }
 

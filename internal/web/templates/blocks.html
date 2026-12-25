@@ -50,3 +50,22 @@
 
 {{/* unknown stands where a page cannot say that there is nothing of the music: the language. */}}
 {{define "unknown"}}{{template "empty" (list (t . "upkeep.unread") "/wartung#grund" (t . "upkeep.why"))}}{{end}}
+
+{{/* ask is the head of every question before a change: what happens, what to mind, to what: (language, question). ask-yes ends it. */}}
+{{define "ask"}}{{$l := index . 0}}{{with index . 1}}<div class="page-head"><div><h1 class="page-title">{{told $l .Title}}</h1>
+<p class="sub">{{told $l .Text}}</p></div></div>
+{{range .Warn}}<p class="callout callout-warn"{{if eq .Key "confirm.mixed.newer"}} role="alert"{{end}}>{{told $l .}}</p>{{end}}
+{{with .Newer}}<p class="callout callout-warn">{{t $l "history.newer"}} <a href="/verlauf/{{.ID}}">{{line $l .}}</a></p>{{end}}
+{{with .Names}}{{template "ask-names" (list $l .)}}{{end}}
+{{with .Stay}}<div class="callout callout-warn"><p>{{t $l "confirm.stay" (num $l (len .))}}</p>{{template "ask-names" (list $l .)}}</div>{{end}}{{end}}{{end}}
+
+{{/* ask-names names the first five things a question is about; the rest is folded with its number: (language, names). */}}
+{{define "ask-names"}}{{$l := index . 0}}<ul class="reasons">{{range shownNames (index . 1)}}{{template "ask-name" (list $l .)}}{{end}}</ul>{{with foldedNames (index . 1)}}<details class="fold"><summary>{{many $l "care.more" (len .)}}</summary><ul class="reasons">{{range .}}{{template "ask-name" (list $l .)}}{{end}}</ul></details>{{end}}{{end}}
+{{define "ask-name"}}{{$l := index . 0}}{{with index . 1}}<li>{{if .Link}}<a href="{{.Link}}">{{.Name}}</a>{{else}}{{with .Name}}<strong>{{.}}</strong>{{end}}{{end}} {{if .To}}{{template "move" (list $l .From .To)}}{{else}}<code>{{placeName $l .From}}</code>{{end}}{{with .More}} <span class="sub">{{told $l .}}</span>{{end}}</li>{{end}}{{end}}
+
+{{/* ask-yes says how to take it back and has the two buttons, or only the way back: (language, question). */}}
+{{define "ask-yes"}}{{$l := index . 0}}{{with index . 1}}{{if .Yes}}<p class="sub ask-safe">{{t $l .Safe}}</p>
+<form class="btn-row" method="post" action="{{.Action}}">{{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<input type="hidden" name="confirm" value="1">
+  <button class="btn {{if .Risk}}btn-danger{{else}}btn-accent{{end}} btn-sm">{{t $l .Yes}}</button>
+  <a class="btn btn-outline btn-sm" href="{{.Leave}}">{{t $l "confirm.cancel"}}</a>
+</form>{{else}}<p><a class="btn btn-outline btn-sm" href="{{.Leave}}">{{t $l "confirm.back"}}</a></p>{{end}}{{end}}{{end}}
