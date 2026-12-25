@@ -487,9 +487,6 @@ inbox.sum: "%s Ordner in auto, preview, prepare und bootleg; in bootleg wird nic
 inbox.stored: "Noch im Eingang, aber schon eingelagert: %s"
 inbox.none: In auto, preview, prepare und bootleg liegt noch kein Ordner, der schon ruht.
 inbox.readonly: "Die Suche läuft im Hintergrund, sobald eine Weile nichts mehr in einen Ordner geschrieben wurde (quiet_for in kontor.yaml, sonst 30 s); ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gespeichert hat; ein Ordner, der noch nicht ruht oder den MusicBrainz noch nicht beantwortet hat, fehlt hier. Ordner in bootleg erscheinen ungesucht, innerhalb von 10 Minuten, nachdem sie ruhen. Ordner in prepare sucht Kontor immer wieder, höchstens zehn je Durchgang (alle 10 Minuten und nach jedem Schreiben in auto oder preview); viele neue erscheinen also nach und nach (Abstände: search_again in kontor.yaml, sonst nach 1, 3 und 7 Tagen, dann wöchentlich). Ein sicheres Album in auto importiert Kontor selbst, einmal. Beim Einlagern kommen die Originale in den Papierkorb; was nicht eingelagert wird, bleibt im Eingang. Jedes andere Album lagerst du in zwei Schritten ein: „Vorschau“ rechnet im Hintergrund aus, was Kontor ändern würde (Treffer wählen oder eine MusicBrainz-ID oder -Adresse eintragen), dann erscheint die Liste der Änderungen unter der Zeile, und „Einlagern“ führt genau diese Liste aus. Aufträge warten in einer Schlange; nach einem Neustart sind sie weg. Der Zustand erscheint, sobald der Import begonnen hat. Ist der Schalter „nur lesen“ an, wird nichts eingelagert und es gibt keine Knöpfe."
-inbox.folder: Ordner
-inbox.best: Bester Fund
-inbox.match: Übereinstimmung
 inbox.others: Weitere
 inbox.searchmany: Jetzt suchen
 inbox.searching: "Wird gleich neu gesucht."
@@ -1124,9 +1121,7 @@ arrival.audio: "%s Audiodateien"
 arrival.audio.one: "1 Audiodatei"
 arrival.steps: "Alle Schritte: %s"
 arrival.title: Hörbuch im Eingang
-arrival.books: Hörbücher
 arrival.hint: "Kontor lagert ein Buch von selbst ein, wenn alle Dateien dieselbe ASIN, denselben Titel und dieselben Autoren nennen und die Länge auf höchstens eine Minute zu Audible passt. Sonst öffne es und lass dir die Vorschau zeigen."
-arrival.library: Kommt nach
 arrival.for: "Hörbuch für %s"
 arrival.new: neu
 arrival.ready: Vorschau bereit
