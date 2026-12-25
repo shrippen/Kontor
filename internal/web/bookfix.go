@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -41,6 +42,9 @@ type fixData struct {
 	Folders []books.FolderFix // the same for the books to move
 	Left    []books.FixSkip
 	Late    []books.FixSkip // see books.Fixing.Late
+	Picks   cut             // of Texts or Folders, which hold what the page shows
+	Waits   cut             // of Late and Left, which hold all
+	waits   []waiter        // what of them the page shows
 	Looks   bool            // Kontor still looks around the books
 	Blind   string          // why it could not, or ""
 	Can     bool            // changes are allowed at all
@@ -74,6 +78,7 @@ func (s *server) fixOf(r *http.Request, read books.Reading, library string, kind
 	if r.URL.Query().Get(againField) != againOn {
 		data.Again = againOn
 	}
+	var texts []books.TextFix
 	switch kind {
 	case model.BookHintFolder:
 		err = data.folders(read.Folders())
@@ -81,10 +86,11 @@ func (s *server) fixOf(r *http.Request, read books.Reading, library string, kind
 		var fixes []books.TextFix
 		fixes, data.Left, data.Can, err = s.books.Texts(library)
 		if data.Can && data.idle() {
-			data.Texts = textRows(fixes)
+			texts = fixes
 			data.Late = data.late(kind, picksOf(fixes, func(fix books.TextFix) books.Pick { return fix.Pick }))
 		}
 	}
+	data.cutLists(r.URL.Query(), texts)
 	return data, err
 }
 
@@ -197,14 +203,14 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 			picks = append(picks, books.Pick{Folder: folder, Seen: seen})
 		}
 
-		library := r.PathValue("library")
+		library, page := r.PathValue("library"), pageAsked(r.URL.Query())
 		if len(picks) > 0 && r.PostFormValue("confirm") != confirmed {
-			ask, err := s.askPicked(library, kind, picks)
+			ask, err := s.askPicked(library, kind, picks, page)
 			if err != nil {
 				s.fail(w, err)
 				return
 			}
-			ask.Action, ask.Fields = r.URL.EscapedPath(), fieldsOf(pickField, r.PostForm[pickField])
+			ask.Action, ask.Fields = r.URL.EscapedPath()+onPage("?", page), fieldsOf(pickField, r.PostForm[pickField])
 			s.render(w, r, "buchfrage", "nav.upkeep", ask)
 			return
 		}
@@ -213,15 +219,18 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 		if errors.Is(err, books.ErrNonePicked) {
 			query.Set(tickField, tickNone) // as the owner left them
 		}
+		if err != nil && page > 0 {
+			query.Set(pageField, strconv.Itoa(page))
+		}
 		s.toCare(w, r, library, query, err)
 	}
 }
 
 // askPicked is the question before a run begins. The buttons of the list have
 // confirm; Return on a tick has not, and must not change all at once.
-func (s *server) askPicked(library string, kind model.HintKind, picks []books.Pick) (question, error) {
+func (s *server) askPicked(library string, kind model.HintKind, picks []books.Pick, page int) (question, error) {
 	ask := question{Title: many("care.ask."+string(kind), len(picks)), Text: libraryName(library),
-		Leave: carePath(library) + "?art=" + string(kind) + "&" + tickField + "=" + tickNone + "#liste", Yes: "care.yes." + string(kind), Safe: "confirm.undo"}
+		Leave: carePath(library) + "?art=" + string(kind) + "&" + tickField + "=" + tickNone + onPage("&", page) + listAnchor, Yes: "care.yes." + string(kind), Safe: "confirm.undo"}
 	known := map[string]named{}
 	if kind == model.BookHintFolder {
 		ask.Warn = []said{say{Key: "care.folder.slow"}, say{Key: "care.folder.access"}}

@@ -323,6 +323,9 @@ care.folder.safe: "Jedes Buch ist eine eigene Änderung und lässt sich einzeln 
 care.text.hint: "Prüfe die Umlaute im neuen Text. Wo sie nicht stimmen, nimm den Haken heraus."
 care.text.all: Alle auswählen
 care.text.none: Keins auswählen
+care.page: "Seite %s von %s"
+care.page.all: Alle auf dieser Seite auswählen
+care.page.rows: "%s–%s von %s. Der Knopf nimmt nur, was auf dieser Seite angehakt ist."
 care.text.odd: "Betroffene Zeichen: %s"
 care.text.wide: "Die Datei ist in UTF-16: Andere Programme zeigen Zeichensalat oder nichts."
 care.text.was.short: Andere zeigen

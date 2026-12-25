@@ -244,19 +244,19 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 
 // pageOf picks pageSize of count, by ?seite=, and links the pages beside it.
 func pageOf(params url.Values, count int) (from, to int, back, more string) {
-	page, back, more := turn(params, (count+pageSize-1)/pageSize)
+	page, back, more := turn(params, pageField, (count+pageSize-1)/pageSize)
 	return page * pageSize, min((page+1)*pageSize, count), back, more
 }
 
-// turn picks one of pages by ?seite=, and links those beside it.
-func turn(params url.Values, pages int) (page int, back, more string) {
-	page, _ = strconv.Atoi(params.Get("seite"))
+// turn picks one of pages by a field of the address, and links those beside it.
+func turn(params url.Values, field string, pages int) (page int, back, more string) {
+	page, _ = strconv.Atoi(params.Get(field))
 	page = max(min(page, pages-1), 0) // a made-up big page would overflow
 	if page > 0 {
-		back = with(params, "seite", strconv.Itoa(page-1))
+		back = with(params, field, strconv.Itoa(page-1))
 	}
 	if page+1 < pages {
-		more = with(params, "seite", strconv.Itoa(page+1))
+		more = with(params, field, strconv.Itoa(page+1))
 	}
 	return page, back, more
 }

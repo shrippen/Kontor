@@ -63,10 +63,7 @@ func (s *Service) Folders(library string) (FolderList, error) {
 // Folders is Service.Folders of what was read.
 func (r Reading) Folders() (FolderList, error) {
 	s, lib := r.service, r.lib
-	fixes, left, err := r.misplaced()
-	if err != nil {
-		return FolderList{}, err
-	}
+	fixes, left := r.misplaced()
 	out := FolderList{Fixes: fixes, Left: left, Can: s.in != nil && s.in.Fixes.Serving()}
 	if s.in == nil || len(fixes) == 0 {
 		return out, nil
@@ -85,12 +82,13 @@ func (l *shelf) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return read.misplaced()
+	fixes, left = read.misplaced()
+	return fixes, left, nil
 }
 
 // misplaced is shelf.misplaced of what was read.
-func (r Reading) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
-	l, partial, cards, files, rooms := r.lib, r.partial, r.cards, r.files, r.rooms
+func (r Reading) misplaced() (fixes []FolderFix, left []FixSkip) {
+	partial, cards, files, rooms := r.partial, r.cards, r.files, r.rooms
 	up := parentsOf(cards)
 	parts, again := partsOf(cards)
 	way := waysOf(cards, rooms)
@@ -111,11 +109,7 @@ func (r Reading) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
 			left = append(left, one)
 			continue
 		}
-		to, err := l.place(book.Tagged().Clean())
-		if err != nil {
-			return nil, nil, err // rooms had it
-		}
-		fix := FolderFix{Title: book.Title, Want: up.spelled(rooms[i].want), up: up, Name: path.Base(to), Audio: book.Audio, book: book}
+		fix := FolderFix{Title: book.Title, Want: up.spelled(rooms[i].want), up: up, Name: rooms[i].name, Audio: book.Audio, book: book}
 		if first := book.Files[0].Name; book.Audio == 1 && isM4B(first) && path.Base(first) != fix.Name {
 			fix.M4B = first
 		}
@@ -124,7 +118,7 @@ func (r Reading) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
 	}
 	slices.SortFunc(fixes, func(a, b FolderFix) int { return strings.Compare(a.Folder, b.Folder) })
 	slices.SortFunc(left, func(a, b FixSkip) int { return strings.Compare(a.Folder, b.Folder) })
-	return fixes, left, nil
+	return fixes, left
 }
 
 // noMove says why a book is not moved, or "".

@@ -34,6 +34,7 @@ func TestSpeedCare(t *testing.T) {
 	body := folderList(t, server)
 	t.Logf("%d bytes, %d to move, %d with advice", len(body), strings.Count(body, `name="buch"`), strings.Count(body, "hint-card is-row"))
 	timed(t, server, fixPage+"?art=book.folder")
+	timed(t, server, fixPage+"?art=book.folder&seite=9&wartet=4")
 	timed(t, server, fixPage+"?art=book.asin")
 	timed(t, server, "/wartung")
 }

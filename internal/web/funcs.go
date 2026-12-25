@@ -79,7 +79,6 @@ var funcs = template.FuncMap{
 	"folded":      func(steps []change.StepView) bool { return len(steps) > foldAfter },
 	"kindName":    kindName,
 	"fetchReason": fetchReason,
-	"holdups":     books.Holdups,
 	"leftovers":   books.LeftOvers,
 	"shelved":     libraryPlace,
 	"hidden":      func(name string) bool { return strings.Contains("/"+name, "/.") },

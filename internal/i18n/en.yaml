@@ -323,6 +323,9 @@ care.folder.safe: "Each book is a change of its own and can be undone alone, or 
 care.text.hint: "Check the special letters in the new text. Where they are wrong, untick the book."
 care.text.all: Pick all
 care.text.none: Pick none
+care.page: "Page %s of %s"
+care.page.all: Pick all on this page
+care.page.rows: "%s–%s of %s. The button takes only what is ticked on this page."
 care.text.odd: "Letters concerned: %s"
 care.text.wide: "The file is in UTF-16: other programs show garbage or nothing."
 care.text.was.short: Others show

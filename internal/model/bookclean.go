@@ -13,6 +13,9 @@ var fullDate = regexp.MustCompile(`^(\d{4})\D`)
 // lineEnds has the blanks nobody sees before a line break.
 var lineEnds = regexp.MustCompile(`[^\S\n]+\n`)
 
+// unixEnds is made once, as a page cleans thousands of books.
+var unixEnds = strings.NewReplacer("\r\n", "\n", "\r", "\n")
+
 // numbered finds the part in a name such as "Fog Saga #2.5".
 var numbered = regexp.MustCompile(`^(.*\S)\s*#\s*(\d\S*)$`)
 
@@ -53,7 +56,7 @@ func (b Book) Clean() Book {
 		b.Series = []BookSeries{series}
 	}
 
-	text := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(strings.ToValidUTF8(b.Description, bad))
+	text := unixEnds.Replace(strings.ToValidUTF8(b.Description, bad))
 	text = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) && r != '\n' && r != '\t' {
 			return ' '

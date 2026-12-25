@@ -112,7 +112,7 @@ func (s *server) booksPage(w http.ResponseWriter, r *http.Request) {
 		data.Series = bySeries
 		pages := books.BySeries(all, q.Text, pageSize)
 		var page int
-		page, data.Back, data.More = turn(params, len(pages))
+		page, data.Back, data.More = turn(params, pageField, len(pages))
 		for _, group := range slices.Concat(pages...) {
 			data.Found += len(group.Books)
 		}
