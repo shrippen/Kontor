@@ -182,6 +182,28 @@ func (e *OddError) Error() string { return fmt.Sprintf("%q: %v", e.File, files.E
 
 func (e *OddError) Unwrap() error { return files.ErrOdd }
 
+// Odd names the first pipe or the like in a folder and below, as Folder finds
+// it; "" for none. No file is read.
+func Odd(folders files.Folders, place model.Place) (string, error) {
+	dir, err := folders.Abs(place)
+	if err != nil {
+		return "", err
+	}
+	name := ""
+	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || isTemp(entry) || !special(abs, entry) {
+			return err
+		}
+		rel, err := filepath.Rel(dir, abs)
+		if err != nil {
+			return err
+		}
+		name = filepath.ToSlash(rel)
+		return fs.SkipAll
+	})
+	return name, err
+}
+
 // special says whether an entry is a pipe or the like, or leads to one. A link
 // that leads nowhere is none.
 func special(abs string, entry fs.DirEntry) bool {

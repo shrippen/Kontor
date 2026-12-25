@@ -65,6 +65,10 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		return nil, err
 	}
 
+	if err := s.lookAgainAt(stored, current); err != nil {
+		return nil, err
+	}
+
 	s.keepLanes(shut)
 	s.forget(current, shut.Set())
 	if err := s.keepShut(shut, stored, now); err != nil {
@@ -128,6 +132,9 @@ func (s *Service) hearAgain(ctx context.Context, f model.Found, now time.Time, l
 func (s *Service) complete(ctx context.Context, f model.Found) error {
 	if isBootleg(f.Folder) {
 		_ = s.readBootleg(f) // said there
+	}
+	if (Result{Found: f}).Odd() != "" {
+		return nil // not read, so not checked
 	}
 	if err := s.keepAlbums(f); err != nil {
 		return err
@@ -241,7 +248,7 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 	found.Searched, found.Tries = now, 1
 	if isBootleg(found.Folder) {
 		if err := s.readBootleg(found); errors.As(err, new(*scan.OddError)) {
-			found.Problem, found.Damaged = problemOf(err), []model.Damaged{} // nothing of it is read
+			found.Problem = problemOf(err)
 		}
 		return notAsked, s.keepFound(ctx, found) // listed, never searched
 	}
@@ -256,10 +263,8 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 		return notAsked, ctx.Err()
 	case errors.As(err, new(*folderError)):
 		found.Problem, out = problemOf(err), notAsked // e.g. no audio files, a file not readable
-		if errors.As(err, new(*scan.OddError)) {
-			found.Damaged = []model.Damaged{} // nothing of it is read
-		}
-		if seen.albums == nil {
+		// Of a folder with a pipe nothing is read: its albums stay not known.
+		if seen.albums == nil && !errors.As(err, new(*scan.OddError)) {
 			seen.albums = []model.Group{} // known: none, so no pass reads it again for them
 		}
 	case err != nil:
@@ -279,7 +284,8 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 // stores its row. The check
 // comes last: a search that failed would have read them for nothing.
 func (s *Service) keepFound(ctx context.Context, found model.Found) error {
-	if found.Damaged == nil {
+	// What was not read does not count as checked, and so is not imported.
+	if (Result{Found: found}).Odd() == "" {
 		found.Damaged = s.damaged(ctx, found.Folder)
 	}
 	if ctx.Err() != nil {

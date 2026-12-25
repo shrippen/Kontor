@@ -215,6 +215,11 @@ func (s *Service) searchLocked(ctx context.Context, f model.Found) error {
 	if err != nil || !askable(state) {
 		return err
 	}
+	// Nothing to search while the pipe is there; once gone, the next pass does.
+	if (Result{Found: f}).Odd() != "" {
+		_, err = s.lookAgain(f)
+		return err
+	}
 	_, err = s.searchAgain(ctx, f, time.Now(), max(f.Tries, 1), askAnew) // searched now, also after a move
 	return err
 }

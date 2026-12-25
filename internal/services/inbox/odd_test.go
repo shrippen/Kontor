@@ -20,7 +20,7 @@ func TestPassPipe(t *testing.T) {
 			})
 
 			row := w.row(t, lane+"/A")
-			if (Result{Found: row}).Odd() != "02.flac" || row.Damaged == nil {
+			if (Result{Found: row}).Odd() != "02.flac" || row.Damaged != nil {
 				t.Errorf("problem %q, damaged %v", row.Problem, row.Damaged)
 			}
 			if good := w.row(t, lane+"/Good"); good.Folder == "" || strings.Contains(good.Problem, "02.flac") {

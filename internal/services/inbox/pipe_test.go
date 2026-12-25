@@ -44,7 +44,7 @@ func TestShelvePipe(t *testing.T) {
 		if got := w.listing(t); got != before {
 			t.Errorf("%s: moved:\n%s", a.kind, got)
 		}
-		if row := (Result{Found: w.row(t, "auto/A")}); !row.Attempted() {
+		if row := (Result{Found: w.row(t, "auto/A")}); row.Odd() == "" {
 			t.Errorf("%s: problem %q", a.kind, row.Problem)
 		}
 	}
