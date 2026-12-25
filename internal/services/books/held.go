@@ -25,7 +25,7 @@ type round struct {
 	askFrom time.Time                    // Audible is left alone until then
 	marks   marks                        // books that are not taken in by themselves
 	undone  map[string]bool              // by library and folder: the imports taken back lately
-	stop    stop                         // nothing is taken in until its Stop
+	stop    model.BookTry                // nothing is taken in until its Stop
 }
 
 func (s *Service) newRound(now time.Time) (round, error) {

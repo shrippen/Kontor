@@ -215,7 +215,7 @@ func TestHaltsEachMinute(t *testing.T) {
 					minutes.Add(1)
 				}
 
-				// It is over only once a book got in, not when the cause is gone.
+				// It is not over when the cause is gone: nobody knows before a book is tried.
 				c.free(t, w)
 				w.eachMinute(t, 1)
 				for range 10 { // a book that failed often waits longer than the others
@@ -225,7 +225,6 @@ func TestHaltsEachMinute(t *testing.T) {
 					if len(all) == 1 {
 						break
 					}
-					w.eachMinute(t, 1)
 					minutes.Add(int64(watch.Every / time.Minute))
 				}
 				if got := w.onShelf(t); strings.Count(got, ".m4b") != 1 || len(w.halted(t)) != 0 {
@@ -288,14 +287,18 @@ func TestHaltsInboxShut(t *testing.T) {
 	})
 }
 
-// The pages ask often: once a round has looked, no waiting book is read for them.
-func TestHaltsReadNoBooks(t *testing.T) {
+// The pages ask often: of all waiting books they read only one that waits for the failure.
+func TestHaltsReadFewBooks(t *testing.T) {
 	w, _ := newAuto(t)
 	w.in.Joiner = nil
 	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
+	testkit.Audio(t, w.path(newShelf+"Sea/1.mp3"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob"}})
 	w.watched(t)
-	_, err := w.db.Exec("ALTER TABLE waiting_books RENAME TO unread_books")
+	_, err := w.db.Exec("UPDATE waiting_books SET entry = 'unread' WHERE folder = ?", newShelf+"Sea")
 	must(t, err)
+	if _, err := w.in.Waiting.All(); err == nil {
+		t.Fatal("no use: all can be read")
+	}
 	if got := w.halted(t); len(got) != 1 || got[0] != model.HeldRetry {
 		t.Errorf("told %q", got)
 	}

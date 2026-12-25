@@ -61,7 +61,7 @@ var (
 type auto struct {
 	taking, asking bool
 	askFrom        time.Time       // Audible is left alone until then
-	stop           stop            // one that could not be stored: nothing is taken in until its Stop
+	stop           model.BookTry   // one that could not be stored: nothing is taken in until its Stop
 	rest           map[string]rest // by folder
 }
 
@@ -94,7 +94,7 @@ func (s *Service) sift(over string) {
 // sifted notes with each waiting book why it is held, and queues the next to take in
 // and the next to ask about. over is the book whose job calls this as its last act: it
 // still counts as busy.
-func (s *Service) sifted(now time.Time, over string) error {
+func (s *Service) sifted(now time.Time, over string) (err error) {
 	s.turn.Lock()
 	defer s.turn.Unlock()
 	round, err := s.newRound(now)
@@ -103,7 +103,8 @@ func (s *Service) sifted(now time.Time, over string) error {
 	}
 
 	s.in.auto.longer(&round)
-	s.keepStop(round)
+	found := stopped{flaw: round.stop.Flaw}
+	defer func() { s.keepStopped(found, err) }()
 	var next turns
 	var kept []model.MarkedBook
 	for _, book := range round.waiting {
@@ -124,6 +125,7 @@ func (s *Service) sifted(now time.Time, over string) error {
 		} else if round.asks(book, held) {
 			next.ask(book)
 		}
+		found.count(round, book, held)
 		kept = append(kept, round.remark(book, held)...)
 		if err := errors.Join(s.tell(book, held, flaw), s.settleHeld(book, held, round.marks)); err != nil {
 			return err
@@ -373,7 +375,7 @@ func (s *Service) take(ctx context.Context, folder string) error {
 	if errors.Is(err, errHeld) {
 		resting.held = model.HeldNext // it is over already, else the look says what
 	}
-	var unkept stop // what the book cannot say
+	var unkept model.BookTry // what the book cannot say
 	var kept error
 	switch {
 	case ctx.Err() != nil:
@@ -382,7 +384,7 @@ func (s *Service) take(ctx context.Context, folder string) error {
 	default:
 		var failure model.BookTry
 		if failure, kept = s.failed(book, err); kept != nil {
-			unkept = stop{failure, book.Library, folder}
+			unkept = failure
 			resting = rest{until: s.in.now().Add(pauseAfter(1)), held: model.HeldRetry}
 		}
 		kept = errors.Join(kept, s.dropJoined(""))
