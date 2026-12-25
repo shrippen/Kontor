@@ -94,6 +94,7 @@ type Doubt struct {
 	Unasked bool // somebody watched was never asked
 	Lacking bool // of somebody the answer failed, is old or is cut short
 	Undated bool // releases without a date are lacking
+	Unread  bool // none of this could be read
 }
 
 // Doubt reads what is in the way of "nothing new".
@@ -180,6 +181,14 @@ func (s *Service) news(credits []model.Credit, now time.Time) (watched []model.W
 	fetched, err := s.store.Fetched()
 	if err != nil {
 		return
+	}
+
+	dates, err := s.store.Dates()
+	if err != nil {
+		return
+	}
+	for _, list := range groups {
+		checks.Lend(list, dates)
 	}
 
 	known := checks.Known{Owned: owned(credits), Hidden: map[string]bool{}, Today: now.Format(model.DateFormat), Got: states(fetched)}
@@ -327,6 +336,11 @@ func (s *Service) Discography(id string) (Discography, error) {
 	if err != nil {
 		return out, err
 	}
+	dates, err := s.store.Dates()
+	if err != nil {
+		return out, err
+	}
+	checks.Lend(groups, dates)
 	credits, err := s.albums.Credits()
 	if err != nil {
 		return out, err

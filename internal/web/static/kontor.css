@@ -13,9 +13,14 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
 .next-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;margin-top:1.2rem}
 /* The head with the button is empty beside the filters and takes no room. */
 @media(min-width:641px){.filter-head{display:none}}
+/* Up to 940 px the list does not fit beside the filters: they stand above it. */
+@media(min-width:641px) and (max-width:940px){
+  .filter-layout{grid-template-columns:minmax(0,1fr)}
+  .filter-side{position:static}
+}
+@media(max-width:940px){.facets{flex-flow:row wrap}.facets>div{flex:1 1 9rem}}
 /* Kante folds the filters on a phone; without its script they stay open. */
 @media(max-width:640px){
-  .facets{flex-flow:row wrap}.facets>div{flex:1 1 9rem}
   html:not(.js) .filter-side{display:flex}
   html:not(.js) .filter-toggle{display:none}
 }

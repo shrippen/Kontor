@@ -246,3 +246,32 @@ func TestPassBesideAWriter(t *testing.T) {
 		})
 	}
 }
+
+// A preview job has the library looked at, so its preview is ready at once.
+func TestPreviewJobLooks(t *testing.T) {
+	w, _ := newEars(t)
+	must(t, change.Libraries{model.MusicLibrary: w.changes}.Adopt(model.MusicLibrary))
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() { w.queue.Serve(ctx); close(stopped) }()
+	t.Cleanup(func() { cancel(); <-stopped })
+	for !w.Writes() {
+		time.Sleep(time.Millisecond)
+	}
+	const folder = "preview/Ferry"
+	w.files(t, folder, 2, func(i int) model.Tags {
+		return model.Tags{"TITLE": {[]string{"Harbour", "Open Sea"}[i-1]}, "TRACKNUMBER": {fmt.Sprint(i)}}
+	})
+	w.pass(t, time.Now().Add(time.Minute))
+	row := w.row(t, folder)
+	row.Searched = time.Now().Add(-time.Minute) // else the preview is older than the search
+	must(t, w.matches.Set(row))
+
+	must(t, w.AskPreview(folder, ferry, PreviewAdd, ""))
+	for w.computing(folder) {
+		time.Sleep(time.Millisecond)
+	}
+	if got := w.stage(t, folder); got != model.StageReady {
+		t.Errorf("%s, problem %q", got, w.row(t, folder).Problem)
+	}
+}

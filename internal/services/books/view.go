@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"go.senan.xyz/natcmp"
+	"golang.org/x/text/unicode/norm"
 
 	"kontor/internal/model"
 )
@@ -109,11 +110,11 @@ type Query struct {
 
 // Find returns the books that fit q, in its order.
 func Find(books []model.BookEntry, q Query) []model.BookEntry {
-	text, series := strings.ToLower(q.Text), seriesKey(q.Text)
+	text, series := fold(q.Text), seriesKey(q.Text)
 	var found []keyed
 	for _, book := range books {
 		k := keyOf(book)
-		if strings.Contains(k.series, series) || strings.Contains(strings.Join([]string{k.title, k.author, strings.ToLower(strings.Join(book.Narrators, " "))}, "\n"), text) {
+		if strings.Contains(k.series, series) || strings.Contains(strings.Join([]string{k.title, k.author, fold(strings.Join(book.Narrators, " "))}, "\n"), text) {
 			found = append(found, k)
 		}
 	}
@@ -126,14 +127,14 @@ func Find(books []model.BookEntry, q Query) []model.BookEntry {
 	return out
 }
 
-// keyed holds a book with its names in lower case, made once for sorting.
+// keyed holds a book with its names folded, made once for sorting.
 type keyed struct {
 	model.BookEntry
 	author, series, part, title string
 }
 
 func keyOf(book model.BookEntry) keyed {
-	k := keyed{BookEntry: book, author: strings.ToLower(strings.Join(book.Authors, " ")), title: strings.ToLower(book.Title)}
+	k := keyed{BookEntry: book, author: fold(strings.Join(book.Authors, " ")), title: fold(book.Title)}
 	if len(book.Series) > 0 {
 		k.series, k.part = seriesKey(book.Series[0].Name), book.Series[0].Part
 	}
@@ -151,6 +152,10 @@ func compare(a, b keyed, order Order) int {
 	}
 	return cmp.Or(cmp.Compare(a.author, b.author), within)
 }
+
+// fold is a name as it is searched and sorted: "Mo\u0308we", typed as two signs,
+// is "möwe".
+func fold(name string) string { return strings.ToLower(norm.NFC.String(name)) }
 
 // seriesKey is what the volumes of one series share, however its name is
 // typed: "Möwe " and "möwe" are one.

@@ -43,6 +43,8 @@ func (v view) sayNews(c model.Count, doubt watch.Doubt) string {
 	switch {
 	case c.All > 0:
 		return i18n.T(v.Lang, "tile.news.latest", c.Latest)
+	case doubt.Unread:
+		return i18n.T(v.Lang, "tile.news.unread")
 	case doubt.Unasked:
 		return i18n.T(v.Lang, "tile.news.unsure")
 	case doubt.Lacking:
