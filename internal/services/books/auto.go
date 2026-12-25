@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -460,7 +461,13 @@ func (s *Service) takeSure(ctx context.Context, folder string) (model.WaitingBoo
 // owner took it, or all of the inbox did, or nobody may look into it.
 func (s *Service) unseen(book model.WaitingBook, err error) error {
 	lib := s.shelves[book.Library]
-	there, look := scan.Exists(lib.Folders, model.Place{Root: model.RootInbox, Rel: lib.Inbox})
+	// The folder of the library as the disk writes it, not as the settings do:
+	// "auto/Audiobooks" of "auto/Audiobooks/Fog".
+	top := book.Folder
+	if up := path.Dir(top); up != model.LaneAuto {
+		top = up
+	}
+	there, look := scan.Exists(lib.Folders, model.Place{Root: model.RootInbox, Rel: top})
 	if errors.Is(err, fs.ErrNotExist) && look == nil && there {
 		return errMoving
 	}

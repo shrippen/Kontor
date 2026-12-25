@@ -119,11 +119,17 @@ func (w intake) path(rel string) string {
 // fog lays a book of two discs into the inbox.
 func (w intake) fog(t *testing.T) {
 	t.Helper()
+	w.fogIn(t, fogFolder)
+}
+
+// fogIn lays it into a folder.
+func (w intake) fogIn(t *testing.T, folder string) {
+	t.Helper()
 	for _, name := range []string{"CD1/2.mp3", "CD1/10.mp3", "CD2/1.mp3"} {
-		testkit.Audio(t, w.path(fogFolder+"/"+name), model.Tags{"TITLE": {"part " + strings.TrimSuffix(filepath.Base(name), ".mp3")}, "ALBUM": {"Fog"}})
+		testkit.Audio(t, w.path(folder+"/"+name), model.Tags{"TITLE": {"part " + strings.TrimSuffix(filepath.Base(name), ".mp3")}, "ALBUM": {"Fog"}})
 	}
-	write(t, w.path(fogFolder+"/cover.jpg"), string(testkit.Cover(t)))
-	write(t, w.path(fogFolder+"/CD1/._2.mp3"), "a Mac was here")
+	write(t, w.path(folder+"/cover.jpg"), string(testkit.Cover(t)))
+	write(t, w.path(folder+"/CD1/._2.mp3"), "a Mac was here")
 }
 
 func (w intake) pass(t *testing.T) {

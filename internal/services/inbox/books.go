@@ -14,7 +14,8 @@ import (
 var errBooks = errors.New("this folder of the inbox is for audiobooks, not for music")
 
 // forBooks says whether an inbox folder is one for audiobooks or lies in one,
-// in any case of letters: a file system may treat both as one folder.
+// in any case of letters and Unicode form: a file system may treat both as one
+// folder.
 func (r Rules) forBooks(folder string) bool {
 	folder = path.Clean(filepath.ToSlash(folder))
 	return slices.ContainsFunc(r.Books, func(books string) bool { return within(folder, books) })
@@ -27,8 +28,9 @@ func (r Rules) touchBooks(folder string) bool {
 }
 
 func within(folder, above string) bool {
-	folder, above = strings.ToLower(folder), strings.ToLower(above)
-	return folder == above || strings.HasPrefix(folder, above+"/")
+	// As many names from the top of the folder as above has.
+	names, depth := strings.Split(folder, "/"), strings.Count(above, "/")+1
+	return len(names) >= depth && model.SameAnyCase(strings.Join(names[:depth], "/"), above)
 }
 
 // music leaves the folders for audiobooks out of what scan.List found.

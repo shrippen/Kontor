@@ -18,7 +18,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"go.senan.xyz/taglib"
 	"golang.org/x/sys/unix"
@@ -650,7 +649,7 @@ func held(err error) bool {
 
 func (w *Writer) isLane(dir string) bool {
 	return filepath.Dir(dir) == w.folders[model.RootInbox] ||
-		slices.ContainsFunc(w.lanes, func(lane string) bool { return strings.EqualFold(lane, dir) })
+		slices.ContainsFunc(w.lanes, func(lane string) bool { return model.SameAnyCase(lane, dir) })
 }
 
 // rename never replaces a file. Network file systems lack the flag for it;
