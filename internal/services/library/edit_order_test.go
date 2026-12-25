@@ -105,6 +105,14 @@ func TestEditOrderStale(t *testing.T) {
 				}
 			}
 		},
+		// The order of the tracks stays, so only their names tell.
+		"names moved on": func(t *testing.T, w world) {
+			for _, move := range [][2]string{{"2.flac", "3.flac"}, {"10.flac", "2.flac"}} {
+				if err := os.Rename(w.path(editFolder+"/"+move[0]), w.path(editFolder+"/"+move[1])); err != nil {
+					t.Fatal(err)
+				}
+			}
+		},
 		"other tags": func(t *testing.T, w world) {
 			w.audio(t, editFolder+"/2.flac", model.Tags{"TITLE": {"mine"}})
 		},
