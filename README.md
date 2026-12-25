@@ -47,16 +47,16 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 | `kontor beets <library.db>` | Aufnahmedatum, Quelle und Instrumental-Kennzeichen aus beets übernehmen, Abweichungen zeigen |
 | `kontor password` | Passwort für die Seiten setzen (zweimal, nicht angezeigt; meldet alle ab); im Container `docker exec -it <Name> kontor password` |
 
-**Navidrome:** Mit der Adresse unter `navidrome:` in `kontor.yaml` lässt Kontor nach Import, Ersetzen und Rückgängig die betroffenen Ordner einlesen (nicht bei `read_only`) und liest stündlich, welche Künstler dieser Benutzer als Favorit markiert hat (auch bei `read_only`; Vorschläge unter „Neues“, Reiter „Künstler“). Die Anmeldung eines Navidrome-Administrators steht nur in Umgebungsvariablen:
+**Navidrome:** Mit der Adresse unter `navidrome:` in `kontor.yaml` lässt Kontor nach Import, Ersetzen und Rückgängig die betroffenen Ordner einlesen (nicht bei `read_only`) und liest stündlich, welche Künstler dieser Benutzer als Favorit markiert hat (auch bei `read_only`; Vorschläge unter „Neues“, Reiter „Beobachtet“). Die Anmeldung eines Navidrome-Administrators steht nur in Umgebungsvariablen:
 
 | Variable | Inhalt |
 |---|---|
 | `KONTOR_NAVIDROME_USER` | Benutzer |
 | `KONTOR_NAVIDROME_PASSWORD` | Passwort |
 
-**Künstler:** Unter „Neues“, Reiter „Künstler“, beobachtest du Künstler, Labels und Reihen (Vorschläge: die Favoriten des Benutzers `KONTOR_NAVIDROME_USER` in Navidrome und Albumkünstler mit mindestens 3 Alben, oder eine Suche bei MusicBrainz). Kontor fragt ihre Veröffentlichungen einmal am Tag und zeigt, was neu oder angekündigt ist und in der Bibliothek fehlt; je Künstler wählst du Arten, ab wann, und ob Kontor Neues nur meldet oder über ein Plugin sofort holt, samt Qualität. „Holen“ steht auch an jeder fehlenden Veröffentlichung. Das geht auch bei `read_only`. Sollen Meldungen hinausgehen (neue Veröffentlichungen, Treffer für Alben in `prepare`), steht die Adresse einer Apprise-API (`…/notify/<Schlüssel>`) oder eines Webhooks in `KONTOR_NOTIFY_URL`; sie ist ein Geheimnis und steht in keiner Datei. Ohne sie bleibt nur die Seite.
+**Künstler:** Unter „Neues“, Reiter „Beobachtet“, beobachtest du Künstler, Labels und Reihen (Vorschläge: die Favoriten des Benutzers `KONTOR_NAVIDROME_USER` in Navidrome und Albumkünstler mit mindestens 3 Alben, oder eine Suche bei MusicBrainz). Kontor fragt ihre Veröffentlichungen einmal am Tag und zeigt, was neu oder angekündigt ist und in der Bibliothek fehlt; je Künstler wählst du Arten, ab wann, und ob Kontor Neues nur meldet oder über ein Plugin sofort holt, samt Qualität. „Holen“ steht auch an jeder fehlenden Veröffentlichung. Das geht auch bei `read_only`. Sollen Meldungen hinausgehen (neue Veröffentlichungen, Treffer für Alben in `prepare`), steht die Adresse einer Apprise-API (`…/notify/<Schlüssel>`) oder eines Webhooks in `KONTOR_NOTIFY_URL`; sie ist ein Geheimnis und steht in keiner Datei. Ohne sie bleibt nur die Seite.
 
-**Nachschub:** Plugins liegen je in einem Ordner unter `plugins/` im Konfigurationsordner ([plugins/README.md](plugins/README.md)); der Reiter „Nachschub“ unter „Neues“ holt damit Alben. Geladenes prüft Kontor selbst (in `staging/`) und übergibt es an `auto` im Eingang; bei `read_only` wird nichts geholt. Anmeldungen und Einstellungen der Plugins stehen verschlüsselt in `kontor.db`, der Schlüssel nur in der Umgebung:
+**Nachschub:** Plugins liegen je in einem Ordner unter `plugins/` im Konfigurationsordner ([plugins/README.md](plugins/README.md)); der Reiter „Holen“ unter „Neues“ holt damit Alben. Geladenes prüft Kontor selbst (in `staging/`) und übergibt es an `auto` im Eingang; bei `read_only` wird nichts geholt. Anmeldungen und Einstellungen der Plugins stehen verschlüsselt in `kontor.db`, der Schlüssel nur in der Umgebung:
 
 | Variable | Inhalt |
 |---|---|

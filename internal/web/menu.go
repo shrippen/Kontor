@@ -23,31 +23,33 @@ const (
 
 // menuOf says under which entry a page lies. "" is the page before the menu.
 var menuOf = map[string]menuEntry{
-	signInView:    "",
-	"regal":       menuShelf,
-	"bibliothek":  menuMusic,
-	"album":       menuMusic,
-	"tags":        menuMusic,
-	"auswertung":  menuMusic,
-	"buecher":     menuBooks,
-	"buch":        menuBooks,
-	"eingang":     menuInbox,
-	"hoerbuch":    menuInbox,
-	"bestaetigen": menuInbox,
-	"eintragen":   menuInbox,
-	"vgmdb":       menuInbox,
-	"kuenstler":   menuNews,
-	"diskografie": menuNews,
-	"nachschub":   menuNews,
-	"wartung":     menuUpkeep,
-	"buchwartung": menuUpkeep,
-	"buchfrage":   menuUpkeep,
-	"durchgang":   menuUpkeep,
-	"ordner":      menuUpkeep,
-	"regeln":      menuUpkeep,
-	"eintraege":   menuUpkeep,
-	"verlauf":     menuHistory,
-	"aenderung":   menuHistory,
+	signInView:     "",
+	"regal":        menuShelf,
+	"bibliothek":   menuMusic,
+	"album":        menuMusic,
+	"tags":         menuMusic,
+	"auswertung":   menuMusic,
+	"buecher":      menuBooks,
+	"buch":         menuBooks,
+	"eingang":      menuInbox,
+	"hoerbuch":     menuInbox,
+	"bestaetigen":  menuInbox,
+	"eintragen":    menuInbox,
+	"vgmdb":        menuInbox,
+	"neues":        menuNews,
+	"angekuendigt": menuNews,
+	"beobachtet":   menuNews,
+	"diskografie":  menuNews,
+	"nachschub":    menuNews,
+	"wartung":      menuUpkeep,
+	"buchwartung":  menuUpkeep,
+	"buchfrage":    menuUpkeep,
+	"durchgang":    menuUpkeep,
+	"ordner":       menuUpkeep,
+	"regeln":       menuUpkeep,
+	"eintraege":    menuUpkeep,
+	"verlauf":      menuHistory,
+	"aenderung":    menuHistory,
 }
 
 // menuItem is a point of the menu as a page shows it.
@@ -74,7 +76,7 @@ func (v view) Items() []menuItem {
 		add(menuBooks, shelfPath(v.Books[0]), 0)
 	}
 	add(menuInbox, "/eingang", v.Menu.Inbox.All)
-	add(menuNews, artistsPath, v.Menu.News.All)
+	add(menuNews, newsPath, v.Menu.News.All)
 	add(menuUpkeep, "/wartung", v.Menu.Upkeep.All)
 	add(menuHistory, historyPath, 0)
 	return out

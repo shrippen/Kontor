@@ -33,7 +33,7 @@ Regal · Musik · Hörbücher · Eingang · Neues · Wartung · Verlauf, „Abme
 Welche Seite zu welchem Punkt gehört, sagt `menuOf` in `internal/web/menu.go`.
 
 - „Hörbücher“ erscheint, wenn es eine solche Bibliothek gibt; mehrere wechseln über Reiter.
-- „Neues“ führt zu Künstler und Nachschub, verbunden durch Reiter.
+- „Neues“ hat vier Reiter mit eigener Adresse: Erschienen, Angekündigt, Beobachtet, Holen.
 - Zahlen, für Musik und Hörbücher zusammen, bei 0 keine: Eingang = was dort wartet, Neues =
   erschienen und nicht ausgeblendet, Wartung = Alben, Bücher und Ordner mit Befund, jeder einmal.
   Die Seite dahinter nennt dieselbe Zahl, in ihre Teile zerlegt. Scheitert das Zählen, fehlen nur die Zahlen.
@@ -55,6 +55,8 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | `looks` | Umschalter, wie eine Liste gezeigt wird: Cover oder Liste, einzeln oder nach Reihe | `.seg` |
 | `titled` | Cover, ohne Bild der Titel auf der Fläche | `.cover-title` |
 | `send` | Knopf eines Formulars, das eine Auswahl sofort abschickt; ohne JavaScript sichtbar | `.btn` |
+| `news-wall` | Neue Alben als Cover mit „Holen“ und „Ausblenden“ | `.cover-wall`, `.cover-cell` |
+| `news-unsure` | Statt „nichts Neues“, solange nicht alle Auskünfte da sind | `.callout` |
 | `news-tabs`, `shelf-tabs` | Reiter über „Neues“ und über mehreren Hörbuch-Bibliotheken | `.tabs` |
 
 ## Ansichten
@@ -68,7 +70,9 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Hörbücher** | Coverwand mit Suche, einzeln oder nach Reihe |
 | **Buch** | Kopf mit Befunden als Weg zur Wartung, Kapitel (ab zehn eingeklappt), weitere Bände, Dateien |
 | **Eingang** | Reiter je Ordner: `auto`, `preview`, `prepare`, `bootleg`. Links die Alben, rechts der Vergleich |
-| **Neues** | Neu erschienen, angekündigt, Diskografie mit Lücken, Warteschlange, Durchgefallenes |
+| **Neues** | Erschienen und Angekündigt als Cover · Beobachtet: Suche oben, dann die Künstler, dann Vorschläge · Holen: Warteschlange, Durchgefallenes, Plugins |
+| **Diskografie** | Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
+| **Eintragen** | Drei Schritte: Quellen, Abweichungen (nur was nicht einig ist), Absenden; der fertige Eintrag steht daneben, alle Angaben zum Aufklappen |
 | **Wartung** | Zustand · Ordnerstruktur (Regel, Baum, Plan) · Lyrics (Abdeckung, Funde) |
 | **Einstellungen** | Ordner, Schwelle, Quellen, Plugins, Navidrome (noch nicht skizziert) |
 

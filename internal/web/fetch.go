@@ -11,7 +11,8 @@ import (
 	"kontor/internal/services/fetch"
 )
 
-// The page that gets albums through plugins (P-01, P-04 to P-06).
+// The page that gets albums through plugins (P-01, P-04 to P-06). It is a tab
+// of the news; its forms keep the address the page had of old.
 const (
 	fetchPath = "/nachschub"
 	// settingsLimit holds the settings of one plugin, a long secret included.
@@ -21,7 +22,8 @@ const (
 )
 
 func (s *server) fetchRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET "+fetchPath, s.fetchPage)
+	mux.HandleFunc("GET "+getPath, s.fetchPage)
+	mux.HandleFunc("GET "+fetchPath, func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, getPath, http.StatusFound) })
 	mux.HandleFunc("GET "+fetchPath+"/stand", s.fetchState)
 	mux.HandleFunc("POST "+fetchPath+"/suchen", s.fetchSearch)
 	mux.HandleFunc("POST "+fetchPath+"/holen", s.fetchQueue)
@@ -58,16 +60,12 @@ func (s *server) fetchState(w http.ResponseWriter, _ *http.Request) {
 
 // toFetch goes back to the page after a form.
 func (s *server) toFetch(w http.ResponseWriter, r *http.Request, err error) {
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	http.Redirect(w, r, fetchPath, http.StatusSeeOther)
+	s.goOn(w, r, getPath, err)
 }
 
 func (s *server) fetchSearch(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
-	s.toFetch(w, r, s.fetch.Search(r.PostFormValue("artist"), r.PostFormValue("title")))
+	s.goOn(w, r, getPath+"#holen", s.fetch.Search(r.PostFormValue("artist"), r.PostFormValue("title")))
 }
 
 func (s *server) fetchQueue(w http.ResponseWriter, r *http.Request) {
