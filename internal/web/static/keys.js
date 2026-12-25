@@ -12,9 +12,7 @@
   // a row below it (its plan, its damaged files); -1 for none.
   function here(all) {
     const focus = document.activeElement;
-    const rows = focus.closest("tbody");
-    if (!rows) return all.indexOf(focus.closest("[data-item]"));
-    return all.findLastIndex((item) => item.contains(focus) || rows.contains(item) && item.compareDocumentPosition(focus) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return all.indexOf(focus.closest("[data-item]"));
   }
 
   function go(step) {
@@ -42,6 +40,7 @@
     const list = row.querySelector("select[name=release]");
     if (!list || n > list.options.length) return false;
     list.selectedIndex = n - 1;
+    row.querySelector("details.actions").open = true; // the choice is seen
     return true;
   }
 
@@ -57,7 +56,7 @@
     if (key === "j") return go(1);
     if (key === "k") return go(-1);
 
-    const row = document.activeElement.closest("tr[data-item]");
+    const row = document.activeElement.closest("[data-item]");
     if (!row) return false;
     if (/^[1-9]$/.test(key)) return choose(row, Number(key));
     if (key === "x") return press(row.querySelector("input[name=pick]"));

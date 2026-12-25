@@ -459,6 +459,30 @@ signin.out: Sign out
 signin.throttled: Too many wrong passwords in the last quarter of an hour. Try again later.
 nav.upkeep: Maintenance
 nav.inbox: Inbox
+inbox.background: Kontor searches in the background.
+inbox.ready: "%s are ready."
+inbox.ready.one: "One is ready."
+inbox.yours: "%s need you."
+inbox.yours.one: "One needs you."
+inbox.all: All
+inbox.block.ready: Ready
+inbox.block.yours: Needs you
+inbox.block.working: "In progress: %s"
+inbox.storeall: "Store the albums (%s)"
+inbox.how: How the inbox works
+inbox.check: Check data
+inbox.view: Look
+inbox.assign: Assign
+inbox.compare: Compare
+inbox.label.damaged: damaged
+inbox.label.mixed: mixed folder
+inbox.label.there: twice
+inbox.label.ready: preview ready
+inbox.label.stale: preview out of date
+inbox.label.failed: search failed
+inbox.label.bootleg: Bootleg
+inbox.label.searching: being searched
+inbox.label.next: comes next
 inbox.sum: "%s folders in auto, preview, prepare and bootleg; bootleg is not searched."
 inbox.stored: "Still in the inbox, but stored already: %s"
 inbox.none: No folder in auto, preview, prepare and bootleg has been quiet yet.

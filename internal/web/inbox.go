@@ -16,8 +16,7 @@ import (
 // request for many of them did (the query of the redirect; "" before).
 type inboxView struct {
 	Results  []inbox.Result
-	Waiting  int        // of Results, those not stored yet
-	Stored   int        // the others: some of their files lie there still
+	Art      inboxArt
 	Shut     model.Shut // whole lanes nobody may look into
 	Refused  string     // why nothing can be stored, or ""
 	Empty    bool       // the library is empty and not adopted yet
@@ -49,12 +48,8 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels, Unready: s.books.Refused()}
+	view.Art = inboxArt(r.URL.Query().Get(artKey))
 	for _, r := range results {
-		if r.Import == model.StateApplied {
-			view.Stored++
-		} else {
-			view.Waiting++
-		}
 		if r.Hit() {
 			view.Hits = append(view.Hits, r.Folder)
 		}

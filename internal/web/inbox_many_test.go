@@ -64,7 +64,7 @@ func TestInboxManyBoxes(t *testing.T) {
 }
 
 // pickField finds each check box's value: the preview its row shows and the folder.
-var pickField = regexp.MustCompile(`name="pick" value="([1-9]\d*:[^"]+)"`)
+var pickField = regexp.MustCompile(`name="pick" value="([1-9]\d*:[^"]+)" form="many"`)
 
 // shownPicks waits until n rows show a preview and returns their check box values.
 func shownPicks(t *testing.T, server *httptest.Server, n int) []string {

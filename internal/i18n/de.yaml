@@ -459,6 +459,30 @@ signin.out: Abmelden
 signin.throttled: Zu viele falsche Passwörter in der letzten Viertelstunde. Versuch es später wieder.
 nav.upkeep: Wartung
 nav.inbox: Eingang
+inbox.background: Kontor sucht im Hintergrund.
+inbox.ready: "%s sind bereit."
+inbox.ready.one: "Eines ist bereit."
+inbox.yours: "%s brauchen dich."
+inbox.yours.one: "Eines braucht dich."
+inbox.all: Alle
+inbox.block.ready: Bereit
+inbox.block.yours: Braucht dich
+inbox.block.working: "In Arbeit: %s"
+inbox.storeall: "Alben einlagern (%s)"
+inbox.how: So arbeitet der Eingang
+inbox.check: Daten prüfen
+inbox.view: Ansehen
+inbox.assign: Zuordnen
+inbox.compare: Vergleichen
+inbox.label.damaged: beschädigt
+inbox.label.mixed: mehrere Alben
+inbox.label.there: doppelt
+inbox.label.ready: Vorschau fertig
+inbox.label.stale: Vorschau veraltet
+inbox.label.failed: Suche gescheitert
+inbox.label.bootleg: Bootleg
+inbox.label.searching: wird gesucht
+inbox.label.next: kommt als Nächstes
 inbox.sum: "%s Ordner in auto, preview, prepare und bootleg; in bootleg wird nicht gesucht."
 inbox.stored: "Noch im Eingang, aber schon eingelagert: %s"
 inbox.none: In auto, preview, prepare und bootleg liegt noch kein Ordner, der schon ruht.

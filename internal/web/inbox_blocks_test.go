@@ -1,0 +1,71 @@
+package web_test
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/testkit"
+)
+
+// The inbox lists music and books together, in blocks by whose turn it is, and
+// the tabs, the blocks, the menu and the start page count the same (#165).
+func TestInboxBlocks(t *testing.T) {
+	a := newArrivals(t)
+	matches := repos.NewMatches(a.db)
+	for _, f := range []model.Found{
+		{Folder: "preview/Fog", Candidates: []model.Candidate{{ReleaseID: "r1", Title: "Fog", Artist: "Bo", Tracks: 1, Match: 97}}},
+		{Folder: "preview/Sea"},
+	} {
+		testkit.Album(t, a.music, f.Folder, ".flac", 1)
+		if err := matches.Set(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.serve(t)
+
+	_, page := get(t, a.server, "/eingang", "de")
+	rows := strings.Count(page, `<article class="hint-card is-row"`)
+	a.page(t, "/eingang", fmt.Sprintf("Alle %d</a>", rows), "Musik 2</a>", fmt.Sprintf("Hörbücher %d</a>", rows-2), `id="deins"`, "So arbeitet der Eingang")
+	a.page(t, "/", fmt.Sprintf(`<span>Eingang <span class="count">%d</span></span>`, rows))
+
+	// A tab lists its kind alone, the counts stay.
+	_, music := get(t, a.server, "/eingang?art=musik", "de")
+	if got := strings.Count(music, `<article class="hint-card is-row"`); got != 2 || strings.Contains(music, "/eingang/hoerbuch?") {
+		t.Errorf("music: %d rows, or a book:\n%s", got, music)
+	}
+	a.page(t, "/eingang?art=hoerbuecher", fmt.Sprintf("Alle %d</a>", rows), "/eingang/hoerbuch?")
+}
+
+// A full inbox is as fast to list as any page.
+func TestInboxSpeed(t *testing.T) {
+	skipRaced(t)
+	a := newArrivals(t)
+	matches := repos.NewMatches(a.db)
+	for i := range 500 {
+		folder := fmt.Sprintf("preview/Album %03d", i)
+		if err := os.MkdirAll(filepath.Join(a.music[model.RootInbox], folder), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		f := model.Found{Folder: folder, Searched: time.Now(), Candidates: []model.Candidate{{ReleaseID: "r", Title: folder, Artist: "Bo", Match: 90}}}
+		if err := matches.Set(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Rows like the one book's, without files: the page reads none.
+	_, err := a.db.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200)
+		INSERT INTO waiting_books (folder, library, entry, problem)
+		SELECT printf('auto/Audiobooks/Book %03d', i), library, entry, problem FROM n, waiting_books WHERE folder = ?`, fogArrival)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.serve(t)
+
+	a.page(t, "/eingang", "Album 499", "Book 200")
+	timed(t, a.server, "/eingang")
+}
