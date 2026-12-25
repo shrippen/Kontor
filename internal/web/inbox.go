@@ -16,13 +16,13 @@ import (
 // request for many of them did (the query of the redirect; "" before).
 type inboxView struct {
 	Results  []inbox.Result
-	Waiting  int              // of Results, those not stored yet
-	Stored   int              // the others: some of their files lie there still
-	Shut     model.Shut       // whole lanes nobody may look into
-	Refused  string           // why nothing can be stored, or ""
-	Empty    bool             // the library is empty and not adopted yet
-	Stalled  string           // why the inbox cannot be looked through, or ""
-	Unlisted []inbox.Unlisted // folders not listed, as their search fails
+	Waiting  int        // of Results, those not stored yet
+	Stored   int        // the others: some of their files lie there still
+	Shut     model.Shut // whole lanes nobody may look into
+	Refused  string     // why nothing can be stored, or ""
+	Empty    bool       // the library is empty and not adopted yet
+	Stalled  string     // why the inbox cannot be looked through, or ""
+	Unlisted []string   // folders not listed, as their search fails
 	Books    []books.Arrival
 	Asked    bool
 	Taken    int

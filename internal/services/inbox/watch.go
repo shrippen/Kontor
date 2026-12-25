@@ -85,7 +85,7 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 			}
 			continue
 		}
-		if err := s.store(ctx, unit, stored[folder], now); err != nil {
+		if _, err := s.store(ctx, unit, stored[folder], now); err != nil {
 			return nil, err
 		}
 	}
@@ -110,7 +110,8 @@ func (s *Service) hearAgain(ctx context.Context, f model.Found, now time.Time, l
 	if err != nil || !due {
 		return left, err
 	}
-	return left - 1, s.again(ctx, f, now)
+	_, err = s.again(ctx, f, now)
+	return left - 1, err
 }
 
 // complete adds to a stored search what was not kept when it was made.
@@ -223,31 +224,32 @@ func same(last, now model.Found) bool {
 // cannot be searched, until the folder changes. A failure of MusicBrainz
 // (busy, gone, refusing) is only logged, so the next run tries again.
 // before is the stored row: one that was moved here keeps what was heard.
-func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time) error {
+func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time) (outcome, error) {
 	found.Searched, found.Tries = now, 1
 	if isBootleg(found.Folder) {
-		return s.keepFound(ctx, found) // listed, never searched
+		return notAsked, s.keepFound(ctx, found) // listed, never searched
 	}
 	candidates, seen, err := s.look(ctx, found.Folder, askKept)
+	out := answered
 	switch {
 	case ctx.Err() != nil:
-		return ctx.Err()
+		return notAsked, ctx.Err()
 	case errors.As(err, new(*folderError)):
-		found.Problem = err.Error() // e.g. no audio files, a file not readable
+		found.Problem, out = err.Error(), notAsked // e.g. no audio files, a file not readable
 		if seen.albums == nil {
 			seen.albums = []model.Group{} // known: none, so no pass reads it again for them
 		}
 	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
-		s.missed(found, now)
-		return nil
+		s.miss(found, now)
+		return missed, nil
 	}
-	s.found(found.Folder)
+	s.unmiss(found.Folder)
 	if seen.unheard && before.Tries == unsearched && same(before, found) {
 		candidates = keepHeard(&found, before, candidates, seen.sound.Tracks)
 	}
 	found.Candidates, found.Sound, found.Albums, found.Unheard = candidates, seen.sound, seen.albums, seen.unheard
-	return s.keepFound(ctx, found)
+	return out, s.keepFound(ctx, found)
 }
 
 // keepFound checks the files of a searched folder, reports a sure hit and

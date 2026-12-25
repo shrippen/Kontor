@@ -77,7 +77,6 @@ type Service struct {
 	checked   atomic.Bool                // the library could be written once since the start
 	importing atomic.Pointer[string]     // see imported
 	misses    misses                     // the folders whose search failed
-	lost      atomic.Bool                // MusicBrainz seems gone, see searchWaiting
 }
 
 // Rules are the owner's, from the settings.

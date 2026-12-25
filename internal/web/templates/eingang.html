@@ -1,10 +1,10 @@
 {{define "page"}}{{$l := .Lang}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.inbox"}}</h1>
-<p class="sub">{{with .Data}}{{if .Waiting}}{{t $l "inbox.sum" (num $l .Waiting)}} {{end}}{{if .Books}}<a href="#hoerbuecher">{{t $l "nav.books"}} ({{num $l (len .Books)}})</a> {{end}}{{if .Stored}}{{t $l "inbox.stored" (num $l .Stored)}}{{end}}{{if not (or .Results .Books .Shut)}}{{t $l "inbox.none"}}{{end}}{{end}}</p></div></div>
+<p class="sub">{{with .Data}}{{if .Waiting}}{{t $l "inbox.sum" (num $l .Waiting)}} {{end}}{{if .Books}}<a href="#hoerbuecher">{{t $l "nav.books"}} ({{num $l (len .Books)}})</a> {{end}}{{if .Stored}}{{t $l "inbox.stored" (num $l .Stored)}}{{end}}{{if not (or .Results .Books .Shut .Unlisted)}}{{t $l "inbox.none"}}{{end}}{{end}}</p></div></div>
 {{with .Data.Gone}}<p class="callout callout-warn" role="status">{{t $l (print "arrival.gone." .)}}</p>{{end}}
 {{range .Data.Shut}}<p class="callout callout-warn">{{t $l "inbox.shut" .}}</p>{{end}}
 {{with .Data.Stalled}}<p class="callout callout-warn">{{t $l "inbox.stalled"}} {{.}}</p>{{end}}
-{{with .Data.Unlisted}}<div class="callout callout-warn"><p>{{t $l "inbox.unlisted"}}</p><ul>{{range .}}<li><code>{{.Folder}}</code>: {{t $l "inbox.failed" (when $l .Next)}}</li>{{end}}</ul></div>{{end}}
+{{with .Data.Unlisted}}<details class="fold"><summary>{{t $l "inbox.unlisted" (num $l (len .))}}</summary><div class="body"><p>{{t $l "inbox.failed"}}</p><ul class="reasons">{{range .}}<li><code>{{.}}</code></li>{{end}}</ul></div></details>{{end}}
 {{if .Data.Empty}}<p class="callout callout-warn">{{t $l "inbox.newlibrary"}} <code>kontor adopt</code></p>
 {{else}}{{with .Data.Refused}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}{{end}}
 <p class="sub">{{t $l "inbox.readonly"}}</p>
@@ -67,7 +67,7 @@
       <button class="btn btn-sm" data-preview>{{t $l "inbox.preview"}}</button></form>{{end}}
       {{with .Blocked}}<p class="sub">{{if and (eq . "unchecked") $.Scan.Running}}{{t $l "inbox.blocked.reading"}}{{else}}{{t $l (print "inbox.blocked." .)}}{{end}}</p>{{end}}
       {{if and (eq .Stage "yours") (or (eq .Import "running") (eq .Import "reverting"))}}<p class="sub">{{t $l "inbox.hung"}}</p>{{end}}
-      {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if .Failed}}<p class="sub">{{t $l "inbox.failed" (when $l .Next)}}</p>{{else if not .Next.IsZero}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}
+      {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if .Failed}}<p class="sub">{{t $l "inbox.failed"}}</p>{{else if not .Next.IsZero}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}
       {{if and .Askable (not .Bootleg)}}<form method="post" action="/eingang/eintragen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.start"}}</button></form>
       <details class="fold"><summary>{{t $l "inbox.source"}}{{with .Source.Host}}: {{.}}{{end}}</summary>
       {{with .Source.URL}}<p class="sub"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a></p>{{end}}

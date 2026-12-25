@@ -37,6 +37,7 @@ type waitWorld struct {
 	refused  string            // the path answered with 414
 	bad      string            // queries naming it are answered with 414
 	asked    map[string]int    // how often each of those was asked
+	onSearch func()            // called at each request
 }
 
 func newWait(t *testing.T, folders ...string) *waitWorld {
@@ -44,6 +45,9 @@ func newWait(t *testing.T, folders ...string) *waitWorld {
 	w := &waitWorld{folders: testkit.Folders(t), asked: map[string]int{}}
 	mb := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, in *http.Request) {
 		w.searches++
+		if w.onSearch != nil {
+			w.onSearch()
+		}
 		if w.down {
 			http.Error(out, "gone", http.StatusForbidden)
 			return
@@ -321,7 +325,7 @@ func TestSearchKeepsNewProblem(t *testing.T) {
 	if err := w.matches.Set(failed); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.searchAgain(context.Background(), before, now.Add(time.Hour), 2, askAnew); err != nil {
+	if _, err := w.searchAgain(context.Background(), before, now.Add(time.Hour), 2, askAnew); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.row(t, "prepare/Fog").Problem; got != failed.Problem {

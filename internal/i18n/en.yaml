@@ -401,8 +401,8 @@ inbox.others: Others
 inbox.searchmany: Search now
 inbox.searching: "Will be searched again shortly."
 inbox.next: "Next search: %s"
-inbox.failed: "Search failed. Next try from %s."
-inbox.unlisted: "Not listed yet, as the search fails:"
+inbox.failed: "Search failed; Kontor keeps trying."
+inbox.unlisted: "Folders not listed yet: %s"
 inbox.hits: "Found in the waiting place (prepare), ready for the preview:"
 inbox.source: Source
 inbox.source.url: "Address of the page the album comes from"
