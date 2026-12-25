@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 )
 
 // What must hold before a change may run: it is of this library, and no
@@ -66,4 +68,14 @@ func (s *Service) freeAll(change model.Change) error {
 		return err
 	}
 	return unfinished(busy, state, "the next change of its library or the next start")
+}
+
+// freeTrash gives the change folders of the trash that are not there yet. A
+// trash that cannot be asked keeps the names: the checks say what is wrong, in
+// their own order.
+func (s *Service) freeTrash(change model.Change) model.Change {
+	return plan.FreeTrash(change, func(place model.Place) bool {
+		taken, err := scan.Exists(s.folders, place)
+		return err == nil && taken
+	})
 }
