@@ -199,6 +199,9 @@ type BookAuto struct {
 	// Owner says that the owner has begun with it. It stays so until the book
 	// is taken in or long gone, whatever came of it and whichever files come.
 	Owner bool
+	// Of is the ASIN the book had when it was begun or known to be taken in before; "":
+	// not known. With another ASIN it is another book that came into its folder.
+	Of string
 
 	// The last question to Audible, for the length. It holds for any files.
 	ASIN, Shop string
@@ -219,6 +222,16 @@ type BookTry struct {
 	Again time.Time // it is tried again then; zero: not with these files
 	Stop  time.Time // no other book is taken in until then; zero: the fault is its own
 	Stops int       // full disks in a row, of whichever books
+}
+
+// MarkedBook tells of a book that Kontor takes in by itself no more, whatever folder it
+// lies in: an ASIN its files name, or a file that names none.
+type MarkedBook struct {
+	ASIN string
+	Name string // of the file, without the folders; "" beside an ASIN, as Size 0
+	Size int64
+	Why  BookHeld  // HeldOwner or HeldTried
+	Seen time.Time // about when it last was in the inbox
 }
 
 // BookHeld is why a book of the inbox is not taken in by itself; "" for nothing.

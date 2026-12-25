@@ -60,7 +60,7 @@ func (twoChapters) Chapters(context.Context, string) ([]model.Chapter, error) {
 func TestBookPages(t *testing.T) {
 	d, folders := testkit.Database(t), testkit.Folders(t)
 	const name = "Novels & Plays"
-	bookFolders[d] = map[string]files.Folders{name: folders}
+	keep(t, bookFolders, d, map[string]files.Folders{name: folders})
 	lib := folders[model.RootLibrary]
 	fog := filepath.Join(lib, "Ann/#1 Fog?/b.m4b")
 	testkit.Audio(t, fog, model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann; Cy"}, "COMPOSER": {"Bob"}, "SERIES": {"Water"}, "SERIES-PART": {"2"}, "ASIN": {"B01"}, "DATE": {"2020"}, "PODCASTDESC": {"Wet.\n\nVery."}})
@@ -148,7 +148,7 @@ func TestSpeedBooks(t *testing.T) {
 		}
 	}
 
-	bookFolders[d] = map[string]files.Folders{"novels": testkit.Folders(t)}
+	keep(t, bookFolders, d, map[string]files.Folders{"novels": testkit.Folders(t)})
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 	for _, path := range []string{"/hoerbuecher/novels", "/hoerbuecher/novels?sortierung=series&q=book", "/hoerbuecher/novels?ansicht=reihe", "/hoerbuecher/novels/wartung", "/hoerbuecher/novels/wartung?art=book.asin", "/hoerbuecher/novels/buch/Author%207/Book%207"} {
 		timed(t, server, path)

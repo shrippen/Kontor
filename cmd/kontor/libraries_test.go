@@ -154,7 +154,7 @@ func TestServeRepairsLibraries(t *testing.T) {
 		defer cancel()
 		done := make(chan error, 1)
 		go func() { done <- run(ctx, []string{"serve"}, &bytes.Buffer{}) }()
-		for deadline := time.Now().Add(30 * time.Second); !happened(); time.Sleep(10 * time.Millisecond) {
+		for deadline := time.Now().Add(waitLimit); !happened(); time.Sleep(10 * time.Millisecond) {
 			if time.Now().After(deadline) {
 				t.Errorf("timed out:\n%s", log)
 				break

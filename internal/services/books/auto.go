@@ -110,6 +110,7 @@ func (s *Service) sifted(now time.Time, over string) error {
 
 	s.in.auto.longer(&round)
 	var next turns
+	var kept []model.MarkedBook
 	for _, book := range round.waiting {
 		if s.shelves[book.Library] == nil || book.Folder != over && s.busy(book.Folder) {
 			continue
@@ -128,11 +129,12 @@ func (s *Service) sifted(now time.Time, over string) error {
 		} else if round.asks(book, held) {
 			next.ask(book)
 		}
-		if err := s.tell(book, held, flaw); err != nil {
+		kept = append(kept, round.remark(book, held)...)
+		if err := errors.Join(s.tell(book, held, flaw), s.settleHeld(book, held, round.marks)); err != nil {
 			return err
 		}
 	}
-	return errors.Join(s.queueTake(next.taken.Folder), s.queueAsk(next.asked.Folder))
+	return errors.Join(s.keep(kept), s.queueTake(next.taken.Folder), s.queueAsk(next.asked.Folder))
 }
 
 // longer adds the pauses the database does not know of.
@@ -194,12 +196,34 @@ func (s *Service) tell(book model.WaitingBook, held model.BookHeld, flaw string)
 	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Held, auto.Flaw = held, flaw })
 }
 
-// begun notes that the book is the owner's from now on.
-func (s *Service) begun(book model.WaitingBook) error {
-	if noted(book).Owner {
+// settleHeld notes with a book that is held which it is, and whose: what comes into its folder
+// later, or becomes of its files there, is judged by that.
+func (s *Service) settleHeld(book model.WaitingBook, held model.BookHeld, known marks) error {
+	auto := noted(book)
+	why, of := known.held(book)
+	if of == "" && why == model.HeldOwner {
+		held = why // he may give its files an ASIN next: then nothing else tells
+	}
+	if held != model.HeldOwner && held != model.HeldTried {
 		return nil
 	}
-	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Owner = true })
+	owner := auto.Owner || held == model.HeldOwner
+	if of = cmp.Or(auto.Of, of, asinOf(book)); owner == auto.Owner && of == auto.Of {
+		return nil
+	}
+	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Owner, auto.Of = owner, of })
+}
+
+// begun notes that the book is the owner's from now on, wherever it lies.
+func (s *Service) begun(book model.WaitingBook) error {
+	if err := s.keep(s.all(book, model.HeldOwner)); err != nil {
+		return err
+	}
+	of := asinOf(book)
+	if auto := noted(book); auto.Owner && auto.Of == of {
+		return nil
+	}
+	return s.note(book.Folder, func(auto *model.BookAuto) { auto.Owner, auto.Of = true, of })
 }
 
 func noted(book model.WaitingBook) model.BookAuto {

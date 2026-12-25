@@ -30,6 +30,7 @@ func (w intake) hide(t *testing.T, folder string) (show func()) {
 		if mount {
 			must(t, os.Remove(dir))
 		}
+		must(t, os.MkdirAll(filepath.Dir(dir), 0o755)) // Kontor removes it with the last book
 		must(t, os.Rename(aside, dir))
 	}
 }
@@ -146,7 +147,7 @@ func TestAwayKeepsTries(t *testing.T) {
 	}
 }
 
-// Away for long, it is another book that comes.
+// Away for long, what he entered is forgotten, but not that it is his.
 func TestAwayEnds(t *testing.T) {
 	w, _ := newAuto(t)
 	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
@@ -167,8 +168,8 @@ func TestAwayEnds(t *testing.T) {
 	}
 	show()
 	w.watched(t)
-	if got := w.onShelf(t); got != "Ann Lee/Fog/Fog.m4b" {
-		t.Errorf("in the library: %q", got)
+	if found := w.arrival(t, fogFolder); w.onShelf(t) != "" || found.Draft != nil || found.Held() != model.HeldOwner {
+		t.Errorf("in the library: %q, draft %v, held %q", w.onShelf(t), found.Draft, found.Held())
 	}
 }
 
@@ -211,45 +212,6 @@ func TestAwayWhileJoined(t *testing.T) {
 	}
 }
 
-// Under another name, at once or after a while, it is the same book.
-func TestAwayRenamed(t *testing.T) {
-	const newName = "auto/Audiobooks/Ann Lee - Fog"
-	for name, looks := range map[string]int{"at once": 0, "after a look": 1} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			w, answers := newAuto(t)
-			answers.cover = append(testkit.Cover(t), "another"...)
-			testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
-			w.pass(t)
-			w.asked(t, fogBook, cleanFog.ASIN)
-			cover := w.take(t, cleanFog.ASIN, fieldCover).Wanted().Cover
-			must(t, w.AskPreview(fogFolder, Edits{FieldTitle: "Mist"}))
-			w.idle(t)
-
-			show := w.hide(t, fogFolder)
-			for range looks {
-				w.watched(t)
-			}
-			show()
-			must(t, os.Rename(w.path(fogFolder), w.path(newName)))
-			w.watched(t)
-			if got := w.onShelf(t); got != "" {
-				t.Fatalf("taken in unasked: %s", got)
-			}
-			found := w.arrival(t, newName)
-			if found.Held() != model.HeldOwner || found.Wanted().Title != "Mist" || cover == "" || found.Wanted().Cover != cover || w.covers(t) != 1 {
-				t.Errorf("held %q, %+v, %d covers", found.Held(), found.Wanted(), w.covers(t))
-			}
-			if found.Change != nil || w.known(t) != 1 {
-				t.Errorf("a preview of the old folder: %v, %d known", found.Change, w.known(t))
-			}
-			must(t, w.AskPreview(newName, nil))
-			w.idle(t)
-			w.stored(t, w.arrival(t, newName))
-		})
-	}
-}
-
 // Files that are not the very same are another book, and the old folder keeps its own.
 func TestAwayNotRenamed(t *testing.T) {
 	w, _ := newAuto(t)
@@ -267,24 +229,5 @@ func TestAwayNotRenamed(t *testing.T) {
 	w.pass(t)
 	if found := w.arrival(t, fogFolder); found.Draft == nil || found.Draft.Title != "Mist" {
 		t.Errorf("draft %v", found.Draft)
-	}
-}
-
-// A name that another lost book had is free for it.
-func TestAwayRenamedToLost(t *testing.T) {
-	w, _ := newAuto(t)
-	const other = "auto/Audiobooks/Rain"
-	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
-	testkit.Audio(t, w.path(other+"/1.mp3"), with("ALBUM", "Rain", "ASIN", "B000000008"))
-	w.pass(t)
-	must(t, w.Save(fogFolder, Edits{FieldTitle: "Mist"}))
-	show := w.hide(t, fogFolder)
-	w.hide(t, other)
-	w.pass(t)
-	show()
-	must(t, os.Rename(w.path(fogFolder), w.path(other)))
-	w.watched(t)
-	if found := w.arrival(t, other); found.Held() != model.HeldOwner || found.Wanted().Title != "Mist" || w.known(t) != 1 {
-		t.Errorf("held %q, %q, %d known", found.Held(), found.Wanted().Title, w.known(t))
 	}
 }

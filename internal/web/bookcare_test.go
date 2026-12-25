@@ -55,7 +55,7 @@ func careBooks(t *testing.T, store *repos.Books) {
 func TestBookCare(t *testing.T) {
 	d := testkit.Database(t)
 	const name = "Novels & Plays"
-	bookFolders[d] = map[string]files.Folders{name: testkit.Folders(t)}
+	keep(t, bookFolders, d, map[string]files.Folders{name: testkit.Folders(t)})
 	// Before the books: the scan finds none of them.
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 	careBooks(t, repos.NewBooks(d, name))
@@ -111,7 +111,7 @@ func TestBookCare(t *testing.T) {
 // A library nobody has read yet is not one without faults.
 func TestBookCareEmpty(t *testing.T) {
 	d := testkit.Database(t)
-	bookFolders[d] = map[string]files.Folders{"novels": testkit.Folders(t)}
+	keep(t, bookFolders, d, map[string]files.Folders{"novels": testkit.Folders(t)})
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 	if _, body := get(t, server, "/hoerbuecher/novels/wartung", "de"); strings.Contains(body, "Nichts zu tun") || !strings.Contains(body, "Noch kein Buch eingelesen") {
 		t.Error("nothing to do")
@@ -121,7 +121,7 @@ func TestBookCareEmpty(t *testing.T) {
 // A library without faults says so of itself: its page never lists albums.
 func TestBookCareNone(t *testing.T) {
 	d := testkit.Database(t)
-	bookFolders[d] = map[string]files.Folders{"novels": testkit.Folders(t)}
+	keep(t, bookFolders, d, map[string]files.Folders{"novels": testkit.Folders(t)})
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 	if err := repos.NewBooks(d, "novels").Put(model.BookEntry{Folder: "Ann/Fog", Audio: 1, Format: "m4b", Color: "#336699", Book: model.Book{Title: "Fog", Authors: []string{"Ann"}, ASIN: "B01"}}); err != nil {
 		t.Fatal(err)
@@ -137,7 +137,7 @@ func TestBookCareNone(t *testing.T) {
 // nothing is to do.
 func TestBookCarePartial(t *testing.T) {
 	d := testkit.Database(t)
-	bookServices[d] = books.New([]books.Library{{Name: "novels", Folders: testkit.Folders(t), Books: repos.NewBooks(d, "novels"), Marks: repos.NewMark(d).Of("novels"), Paths: bookRules()}})
+	keep(t, bookServices, d, books.New([]books.Library{{Name: "novels", Folders: testkit.Folders(t), Books: repos.NewBooks(d, "novels"), Marks: repos.NewMark(d).Of("novels"), Paths: bookRules()}}))
 	if err := repos.NewBooks(d, "novels").Put(model.BookEntry{Folder: "x", Audio: 2, Format: "mp3", Color: "#336699", Book: model.Book{Title: "Fog", Authors: []string{"Ann"}, ASIN: "B01"}}); err != nil {
 		t.Fatal(err)
 	}

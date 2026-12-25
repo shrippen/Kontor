@@ -12,6 +12,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
+	"kontor/internal/testkit"
 )
 
 // A sure release found for an album in prepare goes out as one message,
@@ -34,7 +35,7 @@ func TestHitTold(t *testing.T) {
 	srv := counting(t, new(int))
 
 	for _, day := range []time.Duration{0, 30 * 24 * time.Hour} {
-		mb := musicbrainz.New(srv.URL, "test")
+		mb := testkit.Unpaced(musicbrainz.New(srv.URL, "test"))
 		a.inbox = inbox.New(folders, mb, nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
 		artists := newWatch(a.db, mb, a.inbox, a.fetch) // a start of the program
 		now := time.Now().Add(2*time.Minute + day)
