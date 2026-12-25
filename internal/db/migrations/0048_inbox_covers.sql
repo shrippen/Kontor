@@ -1,0 +1,11 @@
+-- Record: the small cover of each folder of the music in the inbox (#184),
+-- and what the folder held when it was read, so that only a changed one is
+-- read again. color '' and no thumb: it has no picture.
+CREATE TABLE inbox_covers (
+    folder  TEXT PRIMARY KEY,
+    changed INTEGER NOT NULL,
+    files   INTEGER NOT NULL,
+    bytes   INTEGER NOT NULL,
+    color   TEXT NOT NULL,
+    thumb   BLOB
+);

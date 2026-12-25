@@ -36,7 +36,39 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 		return model.Cover{}, err
 	}
 
-	var data []byte
+	data, err := picture(abs)
+	if err != nil {
+		return model.Cover{}, err
+	}
+	return thumb(data), nil
+}
+
+// SmallCover is Cover for a picture nobody has looked at yet, as in the
+// inbox: one over 20 MB gives an empty Cover and, as a file, is not read.
+func SmallCover(folders files.Folders, place model.Place) (model.Cover, error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return model.Cover{}, err
+	}
+	if !isAudio(abs) {
+		info, err := os.Stat(abs)
+		if err != nil {
+			return model.Cover{}, fmt.Errorf("read cover: %w", err)
+		}
+		if info.Size() > maxPicture {
+			return model.Cover{}, nil
+		}
+	}
+
+	data, err := picture(abs)
+	if err != nil || len(data) > maxPicture {
+		return model.Cover{}, err
+	}
+	return thumb(data), nil
+}
+
+// picture reads the bytes of a picture file, or of the picture of a track.
+func picture(abs string) (data []byte, err error) {
 	if isAudio(abs) {
 		data, err = taglib.ReadImage(abs)
 		// The track was chosen for its picture; nothing back means TagLib
@@ -48,9 +80,9 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 		data, err = os.ReadFile(abs)
 	}
 	if err != nil {
-		return model.Cover{}, fmt.Errorf("read cover: %w", err)
+		return nil, fmt.Errorf("read cover: %w", err)
 	}
-	return thumb(data), nil
+	return data, nil
 }
 
 // AlbumCover reads the cover of an album for the catalogue. An album without

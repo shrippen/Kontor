@@ -69,6 +69,10 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 	if err := s.keepShut(shut, stored, now); err != nil {
 		return nil, err
 	}
+	// Before the searches, so that a row comes with its picture.
+	if err := s.keepCovers(ctx, now, current, shut); err != nil {
+		return nil, err
+	}
 
 	left := waitBatch
 	for _, folder := range slices.Sorted(maps.Keys(current)) {
@@ -90,14 +94,19 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 		}
 	}
 
-	var gone []string
+	return current, s.matches.Drop(goneFrom(stored, current, shut))
+}
+
+// goneFrom lists the folders of what is kept that are gone from the inbox; one
+// that cannot be looked into is not gone.
+func goneFrom[T any](kept map[string]T, current map[string]model.Found, shut model.Shut) (gone []string) {
 	set := shut.Set()
-	for folder := range stored {
+	for folder := range kept {
 		if _, ok := current[folder]; !ok && !set.Touches(folder) {
 			gone = append(gone, folder)
 		}
 	}
-	return current, s.matches.Drop(gone)
+	return gone
 }
 
 // hearAgain searches a folder again whose sound could not be asked about,

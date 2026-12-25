@@ -41,6 +41,7 @@ type Result struct {
 	There     *There            // the album of the library it is in already, with both sounds (E-10); nil if none
 	release   model.Candidate   // the release it stands for, see chosen
 	tagged    model.Candidate   // the names in the tags of a bootleg
+	Cover     string            // the colour of its cover, "" none; see Service.Cover
 	short     bool              // the preview lacks tracks of that release (E-09)
 	shut      bool              // folders of the library cannot be read, see importSure
 }
@@ -89,11 +90,18 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	covers, err := s.matches.Covers()
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Result, 0, len(found))
 	rows := make([]asked, 0, len(found))
 	for _, f := range found {
 		r := s.resultOf(f, tried[f.Folder], block, before[f.Folder])
 		s.recall(&r)
+		if kept := covers[f.Folder]; same(kept.Unit, f) {
+			r.Cover = kept.Color
+		}
 		var planned model.Change
 		if r.Askable {
 			if planned, err = s.offer(&r); err != nil {
