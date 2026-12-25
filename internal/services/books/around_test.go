@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
@@ -44,6 +43,13 @@ func jungle(dice *rand.Rand) (books map[string]audio, others []string) {
 		others = append(others, path.Join(folder(5), any("cover.jpg", "desc.txt", "author.PNG", ".DS_Store", ".directory", "map.pdf", "x.jpg", ".note")))
 	}
 	return books, others
+}
+
+func upTo(n uint64) (out []uint64) {
+	for seed := range n {
+		out = append(out, seed)
+	}
+	return out
 }
 
 // strays works out anew, from names alone, which files keep a book: no book has
@@ -93,7 +99,7 @@ func filled(fix, want string, others []string) (out []string) {
 	return out
 }
 
-// movesAtOnce is movesAll without the pauses of AwaitFix.
+// movesAtOnce moves what is offered, and waits until that is done.
 func (w intake) movesAtOnce(t *testing.T, fixes []FolderFix) {
 	t.Helper()
 	var picks []Pick
@@ -103,19 +109,17 @@ func (w intake) movesAtOnce(t *testing.T, fixes []FolderFix) {
 	if err := w.AskFolders(novels, picks); err != nil && len(picks) > 0 {
 		t.Fatal(err)
 	}
-	for w.in.Fixes.Busy(askFix, novels) {
-		time.Sleep(time.Millisecond)
-	}
+	w.fixed()
 }
 
 // However books and files lie: as long as nobody touches the disk, each book that
 // is offered moves, with all that is its own, and leaves nothing that may be. One
 // that stays for files around names them all.
 func TestMoveJungle(t *testing.T) {
-	const trees = 1000
+	cases := seeds(1000, 300)
 	var moved, held, full atomic.Int32
 	t.Run("trees", func(t *testing.T) {
-		for seed := range uint64(trees) {
+		for _, seed := range cases {
 			t.Run(strconv.FormatUint(seed, 10), func(t *testing.T) {
 				t.Parallel()
 				books, others := jungle(rand.New(rand.NewPCG(seed, 1)))
@@ -145,7 +149,7 @@ func TestMoveJungle(t *testing.T) {
 		}
 	})
 	t.Logf("%d moved, %d held back, %d places full", moved.Load(), held.Load(), full.Load())
-	if moved.Load() < trees/2 || held.Load() < trees/4 || full.Load() == 0 {
+	if n := int32(len(cases)); moved.Load() < n/2 || held.Load() < n/4 || full.Load() == 0 {
 		t.Error("the trees prove little")
 	}
 }
