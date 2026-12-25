@@ -3,11 +3,18 @@ package model
 import (
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 )
 
 // albumNumber is an album's number at a shop.
 var albumNumber = regexp.MustCompile(`^[0-9]{1,15}$`)
+
+var (
+	escaped = regexp.MustCompile(`%[0-9A-F]{2}`)
+	// slash is often left as it is where other signs are encoded.
+	slash = strings.NewReplacer("%2F", "/", "%2f", "/")
+)
 
 // WebPage reads the address of a web page of at most so many letters; nil when
 // the text is none. One with a password is refused: addresses are stored, and
@@ -23,8 +30,8 @@ func WebPage(text string, longest int) *url.URL {
 	return page
 }
 
-// shortestKey is the length from which HideKeys hides a part of an address
-// quoted by itself; shorter ones are ordinary words.
+// shortestKey is the length from which Keys lists a value by itself;
+// shorter ones are ordinary words.
 const shortestKey = 6
 
 // WithoutKeys keeps of what follows the "?" of an address only the numbers,
@@ -52,32 +59,61 @@ func namesAlbum(part string) bool {
 	return albumNumber.MatchString(value)
 }
 
-// HideKeys is a text that may quote address, without what WithoutKeys takes
-// from it: the address is cut, a part quoted by itself becomes "***".
-func HideKeys(text, address string) string {
+// Keys lists what no error may show of an address: all that WithoutKeys
+// takes from it, in the ways it may be written. A short value, and one that
+// also stands in what stays, is listed with its name only ("t=k3y9z"), so
+// that no ordinary word is hidden.
+func Keys(address string) []string {
 	cut := WithoutKeys(address)
-	if cut == address {
-		return text
-	}
-	text = strings.ReplaceAll(text, address, cut)
-
 	rest, fragment, _ := strings.Cut(address, "#")
 	_, query, _ := strings.Cut(rest, "?")
-	for _, part := range append(strings.Split(query, "&"), fragment) {
-		if namesAlbum(part) {
-			continue
-		}
-		name, value, named := strings.Cut(part, "=")
-		if !named {
-			value = name
-		}
-		if len(value) < shortestKey {
-			continue
-		}
-		text = strings.ReplaceAll(text, value, "***")
-		if plain, err := url.QueryUnescape(value); err == nil {
-			text = strings.ReplaceAll(text, plain, "***")
+	// Every part of a fragment goes, numbers too.
+	taken := strings.Split(fragment, "&")
+	for _, part := range strings.Split(query, "&") {
+		if !namesAlbum(part) {
+			taken = append(taken, part)
 		}
 	}
-	return text
+
+	var out []string
+	for _, part := range taken {
+		name, value, named := strings.Cut(part, "=")
+		if !named {
+			name, value = "", part
+		}
+		if value == "" {
+			continue
+		}
+		alone := len(value) >= shortestKey && !strings.Contains(cut, value)
+		for _, spelling := range spellings(value) {
+			if alone {
+				out = append(out, spelling)
+			} else if named {
+				out = append(out, name+"="+spelling)
+			}
+		}
+	}
+	return out
+}
+
+// spellings are a value of an address as written, decoded and encoded anew:
+// "a%2fb" is also "a/b" and "a%2Fb", a space "+" or "%20".
+func spellings(value string) []string {
+	out := []string{value}
+	// A "+" is a space to one and itself to the other.
+	for _, decode := range []func(string) (string, error){url.QueryUnescape, url.PathUnescape} {
+		plain, err := decode(value)
+		if err != nil {
+			continue
+		}
+		coded := url.QueryEscape(plain)
+		out = append(out, plain)
+		for _, form := range []string{coded, strings.ReplaceAll(coded, "+", "%20")} {
+			for _, written := range []string{form, escaped.ReplaceAllStringFunc(form, strings.ToLower)} {
+				out = append(out, written, slash.Replace(written))
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }

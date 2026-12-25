@@ -225,18 +225,9 @@ func (s *Service) handHeld(d model.Download) {
 // more, so a key in it goes. A failed or held one keeps it for a new try.
 func (s *Service) store(d model.Download) error {
 	if d.State == model.DownloadDone {
-		forgetKeys(&d)
+		d.URL = model.WithoutKeys(d.URL)
 	}
 	return s.downloads.Update(d)
-}
-
-// forgetKeys cuts the address of a download, in its errors too.
-func forgetKeys(d *model.Download) {
-	d.Note.Reasons = slices.Clone(d.Note.Reasons)
-	for i := range d.Note.Reasons {
-		d.Note.Reasons[i].Text = model.HideKeys(d.Note.Reasons[i].Text, d.URL)
-	}
-	d.URL = model.WithoutKeys(d.URL)
 }
 
 // canHand says whether the files of a held download may go to the inbox as
@@ -290,11 +281,16 @@ func (s *Service) settle() error {
 			return err
 		}
 	}
-	return s.shortenDone()
+	// A key that stays must not keep the interrupted ones from going on.
+	if err := s.shortenDone(); err != nil {
+		slog.Error("cut the addresses of done downloads", "err", err)
+	}
+	return nil
 }
 
 // shortenDone cuts the addresses of downloads that were done before they
-// were cut at once.
+// were cut at once. Their texts were stored with the key not hidden, maybe
+// cut in half: they are emptied.
 func (s *Service) shortenDone() error {
 	all, err := s.downloads.All()
 	if err != nil {
@@ -304,7 +300,10 @@ func (s *Service) shortenDone() error {
 		if d.State != model.DownloadDone || d.URL == model.WithoutKeys(d.URL) {
 			continue
 		}
-		forgetKeys(&d)
+		d.URL = model.WithoutKeys(d.URL)
+		for i := range d.Note.Reasons {
+			d.Note.Reasons[i].Text = ""
+		}
 		if err := s.downloads.Shorten(d); err != nil {
 			return err
 		}

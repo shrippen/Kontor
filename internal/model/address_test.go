@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -31,19 +32,33 @@ func TestWebPage(t *testing.T) {
 	}
 }
 
-func TestHideKeys(t *testing.T) {
-	const address = "https://shop.example/a?id=12&sig=ab%2Fcdefg&raw-key-1234&l=de#frag-secret"
-	for text, want := range map[string]string{
-		"no " + address + " found": "no https://shop.example/a?id=12 found",
-		"ab%2Fcdefg, ab/cdefg":     "***, ***",
-		"raw-key-1234 frag-secret": "*** ***",
-		"de 12 id":                 "de 12 id",
+func TestKeys(t *testing.T) {
+	for address, want := range map[string]struct{ has, lacks []string }{
+		"https://shop.example/a?id=12&sig=ab%2fcd+efg&raw-key-1234#frag-secret&page=2": {
+			has: []string{"ab%2fcd+efg", "ab%2Fcd+efg", "ab/cd+efg", "ab/cd efg", "ab%2Fcd%20efg", "ab%2Fcd%2Befg",
+				"raw-key-1234", "frag-secret", "page=2"},
+			lacks: []string{"12", "id=12", "2"},
+		},
+		"https://shop.example/a?id=7&t=k3y9z&ref=example&l=#top": {
+			has:   []string{"t=k3y9z", "ref=example"},
+			lacks: []string{"k3y9z", "example", "top", "", "l="},
+		},
+		"https://shop.example/a?id=7": {},
+		"":                            {},
 	} {
-		if got := HideKeys(text, address); got != want {
-			t.Errorf("%q: %q, want %q", text, got, want)
+		got := Keys(address)
+		for _, key := range want.has {
+			if !slices.Contains(got, key) {
+				t.Errorf("%q lacks %q: %q", address, key, got)
+			}
 		}
-	}
-	if got := HideKeys("as it was", ""); got != "as it was" {
-		t.Error(got)
+		for _, word := range want.lacks {
+			if slices.Contains(got, word) {
+				t.Errorf("%q hides %q: %q", address, word, got)
+			}
+		}
+		if len(want.has) == 0 && len(got) > 0 {
+			t.Errorf("%q: %q", address, got)
+		}
 	}
 }

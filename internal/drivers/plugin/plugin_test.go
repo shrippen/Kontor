@@ -449,3 +449,12 @@ func TestSurroundings(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// What is only to be hidden does not go to the plugin, and no error shows it.
+func TestHiddenIsNotSent(t *testing.T) {
+	plugin := fake(t, `echo "$line" >&2; echo 'bad more-to-hide' >&2; exit 1`)
+	_, err := plugin.Search(context.Background(), Access{Hidden: []string{"more-to-hide"}}, Query{})
+	if err == nil || strings.Count(err.Error(), "***") != 1 || !strings.Contains(err.Error(), "bad ***") {
+		t.Errorf("%v", err)
+	}
+}

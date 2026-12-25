@@ -1055,6 +1055,7 @@ fetch.why.unusable: "no plugin can fetch this"
 fetch.why.key: "the stored sign-in cannot be read"
 fetch.why.have: "already there: %s"
 fetch.why.handover: "not handed over: %s"
+fetch.why.dropped: "message removed"
 entry.title: Enter at MusicBrainz
 entry.step.sources: "Sources"
 entry.step.choices: "Differences"

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"kontor/internal/model"
+	"kontor/internal/repos"
 	"kontor/internal/services/fetch"
 )
 
@@ -81,6 +82,75 @@ func TestAddressKeepsNoKey(t *testing.T) {
 	}
 }
 
+// No spelling and no part of a key shows, however a plugin quotes it.
+func TestAddressKeyQuoted(t *testing.T) {
+	const page = "https://example.org/a"
+	for name, c := range map[string]struct{ query, said, part string }{
+		"one value in another": {"?id=7&user=arian12&token=arian12-9f8e7d", "bad token arian12-9f8e7d", "9f8e7d"},
+		"encoded otherwise":    {"?sig=ab%2fcdefgh1234", "bad sig=ab%2Fcdefgh1234", "cdefgh"},
+		"written raw":          {"?sig=ab/cdefgh1234", "bad sig=ab%2Fcdefgh1234", "cdefgh"},
+		"parts of a fragment":  {"#access_token=hunter2token&state=1", "bad hunter2token", "hunter2"},
+		"short, no fragment":   {"?id=7&t=k3y9z#top", "404 for " + page + "?id=7&t=k3y9z", "k3y9z"},
+		// The quote makes the answer no JSON, so stderr is shown; its end
+		// is kept, and the cut falls into the key.
+		"cut by the driver": {"?token=hunter2tokenABCDEFGH", `"hunter2tokenABCDEFGH` + strings.Repeat("x", 4086), "ABCDEFGH"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var log logs
+			before := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+			t.Cleanup(func() { slog.SetDefault(before) })
+
+			r := newRig(t, "one")
+			r.write("one", "fail", c.said)
+			r.start("", fetch.Fetching)
+			check(t, r.s.Address(page+c.query))
+			got := r.ended(model.DownloadFailed)
+			r.stop()
+			r.stop = func() {}
+			if shown := got.Note.Reasons[0].Text + "\n" + log.String(); strings.Contains(shown, c.part) {
+				t.Errorf("%q shows: %s", c.part, shown)
+			}
+		})
+	}
+}
+
+// A held download keeps the address; handed over, it is done and cut.
+func TestHandedAddressIsCut(t *testing.T) {
+	r := newRig(t, "one")
+	r.music("one", 1)
+	r.start("", fetch.Fetching)
+	check(t, r.s.Address(secretAddress))
+	held := r.ended(model.DownloadHeld)
+	if held.URL != secretAddress {
+		t.Errorf("held: %q", held.URL)
+	}
+	check(t, r.s.Hand(held.ID))
+	if done := r.ended(model.DownloadDone); done.URL != cutAddress {
+		t.Errorf("done: %q", done.URL)
+	}
+}
+
+// An old address that cannot be cut does not stop what was interrupted from
+// going on.
+func TestCutFailsAndGoesOn(t *testing.T) {
+	r := newRig(t, "one")
+	r.start("", fetch.Fetching)
+	check(t, r.s.Address(cutAddress))
+	r.ended(model.DownloadDone)
+	r.stop()
+	r.stop = func() {}
+	_, err := r.db.Exec("UPDATE downloads SET url = ?", secretAddress)
+	check(t, err)
+	_, err = r.db.Exec("CREATE TRIGGER stay BEFORE UPDATE OF url ON downloads WHEN old.state = 'done' BEGIN SELECT RAISE(ABORT, 'no'); END")
+	check(t, err)
+	_, err = repos.NewDownloads(r.db).Add(model.Download{Artist: "Bo", Title: "Rain", State: model.DownloadRunning})
+	check(t, err)
+
+	r.start("", fetch.Fetching)
+	r.until("the interrupted one ends", func(v fetch.View) bool { return len(v.Queue) == 0 })
+}
+
 // What was done before the address was cut is cut at the next start.
 func TestOldAddressIsCut(t *testing.T) {
 	r := newRig(t, "one")
@@ -89,14 +159,16 @@ func TestOldAddressIsCut(t *testing.T) {
 	r.ended(model.DownloadDone)
 	r.stop()
 	_, err := r.db.Exec("UPDATE downloads SET url = ?, note = ?", secretAddress,
-		"reasons:\n  - kind: plugin\n    text: no "+secretAddress+"\n")
+		"reasons:\n  - kind: plugin\n    text: no hunter2tok\n")
 	check(t, err)
 
 	r.start("", fetch.Fetching)
 	if shown := leaks(r.dump()); len(shown) > 0 {
 		t.Errorf("the key shows: %q", shown)
 	}
-	if got := r.view().Past[0].URL; got != cutAddress {
-		t.Errorf("%q", got)
+	// Its texts may quote the key in any way: they are emptied.
+	got := r.view().Past[0]
+	if got.URL != cutAddress || len(got.Note.Reasons) != 1 || got.Note.Reasons[0].Text != "" {
+		t.Errorf("%q, %+v", got.URL, got.Note.Reasons)
 	}
 }
