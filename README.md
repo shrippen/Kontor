@@ -24,7 +24,7 @@ docker run -d --name kontor -p 8080:8080 -e PUID=1000 -e PGID=1000 -e TZ=Europe/
   -v <Konfigurationsordner>:/config -v <Musikordner>:<Pfad wie in kontor.yaml> kontor
 ```
 
-Ins Konfigurationsverzeichnis gehört `kontor.yaml` (Vorlage `kontor.example.yaml`). Eingang, Bibliothek und Papierkorb liegen am besten in einem Volume. Ohne Container gilt der Ordner aus `KONTOR_CONFIG`, sonst `/config`; `make run` nimmt `./config`.
+Ins Konfigurationsverzeichnis gehört `kontor.yaml` (Vorlage `kontor.example.yaml`). Eingang, Bibliothek und Papierkorb liegen am besten in einem Volume; wer `backup` (Originale der Hörbücher) einträgt, braucht auch dafür eines. Ohne Container gilt der Ordner aus `KONTOR_CONFIG`, sonst `/config`; `make run` nimmt `./config`.
 
 ## Benutzung
 

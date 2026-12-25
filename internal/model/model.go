@@ -24,6 +24,10 @@ const (
 	// A change copies from there and alters nothing in it; it need not be
 	// there.
 	RootWork Root = "work"
+	// RootBackup holds the originals of audiobooks that were made into m4b
+	// elsewhere, only for libraries of audiobooks and if "backup" names it. A
+	// change moves a file from there to the trash and back, nothing else.
+	RootBackup Root = "backup"
 )
 
 // LaneAuto is the inbox folder that imports by itself.

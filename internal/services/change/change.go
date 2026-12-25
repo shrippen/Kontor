@@ -512,6 +512,9 @@ func (s *Service) unrestorable(step model.Step) error {
 // the folder an import joins is as the preview saw it, and the folder an
 // import replaces, or a book comes from, holds exactly the files it takes.
 func (s *Service) vacant(change model.Change) error {
+	if change.Retires() {
+		return s.vacantRetire(change)
+	}
 	switch change.Kind {
 	case model.ChangeImport:
 		// A book takes its whole folder: a part that came since would be
