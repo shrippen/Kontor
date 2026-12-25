@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -28,10 +29,11 @@ type bootleg struct {
 // readBootleg reads a folder of bootleg that is new or written to since it
 // was read. As in the catalogue, the first readable track names the album.
 // A read that fails without one readable track is not kept, so the next
-// pass tries again: the drive may be gone only for a moment.
-func (s *Service) readBootleg(unit model.Found) {
+// pass tries again: the drive may be gone only for a moment. A folder with a
+// pipe or the like is kept without names: it stays so until it changes.
+func (s *Service) readBootleg(unit model.Found) error {
 	if _, ok := s.asRead(unit); ok {
-		return
+		return nil
 	}
 	// A broken file is an error, with the tracks all read nonetheless.
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: unit.Folder})
@@ -40,8 +42,9 @@ func (s *Service) readBootleg(unit model.Found) {
 	}
 
 	i := slices.IndexFunc(found.Tracks, func(t model.Track) bool { return t.Problem == "" })
-	if i < 0 && err != nil {
-		return
+	odd := errors.As(err, new(*scan.OddError))
+	if i < 0 && err != nil && !odd {
+		return err
 	}
 
 	read := bootleg{unit: unit, sound: model.SoundOf(found.Tracks, 0)}
@@ -61,6 +64,7 @@ func (s *Service) readBootleg(unit model.Found) {
 		s.bootlegs.by = map[string]bootleg{}
 	}
 	s.bootlegs.by[unit.Folder] = read
+	return err
 }
 
 // asRead is what was read of a bootleg, if the folder still holds that.

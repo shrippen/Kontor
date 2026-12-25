@@ -137,6 +137,7 @@ func taken(dir string, walk walker) (bool, error) {
 
 // Folder reads an album folder with its subfolders (CD1, Scans). An audio
 // file that cannot be read is an error: half an album must not pass as whole.
+// With a pipe, socket or device in it nothing is read: an OddError names it.
 func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 	out := model.Folder{Place: place}
 	dir, err := folders.Abs(place)
@@ -153,6 +154,9 @@ func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 		if err != nil {
 			return err
 		}
+		if special(abs, entry) {
+			return &OddError{File: filepath.ToSlash(rel)}
+		}
 		file, err := describe(rel, entry)
 		names = append(names, file)
 		return err
@@ -168,6 +172,24 @@ func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 		}
 	}
 	return out, nil
+}
+
+// OddError names a pipe, a socket or a device in a folder, or a link to one, by
+// its "/" path in the folder.
+type OddError struct{ File string }
+
+func (e *OddError) Error() string { return fmt.Sprintf("%q: %v", e.File, files.ErrOdd) }
+
+func (e *OddError) Unwrap() error { return files.ErrOdd }
+
+// special says whether an entry is a pipe or the like, or leads to one. A link
+// that leads nowhere is none.
+func special(abs string, entry fs.DirEntry) bool {
+	if entry.Type()&fs.ModeSymlink == 0 {
+		return files.Special(entry.Type())
+	}
+	info, err := os.Stat(abs)
+	return err == nil && files.Special(info.Mode())
 }
 
 // Names lists every file below a folder, subfolders included, as "/" paths

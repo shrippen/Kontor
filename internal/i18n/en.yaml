@@ -537,6 +537,7 @@ inbox.sure: sure
 inbox.choose: choose
 inbox.problem: Problem
 inbox.shut: "Kontor may not look into %s. Give it the right to read and enter the folder; then it searches by itself."
+inbox.odd: "%s is not an ordinary file (pipe, socket or device). Kontor does not read this folder; take it out."
 inbox.nothing: Nothing found
 inbox.nothing.do: Name a release or enter the album yourself.
 inbox.hung: "Not finished yet. If no Kontor command is working on it, remove the cause and restart Kontor; it is made up for at the start."

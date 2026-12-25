@@ -127,7 +127,7 @@ func (s *Service) hearAgain(ctx context.Context, f model.Found, now time.Time, l
 // complete adds to a stored search what was not kept when it was made.
 func (s *Service) complete(ctx context.Context, f model.Found) error {
 	if isBootleg(f.Folder) {
-		s.readBootleg(f)
+		_ = s.readBootleg(f) // said there
 	}
 	if err := s.keepAlbums(f); err != nil {
 		return err
@@ -240,7 +240,9 @@ func same(last, now model.Found) bool {
 func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time) (outcome, error) {
 	found.Searched, found.Tries = now, 1
 	if isBootleg(found.Folder) {
-		s.readBootleg(found)
+		if err := s.readBootleg(found); errors.As(err, new(*scan.OddError)) {
+			found.Problem, found.Damaged = problemOf(err), []model.Damaged{} // nothing of it is read
+		}
 		return notAsked, s.keepFound(ctx, found) // listed, never searched
 	}
 	taken, err := s.takenFrom(found.Folder)
@@ -253,7 +255,10 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 	case ctx.Err() != nil:
 		return notAsked, ctx.Err()
 	case errors.As(err, new(*folderError)):
-		found.Problem, out = err.Error(), notAsked // e.g. no audio files, a file not readable
+		found.Problem, out = problemOf(err), notAsked // e.g. no audio files, a file not readable
+		if errors.As(err, new(*scan.OddError)) {
+			found.Damaged = []model.Damaged{} // nothing of it is read
+		}
 		if seen.albums == nil {
 			seen.albums = []model.Group{} // known: none, so no pass reads it again for them
 		}
@@ -274,7 +279,9 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 // stores its row. The check
 // comes last: a search that failed would have read them for nothing.
 func (s *Service) keepFound(ctx context.Context, found model.Found) error {
-	found.Damaged = s.damaged(ctx, found.Folder)
+	if found.Damaged == nil {
+		found.Damaged = s.damaged(ctx, found.Folder)
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

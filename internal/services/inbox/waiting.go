@@ -148,7 +148,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	case ctx.Err() != nil:
 		return notAsked, ctx.Err()
 	case errors.As(err, new(*folderError)):
-		f.Problem, out = err.Error(), notAsked
+		f.Problem, out = problemOf(err), notAsked
 	case err != nil:
 		slog.Warn("search inbox folder again", "folder", f.Folder, "err", err)
 		s.miss(before, now, taken)
