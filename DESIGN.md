@@ -52,6 +52,9 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | `unread` | Nicht ganz gelesene Alben oder Bücher, mit Link | `.fold` |
 | `unknown` | Statt „nichts da“, solange die Musik nicht ganz bekannt ist | `.empty` |
 | `menu-item` | Menüpunkt mit Zahl | `.count` |
+| `looks` | Umschalter, wie eine Liste gezeigt wird: Cover oder Liste, einzeln oder nach Reihe | `.seg` |
+| `titled` | Cover, ohne Bild der Titel auf der Fläche | `.cover-title` |
+| `send` | Knopf eines Formulars, das eine Auswahl sofort abschickt; ohne JavaScript sichtbar | `.btn` |
 | `news-tabs`, `shelf-tabs` | Reiter über „Neues“ und über mehreren Hörbuch-Bibliotheken | `.tabs` |
 
 ## Ansichten
@@ -59,15 +62,19 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | Ansicht | Inhalt |
 |---|---|
 | **Regal** | Start: drei Kacheln mit den Zahlen des Menüs und je einem Satz, zuletzt eingelagert (Musik und Hörbücher nach Zeit), Sammlung als Regal |
-| **Musik** | Coverwand oder Liste, Filter mit Anzahl, Suche, Auswahl mit Sammelaktionen |
-| **Album** | Titel · Lyrics (Zeilen mit Zeiten) · Tags (Datei gegen MusicBrainz) · Dateien · Verlauf |
+| **Musik** | Coverwand oder Liste mit kleinem Cover, Filter mit Anzahl, Suche, Sortieren sofort, Auswahl mit Sammelaktionen |
+| **Album** | Titel (Künstler nur bei Samplern) · Lyrics (Zeilen mit Zeiten) · Tags (gemeinsame einmal, abweichende je Titel) · Dateien · Verlauf; „Tags ändern“ im Kopf |
+| **Tags ändern** | Ganzes Album, darunter eine Zeile je Titel. Vorschau: was bei allen gleich ist, einmal; der Rest je Titel |
+| **Hörbücher** | Coverwand mit Suche, einzeln oder nach Reihe |
+| **Buch** | Kopf mit Befunden als Weg zur Wartung, Kapitel (ab zehn eingeklappt), weitere Bände, Dateien |
 | **Eingang** | Reiter je Ordner: `auto`, `preview`, `prepare`, `bootleg`. Links die Alben, rechts der Vergleich |
 | **Neues** | Neu erschienen, angekündigt, Diskografie mit Lücken, Warteschlange, Durchgefallenes |
 | **Wartung** | Zustand · Ordnerstruktur (Regel, Baum, Plan) · Lyrics (Abdeckung, Funde) |
 | **Einstellungen** | Ordner, Schwelle, Quellen, Plugins, Navidrome (noch nicht skizziert) |
 
-Unter 640 px wandert die Navigation nach unten, Filter klappen ein, und die Albumdetails stehen
-unter der Liste.
+Unter 640 px wandert die Navigation nach unten, Filter klappen hinter einen Knopf mit der Zahl der
+gesetzten (ohne Skripte bleiben sie offen), und die Albumdetails stehen unter der Liste. Bis 940 px
+stehen die Filter über der Sammlung, erst darüber daneben.
 
 ## Was Kante noch braucht
 

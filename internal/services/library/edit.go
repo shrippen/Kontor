@@ -103,7 +103,7 @@ type Edit struct {
 	Waiting   bool // a preview or the writing waits or runs
 	Failed    error
 	Planned   int64 // the change the preview shows, or 0
-	View      []change.StepView
+	Summary   change.Summary
 	Originals int // the files it puts in the trash
 }
 
@@ -318,7 +318,8 @@ func (s *Service) Editing(folder string) (Edit, error) {
 		return out, err
 	}
 	out.Planned = planned.ID
-	out.View, out.Originals = change.Originals(change.View(planned))
+	steps, originals := change.Originals(change.View(planned))
+	out.Summary, out.Originals = change.Summed(steps), originals
 	return out, nil
 }
 
