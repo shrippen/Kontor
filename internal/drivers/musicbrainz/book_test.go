@@ -183,3 +183,43 @@ func TestBookSkipsVideo(t *testing.T) {
 		t.Errorf("narrators %q", book.Narrators)
 	}
 }
+
+// A disc without tracks makes the book incomplete: no chapters, no length.
+func TestBookEmptyMedium(t *testing.T) {
+	body := `{"id":"` + id + `","title":"Sea","media":[
+{"format":"CD","tracks":[{"title":"One","length":1000}]},{"format":"CD","track-count":0}]}`
+	book, chapters, err := bookServer(t, body, nil).Book(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if chapters.Chapters != nil || chapters.Length != 0 || book.Length != 0 {
+		t.Errorf("%+v (length %s)", chapters, book.Length)
+	}
+}
+
+// One artist speaks once, whatever he is called; the credit's name wins.
+func TestBookNarratorOnce(t *testing.T) {
+	speaker := func(artist, name, credited string) string {
+		return `{"type":"vocal","attributes":["spoken vocals"],"target-credit":"` + credited + `","artist":{"id":"` + artist + `","name":"` + name + `"}}`
+	}
+	body := `{"id":"` + id + `","title":"Sea","artist-credit":[
+{"name":"Ann","joinphrase":" read by ","artist":{"id":"1"}},{"name":"Bob Ray","artist":{"id":"2"}}],
+"relations":[` + speaker("2", "Robert Ray", "") + `,` + speaker("1", "Ann Lee", "") + `,` +
+		speaker("3", "Gil", "Old Gil") + `,` + speaker("3", "Gil", "") + `,` + speaker("", "Di", "") + `,` + speaker("", "Eve", "") + `]}`
+	book, _, err := bookServer(t, body, nil).Book(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Bob Ray", "Ann", "Old Gil", "Di", "Eve"}; !reflect.DeepEqual(book.Narrators, want) {
+		t.Errorf("narrators %q, want %q", book.Narrators, want)
+	}
+}
+
+func TestNarratorHints(t *testing.T) {
+	for _, hint := range []string{" read by ", " Narrated by ", ", gelesen von ", " Gesprochen von "} {
+		got := bookFields{Credits: []credit{{Name: "Ann", Join: hint}, {Name: "Bob"}}}.book()
+		if !reflect.DeepEqual(got.Authors, []string{"Ann"}) || !reflect.DeepEqual(got.Narrators, []string{"Bob"}) {
+			t.Errorf("%q: %q read by %q", hint, got.Authors, got.Narrators)
+		}
+	}
+}
