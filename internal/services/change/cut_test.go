@@ -193,7 +193,7 @@ func TestSpeedNotOver(t *testing.T) {
 	if found, failed := log.Failed(); err != nil || failed != nil || found["Novels"].Count == 0 {
 		t.Fatal(found, err, failed)
 	}
-	if took := time.Since(start); took > time.Second {
+	if took := time.Since(start); took > notOverLimit {
 		t.Errorf("took %v", took)
 	} else {
 		t.Log(took)
