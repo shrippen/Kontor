@@ -2,11 +2,13 @@ package books
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"kontor/internal/model"
+	"kontor/internal/repos"
 )
 
 // Halt is a reason for which no book of the inbox is taken in by itself.
@@ -56,12 +58,12 @@ func (s *Service) Halts(library string) ([]Halt, error) {
 
 	// What could not be written, stored or read stops all as well. The first is what the
 	// books say, and one is enough: they mostly come of the same.
-	stop, err := s.stopped()
+	flaw, stops, err := s.stoppedIn(library)
 	switch last, unseen := lib.checked.Load(), lib.unseen.Load(); {
 	case err != nil:
 		return nil, err
-	case stop.library == library:
-		out = append(out, Halt{model.HeldRetry, stop.Flaw})
+	case stops:
+		out = append(out, Halt{model.HeldRetry, flaw})
 	case last.state() == UnreadyRefused:
 		out = append(out, Halt{model.HeldRetry, last.why})
 	case unseen != nil:
@@ -70,35 +72,55 @@ func (s *Service) Halts(library string) ([]Halt, error) {
 	return out, nil
 }
 
-// stopped is the failure that stops all books, until one gets in: that its pause is over
-// frees nothing. The last round has it; before the first, the books do.
-func (s *Service) stopped() (stop, error) {
-	if s.in == nil {
-		return stop{}, nil
-	}
-	if last := s.in.halted.Load(); last != nil {
-		return *last, nil
-	}
-	waiting, err := s.in.Waiting.All()
-	if err != nil {
-		return stop{}, err
-	}
-	found := stopOf(waiting)
-	s.in.halted.CompareAndSwap(nil, &found) // a round knows better
-	return found, nil
+// stopped are the books a round left waiting for the failure that stops all, as it
+// labelled them. Every round finds them anew.
+type stopped struct {
+	flaw  string
+	books []model.WaitingBook
 }
 
-// keepStop keeps for stopped what a round found. While a book is tried nobody knows
-// whether it is over, nor once the book is gone that could not say so itself.
-func (s *Service) keepStop(r round) {
-	if s.in.auto.taking {
-		return
+// count adds a book if the pause of that failure is what it waits for.
+func (f *stopped) count(r round, book model.WaitingBook, held model.BookHeld) {
+	if held == model.HeldRetry && r.now.Before(r.stop.Stop) {
+		f.books = append(f.books, model.WaitingBook{Library: book.Library, BookEntry: model.BookEntry{Folder: book.Folder}})
 	}
-	waits := func(b model.WaitingBook) bool { return b.Folder == r.stop.folder }
-	if !r.now.Before(r.stop.Stop) && !slices.ContainsFunc(r.waiting, waits) {
-		r.stop = stop{}
+}
+
+// keepStopped keeps what a round found for the pages. If it broke off before it found
+// any, the one before it knows better.
+func (s *Service) keepStopped(found stopped, err error) {
+	if err == nil || len(found.books) > 0 {
+		s.in.halted.Store(&found)
 	}
-	s.in.halted.Store(&r.stop)
+}
+
+// stoppedIn says what stops all books, if one of the library waits for it. One the owner
+// took over since the last round, or that left, waits no more. While read-only there are
+// no rounds: that nothing is taken in is as the owner set it.
+func (s *Service) stoppedIn(library string) (flaw string, stops bool, err error) {
+	if s.in == nil {
+		return "", false, nil
+	}
+	last := s.in.halted.Load()
+	if last == nil {
+		return "", false, nil
+	}
+	for _, one := range last.books {
+		if one.Library != library {
+			continue
+		}
+		book, err := s.in.Waiting.Get(one.Folder)
+		if errors.Is(err, repos.ErrNoBook) {
+			continue
+		}
+		if err != nil {
+			return "", false, err
+		}
+		if owned, err := (round{s: s}).owned(book); err != nil || !owned {
+			return last.flaw, err == nil, err
+		}
+	}
+	return "", false, nil
 }
 
 // keepUnseen keeps for Halts whose folder of the inbox a look could not read: each, if
