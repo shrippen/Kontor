@@ -8,7 +8,10 @@ if [ "$(id -u)" != "0" ]; then
 fi
 
 if [ "$1" = "serve" ]; then
-	find "$KONTOR_CONFIG" \( ! -user "$PUID" -o ! -group "$PGID" \) -exec chown "$PUID:$PGID" {} +
+	# A link in there goes to the new owner itself (-h), never what it points
+	# to. The slash takes a /config that is a link as its folder; unset it
+	# must not become "/".
+	find "${KONTOR_CONFIG:?}/" \( ! -user "$PUID" -o ! -group "$PGID" \) -exec chown -h "$PUID:$PGID" {} +
 fi
 
 exec su-exec "$PUID:$PGID" kontor-bin "$@"

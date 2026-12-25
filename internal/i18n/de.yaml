@@ -1239,24 +1239,24 @@ arrival.others.hint: "Mit in die Bibliothek kommt nur das Cover. Alles andere ge
 arrival.unheard: "Diese Audiodateien liegen in versteckten Ordnern. Sie kommen nicht in die m4b, gehen aber mit in den Papierkorb. Gehören sie zum Buch, lege sie in einen Ordner, dessen Name nicht mit einem Punkt beginnt:"
 arrival.aside: "Versteckte Dateien: %s"
 arrival.data: Daten suchen
-arrival.data.hint: "Von selbst fragt Kontor nur Audible nach der Länge, mit der ASIN. Auf Knopfdruck schickt es den ersten Autor und den Titel aus den Feldern: an Audible (oder die ASIN) mit dem Land der Bibliothek, an MusicBrainz ohne. Dann die Nummer des gewählten Treffers. Das Cover lädt es von Amazon. Deine Angaben bleiben gespeichert."
+arrival.data.hint: "Von selbst fragt Kontor nur Audible nach der Länge, mit der ASIN. Auf Knopfdruck schickt es den ersten Autor und den Titel aus den Feldern: an Audible (oder die ASIN) mit dem Land der Bibliothek, an MusicBrainz ohne. Dann die Nummer des gewählten Treffers. Das Cover lädt es bei Audible von Amazon, bei MusicBrainz vom Cover Art Archive (coverartarchive.org, weiter zu archive.org); dorthin geht nur die Nummer der Veröffentlichung oder ihrer Gruppe. Deine Angaben bleiben gespeichert."
 arrival.data.search: Bei Audible suchen
 arrival.data.asin: Zur ASIN nachschlagen
 arrival.data.asking: "%s wird gefragt …"
 arrival.data.byhand: Du kannst die Felder jederzeit von Hand ausfüllen.
 arrival.data.not.worte: Zum Suchen braucht es einen Autor oder einen Titel.
 arrival.data.not.asin: Eine ASIN hat zehn Buchstaben und Ziffern. Trage sie im Feld ASIN ein.
-arrival.data.failed.busy: "%s hat gerade zu viele Anfragen. Versuche es später noch einmal."
+arrival.data.failed.busy: "Zu viele Anfragen (%s). Versuche es später noch einmal."
 arrival.data.failed.answer: "%s antwortet anders als erwartet. Vielleicht hat sich die Schnittstelle geändert."
 arrival.data.failed.unknown: Dieses Buch gibt es bei %s in dem Land nicht, das für die Bibliothek eingestellt ist.
-arrival.data.failed.away: "%s ist nicht zu erreichen oder gestört."
+arrival.data.failed.away: "Gerade nicht zu erreichen oder gestört (%s)."
 arrival.data.failed.odd: "%s nennt welche, aber sie passen so in keine m4b, etwa weil eines keinen Namen hat."
-arrival.data.failed.picture: "Das Bild ist zu groß, kein JPEG oder PNG oder liegt nicht bei Amazon."
-arrival.data.nocover: Das Cover von %s fehlt.
+arrival.data.failed.picture: "Das Bild ist zu groß, kein JPEG oder PNG oder liegt an einer fremden Adresse."
+arrival.data.nocover: Cover fehlt (%s).
 arrival.data.nochapters: Die Kapitel von %s fehlen.
 arrival.data.misfit: "Die Kapitel von %s sind für eine Aufnahme von %s, deine Dateien dauern %s. Kontor bietet sie nur an, wenn beides höchstens zwei Sekunden auseinanderliegt und jedes Kapitel vor dem Ende beginnt."
 arrival.data.files: Aus den Dateien
-arrival.data.taken: Von %s übernommen.
+arrival.data.taken: "Übernommen: %s"
 arrival.data.own.cover: Cover der Dateien nehmen
 arrival.data.no.cover: Ohne Cover einlagern
 arrival.data.own.chapters: Kapitel der Dateien nehmen

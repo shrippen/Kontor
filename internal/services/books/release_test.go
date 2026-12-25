@@ -22,6 +22,7 @@ type brainz struct {
 	book     model.Book
 	chapters model.BookChapters
 	err      error
+	group    string
 }
 
 func (b *brainz) SearchBooks(_ context.Context, author, title string) ([]model.BookHit, error) {
@@ -29,9 +30,9 @@ func (b *brainz) SearchBooks(_ context.Context, author, title string) ([]model.B
 	return b.hits, b.err
 }
 
-func (b *brainz) Book(_ context.Context, id string) (model.Book, model.BookChapters, error) {
+func (b *brainz) Book(_ context.Context, id string) (model.Book, model.BookChapters, string, error) {
 	b.asked = append(b.asked, id)
-	return b.book, b.chapters, b.err
+	return b.book, b.chapters, b.group, b.err
 }
 
 var brainzFog = model.Book{Title: "Fog", Authors: []string{"Ann Lee"}, Narrators: []string{"Di\u200b"}, Date: "2004-10-04", Language: "german"}
