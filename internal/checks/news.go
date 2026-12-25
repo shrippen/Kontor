@@ -22,18 +22,49 @@ type Known struct {
 	Got map[string]model.DownloadState // of the download by release group
 }
 
-// Lend gives each release the soonest date any watched one knows for it, so
-// that the news and every discography say the same of it: a list without a
-// date takes "2026" of another, and a label's later release does not make an
-// old album new. dates are by release group.
+// Lend names each date as closely as a watched one knows it, for the pages
+// alone: a list without a date takes another's, "2026" takes "2026-12-03". A
+// date is never replaced by one that says otherwise, so an old work a label
+// brings out anew stays 1999 on the artist's page and is new on the label's;
+// so may the page of one no longer watched name another day than the news.
+// Telling and fetching go by each list's own dates. dates are by release group.
 func Lend(groups []model.ReleaseGroup, dates map[string][]string) {
 	for i := range groups {
-		for _, date := range dates[groups[i].ID] {
-			if wrkit.Sooner(date, groups[i].FirstDate) {
-				groups[i].FirstDate = date
+		groups[i].FirstDate = closest(groups[i].FirstDate, dates[groups[i].ID])
+	}
+}
+
+// closest is the soonest of the dates that say date more closely, else date.
+func closest(date string, known []string) string {
+	out := date
+	for _, other := range known {
+		if strings.HasPrefix(other, date) && wrkit.Sooner(other, out) {
+			out = other
+		}
+	}
+	return out
+}
+
+// ShownNews is News as the pages tell it: what is new for any watched one. A
+// list without a date takes another's, vague dates are named as closely as
+// Lend does, and what may not be out yet is announced (Hold).
+func ShownNews(watched []model.Watched, groups map[string][]model.ReleaseGroup, known Known, dates map[string][]string) (fresh, announced []model.News) {
+	for _, list := range groups {
+		for i := range list {
+			// Only here: a vague date decides by itself what is new.
+			if list[i].FirstDate == "" {
+				Lend(list[i:i+1], dates)
 			}
 		}
 	}
+	fresh, announced = News(watched, groups, known)
+	for _, news := range [][]model.News{fresh, announced} {
+		for i := range news {
+			news[i].Group.FirstDate = closest(news[i].Group.FirstDate, dates[news[i].Group.ID])
+		}
+	}
+	slices.SortFunc(fresh, func(a, b model.News) int { return byDate(b, a) })
+	return Hold(fresh, announced, known.Today)
 }
 
 // News picks what is new for the watched artists (B-03): a release group of

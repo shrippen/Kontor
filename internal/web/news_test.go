@@ -460,8 +460,8 @@ func labelled(t *testing.T, watched *repos.Watched, ann, date, since, kind strin
 	}
 }
 
-// Tile, news and discography say the same of an album: a date one watched one
-// knows holds for all.
+// Tile, news and discography take over a date one watched one knows where a
+// list has none or a vaguer one, and leave a list's own.
 func TestNewsAgree(t *testing.T) {
 	year := time.Now().Format("2006")
 	const (
@@ -478,7 +478,9 @@ func TestNewsAgree(t *testing.T) {
 	}{
 		{"label watched later", "", "2024-05-04", "2026-06-01", album, fresh, []string{"Fog 2", "!" + lacking}, []string{"!Fog 2"}, []string{missing, "2024", "!" + soon}},
 		{"label watched for EPs", "", "2024-05-04", "2020-01-01", ep, fresh, []string{"Fog 2", "!" + lacking}, []string{"!Fog 2"}, []string{missing, "2024", "!" + soon}},
-		{"the label's is sooner", "2999", "2024-05-04", "2020-01-01", album, fresh, []string{"Fog 2"}, []string{"!Fog 2"}, []string{missing, "2024", "!2999"}},
+		// A date Ann's list has to the day or year stays hers.
+		{"an old album brought out anew", "1999", time.Now().AddDate(0, 0, -3).Format(model.DateFormat), time.Now().AddDate(0, 0, -60).Format(model.DateFormat), album, fresh, []string{"Fog 2"}, []string{"!Fog 2"}, []string{missing, "1999", "!" + soon}},
+		{"two that differ", "2999", "2024-05-04", "2020-01-01", album, fresh, []string{"Fog 2"}, []string{"!Fog 2"}, []string{soon, "2999", "!" + missing}},
 		{"this year", "", year, "2020-01-01", ep, "Nichts sicher Neues.", []string{"!Fog 2", "!" + lacking}, []string{"Fog 2"}, []string{soon, "!" + missing}},
 		{"to come", "", "2999", "2020-01-01", album, noNews, []string{"!Fog 2", "!" + lacking}, []string{"Fog 2"}, []string{soon, "!" + missing}},
 		{"old", "", "1999", "2020-01-01", album, noNews, []string{noNews, "!" + lacking}, []string{"!Fog 2"}, []string{missing, "1999", "!" + soon}},
