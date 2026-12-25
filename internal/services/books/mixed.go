@@ -62,7 +62,7 @@ func (m mark) cut(title string) (name, no, rest string) {
 	if found := m.first.FindStringSubmatch(title); found != nil {
 		title, no = strings.TrimPrefix(title, found[0]), cmp.Or(no, found[1]+found[2])
 	}
-	name, rest = oneName(title), oneName(strings.Trim(rest, " ,()[]"))
+	name, rest = model.AnyCaseForm(title), model.AnyCaseForm(strings.Trim(rest, " ,()[]"))
 	if name == "" {
 		return rest, no, ""
 	}
@@ -73,7 +73,7 @@ func (m mark) cut(title string) (name, no, rest string) {
 func writers(names []string) string {
 	var out []string
 	for _, name := range names {
-		out = append(out, oneName(name))
+		out = append(out, model.AnyCaseForm(name))
 	}
 	slices.Sort(out)
 	return strings.Join(out, ";")

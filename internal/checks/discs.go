@@ -4,8 +4,6 @@ import (
 	"path"
 	"strings"
 
-	"golang.org/x/text/unicode/norm"
-
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
 )
@@ -14,7 +12,7 @@ import (
 // "Ann/Fog (Disc 2)", "ann/fog" and "" for "Ann/Fog/CD1".
 type named struct{ in, name string }
 
-func alike(folder string) string { return strings.ToLower(norm.NFC.String(folder)) }
+func alike(folder string) string { return strings.ToLower(model.FolderForm(folder)) }
 
 func albumOf(folder string) named {
 	folder = alike(folder)

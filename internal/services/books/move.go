@@ -93,7 +93,7 @@ func (r Reading) misplaced() (fixes []FolderFix, left []FixSkip) {
 	parts, again := partsOf(cards)
 	way := waysOf(cards, rooms)
 	for i, book := range cards {
-		if sameName(rooms[i].want) == sameName(book.Folder) {
+		if model.SameFolder(rooms[i].want, book.Folder) {
 			continue
 		}
 		book.Files = asBook(files[book.Folder])
@@ -127,7 +127,7 @@ func noMove(book model.BookEntry, at room, partial bool) FixWhy {
 		return why
 	}
 	switch {
-	case at.holds, book.Folder == ".", inside(oneName(book.Folder), oneName(at.want)):
+	case at.holds, book.Folder == ".", inside(model.AnyCaseForm(book.Folder), model.AnyCaseForm(at.want)):
 		return fixHolds
 	case at.taken:
 		return fixTaken
@@ -190,7 +190,7 @@ func (s *Service) fixFolder(ctx context.Context, lib *shelf, run int64, pick Pic
 	}
 	if to, err := lib.placeNow(fix.book, now); err != nil {
 		return err
-	} else if sameName(to) != sameName(fix.to()) {
+	} else if !model.SameFolder(to, fix.to()) {
 		return errChanged
 	}
 	var around besides

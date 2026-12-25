@@ -4,8 +4,6 @@ import (
 	"path"
 	"slices"
 	"strings"
-
-	"golang.org/x/text/unicode/norm"
 )
 
 // Shut are the folders of a root that Kontor has no right to look into, by their
@@ -44,7 +42,7 @@ func (s Shut) Set() ShutSet {
 	return out
 }
 
-func alike(folder string) string { return strings.ToLower(norm.NFC.String(folder)) }
+func alike(folder string) string { return strings.ToLower(FolderForm(folder)) }
 
 // Holds says whether a folder is one of them or lies in one.
 func (s ShutSet) Holds(folder string) bool { return s.above(folder) != "" }
