@@ -202,7 +202,8 @@ func (r *Watched) Undated() (map[string][]model.ReleaseGroup, error) {
 
 // Dates returns by release group what the lists of the watched ones say of its
 // date, where the lists differ, e.g. "" of an artist and "2026" of a label.
-// Only the groups asked for are looked at.
+// Every row is still read, as no index has the groups; only those asked for are
+// sorted and compared.
 func (r *Watched) Dates(groups []string) (map[string][]string, error) {
 	ids, err := json.Marshal(groups)
 	if err != nil {

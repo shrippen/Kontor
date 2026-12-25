@@ -13,7 +13,7 @@ import (
 	"kontor/internal/repos"
 )
 
-// Dates reads of the groups asked for alone, not of the whole table.
+// Dates returns the groups asked for alone, not those of the whole table.
 func TestDatesOfAsked(t *testing.T) {
 	d, err := db.Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
