@@ -48,7 +48,7 @@ func counts(t *testing.T, server *httptest.Server, want ...string) {
 // and none stands beside a point where nothing waits.
 func TestMenuCounts(t *testing.T) {
 	d := testkit.Database(t)
-	bookFolders[d] = map[string]files.Folders{"Novels": testkit.Folders(t), "Plays": testkit.Folders(t)}
+	keep(t, bookFolders, d, map[string]files.Folders{"Novels": testkit.Folders(t), "Plays": testkit.Folders(t)})
 	albums, watched, matches := repos.NewAlbums(d), repos.NewWatched(d), repos.NewMatches(d)
 	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
 	shows, form := visit(t, server)
@@ -96,7 +96,7 @@ func TestMenuCounts(t *testing.T) {
 // names the numbers the menu adds up.
 func TestMenuAgrees(t *testing.T) {
 	d := testkit.Database(t)
-	bookFolders[d] = map[string]files.Folders{"Novels": testkit.Folders(t)}
+	keep(t, bookFolders, d, map[string]files.Folders{"Novels": testkit.Folders(t)})
 	albums, watched, matches := repos.NewAlbums(d), repos.NewWatched(d), repos.NewMatches(d)
 	folders := testkit.Folders(t)
 	lib := library.New(albums, repos.NewMark(d), folders, rules(t))
@@ -170,7 +170,7 @@ func TestSpeedCounts(t *testing.T) {
 	skipRaced(t)
 
 	d := testkit.Database(t)
-	bookFolders[d] = map[string]files.Folders{"Novels": testkit.Folders(t)}
+	keep(t, bookFolders, d, map[string]files.Folders{"Novels": testkit.Folders(t)})
 	albums, shelf := repos.NewAlbums(d), repos.NewBooks(d, "Novels")
 	entries := make([]model.Entry, 0, speedAlbums)
 	for i := range speedAlbums {

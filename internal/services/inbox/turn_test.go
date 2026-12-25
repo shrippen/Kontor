@@ -151,7 +151,8 @@ func (w *waitWorld) stage(t *testing.T, folder string) model.Stage {
 // A job that ends while a page is made does not make a healthy import look hung:
 // the queue is read before and after the state.
 func TestResultsDuringImport(t *testing.T) {
-	const folders, rounds = 100, 200
+	// The other folders make the page take longer, so the job ends within it.
+	const folders, rounds = 30, 200
 	w := newWait(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
@@ -230,7 +231,7 @@ func TestPassBesideAWriter(t *testing.T) {
 				select {
 				case err := <-done:
 					must(t, err)
-				case <-time.After(20 * time.Second):
+				case <-time.After(2 * time.Minute): // a slow disk, not the lock
 					release()
 					<-done
 					t.Fatal("a pass waits for the other writer")

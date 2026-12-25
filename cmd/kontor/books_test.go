@@ -103,7 +103,7 @@ func (l lockTaker) Chapters(context.Context, string) ([]model.Chapter, error) {
 	go l.a.changes.Alone(func() error { close(l.taken); return nil })
 	select {
 	case <-l.taken:
-	case <-time.After(10 * time.Second):
+	case <-time.After(waitLimit):
 	}
 	return nil, nil
 }

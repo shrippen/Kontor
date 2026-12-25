@@ -65,10 +65,17 @@ func (w intake) rescan(t *testing.T) {
 	}
 }
 
+// fixed waits for the run as AwaitFix does, but looks more often than twice a second.
+func (w intake) fixed() {
+	for w.in.Fixes.Busy(askFix, novels) {
+		time.Sleep(time.Millisecond)
+	}
+}
+
 // ended waits for the run and says what became of it.
 func (w intake) ended(t *testing.T) string {
 	t.Helper()
-	w.AwaitFix(t.Context(), novels)
+	w.fixed()
 	now, err := w.Fixing(novels)
 	if err != nil || now.Running {
 		t.Fatalf("%+v %v", now, err)

@@ -2,6 +2,6 @@
 
 package inbox
 
-// raceSlowdown is how much slower the race detector makes the code, mostly the
-// database here.
-const raceSlowdown = 20
+// raced says that the race detector runs: what takes how long is not
+// measured then.
+const raced = true

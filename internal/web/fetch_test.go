@@ -123,7 +123,7 @@ func supplied(t *testing.T) *httptest.Server {
 		cancel()
 		<-done
 	})
-	supplies[d] = supply
+	keep(t, supplies, d, supply)
 	return serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 }
 
