@@ -201,10 +201,14 @@ func (r inboxRow) shown() []inbox.Warning {
 	})
 }
 
-// Also are the warnings of a folder its label does not say.
+// Also are what a row says beside its label: the further warnings, a problem
+// they push off the label, and why the button for all passes a ready one by.
 func (r inboxRow) Also() (keys []string) {
-	label := r.Label()
-	for _, w := range r.shown() {
+	label, warnings := r.Label(), r.shown()
+	if r.hidesProblem(warnings) {
+		keys = append(keys, "inbox.problem")
+	}
+	for _, w := range warnings {
 		// A shut library is told once above the list.
 		if w == inbox.WarnShut {
 			continue
@@ -213,7 +217,19 @@ func (r inboxRow) Also() (keys []string) {
 			keys = append(keys, one.Key)
 		}
 	}
+	if r.Music.Prepared() && r.Music.Stage() == model.StageReady {
+		keys = append(keys, "inbox.single")
+	}
 	return keys
+}
+
+// hidesProblem says whether a warning leads the label of a folder whose problem
+// nothing was tried for, and none of them tells it: an album there already does.
+func (r inboxRow) hidesProblem(warnings []inbox.Warning) bool {
+	if r.Music.Problem == "" || r.Music.Attempted() || len(warnings) == 0 {
+		return false
+	}
+	return !slices.Contains(warnings, inbox.WarnThere) && !slices.Contains(warnings, inbox.WarnTaken)
 }
 
 // Shut says whether the album may lie in a library folder nobody may read.

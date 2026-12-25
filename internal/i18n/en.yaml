@@ -490,6 +490,7 @@ inbox.label.joins: "completes"
 inbox.label.shut: "maybe there already"
 inbox.why.shut: "Kontor may not read a folder of the library; the album may lie in it already"
 inbox.libshut: "Not read in full"
+inbox.single: "store one by one"
 inbox.label.damaged: damaged
 inbox.label.mixed: mixed folder
 inbox.label.there: twice

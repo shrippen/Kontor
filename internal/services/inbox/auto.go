@@ -234,8 +234,12 @@ const (
 )
 
 // Attempted says whether the folder's problem is one of work tried on the album,
-// not of its search, nor why a pass left it.
+// not of its search, nor why a pass left it, nor what an import left behind.
 func (r Result) Attempted() bool {
+	if r.Problem == leftProblem {
+		return false
+	}
+
 	what, _, _ := strings.Cut(r.Problem, ":")
 	return slices.Contains([]string{workImport, workPreview, workMove, workDelete, workSplit}, what)
 }

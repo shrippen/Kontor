@@ -76,6 +76,10 @@ func (r Result) AtOnce() bool {
 	return (lane == autoLane || lane == previewLane) && len(r.Warnings()) == 0
 }
 
+// Prepared says whether the folder lies in prepare: the one button for all
+// takes none of those, unlike what else is ready there.
+func (r Result) Prepared() bool { return waits(r.Folder) }
+
 // Warnings are those that hold for the folder, the most serious first; none
 // once its import stands.
 func (r Result) Warnings() (out []Warning) {

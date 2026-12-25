@@ -490,6 +490,7 @@ inbox.label.joins: "ergänzt"
 inbox.label.shut: "vielleicht schon da"
 inbox.why.shut: "Kontor darf einen Ordner der Bibliothek nicht lesen; das Album könnte dort schon liegen"
 inbox.libshut: "Nicht ganz eingelesen"
+inbox.single: "einzeln einlagern"
 inbox.label.damaged: beschädigt
 inbox.label.mixed: mehrere Alben
 inbox.label.there: doppelt

@@ -129,3 +129,17 @@ func TestFulls(t *testing.T) {
 		}
 	}
 }
+
+// What an import left behind on purpose is no failed try.
+func TestAttempted(t *testing.T) {
+	for problem, want := range map[string]bool{
+		"import: no space": true,
+		"preview: gone":    true,
+		leftProblem:        false,
+		errNoNames.Error(): false,
+	} {
+		if got := (Result{Found: model.Found{Problem: problem}}).Attempted(); got != want {
+			t.Errorf("%q: attempted %v", problem, got)
+		}
+	}
+}
