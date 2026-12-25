@@ -3,6 +3,7 @@ package watch
 import (
 	"cmp"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -178,12 +179,23 @@ func (s *Service) shown(credits []model.Credit, now time.Time) (watched []model.
 	if err != nil {
 		return
 	}
-	dates, err := s.store.Dates()
+	dates, err := s.store.Dates(groupIDs(slices.Collect(maps.Values(groups))...))
 	if err != nil {
 		return
 	}
 	fresh, announced = checks.ShownNews(watched, groups, known, dates)
 	return
+}
+
+// groupIDs are the release groups in the lists.
+func groupIDs(lists ...[]model.ReleaseGroup) []string {
+	var out []string
+	for _, list := range lists {
+		for _, g := range list {
+			out = append(out, g.ID)
+		}
+	}
+	return out
 }
 
 // basis reads what news are picked from.
@@ -346,7 +358,7 @@ func (s *Service) Discography(id string) (Discography, error) {
 	if err != nil {
 		return out, err
 	}
-	dates, err := s.store.Dates()
+	dates, err := s.store.Dates(groupIDs(groups))
 	if err != nil {
 		return out, err
 	}
