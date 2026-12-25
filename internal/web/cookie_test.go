@@ -118,3 +118,32 @@ func TestCookieSignOutBoth(t *testing.T) {
 		}
 	}
 }
+
+// A neighbour may put a cookie of the same name first; signing out still ends
+// the real sign-in.
+func TestCookieSignOutSameName(t *testing.T) {
+	server := site(t)
+	for _, c := range []struct {
+		by, signedBy scheme // how one signs out, and where the cookie came from
+	}{{overHTTP, overHTTP}, {overHTTPS, overHTTPS}, {overHTTPS, overHTTP}} {
+		real := signedInBy(t, server, c.signedBy)
+		planted := &http.Cookie{Name: real.Name, Value: "planted"}
+		ask(t, server, c.by, http.MethodPost, "/abmelden", nil, planted, real)
+
+		if got := ask(t, server, c.signedBy, http.MethodGet, "/", nil, real).StatusCode; got != http.StatusSeeOther {
+			t.Errorf("%s after signing out over %s: %d", real.Name, c.by, got)
+		}
+	}
+}
+
+// Nor does such a cookie lock the owner out.
+func TestCookieReadSameName(t *testing.T) {
+	server := site(t)
+	for by, name := range map[scheme]string{overHTTP: plainCookie, overHTTPS: hostCookie} {
+		planted := &http.Cookie{Name: name, Value: "planted"}
+		real := &http.Cookie{Name: name, Value: tokens[server]}
+		if got := ask(t, server, by, http.MethodGet, "/", nil, planted, real).StatusCode; got != http.StatusOK {
+			t.Errorf("%s behind a planted one over %s: %d", name, by, got)
+		}
+	}
+}

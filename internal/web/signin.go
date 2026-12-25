@@ -56,11 +56,14 @@ type signInData struct {
 
 // signedIn tells whether the request carries a valid sign-in.
 func (s *server) signedIn(r *http.Request) (bool, error) {
-	cookie, _ := r.Cookie(sessionName(r))
-	if cookie == nil {
-		return s.auth.SignedIn("")
+	// Any of that name counts: a neighbour can put one of its own first,
+	// e.g. a subdomain over HTTP, which must not lock the owner out.
+	for _, cookie := range r.CookiesNamed(sessionName(r)) {
+		if ok, err := s.auth.SignedIn(cookie.Value); ok || err != nil {
+			return ok, err
+		}
 	}
-	return s.auth.SignedIn(cookie.Value)
+	return false, nil
 }
 
 // signInPage sends who is signed in already to the shelf, as the page
@@ -121,9 +124,9 @@ func (s *server) signOut(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, signInPath, http.StatusSeeOther)
 }
 
-// endSession ends the sign-in of the cookie with this name and removes it.
+// endSession ends the sign-in of every cookie with this name and removes it.
 func (s *server) endSession(w http.ResponseWriter, r *http.Request, name string) error {
-	if cookie, _ := r.Cookie(name); cookie != nil {
+	for _, cookie := range r.CookiesNamed(name) {
 		if err := s.auth.SignOut(cookie.Value); err != nil {
 			return err
 		}
