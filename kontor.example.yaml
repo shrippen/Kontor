@@ -39,7 +39,9 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # ASIN, and this country, to Audible (its own search, not
 # documented) and to audnex.us. The button for MusicBrainz sends the first
 # author and the title there, then the number of the release you choose, without
-# the country. Nothing else is sent. The cover of the book you choose at Audible
+# the country. With it, only the number of that release, or of its release
+# group, goes to coverartarchive.org, which leads on to archive.org, for the
+# cover. Nothing else is sent. The cover of the book you choose at Audible
 # comes from Amazon.
 #
 # Each library needs paths of its own, written as those of the music at the
