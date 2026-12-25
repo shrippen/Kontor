@@ -169,6 +169,7 @@ type bookRelease struct {
 	bookFields
 	Relations []relation `json:"relations"`
 	Group     struct {
+		ID        string     `json:"id"`
 		Relations []relation `json:"relations"`
 	} `json:"release-group"`
 	Media []struct {
@@ -210,29 +211,35 @@ func (r bookRelease) tracks() []bookTrack {
 // Release, and as there the answer may have another ID: of merged releases.
 //
 // The book has no ASIN: that of MusicBrainz is of Amazon's CDs, not of Audible.
-// It has no cover either.
-func (c *Client) Book(ctx context.Context, id string) (model.Book, model.BookChapters, error) {
+// It has no cover either: that lies in the Cover Art Archive, under id or
+// under the ID of the release group, which comes along; "" if none is named.
+func (c *Client) Book(ctx context.Context, id string) (model.Book, model.BookChapters, string, error) {
 	id, ok := ReleaseID(id)
 	if !ok {
-		return model.Book{}, model.BookChapters{}, fmt.Errorf("%w: %q", ErrID, id)
+		return model.Book{}, model.BookChapters{}, "", fmt.Errorf("%w: %q", ErrID, id)
 	}
 
 	query := url.Values{"fmt": {"json"}, "inc": {bookIn}}
 	data, err := c.get(ctx, c.base+"/release/"+id+"?"+query.Encode())
 	if err != nil {
-		return model.Book{}, model.BookChapters{}, fmt.Errorf("book %s: %w", id, err)
+		return model.Book{}, model.BookChapters{}, "", fmt.Errorf("book %s: %w", id, err)
 	}
 	var release bookRelease
 	if err := json.Unmarshal(data, &release); err != nil {
-		return model.Book{}, model.BookChapters{}, fmt.Errorf("read book %s: %w: %w", id, ErrAnswer, err)
+		return model.Book{}, model.BookChapters{}, "", fmt.Errorf("read book %s: %w: %w", id, ErrAnswer, err)
 	}
 	if strings.TrimSpace(release.Title) == "" {
-		return model.Book{}, model.BookChapters{}, fmt.Errorf("book %s: %w", id, errNoTitle)
+		return model.Book{}, model.BookChapters{}, "", fmt.Errorf("book %s: %w", id, errNoTitle)
 	}
 
 	book, chapters := release.book(), release.chapters()
 	book.Narrators, book.Series, book.Length = release.narrators(book.Narrators), release.series(), chapters.Length
-	return book, chapters, nil
+
+	group := release.Group.ID
+	if !ValidID(group) {
+		group = ""
+	}
+	return book, chapters, group, nil
 }
 
 // narrators adds to those of the credit whoever speaks on the release or on

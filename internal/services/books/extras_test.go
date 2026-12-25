@@ -13,6 +13,7 @@ import (
 
 	"kontor/internal/drivers/audible"
 	"kontor/internal/drivers/audnexus"
+	"kontor/internal/drivers/coverart"
 	"kontor/internal/model"
 	"kontor/internal/testkit"
 )
@@ -178,7 +179,7 @@ func TestAudibleExtrasFail(t *testing.T) {
 	w, answers := asking(t)
 	for err, want := range map[error][2]string{
 		audible.ErrBusy:          {"busy", "busy"},
-		audible.ErrPicture:       {"picture", "picture"},
+		coverart.ErrPicture:      {"picture", "picture"},
 		audnexus.ErrUnknown:      {"unknown", ""}, // no chapters there is no failure
 		context.DeadlineExceeded: {"away", "away"},
 	} {

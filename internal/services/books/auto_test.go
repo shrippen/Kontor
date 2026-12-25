@@ -62,7 +62,7 @@ func (w intake) serve(t *testing.T, answers *shop) {
 	if answers.book.Length == 0 {
 		answers.book.Length = time.Minute
 	}
-	w.in.Asks, w.in.Audible, w.in.Audnexus = jobs.New(), answers, answers
+	w.in.Asks, w.in.Audible, w.in.Audnexus, w.in.Covers = jobs.New(), answers, answers, answers
 	w.UseChapters(noChapters{})
 	for _, lib := range w.shelves {
 		lib.Shop = "uk"

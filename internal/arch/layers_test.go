@@ -68,6 +68,7 @@ var allowed = map[string][]string{
 	"internal/drivers/discogs":     {},
 	"internal/drivers/audnexus":    {},
 	"internal/drivers/audible":     {},
+	"internal/drivers/coverart":    {},
 	"internal/drivers/rsync":       {},
 
 	"internal/checks": {"internal/wrkit"},
