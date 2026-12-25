@@ -6,7 +6,7 @@
 <p class="sub">{{t $l "care.readonly"}} <a href="{{shelfURL .Library}}">{{t $l "care.books"}}</a></p>
 {{if .Gaps.Partial}}<p class="callout callout-warn" role="status">{{t $l "care.partial"}}</p>{{end}}
 {{template "unread" (list $l "care.unread" .Gaps.Unread .Library)}}
-{{with .Blocks}}<div class="callout callout-warn"><p>{{t $l "care.blocks"}}</p><ul class="reasons">{{range .}}<li>{{template "some" (list $l .Folders $lib)}}. {{t $l (print "arrival.held." .Why ".why")}}</li>{{end}}</ul></div>{{end}}
+{{with .Blocks}}<div class="callout callout-warn"><p>{{t $l "care.blocks"}}</p><ul class="reasons">{{range .}}<li>{{if .Files}}{{template "some" (list $l .Files "")}}{{else}}{{template "some" (list $l .Folders $lib)}}{{end}}. {{t $l (print "arrival.held." .Why ".why")}}</li>{{end}}</ul></div>{{end}}
 {{if .Refused}}<p class="callout callout-warn" role="status">{{t $l (print "care.refused." .Refused)}}</p>{{end}}
 {{$back := .Back}}{{with .Fix}}{{if .Running}}<section class="callout" data-scan="{{careURL $lib}}/stand" aria-live="polite" data-of="{{t $l "care.fix.of" "%r" "%t"}}" data-done="{{t $l "care.fix.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar"><i style="--p:{{percent .Seen .Total}}%"></i></div>

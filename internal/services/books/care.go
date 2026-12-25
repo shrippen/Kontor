@@ -64,7 +64,7 @@ func (s *Service) Found() (map[string]model.Count, error) {
 			kinds[h.Book.Folder] = append(kinds[h.Book.Folder], h.Kind)
 		}
 		for _, block := range blocks {
-			for _, folder := range block.Folders {
+			for _, folder := range slices.Concat(block.Folders, block.Files) {
 				if kinds[folder] == nil { // it counts, but lacks neither folder nor cover
 					kinds[folder] = []model.HintKind{}
 				}

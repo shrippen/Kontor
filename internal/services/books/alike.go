@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 
@@ -37,6 +38,7 @@ type Block struct {
 	Library string
 	Why     model.BookHeld // HeldCare, HeldName or HeldAuthor
 	Folders []string
+	Files   []string // instead of folders: those the catalogue does not have, so no page shows them
 }
 
 // shownBlocks is how many of them the page of a waiting book names; upkeep has all.
@@ -74,35 +76,59 @@ func (l *shelf) judge(card model.BookEntry) (out *unclear, why model.BookHeld, e
 }
 
 // locked are files that may be a book though Kontor cannot hear them.
-var locked = []string{".aax", ".aa", ".mp4"}
+var locked = []string{".aax", ".aaxc", ".aa", ".m4p", ".mp4"}
 
-// silent are the folders with such files and no audio, which the catalogue does not
-// have. Only names tell of them, and each may be that of the author or the title:
+// unheard are the locked files of a library, which the catalogue does not have.
+type unheard struct {
+	unclear []unclear
+	named   []string // with a name that is not UTF-8, so nothing to compare
+}
+
+// silent finds the folders with locked files and no audio. Only names tell of them, and
+// each may be that of the author or the title:
 //
 //	Ann Lee/2020 - Fog/x.aax    any by Ann Lee, any "Fog"
-func silent(library string, bare map[string][]model.File) (out []unclear) {
-	for folder, list := range bare {
-		var names []string
-		if folder != "." {
-			names = strings.Split(folder, "/")
-		}
-		one := unclear{library: library, writers: writersOf(names)}
-		for _, file := range list {
-			end := path.Ext(file.Name)
-			if !hidden(file) && slices.Contains(locked, strings.ToLower(end)) {
-				names = append(names, strings.TrimSuffix(file.Name, end))
-				one.folder = cmp.Or(one.folder, path.Join(folder, file.Name)) // no page shows it: say which file
+func silent(library string, folders ...map[string][]model.File) (out unheard) {
+	for _, some := range folders {
+		for folder, list := range some {
+			files := lockedIn(list)
+			if len(files) == 0 || sounds(list) {
+				continue
 			}
+			at := path.Join(folder, files[0]) // no page shows it: say which file
+			if !utf8.ValidString(folder + strings.Join(files, "")) {
+				out.named = append(out.named, strings.ToValidUTF8(at, "\ufffd"))
+				continue
+			}
+			out.unclear = append(out.unclear, byNames(library, folder, at, files))
 		}
-		if one.folder == "" {
-			continue
-		}
-		for _, name := range names {
-			one.titles = append(one.titles, words(name))
-		}
-		out = append(out, one)
 	}
-	slices.SortFunc(out, func(a, b unclear) int { return cmp.Compare(a.folder, b.folder) })
+	slices.Sort(out.named)
+	slices.SortFunc(out.unclear, func(a, b unclear) int { return cmp.Compare(a.folder, b.folder) })
+	return out
+}
+
+func lockedIn(list []model.File) (out []string) {
+	for _, file := range list {
+		if !hidden(file) && slices.Contains(locked, strings.ToLower(path.Ext(file.Name))) {
+			out = append(out, file.Name)
+		}
+	}
+	return out
+}
+
+func byNames(library, folder, at string, files []string) unclear {
+	out := unclear{library: library, folder: at}
+	if folder != "." {
+		names := strings.Split(folder, "/")
+		out.writers = writersOf(names)
+		for _, name := range names {
+			out.titles = append(out.titles, words(name))
+		}
+	}
+	for _, name := range files {
+		out.titles = append(out.titles, words(strings.TrimSuffix(name, path.Ext(name))))
+	}
 	return out
 }
 
@@ -189,7 +215,10 @@ func (r *round) add(lib *shelf, cards []model.BookEntry) error {
 		}
 	}
 	if found := lib.silent.Load(); found != nil {
-		r.unclear = append(r.unclear, *found...)
+		r.unclear = append(r.unclear, found.unclear...)
+		if len(found.named) > 0 {
+			r.blocks = append(r.blocks, Block{Library: lib.Name, Why: model.HeldName, Files: found.named})
+		}
 	}
 	own := slices.DeleteFunc(slices.Clone(r.blocks), func(b Block) bool { return b.Library != lib.Name })
 	lib.blocks.Store(&own)
@@ -219,8 +248,9 @@ func (s *Service) Blocks(library string) ([]Block, error) {
 
 // String names the first of the books.
 func (b Block) String() string {
-	out := b.Library + ": " + strings.Join(b.Folders[:min(len(b.Folders), shownBlocks)], ", ")
-	if more := len(b.Folders) - shownBlocks; more > 0 {
+	all := slices.Concat(b.Folders, b.Files)
+	out := b.Library + ": " + strings.Join(all[:min(len(all), shownBlocks)], ", ")
+	if more := len(all) - shownBlocks; more > 0 {
 		out += fmt.Sprintf(" (+%d)", more)
 	}
 	return strings.ToValidUTF8(out, "\ufffd")

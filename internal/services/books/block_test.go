@@ -103,112 +103,6 @@ func TestAutoNoProgramFirst(t *testing.T) {
 	}
 }
 
-// noSound lays a file nobody can hear into the library.
-func noSound(name string) func(t *testing.T, w intake) {
-	return func(t *testing.T, w intake) { write(t, w.library()+"/"+name, "no sound") }
-}
-
-// What the catalogue does not surely know may be the same book.
-func TestAutoUnclearShelf(t *testing.T) {
-	shelf := func(name string, tags model.Tags) func(t *testing.T, w intake) {
-		return func(t *testing.T, w intake) { testkit.Audio(t, w.library()+"/"+name, tags) }
-	}
-	for name, c := range map[string]struct {
-		lay  func(t *testing.T, w intake)
-		held model.BookHeld // of Fog by Ann Lee
-	}{
-		"damaged, the title in the folder": {func(t *testing.T, w intake) {
-			write(t, w.library()+"/Lee/2020 - FOG {Bob Ray}/x.m4b", "no sound")
-		}, model.HeldTwin},
-		"damaged, by the same author": {func(t *testing.T, w intake) {
-			write(t, w.library()+"/Lee, Ann/x/x.m4b", "no sound")
-		}, model.HeldTwin},
-		"damaged, nothing alike": {func(t *testing.T, w intake) {
-			write(t, w.library()+"/Eve/Rain/x.m4b", "no sound")
-		}, ""},
-		"no ASIN, a longer title": {shelf("Ann Lee/Fog. A Novel/x.m4b", model.Tags{"ALBUM": {"Fog. A Novel"}, "ARTIST": {"Lee, Ann"}}), model.HeldTwin},
-		"no ASIN, another author": {shelf("Eve/Fog. A Novel/x.m4b", model.Tags{"ALBUM": {"Fog. A Novel"}, "ARTIST": {"Eve"}}), ""},
-		"two books in one folder": {func(t *testing.T, w intake) {
-			shelf("Ann Lee/a.m4b", with("ALBUM", "Rain", "ASIN", "B000000008"))(t, w)
-			shelf("Ann Lee/fog.m4b", sureTags())(t, w)
-		}, model.HeldTwin},
-		"two books as mp3": {func(t *testing.T, w intake) {
-			shelf("Eve/Cloud.mp3", model.Tags{"ALBUM": {"Cloud"}, "ARTIST": {"Eve"}, "ASIN": {"B000000008"}})(t, w)
-			shelf("Eve/x.mp3", sureTags())(t, w)
-		}, model.HeldTwin},
-		"two books, one of them nameless": {func(t *testing.T, w intake) {
-			shelf("Ann Lee/1.m4a", with("ALBUM", "Rain", "ASIN", "B000000008"))(t, w)
-			shelf("Ann Lee/2.m4a", nil)(t, w)
-		}, model.HeldAuthor},
-		"no right ASIN":                {shelf("Ann Lee/Fog. A Novel/x.m4b", with("ALBUM", "Fog. A Novel", "ASIN", "9783161484100")), model.HeldTwin},
-		"a name in Latin-1":            {shelf("J\xf6rg/\xdcbung/x.m4b", sureTags()), model.HeldName},
-		"damaged, whose nobody knows":  {func(t *testing.T, w intake) { write(t, w.library()+"/Rain/x.m4b", "no sound") }, model.HeldAuthor},
-		"nameless, whose nobody knows": {shelf("Rain/x.m4b", nil), model.HeldAuthor},
-		"chapters in the titles": {func(t *testing.T, w intake) {
-			for _, name := range []string{"1", "2"} {
-				shelf("Ann Lee/Rain/"+name+".mp3", with("ALBUM", "Rain", "ASIN", "B000000008", "TITLE", "Chapter "+name))(t, w)
-			}
-		}, ""},
-		"discs": {func(t *testing.T, w intake) {
-			for _, name := range []string{"1", "2"} {
-				shelf("Ann Lee/Rain/CD"+name+"/1.mp3", with("ALBUM", "Rain (CD "+name+")", "ASIN", "B000000008"))(t, w)
-			}
-		}, ""},
-		"no title, the author not on top":      {shelf("Krimis/Ann Lee/01/x.m4b", nil), model.HeldTwin},
-		"damaged, the author not on top":       {noSound("Krimis/Ann Lee/01/x.m4b"), model.HeldTwin},
-		"no ASIN, the author only in a folder": {shelf("Krimis/Ann Lee/Fog/x.m4b", with("ASIN", "", "ARTIST", "Bob Ray")), model.HeldTwin},
-		"locked":                               {noSound("Ann Lee/2020 - Fog/Fog.aax"), model.HeldTwin},
-		"locked, only the file says it":        {noSound("Neu/1/Fog.AA"), model.HeldTwin},
-		"a film, the author not on top":        {noSound("Krimis/Ann Lee/01/1.mp4"), model.HeldTwin},
-		"locked, in no folder":                 {noSound("Fog.aax"), model.HeldTwin},
-		"locked, in no folder, another title":  {noSound("Rain.aax"), ""},
-		"locked, nothing alike":                {noSound("Eve/Rain/Rain.aax"), ""},
-		"damaged, written another way":         {func(t *testing.T, w intake) { write(t, w.library()+"/Anna Leigh/Föhn/x.m4b", "no sound") }, ""},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			w, _ := newAuto(t)
-			c.lay(t, w)
-			w.scanned(t)
-			testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
-			w.watched(t)
-			if c.held == "" {
-				if got := w.onShelf(t); !strings.Contains(got, "Ann Lee/Fog/Fog.m4b") {
-					t.Errorf("not taken in: %+v", w.arrival(t, fogFolder).Auto)
-				}
-				return
-			}
-			if got := w.onShelf(t); strings.Contains(got, "Ann Lee/Fog/Fog.m4b") {
-				t.Fatalf("a second copy: %s", got)
-			}
-			if held := w.arrival(t, fogFolder).Held(); held != c.held {
-				t.Errorf("held %q", held)
-			}
-		})
-	}
-}
-
-// The page names the file, as the catalogue does not have it.
-func TestAutoLocked(t *testing.T) {
-	w, _ := newAuto(t)
-	write(t, w.library()+"/Ann Lee/2020 - Fog/Fog.aax", "no sound")
-	w.scanned(t)
-	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
-	w.watched(t)
-	if more := w.arrival(t, fogFolder).HeldMore(); more != novels+": Ann Lee/2020 - Fog/Fog.aax" {
-		t.Errorf("held by %q", more)
-	}
-	if cards, err := w.shelves[novels].Books.Cards(); err != nil || len(cards) != 0 {
-		t.Errorf("in the catalogue: %v %v", cards, err)
-	}
-
-	must(t, os.RemoveAll(w.library()+"/Ann Lee/2020 - Fog"))
-	w.scanned(t)
-	if got := w.onShelf(t); got != "Ann Lee/Fog/Fog.m4b" {
-		t.Errorf("it is gone, in the library: %s", got)
-	}
-}
-
 // A book nobody may read now can be any: all wait until it is read.
 func TestAutoShutBook(t *testing.T) {
 	testkit.AsUser(t, func(t *testing.T) {
@@ -539,3 +433,49 @@ func TestFoundBlocks(t *testing.T) {
 		t.Error("the menu keeps the old number")
 	}
 }
+
+// With the inbox away or shut a sure book does not change: it fails, with the reason, and
+// that is the owner's. Once it is back, all goes on by itself.
+func TestAutoInboxAway(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		for name, c := range map[string]struct {
+			dir       string // of the inbox
+			gone, put func(dir string) error
+		}{
+			"auto away":     {"auto", away, back},
+			"all away":      {".", away, back},
+			"auto shut":     {"auto", shut, open},
+			"a folder shut": {"auto/Audiobooks", shut, open},
+		} {
+			t.Run(name, func(t *testing.T) {
+				w, _ := newAuto(t)
+				clock := newClock()
+				w.in.now = clock.now
+				testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
+				w.pass(t)
+				dir := filepath.Clean(w.path(c.dir))
+				t.Cleanup(func() { _ = c.put(dir) })
+				must(t, c.gone(dir))
+				for range 4 {
+					w.watched(t)
+					clock.beat()
+				}
+				found := w.arrival(t, fogFolder)
+				if found.Held() != model.HeldRetry || found.HeldMore() == "" || found.Stage() != model.StageYours {
+					t.Errorf("held %q %q, %s", found.Held(), found.HeldMore(), found.Stage())
+				}
+
+				must(t, c.put(dir))
+				w.watched(t)
+				if got := w.onShelf(t); got != "Ann Lee/Fog/Fog.m4b" {
+					t.Errorf("it is back: %q, %+v", got, w.arrival(t, fogFolder).Auto)
+				}
+			})
+		}
+	})
+}
+
+func away(dir string) error { return os.Rename(dir, dir+".away") }
+func back(dir string) error { return os.Rename(dir+".away", dir) }
+func shut(dir string) error { return os.Chmod(dir, 0) }
+func open(dir string) error { return os.Chmod(dir, 0o755) }

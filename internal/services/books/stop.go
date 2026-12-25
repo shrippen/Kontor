@@ -97,7 +97,7 @@ func stopOf(waiting []model.WaitingBook) (out model.BookTry) {
 //	it changed or is held by now         the next round, which says why
 //	its folder is taken                  after a short pause
 //	a fault of its own                   not with these files
-//	library, program or room missing     all after a short pause: looking costs little
+//	inbox, library, program, room gone   all after a short pause: looking costs little
 //	a full disk                          all after a pause that grows
 //	all else, maybe the book's own       all after a short pause, it after one that grows
 func (s *Service) failed(book model.WaitingBook, err error) (model.BookTry, error) {
@@ -115,7 +115,7 @@ func (s *Service) failed(book model.WaitingBook, err error) (model.BookTry, erro
 		failure.End = model.HeldTwin
 	case errors.Is(err, errDamaged):
 		failure.End = model.HeldFailed
-	case change.Unwritable(err), errors.Is(err, errNoRoom), errors.Is(err, errNoJoiner):
+	case change.Unwritable(err), errors.Is(err, errNoRoom), errors.Is(err, errNoJoiner), errors.Is(err, errInbox):
 		failure.Again, failure.Stop = soon, soon
 	case diskFull(err):
 		failure.Stops = 1 + s.stopsSoFar(book)

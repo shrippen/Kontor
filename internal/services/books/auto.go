@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"kontor/internal/drivers/audnexus"
+	"kontor/internal/files/scan"
 	"kontor/internal/files/watch"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -50,6 +52,8 @@ var (
 	errHeld = errors.New("the book is not sure any more")
 	// errMoving means somebody writes to the files; the next pass knows more.
 	errMoving = errors.New("the files of the book still change")
+	// errInbox means the inbox is away or shut, for all books: they wait until it is back.
+	errInbox = errors.New("the inbox cannot be read")
 )
 
 // auto is what the rounds share. No way out of a job may lead to the same one at once,
@@ -385,7 +389,10 @@ func (s *Service) takeSure(ctx context.Context, folder string) (model.WaitingBoo
 		return book, err
 	}
 	now := s.shelves[book.Library].unit(ctx, folder)
-	if now.err != nil || !now.quiet(time.Now().Add(-s.in.Quiet)) {
+	if now.err != nil {
+		return book, s.unseen(book, now.err)
+	}
+	if !now.quiet(time.Now().Add(-s.in.Quiet)) {
 		return book, errMoving
 	}
 	if err := s.trying(book); err != nil {
@@ -412,6 +419,17 @@ func (s *Service) takeSure(ctx context.Context, folder string) (model.WaitingBoo
 	}
 	slog.Info("audiobook import done", "folder", folder)
 	return book, nil
+}
+
+// unseen says why the folder of a book cannot be read: it alone went away, as when the
+// owner took it, or all of the inbox did, or nobody may look into it.
+func (s *Service) unseen(book model.WaitingBook, err error) error {
+	lib := s.shelves[book.Library]
+	there, look := scan.Exists(lib.Folders, model.Place{Root: model.RootInbox, Rel: lib.Inbox})
+	if errors.Is(err, fs.ErrNotExist) && look == nil && there {
+		return errMoving
+	}
+	return fmt.Errorf("%w: %w", errInbox, err)
 }
 
 // stillSure returns the book of a folder, or errHeld if anything holds it now.

@@ -1,7 +1,9 @@
 package web_test
 
 import (
+	"errors"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -109,6 +111,15 @@ func TestCareBlocks(t *testing.T) {
 	if body := a.page(t, "/wartung", "Hörbücher (1)"); strings.Contains(body, `class="empty`) {
 		t.Error("nothing to do, says upkeep")
 	}
+
+	// A locked file has no page to link to.
+	locked := filepath.Join(a.novels[model.RootLibrary], "\xdcbung/x.aax")
+	if err := errors.Join(os.Mkdir(filepath.Dir(locked), 0o755), os.WriteFile(locked, nil, 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	scanned(model.Tags{"ALBUM": {"Rain"}, "ARTIST": {"Eve"}, "ASIN": {"B000000008"}})
+	a.page(t, care, "<code>\ufffdbung/x.aax</code>. Der Name eines Ordners")
+	a.page(t, "/wartung", "Hörbücher (1)")
 }
 
 // Loose files beside a folder are told in the list, and taking them in asks first.
