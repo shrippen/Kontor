@@ -118,7 +118,7 @@ func TestFixTexts(t *testing.T) {
 	server, service, begin, root := fixing(t, map[string]string{
 		"Ann/A <1> & 2": "F\xfcr <b>K\xe4the</b>", "Ann/B": long + "M\xfcller", "Ann/C": "\x81\xfc", "Ann/D": "K\xe4se"})
 	const list = fixPage + "?art=book.desc"
-	body := says(t, server, list, "F\ufffdr &lt;b&gt;K\ufffdthe", "Für &lt;b&gt;Käthe", "Nebel. M\ufffdller", "Nebel. Müller", "ist nicht sicher", "außen vor: 1")
+	body := says(t, server, list, "F\ufffdr &lt;b&gt;K\ufffdthe", "Für &lt;b&gt;Käthe", "Nebel. M\ufffdller", "Nebel. Müller", "ist nicht sicher", "Ein Buch wartet auf dich")
 	form := picked(body)
 	if len(form["buch"]) != 3 {
 		t.Fatal(form)
@@ -178,7 +178,7 @@ func TestFixTextsPick(t *testing.T) {
 	server, _, _, _ := fixing(t, map[string]string{"Ann/A": "H\x00i\x00!\x00\x20\x00H\x00o\x00", "Ann/B": "\xfc K\xe4se" + strings.Repeat(" und", 99) + " M\xfcller"})
 	const list = fixPage + "?art=book.desc"
 	body := says(t, server, list, "UTF-16", "Hi! Ho", "Betroffene Zeichen: 3")
-	if strings.Count(body, "Hi! Ho") != 1 || strings.Count(body, "Ausgewählte speichern") != 2 {
+	if strings.Count(body, "Hi! Ho") != 1 || strings.Count(body, ">Ausgewählte speichern<") != 1 {
 		t.Error("shown as read, or one button")
 	}
 	if len(picked(body)["buch"]) != 2 {
@@ -200,9 +200,9 @@ func TestFixFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	const list = fixPage + "?art=book.folder"
-	body := folderList(t, server, "a.m4b → Fog.m4b", "Sea &lt;1&gt;", "Stunden dauern", "den Zugang zu den verschobenen", "audiobookshelf", "außen vor: 2")
+	body := folderList(t, server, "a.m4b → Fog.m4b", "Sea &lt;1&gt;", "Stunden dauern", "den Zugang zu den verschobenen", "audiobookshelf", "2 Bücher warten auf dich")
 	form := picked(body)
-	if len(form["buch"]) != 2 || strings.Count(body, "Ausgewählte verschieben") != 2 {
+	if len(form["buch"]) != 2 || strings.Count(body, ">Ausgewählte verschieben<") != 1 {
 		t.Fatal(form)
 	}
 	if body = says(t, server, list+"&haken=keine", "a.m4b → Fog.m4b"); len(picked(body)) != 0 {
@@ -250,7 +250,7 @@ func TestFixFoldersHeld(t *testing.T) {
 	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
-	body := folderList(t, server, "außen vor: 8", "<code>Ann/&lt;all&gt;.pdf</code><br>Betroffene Bücher (7):", "und 2 weitere",
+	body := folderList(t, server, "8 Bücher warten auf dich", "<code>Ann/&lt;all&gt;.pdf</code><br>Betroffene Bücher (7):", "und 2 weitere",
 		"lege sie in Ann/g/Audio", "nenne es author.png", "außerhalb von Ann,", "außerhalb von Bob,", "<code>Bob/.old/1.mp3</code>", "wohl ein eigenes Buch")
 	if strings.Count(body, "&lt;all&gt;.pdf") != 1 || len(picked(body)["buch"]) != 0 {
 		t.Error("named for each book, or offered")
@@ -448,7 +448,7 @@ func TestFixReturnKey(t *testing.T) {
 		body := says(t, server, fixPage+list)
 		_, form, _ := strings.Cut(body, `class="stack"`)
 		buttons := regexp.MustCompile(`<button[^>]*>`).FindAllString(form, -1)
-		if len(buttons) != 3 || strings.Contains(buttons[0], "confirm") || !strings.Contains(buttons[1], `name="confirm" value="1"`) || !strings.Contains(buttons[2], `name="confirm" value="1"`) {
+		if len(buttons) != 2 || strings.Contains(buttons[0], "confirm") || !strings.Contains(buttons[1], `name="confirm" value="1"`) {
 			t.Errorf("%s: %q", list, buttons)
 		}
 

@@ -20,8 +20,6 @@ type finding struct {
 }
 
 type upkeepData struct {
-	Albums   int // with at least one hint
-	Folders  int // without music
 	Checked  int // audio files checked for damage, of Files
 	Files    int
 	Findings []finding
@@ -57,16 +55,10 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	}
 
 	byKind := map[model.HintKind][]model.Hint{}
-	albums, bare := map[string]bool{}, map[string]bool{}
 	for _, h := range hints {
 		byKind[h.Kind] = append(byKind[h.Kind], h)
-		if h.Kind == model.HintBare {
-			bare[h.Card.Folder] = true
-			continue
-		}
-		albums[h.Card.Folder] = true
 	}
-	data := upkeepData{Albums: len(albums), Folders: len(bare), Music: music}
+	data := upkeepData{Music: music}
 	if data.Checked, data.Files, err = s.library.Checked(); err != nil {
 		s.fail(w, err)
 		return

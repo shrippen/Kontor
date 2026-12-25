@@ -206,7 +206,7 @@ func gapCases() []gapCase {
 			}
 		}, at: "/wartung", says: "<code>Ann/Sea</code>"},
 		{name: "music damaged", do: func(s sides) { s.file(s.music, "Ann/Fog/1.flac", "broken"); musicRead(s) }, at: "/wartung",
-			says: `Noch nicht ganz gelesene Alben: 1.`, listed: true, unread: true},
+			says: `Noch nicht ganz gelesene Alben: 1<`, listed: true, unread: true},
 		{name: "music cover unreadable", do: func(s sides) {
 			s.audio(s.music, "Ann/Fog/1.flac")
 			s.dangling(s.music, "Ann/Fog/cover.jpg")
@@ -232,7 +232,7 @@ func gapCases() []gapCase {
 			s.file(s.shelf, "Ann/Fog/cover.jpg", string(testkit.Cover(s.t)))
 			s.dangling(s.shelf, "Ann/Fog/desc.txt")
 			musicRead(s)
-		}, at: carePage, says: "Noch nicht ganz gelesene Bücher: 1."},
+		}, at: carePage, says: "Noch nicht ganz gelesene Bücher: 1<"},
 		{name: "books still reading", do: func(s sides) {
 			musicRead(s)
 			s.stall(s.shelf, "Ann/Fog", func() { s.readBooks(nil) }, func() bool {

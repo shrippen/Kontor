@@ -62,7 +62,7 @@ func TestBookCare(t *testing.T) {
 
 	const care = "/hoerbuecher/Novels%20&%20Plays/wartung"
 	for path, want := range map[string][]string{
-		care:                              {`aria-current="true">Hörbücher`, "gelesene Bücher: 1.", "?art=book.asin#liste"},
+		care:                              {`aria-current="true">Hörbücher`, "gelesene Bücher: 1<", "?art=book.asin#liste"},
 		"/hoerbuecher/Novels%20&%20Plays": {`/wartung">Wartung</a>`},
 		"/wartung":                        {`/wartung">Hörbücher`},
 		care + "?art=book.asin":           {`/buch/Ann/%23000%20%3Cb%3E%3F">`, "#000 &lt;b&gt;?</a>", "ab=200#liste", `aria-current="true"`},
@@ -78,7 +78,7 @@ func TestBookCare(t *testing.T) {
 		care + "?art=book.nopath":         {"<span>Lone</span>"},
 		care + "?art=book.cover":          {"<span>Bare</span>"},
 		care + "?art=book.desc":           {"<span>Old</span>"},
-		care + "?art=none&ab=-1":          {"Befunde bei"},
+		care + "?art=none&ab=-1":          {`id="liste"`},
 	} {
 		code, body := get(t, server, path, "de")
 		for _, text := range want {

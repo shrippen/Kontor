@@ -1,8 +1,9 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 {{template "care-head" (list $ (not $.Shut))}}
 {{if not .Music.Known}}<section id="grund">{{template "shut" $}}
-{{if .Music.Partial}}<p class="callout callout-warn" role="status">{{t $l "upkeep.partial"}}</p>{{end}}
-{{template "unread" (list $l "upkeep.partly" .Music.Unread "")}}</section>{{end}}
+{{$notes := list "unread.why"}}{{if .Music.Partial}}{{$notes = list "unread.why" "upkeep.partial"}}{{end}}
+{{if and .Music.Partial (not .Music.Unread)}}<p class="callout callout-warn" role="status">{{t $l "upkeep.partial"}}</p>{{end}}
+{{template "unread" (list $l "upkeep.partly" .Music.Unread "" $notes)}}</section>{{end}}
 
 {{if and $.Counted (not $.Menu.Upkeep.All)}}{{if .Why.Link}}{{template "empty" (list (t $l "upkeep.unread") .Why.Link (or .Why.Name (t $l "upkeep.why")))}}{{else}}{{template "empty" (list (t $l "upkeep.none") "/bibliothek" (t $l "nav.library"))}}{{end}}{{end}}
 
@@ -14,7 +15,6 @@
   </aside>
   <div class="filter-main">
     <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "care.findings"}}{{if .Findings}} ({{num $l (len .Findings)}}){{end}}</button></div>
-    {{if or .Albums .Folders}}<p class="sub">{{if .Albums}}{{t $l "upkeep.albums" (num $l .Albums)}}{{end}}{{if .Folders}}{{if .Albums}} · {{end}}<a href="/wartung?art=bare#liste">{{t $l "upkeep.folders" (num $l .Folders)}}</a>{{end}}</p>{{end}}
     {{if .Kind}}{{template "music-rows" (list $l .)}}{{end}}
     {{if .Files}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly") (t $l "upkeep.checked" (num $l .Checked) (num $l .Files)))}}{{else}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly"))}}{{end}}
   </div>
@@ -24,7 +24,7 @@
 {{/* music-rows lists the albums of the finding picked: (language, data). */}}
 {{define "music-rows"}}{{$l := index . 0}}{{with index . 1}}
 <section id="liste"><h2 class="h-label">{{t $l (print "hint." .Kind)}}</h2>
-  {{template "know" (list $l (t $l (print "hint." .Kind)) (t $l (print "hint." .Kind ".text")))}}
+  <details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l (print "hint." .Kind ".text")}}</p></details>
     {{$folders := or (eq .Kind "case") (eq .Kind "folder") (eq .Kind "rule")}}{{$rule := eq .Kind "rule"}}{{$twin := or (eq .Kind "twin") (eq .Kind "clash")}}
   <div class="table-wrap"><table class="table cards-sm">
   {{if eq .Kind "bare"}}

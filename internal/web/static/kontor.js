@@ -49,3 +49,16 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
   }
   setTimeout(look, 2000);
 });
+
+// The button of a list of ticks says how many are picked; without this script it
+// keeps its plain words.
+document.querySelectorAll("button[data-count]").forEach(function (button) {
+  if (button.dataset.counting) return; // the script comes with each list
+  button.dataset.counting = "1";
+  const form = button.form;
+  function count() {
+    button.textContent = button.dataset.count.replace("%s", form.querySelectorAll('input[name="buch"]:checked').length);
+  }
+  form.addEventListener("change", count);
+  count();
+});

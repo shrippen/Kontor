@@ -539,8 +539,8 @@ func TestUpkeepBare(t *testing.T) {
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)))
 
 	_, body := get(t, server, "/wartung", "de")
-	if !strings.Contains(body, "Ordner ohne Musik") || !strings.Contains(body, "Alben (1)") {
-		t.Errorf("no folder without music, or it counts as an album:\n%s", body)
+	if !strings.Contains(body, "Ordner ohne Musik<small>") {
+		t.Errorf("no folder without music:\n%s", body)
 	}
 	_, body = get(t, server, "/wartung?art=bare", "de")
 	if !strings.Contains(body, "<span>Old</span>") || !strings.Contains(body, `data-label="Dateien">3<`) {
