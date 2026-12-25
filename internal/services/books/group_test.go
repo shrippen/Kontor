@@ -144,3 +144,19 @@ func TestSeriesNames(t *testing.T) {
 		t.Errorf("a search for the series finds %d of 2", len(got))
 	}
 }
+
+// A search finds a title, an author and a narrator in either Unicode form.
+func TestFindForms(t *testing.T) {
+	const composed, decomposed = "M\u00f6we", "Mo\u0308we"
+	for stored, typed := range map[string]string{decomposed: composed, composed: decomposed} {
+		for field, book := range map[string]model.Book{
+			"title":    {Title: stored},
+			"author":   {Authors: []string{stored}},
+			"narrator": {Narrators: []string{stored}},
+		} {
+			if got := Find([]model.BookEntry{{Folder: "A", Book: book}}, Query{Text: typed}); len(got) != 1 {
+				t.Errorf("%s %+q, typed %+q: %d found", field, stored, typed, len(got))
+			}
+		}
+	}
+}

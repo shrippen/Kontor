@@ -73,7 +73,8 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Einstellungen** | Ordner, Schwelle, Quellen, Plugins, Navidrome (noch nicht skizziert) |
 
 Unter 640 px wandert die Navigation nach unten, Filter klappen hinter einen Knopf mit der Zahl der
-gesetzten (ohne Skripte bleiben sie offen), und die Albumdetails stehen unter der Liste.
+gesetzten (ohne Skripte bleiben sie offen), und die Albumdetails stehen unter der Liste. Bis 940 px
+stehen die Filter über der Sammlung, erst darüber daneben.
 
 ## Was Kante noch braucht
 
