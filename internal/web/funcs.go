@@ -22,6 +22,7 @@ var funcs = template.FuncMap{
 	"inLibrary":   libraryPlace,
 	"told":        func(lang i18n.Lang, text said) string { return text.in(lang) },
 	"title":       changeTitle,
+	"wish":        func(lang i18n.Lang, r historyRow) string { return r.in(lang) },
 	"line":        lineTitle,
 	"offs":        lineOffs,
 	"many":        func(lang i18n.Lang, key string, count int) string { return many(key, count).in(lang) },

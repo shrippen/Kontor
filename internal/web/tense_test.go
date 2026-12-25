@@ -6,6 +6,7 @@ import (
 	"html"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -18,6 +19,10 @@ import (
 // happened is what a page may say only of a change that is done.
 var happened = []string{"Geändert</h2>", "Ergänzt</h2>", "Angabe geändert", "Angaben geändert", "Angabe ergänzt", "Angaben ergänzt",
 	"Neu geschrieben", "Ergänzt wurde", "Ergänzt das Album", "Ersetzt hat das", "liegen im Papierkorb", "kam dafür"}
+
+// planTold is the plan right after the words that announce it, in the open: from
+// where to where files go, or the change in words.
+var planTold = regexp.MustCompile(`vorgesehen:</p>\s*(<div class="way"><p>|<p class="plan">)[^<]*\S`)
 
 // deeds adds to kinds those with a page of their own: what replaces an album,
 // and a text with its old version.
@@ -37,28 +42,36 @@ func deeds() map[string]model.Change {
 	return out
 }
 
-// Each page tells what a change did only when it is done: every kind in every
-// state, and the undo of each. All others say that it is or was a plan.
-func TestPageTense(t *testing.T) {
-	d := testkit.Database(t)
+// tensePage is the page of a change, and how it announces the plan; "" if done.
+type tensePage struct {
+	name, plan string
+	id         int64
+	undo       bool
+}
+
+// tensePages stores every kind of change in every state, and the undo of each.
+func tensePages(t *testing.T, d *sql.DB) (pages []tensePage) {
+	t.Helper()
 	plans := map[model.ChangeState]string{model.StateApplied: "", model.StatePlanned: "Das ist vorgesehen", model.StateRunning: "Das ist vorgesehen", model.StateReverting: "Das war vorgesehen",
 		model.StateUndone: "Das war vorgesehen", model.StateFailed: "Das war vorgesehen", model.StateStuck: "Das war vorgesehen"}
-	type page struct {
-		name, plan string
-		id         int64
-		undo       bool
-	}
-	var pages []page
 	for name, c := range deeds() {
 		for state, planned := range plans {
 			c.State = state
 			id := logged(t, d, c)
-			pages = append(pages, page{name + " " + string(state), planned, id, false})
+			pages = append(pages, tensePage{name + " " + string(state), planned, id, false})
 			undo := plan.Reverse(c)
 			undo.Library, undo.Undoes, undo.State = c.Library, id, state
-			pages = append(pages, page{"undo of " + name + " " + string(state), planned, logged(t, d, undo), true})
+			pages = append(pages, tensePage{"undo of " + name + " " + string(state), planned, logged(t, d, undo), true})
 		}
 	}
+	return pages
+}
+
+// Each page tells what a change did only when it is done: every kind in every
+// state, and the undo of each. All others say that it is or was a plan.
+func TestPageTense(t *testing.T) {
+	d := testkit.Database(t)
+	pages := tensePages(t, d)
 	server := historyOn(t, d)
 
 	for _, p := range pages {
@@ -67,14 +80,27 @@ func TestPageTense(t *testing.T) {
 		if code != http.StatusOK || strings.Contains(body, "vorgesehen") != (p.plan != "") || !strings.Contains(body, p.plan) {
 			t.Errorf("%s: %d, want %q", p.name, code, p.plan)
 		}
+		if p.plan != "" && !planTold.MatchString(body) {
+			t.Errorf("%s: nothing follows %q", p.name, p.plan)
+		}
+		if p.plan == "" && !p.undo {
+			continue
+		}
 		for _, claim := range happened {
-			if (p.plan != "" || p.undo) && strings.Contains(body, claim) {
+			if strings.Contains(body, claim) {
 				t.Errorf("%s: says %q", p.name, claim)
 			}
 		}
 	}
+}
+
+// Some of these pages word by word.
+func TestPageWords(t *testing.T) {
+	d := testkit.Database(t)
+	pages := tensePages(t, d)
+	server := historyOn(t, d)
 	for name, want := range map[string]string{"replaces applied": "„Ann/Old“ kam dafür in den Papierkorb.", "tags applied": "Die alte Fassung kam in den Papierkorb.", "tracks applied": "Ergänzt wurde das Album in Ann/Fog",
-		"replaces failed": "Dafür in den Papierkorb: „Ann/Old“", "tags planned": "Angabe zu ändern"} {
+		"replaces failed": "Dafür in den Papierkorb: „Ann/Old“", "tags planned": "Angabe zu ändern", "text undone": "Text von Sea neu speichern (1 Datei)", "text stuck": "Text von Sea neu speichern (1 Datei)", "words failed": "Liedtexte von Fog – Ann ändern (1 Datei)"} {
 		for _, p := range pages {
 			if p.name != name {
 				continue
@@ -158,9 +184,12 @@ func TestOwnFace(t *testing.T) {
 	put("Ann/A", "Other", "Ann")
 	put("Bob/x", "Sea", "Bob")
 	put("Cid/new", "Fog", "Cid")
+	titles := map[int64]string{}
 	move := func(title, from, to string, state model.ChangeState) int64 {
-		return logged(t, d, model.Change{Kind: model.ChangeMove, Library: library, Title: title, Folder: to, Replaces: from, State: state,
+		id := logged(t, d, model.Change{Kind: model.ChangeMove, Library: library, Title: title, Folder: to, Replaces: from, State: state,
 			Steps: []model.Step{{Kind: model.StepMove, From: at(model.RootLibrary, from+"/1.m4b"), To: at(model.RootLibrary, to+"/1.m4b")}}})
+		titles[id] = title
+		return id
 	}
 	want := map[int64]string{
 		move("Sea", "Bob/x", "Ann/A", model.StateFailed):      "Bob",
@@ -169,12 +198,17 @@ func TestOwnFace(t *testing.T) {
 		move("Sea", "Bob/x", "Ann/A", model.StateApplied):     "", // moved on since, and another came
 		move("Fog", "Cid/old", "Cid/new", model.StateApplied): "Cid",
 	}
-	want[logged(t, d, model.Change{Kind: model.ChangeImport, Library: library, Title: "Lost", Folder: "Ann/A", State: model.StateUndone})] = ""
+	lost := logged(t, d, model.Change{Kind: model.ChangeImport, Library: library, Title: "Lost", Folder: "Ann/A", State: model.StateUndone})
+	want[lost], titles[lost] = "", "Lost"
 
 	_, list := get(t, server, "/verlauf", "de")
 	for id, author := range want {
 		_, line, _ := strings.Cut(list, fmt.Sprintf(`<a href="/verlauf/%d">`, id))
 		line, _, _ = strings.Cut(line, "</small>")
+		// None of these books has a cover: its title stands in for it.
+		if before, _, _ := strings.Cut(list, fmt.Sprintf(`<a href="/verlauf/%d">`, id)); !strings.Contains(before[strings.LastIndex(before, "<li>"):], `<span class="cover-title" aria-hidden="true">`+titles[id]+"</span>") {
+			t.Errorf("change %d: no title %q in place of a cover", id, titles[id])
+		}
 		_, page := get(t, server, fmt.Sprint("/verlauf/", id), "de")
 		page, _, _ = strings.Cut(page, `<div class="change-sum"`)
 		_, page, _ = strings.Cut(page, "<main")

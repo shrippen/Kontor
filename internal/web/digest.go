@@ -133,7 +133,8 @@ func digestOf(c model.Change, steps []change.StepView) digest {
 	return withWay(out, c)
 }
 
-// withWay adds where the files go.
+// withWay adds where the files go. A change that edits in place has no way: its
+// page says in words what it is.
 func withWay(out digest, c model.Change) digest {
 	inPlace := c.Kind == model.ChangeEdit || c.Kind == model.ChangeText
 	for _, flow := range out.Flows {
