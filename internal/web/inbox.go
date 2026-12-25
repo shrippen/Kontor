@@ -61,7 +61,10 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	view.Pick = s.inbox.Writes()
 	view.Refused, view.Empty = s.inbox.Refused()
 	view.Stalled = s.inbox.Stalled()
-	view.Unlisted = s.inbox.Unlisted(results)
+	if view.Unlisted, err = s.inbox.Unlisted(results); err != nil {
+		s.fail(w, err)
+		return
+	}
 	s.inbox.AskRecheck() // for the next look: the cause may be gone
 	if why := r.URL.Query().Get(goneKey); why == goneAway || why == goneTyped || why == goneStored {
 		view.Gone = why

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"kontor/internal/model"
-	"kontor/internal/services/change"
 )
 
 // The searches below each take a second, MusicBrainz' rate: hence few
@@ -150,37 +149,124 @@ func TestDueRightBefore(t *testing.T) {
 	w.requests(t, now, 1)
 }
 
-// The page is told of a failing search: in the row, unless nothing tries it
-// again, and by name for a folder that has no row.
-func TestFailingIsSaid(t *testing.T) {
+// row is the page's row of the folder; unlisted the failing folders without one.
+func (w *waitWorld) shown(t *testing.T, folder string) (row Result, unlisted []string) {
+	t.Helper()
+	rows, err := w.Results()
+	must(t, err)
+	unlisted, err = w.Unlisted(rows)
+	must(t, err)
+	for _, r := range rows {
+		if r.Folder == folder {
+			row = r
+		}
+	}
+	return row, unlisted
+}
+
+// A new folder whose search fails is named until a search finds it an answer.
+func TestFailingNew(t *testing.T) {
+	t.Parallel()
+	w := newWait(t)
+	w.down = true
+	w.album(t, "prepare/New", "Sea")
+	now := w.requests(t, time.Now().Add(time.Minute), 1)
+	if _, unlisted := w.shown(t, ""); !slices.Equal(unlisted, []string{"prepare/New"}) {
+		t.Fatalf("unlisted %q", unlisted)
+	}
+
+	w.down = false
+	w.requests(t, now, 1)
+	if row, unlisted := w.shown(t, "prepare/New"); row.Folder == "" || row.Failed || len(unlisted) != 0 {
+		t.Errorf("still failing: %+v, unlisted %q", row, unlisted)
+	}
+}
+
+// A search by hand that fails leaves the date of the next one, as long as it
+// lies ahead; one that is answered ends the failure.
+func TestFailingByHand(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := newWait(t)
+	served(t, w.Service)
+	w.album(t, "prepare/Old", "Fog")
+	w.pass(t, time.Now().Add(time.Minute))
+
+	w.down = true
+	must(t, w.searchLocked(ctx, w.row(t, "prepare/Old")))
+	stored := w.row(t, "prepare/Old")
+	if row, _ := w.shown(t, "prepare/Old"); !row.Failed || !row.Next.Equal(stored.Searched.Add(w.rules.Again[0])) {
+		t.Errorf("failed %v, next %v", row.Failed, row.Next)
+	}
+
+	stored.Searched = stored.Searched.Add(-48 * time.Hour)
+	must(t, w.matches.Set(stored))
+	if row, _ := w.shown(t, "prepare/Old"); !row.Failed || !row.Next.IsZero() {
+		t.Errorf("overdue: failed %v, next %v", row.Failed, row.Next)
+	}
+
+	w.planned(t, "prepare/Old", time.Now().Add(time.Hour))
+	if row, _ := w.shown(t, "prepare/Old"); row.Failed {
+		t.Error("a preview holds the search back, yet it is said to go on")
+	}
+
+	w.down = false
+	must(t, w.searchLocked(ctx, stored))
+	if _, ok := w.lastMiss("prepare/Old"); ok {
+		t.Error("answered, yet still failing")
+	}
+}
+
+// A folder written to is searched again, whatever held it before.
+func TestFailingWritten(t *testing.T) {
 	t.Parallel()
 	w := newWait(t)
 	served(t, w.Service)
 	w.album(t, "prepare/Old", "Fog")
 	now := time.Now().Add(time.Minute)
 	w.pass(t, now)
+	w.planned(t, "prepare/Old", now.Add(time.Hour))
 
 	w.down = true
-	w.album(t, "prepare/New", "Sea")
-	now = now.Add(25 * time.Hour)
-	w.pass(t, now)
-	said := func(failed bool, unlisted ...string) {
-		t.Helper()
-		rows, err := w.Results()
-		must(t, err)
-		if len(rows) != 1 || rows[0].Failed != failed || !slices.Equal(w.Unlisted(rows), unlisted) {
-			t.Fatalf("rows %+v, unlisted %q", rows, w.Unlisted(rows))
-		}
+	w.album(t, "prepare/Old", "Fog again")
+	w.requests(t, now, 1)
+	if row, _ := w.shown(t, "prepare/Old"); !row.Failed {
+		t.Error("its failing search is not said")
 	}
-	said(true, "prepare/New")
+}
 
-	w.planned(t, "prepare/Old", now)
-	said(false, "prepare/New")
+// moved writes into the log that the files of a folder left it, as an import,
+// a split, a move or the trash does.
+func (w *waitWorld) moved(t *testing.T, folder string) {
+	t.Helper()
+	from := model.Place{Root: model.RootInbox, Rel: folder + "/01.flac"}
+	_, err := w.log.Add(model.Change{Kind: model.ChangeShelve, Origin: model.OriginOwner, State: model.StateApplied, Folder: folder, Created: time.Now(), Steps: []model.Step{
+		{Kind: model.StepMove, From: from, To: model.Place{Root: model.RootTrash, Rel: "x/01.flac"}},
+	}})
+	if err != nil {
+		t.Error(err)
+	}
+}
 
-	must(t, (change.Libraries{model.MusicLibrary: w.changes}).Adopt(model.MusicLibrary))
-	w.rules.Quiet = 0
-	must(t, w.shelveLocked(context.Background(), model.Found{Folder: "prepare/New"}, ask{kind: askTrash}))
-	said(false)
+// A folder whose files a change took is not named, also before the next pass,
+// and also when that happens while it is searched.
+func TestFailingMovedOn(t *testing.T) {
+	t.Parallel()
+	w := newWait(t)
+	w.down = true
+	w.album(t, "prepare/New", "Sea")
+	now := w.requests(t, time.Now().Add(time.Minute), 1)
+	w.moved(t, "prepare/New")
+	if _, unlisted := w.shown(t, ""); len(unlisted) != 0 {
+		t.Errorf("unlisted %q after the move", unlisted)
+	}
+
+	// It came back under that name and fails again, moved during the search.
+	w.onSearch = func() { w.moved(t, "prepare/New") }
+	w.requests(t, now, 1)
+	if _, unlisted := w.shown(t, ""); len(unlisted) != 0 {
+		t.Errorf("unlisted %q after a move during the search", unlisted)
+	}
 }
 
 // A folder that is gone is forgotten.
@@ -192,7 +278,9 @@ func TestFailingGone(t *testing.T) {
 
 	must(t, os.RemoveAll(filepath.Join(w.folders[model.RootInbox], "prepare/A00")))
 	w.requests(t, now, 0)
-	if got := w.Unlisted(nil); len(got) != 0 {
+	got, err := w.Unlisted(nil)
+	must(t, err)
+	if len(got) != 0 {
 		t.Errorf("unlisted %q", got)
 	}
 }

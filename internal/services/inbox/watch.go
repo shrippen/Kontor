@@ -229,6 +229,10 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 	if isBootleg(found.Folder) {
 		return notAsked, s.keepFound(ctx, found) // listed, never searched
 	}
+	taken, err := s.takenFrom(found.Folder)
+	if err != nil {
+		return notAsked, err
+	}
 	candidates, seen, err := s.look(ctx, found.Folder, askKept)
 	out := answered
 	switch {
@@ -241,7 +245,7 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 		}
 	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
-		s.miss(found, now)
+		s.miss(found, now, taken)
 		return missed, nil
 	}
 	s.unmiss(found.Folder)

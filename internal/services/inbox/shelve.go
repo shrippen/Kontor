@@ -199,7 +199,6 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 			return err
 		}
 	}
-	s.unmiss(f.Folder)
 	return s.matches.Drop([]string{f.Folder})
 }
 

@@ -138,6 +138,10 @@ func (s *Service) again(ctx context.Context, f model.Found, now time.Time) (outc
 // no search.
 func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time, tries int, fresh freshness) (outcome, error) {
 	before := f
+	taken, err := s.takenFrom(f.Folder)
+	if err != nil {
+		return notAsked, err
+	}
 	candidates, seen, err := s.look(ctx, f.Folder, fresh)
 	out := answered
 	switch {
@@ -147,7 +151,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 		f.Problem, out = err.Error(), notAsked
 	case err != nil:
 		slog.Warn("search inbox folder again", "folder", f.Folder, "err", err)
-		s.miss(before, now)
+		s.miss(before, now, taken)
 		return missed, nil
 	default:
 		f.Problem, f.Existing = "", ""

@@ -31,11 +31,12 @@ type misses struct {
 }
 
 type miss struct {
-	unit model.Found // what the folder held then
-	at   time.Time
+	unit  model.Found // what the folder held then
+	at    time.Time
+	taken int // changes that had taken files out of it before the search
 }
 
-func (s *Service) miss(unit model.Found, now time.Time) {
+func (s *Service) miss(unit model.Found, now time.Time, taken int) {
 	if !waits(unit.Folder) {
 		return
 	}
@@ -45,10 +46,17 @@ func (s *Service) miss(unit model.Found, now time.Time) {
 	if s.misses.by == nil {
 		s.misses.by = map[string]miss{}
 	}
-	s.misses.by[unit.Folder] = miss{unit, now}
+	s.misses.by[unit.Folder] = miss{unit, now, taken}
 }
 
-// unmiss forgets the failure of a folder: searched, moved or gone.
+// takenFrom is how many changes took files out of a folder; asked before a
+// search, so that one made while it runs counts.
+func (s *Service) takenFrom(folder string) (int, error) {
+	taken, err := s.changes.Taken([]string{folder})
+	return taken[folder], err
+}
+
+// unmiss forgets the failure of a folder: searched or gone.
 func (s *Service) unmiss(folder string) {
 	s.misses.mu.Lock()
 	defer s.misses.mu.Unlock()
@@ -129,7 +137,8 @@ func (s *Service) take(ctx context.Context, now time.Time, t turn) (outcome, boo
 }
 
 // sayMiss marks the row of a folder whose search failed, if it is searched
-// again by itself.
+// again by itself. Its date stays only while it lies ahead: after a search by
+// hand the next one by itself may be days away.
 func (s *Service) sayMiss(r *Result) error {
 	m, ok := s.lastMiss(r.Folder)
 	if !ok {
@@ -137,21 +146,33 @@ func (s *Service) sayMiss(r *Result) error {
 	}
 	// Written to since, or moved here: searched like a new one.
 	if !same(m.unit, r.Found) || r.Tries == unsearched {
-		r.Failed = true
+		r.Failed, r.Next = true, time.Time{}
 		return nil
 	}
 	// Due when its time comes: no preview, problem or sure release holds it.
 	due, err := s.due(r.Found, s.next(r.Found))
 	r.Failed = due
+	if !r.Next.After(time.Now()) {
+		r.Next = time.Time{}
+	}
 	return err
 }
 
 // Unlisted are the folders of prepare that have none of these rows, as their
-// search fails.
-func (s *Service) Unlisted(rows []Result) []string {
+// search fails. One whose files a change took since is left out: it is no
+// longer there, though no pass has seen that yet.
+func (s *Service) Unlisted(rows []Result) ([]string, error) {
 	listed := map[string]bool{}
 	for _, r := range rows {
 		listed[r.Folder] = true
 	}
-	return slices.DeleteFunc(s.missedFolders(), func(folder string) bool { return listed[folder] })
+	folders := slices.DeleteFunc(s.missedFolders(), func(folder string) bool { return listed[folder] })
+	taken, err := s.changes.Taken(folders)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(folders, func(folder string) bool {
+		m, ok := s.lastMiss(folder)
+		return !ok || taken[folder] != m.taken
+	}), nil
 }
