@@ -5,7 +5,6 @@
 {{with .Data.Gone}}<p class="callout callout-warn" role="status">{{t $l (print "arrival.gone." .)}}</p>{{end}}
 {{range .Data.Shut}}<p class="callout callout-warn">{{t $l "inbox.shut" .}}</p>{{end}}
 {{with .Data.Stalled}}<p class="callout callout-warn">{{t $l "inbox.stalled"}} {{.}}</p>{{end}}
-{{with .Data.Unlisted}}<details class="fold"><summary>{{t $l "inbox.unlisted" (num $l (len .))}}</summary><div class="body"><p>{{t $l "inbox.failed"}}</p><ul class="reasons">{{range .}}<li><code>{{.}}</code></li>{{end}}</ul></div></details>{{end}}
 {{if .Data.Empty}}<p class="callout callout-warn">{{t $l "inbox.newlibrary"}} <code>kontor adopt</code></p>
 {{else}}{{with .Data.Refused}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}{{end}}
 {{if $list.Books}}{{range .Data.Unready}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}{{end}}
@@ -16,7 +15,7 @@
 {{if .Data.Pick}}{{template "upload" (list $l .Data.Limit)}}{{end}}
 
 {{with $list}}
-{{if and (eq .Art "musik") (not .Music)}}<p>{{t $l "inbox.empty.music"}}</p>{{end}}
+{{if and (eq .Art "musik") (not .Music) (not $v.Data.Unlisted)}}<p>{{t $l "inbox.empty.music"}}</p>{{end}}
 {{if and (eq .Art "hoerbuecher") (not .Books)}}<p>{{t $l "inbox.empty.books"}}</p>{{end}}
 {{if .Ready}}<section id="bereit"><div class="page-head"><h2>{{t $l "inbox.block.ready"}}</h2>
   {{if and $v.Data.Pick .AtOnce}}<form method="post" action="/eingang/einlagern-alle"><input type="hidden" name="nur" value="warnlos">{{range .Picks}}<input type="hidden" name="pick" value="{{.}}">{{end}}<button class="btn btn-accent">{{t $l "inbox.storeall" (num $l (len .Picks))}}</button></form>{{end}}</div>
@@ -25,6 +24,7 @@
   <ul class="feed">{{range .Yours}}{{template "inbox-row" (list $v .)}}{{end}}</ul></section>{{end}}
 {{if .Working}}<details class="fold" id="arbeit" open><summary>{{t $l "inbox.block.working" (num $l (len .Working))}}</summary><ul class="feed">{{range .Working}}{{template "inbox-row" (list $v .)}}{{end}}</ul></details>{{end}}
 {{if .Stored}}<details class="fold"><summary>{{t $l "inbox.stored" (num $l (len .Stored))}}</summary><ul class="feed">{{range .Stored}}{{template "inbox-row" (list $v .)}}{{end}}</ul></details>{{end}}
+{{if ne .Art "hoerbuecher"}}{{with $v.Data.Unlisted}}<details class="fold"><summary>{{t $l "inbox.unlisted" (num $l (len .))}}</summary><div class="body"><p>{{t $l "inbox.failed"}}</p><ul class="reasons">{{range .}}<li><code>{{.}}</code></li>{{end}}</ul></div></details>{{end}}{{end}}
 {{end}}
 
 {{if and .Data.Results .Data.Pick}}<form id="many" class="bulk-bar inbox-many" method="post" action="/eingang/vorschau-alle"><span class="n" data-of="{{t $l "inbox.chosen" "%s"}}"></span><button class="btn btn-sm">{{t $l "inbox.previewmany"}}</button>
@@ -85,7 +85,7 @@
   {{if $v.Data.Pick}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Folder}}" form="many" aria-label="{{t $l "inbox.pick" .Folder}}"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7-8"/></svg></span></label>{{end}}
   {{template "row-cover" (list "" "")}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
-    <span class="meta">{{if $row.Path}}<code>{{dir .Folder}}</code> {{end}}{{if .Problem}}{{with .Shut}}{{t $l "inbox.shut" .}}{{else}}{{.Problem}}{{end}}{{else if and .Candidates (not .Bootleg)}}{{$best := index .Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{end}}{{range $row.Also}} · <b>{{t $l .}}</b>{{end}}</span></div>
+    <span class="meta">{{if $row.Path}}<code>{{dir .Folder}}</code> {{end}}{{if .Problem}}{{with .Shut}}{{t $l "inbox.shut" .}}{{else}}{{.Problem}}{{end}}{{else if and .Candidates (not .Bootleg)}}{{$best := index .Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{end}}{{range $row.Also}} · <b>{{t $l .}}</b>{{end}}</span>{{if and .Failed (not .Searching)}}<p class="sub">{{if .Next.IsZero}}{{t $l "inbox.failed"}}{{else}}{{t $l "inbox.failed.next" (when $l .Next)}}{{end}}</p>{{end}}</div>
   <span class="pill"{{with $label.State}} data-state="{{.}}"{{end}}>{{t $l $label.Key}}</span>
   <details class="actions"><summary class="btn btn-outline btn-sm">{{t $l $row.Button}}</summary></details>
   <div class="inbox-do stack"><p class="sub"><code>{{.Folder}}</code></p>
@@ -105,7 +105,7 @@
       <button class="btn btn-sm" data-preview>{{t $l "inbox.preview"}}</button></form>{{end}}
     {{with .Blocked}}<p class="sub">{{if and (eq . "unchecked") $v.Scan.Running}}{{t $l "inbox.blocked.reading"}}{{else}}{{t $l (print "inbox.blocked." .)}}{{end}}</p>{{end}}
     {{if and (eq .Stage "yours") (or (eq .Import "running") (eq .Import "reverting"))}}<p class="sub">{{t $l "inbox.hung"}}</p>{{end}}
-    {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if .Failed}}<p class="sub">{{if .Next.IsZero}}{{t $l "inbox.failed"}}{{else}}{{t $l "inbox.failed.next" (when $l .Next)}}{{end}}</p>{{else if not .Next.IsZero}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}
+    {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if and (not .Failed) (not .Next.IsZero)}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}
     {{if .Damaged}}<details class="fold" open><summary>{{t $l "inbox.damaged" (num $l (len .Damaged))}}</summary>
       <p class="callout callout-warn">{{t $l "inbox.damaged.hint"}}</p>
       <ul>{{range .Damaged}}<li><code>{{.File}}</code>: {{t $l (print "inbox.damaged." .What)}}</li>{{end}}</ul></details>{{end}}
