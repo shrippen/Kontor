@@ -48,10 +48,10 @@ func (s Settings) checkBackup(configDir string) error {
 		if err != nil {
 			return err
 		}
-		if within(other, backup) {
+		if within(other, backup) || sameAbove(other, backup) {
 			return fmt.Errorf("%s lies in %s", backupKey, name)
 		}
-		if within(backup, other) {
+		if within(backup, other) || sameAbove(backup, other) {
 			return fmt.Errorf("%s lies in %s", name, backupKey)
 		}
 	}
@@ -62,6 +62,25 @@ func (s Settings) checkBackup(configDir string) error {
 func within(outer, inner string) bool {
 	rel, err := filepath.Rel(outer, inner)
 	return err == nil && filepath.IsLocal(rel)
+}
+
+// sameAbove says whether outer is inner or a folder above it on the disk,
+// whatever their names: one mounted in two places has two.
+func sameAbove(outer, inner string) bool {
+	want, err := os.Stat(outer)
+	if err != nil {
+		return false
+	}
+	for {
+		if info, err := os.Stat(inner); err == nil && os.SameFile(want, info) {
+			return true
+		}
+		up := filepath.Dir(inner)
+		if up == inner {
+			return false
+		}
+		inner = up
+	}
 }
 
 // resolved is the absolute path with its links followed, as far as it is there:
