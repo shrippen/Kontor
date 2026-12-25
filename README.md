@@ -20,11 +20,13 @@ Ein fertiges Image gibt es noch nicht; gebaut wird aus dem Repo (amd64 und arm64
 
 ```sh
 docker build -t kontor .
-docker run -d --name kontor -p 8080:8080 -e PUID=1000 -e PGID=1000 -e TZ=Europe/Berlin \
+docker run -d --name kontor -p 127.0.0.1:8080:8080 -e PUID=1000 -e PGID=1000 -e TZ=Europe/Berlin \
   -v <Konfigurationsordner>:/config -v <Musikordner>:<Pfad wie in kontor.yaml> kontor
 ```
 
 Ins Konfigurationsverzeichnis gehört `kontor.yaml` (Vorlage `kontor.example.yaml`). Eingang, Bibliothek und Papierkorb liegen am besten in einem Volume. Ohne Container gilt der Ordner aus `KONTOR_CONFIG`, sonst `/config`; `make run` nimmt `./config`.
+
+**HTTPS:** Vor Kontor gehört ein Proxy mit eigenem Hostnamen (z. B. `kontor.example.org`). Er leitet an `127.0.0.1:8080` weiter, lässt `Host` unverändert, setzt `X-Forwarded-Proto: https` und überschreibt dabei einen Wert vom Client. Ohne HTTPS sind Passwort und Anmeldung im Netz mitlesbar. Ein eigener Hostname, weil Cookies je Hostname gelten, nicht je Port. Läuft der Proxy selbst im Container, teilt er statt `-p` ein Docker-Netz mit Kontor (Ziel `kontor:8080`).
 
 ## Benutzung
 
@@ -56,7 +58,7 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 
 **Künstler:** Unter „Neues“, Reiter „Beobachtet“, beobachtest du Künstler, Labels und Reihen (Vorschläge: die Favoriten des Benutzers `KONTOR_NAVIDROME_USER` in Navidrome und Albumkünstler mit mindestens 3 Alben, oder eine Suche bei MusicBrainz). Kontor fragt ihre Veröffentlichungen einmal am Tag und zeigt, was neu oder angekündigt ist und in der Bibliothek fehlt; je Künstler wählst du Arten, ab wann, und ob Kontor Neues nur meldet oder über ein Plugin sofort holt, samt Qualität. „Holen“ steht auch an jeder fehlenden Veröffentlichung. Das geht auch bei `read_only`. Sollen Meldungen hinausgehen (neue Veröffentlichungen, Treffer für Alben in `prepare`), steht die Adresse einer Apprise-API (`…/notify/<Schlüssel>`) oder eines Webhooks in `KONTOR_NOTIFY_URL`; sie ist ein Geheimnis und steht in keiner Datei. Ohne sie bleibt nur die Seite.
 
-**Nachschub:** Plugins liegen je in einem Ordner unter `plugins/` im Konfigurationsordner ([plugins/README.md](plugins/README.md)); der Reiter „Holen“ unter „Neues“ holt damit Alben. Geladenes prüft Kontor selbst (in `staging/`) und übergibt es an `auto` im Eingang; bei `read_only` wird nichts geholt. Anmeldungen und Einstellungen der Plugins stehen verschlüsselt in `kontor.db`, der Schlüssel nur in der Umgebung:
+**Nachschub:** Plugins liegen je in einem Ordner unter `plugins/` im Konfigurationsordner ([plugins/README.md](plugins/README.md)); der Reiter „Holen“ unter „Neues“ holt damit Alben. Geladenes prüft Kontor selbst (in `staging/`) und übergibt es an `auto` im Eingang; bei `read_only` wird nichts geholt. Anmeldungen und Einstellungen der Plugins stehen verschlüsselt in `kontor.db`, der Schlüssel nur in der Umgebung. Ein Plugin darf alles, was Kontor darf: nur installieren, wenn du dem Autor traust.
 
 | Variable | Inhalt |
 |---|---|
