@@ -162,6 +162,26 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 	return out, rows.Err()
 }
 
+// Taken counts for each folder the changes that took files out of it: an
+// import, a split, a move, the trash. A folder without one is missing.
+func (r *Changes) Taken(folders []string) (map[string]int, error) {
+	events, err := r.events(folders)
+	if err != nil {
+		return nil, err
+	}
+
+	out := map[string]int{}
+	for folder, list := range events {
+		for _, e := range list {
+			// What is only planned, or failed, or was taken back took nothing.
+			if e.out && e.state != model.StatePlanned && e.state != model.StateFailed && e.state != model.StateUndone {
+				out[folder]++
+			}
+		}
+	}
+	return out, nil
+}
+
 // InboxBusy returns a change of another library that is not over and touched
 // an inbox folder this one touches too, or 0. Those of the own library are
 // repaired before.

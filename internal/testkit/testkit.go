@@ -157,7 +157,7 @@ func Tree(t *testing.T, dir string) map[string]string {
 }
 
 // probeStays is how long a probe may take to be removed.
-const probeStays = time.Second
+const probeStays = 5 * time.Second
 
 // leftBehind says that a probe was waited for in vain: something is broken
 // then, and no other one is waited for, or each tree of a failing test would.

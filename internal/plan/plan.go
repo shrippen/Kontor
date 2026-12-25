@@ -294,8 +294,8 @@ func InLane(folder, lane string) model.Place {
 }
 
 // InTrash is where an inbox folder goes when it is thrown away. The name
-// is made from the time, as the number of the change is not known yet: no
-// other change takes the folder of the same name in the same second.
+// is made from the time, as the number of the change is not known yet; is it
+// taken, FreeTrash finds another.
 func InTrash(folder string, now time.Time) model.Place {
 	return model.Place{Root: model.RootTrash, Rel: path.Join(now.UTC().Format(trashStamp)+"-inbox", folder)}
 }

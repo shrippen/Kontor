@@ -474,6 +474,9 @@ inbox.others: Weitere
 inbox.searchmany: Jetzt suchen
 inbox.searching: "Wird gleich neu gesucht."
 inbox.next: "Nächste Suche: %s"
+inbox.failed: "Suche gescheitert; Kontor versucht es weiter."
+inbox.failed.next: "Suche gescheitert; nächste Suche: %s"
+inbox.unlisted: "Ordner, deren Suche scheitert: %s"
 inbox.hits: "Im Warteplatz (prepare) gefunden, bereit für die Vorschau:"
 inbox.source: Quelle
 inbox.source.url: "Adresse der Seite, von der das Album stammt"
