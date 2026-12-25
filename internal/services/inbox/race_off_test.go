@@ -2,5 +2,6 @@
 
 package inbox
 
-// raceSlowdown is 1 without the race detector.
-const raceSlowdown = 1
+// raced says that the race detector runs: what takes how long is not
+// measured then.
+const raced = false

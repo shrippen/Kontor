@@ -21,7 +21,7 @@ import (
 func TestShutPages(t *testing.T) {
 	d := testkit.Database(t)
 	novels, albums := repos.NewBooks(d, "novels"), repos.NewAlbums(d)
-	bookServices[d] = books.New([]books.Library{{Name: "novels", Folders: testkit.Folders(t), Books: novels, Marks: repos.NewMark(d).Of("novels"), Paths: bookRules()}})
+	keep(t, bookServices, d, books.New([]books.Library{{Name: "novels", Folders: testkit.Folders(t), Books: novels, Marks: repos.NewMark(d).Of("novels"), Paths: bookRules()}}))
 	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
 	has := func(path, text string, want bool) {
 		t.Helper()

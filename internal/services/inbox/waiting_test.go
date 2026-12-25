@@ -67,7 +67,7 @@ func newWait(t *testing.T, folders ...string) *waitWorld {
 	log := repos.NewChanges(d)
 	w.log, w.matches = log, repos.NewMatches(d)
 	rules := Rules{Paths: splitRules(t), Sure: 95, Quiet: 30 * time.Second, Again: []time.Duration{24 * time.Hour, 72 * time.Hour, 168 * time.Hour}}
-	w.Service = New(w.folders, musicbrainz.New(mb.URL, "test"), nil, change.New(log, repos.NewMark(d), apply.New(w.folders, apply.Writable), w.folders), w.matches, repos.NewAlbums(d), rules, jobs.New())
+	w.Service = New(w.folders, testkit.Unpaced(musicbrainz.New(mb.URL, "test")), nil, change.New(log, repos.NewMark(d), apply.New(w.folders, apply.Writable), w.folders), w.matches, repos.NewAlbums(d), rules, jobs.New())
 	w.Remember(repos.NewAnswers(d), 24*time.Hour*365, 24*time.Hour*365)
 	return w
 }
