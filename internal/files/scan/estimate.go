@@ -117,27 +117,104 @@ func beforeTags(f *os.File, size int64) (int64, error) {
 	return end, nil
 }
 
-// oneMP4 says whether the boxes of one file fill it.
+// oneMP4 says whether the head of one file tells all of its sound: its boxes
+// fill it, one "ftyp" and one "moov" with one track of sound, and no
+// fragments ("moof", "mvex"), whose length "moov" does not name.
 func oneMP4(f *os.File, _, size int64) (bool, error) {
 	damage, err := checkMP4(f, size)
 	if err != nil || damage != model.Whole {
 		return false, err
 	}
-
-	seen := map[string]int{}
 	end, err := beforeTags(f, size)
 	if err != nil {
 		return false, err
 	}
-	for at := int64(0); at < end; {
-		name, long, err := mp4Box(f, at, end)
-		if err != nil || long < 8 {
+
+	seen := map[string]int{}
+	ok, err := eachBox(f, 0, end, func(one box) (bool, error) {
+		seen[one.name]++
+		if one.name != "moov" {
+			return one.name != "moof", nil
+		}
+		return oneTrack(f, one)
+	})
+	return ok && seen["ftyp"] == 1 && seen["moov"] == 1, err
+}
+
+// oneTrack says whether "moov" has one track of sound and no fragments.
+func oneTrack(f *os.File, moov box) (bool, error) {
+	sound := 0
+	ok, err := eachBox(f, moov.body, moov.end, func(one box) (bool, error) {
+		if one.name != "trak" {
+			return one.name != "mvex", nil
+		}
+		kind, err := handler(f, one)
+		if kind == "soun" {
+			sound++
+		}
+		return kind != "", err
+	})
+	return ok && sound == 1, err
+}
+
+// handler is what a track holds, "soun" or "text"; "" if it does not say once.
+func handler(f *os.File, trak box) (string, error) {
+	var kinds []string
+	ok, err := eachBox(f, trak.body, trak.end, func(media box) (bool, error) {
+		if media.name != "mdia" {
+			return true, nil
+		}
+		return eachBox(f, media.body, media.end, func(one box) (bool, error) {
+			const before = 8 // version, flags and a field of zeros
+			if one.name != "hdlr" || one.end-one.body < before+4 {
+				return one.name != "hdlr", nil
+			}
+			kind := make([]byte, 4)
+			_, err := f.ReadAt(kind, one.body+before)
+			kinds = append(kinds, string(kind))
+			return true, err
+		})
+	})
+	if !ok || len(kinds) != 1 {
+		return "", err
+	}
+	return kinds[0], err
+}
+
+// box is a box of an MP4 file: its name, where its content begins and it ends.
+type box struct {
+	name      string
+	body, end int64
+}
+
+// eachBox gives the boxes between two places to fn. false if fn says so or one
+// does not fit in there.
+func eachBox(f *os.File, from, to int64, fn func(box) (bool, error)) (bool, error) {
+	for at := from; at < to; {
+		name, long, err := mp4Box(f, at, to)
+		if errors.Is(err, io.EOF) {
+			return false, nil
+		}
+		if err != nil {
 			return false, err
 		}
-		seen[name]++
+		head := int64(8)
+		size := make([]byte, 4)
+		if _, err := f.ReadAt(size, at); err != nil {
+			return false, err
+		}
+		if binary.BigEndian.Uint32(size) == 1 {
+			head = 16 // its length follows the name
+		}
+		if long < head || long > to-at {
+			return false, nil
+		}
+		if ok, err := fn(box{name: name, body: at + head, end: at + long}); !ok || err != nil {
+			return false, err
+		}
 		at += long
 	}
-	return seen["ftyp"] == 1 && seen["moov"] == 1, nil
+	return true, nil
 }
 
 // oneChunk says whether the container of a WAV or AIFF is as large as the file.

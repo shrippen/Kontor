@@ -105,11 +105,35 @@ func TestMatchNumbers(t *testing.T) {
 		"all discs of the whole book":  {discs("Fog (CD 1)", "Fog (CD 2)", "Fog (CD 3)"), "Fog", three, true},
 		"only some discs":              {discs("Fog (CD 2)", "Fog (CD 3)"), "Fog", two, false},
 		"a part in words":              {discs("Fog, Part Two", "Fog, Part Two"), "Fog, Part One", two, false},
+		"another episode":              {discs("Saga, Folge 2", "Saga, Folge 2"), "Saga, Folge 1", two, false},
+		"the same episode":             {discs("Saga, Folge 2", "Saga, Folge 2"), "Saga, Folge 02", two, true},
+		"another volume":               {discs("Saga Band 2", "Saga Band 2"), "Saga Band 1", two, false},
+		"another Vol.":                 {discs("Saga, Vol. 2", "Saga, Vol. 2"), "Saga, Volume 1", two, false},
+		"another Episode":              {discs("Saga - Episode 2", "Saga - Episode 2"), "Saga - Episode 1", two, false},
+		"another Buch":                 {discs("Saga, Buch 2", "Saga, Buch 2"), "Saga, Book 1", two, false},
+		"another number sign":          {discs("Saga #2", "Saga #2"), "Saga #1", two, false},
+		"an episode within":            {discs("Saga Folge 2: Ice", "Saga Folge 2: Ice"), "Saga Folge 1: Ice", two, false},
+		"volume and part turned":       {discs("Saga Band 1 Teil 2", "Saga Band 1 Teil 2"), "Saga Band 2 Teil 1", two, false},
+		"a word in the title":          {discs("The Book of Fog", "The Book of Fog"), "The Book of Fog", two, true},
 	} {
 		book := m4bBook("Ann Lee/Fog", c.length).titled(c.book).asin(asinFog)
 		got := match([]model.Original{c.original}, []shelved{book}, allRead)[0]
 		if (got.Kind == MatchSure) != c.sure || !c.sure && got.Why != WhyConflict {
 			t.Errorf("%s: %s %s", name, got.Kind, got.Why)
+		}
+	}
+}
+
+// Kontor's own folder of a volume, "Band 2 - 2021 - Fog", asks no number of an
+// original that names none, and agrees with one that names it.
+func TestMatchVolumeFolder(t *testing.T) {
+	book := m4bBook("Ann Lee/Fog", fogLength-9*time.Minute).titled("Fog").asin(asinFog)
+	book.card.Folder = "Ann Lee/Water/Band 2 - 2021 - Fog {Bob Ray}"
+	for entry, sure := range map[string]bool{"x": true, "Band 2 - Fog": true, "Band 3 - Fog": false} {
+		one := discs("Fog", "Fog")
+		one.Name = entry
+		if got := match([]model.Original{one}, []shelved{book}, allRead)[0]; (got.Kind == MatchSure) != sure || !sure && got.Why != WhyConflict {
+			t.Errorf("%s: %s %s", entry, got.Kind, got.Why)
 		}
 	}
 }

@@ -89,6 +89,17 @@ func TestEstimated(t *testing.T) {
 	short, long := soundOf(t, ".mp3", "5"), soundOf(t, ".mp3", "60")
 	id3v1 := append([]byte("TAG"), make([]byte, id3v1Size-3)...)
 	wav, m4a := soundOf(t, ".wav", "2"), soundOf(t, ".m4a", "2")
+	fragments := []string{"-movflags", "frag_keyframe", "-frag_duration", "500000"}
+	indexed := []string{"-movflags", "frag_keyframe+global_sidx", "-frag_duration", "500000"}
+	twice := []string{"-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono", "-map", "0:a", "-map", "1:a"}
+	// A box in "moov" that says it is longer than what holds it.
+	garbled := slices.Clone(m4a)
+	binary.BigEndian.PutUint32(garbled[bytes.Index(garbled, []byte("trak"))-4:], 1<<30)
+	// With chapters, a track of text beside that of sound.
+	chapters, err := os.ReadFile("../../testkit/testdata/silence.m4b")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, c := range map[string]struct {
 		data []byte
 		want bool
@@ -110,6 +121,12 @@ func TestEstimated(t *testing.T) {
 		"whole.m4b":  {soundOf(t, ".m4a", "2"), false},
 		"joined.m4a": {bytes.Repeat(m4a, 2), true},
 		"whole.aiff": {soundOf(t, ".aiff", "2"), false},
+
+		"fragments.m4a":  {soundOf(t, ".m4a", "2", fragments...), true},
+		"indexed.m4a":    {soundOf(t, ".m4a", "2", indexed...), true},
+		"two tracks.m4a": {soundOf(t, ".m4a", "2", twice...), true},
+		"garbled.m4a":    {garbled, true},
+		"chapters.m4b":   {chapters, false},
 	} {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, name), c.data, 0o644); err != nil {
@@ -119,5 +136,34 @@ func TestEstimated(t *testing.T) {
 		if err != nil || got != c.want {
 			t.Errorf("%s: %v %v, want %v", name, got, err, c.want)
 		}
+	}
+}
+
+// The head of an APE tag counts to the tag, not to the sound: with and without
+// such a tag a file is judged alike, to the last byte of the slack.
+func TestEstimatedBeforeAPE(t *testing.T) {
+	short := soundOf(t, ".mp3", "5")
+	dir := t.TempDir()
+	judged := func(data []byte) bool {
+		if err := os.WriteFile(filepath.Join(dir, "x.mp3"), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Estimated(files.Folders{model.RootBackup: dir}, model.Place{Root: model.RootBackup, Rel: "x.mp3"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	seen := map[bool]bool{}
+	for more := endSlack - 64; more <= endSlack+64; more++ {
+		longer := slices.Concat(short, make([]byte, more))
+		bare := judged(longer)
+		seen[bare] = true
+		if tagged := judged(slices.Concat(longer, apeTag(100))); tagged != bare {
+			t.Fatalf("%d more: %v without the tag, %v with it", more, bare, tagged)
+		}
+	}
+	if len(seen) != 2 {
+		t.Error("the edge of the slack was not crossed")
 	}
 }

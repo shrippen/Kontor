@@ -228,8 +228,7 @@ func (s *Service) Originals() ([]Match, error) {
 		return nil, ErrNoBackup
 	}
 	// Asked before and after: a scan that runs meanwhile changes what is read.
-	run, scanned := s.backup.whole()
-	before, err := s.settled()
+	before, err := s.readNow()
 	if err != nil {
 		return nil, err
 	}
@@ -243,19 +242,36 @@ func (s *Service) Originals() ([]Match, error) {
 		return nil, err
 	}
 
-	after, err := s.settled()
+	after, err := s.readNow()
 	if err != nil {
 		return nil, err
 	}
-	later, still := s.backup.whole()
-	all := allRead
+	return match(stored, books, coverageOf(before, after, stored)), nil
+}
+
+// readState is how far all was read at one moment.
+type readState struct {
+	libraries string // see settled
+	run       int64  // of the scans of backup, see whole
+	scanned   bool
+}
+
+func (s *Service) readNow() (readState, error) {
+	run, scanned := s.backup.whole()
+	libraries, err := s.settled()
+	return readState{libraries: libraries, run: run, scanned: scanned}, err
+}
+
+// coverageOf is what was missing while the database was read, between two
+// looks at how far all was read.
+func coverageOf(before, after readState, stored []model.Original) coverage {
 	switch {
-	case before == "" || before != after:
-		all = someRead
-	case !scanned || !still || run != later || slices.ContainsFunc(stored, unseenPart):
-		all = partRead
+	case before.libraries == "" || before.libraries != after.libraries:
+		return someRead
+	case !before.scanned || !after.scanned || before.run != after.run || slices.ContainsFunc(stored, unseenPart):
+		return partRead
 	}
-	return match(stored, books, all), nil
+	return allRead
 }
 
 // unseenPart says whether not all of an original could be looked at.

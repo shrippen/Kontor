@@ -2,7 +2,6 @@ package books
 
 import (
 	"cmp"
-	"path"
 	"slices"
 	"time"
 
@@ -118,7 +117,7 @@ type index struct {
 
 // bookKeys is what a book is found and told by, "" for none; worked out once,
 // as an original of an audio drama is compared with hundreds.
-type bookKeys struct{ asin, name string }
+type bookKeys struct{ asin, name, title string }
 
 func indexOf(books []shelved) index {
 	out := index{all: books, keys: make([]bookKeys, len(books)), asin: map[string][]int{}, title: map[string][]int{}, name: map[string][]int{}}
@@ -128,6 +127,7 @@ func indexOf(books []shelved) index {
 			out.asin[asin] = append(out.asin[asin], i)
 		}
 		if title := titleKey(book.card.Title); title != "" {
+			out.keys[i].title = title
 			out.title[title] = append(out.title[title], i)
 		}
 		if key := nameKey(book.card.Title, book.card.Authors); key != "" {
@@ -306,10 +306,11 @@ func (x index) nameOnly(from source, i int) bool {
 	return !found.asin && !found.chapters
 }
 
-// elsewhere says whether ASIN or name of an original point to another book
-// than this one, or say another part of it.
+// elsewhere says whether any hint of an original points to another book than
+// this one, or it names another part or volume. A hint that fits this book too
+// says nothing.
 func (x index) elsewhere(from source, i int) bool {
-	keys, book := x.keys[i], x.all[i].card
+	keys := x.keys[i]
 	if draftASIN.MatchString(from.asin) {
 		others := slices.ContainsFunc(x.asin[from.asin], func(j int) bool { return j != i })
 		if others || keys.asin != "" && keys.asin != from.asin {
@@ -322,11 +323,9 @@ func (x index) elsewhere(from source, i int) bool {
 			return true
 		}
 	}
-	// Without an author the title alone tells another book.
-	if title := titleKey(from.title); from.name == "" && len(x.title[title]) > 0 && titleKey(book.Title) != title {
-		return true
-	}
-	return !slices.Equal(from.parts, numbersOf([]string{book.Title}, path.Base(x.all[i].card.Folder)))
+	// A title alone counts too: the tags, the name of the entry, its "Title".
+	other := func(title string) bool { return title != "" && title != keys.title && len(x.title[title]) > 0 }
+	return slices.ContainsFunc(from.titles, other) || !samePart(from, x.all[i].card)
 }
 
 // doubt is why the one book with length and proof is not sure after all, or "".

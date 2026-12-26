@@ -74,6 +74,9 @@ var (
 
 var renamedChaptered = mistM4B.chaptered(fogParts...)
 
+// seaElsewhere is another book, not as long.
+var seaElsewhere = m4bBook("Cy Orr/Sea", 2*fogLength)
+
 // lateChaptered has its first chapter two seconds in.
 var lateChaptered = func() shelved {
 	out := mistM4B.chaptered(fogParts...)
@@ -246,6 +249,28 @@ var matchCases = map[string]struct {
 		[]string{"x unsure backup Ann Lee/Fog"}},
 	"a file went": {[]model.Original{altered(sounding("x", fog(), fogParts...), markedAs(model.OriginalUnread))}, []shelved{fogM4B}, allRead,
 		[]string{"x unsure unread Ann Lee/Fog"}},
+	// Every hint at another book counts, also beside tags with a full name.
+	"the title of another book, the author spelt anew": {[]model.Original{sounding("x", model.BookSaid{Title: "Sea", Authors: []string{"Orr, Cy"}, ASIN: asinFog}, fogParts...)},
+		[]shelved{fogM4B.asin(asinFog), seaElsewhere}, allRead,
+		[]string{"x unsure conflict Ann Lee/Fog"}},
+	"the title of another book, a narrator beside the author": {[]model.Original{sounding("x", model.BookSaid{Title: "Sea", Authors: []string{"Cy Orr", "Hans Vor"}, ASIN: asinFog}, fogParts...)},
+		[]shelved{fogM4B.asin(asinFog), seaElsewhere}, allRead,
+		[]string{"x unsure conflict Ann Lee/Fog"}},
+	"the folder names another book, the tags this one": {[]model.Original{sounding("Cy Orr - Sea", fog(), fogParts...)},
+		[]shelved{fogM4B, seaElsewhere}, allRead,
+		[]string{"Cy Orr - Sea unsure conflict Ann Lee/Fog"}},
+	"the folder is the title of another book": {[]model.Original{sounding("Sea", model.BookSaid{ASIN: asinFog}, fogParts...)},
+		[]shelved{fogM4B.asin(asinFog), seaElsewhere}, allRead,
+		[]string{"Sea unsure conflict Ann Lee/Fog"}},
+	"the folder names another author of the title": {[]model.Original{sounding("Cy Orr - Fog", model.BookSaid{ASIN: asinFog}, fogParts...)},
+		[]shelved{fogM4B.asin(asinFog), m4bBook("Cy Orr/Fog", 2*fogLength)}, allRead,
+		[]string{"Cy Orr - Fog unsure conflict Ann Lee/Fog"}},
+	"the folder names another author, the tags this one": {[]model.Original{sounding("Cy Orr - Fog", fog(), fogParts...)},
+		[]shelved{fogM4B.chaptered(fogParts...), m4bBook("Cy Orr/Fog", 2*fogLength)}, allRead,
+		[]string{"Cy Orr - Fog unsure conflict Ann Lee/Fog"}},
+	"the folder's title is that of this book too": {[]model.Original{sounding("Ann Lee - Fog", model.BookSaid{ASIN: asinFog}, fogParts...)},
+		[]shelved{fogM4B.asin(asinFog), m4bBook("Cy Orr/Fog", 2*fogLength)}, allRead,
+		[]string{"Ann Lee - Fog sure  Ann Lee/Fog"}},
 }
 
 func TestMatchOriginals(t *testing.T) {
