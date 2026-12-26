@@ -142,3 +142,12 @@ func TestHintsRule(t *testing.T) {
 		t.Errorf("capitals: %+v", hints)
 	}
 }
+
+// Capitals are a matter of spelling also where only the small letter has a sign
+// of its own.
+func TestHintsCaseOneSign(t *testing.T) {
+	c := model.Card{Folder: "\u1e97/One", Year: 2001, Cover: model.CoverFile, ReleaseID: "y"}
+	if hints := Hints(c, model.Wanted{Path: "T\u0308/One"}); len(hints) != 1 || hints[0].Kind != model.HintCase {
+		t.Errorf("%+v", hints)
+	}
+}

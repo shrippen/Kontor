@@ -8,8 +8,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"golang.org/x/text/unicode/norm"
-
 	"kontor/internal/model"
 	"kontor/internal/plan"
 )
@@ -207,7 +205,7 @@ func taken(spots []spot) []bool {
 		if one.want == "" {
 			continue
 		}
-		want := oneName(one.want)
+		want := model.AnyCaseForm(one.want)
 		n := at[want] + below[want]
 		for folder := range above(want) {
 			n += at[folder]
@@ -226,7 +224,7 @@ func taken(spots []spot) []bool {
 func (s spot) places() []string {
 	var out []string
 	for _, folder := range []string{s.folder, s.want} {
-		if name := oneName(folder); name != "" && name != "." && !slices.Contains(out, name) {
+		if name := model.AnyCaseForm(folder); name != "" && name != "." && !slices.Contains(out, name) {
 			out = append(out, name)
 		}
 	}
@@ -254,22 +252,6 @@ func asBook(files []model.File) []model.BookFile {
 	}
 	slices.SortStableFunc(out, func(a, b model.BookFile) int { return rank(a) - rank(b) })
 	return out
-}
-
-// sameName gives names that differ only in their Unicode form ("ö" as one or
-// two code points) one form: they look the same.
-func sameName(folder string) string { return norm.NFC.String(folder) }
-
-// oneName is sameName for any case of letters. A name that is not in UTF-8
-// keeps its case: ToLower would make all its odd bytes the same.
-func oneName(folder string) string {
-	names := strings.Split(sameName(folder), "/")
-	for i, name := range names {
-		if utf8.ValidString(name) {
-			names[i] = strings.ToLower(name)
-		}
-	}
-	return strings.Join(names, "/")
 }
 
 // room is what the folder of a book and the one it belongs into have to do
@@ -307,11 +289,11 @@ func hintsOf(out []model.BookHint, book model.BookEntry, at room) []model.BookHi
 // a folder that holds others is not to be moved.
 func folderHints(book model.BookEntry, at room) (out []model.BookHint) {
 	placed := at.want != "" && !book.Again
-	right := placed && sameName(at.want) == sameName(book.Folder)
+	right := placed && model.SameFolder(at.want, book.Folder)
 	switch {
 	case right && at.holds:
 		return []model.BookHint{{Kind: model.BookHintHolds, Book: book}}
-	case at.holds, book.Folder == ".", placed && inside(oneName(book.Folder), oneName(at.want)):
+	case at.holds, book.Folder == ".", placed && inside(model.AnyCaseForm(book.Folder), model.AnyCaseForm(at.want)):
 		return []model.BookHint{{Kind: model.BookHintNested, Book: book}}
 	}
 	if kind := filesHint(book, at.taken); kind != "" {
