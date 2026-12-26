@@ -37,3 +37,16 @@ func sameLetters(x, y string) bool {
 // lowered is a name in small letters, put together again: of "İ" with an accent
 // "i" and the accent are left, which are one sign.
 func lowered(name string) string { return FolderForm(strings.ToLower(FolderForm(name))) }
+
+// AnyCaseForm is a path as a key that is the same in any case of letters and
+// Unicode form. A name not in UTF-8 stays as it is: ToLower would make all its
+// odd bytes the same.
+func AnyCaseForm(folder string) string {
+	names := strings.Split(folder, "/")
+	for i, name := range names {
+		if utf8.ValidString(name) {
+			names[i] = lowered(name)
+		}
+	}
+	return strings.Join(names, "/")
+}

@@ -25,3 +25,14 @@ func TestShut(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// Rather one folder too many counts as unknown: odd bytes are all the same, and
+// a letter holds its capital also where only the small one has a sign of its own.
+func TestShutOtherNames(t *testing.T) {
+	shut := model.Shut{"A\xff", "T\u0308x"}.Set()
+	for _, folder := range []string{"a\xfe/Fog", "\u1e97x/Fog"} {
+		if !shut.Holds(folder) {
+			t.Errorf("%+q is not held", folder)
+		}
+	}
+}
