@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/prepare"
 )
 
 // maxMisses is how many searches in a row may fail before a pass ends:
@@ -146,7 +147,7 @@ func (s *Service) turns(ctx context.Context, now time.Time, current map[string]m
 // during the pass holds it back.
 func (s *Service) take(ctx context.Context, now time.Time, t turn) (outcome, bool, error) {
 	if !t.again {
-		out, err := s.store(ctx, t.unit, t.stored, now, askKept)
+		out, err := s.store(ctx, t.unit, t.stored, now, prepare.AskKept)
 		return out, true, err
 	}
 	due, err := s.due(t.stored, now)

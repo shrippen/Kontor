@@ -12,6 +12,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
 )
 
@@ -50,7 +51,7 @@ func TestResultsLoadNoContent(t *testing.T) {
 	folders := testkit.Folders(t)
 	changes, matches := repos.NewChanges(d), repos.NewMatches(d)
 	service := change.New(changes, repos.NewMark(d), apply.New(folders, apply.Writable), folders)
-	s := New(folders, nil, nil, service, matches, repos.NewAlbums(d), Rules{}, jobs.New())
+	s := newService(folders, nil, nil, service, matches, repos.NewAlbums(d), prepare.Rules{}, jobs.New())
 	served(t, s) // as in the server: folders may be asked for
 
 	for i := range history {

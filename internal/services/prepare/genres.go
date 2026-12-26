@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"context"
@@ -35,7 +35,7 @@ var oneGenre = []string{".wma"}
 // owner's rules allow: one question for the album, the same answer for all.
 // A failure other than a cancel is only logged: genres are not worth holding
 // an album up.
-func (p *planner) classify(ctx context.Context, wishes []plan.Wish, fresh freshness) error {
+func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshness) error {
 	if p.genres == nil {
 		return nil
 	}
@@ -81,7 +81,7 @@ func (p *planner) classify(ctx context.Context, wishes []plan.Wish, fresh freshn
 }
 
 // mayFill says whether the owner's rules let a genre into the file.
-func (p *planner) mayFill(wish plan.Wish) bool {
+func (p *Planner) mayFill(wish plan.Wish) bool {
 	return len(p.rules.Tags.Only(wish.Track.Tags, model.Tags{model.TagGenre: {"any"}})[model.TagGenre]) > 0
 }
 
@@ -96,7 +96,7 @@ func collective(tags model.Tags) bool {
 // artist Else, "" for none.
 type genreQuestion struct{ Artist, Album, Else string }
 
-func (p *planner) askGenres(ctx context.Context, ask genreQuestion) ([]string, error) {
+func (p *Planner) askGenres(ctx context.Context, ask genreQuestion) ([]string, error) {
 	if ask.Album != "" {
 		genres, err := p.genres.Album(ctx, ask.Artist, ask.Album)
 		if err != nil || len(genres) > 0 {

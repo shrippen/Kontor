@@ -12,6 +12,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
 )
 
@@ -132,7 +133,7 @@ func TestAutoLeavesLeftovers(t *testing.T) {
 	joinSure(t, matches, folder, 80)
 	watching(t, a)
 	partAlbum(t, a, folders)
-	if err := a.inbox.AskPreview(folder, testRelease, inbox.PreviewJoin, importTarget); err != nil {
+	if err := a.inbox.AskPreview(folder, testRelease, prepare.PreviewJoin, importTarget); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.inbox.AskStore(folder, planned(t, a, folder, 0)); err != nil {

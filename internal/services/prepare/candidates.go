@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"context"
@@ -12,28 +12,22 @@ import (
 	"kontor/internal/wrkit"
 )
 
-// errNoNames means MusicBrainz cannot be asked for the folder; the owner
+// ErrNoNames means MusicBrainz cannot be asked for the folder; the owner
 // can still name a release.
-var errNoNames = errors.New("the tags name no album or no artist")
-
-// sourcePage is the page a folder comes from, as the Service read it. A
-// failure to read it counts once the search asks for releases, not before.
-type sourcePage struct {
-	address string // "": none is known
-	err     error
-}
+var ErrNoNames = errors.New("the tags name no album or no artist")
 
 // candidates asks MusicBrainz for the releases linked to the folder's
 // source, then for those of the names in its tags. An address MusicBrainz
-// refuses costs only its own releases.
-func (p *planner) candidates(ctx context.Context, folder string, page sourcePage, query model.Query, fresh freshness) ([]model.Candidate, error) {
-	if page.err != nil {
-		return nil, page.err
+// refuses costs only its own releases. unread says why source could not be
+// read; it counts once the search asks for releases, not before.
+func (p *Planner) candidates(ctx context.Context, folder string, source string, unread error, query model.Query, fresh Freshness) ([]model.Candidate, error) {
+	if unread != nil {
+		return nil, unread
 	}
 	var out []model.Candidate
 	var err error
-	if page.address != "" {
-		out, err = p.linked(ctx, page.address, fresh)
+	if source != "" {
+		out, err = p.linked(ctx, source, fresh)
 		if errors.Is(err, musicbrainz.ErrRefused) {
 			slog.Warn("look up the source of an inbox folder", "folder", folder, "err", err)
 			err = nil
@@ -44,7 +38,7 @@ func (p *planner) candidates(ctx context.Context, folder string, page sourcePage
 	}
 	if strings.TrimSpace(query.Artist) == "" || strings.TrimSpace(query.Album) == "" {
 		if len(out) == 0 {
-			return nil, &folderError{errNoNames}
+			return nil, &folderError{ErrNoNames}
 		}
 		return out, nil
 	}
@@ -66,9 +60,9 @@ func (p *planner) candidates(ctx context.Context, folder string, page sourcePage
 	return out, nil
 }
 
-// withNames gives a release the names of its artist an import writes: as the
+// WithNames gives a release the names of its artist an import writes: as the
 // album artist and as credited. The library may have the album under either.
-func withNames(c model.Candidate, written model.Tags) model.Candidate {
+func WithNames(c model.Candidate, written model.Tags) model.Candidate {
 	for _, tag := range []string{model.TagAlbumArtist, model.TagAlbumArtistCredit} {
 		name := wrkit.Get(written, tag)
 		if c.Artist == "" {
@@ -84,9 +78,9 @@ func withNames(c model.Candidate, written model.Tags) model.Candidate {
 // completed fills what the link to a release does not tell.
 func completed(c model.Candidate, release model.Release) model.Candidate {
 	if len(release.Tracks) > 0 {
-		c = withNames(c, release.Tracks[0].Tags)
+		c = WithNames(c, release.Tracks[0].Tags)
 		// English tags no longer name the original if the release is credited in English.
-		c = withNames(c, wrkit.OriginalArtists(release).Tracks[0].Tags)
+		c = WithNames(c, wrkit.OriginalArtists(release).Tracks[0].Tags)
 	}
 	if c.Tracks == 0 {
 		c.Tracks = len(release.Tracks)

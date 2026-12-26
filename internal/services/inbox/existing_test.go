@@ -6,8 +6,8 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
-	"kontor/internal/wrkit"
 )
 
 // The hint that storing adds the album twice belongs to a release found
@@ -22,7 +22,7 @@ func TestThereKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(nil, nil, nil, nil, nil, albums, Rules{}, jobs.New())
+	s := newService(nil, nil, nil, nil, nil, albums, prepare.Rules{}, jobs.New())
 	row := func(release, existing string) Result {
 		return Result{Found: model.Found{Folder: "preview/x", Existing: existing, Candidates: []model.Candidate{{ReleaseID: release}}}}
 	}
@@ -67,17 +67,18 @@ func TestThereOtherArtist(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	s := New(nil, nil, nil, nil, nil, albums, Rules{}, jobs.New())
+	s := newService(nil, nil, nil, nil, nil, albums, prepare.Rules{}, jobs.New())
 
 	for title, want := range map[string]string{"Piano": "J/Piano", "Sea": "K/Sea"} {
 		written := model.Tags{model.TagReleaseID: {"new"}, model.TagAlbum: {title}, model.TagAlbumArtist: {"Joe Hisaishi"}, model.TagAlbumArtistCredit: {"久石譲"}}
-		hit := completed(model.Candidate{ReleaseID: "new", Title: title, Artist: "久石譲"}, model.Release{Tracks: []model.ReleaseTrack{{Tags: written}}})
+		// The hits of a search, with both names: prepare.TestCompletedNames.
+		hit := model.Candidate{ReleaseID: "new", Title: title, Artist: "久石譲", OtherArtist: "Joe Hisaishi", Tracks: 1}
+		sourced := model.Candidate{ReleaseID: "new", Title: title, Artist: "Joe Hisaishi", OtherArtist: "久石譲", Tracks: 1}
 		planned := model.Change{ID: 1, Folder: "new", Steps: []model.Step{{Kind: model.StepCopy, After: written}}}
 		for name, row := range map[string]asked{
-			"searched":  {Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{hit}}}, model.Change{}},
-			"previewed": {Result{Found: model.Found{Folder: "preview/x"}}, planned},
-			"by its source": {Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{
-				completed(model.Candidate{ReleaseID: "new", Title: title}, model.Release{Tracks: []model.ReleaseTrack{{Tags: written}}})}}}, model.Change{}},
+			"searched":          {Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{hit}}}, model.Change{}},
+			"previewed":         {Result{Found: model.Found{Folder: "preview/x"}}, planned},
+			"by its source":     {Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{sourced}}}, model.Change{}},
 			"searched long ago": {Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{{ReleaseID: "new", Title: title, Artist: "久石譲"}}}}, planned},
 		} {
 			cat, err := s.read([]asked{row})
@@ -97,15 +98,9 @@ func TestThereCreditedEnglish(t *testing.T) {
 	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "K/Sea", ReleaseID: "old", Artist: "久石譲", Title: "Sea"}}}); err != nil {
 		t.Fatal(err)
 	}
-	s := New(nil, nil, nil, nil, nil, albums, Rules{}, jobs.New())
+	s := newService(nil, nil, nil, nil, nil, albums, prepare.Rules{}, jobs.New())
 
-	release, err := wrkit.ParseRelease([]byte(`{"id":"new","title":"Sea","artist-credit":[{"name":"Joe Hisaishi",
-		"artist":{"id":"joe","name":"久石譲","aliases":[{"locale":"en","primary":true,"name":"Joe Hisaishi"}]}}],
-		"media":[{"tracks":[{"position":1,"title":"One"}]}]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	hit := completed(model.Candidate{ReleaseID: "new", Title: "Sea", Artist: "Joe Hisaishi"}, wrkit.EnglishArtists(release))
+	hit := model.Candidate{ReleaseID: "new", Title: "Sea", Artist: "Joe Hisaishi", OtherArtist: "久石譲", Tracks: 1}
 	r := Result{Found: model.Found{Folder: "preview/x", Candidates: []model.Candidate{hit}}}
 
 	cat, err := s.read([]asked{{r, model.Change{}}})
@@ -123,7 +118,7 @@ func TestThereReplacePlan(t *testing.T) {
 	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "B/Two", ReleaseID: "rel-2"}}}); err != nil {
 		t.Fatal(err)
 	}
-	s := New(nil, nil, nil, nil, nil, albums, Rules{}, jobs.New())
+	s := newService(nil, nil, nil, nil, nil, albums, prepare.Rules{}, jobs.New())
 
 	planned := model.Change{ID: 1, Folder: "A/New", Replaces: "B/Two", Steps: []model.Step{
 		{Kind: model.StepMove},
@@ -145,7 +140,7 @@ func TestThereNamedPlan(t *testing.T) {
 	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "B/Two", Artist: "Bo", Title: "Two"}}}); err != nil {
 		t.Fatal(err)
 	}
-	s := New(nil, nil, nil, nil, nil, albums, Rules{}, jobs.New())
+	s := newService(nil, nil, nil, nil, nil, albums, prepare.Rules{}, jobs.New())
 
 	planned := model.Change{ID: 1, Folder: "A/New", Steps: []model.Step{
 		{Kind: model.StepCopy, After: model.Tags{model.TagReleaseID: {"own"}, model.TagAlbumArtist: {"Bo"}, model.TagAlbum: {"Two"}}},

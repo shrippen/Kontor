@@ -151,7 +151,7 @@ func (a *app) backup(ctx context.Context) {
 		if err := db.Backup(a.db, a.backups, time.Now()); err != nil {
 			slog.Error("backup kontor.db", "dir", a.backups, "err", err)
 		}
-		if err := a.inbox.Forget(); err != nil {
+		if err := a.prep.Forget(); err != nil {
 			slog.Error("delete expired answers", "err", err)
 		}
 		select {

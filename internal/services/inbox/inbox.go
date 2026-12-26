@@ -5,22 +5,22 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
 )
 
 // Service previews imports.
 type Service struct {
-	prep      *planner // plans what an import would do
+	prep      *prepare.Planner // plans what an import would do
 	folders   files.Folders
 	changes   *change.Service
 	matches   *repos.Matches
 	albums    *repos.Albums // the catalogue: what the library holds already (E-10)
-	rules     Rules
+	rules     prepare.Rules
 	queue     *jobs.Queue                // where the owner's requests wait
 	onHit     func(model.Hit) error      // nil: hits are told to no one
 	storing   sync.Mutex                 // one import at a time, whoever asks
@@ -37,7 +37,6 @@ type Service struct {
 }
 
 // New returns the service.
-func New(folders files.Folders, mb *musicbrainz.Client, lyrics Lyrics, changes *change.Service, matches *repos.Matches, albums *repos.Albums, rules Rules, queue *jobs.Queue) *Service {
-	prep := &planner{folders: folders, mb: mb, lyrics: lyrics, changes: changes, albums: albums, rules: rules}
+func New(prep *prepare.Planner, folders files.Folders, changes *change.Service, matches *repos.Matches, albums *repos.Albums, rules prepare.Rules, queue *jobs.Queue) *Service {
 	return &Service{prep: prep, folders: folders, changes: changes, matches: matches, albums: albums, rules: rules, queue: queue}
 }

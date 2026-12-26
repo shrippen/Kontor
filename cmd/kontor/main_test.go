@@ -215,7 +215,7 @@ func TestImportAsRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
+	a.newInbox(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, repos.NewMatches(a.db), rules)
 
 	found, err := a.inbox.Preview(context.Background(), "new album", "11111111-2222-3333-4444-555555555555", model.OriginOwner)
 	if err != nil {
@@ -270,7 +270,7 @@ func TestSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
+	a.newInbox(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, repos.NewMatches(a.db), rules)
 
 	var out bytes.Buffer
 	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
@@ -332,7 +332,7 @@ func TestSearchCloserCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
+	a.newInbox(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, repos.NewMatches(a.db), rules)
 
 	var out bytes.Buffer
 	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
@@ -360,7 +360,7 @@ func TestSearchNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
+	a.newInbox(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, repos.NewMatches(a.db), rules)
 
 	var out bytes.Buffer
 	if err := a.do(context.Background(), &out, "search", []string{"new album"}); err != nil {
@@ -450,7 +450,7 @@ func TestRefreshInbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	matches := repos.NewMatches(a.db)
-	a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, a.changes, matches, repos.NewAlbums(a.db), rules, a.queue)
+	a.newInbox(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, matches, rules)
 	ctx := context.Background()
 
 	// Just written: not yet.
@@ -613,7 +613,7 @@ func refresher(t *testing.T, folders files.Folders, srv *httptest.Server) (*app,
 		t.Fatal(err)
 	}
 	matches := repos.NewMatches(a.db)
-	a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, a.changes, matches, repos.NewAlbums(a.db), rules, a.queue)
+	a.newInbox(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, matches, rules)
 	return a, matches
 }
 

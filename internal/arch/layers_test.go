@@ -27,9 +27,12 @@ var allowed = map[string][]string{
 	"internal/services/history": {"internal/services/change", "internal/services/jobs", "internal/repos"},
 
 	"internal/services/change": {"internal/repos", "internal/files", "internal/files/scan", "internal/files/apply", "internal/checks", "internal/plan"},
-	"internal/services/inbox":  {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/files/watch", "internal/match", "internal/paths", "internal/plan", "internal/wrkit"},
+	"internal/services/inbox":  {"internal/services/change", "internal/services/jobs", "internal/services/prepare", "internal/repos", "internal/drivers/musicbrainz", "internal/files", "internal/files/scan", "internal/files/watch", "internal/match", "internal/plan", "internal/wrkit"},
 
-	// Not more than the inbox has (owner, 23.12.2026).
+	// It plans the imports of the inbox, and no other service may use it.
+	"internal/services/prepare": {"internal/services/change", "internal/repos", "internal/drivers/musicbrainz", "internal/drivers/ffmpeg", "internal/drivers/keyfinder", "internal/files", "internal/files/scan", "internal/match", "internal/paths", "internal/plan", "internal/wrkit"},
+
+	// Not more than the inbox had, with what is now prepare (owner, 23.12.2026).
 	"internal/services/books": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/files/watch", "internal/paths", "internal/plan", "internal/wrkit"},
 
 	// It counts through functions cmd/kontor hands in and uses no other service.

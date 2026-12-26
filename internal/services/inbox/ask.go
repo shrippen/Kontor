@@ -10,6 +10,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
 )
 
 var (
@@ -43,10 +44,10 @@ type ask struct {
 	kind            jobs.Kind
 	folder, release string
 	change          int64
-	lane            string      // of askMove
-	mode            PreviewMode // of askPreview
-	seen            string      // of askSplit: Splitting.Seen
-	old             string      // of PreviewReplace and PreviewJoin: the album the owner saw
+	lane            string              // of askMove
+	mode            prepare.PreviewMode // of askPreview
+	seen            string              // of askSplit: Splitting.Seen
+	old             string              // of PreviewReplace and PreviewJoin: the album the owner saw
 }
 
 // Writes says whether albums can be stored now: the queue is served, which
@@ -61,7 +62,7 @@ func (s *Service) Writes() bool { return s.queue.Serving() }
 // if the page names another or none; so with PreviewJoin, which adds the
 // lacking tracks to that album. It only queues: the queue plans, one
 // album after the other.
-func (s *Service) AskPreview(folder, release string, mode PreviewMode, old string) error {
+func (s *Service) AskPreview(folder, release string, mode prepare.PreviewMode, old string) error {
 	release = strings.TrimSpace(release)
 	if !s.Writes() {
 		return ErrReadOnly
@@ -69,7 +70,7 @@ func (s *Service) AskPreview(folder, release string, mode PreviewMode, old strin
 	if _, err := s.known(folder); err != nil {
 		return err
 	}
-	if isBootleg(folder) != (release == "") {
+	if prepare.IsBootleg(folder) != (release == "") {
 		return ErrNoRelease
 	}
 	if release != "" {
@@ -79,13 +80,13 @@ func (s *Service) AskPreview(folder, release string, mode PreviewMode, old strin
 		}
 		release = id
 	}
-	if mode != PreviewAdd {
+	if mode != prepare.PreviewAdd {
 		if err := s.confirm(folder, old, release); err != nil {
 			return err
 		}
 	}
-	if mode == PreviewReplace {
-		if err := s.prep.alone(old); err != nil {
+	if mode == prepare.PreviewReplace {
+		if err := s.prep.Alone(old); err != nil {
 			return err
 		}
 	}
@@ -206,18 +207,18 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 
 // previewLocked plans an import and keeps the plan, unless an import
 // holds the folder. What fails on the album is stored as its problem.
-func (s *Service) previewLocked(ctx context.Context, f model.Found, release string, mode PreviewMode, old string) error {
+func (s *Service) previewLocked(ctx context.Context, f model.Found, release string, mode prepare.PreviewMode, old string) error {
 	_, state, err := s.changes.Tried(f.Folder)
 	if err != nil || !askable(state) {
 		return err
 	}
 	// The row may have changed since the ask: the album replaced or completed
 	// is the one the page names now, as the owner saw it.
-	if mode != PreviewAdd {
+	if mode != prepare.PreviewAdd {
 		err = s.confirm(f.Folder, old, release)
 	}
 	if err == nil {
-		_, err = s.prep.preview(ctx, f.Folder, release, model.OriginOwner, mode, old)
+		_, err = s.prep.Preview(ctx, f.Folder, release, model.OriginOwner, mode, old)
 	}
 	if !s.checked.Load() {
 		s.recheck() // else the new preview is not ready to be stored

@@ -11,6 +11,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
 )
 
@@ -19,7 +20,7 @@ import (
 func TestUploadDisk(t *testing.T) {
 	d := testkit.Database(t)
 	folders := testkit.Folders(t)
-	s := New(folders, nil, nil, change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, apply.Writable), folders), nil, nil, Rules{}, jobs.New())
+	s := newService(folders, nil, nil, change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, apply.Writable), folders), nil, nil, prepare.Rules{}, jobs.New())
 	served(t, s)
 
 	for cause, want := range map[syscall.Errno]error{syscall.ENOSPC: ErrNoRoom, syscall.ENAMETOOLONG: ErrBadName} {

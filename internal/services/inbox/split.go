@@ -178,7 +178,7 @@ func asStored(groups []model.Group) []model.Group {
 // and returns the folders whose
 // stored searches no longer hold.
 func (s *Service) split(ctx context.Context, f model.Found) (stale []string, err error) {
-	now, err := s.prep.albumsOf(f.Folder)
+	now, err := s.prep.AlbumsOf(f.Folder)
 	if err != nil {
 		return nil, err
 	}

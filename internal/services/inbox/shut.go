@@ -32,9 +32,9 @@ func (s *Service) seeing(ctx context.Context) (current map[string]model.Found, s
 	if err != nil {
 		return nil, nil, err
 	}
-	shut = slices.DeleteFunc(shut, s.rules.forBooks)
+	shut = slices.DeleteFunc(shut, s.rules.ForBooks)
 	set := shut.Set()
-	current = units(s.rules.music(albums), s.rules.music(bare))
+	current = units(s.rules.Music(albums), s.rules.Music(bare))
 	maps.DeleteFunc(current, func(folder string, _ model.Found) bool { return set.Touches(folder) })
 	return current, shut, nil
 }

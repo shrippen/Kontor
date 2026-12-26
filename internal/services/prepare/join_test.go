@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"bytes"
@@ -66,7 +66,7 @@ func joinHeld(t *testing.T, folders files.Folders, come []at) (*joined, []plan.W
 		wishes[i] = wishAt(where, joinHome)
 		tracks[i].Tags = wishes[i].Tags
 	}
-	return (&planner{folders: folders}).join(joinHome, joinRelease, tracks, wishes)
+	return (&Planner{folders: folders}).join(joinHome, joinRelease, tracks, wishes)
 }
 
 // A track is there when the album has one of its disc and number; with two
@@ -176,7 +176,7 @@ func TestJoinElsewhere(t *testing.T) {
 	testkit.Audio(t, filepath.Join(folders[model.RootLibrary], joinHome, "a.flac"),
 		model.Tags{model.TagReleaseID: {joinRelease}, model.TagTrack: {"1"}, model.TagTitle: {"Song 1.1"}})
 	release := []model.ReleaseTrack{{Tags: wishAt(at{"1", "1"}, "").Tags}, {Tags: wishAt(at{"1", "2"}, "").Tags}}
-	_, _, err := (&planner{folders: folders}).join(joinHome, joinRelease, release, []plan.Wish{wishAt(at{"1", "2"}, "Bo/Other")})
+	_, _, err := (&Planner{folders: folders}).join(joinHome, joinRelease, release, []plan.Wish{wishAt(at{"1", "2"}, "Bo/Other")})
 	if !errors.Is(err, ErrElsewhere) {
 		t.Errorf("got %v", err)
 	}

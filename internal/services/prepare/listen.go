@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 const measuredAtOnce = 4
 
 // listen adds to the wishes all that the sound of the files tells.
-func (p *planner) listen(ctx context.Context, wishes []plan.Wish, gains plan.Gains) error {
+func (p *Planner) listen(ctx context.Context, wishes []plan.Wish, gains plan.Gains) error {
 	if err := p.louden(ctx, wishes, gains); err != nil {
 		return err
 	}
@@ -24,7 +24,7 @@ func (p *planner) listen(ctx context.Context, wishes []plan.Wish, gains plan.Gai
 
 // each calls fn for the file of every wish, a few at once. The first failure
 // stops the others.
-func (p *planner) each(ctx context.Context, wishes []plan.Wish, fn func(ctx context.Context, i int, file string) error) error {
+func (p *Planner) each(ctx context.Context, wishes []plan.Wish, fn func(ctx context.Context, i int, file string) error) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 

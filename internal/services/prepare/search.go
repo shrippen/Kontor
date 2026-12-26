@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"cmp"
@@ -15,24 +15,24 @@ import (
 	"kontor/internal/wrkit"
 )
 
-// seen is what a search tells of the folder itself.
-type seen struct {
-	sound   model.Sound   // its sound (E-10)
-	albums  []model.Group // the albums its files belong to (E-12)
-	unheard bool          // see model.Found
+// Seen is what a search tells of the folder itself.
+type Seen struct {
+	Sound   model.Sound   // its sound (E-10)
+	Albums  []model.Group // the albums its files belong to (E-12)
+	Unheard bool          // see model.Found
 }
 
-// albumsOf tells which albums the files of an inbox folder belong to.
-func (p *planner) albumsOf(folder string) ([]model.Group, error) {
+// AlbumsOf tells which albums the files of an inbox folder belong to.
+func (p *Planner) AlbumsOf(folder string) ([]model.Group, error) {
 	found, err := scan.Folder(p.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return nil, err
 	}
-	return p.partsOf(folder, found.Tracks)
+	return p.PartsOf(folder, found.Tracks)
 }
 
-// partsOf is albumsOf for the tracks already read.
-func (p *planner) partsOf(folder string, tracks []model.Track) ([]model.Group, error) {
+// PartsOf is AlbumsOf for the tracks already read.
+func (p *Planner) PartsOf(folder string, tracks []model.Track) ([]model.Group, error) {
 	names, err := scan.Names(p.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return nil, err
@@ -40,15 +40,17 @@ func (p *planner) partsOf(folder string, tracks []model.Track) ([]model.Group, e
 	return match.Parts(folder, tracks, names), nil
 }
 
-// look is Search that also tells what the folder holds.
-func (p *planner) look(ctx context.Context, folder string, page sourcePage, fresh freshness) ([]model.Candidate, seen, error) {
+// Look finds the releases an inbox folder may be, best match first, and
+// tells what the folder holds. source is the page it comes from, "" for none;
+// unread why that could not be read.
+func (p *Planner) Look(ctx context.Context, folder string, source string, unread error, fresh Freshness) ([]model.Candidate, Seen, error) {
 	found, err := p.album(folder)
 	if err != nil {
-		return nil, seen{}, &folderError{err}
+		return nil, Seen{}, &folderError{err}
 	}
-	info := seen{sound: model.SoundOf(found.Tracks, 0)}
-	if info.albums, err = p.partsOf(folder, found.Tracks); err != nil {
-		return nil, seen{}, &folderError{err}
+	info := Seen{Sound: model.SoundOf(found.Tracks, 0)}
+	if info.Albums, err = p.PartsOf(folder, found.Tracks); err != nil {
+		return nil, Seen{}, &folderError{err}
 	}
 
 	tags := found.Tracks[0].Tags
@@ -58,8 +60,8 @@ func (p *planner) look(ctx context.Context, folder string, page sourcePage, fres
 	}
 	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
 	// Tags without names are no search, but the sound may still be known.
-	candidates, err := p.candidates(ctx, folder, page, query, fresh)
-	nameless := errors.Is(err, errNoNames)
+	candidates, err := p.candidates(ctx, folder, source, unread, query, fresh)
+	nameless := errors.Is(err, ErrNoNames)
 	if err != nil && !nameless {
 		return nil, info, err
 	}
@@ -73,21 +75,21 @@ func (p *planner) look(ctx context.Context, folder string, page sourcePage, fres
 	if err != nil {
 		return nil, info, err
 	}
-	info.unheard = unheard
+	info.Unheard = unheard
 	candidates = append(candidates, heard...)
 	if nameless && len(candidates) == 0 {
 		return nil, info, unnamed
 	}
 
-	rank(candidates, len(found.Tracks))
+	Rank(candidates, len(found.Tracks))
 	return candidates, info, nil
 }
 
-// rank sorts the candidates for a folder of so many tracks: best match first,
+// Rank sorts the candidates for a folder of so many tracks: best match first,
 // the unscored last. The score counts no missing or extra track, so among
 // equals the closer number of tracks wins: for 12 files the album of 12 before
 // the deluxe edition of 27. Then the one its source names.
-func rank(candidates []model.Candidate, have int) {
+func Rank(candidates []model.Candidate, have int) {
 	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
 		unscored := func(c model.Candidate) int { return min(len(c.Unscored), 1) }
 		off := func(c model.Candidate) int { return max(c.Tracks-have, have-c.Tracks) }
@@ -98,7 +100,7 @@ func rank(candidates []model.Candidate, have int) {
 // score scores each release against the folder's tags, each file as the
 // track match assigns it, else in playing order. One that does not load (no
 // audio tracks, merged away) stays, unscored.
-func (p *planner) score(ctx context.Context, tracks []model.Track, candidates []model.Candidate, fresh freshness) error {
+func (p *Planner) score(ctx context.Context, tracks []model.Track, candidates []model.Candidate, fresh Freshness) error {
 	for i, c := range candidates {
 		release, err := p.release(ctx, c.ReleaseID, fresh)
 		if ctx.Err() != nil {
@@ -157,7 +159,7 @@ func lasting(err error) bool {
 	return errors.Is(err, musicbrainz.ErrNotFound) || errors.Is(err, wrkit.ErrNoTracks)
 }
 
-// sureOne says whether one release is sure.
-func sureOne(c model.Candidate, sure int) bool {
+// SureOne says whether one release is sure.
+func SureOne(c model.Candidate, sure int) bool {
 	return c.Unscored == "" && c.Missing == 0 && !c.Untold && match.Sure(c.Match, sure)
 }

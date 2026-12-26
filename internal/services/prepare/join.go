@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"context"
@@ -54,7 +54,7 @@ func discsOf(release []model.ReleaseTrack) int {
 
 // joining is join for an import with PreviewJoin; any other keeps all
 // wishes and has no album. It passes a failure to make the wishes on.
-func (p *planner) joining(mode PreviewMode, old, releaseID string, release []model.ReleaseTrack, wishes []plan.Wish, err error) (*joined, []plan.Wish, error) {
+func (p *Planner) joining(mode PreviewMode, old, releaseID string, release []model.ReleaseTrack, wishes []plan.Wish, err error) (*joined, []plan.Wish, error) {
 	if err != nil || mode != PreviewJoin {
 		return nil, wishes, err
 	}
@@ -66,7 +66,7 @@ func (p *planner) joining(mode PreviewMode, old, releaseID string, release []mod
 // like the others, e.g. "久石譲" though imports write "Joe Hisaishi". An
 // album artist that reads the same either way, e.g. "Various Artists", says
 // nothing. A folder that cannot be read is for join to report.
-func (p *planner) namesAsThere(mode PreviewMode, old string, release model.Release) model.Release {
+func (p *Planner) namesAsThere(mode PreviewMode, old string, release model.Release) model.Release {
 	if mode != PreviewJoin {
 		return release
 	}
@@ -85,7 +85,7 @@ func (p *planner) namesAsThere(mode PreviewMode, old string, release model.Relea
 }
 
 // placed adds to an import what it does with the album in old.
-func (p *planner) placed(ctx context.Context, planned model.Change, mode PreviewMode, old string, album *joined) (model.Change, error) {
+func (p *Planner) placed(ctx context.Context, planned model.Change, mode PreviewMode, old string, album *joined) (model.Change, error) {
 	if album != nil {
 		planned.Joins = album.audio
 	}
@@ -99,7 +99,7 @@ func (p *planner) placed(ctx context.Context, planned model.Change, mode Preview
 // the tracks it lacks:
 //
 //	album 1 2 _ 4, inbox 1 2 3 4 -> wish 3; 1, 2 and 4 stay in the inbox
-func (p *planner) join(folder, releaseID string, release []model.ReleaseTrack, wishes []plan.Wish) (*joined, []plan.Wish, error) {
+func (p *Planner) join(folder, releaseID string, release []model.ReleaseTrack, wishes []plan.Wish) (*joined, []plan.Wish, error) {
 	place := model.Place{Root: model.RootLibrary, Rel: folder}
 	found, err := scan.Here(p.folders, place)
 	if err != nil {
@@ -145,7 +145,7 @@ func (p *planner) join(folder, releaseID string, release []model.ReleaseTrack, w
 
 // coverIn says whether an album has a cover: a readable picture in its own
 // folder with a name Navidrome takes for one (A-15), not only cover.*.
-func (p *planner) coverIn(folder string, names []string) (bool, error) {
+func (p *Planner) coverIn(folder string, names []string) (bool, error) {
 	for _, name := range names {
 		if strings.Contains(name, "/") || coverRank(name) < 0 {
 			continue

@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"context"
@@ -15,7 +15,7 @@ type Meter interface {
 }
 
 // louden adds the loudness tags to the wishes, as the owner's rules allow.
-func (p *planner) louden(ctx context.Context, wishes []plan.Wish, gains plan.Gains) error {
+func (p *Planner) louden(ctx context.Context, wishes []plan.Wish, gains plan.Gains) error {
 	if p.meter == nil {
 		return nil
 	}
@@ -38,7 +38,7 @@ func (p *planner) louden(ctx context.Context, wishes []plan.Wish, gains plan.Gai
 }
 
 // measure measures the files of the wishes.
-func (p *planner) measure(ctx context.Context, wishes []plan.Wish) ([]model.Loudness, error) {
+func (p *Planner) measure(ctx context.Context, wishes []plan.Wish) ([]model.Loudness, error) {
 	out := make([]model.Loudness, len(wishes))
 	err := p.each(ctx, wishes, func(ctx context.Context, i int, file string) error {
 		measured, err := p.meter.Measure(ctx, file)

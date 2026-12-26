@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"context"
@@ -23,9 +23,9 @@ const (
 	// printedAtOnce is how many files are decoded at a time, over all
 	// searches.
 	printedAtOnce = 2
-	// unheardAgain is when a folder is asked about again whose sound got no
+	// UnheardAgain is when a folder is asked about again whose sound got no
 	// answer.
-	unheardAgain = time.Hour
+	UnheardAgain = time.Hour
 )
 
 // Printer takes the fingerprint of an audio file and tells how long it
@@ -51,12 +51,12 @@ type prints struct {
 // the scored candidates lack, scored like those. None when one of them is
 // sure already or the folder is a bootleg or too large. unheard says the sound
 // could not be asked about: the search goes on without, and comes again.
-func (p *planner) heardCandidates(ctx context.Context, folder string, tracks []model.Track, query model.Query, scored []model.Candidate, fresh freshness) (found []model.Candidate, unheard bool, err error) {
-	sure := func(c model.Candidate) bool { return sureOne(c, p.rules.Sure) }
-	if isBootleg(folder) || len(tracks) > mostPrinted || slices.ContainsFunc(scored, sure) {
+func (p *Planner) heardCandidates(ctx context.Context, folder string, tracks []model.Track, query model.Query, scored []model.Candidate, fresh Freshness) (found []model.Candidate, unheard bool, err error) {
+	sure := func(c model.Candidate) bool { return SureOne(c, p.rules.Sure) }
+	if IsBootleg(folder) || len(tracks) > mostPrinted || slices.ContainsFunc(scored, sure) {
 		return nil, false, nil
 	}
-	if !p.hears() {
+	if !p.Hears() {
 		return nil, true, nil
 	}
 	heard, err := p.heardOf(ctx, tracks)
@@ -86,11 +86,11 @@ func (p *planner) heardCandidates(ctx context.Context, folder string, tracks []m
 	return slices.DeleteFunc(out, func(c model.Candidate) bool { return c.Unscored != "" }), false, nil
 }
 
-// hears says whether the sound of files can be asked about.
-func (p *planner) hears() bool { return p.prints != nil && !p.prints.refused.Load() }
+// Hears says whether the sound of files can be asked about.
+func (p *Planner) Hears() bool { return p.prints != nil && !p.prints.refused.Load() }
 
 // heardOf asks about each file. The first failure stops the rest.
-func (p *planner) heardOf(ctx context.Context, tracks []model.Track) ([]model.Heard, error) {
+func (p *Planner) heardOf(ctx context.Context, tracks []model.Track) ([]model.Heard, error) {
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 
@@ -120,12 +120,12 @@ func (p *planner) heardOf(ctx context.Context, tracks []model.Track) ([]model.He
 // the file's hash, so a file is decoded and asked about once, also when the
 // search itself is asked anew; releases AcoustID learns later come once the
 // answer expired.
-func (p *planner) heardAt(ctx context.Context, place model.Place) (model.Heard, error) {
+func (p *Planner) heardAt(ctx context.Context, place model.Place) (model.Heard, error) {
 	sum, err := scan.SumAt(p.folders, place)
 	if err != nil {
 		return model.Heard{}, err
 	}
-	q := question{service: serviceHeard, request: sum, fresh: askKept}
+	q := question{service: serviceHeard, request: sum, fresh: AskKept}
 	heard, _, err := recall(ctx, p.memory, q, func() (model.Heard, bool, error) {
 		file, err := p.folders.Abs(place)
 		if err != nil {

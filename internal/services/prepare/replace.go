@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"context"
@@ -44,15 +44,15 @@ const (
 // trash: every file of its folder, also those Kontor does not know. The new
 // album may not lie inside it or around it, or its undo would not find the
 // old place empty.
-func (p *planner) replacing(ctx context.Context, planned model.Change, old string) (model.Change, error) {
+func (p *Planner) replacing(ctx context.Context, planned model.Change, old string) (model.Change, error) {
 	if inside(planned.Folder, old) || inside(old, planned.Folder) {
 		return model.Change{}, fmt.Errorf("%w: %s and %s", ErrInside, old, planned.Folder)
 	}
-	if err := p.alone(old); err != nil {
+	if err := p.Alone(old); err != nil {
 		return model.Change{}, err
 	}
 
-	held, err := p.held(ctx, model.Place{Root: model.RootLibrary, Rel: old})
+	held, err := p.Held(ctx, model.Place{Root: model.RootLibrary, Rel: old})
 	if err != nil {
 		return model.Change{}, err
 	}
@@ -62,9 +62,9 @@ func (p *planner) replacing(ctx context.Context, planned model.Change, old strin
 // inside says whether folder lies below parent.
 func inside(folder, parent string) bool { return strings.HasPrefix(folder, parent+"/") }
 
-// alone refuses a folder with an album of its own below it: a change
+// Alone refuses a folder with an album of its own below it: a change
 // covers the replaced folder and the new one, no more.
-func (p *planner) alone(folder string) error {
+func (p *Planner) Alone(folder string) error {
 	nested, err := p.albums.Below(folder)
 	if err != nil {
 		return err
@@ -75,8 +75,8 @@ func (p *planner) alone(folder string) error {
 	return nil
 }
 
-// held lists every file below a folder with its hash.
-func (p *planner) held(ctx context.Context, folder model.Place) ([]plan.Held, error) {
+// Held lists every file below a folder with its hash.
+func (p *Planner) Held(ctx context.Context, folder model.Place) ([]plan.Held, error) {
 	names, err := scan.Names(p.folders, folder)
 	if err != nil {
 		return nil, err

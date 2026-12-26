@@ -14,7 +14,6 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
-	"kontor/internal/services/inbox"
 	"kontor/internal/testkit"
 )
 
@@ -54,8 +53,8 @@ func TestAnswersInPreview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
-	a.inbox.Remember(repos.NewAnswers(a.db), time.Hour, time.Hour)
+	a.newInbox(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, repos.NewMatches(a.db), rules)
+	a.prep.Remember(repos.NewAnswers(a.db), time.Hour, time.Hour)
 
 	preview := func(release string, origin model.ChangeOrigin, want int32) error {
 		t.Helper()

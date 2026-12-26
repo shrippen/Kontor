@@ -3,6 +3,8 @@ package inbox
 import (
 	"errors"
 	"slices"
+
+	"kontor/internal/services/prepare"
 )
 
 // skips says whether an ask for one folder of many is left out instead of
@@ -71,10 +73,10 @@ func (s *Service) askBest(folder string) error {
 	if !askable(state) || (planned.ID != 0 && !s.isStale(f, previewOf(planned))) {
 		return ErrNoPlan
 	}
-	if isBootleg(folder) || len(f.Candidates) == 0 {
-		return s.AskPreview(folder, "", PreviewAdd, "")
+	if prepare.IsBootleg(folder) || len(f.Candidates) == 0 {
+		return s.AskPreview(folder, "", prepare.PreviewAdd, "")
 	}
-	return s.AskPreview(folder, f.Candidates[0].ReleaseID, PreviewAdd, "")
+	return s.AskPreview(folder, f.Candidates[0].ReleaseID, prepare.PreviewAdd, "")
 }
 
 // AskStores queues the import of each folder's preview the owner saw, as

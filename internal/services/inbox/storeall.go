@@ -213,7 +213,7 @@ func (s *Service) stillClean(ctx context.Context, f model.Found, id int64) (bool
 
 	// Searched before the albums were kept: they come from the files (E-12).
 	if f.Albums == nil {
-		if f.Albums, err = s.prep.albumsOf(f.Folder); err != nil {
+		if f.Albums, err = s.prep.AlbumsOf(f.Folder); err != nil {
 			return false, s.outcome(ctx, f, workImport, err, retryLater)
 		}
 		if err := s.matches.Set(f); err != nil {

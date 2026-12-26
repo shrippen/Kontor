@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"kontor/internal/model"
+	"kontor/internal/services/prepare"
 )
 
 // ErrSource means a text is no address of a web page.
@@ -28,7 +29,7 @@ func (s *Service) SetSource(folder, address string) error {
 	if _, err := s.known(folder); err != nil {
 		return err
 	}
-	if isBootleg(folder) {
+	if prepare.IsBootleg(folder) {
 		return ErrNoRelease
 	}
 	address = strings.TrimSpace(address)
@@ -55,9 +56,9 @@ func (s *Service) SetSource(folder, address string) error {
 }
 
 // pageOf is the page a folder comes from, for its search.
-func (s *Service) pageOf(folder string) sourcePage {
+func (s *Service) pageOf(folder string) (string, error) {
 	sources, err := s.matches.Sources()
-	return sourcePage{address: sources[path.Base(folder)], err: err}
+	return sources[path.Base(folder)], err
 }
 
 // comeFrom is the source of a folder among all, for the page.
