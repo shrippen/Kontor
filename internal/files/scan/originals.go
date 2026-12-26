@@ -3,6 +3,7 @@ package scan
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -52,6 +53,62 @@ func originals(ctx context.Context, folders files.Folders, root model.Root, walk
 		out = append(out, one)
 	}
 	return out, nil
+}
+
+// Original is one entry of Originals as it is now; fs.ErrNotExist if it is gone.
+func Original(ctx context.Context, folders files.Folders, root model.Root, name string) (model.Original, error) {
+	base, err := folders.Abs(model.Place{Root: root, Rel: "."})
+	if err != nil {
+		return model.Original{}, err
+	}
+	info, err := os.Lstat(filepath.Join(base, name))
+	if err != nil {
+		return model.Original{}, err
+	}
+	return original(ctx, base, fs.FileInfoToDirEntry(info), filepath.WalkDir)
+}
+
+// Stat describes one file as it is now; a link counts as itself.
+func Stat(folders files.Folders, place model.Place) (model.File, error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return model.File{}, err
+	}
+	info, err := os.Lstat(abs)
+	if err != nil {
+		return model.File{}, err
+	}
+	return describe(info.Name(), fs.FileInfoToDirEntry(info))
+}
+
+// readPiece is how much ReadThrough reads before it asks again whether to go on.
+const readPiece = 1 << 20
+
+// ReadThrough reads all bytes of a file and keeps none: an error is that of the
+// disk or the rights, whatever the file holds, or that of ctx.
+func ReadThrough(ctx context.Context, folders files.Folders, place model.Place) error {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return err
+	}
+	file, err := files.Open(abs)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		_, err := io.CopyN(io.Discard, file, readPiece)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
 }
 
 // notOriginal says whether an entry of the root is none: hidden ones, but for

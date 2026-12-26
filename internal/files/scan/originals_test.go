@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -166,5 +167,17 @@ func TestEstimatedBeforeAPE(t *testing.T) {
 	}
 	if len(seen) != 2 {
 		t.Error("the edge of the slack was not crossed")
+	}
+}
+
+func TestReadThroughStops(t *testing.T) {
+	folders := files.Folders{model.RootLibrary: t.TempDir()}
+	if err := os.WriteFile(filepath.Join(folders[model.RootLibrary], "a"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	stop()
+	if err := ReadThrough(ctx, folders, model.Place{Root: model.RootLibrary, Rel: "a"}); !errors.Is(err, context.Canceled) {
+		t.Errorf("%v", err)
 	}
 }

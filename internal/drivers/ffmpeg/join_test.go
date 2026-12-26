@@ -530,3 +530,57 @@ func TestChapters(t *testing.T) {
 		t.Error("read a file that is not there")
 	}
 }
+
+// Decode tells the length of the sound that is there, or 0 for a file with a
+// damage it complains of.
+func TestDecode(t *testing.T) {
+	c := realClient(t)
+	const seconds = 10
+	whole := func(name string, how ...string) (string, []byte) {
+		file := makeTone(t, c, filepath.Join(t.TempDir(), name), seconds, how...).File
+		content, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return file, content
+	}
+	decode := func(file string) time.Duration {
+		length, err := c.Decode(context.Background(), file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return length
+	}
+
+	for _, name := range []string{"a.mp3", "a.m4a", "a.flac"} {
+		file, content := whole(name)
+		if got := decode(file); (got - seconds*time.Second).Abs() > 100*time.Millisecond {
+			t.Errorf("%s: %s", name, got)
+		}
+
+		if err := os.WriteFile(file, content[:len(content)*6/10], 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := decode(file); got > 8*time.Second {
+			t.Errorf("%s cut off: %s", name, got)
+		}
+
+		if name == "a.flac" {
+			continue // ffmpeg passes over it, see Decode
+		}
+		clear(content[len(content)/2 : len(content)/2+len(content)/10])
+		if err := os.WriteFile(file, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := decode(file); got != 0 {
+			t.Errorf("%s damaged: %s", name, got)
+		}
+	}
+
+	ctx, stop := context.WithCancel(context.Background())
+	stop()
+	file, _ := whole("b.mp3")
+	if _, err := c.Decode(ctx, file); !errors.Is(err, context.Canceled) {
+		t.Errorf("stopped: %v", err)
+	}
+}

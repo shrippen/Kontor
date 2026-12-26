@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"strconv"
 	"time"
@@ -22,6 +23,24 @@ const (
 // format; nil when ffmpeg cannot decode it.
 func (c *Client) Wave(ctx context.Context, file string) ([]byte, error) {
 	return c.small(ctx, file, "wav", 0, waveLongest)
+}
+
+// Decode decodes the first sound of a file to its end and returns how long it
+// lasts, by the samples that came out. 0 without an error means ffmpeg
+// complained: the file is damaged, cut off or none it can read. Damage that
+// ffmpeg passes over in silence, as in some FLAC, shows in the length alone.
+func (c *Client) Decode(ctx context.Context, file string) (time.Duration, error) {
+	const sampleSize = 2 // of one channel of s16le
+	count := &counter{to: io.Discard, frame: sampleSize, rate: smallRate, progress: func(time.Duration) {}}
+
+	err := c.read(ctx, file, count, "-ac", "1", "-ar", strconv.Itoa(smallRate), "-f", "s16le")
+	if errors.Is(err, errDecode) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return span(count.bytes/count.frame, count.rate), nil
 }
 
 // small decodes a part of a file to mono at smallRate; nil when ffmpeg

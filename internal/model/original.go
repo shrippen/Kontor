@@ -22,6 +22,35 @@ type OriginalFile struct {
 	Problem   string   // why it cannot be read, or ""
 }
 
+// Measured is a file as it was when an original was checked, with how long its
+// sound lasts by the samples; 0 if it was not decoded.
+type Measured struct {
+	File
+	Length time.Duration
+}
+
+// CheckVerdict is what came of decoding an original and its m4b.
+type CheckVerdict string
+
+const (
+	// CheckOpen means that the original was measured, but no one book is meant.
+	CheckOpen       CheckVerdict = ""
+	CheckPassed     CheckVerdict = "good"
+	CheckLength     CheckVerdict = "length"     // the m4b is not as long as the original
+	CheckUnreadable CheckVerdict = "unreadable" // a file of one of them
+)
+
+// OriginalCheck is what was found when an original was decoded to its end.
+type OriginalCheck struct {
+	Name            string // of the original
+	Library, Folder string // of the book it was compared with; "": none
+	Verdict         CheckVerdict
+	File            string // the unreadable one, "backup/Fog/1.mp3"
+	At              time.Time
+	Sources         []Measured // all files of the original then
+	M4B             []Measured // the audio files of the book then
+}
+
 // OriginalProblem is why not all of an Original can be seen or moved.
 type OriginalProblem string
 

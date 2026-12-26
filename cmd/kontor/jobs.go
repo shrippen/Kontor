@@ -175,9 +175,11 @@ func (a *app) work(ctx context.Context) {
 }
 
 // workBooks is work for the audiobooks, whose joining takes long. The looks around
-// the books change nothing, so they go on while read-only.
+// the books and the check of the originals change nothing, so they go on while
+// read-only.
 func (a *app) workBooks(ctx context.Context) {
 	a.start(ctx, a.looks.Serve)
+	a.start(ctx, a.checks.Serve)
 	if a.set.ReadOnly {
 		return
 	}

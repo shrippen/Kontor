@@ -3,6 +3,7 @@ package repos
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"kontor/internal/db"
@@ -100,10 +101,78 @@ func (r *Originals) Put(one model.Original) error {
 func (r *Originals) Drop(names []string) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		for _, name := range names {
-			if _, err := tx.Exec("DELETE FROM originals WHERE name = ?", name); err != nil {
-				return err
+			for _, table := range []string{"originals", "original_checks"} {
+				if _, err := tx.Exec("DELETE FROM "+table+" WHERE name = ?", name); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
 	})
+}
+
+// Checks returns the last check of each original that had one, by name.
+func (r *Originals) Checks() (map[string]model.OriginalCheck, error) {
+	rows, err := r.db.Query("SELECT name, library, folder, verdict, file, checked, sources, m4b FROM original_checks")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]model.OriginalCheck{}
+	for rows.Next() {
+		var one model.OriginalCheck
+		var at int64
+		var sources, m4b string
+		if err := rows.Scan(&one.Name, &one.Library, &one.Folder, &one.Verdict, &one.File, &at, &sources, &m4b); err != nil {
+			return nil, err
+		}
+		one.At = time.Unix(0, at)
+		var bad error
+		if one.Sources, err = unpack(sources); err == nil {
+			one.M4B, bad = unpack(m4b)
+		}
+		if err := errors.Join(err, bad); err != nil {
+			return nil, err
+		}
+		out[one.Name] = one
+	}
+	return out, rows.Err()
+}
+
+// PutCheck replaces the check of an original.
+func (r *Originals) PutCheck(one model.OriginalCheck) error {
+	_, err := r.db.Exec("REPLACE INTO original_checks (name, library, folder, verdict, file, checked, sources, m4b) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		one.Name, one.Library, one.Folder, one.Verdict, one.File, one.At.UnixNano(), pack(one.Sources), pack(one.M4B))
+	return err
+}
+
+// measured is a model.Measured as a row keeps it: JSON would replace what is no
+// UTF-8 in a name, and the file would never be found again.
+type measured struct {
+	Name             []byte
+	Size             int64
+	Changed, Touched time.Time
+	Length           time.Duration
+}
+
+func pack(files []model.Measured) string {
+	var out []measured
+	for _, f := range files {
+		out = append(out, measured{Name: []byte(f.Name), Size: f.Size, Changed: f.Changed, Touched: f.Touched, Length: f.Length})
+	}
+	text, _ := json.Marshal(out) // bytes, numbers and times
+	return string(text)
+}
+
+func unpack(text string) (out []model.Measured, err error) {
+	var rows []measured
+	if err := json.Unmarshal([]byte(text), &rows); err != nil {
+		return nil, err
+	}
+	for _, f := range rows {
+		file := model.File{Name: string(f.Name), Size: f.Size, Changed: f.Changed, Touched: f.Touched}
+		out = append(out, model.Measured{File: file, Length: f.Length})
+	}
+	return out, nil
 }

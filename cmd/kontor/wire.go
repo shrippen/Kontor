@@ -118,9 +118,13 @@ type bookQueues struct {
 	asks  *jobs.Queue // what Audible and MusicBrainz are asked
 	fixes *jobs.Queue // what is put right in the libraries
 	looks *jobs.Queue // what lies around the books; it only reads
+	// checks decodes the originals and their books; it only reads.
+	checks *jobs.Queue
 }
 
-func newBookQueues() bookQueues { return bookQueues{jobs.New(), jobs.New(), jobs.New(), jobs.New()} }
+func newBookQueues() bookQueues {
+	return bookQueues{jobs.New(), jobs.New(), jobs.New(), jobs.New(), jobs.New()}
+}
 
 func configDir() string {
 	if dir := os.Getenv(configEnv); dir != "" {
@@ -249,7 +253,10 @@ func wireLibrary(d *sql.DB, dir string, folders files.Folders, rules *paths.Rule
 func wireBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, libraries change.Libraries, mb *musicbrainz.Client) (*books.Service, bookQueues, map[string]chan struct{}) {
 	queues := newBookQueues()
 	shelf := newBooks(d, dir, set, rules, libraries, queues, mb)
-	return shelf, queues, followBooks(libraries)
+	due := followBooks(libraries)
+	// The check of the originals orders the scan a change has not rung for.
+	shelf.UseRescan(func(library string) { ring(due[library]) })
+	return shelf, queues, due
 }
 
 // newLibraries wires a service for each library besides the music; all lock in
@@ -439,6 +446,7 @@ func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*pa
 			slog.Warn("reading audiobooks without their chapters, and joining none", "err", err)
 		} else {
 			out.UseChapters(program)
+			out.UseDecoder(program, queues.checks)
 			in.Joiner = program
 		}
 	}
