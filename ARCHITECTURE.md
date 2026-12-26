@@ -31,7 +31,7 @@ All under `internal/` unless the path starts elsewhere.
 | `files/watch/` | Telling that something was written below a folder (inotify), not what; pacing the looks at an inbox by it (`Follow`). |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags), the lists of people that ID3 keeps apart, and the tags of M4A that TagLib would damage. |
 | `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. From `work/` beside `kontor.yaml` (`RootWork`: the m4b joined from the files of a book, before its change) it only copies. In `backup` (`RootBackup`: originals of audiobooks) it only moves to the trash and back, and lays a mark (`.kontor-open-<change>`) while such a change is open, without which nothing goes on with it. For books it also removes tags other programs keep under a name that is written (`DropTwins`). |
-| `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, AcoustID, Discogs, Audnexus, Audible (its search, not documented); `coverart` (covers of books from Amazon's picture hosts and the Cover Art Archive), Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |
+| `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, LRCLIB, Last.fm, AcoustID, Discogs, Audnexus, Audible (its search, not documented); `coverart` (covers of books from Amazon's picture hosts and the Cover Art Archive), Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |
 | `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
 | `paths/` | Pure: the rules of `kontor.yaml` + tags + the names already taken = path. No rule is built in. The music and audiobooks have fields of their own (`fields.go`, `books.go`). |
 | `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove), and an audiobook as audiobookshelf reads it (`ReadBook`: tags = book; `Book`: one m4b comes in, its whole inbox folder goes to the trash; `Move`: a book goes to another folder of its library, with all that is in its own; `Retire`: an original in `backup` goes to the trash, nothing calls it yet). |
@@ -166,11 +166,14 @@ edit, cover, lyrics, moving folders, undo):
   whether it is there, asking Discogs). Missing: resuming, locking folders (`services/change` runs
   one change at a time under a lock of its own), and the other runs: scan of the music and of each
   library of audiobooks, damage check, comparing albums with MusicBrainz, backup, the inbox watch of
-  music and audiobooks, telling Navidrome and the look for interrupted changes are goroutines of
+  music and audiobooks, the look for new albums of the watched artists, telling Navidrome and the look for interrupted changes are goroutines of
   `cmd/kontor`. Queues of their own have: `watch`, so its requests run while read-only and delay no
   import; the example of the path rules; and `books`, as joining takes long, with a further one for
   what it asks of Audible and MusicBrainz, one for what is put right on the shelf and one for the
   looks around the books. The limit of one request per second to MusicBrainz holds per process.
+- The list of runs is in `serve` (`cmd/kontor/main.go`), not in `cmd/kontor/jobs.go` as "Layers"
+  says; that file holds their functions.
+- Of the books on the shelf `books` only saves `desc.txt` anew and moves folders.
 - Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
   new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the
   size of the files edited.
