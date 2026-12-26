@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 
 	"kontor/internal/files/scan"
@@ -16,6 +17,14 @@ import (
 // a trash. Asking makes no file.
 func TestPresent(t *testing.T) {
 	music := func(w world) string { return w.folders[model.RootLibrary] }
+	mark := func(w world) string { return filepath.Join(music(w), scan.MarkName) }
+	another := func(w world) error { return os.WriteFile(mark(w), []byte("another"), 0o644) }
+	unreadable := func(w world) error { // a folder in its place, as root may read anything
+		if err := os.RemoveAll(mark(w)); err != nil {
+			return err
+		}
+		return os.Mkdir(mark(w), 0o755)
+	}
 	for name, c := range map[string]struct {
 		marked, trash, audio bool
 		change               func(w world) error
@@ -23,6 +32,10 @@ func TestPresent(t *testing.T) {
 	}{
 		"known":                {marked: true, trash: true},
 		"known, no trash":      {marked: true},
+		"known, another mark":  {marked: true, trash: true, audio: true, change: another, want: change.ErrLibrary},
+		"known, unreadable":    {marked: true, trash: true, change: unreadable, want: syscall.EISDIR},
+		"new, mark in folder":  {trash: true, change: another},
+		"new, unreadable":      {audio: true, change: unreadable, want: syscall.EISDIR},
 		"known, mark gone":     {marked: true, trash: true, audio: true, change: func(w world) error { return os.Remove(filepath.Join(music(w), scan.MarkName)) }, want: change.ErrLibrary},
 		"known, folder gone":   {marked: true, trash: true, change: func(w world) error { return os.RemoveAll(music(w)) }, want: change.ErrLibrary},
 		"new, with music":      {audio: true},
