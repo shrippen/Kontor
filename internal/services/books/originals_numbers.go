@@ -75,12 +75,22 @@ var (
 	partNames = []string{"teil", "part", "pt"}
 )
 
-// wordOrNumber parts a text: "cd1" is two.
-var wordOrNumber = regexp.MustCompile(`\p{L}+|\p{N}+`)
+// wordOrNumber parts a text: "cd1" is two. Letters behind digits come along, see
+// wordsOf.
+var wordOrNumber = regexp.MustCompile(`\p{N}+\p{L}*|\p{L}+`)
 
-// wordsOf are the words and numbers of a text, each number in digits.
+// wordsOf are the words and numbers of a text, each number in digits. One letter
+// behind a number belongs to it, "7b" is not "7"; more are a word, "2nd".
 func wordsOf(text string) []string {
-	words := wordOrNumber.FindAllString(model.AnyCaseForm(text), -1)
+	var words []string
+	for _, word := range wordOrNumber.FindAllString(model.AnyCaseForm(text), -1) {
+		letters := strings.TrimLeftFunc(word, unicode.IsNumber)
+		if letters != word && utf8.RuneCountInString(letters) > 1 {
+			words = append(words, strings.TrimSuffix(word, letters), letters)
+			continue
+		}
+		words = append(words, word)
+	}
 	for i, word := range words {
 		if number, ok := spelledNumbers[word]; ok {
 			words[i] = number
