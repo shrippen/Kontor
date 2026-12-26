@@ -11,10 +11,14 @@ import (
 	"testing"
 	"time"
 
+	"go.senan.xyz/taglib"
+
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
@@ -39,6 +43,16 @@ func twoChecked(t *testing.T) (s *Service, decoder *hooked, library, backup stri
 	decoder = &hooked{Decoder: program}
 	s.UseDecoder(decoder, jobs.New())
 	library, backup = folders[model.RootLibrary], folders[model.RootBackup]
+	// Adopted, as a library with a name must be before a change; that asks the
+	// service of the music too.
+	music := testkit.Folders(t)
+	all := change.Libraries{
+		model.MusicLibrary: change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(music, apply.Writable), music),
+		novels:             lib.Changes,
+	}
+	if err := all.Adopt(novels); err != nil {
+		t.Fatal(err)
+	}
 
 	sea := []string{"-metadata", "album=Sea"}
 	noise(t, filepath.Join(library, checkedBook), "12", "12")
@@ -112,13 +126,28 @@ func TestCheckWaits(t *testing.T) {
 			lib.progress.set(Progress{Running: true})
 			return func() { lib.progress.set(Progress{}) }
 		},
-		"a change runs": func(t *testing.T, _ *Service, log *repos.Changes) func() {
+		"a change runs": func(t *testing.T, s *Service, log *repos.Changes) func() {
+			unlock := writing(t, s)
 			running := model.Change{Kind: model.ChangeMove, Folder: "Ann Lee/Fog", State: model.StateRunning, Created: time.Now()}
 			id, err := log.Add(running)
 			if err != nil {
 				t.Fatal(err)
 			}
 			return func() {
+				defer unlock()
+				if err := log.SetState(id, model.StateFailed, ""); err != nil {
+					t.Error(err)
+				}
+			}
+		},
+		"a change is taken back": func(t *testing.T, s *Service, log *repos.Changes) func() {
+			unlock := writing(t, s)
+			id, err := log.Add(model.Change{Kind: model.ChangeMove, Folder: "Ann Lee/Fog", State: model.StateReverting, Created: time.Now()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return func() {
+				defer unlock()
 				if err := log.SetState(id, model.StateFailed, ""); err != nil {
 					t.Error(err)
 				}
@@ -340,5 +369,225 @@ func TestCheckStopWhileWaiting(t *testing.T) {
 	defer stop()
 	if err := s.checkOriginals(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("run: %v", err)
+	}
+}
+
+// writing takes the lock of the writer, as one at work has it.
+func writing(t *testing.T, s *Service) (unlock func()) {
+	t.Helper()
+	unlock, err := apply.New(s.shelves[novels].Folders, apply.Writable).Lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return unlock
+}
+
+// A change that ended has the run read the library itself: no scan may be due
+// for hours. Retiring an original touches no library and rings none.
+func TestCheckReadsAfterAChange(t *testing.T) {
+	cases := map[string]func(t *testing.T, s *Service, backup string, log *repos.Changes){
+		"an original retired": func(t *testing.T, s *Service, backup string, _ *repos.Changes) {
+			sum, err := scan.SumAt(s.backup.folders, model.Place{Root: model.RootBackup, Rel: "Zed.mp3"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			planned, err := plan.Retire("Zed.mp3", []plan.Held{{Sum: sum}}, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			changes := s.shelves[novels].Changes
+			if planned, err = changes.Preview(planned, model.OriginOwner); err == nil {
+				err = changes.Apply(planned.ID)
+			}
+			if _, there := os.Stat(filepath.Join(backup, "Zed.mp3")); err != nil || there == nil {
+				t.Fatalf("not retired: %v", err)
+			}
+		},
+		"a change of another process": func(t *testing.T, _ *Service, _ string, log *repos.Changes) {
+			if _, err := log.Add(model.Change{Kind: model.ChangeMove, Folder: "Ann Lee/Fog", State: model.StateApplied, Created: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for name, ends := range cases {
+		t.Run(name, func(t *testing.T) {
+			s, decoder, _, backup, log := twoChecked(t)
+			noise(t, filepath.Join(backup, "Zed.mp3"), "3", "3", "-metadata", "album=Zed")
+			decoder.after = func(string) {
+				decoder.after = nil
+				ends(t, s, backup, log)
+			}
+			ctx, stop := context.WithTimeout(context.Background(), 30*time.Second)
+			defer stop()
+			if err := s.checkOriginals(ctx); err != nil {
+				t.Errorf("run: %v", err)
+			}
+			if got := checksOf(t, s); !strings.HasPrefix(got, "Fog good, Sea good") {
+				t.Errorf("%s", got)
+			}
+		})
+	}
+}
+
+// Each reason that stays ends the wait with it.
+func TestCheckReasonsThatStay(t *testing.T) {
+	added := func(state model.ChangeState) func(*testing.T, *Service, *repos.Changes) {
+		return func(t *testing.T, _ *Service, log *repos.Changes) {
+			if _, err := log.Add(model.Change{Kind: model.ChangeMove, Folder: "Ann Lee/Fog", State: state, Created: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	cases := map[string]func(*testing.T, *Service, *repos.Changes){
+		"a change that is stuck":   added(model.StateStuck),
+		"an interrupted change":    added(model.StateRunning),
+		"an interrupted take back": added(model.StateReverting),
+		"an original not all seen": func(t *testing.T, s *Service, _ *repos.Changes) {
+			if err := s.backup.store.Put(model.Original{Name: "other", Problem: model.OriginalShut}); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a library that cannot be read": func(t *testing.T, s *Service, log *repos.Changes) {
+			added(model.StateApplied)(t, s, log)
+			folder := s.shelves[novels].Folders[model.RootLibrary]
+			if err := os.RemoveAll(filepath.Join(folder, "Ann Lee")); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for name, spoil := range cases {
+		t.Run(name, func(t *testing.T) {
+			s, _, _, _, log := twoChecked(t)
+			readOriginals(t, s, 2)
+			spoil(t, s, log)
+			ctx, stop := context.WithTimeout(context.Background(), 4*fixPause)
+			defer stop()
+			if _, err := s.awaitRead(ctx); !errors.Is(err, errUnsettled) {
+				t.Errorf("%v", err)
+			}
+		})
+	}
+}
+
+// Two originals of one book: once the first is measured, the second is rightly
+// unsure. Nothing changed, so the run does not fail for it.
+func TestCheckOtherBecomesUnsure(t *testing.T) {
+	s, _, library, backup := checking(t)
+	noise(t, filepath.Join(library, checkedBook), "12", "12")
+	noise(t, filepath.Join(backup, "Ann Lee - Fog/1.mp3"), "12", "2", "-q:a", "2", "-write_xing", "0")
+	noise(t, filepath.Join(backup, partOne), "12", "12")
+	for _, file := range []string{filepath.Join(library, checkedBook), filepath.Join(backup, partOne)} {
+		if err := taglib.WriteTags(file, model.Tags{"ASIN": {"B012345678"}}, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scanned(t, s, Result{Books: 1, Read: 1})
+	readOriginals(t, s, 2)
+	if got := checksOf(t, s); got != "Ann Lee - Fog unchecked, Fog unchecked" {
+		t.Fatal(got)
+	}
+	found, _ := s.Originals()
+	if found[0].Why != WhyEstimated || found[1].Kind != MatchSure {
+		t.Fatalf("%+v", found)
+	}
+
+	if err := s.checkOriginals(context.Background()); err != nil {
+		t.Errorf("run: %v", err)
+	}
+	if got := s.Checking(); got.Read != 2 || got.Total != 2 {
+		t.Errorf("progress: %+v", got)
+	}
+}
+
+// An original whose book changed under the run is named, not passed over.
+func TestCheckBookChangedMeanwhile(t *testing.T) {
+	s, decoder, library, _, _ := twoChecked(t)
+	decoder.after = func(string) {
+		decoder.after = nil
+		noise(t, filepath.Join(library, seaBook), "20", "20", "-y", "-metadata", "album=Sea")
+		if _, err := s.Scan(context.Background(), novels, atOnce); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := s.checkOriginals(context.Background())
+	if !errors.Is(err, errMoved) || !strings.Contains(err.Error(), "Sea") {
+		t.Errorf("run: %v", err)
+	}
+}
+
+// A second scan of a library waits for the first.
+func TestScanOneAtATime(t *testing.T) {
+	s, _, library, _ := checking(t)
+	noise(t, filepath.Join(library, checkedBook), "3", "3")
+	scanned(t, s, Result{Books: 1, Read: 1})
+	reader := waiting{make(chan struct{}, 2), make(chan struct{})}
+	s.UseChapters(reader)
+	write(t, filepath.Join(library, "Ann Lee/Fog/desc.txt"), "Wet.")
+	done := make(chan error, 2)
+	scanning := func() {
+		_, err := s.Scan(context.Background(), novels, atOnce)
+		done <- err
+	}
+	go scanning()
+	<-reader.asked
+
+	go scanning()
+	select {
+	case <-done:
+		t.Error("the second did not wait")
+		done <- nil
+	case <-reader.asked:
+		t.Error("the second reads too")
+	case <-time.After(fixPause):
+	}
+	close(reader.go_)
+	for range 2 {
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestCheckNoRightInTheBook(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		s, _, library, _, _ := twoChecked(t)
+		testkit.Close(t, filepath.Join(library, "Ann Lee/Fog"))
+		_, err := s.shelves[novels].soundNow("Ann Lee/Fog", []model.File{{Name: "Fog.m4b"}})
+		if !errors.Is(err, errRaw) {
+			t.Errorf("%v", err)
+		}
+	})
+}
+
+// Stopped while a file is read through, the run is stopped: no file failed.
+func TestCheckStopWhileReading(t *testing.T) {
+	s, _, library, backup := checking(t)
+	fogParted(t, s, library, backup, "12")
+	damage(t, filepath.Join(backup, partOne))
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	s.backup.raw = func(ctx context.Context, _ files.Folders, _ model.Place) error {
+		stop()
+		return ctx.Err()
+	}
+	err := s.checkOriginals(ctx)
+	if !errors.Is(err, context.Canceled) || errors.Is(err, errRaw) {
+		t.Errorf("run: %v", err)
+	}
+}
+
+// A library is read once for each change that ended, so the run cannot go round.
+func TestCheckReadsOnce(t *testing.T) {
+	s, _, _, _, log := twoChecked(t)
+	if _, err := log.Add(model.Change{Kind: model.ChangeMove, Folder: "Ann Lee/Fog", State: model.StateApplied, Created: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	read := map[string]int64{}
+	if err := s.catchUp(context.Background(), novels, read); err != nil {
+		t.Fatal(err)
+	}
+	s.shelves[novels].ended.Store(0) // as if the scan had not taken it in
+	if err := s.catchUp(context.Background(), novels, read); !errors.Is(err, errUnsettled) {
+		t.Errorf("again: %v", err)
 	}
 }

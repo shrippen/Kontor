@@ -23,7 +23,7 @@ import (
 //
 //	AskOriginals ─► scan backup ─► per original that is sure, or only unsure
 //	for its estimated lengths:
-//	  all read (else wait)? disk as catalogued? ─► decode all of it ─► match
+//	  all read (else wait, or read a library a change ended in)? disk as catalogued? ─► decode all of it ─► match
 //	  again ─► decode the m4b ─► disk still as before? ─► store (else it does
 //	  not count, and the run names it)
 //
@@ -138,7 +138,7 @@ func (s *Service) checkOriginals(ctx context.Context) error {
 	var first error
 	unchecked := 0
 	for _, name := range todo {
-		err := s.checkOne(ctx, name)
+		err := s.checkOne(ctx, found, name)
 		switch {
 		case errors.Is(err, errRaw), errors.Is(err, errMoved):
 			first, unchecked = cmp.Or(first, err), unchecked+1
@@ -153,22 +153,30 @@ func (s *Service) checkOriginals(ctx context.Context) error {
 	return nil
 }
 
-// awaitRead compares once all is read. It waits for what ends by itself, and is
-// errUnsettled for what stays: else nothing is sure and all would be passed over.
+// awaitRead compares once all is read. It waits for what ends by itself, reads
+// a library a change ended in, and is errUnsettled for what stays: else nothing
+// is sure and all would be passed over.
 func (s *Service) awaitRead(ctx context.Context) (compared, error) {
+	read := map[string]int64{}
 	for {
-		passing, why, err := s.holdup()
+		held, err := s.holdup()
 		if err != nil {
 			return compared{}, err
 		}
+		if !held.passing && held.behind != "" {
+			if err := s.catchUp(ctx, held.behind, read); err != nil {
+				return compared{}, err
+			}
+			continue
+		}
 		// Not compared while something goes on: that reads all of the database.
-		if !passing {
+		if !held.passing {
 			found, err := s.compare()
 			if err != nil || found.all == allRead {
 				return found, err
 			}
-			if why != "" {
-				return found, fmt.Errorf("%w: %s", errUnsettled, why)
+			if held.why != "" {
+				return found, fmt.Errorf("%w: %s", errUnsettled, held.why)
 			}
 		}
 
@@ -180,57 +188,92 @@ func (s *Service) awaitRead(ctx context.Context) (compared, error) {
 	}
 }
 
-// holdup tells why not all is read. passing: something goes on that ends by
-// itself. why: what stays otherwise, or "".
-func (s *Service) holdup() (passing bool, why string, err error) {
+// catchUp reads a library a change ended in since its last scan: the one that
+// is due may be hours away, or none is, as after retiring an original. Once for
+// each count of ended changes, which read remembers, so it cannot go round.
+func (s *Service) catchUp(ctx context.Context, name string, read map[string]int64) error {
+	lib := s.shelves[name]
+	ended, err := lib.changesEnded()
+	if err != nil {
+		return err
+	}
+	if before, done := read[name]; done && before == ended {
+		return fmt.Errorf("%w: %s is read and still not up to date", errUnsettled, name)
+	}
+	read[name] = ended
+
+	_, err = s.Scan(ctx, name, lib.Changes.Still)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil:
+		return fmt.Errorf("%w: reading %s: %w", errUnsettled, name, err)
+	}
+	return nil
+}
+
+// holdup is why not all is read.
+type holdup struct {
+	passing bool   // something goes on that ends by itself
+	behind  string // a library to read, as a change ended since its last scan
+	why     string // what stays otherwise
+}
+
+func (s *Service) holdup() (out holdup, err error) {
 	for _, name := range s.names {
-		busy, stays, err := s.holdupIn(name)
-		if err != nil || busy {
-			return busy, "", err
+		one, err := s.holdupIn(name)
+		if err != nil || one.passing {
+			return one, err
 		}
-		why = cmp.Or(why, stays)
+		out.behind = cmp.Or(out.behind, one.behind)
+		out.why = cmp.Or(out.why, one.why)
 	}
 
 	if !s.backup.turn.TryLock() {
-		return true, "", nil // a scan of backup
+		return holdup{passing: true}, nil // a scan of backup
 	}
 	s.backup.turn.Unlock()
 	if _, scanned := s.backup.whole(); !scanned {
-		return false, cmp.Or(why, "the last scan of backup failed"), nil
+		out.why = cmp.Or(out.why, "the last scan of backup failed")
+		return out, nil
 	}
 	originals, err := s.backup.store.All()
 	if i := slices.IndexFunc(originals, unseenPart); i >= 0 {
-		why = cmp.Or(why, "not all of "+originals[i].Name+" in backup can be looked at")
+		out.why = cmp.Or(out.why, "not all of "+originals[i].Name+" in backup can be looked at")
 	}
-	return false, why, err
+	return out, err
 }
 
 // holdupIn is holdup of one library, see settled.
-func (s *Service) holdupIn(name string) (passing bool, why string, err error) {
+func (s *Service) holdupIn(name string) (out holdup, err error) {
 	lib := s.shelves[name]
 	now, err := s.Progress(name)
 	if err != nil || now.Running {
-		return now.Running, "", err
+		return holdup{passing: now.Running}, err
 	}
 	// A change that is not over ends by itself only while one is at work.
 	changing, err := lib.changing()
-	if err != nil || changing {
-		running := false
-		if err == nil {
-			running, err = lib.Changes.Running()
-		}
-		return running, "a change of " + name + " is not over", err
+	if err != nil {
+		return out, err
+	}
+	if changing {
+		out.passing, err = lib.Changes.Running()
+		out.why = "a change of " + name + " is not over"
+		return out, err
+	}
+
+	ended, err := lib.changesEnded()
+	if err != nil || ended != lib.ended.Load() {
+		return holdup{behind: name}, err
 	}
 	shut, err := lib.Books.Shut()
-	if err != nil || len(shut.Told()) > 0 {
-		return false, "not all folders of " + name + " can be looked at", err
+	if len(shut.Told()) > 0 {
+		out.why = "not all folders of " + name + " can be looked at"
 	}
 	if lib.partial.Load() {
-		return false, name + " was not read in full", nil
+		out.why = name + " was not read in full"
 	}
-	// A change ended since the last scan: the next one is due.
-	unread, err := lib.unread()
-	return unread, "", err
+	return out, err
 }
 
 func toCheck(m Match) bool {
@@ -239,21 +282,28 @@ func toCheck(m Match) bool {
 }
 
 // checkOne decodes an original and the m4b it is meant to be, and stores what
-// came of it. errMoved if it is no longer to be checked or a file changed.
-func (s *Service) checkOne(ctx context.Context, name string) error {
+// came of it. errMoved if the original or its book changed since begun.
+func (s *Service) checkOne(ctx context.Context, begun compared, name string) error {
 	// Anew for each: the libraries may have changed while the last was decoded.
 	found, err := s.awaitRead(ctx)
 	if err != nil {
 		return err
 	}
 	moved := fmt.Errorf("%w: %s", errMoved, name)
-	i := slices.IndexFunc(found.originals, func(one model.Original) bool { return one.Name == name })
-	if i < 0 || !toCheck(found.matches[i]) {
+	i := found.index(name)
+	if i < 0 {
 		return moved
 	}
 	one := found.originals[i]
 	if same, err := s.asCatalogued(ctx, one); err != nil || !same {
 		return s.lost(ctx, cmp.Or(err, moved))
+	}
+	// As when the run began, it is unsure for what measuring another showed.
+	if !toCheck(found.matches[i]) {
+		if found.asBegun(begun, name) {
+			return nil
+		}
+		return moved
 	}
 
 	check := model.OriginalCheck{Name: name, Verdict: model.CheckOpen}
@@ -275,6 +325,27 @@ func (s *Service) checkOne(ctx context.Context, name string) error {
 	}
 	check.At = time.Now()
 	return s.backup.store.PutCheck(check)
+}
+
+func (c compared) index(name string) int {
+	return slices.IndexFunc(c.originals, func(one model.Original) bool { return one.Name == name })
+}
+
+// asBegun says whether an original, and the books it was meant to be when the
+// run began, are as they were then.
+func (c compared) asBegun(begun compared, name string) bool {
+	then, now := begun.index(name), c.index(name)
+	if !slices.EqualFunc(byFileName(begun.originals[then]), byFileName(c.originals[now]), sameFile) {
+		return false
+	}
+	for _, at := range begun.matches[then].Books {
+		old, _ := begun.book(at)
+		book, ok := c.book(at)
+		if !ok || !slices.EqualFunc(old.sound, book.sound, sameStamp) {
+			return false
+		}
+	}
+	return true
 }
 
 // lost follows a file that is not as it was: the scan tells a disk that is gone

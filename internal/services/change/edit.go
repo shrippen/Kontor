@@ -1,6 +1,11 @@
 package change
 
-import "kontor/internal/model"
+import (
+	"errors"
+	"io/fs"
+
+	"kontor/internal/model"
+)
 
 // fits refuses an edit or a book whose tags the writing would refuse.
 func (s *Service) fits(change model.Change) error {
@@ -35,9 +40,19 @@ func (s *Service) Unfinished() (bool, error) {
 	return len(open) > 0, err
 }
 
-// Running says whether a change, of whatever library, is at work right now: it
-// ends by itself.
-func (s *Service) Running() (bool, error) { return s.changes.Uncut() }
+// Running says whether a writer is at work right now, of this process or
+// another: only who holds the lock carries out a change or takes one back. An
+// open change nobody works on stays as it is, until the next one repairs it.
+func (s *Service) Running() (bool, error) {
+	err := s.writer.Idle()
+	switch {
+	case errors.Is(err, ErrBusy):
+		return true, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil // no disk, so nobody writes
+	}
+	return false, err
+}
 
 // PlannedEdit returns the newest preview of an edit of a library folder,
 // with its steps as Get gives them; the zero change when there is none, or

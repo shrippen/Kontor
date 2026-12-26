@@ -55,6 +55,7 @@ type Library struct {
 type shelf struct {
 	Library
 	progress progress
+	scanning sync.Mutex   // one scan at a time
 	scans    atomic.Int64 // the scans begun, see settled
 	partial  atomic.Bool  // see Partial
 	ended    atomic.Int64 // the changes the last scan saw, see unread
