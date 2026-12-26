@@ -84,6 +84,16 @@ read_only: true
 # container keep all addresses.
 listen: ":8080"
 
+# Behind a proxy: its address or network, as Kontor sees it. Wrong passwords
+# are then counted for each sender it names in X-Forwarded-For; without it all
+# share one limit, and a stranger can lock you out. Name only your proxy: who
+# is listed here can claim to be anyone.
+# Caddy or Pangolin sharing a Docker network with Kontor:
+#   docker network inspect <network> -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
+# Caddy on the host, Kontor published on 127.0.0.1 only: the network's gateway,
+#   the same command with .Gateway instead of .Subnet.
+# trusted_proxies: [172.18.0.0/16]
+
 # How often the server reads what changed in the libraries; at least 10m.
 scan_every: 6h
 

@@ -101,7 +101,7 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 		t.Fatal(err)
 	}
 	signIn := auth.New(repos.NewAuth(d))
-	token, err := signIn.SignIn(password)
+	token, err := signIn.SignIn("test", password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 	numbers := menu.New(pulse, menu.Sources{Inbox: counts{in.Waiting, novels.Waiting}, News: counts{artists.Fresh},
 		Upkeep: counts{lib.Found}, Books: novels.Found,
 		Unsure: func() string { return in.Unsure() + novels.Unsure() }})
-	server := httptest.NewServer(web.Handler(lib, novels, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn, numbers))
+	server := httptest.NewServer(web.Handler(lib, novels, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn, numbers, proxies[t]))
 	t.Cleanup(server.Close)
 	keep(t, tokens, server, token)
 	keep(t, databases, server, d)

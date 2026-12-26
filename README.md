@@ -70,7 +70,23 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 
 **Eintragen bei MusicBrainz:** Discogs als Quelle braucht deinen Zugangsschlüssel (Discogs, Einstellungen, Entwickler) in `KONTOR_DISCOGS_TOKEN`. VGMdb liest dein Browser mit einem Lesezeichen; Kontor zeigt unter „Eintragen …“, wie du es einrichtest.
 
-Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern in einer Viertelstunde lehnt Kontor jede Anmeldung ab, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.
+Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern eines Absenders (IPv4-Adresse oder IPv6-/64) in einer Viertelstunde lehnt Kontor seine Anmeldungen ab, nach 100 von allen zusammen jede, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.
+
+**Absender hinter einem Proxy:** Ohne Einstellung sieht Kontor nur den Proxy: Alle teilen sich eine Grenze, und ein Fremder kann dich aussperren. Darum in `kontor.yaml` eintragen, von welcher Adresse der Proxy bei Kontor ankommt (Adresse oder Netz):
+
+```yaml
+trusted_proxies: [172.18.0.0/16]
+```
+
+Nur von dort glaubt Kontor `X-Forwarded-For`. Wer hier steht, kann sich als beliebiger Absender ausgeben, also so eng wie möglich.
+
+| Aufbau | Eintragen | Adresse finden |
+|---|---|---|
+| Caddy im Container (`reverse_proxy kontor:8080`), gemeinsames Docker-Netz | Netz oder feste Adresse von Caddy | `docker network inspect <Netz> -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}'` |
+| Pangolin, Newt oder Traefik im Docker-Netz mit Kontor (Ziel `kontor:8080`) | Netz oder feste Adresse dieses Containers, der Kontor anspricht | wie oben |
+| Caddy auf dem Rechner, Kontor nur an `127.0.0.1` veröffentlicht | Gateway des Docker-Netzes | derselbe Befehl mit `.Gateway` statt `.Subnet` |
+
+Caddy und Traefik setzen `X-Forwarded-For` selbst. Steht davor noch ein Proxy (CDN), muss er ebenfalls eingetragen sein, und der innere muss ihm vertrauen.
 
 Im Zeitfenster `check_hours` (Voreinstellung 02:00 bis 06:00) liest `kontor serve` die Dateien der Bibliothek, um beschädigte zu finden; jede einmal, danach nur neue und geänderte.
 

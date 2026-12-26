@@ -24,10 +24,14 @@ const minLength = 10
 // Lasting is how long a sign-in holds.
 const Lasting = 30 * 24 * time.Hour
 
-// After failLimit wrong passwords within failWindow every sign-in is turned
-// away until the window has passed, as in Andon for one account.
+// After failLimit wrong passwords of one sender within failWindow each of its
+// sign-ins is turned away until the window has passed. totalLimit does the
+// same for all senders together, as one who guesses may have many addresses:
+// he gets at most 100 guesses in a quarter of an hour, and it takes 20
+// senders to lock out the owner.
 const (
 	failLimit  = 5
+	totalLimit = 100
 	failWindow = 15 * time.Minute
 )
 
@@ -54,8 +58,14 @@ type Service struct {
 	now  func() time.Time
 
 	mu    sync.Mutex
-	fails []time.Time   // wrong passwords, and guesses being checked
+	fails []failure     // wrong passwords, and guesses being checked
 	slots chan struct{} // bcrypt checks running, at most checksAtOnce
+}
+
+// failure is one wrong password of a sender.
+type failure struct {
+	from string
+	at   time.Time
 }
 
 // New returns the service.
@@ -81,8 +91,9 @@ func (s *Service) HasPassword() (bool, error) {
 	return hash != "", err
 }
 
-// SignIn checks the password and returns a new token for the cookie.
-func (s *Service) SignIn(password string) (string, error) {
+// SignIn checks the password and returns a new token for the cookie. from
+// names the sender; wrong passwords are counted under it.
+func (s *Service) SignIn(from, password string) (string, error) {
 	hash, err := s.repo.Password()
 	if err != nil {
 		return "", err
@@ -91,13 +102,13 @@ func (s *Service) SignIn(password string) (string, error) {
 		return "", ErrNoPassword
 	}
 
-	if !s.book() {
+	if !s.book(from) {
 		return "", ErrThrottled
 	}
 	if !s.check(hash, password) {
 		return "", ErrWrong
 	}
-	s.clear()
+	s.clear(from)
 
 	raw := make([]byte, tokenBytes)
 	if _, err := rand.Read(raw); err != nil {
@@ -112,24 +123,32 @@ func (s *Service) SignIn(password string) (string, error) {
 }
 
 // book counts a guess as wrong before it is checked, so a burst cannot pass
-// the limit before the first failure counts; false when the limit is reached.
-func (s *Service) book() bool {
+// a limit before the first failure counts; false when one is reached. A guess
+// turned away is not kept, so there are never more than totalLimit.
+func (s *Service) book(from string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	s.fails = slices.DeleteFunc(s.fails, func(at time.Time) bool { return now.Sub(at) >= failWindow })
-	if len(s.fails) >= failLimit {
+	s.fails = slices.DeleteFunc(s.fails, func(f failure) bool { return now.Sub(f.at) >= failWindow })
+
+	own := 0
+	for _, f := range s.fails {
+		if f.from == from {
+			own++
+		}
+	}
+	if own >= failLimit || len(s.fails) >= totalLimit {
 		return false
 	}
-	s.fails = append(s.fails, now)
+	s.fails = append(s.fails, failure{from, now})
 	return true
 }
 
-// clear forgets the failures once the owner is in.
-func (s *Service) clear() {
+// clear forgets the failures of a sender once it is in.
+func (s *Service) clear(from string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.fails = nil
+	s.fails = slices.DeleteFunc(s.fails, func(f failure) bool { return f.from == from })
 }
 
 func (s *Service) check(hash, password string) bool {
