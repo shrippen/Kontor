@@ -306,8 +306,8 @@ func short(text string) string {
 		}
 		return r
 	}, strings.ToValidUTF8(text, ""))
-	if runes := []rune(text); len(runes) > maxShown {
-		return string(runes[:maxShown-1]) + "…"
+	if model.Shorten(text, maxShown) != text {
+		return model.Shorten(text, maxShown-1) + "…"
 	}
 	return text
 }
