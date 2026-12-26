@@ -86,7 +86,7 @@ Nur von dort glaubt Kontor `X-Forwarded-For`. Wer hier steht, kann sich als beli
 | Pangolin: Newt oder Traefik im Docker-Netz mit Kontor | Adresse des Containers, der Kontor anspricht |
 | Proxy auf dem Rechner, Kontor nur an `127.0.0.1` veröffentlicht | Gateway des Docker-Netzes |
 
-Ohne feste Adresse die Netze (bei zwei beide eintragen): `docker network inspect <Netz> -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}'`, für das Gateway `.Gateway` statt `.Subnet`.
+Ohne feste Adresse die Netze (bei zwei beide eintragen, mit Komma getrennt): `docker network inspect <Netz> -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}'`, für das Gateway `.Gateway` statt `.Subnet`.
 
 Der Proxy muss `X-Forwarded-For` überschreiben oder die Adresse des Clients anhängen. Caddy und Traefik tun das selbst, nginx braucht `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Steht davor noch ein Proxy (CDN), muss er ebenfalls eingetragen sein, und der innere muss ihm vertrauen.
 

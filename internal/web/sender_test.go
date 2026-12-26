@@ -189,6 +189,17 @@ func TestSignInNetworkLimit(t *testing.T) {
 	}
 }
 
+// IPv4 has no such network: 20 guesses from 4 addresses are 4 senders.
+func TestSignInIPv4Apart(t *testing.T) {
+	server := site(t)
+	for i := range 4 {
+		guessFrom(t, server, fmt.Sprintf("203.0.113.%d:1", i+1))
+	}
+	if got := signInFrom(server, owner, password); got != http.StatusSeeOther {
+		t.Errorf("owner: %d, want 303", got)
+	}
+}
+
 // A link-local proxy comes with a zone, which the setting does not have.
 func TestSignInProxyZone(t *testing.T) {
 	const proxy = "[fe80::1%eth0]:5000"
