@@ -56,7 +56,9 @@ func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) hideRevised(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	if err := s.library.HideRevised(r.PostFormValue(folderField)); err != nil {
 		s.fail(w, err)
 		return

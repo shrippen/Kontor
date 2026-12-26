@@ -68,6 +68,8 @@ type Settings struct {
 	// Trash must be outside of the library; on another file system it needs
 	// rsync.
 	Trash string `yaml:"trash"`
+	// Backup holds the originals of audiobooks, "" for none; see checkBackup.
+	Backup string `yaml:"backup"`
 	// Libraries are those besides the music (G-01).
 	Libraries []Library `yaml:"libraries"`
 	// ReadOnly keeps every music file as it is. On until switched off.
@@ -251,7 +253,7 @@ func Load(configDir string) (Settings, error) {
 	if err := dec.Decode(&set); err != nil && !errors.Is(err, io.EOF) {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
-	if err := set.check(); err != nil {
+	if err := errors.Join(set.check(), set.checkBackup(configDir)); err != nil {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
 	return set, nil

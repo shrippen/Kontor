@@ -195,9 +195,7 @@ func garbled(text string) string {
 // says how far it is.
 func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []books.Pick) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, fixLimit)
-		if err := r.ParseForm(); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		if !readForm(w, r, fixLimit) {
 			return
 		}
 		var picks []books.Pick

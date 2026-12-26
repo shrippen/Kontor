@@ -203,7 +203,9 @@ func (s *server) retry(w http.ResponseWriter, r *http.Request) {
 // askChange shows the page that asks about the action; only its form, sent
 // with confirm, queues it.
 func (s *server) askChange(w http.ResponseWriter, r *http.Request, action history.Action, ask func(int64) error) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	if r.PostFormValue("confirm") != confirmed {
 		s.showQuestion(w, r, action)
 		return

@@ -97,6 +97,10 @@ func Lane(c model.Change) string {
 // NameOf is what the change itself calls its album or book, and by whom that
 // is; "" for what it does not say.
 func NameOf(c model.Change) (name, by string) {
+	// Its Folder says where the entry lay, not what it is called.
+	if c.Retires() {
+		return c.Title, ""
+	}
 	tags := Wanted(c)
 	name, by = strings.Join(tags[model.TagAlbum], "; "), strings.Join(tags[model.TagAlbumArtist], "; ")
 	if c.Kind == model.ChangeShelve || c.Kind == model.ChangeUndo && name == "" && c.Title == c.Folder {

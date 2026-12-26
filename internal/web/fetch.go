@@ -64,23 +64,31 @@ func (s *server) toFetch(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func (s *server) fetchSearch(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	s.goOn(w, r, getPath+"#holen", s.fetch.Search(r.PostFormValue("artist"), r.PostFormValue("title")))
 }
 
 func (s *server) fetchQueue(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	_, err := s.fetch.Queue(r.PostFormValue("artist"), r.PostFormValue("title"), "")
 	s.toFetch(w, r, err)
 }
 
 func (s *server) fetchAddress(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	s.toFetch(w, r, s.fetch.Address(r.PostFormValue("url")))
 }
 
 func (s *server) fetchTake(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	search, _ := strconv.Atoi(r.PostFormValue("suche"))
 	index, err := strconv.Atoi(r.PostFormValue("treffer"))
 	if err != nil {
@@ -110,7 +118,6 @@ func (s *server) fetchReload(w http.ResponseWriter, r *http.Request) {
 
 // fetchPlugin does what a button of a plugin asks for.
 func (s *server) fetchPlugin(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, settingsLimit)
 	name := r.PathValue("name")
 	switch r.PathValue("was") {
 	case "hoch":
@@ -133,8 +140,7 @@ func (s *server) fetchPlugin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) saveSettings(w http.ResponseWriter, r *http.Request, name string) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, settingsLimit) {
 		return
 	}
 	values := map[string]string{}
@@ -160,6 +166,10 @@ func fetchReason(lang i18n.Lang, flaw model.Flaw) string {
 	case model.FlawEmpty, model.FlawUnreadable, model.FlawOdd, model.FlawHave:
 		text = i18n.T(lang, key, flaw.File)
 	case model.FlawPlugin, model.FlawHandover:
+		// Not kept where it may quote a key of the address.
+		if flaw.Text == "" {
+			flaw.Text = i18n.T(lang, "fetch.why.dropped")
+		}
 		text = i18n.T(lang, key, flaw.Text)
 	default:
 		text = i18n.T(lang, key)

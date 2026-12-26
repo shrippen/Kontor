@@ -1,0 +1,108 @@
+package settings
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"kontor/internal/model"
+)
+
+// backupKey is the setting of the originals, as a message names it.
+const backupKey = string(model.RootBackup)
+
+// checkBackup refuses a folder of originals that lies in a folder Kontor works
+// in, or holds one. Links are followed: what goes from there to the trash must
+// not be music, a book or Kontor's own data, which all lies in configDir.
+func (s Settings) checkBackup(configDir string) error {
+	if s.Backup == "" {
+		return nil
+	}
+	if !filepath.IsAbs(s.Backup) {
+		return fmt.Errorf("%s: need an absolute path, got %q", backupKey, s.Backup)
+	}
+
+	others := map[string]string{"the config folder": configDir, "inbox": s.Inbox, "library": s.Library, "trash": s.Trash}
+	for _, library := range s.Libraries {
+		others["libraries: "+library.Name+": library"] = library.Library
+		others["libraries: "+library.Name+": trash"] = library.Trash
+	}
+	// A folder such as work/ may be a link to another place.
+	entries, err := os.ReadDir(configDir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.Type()&os.ModeSymlink != 0 {
+			others["config: "+entry.Name()] = filepath.Join(configDir, entry.Name())
+		}
+	}
+
+	backup, err := resolved(s.Backup)
+	if err != nil {
+		return err
+	}
+	for name, path := range others {
+		other, err := resolved(path)
+		if err != nil {
+			return err
+		}
+		if within(other, backup) || sameAbove(other, backup) {
+			return fmt.Errorf("%s lies in %s", backupKey, name)
+		}
+		if within(backup, other) || sameAbove(backup, other) {
+			return fmt.Errorf("%s lies in %s", name, backupKey)
+		}
+	}
+	return nil
+}
+
+// within says whether inner is outer or lies in it.
+func within(outer, inner string) bool {
+	rel, err := filepath.Rel(outer, inner)
+	return err == nil && filepath.IsLocal(rel)
+}
+
+// statDir is os.Stat; a test plays a second mount point with it.
+var statDir = os.Stat
+
+// sameAbove says whether outer is inner or a folder above it on the disk,
+// whatever their names: one mounted in two places has two.
+func sameAbove(outer, inner string) bool {
+	want, err := statDir(outer)
+	if err != nil {
+		return false
+	}
+	for {
+		if info, err := statDir(inner); err == nil && os.SameFile(want, info) {
+			return true
+		}
+		up := filepath.Dir(inner)
+		if up == inner {
+			return false
+		}
+		inner = up
+	}
+}
+
+// resolved is the absolute path with its links followed, as far as it is there:
+// a disk may not be mounted yet.
+func resolved(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	rest := ""
+	for {
+		found, err := filepath.EvalSymlinks(abs)
+		if err == nil {
+			return filepath.Join(found, rest), nil
+		}
+		up := filepath.Dir(abs)
+		if up == abs {
+			return "", errors.Join(fmt.Errorf("%q", path), err)
+		}
+		rest, abs = filepath.Join(filepath.Base(abs), rest), up
+	}
+}

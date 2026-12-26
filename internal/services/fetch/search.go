@@ -83,7 +83,7 @@ func (s *Service) ask(ctx context.Context, id int, src *source, query plugin.Que
 	flaw := model.Flaw{Kind: model.FlawKey, Plugin: name}
 	if err == nil {
 		if releases, err = src.plugin.Search(ctx, access, query); err != nil {
-			flaw = pluginFlaw(err)
+			flaw = pluginFlaw(err, name, "")
 			flaw.Plugin = name
 		}
 	}

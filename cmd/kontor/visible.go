@@ -60,13 +60,14 @@ func (v *visible) flush() error {
 }
 
 // steers says whether a terminal obeys r or reorders the text around it:
-// controls (C0, DEL, C1) and the embeddings, overrides and isolates of the
-// writing direction.
+// controls (C0, DEL, C1), the embeddings, overrides and isolates of the
+// writing direction, and the separators of lines and paragraphs, at which
+// e.g. Python's splitlines breaks.
 func steers(r rune) bool {
 	if r == '\n' || r == '\t' {
 		return false
 	}
-	return unicode.IsControl(r) || r >= '\u202a' && r <= '\u202e' || r >= '\u2066' && r <= '\u2069'
+	return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || r >= '\u202a' && r <= '\u202e' || r >= '\u2066' && r <= '\u2069'
 }
 
 // lineBreaks would let a name forge a line or a column.

@@ -60,6 +60,9 @@ func (s *Service) vacantMove(change model.Change) error {
 // since vacantMove looked, while Kontor read or moved the others, would stay
 // there alone.
 func (s *Service) leftNone(change model.Change) error {
+	if change.Retires() {
+		return s.leftOfEntry(change)
+	}
 	if !change.Moves() {
 		return nil
 	}

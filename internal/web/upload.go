@@ -61,12 +61,12 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, uploadLimit)
 	in, err := readUpload(r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		refuseForm(w, err)
 		return
 	}
 	first, err := in.next()
 	if err != nil && !errors.Is(err, io.EOF) {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		refuseForm(w, err)
 		return
 	}
 

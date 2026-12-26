@@ -186,3 +186,34 @@ func TestBodyLimited(t *testing.T) {
 		t.Errorf("deadlines %v", out.set)
 	}
 }
+
+// A form that stops halfway is answered in fixed words: the error of reading
+// it names the addresses of the connection.
+func TestFormHangs(t *testing.T) {
+	const urlencoded, parts = "application/x-www-form-urlencoded", "multipart/form-data; boundary=x"
+	pages := &server{}
+	for _, c := range []struct {
+		name, path, kind string
+		page             http.HandlerFunc
+	}{
+		{"sign-in", signInPath, urlencoded, pages.signIn},
+		{"book", arrivalPath + "/speichern", urlencoded, pages.saveBook},
+		{"folders", "/eingang/vorschau-alle", urlencoded, pages.previewAll},
+		{"rules", rulesPath, urlencoded, pages.tryRules},
+		{"upload", uploadPath, parts, pages.upload},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			conn := dial(t, limited(t, c.page))
+			fmt.Fprintf(conn, "POST %s HTTP/1.1\r\nHost: x\r\nContent-Type: %s\r\nContent-Length: 100\r\n\r\n--x\r\n", c.path, c.kind)
+			resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusBadRequest || string(got) != "the form did not arrive whole\n" || err != nil {
+				t.Errorf("%d %q %v", resp.StatusCode, got, err)
+			}
+		})
+	}
+}

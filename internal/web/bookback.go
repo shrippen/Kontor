@@ -28,7 +28,9 @@ func (s *server) backOf(library string, run int64) (backData, error) {
 // undoRun shows the page that asks whether to take back all of a run; only its
 // form, sent with confirm, queues it. How far it is the maintenance page says.
 func (s *server) undoRun(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	run, err := strconv.ParseInt(r.PostFormValue(runField), 10, 64)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
