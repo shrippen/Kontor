@@ -20,10 +20,6 @@ const (
 	waitBatch = 10
 )
 
-// errNoNames means MusicBrainz cannot be asked for the folder; the owner
-// can still name a release.
-var errNoNames = errors.New("the tags name no album or no artist")
-
 // waits says whether an inbox folder lies in prepare.
 func waits(folder string) bool { return strings.HasPrefix(folder, waitLane+"/") }
 
@@ -83,7 +79,7 @@ func (s *Service) due(f model.Found, now time.Time) (bool, error) {
 // next is when a folder is searched again by itself; zero for never. One
 // without names comes again for its sound only.
 func (s *Service) next(f model.Found) time.Time {
-	unnamed := f.Problem == errNoNames.Error() && s.hears()
+	unnamed := f.Problem == errNoNames.Error() && s.prep.hears()
 	if (f.Problem != "" && !unnamed) || isSure(f, s.rules.Sure) {
 		return time.Time{}
 	}
@@ -121,7 +117,7 @@ func keepHeard(f *model.Found, before model.Found, candidates []model.Candidate,
 // unheard says whether the sound of a folder is still to be asked about, and
 // can be.
 func (s *Service) unheard(f model.Found) bool {
-	return f.Unheard && s.hears() && !isBootleg(f.Folder)
+	return f.Unheard && s.prep.hears() && !isBootleg(f.Folder)
 }
 
 // again is a search that is due. For the sound alone kept answers of

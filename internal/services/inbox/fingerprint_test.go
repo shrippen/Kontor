@@ -207,7 +207,7 @@ func TestFingerprintKept(t *testing.T) {
 	now := time.Now().Add(time.Minute)
 	w.pass(t, now)
 
-	w.prints.refused.Store(true)
+	w.prep.prints.refused.Store(true)
 	w.pass(t, now.Add(25*time.Hour))
 	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem != "" || row.Tries != 2 || e.lookups != 1 {
 		t.Errorf("%d lookups, row %+v", e.lookups, row)
@@ -226,7 +226,7 @@ func TestFingerprintMoved(t *testing.T) {
 	now := time.Now().Add(time.Minute)
 	w.pass(t, now)
 
-	w.prints.refused.Store(true)
+	w.prep.prints.refused.Store(true)
 	for _, folder := range []string{"prepare/Bare", "prepare/More"} {
 		move := ask{kind: askMove, folder: folder, lane: previewLane}
 		if err := w.shelveLocked(context.Background(), w.row(t, folder), move); err != nil {
@@ -263,7 +263,7 @@ func heardSure(t *testing.T) (*waitWorld, time.Time) {
 		t.Fatalf("not sure by sound: %+v", row)
 	}
 
-	w.prints.refused.Store(true)
+	w.prep.prints.refused.Store(true)
 	return w, now
 }
 
@@ -398,7 +398,7 @@ func TestFingerprintMovedAsk(t *testing.T) {
 // learn of it.
 func TestFingerprintLearnt(t *testing.T) {
 	w, e := newEars(t)
-	w.memory.missed = time.Nanosecond
+	w.prep.memory.missed = time.Nanosecond
 	e.unknown = true
 	w.files(t, "prepare/Bare", 1, nil)
 	now := time.Now().Add(time.Minute)

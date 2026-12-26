@@ -31,17 +31,17 @@ func (s *song) Find(context.Context, string, string, time.Duration) (string, err
 	return s.text, s.err
 }
 
-// remembering is a service that keeps the answers of words.
-func remembering(t *testing.T, words Lyrics, found, missed time.Duration) *Service {
+// remembering is a planner that keeps the answers of words.
+func remembering(t *testing.T, words Lyrics, found, missed time.Duration) *planner {
 	t.Helper()
 	d := testkit.Database(t)
-	s := &Service{lyrics: words}
+	s := &Service{prep: &planner{lyrics: words}}
 	s.Remember(repos.NewAnswers(d), found, missed)
-	return s
+	return s.prep
 }
 
 // ask asks for one song and checks text and the number of questions so far.
-func (s *song) ask(t *testing.T, in *Service, fresh freshness, want string, asked int) {
+func (s *song) ask(t *testing.T, in *planner, fresh freshness, want string, asked int) {
 	t.Helper()
 	got, err := in.words(context.Background(), "Ann", "Fog", time.Minute, fresh)
 	if err != nil || got != want || s.asked != asked {

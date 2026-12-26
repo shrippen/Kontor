@@ -47,30 +47,24 @@ type prints struct {
 	refused atomic.Bool   // the keys are: nothing more is asked until Kontor restarts
 }
 
-// UseFingerprint has a search ask by the sound of the files when their tags
-// lead to no sure release (E-16). Call it before the first search.
-func (s *Service) UseFingerprint(printer Printer, finder Finder) {
-	s.prints = &prints{printer: printer, finder: finder, slots: make(chan struct{}, printedAtOnce)}
-}
-
 // heardCandidates returns the releases the sound of a folder points to and
 // the scored candidates lack, scored like those. None when one of them is
 // sure already or the folder is a bootleg or too large. unheard says the sound
 // could not be asked about: the search goes on without, and comes again.
-func (s *Service) heardCandidates(ctx context.Context, folder string, tracks []model.Track, query model.Query, scored []model.Candidate, fresh freshness) (found []model.Candidate, unheard bool, err error) {
-	sure := func(c model.Candidate) bool { return sureOne(c, s.rules.Sure) }
+func (p *planner) heardCandidates(ctx context.Context, folder string, tracks []model.Track, query model.Query, scored []model.Candidate, fresh freshness) (found []model.Candidate, unheard bool, err error) {
+	sure := func(c model.Candidate) bool { return sureOne(c, p.rules.Sure) }
 	if isBootleg(folder) || len(tracks) > mostPrinted || slices.ContainsFunc(scored, sure) {
 		return nil, false, nil
 	}
-	if !s.hears() {
+	if !p.hears() {
 		return nil, true, nil
 	}
-	heard, err := s.heardOf(ctx, tracks)
+	heard, err := p.heardOf(ctx, tracks)
 	if ctx.Err() != nil {
 		return nil, true, ctx.Err()
 	}
 	if errors.Is(err, model.ErrKeyRefused) {
-		s.prints.refused.Store(true)
+		p.prints.refused.Store(true)
 	}
 	if err != nil {
 		slog.Warn("searching without the fingerprint", "folder", folder, "err", err)
@@ -85,7 +79,7 @@ func (s *Service) heardCandidates(ctx context.Context, folder string, tracks []m
 		}
 		out = append(out, model.Candidate{ReleaseID: id, ByFingerprint: true, Untold: untold})
 	}
-	if err := s.score(ctx, tracks, out, fresh); err != nil {
+	if err := p.score(ctx, tracks, out, fresh); err != nil {
 		return nil, false, err
 	}
 	// One that does not load has no name to show.
@@ -93,24 +87,24 @@ func (s *Service) heardCandidates(ctx context.Context, folder string, tracks []m
 }
 
 // hears says whether the sound of files can be asked about.
-func (s *Service) hears() bool { return s.prints != nil && !s.prints.refused.Load() }
+func (p *planner) hears() bool { return p.prints != nil && !p.prints.refused.Load() }
 
 // heardOf asks about each file. The first failure stops the rest.
-func (s *Service) heardOf(ctx context.Context, tracks []model.Track) ([]model.Heard, error) {
+func (p *planner) heardOf(ctx context.Context, tracks []model.Track) ([]model.Heard, error) {
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 
 	out := make([]model.Heard, len(tracks))
 	var running sync.WaitGroup
 	for i, track := range tracks {
-		s.prints.slots <- struct{}{}
+		p.prints.slots <- struct{}{}
 		if ctx.Err() != nil {
-			<-s.prints.slots
+			<-p.prints.slots
 			break
 		}
 		running.Go(func() {
-			defer func() { <-s.prints.slots }()
-			heard, err := s.heardAt(ctx, track.Place)
+			defer func() { <-p.prints.slots }()
+			heard, err := p.heardAt(ctx, track.Place)
 			if err != nil {
 				stop(err)
 				return
@@ -126,22 +120,22 @@ func (s *Service) heardOf(ctx context.Context, tracks []model.Track) ([]model.He
 // the file's hash, so a file is decoded and asked about once, also when the
 // search itself is asked anew; releases AcoustID learns later come once the
 // answer expired.
-func (s *Service) heardAt(ctx context.Context, place model.Place) (model.Heard, error) {
-	sum, err := scan.SumAt(s.folders, place)
+func (p *planner) heardAt(ctx context.Context, place model.Place) (model.Heard, error) {
+	sum, err := scan.SumAt(p.folders, place)
 	if err != nil {
 		return model.Heard{}, err
 	}
 	q := question{service: serviceHeard, request: sum, fresh: askKept}
-	heard, _, err := recall(ctx, s.memory, q, func() (model.Heard, bool, error) {
-		file, err := s.folders.Abs(place)
+	heard, _, err := recall(ctx, p.memory, q, func() (model.Heard, bool, error) {
+		file, err := p.folders.Abs(place)
 		if err != nil {
 			return model.Heard{}, false, err
 		}
-		fingerprint, length, err := s.prints.printer.Print(ctx, file)
+		fingerprint, length, err := p.prints.printer.Print(ctx, file)
 		if err != nil || fingerprint == "" {
 			return model.Heard{}, false, err
 		}
-		heard, err := s.prints.finder.Lookup(ctx, fingerprint, length)
+		heard, err := p.prints.finder.Lookup(ctx, fingerprint, length)
 		return heard, len(heard.Releases) > 0, err
 	})
 	return heard, err

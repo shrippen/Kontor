@@ -85,7 +85,7 @@ func (s *Service) AskPreview(folder, release string, mode PreviewMode, old strin
 		}
 	}
 	if mode == PreviewReplace {
-		if err := s.alone(old); err != nil {
+		if err := s.prep.alone(old); err != nil {
 			return err
 		}
 	}
@@ -217,7 +217,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 		err = s.confirm(f.Folder, old, release)
 	}
 	if err == nil {
-		_, err = s.preview(ctx, f.Folder, release, model.OriginOwner, mode, old)
+		_, err = s.prep.preview(ctx, f.Folder, release, model.OriginOwner, mode, old)
 	}
 	if !s.checked.Load() {
 		s.recheck() // else the new preview is not ready to be stored
