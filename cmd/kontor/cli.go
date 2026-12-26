@@ -14,10 +14,10 @@ import (
 	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
+	"kontor/internal/services/prepare"
 	"kontor/internal/settings"
 
 	"golang.org/x/term"
-	"kontor/internal/services/prepare"
 )
 
 const (

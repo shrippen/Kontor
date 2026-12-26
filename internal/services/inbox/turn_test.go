@@ -293,9 +293,9 @@ func TestPassStopsImporting(t *testing.T) {
 		must(t, w.matches.Set(row))
 	}
 	// The answers are kept, as a search that scores both keeps them: the
-	// import asks nobody who could hear the stop.
+	// import asks nobody who could hear the stop. Anew: sure kept an empty one.
 	w.answers["/release"] = `{"releases":[{"id":"` + foggy + `"},{"id":"` + sea + `"}]}`
-	_, _, err := w.prep.Look(context.Background(), "auto/One", "", nil, prepare.AskKept)
+	_, _, err := w.prep.Look(context.Background(), "auto/One", "", nil, prepare.AskAnew)
 	must(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

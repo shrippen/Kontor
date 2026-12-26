@@ -77,7 +77,7 @@ edit, cover, lyrics, moving folders, undo):
   drivers; both work through the services. Only wiring the parts in `cmd/kontor` creates
   them.
 - Besides `jobs` and `change` a service uses no other service, but for the inbox: it uses
-  `prepare`, and no other service does. `web` takes types and errors from it.
+  `prepare`, and no other service does. `web` and the commands take the kinds of preview from it.
 - A page never waits for disk or network. What needs them is a run in `jobs`; its
   result arrives as live progress.
 - Only `services/change` uses `files/apply`. No other code creates, moves, changes or
