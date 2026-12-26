@@ -393,8 +393,8 @@ func writing(t *testing.T, s *Service) (unlock func()) {
 	return unlock
 }
 
-// A change that ended has the run read the library itself: no scan may be due
-// for hours. Retiring an original touches no library and rings none.
+// A change that ended has the run order the scan of the library: no scan may be
+// due for hours. Retiring an original alters no library and needs none.
 func TestCheckReadsAfterAChange(t *testing.T) {
 	cases := map[string]func(t *testing.T, s *Service, backup string, log *repos.Changes){
 		"an original retired": func(t *testing.T, s *Service, backup string, _ *repos.Changes) {
@@ -574,4 +574,65 @@ func (w askedWriter) Idle() error {
 func endsWhenAsked(s *Service, log *repos.Changes, ends func()) {
 	lib := s.shelves[novels]
 	lib.Changes = change.New(log, lib.Marks, askedWriter{apply.New(lib.Folders, apply.Writable), ends}, lib.Folders)
+}
+
+// A result that was stale at the start and holds again by the time its turn
+// comes leaves nothing to check, and nothing to tell.
+func TestCheckHoldsAgain(t *testing.T) {
+	s, decoder, library, _, _ := twoChecked(t)
+	if err := s.checkOriginals(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	read := func(rel string, when time.Time) {
+		t.Helper()
+		if err := os.Chtimes(filepath.Join(library, rel), when, when); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Scan(context.Background(), novels, atOnce); err != nil {
+			t.Fatal(err)
+		}
+	}
+	info, err := os.Stat(filepath.Join(library, seaBook))
+	if err != nil {
+		t.Fatal(err)
+	}
+	read(checkedBook, time.Now().Add(time.Hour))
+	read(seaBook, time.Now().Add(time.Hour))
+
+	// While Fog is decoded, Sea gets its old time back.
+	decoder.after = func(string) {
+		decoder.after = nil
+		read(seaBook, info.ModTime())
+	}
+	if err := s.checkOriginals(context.Background()); err != nil {
+		t.Errorf("run: %v", err)
+	}
+	if got := checksOf(t, s); got != "Fog good, Sea good" {
+		t.Errorf("%s", got)
+	}
+}
+
+// A scan the run ordered and that failed ends it with its error. It is over
+// only once seen so twice: a scan counts before it says that it runs.
+func TestCheckOrderedScanFails(t *testing.T) {
+	s, _, _, _, log := twoChecked(t)
+	s.UseRescan(func(string) {})
+	if _, err := log.Add(model.Change{Kind: model.ChangeMove, Folder: "Ann Lee/Fog", State: model.StateApplied, Created: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	asked := map[string]ordered{}
+	look := func() error { return s.orderScan(novels, asked) }
+	if err := look(); err != nil {
+		t.Fatal(err)
+	}
+
+	lib := s.shelves[novels]
+	lib.scans.Add(1)
+	lib.progress.set(Progress{Err: "no disk"})
+	if err := look(); err != nil {
+		t.Errorf("over at the first look: %v", err)
+	}
+	if err := look(); !errors.Is(err, errUnsettled) || !strings.Contains(err.Error(), "reading novels: no disk") {
+		t.Errorf("%v", err)
+	}
 }
