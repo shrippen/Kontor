@@ -46,6 +46,7 @@ const coverAge = "private, max-age=3600"
 type server struct {
 	library *library.Service
 	books   *books.Service
+	care    *books.Care // of the shelves of books
 	inbox   *inbox.Service
 	history *history.Service
 	artists *watch.Service
@@ -59,8 +60,8 @@ type server struct {
 
 // Handler returns all routes. trusted are the proxies that may name the sender
 // of a request.
-func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, signIn *auth.Service, counts *menu.Service, trusted []netip.Prefix) http.Handler {
-	s := &server{library: lib, books: novels, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, auth: signIn, counts: counts, trusted: trusted, pages: parse()}
+func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, signIn *auth.Service, counts *menu.Service, trusted []netip.Prefix) http.Handler {
+	s := &server{library: lib, books: novels, care: care, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, auth: signIn, counts: counts, trusted: trusted, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")

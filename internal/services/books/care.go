@@ -1,25 +1,16 @@
 package books
 
 import (
-	"fmt"
-	"iter"
 	"path"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"kontor/internal/model"
-	"kontor/internal/plan"
 )
-
-// place is where the m4b of a book belongs in the library, by its path rules.
-func (l Library) place(book model.Book) (string, error) {
-	return l.Paths.Track(plan.BookTags(book), m4b)
-}
 
 // Hints says what the books of a library need (G-07), going by the last scan.
 // Nothing is changed.
-func (s *Service) Hints(library string) ([]model.BookHint, error) {
+func (s *Care) Hints(library string) ([]model.BookHint, error) {
 	read, err := s.Read(library)
 	if err != nil {
 		return nil, err
@@ -31,8 +22,8 @@ func (s *Service) Hints(library string) ([]model.BookHint, error) {
 // page that asks both for its hints and its folders: with thousands of books a
 // reading takes a good part of the page's time.
 type Reading struct {
-	service *Service
-	lib     *shelf
+	care    *Care
+	lib     *tended
 	partial bool // asked before the books were read
 	cards   []model.BookEntry
 	files   map[string][]model.File
@@ -40,23 +31,23 @@ type Reading struct {
 }
 
 // Read reads the catalogue of a library.
-func (s *Service) Read(library string) (Reading, error) {
+func (s *Care) Read(library string) (Reading, error) {
 	lib, err := s.shelf(library)
 	if err != nil {
 		return Reading{}, err
 	}
 	out, err := lib.read()
-	out.service = s
+	out.care = s
 	return out, err
 }
 
-func (l *shelf) read() (out Reading, err error) {
-	out = Reading{lib: l, partial: l.partial.Load()}
+func (l *tended) read() (out Reading, err error) {
+	out = Reading{lib: l, partial: l.partial()}
 	out.cards, out.files, out.rooms, err = l.known()
 	return out, err
 }
 
-// Hints is Service.Hints of what was read.
+// Hints is Care.Hints of what was read.
 func (r Reading) Hints() (hints []model.BookHint) {
 	hints = make([]model.BookHint, 0, 2*len(r.cards)) // each is large: growing would copy them again and again
 	for i, book := range r.cards {
@@ -76,7 +67,7 @@ func (r Reading) Hints() (hints []model.BookHint) {
 }
 
 // HintsOf returns the kinds of the Hints of one book.
-func (s *Service) HintsOf(library, folder string) ([]model.HintKind, error) {
+func (s *Care) HintsOf(library, folder string) ([]model.HintKind, error) {
 	hints, err := s.Hints(library)
 	var kinds []model.HintKind
 	for _, h := range hints {
@@ -88,14 +79,14 @@ func (s *Service) HintsOf(library, folder string) ([]model.HintKind, error) {
 }
 
 // Found is how many books of each library have a hint, each once.
-func (s *Service) Found() (map[string]model.Count, error) {
+func (s *Care) Found() (map[string]model.Count, error) {
 	out := map[string]model.Count{}
-	for _, library := range s.names {
+	for _, library := range s.books.Names() {
 		hints, err := s.Hints(library)
 		if err != nil {
 			return nil, err
 		}
-		blocks, err := s.Blocks(library)
+		blocks, err := s.books.Blocks(library)
 		if err != nil {
 			return nil, err
 		}
@@ -115,34 +106,25 @@ func (s *Service) Found() (map[string]model.Count, error) {
 	return out, nil
 }
 
-// Unsure names what the counts hang on that is not in the database: the libraries
-// whose hints a scan has yet to complete, see Partial, the Blocks, and for the inbox,
-// see Stage, how the last scans ended, whether the libraries can be written, and what
-// the queues have done so far.
-func (s *Service) Unsure() string {
-	var out []any
-	for _, name := range s.names {
-		lib := s.shelves[name]
-		if s.Partial(name) {
-			out = append(out, name)
-		}
-		if found := lib.blocks.Load(); found != nil && len(*found) > 0 {
-			out = append(out, *found)
-		}
-		if s.in != nil {
-			now, _ := s.Progress(name)
-			out = append(out, now.Err, lib.checked.Load().state())
-		}
+// known is what the catalogue has of all books: their files by folder, and where each
+// belongs.
+func (l *tended) known() (cards []model.BookEntry, files map[string][]model.File, rooms []room, err error) {
+	if cards, err = l.Books.Cards(); err != nil {
+		return nil, nil, nil, err
 	}
-	if s.in != nil {
-		out = append(out, s.in.Queue.Changes(), s.in.Asks.Changes())
+	if files, err = l.Books.Files(); err != nil {
+		return nil, nil, nil, err
 	}
-	return fmt.Sprintf("%q", out)
+	shut, err := l.Books.Shut()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return cards, files, l.rooms(cards, shut), nil
 }
 
 // rooms says of each of all the books of a library where it belongs, by its
 // tags alone, and which others are in its way.
-func (l *shelf) rooms(cards []model.BookEntry, shut model.Shut) []room {
+func (l *tended) rooms(cards []model.BookEntry, shut model.Shut) []room {
 	spots, below := make([]spot, len(cards)), map[string]bool{} // the very folders others lie in
 	out := make([]room, len(cards))
 	for i, book := range cards {
@@ -168,14 +150,6 @@ func (l *shelf) rooms(cards []model.BookEntry, shut model.Shut) []room {
 
 // moving are the hints that tell the owner to move or rename a folder.
 var moving = []model.HintKind{model.BookHintNested, model.BookHintHolds, model.BookHintFiles, model.BookHintSeveral, model.BookHintOccupied, model.BookHintName, model.BookHintFolder}
-
-// Partial says whether folders lie in the library that are not in the
-// catalogue yet, or nobody knows, as after a scan that failed: then no hint tells to move a book, as
-// another one may lie in it.
-func (s *Service) Partial(library string) bool {
-	lib := s.shelves[library]
-	return lib != nil && lib.partial.Load()
-}
 
 // spot is where a book lies and where it belongs, "" when the rules cannot tell.
 type spot struct{ folder, want string }
@@ -229,16 +203,6 @@ func (s spot) places() []string {
 		}
 	}
 	return out
-}
-
-// above yields the folders a folder lies in: "A/B" and "A" for "A/B/C".
-// The library itself is none of them.
-func above(folder string) iter.Seq[string] {
-	return func(yield func(string) bool) {
-		for up := path.Dir(folder); up != "." && yield(up); {
-			up = path.Dir(up)
-		}
-	}
 }
 
 // inside says whether a folder lies somewhere in another one.
@@ -303,11 +267,6 @@ func folderHints(book model.BookEntry, at room) (out []model.BookHint) {
 		out = append(out, model.BookHint{Kind: model.BookHintFolder, Book: book, Want: at.want, Taken: at.taken})
 	}
 	return out
-}
-
-// badName says whether the folder or a file of a book has a name that is not UTF-8.
-func badName(book model.BookEntry) bool {
-	return !utf8.ValidString(book.Folder) || slices.ContainsFunc(book.Files, func(f model.BookFile) bool { return !utf8.ValidString(f.Name) })
 }
 
 // filesHint is the hint for a book that is not one m4b. The inbox joins it

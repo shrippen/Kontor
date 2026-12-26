@@ -73,11 +73,12 @@ func (s *looked) sort(fixes []FolderFix, left []FixSkip) ([]FolderFix, []FixSkip
 
 // looking says whether a page has to wait for a look at these books, and asks for
 // one if there is none. A look that failed is not tried again by itself.
-func (s *Service) looking(lib *shelf, fixes []FolderFix) (bool, error) {
-	if s.in.Looks.Busy(askLook, lib.Name) {
+func (s *Care) looking(lib *tended, fixes []FolderFix) (bool, error) {
+	_, looks := s.books.queues()
+	if looks.Busy(askLook, lib.Name) {
 		return true, nil
 	}
-	if err := s.in.Looks.Err(askLook, lib.Name); err != nil {
+	if err := looks.Err(askLook, lib.Name); err != nil {
 		return false, err
 	}
 	lib.seen.mu.Lock()
@@ -91,39 +92,41 @@ func (s *Service) looking(lib *shelf, fixes []FolderFix) (bool, error) {
 }
 
 // Look looks again, as the owner has tidied up.
-func (s *Service) Look(library string) error {
+func (s *Care) Look(library string) error {
 	lib, err := s.shelf(library)
-	if err != nil || s.in == nil {
+	if _, looks := s.books.queues(); err != nil || looks == nil {
 		return err
 	}
 	return s.lookAt(lib)
 }
 
 // Looking says whether a look goes on, or why the last one failed.
-func (s *Service) Looking(library string) (bool, error) {
-	if s.in == nil {
+func (s *Care) Looking(library string) (bool, error) {
+	_, looks := s.books.queues()
+	if looks == nil {
 		return false, nil
 	}
-	return s.in.Looks.Busy(askLook, library), s.in.Looks.Err(askLook, library)
+	return looks.Busy(askLook, library), looks.Err(askLook, library)
 }
 
 // lookAfter looks once a scan or a run is over, if anybody does the looks: a
 // command does not.
-func (s *Service) lookAfter(lib *shelf) {
-	if s.in != nil && s.in.Looks.Serving() {
+func (s *Care) lookAfter(lib *tended) {
+	if _, looks := s.books.queues(); looks != nil && looks.Serving() {
 		_ = s.lookAt(lib) // else the page asks
 	}
 }
 
 // lookAt queues a look. One that goes on may have passed by what is new, and ends.
-func (s *Service) lookAt(lib *shelf) error {
-	s.in.Looks.Stop(askLook, lib.Name)
-	return s.in.Looks.Add(jobs.Job{Kind: askLook, Key: lib.Name, Run: lib.lookAround})
+func (s *Care) lookAt(lib *tended) error {
+	_, looks := s.books.queues()
+	looks.Stop(askLook, lib.Name)
+	return looks.Add(jobs.Job{Kind: askLook, Key: lib.Name, Run: lib.lookAround})
 }
 
 // lookAround is the job behind lookAt. It reads names alone. It fails only if the
 // library itself cannot be read: all else is told of the book it is about.
-func (l *shelf) lookAround(ctx context.Context) error {
+func (l *tended) lookAround(ctx context.Context) error {
 	fixes, _, err := l.misplaced()
 	if err != nil {
 		return err
@@ -152,7 +155,7 @@ func (l *shelf) lookAround(ctx context.Context) error {
 
 // obstructed says why a book cannot be moved as the disk is now, or nothing. List
 // and run both ask it.
-func (l *shelf) obstructed(ctx context.Context, fix FolderFix, around besides) FixSkip {
+func (l *tended) obstructed(ctx context.Context, fix FolderFix, around besides) FixSkip {
 	if one := around.holds(fix); one.Why != "" {
 		return one
 	}
@@ -162,7 +165,7 @@ func (l *shelf) obstructed(ctx context.Context, fix FolderFix, around besides) F
 // landing says why a book cannot go to its folder as that is now, or nothing: by
 // the measure of the change that moves it. What keeps Kontor from telling is a
 // reason too, and holds up no other book.
-func (l *shelf) landing(ctx context.Context, fix FolderFix) FixSkip {
+func (l *tended) landing(ctx context.Context, fix FolderFix) FixSkip {
 	from, to := model.Place{Root: model.RootLibrary, Rel: fix.Folder}, model.Place{Root: model.RootLibrary, Rel: fix.Want}
 	out := FixSkip{Folder: fix.Folder, Want: fix.Want}
 	fail := func(why FixWhy, files ...string) FixSkip {

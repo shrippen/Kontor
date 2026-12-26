@@ -51,7 +51,7 @@ type FolderList struct {
 // A book whose place another one has is left out, even if that one is to move
 // away: "Ann/A" may go once "Ann/B" is gone, in the next run. Two that have each
 // other's place both stay.
-func (s *Service) Folders(library string) (FolderList, error) {
+func (s *Care) Folders(library string) (FolderList, error) {
 	read, err := s.Read(library)
 	if err != nil {
 		return FolderList{}, err
@@ -59,12 +59,12 @@ func (s *Service) Folders(library string) (FolderList, error) {
 	return read.Folders()
 }
 
-// Folders is Service.Folders of what was read.
+// Folders is Care.Folders of what was read.
 func (r Reading) Folders() (FolderList, error) {
-	s, lib := r.service, r.lib
+	s, lib := r.care, r.lib
 	fixes, left := r.misplaced()
-	out := FolderList{Fixes: fixes, Left: left, Can: s.in != nil && s.in.Fixes.Serving()}
-	if s.in == nil || len(fixes) == 0 {
+	out := FolderList{Fixes: fixes, Left: left, Can: s.serving()}
+	if _, looks := s.books.queues(); looks == nil || len(fixes) == 0 {
 		return out, nil
 	}
 	if out.Looks, out.Failed = s.looking(lib, fixes); out.Looks || out.Failed != nil {
@@ -76,7 +76,7 @@ func (r Reading) Folders() (FolderList, error) {
 }
 
 // misplaced is what the catalogue alone knows for Folders.
-func (l *shelf) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
+func (l *tended) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
 	read, err := l.read()
 	if err != nil {
 		return nil, nil, err
@@ -85,7 +85,7 @@ func (l *shelf) misplaced() (fixes []FolderFix, left []FixSkip, err error) {
 	return fixes, left, nil
 }
 
-// misplaced is shelf.misplaced of what was read.
+// misplaced is tended.misplaced of what was read.
 func (r Reading) misplaced() (fixes []FolderFix, left []FixSkip) {
 	partial, cards, files, rooms := r.partial, r.cards, r.files, r.rooms
 	up := parentsOf(cards)
@@ -141,7 +141,7 @@ func noMove(book model.BookEntry, at room, partial bool) FixWhy {
 }
 
 // AskFolders queues moving the picked books to where the path rules want them.
-func (s *Service) AskFolders(library string, picks []Pick) error {
+func (s *Care) AskFolders(library string, picks []Pick) error {
 	return s.askFixes(library, picks, repair{
 		kind: model.BookHintFolder,
 		// What the last look saw holds here, however old: the run looks again.
@@ -157,7 +157,7 @@ func (s *Service) AskFolders(library string, picks []Pick) error {
 			for _, fix := range fixes {
 				picks = append(picks, fix.Pick)
 			}
-			return picks, left, s.in != nil && s.in.Fixes.Serving(), err
+			return picks, left, s.serving(), err
 		},
 		do: s.fixFolder,
 	})
@@ -166,7 +166,7 @@ func (s *Service) AskFolders(library string, picks []Pick) error {
 // fixFolder moves one book, if the catalogue and the files are still as shown.
 // The catalogue learns it at once: the next book of the run may want into the
 // folder this one left, or came to.
-func (s *Service) fixFolder(ctx context.Context, lib *shelf, run int64, pick Pick) error {
+func (s *Care) fixFolder(ctx context.Context, lib *tended, run int64, pick Pick) error {
 	fixes, left, err := lib.misplaced()
 	if err != nil {
 		return err
@@ -206,7 +206,7 @@ func (s *Service) fixFolder(ctx context.Context, lib *shelf, run int64, pick Pic
 }
 
 // move carries out what fixFolder made sure of.
-func (l *shelf) move(ctx context.Context, run int64, fix FolderFix) error {
+func (l *tended) move(ctx context.Context, run int64, fix FolderFix) error {
 	held, err := l.held(ctx, fix)
 	if err != nil {
 		return err
@@ -235,7 +235,7 @@ func (l *shelf) move(ctx context.Context, run int64, fix FolderFix) error {
 // held is every file in the folder of a book, with its hash: what the
 // catalogue knows of it must be as it was, and no other audio may lie there, as
 // that would be another book.
-func (l *shelf) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
+func (l *tended) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
 	folder := model.Place{Root: model.RootLibrary, Rel: fix.Folder}
 	list, _, err := scan.Tree(ctx, l.Folders, folder)
 	if err != nil {

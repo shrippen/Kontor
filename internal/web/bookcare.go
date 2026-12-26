@@ -44,12 +44,12 @@ func rankOf(kind model.HintKind) int {
 func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("library")
 	// Asked first: a scan that ends meanwhile must not vouch for older findings.
-	gaps, err := s.books.Gaps(name)
+	gaps, err := s.care.Gaps(name)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	read, err := s.books.Read(name)
+	read, err := s.care.Read(name)
 	if err != nil {
 		s.fail(w, err)
 		return

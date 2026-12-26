@@ -172,7 +172,7 @@ func TestUpkeepDoesBooks(t *testing.T) {
 	does(t, "running", running, []string{look, stop}, to(append(held, fixPage)...), "care.fix.leave")
 
 	begin()
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	_, done := get(t, server, moves, "de")
 	does(t, "done", done, []string{look, back}, to(append(held, "/verlauf")...), "care.fix.stale", "care.safe")
 }

@@ -273,7 +273,7 @@ func TestFixTextsStop(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	lib := w.shelves[novels]
+	lib := w.tended[novels]
 	lib.fixAll(ctx, []task{{pick: picks[0], do: func(ctx context.Context) error { return w.fixText(ctx, lib, 1, picks[0]) }}})
 	if got := w.ended(t); got != "0 of 1" {
 		t.Errorf("stopped as it ran: %s", got)

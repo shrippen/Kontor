@@ -131,7 +131,7 @@ func (s sides) move() {
 
 	var picks []books.Pick
 	s.await(func() bool { // Kontor looks around the book first
-		list, err := s.novels.Folders("Novels")
+		list, err := careOf(s.t, s.novels).Folders("Novels")
 		if err != nil {
 			s.t.Fatal(err)
 		}
@@ -140,7 +140,7 @@ func (s sides) move() {
 		}
 		return len(picks) > 0
 	})
-	if err := s.novels.AskFolders("Novels", picks); err != nil {
+	if err := careOf(s.t, s.novels).AskFolders("Novels", picks); err != nil {
 		s.t.Fatal(err)
 	}
 	s.awaitRun()
@@ -148,7 +148,7 @@ func (s sides) move() {
 
 // takeBack asks for the move to be taken back.
 func (s sides) takeBack() {
-	if err := s.novels.AskBack("Novels", 1); err != nil {
+	if err := careOf(s.t, s.novels).AskBack("Novels", 1); err != nil {
 		s.t.Fatal(err)
 	}
 }
@@ -163,7 +163,7 @@ func (s sides) hold() {
 
 func (s sides) awaitRun() {
 	s.await(func() bool {
-		now, err := s.novels.Fixing("Novels")
+		now, err := careOf(s.t, s.novels).Fixing("Novels")
 		if err != nil {
 			s.t.Fatal(err)
 		}
@@ -268,6 +268,7 @@ func newSides(t *testing.T) (sides, *httptest.Server) {
 	s.runs = jobs.New()
 	s.novels.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: jobs.New(), Fixes: s.runs, Looks: looks})
 	work(t, s.runs, looks)
+	careOf(t, s.novels) // before the first scan, as in the program
 	keep(t, bookServices, d, s.novels)
 	s.lib = library.New(s.albums, repos.NewMark(d), s.music, rules(t))
 	server, in := serveInbox(t, d, s.lib, s.music, nil)

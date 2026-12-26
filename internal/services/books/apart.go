@@ -17,17 +17,12 @@ import (
 // before it moves one, and what lies around it, which the list shows already.
 
 var (
-	// systemFiles are of no book, nor is what macOS leaves beside each file, "._x".
-	systemFiles = []string{".ds_store", "thumbs.db", "desktop.ini", ".directory", ".nomedia"}
 	// peopleStems are the names of a picture of an author.
 	peopleStems = []string{"author", "artist"}
 )
 
 // systemFolder is where a Synology keeps previews of the files beside it.
 const systemFolder = "@eadir"
-
-// romans are the numbers a mark may have in letters, "Part II".
-var romans = []string{"", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"}
 
 // part is what a title says of a part of a book.
 type part struct{ no, rest string }
@@ -163,7 +158,7 @@ type stray struct {
 // besides looks for the files of no book in a folder and all below it: the list
 // asks for the whole library, a run for what is around one book, and both get the
 // same of it. Only folders are read, and none that is all one book's.
-func (l *shelf) besides(ctx context.Context, folder string, up parents) (besides, error) {
+func (l *tended) besides(ctx context.Context, folder string, up parents) (besides, error) {
 	skip := func(at string) bool {
 		return up.books[at] && up.holds[at] == 1 || path.Dir(at) == "." && up.holds[at] == 0
 	}
@@ -198,7 +193,7 @@ func (l *shelf) besides(ctx context.Context, folder string, up parents) (besides
 
 // harmless says whether a folder nobody may enter is empty or has nothing of a book, as
 // far as the names in it tell. What a folder in it has is unknown.
-func (l *shelf) harmless(folder string) bool {
+func (l *tended) harmless(folder string) bool {
 	names, dirs, err := scan.Listed(l.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	for _, dir := range dirs {
 		names = append(names, path.Join(dir, "unknown"))

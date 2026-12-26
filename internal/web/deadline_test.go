@@ -181,7 +181,7 @@ func (d *deadlines) SetReadDeadline(t time.Time) error {
 func TestBodyLimited(t *testing.T) {
 	out := &deadlines{ResponseRecorder: httptest.NewRecorder()}
 	before := time.Now()
-	Handler(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil).ServeHTTP(out, httptest.NewRequest(http.MethodPost, HealthPath, strings.NewReader("x")))
+	Handler(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil).ServeHTTP(out, httptest.NewRequest(http.MethodPost, HealthPath, strings.NewReader("x")))
 	if len(out.set) != 1 || out.set[0].Before(before.Add(bodyTimeout)) {
 		t.Errorf("deadlines %v", out.set)
 	}

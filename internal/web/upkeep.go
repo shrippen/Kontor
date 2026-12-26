@@ -253,7 +253,7 @@ func (s *server) why(music model.Gaps) (reason, error) {
 		return reason{Link: reasonsAt}, nil
 	}
 	for _, name := range s.books.Names() {
-		gaps, err := s.books.Gaps(name)
+		gaps, err := s.care.Gaps(name)
 		if err != nil {
 			return reason{}, err
 		}

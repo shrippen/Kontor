@@ -38,8 +38,8 @@ const (
 
 // Back lists the changes of a run that can be taken back, newest first. There
 // are none while nothing may change or a run of the library goes on.
-func (s *Service) Back(library string, run int64) ([]model.Change, error) {
-	lib := s.shelves[library]
+func (s *Care) Back(library string, run int64) ([]model.Change, error) {
+	lib := s.tended[library]
 	if run == 0 || !s.CanBack(library) {
 		return nil, nil
 	}
@@ -47,12 +47,12 @@ func (s *Service) Back(library string, run int64) ([]model.Change, error) {
 }
 
 // CanBack says whether a run of the library can be taken back now.
-func (s *Service) CanBack(library string) bool {
-	return s.shelves[library] != nil && s.fixable(library) == nil
+func (s *Care) CanBack(library string) bool {
+	return s.tended[library] != nil && s.fixable(library) == nil
 }
 
 // Newer returns the change that had better go back before these of a library, or 0.
-func (s *Service) Newer(library string, changes []model.Change) (int64, error) {
+func (s *Care) Newer(library string, changes []model.Change) (int64, error) {
 	lib, err := s.shelf(library)
 	if err != nil {
 		return 0, err
@@ -61,7 +61,7 @@ func (s *Service) Newer(library string, changes []model.Change) (int64, error) {
 }
 
 // NoBack says why Back lists nothing.
-func (s *Service) NoBack(library string) error {
+func (s *Care) NoBack(library string) error {
 	if _, err := s.shelf(library); err != nil {
 		return err
 	}
@@ -69,13 +69,12 @@ func (s *Service) NoBack(library string) error {
 }
 
 // AskBack queues taking back what still stands of a run.
-func (s *Service) AskBack(library string, run int64) error {
+func (s *Care) AskBack(library string, run int64) error {
 	lib, err := s.shelf(library)
 	if err != nil {
 		return err
 	}
-	s.turn.Lock()
-	defer s.turn.Unlock()
+	defer s.books.holdTurn()()
 	stand, err := s.Back(library, run)
 	if err != nil {
 		return err
@@ -86,7 +85,7 @@ func (s *Service) AskBack(library string, run int64) error {
 	return s.start(lib, Fixing{Total: len(stand), Run: run, Back: true}, lib.backTasks(stand))
 }
 
-func (l *shelf) backTasks(stand []model.Change) (tasks []task) {
+func (l *tended) backTasks(stand []model.Change) (tasks []task) {
 	for _, made := range stand {
 		tasks = append(tasks, task{pick: Pick{Folder: made.Folder}, change: made.ID, do: func(ctx context.Context) error { return l.takeBack(ctx, made.ID) }})
 	}
@@ -94,7 +93,7 @@ func (l *shelf) backTasks(stand []model.Change) (tasks []task) {
 }
 
 // takeBack undoes one change. If the owner did it meanwhile, it is done.
-func (l *shelf) takeBack(ctx context.Context, id int64) error {
+func (l *tended) takeBack(ctx context.Context, id int64) error {
 	_, err := l.Changes.Undo(id)
 	if err == nil || change.Unwritable(err) {
 		return err
@@ -120,7 +119,7 @@ func (l *shelf) takeBack(ctx context.Context, id int64) error {
 //
 // The audio tells: a cover or a name another book may have too. Only a book whose audio
 // is all in place, and a text, are known without.
-func (l *shelf) told(made model.Change, why error) error {
+func (l *tended) told(made model.Change, why error) error {
 	skip, ok := errors.AsType[FixSkip](why)
 	if !ok || skip.Why != backGone && skip.Why != backSince {
 		return why
@@ -157,7 +156,7 @@ func leftBy(made model.Change) map[string]string {
 
 // shutOff says why there is no right to take back a change. A file nobody may read is not
 // known to be altered.
-func (l *shelf) shutOff(ctx context.Context, made model.Change, err error) error {
+func (l *tended) shutOff(ctx context.Context, made model.Change, err error) error {
 	if skip, ok := errors.AsType[FixSkip](l.unlike(ctx, made)); ok && skip.Why != backSince {
 		return skip
 	}
@@ -166,7 +165,7 @@ func (l *shelf) shutOff(ctx context.Context, made model.Change, err error) error
 
 // unlike says what is not as a change left it: the change tells of one file only,
 // the owner needs all, and first what he can put right.
-func (l *shelf) unlike(ctx context.Context, made model.Change) error {
+func (l *tended) unlike(ctx context.Context, made model.Change) error {
 	if !made.Moves() {
 		if name, err := l.over(made.Folder); err != nil || name != "" {
 			return cmp.Or(err, error(FixSkip{Why: backWay, Files: []string{name}}))
@@ -203,7 +202,7 @@ func (l *shelf) unlike(ctx context.Context, made model.Change) error {
 }
 
 // noWay says what is on the way to the folder a book came from, or in it.
-func (l *shelf) noWay(ctx context.Context, made model.Change) error {
+func (l *tended) noWay(ctx context.Context, made model.Change) error {
 	if name, err := l.over(made.Replaces); err != nil {
 		return err
 	} else if name != "" && name != made.Replaces {
@@ -219,7 +218,7 @@ func (l *shelf) noWay(ctx context.Context, made model.Change) error {
 }
 
 // over names the file or link where a folder, or one above it, would be, or "".
-func (l *shelf) over(folder string) (string, error) {
+func (l *tended) over(folder string) (string, error) {
 	name, err := scan.Obstacle(l.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	if err != nil {
 		return "", FixSkip{Why: fixShut, Files: []string{name}}
@@ -228,7 +227,7 @@ func (l *shelf) over(folder string) (string, error) {
 }
 
 // lies names all in a folder of the library: nothing if it is gone.
-func (l *shelf) lies(ctx context.Context, folder string) ([]string, error) {
+func (l *tended) lies(ctx context.Context, folder string) ([]string, error) {
 	names, shut, err := scan.Outside(ctx, l.Folders, model.Place{Root: model.RootLibrary, Rel: folder}, func(string) bool { return false })
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil

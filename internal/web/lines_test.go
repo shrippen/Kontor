@@ -326,12 +326,12 @@ func TestRunLineBack(t *testing.T) {
 	server, service, begin, _ := fixing(t, map[string]string{"Ann/A": "\xfc", "Ann/B": "\xe4"})
 	begin()
 	postLocation(t, server, fixPage+"/texte", picked(says(t, server, fixPage+"?art=book.desc")))
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	says(t, server, "/verlauf", "Texte von 2 Hörbüchern neu gespeichert", "Alle dieses Durchgangs zurücknehmen (2)", `name="durchgang" value="1"`)
 
 	form := url.Values{"durchgang": {"1"}, "confirm": {"1"}}
 	postLocation(t, server, fixPage+"/zuruecknehmen", form)
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	body := says(t, server, "/verlauf", "„Texte von Hörbüchern neu speichern“: 2 zurückgenommen", ">2 zurückgenommen</span>")
 	if strings.Contains(body, "dieses Durchgangs") {
 		t.Error("still a button")
@@ -368,7 +368,7 @@ func TestQuestionNames(t *testing.T) {
 	five("texts", body)
 	form.Set("confirm", "1")
 	postLocation(t, server, fixPage+"/texte", form)
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	_, body = postBody(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}})
 	five("run", body)
 }

@@ -21,7 +21,7 @@ type backData struct {
 func (b backData) Moves() bool { return b.Changes[0].Kind == model.ChangeMove }
 
 func (s *server) backOf(library string, run int64) (backData, error) {
-	stand, err := s.books.Back(library, run)
+	stand, err := s.care.Back(library, run)
 	return backData{Library: library, Run: run, Changes: stand}, err
 }
 
@@ -38,13 +38,13 @@ func (s *server) undoRun(w http.ResponseWriter, r *http.Request) {
 	}
 	library := r.PathValue("library")
 	if r.PostFormValue("confirm") == confirmed {
-		s.toCare(w, r, library, nil, s.books.AskBack(library, run))
+		s.toCare(w, r, library, nil, s.care.AskBack(library, run))
 		return
 	}
 
 	back, err := s.backOf(library, run)
 	if err == nil && len(back.Changes) == 0 {
-		err = s.books.NoBack(library)
+		err = s.care.NoBack(library)
 	}
 	if err != nil {
 		s.toCare(w, r, library, nil, err)
@@ -74,7 +74,7 @@ func (s *server) askRun(back backData) (question, error) {
 		ask.Names = append(ask.Names, one)
 	}
 
-	newer, err := s.books.Newer(back.Library, back.Changes)
+	newer, err := s.care.Newer(back.Library, back.Changes)
 	if err == nil {
 		ask.Newer, err = s.rowOf(newer)
 	}

@@ -180,7 +180,7 @@ func TestAskedBooks(t *testing.T) {
 	tidy{t, root, t.TempDir()}.file("Ann/x/1.m4b", "Fog|Ann")
 	watching(t, inboxes[server])
 	over := func() bool {
-		service.AwaitFix(t.Context(), library)
+		careOf(t, service).AwaitFix(t.Context(), library)
 		_, err := service.Scan(t.Context(), library, func(look func() error) error { return look() })
 		return err == nil
 	}

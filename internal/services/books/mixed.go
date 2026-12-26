@@ -46,6 +46,9 @@ func markOf(words string) mark {
 	}
 }
 
+// romans are the numbers a mark may have in letters, "Part II".
+var romans = []string{"", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"}
+
 // partWord is a word for a disc or a part anywhere in a title, with or without a number:
 // "Fog (Disc One)".
 var partWord = regexp.MustCompile(`(?i)(?:^|\P{L})(?:` + partWords + `)(?:\P{L}|$)`)

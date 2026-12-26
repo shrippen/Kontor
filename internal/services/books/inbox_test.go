@@ -57,6 +57,7 @@ func (j *joiner) Join(ctx context.Context, parts []ffmpeg.Part, chapters []model
 // intake is two libraries with one inbox, trash and work folders of their own.
 type intake struct {
 	*Service
+	*Care
 	db      *sql.DB
 	folders map[string]files.Folders
 	joiner  *joiner
@@ -102,6 +103,7 @@ func (w *intake) restart(t *testing.T) {
 	}
 	queue := jobs.New()
 	w.Service = New(libraries)
+	w.Care = NewCare(w.Service)
 	w.UseInbox(Inbox{Waiting: repos.NewWaitingBooks(w.db), Queue: queue, Joiner: w.joiner})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

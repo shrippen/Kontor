@@ -3,10 +3,7 @@ package books
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"fmt"
 	"io/fs"
 	"path"
 	"slices"
@@ -33,9 +30,6 @@ import (
 
 // askFix is the job for the picked books of a library.
 const askFix jobs.Kind = "fix"
-
-// fixPause is how often AwaitFix looks.
-const fixPause = 500 * time.Millisecond
 
 var (
 	// ErrNonePicked means no book was picked.
@@ -105,7 +99,7 @@ type TextFix struct {
 // can be put right, and the others. The owner wants no book touched that has no
 // author or whose place is taken, though its folder stays here. can is false
 // while nothing may change.
-func (s *Service) Texts(library string) (fixes []TextFix, left []FixSkip, can bool, err error) {
+func (s *Care) Texts(library string) (fixes []TextFix, left []FixSkip, can bool, err error) {
 	lib, err := s.shelf(library)
 	if err != nil {
 		return nil, nil, false, err
@@ -114,7 +108,7 @@ func (s *Service) Texts(library string) (fixes []TextFix, left []FixSkip, can bo
 	if err != nil {
 		return nil, nil, false, err
 	}
-	partial := lib.partial.Load()
+	partial := lib.partial()
 	cards, files, rooms, err := lib.known()
 	if err != nil {
 		return nil, nil, false, err
@@ -144,18 +138,7 @@ func (s *Service) Texts(library string) (fixes []TextFix, left []FixSkip, can bo
 	}
 	slices.SortFunc(fixes, func(a, b TextFix) int { return strings.Compare(a.Folder, b.Folder) })
 	slices.SortFunc(left, func(a, b FixSkip) int { return strings.Compare(a.Folder, b.Folder) })
-	return fixes, left, s.in != nil && s.in.Fixes.Serving(), nil
-}
-
-// shown stands for what a page showed of a book: files, and what is to become
-// of them.
-func shown(files []model.File, will ...string) string {
-	sum := sha256.New()
-	for _, file := range files {
-		fmt.Fprintf(sum, "%q %d %d\n", file.Name, file.Size, file.Changed.UnixNano())
-	}
-	fmt.Fprintf(sum, "%q", will)
-	return hex.EncodeToString(sum.Sum(nil)[:8])
+	return fixes, left, s.serving(), nil
 }
 
 // wide tells UTF-16 by the length of the file: two bytes for each letter, where
@@ -223,7 +206,7 @@ func noText(found []model.File, text string) FixWhy {
 type repair struct {
 	kind   model.HintKind
 	offers func(library string) (picks []Pick, left []FixSkip, can bool, err error)
-	do     func(ctx context.Context, lib *shelf, run int64, pick Pick) error
+	do     func(ctx context.Context, lib *tended, run int64, pick Pick) error
 }
 
 // task is what a run does to one book; change is the one it takes back, or 0.
@@ -235,11 +218,11 @@ type task struct {
 
 // AskTexts queues saving the desc.txt of the picked books in UTF-8. What the
 // page showed of a book counts: is it another by now, the book is left out.
-func (s *Service) AskTexts(library string, picks []Pick) error {
+func (s *Care) AskTexts(library string, picks []Pick) error {
 	return s.askFixes(library, picks, s.texts())
 }
 
-func (s *Service) texts() repair {
+func (s *Care) texts() repair {
 	return repair{
 		kind: model.BookHintDesc,
 		offers: func(library string) (picks []Pick, left []FixSkip, can bool, err error) {
@@ -253,9 +236,8 @@ func (s *Service) texts() repair {
 	}
 }
 
-func (s *Service) askFixes(library string, picks []Pick, how repair) error {
-	s.turn.Lock()
-	defer s.turn.Unlock()
+func (s *Care) askFixes(library string, picks []Pick, how repair) error {
+	defer s.books.holdTurn()()
 	offered, left, can, err := how.offers(library)
 	switch {
 	case err != nil:
@@ -268,7 +250,7 @@ func (s *Service) askFixes(library string, picks []Pick, how repair) error {
 	if err := s.fixable(library); err != nil {
 		return err
 	}
-	lib := s.shelves[library]
+	lib := s.tended[library]
 	run, err := lib.Changes.NextRun()
 	if err != nil {
 		return err
@@ -287,25 +269,26 @@ func (s *Service) askFixes(library string, picks []Pick, how repair) error {
 }
 
 // fixable says why no run of a library may start now, or nil.
-func (s *Service) fixable(library string) error {
-	if s.in == nil || !s.in.Fixes.Serving() {
+func (s *Care) fixable(library string) error {
+	if !s.serving() {
 		return ErrReadOnly
 	}
-	if s.in.Fixes.Busy(askFix, library) {
+	if s.busy(library) {
 		return ErrNotNow // pressed twice, or in another window
 	}
 	return nil
 }
 
 // start queues a run, whose count begins with now.
-func (s *Service) start(lib *shelf, now Fixing, tasks []task) error {
+func (s *Care) start(lib *tended, now Fixing, tasks []task) error {
 	job := jobs.Job{Kind: askFix, Key: lib.Name, Run: func(ctx context.Context) error {
 		lib.fixAll(ctx, tasks)
 		s.lookAfter(lib)
 		return nil
 	}}
 	before := lib.fixing.next(now) // before the job may count
-	if err := s.in.Fixes.Add(job); err != nil {
+	fixes, _ := s.books.queues()
+	if err := fixes.Add(job); err != nil {
 		lib.fixing.set(before)
 		return err
 	}
@@ -313,15 +296,15 @@ func (s *Service) start(lib *shelf, now Fixing, tasks []task) error {
 }
 
 // StopFix ends the run of a library after the book it is at.
-func (s *Service) StopFix(library string) {
-	if s.in != nil {
-		s.in.Fixes.Stop(askFix, library)
+func (s *Care) StopFix(library string) {
+	if fixes, _ := s.books.queues(); fixes != nil {
+		fixes.Stop(askFix, library)
 	}
 }
 
 // fixAll is the job of a run. What fails for one book does not hold up
 // the others, unless no book of the library can be changed.
-func (l *shelf) fixAll(ctx context.Context, tasks []task) {
+func (l *tended) fixAll(ctx context.Context, tasks []task) {
 	for _, one := range tasks {
 		if ctx.Err() != nil {
 			return
@@ -345,7 +328,7 @@ func (l *shelf) fixAll(ctx context.Context, tasks []task) {
 
 // fixText saves one desc.txt in UTF-8, if the catalogue and the files are
 // still as shown.
-func (s *Service) fixText(_ context.Context, lib *shelf, run int64, pick Pick) error {
+func (s *Care) fixText(_ context.Context, lib *tended, run int64, pick Pick) error {
 	fixes, left, _, err := s.Texts(lib.Name)
 	if err != nil {
 		return err
@@ -357,7 +340,7 @@ func (s *Service) fixText(_ context.Context, lib *shelf, run int64, pick Pick) e
 	return lib.saveText(fixes[i], run)
 }
 
-func (l *shelf) saveText(fix TextFix, run int64) error {
+func (l *tended) saveText(fix TextFix, run int64) error {
 	folder := model.Place{Root: model.RootLibrary, Rel: fix.Folder}
 	_, list, odd, err := scan.Level(l.Folders, folder)
 	if err != nil {
@@ -396,7 +379,7 @@ func (l *shelf) saveText(fix TextFix, run int64) error {
 }
 
 // readNow reads the tags the files of a book have now.
-func (l *shelf) readNow(book model.BookEntry) (model.Folder, error) {
+func (l *tended) readNow(book model.BookEntry) (model.Folder, error) {
 	var audio []model.File
 	for _, file := range book.Files {
 		if scan.Music(file.Name) {
@@ -410,7 +393,7 @@ func (l *shelf) readNow(book model.BookEntry) (model.Folder, error) {
 
 // placeNow is where the m4b of a book belongs by the tags readNow found. They
 // must be readable, as they were at the last scan, and name an author.
-func (l *shelf) placeNow(book model.BookEntry, found model.Folder) (string, error) {
+func (l *tended) placeNow(book model.BookEntry, found model.Folder) (string, error) {
 	now := described(found)
 	now.Narrators = book.Narrators // may be from reader.txt
 	if now.Broken > 0 {
@@ -528,12 +511,13 @@ func skipped(folder string, err error) FixSkip {
 }
 
 // Fixing says how far the last run of a library is.
-func (s *Service) Fixing(library string) (Fixing, error) {
+func (s *Care) Fixing(library string) (Fixing, error) {
 	lib, err := s.shelf(library)
-	if err != nil || s.in == nil {
+	fixes, _ := s.books.queues()
+	if err != nil || fixes == nil {
 		return Fixing{}, err
 	}
-	running := s.in.Fixes.Busy(askFix, library) // first: a run that ends now has counted all
+	running := fixes.Busy(askFix, library) // first: a run that ends now has counted all
 	lib.fixing.mu.Lock()
 	defer lib.fixing.mu.Unlock()
 	out := lib.fixing.now
@@ -544,8 +528,8 @@ func (s *Service) Fixing(library string) (Fixing, error) {
 // AwaitFix returns once no run of the library goes on, or ctx ends: a scan
 // after each of its books would look at every folder again and again, and keep
 // the run waiting meanwhile.
-func (s *Service) AwaitFix(ctx context.Context, library string) {
-	for s.in != nil && s.in.Fixes.Busy(askFix, library) {
+func (s *Care) AwaitFix(ctx context.Context, library string) {
+	for s.busy(library) {
 		select {
 		case <-ctx.Done():
 			return

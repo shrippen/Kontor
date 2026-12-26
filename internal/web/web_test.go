@@ -120,13 +120,14 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 	past := history.New(libraries[in], repos.NewChanges(d), queue)
 	supply := supplyOf(t, d, changes)
 	novels, artists := shelves(d), watch.New(repos.NewWatched(d), repos.NewAlbums(d), nil, nil, supply)
+	care := careOf(t, novels)
 	pulse := repos.NewPulse(d)
 	t.Cleanup(func() { pulse.Close() })
 	type counts = []menu.Counter
 	numbers := menu.New(pulse, menu.Sources{Inbox: counts{in.Waiting, novels.Waiting}, News: counts{artists.Fresh},
-		Upkeep: counts{lib.Found}, Books: novels.Found,
+		Upkeep: counts{lib.Found}, Books: care.Found,
 		Unsure: func() string { return in.Unsure() + novels.Unsure() }})
-	server := httptest.NewServer(web.Handler(lib, novels, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn, numbers, proxies[t]))
+	server := httptest.NewServer(web.Handler(lib, novels, care, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn, numbers, proxies[t]))
 	t.Cleanup(server.Close)
 	keep(t, tokens, server, token)
 	keep(t, databases, server, d)

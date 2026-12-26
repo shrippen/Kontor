@@ -82,7 +82,7 @@ func TestHintsOf(t *testing.T) {
 	if _, err := s.Scan(t.Context(), s.Names()[0], atOnce); err != nil {
 		t.Fatal(err)
 	}
-	all, err := s.Hints(s.Names()[0])
+	all, err := NewCare(s).Hints(s.Names()[0])
 	if err != nil || len(all) == 0 {
 		t.Fatalf("hints: %+v %v", all, err)
 	}
@@ -93,7 +93,7 @@ func TestHintsOf(t *testing.T) {
 				want = append(want, hint.Kind)
 			}
 		}
-		got, err := s.HintsOf(s.Names()[0], folder)
+		got, err := NewCare(s).HintsOf(s.Names()[0], folder)
 		if err != nil || fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("%s: %v %v, want %v", folder, got, err, want)
 		}

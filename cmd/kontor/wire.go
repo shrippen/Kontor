@@ -97,6 +97,7 @@ type app struct {
 	prep    *prepare.Planner // plans the imports of the inbox
 	library *library.Service
 	books   *books.Service
+	care    *books.Care // of the shelves of books
 	history *history.Service
 	fetch   *fetch.Service
 	queue   *jobs.Queue
@@ -173,6 +174,7 @@ func open() (*app, error) {
 		prep:       prep,
 		library:    lib,
 		books:      shelf,
+		care:       books.NewCare(shelf),
 		history:    changeLog,
 		fetch:      supply,
 		queue:      queue,
@@ -521,10 +523,10 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 		Inbox:  []menu.Counter{a.inbox.Waiting, a.books.Waiting},
 		News:   []menu.Counter{a.artists.Fresh},
 		Upkeep: []menu.Counter{a.library.Found},
-		Books:  a.books.Found,
+		Books:  a.care.Found,
 		Unsure: func() string { return a.inbox.Unsure() + a.books.Unsure() },
 	})
-	return web.Handler(a.library, a.books, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth, counts, a.set.Proxies())
+	return web.Handler(a.library, a.books, a.care, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth, counts, a.set.Proxies())
 }
 
 // newServer is the web server of the program.

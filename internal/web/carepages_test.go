@@ -125,7 +125,7 @@ func TestCarePagesLook(t *testing.T) {
 	if err := lookQueues[service].Add(jobs.Job{Kind: "test", Run: wait}); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.Look("Novels & Plays"); err != nil {
+	if err := careOf(t, service).Look("Novels & Plays"); err != nil {
 		t.Fatal(err)
 	}
 	reload := regexp.MustCompile(`href="([^"]*)" data-scan-reload`)
@@ -176,7 +176,7 @@ func TestCarePagesRun(t *testing.T) {
 		t.Error("taken:", status, to)
 	}
 	begin()
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
