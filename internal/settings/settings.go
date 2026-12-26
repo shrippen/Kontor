@@ -75,6 +75,9 @@ type Settings struct {
 	// ReadOnly keeps every music file as it is. On until switched off.
 	ReadOnly bool   `yaml:"read_only"`
 	Listen   string `yaml:"listen"`
+	// TrustedProxies are those whose X-Forwarded-For names who is signing
+	// in; none by default.
+	TrustedProxies []Proxy `yaml:"trusted_proxies"`
 	// ScanEvery is how often the server reads what changed in the library.
 	ScanEvery time.Duration `yaml:"scan_every"`
 	// CheckHours is when the server checks the files of the library for

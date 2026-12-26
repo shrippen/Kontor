@@ -84,6 +84,19 @@ read_only: true
 # container keep all addresses.
 listen: ":8080"
 
+# Behind a proxy: the address Kontor sees it at. Wrong passwords are then
+# counted for each sender it names in X-Forwarded-For; without it all share one
+# limit, and a stranger can lock you out. Best the fixed address of the proxy,
+# not its whole network: who is listed can claim to be anyone. With an entry
+# here never publish Kontor's port to all addresses, as Docker may hand on
+# strangers as the gateway. The proxy must overwrite X-Forwarded-For or append
+# to it; nginx: proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+# Its networks, if it has no fixed address (two: enter both, with a comma):
+#   docker network inspect <network> -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}'
+# Caddy on the host, Kontor published on 127.0.0.1 only: the gateway, the same
+#   command with .Gateway instead of .Subnet.
+# trusted_proxies: [172.18.0.2]
+
 # How often the server reads what changed in the libraries; at least 10m.
 scan_every: 6h
 
