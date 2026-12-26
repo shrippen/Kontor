@@ -1303,3 +1303,58 @@ arrival.data.tracks.one: "1 track"
 arrival.data.tracks: "%s tracks"
 arrival.cover: Cover
 book.files: Audio files
+originals.title: Originals
+originals.sub: "The source files of your audiobooks"
+originals.check: Check
+originals.stop: Cancel
+originals.of: "%s of %s"
+originals.looking: Checking
+originals.reading: Reading the originals
+originals.moving: Moving
+originals.done: Done
+originals.stopped: Cancelled.
+originals.ready: Ready
+originals.noneready: Nothing is ready yet.
+originals.space: "The space is free only once you empty the trash."
+originals.readonly: "Kontor changes nothing just now."
+originals.original: Original
+originals.size: Size
+originals.move: Move to trash
+originals.empty: "The originals of your audiobooks show up here. There is none just now."
+originals.noprogram: "Kontor cannot check without ffmpeg."
+originals.unchecked: Not checked yet
+originals.unsure: Unsure
+originals.nobook: No book
+originals.failed: Failed
+originals.kept: "“%s” stays."
+originals.confirm: "Move “%s” to the trash?"
+originals.confirm.book: "Its book is %s. The original takes %s."
+originals.yes: Move to trash
+originals.safe: "You can take this back in the history until the trash is emptied."
+originals.new: Not checked yet
+originals.stale: Changed since the check
+originals.failed.length: The book is not as long as the original
+originals.failed.unreadable: "Cannot be read: %s"
+originals.refused.changed: "Something has changed since the check. Check again."
+originals.refused.notready: "It is not ready any more."
+originals.refused.busy: "Something is being read or changed. Try again in a moment."
+originals.refused.gone: "This original is gone."
+originals.why.noaudio: No audio file in it
+originals.why.nobook: No book has its name or length
+originals.why.shut: Kontor may not read all of it
+originals.why.odd: It holds a link or the like
+originals.why.own: It holds a file Kontor left half written
+originals.why.broken: An audio file cannot be read
+originals.why.unheard: A file may hold sound Kontor cannot hear
+originals.why.mixed: Its files name several books
+originals.why.length: The name fits, the length does not
+originals.why.estimated: Its length is only estimated. Checking measures it
+originals.why.nom4b: The book of that name is not a single m4b
+originals.why.noproof: Only the length fits
+originals.why.conflict: Its tags point to another book or edition
+originals.why.books: Several books fit
+originals.why.namesakes: Only author and title fit, and others have them too
+originals.why.originals: Several originals fit the book
+originals.why.libraries: The libraries are not read in full yet
+originals.why.backup: The originals are not read yet
+originals.why.unread: A file went while it was read

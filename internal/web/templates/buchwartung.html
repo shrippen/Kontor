@@ -11,7 +11,7 @@
   <aside class="filter-side" id="filter">
     {{template "care-finds" (list $l .Findings .Kind (careURL .Library))}}
     <h2 class="h-label">{{t $l "care.tools"}}</h2>
-    <ul class="filter-list"><li><a href="{{shelfURL .Library}}">{{t $l "care.books"}}</a></li></ul>
+    <ul class="filter-list"><li><a href="{{shelfURL .Library}}">{{t $l "care.books"}}</a></li>{{if .Backup}}<li><a href="/wartung/originale">{{t $l "originals.title"}}</a></li>{{end}}</ul>
   </aside>
   <div class="filter-main">
     <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "care.findings"}}{{if .Findings}} ({{num $l (len .Findings)}}){{end}}</button></div>
@@ -125,6 +125,3 @@
      Return on a tick presses the first button of the form: one that only asks. */}}
 {{define "picking"}}{{$l := index . 0}}{{$page := print (careURL (index . 1)) "?art=" (index . 2)}}{{$again := index . 4}}{{$cut := index . 6}}{{with $cut.Page}}{{$page = print $page "&seite=" .}}{{end}}<button class="sr-only" tabindex="-1" aria-hidden="true"></button><div class="btn-row"><button class="btn btn-accent" name="confirm" value="1" data-count="{{index . 5}}">{{index . 3}}</button> <a class="btn btn-outline btn-sm" href="{{$page}}{{with $again}}&amp;neu={{.}}{{end}}#liste">{{if gt $cut.Parts 1}}{{t $l "care.page.all"}}{{else}}{{t $l "care.text.all"}}{{end}}</a> <a class="btn btn-outline btn-sm" href="{{$page}}&amp;haken=keine{{with $again}}&amp;neu={{.}}{{end}}#liste">{{t $l "care.text.none"}}</a></div>{{if gt $cut.Parts 1}}<p class="sub">{{t $l "care.page.rows" (num $l $cut.From) (num $l $cut.To) (num $l $cut.Count)}}</p>{{end}}
 <script src="/static/kontor.js" defer></script>{{end}}
-
-{{/* beside-pages leads to the pages beside this one: (language, part of a list). */}}
-{{define "beside-pages"}}{{$l := index . 0}}{{with index . 1}}{{if gt .Parts 1}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{with .Back}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.back"}}</a>{{end}}{{with .More}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.more"}}</a>{{end}}</nav>{{end}}{{end}}{{end}}

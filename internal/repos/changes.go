@@ -276,10 +276,12 @@ func (r *Changes) open(where string, of ...any) (id int64, state model.ChangeSta
 }
 
 // Ended counts the changes of this library that altered it for good. An undo is one
-// more, so the number only grows.
+// more, so the number only grows. Retiring an original is none: it moves files of
+// backup alone.
 func (r *Changes) Ended() (int64, error) {
 	var n int64
-	err := r.db.QueryRow("SELECT count(*) FROM changes WHERE library = ? AND state IN (?, ?)", r.library, model.StateApplied, model.StateUndone).Scan(&n)
+	err := r.db.QueryRow("SELECT count(*) FROM changes WHERE library = ? AND state IN (?, ?) AND instr(folder, ?) != 1",
+		r.library, model.StateApplied, model.StateUndone, model.Place{Root: model.RootBackup}.String()).Scan(&n)
 	return n, err
 }
 

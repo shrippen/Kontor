@@ -122,6 +122,7 @@ func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, pas
 	mux.HandleFunc("POST /abmelden", s.signOut)
 	mux.HandleFunc("GET "+statePath, s.scanState)
 	s.bookRoutes(mux)
+	s.originalsRoutes(mux)
 	s.fetchRoutes(mux)
 	s.entryRoutes(mux)
 	s.arrivalRoutes(mux)
@@ -134,7 +135,7 @@ func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, pas
 // of the program, and each server of a test would read them again.
 var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
 	}

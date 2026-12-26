@@ -33,7 +33,7 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
       return;
     }
     if (state.err) {
-      stop(strip.dataset.failed.replace("%s", state.err), "red");
+      stop(strip.dataset.failed.replace("%s", function () { return state.err; }), "red");
       return;
     }
     if (!state.running) {
@@ -44,7 +44,7 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
     track.classList.toggle("is-indeterminate", !state.total);
     const p = state.total ? Math.floor(state.read * 100 / state.total) : 0;
     bar.style.setProperty("--p", p + "%");
-    if (state.total) text.textContent = strip.dataset.of.replace("%r", state.read.toLocaleString(lang)).replace("%t", state.total.toLocaleString(lang));
+    if (state.total) text.textContent = strip.dataset.of.replace("%r", function () { return state.read.toLocaleString(lang); }).replace("%t", function () { return state.total.toLocaleString(lang); });
     setTimeout(look, 2000);
   }
   setTimeout(look, 2000);
@@ -59,7 +59,7 @@ document.querySelectorAll("button[data-count]").forEach(function (button) {
   button.dataset.counting = "1";
   const form = button.form;
   function count() {
-    button.textContent = button.dataset.count.replace("%s", form.querySelectorAll('input[name="buch"]:checked').length);
+    button.textContent = button.dataset.count.replace("%s", function () { return form.querySelectorAll('input[name="buch"]:checked').length; });
   }
   form.addEventListener("change", count);
   addEventListener("pageshow", function () {

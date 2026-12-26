@@ -1,0 +1,39 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "originals.title"}}</h1>
+<p class="sub">{{with .Care}}<a href="{{.}}">{{t $l "nav.upkeep"}}</a> · {{end}}{{t $l "originals.sub"}}</p></div></div>
+{{with .Why}}<p class="callout callout-warn" role="status">{{t $l (print "originals.refused." .)}}</p>{{end}}
+{{with .Refused}}<p class="callout callout-warn" role="status">{{t $l "originals.kept" .Name}} {{refusedText $l .}}</p>{{end}}
+{{if not .CanCheck}}<p class="callout callout-warn">{{t $l "originals.noprogram"}}</p>{{end}}
+{{with .ReadErr}}{{if ne . $.Data.Checking.Err}}<p class="callout callout-warn" role="status">{{t $l "history.refused" .}}</p>{{end}}{{end}}
+
+{{if .Checking.Running}}<section class="callout" data-scan="/wartung/originale/stand?pruefen" aria-live="polite" data-of="{{t $l "originals.of" "%r" "%t"}}" data-done="{{t $l "originals.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+  <div class="detail-progress"><div class="progress-bar{{if not .Checking.Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Checking.Read .Checking.Total}}%"></i></div>
+  <span><span data-scan-text>{{if .Checking.Total}}{{t $l "originals.of" (num $l .Checking.Read) (num $l .Checking.Total)}}{{else}}{{t $l "originals.looking"}}{{end}}</span> <a href="/wartung/originale" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
+  <form method="post" action="/wartung/originale/stopp"><button class="btn btn-outline btn-sm">{{t $l "originals.stop"}}</button></form>
+</section>
+<script src="/static/kontor.js" defer></script>
+{{else}}
+{{if or .Reading .Moving}}<section class="callout" data-scan="/wartung/originale/stand" aria-live="polite" data-of="" data-done="{{t $l "originals.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+  <div class="detail-progress"><div class="progress-bar is-indeterminate"><i></i></div>
+  <span><span data-scan-text>{{if .Moving}}{{t $l "originals.moving"}}{{else}}{{t $l "originals.reading"}}{{end}}</span> <a href="/wartung/originale" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
+</section>
+<script src="/static/kontor.js" defer></script>{{end}}
+{{with .Checking.Err}}<p class="callout callout-warn" role="status">{{t $l "history.refused" .}}</p>{{end}}
+{{if and .Checking.Total (lt .Checking.Read .Checking.Total) (not .Checking.Err)}}<p class="callout" role="status">{{t $l "originals.stopped"}}</p>{{end}}
+<form method="post" action="/wartung/originale/pruefen" class="btn-row"><button class="btn btn-accent"{{if not .CanCheck}} disabled{{end}}>{{t $l "originals.check"}}</button></form>
+{{end}}
+
+{{if .Total}}<section id="liste">
+  <h2 class="h-label">{{t $l "originals.ready"}} ({{num $l (len .Ready)}})</h2>
+  {{if .Ready}}<p class="sub">{{t $l "originals.space"}}{{if not .CanMove}} {{t $l "originals.readonly"}}{{end}}</p>
+  <div class="table-wrap"><table class="table cards-sm originals">
+    <thead><tr><th>{{t $l "originals.original"}}</th><th>{{t $l "care.book"}}</th><th class="num">{{t $l "originals.size"}}</th><th><span class="sr-only">{{t $l "originals.move"}}</span></th></tr></thead>
+    <tbody>{{range .Rows}}{{$b := index .Books 0}}<tr><td data-label="{{t $l "originals.original"}}">{{.Name}}</td><td data-label="{{t $l "care.book"}}"><a href="{{bookURL $b.Library $b.Folder}}">{{$b.Folder}}</a></td><td class="num" data-label="{{t $l "originals.size"}}">{{size $l .Size}}</td>
+      <td>{{if index $.Data.Moving .Name}}<span class="pill" data-state="run">{{t $l "originals.moving"}}</span>{{else}}<form method="post" action="/wartung/originale/wegraeumen"><input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="bibliothek" value="{{$b.Library}}"><input type="hidden" name="ordner" value="{{$b.Folder}}"><button class="btn btn-outline btn-sm"{{if not $.Data.CanMove}} disabled{{end}}>{{t $l "originals.move"}}<span class="sr-only">: {{.Name}}</span></button></form>{{end}}</td></tr>{{end}}</tbody>
+  </table></div>{{template "beside-pages" (list $l .Cut)}}
+  {{else}}<p class="sub">{{t $l "originals.noneready"}}</p>{{end}}
+</section>
+{{range .Folds}}<details class="fold" id="{{.ID}}"{{if .Open}} open{{end}}><summary>{{t $l .Title}} ({{num $l .Cut.Count}})</summary>
+  <ul class="reasons">{{range .Rows}}<li><strong>{{.Name}}</strong>: {{whyKept $l .}}</li>{{end}}</ul>{{template "beside-pages" (list $l .Cut)}}</details>{{end}}
+{{else if not .Reading}}<div class="empty"><p>{{t $l "originals.empty"}}</p></div>{{end}}
+{{end}}{{end}}

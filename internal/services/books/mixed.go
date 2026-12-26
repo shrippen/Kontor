@@ -232,8 +232,12 @@ func several(planned model.Change) bool {
 // mayStore refuses a change that takes files from the inbox, unless it is the
 // newest preview of a waiting book, all of which is known, and which is one book
 // or what the owner said yes to. Every import comes through here, by a page or by
-// the command line; other changes pass.
+// the command line. One that retires an original is asked for in mayRetire; other
+// changes pass.
 func (s *Service) mayStore(planned model.Change) error {
+	if planned.Retires() {
+		return s.mayRetire(planned)
+	}
 	if !several(planned) {
 		return nil
 	}
