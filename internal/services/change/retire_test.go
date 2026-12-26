@@ -52,7 +52,11 @@ func (w world) keep(t *testing.T, rel, content string) {
 	}
 }
 
-// originals is the tree of backup, its files with time and rights.
+// lastingMark is the file backup keeps from the first retirement on.
+const lastingMark = model.OwnPrefix + "backup"
+
+// originals is the tree of backup, its files with time and rights, without the
+// lasting mark.
 func (w world) originals(t *testing.T) map[string]string {
 	t.Helper()
 	dir := w.folders[model.RootBackup]
@@ -67,6 +71,7 @@ func (w world) originals(t *testing.T) map[string]string {
 		}
 		out[strings.TrimPrefix(path, dir)] = sum
 	}
+	delete(out, "/"+lastingMark)
 	return out
 }
 
@@ -157,7 +162,7 @@ func TestRetireAndUndo(t *testing.T) {
 	}
 }
 
-// Backup stays when its last entry left.
+// Backup stays when its last entry left, with its mark alone.
 func TestRetireLast(t *testing.T) {
 	w := newBackup(t)
 	for _, entry := range []string{"Fog", "Sea", "Rain.mp3"} {
@@ -166,7 +171,7 @@ func TestRetireLast(t *testing.T) {
 		}
 	}
 	left, err := os.ReadDir(w.folders[model.RootBackup])
-	if err != nil || len(left) != 0 {
+	if err != nil || len(left) != 1 || left[0].Name() != lastingMark {
 		t.Errorf("%v %v", left, err)
 	}
 }

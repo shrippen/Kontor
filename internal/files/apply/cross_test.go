@@ -275,7 +275,11 @@ var crossKinds = map[string]func(w crossWorld) model.Change{
 	},
 }
 
-// files lists what is in inbox, library and backup, with time and rights.
+// lastingMark is the file backup keeps from the first retirement on.
+const lastingMark = model.OwnPrefix + "backup"
+
+// files lists what is in inbox, library and backup, with time and rights,
+// without the lasting mark of backup.
 func (w crossWorld) files() map[string]string {
 	w.t.Helper()
 	out := map[string]string{}
@@ -289,15 +293,17 @@ func (w crossWorld) files() map[string]string {
 			}
 		}
 	}
+	delete(out, filepath.Join(w.folders[model.RootBackup], lastingMark))
 	return out
 }
 
-// tidy makes sure nothing of Kontor's own is left but mark and lock.
+// tidy makes sure nothing of Kontor's own is left but marks and lock.
 func (w crossWorld) tidy(what string) {
 	w.t.Helper()
 	for _, dir := range w.folders {
 		w.must(filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-			if strings.HasPrefix(entry.Name(), model.OwnPrefix) && entry.Name() != scan.MarkName {
+			own := strings.HasPrefix(entry.Name(), model.OwnPrefix) && entry.Name() != scan.MarkName
+			if own && path != filepath.Join(w.folders[model.RootBackup], lastingMark) {
 				w.t.Errorf("%s: %s is left", what, path)
 			}
 			return err
