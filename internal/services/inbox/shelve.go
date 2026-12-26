@@ -237,7 +237,7 @@ var errWritten = errors.New("the folder was written to")
 // there afterwards for it, and reading the sums takes a while. Later writes
 // are refused by the sums.
 func (s *Service) shelve(ctx context.Context, f model.Found, to model.Place, kind jobs.Kind) error {
-	held, err := s.held(model.Place{Root: model.RootInbox, Rel: f.Folder})
+	held, err := s.held(ctx, model.Place{Root: model.RootInbox, Rel: f.Folder})
 	if err != nil {
 		return err
 	}

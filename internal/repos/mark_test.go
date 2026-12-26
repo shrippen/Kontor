@@ -34,6 +34,44 @@ func TestCompareMark(t *testing.T) {
 	}
 }
 
+// Looking alone stores no mark.
+func TestCheckMark(t *testing.T) {
+	for _, c := range []struct {
+		known, found string
+		want         Identity
+	}{
+		{"", "", LibraryUnmarked},
+		{"", "a", LibraryUnmarked},
+		{"a", "a", LibraryKnown},
+		{"a", "b", LibraryOther},
+		{"a", "", LibraryOther},
+	} {
+		marks := NewMark(testkit.Database(t))
+		if c.known != "" {
+			if err := marks.Set(c.known); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got, err := marks.Check(c.found); err != nil || got != c.want {
+			t.Errorf("%q against %q: %d %v, want %d", c.found, c.known, got, err, c.want)
+		}
+		if stored, err := marks.Get(); err != nil || stored != c.known {
+			t.Errorf("%q against %q: stored %q %v", c.found, c.known, stored, err)
+		}
+	}
+}
+
+// A mark that cannot be read is no library without one.
+func TestCheckMarkUnread(t *testing.T) {
+	d := testkit.Database(t)
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := NewMark(d).Check("a"); err == nil || got != LibraryOther {
+		t.Errorf("%d, %v", got, err)
+	}
+}
+
 // Each library has a mark of its own; one mark is not taken for two.
 func TestMarkOfLibrary(t *testing.T) {
 	d := testkit.Database(t)

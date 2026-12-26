@@ -11,6 +11,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/change"
 )
 
 // ErrNoThere means the library holds no album the folder could replace:
@@ -119,7 +120,7 @@ func (s *Service) thereOf(folder string) (*There, error) {
 // trash: every file of its folder, also those Kontor does not know. The new
 // album may not lie inside it or around it, or its undo would not find the
 // old place empty.
-func (s *Service) replacing(planned model.Change, old string) (model.Change, error) {
+func (s *Service) replacing(ctx context.Context, planned model.Change, old string) (model.Change, error) {
 	if inside(planned.Folder, old) || inside(old, planned.Folder) {
 		return model.Change{}, fmt.Errorf("%w: %s and %s", ErrInside, old, planned.Folder)
 	}
@@ -127,7 +128,7 @@ func (s *Service) replacing(planned model.Change, old string) (model.Change, err
 		return model.Change{}, err
 	}
 
-	held, err := s.held(model.Place{Root: model.RootLibrary, Rel: old})
+	held, err := s.held(ctx, model.Place{Root: model.RootLibrary, Rel: old})
 	if err != nil {
 		return model.Change{}, err
 	}
@@ -151,23 +152,10 @@ func (s *Service) alone(folder string) error {
 }
 
 // held lists every file below a folder with its hash.
-func (s *Service) held(folder model.Place) ([]plan.Held, error) {
+func (s *Service) held(ctx context.Context, folder model.Place) ([]plan.Held, error) {
 	names, err := scan.Names(s.folders, folder)
 	if err != nil {
 		return nil, err
 	}
-	return s.sums(folder, names)
-}
-
-// sums is held for the files named, by their names below the folder.
-func (s *Service) sums(folder model.Place, names []string) ([]plan.Held, error) {
-	out := make([]plan.Held, 0, len(names))
-	for _, name := range names {
-		sum, err := scan.SumAt(s.folders, model.Place{Root: folder.Root, Rel: folder.Rel + "/" + name})
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, plan.Held{Name: name, Sum: sum})
-	}
-	return out, nil
+	return change.Sums(ctx, s.folders, folder, names)
 }
