@@ -165,7 +165,9 @@ lyrics_sources: [lrclib, lrcred, lrcmux, unison, genius, musixmatch]
 # the English one where MusicBrainz has it (Joe Hisaishi for 久石譲; a legal
 # name does not count), original the one MusicBrainz leads with, as beets
 # does. ARTIST_CREDIT and ALBUMARTIST_CREDIT always say what the release
-# itself says. Albums already in the library stay as they are.
+# itself says. Albums already in the library stay as they are: comparing
+# offers them the English name; until then, tracks that complete one follow
+# its name.
 artist_language: en
 
 # On import, have ffmpeg decode each track once. Writes the loudness tags

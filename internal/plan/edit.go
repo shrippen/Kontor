@@ -75,4 +75,7 @@ func exact(now, want model.Tags) (before, after model.Tags) {
 
 // SameTag says whether two names stand for the same tag, as "YEAR" and
 // "DATE" do.
-func SameTag(a, b string) bool { return wrkit.NormKey(a) == wrkit.NormKey(b) }
+func SameTag(a, b string) bool { return TagKey(a) == TagKey(b) }
+
+// TagKey is the one name of a tag, e.g. "DATE" for "year".
+func TagKey(name string) string { return wrkit.NormKey(name) }

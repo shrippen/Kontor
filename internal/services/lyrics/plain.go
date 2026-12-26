@@ -38,12 +38,13 @@ type PlainAlbum struct {
 type Plains struct {
 	Albums []PlainAlbum
 	Total  int // albums with plain lyrics
+	Page   int // which PlainsShown of them these are, from 0
 	Can    bool
 }
 
-// Plains lists the albums with plain lyrics, of all or of those in only, from
-// the database alone.
-func (s *Service) Plains(only ...string) (Plains, error) {
+// Plains lists a page of the albums with plain lyrics, of all or of those in
+// only, from the database alone. A page past the end is the last one.
+func (s *Service) Plains(page int, only ...string) (Plains, error) {
 	found, err := s.parts.Albums.Plains()
 	if err != nil {
 		return Plains{}, err
@@ -58,7 +59,9 @@ func (s *Service) Plains(only ...string) (Plains, error) {
 	}
 
 	out := Plains{Total: len(folders), Can: s.parts.Mode == Writable}
-	for _, folder := range folders[:min(len(folders), PlainsShown)] {
+	out.Page = max(min(page, (len(folders)-1)/PlainsShown), 0)
+	first := out.Page * PlainsShown
+	for _, folder := range folders[first:min(len(folders), first+PlainsShown)] {
 		entry, err := s.parts.Albums.Entry(folder)
 		if model.KindOf(err) == model.KindNotFound {
 			continue // the album went since the scan
@@ -80,7 +83,7 @@ func plainOf(entry model.Entry) PlainAlbum {
 		files = append(files, model.File{Name: track.Name})
 	}
 	convert, hidden := checks.PlainFiles(files)
-	spare, kept := hiding(hidden, entry.Lyrics)
+	spare, kept := hiding(hidden, entry.Lyrics, entry.Tracks)
 
 	out := PlainAlbum{Album: entry.Album, Spare: spare, Kept: kept}
 	said := []string{strings.Join(spare, "/")}

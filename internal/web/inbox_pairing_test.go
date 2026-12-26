@@ -2,12 +2,14 @@ package web_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -81,15 +83,7 @@ func TestPairingPage(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodPost, server.URL+"/eingang/zuordnen/vorschau", strings.NewReader(choice.Encode()))
 		return answer(t, server, req)
 	}
-	for why, choice := range map[string][2]string{
-		"Ein Titel ist zweimal gewählt.": {"0", "0"},
-		"Sag für jede Datei":             {"0", ""},
-		"Keine Datei gehört dazu.":       {"-1", "-1"},
-	} {
-		if status, body := send(choice[0], choice[1]); status != http.StatusBadRequest || !strings.Contains(body, why) {
-			t.Errorf("%v: %d, want 400 with %q:\n%s", choice, status, why, body)
-		}
-	}
+	refusals(t, send)
 
 	if status, _ := send("1", "0"); status != http.StatusOK { // followed to the inbox
 		t.Fatalf("choice: %d", status)
@@ -101,6 +95,36 @@ func TestPairingPage(t *testing.T) {
 
 	keptPairing(t, server, page)
 }
+
+// refusals sends choices that do not hold: each is said and shown as sent.
+func refusals(t *testing.T, send func(first, second string) (int, string)) {
+	t.Helper()
+	for why, choice := range map[string][2]string{
+		"Ein Titel ist zweimal gewählt.": {"0", "0"},
+		"Sag für jede Datei":             {"0", ""},
+		"Keine Datei gehört dazu.":       {"-1", "-1"},
+	} {
+		if status, body := send(choice[0], choice[1]); status != http.StatusBadRequest || !strings.Contains(body, why) {
+			t.Errorf("%v: %d, want 400 with %q:\n%s", choice, status, why, body)
+		} else if got := chosenOf(body); got != choice {
+			t.Errorf("%q: shows %v, want the refused %v", why, got, choice)
+		}
+	}
+}
+
+// chosenOf is what the two selects of the page show, "" for nothing.
+func chosenOf(body string) (out [2]string) {
+	for i := range out {
+		_, rest, _ := strings.Cut(body, fmt.Sprintf(`name="t%d">`, i))
+		options, _, _ := strings.Cut(rest, "</select>")
+		if found := selectedOption.FindStringSubmatch(options); found != nil {
+			out[i] = found[1]
+		}
+	}
+	return out
+}
+
+var selectedOption = regexp.MustCompile(`value="([^"]*)" selected`)
 
 // keptPairing reads for another release: the saved assignment stays, and the
 // page says so.

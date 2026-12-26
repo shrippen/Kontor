@@ -42,7 +42,7 @@ func TestTagRulesPage(t *testing.T) {
 	shows("/wartung", `href="/wartung/tagregeln"`)
 	body := shows("/wartung/tagregeln", "GENRE", "nur füllen", "&lt;b&gt;", "keep: [GENRE]")
 	stamp := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`).FindStringSubmatch(body)
-	if len(stamp) != 2 || strings.Contains(body, "dem nächsten Start von Kontor.</p>\n") && strings.Contains(body, "Sie gelten ab") {
+	if len(stamp) != 2 || strings.Contains(body, "Sie gelten ab") {
 		t.Fatalf("before:\n%s", body)
 	}
 

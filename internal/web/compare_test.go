@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -81,9 +82,7 @@ func TestComparePage(t *testing.T) {
 
 	form := editForm(body)
 	form["nimm"] = nil
-	if code := post(t, server, compareAlbum, form, ""); code != http.StatusSeeOther {
-		t.Errorf("nothing picked: %d", code)
-	}
+	picksNothing(t, server, form)
 	for _, tag := range inputTag.FindAllString(body, -1) {
 		if strings.Contains(tag, `name="nimm"`) {
 			form.Add("nimm", inputText.FindStringSubmatch(tag)[1])
@@ -96,6 +95,18 @@ func TestComparePage(t *testing.T) {
 		_, body = get(t, server, "/tags/Ann%20B/Fog%20%231", "de")
 		return strings.Contains(body, "In die Dateien schreiben") && strings.Contains(body, "Mist")
 	})
+}
+
+// picksNothing sends the form without a box and is told so.
+func picksNothing(t *testing.T, server *httptest.Server, form url.Values) {
+	t.Helper()
+	_, at := postLocation(t, server, compareAlbum, form)
+	if !strings.HasPrefix(at, compareAlbum+"?") {
+		t.Fatalf("nothing picked: %s", at)
+	}
+	if _, body := get(t, server, at, "de"); !strings.Contains(body, "Nichts ausgewählt") {
+		t.Errorf("nothing picked:\n%s", body)
+	}
 }
 
 // protects switches the protection of a field on and off.
@@ -111,7 +122,52 @@ func protects(t *testing.T, server *httptest.Server) {
 	if _, body := get(t, server, compareAlbum, "de"); !strings.Contains(body, "geschützt") || !strings.Contains(body, `name="frei" value="ALBUM"`) || strings.Contains(body, `value="0.0"`) {
 		t.Errorf("protected:\n%s", body)
 	}
+	if _, body := get(t, server, compareAlbum, "en"); !strings.Contains(body, "Unprotect") {
+		t.Errorf("freeing reads as a release:\n%s", body)
+	}
 	if code := post(t, server, guard, url.Values{"frei": {"ALBUM"}}, ""); code != http.StatusSeeOther {
 		t.Errorf("free: %d", code)
+	}
+}
+
+// A release with more tracks than files says how many lack one; one with
+// fewer proposes nothing and asks for another.
+func TestComparePageUnfit(t *testing.T) {
+	d := testkit.Database(t)
+	folders := testkit.Folders(t)
+	for _, name := range []string{"1", "2"} {
+		testkit.Audio(t, folders[model.RootLibrary]+"/Ann B/Fog #1/"+name+".flac",
+			model.Tags{"ALBUM": {"Fog"}, "TITLE": {"Song " + name}, "TRACKNUMBER": {name}})
+	}
+	tracks := func(n int) (out oneRelease) {
+		out.ID = compareID
+		for i := 1; i <= n; i++ {
+			number := strconv.Itoa(i)
+			out.Tracks = append(out.Tracks, model.ReleaseTrack{Tags: model.Tags{"ALBUM": {"Fog"}, "TITLE": {"Song " + number}, "TRACKNUMBER": {number}}})
+		}
+		return out
+	}
+
+	for n, want := range map[int]string{3: "Titel des Eintrags ohne Datei: 1", 1: "Die Titel passen nicht zu diesem Eintrag"} {
+		lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+		queue := jobs.New()
+		work(t, queue)
+		lib.UseJobs(queue, func() (int64, error) { return 0, nil })
+		lib.UseReleases(tracks(n), model.NamesOriginal, plan.TagRules{})
+		server, _ := serveInbox(t, d, lib, folders, nil)
+		if _, err := lib.Scan(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if code := post(t, server, compareAsk, url.Values{"release": {compareID}}, ""); code != http.StatusSeeOther {
+			t.Fatalf("ask: %d", code)
+		}
+		var body string
+		until(t, func() bool {
+			_, body = get(t, server, compareAlbum, "de")
+			return strings.Contains(body, "musicbrainz.org/release")
+		})
+		if !strings.Contains(body, want) {
+			t.Errorf("%d tracks, no %q:\n%s", n, want, body)
+		}
 	}
 }

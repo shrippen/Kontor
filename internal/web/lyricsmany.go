@@ -5,6 +5,8 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/library"
@@ -20,9 +22,12 @@ const (
 	manyWordsSure = "/auswahl/liedtexte/schreiben"
 	// pickedPlain lists the plain lyrics of the picked albums alone.
 	pickedPlain = "auswahl"
-	// sureLimit holds the form of the sure texts, a folder and a stamp for
-	// each picked album.
-	sureLimit = 4 * manyLimit
+	// sureField has a sure album of the form, "stamp:folder". One field each:
+	// Go reads no more than 10,000 of a form.
+	sureField = "sicher"
+	// sureLimit holds that form for a full library: 7,000 albums with long
+	// names of three bytes a letter, each sent as three.
+	sureLimit = 8 * manyLimit
 )
 
 type manyWordsData struct {
@@ -81,7 +86,11 @@ func (s *server) writeSure(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, sureLimit) {
 		return
 	}
-	chosen := ticked(r.PostForm)
+	chosen := map[string]string{} // folder → stamp
+	for _, value := range r.PostForm[sureField] {
+		stamp, folder, _ := strings.Cut(value, ":")
+		chosen[folder] = stamp
+	}
 	if len(chosen) == 0 {
 		http.Redirect(w, r, manyWordsPath, http.StatusSeeOther)
 		return
@@ -101,20 +110,22 @@ func (s *server) writeSure(w http.ResponseWriter, r *http.Request) {
 	s.toMany(w, r, s.library.AskTasks(library.ForWords, tasks))
 }
 
-// plains lists the plain lyrics of one album, of the picked ones or of all.
+// plains lists a page of the plain lyrics of one album, of the picked ones or
+// of all.
 func (s *server) plains(r *http.Request) (lyrics.Plains, error) {
 	params := r.URL.Query()
+	page, _ := strconv.Atoi(params.Get(pageField))
 	if album := params.Get("album"); album != "" {
-		return s.lyrics.Plains(album)
+		return s.lyrics.Plains(page, album)
 	}
 	if !params.Has(pickedPlain) {
-		return s.lyrics.Plains()
+		return s.lyrics.Plains(page)
 	}
 	picked, err := s.library.Picked()
 	if err != nil || len(picked) == 0 {
 		return lyrics.Plains{}, err
 	}
-	return s.lyrics.Plains(picked...)
+	return s.lyrics.Plains(page, picked...)
 }
 
 // convertPlain writes what is ticked through the run over many albums: one

@@ -8,7 +8,7 @@ import (
 )
 
 // What all share is one row, titles one per file; an absent wish is not
-// compared, an empty one removes; the other script of a name is right.
+// compared, an empty one removes.
 func TestCompare(t *testing.T) {
 	row := func(name string, tags model.Tags) model.TrackRow {
 		return model.TrackRow{Name: name, Track: model.Track{Tags: tags}}
@@ -21,13 +21,12 @@ func TestCompare(t *testing.T) {
 		{"ALBUM": {"Fog"}, "TITLE": {"One!"}, "ARTIST": {"Joe"}, "COMMENT": nil, "GENRE": {"Pop"}},
 		{"ALBUM": {"Fog"}, "TITLE": {"Two"}, "ARTIST": {"Joe"}, "COMMENT": nil},
 	}
-	also := []model.Tags{{"ARTIST": {"久石譲"}}, {"ARTIST": {"久石譲"}}}
 
 	got := ""
-	for _, field := range Compare(tracks, wanted, also) {
+	for _, field := range Compare(tracks, wanted) {
 		got += fmt.Sprintf("%s %v %v %v;", field.Tag, field.Album, field.Differ, field.Rows)
 	}
-	want := "ALBUM true false [{ [Fog] [Fog]}];ARTIST true false [{ [久石譲] [Joe]}];COMMENT false true [{1 [x] []}];" +
+	want := "ALBUM true false [{ [Fog] [Fog]}];ARTIST true true [{ [久石譲] [Joe]}];COMMENT false true [{1 [x] []}];" +
 		"GENRE false true [{1 [] [Pop]}];TITLE false true [{1 [One] [One!]}];"
 	if got != want {
 		t.Errorf("%s\nwant %s", got, want)

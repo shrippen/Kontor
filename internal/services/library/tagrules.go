@@ -85,12 +85,13 @@ func readTagRules(text string) (settings.Tags, error) {
 	return set, nil
 }
 
-// rulesByTag is each named tag with its rule, names in capitals.
+// rulesByTag is each named tag with its rule, by the one name of the tag:
+// "year" is "DATE".
 func rulesByTag(set settings.Tags) map[string]TagRule {
 	out := map[string]TagRule{}
 	for rule, names := range map[TagRule][]string{KeepTag: set.Keep, IgnoreTag: set.Ignore, RemoveTag: set.Remove} {
 		for _, name := range names {
-			out[strings.ToUpper(name)] = rule
+			out[plan.TagKey(name)] = rule
 		}
 	}
 	return out
@@ -113,10 +114,10 @@ func (s *Service) TryTags(text string) ([]TagEffect, error) {
 	return out, s.carried(out)
 }
 
-// carried counts the albums that have each tag, in any spelling, and takes an
-// example.
+// carried counts the albums that have each tag, under any of its names, and
+// takes an example.
 func (s *Service) carried(effects []TagEffect) error {
-	tags, err := s.albums.Carried()
+	tags, err := s.albums.Carried(plan.TagKey)
 	if err != nil {
 		return err
 	}
@@ -126,7 +127,7 @@ func (s *Service) carried(effects []TagEffect) error {
 	}
 
 	for _, tag := range tags {
-		i := slices.IndexFunc(effects, func(e TagEffect) bool { return plan.SameTag(tag.Name, e.Name) })
+		i := slices.IndexFunc(effects, func(e TagEffect) bool { return tag.Name == e.Name })
 		if i < 0 {
 			continue
 		}

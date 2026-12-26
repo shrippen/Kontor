@@ -442,7 +442,7 @@ func TestConvert(t *testing.T) {
 		"notes.txt": "not lyrics",
 	})
 	before := testkit.Tree(t, w.folders[model.RootLibrary])
-	plains, err := w.words.Plains()
+	plains, err := w.words.Plains(0)
 	if err != nil || len(plains.Albums) != 1 {
 		t.Fatalf("%+v %v", plains, err)
 	}
@@ -459,7 +459,7 @@ func TestConvert(t *testing.T) {
 	if !maps.Equal(w.files(), want) {
 		t.Fatalf("%q", w.files())
 	}
-	if plains, _ = w.words.Plains(); plains.Total != 0 {
+	if plains, _ = w.words.Plains(0); plains.Total != 0 {
 		t.Errorf("still proposed: %+v", plains)
 	}
 	w.undo(page.Written)
@@ -472,7 +472,7 @@ func TestConvert(t *testing.T) {
 func TestConvertUnclear(t *testing.T) {
 	const torn = "Gr\xc3\xbc\xc3\x9fe \xfc" // UTF-8 and Windows-1252 in one
 	w := newWorld(t, map[string]string{"one.txt": torn, "two.txt": "b"})
-	plains, err := w.words.Plains(album)
+	plains, err := w.words.Plains(0, album)
 	if err != nil || len(plains.Albums) != 1 || plains.Albums[0].Convert[0].Clear {
 		t.Fatalf("%+v %v", plains, err)
 	}
@@ -487,7 +487,7 @@ func TestConvertUnclear(t *testing.T) {
 // A .txt changed since the list was shown is left alone.
 func TestConvertStale(t *testing.T) {
 	w := newWorld(t, map[string]string{"one.txt": "a"})
-	plains, err := w.words.Plains()
+	plains, err := w.words.Plains(0)
 	if err != nil {
 		t.Fatal(err)
 	}

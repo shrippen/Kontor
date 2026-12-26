@@ -19,8 +19,9 @@ import (
 var lrcTag = regexp.MustCompile(`\[(\d+:[\d.:]*|[a-zA-Z#]+:[^\]]*)\]|<\d+:[\d.:]*>`)
 
 // hiding splits the .txt that other files stand before: spare are those one of
-// these has words for; else the .txt may be the only text, and it stays.
-func hiding(txts []string, lyrics []model.LyricFile) (spare []string, kept []KeptFile) {
+// these has words for; else the .txt may be the only text, and it stays. A file
+// that only says "Instrumental" has no words: its track is instrumental.
+func hiding(txts []string, lyrics []model.LyricFile, tracks []model.TrackRow) (spare []string, kept []KeptFile) {
 	for _, txt := range txts {
 		var beside []string
 		var words bool
@@ -34,13 +35,21 @@ func hiding(txts []string, lyrics []model.LyricFile) (spare []string, kept []Kep
 			beside = append(beside, f.Name)
 			words = words || readable(f)
 		}
-		if words {
+		if words && !silent(txt, tracks) {
 			spare = append(spare, txt)
 			continue
 		}
 		kept = append(kept, KeptFile{Name: txt, Beside: strings.Join(beside, ", ")})
 	}
 	return spare, kept
+}
+
+// silent says whether the track of a file of lyrics is instrumental.
+func silent(file string, tracks []model.TrackRow) bool {
+	return slices.ContainsFunc(tracks, func(t model.TrackRow) bool {
+		_, same := checks.Sidecar(t.Name, []model.LyricFile{{Name: file}})
+		return same && t.Lyrics == model.LyricsInstrumental
+	})
 }
 
 // readable says whether a file of lyrics has words a player can show.

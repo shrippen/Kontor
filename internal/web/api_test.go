@@ -213,6 +213,11 @@ func TestTokenPage(t *testing.T) {
 		t.Errorf("shown again:\n%s", body)
 	}
 
+	// A screen reader hears which token a button revokes.
+	if !strings.Contains(body, `<span class="sr-only"> Backup script</span></button>`) {
+		t.Errorf("the button names no token:\n%s", body)
+	}
+
 	list, err := signIns[server].Tokens()
 	if err != nil || len(list) != 1 {
 		t.Fatal(list, err)

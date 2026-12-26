@@ -85,7 +85,8 @@ func (s *server) searchLyrics(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) writeLyrics(w http.ResponseWriter, r *http.Request) {
-	if !readForm(w, r, plainLimit) {
+	// Each long Japanese file name is in the form twice, nine bytes a letter.
+	if !readForm(w, r, manyLimit) {
 		return
 	}
 	folder := r.PathValue("folder")
@@ -164,13 +165,21 @@ func (s *server) saveText(w http.ResponseWriter, r *http.Request) {
 	s.toLyrics(w, r, folder, err)
 }
 
+// plainData is a page of the plain lyrics with the ways to those beside it.
+type plainData struct {
+	lyrics.Plains
+	Before, After string
+}
+
 func (s *server) plainPage(w http.ResponseWriter, r *http.Request) {
 	plains, err := s.plains(r)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, r, "klartext", "lyrics.plain.title", plains)
+	data := plainData{Plains: plains}
+	_, data.Before, data.After = turn(r.URL.Query(), pageField, (plains.Total+lyrics.PlainsShown-1)/lyrics.PlainsShown)
+	s.render(w, r, "klartext", "lyrics.plain.title", data)
 }
 
 // lyricsError says in the owner's language why lyrics were not written.

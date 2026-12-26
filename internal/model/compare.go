@@ -4,7 +4,7 @@ import "time"
 
 // Compared is the entry of MusicBrainz an album is compared with (T-02).
 type Compared struct {
-	Release Release // without Source
+	Release Release
 	Asked   time.Time
 	Change  int64 // the preview made of it, or 0
 }

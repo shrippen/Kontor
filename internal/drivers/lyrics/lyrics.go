@@ -56,16 +56,18 @@ func New(client *http.Client) *Client {
 	return c
 }
 
-// setUp gives a source Kontor's limit, its end of requests and, for LRCLIB,
-// the ear for what its client leaves out.
+// setUp gives a source Kontor's limit, its end of requests, the guard of what
+// it asks and reads and, for LRCLIB, the ear for what its client leaves out.
 func setUp(source lyrics.Source, client *http.Client) {
 	limiter := rate.NewLimiter(rate.Limit(perSecond), 1)
 	use := func(own *http.Client) *http.Client {
 		if client != nil {
 			copied := *client
-			return &copied
+			own = &copied
+		} else {
+			own.Timeout = timeout
 		}
-		own.Timeout = timeout
+		own.Transport = guarded{own.Transport}
 		return own
 	}
 

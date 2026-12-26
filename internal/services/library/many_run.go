@@ -17,6 +17,7 @@ const (
 	skipChanged SkipWhy = "changed" // not what the preview showed any more
 	skipTrash   SkipWhy = "trash"   // the old file is no longer in the trash
 	skipFailed  SkipWhy = "failed"  // see Err
+	skipDisc    SkipWhy = "disc"    // another disc of the album cannot be taken back
 )
 
 // Skip is an album a run or a preview left out.
@@ -145,9 +146,19 @@ func (s *Service) AskBack(run int64) error {
 		return ErrNoneBack
 	}
 
+	ties, err := s.discTies(stand)
+	if err != nil {
+		return err
+	}
 	tasks := make([]task, 0, len(stand))
 	for _, made := range stand {
-		tasks = append(tasks, task{folder: made.Folder, do: func() error { return s.backOne(made.ID) }})
+		tie := ties[made.ID]
+		tasks = append(tasks, task{folder: made.Folder, do: func() error {
+			if err := s.mayBack(tie, made.ID); err != nil {
+				return err
+			}
+			return s.backOne(made.ID)
+		}})
 	}
 	s.many.mu.Lock()
 	defer s.many.mu.Unlock()

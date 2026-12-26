@@ -72,10 +72,7 @@ func (s *Service) measureGroup(ctx context.Context, group checks.Parts) ([]LoudA
 	if err != nil {
 		return nil, err
 	}
-	// A part that cannot be written leaves the others without the value too.
-	if !s.planParts(parts, out, doubt) && doubt == checks.NoDoubt && len(parts) > 1 {
-		s.planParts(parts, out, checks.DoubtUnread)
-	}
+	s.planParts(parts, out, doubt)
 	return out, nil
 }
 
@@ -125,15 +122,51 @@ func (s *Service) doubtOf(group checks.Parts, parts []part) (checks.Doubt, error
 	switch {
 	case slices.ContainsFunc(group.Folders, discs.May):
 		return checks.DoubtMissing, nil
-	case group.Odd:
+	case group.Unclear(entries):
 		return checks.DoubtUnclear, nil
 	}
 	return checks.Whole(entries), nil
 }
 
-// planParts plans the edit of each part from the values of all, and says
-// whether each could be planned.
-func (s *Service) planParts(parts []part, out []LoudAlbum, doubt checks.Doubt) bool {
+// draft is the edit of one part, not stored yet; no steps when its tags are
+// right.
+type draft struct {
+	change model.Change
+	err    error
+}
+
+// planParts plans and stores the edit of each part.
+func (s *Service) planParts(parts []part, out []LoudAlbum, doubt checks.Doubt) {
+	together := doubt == checks.NoDoubt && len(parts) > 1
+	drafts := s.draftParts(parts, doubt)
+	// A part that cannot be written leaves the others without the value too.
+	// Told before the first preview is stored: none with the value may stay.
+	if together && slices.ContainsFunc(drafts, s.unfit) {
+		doubt, together = checks.DoubtUnread, false
+		drafts = s.draftParts(parts, doubt)
+	}
+
+	for i := range parts {
+		out[i].State, out[i].Change, out[i].Failed = LoudSame, 0, drafts[i].err
+		out[i].Only, out[i].whole = doubt, ""
+		if together {
+			out[i].whole = parts[0].entry.Album.Folder
+		}
+		if drafts[i].err == nil && len(drafts[i].change.Steps) > 0 {
+			stored, err := s.edits.changes.Preview(drafts[i].change, model.OriginOwner)
+			out[i].Change, out[i].Failed = stored.ID, err
+		}
+		switch {
+		case out[i].Failed != nil:
+			out[i].State = LoudFailed
+		case out[i].Change != 0:
+			out[i].State = LoudReady
+		}
+	}
+}
+
+// draftParts is the edit of each part with the values of all.
+func (s *Service) draftParts(parts []part, doubt checks.Doubt) []draft {
 	var tracks []model.Track
 	var measured []model.Loudness
 	for _, p := range parts {
@@ -151,30 +184,27 @@ func (s *Service) planParts(parts []part, out []LoudAlbum, doubt checks.Doubt) b
 	}
 	tags := plan.Loudness(tracks, measured, s.loud.target, gains)
 
-	all, next := true, 0
+	out, next := make([]draft, len(parts)), 0
 	for i, p := range parts {
-		out[i].State, out[i].Change, out[i].Failed = LoudSame, 0, p.err
-		out[i].Only, out[i].whole = doubt, ""
-		if doubt == checks.NoDoubt && len(parts) > 1 {
-			out[i].whole = parts[0].entry.Album.Folder
+		if p.err != nil {
+			out[i].err = p.err
+			continue
 		}
-		if p.err == nil {
-			own := tags[next : next+len(p.entry.Tracks)]
-			next += len(p.entry.Tracks)
-			out[i].Change, out[i].Failed = s.planLoud(p.entry, own)
-		}
-		switch {
-		case out[i].Failed != nil:
-			out[i].State, all = LoudFailed, false
-		case out[i].Change != 0:
-			out[i].State = LoudReady
-		}
+		own := tags[next : next+len(p.entry.Tracks)]
+		next += len(p.entry.Tracks)
+		out[i].change, out[i].err = s.draftLoud(p.entry, own)
 	}
-	return all
+	return out
 }
 
-// planLoud stores the preview of an album's values; 0 when it has them.
-func (s *Service) planLoud(entry model.Entry, values []model.Tags) (int64, error) {
+// unfit says whether a draft could not be previewed.
+func (s *Service) unfit(d draft) bool {
+	return d.err != nil || len(d.change.Steps) > 0 && s.edits.changes.Check(d.change) != nil
+}
+
+// draftLoud is the edit that writes an album's values; no steps when it has
+// them.
+func (s *Service) draftLoud(entry model.Entry, values []model.Tags) (model.Change, error) {
 	var wishes []plan.Wish
 	for i, tags := range values {
 		track := entry.Tracks[i].Track
@@ -184,19 +214,15 @@ func (s *Service) planLoud(entry model.Entry, values []model.Tags) (int64, error
 		}
 		sum, err := scan.SumAt(s.folders, track.Place)
 		if err != nil {
-			return 0, err
+			return model.Change{}, err
 		}
 		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Tags: tags})
 	}
 	planned, err := plan.Edit(titleOf(entry.Album), entry.Album.Folder, wishes, time.Now())
 	if errors.Is(err, plan.ErrSame) {
-		return 0, nil
+		return model.Change{}, nil
 	}
-	if err != nil {
-		return 0, err
-	}
-	stored, err := s.edits.changes.Preview(planned, model.OriginOwner)
-	return stored.ID, err
+	return planned, err
 }
 
 // measure tells the loudness of a track; Unknown for one that cannot be read.

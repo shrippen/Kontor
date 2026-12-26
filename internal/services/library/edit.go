@@ -381,6 +381,9 @@ func (s *Service) AskWrite(folder string, id int64) error {
 	if id == 0 || planned.ID != id {
 		return ErrNoEdit
 	}
+	if s.sharesValue(id) {
+		return ErrSharedValue
+	}
 	if err := s.edits.changes.Spares(planned); err != nil {
 		return err
 	}

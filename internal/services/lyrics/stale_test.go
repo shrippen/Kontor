@@ -89,6 +89,11 @@ func TestFindRetaggedUnderLock(t *testing.T) {
 	if page = w.done(); !errors.Is(page.Failed, lyrics.ErrStale) || len(w.files()) != 0 {
 		t.Errorf("written: %v, %v", w.files(), page.Failed)
 	}
+
+	// The refused change is gone: "kontor apply" cannot write it either.
+	if list, err := w.changes.List(1); err != nil || len(list) != 0 {
+		t.Errorf("still listed: %+v %v", list, err)
+	}
 }
 
 // A track marked while the search asked about it keeps no find.
@@ -130,7 +135,7 @@ func TestConvertEmptyBeside(t *testing.T) {
 		"three.txt": "spare", "three.lrc": "[00:01.00]timed",
 	}
 	w := newWorld(t, sides)
-	plains, err := w.words.Plains()
+	plains, err := w.words.Plains(0)
 	if err != nil || len(plains.Albums) != 1 {
 		t.Fatalf("%+v %v", plains, err)
 	}
@@ -165,5 +170,22 @@ func TestSureEndsSearch(t *testing.T) {
 	w.search("one.flac")
 	if !enough {
 		t.Error("the other sources are asked for nothing")
+	}
+}
+
+// "Instrumental" alone is no words: the .txt beside it stays.
+func TestConvertInstrumentalBeside(t *testing.T) {
+	sides := map[string]string{"one.txt": "real words", "one.lrc": "[00:00.00]Instrumental\n"}
+	w := newWorld(t, sides)
+	plains, err := w.words.Plains(0)
+	if err != nil || len(plains.Albums) != 1 || len(plains.Albums[0].Kept) != 1 {
+		t.Fatalf("%+v %v", plains, err)
+	}
+	if err := w.words.Convert(album, plains.Albums[0].Stamp, 0); err != nil {
+		t.Fatal(err)
+	}
+	w.done()
+	if !maps.Equal(w.files(), sides) {
+		t.Errorf("%q", w.files())
 	}
 }

@@ -26,9 +26,9 @@ func (r *Albums) Compared(folder string) (out model.Compared, ok bool, err error
 	return out, err == nil, err
 }
 
-// SetCompared keeps the release an album is compared with.
+// SetCompared keeps the release an album is compared with, the service's
+// answer included: the English names are read from it.
 func (r *Albums) SetCompared(folder string, compared model.Compared) error {
-	compared.Release.Source = nil
 	data, err := json.Marshal(compared.Release)
 	if err != nil {
 		return err

@@ -10,9 +10,8 @@ import (
 
 // Compare lists, tag by tag, what each track has and what it would get (T-02):
 // wanted[i] belongs to tracks[i]. A tag a wish lacks is not compared, an
-// empty one means "remove". also[i], if given, is right too: an artist in
-// the other script.
-func Compare(tracks []model.TrackRow, wanted, also []model.Tags) []model.FieldDiff {
+// empty one means "remove".
+func Compare(tracks []model.TrackRow, wanted []model.Tags) []model.FieldDiff {
 	names := map[string]bool{}
 	for _, tags := range wanted {
 		for name := range tags {
@@ -22,14 +21,14 @@ func Compare(tracks []model.TrackRow, wanted, also []model.Tags) []model.FieldDi
 
 	var out []model.FieldDiff
 	for _, name := range slices.Sorted(maps.Keys(names)) {
-		out = append(out, fieldDiff(name, tracks, wanted, also))
+		out = append(out, fieldDiff(name, tracks, wanted))
 	}
 	return out
 }
 
 // fieldDiff is one tag over the tracks. Titles are listed per file, what all
 // tracks share once.
-func fieldDiff(name string, tracks []model.TrackRow, wanted, also []model.Tags) model.FieldDiff {
+func fieldDiff(name string, tracks []model.TrackRow, wanted []model.Tags) model.FieldDiff {
 	out := model.FieldDiff{Tag: name, Album: name != model.TagTitle}
 	var all, differ []model.DiffRow
 	for i, track := range tracks {
@@ -41,7 +40,7 @@ func fieldDiff(name string, tracks []model.TrackRow, wanted, also []model.Tags) 
 		row := model.DiffRow{File: track.Name, Is: wrkit.Values(track.Tags, name), Now: now}
 		all = append(all, row)
 		out.Album = out.Album && slices.Equal(row.Is, all[0].Is) && slices.Equal(row.Now, all[0].Now)
-		if slices.Equal(row.Is, now) || also != nil && len(also[i][name]) > 0 && slices.Equal(row.Is, also[i][name]) {
+		if slices.Equal(row.Is, now) {
 			continue
 		}
 		differ = append(differ, row)

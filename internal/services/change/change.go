@@ -247,6 +247,27 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 	}
 	defer unlock()
 
+	change, err := s.undoable(id)
+	if err != nil {
+		return change, err
+	}
+	// Before the undo is stored: it would stay planned for ever.
+	if change.Retires() {
+		if err := s.knownBackup(); err != nil {
+			return change, err
+		}
+	}
+
+	reverse, err := s.Preview(plan.Reverse(change), model.OriginOwner)
+	if err != nil {
+		return reverse, err
+	}
+	return reverse, s.applyLocked(reverse.ID)
+}
+
+// undoable is the change to take back, if nothing stands against it. The
+// caller holds the lock.
+func (s *Service) undoable(id int64) (model.Change, error) {
 	change, err := s.changes.Get(id)
 	if err != nil {
 		return change, err
@@ -264,21 +285,7 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 	if err := s.newest(change); err != nil {
 		return change, err
 	}
-	if err := s.way(change); err != nil {
-		return change, err
-	}
-	// Before the undo is stored: it would stay planned for ever.
-	if change.Retires() {
-		if err := s.knownBackup(); err != nil {
-			return change, err
-		}
-	}
-
-	reverse, err := s.Preview(plan.Reverse(change), model.OriginOwner)
-	if err != nil {
-		return reverse, err
-	}
-	return reverse, s.applyLocked(reverse.ID)
+	return change, s.way(change)
 }
 
 // Retry goes on taking back a stuck change, once the owner has removed what

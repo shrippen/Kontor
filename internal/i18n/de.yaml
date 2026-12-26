@@ -1485,7 +1485,7 @@ lyrics.plain.title: Liedtexte als .txt
 lyrics.plain.sub: Umwandeln in .lrc
 lyrics.plain.write: Angehakte umwandeln
 lyrics.plain.none: Keine .txt neben einem Titel.
-lyrics.plain.part: "%s von %s Alben. Nach dem Umwandeln folgen die nächsten."
+lyrics.plain.part: "%s von %s Alben."
 lyrics.plain.unclear: Zeichensatz unklar, bleibt
 lyrics.plain.kept: "bleibt: %s ohne lesbaren Text"
 hint.nolyrics: Ohne Liedtext
@@ -1529,6 +1529,7 @@ many.back.sum: "Zurückgenommen: %s von %s Alben."
 many.back.warn: "Jedes Album kommt in den Zustand vor dem Durchgang. Was du seitdem geändert hast, bleibt, mit Grund."
 many.why.changed: "seit der Vorschau geändert"
 many.why.trash: "die alte Datei liegt nicht mehr im Papierkorb"
+many.why.disc: "bleibt: eine andere CD des Albums lässt sich nicht zurücknehmen:"
 many.why.failed: "nicht möglich:"
 history.run.wish.tags: Tags vieler Alben ändern
 history.run.one.tags: Tags von 1 Album geändert
@@ -1547,6 +1548,7 @@ spell.tracks: "%s Titel"
 spell.tracks.one: "1 Titel"
 spell.several: verschiedene Künstler bei MusicBrainz
 spell.other: Andere Schreibweise
+spell.proposed: von MusicBrainz
 spell.apart: Nicht zusammenführen
 pictures.cover: "Cover"
 pictures.artist: "Künstlerbild"
@@ -1640,6 +1642,7 @@ loud.unread: "Nicht lesbar:"
 loud.own.missing: "Nur Titelwerte: Eine CD des Albums fehlt. Vorhandene Albumwerte bleiben."
 loud.own.unread: "Nur Titelwerte: Eine Datei oder CD des Albums ist nicht lesbar oder nicht beschreibbar. Vorhandene Albumwerte bleiben."
 loud.own.unclear: "Nur Titelwerte: Unklar, ob die Ordner ein Album sind. Vorhandene Albumwerte bleiben."
+loud.shared: "Nicht geschrieben: Die CDs dieses Albums werden zusammen geschrieben, auf der Seite der Lautheit."
 loud.other.held: "Nicht geschrieben, weil eine andere CD des Albums scheiterte."
 loud.other.left: "Geschrieben, obwohl eine andere CD des Albums scheiterte. Nimm den Durchgang zurück."
 loud.none: "Hier erscheint, was beim Berechnen der Lautheit herauskommt."

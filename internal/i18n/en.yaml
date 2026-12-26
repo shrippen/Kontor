@@ -1426,7 +1426,7 @@ compare.guard: "Protection"
 compare.kept: "protected"
 compare.kept.title: "Protected"
 compare.protect: "Protect"
-compare.free: "Release"
+compare.free: "Unprotect"
 tagrules.title: "Tag rules"
 tagrules.sub: "Trying changes nothing."
 tagrules.text: "Rules, as below tags in kontor.yaml"
@@ -1485,7 +1485,7 @@ lyrics.plain.title: Lyrics as .txt
 lyrics.plain.sub: Turn into .lrc
 lyrics.plain.write: Convert ticked
 lyrics.plain.none: No .txt beside a track.
-lyrics.plain.part: "%s of %s albums. The next follow after converting."
+lyrics.plain.part: "%s of %s albums."
 lyrics.plain.unclear: encoding unclear, stays
 lyrics.plain.kept: "stays: no readable text in %s"
 hint.nolyrics: No lyrics
@@ -1529,6 +1529,7 @@ many.back.sum: "Taken back: %s of %s albums."
 many.back.warn: "Each album returns to how it was before the run. What you changed since stays, with the reason."
 many.why.changed: "changed since the preview"
 many.why.trash: "the old file is no longer in the trash"
+many.why.disc: "stays: another disc of the album cannot be taken back:"
 many.why.failed: "not possible:"
 history.run.wish.tags: Change tags of many albums
 history.run.one.tags: Changed tags of 1 album
@@ -1547,6 +1548,7 @@ spell.tracks: "%s tracks"
 spell.tracks.one: "1 track"
 spell.several: different artists at MusicBrainz
 spell.other: Another spelling
+spell.proposed: from MusicBrainz
 spell.apart: Do not merge
 pictures.cover: "Cover"
 pictures.artist: "Artist picture"
@@ -1640,6 +1642,7 @@ loud.unread: "Cannot be read:"
 loud.own.missing: "Track values only: a disc of the album is missing. Album values stay as they are."
 loud.own.unread: "Track values only: a file or disc of the album cannot be read or written. Album values stay as they are."
 loud.own.unclear: "Track values only: not sure these folders are one album. Album values stay as they are."
+loud.shared: "Not written: the discs of this album are written together, on the loudness page."
 loud.other.held: "Not written, as another disc of the album failed."
 loud.other.left: "Written, though another disc of the album failed. Take the run back."
 loud.none: "What computing loudness finds appears here."

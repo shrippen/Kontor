@@ -70,6 +70,25 @@ func oddOne(group []string, below map[string][]string) bool {
 	return false
 }
 
+// Unclear says whether what lies beside the discs leaves open what the album
+// is. entries are those of the folders. An album only named like a disc is
+// none: "Ann/Bonus Beats" beside "Ann/Fog".
+func (p Parts) Unclear(entries []model.Entry) bool {
+	return p.Odd && !(len(entries) == 1 && ownName(entries[0]))
+}
+
+// ownName says whether a folder that reads like a disc is named after its own
+// album, and after no number: "Bonus Beats" holding the album "Bonus Beats".
+func ownName(part model.Entry) bool {
+	name := path.Base(part.Album.Folder)
+	if !IsDisc(name) || discDigits.MatchString(name) {
+		return false
+	}
+	return slices.ContainsFunc(part.Tracks, func(t model.TrackRow) bool {
+		return wrkit.TitleKey(wrkit.Get(t.Tags, model.TagAlbum)) == wrkit.TitleKey(name)
+	})
+}
+
 // Doubt is why an album gets no values of its own; the texts are
 // loud.own.<doubt>.
 type Doubt string
@@ -104,9 +123,9 @@ func Whole(parts []model.Entry) Doubt {
 		highest = max(highest, disc)
 	}
 	switch {
-	case total > len(discs), highest > max(len(discs), len(parts)):
+	case total > max(len(discs), 1), highest > max(len(discs), len(parts)):
 		return DoubtMissing
-	case total == 0 && len(parts) == 1 && isPart(parts[0].Album.Folder):
+	case total == 0 && len(parts) == 1 && isPart(parts[0].Album.Folder) && !ownName(parts[0]):
 		return DoubtMissing // "CD1" alone: nothing says there is no CD2
 	}
 	return NoDoubt

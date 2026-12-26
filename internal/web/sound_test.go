@@ -30,9 +30,17 @@ func (even) Measure(context.Context, string) (model.Loudness, error) {
 // the owner may compute them.
 func loudSite(t *testing.T) (*httptest.Server, *library.Service) {
 	t.Helper()
+	return loudAlbums(t, "Ann/Fog")
+}
+
+// loudAlbums is loudSite with a track of "Fog" in each of these folders.
+func loudAlbums(t *testing.T, in ...string) (*httptest.Server, *library.Service) {
+	t.Helper()
 	d := testkit.Database(t)
 	folders := testkit.Folders(t)
-	testkit.Audio(t, folders[model.RootLibrary]+"/Ann/Fog/01.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}})
+	for _, folder := range in {
+		testkit.Audio(t, folders[model.RootLibrary]+"/"+folder+"/01.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}})
+	}
 	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
 	if _, err := service.Scan(context.Background()); err != nil {
 		t.Fatal(err)
@@ -40,11 +48,11 @@ func loudSite(t *testing.T) (*httptest.Server, *library.Service) {
 	measures, runs := jobs.New(), jobs.New()
 	service.UseMeter(even{}, -18, plan.TagRules{}, measures)
 	service.UseRuns(repos.NewChanges(d), runs)
-	server, in := serveInbox(t, d, service, folders, nil)
+	server, pages := serveInbox(t, d, service, folders, nil)
 
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{}, 3)
-	for _, queue := range []*jobs.Queue{measures, runs, queues[in]} {
+	for _, queue := range []*jobs.Queue{measures, runs, queues[pages]} {
 		go func() { queue.Serve(ctx); done <- struct{}{} }()
 		for !queue.Serving() {
 			time.Sleep(time.Millisecond)
@@ -106,6 +114,24 @@ func TestLoudnessPages(t *testing.T) {
 	// A form of another site does nothing.
 	if code := post(t, server, "/wartung/lautheit", url.Values{"alle": {"1"}}, "cross-site"); code != http.StatusForbidden {
 		t.Error("cross-site:", code)
+	}
+}
+
+// Writing one disc from its own preview is refused, in words of the reader.
+func TestLoudnessOneDiscPage(t *testing.T) {
+	server, lib := loudAlbums(t, "Ann/Fog/CD1", "Ann/Fog/CD2")
+	post(t, server, "/wartung/lautheit", url.Values{"folder": {"Ann/Fog/CD1"}}, "same-origin")
+	loudOver(t, lib)
+
+	change := strconv.FormatInt(lib.LoudStatus().Albums[0].Change, 10)
+	code, at := postLocation(t, server, "/tags-schreiben/Ann/Fog/CD1", url.Values{"change": {change}})
+	if code != http.StatusSeeOther {
+		t.Fatalf("write: %d %s", code, at)
+	}
+	for lang, want := range map[string]string{"de": "werden zusammen geschrieben", "en": "are written together"} {
+		if _, body := get(t, server, at, lang); !strings.Contains(body, want) {
+			t.Errorf("%s: no %q", lang, want)
+		}
 	}
 }
 

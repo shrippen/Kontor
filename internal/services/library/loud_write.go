@@ -18,6 +18,9 @@ const (
 	otherLeft LoudOther = "left" // written and not to be undone, though another is not
 )
 
+// ErrSharedValue keeps one disc from being written without the others.
+var ErrSharedValue = model.Unavailable("the discs of this album are written together: use the loudness page")
+
 // ErrOtherDisc keeps a disc from counting as written in the run.
 var ErrOtherDisc = model.Unavailable("another disc of the album could not be written")
 
@@ -57,6 +60,19 @@ func (s *Service) AskLoudWrite() error {
 	}
 	s.noteLoud(func(run *LoudRun) { run.Done, run.Total, run.Err = 0, len(tasks), nil })
 	return s.AskTasks(ForLoud, tasks)
+}
+
+// sharesValue says whether a preview waits to be written with others of the
+// same album. The last run knows; after a restart nothing does.
+func (s *Service) sharesValue(planned int64) bool {
+	albums := s.LoudStatus().Albums
+	i := slices.IndexFunc(albums, func(a LoudAlbum) bool { return a.Change == planned && a.State == LoudReady })
+	if i < 0 || albums[i].whole == "" {
+		return false
+	}
+	return slices.ContainsFunc(albums, func(a LoudAlbum) bool {
+		return a.Change != planned && a.State == LoudReady && a.whole == albums[i].whole
+	})
 }
 
 // writeLoud writes a preview with all that go with it, when its first task

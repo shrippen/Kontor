@@ -104,6 +104,14 @@ func (s *Service) fetchCompared(ctx context.Context, folder, id string) error {
 	return s.albums.SetCompared(folder, model.Compared{Release: release, Asked: time.Now()})
 }
 
+// compared returns the kept release of an album. One kept without the
+// service's answer cannot be named in English: it counts as not asked.
+func (s *Service) compared(folder string) (model.Compared, bool, error) {
+	compared, ok, err := s.albums.Compared(folder)
+	unnamed := s.source.names == model.NamesEnglish && compared.Release.Source == nil
+	return compared, ok && !unnamed, err
+}
+
 // Comparison says where the comparison of an album stands.
 func (s *Service) Comparison(folder string) (Comparison, error) {
 	entry, err := s.albums.Entry(folder)
@@ -118,7 +126,7 @@ func (s *Service) Comparison(folder string) (Comparison, error) {
 	if out.Kept, err = s.albums.Kept(folder); err != nil {
 		return out, err
 	}
-	compared, ok, err := s.albums.Compared(folder)
+	compared, ok, err := s.compared(folder)
 	if err != nil || !ok || out.Waiting {
 		return out, err
 	}
@@ -172,16 +180,15 @@ func (s *Service) fieldsAgainst(entry model.Entry, release model.Release) ([]mod
 		return nil, 0, errUnfit
 	}
 
-	wanted, also, lacking := make([]model.Tags, len(rows)), make([]model.Tags, len(rows)), 0
+	wanted, lacking := make([]model.Tags, len(rows)), 0
 	for t, f := range order {
 		if f == matching.NoFile {
 			lacking++
 			continue
 		}
 		wanted[f] = s.source.rules.Only(rows[f].Tags, proposal.Tracks[t].Tags)
-		also[f] = release.Tracks[t].Tags
 	}
-	return checks.Compare(rows, wanted, also), lacking, nil
+	return checks.Compare(rows, wanted), lacking, nil
 }
 
 // Picked names one row to take: the field and its row in Comparison.
@@ -207,7 +214,7 @@ func (s *Service) AskTake(folder, stamp string, picked []Picked) error {
 	if err != nil {
 		return err
 	}
-	compared, ok, err := s.albums.Compared(folder)
+	compared, ok, err := s.compared(folder)
 	if err != nil {
 		return err
 	}
@@ -288,7 +295,7 @@ func write(want, have model.Tags, fields []model.FieldDiff, name string, values 
 // comparison is written (Z-03): the owner has seen all of it, so what he left
 // is hidden until the entry says something new.
 func (s *Service) took(folder string, id int64) error {
-	compared, ok, err := s.albums.Compared(folder)
+	compared, ok, err := s.compared(folder)
 	if err != nil || !ok || compared.Change != id {
 		return err
 	}

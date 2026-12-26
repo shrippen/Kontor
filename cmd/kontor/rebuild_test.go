@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/files"
 	"kontor/internal/model"
@@ -296,9 +297,14 @@ func TestRebuildKeepsFirstCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The run again says that it kept the older copy, and from when it is.
 	mark("Second")
-	if err := rebuild(); err != nil {
+	kept := time.Date(2026, 3, 4, 5, 6, 0, 0, time.Local)
+	if err := os.Chtimes(filepath.Join(os.Getenv(configEnv), "backups", "kontor-before-rebuild.db"), kept, kept); err != nil {
 		t.Fatal(err)
+	}
+	if out := kontor(t, "rebuild"); !strings.Contains(out, "older copy of 2026-03-04 05:06 kept") {
+		t.Errorf("says nothing of the kept copy:\n%s", out)
 	}
 	if got := title(); got != "First" {
 		t.Errorf("after the run again the copy holds %q, want %q", got, "First")

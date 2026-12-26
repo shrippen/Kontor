@@ -18,6 +18,9 @@ import (
 // that never both work, also from two containers on one volume.
 const lockName = "kontor.lock"
 
+// copyTime tells when a kept copy was made: 2026-03-04 05:06.
+const copyTime = "2006-01-02 15:04"
+
 var errRuns = errors.New("the server or a rebuild is at work on this config folder; stop it first")
 
 // lockConfig takes the lock without waiting; release gives it back.
@@ -51,7 +54,11 @@ func (a *app) rebuild(ctx context.Context, out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("copy kontor.db first: %w", err)
 	}
-	fmt.Fprintf(out, "kontor.db as it was: %s\n", oneLine(kept))
+	said := "kontor.db as it was: " + oneLine(kept.Path)
+	if !kept.Kept.IsZero() {
+		said += " (older copy of " + kept.Kept.Format(copyTime) + " kept from a rebuild that broke off; no new one)"
+	}
+	fmt.Fprintln(out, said)
 	if err := a.scanAs(ctx, out, model.ReadAll); err != nil {
 		return err
 	}

@@ -13,5 +13,6 @@
     {{range .Kept}}<li><code>{{.Name}}</code> <span class="pill" data-state="warn">{{t $l "lyrics.plain.kept" .Beside}}</span></li>{{end}}</ul></div>{{end}}
   {{if .Can}}<div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "lyrics.plain.write"}}</button></div>{{end}}
 </form>{{else}}<p>{{t $l "lyrics.plain.none"}}</p>{{end}}
+{{template "beside-pages" (list $l (dict "Parts" 2 "Back" .Before "More" .After))}}
 </div>
 {{end}}{{end}}

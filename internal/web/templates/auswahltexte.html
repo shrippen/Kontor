@@ -7,7 +7,7 @@
 <form class="btn-row" method="post" action="/auswahl/liedtexte/stopp"><button class="btn btn-outline btn-sm">{{t $l "care.fix.stop"}}</button></form>
 {{else}}<p class="sub">{{t $l "lyrics.many.hint"}}</p>
 <form class="btn-row" method="post" action="/auswahl/liedtexte"><button class="btn {{if .Sure}}btn-outline{{else}}btn-accent{{end}} btn-sm">{{t $l "lyrics.search"}}</button></form>{{end}}
-{{if and .Sure (not .Waiting)}}<form class="btn-row" method="post" action="/auswahl/liedtexte/schreiben">{{range .Found}}{{if .Sure}}<input type="hidden" name="ja" value="{{.Folder}}"><input type="hidden" name="s.{{.Folder}}" value="{{.Stamp}}">{{end}}{{end}}<button class="btn btn-accent btn-sm">{{many $l "lyrics.many.write" .Sure}}</button></form>{{end}}
+{{if and .Sure (not .Waiting)}}<form class="btn-row" method="post" action="/auswahl/liedtexte/schreiben">{{range .Found}}{{if .Sure}}<input type="hidden" name="sicher" value="{{.Stamp}}:{{.Folder}}">{{end}}{{end}}<button class="btn btn-accent btn-sm">{{many $l "lyrics.many.write" .Sure}}</button></form>{{end}}
 {{if .Page}}<h2 class="h-label">{{t $l "lyrics.found"}}</h2>
 <div class="table-wrap"><table class="table cards-sm"><thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th class="num">{{t $l "lyrics.sure"}}</th><th class="num">{{t $l "lyrics.unsure"}}</th></tr></thead><tbody>
 {{range .Page}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{lyricsURL .Folder}}">{{or .Title .Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Artist}}</td><td class="num" data-label="{{t $l "lyrics.sure"}}">{{num $l .Sure}}</td><td class="num" data-label="{{t $l "lyrics.unsure"}}">{{num $l .Unsure}}</td></tr>{{end}}
