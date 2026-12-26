@@ -195,15 +195,25 @@ func TestRetireAllAndBack(t *testing.T) {
 	w.serve()
 	before := w.files(t)
 
+	next := map[string]int64{}
+	for name, log := range w.logs {
+		next[name], _ = log.NextRun()
+	}
 	if got := w.run(t, w.picks(t, "Fog", "Sea")); got != "2 of 2" {
 		t.Fatal(got)
 	}
 	run := w.care.Retiring().Run
+	// Above what a run of a library that waits may have taken.
+	for name, taken := range next {
+		if run <= taken {
+			t.Errorf("run %d, %s may have %d", run, name, taken)
+		}
+	}
 	stand, err := w.care.RetiredIn(run)
 	if err != nil || len(stand) != 2 || stand[0].Library == stand[1].Library || len(w.files(t)) > 0 {
 		t.Fatalf("%+v, %v, %v", stand, err, w.files(t))
 	}
-	// No library counts the number as one of its own runs.
+	// Each counts on from there.
 	for name, log := range w.logs {
 		if next, err := log.NextRun(); err != nil || next != run+1 {
 			t.Errorf("%s: %d, %v after %d", name, next, err, run)
@@ -434,6 +444,10 @@ func TestRetireAllAndButton(t *testing.T) {
 			if err := w.care.AskRetireAll(picks); !errors.Is(err, ErrNotNow) {
 				t.Error("pressed twice:", err)
 			}
+			// Nothing of a library goes back while the run is not over.
+			if w.care.CanBack(novels) {
+				t.Error("a run can be taken back meanwhile")
+			}
 			close(release)
 
 			want := map[string]string{"button": "1 of 2, Fog gone", "run": "2 of 2"}[first]
@@ -446,6 +460,18 @@ func TestRetireAllAndButton(t *testing.T) {
 				t.Errorf("%+v, %v", found.Refused, err)
 			}
 		})
+	}
+}
+
+// While a library or backup is read, a picked original has to wait, not stay.
+func TestRetireAllWaits(t *testing.T) {
+	pick := OriginalPick{Name: "Fog", Book: shownFor("Fog"), Seen: "x"}
+	match := Match{Name: "Fog", Kind: MatchUnsure, Books: []BookAt{pick.Book}, Seen: "x"}
+	for why, want := range map[MatchWhy]error{WhyLibraries: errBusy, WhyBackup: errBusy, WhyLength: ErrNotReady} {
+		match.Why = why
+		if err := mayGoAs(match, true, pick); !errors.Is(err, want) {
+			t.Errorf("%s: %v, want %v", why, err, want)
+		}
 	}
 }
 

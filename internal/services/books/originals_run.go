@@ -75,6 +75,8 @@ func mayGoAs(match Match, there bool, pick OriginalPick) error {
 	switch {
 	case !there:
 		return ErrNoOriginal
+	case !match.MayGo() && (match.Why == WhyLibraries || match.Why == WhyBackup):
+		return errBusy // something is being read
 	case !match.MayGo():
 		return ErrNotReady
 	case match.Books[0] != pick.Book, match.Seen != pick.Seen:
@@ -162,16 +164,10 @@ func (s *Service) retireShown(ctx context.Context, pick OriginalPick, run int64)
 		if _, err := s.awaitRead(ctx); err != nil {
 			return cmp.Or(ctx.Err(), error(halt{err}))
 		}
-		can, _, err := s.Retirables([]OriginalPick{pick})
-		if err != nil {
-			return halt{err}
-		}
-
 		// Stop waits for this one: it is not left half read.
-		if len(can) > 0 {
+		err := s.mayGoNow(pick)
+		if err == nil {
 			err = s.retire(context.WithoutCancel(ctx), pick.Name, pick.Book, run)
-		} else {
-			err = s.whyNot(pick)
 		}
 		// A scan began since: again once it is over.
 		if errors.Is(err, errBusy) && ctx.Err() == nil {
@@ -181,8 +177,8 @@ func (s *Service) retireShown(ctx context.Context, pick OriginalPick, run int64)
 	}
 }
 
-// whyNot is why a picked original is not among those that may go.
-func (s *Service) whyNot(pick OriginalPick) error {
+// mayGoNow is mayGoAs of one picked original, by the database.
+func (s *Service) mayGoNow(pick OriginalPick) error {
 	matches, err := s.matched()
 	if err != nil {
 		return err
