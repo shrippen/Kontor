@@ -34,17 +34,17 @@ func tidyWorld(t *testing.T) (world, model.Change) {
 
 // libraryPictures counts the pictures of the library's tracks, and fails
 // the test for one that has the comment.
-func libraryPictures(t *testing.T, w world) (pictures, tracks int) {
+func libraryPictures(t *testing.T, w world) (pictures, read int) {
 	t.Helper()
 	for i := 1; i <= tracks; i++ {
 		path := filepath.Join(w.folders[model.RootLibrary], "Artist/[2018] Album", fmt.Sprintf("01.%02d.flac", i))
 		pictures += picturesIn(t, path)
-		tracks++
+		read++
 		if tags, err := taglib.ReadTags(path); err != nil || tags["COMMENT"] != nil {
 			t.Errorf("%s: comment %v %v", path, tags["COMMENT"], err)
 		}
 	}
-	return pictures, tracks
+	return pictures, read
 }
 
 // The copies have no picture, the sources keep theirs, and undo gives back
