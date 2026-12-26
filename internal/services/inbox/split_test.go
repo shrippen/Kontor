@@ -384,3 +384,33 @@ func TestSplitTargetsLong(t *testing.T) {
 		}
 	}
 }
+
+// A run that stops leaves the folders as they are, also while their files are
+// summed up for a split or a replacement.
+func TestSumsStop(t *testing.T) {
+	w := newMix(t)
+	found, err := w.matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(w.folders[model.RootLibrary], "Ann/Old")
+	if err := os.MkdirAll(old, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "1.txt"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before := w.inbox(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, err := w.split(ctx, found[mix]); !errors.Is(err, context.Canceled) {
+		t.Errorf("split: %v", err)
+	}
+	if _, err := w.replacing(ctx, model.Change{Folder: "Ann/New"}, "Ann/Old"); !errors.Is(err, context.Canceled) {
+		t.Errorf("replace: %v", err)
+	}
+	if got := w.inbox(t); !maps.Equal(got, before) {
+		t.Errorf("moved: %v", got)
+	}
+}

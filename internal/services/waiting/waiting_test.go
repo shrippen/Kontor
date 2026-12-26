@@ -238,6 +238,7 @@ func TestNumbersInNames(t *testing.T) {
 		{[]string{"CD10/01 J", "CD2/01 B", "CD1/01 A"}, [][]string{{"1 A"}, {"1 B"}, {"1 J"}}},
 		{[]string{"CD1/01 B", "CD01/01 A", "CD002/01 C"}, [][]string{{"1 A"}, {"1 B"}, {"1 C"}}},
 		{[]string{"1/02 B", "01/01 A"}, [][]string{{"1 A"}, {"2 B"}}},
+		{[]string{"CD1/01 A", "CD 2/01 B"}, [][]string{{"1 B"}, {"1 A"}}}, // natcmp would turn them
 		{[]string{"99 Luftballons", "Kino"}, [][]string{{"1 99 Luftballons", "2 Kino"}}},
 		{[]string{"7 Days", "7 Seconds"}, [][]string{{"1 7 Days", "2 7 Seconds"}}},
 		{[]string{"1. 99 Luftballons"}, [][]string{{"1 99 Luftballons"}}},
