@@ -9,6 +9,7 @@ import (
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
@@ -64,8 +65,16 @@ func TestPresent(t *testing.T) {
 		if err := c.change(w); err != nil {
 			t.Fatal(err)
 		}
+		marks := repos.NewMark(w.db).Of(w.of)
+		stored, err := marks.Get()
+		if err != nil {
+			t.Fatal(err)
+		}
 		if err := w.good().Present(); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+		if now, err := marks.Get(); err != nil || now != stored {
+			t.Errorf("%s: the mark is %q, %v, was %q", name, now, err, stored)
 		}
 		if _, err := os.Stat(w.folders[model.RootTrash]); (err == nil) != c.trash {
 			t.Errorf("%s: the trash was made or lost: %v", name, err)

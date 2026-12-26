@@ -61,6 +61,17 @@ func TestCheckMark(t *testing.T) {
 	}
 }
 
+// A mark that cannot be read is no library without one.
+func TestCheckMarkUnread(t *testing.T) {
+	d := testkit.Database(t)
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := NewMark(d).Check("a"); err == nil || got != LibraryOther {
+		t.Errorf("%d, %v", got, err)
+	}
+}
+
 // Each library has a mark of its own; one mark is not taken for two.
 func TestMarkOfLibrary(t *testing.T) {
 	d := testkit.Database(t)
