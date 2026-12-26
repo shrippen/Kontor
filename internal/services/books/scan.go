@@ -13,6 +13,7 @@ import (
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/repos"
 )
 
 // readers is how many books of a library are read at once. They wait for the
@@ -149,11 +150,11 @@ func identify(lib *shelf) error {
 	if err != nil {
 		return err
 	}
-	known, err := lib.Marks.Get()
+	is, err := lib.Marks.Check(found)
 	if err != nil {
 		return err
 	}
-	if known != "" && found != known {
+	if is == repos.LibraryOther {
 		return errOther
 	}
 	return nil
