@@ -141,3 +141,30 @@ func TestCheckNobodyReads(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// A change that ends while the ordered scan runs has another one ordered.
+func TestCheckOrdersForEachChange(t *testing.T) {
+	s, _, _, _, log := twoChecked(t)
+	readOriginals(t, s, 2)
+	ends := func() {
+		if _, err := log.Add(model.Change{Kind: model.ChangeMove, Folder: "Ann Lee/Fog", State: model.StateApplied, Created: time.Now()}); err != nil {
+			t.Error(err)
+		}
+	}
+	ends()
+	orders := 0
+	s.UseRescan(func(name string) {
+		orders++
+		if _, err := s.Scan(context.Background(), name, atOnce); err != nil {
+			t.Error(err)
+		}
+		if orders == 1 {
+			ends()
+		}
+	})
+	ctx, stop := context.WithTimeout(context.Background(), 8*fixPause)
+	defer stop()
+	if _, err := s.awaitRead(ctx); err != nil || orders != 2 {
+		t.Errorf("%v, %d orders", err, orders)
+	}
+}
