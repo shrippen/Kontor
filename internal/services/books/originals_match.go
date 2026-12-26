@@ -307,7 +307,7 @@ func (x index) nameOnly(from source, i int) bool {
 }
 
 // elsewhere says whether any hint of an original points to another book than
-// this one, or their numbers disagree. A hint that fits this book too
+// this one, or it says what the book does not. A hint that fits this book too
 // says nothing.
 func (x index) elsewhere(from source, i int) bool {
 	keys := x.keys[i]
@@ -325,7 +325,7 @@ func (x index) elsewhere(from source, i int) bool {
 	}
 	// A title alone counts too: the tags, the name of the entry, its "Title".
 	other := func(title string) bool { return title != "" && title != keys.title && len(x.title[title]) > 0 }
-	return slices.ContainsFunc(from.titles, other) || !sameNumbers(from, x.all[i].card)
+	return slices.ContainsFunc(from.titles, other) || !explains(from, x.all[i].card)
 }
 
 // doubt is why the one book with length and proof is not sure after all, or "".

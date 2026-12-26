@@ -77,7 +77,7 @@ func TestScanOriginals(t *testing.T) {
 		text += "[CHAPTER]\nTIMEBASE=1/1\nSTART=" + c[0] + "\nEND=" + c[1] + "\ntitle=c" + c[0] + "\n"
 	}
 	write(t, meta, text)
-	tone(t, filepath.Join(library, "Zed/Mist/Mist.m4b"), 15, "-i", meta, "-map_metadata", "1", "-map", "0:a")
+	tone(t, filepath.Join(library, "Zed/Fog/Fog.m4b"), 15, "-i", meta, "-map_metadata", "1", "-map", "0:a")
 	for i, seconds := range []int{3, 5, 7} {
 		// In two folders, as of two discs.
 		tone(t, filepath.Join(backup, "Fog", []string{"CD1/1.mp3", "CD1/2.mp3", "CD2/1.mp3"}[i]), seconds)
@@ -90,7 +90,7 @@ func TestScanOriginals(t *testing.T) {
 	scanned(t, s, Result{Books: 1, Read: 1})
 	before := testkit.Tree(t, backup)
 
-	want := []string{"Fog sure  Zed/Mist", "notes.txt none noaudio"}
+	want := []string{"Fog sure  Zed/Fog", "notes.txt none noaudio"}
 	if got := readOriginals(t, s, 2); !slices.Equal(got, want) {
 		t.Fatalf("%q, want %q", got, want)
 	}
@@ -110,7 +110,7 @@ func TestScanOriginals(t *testing.T) {
 	if err := os.Remove(filepath.Join(backup, "notes.txt")); err != nil {
 		t.Fatal(err)
 	}
-	want = []string{"Ann - Sea.flac none nobook", "Fog sure  Zed/Mist"}
+	want = []string{"Ann - Sea.flac none nobook", "Fog sure  Zed/Fog"}
 	if got := readOriginals(t, s, 2); !slices.Equal(got, want) {
 		t.Errorf("changed: %q, want %q", got, want)
 	}

@@ -14,7 +14,7 @@ import (
 // whether it is sure.
 type numbered struct {
 	titles []string // of the files of the original
-	entry  string   // its name, "q" if it has none
+	entry  string   // its name, "Buch" if it has none
 	book   string   // the title of the book
 	folder string   // of the book under its author, "Fog" if none
 	volume string   // its place in the series
@@ -27,7 +27,7 @@ func (c numbered) judge() Match {
 	for i := range c.titles {
 		lengths = append(lengths, fogParts[i%len(fogParts)])
 	}
-	original := sounding("q", model.BookSaid{}, lengths...)
+	original := sounding("Buch", model.BookSaid{}, lengths...)
 	if c.entry != "" {
 		original.Name = c.entry
 	}
@@ -94,7 +94,7 @@ var numberCases = map[string]numbered{
 	// Ordinals are numbers too.
 	"an ordinal":           {titles: both("Fog, Zweiter Teil"), book: "Fog", asin: true},
 	"an ordinal, English":  {titles: both("Fog, the Second Part"), book: "Fog, the First Part", asin: true},
-	"the same ordinal":     {titles: both("Fog, Zweiter Teil"), book: "Fog, Teil 2", asin: true, sure: true},
+	"the same ordinal":     {titles: both("Fog, Zweiter Teil"), book: "Fog, Teil 2", asin: true},
 	"an ordinal in digits": {titles: both("Fog, 2nd Part"), book: "Fog", asin: true},
 
 	// A disc or a part is explained by the title of the book only, not by its
@@ -120,7 +120,7 @@ var numberCases = map[string]numbered{
 	"once of twice":          {titles: both("Saga 1"), book: "Saga 1, Teil 1", asin: true},
 
 	"the seventh":      {titles: both("Fog, Siebenter Teil"), book: "Fog", asin: true},
-	"the seventh, too": {titles: both("Fog, Siebente Folge"), book: "Fog, Folge 7", asin: true, sure: true},
+	"the seventh, too": {titles: both("Fog, Siebente Folge"), book: "Fog, Folge 7", asin: true},
 
 	// Whatever stands beside a number that only the series or the folder of the
 	// book explains must be known.
@@ -158,13 +158,49 @@ var numberCases = map[string]numbered{
 	"a number beside":         {titles: both("Fog"), entry: "Band 3 - 2021 - Fog", book: "Fog", folder: "Band 3 - 2021 - Fog", sure: true},
 	"once in title and place": {titles: both("Saga 1, Teil 1"), book: "Saga 1", volume: "1", asin: true},
 
-	// The title names the number, whatever stands beside it.
+	// Every word must be known, at most as often as the book has it.
+	"a Hörbuch-CD":        {titles: both("Fog"), entry: "Fog (1. Hörbuch-CD)", book: "Fog", folder: "Band 1 - 2021 - Fog"},
+	"a Hörbuch-CD, one":   {titles: both("Fog"), entry: "Fog (1. Hörbuch-CD)", asin: true, book: "Fog 1", folder: "2021 - Fog 1"},
+	"a side too much":     {titles: both("The Dark Side"), entry: "The Dark Side (Side 2)", book: "The Dark Side", folder: "Band 2 - 2021 - The Dark Side"},
+	"a half too much":     {titles: both("Die andere Hälfte"), entry: "Die andere Hälfte (1. Hälfte)", book: "Die andere Hälfte", folder: "Band 1 - 2021 - Die andere Hälfte"},
+	"a cassette too much": {titles: both("Die Kassette"), entry: "Die Kassette (Kassette 1)", book: "Die Kassette", folder: "Band 1 - 2021 - Die Kassette"},
+	"fifth, in ue":        {titles: both("Fog"), entry: "Fog, Fuenfter Teil", book: "Fog", folder: "2021 - Fog"},
+	"five, in ue":         {titles: both("Fog"), entry: "Fog Teil Fuenf", book: "Fog", folder: "2021 - Fog"},
+	"twelfth, in oe":      {titles: both("Fog"), entry: "Fog, Zwoelfter Teil", book: "Fog", folder: "2021 - Fog"},
+	"CDII":                {titles: both("Fog"), entry: "Fog CDII", book: "Fog", folder: "2021 - Fog"},
+	"TeilZwei":            {titles: both("Fog"), entry: "Fog TeilZwei", book: "Fog", folder: "2021 - Fog"},
+	"side A":              {titles: both("Fog"), entry: "Fog (Seite A)", book: "Fog"},
+	"the last part":       {titles: both("Fog"), entry: "Fog, letzter Teil", book: "Fog"},
+	"umlauts in ue":       {titles: both("Fuenf Voegel, Maedchen, Strasse"), asin: true, book: "Fünf Vögel, Mädchen, Straße", sure: true},
+	"a narrator, series":  {titles: both("Fog"), entry: "Fog - Die Water-Reihe 3", book: "Fog", volume: "3", asin: true},
+	"a series":            {titles: both("Fog"), entry: "Fog - Water Reihe 3", book: "Fog", volume: "3", sure: true},
+	"an audio drama":      {titles: both("Fog"), entry: "Fog 3 Hörspiel", book: "Fog", volume: "3", sure: true},
+	"Kontor's volume":     {titles: both("Fog"), entry: "Ann Lee - Water 03 - Fog (2021)", book: "Fog", folder: "Band 3 - 2021 - Fog", volume: "3", sure: true},
+	"a series in front":   {titles: both("Fog"), entry: "[Water #3] Fog", book: "Fog", volume: "3", sure: true},
+	"band words":          {titles: both("Fog"), entry: "Folge Episode Vol Volume Fall Buch Book Bd Nr No 3 Fog", book: "Fog", volume: "3", sure: true},
+	"more words":          {titles: both("Fog"), entry: "Fog und and von by series audiobook unabridged ungekürzt Hörbuch", book: "Fog", sure: true},
+
+	// A number the series has only in part.
+	"one of three volumes": {titles: both("Saga 1"), book: "Saga", folder: "Band 1-3 - 2021 - Saga", asin: true},
+	"all three volumes":    {titles: both("Saga 1-3"), book: "Saga", folder: "Band 1-3 - 2021 - Saga", asin: true, sure: true},
+	"half a volume":        {titles: both("Fog Band 5"), book: "Fog", volume: "1.5", asin: true},
+
+	"a letter, known alone": {titles: both("Saga Teil 7b"), book: "Saga 7, Teil B", asin: true},
+
+	// Discs.
+	"a total without of":  {titles: set("CD %d - 3 Freunde"), book: "Freunde", asin: true},
+	"a number after disc": {titles: set("CD %d - Drei Freunde"), book: "Drei Freunde", sure: true},
+	"Audio-CDs":           {titles: set("Fog (Audio-CD %d)"), asin: true, book: "Fog", sure: true},
+	"discs":               {titles: set("Fog (Disc %d)"), book: "Fog", sure: true},
+	"two marks of discs":  {titles: set("CD %d - Fog CD"), book: "Fog", asin: true},
+
+	// A word the title lacks counts, even where it names the number.
 	"a number, then a part": {titles: both("Saga 3 - Teil 1"), book: "Saga 3: Teil 1", asin: true, sure: true},
 	"an episode and a part": {titles: both("Saga Folge 3 - Teil 1"), book: "Saga Folge 3, Teil 1", asin: true, sure: true},
 	"a volume and a part":   {titles: both("Saga Band 3 Teil 1"), book: "Saga Band 3 (Teil 1)", asin: true, sure: true},
-	"a part as a number":    {titles: both("Fog Teil 2"), book: "Fog 2", asin: true, sure: true},
-	"a part as a word":      {titles: both("Fog, Part Two"), book: "Fog 2", asin: true, sure: true},
-	"a part as an episode":  {titles: both("Fog Teil 2"), book: "Fog Folge 2", asin: true, sure: true},
+	"a part as a number":    {titles: both("Fog Teil 2"), book: "Fog 2", asin: true},
+	"a part as a word":      {titles: both("Fog, Part Two"), book: "Fog 2", asin: true},
+	"a part as an episode":  {titles: both("Fog Teil 2"), book: "Fog Folge 2", asin: true},
 
 	// A number within a name, wherever it stands.
 	"a folder within":          {titles: both("Saga Folge 1"), entry: "Saga - Folge 2 - Ice", book: "Saga Folge 1", asin: true},
@@ -199,13 +235,27 @@ func TestMatchNumberRule(t *testing.T) {
 	}
 }
 
+// Subtitle, publisher and narrators are words of the book too, each as often as
+// it has them: a series named as the title lets one "Side" more pass.
+func TestMatchKnownWords(t *testing.T) {
+	book := m4bBook("Ann Lee/Fog", fogLength-9*time.Minute).titled("Fog").asin(asinFog)
+	book.card.Subtitle, book.card.Publisher, book.card.Narrators = "A Tale", "Water House", []string{"Bo Ray"}
+	for entry, sure := range map[string]bool{"Fog - A Tale - Bo Ray, Water House": true, "Fog - A Tale A Tale": false} {
+		one := discs("Fog", "Fog")
+		one.Name = entry
+		if got := match([]model.Original{one}, []shelved{book}, allRead)[0]; (got.Kind == MatchSure) != sure {
+			t.Errorf("%s: %s %s", entry, got.Kind, got.Why)
+		}
+	}
+}
+
 // The discs of a rip may lie in folders of their own.
 func TestMatchDiscFolders(t *testing.T) {
 	book := m4bBook("Ann Lee/Fog", fogLength).titled("Fog").asin(asinFog)
-	one := sounding("q", model.BookSaid{}, fogParts[0], fogParts[1]/2, fogParts[1]/2, fogParts[2])
+	one := sounding("Buch", model.BookSaid{}, fogParts[0], fogParts[1]/2, fogParts[1]/2, fogParts[2])
 	for i, name := range []string{"CD1/01.mp3", "CD2/01.mp3", "CD2/02.mp3", "CD3/01.mp3"} {
 		disc := name[2:3]
-		one.Files[i].Name = "q/" + name
+		one.Files[i].Name = "Buch/" + name
 		one.Files[i].Said = model.BookSaid{Title: "Fog (CD " + disc + ")", Authors: []string{"Ann Lee"}, ASIN: asinFog}
 	}
 	if got := match([]model.Original{one}, []shelved{book}, allRead)[0]; got.Kind != MatchSure {

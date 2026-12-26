@@ -45,8 +45,7 @@ type source struct {
 	name   string   // authors and title as one key, or ""
 	folder string   // the key of authors and title the name of the entry gives
 	titles []string // keys to find candidates by
-	// words are those of its sources, whose numbers must be the book's, see
-	// sameNumbers.
+	// words are those of its sources, which must be of the book, see explains.
 	words [][]string
 }
 

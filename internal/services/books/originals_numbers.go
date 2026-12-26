@@ -8,89 +8,53 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"kontor/internal/model"
 )
 
-// Do the numbers of an original all speak of its book? Texts are read as words
-// and numbers, whatever stands between them: "Fog (CD1)" is "fog", "cd", "1".
+// Does all an original says of itself speak of its book? Which word or number
+// makes it a part, a disc or a half no list tells for sure, so each must be known.
+// Texts are read as words and numbers, "Fog (CD1)" is "fog", "cd", "1".
 //
-// Each source of the original (the title in the tags, the name of the entry)
-// must have its numbers in one source of the book, in its order: its title, the
-// title with its place in the series, its folder. Each number of the title must
-// be named by the original.
+// Each source of the original (the title in the tags, the name of the entry) has
+//   - no word the book has less often in its title, subtitle, series, people and
+//     publisher, but for a few harmless ones: "Fog (CD 1)" is not "Fog".
+//   - numbers that one source of the book has, in its order: the title, the title
+//     with its place in the series, the folder.
 //
-// The title of the book explains a number. Its place in the series and its
-// folder do only if all that stands beside the number is known, so that no CD,
-// cassette or half passes for the volume, however it is written:
-//
-//	"Fog 2", "Band 2"          known: nothing, a word of the book, "Band"
-//	"Fog (CD 2)", "2. Hälfte"  unknown: "cd", "hälfte"
-//
-// The discs of a whole set are left out before.
+// And each number of the title is named by the original. The discs of a whole set
+// are left out before.
 
-// ordinalStems take these endings in German, "zweiter".
-var (
-	ordinalStems   = []string{"erst", "zweit", "dritt", "viert", "fünft", "sechst", "siebt", "acht", "neunt", "zehnt", "elft", "zwölft"}
-	ordinalEndings = []string{"e", "er", "es", "en"}
-)
+// foldForms writes a name one way, "fuenf" for "fünf", and a "/" as a word, as
+// in "CD 1/3".
+var foldForms = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss", "/", " of ")
 
-// seventhStem is the second stem of 7, "siebenter".
-const seventhStem, seventh = "siebent", "7"
-
-// spelledNumbers are the numbers in words, ordinals too, up to twelve.
+// spelledNumbers are the numbers in words, up to twelve, and in roman letters.
 var spelledNumbers = func() map[string]string {
 	out := map[string]string{}
 	for _, words := range [][]string{
 		{"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"},
-		{"first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"},
-		{"eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"},
+		{"eins", "zwei", "drei", "vier", "fuenf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwoelf"},
+		romans[1:],
 	} {
 		for i, word := range words {
 			out[word] = strconv.Itoa(i + 1)
 		}
 	}
-	for i, stem := range ordinalStems {
-		for _, ending := range ordinalEndings {
-			out[stem+ending] = strconv.Itoa(i + 1)
-		}
-	}
-	for _, ending := range ordinalEndings {
-		out[seventhStem+ending] = seventh
-	}
-	for i, roman := range romans[1:] {
-		out[roman] = strconv.Itoa(i + 1)
-	}
 	return out
 }()
 
-var (
-	// bandWords name the place of a book in its series.
-	bandWords = []string{"band", "bd", "folge", "vol", "volume", "book", "buch", "nr", "no", "episode", "fall"}
-	// fullWords say that a book is whole, or one to hear.
-	fullWords = []string{"ungekürzt", "unabridged", "hörbuch", "audiobook"}
-	// partNames are unknown beside a number even if the book has them in its
-	// name, as are the words for a disc.
-	partNames = []string{"teil", "part", "pt"}
-)
+// harmlessWords may stand in any source: they name no part of a book.
+var harmlessWords = wordsOf("band bd folge vol volume book buch nr no episode fall ungekürzt unabridged " +
+	"hörbuch audiobook hörspiel reihe series und and von by")
 
-// wordOrNumber parts a text: "cd1" is two. Letters behind digits come along, see
-// wordsOf.
-var wordOrNumber = regexp.MustCompile(`\p{N}+\p{L}*|\p{L}+`)
+// wordOrNumber parts a text, "cd1" is two. A number is all of "1.5" or "1-3",
+// and one letter behind it: "7b" is not "7".
+var wordOrNumber = regexp.MustCompile(`\p{N}+(?:[.,+\-–]\p{N}+)*(?:\p{L}\b)?|\p{L}+`)
 
-// wordsOf are the words and numbers of a text, each number in digits. One letter
-// behind a number belongs to it, "7b" is not "7"; more are a word, "2nd".
+// wordsOf are the words and numbers of a text, each number in digits.
 func wordsOf(text string) []string {
-	var words []string
-	for _, word := range wordOrNumber.FindAllString(model.AnyCaseForm(text), -1) {
-		letters := strings.TrimLeftFunc(word, unicode.IsNumber)
-		if letters != word && utf8.RuneCountInString(letters) > 1 {
-			words = append(words, strings.TrimSuffix(word, letters), letters)
-			continue
-		}
-		words = append(words, word)
-	}
+	words := wordOrNumber.FindAllString(foldForms.Replace(model.AnyCaseForm(text)), -1)
 	for i, word := range words {
 		if number, ok := spelledNumbers[word]; ok {
 			words[i] = number
@@ -102,45 +66,13 @@ func wordsOf(text string) []string {
 }
 
 func isNumber(word string) bool {
-	first, _ := utf8.DecodeRuneInString(word)
-	return unicode.IsNumber(first)
+	return strings.IndexFunc(word, unicode.IsNumber) == 0
 }
 
-// isDisc is a word for a disc, "cd" or "audiocd".
-func isDisc(word string) bool {
-	return strings.HasSuffix(word, "cd") || strings.HasSuffix(word, "disc") || strings.HasSuffix(word, "disk")
-}
-
-// fillers say nothing beside a number: "CD Nr. 1" is a CD.
-var fillers = []string{"nr", "no"}
-
-// wordBy is the word before (-1) or behind (1) one, past some, and where it
-// stands; "" if there is none.
-func wordBy(words []string, i, step int, past ...string) (int, string) {
-	for i += step; i >= 0 && i < len(words); i += step {
-		if !slices.Contains(past, words[i]) {
-			return i, words[i]
-		}
-	}
-	return i, ""
-}
-
-// numbersIn are the numbers among words, in order.
-func numbersIn(words []string) (out []string) {
+// pick are the words that are numbers, or those that are not.
+func pick(words []string, numbers bool) (out []string) {
 	for _, word := range words {
-		if isNumber(word) {
-			out = append(out, word)
-		}
-	}
-	return out
-}
-
-// discsIn are the numbers with a word for a disc beside them.
-func discsIn(words []string) (out []string) {
-	for i, word := range words {
-		_, before := wordBy(words, i, -1, "nr", "no", "audio")
-		_, after := wordBy(words, i, 1, "audio")
-		if isNumber(word) && (isDisc(before) || isDisc(after)) {
+		if isNumber(word) == numbers {
 			out = append(out, word)
 		}
 	}
@@ -153,27 +85,46 @@ func (s *source) sources(entry string) [][]string {
 	return append([][]string{wordsOf(entry)}, withoutDiscs(s.said)...)
 }
 
-// discOf finds the one disc a title names, "CD 1" or "1. CD", and behind it how
-// many there are, "" if it does not say. rest is the title without them.
+// discNames name a disc.
+var discNames = []string{"cd", "disc", "disk"}
+
+func isDisc(word string) bool { return slices.Contains(discNames, word) }
+
+// wordAt is a word, "" outside of the list.
+func wordAt(words []string, i int) string {
+	if i < 0 || i >= len(words) {
+		return ""
+	}
+	return words[i]
+}
+
+// discOf finds the disc a title names, "CD 1" or "1. Audio-CD", and behind it
+// how many there are, "CD 1 of 3", or "". rest is the title without them.
 func discOf(words []string) (no int, total string, rest []string, ok bool) {
-	from := slices.IndexFunc(words, isDisc)
-	if from < 0 || slices.ContainsFunc(words[from+1:], isDisc) {
+	cd := slices.IndexFunc(words, isDisc)
+	if cd < 0 {
 		return 0, "", nil, false
 	}
-	to := from + 1
-	at, number := wordBy(words, from, 1, fillers...)
-	if isNumber(number) {
-		to = at + 1
-	} else {
-		from, number = wordBy(words, from, -1, "audio")
+	from, to := cd, cd+1
+	if wordAt(words, from-1) == "audio" {
+		from--
 	}
-	if i, after := wordBy(words, to-1, 1, "of", "von"); isNumber(after) {
-		total, rest = after, words[i+1:]
+	number := wordAt(words, to)
+	if isNumber(number) {
+		to++
 	} else {
-		rest = words[to:]
+		from--
+		number = wordAt(words, from)
 	}
 	no, err := strconv.Atoi(number)
-	return no, total, slices.Concat(words[:from], rest), err == nil && no >= 1
+	if err != nil || no < 1 {
+		return 0, "", nil, false
+	}
+
+	if word := wordAt(words, to); (word == "of" || word == "von") && isNumber(wordAt(words, to+1)) {
+		total, to = words[to+1], to+2
+	}
+	return no, total, slices.Concat(words[:from], words[to:]), true
 }
 
 // fewestDiscs is what makes a set: one disc alone may be of more.
@@ -201,63 +152,34 @@ func withoutDiscs(said []model.BookSaid) (titles [][]string) {
 	return cut
 }
 
-// volumeFit is what a book says of numbers.
-type volumeFit struct {
-	title []string   // the words of its title
-	book  [][]string // the numbers of each of its sources
-	known []string   // words that may stand beside a number
-}
-
-func fitOf(card model.BookEntry) volumeFit {
-	out := volumeFit{title: wordsOf(card.Title), known: slices.Concat(bandWords, fullWords)}
+// explains says whether all an original says is of the book.
+func explains(from source, card model.BookEntry) bool {
+	people := strings.Join(slices.Concat(card.Authors, card.Narrators), " ")
+	named := []string{card.Title, card.Subtitle, card.Publisher, people}
 	var series model.BookSeries
 	if len(card.Series) > 0 {
 		series = card.Series[0]
+		named = append(named, series.Name)
 	}
-	named := slices.Concat(out.title, wordsOf(series.Name), wordsOf(strings.Join(card.Authors, " ")))
-	out.known = append(out.known, slices.DeleteFunc(named, func(w string) bool { return isDisc(w) || slices.Contains(partNames, w) })...)
-	title := numbersIn(out.title)
-	out.book = [][]string{title, slices.Concat(title, numbersIn(wordsOf(series.Part))), numbersIn(wordsOf(path.Base(card.Folder)))}
-	return out
-}
+	known := wordsOf(strings.Join(named, " . "))
 
-// explains says whether the numbers of one source of an original are those of
-// the book.
-func (f volumeFit) explains(words []string) bool {
-	numbers := numbersIn(words)
-	if !slices.ContainsFunc(f.book, func(of []string) bool { return inOrderIn(numbers, of) }) {
+	title := pick(wordsOf(card.Title), true)
+	book := [][]string{title, slices.Concat(title, pick(wordsOf(series.Part), true)), pick(wordsOf(path.Base(card.Folder)), true)}
+	unknown := func(words []string) bool {
+		numbers := pick(words, true)
+		return !slices.ContainsFunc(book, func(of []string) bool { return inOrderIn(numbers, of) }) ||
+			slices.ContainsFunc(pick(words, false), func(word string) bool {
+				return !slices.Contains(harmlessWords, word) && times(words, word) > times(known, word)
+			})
+	}
+	if slices.ContainsFunc(from.words, unknown) {
 		return false
 	}
 
-	for i, word := range words {
-		titled := times(numbers, word) <= times(f.book[0], word) && times(discsIn(words), word) <= times(discsIn(f.title), word)
-		if isNumber(word) && !titled && !(f.harmless(words, i, -1) && f.harmless(words, i, 1)) {
-			return false
-		}
-	}
-	return true
-}
-
-// harmless says whether what stands beside a number leaves it the volume.
-func (f volumeFit) harmless(words []string, i, step int) bool {
-	_, word := wordBy(words, i, step, fillers...)
-	return word == "" || isNumber(word) || slices.Contains(f.known, word)
-}
-
-// sameNumbers says whether the numbers of an original and of a book agree.
-func sameNumbers(from source, card model.BookEntry) bool {
-	fit := fitOf(card)
-	if slices.ContainsFunc(from.words, func(words []string) bool { return !fit.explains(words) }) {
-		return false
-	}
-
-	for _, number := range fit.book[0] {
-		often := times(fit.book[0], number)
-		if !slices.ContainsFunc(from.words, func(words []string) bool { return times(numbersIn(words), number) >= often }) {
-			return false
-		}
-	}
-	return true
+	return !slices.ContainsFunc(title, func(number string) bool {
+		often := times(title, number)
+		return !slices.ContainsFunc(from.words, func(words []string) bool { return times(words, number) >= often })
+	})
 }
 
 // inOrderIn says whether all of few stands in many, in the same order.
