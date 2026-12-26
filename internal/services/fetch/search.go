@@ -43,7 +43,7 @@ type Hit struct {
 
 // Search asks every plugin for an album, beside the caller (P-06).
 func (s *Service) Search(artist, title string) error {
-	artist, title = short(strings.TrimSpace(artist)), short(strings.TrimSpace(title))
+	artist, title = strings.TrimSpace(short(artist)), strings.TrimSpace(short(title))
 	if artist == "" && title == "" {
 		return ErrEmpty
 	}
@@ -124,7 +124,7 @@ func (s *Service) Take(id, index int) error {
 // the other (P-03), for this quality. Both names are needed to tell a hit
 // that fits. It returns the number of the download.
 func (s *Service) Queue(artist, title string, quality model.Quality) (int64, error) {
-	artist, title = short(strings.TrimSpace(artist)), short(strings.TrimSpace(title))
+	artist, title = strings.TrimSpace(short(artist)), strings.TrimSpace(short(title))
 	if artist == "" || title == "" {
 		return 0, ErrEmpty
 	}

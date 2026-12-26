@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode"
 
 	"kontor/internal/drivers/audible"
 	"kontor/internal/drivers/audnexus"
@@ -348,7 +347,7 @@ func cleanBook(b model.Book) model.Book {
 	}
 
 	var lines []string
-	for text := range strings.SplitSeq(cut(visible(b.Description), maxText), "\n") {
+	for text := range strings.SplitSeq(model.Shorten(model.Visible(b.Description), maxText), "\n") {
 		lines = append(lines, strings.Join(strings.Fields(text), " "))
 	}
 	out.Description = paragraphs.ReplaceAllString(strings.Join(lines, "\n"), "\n\n")
@@ -368,38 +367,4 @@ func people(names []string) []string {
 }
 
 // line is a text of bearable length without signs nobody sees.
-func line(text string) string { return cut(strings.TrimSpace(visible(text)), maxLine) }
-
-// blank is what words are parted by: spaces, and control signs with them.
-func blank(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }
-
-// The joiners show nothing themselves, but Persian and Hindi words and many an
-// emoji are written with them.
-const (
-	nonJoiner  = '\u200c'
-	wordJoiner = '\u200d'
-)
-
-// visible drops the format signs (Cf): zero-width spaces, soft hyphens, marks
-// of direction. They make two titles that look alike differ. The Arabic
-// number signs are of the same kind but are seen.
-func visible(text string) string {
-	seen := false
-	out := strings.Map(func(r rune) rune {
-		joins := r == nonJoiner || r == wordJoiner
-		if unicode.Is(unicode.Cf, r) && !joins && !unicode.Is(unicode.Prepended_Concatenation_Mark, r) {
-			return -1
-		}
-		seen = seen || !joins && !blank(r)
-		return r
-	}, strings.ToValidUTF8(text, ""))
-	if !seen {
-		return ""
-	}
-	return out
-}
-
-func cut(text string, most int) string {
-	runes := []rune(text)
-	return string(runes[:min(len(runes), most)])
-}
+func line(text string) string { return model.Shorten(strings.TrimSpace(model.Visible(text)), maxLine) }

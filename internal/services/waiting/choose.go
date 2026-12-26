@@ -226,8 +226,7 @@ func clean(d *model.Draft) {
 	for _, f := range fields {
 		lines := slices.Clone(f.get(*d))
 		for i, line := range lines {
-			text := []rune(strings.Join(strings.Fields(strings.ToValidUTF8(line, "")), " "))
-			lines[i] = string(text[:min(len(text), maxText)])
+			lines[i] = model.Shorten(strings.Join(strings.Fields(model.Visible(line)), " "), maxText)
 		}
 		f.set(d, lines)
 	}
