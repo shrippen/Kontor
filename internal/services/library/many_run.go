@@ -130,6 +130,19 @@ func (s *Service) Stands(run int64) ([]model.Change, error) {
 	return s.many.log.OfRun(run)
 }
 
+// HalfBack returns the run whose taking back was broken off and what still
+// stands of it, none while one runs.
+func (s *Service) HalfBack() (run int64, stand []model.Change, err error) {
+	if !s.CanBack() {
+		return 0, nil, nil
+	}
+	if run, err = s.many.log.HalfBack(); err != nil {
+		return 0, nil, err
+	}
+	stand, err = s.Stands(run)
+	return run, stand, err
+}
+
 // AskBack queues taking back what still stands of a run.
 func (s *Service) AskBack(run int64) error {
 	switch {
@@ -212,6 +225,7 @@ func (s *Service) StopRun() {
 func (s *Service) runAll(ctx context.Context, tasks []task) {
 	m := s.many
 	defer m.end()
+	defer s.catchUp() // before the run is told as done
 	for _, one := range tasks {
 		if ctx.Err() != nil {
 			return

@@ -4,7 +4,7 @@
 <div class="stack">
 {{if .Failed}}<p class="callout callout-warn">{{compareError $l .Failed}}</p>{{end}}
 {{/* Enter in the table asks for the preview, not for the first switch. */}}
-{{if and .Differ .Pickable .Can}}<button class="sr-only" form="wahl" tabindex="-1" aria-hidden="true">{{t $l "edit.ask"}}</button>{{end}}
+{{if .Differ}}<button class="sr-only" form="wahl" tabindex="-1" aria-hidden="true"{{if not (and .Pickable .Can)}} disabled{{end}}>{{t $l "edit.ask"}}</button>{{end}}
 {{if .Kept}}<section><h2 class="h-label">{{t $l "compare.kept.title"}}</h2><div class="btn-row">{{range .Kept}}<span>{{tagLabel $l .}} {{template "compare-guard" (list $l . true $guard)}}</span>{{end}}</div></section>{{end}}
 {{if not (and .Differ (not .Waiting) .ReleaseID (not .Unfit))}}<form id="wahl" method="post" action="{{$guard}}"></form>{{end}}
 {{if .Waiting}}<p class="callout" aria-live="polite">{{t $l "compare.waiting"}} <a href="{{compareURL .Album.Folder}}">{{t $l "edit.reload"}}</a></p>

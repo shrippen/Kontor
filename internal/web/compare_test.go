@@ -71,6 +71,10 @@ func TestComparePage(t *testing.T) {
 	if !strings.Contains(body, `name="nimm" value="`) || !strings.Contains(body, "Song &lt;2&gt;") || !strings.Contains(body, "Ändern ist gerade nicht möglich") {
 		t.Errorf("while read-only:\n%s", body)
 	}
+	// Enter on a box must not press a switch: the default button does nothing.
+	if !strings.Contains(body, `<button class="sr-only" form="wahl" tabindex="-1" aria-hidden="true" disabled>`) {
+		t.Errorf("Enter protects a field while read-only:\n%s", body)
+	}
 
 	watching(t, in)
 	until(t, queues[in].Serving)

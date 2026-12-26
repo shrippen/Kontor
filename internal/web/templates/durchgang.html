@@ -4,7 +4,11 @@
 <p class="sub"><a href="/bibliothek">{{t $l "nav.library"}}</a> · <a href="/verlauf">{{t $l "nav.history"}}</a></p></div></div>
 <div class="stack">
 {{if and .Unfinished.Waiting (ne .Stage "planning") (ne .Stage "running")}}{{template "move-rest" (list $l .Unfinished (and (eq .Stage "planned") (eq .Purpose "move")))}}{{end}}
-{{if eq .Stage ""}}{{if not .Unfinished.Waiting}}{{template "empty" (list (t $l "many.none") "/bibliothek?auswahl=1" (t $l "pick.start"))}}{{end}}
+{{if and .HalfBack (ne .Stage "planning") (ne .Stage "running")}}<section class="callout callout-warn" role="status">
+  <p>{{many $l "many.back.rest" .Rest}}</p>
+  <form method="post" action="/durchgang/zurueck"><input type="hidden" name="durchgang" value="{{.HalfBack}}"><button class="btn btn-outline btn-sm">{{t $l "many.back.go"}}</button></form>
+</section>{{end}}
+{{if eq .Stage ""}}{{if not (or .Unfinished.Waiting .HalfBack)}}{{template "empty" (list (t $l "many.none") "/bibliothek?auswahl=1" (t $l "pick.start"))}}{{end}}
 {{else if or (eq .Stage "planning") (eq .Stage "running")}}
 <section class="callout" data-scan="/durchgang/stand" aria-live="polite" data-of="{{t $l "many.of" "%r" "%t"}}" data-done="{{t $l "many.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar{{if eq .Stage "planning"}} is-indeterminate{{end}}"><i style="--p:{{percent .Seen .Total}}%"></i></div>

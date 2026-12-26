@@ -1533,6 +1533,9 @@ many.stopped: The run ended early. The other albums are unchanged.
 many.done: Done.
 many.sum: "Written: %s of %s albums."
 many.back.sum: "Taken back: %s of %s albums."
+many.back.rest: "%s albums of this run are not taken back: it was not taken back to the end."
+many.back.rest.one: "1 album of this run is not taken back: it was not taken back to the end."
+many.back.go: "Take back the rest"
 many.back.warn: "Each album returns to how it was before the run. What you changed since stays, with the reason."
 many.why.changed: "changed since the preview"
 many.why.trash: "the old file is no longer in the trash"
@@ -1581,6 +1584,8 @@ pictures.noplace: "This artist has no folder of its own. A picture needs artist_
 pictures.refused.bild: "This is no JPEG, PNG or WebP of at most 20 MB and 64 megapixels."
 pictures.refused.wahl: "Choose a picture first."
 pictures.missed.caa: "The Cover Art Archive did not answer properly. Search again, or ask Deezer."
+pictures.missed.caa.only: "The Cover Art Archive did not answer properly. Search again."
+pictures.missed.deezer.empty: "Deezer has no cover for this album."
 pictures.missed.deezer: "Deezer did not answer properly. Search again later."
 pictures.source.caa: "Cover Art Archive"
 pictures.source.deezer: "Deezer"

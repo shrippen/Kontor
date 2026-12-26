@@ -10,6 +10,9 @@ const (
 	SourceEmbedded PictureSource = "embedded" // inside a track
 	SourceUpload   PictureSource = "upload"   // of the owner
 	SourceThere    PictureSource = "there"    // a picture of the artist on disk (C-02)
+	// DeezerEmpty is noted with the services that failed: Deezer was asked by
+	// the owner and has no cover.
+	DeezerEmpty PictureSource = "deezer.empty"
 )
 
 // Offer is a picture found for an album or an artist, to choose from.

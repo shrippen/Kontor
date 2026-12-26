@@ -5,7 +5,7 @@
 {{if and .Artist (not .Place)}}<p class="callout">{{t $l "pictures.noplace"}}</p>{{end}}
 {{if .Sent}}<p class="callout callout-warn" role="alert">{{t $l (print "pictures.refused." .Sent)}}</p>{{end}}
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" (picError $l .Failed)}}</p>{{end}}
-{{range .Missed}}<p class="callout callout-warn">{{t $l (print "pictures.missed." .)}}</p>{{end}}
+{{range .Missed}}<p class="callout callout-warn">{{if and (eq . "caa") (not $d.Deezer)}}{{t $l "pictures.missed.caa.only"}}{{else}}{{t $l (print "pictures.missed." .)}}{{end}}</p>{{end}}
 {{with .LeftOut}}<p class="callout">{{t $l "pictures.left" (num $l .)}}</p>{{end}}
 {{if .Undo}}<form class="btn-row" method="post" action="/verlauf/{{.Undo}}/zuruecknehmen"><span>{{t $l "pictures.done"}}</span> <button class="btn btn-outline btn-sm">{{t $l "history.undo"}}</button></form>{{end}}
 
@@ -45,4 +45,4 @@
 
 {{/* offer is a picture to choose from: (language, owner, offer). */}}
 {{define "offer"}}{{$l := index . 0}}{{$owner := index . 1}}{{with index . 2}}<span class="arrival-cover"><span class="cover-art"><img src="{{pictureURL $owner .Sum}}" alt="" loading="lazy" decoding="async"></span></span>
-<span class="arrival-said">{{.Width}} × {{.Height}} · {{size $l (i64 .Size)}}{{with .Note}} · {{.}}{{end}}{{if not .Place.Rel}} · <a href="{{wholeURL $owner .Sum}}">{{t $l "pictures.whole"}}</a>{{end}}</span>{{end}}{{end}}
+<span class="arrival-said">{{.Width}} × {{.Height}} · {{size $l (i64 .Size)}}{{if eq .Source "there"}} · {{placeName $l .Place.String}}{{else}}{{with .Note}} · {{.}}{{end}}{{end}}{{if not .Place.Rel}} · <a href="{{wholeURL $owner .Sum}}">{{t $l "pictures.whole"}}</a>{{end}}</span>{{end}}{{end}}

@@ -103,6 +103,8 @@ type manyData struct {
 	Left        []library.Skip // of the albums left out of a preview
 	MoreLeft    int
 	Unfinished  library.Unfinished
+	HalfBack    int64 // the run whose taking back was broken off, or 0
+	Rest        int   // of its changes, those that stand
 }
 
 func (s *server) manyPage(w http.ResponseWriter, r *http.Request) {
@@ -137,12 +139,35 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 		return data, err
 	}
 
+	if err := s.halfBack(&data); err != nil {
+		return data, err
+	}
+
 	if now.Stage != library.StageDone {
 		return data, nil
 	}
 	stand, err := s.library.Stands(now.Run)
 	data.StandsCount = len(stand)
 	return data, err
+}
+
+// halfBack offers the rest of a run that was not taken back to the end, unless
+// the page says it already.
+func (s *server) halfBack(data *manyData) error {
+	run, stand, err := s.library.HalfBack()
+	if err != nil {
+		return err
+	}
+	over := data.Stage == library.StageDone
+	// A run that is just over has its own button; a way back that went through
+	// to the end left out what cannot be taken back.
+	if over && data.Purpose != library.ForBack && data.Run == run || over && data.Purpose == library.ForBack && data.Seen == data.Total {
+		return nil
+	}
+	if len(stand) > 0 {
+		data.HalfBack, data.Rest = run, len(stand)
+	}
+	return nil
 }
 
 // partOf is the part of a list a page shows, from page 0 on.

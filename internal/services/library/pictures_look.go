@@ -114,8 +114,12 @@ func (s *Service) lookAlbum(ctx context.Context, entry model.Entry, deezer Deeze
 		return err
 	}
 	if deezer == DeezerAsked || !front && !l.missed[model.SourceArchive] {
-		if err := l.deezer(ctx, entry); err != nil {
+		found, err := l.deezer(ctx, entry)
+		if err != nil {
 			return err
+		}
+		if deezer == DeezerAsked && !found && !l.missed[model.SourceDeezer] {
+			l.missed[model.DeezerEmpty] = true
 		}
 	}
 	return l.save()
@@ -260,8 +264,9 @@ func (l *look) listed(ctx context.Context, kind, id string) ([]coverart.Image, e
 	return nil, nil
 }
 
-// deezer offers the cover Deezer has of the album of one of the tracks (C-03).
-func (l *look) deezer(ctx context.Context, entry model.Entry) error {
+// deezer offers the cover Deezer has of the album of one of the tracks (C-03);
+// found says whether it has one.
+func (l *look) deezer(ctx context.Context, entry model.Entry) (found bool, err error) {
 	tried := 0
 	for _, track := range entry.Tracks {
 		values := track.Tags[tagISRC]
@@ -281,17 +286,17 @@ func (l *look) deezer(ctx context.Context, entry model.Entry) error {
 			data, err = l.s.pictures.Sources.LoadDeezer(ctx, album.Cover)
 		}
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return false, ctx.Err()
 		}
 		if err != nil {
 			slog.Warn("deezer", "err", err)
 			l.missed[model.SourceDeezer] = true
-			return nil
+			return false, nil
 		}
-		l.add(data, model.SourceDeezer, album.Title, false)
-		return nil
+		_, found = l.add(data, model.SourceDeezer, album.Title, false)
+		return found, nil
 	}
-	return nil
+	return false, nil
 }
 
 func (l *look) albumOf(ctx context.Context, isrc string) (album coverart.Album, err error) {

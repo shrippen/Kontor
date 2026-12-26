@@ -119,3 +119,16 @@ type prefixed struct {
 }
 
 func (p prefixed) Scan(dest ...any) error { return p.row.Scan(append(p.first, dest...)...) }
+
+// HalfBack is the run of the newest undo if it was not taken back to the end:
+// its newest change is undone and others stand. 0 for none. A run is taken back
+// newest first, so one that was broken off looks like this, also after a kill.
+func (r *Changes) HalfBack() (run int64, err error) {
+	err = r.db.QueryRow(`WITH last AS (SELECT o.run FROM changes u JOIN changes o ON o.id = u.undoes
+			WHERE u.library = ?1 AND u.kind = ?2 AND u.state = ?3 AND o.run <> 0 ORDER BY u.id DESC LIMIT 1),
+		made AS (SELECT id, state FROM changes, last WHERE library = ?1 AND changes.run = last.run AND state IN (?3, ?4))
+		SELECT coalesce((SELECT run FROM last WHERE (SELECT state FROM made ORDER BY id DESC LIMIT 1) = ?4
+			AND EXISTS (SELECT 1 FROM made WHERE state = ?3)), 0)`,
+		r.library, model.ChangeUndo, model.StateApplied, model.StateUndone).Scan(&run)
+	return run, err
+}

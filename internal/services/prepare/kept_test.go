@@ -26,3 +26,18 @@ func TestProtectedApply(t *testing.T) {
 		}
 	}
 }
+
+// A protected artist is protected in the field of one value and in the list:
+// both get the album's own, or neither is written.
+func TestProtectedPlural(t *testing.T) {
+	old := model.Track{Tags: model.Tags{"TRACKNUMBER": {"1"}, "ALBUMARTIST": {"A"}, "ALBUMARTISTS": {"A"}, "ARTIST": {"B"}, "ARTIST_CREDIT": {"C"}}}
+	for _, tags := range [][]string{{"ALBUMARTIST", "ARTIST"}, {"ALBUMARTISTS", "ARTISTS"}} {
+		kept := protected{tags: tags, tracks: []model.Track{old}}
+		wish := model.Tags{"TRACKNUMBER": {"1"}, "ALBUMARTIST": {"X"}, "ALBUMARTISTS": {"X"}, "ARTIST": {"X"}, "ARTISTS": {"X"}, "ARTIST_CREDIT": {"X"}}
+		kept.apply(model.Tags{}, wish)
+		want := "map[ALBUMARTIST:[A] ALBUMARTISTS:[A] ARTIST:[B] ARTIST_CREDIT:[X] TRACKNUMBER:[1]]"
+		if got := fmt.Sprint(wish); got != want {
+			t.Errorf("%q: %s, want %s", tags, got, want)
+		}
+	}
+}

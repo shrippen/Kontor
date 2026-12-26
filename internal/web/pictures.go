@@ -179,7 +179,7 @@ func (s *server) pictures(w http.ResponseWriter, r *http.Request, folder string,
 			data.Undo = lines[0].ID
 		}
 	}
-	data.Deezer = data.Album != nil && slices.Contains(data.Missed, model.SourceArchive)
+	data.Deezer = data.Album != nil && slices.Contains(data.Missed, model.SourceArchive) && !slices.Contains(data.Missed, model.DeezerEmpty)
 	title := "pictures.cover"
 	if data.Artist != nil {
 		title = "pictures.artist"

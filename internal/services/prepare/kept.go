@@ -35,16 +35,23 @@ func (p *Planner) protectedIn(mode PreviewMode, releaseID, old string) (protecte
 // tracks share, else that of the track with the same number. Without one the
 // file keeps what it has.
 func (k protected) apply(now, want model.Tags) {
-	for _, tag := range k.tags {
-		values := k.valuesFor(tag, plan.Merge(now, want))
-		for name := range want {
-			if plan.SameTag(name, tag) {
-				delete(want, name)
-			}
+	for _, kept := range k.tags {
+		for _, tag := range plan.KeptNames(kept) {
+			k.keep(tag, now, want)
 		}
-		if len(values) > 0 {
-			want[tag] = values
+	}
+}
+
+// keep puts the album's own values of one tag into the wish.
+func (k protected) keep(tag string, now, want model.Tags) {
+	values := k.valuesFor(tag, plan.Merge(now, want))
+	for name := range want {
+		if plan.SameTag(name, tag) {
+			delete(want, name)
 		}
+	}
+	if len(values) > 0 {
+		want[tag] = values
 	}
 }
 

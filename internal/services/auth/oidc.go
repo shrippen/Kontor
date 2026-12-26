@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"kontor/internal/drivers/oidc"
 )
@@ -150,6 +151,34 @@ func (s *Service) FinishOIDC(ctx context.Context, cookie, state, code string) (s
 		return "", ErrNotAllowed
 	}
 	return s.newSession(s.personOf(s.entryFor(person)))
+}
+
+// longestCode is how much of the provider's error code the log keeps.
+const longestCode = 64
+
+// DenyOIDC ends the sign-in with this cookie, for which the provider sent an
+// error instead of a code: no token is asked for. The error it returns names
+// the provider's code, for the log.
+func (s *Service) DenyOIDC(cookie, state, code string) error {
+	if s.oidc.client == nil {
+		return ErrNoProvider
+	}
+	a, ok := s.take(cookie)
+	if !ok || state != a.State {
+		return ErrAttempt
+	}
+	return fmt.Errorf("%w: the provider said %q", ErrProvider, clean(code))
+}
+
+// clean cuts a text from outside short and drops what does not print.
+func clean(text string) string {
+	printed := []rune(strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, text))
+	return string(printed[:min(len(printed), longestCode)])
 }
 
 // mayEnter says whether oidc.allowed names this person.

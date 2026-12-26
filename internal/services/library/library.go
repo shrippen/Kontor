@@ -49,6 +49,7 @@ type Service struct {
 	config   string // the folder of kontor.yaml; "": its rules cannot be saved
 	progress progress
 	edits    edits
+	wanting  wanting
 	loud     loud       // recomputing loudness (Z-04)
 	printer  Printer    // nil: no fingerprints for doubles (Z-06)
 	shown    remembered // the example of the path rules
@@ -173,7 +174,7 @@ func toRead(now, before map[string][]model.File, again map[string]bool, mode mod
 // own files: the folder the rules want, the folders without music, the
 // lyrics left in them, and the albums' plain lyrics.
 func (s *Service) proposals(albums, bare map[string][]model.File, shut model.Shut) error {
-	if err := s.want(); err != nil {
+	if err := s.wantAnew(); err != nil {
 		return err
 	}
 	if err := s.albums.SetTree(bare, append(checks.Unread(bare), shut...), checks.Foreign(scan.Music, albums, bare)); err != nil {
@@ -290,6 +291,7 @@ func (s *Service) firstTracks() ([]first, *paths.Catalogue, error) {
 // Hints proposes the maintenance each album needs (L-09), from the
 // catalogue, and the folders without music the last scan found.
 func (s *Service) Hints() ([]model.Hint, error) {
+	s.settle()
 	cards, err := s.albums.Cards()
 	if err != nil {
 		return nil, err

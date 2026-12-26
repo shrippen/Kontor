@@ -1533,6 +1533,9 @@ many.stopped: "Der Durchgang wurde vorher beendet. Die übrigen Alben sind unver
 many.done: Fertig.
 many.sum: "Geschrieben: %s von %s Alben."
 many.back.sum: "Zurückgenommen: %s von %s Alben."
+many.back.rest: "%s Alben dieses Durchgangs sind nicht zurückgenommen: Es wurde nicht zu Ende zurückgenommen."
+many.back.rest.one: "1 Album dieses Durchgangs ist nicht zurückgenommen: Es wurde nicht zu Ende zurückgenommen."
+many.back.go: "Rest zurücknehmen"
 many.back.warn: "Jedes Album kommt in den Zustand vor dem Durchgang. Was du seitdem geändert hast, bleibt, mit Grund."
 many.why.changed: "seit der Vorschau geändert"
 many.why.trash: "die alte Datei liegt nicht mehr im Papierkorb"
@@ -1581,6 +1584,8 @@ pictures.noplace: "Dieser Künstler hat keinen eigenen Ordner. Für ein Bild mus
 pictures.refused.bild: "Das ist kein JPEG, PNG oder WebP bis 20 MB und 64 Megapixel."
 pictures.refused.wahl: "Wähle zuerst ein Bild."
 pictures.missed.caa: "Das Cover Art Archive hat nicht richtig geantwortet. Such noch einmal, oder frag Deezer."
+pictures.missed.caa.only: "Das Cover Art Archive hat nicht richtig geantwortet. Such noch einmal."
+pictures.missed.deezer.empty: "Bei Deezer gibt es kein Cover zu diesem Album."
 pictures.missed.deezer: "Deezer hat nicht richtig geantwortet. Such später noch einmal."
 pictures.source.caa: "Cover Art Archive"
 pictures.source.deezer: "Deezer"

@@ -53,6 +53,7 @@ func (s *Service) AskMoveKind(kind model.HintKind) error {
 // special rule, perhaps on purpose.
 func (s *Service) AskMoveAll() error {
 	return s.askMoves(func() ([]string, error) {
+		s.settle() // the special rule holds for the files as they are
 		folders, err := s.albums.Folders()
 		if err != nil {
 			return nil, err

@@ -328,6 +328,7 @@ func wireLibrary(d *sql.DB, dir string, folders files.Folders, rules *paths.Rule
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules)
 	lib.UseConfig(dir)
 	lib.UseChanges(changes, queue)
+	changes.OnApplied(lib.Changed)
 	return lib
 }
 

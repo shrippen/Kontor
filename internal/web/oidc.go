@@ -81,6 +81,10 @@ func (s *server) oidcReturn(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: oidcName(r), Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
 
 	q := r.URL.Query()
+	if q.Has("error") {
+		s.oidcProblem(w, r, s.auth.DenyOIDC(value, q.Get("state"), q.Get("error")))
+		return
+	}
 	token, err := s.auth.FinishOIDC(r.Context(), value, q.Get("state"), q.Get("code"))
 	if err != nil {
 		s.oidcProblem(w, r, err)

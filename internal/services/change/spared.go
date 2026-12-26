@@ -24,7 +24,7 @@ func (s *Service) Spares(change model.Change) error {
 		return err
 	}
 	for _, tag := range kept {
-		same := func(other string) bool { return plan.SameTag(other, tag) }
+		same := func(other string) bool { return plan.SameKept(tag, other) }
 		// An import brings whole files: any field may be in them.
 		if !slices.ContainsFunc(change.Spared, same) && (change.Kind == model.ChangeImport || writes(change, same)) {
 			return ErrKept

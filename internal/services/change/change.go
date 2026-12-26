@@ -94,7 +94,7 @@ type Service struct {
 	marks   *repos.Mark
 	writer  Writer
 	folders files.Folders
-	applied func(folders []string)
+	applied []func(folders []string)
 	guard   func(model.Change) error // see Guard; nil: nothing is asked
 	music   *Service                 // see Require; nil: nothing else is needed
 }
@@ -107,7 +107,7 @@ func New(changes *repos.Changes, mark *repos.Mark, writer Writer, folders files.
 // OnApplied has tell called with the library folders of every change that
 // altered the library or was taken back. It runs under the lock and must not block. Set it
 // before the first change.
-func (s *Service) OnApplied(tell func(folders []string)) { s.applied = tell }
+func (s *Service) OnApplied(tell func(folders []string)) { s.applied = append(s.applied, tell) }
 
 // Guard has allow called with every planned change that is to be carried out,
 // whoever asks for it; an error refuses it. A repair, which finishes what was
@@ -115,7 +115,7 @@ func (s *Service) OnApplied(tell func(folders []string)) { s.applied = tell }
 func (s *Service) Guard(allow func(model.Change) error) { s.guard = allow }
 
 func (s *Service) announce(change model.Change) {
-	if s.applied == nil || !touchesLibrary(change) {
+	if len(s.applied) == 0 || !touchesLibrary(change) {
 		return
 	}
 	folders := []string{change.Folder}
@@ -126,7 +126,9 @@ func (s *Service) announce(change model.Change) {
 	if change.Library == model.MusicLibrary && change.Moves() {
 		folders = albumFolders(change)
 	}
-	s.applied(folders)
+	for _, tell := range s.applied {
+		tell(folders)
+	}
 }
 
 // Preview checks a plan against the files and stores it, marked with who
