@@ -26,6 +26,15 @@ func (e *UnfitError) Error() string {
 // without sound, among the temporary files of the system. For other formats
 // it knows only whether Do can write them at all.
 func (w *Writer) Fits(place model.Place, tags model.Tags) error {
+	return w.fits(place, tags, model.ImagesKeep)
+}
+
+// FitsBare is Fits for a copy that also loses its pictures.
+func (w *Writer) FitsBare(place model.Place, tags model.Tags) error {
+	return w.fits(place, tags, model.ImagesDrop)
+}
+
+func (w *Writer) fits(place model.Place, tags model.Tags, images model.ImageAction) error {
 	path, err := w.folders.Abs(place)
 	if err != nil {
 		return err
@@ -50,7 +59,10 @@ func (w *Writer) Fits(place model.Place, tags model.Tags) error {
 		}
 	}
 
-	err = retag(before, after, tags, w.twins)
+	dropped, err := retag(before, after, tags, w.twins)
+	if err == nil && images == model.ImagesDrop {
+		err = strip(before, after, tags, dropped)
+	}
 	var bad *tagError
 	if errors.As(err, &bad) {
 		return &UnfitError{File: filepath.Base(path), Tag: bad.tag, why: bad}

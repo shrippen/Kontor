@@ -28,6 +28,7 @@ import (
 // waitWorld is a service whose MusicBrainz knows nothing and counts the
 // searches; with down it is busy.
 type waitWorld struct {
+	tidy bool // the next planner tidies (E-18)
 	*Service
 	folders  files.Folders
 	log      *repos.Changes
@@ -80,6 +81,7 @@ func newWait(t *testing.T, folders ...string) *waitWorld {
 	rules := prepare.Rules{Paths: splitRules(t), Sure: 95, Quiet: 30 * time.Second, Again: []time.Duration{24 * time.Hour, 72 * time.Hour, 168 * time.Hour}}
 	changes := change.New(log, repos.NewMark(d), apply.New(w.folders, apply.Writable), w.folders)
 	planner := func() *prepare.Planner {
+		rules.Tidy = w.tidy
 		p := prepare.New(w.folders, testkit.Unpaced(musicbrainz.New(mb.URL, "test")), nil, changes, repos.NewAlbums(d), rules)
 		p.Remember(repos.NewAnswers(d), 24*time.Hour*365, 24*time.Hour*365)
 		return p

@@ -1,0 +1,21 @@
+package inbox
+
+import "strings"
+
+// unfitProblem begins the problem of a folder with a file that writing would
+// lose a tag of; file and tag follow: "01.m4a/MOOD:2".
+const unfitProblem = "a tag would be lost: "
+
+// Unfit is a file and the tag of it that writing would lose.
+type Unfit struct{ File, Tag string }
+
+// Unfit names what keeps the folder's import from being written, or nil.
+func (r Result) Unfit() *Unfit {
+	rest, ok := strings.CutPrefix(r.Problem, unfitProblem)
+	if !ok {
+		return nil
+	}
+	// A file name holds no slash, a tag may.
+	file, tag, _ := strings.Cut(rest, "/")
+	return &Unfit{file, tag}
+}

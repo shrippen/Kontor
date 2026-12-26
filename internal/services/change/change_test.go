@@ -102,8 +102,11 @@ func (w world) imported(t *testing.T, ext, from, to string, withSide bool, image
 		if err != nil {
 			t.Fatal(err)
 		}
-		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Path: fmt.Sprintf("%s/01.%02d%s", to, i+1, ext),
-			Tags: model.Tags{"ALBUM": {"Album"}, "ALBUMARTIST": {"Artist"}, "DATE": {"2018"}}})
+		tags := model.Tags{"ALBUM": {"Album"}, "ALBUMARTIST": {"Artist"}, "DATE": {"2018"}}
+		if images == model.ImagesDrop {
+			tags["COMMENT"] = []string{} // as an import that tidies wants it (E-18)
+		}
+		wishes = append(wishes, plan.Wish{Track: track, Sum: sum, Path: fmt.Sprintf("%s/01.%02d%s", to, i+1, ext), Tags: tags})
 	}
 	var sides []plan.Side
 	if withSide {

@@ -466,11 +466,12 @@ func prepare(from, half string, tags model.Tags, images model.ImageAction, other
 		return nil
 	}
 
-	if err := retag(from, half, tags, others); err != nil {
+	dropped, err := retag(from, half, tags, others)
+	if err != nil {
 		return err
 	}
 	if images == model.ImagesDrop {
-		if err := dropImages(half); err != nil {
+		if err := strip(from, half, tags, dropped); err != nil {
 			return err
 		}
 	}
@@ -498,42 +499,57 @@ type tagError struct {
 func (e *tagError) Error() string { return fmt.Sprintf("%v: %q", e.why, e.tag) }
 func (e *tagError) Unwrap() error { return e.why }
 
-// retag writes the tags into the copy and reads them back.
-func retag(from, half string, tags model.Tags, others twins) error {
+// retag writes the tags into the copy and reads them back; dropped names the
+// items it took out on purpose.
+func retag(from, half string, tags model.Tags, others twins) (dropped []string, err error) {
 	if len(tags) == 0 {
-		return nil
+		return nil, nil
 	}
 
-	var dropped []string
 	if others == dropTwins {
-		var err error
 		if dropped, err = audio.DropTwins(half, tags); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if err := taglib.WriteTags(half, tags, 0); err != nil {
-		return err
+		return nil, err
 	}
 	odd, err := audio.OddItem(from, half, tags, dropped)
+	if err != nil {
+		return nil, err
+	}
+	if odd != "" {
+		return nil, &tagError{ErrOdd, odd}
+	}
+	differs, err := differing(half, tags)
+	if err != nil {
+		return nil, err
+	}
+	if differs != "" {
+		return nil, &tagError{ErrVerify, differs}
+	}
+	lost, err := audio.LostRole(from, half, tags)
+	if err != nil {
+		return nil, err
+	}
+	if lost != "" {
+		return nil, &tagError{ErrPeople, lost}
+	}
+	return dropped, nil
+}
+
+// strip takes the pictures out of the copy. TagLib writes all of the tags for
+// that, and of an M4A file it loses some: a name with a colon or in Latin-1.
+func strip(from, half string, tags model.Tags, dropped []string) error {
+	if err := dropImages(half); err != nil {
+		return err
+	}
+	odd, err := audio.OddItem(from, half, tags, append(dropped, audio.PictureItem))
 	if err != nil {
 		return err
 	}
 	if odd != "" {
 		return &tagError{ErrOdd, odd}
-	}
-	differs, err := differing(half, tags)
-	if err != nil {
-		return err
-	}
-	if differs != "" {
-		return &tagError{ErrVerify, differs}
-	}
-	lost, err := audio.LostRole(from, half, tags)
-	if err != nil {
-		return err
-	}
-	if lost != "" {
-		return &tagError{ErrPeople, lost}
 	}
 	return nil
 }

@@ -273,6 +273,10 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 			f.Problem, f.Damaged = oddProblem+name, nil
 		}
 	}
+	// Nothing was tried: the folder waits for the owner to mend the file.
+	if unfit, ok := errors.AsType[*change.UnfitError](err); ok && unfit.Tag != "" {
+		f.Problem = unfitProblem + unfit.File + "/" + unfit.Tag
+	}
 	if taken := new(change.TakenError); errors.As(err, &taken) {
 		f.Existing = taken.Folder
 	}
