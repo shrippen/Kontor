@@ -10,13 +10,41 @@ import (
 	"kontor/internal/model"
 )
 
-// A change that retires files lays a mark into backup before it begins:
-// backup/.kontor-open-7 for change 7. Unlike the mark of a library it goes
-// again once the change is over. While the change is open, a folder without
-// it is another one, such as the empty mount point of the disk.
+// backup has two marks, both empty files. A folder without them is another one,
+// such as the empty mount point of the disk:
+//
+//	backup/.kontor-backup   stays, from the first change that retires on
+//	backup/.kontor-open-7   only while change 7 is open
 
-// openPrefix starts the name of such a mark; the number of the change follows.
-const openPrefix = model.OwnPrefix + "open-"
+const (
+	// backupName is the name of the lasting mark. As a temporary name it
+	// would be that of a loose file "backup", which is no sound and never goes.
+	backupName = model.OwnPrefix + "backup"
+	// openPrefix starts the name of the other; the number of the change follows.
+	openPrefix = model.OwnPrefix + "open-"
+)
+
+// MarkBackup lays the lasting mark, if need be, and returns once it is on the disk.
+func (w *Writer) MarkBackup() error {
+	if w.mode == ReadOnly {
+		return ErrReadOnly
+	}
+	path, err := w.backupMark()
+	if err != nil {
+		return err
+	}
+	return lay(path)
+}
+
+// MarkedBackup says whether backup has its lasting mark, and names the file. An
+// error if the folder itself is not there.
+func (w *Writer) MarkedBackup() (mark string, marked bool, err error) {
+	if mark, err = w.backupMark(); err != nil {
+		return "", false, err
+	}
+	marked, err = files.Exists(mark)
+	return mark, marked, err
+}
 
 // MarkOpen lays the mark of a change and returns once it is on the disk.
 func (w *Writer) MarkOpen(id int64) error {
@@ -27,13 +55,7 @@ func (w *Writer) MarkOpen(id int64) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, nil, fileMode); err != nil {
-		return err
-	}
-	if err := syncFile(path); err != nil {
-		return err
-	}
-	return syncDir(filepath.Dir(path))
+	return lay(path)
 }
 
 // MarkedOpen says whether backup has the mark of a change, and names the file.
@@ -79,6 +101,21 @@ func (w *Writer) OpenMarks() ([]int64, error) {
 		}
 	}
 	return out, nil
+}
+
+// lay writes an empty file so that it survives a power cut.
+func lay(path string) error {
+	if err := os.WriteFile(path, nil, fileMode); err != nil {
+		return err
+	}
+	if err := syncFile(path); err != nil {
+		return err
+	}
+	return syncDir(filepath.Dir(path))
+}
+
+func (w *Writer) backupMark() (string, error) {
+	return w.folders.Abs(model.Place{Root: model.RootBackup, Rel: backupName})
 }
 
 func (w *Writer) openMark(id int64) (string, error) {

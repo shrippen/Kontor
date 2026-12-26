@@ -261,6 +261,12 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 	if err := s.way(change); err != nil {
 		return change, err
 	}
+	// Before the undo is stored: it would stay planned for ever.
+	if change.Retires() {
+		if err := s.knownBackup(); err != nil {
+			return change, err
+		}
+	}
 
 	reverse, err := s.Preview(plan.Reverse(change), model.OriginOwner)
 	if err != nil {
@@ -439,7 +445,7 @@ func (s *Service) applyLocked(id int64) error {
 	return s.run(change)
 }
 
-// started notes that a change has begun; one that retires lays its mark first.
+// started notes that a change has begun; one that retires lays its marks first.
 func (s *Service) started(change model.Change) error {
 	if err := s.markBackup(change); err != nil {
 		return err

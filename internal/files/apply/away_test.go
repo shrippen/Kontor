@@ -151,8 +151,9 @@ func TestBackupMarkLeftOver(t *testing.T) {
 
 	second := w.retired("Sea.flac", "")
 	w.must(w.service().Apply(second.ID))
-	left := maps.Keys(testkit.Tree(t, w.folders[model.RootBackup]))
-	if got := slices.Collect(left); len(got) != 1 {
+	left := testkit.Tree(t, w.folders[model.RootBackup])
+	delete(left, filepath.Join(w.folders[model.RootBackup], lastingMark))
+	if got := slices.Collect(maps.Keys(left)); len(got) != 1 {
 		t.Errorf("left in backup: %v", got)
 	}
 }

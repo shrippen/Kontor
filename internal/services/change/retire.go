@@ -13,23 +13,52 @@ import (
 	"kontor/internal/model"
 )
 
-// errBackupAway means the mark of a change is not in backup.
-var errBackupAway = errors.New("backup is not the folder this change began in; is it mounted?")
+var (
+	// errBackupAway means the mark of a change is not in backup.
+	errBackupAway = errors.New("backup is not the folder this change began in; is it mounted?")
+	// errUnmarked means the lasting mark is not in backup.
+	errUnmarked = errors.New("backup lacks the file Kontor knows it by; is it mounted?")
+)
 
 // backupMarks are the marks of the writer for changes that retire, see
 // apply.Writer.MarkOpen.
 type backupMarks interface {
+	MarkBackup() error
+	MarkedBackup() (mark string, marked bool, err error)
 	MarkOpen(id int64) error
 	MarkedOpen(id int64) (mark string, marked bool, err error)
 	Unmark(id int64) error
 	OpenMarks() ([]int64, error)
 }
 
-// markBackup lays the mark of a change that retires, before it counts as begun:
-// an open one has had its mark. Marks left of changes that are over go.
+// knownBackup makes sure backup has its lasting mark.
+func (s *Service) knownBackup() error {
+	mark, marked, err := s.writer.MarkedBackup()
+	if err != nil || marked {
+		return err
+	}
+	// Retired before there was such a mark, or it was removed by hand.
+	return fmt.Errorf("%w Moving an original to the trash lays it anew. Or, only if this is the folder of the originals, make the empty file %s", errUnmarked, mark)
+}
+
+// ready lays or asks for the lasting mark before a change that retires writes in
+// backup. What goes was just found there as previewed, so that is the folder: the
+// mark is laid. What comes back has nothing there to tell it by.
+func (s *Service) ready(change model.Change) error {
+	if change.Kind == model.ChangeUndo {
+		return s.knownBackup()
+	}
+	return s.writer.MarkBackup()
+}
+
+// markBackup lays the marks of a change that retires, before it counts as begun:
+// an open one has had them. Marks left of changes that are over go.
 func (s *Service) markBackup(change model.Change) error {
 	if !change.Retires() {
 		return nil
+	}
+	if err := s.ready(change); err != nil {
+		return err
 	}
 	ids, err := s.writer.OpenMarks()
 	if err != nil {
@@ -56,6 +85,9 @@ func (s *Service) sameBackup(change model.Change) error {
 	if err == nil && !marked {
 		// A mark removed by hand: the owner can make it anew.
 		err = fmt.Errorf("%w Only if your other files are in that folder: make its lost mark anew, the empty file %s", errBackupAway, mark)
+	}
+	if err == nil {
+		err = s.knownBackup()
 	}
 	if err != nil {
 		return fmt.Errorf("change %d: %w", change.ID, err)
