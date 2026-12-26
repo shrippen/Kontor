@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"kontor/internal/checks"
 	"kontor/internal/drivers/beets"
@@ -450,16 +451,17 @@ func (s *Service) FromBeets(file string) ([]Difference, error) {
 func inLibrary(known []beets.Album, all []model.Album) []beets.Album {
 	disk := foldersOf(all)
 
-	// Those beets writes as the disk does go first: of two albums in one folder
-	// the first keeps its notes.
-	moved := func(album beets.Album) int {
-		if folder, found := disk.find(album.Note.Folder); !album.Outside && found && folder != album.Note.Folder {
-			return 1
-		}
-		return 0
+	// The nearer to the disk, the earlier: of two albums in one folder the first
+	// keeps its notes.
+	type placed struct {
+		beets.Album
+		step match
 	}
-	sorted := slices.Clone(known)
-	slices.SortStableFunc(sorted, func(a, b beets.Album) int { return moved(a) - moved(b) })
+	sorted := make([]placed, len(known))
+	for i, album := range known {
+		sorted[i].Album, sorted[i].step = disk.place(album)
+	}
+	slices.SortStableFunc(sorted, func(a, b placed) int { return cmp.Compare(a.step, b.step) })
 
 	type spot struct {
 		id     int64
@@ -468,71 +470,89 @@ func inLibrary(known []beets.Album, all []model.Album) []beets.Album {
 	var out []beets.Album
 	at := map[spot]int{}
 	for _, album := range sorted {
-		if !album.Outside {
-			album = disk.place(album)
-		}
 		key := spot{album.ID, album.Note.Folder}
 		if i, found := at[key]; found {
-			out[i] = joined(out[i], album)
+			out[i] = joined(out[i], album.Album)
 			continue
 		}
 		at[key] = len(out)
-		out = append(out, album)
+		out = append(out, album.Album)
 	}
 	return out
 }
 
+// match is how far a folder of beets is from the one on disk, the nearest first.
+type match int
+
+const (
+	asWritten match = iota // also a folder the disk does not have
+	otherForm
+	otherCase
+	otherBoth
+)
+
 // onDisk are the folders of the albums, to find those of beets among them.
+// byForm and byBoth have "" where several folders are meant.
 type onDisk struct {
 	exact  map[string]bool
+	byForm map[string]string // by model.FolderForm
 	byCase map[string]string // of several, the last by name
-	byName map[string]string // by model.AnyCaseForm; "" for several
+	byBoth map[string]string // by model.AnyCaseForm
 }
 
 func foldersOf(all []model.Album) onDisk {
-	out := onDisk{exact: map[string]bool{}, byCase: map[string]string{}, byName: map[string]string{}}
+	out := onDisk{exact: map[string]bool{}, byForm: map[string]string{}, byCase: map[string]string{}, byBoth: map[string]string{}}
 	for _, album := range all {
 		out.exact[album.Folder] = true
+		onlyOne(out.byForm, model.FolderForm(album.Folder), album.Folder)
+		onlyOne(out.byBoth, model.AnyCaseForm(album.Folder), album.Folder)
 
-		lower := strings.ToLower(album.Folder)
-		out.byCase[lower] = max(out.byCase[lower], album.Folder)
-
-		name := model.AnyCaseForm(album.Folder)
-		if _, several := out.byName[name]; several {
-			out.byName[name] = ""
-			continue
+		// ToLower would make all odd bytes of a name the same.
+		if utf8.ValidString(album.Folder) {
+			lower := strings.ToLower(album.Folder)
+			out.byCase[lower] = max(out.byCase[lower], album.Folder)
 		}
-		out.byName[name] = album.Folder
 	}
 	return out
 }
 
-// find looks for a folder as written, then in another case, then in another
-// Unicode form too, if only one folder is meant then.
-func (d onDisk) find(folder string) (string, bool) {
-	if d.exact[folder] {
-		return folder, true
+// onlyOne keeps the folder of a key, or "" once there is a second.
+func onlyOne(folders map[string]string, key, folder string) {
+	if _, several := folders[key]; several {
+		folder = ""
 	}
-	if found, ok := d.byCase[strings.ToLower(folder)]; ok {
-		return found, true
-	}
-	found := d.byName[model.AnyCaseForm(folder)]
-	return found, found != ""
+	folders[key] = folder
 }
 
-// place moves an album of beets to its folder on disk.
-func (d onDisk) place(album beets.Album) beets.Album {
-	folder, found := d.find(album.Note.Folder)
-	if !found || folder == album.Note.Folder {
-		return album
+// find looks for a folder of beets on disk, the nearest match first. One the
+// disk does not have stays as written.
+func (d onDisk) find(folder string) (string, match) {
+	if d.exact[folder] {
+		return folder, asWritten
 	}
+	if found := d.byForm[model.FolderForm(folder)]; found != "" {
+		return found, otherForm
+	}
+	if found := d.byCase[strings.ToLower(folder)]; found != "" && utf8.ValidString(folder) {
+		return found, otherCase
+	}
+	if found := d.byBoth[model.AnyCaseForm(folder)]; found != "" {
+		return found, otherBoth
+	}
+	return folder, asWritten
+}
+
+// place moves an album of beets to its folder on disk. One outside the library
+// has an absolute path, which no folder there matches.
+func (d onDisk) place(album beets.Album) (beets.Album, match) {
+	folder, step := d.find(album.Note.Folder)
 
 	// Only another case is told: the Unicode forms look the same.
 	if !model.SameFolder(album.Note.Folder, folder) {
 		album.BeetsFolder = album.Note.Folder
 	}
 	album.Note.Folder = folder
-	return album
+	return album, step
 }
 
 // joined is one album of beets whose rows name its folder in two ways.

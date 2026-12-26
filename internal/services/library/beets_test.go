@@ -102,8 +102,12 @@ func TestFromBeetsWhichFolder(t *testing.T) {
 		"capitals before the form":         {[2]string{oneSign, twoSigns}, "bj\u00f6rk/Fog", oneSign},
 		"a small letter with its own sign": {[2]string{"T\u0308/Fog", "Other/Fog"}, "\u1e97/Fog", "T\u0308/Fog"},
 		"two that differ in capitals":      {[2]string{"AIR/Fog", "Air/Fog"}, "air/Fog", "Air/Fog"},
+		"the form before the capitals":     {[2]string{twoSigns, upper}, oneSign, twoSigns},
+		"the form before the capitals too": {[2]string{twoSigns, "BJ\u00d6RK/Fog"}, oneSign, twoSigns},
 		// Meant by none: it stays where beets has it.
-		"two forms of neither": {[2]string{twoSigns, upper}, oneSign, oneSign},
+		"two of another form and case": {[2]string{twoSigns, upper}, "bj\u00f6rk/Fog", "bj\u00f6rk/Fog"},
+		"other odd bytes":              {[2]string{"Air\xff/Fog", "Other/Fog"}, "Air\xfe/Fog", "Air\xfe/Fog"},
+		"odd bytes, capitals beside":   {[2]string{"Air\xff/Fog", "Other/Fog"}, "Air\xff/FOG", "Air\xff/Fog"},
 	} {
 		for i := range 2 {
 			disk := []string{one.disk[i], one.disk[1-i]}
@@ -111,6 +115,32 @@ func TestFromBeetsWhichFolder(t *testing.T) {
 			if notes != one.in+" 100|" {
 				t.Errorf("%s, order %d: notes %+q, %+q", name, i, notes, got)
 			}
+		}
+	}
+}
+
+// Of two albums of beets written another way than the disk, the one nearer to it
+// keeps its notes: another form is nearer than other capitals.
+func TestFromBeetsNearer(t *testing.T) {
+	for i, ids := range [][2]int{{1, 2}, {2, 1}} {
+		form, capitals := ids[0], ids[1]
+		got, notes := taken(t, []string{twoSigns}, beetsAlbum(form, 100)+beetsAlbum(capitals, 200)+
+			beetsItem(1, form, oneSign, 1, false)+beetsItem(2, capitals, "BJO\u0308RK/Fog", 2, true))
+		if want := twoSigns + " 100|"; notes != want {
+			t.Errorf("order %d: notes %+q, %+q", i, notes, got)
+		}
+	}
+}
+
+// Other capitals of some rows are still told once the rows are one album.
+func TestFromBeetsJoinedCapitals(t *testing.T) {
+	const upper = "BJO\u0308RK/Fog"
+	for i, folders := range [][2]string{{upper, twoSigns}, {twoSigns, upper}} {
+		got, _ := taken(t, []string{twoSigns}, beetsAlbum(1, 100)+
+			beetsItem(1, 1, folders[0], 1, false)+beetsItem(2, 1, folders[1], 2, false))
+		want := []library.Difference{{Folder: twoSigns, What: "folder", Beets: upper, Kontor: twoSigns}}
+		if !slices.Equal(got, want) {
+			t.Errorf("order %d: %+q", i, got)
 		}
 	}
 }
