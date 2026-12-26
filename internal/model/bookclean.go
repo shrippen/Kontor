@@ -78,23 +78,18 @@ func OneLine(text string) string {
 // blank is what words are parted by: spaces, and control signs with them.
 func blank(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }
 
-// The joiners and the vowel separator show nothing themselves, but Persian,
-// Hindi and Mongolian words and many an emoji are written with them.
-const nonJoiner, wordJoiner, vowelSeparator = '\u200c', '\u200d', '\u180e'
-
-// Tags after a black flag name whose flag it is, as England's.
-const blackFlag, firstTag, lastTag = '\U0001f3f4', '\U000e0020', '\U000e007f'
+// The joiners show nothing themselves, but Persian and Hindi words and many an
+// emoji are written with them.
+const nonJoiner, wordJoiner = '\u200c', '\u200d'
 
 // Visible is a foreign text in valid UTF-8 without the format signs (Cf):
 // zero-width spaces, soft hyphens, marks of direction. They make two titles
 // that look alike differ. The Arabic number signs are of the same kind but are
 // seen. A text with nothing to see is "".
 func Visible(text string) string {
-	seen, flag := false, false
+	seen := false
 	out := strings.Map(func(r rune) rune {
-		tag := flag && r >= firstTag && r <= lastTag
-		flag = r == blackFlag || tag && r != lastTag
-		joins := r == nonJoiner || r == wordJoiner || r == vowelSeparator || tag
+		joins := r == nonJoiner || r == wordJoiner
 		if unicode.Is(unicode.Cf, r) && !joins && !unicode.Is(unicode.Prepended_Concatenation_Mark, r) {
 			return -1
 		}
