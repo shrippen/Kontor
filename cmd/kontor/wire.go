@@ -253,7 +253,10 @@ func wireLibrary(d *sql.DB, dir string, folders files.Folders, rules *paths.Rule
 func wireBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, libraries change.Libraries, mb *musicbrainz.Client) (*books.Service, bookQueues, map[string]chan struct{}) {
 	queues := newBookQueues()
 	shelf := newBooks(d, dir, set, rules, libraries, queues, mb)
-	return shelf, queues, followBooks(libraries)
+	due := followBooks(libraries)
+	// The check of the originals orders the scan a change has not rung for.
+	shelf.UseRescan(func(library string) { ring(due[library]) })
+	return shelf, queues, due
 }
 
 // newLibraries wires a service for each library besides the music; all lock in

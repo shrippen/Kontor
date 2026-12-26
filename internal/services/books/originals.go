@@ -38,6 +38,8 @@ type backup struct {
 	checked progress // of the run that checks, see originals_check.go
 	// raw reads a file as it is, without decoding; a test may have it fail.
 	raw func(context.Context, files.Folders, model.Place) error
+	// rescan orders the scan of a library; nil: nobody reads them
+	rescan func(library string)
 }
 
 // UseOriginals has the originals in backup read and matched with the books.

@@ -2,7 +2,6 @@ package change
 
 import (
 	"errors"
-	"io/fs"
 
 	"kontor/internal/model"
 )
@@ -45,11 +44,8 @@ func (s *Service) Unfinished() (bool, error) {
 // open change nobody works on stays as it is, until the next one repairs it.
 func (s *Service) Running() (bool, error) {
 	err := s.writer.Idle()
-	switch {
-	case errors.Is(err, ErrBusy):
+	if errors.Is(err, ErrBusy) {
 		return true, nil
-	case errors.Is(err, fs.ErrNotExist):
-		return false, nil // no disk, so nobody writes
 	}
 	return false, err
 }

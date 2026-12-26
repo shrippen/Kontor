@@ -45,9 +45,6 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 	if err != nil {
 		return Result{}, err
 	}
-	// The check of the originals reads a library itself, beside the planned scan.
-	found.scanning.Lock()
-	defer found.scanning.Unlock()
 
 	found.scans.Add(1)
 	found.progress.set(Progress{Running: true})
