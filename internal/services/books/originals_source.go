@@ -3,9 +3,7 @@ package books
 import (
 	"cmp"
 	"path"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -46,8 +44,9 @@ type source struct {
 	asin   string
 	name   string   // authors and title as one key, or ""
 	folder string   // the key of authors and title the name of the entry gives
-	parts  []string // the parts, discs and volumes it names, see numbersOf
 	titles []string // keys to find candidates by
+	// numbers are those each of its sources names, see sameNumbers.
+	numbers [][]string
 }
 
 // sumUp sums an original up.
@@ -95,7 +94,7 @@ func (s *source) claim() {
 	if parted {
 		s.folder = nameKey(after, []string{before})
 	}
-	s.parts = s.partsNamed(entry)
+	s.numbers = s.numbered(entry)
 
 	// What the tags name goes before: the folder does not overrule them.
 	if parted && len(authors) == 0 && (title == "" || nameKey(title, []string{before}) == nameKey(after, []string{before})) {
@@ -119,102 +118,6 @@ func nameKey(title string, authors []string) string {
 func titleKey(title string) string {
 	name, _, _ := partMark.cut(title)
 	return name
-}
-
-// partsNamed are the parts, discs and volumes the original names, by its tags
-// and the name of its entry. All discs of a set, "CD 1" to "CD 3", name none.
-func (s *source) partsNamed(entry string) []string {
-	var titles []string
-	for _, said := range s.said {
-		titles = append(titles, said.Title)
-	}
-	tagged := numbersOf(volumeMarking, titles, "")
-	for i := 1; len(tagged) > 1 && slices.Contains(tagged, strconv.Itoa(i)); i++ {
-		if i == len(tagged) {
-			tagged = nil
-		}
-	}
-	return together(tagged, numbersOf(volumeMarking, nil, entry))
-}
-
-// samePart says whether an original and a book name the same parts and
-// volumes. The volume in the folder of a book, "Band 2 - 2021 - Fog", is how
-// Kontor files it: an original need not name it, but may not name another.
-func samePart(from source, card model.BookEntry) bool {
-	titles, folder := []string{card.Title}, path.Base(card.Folder)
-	unfiled := together(numbersOf(volumeMarking, titles, ""), numbersOf(partMarking, nil, folder))
-	return slices.Equal(from.parts, unfiled) || slices.Equal(from.parts, numbersOf(volumeMarking, titles, folder))
-}
-
-// together is both lists, each entry once.
-func together(a, b []string) []string {
-	out := append(slices.Clone(a), b...)
-	slices.Sort(out)
-	return slices.Compact(out)
-}
-
-// marking is how a kind of number is found: with a number, or by its word.
-type marking struct {
-	mark mark
-	word *regexp.Regexp
-}
-
-// volumeWords are for a volume of a series, besides those of a part.
-const volumeWords = partWords + `|folge|band|volume|vol\.?|episode|buch|book|#`
-
-var (
-	partMarking   = marking{mark: partMark, word: partWord}
-	volumeMarking = marking{mark: markOf(volumeWords), word: regexp.MustCompile(`(?i)(?:^|\P{L})(?:` + volumeWords + `)(?:\P{L}|$)`)}
-)
-
-// numbersOf are the numbers titles and the name of a folder name, each once.
-func numbersOf(by marking, titles []string, folder string) (out []string) {
-	for _, title := range titles {
-		out = append(out, by.numberIn(title, asTitle))
-	}
-	out = append(out, by.numberIn(folder, asFolder))
-	out = slices.DeleteFunc(out, func(number string) bool { return number == "" })
-	slices.Sort(out)
-	return slices.Compact(out)
-}
-
-// naming is what a text is: a title may name a part in words, "Part Two".
-type naming int
-
-const (
-	asTitle naming = iota
-	asFolder
-)
-
-// numberIn is all a name says of its place, "2/1" for "Saga Band 1 Teil 2". A
-// title that says more than can be read as a number stands for itself.
-func (m marking) numberIn(name string, kind naming) string {
-	var out []string
-	for {
-		no, rest := m.mark.strip(name)
-		if no == "" {
-			break
-		}
-		if number, err := strconv.Atoi(no); err == nil {
-			no = strconv.Itoa(number) // "01" is 1
-		}
-		out, name = append(out, strings.ToLower(no)), rest
-	}
-	if kind == asTitle && m.word.MatchString(name) {
-		out = append(out, oneName(name))
-	}
-	return strings.Join(out, "/")
-}
-
-// strip takes one number off a name, "" if it has none.
-func (m mark) strip(name string) (no, rest string) {
-	if found := m.last.FindStringSubmatch(name); found != nil {
-		return found[1] + found[2], strings.TrimSuffix(name, found[0])
-	}
-	if found := m.first.FindStringSubmatch(name); found != nil {
-		return found[1] + found[2], strings.TrimPrefix(name, found[0])
-	}
-	return "", name
 }
 
 // unfit is what keeps an original from being sure whatever the books are.

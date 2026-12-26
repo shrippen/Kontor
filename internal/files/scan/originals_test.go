@@ -92,9 +92,10 @@ func TestEstimated(t *testing.T) {
 	fragments := []string{"-movflags", "frag_keyframe", "-frag_duration", "500000"}
 	indexed := []string{"-movflags", "frag_keyframe+global_sidx", "-frag_duration", "500000"}
 	twice := []string{"-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono", "-map", "0:a", "-map", "1:a"}
-	// A box in "moov" that says it is longer than what holds it.
+	// The last box in "moov" says it is longer than "moov" is.
 	garbled := slices.Clone(m4a)
-	binary.BigEndian.PutUint32(garbled[bytes.Index(garbled, []byte("trak"))-4:], 1<<30)
+	size := garbled[bytes.LastIndex(garbled, []byte("udta"))-4:]
+	binary.BigEndian.PutUint32(size, binary.BigEndian.Uint32(size)+8)
 	// With chapters, a track of text beside that of sound.
 	chapters, err := os.ReadFile("../../testkit/testdata/silence.m4b")
 	if err != nil {

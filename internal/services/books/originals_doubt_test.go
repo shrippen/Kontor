@@ -19,11 +19,11 @@ func TestMatchBeside(t *testing.T) {
 		"Sea.iso": false, "Sea.tgz": false, "Sea.r00": false, "Sea.zip.001": false, "Sea.crdownload": false,
 		"Sea.mp3.bak": false, "Sea.epub": false, "Sea": false, ".hidden": false, "CD1/.Sea.tmp": false,
 	} {
-		one := sounding("x", fog(), fogParts...)
+		one := sounding("q", fog(), fogParts...)
 		one.Files = append(one.Files, model.OriginalFile{File: model.File{Name: name, Size: 4 << 10}})
-		want := "x unsure unheard Ann Lee/Fog"
+		want := "q unsure unheard Ann Lee/Fog"
 		if sure {
-			want = "x sure  Ann Lee/Fog"
+			want = "q sure  Ann Lee/Fog"
 		}
 		if got := toldMatches(match([]model.Original{one}, []shelved{fogM4B}, allRead)); !slices.Equal(got, []string{want}) {
 			t.Errorf("%s: %q, want %q", name, got, want)
@@ -31,7 +31,7 @@ func TestMatchBeside(t *testing.T) {
 	}
 
 	// A file of that name too large for what macOS leaves is something else.
-	one := sounding("x", fog(), fogParts...)
+	one := sounding("q", fog(), fogParts...)
 	one.Files = append(one.Files, model.OriginalFile{File: model.File{Name: "._Sea.mp3", Size: 1 << 20}})
 	if got := match([]model.Original{one}, []shelved{fogM4B}, allRead)[0]; got.Why != WhyUnheard {
 		t.Errorf("large: %+v", got)
@@ -67,7 +67,7 @@ func TestMatchProofs(t *testing.T) {
 			book = book.chaptered(fogParts...)
 		}
 
-		got := match([]model.Original{sounding("x", said, fogParts...)}, []shelved{book, m4bBook("Cy Orr/Sea", 2*fogLength).asin(asinSea)}, allRead)[0]
+		got := match([]model.Original{sounding("q", said, fogParts...)}, []shelved{book, m4bBook("Cy Orr/Sea", 2*fogLength).asin(asinSea)}, allRead)[0]
 		if why := string(got.Why); got.Kind == MatchSure && want != "sure" || got.Kind != MatchSure && why != want {
 			t.Errorf("%s: %s %s, want %s", key, got.Kind, why, want)
 		}
@@ -79,7 +79,7 @@ func (b shelved) titled(title string) shelved { b.card.Title = title; return b }
 
 // discs is an original of one file for each of these titles.
 func discs(titles ...string) model.Original {
-	out := sounding("x", model.BookSaid{}, fogParts[:len(titles)]...)
+	out := sounding("q", model.BookSaid{}, fogParts[:len(titles)]...)
 	for i, title := range titles {
 		out.Files[i].Said = model.BookSaid{Title: title, Authors: []string{"Ann Lee"}, ASIN: asinFog}
 	}
@@ -129,7 +129,7 @@ func TestMatchNumbers(t *testing.T) {
 func TestMatchVolumeFolder(t *testing.T) {
 	book := m4bBook("Ann Lee/Fog", fogLength-9*time.Minute).titled("Fog").asin(asinFog)
 	book.card.Folder = "Ann Lee/Water/Band 2 - 2021 - Fog {Bob Ray}"
-	for entry, sure := range map[string]bool{"x": true, "Band 2 - Fog": true, "Band 3 - Fog": false} {
+	for entry, sure := range map[string]bool{"q": true, "Band 2 - Fog": true, "Band 3 - Fog": false} {
 		one := discs("Fog", "Fog")
 		one.Name = entry
 		if got := match([]model.Original{one}, []shelved{book}, allRead)[0]; (got.Kind == MatchSure) != sure || !sure && got.Why != WhyConflict {
