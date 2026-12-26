@@ -28,12 +28,6 @@ const (
 	unheardAgain = time.Hour
 )
 
-// Tags of a release that tell it apart and model names no constant for.
-const (
-	tagCatalogNumber = "CATALOGNUMBER"
-	tagMedia         = "MEDIA"
-)
-
 // Printer takes the fingerprint of an audio file and tells how long it
 // plays; "" for a file it cannot decode.
 type Printer interface {
@@ -160,7 +154,7 @@ func described(c model.Candidate, tags model.Tags) model.Candidate {
 	c.Year = wrkit.Year(tags, model.TagDate)
 	c.Country = wrkit.Get(tags, model.TagReleaseCountry)
 	c.Label = wrkit.Get(tags, model.TagLabel)
-	c.CatalogNumber = wrkit.Get(tags, tagCatalogNumber)
-	c.Format = wrkit.Get(tags, tagMedia)
+	c.CatalogNumber = wrkit.Get(tags, model.TagCatalogNumber)
+	c.Format = wrkit.Get(tags, model.TagMedia)
 	return c
 }
