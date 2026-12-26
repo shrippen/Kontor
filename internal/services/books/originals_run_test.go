@@ -277,11 +277,32 @@ func TestRetireAllChanging(t *testing.T) {
 	}
 }
 
+// locking tells of each time the lock of the writer is taken.
+type locking struct {
+	change.Writer
+	locked func()
+}
+
+func (l locking) Lock() (func(), error) {
+	l.locked()
+	return l.Writer.Lock()
+}
+
 // Stop lets the original it is at go, and no other.
 func TestRetireAllStopped(t *testing.T) {
 	w := many(t)
+	locks := 0
+	for name, lib := range w.s.shelves {
+		writer := locking{Writer: apply.New(lib.Folders, apply.Writable), locked: func() {
+			// The second is within Fog, before its files are read.
+			if locks++; locks == 2 {
+				w.care.StopRetiring()
+			}
+		}}
+		lib.Changes = change.New(w.logs[name], lib.Marks, writer, lib.Folders)
+		lib.Changes.Guard(w.s.mayStore)
+	}
 	w.serve()
-	w.during(func(int) error { w.care.StopRetiring(); return nil })
 	if got := w.run(t, w.picks(t, "Fog", "Sea")); got != "1 of 2" {
 		t.Error(got)
 	}
