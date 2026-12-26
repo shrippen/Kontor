@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -35,10 +34,6 @@ const (
 	// chaptersOff is how far apart the lengths of the sound may be: more is
 	// another edition, or an intro more, and the chapters begin elsewhere.
 	chaptersOff = 2 * time.Second
-	// mp3Padding is the silence an encoder adds to an mp3, at most about: its
-	// length counts it, though players and the joining leave it out. In a book
-	// of 105 files it came to 4 s.
-	mp3Padding  = 60 * time.Millisecond
 	maxChapters = 2000
 	maxAddress  = 1000 // characters
 )
@@ -125,17 +120,7 @@ func cleanChapters(found []model.Chapter, length time.Duration) *model.BookChapt
 
 // chaptersFit says whether chapters are for the sound of the files.
 func chaptersFit(book model.WaitingBook, chapters *model.BookChapters) bool {
-	if !joins(book) || chapters == nil {
-		return false
-	}
-	var padding time.Duration
-	for _, file := range book.Files {
-		if strings.EqualFold(path.Ext(file.Name), ".mp3") {
-			padding += mp3Padding
-		}
-	}
-	more := chapters.Length - book.Length
-	return more <= chaptersOff && more >= -chaptersOff-padding &&
+	return joins(book) && chapters != nil && (chapters.Length-book.Length).Abs() <= chaptersOff &&
 		chapters.Chapters[len(chapters.Chapters)-1].Start < book.Length
 }
 

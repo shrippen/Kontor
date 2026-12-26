@@ -241,24 +241,6 @@ func TestAudibleChapters(t *testing.T) {
 	}
 }
 
-// The length of each mp3 counts the silence its encoder added, so the files
-// may last that much longer than the sound of Audible (#259).
-func TestChaptersPadding(t *testing.T) {
-	w, answers := asking(t)
-	answers.parts = []model.Chapter{{Title: "Dawn"}}
-	book := w.arrival(t, fogFolder)
-	least := book.Length - chaptersOff - time.Duration(book.Audio)*mp3Padding
-
-	answers.sound = least
-	if found := w.asked(t, fogBook, cleanFog.ASIN); found.ChapterChoice() == nil {
-		t.Error("not offered for the silence of the encoder")
-	}
-	answers.sound = least - time.Millisecond
-	if found := w.asked(t, fogBook, cleanFog.ASIN); found.ChapterChoice() != nil {
-		t.Error("offered for more than the encoder adds")
-	}
-}
-
 func TestCleanChapters(t *testing.T) {
 	for name, bad := range map[string][]model.Chapter{
 		"none":         nil,

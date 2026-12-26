@@ -1282,7 +1282,7 @@ arrival.data.failed.odd: "%s names some, but no m4b can hold them so, for exampl
 arrival.data.failed.picture: "The picture is too big, neither JPEG nor PNG, or at a foreign address."
 arrival.data.nocover: Cover missing (%s).
 arrival.data.nochapters: The chapters of %s are missing.
-arrival.data.misfit: "The chapters of %s are for a recording of %s, your files last %s. Kontor offers them only if the two are at most two seconds apart (with many MP3 a little more, as their length counts silence) and each chapter begins before the end."
+arrival.data.misfit: "The chapters of %s are for a recording of %s, your files last %s. Kontor offers them only if the two are at most two seconds apart and each chapter begins before the end."
 arrival.data.files: From the files
 arrival.data.taken: "Taken from: %s"
 arrival.data.own.cover: Take the cover of the files

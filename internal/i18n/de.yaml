@@ -1282,7 +1282,7 @@ arrival.data.failed.odd: "%s nennt welche, aber sie passen so in keine m4b, etwa
 arrival.data.failed.picture: "Das Bild ist zu groß, kein JPEG oder PNG oder liegt an einer fremden Adresse."
 arrival.data.nocover: Cover fehlt (%s).
 arrival.data.nochapters: Die Kapitel von %s fehlen.
-arrival.data.misfit: "Die Kapitel von %s sind für eine Aufnahme von %s, deine Dateien dauern %s. Kontor bietet sie nur an, wenn beides höchstens zwei Sekunden auseinanderliegt (bei vielen MP3 etwas mehr, deren Länge zählt Stille mit) und jedes Kapitel vor dem Ende beginnt."
+arrival.data.misfit: "Die Kapitel von %s sind für eine Aufnahme von %s, deine Dateien dauern %s. Kontor bietet sie nur an, wenn beides höchstens zwei Sekunden auseinanderliegt und jedes Kapitel vor dem Ende beginnt."
 arrival.data.files: Aus den Dateien
 arrival.data.taken: "Übernommen: %s"
 arrival.data.own.cover: Cover der Dateien nehmen
