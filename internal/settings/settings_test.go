@@ -2,6 +2,7 @@ package settings
 
 import (
 	"maps"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -284,6 +285,40 @@ func TestLibraryInbox(t *testing.T) {
 	} {
 		if _, err = load(t, folders+entry("novels", "/b/"+a)+entry("plays", "/c/"+b)); err == nil || !strings.Contains(err.Error(), "novels and plays") {
 			t.Errorf("%+q and %+q: %v", a, b, err)
+		}
+	}
+}
+
+// Trusted proxies are addresses or networks, none by default; what is
+// neither, or would trust everyone, is refused.
+func TestTrustedProxies(t *testing.T) {
+	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
+	set, err := load(t, folders)
+	if err != nil || len(set.Proxies()) != 0 {
+		t.Errorf("default: %v %v", set.Proxies(), err)
+	}
+
+	set, err = load(t, folders+"trusted_proxies: [172.18.0.0/16, 172.19.3.4/16, 192.0.2.7, \"::1\", \"fd00::/8\"]\n")
+	want := []netip.Prefix{netip.MustParsePrefix("172.18.0.0/16"), netip.MustParsePrefix("172.19.0.0/16"),
+		netip.MustParsePrefix("192.0.2.7/32"), netip.MustParsePrefix("::1/128"), netip.MustParsePrefix("fd00::/8")}
+	if err != nil || !slices.Equal(set.Proxies(), want) {
+		t.Errorf("%v %v, want %v", set.Proxies(), err, want)
+	}
+
+	for entry, says := range map[string]string{
+		"caddy":               "need an address or a network",
+		`""`:                  "need an address or a network",
+		"172.18.0.0/33":       "need an address or a network",
+		"172.18.0.2:80":       "need an address or a network",
+		`"fe80::1%eth0"`:      "need an address or a network",
+		`"::ffff:172.18.0.2"`: "need an address or a network",
+		"0.0.0.0/0":           "would trust every address",
+		`"::/0"`:              "would trust every address",
+		"10.1.2.3/0":          "would trust every address",
+	} {
+		_, err := load(t, folders+"trusted_proxies: ["+entry+"]\n")
+		if err == nil || !strings.Contains(err.Error(), "trusted_proxies: ") || !strings.Contains(err.Error(), says) {
+			t.Errorf("%s: %v", entry, err)
 		}
 	}
 }
