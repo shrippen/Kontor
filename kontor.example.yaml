@@ -10,8 +10,9 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # each book. Without it Kontor knows none. It lies in none of the other folders
 # and holds none. A library of audiobooks only moves files from there to its
 # trash, and back to undo that; while it does, names beginning .kontor- lie
-# there, and go again. Nothing in the pages does so yet. In Docker it needs a
-# volume.
+# there, and go again. The maintenance of the audiobooks leads to "Originale",
+# which checks them and moves one at a press of its button. In Docker it needs
+# a volume.
 # backup: /mnt/blackmesa/Audio/AudiobooksImport/backup
 
 # More libraries beside this music, each with a folder and a trash of its own;
