@@ -45,8 +45,8 @@ type source struct {
 	name   string   // authors and title as one key, or ""
 	folder string   // the key of authors and title the name of the entry gives
 	titles []string // keys to find candidates by
-	// numbers are those each of its sources names, see sameNumbers.
-	numbers [][]string
+	// texts are its sources, whose numbers must be the book's, see sameNumbers.
+	texts []string
 }
 
 // sumUp sums an original up.
@@ -94,7 +94,7 @@ func (s *source) claim() {
 	if parted {
 		s.folder = nameKey(after, []string{before})
 	}
-	s.numbers = s.numbered(entry)
+	s.texts = s.named(entry)
 
 	// What the tags name goes before: the folder does not overrule them.
 	if parted && len(authors) == 0 && (title == "" || nameKey(title, []string{before}) == nameKey(after, []string{before})) {

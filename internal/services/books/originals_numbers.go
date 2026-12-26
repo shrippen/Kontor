@@ -21,13 +21,18 @@ import (
 // Each source of the original (the title in the tags, the name of the entry)
 // must stand in one source of the book, in its order: its title, the title with
 // its place in the series, its folder. Each number of the title must be named by
-// the original. The discs of a whole set are no numbers.
+// the original. The discs of a whole set are no numbers. A disc or a part the
+// original names beyond that must be named by the title of the book: "Fog (CD 1)"
+// is not all of "Fog" in ".../Band 1 - Fog".
 
 // ordinalStems take these endings in German, "zweiter".
 var (
 	ordinalStems   = []string{"erst", "zweit", "dritt", "viert", "fünft", "sechst", "siebt", "acht", "neunt", "zehnt", "elft", "zwölft"}
 	ordinalEndings = []string{"e", "er", "es", "en"}
 )
+
+// seventhStem is the second stem of 7, "siebenter".
+const seventhStem, seventh = "siebent", "7"
 
 // spelledNumbers are the numbers in words, ordinals too, up to twelve.
 var spelledNumbers = func() map[string]string {
@@ -46,6 +51,9 @@ var spelledNumbers = func() map[string]string {
 			out[stem+ending] = strconv.Itoa(i + 1)
 		}
 	}
+	for _, ending := range ordinalEndings {
+		out[seventhStem+ending] = seventh
+	}
 	for i, roman := range romans[1:] {
 		out[roman] = strconv.Itoa(i + 1)
 	}
@@ -55,10 +63,14 @@ var spelledNumbers = func() map[string]string {
 // leadingZeros are those before a number: "007b" is "7b".
 var leadingZeros = regexp.MustCompile(`(^|\D)0+(\d)`)
 
+// gluedDisc is a disc written as one word, "cd1".
+var gluedDisc = regexp.MustCompile(`^(?:` + discWords + `)(\d+)$`)
+
 // numbersIn are the words of a text that are a number or have digits, in order.
 func numbersIn(text string) (out []string) {
 	words := strings.FieldsFunc(model.AnyCaseForm(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
 	for _, word := range words {
+		word = gluedDisc.ReplaceAllString(word, "$1")
 		if number, ok := spelledNumbers[word]; ok {
 			out = append(out, number)
 		} else if strings.ContainsFunc(word, unicode.IsNumber) {
@@ -68,11 +80,33 @@ func numbersIn(text string) (out []string) {
 	return out
 }
 
-// numbered are the numbers of each source of an original.
-func (s *source) numbered(entry string) [][]string {
-	out := [][]string{numbersIn(entry)}
-	for _, title := range withoutDiscs(s.said) {
-		out = append(out, numbersIn(title))
+// named are the sources of an original: the name of its entry and the titles
+// of its files.
+func (s *source) named(entry string) []string {
+	return append([]string{entry}, withoutDiscs(s.said)...)
+}
+
+// numberMarks find the numbers behind and before one of some words, wherever they
+// stand: "2" in "Fog - CD 2 - Ice" and in "Fog, 2. CD".
+type numberMarks [2]*regexp.Regexp
+
+func marksOf(words string) numberMarks {
+	const word = `([\p{L}\p{N}]+)`
+	return numberMarks{
+		regexp.MustCompile(`(?i)(?:^|\P{L})(?:` + words + `)[ ._-]*` + word),
+		regexp.MustCompile(`(?i)` + word + `\.?[ ._-]*(?:` + words + `)(?:\P{L}|$)`),
+	}
+}
+
+// discMarks and partMarks: a disc is not a part, so each has its own.
+var discMarks, partMarks = marksOf(discWords), marksOf(`teil|part|pt`)
+
+// in are the numbers a text marks as such.
+func (m numberMarks) in(text string) (out []string) {
+	for _, by := range m {
+		for _, found := range by.FindAllStringSubmatch(text, -1) {
+			out = append(out, numbersIn(found[1])...)
+		}
 	}
 	return out
 }
@@ -140,15 +174,33 @@ func sameNumbers(from source, card model.BookEntry) bool {
 		place = numbersIn(card.Series[0].Part)
 	}
 	book := [][]string{title, slices.Concat(title, place), numbersIn(path.Base(card.Folder))}
-	for _, named := range from.numbers {
+	var numbers [][]string
+	for _, text := range from.texts {
+		named := numbersIn(text)
 		if !slices.ContainsFunc(book, func(of []string) bool { return inOrderIn(named, of) }) {
 			return false
 		}
+		if !sameMarks(text, card.Title) {
+			return false
+		}
+		numbers = append(numbers, named)
 	}
 
 	for _, number := range title {
 		often := times(title, number)
-		if !slices.ContainsFunc(from.numbers, func(named []string) bool { return times(named, number) >= often }) {
+		if !slices.ContainsFunc(numbers, func(named []string) bool { return times(named, number) >= often }) {
+			return false
+		}
+	}
+	return true
+}
+
+// sameMarks says whether the title of a book names each disc and part a text of
+// an original does.
+func sameMarks(text, title string) bool {
+	for _, marks := range []numberMarks{discMarks, partMarks} {
+		in := marks.in(title)
+		if slices.ContainsFunc(marks.in(text), func(no string) bool { return !slices.Contains(in, no) }) {
 			return false
 		}
 	}

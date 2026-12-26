@@ -97,6 +97,31 @@ var numberCases = map[string]numbered{
 	"the same ordinal":     {titles: both("Fog, Zweiter Teil"), book: "Fog, Teil 2", asin: true, sure: true},
 	"an ordinal in digits": {titles: both("Fog, 2nd Part"), book: "Fog", asin: true},
 
+	// A disc or a part is explained by the title of the book only, not by its
+	// place in the series or its folder.
+	"disc one, volume one":   {titles: both("Fog (CD 1)"), book: "Fog", folder: "Band 1 - 2021 - Fog"},
+	"disc two, volume two":   {titles: both("Fog (CD 2)"), book: "Fog", folder: "Band 2 - 2021 - Fog"},
+	"disc one, volume two":   {titles: both("Fog (CD 1)"), book: "Fog", folder: "Band 2 - 2021 - Fog"},
+	"disc one of volume one": {titles: both("Saga Band 1 (CD 1)"), book: "Saga Band 1", folder: "Band 1 - 2021 - Saga Band 1"},
+	"disc one, in series":    {titles: both("Saga Band 1 (CD 1)"), book: "Saga Band 1", volume: "1"},
+	"a disc in the entry":    {titles: both("Saga Folge 1"), entry: "Saga Folge 1 (CD 1)", book: "Saga Folge 1", volume: "1"},
+	"a disc within":          {titles: both("Fog - CD 1 - Ice"), asin: true, book: "Fog - Ice 1", folder: "Band 1 - 2021 - Fog"},
+	"a disc, not a part":     {titles: both("Fog (CD 1)"), asin: true, book: "Fog, Teil 1"},
+	"a part, volume one":     {titles: both("Fog Teil 1"), asin: true, book: "Fog", folder: "Band 1 - 2021 - Fog"},
+	"the disc of the title":  {titles: both("Fog (CD1)"), book: "Fog (CD 1)", sure: true},
+
+	// Written together.
+	"glued discs":        {titles: []string{"Fog CD1", "Fog CD2"}, book: "Fog", sure: true},
+	"glued, in brackets": {titles: []string{"Fog (CD1)", "Fog (CD2)"}, book: "Fog", sure: true},
+
+	// What is no set.
+	"a disc zero":            {titles: []string{"Fog (CD 0)", "Fog (CD 2)"}, book: "Fog", asin: true},
+	"discs of unlike titles": {titles: []string{"Fog (CD 1)", "Fog (CD 2, Whole)"}, book: "Fog", asin: true},
+	"once of twice":          {titles: both("Saga 1"), book: "Saga 1, Teil 1", asin: true},
+
+	"the seventh":      {titles: both("Fog, Siebenter Teil"), book: "Fog", asin: true},
+	"the seventh, too": {titles: both("Fog, Siebente Folge"), book: "Fog, Folge 7", asin: true, sure: true},
+
 	// A number within a name, wherever it stands.
 	"a folder within":          {titles: both("Saga Folge 1"), entry: "Saga - Folge 2 - Ice", book: "Saga Folge 1", asin: true},
 	"a folder within, by name": {titles: both("Saga"), entry: "Saga - Folge 2 - Ice", book: "Saga", folder: "Band 1 - 2021 - Saga"},
