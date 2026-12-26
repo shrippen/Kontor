@@ -68,6 +68,8 @@ type Settings struct {
 	// Trash must be outside of the library; on another file system it needs
 	// rsync.
 	Trash string `yaml:"trash"`
+	// Backup holds the originals of audiobooks, "" for none; see checkBackup.
+	Backup string `yaml:"backup"`
 	// Libraries are those besides the music (G-01).
 	Libraries []Library `yaml:"libraries"`
 	// ReadOnly keeps every music file as it is. On until switched off.
@@ -251,7 +253,7 @@ func Load(configDir string) (Settings, error) {
 	if err := dec.Decode(&set); err != nil && !errors.Is(err, io.EOF) {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
-	if err := set.check(); err != nil {
+	if err := errors.Join(set.check(), set.checkBackup(configDir)); err != nil {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
 	return set, nil
@@ -314,8 +316,8 @@ func (s Settings) checkLibraries() error {
 		folders[string(root)] = path
 	}
 
-	names, inboxes := map[string]bool{}, map[string]string{}
-	for _, library := range s.Libraries {
+	names := map[string]bool{}
+	for i, library := range s.Libraries {
 		if strings.TrimSpace(library.Name) == "" {
 			return errors.New("libraries: each needs a name")
 		}
@@ -329,12 +331,9 @@ func (s Settings) checkLibraries() error {
 		if !slices.Contains(model.AudibleShops, library.Shop()) {
 			return fmt.Errorf("libraries: %s: audible: one of %s, got %q", library.Name, strings.Join(model.AudibleShops, ", "), library.Audible)
 		}
-		// Without case: a file system may treat both as one folder.
-		inbox := strings.ToLower(library.Inbox())
-		if other, taken := inboxes[inbox]; taken {
+		if other := sharingInbox(library, s.Libraries[:i]); other != "" {
 			return fmt.Errorf("libraries: %s and %s: their folders need different names, as both would take their books from %s of the inbox", other, library.Name, library.Inbox())
 		}
-		inboxes[inbox] = library.Name
 		for root, path := range s.FoldersOf(library) {
 			if root != model.RootInbox {
 				folders[fmt.Sprintf("libraries: %s: %s", library.Name, root)] = path
@@ -342,6 +341,17 @@ func (s Settings) checkLibraries() error {
 		}
 	}
 	return checkFolders(folders)
+}
+
+// sharingInbox is the name of one of others whose folder of the inbox is that of
+// library too, or "". Without case and Unicode form: a file system may treat
+// both as one folder.
+func sharingInbox(library Library, others []Library) string {
+	i := slices.IndexFunc(others, func(other Library) bool { return model.SameAnyCase(other.Inbox(), library.Inbox()) })
+	if i < 0 {
+		return ""
+	}
+	return others[i].Name
 }
 
 // checkAgain takes the waits between the searches of prepare.

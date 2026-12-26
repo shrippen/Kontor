@@ -9,6 +9,7 @@ place.inbox: Inbox
 place.trash: Trash
 place.staging: Work folder
 place.work: Work folder
+place.backup: Originals
 block.know: "Good to know: %s"
 block.toinbox: Go to the inbox
 wall.reset: Reset the filters
@@ -1055,6 +1056,7 @@ fetch.why.unusable: "no plugin can fetch this"
 fetch.why.key: "the stored sign-in cannot be read"
 fetch.why.have: "already there: %s"
 fetch.why.handover: "not handed over: %s"
+fetch.why.dropped: "message not shown, it might hold a key from the address"
 entry.title: Enter at MusicBrainz
 entry.step.sources: "Sources"
 entry.step.choices: "Differences"

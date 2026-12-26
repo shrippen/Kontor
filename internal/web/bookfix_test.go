@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -61,8 +62,6 @@ func fixingBy(t *testing.T, texts map[string]string, where *paths.Rules) (server
 	keep(t, bookServices, d, service)
 	keep(t, lookQueues, service, looks)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
 	held := make(chan struct{})
 	// Without begin it ends with the test: a job that waits on keeps all of it.
 	wait := func(ctx context.Context) error {
@@ -75,15 +74,28 @@ func fixingBy(t *testing.T, texts map[string]string, where *paths.Rules) (server
 	if err := queue.Add(jobs.Job{Kind: "test", Run: wait}); err != nil {
 		t.Fatal(err)
 	}
-	go queue.Serve(ctx)
-	go looks.Serve(ctx)
-	for !queue.Serving() || !looks.Serving() {
-		time.Sleep(time.Millisecond)
-	}
+	work(t, queue, looks)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)), testkit.Folders(t), nil)
 	libraries[in][name] = changes
 	keep(t, inboxes, server, in)
 	return server, service, func() { close(held) }, root
+}
+
+// work has queues run their jobs until the test ends. It waits for the last
+// one: a job still writing keeps the folders of the test from being cleared.
+func work(t *testing.T, queues ...*jobs.Queue) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	var running sync.WaitGroup
+	t.Cleanup(func() { cancel(); running.Wait() })
+	for _, queue := range queues {
+		running.Go(func() { queue.Serve(ctx) })
+	}
+	for _, queue := range queues {
+		for !queue.Serving() {
+			time.Sleep(time.Millisecond)
+		}
+	}
 }
 
 // lookQueues holds the queue of each service that fixes for its looks around the books.

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	"kontor/internal/model"
 )
@@ -77,7 +76,7 @@ func (s *Service) keepUnseen(ctx context.Context, units map[string]unit, err err
 			why = unseenIn(model.LaneAuto, err)
 		}
 		for folder, one := range units {
-			if one.err != nil && strings.EqualFold(folder, lib.Inbox) {
+			if one.err != nil && model.SameAnyCase(folder, lib.Inbox) {
 				why = unseenIn(folder, one.err)
 			}
 		}

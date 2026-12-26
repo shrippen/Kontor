@@ -18,7 +18,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"go.senan.xyz/taglib"
 	"golang.org/x/sys/unix"
@@ -63,6 +62,7 @@ var (
 	ErrOdd    = errors.New("this file has a tag that writing would change, double or lose")
 	ErrFolder = errors.New("music folder is not there")
 	errWork   = errors.New("the folder of joined books is only copied from")
+	errBackup = errors.New("a file of backup only goes to the trash and back")
 )
 
 // Mode is the read-only switch.
@@ -139,11 +139,11 @@ func (w *Writer) probe() error {
 	return w.Trashable(model.RootLibrary)
 }
 
-// there checks that all folders are there, but for that of the joined books:
-// taking a book back does not need it.
+// there checks that all folders are there, but for those of the joined books
+// and of the originals: storing and taking a book back need neither.
 func (w *Writer) there() error {
 	for root, dir := range w.folders {
-		if root == model.RootWork {
+		if root == model.RootWork || root == model.RootBackup {
 			continue
 		}
 		info, err := os.Stat(dir)
@@ -259,6 +259,9 @@ func movable(path string, to model.Root) error {
 // written is Status of a write step: it has no source, FromSum is the hash
 // of the content.
 func (w *Writer) written(step model.Step) (Status, error) {
+	if err := keepsBackup(step); err != nil {
+		return "", err
+	}
 	to, err := w.folders.Abs(step.To)
 	if err != nil {
 		return "", err
@@ -378,6 +381,9 @@ func (w *Writer) ends(step model.Step) (from, to string, err error) {
 	if taken || step.To.Root == model.RootWork {
 		return "", "", fmt.Errorf("%w: %s", errWork, step.To)
 	}
+	if err := keepsBackup(step); err != nil {
+		return "", "", err
+	}
 	if from, err = w.folders.Abs(step.From); err != nil {
 		return "", "", err
 	}
@@ -385,6 +391,21 @@ func (w *Writer) ends(step model.Step) (from, to string, err error) {
 		return "", "", err
 	}
 	return from, to, nil
+}
+
+// keepsBackup refuses any step from or to backup but a move to the trash or,
+// to take that back, from it.
+func keepsBackup(step model.Step) error {
+	from, to := step.From.Root, step.To.Root
+	if from != model.RootBackup && to != model.RootBackup {
+		return nil
+	}
+	out := from == model.RootBackup && to == model.RootTrash
+	back := from == model.RootTrash && to == model.RootBackup
+	if step.Kind == model.StepMove && (out || back) {
+		return nil
+	}
+	return fmt.Errorf("%w: %s %s to %s", errBackup, step.Kind, step.From, step.To)
 }
 
 // hasSum says whether the file at path has this hash. A pipe or the like that
@@ -650,7 +671,7 @@ func held(err error) bool {
 
 func (w *Writer) isLane(dir string) bool {
 	return filepath.Dir(dir) == w.folders[model.RootInbox] ||
-		slices.ContainsFunc(w.lanes, func(lane string) bool { return strings.EqualFold(lane, dir) })
+		slices.ContainsFunc(w.lanes, func(lane string) bool { return model.SameAnyCase(lane, dir) })
 }
 
 // rename never replaces a file. Network file systems lack the flag for it;
