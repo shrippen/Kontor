@@ -92,14 +92,14 @@ func (s *Service) namesAsThere(mode PreviewMode, old string, release model.Relea
 }
 
 // placed adds to an import what it does with the album in old.
-func (s *Service) placed(planned model.Change, mode PreviewMode, old string, album *joined) (model.Change, error) {
+func (s *Service) placed(ctx context.Context, planned model.Change, mode PreviewMode, old string, album *joined) (model.Change, error) {
 	if album != nil {
 		planned.Joins = album.audio
 	}
 	if mode != PreviewReplace {
 		return planned, nil
 	}
-	return s.replacing(planned, old)
+	return s.replacing(ctx, planned, old)
 }
 
 // join reads the album in folder from its files and keeps the wishes for

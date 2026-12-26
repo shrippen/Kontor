@@ -223,7 +223,7 @@ func TestSplitRefusesAtRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.split(found[mix]); !errors.Is(err, ErrMoved) {
+	if _, err := w.split(context.Background(), found[mix]); !errors.Is(err, ErrMoved) {
 		t.Errorf("split: %v, want ErrMoved", err)
 	}
 
