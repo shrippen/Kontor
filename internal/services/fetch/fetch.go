@@ -305,7 +305,7 @@ func short(text string) string {
 			return ' '
 		}
 		return r
-	}, strings.ToValidUTF8(text, ""))
+	}, model.Visible(text))
 	if model.Shorten(text, maxShown) != text {
 		return model.Shorten(text, maxShown-1) + "…"
 	}
