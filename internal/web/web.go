@@ -130,7 +130,7 @@ func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, pas
 	s.arrivalRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
-	return limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout)
+	return guarded(limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout))
 }
 
 // parse reads every page together with the frame around it, once: they are part
