@@ -2,7 +2,6 @@ package inbox
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -143,7 +142,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	switch {
 	case ctx.Err() != nil:
 		return notAsked, ctx.Err()
-	case errors.As(err, new(*folderError)):
+	case folderFault(err):
 		f.Problem, out = problemOf(err), notAsked
 	case err != nil:
 		slog.Warn("search inbox folder again", "folder", f.Folder, "err", err)

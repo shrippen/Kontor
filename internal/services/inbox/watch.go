@@ -282,7 +282,7 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 	switch {
 	case ctx.Err() != nil:
 		return notAsked, ctx.Err()
-	case errors.As(err, new(*folderError)):
+	case folderFault(err):
 		found.Problem, out = problemOf(err), notAsked // e.g. no audio files, a file not readable
 	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)

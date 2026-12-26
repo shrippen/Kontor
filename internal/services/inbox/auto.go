@@ -259,7 +259,7 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 	case err == nil:
 		slog.Info("album "+what+" done", "folder", f.Folder)
 		return nil
-	case again == retryLater && errors.As(err, new(*outsideError)) && !lasting(err):
+	case again == retryLater && transient(err):
 		slog.Warn(what+" an album; trying again later", "folder", f.Folder, "err", err)
 		return nil
 	}

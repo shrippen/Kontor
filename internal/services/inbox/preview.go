@@ -16,7 +16,8 @@ func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin 
 
 // look searches for a folder with the source stored for it.
 func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]model.Candidate, seen, error) {
-	return s.prep.look(ctx, folder, s.pageOf(folder), fresh)
+	source, unread := s.pageOf(folder)
+	return s.prep.look(ctx, folder, source, unread, fresh)
 }
 
 // Search finds the releases an inbox folder may be, by the album artist

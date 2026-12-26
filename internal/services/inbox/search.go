@@ -41,7 +41,7 @@ func (p *planner) partsOf(folder string, tracks []model.Track) ([]model.Group, e
 }
 
 // look is Search that also tells what the folder holds.
-func (p *planner) look(ctx context.Context, folder string, page sourcePage, fresh freshness) ([]model.Candidate, seen, error) {
+func (p *planner) look(ctx context.Context, folder string, source string, unread error, fresh freshness) ([]model.Candidate, seen, error) {
 	found, err := p.album(folder)
 	if err != nil {
 		return nil, seen{}, &folderError{err}
@@ -58,7 +58,7 @@ func (p *planner) look(ctx context.Context, folder string, page sourcePage, fres
 	}
 	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
 	// Tags without names are no search, but the sound may still be known.
-	candidates, err := p.candidates(ctx, folder, page, query, fresh)
+	candidates, err := p.candidates(ctx, folder, source, unread, query, fresh)
 	nameless := errors.Is(err, errNoNames)
 	if err != nil && !nameless {
 		return nil, info, err

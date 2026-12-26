@@ -16,24 +16,18 @@ import (
 // can still name a release.
 var errNoNames = errors.New("the tags name no album or no artist")
 
-// sourcePage is the page a folder comes from, as the Service read it. A
-// failure to read it counts once the search asks for releases, not before.
-type sourcePage struct {
-	address string // "": none is known
-	err     error
-}
-
 // candidates asks MusicBrainz for the releases linked to the folder's
 // source, then for those of the names in its tags. An address MusicBrainz
-// refuses costs only its own releases.
-func (p *planner) candidates(ctx context.Context, folder string, page sourcePage, query model.Query, fresh freshness) ([]model.Candidate, error) {
-	if page.err != nil {
-		return nil, page.err
+// refuses costs only its own releases. unread says why source could not be
+// read; it counts once the search asks for releases, not before.
+func (p *planner) candidates(ctx context.Context, folder string, source string, unread error, query model.Query, fresh freshness) ([]model.Candidate, error) {
+	if unread != nil {
+		return nil, unread
 	}
 	var out []model.Candidate
 	var err error
-	if page.address != "" {
-		out, err = p.linked(ctx, page.address, fresh)
+	if source != "" {
+		out, err = p.linked(ctx, source, fresh)
 		if errors.Is(err, musicbrainz.ErrRefused) {
 			slog.Warn("look up the source of an inbox folder", "folder", folder, "err", err)
 			err = nil

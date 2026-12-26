@@ -66,6 +66,13 @@ type planner struct {
 	rules   Rules
 }
 
+// folderFault says whether a search failed on the folder itself.
+func folderFault(err error) bool { return errors.As(err, new(*folderError)) }
+
+// transient says whether a failure may be over at a later try: it says
+// nothing about the folder, and the release is not gone for good.
+func transient(err error) bool { return errors.As(err, new(*outsideError)) && !lasting(err) }
+
 // Rules are the owner's, from the settings.
 type Rules struct {
 	Paths *paths.Rules
