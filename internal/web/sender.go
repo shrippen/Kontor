@@ -5,6 +5,8 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+
+	"kontor/internal/services/auth"
 )
 
 // A sender is who wrong passwords are counted for. Behind a trusted proxy
@@ -14,15 +16,19 @@ import (
 //	                          ▲ the first from the right that is no proxy
 const forwardedFor = "X-Forwarded-For"
 
-// senderBits6 is the part of an IPv6 address that names a sender: one line
-// gets a /64 at least, and may pick any address in it.
-const senderBits6 = 64
+// The parts of an IPv6 address that name a sender and its group: one line gets
+// a /64 at least and may pick any address in it, and often more, up to a /48.
+const (
+	senderBits6 = 64
+	groupBits6  = 48
+)
 
-// sender names who sent the request: an IPv4 address or an IPv6 /64.
-func (s *server) sender(r *http.Request) string {
+// sender tells who sent the request: an IPv4 address, or an IPv6 /64 in the
+// group of its /48.
+func (s *server) sender(r *http.Request) auth.Sender {
 	remote, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		return auth.Sender{Name: r.RemoteAddr}
 	}
 
 	from := plain(remote.Addr())
@@ -31,10 +37,15 @@ func (s *server) sender(r *http.Request) string {
 			from = named
 		}
 	}
-	if from.Is6() {
-		return netip.PrefixFrom(from, senderBits6).Masked().String()
+	if from.Is4() {
+		return auth.Sender{Name: from.String()}
 	}
-	return from.String()
+	return auth.Sender{Name: network(from, senderBits6), Group: network(from, groupBits6)}
+}
+
+// network writes the network of this many bits that holds an address.
+func network(addr netip.Addr, bits int) string {
+	return netip.PrefixFrom(addr, bits).Masked().String()
 }
 
 // forwarded is the last address in these lines that is no trusted proxy; false
@@ -73,5 +84,5 @@ func parseForwarded(entry string) (netip.Addr, bool) {
 func plain(addr netip.Addr) netip.Addr { return addr.Unmap().WithZone("") }
 
 func (s *server) isProxy(addr netip.Addr) bool {
-	return slices.ContainsFunc(s.trusted, func(network netip.Prefix) bool { return network.Contains(addr) })
+	return slices.ContainsFunc(s.trusted, func(proxies netip.Prefix) bool { return proxies.Contains(addr) })
 }

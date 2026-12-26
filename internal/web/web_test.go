@@ -101,7 +101,7 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 		t.Fatal(err)
 	}
 	signIn := auth.New(repos.NewAuth(d))
-	token, err := signIn.SignIn("test", password)
+	token, err := signIn.SignIn(auth.Sender{Name: "test"}, password)
 	if err != nil {
 		t.Fatal(err)
 	}

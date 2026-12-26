@@ -13,9 +13,9 @@ import (
 )
 
 // here and there are two senders.
-const (
-	here  = "198.51.100.4"
-	there = "203.0.113.7"
+var (
+	here  = Sender{Name: "198.51.100.4"}
+	there = Sender{Name: "203.0.113.7"}
 )
 
 func newService(t *testing.T) *Service {
@@ -68,18 +68,7 @@ func TestSignIn(t *testing.T) {
 // After failLimit wrong passwords within failWindow every sign-in is turned
 // away, the right password too, until the window has passed (as in Andon).
 func TestThrottle(t *testing.T) {
-	s := newService(t)
-
-	// The least cost: these tests make a hundred guesses and more.
-	hash, err := bcrypt.GenerateFromPassword([]byte("fog on the elbe"), bcrypt.MinCost)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.repo.SetPassword(string(hash)); err != nil {
-		t.Fatal(err)
-	}
-	start := time.Now()
-	s.now = func() time.Time { return start }
+	s, start := withPassword(t)
 
 	for i := range failLimit {
 		if _, err := s.SignIn(here, "not the password"); !errors.Is(err, ErrWrong) {
@@ -134,20 +123,23 @@ func withPassword(t *testing.T) (*Service, time.Time) {
 }
 
 // guess makes n wrong guesses of one sender, all of which get checked.
-func guess(t *testing.T, s *Service, from string, n int) {
+func guess(t *testing.T, s *Service, from Sender, n int) {
 	t.Helper()
 	for i := range n {
 		if _, err := s.SignIn(from, "not the password"); !errors.Is(err, ErrWrong) {
-			t.Fatalf("guess %d of %s: %v", i, from, err)
+			t.Fatalf("guess %d of %v: %v", i, from, err)
 		}
 	}
 }
+
+// numbered is one of many senders.
+func numbered(kind string, i int) Sender { return Sender{Name: fmt.Sprintf("%s %d", kind, i)} }
 
 // spread makes n wrong guesses, failLimit from each of as many senders.
 func spread(t *testing.T, s *Service, n int) {
 	t.Helper()
 	for i := range n {
-		guess(t, s, fmt.Sprintf("sender %d", i/failLimit), 1)
+		guess(t, s, numbered("sender", i/failLimit), 1)
 	}
 }
 
@@ -164,13 +156,64 @@ func TestThrottleBySender(t *testing.T) {
 	}
 }
 
+// A group gets groupLimit guesses from all its senders together; a sign-in of
+// one takes only its own out, and another group is not touched.
+func TestThrottleGroup(t *testing.T) {
+	s, _ := withPassword(t)
+	in := func(group string, i int) Sender { return Sender{Name: fmt.Sprintf("%s %d", group, i), Group: group} }
+	for i := range groupLimit - 1 {
+		guess(t, s, in("a", i), 1)
+	}
+	if _, err := s.SignIn(in("a", 0), "fog on the elbe"); err != nil {
+		t.Fatalf("below the limit: %v", err)
+	}
+
+	// One is out again, so two more fit.
+	guess(t, s, in("a", groupLimit), 1)
+	guess(t, s, in("a", groupLimit+1), 1)
+	if _, err := s.SignIn(in("a", 0), "fog on the elbe"); !errors.Is(err, ErrThrottled) {
+		t.Errorf("at the limit: %v", err)
+	}
+	if _, err := s.SignIn(in("b", 0), "fog on the elbe"); err != nil {
+		t.Errorf("another group: %v", err)
+	}
+	if _, err := s.SignIn(here, "fog on the elbe"); err != nil {
+		t.Errorf("no group: %v", err)
+	}
+}
+
+// No more than checksAtOnce passwords are hashed at once: a further one waits.
+func TestChecksAtOnce(t *testing.T) {
+	const wait = 200 * time.Millisecond
+	s, _ := withPassword(t)
+	for range 4 {
+		s.slots <- struct{}{}
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.SignIn(here, "fog on the elbe")
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("checked beside four others: %v", err)
+	case <-time.After(wait):
+	}
+
+	<-s.slots
+	if err := <-done; err != nil {
+		t.Error(err)
+	}
+}
+
 // Over totalLimit everyone is turned away, until the window has passed; the
 // service never keeps more failures than that.
 func TestThrottleTogether(t *testing.T) {
 	s, start := withPassword(t)
 	spread(t, s, totalLimit)
 	for i := range totalLimit {
-		if _, err := s.SignIn(fmt.Sprintf("new %d", i), "not the password"); !errors.Is(err, ErrThrottled) {
+		if _, err := s.SignIn(numbered("new", i), "not the password"); !errors.Is(err, ErrThrottled) {
 			t.Fatalf("new sender %d: %v", i, err)
 		}
 	}
@@ -212,7 +255,7 @@ func TestSendersAtOnce(t *testing.T) {
 	errs := make(chan error, senders)
 	for i := range senders {
 		go func() {
-			_, err := s.SignIn(fmt.Sprintf("new %d", i), "not the password")
+			_, err := s.SignIn(numbered("new", i), "not the password")
 			errs <- err
 		}()
 	}

@@ -70,23 +70,25 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 
 **Eintragen bei MusicBrainz:** Discogs als Quelle braucht deinen Zugangsschlüssel (Discogs, Einstellungen, Entwickler) in `KONTOR_DISCOGS_TOKEN`. VGMdb liest dein Browser mit einem Lesezeichen; Kontor zeigt unter „Eintragen …“, wie du es einrichtest.
 
-Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern eines Absenders (IPv4-Adresse oder IPv6-/64) in einer Viertelstunde lehnt Kontor seine Anmeldungen ab, nach 100 von allen zusammen jede, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.
+Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern eines Absenders (IPv4-Adresse oder IPv6-/64) in einer Viertelstunde lehnt Kontor seine Anmeldungen ab, nach 20 aus einem IPv6-/48 jede aus diesem /48, nach 100 von allen zusammen jede, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.
 
 **Absender hinter einem Proxy:** Ohne Einstellung sieht Kontor nur den Proxy: Alle teilen sich eine Grenze, und ein Fremder kann dich aussperren. Darum in `kontor.yaml` eintragen, von welcher Adresse der Proxy bei Kontor ankommt (Adresse oder Netz):
 
 ```yaml
-trusted_proxies: [172.18.0.0/16]
+trusted_proxies: [172.18.0.2]
 ```
 
-Nur von dort glaubt Kontor `X-Forwarded-For`. Wer hier steht, kann sich als beliebiger Absender ausgeben, also so eng wie möglich.
+Nur von dort glaubt Kontor `X-Forwarded-For`. Wer hier steht, kann sich als beliebiger Absender ausgeben: am besten die feste Adresse des Proxys (Compose: `ipv4_address`), nicht das ganze Netz. Mit einem Eintrag hier den Port nie offen veröffentlichen (`-p 8080:8080`): Docker kann fremde Verbindungen mit dem Gateway als Absender weiterreichen.
 
-| Aufbau | Eintragen | Adresse finden |
-|---|---|---|
-| Caddy im Container (`reverse_proxy kontor:8080`), gemeinsames Docker-Netz | Netz oder feste Adresse von Caddy | `docker network inspect <Netz> -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}'` |
-| Pangolin, Newt oder Traefik im Docker-Netz mit Kontor (Ziel `kontor:8080`) | Netz oder feste Adresse dieses Containers, der Kontor anspricht | wie oben |
-| Caddy auf dem Rechner, Kontor nur an `127.0.0.1` veröffentlicht | Gateway des Docker-Netzes | derselbe Befehl mit `.Gateway` statt `.Subnet` |
+| Aufbau | Eintragen |
+|---|---|
+| Caddy im Container, gemeinsames Docker-Netz | Adresse von Caddy |
+| Pangolin: Newt oder Traefik im Docker-Netz mit Kontor | Adresse des Containers, der Kontor anspricht |
+| Proxy auf dem Rechner, Kontor nur an `127.0.0.1` veröffentlicht | Gateway des Docker-Netzes |
 
-Caddy und Traefik setzen `X-Forwarded-For` selbst. Steht davor noch ein Proxy (CDN), muss er ebenfalls eingetragen sein, und der innere muss ihm vertrauen.
+Ohne feste Adresse die Netze (bei zwei beide eintragen): `docker network inspect <Netz> -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}'`, für das Gateway `.Gateway` statt `.Subnet`.
+
+Der Proxy muss `X-Forwarded-For` überschreiben oder die Adresse des Clients anhängen. Caddy und Traefik tun das selbst, nginx braucht `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Steht davor noch ein Proxy (CDN), muss er ebenfalls eingetragen sein, und der innere muss ihm vertrauen.
 
 Im Zeitfenster `check_hours` (Voreinstellung 02:00 bis 06:00) liest `kontor serve` die Dateien der Bibliothek, um beschädigte zu finden; jede einmal, danach nur neue und geänderte.
 

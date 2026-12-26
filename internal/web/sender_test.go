@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -149,5 +150,51 @@ func TestSignInStranger(t *testing.T) {
 	}
 	if got := signInFrom(server, owner, password); got != http.StatusSeeOther {
 		t.Errorf("owner: %d, want 303", got)
+	}
+}
+
+// One line gets up to a /48, which has many /64: guessing from them cannot
+// lock out who is elsewhere.
+func TestSignInManyNetworks(t *testing.T) {
+	for _, c := range []struct {
+		name, address  string
+		networks, each int
+	}{
+		{"20 /64 of a /56", "[2001:db8:0:1%02x::1]:1", 20, 5},
+		{"256 /56 of a /48", "[2001:db8:0:%x00::1]:1", 256, 1},
+	} {
+		server := site(t)
+		for i := range c.networks {
+			for range c.each {
+				signInFrom(server, fmt.Sprintf(c.address, i), wrongOne)
+			}
+		}
+		for who, want := range map[string]int{owner: http.StatusSeeOther, "[2001:db8:1::1]:1": http.StatusSeeOther,
+			"[2001:db8:0:ffff::1]:1": http.StatusTooManyRequests} {
+			if got := signInFrom(server, who, password); got != want {
+				t.Errorf("%s, then %s: %d, want %d", c.name, who, got, want)
+			}
+		}
+	}
+}
+
+// A /48 gets 20 guesses, and not one more.
+func TestSignInNetworkLimit(t *testing.T) {
+	server := site(t)
+	for i := range 4 {
+		guessFrom(t, server, fmt.Sprintf("[2001:db8:0:%x::1]:1", i))
+	}
+	if got := signInFrom(server, "[2001:db8:0:9::1]:1", wrongOne); got != http.StatusTooManyRequests {
+		t.Errorf("guess 21 of a /48: %d, want 429", got)
+	}
+}
+
+// A link-local proxy comes with a zone, which the setting does not have.
+func TestSignInProxyZone(t *testing.T) {
+	const proxy = "[fe80::1%eth0]:5000"
+	server := behind(t, "fe80::1/128")
+	guessFrom(t, server, proxy, "203.0.113.7")
+	if got := signInFrom(server, proxy, password, "198.51.100.4"); got != http.StatusSeeOther {
+		t.Errorf("another sender: %d, want 303", got)
 	}
 }
