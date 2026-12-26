@@ -343,7 +343,12 @@ func TestRetireAllHalts(t *testing.T) {
 			w := many(t)
 			w.serve()
 			calls := 0
-			w.during(func(int) error { calls++; return fail(t, w) })
+			w.during(func(int) error {
+				if calls++; calls > 1 {
+					return nil // Sea is not to be tried at all
+				}
+				return fail(t, w)
+			})
 			// Fog is the first, of Novels.
 			if got := w.run(t, w.picks(t, "Fog", "Sea")); got != "0 of 2, ended" || calls != 1 {
 				t.Error(got, calls, w.care.Retiring().Err)
