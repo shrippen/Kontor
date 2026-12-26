@@ -154,6 +154,8 @@ func (s *Service) folderName(d model.Download, end string) string {
 			}
 			return r
 		}, part)
+		// After the mapping, which shows bytes that are no UTF-8 as "\ufffd".
+		part = model.Visible(part)
 		return strings.TrimLeft(strings.TrimSpace(part), ". ")
 	}
 	artist, title := clean(d.Artist), clean(d.Title)
