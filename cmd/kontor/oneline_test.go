@@ -12,7 +12,6 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
-	"kontor/internal/services/inbox"
 	"kontor/internal/testkit"
 )
 
@@ -103,7 +102,7 @@ func TestSearchKeepsLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
+	a.newInbox(folders, testkit.Unpaced(musicbrainz.New(srv.URL, "test")), nil, repos.NewMatches(a.db), rules)
 
 	var out bytes.Buffer
 	if err := a.search(t.Context(), &out, "new album"); err != nil {

@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"bytes"
@@ -18,7 +18,7 @@ import (
 // embedded pictures. They only do when the album keeps its cover: a file
 // that comes along, one taken out of the tracks, or the one of the album
 // the import joins.
-func (p *planner) coverOf(wishes []plan.Wish, come []sideFile, tidy bool, album *joined) ([]plan.Written, model.ImageAction, error) {
+func (p *Planner) coverOf(wishes []plan.Wish, come []sideFile, tidy bool, album *joined) ([]plan.Written, model.ImageAction, error) {
 	switch {
 	case !tidy:
 		return nil, model.ImagesKeep, nil
@@ -32,7 +32,7 @@ func (p *planner) coverOf(wishes []plan.Wish, come []sideFile, tidy bool, album 
 // wishes are in playing order), its front cover if it names one. The
 // copies keep their pictures when there is any other picture: removing it
 // would lose it. A cover that is no readable picture changes nothing.
-func (p *planner) embedded(wishes []plan.Wish) ([]plan.Written, model.ImageAction, error) {
+func (p *Planner) embedded(wishes []plan.Wish) ([]plan.Written, model.ImageAction, error) {
 	var cover []byte
 	var ext string
 	images := model.ImagesDrop
@@ -64,11 +64,11 @@ func (p *planner) embedded(wishes []plan.Wish) ([]plan.Written, model.ImageActio
 	return []plan.Written{{Path: file, Content: string(cover)}}, images, nil
 }
 
-// coverAmong is the small copy of the picture an import of the folder would
+// CoverAmong is the small copy of the picture an import of the folder would
 // take as its cover: a file that comes along (bestCover), else one of a
 // track. A broken one is passed by; none gives the zero Cover. The error
 // says that something could not be read, so the answer may not be the last.
-func (p *planner) coverAmong(folder string) (model.Cover, error) {
+func (p *Planner) CoverAmong(folder string) (model.Cover, error) {
 	found, incomplete := scan.Folder(p.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	match.Order(found.Tracks)
 

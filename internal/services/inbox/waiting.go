@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/prepare"
 )
 
 const (
@@ -78,12 +79,12 @@ func (s *Service) due(f model.Found, now time.Time) (bool, error) {
 // next is when a folder is searched again by itself; zero for never. One
 // without names comes again for its sound only.
 func (s *Service) next(f model.Found) time.Time {
-	unnamed := f.Problem == errNoNames.Error() && s.prep.hears()
+	unnamed := f.Problem == prepare.ErrNoNames.Error() && s.prep.Hears()
 	if (f.Problem != "" && !unnamed) || isSure(f, s.rules.Sure) {
 		return time.Time{}
 	}
 	if s.unheard(f) {
-		return f.Searched.Add(unheardAgain)
+		return f.Searched.Add(prepare.UnheardAgain)
 	}
 	if !waits(f.Folder) || len(s.rules.Again) == 0 {
 		return time.Time{}
@@ -108,7 +109,7 @@ func keepHeard(f *model.Found, before model.Found, candidates []model.Candidate,
 		return candidates
 	}
 	candidates = append(candidates, kept...)
-	rank(candidates, tracks)
+	prepare.Rank(candidates, tracks)
 	f.Problem = "" // only the names were missing
 	return candidates
 }
@@ -116,22 +117,22 @@ func keepHeard(f *model.Found, before model.Found, candidates []model.Candidate,
 // unheard says whether the sound of a folder is still to be asked about, and
 // can be.
 func (s *Service) unheard(f model.Found) bool {
-	return f.Unheard && s.prep.hears() && !isBootleg(f.Folder)
+	return f.Unheard && s.prep.Hears() && !prepare.IsBootleg(f.Folder)
 }
 
 // again is a search that is due. For the sound alone kept answers of
 // MusicBrainz will do, and it is no further try.
 func (s *Service) again(ctx context.Context, f model.Found, now time.Time) (outcome, error) {
 	if s.unheard(f) {
-		return s.searchAgain(ctx, f, now, f.Tries, askKept)
+		return s.searchAgain(ctx, f, now, f.Tries, prepare.AskKept)
 	}
-	return s.searchAgain(ctx, f, now, f.Tries+1, askAnew)
+	return s.searchAgain(ctx, f, now, f.Tries+1, prepare.AskAnew)
 }
 
 // searchAgain searches a folder that holds what it held before and keeps
 // the new releases. A failure of MusicBrainz is only logged and counts for
 // no search.
-func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time, tries int, fresh freshness) (outcome, error) {
+func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time, tries int, fresh prepare.Freshness) (outcome, error) {
 	before := f
 	taken, err := s.takenFrom(f.Folder)
 	if err != nil {
@@ -142,7 +143,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	switch {
 	case ctx.Err() != nil:
 		return notAsked, ctx.Err()
-	case folderFault(err):
+	case prepare.FolderFault(err):
 		f.Problem, out = problemOf(err), notAsked
 	case err != nil:
 		slog.Warn("search inbox folder again", "folder", f.Folder, "err", err)
@@ -152,8 +153,8 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 		f.Problem, f.Existing = "", ""
 	}
 	s.unmiss(f.Folder)
-	if seen.unheard {
-		candidates = keepHeard(&f, before, candidates, seen.sound.Tracks)
+	if seen.Unheard {
+		candidates = keepHeard(&f, before, candidates, seen.Sound.Tracks)
 	}
 	// Reported first: a sure folder is not searched again, so a crash after
 	// the search is stored would lose the hit.
@@ -161,7 +162,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	if err := s.report(f); err != nil {
 		return out, err
 	}
-	return out, s.matches.SetSearch(before, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing, Unheard: seen.unheard})
+	return out, s.matches.SetSearch(before, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing, Unheard: seen.Unheard})
 }
 
 // OnHit has report told of each search that finds a sure release for an
@@ -190,7 +191,7 @@ func (s *Service) askSearch(folder string) error {
 	if _, err := s.known(folder); err != nil {
 		return err
 	}
-	if isBootleg(folder) {
+	if prepare.IsBootleg(folder) {
 		return ErrNoRelease
 	}
 	_, state, err := s.changes.Tried(folder)
@@ -218,9 +219,9 @@ func (s *Service) searchLocked(ctx context.Context, f model.Found) error {
 			return err
 		}
 		unit := model.Found{Folder: f.Folder, Changed: f.Changed, Files: f.Files, Bytes: f.Bytes}
-		_, err = s.store(ctx, unit, gone, time.Now(), askAnew)
+		_, err = s.store(ctx, unit, gone, time.Now(), prepare.AskAnew)
 		return err
 	}
-	_, err = s.searchAgain(ctx, f, time.Now(), max(f.Tries, 1), askAnew) // searched now, also after a move
+	_, err = s.searchAgain(ctx, f, time.Now(), max(f.Tries, 1), prepare.AskAnew) // searched now, also after a move
 	return err
 }

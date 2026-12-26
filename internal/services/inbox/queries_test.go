@@ -14,6 +14,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
 )
 
@@ -48,7 +49,7 @@ func TestResultsQueries(t *testing.T) {
 	folders := testkit.Folders(t)
 	matches := repos.NewMatches(d)
 	service := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, apply.Writable), folders)
-	s := New(folders, nil, nil, service, matches, repos.NewAlbums(d), Rules{}, jobs.New())
+	s := newService(folders, nil, nil, service, matches, repos.NewAlbums(d), prepare.Rules{}, jobs.New())
 	served(t, s)
 	n := statements(t, d)
 

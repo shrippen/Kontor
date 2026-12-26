@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"kontor/internal/model"
+	"kontor/internal/services/prepare"
 )
 
 // ErrSource means a text is no address of a web page.
@@ -28,7 +29,7 @@ func (s *Service) SetSource(folder, address string) error {
 	if _, err := s.known(folder); err != nil {
 		return err
 	}
-	if isBootleg(folder) {
+	if prepare.IsBootleg(folder) {
 		return ErrNoRelease
 	}
 	address = strings.TrimSpace(address)

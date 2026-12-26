@@ -14,10 +14,10 @@ import (
 	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
-	"kontor/internal/services/inbox"
 	"kontor/internal/settings"
 
 	"golang.org/x/term"
+	"kontor/internal/services/prepare"
 )
 
 const (
@@ -28,7 +28,7 @@ const (
 )
 
 // previewFlags are what preview may do with the album that is there.
-var previewFlags = map[string]inbox.PreviewMode{replaceFlag: inbox.PreviewReplace, joinFlag: inbox.PreviewJoin}
+var previewFlags = map[string]prepare.PreviewMode{replaceFlag: prepare.PreviewReplace, joinFlag: prepare.PreviewJoin}
 
 const usage = `usage:
   kontor serve                       run the server
@@ -100,7 +100,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 
 // do runs a command that needs the database.
 func (a *app) do(ctx context.Context, out io.Writer, command string, args []string) error {
-	mode := inbox.PreviewAdd
+	mode := prepare.PreviewAdd
 	if command == "preview" && len(args) > 0 {
 		if flagged, ok := previewFlags[args[0]]; ok {
 			mode, args = flagged, args[1:]
@@ -201,13 +201,13 @@ func (a *app) onChange(out io.Writer, command, number string) error {
 	return errUsage
 }
 
-func (a *app) preview(ctx context.Context, out io.Writer, folder, release string, mode inbox.PreviewMode) error {
-	var found inbox.Preview
+func (a *app) preview(ctx context.Context, out io.Writer, folder, release string, mode prepare.PreviewMode) error {
+	var found prepare.Preview
 	var err error
 	switch mode {
-	case inbox.PreviewReplace:
+	case prepare.PreviewReplace:
 		found, err = a.inbox.PreviewReplace(ctx, folder, release)
-	case inbox.PreviewJoin:
+	case prepare.PreviewJoin:
 		found, err = a.inbox.PreviewJoin(ctx, folder, release)
 	default:
 		found, err = a.inbox.Preview(ctx, folder, release, model.OriginOwner)

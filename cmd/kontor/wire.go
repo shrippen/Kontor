@@ -44,6 +44,7 @@ import (
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/services/menu"
+	"kontor/internal/services/prepare"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 	"kontor/internal/settings"
@@ -93,6 +94,7 @@ type app struct {
 	backups string
 	changes *change.Service
 	inbox   *inbox.Service
+	prep    *prepare.Planner // plans the imports of the inbox
 	library *library.Service
 	books   *books.Service
 	history *history.Service
@@ -150,7 +152,7 @@ func open() (*app, error) {
 	folders, queue := set.Folders(), jobs.New()
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
 	changes, libraries, refresh, changeLog := wireChanges(d, dir, set, folders, queue)
-	in := wireInbox(d, set, folders, rules, mb, changes, queue)
+	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue)
 	supply, artists := wireArtists(d, dir, set, rules.Paths.Name, mb, changes, in)
 	entries := wireEntries(d, folders, mb, queue)
 	lib := wireLibrary(d, dir, folders, rules.Paths, changes, queue)
@@ -164,6 +166,7 @@ func open() (*app, error) {
 		backups:    filepath.Join(dir, backupDir),
 		changes:    changes,
 		inbox:      in,
+		prep:       prep,
 		library:    lib,
 		books:      shelf,
 		history:    changeLog,
@@ -201,17 +204,18 @@ func wireChanges(d *sql.DB, dir string, set settings.Settings, folders files.Fol
 }
 
 // wireInbox wires what takes in albums, with what the settings ask of it.
-func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules inbox.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue) *inbox.Service {
-	var words inbox.Lyrics
+func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules prepare.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue) (*prepare.Planner, *inbox.Service) {
+	var words prepare.Lyrics
 	if set.Lyrics {
 		words = lyrics.New(nil)
 	}
-	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
-	useGenres(in, set)
-	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
-	useSound(in, set)
-	useFingerprint(in, set)
-	return in
+	albums := repos.NewAlbums(d)
+	prep := prepare.New(folders, mb, words, changes, albums, rules)
+	useGenres(prep, set)
+	prep.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
+	useSound(prep, set)
+	useFingerprint(prep, set)
+	return prep, inbox.New(prep, folders, changes, repos.NewMatches(d), albums, rules, queue)
 }
 
 // wireArtists wires the watched artists and the plugins that get their albums.
@@ -315,9 +319,9 @@ func ownFolders(dir string, set settings.Settings) []string {
 	return out
 }
 
-// useSound has the inbox find loudness, tempo and key, as far as the settings
+// useSound has the planner find loudness, tempo and key, as far as the settings
 // ask for them and the programs are there.
-func useSound(in *inbox.Service, set settings.Settings) {
+func useSound(prep *prepare.Planner, set settings.Settings) {
 	if !set.Loudness && !set.Tempo && !set.Key {
 		return
 	}
@@ -327,10 +331,10 @@ func useSound(in *inbox.Service, set settings.Settings) {
 		return
 	}
 	if set.Loudness {
-		in.UseMeter(meter)
+		prep.UseMeter(meter)
 	}
 	if set.Tempo {
-		in.UseTempo(meter)
+		prep.UseTempo(meter)
 	}
 	if !set.Key {
 		return
@@ -340,12 +344,12 @@ func useSound(in *inbox.Service, set settings.Settings) {
 		slog.Warn("importing without the key", "err", err)
 		return
 	}
-	in.UseKeys(finder)
+	prep.UseKeys(finder)
 }
 
-// useGenres has the inbox ask Last.fm for genres, as far as the settings ask
+// useGenres has the planner ask Last.fm for genres, as far as the settings ask
 // for them and there is a key.
-func useGenres(in *inbox.Service, set settings.Settings) {
+func useGenres(prep *prepare.Planner, set settings.Settings) {
 	if !set.Genres {
 		return
 	}
@@ -354,12 +358,12 @@ func useGenres(in *inbox.Service, set settings.Settings) {
 		slog.Info("importing without genres: " + lastfmKeyEnv + " is not set")
 		return
 	}
-	in.UseGenres(lastfm.New(nil, key))
+	prep.UseGenres(lastfm.New(nil, key))
 }
 
-// useFingerprint has the inbox ask AcoustID by the sound of the files, as far
+// useFingerprint has the planner ask AcoustID by the sound of the files, as far
 // as the settings ask for it and there are both keys and fpcalc.
-func useFingerprint(in *inbox.Service, set settings.Settings) {
+func useFingerprint(prep *prepare.Planner, set settings.Settings) {
 	if !set.Fingerprint {
 		return
 	}
@@ -373,7 +377,7 @@ func useFingerprint(in *inbox.Service, set settings.Settings) {
 		slog.Warn("searching without fingerprints", "err", err)
 		return
 	}
-	in.UseFingerprint(printer, acoustid.New(nil, key, user))
+	prep.UseFingerprint(printer, acoustid.New(nil, key, user))
 }
 
 // newWatch watches artists and sends the messages, also about what the inbox
@@ -490,13 +494,13 @@ func readBookRules(set settings.Settings) (map[string]*paths.Rules, error) {
 	return out, nil
 }
 
-func readRules(set settings.Settings) (inbox.Rules, error) {
+func readRules(set settings.Settings) (prepare.Rules, error) {
 	byPath, err := paths.New(set.Paths)
 	if err != nil {
-		return inbox.Rules{}, err
+		return prepare.Rules{}, err
 	}
 	byTag, err := plan.NewTagRules(set.Tags)
-	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Quiet: set.QuietFor, Again: set.SearchAgain, Tidy: set.Tidy, Target: set.LoudnessTarget, Names: set.ArtistLanguage, Books: booksOf(set)}, err
+	return prepare.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Quiet: set.QuietFor, Again: set.SearchAgain, Tidy: set.Tidy, Target: set.LoudnessTarget, Names: set.ArtistLanguage, Books: booksOf(set)}, err
 }
 
 // pages wires what the server answers with: the services and the menu, which

@@ -14,6 +14,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
 )
 
@@ -268,7 +269,7 @@ func TestPreviewJobLooks(t *testing.T) {
 	row.Searched = time.Now().Add(-time.Minute) // else the preview is older than the search
 	must(t, w.matches.Set(row))
 
-	must(t, w.AskPreview(folder, ferry, PreviewAdd, ""))
+	must(t, w.AskPreview(folder, ferry, prepare.PreviewAdd, ""))
 	for w.computing(folder) {
 		time.Sleep(time.Millisecond)
 	}
@@ -290,10 +291,12 @@ func TestPassStopsImporting(t *testing.T) {
 		row := w.row(t, folder)
 		row.Candidates = []model.Candidate{{ReleaseID: album.id, Match: 99}}
 		must(t, w.matches.Set(row))
-		// The answer is kept: the import asks nobody who could hear the stop.
-		_, err := w.prep.release(context.Background(), album.id, askKept)
-		must(t, err)
 	}
+	// The answers are kept, as a search that scores both keeps them: the
+	// import asks nobody who could hear the stop.
+	w.answers["/release"] = `{"releases":[{"id":"` + foggy + `"},{"id":"` + sea + `"}]}`
+	_, _, err := w.prep.Look(context.Background(), "auto/One", "", nil, prepare.AskKept)
+	must(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	imports := 0
@@ -302,7 +305,7 @@ func TestPassStopsImporting(t *testing.T) {
 		cancel()
 	})
 
-	err := w.Pass(ctx, time.Now().Add(time.Hour), AlsoImport)
+	err = w.Pass(ctx, time.Now().Add(time.Hour), AlsoImport)
 	if !errors.Is(err, context.Canceled) || imports != 1 {
 		t.Errorf("%d imports, %v", imports, err)
 	}

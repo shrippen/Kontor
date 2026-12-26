@@ -16,6 +16,7 @@ import (
 	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/prepare"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
@@ -40,7 +41,7 @@ var loud = model.Loudness{LUFS: -8.54, Peak: 0.90208, Blocks: 10}
 var broken = meter{all: loud, byName: map[string]model.Loudness{"track 2.flac": {Unknown: true}}}
 
 // loudApp is an app whose inbox measures with m, with these tag rules.
-func loudApp(t *testing.T, folders files.Folders, m inbox.Meter, tags plan.TagRules) *app {
+func loudApp(t *testing.T, folders files.Folders, m prepare.Meter, tags plan.TagRules) *app {
 	t.Helper()
 	config(t, folders, false)
 	a, err := open()
@@ -53,9 +54,9 @@ func loudApp(t *testing.T, folders files.Folders, m inbox.Meter, tags plan.TagRu
 		t.Fatal(err)
 	}
 	rules.Tags = tags
-	a.inbox = inbox.New(folders, nil, nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
+	a.newInbox(folders, nil, nil, repos.NewMatches(a.db), rules)
 	if m != nil {
-		a.inbox.UseMeter(m)
+		a.prep.UseMeter(m)
 	}
 	return a
 }
@@ -176,7 +177,7 @@ func TestImportLoudnessRules(t *testing.T) {
 // its own; auto imports it all the same.
 func TestImportUnknownLoudness(t *testing.T) {
 	a, folders, matches := autoApp(t, "auto/new album")
-	a.inbox.UseMeter(broken)
+	a.prep.UseMeter(broken)
 	later := searchAll(t, a)
 	makeSure(t, matches, map[string]float64{"auto/new album": 100})
 
@@ -208,7 +209,7 @@ func (stopped) Measure(context.Context, string) (model.Loudness, error) {
 // A killed ffmpeg says nothing about the folder: auto tries again later.
 func TestImportMeterStopped(t *testing.T) {
 	a, folders, matches := autoApp(t, "auto/new album")
-	a.inbox.UseMeter(stopped{})
+	a.prep.UseMeter(stopped{})
 	later := searchAll(t, a)
 	makeSure(t, matches, map[string]float64{"auto/new album": 100})
 
@@ -219,7 +220,7 @@ func TestImportMeterStopped(t *testing.T) {
 		t.Errorf("problem %q", got)
 	}
 
-	a.inbox.UseMeter(meter{all: loud})
+	a.prep.UseMeter(meter{all: loud})
 	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
 		t.Fatal(err)
 	}

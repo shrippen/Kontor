@@ -12,6 +12,7 @@ import (
 	"kontor/internal/services/books"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
 )
 
 // inboxView is the inbox page's data: the folders, and what the last
@@ -127,12 +128,12 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(release) == "" {
 		release = r.PostFormValue("release")
 	}
-	mode, old := inbox.PreviewAdd, r.PostFormValue(replaceKey)
+	mode, old := prepare.PreviewAdd, r.PostFormValue(replaceKey)
 	if old != "" {
-		mode = inbox.PreviewReplace
+		mode = prepare.PreviewReplace
 	}
 	if join := r.PostFormValue(joinKey); join != "" {
-		mode, old = inbox.PreviewJoin, join
+		mode, old = prepare.PreviewJoin, join
 	}
 	if err := s.inbox.AskPreview(r.PostFormValue("folder"), release, mode, old); err != nil {
 		s.fail(w, err)

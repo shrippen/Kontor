@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"kontor/internal/model"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
 )
 
@@ -117,16 +118,16 @@ func TestBootlegNeverReplaces(t *testing.T) {
 	w.pass(t, quietNow())
 	served(t, w.Service)
 
-	for name, mode := range map[string]PreviewMode{"replace": PreviewReplace, "join": PreviewJoin} {
-		if err := w.AskPreview("bootleg/Live", "", mode, "Ann/Fog"); !errors.Is(err, ErrNoThere) {
+	for name, mode := range map[string]prepare.PreviewMode{"replace": prepare.PreviewReplace, "join": prepare.PreviewJoin} {
+		if err := w.AskPreview("bootleg/Live", "", mode, "Ann/Fog"); !errors.Is(err, prepare.ErrNoThere) {
 			t.Errorf("AskPreview %s: %v, want ErrNoThere", name, err)
 		}
-		if err := w.confirm("bootleg/Live", "Ann/Fog", ""); !errors.Is(err, ErrNoThere) {
+		if err := w.confirm("bootleg/Live", "Ann/Fog", ""); !errors.Is(err, prepare.ErrNoThere) {
 			t.Errorf("confirm before %s: %v, want ErrNoThere", name, err)
 		}
 	}
-	for name, preview := range map[string]func(context.Context, string, string) (Preview, error){"replace": w.PreviewReplace, "join": w.PreviewJoin} {
-		if _, err := preview(context.Background(), "bootleg/Live", ""); !errors.Is(err, ErrNoThere) {
+	for name, preview := range map[string]func(context.Context, string, string) (prepare.Preview, error){"replace": w.PreviewReplace, "join": w.PreviewJoin} {
+		if _, err := preview(context.Background(), "bootleg/Live", ""); !errors.Is(err, prepare.ErrNoThere) {
 			t.Errorf("Preview %s: %v, want ErrNoThere", name, err)
 		}
 	}

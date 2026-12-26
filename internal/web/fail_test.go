@@ -14,6 +14,7 @@ import (
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/prepare"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 )
@@ -64,9 +65,9 @@ func TestFail(t *testing.T) {
 			inbox.ErrFull:        "too many albums wait to be stored",
 			inbox.ErrNoPlan:      "not the latest preview of this folder, or stored already",
 			inbox.ErrNoShelve:    "this folder cannot be moved or deleted now",
-			inbox.ErrNoThere:     "the library holds no album this folder could replace",
-			inbox.ErrNested:      "the album to replace has another album in a subfolder",
-			inbox.ErrInside:      "the new album would lie inside or around the one it replaces",
+			prepare.ErrNoThere:   "the library holds no album this folder could replace",
+			prepare.ErrNested:    "the album to replace has another album in a subfolder",
+			prepare.ErrInside:    "the new album would lie inside or around the one it replaces",
 			inbox.ErrNoSplit:     "fewer than two albums to split the folder into",
 			inbox.ErrMoved:       "the folder changed since it was searched",
 			change.ErrOccupied:   "the target folder exists already",

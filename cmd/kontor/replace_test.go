@@ -20,6 +20,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
 )
 
@@ -77,13 +78,13 @@ func TestReplaceEndToEnd(t *testing.T) {
 	makeSure(t, matches, map[string]float64{"preview/new album": 80})
 	watching(t, a)
 
-	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace, oldHome); !errors.Is(err, inbox.ErrNoThere) {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, prepare.PreviewReplace, oldHome); !errors.Is(err, prepare.ErrNoThere) {
 		t.Errorf("replace with no album in the library: %v, want ErrNoThere", err)
 	}
 
 	old := oldAlbum(t, a, folders, testRelease)
 	library := testkit.Tree(t, folders[model.RootLibrary])
-	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace, oldHome); err != nil {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, prepare.PreviewReplace, oldHome); err != nil {
 		t.Fatal(err)
 	}
 	id := planned(t, a, "preview/new album", 0)
@@ -250,10 +251,10 @@ func TestReplaceRefusesNested(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", testRelease); !errors.Is(err, inbox.ErrNested) {
+	if _, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", testRelease); !errors.Is(err, prepare.ErrNested) {
 		t.Errorf("preview: %v, want ErrNested", err)
 	}
-	if err := a.inbox.AskPreview("preview/new album", testRelease, inbox.PreviewReplace, oldHome); !errors.Is(err, inbox.ErrNested) {
+	if err := a.inbox.AskPreview("preview/new album", testRelease, prepare.PreviewReplace, oldHome); !errors.Is(err, prepare.ErrNested) {
 		t.Errorf("ask: %v, want ErrNested", err)
 	}
 	if list, err := a.changes.List(10); err != nil || len(list) != 0 {
@@ -311,7 +312,7 @@ func TestReplaceRefusesInside(t *testing.T) {
 		library := testkit.Tree(t, folders[model.RootLibrary])
 
 		_, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", testRelease)
-		if !errors.Is(err, inbox.ErrInside) {
+		if !errors.Is(err, prepare.ErrInside) {
 			t.Errorf("%s: %v, want ErrInside", name, err)
 		}
 		if list, _ := a.changes.List(10); len(list) != 0 {
@@ -332,7 +333,7 @@ func TestReplaceInsideText(t *testing.T) {
 	oldAlbumAt(t, a, folders, "Soundtracks", testRelease)
 
 	_, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", testRelease)
-	if err == nil || !strings.Contains(err.Error(), "inside or around") || strings.Contains(err.Error(), "subfolder") || errors.Is(err, inbox.ErrNested) {
+	if err == nil || !strings.Contains(err.Error(), "inside or around") || strings.Contains(err.Error(), "subfolder") || errors.Is(err, prepare.ErrNested) {
 		t.Errorf("got %v, want the text about inside or around", err)
 	}
 }
@@ -347,10 +348,10 @@ func TestReplaceRelease(t *testing.T) {
 	oldAlbum(t, a, folders, testRelease)
 
 	_, err := a.inbox.PreviewReplace(context.Background(), "preview/new album", freeRelease)
-	if !errors.Is(err, inbox.ErrNoThere) || !strings.Contains(err.Error(), testRelease) {
+	if !errors.Is(err, prepare.ErrNoThere) || !strings.Contains(err.Error(), testRelease) {
 		t.Errorf("another release: %v, want ErrNoThere naming %s", err, testRelease)
 	}
-	if err := a.inbox.AskPreview("preview/new album", freeRelease, inbox.PreviewReplace, oldHome); !errors.Is(err, inbox.ErrNoThere) {
+	if err := a.inbox.AskPreview("preview/new album", freeRelease, prepare.PreviewReplace, oldHome); !errors.Is(err, prepare.ErrNoThere) {
 		t.Errorf("ask with another release: %v, want ErrNoThere", err)
 	}
 
@@ -416,7 +417,7 @@ func replaceAgain(t *testing.T, a *app, matches *repos.Matches, folder string, b
 		t.Errorf("import %q, there %+v, want undone and %s", r.Import, r.There, oldHome)
 	}
 
-	if err := a.inbox.AskPreview(folder, testRelease, inbox.PreviewReplace, oldHome); err != nil {
+	if err := a.inbox.AskPreview(folder, testRelease, prepare.PreviewReplace, oldHome); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
 	return planned(t, a, folder, before)

@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"context"
@@ -25,7 +25,7 @@ type Keys interface {
 
 // describe adds tempo and key to the wishes where a track has none, as the
 // owner's rules allow.
-func (p *planner) describe(ctx context.Context, wishes []plan.Wish) error {
+func (p *Planner) describe(ctx context.Context, wishes []plan.Wish) error {
 	if p.tempo == nil && p.keys == nil {
 		return nil
 	}
@@ -45,7 +45,7 @@ func (p *planner) describe(ctx context.Context, wishes []plan.Wish) error {
 }
 
 // sound is the tags a track lacks that its sound tells.
-func (p *planner) sound(ctx context.Context, wish plan.Wish, file string) (model.Tags, error) {
+func (p *Planner) sound(ctx context.Context, wish plan.Wish, file string) (model.Tags, error) {
 	out, after := model.Tags{}, plan.Merge(wish.Track.Tags, wish.Tags)
 	if p.tempo != nil && noTempo(wrkit.Get(after, model.TagTempo)) {
 		bpm, err := p.tempo.Tempo(ctx, file, wish.Track.Length)

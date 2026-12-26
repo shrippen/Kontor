@@ -12,6 +12,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
 )
 
 var (
@@ -148,7 +149,7 @@ func (s *Service) refusal(a ask) (string, error) {
 		return skipSameLane, nil
 	}
 	to := plan.InLane(a.folder, a.lane).Rel
-	if _, ok := found[to]; ok || s.rules.forBooks(to) {
+	if _, ok := found[to]; ok || s.rules.ForBooks(to) {
 		return skipTaken, nil
 	}
 
@@ -223,7 +224,7 @@ func (s *Service) carry(ctx context.Context, f model.Found, to string) error {
 	f.Searched = time.Now() // a preview of an earlier folder of this name is stale
 	f.Problem, f.Existing = "", ""
 	// The row shows at once: a bootleg warns of the library with it.
-	if isBootleg(to) {
+	if prepare.IsBootleg(to) {
 		_ = s.readBootleg(f) // said there
 	}
 	return s.matches.Set(f)
@@ -237,7 +238,7 @@ var errWritten = errors.New("the folder was written to")
 // there afterwards for it, and reading the sums takes a while. Later writes
 // are refused by the sums.
 func (s *Service) shelve(ctx context.Context, f model.Found, to model.Place, kind jobs.Kind) error {
-	held, err := s.prep.held(ctx, model.Place{Root: model.RootInbox, Rel: f.Folder})
+	held, err := s.prep.Held(ctx, model.Place{Root: model.RootInbox, Rel: f.Folder})
 	if err != nil {
 		return err
 	}
