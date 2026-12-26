@@ -1,0 +1,37 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$a := .Album}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "lyrics.title"}}</h1>
+<p class="sub"><a href="{{albumURL $a.Folder}}">{{$a.Title}}{{if $a.Artist}} – {{$a.Artist}}{{end}}</a></p></div></div>
+<div class="stack">
+{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" (lyricsError $l .Failed)}}</p>{{end}}
+{{if .Waiting}}<p class="callout" aria-live="polite">{{t $l "lyrics.waiting"}} <a href="{{lyricsURL $a.Folder}}">{{t $l "edit.reload"}}</a></p>{{end}}
+{{if .Unticked}}<p class="callout callout-warn">{{t $l "compare.nothing"}}</p>{{end}}
+{{if not .Can}}<p class="callout">{{t $l "lyrics.readonly"}}</p>{{end}}
+
+{{if .Found}}<section class="stack"><h2 class="h-label">{{t $l "lyrics.found"}}</h2>
+<form class="stack" method="post" action="/liedtexte-schreiben/{{path $a.Folder}}">
+  {{range .Found}}<div>{{if $.Data.Can}}{{template "check" (list "ja" .Track.Name .Found.Sure (or .Track.Title .Track.Name))}}<input type="hidden" name="s.{{.Track.Name}}" value="{{.Found.Stamp}}">{{else}}<strong>{{or .Track.Title .Track.Name}}</strong>{{end}}
+    <p class="sub">{{if .Found.Sure}}<span class="pill" data-state="ok">{{t $l "lyrics.sure"}}</span>{{else}}<span class="pill" data-state="warn">{{t $l "lyrics.unsure"}}</span>{{end}} {{.Found.Lyric.Source}} · {{if .Found.Lyric.Album}}{{.Found.Lyric.Album}}{{else}}{{t $l "lyrics.noalbum"}}{{end}} · {{if .Found.Lyric.Length}}{{clock .Found.Lyric.Length}}{{else}}{{t $l "lyrics.nolength"}}{{end}} ({{clock .Track.Length}}) · {{.Found.Ext}}</p>
+    <details class="fold"><summary>{{t $l "lyrics.look"}}</summary><div class="lyrics">{{range lyricLines .Found.Lyric.Text}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}</div></details></div>{{end}}
+  {{if .Can}}<div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "lyrics.write"}}</button></div>{{end}}
+</form></section>{{end}}
+
+{{if .Search}}<form class="btn-row" method="post" action="/liedtexte-suchen/{{path $a.Folder}}"><button class="btn {{if .Found}}btn-outline{{else}}btn-accent{{end}} btn-sm">{{t $l "lyrics.search"}}</button></form>{{end}}
+
+<div class="table-wrap"><table class="table cards-sm">
+<thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "col.title"}}</th><th>{{t $l "wall.words"}}</th><th></th></tr></thead><tbody>
+{{range .Rows}}<tr><td class="num">{{if gt .Track.Disc 1}}{{.Track.Disc}}.{{end}}{{.Track.Number}}</td><td data-label="{{t $l "col.title"}}">{{or .Track.Title .Track.Name}}</td>
+  <td data-label="{{t $l "wall.words"}}">{{if .Silent}}<span class="pill" data-state="ok">{{t $l "lyrics.3"}}</span>{{else if .Side}}{{t $l (print "lyrics." .Track.Lyrics)}} <code>{{.Side}}</code>{{else if .Track.Lyrics}}{{t $l "lyrics.tag"}}{{else if and .Found (not .Found.Lyric.Text)}}{{t $l "lyrics.none"}}{{else}}–{{end}}{{with .Found}}{{if .Failed}} <span class="sub">{{t $l "lyrics.failed" .Failed}}</span>{{end}}{{end}}</td>
+  <td><div class="btn-row">
+    {{if and (not .Silent) (not .Side) (not .Track.Problem)}}<form method="post" action="/liedtexte-suchen/{{path $a.Folder}}"><input type="hidden" name="datei" value="{{.Track.Name}}"><button class="btn btn-quiet btn-sm">{{t $l "lyrics.search.one"}}<span class="sr-only">: {{or .Track.Title .Track.Name}}</span></button></form>{{end}}
+    {{if not .Track.Problem}}<a class="btn btn-quiet btn-sm" href="{{textURL $a.Folder .Track.Name}}">{{t $l "lyrics.edit"}}<span class="sr-only">: {{or .Track.Title .Track.Name}}</span></a>{{end}}
+    <form method="post" action="/liedtexte-instrumental/{{path $a.Folder}}"><input type="hidden" name="datei" value="{{.Track.Name}}">{{if .Marked}}<button class="btn btn-quiet btn-sm">{{t $l "lyrics.sung"}}<span class="sr-only">: {{or .Track.Title .Track.Name}}</span></button>{{else}}<input type="hidden" name="instrumental" value="1"><button class="btn btn-quiet btn-sm">{{t $l "lyrics.3"}}<span class="sr-only">: {{or .Track.Title .Track.Name}}</span></button>{{end}}</form>
+  </div></td></tr>{{end}}
+</tbody></table></div>
+
+<div class="btn-row">
+  <form method="post" action="/liedtexte-instrumental/{{path $a.Folder}}"><input type="hidden" name="instrumental" value="1"><button class="btn btn-outline btn-sm">{{t $l "lyrics.album.silent"}}</button></form>
+  <form method="post" action="/liedtexte-instrumental/{{path $a.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "lyrics.album.sung"}}</button></form>
+  {{if and .Written .Can}}<form method="post" action="/verlauf/{{.Written}}/zuruecknehmen"><button class="btn btn-outline btn-sm">{{t $l "lyrics.undo"}}</button></form>{{end}}
+</div>
+</div>
+{{end}}{{end}}

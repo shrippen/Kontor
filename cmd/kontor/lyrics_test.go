@@ -1,7 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,7 +14,6 @@ import (
 	"sync"
 	"testing"
 
-	"kontor/internal/drivers/lyrics"
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -38,6 +39,7 @@ type fakeLRCLIB struct {
 	mu     sync.Mutex
 	titles []string
 	status int
+	album  string // what the answers name; "" for the album asked for
 }
 
 func (f *fakeLRCLIB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +52,9 @@ func (f *fakeLRCLIB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case f.status != 0:
 		w.WriteHeader(f.status)
 	case title == "old title 1":
-		w.Write([]byte(`{"syncedLyrics":"[00:01.00] one"}`))
+		// Album and length as asked: a sure text, the only kind an import takes.
+		album := cmp.Or(f.album, "old album")
+		fmt.Fprintf(w, `{"albumName":%q,"duration":%s,"syncedLyrics":"[00:01.00] one"}`, album, r.URL.Query().Get("duration"))
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
@@ -78,7 +82,7 @@ func lyricsApp(t *testing.T, folders files.Folders, fake *fakeLRCLIB, on bool) *
 	}
 	var words prepare.Lyrics
 	if on {
-		words = lyrics.New(&http.Client{Transport: redirect{to}})
+		words = songsOf(newLyrics(a.db, a.set, &http.Client{Transport: redirect{to}}), a.set)
 	}
 	a.newInbox(folders, nil, words, repos.NewMatches(a.db), rules)
 	return a
@@ -134,6 +138,18 @@ func TestImportLyrics(t *testing.T) {
 	}
 	if got := lrcsIn(t, folders[model.RootTrash]); len(got) != 1 {
 		t.Errorf("in the trash: %v", got)
+	}
+}
+
+// A text of another album is unsure: an import takes none of it (Y-01).
+func TestImportLyricsUnsure(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "new album", ".flac", 2)
+	a := lyricsApp(t, folders, &fakeLRCLIB{album: "a sampler"}, true)
+
+	importAlbum(t, a)
+	if got := lrcsIn(t, folders[model.RootLibrary]); len(got) != 0 {
+		t.Errorf("lrc files %v", got)
 	}
 }
 

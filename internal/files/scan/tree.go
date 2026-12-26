@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"kontor/internal/files"
@@ -118,6 +119,38 @@ func every(dir string, walk walker) ([]string, error) {
 		}
 		out = append(out, filepath.ToSlash(rel))
 		return nil
+	})
+	return out, err
+}
+
+// Bare names the folders below a folder that hold no file, each without those
+// in it: "Scans" of x/{1.flac,Scans/Back/}.
+func Bare(folders files.Folders, place model.Place) ([]string, error) {
+	dir, err := folders.Abs(place)
+	if err != nil {
+		return nil, err
+	}
+	var found []string // parents first
+	full := map[string]bool{}
+	err = filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
+		rel, _ := filepath.Rel(dir, abs) // abs is below dir
+		rel = filepath.ToSlash(rel)
+		switch {
+		case err != nil:
+			return plain(rel, err)
+		case rel == ".":
+		case entry.IsDir():
+			found = append(found, rel)
+		default:
+			for up := path.Dir(rel); up != "."; up = path.Dir(up) {
+				full[up] = true
+			}
+		}
+		return nil
+	})
+	out := slices.DeleteFunc(found, func(folder string) bool {
+		up := path.Dir(folder)
+		return full[folder] || up != "." && !full[up]
 	})
 	return out, err
 }

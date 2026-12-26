@@ -23,6 +23,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 	"kontor/internal/services/library"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
@@ -33,6 +34,7 @@ type world struct {
 	db      *sql.DB
 	albums  *repos.Albums
 	library *library.Service
+	changes *change.Service // set by editable
 }
 
 func newWorld(t *testing.T) world {

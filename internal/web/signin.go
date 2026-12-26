@@ -20,7 +20,9 @@ const (
 const signInPath = "/anmelden"
 
 // open are the paths that need no sign-in.
-var open = []string{HealthPath, "/static/", signInPath}
+var open = []string{HealthPath, "/static/", signInPath, oidcPath, oidcReturnPath,
+	apiPrefix, // the API asks for a token itself and knows no cookie
+}
 
 // guard lets only signed-in requests through to the pages.
 func (s *server) guard(next http.Handler) http.Handler {
@@ -52,6 +54,16 @@ type signInData struct {
 	Throttled  bool
 	Wrong      bool
 	NoPassword bool
+	Provider   string // the name of the OpenID Connect provider, "" for none
+	Nobody     bool   // oidc.allowed is empty
+	Problem    string // key of the text on a sign-in at the provider, or ""
+}
+
+// showSignIn renders the sign-in page with what it offers of a provider.
+func (s *server) showSignIn(w http.ResponseWriter, r *http.Request, status int, data signInData) {
+	name, door := s.auth.Provider()
+	data.Provider, data.Nobody = name, door == auth.DoorNobody
+	s.renderAs(w, r, status, signInView, "signin.title", data)
 }
 
 // signedIn tells whether the request carries a valid sign-in.
@@ -84,7 +96,7 @@ func (s *server) signInPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, r, "anmelden", "signin.title", signInData{NoPassword: !has})
+	s.showSignIn(w, r, http.StatusOK, signInData{NoPassword: !has})
 }
 
 func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
@@ -93,11 +105,11 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 	}
 	token, err := s.auth.SignIn(s.sender(r), r.PostFormValue("passwort"))
 	if errors.Is(err, auth.ErrThrottled) {
-		s.renderAs(w, r, http.StatusTooManyRequests, "anmelden", "signin.title", signInData{Throttled: true})
+		s.showSignIn(w, r, http.StatusTooManyRequests, signInData{Throttled: true})
 		return
 	}
 	if errors.Is(err, auth.ErrWrong) || errors.Is(err, auth.ErrNoPassword) {
-		s.renderAs(w, r, http.StatusUnauthorized, "anmelden", "signin.title", signInData{Wrong: errors.Is(err, auth.ErrWrong), NoPassword: errors.Is(err, auth.ErrNoPassword)})
+		s.showSignIn(w, r, http.StatusUnauthorized, signInData{Wrong: errors.Is(err, auth.ErrWrong), NoPassword: errors.Is(err, auth.ErrNoPassword)})
 		return
 	}
 	if err != nil {
@@ -105,6 +117,12 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	enter(w, r, token)
+}
+
+// enter gives the browser its sign-in and leads to the shelf, always there: no
+// address of the request says where to.
+func enter(w http.ResponseWriter, r *http.Request, token string) {
 	http.SetCookie(w, &http.Cookie{Name: sessionName(r), Value: token, Path: "/", MaxAge: int(auth.Lasting.Seconds()),
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
 	http.Redirect(w, r, "/", http.StatusSeeOther)

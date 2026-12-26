@@ -28,6 +28,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/drivers/navidrome"
 	"kontor/internal/drivers/notify"
+	"kontor/internal/drivers/oidc"
 	"kontor/internal/drivers/rsync"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
@@ -43,6 +44,7 @@ import (
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	lyricsrv "kontor/internal/services/lyrics"
 	"kontor/internal/services/menu"
 	"kontor/internal/services/prepare"
 	"kontor/internal/services/waiting"
@@ -67,6 +69,8 @@ const (
 
 	navidromeUserEnv     = "KONTOR_NAVIDROME_USER"
 	navidromePasswordEnv = "KONTOR_NAVIDROME_PASSWORD"
+
+	oidcSecretEnv = "KONTOR_OIDC_SECRET"
 )
 
 const (
@@ -90,6 +94,7 @@ type app struct {
 	libraries change.Libraries
 
 	set     settings.Settings
+	config  string // the folder of kontor.yaml
 	db      *sql.DB
 	backups string
 	changes *change.Service
@@ -103,6 +108,19 @@ type app struct {
 	queue   *jobs.Queue
 	// examples works out what the path rules show, also while read-only.
 	examples *jobs.Queue
+	lyrics   *lyricsrv.Service
+	// words asks the sources of lyrics and writes what is chosen.
+	words *jobs.Queue
+	// sweeps searches the lyrics of many albums; a single search does not wait.
+	sweeps *jobs.Queue
+	// runs change many albums one after the other; that takes long.
+	runs *jobs.Queue
+	// pictureLooks searches for pictures, also while read-only.
+	pictureLooks *jobs.Queue
+	// measures recomputes the loudness of albums (Z-04); it only reads.
+	measures *jobs.Queue
+	// follows takes the owner's requests about those watched.
+	follows *jobs.Queue
 	bookQueues
 	due     map[string]chan struct{} // has a library of them read again
 	artists *watch.Service
@@ -110,6 +128,7 @@ type app struct {
 	auth    *auth.Service
 	refresh *library.Refresh // nil: Navidrome is not told
 	source  *musicbrainz.Client
+	rescans chan struct{}  // has the libraries read again before their time
 	running sync.WaitGroup // what serve has started and waits for
 }
 
@@ -157,16 +176,31 @@ func open() (*app, error) {
 	folders, queue := set.Folders(), jobs.New()
 	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
 	changes, libraries, refresh, changeLog := wireChanges(d, dir, set, folders, queue)
-	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue)
+	client := newLyrics(d, set, nil)
+	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue, client)
+	words, sweeps := jobs.New(), jobs.New()
 	supply, artists := wireArtists(d, dir, set, rules.Paths.Name, mb, changes, in)
 	entries := wireEntries(d, folders, mb, queue)
 	lib := wireLibrary(d, dir, folders, rules.Paths, changes, queue)
+	lib.UseReleases(mb, set.ArtistLanguage, rules.Tags)
+	lib.UseTags(set.Tags)
+	runs := jobs.New()
+	lib.UseRuns(repos.NewChanges(d), runs)
+	lib.UseAnswers(repos.NewAnswers(d))
+	looks := jobs.New()
+	wirePictures(d, lib, set, looks)
+	measures, follows := jobs.New(), jobs.New()
+	artists.UseJobs(follows)
+	useLoudness(lib, set, rules.Tags, measures)
+	usePrinter(lib)
 	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
 
 	return &app{
-		libraries: libraries,
+		libraries:    libraries,
+		pictureLooks: looks,
 
 		set:        set,
+		config:     dir,
 		db:         d,
 		backups:    filepath.Join(dir, backupDir),
 		changes:    changes,
@@ -178,15 +212,35 @@ func open() (*app, error) {
 		history:    changeLog,
 		fetch:      supply,
 		queue:      queue,
+		lyrics:     wireLyrics(d, set, folders, client, changes, words, sweeps),
+		words:      words,
+		sweeps:     sweeps,
 		examples:   jobs.New(),
+		rescans:    make(chan struct{}, 1),
+		runs:       runs,
+		measures:   measures,
+		follows:    follows,
 		bookQueues: queues,
 		due:        due,
 		artists:    artists,
 		entries:    entries,
-		auth:       auth.New(repos.NewAuth(d)),
+		auth:       newAuth(d, set.OIDC),
 		refresh:    refresh,
 		source:     mb,
 	}, nil
+}
+
+// newAuth wires the sign-in; it asks the provider nothing yet.
+func newAuth(d *sql.DB, set settings.OIDC) *auth.Service {
+	out := auth.New(repos.NewAuth(d))
+	if !set.On() {
+		return out
+	}
+	if len(set.Allowed) == 0 {
+		slog.Warn("oidc.allowed is empty: nobody may sign in at the provider")
+	}
+	out.UseProvider(oidc.New(oidc.Config{Issuer: set.Issuer, ClientID: set.ClientID, Secret: os.Getenv(oidcSecretEnv), Return: set.Return()}), set.Allowed)
+	return out
 }
 
 // wireChanges wires what alters the files of all libraries, and its history.
@@ -210,10 +264,10 @@ func wireChanges(d *sql.DB, dir string, set settings.Settings, folders files.Fol
 }
 
 // wireInbox wires what takes in albums, with what the settings ask of it.
-func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules prepare.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue) (*prepare.Planner, *inbox.Service) {
+func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules prepare.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue, client *lyrics.Client) (*prepare.Planner, *inbox.Service) {
 	var words prepare.Lyrics
 	if set.Lyrics {
-		words = lyrics.New(nil)
+		words = songsOf(client, set)
 	}
 	albums := repos.NewAlbums(d)
 	prep := prepare.New(folders, mb, words, changes, albums, rules)
@@ -222,6 +276,32 @@ func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules pr
 	useSound(prep, set)
 	useFingerprint(prep, set)
 	return prep, inbox.New(prep, folders, changes, repos.NewMatches(d), albums, rules, queue)
+}
+
+// newLyrics wires the client of the sources of lyrics, with what it keeps of
+// their answers. A nil http is the real one.
+func newLyrics(d *sql.DB, set settings.Settings, client *http.Client) *lyrics.Client {
+	out := lyrics.New(client)
+	out.Remember(repos.NewAnswers(d).For(set.AnswersFor, set.MissesFor))
+	return out
+}
+
+// songsOf is how an import looks for lyrics: only sources that can be sure.
+func songsOf(client *lyrics.Client, set settings.Settings) prepare.Lyrics {
+	order := lyrics.Naming(set.LyricsSources)
+	return func() prepare.Songs { return client.Start(order) }
+}
+
+// wireLyrics wires the lyrics of the music; they have a queue of their own,
+// as asking the sources takes long.
+func wireLyrics(d *sql.DB, set settings.Settings, folders files.Folders, client *lyrics.Client, changes *change.Service, queue, sweeps *jobs.Queue) *lyricsrv.Service {
+	mode := lyricsrv.Writable
+	if set.ReadOnly {
+		mode = lyricsrv.ReadOnly
+	}
+	order := set.LyricsSources
+	return lyricsrv.New(lyricsrv.Parts{Albums: repos.NewAlbums(d), Store: repos.NewLyrics(d), Changes: changes, Folders: folders,
+		Queue: queue, Sweeps: sweeps, Songs: func() lyricsrv.Songs { return client.Start(order) }, Mode: mode})
 }
 
 // wireArtists wires the watched artists and the plugins that get their albums.
@@ -248,7 +328,16 @@ func wireLibrary(d *sql.DB, dir string, folders files.Folders, rules *paths.Rule
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules)
 	lib.UseConfig(dir)
 	lib.UseChanges(changes, queue)
+	changes.OnApplied(lib.Changed)
 	return lib
+}
+
+// wirePictures lets the owner choose covers and artist pictures.
+func wirePictures(d *sql.DB, lib *library.Service, set settings.Settings, looks *jobs.Queue) {
+	lib.UsePictures(library.Pictures{
+		Offers: repos.NewOffers(d), Answers: repos.NewAnswers(d), Sources: coverart.New(nil, version), Looks: looks,
+		AnswersFor: set.AnswersFor, MissesFor: set.MissesFor, Tidy: set.Tidy,
+	})
 }
 
 // wireBooks wires the audiobooks: their service, queues and rescans.
@@ -354,6 +443,31 @@ func useSound(prep *prepare.Planner, set settings.Settings) {
 		return
 	}
 	prep.UseKeys(finder)
+}
+
+// useLoudness lets albums of the library get their loudness again (Z-04), as
+// far as the settings write loudness tags and there is ffmpeg.
+func useLoudness(lib *library.Service, set settings.Settings, rules plan.TagRules, queue *jobs.Queue) {
+	if !set.Loudness {
+		return
+	}
+	meter, err := ffmpeg.New(ffmpeg.Program)
+	if err != nil {
+		slog.Warn("no loudness is recomputed", "err", err)
+		return
+	}
+	lib.UseMeter(meter, set.LoudnessTarget, rules, queue)
+}
+
+// usePrinter lets the server find the same recording twice (Z-06): local
+// only, so it needs no key of AcoustID.
+func usePrinter(lib *library.Service) {
+	printer, err := fpcalc.New(fpcalc.Program)
+	if err != nil {
+		slog.Warn("no doubles are looked for", "err", err)
+		return
+	}
+	lib.UsePrinter(printer)
 }
 
 // useGenres has the planner ask Last.fm for genres, as far as the settings ask
@@ -472,7 +586,7 @@ func bookFolders(dir string, set settings.Settings, library settings.Library) fi
 func booksOf(set settings.Settings) []string {
 	var out []string
 	for _, library := range set.Libraries {
-		out = append(out, library.Inbox())
+		out = append(out, library.Inbox(), library.PreviewInbox())
 	}
 	return out
 }
@@ -526,7 +640,10 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 		Books:  a.care.Found,
 		Unsure: func() string { return a.inbox.Unsure() + a.books.Unsure() },
 	})
-	return web.Handler(a.library, a.books, a.care, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth, counts, a.set.Proxies())
+	runs := web.Runs{Rescan: func() { ring(a.rescans) },
+		Queues: []*jobs.Queue{a.queue, a.examples, a.words, a.sweeps, a.runs, a.pictureLooks,
+			a.joins, a.asks, a.fixes, a.looks, a.checks, a.measures, a.follows}}
+	return web.Handler(a.library, a.books, a.care, a.inbox, a.history, a.artists, a.fetch, a.entries, a.lyrics, a.auth, counts, a.set.Proxies(), runs)
 }
 
 // newServer is the web server of the program.

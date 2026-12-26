@@ -241,7 +241,8 @@ func (s *Service) mayStore(planned model.Change) error {
 	if planned.Retires() {
 		return s.mayRetire(planned)
 	}
-	if !several(planned) {
+	// A move to the other lane takes nothing in (lane.go).
+	if planned.Kind == model.ChangeShelve || !several(planned) {
 		return nil
 	}
 	waiting, err := s.in.Waiting.All()

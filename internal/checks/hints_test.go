@@ -9,7 +9,7 @@ import (
 
 func TestHints(t *testing.T) {
 	good := model.Card{Folder: "Ann/[2001] One", Year: 2001, Tracks: 10, Expected: 10, Codec: "flac",
-		Cover: model.CoverFile, ReleaseID: "x"}
+		Cover: model.CoverFile, ReleaseID: "x", Lyrics: 10}
 	with := func(change func(*model.Card)) model.Card {
 		c := good
 		change(&c)
@@ -34,6 +34,8 @@ func TestHints(t *testing.T) {
 		{with(func(c *model.Card) { c.Year = 1 }), "", []model.HintKind{model.HintYear}},
 		{with(func(c *model.Card) { c.Codec = model.CodecMixed }), "", []model.HintKind{model.HintMixed}},
 		{with(func(c *model.Card) { c.ReleaseID = "" }), "", []model.HintKind{model.HintNoID}},
+		{with(func(c *model.Card) { c.Lyrics = 9 }), "", []model.HintKind{model.HintNoLyrics}},
+		{with(func(c *model.Card) { c.Lyrics, c.Instrumental = 9, 1 }), "", nil},
 	} {
 		var got []model.HintKind
 		for _, h := range Hints(c.card, model.Wanted{Path: c.want}) {
@@ -52,7 +54,7 @@ func TestHints(t *testing.T) {
 }
 
 func TestHintsNoPath(t *testing.T) {
-	c := model.Card{Folder: "Bo/Two", Year: 2001, Cover: model.CoverFile, ReleaseID: "y"}
+	c := model.Card{Folder: "Bo/Two", Year: 2001, Cover: model.CoverFile, ReleaseID: "y"} // no tracks: no lyrics missing
 	hints := Hints(c, model.Wanted{NoPath: true})
 	if len(hints) != 1 || hints[0].Kind != model.HintNoPath || hints[0].Want != "" {
 		t.Errorf("hints %+v", hints)

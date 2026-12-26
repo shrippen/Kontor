@@ -1,0 +1,298 @@
+openapi: 3.1.0
+info:
+  title: Kontor
+  version: "1"
+  description: >
+    Reads what the pages show, and starts a scan or a search. A token is made
+    on the page "Maintenance" under "API access" or with "kontor token new".
+    Times are RFC 3339; a time that is not known is left out. A wrong token
+    is answered with 401, after several from one sender with 429.
+servers:
+  - url: /api/v1
+security:
+  - token: []
+paths:
+  /openapi.yaml:
+    get:
+      summary: This description
+      responses:
+        "200": { description: OK, content: { application/yaml: {} } }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /albums:
+    get:
+      summary: The albums of the music
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: Text to search for }
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/per_page" }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/AlbumList" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /albums/{folder}:
+    get:
+      summary: One album with its tracks and tags
+      parameters:
+        - { name: folder, in: path, required: true, schema: { type: string }, description: 'The folder, its slashes as they are' }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/AlbumFull" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /inbox:
+    get:
+      summary: The folders of the music in the inbox and how they stand
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/per_page" }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/InboxList" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /inbox/search:
+    post:
+      summary: Search these folders again ("search now")
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [folders]
+              additionalProperties: false
+              properties:
+                folders: { type: array, minItems: 1, items: { type: string } }
+      responses:
+        "202":
+          description: Queued
+          content: { application/json: { schema: { $ref: "#/components/schemas/Asked" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /history:
+    get:
+      summary: The changes, newest first, 50 a page; a run is one item
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/ChangeList" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /jobs:
+    get:
+      summary: What runs or waits
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/Jobs" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /news:
+    get:
+      summary: New and announced releases of those watched
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/per_page" }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/NewsList" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /scan:
+    post:
+      summary: Read the libraries again now
+      responses:
+        "202":
+          description: "Started, or once more after the one that runs"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Started" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    token: { type: http, scheme: bearer }
+  parameters:
+    page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    per_page: { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+  responses:
+    Error:
+      description: Why not
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+    Asked:
+      type: object
+      properties:
+        taken: { type: integer }
+        skipped: { type: integer, description: 'Not searchable, or the queue is full' }
+    Started:
+      type: object
+      properties:
+        started: { type: boolean }
+    AlbumList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Album" } }
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        more: { type: boolean }
+    InboxList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Folder" } }
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        more: { type: boolean }
+    ChangeList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Change" } }
+        page: { type: integer }
+        more: { type: boolean }
+    NewsList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/News" } }
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        more: { type: boolean }
+    Album:
+      type: object
+      properties:
+        folder: { type: string }
+        artist: { type: string }
+        title: { type: string }
+        year: { type: integer }
+        tracks: { type: integer }
+        codec: { type: string }
+        seconds: { type: integer }
+        release_id: { type: string }
+        added: { type: string, format: date-time }
+    AlbumFull:
+      type: object
+      properties:
+        folder: { type: string }
+        artist: { type: string }
+        title: { type: string }
+        year: { type: integer }
+        original_year: { type: integer }
+        type: { type: string }
+        label: { type: string }
+        country: { type: string }
+        genre: { type: string }
+        release_id: { type: string }
+        codec: { type: string }
+        seconds: { type: integer }
+        expected_tracks: { type: integer }
+        tracks: { type: array, items: { $ref: "#/components/schemas/Track" } }
+    Track:
+      type: object
+      properties:
+        file: { type: string }
+        disc: { type: integer }
+        track: { type: integer }
+        title: { type: string }
+        artist: { type: string }
+        seconds: { type: integer }
+        codec: { type: string }
+        bitrate: { type: integer, description: kbit/s }
+        tags: { type: object, additionalProperties: { type: array, items: { type: string } } }
+        problem: { type: string }
+    Folder:
+      type: object
+      properties:
+        folder: { type: string }
+        match_percent: { type: integer }
+        sure: { type: boolean }
+        import: { type: string, description: 'State of its import, "" before' }
+        preview: { type: integer, description: 'Change of the newest preview, 0 for none' }
+        queued: { type: boolean }
+        computing: { type: boolean }
+        searching: { type: boolean }
+        problem: { type: string }
+        searched: { type: string, format: date-time }
+        next_search: { type: string, format: date-time }
+        releases: { type: array, items: { $ref: "#/components/schemas/Release" } }
+    Release:
+      type: object
+      properties:
+        release_id: { type: string }
+        artist: { type: string }
+        title: { type: string }
+        year: { type: integer }
+        tracks: { type: integer }
+    Change:
+      type: object
+      properties:
+        id: { type: integer }
+        library: { type: string, description: "\"\" for the music" }
+        kind: { type: string }
+        title: { type: string }
+        folder: { type: string }
+        state: { type: string }
+        note: { type: string }
+        undoes: { type: integer }
+        created: { type: string, format: date-time }
+        run: { $ref: "#/components/schemas/Run" }
+    Run:
+      type: object
+      properties:
+        total: { type: integer }
+        done: { type: integer }
+        undone: { type: integer }
+        failed: { type: integer }
+    Jobs:
+      type: object
+      properties:
+        jobs: { type: array, items: { $ref: "#/components/schemas/Job" } }
+        scans: { type: array, items: { $ref: "#/components/schemas/Scan" } }
+        downloads: { type: array, items: { $ref: "#/components/schemas/Download" } }
+    Job:
+      type: object
+      properties:
+        kind: { type: string }
+        key: { type: string }
+        running: { type: boolean }
+    Scan:
+      type: object
+      properties:
+        library: { type: string }
+        read: { type: integer }
+        total: { type: integer }
+    Download:
+      type: object
+      properties:
+        id: { type: integer }
+        done: { type: integer }
+        total: { type: integer }
+    News:
+      type: object
+      properties:
+        release_group_id: { type: string }
+        title: { type: string }
+        type: { type: string }
+        secondary_types: { type: array, items: { type: string } }
+        date: { type: string }
+        artists: { type: array, items: { type: string } }
+        state: { type: string, enum: [new, announced] }
+        download: { type: string }

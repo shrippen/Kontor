@@ -1,0 +1,85 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+{{if .Ask}}{{template "ask" (list $l .Ask)}}{{template "ask-yes" (list $l .Ask)}}{{else}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "many.title"}}</h1>
+<p class="sub"><a href="/bibliothek">{{t $l "nav.library"}}</a> · <a href="/verlauf">{{t $l "nav.history"}}</a></p></div></div>
+<div class="stack">
+{{if and .Unfinished.Waiting (ne .Stage "planning") (ne .Stage "running")}}{{template "move-rest" (list $l .Unfinished (and (eq .Stage "planned") (eq .Purpose "move")))}}{{end}}
+{{if and .HalfBack (ne .Stage "planning") (ne .Stage "running")}}<section class="callout callout-warn" role="status">
+  <p>{{many $l "many.back.rest" .Rest}}</p>
+  <form method="post" action="/durchgang/zurueck"><input type="hidden" name="durchgang" value="{{.HalfBack}}"><button class="btn btn-outline btn-sm">{{t $l "many.back.go"}}</button></form>
+</section>{{end}}
+{{if eq .Stage ""}}{{if not (or .Unfinished.Waiting .HalfBack)}}{{template "empty" (list (t $l "many.none") "/bibliothek?auswahl=1" (t $l "pick.start"))}}{{end}}
+{{else if or (eq .Stage "planning") (eq .Stage "running")}}
+<section class="callout" data-scan="/durchgang/stand" aria-live="polite" data-of="{{t $l "many.of" "%r" "%t"}}" data-done="{{t $l "many.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+  <div class="detail-progress"><div class="progress-bar{{if eq .Stage "planning"}} is-indeterminate{{end}}"><i style="--p:{{percent .Seen .Total}}%"></i></div>
+  <span><span data-scan-text>{{if eq .Stage "planning"}}{{t $l "many.planning"}}{{else}}{{t $l "many.of" (num $l .Seen) (num $l .Total)}}{{end}}</span> <a href="/durchgang" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
+  <noscript><p><a href="/durchgang">{{t $l "edit.reload"}}</a></p></noscript>
+  {{if eq .Stage "running"}}<form method="post" action="/durchgang/stopp"><button class="btn btn-outline btn-sm">{{t $l "many.stop"}}</button></form>{{end}}
+</section>
+<script src="/static/kontor.js" defer></script>
+{{else if and (eq .Stage "planned") (eq .Purpose "move")}}
+{{template "move-preview" (list $l .)}}
+{{else if eq .Stage "planned"}}
+{{if .Err}}<p class="callout callout-warn">{{t $l "history.refused" .Err}}</p>{{end}}
+{{if .Albums}}<p class="sub">{{t $l "edit.preview"}} {{many $l "many.albums" (len .Albums)}}{{with .Unchanged}} {{many $l "many.unchanged" .}}{{end}}</p>
+{{with .Moved}}<p class="callout callout-warn">{{many $l "many.moved" .}}</p>{{end}}
+<div class="table-wrap"><table class="table diff cards-sm"><thead><tr>{{template "diff-head" $l}}<th>{{t $l "tagrules.albums"}}</th></tr></thead><tbody>
+  {{range .Top}}<tr>{{template "many-row" (list $l .Edited)}}<td data-label="{{t $l "tagrules.albums"}}">{{num $l .Albums}}</td></tr>{{end}}</tbody></table></div>
+{{with .MoreAlike}}<p class="sub">{{t $l "watch.more" (num $l .)}}</p>{{end}}
+<p class="sub">{{t $l "many.undo"}}</p>
+<form class="btn-row" method="post" action="/durchgang/schreiben"><input type="hidden" name="change" value="{{.ID}}">
+  <button class="btn btn-accent btn-sm">{{t $l "edit.write"}}</button>
+  {{if eq .Purpose "tags"}}<a class="btn btn-outline btn-sm" href="/auswahl/tags">{{t $l "edit.again"}}</a>{{end}}</form>
+<h2 class="h-label">{{t $l "many.each"}}</h2>
+<div class="table-wrap"><table class="table diff cards-sm"><thead><tr><th>{{t $l "upkeep.album"}}</th>{{template "diff-head" $l}}</tr></thead><tbody>
+  {{range $one := .Page}}{{range $i, $row := $one.Rows}}<tr><td data-label="{{t $l "upkeep.album"}}">{{if not $i}}<a href="{{albumURL $one.Folder}}">{{$one.Title}}</a>{{with $one.Dir}}<br><span class="pill" data-state="warn">{{t $l "many.folder"}}</span> <code class="path-move">{{.}}</code>{{end}}{{end}}</td>{{template "many-row" (list $l $row)}}</tr>{{end}}{{end}}</tbody></table></div>
+{{template "beside-pages" (list $l (dict "Parts" .Parts "Back" .Before "More" .After))}}
+{{else}}{{if not .Err}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}{{end}}
+{{else}}
+<section class="callout{{if or .Err .Skipped (lt .Seen .Total)}} callout-warn{{end}}">
+  <p>{{if eq .Purpose "back"}}{{t $l "many.back.sum" (num $l .Done) (num $l .Total)}}{{else if eq .Purpose "move"}}{{t $l "move.sum" (num $l .Done) (num $l .Total)}}{{else}}{{t $l "many.sum" (num $l .Done) (num $l .Total)}}{{end}}</p>
+  {{if .Err}}<p>{{t $l "history.refused" .Err}}</p>{{else if lt .Seen .Total}}<p>{{t $l "many.stopped"}}</p>{{end}}
+  {{if .Skipped}}<details class="fold" open><summary>{{t $l "care.fix.skipped" (num $l (len .Skipped))}}</summary>
+    <ul class="reasons">{{range .Skipped}}{{template "left-out" (list $l .)}}{{end}}</ul></details>{{end}}
+  {{if and .Movable (ne .Purpose "back")}}<p>{{many $l "many.movable" (len .Movable)}}</p><form method="post" action="/umzug">{{range .Movable}}<input type="hidden" name="album" value="{{.}}">{{end}}<button class="btn btn-outline btn-sm">{{t $l "move.show"}}</button></form>{{end}}
+  {{if and .StandsCount (ne .Purpose "back")}}<form method="post" action="/durchgang/zurueck"><input type="hidden" name="durchgang" value="{{.Run}}"><button class="btn btn-outline btn-sm">{{t $l "care.back.all" (num $l .StandsCount)}}</button></form>{{end}}
+</section>
+{{end}}
+</div>
+{{end}}{{end}}{{end}}
+
+{{/* many-row is a change of a tag in a preview over many albums: (language, row). */}}
+{{define "many-row"}}{{$l := index . 0}}{{with index . 1}}<td data-label="{{t $l "col.tag"}}">{{template "tag-name" (list $l .Tag)}}</td>{{if .Was}}<td class="was" data-label="{{t $l "edit.was"}}">{{.Was}}</td>{{else}}<td data-label="{{t $l "edit.was"}}">–</td>{{end}}<td class="now" data-label="{{t $l "edit.will"}}">{{if .Will}}{{.Will}}{{else}}<span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span>{{end}}</td>{{end}}{{end}}
+
+{{/* left-out is an album a preview or a run left as it is: (language, skip). */}}
+{{define "left-out"}}{{$l := index . 0}}{{with index . 1}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a>: {{t $l (print "many.why." .Why)}}{{with .Other}} <code>{{.}}</code>{{end}}{{with .Err}} {{editError $l .}}{{end}}</li>{{end}}{{end}}
+
+{{/* move-rest says what a stopped move has left: (language, unfinished, a new preview would drop it). */}}
+{{define "move-rest"}}{{$l := index . 0}}{{$dropped := index . 2}}{{with index . 1}}<section class="callout callout-warn" role="status">
+  <p>{{many $l "move.rest" .Waiting}}{{with .Done}} {{many $l "move.rest.done" .}}{{end}}</p>
+  {{with .Skipped}}<details class="fold"><summary>{{t $l "care.fix.skipped" (num $l (len .))}}</summary><ul class="reasons">{{range .}}{{template "left-out" (list $l .)}}{{end}}</ul></details>{{end}}
+  {{if $dropped}}<p>{{t $l "move.rest.dropped"}}</p>{{end}}
+  <div class="btn-row"><form method="post" action="/umzug/weiter"><button class="btn btn-outline btn-sm">{{t $l "move.continue"}}</button></form>
+  <form method="post" action="/umzug/verwerfen"><button class="btn btn-quiet btn-sm">{{t $l "move.drop"}}</button></form></div>
+</section>{{end}}{{end}}
+
+{{/* move-preview is every album old and new with what comes along: (language, data). */}}
+{{define "move-preview"}}{{$l := index . 0}}{{with index . 1}}
+{{if .Err}}<p class="callout callout-warn">{{t $l "history.refused" .Err}}</p>{{end}}
+{{if .Left}}<section class="callout callout-warn"><p>{{many $l "move.left" (len .Skipped)}}</p>
+  <details class="fold"{{if not .Moves}} open{{end}}><summary>{{t $l "move.left.why"}}</summary><ul class="reasons">{{range .Left}}{{template "left-out" (list $l .)}}{{end}}</ul>{{with .MoreLeft}}<p class="sub">{{t $l "watch.more" (num $l .)}}</p>{{end}}</details></section>{{end}}
+{{if .Moves}}<p class="sub">{{many $l "move.albums" (len .Moves)}}{{with .Unchanged}} {{many $l "many.unchanged" .}}{{end}}</p>
+<p class="callout callout-warn">{{t $l "move.navidrome"}}</p>
+<p class="sub">{{t $l "many.undo"}}</p>
+<form class="btn-row" method="post" action="/durchgang/schreiben"><input type="hidden" name="change" value="{{.ID}}">
+  <button class="btn btn-accent btn-sm">{{t $l "move.go"}}</button></form>
+<div class="table-wrap"><table class="table cards-sm"><thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "rules.move"}}</th></tr></thead><tbody>
+  {{range .Moving}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{.Title}}</a></td>
+    <td data-label="{{t $l "rules.move"}}">{{if .Renames}}<code class="path-move">{{.Folder}}</code> <span class="pill" data-state="ok">{{t $l "move.names"}}</span>{{else}}{{template "move" (list $l (inLibrary .Folder) (inLibrary .To))}}{{end}}
+    <br><span class="sub">{{many $l "move.tracks" .Tracks}}{{with .Words}} · {{many $l "move.words" .}}{{end}}{{with .Others}} · {{many $l "move.others" .}}{{end}}</span>
+    {{range .Picture}}<br><span class="sub">{{t $l "move.picture" .}}</span>{{end}}{{range .Stays}}<br><span class="sub">{{t $l "move.picture.stays" .}}</span>{{end}}{{range .Empty}}<br><span class="sub">{{t $l "move.empty" .}}</span>{{end}}
+    <details class="fold"><summary>{{t $l "history.files"}}</summary><ul class="reasons">{{range .Lines}}<li><code class="path-move">{{.From}}</code>{{if ne .From .To}} → <code class="path-move">{{.To}}</code>{{end}}</li>{{end}}</ul></details></td></tr>{{end}}
+</tbody></table></div>
+{{template "beside-pages" (list $l (dict "Parts" .Parts "Back" .Before "More" .After))}}
+{{else}}{{if not .Err}}<p class="callout">{{t $l "move.none"}}</p>{{end}}{{end}}
+{{end}}{{end}}

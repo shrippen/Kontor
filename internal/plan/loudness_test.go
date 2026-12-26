@@ -81,3 +81,15 @@ func TestLoudnessTrackGains(t *testing.T) {
 		t.Errorf("%v", got[0])
 	}
 }
+
+// An album not known whole keeps its values; only the tracks get theirs.
+func TestLoudnessKeepAlbum(t *testing.T) {
+	old := model.Tags{"REPLAYGAIN_ALBUM_GAIN": {"1 dB"}, "R128_ALBUM_GAIN": {"1"}}
+	one := model.Loudness{LUFS: -18, Peak: 1, Blocks: 1}
+	got := Loudness([]model.Track{track("a.flac", "flac", old), track("b.opus", "opus", old)}, []model.Loudness{one, one}, -18, KeepAlbum)
+	flac := model.Tags{"REPLAYGAIN_TRACK_GAIN": {"0.00 dB"}, "REPLAYGAIN_TRACK_PEAK": {"1.000000"}, "R128_ALBUM_GAIN": nil}
+	opus := model.Tags{"R128_TRACK_GAIN": {"-1280"}, "REPLAYGAIN_ALBUM_GAIN": nil}
+	if !same(got[0], flac) || !same(got[1], opus) {
+		t.Errorf("%v %v", got[0], got[1])
+	}
+}

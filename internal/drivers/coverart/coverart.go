@@ -1,9 +1,11 @@
-// Package coverart loads covers of books (G-03): from Amazon's picture hosts,
-// whose addresses Audible and Audnexus name, and from the Cover Art Archive,
-// by the ID of a release of MusicBrainz.
+// Package coverart loads covers: of books (G-03) from Amazon's picture hosts,
+// whose addresses Audible and Audnexus name; of albums (C-01, C-03) from the
+// Cover Art Archive, by the ID of a release of MusicBrainz, and from Deezer,
+// by the ISRC of a track.
 //
 //	Amazon ───────────────────► m.media-amazon.com ...
 //	Front ─► coverartarchive.org ─307─► archive.org ─302─► ia….archive.org
+//	Deezer ─► api.deezer.com ─► cdn-images.dzcdn.net
 //
 // An address comes out of an answer, so every host is checked, redirects too:
 // any other could be one of the owner's own network.
@@ -81,9 +83,10 @@ type source struct {
 
 // Client loads covers.
 type Client struct {
-	client          *http.Client
-	amazon, archive source
-	deadline        time.Duration // of Front
+	client                *http.Client
+	amazon, archive       source
+	deezerAPI, deezerPics source
+	deadline              time.Duration // of Front
 }
 
 // New returns a client; version goes into the User-Agent the archive sees, as
@@ -100,6 +103,8 @@ func New(client *http.Client, version string) *Client {
 		archive: source{agent: "kontor/" + version, limiter: limit(), plain: plainRaised, has: func(host string) bool {
 			return host == archiveAPI || host == archiveOrg || strings.HasSuffix(host, "."+archiveOrg)
 		}},
+		deezerAPI:  source{agent: "kontor/" + version, limiter: limit(), has: func(host string) bool { return host == deezerHost }},
+		deezerPics: source{agent: "kontor/" + version, limiter: limit(), has: func(host string) bool { return slices.Contains(deezerPictureHosts, host) }},
 	}
 }
 

@@ -142,6 +142,17 @@ func (r round) count(names []model.BookSaid) {
 // held says why a book is not to be taken in by itself, with more of that or "";
 // "" if it is sure. In doubt it is held.
 func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, err error) {
+	why, flaw, err = r.judged(book)
+	// Nothing in preview goes in by itself, and no page says why. Whose a book is
+	// counts still, should it move to auto.
+	if err == nil && laneOf(book.Folder) == model.LanePreview && why != model.HeldOwner && why != model.HeldTried {
+		return model.HeldShown, "", nil
+	}
+	return why, flaw, err
+}
+
+// judged is held without regard to the lane.
+func (r round) judged(book model.WaitingBook) (why model.BookHeld, flaw string, err error) {
 	owned, err := r.owned(book)
 	failure := noted(book).Try
 	switch {
@@ -156,7 +167,8 @@ func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, er
 	case holds(failure, book, r.now):
 		return failure.End, failure.Flaw, nil
 	case r.tried[book.Folder] != "" && !(r.tried[book.Folder] == model.StateFailed && failure.Fails > 0):
-		return model.HeldTried, "", nil // what failed for Kontor may be tried again
+		why, err := r.begunBy(book)
+		return why, "", err // what failed for Kontor may be tried again
 	}
 	if why := r.flaw(book); why != "" {
 		return why, "", nil
@@ -168,6 +180,34 @@ func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, er
 		return all[0].Why, all[0].Flaw, nil
 	}
 	return cmp.Or(r.kept(book), r.lengthOff(book)), "", nil
+}
+
+// begunBy labels a book a change holds. A move within the inbox that is not over, as
+// between the lanes, is no try: the book only waits until it is, as while its files
+// change. An import, over or not, is one and is never repeated by itself.
+func (r round) begunBy(book model.WaitingBook) (model.BookHeld, error) {
+	lib := r.s.shelves[book.Library]
+	if !r.tried[book.Folder].Open() || lib == nil {
+		return model.HeldTried, nil
+	}
+	id, _, err := lib.Changes.Tried(book.Folder)
+	if err != nil {
+		return "", err
+	}
+	if id == 0 {
+		return model.HeldMoving, nil // it ended since the round began: the next one judges
+	}
+	change, err := lib.Changes.Get(id)
+	if err != nil {
+		return "", err
+	}
+	outside := func(step model.Step) bool {
+		return !model.WithinInbox(step.From.Root, step.To.Root)
+	}
+	if slices.ContainsFunc(change.Steps, outside) {
+		return model.HeldTried, nil
+	}
+	return model.HeldMoving, nil
 }
 
 // owned says whether the owner has begun with the book.

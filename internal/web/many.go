@@ -1,0 +1,256 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"kontor/internal/model"
+	"kontor/internal/services/library"
+)
+
+// The pages that change many albums at once (T-01): the fields, then the one
+// preview, the run with its progress and how to take it back.
+const (
+	manyFormPath = "/auswahl/tags"
+	manyPath     = "/durchgang"
+	manyWrite    = "/durchgang/schreiben"
+	manyStop     = "/durchgang/stopp"
+	manyBack     = "/durchgang/zurueck"
+	manyState    = "/durchgang/stand"
+	wasField     = "war." // what the form showed in a field
+	wallPath     = "/bibliothek"
+)
+
+// manyRows is how many albums, and how many changes alike, a page lists.
+const manyRows = 50
+
+type manyFormData struct {
+	library.ManyForm
+	Count   int
+	Reading bool // the albums are still read
+	Can     bool
+	Same    bool // the form sent changed nothing
+}
+
+func (s *server) manyFormPage(w http.ResponseWriter, r *http.Request) {
+	picked, err := s.library.Picked()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if len(picked) == 0 {
+		http.Redirect(w, r, wallPath+"?"+pickParam+"=1", http.StatusSeeOther)
+		return
+	}
+
+	data := manyFormData{Count: len(picked), Can: s.library.CanBack(), Same: r.URL.Query().Has(sameKey)}
+	data.ManyForm, err = s.library.ManyForm()
+	data.Reading = errors.Is(err, library.ErrCounting)
+	if err != nil && !data.Reading {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, r, "auswahltags", "edit.title", data)
+}
+
+func (s *server) askMany(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, editLimit) {
+		return
+	}
+	var shownAs []library.Field
+	for field := range r.PostForm {
+		name, ok := strings.CutPrefix(field, wasField)
+		if !ok {
+			continue
+		}
+		shownAs = append(shownAs, library.Field{Name: name, Value: r.PostForm.Get(field), Mixed: r.PostForm.Has(mixedField + name)})
+	}
+
+	err := s.library.AskMany(wantedFrom(r.PostForm), shownAs)
+	if errors.Is(err, library.ErrSame) {
+		http.Redirect(w, r, manyFormPath+"?"+sameKey, http.StatusSeeOther)
+		return
+	}
+	s.toMany(w, r, err)
+}
+
+func (s *server) toMany(w http.ResponseWriter, r *http.Request, err error) {
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, manyPath, http.StatusSeeOther)
+}
+
+type manyData struct {
+	library.Many
+	Page        []library.Planned
+	Top         []library.Alike
+	MoreAlike   int
+	Parts       int
+	Before      string // the page of albums before this one, or ""
+	After       string
+	Seen        int
+	Moved       int // albums the path rules would want elsewhere
+	Can         bool
+	Ask         *question
+	StandsCount int // changes of the run that can be taken back
+	Moving      []movedAlbum
+	Left        []library.Skip // of the albums left out of a preview
+	MoreLeft    int
+	Unfinished  library.Unfinished
+	HalfBack    int64 // the run whose taking back was broken off, or 0
+	Rest        int   // of its changes, those that stand
+}
+
+func (s *server) manyPage(w http.ResponseWriter, r *http.Request) {
+	data, err := s.manyOf(r.URL.Query())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, r, "durchgang", "many.title", data)
+}
+
+func (s *server) manyOf(params url.Values) (manyData, error) {
+	now := s.library.Many()
+	data := manyData{Many: now, Can: s.library.CanBack(), Seen: now.Done + len(now.Skipped)}
+	data.Top = now.Alike[:min(len(now.Alike), manyRows)]
+	data.MoreAlike = len(now.Alike) - len(data.Top)
+	for _, one := range now.Albums {
+		if one.Dir != "" {
+			data.Moved++
+		}
+	}
+
+	data.Parts = (max(len(now.Albums), len(now.Moves)) + manyRows - 1) / manyRows
+	page, back, more := turn(params, pageField, data.Parts)
+	data.Before, data.After = back, more
+	data.Page = partOf(now.Albums, page)
+	data.Moving = movedAlbums(partOf(now.Moves, page))
+	data.Left = now.Skipped[:min(len(now.Skipped), manyRows)]
+	data.MoreLeft = len(now.Skipped) - len(data.Left)
+	var err error
+	if data.Unfinished, err = s.library.Unfinished(); err != nil {
+		return data, err
+	}
+
+	if err := s.halfBack(&data); err != nil {
+		return data, err
+	}
+
+	if now.Stage != library.StageDone {
+		return data, nil
+	}
+	stand, err := s.library.Stands(now.Run)
+	data.StandsCount = len(stand)
+	return data, err
+}
+
+// halfBack offers the rest of a run whose taking back was broken off.
+func (s *server) halfBack(data *manyData) error {
+	run, stand, err := s.library.HalfBack()
+	if len(stand) > 0 {
+		data.HalfBack, data.Rest = run, len(stand)
+	}
+	return err
+}
+
+// partOf is the part of a list a page shows, from page 0 on.
+func partOf[T any](all []T, page int) []T {
+	return all[min(page*manyRows, len(all)):min((page+1)*manyRows, len(all))]
+}
+
+func (s *server) writeMany(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	err := s.library.AskRun(id)
+	if errors.Is(err, library.ErrNoEdit) {
+		err = nil // written by a first click, or outdated: the page shows where it stands
+	}
+	s.toMany(w, r, err)
+}
+
+func (s *server) stopMany(w http.ResponseWriter, r *http.Request) {
+	s.library.StopRun()
+	http.Redirect(w, r, manyPath, http.StatusSeeOther)
+}
+
+// takeMany asks whether to take back what stands of a run; only its form,
+// sent with confirm, queues it.
+func (s *server) takeMany(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	run, err := strconv.ParseInt(r.PostFormValue(runField), 10, 64)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if r.PostFormValue("confirm") == confirmed {
+		s.toMany(w, r, s.library.AskBack(run))
+		return
+	}
+
+	stand, err := s.library.Stands(run)
+	if err == nil && len(stand) == 0 {
+		err = library.ErrNoneBack
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
+	ask := question{Title: say{Key: "care.back.title"}, Text: joined{say{Key: "care.back.count", Args: []any{len(stand)}}},
+		Warn: []said{say{Key: "many.back.warn"}}, Action: manyBack, Leave: historyPath,
+		Fields: []formValue{{runField, strconv.FormatInt(run, 10)}}, Yes: "care.back.yes", Safe: "history.safe"}
+	for _, c := range stand {
+		one := named{Name: c.Title, Link: changePath(c.ID), From: libraryPlace(c.Folder)}
+		if c.Kind == model.ChangeMove && c.Replaces != c.Folder {
+			one.To = libraryPlace(c.Replaces)
+		}
+		ask.Names = append(ask.Names, one)
+	}
+	s.render(w, r, "durchgang", "many.title", manyData{Ask: &ask})
+}
+
+func (s *server) manyRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET "+manyFormPath, s.manyFormPage)
+	mux.HandleFunc("POST "+manyFormPath, s.askMany)
+	mux.HandleFunc("GET "+manyPath, s.manyPage)
+	mux.HandleFunc("POST "+manyWrite, s.writeMany)
+	mux.HandleFunc("POST "+manyStop, s.stopMany)
+	mux.HandleFunc("POST "+manyBack, s.takeMany)
+	mux.HandleFunc("GET "+manyState, s.manyProgress)
+
+	// Moving albums (move.go) goes through the same run.
+	s.moveRoutes(mux)
+
+	// Merging spellings (spellings.go) writes through the same run.
+	mux.HandleFunc("GET "+spellingsPath, s.spellingsPage)
+	mux.HandleFunc("POST "+spellingsPath, s.merge)
+}
+
+// manyProgress is what the page of a run asks while it goes on.
+func (s *server) manyProgress(w http.ResponseWriter, _ *http.Request) {
+	now := s.library.Many()
+	state := scanState{Running: now.Stage == library.StagePlanning || now.Stage == library.StageRunning, Err: now.Err}
+	if now.Stage == library.StageRunning {
+		state.Read, state.Total = now.Done+len(now.Skipped), now.Total
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(state)
+}
+
+// musicBack is the run of the music that can be taken back.
+func (s *server) musicBack(run int64) (backData, error) {
+	stand, err := s.library.Stands(run)
+	return backData{Library: model.MusicLibrary, Run: run, Changes: stand}, err
+}

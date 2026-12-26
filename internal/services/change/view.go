@@ -2,6 +2,7 @@ package change
 
 import (
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -66,11 +67,12 @@ func View(c model.Change) []StepView {
 			view.From, view.Written = "", true
 			view.KeepsImages = model.IsCover(step.To.Rel) && !drops
 		}
-		if c.Kind == model.ChangeEdit && step.Kind == model.StepCopy {
+		inPlace := c.Kind == model.ChangeEdit || c.Kind == model.ChangePicture
+		if inPlace && step.Kind == model.StepCopy {
 			view.From, view.Edited = "", true
 		}
 		view.DropsImages = step.Images == model.ImagesDrop
-		view.Original = c.Kind == model.ChangeImport && plan.Clearing(step) || c.Kind == model.ChangeEdit && step.Kind == model.StepMove
+		view.Original = original(c.Kind, step)
 		view.Trashes = step.Kind == model.StepMove && step.From.Root == model.RootLibrary && step.To.Root == model.RootTrash
 		for _, name := range slices.Sorted(maps.Keys(step.After)) {
 			if c.Library != model.MusicLibrary && slices.Equal(step.Before[name], step.After[name]) {
@@ -81,6 +83,22 @@ func View(c model.Change) []StepView {
 		out = append(out, view)
 	}
 	return out
+}
+
+// original says whether a step only clears a source away, see
+// StepView.Original. Of new pictures the old ones are listed, the tracks
+// copied back are not.
+func original(kind model.ChangeKind, step model.Step) bool {
+	moved := step.Kind == model.StepMove
+	switch kind {
+	case model.ChangeImport:
+		return plan.Clearing(step)
+	case model.ChangeEdit:
+		return moved
+	case model.ChangePicture:
+		return moved && !model.PictureExts[strings.ToLower(path.Ext(step.From.Rel))]
+	}
+	return false
 }
 
 // Originals splits what a preview lists from the originals it only counts:

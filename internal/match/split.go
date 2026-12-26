@@ -2,14 +2,12 @@ package match
 
 import (
 	"path"
+	"slices"
 	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
 )
-
-// titleFiles are the files that go with the track of their name.
-var titleFiles = map[string]bool{".lrc": true, ".elrc": true, ".txt": true}
 
 // none is the group of a file that stays where it is.
 const none = -1
@@ -70,7 +68,8 @@ func agree(known map[string]int, key string, group int) {
 
 // groupOf is the group a file that is no track goes with, or none.
 func groupOf(name string, titles, dirs map[string]int) int {
-	if titleFiles[strings.ToLower(path.Ext(name))] {
+	// Lyrics go with the track of their name.
+	if slices.Contains(model.LyricExts, strings.ToLower(path.Ext(name))) {
 		if group, ok := titles[wrkit.NameKey(name)]; ok {
 			return group
 		}

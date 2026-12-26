@@ -13,11 +13,34 @@ import (
 	"kontor/internal/services/change"
 )
 
-// The preview of an import that tidies refuses an M4A file that would lose a
-// tag with its pictures, and names both (E-18).
+// The preview of an import refuses an M4A file that writing would lose a tag
+// of, and names both, whether the copy gets tags, loses its pictures or both
+// (E-18).
 func TestPreviewImportRefusesUnfit(t *testing.T) {
+	for name, c := range map[string]struct {
+		images model.ImageAction
+		tags   tagWrites
+	}{
+		"tags and pictures": {model.ImagesDrop, withTags},
+		"pictures only":     {model.ImagesDrop, noTags},
+		"tags only":         {model.ImagesKeep, withTags},
+	} {
+		t.Run(name, func(t *testing.T) { refusesUnfit(t, c.images, c.tags) })
+	}
+}
+
+// tagWrites says whether the steps of a case write tags.
+type tagWrites int
+
+const (
+	withTags tagWrites = iota
+	noTags
+)
+
+func refusesUnfit(t *testing.T, images model.ImageAction, tags tagWrites) {
+	t.Helper()
 	w := newWorld(t)
-	planned := w.imported(t, ".m4a", "new", "Artist/[2018] Album", true, model.ImagesDrop)
+	planned := w.imported(t, ".m4a", "new", "Artist/[2018] Album", true, images)
 
 	// The second track gets a tag TagLib loses when it writes the file.
 	place := model.Place{Root: model.RootInbox, Rel: "new/track 2.m4a"}
@@ -34,6 +57,9 @@ func TestPreviewImportRefusesUnfit(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range planned.Steps {
+		if tags == noTags {
+			planned.Steps[i].After = nil
+		}
 		if planned.Steps[i].From == place {
 			planned.Steps[i].FromSum = model.ContentSum(string(data))
 		}

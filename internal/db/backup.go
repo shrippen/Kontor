@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,6 +24,10 @@ const (
 	journalExt = "-journal"
 )
 
+// leftOut are the tables of the catalogue the copy has empty: large, and made
+// anew from the files.
+var leftOut = []string{"prints"}
+
 // Backup writes the day's copy of the database into dir, once a day, and
 // removes all but the last keepDays (A-04). VACUUM INTO writes a consistent
 // copy while others read and write. The copy holds the password's hash, so
@@ -40,6 +45,48 @@ func Backup(d *sql.DB, dir string, now time.Time) error {
 		}
 	}
 	return errors.Join(closed, prune(dir, now))
+}
+
+// beforeName is the copy made before the catalogue is built anew. It has no
+// date, so it is never taken for one of the days. unfinishedName lies beside
+// it from the copy until a rebuild ends well.
+const (
+	beforeName     = copyPrefix + "before-rebuild" + copyExt
+	unfinishedName = copyPrefix + "before-rebuild.unfinished"
+)
+
+// Copy is what Snapshot left in the backups.
+type Copy struct {
+	Path string
+	Kept time.Time // of an older copy that stayed; zero: written now
+}
+
+// Snapshot writes a copy of the database into dir now, over the one before.
+// After a rebuild broken off the one before stays: the database is half built
+// since.
+func Snapshot(d *sql.DB, dir string) (Copy, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return Copy{}, err
+	}
+	out, mark := Copy{Path: filepath.Join(dir, beforeName)}, filepath.Join(dir, unfinishedName)
+	closed := closeDir(dir)
+	if info, err := os.Stat(out.Path); err == nil && exists(mark) {
+		out.Kept = info.ModTime()
+		return out, closed
+	}
+
+	if err := write(d, out.Path); err != nil {
+		return out, errors.Join(closed, err)
+	}
+	return out, errors.Join(closed, os.WriteFile(mark, nil, 0o600))
+}
+
+// Rebuilt lets the next Snapshot replace the copy: the rebuild ended well.
+func Rebuilt(dir string) error { return os.Remove(filepath.Join(dir, unfinishedName)) }
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // closeDir makes a folder that was there before owner-only, so a copy is
@@ -78,7 +125,25 @@ func copyTo(d *sql.DB, part string) error {
 	if _, err := d.Exec("VACUUM INTO ?", part); err != nil {
 		return err
 	}
+	if err := shrink(part); err != nil {
+		return err
+	}
 	return os.Rename(part, part[:len(part)-len(partExt)])
+}
+
+// shrink empties the tables left out of the copy and gives their space back.
+func shrink(part string) error {
+	d, err := sql.Open("sqlite3", (&url.URL{Scheme: "file", OmitHost: true, Path: part}).String())
+	if err != nil {
+		return err
+	}
+	for _, table := range leftOut {
+		if _, err := d.Exec("DELETE FROM " + table); err != nil {
+			return errors.Join(err, d.Close())
+		}
+	}
+	_, err = d.Exec("VACUUM")
+	return errors.Join(err, d.Close())
 }
 
 // removeParts removes a part and the journal SQLite keeps beside it.

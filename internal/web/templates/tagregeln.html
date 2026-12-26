@@ -1,0 +1,35 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "tagrules.title"}}</h1>
+<p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a> · {{t $l "tagrules.sub"}}</p></div></div>
+<div class="stack">
+{{if .Waits}}<p class="callout">{{t $l "rules.waits"}}</p>{{end}}
+{{if .Unread}}<p class="callout callout-warn">{{t $l "tagrules.unread"}}</p>{{end}}
+{{if .Stale}}<p class="callout callout-warn" id="ergebnis">{{t $l "rules.stale"}} <a href="/wartung/tagregeln">{{t $l "rules.reset"}}</a></p>{{end}}
+{{if .Wrong}}<div class="callout callout-warn" id="ergebnis">{{if .Edited}}<p>{{t $l "rules.edited"}}</p>{{end}}<p>{{t $l "rules.wrong"}}</p><p><code>{{.Wrong}}</code></p></div>{{end}}
+
+<section{{if .Done}} id="ergebnis"{{end}} class="stack">
+  {{if .Done}}<h2 class="h-label">{{t $l "rules.result"}}</h2>{{end}}
+  {{if and .Edited (not .Wrong)}}<p class="callout callout-warn">{{t $l "rules.edited"}}</p>{{end}}
+  {{if and .Done .Stamp}}<textarea form="rules-form" name="probiert" hidden>
+{{.Text}}</textarea>
+  <div class="btn-row"><button class="btn btn-accent" form="rules-form" formaction="/wartung/tagregeln-speichern#ergebnis">{{t $l "rules.save"}}</button></div>
+  <p class="sub">{{t $l "rules.save.hint"}}</p>{{end}}
+  {{if .Effects}}<div class="table-wrap"><table class="table cards-sm">
+    <thead><tr><th>{{t $l "col.tag"}}</th><th>{{t $l "tagrules.now"}}</th>{{if .Done}}<th>{{t $l "tagrules.then"}}</th>{{end}}<th>{{t $l "tagrules.albums"}}</th><th>{{t $l "tagrules.example"}}</th></tr></thead>
+    <tbody>{{range .Effects}}<tr><td data-label="{{t $l "col.tag"}}">{{tagLabel $l .Name}}</td>
+      <td data-label="{{t $l "tagrules.now"}}">{{t $l (print "tagrules.rule." .Now)}}</td>
+      {{if $.Data.Done}}<td data-label="{{t $l "tagrules.then"}}">{{if eq .Now .Then}}{{t $l (print "tagrules.rule." .Then)}}{{else}}<span class="pill" data-state="warn">{{t $l (print "tagrules.rule." .Then)}}</span>{{end}}</td>{{end}}
+      <td data-label="{{t $l "tagrules.albums"}}">{{num $l .Albums}}</td>
+      <td data-label="{{t $l "tagrules.example"}}">{{if .Example}}{{.Example}} <small>({{.In}})</small>{{else}}–{{end}}</td></tr>{{end}}</tbody>
+  </table></div>{{else if not .Wrong}}<p class="sub">{{t $l "tagrules.none"}}</p>{{end}}
+</section>
+{{template "know" (list $l (t $l "tagrules.about") (t $l "tagrules.when") (t $l "tagrules.kinds") (t $l "tagrules.saving"))}}
+
+<details class="fold"{{if .Open}} open{{end}}><summary>{{t $l "rules.edit"}}</summary><div class="body"><form class="stack" id="rules-form" method="post" action="/wartung/tagregeln#ergebnis">
+  <label class="field"><span class="field-label">{{t $l "tagrules.text"}}</span><textarea class="input rules-text" name="regeln" rows="8" spellcheck="false" autocomplete="off" required>
+{{.Text}}</textarea></label>
+  {{if .Stamp}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
+  <div class="btn-row"><button class="btn {{if and .Done .Stamp}}btn-outline{{else}}btn-accent{{end}}">{{t $l "rules.try"}}</button><a class="btn btn-quiet" href="/wartung/tagregeln">{{t $l "rules.reset"}}</a></div>
+</form></div></details>
+</div>
+{{end}}{{end}}

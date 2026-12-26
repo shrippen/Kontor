@@ -1,0 +1,30 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "spell.title"}}</h1>
+<p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a> · {{t $l "spell.sub"}}{{if .Hidden}} · <a href="/wartung/schreibweisen?art={{.Kind}}">{{t $l "spell.title"}}</a>{{else if .Apart}} · <a href="/wartung/schreibweisen?art={{.Kind}}&amp;ausgeblendet=1">{{t $l "doubles.hidden" (num $l (len .Apart))}}</a>{{end}}</p></div>
+{{template "looks" (list $l .Kinds)}}</div>
+<div class="stack">
+{{if .Hidden}}{{range .Apart}}<form class="btn-row" method="post" action="/wartung/schreibweisen"><input type="hidden" name="art" value="{{$.Data.Kind}}">
+  <span>{{range $i, $name := .}}{{if $i}} · {{end}}{{$name}}<input type="hidden" name="name" value="{{$name}}">{{end}}</span>
+  <button class="btn btn-quiet btn-sm" name="zeigen" value="1">{{t $l "doubles.unhide"}}</button></form>{{else}}{{template "empty" (list (t $l "spell.none") "/wartung" (t $l "nav.upkeep"))}}{{end}}
+{{else}}
+{{if .Same}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}
+{{if .Reading}}<p class="callout" aria-live="polite">{{t $l "spell.reading"}} <a href="/wartung/schreibweisen?art={{.Kind}}">{{t $l "edit.reload"}}</a></p>
+{{else if not .Total}}{{template "empty" (list (t $l "spell.none") "/wartung" (t $l "nav.upkeep"))}}
+{{else}}
+{{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>{{end}}
+<p class="sub">{{many $l "spell.found" .Total}}</p>
+{{range $g := .Groups}}<form class="stack" method="post" action="/wartung/schreibweisen"><input type="hidden" name="art" value="{{$.Data.Kind}}">
+  <fieldset class="edit-track"><legend>{{.Proposal}}</legend>
+  {{$own := false}}{{range .Spellings}}{{if eq .Name $g.Proposal}}{{$own = true}}{{end}}{{end}}
+  <div class="picks">{{if not $own}}<label class="check pick"><input type="radio" name="gueltig" value="{{.Proposal}}" checked><span class="check-dia"></span><span></span>
+    <span class="pick-text"><b>{{.Proposal}}</b><small>{{t $l "spell.proposed"}}</small></span></label>{{end}}{{range .Spellings}}<input type="hidden" name="name" value="{{.Name}}"><label class="check pick"><input type="radio" name="gueltig" value="{{.Name}}"{{if eq .Name $g.Proposal}} checked{{end}}><span class="check-dia"></span><span></span>
+    <span class="pick-text"><b>{{.Name}}</b><small>{{many $l "pick.albums" .Albums}} · {{many $l "spell.tracks" .Tracks}}</small></span></label>{{end}}</div>
+  {{if gt (len .IDs) 1}}<p class="sub"><span class="pill" data-state="warn">{{t $l "spell.several"}}</span></p>{{end}}
+  <label class="field"><span>{{t $l "spell.other"}}</span><input class="input" name="andere" autocomplete="off"></label></fieldset>
+  <div class="btn-row">{{if $.Data.Can}}<button class="btn btn-outline btn-sm">{{t $l "edit.ask"}}</button>{{end}}<button class="btn btn-quiet btn-sm" name="getrennt" value="1">{{t $l "spell.apart"}}</button></div>
+</form>{{end}}
+{{template "beside-pages" (list $l (dict "Parts" .Parts "Back" .Back "More" .More))}}
+{{end}}
+{{end}}
+</div>
+{{end}}{{end}}

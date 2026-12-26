@@ -99,10 +99,7 @@ func lineTitle(lang i18n.Lang, r historyRow) string {
 	if run == nil {
 		return r.headline(lang)
 	}
-	kind := string(run.Deed)
-	if kind != string(change.DeedMove) && kind != string(change.DeedText) {
-		kind = "other"
-	}
+	kind := runKind(r.Library, run.Deed)
 	switch {
 	case run.Back:
 		return i18n.T(lang, "history.run.back", i18n.T(lang, "history.run.wish."+kind), number(lang, run.Done))
@@ -112,6 +109,21 @@ func lineTitle(lang i18n.Lang, r historyRow) string {
 		return i18n.T(lang, "history.run.one."+kind)
 	}
 	return i18n.T(lang, "history.run.done."+kind, number(lang, run.Done))
+}
+
+// runKind picks the words for a run.
+func runKind(library string, deed change.Deed) string {
+	switch {
+	case library == model.MusicLibrary && deed == change.DeedMove:
+		return "albums" // books "move", albums are "albums"
+	case library == model.MusicLibrary && deed == change.DeedLyrics:
+		return string(deed)
+	case deed == change.DeedMove, deed == change.DeedText:
+		return string(deed)
+	case library == model.MusicLibrary && deed == change.DeedTags:
+		return string(change.DeedTags)
+	}
+	return "other"
 }
 
 // off is a pill for changes that do not stand.
@@ -192,12 +204,20 @@ func (s *server) rows(lines []history.Line) ([]historyRow, error) {
 		if face := faces[l.Library][at]; at != "" && isOf(face, l.Entry) {
 			row.Face, row.Cover = face, coverAt(l.Library, at)
 		}
-		if l.Run != nil && !l.Run.Back && s.care.CanBack(l.Library) {
+		if l.Run != nil && !l.Run.Back && s.canBack(l.Library) {
 			row.Back = l.Run.Done
 		}
 		out = append(out, row)
 	}
 	return out, nil
+}
+
+// canBack says whether a run of a library can be taken back now.
+func (s *server) canBack(library string) bool {
+	if library == model.MusicLibrary {
+		return s.library.CanBack()
+	}
+	return s.care.CanBack(library)
 }
 
 // homeOf is the folder of the library the album or book of a change is in, as

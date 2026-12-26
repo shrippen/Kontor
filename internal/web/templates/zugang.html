@@ -1,0 +1,17 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "api.title"}}</h1>
+<p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a> · {{t $l "api.sub"}}</p></div></div>
+<div class="stack">
+<p class="sub">{{t $l "api.keep"}}</p>
+{{if .Secret}}<div class="callout" role="status"><p>{{t $l "api.once"}}</p><p><code class="path-move">{{.Secret}}</code></p></div>{{end}}
+{{if .Tokens}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "api.name"}}</th><th>{{t $l "api.made"}}</th><th></th></tr></thead>
+  <tbody>{{range .Tokens}}<tr><td data-label="{{t $l "api.name"}}">{{.Name}}</td><td data-label="{{t $l "api.made"}}">{{when $l .Created}}</td>
+    <td><form method="post" action="/wartung/zugang/widerrufen"><input type="hidden" name="id" value="{{.ID}}"><button class="btn btn-outline btn-sm">{{t $l "api.revoke"}}<span class="sr-only"> {{.Name}}</span></button></form></td></tr>{{end}}</tbody>
+</table></div>{{else}}<p class="sub">{{t $l "api.none"}}</p>{{end}}
+<form class="stack" method="post" action="/wartung/zugang">
+  <label class="field"><span class="field-label">{{t $l "api.name"}}</span><input class="input" name="name" maxlength="80" required autocomplete="off"></label>
+  <div class="btn-row"><button class="btn btn-accent">{{t $l "api.new"}}</button></div>
+</form>
+</div>
+{{end}}{{end}}

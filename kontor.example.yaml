@@ -6,6 +6,13 @@ inbox: /mnt/blackmesa/Audio/MusicInbox
 library: /mnt/blackmesa/Audio/Music
 trash: /mnt/blackmesa/Audio/.kontor-trash
 
+# A folder of artist pictures that Navidrome reads as its ArtistImageFolder,
+# for artists without a folder of their own: Kontor writes <MusicBrainz-ID>.jpg
+# (or .png, .webp) into it, and moves what it replaces to the trash. Without
+# it only an artist's own folder gets a picture (artist.jpg). The folder has to
+# be there; Kontor does not make it. In Docker it needs a volume of its own.
+# artist_images: /mnt/blackmesa/Audio/ArtistImages
+
 # The originals of audiobooks that were made into m4b elsewhere, a folder for
 # each book. Without it Kontor knows none. It lies in none of the other folders
 # and holds none. A library of audiobooks only moves files from there to its
@@ -30,6 +37,8 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # own folder: auto/Audiobooks for the one below, one folder for each book. No
 # two of these libraries may have folders of the same name. The music leaves
 # those inbox folders alone; without libraries, all in auto is music.
+# The same folder below preview, preview/Audiobooks, holds books that are never
+# stored by themselves; the page of a book moves it between the two.
 #
 # A book is stored by itself, unless read_only is on, if every audio file names
 # the same ASIN, title and authors, no title one of a disc or part, and the length
@@ -99,12 +108,32 @@ listen: ":8080"
 #   command with .Gateway instead of .Subnet.
 # trusted_proxies: [172.18.0.2]
 
+# Sign in at an OpenID Connect provider beside the password (Authelia,
+# Authentik, Pocket ID ...). url is the address the browser reaches Kontor at;
+# give the provider url + /anmelden/oidc/zurueck as redirect URI, the flow
+# "authorization code" with PKCE (S256) and the scopes openid and email. The
+# issuer must be https (but on the same machine). The client secret comes from
+# KONTOR_OIDC_SECRET, never from this file.
+# allowed: who may sign in, each by its "sub" or its e-mail address; an address
+# counts only if the provider sends it in the ID token as verified, also
+# where the provider's "sub" is that address. Empty:
+# nobody. A refused sign-in is logged with its sub. Who is taken off the list
+# is signed out at the next start; tokens of the API they made stay valid.
+# oidc:
+#   issuer: https://auth.example.org
+#   client_id: kontor
+#   url: https://kontor.example.org
+#   allowed: [me@example.org]
+
 # How often the server reads what changed in the libraries; at least 10m.
 scan_every: 6h
 
 # When the server reads the files of the library to find damaged ones, by the
 # clock of the container (TZ): each once, then only new and changed ones. The
 # first round reads the whole library and may take several nights; "": never.
+# In the same hours fpcalc takes the sound of each file, to find the same
+# recording twice (nothing leaves the machine, about 1 KB per file in
+# kontor.db, not in its daily copies).
 check_hours: "02:00-06:00"
 
 # From which match in percent an album in the inbox folder auto imports
@@ -122,20 +151,30 @@ quiet_for: 30s
 # last wait repeats. Each at least 1h.
 search_again: [24h, 72h, 168h]
 
-# On import, fetch the lyrics of each track without a .lrc of its own from
-# LRCLIB and save them as .lrc next to the file, as beets did.
+# On import, fetch the lyrics of each track without a file of lyrics of its
+# own and save them next to it (.lrc, with times of words .elrc). Only sure
+# texts: length within 3s and the same album.
 lyrics: true
+
+# The services asked for lyrics, in this order; also what the page of an
+# album searches. Of them only lrclib names album and length, so only it is
+# asked on import.
+lyrics_sources: [lrclib, lrcred, lrcmux, unison, genius, musixmatch]
 
 # The name an artist gets on import whose name is in another script: en takes
 # the English one where MusicBrainz has it (Joe Hisaishi for 久石譲; a legal
 # name does not count), original the one MusicBrainz leads with, as beets
 # does. ARTIST_CREDIT and ALBUMARTIST_CREDIT always say what the release
-# itself says. Albums already in the library stay as they are.
+# itself says. Albums already in the library stay as they are: comparing
+# offers them the English name; until then, tracks that complete one follow
+# its name.
 artist_language: en
 
 # On import, have ffmpeg decode each track once. Writes the loudness tags
 # (REPLAYGAIN_*, R128_* for Opus; other loudness tags of the file go).
 # A file ffmpeg cannot decode gets none, nor does any the album's values.
+# Albums in the library that lack values can have them computed on the pages;
+# false offers that nowhere either.
 loudness: true
 
 # The loudness the REPLAYGAIN_* tags lead to, in LUFS. -23 is what the tags
@@ -190,7 +229,7 @@ navidrome_library: 1
 # that are found: an Apprise API or webhook address in the environment
 # variable KONTOR_NOTIFY_URL, never in this file.
 
-# How long an answer of MusicBrainz, LRCLIB, Last.fm or AcoustID is kept before it is asked
+# How long an answer of MusicBrainz, a source of lyrics, Last.fm or AcoustID is kept before it is asked
 # again: answers_for what they had, misses_for "nothing there"; 0s keeps
 # none. A preview you ask for with a release, and kontor search, always ask.
 answers_for: 168h
@@ -242,7 +281,8 @@ paths:
 
 # Tags come from MusicBrainz. What it does not know stays in the file. Only
 # an old edition comment, disc subtitle or compilation mark goes, because
-# their absence means something.
+# their absence means something. The page "Tag-Regeln" under "Wartung"
+# writes this section too.
 tags:
   # Filled only where the file has none.
   keep: [GENRE]

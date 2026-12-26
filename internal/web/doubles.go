@@ -1,0 +1,70 @@
+package web
+
+import (
+	"net/http"
+	"strconv"
+
+	"kontor/internal/model"
+	"kontor/internal/services/library"
+)
+
+// The page of the same recording in several files (Z-06).
+const doublesPath = "/wartung/doppelte"
+
+// doublesShown is how many groups a page lists.
+const doublesShown = 50
+
+// keyField names the group to hide or show.
+const keyField = "gruppe"
+
+// hiddenQuery shows the hidden groups instead of the others.
+const hiddenQuery = "ausgeblendet"
+
+type doublesData struct {
+	library.Doubles
+	OfHidden   bool // the page lists the hidden groups
+	Back, More string
+}
+
+func (s *server) doublesPage(w http.ResponseWriter, r *http.Request) {
+	list, base := model.ListedDoubles, doublesPath+"?"
+	if r.URL.Query().Has(hiddenQuery) {
+		list, base = model.HiddenDoubles, doublesPath+"?"+hiddenQuery+"=1&"
+	}
+	start, _ := strconv.Atoi(r.URL.Query().Get("ab"))
+	start = max(start, 0)
+	found, err := s.library.Doubles(list, start, doublesShown)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles}
+	if start > 0 {
+		data.Back = base + "ab=" + strconv.Itoa(max(start-doublesShown, 0))
+	}
+	if start+doublesShown < found.Total {
+		data.More = base + "ab=" + strconv.Itoa(start+doublesShown)
+	}
+	s.render(w, r, "doppelte", "doubles.title", data)
+}
+
+func (s *server) hideDoubles(w http.ResponseWriter, r *http.Request) {
+	s.listDoubles(w, r, s.library.HideDoubles, doublesPath)
+}
+
+func (s *server) showDoubles(w http.ResponseWriter, r *http.Request) {
+	s.listDoubles(w, r, s.library.ShowDoubles, doublesPath+"?"+hiddenQuery+"=1")
+}
+
+// listDoubles moves the group the form names to the other list, and shows the
+// page it was sent from.
+func (s *server) listDoubles(w http.ResponseWriter, r *http.Request, move func(key string) error, page string) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	if err := move(r.PostFormValue(keyField)); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, page, http.StatusSeeOther)
+}

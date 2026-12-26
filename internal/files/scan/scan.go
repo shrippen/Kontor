@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -341,6 +342,23 @@ func Same(before, now []model.File) bool {
 	return true
 }
 
+// SameButMarked is Same where a file stored with the time 0 counts by name and
+// size: a migration set it so that the album is read again (0031, 0055).
+func SameButMarked(before, now []model.File) bool {
+	times := make(map[string]time.Time, len(now))
+	for _, file := range now {
+		times[file.Name] = file.Changed
+	}
+
+	filled := slices.Clone(before)
+	for i := range filled {
+		if filled[i].Changed.UnixNano() == 0 {
+			filled[i].Changed = times[filled[i].Name]
+		}
+	}
+	return Same(filled, now)
+}
+
 // Read opens the audio files among the names List found. A file that cannot
 // be read keeps its place and says so in Problem.
 func Read(folders files.Folders, place model.Place, names []model.File) (model.Folder, error) {
@@ -356,6 +374,9 @@ func read(dir string, place model.Place, names []model.File) model.Folder {
 	for _, file := range names {
 		if !isAudio(file.Name) {
 			out.Others = append(out.Others, file)
+			if lyricExt(file.Name) {
+				out.Lyrics = append(out.Lyrics, lyricsOf(dir, file.Name))
+			}
 			continue
 		}
 

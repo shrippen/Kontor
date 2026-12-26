@@ -1,8 +1,9 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}{{$f := .Form}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "edit.title"}}</h1>
-<p class="sub"><a href="{{albumURL .Album.Folder}}?reiter=tags">{{.Album.Title}}{{if .Album.Artist}} – {{.Album.Artist}}{{end}}</a></p></div></div>
+<p class="sub"><a href="{{albumURL .Album.Folder}}?reiter=tags">{{.Album.Title}}{{if .Album.Artist}} – {{.Album.Artist}}{{end}}</a> · <a href="{{compareURL .Album.Folder}}">{{t $l "compare.title"}}</a></p></div></div>
 <div class="stack">
 {{if .Same}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}
+{{if .Shared}}<p class="callout callout-warn" role="status">{{t $l "loud.shared"}} <a href="/wartung/lautheit">{{t $l "loud.title"}}</a></p>{{end}}
 {{if .Unread}}<p class="callout">{{t $l "edit.unread"}}</p>
 {{else if .Edit.Failed}}<p class="callout callout-warn">{{t $l "history.refused" (editError $l .Edit.Failed)}}</p>{{end}}
 {{if .Edit.Waiting}}<p class="callout" aria-live="polite">{{t $l "edit.waiting"}} <a href="{{editURL .Album.Folder}}">{{t $l "edit.reload"}}</a></p>
@@ -24,8 +25,8 @@
 {{template "know" (list $l (t $l "edit.about") (t $l "edit.more.values") (t $l "edit.more.empty"))}}
 <form class="stack" method="post" action="{{editURL .Album.Folder}}"><input type="hidden" name="stand" value="{{$f.Stamp}}">
   <h2 class="h-label">{{t $l "edit.album"}}</h2>
-  <div class="edit-grid">{{range $f.Fields}}{{template "edit-field" (list $l .)}}{{end}}</div>
-  {{if $f.More}}<details class="fold"><summary>{{t $l "edit.more" (num $l (len $f.More))}}</summary><div class="edit-grid">{{range $f.More}}{{template "edit-field" (list $l .)}}{{end}}</div></details>{{end}}
+  <div class="edit-grid">{{range $f.Fields}}{{template "edit-field" (list $l . (t $l "edit.mixed") (t $l "edit.clear"))}}{{end}}</div>
+  {{if $f.More}}<details class="fold"><summary>{{t $l "edit.more" (num $l (len $f.More))}}</summary><div class="edit-grid">{{range $f.More}}{{template "edit-field" (list $l . (t $l "edit.mixed") (t $l "edit.clear"))}}{{end}}</div></details>{{end}}
   <details class="fold"><summary>{{t $l "edit.new"}}</summary><div class="edit-grid">
     <label class="field"><span>{{t $l "col.tag"}}</span><input class="input" name="neu.name" maxlength="64" autocomplete="off" placeholder="MOOD"></label>
     <label class="field"><span>{{t $l "col.value"}}</span><input class="input" name="neu.wert" autocomplete="off"></label></div></details>
@@ -42,12 +43,5 @@
 </div>
 {{end}}{{end}}
 
-{{/* edit-field is a tag of the whole album: (language, field). One that differs is left alone while empty, or cleared by its box. */}}
-{{define "edit-field"}}{{$l := index . 0}}{{with index . 1}}<div class="field"><label for="a-{{.Name}}">{{tagLabel $l .Name}}</label>
-  <input class="input" id="a-{{.Name}}" name="a.{{.Name}}" value="{{.Value}}" autocomplete="off"{{if .Mixed}} placeholder="{{t $l "edit.mixed"}}"{{end}}>
-  {{if .Also}}<span class="field-hint">{{t $l "edit.also" .Also}}</span>{{end}}
-  {{if .Mixed}}<input type="hidden" name="gemischt.{{.Name}}" value="1"><label class="field-hint"><input type="checkbox" name="leeren" value="{{.Name}}"> {{t $l "edit.clear"}}</label>{{end}}</div>{{end}}{{end}}
-
-{{/* diff-head and diff-tag are the columns of a tag before and after: (language), (language, tag). */}}
-{{define "diff-head"}}<th>{{t . "col.tag"}}</th><th>{{t . "edit.was"}}</th><th>{{t . "edit.will"}}</th>{{end}}
+{{/* diff-tag is the columns of a tag before and after: (language, tag); diff-head is in parts.html. */}}
 {{define "diff-tag"}}{{$l := index . 0}}{{with index . 1}}<td data-label="{{t $l "col.tag"}}">{{template "tag-name" (list $l .Name)}}</td>{{if .Was}}<td class="was" data-label="{{t $l "edit.was"}}">{{.Was}}</td>{{else}}<td data-label="{{t $l "edit.was"}}">–</td>{{end}}<td class="now" data-label="{{t $l "edit.will"}}">{{if .Will}}{{.Will}}{{if .Values}} <span class="sub">({{if eq .Values 1}}{{t $l "edit.value"}}{{else}}{{t $l "edit.values" (num $l .Values)}}{{end}})</span>{{end}}{{else}}<span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span>{{end}}</td>{{end}}{{end}}

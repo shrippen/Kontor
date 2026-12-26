@@ -35,11 +35,13 @@
   {{if .Stamp}}{{template "know" (list $l (t $l "rules.save.about") (t $l "rules.save.more"))}}{{end}}
 </section>{{end}}
 
+{{if not .Waits}}<form method="post" action="/umzug"><p class="sub">{{t $l "move.rules"}}</p><button class="btn btn-outline btn-sm" name="alle" value="1">{{t $l "move.show"}}</button></form>{{end}}
+
 <details class="fold"{{if .Open}} open{{end}}><summary>{{t $l "rules.edit"}}</summary><div class="body"><form class="stack" id="rules-form" method="post" action="/wartung/regeln#ergebnis">
   <label class="field"><span class="field-label">{{t $l "rules.text"}}</span><textarea class="input rules-text" name="regeln" rows="16" spellcheck="false" autocomplete="off" required>
 {{.Text}}</textarea></label>
   {{if .Stamp}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
-  <div class="btn-row"><button class="btn btn-accent">{{t $l "rules.try"}}</button><a class="btn btn-quiet" href="/wartung/regeln">{{t $l "rules.reset"}}</a></div>
+  <div class="btn-row"><button class="btn {{if and .Done .Stamp}}btn-outline{{else}}btn-accent{{end}}">{{t $l "rules.try"}}</button><a class="btn btn-quiet" href="/wartung/regeln">{{t $l "rules.reset"}}</a></div>
 </form></div></details>
 </div>
 {{end}}{{end}}

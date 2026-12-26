@@ -37,8 +37,10 @@ var allowed = map[string][]string{
 
 	// It counts through functions cmd/kontor hands in and uses no other service.
 	"internal/services/menu":    {"internal/repos"},
-	"internal/services/auth":    {"internal/repos"},
-	"internal/services/library": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/paths", "internal/plan"},
+	"internal/services/auth":    {"internal/repos", "internal/drivers/oidc"},
+	"internal/services/library": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/match", "internal/paths", "internal/plan"},
+
+	"internal/services/lyrics": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/files", "internal/files/scan", "internal/checks", "internal/match", "internal/plan", "internal/lrc", "internal/wrkit"},
 
 	"internal/services/watch": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks"},
 
@@ -73,9 +75,11 @@ var allowed = map[string][]string{
 	"internal/drivers/audible":     {},
 	"internal/drivers/coverart":    {},
 	"internal/drivers/rsync":       {},
+	"internal/drivers/oidc":        {},
 
 	"internal/checks": {"internal/wrkit"},
-	"internal/match":  {"internal/wrkit"},
+	"internal/match":  {"internal/wrkit", "internal/lrc"},
+	"internal/lrc":    {},
 	"internal/paths":  {"internal/wrkit"},
 	"internal/plan":   {"internal/wrkit"},
 	"internal/wrkit":  {},
@@ -88,7 +92,7 @@ var allowed = map[string][]string{
 }
 
 // pure blocks do no I/O.
-var pure = []string{"internal/checks", "internal/match", "internal/paths", "internal/plan", "internal/wrkit", "internal/model"}
+var pure = []string{"internal/checks", "internal/lrc", "internal/match", "internal/paths", "internal/plan", "internal/wrkit", "internal/model"}
 
 var impure = []string{"os", "io", "net", "net/http", "database/sql", "log/slog"}
 

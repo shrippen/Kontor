@@ -84,7 +84,7 @@ func (s *Service) Refused() (out []string) {
 func (a Arrival) Stage() model.Stage {
 	held := a.Held()
 	switch {
-	case a.Storing || a.Building:
+	case a.Storing || a.Building || a.Moving:
 		return model.StageWorking
 	case a.Problem != "" || a.Open != 0 || a.Failed != nil:
 		return model.StageYours

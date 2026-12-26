@@ -20,7 +20,7 @@ func (w world) told(t *testing.T) string {
 	}
 	var out []string
 	for _, h := range hints {
-		if h.Kind != model.HintCover && h.Kind != model.HintYear && h.Kind != model.HintNoID {
+		if h.Kind != model.HintCover && h.Kind != model.HintYear && h.Kind != model.HintNoID && h.Kind != model.HintNoLyrics {
 			out = append(out, h.Card.Folder+": "+string(h.Kind))
 		}
 	}
@@ -219,8 +219,8 @@ func TestHintsBelowShut(t *testing.T) {
 			t.Parallel() // the program of its own rests a second at its end
 			testkit.AsUser(t, func(t *testing.T) {
 				w := worldWith(t, "$albumartist/$album/$title")
-				w.audio(t, c.folder+"/1.flac", model.Tags{"ALBUM": {"Other"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"a"}, "TRACKNUMBER": {"1"}, "TRACKTOTAL": {"9"}})
-				w.audio(t, c.folder+"/2.mp3", model.Tags{"ALBUM": {"Other"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"b"}, "TRACKNUMBER": {"2"}, "TRACKTOTAL": {"9"}})
+				w.audio(t, c.folder+"/1.flac", model.Tags{"ALBUM": {"Other"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"a"}, "TRACKNUMBER": {"1"}, "TRACKTOTAL": {"9"}, "LYRICS": {"la"}})
+				w.audio(t, c.folder+"/2.mp3", model.Tags{"ALBUM": {"Other"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"b"}, "TRACKNUMBER": {"2"}, "TRACKTOTAL": {"9"}, "LYRICS": {"la"}})
 				if err := os.MkdirAll(w.path(c.shut), 0o755); err != nil {
 					t.Fatal(err)
 				}

@@ -50,6 +50,45 @@ func TestBackup(t *testing.T) {
 	}
 }
 
+// The prints are not in the copy: the table is there, empty, and takes no room.
+func TestBackupLeavesOutPrints(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if _, err := d.Exec(`INSERT INTO prints (folder, name, size, changed, length_ms, items)
+		VALUES ('a', 'b', 1, 1, 1, randomblob(4000000))`); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	day := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+	if err := Backup(d, dir, day); err != nil {
+		t.Fatal(err)
+	}
+
+	left, _ := filepath.Glob(filepath.Join(dir, "*"))
+	if len(left) != 1 {
+		t.Fatalf("files %v", left)
+	}
+	info, err := os.Stat(left[0])
+	if err != nil || info.Size() > 2<<20 || info.Mode().Perm() != 0o600 {
+		t.Fatalf("size %d, mode %v: %v", info.Size(), info.Mode(), err)
+	}
+	again, err := Open(left[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	var prints, kept int
+	if err := again.QueryRow("SELECT COUNT(*) FROM prints").Scan(&prints); err != nil || prints != 0 {
+		t.Error("in the copy:", prints, err)
+	}
+	if err := d.QueryRow("SELECT COUNT(*) FROM prints").Scan(&kept); err != nil || kept != 1 {
+		t.Error("in the database:", kept, err)
+	}
+}
+
 // A copy that fails leaves nothing behind, and stray parts of copies
 // broken off on other days go too; only names with a date count.
 func TestBackupLeavesNoParts(t *testing.T) {

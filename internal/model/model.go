@@ -4,6 +4,8 @@ package model
 
 import (
 	"errors"
+	"path"
+	"slices"
 	"strings"
 	"time"
 )
@@ -28,10 +30,17 @@ const (
 	// elsewhere, only for libraries of audiobooks and if "backup" names it. A
 	// change moves a file from there to the trash and back, nothing else.
 	RootBackup Root = "backup"
+	// RootArtists holds the pictures of artists for Navidrome's ArtistImageFolder
+	// (C-02), only if "artist_images" names it. Only pictures lie there, directly
+	// in the folder.
+	RootArtists Root = "artists"
 )
 
 // LaneAuto is the inbox folder that imports by itself.
 const LaneAuto = "auto"
+
+// LanePreview is the inbox folder that only shows: nothing in it is taken in by itself.
+const LanePreview = "preview"
 
 // Place is a file or folder below a root, e.g. library + "Artist/[2018] Album".
 type Place struct {
@@ -71,6 +80,7 @@ const (
 	TagReleaseCountry    = "RELEASECOUNTRY"
 	TagReleaseGroupID    = "MUSICBRAINZ_RELEASEGROUPID"
 	TagReleaseID         = "MUSICBRAINZ_ALBUMID"
+	TagRecordingID       = "MUSICBRAINZ_TRACKID" // the recording, as MusicBrainz names it
 	TagReleaseStatus     = "RELEASESTATUS"
 	TagReleaseType       = "RELEASETYPE"
 	TagSeries            = "SERIES"
@@ -92,6 +102,54 @@ const (
 	TagAlbumGainR128 = "R128_ALBUM_GAIN"
 )
 
+// CodecOpus is how TagLib names Opus: its loudness tags differ.
+const CodecOpus = "opus"
+
+// noLoudness are the formats that cannot take loudness tags: WMA does not
+// hold them, the sound of the others cannot be checked after writing.
+var noLoudness = []string{".wma", ".ape", ".wv", ".mpc"}
+
+// TakesLoudness says whether the file of this name can take loudness tags.
+func TakesLoudness(name string) bool {
+	return !slices.Contains(noLoudness, strings.ToLower(path.Ext(name)))
+}
+
+// Print is the sound of the start of a file, to find it again (Z-06).
+type Print struct {
+	Folder, Name string
+	Length       time.Duration // of the whole file
+	Items        []uint32      // Chromaprint, one per 0.12 s or so
+}
+
+// DoubleList says which groups of doubles are meant.
+type DoubleList int
+
+const (
+	ListedDoubles DoubleList = iota // those the page shows
+	HiddenDoubles                   // those the owner does not want to see
+)
+
+// DoubleGroup is files that hold the same recording; Key stays while their
+// sound does, also when they are moved or tagged anew.
+type DoubleGroup struct {
+	Key    string
+	Tracks []DoubleTrack
+	// Sampler: one of them is on a compilation, so the doubling is meant.
+	Sampler bool
+}
+
+// DoubleTrack is one title of a group, as the catalogue has it.
+type DoubleTrack struct {
+	Folder, Name  string
+	Artist, Title string
+	Album         string
+	AlbumArtist   string
+	Type          string // of the album, as Album.Type
+	Codec         string
+	Bitrate       int // kbit/s
+	Length        time.Duration
+}
+
 // Chapter is a named place in the sound of a book (G-04).
 type Chapter struct {
 	Start time.Duration
@@ -108,6 +166,9 @@ type Track struct {
 	Pictures int
 	Tags     Tags
 	Problem  string // why it cannot be read, or ""
+	// Recordings are those its sound is known as, a hint for match (E-16);
+	// nil: not asked.
+	Recordings []string
 }
 
 // Audio is the technical side of a track.
@@ -153,7 +214,16 @@ type Folder struct {
 	Place  Place
 	Tracks []Track
 	Others []File
+	Lyrics []LyricFile // of Others, those that may be lyrics
 }
+
+// Reading says which albums or books a scan reads.
+type Reading int
+
+const (
+	ReadChanged Reading = iota // only what is new, changed or unread
+	ReadAll                    // every one, whatever the catalogue says (A-04)
+)
 
 // ArtistNames says which name an artist gets whose name is in another script.
 type ArtistNames string
@@ -203,7 +273,8 @@ var ErrKeyRefused = errors.New("the key is refused")
 
 // Heard is what AcoustID knows of the sound of one file (E-16).
 type Heard struct {
-	Releases []HeardRelease // each once
+	Releases   []HeardRelease // each once
+	Recordings []string       // the MusicBrainz IDs of the recordings it is, each once
 }
 
 // HeardRelease is a release the sound of a file is known from.
@@ -342,8 +413,12 @@ type Entry struct {
 	Album   Album
 	Tracks  []TrackRow
 	Others  []File
-	Picture Place  // where the cover is: a picture file or a track; Rel "" if none
-	Cover   *Cover // nil until read, and when reading failed
+	Lyrics  []LyricFile // the files of lyrics beside the tracks, by name
+	Plain   Plain       // of them the plain ones (.txt), see Plain
+	Picture Place       // where the cover is: a picture file or a track; Rel "" if none
+	Cover   *Cover      // nil until read, and when reading failed
+	// Loudless says that some track lacks loudness tags it could take (Z-04).
+	Loudless bool
 }
 
 // Card is what a list of albums shows of one: the shelf, the cover wall.
@@ -465,15 +540,17 @@ const (
 	HintYear       HintKind = "year"       // no year, or one before 1900
 	HintMixed      HintKind = "mixed"      // tracks in different formats
 	HintNoID       HintKind = "noid"       // no MusicBrainz ID, so tags cannot be checked
+	HintLoudness   HintKind = "loudness"   // loudness tags lack on some or all tracks (Z-04)
 	HintTwin       HintKind = "twin"       // the same MusicBrainz release in another folder too
 	HintClash      HintKind = "clash"      // its release ID on another folder with other tracks
 	HintBare       HintKind = "bare"       // a folder without music, not an album
 	HintLyrics     HintKind = "lyrics"     // lyrics of the album left in a folder without music
 	HintPlain      HintKind = "plain"      // plain lyrics (.txt): to become .lrc, or spare beside one
+	HintNoLyrics   HintKind = "nolyrics"   // a sung track has no lyrics (Y-01)
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintCover, HintYear, HintMixed, HintNoID, HintTwin, HintClash, HintBare, HintLyrics, HintPlain}
+var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintCover, HintYear, HintMixed, HintNoID, HintLoudness, HintTwin, HintClash, HintBare, HintLyrics, HintPlain, HintNoLyrics}
 
 // Wanted is where the path rules want an album, as the scan found it.
 type Wanted struct {
@@ -511,6 +588,14 @@ type Hint struct {
 	Rule    string    // the special rule's condition, for HintRule
 	Damaged []Damaged // the files, for HintDamaged
 }
+
+// NoValue is why a file that was measured gets no loudness of its own.
+type NoValue string
+
+const (
+	ValueSilent NoValue = "silent"
+	ValueUnread NoValue = "unread" // nor does its album get one
+)
 
 // Loudness is what decoding an audio file once told (E-17).
 type Loudness struct {

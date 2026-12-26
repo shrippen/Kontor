@@ -59,15 +59,11 @@ func (p *Planner) heardCandidates(ctx context.Context, folder string, tracks []m
 	if !p.Hears() {
 		return nil, true, nil
 	}
-	heard, err := p.heardOf(ctx, tracks)
+	heard, err := p.hear(ctx, folder, tracks)
 	if ctx.Err() != nil {
 		return nil, true, ctx.Err()
 	}
-	if errors.Is(err, model.ErrKeyRefused) {
-		p.prints.refused.Store(true)
-	}
 	if err != nil {
-		slog.Warn("searching without the fingerprint", "folder", folder, "err", err)
 		return nil, true, nil
 	}
 
@@ -79,11 +75,47 @@ func (p *Planner) heardCandidates(ctx context.Context, folder string, tracks []m
 		}
 		out = append(out, model.Candidate{ReleaseID: id, ByFingerprint: true, Untold: untold})
 	}
-	if err := p.score(ctx, tracks, out, fresh); err != nil {
+	if err := p.score(ctx, tracks, out, fresh, map[string]model.Release{}); err != nil {
 		return nil, false, err
 	}
 	// One that does not load has no name to show.
 	return slices.DeleteFunc(out, func(c model.Candidate) bool { return c.Unscored != "" }), false, nil
+}
+
+// hear asks about the sound of the tracks of a folder and notes on each the
+// recordings it is. A failure is logged here; a refused key ends the asking.
+func (p *Planner) hear(ctx context.Context, folder string, tracks []model.Track) ([]model.Heard, error) {
+	heard, err := p.heardOf(ctx, tracks)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if errors.Is(err, model.ErrKeyRefused) {
+		p.prints.refused.Store(true)
+	}
+	if err != nil {
+		slog.Warn("going on without the fingerprint", "folder", folder, "err", err)
+		return nil, err
+	}
+
+	for i := range tracks {
+		tracks[i].Recordings = heard[i].Recordings
+	}
+	return heard, nil
+}
+
+// assign is match.Assign. Where that cannot tell, the sound of the files is
+// asked about, a hint for a second try (E-16). Without keys or fpcalc, for a
+// bootleg or a large folder it stays as match says.
+func (p *Planner) assign(ctx context.Context, folder string, tracks []model.Track, release []model.ReleaseTrack) ([]int, error) {
+	order, err := match.Assign(tracks, release)
+	open := err != nil && len(tracks) <= min(len(release), mostPrinted)
+	if !open || !p.Hears() || IsBootleg(folder) {
+		return order, err
+	}
+	if _, failed := p.hear(ctx, folder, tracks); failed != nil {
+		return order, err
+	}
+	return match.Assign(tracks, release)
 }
 
 // Hears says whether the sound of files can be asked about.
@@ -136,7 +168,7 @@ func (p *Planner) heardAt(ctx context.Context, place model.Place) (model.Heard, 
 			return model.Heard{}, false, err
 		}
 		heard, err := p.prints.finder.Lookup(ctx, fingerprint, length)
-		return heard, len(heard.Releases) > 0, err
+		return heard, len(heard.Releases)+len(heard.Recordings) > 0, err
 	})
 	return heard, err
 }

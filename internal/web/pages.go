@@ -210,7 +210,8 @@ type wallData struct {
 	List      bool
 	Looks     []look
 	Found     int
-	Cards     []model.Card
+	Cards     []pickedCard
+	Pick      wallPick
 	Decades   []facet
 	Qualities []facet
 	Words     []facet
@@ -226,13 +227,18 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	picked, err := s.pickedSet()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
 	params := r.URL.Query()
-	decade, _ := strconv.Atoi(params.Get("jahrzehnt"))
-	q := library.Query{Text: params.Get("q"), Decade: decade, Quality: model.Quality(params.Get("qualitaet")),
-		Words: model.Words(params.Get("texte")), Order: library.Order(params.Get("sortierung"))}
-	found := library.Find(cards, q)
-	from, to, back, more := pageOf(params, len(found))
-	data := wallData{Query: q, List: params.Get(lookParam) == "liste", Looks: looks(params, "wall.covers", "wall.list", "liste"), Found: len(found), Cards: found[from:to], Back: back, More: more}
+	q := wallQuery(params)
+	list := found(cards, params, picked)
+	from, to, back, more := pageOf(params, len(list))
+	data := wallData{Query: q, List: params.Get(lookParam) == "liste", Looks: looks(params, "wall.covers", "wall.list", "liste"), Found: len(list), Cards: marked(list[from:to], picked), Pick: wallPickOf(params, picked), Back: back, More: more}
+	data.Pick.Loud = s.library.CanLoud()
 	data.Decades, data.Qualities, data.Words = facets(cards, params)
 	for _, set := range []bool{q.Decade != 0, q.Quality != "", q.Words != ""} {
 		if set {

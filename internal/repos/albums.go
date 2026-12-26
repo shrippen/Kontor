@@ -234,11 +234,16 @@ func (r *Albums) Files() (map[string][]model.File, error) {
 }
 
 // Put replaces these albums in one transaction.
-func (r *Albums) Put(entries []model.Entry) error {
+func (r *Albums) Put(entries []model.Entry) error { return r.Renew(entries, nil) }
+
+// Renew is Put that keeps, for the albums named by same, what MusicBrainz was
+// found to say otherwise (Z-03): their files are as they were, and asking
+// again takes a second each.
+func (r *Albums) Renew(entries []model.Entry, same map[string]bool) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		run := newBatch(tx)
 		for _, entry := range entries {
-			if err := putAlbum(run, entry); err != nil {
+			if err := renewAlbum(tx, run, entry, same[entry.Album.Folder]); err != nil {
 				return err
 			}
 		}
@@ -301,6 +306,11 @@ func putAlbum(tx execer, entry model.Entry) error {
 			return err
 		}
 	}
+	if entry.Loudless {
+		if _, err := tx.Exec("INSERT INTO loudless (folder) VALUES (?)", a.Folder); err != nil {
+			return err
+		}
+	}
 	for _, file := range entry.Others {
 		if err := putFile(tx, a.Folder, file); err != nil {
 			return err
@@ -311,7 +321,29 @@ func putAlbum(tx execer, entry model.Entry) error {
 			return err
 		}
 	}
+	if err := putLyrics(tx, a.Folder, entry); err != nil {
+		return err
+	}
 	return putCredit(tx, a.Folder, entry.Tracks)
+}
+
+// putLyrics stores the files of lyrics, and counts the plain ones anew: a
+// change may have written them.
+func putLyrics(tx execer, folder string, entry model.Entry) error {
+	for _, file := range entry.Lyrics {
+		if _, err := tx.Exec("INSERT INTO side_lyrics (folder, name, text, clear) VALUES (?, ?, ?, ?)",
+			folder, file.Name, file.Text, file.Clear); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec("DELETE FROM plain WHERE folder = ?", folder); err != nil {
+		return err
+	}
+	if entry.Plain == (model.Plain{}) {
+		return nil
+	}
+	_, err := tx.Exec("INSERT INTO plain (folder, convert, spare) VALUES (?, ?, ?)", folder, entry.Plain.Convert, entry.Plain.Spare)
+	return err
 }
 
 func putFile(tx execer, folder string, file model.File) error {

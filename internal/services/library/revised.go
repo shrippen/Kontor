@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"kontor/internal/checks"
@@ -78,8 +79,22 @@ func (s *Service) revise(ctx context.Context, from Releases, names model.ArtistN
 	return s.albums.SetRevised(folder, id, checks.RevisedNamed(entry.Tracks, release, names), now, now.Add(revisedFor))
 }
 
-// Revised lists the albums MusicBrainz differs from.
-func (s *Service) Revised() ([]model.Revised, error) { return s.albums.Revised() }
+// Revised lists the albums MusicBrainz differs from. What is protected (T-03) is no difference to take; a track gone is one.
+func (s *Service) Revised() ([]model.Revised, error) {
+	all, err := s.albums.Revised()
+	if err != nil {
+		return nil, err
+	}
+	protected, err := s.albums.KeptAll()
+	if err != nil {
+		return nil, err
+	}
+	for i, album := range all {
+		kept := protected[album.Folder]
+		all[i].Changes = slices.DeleteFunc(album.Changes, func(c model.Revision) bool { return c.Now != "" && isKept(kept, c.Tag) })
+	}
+	return slices.DeleteFunc(all, func(album model.Revised) bool { return len(album.Changes) == 0 }), nil
+}
 
 // HideRevised hides the differences of an album until they change.
 func (s *Service) HideRevised(folder string) error { return s.albums.HideRevised(folder) }

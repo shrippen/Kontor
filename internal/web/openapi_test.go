@@ -1,0 +1,132 @@
+package web
+
+import (
+	"maps"
+	"net/http"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+)
+
+type described struct {
+	Paths      map[string]map[string]any `yaml:"paths"`
+	Components struct {
+		Schemas map[string]schema `yaml:"schemas"`
+	} `yaml:"components"`
+}
+
+type schema struct {
+	Ref        string            `yaml:"$ref"`
+	Type       string            `yaml:"type"`
+	Properties map[string]schema `yaml:"properties"`
+	Items      *schema           `yaml:"items"`
+}
+
+func description(t *testing.T) (out described) {
+	t.Helper()
+	if err := yaml.Unmarshal(apiDescription, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// Every route is described, and nothing else is.
+func TestDescriptionHasRoutes(t *testing.T) {
+	var served, told []string
+	for _, route := range (&server{}).apiRoutes() {
+		path := strings.TrimPrefix(strings.ReplaceAll(route.path, "...}", "}"), apiRoot)
+		served = append(served, strings.ToLower(route.method)+" "+path)
+	}
+	for path, methods := range description(t).Paths {
+		for method := range methods {
+			told = append(told, method+" "+path)
+		}
+	}
+	slices.Sort(served)
+	slices.Sort(told)
+	if !slices.Equal(served, told) {
+		t.Errorf("served:\n%v\ndescribed:\n%v", served, told)
+	}
+}
+
+// Every address may refuse: a wrong token, and after several the sender.
+func TestDescriptionHasRefusals(t *testing.T) {
+	for path, methods := range description(t).Paths {
+		for method, told := range methods {
+			operation, _ := told.(map[string]any)
+			answers, _ := operation["responses"].(map[string]any)
+			for _, status := range []int{http.StatusUnauthorized, http.StatusTooManyRequests} {
+				if answers[strconv.Itoa(status)] == nil {
+					t.Errorf("%s %s: no answer %d", method, path, status)
+				}
+			}
+		}
+	}
+}
+
+// Every field of an answer is described with its kind, and nothing else is.
+func TestDescriptionHasFields(t *testing.T) {
+	list := func(item any) map[string]reflect.Type {
+		fields := fieldsOfType(reflect.TypeFor[apiList]())
+		fields["items"] = reflect.SliceOf(reflect.TypeOf(item))
+		return fields
+	}
+	history := list(apiChange{})
+	delete(history, "total")
+	delete(history, "per_page")
+	found := description(t).Components.Schemas
+	answers := map[string]map[string]reflect.Type{
+		"AlbumList": list(apiAlbum{}), "InboxList": list(apiFolder{}), "ChangeList": history, "NewsList": list(apiNewsItem{}),
+	}
+	for name, v := range map[string]any{"Album": apiAlbum{}, "AlbumFull": apiAlbumFull{}, "Track": apiTrack{}, "Folder": apiFolder{},
+		"Release": apiRelease{}, "Change": apiChange{}, "Run": apiRun{}, "Jobs": apiJobs{}, "Job": apiJob{}, "Scan": apiScan{},
+		"Download": apiDownload{}, "News": apiNewsItem{}} {
+		answers[name] = fieldsOfType(reflect.TypeOf(v))
+	}
+
+	for name, fields := range answers {
+		properties := found[name].Properties
+		if got, want := slices.Sorted(maps.Keys(properties)), slices.Sorted(maps.Keys(fields)); !slices.Equal(got, want) {
+			t.Errorf("%s: described %v, answered %v", name, got, want)
+			continue
+		}
+		for field, kind := range fields {
+			if p := properties[field]; p.Ref == "" && p.Type != jsonType(kind) {
+				t.Errorf("%s.%s: described %q, answered %q", name, field, p.Type, jsonType(kind))
+			}
+		}
+	}
+}
+
+// fieldsOfType are the fields of an answer by their names in JSON.
+func fieldsOfType(of reflect.Type) map[string]reflect.Type {
+	out := map[string]reflect.Type{}
+	for field := range of.Fields() {
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		out[name] = field.Type
+	}
+	return out
+}
+
+func jsonType(of reflect.Type) string {
+	if of.String() == "time.Time" {
+		return "string"
+	}
+	switch of.Kind() {
+	case reflect.Pointer:
+		return jsonType(of.Elem())
+	case reflect.String:
+		return "string"
+	case reflect.Bool:
+		return "boolean"
+	case reflect.Int, reflect.Int64:
+		return "integer"
+	case reflect.Slice:
+		return "array"
+	}
+	return "object"
+}

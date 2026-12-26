@@ -74,7 +74,8 @@ func TestLookup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := model.Heard{Releases: []model.HeardRelease{{ID: first, Score: 0.95}, {ID: second, Score: 0.95}}}
+	want := model.Heard{Releases: []model.HeardRelease{{ID: first, Score: 0.95}, {ID: second, Score: 0.95}},
+		Recordings: []string{first}} // that of the unlike result does not count
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, want %+v", got, want)
 	}

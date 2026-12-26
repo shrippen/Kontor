@@ -9,6 +9,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/prepare"
 )
@@ -117,7 +118,11 @@ func (s *Service) AskStore(folder string, id int64) error {
 	if err != nil {
 		return err
 	}
-	if !askable(state) || id == 0 || planned.ID != id || stale(f, planned) {
+	void, err := s.voided(folder, id)
+	if err != nil {
+		return err
+	}
+	if !askable(state) || id == 0 || planned.ID != id || stale(f, planned) || void {
 		return ErrNoPlan
 	}
 	return s.enqueue(ask{kind: askStore, folder: folder, change: id})
@@ -201,6 +206,10 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 		return s.splitLocked(ctx, f, a.seen)
 	case askSearch:
 		return s.searchLocked(ctx, f)
+	case askPair:
+		return s.pairLocked(ctx, f, a.release)
+	case askVoid:
+		return s.voidPreviews(f.Folder)
 	}
 	return s.shelveLocked(ctx, f, a)
 }
@@ -218,7 +227,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 		err = s.confirm(f.Folder, old, release)
 	}
 	if err == nil {
-		_, err = s.prep.Preview(ctx, f.Folder, release, model.OriginOwner, mode, old)
+		_, err = s.planImport(ctx, f.Folder, release, model.OriginOwner, mode, old)
 	}
 	if !s.checked.Load() {
 		s.recheck() // else the new preview is not ready to be stored
@@ -246,7 +255,11 @@ func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) erro
 	if err != nil {
 		return err
 	}
-	if planned.ID != id || stale(f, planned) {
+	void, err := s.voided(f.Folder, id)
+	if err != nil {
+		return err
+	}
+	if planned.ID != id || stale(f, planned) || void {
 		slog.Warn("ask dropped: not the latest preview, or the folder changed since", "folder", f.Folder, "change", id)
 		return nil
 	}
@@ -256,17 +269,49 @@ func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) erro
 		return err
 	}
 	if err := s.changes.Apply(id); err != nil {
-		return s.outcome(ctx, f, workImport, err, retryLater)
+		return s.refusedStore(ctx, f, planned, err)
 	}
 	slog.Info("album import done", "folder", f.Folder)
 	return s.leftovers(ctx, f, planned)
 }
 
+// refusedStore handles a preview that could not be stored. One whose folder
+// another album of the name took since is offered no longer, if a new one
+// would go elsewhere (S-06).
+func (s *Service) refusedStore(ctx context.Context, f model.Found, planned model.Change, err error) error {
+	taken := new(change.TakenError)
+	if !errors.As(err, &taken) {
+		return s.outcome(ctx, f, workImport, err, retryLater)
+	}
+	moves, failed := s.prep.Renames(f.Folder, planned)
+	if failed != nil || !moves {
+		return s.outcome(ctx, f, workImport, err, retryLater)
+	}
+	if err := s.voidPreviews(f.Folder); err != nil {
+		return err
+	}
+	f.Problem, f.Existing = namesakeProblem, taken.Folder
+	return s.matches.Set(f)
+}
+
 // leftProblem marks a folder that holds only what an import left behind.
 const leftProblem = "import: these files stayed behind, the library has them already"
 
+// leftOutProblem marks a folder that holds what the owner said does not
+// belong to the album he imported (E-08).
+const leftOutProblem = "import: these files stayed behind, you left them out of the album"
+
+// leftJoinProblem is leftOutProblem after completing an album: what it has
+// stayed too.
+const leftJoinProblem = "import: these files stayed behind, you left them out or the library has them"
+
+// namesakeProblem marks a preview refused as another album of the name came
+// into its folder since it was made: a new one gets what tells them apart.
+const namesakeProblem = "import: another album took this folder meanwhile; a new preview adds what tells them apart"
+
 // leftovers notes what an import left of its folder. The tracks joining
-// left on purpose wait for the owner until the folder is written to again.
+// left on purpose, or the owner, wait for him until the folder is written to
+// again.
 // Else, also when a file came meanwhile, the search is forgotten, and what
 // is there is searched anew.
 func (s *Service) leftovers(ctx context.Context, f model.Found, done model.Change) error {
@@ -282,12 +327,25 @@ func (s *Service) leftovers(ctx context.Context, f model.Found, done model.Chang
 		}
 	}
 	unit, ok := current[f.Folder]
-	if !ok || len(done.Joins) == 0 || unit.Files != f.Files-taken {
+	out, err := s.leftOut(f.Folder, done)
+	if err != nil {
+		return err
+	}
+	if !ok || (len(done.Joins) == 0 && !out) || unit.Files != f.Files-taken {
 		return s.matches.Drop([]string{f.Folder})
 	}
 
 	f.Changed, f.Files, f.Bytes = unit.Changed, unit.Files, unit.Bytes
 	f.Problem, f.Existing = leftProblem, ""
+	if out {
+		f.Problem = leftOutProblem
+		if len(done.Joins) > 0 {
+			f.Problem = leftJoinProblem
+		}
+		if err := s.matches.DropPairing(f.Folder); err != nil {
+			return err
+		}
+	}
 	// Searched: a row that was moved would be searched over the mark.
 	f.Tries = max(f.Tries, 1)
 	f.Damaged = nil // may name files that are gone; the next pass checks anew

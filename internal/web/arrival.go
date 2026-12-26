@@ -40,6 +40,7 @@ func (s *server) arrivalRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+arrivalPath+"/vorschau", s.previewBook)
 	mux.HandleFunc("POST "+arrivalPath+"/einlagern", s.storeBook)
 	mux.HandleFunc("POST "+arrivalPath+"/abbrechen", s.stopBook)
+	mux.HandleFunc("POST "+arrivalPath+"/verschieben", s.moveBook)
 }
 
 // arrivalAt is a page about a book of the inbox, what "" for its own.
@@ -199,6 +200,29 @@ func (s *server) askMixed(w http.ResponseWriter, r *http.Request, folder string)
 		view.Warn, status = []said{say{Key: "confirm.mixed.newer"}}, http.StatusConflict
 	}
 	s.renderAs(w, r, status, "bestaetigen", "nav.inbox", view)
+}
+
+// moveBook asks whether a book shall go to the other lane (A-01), and queues
+// the move after the yes.
+func (s *server) moveBook(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	folder, lane := r.PostFormValue(folderField), r.PostFormValue("lane")
+	if r.PostFormValue("confirm") != confirmed {
+		to, err := s.books.ShowLane(folder, lane)
+		if err != nil {
+			s.refuseBook(w, r, folder, err)
+			return
+		}
+		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{question: askLane(folder, to)})
+		return
+	}
+	if err := s.books.AskLane(folder, lane); err != nil {
+		s.refuseBook(w, r, folder, err)
+		return
+	}
+	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
 }
 
 // stopBook ends the preview, whatever becomes of the fields.

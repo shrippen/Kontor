@@ -69,9 +69,11 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Musik** | Coverwand oder Liste mit kleinem Cover, Filter mit Anzahl, Suche, Sortieren sofort, Auswahl mit Sammelaktionen |
 | **Album** | Titel (Künstler nur bei Samplern) · Lyrics (Zeilen mit Zeiten) · Tags (gemeinsame einmal, abweichende je Titel) · Dateien · Verlauf; „Tags ändern“ im Kopf |
 | **Tags ändern** | Ganzes Album, darunter eine Zeile je Titel. Vorschau: was bei allen gleich ist, einmal; der Rest je Titel |
+| **Cover** | Bilder nebeneinander mit Quelle, Maßen und Größe; wählen, Vorschau, schreiben, „Rückgängig“. Bei mehreren CDs je CD eine Wahl |
+| **Künstlerbild** | Wie „Cover“, für ein Bild; erreichbar von der Seite des Künstlers |
 | **Hörbücher** | Coverwand mit Suche, einzeln oder nach Reihe |
 | **Buch** | Kopf mit Befunden als Weg zur Wartung, Kapitel (ab zehn eingeklappt), weitere Bände, Dateien |
-| **Eingang** | Reiter Alle, Musik, Hörbücher; Blöcke „Bereit“, „Braucht dich“, „In Arbeit“. Je Zeile Cover, Name, Etikett, ein Knopf; der Rest dahinter. Ein Knopf für alle nimmt nur Alben ohne Warnung |
+| **Eingang** | Reiter Alle, Musik, Hörbücher; Blöcke „Bereit“, „Braucht dich“, „In Arbeit“. Je Zeile Cover, Name, Etikett, ein Knopf; der Rest dahinter. Ein Knopf für alle nimmt nur Alben ohne Warnung. „Titel zuordnen“ führt auf eine Seite: je Datei der Titel des gewählten Releases oder „gehört nicht dazu“, dann „Vorschau“ |
 | **Neues** | Erschienen und Angekündigt als Cover · Beobachtet: Suche oben, dann die Künstler, dann Vorschläge · Holen: Warteschlange, Durchgefallenes, Plugins |
 | **Diskografie** | Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
 | **Eintragen** | Drei Schritte: Quellen, Abweichungen (nur was nicht einig ist), Absenden; der fertige Eintrag steht daneben, alle Angaben zum Aufklappen |

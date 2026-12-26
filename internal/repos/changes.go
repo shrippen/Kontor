@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,7 +34,7 @@ func (r *Changes) Of(library string) *Changes { return &Changes{db: r.db, librar
 // Library is the one the store is for.
 func (r *Changes) Library() string { return r.library }
 
-const changeCols = "id, library, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins, run"
+const changeCols = "id, library, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins, run, spared"
 
 // ofLibrary picks the changes that count for a folder of one library: its
 // own, and every shelve or undo of one, whose folder is one of the inbox.
@@ -51,10 +53,14 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	spared, err := sparedText(change)
+	if err != nil {
+		return 0, err
+	}
 	err = db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
-		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins, run) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins, change.Run)
+		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins, run, spared) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins, change.Run, spared)
 		if err != nil {
 			return err
 		}
@@ -79,6 +85,15 @@ func joinsText(joins []string) (string, error) {
 		return "", nil
 	}
 	text, err := json.Marshal(joins)
+	return string(text), err
+}
+
+// sparedText is how Change.Proposed and Spared are stored.
+func sparedText(change model.Change) (string, error) {
+	if !change.Proposed {
+		return "", nil
+	}
+	text, err := json.Marshal(append([]string{}, change.Spared...))
 	return string(text), err
 }
 
@@ -148,9 +163,11 @@ func (r *Changes) List(limit int) ([]model.Change, error) {
 	return r.list("ORDER BY id DESC LIMIT ?", limit)
 }
 
-// NextRun is a number no change of this library has as its run.
+// NextRun is a number no change of this library has as its run, and no move
+// that is kept, which is of the music.
 func (r *Changes) NextRun() (run int64, err error) {
-	err = r.db.QueryRow("SELECT coalesce(max(run), 0) + 1 FROM changes WHERE library = ?", r.library).Scan(&run)
+	err = r.db.QueryRow(`SELECT 1 + max(coalesce((SELECT max(run) FROM changes WHERE library = ?1), 0),
+		coalesce((SELECT max(run) FROM moves WHERE ?1 = ''), 0))`, r.library).Scan(&run)
 	return run, err
 }
 
@@ -181,9 +198,74 @@ func (r *Changes) list(which string, args ...any) ([]model.Change, error) {
 
 // OfFolder returns the numbers of the changes that write or replace a
 // library folder, newest first; a shelve's folder is one of the inbox. A
-// preview is left out: it changed nothing.
+// preview is left out: it changed nothing. An album a move brought there
+// keeps the changes made where it was before.
 func (r *Changes) OfFolder(folder string) ([]int64, error) {
-	return r.ids("SELECT id FROM changes WHERE library = ? AND (folder = ? OR replaces = ?) AND kind <> ? AND state <> ? ORDER BY id DESC", r.library, folder, folder, model.ChangeShelve, model.StatePlanned)
+	found, seen := map[int64]bool{}, map[string]bool{}
+	if err := r.ofFolder(folder, math.MaxInt64, found, seen); err != nil {
+		return nil, err
+	}
+	out := slices.Sorted(maps.Keys(found))
+	slices.Reverse(out)
+	return out, nil
+}
+
+// ofFolder adds the changes of a folder made up to the change until, then
+// follows the moves that brought albums there:
+//
+//	move 7: A ─► B: B has 7 and, below 7, what A has
+func (r *Changes) ofFolder(folder string, until int64, found map[int64]bool, seen map[string]bool) error {
+	if seen[folder] {
+		return nil
+	}
+	seen[folder] = true
+
+	ids, err := r.ids("SELECT id FROM changes WHERE library = ? AND (folder = ? OR replaces = ?) AND kind <> ? AND state <> ? AND id <= ?", r.library, folder, folder, model.ChangeShelve, model.StatePlanned, until)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		found[id] = true
+	}
+
+	from, err := r.cameFrom(folder, until)
+	for _, one := range from {
+		found[one.change] = true
+		if err := r.ofFolder(one.folder, one.change-1, found, seen); err != nil {
+			return err
+		}
+	}
+	return err
+}
+
+// origin is where a move took the files of a folder from.
+type origin struct {
+	change int64
+	folder string
+}
+
+func (r *Changes) cameFrom(folder string, until int64) ([]origin, error) {
+	// The names from "A/" on end before "A0", see BelowBusy.
+	rows, err := r.db.Query(`SELECT DISTINCT c.id, s.from_rel, s.to_rel FROM steps s JOIN changes c ON c.id = s.change_id
+		WHERE s.to_root = ? AND s.to_rel >= ? AND s.to_rel < ? AND s.from_root = ? AND c.library = ? AND c.kind = ? AND c.state = ? AND c.id <= ?`,
+		model.RootLibrary, folder+"/", folder+"0", model.RootLibrary, r.library, model.ChangeMove, model.StateApplied, until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	seen := map[origin]bool{}
+	for rows.Next() {
+		var id int64
+		var from, to string
+		if err := rows.Scan(&id, &from, &to); err != nil {
+			return nil, err
+		}
+		if path.Dir(to) == folder && path.Dir(from) != folder {
+			seen[origin{change: id, folder: path.Dir(from)}] = true
+		}
+	}
+	return slices.Collect(maps.Keys(seen)), rows.Err()
 }
 
 // Unfinished returns the numbers of the changes a crash interrupted.
@@ -273,16 +355,6 @@ func (r *Changes) open(where string, of ...any) (id int64, state model.ChangeSta
 		return 0, "", nil
 	}
 	return id, state, err
-}
-
-// Ended counts the changes of this library that altered it for good. An undo is one
-// more, so the number only grows. Retiring an original is none: it moves files of
-// backup alone.
-func (r *Changes) Ended() (int64, error) {
-	var n int64
-	err := r.db.QueryRow("SELECT count(*) FROM changes WHERE library = ? AND state IN (?, ?) AND instr(folder, ?) != 1",
-		r.library, model.StateApplied, model.StateUndone, model.Place{Root: model.RootBackup}.String()).Scan(&n)
-	return n, err
 }
 
 // NotOver counts the changes of all libraries that left files half done: stuck, going
@@ -376,10 +448,26 @@ func (r *Changes) MovedTo(id int64, folder string) (string, error) {
 // PlannedEdit returns the newest preview of an edit of a library folder, or
 // 0 when there is none or the folder was changed since.
 func (r *Changes) PlannedEdit(folder string) (int64, error) {
+	return r.planned(model.ChangeEdit, folder)
+}
+
+// PlannedPictures is PlannedEdit for new pictures.
+func (r *Changes) PlannedPictures(folder string) (int64, error) {
+	return r.planned(model.ChangePicture, folder)
+}
+
+func (r *Changes) planned(kind model.ChangeKind, folder string) (int64, error) {
 	var id int64
 	err := r.db.QueryRow(`SELECT coalesce(max(id), 0) FROM changes WHERE library = ? AND folder = ? AND kind = ? AND state = ?
 		AND id > (SELECT coalesce(max(id), 0) FROM changes WHERE library = ? AND (folder = ? OR replaces = ?) AND state <> ?)`,
-		r.library, folder, model.ChangeEdit, model.StatePlanned, r.library, folder, folder, model.StatePlanned).Scan(&id)
+		r.library, folder, kind, model.StatePlanned, r.library, folder, folder, model.StatePlanned).Scan(&id)
+	return id, err
+}
+
+// LastText returns the newest change of texts of a folder that stands, or 0.
+func (r *Changes) LastText(folder string) (id int64, err error) {
+	err = r.db.QueryRow("SELECT coalesce(max(id), 0) FROM changes WHERE library = ? AND folder = ? AND kind = ? AND state = ?",
+		r.library, folder, model.ChangeText, model.StateApplied).Scan(&id)
 	return id, err
 }
 
@@ -580,10 +668,17 @@ func (r *Changes) Finish(change model.Change, read map[string]*model.Entry, now 
 		if err := end(tx, change); err != nil {
 			return err
 		}
+		restore, err := follow(tx, change)
+		if err != nil {
+			return err
+		}
 		for folder, entry := range read {
 			if err := keep(tx, folder, entry); err != nil {
 				return err
 			}
+		}
+		if err := restore(); err != nil {
+			return err
 		}
 		return came(tx, change, now)
 	})
@@ -617,7 +712,12 @@ func keep(tx *sql.Tx, folder string, entry *model.Entry) error {
 // End marks a change applied that left the library alone: no entry of the
 // catalogue changes.
 func (r *Changes) End(change model.Change) error {
-	return db.Tx(r.db, func(tx *sql.Tx) error { return end(tx, change) })
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		if err := end(tx, change); err != nil {
+			return err
+		}
+		return followLane(tx, change)
+	})
 }
 
 func end(tx *sql.Tx, change model.Change) error {
@@ -663,14 +763,28 @@ type scanner interface{ Scan(dest ...any) error }
 func scanChange(row scanner) (model.Change, error) {
 	var change model.Change
 	var created int64
-	var joins string
-	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins, &change.Run)
+	var joins, spared string
+	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins, &change.Run, &spared)
 	change.Created = time.Unix(created, 0)
 	if change.State == model.StateRunning && change.Note == cutNote {
 		change.Cut, change.Note = true, "" // no text of a failure
+	}
+	if change.Proposed = spared != ""; err == nil && change.Proposed {
+		err = json.Unmarshal([]byte(spared), &change.Spared)
 	}
 	if err != nil || joins == "" {
 		return change, err
 	}
 	return change, json.Unmarshal([]byte(joins), &change.Joins)
+}
+
+// Kept returns the tags of an album that nothing from MusicBrainz may write,
+// see Albums.Keep.
+func (r *Changes) Kept(folder string) ([]string, error) {
+	return (&Albums{db: r.db}).Kept(folder)
+}
+
+// Pairings is Matches.Pairings, for the check before an import is carried out.
+func (r *Changes) Pairings() (map[string]model.Pairing, error) {
+	return (&Matches{db: r.db}).Pairings()
 }

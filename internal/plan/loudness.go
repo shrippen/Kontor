@@ -3,7 +3,6 @@ package plan
 import (
 	"fmt"
 	"math"
-	"path"
 	"slices"
 	"strings"
 
@@ -16,16 +15,10 @@ const (
 	// counts gains in 1/256 dB.
 	referenceR128 = -23.0
 	stepsR128     = 256
-
-	codecOpus = "opus"
 )
 
 // loudnessPrefixes start the names of all loudness tags.
 var loudnessPrefixes = []string{"REPLAYGAIN_", "R128_"}
-
-// noLoudness are the formats that cannot take loudness tags: WMA does not
-// hold them, the sound of the others cannot be checked after writing.
-var noLoudness = []string{".wma", ".ape", ".wv", ".mpc"}
 
 // Gains says which values the tracks get.
 type Gains int
@@ -36,8 +29,22 @@ const (
 	// TrackGains: each track's own only, for a part of an album: values
 	// of the album would hold for these tracks alone.
 	TrackGains
+	// KeepAlbum: each track's own only, and those of the album stay as
+	// they are: the album is not known whole.
+	KeepAlbum
 )
 
+// albumGains are the tags that hold values of the album.
+var albumGains = []string{model.TagAlbumGain, model.TagAlbumPeak, model.TagAlbumGainR128}
+
+// The tags follow the specifications:
+//
+//	ReplayGain 2.0  https://wiki.hydrogenaud.io/index.php?title=ReplayGain_2.0_specification
+//	                REPLAYGAIN_*_GAIN "-9.46 dB" to the reference (-18 LUFS there,
+//	                loudness_target here), *_PEAK the true peak, 1 = full scale
+//	Opus, RFC 7845  section 5.2.1: R128_*_GAIN in Q7.8 to -23 LUFS, and no
+//	                REPLAYGAIN_* tags
+//
 // Loudness is the loudness tags of each track of one album; measured is in
 // the order of the tracks. target is the loudness ReplayGain leads to, in
 // LUFS. A track gets its own and, with AlbumGains, the album's values, and
@@ -49,18 +56,19 @@ func Loudness(tracks []model.Track, measured []model.Loudness, target float64, g
 	out := make([]model.Tags, len(tracks))
 	for i, track := range tracks {
 		own := measured[i]
-		if own.Unknown || own.Blocks == 0 || slices.Contains(noLoudness, strings.ToLower(path.Ext(track.Place.Rel))) {
+		if own.Unknown || own.Blocks == 0 || !model.TakesLoudness(track.Place.Rel) {
 			continue
 		}
 
 		tags := model.Tags{}
 		for name := range track.Tags {
 			norm := wrkit.NormKey(name)
-			if slices.ContainsFunc(loudnessPrefixes, func(p string) bool { return strings.HasPrefix(norm, p) }) {
+			kept := gains == KeepAlbum && slices.Contains(albumGains, norm) && takes(track.Audio.Codec, norm)
+			if !kept && slices.ContainsFunc(loudnessPrefixes, func(p string) bool { return strings.HasPrefix(norm, p) }) {
 				tags[norm] = nil
 			}
 		}
-		if track.Audio.Codec == codecOpus {
+		if track.Audio.Codec == model.CodecOpus {
 			tags[model.TagTrackGainR128] = gainR128(own.LUFS)
 			if hasAlbum {
 				tags[model.TagAlbumGainR128] = gainR128(album.LUFS)
@@ -75,6 +83,12 @@ func Loudness(tracks []model.Track, measured []model.Loudness, target float64, g
 		out[i] = tags
 	}
 	return out
+}
+
+// takes says whether a codec has this loudness tag at all: Opus those of R128
+// alone.
+func takes(codec, tag string) bool {
+	return (codec == model.CodecOpus) == (tag == model.TagAlbumGainR128)
 }
 
 // albumLoudness is the mean energy of the blocks of all tracks above their

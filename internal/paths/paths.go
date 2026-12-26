@@ -233,6 +233,12 @@ func (r *Rules) Name(first, second, end string) string {
 	return r.clean(first, partsSep+r.replaced(second)+end)
 }
 
+// Folder is the folder the rules' replacements make of a name: "AC/DC" ->
+// "AC_DC".
+func (r *Rules) Folder(name string) string {
+	return r.clean(strings.ReplaceAll(name, "/", "_"), "")
+}
+
 // clean turns one name into what may lie on disk. A cut can leave a space
 // or dot at the end, so the replacements run again after it.
 func (r *Rules) clean(name, ext string) string {

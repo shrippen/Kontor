@@ -38,17 +38,36 @@ const NoFile = -1
 // middle), unless the numbers show the gaps (numbersHold).
 // More files than tracks is refused.
 // Tracks without tags (the album keeps its own) keep the order given.
+//
+// Where all that does not tell, it tries again with what the sound of the
+// files is known as (Track.Recordings), a hint only (E-16).
 func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
+	order, err := assign(files, release, make([]heardAs, len(files)))
+	if err == nil {
+		return order, nil
+	}
+	known, any := knownBySound(files, release)
+	if !any {
+		return nil, err
+	}
+	if order, failed := assign(files, release, known); failed == nil {
+		return order, nil
+	}
+	return nil, err
+}
+
+// assign is Assign with what is heard of each file.
+func assign(files []model.Track, release []model.ReleaseTrack, known []heardAs) ([]int, error) {
 	if len(files) > len(release) {
 		return nil, fmt.Errorf("%w: %d files, %d tracks", errOrder, len(files), len(release))
 	}
 
-	inOrder := numbered(files) && (len(files) == len(release) || numbersHold(files, release))
+	inOrder := inOrder(files, release)
 	cost := make([][]float64, len(files))
 	for f, file := range files {
 		cost[f] = make([]float64, len(release))
 		for t := range release {
-			cost[f][t] = pairCost(file, release, t, f, inOrder)
+			cost[f][t] = pairCost(file, release, t, f, inOrder, known[f])
 		}
 	}
 	slots := cheapest(cost)
@@ -67,11 +86,16 @@ func Assign(files []model.Track, release []model.ReleaseTrack) ([]int, error) {
 		if why := against(files[f], release, t); why != "" {
 			return nil, fmt.Errorf("%w: %s %s", errOrder, files[f].Place, why)
 		}
-		if !settled(files[f], release, t, inOrder) {
+		if !settled(files[f], release, t, inOrder, known[f]) {
 			return nil, fmt.Errorf("%w: nothing settles %s: neither its number nor its title nor its length", errOrder, files[f].Place)
 		}
 	}
 	return order, nil
+}
+
+// inOrder says whether the track numbers of the files can be trusted.
+func inOrder(files []model.Track, release []model.ReleaseTrack) bool {
+	return numbered(files) && (len(files) == len(release) || numbersHold(files, release))
 }
 
 // numbersHold tells whether the track numbers of files that lack tracks
@@ -103,7 +127,7 @@ func numbersHold(files []model.Track, release []model.ReleaseTrack) bool {
 }
 
 // pairCost is low when much speaks for file f (at place f) being track t.
-func pairCost(file model.Track, release []model.ReleaseTrack, t, f int, inOrder bool) float64 {
+func pairCost(file model.Track, release []model.ReleaseTrack, t, f int, inOrder bool, known heardAs) float64 {
 	place := keepPlace * math.Abs(float64(f-t))
 	if release[t].Tags == nil {
 		return place
@@ -119,13 +143,18 @@ func pairCost(file model.Track, release []model.ReleaseTrack, t, f int, inOrder 
 	if want := release[t].Length; want != 0 && file.Length != 0 {
 		support += 1 - float64((file.Length-want).Abs())/float64(maxDrift)
 	}
+	support += float64(known.of(t))
 	return 3 - support + place
 }
 
 // settled tells whether something marks the file as track t and no other:
-// its number, its title, or its length.
-func settled(file model.Track, release []model.ReleaseTrack, t int, inOrder bool) bool {
-	return sameNumber(file, release[t], inOrder) || onlyTitle(file, release, t) || onlyLength(file, release, t)
+// its number, its title, its length or its recording. A length does not
+// settle what the sound places elsewhere.
+func settled(file model.Track, release []model.ReleaseTrack, t int, inOrder bool, known heardAs) bool {
+	if sameNumber(file, release[t], inOrder) || onlyTitle(file, release, t) || known.only(t) {
+		return true
+	}
+	return known.of(t) != heardElsewhere && onlyLength(file, release, t)
 }
 
 // sameNumber tells whether the file carries the track's number and the

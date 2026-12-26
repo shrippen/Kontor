@@ -3,6 +3,7 @@ package musicbrainz
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -22,13 +23,13 @@ func (c *Client) Labels(ctx context.Context, name string) ([]model.Artist, error
 	return c.named(ctx, "label", phrase(name))
 }
 
-// Series finds series of release groups by name, best first. MusicBrainz
-// also has series of works or events, which hold no releases.
+// Series finds series of release groups or of releases by name, best first.
+// MusicBrainz also has series of works or events, which hold no releases.
 func (c *Client) Series(ctx context.Context, name string) ([]model.Artist, error) {
 	if strings.TrimSpace(name) == "" {
 		return nil, errName
 	}
-	return c.named(ctx, "series", phrase(name)+` AND type:"Release group series"`)
+	return c.named(ctx, "series", phrase(name)+` AND (type:"Release group series" OR type:"Release series")`)
 }
 
 // named searches one kind of entity ("label", "series").
@@ -78,12 +79,14 @@ func joined(credits []credit) string {
 	return out.String()
 }
 
-// SeriesGroups lists the release groups of a series.
+// SeriesGroups lists the release groups of a series: those it holds and,
+// of a series of single releases, those of its releases. Of more releases
+// than maxPages pages the first come with ErrCut.
 func (c *Client) SeriesGroups(ctx context.Context, id string) ([]model.ReleaseGroup, error) {
 	if !idFormat.MatchString(id) {
 		return nil, fmt.Errorf("%w: %q", ErrID, id)
 	}
-	values := url.Values{"inc": {"release-group-rels artist-credits"}, "fmt": {"json"}}
+	values := url.Values{"inc": {"release-group-rels release-rels artist-credits"}, "fmt": {"json"}}
 	data, err := c.get(ctx, c.base+"/series/"+id+"?"+values.Encode())
 	if err != nil {
 		return nil, fmt.Errorf("series %s: %w", id, err)
@@ -91,6 +94,9 @@ func (c *Client) SeriesGroups(ctx context.Context, id string) ([]model.ReleaseGr
 
 	var answer struct {
 		Relations []struct {
+			Release struct {
+				ID string `json:"id"`
+			} `json:"release"`
 			Group struct {
 				ID        string   `json:"id"`
 				Title     string   `json:"title"`
@@ -107,10 +113,43 @@ func (c *Client) SeriesGroups(ctx context.Context, id string) ([]model.ReleaseGr
 	}
 
 	var out []model.ReleaseGroup
+	var releases []string
 	for _, r := range answer.Relations {
 		if g := r.Group; g.ID != "" {
 			out = append(out, model.ReleaseGroup{ID: g.ID, Title: g.Title, Type: g.Type, Secondary: g.Secondary, FirstDate: g.FirstDate, Comment: g.Comment, Artist: joined(g.Credits)})
 		}
+		if idFormat.MatchString(r.Release.ID) {
+			releases = append(releases, r.Release.ID)
+		}
+	}
+	if len(releases) == 0 {
+		return out, nil
+	}
+
+	found, err := c.groupsOf(ctx, releases)
+	if err != nil && !errors.Is(err, ErrCut) {
+		return nil, fmt.Errorf("series %s: %w", id, err)
+	}
+	return firstOf(append(out, found...)), err
+}
+
+// releasesAsked is how many releases one search names; its address stays short.
+const releasesAsked = 50
+
+// groupsOf finds the release group of each release, dated with the release.
+// The list of a series does not name it, but the search does, for many
+// releases in one request.
+func (c *Client) groupsOf(ctx context.Context, releases []string) ([]model.ReleaseGroup, error) {
+	var out []model.ReleaseGroup
+	for n, ids := range slices.Collect(slices.Chunk(releases, releasesAsked)) {
+		if n == maxPages {
+			return out, ErrCut
+		}
+		page, _, err := c.releasesFound(ctx, "reid:("+strings.Join(ids, " OR ")+")", 0)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, page...)
 	}
 	return out, nil
 }
@@ -143,12 +182,17 @@ func (c *Client) LabelReleases(ctx context.Context, id, since string) ([]model.R
 	return firstOf(all), ErrCut
 }
 
-// labelPage reads one page of releases, each as its release group with the
-// day of the release.
+// labelPage reads one page of the releases of a label.
 func (c *Client) labelPage(ctx context.Context, id, since string, offset int) (page []model.ReleaseGroup, total int, err error) {
 	// The year alone, or the month, is how many dates are known: ask for the
 	// whole year, the news look closer.
 	query := fmt.Sprintf("laid:%s AND date:[%s TO *]", id, since[:len("2006")])
+	return c.releasesFound(ctx, query, offset)
+}
+
+// releasesFound reads one page of a search for releases, each as its release
+// group with the day of the release; total counts all pages.
+func (c *Client) releasesFound(ctx context.Context, query string, offset int) (page []model.ReleaseGroup, total int, err error) {
 	values := url.Values{"query": {query}, "limit": {strconv.Itoa(pageSize)}, "offset": {strconv.Itoa(offset)}, "fmt": {"json"}}
 	data, err := c.get(ctx, c.base+"/release?"+values.Encode())
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
 )
 
@@ -227,14 +228,17 @@ func searchedNow(t *testing.T, d *sql.DB) {
 	}
 }
 
-// sungLyrics knows the lyrics of the first song of a test album only.
+// sungLyrics knows the lyrics of the first song of a test album only, a sure
+// text of it.
 type sungLyrics struct{}
 
-func (sungLyrics) Find(_ context.Context, _, title string, _ time.Duration) (string, error) {
-	if title != "old title 1" {
-		return "", nil
+func (l sungLyrics) songs() prepare.Songs { return l }
+
+func (sungLyrics) Each(_ context.Context, q model.LyricQuery, see func(model.Lyric) bool) error {
+	if q.Title == "old title 1" {
+		see(model.Lyric{Source: model.SourceLRCLIB, Text: "la la", Album: q.Album, Length: q.Length})
 	}
-	return "la la", nil
+	return nil
 }
 
 // inboxWith serves two bootleg albums, searched, and returns the pages and
@@ -245,7 +249,7 @@ func inboxWith(t *testing.T) (*httptest.Server, *inbox.Service) {
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "bootleg/Live", ".flac", 2)
 	testkit.Album(t, folders, "bootleg/Many", ".flac", 5)
-	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, sungLyrics{})
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, sungLyrics{}.songs)
 
 	// The search stores what the folder holds; the clock says it is quiet.
 	if err := in.Pass(context.Background(), time.Now().Add(2*neverQuiet), inbox.OnlySearch); err != nil {

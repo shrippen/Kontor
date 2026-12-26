@@ -5,7 +5,7 @@
     <div><h1>{{$a.Title}}</h1><p>{{if .Artist}}<a href="/kuenstler/{{.Artist}}">{{$a.Artist}}</a>{{else}}{{$a.Artist}}{{end}}</p>
     <p class="num">{{if $a.Year}}{{$a.Year}} · {{end}}{{if $a.Type}}{{$a.Type}} · {{end}}{{t $l "album.tracks" (str $a.Tracks)}} · {{clock $a.Length}} · {{format $l $a.Codec}}</p>
     {{if $a.Label}}<p>{{$a.Label}}{{if $a.Country}} · {{$a.Country}}{{end}}</p>{{end}}
-    <div class="btn-row">{{if .Better}}<form method="post" action="/nachschub/suchen"><input type="hidden" name="artist" value="{{$a.Artist}}"><input type="hidden" name="title" value="{{$a.Title}}"><button class="btn btn-outline btn-sm">{{t $l "album.better"}}</button></form>{{end}}<a class="btn btn-outline btn-sm" href="{{editURL $a.Folder}}">{{t $l "edit.title"}}</a></div></div>
+    <div class="btn-row">{{if .Better}}<form method="post" action="/nachschub/suchen"><input type="hidden" name="artist" value="{{$a.Artist}}"><input type="hidden" name="title" value="{{$a.Title}}"><button class="btn btn-outline btn-sm">{{t $l "album.better"}}</button></form>{{end}}<a class="btn btn-outline btn-sm" href="{{editURL $a.Folder}}">{{t $l "edit.title"}}</a><a class="btn btn-outline btn-sm" href="{{compareURL $a.Folder}}">{{t $l "compare.title"}}</a><a class="btn btn-outline btn-sm" href="{{lyricsURL $a.Folder}}">{{t $l "lyrics.title"}}</a><a class="btn btn-outline btn-sm" href="{{coverPage $a.Folder}}">{{t $l "pictures.cover"}}</a>{{if .Loud}}<form method="post" action="/wartung/lautheit"><input type="hidden" name="folder" value="{{$a.Folder}}"><button class="btn btn-outline btn-sm">{{t $l "loud.album"}}</button></form>{{end}}<form method="post" action="/umzug"><input type="hidden" name="album" value="{{$a.Folder}}"><button class="btn btn-outline btn-sm">{{t $l "move.title"}}</button></form></div></div>
   </div>
 </header>
 
@@ -19,7 +19,7 @@
 
   {{else if eq .Tab "texte"}}
   {{template "pick" (list $l .)}}
-  {{if .Lyrics}}<div class="lyrics">{{range .Lyrics}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}</div>{{else}}<p>{{t $l "album.nolyrics"}}</p>{{end}}
+  {{if .Lyrics}}<div class="lyrics">{{range .Lyrics}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}</div>{{else if .Unread}}<p>{{t $l "lyrics.fixed" .Unread}}</p>{{else}}<p>{{t $l "album.nolyrics"}}</p>{{end}}
 
   {{else if eq .Tab "tags"}}
   {{if .Tags}}<section><h2 class="h-label">{{t $l "edit.album"}}</h2>{{template "tag-table" (list $l .Tags)}}</section>{{end}}

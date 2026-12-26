@@ -69,7 +69,7 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
   :is(.news-wall,.work-acts) .btn-accent{padding-inline:.6rem}:is(.news-wall,.work-acts) .btn-quiet{padding-inline:.1rem;letter-spacing:.04em}
 }
 .h-label+:is(.cover-wall,.stack){margin-top:.9rem}
-.cover-cell .pill,.table .pill{white-space:normal;overflow-wrap:anywhere}
+.cover-cell .pill,.table .pill,.reasons .pill{white-space:normal;overflow-wrap:anywhere}
 .cover-cell>.btn-row{margin-top:.5rem}.cover-cell>p{margin:.5rem 0 0}.cover-cell[id]{scroll-margin-top:5rem}
 .watch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.9rem;padding:.4rem 0}
 .watch-since{max-width:22rem}
@@ -140,6 +140,8 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .tag-line small{display:inline-block}
 /* The bar for many folders shows once one is ticked; it wraps on a phone. */
 .inbox-many{display:none;flex-wrap:wrap}
+/* So does the bar of the albums picked in the library. */
+.pick-many{flex-wrap:wrap}
 main:has(input[name=pick]:checked) .inbox-many{display:flex}
 /* A row of the inbox keeps its button where it is when opened: what it opens
    is beside the details, below the row. The buttons stand on one line. */

@@ -1,7 +1,6 @@
 package books
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -91,14 +90,12 @@ type TextFix struct {
 	Text  string // as it will be read
 	Wide  bool   // in UTF-16: other programs show no word of it
 	file  model.File
-	book  model.BookEntry // as the catalogue has it
-	want  string          // the folder it belongs into
 }
 
 // Texts lists the books whose desc.txt is not in UTF-8, by folder: those that
-// can be put right, and the others. The owner wants no book touched that has no
-// author or whose place is taken, though its folder stays here. can is false
-// while nothing may change.
+// can be put right, and the others. Only the text changes, so a book whose folder
+// cannot move is among the first (owner, #125). can is false while nothing may
+// change.
 func (s *Care) Texts(library string) (fixes []TextFix, left []FixSkip, can bool, err error) {
 	lib, err := s.shelf(library)
 	if err != nil {
@@ -125,7 +122,7 @@ func (s *Care) Texts(library string) (fixes []TextFix, left []FixSkip, can bool,
 				found = append(found, file)
 			}
 		}
-		why := noFix(book, rooms[i], partial)
+		why := noWrite(book, rooms[i], partial)
 		if why == "" {
 			why = noText(found, text)
 		}
@@ -133,8 +130,7 @@ func (s *Care) Texts(library string) (fixes []TextFix, left []FixSkip, can bool,
 			left = append(left, FixSkip{Folder: book.Folder, Why: why, Files: rooms[i].inWay(why)})
 			continue
 		}
-		book.Files = asBook(files[book.Folder])
-		fixes = append(fixes, TextFix{Pick: Pick{Folder: book.Folder, Seen: shown(found, text)}, Title: book.Title, Text: text, Wide: wide(found[0], text), file: found[0], book: book, want: rooms[i].want})
+		fixes = append(fixes, TextFix{Pick: Pick{Folder: book.Folder, Seen: shown(found, text)}, Title: book.Title, Text: text, Wide: wide(found[0], text), file: found[0]})
 	}
 	slices.SortFunc(fixes, func(a, b TextFix) int { return strings.Compare(a.Folder, b.Folder) })
 	slices.SortFunc(left, func(a, b FixSkip) int { return strings.Compare(a.Folder, b.Folder) })
@@ -147,9 +143,9 @@ func wide(file model.File, text string) bool {
 	return file.Size >= int64(2*utf8.RuneCountInString(text))
 }
 
-// noFix says why nothing of a book may be put right, or "". While partial,
-// nobody knows whose the places are.
-func noFix(book model.BookEntry, at room, partial bool) FixWhy {
+// noWrite says why nothing of a book may be put right, or "". While partial,
+// nobody knows whose the places are, nor whether all of the book was read.
+func noWrite(book model.BookEntry, at room, partial bool) FixWhy {
 	switch {
 	case at.shut != nil:
 		return fixShut
@@ -159,6 +155,15 @@ func noFix(book model.BookEntry, at room, partial bool) FixWhy {
 		return fixName // that is why it cannot be read
 	case book.Again:
 		return fixUnread
+	}
+	return ""
+}
+
+// noFix says why the folder of a book may not move, or "".
+func noFix(book model.BookEntry, at room, partial bool) FixWhy {
+	switch why := noWrite(book, at, partial); {
+	case why != "":
+		return why
 	case book.AuthorFrom != model.FromTags:
 		return fixAuthor
 	case at.want == "":
@@ -367,14 +372,6 @@ func (l *tended) saveText(fix TextFix, run int64) error {
 	i := slices.IndexFunc(list, func(f model.File) bool { return f.Name == fix.file.Name })
 	if i < 0 || !scan.Same([]model.File{fix.file}, list[i:i+1]) {
 		return errChanged
-	}
-
-	now, err := l.readNow(fix.book)
-	if err != nil {
-		return err
-	}
-	if to, err := l.placeNow(fix.book, now); err != nil || path.Dir(to) != fix.want {
-		return cmp.Or(err, errChanged)
 	}
 
 	file := path.Join(fix.Folder, fix.file.Name)

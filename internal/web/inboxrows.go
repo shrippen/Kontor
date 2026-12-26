@@ -208,6 +208,9 @@ func (r inboxRow) Also() (keys []string) {
 	if r.hidesProblem(warnings) {
 		keys = append(keys, "inbox.problem")
 	}
+	if r.Music.Unpaired {
+		keys = append(keys, "inbox.label.unpaired")
+	}
 	for _, w := range warnings {
 		// A shut library is told once above the list.
 		if w == inbox.WarnShut {

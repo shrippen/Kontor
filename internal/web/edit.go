@@ -11,6 +11,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/change"
 	"kontor/internal/services/library"
+	"kontor/internal/services/lyrics"
 )
 
 // Names of the fields of the form that edits tags: "a.GENRE" is a tag of the
@@ -31,12 +32,17 @@ const editLimit = 8 << 20
 // sameKey in the address says the form that was sent changed nothing.
 const sameKey = "gleich"
 
+// sharedKey says the preview is one disc's, written only with the others.
+const sharedKey = "geteilt"
+
 type editData struct {
 	Album model.Album
 	Form  library.Form
 	Edit  library.Edit
 	Same  bool // the form sent changed nothing
 	Fresh bool // the form is shown although there is a preview
+
+	Shared bool // not written: the other discs go with it
 
 	Unread bool // written, but the page does not show it yet
 
@@ -63,7 +69,7 @@ func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params := r.URL.Query()
-	data := editData{Album: entry.Album, Form: form, Edit: edit, Same: params.Has(sameKey), Fresh: params.Has("neu")}
+	data := editData{Album: entry.Album, Form: form, Edit: edit, Same: params.Has(sameKey), Fresh: params.Has("neu"), Shared: params.Has(sharedKey)}
 	data.Unread = errors.Is(edit.Failed, library.ErrUnread)
 	for _, track := range form.Tracks {
 		data.Odd = data.Odd || len(track.More) > 0
@@ -101,6 +107,10 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 	err := s.library.AskWrite(folder, id)
 	if errors.Is(err, library.ErrNoEdit) {
 		err = nil // written by a first click, or outdated: the page shows where it stands
+	}
+	if errors.Is(err, library.ErrSharedValue) {
+		http.Redirect(w, r, editURL(folder)+"?"+sharedKey, http.StatusSeeOther)
+		return
 	}
 	s.toEdit(w, r, folder, err)
 }
@@ -164,6 +174,10 @@ func editError(lang i18n.Lang, err error) string {
 		return i18n.T(lang, "edit.odd", unfit.File, unfit.Tag)
 	case errors.Is(err, library.ErrStale), errors.Is(err, change.ErrChanged):
 		return i18n.T(lang, "edit.stale")
+	case errors.Is(err, lyrics.ErrUnclear):
+		return lyricsError(lang, err)
+	case errors.Is(err, library.ErrOtherDisc):
+		return i18n.T(lang, "loud.other.held")
 	case errors.Is(err, library.ErrSame):
 		return i18n.T(lang, "edit.same")
 	}

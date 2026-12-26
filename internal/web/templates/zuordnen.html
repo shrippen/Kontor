@@ -1,0 +1,28 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$v := .}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "pair.title"}}</h1>
+<p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a> · <code>{{.Folder}}</code>{{if .Title}} · {{.Title}} – {{.Artist}}{{end}}</p></div></div>
+<div class="stack">
+{{with .Refused}}<p class="callout callout-warn" role="alert">{{t $l .}}</p>{{end}}
+{{if .Saved}}<p class="callout">{{t $l "pair.kept"}}</p>{{end}}
+{{if eq .State "reading"}}<p class="callout" aria-live="polite">{{t $l "pair.reading"}} <a href="{{pairURL .Folder}}">{{t $l "watch.reload"}}</a></p>
+{{else if eq .State "ready"}}<p class="sub">{{t $l "pair.hint"}}</p>
+<form class="stack" method="post" action="/eingang/zuordnen/vorschau"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="release" value="{{.Release}}">
+  <div class="table-wrap"><table class="table cards-sm">
+    <thead><tr><th scope="col">{{t $l "pair.file"}}</th><th scope="col">{{t $l "pair.track"}}</th></tr></thead>
+    <tbody>{{range $i, $f := .Inbox}}{{$choice := index $v.Selected $i}}<tr>
+      <td><code class="break">{{$f.Name}}</code><br><span class="sub">{{if $f.Number}}{{if $f.Disc}}{{$f.Disc}}.{{end}}{{$f.Number}}{{else}}–{{end}} · {{clock $f.Length}}{{with $f.Title}} · {{.}}{{end}}</span></td>
+      <td><label><span class="sr-only">{{t $l "pair.for" $f.Name}}</span><select class="select" name="t{{$i}}">
+        <option value="">{{t $l "pair.open"}}</option>
+        {{range $n, $track := $v.Tracks}}<option value="{{$n}}"{{if eq $n $choice}} selected{{end}}>{{$track.Disc}}.{{$track.Number}} · {{clock $track.Length}} · {{$track.Title}}</option>{{end}}
+        <option value="-1"{{if eq $choice -1}} selected{{end}}>{{t $l "pair.notpart"}}</option></select></label>
+        {{range $f.Heard}}{{with index $v.Tracks .}}<br><span class="sub">{{t $l "pair.heard" (print .Disc "." .Number " " .Title)}}</span>{{end}}{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  <div class="btn-row"><button class="btn btn-accent">{{t $l "inbox.preview"}}</button></div>
+</form>
+{{else}}{{if eq .State "expired"}}<p class="callout callout-warn" role="status">{{t $l "pair.expired"}}</p>
+{{else if eq .State "failed"}}<p class="callout callout-warn">{{t $l (print "pair.bad." .Bad)}}</p>
+{{else}}<p class="sub">{{t $l "pair.none"}}</p>{{end}}
+{{if .Release}}<form class="btn-row" method="post" action="/eingang/zuordnen"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="release" value="{{.Release}}"><button class="btn btn-accent btn-sm">{{t $l "pair.again"}}</button></form>{{end}}{{end}}
+{{if and .Assigned (ne .State "reading")}}<form method="post" action="/eingang/zuordnen/verwerfen"><input type="hidden" name="folder" value="{{.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "pair.drop"}}</button></form>{{end}}
+</div>{{end}}{{end}}

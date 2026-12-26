@@ -76,7 +76,7 @@ func (s *Service) keepUnseen(ctx context.Context, units map[string]unit, err err
 			why = unseenIn(model.LaneAuto, err)
 		}
 		for folder, one := range units {
-			if one.err != nil && model.SameAnyCase(folder, lib.Inbox) {
+			if one.err != nil && lib.isInbox(folder) {
 				why = unseenIn(folder, one.err)
 			}
 		}

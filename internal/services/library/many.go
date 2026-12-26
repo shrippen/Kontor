@@ -1,0 +1,422 @@
+package library
+
+import (
+	"cmp"
+	"context"
+	"maps"
+	"path"
+	"slices"
+	"strings"
+	"sync"
+
+	"kontor/internal/checks"
+	"kontor/internal/model"
+	"kontor/internal/paths"
+	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
+)
+
+// Many albums get the same wish (T-01, T-04), each as a change of its own,
+// all with the number of the run:
+//
+//	AskMany ─► job: plan from the catalogue ─► Many: one preview for all
+//	AskMove ─► job: plan from catalogue and folders (move.go)
+//	AskRun  ─► job: per album: still as shown? ─► preview, apply (many_run.go)
+//	AskBack ─► job: per change of the run: undo
+//
+// Plan and progress are in memory: a restart forgets them, the history keeps
+// the changes.
+
+const (
+	askPlan jobs.Kind = "library.many.plan"
+	askRun  jobs.Kind = "library.many.run"
+)
+
+var (
+	// ErrBusy means a run goes on: there is one at a time.
+	ErrBusy = model.Unavailable("another run goes on")
+	// ErrNonePicked means no album is picked.
+	ErrNonePicked = model.BadInput("no album is picked")
+)
+
+// Purpose says what a run is for.
+type Purpose string
+
+const (
+	ForTags  Purpose = "tags"  // the owner's fields on the picked albums
+	ForNames Purpose = "names" // one spelling for a name
+	ForWords Purpose = "words" // .txt of the picked albums become .lrc
+	ForBack  Purpose = "back"  // taking a run back
+	ForLoud  Purpose = "loud"  // the loudness measured for albums (Z-04)
+	ForMove  Purpose = "move"  // albums to where the path rules want them
+)
+
+// Stage is how far the run is.
+type Stage string
+
+const (
+	StageNone     Stage = ""
+	StagePlanning Stage = "planning"
+	StagePlanned  Stage = "planned"
+	StageRunning  Stage = "running"
+	StageDone     Stage = "done"
+)
+
+// Edited is one tag of an album before and after, as a preview shows it.
+type Edited struct{ Tag, Was, Will string }
+
+// Planned is an album of the preview.
+type Planned struct {
+	Folder, Title string
+	Rows          []Edited
+	// Dir is the folder the path rules want once the tags are written, if the
+	// wish changes it; nothing moves.
+	Dir string
+
+	stamp string
+	tags  map[string]model.Tags // by file
+}
+
+// Alike is one change of a tag and the albums it happens to.
+type Alike struct {
+	Edited
+	Albums int
+}
+
+// Many is the preview or the run there is.
+type Many struct {
+	Stage   Stage
+	Purpose Purpose
+	Total   int // albums to write, or changes to take back
+	Done    int
+	Skipped []Skip
+	Err     string // why it ended early, or ""
+	Run     int64  // the number its changes have
+
+	ID        int64 // of the preview, for AskRun
+	Albums    []Planned
+	Alike     []Alike // most albums first
+	Unchanged int     // picked albums that have it all already
+
+	Moves   []AlbumMove // of ForMove, instead of Albums
+	Movable []string    // of a run of tags: the albums the rules now want elsewhere
+}
+
+// wishes is what an album gets, by file.
+type wishes func(entry model.Entry) map[string]model.Tags
+
+// many is the state of the runs; off without UseRuns.
+type many struct {
+	log   *repos.Changes
+	queue *jobs.Queue
+
+	mu    sync.Mutex
+	now   Many
+	plans int64
+	form  once[ManyForm]
+	// broken is the run whose taking back was broken off last, or 0.
+	broken int64
+
+	spellings once[Groups]
+}
+
+// UseRuns lets the owner change many albums at once. queue must be one of its
+// own: a run takes long. Call it after UseChanges, before the pages are served.
+func (s *Service) UseRuns(log *repos.Changes, queue *jobs.Queue) {
+	s.many = &many{log: log, queue: queue}
+}
+
+// canRun says whether files may be written now.
+func (s *Service) canRun() bool {
+	return s.many != nil && s.many.queue.Serving() && s.edits.queue != nil
+}
+
+// ManyForm is what the picked albums have in the fields of an album.
+type ManyForm struct {
+	Fields []Field
+	Albums int
+}
+
+const askForm jobs.Kind = "library.many.form"
+
+// ManyForm returns the fields of the picked albums; ErrCounting while they are
+// still read.
+func (s *Service) ManyForm() (ManyForm, error) {
+	if s.many == nil {
+		return ManyForm{}, ErrReadOnly
+	}
+	return s.many.form.get(s, askForm, s.readForm)
+}
+
+func (s *Service) readForm() (ManyForm, error) {
+	folders, err := s.albums.Picked()
+	if err != nil || len(folders) == 0 {
+		return ManyForm{}, cmp.Or(err, error(ErrNonePicked))
+	}
+
+	fields := make([]Field, len(albumTags))
+	first := true
+	others := map[string]bool{} // the names of all tags
+	err = s.albums.Tagged(folders, func(_ string, track model.TrackRow) {
+		if track.Problem != "" {
+			return
+		}
+		row := shown(track.Tags)
+		for name := range row {
+			others[name] = true
+		}
+		for i, name := range albumTags {
+			switch {
+			case first:
+				fields[i] = Field{Name: name, Value: row[name]}
+			case !fields[i].Mixed && row[name] != fields[i].Value:
+				fields[i] = Field{Name: name, Mixed: true}
+			}
+		}
+		first = false
+	})
+	names := otherTags(others)
+	for i := range fields {
+		fields[i] = hinted(fields[i], names)
+	}
+	return ManyForm{Fields: fields, Albums: len(folders)}, err
+}
+
+// AskMany queues the preview of a wish for every picked album. shownAs are the
+// fields as the form showed them: only what differs from them is a wish, and a
+// field that differs from album to album is left alone while empty.
+func (s *Service) AskMany(want Wanted, shownAs []Field) error {
+	tags, err := want.common(Form{Fields: shownAs})
+	if err != nil {
+		return err
+	}
+	if len(tags) == 0 {
+		return ErrSame
+	}
+	folders, err := s.albums.Picked()
+	if err != nil || len(folders) == 0 {
+		return cmp.Or(err, error(ErrNonePicked))
+	}
+
+	return s.askPreview(ForTags, folders, func(entry model.Entry) map[string]model.Tags {
+		out := map[string]model.Tags{}
+		for _, track := range entry.Tracks {
+			if track.Problem == "" {
+				out[track.Name] = tags
+			}
+		}
+		return out
+	})
+}
+
+// askPreview queues working out what a wish does to these albums, all of them
+// for nil.
+func (s *Service) askPreview(why Purpose, folders []string, wish wishes) error {
+	return s.ask(why, func(ctx context.Context) (Many, error) { return s.plan(ctx, folders, wish) })
+}
+
+// ask queues working out a preview.
+func (s *Service) ask(why Purpose, work func(context.Context) (Many, error)) error {
+	if !s.canRun() {
+		return ErrReadOnly
+	}
+	m := s.many
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.queue.Busy(askRun, "") {
+		return ErrBusy
+	}
+
+	m.queue.Stop(askPlan, "")
+	m.plans++
+	id := m.plans
+	if err := m.queue.Add(jobs.Job{Kind: askPlan, Run: func(ctx context.Context) error {
+		planned, err := work(ctx)
+		m.planned(id, planned, err)
+		return nil
+	}}); err != nil {
+		return err
+	}
+	m.now = Many{Stage: StagePlanning, Purpose: why, ID: id}
+	return nil
+}
+
+// planned keeps the preview of a plan, unless another was asked for since.
+func (m *many) planned(id int64, plan Many, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.now.ID != id {
+		return
+	}
+	m.now.Stage, m.now.Albums, m.now.Alike, m.now.Unchanged = StagePlanned, plan.Albums, plan.Alike, plan.Unchanged
+	m.now.Moves, m.now.Skipped = plan.Moves, plan.Skipped
+	m.now.Total = len(plan.Albums) + len(plan.Moves)
+	if err != nil {
+		m.now.Err = err.Error()
+	}
+}
+
+// Many returns the preview or run there is.
+func (s *Service) Many() Many {
+	if s.many == nil {
+		return Many{}
+	}
+	s.many.mu.Lock()
+	defer s.many.mu.Unlock()
+	out := s.many.now
+	out.Skipped = slices.Clone(out.Skipped)
+	return out
+}
+
+// plan reads the catalogue, not the files: what each album would get.
+func (s *Service) plan(ctx context.Context, folders []string, wish wishes) (Many, error) {
+	cards, err := s.albums.Cards()
+	if err != nil {
+		return Many{}, err
+	}
+	byFolder := make(map[string]model.Card, len(cards))
+	for _, c := range cards {
+		byFolder[c.Folder] = c
+	}
+	m, err := s.newMover()
+	if err != nil {
+		return Many{}, err
+	}
+
+	var out Many
+	alike := map[Edited]int{}
+	err = s.eachAlbum(folders, byFolder, func(entry model.Entry) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		one, err := s.planOne(entry, wish(entry), m)
+		if err != nil {
+			return err
+		}
+		if len(one.Rows) == 0 {
+			out.Unchanged++
+			return nil
+		}
+		for _, row := range one.Rows {
+			alike[row]++
+		}
+		out.Albums = append(out.Albums, one)
+		return nil
+	})
+	out.Alike = mostFirst(alike)
+	return out, err
+}
+
+// eachAlbum calls visit with every album of folders, its tracks in order.
+func (s *Service) eachAlbum(folders []string, cards map[string]model.Card, visit func(model.Entry) error) error {
+	var entry model.Entry
+	var failed error
+	send := func() {
+		if failed == nil && entry.Album.Folder != "" {
+			failed = visit(entry)
+		}
+	}
+	err := s.albums.Tagged(folders, func(folder string, track model.TrackRow) {
+		if folder != entry.Album.Folder {
+			send()
+			card := cards[folder]
+			entry = model.Entry{Album: model.Album{Folder: folder, Artist: card.Artist, Title: card.Title}}
+		}
+		entry.Tracks = append(entry.Tracks, track)
+	})
+	send()
+	return cmp.Or(err, failed)
+}
+
+// planOne is what a wish changes of one album.
+func (s *Service) planOne(entry model.Entry, tags map[string]model.Tags, among *mover) (Planned, error) {
+	out := Planned{Folder: entry.Album.Folder, Title: titleOf(entry.Album), stamp: stampOf(entry), tags: map[string]model.Tags{}}
+	seen := map[Edited]bool{}
+	var before, after first
+	for _, track := range entry.Tracks {
+		if track.Problem != "" {
+			continue
+		}
+		changed := model.Tags{}
+		for name, values := range tags[track.Name] {
+			if slices.Equal(track.Tags[name], values) {
+				continue
+			}
+			changed[name] = values
+			row := Edited{Tag: name, Was: strings.Join(track.Tags[name], between), Will: strings.Join(values, between)}
+			if !seen[row] {
+				seen[row] = true
+				out.Rows = append(out.Rows, row)
+			}
+		}
+		if before.folder == "" {
+			before = first{folder: out.Folder, name: track.Name, tags: track.Tags}
+			after = before
+			after.tags = merged(track.Tags, tags[track.Name])
+		}
+		if len(changed) > 0 {
+			out.tags[track.Name] = changed
+		}
+	}
+	slices.SortFunc(out.Rows, byTag)
+	if len(out.Rows) == 0 {
+		return out, nil
+	}
+
+	var err error
+	before.folder = among.rootOf(out.Folder)
+	after.folder = before.folder
+	out.Dir, err = s.movedBy(before, after, among.among)
+	return out, err
+}
+
+// merged is the tags of a track with a wish.
+func merged(now, wish model.Tags) model.Tags {
+	out := maps.Clone(now)
+	for name, values := range wish {
+		if len(values) == 0 {
+			delete(out, name)
+			continue
+		}
+		out[name] = values
+	}
+	return out
+}
+
+// movedBy is the folder the path rules want for the new tags, if it is another
+// than for the old ones; "" else. A disc folder is part of the album's folder:
+//
+//	"Ann/Fog/CD1" ─► Ann/Fog
+func (s *Service) movedBy(before, after first, among *paths.Catalogue) (string, error) {
+	was, err := place(s.rules, before, among)
+	if err != nil {
+		return "", err
+	}
+	will, err := place(s.rules, after, among)
+	was.dir, will.dir = albumDir(was.dir), albumDir(will.dir)
+	if err != nil || will.dir == "" || model.SameFolder(was.dir, will.dir) || model.SameFolder(will.dir, path.Clean(after.folder)) {
+		return "", err
+	}
+	return will.dir, nil
+}
+
+// albumDir is dir without a disc folder of the rules.
+func albumDir(dir string) string {
+	if checks.IsDisc(path.Base(dir)) {
+		return path.Dir(dir)
+	}
+	return dir
+}
+
+func byTag(a, b Edited) int {
+	return cmp.Or(cmp.Compare(a.Tag, b.Tag), cmp.Compare(a.Will, b.Will), cmp.Compare(a.Was, b.Was))
+}
+
+func mostFirst(alike map[Edited]int) []Alike {
+	out := make([]Alike, 0, len(alike))
+	for row, albums := range alike {
+		out = append(out, Alike{Edited: row, Albums: albums})
+	}
+	slices.SortFunc(out, func(a, b Alike) int { return cmp.Or(cmp.Compare(b.Albums, a.Albums), byTag(a.Edited, b.Edited)) })
+	return out
+}

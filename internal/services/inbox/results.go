@@ -8,6 +8,7 @@ import (
 
 	"kontor/internal/match"
 	"kontor/internal/model"
+	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/prepare"
 )
@@ -44,6 +45,10 @@ type Result struct {
 	tagged    model.Candidate   // the names in the tags of a bootleg
 	Cover     string            // the colour of its cover, "" none; see Service.Cover
 	CoverSum  string            // names that picture: another one, another sum
+	Paired    bool              // the owner assigned its files to tracks by hand (E-08)
+	Unpaired  bool              // he did, but the folder changed since: it holds no longer
+	void      int64             // previews up to this one are not to be stored (E-08)
+	assigned  model.Candidate   // the release the owner assigned its files to
 	short     bool              // the preview lacks tracks of that release (E-09)
 	shut      bool              // folders of the library cannot be read, see importSure
 }
@@ -98,14 +103,17 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	pairs, err := s.matches.Pairings()
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Result, 0, len(found))
 	rows := make([]asked, 0, len(found))
 	for _, f := range found {
 		r := s.resultOf(f, tried[f.Folder], block, before[f.Folder])
+		held(&r, pairs)
 		s.recall(&r)
-		if kept := covers[f.Folder]; same(kept.Unit, f) {
-			r.Cover, r.CoverSum = kept.Color, kept.Sum
-		}
+		covered(&r, covers[f.Folder])
 		var planned model.Change
 		if r.Askable {
 			if planned, err = s.offerListed(&r, previews[f.Folder]); err != nil {
@@ -133,6 +141,13 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 	}
 	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
 	return out, nil
+}
+
+// covered gives a row the cover kept for the files it holds.
+func covered(r *Result, kept repos.KeptCover) {
+	if same(kept.Unit, r.Found) {
+		r.Cover, r.CoverSum = kept.Color, kept.Sum
+	}
 }
 
 // resultOf is what the row of one folder whose import is in this state says by
@@ -168,7 +183,7 @@ func (s *Service) stand(r *Result, planned model.Preview) {
 // hang is what hangs on the preview of an askable folder.
 func (s *Service) hang(r *Result, planned model.Preview) {
 	r.PlanID = planned.ID
-	r.Stale = planned.ID != 0 && s.isStale(r.Found, planned)
+	r.Stale = planned.ID != 0 && (planned.ID <= r.void || s.isStale(r.Found, planned))
 	r.Computing = r.Computing || s.computing(r.Folder)
 	if planned.ID != 0 { // a preview of the owner holds the folder
 		r.Auto, r.Blocked = false, ""
@@ -271,12 +286,17 @@ func (s *Service) Waiting() (model.Count, error) {
 	if err != nil {
 		return model.Count{}, err
 	}
+	pairs, err := s.matches.Pairings()
+	if err != nil {
+		return model.Count{}, err
+	}
 	var out model.Count
 	for folder, f := range found {
 		if tried[folder] == model.StateApplied {
 			continue
 		}
 		r := s.resultOf(f, tried[folder], block, before[folder])
+		held(&r, pairs)
 		s.stand(&r, previews[folder])
 		out.Waits(r.Stage())
 	}

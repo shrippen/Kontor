@@ -1,0 +1,228 @@
+package web_test
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"kontor/internal/model"
+	"kontor/internal/plan"
+	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+// even tells every file the same loudness.
+type even struct{}
+
+func (even) Measure(context.Context, string) (model.Loudness, error) {
+	return model.Loudness{LUFS: -20, Peak: 0.5, Blocks: 4}, nil
+}
+
+// loudSite is a library of one album without loudness values, on whose pages
+// the owner may compute them.
+func loudSite(t *testing.T) (*httptest.Server, *library.Service) {
+	t.Helper()
+	return loudAlbums(t, "Ann/Fog")
+}
+
+// loudAlbums is loudSite with a track of "Fog" in each of these folders.
+func loudAlbums(t *testing.T, in ...string) (*httptest.Server, *library.Service) {
+	t.Helper()
+	d := testkit.Database(t)
+	folders := testkit.Folders(t)
+	for _, folder := range in {
+		testkit.Audio(t, folders[model.RootLibrary]+"/"+folder+"/01.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}})
+	}
+	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	if _, err := service.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	measures, runs := jobs.New(), jobs.New()
+	service.UseMeter(even{}, -18, plan.TagRules{}, measures)
+	service.UseRuns(repos.NewChanges(d), runs)
+	server, pages := serveInbox(t, d, service, folders, nil)
+
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{}, 3)
+	for _, queue := range []*jobs.Queue{measures, runs, queues[pages]} {
+		go func() { queue.Serve(ctx); done <- struct{}{} }()
+		for !queue.Serving() {
+			time.Sleep(time.Millisecond)
+		}
+	}
+	t.Cleanup(func() { stop(); <-done; <-done; <-done })
+	return server, service
+}
+
+// has fails when a page lacks a text.
+func has(t *testing.T, server *httptest.Server, path string, want ...string) {
+	t.Helper()
+	code, body := get(t, server, path, "de")
+	if code != http.StatusOK {
+		t.Errorf("%s: %d", path, code)
+	}
+	for _, text := range want {
+		if !strings.Contains(body, text) {
+			t.Errorf("%s: no %q", path, text)
+		}
+	}
+}
+
+func loudOver(t *testing.T, lib *library.Service) {
+	t.Helper()
+	for deadline := time.Now().Add(writesWait); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if run := lib.LoudStatus(); !run.Measuring && !run.Writing {
+			return
+		}
+	}
+	t.Fatal("the run does not end")
+}
+
+// From the finding to the written values: each step is a button.
+func TestLoudnessPages(t *testing.T) {
+	server, lib := loudSite(t)
+	has(t, server, "/wartung?art=loudness", "Lautheit fehlt", `action="/wartung/lautheit"`, "Für alle berechnen")
+	has(t, server, "/album/Ann/Fog", "Lautheit berechnen")
+	has(t, server, "/wartung/lautheit", "Hier erscheint")
+
+	if code := post(t, server, "/wartung/lautheit", url.Values{"folder": {"Ann/Fog"}}, "same-origin"); code != http.StatusSeeOther {
+		t.Fatal(code)
+	}
+	loudOver(t, lib)
+	has(t, server, "/wartung/lautheit", "Vorschau bereit", "1 Alben schreiben", `href="/tags/Ann/Fog"`)
+	has(t, server, "/tags/Ann/Fog", "REPLAYGAIN_TRACK_GAIN")
+
+	if code := post(t, server, "/wartung/lautheit/schreiben", nil, "same-origin"); code != http.StatusSeeOther {
+		t.Fatal(code)
+	}
+	loudOver(t, lib)
+	has(t, server, "/wartung/lautheit", "geschrieben: 1", `href="/durchgang"`)
+	has(t, server, "/durchgang", "Alle dieses Durchgangs zurücknehmen (1)")
+	has(t, server, "/wartung/lautheit/stand", `"running":false`, `"total":1`)
+	if _, body := get(t, server, "/wartung", "de"); strings.Contains(body, "Lautheit fehlt") {
+		t.Error("still proposed")
+	}
+
+	// A form of another site does nothing.
+	if code := post(t, server, "/wartung/lautheit", url.Values{"alle": {"1"}}, "cross-site"); code != http.StatusForbidden {
+		t.Error("cross-site:", code)
+	}
+}
+
+// Writing one disc from its own preview is refused, in words of the reader.
+func TestLoudnessOneDiscPage(t *testing.T) {
+	server, lib := loudAlbums(t, "Ann/Fog/CD1", "Ann/Fog/CD2")
+	post(t, server, "/wartung/lautheit", url.Values{"folder": {"Ann/Fog/CD1"}}, "same-origin")
+	loudOver(t, lib)
+
+	change := strconv.FormatInt(lib.LoudStatus().Albums[0].Change, 10)
+	code, at := postLocation(t, server, "/tags-schreiben/Ann/Fog/CD1", url.Values{"change": {change}})
+	if code != http.StatusSeeOther {
+		t.Fatalf("write: %d %s", code, at)
+	}
+	for lang, want := range map[string]string{"de": "werden zusammen geschrieben", "en": "are written together"} {
+		if _, body := get(t, server, at, lang); !strings.Contains(body, want) {
+			t.Errorf("%s: no %q", lang, want)
+		}
+	}
+}
+
+// The albums picked in the library are measured at once (L-07).
+func TestLoudnessPicked(t *testing.T) {
+	server, lib := loudSite(t)
+	post(t, server, "/auswahl", url.Values{"album": {"Ann/Fog"}, "wie": {"dazu"}}, "same-origin")
+	has(t, server, "/bibliothek", `name="auswahl"`)
+
+	if code := post(t, server, "/wartung/lautheit", url.Values{"auswahl": {"1"}}, "same-origin"); code != http.StatusSeeOther {
+		t.Fatal(code)
+	}
+	loudOver(t, lib)
+	has(t, server, "/wartung/lautheit", "Vorschau bereit", "1 Alben schreiben")
+}
+
+// Without ffmpeg nothing is offered, and the page says why.
+func TestLoudnessOff(t *testing.T) {
+	server := site(t)
+	if _, body := get(t, server, "/album/Bo/Quiet", "de"); strings.Contains(body, "Lautheit berechnen") {
+		t.Error("offered")
+	}
+	has(t, server, "/wartung/lautheit", "ffmpeg fehlt")
+}
+
+// doubled puts this many groups of an album and a sampler into the catalogue.
+func doubled(t *testing.T, albums *repos.Albums, groups int) {
+	t.Helper()
+	var entries []model.Entry
+	var found []model.DoubleGroup
+	for i := range groups {
+		group := model.DoubleGroup{Key: "key" + strconv.Itoa(i)}
+		for folder, artist := range map[string]string{fmt.Sprintf("Ann %d/Fog", i): "Ann", fmt.Sprintf("Various Artists/Hits %d", i): "Various Artists"} {
+			track := model.TrackRow{Name: "1.flac", Title: "Harbour " + strconv.Itoa(i), Artist: "Ann",
+				Track: model.Track{Length: 200 * time.Second, Audio: model.Audio{Codec: "flac", Bitrate: 900}, Tags: model.Tags{}}}
+			entries = append(entries, model.Entry{Album: model.Album{Folder: folder, Artist: artist, Title: "Fog", Tracks: 1, Codec: "flac"}, Tracks: []model.TrackRow{track}, Loudless: true})
+			group.Tracks = append(group.Tracks, model.DoubleTrack{Folder: folder, Name: "1.flac"})
+		}
+		found = append(found, group)
+	}
+	if err := albums.Put(entries); err != nil {
+		t.Fatal(err)
+	}
+	if err := albums.SetDoubles(found); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDoublesPage(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	lib := library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t))
+	server := serve(t, d, lib)
+	has(t, server, "/wartung/doppelte", "Hier erscheinen Titel")
+	has(t, server, "/wartung", `href="/wartung/doppelte"`)
+
+	doubled(t, albums, 60)
+	has(t, server, "/wartung/doppelte", "Gruppen: 60", "Harbour 0", "Auch auf einem Sampler", "900 kbit/s", "3:20", "FLAC", `href="/wartung/doppelte?ab=50"`)
+	has(t, server, "/wartung/doppelte?ab=50", `href="/wartung/doppelte?ab=0"`)
+
+	if code := post(t, server, "/wartung/doppelte/ausblenden", url.Values{"gruppe": {"key0"}}, "same-origin"); code != http.StatusSeeOther {
+		t.Fatal(code)
+	}
+	has(t, server, "/wartung/doppelte", "Gruppen: 59")
+	if _, body := get(t, server, "/wartung/doppelte", "de"); strings.Contains(body, "Harbour 0<") {
+		t.Error("hidden, but shown")
+	}
+
+	// What is hidden can be brought back.
+	has(t, server, "/wartung/doppelte", `href="/wartung/doppelte?ausgeblendet=1"`, "Ausgeblendet: 1")
+	has(t, server, "/wartung/doppelte?ausgeblendet=1", "Harbour 0", "Wieder einblenden", `action="/wartung/doppelte/einblenden"`)
+	if code := post(t, server, "/wartung/doppelte/einblenden", url.Values{"gruppe": {"key0"}}, "cross-site"); code != http.StatusForbidden {
+		t.Fatal("from elsewhere:", code)
+	}
+	if code := post(t, server, "/wartung/doppelte/einblenden", url.Values{"gruppe": {"key0"}}, "same-origin"); code != http.StatusSeeOther {
+		t.Fatal(code)
+	}
+	has(t, server, "/wartung/doppelte", "Gruppen: 60", "Harbour 0")
+}
+
+// The pages of this topic answer within the budget at full size.
+func TestSpeedDoubles(t *testing.T) {
+	skipRaced(t)
+
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	doubled(t, albums, speedAlbums/2)
+	lib := library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t))
+	lib.UseMeter(even{}, -18, plan.TagRules{}, jobs.New())
+	server := serve(t, d, lib)
+	for _, path := range []string{"/wartung/doppelte", "/wartung/doppelte?ab=3400", "/wartung?art=loudness"} {
+		timed(t, server, path)
+	}
+}

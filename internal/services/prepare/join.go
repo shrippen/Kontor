@@ -147,7 +147,7 @@ func (p *Planner) join(folder, releaseID string, release []model.ReleaseTrack, w
 // folder with a name Navidrome takes for one (A-15), not only cover.*.
 func (p *Planner) coverIn(folder string, names []string) (bool, error) {
 	for _, name := range names {
-		if strings.Contains(name, "/") || coverRank(name) < 0 {
+		if strings.Contains(name, "/") || model.CoverRank(name) < 0 {
 			continue
 		}
 		ok, err := scan.Readable(p.folders, model.Place{Root: model.RootLibrary, Rel: path.Join(folder, name)})

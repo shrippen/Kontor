@@ -19,7 +19,7 @@ const (
 	// autoLane is the inbox folder whose sure albums import themselves (E-01).
 	autoLane = model.LaneAuto
 	// previewLane is the inbox folder whose albums are searched and wait.
-	previewLane = "preview"
+	previewLane = model.LanePreview
 )
 
 // importSure imports each album in auto whose best release is sure, as
@@ -60,6 +60,14 @@ func (s *Service) importSure(ctx context.Context, now time.Time, current map[str
 			return err
 		}
 		if planned.ID != 0 {
+			continue
+		}
+		// So does a choice of files and tracks, also before its preview (E-08).
+		choices, err := s.choices()
+		if err != nil {
+			return err
+		}
+		if p, ok := choices[f.Folder]; ok && p.Of(f) {
 			continue
 		}
 		if err := s.importOnce(ctx, f, f.Candidates[0].ReleaseID); err != nil {
@@ -238,7 +246,7 @@ const (
 // Attempted says whether the folder's problem is one of work tried on the album,
 // not of its search, nor why a pass left it, nor what an import left behind.
 func (r Result) Attempted() bool {
-	if r.Problem == leftProblem {
+	if r.Problem == leftProblem || r.Problem == leftOutProblem || r.Problem == leftJoinProblem {
 		return false
 	}
 

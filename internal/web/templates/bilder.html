@@ -1,0 +1,48 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$d := .}}
+<div class="page-head"><div><h1 class="page-title">{{if .Artist}}{{t $l "pictures.artist"}}{{else}}{{t $l "pictures.cover"}}{{end}}</h1>
+<p class="sub">{{with .Album}}<a href="{{albumURL .Folder}}">{{.Title}}{{if .Artist}} – {{.Artist}}{{end}}</a>{{end}}{{with .Artist}}<a href="/kuenstler/{{.ID}}">{{.Name}}</a>{{end}}{{with .Place}} · <code>{{placeName $l .}}</code>{{end}}</p></div></div>
+<div class="stack">
+{{if and .Artist (not .Place)}}<p class="callout">{{t $l "pictures.noplace"}}</p>{{end}}
+{{if .Sent}}<p class="callout callout-warn" role="alert">{{t $l (print "pictures.refused." .Sent)}}</p>{{end}}
+{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" (picError $l .Failed)}}</p>{{end}}
+{{range .Missed}}<p class="callout callout-warn">{{if and (eq . "caa") (not $d.Deezer)}}{{t $l "pictures.missed.caa.only"}}{{else}}{{t $l (print "pictures.missed." .)}}{{end}}</p>{{end}}
+{{with .LeftOut}}<p class="callout">{{t $l "pictures.left" (num $l .)}}</p>{{end}}
+{{if .Undo}}<form class="btn-row" method="post" action="/verlauf/{{.Undo}}/zuruecknehmen"><span>{{t $l "pictures.done"}}</span> <button class="btn btn-outline btn-sm">{{t $l "history.undo"}}</button></form>{{end}}
+
+{{if .Looking}}<p class="callout" aria-live="polite">{{t $l "pictures.looking"}} <a href="{{.Base}}">{{t $l "edit.reload"}}</a></p>
+{{else if .Writing}}<p class="callout" aria-live="polite">{{t $l "edit.waiting"}} <a href="{{.Base}}">{{t $l "edit.reload"}}</a></p>
+{{else if and .Planned (not .Fresh)}}
+  <section><h2 class="h-label">{{t $l "pictures.preview"}}</h2>
+  <div class="entry-options">{{range .Planned.New}}<figure class="entry-option"><span class="arrival-cover"><span class="cover-art"><img src="{{pictureURL $d.Owner .Sum}}" alt=""></span></span><figcaption class="entry-from">{{placeName $l .Place}}</figcaption></figure>{{end}}</div>
+  {{with .Planned.Gone}}<p class="sub">{{t $l "pictures.gone"}}</p><ul class="reasons">{{range .}}<li><code>{{placeName $l .}}</code></li>{{end}}</ul>{{end}}
+  {{with .Planned.Tracks}}<p class="sub">{{t $l "pictures.tracks" (num $l .)}}</p>{{end}}
+  <p class="sub">{{t $l "edit.undo"}}</p>
+  <form class="btn-row" method="post" action="{{actionURL .Base "schreiben"}}"><input type="hidden" name="change" value="{{.Planned.ID}}">
+    {{if .Can}}<button class="btn btn-accent btn-sm">{{t $l "pictures.write"}}</button>{{else}}<span>{{t $l "edit.off"}}</span>{{end}}
+    <a class="btn btn-outline btn-sm" href="{{.Base}}?neu">{{t $l "pictures.again"}}</a></form></section>
+{{else}}
+  {{$choice := or .Discs (and .Fronts (or .Album .Place))}}
+  {{if and .Offers .Can $choice}}<form class="stack" method="post" action="{{actionURL .Base "waehlen"}}">
+    {{if and .Fronts (or .Album .Place)}}<fieldset class="plain"><legend class="h-label">{{if .Artist}}{{t $l "pictures.artist"}}{{else}}{{t $l "pictures.cover"}}{{end}}</legend><div class="entry-options">
+      {{if .Discs}}<label class="entry-option"><span class="entry-from"><input type="radio" name="cover" value="" checked> {{t $l "pictures.keep"}}</span></label>{{end}}
+      {{range .Fronts}}<label class="entry-option"><span class="entry-from"><input type="radio" name="cover" value="{{.Sum}}"> {{t $l (print "pictures.source." .Source)}}</span>{{template "offer" (list $l $d.Owner .)}}</label>{{end}}</div></fieldset>{{end}}
+    {{range .Discs}}{{$disc := .}}<fieldset class="plain"><legend class="h-label">{{t $l "pictures.disc" (str .Disc)}}</legend>
+      {{if not .Suggest}}<p class="sub">{{t $l "pictures.disc.choose"}}</p>{{end}}<div class="entry-options">
+      <label class="entry-option"><span class="entry-from"><input type="radio" name="disc.{{.Disc}}" value=""{{if not .Suggest}} checked{{end}}> {{t $l "pictures.keep"}}</span></label>
+      {{range $d.Media}}<label class="entry-option"><span class="entry-from"><input type="radio" name="disc.{{$disc.Disc}}" value="{{.Sum}}"{{if eq .Sum $disc.Suggest}} checked{{end}}> {{t $l (print "pictures.source." .Source)}}</span>{{template "offer" (list $l $d.Owner .)}}</label>{{end}}</div></fieldset>{{end}}
+    <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "pictures.ask"}}</button></div>
+  </form>
+  {{else if .Offers}}{{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>{{end}}<div class="entry-options">{{range .Offers}}<figure class="entry-option"><figcaption class="entry-from">{{t $l (print "pictures.source." .Source)}}</figcaption>{{template "offer" (list $l $d.Owner .)}}</figure>{{end}}</div>
+  {{else if .Looked}}<p>{{t $l "pictures.none"}}</p>{{end}}
+  <form class="btn-row" method="post" action="{{actionURL .Base "suchen"}}"><button class="btn btn-sm {{if or .Looked .Offers}}btn-outline{{else}}btn-accent{{end}}">{{if .Artist}}{{t $l "pictures.look.artist"}}{{else}}{{t $l "pictures.look"}}{{end}}</button></form>
+  {{if .Deezer}}<form class="btn-row" method="post" action="{{actionURL .Base "deezer"}}"><button class="btn btn-outline btn-sm">{{t $l "pictures.deezer"}}</button></form>{{end}}
+  {{if or .Album .Place}}<form class="btn-row" method="post" action="{{actionURL .Base "hochladen"}}" enctype="multipart/form-data">
+    <label class="field"><span class="field-label">{{t $l "pictures.own"}}</span><input class="input" type="file" name="bild" accept="image/jpeg,image/png,image/webp" required></label>
+    <button class="btn btn-outline btn-sm">{{t $l "pictures.upload"}}</button></form>{{end}}
+{{end}}
+</div>
+{{end}}{{end}}
+
+{{/* offer is a picture to choose from: (language, owner, offer). */}}
+{{define "offer"}}{{$l := index . 0}}{{$owner := index . 1}}{{with index . 2}}<span class="arrival-cover"><span class="cover-art"><img src="{{pictureURL $owner .Sum}}" alt="" loading="lazy" decoding="async"></span></span>
+<span class="arrival-said">{{.Width}} × {{.Height}} · {{size $l (i64 .Size)}}{{if eq .Source "there"}} · {{placeName $l .Place.String}}{{else}}{{with .Note}} · {{.}}{{end}}{{end}}{{if not .Place.Rel}} · <a href="{{wholeURL $owner .Sum}}">{{t $l "pictures.whole"}}</a>{{end}}</span>{{end}}{{end}}

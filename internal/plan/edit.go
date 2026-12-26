@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"slices"
@@ -75,4 +76,28 @@ func exact(now, want model.Tags) (before, after model.Tags) {
 
 // SameTag says whether two names stand for the same tag, as "YEAR" and
 // "DATE" do.
-func SameTag(a, b string) bool { return wrkit.NormKey(a) == wrkit.NormKey(b) }
+func SameTag(a, b string) bool { return TagKey(a) == TagKey(b) }
+
+// plurals are the tags that list the names another has in one value.
+var plurals = map[string]string{"ARTISTS": "ARTIST", "ALBUMARTISTS": "ALBUMARTIST"}
+
+// KeptNames are the tags one protection covers (T-03): "ARTISTS" gives ARTIST
+// and ARTISTS, "GENRE" itself. "ARTIST_CREDIT" stands for itself.
+func KeptNames(tag string) []string {
+	key := TagKey(tag)
+	one := cmp.Or(plurals[key], key)
+	for list, single := range plurals {
+		if single == one {
+			return []string{one, list}
+		}
+	}
+	return []string{tag}
+}
+
+// SameKept says whether two tags are one protected field.
+func SameKept(a, b string) bool {
+	return slices.ContainsFunc(KeptNames(a), func(name string) bool { return SameTag(name, b) })
+}
+
+// TagKey is the one name of a tag, e.g. "DATE" for "year".
+func TagKey(name string) string { return wrkit.NormKey(name) }

@@ -94,7 +94,7 @@ type Service struct {
 	marks   *repos.Mark
 	writer  Writer
 	folders files.Folders
-	applied func(folders []string)
+	applied []func(folders []string)
 	guard   func(model.Change) error // see Guard; nil: nothing is asked
 	music   *Service                 // see Require; nil: nothing else is needed
 }
@@ -107,7 +107,7 @@ func New(changes *repos.Changes, mark *repos.Mark, writer Writer, folders files.
 // OnApplied has tell called with the library folders of every change that
 // altered the library or was taken back. It runs under the lock and must not block. Set it
 // before the first change.
-func (s *Service) OnApplied(tell func(folders []string)) { s.applied = tell }
+func (s *Service) OnApplied(tell func(folders []string)) { s.applied = append(s.applied, tell) }
 
 // Guard has allow called with every planned change that is to be carried out,
 // whoever asks for it; an error refuses it. A repair, which finishes what was
@@ -115,14 +115,20 @@ func (s *Service) OnApplied(tell func(folders []string)) { s.applied = tell }
 func (s *Service) Guard(allow func(model.Change) error) { s.guard = allow }
 
 func (s *Service) announce(change model.Change) {
-	if s.applied == nil || !touchesLibrary(change) {
+	if len(s.applied) == 0 || !touchesLibrary(change) {
 		return
 	}
 	folders := []string{change.Folder}
 	if change.Replaces != "" && change.Replaces != change.Folder {
 		folders = append(folders, change.Replaces)
 	}
-	s.applied(folders)
+	// A move of the music may take a file from beside the album too.
+	if change.Library == model.MusicLibrary && change.Moves() {
+		folders = albumFolders(change)
+	}
+	for _, tell := range s.applied {
+		tell(folders)
+	}
 }
 
 // Preview checks a plan against the files and stores it, marked with who
@@ -243,6 +249,27 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 	}
 	defer unlock()
 
+	change, err := s.undoable(id)
+	if err != nil {
+		return change, err
+	}
+	// Before the undo is stored: it would stay planned for ever.
+	if change.Retires() {
+		if err := s.knownBackup(); err != nil {
+			return change, err
+		}
+	}
+
+	reverse, err := s.Preview(plan.Reverse(change), model.OriginOwner)
+	if err != nil {
+		return reverse, err
+	}
+	return reverse, s.applyLocked(reverse.ID)
+}
+
+// undoable is the change to take back, if nothing stands against it. The
+// caller holds the lock.
+func (s *Service) undoable(id int64) (model.Change, error) {
 	change, err := s.changes.Get(id)
 	if err != nil {
 		return change, err
@@ -260,21 +287,7 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 	if err := s.newest(change); err != nil {
 		return change, err
 	}
-	if err := s.way(change); err != nil {
-		return change, err
-	}
-	// Before the undo is stored: it would stay planned for ever.
-	if change.Retires() {
-		if err := s.knownBackup(); err != nil {
-			return change, err
-		}
-	}
-
-	reverse, err := s.Preview(plan.Reverse(change), model.OriginOwner)
-	if err != nil {
-		return reverse, err
-	}
-	return reverse, s.applyLocked(reverse.ID)
+	return change, s.way(change)
 }
 
 // Retry goes on taking back a stuck change, once the owner has removed what
@@ -416,10 +429,8 @@ func (s *Service) applyLocked(id int64) error {
 	if change.State != model.StatePlanned {
 		return fmt.Errorf("apply change %d (%s): %w", id, change.State, ErrState)
 	}
-	if s.guard != nil && change.Kind != model.ChangeUndo {
-		if err := s.guard(change); err != nil {
-			return fmt.Errorf("apply change %d: %w", id, err)
-		}
+	if err := s.allowed(change); err != nil {
+		return fmt.Errorf("apply change %d: %w", id, err)
 	}
 	// Never half: an old preview is planned anew, not carried out.
 	if change.Kind == model.ChangeImport && !plan.Cleared(change) {
@@ -445,6 +456,21 @@ func (s *Service) applyLocked(id int64) error {
 		return err
 	}
 	return s.run(change)
+}
+
+// allowed asks whether a planned change may still be carried out: the fields
+// protected since (T-03), the files assigned anew (E-08), then the guard.
+func (s *Service) allowed(change model.Change) error {
+	if err := s.Spares(change); err != nil {
+		return err
+	}
+	if err := s.assigned(change); err != nil {
+		return err
+	}
+	if s.guard == nil || change.Kind == model.ChangeUndo {
+		return nil
+	}
+	return s.guard(change)
 }
 
 // started notes that a change has begun; one that retires lays its marks first.
@@ -675,10 +701,11 @@ func (s *Service) run(change model.Change) error {
 	}
 
 	// A broken file of someone else must not keep the change open.
-	read, unread := s.entries(change.Folder, change.Replaces)
+	read, unread := s.entries(albumFolders(change)...)
 	if err := s.changes.Finish(change, read, time.Now()); err != nil {
 		return err
 	}
+	s.keepSound(change)
 	s.announce(change)
 	if unread != nil {
 		return fmt.Errorf("%w: %w", errCatalogue, unread)

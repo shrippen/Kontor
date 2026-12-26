@@ -1,0 +1,304 @@
+package library
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+
+	"kontor/internal/model"
+	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
+)
+
+// SkipWhy is why an album was left as it is; the texts are many.why.<why>.
+type SkipWhy string
+
+const (
+	skipChanged SkipWhy = "changed" // not what the preview showed any more
+	skipTrash   SkipWhy = "trash"   // the old file is no longer in the trash
+	skipFailed  SkipWhy = "failed"  // see Err
+	skipDisc    SkipWhy = "disc"    // another disc of the album cannot be taken back
+)
+
+// Skip is an album a run or a preview left out.
+type Skip struct {
+	Folder string
+	Why    SkipWhy
+	Other  string // the folder or file in the way, of a move
+	Err    error  // for skipFailed and skipFiles
+}
+
+// ErrNoneBack means no change of the run stands any more.
+var ErrNoneBack = model.Unavailable("nothing of this run is left to take back")
+
+// task is what a run does to one album.
+type task struct {
+	folder string
+	do     func() error
+}
+
+// Task is what another service does to one album in a run of many, e.g. the
+// lyrics (Y-06). Do writes at most changes that carry the number of the run, so
+// that the run is taken back as one.
+type Task struct {
+	Folder string
+	Do     func(run int64) error
+}
+
+// AskTasks queues a run of tasks whose preview another page showed. It takes
+// the place of a preview that waits here.
+func (s *Service) AskTasks(why Purpose, tasks []Task) error {
+	if !s.canRun() {
+		return ErrReadOnly
+	}
+	m := s.many
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.queue.Busy(askRun, "") {
+		return ErrBusy
+	}
+	run, err := m.log.NextRun()
+	if err != nil {
+		return err
+	}
+
+	m.queue.Stop(askPlan, "")
+	m.plans++
+	out := make([]task, 0, len(tasks))
+	for _, one := range tasks {
+		out = append(out, task{folder: one.Folder, do: func() error { return one.Do(run) }})
+	}
+	return s.startRun(Many{Purpose: why, Run: run}, out)
+}
+
+// AskRun queues writing the preview the page showed.
+func (s *Service) AskRun(id int64) error {
+	if !s.canRun() {
+		return ErrReadOnly
+	}
+	m := s.many
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.now.Stage != StagePlanned || m.now.ID != id || len(m.now.Albums)+len(m.now.Moves) == 0 {
+		return ErrNoEdit
+	}
+	run, err := m.log.NextRun()
+	if err != nil {
+		return err
+	}
+
+	if m.now.Purpose == ForMove {
+		return s.startMove(run)
+	}
+
+	var movable []string
+	tasks := make([]task, 0, len(m.now.Albums))
+	for _, one := range m.now.Albums {
+		if one.Dir != "" {
+			movable = append(movable, one.Folder)
+		}
+		tasks = append(tasks, task{folder: one.Folder, do: func() error { return s.writeOne(one, run) }})
+	}
+	return s.startRun(Many{Purpose: m.now.Purpose, Run: run, Unchanged: m.now.Unchanged, Movable: movable}, tasks)
+}
+
+// writeOne writes one album of the preview, if catalogue and files are still
+// as shown.
+func (s *Service) writeOne(one Planned, run int64) error {
+	entry, err := s.albums.Entry(one.Folder)
+	if errors.Is(err, ErrNoAlbum) {
+		return ErrStale
+	}
+	if err != nil {
+		return err
+	}
+	id, err := s.previewEdit(context.Background(), entry, one.stamp, one.tags, mark{from: byHand, run: run})
+	if err != nil {
+		return err
+	}
+	return s.written(id, s.edits.changes.Apply(id))
+}
+
+// CanBack says whether a run can be taken back now.
+func (s *Service) CanBack() bool { return s.canRun() && !s.many.queue.Busy(askRun, "") }
+
+// Stands returns the changes of a run that can be taken back, newest first.
+func (s *Service) Stands(run int64) ([]model.Change, error) {
+	if run == 0 || !s.CanBack() {
+		return nil, nil
+	}
+	return s.many.log.OfRun(run)
+}
+
+// HalfBack returns the run whose taking back was broken off and what still
+// stands of it, none while one runs. It is forgotten with a restart, as the
+// history shows what stands then.
+func (s *Service) HalfBack() (run int64, stand []model.Change, err error) {
+	if !s.CanBack() {
+		return 0, nil, nil
+	}
+	s.many.mu.Lock()
+	run = s.many.broken
+	s.many.mu.Unlock()
+	stand, err = s.Stands(run)
+	return run, stand, err
+}
+
+// AskBack queues taking back what still stands of a run.
+func (s *Service) AskBack(run int64) error {
+	switch {
+	case !s.canRun():
+		return ErrReadOnly
+	case !s.CanBack():
+		return ErrBusy
+	}
+	stand, err := s.Stands(run)
+	if err != nil {
+		return err
+	}
+	if len(stand) == 0 {
+		return ErrNoneBack
+	}
+
+	ties, err := s.discTies(stand)
+	if err != nil {
+		return err
+	}
+	tasks := make([]task, 0, len(stand))
+	for _, made := range stand {
+		tie := ties[made.ID]
+		tasks = append(tasks, task{folder: made.Folder, do: func() error {
+			if err := s.mayBack(tie, made.ID); err != nil {
+				return err
+			}
+			return s.backOne(made.ID)
+		}})
+	}
+	s.many.mu.Lock()
+	defer s.many.mu.Unlock()
+	if err := s.startRun(Many{Purpose: ForBack, Run: run}, tasks); err != nil {
+		return err
+	}
+	// A move that is taken back is not gone on with.
+	return s.many.log.DropMoves(run)
+}
+
+// backOne undoes one change. If the owner did it meanwhile, it is done.
+func (s *Service) backOne(id int64) error {
+	_, err := s.edits.changes.Undo(id)
+	if !errors.Is(err, change.ErrState) {
+		return err
+	}
+	if made, get := s.edits.changes.Get(id); get == nil && made.State == model.StateUndone {
+		return nil
+	}
+	return err
+}
+
+// startRun queues a run; the caller holds m.mu.
+func (s *Service) startRun(now Many, tasks []task) error {
+	m := s.many
+	if m.queue.Busy(askRun, "") {
+		return ErrBusy
+	}
+	now.Stage, now.Total = StageRunning, len(tasks)
+	before := m.now
+	m.now = now // before the job may count
+	if err := m.queue.Add(jobs.Job{Kind: askRun, Run: func(ctx context.Context) error {
+		s.runAll(ctx, tasks)
+		return nil
+	}}); err != nil {
+		m.now = before
+		return err
+	}
+	return nil
+}
+
+// StopRun ends the run after the album it is at.
+func (s *Service) StopRun() {
+	if s.many != nil {
+		s.many.queue.Stop(askRun, "")
+	}
+}
+
+// runAll does one album after the other. What fails for one does not hold up
+// the others, unless nothing can be written at all.
+func (s *Service) runAll(ctx context.Context, tasks []task) {
+	m := s.many
+	defer m.end()
+	defer s.catchUp() // before the run is told as done
+	for _, one := range tasks {
+		if ctx.Err() != nil {
+			return
+		}
+		// Before the change is stored: it would stay planned for ever.
+		if err := s.edits.changes.Writable(); err != nil {
+			m.fail(err)
+			return
+		}
+		err := one.do()
+		if unwritable(err) {
+			m.fail(err)
+			return
+		}
+		m.count(one.folder, err)
+	}
+}
+
+func (m *many) end() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.now.Stage = StageDone
+	if m.now.Purpose != ForBack {
+		return
+	}
+
+	// Broken off: stopped or nothing could be written, so not all were tried.
+	switch {
+	case m.now.Done+len(m.now.Skipped) < m.now.Total:
+		m.broken = m.now.Run
+	case m.broken == m.now.Run:
+		m.broken = 0
+	}
+}
+
+func (m *many) fail(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.now.Err = err.Error()
+}
+
+func (m *many) count(folder string, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err == nil || errors.Is(err, ErrUnread) {
+		m.now.Done++
+		return
+	}
+
+	skip := skipOf(folder, err)
+	m.now.Skipped = append(m.now.Skipped, skip)
+}
+
+// unwritable says whether nothing can be written now, to any album.
+func unwritable(err error) bool { return change.Unwritable(err) }
+
+// skipOf says why an album was left out.
+func skipOf(folder string, err error) Skip {
+	if left, ok := errors.AsType[*leftOut](err); ok {
+		return left.skip(folder)
+	}
+
+	skip := Skip{Folder: folder, Why: skipFailed, Err: err}
+	switch {
+	case errors.Is(err, change.ErrNoOriginal):
+		skip.Why, skip.Err = skipTrash, nil
+	case errors.Is(err, change.ErrTaken), errors.Is(err, change.ErrOccupied):
+		skip.Why, skip.Err = skipTaken, nil
+	case errors.Is(err, change.ErrOneFolder):
+		skip.Why, skip.Err = skipOneFolder, nil
+	case errors.Is(err, ErrStale), errors.Is(err, change.ErrChanged), errors.Is(err, fs.ErrNotExist), errors.Is(err, ErrSame):
+		skip.Why, skip.Err = skipChanged, nil
+	}
+	return skip
+}

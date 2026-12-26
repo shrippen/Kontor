@@ -13,24 +13,42 @@ import (
 // scanBooks reads one library of audiobooks; only the look at its folders
 // waits for a change, and lets none begin.
 func (a *app) scanBooks(ctx context.Context, library string) (books.Result, error) {
-	result, err := a.books.Scan(ctx, library, a.changes.Still)
+	return a.readBooks(ctx, library, model.ReadChanged)
+}
+
+// readBooks reads one library of audiobooks, all of it for ReadAll.
+func (a *app) readBooks(ctx context.Context, library string, mode model.Reading) (books.Result, error) {
+	read := a.books.Scan
+	if mode == model.ReadAll {
+		read = a.books.Rebuild
+	}
+	result, err := read(ctx, library, a.changes.Still)
 	if err != nil {
 		return result, fmt.Errorf("library %q: %w", library, err)
 	}
 	return result, nil
 }
 
-// scanAll is kontor scan: the music, then the audiobooks. One that fails does
-// not keep the others from being read.
+// scanAll is kontor scan and rebuild: the music, then the audiobooks. One that
+// fails does not keep the others from being read.
 func (a *app) scanAll(ctx context.Context, out io.Writer) error {
-	music, err := a.scan(ctx)
+	return a.scanAs(ctx, out, model.ReadChanged)
+}
+
+// scanAs is scanAll that reads this much.
+func (a *app) scanAs(ctx context.Context, out io.Writer, mode model.Reading) error {
+	read := a.library.ScanWithin
+	if mode == model.ReadAll {
+		read = a.library.Rebuild
+	}
+	music, err := read(ctx, a.changes.Alone)
 	fmt.Fprintf(out, "%d albums, %d read, %d gone\n", music.Albums, music.Read, music.Gone)
 	errs := []error{err}
 	if err == nil {
 		errs = append(errs, tellShut(out, a.library.Shut))
 	}
 	for _, library := range a.books.Names() {
-		result, err := a.scanBooks(ctx, library)
+		result, err := a.readBooks(ctx, library, mode)
 		fmt.Fprintf(out, "%s: %d books, %d read, %d gone\n", oneLine(library), result.Books, result.Read, result.Gone)
 		errs = append(errs, err)
 		if err == nil {

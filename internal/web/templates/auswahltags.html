@@ -1,0 +1,20 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "edit.title"}}</h1>
+<p class="sub"><a href="/bibliothek?auswahl=1">{{many $l "pick.count" .Count}}</a></p></div></div>
+<div class="stack">
+{{if .Same}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}
+{{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>
+{{else if .Reading}}<p class="callout" aria-live="polite">{{t $l "many.reading"}} <a href="/auswahl/tags">{{t $l "edit.reload"}}</a></p>
+{{else}}
+<p class="sub">{{t $l "edit.hint"}}</p>
+{{template "know" (list $l (t $l "edit.about") (t $l "edit.more.values") (t $l "many.empty"))}}
+<form class="stack" method="post" action="/auswahl/tags">
+  <div class="edit-grid">{{range .Fields}}<div>{{template "edit-field" (list $l . (t $l "many.mixed") (t $l "many.clear"))}}<input type="hidden" name="war.{{.Name}}" value="{{.Value}}"></div>{{end}}</div>
+  <details class="fold"><summary>{{t $l "many.other"}}</summary><div class="edit-grid">
+    <label class="field"><span>{{t $l "col.tag"}}</span><input class="input" name="neu.name" maxlength="64" autocomplete="off" placeholder="MOOD"></label>
+    <label class="field"><span>{{t $l "col.value"}}</span><input class="input" name="neu.wert" autocomplete="off"></label></div></details>
+  <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "edit.ask"}}</button></div>
+</form>
+{{end}}
+</div>
+{{end}}{{end}}
