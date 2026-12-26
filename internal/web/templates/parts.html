@@ -87,3 +87,8 @@
 
 {{/* tag-name is a tag as people say it and as the files do: (language, name). */}}
 {{define "tag-name"}}{{$name := index . 1}}{{$label := tagLabel (index . 0) $name}}{{if ne $label $name}}{{$label}} {{end}}<code>{{$name}}</code>{{end}}
+
+{{/* picking has the button for the picked books, and links that tick all or none: (language, address of the page with a query, label, value of neu, label with the number of ticks, the part of the list, value of confirm: "" asks first).
+     Return on a tick presses the first button of the form: one that only asks. */}}
+{{define "picking"}}{{$l := index . 0}}{{$page := index . 1}}{{$again := index . 3}}{{$cut := index . 5}}{{with $cut.Page}}{{$page = print $page "&seite=" .}}{{end}}<button class="sr-only" tabindex="-1" aria-hidden="true"></button><div class="btn-row"><button class="btn btn-accent" name="confirm" value="{{index . 6}}" data-count="{{index . 4}}">{{index . 2}}</button> <a class="btn btn-outline btn-sm" href="{{$page}}{{with $again}}&amp;neu={{.}}{{end}}#liste">{{if gt $cut.Parts 1}}{{t $l "care.page.all"}}{{else}}{{t $l "care.text.all"}}{{end}}</a> <a class="btn btn-outline btn-sm" href="{{$page}}&amp;haken=keine{{with $again}}&amp;neu={{.}}{{end}}#liste">{{t $l "care.text.none"}}</a></div>{{if gt $cut.Parts 1}}<p class="sub">{{t $l "care.page.rows" (num $l $cut.From) (num $l $cut.To) (num $l $cut.Count)}}</p>{{end}}
+<script src="/static/kontor.js" defer></script>{{end}}

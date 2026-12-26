@@ -17,7 +17,8 @@ import (
 	"kontor/internal/services/jobs"
 )
 
-// The owner moves one original to the trash, by the button of its row:
+// The owner moves one original to the trash, by the button of its row, or many
+// in a run, each the same way (originals_run.go):
 //
 //	AskRetire ─► job: may it go, and is the disk as checked? ─► sums ─► Preview
 //	─► Apply ─► under the lock of the writer: mayRetire asks all again
@@ -26,6 +27,9 @@ import (
 
 // askRetire is the job that moves one original, by its name.
 const askRetire jobs.Kind = "originals.retire"
+
+// noRun is the run of an original moved by its own button: none.
+const noRun int64 = 0
 
 var (
 	// ErrNoOriginal means the catalogue of backup has no original of that name.
@@ -104,7 +108,11 @@ func (s *Service) AskRetire(name string, shown BookAt) error {
 	}
 	s.backup.refused.Store(nil)
 	return s.in.Fixes.Add(jobs.Job{Kind: askRetire, Key: name, Run: func(ctx context.Context) error {
-		err := s.retire(ctx, name, shown)
+		err := s.retire(ctx, name, shown, noRun)
+		// A run that came first may have taken it: then it is done.
+		if errors.Is(err, ErrNoOriginal) {
+			err = s.retiredAlready(name)
+		}
 		if err != nil {
 			s.backup.refused.Store(refusalOf(name, err))
 		}
@@ -142,8 +150,9 @@ func refusalOf(name string, err error) *Refusal {
 	return out
 }
 
-// retire is the job: one change in the library of the book.
-func (s *Service) retire(ctx context.Context, name string, shown BookAt) error {
+// retire moves one original: one change in the library of the book, with the
+// number of its run.
+func (s *Service) retire(ctx context.Context, name string, shown BookAt, run int64) error {
 	found, i, err := s.asChecked(ctx, name)
 	if err != nil {
 		return err
@@ -166,6 +175,7 @@ func (s *Service) retire(ctx context.Context, name string, shown BookAt) error {
 	if err != nil {
 		return err
 	}
+	planned.Run = run
 	if planned, err = lib.Changes.Preview(planned, model.OriginOwner); err != nil {
 		return err
 	}

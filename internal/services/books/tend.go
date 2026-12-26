@@ -9,6 +9,8 @@ package books
 type Care struct {
 	books  *Service
 	tended map[string]*tended
+	// originals is the run over originals, which spans the libraries.
+	originals fixing
 }
 
 // tended is a library with what Care keeps of it.

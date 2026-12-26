@@ -85,6 +85,7 @@ var funcs = template.FuncMap{
 	"shelved":     libraryPlace,
 	"whyKept":     whyKept,
 	"refusedText": refusedText,
+	"skippedSaid": skippedSaid,
 	"hidden":      func(name string) bool { return strings.Contains("/"+name, "/.") },
 	"first":       func(names []string) []string { return names[:min(len(names), namesShown)] },
 	"others":      func(names []string) []string { return names[min(len(names), namesShown):] },

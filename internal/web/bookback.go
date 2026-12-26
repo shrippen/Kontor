@@ -36,6 +36,14 @@ func (s *server) undoRun(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	// A run over originals is in several libraries: it goes back as a whole.
+	if stand, err := s.care.RetiredIn(run); err != nil {
+		s.fail(w, err)
+		return
+	} else if len(stand) > 0 {
+		s.retireBack(w, r)
+		return
+	}
 	library := r.PathValue("library")
 	if r.PostFormValue("confirm") == confirmed {
 		s.toCare(w, r, library, nil, s.care.AskBack(library, run))
