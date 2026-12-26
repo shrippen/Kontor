@@ -45,11 +45,10 @@ func (s *server) bookDataRoutes(mux *http.ServeMux) {
 
 // bookForm reads what the owner changed on the page of a book.
 func (s *server) bookForm(w http.ResponseWriter, r *http.Request) (folder string, edits books.Edits, ok bool) {
-	r.Body = http.MaxBytesReader(w, r.Body, arrivalLimit)
-	err := r.ParseForm()
-	if err == nil {
-		edits, err = editsOf(r.PostForm)
+	if !readForm(w, r, arrivalLimit) {
+		return "", nil, false
 	}
+	edits, err := editsOf(r.PostForm)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return "", nil, false

@@ -178,9 +178,7 @@ func missing(sections []model.Section) []model.Section {
 }
 
 func (s *server) watchArtists(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, artistsLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, artistsLimit) {
 		return
 	}
 	var picked []model.Artist
@@ -191,7 +189,9 @@ func (s *server) watchArtists(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) searchArtist(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	query := strings.TrimSpace(r.PostFormValue(queryField))
 	what := watchKind(r.PostFormValue(whatField))
 	back := watchedPath + "?" + url.Values{queryField: {query}, whatField: {string(what)}}.Encode() + "#" + queryField
@@ -199,7 +199,9 @@ func (s *server) searchArtist(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) hideRelease(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	id := r.PostFormValue(idField)
 	var back string
 	var err error
@@ -274,9 +276,7 @@ func besideIn(back string, ids []string, id string) string {
 }
 
 func (s *server) setProfile(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, formLimit) {
 		return
 	}
 	kinds := slices.DeleteFunc(slices.Clone(kindChoices), func(kind string) bool { return !slices.Contains(r.PostForm[kindField], kind) })
@@ -289,7 +289,9 @@ func (s *server) setProfile(w http.ResponseWriter, r *http.Request) {
 // fetchRelease hands a release to the downloads and goes back to where the
 // button was.
 func (s *server) fetchRelease(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	id, group := r.PathValue(idField), r.PostFormValue(groupField)
 	back := artistsPath + "/" + url.PathEscape(id)
 	if r.PostFormValue(lookParam) == missingLook {

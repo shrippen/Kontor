@@ -120,7 +120,9 @@ const joinKey = "join"
 // named in the text field (E-02, E-07), and shows the page again. Nothing
 // waits for disk or network: the background run plans.
 func (s *server) preview(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	release := r.PostFormValue("other")
 	if strings.TrimSpace(release) == "" {
 		release = r.PostFormValue("release")
@@ -142,7 +144,9 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 // store queues the import of the plan the page showed (E-02, E-03) and
 // shows the page again; the background run imports.
 func (s *server) store(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -212,7 +216,9 @@ func (s *server) searchAll(w http.ResponseWriter, r *http.Request) {
 // source keeps the page a folder's album comes from, which queues a search
 // (W-02), and shows the inbox again.
 func (s *server) source(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	if err := s.inbox.SetSource(r.PostFormValue("folder"), r.PostFormValue("source")); err != nil {
 		s.fail(w, err)
 		return
@@ -260,7 +266,9 @@ type shelveForm struct {
 // split shows what splitting a folder of several albums would do (E-12);
 // only the form of that page, sent with confirm, queues it.
 func (s *server) split(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	folder := r.PostFormValue("folder")
 	if r.PostFormValue("confirm") != confirmed {
 		shown, err := s.inbox.ShowSplit(folder)
@@ -346,9 +354,7 @@ func (s *server) askAll(w http.ResponseWriter, r *http.Request, ask func([]inbox
 // chosen reads the chosen folders of a form: the values of the check boxes and
 // what they mean. If there are none it answers itself; ok is false then.
 func chosen(w http.ResponseWriter, r *http.Request) (picks []string, plans []inbox.Plan, broken int, ok bool) {
-	r.Body = http.MaxBytesReader(w, r.Body, manyLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, manyLimit) {
 		return nil, nil, 0, false
 	}
 	picks = r.PostForm["pick"]

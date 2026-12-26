@@ -96,8 +96,8 @@ func TestLogQuotesControls(t *testing.T) {
 
 // A letter cut by two writes stays whole, bytes that are no UTF-8 show.
 func TestVisibleWrites(t *testing.T) {
-	const text = "a\tä€𝄞\x7f\u0085\u2069\xff\n\xe2\x82"
-	const want = "a\tä€𝄞\\x7f\\u0085\\u2069\\xff\n\\xe2\\x82"
+	const text = "a\tä€𝄞\x7f\u0085\u2028\u2029\u2069\xff\n\xe2\x82"
+	const want = "a\tä€𝄞\\x7f\\u0085\\u2028\\u2029\\u2069\\xff\n\\xe2\\x82"
 	for cut := range len(text) + 1 {
 		var out bytes.Buffer
 		w := &visible{out: &out}
