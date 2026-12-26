@@ -122,6 +122,50 @@ var numberCases = map[string]numbered{
 	"the seventh":      {titles: both("Fog, Siebenter Teil"), book: "Fog", asin: true},
 	"the seventh, too": {titles: both("Fog, Siebente Folge"), book: "Fog, Folge 7", asin: true, sure: true},
 
+	// Whatever stands beside a number that only the series or the folder of the
+	// book explains must be known.
+	"CD #1":              {titles: both("Fog"), entry: "Fog (CD #1)", book: "Fog", folder: "Band 1 - 2021 - Fog"},
+	"CD Nr. 1":           {titles: both("Fog"), entry: "Fog (CD Nr. 1)", book: "Fog", folder: "Band 1 - 2021 - Fog"},
+	"1. Audio-CD":        {titles: both("Fog"), entry: "Fog (1. Audio-CD)", book: "Fog", folder: "Band 1 - 2021 - Fog"},
+	"a no-break space":   {titles: both("Fog (CD\u00a01)"), book: "Fog", folder: "Band 1 - 2021 - Fog"},
+	"a part, decomposed": {titles: both("Fog"), entry: "Fog, Fu\u0308nfter Teil", book: "Fog", folder: "Band 5 - 2021 - Fog"},
+	"CD: 1":              {titles: both("Fog (CD: 1)"), book: "Fog", volume: "1", asin: true},
+	"CD (1)":             {titles: both("Fog CD (1)"), book: "Fog", volume: "1", asin: true},
+	"CD – 1":             {titles: both("Fog (CD – 1)"), book: "Fog", volume: "1", asin: true},
+	"Disc No. 1":         {titles: both("Fog (Disc No. 1)"), book: "Fog", volume: "1", asin: true},
+	"AudioCD 1":          {titles: both("Fog (AudioCD 1)"), book: "Fog", volume: "1", asin: true},
+	"1. CD":              {titles: both("Fog, 1. CD"), book: "Fog", folder: "Band 1 - 2021 - Fog", asin: true},
+	"a cassette":         {titles: both("Fog, Kassette 1"), book: "Fog", folder: "Band 1 - 2021 - Fog", asin: true},
+	"an MC":              {titles: both("Fog MC 1"), book: "Fog", folder: "Band 1 - 2021 - Fog", asin: true},
+	"a side":             {titles: both("Fog, Seite 1"), book: "Fog", folder: "Band 1 - 2021 - Fog", asin: true},
+	"a half":             {titles: both("Fog (1. Hälfte)"), book: "Fog", folder: "Band 1 - 2021 - Fog", asin: true},
+	"a part by its word": {titles: both("Fog Teil 2"), book: "Der letzte Teil", volume: "2", asin: true},
+	"a disc, a number":   {titles: both("Fog (CD 1)"), book: "Fog 1", asin: true},
+	"an audio disc":      {titles: both("Fog, 1. Audio-CD"), book: "Fog 1", asin: true},
+	"a volume by number": {titles: both("Fog Nr. 3"), book: "Fog", volume: "3", asin: true, sure: true},
+	"a series beside":    {titles: both("Water 3"), book: "Fog", volume: "3", asin: true, sure: true},
+	"an author beside":   {titles: both("Ann Lee 3"), book: "Fog", volume: "3", asin: true, sure: true},
+	"unabridged":         {titles: both("Fog 3 (ungekürzt)"), book: "Fog", volume: "3", asin: true, sure: true},
+
+	"a Disk":               {titles: both("Fog Disk 1"), book: "Fog", volume: "1", asin: true},
+	"a disc by its word":   {titles: both("Fog (CD 2)"), book: "Die neue CD", volume: "2", asin: true},
+	"the discs, in German": {titles: set("Fog (CD %d von 3)"), book: "Fog", sure: true},
+	"the discs, a slash":   {titles: set("Fog (CD %d/3)"), book: "Fog", sure: true},
+
+	"a set of Disks":          {titles: set("Fog Disk %d"), book: "Fog", sure: true},
+	"a disc, audio behind":    {titles: both("Fog (CD Audio 1)"), book: "Fog 1", asin: true},
+	"a pt by its word":        {titles: both("Fog Pt 2"), book: "Der Pt", volume: "2", asin: true},
+	"a number beside":         {titles: both("Fog"), entry: "Band 3 - 2021 - Fog", book: "Fog", folder: "Band 3 - 2021 - Fog", sure: true},
+	"once in title and place": {titles: both("Saga 1, Teil 1"), book: "Saga 1", volume: "1", asin: true},
+
+	// The title names the number, whatever stands beside it.
+	"a number, then a part": {titles: both("Saga 3 - Teil 1"), book: "Saga 3: Teil 1", asin: true, sure: true},
+	"an episode and a part": {titles: both("Saga Folge 3 - Teil 1"), book: "Saga Folge 3, Teil 1", asin: true, sure: true},
+	"a volume and a part":   {titles: both("Saga Band 3 Teil 1"), book: "Saga Band 3 (Teil 1)", asin: true, sure: true},
+	"a part as a number":    {titles: both("Fog Teil 2"), book: "Fog 2", asin: true, sure: true},
+	"a part as a word":      {titles: both("Fog, Part Two"), book: "Fog 2", asin: true, sure: true},
+	"a part as an episode":  {titles: both("Fog Teil 2"), book: "Fog Folge 2", asin: true, sure: true},
+
 	// A number within a name, wherever it stands.
 	"a folder within":          {titles: both("Saga Folge 1"), entry: "Saga - Folge 2 - Ice", book: "Saga Folge 1", asin: true},
 	"a folder within, by name": {titles: both("Saga"), entry: "Saga - Folge 2 - Ice", book: "Saga", folder: "Band 1 - 2021 - Saga"},
@@ -138,7 +182,7 @@ var numberCases = map[string]numbered{
 	"a number of the book":    {titles: both("Saga"), book: "Saga 2", asin: true},
 	"the place in the series": {titles: both("Saga 3"), book: "Saga", volume: "3", asin: true, sure: true},
 	"another place":           {titles: both("Saga 2"), book: "Saga", volume: "3", asin: true},
-	"a letter":                {titles: both("Saga 7b"), book: "Saga 7", asin: true},
+	"a letter":                {titles: both("Saga 7b"), book: "Saga 7", asin: true, sure: true},
 	"once, not twice":         {titles: both("Saga 1, Teil 1"), book: "Saga 1", asin: true},
 	"numbers turned":          {titles: both("Fog Teil 1, Band 3"), book: "Fog Teil 3, Band 1", asin: true},
 	"words in German":         {titles: both("Fog, Teil Zwei"), book: "Fog, Teil Eins", asin: true},
@@ -171,15 +215,19 @@ func TestMatchDiscFolders(t *testing.T) {
 // Discs of different names are no set: each keeps its number.
 func TestOriginalDiscs(t *testing.T) {
 	for want, titles := range map[string][]string{
-		"Fog |Fog ":             {"Fog (CD 1)", "Fog (CD 2)"},
-		"Fog (CD 1)|Sea (CD 2)": {"Fog (CD 1)", "Sea (CD 2)"},
+		"fog|fog":           {"Fog (CD 1)", "Fog (CD 2)"},
+		"fog cd 1|sea cd 2": {"Fog (CD 1)", "Sea (CD 2)"},
 	} {
 		var said []model.BookSaid
 		for _, title := range titles {
 			said = append(said, model.BookSaid{Title: title})
 		}
-		if got := strings.Join(withoutDiscs(said), "|"); !strings.EqualFold(got, want) {
-			t.Errorf("%q: %q, want %q", titles, got, want)
+		var got []string
+		for _, words := range withoutDiscs(said) {
+			got = append(got, strings.Join(words, " "))
+		}
+		if joined := strings.Join(got, "|"); joined != want {
+			t.Errorf("%q: %q, want %q", titles, joined, want)
 		}
 	}
 }
