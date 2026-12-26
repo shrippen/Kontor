@@ -79,3 +79,16 @@ func TestWideSearch(t *testing.T) {
 		})
 	}
 }
+
+// A sure release goes before a guess that matches as well or better; one that
+// is not sure does not.
+func TestRankWide(t *testing.T) {
+	guess := model.Candidate{ReleaseID: "guess", Match: 100, Tracks: 2, Wide: true}
+	sure := model.Candidate{ReleaseID: "sure", Match: 97, Tracks: 2, ByFingerprint: true}
+	poor := model.Candidate{ReleaseID: "poor", Match: 40, Tracks: 27, Missing: 25, ByFingerprint: true}
+	list := []model.Candidate{poor, guess, sure}
+	Rank(list, 2, 95)
+	if list[0].ReleaseID != "sure" || list[1].ReleaseID != "guess" {
+		t.Errorf("%+v", list)
+	}
+}

@@ -103,7 +103,7 @@ func heardBefore(before model.Found, candidates []model.Candidate) []model.Candi
 
 // keepHeard adds to the candidates of a folder of so many tracks what an
 // earlier search heard, for one that could not ask about the sound.
-func keepHeard(f *model.Found, before model.Found, candidates []model.Candidate, tracks int) []model.Candidate {
+func keepHeard(f *model.Found, before model.Found, candidates []model.Candidate, tracks, sure int) []model.Candidate {
 	// The wider search may now find what was heard: that stays confirmed.
 	for i, c := range candidates {
 		known := func(old model.Candidate) bool {
@@ -118,7 +118,7 @@ func keepHeard(f *model.Found, before model.Found, candidates []model.Candidate,
 		f.Problem = "" // only the names were missing
 	}
 	candidates = append(candidates, kept...)
-	prepare.Rank(candidates, tracks)
+	prepare.Rank(candidates, tracks, sure)
 	return candidates
 }
 
@@ -162,7 +162,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	}
 	s.unmiss(f.Folder)
 	if seen.Unheard {
-		candidates = keepHeard(&f, before, candidates, seen.Sound.Tracks)
+		candidates = keepHeard(&f, before, candidates, seen.Sound.Tracks, s.rules.Sure)
 	}
 	// Reported first: a sure folder is not searched again, so a crash after
 	// the search is stored would lose the hit.
