@@ -212,3 +212,16 @@ func TestBetterCopy(t *testing.T) {
 		t.Errorf("%d %s", code, body)
 	}
 }
+
+// A reason whose text is not kept says why.
+func TestFetchReasonWithoutText(t *testing.T) {
+	d := testkit.Database(t)
+	downloads := repos.NewDownloads(d)
+	_, err := downloads.Add(model.Download{Artist: "Ann", Title: "Old", State: model.DownloadDone,
+		Note: model.DownloadNote{Reasons: []model.Flaw{{Kind: model.FlawPlugin, Plugin: "fake"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	shows(t, server, "<li>fake: Meldung nicht gezeigt, sie könnte einen Schlüssel aus der Adresse enthalten</li>")
+}
