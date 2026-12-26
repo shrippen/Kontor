@@ -45,7 +45,7 @@ const patience = 2 * time.Minute
 // while there is a file wait. The file query ends the address of a sign-in,
 // the file source is the address of the album.
 const script = `read -r line
-printf '%s\n' "$line" >> requests
+printf '%s\n' "$line" >> "$HOME/requests"
 id=$(printf '%s' "$line" | sed 's/.*"id":"\([^"]*\)".*/\1/')
 case $line in
 *'"cmd":"describe"'*)
@@ -292,7 +292,7 @@ func TestAddress(t *testing.T) {
 	if got := r.ended(model.DownloadDone); got.Folder != "auto/ANN - fog" {
 		t.Error(got.Folder)
 	}
-	asked, err := os.ReadFile(filepath.Join(r.plugin("one"), "requests"))
+	asked, err := os.ReadFile(filepath.Join(r.plugin("one"), "data", "requests"))
 	check(t, err)
 	if !bytes.Contains(asked, []byte(`"url":"https://example.org/a"`)) {
 		t.Errorf("%s", asked)
@@ -617,7 +617,7 @@ func TestSecretsStayHidden(t *testing.T) {
 	if !strings.Contains(got.Note.Reasons[0].Text, "***") {
 		t.Error(got.Note.Reasons[0].Text)
 	}
-	asked, err := os.ReadFile(filepath.Join(r.plugin("one"), "requests"))
+	asked, err := os.ReadFile(filepath.Join(r.plugin("one"), "data", "requests"))
 	check(t, err)
 	last := asked[bytes.LastIndex(asked, []byte(`"cmd":"fetch"`)):]
 	if !bytes.Contains(last, []byte(password)) || !bytes.Contains(last, []byte(session)) {

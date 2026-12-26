@@ -6,7 +6,9 @@
 //	            └─ not ──► held: the files stay until the owner decides,
 //	                       or a later plugin brings a whole album
 //
-// A plugin is not trusted, and no page waits for one.
+// A plugin is not trusted: the driver shuts it in, so that it reaches its own
+// folder and the one it loads into, not Kontor's settings or the music, and
+// all it delivers is checked. No page waits for one.
 package fetch
 
 import (
@@ -67,6 +69,8 @@ type Parts struct {
 	Staging   string // an absolute path
 	Secret    string // of the environment; "" if none
 	Mode      Mode
+	// Keep are the folders no plugin may see: settings, database, music.
+	Keep []string
 }
 
 // Service gets albums.
@@ -84,6 +88,7 @@ type Service struct {
 	box       *crypto.Box // nil without a usable key
 	key       KeyState
 	mode      Mode
+	exposed   error // why plugins are not fully walled in, set at the start
 	wake      chan struct{}
 	saving    sync.Mutex // one change of a plugin's sealed access at a time
 	wg        sync.WaitGroup
@@ -111,6 +116,7 @@ func New(parts Parts) *Service {
 		sources: map[string]*source{}, running: map[int64]context.CancelFunc{}, lanes: map[string]bool{},
 	}
 	s.box, s.key = openBox(parts.Secret)
+	s.exposed = plugin.CheckWalls(parts.Keep...)
 	return s
 }
 
@@ -120,6 +126,9 @@ func (s *Service) Serve(ctx context.Context) {
 	s.mu.Lock()
 	s.ctx = ctx
 	s.mu.Unlock()
+	if s.exposed != nil {
+		slog.Warn("plugins are not fully walled in", "err", s.exposed)
+	}
 
 	// Without settle nothing is put back in line: a new try could remove
 	// files that wait for the owner.

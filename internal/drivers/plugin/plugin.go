@@ -1,7 +1,7 @@
 // Package plugin finds plugins and speaks with them: programs of their own,
 // one process for each request, JSON lines over stdin and stdout.
-// plugins/README.md describes the protocol. A plugin may do all Kontor may;
-// only what it loads and answers is checked.
+// plugins/README.md describes the protocol. A plugin is shut in by Landlock
+// (walls.go), and what it loads and answers is checked.
 package plugin
 
 import (

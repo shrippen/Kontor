@@ -243,12 +243,14 @@ func TestOldAddressIsCut(t *testing.T) {
 // Where a step of Kontor's own fails, the log names it, and both show the
 // cause without a path or other foreign text.
 func TestAddressStepFails(t *testing.T) {
-	// plays has the plugin do more, or else, than fetch its music.
-	plays := func(then string) func(*rig) {
-		return func(r *rig) { r.write("one", "run.sh", strings.Replace(script, `cp -R music/. "$dir"`, then, 1)) }
-	}
+	// Its download is gone before it is checked.
+	gone := func(r *rig) { check(r.t, os.RemoveAll(filepath.Join(r.config, "staging", "1-new"))) }
 	// A folder that is in the way of what is to be kept.
-	const inTheWay = `cp -R music/. "$dir"; mkdir -p "$dir/../1/a" "$dir/../1-old/x"`
+	inTheWay := func(r *rig) {
+		for _, folder := range []string{"1/a", "1-old/x"} {
+			check(r.t, os.MkdirAll(filepath.Join(r.config, "staging", folder), 0o755))
+		}
+	}
 	// No folder can come into a file.
 	noInbox := func(r *rig) {
 		check(r.t, os.WriteFile(filepath.Join(r.folders[model.RootInbox], model.LaneAuto), nil, 0o644))
@@ -263,12 +265,9 @@ func TestAddressStepFails(t *testing.T) {
 		"staging": {before: func(r *rig) {
 			check(r.t, os.WriteFile(filepath.Join(r.config, "staging"), nil, 0o644))
 		}, step: "make the staging folder", want: "not a directory", stored: true},
-		"check": {before: plays(`rmdir "$dir"`), step: "check a download", want: "no such file or directory", stored: true},
-		"keep":  {before: plays(inTheWay), step: "keep a download", want: "file exists", stored: true},
-		"keep held": {before: func(r *rig) {
-			short(r)
-			plays(inTheWay)(r)
-		}, step: "keep a held download", want: "file exists", stored: true},
+		"check":     {loaded: gone, step: "check a download", want: "no such file or directory", stored: true},
+		"keep":      {loaded: inTheWay, step: "keep a download", want: "file exists", stored: true},
+		"keep held": {before: short, loaded: inTheWay, step: "keep a held download", want: "file exists", stored: true},
 		"hand over anyway": {before: short, after: func(r *rig, id int64) {
 			noInbox(r)
 			check(r.t, r.s.Hand(id))
@@ -288,6 +287,9 @@ func TestAddressStepFails(t *testing.T) {
 // failing is one step of a download with a key that goes wrong.
 type failing struct {
 	before func(*rig)
+	// loaded is done while the plugin has put its files and still runs; it
+	// cannot do such things itself, shut into its folders.
+	loaded func(*rig)
 	after  func(*rig, int64) // what is done with the held download
 	step   string
 	want   string // the cause the log shows
@@ -301,9 +303,19 @@ func (c failing) run(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(before) })
 
 	r := newRig(t, "one")
-	c.before(r)
+	if c.before != nil {
+		c.before(r)
+	}
+	if c.loaded != nil {
+		r.write("one", "wait", "")
+	}
 	r.start("", fetch.Fetching)
 	check(t, r.s.Address(secretAddress))
+	if c.loaded != nil {
+		r.loading()
+		c.loaded(r)
+		r.remove("one", "wait")
+	}
 	r.until("it ends", func(v fetch.View) bool { return len(v.Queue) == 0 && len(v.Held)+len(v.Past) > 0 })
 	if c.after != nil {
 		c.after(r, 1)

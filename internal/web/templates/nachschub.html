@@ -4,6 +4,7 @@
 {{template "news-tabs" $}}
 <div class="stack"{{if .Busy}} data-live="{{.Stamp}}" data-of="{{t $l "fetch.of" "%d" "%t"}}"{{end}}>
 {{if .ReadOnly}}<p class="callout callout-warn">{{t $l "fetch.readonly"}}</p>{{end}}
+{{if .Exposed}}<p class="callout callout-warn">{{t $l "fetch.exposed"}}</p>{{end}}
 {{with .Key}}<p class="callout callout-warn">{{t $l (print "fetch.key." .)}}</p>{{end}}
 {{with .Broken}}<p class="callout callout-warn">{{t $l "fetch.broken" .}}</p>{{end}}
 <p class="callout" data-live-reload hidden><a href="/neues/holen">{{t $l "fetch.page"}}</a></p>

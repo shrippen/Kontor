@@ -14,7 +14,10 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"kontor/internal/db"
+	"kontor/internal/drivers/plugin"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/menu"
@@ -43,7 +46,20 @@ const (
 	webAddress    = ":http" // for listen: "", as for http.Server
 )
 
+// seal keeps other programs of the same user, plugins among them, from
+// reading the memory and the environment of Kontor with its keys. Programs it
+// starts are not sealed.
+func seal() error {
+	return unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0)
+}
+
 func main() {
+	// Started as the sandbox of a plugin it goes no further.
+	plugin.Confine()
+	if err := seal(); err != nil {
+		slog.Warn("others of this user may read the keys of Kontor", "err", err)
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

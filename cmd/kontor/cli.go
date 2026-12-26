@@ -260,8 +260,24 @@ func newFetch(d *sql.DB, dir string, set settings.Settings, changes *change.Serv
 	return fetch.New(fetch.Parts{
 		Downloads: repos.NewDownloads(d), Plugins: repos.NewPlugins(d), Albums: repos.NewAlbums(d), Matches: repos.NewMatches(d),
 		Changes: changes, Inbox: set.Folders(), Name: name, Dir: filepath.Join(abs, pluginDir), Staging: filepath.Join(abs, stagingDir),
-		Secret: os.Getenv(secretEnv), Mode: mode,
+		Secret: os.Getenv(secretEnv), Mode: mode, Keep: ownFolders(abs, set),
 	})
+}
+
+// ownFolders are those of Kontor and its libraries, closed to plugins.
+func ownFolders(dir string, set settings.Settings) []string {
+	out := []string{dir}
+	add := func(folders files.Folders) {
+		for _, folder := range folders {
+			out = append(out, folder)
+		}
+	}
+
+	add(set.Folders())
+	for _, library := range set.Libraries {
+		add(bookFolders(dir, set, library))
+	}
+	return out
 }
 
 // useSound has the inbox find loudness, tempo and key, as far as the settings

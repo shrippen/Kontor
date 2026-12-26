@@ -2,12 +2,42 @@
 
 Ein Plugin ist ein Programm in beliebiger Sprache in `/config/plugins/<name>/`.
 
-**Ein Plugin darf alles, was Kontor darf:** Zugangsdaten aus Umgebungsvariablen und Datenbank
-lesen, Musikdateien ändern. Es läuft schon beim Einlesen (`describe`, beim Start von
-`kontor serve`), auch ohne eingeschaltet oder angemeldet zu sein. Nur Plugins installieren, deren
-Autor du traust.
+Kontor sperrt jedes Plugin mit Landlock (Linux ab 6.2) ein, seine Kindprozesse mit:
 
-Kontor prüft Geladenes und die Antworten, sperrt das Plugin aber nicht ein.
+| Ein Plugin darf | |
+|---|---|
+| lesen und ausführen | den eigenen Ordner, `/usr`, `/bin`, `/sbin`, `/lib*`, `/etc` |
+| schreiben | `data/` darin, bei `fetch` den Ordner `dir`; `/dev/null`, `/dev/zero`, `/dev/urandom`, `/dev/random` |
+| ins Netz | alles |
+
+Alles andere ist zu: Umgebung und Speicher von Kontor, `kontor.db`, `kontor.yaml`, Musik,
+Papierkorb, andere Plugins, `/proc`, `/tmp`. Ab Linux 6.12 kann es auch Kontor keine Signale
+schicken.
+
+**Grenzen.** Vertrauen braucht ein Plugin weiterhin:
+
+- Von Dateien, deren Pfad es kennt, kann es Größe und Zeiten lesen und, gehören sie Kontors
+  Benutzer, Rechte, Zeiten und erweiterte Attribute ändern, auch von Musik und Datenbank; den
+  Inhalt nicht.
+- Unix-Sockets mit Pfad erreicht es, etwa den eines anderen Dienstes, der in Kontors Container
+  oder auf dem Rechner für diesen Benutzer offen ist.
+- Das Netz ist offen, auch zu `localhost` und ins Heimnetz (Navidrome, Kontors Seiten).
+- Was in den Anfragen steht (Sitzung, Einstellungen), kennt es.
+
+**Ohne Schutz.** Hat der Kernel kein Landlock oder eines vor Linux 6.2 (ein Plugin könnte
+Dateien leeren), oder liegen Konfiguration, Musik oder Papierkorb in einem der Systemordner oben,
+startet das Plugin trotzdem. Kontor sagt das beim Start im Log und auf der Seite der Plugins.
+
+Ein Plugin läuft schon beim Einlesen (`describe`, beim Start von `kontor serve`), auch ohne
+eingeschaltet oder angemeldet zu sein. Nur Plugins installieren, deren Autor du traust.
+
+## Programme eines Plugins
+
+Programme und Interpreter müssen im Plugin-Ordner oder in den Systemordnern liegen, auch das Ziel
+eines Links. Ein `venv` also mit dem Python des Systems anlegen (`python3 -m venv venv` im
+Plugin-Ordner) oder das Python selbst in den Plugin-Ordner legen. Eines aus `~/.local`, pyenv oder
+`/opt` startet nicht. Temporäres gehört nach `TMPDIR`; der Plugin-Ordner ist außer `data/` nur
+lesbar.
 
 ## plugin.yaml
 
@@ -44,7 +74,8 @@ Kontor dafür `***`, außer bei Feldern, die `describe` mit `"secret":false` nen
 
 ## Umgebung
 
-- Umgebungsvariablen nur `PATH`, `HOME` (`<plugin>/data`, für eigene Dateien) und `LANG`.
+- Umgebungsvariablen nur `PATH`, `HOME` und `TMPDIR` (beide `<plugin>/data`) und `LANG`.
+- `data/` ist ein Ordner, kein Link.
 - Arbeitsordner ist der Plugin-Ordner.
 - Eigene Prozessgruppe. Bei Abbruch `SIGTERM` an die Gruppe, nach 4 s `SIGKILL`. Nach `done`
   bleiben 4 s zum Beenden. Was danach noch in der Gruppe läuft, wird beendet.
