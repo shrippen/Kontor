@@ -3,7 +3,7 @@
 CREATE TABLE originals (
     name    TEXT PRIMARY KEY,
     loose   INTEGER NOT NULL, -- 1: a file
-    problem TEXT NOT NULL -- '', 'shut', 'odd', 'own'
+    problem TEXT NOT NULL -- '', 'shut', 'odd', 'own', 'unread'
 ) WITHOUT ROWID;
 
 -- Every file of an original, to notice changes from outside.
@@ -13,6 +13,7 @@ CREATE TABLE original_files (
     name      TEXT NOT NULL, -- "CD1/01.mp3"
     size      INTEGER NOT NULL,
     changed   INTEGER NOT NULL, -- ns since 1970
+    touched   INTEGER NOT NULL, -- the last write of any kind, ns since 1970
     length_ms INTEGER NOT NULL, -- of an audio file, by its head
     estimated INTEGER NOT NULL, -- 1: length_ms may be a guess
     said      TEXT NOT NULL, -- what its tags name, JSON

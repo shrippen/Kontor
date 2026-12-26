@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"path"
 	"slices"
-	"strings"
 	"time"
 
 	"kontor/internal/model"
@@ -20,6 +19,9 @@ import (
 //	only one book and only one original fit ─┘
 //
 // Authors and title are no proof where several books or originals have them.
+//
+// Sure needs all of it known: what may speak of another book, a file that may
+// hold sound and whatever was not read leave it unsure.
 //
 // Books are found by ASIN, name and length, never by comparing all with all.
 
@@ -67,6 +69,8 @@ const (
 	WhyNamesakes MatchWhy = "namesakes" // authors and title alone, and others have them
 	WhyOriginals MatchWhy = "originals" // several originals fit the book
 	WhyLibraries MatchWhy = "libraries" // not every library is read in full
+	WhyBackup    MatchWhy = "backup"    // backup is not read in full
+	WhyUnread    MatchWhy = "unread"    // a file went while it was looked at
 )
 
 // Match is what is known of one original.
@@ -94,95 +98,15 @@ func (b shelved) oneM4B() bool {
 	return b.card.Audio == 1 && "."+b.card.Format == m4b && b.card.Broken == 0 && b.card.Length > 0
 }
 
-// coverage says whether all books of all libraries are among those compared.
-type coverage int
+// coverage is why nothing can be sure whatever the books are, "" if all books
+// of all libraries and all originals are among those compared.
+type coverage = MatchWhy
 
 const (
-	someRead coverage = iota
-	allRead
+	allRead  coverage = ""
+	someRead          = WhyLibraries
+	partRead          = WhyBackup
 )
-
-// unheardIn are files that may hold sound beside the audio files read: books
-// that are locked, archives and downloads not finished.
-var unheardIn = append([]string{".zip", ".rar", ".7z", ".tar", ".gz", ".part", ".mp4a"}, locked...)
-
-// source is an original with what it says of its book.
-type source struct {
-	model.Original
-	sound  []model.OriginalFile
-	length time.Duration
-	guess  bool             // length may be one
-	said   []model.BookSaid // what its audio files name, each once
-	asin   string
-	name   string   // authors and title as one key, or ""
-	titles []string // keys to find candidates by
-}
-
-// sumUp sums an original up.
-func sumUp(one model.Original) source {
-	out := source{Original: one}
-	for _, file := range one.Files {
-		if !isSound(file.File) {
-			continue
-		}
-		out.sound = append(out.sound, file)
-		out.length += file.Length
-		out.guess = out.guess || file.Estimated
-		out.said = append(out.said, file.Said)
-		out.asin = cmp.Or(out.asin, file.Said.ASIN)
-	}
-	out.claim()
-	return out
-}
-
-// claim takes authors and title from the tags, and where they lack one from the
-// name of the entry, "Ann Lee - Fog".
-func (s *source) claim() {
-	var title string
-	var authors []string
-	for _, said := range s.said {
-		title = cmp.Or(title, said.Title)
-		if len(authors) == 0 {
-			authors = said.Authors
-		}
-	}
-
-	entry := s.Name
-	if s.Loose {
-		entry = strings.TrimSuffix(entry, path.Ext(entry))
-	}
-	s.titles = []string{titleKey(entry)}
-	if title != "" {
-		s.titles = append(s.titles, titleKey(title))
-	}
-	before, after, parted := strings.Cut(entry, " - ")
-	if parted {
-		s.titles = append(s.titles, titleKey(after))
-	}
-
-	// What the tags name goes before: the folder does not overrule them.
-	if parted && len(authors) == 0 && (title == "" || nameKey(title, []string{before}) == nameKey(after, []string{before})) {
-		title, authors = after, []string{before}
-	}
-	s.name = nameKey(title, authors)
-}
-
-// nameKey is what the same authors and title share, the disc aside, or "".
-func nameKey(title string, authors []string) string {
-	name, _, rest := discMark.cut(title)
-	who := writers(authors)
-	if name == "" || who == "" {
-		return ""
-	}
-	return name + "\n" + rest + "\n" + who
-}
-
-// titleKey is a title to find a book by, its part aside: "Fog Teil 2" may be
-// "Fog". It finds candidates only and makes nothing sure.
-func titleKey(title string) string {
-	name, _, _ := partMark.cut(title)
-	return name
-}
 
 // index finds books without looking at all of them.
 type index struct {
@@ -376,63 +300,46 @@ func (x index) judge(from source, all coverage) judged {
 	return out
 }
 
-// unfit is what keeps an original from being sure whatever the books are.
-func unfit(from source) MatchWhy {
-	switch from.Problem {
-	case model.OriginalShut:
-		return WhyShut
-	case model.OriginalOdd:
-		return WhyOdd
-	case model.OriginalOwn:
-		return WhyOwn
-	}
-	unheard := slices.ContainsFunc(from.Files, func(f model.OriginalFile) bool {
-		return !hidden(f.File) && slices.Contains(unheardIn, strings.ToLower(path.Ext(f.Name)))
-	})
-	switch {
-	case unheard:
-		return WhyUnheard
-	case len(from.sound) == 0:
-		return WhyNoAudio
-	case slices.ContainsFunc(from.sound, func(f model.OriginalFile) bool { return f.Problem != "" || f.Length <= 0 }):
-		return WhyBroken
-	case severalIn(from):
-		return WhyMixed
-	}
-	return ""
-}
-
-// severalIn says whether the files name different books.
-func severalIn(from source) bool {
-	titles, authors := mixed(from.said)
-	other := slices.ContainsFunc(from.said, func(s model.BookSaid) bool { return s.ASIN != "" && s.ASIN != from.asin })
-	return titles || authors || other
-}
-
 // nameOnly says whether authors and title are all that proves a book.
 func (x index) nameOnly(from source, i int) bool {
 	found := x.proof(from, i)
 	return !found.asin && !found.chapters
 }
 
+// elsewhere says whether ASIN or name of an original point to another book
+// than this one, or say another part of it.
+func (x index) elsewhere(from source, i int) bool {
+	keys, book := x.keys[i], x.all[i].card
+	if draftASIN.MatchString(from.asin) {
+		others := slices.ContainsFunc(x.asin[from.asin], func(j int) bool { return j != i })
+		if others || keys.asin != "" && keys.asin != from.asin {
+			return true
+		}
+	}
+	// A name the book has too is that of namesakes, see doubt.
+	for _, name := range []string{from.name, from.folder} {
+		if name != "" && name != keys.name && len(x.name[name]) > 0 {
+			return true
+		}
+	}
+	// Without an author the title alone tells another book.
+	if title := titleKey(from.title); from.name == "" && len(x.title[title]) > 0 && titleKey(book.Title) != title {
+		return true
+	}
+	return !slices.Equal(from.parts, numbersOf([]string{book.Title}, path.Base(x.all[i].card.Folder)))
+}
+
 // doubt is why the one book with length and proof is not sure after all, or "".
 func (x index) doubt(from source, i int, all coverage) MatchWhy {
-	found := x.proof(from, i)
-	edition := x.keys[i].asin
-	other := draftASIN.MatchString(from.asin) && edition != "" && from.asin != edition
-	// By its chapters alone, while the tags name another book of the shelf.
-	elsewhere := !found.asin && !found.name && (len(x.asin[from.asin]) > 0 || len(x.name[from.name]) > 0)
 	switch {
-	case other || elsewhere:
+	case x.elsewhere(from, i):
 		return WhyConflict
 	case x.nameOnly(from, i) && len(x.name[from.name]) > 1:
 		return WhyNamesakes
 	case from.guess:
 		return WhyEstimated
-	case all != allRead:
-		return WhyLibraries
 	}
-	return ""
+	return all
 }
 
 // unproven is why none of the books of that name is proven.

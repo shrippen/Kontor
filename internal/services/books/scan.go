@@ -45,6 +45,7 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 		return Result{}, err
 	}
 
+	found.scans.Add(1)
 	found.progress.set(Progress{Running: true})
 	known := found.fixing.changed()
 	var result Result

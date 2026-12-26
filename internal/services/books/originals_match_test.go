@@ -72,6 +72,22 @@ var (
 	mistM4B = m4bBook("Zed/Mist", fogLength) // the book under another name: only chapters or the ASIN tell it
 )
 
+var renamedChaptered = mistM4B.chaptered(fogParts...)
+
+// lateChaptered has its first chapter two seconds in.
+var lateChaptered = func() shelved {
+	out := mistM4B.chaptered(fogParts...)
+	out.chapters[0] = 2 * time.Second
+	return out
+}()
+
+// spoiled is the book changed in one way.
+func spoiled(change func(*model.BookEntry)) shelved {
+	out := fogM4B
+	change(&out.card)
+	return out
+}
+
 // altered is an original changed in one way.
 func altered(one model.Original, change func(*model.Original)) model.Original {
 	change(&one)
@@ -198,6 +214,38 @@ var matchCases = map[string]struct {
 		[]string{"x unsure shut"}},
 	"half written by Kontor": {[]model.Original{altered(sounding("x", fog(), fogParts...), markedAs(model.OriginalOwn))}, []shelved{fogM4B}, allRead,
 		[]string{"x unsure own Ann Lee/Fog"}},
+	"tags name another book, with the ASIN of this": {[]model.Original{sounding("x", model.BookSaid{Title: "Sea", Authors: []string{"Cy Orr"}, ASIN: asinFog}, fogParts...)},
+		[]shelved{fogM4B.asin(asinFog), m4bBook("Cy Orr/Sea", 2*fogLength)}, allRead,
+		[]string{"x unsure conflict Ann Lee/Fog"}},
+	"the ASIN of another book, this has none": {[]model.Original{sounding("x", model.BookSaid{Title: "Fog", Authors: []string{"Ann Lee"}, ASIN: asinSea}, fogParts...)},
+		[]shelved{fogM4B, m4bBook("Cy Orr/Sea", 2*fogLength).asin(asinSea)}, allRead,
+		[]string{"x unsure conflict Ann Lee/Fog"}},
+	"two books of one ASIN": {[]model.Original{sounding("x", model.BookSaid{ASIN: asinFog}, fogParts...)},
+		[]shelved{fogM4B.asin(asinFog), m4bBook("Zed/Mist", 2*fogLength).asin(asinFog)}, allRead,
+		[]string{"x unsure conflict Ann Lee/Fog"}},
+	"the folder names another book, the tags none": {[]model.Original{sounding("Cy Orr - Sea", model.BookSaid{ASIN: asinFog}, fogParts...)},
+		[]shelved{fogM4B.asin(asinFog), m4bBook("Cy Orr/Sea", 2*fogLength)}, allRead,
+		[]string{"Cy Orr - Sea unsure conflict Ann Lee/Fog"}},
+	"tags without authors name another book": {[]model.Original{sounding("x", model.BookSaid{Title: "Sea"}, fogParts...)},
+		[]shelved{renamedChaptered, m4bBook("Cy Orr/Sea", 2*fogLength)}, allRead,
+		[]string{"x unsure conflict Zed/Mist"}},
+	"the entry names a part": {[]model.Original{sounding("Ann Lee - Fog Teil 2", noTags, fogParts...)}, []shelved{fogM4B.chaptered(fogParts...)}, allRead,
+		[]string{"Ann Lee - Fog Teil 2 unsure conflict Ann Lee/Fog"}},
+	"more chapters than files": {[]model.Original{sounding("x", noTags, fogParts...)},
+		[]shelved{mistM4B.chaptered(10*minute, 12*minute, 4*minute, 5*minute)}, allRead,
+		[]string{"x unsure noproof Zed/Mist"}},
+	"the first chapter is not at the start": {[]model.Original{sounding("x", noTags, fogParts...)}, []shelved{lateChaptered}, allRead,
+		[]string{"x unsure noproof Zed/Mist"}},
+	"two audio files in the book": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{spoiled(func(c *model.BookEntry) { c.Audio = 2 })}, allRead,
+		[]string{"x unsure nom4b Ann Lee/Fog"}},
+	"the book is an mp3": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{spoiled(func(c *model.BookEntry) { c.Format = "mp3" })}, allRead,
+		[]string{"x unsure nom4b Ann Lee/Fog"}},
+	"the book is broken": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{spoiled(func(c *model.BookEntry) { c.Broken = 1 })}, allRead,
+		[]string{"x unsure nom4b Ann Lee/Fog"}},
+	"backup not read in full": {[]model.Original{sounding("x", fog(), fogParts...)}, []shelved{fogM4B}, partRead,
+		[]string{"x unsure backup Ann Lee/Fog"}},
+	"a file went": {[]model.Original{altered(sounding("x", fog(), fogParts...), markedAs(model.OriginalUnread))}, []shelved{fogM4B}, allRead,
+		[]string{"x unsure unread Ann Lee/Fog"}},
 }
 
 func TestMatchOriginals(t *testing.T) {

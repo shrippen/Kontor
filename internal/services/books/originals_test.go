@@ -246,6 +246,10 @@ func TestScanEmptied(t *testing.T) {
 		}
 	}
 
+	// A shelve of the inbox is no retiring, however its folder is called.
+	if _, err := changes.Add(model.Change{Kind: model.ChangeShelve, Folder: "Krimis/Sea.txt", State: model.StateApplied}); err != nil {
+		t.Fatal(err)
+	}
 	retired("Fog.txt", model.StateApplied)
 	retired("Sea.txt", model.StateUndone) // taken back, so it should be there
 	refused("empty")

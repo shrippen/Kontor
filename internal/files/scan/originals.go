@@ -3,7 +3,6 @@ package scan
 import (
 	"context"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -22,6 +21,10 @@ import (
 // Kontor). What cannot be seen or moved is told as the Problem of its entry;
 // any other error may be of the whole disk, so nothing is returned.
 func Originals(ctx context.Context, folders files.Folders, root model.Root) ([]model.Original, error) {
+	return originals(ctx, folders, root, filepath.WalkDir)
+}
+
+func originals(ctx context.Context, folders files.Folders, root model.Root, walk walker) ([]model.Original, error) {
 	base, err := folders.Abs(model.Place{Root: root, Rel: "."})
 	if err != nil {
 		return nil, err
@@ -36,9 +39,12 @@ func Originals(ctx context.Context, folders files.Folders, root model.Root) ([]m
 		if notOriginal(entry) {
 			continue
 		}
-		one, err := original(ctx, base, entry)
+		one, err := original(ctx, base, entry, walk)
 		if errors.Is(err, fs.ErrNotExist) {
-			continue // gone since its name was read
+			if _, lost := os.Lstat(filepath.Join(base, entry.Name())); errors.Is(lost, fs.ErrNotExist) {
+				continue // gone since its name was read
+			}
+			one.Problem, err = model.OriginalUnread, nil // a file in it went
 		}
 		if err != nil {
 			return nil, err
@@ -58,7 +64,7 @@ func notOriginal(entry fs.DirEntry) bool {
 }
 
 // original walks one entry of the root.
-func original(ctx context.Context, base string, entry fs.DirEntry) (model.Original, error) {
+func original(ctx context.Context, base string, entry fs.DirEntry, walk walker) (model.Original, error) {
 	out := model.Original{Name: entry.Name(), Loose: !entry.IsDir()}
 	if out.Loose {
 		if !entry.Type().IsRegular() {
@@ -71,7 +77,7 @@ func original(ctx context.Context, base string, entry fs.DirEntry) (model.Origin
 	}
 
 	dir := filepath.Join(base, entry.Name())
-	err := filepath.WalkDir(dir, func(abs string, entry fs.DirEntry, err error) error {
+	err := walk(dir, func(abs string, entry fs.DirEntry, err error) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -99,44 +105,11 @@ func original(ctx context.Context, base string, entry fs.DirEntry) (model.Origin
 			out.Problem = model.OriginalShut
 			return nil
 		}
+		if err != nil {
+			return err
+		}
 		out.Files = append(out.Files, model.OriginalFile{File: file})
-		return err
+		return nil
 	})
 	return out, err
-}
-
-// Estimated says whether the length the head of an audio file gives may be a
-// guess: raw AAC has no place for it, and an MP3 only in a first frame that
-// counts the others ("Xing", "Info", "VBRI"). Without that it is taken from
-// size and bit rate, right only if that does not change.
-func Estimated(folders files.Folders, place model.Place) (bool, error) {
-	switch strings.ToLower(filepath.Ext(place.Rel)) {
-	case ".aac":
-		return true, nil
-	case ".mp3":
-	default:
-		return false, nil
-	}
-
-	abs, err := folders.Abs(place)
-	if err != nil {
-		return false, err
-	}
-	file, err := files.Open(abs)
-	if err != nil {
-		return false, err
-	}
-	defer file.Close()
-
-	start, err := afterID3(file)
-	if err != nil {
-		return false, err
-	}
-	data := make([]byte, 2*startSlack)
-	n, err := file.ReadAt(data, start)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return false, err
-	}
-	at := firstFrame(data[:n], 0, min(n, startSlack))
-	return at < 0 || frameCount(data[at:n]) <= 1, nil
 }

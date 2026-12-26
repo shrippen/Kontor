@@ -17,7 +17,7 @@ func NewOriginals(d *sql.DB) *Originals { return &Originals{db: d} }
 
 // All returns every original, by name.
 func (r *Originals) All() ([]model.Original, error) {
-	rows, err := r.db.Query(`SELECT o.name, o.loose, o.problem, f.name, f.size, f.changed, f.length_ms, f.estimated, f.said, f.problem
+	rows, err := r.db.Query(`SELECT o.name, o.loose, o.problem, f.name, f.size, f.changed, f.touched, f.length_ms, f.estimated, f.said, f.problem
 		FROM originals o LEFT JOIN original_files f ON f.original = o.name ORDER BY o.name, f.number`)
 	if err != nil {
 		return nil, err
@@ -28,9 +28,9 @@ func (r *Originals) All() ([]model.Original, error) {
 	for rows.Next() {
 		var one model.Original
 		var name, said, problem sql.NullString
-		var size, changed, length sql.NullInt64
+		var size, changed, touched, length sql.NullInt64
 		var estimated sql.NullBool
-		if err := rows.Scan(&one.Name, &one.Loose, &one.Problem, &name, &size, &changed, &length, &estimated, &said, &problem); err != nil {
+		if err := rows.Scan(&one.Name, &one.Loose, &one.Problem, &name, &size, &changed, &touched, &length, &estimated, &said, &problem); err != nil {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].Name != one.Name {
@@ -41,7 +41,7 @@ func (r *Originals) All() ([]model.Original, error) {
 		}
 
 		file := model.OriginalFile{
-			File:   model.File{Name: name.String, Size: size.Int64, Changed: time.Unix(0, changed.Int64)},
+			File:   model.File{Name: name.String, Size: size.Int64, Changed: time.Unix(0, changed.Int64), Touched: time.Unix(0, touched.Int64)},
 			Length: time.Duration(length.Int64) * time.Millisecond, Estimated: estimated.Bool, Problem: problem.String,
 		}
 		if err := json.Unmarshal([]byte(said.String), &file.Said); err != nil {
@@ -86,8 +86,8 @@ func (r *Originals) Put(one model.Original) error {
 		}
 		for i, file := range one.Files {
 			said, _ := json.Marshal(file.Said) // plain texts
-			if _, err := tx.Exec(`INSERT INTO original_files (original, number, name, size, changed, length_ms, estimated, said, problem)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, one.Name, i, file.Name, file.Size, file.Changed.UnixNano(),
+			if _, err := tx.Exec(`INSERT INTO original_files (original, number, name, size, changed, touched, length_ms, estimated, said, problem)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, one.Name, i, file.Name, file.Size, file.Changed.UnixNano(), file.Touched.UnixNano(),
 				file.Length.Milliseconds(), file.Estimated, string(said), file.Problem); err != nil {
 				return err
 			}

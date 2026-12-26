@@ -1,11 +1,15 @@
 package books
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"path"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 
 	"kontor/internal/files"
 	"kontor/internal/files/scan"
@@ -25,6 +29,8 @@ type backup struct {
 	store   *repos.Originals
 	folders files.Folders
 	turn    sync.Mutex // one scan at a time
+	// begun counts the scans, done is the last that ended with all read.
+	begun, done atomic.Int64
 }
 
 // UseOriginals has the originals in backup read and matched with the books.
@@ -43,6 +49,7 @@ func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 	s.backup.turn.Lock()
 	defer s.backup.turn.Unlock()
 
+	run := s.backup.begun.Add(1)
 	now, err := scan.Originals(ctx, s.backup.folders, model.RootBackup)
 	if err != nil {
 		return 0, err
@@ -68,7 +75,7 @@ func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 		if err := ctx.Err(); err != nil {
 			return read, err
 		}
-		if one, err = s.backup.read(one); err != nil {
+		if one, err = s.backup.take(known, one); err != nil {
 			return read, err
 		}
 		if err := s.backup.store.Put(one); err != nil {
@@ -81,7 +88,28 @@ func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 	for name := range before {
 		gone = append(gone, name)
 	}
-	return read, s.backup.store.Drop(gone)
+	if err := s.backup.store.Drop(gone); err != nil {
+		return read, err
+	}
+	s.backup.done.Store(run)
+	return read, nil
+}
+
+// whole gives the number of the scans so far and whether the last of them ended
+// with all read.
+func (b *backup) whole() (int64, bool) {
+	run := b.begun.Load()
+	return run, run > 0 && b.done.Load() == run
+}
+
+// take reads an original that is new or has changed. Of one in which a file went
+// meanwhile, what was known stays, as not read.
+func (b *backup) take(known, now model.Original) (model.Original, error) {
+	if now.Problem == model.OriginalUnread {
+		known.Name, known.Loose, known.Problem = now.Name, now.Loose, now.Problem
+		return known, nil
+	}
+	return b.read(now)
 }
 
 // stillThere is errNoneLeft if none of the known originals is found, unless
@@ -110,7 +138,19 @@ func (b *backup) stillThere(known, now []model.Original) error {
 func unchanged(known, now model.Original) bool {
 	broken := slices.ContainsFunc(known.Files, func(f model.OriginalFile) bool { return f.Problem != "" })
 	same := known.Loose == now.Loose && known.Problem == now.Problem
-	return same && !broken && scan.Same(filesOfOriginal(known), filesOfOriginal(now))
+	return same && !broken && slices.EqualFunc(byFileName(known), byFileName(now), sameFile)
+}
+
+// sameFile compares all that changes with a write, also one that kept size and
+// time.
+func sameFile(a, b model.File) bool {
+	return a.Name == b.Name && a.Size == b.Size && a.Changed.Equal(b.Changed) && a.Touched.Equal(b.Touched)
+}
+
+func byFileName(one model.Original) []model.File {
+	out := filesOfOriginal(one)
+	slices.SortFunc(out, func(a, b model.File) int { return cmp.Compare(a.Name, b.Name) })
+	return out
 }
 
 func filesOfOriginal(one model.Original) (out []model.File) {
@@ -149,16 +189,28 @@ func (b *backup) read(one model.Original) (model.Original, error) {
 	}
 	inOrder(found.Tracks)
 
+	listed := map[string]model.File{}
+	for _, file := range sound {
+		listed[file.Name] = file
+	}
 	one.Files = nil
 	for _, track := range found.Tracks {
-		name := below(found, track)
 		file := model.OriginalFile{
-			File:   model.File{Name: name, Size: track.Size, Changed: track.Changed},
+			File:   listed[below(found, track)],
 			Length: track.Length, Said: saidBy(track), Problem: track.Problem,
 		}
 		if readable(track) {
 			if file.Estimated, err = scan.Estimated(b.folders, track.Place); err != nil {
 				file.Problem = err.Error()
+			}
+		}
+		if file.Problem != "" {
+			there, err := scan.Exists(b.folders, track.Place)
+			if err != nil {
+				return one, err
+			}
+			if !there {
+				one.Problem = model.OriginalUnread
 			}
 		}
 		one.Files = append(one.Files, file)
@@ -175,27 +227,86 @@ func (s *Service) Originals() ([]Match, error) {
 	if s.backup == nil {
 		return nil, ErrNoBackup
 	}
-	stored, err := s.backup.store.All()
+	// Asked before and after: a scan that runs meanwhile changes what is read.
+	run, scanned := s.backup.whole()
+	before, err := s.settled()
 	if err != nil {
 		return nil, err
 	}
 
-	var books []shelved
+	stored, err := s.backup.store.All()
+	if err != nil {
+		return nil, err
+	}
+	books, err := s.shelved()
+	if err != nil {
+		return nil, err
+	}
+
+	after, err := s.settled()
+	if err != nil {
+		return nil, err
+	}
+	later, still := s.backup.whole()
 	all := allRead
+	switch {
+	case before == "" || before != after:
+		all = someRead
+	case !scanned || !still || run != later || slices.ContainsFunc(stored, unseenPart):
+		all = partRead
+	}
+	return match(stored, books, all), nil
+}
+
+// unseenPart says whether not all of an original could be looked at.
+func unseenPart(one model.Original) bool {
+	return one.Problem == model.OriginalShut || one.Problem == model.OriginalUnread
+}
+
+// settled is "" if a library is not read in full just now: a book may be missing
+// or old. Else it changes with every scan of one.
+func (s *Service) settled() (string, error) {
+	var out []string
 	for _, name := range s.names {
 		lib := s.shelves[name]
+		scans := lib.scans.Load()
 		unread, err := lib.unread()
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 		shut, err := lib.Books.Shut()
 		if err != nil {
-			return nil, err
+			return "", err
 		}
-		if unread || len(shut.Told()) > 0 {
-			all = someRead
+		changing, err := lib.changing()
+		if err != nil {
+			return "", err
 		}
+		now, err := s.Progress(name)
+		if err != nil {
+			return "", err
+		}
+		if unread || changing || now.Running || len(shut.Told()) > 0 {
+			return "", nil
+		}
+		out = append(out, strconv.FormatInt(scans, 10))
+	}
+	return "libraries " + strings.Join(out, " "), nil
+}
 
+// changing says whether a change of the library is not over.
+func (l *shelf) changing() (bool, error) {
+	if l.Changes == nil {
+		return false, nil
+	}
+	return l.Changes.Unfinished()
+}
+
+// shelved are the books of all libraries, in the order of their places.
+func (s *Service) shelved() ([]shelved, error) {
+	var books []shelved
+	for _, name := range s.names {
+		lib := s.shelves[name]
 		cards, err := lib.Books.Cards()
 		if err != nil {
 			return nil, err
@@ -211,6 +322,5 @@ func (s *Service) Originals() ([]Match, error) {
 	slices.SortFunc(books, func(a, b shelved) int {
 		return byName(path.Join(a.library, a.card.Folder), path.Join(b.library, b.card.Folder))
 	})
-
-	return match(stored, books, all), nil
+	return books, nil
 }

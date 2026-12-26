@@ -28,6 +28,13 @@ func (s *Service) fits(change model.Change) error {
 // need, of whatever library.
 func (s *Service) Joined() ([]string, error) { return s.changes.Joined() }
 
+// Unfinished says whether a change of this library is not over: files may be
+// on their way.
+func (s *Service) Unfinished() (bool, error) {
+	open, err := s.changes.Open()
+	return len(open) > 0, err
+}
+
 // PlannedEdit returns the newest preview of an edit of a library folder,
 // with its steps as Get gives them; the zero change when there is none, or
 // the folder was changed since.

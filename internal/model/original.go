@@ -29,4 +29,6 @@ const (
 	OriginalShut OriginalProblem = "shut" // no right to all of it
 	OriginalOdd  OriginalProblem = "odd"  // it holds a link, a pipe or the like
 	OriginalOwn  OriginalProblem = "own"  // it holds a file Kontor left half written
+	// OriginalUnread means that a file in it went while Kontor looked.
+	OriginalUnread OriginalProblem = "unread"
 )
