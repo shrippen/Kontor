@@ -17,6 +17,14 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// scoped skips what needs walls against signals too.
+func scoped(t *testing.T) {
+	t.Helper()
+	if abi, err := landlock(); err != nil || abi < abiScope {
+		t.Skip("no walls against signals here: Landlock ", abi, err)
+	}
+}
+
 // walled skips what a kernel without the walls cannot show.
 func walled(t *testing.T) {
 	t.Helper()
@@ -105,12 +113,10 @@ file music '%s'
 file neighbour '%s'
 try dotdot "cat ../../kontor.db ../other/data/session"
 try environment "cat /proc/$parent/environ"
-try "look at Kontor" "kill -0 $parent"
-try "signal another" "kill -TERM %d"
 try "change itself" "echo x >> run"
 try "new file beside itself" "echo x > more"
 say '"done":{}'
-`, h.db, h.settings, h.music, h.others, h.bystander)
+`, h.db, h.settings, h.music, h.others)
 	write(t, filepath.Join(h.plugin.dir, "run"), script)
 
 	if err := search(context.Background(), h.plugin); err != nil {
@@ -123,6 +129,27 @@ say '"done":{}'
 		if text, err := os.ReadFile(path); err != nil || string(text) != "kept" {
 			t.Errorf("%s: %q %v", path, text, err)
 		}
+	}
+}
+
+// A plugin cannot signal Kontor or another process.
+func TestNoSignals(t *testing.T) {
+	scoped(t)
+	h := newHouse(t, "")
+	script := preamble + attempts + fmt.Sprintf(`try "look at Kontor" "kill -0 $parent"
+try "signal another" "kill -TERM %d"
+say '"done":{}'
+`, h.bystander)
+	write(t, filepath.Join(h.plugin.dir, "run"), script)
+
+	if err := os.MkdirAll(filepath.Join(h.plugin.dir, dataFolder), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := search(context.Background(), h.plugin); err != nil {
+		t.Fatal(err)
+	}
+	if did, err := os.ReadFile(filepath.Join(h.plugin.dir, dataFolder, "did")); err == nil {
+		t.Errorf("the plugin could:\n%s", did)
 	}
 }
 
@@ -148,7 +175,7 @@ say '"done":{"files":1}'`)
 	}
 }
 
-// The folder to load into is open for its own request only.
+// The folder to load into is not opened by a later request.
 func TestNoStagingLater(t *testing.T) {
 	walled(t)
 	h := newHouse(t, "")

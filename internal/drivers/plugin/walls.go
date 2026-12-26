@@ -16,7 +16,7 @@ import (
 // What Landlock lets a plugin reach. All else is shut: Kontor's environment,
 // database and settings, the music, other plugins.
 //
-//	read, run   its own folder, /usr /bin /sbin /lib* /etc
+//	read, run   its own folder, /usr /bin /sbin /etc /lib /lib32 /lib64 /libx32
 //	read, write <plugin>/data (HOME, TMPDIR), the folder a fetch loads into,
 //	            /dev/null /dev/zero /dev/urandom /dev/random
 //
@@ -44,10 +44,10 @@ const (
 
 var devices = []string{"/dev/null", "/dev/zero", "/dev/urandom", "/dev/random"}
 
-// systemDirs are the folders of programs and their files that are there.
+// systemDirs are the folders of programs and their files; no rule is made
+// for one that is not there. By name: a pattern "/lib*" takes /library too.
 func systemDirs() []string {
-	libs, _ := filepath.Glob("/lib*") // the pattern is sound
-	return append([]string{"/usr", "/bin", "/sbin", "/etc"}, libs...)
+	return []string{"/usr", "/bin", "/sbin", "/etc", "/lib", "/lib32", "/lib64", "/libx32"}
 }
 
 // landlock is the version of Landlock of the kernel, 0 if it has none. A

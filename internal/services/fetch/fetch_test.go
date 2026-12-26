@@ -78,6 +78,7 @@ type rig struct {
 	db      *sql.DB
 	s       *fetch.Service
 	stop    func()
+	keep    []string // folders no plugin may see
 }
 
 func newRig(t *testing.T, names ...string) *rig {
@@ -151,7 +152,7 @@ func (r *rig) build(secret string, mode fetch.Mode) {
 	r.s = fetch.New(fetch.Parts{
 		Downloads: repos.NewDownloads(r.db), Plugins: repos.NewPlugins(r.db), Albums: repos.NewAlbums(r.db),
 		Matches: repos.NewMatches(r.db), Changes: changes, Inbox: r.folders, Name: rules.Name, Dir: filepath.Join(r.config, "plugins"),
-		Staging: filepath.Join(r.config, "staging"), Secret: secret, Mode: mode,
+		Staging: filepath.Join(r.config, "staging"), Secret: secret, Mode: mode, Keep: r.keep,
 	})
 }
 

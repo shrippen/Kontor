@@ -6,27 +6,28 @@ Kontor sperrt jedes Plugin mit Landlock (Linux ab 6.2) ein, seine Kindprozesse m
 
 | Ein Plugin darf | |
 |---|---|
-| lesen und ausführen | den eigenen Ordner, `/usr`, `/bin`, `/sbin`, `/lib*`, `/etc` |
+| lesen und ausführen | den eigenen Ordner, `/usr`, `/bin`, `/sbin`, `/etc`, `/lib`, `/lib32`, `/lib64`, `/libx32` |
 | schreiben | `data/` darin, bei `fetch` den Ordner `dir`; `/dev/null`, `/dev/zero`, `/dev/urandom`, `/dev/random` |
 | ins Netz | alles |
 
 Alles andere ist zu: Umgebung und Speicher von Kontor, `kontor.db`, `kontor.yaml`, Musik,
-Papierkorb, andere Plugins, `/proc`, `/tmp`. Ab Linux 6.12 kann es auch Kontor keine Signale
-schicken.
+Papierkorb, andere Plugins, `/proc`, `/tmp`. Signale an Kontor sind erst ab Linux 6.12 gesperrt.
 
 **Grenzen.** Vertrauen braucht ein Plugin weiterhin:
 
-- Von Dateien, deren Pfad es kennt, kann es Größe und Zeiten lesen und, gehören sie Kontors
-  Benutzer, Rechte, Zeiten und erweiterte Attribute ändern, auch von Musik und Datenbank; den
-  Inhalt nicht.
-- Unix-Sockets mit Pfad erreicht es, etwa den eines anderen Dienstes, der in Kontors Container
-  oder auf dem Rechner für diesen Benutzer offen ist.
-- Das Netz ist offen, auch zu `localhost` und ins Heimnetz (Navidrome, Kontors Seiten).
-- Was in den Anfragen steht (Sitzung, Einstellungen), kennt es.
+- Es kann Kontor stören oder beenden (Priorität, `prlimit`), aber nicht lesen.
+- Bei bekannten Pfaden sieht es Größe und Zeiten und ändert Rechte, Zeiten, Attribute.
+- `inotify` verrät ihm Namen neuer Dateien auch in gesperrten Ordnern.
+- Zurückgehaltene Downloads kann es per Hardlink aus `dir` nachträglich ändern.
+- Unix-Sockets mit Pfad erreicht es, etwa die anderer Dienste.
+- Das Netz ist offen, auch zu `localhost` und ins Heimnetz.
+- Sitzung und Einstellungen aus der Anfrage kennt es.
+- `ffmpeg` und andere Programme, die Kontor startet, erben seine Schlüssel.
 
-**Ohne Schutz.** Hat der Kernel kein Landlock oder eines vor Linux 6.2 (ein Plugin könnte
-Dateien leeren), oder liegen Konfiguration, Musik oder Papierkorb in einem der Systemordner oben,
-startet das Plugin trotzdem. Kontor sagt das beim Start im Log und auf der Seite der Plugins.
+**Ohne Schutz.** Ohne Landlock im Kernel, oder wenn Konfiguration, Musik oder Papierkorb in einem
+Systemordner oben liegen, kommt ein Plugin an Dinge, die sonst zu sind. Mit Landlock vor Linux 6.2
+ist es gesperrt, aber mit Lücken: Es kann Dateien leeren. Kontor sagt all das beim Start im Log und
+auf der Seite der Plugins.
 
 Ein Plugin läuft schon beim Einlesen (`describe`, beim Start von `kontor serve`), auch ohne
 eingeschaltet oder angemeldet zu sein. Nur Plugins installieren, deren Autor du traust.
