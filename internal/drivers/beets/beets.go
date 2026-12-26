@@ -21,6 +21,7 @@ var errAbsolute = errors.New("beets keeps only absolute paths here, expected the
 // Album is an album as beets knows it, in one folder: an album of beets in
 // two folders gives two.
 type Album struct {
+	ID          int64 // of the album of beets
 	Note        model.Note
 	Outside     bool   // not in the library: Folder is an absolute path
 	BeetsFolder string // where beets has it, if the disk has another spelling
@@ -77,7 +78,7 @@ func Read(file string) ([]Album, error) {
 		}
 		k := key{id, path.Dir(track)}
 		if _, ok := at[k]; !ok {
-			album.Outside = path.IsAbs(track)
+			album.ID, album.Outside = id, path.IsAbs(track)
 			inside = inside || !album.Outside
 			album.Note = model.Note{Folder: k.folder, Added: time.Unix(int64(added), 0), Source: source}
 			at[k] = len(out)
