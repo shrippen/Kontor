@@ -72,6 +72,10 @@ func TestEntryPage(t *testing.T) {
 	waits("Known &lt;Fog&gt;", `name="0.1.titel"`, `action="https://musicbrainz.org/release/add" target="_blank"`,
 		`name="redirect_uri" value="`+server.URL+`/eingang/eintragen?folder=prepare%2FFog"`)
 
+	// MusicBrainz' form, with what it is filled with, passes the policy.
+	res, seeded := fetched(t, server, "GET", page, tokens[server], nil)
+	covered(t, res.Header.Get("Content-Security-Policy"), page, seeded)
+
 	form := url.Values{"folder": {"prepare/Fog"}, "titel": {" Fog & Sea "}, "kuenstler": {"Ann"}, "art": {"Album"}, "zusatzart": {"Live", "nonsense"}, "barcode": {"4006381333931"},
 		"0.titel": {""}, "0.format": {"CD"}, "0.0.nummer": {"1"}, "0.0.titel": {"Uno"}, "0.0.kuenstler": {"Ann"}, "0.1.nummer": {"2"}, "0.1.titel": {"Due"}, "0.1.kuenstler": {"Bo"}}
 	if code := post(t, server, "/eingang/eintragen/speichern", form, "same-origin"); code != http.StatusSeeOther {
