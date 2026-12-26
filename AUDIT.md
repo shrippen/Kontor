@@ -40,7 +40,7 @@ Dieser Fund stand schon im letzten Audit (Nr. 7) und ist offen.
 Diese Datei sagt jeder Sitzung, wohin neuer Code gehört. Wer danach plant, sucht Bausteine, die es nicht gibt, oder baut Vorhandenes neu. Vorschlag: die Stellen berichtigen und Geplantes in der Übersicht als geplant kennzeichnen. Aufwand klein, Risiko keins (nur Beschreibung). Beleg: `ARCHITECTURE.md:22`, `ARCHITECTURE.md:34`, `ARCHITECTURE.md:39`, `ARCHITECTURE.md:158-170`, `internal/checks/hints.go`, `internal/services/library/edit.go:30`, `internal/services/inbox/storeall.go:23`, `internal/services/waiting/waiting.go:30-31`, `internal/services/waiting/choose.go:16`, `cmd/kontor/main.go:73`, `cmd/kontor/jobs.go:264`.
 
 ### 4. Kleine gemeinsame Bausteine stehen wieder doppelt da; drei der Funde galten als behoben.
-Behoben: #NRA
+Behoben: #NRA, #NRB (die eigene Sortierung bleibt: die Bibliothek ordnet „CD 2“ und „CD1“ anders)
 
 - **Kennung der Bibliothek (früher Nr. 4):** Kontor erkennt an einer Kennung, ob ein Ordner wirklich die eigene Bibliothek ist oder nur ein leerer, nicht eingehängter Datenträger. Der Vergleich steht seit dem letzten Audit an einer Stelle. Zwei neue Wege vergleichen aber wieder selbst: das Einlesen der Hörbücher und die Frage, ob die Musik da ist, bevor ein Hörbuch eingelagert wird. Beide dürfen dabei nichts speichern, und das kann die gemeinsame Stelle bisher nicht.
 - **Dateien mit Prüfsumme auflisten (früher Nr. 3):** Das steht einmal im Eingang und zweimal bei den Hörbüchern. Nur die Fassungen der Hörbücher lassen sich dabei abbrechen, und nur eine nennt bei einem Fehler die Datei.
