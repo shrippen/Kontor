@@ -2,35 +2,16 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"log/slog"
 	"os"
 	"time"
 
-	"kontor/internal/drivers/musicbrainz"
-	"kontor/internal/drivers/navidrome"
-	"kontor/internal/drivers/notify"
-	"kontor/internal/model"
-	"kontor/internal/repos"
-	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
-	"kontor/internal/services/watch"
-	"kontor/internal/settings"
 )
-
-// notifyEnv is where messages go (B-04), an Apprise or webhook address. It
-// is a secret: only ever in the environment and in memory.
-const notifyEnv = "KONTOR_NOTIFY_URL"
 
 // revisedBeat is how often some albums are compared with MusicBrainz.
 const revisedBeat = time.Hour
-
-// The Navidrome login is only ever in the environment and in memory.
-const (
-	navidromeUserEnv     = "KONTOR_NAVIDROME_USER"
-	navidromePasswordEnv = "KONTOR_NAVIDROME_PASSWORD"
-)
 
 // noteCut notes the changes no writer is at any more, for the pages: one that a crash cut
 // short and the repair could not reach, or one of another process that was killed.
@@ -85,21 +66,6 @@ func (a *app) followMusic(ctx context.Context) (next func()) {
 			ring(wake)
 		}
 	}
-}
-
-// followBooks has a library of audiobooks read again after each of its
-// changes: a book that came in or was taken back is on the shelf at once.
-func followBooks(libraries change.Libraries) map[string]chan struct{} {
-	out := map[string]chan struct{}{}
-	for name, changes := range libraries {
-		if name == model.MusicLibrary {
-			continue
-		}
-		wake := make(chan struct{}, 1)
-		out[name] = wake
-		changes.OnApplied(func([]string) { ring(wake) })
-	}
-	return out
 }
 
 // ring wakes a run, or has it run again if it still reads.
@@ -197,26 +163,6 @@ func (a *app) watchInbox(ctx context.Context) {
 	a.inbox.Watch(ctx, mode)
 }
 
-// newWatch watches artists and sends the messages, also about what the inbox
-// found. Its run (artists.Run) asks every artist once a day, also while
-// read-only: it changes no music.
-func newWatch(d *sql.DB, mb *musicbrainz.Client, in *inbox.Service, getter watch.Getter) *watch.Service {
-	var sender watch.Sender
-	if address := os.Getenv(notifyEnv); address != "" {
-		client, err := notify.New(address, nil)
-		if err != nil {
-			slog.Warn("no messages are sent", "variable", notifyEnv, "err", err)
-		} else {
-			sender = client
-		}
-	}
-	artists := watch.New(repos.NewWatched(d), repos.NewAlbums(d), mb, sender, getter)
-	if sender != nil {
-		in.OnHit(artists.Report)
-	}
-	return artists
-}
-
 // work does what the owner asks for on the pages (store, move, undo), one
 // after the other; nothing while the read-only switch is on. The example of the
 // path rules changes nothing and has its own queue, so no music waits for it.
@@ -238,25 +184,6 @@ func (a *app) workBooks(ctx context.Context) {
 	a.start(ctx, a.asks.Serve)
 	a.start(ctx, a.fixes.Serve)
 	a.joins.Serve(ctx)
-}
-
-// newRefresh tells Navidrome about changes (A-07), or is nil: no address,
-// no login, or read-only, where nothing changes.
-func newRefresh(set settings.Settings) *library.Refresh {
-	client := newNavidrome(set)
-	if set.ReadOnly || client == nil {
-		return nil
-	}
-	return library.NewRefresh(client)
-}
-
-// newNavidrome is nil without an address or a login.
-func newNavidrome(set settings.Settings) *navidrome.Client {
-	user, password := os.Getenv(navidromeUserEnv), os.Getenv(navidromePasswordEnv)
-	if set.Navidrome == "" || user == "" || password == "" {
-		return nil
-	}
-	return navidrome.New(set.Navidrome, user, password, set.NavidromeLibrary)
 }
 
 // tellNavidrome runs beside the server. stop asks a last time for what
