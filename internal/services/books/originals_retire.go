@@ -134,6 +134,20 @@ func (s *Service) moving(name string) bool {
 	return s.in != nil && s.in.Fixes.Busy(askRetire, name)
 }
 
+// movingAll is moving of all names at once, for who does not know them yet.
+func (s *Service) movingAll() map[string]bool {
+	out := map[string]bool{}
+	if s.in == nil {
+		return out
+	}
+	for _, job := range s.in.Fixes.List() {
+		if job.Kind == askRetire {
+			out[job.Key] = true
+		}
+	}
+	return out
+}
+
 func refusalOf(name string, err error) *Refusal {
 	out := &Refusal{Name: name, Why: refusedOther, Err: err.Error()}
 	whys := map[RefuseWhy][]error{
