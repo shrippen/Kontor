@@ -22,10 +22,10 @@ Papierkorb, andere Plugins, `/proc`, `/tmp`. Signale an Kontor sind erst ab Linu
 - Unix-Sockets mit Pfad erreicht es, etwa die anderer Dienste.
 - Das Netz ist offen, auch zu `localhost` und ins Heimnetz.
 - Sitzung und Einstellungen aus der Anfrage kennt es.
-- `ffmpeg` und andere Programme, die Kontor startet, erben seine Schlüssel.
 
 **Ohne Schutz.** Ohne Landlock im Kernel, oder wenn Konfiguration, Musik oder Papierkorb in einem
-Systemordner oben liegen, kommt ein Plugin an Dinge, die sonst zu sind. Mit Landlock vor Linux 6.2
+Systemordner oben liegen, kommt ein Plugin an Dinge, die sonst zu sind; ohne Landlock auch an die
+Schlüssel, die `ffmpeg` und andere von Kontor gestartete Programme erben. Mit Landlock vor Linux 6.2
 ist es gesperrt, aber mit Lücken: Es kann Dateien leeren. Kontor sagt all das beim Start im Log und
 auf der Seite der Plugins.
 
