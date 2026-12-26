@@ -44,6 +44,7 @@ var menuOf = map[string]menuEntry{
 	"wartung":      menuUpkeep,
 	"buchwartung":  menuUpkeep,
 	"buchfrage":    menuUpkeep,
+	"originale":    menuUpkeep,
 	"ordner":       menuUpkeep,
 	"regeln":       menuUpkeep,
 	"eintraege":    menuUpkeep,

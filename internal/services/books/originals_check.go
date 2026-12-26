@@ -97,6 +97,7 @@ func (s *Service) AskOriginals() error {
 		return nil // asked twice
 	}
 	s.backup.checked.set(Progress{})
+	s.backup.refused.Store(nil)
 	return s.backup.queue.Add(jobs.Job{Kind: askCheck, Run: s.checkOriginals})
 }
 
@@ -156,6 +157,7 @@ func (s *Service) checkOriginals(ctx context.Context) error {
 		}
 		s.backup.checked.step()
 	}
+	s.warm()
 	if unchecked > 0 {
 		return fmt.Errorf("%d originals not checked, the first: %w", unchecked, first)
 	}
@@ -205,8 +207,7 @@ type ordered struct {
 }
 
 // orderScan asks for a scan of a library a change ended in since its last one:
-// the one that is due may be hours away, or none is, as after retiring an
-// original. Once for each count of ended changes, which asked remembers. It is
+// the one that is due may be hours away, or none is. Once for each count of ended changes, which asked remembers. It is
 // errUnsettled once that scan is over and the library still behind.
 func (s *Service) orderScan(name string, asked map[string]ordered) error {
 	lib := s.shelves[name]

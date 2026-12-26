@@ -1,0 +1,206 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+
+	"kontor/internal/i18n"
+	"kontor/internal/model"
+	"kontor/internal/services/books"
+)
+
+// originalsPath is the page of the originals of the audiobooks (G-07).
+const originalsPath = "/wartung/originale"
+
+const (
+	// checkRun asks /stand for the check alone.
+	checkRun = "pruefen"
+	// refusedField says why a button did nothing.
+	refusedField = "grund"
+
+	nameField           = "name"
+	libraryField        = "bibliothek"
+	originalFolderField = "ordner"
+)
+
+// refusedAsked are the reasons a click is answered with, by their texts
+// originals.refused.<why>.
+var refusedAsked = map[string]error{
+	"notready": books.ErrNotReady,
+	"gone":     books.ErrNoOriginal,
+}
+
+func (s *server) originalsRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET "+originalsPath, s.originalsPage)
+	mux.HandleFunc("GET "+originalsPath+"/stand", s.originalsState)
+	mux.HandleFunc("POST "+originalsPath+"/pruefen", s.checkAll)
+	mux.HandleFunc("POST "+originalsPath+"/stopp", s.stopCheck)
+	mux.HandleFunc("POST "+originalsPath+"/wegraeumen", s.retire)
+}
+
+type originalsData struct {
+	books.Review
+	Rows  []books.Match // of Ready, those of this page
+	Cut   cut
+	Folds []originalFold
+	Care  string // address of the maintenance of the audiobooks
+	Why   string // why the last click did nothing
+	Total int
+}
+
+// originalFold is a folded group of originals with why each stays.
+type originalFold struct {
+	ID, Title string
+	Open      bool
+	Rows      []books.Match
+	Cut       cut
+}
+
+// originalGroups are the folded groups: the text of each and its field.
+var originalGroups = []struct {
+	title, field string
+	of           func(books.Review) []books.Match
+}{
+	{"originals.unchecked", "ungeprueft", func(r books.Review) []books.Match { return r.Unchecked }},
+	{"originals.unsure", "unsicher", func(r books.Review) []books.Match { return r.Unsure }},
+	{"originals.nobook", "ohne", func(r books.Review) []books.Match { return r.NoBook }},
+	{"originals.failed", "gefallen", func(r books.Review) []books.Match { return r.Failed }},
+}
+
+func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
+	review, err := s.books.Review()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
+	params := r.URL.Query()
+	data := originalsData{Review: review, Why: params.Get(refusedField)}
+	data.Rows, data.Cut = cutRows(params, pageField, listAnchor, review.Ready)
+	for _, group := range originalGroups {
+		all := group.of(review)
+		data.Total += len(all)
+		if len(all) == 0 {
+			continue
+		}
+		rows, part := cutRows(params, group.field, "#"+group.field, all)
+		data.Folds = append(data.Folds, originalFold{ID: group.field, Title: group.title, Open: params.Has(group.field), Rows: rows, Cut: part})
+	}
+	data.Total += len(review.Ready)
+	if _, known := refusedAsked[data.Why]; !known {
+		data.Why = ""
+	}
+	if names := s.books.Names(); len(names) > 0 {
+		data.Care = carePath(names[0])
+	}
+	s.render(w, r, "originale", "originals.title", data)
+}
+
+func (s *server) checkAll(w http.ResponseWriter, r *http.Request) {
+	if err := s.books.AskOriginals(); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, originalsPath, http.StatusSeeOther)
+}
+
+func (s *server) stopCheck(w http.ResponseWriter, r *http.Request) {
+	s.books.StopOriginals()
+	http.Redirect(w, r, originalsPath, http.StatusSeeOther)
+}
+
+// originalsState is how far the check is, or else whether backup is read or an
+// original is moved.
+func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
+	review, err := s.books.Review()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	out := scanState{Running: review.Reading || len(review.Moving) > 0}
+	if r.URL.Query().Has(checkRun) {
+		p := review.Checking
+		out = scanState{Running: p.Running, Read: p.Read, Total: p.Total, Err: p.Err}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(out)
+}
+
+// retire asks whether to move an original to the trash; only the form of that
+// question, sent with confirm, queues it.
+func (s *server) retire(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	name := r.PostFormValue(nameField)
+	shown := books.BookAt{Library: r.PostFormValue(libraryField), Folder: r.PostFormValue(originalFolderField)}
+	if r.PostFormValue("confirm") == confirmed {
+		s.toOriginals(w, r, s.books.AskRetire(name, shown))
+		return
+	}
+
+	match, err := s.books.Retirable(name)
+	if err != nil {
+		s.toOriginals(w, r, err)
+		return
+	}
+	s.render(w, r, "buchfrage", "nav.upkeep", askOriginal(match))
+}
+
+// toOriginals goes back to the list; a known reason is told there.
+func (s *server) toOriginals(w http.ResponseWriter, r *http.Request, err error) {
+	to := originalsPath
+	for why, known := range refusedAsked {
+		if errors.Is(err, known) {
+			to += "?" + url.Values{refusedField: {why}}.Encode()
+			err = nil
+		}
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
+}
+
+// bytesSaid is a size in the language of the page.
+type bytesSaid int64
+
+func (b bytesSaid) in(lang i18n.Lang) string { return size(lang, int64(b)) }
+
+// askOriginal is the question about one original.
+func askOriginal(match books.Match) question {
+	book := match.Books[0]
+	from := model.Place{Root: model.RootBackup, Rel: match.Name}.String()
+	return question{Title: say{Key: "originals.confirm", Args: []any{match.Name}},
+		Text:   joined{say{Key: "originals.confirm.book", Args: []any{book.Folder, bytesSaid(match.Size)}}},
+		Names:  []named{{Name: match.Name, From: from, To: model.Place{Root: model.RootTrash}.String()}},
+		Action: originalsPath + "/wegraeumen", Leave: originalsPath, Yes: "originals.yes", Risk: riskTrash, Safe: "originals.safe",
+		Fields: []formValue{{nameField, match.Name}, {libraryField, book.Library}, {originalFolderField, book.Folder}}}
+}
+
+// whyKept is why a folded original stays.
+func whyKept(lang i18n.Lang, m books.Match) string {
+	switch {
+	case m.Check == books.CheckFailed && m.Failed == model.CheckUnreadable:
+		return i18n.T(lang, "originals.failed.unreadable", m.File)
+	case m.Check == books.CheckFailed:
+		return i18n.T(lang, "originals.failed."+string(m.Failed))
+	case m.Why == "" && m.Check == books.CheckStale:
+		return i18n.T(lang, "originals.stale")
+	case m.Why == "":
+		return i18n.T(lang, "originals.new")
+	}
+	return i18n.T(lang, "originals.why."+string(m.Why))
+}
+
+// refusedText is why the last original was not moved, for the callout.
+func refusedText(lang i18n.Lang, one books.Refusal) string {
+	if one.Err != "" {
+		return one.Err
+	}
+	return i18n.T(lang, "originals.refused."+string(one.Why))
+}

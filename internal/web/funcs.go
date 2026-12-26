@@ -83,6 +83,8 @@ var funcs = template.FuncMap{
 	"fetchReason": fetchReason,
 	"leftovers":   books.LeftOvers,
 	"shelved":     libraryPlace,
+	"whyKept":     whyKept,
+	"refusedText": refusedText,
 	"hidden":      func(name string) bool { return strings.Contains("/"+name, "/.") },
 	"first":       func(names []string) []string { return names[:min(len(names), namesShown)] },
 	"others":      func(names []string) []string { return names[min(len(names), namesShown):] },

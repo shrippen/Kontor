@@ -76,6 +76,14 @@ func (r *Originals) Retired() ([]string, error) {
 	return out, rows.Err()
 }
 
+// Returned counts the originals an undo of any library has brought back.
+func (r *Originals) Returned() (out int64, err error) {
+	prefix := model.Place{Root: model.RootBackup}.String() // of Change.Folder
+	err = r.db.QueryRow("SELECT count(*) FROM changes WHERE kind = ? AND state = ? AND instr(folder, ?) = 1",
+		model.ChangeUndo, model.StateApplied, prefix).Scan(&out)
+	return out, err
+}
+
 // Put replaces an original.
 func (r *Originals) Put(one model.Original) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {

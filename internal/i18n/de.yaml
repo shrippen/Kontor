@@ -1303,3 +1303,58 @@ arrival.data.tracks.one: "1 Titel"
 arrival.data.tracks: "%s Titel"
 arrival.cover: Cover
 book.files: Audiodateien
+originals.title: Originale
+originals.sub: "Die Ausgangsdateien deiner Hörbücher"
+originals.check: Prüfen
+originals.stop: Abbrechen
+originals.of: "%s von %s"
+originals.looking: Die Prüfung läuft
+originals.reading: Die Originale werden gelesen
+originals.moving: Wird weggeräumt
+originals.done: Fertig
+originals.stopped: Abgebrochen.
+originals.ready: Bereit
+originals.noneready: Noch nichts bereit.
+originals.space: "Der Platz wird erst frei, wenn du den Papierkorb leerst."
+originals.readonly: "Zurzeit ändert Kontor nichts."
+originals.original: Original
+originals.size: Größe
+originals.move: In den Papierkorb
+originals.empty: "Hier erscheinen die Originale deiner Hörbücher. Gerade ist keines da."
+originals.noprogram: "Ohne ffmpeg kann Kontor nicht prüfen."
+originals.unchecked: Noch nicht geprüft
+originals.unsure: Unsicher
+originals.nobook: Kein Buch
+originals.failed: Durchgefallen
+originals.kept: "„%s“ bleibt."
+originals.confirm: "„%s“ in den Papierkorb legen?"
+originals.confirm.book: "Das Buch dazu ist %s. Das Original belegt %s."
+originals.yes: In den Papierkorb
+originals.safe: "Im Verlauf lässt sich das zurücknehmen, solange der Papierkorb nicht geleert ist."
+originals.new: Noch nicht geprüft
+originals.stale: Seit der Prüfung geändert
+originals.failed.length: Das Buch ist nicht so lang wie das Original
+originals.failed.unreadable: "Nicht lesbar: %s"
+originals.refused.changed: "Seit der Prüfung hat sich etwas geändert. Prüfe neu."
+originals.refused.notready: "Es ist nicht mehr bereit."
+originals.refused.busy: "Gerade wird gelesen oder geändert. Versuch es gleich noch einmal."
+originals.refused.gone: "Dieses Original gibt es nicht mehr."
+originals.why.noaudio: Keine Audiodatei darin
+originals.why.nobook: Kein Buch mit passendem Namen oder passender Länge
+originals.why.shut: Kontor darf nicht alles darin lesen
+originals.why.odd: Darin liegt eine Verknüpfung oder Ähnliches
+originals.why.own: Darin liegt eine halb geschriebene Datei von Kontor
+originals.why.broken: Eine Audiodatei lässt sich nicht lesen
+originals.why.unheard: Eine Datei könnte Ton enthalten, den Kontor nicht hört
+originals.why.mixed: Die Dateien nennen mehrere Bücher
+originals.why.length: Der Name passt, die Länge nicht
+originals.why.estimated: Die Länge ist nur geschätzt. Prüfen misst sie
+originals.why.nom4b: Das Buch dieses Namens ist keine einzelne m4b
+originals.why.noproof: Nur die Länge passt
+originals.why.conflict: Die Angaben weisen auf ein anderes Buch oder eine andere Ausgabe
+originals.why.books: Mehrere Bücher passen
+originals.why.namesakes: Nur Autor und Titel passen, und andere heißen auch so
+originals.why.originals: Mehrere Originale passen zu dem Buch
+originals.why.libraries: Die Bibliotheken sind noch nicht ganz gelesen
+originals.why.backup: Die Originale sind noch nicht gelesen
+originals.why.unread: Eine Datei verschwand beim Lesen

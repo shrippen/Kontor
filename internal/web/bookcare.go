@@ -15,6 +15,7 @@ func carePath(library string) string { return shelfPath(library) + "/wartung" }
 type careData struct {
 	Library  string
 	Empty    bool // no book was read yet
+	Backup   bool // there are originals to look after
 	Gaps     model.Gaps
 	Hints    int
 	Blocks   []books.Block // what holds the inbox
@@ -59,7 +60,7 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 	for i := range hints {
 		byKind[hints[i].Kind] = append(byKind[hints[i].Kind], i)
 	}
-	data := careData{Library: name, Gaps: gaps, Hints: len(hints), Findings: findings(model.BookHintKinds, byKind)}
+	data := careData{Library: name, Backup: s.books.HasOriginals(), Gaps: gaps, Hints: len(hints), Findings: findings(model.BookHintKinds, byKind)}
 	if len(hints) == 0 {
 		cards, err := s.books.Cards(name)
 		if err != nil {

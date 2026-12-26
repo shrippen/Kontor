@@ -515,6 +515,7 @@ func readRules(set settings.Settings) (prepare.Rules, error) {
 // counts anew after each beat of pulse.
 func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	a.library.UseJobs(a.examples, pulse.Beat)
+	a.books.UseBeat(pulse.Beat)
 	counts := menu.New(pulse, menu.Sources{
 		Inbox:  []menu.Counter{a.inbox.Waiting, a.books.Waiting},
 		News:   []menu.Counter{a.artists.Fresh},

@@ -19,7 +19,7 @@ import (
 )
 
 // ErrNoBackup means kontor.yaml names no folder of originals.
-var ErrNoBackup = errors.New("no folder of originals")
+var ErrNoBackup = model.NotFound("no folder of originals")
 
 // errNoneLeft means that backup lost at once all the originals that are known,
 // and not by Kontor: another disk, or one not mounted, in its place.
@@ -40,6 +40,16 @@ type backup struct {
 	raw func(context.Context, files.Folders, model.Place) error
 	// rescan orders the scan of a library; nil: nobody reads them
 	rescan func(library string)
+
+	last    atomic.Pointer[moves] // by the last scan that ended with all read
+	refused atomic.Pointer[Refusal]
+	kept    matchCache
+}
+
+// moves is what the changes had done to backup when a scan began.
+type moves struct {
+	retired  map[string]int // how often each name was retired
+	returned int64          // originals an undo brought back
 }
 
 // UseOriginals has the originals in backup read and matched with the books.
@@ -59,6 +69,11 @@ func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 	defer s.backup.turn.Unlock()
 
 	run := s.backup.begun.Add(1)
+	// Asked first: what a change does during the scan is not in it.
+	before, err := s.backup.changed()
+	if err != nil {
+		return 0, err
+	}
 	now, err := scan.Originals(ctx, s.backup.folders, model.RootBackup)
 	if err != nil {
 		return 0, err
@@ -70,21 +85,21 @@ func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 	if err := s.backup.stillThere(stored, now); err != nil {
 		return 0, err
 	}
-	before := map[string]model.Original{}
+	known := map[string]model.Original{}
 	for _, one := range stored {
-		before[one.Name] = one
+		known[one.Name] = one
 	}
 
 	for _, one := range now {
-		known, ok := before[one.Name]
-		delete(before, one.Name)
-		if ok && unchanged(known, one) {
+		was, ok := known[one.Name]
+		delete(known, one.Name)
+		if ok && unchanged(was, one) {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
 			return read, err
 		}
-		if one, err = s.backup.take(known, one); err != nil {
+		if one, err = s.backup.take(was, one); err != nil {
 			return read, err
 		}
 		if err := s.backup.store.Put(one); err != nil {
@@ -94,14 +109,42 @@ func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 	}
 
 	var gone []string
-	for name := range before {
+	for name := range known {
 		gone = append(gone, name)
 	}
 	if err := s.backup.store.Drop(gone); err != nil {
 		return read, err
 	}
+	s.backup.last.Store(&before)
 	s.backup.done.Store(run)
 	return read, nil
+}
+
+func (b *backup) changed() (out moves, err error) {
+	names, err := b.store.Retired()
+	if err != nil {
+		return out, err
+	}
+	out.retired = map[string]int{}
+	for _, name := range names {
+		out.retired[name]++
+	}
+	out.returned, err = b.store.Returned()
+	return out, err
+}
+
+// present leaves out the originals that were retired since the last scan: the
+// catalogue still has them, backup does not.
+func (b *backup) present(list []Match) ([]Match, error) {
+	now, err := b.changed()
+	if err != nil {
+		return nil, err
+	}
+	var then map[string]int
+	if last := b.last.Load(); last != nil {
+		then = last.retired
+	}
+	return slices.DeleteFunc(slices.Clone(list), func(one Match) bool { return now.retired[one.Name] > then[one.Name] }), nil
 }
 
 // whole gives the number of the scans so far and whether the last of them ended
@@ -228,17 +271,6 @@ func (b *backup) read(one model.Original) (model.Original, error) {
 		one.Files = append(one.Files, model.OriginalFile{File: file})
 	}
 	return one, nil
-}
-
-// Originals says of each original of the last scan which book of which library
-// it is the source of, and what checking the two found. It reads the database
-// alone.
-func (s *Service) Originals() ([]Match, error) {
-	if s.backup == nil {
-		return nil, ErrNoBackup
-	}
-	found, err := s.compare()
-	return found.matches, err
 }
 
 // compared is what the database has of the originals and the books, and what
