@@ -55,20 +55,6 @@ func (m memory) since(now time.Time) repos.Since {
 	return repos.Since{Found: now.Add(-m.found), Missed: now.Add(-m.missed)}
 }
 
-// Remember keeps what MusicBrainz, LRCLIB, Last.fm and AcoustID answer in store
-// (A-14): an answer for found, "nothing there" for missed. Call it before use.
-func (s *Service) Remember(store *repos.Answers, found, missed time.Duration) {
-	s.memory = memory{store: store, found: found, missed: missed}
-}
-
-// Forget deletes the answers that expired.
-func (s *Service) Forget() error {
-	if s.memory.store == nil {
-		return nil
-	}
-	return s.memory.store.Expire(s.memory.since(time.Now()))
-}
-
 // question is one request to a service.
 type question struct {
 	service, request string

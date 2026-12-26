@@ -31,10 +31,6 @@ var manyArtists = []string{"various artists", "various", soundtrack}
 // back in another order, and the import would be refused.
 var oneGenre = []string{".wma"}
 
-// UseGenres has every import ask for the genres of tracks without one
-// (E-17). Call it before the first preview.
-func (s *Service) UseGenres(genres Genres) { s.genres = genres }
-
 // classify adds genres to the wishes of the tracks without one, as the
 // owner's rules allow: one question for the album, the same answer for all.
 // A failure other than a cancel is only logged: genres are not worth holding

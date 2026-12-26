@@ -20,10 +20,6 @@ const (
 	waitBatch = 10
 )
 
-// errNoNames means MusicBrainz cannot be asked for the folder; the owner
-// can still name a release.
-var errNoNames = errors.New("the tags name no album or no artist")
-
 // waits says whether an inbox folder lies in prepare.
 func waits(folder string) bool { return strings.HasPrefix(folder, waitLane+"/") }
 

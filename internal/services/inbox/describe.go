@@ -23,13 +23,6 @@ type Keys interface {
 	Key(ctx context.Context, file string) (string, error)
 }
 
-// UseTempo has every import find the tempo of tracks without one (E-17).
-// Call it before the first preview, as UseKeys.
-func (s *Service) UseTempo(tempo Tempo) { s.tempo = tempo }
-
-// UseKeys has every import find the key of tracks without one (E-17).
-func (s *Service) UseKeys(keys Keys) { s.keys = keys }
-
 // describe adds tempo and key to the wishes where a track has none, as the
 // owner's rules allow.
 func (s *Service) describe(ctx context.Context, wishes []plan.Wish) error {

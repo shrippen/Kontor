@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"kontor/internal/files"
-	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
 )
@@ -199,11 +198,6 @@ func settled(f model.Found, current map[string]model.Found, now time.Time, quiet
 // release only the sound told, with tags that name no album or artist.
 func isSure(f model.Found, sure int) bool {
 	return len(f.Candidates) > 0 && sureOne(f.Candidates[0], sure)
-}
-
-// sureOne says whether one release is sure.
-func sureOne(c model.Candidate, sure int) bool {
-	return c.Unscored == "" && c.Missing == 0 && !c.Untold && match.Sure(c.Match, sure)
 }
 
 // importOne imports one album as a release, or with its own tags when

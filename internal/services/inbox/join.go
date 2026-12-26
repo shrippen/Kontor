@@ -31,13 +31,6 @@ var (
 	ErrElsewhere = errors.New("the new tracks would not go into the album's folder")
 )
 
-// PreviewJoin is Preview that copies only the tracks the album lacks, the
-// one the page of the inbox names for the folder, into its folder (E-10).
-// For the owner, with the conditions of PreviewReplace.
-func (s *Service) PreviewJoin(ctx context.Context, folder, releaseID string) (Preview, error) {
-	return s.previewThere(ctx, folder, releaseID, PreviewJoin)
-}
-
 // joined is the album of the library an import adds tracks to. A nil one
 // stands for an import that makes its own folder.
 type joined struct {

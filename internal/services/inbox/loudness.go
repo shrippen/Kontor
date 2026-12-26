@@ -14,10 +14,6 @@ type Meter interface {
 	Measure(ctx context.Context, file string) (model.Loudness, error)
 }
 
-// UseMeter has every import measure its tracks (E-17). Call it before
-// the first preview.
-func (s *Service) UseMeter(meter Meter) { s.meter = meter }
-
 // louden adds the loudness tags to the wishes, as the owner's rules allow.
 func (s *Service) louden(ctx context.Context, wishes []plan.Wish, gains plan.Gains) error {
 	if s.meter == nil {

@@ -47,12 +47,6 @@ type prints struct {
 	refused atomic.Bool   // the keys are: nothing more is asked until Kontor restarts
 }
 
-// UseFingerprint has a search ask by the sound of the files when their tags
-// lead to no sure release (E-16). Call it before the first search.
-func (s *Service) UseFingerprint(printer Printer, finder Finder) {
-	s.prints = &prints{printer: printer, finder: finder, slots: make(chan struct{}, printedAtOnce)}
-}
-
 // heardCandidates returns the releases the sound of a folder points to and
 // the scored candidates lack, scored like those. None when one of them is
 // sure already or the folder is a bootleg or too large. unheard says the sound
