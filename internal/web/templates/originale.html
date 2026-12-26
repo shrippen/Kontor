@@ -21,7 +21,7 @@
 <script src="/static/kontor.js" defer></script>{{end}}
 {{with .Checking.Err}}<p class="callout callout-warn" role="status">{{t $l "history.refused" .}}</p>{{end}}
 {{if and .Checking.Total (lt .Checking.Read .Checking.Total) (not .Checking.Err)}}<p class="callout" role="status">{{t $l "originals.stopped"}}</p>{{end}}
-<form method="post" action="/wartung/originale/pruefen" class="btn-row"><button class="btn btn-accent"{{if not .CanCheck}} disabled{{end}}>{{t $l "originals.check"}}</button></form>
+<form method="post" action="/wartung/originale/pruefen" class="btn-row">{{/* One button is yellow: that for the trash, where it is shown. */}}<button class="btn {{if and .CanMove .Ready (not .Run.Running)}}btn-outline{{else}}btn-accent{{end}}"{{if not .CanCheck}} disabled{{end}}>{{t $l "originals.check"}}</button></form>
 {{end}}
 
 {{if .Total}}<section id="liste">
@@ -35,7 +35,7 @@
     <tbody>{{range $i, $row := .Rows}}{{$b := index .Books 0}}<tr><td data-label="{{t $l "originals.original"}}">{{if $.Data.CanMove}}{{template "check" (list "buch" .Pick (not $.Data.None) .Name)}}{{else}}{{.Name}}{{end}}</td><td data-label="{{t $l "care.book"}}"><a href="{{bookURL $b.Library $b.Folder}}">{{$b.Folder}}</a></td><td class="num" data-label="{{t $l "originals.size"}}">{{size $l .Size}}</td>
       <td>{{if index $.Data.Moving .Name}}<span class="pill" data-state="run">{{t $l "originals.moving"}}</span>{{else}}<button type="submit" form="einzeln-{{$i}}" class="btn btn-outline btn-sm"{{if not $.Data.CanMove}} disabled{{end}}>{{t $l "originals.move"}}<span class="sr-only">: {{.Name}}</span></button>{{end}}</td></tr>{{end}}</tbody>
   </table></div>
-  {{if and .CanMove .Long}}<div class="btn-row"><button class="btn btn-accent" name="confirm" value="" data-count="{{t $l "originals.pick.count" "%s"}}">{{t $l "originals.move"}}</button></div>{{end}}</form>
+  {{if and .CanMove .Long}}<div class="btn-row"><button class="btn btn-outline" name="confirm" value="" data-count="{{t $l "originals.pick.count" "%s"}}">{{t $l "originals.move"}}</button></div>{{end}}</form>
   {{range $i, $row := .Rows}}{{$b := index .Books 0}}<form method="post" action="/wartung/originale/wegraeumen" id="einzeln-{{$i}}"><input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="bibliothek" value="{{$b.Library}}"><input type="hidden" name="ordner" value="{{$b.Folder}}"></form>{{end}}{{template "beside-pages" (list $l .Cut)}}
   {{else}}<p class="sub">{{t $l "originals.noneready"}}</p>{{end}}
 </section>

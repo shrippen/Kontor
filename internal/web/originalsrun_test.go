@@ -179,3 +179,21 @@ func TestOriginalsRunAndBack(t *testing.T) {
 	ask.yes(t, s.server, there)
 	shows("Durchgang zurückgenommen: 1 von 1.")
 }
+
+// One button of the page is yellow: that for the trash if something is ready,
+// else the check.
+func TestOriginalsOneYellow(t *testing.T) {
+	const check, outlined = `class="btn btn-accent">Prüfen<`, `class="btn btn-outline">Prüfen<`
+	for mode, ready := range map[writing]string{readWrite: outlined, readOnly: check} {
+		s := originalsPages(t, waitingDecoder{}, mode, nil)
+		says(t, s.server, originalsPage, check)
+		for i := range 250 {
+			s.stored(t, fmt.Sprintf("Book %04d", i), time.Hour+time.Duration(i)*time.Minute, 0, model.CheckPassed)
+		}
+		_, body := get(t, s.server, originalsPage, "de")
+		yellow := strings.Count(body, "btn-accent")
+		if !strings.Contains(body, ready) || yellow != 1 {
+			t.Errorf("%s: %d yellow", mode, yellow)
+		}
+	}
+}
