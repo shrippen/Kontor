@@ -104,13 +104,21 @@ func heardBefore(before model.Found, candidates []model.Candidate) []model.Candi
 // keepHeard adds to the candidates of a folder of so many tracks what an
 // earlier search heard, for one that could not ask about the sound.
 func keepHeard(f *model.Found, before model.Found, candidates []model.Candidate, tracks int) []model.Candidate {
+	// The wider search may now find what was heard: that stays confirmed.
+	for i, c := range candidates {
+		known := func(old model.Candidate) bool {
+			return old.ReleaseID == c.ReleaseID && old.ByFingerprint && !old.Untold
+		}
+		if c.Wide && slices.ContainsFunc(before.Candidates, known) {
+			candidates[i].Wide, candidates[i].ByFingerprint = false, true
+		}
+	}
 	kept := heardBefore(before, candidates)
-	if len(kept) == 0 {
-		return candidates
+	if len(kept) > 0 {
+		f.Problem = "" // only the names were missing
 	}
 	candidates = append(candidates, kept...)
 	prepare.Rank(candidates, tracks)
-	f.Problem = "" // only the names were missing
 	return candidates
 }
 

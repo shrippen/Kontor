@@ -272,6 +272,9 @@ func details(c model.Candidate) string {
 	if label := strings.TrimSpace(c.Label + " " + c.CatalogNumber); label != "" {
 		out += ", " + label
 	}
+	if c.Wide {
+		out += ", found by the wider search only"
+	}
 	if c.Unscored != "" {
 		out += ", not scored: " + c.Unscored
 	}

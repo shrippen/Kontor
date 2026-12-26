@@ -95,14 +95,21 @@ func (p *Planner) Look(ctx context.Context, folder string, source string, unread
 }
 
 // Rank sorts the candidates for a folder of so many tracks: best match first,
-// the unscored last. The score counts no missing or extra track, so among
+// the unscored last, before them what only the wider search guessed: it must
+// not hide what the sound or a link says. The score counts no missing or extra track, so among
 // equals the closer number of tracks wins: for 12 files the album of 12 before
 // the deluxe edition of 27. Then the one its source names.
 func Rank(candidates []model.Candidate, have int) {
 	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
 		unscored := func(c model.Candidate) int { return min(len(c.Unscored), 1) }
+		guessed := func(c model.Candidate) int {
+			if c.Wide {
+				return 1
+			}
+			return 0
+		}
 		off := func(c model.Candidate) int { return max(c.Tracks-have, have-c.Tracks) }
-		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
+		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(guessed(a), guessed(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
 	})
 }
 

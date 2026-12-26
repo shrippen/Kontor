@@ -129,6 +129,7 @@ func states() []state {
 		{name: "sure", pass: true, button: true},
 		{name: "below sure", arrange: changed(func(f *model.Found) { best(f).Match = 0.5 }), button: true, why: doubtUnsure},
 		{name: "told by sound only", arrange: changed(func(f *model.Found) { best(f).Untold = true }), button: true, why: doubtUnsure},
+		{name: "found by the wider search only", arrange: changed(func(f *model.Found) { best(f).Wide = true }), button: true, why: doubtUnsure},
 		// A pass searches a moved folder first, and then imports it.
 		{name: "moved, not searched", arrange: changed(func(f *model.Found) { f.Tries = unsearched }), pass: true, button: true},
 		{name: "written to", arrange: writtenTo, loud: true},
