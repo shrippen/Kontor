@@ -1,6 +1,7 @@
 package books
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -37,6 +38,9 @@ var (
 	ErrNoDecoder = errors.New("originals cannot be checked: ffmpeg is missing")
 	// errUnsettled means that nothing can be sure as long as not all is read.
 	errUnsettled = errors.New("nothing to check while not all is read")
+	// errRaw means that the disk does not give the bytes of a file, as with a
+	// bad sector.
+	errRaw = errors.New("the file cannot be read")
 	// errNoBooks means that a library lost all it had, as a disk not mounted.
 	errNoBooks = errors.New("the library is empty; is it mounted?")
 )
@@ -108,8 +112,9 @@ func (s *Service) Checking() Progress {
 	return out
 }
 
-// checkOriginals is the job. An error is one of all the run, never of a file
-// that is damaged.
+// checkOriginals is the job. A damaged file is no error. A file the disk does
+// not give leaves its original unchecked and is told at the end; any other
+// error ends the run.
 func (s *Service) checkOriginals(ctx context.Context) error {
 	if _, err := s.ScanOriginals(ctx); err != nil {
 		return err
@@ -129,11 +134,20 @@ func (s *Service) checkOriginals(ctx context.Context) error {
 	}
 
 	s.backup.checked.set(Progress{Total: len(todo)})
+	var first error
+	unread := 0
 	for _, name := range todo {
-		if err := s.checkOne(ctx, name); err != nil {
+		err := s.checkOne(ctx, name)
+		switch {
+		case errors.Is(err, errRaw):
+			first, unread = cmp.Or(first, err), unread+1
+		case err != nil:
 			return err
 		}
 		s.backup.checked.step()
+	}
+	if unread > 0 {
+		return fmt.Errorf("%d originals not checked, the first: %w", unread, first)
 	}
 	return nil
 }
@@ -237,11 +251,32 @@ func (s *Service) decode(ctx context.Context, folders files.Folders, place model
 	}
 
 	// ffmpeg says the same of a damaged file and of a disk that fails.
-	err = scan.ReadThrough(folders, place)
+	err = s.backup.raw(folders, place)
 	if errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist) {
-		err = nil // of this file; one that is gone is noticed afterwards
+		return 0, nil // of this file; one that is gone is noticed afterwards
 	}
-	return 0, err
+	if err == nil {
+		return 0, nil
+	}
+
+	// One file, or all of the disk?
+	if gone := mounted(folders, place.Root); gone != nil {
+		return 0, gone
+	}
+	return 0, fmt.Errorf("%w: %s: %w", errRaw, abs, err)
+}
+
+// mounted says whether the folder of a library or of backup still has anything
+// in it.
+func mounted(folders files.Folders, root model.Root) error {
+	dirs, loose, _, err := scan.Level(folders, model.Place{Root: root, Rel: "."})
+	if err != nil || len(dirs)+len(loose) > 0 {
+		return err
+	}
+	if root == model.RootBackup {
+		return errNoneLeft
+	}
+	return errNoBooks
 }
 
 // meant is the one book to compare a measured original with: the one that fits
@@ -335,11 +370,7 @@ func (l *shelf) soundNow(ctx context.Context, folder string) ([]model.File, erro
 	if len(out) > 0 {
 		return out, nil
 	}
-	dirs, loose, _, err := scan.Level(l.Folders, model.Place{Root: model.RootLibrary, Rel: "."})
-	if err == nil && len(dirs)+len(loose) == 0 {
-		err = errNoBooks
-	}
-	return nil, err
+	return nil, mounted(l.Folders, model.RootLibrary)
 }
 
 // soundOf are the audio files among the files of a book, by name.

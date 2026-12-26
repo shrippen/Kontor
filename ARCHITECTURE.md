@@ -171,7 +171,8 @@ edit, cover, lyrics, moving folders, undo):
   `cmd/kontor`. Queues of their own have: `watch`, so its requests run while read-only and delay no
   import; the example of the path rules; and `books`, as joining takes long, with a further one for
   what it asks of Audible and MusicBrainz, one for what is put right on the shelf, one for the
-  looks around the books and one for the check of the originals. The limit of one request per second to MusicBrainz holds per process.
+  looks around the books and one for the check of the originals. The limit of one request per
+  second to MusicBrainz holds per process.
 - The list of runs is in `serve` (`cmd/kontor/main.go`), not in `cmd/kontor/jobs.go` as "Layers"
   says; that file holds their functions.
 - Of the books on the shelf `books` only saves `desc.txt` anew and moves folders.

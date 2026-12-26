@@ -36,11 +36,13 @@ type backup struct {
 	decoder Decoder // nil: the program is missing
 	queue   *jobs.Queue
 	checked progress // of the run that checks, see originals_check.go
+	// raw reads a file as it is, without decoding; a test may have it fail.
+	raw func(files.Folders, model.Place) error
 }
 
 // UseOriginals has the originals in backup read and matched with the books.
 func (s *Service) UseOriginals(store *repos.Originals, folders files.Folders) {
-	s.backup = &backup{store: store, folders: folders}
+	s.backup = &backup{store: store, folders: folders, raw: scan.ReadThrough}
 }
 
 // ScanOriginals reads every original that is new, has changed or could not be

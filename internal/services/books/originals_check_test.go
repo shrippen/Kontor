@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/files"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/services/jobs"
 )
@@ -320,6 +322,55 @@ func TestCheckNoDisk(t *testing.T) {
 		if checks, err := s.backup.store.Checks(); err != nil || len(checks) != 0 {
 			t.Errorf("%s gone: %+v, %v", root, checks, err)
 		}
+	}
+}
+
+// A file the disk does not give leaves its original unchecked; the others are
+// checked, and the run says so at its end.
+func TestCheckBadSector(t *testing.T) {
+	s, _, library, backup := checking(t)
+	sea := []string{"-metadata", "album=Sea"}
+	noise(t, filepath.Join(library, checkedBook), "12", "12")
+	noise(t, filepath.Join(library, "Ann Lee/Sea/Sea.m4b"), "8", "8", sea...)
+	noise(t, filepath.Join(backup, partOne), "12", "12")
+	noise(t, filepath.Join(backup, "Sea/1.mp3"), "8", "8", sea...)
+	scanned(t, s, Result{Books: 2, Read: 2})
+	damage(t, filepath.Join(backup, partOne))
+
+	sector := errors.New("input/output error")
+	s.backup.raw = func(folders files.Folders, place model.Place) error {
+		if place.Rel == partOne {
+			return sector
+		}
+		return scan.ReadThrough(folders, place)
+	}
+	err := s.checkOriginals(context.Background())
+	if !errors.Is(err, sector) || !strings.Contains(err.Error(), partOne) || !strings.Contains(err.Error(), "1 original") {
+		t.Errorf("run: %v", err)
+	}
+
+	found, err := s.Originals()
+	if err != nil || len(found) != 2 || found[0].Check != CheckNone || !found[1].MayGo() {
+		t.Errorf("%+v, %v", found, err)
+	}
+	if got := s.Checking(); got.Read != 2 || got.Total != 2 {
+		t.Errorf("progress: %+v", got)
+	}
+}
+
+// A disk that fails for all ends the run at once.
+func TestCheckDeadDisk(t *testing.T) {
+	s, _, library, backup := checking(t)
+	fogParted(t, s, library, backup, "12")
+	damage(t, filepath.Join(backup, partOne))
+	s.backup.raw = func(files.Folders, model.Place) error {
+		if err := os.RemoveAll(filepath.Join(backup, "Fog")); err != nil {
+			t.Fatal(err)
+		}
+		return errors.New("transport endpoint is not connected")
+	}
+	if err := s.checkOriginals(context.Background()); !errors.Is(err, errNoneLeft) {
+		t.Errorf("run: %v", err)
 	}
 }
 
