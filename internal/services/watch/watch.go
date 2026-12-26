@@ -41,13 +41,13 @@ const (
 
 var (
 	// ErrID means the text is no MusicBrainz ID.
-	ErrID = errors.New("not a MusicBrainz ID")
+	ErrID = model.BadInput("not a MusicBrainz ID")
 	// ErrSince means the day of a profile is none.
-	ErrSince = errors.New("the day must be given like 2026-12-23")
+	ErrSince = model.BadInput("the day must be given like 2026-12-23")
 	// ErrChoice means a mode or quality of a profile there is not.
-	ErrChoice = errors.New("no such choice for new releases")
+	ErrChoice = model.BadInput("no such choice for new releases")
 	// ErrQuery means a search without a name.
-	ErrQuery = errors.New("a search needs a name")
+	ErrQuery = model.BadInput("a search needs a name")
 )
 
 // defaultKinds are what is watched for at first. A label or series is often

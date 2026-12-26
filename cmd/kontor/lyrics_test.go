@@ -16,7 +16,7 @@ import (
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
-	"kontor/internal/services/inbox"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
 )
 
@@ -76,11 +76,11 @@ func lyricsApp(t *testing.T, folders files.Folders, fake *fakeLRCLIB, on bool) *
 	if err != nil {
 		t.Fatal(err)
 	}
-	var words inbox.Lyrics
+	var words prepare.Lyrics
 	if on {
 		words = lyrics.New(&http.Client{Transport: redirect{to}})
 	}
-	a.inbox = inbox.New(folders, nil, words, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
+	a.newInbox(folders, nil, words, repos.NewMatches(a.db), rules)
 	return a
 }
 

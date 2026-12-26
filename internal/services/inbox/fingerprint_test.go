@@ -12,8 +12,17 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/repos"
 	"kontor/internal/services/change"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
+)
+
+// As prepare has them: the most files a folder may hold to be asked about,
+// and how many are decoded at a time.
+const (
+	mostPrinted   = 40
+	printedAtOnce = 2
 )
 
 // ferry is the release "Night Ferry" by Test Duo of two tracks.
@@ -61,7 +70,7 @@ func newEars(t *testing.T) (*waitWorld, *ears) {
 	}
 	w.answers = map[string]string{"/release/" + ferry: string(data)}
 	e := &ears{}
-	w.UseFingerprint(e, e)
+	w.prep.UseFingerprint(e, e)
 	return w, e
 }
 
@@ -135,7 +144,7 @@ func TestFingerprintFails(t *testing.T) {
 	w.files(t, "preview/Fog", 1, func(int) model.Tags { return model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}} })
 	w.pass(t, time.Now().Add(time.Minute))
 
-	if row := w.row(t, "preview/Bare"); row.Problem != errNoNames.Error() {
+	if row := w.row(t, "preview/Bare"); row.Problem != prepare.ErrNoNames.Error() {
 		t.Errorf("row %+v", row)
 	}
 	if row := w.row(t, "preview/Fog"); row.Problem != "" || row.Searched.IsZero() {
@@ -159,18 +168,18 @@ func TestFingerprintOutage(t *testing.T) {
 
 	e.err = nil
 	asked := e.lookups
-	w.pass(t, now.Add(unheardAgain-time.Minute))
+	w.pass(t, now.Add(prepare.UnheardAgain-time.Minute))
 	if e.lookups != asked {
 		t.Errorf("%d lookups too early", e.lookups-asked)
 	}
-	w.pass(t, now.Add(unheardAgain))
+	w.pass(t, now.Add(prepare.UnheardAgain))
 	for _, folder := range []string{"preview/Bare", "prepare/Bare", "preview/Fog"} {
 		row := w.row(t, folder)
 		if len(row.Candidates) != 1 || row.Problem != "" || row.Unheard || row.Tries != 1 {
 			t.Errorf("%s: %+v", folder, row)
 		}
 	}
-	if n := w.pass(t, now.Add(2*unheardAgain)); n != 0 {
+	if n := w.pass(t, now.Add(2*prepare.UnheardAgain)); n != 0 {
 		t.Errorf("%d requests once all are known", n)
 	}
 }
@@ -184,15 +193,15 @@ func TestFingerprintRefused(t *testing.T) {
 	w.files(t, "preview/Other", 1, nil)
 	now := time.Now().Add(time.Minute)
 	for i := range 3 {
-		w.pass(t, now.Add(time.Duration(i)*unheardAgain))
+		w.pass(t, now.Add(time.Duration(i)*prepare.UnheardAgain))
 	}
 	if e.lookups != 1 {
 		t.Errorf("%d lookups with a refused key", e.lookups)
 	}
 
 	e.err = nil
-	w.UseFingerprint(e, e)
-	w.pass(t, now.Add(3*unheardAgain))
+	w.prep.UseFingerprint(e, e)
+	w.pass(t, now.Add(3*prepare.UnheardAgain))
 	for _, folder := range []string{"preview/Bare", "preview/Other"} {
 		if row := w.row(t, folder); len(row.Candidates) != 1 {
 			t.Errorf("%s: %+v", folder, row)
@@ -207,7 +216,7 @@ func TestFingerprintKept(t *testing.T) {
 	now := time.Now().Add(time.Minute)
 	w.pass(t, now)
 
-	w.prints.refused.Store(true)
+	w.deafen()
 	w.pass(t, now.Add(25*time.Hour))
 	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem != "" || row.Tries != 2 || e.lookups != 1 {
 		t.Errorf("%d lookups, row %+v", e.lookups, row)
@@ -226,7 +235,7 @@ func TestFingerprintMoved(t *testing.T) {
 	now := time.Now().Add(time.Minute)
 	w.pass(t, now)
 
-	w.prints.refused.Store(true)
+	w.deafen()
 	for _, folder := range []string{"prepare/Bare", "prepare/More"} {
 		move := ask{kind: askMove, folder: folder, lane: previewLane}
 		if err := w.shelveLocked(context.Background(), w.row(t, folder), move); err != nil {
@@ -263,7 +272,7 @@ func heardSure(t *testing.T) (*waitWorld, time.Time) {
 		t.Fatalf("not sure by sound: %+v", row)
 	}
 
-	w.prints.refused.Store(true)
+	w.deafen()
 	return w, now
 }
 
@@ -398,7 +407,7 @@ func TestFingerprintMovedAsk(t *testing.T) {
 // learn of it.
 func TestFingerprintLearnt(t *testing.T) {
 	w, e := newEars(t)
-	w.memory.missed = time.Nanosecond
+	w.prep.Remember(repos.NewAnswers(w.db), 24*time.Hour*365, time.Nanosecond)
 	e.unknown = true
 	w.files(t, "prepare/Bare", 1, nil)
 	now := time.Now().Add(time.Minute)

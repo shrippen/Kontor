@@ -11,6 +11,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
 )
 
 // declared reads the reasons warn.go declares; the excused ones follow them in
@@ -133,10 +134,10 @@ func TestFulls(t *testing.T) {
 // What an import left behind on purpose is no failed try.
 func TestAttempted(t *testing.T) {
 	for problem, want := range map[string]bool{
-		"import: no space": true,
-		"preview: gone":    true,
-		leftProblem:        false,
-		errNoNames.Error(): false,
+		"import: no space":         true,
+		"preview: gone":            true,
+		leftProblem:                false,
+		prepare.ErrNoNames.Error(): false,
 	} {
 		if got := (Result{Found: model.Found{Problem: problem}}).Attempted(); got != want {
 			t.Errorf("%q: attempted %v", problem, got)

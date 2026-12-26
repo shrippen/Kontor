@@ -7,6 +7,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"syscall"
 	"unicode"
 	"unicode/utf8"
 
@@ -22,6 +23,8 @@ var (
 	ErrBadName = errors.New("this name cannot be used in the inbox")
 	// ErrNoMusic means no audio file came.
 	ErrNoMusic = errors.New("there is no music among the files")
+	// ErrNoRoom means the disk of the inbox is full.
+	ErrNoRoom = errors.New("there is no room left in the inbox")
 )
 
 // Upload is one file from the browser. Path is its name, with the folder
@@ -59,13 +62,25 @@ func (s *Service) Take(lane, name string, next func() (Upload, error)) (string, 
 	if name == "" {
 		return "", ErrNoName
 	}
-	if strings.Contains(name, "/") || !usable(name) || hidden(name) || s.rules.forBooks(lane+"/"+name) {
+	if strings.Contains(name, "/") || !usable(name) || hidden(name) || s.rules.ForBooks(lane+"/"+name) {
 		return "", fmt.Errorf("%w: %q", ErrBadName, name)
 	}
 
 	to := model.Place{Root: model.RootInbox, Rel: lane + "/" + name}
 	err = s.changes.Receive(to, func(put change.Put) error { return putAll(put, chosen, file, next) })
-	return to.Rel, err
+	return to.Rel, ofDisk(err)
+}
+
+// ofDisk names what the file system refused an upload for, so that a page
+// need not know its errors.
+func ofDisk(err error) error {
+	if errors.Is(err, syscall.ENAMETOOLONG) {
+		return fmt.Errorf("%w: %w", ErrBadName, err)
+	}
+	if errors.Is(err, syscall.ENOSPC) {
+		return fmt.Errorf("%w: %w", ErrNoRoom, err)
+	}
+	return err
 }
 
 // putAll puts the first file and those that follow, without the folder

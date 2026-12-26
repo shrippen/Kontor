@@ -9,18 +9,19 @@ package jobs
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"slices"
 	"sync"
 	"sync/atomic"
+
+	"kontor/internal/model"
 )
 
 // Limit is how many jobs wait for the one that runs.
 const Limit = 16
 
 // ErrFull means Limit jobs wait already.
-var ErrFull = errors.New("the queue is full")
+var ErrFull = model.Unavailable("the queue is full")
 
 // Kind names what a job does; each block names its own.
 type Kind string

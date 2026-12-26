@@ -109,23 +109,6 @@ func TestSourceRefuses(t *testing.T) {
 	}
 }
 
-// A release the names find too is offered once, with what the search tells.
-// The release the page names comes first among equals.
-func TestSourceTwin(t *testing.T) {
-	w := newWait(t, "prepare/Fog")
-	w.answers = map[string]string{
-		"/url":     `{"urls":[{"relations":[{"release":{"id":"` + linkedRelease + `","title":"Fog"}},{"release":{"id":"other","title":"Fog"}}]}]}`,
-		"/release": `{"releases":[{"id":"` + linkedRelease + `","title":"Fog","track-count":7},{"id":"third","title":"Fog"}]}`,
-	}
-	if err := w.matches.SetSource("Fog", fogPage); err != nil {
-		t.Fatal(err)
-	}
-	got, err := w.candidates(context.Background(), "prepare/Fog", model.Query{Artist: "Ann", Album: "Fog"}, askAnew)
-	if err != nil || len(got) != 3 || got[0].Tracks != 7 || got[1].ReleaseID != "other" {
-		t.Errorf("%+v %v", got, err)
-	}
-}
-
 // An address MusicBrainz refuses for good does not stop the search by name,
 // so the folder is listed and its source can be changed.
 func TestSourceRefused(t *testing.T) {

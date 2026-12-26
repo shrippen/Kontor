@@ -13,7 +13,6 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
-	"kontor/internal/services/inbox"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
@@ -74,7 +73,7 @@ func TestImportGenres(t *testing.T) {
 	genreTrack(t, inbox, "3", "Ann", "")
 	a := loudApp(t, folders, nil, plan.TagRules{})
 	service := &lastFM{album: []string{"Pop Punk", "Rock"}}
-	a.inbox.UseGenres(service)
+	a.prep.UseGenres(service)
 	before := testkit.Tree(t, inbox)
 
 	id := importAlbum(t, a)
@@ -117,7 +116,7 @@ func TestImportGenresElse(t *testing.T) {
 			folders := testkit.Folders(t)
 			genreTrack(t, folders[model.RootInbox], "1", tt.albumArtist, "", tt.tags)
 			a := loudApp(t, folders, nil, plan.TagRules{})
-			a.inbox.UseGenres(&tt.service)
+			a.prep.UseGenres(&tt.service)
 
 			importAlbum(t, a)
 			if got := genresBelow(t, folders[model.RootLibrary]); !slices.Equal(got, []string{"1:" + tt.genre}) {
@@ -135,9 +134,9 @@ func TestGenresKept(t *testing.T) {
 	folders := testkit.Folders(t)
 	genreTrack(t, folders[model.RootInbox], "1", "Ann", "")
 	a := loudApp(t, folders, nil, plan.TagRules{})
-	a.inbox.Remember(repos.NewAnswers(a.db), time.Hour, time.Hour)
+	a.prep.Remember(repos.NewAnswers(a.db), time.Hour, time.Hour)
 	service := &lastFM{album: []string{"Rock"}}
-	a.inbox.UseGenres(service)
+	a.prep.UseGenres(service)
 
 	for range 2 {
 		if _, err := a.inbox.Preview(context.Background(), "new album", "", model.OriginOwner); err != nil {
@@ -159,7 +158,7 @@ func TestGenresRules(t *testing.T) {
 	}
 	a := loudApp(t, folders, nil, rules)
 	service := &lastFM{album: []string{"Rock"}}
-	a.inbox.UseGenres(service)
+	a.prep.UseGenres(service)
 
 	importAlbum(t, a)
 	if got := genresBelow(t, folders[model.RootLibrary]); !slices.Equal(got, []string{"1:"}) {
@@ -180,8 +179,8 @@ func TestGenresPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.inbox = inbox.New(folders, nil, nil, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
-	a.inbox.UseGenres(&lastFM{album: []string{"Rock"}})
+	a.newInbox(folders, nil, nil, repos.NewMatches(a.db), rules)
+	a.prep.UseGenres(&lastFM{album: []string{"Rock"}})
 
 	planned, err := a.inbox.Preview(context.Background(), "new album", "", model.OriginOwner)
 	if err != nil {
@@ -199,7 +198,7 @@ func TestGenresWMA(t *testing.T) {
 	testkit.Audio(t, filepath.Join(folders[model.RootInbox], "new album", "1.wma"),
 		model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "ARTIST": {"Ann"}, "TITLE": {"1"}, "TRACKNUMBER": {"1"}})
 	a := loudApp(t, folders, nil, plan.TagRules{})
-	a.inbox.UseGenres(&lastFM{album: []string{"Rock", "Pop"}})
+	a.prep.UseGenres(&lastFM{album: []string{"Rock", "Pop"}})
 
 	importAlbum(t, a)
 	for name, tags := range tagsBelow(t, folders[model.RootLibrary], ".wma") {
@@ -216,7 +215,7 @@ func TestGenresCancelled(t *testing.T) {
 	a := loudApp(t, folders, nil, plan.TagRules{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	a.inbox.UseGenres(&lastFM{cancel: cancel})
+	a.prep.UseGenres(&lastFM{cancel: cancel})
 
 	if _, err := a.inbox.Preview(ctx, "new album", "", model.OriginOwner); !errors.Is(err, context.Canceled) {
 		t.Errorf("err %v", err)

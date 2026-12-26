@@ -22,6 +22,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
@@ -59,7 +60,7 @@ func newMix(t *testing.T) mixWorld {
 	if err := (change.Libraries{model.MusicLibrary: changes}).Adopt(model.MusicLibrary); err != nil {
 		t.Fatal(err)
 	}
-	s := New(folders, testkit.Unpaced(musicbrainz.New(mb.URL, "test")), nil, changes, repos.NewMatches(d), repos.NewAlbums(d), Rules{Paths: splitRules(t), Sure: 95, Quiet: 30 * time.Second}, jobs.New())
+	s := newService(folders, testkit.Unpaced(musicbrainz.New(mb.URL, "test")), nil, changes, repos.NewMatches(d), repos.NewAlbums(d), prepare.Rules{Paths: splitRules(t), Sure: 95, Quiet: 30 * time.Second}, jobs.New())
 	w := mixWorld{s, log, d}
 
 	for name, album := range map[string]string{"01.flac": "Fog", "02.flac": "Fog", "CD2/01.flac": "Sea"} {
@@ -223,7 +224,7 @@ func TestSplitRefusesAtRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.split(found[mix]); !errors.Is(err, ErrMoved) {
+	if _, err := w.split(context.Background(), found[mix]); !errors.Is(err, ErrMoved) {
 		t.Errorf("split: %v, want ErrMoved", err)
 	}
 
@@ -361,7 +362,7 @@ func TestSplitFilesAdded(t *testing.T) {
 // Folder names are cleaned by the owner's replacements, and two that are
 // alike, case aside, are numbered.
 func TestSplitTargets(t *testing.T) {
-	s := &Service{rules: Rules{Paths: splitRules(t)}}
+	s := &Service{rules: prepare.Rules{Paths: splitRules(t)}}
 	got := s.targets(mix, []model.Group{{Name: "AC/DC"}, {Name: "ac_dc"}, {Name: "Ac_Dc"}})
 	want := []string{"preview/Mix - AC_DC", "preview/Mix - ac_dc (2)", "preview/Mix - Ac_Dc (3)"}
 	for i, place := range got {
@@ -373,7 +374,7 @@ func TestSplitTargets(t *testing.T) {
 
 // Of a name too long the old folder's part is cut, not the album's.
 func TestSplitTargetsLong(t *testing.T) {
-	s := &Service{rules: Rules{Paths: splitRules(t)}}
+	s := &Service{rules: prepare.Rules{Paths: splitRules(t)}}
 	for _, size := range []int{190, 200, 210} {
 		got := s.targets("preview/"+strings.Repeat("m", size), []model.Group{{Name: "Fog"}, {Name: "fog"}, {Name: strings.Repeat("s", 300)}})
 		for i, end := range []string{"m - Fog", "m - fog (2)", "m - sss"} {
@@ -382,5 +383,25 @@ func TestSplitTargetsLong(t *testing.T) {
 				t.Errorf("%d: %d bytes, %q", size, len(name), name)
 			}
 		}
+	}
+}
+
+// A run that stops leaves the folders as they are, also while their files are
+// summed up for a split. For a replacement: prepare.TestReplaceStops.
+func TestSumsStop(t *testing.T) {
+	w := newMix(t)
+	found, err := w.matches.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := w.inbox(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, err := w.split(ctx, found[mix]); !errors.Is(err, context.Canceled) {
+		t.Errorf("split: %v", err)
+	}
+	if got := w.inbox(t); !maps.Equal(got, before) {
+		t.Errorf("moved: %v", got)
 	}
 }

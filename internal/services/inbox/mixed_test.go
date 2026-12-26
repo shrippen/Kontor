@@ -88,7 +88,7 @@ func TestSearchAfterProblemKeepsHeard(t *testing.T) {
 	w, _ := newEars(t)
 	w.files(t, "prepare/Bare", 1, nil)
 	w.pass(t, quietNow())
-	w.prints.refused.Store(true)
+	w.deafen()
 	row := w.row(t, "prepare/Bare")
 	row.Problem = "preview: no space left"
 	must(t, w.matches.Set(row))

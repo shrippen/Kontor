@@ -35,8 +35,8 @@ func TestImportTempoKey(t *testing.T) {
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "new album", ".flac", 2)
 	a := loudApp(t, folders, nil, plan.TagRules{})
-	a.inbox.UseTempo(listener{})
-	a.inbox.UseKeys(listener{})
+	a.prep.UseTempo(listener{})
+	a.prep.UseKeys(listener{})
 	before := testkit.Tree(t, folders[model.RootInbox])
 
 	id := importAlbum(t, a)
@@ -66,7 +66,7 @@ func TestImportTempoZero(t *testing.T) {
 	testkit.Audio(t, filepath.Join(folders[model.RootInbox], "new album", "a.flac"), model.Tags{
 		"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "ARTIST": {"Ann"}, "TITLE": {"One"}, "TRACKNUMBER": {"1"}, "BPM": {"0"}})
 	a := loudApp(t, folders, nil, plan.TagRules{})
-	a.inbox.UseTempo(listener{})
+	a.prep.UseTempo(listener{})
 
 	importAlbum(t, a)
 	for _, tags := range tagsBelow(t, folders[model.RootLibrary], ".flac") {
@@ -81,8 +81,8 @@ func TestImportKeepsTempoKey(t *testing.T) {
 		"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "ARTIST": {"Ann"}, "TITLE": {"One"}, "TRACKNUMBER": {"1"},
 		"BPM": {"90"}, "INITIAL_KEY": {"C"}})
 	a := loudApp(t, folders, nil, plan.TagRules{})
-	a.inbox.UseTempo(listener{})
-	a.inbox.UseKeys(listener{})
+	a.prep.UseTempo(listener{})
+	a.prep.UseKeys(listener{})
 
 	got, err := a.inbox.Preview(context.Background(), "own", "", model.OriginOwner)
 	if err != nil {
@@ -100,7 +100,7 @@ func TestKeyProgramGone(t *testing.T) {
 	folders := testkit.Folders(t)
 	testkit.Album(t, folders, "new album", ".flac", 1)
 	a := loudApp(t, folders, nil, plan.TagRules{})
-	a.inbox.UseKeys(listener{err: keyfinder.ErrMissing})
+	a.prep.UseKeys(listener{err: keyfinder.ErrMissing})
 	if _, err := a.inbox.Preview(context.Background(), "new album", "", model.OriginOwner); err == nil {
 		t.Error("no error")
 	}

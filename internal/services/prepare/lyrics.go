@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"context"
@@ -25,8 +25,8 @@ type Lyrics interface {
 // for each name. After a failure other than a cancel it asks no more for
 // this album and logs once: an album need not wait for a service that
 // is down, the upkeep (Y-01) can add the lyrics later.
-func (s *Service) lyricsFor(ctx context.Context, wishes []plan.Wish, come []sideFile, fresh freshness) ([]plan.Written, error) {
-	if s.lyrics == nil {
+func (p *Planner) lyricsFor(ctx context.Context, wishes []plan.Wish, come []sideFile, fresh Freshness) ([]plan.Written, error) {
+	if p.lyrics == nil {
 		return nil, nil
 	}
 	taken := map[string]bool{}
@@ -52,7 +52,7 @@ func (s *Service) lyricsFor(ctx context.Context, wishes []plan.Wish, come []side
 			continue
 		}
 
-		text, err := s.words(ctx, artist, title, wish.Track.Length, fresh)
+		text, err := p.words(ctx, artist, title, wish.Track.Length, fresh)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}

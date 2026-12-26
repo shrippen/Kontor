@@ -23,6 +23,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/prepare"
 	"kontor/internal/testkit"
 )
 
@@ -235,10 +236,10 @@ func TestJoinEndToEnd(t *testing.T) {
 	watching(t, a)
 	old := partAlbum(t, a, folders)
 
-	if err := a.inbox.AskPreview(joinInbox, testRelease, inbox.PreviewJoin, "Else/Where"); !errors.Is(err, inbox.ErrNoThere) {
+	if err := a.inbox.AskPreview(joinInbox, testRelease, prepare.PreviewJoin, "Else/Where"); !errors.Is(err, prepare.ErrNoThere) {
 		t.Errorf("another album: %v, want ErrNoThere", err)
 	}
-	if err := a.inbox.AskPreview(joinInbox, testRelease, inbox.PreviewJoin, importTarget); err != nil {
+	if err := a.inbox.AskPreview(joinInbox, testRelease, prepare.PreviewJoin, importTarget); err != nil {
 		t.Fatal(err)
 	}
 	id := planned(t, a, joinInbox, 0)
@@ -328,7 +329,7 @@ func TestPreviewJoinCommand(t *testing.T) {
 // A new track gets its own loudness, no values of the album.
 func TestJoinTrackLoudnessOnly(t *testing.T) {
 	a, folders, matches := joinApp(t, joinInbox)
-	a.inbox.UseMeter(meter{all: loud})
+	a.prep.UseMeter(meter{all: loud})
 	searchAll(t, a)
 	joinSure(t, matches, joinInbox, 80)
 	partAlbum(t, a, folders)
@@ -352,7 +353,7 @@ func TestJoinNothingLacks(t *testing.T) {
 	testkit.Audio(t, filepath.Join(folders[model.RootLibrary], importTarget, "three.flac"),
 		model.Tags{model.TagTrack: {"3"}, model.TagReleaseID: {testRelease}})
 
-	if _, err := a.inbox.PreviewJoin(context.Background(), joinInbox, ""); !errors.Is(err, inbox.ErrNothingLacks) {
+	if _, err := a.inbox.PreviewJoin(context.Background(), joinInbox, ""); !errors.Is(err, prepare.ErrNothingLacks) {
 		t.Errorf("got %v", err)
 	}
 	if list, err := a.changes.List(10); err != nil || len(list) != 0 {

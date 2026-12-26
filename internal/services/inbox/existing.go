@@ -5,6 +5,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/services/change"
+	"kontor/internal/services/prepare"
 	"kontor/internal/wrkit"
 )
 
@@ -182,11 +183,11 @@ func chosen(r Result, planned model.Change) model.Candidate {
 		wanted := change.Wanted(planned)
 		for _, c := range r.Candidates {
 			if slices.Contains(wanted[model.TagReleaseID], c.ReleaseID) {
-				return withNames(c, wanted)
+				return prepare.WithNames(c, wanted)
 			}
 		}
 		if ids := wanted[model.TagReleaseID]; len(ids) > 0 {
-			return withNames(model.Candidate{ReleaseID: ids[0], Title: wrkit.Get(wanted, model.TagAlbum)}, wanted)
+			return prepare.WithNames(model.Candidate{ReleaseID: ids[0], Title: wrkit.Get(wanted, model.TagAlbum)}, wanted)
 		}
 	}
 	if len(r.Candidates) == 0 {

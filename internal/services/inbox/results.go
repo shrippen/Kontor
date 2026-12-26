@@ -9,6 +9,7 @@ import (
 	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
+	"kontor/internal/services/prepare"
 )
 
 // Result is an inbox folder with what its last search found.
@@ -138,7 +139,7 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 // itself; stand adds what hangs on its preview. block is block, before is work as
 // it was before the state was read.
 func (s *Service) resultOf(f model.Found, state model.ChangeState, block Block, before atWork) Result {
-	r := Result{Found: f, Bootleg: isBootleg(f.Folder), Import: state, shut: block == BlockShut}
+	r := Result{Found: f, Bootleg: prepare.IsBootleg(f.Folder), Import: state, shut: block == BlockShut}
 	if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 		r.Percent = match.Percent(f.Candidates[0].Match)
 		r.Sure = isSure(f, s.rules.Sure)

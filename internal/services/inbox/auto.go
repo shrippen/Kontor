@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"kontor/internal/files"
-	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
+	"kontor/internal/services/prepare"
 )
 
 const (
@@ -99,7 +99,7 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 	// owner, who may still store it by choice (E-12). A search made
 	// before the albums were kept has none: they come from the files.
 	if f.Albums == nil {
-		if f.Albums, err = s.albumsOf(f.Folder); err != nil {
+		if f.Albums, err = s.prep.AlbumsOf(f.Folder); err != nil {
 			return s.outcome(ctx, f, workImport, err, retryLater)
 		}
 		if err := s.matches.Set(f); err != nil {
@@ -163,7 +163,7 @@ func (s *Service) present(f model.Found, release string) (string, error) {
 
 // ready returns the stored searches in auto that are sure, whole, without a
 // problem, and still match the folder, which has been quiet.
-func ready(found, current map[string]model.Found, now time.Time, rules Rules) []model.Found {
+func ready(found, current map[string]model.Found, now time.Time, rules prepare.Rules) []model.Found {
 	var out []model.Found
 	for _, folder := range slices.Sorted(maps.Keys(found)) {
 		if f := found[folder]; takes(f, rules.Sure) && settled(f, current, now, rules.Quiet) {
@@ -198,12 +198,7 @@ func settled(f model.Found, current map[string]model.Found, now time.Time, quiet
 // lacks tracks never is: it waits for the owner (E-09). So does one whose
 // release only the sound told, with tags that name no album or artist.
 func isSure(f model.Found, sure int) bool {
-	return len(f.Candidates) > 0 && sureOne(f.Candidates[0], sure)
-}
-
-// sureOne says whether one release is sure.
-func sureOne(c model.Candidate, sure int) bool {
-	return c.Unscored == "" && c.Missing == 0 && !c.Untold && match.Sure(c.Match, sure)
+	return len(f.Candidates) > 0 && prepare.SureOne(f.Candidates[0], sure)
 }
 
 // importOne imports one album as a release, or with its own tags when
@@ -265,7 +260,7 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 	case err == nil:
 		slog.Info("album "+what+" done", "folder", f.Folder)
 		return nil
-	case again == retryLater && errors.As(err, new(*outsideError)) && !lasting(err):
+	case again == retryLater && prepare.Transient(err):
 		slog.Warn(what+" an album; trying again later", "folder", f.Folder, "err", err)
 		return nil
 	}

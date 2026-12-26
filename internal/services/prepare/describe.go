@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"context"
@@ -23,39 +23,32 @@ type Keys interface {
 	Key(ctx context.Context, file string) (string, error)
 }
 
-// UseTempo has every import find the tempo of tracks without one (E-17).
-// Call it before the first preview, as UseKeys.
-func (s *Service) UseTempo(tempo Tempo) { s.tempo = tempo }
-
-// UseKeys has every import find the key of tracks without one (E-17).
-func (s *Service) UseKeys(keys Keys) { s.keys = keys }
-
 // describe adds tempo and key to the wishes where a track has none, as the
 // owner's rules allow.
-func (s *Service) describe(ctx context.Context, wishes []plan.Wish) error {
-	if s.tempo == nil && s.keys == nil {
+func (p *Planner) describe(ctx context.Context, wishes []plan.Wish) error {
+	if p.tempo == nil && p.keys == nil {
 		return nil
 	}
 	found := make([]model.Tags, len(wishes))
-	err := s.each(ctx, wishes, func(ctx context.Context, i int, file string) error {
+	err := p.each(ctx, wishes, func(ctx context.Context, i int, file string) error {
 		var err error
-		found[i], err = s.sound(ctx, wishes[i], file)
+		found[i], err = p.sound(ctx, wishes[i], file)
 		return err
 	})
 	if err != nil {
 		return err
 	}
 	for i, tags := range found {
-		maps.Copy(wishes[i].Tags, s.rules.Tags.Only(wishes[i].Track.Tags, tags))
+		maps.Copy(wishes[i].Tags, p.rules.Tags.Only(wishes[i].Track.Tags, tags))
 	}
 	return nil
 }
 
 // sound is the tags a track lacks that its sound tells.
-func (s *Service) sound(ctx context.Context, wish plan.Wish, file string) (model.Tags, error) {
+func (p *Planner) sound(ctx context.Context, wish plan.Wish, file string) (model.Tags, error) {
 	out, after := model.Tags{}, plan.Merge(wish.Track.Tags, wish.Tags)
-	if s.tempo != nil && noTempo(wrkit.Get(after, model.TagTempo)) {
-		bpm, err := s.tempo.Tempo(ctx, file, wish.Track.Length)
+	if p.tempo != nil && noTempo(wrkit.Get(after, model.TagTempo)) {
+		bpm, err := p.tempo.Tempo(ctx, file, wish.Track.Length)
 		if err != nil {
 			return nil, err
 		}
@@ -63,8 +56,8 @@ func (s *Service) sound(ctx context.Context, wish plan.Wish, file string) (model
 			out[model.TagTempo] = []string{fmt.Sprint(int(math.Round(bpm)))}
 		}
 	}
-	if s.keys != nil && wrkit.Get(after, model.TagKey) == "" {
-		key, err := s.keys.Key(ctx, file)
+	if p.keys != nil && wrkit.Get(after, model.TagKey) == "" {
+		key, err := p.keys.Key(ctx, file)
 		if err != nil {
 			return nil, err
 		}

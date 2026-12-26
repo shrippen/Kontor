@@ -104,7 +104,7 @@ func addStep(tx execer, id int64, seq int, step model.Step) error {
 }
 
 // ErrNoChange means there is no change of this number.
-var ErrNoChange = errors.New("no such change")
+var ErrNoChange = model.NotFound("no such change")
 
 // Get returns one change of any library with its steps, to be shown: they
 // lack their Content. A change to be carried out comes from Full.

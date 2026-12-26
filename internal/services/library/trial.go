@@ -44,7 +44,7 @@ type Move struct {
 var ErrOutdated = settings.ErrOutdated
 
 // ErrNoSave means the rules in kontor.yaml cannot be changed from here.
-var ErrNoSave = errors.New("the rules in kontor.yaml cannot be changed from here")
+var ErrNoSave = model.Unavailable("the rules in kontor.yaml cannot be changed from here")
 
 // RuleText is what the owner starts from when changing the path rules.
 type RuleText struct {

@@ -32,15 +32,15 @@ const (
 
 var (
 	// ErrReadOnly means nothing is written now: the read-only switch is on.
-	ErrReadOnly = errors.New("changing is off")
+	ErrReadOnly = model.ErrReadOnly
 	// ErrSame means the form changes nothing.
 	ErrSame = plan.ErrSame
 	// ErrStale means the album is no longer what the form showed.
-	ErrStale = errors.New("the album was changed since; open the form again")
+	ErrStale = model.Unavailable("the album was changed since; open the form again")
 	// ErrNoEdit means there is no such preview, or it is no longer the newest.
-	ErrNoEdit = errors.New("there is no such preview")
+	ErrNoEdit = model.Unavailable("there is no such preview")
 	// ErrTagName means a tag cannot have this name.
-	ErrTagName = errors.New("not a name for a tag")
+	ErrTagName = model.BadInput("not a name for a tag")
 	// ErrUnread means the tags are written, but the catalogue has not read the
 	// album since.
 	ErrUnread = errors.New("written, but not read since")

@@ -13,6 +13,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/files/watch"
 	"kontor/internal/model"
+	"kontor/internal/services/prepare"
 )
 
 // searched are the inbox folders whose albums are looked up on their own;
@@ -21,7 +22,7 @@ var searched = []string{autoLane, previewLane}
 
 // listed are the inbox folders whose albums the inbox page shows: bootleg
 // is never searched, its albums keep their own tags (E-03).
-var listed = append(slices.Clone(searched), waitLane, bootlegLane)
+var listed = append(slices.Clone(searched), waitLane, prepare.BootlegLane)
 
 // Pass searches each album folder in auto and preview that is new or
 // written to since its last search, once it has been quiet, and stores
@@ -94,7 +95,7 @@ func (s *Service) refresh(ctx context.Context, now time.Time) (map[string]model.
 			}
 			continue
 		}
-		if _, err := s.store(ctx, unit, stored[folder], now, askKept); err != nil {
+		if _, err := s.store(ctx, unit, stored[folder], now, prepare.AskKept); err != nil {
 			return nil, err
 		}
 	}
@@ -130,7 +131,7 @@ func (s *Service) hearAgain(ctx context.Context, f model.Found, now time.Time, l
 
 // complete adds to a stored search what was not kept when it was made.
 func (s *Service) complete(ctx context.Context, f model.Found) error {
-	if isBootleg(f.Folder) {
+	if prepare.IsBootleg(f.Folder) {
 		// Read again after a restart, a pipe may show that no list of files does.
 		if err := s.readBootleg(f); errors.As(err, new(*scan.OddError)) && (Result{Found: f}).Odd() == "" {
 			f.Problem, f.Damaged = problemOf(err), nil
@@ -153,13 +154,13 @@ func (s *Service) complete(ctx context.Context, f model.Found) error {
 func (s *Service) keepAlbums(f model.Found) error {
 	lacksFiles := mixed(f) && f.Albums[0].Files == ""
 	unread := f.Albums == nil && f.Problem != ""
-	if (f.Albums != nil && !lacksFiles) || unread || isBootleg(f.Folder) {
+	if (f.Albums != nil && !lacksFiles) || unread || prepare.IsBootleg(f.Folder) {
 		return nil
 	}
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: f.Folder})
 	var albums []model.Group
 	if err == nil {
-		albums, err = s.partsOf(f.Folder, found.Tracks)
+		albums, err = s.prep.PartsOf(f.Folder, found.Tracks)
 	}
 	if err != nil {
 		slog.Warn("tell the albums of an inbox folder", "folder", f.Folder, "err", err)
@@ -265,9 +266,9 @@ func same(last, now model.Found) bool {
 // cannot be searched, until the folder changes. A failure of MusicBrainz
 // (busy, gone, refusing) is only logged, so the next run tries again.
 // before is the stored row: of the same files, what was heard is kept.
-func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time, fresh freshness) (outcome, error) {
+func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time, fresh prepare.Freshness) (outcome, error) {
 	found.Searched, found.Tries = now, 1
-	if isBootleg(found.Folder) {
+	if prepare.IsBootleg(found.Folder) {
 		if err := s.readBootleg(found); errors.As(err, new(*scan.OddError)) {
 			found.Problem = problemOf(err)
 		}
@@ -282,7 +283,7 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 	switch {
 	case ctx.Err() != nil:
 		return notAsked, ctx.Err()
-	case errors.As(err, new(*folderError)):
+	case prepare.FolderFault(err):
 		found.Problem, out = problemOf(err), notAsked // e.g. no audio files, a file not readable
 	case err != nil:
 		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
@@ -290,10 +291,10 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 		return missed, nil
 	}
 	s.unmiss(found.Folder)
-	if seen.unheard && same(before, found) {
-		candidates = keepHeard(&found, before, candidates, seen.sound.Tracks)
+	if seen.Unheard && same(before, found) {
+		candidates = keepHeard(&found, before, candidates, seen.Sound.Tracks)
 	}
-	found.Candidates, found.Sound, found.Albums, found.Unheard = candidates, seen.sound, seen.albums, seen.unheard
+	found.Candidates, found.Sound, found.Albums, found.Unheard = candidates, seen.Sound, seen.Albums, seen.Unheard
 	return out, s.keepFound(ctx, found)
 }
 

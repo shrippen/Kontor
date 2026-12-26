@@ -1,0 +1,165 @@
+package prepare
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"log/slog"
+	"maps"
+	"slices"
+
+	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/files/scan"
+	"kontor/internal/match"
+	"kontor/internal/model"
+	"kontor/internal/wrkit"
+)
+
+// Seen is what a search tells of the folder itself.
+type Seen struct {
+	Sound   model.Sound   // its sound (E-10)
+	Albums  []model.Group // the albums its files belong to (E-12)
+	Unheard bool          // see model.Found
+}
+
+// AlbumsOf tells which albums the files of an inbox folder belong to.
+func (p *Planner) AlbumsOf(folder string) ([]model.Group, error) {
+	found, err := scan.Folder(p.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	if err != nil {
+		return nil, err
+	}
+	return p.PartsOf(folder, found.Tracks)
+}
+
+// PartsOf is AlbumsOf for the tracks already read.
+func (p *Planner) PartsOf(folder string, tracks []model.Track) ([]model.Group, error) {
+	names, err := scan.Names(p.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	if err != nil {
+		return nil, err
+	}
+	return match.Parts(folder, tracks, names), nil
+}
+
+// Look finds the releases an inbox folder may be, best match first, and
+// tells what the folder holds. source is the page it comes from, "" for none;
+// unread why that could not be read.
+func (p *Planner) Look(ctx context.Context, folder string, source string, unread error, fresh Freshness) ([]model.Candidate, Seen, error) {
+	found, err := p.album(folder)
+	if err != nil {
+		return nil, Seen{}, &folderError{err}
+	}
+	info := Seen{Sound: model.SoundOf(found.Tracks, 0)}
+	if info.Albums, err = p.PartsOf(folder, found.Tracks); err != nil {
+		return nil, Seen{}, &folderError{err}
+	}
+
+	tags := found.Tracks[0].Tags
+	artist := wrkit.Get(tags, model.TagAlbumArtist)
+	if artist == "" {
+		artist = wrkit.Get(tags, model.TagArtist)
+	}
+	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
+	// Tags without names are no search, but the sound may still be known.
+	candidates, err := p.candidates(ctx, folder, source, unread, query, fresh)
+	nameless := errors.Is(err, ErrNoNames)
+	if err != nil && !nameless {
+		return nil, info, err
+	}
+	unnamed := err
+
+	match.Order(found.Tracks)
+	if err := p.score(ctx, found.Tracks, candidates, fresh); err != nil {
+		return nil, info, err
+	}
+	heard, unheard, err := p.heardCandidates(ctx, folder, found.Tracks, query, candidates, fresh)
+	if err != nil {
+		return nil, info, err
+	}
+	info.Unheard = unheard
+	candidates = append(candidates, heard...)
+	if nameless && len(candidates) == 0 {
+		return nil, info, unnamed
+	}
+
+	Rank(candidates, len(found.Tracks))
+	return candidates, info, nil
+}
+
+// Rank sorts the candidates for a folder of so many tracks: best match first,
+// the unscored last. The score counts no missing or extra track, so among
+// equals the closer number of tracks wins: for 12 files the album of 12 before
+// the deluxe edition of 27. Then the one its source names.
+func Rank(candidates []model.Candidate, have int) {
+	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
+		unscored := func(c model.Candidate) int { return min(len(c.Unscored), 1) }
+		off := func(c model.Candidate) int { return max(c.Tracks-have, have-c.Tracks) }
+		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
+	})
+}
+
+// score scores each release against the folder's tags, each file as the
+// track match assigns it, else in playing order. One that does not load (no
+// audio tracks, merged away) stays, unscored.
+func (p *Planner) score(ctx context.Context, tracks []model.Track, candidates []model.Candidate, fresh Freshness) error {
+	for i, c := range candidates {
+		release, err := p.release(ctx, c.ReleaseID, fresh)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err != nil && !lasting(err) {
+			return err // a score missing only for now would be kept
+		}
+		if err != nil {
+			slog.Warn("score release", "id", c.ReleaseID, "err", err)
+			candidates[i].Unscored = err.Error()
+			continue
+		}
+		candidates[i] = completed(c, release)
+		candidates[i].Match = wrkit.Similarity(assigned(tracks, release), release)
+		candidates[i].Missing = max(len(release.Tracks)-len(tracks), 0)
+	}
+	return nil
+}
+
+// assigned is the folder's tags in the order of the release's tracks as
+// match assigns them, or in playing order when it cannot. A track the
+// folder lacks gets the album's tags without artist and title, which
+// count for nothing in the score (E-09).
+func assigned(tracks []model.Track, release model.Release) []model.Tags {
+	order, err := match.Assign(tracks, release.Tracks)
+	if err != nil {
+		return tagsOf(tracks)
+	}
+
+	out := make([]model.Tags, len(order))
+	for t, f := range order {
+		if f != match.NoFile {
+			out[t] = tracks[f].Tags
+			continue
+		}
+		out[t] = maps.Clone(tracks[0].Tags)
+		delete(out[t], model.TagTitle)
+		delete(out[t], model.TagArtist)
+	}
+	return out
+}
+
+func tagsOf(tracks []model.Track) []model.Tags {
+	out := make([]model.Tags, len(tracks))
+	for i, track := range tracks {
+		out[i] = track.Tags
+	}
+	return out
+}
+
+// lasting says whether a release fails to load for good: MusicBrainz does
+// not know it (merged away) or it has no audio tracks. Any other failure
+// (busy, refused, gone) may be over at the next try.
+func lasting(err error) bool {
+	return errors.Is(err, musicbrainz.ErrNotFound) || errors.Is(err, wrkit.ErrNoTracks)
+}
+
+// SureOne says whether one release is sure.
+func SureOne(c model.Candidate, sure int) bool {
+	return c.Unscored == "" && c.Missing == 0 && !c.Untold && match.Sure(c.Match, sure)
+}

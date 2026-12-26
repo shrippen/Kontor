@@ -32,6 +32,7 @@ import (
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/services/menu"
+	"kontor/internal/services/prepare"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 	"kontor/internal/settings"
@@ -89,13 +90,13 @@ func serve(t *testing.T, d *sql.DB, lib *library.Service) *httptest.Server {
 
 // serveInbox is serve on these folders, also giving the inbox the pages use.
 // words finds the lyrics of the previews, nil none.
-func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Folders, words inbox.Lyrics) (*httptest.Server, *inbox.Service) {
+func serveInbox(t *testing.T, d *sql.DB, lib *library.Service, folders files.Folders, words prepare.Lyrics) (*httptest.Server, *inbox.Service) {
 	t.Helper()
 	return serveAsking(t, d, lib, folders, words, nil)
 }
 
 // serveAsking is serveInbox whose inbox asks this MusicBrainz.
-func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Folders, words inbox.Lyrics, mb *musicbrainz.Client) (*httptest.Server, *inbox.Service) {
+func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Folders, words prepare.Lyrics, mb *musicbrainz.Client) (*httptest.Server, *inbox.Service) {
 	t.Helper()
 	if err := repos.NewAuth(d).SetPassword(passwordHash()); err != nil {
 		t.Fatal(err)
@@ -111,7 +112,9 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 	}
 	queue := jobs.New()
 	lib.UseChanges(changes, queue)
-	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), inbox.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}, queue)
+	albums := repos.NewAlbums(d)
+	byRules := prepare.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}
+	in := inbox.New(prepare.New(folders, mb, words, changes, albums, byRules), folders, changes, repos.NewMatches(d), albums, byRules, queue)
 	keep(t, queues, in, queue)
 	keep(t, libraries, in, change.Libraries{model.MusicLibrary: changes})
 	past := history.New(libraries[in], repos.NewChanges(d), queue)

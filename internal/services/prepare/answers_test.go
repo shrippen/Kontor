@@ -1,4 +1,4 @@
-package inbox
+package prepare
 
 import (
 	"context"
@@ -31,17 +31,17 @@ func (s *song) Find(context.Context, string, string, time.Duration) (string, err
 	return s.text, s.err
 }
 
-// remembering is a service that keeps the answers of words.
-func remembering(t *testing.T, words Lyrics, found, missed time.Duration) *Service {
+// remembering is a planner that keeps the answers of words.
+func remembering(t *testing.T, words Lyrics, found, missed time.Duration) *Planner {
 	t.Helper()
 	d := testkit.Database(t)
-	s := &Service{lyrics: words}
-	s.Remember(repos.NewAnswers(d), found, missed)
-	return s
+	p := &Planner{lyrics: words}
+	p.Remember(repos.NewAnswers(d), found, missed)
+	return p
 }
 
 // ask asks for one song and checks text and the number of questions so far.
-func (s *song) ask(t *testing.T, in *Service, fresh freshness, want string, asked int) {
+func (s *song) ask(t *testing.T, in *Planner, fresh Freshness, want string, asked int) {
 	t.Helper()
 	got, err := in.words(context.Background(), "Ann", "Fog", time.Minute, fresh)
 	if err != nil || got != want || s.asked != asked {
@@ -54,12 +54,12 @@ func TestAnswersKept(t *testing.T) {
 	for _, text := range []string{"la", ""} {
 		words := &song{text: text}
 		in := remembering(t, words, time.Hour, time.Hour)
-		words.ask(t, in, askKept, text, 1)
-		words.ask(t, in, askKept, text, 1)
+		words.ask(t, in, AskKept, text, 1)
+		words.ask(t, in, AskKept, text, 1)
 
 		words.text = "new"
-		words.ask(t, in, askAnew, "new", 2)
-		words.ask(t, in, askKept, "new", 2)
+		words.ask(t, in, AskAnew, "new", 2)
+		words.ask(t, in, AskKept, "new", 2)
 	}
 }
 
@@ -71,9 +71,9 @@ func TestAnswersExpire(t *testing.T) {
 	}{{"la", time.Nanosecond, time.Hour}, {"", time.Hour, time.Nanosecond}} {
 		words := &song{text: c.text}
 		in := remembering(t, words, c.found, c.missed)
-		words.ask(t, in, askKept, c.text, 1)
+		words.ask(t, in, AskKept, c.text, 1)
 		time.Sleep(time.Millisecond)
-		words.ask(t, in, askKept, c.text, 2)
+		words.ask(t, in, AskKept, c.text, 2)
 	}
 }
 
@@ -81,16 +81,16 @@ func TestAnswersExpire(t *testing.T) {
 func TestAnswersZero(t *testing.T) {
 	words := &song{text: "la"}
 	in := remembering(t, words, time.Hour, 0)
-	words.ask(t, in, askKept, "la", 1)
+	words.ask(t, in, AskKept, "la", 1)
 
 	words.text = ""
-	words.ask(t, in, askAnew, "", 2)
-	words.ask(t, in, askKept, "", 3)
+	words.ask(t, in, AskAnew, "", 2)
+	words.ask(t, in, AskKept, "", 3)
 
 	in = remembering(t, words, 0, time.Hour)
 	words.text = "la"
-	words.ask(t, in, askKept, "la", 4)
-	words.ask(t, in, askKept, "la", 5)
+	words.ask(t, in, AskKept, "la", 4)
+	words.ask(t, in, AskKept, "la", 5)
 }
 
 // A failure and a cancel are never kept.
@@ -98,18 +98,18 @@ func TestAnswersFailed(t *testing.T) {
 	words := &song{err: errors.New("status 503")}
 	in := remembering(t, words, time.Hour, time.Hour)
 	for range 2 {
-		if _, err := in.words(context.Background(), "Ann", "Fog", time.Minute, askKept); err == nil {
+		if _, err := in.words(context.Background(), "Ann", "Fog", time.Minute, AskKept); err == nil {
 			t.Error("the failure is lost")
 		}
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	words.err, words.then = nil, cancel // cancelled, and an empty answer
-	if _, err := in.words(ctx, "Ann", "Fog", time.Minute, askKept); err != nil {
+	if _, err := in.words(ctx, "Ann", "Fog", time.Minute, AskKept); err != nil {
 		t.Fatal(err)
 	}
 	words.then, words.text = nil, "la"
-	words.ask(t, in, askKept, "la", 4)
+	words.ask(t, in, AskKept, "la", 4)
 }
 
 // The setting for artist names counts for a kept release too: it is asked
@@ -128,7 +128,7 @@ func TestReleaseNames(t *testing.T) {
 	in.mb = testkit.Unpaced(musicbrainz.New(srv.URL, "test"))
 	for names, want := range map[model.ArtistNames]string{model.NamesEnglish: "Joe Hisaishi", model.NamesOriginal: "久石譲", "": "久石譲"} {
 		in.rules.Names = names
-		release, err := in.release(context.Background(), id, askKept)
+		release, err := in.release(context.Background(), id, AskKept)
 		if err != nil {
 			t.Fatal(err)
 		}

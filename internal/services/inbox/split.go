@@ -3,7 +3,6 @@ package inbox
 import (
 	"context"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"log/slog"
 	"path"
@@ -16,10 +15,10 @@ import (
 )
 
 // ErrNoSplit means the search knows fewer than two albums in the folder.
-var ErrNoSplit = errors.New("fewer than two albums to split the folder into")
+var ErrNoSplit = model.Unavailable("fewer than two albums to split the folder into")
 
 // ErrMoved means the folder is no longer what the owner was shown.
-var ErrMoved = errors.New("the folder changed since it was searched")
+var ErrMoved = model.Unavailable("the folder changed since it was searched")
 
 // Splitting is what a split would do with a folder of several albums, as
 // the owner is told before it is asked for.
@@ -155,7 +154,7 @@ func (s *Service) splitLocked(ctx context.Context, f model.Found, seen string) e
 		return err
 	}
 
-	stale, err := s.split(f)
+	stale, err := s.split(ctx, f)
 	if err != nil {
 		return s.outcome(ctx, f, workSplit, err, retryNever)
 	}
@@ -178,8 +177,8 @@ func asStored(groups []model.Group) []model.Group {
 // split carries out the split a search knows, if the files are still those,
 // and returns the folders whose
 // stored searches no longer hold.
-func (s *Service) split(f model.Found) (stale []string, err error) {
-	now, err := s.albumsOf(f.Folder)
+func (s *Service) split(ctx context.Context, f model.Found) (stale []string, err error) {
+	now, err := s.prep.AlbumsOf(f.Folder)
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +190,7 @@ func (s *Service) split(f model.Found) (stale []string, err error) {
 	stale = []string{f.Folder}
 	var parts []plan.Part
 	for i, group := range now {
-		held, err := s.sums(model.Place{Root: model.RootInbox, Rel: f.Folder}, model.SplitNames(group.Files))
+		held, err := change.Sums(ctx, s.folders, model.Place{Root: model.RootInbox, Rel: f.Folder}, model.SplitNames(group.Files))
 		if err != nil {
 			return nil, err
 		}

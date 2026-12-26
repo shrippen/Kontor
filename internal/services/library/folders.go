@@ -1,7 +1,6 @@
 package library
 
 import (
-	"errors"
 	"slices"
 
 	"kontor/internal/checks"
@@ -9,7 +8,7 @@ import (
 )
 
 // ErrNoFolder means the last scan found no such folder.
-var ErrNoFolder = errors.New("no such folder")
+var ErrNoFolder = model.NotFound("no such folder")
 
 // top is the library itself.
 const top = "."

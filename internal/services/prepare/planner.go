@@ -1,0 +1,380 @@
+// Package prepare works out what taking a folder of the inbox into the
+// library would do.
+package prepare
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/files"
+	"kontor/internal/files/scan"
+	"kontor/internal/match"
+	"kontor/internal/model"
+	"kontor/internal/paths"
+	"kontor/internal/plan"
+	"kontor/internal/repos"
+	"kontor/internal/services/change"
+	"kontor/internal/wrkit"
+)
+
+// errCount means the folder has more tracks than the release.
+var errCount = errors.New("number of tracks differs")
+
+// errLacking means the folder lacks tracks of the release; only the
+// owner may import such an album (E-09).
+var errLacking = errors.New("tracks lack")
+
+// errEmpty means the folder holds no audio file.
+var errEmpty = errors.New("no audio files")
+
+// folderError is a search that failed on the folder itself (no audio, a
+// file not readable), not on MusicBrainz: it fails again until the folder
+// changes.
+type folderError struct{ err error }
+
+func (e *folderError) Error() string { return e.err.Error() }
+
+func (e *folderError) Unwrap() error { return e.err }
+
+// outsideError is a failure that says nothing about the folder (MusicBrainz
+// busy, the network gone, ffmpeg killed): trying later may work.
+type outsideError struct{ err error }
+
+func (e *outsideError) Error() string { return e.err.Error() }
+
+func (e *outsideError) Unwrap() error { return e.err }
+
+// Planner works out what the import of an inbox folder would do: the tags,
+// paths and files. It changes nothing and knows nothing of the queue, the
+// stored searches or the page; who asks hands in what it needs of those.
+type Planner struct {
+	folders files.Folders
+	mb      *musicbrainz.Client
+	lyrics  Lyrics          // nil: no lyrics are asked for
+	meter   Meter           // nil: no loudness tags
+	tempo   Tempo           // nil: no BPM
+	keys    Keys            // nil: no key
+	genres  Genres          // nil: no genres are asked for
+	prints  *prints         // nil: no fingerprints are taken
+	memory  memory          // what mb, lyrics, genres and fingerprints answered (Remember)
+	changes *change.Service // only to keep the preview
+	albums  *repos.Albums   // the catalogue: what the library holds already (E-10)
+	rules   Rules
+}
+
+// New returns a planner; without lyrics no texts are asked for.
+func New(folders files.Folders, mb *musicbrainz.Client, lyrics Lyrics, changes *change.Service, albums *repos.Albums, rules Rules) *Planner {
+	return &Planner{folders: folders, mb: mb, lyrics: lyrics, changes: changes, albums: albums, rules: rules}
+}
+
+// FolderFault says whether a search failed on the folder itself.
+func FolderFault(err error) bool { return errors.As(err, new(*folderError)) }
+
+// Transient says whether a failure may be over at a later try: it says
+// nothing about the folder, and the release is not gone for good.
+func Transient(err error) bool { return errors.As(err, new(*outsideError)) && !lasting(err) }
+
+// Rules are the owner's, from the settings.
+type Rules struct {
+	Paths *paths.Rules
+	Tags  plan.TagRules
+	Sure  int             // match in percent from which an album is sure (E-05)
+	Again []time.Duration // the waits between the searches of prepare; the last one repeats (W-01)
+	Tidy  bool            // clean the copies on import (E-18)
+	// Quiet is how long nothing may have been written to a folder before
+	// it is searched (E-06): a copy still running would give a wrong match.
+	Quiet time.Duration
+	// Target is the loudness ReplayGain leads to, in LUFS (E-17).
+	Target float64
+	// Names is the name artists get whose name is in another script; none:
+	// the original.
+	Names model.ArtistNames
+	// Books are the inbox folders of the libraries of audiobooks, such as
+	// "auto/Audiobooks": what lies there is no music.
+	Books []string
+}
+
+// Preview is what an import would do.
+type Preview struct {
+	Change model.Change
+	Others []model.File // files in the folder that would not come along
+	// Existing is the library folder that holds the release already (E-10), or "".
+	Existing string
+}
+
+// Preview plans the import of an inbox folder as a MusicBrainz release;
+// without a release the album keeps the tags it has. origin says who asked,
+// mode what to do with the album of the library that is there already; old
+// is its folder: with PreviewReplace it goes to the trash, with PreviewJoin
+// it takes the tracks it lacks.
+func (p *Planner) Preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode, old string) (Preview, error) {
+	found, err := p.album(folder)
+	if err != nil {
+		return Preview{}, err
+	}
+	match.Order(found.Tracks)
+
+	fresh := freshFor(origin, releaseID)
+	release, err := p.proposal(ctx, folder, found, releaseID, fresh)
+	if err != nil {
+		return Preview{}, &outsideError{err}
+	}
+	if err := checkCount(len(found.Tracks), len(release.Tracks), origin); err != nil {
+		return Preview{}, err
+	}
+	release = p.namesAsThere(mode, old, release)
+
+	whole := release.Tracks
+
+	// Without a release each file keeps its own tags: nothing to assign.
+	if releaseID != "" {
+		order, err := match.Assign(found.Tracks, release.Tracks)
+		if err != nil {
+			return Preview{}, err
+		}
+		found.Tracks, release.Tracks = pick(found.Tracks, order), present(release.Tracks, order)
+	}
+
+	tidy := p.rules.Tidy && !(releaseID == "" && IsBootleg(folder))
+	wishes, err := p.wishesOf(ctx, found.Tracks, release.Tracks, terms{folder, releaseID, tidy, fresh})
+	album, wishes, err := p.joining(mode, old, releaseID, whole, wishes, err)
+	if err != nil {
+		return Preview{}, err
+	}
+	if err := p.listen(ctx, wishes, album.gains()); err != nil {
+		return Preview{}, err
+	}
+
+	come, sides, left, err := p.along(wishes, found.Others, folder, album)
+	if err != nil {
+		return Preview{}, err
+	}
+
+	written, images, err := p.newFiles(ctx, wishes, come, tidy, fresh, album)
+	if err != nil {
+		return Preview{}, err
+	}
+
+	planned, err := plan.Import(filepath.Base(folder), wishes, sides, written, images)
+	if err != nil {
+		return Preview{}, err
+	}
+	if planned, err = p.placed(ctx, planned, mode, old, album); err != nil {
+		return Preview{}, err
+	}
+	planned = plan.Clear(planned, filepath.ToSlash(folder), time.Now())
+	return p.keep(planned, origin, wishes, append(left, album.staying(folder)...))
+}
+
+// album reads an inbox folder that holds music.
+func (p *Planner) album(folder string) (model.Folder, error) {
+	if p.rules.touchBooks(folder) {
+		return model.Folder{}, fmt.Errorf("%w: %s", errBooks, folder)
+	}
+	found, err := scan.Folder(p.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	if err == nil && len(found.Tracks) == 0 {
+		err = fmt.Errorf("%w: %s", errEmpty, folder)
+	}
+	return found, err
+}
+
+// newFiles is the files an import writes itself (the cover taken out of
+// the tracks, lyrics), and what its copies do with embedded pictures.
+// album is the one the import joins, else nil: none takes the place of a
+// file there.
+func (p *Planner) newFiles(ctx context.Context, wishes []plan.Wish, come []sideFile, tidy bool, fresh Freshness, album *joined) ([]plan.Written, model.ImageAction, error) {
+	cover, images, err := p.coverOf(wishes, come, tidy, album)
+	if err != nil {
+		return nil, images, err
+	}
+	lyrics, err := p.lyricsFor(ctx, wishes, come, fresh)
+	// The only picture stays in the tracks when a broken file has its name.
+	if len(cover) > 0 && !album.takes(cover[0].Path) {
+		images = model.ImagesKeep
+	}
+	written := slices.DeleteFunc(append(cover, lyrics...), func(file plan.Written) bool { return !album.takes(file.Path) })
+	return written, images, err
+}
+
+// terms say how an import turns proposals into wishes.
+type terms struct {
+	folder, releaseID string
+	tidy              bool
+	fresh             Freshness
+}
+
+// wishesOf is what each track should become, with its path in the library
+// and the hash of its file; release holds the tags proposed for each. The
+// genres come first: a path rule may name them.
+func (p *Planner) wishesOf(ctx context.Context, tracks []model.Track, release []model.ReleaseTrack, by terms) ([]plan.Wish, error) {
+	wishes := make([]plan.Wish, 0, len(tracks))
+	for i, track := range tracks {
+		wishes = append(wishes, plan.Wish{Track: track, Tags: p.wanted(track.Tags, release[i].Tags, by.folder, by.releaseID, by.tidy)})
+	}
+	if err := p.classify(ctx, wishes, by.fresh); err != nil {
+		return nil, err
+	}
+
+	for i := range wishes {
+		track := wishes[i].Track
+		path, err := p.rules.Paths.Track(plan.Merge(track.Tags, wishes[i].Tags), filepath.Ext(track.Place.Rel))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", track.Place, err)
+		}
+		sum, err := scan.SumAt(p.folders, track.Place)
+		if err != nil {
+			return nil, err
+		}
+		wishes[i].Path, wishes[i].Sum = path, sum
+	}
+	return wishes, nil
+}
+
+// keep stores the plan as a preview and names the album of the library
+// that holds the release already.
+func (p *Planner) keep(planned model.Change, origin model.ChangeOrigin, wishes []plan.Wish, left []model.File) (Preview, error) {
+	planned, err := p.changes.Preview(planned, origin)
+	if err != nil {
+		return Preview{}, err
+	}
+	existing, err := p.existing(wishes)
+	return Preview{Change: planned, Others: left, Existing: existing}, err
+}
+
+// existing is the library folder that holds the release the wishes tag,
+// or "".
+func (p *Planner) existing(wishes []plan.Wish) (string, error) {
+	if len(wishes) == 0 {
+		return "", nil
+	}
+	there, err := p.albums.OfRelease(wrkit.Get(wishes[0].Tags, model.TagReleaseID))
+	if err != nil || len(there) == 0 {
+		return "", err
+	}
+	return there[0], nil
+}
+
+// wanted is what a track should become: the proposal after the owner's
+// rules and, if tidy, with the comment emptied. A bootleg takes only the
+// mark: no rule changes it (E-03).
+func (p *Planner) wanted(now, proposal model.Tags, folder, releaseID string, tidy bool) model.Tags {
+	if releaseID == "" && IsBootleg(folder) {
+		return proposal
+	}
+	want := p.rules.Tags.Wish(now, proposal)
+	if tidy {
+		want = p.rules.Tags.Tidy(want)
+	}
+	return want
+}
+
+// checkCount refuses a folder with more tracks than the release (a file
+// without a place) and, for the automatic import, one with fewer: it takes
+// whole albums only, and the folder may have lost a file since the search
+// that called it sure (E-09).
+func checkCount(files, tracks int, origin model.ChangeOrigin) error {
+	if tracks < files {
+		return fmt.Errorf("%w: folder %d, release %d", errCount, files, tracks)
+	}
+	if origin == model.OriginAuto && tracks != files {
+		return fmt.Errorf("%w: %d of %d", errLacking, tracks-files, tracks)
+	}
+	return nil
+}
+
+// along is what comes along with the tracks of an inbox folder, and what
+// stays. A file named like a cover that is no readable picture stays: it
+// is no cover, so nothing is dropped or left out for it (E-18).
+func (p *Planner) along(wishes []plan.Wish, others []model.File, folder string, album *joined) (come []sideFile, sides []plan.Side, left []model.File, err error) {
+	var usable, broken []model.File
+	for _, file := range others {
+		ok := true
+		if coverRank(filepath.ToSlash(file.Name)) >= 0 {
+			ok, err = scan.Readable(p.folders, model.Place{Root: model.RootInbox, Rel: filepath.Join(folder, file.Name)})
+		}
+		switch {
+		case err != nil:
+			return nil, nil, nil, err
+		case ok:
+			usable = append(usable, file)
+		default:
+			broken = append(broken, file)
+		}
+	}
+
+	come, left = withSides(wishes, usable, folder)
+	come, kept := album.sifted(come)
+	left = append(left, kept...)
+	sides, err = p.sidesOf(folder, come)
+	return come, sides, append(left, broken...), err
+}
+
+// sidesOf reads the files of an inbox folder that come along.
+func (p *Planner) sidesOf(folder string, come []sideFile) ([]plan.Side, error) {
+	sides := make([]plan.Side, 0, len(come))
+	for _, side := range come {
+		from := model.Place{Root: model.RootInbox, Rel: filepath.Join(folder, side.file.Name)}
+		sum, err := scan.SumAt(p.folders, from)
+		if err != nil {
+			return nil, err
+		}
+		sides = append(sides, plan.Side{From: from, Sum: sum, Path: side.to})
+	}
+	return sides, nil
+}
+
+// pick puts the files in the order of the release's tracks, without the
+// tracks the album lacks: out[i] is tracks[order[i]].
+func pick(tracks []model.Track, order []int) []model.Track {
+	out := make([]model.Track, 0, len(order))
+	for _, f := range order {
+		if f != match.NoFile {
+			out = append(out, tracks[f])
+		}
+	}
+	return out
+}
+
+// present keeps the release's tracks that have a file in order.
+func present(release []model.ReleaseTrack, order []int) []model.ReleaseTrack {
+	out := make([]model.ReleaseTrack, 0, len(order))
+	for t, f := range order {
+		if f != match.NoFile {
+			out = append(out, release[t])
+		}
+	}
+	return out
+}
+
+// proposal asks MusicBrainz, or lets the album propose its own tags; one
+// from bootleg is marked as such (E-03), its other tags stay.
+func (p *Planner) proposal(ctx context.Context, folder string, found model.Folder, releaseID string, fresh Freshness) (model.Release, error) {
+	if releaseID != "" {
+		return p.release(ctx, releaseID, fresh)
+	}
+	release := model.Release{Tracks: make([]model.ReleaseTrack, len(found.Tracks))}
+	if !IsBootleg(folder) {
+		return release, nil
+	}
+	for i := range release.Tracks {
+		release.Tracks[i].Tags = model.Tags{model.TagReleaseStatus: {statusBootleg}}
+	}
+	return release, nil
+}
+
+const (
+	// BootlegLane is the inbox folder whose albums keep their own tags.
+	BootlegLane = "bootleg"
+	// statusBootleg is MusicBrainz' release status for a bootleg, the
+	// mark such an album gets (owner, 21.12.2026).
+	statusBootleg = "bootleg"
+)
+
+// IsBootleg says whether an inbox folder lies in bootleg.
+func IsBootleg(folder string) bool { return strings.HasPrefix(folder, BootlegLane+"/") }
