@@ -345,6 +345,11 @@ func TestCleanInvisible(t *testing.T) {
 		"\u0646\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645": "\u0646\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
 		"\U0001f469\u200d\U0001f680":                             "\U0001f469\u200d\U0001f680",
 		"\u0601\u0661":                                           "\u0601\u0661",
+		"a\u180eb":                                               "a\u180eb",
+		// The flag of England is a black flag and tags; a tag elsewhere goes.
+		"\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f": "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f",
+		"a\U000e0067b\U000e007f":         "ab",
+		"\U0001f3f4\U000e007f\U000e0067": "\U0001f3f4\U000e007f",
 	} {
 		if got := cleanBook(model.Book{Title: in, Description: in}); got.Title != want || got.Description != want {
 			t.Errorf("%+q: %+q, %+q", in, got.Title, got.Description)

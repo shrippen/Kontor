@@ -8,11 +8,13 @@ import (
 )
 
 // What a plugin says is shown with a blank for each control sign, neither
-// trimmed nor joined, and "…" where it is cut. Invisible signs stay.
+// trimmed nor joined, and "…" where it is cut. Invisible signs go.
 func TestShort(t *testing.T) {
 	for in, want := range map[string]string{
 		" a\n\nb\x00 ":                  " a  b  ",
-		"a\u200bb\xff":                  "a\u200bb",
+		"a\u200bb\xff":                  "ab",
+		"Fog\u202e\u200b":               "Fog",
+		"\u200b\u200d":                  "",
 		strings.Repeat("x", maxShown):   strings.Repeat("x", maxShown),
 		strings.Repeat("x", maxShown+1): strings.Repeat("x", maxShown-1) + "…",
 	} {
@@ -23,14 +25,15 @@ func TestShort(t *testing.T) {
 }
 
 // In a folder name control signs leave no blank, and no dot or blank is in
-// front. Invisible signs stay, and nothing is cut here.
+// front. Invisible signs go, and nothing is cut here.
 func TestFolderNameSigns(t *testing.T) {
 	s := &Service{name: func(artist, title, end string) string { return artist + "|" + title + end }}
 	long := strings.Repeat("x", 2*maxShown)
 
 	for in, want := range map[string]string{
 		" . a\x00\nb  c ": "ab  c",
-		"a\u200bb":        "a\u200bb",
+		"a\u200bb":        "ab",
+		"\u200b.a\u202e":  "a",
 		"a\xffb":          "a\ufffdb",
 		long:              long,
 	} {
