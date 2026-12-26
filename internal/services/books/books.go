@@ -55,6 +55,7 @@ type Library struct {
 type shelf struct {
 	Library
 	progress progress
+	scans    atomic.Int64 // the scans begun, see settled
 	partial  atomic.Bool  // see Partial
 	ended    atomic.Int64 // the changes the last scan saw, see unread
 	fixing   fixing
@@ -73,6 +74,7 @@ type Service struct {
 	chapters ChapterReader // nil: the program is missing
 	in       *inbox        // nil: books are only read
 	turn     sync.Mutex    // one request of the owner about a waiting book at a time
+	backup   *backup       // nil: kontor.yaml names no folder of originals
 }
 
 // New returns the service for these libraries; it touches none of their folders.
