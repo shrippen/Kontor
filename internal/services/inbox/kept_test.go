@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"kontor/internal/files/scan"
@@ -78,17 +79,54 @@ func TestReplaceKeptNames(t *testing.T) {
 	must(t, err)
 	must(t, w.changes.Apply(preview.Change.ID))
 
+	namedInFile(t, w, preview.Change, "Ann")
+}
+
+// Completing an album whose names are protected: the track gets the album's
+// name in the list too, not the one MusicBrainz credits (T-03).
+func TestJoinKeptNames(t *testing.T) {
+	const old, credit = "久石譲/Fog", "Joe Hisaishi"
+	byJoe := `"artist-credit":[{"name":"` + credit + `","artist":{"id":"a","name":"久石譲"}}]`
+	track := func(n, title string) string {
+		return strings.ReplaceAll(disc(n, title), byAnn, byJoe)
+	}
+	w := fogWorld(t, "auto/Fog", true)
+	// The release has a second disc, which the album lacks.
+	w.answers["/release/"+foggy] = `{"id":"` + foggy + `","title":"Fog","date":"2002",` + byJoe +
+		`,"media":[` + track("1", "One") + `,` + track("2", "Two") + `]}`
+	tags := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"久石譲"}, "ARTIST": {"久石譲"}, "TITLE": {"One"},
+		"DISCNUMBER": {"1"}, "TRACKNUMBER": {"1"}, "MUSICBRAINZ_ALBUMID": {foggy}}
+	testkit.Audio(t, filepath.Join(w.folders[model.RootLibrary], old, "01.flac"), tags)
+	testkit.Audio(t, filepath.Join(w.folders[model.RootInbox], "auto/Fog", "01.flac"), model.Tags{"ALBUM": {"Fog"},
+		"ARTIST": {credit}, "ARTISTS": {credit}, "ALBUMARTIST": {credit}, "ALBUMARTISTS": {credit},
+		"TITLE": {"Two"}, "DISCNUMBER": {"2"}, "TRACKNUMBER": {"1"}})
+	albums := repos.NewAlbums(w.db)
+	must(t, albums.Put([]model.Entry{{Album: model.Album{Folder: old, Artist: "久石譲", Title: "Fog", ReleaseID: foggy},
+		Tracks: []model.TrackRow{{Name: "01.flac", Track: model.Track{Tags: tags}}}}}))
+	must(t, albums.Keep(old, "ARTIST"))
+	must(t, albums.Keep(old, "ALBUMARTIST"))
+
+	preview, err := w.PreviewJoin(context.Background(), "auto/Fog", foggy)
+	must(t, err)
+	must(t, w.changes.Apply(preview.Change.ID))
+	namedInFile(t, w, preview.Change, "久石譲")
+}
+
+// namedInFile reads the one file c put into the library: each of its artist
+// fields says name.
+func namedInFile(t *testing.T, w *waitWorld, c model.Change, name string) {
+	t.Helper()
 	var file string
-	for _, step := range preview.Change.Steps {
+	for _, step := range c.Steps {
 		if step.To.Root == model.RootLibrary && filepath.Ext(step.To.Rel) == ".flac" {
 			file = filepath.Join(w.folders[model.RootLibrary], step.To.Rel)
 		}
 	}
 	got, err := scan.Tags(file)
 	must(t, err)
-	for _, name := range []string{"ARTIST", "ARTISTS", "ALBUMARTIST", "ALBUMARTISTS"} {
-		if !slices.Equal(got[name], []string{"Ann"}) {
-			t.Errorf("%s: %q", name, got[name])
+	for _, field := range []string{"ARTIST", "ARTISTS", "ALBUMARTIST", "ALBUMARTISTS"} {
+		if !slices.Equal(got[field], []string{name}) {
+			t.Errorf("%s: %q", field, got[field])
 		}
 	}
 }

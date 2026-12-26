@@ -18,7 +18,8 @@ import (
 //	import that cleared the folder, or a trash        new: another album
 //	moved here by hand                                new: to be imported
 //	import failed or taken back                       its state
-//	undo that brought files back                      as before the change it
+//	move within the inbox taken back                  as before the move
+//	other undo that brought files back                as before the change it
 //	                                                  took back, never new
 //
 // Before all of them comes a change that is not over (running, being taken
@@ -34,6 +35,7 @@ type event struct {
 	undone  model.ChangeKind // the kind of the change it takes back
 	in      bool             // it put a file into the folder
 	out     bool             // it took or takes a file from the folder
+	via     model.Root       // of in: where the file came from
 	owner   bool             // the owner asked for it
 	created int64            // when it was made, s since 1970
 	cleared bool             // of a plan: what it copies from the folder it also takes out, see events
@@ -51,6 +53,11 @@ func (e event) happened() bool {
 		return e.kind == model.ChangeImport
 	}
 	return true
+}
+
+// movedBack says whether the change took a move within the inbox back into the folder.
+func (e event) movedBack() bool {
+	return e.kind == model.ChangeUndo && e.in && model.WithinInbox(e.via, model.RootInbox)
 }
 
 // decide returns the change that says what lies in the folder, and its
@@ -71,6 +78,9 @@ func decide(events []event) (id int64, state model.ChangeState) {
 			return e.id, e.state
 		case e.kind == model.ChangeUndo && e.in && e.undone == model.ChangeImport:
 			return e.undoes, model.StateUndone
+		case e.movedBack():
+			before = e.undoes // a move taken back says nothing
+			continue
 		case e.kind == model.ChangeUndo && e.in:
 			returned = max(returned, e.id)
 			before = e.undoes
@@ -132,13 +142,13 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 	// a preview with fewer such moves than copies is not cleared (plan.Cleared).
 	// Comparing the places themselves made a full inbox slow.
 	rows, err := r.db.Query(`SELECT t.folder, c.id, c.library, c.kind, c.state, ifnull(c.undoes, 0), ifnull(u.kind, ''), max(t.came), max(t.trash),
-			min(t.came) = 0, c.origin = ?, c.created, sum(t.copy) <= sum(t.trash)
+			min(t.came) = 0, c.origin = ?, c.created, sum(t.copy) <= sum(t.trash), max(t.via)
 		FROM (
-			SELECT f.value AS folder, s.change_id AS id, 0 AS came, s.kind = ? AND s.to_root = ? AS trash, s.kind = ? AS copy
+			SELECT f.value AS folder, s.change_id AS id, 0 AS came, s.kind = ? AND s.to_root = ? AS trash, s.kind = ? AS copy, '' AS via
 			FROM json_each(?) f CROSS JOIN steps s
 			WHERE s.from_root = ? AND s.from_rel > f.value || '/' AND s.from_rel < f.value || '0'
 			UNION ALL
-			SELECT f.value, s.change_id, 1, 0, 0
+			SELECT f.value, s.change_id, 1, 0, 0, s.from_root
 			FROM json_each(?) f CROSS JOIN steps s
 			WHERE s.to_root = ? AND s.to_rel > f.value || '/' AND s.to_rel < f.value || '0'
 		) t JOIN changes c ON c.id = t.id LEFT JOIN changes u ON u.id = c.undoes
@@ -154,7 +164,7 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 	for rows.Next() {
 		var folder string
 		var e event
-		if err := rows.Scan(&folder, &e.id, &e.library, &e.kind, &e.state, &e.undoes, &e.undone, &e.in, &e.trash, &e.out, &e.owner, &e.created, &e.cleared); err != nil {
+		if err := rows.Scan(&folder, &e.id, &e.library, &e.kind, &e.state, &e.undoes, &e.undone, &e.in, &e.trash, &e.out, &e.owner, &e.created, &e.cleared, &e.via); err != nil {
 			return nil, err
 		}
 		out[folder] = append(out[folder], e)

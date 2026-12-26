@@ -77,8 +77,13 @@ func TestLyricsWriteSureWaiting(t *testing.T) {
 
 	post(t, server, "/auswahl", url.Values{"album": {bare + "Slow"}, "wie": {"dazu"}}, "same-origin")
 	post(t, server, at, url.Values{}, "same-origin")
-	if body := page(t, server, at); strings.Contains(body, write) {
+	body := page(t, server, at)
+	if strings.Contains(body, write) {
 		t.Errorf("offered during a search:\n%s", body)
+	}
+	// It stops at once, also within an album.
+	if !strings.Contains(body, ">Abbrechen</button>") {
+		t.Errorf("the stop button:\n%s", body)
 	}
 	post(t, server, "/auswahl/liedtexte/stopp", url.Values{}, "same-origin")
 }

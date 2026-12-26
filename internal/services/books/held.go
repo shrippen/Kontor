@@ -194,12 +194,15 @@ func (r round) begunBy(book model.WaitingBook) (model.BookHeld, error) {
 	if err != nil {
 		return "", err
 	}
+	if id == 0 {
+		return model.HeldMoving, nil // it ended since the round began: the next one judges
+	}
 	change, err := lib.Changes.Get(id)
 	if err != nil {
 		return "", err
 	}
 	outside := func(step model.Step) bool {
-		return step.From.Root != model.RootInbox || step.To.Root != model.RootInbox
+		return !model.WithinInbox(step.From.Root, step.To.Root)
 	}
 	if slices.ContainsFunc(change.Steps, outside) {
 		return model.HeldTried, nil
