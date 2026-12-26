@@ -112,7 +112,7 @@ func (s *server) stopCheck(w http.ResponseWriter, r *http.Request) {
 }
 
 // originalsState is how far the check is, or else whether backup is read or an
-// original is moved.
+// original is moved, and then what failed.
 func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
 	review, err := s.books.Review()
 	if err != nil {
@@ -120,6 +120,9 @@ func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := scanState{Running: review.Reading || len(review.Moving) > 0}
+	if !out.Running {
+		out.Err = failedSaid(i18n.Pick(r.Header.Get("Accept-Language")), review)
+	}
 	if r.URL.Query().Has(checkRun) {
 		p := review.Checking
 		out = scanState{Running: p.Running, Read: p.Read, Total: p.Total, Err: p.Err}
@@ -127,6 +130,17 @@ func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(out)
+}
+
+// failedSaid is why backup was not read or an original stayed, "" if neither.
+func failedSaid(lang i18n.Lang, review books.Review) string {
+	switch {
+	case review.ReadErr != "":
+		return review.ReadErr
+	case review.Refused != nil:
+		return i18n.T(lang, "originals.kept", review.Refused.Name) + " " + refusedText(lang, *review.Refused)
+	}
+	return ""
 }
 
 // retire asks whether to move an original to the trash; only the form of that

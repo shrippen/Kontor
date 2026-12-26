@@ -78,9 +78,14 @@ func (s *Service) Retirable(name string) (Match, error) {
 // AskRetire queues moving an original to the trash. shown is the book the
 // owner was told it became. Asked twice, the one that waits does it.
 func (s *Service) AskRetire(name string, shown BookAt) error {
-	switch {
-	case s.backup == nil:
+	if s.backup == nil {
 		return ErrNoBackup
+	}
+	// Else two clicks at once both find none waiting.
+	s.backup.asking.Lock()
+	defer s.backup.asking.Unlock()
+
+	switch {
 	case s.in == nil || !s.in.Fixes.Serving():
 		return ErrReadOnly
 	case s.moving(name):
@@ -99,7 +104,7 @@ func (s *Service) AskRetire(name string, shown BookAt) error {
 	}
 	s.backup.refused.Store(nil)
 	return s.in.Fixes.Add(jobs.Job{Kind: askRetire, Key: name, Run: func(ctx context.Context) error {
-		err := s.retire(ctx, name)
+		err := s.retire(ctx, name, shown)
 		if err != nil {
 			s.backup.refused.Store(refusalOf(name, err))
 		}
@@ -138,10 +143,14 @@ func refusalOf(name string, err error) *Refusal {
 }
 
 // retire is the job: one change in the library of the book.
-func (s *Service) retire(ctx context.Context, name string) error {
+func (s *Service) retire(ctx context.Context, name string, shown BookAt) error {
 	found, i, err := s.asChecked(ctx, name)
 	if err != nil {
 		return err
+	}
+	// The match may have changed while the job waited.
+	if found.matches[i].Books[0] != shown {
+		return ErrNotReady
 	}
 	lib := s.shelves[found.checks[name].Library]
 	// Before the change is stored: it would stay planned for ever.

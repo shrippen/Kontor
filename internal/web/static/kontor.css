@@ -104,6 +104,8 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 @media(max-width:640px){.rules-example{grid-template-columns:minmax(0,1fr)}.rules-example>.cover-art{width:7rem}.rules-example .kv{grid-template-columns:minmax(0,1fr)}}
 .revised .btn-row{gap:0}
 @media(min-width:641px){.revised td:last-child{width:1%}.revised .btn-row{flex-wrap:nowrap}}
+/* A size stays on one line beside a long name of an original. */
+.originals td.num{white-space:nowrap}
 .rules-text{height:auto;font-family:var(--font-mono);font-size:.85rem;line-height:1.5;white-space:pre;overflow-x:auto}
 #ergebnis{scroll-margin-top:5rem}
 .arrival-text{height:auto;line-height:1.5}

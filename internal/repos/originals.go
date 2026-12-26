@@ -57,9 +57,20 @@ func (r *Originals) All() ([]model.Original, error) {
 // Retired returns the names of the originals a change of any library moved to
 // the trash and nobody took back.
 func (r *Originals) Retired() ([]string, error) {
+	return r.changed(model.ChangeShelve)
+}
+
+// Returned returns the name of an original once for each undo of any library
+// that brought it back.
+func (r *Originals) Returned() ([]string, error) {
+	return r.changed(model.ChangeUndo)
+}
+
+// changed are the originals of the applied changes of a kind.
+func (r *Originals) changed(kind model.ChangeKind) ([]string, error) {
 	prefix := model.Place{Root: model.RootBackup}.String() // of Change.Folder
 	rows, err := r.db.Query("SELECT substr(folder, length(?1) + 1) FROM changes WHERE kind = ?2 AND state = ?3 AND instr(folder, ?1) = 1",
-		prefix, model.ChangeShelve, model.StateApplied)
+		prefix, kind, model.StateApplied)
 	if err != nil {
 		return nil, err
 	}
@@ -74,14 +85,6 @@ func (r *Originals) Retired() ([]string, error) {
 		out = append(out, name)
 	}
 	return out, rows.Err()
-}
-
-// Returned counts the originals an undo of any library has brought back.
-func (r *Originals) Returned() (out int64, err error) {
-	prefix := model.Place{Root: model.RootBackup}.String() // of Change.Folder
-	err = r.db.QueryRow("SELECT count(*) FROM changes WHERE kind = ? AND state = ? AND instr(folder, ?) = 1",
-		model.ChangeUndo, model.StateApplied, prefix).Scan(&out)
-	return out, err
 }
 
 // Put replaces an original.

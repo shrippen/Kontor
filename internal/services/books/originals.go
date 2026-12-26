@@ -41,15 +41,25 @@ type backup struct {
 	// rescan orders the scan of a library; nil: nobody reads them
 	rescan func(library string)
 
-	last    atomic.Pointer[moves] // by the last scan that ended with all read
+	last    atomic.Pointer[moves]       // by the last scan that ended with all read
+	failed  atomic.Pointer[scanFailure] // nil: the last scan did not fail
 	refused atomic.Pointer[Refusal]
+	asking  sync.Mutex // one button at a time, see AskRetire
 	kept    matchCache
+}
+
+// scanFailure is why a scan of backup failed, and how many originals had come
+// back when it began: the page asks again only for another one.
+type scanFailure struct {
+	returns int
+	why     string
 }
 
 // moves is what the changes had done to backup when a scan began.
 type moves struct {
 	retired  map[string]int // how often each name was retired
-	returned int64          // originals an undo brought back
+	returned map[string]int // how often an undo brought each name back
+	returns  int            // all of those
 }
 
 // UseOriginals has the originals in backup read and matched with the books.
@@ -74,6 +84,8 @@ func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 	if err != nil {
 		return 0, err
 	}
+	defer func() { s.backup.note(ctx, before, err) }()
+
 	now, err := scan.Originals(ctx, s.backup.folders, model.RootBackup)
 	if err != nil {
 		return 0, err
@@ -121,30 +133,51 @@ func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 }
 
 func (b *backup) changed() (out moves, err error) {
-	names, err := b.store.Retired()
+	retired, err := b.store.Retired()
 	if err != nil {
 		return out, err
 	}
-	out.retired = map[string]int{}
-	for _, name := range names {
-		out.retired[name]++
-	}
-	out.returned, err = b.store.Returned()
-	return out, err
+	returned, err := b.store.Returned()
+	return moves{retired: counted(retired), returned: counted(returned), returns: len(returned)}, err
 }
 
-// present leaves out the originals that were retired since the last scan: the
-// catalogue still has them, backup does not.
+func counted(names []string) map[string]int {
+	out := map[string]int{}
+	for _, name := range names {
+		out[name]++
+	}
+	return out
+}
+
+// note keeps why a scan failed, for the page; one that was stopped did not.
+func (b *backup) note(ctx context.Context, before moves, err error) {
+	switch {
+	case err == nil:
+		b.failed.Store(nil)
+	case ctx.Err() == nil:
+		b.failed.Store(&scanFailure{before.returns, err.Error()})
+	}
+}
+
+// present is the list as far as the changes since the last scan allow: what was
+// retired is left out, what came back wants a new check.
 func (b *backup) present(list []Match) ([]Match, error) {
 	now, err := b.changed()
 	if err != nil {
 		return nil, err
 	}
-	var then map[string]int
+	var then moves
 	if last := b.last.Load(); last != nil {
-		then = last.retired
+		then = *last
 	}
-	return slices.DeleteFunc(slices.Clone(list), func(one Match) bool { return now.retired[one.Name] > then[one.Name] }), nil
+
+	out := slices.DeleteFunc(slices.Clone(list), func(one Match) bool { return now.retired[one.Name] > then.retired[one.Name] })
+	for i, one := range out {
+		if now.returned[one.Name] > then.returned[one.Name] {
+			out[i].Check, out[i].Failed = CheckNone, ""
+		}
+	}
+	return out, nil
 }
 
 // whole gives the number of the scans so far and whether the last of them ended

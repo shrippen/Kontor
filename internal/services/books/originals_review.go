@@ -147,18 +147,20 @@ func (r *Review) group(m Match) *[]Match {
 }
 
 // readForPage queues a scan of backup if there was none, or an original came
-// back since. One that failed is not tried again by itself.
+// back since. One that failed is not tried again until another comes back.
 func (s *Service) readForPage() error {
 	queue := s.backup.queue
 	if queue == nil || queue.Busy(askRead, "") || queue.Busy(askCheck, "") {
 		return nil
 	}
-	if last := s.backup.last.Load(); last != nil {
-		returned, err := s.backup.store.Returned()
-		if err != nil || returned == last.returned {
-			return err
-		}
-	} else if queue.Err(askRead, "") != nil {
+	now, err := s.backup.changed()
+	if err != nil {
+		return err
+	}
+	if last := s.backup.last.Load(); last != nil && last.returns == now.returns {
+		return nil
+	}
+	if failed := s.backup.failed.Load(); failed != nil && failed.returns == now.returns {
 		return nil
 	}
 
@@ -173,18 +175,14 @@ func (s *Service) readJob(ctx context.Context) error {
 	return err
 }
 
-// reading says whether backup is read for the page, or why it could not be.
+// reading says whether backup is read for the page, or why the last scan of it
+// failed.
 func (s *Service) reading() (bool, string) {
-	queue := s.backup.queue
-	if queue == nil {
-		return false, ""
-	}
-	if queue.Busy(askRead, "") {
+	if s.backup.queue != nil && s.backup.queue.Busy(askRead, "") {
 		return true, ""
 	}
-	err := queue.Err(askRead, "")
-	if _, whole := s.backup.whole(); err == nil || whole {
-		return false, ""
+	if failed := s.backup.failed.Load(); failed != nil {
+		return false, failed.why
 	}
-	return false, err.Error()
+	return false, ""
 }

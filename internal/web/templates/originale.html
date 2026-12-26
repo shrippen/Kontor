@@ -26,9 +26,9 @@
 {{if .Total}}<section id="liste">
   <h2 class="h-label">{{t $l "originals.ready"}} ({{num $l (len .Ready)}})</h2>
   {{if .Ready}}<p class="sub">{{t $l "originals.space"}}{{if not .CanMove}} {{t $l "originals.readonly"}}{{end}}</p>
-  <div class="table-wrap"><table class="table cards-sm">
-    <thead><tr><th>{{t $l "originals.original"}}</th><th>{{t $l "care.book"}}</th><th>{{t $l "originals.size"}}</th><th><span class="sr-only">{{t $l "originals.move"}}</span></th></tr></thead>
-    <tbody>{{range .Rows}}{{$b := index .Books 0}}<tr><td data-label="{{t $l "originals.original"}}">{{.Name}}</td><td data-label="{{t $l "care.book"}}"><a href="{{bookURL $b.Library $b.Folder}}">{{$b.Folder}}</a></td><td data-label="{{t $l "originals.size"}}">{{size $l .Size}}</td>
+  <div class="table-wrap"><table class="table cards-sm originals">
+    <thead><tr><th>{{t $l "originals.original"}}</th><th>{{t $l "care.book"}}</th><th class="num">{{t $l "originals.size"}}</th><th><span class="sr-only">{{t $l "originals.move"}}</span></th></tr></thead>
+    <tbody>{{range .Rows}}{{$b := index .Books 0}}<tr><td data-label="{{t $l "originals.original"}}">{{.Name}}</td><td data-label="{{t $l "care.book"}}"><a href="{{bookURL $b.Library $b.Folder}}">{{$b.Folder}}</a></td><td class="num" data-label="{{t $l "originals.size"}}">{{size $l .Size}}</td>
       <td>{{if index $.Data.Moving .Name}}<span class="pill" data-state="run">{{t $l "originals.moving"}}</span>{{else}}<form method="post" action="/wartung/originale/wegraeumen"><input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="bibliothek" value="{{$b.Library}}"><input type="hidden" name="ordner" value="{{$b.Folder}}"><button class="btn btn-outline btn-sm"{{if not $.Data.CanMove}} disabled{{end}}>{{t $l "originals.move"}}<span class="sr-only">: {{.Name}}</span></button></form>{{end}}</td></tr>{{end}}</tbody>
   </table></div>{{template "beside-pages" (list $l .Cut)}}
   {{else}}<p class="sub">{{t $l "originals.noneready"}}</p>{{end}}

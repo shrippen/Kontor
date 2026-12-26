@@ -70,7 +70,8 @@ const (
 // one rule for that.
 func (m Match) MayGo() bool { return m.Kind == MatchSure && m.Check == CheckGood }
 
-// UseDecoder has originals checked, in a queue of their own.
+// UseDecoder has originals checked, in a queue of their own. program nil:
+// ffmpeg is missing, and the queue only reads backup.
 func (s *Service) UseDecoder(program Decoder, queue *jobs.Queue) {
 	if s.backup != nil {
 		s.backup.decoder, s.backup.queue = program, queue
@@ -98,6 +99,7 @@ func (s *Service) AskOriginals() error {
 	}
 	s.backup.checked.set(Progress{})
 	s.backup.refused.Store(nil)
+	s.backup.failed.Store(nil) // the run reads backup anew
 	return s.backup.queue.Add(jobs.Job{Kind: askCheck, Run: s.checkOriginals})
 }
 

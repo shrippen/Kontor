@@ -8,12 +8,15 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
 )
@@ -410,5 +413,277 @@ func TestRetireDuringCheck(t *testing.T) {
 	}
 	if got := changesOf(t, log); len(got) != 1 || got[0].State != model.StateApplied {
 		t.Errorf("%+v", got)
+	}
+}
+
+// serveChecks has the queue of the checks and reads run, as in the server.
+func serveChecks(t *testing.T, s *Service) *jobs.Queue {
+	t.Helper()
+	queue := jobs.New()
+	s.UseDecoder(s.backup.decoder, queue)
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { queue.Serve(ctx); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+	for !queue.Serving() {
+		time.Sleep(time.Millisecond)
+	}
+	return queue
+}
+
+func idle(t *testing.T, queue *jobs.Queue, kind jobs.Kind) {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); queue.Busy(kind, ""); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the job does not end")
+		}
+	}
+}
+
+// A read of backup that failed is not ordered again by the page, however long
+// it took, and the page says why.
+func TestFailedReadStays(t *testing.T) {
+	for name, slow := range map[string]bool{"fails at once": false, "fails slowly": true} {
+		t.Run(name, func(t *testing.T) {
+			s, _, backup, log, serve := retiring(t)
+			serve()
+			queue := serveChecks(t, s)
+			press(t, s, "Fog")
+			press(t, s, "Sea")
+			done := changesOf(t, log) // newest first
+			undo := func(c model.Change) {
+				t.Helper()
+				if _, err := s.shelves[novels].Changes.Undo(c.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			undo(done[1])
+			rename(t, backup, backup+".away")
+			reads := s.backup.begun.Load()
+
+			// Slow: the read waits for its turn while the page is asked again.
+			if slow {
+				s.backup.turn.Lock()
+			}
+			review(t, s)
+			if slow {
+				review(t, s)
+				s.backup.turn.Unlock()
+			}
+			var found Review
+			for range 6 {
+				idle(t, queue, askRead)
+				var err error
+				if found, err = s.Review(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := s.backup.begun.Load() - reads; got != 1 {
+				t.Errorf("read %d times", got)
+			}
+			if found.Reading || found.ReadErr == "" {
+				t.Errorf("reading %v, why %q", found.Reading, found.ReadErr)
+			}
+
+			// „Prüfen“ takes the reason away and reads anew; that fails too and is
+			// not tried again.
+			s.backup.turn.Lock()
+			if err := s.AskOriginals(); err != nil {
+				t.Fatal(err)
+			}
+			if asked, err := s.Review(); err != nil || asked.ReadErr != "" {
+				t.Errorf("asked to check: %q, %v", asked.ReadErr, err)
+			}
+			s.backup.turn.Unlock()
+			idle(t, queue, askCheck)
+			review(t, s)
+			idle(t, queue, askRead)
+			if got := s.backup.begun.Load() - reads; got != 2 {
+				t.Errorf("after the check: read %d times", got)
+			}
+
+			// Another original that comes back asks for it again.
+			rename(t, backup+".away", backup)
+			undo(done[0])
+			review(t, s)
+			idle(t, queue, askRead)
+			if got := s.backup.begun.Load() - reads; got != 3 {
+				t.Errorf("after another undo: read %d times", got)
+			}
+		})
+	}
+}
+
+// blockFixes has the buttons wait until the returned func is called.
+func blockFixes(t *testing.T, s *Service) func() {
+	t.Helper()
+	blocked := make(chan struct{})
+	if err := s.in.Fixes.Add(jobs.Job{Kind: "test", Run: func(context.Context) error { <-blocked; return nil }}); err != nil {
+		t.Fatal(err)
+	}
+	return func() { close(blocked) }
+}
+
+// Pressed many times at once, one job.
+func TestRetireAtOnce(t *testing.T) {
+	for range 3 {
+		s, _, _, log, serve := retiring(t)
+		open := blockFixes(t, s)
+		serve()
+		start := make(chan struct{})
+		var presses sync.WaitGroup
+		for range 20 {
+			presses.Go(func() {
+				<-start
+				if err := s.AskRetire("Fog", shownFor("Fog")); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		close(start)
+		presses.Wait()
+		open()
+		settle(t, s, "Fog")
+
+		if found, err := s.Review(); err != nil || found.Refused != nil {
+			t.Errorf("%+v, %v", found.Refused, err)
+		}
+		if got := changesOf(t, log); len(got) != 1 {
+			t.Errorf("%d changes", len(got))
+		}
+	}
+}
+
+// Taken back while a check runs, it is not offered with its old check.
+func TestUndoDuringCheck(t *testing.T) {
+	s, _, _, log, serve := retiring(t)
+	serve()
+	s.UseDecoder(s.backup.decoder, jobs.New()) // never served: the check stays queued
+	if err := s.AskOriginals(); err != nil {
+		t.Fatal(err)
+	}
+	press(t, s, "Fog")
+	wantState(t, review(t, s), "ready Sea")
+
+	if _, err := s.shelves[novels].Changes.Undo(changesOf(t, log)[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	wantState(t, review(t, s), "ready Sea, unchecked Fog")
+}
+
+// The job asks again for the book that was confirmed.
+func TestRetireForAnotherBook(t *testing.T) {
+	s, library, backup, log, serve := retiring(t)
+	open := blockFixes(t, s)
+	serve()
+	if err := s.AskRetire("Fog", shownFor("Fog")); err != nil {
+		t.Fatal(err)
+	}
+	rename(t, filepath.Join(library, "Ann Lee/Fog"), filepath.Join(library, "Ann Lee/Mist"))
+	scanned(t, s, Result{Books: 2, Read: 1, Gone: 1})
+	if err := s.checkOriginals(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	wantState(t, review(t, s), "ready Fog, ready Sea") // now of the other folder
+	tree := testkit.Tree(t, backup)
+	open()
+	settle(t, s, "Fog")
+
+	found, err := s.Review()
+	if err != nil || found.Refused == nil || found.Refused.Why != refusedNotYet {
+		t.Errorf("%+v, %v", found.Refused, err)
+	}
+	if len(changesOf(t, log)) != 0 || !maps.Equal(testkit.Tree(t, backup), tree) {
+		t.Error("something moved")
+	}
+}
+
+// Without ffmpeg backup is read all the same; only the check is shut.
+func TestReadWithoutDecoder(t *testing.T) {
+	s, _, _, _, _ := retiring(t)
+	s.backup.last.Store(nil) // as after a start
+	queue := jobs.New()
+	s.UseDecoder(nil, queue)
+
+	found, err := s.Review()
+	if err != nil || found.CanCheck || !found.Reading || !queue.Busy(askRead, "") {
+		t.Errorf("%+v, %v", found, err)
+	}
+	if err := s.AskOriginals(); !errors.Is(err, ErrNoDecoder) {
+		t.Errorf("check: %v", err)
+	}
+}
+
+// What was remembered does not hold while a library is read.
+func TestRememberedWhileRead(t *testing.T) {
+	s, _, _, _, _ := retiring(t)
+	s.UseBeat(func() (int64, error) { return 1, nil }) // nothing is written
+	wantState(t, review(t, s), "ready Fog, ready Sea")
+
+	s.shelves[novels].progress.set(Progress{Running: true})
+	if got := review(t, s); strings.Contains(got, "ready") {
+		t.Errorf("%s", got)
+	}
+}
+
+// An empty mount point is no change: the check is kept.
+func TestRetireUnmounted(t *testing.T) {
+	s, _, backup, log, serve := retiring(t)
+	serve()
+	remove(t, filepath.Join(backup, "Fog"))
+	remove(t, filepath.Join(backup, "Sea"))
+	press(t, s, "Fog")
+
+	found, err := s.Review()
+	if err != nil || found.Refused == nil || found.Refused.Why != refusedOther {
+		t.Fatalf("%+v, %v", found.Refused, err)
+	}
+	checks, err := s.backup.store.Checks()
+	if err != nil || checks["Fog"].Verdict != model.CheckPassed || len(changesOf(t, log)) != 0 {
+		t.Errorf("%+v, %v", checks["Fog"], err)
+	}
+}
+
+// A book that differs has its library read.
+func TestRetireOrdersScan(t *testing.T) {
+	s, library, _, _, serve := retiring(t)
+	serve()
+	var ordered []string
+	s.UseRescan(func(name string) { ordered = append(ordered, name) })
+	touch(t, filepath.Join(library, checkedBook))
+	press(t, s, "Fog")
+
+	if !slices.Equal(ordered, []string{novels}) {
+		t.Errorf("%v", ordered)
+	}
+}
+
+// A library that cannot be written gets no change that would stay planned.
+func TestRetireNotWritable(t *testing.T) {
+	s, _, _, log, serve := retiring(t)
+	serve()
+	lib := s.shelves[novels]
+	lib.Changes = change.New(log, lib.Marks, apply.New(lib.Folders, apply.ReadOnly), lib.Folders)
+	press(t, s, "Fog")
+
+	found, err := s.Review()
+	if err != nil || found.Refused == nil || len(changesOf(t, log)) != 0 {
+		t.Errorf("%+v, %+v, %v", found.Refused, changesOf(t, log), err)
+	}
+}
+
+// The next click forgets why the last one did nothing.
+func TestRetireForgetsRefusal(t *testing.T) {
+	s, _, _, _, serve := retiring(t)
+	open := blockFixes(t, s)
+	defer open()
+	serve()
+	s.backup.refused.Store(&Refusal{Name: "Sea", Why: refusedBusy})
+	if err := s.AskRetire("Fog", shownFor("Fog")); err != nil {
+		t.Fatal(err)
+	}
+
+	if found, err := s.Review(); err != nil || found.Refused != nil {
+		t.Errorf("%+v, %v", found.Refused, err)
 	}
 }

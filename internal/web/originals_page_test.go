@@ -331,3 +331,30 @@ func TestSpeedOriginals(t *testing.T) {
 	timed(t, s.server, originalsPage)
 	timed(t, s.server, originalsPage+"?seite=3&ungeprueft=1")
 }
+
+// The state the script asks for says what failed, so that it does not say done.
+func TestOriginalsStateFailed(t *testing.T) {
+	s := fogSite(t, waitingDecoder{})
+	s.stored(t, "Sea", time.Hour, 0, model.CheckPassed) // ready, not on the disk
+	says(t, s.server, originalsPage, `class="num">Größe`, `class="num" data-label="Größe"`)
+	says(t, s.server, originalsPage+"/stand", `"err":""`)
+
+	form := url.Values{"name": {"Sea"}, "bibliothek": {shelfName}, "ordner": {"Author Sea/Sea"}, "confirm": {"1"}}
+	if status := post(t, s.server, retirePage, form, ""); status != http.StatusSeeOther {
+		t.Fatalf("retire: %d", status)
+	}
+	until(t, func() bool {
+		_, body := get(t, s.server, originalsPage+"/stand", "de")
+		return strings.Contains(body, `"running":false,"read":0,"total":0,"err":"„Sea“ bleibt. `)
+	})
+
+	// The mount point of backup is empty: the check fails to read it.
+	if err := os.RemoveAll(filepath.Join(s.folders[model.RootBackup], "Fog")); err != nil {
+		t.Fatal(err)
+	}
+	post(t, s.server, originalsPage+"/pruefen", nil, "")
+	until(t, func() bool {
+		_, body := get(t, s.server, originalsPage+"/stand", "de")
+		return strings.Contains(body, "is it mounted?")
+	})
+}

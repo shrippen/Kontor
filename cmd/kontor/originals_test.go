@@ -44,3 +44,19 @@ func TestCheckOrdersTheScan(t *testing.T) {
 		t.Errorf("no scan ordered: %+v", a.books.Checking())
 	}
 }
+
+// Without ffmpeg backup is still read for the page; only the check is shut.
+func TestOriginalsWithoutFfmpeg(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, true)
+	addBooks(t, folders)
+	backup := t.TempDir()
+	settingsText(t, func(old string) string { return old + "\nbackup: " + backup + "\n" })
+	t.Setenv("PATH", t.TempDir())
+	a := opened(t)
+
+	found, err := a.books.Review()
+	if err != nil || found.CanCheck || !found.Reading {
+		t.Errorf("%+v, %v", found, err)
+	}
+}

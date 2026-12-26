@@ -441,14 +441,15 @@ func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*pa
 	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queues.joins, Fixes: queues.fixes, Looks: queues.looks, Quiet: set.QuietFor,
 		Asks: queues.asks, Audible: audible.New(nil), Covers: coverart.New(nil, version), Audnexus: audnexus.New(nil), MusicBrainz: mb}
 	if len(libraries) > 0 {
+		var decoder books.Decoder // none: backup is read, nothing checked
 		program, err := ffmpeg.New(ffmpeg.Program)
 		if err != nil {
 			slog.Warn("reading audiobooks without their chapters, and joining none", "err", err)
 		} else {
 			out.UseChapters(program)
-			out.UseDecoder(program, queues.checks)
-			in.Joiner = program
+			decoder, in.Joiner = program, program
 		}
+		out.UseDecoder(decoder, queues.checks)
 	}
 	out.UseInbox(in)
 	return out
