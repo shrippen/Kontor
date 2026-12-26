@@ -510,7 +510,8 @@ func TestRetireAllBesideReading(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		for ctx.Err() == nil {
+		// A few rounds: without end, the run would find no moment with all read.
+		for range 4 {
 			for _, name := range w.s.Names() {
 				if _, err := w.s.Scan(ctx, name, atOnce); err != nil && ctx.Err() == nil {
 					t.Log(err)
