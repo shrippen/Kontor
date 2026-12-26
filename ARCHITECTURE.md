@@ -17,9 +17,9 @@ All under `internal/` unless the path starts elsewhere.
 | Path | Its one task |
 |---|---|
 | `cmd/kontor/` | The program: opens the database, wires the parts, lists the background runs, starts the server. Decides nothing. |
-| `cmd/kontor/cli.go` | The command line, a second way to work besides the pages. Each command for the work (search, preview, show, apply, undo, retry, changes, adopt) calls one service and prints its answer; `serve`, `healthcheck` and `version` run the program. |
+| `cmd/kontor/cli.go` | The command line, a second way to work besides the pages. Each command for the work (search, preview, show, apply, undo, retry, changes, adopt, beets, password) calls one service and prints its answer, `scan` those of the music and the audiobooks; `serve`, `healthcheck` and `version` run the program. |
 | `web/` | Pages, forms, live progress. A page reads only what is already in the database. |
-| `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `books`, `structure`, `lyrics`, `health`, `watch`, `fetch`, `history`, `auth` (the password and who is signed in), `menu`. Two are shared by all: `jobs` and `change`. |
+| `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `books`, `watch`, `fetch`, `history`, `auth` (the password and who is signed in), `menu`; planned: `structure`, `lyrics`, `health`. Two serve the other topics: `jobs` and `change`. |
 | `services/books/` | The libraries of audiobooks besides the music: reads each into a catalogue of its own and shows it. A book is a folder, those for discs (`CD1`) included. Only the look at the folders keeps changes waiting, not the reading. Its inbox lists the books in `auto/<library>`, joins their files in `work/` and plans the import; the owner starts both, or Kontor for a sure book (`auto.go`; what holds one back: `held.go`): every file names the same ASIN, title and authors, and the length is within a minute of what Audible says. It asks Audible for that once per ASIN and keeps the answer with the waiting book. A book that a change moves stays on the list as it is until that is over. Its jobs have a queue of their own, as a joining takes long, and what the owner asks of Audible, Audnexus and MusicBrainz has another beside it: the answer is kept with the waiting book, and he takes from it field by field, the cover and the chapters too; MusicBrainz offers no ASIN or description, and is never asked by itself; the cover of its offer comes from the Cover Art Archive, asked with the release. A cover is loaded with the answer and kept in the database as long as the book; pages show that copy. A book whose folder is gone is on no list, but kept for 30 days: a disk may only not be mounted. What the owner began with, or was taken in before, Kontor knows by the ASIN of its files in whatever folder (`marks.go`), and leaves it to him. What the books on the shelf need (`care.go`, G-07) is told from the catalogue; the path rules are those the import uses. Many books are put right in one run (`fix.go`; `move.go` for the folders): the owner picks from a list made from the catalogue (for the folders also from the names of what lies around the books, `apart.go`: a file of no book holds back those it may belong to; a job of its own queue looks after each scan and run, or when a page has no fresh answer, and keeps it in memory, `look.go`), the run looks at each book again and leaves out what is not as shown, and each is a change of its own. A moved book gets its new folder in the catalogue at once, so that the next one of the run sees which places are free. A change keeps the number of its run, so that the whole run can be taken back (`back.go`), after a restart too: the newest change first, each by its own undo. A book whose tags name no author, or whose place is another's, is never touched, so the catalogue keeps whether author and title are from the tags or the folder. Runs have a queue of their own, and a library is read again only once its run is over. The originals in `backup` (`originals.go`) have a catalogue of their own, and each is matched with the books of all libraries: sure, unsure or none (`originals_match.go`, no disk and no database; G-07). Nothing calls it yet. |
 | `services/menu/` | The numbers beside the points of the menu. It adds up what functions of the other services count, handed in by `cmd/kontor`, and remembers it until something is written to the database (`repos.Pulse`), by this program or another. |
 | `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. |
@@ -31,12 +31,12 @@ All under `internal/` unless the path starts elsewhere.
 | `files/watch/` | Telling that something was written below a folder (inotify), not what; pacing the looks at an inbox by it (`Follow`). |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags), the lists of people that ID3 keeps apart, and the tags of M4A that TagLib would damage. |
 | `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. From `work/` beside `kontor.yaml` (`RootWork`: the m4b joined from the files of a book, before its change) it only copies. In `backup` (`RootBackup`: originals of audiobooks) it only moves to the trash and back, and lays a mark (`.kontor-open-<change>`) while such a change is open, without which nothing goes on with it. For books it also removes tags other programs keep under a name that is written (`DropTwins`). |
-| `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, Cover Art Archive, LRCLIB, Last.fm, AcoustID, Discogs, Audnexus, Audible (its search, not documented); `coverart` (covers of books from Amazon's picture hosts and the Cover Art Archive), Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |
+| `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, LRCLIB, Last.fm, AcoustID, Discogs, Audnexus, Audible (its search, not documented); `coverart` (covers of books from Amazon's picture hosts and the Cover Art Archive), Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |
 | `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
 | `paths/` | Pure: the rules of `kontor.yaml` + tags + the names already taken = path. No rule is built in. The music and audiobooks have fields of their own (`fields.go`, `books.go`). |
 | `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove), and an audiobook as audiobookshelf reads it (`ReadBook`: tags = book; `Book`: one m4b comes in, its whole inbox folder goes to the trash; `Move`: a book goes to another folder of its library, with all that is in its own; `Retire`: an original in `backup` goes to the trash, nothing calls it yet). |
 | `checks/` | Pure: an album's files = its entry in the catalogue and its findings (incomplete, no cover, foreign files ...). |
-| `lrc/` | Pure: read, shift and write lyric lines with times. |
+| `lrc/` | Planned. Pure: read, shift and write lyric lines with times. |
 | `wrkit/` | Pure: what Kontor borrows from wrtag's calculations, in Kontor's own types (tags a release would write, similarity), and reading values from tags (a year, a track number), and comparing file names (without extension, case and Unicode form) and names of artists and albums (without case and signs). |
 | `model/`, `settings/`, `i18n/`, `crypto/` | Types and names every block may use; `kontor.yaml`; texts; encryption of secrets. |
 | `arch/` | The test that keeps the blocks apart. |
@@ -140,34 +140,40 @@ edit, cover, lyrics, moving folders, undo):
 | A new command | A case in `cmd/kontor/cli.go` and a line in its usage, the logic in the service of its topic; a way to show a result that pages need too goes into the service (a change: `change.View`) |
 | A new kind of change to music files | A "state wanted" builder in `plan/` with a test, started through `services/change`. A sixth step needs the owner's yes |
 | A new step while taking in an album (genres, key, loudness) | A driver that delivers the values, a field in the "state wanted", the call in `services/inbox` |
-| A new health check | A function in `checks/`, its texts in both catalogs, a test; data that needs disk or network is gathered by `services/health` |
+| A new health check | A function in `checks/`, its texts in both catalogs, a test; data that needs disk or network is gathered by `services/health` (planned; until then `services/library`) |
 | A new maintenance proposal | A kind in `model` (`HintKinds`), a case in `checks/hints.go` with a test, its texts in both catalogs; data it needs from the files is stored by the scan in `services/library` |
 | A new maintenance proposal for audiobooks | A kind in `model` (`BookHintKinds`), a case in `services/books/care.go` with a test, its texts in both catalogs; data it needs from the files is stored by the scan in `services/books`. It is there and not in `checks/`, which `services/books` may not use |
-| Another way for files to come in | `files/apply` (`Incoming`), reached through `change.Receive`, the names checked in `services/inbox`; needs the owner's yes |
+| Another way for files to come in | `files/apply` (`Incoming`), reached through `change.Receive`, the names checked in the service that takes them in (`services/inbox`: browser, `services/fetch`: downloads); needs the owner's yes |
 | A new outside service or local program | A package in `drivers/` that returns Kontor's types; a secret through `crypto` |
 | A new folder rule | `kontor.yaml`, no code |
 | A new field or function for rules | `paths/` with a test, and the list in `kontor.example.yaml` |
 | A new plugin command | `drivers/plugin/`, the protocol version, the description in `plugins/` |
 | Another library | An entry below `libraries` in `kontor.yaml` with its own `paths`, no code; `cmd/kontor` wires its `change.Service`. Its inbox is the folder of `auto` named like its own (`settings.Library.Inbox`), which `services/inbox` leaves alone. They share the inbox and one lock (in the music's trash), so none writes while the music is not there (`change.Service.Present`); what `repos.Changes` finds by a library folder is of one library, by an inbox folder of all |
 | A new table or column | A migration in `db/migrations` marked catalogue or record, its functions in `repos/` |
-| A new background run | The work in the service of its topic, its name in `model/`, an entry in `cmd/kontor/jobs.go` |
+| A new background run | The work in the service of its topic, its function in `cmd/kontor/jobs.go`, started by `serve` in `cmd/kontor/main.go`; what the owner asks for is a `jobs.Kind` of its service |
 | A design element that is missing | Kante first, then here; no colour or font outside Kante |
 | A new wrtag version | `go.mod`; only `wrkit`, `files`, `drivers` may need changes |
 
 ## Known deviations
 
-- Phase 0 built only the first blocks. Missing: the topics under `services/` except
-  `auth`, `books` (of those on the shelf it only saves `desc.txt` anew and moves folders), `fetch`, `history`, `inbox`, `library` (which also edits tags), `waiting`
-  and `watch`, the findings in `checks`, `lrc`, and the steps tags and picture. The repeated
-  search of `prepare` is in `inbox`: it is the same search on a slower beat. The damage
-  check of the library is in `library` until `health` exists.
-- `jobs` is only the queue of the owner's requests (preview, store, move, trash, split,
-  search, undo, retry), one after the other, in memory: lost on restart. Missing: resuming, locking
-  folders (`services/change` runs one change at a time under a lock of its own), and the
-  other runs (scan of the music and of each library of audiobooks, damage check, comparing albums with MusicBrainz, backup and the inbox watch are goroutines of `cmd/kontor`;
-  `watch` serves a queue of its own, so its requests run while read-only and delay no import, and so
-  does the inbox of `books`, as joining takes long, with a further one for what it asks of Audible, one for what is put right on the shelf and one for the looks around the books; the limit
-  of one request per second to MusicBrainz holds per process).
+- Phase 0 built only the first blocks. Missing: the topics `structure`, `lyrics` and `health` under
+  `services/`, `lrc`, and the steps tags and picture. The repeated search of `prepare` is in
+  `inbox`: it is the same search on a slower beat. The damage check of the library is in
+  `library` until `health` exists.
+- `jobs` is only a queue, one job after the other, in memory: lost on restart. The main one takes
+  the owner's requests (preview, store, store all clean ones, move, trash, split, search, recheck,
+  tag edit, undo, retry, and of the page "Bei MusicBrainz eintragen" reading the files, asking
+  whether it is there, asking Discogs). Missing: resuming, locking folders (`services/change` runs
+  one change at a time under a lock of its own), and the other runs: scan of the music and of each
+  library of audiobooks, damage check, comparing albums with MusicBrainz, backup, the inbox watch of
+  music and audiobooks, the look for new albums of the watched artists, telling Navidrome and the look for interrupted changes are goroutines of
+  `cmd/kontor`. Queues of their own have: `watch`, so its requests run while read-only and delay no
+  import; the example of the path rules; and `books`, as joining takes long, with a further one for
+  what it asks of Audible and MusicBrainz, one for what is put right on the shelf and one for the
+  looks around the books. The limit of one request per second to MusicBrainz holds per process.
+- The list of runs is in `serve` (`cmd/kontor/main.go`), not in `cmd/kontor/jobs.go` as "Layers"
+  says; that file holds their functions.
+- Of the books on the shelf `books` only saves `desc.txt` anew and moves folders.
 - Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
   new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the
   size of the files edited.
