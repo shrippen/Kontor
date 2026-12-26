@@ -15,6 +15,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
 )
 
 // ErrNoBackup means kontor.yaml names no folder of originals.
@@ -31,6 +32,10 @@ type backup struct {
 	turn    sync.Mutex // one scan at a time
 	// begun counts the scans, done is the last that ended with all read.
 	begun, done atomic.Int64
+
+	decoder Decoder // nil: the program is missing
+	queue   *jobs.Queue
+	checked progress // of the run that checks, see originals_check.go
 }
 
 // UseOriginals has the originals in backup read and matched with the books.
@@ -222,31 +227,50 @@ func (b *backup) read(one model.Original) (model.Original, error) {
 }
 
 // Originals says of each original of the last scan which book of which library
-// it is the source of. It reads the database alone.
+// it is the source of, and what checking the two found. It reads the database
+// alone.
 func (s *Service) Originals() ([]Match, error) {
 	if s.backup == nil {
 		return nil, ErrNoBackup
 	}
+	found, err := s.compare()
+	return found.matches, err
+}
+
+// compared is what the database has of the originals and the books, and what
+// follows from it. matches are in the order of originals.
+type compared struct {
+	originals []model.Original // with the lengths as their heads say
+	books     []shelved
+	checks    map[string]model.OriginalCheck
+	all       coverage
+	matches   []Match
+}
+
+func (s *Service) compare() (out compared, err error) {
 	// Asked before and after: a scan that runs meanwhile changes what is read.
 	before, err := s.readNow()
 	if err != nil {
-		return nil, err
+		return out, err
 	}
 
-	stored, err := s.backup.store.All()
-	if err != nil {
-		return nil, err
+	if out.originals, err = s.backup.store.All(); err != nil {
+		return out, err
 	}
-	books, err := s.shelved()
-	if err != nil {
-		return nil, err
+	if out.checks, err = s.backup.store.Checks(); err != nil {
+		return out, err
+	}
+	if out.books, err = s.shelved(); err != nil {
+		return out, err
 	}
 
 	after, err := s.readNow()
 	if err != nil {
-		return nil, err
+		return out, err
 	}
-	return match(stored, books, coverageOf(before, after, stored)), nil
+	out.all = coverageOf(before, after, out.originals)
+	out.match()
+	return out, nil
 }
 
 // readState is how far all was read at one moment.
@@ -331,8 +355,12 @@ func (s *Service) shelved() ([]shelved, error) {
 		if err != nil {
 			return nil, err
 		}
+		files, err := lib.Books.Files()
+		if err != nil {
+			return nil, err
+		}
 		for _, card := range cards {
-			books = append(books, shelved{library: name, card: card, chapters: chapters[card.Folder]})
+			books = append(books, shelved{library: name, card: card, chapters: chapters[card.Folder], sound: soundOf(files[card.Folder])})
 		}
 	}
 	slices.SortFunc(books, func(a, b shelved) int {

@@ -116,9 +116,13 @@ type bookQueues struct {
 	asks  *jobs.Queue // what Audible and MusicBrainz are asked
 	fixes *jobs.Queue // what is put right in the libraries
 	looks *jobs.Queue // what lies around the books; it only reads
+	// checks decodes the originals and their books; it only reads.
+	checks *jobs.Queue
 }
 
-func newBookQueues() bookQueues { return bookQueues{jobs.New(), jobs.New(), jobs.New(), jobs.New()} }
+func newBookQueues() bookQueues {
+	return bookQueues{jobs.New(), jobs.New(), jobs.New(), jobs.New(), jobs.New()}
+}
 
 func configDir() string {
 	if dir := os.Getenv(configEnv); dir != "" {
@@ -435,6 +439,7 @@ func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*pa
 			slog.Warn("reading audiobooks without their chapters, and joining none", "err", err)
 		} else {
 			out.UseChapters(program)
+			out.UseDecoder(program, queues.checks)
 			in.Joiner = program
 		}
 	}

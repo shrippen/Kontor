@@ -80,6 +80,12 @@ type Match struct {
 	Kind  MatchKind
 	Why   MatchWhy
 	Books []BookAt // the one of a sure match, else those that may be meant
+
+	Check CheckState
+	// Failed says why a CheckFailed one did not pass, and File which file
+	// cannot be read.
+	Failed model.CheckVerdict
+	File   string
 }
 
 // BookAt names a book of a library.
@@ -90,6 +96,7 @@ type shelved struct {
 	library  string
 	card     model.BookEntry
 	chapters []time.Duration // where they begin
+	sound    []model.File    // its audio files, by name
 }
 
 // oneM4B says whether a book is what an original can have become.

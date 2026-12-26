@@ -3,6 +3,7 @@ package repos
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"kontor/internal/db"
@@ -100,10 +101,46 @@ func (r *Originals) Put(one model.Original) error {
 func (r *Originals) Drop(names []string) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		for _, name := range names {
-			if _, err := tx.Exec("DELETE FROM originals WHERE name = ?", name); err != nil {
-				return err
+			for _, table := range []string{"originals", "original_checks"} {
+				if _, err := tx.Exec("DELETE FROM "+table+" WHERE name = ?", name); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
 	})
+}
+
+// Checks returns the last check of each original that had one, by name.
+func (r *Originals) Checks() (map[string]model.OriginalCheck, error) {
+	rows, err := r.db.Query("SELECT name, library, folder, verdict, file, checked, sources, m4b FROM original_checks")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]model.OriginalCheck{}
+	for rows.Next() {
+		var one model.OriginalCheck
+		var at int64
+		var sources, m4b string
+		if err := rows.Scan(&one.Name, &one.Library, &one.Folder, &one.Verdict, &one.File, &at, &sources, &m4b); err != nil {
+			return nil, err
+		}
+		one.At = time.Unix(0, at)
+		if err := errors.Join(json.Unmarshal([]byte(sources), &one.Sources), json.Unmarshal([]byte(m4b), &one.M4B)); err != nil {
+			return nil, err
+		}
+		out[one.Name] = one
+	}
+	return out, rows.Err()
+}
+
+// PutCheck replaces the check of an original.
+func (r *Originals) PutCheck(one model.OriginalCheck) error {
+	sources, _ := json.Marshal(one.Sources) // names, numbers and times
+	m4b, _ := json.Marshal(one.M4B)
+	_, err := r.db.Exec("REPLACE INTO original_checks (name, library, folder, verdict, file, checked, sources, m4b) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		one.Name, one.Library, one.Folder, one.Verdict, one.File, one.At.UnixNano(), string(sources), string(m4b))
+	return err
 }

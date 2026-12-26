@@ -67,7 +67,7 @@ func TestServeStopWaitsForWork(t *testing.T) {
 
 	release := make(chan struct{})
 	wrote := t.TempDir()
-	queues := map[string]*jobs.Queue{"examples": a.examples, "joins": a.joins, "asks": a.asks, "fixes": a.fixes, "looks": a.looks}
+	queues := map[string]*jobs.Queue{"examples": a.examples, "joins": a.joins, "asks": a.asks, "fixes": a.fixes, "looks": a.looks, "checks": a.checks}
 	begun := []<-chan struct{}{held(t, a.queue, release, func() error { return a.changes.Apply(1) })}
 	for name, queue := range queues {
 		begun = append(begun, held(t, queue, release, func() error {
