@@ -1,0 +1,20 @@
+services:
+  kontor:
+    # latest = newest release, edge = development state (main); to pin a
+    # release line: 1.2.3 (exact), 1.2 (patches) or 1 (minor updates).
+    image: git.arianw.de/shrippen/kontor:${KONTOR_TAG:-latest}
+    restart: unless-stopped
+    # Only for a proxy with HTTPS on this machine, see README.md.
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - ./config:/config # kontor.yaml, kontor.db, plugins/
+      # Inbox, library and trash in one volume, at the paths in kontor.yaml.
+      - /mnt/blackmesa/Audio:/mnt/blackmesa/Audio
+    environment:
+      TZ: Europe/Berlin
+      # User and group Kontor runs as; /config is handed to them at start.
+      PUID: 1000
+      PGID: 1000
+      # Secrets come from .env beside this file, never from kontor.yaml. The
+      # others are in README.md (Last.fm, AcoustID, Navidrome, messages ...).
+      # KONTOR_SECRET_KEY: ${KONTOR_SECRET_KEY} # openssl rand -base64 32

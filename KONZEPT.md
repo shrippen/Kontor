@@ -174,20 +174,7 @@ seine Lehre, Indexe nach Aufnahmedatum und Künstler, gilt für `kontor.db` von 
 
 ### Docker
 
-```yaml
-services:
-  kontor:
-    image: ghcr.io/shrippen/kontor:latest
-    restart: unless-stopped
-    ports: ["127.0.0.1:8337:8080"]
-    environment: { TZ: Europe/Berlin, PUID: 1000, PGID: 1000 }
-    volumes:
-      - ./config:/config                            # kontor.yaml, kontor.db, plugins/
-      - /mnt/blackmesa/Audio:/mnt/blackmesa/Audio   # Inbox und Bibliothek
-    secrets: [master_key]
-secrets:
-  master_key: { file: ./secrets/master_key }
-```
+Vorlage: [docker-compose.example.yml](docker-compose.example.yml).
 
 Inbox, Bibliothek und Papierkorb in **einem** Volume: Dann ist Verschieben ein Umbenennen statt
 Kopieren. Kontor läuft auf dem Server, nicht über SMB.
