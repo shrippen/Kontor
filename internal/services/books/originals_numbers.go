@@ -55,9 +55,14 @@ var harmlessWords = wordsOf("band bd folge vol volume book buch nr no episode fa
 // and one letter behind it: "7b" is not "7".
 var wordOrNumber = regexp.MustCompile(`\p{N}+(?:[.,+\-–]\p{N}+)*(?:\p{L}\b)?|\p{L}+`)
 
+// shortened is a letter behind an apostrophe, which is of its word: "Ender's" is
+// "Enders", not "Ender" and a side S.
+var shortened = regexp.MustCompile(`(\p{L})['’](\p{L})($|[^\p{L}])`)
+
 // wordsOf are the words and numbers of a text, as written.
 func wordsOf(text string) []string {
-	return wordOrNumber.FindAllString(foldForms.Replace(model.AnyCaseForm(text)), -1)
+	plain := shortened.ReplaceAllString(foldForms.Replace(model.AnyCaseForm(text)), "$1$2$3")
+	return wordOrNumber.FindAllString(plain, -1)
 }
 
 // inDigits are the words with each number in digits.
@@ -246,7 +251,7 @@ func explains(from source, card model.BookEntry) bool {
 			return false
 		}
 		unknown := func(word string) bool {
-			return !isLetter(word) && !slices.Contains(harmlessWords, word) && times(words, word) > times(known.all, word)
+			return !slices.Contains(harmlessWords, word) && times(words, word) > times(known.all, word)
 		}
 		if slices.ContainsFunc(pick(words, false), unknown) {
 			return false

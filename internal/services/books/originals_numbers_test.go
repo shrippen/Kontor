@@ -230,6 +230,14 @@ var numberCases = map[string]numbered{
 	"Die drei":     {titles: both("Die drei ??? - Folge 12 - Der Nebel"), book: "Die drei ??? - Folge 12 - Der Nebel", author: "Die drei ???", sure: true},
 	"Fünf Freunde": {titles: both("Fünf Freunde im Nebel"), book: "Fünf Freunde im Nebel", author: "Fünf Freunde", sure: true},
 
+	// A letter behind an apostrophe is of its word.
+	"Ender's Game":       {titles: both("Ender's Game: Roman"), entry: "Ender's Game", book: "Ender's Game: Roman", asin: true, sure: true},
+	"Hitchhiker's Guide": {titles: both("The Hitchhiker’s Guide"), entry: "Hitchhiker’s Guide", book: "The Hitchhiker's Guide", asin: true, sure: true},
+	"no apostrophe":      {titles: both("Ender's Game"), entry: "Enders Game", book: "Ender's Game", asin: true, sure: true},
+	"L'Etranger":         {titles: both("L'Etranger"), entry: "L'Etranger", book: "L'Etranger", sure: true},
+	"O'Brien":            {titles: both("Fog"), entry: "Flann O'Brien - Fog", book: "Fog", author: "Flann O'Brien", sure: true},
+	"a letter twice":     {titles: both("Fall A"), entry: "Fall A - Fall A", book: "Fall A", asin: true},
+
 	// Discs.
 	"a total without of":  {titles: set("CD %d - 3 Freunde"), book: "Freunde", asin: true},
 	"a number after disc": {titles: set("CD %d - Drei Freunde"), book: "Drei Freunde", sure: true},
