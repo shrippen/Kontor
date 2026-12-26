@@ -21,7 +21,11 @@ func (s *Service) fits(change model.Change) error {
 		if book {
 			place = step.From
 		}
-		if err := s.writer.Fits(place, step.After); err != nil {
+		fits := s.writer.Fits
+		if step.Images == model.ImagesDrop {
+			fits = s.writer.FitsBare
+		}
+		if err := fits(place, step.After); err != nil {
 			return err
 		}
 	}

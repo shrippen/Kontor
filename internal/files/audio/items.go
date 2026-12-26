@@ -26,8 +26,10 @@ const (
 	ownItem = "----"
 	// ownPrefix starts the names of nearly all items with words.
 	ownPrefix = ownItem + ":com.apple.iTunes:"
-	genreCode = "gnre" // a number for "©gen"
-	genreItem = "\xa9gen"
+	// PictureItem holds the embedded pictures.
+	PictureItem = "covr"
+	genreCode   = "gnre" // a number for "©gen"
+	genreItem   = "\xa9gen"
 	// versionBytes come first in the boxes "meta", "mean" and "name".
 	versionBytes = 4
 	// dataHead is the type and the locale of a value.

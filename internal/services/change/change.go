@@ -80,6 +80,7 @@ type Writer interface {
 	Status(model.Step) (apply.Status, error)
 	Sum(model.Place) (string, error)
 	Fits(model.Place, model.Tags) error
+	FitsBare(model.Place, model.Tags) error
 	Do(model.Step) error
 	Clean(model.Step) error
 	backupMarks
