@@ -1,6 +1,7 @@
 package wrkit
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -22,4 +23,20 @@ func TitleKey(name string) string {
 		return whole
 	}
 	return bare
+}
+
+// suffix is what follows the name of an album in brackets: " (Remastered)".
+var suffix = regexp.MustCompile(`\s*(\([^()]*\)|\[[^\[\]]*\])\s*$`)
+
+// BareAlbum is the name of an album without what follows it in brackets:
+// "Fog [Original Soundtrack] (Remastered)" is "Fog". A name that is all in
+// brackets stays.
+func BareAlbum(album string) string {
+	for {
+		bare := suffix.ReplaceAllString(album, "")
+		if bare == album || strings.TrimSpace(bare) == "" {
+			return album
+		}
+		album = bare
+	}
 }

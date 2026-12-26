@@ -265,6 +265,9 @@ type Candidate struct {
 	// Untold means ByFingerprint while the tags name no album or no artist:
 	// too little to import without asking, whatever Match says (E-05).
 	Untold bool
+	// Wide means only a search wider than the names in the tags found it: like
+	// Untold too little to import without asking.
+	Wide bool
 }
 
 // ErrKeyRefused means a service takes none of the keys it was given: asking

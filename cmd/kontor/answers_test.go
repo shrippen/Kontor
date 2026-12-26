@@ -81,7 +81,8 @@ func TestAnswersInPreview(t *testing.T) {
 		}
 	}
 
-	for want := int32(4); want <= 5; want++ {
+	// Each search that finds nothing asks once more, for any artist.
+	for want := int32(5); want <= 7; want += 2 {
 		found, err := a.inbox.Search(context.Background(), "new album")
 		if err != nil || len(found) != 0 || asked.Load() != want {
 			t.Errorf("search: %d found, %v, %d questions, want %d", len(found), err, asked.Load(), want)

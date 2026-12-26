@@ -70,7 +70,10 @@ func (p *Planner) heardCandidates(ctx context.Context, folder string, tracks []m
 	untold := strings.TrimSpace(query.Artist) == "" || strings.TrimSpace(query.Album) == ""
 	var out []model.Candidate
 	for _, id := range match.Explaining(heard) {
-		if slices.ContainsFunc(scored, func(c model.Candidate) bool { return c.ReleaseID == id }) {
+		if at := slices.IndexFunc(scored, func(c model.Candidate) bool { return c.ReleaseID == id }); at >= 0 {
+			// The sound tells what the wider search only guessed.
+			scored[at].ByFingerprint = scored[at].ByFingerprint || scored[at].Wide
+			scored[at].Wide = false
 			continue
 		}
 		out = append(out, model.Candidate{ReleaseID: id, ByFingerprint: true, Untold: untold})

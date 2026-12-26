@@ -66,6 +66,11 @@ func (p *Planner) Look(ctx context.Context, folder string, source string, unread
 		return nil, info, err
 	}
 	unnamed := err
+	if !nameless && len(candidates) == 0 {
+		if candidates, err = p.wider(ctx, query, found.Tracks, fresh); err != nil {
+			return nil, info, err
+		}
+	}
 
 	match.Order(found.Tracks)
 	releases := map[string]model.Release{}
@@ -175,5 +180,5 @@ func lasting(err error) bool {
 
 // SureOne says whether one release is sure.
 func SureOne(c model.Candidate, sure int) bool {
-	return c.Unscored == "" && c.Missing == 0 && !c.Untold && match.Sure(c.Match, sure)
+	return c.Unscored == "" && c.Missing == 0 && !c.Untold && !c.Wide && match.Sure(c.Match, sure)
 }
