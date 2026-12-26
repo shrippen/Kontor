@@ -28,18 +28,6 @@ import (
 var version = "dev"
 
 const (
-	configEnv     = "KONTOR_CONFIG"
-	secretEnv     = "KONTOR_SECRET_KEY"
-	pluginDir     = "plugins" // in the config folder
-	stagingDir    = "staging" // in the config folder
-	workDir       = "work"    // in the config folder; see model.RootWork
-	defaultConfig = "/config"
-
-	headerTimeout = 10 * time.Second
-	// idleTimeout closes an unused connection. Longer than Caddy (2 min) and
-	// Traefik (90 s) keep one, so the proxy closes first: a request it sends
-	// on a connection just closed here would end in a 502.
-	idleTimeout   = 3 * time.Minute
 	healthTimeout = 4 * time.Second
 	backupLook    = time.Hour
 	cutLook       = time.Minute
@@ -120,11 +108,6 @@ func (a *app) serve(ctx context.Context) error {
 	}
 	cancel()
 	return cmp.Or(err, a.stop(server, tell))
-}
-
-// newServer is the web server of the program.
-func newServer(address string, pages http.Handler) *http.Server {
-	return &http.Server{Addr: address, Handler: pages, ReadHeaderTimeout: headerTimeout, IdleTimeout: idleTimeout}
 }
 
 // repairOthers starts repairing the libraries besides the music, each beside
