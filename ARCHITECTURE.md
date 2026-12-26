@@ -31,7 +31,7 @@ All under `internal/` unless the path starts elsewhere.
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
 | `files/watch/` | Telling that something was written below a folder (inotify), not what; pacing the looks at an inbox by it (`Follow`). |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags), the lists of people that ID3 keeps apart, and the tags of M4A that TagLib would damage. |
-| `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. From `work/` beside `kontor.yaml` (`RootWork`: the m4b joined from the files of a book, before its change) it only copies. In `backup` (`RootBackup`: originals of audiobooks) it only moves to the trash and back, and lays a mark (`.kontor-open-<change>`) while such a change is open, without which nothing goes on with it. For books it also removes tags other programs keep under a name that is written (`DropTwins`). |
+| `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. From `work/` beside `kontor.yaml` (`RootWork`: the m4b joined from the files of a book, before its change) it only copies. In `backup` (`RootBackup`: originals of audiobooks) it only moves to the trash and back. Two marks tell it from an empty mount point: `.kontor-backup`, laid before the first step of a change that retires and kept for good, and `.kontor-open-<change>` while such a change is open. Without them nothing is taken back or gone on with. For books it also removes tags other programs keep under a name that is written (`DropTwins`). |
 | `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, LRCLIB, Last.fm, AcoustID, Discogs, Audnexus, Audible (its search, not documented); `coverart` (covers of books from Amazon's picture hosts and the Cover Art Archive), Navidrome, Apprise; `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |
 | `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
 | `paths/` | Pure: the rules of `kontor.yaml` + tags + the names already taken = path. No rule is built in. The music and audiobooks have fields of their own (`fields.go`, `books.go`). |
@@ -82,7 +82,7 @@ edit, cover, lyrics, moving folders, undo):
   result arrives as live progress.
 - Only `services/change` uses `files/apply`. No other code creates, moves, changes or
   deletes anything in inbox, library, trash or `backup` (there only to the trash and back,
-  beside the mark of an open change). A plugin writes only into its own `data/` and, while
+  beside its marks). A plugin writes only into its own `data/` and, while
   it fetches, the staging folder of that download.
 - `files/apply` is to know five steps: copy, move, tags, picture, side file. It never
   overwrites and never deletes a file; what must go is moved to the trash. Only folders
@@ -116,8 +116,8 @@ edit, cover, lyrics, moving folders, undo):
   before (`repos.Newer`) and explains a refusal (`repos.Took`).
 - Unfinished changes of a library are repaired before anything else may write in it; another
   library does not wait for that. One that cannot be repaired now blocks its own album only.
-  A change that failed only goes back, also after a crash. The library carries a mark, so an
-  empty mount point is not taken for it.
+  A change that failed only goes back, also after a crash. The library and `backup` carry a mark, so an
+  empty mount point is not taken for them.
 - Only `jobs` is to start background work; "Known deviations" says what else does. A run
   locks every folder it will touch; two runs never hold the same folder. The list of runs is
   in `serve` (`cmd/kontor/main.go`).

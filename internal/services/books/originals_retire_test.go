@@ -136,7 +136,9 @@ func TestRetireByButton(t *testing.T) {
 	if _, err := s.shelves[novels].Changes.Undo(done[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := testkit.Tree(t, backup); len(got) != len(before) {
+	got := testkit.Tree(t, backup)
+	delete(got, filepath.Join(backup, model.OwnPrefix+"backup")) // the lasting mark
+	if len(got) != len(before) {
 		t.Errorf("backup: %v", got)
 	}
 	if err := s.readJob(context.Background()); err != nil {
@@ -728,5 +730,24 @@ func TestScanNotesFailure(t *testing.T) {
 	}
 	if got := s.backup.failed.Load(); got != nil {
 		t.Errorf("after a stopped scan: %+v", got)
+	}
+}
+
+// The lasting mark of backup is no original: nothing lists or matches it.
+func TestBackupMarkNotListed(t *testing.T) {
+	s, _, backup, _, serve := retiring(t)
+	serve()
+	press(t, s, "Fog")
+	press(t, s, "Sea")
+	if _, err := os.Stat(filepath.Join(backup, model.OwnPrefix+"backup")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.readJob(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	found, err := s.Originals()
+	if err != nil || len(found) != 0 {
+		t.Errorf("%q, %v", toldMatches(found), err)
 	}
 }
