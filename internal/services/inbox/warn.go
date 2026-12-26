@@ -63,7 +63,7 @@ func doubts(f model.Found, c model.Candidate, sure int) (out []Warning) {
 	add(len(f.Damaged) > 0, WarnDamaged)
 	add(f.Damaged == nil, WarnUnchecked)
 	add(c.Missing > 0, WarnLacking)
-	add(len(f.Candidates) == 0 || c.Unscored != "" || c.Untold || !match.Sure(c.Match, sure), doubtUnsure)
+	add(len(f.Candidates) == 0 || c.Unscored != "" || c.Untold || c.Wide || !match.Sure(c.Match, sure), doubtUnsure)
 	add(f.Tries == unsearched, doubtUnsearched)
 	return out
 }

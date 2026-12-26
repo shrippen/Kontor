@@ -43,12 +43,18 @@ type waitWorld struct {
 	onSearch func()            // called at each request
 	deafen   func()            // no fingerprint is taken from here on
 	mbClient *musicbrainz.Client
+	wide     string // the release the wider search by any artist finds
 }
 
 func newWait(t *testing.T, folders ...string) *waitWorld {
 	t.Helper()
 	w := &waitWorld{folders: testkit.Folders(t), asked: map[string]int{}}
 	mb := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, in *http.Request) {
+		// The wider search by any artist is part of the search before it.
+		if strings.Contains(in.URL.Query().Get("query"), "AND tracks:") {
+			_, _ = out.Write([]byte(`{"releases":[` + w.wide + `]}`))
+			return
+		}
 		w.searches++
 		if w.onSearch != nil {
 			w.onSearch()

@@ -292,7 +292,7 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 	}
 	s.unmiss(found.Folder)
 	if seen.Unheard && same(before, found) {
-		candidates = keepHeard(&found, before, candidates, seen.Sound.Tracks)
+		candidates = keepHeard(&found, before, candidates, seen.Sound.Tracks, s.rules.Sure)
 	}
 	found.Candidates, found.Sound, found.Albums, found.Unheard = candidates, seen.Sound, seen.Albums, seen.Unheard
 	return out, s.keepFound(ctx, found)
