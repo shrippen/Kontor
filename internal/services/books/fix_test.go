@@ -35,7 +35,8 @@ func fixable(t *testing.T, texts map[string]string) (w intake, begin func()) {
 func (w intake) holding(t *testing.T) (begin func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
+	done := make(chan struct{})
+	t.Cleanup(func() { cancel(); <-done }) // else a job still writes where the test clears away
 	held := make(chan struct{})
 	hold := func(ctx context.Context) error {
 		select {
@@ -47,7 +48,7 @@ func (w intake) holding(t *testing.T) (begin func()) {
 	if err := w.in.Fixes.Add(jobs.Job{Kind: "test", Run: hold}); err != nil {
 		t.Fatal(err)
 	}
-	go w.in.Fixes.Serve(ctx)
+	go func() { w.in.Fixes.Serve(ctx); close(done) }()
 	for !w.in.Fixes.Serving() {
 		time.Sleep(time.Millisecond)
 	}

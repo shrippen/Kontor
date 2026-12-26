@@ -79,9 +79,7 @@ func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
 
 // edit queues the preview of what the form asks for.
 func (s *server) edit(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, editLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, editLimit) {
 		return
 	}
 	folder := r.PathValue("folder")
@@ -95,7 +93,9 @@ func (s *server) edit(w http.ResponseWriter, r *http.Request) {
 
 // write queues writing the preview.
 func (s *server) write(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	folder := r.PathValue("folder")
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
 	err := s.library.AskWrite(folder, id)
