@@ -37,9 +37,9 @@ const (
 
 var (
 	// ErrNoKey means secrets cannot be stored or read.
-	ErrNoKey = errors.New("set KONTOR_SECRET_KEY to a key made with \"openssl rand -base64 32\"")
+	ErrNoKey = model.Unavailable("set KONTOR_SECRET_KEY to a key made with \"openssl rand -base64 32\"")
 	// ErrNoPlugin means there is no such plugin, or it cannot do this.
-	ErrNoPlugin = errors.New("there is no such plugin, or it cannot do this")
+	ErrNoPlugin = model.NotFound("there is no such plugin, or it cannot do this")
 )
 
 // source is one plugin and what Kontor knows of it since it was read.

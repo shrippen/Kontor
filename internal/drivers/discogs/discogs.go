@@ -33,7 +33,7 @@ const (
 
 var (
 	// ErrAddress means the address is not that of a release.
-	ErrAddress = errors.New("not the address of a release at Discogs")
+	ErrAddress = model.BadInput("not the address of a release at Discogs")
 
 	errToken   = errors.New("token refused")
 	errUnknown = errors.New("no such release")

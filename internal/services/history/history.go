@@ -7,7 +7,6 @@ package history
 
 import (
 	"context"
-	"errors"
 	"strconv"
 
 	"kontor/internal/model"
@@ -28,9 +27,9 @@ var (
 	// ErrNoChange means there is no change of this number.
 	ErrNoChange = repos.ErrNoChange
 	// ErrReadOnly means nothing is taken back now: the read-only switch is on.
-	ErrReadOnly = errors.New("changing is off")
+	ErrReadOnly = model.ErrReadOnly
 	// ErrNotNow means the change is not one this can be done with.
-	ErrNotNow = errors.New("not possible with this change")
+	ErrNotNow = model.Unavailable("not possible with this change")
 )
 
 // Action is what the owner may do with a change.

@@ -2,7 +2,6 @@ package watch
 
 import (
 	"cmp"
-	"errors"
 	"log/slog"
 	"slices"
 	"time"
@@ -19,7 +18,7 @@ const (
 
 // ErrNoRelease means an artist has no such release, as far as it was asked,
 // or no name to look for.
-var ErrNoRelease = errors.New("this artist has no such release")
+var ErrNoRelease = model.NotFound("this artist has no such release")
 
 // fetchNew hands the new releases of artists watched that way to the
 // downloads once their day is sure (B-02). One that failed is tried again

@@ -2,7 +2,6 @@ package fetch
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -14,11 +13,11 @@ import (
 
 var (
 	// ErrEmpty means the form names no album.
-	ErrEmpty = errors.New("name an artist and a title, or an address")
+	ErrEmpty = model.BadInput("name an artist and a title, or an address")
 	// ErrAddress means the address is not of the web.
-	ErrAddress = errors.New("need an address of http or https")
+	ErrAddress = model.BadInput("need an address of http or https")
 	// ErrNoHit means the hit is of an older search.
-	ErrNoHit = errors.New("this hit is gone; search again")
+	ErrNoHit = model.Unavailable("this hit is gone; search again")
 )
 
 // search is the last one the owner asked for; in memory only.

@@ -10,7 +10,7 @@ import (
 )
 
 // ErrNoAlbum means the catalogue has no album in that folder.
-var ErrNoAlbum = errors.New("no such album")
+var ErrNoAlbum = model.NotFound("no such album")
 
 // Cards returns every album as lists show it.
 func (r *Albums) Cards() ([]model.Card, error) {

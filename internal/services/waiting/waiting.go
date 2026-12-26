@@ -37,15 +37,15 @@ const (
 
 var (
 	// ErrNoFolder means no such folder lies in the inbox.
-	ErrNoFolder = errors.New("no such folder in the inbox")
+	ErrNoFolder = model.NotFound("no such folder in the inbox")
 	// ErrReadOnly means nothing runs in the background now.
-	ErrReadOnly = errors.New("changing is off")
+	ErrReadOnly = model.ErrReadOnly
 	// ErrNoDraft means the files were not read yet.
-	ErrNoDraft = errors.New("the files of this album were not read yet")
+	ErrNoDraft = model.Unavailable("the files of this album were not read yet")
 	// ErrNoDiscogs means there is no token to ask Discogs with.
-	ErrNoDiscogs = errors.New("asking Discogs needs a token")
+	ErrNoDiscogs = model.Unavailable("asking Discogs needs a token")
 	// ErrDraft means a value of a draft is not one MusicBrainz takes.
-	ErrDraft = errors.New("not possible in an entry")
+	ErrDraft = model.BadInput("not possible in an entry")
 )
 
 // Catalogue is what tells whether an album is entered already.

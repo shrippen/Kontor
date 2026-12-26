@@ -14,16 +14,16 @@ import (
 
 var (
 	// ErrNoFolder means no search of the folder is stored.
-	ErrNoFolder = errors.New("no such folder in auto, preview, prepare or bootleg")
+	ErrNoFolder = model.BadInput("no such folder in auto, preview, prepare or bootleg")
 	// ErrNoRelease means no release was given, or one for a bootleg.
-	ErrNoRelease = errors.New("a release is needed, and none for a bootleg")
+	ErrNoRelease = model.BadInput("a release is needed, and none for a bootleg")
 	// ErrNoPlan means the change is not the folder's newest preview, the
 	// folder changed since, or it was stored before.
-	ErrNoPlan = errors.New("not the latest preview of this folder, or stored already")
+	ErrNoPlan = model.Unavailable("not the latest preview of this folder, or stored already")
 	// ErrReadOnly means nothing is stored now: the read-only switch is on.
-	ErrReadOnly = errors.New("storing is off")
+	ErrReadOnly = model.Unavailable("storing is off")
 	// ErrFull means too many requests wait.
-	ErrFull = errors.New("too many albums wait to be stored")
+	ErrFull = model.Unavailable("too many albums wait to be stored")
 )
 
 // What the owner asks for, as the jobs are named.

@@ -15,7 +15,7 @@ import (
 )
 
 // ErrSource means a text is no address of a web page.
-var ErrSource = errors.New("not the address of a web page (https://…)")
+var ErrSource = model.BadInput("not the address of a web page (https://…)")
 
 // longestSource is the most letters an address may have.
 const longestSource = 500
