@@ -958,12 +958,15 @@ history.run.all: "Show all %s"
 history.run.back: "“%s”: %s taken back"
 history.run.wish.move: "Move audiobooks"
 history.run.wish.text: "Save texts of audiobooks anew"
+history.run.wish.albums: Move albums
 history.run.wish.other: "Several changes"
 history.run.one.move: "1 audiobook moved"
 history.run.one.text: "Text of 1 audiobook saved anew"
+history.run.one.albums: 1 album moved
 history.run.one.other: "1 change"
 history.run.done.move: "%s audiobooks moved"
 history.run.done.text: "Texts of %s audiobooks saved anew"
+history.run.done.albums: "%s albums moved"
 history.run.done.other: "%s changes"
 deed.done.store: "%s added"
 deed.done.join: "%s completed"
@@ -1432,7 +1435,7 @@ tagrules.sub: "Trying changes nothing."
 tagrules.text: "Rules, as below tags in kontor.yaml"
 tagrules.now: "Today"
 tagrules.then: "With these rules"
-tagrules.albums: "Albums with this tag"
+tagrules.albums: Albums
 tagrules.example: "For example"
 tagrules.none: "The tags that have a rule show here. There is none yet."
 tagrules.rule.: "no rule"
@@ -1477,6 +1480,8 @@ lyrics.from: Lines from
 lyrics.to: to
 lyrics.preview: Preview
 lyrics.save: Write
+lyrics.floored: "%s lines end up at 00:00, the time between them is lost."
+lyrics.empty: The text is empty. An empty text is not written.
 lyrics.wrong: Seconds or times cannot be read.
 lyrics.same: Nothing changes.
 lyrics.flaw.unreadable: "Line %s has an unreadable time: %s"
@@ -1523,6 +1528,8 @@ many.folder: other folder
 many.each: Per album
 many.undo: "The history takes back the whole run."
 many.of: "%s of %s albums"
+many.stop: Stop after this album
+many.stopped: The run ended early. The other albums are unchanged.
 many.done: Done.
 many.sum: "Written: %s of %s albums."
 many.back.sum: "Taken back: %s of %s albums."

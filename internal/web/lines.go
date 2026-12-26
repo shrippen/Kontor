@@ -114,6 +114,8 @@ func lineTitle(lang i18n.Lang, r historyRow) string {
 // runKind picks the words for a run.
 func runKind(library string, deed change.Deed) string {
 	switch {
+	case library == model.MusicLibrary && deed == change.DeedMove:
+		return "albums" // books "move", albums are "albums"
 	case library == model.MusicLibrary && deed == change.DeedLyrics:
 		return string(deed)
 	case deed == change.DeedMove, deed == change.DeedText:

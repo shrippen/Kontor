@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"kontor/internal/checks"
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/repos"
@@ -275,7 +276,7 @@ func (s *Service) plan(ctx context.Context, folders []string, wish wishes) (Many
 	for _, c := range cards {
 		byFolder[c.Folder] = c
 	}
-	_, among, err := s.firstTracks()
+	m, err := s.newMover()
 	if err != nil {
 		return Many{}, err
 	}
@@ -286,7 +287,7 @@ func (s *Service) plan(ctx context.Context, folders []string, wish wishes) (Many
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		one, err := s.planOne(entry, wish(entry), among)
+		one, err := s.planOne(entry, wish(entry), m)
 		if err != nil {
 			return err
 		}
@@ -326,7 +327,7 @@ func (s *Service) eachAlbum(folders []string, cards map[string]model.Card, visit
 }
 
 // planOne is what a wish changes of one album.
-func (s *Service) planOne(entry model.Entry, tags map[string]model.Tags, among *paths.Catalogue) (Planned, error) {
+func (s *Service) planOne(entry model.Entry, tags map[string]model.Tags, among *mover) (Planned, error) {
 	out := Planned{Folder: entry.Album.Folder, Title: titleOf(entry.Album), stamp: stampOf(entry), tags: map[string]model.Tags{}}
 	seen := map[Edited]bool{}
 	var before, after first
@@ -361,7 +362,9 @@ func (s *Service) planOne(entry model.Entry, tags map[string]model.Tags, among *
 	}
 
 	var err error
-	out.Dir, err = s.movedBy(before, after, among)
+	before.folder = among.rootOf(out.Folder)
+	after.folder = before.folder
+	out.Dir, err = s.movedBy(before, after, among.among)
 	return out, err
 }
 
@@ -379,17 +382,28 @@ func merged(now, wish model.Tags) model.Tags {
 }
 
 // movedBy is the folder the path rules want for the new tags, if it is another
-// than for the old ones; "" else.
+// than for the old ones; "" else. A disc folder is part of the album's folder:
+//
+//	"Ann/Fog/CD1" ─► Ann/Fog
 func (s *Service) movedBy(before, after first, among *paths.Catalogue) (string, error) {
 	was, err := place(s.rules, before, among)
 	if err != nil {
 		return "", err
 	}
 	will, err := place(s.rules, after, among)
+	was.dir, will.dir = albumDir(was.dir), albumDir(will.dir)
 	if err != nil || will.dir == "" || model.SameFolder(was.dir, will.dir) || model.SameFolder(will.dir, path.Clean(after.folder)) {
 		return "", err
 	}
 	return will.dir, nil
+}
+
+// albumDir is dir without a disc folder of the rules.
+func albumDir(dir string) string {
+	if checks.IsDisc(path.Base(dir)) {
+		return path.Dir(dir)
+	}
+	return dir
 }
 
 func byTag(a, b Edited) int {

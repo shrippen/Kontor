@@ -1,8 +1,12 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "spell.title"}}</h1>
-<p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a> · {{t $l "spell.sub"}}</p></div>
+<p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a> · {{t $l "spell.sub"}}{{if .Hidden}} · <a href="/wartung/schreibweisen?art={{.Kind}}">{{t $l "spell.title"}}</a>{{else if .Apart}} · <a href="/wartung/schreibweisen?art={{.Kind}}&amp;ausgeblendet=1">{{t $l "doubles.hidden" (num $l (len .Apart))}}</a>{{end}}</p></div>
 {{template "looks" (list $l .Kinds)}}</div>
 <div class="stack">
+{{if .Hidden}}{{range .Apart}}<form class="btn-row" method="post" action="/wartung/schreibweisen"><input type="hidden" name="art" value="{{$.Data.Kind}}">
+  <span>{{range $i, $name := .}}{{if $i}} · {{end}}{{$name}}<input type="hidden" name="name" value="{{$name}}">{{end}}</span>
+  <button class="btn btn-quiet btn-sm" name="zeigen" value="1">{{t $l "doubles.unhide"}}</button></form>{{else}}{{template "empty" (list (t $l "spell.none") "/wartung" (t $l "nav.upkeep"))}}{{end}}
+{{else}}
 {{if .Same}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}
 {{if .Reading}}<p class="callout" aria-live="polite">{{t $l "spell.reading"}} <a href="/wartung/schreibweisen?art={{.Kind}}">{{t $l "edit.reload"}}</a></p>
 {{else if not .Total}}{{template "empty" (list (t $l "spell.none") "/wartung" (t $l "nav.upkeep"))}}
@@ -20,6 +24,7 @@
   <div class="btn-row">{{if $.Data.Can}}<button class="btn btn-outline btn-sm">{{t $l "edit.ask"}}</button>{{end}}<button class="btn btn-quiet btn-sm" name="getrennt" value="1">{{t $l "spell.apart"}}</button></div>
 </form>{{end}}
 {{template "beside-pages" (list $l (dict "Parts" .Parts "Back" .Back "More" .More))}}
+{{end}}
 {{end}}
 </div>
 {{end}}{{end}}

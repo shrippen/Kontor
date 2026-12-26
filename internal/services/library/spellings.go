@@ -174,3 +174,11 @@ func (s *Service) KeepApart(kind model.NameKind, names []string) error {
 	}
 	return s.albums.SetApart(kind, names)
 }
+
+// Apart lists the groups of spellings kept apart.
+func (s *Service) Apart(kind model.NameKind) ([][]string, error) { return s.albums.Apart(kind) }
+
+// Rejoin offers spellings kept apart for merging again.
+func (s *Service) Rejoin(kind model.NameKind, names []string) error {
+	return s.albums.Rejoin(kind, names)
+}

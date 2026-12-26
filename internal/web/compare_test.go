@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -78,6 +79,7 @@ func TestComparePage(t *testing.T) {
 		t.Errorf("one yellow button:\n%s", body)
 	}
 	protects(t, server)
+	keepsBoxes(t, server)
 	_, body = get(t, server, compareAlbum, "de")
 
 	form := editForm(body)
@@ -127,6 +129,47 @@ func protects(t *testing.T, server *httptest.Server) {
 	}
 	if code := post(t, server, guard, url.Values{"frei": {"ALBUM"}}, ""); code != http.StatusSeeOther {
 		t.Errorf("free: %d", code)
+	}
+}
+
+// Protecting a field keeps the boxes the owner had cleared, without any script,
+// and leaves no button once nothing can be picked.
+func keepsBoxes(t *testing.T, server *httptest.Server) {
+	t.Helper()
+	const guard = "/abgleich-schutz/Ann%20B/Fog%20%231"
+	_, body := get(t, server, compareAlbum, "de")
+	if !strings.Contains(body, `form="wahl" formaction="`+guard+`"`) {
+		t.Fatalf("protecting does not send the boxes:\n%s", body)
+	}
+	form := editForm(body)
+	form["schuetzen"] = []string{"ALBUM"}
+	form["nimm"] = nil
+	for _, tag := range inputTag.FindAllString(body, -1) {
+		if value := inputText.FindStringSubmatch(tag); strings.Contains(tag, `name="nimm"`) && value[1] != "1.0" {
+			form.Add("nimm", value[1])
+		}
+	}
+	if len(form["nimm"]) == 0 {
+		t.Fatalf("one box alone:\n%s", body)
+	}
+	_, at := postLocation(t, server, guard, form)
+	_, body = get(t, server, at, "de")
+	for _, tag := range inputTag.FindAllString(body, -1) {
+		if value := inputText.FindStringSubmatch(tag); strings.Contains(tag, `name="nimm"`) && strings.Contains(tag, "checked") == (value[1] == "1.0") {
+			t.Errorf("box %s after protecting: %s", value[1], tag)
+		}
+	}
+
+	var fields []string
+	for _, found := range regexp.MustCompile(`name="schuetzen" value="([^"]+)"`).FindAllStringSubmatch(body, -1) {
+		fields = append(fields, found[1])
+		post(t, server, guard, url.Values{"schuetzen": {found[1]}}, "")
+	}
+	if _, body = get(t, server, compareAlbum, "de"); strings.Contains(body, "btn-accent") {
+		t.Errorf("a button with nothing to pick:\n%s", body)
+	}
+	for _, field := range append(fields, "ALBUM") {
+		post(t, server, guard, url.Values{"frei": {field}}, "")
 	}
 }
 

@@ -136,7 +136,9 @@ func (s *server) convertPlain(w http.ResponseWriter, r *http.Request) {
 	}
 	chosen := ticked(r.PostForm)
 	if len(chosen) == 0 {
-		http.Redirect(w, r, plainPath, http.StatusSeeOther)
+		query := r.URL.Query()
+		query.Set(noneKey, "")
+		http.Redirect(w, r, plainPath+"?"+query.Encode(), http.StatusSeeOther)
 		return
 	}
 

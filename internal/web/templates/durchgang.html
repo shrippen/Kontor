@@ -10,7 +10,7 @@
   <div class="detail-progress"><div class="progress-bar{{if eq .Stage "planning"}} is-indeterminate{{end}}"><i style="--p:{{percent .Seen .Total}}%"></i></div>
   <span><span data-scan-text>{{if eq .Stage "planning"}}{{t $l "many.planning"}}{{else}}{{t $l "many.of" (num $l .Seen) (num $l .Total)}}{{end}}</span> <a href="/durchgang" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
   <noscript><p><a href="/durchgang">{{t $l "edit.reload"}}</a></p></noscript>
-  {{if eq .Stage "running"}}<form method="post" action="/durchgang/stopp"><button class="btn btn-outline btn-sm">{{t $l "care.fix.stop"}}</button></form>{{end}}
+  {{if eq .Stage "running"}}<form method="post" action="/durchgang/stopp"><button class="btn btn-outline btn-sm">{{t $l "many.stop"}}</button></form>{{end}}
 </section>
 <script src="/static/kontor.js" defer></script>
 {{else if and (eq .Stage "planned") (eq .Purpose "move")}}
@@ -34,7 +34,7 @@
 {{else}}
 <section class="callout{{if or .Err .Skipped (lt .Seen .Total)}} callout-warn{{end}}">
   <p>{{if eq .Purpose "back"}}{{t $l "many.back.sum" (num $l .Done) (num $l .Total)}}{{else if eq .Purpose "move"}}{{t $l "move.sum" (num $l .Done) (num $l .Total)}}{{else}}{{t $l "many.sum" (num $l .Done) (num $l .Total)}}{{end}}</p>
-  {{if .Err}}<p>{{t $l "history.refused" .Err}}</p>{{else if lt .Seen .Total}}<p>{{t $l "care.fix.stopped"}}</p>{{end}}
+  {{if .Err}}<p>{{t $l "history.refused" .Err}}</p>{{else if lt .Seen .Total}}<p>{{t $l "many.stopped"}}</p>{{end}}
   {{if .Skipped}}<details class="fold" open><summary>{{t $l "care.fix.skipped" (num $l (len .Skipped))}}</summary>
     <ul class="reasons">{{range .Skipped}}{{template "left-out" (list $l .)}}{{end}}</ul></details>{{end}}
   {{if and .Movable (ne .Purpose "back")}}<p>{{many $l "many.movable" (len .Movable)}}</p><form method="post" action="/umzug">{{range .Movable}}<input type="hidden" name="album" value="{{.}}">{{end}}<button class="btn btn-outline btn-sm">{{t $l "move.show"}}</button></form>{{end}}

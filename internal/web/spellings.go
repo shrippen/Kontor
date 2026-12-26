@@ -17,6 +17,8 @@ const (
 	validField    = "gueltig" // the one that shall stay
 	otherName     = "andere"  // or this one
 	apartField    = "getrennt"
+	rejoinField   = "zeigen"       // put a group kept apart back
+	hiddenKey     = "ausgeblendet" // list those kept apart
 )
 
 // spellingRows is how many groups a page lists.
@@ -30,6 +32,8 @@ type spellingsData struct {
 	Can     bool
 	Same    bool
 	Total   int
+	Apart   [][]string // the groups kept apart
+	Hidden  bool       // the page lists those
 	Parts   int
 	Back    string
 	More    string
@@ -43,6 +47,12 @@ func (s *server) spellingsPage(w http.ResponseWriter, r *http.Request) {
 		data.Kinds = append(data.Kinds, look{Text: "spell." + string(one), Link: spellingsPath + "?" + kindParam + "=" + string(one), On: one == kind})
 	}
 
+	data.Hidden = params.Has(hiddenKey)
+	var err error
+	if data.Apart, err = s.library.Apart(kind); err != nil {
+		s.fail(w, err)
+		return
+	}
 	found, err := s.library.Spellings()
 	data.Reading = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Reading {
@@ -72,6 +82,14 @@ func (s *server) merge(w http.ResponseWriter, r *http.Request) {
 	}
 	kind, names := kindOf(r.PostForm.Get(kindParam)), r.PostForm[spelledField]
 	back := spellingsPath + "?" + kindParam + "=" + string(kind)
+	if r.PostForm.Has(rejoinField) {
+		if err := s.library.Rejoin(kind, names); err != nil {
+			s.fail(w, err)
+			return
+		}
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	}
 	if r.PostForm.Has(apartField) {
 		if err := s.library.KeepApart(kind, names); err != nil {
 			s.fail(w, err)

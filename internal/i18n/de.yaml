@@ -958,12 +958,15 @@ history.run.all: "Alle %s zeigen"
 history.run.back: "„%s“: %s zurückgenommen"
 history.run.wish.move: "Hörbücher verschieben"
 history.run.wish.text: "Texte von Hörbüchern neu speichern"
+history.run.wish.albums: Alben verschieben
 history.run.wish.other: "Mehrere Änderungen"
 history.run.one.move: "1 Hörbuch verschoben"
 history.run.one.text: "Text von 1 Hörbuch neu gespeichert"
+history.run.one.albums: 1 Album verschoben
 history.run.one.other: "1 Änderung"
 history.run.done.move: "%s Hörbücher verschoben"
 history.run.done.text: "Texte von %s Hörbüchern neu gespeichert"
+history.run.done.albums: "%s Alben verschoben"
 history.run.done.other: "%s Änderungen"
 deed.done.store: "%s eingelagert"
 deed.done.join: "%s ergänzt"
@@ -1432,7 +1435,7 @@ tagrules.sub: "Beim Ausprobieren wird nichts geändert."
 tagrules.text: "Regeln, wie unter tags in kontor.yaml"
 tagrules.now: "Heute"
 tagrules.then: "Mit diesen Regeln"
-tagrules.albums: "Alben mit diesem Tag"
+tagrules.albums: Alben
 tagrules.example: "Zum Beispiel"
 tagrules.none: "Hier stehen die Tags, für die es eine Regel gibt. Noch gibt es keine."
 tagrules.rule.: "ohne Regel"
@@ -1477,6 +1480,8 @@ lyrics.from: Zeilen ab
 lyrics.to: bis
 lyrics.preview: Vorschau
 lyrics.save: Schreiben
+lyrics.floored: "%s Zeilen landen auf 00:00, ihre Abstände gehen verloren."
+lyrics.empty: Der Text ist leer. Ein leerer Text wird nicht geschrieben.
 lyrics.wrong: Sekunden oder Zeiten sind nicht lesbar.
 lyrics.same: Nichts ändert sich.
 lyrics.flaw.unreadable: "Zeile %s hat eine unlesbare Zeit: %s"
@@ -1523,6 +1528,8 @@ many.folder: anderer Ordner
 many.each: Je Album
 many.undo: "Der Verlauf nimmt den ganzen Durchgang wieder zurück."
 many.of: "%s von %s Alben"
+many.stop: Nach diesem Album aufhören
+many.stopped: "Der Durchgang wurde vorher beendet. Die übrigen Alben sind unverändert."
 many.done: Fertig.
 many.sum: "Geschrieben: %s von %s Alben."
 many.back.sum: "Zurückgenommen: %s von %s Alben."

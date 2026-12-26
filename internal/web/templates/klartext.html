@@ -2,8 +2,9 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "lyrics.plain.title"}}</h1>
 <p class="sub"><a href="/wartung?art=plain#liste">{{t $l "nav.upkeep"}}</a> · {{t $l "lyrics.plain.sub"}}</p></div></div>
 <div class="stack">
+{{if .Unticked}}<p class="callout callout-warn">{{t $l "compare.nothing"}}</p>{{end}}
 {{if not .Can}}<p class="callout">{{t $l "lyrics.readonly"}}</p>{{end}}
-{{if .Albums}}<form class="stack" method="post" action="/wartung/liedtexte">
+{{if .Albums}}<form class="stack" method="post" action="/wartung/liedtexte?{{.Query}}">
   {{if gt .Total (len .Albums)}}<p class="sub">{{t $l "lyrics.plain.part" (num $l (len .Albums)) (num $l .Total)}}</p>{{end}}
   {{range .Albums}}{{$f := .Album.Folder}}<div>{{if or .Convert .Spare}}{{template "check" (list "ja" $f true (or .Album.Title $f))}}<input type="hidden" name="s.{{$f}}" value="{{.Stamp}}">{{else}}<strong>{{or .Album.Title $f}}</strong>{{end}}
     <p class="sub"><a href="{{albumURL $f}}">{{.Album.Artist}}</a></p>
@@ -11,7 +12,7 @@
       <details class="fold"><summary>{{t $l "lyrics.look"}}</summary><div class="lyrics">{{range lyricLines .Text}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}</div></details></li>{{end}}
     {{range .Spare}}<li><code>{{.}}</code> → {{t $l "place.trash"}}</li>{{end}}
     {{range .Kept}}<li><code>{{.Name}}</code> <span class="pill" data-state="warn">{{t $l "lyrics.plain.kept" .Beside}}</span></li>{{end}}</ul></div>{{end}}
-  {{if .Can}}<div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "lyrics.plain.write"}}</button></div>{{end}}
+  {{if and .Can $.Data.Pickable}}<div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "lyrics.plain.write"}}</button></div>{{end}}
 </form>{{else}}<p>{{t $l "lyrics.plain.none"}}</p>{{end}}
 {{template "beside-pages" (list $l (dict "Parts" 2 "Back" .Before "More" .After))}}
 </div>

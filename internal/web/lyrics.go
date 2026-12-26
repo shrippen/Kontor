@@ -2,8 +2,10 @@ package web
 
 import (
 	"errors"
+	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
@@ -16,6 +18,7 @@ const (
 	lyricsPath = "/liedtexte"
 	textPath   = "/liedtext"
 	plainPath  = "/wartung/liedtexte"
+	noneKey    = "nichts" // the yes came without a tick
 
 	fileField  = "datei" // a track's file name
 	yesField   = "ja"    // what is ticked
@@ -51,8 +54,9 @@ func textURL(folder, name string) string {
 // lyricsData is the page of an album's lyrics.
 type lyricsData struct {
 	lyrics.Page
-	Found  []lyrics.Row // with a text to say yes to
-	Search bool         // some track can be searched
+	Found    []lyrics.Row // with a text to say yes to
+	Search   bool         // some track can be searched
+	Unticked bool         // the yes came without a tick
 }
 
 func (s *server) lyricsPage(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +65,7 @@ func (s *server) lyricsPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	data := lyricsData{Page: page}
+	data := lyricsData{Page: page, Unticked: r.URL.Query().Has(noneKey)}
 	for _, row := range page.Rows {
 		if row.Found != nil && row.Found.Lyric.Text != "" {
 			data.Found = append(data.Found, row)
@@ -90,7 +94,12 @@ func (s *server) writeLyrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PathValue("folder")
-	s.toLyrics(w, r, folder, s.lyrics.AskWrite(folder, ticked(r.PostForm)))
+	chosen := ticked(r.PostForm)
+	if len(chosen) == 0 {
+		http.Redirect(w, r, lyricsURL(folder)+"?"+noneKey+"=", http.StatusSeeOther)
+		return
+	}
+	s.toLyrics(w, r, folder, s.lyrics.AskWrite(folder, chosen))
 }
 
 // ticked is what a form says yes to, each with the stamp of what it showed.
@@ -169,6 +178,9 @@ func (s *server) saveText(w http.ResponseWriter, r *http.Request) {
 type plainData struct {
 	lyrics.Plains
 	Before, After string
+	Query         template.URL // which plain lyrics are listed, sent with the yes
+	Pickable      bool         // some album has something to tick
+	Unticked      bool         // the yes came without a tick
 }
 
 func (s *server) plainPage(w http.ResponseWriter, r *http.Request) {
@@ -177,7 +189,11 @@ func (s *server) plainPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	data := plainData{Plains: plains}
+	query := r.URL.Query()
+	data := plainData{Plains: plains, Unticked: query.Has(noneKey)}
+	query.Del(noneKey)
+	data.Query = template.URL(query.Encode())
+	data.Pickable = slices.ContainsFunc(plains.Albums, func(a lyrics.PlainAlbum) bool { return len(a.Convert)+len(a.Spare) > 0 })
 	_, data.Before, data.After = turn(r.URL.Query(), pageField, (plains.Total+lyrics.PlainsShown-1)/lyrics.PlainsShown)
 	s.render(w, r, "klartext", "lyrics.plain.title", data)
 }

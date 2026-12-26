@@ -229,11 +229,23 @@ func (s *server) lookPortrait(w http.ResponseWriter, r *http.Request) {
 }
 
 // sentPicture reads the file of the upload form; it is kept in memory only.
-func sentPicture(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
-	r.Body = http.MaxBytesReader(w, r.Body, pictureLimit)
+// A file over the limit leads back to page with what a picture may be.
+func (s *server) sentPicture(w http.ResponseWriter, r *http.Request, page string) ([]byte, bool) {
+	body := r.Body
+	r.Body = http.MaxBytesReader(w, body, pictureLimit)
+	refuse := func(err error) {
+		if _, big := errors.AsType[*http.MaxBytesError](err); !big {
+			refuseForm(w, err)
+			return
+		}
+		// The browser reads no answer before it has sent everything.
+		_, _ = io.Copy(io.Discard, body)
+		s.back(w, r, page, library.ErrPicture)
+	}
+
 	form, err := r.MultipartReader()
 	if err != nil {
-		refuseForm(w, err)
+		refuse(err)
 		return nil, false
 	}
 	for {
@@ -242,7 +254,7 @@ func sentPicture(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 			return nil, true
 		}
 		if err != nil {
-			refuseForm(w, err)
+			refuse(err)
 			return nil, false
 		}
 		if part.FormName() != pictureSum {
@@ -250,7 +262,7 @@ func sentPicture(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 		}
 		data, err := io.ReadAll(part)
 		if err != nil {
-			refuseForm(w, err)
+			refuse(err)
 			return nil, false
 		}
 		return data, true
@@ -258,11 +270,11 @@ func sentPicture(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 }
 
 func (s *server) uploadCover(w http.ResponseWriter, r *http.Request) {
-	data, ok := sentPicture(w, r)
+	folder := r.PathValue("folder")
+	data, ok := s.sentPicture(w, r, coverPageURL(folder))
 	if !ok {
 		return
 	}
-	folder := r.PathValue("folder")
 	if _, err := s.library.Album(folder); err != nil {
 		s.fail(w, err)
 		return
@@ -271,11 +283,11 @@ func (s *server) uploadCover(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) uploadPortrait(w http.ResponseWriter, r *http.Request) {
-	data, ok := sentPicture(w, r)
+	id := r.PathValue("id")
+	data, ok := s.sentPicture(w, r, portraitURL(id))
 	if !ok {
 		return
 	}
-	id := r.PathValue("id")
 	found, err := s.library.Portrait(id)
 	if err != nil {
 		s.fail(w, err)

@@ -4,7 +4,7 @@
 <div class="stack">
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
 {{if .Waiting}}<p class="callout" aria-live="polite">{{t $l "lyrics.waiting"}} <a href="/auswahl/liedtexte">{{t $l "edit.reload"}}</a></p>
-<form class="btn-row" method="post" action="/auswahl/liedtexte/stopp"><button class="btn btn-outline btn-sm">{{t $l "care.fix.stop"}}</button></form>
+<form class="btn-row" method="post" action="/auswahl/liedtexte/stopp"><button class="btn btn-outline btn-sm">{{t $l "many.stop"}}</button></form>
 {{else}}<p class="sub">{{t $l "lyrics.many.hint"}}</p>
 <form class="btn-row" method="post" action="/auswahl/liedtexte"><button class="btn {{if .Sure}}btn-outline{{else}}btn-accent{{end}} btn-sm">{{t $l "lyrics.search"}}</button></form>{{end}}
 {{if and .Sure (not .Waiting)}}<form class="btn-row" method="post" action="/auswahl/liedtexte/schreiben">{{range .Found}}{{if .Sure}}<input type="hidden" name="sicher" value="{{.Stamp}}:{{.Folder}}">{{end}}{{end}}<button class="btn btn-accent btn-sm">{{many $l "lyrics.many.write" .Sure}}</button></form>{{end}}

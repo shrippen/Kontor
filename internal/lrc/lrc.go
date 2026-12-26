@@ -260,6 +260,20 @@ func (t Text) Shift(d time.Duration, span Span) Text {
 	return out
 }
 
+// Floored counts the lines a shift by d piles up at 00:00.
+func (t Text) Floored(d time.Duration, span Span) (count int) {
+	if d >= 0 {
+		return 0
+	}
+	for _, line := range t.lines {
+		times, rest := leading(line)
+		if at, ok := value(firstTime(times, rest)); ok && span.has(at) && at+d <= 0 {
+			count++
+		}
+	}
+	return count
+}
+
 // firstTime is the time a line starts at: its own, else that of its first
 // word, else "".
 func firstTime(times []string, rest string) string {

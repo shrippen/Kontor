@@ -7,12 +7,14 @@
 {{if not .Can}}<p class="callout">{{t $l "lyrics.readonly"}}</p>{{end}}
 <p class="sub">{{if eq .From .File}}<code>{{.File}}</code>{{else if .From}}{{t $l "lyrics.becomes" .From .File}}{{else}}{{t $l "lyrics.new" .File}}{{end}}</p>
 
-{{with .Checked}}<section class="stack"><h2 class="h-label">{{t $l "edit.preview"}}</h2>
+{{with .Checked}}<section class="stack"><h2 class="h-label">{{t $l (or (and .Empty "lyrics.preview") "edit.preview")}}</h2>
+  {{if .Empty}}<p class="callout callout-warn" role="alert">{{t $l "lyrics.empty"}}</p>{{end}}
+  {{with .Floored}}<p class="callout callout-warn" role="alert">{{t $l "lyrics.floored" (num $l .)}}</p>{{end}}
   {{if .Wrong}}<p class="callout callout-warn" role="alert">{{t $l "lyrics.wrong"}}</p>{{end}}
   {{range .Problems}}<p class="callout callout-warn" role="alert">{{t $l (print "lyrics.flaw." .Flaw) (str .Line) .Text}}</p>{{end}}
   {{if .Same}}<p class="callout">{{t $l "lyrics.same"}}</p>{{end}}
   <div class="lyrics">{{range lyricLines .Result}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}</div>
-  {{if and .Can (not .Bad) (not .Wrong) (not .Same) .Result}}<form class="btn-row" method="post" action="/liedtext-speichern/{{path $a.Folder}}">
+  {{if and .Can (not .Bad) (not .Wrong) (not .Same) (not .Empty)}}<form class="btn-row" method="post" action="/liedtext-speichern/{{path $a.Folder}}">
     <input type="hidden" name="datei" value="{{.Track.Name}}"><input type="hidden" name="stand" value="{{.Stamp}}">
     <textarea name="text" hidden>
 {{.Result}}</textarea>

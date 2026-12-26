@@ -3,6 +3,8 @@ package web
 import (
 	"errors"
 	"net/http"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -21,14 +23,16 @@ const (
 	freeName    = "frei"      // the tag to free
 	pickedField = "nimm"      // a row to take, "3" or "3.1"
 	otherField  = "release"   // address or ID of another release
+	clearedName = "ohne"      // a row whose box the owner cleared
 )
 
 type compareData struct {
 	Album model.Album
 	library.Comparison
-	Differ []fieldRow // rows that differ
-	Same   []model.FieldDiff
-	Empty  bool // the form sent picked nothing
+	Differ   []fieldRow // rows that differ
+	Same     []model.FieldDiff
+	Empty    bool // the form sent picked nothing
+	Pickable bool // some row that differs is not protected
 }
 
 // fieldRow is one row of the table: a field, and the name a box sends.
@@ -37,6 +41,7 @@ type fieldRow struct {
 	Pick                string
 	Kept                bool
 	First               bool // of its field: it has the switch
+	Cleared             bool // the owner had cleared its box
 }
 
 // pickName names a row as library.ReadPicked reads it.
@@ -58,6 +63,11 @@ func (s *server) comparePage(w http.ResponseWriter, r *http.Request) {
 	}
 	data := compareData{Album: entry.Album, Comparison: found, Empty: r.URL.Query().Has(sameKey)}
 	data.Differ, data.Same = rowsOf(found.Fields)
+	cleared := r.URL.Query()[clearedName]
+	for i, row := range data.Differ {
+		data.Differ[i].Cleared = slices.Contains(cleared, row.Pick)
+		data.Pickable = data.Pickable || !row.Kept
+	}
 	s.render(w, r, "abgleich", "compare.title", data)
 }
 
@@ -91,10 +101,16 @@ func (s *server) fetchCompared(w http.ResponseWriter, r *http.Request) {
 
 // keepField protects a field or frees it.
 func (s *server) keepField(w http.ResponseWriter, r *http.Request) {
-	if !readForm(w, r, formLimit) {
+	// The button sends the whole table with it.
+	if !readForm(w, r, editLimit) {
 		return
 	}
 	folder := r.PathValue("folder")
+	cleared, err := s.cleared(folder, r.PostForm)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	tag, guard := r.PostFormValue(guardName), library.GuardField
 	if tag == "" {
 		tag, guard = r.PostFormValue(freeName), library.FreeField
@@ -103,7 +119,33 @@ func (s *server) keepField(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	http.Redirect(w, r, compareURL(folder), http.StatusSeeOther)
+
+	page := compareURL(folder)
+	if len(cleared) > 0 {
+		page += "?" + url.Values{clearedName: cleared}.Encode()
+	}
+	http.Redirect(w, r, page, http.StatusSeeOther)
+}
+
+// cleared are the rows the owner took the tick from: those with a box that the
+// form did not send, and those of protected fields it carried along.
+func (s *server) cleared(folder string, form url.Values) ([]string, error) {
+	if !form.Has(stampField) {
+		return nil, nil // the form had no table
+	}
+	found, err := s.library.Comparison(folder)
+	if err != nil {
+		return nil, err
+	}
+
+	out := form[clearedName]
+	differ, _ := rowsOf(found.Fields)
+	for _, row := range differ {
+		if !row.Kept && !slices.Contains(form[pickedField], row.Pick) {
+			out = append(out, row.Pick)
+		}
+	}
+	return out, nil
 }
 
 // take queues the preview of the picked rows and shows it on the tags.

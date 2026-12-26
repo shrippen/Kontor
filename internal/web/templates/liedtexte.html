@@ -4,6 +4,7 @@
 <div class="stack">
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" (lyricsError $l .Failed)}}</p>{{end}}
 {{if .Waiting}}<p class="callout" aria-live="polite">{{t $l "lyrics.waiting"}} <a href="{{lyricsURL $a.Folder}}">{{t $l "edit.reload"}}</a></p>{{end}}
+{{if .Unticked}}<p class="callout callout-warn">{{t $l "compare.nothing"}}</p>{{end}}
 {{if not .Can}}<p class="callout">{{t $l "lyrics.readonly"}}</p>{{end}}
 
 {{if .Found}}<section class="stack"><h2 class="h-label">{{t $l "lyrics.found"}}</h2>

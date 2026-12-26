@@ -93,6 +93,8 @@ type Checked struct {
 	Wrong    bool // what to shift by, or the range, cannot be read
 	Bad      bool // a time cannot be read: it cannot be written
 	Same     bool // nothing would change
+	Empty    bool // there is no text: it cannot be written
+	Floored  int  // lines the shift piles up at 00:00, if more than one
 }
 
 // Check applies the shift and looks at the times. Nothing is written.
@@ -114,6 +116,9 @@ func (s *Service) Check(folder, name string, in Input) (Checked, error) {
 		by, span, ok := shiftOf(in)
 		out.Wrong = !ok
 		if ok {
+			if count := text.Floored(by, span); count > 1 {
+				out.Floored = count
+			}
 			text = text.Shift(by, span)
 		}
 	}
@@ -122,6 +127,7 @@ func (s *Service) Check(folder, name string, in Input) (Checked, error) {
 		out.Bad = out.Bad || problem.Flaw == lrc.Unreadable
 	}
 	out.Same = out.Result == draft.Text && draft.From == draft.File
+	out.Empty = strings.TrimSpace(out.Result) == ""
 	return out, nil
 }
 
@@ -151,7 +157,7 @@ func (s *Service) AskSave(folder, name, stamp, text string) error {
 		return err
 	case checked.Bad:
 		return ErrBadTime
-	case strings.TrimSpace(checked.Result) == "":
+	case checked.Empty:
 		return ErrEmpty
 	}
 	return s.add(runWrite, folder, func(context.Context) error { return s.save(folder, name, stamp, checked.Result) })
