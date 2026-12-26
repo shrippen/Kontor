@@ -226,5 +226,5 @@ func (c Change) Told() ChangeState {
 }
 
 // WithinInbox says whether a file only moves in the inbox, as between the lanes.
-// Such a move, also taken back, is no try to take in what lies there.
+// Such a move of a book, also taken back, is no try to take it in.
 func WithinInbox(from, to Root) bool { return from == RootInbox && to == RootInbox }

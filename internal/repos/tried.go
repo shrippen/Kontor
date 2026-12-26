@@ -18,7 +18,7 @@ import (
 //	import that cleared the folder, or a trash        new: another album
 //	moved here by hand                                new: to be imported
 //	import failed or taken back                       its state
-//	move within the inbox taken back                  as before the move
+//	move of a book within the inbox taken back        as before the move
 //	other undo that brought files back                as before the change it
 //	                                                  took back, never new
 //
@@ -55,9 +55,10 @@ func (e event) happened() bool {
 	return true
 }
 
-// movedBack says whether the change took a move within the inbox back into the folder.
+// movedBack says whether the change took a move of a book within the inbox back into
+// the folder. Music waits for the owner then, as after any undo.
 func (e event) movedBack() bool {
-	return e.kind == model.ChangeUndo && e.in && model.WithinInbox(e.via, model.RootInbox)
+	return e.library != model.MusicLibrary && e.kind == model.ChangeUndo && e.in && model.WithinInbox(e.via, model.RootInbox)
 }
 
 // decide returns the change that says what lies in the folder, and its
