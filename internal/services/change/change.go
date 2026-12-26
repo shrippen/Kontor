@@ -182,7 +182,8 @@ func (s *Service) once(change model.Change) error {
 // known one, not mounted, read-only), not about one album.
 func Unwritable(err error) bool {
 	return errors.Is(err, ErrLibrary) || errors.Is(err, ErrNewLibrary) || errors.Is(err, errNoMark) ||
-		errors.Is(err, apply.ErrFolder) || errors.Is(err, apply.ErrReadOnly)
+		errors.Is(err, apply.ErrFolder) || errors.Is(err, apply.ErrReadOnly) ||
+		errors.Is(err, errUnmarked) || errors.Is(err, errBackupAway)
 }
 
 // Writable says whether a change may run now: the library is the known
@@ -495,7 +496,7 @@ func (s *Service) untouched(step model.Step, emptied bool) error {
 		if status == apply.Before {
 			return nil
 		}
-		if step.From.Root == model.RootTrash && step.To.Root == model.RootInbox {
+		if step.From.Root == model.RootTrash && (step.To.Root == model.RootInbox || step.To.Root == model.RootBackup) {
 			return s.unrestorable(step)
 		}
 		return fmt.Errorf("%w: %s to %s", ErrChanged, step.From, step.To)

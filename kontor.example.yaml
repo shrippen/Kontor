@@ -12,8 +12,8 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # trash, and back to undo that; while it does, names beginning .kontor- lie
 # there, and go again. Leave the empty file .kontor-backup, which stays from the
 # first move on: Kontor knows by it that the disk is mounted. The maintenance of the audiobooks leads to "Originale",
-# which checks them and moves one at a press of its button. In Docker it needs
-# a volume.
+# which checks them and moves one at a press of its button, or many in one run
+# after a preview. In Docker it needs a volume.
 # backup: /mnt/blackmesa/Audio/AudiobooksImport/backup
 
 # More libraries beside this music, each with a folder and a trash of its own;

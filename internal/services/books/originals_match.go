@@ -76,7 +76,8 @@ const (
 type Match struct {
 	Name  string
 	Loose bool
-	Size  int64 // of all its files
+	Size  int64  // of all its files
+	Seen  string // stands for its files, as a page showed them
 	Kind  MatchKind
 	Why   MatchWhy
 	Books []BookAt // the one of a sure match, else those that may be meant

@@ -48,7 +48,8 @@ func (s *Care) Back(library string, run int64) ([]model.Change, error) {
 
 // CanBack says whether a run of the library can be taken back now.
 func (s *Care) CanBack(library string) bool {
-	return s.tended[library] != nil && s.fixable(library) == nil
+	// A run over originals goes on in all libraries: its changes are not all yet.
+	return s.tended[library] != nil && s.fixable(library) == nil && !s.retiringAll()
 }
 
 // Newer returns the change that had better go back before these of a library, or 0.
@@ -64,6 +65,9 @@ func (s *Care) Newer(library string, changes []model.Change) (int64, error) {
 func (s *Care) NoBack(library string) error {
 	if _, err := s.shelf(library); err != nil {
 		return err
+	}
+	if s.retiringAll() {
+		return ErrNotNow // see CanBack
 	}
 	return cmp.Or(s.fixable(library), ErrNoneBack)
 }

@@ -1,5 +1,7 @@
 package books
 
+import "sync/atomic"
+
 // Care keeps the shelves in order: it says what the books there need, moves them,
 // saves their texts and takes that back. It uses Service, which knows nothing of
 // it but the hook for scans:
@@ -9,6 +11,11 @@ package books
 type Care struct {
 	books  *Service
 	tended map[string]*tended
+	// originals is the run over originals, which spans the libraries.
+	originals fixing
+	// The highest number given to a run, and to one over originals: a run that
+	// waits has stored none yet. Under Service.turn.
+	given, givenOriginals int64
 }
 
 // tended is a library with what Care keeps of it.
@@ -16,6 +23,7 @@ type tended struct {
 	*Library
 	partial func() bool // see Service.Partial
 	fixing  fixing
+	begun   atomic.Bool // a run of putting right is at work, see AwaitFix
 	seen    looked
 }
 

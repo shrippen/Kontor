@@ -209,8 +209,10 @@ type repair struct {
 	do     func(ctx context.Context, lib *tended, run int64, pick Pick) error
 }
 
-// task is what a run does to one book; change is the one it takes back, or 0.
+// task is what a run does to one book, or one original; change is the one it
+// takes back, or 0. lib is its library, set where a run spans them.
 type task struct {
+	lib    *tended
 	pick   Pick
 	change int64
 	do     func(ctx context.Context) error
@@ -251,7 +253,7 @@ func (s *Care) askFixes(library string, picks []Pick, how repair) error {
 		return err
 	}
 	lib := s.tended[library]
-	run, err := lib.Changes.NextRun()
+	run, err := s.fixNumber(lib)
 	if err != nil {
 		return err
 	}
@@ -282,6 +284,8 @@ func (s *Care) fixable(library string) error {
 // start queues a run, whose count begins with now.
 func (s *Care) start(lib *tended, now Fixing, tasks []task) error {
 	job := jobs.Job{Kind: askFix, Key: lib.Name, Run: func(ctx context.Context) error {
+		lib.begun.Store(true)
+		defer lib.begun.Store(false)
 		lib.fixAll(ctx, tasks)
 		s.lookAfter(lib)
 		return nil
@@ -302,27 +306,38 @@ func (s *Care) StopFix(library string) {
 	}
 }
 
-// fixAll is the job of a run. What fails for one book does not hold up
-// the others, unless no book of the library can be changed.
+// halt is a failure that is not of the one thing: it ends the run.
+type halt struct{ error }
+
+func (h halt) Unwrap() error { return h.error }
+
+// fixAll is the job of a run in one library.
 func (l *tended) fixAll(ctx context.Context, tasks []task) {
+	l.fixing.all(ctx, func(task) *tended { return l }, tasks)
+}
+
+// all is the job of a run; of says in which library a task is. What fails for
+// one does not hold up the others, unless it ends the run: then nothing of the
+// library can be changed.
+func (f *fixing) all(ctx context.Context, of func(task) *tended, tasks []task) {
 	for _, one := range tasks {
 		if ctx.Err() != nil {
 			return
 		}
 		// Before the change is stored: it would stay planned for ever.
-		if err := l.Changes.Writable(); err != nil {
-			l.fixing.fail(err)
+		if err := of(one).Changes.Writable(); err != nil {
+			f.fail(err)
 			return
 		}
 		err := one.do(ctx)
 		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 			return // stopped before anything was done to it
 		}
-		if change.Unwritable(err) {
-			l.fixing.fail(err)
+		if _, ends := errors.AsType[halt](err); ends || change.Unwritable(err) {
+			f.fail(err)
 			return
 		}
-		l.fixing.count(one, err)
+		f.count(one, err)
 	}
 }
 
@@ -528,8 +543,16 @@ func (s *Care) Fixing(library string) (Fixing, error) {
 // AwaitFix returns once no run of the library goes on, or ctx ends: a scan
 // after each of its books would look at every folder again and again, and keep
 // the run waiting meanwhile.
+//
+// Who may wait for whom, never the other way round:
+//
+//	run over originals ─► scan of a library ─► run of books that has begun
+//
+// One of books that has not begun may wait behind that run in their queue, so
+// no scan waits for it then.
 func (s *Care) AwaitFix(ctx context.Context, library string) {
-	for s.busy(library) {
+	lib := s.tended[library]
+	for s.busy(library) && (lib.begun.Load() || !s.retiringAll()) {
 		select {
 		case <-ctx.Done():
 			return

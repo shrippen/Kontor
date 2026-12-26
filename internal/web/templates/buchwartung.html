@@ -55,7 +55,7 @@
   {{if .Texts}}{{$none := .None}}<form method="post" action="{{careURL $lib}}/texte{{with .Picks.Page}}?seite={{.}}{{end}}" class="stack">
   <details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l (print "hint." .Kind ".text")}}</p><p>{{t $l "care.text.safe"}}</p></details>
   <p class="sub">{{t $l "care.text.hint"}}</p>
-  {{template "picking" (list $l $lib .Kind (t $l "care.text.save") .Again (t $l "care.text.count" "%s") .Picks)}}
+  {{template "picking" (list $l (print (careURL $lib) "?art=" .Kind) (t $l "care.text.save") .Again (t $l "care.text.count" "%s") .Picks "1")}}
   <div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "care.book"}}</th><th>{{t $l "care.text.was"}}</th><th>{{t $l "care.text.will"}}</th></tr></thead>
     <tbody>{{range .Texts}}<tr><td data-label="{{t $l "care.book"}}">{{template "check" (list "buch" (print .Seen ":" .Folder) (not $none) .Title)}} <a class="sub" href="{{bookURL $lib .Folder}}">{{.Folder}}</a></td>
@@ -63,7 +63,7 @@
   </table></div>
   {{if .Long}}<div class="btn-row"><button class="btn btn-accent" name="confirm" value="1" data-count="{{t $l "care.text.count" "%s"}}">{{t $l "care.text.save"}}</button></div>{{end}}</form>{{template "beside-pages" (list $l .Picks)}}
   {{else if .Folders}}{{$none := .None}}<form method="post" action="{{careURL $lib}}/verschieben{{with .Picks.Page}}?seite={{.}}{{end}}" class="stack">
-  {{template "picking" (list $l $lib .Kind (t $l "care.folder.save") .Again (t $l "care.folder.count" "%s") .Picks)}}
+  {{template "picking" (list $l (print (careURL $lib) "?art=" .Kind) (t $l "care.folder.save") .Again (t $l "care.folder.count" "%s") .Picks "1")}}
   <div class="picks">{{range .Folders}}<label class="check pick"><input type="checkbox" name="buch" value="{{.Seen}}:{{.Folder}}"{{if not $none}} checked{{end}}><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span><span></span>
     <span class="pick-text"><b>{{.Title}}</b>{{template "move" (list $l (shelved .Folder) (shelved .Want))}}
     <small>{{if .M4B}}{{.M4B}} → {{.Name}} · {{else if gt .Audio 1}}{{t $l "care.folder.many" (num $l .Audio)}} · {{end}}<a href="{{bookURL $lib .Folder}}">{{t $l "care.tobook"}}</a></small></span></label>{{end}}</div>
@@ -120,8 +120,3 @@
 {{/* some names files or books, all of them, as the advice is about each; of many the rest is folded: (language, names, library or "" for files). */}}
 {{define "some"}}{{$l := index . 0}}{{$lib := index . 2}}{{template "names" (list $l (first (index . 1)) $lib)}}{{with others (index . 1)}}<details class="fold"><summary>{{many $l "care.more" (len .)}}</summary>{{template "names" (list $l . $lib)}}</details>{{end}}{{end}}
 {{define "names"}}{{$l := index . 0}}{{$lib := index . 2}}{{range $i, $n := index . 1}}{{if $i}}, {{end}}{{if $lib}}<a href="{{bookURL $lib $n}}">{{$n}}</a>{{else}}<code>{{$n}}</code>{{if hidden $n}} ({{t $l "care.hidden"}}){{end}}{{end}}{{end}}{{end}}
-
-{{/* picking has the button for the picked books, and links that tick all or none: (language, library, kind, label, value of neu, label with the number of ticks, the part of the list).
-     Return on a tick presses the first button of the form: one that only asks. */}}
-{{define "picking"}}{{$l := index . 0}}{{$page := print (careURL (index . 1)) "?art=" (index . 2)}}{{$again := index . 4}}{{$cut := index . 6}}{{with $cut.Page}}{{$page = print $page "&seite=" .}}{{end}}<button class="sr-only" tabindex="-1" aria-hidden="true"></button><div class="btn-row"><button class="btn btn-accent" name="confirm" value="1" data-count="{{index . 5}}">{{index . 3}}</button> <a class="btn btn-outline btn-sm" href="{{$page}}{{with $again}}&amp;neu={{.}}{{end}}#liste">{{if gt $cut.Parts 1}}{{t $l "care.page.all"}}{{else}}{{t $l "care.text.all"}}{{end}}</a> <a class="btn btn-outline btn-sm" href="{{$page}}&amp;haken=keine{{with $again}}&amp;neu={{.}}{{end}}#liste">{{t $l "care.text.none"}}</a></div>{{if gt $cut.Parts 1}}<p class="sub">{{t $l "care.page.rows" (num $l $cut.From) (num $l $cut.To) (num $l $cut.Count)}}</p>{{end}}
-<script src="/static/kontor.js" defer></script>{{end}}

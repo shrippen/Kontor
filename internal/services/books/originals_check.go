@@ -604,6 +604,7 @@ func (c *compared) match() {
 
 	for i := range c.matches {
 		c.checkOf(&c.matches[i], c.originals[i])
+		c.matches[i].Seen = shown(byFileName(c.originals[i]))
 	}
 }
 

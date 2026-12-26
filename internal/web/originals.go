@@ -19,10 +19,13 @@ const (
 	checkRun = "pruefen"
 	// refusedField says why a button did nothing.
 	refusedField = "grund"
+	// retireRun asks /stand for the run over originals.
+	retireRun = "lauf"
 
 	nameField           = "name"
 	libraryField        = "bibliothek"
 	originalFolderField = "ordner"
+	fileSeenField       = "gesehen"
 )
 
 // refusedAsked are the reasons a click is answered with, by their texts
@@ -38,17 +41,28 @@ func (s *server) originalsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+originalsPath+"/pruefen", s.checkAll)
 	mux.HandleFunc("POST "+originalsPath+"/stopp", s.stopCheck)
 	mux.HandleFunc("POST "+originalsPath+"/wegraeumen", s.retire)
+	mux.HandleFunc("POST "+originalsPath+"/auswahl", s.retireAll)
+	mux.HandleFunc("POST "+originalsPath+"/anhalten", s.stopRetiring)
+	mux.HandleFunc("POST "+originalsPath+"/zuruecknehmen", s.retireBack)
 }
 
 type originalsData struct {
 	books.Review
-	Rows  []books.Match // of Ready, those of this page
+	Rows  []originalRow // of Ready, those of this page
 	Cut   cut
+	Size  int64          // of all of Ready
+	Run   books.Fixing   // over originals
+	Stand []model.Change // of Run, those still in the trash
+	None  bool           // no original is ticked, as the owner asked
+	Again string         // againField for the links
 	Folds []originalFold
 	Care  string // address of the maintenance of the audiobooks
 	Why   string // why the last click did nothing
 	Total int
 }
+
+// Long says whether the list of ready originals is longer than a screen.
+func (d originalsData) Long() bool { return len(d.Rows) > pickScreen }
 
 // originalFold is a folded group of originals with why each stays.
 type originalFold struct {
@@ -77,8 +91,23 @@ func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	params := r.URL.Query()
-	data := originalsData{Review: review, Why: params.Get(refusedField)}
-	data.Rows, data.Cut = cutRows(params, pageField, listAnchor, review.Ready)
+	data := originalsData{Review: review, Why: params.Get(refusedField), Run: s.care.Retiring(), None: params.Get(tickField) == tickNone}
+	if !data.Run.Running && data.CanMove {
+		if data.Stand, err = s.care.RetiredIn(data.Run.Run); err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
+	if params.Get(againField) != againOn {
+		data.Again = againOn
+	}
+	params.Del(refusedField) // told once
+	var rows []books.Match
+	rows, data.Cut = cutRows(params, pageField, listAnchor, review.Ready)
+	data.Rows = originalRows(rows)
+	for _, one := range review.Ready {
+		data.Size += one.Size
+	}
 	for _, group := range originalGroups {
 		all := group.of(review)
 		data.Total += len(all)
@@ -89,7 +118,8 @@ func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 		data.Folds = append(data.Folds, originalFold{ID: group.field, Title: group.title, Open: params.Has(group.field), Rows: rows, Cut: part})
 	}
 	data.Total += len(review.Ready)
-	if _, known := refusedAsked[data.Why]; !known {
+	_, one := refusedAsked[data.Why]
+	if _, many := runRefused[data.Why]; !one && !many {
 		data.Why = ""
 	}
 	if names := s.books.Names(); len(names) > 0 {
@@ -117,6 +147,11 @@ func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
 	review, err := s.books.Review()
 	if err != nil {
 		s.fail(w, err)
+		return
+	}
+	if r.URL.Query().Has(retireRun) {
+		now := s.care.Retiring()
+		answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: now.Err})
 		return
 	}
 	out := scanState{Running: review.Reading || len(review.Moving) > 0}
