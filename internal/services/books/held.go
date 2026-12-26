@@ -167,7 +167,8 @@ func (r round) judged(book model.WaitingBook) (why model.BookHeld, flaw string, 
 	case holds(failure, book, r.now):
 		return failure.End, failure.Flaw, nil
 	case r.tried[book.Folder] != "" && !(r.tried[book.Folder] == model.StateFailed && failure.Fails > 0):
-		return model.HeldTried, "", nil // what failed for Kontor may be tried again
+		why, err := r.begunBy(book)
+		return why, "", err // what failed for Kontor may be tried again
 	}
 	if why := r.flaw(book); why != "" {
 		return why, "", nil
@@ -179,6 +180,31 @@ func (r round) judged(book model.WaitingBook) (why model.BookHeld, flaw string, 
 		return all[0].Why, all[0].Flaw, nil
 	}
 	return cmp.Or(r.kept(book), r.lengthOff(book)), "", nil
+}
+
+// begunBy labels a book a change holds. A move within the inbox that is not over, as
+// between the lanes, is no try: the book only waits until it is, as while its files
+// change. An import, over or not, is one and is never repeated by itself.
+func (r round) begunBy(book model.WaitingBook) (model.BookHeld, error) {
+	lib := r.s.shelves[book.Library]
+	if !r.tried[book.Folder].Open() || lib == nil {
+		return model.HeldTried, nil
+	}
+	id, _, err := lib.Changes.Tried(book.Folder)
+	if err != nil {
+		return "", err
+	}
+	change, err := lib.Changes.Get(id)
+	if err != nil {
+		return "", err
+	}
+	outside := func(step model.Step) bool {
+		return step.From.Root != model.RootInbox || step.To.Root != model.RootInbox
+	}
+	if slices.ContainsFunc(change.Steps, outside) {
+		return model.HeldTried, nil
+	}
+	return model.HeldMoving, nil
 }
 
 // owned says whether the owner has begun with the book.

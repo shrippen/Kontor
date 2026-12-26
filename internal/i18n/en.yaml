@@ -1628,7 +1628,7 @@ inbox.left.join: These files stayed, as you left them out or the library has the
 pair.bad.folder: Kontor cannot read the files of the folder.
 pair.bad.release: MusicBrainz has no album with tracks under this ID.
 pair.bad.later: MusicBrainz does not answer right now. Try again later.
-lyrics.many.sum: "Albums searched: %s. Texts found: %s."
+lyrics.many.sum: "Last search: Albums searched: %s. Texts found: %s."
 lyrics.many.hint: "Searches for tracks without lyrics. Write sure finds together, unsure ones on the album's page."
 lyrics.many.write: Write %s sure texts
 lyrics.many.write.one: Write 1 sure text

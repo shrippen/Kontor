@@ -121,6 +121,10 @@ func faultOf(err error) model.PairFault {
 // file.
 func (s *Service) Pairing(folder string) (PairView, error) {
 	out := PairView{Pairing: model.Pairing{Folder: folder}, State: PairNone}
+	// The queue first: a reading that ends in between has stored by then what
+	// is read below.
+	reading := s.queue.Busy(askPair, folder)
+
 	f, err := s.known(folder)
 	if err != nil {
 		return out, err
@@ -135,7 +139,7 @@ func (s *Service) Pairing(folder string) (PairView, error) {
 		out.Pairing = p
 	}
 	switch {
-	case s.queue.Busy(askPair, folder):
+	case reading:
 		out.State = PairReading
 	case !there:
 	case !p.Of(f):

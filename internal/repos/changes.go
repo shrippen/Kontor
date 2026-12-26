@@ -357,16 +357,6 @@ func (r *Changes) open(where string, of ...any) (id int64, state model.ChangeSta
 	return id, state, err
 }
 
-// Ended counts the changes that altered this library for good: none with all its
-// steps elsewhere, as a shelve within the inbox. An undo is one more.
-func (r *Changes) Ended() (int64, error) {
-	var n int64
-	err := r.db.QueryRow(`SELECT count(*) FROM changes WHERE library = ? AND state IN (?, ?) AND instr(folder, ?) != 1
-		AND (SELECT max(? IN (from_root, to_root)) FROM steps WHERE change_id = changes.id) IS NOT 0`,
-		r.library, model.StateApplied, model.StateUndone, model.Place{Root: model.RootBackup}.String(), model.RootLibrary).Scan(&n)
-	return n, err
-}
-
 // NotOver counts the changes of all libraries that left files half done: stuck, going
 // back, which one stays in while the disk fails, or interrupted. One that runs is not
 // counted, see NoteCut.

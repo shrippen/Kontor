@@ -19,16 +19,19 @@ type Many struct {
 	Found   []model.FoundAlbum // picked albums with a text that was found
 	Waiting bool
 	Failed  error // of the last search
-	// Of that search, since the start: the albums it asked about and the
-	// sources that did not answer, e.g. "lrclib, genius".
+	// Ran says that there was a search since the start. Of it: the albums it
+	// asked about, the texts it found and the sources that did not answer,
+	// e.g. "lrclib, genius".
+	Ran      bool
 	Searched int
+	Texts    int
 	Missed   string
 }
 
 // sums is what a search of many came to.
 type sums struct {
-	albums int
-	missed string
+	albums, texts int
+	missed        string
 }
 
 // Many returns what was found for the picked albums, from the database alone.
@@ -36,7 +39,7 @@ func (s *Service) Many() (Many, error) {
 	queue := s.parts.Sweeps
 	out := Many{Waiting: queue.Busy(runSearchMany, ""), Failed: queue.Err(runSearchMany, "")}
 	if last := s.swept.Load(); last != nil {
-		out.Searched, out.Missed = last.albums, last.missed
+		out.Ran, out.Searched, out.Texts, out.Missed = true, last.albums, last.texts, last.missed
 	}
 	var err error
 	out.Found, err = s.foundPicked()
@@ -101,12 +104,13 @@ func (s *Service) searchMany(ctx context.Context, folders []string) error {
 	s.swept.Store(nil)
 	var errs []error
 	var missed []model.LyricSource
-	searched := 0
+	searched, texts := 0, 0
 	for _, folder := range folders {
 		if ctx.Err() != nil {
 			break
 		}
-		down, err := s.search(ctx, folder, "")
+		found, down, err := s.search(ctx, folder, "")
+		texts += found
 		missed = append(missed, down...)
 		if ctx.Err() != nil {
 			break
@@ -118,6 +122,6 @@ func (s *Service) searchMany(ctx context.Context, folders []string) error {
 	}
 
 	slices.Sort(missed)
-	s.swept.Store(&sums{albums: searched, missed: sources(slices.Compact(missed))})
+	s.swept.Store(&sums{albums: searched, texts: texts, missed: sources(slices.Compact(missed))})
 	return errors.Join(errs...)
 }

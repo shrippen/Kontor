@@ -269,6 +269,48 @@ func TestLyricsWriteSure(t *testing.T) {
 	}
 }
 
+// The number of texts found is what the search found: writing them and another
+// pick change nothing.
+func TestLyricsFoundStays(t *testing.T) {
+	const at, write = "/auswahl/liedtexte", "/auswahl/liedtexte/schreiben"
+	server, _ := lyricsSite(t, bare+"Wind", bare+"Night")
+	post(t, server, "/auswahl", url.Values{"album": {bare + "Wind"}, "wie": {"dazu"}}, "same-origin")
+	post(t, server, at, url.Values{}, "same-origin")
+	until(t, searched(t, server, write))
+
+	const found = "Gefundene Texte: 1."
+	if body := page(t, server, at); !strings.Contains(body, found) {
+		t.Fatalf("after the search:\n%s", body)
+	}
+	post(t, server, write, sentBy(page(t, server, at), write), "same-origin")
+	until(t, func() bool {
+		return strings.Contains(page(t, server, "/durchgang"), "Geschrieben: 1 von 1 Alben.")
+	})
+	if body := page(t, server, at); !strings.Contains(body, found) {
+		t.Errorf("after writing:\n%s", body)
+	}
+	post(t, server, "/auswahl", url.Values{"album": {bare + "Night"}, "wie": {"dazu"}}, "same-origin")
+	if body := page(t, server, at); !strings.Contains(body, "Letzte Suche: ") || !strings.Contains(body, found) {
+		t.Errorf("after another pick:\n%s", body)
+	}
+}
+
+// A search stopped in its first album says that it asked about none.
+func TestLyricsStoppedAtOnce(t *testing.T) {
+	const at = "/auswahl/liedtexte"
+	server, _ := lyricsSite(t, bare+"Slow")
+	post(t, server, "/auswahl", url.Values{"album": {bare + "Slow"}, "wie": {"dazu"}}, "same-origin")
+	// Stopped before it began, a search leaves nothing: then it is asked again.
+	until(t, func() bool {
+		post(t, server, at+"/stopp", url.Values{}, "same-origin")
+		if strings.Contains(page(t, server, at), "Durchsuchte Alben: 0.") {
+			return true
+		}
+		post(t, server, at, url.Values{}, "same-origin")
+		return false
+	})
+}
+
 // 3000 albums with plain lyrics.
 func TestSpeedPlain(t *testing.T) {
 	skipRaced(t)

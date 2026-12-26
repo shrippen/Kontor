@@ -57,3 +57,30 @@ func TestProtectedPluralLacking(t *testing.T) {
 		}
 	}
 }
+
+// The album has no list: that of the file stays where its one value is the
+// protected one anyway, else the protected value takes its place.
+func TestProtectedList(t *testing.T) {
+	for single, list := range map[string]string{"ARTIST": "ARTISTS", "ALBUMARTIST": "ALBUMARTISTS"} {
+		for kept, c := range map[string]struct {
+			now  model.Tags
+			want string // the list the file is to get, "" to keep its own
+		}{
+			"A feat. B": {now: model.Tags{single: {"A feat. B"}, list: {"A", "B"}}},
+			"久石譲":       {now: model.Tags{single: {"Joe Hisaishi"}, list: {"Joe Hisaishi"}}, want: "[久石譲]"},
+		} {
+			old := model.Track{Tags: model.Tags{"TRACKNUMBER": {"1"}, single: {kept}}}
+			keeps := protected{tags: []string{single, list}, tracks: []model.Track{old}}
+			wish := model.Tags{"TRACKNUMBER": {"1"}, list: {"X"}}
+			keeps.apply(c.now, wish)
+
+			got := ""
+			if values := wish[list]; values != nil {
+				got = fmt.Sprint(values)
+			}
+			if got != c.want || fmt.Sprint(wish[single]) != "["+kept+"]" {
+				t.Errorf("%s %q: %v", single, kept, wish)
+			}
+		}
+	}
+}

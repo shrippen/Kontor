@@ -35,7 +35,6 @@ type manyWordsData struct {
 	Page          []model.FoundAlbum
 	Count         int // picked
 	Sure          int // texts
-	Texts         int // sure and unsure
 	Before, After string
 }
 
@@ -57,7 +56,6 @@ func (s *server) manyWordsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, found := range data.Found {
 		data.Sure += found.Sure
-		data.Texts += found.Sure + found.Unsure
 	}
 	page, back, more := turn(r.URL.Query(), pageField, (len(data.Found)+manyRows-1)/manyRows)
 	data.Before, data.After = back, more

@@ -48,6 +48,12 @@ type Page struct {
 
 // Album is the page of an album, from the database alone.
 func (s *Service) Album(folder string) (Page, error) {
+	// The queue first: a job that ends in between has stored by then what is
+	// read below.
+	queue := s.parts.Queue
+	waiting := queue.Busy(runSearch, folder) || queue.Busy(runWrite, folder)
+	failed := errors.Join(queue.Err(runSearch, folder), queue.Err(runWrite, folder))
+
 	entry, err := s.parts.Albums.Entry(folder)
 	if err != nil {
 		return Page{}, err
@@ -61,7 +67,7 @@ func (s *Service) Album(folder string) (Page, error) {
 		return Page{}, err
 	}
 
-	out := Page{Album: entry.Album, Can: s.parts.Mode == Writable}
+	out := Page{Album: entry.Album, Can: s.parts.Mode == Writable, Waiting: waiting, Failed: failed}
 	for _, track := range entry.Tracks {
 		side, _ := checks.Sidecar(track.Name, entry.Lyrics)
 		row := Row{Track: track, Marked: marks[track.Name], Side: side.Name}
@@ -73,9 +79,6 @@ func (s *Service) Album(folder string) (Page, error) {
 		out.Rows = append(out.Rows, row)
 	}
 
-	queue := s.parts.Queue
-	out.Waiting = queue.Busy(runSearch, folder) || queue.Busy(runWrite, folder)
-	out.Failed = errors.Join(queue.Err(runSearch, folder), queue.Err(runWrite, folder))
 	out.Written, err = s.parts.Changes.LastText(folder)
 	return out, err
 }
@@ -96,20 +99,21 @@ func (s *Service) AskSearch(folder, name string) error {
 		return ErrNoTrack
 	}
 	return s.add(runSearch, folder, func(ctx context.Context) error {
-		_, err := s.search(ctx, folder, name)
+		_, _, err := s.search(ctx, folder, name)
 		return err
 	})
 }
 
-// search returns the sources that did not answer, too.
-func (s *Service) search(ctx context.Context, folder, name string) (down []model.LyricSource, err error) {
+// search returns how many texts it found and the sources that did not answer,
+// too.
+func (s *Service) search(ctx context.Context, folder, name string) (texts int, down []model.LyricSource, err error) {
 	entry, err := s.parts.Albums.Entry(folder)
 	if err != nil {
-		return down, err
+		return texts, down, err
 	}
 	marks, err := s.parts.Store.Marks(folder)
 	if err != nil {
-		return down, err
+		return texts, down, err
 	}
 
 	songs := s.parts.Songs()
@@ -123,15 +127,18 @@ func (s *Service) search(ctx context.Context, folder, name string) (down []model
 		}
 		find, err := best(ctx, songs, q)
 		if err != nil {
-			return down, err
+			return texts, down, err
 		}
 		down = songs.Down()
 		find.Name, find.Asked, find.Failed = track.Name, q, sources(down)
 		if err := s.parts.Store.PutFind(folder, find); err != nil {
-			return down, err
+			return texts, down, err
+		}
+		if find.Lyric.Text != "" {
+			texts++
 		}
 	}
-	return down, nil
+	return texts, down, nil
 }
 
 // wanted says whether a search is to ask about a track; name picks one, ""

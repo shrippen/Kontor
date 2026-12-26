@@ -1628,7 +1628,7 @@ inbox.left.join: Diese Dateien blieben hier, weil du sie weggelassen hast oder d
 pair.bad.folder: Kontor kann die Dateien im Ordner nicht lesen.
 pair.bad.release: MusicBrainz hat unter dieser ID kein Album mit Titeln.
 pair.bad.later: MusicBrainz antwortet gerade nicht. Versuch es später noch einmal.
-lyrics.many.sum: "Durchsuchte Alben: %s. Gefundene Texte: %s."
+lyrics.many.sum: "Letzte Suche: Durchsuchte Alben: %s. Gefundene Texte: %s."
 lyrics.many.hint: "Sucht für Titel ohne Liedtext. Sichere Funde schreibst du zusammen, unsichere auf der Seite des Albums."
 lyrics.many.write: "%s sichere Texte schreiben"
 lyrics.many.write.one: 1 sicheren Text schreiben
