@@ -91,7 +91,7 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	token, err := s.auth.SignIn(r.PostFormValue("passwort"))
+	token, err := s.auth.SignIn(s.sender(r), r.PostFormValue("passwort"))
 	if errors.Is(err, auth.ErrThrottled) {
 		s.renderAs(w, r, http.StatusTooManyRequests, "anmelden", "signin.title", signInData{Throttled: true})
 		return
