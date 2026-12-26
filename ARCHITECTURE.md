@@ -49,7 +49,7 @@ All under `internal/` unless the path starts elsewhere.
 ```
  cmd/kontor ─► web, command line
                 │
-             services ───────────────► match · paths · plan · checks · lrc
+             services ───────────────► match · paths · plan · checks
                 │                      (pure: no disk, no network, no clock)
      ┌──────────┼────────────┐                     │
      ▼          ▼            ▼                     ▼
@@ -81,8 +81,9 @@ edit, cover, lyrics, moving folders, undo):
 - A page never waits for disk or network. What needs them is a run in `jobs`; its
   result arrives as live progress.
 - Only `services/change` uses `files/apply`. No other code creates, moves, changes or
-  deletes anything in inbox, library or trash. A plugin writes only into its own
-  staging folder.
+  deletes anything in inbox, library, trash or `backup` (there only to the trash and back,
+  beside the mark of an open change). A plugin writes only into its own `data/` and, while
+  it fetches, the staging folder of that download.
 - `files/apply` is to know five steps: copy, move, tags, picture, side file. It never
   overwrites and never deletes a file; what must go is moved to the trash. Only folders
   it left empty are removed, except the lanes of the inbox. It never alters a file in
@@ -91,10 +92,11 @@ edit, cover, lyrics, moving folders, undo):
 - A move is one rename. To another file system rsync copies the file, `cmd/kontor` hands that
   in; the copy is compared with the source and gets its place before the source goes.
   Only what the step itself set aside or copied is removed (`files/apply/cross.go`).
-- Besides the steps, `files/apply` takes in a folder from the browser, through
-  `services/change` too: only into the inbox, never over a folder that is there, and in one
-  move once every file has come. That is no change: nothing was there to go back to, the
-  trash takes it like any folder of the inbox. What broke off is removed.
+- Besides the steps, `files/apply` takes in a folder from the browser or from Downloads
+  (`services/fetch`), through `services/change` too: only into the inbox, never over a folder
+  that is there, and in one move once every file has come. That is no change: nothing was
+  there to go back to, the trash takes it like any folder of the inbox. What broke off is
+  removed.
 - A change covers one album and is all or nothing; an import also moves the originals it
   copied from the inbox into the trash, a replacement the album it replaces. Everything it
   needs (cover image, lyrics, loudness) is fetched before the preview; applying needs no
@@ -116,15 +118,16 @@ edit, cover, lyrics, moving folders, undo):
   library does not wait for that. One that cannot be repaired now blocks its own album only.
   A change that failed only goes back, also after a crash. The library carries a mark, so an
   empty mount point is not taken for it.
-- Only `jobs` starts background work. A run locks every folder it will touch; two runs
-  never hold the same folder. The list of runs is in `cmd/kontor/jobs.go`.
+- Only `jobs` is to start background work; "Known deviations" says what else does. A run
+  locks every folder it will touch; two runs never hold the same folder. The list of runs is
+  in `serve` (`cmd/kontor/main.go`).
 - The pure blocks do no I/O and take the time as input. Folder names need to know which
   names are taken: the service reads that from `repos` and passes it in.
 - An album is described by its tags. A MusicBrainz release is only a proposal for tags;
   an album from `bootleg` proposes its own tags. No block asks "is this a bootleg";
   a check that needs a MusicBrainz ID says so and is skipped without one.
-- wrtag is used only by `wrkit`, `files` and `drivers`. Its finished import
-  (`ProcessDir`), its file operations, its path format and its addons are never used.
+- wrtag and TagLib are used only by `wrkit`, `files`, `drivers` and `testkit`. The finished import
+  of wrtag (`ProcessDir`), its file operations, its path format and its addons are never used.
 - A table is either catalogue (rebuilt at any time, from the files or by asking the
   services again) or record (the only copy: history, waiting place, rules, watch list,
   runs). Each migration says which.
@@ -171,14 +174,12 @@ edit, cover, lyrics, moving folders, undo):
   whether it is there, asking Discogs). Missing: resuming, locking folders (`services/change` runs
   one change at a time under a lock of its own), and the other runs: scan of the music and of each
   library of audiobooks, damage check, comparing albums with MusicBrainz, backup, the inbox watch of
-  music and audiobooks, the look for new albums of the watched artists, telling Navidrome and the look for interrupted changes are goroutines of
-  `cmd/kontor`. Queues of their own have: `watch`, so its requests run while read-only and delay no
+  music and audiobooks, the look for new albums of the watched artists, telling Navidrome, the look for interrupted changes and
+  the repair of the libraries of audiobooks at the start are goroutines of `cmd/kontor`. Queues of their own have: `watch`, so its requests run while read-only and delay no
   import; the example of the path rules; and `books`, as joining takes long, with a further one for
   what it asks of Audible and MusicBrainz, one for what is put right on the shelf, one for the
   looks around the books and one for the check of the originals. The limit of one request per
   second to MusicBrainz holds per process.
-- The list of runs is in `serve` (`cmd/kontor/main.go`), not in `cmd/kontor/jobs.go` as "Layers"
-  says; that file holds their functions.
 - Of the books on the shelf `books` only saves `desc.txt` anew and moves folders.
 - Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
   new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the
