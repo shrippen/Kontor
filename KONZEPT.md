@@ -211,8 +211,8 @@ startet es und spricht JSON-Zeilen über stdin und stdout. Stürzt es ab, läuft
 {"id":"41","done":{"files":12,"source_url":"https://…"}}
 ```
 
-**Ein Plugin darf alles, was Kontor darf** ([plugins/README.md](plugins/README.md)). Kontor prüft
-Geladenes selbst (Titelzahl, Längen, Lesbarkeit), sperrt das Plugin aber nicht ein. Anlass:
+Kontor sperrt Plugins mit Landlock ein, mit Grenzen ([plugins/README.md](plugins/README.md)), und
+prüft Geladenes selbst (Titelzahl, Längen, Lesbarkeit). Anlass dafür:
 plugin lässt nicht gefundene Titel still aus und endet trotzdem ohne Fehler
 ([#453](https://github.com/oskvr37/plugin/issues/453)). Erst ein vollständiges Album wandert nach
 `auto`, zusammen mit der erwarteten MusicBrainz-ID.

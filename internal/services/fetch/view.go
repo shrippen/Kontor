@@ -19,6 +19,7 @@ type View struct {
 	ReadOnly bool
 	Key      KeyState
 	Loading  bool
+	Exposed  bool   // plugins are not fully walled in
 	Broken   string // plugins that could not be read
 	Plugins  []PluginView
 	Queue    []Item // waiting, paused, running
@@ -83,7 +84,7 @@ func (s *Service) View() (View, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := View{ReadOnly: s.mode == ReadOnly, Key: s.key, Loading: s.loading, Broken: s.broken, Search: s.results()}
+	out := View{ReadOnly: s.mode == ReadOnly, Key: s.key, Loading: s.loading, Exposed: s.exposed != nil, Broken: s.broken, Search: s.results()}
 	if err := s.viewPlugins(&out); err != nil {
 		return out, err
 	}

@@ -165,7 +165,7 @@ func (p Plugin) run(ctx context.Context, ask request, seen func(reply), into any
 	secrets := secretsOf(ask.Access)
 	said := &tail{size: maxErrors + secrets.longest()}
 
-	cmd := p.process(running, data)
+	cmd := p.process(running, data, ask.Dir)
 	cmd.Stdin = bytes.NewReader(append(line, '\n'))
 	cmd.Stdout, cmd.Stderr = out, said
 	exit := cmd.Start()
@@ -191,11 +191,22 @@ func (p Plugin) run(ctx context.Context, ask request, seen func(reply), into any
 }
 
 // process is the plugin as a command: its own group, an environment with
-// nothing of Kontor's in it, its folder to work in.
-func (p Plugin) process(ctx context.Context, home string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, p.command[0], p.command[1:]...)
+// nothing of Kontor's in it, its folder to work in, shut in by a sandbox.
+// load is the folder a fetch loads into, else "".
+func (p Plugin) process(ctx context.Context, home, load string) *exec.Cmd {
+	self, err := os.Executable()
+	// The sandbox would start a missing program only to fail: say it here.
+	if err == nil {
+		_, err = exec.LookPath(p.command[0])
+	}
+	if !confined {
+		err = errNoHook
+	}
+	ask := order{dir: p.dir, data: home, load: load, command: p.command}
+	cmd := exec.CommandContext(ctx, self, ask.args()...)
+	cmd.Err = err // Start returns it
 	cmd.Dir = p.dir
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home}
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "TMPDIR=" + home}
 	if lang, set := os.LookupEnv("LANG"); set {
 		cmd.Env = append(cmd.Env, "LANG="+lang)
 	}
