@@ -15,7 +15,7 @@ Treffer in `auto` lagert Kontor von selbst ein.
 - Hörbücher: mehrere Dateien zu einer m4b mit Kapiteln zusammenfügen, Daten von Audible oder MusicBrainz.
 - Neues: Künstler, Labels und Reihen beobachten, über Plugins holen.
 - Verlauf mit „Rückgängig“ für jede Änderung; nach einem Absturz bringt Kontor angefangene Änderungen selbst in Ordnung.
-- Anmeldung mit Passwort oder OpenID Connect, lesende HTTP-API.
+- Anmeldung mit Passwort oder OpenID Connect, HTTP-API zum Lesen, die auch Suche und Einlesen startet.
 - Docker-Image für amd64 und arm64.
 
 #### Hinweis

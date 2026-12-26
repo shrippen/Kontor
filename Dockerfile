@@ -15,6 +15,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 FROM alpine:3.24
 RUN apk add --no-cache su-exec ca-certificates tzdata ffmpeg keyfinder-cli chromaprint rsync
 COPY --from=build /out/kontor /usr/local/bin/kontor-bin
+# GPL-3.0 wants its text to go along with the program.
+COPY LICENSE /usr/share/licenses/kontor/LICENSE
 # Starts as root to hand /config to PUID:PGID, then drops to them. Named
 # "kontor", so "docker exec kontor kontor preview …" drops root as well.
 COPY entrypoint.sh /usr/local/bin/kontor
