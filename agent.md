@@ -16,6 +16,8 @@ the plan in `KONZEPT.md`, the requirements in `LASTENHEFT.md`.
   them the command. The copies never leave the machine (no repo, upload, screenshot).
 - A new way to alter files needs the tests every step has: import and undo give the same tree, an
   error at every step, a crash before, during and after every step (`services/change`).
+- **No download plugin here** (owner, 26.12.2026): neither code nor name of one, in no file, commit
+  or test. Kontor is public; plugins live elsewhere and speak `plugins/README.md`.
 - `make check` before every commit. Nothing is merged while it is red.
 - Export a name only if another block needs it.
 
@@ -40,3 +42,10 @@ the plan in `KONZEPT.md`, the requirements in `LASTENHEFT.md`.
   `%if{year,…}` is always true (`year`, not `$year`), so a missing year is `[0000]`. The same
   holds for the artist in soundtrack names.
 - staticcheck: v0.8.2 is the first that reads Go 1.27 (Andon's 2026.2.1 does not).
+
+## Repository (this project)
+
+- CI runs on the GitHub mirror (`.github/workflows/ci.yml`, since 26.12.2026) and reports back to
+  Gitea as the commit status `github / test`; the merge waits for it. No status yet means wait.
+- The mirror is public: no private data in files, branches or commit messages.
+- The image goes to `ghcr.io/shrippen/kontor` only.

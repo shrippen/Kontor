@@ -3,7 +3,7 @@ services:
     # latest = newest release, edge = development state (main); to pin a
     # release line: 1.2.3 (exact), 1.2 (patches) or 1 (minor updates).
     # Until the first release there is only edge.
-    image: git.arianw.de/shrippen/kontor:${KONTOR_TAG:-latest}
+    image: ghcr.io/shrippen/kontor:${KONTOR_TAG:-latest}
     restart: unless-stopped
     # Only for a proxy with HTTPS on this machine, see README.md.
     ports: ["127.0.0.1:8080:8080"]

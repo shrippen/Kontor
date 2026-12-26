@@ -7,7 +7,7 @@ Programm macht das mit Musik:
 
 1. **Eingang:** Ordner aus der MusicInbox prüfen, taggen, einsortieren. Was MusicBrainz nicht
    kennt, wartet, und Kontor hilft beim Eintragen.
-2. **Nachschub:** Künstler beobachten, neue Releases über Plugins holen (zuerst plugin).
+2. **Nachschub:** Künstler beobachten, neue Releases über Plugins holen.
 3. **Sammlung:** Die ganze Bibliothek verwalten: Tags, Cover, Lyrics, Ordnerstruktur, Lücken,
    Dubletten, Qualität.
 
@@ -199,12 +199,11 @@ startet es und spricht JSON-Zeilen über stdin und stdout. Stürzt es ab, läuft
 ```
 
 Kontor sperrt Plugins mit Landlock ein, mit Grenzen ([plugins/README.md](plugins/README.md)), und
-prüft Geladenes selbst (Titelzahl, Längen, Lesbarkeit). Anlass dafür:
-plugin lässt nicht gefundene Titel still aus und endet trotzdem ohne Fehler
-([#453](https://github.com/oskvr37/plugin/issues/453)). Erst ein vollständiges Album wandert nach
-`auto`, zusammen mit der erwarteten MusicBrainz-ID.
+prüft Geladenes selbst (Titelzahl, Längen, Lesbarkeit), denn ein Programm kann Titel still
+auslassen und trotzdem ohne Fehler enden. Erst ein vollständiges Album wandert nach `auto`,
+zusammen mit der erwarteten MusicBrainz-ID.
 
-Python kommt nur ins Spiel, wenn ein Plugin es braucht, wie plugin.
+Python kommt nur ins Spiel, wenn ein Plugin es braucht.
 
 ## Künstler beobachten
 
@@ -226,7 +225,7 @@ Python kommt nur ins Spiel, wenn ein Plugin es braucht, wie plugin.
 | 2 Eingang | Alle vier Ordner, Import, Verlauf, Rückgängig. Ersetzt beets-flask | Die echte Inbox läuft zwei Wochen über Kontor, kein Datenverlust |
 | 3 Warteplatz | Erneut suchen, Quellen, Eintragshilfe | Ein Album aus `prepare` ist eingetragen und importiert |
 | 4 Pflege | Tags, Cover, Lyrics, Ordnerregeln, Zustand | Ein Umzug auf einer Kopie der Bibliothek lässt sich vollständig zurücknehmen |
-| 5 Nachschub | Beobachten, Plugins, plugin | Ein neues Release liegt ohne Handgriff in Navidrome |
+| 5 Nachschub | Beobachten, Plugins | Ein neues Release liegt ohne Handgriff in Navidrome |
 | 6 Hörbücher | Bibliotheken mit Art, Audnexus, umwandeln nach m4b, Hörbuch-Eingang. Ersetzt auto-m4b | `untagged` und `To Sort` liegen als m4b in den Bibliotheken; audiobookshelf zeigt sie mit Reihe, Sprecher und Kapiteln |
 
 „Inbox zuerst“ bleibt, aber erst nach einer lesenden Phase 1: Ohne beets braucht Kontor eine
@@ -241,6 +240,6 @@ Ende von Phase 2 weiter, aber **nie auf denselben Ordnern**.
 | Navidrome verliert nach einem Umzug Wiedergabezahlen oder Favoriten | Vor Phase 4 an einer Testinstanz prüfen |
 | wrtag ändert seine Pakete (Version 0.x) | Version fest; nur `wrkit`, `files` und `drivers` kennen wrtag; Tests vor jedem Update |
 | Andere Tags als bei beets | Vergleich je Feld in Phase 1; nichts wird umgeschrieben, nur weil es anders heißt |
-| plugin bricht, wenn Tidal etwas ändert | Eigener Prozess, eigene Version, weitere Quellen möglich |
-| Nutzungsbedingungen und Urheberrecht: Laden aus einem Streaming-Abo kann gegen den Vertrag verstoßen, das Umgehen von Kopierschutz gegen § 95a UrhG | Image ohne Download-Plugin. Vor einer Veröffentlichung klären |
+| Ein Plugin bricht, wenn sein Dienst etwas ändert | Eigener Prozess, eigene Version, weitere Quellen möglich |
+| Nutzungsbedingungen und Urheberrecht: Laden aus einem Streaming-Abo kann gegen den Vertrag verstoßen, das Umgehen von Kopierschutz gegen § 95a UrhG | Kontor enthält keine Download-Plugins, weder im Repo noch im Image, nur die Schnittstelle (Eigentümer 26.12.2026) |
 | Umfang wächst wie bei SoulSync | Kein Player, keine Videos, keine Playlists. Hörbücher (Phase 6) nutzen denselben Weg wie Musik: Scan, Plan, Änderung, Wartung; neu sind nur die Art der Bibliothek, Audnexus und der Schritt „umwandeln“ |

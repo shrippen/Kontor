@@ -43,7 +43,7 @@ All under `internal/` unless the path starts elsewhere.
 | `model/`, `settings/`, `i18n/`, `crypto/` | Types and names every block may use; `kontor.yaml`; texts; encryption of secrets. |
 | `arch/` | The test that keeps the blocks apart. |
 | `testkit/` | Help for tests: sample albums, a new empty database, a writer that fails at step n. |
-| `plugins/` | Plugins as programs of their own (plugin). They share no code with Kontor and are not in the image. |
+| `plugins/` | The protocol plugins speak, as a description. Plugins are programs of their own; none is in this repository or the image (owner, 26.12.2026). |
 
 ## Layers
 

@@ -89,9 +89,9 @@ func TestDescribe(t *testing.T) {
 	plugin := fake(t, `echo 'not JSON'
 echo '{"id":"other","done":{"protocol":9}}'
 say '"news":true'
-say '"done":{"name":"plugin","version":"1.2","protocol":1,"later":1,"capabilities":["auth","search"],"fields":[{"key":"token","label":"Token","secret":true}]}'`)
+say '"done":{"name":"example","version":"1.2","protocol":1,"later":1,"capabilities":["auth","search"],"fields":[{"key":"token","label":"Token","secret":true}]}'`)
 	got, err := plugin.Describe(context.Background())
-	want := Description{Name: "plugin", Version: "1.2", Capabilities: []Capability{CanAuth, CanSearch},
+	want := Description{Name: "example", Version: "1.2", Capabilities: []Capability{CanAuth, CanSearch},
 		Fields: []Field{{Key: "token", Label: "Token", Secret: true}}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v %v", got, err)
