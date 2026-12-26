@@ -991,6 +991,7 @@ fetch.key.missing: "Kein Schlüssel für Geheimnisse: Anmeldung und Einstellunge
 fetch.key.weak: "KONTOR_SECRET_KEY ist zu schwach: Anmeldung und Einstellungen sind gesperrt. Mit „openssl rand -base64 32“ einen Schlüssel erzeugen und neu starten."
 fetch.key.wrong: "Eine gespeicherte Anmeldung lässt sich nicht lesen: Ist KONTOR_SECRET_KEY ein anderer als vorher? Den alten setzen, oder neu anmelden und die Einstellungen speichern."
 fetch.broken: "Nicht jedes Plugin ließ sich lesen: %s"
+fetch.exposed: "Kontor kann Plugins hier nicht ganz abschotten: Installiere nur Plugins, deren Autor du traust."
 fetch.queue: "Warteschlange"
 fetch.empty: "Hier warten Alben, die Kontor noch holt."
 fetch.source: "Quelle"

@@ -2,12 +2,43 @@
 
 Ein Plugin ist ein Programm in beliebiger Sprache in `/config/plugins/<name>/`.
 
-**Ein Plugin darf alles, was Kontor darf:** Zugangsdaten aus Umgebungsvariablen und Datenbank
-lesen, Musikdateien ändern. Es läuft schon beim Einlesen (`describe`, beim Start von
-`kontor serve`), auch ohne eingeschaltet oder angemeldet zu sein. Nur Plugins installieren, deren
-Autor du traust.
+Kontor sperrt jedes Plugin mit Landlock (Linux ab 6.2) ein, seine Kindprozesse mit:
 
-Kontor prüft Geladenes und die Antworten, sperrt das Plugin aber nicht ein.
+| Ein Plugin darf | |
+|---|---|
+| lesen und ausführen | den eigenen Ordner, `/usr`, `/bin`, `/sbin`, `/etc`, `/lib`, `/lib32`, `/lib64`, `/libx32` |
+| schreiben | `data/` darin, bei `fetch` den Ordner `dir`; `/dev/null`, `/dev/zero`, `/dev/urandom`, `/dev/random` |
+| ins Netz | alles |
+
+Alles andere ist zu: Umgebung und Speicher von Kontor, `kontor.db`, `kontor.yaml`, Musik,
+Papierkorb, andere Plugins, `/proc`, `/tmp`. Signale an Kontor sind erst ab Linux 6.12 gesperrt.
+
+**Grenzen.** Vertrauen braucht ein Plugin weiterhin:
+
+- Es kann Kontor stören oder beenden (Priorität, `prlimit`), aber nicht lesen.
+- Bei bekannten Pfaden sieht es Größe und Zeiten und ändert Rechte, Zeiten, Attribute.
+- `inotify` verrät ihm Namen neuer Dateien auch in gesperrten Ordnern.
+- Zurückgehaltene Downloads kann es per Hardlink aus `dir` nachträglich ändern.
+- Unix-Sockets mit Pfad erreicht es, etwa die anderer Dienste.
+- Das Netz ist offen, auch zu `localhost` und ins Heimnetz.
+- Sitzung und Einstellungen aus der Anfrage kennt es.
+
+**Ohne Schutz.** Ohne Landlock im Kernel, oder wenn Konfiguration, Musik oder Papierkorb in einem
+Systemordner oben liegen, kommt ein Plugin an Dinge, die sonst zu sind; ohne Landlock auch an die
+Schlüssel, die `ffmpeg` und andere von Kontor gestartete Programme erben. Mit Landlock vor Linux 6.2
+ist es gesperrt, aber mit Lücken: Es kann Dateien leeren. Kontor sagt all das beim Start im Log und
+auf der Seite der Plugins.
+
+Ein Plugin läuft schon beim Einlesen (`describe`, beim Start von `kontor serve`), auch ohne
+eingeschaltet oder angemeldet zu sein. Nur Plugins installieren, deren Autor du traust.
+
+## Programme eines Plugins
+
+Programme und Interpreter müssen im Plugin-Ordner oder in den Systemordnern liegen, auch das Ziel
+eines Links. Ein `venv` also mit dem Python des Systems anlegen (`python3 -m venv venv` im
+Plugin-Ordner) oder das Python selbst in den Plugin-Ordner legen. Eines aus `~/.local`, pyenv oder
+`/opt` startet nicht. Temporäres gehört nach `TMPDIR`; der Plugin-Ordner ist außer `data/` nur
+lesbar.
 
 ## plugin.yaml
 
@@ -44,7 +75,8 @@ Kontor dafür `***`, außer bei Feldern, die `describe` mit `"secret":false` nen
 
 ## Umgebung
 
-- Umgebungsvariablen nur `PATH`, `HOME` (`<plugin>/data`, für eigene Dateien) und `LANG`.
+- Umgebungsvariablen nur `PATH`, `HOME` und `TMPDIR` (beide `<plugin>/data`) und `LANG`.
+- `data/` ist ein Ordner, kein Link.
 - Arbeitsordner ist der Plugin-Ordner.
 - Eigene Prozessgruppe. Bei Abbruch `SIGTERM` an die Gruppe, nach 4 s `SIGKILL`. Nach `done`
   bleiben 4 s zum Beenden. Was danach noch in der Gruppe läuft, wird beendet.
