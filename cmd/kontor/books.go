@@ -2,83 +2,13 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
-	"path/filepath"
 
-	"kontor/internal/drivers/audible"
-	"kontor/internal/drivers/audnexus"
-	"kontor/internal/drivers/coverart"
-	"kontor/internal/drivers/ffmpeg"
-	"kontor/internal/files"
 	"kontor/internal/model"
-	"kontor/internal/paths"
-	"kontor/internal/repos"
 	"kontor/internal/services/books"
-	"kontor/internal/services/change"
-	"kontor/internal/services/jobs"
-	"kontor/internal/settings"
 )
-
-// bookQueues hold what is asked for of the audiobooks; none waits for another.
-type bookQueues struct {
-	joins *jobs.Queue // joining and storing
-	asks  *jobs.Queue // what Audible and MusicBrainz are asked
-	fixes *jobs.Queue // what is put right in the libraries
-	looks *jobs.Queue // what lies around the books; it only reads
-}
-
-func newBookQueues() bookQueues { return bookQueues{jobs.New(), jobs.New(), jobs.New(), jobs.New()} }
-
-// newBooks wires what reads the libraries of audiobooks. It touches no folder.
-func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, changes change.Libraries, queues bookQueues, mb books.MusicBrainz) *books.Service {
-	var libraries []books.Library
-	for _, library := range set.Libraries {
-		libraries = append(libraries, books.Library{Name: library.Name, Folders: bookFolders(dir, set, library),
-			Books: repos.NewBooks(d, library.Name), Marks: repos.NewMark(d).Of(library.Name),
-			Inbox: library.Inbox(), Paths: rules[library.Name], Changes: changes[library.Name], Shop: library.Shop()})
-	}
-	out := books.New(libraries)
-	if set.Backup != "" && len(libraries) > 0 {
-		out.UseOriginals(repos.NewOriginals(d), libraries[0].Folders) // all have the same
-	}
-	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queues.joins, Fixes: queues.fixes, Looks: queues.looks, Quiet: set.QuietFor,
-		Asks: queues.asks, Audible: audible.New(nil), Covers: coverart.New(nil, version), Audnexus: audnexus.New(nil), MusicBrainz: mb}
-	if len(libraries) > 0 {
-		program, err := ffmpeg.New(ffmpeg.Program)
-		if err != nil {
-			slog.Warn("reading audiobooks without their chapters, and joining none", "err", err)
-		} else {
-			out.UseChapters(program)
-			in.Joiner = program
-		}
-	}
-	out.UseInbox(in)
-	return out
-}
-
-// bookFolders are the folders of a library of audiobooks, with the one its
-// m4b files are joined in and that of the originals, if there is one.
-func bookFolders(dir string, set settings.Settings, library settings.Library) files.Folders {
-	folders := files.Folders(set.FoldersOf(library))
-	folders[model.RootWork] = filepath.Join(dir, workDir)
-	if set.Backup != "" {
-		folders[model.RootBackup] = filepath.Clean(set.Backup)
-	}
-	return folders
-}
-
-// booksOf are the folders of the inbox for audiobooks.
-func booksOf(set settings.Settings) []string {
-	var out []string
-	for _, library := range set.Libraries {
-		out = append(out, library.Inbox())
-	}
-	return out
-}
 
 // scanBooks reads one library of audiobooks; only the look at its folders
 // waits for a change, and lets none begin.

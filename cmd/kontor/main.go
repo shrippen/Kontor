@@ -20,7 +20,6 @@ import (
 	"kontor/internal/drivers/plugin"
 	"kontor/internal/model"
 	"kontor/internal/repos"
-	"kontor/internal/services/menu"
 	"kontor/internal/web"
 )
 
@@ -28,18 +27,6 @@ import (
 var version = "dev"
 
 const (
-	configEnv     = "KONTOR_CONFIG"
-	secretEnv     = "KONTOR_SECRET_KEY"
-	pluginDir     = "plugins" // in the config folder
-	stagingDir    = "staging" // in the config folder
-	workDir       = "work"    // in the config folder; see model.RootWork
-	defaultConfig = "/config"
-
-	headerTimeout = 10 * time.Second
-	// idleTimeout closes an unused connection. Longer than Caddy (2 min) and
-	// Traefik (90 s) keep one, so the proxy closes first: a request it sends
-	// on a connection just closed here would end in a 502.
-	idleTimeout   = 3 * time.Minute
 	healthTimeout = 4 * time.Second
 	backupLook    = time.Hour
 	cutLook       = time.Minute
@@ -101,15 +88,7 @@ func (a *app) serve(ctx context.Context) error {
 
 	pulse := repos.NewPulse(a.db)
 	defer pulse.Close()
-	a.library.UseJobs(a.examples, pulse.Beat)
-	counts := menu.New(pulse, menu.Sources{
-		Inbox:  []menu.Counter{a.inbox.Waiting, a.books.Waiting},
-		News:   []menu.Counter{a.artists.Fresh},
-		Upkeep: []menu.Counter{a.library.Found},
-		Books:  a.books.Found,
-		Unsure: func() string { return a.inbox.Unsure() + a.books.Unsure() },
-	})
-	server := newServer(a.set.Listen, web.Handler(a.library, a.books, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth, counts, a.set.Proxies()))
+	server := newServer(a.set.Listen, a.pages(pulse))
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
 	slog.Info("kontor runs", "version", version, "listen", a.set.Listen, "read_only", a.set.ReadOnly)
@@ -120,11 +99,6 @@ func (a *app) serve(ctx context.Context) error {
 	}
 	cancel()
 	return cmp.Or(err, a.stop(server, tell))
-}
-
-// newServer is the web server of the program.
-func newServer(address string, pages http.Handler) *http.Server {
-	return &http.Server{Addr: address, Handler: pages, ReadHeaderTimeout: headerTimeout, IdleTimeout: idleTimeout}
 }
 
 // repairOthers starts repairing the libraries besides the music, each beside
