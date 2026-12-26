@@ -59,11 +59,9 @@ func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "regeln", "rules.title", data)
 }
 
-// rulesForm reads what was sent; false if it was too much.
+// rulesForm reads what was sent; false if it did not do, then it answered.
 func rulesForm(w http.ResponseWriter, r *http.Request) (rulesData, bool) {
-	r.Body = http.MaxBytesReader(w, r.Body, rulesLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !readForm(w, r, rulesLimit) {
 		return rulesData{}, false
 	}
 	text := func(field string) string { return strings.ReplaceAll(r.PostForm.Get(field), "\r\n", "\n") }

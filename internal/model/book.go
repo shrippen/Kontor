@@ -230,7 +230,7 @@ type WaitingBook struct {
 
 	Search *BookSearch   // the last search; nil: none
 	Offer  *BookOffer    // what a service says of the book the owner chose; nil: nothing, or settled
-	Taken  *Book         // the offer the owner took fields from last
+	Taken  *Book         // the offer the owner took fields from last; its Cover lists every sum seen there, refused ones too, apart by spaces
 	Chosen *BookChapters // those of a service the owner took; nil: its own
 	Auto   *BookAuto     // what taking it in by itself came to; nil: nothing yet
 

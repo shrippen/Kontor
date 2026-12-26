@@ -88,7 +88,9 @@ func (s *server) signInPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	token, err := s.auth.SignIn(r.PostFormValue("passwort"))
 	if errors.Is(err, auth.ErrThrottled) {
 		s.renderAs(w, r, http.StatusTooManyRequests, "anmelden", "signin.title", signInData{Throttled: true})
