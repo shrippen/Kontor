@@ -11,6 +11,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/change"
 	"kontor/internal/services/library"
+	"kontor/internal/services/lyrics"
 )
 
 // Names of the fields of the form that edits tags: "a.GENRE" is a tag of the
@@ -164,6 +165,8 @@ func editError(lang i18n.Lang, err error) string {
 		return i18n.T(lang, "edit.odd", unfit.File, unfit.Tag)
 	case errors.Is(err, library.ErrStale), errors.Is(err, change.ErrChanged):
 		return i18n.T(lang, "edit.stale")
+	case errors.Is(err, lyrics.ErrUnclear):
+		return lyricsError(lang, err)
 	case errors.Is(err, library.ErrSame):
 		return i18n.T(lang, "edit.same")
 	}

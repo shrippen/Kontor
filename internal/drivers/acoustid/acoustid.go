@@ -131,6 +131,7 @@ type answer struct {
 	Results []struct {
 		Score      float64 `json:"score"`
 		Recordings []struct {
+			ID       string `json:"id"`
 			Releases []struct {
 				ID string `json:"id"`
 			} `json:"releases"`
@@ -165,8 +166,8 @@ func read(data []byte, status int) (model.Heard, error) {
 // idFormat is that of a MusicBrainz ID.
 var idFormat = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
-// heardIn gathers the releases of the results that are alike enough, by ID,
-// each with its best score.
+// heardIn gathers the recordings and releases of the results that are alike
+// enough, by ID, each release with its best score.
 func heardIn(got answer) model.Heard {
 	scores := map[string]float64{}
 	var out model.Heard
@@ -175,6 +176,9 @@ func heardIn(got answer) model.Heard {
 			continue
 		}
 		for _, recording := range result.Recordings {
+			if idFormat.MatchString(recording.ID) {
+				out.Recordings = append(out.Recordings, recording.ID)
+			}
 			for _, release := range recording.Releases {
 				if idFormat.MatchString(release.ID) {
 					scores[release.ID] = max(scores[release.ID], result.Score)
@@ -187,5 +191,7 @@ func heardIn(got answer) model.Heard {
 		out.Releases = append(out.Releases, model.HeardRelease{ID: id, Score: score})
 	}
 	slices.SortFunc(out.Releases, func(a, b model.HeardRelease) int { return strings.Compare(a.ID, b.ID) })
+	slices.Sort(out.Recordings)
+	out.Recordings = slices.Compact(out.Recordings)
 	return out
 }

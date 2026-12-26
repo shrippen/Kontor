@@ -25,21 +25,19 @@ func (s *Service) fits(change model.Change) error {
 }
 
 // tried is the file a step of a preview is tried on, if it needs a try:
-// every copy of an edit, those of a book that write tags, and those of an
-// import of music that take the pictures out (E-18).
+// every copy of an edit or of new pictures, and those of an import that write
+// tags or take the pictures out (E-18).
 func (s *Service) tried(kind model.ChangeKind, step model.Step) (model.Place, bool) {
 	switch {
 	case step.Kind != model.StepCopy:
 		return model.Place{}, false
-	case kind == model.ChangeEdit:
+	case kind == model.ChangeEdit || kind == model.ChangePicture:
 		// The files of an edit still lie where it puts its copies.
 		return step.To, true
 	case kind != model.ChangeImport:
 		return model.Place{}, false
-	case s.changes.Library() != model.MusicLibrary:
-		return step.From, len(step.After) > 0
 	}
-	return step.From, step.Images == model.ImagesDrop
+	return step.From, len(step.After) > 0 || step.Images == model.ImagesDrop
 }
 
 // Joined returns the files of RootWork that changes which are not over still
@@ -69,6 +67,19 @@ func (s *Service) Running() (bool, error) {
 // the folder was changed since.
 func (s *Service) PlannedEdit(folder string) (model.Change, error) {
 	id, err := s.changes.PlannedEdit(folder)
+	if err != nil || id == 0 {
+		return model.Change{}, err
+	}
+	return s.changes.Get(id)
+}
+
+// LastText returns the newest change of texts of a library folder, such as
+// lyrics, that can be taken back; 0 for none.
+func (s *Service) LastText(folder string) (int64, error) { return s.changes.LastText(folder) }
+
+// PlannedPictures is PlannedEdit for new pictures of a folder.
+func (s *Service) PlannedPictures(folder string) (model.Change, error) {
+	id, err := s.changes.PlannedPictures(folder)
 	if err != nil || id == 0 {
 		return model.Change{}, err
 	}

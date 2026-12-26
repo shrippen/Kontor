@@ -127,9 +127,10 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 	numbers := menu.New(pulse, menu.Sources{Inbox: counts{in.Waiting, novels.Waiting}, News: counts{artists.Fresh},
 		Upkeep: counts{lib.Found}, Books: care.Found,
 		Unsure: func() string { return in.Unsure() + novels.Unsure() }})
-	server := httptest.NewServer(web.Handler(lib, novels, care, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), signIn, numbers, proxies[t]))
+	server := httptest.NewServer(web.Handler(lib, novels, care, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), lyricsOf(t, d, folders, changes), signIn, numbers, proxies[t], web.Runs{Rescan: func() {}, Queues: []*jobs.Queue{queue}}))
 	t.Cleanup(server.Close)
 	keep(t, tokens, server, token)
+	keep(t, signIns, server, signIn)
 	keep(t, databases, server, d)
 	return server, in
 }
@@ -154,6 +155,9 @@ var libraries = map[*inbox.Service]change.Libraries{}
 
 // databases holds that of each server.
 var databases = map[*httptest.Server]*sql.DB{}
+
+// signIns holds the sign-in service of each server.
+var signIns = map[*httptest.Server]*auth.Service{}
 
 // tokens holds each server's sign-in.
 var tokens = map[*httptest.Server]string{}

@@ -1,0 +1,135 @@
+package web
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"kontor/internal/i18n"
+	"kontor/internal/model"
+	"kontor/internal/services/library"
+)
+
+// The page that compares an album with its entry at MusicBrainz (T-02). The
+// preview and the writing are those of the tags.
+const (
+	comparePath = "/abgleich/"
+	askPath     = "/abgleich-holen/"
+	guardPath   = "/abgleich-schutz/"
+	guardName   = "schuetzen" // the tag to protect
+	freeName    = "frei"      // the tag to free
+	pickedField = "nimm"      // a row to take, "3" or "3.1"
+	otherField  = "release"   // address or ID of another release
+)
+
+type compareData struct {
+	Album model.Album
+	library.Comparison
+	Differ []fieldRow // rows that differ
+	Same   []model.FieldDiff
+	Empty  bool // the form sent picked nothing
+}
+
+// fieldRow is one row of the table: a field, and the name a box sends.
+type fieldRow struct {
+	Tag, File, Is, Will string
+	Pick                string
+	Kept                bool
+	First               bool // of its field: it has the switch
+}
+
+// pickName names a row as library.ReadPicked reads it.
+func pickName(field, row int) string { return strconv.Itoa(field) + "." + strconv.Itoa(row) }
+
+func compareURL(folder string) string { return comparePath + escapePath(folder) }
+
+func (s *server) comparePage(w http.ResponseWriter, r *http.Request) {
+	folder := r.PathValue("folder")
+	entry, err := s.library.Album(folder)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	found, err := s.library.Comparison(folder)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data := compareData{Album: entry.Album, Comparison: found, Empty: r.URL.Query().Has(sameKey)}
+	data.Differ, data.Same = rowsOf(found.Fields)
+	s.render(w, r, "abgleich", "compare.title", data)
+}
+
+// rowsOf splits the fields into the rows that differ and the fields alike.
+func rowsOf(fields []model.FieldDiff) (differ []fieldRow, same []model.FieldDiff) {
+	join := func(values []string) string { return strings.Join(values, "; ") }
+	for i, field := range fields {
+		if !field.Differ {
+			same = append(same, field)
+			continue
+		}
+		for j, row := range field.Rows {
+			differ = append(differ, fieldRow{Tag: field.Tag, File: row.File, Is: join(row.Is), Will: join(row.Now), Pick: pickName(i, j), Kept: field.Kept, First: j == 0})
+		}
+	}
+	return differ, same
+}
+
+// fetchCompared queues asking MusicBrainz.
+func (s *server) fetchCompared(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	folder := r.PathValue("folder")
+	if err := s.library.AskCompare(folder, r.PostFormValue(otherField)); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, compareURL(folder), http.StatusSeeOther)
+}
+
+// keepField protects a field or frees it.
+func (s *server) keepField(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	folder := r.PathValue("folder")
+	tag, guard := r.PostFormValue(guardName), library.GuardField
+	if tag == "" {
+		tag, guard = r.PostFormValue(freeName), library.FreeField
+	}
+	if err := s.library.SetKept(folder, tag, guard); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, compareURL(folder), http.StatusSeeOther)
+}
+
+// take queues the preview of the picked rows and shows it on the tags.
+func (s *server) take(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, editLimit) {
+		return
+	}
+	folder := r.PathValue("folder")
+	var picked []library.Picked
+	for _, text := range r.PostForm[pickedField] {
+		if one, ok := library.ReadPicked(text); ok {
+			picked = append(picked, one)
+		}
+	}
+	err := s.library.AskTake(folder, r.PostForm.Get(stampField), picked)
+	if errors.Is(err, library.ErrSame) {
+		http.Redirect(w, r, compareURL(folder)+"?"+sameKey, http.StatusSeeOther)
+		return
+	}
+	s.toEdit(w, r, folder, err)
+}
+
+// compareError says why MusicBrainz was asked in vain.
+func compareError(lang i18n.Lang, err error) string {
+	if errors.Is(err, library.ErrNoEntry) {
+		return i18n.T(lang, "compare.gone")
+	}
+	return i18n.T(lang, "compare.failed", err.Error())
+}

@@ -38,20 +38,23 @@ func (r *Auth) SetPassword(hash string) error {
 	})
 }
 
-// AddSession notes a new sign-in.
-func (r *Auth) AddSession(token string, now time.Time) error {
-	_, err := r.db.Exec("INSERT INTO sessions (token, created) VALUES (?, ?)", token, now.Unix())
+// AddSession notes a new sign-in; person says who it came from, "" for the
+// password.
+func (r *Auth) AddSession(token, person string, now time.Time) error {
+	_, err := r.db.Exec("INSERT INTO sessions (token, person, created) VALUES (?, ?, ?)", token, person, now.Unix())
 	return err
 }
 
-// Session tells when a sign-in began; false if there is none.
-func (r *Auth) Session(token string) (time.Time, bool, error) {
+// Session tells when a sign-in began and who it came from; false if there is
+// none.
+func (r *Auth) Session(token string) (time.Time, string, bool, error) {
 	var created int64
-	err := r.db.QueryRow("SELECT created FROM sessions WHERE token = ?", token).Scan(&created)
+	var person string
+	err := r.db.QueryRow("SELECT created, person FROM sessions WHERE token = ?", token).Scan(&created, &person)
 	if errors.Is(err, sql.ErrNoRows) {
-		return time.Time{}, false, nil
+		return time.Time{}, "", false, nil
 	}
-	return time.Unix(created, 0), err == nil, err
+	return time.Unix(created, 0), person, err == nil, err
 }
 
 // DropSession signs one out.

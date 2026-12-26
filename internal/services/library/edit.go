@@ -76,6 +76,20 @@ func (s *Service) UseChanges(changes *change.Service, queue *jobs.Queue) {
 	s.edits = edits{changes: changes, queue: queue}
 }
 
+// wisher says whose values an edit writes.
+type wisher int
+
+const (
+	byHand     wisher = iota // the owner's own: any field
+	byProposal               // MusicBrainz': not the protected ones (T-03)
+)
+
+// mark is what an edit is stored with: whose values, and of which run.
+type mark struct {
+	from wisher
+	run  int64 // 0: an edit of its own
+}
+
 // Field is one tag of a form.
 type Field struct {
 	Name  string
@@ -340,7 +354,8 @@ func (s *Service) AskEdit(folder string, want Wanted) error {
 		return err
 	}
 	return s.edits.queue.Add(jobs.Job{Kind: runEdit, Key: folder, Run: func(ctx context.Context) error {
-		return s.previewEdit(ctx, entry, want.Stamp, tags)
+		_, err := s.previewEdit(ctx, entry, want.Stamp, tags, mark{from: byHand})
+		return err
 	}})
 }
 
@@ -356,12 +371,18 @@ func (s *Service) AskWrite(folder string, id int64) error {
 	if id == 0 || planned.ID != id {
 		return ErrNoEdit
 	}
+	if err := s.edits.changes.Spares(planned); err != nil {
+		return err
+	}
 	return s.edits.queue.Add(jobs.Job{Kind: runEdit, Key: folder, Run: func(context.Context) error {
 		// A second click asks for what the first has done.
 		if done, err := s.edits.changes.Get(id); err != nil || done.State == model.StateApplied {
 			return err
 		}
-		return s.written(id, s.edits.changes.Apply(id))
+		if err := s.written(id, s.edits.changes.Apply(id)); err != nil {
+			return err
+		}
+		return s.took(folder, id)
 	}})
 }
 
@@ -387,15 +408,15 @@ func (s *Service) editable(folder string) (model.Entry, error) {
 
 // previewEdit plans on the files themselves: they must be what the
 // catalogue, and so the form, holds.
-func (s *Service) previewEdit(ctx context.Context, entry model.Entry, stamp string, tags map[string]model.Tags) error {
+func (s *Service) previewEdit(ctx context.Context, entry model.Entry, stamp string, tags map[string]model.Tags, by mark) (int64, error) {
 	folder := entry.Album.Folder
 	found, err := scan.Here(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	if err != nil {
-		return err
+		return 0, err
 	}
 	now := checks.Entry(found)
 	if stampOf(now) != stamp {
-		return ErrStale
+		return 0, ErrStale
 	}
 
 	var wishes []plan.Wish
@@ -405,20 +426,21 @@ func (s *Service) previewEdit(ctx context.Context, entry model.Entry, stamp stri
 			continue
 		}
 		if err := ctx.Err(); err != nil {
-			return err
+			return 0, err
 		}
 		sum, err := scan.SumAt(s.folders, track.Place)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		wishes = append(wishes, plan.Wish{Track: track.Track, Sum: sum, Tags: want})
 	}
 	planned, err := plan.Edit(titleOf(entry.Album), folder, wishes, time.Now())
 	if err != nil {
-		return err
+		return 0, err
 	}
-	_, err = s.edits.changes.Preview(planned, model.OriginOwner)
-	return err
+	planned.Proposed, planned.Run = by.from == byProposal, by.run
+	preview, err := s.edits.changes.Preview(planned, model.OriginOwner)
+	return preview.ID, err
 }
 
 // titleOf is how the history names an album, as change.Album does.

@@ -53,6 +53,16 @@ type Result struct {
 // Reading the books takes long and runs after it, so changes need not wait: a
 // book that moves meanwhile is left to the next scan.
 func (s *Service) Scan(ctx context.Context, library string, still func(look func() error) error) (Result, error) {
+	return s.scanAs(ctx, library, still, model.ReadChanged)
+}
+
+// Rebuild is Scan that reads every book anew (A-04). Each is replaced in one
+// step: broken off, a further call ends the work.
+func (s *Service) Rebuild(ctx context.Context, library string, still func(look func() error) error) (Result, error) {
+	return s.scanAs(ctx, library, still, model.ReadAll)
+}
+
+func (s *Service) scanAs(ctx context.Context, library string, still func(look func() error) error, mode model.Reading) (Result, error) {
 	found, err := s.shelf(library)
 	if err != nil {
 		return Result{}, err
@@ -72,7 +82,7 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 			if ended, err = found.changesEnded(); err != nil {
 				return err
 			}
-			result, todo, err = s.look(ctx, found)
+			result, todo, err = s.look(ctx, found, mode)
 			return err
 		})
 	}
@@ -122,7 +132,7 @@ func (l *shelf) unread() (bool, error) {
 
 // look compares the folders with the catalogue: it drops the books that are
 // gone and returns the files of those to read.
-func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]model.File, error) {
+func (s *Service) look(ctx context.Context, lib *shelf, mode model.Reading) (Result, map[string][]model.File, error) {
 	if err := identify(lib); err != nil {
 		return Result{}, nil, err
 	}
@@ -153,7 +163,7 @@ func (s *Service) look(ctx context.Context, lib *shelf) (Result, map[string][]mo
 	todo, partial := map[string][]model.File{}, unsure
 	for folder, list := range now {
 		partial = partial || before[folder] == nil
-		if slices.Contains(again, folder) || !scan.Same(before[folder], list) {
+		if mode == model.ReadAll || slices.Contains(again, folder) || !scan.Same(before[folder], list) {
 			todo[folder] = list
 		}
 	}

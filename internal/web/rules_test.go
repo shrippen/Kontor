@@ -132,6 +132,9 @@ func TestSaveWhatShows(t *testing.T) {
 	const typed = "paths:\n  rules:\n    - path: $albumartist/$year/$album/$title"
 	_, body = send(t, server.URL, tokens[server], "/wartung/regeln", "", url.Values{"regeln": {tried}, "stand": {stamp[1]}})
 	inOrder(t, body, `name="probiert" hidden>`, `form="rules-form" formaction="/wartung/regeln-speichern#ergebnis"`, `id="rules-form"`, `name="regeln"`)
+	if n := strings.Count(body, "btn-accent"); n != 1 {
+		t.Errorf("%d yellow buttons, want 1", n)
+	}
 	if strings.Count(body, `name="regeln"`) != 1 {
 		t.Error("more than what shows can be sent:", body)
 	}

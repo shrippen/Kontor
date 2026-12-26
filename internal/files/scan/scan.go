@@ -356,6 +356,9 @@ func read(dir string, place model.Place, names []model.File) model.Folder {
 	for _, file := range names {
 		if !isAudio(file.Name) {
 			out.Others = append(out.Others, file)
+			if lyricExt(file.Name) {
+				out.Lyrics = append(out.Lyrics, lyricsOf(dir, file.Name))
+			}
 			continue
 		}
 

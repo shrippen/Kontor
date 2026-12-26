@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"syscall"
 	"time"
 )
@@ -31,6 +33,9 @@ const (
 	// maxOutput is the longest output read, in bytes; a fingerprint of the
 	// two minutes fpcalc listens to has a few thousand.
 	maxOutput = 1 << 20
+	// rawSeconds is how much of the start of a file Raw listens to: enough to
+	// tell one recording from another, and about 2 KB to keep.
+	rawSeconds = 30
 )
 
 // Client runs fpcalc.
@@ -48,13 +53,31 @@ func New(program string) (*Client, error) {
 // Print returns the fingerprint of a file and how long the file plays; ""
 // for one that cannot be decoded.
 func (c *Client) Print(ctx context.Context, file string) (string, time.Duration, error) {
+	return run(ctx, c, file, read, "-json")
+}
+
+// Raw is the fingerprint of the first minute as numbers, one per 0.12 s or
+// so, to compare two files on this machine; none for a file that cannot be
+// decoded. One that cannot be opened is an error.
+func (c *Client) Raw(ctx context.Context, file string) ([]uint32, time.Duration, error) {
+	opened, err := os.Open(file)
+	if err != nil {
+		return nil, 0, err
+	}
+	opened.Close()
+	return run(ctx, c, file, readRaw, "-raw", "-json", "-length", strconv.Itoa(rawSeconds))
+}
+
+// run calls fpcalc with the switches on a file and has its output read.
+func run[T any](ctx context.Context, c *Client, file string, read func([]byte) (T, time.Duration, error), switches ...string) (T, time.Duration, error) {
+	var none T
 	// An absolute path is never taken for a switch, "-" or a protocol.
 	abs, err := filepath.Abs(file)
 	if err != nil {
-		return "", 0, err
+		return none, 0, err
 	}
 	out := &capped{}
-	cmd := exec.CommandContext(ctx, c.program, "-json", abs)
+	cmd := exec.CommandContext(ctx, c.program, append(switches, abs)...)
 	cmd.Stdout = out
 	cmd.WaitDelay = stopWait
 	err = cmd.Run()
@@ -62,19 +85,39 @@ func (c *Client) Print(ctx context.Context, file string) (string, time.Duration,
 	exit := new(exec.ExitError)
 	switch {
 	case ctx.Err() != nil:
-		return "", 0, ctx.Err()
+		return none, 0, ctx.Err()
 	case errors.As(err, &exit) && killed(exit):
-		return "", 0, fmt.Errorf("%w: %w", ErrStopped, err)
+		return none, 0, fmt.Errorf("%w: %w", ErrStopped, err)
 	case errors.As(err, &exit):
 		// A damaged file may still give a fingerprint of what can be read.
 		if print, length, err := read(out.Bytes()); err == nil {
 			return print, length, nil
 		}
-		return "", 0, nil
+		return none, 0, nil
 	case err != nil:
-		return "", 0, fmt.Errorf("%w: %w", ErrMissing, err)
+		return none, 0, fmt.Errorf("%w: %w", ErrMissing, err)
 	}
 	return read(out.Bytes())
+}
+
+// readRaw takes e.g. {"duration": 215.3, "fingerprint": [2914, 718]} apart.
+// The numbers are 32 bits, written with or without a sign.
+func readRaw(out []byte) ([]uint32, time.Duration, error) {
+	if len(out) > maxOutput {
+		return nil, 0, fmt.Errorf("fpcalc: output over %d bytes", maxOutput)
+	}
+	var answer struct {
+		Duration    float64 `json:"duration"`
+		Fingerprint []int64 `json:"fingerprint"`
+	}
+	if err := json.Unmarshal(out, &answer); err != nil {
+		return nil, 0, fmt.Errorf("fpcalc: %w", err)
+	}
+	items := make([]uint32, len(answer.Fingerprint))
+	for i, value := range answer.Fingerprint {
+		items[i] = uint32(value)
+	}
+	return items, time.Duration(answer.Duration * float64(time.Second)), nil
 }
 
 // read takes e.g. {"duration": 215.3, "fingerprint": "AQAD..."} apart.

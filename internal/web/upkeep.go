@@ -10,6 +10,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/books"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/library"
 )
 
 // upkeepRows is how many albums of one kind the maintenance page lists at once.
@@ -32,6 +33,9 @@ type upkeepData struct {
 	Held     []reason // see holdups
 	Halts    []books.Halt
 	Lanes    model.Shut // of the inbox, that nobody may look into
+	CanLoud  bool       // loudness can be recomputed now
+	// Unfinished is the move that stopped before its last album.
+	Unfinished library.Unfinished
 	verdict
 }
 
@@ -94,7 +98,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	for _, h := range hints {
 		byKind[h.Kind] = append(byKind[h.Kind], h)
 	}
-	data := upkeepData{Music: music}
+	data := upkeepData{Music: music, CanLoud: s.library.CanLoud()}
 	if data.Checked, data.Files, err = s.library.Checked(); err != nil {
 		s.fail(w, err)
 		return
@@ -109,6 +113,10 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Halts, data.Lanes = haltsOf(data.Held, ""), s.inbox.Shut()
+	if data.Unfinished, err = s.library.Unfinished(); err != nil {
+		s.fail(w, err)
+		return
+	}
 
 	kind := picked(r, data.Findings)
 	rows := byKind[kind]

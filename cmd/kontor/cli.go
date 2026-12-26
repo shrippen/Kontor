@@ -59,8 +59,14 @@ const usage = `usage:
                                      gone
   kontor scan                        read what is new in the library and in
                                      those of "libraries"
+  kontor rebuild                     read every album and book anew from the
+                                     files, after a copy of kontor.db; only
+                                     while the server is stopped
   kontor beets <library.db>          take over what only beets knows, and
                                      list where it differs from the files
+  kontor token                       list the tokens of the HTTP API
+  kontor token new <name>            make one; it is shown this once
+  kontor token revoke <number>       end one
   kontor password                    set the password for the pages; signs
                                      everyone out`
 
@@ -100,6 +106,9 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 
 // do runs a command that needs the database.
 func (a *app) do(ctx context.Context, out io.Writer, command string, args []string) error {
+	if command == tokenCommand {
+		return a.token(out, args)
+	}
 	mode := prepare.PreviewAdd
 	if command == "preview" && len(args) > 0 {
 		if flagged, ok := previewFlags[args[0]]; ok {
@@ -142,6 +151,8 @@ func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
 		return a.password(out)
 	case "scan":
 		return a.scanAll(ctx, out)
+	case "rebuild":
+		return a.rebuild(ctx, out)
 	}
 	return errUsage
 }

@@ -68,7 +68,8 @@ func (p *Planner) Look(ctx context.Context, folder string, source string, unread
 	unnamed := err
 
 	match.Order(found.Tracks)
-	if err := p.score(ctx, found.Tracks, candidates, fresh); err != nil {
+	releases := map[string]model.Release{}
+	if err := p.score(ctx, found.Tracks, candidates, fresh, releases); err != nil {
 		return nil, info, err
 	}
 	heard, unheard, err := p.heardCandidates(ctx, folder, found.Tracks, query, candidates, fresh)
@@ -76,6 +77,9 @@ func (p *Planner) Look(ctx context.Context, folder string, source string, unread
 		return nil, info, err
 	}
 	info.Unheard = unheard
+	// Heard now, a file may be told that was not: the match of those scored
+	// before is that of the assignment a preview will take (E-16).
+	reweigh(found.Tracks, candidates, releases)
 	candidates = append(candidates, heard...)
 	if nameless && len(candidates) == 0 {
 		return nil, info, unnamed
@@ -100,7 +104,7 @@ func Rank(candidates []model.Candidate, have int) {
 // score scores each release against the folder's tags, each file as the
 // track match assigns it, else in playing order. One that does not load (no
 // audio tracks, merged away) stays, unscored.
-func (p *Planner) score(ctx context.Context, tracks []model.Track, candidates []model.Candidate, fresh Freshness) error {
+func (p *Planner) score(ctx context.Context, tracks []model.Track, candidates []model.Candidate, fresh Freshness, loaded map[string]model.Release) error {
 	for i, c := range candidates {
 		release, err := p.release(ctx, c.ReleaseID, fresh)
 		if ctx.Err() != nil {
@@ -114,11 +118,21 @@ func (p *Planner) score(ctx context.Context, tracks []model.Track, candidates []
 			candidates[i].Unscored = err.Error()
 			continue
 		}
+		loaded[c.ReleaseID] = release
 		candidates[i] = completed(c, release)
 		candidates[i].Match = wrkit.Similarity(assigned(tracks, release), release)
 		candidates[i].Missing = max(len(release.Tracks)-len(tracks), 0)
 	}
 	return nil
+}
+
+// reweigh scores the candidates whose releases are loaded again.
+func reweigh(tracks []model.Track, candidates []model.Candidate, loaded map[string]model.Release) {
+	for i, c := range candidates {
+		if release, ok := loaded[c.ReleaseID]; ok {
+			candidates[i].Match = wrkit.Similarity(assigned(tracks, release), release)
+		}
+	}
 }
 
 // assigned is the folder's tags in the order of the release's tracks as

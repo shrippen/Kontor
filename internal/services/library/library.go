@@ -22,6 +22,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/repos"
+	"kontor/internal/settings"
 )
 
 // ErrNoScan means the catalogue is empty: beets' folders could not be
@@ -48,7 +49,14 @@ type Service struct {
 	config   string // the folder of kontor.yaml; "": its rules cannot be saved
 	progress progress
 	edits    edits
+	loud     loud       // recomputing loudness (Z-04)
+	printer  Printer    // nil: no fingerprints for doubles (Z-06)
 	shown    remembered // the example of the path rules
+	source   source     // what albums are compared with
+	tags     settings.Tags
+	many     *many          // nil: no runs over many albums
+	answers  *repos.Answers // nil: no English names for spellings
+	pictures Pictures       // see UsePictures
 }
 
 // New returns the service; rules say where an album belongs.
@@ -73,18 +81,30 @@ func (s *Service) Scan(ctx context.Context) (Result, error) {
 // ScanWithin is Scan run inside within, which may refuse it, e.g. while it
 // cannot take a lock; the pages learn why from Progress all the same.
 func (s *Service) ScanWithin(ctx context.Context, within func(scan func() error) error) (Result, error) {
+	return s.read(ctx, within, model.ReadChanged)
+}
+
+// Rebuild is ScanWithin that reads every album anew, so that nothing of the
+// catalogue is taken on trust (A-04). Each album is replaced in one step:
+// broken off, the catalogue still holds all of them, and a further call ends
+// the work. What it keeps of a shut folder stays.
+func (s *Service) Rebuild(ctx context.Context, within func(scan func() error) error) (Result, error) {
+	return s.read(ctx, within, model.ReadAll)
+}
+
+func (s *Service) read(ctx context.Context, within func(scan func() error) error, mode model.Reading) (Result, error) {
 	s.progress.start()
 	var result Result
 	err := within(func() error {
 		var err error
-		result, err = s.scan(ctx)
+		result, err = s.scan(ctx, mode)
 		return err
 	})
 	s.progress.end(result, err)
 	return result, err
 }
 
-func (s *Service) scan(ctx context.Context) (Result, error) {
+func (s *Service) scan(ctx context.Context, mode model.Reading) (Result, error) {
 	if err := s.identify(); err != nil {
 		return Result{}, err
 	}
@@ -111,12 +131,7 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 		return Result{}, err
 	}
 
-	var changed []string
-	for folder, list := range now {
-		if again[folder] || !scan.Same(before[folder], list) {
-			changed = append(changed, folder)
-		}
-	}
+	changed, same := toRead(now, before, again, mode)
 	slices.Sort(changed)
 	if slices.ContainsFunc(changed, func(folder string) bool { return before[folder] == nil }) {
 		s.progress.lack() // until the scan ends well
@@ -124,14 +139,33 @@ func (s *Service) scan(ctx context.Context) (Result, error) {
 	s.progress.reading(0, len(changed))
 
 	result := Result{Albums: len(now) + len(kept), Read: len(changed), Gone: len(gone)}
-	if err := s.readAll(ctx, changed, now); err != nil {
+	if err := s.readAll(ctx, changed, now, same); err != nil {
 		return result, err
 	}
 	if err := s.albums.Drop(gone); err != nil {
 		return result, err
 	}
+	if err := s.albums.FollowKept(); err != nil {
+		return result, err
+	}
 	maps.Copy(now, kept)
 	return result, s.proposals(now, bare, shut)
+}
+
+// toRead names the folders to read: all for ReadAll, else the changed ones and
+// those of again. same are the ones read though their files are as before.
+func toRead(now, before map[string][]model.File, again map[string]bool, mode model.Reading) (folders []string, same map[string]bool) {
+	same = map[string]bool{}
+	for folder, list := range now {
+		unchanged := scan.Same(before[folder], list)
+		if mode == model.ReadAll && unchanged {
+			same[folder] = true
+		}
+		if mode == model.ReadAll || again[folder] || !unchanged {
+			folders = append(folders, folder)
+		}
+	}
+	return folders, same
 }
 
 // proposals stores what the maintenance pages show and propose beyond each album's
@@ -312,6 +346,14 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	}
 	out = append(out, checks.PlainHints(plains, cards)...)
 
+	if s.loud.meter != nil {
+		loudless, err := s.albums.Loudless()
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, checks.LoudHints(loudless, cards)...)
+	}
+
 	damaged, err := s.albums.Damaged()
 	if err != nil {
 		return nil, err
@@ -323,7 +365,7 @@ func (s *Service) Hints() ([]model.Hint, error) {
 // batches:
 //
 //	folders ─► workers read files ─► one writer ─► kontor.db
-func (s *Service) readAll(ctx context.Context, folders []string, files map[string][]model.File) error {
+func (s *Service) readAll(ctx context.Context, folders []string, files map[string][]model.File, same map[string]bool) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
@@ -358,7 +400,7 @@ func (s *Service) readAll(ctx context.Context, folders []string, files map[strin
 	}()
 
 	// After an error the rest is taken in but not stored, so no worker hangs.
-	if err := s.store(done, len(folders)); err != nil {
+	if err := s.store(done, len(folders), same); err != nil {
 		cancel(err)
 		for range done {
 		}
@@ -377,11 +419,12 @@ func (s *Service) entry(found model.Folder) model.Entry {
 	return entry
 }
 
-func (s *Service) store(done <-chan model.Entry, total int) error {
+// store writes the albums read; same are those whose files are as before.
+func (s *Service) store(done <-chan model.Entry, total int, same map[string]bool) error {
 	stored := 0
 	var pending []model.Entry
 	flush := func() error {
-		err := s.albums.Put(pending)
+		err := s.albums.Renew(pending, same)
 		stored += len(pending)
 		pending = pending[:0]
 		slog.Info("library read", "albums", stored, "of", total)

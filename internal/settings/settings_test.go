@@ -263,7 +263,7 @@ func TestLibraryInbox(t *testing.T) {
 		return "  - { name: " + name + ", kind: audiobook, library: " + folder + ", trash: /a/trash-" + name + " }\n"
 	}
 	set, err := load(t, folders+entry("novels", "/b/Audiobooks/")+entry("plays", "/b/AudioDrama"))
-	if err != nil || set.Libraries[0].Inbox() != "auto/Audiobooks" || set.Libraries[1].Inbox() != "auto/AudioDrama" {
+	if err != nil || set.Libraries[0].Inbox() != "auto/Audiobooks" || set.Libraries[1].Inbox() != "auto/AudioDrama" || set.Libraries[1].PreviewInbox() != "preview/AudioDrama" {
 		t.Errorf("%+v, %v", set.Libraries, err)
 	}
 	_, err = load(t, folders+entry("novels", "/b/Audiobooks")+entry("plays", "/c/audiobooks"))
@@ -319,6 +319,45 @@ func TestTrustedProxies(t *testing.T) {
 		_, err := load(t, folders+"trusted_proxies: ["+entry+"]\n")
 		if err == nil || !strings.Contains(err.Error(), "trusted_proxies: ") || !strings.Contains(err.Error(), says) {
 			t.Errorf("%s: %v", entry, err)
+		}
+	}
+}
+
+// The sources of lyrics: all by default, else these in this order, each once.
+func TestLoadLyricsSources(t *testing.T) {
+	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
+	got, err := load(t, folders)
+	if err != nil || !slices.Equal(got.LyricsSources, model.LyricSources) {
+		t.Errorf("%v %v", got.LyricsSources, err)
+	}
+	got, err = load(t, folders+"lyrics_sources: [unison, lrclib]\n")
+	if err != nil || !slices.Equal(got.LyricsSources, []model.LyricSource{model.SourceUnison, model.SourceLRCLIB}) {
+		t.Errorf("%v %v", got.LyricsSources, err)
+	}
+	for _, text := range []string{"lyrics_sources: [kugou]\n", "lyrics_sources: [lrclib, lrclib]\n"} {
+		if _, err := load(t, folders+text); err == nil {
+			t.Errorf("%q is taken", text)
+		}
+	}
+}
+
+// The folder of artist pictures is one Kontor writes to: it counts only when
+// set, and may not overlap another (C-02).
+func TestArtistImages(t *testing.T) {
+	root := t.TempDir()
+	folders := "inbox: " + root + "/in\nlibrary: " + root + "/lib\ntrash: " + root + "/trash\n"
+
+	set, err := load(t, folders)
+	if err != nil || set.Folders()[model.RootArtists] != "" {
+		t.Errorf("unset: %q, %v", set.Folders()[model.RootArtists], err)
+	}
+	set, err = load(t, folders+"artist_images: "+root+"/faces\n")
+	if err != nil || set.Folders()[model.RootArtists] != root+"/faces" {
+		t.Errorf("set: %q, %v", set.Folders()[model.RootArtists], err)
+	}
+	for _, bad := range []string{root + "/lib", root + "/lib/faces", "faces"} {
+		if _, err := load(t, folders+"artist_images: "+bad+"\n"); err == nil {
+			t.Errorf("%s: taken", bad)
 		}
 	}
 }

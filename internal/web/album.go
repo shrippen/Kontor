@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -15,6 +16,18 @@ import (
 
 // tabs of the album page, in order.
 var tabs = []string{"titel", "texte", "tags", "dateien", historyTab}
+
+// lyricsTab shows the words of a track.
+const lyricsTab = "texte"
+
+// unreadForm names a file of lyrics Kontor shows nothing of, else "".
+func unreadForm(file string) string {
+	switch strings.ToLower(path.Ext(file)) {
+	case model.ExtSRT, model.ExtTTML, ".yaml", ".yml":
+		return file
+	}
+	return ""
+}
 
 // historyTab lists the changes of the album.
 const historyTab = "verlauf"
@@ -37,6 +50,9 @@ type line struct{ Time, Text string }
 // timed splits "[01:23.45]Words" into its time and its words.
 var timed = regexp.MustCompile(`^\[(\d+:\d{2})(?:[.:]\d+)?\]\s*(.*)$`)
 
+// wordTimes are the times of words in an .elrc, which a page does not show.
+var wordTimes = regexp.MustCompile(`<\d+:\d{2}(?:[.:]\d+)?>`)
+
 // art is what the cover template needs.
 type art struct{ Folder, Color string }
 
@@ -46,11 +62,13 @@ const shownCover = "var(--bg1)"
 type albumData struct {
 	Entry  model.Entry
 	Better bool // a better copy can be looked for
+	Loud   bool // its loudness can be recomputed
 	Tab    string
 	Tabs   []string
 	Track  int    // the track whose lyrics show, from 0
 	Artist string // MusicBrainz ID of the album artist, or ""
 	Lyrics []line
+	Unread string // the file of lyrics whose kind Kontor does not read
 	Art    art
 	Mixed  bool        // a track is by another artist than the album
 	Tags   []tagRow    // what all its tracks share
@@ -74,14 +92,23 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 		data.Tab = tabs[0]
 	}
 	data.Better = s.fetch.CanImprove(entry)
+	data.Loud = s.library.CanLoud()
 	track, _ := strconv.Atoi(params.Get("titel"))
 	if track < 0 || track >= len(entry.Tracks) {
 		track = 0
 	}
 	data.Track, data.Artist = track, albumArtist(entry)
 
-	if len(entry.Tracks) > 0 {
-		data.Lyrics = lines(strings.Join(entry.Tracks[track].Tags[model.TagLyrics], "\n"))
+	if len(entry.Tracks) > 0 && data.Tab == lyricsTab {
+		draft, err := s.lyrics.Draft(entry.Album.Folder, entry.Tracks[track].Name)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		data.Unread = unreadForm(draft.From)
+		if data.Unread == "" {
+			data.Lyrics = lines(draft.Text)
+		}
 	}
 	data.Mixed = mixed(entry)
 	data.Tags, data.Own = tagsOf(entry.Tracks)
@@ -184,7 +211,7 @@ func trackName(track model.TrackRow, discs bool) string {
 func lines(text string) []line {
 	var out []line
 	for _, raw := range strings.Split(strings.TrimSpace(text), "\n") {
-		raw = strings.TrimSpace(raw)
+		raw = strings.TrimSpace(wordTimes.ReplaceAllString(raw, ""))
 		if raw == "" {
 			continue
 		}

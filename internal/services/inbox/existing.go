@@ -173,7 +173,8 @@ func withExpected(sound model.Sound, expected int) model.Sound {
 }
 
 // chosen is the release the row stands for: the one of the current
-// preview, else the best of the search; empty when there is none. A
+// preview, else the one the owner assigned the files to, else the best of
+// the search; empty when there is none. A
 // bootleg stands for no release, only for the names in its tags.
 func chosen(r Result, planned model.Change) model.Candidate {
 	if r.Bootleg {
@@ -189,6 +190,9 @@ func chosen(r Result, planned model.Change) model.Candidate {
 		if ids := wanted[model.TagReleaseID]; len(ids) > 0 {
 			return prepare.WithNames(model.Candidate{ReleaseID: ids[0], Title: wrkit.Get(wanted, model.TagAlbum)}, wanted)
 		}
+	}
+	if r.assigned.ReleaseID != "" {
+		return r.assigned
 	}
 	if len(r.Candidates) == 0 {
 		return model.Candidate{}

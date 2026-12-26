@@ -52,6 +52,9 @@ func Hints(c model.Card, want model.Wanted) []model.Hint {
 	if c.ReleaseID == "" {
 		add(model.HintNoID)
 	}
+	if words := Words(c); words == model.WordsMissing || words == model.WordsPartial {
+		add(model.HintNoLyrics)
+	}
 	return out
 }
 

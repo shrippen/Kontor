@@ -257,7 +257,7 @@ func TestPassFindsBooks(t *testing.T) {
 		got = append(got, a.Folder+" "+a.Library+" "+string(a.Problem))
 	}
 	want := []string{"auto/Audiobooks novels loose", "auto/Audiobooks/Both novels several", "auto/Audiobooks/Fog novels ", "auto/Audiobooks/Ready novels ",
-		"auto/Audiobooks/Torn novels broken", "auto/Audiobooks/Two novels several", "auto/audiodrama/Sea plays "}
+		"auto/Audiobooks/Torn novels broken", "auto/Audiobooks/Two novels several", "auto/audiodrama/Sea plays ", "preview/Audiobooks/x novels "}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q", got)
 	}

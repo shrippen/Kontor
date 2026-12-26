@@ -12,7 +12,7 @@ import (
 // Preview plans the import of an inbox folder as a MusicBrainz release.
 // Without a release the album keeps the tags it has. origin says who asked.
 func (s *Service) Preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin) (prepare.Preview, error) {
-	return s.prep.Preview(ctx, folder, releaseID, origin, prepare.PreviewAdd, "")
+	return s.planImport(ctx, folder, releaseID, origin, prepare.PreviewAdd, "")
 }
 
 // look searches for a folder with the source stored for it.
@@ -65,7 +65,7 @@ func (s *Service) previewThere(ctx context.Context, folder, releaseID string, mo
 	if id, ok := musicbrainz.ReleaseID(releaseID); !ok || id != there.Release {
 		return prepare.Preview{}, fmt.Errorf("%w: the page names release %s", prepare.ErrNoThere, there.Release)
 	}
-	return s.prep.Preview(ctx, folder, there.Release, model.OriginOwner, mode, there.Folder)
+	return s.planImport(ctx, folder, there.Release, model.OriginOwner, mode, there.Folder)
 }
 
 // confirm makes sure the album the page names for the folder now is old,
@@ -100,6 +100,11 @@ func (s *Service) thereOf(folder string) (*There, error) {
 	if _, r.Import, err = s.changes.Tried(folder); err != nil {
 		return nil, err
 	}
+	pairs, err := s.matches.Pairings()
+	if err != nil {
+		return nil, err
+	}
+	held(&r, pairs)
 	planned, err := s.offer(&r)
 	if err != nil {
 		return nil, err

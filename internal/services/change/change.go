@@ -122,6 +122,10 @@ func (s *Service) announce(change model.Change) {
 	if change.Replaces != "" && change.Replaces != change.Folder {
 		folders = append(folders, change.Replaces)
 	}
+	// A move of the music may take a file from beside the album too.
+	if change.Library == model.MusicLibrary && change.Moves() {
+		folders = albumFolders(change)
+	}
 	s.applied(folders)
 }
 
@@ -416,10 +420,8 @@ func (s *Service) applyLocked(id int64) error {
 	if change.State != model.StatePlanned {
 		return fmt.Errorf("apply change %d (%s): %w", id, change.State, ErrState)
 	}
-	if s.guard != nil && change.Kind != model.ChangeUndo {
-		if err := s.guard(change); err != nil {
-			return fmt.Errorf("apply change %d: %w", id, err)
-		}
+	if err := s.allowed(change); err != nil {
+		return fmt.Errorf("apply change %d: %w", id, err)
 	}
 	// Never half: an old preview is planned anew, not carried out.
 	if change.Kind == model.ChangeImport && !plan.Cleared(change) {
@@ -445,6 +447,21 @@ func (s *Service) applyLocked(id int64) error {
 		return err
 	}
 	return s.run(change)
+}
+
+// allowed asks whether a planned change may still be carried out: the fields
+// protected since (T-03), the files assigned anew (E-08), then the guard.
+func (s *Service) allowed(change model.Change) error {
+	if err := s.Spares(change); err != nil {
+		return err
+	}
+	if err := s.assigned(change); err != nil {
+		return err
+	}
+	if s.guard == nil || change.Kind == model.ChangeUndo {
+		return nil
+	}
+	return s.guard(change)
 }
 
 // started notes that a change has begun; one that retires lays its marks first.
@@ -675,10 +692,11 @@ func (s *Service) run(change model.Change) error {
 	}
 
 	// A broken file of someone else must not keep the change open.
-	read, unread := s.entries(change.Folder, change.Replaces)
+	read, unread := s.entries(albumFolders(change)...)
 	if err := s.changes.Finish(change, read, time.Now()); err != nil {
 		return err
 	}
+	s.keepSound(change)
 	s.announce(change)
 	if unread != nil {
 		return fmt.Errorf("%w: %w", errCatalogue, unread)

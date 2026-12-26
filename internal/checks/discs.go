@@ -41,3 +41,7 @@ func (d Discs) May(folder string) bool {
 	own := albumOf(folder)
 	return d.of[own] || d.of[named{in: model.AnyCaseForm(folder)}] || own.name == "" && d.near[own.in]
 }
+
+// IsDisc says whether a folder is a disc of an album by its whole name:
+// "CD1", "Disc Two".
+func IsDisc(name string) bool { return wrkit.FolderAlbum(name) == "" }

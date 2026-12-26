@@ -10,6 +10,7 @@ place.trash: Trash
 place.staging: Work folder
 place.work: Work folder
 place.backup: Originals
+place.artists: Artist pictures
 block.know: "Good to know: %s"
 block.toinbox: Go to the inbox
 wall.reset: Reset the filters
@@ -160,6 +161,9 @@ care.unmade.book: "The last change of %s audiobooks failed"
 care.unmade.book.one: "The last change of one audiobook failed"
 care.switch: Collection
 care.tools: Tools
+care.tools.order: Organise
+care.tools.check: Check
+care.tools.access: Access
 care.findings: Findings
 care.about: What maintenance changes
 care.move.can: "%s books can move"
@@ -467,6 +471,15 @@ watch.notify.release: "%s – %s (%s, %s)"
 watch.notify.hits: Found in the inbox
 watch.notify.hit: "Found %s – %s (%s)"
 watch.notify.more: "and %d more"
+api.title: API access
+api.sub: With these, scripts read what the pages show, and start scans and searches.
+api.name: Name
+api.made: Created
+api.new: Create token
+api.revoke: Revoke
+api.none: No token yet.
+api.keep: A new password does not revoke these tokens.
+api.once: The token is shown only now. Copy it.
 signin.title: Sign in
 signin.password: Password
 signin.go: Sign in
@@ -474,6 +487,12 @@ signin.wrong: The password is wrong.
 signin.none: No password is set yet. Set one on the server with "kontor password".
 signin.out: Sign out
 signin.throttled: Too many wrong passwords in the last quarter of an hour. Try again later.
+signin.oidc: "Sign in with %s"
+signin.oidc.nobody: "Nobody may sign in with %s: list who may under oidc.allowed in kontor.yaml."
+signin.oidc.stale: "This sign-in is too old or was begun elsewhere. Start again."
+signin.oidc.refused: "This account may not sign in. The server's log names its ID."
+signin.oidc.throttled: "Begun too often. Try again in a quarter of an hour, or use the password."
+signin.oidc.failed: "The sign-in at the provider did not work. Try again; the server's log says why."
 nav.upkeep: Maintenance
 nav.inbox: Inbox
 inbox.background: Kontor searches in the background.
@@ -563,6 +582,7 @@ inbox.shelvehint: "Moving and deleting skips folders with a running preview; a s
 confirm.move: "Move %s folders?"
 confirm.trash: "Put %s folders in the trash?"
 confirm.undo: Every change can be taken back under "History"; nothing is deleted for good.
+confirm.lane.auto: "In auto Kontor stores a sure book by itself."
 confirm.yesmove: Yes, move
 confirm.yestrash: Yes, to the trash
 inbox.split: Split
@@ -739,7 +759,7 @@ hint.unreadable.text: "At least one track cannot be read. Proposal: check the fi
 hint.damaged: Damaged files
 hint.damaged.text: "In at least one track sound is missing or altered, or the file cannot be read. Proposal: get the file again. Of M4A, M4B and WAV only a missing end shows; formats other than FLAC, MP3, Ogg, Opus, M4A, M4B and WAV are not checked."
 hint.cover: No cover
-hint.cover.text: "Neither a picture file nor a picture in the tracks. Proposal: fetch the cover from MusicBrainz."
+hint.cover.text: "Neither a picture file nor a picture in the tracks. A click on the album leads to the cover search."
 hint.year: Year missing or unlikely
 hint.year.text: "No year, or one before 1900. Proposal: take the date from MusicBrainz."
 hint.mixed: Mixed formats
@@ -1171,6 +1191,9 @@ arrival.new: new
 arrival.ready: preview ready
 arrival.building: Preview is being prepared
 arrival.storing: Being stored
+arrival.moving: Being moved
+arrival.preview.lane: "In preview Kontor stores nothing by itself."
+arrival.lane.move: "Move to %s"
 arrival.busy: in the works
 arrival.failed: did not work
 arrival.open: storing is stuck
@@ -1382,3 +1405,295 @@ originals.why.originals: Several originals fit the book
 originals.why.libraries: The libraries are not read in full yet
 originals.why.backup: The originals are not read yet
 originals.why.unread: A file went while it was read
+compare.title: "Compare with MusicBrainz"
+compare.hint: "Kontor gets the entry and shows field by field what differs. Nothing is written before the preview."
+compare.ask: "Compare"
+compare.ask.other: "Get this entry"
+compare.other: "Another release"
+compare.release: "Address or ID at MusicBrainz"
+compare.noid: "This album names no entry at MusicBrainz."
+compare.waiting: "Kontor is asking MusicBrainz."
+compare.entry: "Entry at MusicBrainz"
+compare.unfit: "The tracks do not fit this entry. Nothing is proposed."
+compare.lacking: "Tracks of the entry without a file: %s"
+compare.take: "Take"
+compare.alike: "Nothing differs."
+compare.same: "Alike (%s)"
+compare.nothing: "Nothing picked."
+compare.gone: "MusicBrainz has no release under this ID."
+compare.failed: "MusicBrainz did not answer: %s"
+compare.guard: "Protection"
+compare.kept: "protected"
+compare.kept.title: "Protected"
+compare.protect: "Protect"
+compare.free: "Release"
+tagrules.title: "Tag rules"
+tagrules.sub: "Trying changes nothing."
+tagrules.text: "Rules, as below tags in kontor.yaml"
+tagrules.now: "Today"
+tagrules.then: "With these rules"
+tagrules.albums: "Albums with this tag"
+tagrules.example: "For example"
+tagrules.none: "The tags that have a rule show here. There is none yet."
+tagrules.rule.: "no rule"
+tagrules.rule.keep: "fill only"
+tagrules.rule.ignore: "never touch"
+tagrules.rule.remove: "always clear"
+tagrules.about: "What the rules do"
+tagrules.when: "They apply whenever Kontor writes tags from MusicBrainz: on import and on comparing. Files that are there stay."
+tagrules.kinds: "keep only fills empty tags, ignore never touches them, remove always clears them."
+tagrules.saving: "Only the section tags is replaced. The version before stays beside it. Counted by the first track of each album."
+tagrules.unread: "This page cannot read the rules in kontor.yaml: a setting there is wrong, or the section tags is written in an unusual way. These are the rules Kontor is using; saving is off."
+
+lyrics.title: Lyrics
+lyrics.edit: Edit lyrics
+lyrics.search: Search lyrics
+lyrics.search.one: Search
+lyrics.found: Found
+lyrics.sure: sure
+lyrics.unsure: unsure
+lyrics.noalbum: album unknown
+lyrics.nolength: length unknown
+lyrics.look: Show text
+lyrics.write: Write ticked
+lyrics.waiting: "At work."
+lyrics.readonly: The read-only switch is on. Nothing is written.
+lyrics.tag: In the tag only
+lyrics.none: Nothing found
+lyrics.failed: "No answer: %s"
+lyrics.sung: Has singing
+lyrics.album.silent: Album is instrumental
+lyrics.album.sung: Remove marks
+lyrics.undo: Undo last change
+lyrics.stale: The lyrics have changed since.
+lyrics.skipped: Not all were written. Their files changed.
+lyrics.unclear: Some files stay. Their encoding is not clear.
+lyrics.fixed: "Kontor cannot change %s."
+lyrics.becomes: "%s becomes %s."
+lyrics.new: "New file: %s"
+lyrics.text: Lines, with times like [01:23.45]
+lyrics.shift: Shift by seconds
+lyrics.from: Lines from
+lyrics.to: to
+lyrics.preview: Preview
+lyrics.save: Write
+lyrics.wrong: Seconds or times cannot be read.
+lyrics.same: Nothing changes.
+lyrics.flaw.unreadable: "Line %s has an unreadable time: %s"
+lyrics.flaw.order: "Line %s is earlier than the one before: %s"
+lyrics.plain.title: Lyrics as .txt
+lyrics.plain.sub: Turn into .lrc
+lyrics.plain.write: Convert ticked
+lyrics.plain.none: No .txt beside a track.
+lyrics.plain.part: "%s of %s albums. The next follow after converting."
+lyrics.plain.unclear: encoding unclear, stays
+hint.nolyrics: No lyrics
+hint.nolyrics.text: "At least one sung track has no lyrics. Proposal: search, or mark as instrumental."
+pick.start: Select
+pick.done: Stop selecting
+pick.pick: Select
+pick.picked: Selected
+pick.count: "%s albums selected"
+pick.count.one: "1 album selected"
+pick.only: Show selected only
+pick.all: Show all
+pick.clear: Clear selection
+pick.found: "Select all %s"
+pick.found.one: "Select 1 album"
+pick.unfound: "Deselect all %s"
+pick.unfound.one: "Deselect 1 album"
+many.title: Run
+many.none: The preview shows here when you change many albums.
+many.reading: Kontor is reading the selected albums.
+many.planning: Kontor is working out the preview.
+many.mixed: differs
+many.clear: empty for all
+many.empty: "A field you empty is removed; one that differs stays as it is while empty."
+many.other: Set or empty another tag
+many.albums: "%s albums will change."
+many.albums.one: "1 album will change."
+many.unchanged: "%s stay as they are."
+many.unchanged.one: "1 stays as it is."
+many.moved: "%s albums would then belong in another folder. You can move them afterwards."
+many.moved.one: "1 album would then belong in another folder. You can move it afterwards."
+many.movable: "%s albums now belong in another folder."
+many.movable.one: "1 album now belongs in another folder."
+many.folder: other folder
+many.each: Per album
+many.undo: "The history takes back the whole run."
+many.of: "%s of %s albums"
+many.done: Done.
+many.sum: "Written: %s of %s albums."
+many.back.sum: "Taken back: %s of %s albums."
+many.back.warn: "Each album returns to how it was before the run. What you changed since stays, with the reason."
+many.why.changed: "changed since the preview"
+many.why.trash: "the old file is no longer in the trash"
+many.why.failed: "not possible:"
+history.run.wish.tags: Change tags of many albums
+history.run.one.tags: Changed tags of 1 album
+history.run.done.tags: "Changed tags of %s albums"
+pick.albums: "%s albums"
+pick.albums.one: "1 album"
+spell.title: Spellings
+spell.sub: "The same names, written differently. You choose the right one."
+spell.artist: Artists
+spell.genre: Genres
+spell.reading: Kontor is comparing the names.
+spell.none: Names written in several ways show up here.
+spell.found: "%s groups"
+spell.found.one: "1 group"
+spell.tracks: "%s tracks"
+spell.tracks.one: "1 track"
+spell.several: different artists at MusicBrainz
+spell.other: Another spelling
+spell.apart: Do not merge
+pictures.cover: "Cover"
+pictures.artist: "Artist picture"
+pictures.preview: "Nothing is written yet"
+pictures.gone: "To the trash:"
+pictures.tracks: "Tracks that lose the picture inside them: %s"
+pictures.write: "Write picture"
+pictures.done: "The last change of the pictures can be undone."
+pictures.looking: "Kontor is searching."
+pictures.look: "Search covers"
+pictures.look.artist: "Search pictures there"
+pictures.ask: "Show preview"
+pictures.none: "No picture found. You can upload your own."
+pictures.own: "Your own picture"
+pictures.upload: "Upload"
+pictures.again: "Choose another picture"
+pictures.keep: "Leave as it is"
+pictures.disc: "Disc %s"
+pictures.disc.choose: "Which picture belongs to this disc is not clear."
+pictures.whole: "full size"
+pictures.same: "This picture is there already."
+pictures.noplace: "This artist has no folder of its own. A picture needs artist_images in kontor.yaml."
+pictures.refused.bild: "This is no JPEG, PNG or WebP of at most 20 MB and 64 megapixels."
+pictures.refused.wahl: "Choose a picture first."
+pictures.missed.caa: "The Cover Art Archive did not answer properly. Search again, or ask Deezer."
+pictures.missed.deezer: "Deezer did not answer properly. Search again later."
+pictures.source.caa: "Cover Art Archive"
+pictures.source.deezer: "Deezer"
+pictures.source.folder: "In the folder"
+pictures.source.embedded: "In a track"
+pictures.source.upload: "Uploaded"
+pictures.source.there: "There"
+deed.done.cover: "Cover of %s replaced"
+deed.wish.cover: "Replace the cover of %s"
+deed.done.artist: "Picture of %s replaced"
+deed.wish.artist: "Replace the picture of %s"
+pictures.deezer: "Search Deezer"
+pictures.changed: "The picture is not there like that any more. Search again."
+pictures.left: "Not kept, as at most 60 MB are held together: %s pictures."
+pictures.refused.voll: "With the other pictures this would be more than 60 MB."
+pair.title: Assign tracks
+pair.start: Assign tracks
+pair.used: Show or change your assignment
+pair.hint: Say which track each file is. What does not belong stays in the inbox.
+pair.file: File
+pair.track: Track of the album
+pair.for: Track for %s
+pair.open: Please choose
+pair.notpart: does not belong
+pair.heard: "Sounds like %s"
+pair.reading: Kontor is reading the files and the album.
+pair.none: Nothing read yet.
+pair.again: Read the files
+pair.expired: Your assignment no longer holds, the folder changed.
+pair.drop: Discard the assignment
+pair.unchosen: Say for each file which track it is, or that it does not belong.
+pair.twice: A track is chosen twice.
+pair.nothing: No file belongs to it.
+inbox.label.unpaired: Assignment no longer holds
+inbox.namesake: Another album of the same name is in this folder by now. Make a new preview and this one gets an addition.
+inbox.left.out: These files stayed, you did not take them into the album.
+inbox.left.join: These files stayed, as you left them out or the library has them already.
+pair.bad.folder: Kontor cannot read the files of the folder.
+pair.bad.release: MusicBrainz has no album with tracks under this ID.
+pair.bad.later: MusicBrainz does not answer right now. Try again later.
+lyrics.many.hint: "Searches for tracks without lyrics. Write sure finds together, unsure ones on the album's page."
+lyrics.many.write: Write %s sure texts
+lyrics.many.write.one: Write 1 sure text
+history.run.wish.lyrics: Write lyrics of many albums
+history.run.one.lyrics: Wrote lyrics of 1 album
+history.run.done.lyrics: "Wrote lyrics of %s albums"
+
+hint.loudness: No loudness
+hint.loudness.text: "Some or all tracks lack a loudness value (ReplayGain, R128 for Opus). Proposal: compute it, look at it, write it."
+loud.title: Loudness
+loud.album: Compute loudness
+loud.all: Compute for all
+loud.write: "Write %s albums"
+loud.measuring: "%s of %s tracks measured"
+loud.writing: "%s of %s albums written"
+loud.sum: "Preview ready: %s · written: %s · right already: %s"
+loud.state: State
+loud.state.waiting: waiting
+loud.state.ready: preview ready
+loud.state.same: right already
+loud.state.written: written
+loud.state.failed: failed
+loud.preview: Preview
+loud.unread: "Cannot be read, so no album value:"
+loud.none: "What computing loudness finds appears here."
+loud.off: "Not possible now: read-only, or ffmpeg is missing."
+loud.about: Measuring and writing
+loud.sub: "Measuring only reads. Only the loudness tags are written, the sound stays."
+loud.undo: "Take it back in the history."
+doubles.title: Same recordings
+doubles.count: "Groups: %s"
+doubles.printed: "%s of %s files taken in (at night, check_hours in kontor.yaml)."
+doubles.noprogram: "Without fpcalc nothing is taken in."
+doubles.sampler: Also on a compilation
+doubles.bitrate: Bitrate
+doubles.none: "Titles that sound the same appear here."
+doubles.hidden: "Hidden: %s"
+doubles.unhide: Show again
+doubles.about: Compared by sound
+doubles.sub: "The first half minute is compared, at a similar length, across formats and tags. Kontor deletes nothing here."
+doubles.local: "Nothing leaves this machine."
+move.title: Move
+move.show: See the move
+move.ticked: See the ticked
+move.kind: See all of this kind
+move.rules: You can move albums that do not follow the path rules.
+move.go: Move
+move.albums: "%s albums will move."
+move.albums.one: "1 album will move."
+move.names: file names only
+move.tracks: "%s tracks"
+move.tracks.one: "1 track"
+move.words: "%s lyrics"
+move.words.one: "1 lyrics file"
+move.others: "%s other files"
+move.others.one: "1 other file"
+move.picture: "Artist picture comes along: %s"
+move.picture.stays: "Artist picture stays: %s"
+move.left: "%s albums stay where they are."
+move.left.one: "1 album stays where it is."
+move.left.why: Why
+move.none: Nothing moves.
+move.navidrome: "Navidrome can lose play counts after a move. Back up its database before a large move."
+move.sum: "Moved: %s of %s albums."
+move.rest: "A move was interrupted: %s albums are left."
+move.rest.one: "A move was interrupted: 1 album is left."
+move.rest.done: "%s have moved."
+move.rest.done.one: "1 has moved."
+move.rest.dropped: "A new move drops the interrupted one."
+move.continue: Go on
+move.drop: Drop the rest
+move.look: Look
+many.why.taken: "the new folder is taken"
+many.why.shared: "another album wants the same folder"
+many.why.names: "two files would have the same name but for case or Unicode form"
+many.why.spelling: "a folder is there in another spelling"
+many.why.long: "the path would be too long"
+many.why.tags: "the tags give no path"
+many.why.unread: "a track cannot be read"
+many.why.stale: "the files are not as last read; scan first"
+many.why.nested: "another album lies in it"
+many.why.root: "the files lie right in the library"
+many.why.inside: "the new folder would lie in the old one"
+many.why.split: "the rules spread the tracks over several folders"
+many.why.files: "a file cannot be moved"
+many.why.onefolder: "on this disk both names are the same folder"

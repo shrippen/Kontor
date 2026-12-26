@@ -164,6 +164,9 @@ func (r *Matches) Drop(folders []string) error {
 		if _, err := tx.Exec("DELETE FROM matches WHERE folder = ?", folder); err != nil {
 			return err
 		}
+		if _, err := tx.Exec("DELETE FROM pairings WHERE folder = ?", folder); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

@@ -1,0 +1,335 @@
+package web
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
+	"kontor/internal/i18n"
+	"kontor/internal/model"
+	"kontor/internal/services/history"
+	"kontor/internal/services/library"
+)
+
+// Choosing pictures (C-01 to C-04): the cover of an album and the picture of an
+// artist share their page.
+const (
+	coverPagePath = "/albumcover"
+	portraitPath  = "/kuenstlerbild"
+	picturePath   = "/bild"
+
+	ownerField = "von"
+	pictureSum = "bild"
+	wholeField = "gross" // the whole picture, not the small copy
+	coverPick  = "cover"
+	discPick   = "disc." // disc.2 is the picture of the second disc
+	sentField  = "fehler"
+
+	// Values of sentField; the texts are pictures.refused.<value>.
+	refusedPicture = "bild"
+	refusedNothing = "wahl"
+	refusedFull    = "voll"
+
+	// pictureLimit is the most an upload may hold: a picture of 20 MB and the
+	// frame of the form.
+	pictureLimit = 20<<20 + 4<<10
+)
+
+// pictureData is the page of pictures to choose from.
+type pictureData struct {
+	library.Choice
+	Album  *model.Album
+	Artist *library.Artist
+	Owner  string
+	Base   string // the address of the page; its actions lie below
+	Fronts []model.Offer
+	Media  []model.Offer // for the discs: those of discs, and uploads
+	Discs  []library.DiscChoice
+	Fresh  bool
+	Sent   string // why the last request was refused, or ""
+	Undo   int64  // the change that can be taken back, or 0
+	Deezer bool   // Deezer is offered: the archive did not answer
+	Place  string // where the picture of an artist goes, or ""
+}
+
+// pictureRoutes adds the pages of the pictures.
+func (s *server) pictureRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET "+picturePath, s.picturePicture)
+	mux.HandleFunc("GET "+coverPagePath+"/{folder...}", s.coverPage)
+	mux.HandleFunc("POST "+coverPagePath+"-suchen/{folder...}", s.lookCover)
+	mux.HandleFunc("POST "+coverPagePath+"-deezer/{folder...}", s.askDeezer)
+	mux.HandleFunc("POST "+coverPagePath+"-hochladen/{folder...}", s.uploadCover)
+	mux.HandleFunc("POST "+coverPagePath+"-waehlen/{folder...}", s.pickCover)
+	mux.HandleFunc("POST "+coverPagePath+"-schreiben/{folder...}", s.writeCover)
+	mux.HandleFunc("GET "+portraitPath+"/{id}", s.portraitPage)
+	mux.HandleFunc("POST "+portraitPath+"/{id}/suchen", s.lookPortrait)
+	mux.HandleFunc("POST "+portraitPath+"/{id}/hochladen", s.uploadPortrait)
+	mux.HandleFunc("POST "+portraitPath+"/{id}/waehlen", s.pickPortrait)
+	mux.HandleFunc("POST "+portraitPath+"/{id}/schreiben", s.writePortrait)
+}
+
+// coverPageURL is the page that chooses the cover of an album.
+func coverPageURL(folder string) string { return coverPagePath + "/" + escapePath(folder) }
+
+func portraitURL(id string) string { return portraitPath + "/" + url.PathEscape(id) }
+
+// pictureURL is Kontor's copy of an offer: nothing is loaded from elsewhere.
+func pictureURL(owner, sum string) string {
+	return picturePath + "?" + url.Values{ownerField: {owner}, pictureSum: {sum}}.Encode()
+}
+
+// wholeURL is pictureURL of the picture in its full size.
+func wholeURL(owner, sum string) string { return pictureURL(owner, sum) + "&" + wholeField + "=1" }
+
+func (s *server) picturePicture(w http.ResponseWriter, r *http.Request) {
+	params := r.URL.Query()
+	offer, err := s.library.PictureData(params.Get(ownerField), params.Get(pictureSum))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	// What lies on the disk is shown small only: a page waits for no disk.
+	if !params.Has(wholeField) || len(offer.Picture) == 0 {
+		s.picture(w, r, offer.Thumb, nil)
+		return
+	}
+	// JPEG, PNG or WebP, checked when it was kept.
+	w.Header().Set("Content-Type", http.DetectContentType(offer.Picture))
+	w.Header().Set("Cache-Control", coverAge)
+	w.Write(offer.Picture)
+}
+
+func (s *server) coverPage(w http.ResponseWriter, r *http.Request) {
+	folder := r.PathValue("folder")
+	found, err := s.library.Covers(folder)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data := pictureData{Choice: found.Choice, Album: &found.Album, Owner: library.AlbumOwner(folder), Base: coverPageURL(folder), Discs: found.Discs}
+	for _, offer := range found.Offers {
+		if !offer.Medium {
+			data.Fronts = append(data.Fronts, offer)
+		}
+		if offer.Medium || offer.Source == model.SourceUpload {
+			data.Media = append(data.Media, offer)
+		}
+	}
+	s.pictures(w, r, folder, data)
+}
+
+func (s *server) portraitPage(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	found, err := s.library.Portrait(id)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data := pictureData{Choice: found.Choice, Artist: &found.Artist, Owner: found.Owner(), Base: portraitURL(id), Fronts: found.Offers}
+	switch {
+	case found.Folder != "":
+		data.Place = libraryPlace(found.Folder)
+	case found.Images:
+		data.Place = string(model.RootArtists) + ":"
+	}
+	s.pictures(w, r, found.Key(), data)
+}
+
+// actionURL is where a form of the page goes: "/albumcover/A/B" + "suchen" is
+// "/albumcover-suchen/A/B".
+func actionURL(base, action string) string {
+	if folder, ok := strings.CutPrefix(base, coverPagePath+"/"); ok {
+		return coverPagePath + "-" + action + "/" + folder
+	}
+	return base + "/" + action
+}
+
+// pictureError says why a search or a write failed.
+func pictureError(lang i18n.Lang, err error) string {
+	if errors.Is(err, library.ErrNoOffer) {
+		return i18n.T(lang, "pictures.changed")
+	}
+	if errors.Is(err, library.ErrSame) {
+		return i18n.T(lang, "pictures.same")
+	}
+	return editError(lang, err)
+}
+
+// pictures shows the page, with the way back if the last change of the folder
+// was of pictures.
+func (s *server) pictures(w http.ResponseWriter, r *http.Request, folder string, data pictureData) {
+	params := r.URL.Query()
+	data.Fresh, data.Sent = params.Has(againField), params.Get(sentField)
+	if data.Sent != refusedPicture && data.Sent != refusedNothing && data.Sent != refusedFull {
+		data.Sent = ""
+	}
+	if folder != "" {
+		lines, err := s.history.Of(folder)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		if len(lines) > 0 && lines[0].Kind == model.ChangePicture && lines[0].Action == history.ActionUndo {
+			data.Undo = lines[0].ID
+		}
+	}
+	data.Deezer = data.Album != nil && slices.Contains(data.Missed, model.SourceArchive)
+	title := "pictures.cover"
+	if data.Artist != nil {
+		title = "pictures.artist"
+	}
+	s.render(w, r, "bilder", title, data)
+}
+
+// back leads to the page after a request, or says why it was refused.
+func (s *server) back(w http.ResponseWriter, r *http.Request, page string, err error) {
+	switch {
+	case errors.Is(err, library.ErrPicture):
+		page += "?" + sentField + "=" + refusedPicture
+	case errors.Is(err, library.ErrNoChoice):
+		page += "?" + sentField + "=" + refusedNothing
+	case errors.Is(err, library.ErrFull):
+		page += "?" + sentField + "=" + refusedFull
+	case errors.Is(err, library.ErrNoEdit): // written by a first click, or outdated
+	case err != nil:
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, page, http.StatusSeeOther)
+}
+
+func (s *server) lookCover(w http.ResponseWriter, r *http.Request) {
+	s.searchCover(w, r, library.DeezerIfNone)
+}
+
+func (s *server) askDeezer(w http.ResponseWriter, r *http.Request) {
+	s.searchCover(w, r, library.DeezerAsked)
+}
+
+func (s *server) searchCover(w http.ResponseWriter, r *http.Request, deezer library.DeezerUse) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	folder := r.PathValue("folder")
+	s.back(w, r, coverPageURL(folder), s.library.AskLook(folder, deezer))
+}
+
+func (s *server) lookPortrait(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	id := r.PathValue("id")
+	s.back(w, r, portraitURL(id), s.library.AskPortraitLook(id))
+}
+
+// sentPicture reads the file of the upload form; it is kept in memory only.
+func sentPicture(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, pictureLimit)
+	form, err := r.MultipartReader()
+	if err != nil {
+		refuseForm(w, err)
+		return nil, false
+	}
+	for {
+		part, err := form.NextPart()
+		if errors.Is(err, io.EOF) {
+			return nil, true
+		}
+		if err != nil {
+			refuseForm(w, err)
+			return nil, false
+		}
+		if part.FormName() != pictureSum {
+			continue
+		}
+		data, err := io.ReadAll(part)
+		if err != nil {
+			refuseForm(w, err)
+			return nil, false
+		}
+		return data, true
+	}
+}
+
+func (s *server) uploadCover(w http.ResponseWriter, r *http.Request) {
+	data, ok := sentPicture(w, r)
+	if !ok {
+		return
+	}
+	folder := r.PathValue("folder")
+	if _, err := s.library.Album(folder); err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.back(w, r, coverPageURL(folder), s.library.Upload(library.AlbumOwner(folder), data))
+}
+
+func (s *server) uploadPortrait(w http.ResponseWriter, r *http.Request) {
+	data, ok := sentPicture(w, r)
+	if !ok {
+		return
+	}
+	id := r.PathValue("id")
+	found, err := s.library.Portrait(id)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.back(w, r, portraitURL(id), s.library.Upload(found.Owner(), data))
+}
+
+func (s *server) pickCover(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	folder := r.PathValue("folder")
+	wish := library.Wish{Cover: r.PostForm.Get(coverPick), Discs: map[int]string{}}
+	for name, values := range r.PostForm {
+		number, ok := strings.CutPrefix(name, discPick)
+		disc, err := strconv.Atoi(number)
+		if ok && err == nil && disc > 0 && values[0] != "" {
+			wish.Discs[disc] = values[0]
+		}
+	}
+	s.back(w, r, coverPageURL(folder), s.library.AskCover(folder, wish))
+}
+
+func (s *server) pickPortrait(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	id := r.PathValue("id")
+	sum := r.PostForm.Get(coverPick)
+	if sum == "" {
+		s.back(w, r, portraitURL(id), library.ErrNoChoice)
+		return
+	}
+	s.back(w, r, portraitURL(id), s.library.AskPortrait(id, sum))
+}
+
+func (s *server) writeCover(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	folder := r.PathValue("folder")
+	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	s.back(w, r, coverPageURL(folder), s.library.AskPictureWrite(library.AlbumOwner(folder), folder, id))
+}
+
+func (s *server) writePortrait(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	id := r.PathValue("id")
+	found, err := s.library.Portrait(id)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	change, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	s.back(w, r, portraitURL(id), s.library.AskPictureWrite(found.Owner(), found.Key(), change))
+}

@@ -93,3 +93,22 @@ func TestLyricsKind(t *testing.T) {
 		}
 	}
 }
+
+// Every name Navidrome takes for a cover is one, in any case; the best is the
+// one shown (A-15).
+func TestCoverNames(t *testing.T) {
+	for want, names := range map[string][]string{
+		"Folder.JPG": {"back.jpg", "Folder.JPG"},
+		"cover.png":  {"front.jpg", "folder.jpg", "cover.png"},
+		"Front.webp": {"Front.webp"},
+		"":           {"disc1.jpg", "artist.jpg"},
+	} {
+		var files []model.File
+		for _, name := range names {
+			files = append(files, model.File{Name: name})
+		}
+		if got := coverName(files); got != want {
+			t.Errorf("%q: %q, want %q", names, got, want)
+		}
+	}
+}

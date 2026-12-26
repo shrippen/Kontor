@@ -68,9 +68,10 @@
 {{define "inbox-book"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}<li class="hint-card is-row">
   {{template "row-cover" (list .Color (arrivalURL "/cover" .Folder))}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
-    <span class="meta">{{with .Wanted.Authors}}{{people .}} · {{end}}{{if gt (len $v.Data.Libraries) 1}}{{t $l "arrival.for" .Library}}{{else}}{{t $l "inbox.book"}}{{end}}{{if .Length}} · {{clock .Length}}{{end}}{{if $row.Path}} · <code>{{.Folder}}</code>{{end}}{{if .Change}}{{with .Unready}} · {{t $l (print "inbox.blocked." .)}}{{end}}{{end}}</span></div>
+    <span class="meta">{{with .Wanted.Authors}}{{people .}} · {{end}}{{if gt (len $v.Data.Libraries) 1}}{{t $l "arrival.for" .Library}}{{else}}{{t $l "inbox.book"}}{{end}}{{if .Length}} · {{clock .Length}}{{end}}{{if eq .Lane "preview"}} · preview{{end}}{{if $row.Path}} · <code>{{.Folder}}</code>{{end}}{{if .Change}}{{with .Unready}} · {{t $l (print "inbox.blocked." .)}}{{end}}{{end}}</span></div>
   {{if .Storing}}<span class="pill" data-state="run">{{t $l "arrival.storing"}}</span>
   {{else if .Building}}<span class="pill" data-state="run">{{t $l "arrival.building"}}</span>
+  {{else if .Moving}}<span class="pill" data-state="run">{{t $l "arrival.moving"}}</span>
   {{else if .Problem}}<span class="pill" data-state="warn">{{t $l (print "arrival.short." .Problem)}}</span>
   {{else if .Open}}<span class="pill" data-state="bad">{{t $l "arrival.open"}}</span>
   {{else if .Failed}}<span class="pill" data-state="bad">{{t $l "arrival.failed"}}</span>
@@ -103,7 +104,7 @@
 {{/* inbox-do is all there is to do with a folder of the music: (view, row, result). */}}
 {{define "inbox-do"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}
     {{if .Bootleg}}<p>{{t $l "inbox.bootleg"}}</p>{{end}}
-    {{if and .Found.Problem (not .Shut) (not .Odd) (not .Unfit)}}<p class="callout callout-warn">{{.Found.Problem}}</p>{{end}}
+    {{if and .Found.Problem (not .Shut) (not .Odd) (not .Unfit)}}<p class="callout callout-warn">{{with .ProblemKey}}{{t $l .}}{{else}}{{.Found.Problem}}{{end}}</p>{{end}}
     {{with .Odd}}<p class="callout callout-warn">{{t $l "inbox.odd" .}}</p>{{end}}
     {{with .Unfit}}<p class="callout callout-warn">{{t $l "edit.odd" .File .Tag}}</p>{{end}}
     {{if $row.Shut}}<p class="callout callout-warn">{{t $l "inbox.why.shut"}}</p>{{end}}
@@ -113,7 +114,9 @@
     {{if .Askable}}<form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Found.Folder}}">
       {{if .Choices}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{range .Choices}}<option value="{{.Candidate.ReleaseID}}">{{.Candidate.Title}} – {{.Candidate.Artist}}{{if .Candidate.Year}} ({{.Candidate.Year}}){{end}}{{if .Candidate.Format}} · {{.Candidate.Format}}{{end}}{{if not .Candidate.Unscored}} · {{.Percent}} %{{end}}{{if .Candidate.Missing}} · {{t $l "inbox.missing" (num $l .Candidate.Missing)}}{{end}}{{if .Candidate.ByFingerprint}} · {{t $l "inbox.byfingerprint"}}{{end}}</option>{{end}}</select></label>{{end}}
       {{if not .Bootleg}}<label><span class="sr-only">{{t $l "inbox.other"}}</span><input class="input" type="text" name="other" placeholder="{{t $l "inbox.other"}}" autocomplete="off"></label>{{end}}
-      <button class="btn btn-sm" data-preview>{{t $l "inbox.preview"}}</button></form>{{end}}
+      <button class="btn btn-sm" data-preview>{{t $l "inbox.preview"}}</button>
+      {{if not .Bootleg}}<button class="btn btn-quiet btn-sm" formaction="/eingang/zuordnen">{{t $l "pair.start"}}</button>{{end}}</form>{{end}}
+    {{if .Unpaired}}<p class="callout callout-warn">{{t $l "pair.expired"}}</p>{{else if .Paired}}<p class="sub"><a href="{{pairURL .Found.Folder}}">{{t $l "pair.used"}}</a></p>{{end}}
     {{with .Blocked}}<p class="sub">{{if and (eq . "unchecked") $v.Scan.Running}}{{t $l "inbox.blocked.reading"}}{{else}}{{t $l (print "inbox.blocked." .)}}{{end}}</p>{{end}}
     {{if and (eq .Stage "yours") (or (eq .Import "running") (eq .Import "reverting"))}}<p class="sub">{{t $l "inbox.hung"}}</p>{{end}}
     {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if and (not .Failed) (not .Next.IsZero)}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}

@@ -120,6 +120,29 @@ func (q *Queue) Err(kind Kind, key string) error {
 	return q.failed[name{kind, key}]
 }
 
+// Listed is a job that waits or runs.
+type Listed struct {
+	Kind    Kind
+	Key     string
+	Running bool
+}
+
+// List tells the job that runs, if any, and those that wait, in their order.
+func (q *Queue) List() []Listed {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	var out []Listed
+	// running stays noted when its job is over: open says whether it is.
+	if r := q.running; r != nil && slices.Contains(q.open[name{r.Kind, r.Key}], r) {
+		out = append(out, Listed{Kind: r.Kind, Key: r.Key, Running: true})
+	}
+	for _, one := range q.waiting {
+		out = append(out, Listed{Kind: one.Kind, Key: one.Key})
+	}
+	return out
+}
+
 // Serving says whether Serve runs: else what is added only waits.
 func (q *Queue) Serving() bool { return q.serving.Load() }
 

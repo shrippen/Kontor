@@ -1,5 +1,6 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 {{template "care-head" (list $ .Held .Troubles)}}
+{{with .Unfinished.Waiting}}<p class="callout callout-warn" role="status">{{many $l "move.rest" .}} <a href="/durchgang">{{t $l "move.look"}}</a></p>{{end}}
 {{if or (not .Music.Known) .Halts .Lanes}}<section id="grund">{{template "shut" $}}
 {{range .Halts}}<p class="callout callout-warn" role="status">{{t $l "care.halted"}} <code>{{.Flaw}}</code></p>{{end}}
 {{range .Lanes}}<p class="callout callout-warn" role="status">{{t $l "inbox.shut" .}}</p>{{end}}
@@ -11,8 +12,12 @@
 <div class="filter-layout">
   <aside class="filter-side" id="filter">
     {{template "care-finds" (list $l .Findings .Kind "/wartung")}}
-    <h2 class="h-label">{{t $l "care.tools"}}</h2>
-    <ul class="filter-list"><li><a href="/wartung/ordner">{{t $l "folders.title"}}</a></li><li><a href="/wartung/regeln">{{t $l "rules.title"}}</a></li><li><a href="/wartung/eintraege">{{t $l "revised.title"}}</a></li></ul>
+    <h2 class="h-label">{{t $l "care.tools.order"}}</h2>
+    <ul class="filter-list"><li><a href="/wartung/ordner">{{t $l "folders.title"}}</a></li><li><a href="/wartung/regeln">{{t $l "rules.title"}}</a></li><li><a href="/wartung/tagregeln">{{t $l "tagrules.title"}}</a></li><li><a href="/wartung/schreibweisen">{{t $l "spell.title"}}</a></li></ul>
+    <h2 class="h-label">{{t $l "care.tools.check"}}</h2>
+    <ul class="filter-list"><li><a href="/wartung/eintraege">{{t $l "revised.title"}}</a></li><li><a href="/wartung/doppelte">{{t $l "doubles.title"}}</a></li><li><a href="/wartung/lautheit">{{t $l "loud.title"}}</a></li></ul>
+    <h2 class="h-label">{{t $l "care.tools.access"}}</h2>
+    <ul class="filter-list"><li><a href="/wartung/zugang">{{t $l "api.title"}}</a></li></ul>
   </aside>
   <div class="filter-main">
     <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "care.findings"}}{{if .Findings}} ({{num $l (len .Findings)}}){{end}}</button></div>
@@ -26,7 +31,9 @@
 {{define "music-rows"}}{{$l := index . 0}}{{with index . 1}}
 <section id="liste"><h2 class="h-label">{{t $l (print "hint." .Kind)}}</h2>
   <details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l (print "hint." .Kind ".text")}}</p></details>
+  {{if and .CanLoud (eq .Kind "loudness")}}<form class="btn-row" method="post" action="/wartung/lautheit"><input type="hidden" name="alle" value="1"><button class="btn btn-accent btn-sm">{{t $l "loud.all"}}</button></form>{{end}}
     {{$folders := or (eq .Kind "case") (eq .Kind "folder") (eq .Kind "rule")}}{{$rule := eq .Kind "rule"}}{{$twin := or (eq .Kind "twin") (eq .Kind "clash")}}
+  {{if $folders}}<form class="stack" method="post" action="/umzug">{{end}}
   <div class="table-wrap"><table class="table cards-sm">
   {{if eq .Kind "bare"}}
     <thead><tr><th>{{t $l "upkeep.is"}}</th><th>{{t $l "upkeep.files"}}</th></tr></thead>
@@ -41,15 +48,20 @@
       <td data-label="{{t $l "upkeep.files"}}">{{range $i, $d := .Damaged}}{{if $i}}<br>{{end}}<code>{{$d.File}}</code>: {{t $l (print "inbox.damaged." $d.What)}}{{end}}</td></tr>{{end}}</tbody>
   {{else if eq .Kind "plain"}}
     <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.convert"}}</th><th>{{t $l "upkeep.spare"}}</th></tr></thead>
-    <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
+    <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="/wartung/liedtexte?album={{.Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
       <td data-label="{{t $l "upkeep.convert"}}">{{num $l .Plain.Convert}}</td><td data-label="{{t $l "upkeep.spare"}}">{{num $l .Plain.Spare}}</td></tr>{{end}}</tbody>
+  {{else if eq .Kind "cover"}}
+    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th></tr></thead>
+    <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{coverPage .Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td></tr>{{end}}</tbody>
   {{else}}
     <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th>{{if or $folders $twin}}<th>{{t $l "upkeep.is"}}</th>{{end}}{{if $folders}}<th>{{t $l "upkeep.want"}}</th>{{end}}{{if $rule}}<th>{{t $l "upkeep.rule"}}</th>{{end}}{{if $twin}}<th>{{t $l "upkeep.format"}}</th><th>{{t $l "upkeep.tracks"}}</th>{{end}}</tr></thead>
-    <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
+    {{$words := eq .Kind "nolyrics"}}<tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}">{{if $folders}}<label class="check"><input type="checkbox" name="album" value="{{.Card.Folder}}"{{if not $rule}} checked{{end}}><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span><span class="sr-only">{{or .Card.Title .Card.Folder}}</span></label> {{end}}<a href="{{if $words}}{{lyricsURL .Card.Folder}}{{else}}{{albumURL .Card.Folder}}{{end}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
       {{if or $folders $twin}}<td data-label="{{t $l "upkeep.is"}}"><span class="path-blocks">{{range $i, $p := parts .Card.Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>{{end}}
       {{if $folders}}<td data-label="{{t $l "upkeep.want"}}"><span class="path-blocks">{{range $i, $p := parts .Want}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>{{end}}{{if $rule}}<td data-label="{{t $l "upkeep.rule"}}"><code>{{.Rule}}</code></td>{{end}}{{if $twin}}<td data-label="{{t $l "upkeep.format"}}">{{format $l .Card.Codec}}</td><td data-label="{{t $l "upkeep.tracks"}}">{{.Card.Tracks}}</td>{{end}}</tr>{{end}}</tbody>
   {{end}}
   </table></div>
+  {{if eq .Kind "plain"}}<p class="btn-row"><a class="btn btn-outline btn-sm" href="/wartung/liedtexte">{{t $l "lyrics.plain.title"}}</a></p>{{end}}
+  {{if $folders}}<div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "move.ticked"}}</button>{{if not $rule}}<button class="btn btn-outline btn-sm" name="art" value="{{.Kind}}">{{t $l "move.kind"}}</button>{{end}}</div></form>{{end}}
   {{if .More}}<nav class="btn-row"><a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "upkeep.more"}}</a></nav>{{end}}
 </section>
 {{end}}{{end}}

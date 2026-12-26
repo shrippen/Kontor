@@ -5,11 +5,28 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"path"
+	"slices"
 
 	"kontor/internal/checks"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 )
+
+// albumFolders are the folders whose catalogue entry a change may alter: that
+// it writes, that it replaces, and for a move every one a file leaves or gets
+// to, as the discs of an album are entries of their own.
+func albumFolders(change model.Change) []string {
+	out := []string{change.Folder, change.Replaces}
+	if !change.Moves() {
+		return out
+	}
+	for _, step := range change.Steps {
+		out = append(out, path.Dir(step.From.Rel), path.Dir(step.To.Rel))
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
 
 // entries reads what the catalogue is to say of the folders, nil for one that
 // is gone. One that cannot be read is left out: the catalogue keeps what it
@@ -47,4 +64,38 @@ func (s *Service) entry(folder string) (*model.Entry, error) {
 		slog.Warn("cover", "folder", folder, "err", err)
 	}
 	return &entry, nil
+}
+
+// keepSound tells the catalogue that a change of tags, or its undo, left the
+// sound as it was, so the prints of the files need not be taken again (Z-06):
+//
+//	library/A/1.flac ─► trash (the file as it was) ─► library/A/1.flac (tagged)
+//
+// The file now in the trash still has the size and time its print was taken
+// of; no file is read. A failure only means the print is taken again.
+func (s *Service) keepSound(change model.Change) {
+	if change.Kind == model.ChangeUndo {
+		undone, err := s.changes.Get(change.Undoes)
+		if err != nil {
+			slog.Warn("keep the fingerprints", "change", change.ID, "err", err)
+			return
+		}
+		change.Kind = undone.Kind
+	}
+	if change.Kind != model.ChangeEdit {
+		return
+	}
+
+	for _, step := range change.Steps {
+		if step.From.Root != model.RootLibrary || step.To.Root != model.RootTrash {
+			continue
+		}
+		was, err := scan.Stat(s.folders, step.To)
+		if err == nil {
+			err = s.changes.CarryPrint(step.From.Rel, was)
+		}
+		if err != nil {
+			slog.Warn("keep the fingerprint", "file", step.From.Rel, "err", err)
+		}
+	}
 }

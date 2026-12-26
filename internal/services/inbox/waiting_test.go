@@ -42,6 +42,7 @@ type waitWorld struct {
 	asked    map[string]int    // how often each of those was asked
 	onSearch func()            // called at each request
 	deafen   func()            // no fingerprint is taken from here on
+	mbClient *musicbrainz.Client
 }
 
 func newWait(t *testing.T, folders ...string) *waitWorld {
@@ -72,6 +73,7 @@ func newWait(t *testing.T, folders ...string) *waitWorld {
 		_, _ = out.Write([]byte(`{"releases":[]}`))
 	}))
 	t.Cleanup(mb.Close)
+	w.mbClient = musicbrainz.New(mb.URL, "test")
 	d := testkit.Database(t)
 	for _, folder := range folders {
 		testkit.Album(t, w.folders, folder, ".flac", 1)

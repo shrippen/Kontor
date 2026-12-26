@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -74,6 +76,10 @@ func raw(folders files.Folders, place model.Place) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return rawAt(abs)
+}
+
+func rawAt(abs string) ([]byte, error) {
 	file, err := files.Open(abs)
 	if err != nil {
 		return nil, err
@@ -164,4 +170,29 @@ func unmarked16(data []byte) encoding.Encoding {
 		return unicode.UTF16(unicode.BigEndian, unicode.IgnoreBOM)
 	}
 	return nil
+}
+
+// lyricsOf reads a file of lyrics for the catalogue. One that cannot be read
+// is there all the same, with no text.
+func lyricsOf(dir, name string) model.LyricFile {
+	out := model.LyricFile{Name: name}
+	data, err := rawAt(filepath.Join(dir, name))
+	if err != nil {
+		return out
+	}
+	long := len(data) > MaxText
+	if long {
+		data = wholeRunes(data[:MaxText])
+	}
+	text, _, err := decoded(data)
+	if err != nil {
+		return out
+	}
+	out.Text, out.Clear = Shown(text), !long && Clear(text)
+	return out
+}
+
+// lyricExt says whether a name is that of a file of lyrics.
+func lyricExt(name string) bool {
+	return slices.Contains(model.LyricExts, strings.ToLower(filepath.Ext(name)))
 }

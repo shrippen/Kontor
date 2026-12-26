@@ -39,6 +39,7 @@ func editable(t *testing.T) world {
 	}
 	queue := jobs.New()
 	w.library.UseChanges(changes, queue)
+	w.changes = changes
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { queue.Serve(ctx); close(done) }()

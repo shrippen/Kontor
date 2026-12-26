@@ -23,6 +23,10 @@ var ErrOneFolder = errors.New("on this disk both names are the same folder")
 // A folder there without any file in it, at whatever depth, is no obstacle.
 func (s *Service) vacantMove(change model.Change) error {
 	from, to := change.Route()
+	// Only names of files change: each step checks its own.
+	if from == to {
+		return nil
+	}
 	old, dest := model.Place{Root: model.RootLibrary, Rel: from}, model.Place{Root: model.RootLibrary, Rel: to}
 
 	there, err := scan.Every(s.folders, old)
@@ -34,7 +38,10 @@ func (s *Service) vacantMove(change model.Change) error {
 	}
 	var planned []string
 	for _, step := range change.Steps {
-		planned = append(planned, strings.TrimPrefix(step.From.Rel, from+"/"))
+		// A move of the music may take a file from beside the folder too.
+		if name, inside := strings.CutPrefix(step.From.Rel, from+"/"); inside {
+			planned = append(planned, name)
+		}
 	}
 	if name := lacking(there, planned); name != "" {
 		return fmt.Errorf("%w: %s is new", ErrChanged, path.Join(from, name))
@@ -66,7 +73,10 @@ func (s *Service) leftNone(change model.Change) error {
 	if !change.Moves() {
 		return nil
 	}
-	from, _ := change.Route()
+	from, to := change.Route()
+	if from == to {
+		return nil
+	}
 	names, err := scan.Every(s.folders, model.Place{Root: model.RootLibrary, Rel: from})
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil

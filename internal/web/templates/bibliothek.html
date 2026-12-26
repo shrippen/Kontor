@@ -1,7 +1,7 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.library"}}</h1>
 <p class="sub">{{t $l "wall.found" (num $l .Found)}}</p></div>
-<a class="btn btn-outline btn-sm" href="/auswertung">{{t $l "stats.title"}}</a></div>
+<div class="btn-row"><a class="btn btn-outline btn-sm" href="{{.Pick.Start}}">{{if .Pick.Picking}}{{t $l "pick.done"}}{{else}}{{t $l "pick.start"}}{{end}}</a><a class="btn btn-outline btn-sm" href="/auswertung">{{t $l "stats.title"}}</a></div></div>
 
 <div class="filter-layout">
   <aside class="filter-side facets" id="filter">
@@ -18,19 +18,25 @@
       {{if .Query.Quality}}<input type="hidden" name="qualitaet" value="{{.Query.Quality}}">{{end}}
       {{if .Query.Words}}<input type="hidden" name="texte" value="{{.Query.Words}}">{{end}}
       {{if .List}}<input type="hidden" name="ansicht" value="liste">{{end}}
+      {{if .Pick.Picking}}<input type="hidden" name="auswahl" value="1">{{end}}
+      {{if .Pick.Only}}<input type="hidden" name="nur" value="1">{{end}}
       <label class="search"><span class="sr-only">{{t $l "wall.search"}}</span><input class="input" type="search" name="q" placeholder="{{t $l "wall.search"}}" value="{{.Query.Text}}"><kbd aria-hidden="true">/</kbd></label>
       <label><span class="sr-only">{{t $l "wall.sort"}}</span><select class="select" name="sortierung" autocomplete="off">{{range $o := list "added" "year" "artist"}}<option value="{{$o}}"{{if eq $o (str $.Data.Query.Order)}} selected{{end}}>{{t $l (print "sort." $o)}}</option>{{end}}</select></label>
       {{template "send" $l}}
       {{template "looks" (list $l .Looks)}}
     </form>
 
-    {{if not .Cards}}{{if or .Query.Text .Query.Decade .Query.Quality .Query.Words}}{{template "empty" (list (t $l "wall.none") "/bibliothek" (t $l "wall.reset"))}}{{else}}{{template "empty" (list (t $l "stats.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
+    {{template "pick-bar" (list $l .)}}
+
+    {{if not .Cards}}{{if or .Pick.Only .Query.Text .Query.Decade .Query.Quality .Query.Words}}{{template "empty" (list (t $l "wall.none") "/bibliothek" (t $l "wall.reset"))}}{{else}}{{template "empty" (list (t $l "stats.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
     {{else if .List}}
-    <div class="table-wrap"><table class="table album-list"><thead><tr><th><span class="sr-only">{{t $l "wall.covers"}}</span></th><th>{{t $l "col.album"}}</th><th>{{t $l "col.artist"}}</th><th class="num">{{t $l "col.year"}}</th><th class="num">{{t $l "col.tracks"}}</th><th>{{t $l "wall.quality"}}</th><th>{{t $l "wall.words"}}</th></tr></thead><tbody>
-    {{range .Cards}}<tr><td><span class="cover-art is-row"{{if .Color}} style="--c:{{css .Color}}"{{end}}>{{if .Color}}<img src="{{coverURL .Folder}}" alt="" loading="lazy" decoding="async">{{end}}</span></td><td><a data-item href="{{albumURL .Folder}}">{{.Title}}</a></td><td>{{.Artist}}</td><td class="num">{{if .Year}}{{.Year}}{{end}}</td><td class="num">{{.Tracks}}</td><td>{{t $l (print "value." .Quality)}}</td><td>{{t $l (print "value." .Words)}}</td></tr>{{end}}
+    <div class="table-wrap"><table class="table album-list"><thead><tr>{{if .Pick.Picking}}<th><span class="sr-only">{{t $l "pick.start"}}</span></th>{{end}}<th><span class="sr-only">{{t $l "wall.covers"}}</span></th><th>{{t $l "col.album"}}</th><th>{{t $l "col.artist"}}</th><th class="num">{{t $l "col.year"}}</th><th class="num">{{t $l "col.tracks"}}</th><th>{{t $l "wall.quality"}}</th><th>{{t $l "wall.words"}}</th></tr></thead><tbody>
+    {{range .Cards}}<tr{{if $.Data.Pick.Picking}} id="{{.Spot}}"{{end}}>{{if $.Data.Pick.Picking}}<td>{{template "pick-one" (list $l $.Data.Pick.Action .)}}</td>{{end}}<td><span class="cover-art is-row"{{if .Color}} style="--c:{{css .Color}}"{{end}}>{{if .Color}}<img src="{{coverURL .Folder}}" alt="" loading="lazy" decoding="async">{{end}}</span></td><td><a data-item href="{{albumURL .Folder}}">{{.Title}}</a></td><td>{{.Artist}}</td><td class="num">{{if .Year}}{{.Year}}{{end}}</td><td class="num">{{.Tracks}}</td><td>{{t $l (print "value." .Quality)}}</td><td>{{t $l (print "value." .Words)}}</td></tr>{{end}}
     </tbody></table></div>
+    {{else if .Pick.Picking}}
+    <div class="cover-wall">{{range .Cards}}<div class="cover-cell" id="{{.Spot}}">{{template "wall-cover" (list $l .)}}<div class="btn-row">{{template "pick-one" (list $l $.Data.Pick.Action .)}}</div></div>{{end}}</div>
     {{else}}
-    <div class="cover-wall">{{range .Cards}}<a data-item class="cover" href="{{albumURL .Folder}}">{{template "titled" (list .Color (coverURL .Folder) .Title)}}{{if and .Expected (lt .Tracks .Expected)}}<em>{{t $l "wall.incomplete"}}</em>{{end}}<b>{{.Title}}</b><small>{{.Artist}}{{if .Year}} · {{.Year}}{{end}}</small></a>{{end}}</div>
+    <div class="cover-wall">{{range .Cards}}{{template "wall-cover" (list $l .)}}{{end}}</div>
     {{end}}
     <nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{if .Back}}<a class="btn btn-outline btn-sm" href="{{.Back}}">{{t $l "wall.back"}}</a>{{end}}{{if .More}}<a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "wall.more"}}</a>{{end}}</nav>
   </div>
@@ -39,3 +45,20 @@
 {{end}}{{end}}
 
 {{define "facets"}}{{$l := index . 0}}<div><h2 class="h-label">{{t $l (index . 1)}}</h2><ul class="filter-list">{{range index . 2}}<li><a href="{{.Link}}"{{if .On}} aria-current="true"{{end}}>{{facetName $l .Value}}<small>{{num $l .Count}}</small></a></li>{{end}}</ul></div>{{end}}
+
+
+{{define "wall-cover"}}{{$l := index . 0}}{{with index . 1}}<a data-item class="cover" href="{{albumURL .Folder}}">{{template "titled" (list .Color (coverURL .Folder) .Title)}}{{if and .Expected (lt .Tracks .Expected)}}<em>{{t $l "wall.incomplete"}}</em>{{end}}<b>{{.Title}}</b><small>{{.Artist}}{{if .Year}} · {{.Year}}{{end}}</small></a>{{end}}{{end}}
+
+{{/* pick-one picks an album or lets it go: (language, address of the form, card). */}}
+{{define "pick-one"}}{{$l := index . 0}}{{$action := index . 1}}{{with index . 2}}<form method="post" action="{{$action}}"><input type="hidden" name="album" value="{{.Folder}}"><input type="hidden" name="stelle" value="{{.Spot}}"><button class="btn btn-outline btn-sm" name="wie" value="{{if .Picked}}weg{{else}}dazu{{end}}" aria-pressed="{{.Picked}}">{{if .Picked}}{{t $l "pick.picked"}}{{else}}{{t $l "pick.pick"}}{{end}}<span class="sr-only"> {{.Title}}</span></button></form>{{end}}{{end}}
+
+{{/* pick-bar says how many albums are picked, what can be done with them, and picks or drops all of the filters: (language, data). What is done to many albums gets one link here each. */}}
+{{define "pick-bar"}}{{$l := index . 0}}{{with index . 1}}{{if .Pick.Count}}<div class="bulk-bar pick-many" role="status"><span class="n">{{many $l "pick.count" .Pick.Count}}</span><span class="grow"></span>
+  <a class="btn btn-accent btn-sm" href="/auswahl/tags">{{t $l "edit.title"}}</a>
+  <a class="btn btn-outline btn-sm" href="/auswahl/liedtexte">{{t $l "lyrics.search"}}</a>
+  <a class="btn btn-outline btn-sm" href="/wartung/liedtexte?auswahl=1">{{t $l "lyrics.plain.title"}}</a>
+  {{if .Pick.Loud}}<form method="post" action="/wartung/lautheit"><button class="btn btn-outline btn-sm" name="auswahl" value="1">{{t $l "loud.album"}}</button></form>{{end}}
+  <form method="post" action="/umzug"><button class="btn btn-outline btn-sm" name="wahl" value="1">{{t $l "move.title"}}</button></form>
+  <a class="btn btn-outline btn-sm" href="{{.Pick.OnlyAt}}">{{if .Pick.Only}}{{t $l "pick.all"}}{{else}}{{t $l "pick.only"}}{{end}}</a>
+  <form method="post" action="{{.Pick.Action}}"><button class="btn btn-quiet btn-sm" name="leeren" value="1">{{t $l "pick.clear"}}</button></form></div>{{end}}
+{{if and .Pick.Picking .Found}}<form class="btn-row" method="post" action="{{.Pick.Action}}"><button class="btn btn-outline btn-sm" name="alle" value="dazu">{{many $l "pick.found" .Found}}</button><button class="btn btn-quiet btn-sm" name="alle" value="weg">{{many $l "pick.unfound" .Found}}</button></form>{{end}}{{end}}{{end}}

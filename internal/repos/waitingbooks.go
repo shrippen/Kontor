@@ -273,6 +273,31 @@ func (r *WaitingBooks) Drop(folder string) error {
 	return err
 }
 
+// Rename keeps all of a book under the folder it was moved to, but for its
+// preview. What a look put there meanwhile gives way.
+func (r *WaitingBooks) Rename(from, to string) error {
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		if _, err := getWaiting(tx, from); err != nil {
+			return err
+		}
+		for _, step := range []struct {
+			query string
+			args  []any
+		}{
+			{"DELETE FROM waiting_books WHERE folder = ?1", []any{to}},
+			{"INSERT INTO waiting_books (" + waitingCols + `) SELECT ?2, library, entry, problem, draft, '', 0, search, offer, taken, chapters, auto, 0
+				FROM waiting_books WHERE folder = ?1`, []any{from, to}},
+			{"UPDATE waiting_covers SET folder = ?2 WHERE folder = ?1", []any{from, to}},
+			{"DELETE FROM waiting_books WHERE folder = ?1", []any{from}},
+		} {
+			if _, err := tx.Exec(step.query, step.args...); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func scanWaiting(row scanner) (model.WaitingBook, error) {
 	var out model.WaitingBook
 	var gone int64

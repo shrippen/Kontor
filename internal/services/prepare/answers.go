@@ -18,12 +18,11 @@ import (
 // read it: raise the number when Kontor asks for more or reads it
 // differently, so older answers do not count.
 const (
-	serviceRelease = "musicbrainz release 2"
+	serviceRelease = model.AnswersRelease
 	serviceSearch  = "musicbrainz search 1"
 	serviceAddress = "musicbrainz address 1"
-	serviceLyrics  = "lrclib"
 	serviceGenres  = "lastfm genres 1"
-	serviceHeard   = "acoustid 1"
+	serviceHeard   = "acoustid 2"
 )
 
 // Freshness says whether a kept answer will do.
@@ -163,17 +162,6 @@ func (p *Planner) linked(ctx context.Context, address string, fresh Freshness) (
 		return out, len(out) > 0, err
 	})
 	return out, err
-}
-
-// words is Lyrics.Find, from memory if fresh allows. The request names
-// whole seconds, as LRCLIB's does.
-func (p *Planner) words(ctx context.Context, artist, title string, length time.Duration, fresh Freshness) (string, error) {
-	q := question{service: serviceLyrics, request: fmt.Sprintf("%q %q %.0f", artist, title, length.Seconds()), fresh: fresh}
-	text, _, err := recall(ctx, p.memory, q, func() (string, bool, error) {
-		text, err := p.lyrics.Find(ctx, artist, title, length)
-		return text, text != "", err
-	})
-	return text, err
 }
 
 // genresOf is askGenres, from memory if fresh allows.

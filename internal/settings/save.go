@@ -17,8 +17,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// The sections of kontor.yaml the pages write.
 const (
 	pathsKey = "paths"
+	tagsKey  = "tags"
 	// backupTime names the version a save replaced:
 	// kontor.yaml.2026-12-23T10-15-30.
 	backupTime = "2006-01-02T15-04-05"
@@ -34,41 +36,65 @@ var (
 	ErrSection = errors.New("the rules do not fit into kontor.yaml")
 )
 
-// Section is the part "paths:" of kontor.yaml, as it stands there.
+// Section is one part of kontor.yaml, "paths:" or "tags:", as it stands there.
 type Section struct {
 	Text  string
-	Paths Paths
+	Paths Paths  // of "paths:"
+	Tags  Tags   // of "tags:"
 	Stamp string // tells whether it is still the same
 }
 
-// ReadSection reads the rules in the file of the config folder, which may be
-// newer than those Kontor started with.
-func ReadSection(configDir string) (Section, error) {
+// ReadSection reads the path rules in the file of the config folder, which may
+// be newer than those Kontor started with.
+func ReadSection(configDir string) (Section, error) { return read(configDir, pathsKey) }
+
+// ReadTagSection is ReadSection for the tag rules.
+func ReadTagSection(configDir string) (Section, error) { return read(configDir, tagsKey) }
+
+func read(configDir, key string) (Section, error) {
 	data, err := os.ReadFile(filepath.Join(configDir, FileName))
 	if err != nil {
 		return Section{}, err
 	}
-	return sectionOf(data)
+	return sectionOf(data, key)
+}
+
+// only keeps the section of key, to compare it alone.
+func only(set Settings, key string) Settings {
+	if key == tagsKey {
+		return Settings{Tags: set.Tags}
+	}
+	return Settings{Paths: set.Paths}
+}
+
+// parsed reads the text of the section of key into settings that hold it alone.
+func parsed(text, key string) (out Settings, err error) {
+	if key == tagsKey {
+		out.Tags, err = ReadTags(text)
+		return out, err
+	}
+	out.Paths, err = ReadPaths(text)
+	return out, err
 }
 
 // sectionOf finds the part in a settings file. ErrSection when the rules the
 // file has are not those of the part found, as with "paths" in quotes.
-func sectionOf(data []byte) (Section, error) {
+func sectionOf(data []byte, key string) (Section, error) {
 	set, err := whole(data)
 	if err != nil {
 		return Section{}, errors.Join(ErrSection, err)
 	}
-	_, text, _ := cut(string(data))
+	_, text, _ := cut(string(data), key)
 	if text != "" {
-		found, err := ReadPaths(text)
-		if err != nil || !reflect.DeepEqual(found, set.Paths) {
+		found, err := parsed(text, key)
+		if err != nil || !reflect.DeepEqual(found, only(set, key)) {
 			return Section{}, errors.Join(ErrSection, err)
 		}
-	} else if !reflect.DeepEqual(set.Paths, Paths{}) {
+	} else if !reflect.DeepEqual(only(set, key), Settings{}) {
 		return Section{}, ErrSection
 	}
 	sum := sha256.Sum256([]byte(text))
-	return Section{Text: text, Paths: set.Paths, Stamp: hex.EncodeToString(sum[:])}, nil
+	return Section{Text: text, Paths: set.Paths, Tags: set.Tags, Stamp: hex.EncodeToString(sum[:])}, nil
 }
 
 // saving lets one save finish before the next reads the file.
@@ -79,6 +105,15 @@ var saving sync.Mutex
 // is that of the section the owner started from. The new file is read before
 // it takes the old one's place.
 func SaveSection(configDir, text, stamp string, now time.Time) error {
+	return save(configDir, pathsKey, text, stamp, now)
+}
+
+// SaveTagSection is SaveSection for "tags:".
+func SaveTagSection(configDir, text, stamp string, now time.Time) error {
+	return save(configDir, tagsKey, text, stamp, now)
+}
+
+func save(configDir, key, text, stamp string, now time.Time) error {
 	saving.Lock()
 	defer saving.Unlock()
 	path, err := filepath.EvalSymlinks(filepath.Join(configDir, FileName))
@@ -89,7 +124,7 @@ func SaveSection(configDir, text, stamp string, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	have, err := sectionOf(old)
+	have, err := sectionOf(old, key)
 	if err != nil {
 		return err
 	}
@@ -97,21 +132,21 @@ func SaveSection(configDir, text, stamp string, now time.Time) error {
 		return ErrOutdated
 	}
 
-	before, _, after := cut(string(old))
-	fresh := []byte(before + asSection(text) + after)
-	if err := fits(old, fresh, text); err != nil {
+	before, _, after := cut(string(old), key)
+	fresh := []byte(before + asSection(text, key) + after)
+	if err := fits(old, fresh, text, key); err != nil {
 		return err
 	}
 	return replace(path, old, fresh, now)
 }
 
-// cut splits a settings file around "paths:". Comments right above the next
+// cut splits a settings file around a section, e.g. "paths:". Comments right above the next
 // key belong to that key.
-func cut(file string) (before, section, after string) {
+func cut(file, key string) (before, section, after string) {
 	lines := strings.SplitAfter(file, "\n")
 	start := len(lines)
 	for i, line := range lines {
-		if strings.HasPrefix(line, pathsKey+":") {
+		if strings.HasPrefix(line, key+":") {
 			start = i
 			break
 		}
@@ -130,19 +165,19 @@ func cut(file string) (before, section, after string) {
 	return strings.Join(lines[:start], ""), strings.Join(lines[start:end], ""), strings.Join(lines[end:], "")
 }
 
-// asSection gives a text without the line "paths:" that line.
-func asSection(text string) string {
+// asSection gives a text without the line of its key, e.g. "paths:", that line.
+func asSection(text, key string) string {
 	text = strings.TrimRight(strings.ReplaceAll(text, "\r\n", "\n"), "\n ") + "\n"
-	if hasKey(text, pathsKey) {
+	if hasKey(text, key) {
 		return text
 	}
-	return pathsKey + ":\n  " + strings.ReplaceAll(strings.TrimSuffix(text, "\n"), "\n", "\n  ") + "\n"
+	return key + ":\n  " + strings.ReplaceAll(strings.TrimSuffix(text, "\n"), "\n", "\n  ") + "\n"
 }
 
-// fits says whether the new file differs from the old one in its rules only,
-// has those of text, and holds them where the page finds them again.
-func fits(old, fresh []byte, text string) error {
-	want, err := ReadPaths(text)
+// fits says whether the new file differs from the old one in that section
+// only, has those rules of text, and holds them where the page finds them again.
+func fits(old, fresh []byte, text, key string) error {
+	want, err := parsed(text, key)
 	if err != nil {
 		return errors.Join(ErrSection, err)
 	}
@@ -154,10 +189,15 @@ func fits(old, fresh []byte, text string) error {
 	if err != nil {
 		return errors.Join(ErrSection, err)
 	}
-	if was.Paths = want; !reflect.DeepEqual(was, is) {
+	if key == tagsKey {
+		was.Tags = want.Tags
+	} else {
+		was.Paths = want.Paths
+	}
+	if !reflect.DeepEqual(was, is) {
 		return ErrSection
 	}
-	_, err = sectionOf(fresh)
+	_, err = sectionOf(fresh, key)
 	return err
 }
 

@@ -2,6 +2,7 @@ package checks
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"kontor/internal/model"
@@ -10,10 +11,6 @@ import (
 
 // plainExt is the lyrics format Navidrome reads as plain text.
 const plainExt = ".txt"
-
-// hidingExts are the lyrics Navidrome reads before a .txt of the same name
-// (its default lyricspriority).
-var hidingExts = map[string]bool{".ttml": true, ".yaml": true, ".yml": true, ".elrc": true, ".lrc": true, ".srt": true}
 
 // Plains counts the plain lyrics of each album folder (Y-06). A .txt
 // counts only with a track's name ("01.03 - Fog.flac" and
@@ -33,30 +30,37 @@ func Plains(albums map[string][]model.File) map[string]model.Plain {
 }
 
 func plain(files []model.File) model.Plain {
+	convert, spare := PlainFiles(files)
+	return model.Plain{Convert: len(convert), Spare: len(spare)}
+}
+
+// PlainFiles are the plain lyrics of a folder, its tracks among the files:
+// those that are the only file of lyrics of their track, and those hidden by
+// another.
+func PlainFiles(files []model.File) (convert, spare []string) {
 	tracks, hidden := map[string]bool{}, map[string]bool{}
 	for _, f := range files {
 		ext := strings.ToLower(filepath.Ext(f.Name))
 		switch {
-		case hidingExts[ext]:
+		case LyricRank(f.Name) >= 0 && ext != plainExt:
 			hidden[key(f.Name)] = true
 		case !leftoverExts[ext]:
 			tracks[key(f.Name)] = true // not a leftover kind: a track
 		}
 	}
 
-	var p model.Plain
 	for _, f := range files {
 		name := key(f.Name)
 		if !strings.EqualFold(filepath.Ext(f.Name), plainExt) || !tracks[name] {
 			continue
 		}
 		if hidden[name] {
-			p.Spare++
+			spare = append(spare, f.Name)
 			continue
 		}
-		p.Convert++
+		convert = append(convert, f.Name)
 	}
-	return p
+	return convert, spare
 }
 
 // key is a file's name without extension as Navidrome compares it.
@@ -72,4 +76,11 @@ func PlainHints(plains map[string]model.Plain, cards []model.Card) []model.Hint 
 		}
 	}
 	return out
+}
+
+// IsLyric says whether a file holds lyrics, by its name: all formats that
+// Navidrome reads beside a track.
+func IsLyric(name string) bool {
+	ext := strings.ToLower(filepath.Ext(name))
+	return slices.Contains(model.LyricExts, ext)
 }

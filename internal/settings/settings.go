@@ -70,6 +70,9 @@ type Settings struct {
 	Trash string `yaml:"trash"`
 	// Backup holds the originals of audiobooks, "" for none; see checkBackup.
 	Backup string `yaml:"backup"`
+	// ArtistImages is Navidrome's ArtistImageFolder (C-02), "" for none: the
+	// pictures of artists without a folder of their own go there.
+	ArtistImages string `yaml:"artist_images"`
 	// Libraries are those besides the music (G-01).
 	Libraries []Library `yaml:"libraries"`
 	// ReadOnly keeps every music file as it is. On until switched off.
@@ -78,6 +81,8 @@ type Settings struct {
 	// TrustedProxies are those whose X-Forwarded-For names who is signing
 	// in; none by default.
 	TrustedProxies []Proxy `yaml:"trusted_proxies"`
+	// OIDC signs in at a provider beside the password (A-08).
+	OIDC OIDC `yaml:"oidc"`
 	// ScanEvery is how often the server reads what changed in the library.
 	ScanEvery time.Duration `yaml:"scan_every"`
 	// CheckHours is when the server checks the files of the library for
@@ -95,8 +100,11 @@ type Settings struct {
 	// ArtistLanguage is the name artists get on import whose name is in
 	// another script.
 	ArtistLanguage model.ArtistNames `yaml:"artist_language"`
-	// Lyrics asks LRCLIB for the lyrics of each track on import.
+	// Lyrics asks for the lyrics of each track on import; only sure ones are
+	// written (Y-01).
 	Lyrics bool `yaml:"lyrics"`
+	// LyricsSources are the services asked for lyrics, in this order.
+	LyricsSources []model.LyricSource `yaml:"lyrics_sources"`
 	// Loudness has ffmpeg decode each track on import, once, for its
 	// loudness tags (E-17).
 	Loudness bool `yaml:"loudness"`
@@ -155,6 +163,13 @@ func (l Library) Inbox() string {
 	return path.Join(model.LaneAuto, filepath.Base(filepath.Clean(l.Library)))
 }
 
+// PreviewInbox is the folder like Inbox whose books are never taken in by themselves:
+//
+//	library: /audio/Audiobooks ─► preview/Audiobooks
+func (l Library) PreviewInbox() string {
+	return path.Join(model.LanePreview, filepath.Base(filepath.Clean(l.Library)))
+}
+
 // Shop is the country of Audible for the books of this library.
 func (l Library) Shop() string { return cmp.Or(l.Audible, model.AudibleShop) }
 
@@ -182,6 +197,31 @@ func ReadPaths(text string) (Paths, error) {
 		return Paths{}, err
 	}
 	return file.Paths, nil
+}
+
+// ReadTags reads rules as they stand below "tags:" in kontor.yaml, with that
+// line or without it.
+func ReadTags(text string) (Tags, error) {
+	var file struct {
+		Tags Tags `yaml:"tags"`
+	}
+	var into any = &file.Tags
+	if hasKey(text, tagsKey) {
+		into = &file
+	}
+	if err := strict(text, into); err != nil && !errors.Is(err, io.EOF) {
+		return Tags{}, err
+	}
+	return file.Tags, nil
+}
+
+// Text writes the rules as they stand in kontor.yaml.
+func (t Tags) Text() (string, error) {
+	var out strings.Builder
+	enc := yaml.NewEncoder(&out)
+	enc.SetIndent(2)
+	err := enc.Encode(map[string]Tags{tagsKey: t})
+	return out.String(), err
 }
 
 // hasKey says whether a text has a key at its top, whatever else is wrong.
@@ -241,7 +281,7 @@ func defaultAgain() []time.Duration {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: model.NamesEnglish, Lyrics: true, Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: model.NamesEnglish, Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
 	path := filepath.Join(configDir, FileName)
 
@@ -262,9 +302,14 @@ func Load(configDir string) (Settings, error) {
 	return set, nil
 }
 
-// Folders returns the three music folders.
+// Folders returns the three music folders, and that of the artist pictures if
+// one is set.
 func (s Settings) Folders() map[model.Root]string {
-	return s.FoldersOf(Library{Library: s.Library, Trash: s.Trash})
+	out := s.FoldersOf(Library{Library: s.Library, Trash: s.Trash})
+	if s.ArtistImages != "" {
+		out[model.RootArtists] = filepath.Clean(s.ArtistImages)
+	}
+	return out
 }
 
 // FoldersOf returns the folders of one more library; the inbox is that of
@@ -298,16 +343,27 @@ func (s Settings) check() error {
 	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {
 		return fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget)
 	}
-	if s.NavidromeLibrary < 1 {
-		return fmt.Errorf("navidrome_library: more than 0, got %d", s.NavidromeLibrary)
+	if err := checkSources(s.LyricsSources); err != nil {
+		return err
 	}
-	if err := checkAddress(s.Navidrome); err != nil {
+	if err := s.checkNavidrome(); err != nil {
+		return err
+	}
+	if err := s.OIDC.check(); err != nil {
 		return err
 	}
 	if s.AnswersFor < 0 || s.MissesFor < 0 {
 		return fmt.Errorf("answers_for, misses_for: not below 0, got %v and %v", s.AnswersFor, s.MissesFor)
 	}
 	return s.checkLibraries()
+}
+
+// checkNavidrome refuses a library number or an address Navidrome cannot have.
+func (s Settings) checkNavidrome() error {
+	if s.NavidromeLibrary < 1 {
+		return fmt.Errorf("navidrome_library: more than 0, got %d", s.NavidromeLibrary)
+	}
+	return checkAddress(s.Navidrome)
 }
 
 // checkLibraries takes libraries told apart by name, all of whose folders lie
@@ -355,6 +411,16 @@ func sharingInbox(library Library, others []Library) string {
 		return ""
 	}
 	return others[i].Name
+}
+
+// checkSources takes known sources of lyrics, each once.
+func checkSources(sources []model.LyricSource) error {
+	for i, source := range sources {
+		if !slices.Contains(model.LyricSources, source) || slices.Contains(sources[:i], source) {
+			return fmt.Errorf("lyrics_sources: each once of %v, got %q", model.LyricSources, source)
+		}
+	}
+	return nil
 }
 
 // checkAgain takes the waits between the searches of prepare.

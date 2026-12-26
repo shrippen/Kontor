@@ -85,7 +85,7 @@ Kontor sammelt die Angaben, du wählst je Feld, ein Klick öffnet das gefüllte 
 | Bereich | Was Kontor kann |
 |---|---|
 | Tags | Einzeln und für viele Alben ändern; Abgleich mit MusicBrainz, Feld für Feld |
-| Cover | Cover Art Archive, Ordner, eigenes Bild; als Datei und eingebettet |
+| Cover | Cover Art Archive, Ordner, eigenes Bild; immer als lose Datei, nie eingebettet (Eigentümer 26.12.2026) |
 | Lyrics | Suchen bei mehreren Quellen (LASTENHEFT Y-01), ansehen, Zeilen und Zeiten ändern, verschieben; als `.lrc` neben der Datei; `.txt` wird `.lrc` (Y-06) |
 | Navidrome-Beiwerk | Was Navidrome als lose Datei liest, stellt Kontor bereit: Cover, Disc-Bilder, Künstlerbilder, Liedtexte (LASTENHEFT A-15) |
 | Ordner | Regeln je Art (Album, Soundtrack, Verschiedene, ohne MusicBrainz), Vorschau an echten Alben, Umzug als Plan |

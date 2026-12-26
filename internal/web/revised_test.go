@@ -32,7 +32,7 @@ func TestRevisedPage(t *testing.T) {
 	shows, form := visit(t, serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t))))
 
 	shows("/wartung", `href="/wartung/eintraege"`)
-	shows("/wartung/eintraege", "Fog 000", "&lt;Joe&gt; → <ins>久石譲</ins>", "1-1, 1-2", "gibt es dort nicht mehr", "release/"+groupID(1))
+	shows("/wartung/eintraege", "Fog 000", "&lt;Joe&gt; → <ins>久石譲</ins>", "1-1, 1-2", "gibt es dort nicht mehr", "release/"+groupID(1), `formaction="/abgleich-holen/Ann/Fog%20000"`)
 	if body := shows("/wartung/eintraege"); strings.Count(body, "<tr>") != 200+1 || strings.Contains(body, "verglichen") {
 		t.Errorf("%d rows for 200 albums and a head", strings.Count(body, "<tr>"))
 	}

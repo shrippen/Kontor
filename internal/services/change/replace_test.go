@@ -528,3 +528,33 @@ func TestReplaceSameCover(t *testing.T) {
 		t.Errorf("library differs after undo: %v", got)
 	}
 }
+
+// A file that takes the place of another has another sound: the print of the
+// old one does not hold for it (Z-06).
+func TestReplaceKeepsNoPrint(t *testing.T) {
+	w := newWorld(t)
+	w.oldAlbum(t)
+	dir := filepath.Join(w.folders[model.RootLibrary], oldFolder)
+	const taken = "01.01.flac" // the name the import gives its first track
+	if err := os.Rename(filepath.Join(dir, "01.flac"), filepath.Join(dir, taken)); err != nil {
+		t.Fatal(err)
+	}
+	w.catalogue(t, oldFolder)
+	file, err := scan.Stat(w.folders, model.Place{Root: model.RootLibrary, Rel: oldFolder + "/" + taken})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := model.AlbumFile{Folder: oldFolder, Name: taken, Size: file.Size, Changed: file.Changed}
+	if err := repos.NewAlbums(w.db).SetPrint(old, time.Minute, []uint32{1}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := w.good().Apply(w.plannedReplace(t, oldFolder).ID); err != nil {
+		t.Fatal(err)
+	}
+	var holding int
+	if err := w.db.QueryRow(`SELECT COUNT(*) FROM prints p JOIN files f
+		ON f.folder = p.folder AND f.name = p.name AND f.size = p.size AND f.changed = p.changed`).Scan(&holding); err != nil || holding != 0 {
+		t.Error("the old print holds for the new file:", holding, err)
+	}
+}

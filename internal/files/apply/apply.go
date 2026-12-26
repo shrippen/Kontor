@@ -59,10 +59,11 @@ var (
 	errContent  = errors.New("the content to write is not the one planned")
 	ErrPeople   = errors.New("a role in the list of people would be lost")
 	// ErrOdd means TagLib would damage a tag it is not asked to change.
-	ErrOdd    = errors.New("this file has a tag that writing would change, double or lose")
-	ErrFolder = errors.New("music folder is not there")
-	errWork   = errors.New("the folder of joined books is only copied from")
-	errBackup = errors.New("a file of backup only goes to the trash and back")
+	ErrOdd     = errors.New("this file has a tag that writing would change, double or lose")
+	ErrFolder  = errors.New("music folder is not there")
+	errWork    = errors.New("the folder of joined books is only copied from")
+	errBackup  = errors.New("a file of backup only goes to the trash and back")
+	errArtists = errors.New("the folder of artist pictures takes only pictures, from and to the trash")
 )
 
 // Mode is the read-only switch.
@@ -139,11 +140,12 @@ func (w *Writer) probe() error {
 	return w.Trashable(model.RootLibrary)
 }
 
-// there checks that all folders are there, but for those of the joined books
-// and of the originals: storing and taking a book back need neither.
+// there checks that all folders are there, but for those of the joined books,
+// of the originals and of artist pictures: only their own steps need them, see
+// ends.
 func (w *Writer) there() error {
 	for root, dir := range w.folders {
-		if root == model.RootWork || root == model.RootBackup {
+		if root == model.RootWork || root == model.RootBackup || root == model.RootArtists {
 			continue
 		}
 		info, err := os.Stat(dir)
@@ -259,7 +261,7 @@ func movable(path string, to model.Root) error {
 // written is Status of a write step: it has no source, FromSum is the hash
 // of the content.
 func (w *Writer) written(step model.Step) (Status, error) {
-	if err := keepsBackup(step); err != nil {
+	if err := errors.Join(keepsBackup(step), w.keepsArtists(step)); err != nil {
 		return "", err
 	}
 	to, err := w.folders.Abs(step.To)
@@ -381,7 +383,7 @@ func (w *Writer) ends(step model.Step) (from, to string, err error) {
 	if taken || step.To.Root == model.RootWork {
 		return "", "", fmt.Errorf("%w: %s", errWork, step.To)
 	}
-	if err := keepsBackup(step); err != nil {
+	if err := errors.Join(keepsBackup(step), w.keepsArtists(step)); err != nil {
 		return "", "", err
 	}
 	if from, err = w.folders.Abs(step.From); err != nil {

@@ -16,7 +16,7 @@ var timed = regexp.MustCompile(`(?m)^\s*\[\d+:\d{2}([.:]\d+)?\]`)
 
 // Entry is what the catalogue keeps of a folder.
 func Entry(folder model.Folder) model.Entry {
-	out := model.Entry{Album: album(folder), Others: folder.Others}
+	out := model.Entry{Album: album(folder), Others: folder.Others, Lyrics: ofTracks(folder), Plain: plain(all(folder))}
 	out.Picture, _ = picture(folder)
 	for _, track := range folder.Tracks {
 		out.Tracks = append(out.Tracks, model.TrackRow{
@@ -26,8 +26,29 @@ func Entry(folder model.Folder) model.Entry {
 			Number: wrkit.Number(track.Tags, model.TagTrack),
 			Title:  wrkit.Get(track.Tags, model.TagTitle),
 			Artist: wrkit.Get(track.Tags, model.TagArtist),
-			Lyrics: lyrics(track.Tags),
+			Lyrics: wordsOf(track, out.Lyrics),
 		})
+		out.Loudless = out.Loudless || lacksLoudness(track)
+	}
+	return out
+}
+
+// wordsOf says what lyrics a track has: what Navidrome would show, a file
+// beside it before the tag.
+func wordsOf(track model.Track, files []model.LyricFile) model.LyricsKind {
+	side, ok := Sidecar(path.Base(track.Place.Rel), files)
+	tag := lyrics(track.Tags)
+	if !ok || (side.Text == "" && tag != model.LyricsNone) {
+		return tag
+	}
+	return sidecarKind(side)
+}
+
+// all is the files of a folder, its tracks among them.
+func all(folder model.Folder) []model.File {
+	out := slices.Clone(folder.Others)
+	for _, track := range folder.Tracks {
+		out = append(out, model.File{Name: path.Base(track.Place.Rel)})
 	}
 	return out
 }
@@ -83,7 +104,7 @@ func album(folder model.Folder) model.Album {
 			out.Problems++
 			continue
 		}
-		switch lyrics(track.Tags) {
+		switch wordsOf(track, folder.Lyrics) {
 		case model.LyricsSynced:
 			out.Synced++
 			out.Lyrics++
@@ -117,15 +138,17 @@ func instrumental(text string) bool {
 	return strings.EqualFold(bare, "instrumental")
 }
 
-// coverName finds the cover among the files of an album, or "". Unlike
-// a file Kontor wrote, one of the owner may be "Cover.JPG".
+// coverName finds the cover among the files of an album, or "": any name
+// Navidrome takes for one (A-15), in any case, the best first.
 func coverName(files []model.File) string {
+	name, best := "", -1
 	for _, file := range files {
-		if model.IsCover(strings.ToLower(file.Name)) {
-			return file.Name
+		rank := model.CoverRank(file.Name)
+		if rank >= 0 && (best < 0 || rank < best) {
+			name, best = file.Name, rank
 		}
 	}
-	return ""
+	return name
 }
 
 func cover(folder model.Folder) model.CoverKind {

@@ -48,3 +48,34 @@ func (r *Answers) Expire(since Since) error {
 		since.Missed.UnixNano(), since.Found.UnixNano())
 	return err
 }
+
+// Kept is the answers of one kind of service, kept as long as they count:
+// found what they had, missed "nothing there"; 0 keeps none of its kind.
+type Kept struct {
+	answers       *Answers
+	found, missed time.Duration
+}
+
+// For returns the answers as a driver keeps and recalls them.
+func (r *Answers) For(found, missed time.Duration) Kept {
+	return Kept{answers: r, found: found, missed: missed}
+}
+
+// Recall is Get of what still counts now.
+func (k Kept) Recall(service, request string) (string, bool, error) {
+	now := time.Now()
+	return k.answers.Get(service, request, Since{Found: now.Add(-k.found), Missed: now.Add(-k.missed)})
+}
+
+// Keep stores an answer. One not to be kept takes the older one with it,
+// which would else come back.
+func (k Kept) Keep(service, request, answer string) error {
+	lasts := k.found
+	if answer == "" {
+		lasts = k.missed
+	}
+	if lasts == 0 {
+		return k.answers.Delete(service, request)
+	}
+	return k.answers.Set(service, request, answer, time.Now())
+}

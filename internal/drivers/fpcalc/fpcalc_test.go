@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -77,5 +78,26 @@ func TestPrintReal(t *testing.T) {
 	got, length, err := client.Print(context.Background(), file)
 	if err != nil || got == "" || length.Round(time.Second) != 8*time.Second {
 		t.Errorf("%q %v %v", got, length, err)
+	}
+}
+
+// Raw asks for numbers of the first minute, signed or not.
+func TestRaw(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "x.flac")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	client := fake(t, `case "$1 $2 $3 $4" in "-raw -json -length 30") printf '{"duration": 2.5, "fingerprint": [1, 4294967295, -2]}';; esac`)
+	got, length, err := client.Raw(context.Background(), file)
+	if err != nil || length != 2500*time.Millisecond || !slices.Equal(got, []uint32{1, 4294967295, 4294967294}) {
+		t.Errorf("%v %v %v", got, length, err)
+	}
+
+	got, _, err = fake(t, "exit 2").Raw(context.Background(), file)
+	if err != nil || len(got) != 0 {
+		t.Errorf("broken: %v %v", got, err)
+	}
+	if _, _, err := client.Raw(context.Background(), file+"-gone"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("gone: %v", err)
 	}
 }

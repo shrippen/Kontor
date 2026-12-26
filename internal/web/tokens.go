@@ -1,0 +1,60 @@
+package web
+
+import (
+	"net/http"
+	"strconv"
+
+	"kontor/internal/model"
+)
+
+// tokensPath makes and revokes the tokens of the HTTP API (A-13).
+const tokensPath = "/wartung/zugang"
+
+type tokensData struct {
+	Tokens []model.Token
+	Secret string // of the token just made, told this once
+}
+
+func (s *server) tokensPage(w http.ResponseWriter, r *http.Request) {
+	s.showTokens(w, r, "")
+}
+
+func (s *server) showTokens(w http.ResponseWriter, r *http.Request, secret string) {
+	tokens, err := s.auth.Tokens()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.render(w, r, "zugang", "api.title", tokensData{Tokens: tokens, Secret: secret})
+}
+
+// newToken answers with the page itself, not a redirect: the secret is in no
+// address and no database.
+func (s *server) newToken(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	secret, err := s.auth.NewToken(r.PostFormValue("name"))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.showTokens(w, r, secret)
+}
+
+func (s *server) revokeToken(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	id, err := strconv.ParseInt(r.PostFormValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := s.auth.RevokeToken(id); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, tokensPath, http.StatusSeeOther)
+}

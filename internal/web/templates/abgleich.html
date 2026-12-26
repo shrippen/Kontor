@@ -1,0 +1,46 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$fetch := print "/abgleich-holen/" (path .Album.Folder)}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "compare.title"}}</h1>
+<p class="sub"><a href="{{albumURL .Album.Folder}}">{{.Album.Title}}{{if .Album.Artist}} – {{.Album.Artist}}{{end}}</a></p></div></div>
+<div class="stack">
+{{if .Failed}}<p class="callout callout-warn">{{compareError $l .Failed}}</p>{{end}}
+{{if .Kept}}<section><h2 class="h-label">{{t $l "compare.kept.title"}}</h2><div class="btn-row">{{range .Kept}}<span>{{tagLabel $l .}} {{template "compare-guard" (list $l . true)}}</span>{{end}}</div></section>{{end}}
+<form id="schutz" method="post" action="/abgleich-schutz/{{path .Album.Folder}}"></form>
+{{if .Waiting}}<p class="callout" aria-live="polite">{{t $l "compare.waiting"}} <a href="{{compareURL .Album.Folder}}">{{t $l "edit.reload"}}</a></p>
+{{else if .ReleaseID}}
+<p class="sub"><a href="https://musicbrainz.org/release/{{.ReleaseID}}" rel="noreferrer">{{t $l "compare.entry"}}</a> · {{t $l "watch.asked" (when $l .Asked)}}</p>
+{{if .Unfit}}<p class="callout callout-warn">{{t $l "compare.unfit"}}</p>
+{{else}}
+{{if .Empty}}<p class="callout">{{t $l "compare.nothing"}}</p>{{end}}
+{{if .Lacking}}<p class="sub">{{t $l "compare.lacking" (num $l .Lacking)}}</p>{{end}}
+{{if .Differ}}{{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>{{end}}
+<form class="stack" method="post" action="{{compareURL .Album.Folder}}"><input type="hidden" name="stand" value="{{.Stamp}}">
+  <div class="table-wrap"><table class="table diff cards-sm">
+    <thead><tr><th>{{t $l "compare.take"}}</th><th>{{t $l "col.tag"}}</th><th>{{t $l "edit.was"}}</th><th>{{t $l "edit.will"}}</th><th><span class="sr-only">{{t $l "compare.guard"}}</span></th></tr></thead>
+    <tbody>{{range .Differ}}<tr><td data-label="{{t $l "compare.take"}}">{{if .Kept}}<span class="pill" data-state="locked">{{t $l "compare.kept"}}</span>{{else}}<label class="check"><input type="checkbox" name="nimm" value="{{.Pick}}" checked aria-label="{{tagLabel $l .Tag}} {{.File}}"><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span></label>{{end}}</td>
+      <td data-label="{{t $l "col.tag"}}">{{tagLabel $l .Tag}}{{with .File}}<br><small>{{.}}</small>{{end}}</td>
+      <td class="was" data-label="{{t $l "edit.was"}}">{{or .Is "–"}}</td>
+      <td class="now" data-label="{{t $l "edit.will"}}">{{if .Will}}{{.Will}}{{else}}<span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span>{{end}}</td>
+      <td>{{if .First}}{{template "compare-guard" (list $l .Tag .Kept)}}{{end}}</td></tr>{{end}}</tbody>
+  </table></div>
+  {{if .Can}}<div class="btn-row"><button class="btn btn-accent">{{t $l "edit.ask"}}</button></div>{{end}}
+</form>
+{{else}}<p class="callout">{{t $l "compare.alike"}}</p>{{end}}
+{{if .Same}}<details class="fold"><summary>{{t $l "compare.same" (num $l (len .Same))}}</summary><ul class="reasons">{{range .Same}}<li>{{tagLabel $l .Tag}} {{template "compare-guard" (list $l .Tag .Kept)}}</li>{{end}}</ul></details>{{end}}
+{{end}}
+<details class="fold"{{if .Unfit}} open{{end}}><summary>{{t $l "compare.other"}}</summary><div class="body">{{template "compare-other" (list $l $fetch)}}</div></details>
+{{else}}
+<p class="sub">{{t $l "compare.hint"}}</p>
+{{if .Album.ReleaseID}}<form class="btn-row" method="post" action="{{$fetch}}"><button class="btn btn-accent">{{t $l "compare.ask"}}</button></form>
+<details class="fold"><summary>{{t $l "compare.other"}}</summary><div class="body">{{template "compare-other" (list $l $fetch)}}</div></details>
+{{else}}<p>{{t $l "compare.noid"}}</p>{{template "compare-other" (list $l $fetch)}}{{end}}
+{{end}}
+</div>
+{{end}}{{end}}
+
+{{/* compare-other asks for another release: (language, address of the form). */}}
+{{define "compare-other"}}{{$l := index . 0}}<form class="stack" method="post" action="{{index . 1}}">
+  <label class="field"><span class="field-label">{{t $l "compare.release"}}</span><input class="input" name="release" autocomplete="off" required></label>
+  <div class="btn-row"><button class="btn btn-outline btn-sm">{{t $l "compare.ask.other"}}</button></div></form>{{end}}
+
+{{/* compare-guard is the switch that protects a field: (language, tag, protected). */}}
+{{define "compare-guard"}}{{$l := index . 0}}{{$tag := index . 1}}<button form="schutz" class="btn btn-quiet btn-sm" name="{{if index . 2}}frei{{else}}schuetzen{{end}}" value="{{$tag}}">{{if index . 2}}{{t $l "compare.free"}}{{else}}{{t $l "compare.protect"}}{{end}}<span class="sr-only"> {{tagLabel $l $tag}}</span></button>{{end}}

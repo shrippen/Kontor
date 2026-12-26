@@ -14,13 +14,13 @@ var ErrNoAlbum = model.NotFound("no such album")
 
 // Cards returns every album as lists show it.
 func (r *Albums) Cards() ([]model.Card, error) {
-	// Instrumental: what the lyrics say, or the marks from beets if they
-	// name more tracks; mostly they name the same.
+	// Instrumental: what the lyrics say, and the marked tracks that have none.
 	rows, err := r.db.Query(`SELECT a.folder, a.artist, a.title, a.year, a.tracks, a.expected, a.problems,
 		a.lyrics, a.codec, a.cover, coalesce(c.color, ''), coalesce(n.added, 0), a.synced, a.bit_depth,
-		max(a.instrumental, coalesce(i.marked, 0)), a.release_id, a.genre, a.length_ms
+		a.instrumental + coalesce(i.marked, 0), a.release_id, a.genre, a.length_ms
 		FROM albums a LEFT JOIN covers c USING (folder) LEFT JOIN album_notes n USING (folder)
-		LEFT JOIN (SELECT folder, count(*) AS marked FROM track_notes WHERE instrumental = 1 GROUP BY folder) i USING (folder)`)
+		LEFT JOIN (SELECT folder, count(*) AS marked FROM track_notes JOIN tracks USING (folder, name)
+			WHERE instrumental = 1 AND tracks.lyrics = ? GROUP BY folder) i USING (folder)`, model.LyricsNone)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,10 @@ func (r *Albums) Entry(folder string) (model.Entry, error) {
 	if entry.Tracks, err = r.tracks(folder); err != nil {
 		return entry, err
 	}
-	entry.Others, err = r.others(folder)
+	if entry.Others, err = r.others(folder); err != nil {
+		return entry, err
+	}
+	entry.Lyrics, err = r.sideLyrics(folder)
 	return entry, err
 }
 
@@ -177,7 +180,7 @@ func (r *Albums) expected(names string) (map[string]int, error) {
 
 func (r *Albums) tracks(folder string) ([]model.TrackRow, error) {
 	rows, err := r.db.Query(`SELECT t.name, t.disc, t.track, t.title, t.artist, t.length_ms, t.codec, t.bitrate,
-		t.sample_rate, t.bit_depth, t.pictures, t.lyrics, t.problem, coalesce(f.size, 0), coalesce(g.tags, '{}')
+		t.sample_rate, t.bit_depth, t.pictures, t.lyrics, t.problem, coalesce(f.size, 0), coalesce(f.changed, 0), coalesce(g.tags, '{}')
 		FROM tracks t LEFT JOIN track_tags g ON g.track_id = t.id
 		LEFT JOIN files f ON f.folder = t.folder AND f.name = t.name
 		WHERE t.folder = ? ORDER BY t.disc, t.track, t.name`, folder)
@@ -189,13 +192,13 @@ func (r *Albums) tracks(folder string) ([]model.TrackRow, error) {
 	var out []model.TrackRow
 	for rows.Next() {
 		var t model.TrackRow
-		var length int64
+		var length, changed int64
 		var tags string
 		if err := rows.Scan(&t.Name, &t.Disc, &t.Number, &t.Title, &t.Artist, &length, &t.Audio.Codec, &t.Audio.Bitrate,
-			&t.Audio.SampleRate, &t.Audio.BitDepth, &t.Pictures, &t.Lyrics, &t.Problem, &t.Size, &tags); err != nil {
+			&t.Audio.SampleRate, &t.Audio.BitDepth, &t.Pictures, &t.Lyrics, &t.Problem, &t.Size, &changed, &tags); err != nil {
 			return nil, err
 		}
-		t.Length = time.Duration(length) * time.Millisecond
+		t.Length, t.Changed = time.Duration(length)*time.Millisecond, time.Unix(0, changed)
 		if err := json.Unmarshal([]byte(tags), &t.Tags); err != nil {
 			return nil, err
 		}
@@ -220,6 +223,24 @@ func (r *Albums) others(folder string) ([]model.File, error) {
 			return nil, err
 		}
 		f.Changed = time.Unix(0, changed)
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+func (r *Albums) sideLyrics(folder string) ([]model.LyricFile, error) {
+	rows, err := r.db.Query("SELECT name, text, clear FROM side_lyrics WHERE folder = ? ORDER BY name", folder)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []model.LyricFile
+	for rows.Next() {
+		var f model.LyricFile
+		if err := rows.Scan(&f.Name, &f.Text, &f.Clear); err != nil {
+			return nil, err
+		}
 		out = append(out, f)
 	}
 	return out, rows.Err()

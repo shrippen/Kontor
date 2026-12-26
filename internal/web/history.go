@@ -100,6 +100,14 @@ func (s *server) daysOf(folder string) ([]historyDay, error) {
 	return days(rows), err
 }
 
+// runOf is what of a run of a library can be taken back at once.
+func (s *server) runOf(library string, run int64) (backData, error) {
+	if library == model.MusicLibrary {
+		return s.musicBack(run)
+	}
+	return s.backOf(library, run)
+}
+
 func (s *server) changePage(w http.ResponseWriter, r *http.Request) {
 	id, ok := changeID(w, r)
 	if !ok {
@@ -111,7 +119,7 @@ func (s *server) changePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := changeData{historyRow: *row, Digest: digestOf(row.Change, row.View)}
-	if data.Run, err = s.backOf(row.Library, row.Change.Run); err != nil {
+	if data.Run, err = s.runOf(row.Library, row.Change.Run); err != nil {
 		s.fail(w, err)
 		return
 	}

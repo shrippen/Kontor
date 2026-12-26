@@ -68,6 +68,12 @@ func (a *app) serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	release, err := a.lockConfig()
+	if err != nil {
+		listener.Close()
+		return err
+	}
+	defer release()
 	if err := a.changes.Repair(); err != nil {
 		slog.Error("repair unfinished changes", "err", err)
 	}
@@ -80,8 +86,9 @@ func (a *app) serve(ctx context.Context) error {
 
 	tell := a.tellNavidrome(ctx)
 	for _, work := range []func(context.Context){
-		a.fetch.Serve, a.noteCut, a.backup, a.rescan, a.checkSound, a.checkRevised,
-		a.watchInbox, a.books.Watch, a.work, a.workBooks, a.artists.Run,
+		a.fetch.Serve, a.noteCut, a.backup, a.rescan, a.checkSound, a.findDoubles, a.checkRevised,
+		a.watchInbox, a.books.Watch, a.work, a.workBooks, a.words.Serve, a.sweeps.Serve, a.artists.Run,
+		a.pictureLooks.Serve,
 	} {
 		a.start(ctx, work)
 	}
@@ -148,6 +155,10 @@ func (a *app) backup(ctx context.Context) {
 	tick := time.NewTicker(backupLook)
 	defer tick.Stop()
 	for ctx.Err() == nil {
+		// Before the copy, so that it holds no pictures whose time is over.
+		if err := a.library.ExpirePictures(); err != nil {
+			slog.Error("delete expired pictures", "err", err)
+		}
 		if err := db.Backup(a.db, a.backups, time.Now()); err != nil {
 			slog.Error("backup kontor.db", "dir", a.backups, "err", err)
 		}

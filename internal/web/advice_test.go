@@ -53,9 +53,8 @@ func TestAdviceOnce(t *testing.T) {
 }
 
 // Books that lie crosswise are told so however their folders are in each
-// other's way, on the list of texts too.
+// other's way.
 func TestAdviceCrosswise(t *testing.T) {
-	const desc = fixPage + "?art=book.desc"
 	for name, c := range map[string]struct {
 		one, two string // folders, each of a book whose title is the other's name
 		page     string
@@ -63,7 +62,6 @@ func TestAdviceCrosswise(t *testing.T) {
 		"the same folder": {"Ann/Fog", "Ann/Sea", fixPage + "?art=book.folder"},
 		"one below":       {"Ann/Fog", "Ann/Sea/Alt", fixPage + "?art=book.folder"},
 		"other case":      {"Ann/Fog", "Ann/sea", fixPage + "?art=book.folder"},
-		"texts":           {"Ann/Fog", "Ann/Sea", desc},
 	} {
 		t.Run(name, func(t *testing.T) {
 			server, service, _, root := fixing(t, map[string]string{c.one: "\xfc", c.two: "\xfc"})

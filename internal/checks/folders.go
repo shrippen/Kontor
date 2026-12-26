@@ -25,7 +25,7 @@ func Foreign(isMusic func(name string) bool, listings ...map[string][]model.File
 		for folder, files := range listing {
 			for _, f := range files {
 				ext := strings.ToLower(filepath.Ext(f.Name))
-				goes := leftoverExts[ext] && !litterExts[ext] || hidingExts[ext] || rareExts[ext]
+				goes := leftoverExts[ext] && !litterExts[ext] || LyricRank(f.Name) >= 0 || rareExts[ext]
 				if goes || isMusic(f.Name) || strings.HasPrefix(f.Name, model.OwnPrefix) {
 					continue
 				}

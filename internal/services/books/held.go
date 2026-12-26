@@ -142,6 +142,17 @@ func (r round) count(names []model.BookSaid) {
 // held says why a book is not to be taken in by itself, with more of that or "";
 // "" if it is sure. In doubt it is held.
 func (r round) held(book model.WaitingBook) (why model.BookHeld, flaw string, err error) {
+	why, flaw, err = r.judged(book)
+	// Nothing in preview goes in by itself, and no page says why. Whose a book is
+	// counts still, should it move to auto.
+	if err == nil && laneOf(book.Folder) == model.LanePreview && why != model.HeldOwner && why != model.HeldTried {
+		return model.HeldShown, "", nil
+	}
+	return why, flaw, err
+}
+
+// judged is held without regard to the lane.
+func (r round) judged(book model.WaitingBook) (why model.BookHeld, flaw string, err error) {
 	owned, err := r.owned(book)
 	failure := noted(book).Try
 	switch {

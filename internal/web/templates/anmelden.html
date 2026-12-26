@@ -1,12 +1,15 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <form class="stack signin" method="post" action="/anmelden">
   <h1 class="page-title">{{t $l "signin.title"}}</h1>
-  {{if .NoPassword}}<p role="alert">{{t $l "signin.none"}}</p>
+  {{if .Problem}}<p role="alert">{{t $l .Problem}}</p>{{end}}
+  {{if .NoPassword}}{{if not .Provider}}<p role="alert">{{t $l "signin.none"}}</p>{{end}}
   {{else}}
   {{if .Wrong}}<p role="alert">{{t $l "signin.wrong"}}</p>{{end}}
   {{if .Throttled}}<p role="alert">{{t $l "signin.throttled"}}</p>{{end}}
   <label class="field"><span>{{t $l "signin.password"}}</span><input class="input" type="password" name="passwort" autocomplete="current-password" required autofocus></label>
   <button class="btn btn-accent">{{t $l "signin.go"}}</button>
   {{end}}
+  {{if .Nobody}}<p class="callout callout-warn">{{t $l "signin.oidc.nobody" .Provider}}</p>
+  {{else if .Provider}}<a class="btn {{if .NoPassword}}btn-accent{{else}}btn-outline{{end}}" href="/anmelden/oidc">{{t $l "signin.oidc" .Provider}}</a>{{end}}
 </form>
 {{end}}{{end}}

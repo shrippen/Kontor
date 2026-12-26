@@ -114,6 +114,12 @@ type Preview struct {
 // is its folder: with PreviewReplace it goes to the trash, with PreviewJoin
 // it takes the tracks it lacks.
 func (p *Planner) Preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode, old string) (Preview, error) {
+	return p.PreviewPaired(ctx, folder, releaseID, origin, mode, old, nil)
+}
+
+// PreviewPaired is Preview with the files assigned as the owner chose (pair);
+// nil leaves that to match.
+func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode, old string, pair *model.Pairing) (Preview, error) {
 	found, err := p.album(folder)
 	if err != nil {
 		return Preview{}, err
@@ -125,24 +131,22 @@ func (p *Planner) Preview(ctx context.Context, folder, releaseID string, origin 
 	if err != nil {
 		return Preview{}, &outsideError{err}
 	}
-	if err := checkCount(len(found.Tracks), len(release.Tracks), origin); err != nil {
-		return Preview{}, err
-	}
 	release = p.namesAsThere(mode, old, release)
 
 	whole := release.Tracks
 
-	// Without a release each file keeps its own tags: nothing to assign.
-	if releaseID != "" {
-		order, err := match.Assign(found.Tracks, release.Tracks)
-		if err != nil {
-			return Preview{}, err
-		}
-		found.Tracks, release.Tracks = pick(found.Tracks, order), present(release.Tracks, order)
+	got, err := p.arrange(ctx, folder, found.Tracks, release.Tracks, arranging{releaseID, origin, pair})
+	if err != nil {
+		return Preview{}, err
 	}
+	found.Tracks, release.Tracks = got.tracks, got.release
 
 	tidy := p.rules.Tidy && !(releaseID == "" && IsBootleg(folder))
-	wishes, err := p.wishesOf(ctx, found.Tracks, release.Tracks, terms{folder, releaseID, tidy, fresh})
+	kept, err := p.protectedIn(mode, releaseID, old)
+	if err != nil {
+		return Preview{}, err
+	}
+	wishes, err := p.wishesOf(ctx, found.Tracks, release.Tracks, terms{folder, releaseID, old, tidy, fresh, kept})
 	album, wishes, err := p.joining(mode, old, releaseID, whole, wishes, err)
 	if err != nil {
 		return Preview{}, err
@@ -169,6 +173,8 @@ func (p *Planner) Preview(ctx context.Context, folder, releaseID string, origin 
 		return Preview{}, err
 	}
 	planned = plan.Clear(planned, filepath.ToSlash(folder), time.Now())
+	planned.Proposed, planned.Spared = kept.applies, kept.tags
+	left = append(left, got.excluded...)
 	return p.keep(planned, origin, wishes, append(left, album.staying(folder)...))
 }
 
@@ -193,7 +199,7 @@ func (p *Planner) newFiles(ctx context.Context, wishes []plan.Wish, come []sideF
 	if err != nil {
 		return nil, images, err
 	}
-	lyrics, err := p.lyricsFor(ctx, wishes, come, fresh)
+	lyrics, err := p.lyricsFor(ctx, wishes, come)
 	// The only picture stays in the tracks when a broken file has its name.
 	if len(cover) > 0 && !album.takes(cover[0].Path) {
 		images = model.ImagesKeep
@@ -205,8 +211,10 @@ func (p *Planner) newFiles(ctx context.Context, wishes []plan.Wish, come []sideF
 // terms say how an import turns proposals into wishes.
 type terms struct {
 	folder, releaseID string
+	old               string // the album replaced or joined, or ""
 	tidy              bool
 	fresh             Freshness
+	kept              protected
 }
 
 // wishesOf is what each track should become, with its path in the library
@@ -215,15 +223,25 @@ type terms struct {
 func (p *Planner) wishesOf(ctx context.Context, tracks []model.Track, release []model.ReleaseTrack, by terms) ([]plan.Wish, error) {
 	wishes := make([]plan.Wish, 0, len(tracks))
 	for i, track := range tracks {
-		wishes = append(wishes, plan.Wish{Track: track, Tags: p.wanted(track.Tags, release[i].Tags, by.folder, by.releaseID, by.tidy)})
+		want := p.wanted(track.Tags, release[i].Tags, by.folder, by.releaseID, by.tidy)
+		by.kept.apply(track.Tags, want)
+		wishes = append(wishes, plan.Wish{Track: track, Tags: want})
 	}
 	if err := p.classify(ctx, wishes, by.fresh); err != nil {
 		return nil, err
 	}
 
+	var among *paths.Catalogue
 	for i := range wishes {
 		track := wishes[i].Track
-		path, err := p.rules.Paths.Track(plan.Merge(track.Tags, wishes[i].Tags), filepath.Ext(track.Place.Rel))
+		tags, ext := plan.Merge(track.Tags, wishes[i].Tags), filepath.Ext(track.Place.Rel)
+		if among == nil {
+			var err error
+			if among, err = p.namesakes(tags, ext, by.old); err != nil {
+				return nil, fmt.Errorf("%s: %w", track.Place, err)
+			}
+		}
+		path, err := p.rules.Paths.TrackAmong(tags, ext, among, "")
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", track.Place, err)
 		}
@@ -295,7 +313,7 @@ func (p *Planner) along(wishes []plan.Wish, others []model.File, folder string, 
 	var usable, broken []model.File
 	for _, file := range others {
 		ok := true
-		if coverRank(filepath.ToSlash(file.Name)) >= 0 {
+		if model.CoverRank(filepath.ToSlash(file.Name)) >= 0 {
 			ok, err = scan.Readable(p.folders, model.Place{Root: model.RootInbox, Rel: filepath.Join(folder, file.Name)})
 		}
 		switch {

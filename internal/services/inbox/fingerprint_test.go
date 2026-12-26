@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -34,9 +35,11 @@ type ears struct {
 	prints, lookups, running, most int
 	err                            error
 	unknown                        bool // no release is known
+	// recordings says what a file sounds like, by its name; nil: nothing.
+	recordings map[string]string
 }
 
-func (e *ears) Print(context.Context, string) (string, time.Duration, error) {
+func (e *ears) Print(_ context.Context, file string) (string, time.Duration, error) {
 	e.Lock()
 	e.prints++
 	e.running++
@@ -47,17 +50,21 @@ func (e *ears) Print(context.Context, string) (string, time.Duration, error) {
 	e.Lock()
 	defer e.Unlock()
 	e.running--
-	return "AQAD", time.Second, nil
+	return "AQAD" + filepath.Base(file), time.Second, nil
 }
 
-func (e *ears) Lookup(context.Context, string, time.Duration) (model.Heard, error) {
+func (e *ears) Lookup(_ context.Context, print string, _ time.Duration) (model.Heard, error) {
 	e.Lock()
 	defer e.Unlock()
 	e.lookups++
 	if e.unknown {
 		return model.Heard{}, e.err
 	}
-	return model.Heard{Releases: []model.HeardRelease{{ID: ferry, Score: 0.9}}}, e.err
+	out := model.Heard{Releases: []model.HeardRelease{{ID: ferry, Score: 0.9}}}
+	if id := e.recordings[strings.TrimPrefix(print, "AQAD")]; id != "" {
+		out.Recordings = []string{id}
+	}
+	return out, e.err
 }
 
 // newEars is a world whose MusicBrainz finds nothing by name but holds ferry.
@@ -481,5 +488,36 @@ func TestFingerprintAuto(t *testing.T) {
 	}
 	if got := w.row(t, "auto/Named").Candidates[0].Match; got != 100 {
 		t.Errorf("match %v: the case tests nothing", got)
+	}
+}
+
+// Untagged files of the same length cannot be told apart; what their sound is
+// known as places them (E-16), with the answers of the search. Without
+// fingerprints they stay unplaced.
+func TestPreviewBySound(t *testing.T) {
+	w, e := newEars(t)
+	const harbour, sea = "dddddddd-0001-3333-4444-555555555555", "dddddddd-0002-3333-4444-555555555555"
+	e.recordings = map[string]string{"01.flac": sea, "02.flac": harbour}
+	w.files(t, "preview/Bare", 2, nil)
+	w.pass(t, time.Now().Add(time.Minute))
+
+	p, err := w.Preview(context.Background(), "preview/Bare", ferry, model.OriginOwner)
+	must(t, err)
+	got := map[string]string{}
+	for _, step := range p.Change.Steps {
+		if step.Kind == model.StepCopy {
+			got[filepath.Base(step.From.Rel)] = strings.TrimSuffix(filepath.Base(step.To.Rel), ".flac")
+		}
+	}
+	if got["01.flac"] != "Open Sea" || got["02.flac"] != "Harbour" {
+		t.Errorf("copies %v", got)
+	}
+	if e.prints != 2 || e.lookups != 2 {
+		t.Errorf("%d prints, %d lookups: asked twice for the same", e.prints, e.lookups)
+	}
+
+	w.deafen()
+	if _, err := w.Preview(context.Background(), "preview/Bare", ferry, model.OriginOwner); err == nil {
+		t.Error("placed without any hint")
 	}
 }

@@ -1,6 +1,7 @@
 package books
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -56,6 +57,8 @@ type Arrival struct {
 	Joins     bool              // several files, or one that is no m4b, become one
 	Building  bool              // its preview waits or is made
 	Storing   bool              // its import waits or runs
+	Moving    bool              // its move to the other lane waits or runs
+	Lane      string            // of the inbox: model.LaneAuto or model.LanePreview
 	Failed    error             // why the last of them failed, or nil
 	Change    *model.Change     // its preview, to take in; nil: none
 	Open      int64             // the import that is not over, e.g. stuck; or 0
@@ -126,7 +129,8 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	// The queue comes first: a job that ends in between has stored by then what
 	// is read below. The other way round it would seem to have done nothing.
 	queue := s.in.Queue
-	out := Arrival{Building: queue.Busy(askPreview, folder), Storing: queue.Busy(askStore, folder), Writes: queue.Serving()}
+	out := Arrival{Building: queue.Busy(askPreview, folder), Storing: queue.Busy(askStore, folder), Moving: queue.Busy(askLane, folder),
+		Lane: laneOf(folder), Writes: queue.Serving()}
 	service := s.in.askedOf(folder)
 	asking := s.in.Asks.Busy(askKind(service), folder)
 	book, err := s.in.Waiting.Get(folder)
@@ -145,7 +149,7 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	if wanted := out.Wanted(); wanted.Title != "" && len(wanted.Authors) > 0 {
 		out.Goal, _ = lib.place(wanted) // "" also if a rule lacks a tag
 	}
-	out.Failed = queue.Err(askPreview, book.Folder)
+	out.Failed = cmp.Or(queue.Err(askLane, book.Folder), queue.Err(askPreview, book.Folder))
 	if book.Plan == 0 {
 		// An undo may have stuck halfway: that is no book yet.
 		id, state, err := s.shelves[book.Library].Changes.Tried(book.Folder)
@@ -178,7 +182,7 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 func (a Arrival) Held() model.BookHeld {
 	auto := noted(a.WaitingBook)
 	switch {
-	case a.Problem != "", a.Mix != nil, a.Open != 0, a.Change != nil && (auto.Owner || a.Change.Origin != model.OriginAuto):
+	case a.Lane == model.LanePreview, a.Problem != "", a.Mix != nil, a.Open != 0, a.Change != nil && (auto.Owner || a.Change.Origin != model.OriginAuto):
 		return "" // a preview of Kontor's own says nothing of the doubt that came after it
 	case auto.Owner, a.Draft != nil:
 		return model.HeldOwner // told at once, before the next round
@@ -240,7 +244,7 @@ func (a Arrival) free() error {
 		return ErrReadOnly
 	case a.Problem != "":
 		return ErrProblem
-	case a.Building || a.Storing || a.Open != 0:
+	case a.Building || a.Storing || a.Moving || a.Open != 0:
 		return ErrNotNow
 	}
 	return nil

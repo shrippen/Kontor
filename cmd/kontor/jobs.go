@@ -30,9 +30,9 @@ func (a *app) noteCut(ctx context.Context) {
 	}
 }
 
-// rescan reads what changed in the library when the server starts and then
-// every scan_every, so the pages follow the files without kontor scan. The
-// audiobooks come after the music.
+// rescan reads what changed in the library when the server starts, then every
+// scan_every and when the API asks, so the pages follow the files without
+// kontor scan. The audiobooks come after the music.
 func (a *app) rescan(ctx context.Context) {
 	tick := time.NewTicker(a.set.ScanEvery)
 	defer tick.Stop()
@@ -50,6 +50,7 @@ func (a *app) rescan(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
+		case <-a.rescans:
 		}
 	}
 }
@@ -100,6 +101,36 @@ func (a *app) rescanBooks(ctx context.Context, library string, wake <-chan struc
 // checkSound looks for damaged files of the library in the quiet hours
 // (Z-02). It reads every file once, then only what is new or changed.
 func (a *app) checkSound(ctx context.Context) {
+	a.quietly(ctx, func(hours context.Context) {
+		checked, damaged, err := a.library.CheckSound(hours)
+		if err != nil && hours.Err() == nil {
+			slog.Error("check the library for damage", "err", err)
+		}
+		slog.Info("library checked for damage", "files", checked, "damaged", damaged)
+	})
+}
+
+// findDoubles takes the fingerprints of what is new in the same hours, then
+// compares all (Z-06), also when the hours ended meanwhile.
+func (a *app) findDoubles(ctx context.Context) {
+	a.quietly(ctx, func(hours context.Context) {
+		printed, err := a.library.PrintSound(hours)
+		if err != nil && hours.Err() == nil {
+			slog.Error("take the fingerprints", "err", err)
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		groups, err := a.library.FindDoubles()
+		if err != nil {
+			slog.Error("compare the fingerprints", "err", err)
+		}
+		slog.Info("library compared", "printed", printed, "doubles", groups)
+	})
+}
+
+// quietly runs work once in each span of quiet hours; its ctx ends with them.
+func (a *app) quietly(ctx context.Context, work func(hours context.Context)) {
 	if a.set.CheckHours.Off() {
 		return
 	}
@@ -112,12 +143,7 @@ func (a *app) checkSound(ctx context.Context) {
 		}
 
 		hours, stop := context.WithTimeout(ctx, left)
-		checked, damaged, err := a.library.CheckSound(hours)
-		over := hours.Err() != nil
-		if err != nil && !over {
-			slog.Error("check the library for damage", "err", err)
-		}
-		slog.Info("library checked for damage", "files", checked, "damaged", damaged)
+		work(hours)
 
 		// Not again in the same hours.
 		<-hours.Done()
@@ -171,6 +197,8 @@ func (a *app) work(ctx context.Context) {
 	if a.set.ReadOnly {
 		return
 	}
+	a.start(ctx, a.runs.Serve)
+	a.start(ctx, a.measures.Serve)
 	a.queue.Serve(ctx)
 }
 

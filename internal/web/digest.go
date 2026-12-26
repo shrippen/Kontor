@@ -139,6 +139,7 @@ func withWay(out digest, c model.Change) digest {
 	inPlace := c.Kind == model.ChangeEdit || c.Kind == model.ChangeText
 	for _, flow := range out.Flows {
 		switch {
+		case c.Kind == model.ChangePicture && flow.From == model.RootTrash: // tracks copied back
 		case inPlace && flow.To == model.RootTrash:
 			out.Kept = len(flow.Files)
 		case !inPlace:

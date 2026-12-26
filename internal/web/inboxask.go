@@ -44,6 +44,18 @@ func askShelve(kind shelveKind, rows []inbox.Shelving) question {
 	return ask
 }
 
+// askLane is the question about a book that goes to the other lane.
+func askLane(folder, to string) question {
+	ask := askShelve(shelveMove, []inbox.Shelving{{Folder: folder, To: "inbox/" + to}})
+	ask.Action, ask.Leave = arrivalPath+"/verschieben", arrivalAt("", folder)
+	lane := path.Dir(path.Dir(to))
+	ask.Fields = []formValue{{folderField, folder}, {"lane", lane}}
+	if lane == model.LaneAuto {
+		ask.Warn = []said{say{Key: "confirm.lane.auto"}}
+	}
+	return ask
+}
+
 // askSplit is the question about a folder that becomes several.
 func askSplit(shown inbox.Splitting) question {
 	ask := question{Title: say{Key: "confirm.split", Args: []any{path.Base(withoutInbox(shown.Folder)), len(shown.Parts)}}, Text: say{Key: "confirm.maybe"},

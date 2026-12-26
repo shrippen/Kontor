@@ -43,6 +43,8 @@ type Joiner interface {
 //	auto/Audiobooks/Fog ─Watch─► waiting book ─AskPreview─► joined m4b, plan ─AskStore─► library
 //	                                 └─ sure: auto.go ──────────────────────────────────┘
 //
+// Books in preview/Audiobooks go the same way, but never the lower one (lane.go).
+//
 // The queue is its own: building a book takes long and must not hold up what
 // the owner asks for of the music.
 type Inbox struct {
@@ -104,10 +106,12 @@ func (s *Service) Watch(ctx context.Context) {
 	}
 	var roots []string
 	// All libraries have one inbox.
-	root, err := s.shelves[s.names[0]].Folders.Abs(model.Place{Root: model.RootInbox, Rel: model.LaneAuto})
-	if err != nil {
-		slog.Warn("the inbox of the audiobooks is not watched", "err", err)
-	} else {
+	for _, lane := range bookLanes {
+		root, err := s.shelves[s.names[0]].Folders.Abs(model.Place{Root: model.RootInbox, Rel: lane})
+		if err != nil {
+			slog.Warn("the inbox of the audiobooks is not watched", "folder", lane, "err", err)
+			continue
+		}
 		roots = append(roots, root)
 	}
 	again := later{first: max(s.in.Quiet, time.Second)}
@@ -171,26 +175,17 @@ func (u unit) flaw(folder string) (model.BookProblem, string) {
 	return "", ""
 }
 
-// units finds the books in the inbox: each folder below that of a library,
-// with all its subfolders. Audio files in the folder of the library itself
-// are a unit too, which is no book. there is false when the inbox has no auto:
-// it is not mounted. What cannot be read is the err of its unit alone.
+// units finds the books in the inbox: each folder below that of a library in
+// auto or preview, with all its subfolders. Audio files in the folder of the
+// library itself are a unit too, which is no book. there is false when the
+// inbox has no auto: it is not mounted. What cannot be read is the err of its
+// unit alone.
 func (s *Service) units(ctx context.Context) (out map[string]unit, there bool, err error) {
-	folders, auto := s.shelves[s.names[0]].Folders, model.Place{Root: model.RootInbox, Rel: model.LaneAuto}
-	there, err = scan.Exists(folders, auto)
-	if err != nil || !there {
-		return nil, false, err
-	}
-	dirs, _, odd, err := scan.Level(folders, auto)
-	if err != nil {
-		return nil, false, err
-	}
-
 	out = map[string]unit{}
-	for _, name := range slices.Concat(dirs, odd) {
-		folder := path.Join(auto.Rel, name)
-		if lib := s.libraryOf(folder); lib != nil {
-			lib.units(ctx, folder, out)
+	for _, lane := range bookLanes {
+		found, err := s.lane(ctx, lane, out)
+		if err != nil || !found && lane == model.LaneAuto {
+			return nil, false, err
 		}
 	}
 	for folder, one := range out {
@@ -199,6 +194,26 @@ func (s *Service) units(ctx context.Context) (out map[string]unit, there bool, e
 		}
 	}
 	return out, true, ctx.Err()
+}
+
+// lane adds the units of one lane; there is false when the inbox has none.
+func (s *Service) lane(ctx context.Context, lane string, out map[string]unit) (there bool, err error) {
+	folders, top := s.shelves[s.names[0]].Folders, model.Place{Root: model.RootInbox, Rel: lane}
+	there, err = scan.Exists(folders, top)
+	if err != nil || !there {
+		return false, err
+	}
+	dirs, _, odd, err := scan.Level(folders, top)
+	if err != nil {
+		return false, err
+	}
+	for _, name := range slices.Concat(dirs, odd) {
+		folder := path.Join(lane, name)
+		if lib := s.libraryOf(folder); lib != nil {
+			lib.units(ctx, folder, out)
+		}
+	}
+	return true, nil
 }
 
 // units adds those of one library, whose folder of the inbox is top.
@@ -217,13 +232,13 @@ func (l *shelf) units(ctx context.Context, top string, out map[string]unit) {
 	}
 }
 
-// libraryOf finds the library a folder of auto is for; nil for one of the
+// libraryOf finds the library a folder of auto or preview is for; nil for one of the
 // music. Upper and lower case are one, and so are the Unicode forms: a file
 // system may treat both as one folder. Two such folders side by side are both
 // of the library, each with its books under its own name.
 func (s *Service) libraryOf(folder string) *shelf {
 	for _, name := range s.names {
-		if model.SameAnyCase(folder, s.shelves[name].Inbox) {
+		if s.shelves[name].isInbox(folder) {
 			return s.shelves[name]
 		}
 	}
@@ -371,7 +386,7 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 
 	place := model.Place{Root: model.RootInbox, Rel: folder}
 	found := model.WaitingBook{Library: one.lib.Name, Problem: model.BookLoose}
-	if model.SameAnyCase(folder, one.lib.Inbox) {
+	if one.lib.isInbox(folder) {
 		found.BookEntry = loose(folder, one.files)
 	} else {
 		entry, err := s.read(ctx, one.lib, place, one.files)

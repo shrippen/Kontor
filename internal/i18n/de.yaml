@@ -10,6 +10,7 @@ place.trash: Papierkorb
 place.staging: Arbeitsordner
 place.work: Arbeitsordner
 place.backup: Originale
+place.artists: Künstlerbilder
 block.know: "Gut zu wissen: %s"
 block.toinbox: Zum Eingang
 wall.reset: Filter zurücksetzen
@@ -160,6 +161,9 @@ care.unmade.book: "Bei %s Hörbüchern ist die letzte Änderung gescheitert"
 care.unmade.book.one: "Bei einem Hörbuch ist die letzte Änderung gescheitert"
 care.switch: Sammlung
 care.tools: Werkzeuge
+care.tools.order: Ordnen
+care.tools.check: Prüfen
+care.tools.access: Zugang
 care.findings: Befunde
 care.about: Was die Wartung ändert
 care.move.can: "%s Bücher können umziehen"
@@ -467,6 +471,15 @@ watch.notify.release: "%s – %s (%s, %s)"
 watch.notify.hits: Treffer im Eingang
 watch.notify.hit: "Treffer für %s – %s (%s)"
 watch.notify.more: "und %d weitere"
+api.title: API-Zugänge
+api.sub: Damit lesen Skripte, was die Seiten zeigen, und starten Einlesen und Suchen.
+api.name: Name
+api.made: Erzeugt
+api.new: Token erzeugen
+api.revoke: Widerrufen
+api.none: Noch kein Token.
+api.keep: Ein neues Passwort widerruft diese Zugänge nicht.
+api.once: Das Token steht nur jetzt hier. Kopiere es.
 signin.title: Anmelden
 signin.password: Passwort
 signin.go: Anmelden
@@ -474,6 +487,12 @@ signin.wrong: Das Passwort stimmt nicht.
 signin.none: Es ist noch kein Passwort gesetzt. Setze es auf dem Server mit „kontor password“.
 signin.out: Abmelden
 signin.throttled: Zu viele falsche Passwörter in der letzten Viertelstunde. Versuch es später wieder.
+signin.oidc: "Über %s anmelden"
+signin.oidc.nobody: "Über %s darf sich niemand anmelden: Trage in kontor.yaml unter oidc.allowed ein, wer darf."
+signin.oidc.stale: "Diese Anmeldung ist zu alt oder wurde woanders begonnen. Fang noch einmal an."
+signin.oidc.refused: "Dieses Konto darf sich nicht anmelden. Das Protokoll des Servers nennt seine Kennung."
+signin.oidc.throttled: "Zu oft begonnen. Versuch es in einer Viertelstunde noch einmal oder nimm das Passwort."
+signin.oidc.failed: "Die Anmeldung beim Anbieter ging nicht. Versuch es noch einmal; das Protokoll des Servers sagt, woran es lag."
 nav.upkeep: Wartung
 nav.inbox: Eingang
 inbox.background: Kontor sucht im Hintergrund.
@@ -563,6 +582,7 @@ inbox.shelvehint: "Verschieben und Löschen überspringt Ordner mit laufender Vo
 confirm.move: "%s Ordner verschieben?"
 confirm.trash: "%s Ordner in den Papierkorb legen?"
 confirm.undo: Jede Änderung lässt sich unter „Verlauf“ zurücknehmen; nichts wird endgültig gelöscht.
+confirm.lane.auto: "In auto lagert Kontor ein sicheres Buch selbst ein."
 confirm.yesmove: Ja, verschieben
 confirm.yestrash: Ja, in den Papierkorb
 inbox.split: Teilen
@@ -739,7 +759,7 @@ hint.unreadable.text: "Mindestens ein Titel lässt sich nicht lesen. Vorschlag: 
 hint.damaged: Beschädigte Dateien
 hint.damaged.text: "Bei mindestens einem Titel fehlt Ton oder ist verändert, oder die Datei lässt sich nicht lesen. Vorschlag: die Datei neu holen. Bei M4A, M4B und WAV fällt nur ein fehlendes Ende auf; andere Formate als FLAC, MP3, Ogg, Opus, M4A, M4B und WAV prüft Kontor nicht."
 hint.cover: Kein Cover
-hint.cover.text: "Weder Bilddatei noch Bild in den Titeln. Vorschlag: das Cover von MusicBrainz holen."
+hint.cover.text: "Weder Bilddatei noch Bild in den Titeln. Ein Klick aufs Album führt zur Cover-Suche."
 hint.year: Jahr fehlt oder unplausibel
 hint.year.text: "Kein Jahr, oder eines vor 1900. Vorschlag: das Datum aus MusicBrainz übernehmen."
 hint.mixed: Gemischte Formate
@@ -1171,6 +1191,9 @@ arrival.new: neu
 arrival.ready: Vorschau bereit
 arrival.building: Vorschau wird vorbereitet
 arrival.storing: Wird eingelagert
+arrival.moving: Wird verschoben
+arrival.preview.lane: "In preview lagert Kontor nichts selbst ein."
+arrival.lane.move: "Nach %s verschieben"
 arrival.busy: in Arbeit
 arrival.failed: hat nicht geklappt
 arrival.open: Einlagern hängt
@@ -1382,3 +1405,295 @@ originals.why.originals: Mehrere Originale passen zu dem Buch
 originals.why.libraries: Die Bibliotheken sind noch nicht ganz gelesen
 originals.why.backup: Die Originale sind noch nicht gelesen
 originals.why.unread: Eine Datei verschwand beim Lesen
+compare.title: "Mit MusicBrainz abgleichen"
+compare.hint: "Kontor holt den Eintrag und zeigt Feld für Feld, was abweicht. Geschrieben wird erst nach der Vorschau."
+compare.ask: "Abgleichen"
+compare.ask.other: "Diesen Eintrag holen"
+compare.other: "Anderes Release"
+compare.release: "Adresse oder ID bei MusicBrainz"
+compare.noid: "Dieses Album nennt keinen Eintrag bei MusicBrainz."
+compare.waiting: "Kontor fragt MusicBrainz."
+compare.entry: "Eintrag bei MusicBrainz"
+compare.unfit: "Die Titel passen nicht zu diesem Eintrag. Nichts wird vorgeschlagen."
+compare.lacking: "Titel des Eintrags ohne Datei: %s"
+compare.take: "Nehmen"
+compare.alike: "Nichts weicht ab."
+compare.same: "Gleich (%s)"
+compare.nothing: "Nichts ausgewählt."
+compare.gone: "MusicBrainz hat unter dieser ID kein Release."
+compare.failed: "MusicBrainz hat nicht geantwortet: %s"
+compare.guard: "Schutz"
+compare.kept: "geschützt"
+compare.kept.title: "Geschützt"
+compare.protect: "Schützen"
+compare.free: "Freigeben"
+tagrules.title: "Tag-Regeln"
+tagrules.sub: "Beim Ausprobieren wird nichts geändert."
+tagrules.text: "Regeln, wie unter tags in kontor.yaml"
+tagrules.now: "Heute"
+tagrules.then: "Mit diesen Regeln"
+tagrules.albums: "Alben mit diesem Tag"
+tagrules.example: "Zum Beispiel"
+tagrules.none: "Hier stehen die Tags, für die es eine Regel gibt. Noch gibt es keine."
+tagrules.rule.: "ohne Regel"
+tagrules.rule.keep: "nur füllen"
+tagrules.rule.ignore: "nie anfassen"
+tagrules.rule.remove: "immer leeren"
+tagrules.about: "Was die Regeln bewirken"
+tagrules.when: "Sie gelten, wenn Kontor Tags aus MusicBrainz schreibt: beim Einlagern und beim Abgleich. Dateien, die schon da sind, bleiben."
+tagrules.kinds: "keep füllt nur leere Tags, ignore fasst sie nie an, remove leert sie immer."
+tagrules.saving: "Ersetzt wird nur der Abschnitt tags. Die Fassung davor bleibt daneben liegen. Gezählt wird am ersten Titel je Album."
+tagrules.unread: "Diese Seite kann die Regeln in kontor.yaml nicht lesen: Eine Einstellung dort ist falsch, oder der Abschnitt tags ist ungewöhnlich geschrieben. Hier stehen die Regeln, die Kontor gerade benutzt; speichern geht nicht."
+
+lyrics.title: Liedtexte
+lyrics.edit: Liedtext ändern
+lyrics.search: Liedtexte suchen
+lyrics.search.one: Suchen
+lyrics.found: Gefunden
+lyrics.sure: sicher
+lyrics.unsure: unsicher
+lyrics.noalbum: Album unbekannt
+lyrics.nolength: Länge unbekannt
+lyrics.look: Text ansehen
+lyrics.write: Angehakte schreiben
+lyrics.waiting: "Wird bearbeitet."
+lyrics.readonly: Der Nur-Lesen-Schalter ist an. Es wird nichts geschrieben.
+lyrics.tag: Nur im Tag
+lyrics.none: Nichts gefunden
+lyrics.failed: "Ohne Antwort: %s"
+lyrics.sung: Mit Gesang
+lyrics.album.silent: Album ist instrumental
+lyrics.album.sung: Markierungen entfernen
+lyrics.undo: Letzte Änderung zurücknehmen
+lyrics.stale: Die Liedtexte wurden inzwischen geändert.
+lyrics.skipped: Nicht alle wurden geschrieben. Ihre Dateien haben sich geändert.
+lyrics.unclear: Manche Dateien bleiben. Ihr Zeichensatz ist nicht eindeutig.
+lyrics.fixed: "%s kann Kontor nicht ändern."
+lyrics.becomes: "Aus %s wird %s."
+lyrics.new: "Neue Datei: %s"
+lyrics.text: Zeilen, mit Zeiten wie [01:23.45]
+lyrics.shift: Verschieben um Sekunden
+lyrics.from: Zeilen ab
+lyrics.to: bis
+lyrics.preview: Vorschau
+lyrics.save: Schreiben
+lyrics.wrong: Sekunden oder Zeiten sind nicht lesbar.
+lyrics.same: Nichts ändert sich.
+lyrics.flaw.unreadable: "Zeile %s hat eine unlesbare Zeit: %s"
+lyrics.flaw.order: "Zeile %s steht vor der vorigen Zeit: %s"
+lyrics.plain.title: Liedtexte als .txt
+lyrics.plain.sub: Umwandeln in .lrc
+lyrics.plain.write: Angehakte umwandeln
+lyrics.plain.none: Keine .txt neben einem Titel.
+lyrics.plain.part: "%s von %s Alben. Nach dem Umwandeln folgen die nächsten."
+lyrics.plain.unclear: Zeichensatz unklar, bleibt
+hint.nolyrics: Ohne Liedtext
+hint.nolyrics.text: "Mindestens ein Titel mit Gesang hat keinen Liedtext. Vorschlag: suchen, oder als instrumental markieren."
+pick.start: Auswählen
+pick.done: Auswählen beenden
+pick.pick: Wählen
+pick.picked: Gewählt
+pick.count: "%s Alben ausgewählt"
+pick.count.one: "1 Album ausgewählt"
+pick.only: Nur Gewählte zeigen
+pick.all: Alle zeigen
+pick.clear: Auswahl aufheben
+pick.found: "Alle %s wählen"
+pick.found.one: "1 Album wählen"
+pick.unfound: "Alle %s abwählen"
+pick.unfound.one: "1 Album abwählen"
+many.title: Durchgang
+many.none: Hier erscheint die Vorschau, wenn du viele Alben änderst.
+many.reading: Kontor liest die gewählten Alben.
+many.planning: Kontor rechnet die Vorschau.
+many.mixed: verschieden
+many.clear: bei allen leeren
+many.empty: "Ein Feld, das du leerst, wird entfernt; ein verschiedenes bleibt ohne Eingabe, wie es ist."
+many.other: Anderes Tag setzen oder leeren
+many.albums: "%s Alben werden geändert."
+many.albums.one: "1 Album wird geändert."
+many.unchanged: "%s bleiben, wie sie sind."
+many.unchanged.one: "1 bleibt, wie es ist."
+many.moved: "%s Alben gehörten dann in einen anderen Ordner. Umziehen kannst du danach."
+many.moved.one: "1 Album gehörte dann in einen anderen Ordner. Umziehen kannst du danach."
+many.movable: "%s Alben gehören jetzt in einen anderen Ordner."
+many.movable.one: "1 Album gehört jetzt in einen anderen Ordner."
+many.folder: anderer Ordner
+many.each: Je Album
+many.undo: "Der Verlauf nimmt den ganzen Durchgang wieder zurück."
+many.of: "%s von %s Alben"
+many.done: Fertig.
+many.sum: "Geschrieben: %s von %s Alben."
+many.back.sum: "Zurückgenommen: %s von %s Alben."
+many.back.warn: "Jedes Album kommt in den Zustand vor dem Durchgang. Was du seitdem geändert hast, bleibt, mit Grund."
+many.why.changed: "seit der Vorschau geändert"
+many.why.trash: "die alte Datei liegt nicht mehr im Papierkorb"
+many.why.failed: "nicht möglich:"
+history.run.wish.tags: Tags vieler Alben ändern
+history.run.one.tags: Tags von 1 Album geändert
+history.run.done.tags: "Tags von %s Alben geändert"
+pick.albums: "%s Alben"
+pick.albums.one: "1 Album"
+spell.title: Schreibweisen
+spell.sub: "Gleiche Namen, verschieden geschrieben. Du wählst den gültigen."
+spell.artist: Künstler
+spell.genre: Genres
+spell.reading: Kontor vergleicht die Namen.
+spell.none: Hier erscheinen Namen, die verschieden geschrieben sind.
+spell.found: "%s Gruppen"
+spell.found.one: "1 Gruppe"
+spell.tracks: "%s Titel"
+spell.tracks.one: "1 Titel"
+spell.several: verschiedene Künstler bei MusicBrainz
+spell.other: Andere Schreibweise
+spell.apart: Nicht zusammenführen
+pictures.cover: "Cover"
+pictures.artist: "Künstlerbild"
+pictures.preview: "Noch ist nichts geschrieben"
+pictures.gone: "In den Papierkorb:"
+pictures.tracks: "Titel, die ihr Bild im Inneren verlieren: %s"
+pictures.write: "Bild schreiben"
+pictures.done: "Die letzte Änderung der Bilder lässt sich zurücknehmen."
+pictures.looking: "Kontor sucht."
+pictures.look: "Cover suchen"
+pictures.look.artist: "Vorhandene Bilder suchen"
+pictures.ask: "Vorschau zeigen"
+pictures.none: "Kein Bild gefunden. Du kannst ein eigenes hochladen."
+pictures.own: "Eigenes Bild"
+pictures.upload: "Hochladen"
+pictures.again: "Anderes Bild wählen"
+pictures.keep: "So lassen"
+pictures.disc: "CD %s"
+pictures.disc.choose: "Welches Bild zu dieser CD gehört, ist nicht klar."
+pictures.whole: "ganz ansehen"
+pictures.same: "Dieses Bild liegt schon dort."
+pictures.noplace: "Dieser Künstler hat keinen eigenen Ordner. Für ein Bild muss artist_images in kontor.yaml stehen."
+pictures.refused.bild: "Das ist kein JPEG, PNG oder WebP bis 20 MB und 64 Megapixel."
+pictures.refused.wahl: "Wähle zuerst ein Bild."
+pictures.missed.caa: "Das Cover Art Archive hat nicht richtig geantwortet. Such noch einmal, oder frag Deezer."
+pictures.missed.deezer: "Deezer hat nicht richtig geantwortet. Such später noch einmal."
+pictures.source.caa: "Cover Art Archive"
+pictures.source.deezer: "Deezer"
+pictures.source.folder: "Im Ordner"
+pictures.source.embedded: "In einem Titel"
+pictures.source.upload: "Hochgeladen"
+pictures.source.there: "Vorhanden"
+deed.done.cover: "Cover von %s ersetzt"
+deed.wish.cover: "Cover von %s ersetzen"
+deed.done.artist: "Bild von %s ersetzt"
+deed.wish.artist: "Bild von %s ersetzen"
+pictures.deezer: "Bei Deezer suchen"
+pictures.changed: "Das Bild ist nicht mehr so da. Such noch einmal."
+pictures.left: "Nicht behalten, weil zusammen höchstens 60 MB aufgehoben werden: %s Bilder."
+pictures.refused.voll: "Zusammen mit den anderen Bildern wäre das mehr als 60 MB."
+pair.title: Titel zuordnen
+pair.start: Titel zuordnen
+pair.used: Deine Zuordnung ansehen oder ändern
+pair.hint: Sag je Datei, welcher Titel sie ist. Was nicht dazugehört, bleibt im Eingang.
+pair.file: Datei
+pair.track: Titel im Album
+pair.for: Titel für %s
+pair.open: Bitte wählen
+pair.notpart: gehört nicht dazu
+pair.heard: "Klingt wie %s"
+pair.reading: Kontor liest Dateien und Album.
+pair.none: Noch nichts gelesen.
+pair.again: Dateien lesen
+pair.expired: Deine Zuordnung gilt nicht mehr, der Ordner hat sich geändert.
+pair.drop: Zuordnung verwerfen
+pair.unchosen: Sag für jede Datei, welcher Titel sie ist oder dass sie nicht dazugehört.
+pair.twice: Ein Titel ist zweimal gewählt.
+pair.nothing: Keine Datei gehört dazu.
+inbox.label.unpaired: Zuordnung gilt nicht mehr
+inbox.namesake: In diesem Ordner liegt inzwischen ein anderes Album gleichen Namens. Mach eine neue Vorschau, dann bekommt dieses einen Zusatz.
+inbox.left.out: Diese Dateien blieben hier, du hast sie nicht zum Album genommen.
+inbox.left.join: Diese Dateien blieben hier, weil du sie weggelassen hast oder die Bibliothek sie schon hat.
+pair.bad.folder: Kontor kann die Dateien im Ordner nicht lesen.
+pair.bad.release: MusicBrainz hat unter dieser ID kein Album mit Titeln.
+pair.bad.later: MusicBrainz antwortet gerade nicht. Versuch es später noch einmal.
+lyrics.many.hint: "Sucht für Titel ohne Liedtext. Sichere Funde schreibst du zusammen, unsichere auf der Seite des Albums."
+lyrics.many.write: "%s sichere Texte schreiben"
+lyrics.many.write.one: 1 sicheren Text schreiben
+history.run.wish.lyrics: Liedtexte vieler Alben schreiben
+history.run.one.lyrics: Liedtexte von 1 Album geschrieben
+history.run.done.lyrics: "Liedtexte von %s Alben geschrieben"
+
+hint.loudness: Lautheit fehlt
+hint.loudness.text: "Einigen oder allen Titeln fehlt ein Lautheitswert (ReplayGain, bei Opus R128). Vorschlag: nachberechnen, ansehen, schreiben."
+loud.title: Lautheit
+loud.album: Lautheit berechnen
+loud.all: Für alle berechnen
+loud.write: "%s Alben schreiben"
+loud.measuring: "%s von %s Titeln gemessen"
+loud.writing: "%s von %s Alben geschrieben"
+loud.sum: "Vorschau bereit: %s · geschrieben: %s · stimmt schon: %s"
+loud.state: Stand
+loud.state.waiting: wartet
+loud.state.ready: Vorschau bereit
+loud.state.same: stimmt schon
+loud.state.written: geschrieben
+loud.state.failed: Fehler
+loud.preview: Vorschau
+loud.unread: "Nicht lesbar, daher kein Albumwert:"
+loud.none: "Hier erscheint, was beim Berechnen der Lautheit herauskommt."
+loud.off: "Zurzeit nicht möglich: „nur lesen“ oder ffmpeg fehlt."
+loud.about: Messen und Schreiben
+loud.sub: "Das Messen liest nur. Geschrieben werden allein die Lautheits-Angaben, der Klang bleibt."
+loud.undo: "Zurücknehmen im Verlauf."
+doubles.title: Doppelte Titel
+doubles.count: "Gruppen: %s"
+doubles.printed: "%s von %s Dateien erfasst (nachts, check_hours in kontor.yaml)."
+doubles.noprogram: "Ohne fpcalc wird nichts erfasst."
+doubles.sampler: Auch auf einem Sampler
+doubles.bitrate: Bitrate
+doubles.none: "Hier erscheinen Titel, die gleich klingen."
+doubles.hidden: "Ausgeblendet: %s"
+doubles.unhide: Wieder einblenden
+doubles.about: Vergleich nach Klang
+doubles.sub: "Verglichen wird die erste halbe Minute, bei ähnlicher Länge, auch über Formate und Tags hinweg. Kontor löscht hier nichts."
+doubles.local: "Alles bleibt auf diesem Rechner."
+move.title: Umziehen
+move.show: Umzug ansehen
+move.ticked: Gewählte ansehen
+move.kind: Alle dieser Art ansehen
+move.rules: Alben, die nicht den Pfadregeln folgen, kannst du umziehen.
+move.go: Umziehen
+move.albums: "%s Alben ziehen um."
+move.albums.one: "1 Album zieht um."
+move.names: nur Dateinamen
+move.tracks: "%s Titel"
+move.tracks.one: "1 Titel"
+move.words: "%s Liedtexte"
+move.words.one: "1 Liedtext"
+move.others: "%s weitere Dateien"
+move.others.one: "1 weitere Datei"
+move.picture: "Künstlerbild zieht mit: %s"
+move.picture.stays: "Künstlerbild bleibt: %s"
+move.left: "%s Alben bleiben, wo sie sind."
+move.left.one: "1 Album bleibt, wo es ist."
+move.left.why: Warum
+move.none: Nichts zieht um.
+move.navidrome: "Navidrome kann nach einem Umzug Wiedergabezahlen verlieren. Sichere vor einem großen Umzug seine Datenbank."
+move.sum: "Umgezogen: %s von %s Alben."
+move.rest: "Ein Umzug ist unterbrochen: %s Alben fehlen."
+move.rest.one: "Ein Umzug ist unterbrochen: 1 Album fehlt."
+move.rest.done: "%s sind umgezogen."
+move.rest.done.one: "1 ist umgezogen."
+move.rest.dropped: "Ein neuer Umzug verwirft den unterbrochenen."
+move.continue: Fortsetzen
+move.drop: Rest verwerfen
+move.look: Ansehen
+many.why.taken: "der neue Ordner ist belegt"
+many.why.shared: "ein anderes Album will denselben Ordner"
+many.why.names: "zwei Dateien hießen gleich, bis auf Groß und Klein oder die Unicode-Form"
+many.why.spelling: "ein Ordner ist schon anders geschrieben da"
+many.why.long: "der Pfad wäre zu lang"
+many.why.tags: "die Tags reichen nicht für den Pfad"
+many.why.unread: "ein Titel ist nicht lesbar"
+many.why.stale: "die Dateien sind anders als zuletzt gelesen; erst neu einlesen"
+many.why.nested: "darin liegt ein weiteres Album"
+many.why.root: "die Dateien liegen direkt in der Bibliothek"
+many.why.inside: "der neue Ordner läge im alten"
+many.why.split: "die Regeln verteilen die Titel auf mehrere Ordner"
+many.why.files: "eine Datei lässt sich nicht verschieben"
+many.why.onefolder: "auf dieser Platte sind alter und neuer Name derselbe Ordner"

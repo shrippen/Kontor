@@ -192,37 +192,33 @@ func TestFixTextsLeft(t *testing.T) {
 	}
 }
 
-// The owner wants no book touched that names no author, whatever its folder
-// says, or whose place is another's.
-func TestFixTextsPlaced(t *testing.T) {
-	w, begin := fixable(t, map[string]string{"A": "\xfc", "B": "\xfc", "C": "\xfc", "D": "\xfc", "E": "\xfc", "F": "\xfc", "G": "\xfc"})
-	picks := w.picks(t)
-	if len(picks) != 7 {
-		t.Fatalf("%+v", picks)
-	}
+// The text of a book whose folder cannot move is saved too (owner, #125): it
+// names no author, its tags tell no place, or that place is another's. No
+// folder moves for it.
+func TestFixTextsUnmoved(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc", "B": "\xfc", "C": "\xfc", "D": "\xfc"})
 	testkit.Audio(t, w.annPath("B/a.m4b"), model.Tags{"ALBUM": {"B"}})
 	testkit.Audio(t, w.annPath("C/a.m4b"), model.Tags{"ARTIST": {"Ann"}})
 	testkit.Audio(t, w.annPath("x/a.m4b"), model.Tags{"ALBUM": {"D"}, "ARTIST": {"Ann"}})
 	w.rescan(t)
-	if got := w.left(t); got != "B author, C place, D taken, " {
-		t.Error(got)
+	picks := w.picks(t)
+	if got := w.left(t); got != "" || len(picks) != 4 {
+		t.Fatalf("left %q, offered %+v", got, picks)
 	}
 
-	// Each is looked at again when it is picked and before it is saved: here
-	// the tags of E and F change, and a scan finds a book that belongs to G.
+	// Tags that change while the run waits do not matter to a text.
 	if err := w.AskTexts(novels, picks); err != nil {
 		t.Fatal(err)
 	}
-	testkit.Audio(t, w.annPath("E/a.m4b"), model.Tags{"ALBUM": {"E"}})
-	testkit.Audio(t, w.annPath("F/a.m4b"), model.Tags{"ALBUM": {"Other"}, "ARTIST": {"Ann"}})
-	entry := book(t, w.Service, "Ann/x")
-	entry.Folder, entry.Title = "Ann/y", "G"
-	if err := w.shelves[novels].Books.Put(entry); err != nil {
-		t.Fatal(err)
-	}
+	testkit.Audio(t, w.annPath("A/a.m4b"), model.Tags{"ALBUM": {"Other"}})
 	begin()
-	if got := w.ended(t); got != "1 of 7, B author, C place, D taken, E author, F changed, G taken" {
+	if got := w.ended(t); got != "4 of 4" {
 		t.Error(got)
+	}
+	for _, title := range []string{"A", "B", "C", "D"} {
+		if got, err := os.ReadFile(w.annPath(title + "/desc.txt")); err != nil || string(got) != "ü" {
+			t.Errorf("%s: %q %v", title, got, err)
+		}
 	}
 }
 

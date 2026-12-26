@@ -2,6 +2,7 @@ package change
 
 import (
 	"path"
+	"slices"
 	"strings"
 
 	"kontor/internal/model"
@@ -23,6 +24,8 @@ const (
 	DeedText   Deed = "text"   // a text of a book is saved anew
 	DeedMove   Deed = "move"   // a book goes to another folder
 	DeedUndo   Deed = "undo"   // it takes back one that is no longer known
+	DeedCover  Deed = "cover"  // pictures of an album are replaced
+	DeedArtist Deed = "artist" // or the picture of an artist
 )
 
 // DeedOf says what a change does. For an undo ask about the change it undoes.
@@ -38,9 +41,14 @@ func DeedOf(c model.Change) Deed {
 	case model.ChangeEdit:
 		return edited(c)
 	case model.ChangeText:
+		if c.Library == model.MusicLibrary {
+			return DeedLyrics // the only texts of the music
+		}
 		return DeedText
 	case model.ChangeMove:
 		return DeedMove
+	case model.ChangePicture:
+		return pictured(c)
 	}
 	return DeedUndo
 }
@@ -83,6 +91,18 @@ func edited(c model.Change) Deed {
 		return DeedLyrics
 	}
 	return DeedTags
+}
+
+// pictured tells the picture of an artist from those of an album.
+func pictured(c model.Change) Deed {
+	artist := func(step model.Step) bool {
+		return step.To.Root == model.RootArtists || step.From.Root == model.RootArtists ||
+			model.IsArtistPicture(step.To.Rel) || model.IsArtistPicture(step.From.Rel)
+	}
+	if slices.ContainsFunc(c.Steps, artist) {
+		return DeedArtist
+	}
+	return DeedCover
 }
 
 // Lane is the lane a change puts an inbox folder in, "" for all else.

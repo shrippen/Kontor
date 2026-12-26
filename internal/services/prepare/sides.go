@@ -3,7 +3,6 @@ package prepare
 import (
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"kontor/internal/model"
@@ -11,14 +10,20 @@ import (
 	"kontor/internal/wrkit"
 )
 
-// Lyrics come along per track, cue sheets and logs per album (E-14).
+// Lyrics come along per track, cue sheets and logs per album (E-14). The
+// lyrics are all Navidrome reads (A-15).
 var (
-	lyricExts = map[string]bool{".lrc": true, ".elrc": true}
+	lyricExts = setOf(model.LyricExts)
 	albumExts = map[string]bool{".cue": true, ".log": true}
 )
 
-// coverNames are the names of a cover file, best first (A-15).
-var coverNames = []string{"cover", "folder", "front"}
+func setOf(names []string) map[string]bool {
+	out := map[string]bool{}
+	for _, name := range names {
+		out[name] = true
+	}
+	return out
+}
 
 // sideFile is a file of the folder that comes along, and where it goes.
 type sideFile struct {
@@ -94,31 +99,22 @@ func hasCover(come []sideFile) bool {
 	return false
 }
 
-// coverRank is the place in coverNames of a picture file, by its name, or -1.
-func coverRank(name string) int {
-	ext := path.Ext(name)
-	if !model.PictureExts[strings.ToLower(ext)] {
-		return -1
-	}
-	return slices.Index(coverNames, strings.ToLower(strings.TrimSuffix(path.Base(name), ext)))
-}
-
-// bestCover finds the picture that becomes the cover: by name in the order
-// of coverNames, in the folder itself before a disc folder.
+// bestCover finds the picture that becomes the cover: by name, best first
+// (model.CoverRank), in the folder itself before a disc folder.
 func bestCover(others []model.File, dirs map[string]bool) (model.File, bool) {
 	var best model.File
-	bestRank, bestDepth := len(coverNames), 0
+	bestRank, bestDepth, found := 0, 0, false
 	for _, file := range others {
 		name := filepath.ToSlash(file.Name)
-		rank := coverRank(name)
+		rank := model.CoverRank(name)
 		if rank < 0 || !dirs[path.Dir(name)] {
 			continue
 		}
 		depth := strings.Count(name, "/")
-		if rank > bestRank || (rank == bestRank && depth >= bestDepth) {
+		if found && (rank > bestRank || (rank == bestRank && depth >= bestDepth)) {
 			continue
 		}
-		best, bestRank, bestDepth = file, rank, depth
+		best, bestRank, bestDepth, found = file, rank, depth, true
 	}
-	return best, bestRank < len(coverNames)
+	return best, found
 }

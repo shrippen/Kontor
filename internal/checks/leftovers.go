@@ -7,14 +7,21 @@ import (
 	"kontor/internal/model"
 )
 
-// leftoverExts are what a move leaves behind: lyrics, pictures, notes,
-// rip logs. A file of any other kind may be music Kontor cannot read
+// leftoverExts are what a move leaves behind: lyrics (model.LyricExts),
+// pictures, notes, rip logs. A file of any other kind may be music Kontor cannot read
 // (.dsf, .mka), so its folder is never proposed.
-var leftoverExts = map[string]bool{
-	".lrc": true, ".elrc": true, ".txt": true, ".nfo": true, ".log": true, ".cue": true,
+var leftoverExts = withLyrics(map[string]bool{
+	".nfo": true, ".log": true, ".cue": true,
 	".m3u": true, ".m3u8": true, ".pdf": true, ".yml": true, ".directory": true, ".db": true,
 	".jpg": true, ".jpeg": true, ".png": true, ".webp": true, ".gif": true, ".bmp": true,
 	".sfv": true, ".md5": true, ".accurip": true, ".ini": true,
+})
+
+func withLyrics(exts map[string]bool) map[string]bool {
+	for _, ext := range model.LyricExts {
+		exts[ext] = true
+	}
+	return exts
 }
 
 // Leftovers counts what is left of moved albums: the files of folders

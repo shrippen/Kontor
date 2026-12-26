@@ -18,7 +18,9 @@ const (
 	ChangeEdit   ChangeKind = "edit"   // tags of an album changed where it lies
 	ChangeText   ChangeKind = "text"   // a text file of a book written anew where it lies
 	ChangeMove   ChangeKind = "move"   // a book moved to another folder of its library
-	ChangeUndo   ChangeKind = "undo"
+	// ChangePicture puts pictures of an album or an artist in place (C-01, C-02, C-04).
+	ChangePicture ChangeKind = "picture"
+	ChangeUndo    ChangeKind = "undo"
 )
 
 // ChangeOrigin says who asked for a change.
@@ -82,7 +84,12 @@ type Change struct {
 	Undoes  int64  // the change this one takes back, or 0
 	Created time.Time
 	Run     int64 // the run of many it was made in, as its library counts them, or 0
-	Steps   []Step
+	// Proposed marks a change that writes what MusicBrainz proposes for an
+	// album that is there: an edit from a comparison, a replacement or
+	// completion. Spared are the protected fields (T-03) it was planned around.
+	Proposed bool
+	Spared   []string
+	Steps    []Step
 }
 
 // Preview is what says whether the planned import of a folder still holds.

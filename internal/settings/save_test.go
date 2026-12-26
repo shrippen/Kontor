@@ -195,3 +195,32 @@ func TestSaveSectionLink(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// "tags:" is written like "paths:", also into a file without it (S-05).
+func TestSaveTagSection(t *testing.T) {
+	for name, file := range map[string]string{"with": "inbox: /in\ntags:\n  keep: [A]\n# c\nlyrics: true\n", "without": "inbox: /in\n"} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, FileName)
+		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		section, err := ReadTagSection(dir)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		if err := SaveTagSection(dir, "remove: [B]", section.Stamp, time.Now()); err != nil {
+			t.Fatal(name, err)
+		}
+		got, err := ReadTagSection(dir)
+		if data, _ := os.ReadFile(path); err != nil || got.Text != "tags:\n  remove: [B]\n" || !strings.HasPrefix(string(data), "inbox: /in\n") ||
+			name == "with" && !strings.HasSuffix(string(data), "# c\nlyrics: true\n") {
+			t.Errorf("%s: %q, %v", name, data, err)
+		}
+		if err := SaveTagSection(dir, "remove: [C]", section.Stamp, time.Now().Add(time.Second)); !errors.Is(err, ErrOutdated) {
+			t.Errorf("%s: outdated: %v", name, err)
+		}
+		if err := SaveTagSection(dir, "paths: {}", got.Stamp, time.Now().Add(time.Second)); err == nil {
+			t.Errorf("%s: saved another section", name)
+		}
+	}
+}
