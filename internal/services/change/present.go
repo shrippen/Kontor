@@ -6,6 +6,7 @@ import (
 	"kontor/internal/files"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/repos"
 )
 
 // Present makes sure the library is there and not the empty mount point of its
@@ -15,18 +16,17 @@ import (
 // A trash is no proof: one may have been made in the mount point. Only of a
 // library that never got a mark it has to do, if that is empty.
 func (s *Service) Present() error {
-	known, err := s.marks.Get()
-	if err != nil {
-		return err
-	}
 	found, err := s.writer.Mark()
 	if err != nil {
 		return err
 	}
-	if known != "" {
-		if found != known {
-			return absent(ErrLibrary)
-		}
+	is, err := s.marks.Check(found)
+	switch {
+	case err != nil:
+		return err
+	case is == repos.LibraryOther:
+		return absent(ErrLibrary)
+	case is == repos.LibraryKnown:
 		return nil
 	}
 
