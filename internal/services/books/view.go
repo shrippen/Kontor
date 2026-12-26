@@ -159,7 +159,7 @@ func fold(name string) string { return strings.ToLower(norm.NFC.String(name)) }
 
 // seriesKey is what the volumes of one series share, however its name is
 // typed: "Möwe " and "möwe" are one.
-func seriesKey(name string) string { return oneName(strings.TrimSpace(name)) }
+func seriesKey(name string) string { return model.AnyCaseForm(strings.TrimSpace(name)) }
 
 // leading is the number a part starts with: "1.25" of "1.25-2".
 var leading = regexp.MustCompile(`^\d+(\.\d+)?`)
@@ -194,7 +194,7 @@ func sumSeries(books []model.BookEntry) map[string]seriesSum {
 		if spelt[key] == nil {
 			spelt[key] = map[string]int{}
 		}
-		spelt[key][sameName(strings.TrimSpace(book.Series[0].Name))]++
+		spelt[key][model.FolderForm(strings.TrimSpace(book.Series[0].Name))]++
 	}
 
 	out := map[string]seriesSum{}
