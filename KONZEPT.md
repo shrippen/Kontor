@@ -39,7 +39,7 @@ Kleinkunst. Der Warteplatz ist deshalb eine Hauptfunktion.
 |---|---|
 | Unterbau | wrtag statt beets. Reines Go, kein Python im Kern |
 | Lizenz | GPL-3.0, folgt aus wrtag |
-| Sichtbarkeit | vorerst privat |
+| Sichtbarkeit | öffentlich seit 26.12.2026 |
 | Ordner der Inbox | siehe nächster Abschnitt |
 
 ## Eingang

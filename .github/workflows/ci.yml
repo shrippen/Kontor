@@ -25,7 +25,9 @@ env:
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
 jobs:
+  # Gitea would run this file too, if Actions were on there.
   test:
+    if: github.server_url == 'https://github.com'
     timeout-minutes: 45
     runs-on: ubuntu-latest
     outputs:
@@ -81,7 +83,7 @@ jobs:
   # stale "pending".
   report:
     needs: test
-    if: always()
+    if: always() && github.server_url == 'https://github.com'
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
@@ -164,7 +166,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       # Keyless signature via GitHub OIDC; verify with
-      # cosign verify ghcr.io/shrippen/Kontor@<digest> \
+      # cosign verify ghcr.io/shrippen/kontor@<digest> \
       #   --certificate-identity-regexp 'github.com/shrippen/Kontor' \
       #   --certificate-oidc-issuer https://token.actions.githubusercontent.com
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3

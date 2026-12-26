@@ -161,7 +161,7 @@ Schreiben in die Datenbank von Navidrome, Umgehen von Cloudflare oder Kopierschu
 |---|---|
 | Name | Kontor |
 | Unterbau | wrtag, Go |
-| Sichtbarkeit | vorerst privat; GPL-3.0 |
+| Sichtbarkeit | öffentlich seit 26.12.2026; GPL-3.0 |
 | `auto` | importiert selbst, wenn die Übereinstimmung hoch genug ist |
 | `bootleg` | unverändert einlagern |
 | `prepare` | Warteplatz |

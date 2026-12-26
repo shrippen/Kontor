@@ -47,5 +47,6 @@ the plan in `KONZEPT.md`, the requirements in `LASTENHEFT.md`.
 
 - CI runs on the GitHub mirror (`.github/workflows/ci.yml`, since 26.12.2026) and reports back to
   Gitea as the commit status `github / test`; the merge waits for it. No status yet means wait.
+  Actions stay off in the Gitea repository: it would run the same file.
 - The mirror is public: no private data in files, branches or commit messages.
 - The image goes to `ghcr.io/shrippen/kontor` only.
