@@ -3,7 +3,6 @@ package inbox
 import (
 	"context"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"log/slog"
 	"path"
@@ -16,10 +15,10 @@ import (
 )
 
 // ErrNoSplit means the search knows fewer than two albums in the folder.
-var ErrNoSplit = errors.New("fewer than two albums to split the folder into")
+var ErrNoSplit = model.Unavailable("fewer than two albums to split the folder into")
 
 // ErrMoved means the folder is no longer what the owner was shown.
-var ErrMoved = errors.New("the folder changed since it was searched")
+var ErrMoved = model.Unavailable("the folder changed since it was searched")
 
 // Splitting is what a split would do with a folder of several albums, as
 // the owner is told before it is asked for.

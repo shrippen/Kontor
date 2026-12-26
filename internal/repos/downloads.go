@@ -2,7 +2,6 @@ package repos
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -13,7 +12,7 @@ import (
 )
 
 // ErrNoDownload means there is no download with this number.
-var ErrNoDownload = errors.New("there is no such download")
+var ErrNoDownload = model.NotFound("there is no such download")
 
 // Downloads holds what the plugins are to fetch.
 type Downloads struct{ db *sql.DB }

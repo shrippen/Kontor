@@ -5,7 +5,6 @@ package web
 import (
 	"compress/gzip"
 	"embed"
-	"errors"
 	"html/template"
 	"io"
 	"io/fs"
@@ -19,11 +18,9 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/books"
-	"kontor/internal/services/change"
 	"kontor/internal/services/fetch"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
-	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/services/menu"
 	"kontor/internal/services/waiting"
@@ -230,24 +227,16 @@ func (s *server) count(v *view) {
 	v.Menu, v.Counted = counts, true
 }
 
+// statusOf answers each kind of error of a service; one without a kind is a 500.
+var statusOf = map[model.Kind]int{
+	model.KindNotFound:    http.StatusNotFound,
+	model.KindBadInput:    http.StatusBadRequest,
+	model.KindUnavailable: http.StatusConflict,
+}
+
 func (s *server) fail(w http.ResponseWriter, err error) {
-	if errors.Is(err, fetch.ErrNoDownload) || errors.Is(err, fetch.ErrNoPlugin) || errors.Is(err, watch.ErrNoRelease) {
-		http.Error(w, err.Error(), http.StatusNotFound)
-		return
-	}
-	if errors.Is(err, library.ErrNoAlbum) || errors.Is(err, library.ErrNoFolder) || errors.Is(err, books.ErrNoLibrary) || errors.Is(err, books.ErrNoBook) || errors.Is(err, history.ErrNoChange) || errors.Is(err, waiting.ErrNoFolder) {
-		http.Error(w, err.Error(), http.StatusNotFound)
-		return
-	}
-	switch {
-	case errors.Is(err, waiting.ErrDraft), errors.Is(err, books.ErrDraft), errors.Is(err, waiting.ErrAddress), errors.Is(err, fetch.ErrEmpty), errors.Is(err, fetch.ErrAddress), errors.Is(err, fetch.ErrLong), errors.Is(err, watch.ErrID), errors.Is(err, watch.ErrSince), errors.Is(err, watch.ErrChoice), errors.Is(err, watch.ErrQuery), errors.Is(err, library.ErrTagName), errors.Is(err, inbox.ErrNoFolder), errors.Is(err, inbox.ErrNoRelease), errors.Is(err, inbox.ErrNoLane), errors.Is(err, inbox.ErrSource):
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	case errors.Is(err, books.ErrReadOnly), errors.Is(err, books.ErrNotNow), errors.Is(err, books.ErrNoPlan), errors.Is(err, books.ErrOffer), errors.Is(err, books.ErrProblem), errors.Is(err, waiting.ErrReadOnly), errors.Is(err, waiting.ErrNoDraft), errors.Is(err, waiting.ErrNoDiscogs), errors.Is(err, library.ErrNoSave), errors.Is(err, inbox.ErrReadOnly), errors.Is(err, inbox.ErrFull), errors.Is(err, inbox.ErrNoPlan), errors.Is(err, inbox.ErrNoShelve), errors.Is(err, inbox.ErrNoThere), errors.Is(err, inbox.ErrNested), errors.Is(err, inbox.ErrInside), errors.Is(err, inbox.ErrNoSplit), errors.Is(err, inbox.ErrMoved), errors.Is(err, change.ErrOccupied),
-		errors.Is(err, library.ErrReadOnly), errors.Is(err, library.ErrStale), errors.Is(err, library.ErrNoEdit),
-		errors.Is(err, history.ErrReadOnly), errors.Is(err, history.ErrNotNow), errors.Is(err, jobs.ErrFull),
-		errors.Is(err, fetch.ErrReadOnly), errors.Is(err, fetch.ErrBusy), errors.Is(err, fetch.ErrNotNow), errors.Is(err, fetch.ErrNoKey), errors.Is(err, fetch.ErrNoHit):
-		http.Error(w, err.Error(), http.StatusConflict)
+	if status, ok := statusOf[model.KindOf(err)]; ok {
+		http.Error(w, err.Error(), status)
 		return
 	}
 	slog.Error("page", "err", err)

@@ -2,7 +2,6 @@ package inbox
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -16,15 +15,15 @@ import (
 // ErrNoThere means the library holds no album the folder could replace:
 // none of its release, none in the folder it would come in, or it is
 // imported or a bootleg.
-var ErrNoThere = errors.New("the library holds no album this folder could replace")
+var ErrNoThere = model.Unavailable("the library holds no album this folder could replace")
 
 // ErrNested means the album to replace has an album of its own in a
 // subfolder: replacing would take that one along.
-var ErrNested = errors.New("the album to replace has another album in a subfolder")
+var ErrNested = model.Unavailable("the album to replace has another album in a subfolder")
 
 // ErrInside means the new album would lie inside the one it replaces or
 // around it: its undo would not find the old place empty.
-var ErrInside = errors.New("the new album would lie inside or around the one it replaces")
+var ErrInside = model.Unavailable("the new album would lie inside or around the one it replaces")
 
 // PreviewMode says what the import of a folder does with an album of the
 // library that is there already (E-10).

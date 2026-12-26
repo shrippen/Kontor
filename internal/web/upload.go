@@ -11,8 +11,6 @@ import (
 	"net/url"
 	"strings"
 
-	"golang.org/x/sys/unix"
-
 	"kontor/internal/services/change"
 	"kontor/internal/services/inbox"
 )
@@ -44,8 +42,7 @@ var uploadWhy = []struct {
 	{inbox.ErrNoMusic, "nomusic"},
 	{change.ErrOccupied, "taken"},
 	{change.ErrUsed, "used"},
-	{unix.ENAMETOOLONG, "badname"},
-	{unix.ENOSPC, "full"},
+	{inbox.ErrNoRoom, "full"},
 }
 
 // upload streams the files of the form into a new folder of the inbox

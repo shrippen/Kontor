@@ -29,13 +29,13 @@ import (
 
 var (
 	// ErrReadOnly means nothing may be handed over now.
-	ErrReadOnly = errors.New("nothing is fetched while read_only is on")
+	ErrReadOnly = model.Unavailable("nothing is fetched while read_only is on")
 	// ErrBusy means the download is just going into the inbox.
-	ErrBusy = errors.New("this download is just going into the inbox")
+	ErrBusy = model.Unavailable("this download is just going into the inbox")
 	// ErrLong means a setting is longer than one may be.
-	ErrLong = errors.New("this setting is too long")
+	ErrLong = model.BadInput("this setting is too long")
 	// ErrNotNow means the download is in no state for this.
-	ErrNotNow = errors.New("this download cannot do that now")
+	ErrNotNow = model.Unavailable("this download cannot do that now")
 )
 
 // ErrNoDownload means there is no download with this number.

@@ -25,17 +25,17 @@ const (
 
 var (
 	// ErrReadOnly means nothing is taken in now: the read-only switch is on.
-	ErrReadOnly = errors.New("storing is off")
+	ErrReadOnly = model.Unavailable("storing is off")
 	// ErrNotNow means a preview or an import of the book waits or runs.
-	ErrNotNow = errors.New("the book is being worked on")
+	ErrNotNow = model.Unavailable("the book is being worked on")
 	// ErrNoPlan means the page showed another preview than the newest.
-	ErrNoPlan = errors.New("not the newest preview of this book")
+	ErrNoPlan = model.Unavailable("not the newest preview of this book")
 	// ErrNoPreview means there is none any more.
 	ErrNoPreview = fmt.Errorf("%w: there is none", ErrNoPlan)
 	// ErrProblem means the folder cannot become one book as it is.
-	ErrProblem = errors.New("this folder is not one book")
+	ErrProblem = model.Unavailable("this folder is not one book")
 	// ErrDraft means a field of the owner cannot be right.
-	ErrDraft = errors.New("a field of the book is wrong")
+	ErrDraft = model.BadInput("a field of the book is wrong")
 	// ErrSeries means the name of the series ends in another number than its part.
 	ErrSeries = fmt.Errorf("%w: a series with two numbers", ErrDraft)
 	// ErrLate means what was typed is not kept: the book leaves the inbox.

@@ -18,7 +18,7 @@ import (
 
 var (
 	// ErrNoLibrary means kontor.yaml names no such library of audiobooks.
-	ErrNoLibrary = errors.New("no such library")
+	ErrNoLibrary = model.NotFound("no such library")
 
 	// ErrNoBook means the library has no book in that folder.
 	ErrNoBook = repos.ErrNoBook

@@ -30,7 +30,7 @@ var (
 	// ErrTaken means another album has the folder.
 	ErrTaken = errors.New("the library has this folder already")
 	// ErrOccupied means the folder a shelved folder would go to is there.
-	ErrOccupied = errors.New("the target folder exists already")
+	ErrOccupied = model.Unavailable("the target folder exists already")
 	// ErrState means the change is not in the state the action needs.
 	ErrState = errors.New("not possible in this state")
 	// ErrImported means another import took these inbox files already.

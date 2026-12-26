@@ -12,7 +12,7 @@ import (
 )
 
 // ErrNoBook means the library has no book in that folder.
-var ErrNoBook = errors.New("no such book")
+var ErrNoBook = model.NotFound("no such book")
 
 // Books is the catalogue of one library of audiobooks: what its last scan
 // found.

@@ -137,6 +137,7 @@ edit, cover, lyrics, moving folders, undo):
 | Change | Touch |
 |---|---|
 | A new page or form | Route and template in `web/`, the logic in the service of its topic |
+| A new error of a service that a page answers | Declared with its kind: `model.NotFound`, `BadInput` or `Unavailable`; the page needs no change. Without a kind it is a 500 |
 | A new command | A case in `cmd/kontor/cli.go` and a line in its usage, the logic in the service of its topic; a way to show a result that pages need too goes into the service (a change: `change.View`) |
 | A new kind of change to music files | A "state wanted" builder in `plan/` with a test, started through `services/change`. A sixth step needs the owner's yes |
 | A new step while taking in an album (genres, key, loudness) | A driver that delivers the values, a field in the "state wanted", the call in `services/inbox` |
