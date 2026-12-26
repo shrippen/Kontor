@@ -207,6 +207,29 @@ var numberCases = map[string]numbered{
 	// Not to be told from the volume, see the limits of the matching.
 	"a bare 1, volume one": {titles: both("Fog"), entry: "Fog (1)", book: "Fog", folder: "Band 1 - 2021 - Fog", sure: true},
 
+	// A single letter of the title or the series counts only with all of it.
+	"a side of a novel": {titles: both("The Fog: A Novel"), entry: "The Fog (A)", book: "The Fog: A Novel", asin: true},
+	"a letter turned":   {titles: both("A Fog"), entry: "Fog A", book: "A Fog", asin: true},
+	"a roman letter":    {titles: both("Saga"), entry: "Saga V", book: "Saga", volume: "5", asin: true},
+	"a plan B":          {titles: both("Plan B"), entry: "Ann Lee - Plan B", book: "Plan B", sure: true},
+	"a robot":           {titles: both("I, Robot"), entry: "I, Robot", book: "I, Robot", sure: true},
+
+	// Names stand in any order, and are told before numbers are read.
+	"Le Guin":            {titles: both("Fog"), entry: "Le Guin, Ursula K. - Fog", book: "Fog", author: "Ursula K. Le Guin", sure: true},
+	"van Vogt":           {titles: both("Fog"), entry: "van Vogt, A. E. - Fog", book: "Fog", author: "A. E. van Vogt", sure: true},
+	"Lee first":          {titles: both("Fog"), entry: "J. K. Lee - Fog", book: "Fog", author: "Lee, J. K.", sure: true},
+	"Lee last":           {titles: both("Fog"), entry: "Lee, J. K. - Fog", book: "Fog", author: "J. K. Lee", sure: true},
+	"a number, no V":     {titles: both("Fog"), entry: "Lee 05 - Fog", book: "Fog", author: "V. Lee", folder: "Band 3 - 2021 - Fog"},
+	"a number, no I":     {titles: both("Fog"), entry: "Fog - Lee - 1", book: "Fog", author: "I. Lee"},
+	"a name, not a book": {titles: both("Fog"), entry: "V. Lee - Fog", book: "Fog 5", author: "V. Lee", asin: true},
+	"a name of one word": {titles: both("Fog"), entry: "Fog Sechs", book: "Fog", author: "Sechs", asin: true},
+	// One sign that fits the book by chance, see the limits of the matching.
+	"a side as initial": {titles: both("Fog"), entry: "Fog - Lee (A)", book: "Fog", author: "A. Lee", sure: true},
+
+	// A number in the name of the author.
+	"Die drei":     {titles: both("Die drei ??? - Folge 12 - Der Nebel"), book: "Die drei ??? - Folge 12 - Der Nebel", author: "Die drei ???", sure: true},
+	"Fünf Freunde": {titles: both("Fünf Freunde im Nebel"), book: "Fünf Freunde im Nebel", author: "Fünf Freunde", sure: true},
+
 	// Discs.
 	"a total without of":  {titles: set("CD %d - 3 Freunde"), book: "Freunde", asin: true},
 	"a number after disc": {titles: set("CD %d - Drei Freunde"), book: "Drei Freunde", sure: true},

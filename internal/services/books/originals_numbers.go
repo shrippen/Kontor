@@ -19,8 +19,9 @@ import (
 //
 // Each source of the original (the title in the tags, the name of the entry) has
 //   - no word the book has less often in its title, series and people, but for a
-//     few harmless ones: "Fog (CD 1)" is not "Fog". A single letter of a name
-//     counts only with all of the name: "Fog (A)" is not "Fog" by "A. B. Lee".
+//     few harmless ones: "Fog (CD 1)" is not "Fog". A single letter counts only
+//     with all of the title, series or name it is of: "Fog (A)" is neither
+//     "A Fog" nor "Fog" by "A. B. Lee".
 //   - numbers that one source of the book has, in its order: the title, the title
 //     with its place in the series, the folder.
 //
@@ -54,9 +55,14 @@ var harmlessWords = wordsOf("band bd folge vol volume book buch nr no episode fa
 // and one letter behind it: "7b" is not "7".
 var wordOrNumber = regexp.MustCompile(`\p{N}+(?:[.,+\-–]\p{N}+)*(?:\p{L}\b)?|\p{L}+`)
 
-// wordsOf are the words and numbers of a text, each number in digits.
+// wordsOf are the words and numbers of a text, as written.
 func wordsOf(text string) []string {
-	words := wordOrNumber.FindAllString(foldForms.Replace(model.AnyCaseForm(text)), -1)
+	return wordOrNumber.FindAllString(foldForms.Replace(model.AnyCaseForm(text)), -1)
+}
+
+// inDigits are the words with each number in digits.
+func inDigits(written []string) []string {
+	words := slices.Clone(written)
 	for i, word := range words {
 		if number, ok := spelledNumbers[word]; ok {
 			words[i] = number
@@ -102,7 +108,8 @@ func wordAt(words []string, i int) string {
 
 // discOf finds the disc a title names, "CD 1" or "1. Audio-CD", and behind it
 // how many there are, "CD 1 of 3", or "". rest is the title without them.
-func discOf(words []string) (no int, total string, rest []string, ok bool) {
+func discOf(written []string) (no int, total string, rest []string, ok bool) {
+	words := inDigits(written)
 	cd := slices.IndexFunc(words, isDisc)
 	if cd < 0 {
 		return 0, "", nil, false
@@ -126,7 +133,7 @@ func discOf(words []string) (no int, total string, rest []string, ok bool) {
 	if word := wordAt(words, to); (word == "of" || word == "von") && isNumber(wordAt(words, to+1)) {
 		total, to = words[to+1], to+2
 	}
-	return no, total, slices.Concat(words[:from], words[to:]), true
+	return no, total, slices.Concat(written[:from], written[to:]), true
 }
 
 // fewestDiscs is what makes a set: one disc alone may be of more.
@@ -154,63 +161,97 @@ func withoutDiscs(said []model.BookSaid) (titles [][]string) {
 	return cut
 }
 
-// namesOf are the whole names of people, the last word also in front as in
-// "Schwab, V. E.", and their longer words.
-func namesOf(people []string) (whole [][]string, long []string) {
-	for _, one := range people {
-		words := wordsOf(one)
-		for _, word := range words {
-			if utf8.RuneCountInString(word) > 1 {
-				long = append(long, word)
+// covered marks the words of each phrase that stands in them as a whole, its
+// words compared in the form given.
+func covered(words []string, phrases [][]string, form func([]string) []string) []bool {
+	out := make([]bool, len(words))
+	for _, phrase := range phrases {
+		for i, n := 0, len(phrase); n > 0 && i+n <= len(words); i++ {
+			if !slices.Equal(form(words[i:i+n]), form(phrase)) {
+				continue
+			}
+			for j := range n {
+				out[i+j] = true
 			}
 		}
-		if last := len(words) - 1; last > 0 {
-			whole = append(whole, words, slices.Concat(words[last:], words[:last]))
-		}
 	}
-	return whole, long
+	return out
 }
 
-// without are the words with each of the names taken out.
-func without(words []string, names [][]string) []string {
-	for _, name := range names {
-		for i := 0; i+len(name) <= len(words); i++ {
-			if slices.Equal(words[i:i+len(name)], name) {
-				words = slices.Concat(words[:i], words[i+len(name):])
-			}
+// anyOrder and asWritten are the forms of names, "Lee, Ann", and of titles.
+func anyOrder(words []string) []string  { return slices.Sorted(slices.Values(words)) }
+func asWritten(words []string) []string { return words }
+
+func isLetter(word string) bool { return utf8.RuneCountInString(word) == 1 && !isNumber(word) }
+
+// bookWords are what a book has to say of an original.
+type bookWords struct {
+	names, titles [][]string // phrases
+	all           []string   // their words
+}
+
+func wordsOfBook(card model.BookEntry, series model.BookSeries) bookWords {
+	var out bookWords
+	for _, name := range slices.Concat(card.Authors, card.Narrators) {
+		words := wordsOf(name)
+		out.all = append(out.all, words...)
+		if len(words) > 1 {
+			out.names = append(out.names, words)
 		}
 	}
-	return words
+	out.titles = [][]string{wordsOf(card.Title), wordsOf(series.Name)}
+	out.all = slices.Concat(out.all, out.titles[0], out.titles[1])
+	return out
+}
+
+// read takes the names out of words, as written, before numbers are read: "V" of
+// "V. E. Schwab" is none. ok is false if a letter is left that no title explains.
+func (b bookWords) read(written []string) (rest []string, ok bool) {
+	named, titled := covered(written, b.names, anyOrder), covered(written, b.titles, asWritten)
+	for i, word := range written {
+		if named[i] {
+			continue
+		}
+		if isLetter(word) && !titled[i] {
+			return nil, false
+		}
+		rest = append(rest, word)
+	}
+	return inDigits(rest), true
 }
 
 // explains says whether all an original says is of the book.
 func explains(from source, card model.BookEntry) bool {
-	whole, long := namesOf(slices.Concat(card.Authors, card.Narrators))
-	named := []string{card.Title}
 	var series model.BookSeries
 	if len(card.Series) > 0 {
 		series = card.Series[0]
-		named = append(named, series.Name)
 	}
-	known := append(wordsOf(strings.Join(named, " . ")), long...)
+	known := wordsOfBook(card, series)
 
-	// The names go first: "V" of "V. E. Schwab" is no number.
+	// A name in the title, "Die drei ???", says no number either.
+	named := covered(wordsOf(card.Title), known.names, anyOrder)
+	var title []string
+	for i, word := range inDigits(wordsOf(card.Title)) {
+		if !named[i] && isNumber(word) {
+			title = append(title, word)
+		}
+	}
+	book := [][]string{title, slices.Concat(title, pick(inDigits(wordsOf(series.Part)), true)), pick(inDigits(wordsOf(path.Base(card.Folder))), true)}
+
 	var sources [][]string
-	for _, words := range from.words {
-		sources = append(sources, without(words, whole))
-	}
-
-	title := pick(wordsOf(card.Title), true)
-	book := [][]string{title, slices.Concat(title, pick(wordsOf(series.Part), true)), pick(wordsOf(path.Base(card.Folder)), true)}
-	unknown := func(words []string) bool {
+	for _, written := range from.words {
+		words, ok := known.read(written)
 		numbers := pick(words, true)
-		return !slices.ContainsFunc(book, func(of []string) bool { return inOrderIn(numbers, of) }) ||
-			slices.ContainsFunc(pick(words, false), func(word string) bool {
-				return !slices.Contains(harmlessWords, word) && times(words, word) > times(known, word)
-			})
-	}
-	if slices.ContainsFunc(sources, unknown) {
-		return false
+		if !ok || !slices.ContainsFunc(book, func(of []string) bool { return inOrderIn(numbers, of) }) {
+			return false
+		}
+		unknown := func(word string) bool {
+			return !isLetter(word) && !slices.Contains(harmlessWords, word) && times(words, word) > times(known.all, word)
+		}
+		if slices.ContainsFunc(pick(words, false), unknown) {
+			return false
+		}
+		sources = append(sources, words)
 	}
 
 	return !slices.ContainsFunc(title, func(number string) bool {
