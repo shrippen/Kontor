@@ -23,12 +23,14 @@ import (
 //
 //	AskOriginals ─► scan backup ─► per original that is sure, or only unsure
 //	for its estimated lengths:
-//	  disk as catalogued? ─► decode all of it ─► match again ─► decode the m4b
-//	  ─► disk still as before? ─► store (else it does not count)
+//	  all read (else wait)? disk as catalogued? ─► decode all of it ─► match
+//	  again ─► decode the m4b ─► disk still as before? ─► store (else it does
+//	  not count, and the run names it)
 //
 // A check is kept until a file of either side changes; whether it still holds
 // is told when it is read, see checkOf. So a run that was stopped goes on with
-// what has none.
+// what has none. "Unreadable" may have been the disk, so each run tries those
+// again.
 
 // askCheck is the job that checks the originals.
 const askCheck jobs.Kind = "originals"
@@ -37,10 +39,12 @@ var (
 	// ErrNoDecoder means that nothing can be checked: ffmpeg is missing.
 	ErrNoDecoder = errors.New("originals cannot be checked: ffmpeg is missing")
 	// errUnsettled means that nothing can be sure as long as not all is read.
-	errUnsettled = errors.New("nothing to check while not all is read")
+	errUnsettled = errors.New("nothing can be checked while not all is read")
 	// errRaw means that the disk does not give the bytes of a file, as with a
 	// bad sector.
 	errRaw = errors.New("the file cannot be read")
+	// errMoved means that an original or its book is not what the run began with.
+	errMoved = errors.New("changed while the check ran")
 	// errNoBooks means that a library lost all it had, as a disk not mounted.
 	errNoBooks = errors.New("the library is empty; is it mounted?")
 )
@@ -112,14 +116,14 @@ func (s *Service) Checking() Progress {
 	return out
 }
 
-// checkOriginals is the job. A damaged file is no error. A file the disk does
-// not give leaves its original unchecked and is told at the end; any other
-// error ends the run.
+// checkOriginals is the job. A damaged file is no error. An original that the
+// disk does not give, or that changed meanwhile, stays unchecked and is told at
+// the end; any other error ends the run.
 func (s *Service) checkOriginals(ctx context.Context) error {
 	if _, err := s.ScanOriginals(ctx); err != nil {
 		return err
 	}
-	found, err := s.compare()
+	found, err := s.awaitRead(ctx)
 	if err != nil {
 		return err
 	}
@@ -129,76 +133,159 @@ func (s *Service) checkOriginals(ctx context.Context) error {
 			todo = append(todo, one.Name)
 		}
 	}
-	if len(todo) == 0 && found.all != allRead {
-		return fmt.Errorf("%w: %s", errUnsettled, found.all)
-	}
 
 	s.backup.checked.set(Progress{Total: len(todo)})
 	var first error
-	unread := 0
+	unchecked := 0
 	for _, name := range todo {
 		err := s.checkOne(ctx, name)
 		switch {
-		case errors.Is(err, errRaw):
-			first, unread = cmp.Or(first, err), unread+1
+		case errors.Is(err, errRaw), errors.Is(err, errMoved):
+			first, unchecked = cmp.Or(first, err), unchecked+1
 		case err != nil:
 			return err
 		}
 		s.backup.checked.step()
 	}
-	if unread > 0 {
-		return fmt.Errorf("%d originals not checked, the first: %w", unread, first)
+	if unchecked > 0 {
+		return fmt.Errorf("%d originals not checked, the first: %w", unchecked, first)
 	}
 	return nil
 }
 
+// awaitRead compares once all is read. It waits for what ends by itself, and is
+// errUnsettled for what stays: else nothing is sure and all would be passed over.
+func (s *Service) awaitRead(ctx context.Context) (compared, error) {
+	for {
+		passing, why, err := s.holdup()
+		if err != nil {
+			return compared{}, err
+		}
+		// Not compared while something goes on: that reads all of the database.
+		if !passing {
+			found, err := s.compare()
+			if err != nil || found.all == allRead {
+				return found, err
+			}
+			if why != "" {
+				return found, fmt.Errorf("%w: %s", errUnsettled, why)
+			}
+		}
+
+		select {
+		case <-ctx.Done():
+			return compared{}, ctx.Err()
+		case <-time.After(fixPause):
+		}
+	}
+}
+
+// holdup tells why not all is read. passing: something goes on that ends by
+// itself. why: what stays otherwise, or "".
+func (s *Service) holdup() (passing bool, why string, err error) {
+	for _, name := range s.names {
+		busy, stays, err := s.holdupIn(name)
+		if err != nil || busy {
+			return busy, "", err
+		}
+		why = cmp.Or(why, stays)
+	}
+
+	if !s.backup.turn.TryLock() {
+		return true, "", nil // a scan of backup
+	}
+	s.backup.turn.Unlock()
+	if _, scanned := s.backup.whole(); !scanned {
+		return false, cmp.Or(why, "the last scan of backup failed"), nil
+	}
+	originals, err := s.backup.store.All()
+	if i := slices.IndexFunc(originals, unseenPart); i >= 0 {
+		why = cmp.Or(why, "not all of "+originals[i].Name+" in backup can be looked at")
+	}
+	return false, why, err
+}
+
+// holdupIn is holdup of one library, see settled.
+func (s *Service) holdupIn(name string) (passing bool, why string, err error) {
+	lib := s.shelves[name]
+	now, err := s.Progress(name)
+	if err != nil || now.Running {
+		return now.Running, "", err
+	}
+	// A change that is not over ends by itself only while one is at work.
+	changing, err := lib.changing()
+	if err != nil || changing {
+		running := false
+		if err == nil {
+			running, err = lib.Changes.Running()
+		}
+		return running, "a change of " + name + " is not over", err
+	}
+	shut, err := lib.Books.Shut()
+	if err != nil || len(shut.Told()) > 0 {
+		return false, "not all folders of " + name + " can be looked at", err
+	}
+	if lib.partial.Load() {
+		return false, name + " was not read in full", nil
+	}
+	// A change ended since the last scan: the next one is due.
+	unread, err := lib.unread()
+	return unread, "", err
+}
+
 func toCheck(m Match) bool {
-	open := m.Check == CheckNone || m.Check == CheckStale
+	open := m.Check == CheckNone || m.Check == CheckStale || m.Failed == model.CheckUnreadable
 	return open && (m.Kind == MatchSure || m.Why == WhyEstimated)
 }
 
 // checkOne decodes an original and the m4b it is meant to be, and stores what
-// came of it unless a file changed meanwhile.
+// came of it. errMoved if it is no longer to be checked or a file changed.
 func (s *Service) checkOne(ctx context.Context, name string) error {
 	// Anew for each: the libraries may have changed while the last was decoded.
-	found, err := s.compare()
+	found, err := s.awaitRead(ctx)
 	if err != nil {
 		return err
 	}
+	moved := fmt.Errorf("%w: %s", errMoved, name)
 	i := slices.IndexFunc(found.originals, func(one model.Original) bool { return one.Name == name })
 	if i < 0 || !toCheck(found.matches[i]) {
-		return nil
+		return moved
 	}
 	one := found.originals[i]
 	if same, err := s.asCatalogued(ctx, one); err != nil || !same {
-		return s.lost(ctx, err)
+		return s.lost(ctx, cmp.Or(err, moved))
 	}
 
 	check := model.OriginalCheck{Name: name, Verdict: model.CheckOpen}
 	if err := s.measure(ctx, one, &check); err != nil {
 		return err
 	}
-	book, ok := found.meant(i, check)
-	if ok {
-		if ok, err = s.verify(ctx, book, &check); err != nil || !ok {
+	if book, ok := found.meant(i, check); ok {
+		err := s.verify(ctx, book, &check)
+		if errors.Is(err, errMoved) {
+			return moved
+		}
+		if err != nil {
 			return err
 		}
 	}
 
 	if same, err := s.asCatalogued(ctx, one); err != nil || !same {
-		return s.lost(ctx, err)
+		return s.lost(ctx, cmp.Or(err, moved))
 	}
 	check.At = time.Now()
 	return s.backup.store.PutCheck(check)
 }
 
 // lost follows a file that is not as it was: the scan tells a disk that is gone
-// from a file that changed.
+// from a file that changed, which is err then.
 func (s *Service) lost(ctx context.Context, err error) error {
-	if err != nil {
+	if !errors.Is(err, errMoved) {
 		return err
 	}
-	_, err = s.ScanOriginals(ctx)
+	if _, gone := s.ScanOriginals(ctx); gone != nil {
+		return gone
+	}
 	return err
 }
 
@@ -251,12 +338,12 @@ func (s *Service) decode(ctx context.Context, folders files.Folders, place model
 	}
 
 	// ffmpeg says the same of a damaged file and of a disk that fails.
-	err = s.backup.raw(folders, place)
-	if errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist) {
+	err = s.backup.raw(ctx, folders, place)
+	switch {
+	case ctx.Err() != nil:
+		return 0, ctx.Err()
+	case err == nil, errors.Is(err, fs.ErrNotExist):
 		return 0, nil // of this file; one that is gone is noticed afterwards
-	}
-	if err == nil {
-		return 0, nil
 	}
 
 	// One file, or all of the disk?
@@ -308,13 +395,16 @@ func (c compared) book(at BookAt) (shelved, bool) {
 }
 
 // verify decodes the m4b of a book and compares its length with that of the
-// original. false: the book is not on the disk as catalogued, or changed while
-// it was decoded, so nothing counts.
-func (s *Service) verify(ctx context.Context, book shelved, check *model.OriginalCheck) (bool, error) {
+// original. errMoved: the book is not on the disk as catalogued, or changed
+// while it was decoded.
+func (s *Service) verify(ctx context.Context, book shelved, check *model.OriginalCheck) error {
 	lib := s.shelves[book.library]
-	before, err := lib.soundNow(ctx, book.card.Folder)
-	if err != nil || !slices.EqualFunc(book.sound, before, sameStamp) {
-		return false, err
+	before, err := lib.soundNow(book.card.Folder, book.sound)
+	if err != nil {
+		return err
+	}
+	if !slices.EqualFunc(book.sound, before, sameStamp) {
+		return errMoved
 	}
 	check.Library, check.Folder = book.library, book.card.Folder
 
@@ -324,7 +414,7 @@ func (s *Service) verify(ctx context.Context, book shelved, check *model.Origina
 		if check.Verdict != model.CheckUnreadable {
 			place := model.Place{Root: model.RootLibrary, Rel: path.Join(book.card.Folder, file.Name)}
 			if measured.Length, err = s.decode(ctx, lib.Folders, place); err != nil {
-				return false, err
+				return err
 			}
 			if measured.Length == 0 {
 				check.Verdict, check.File = model.CheckUnreadable, path.Join(book.library, place.Rel)
@@ -334,14 +424,17 @@ func (s *Service) verify(ctx context.Context, book shelved, check *model.Origina
 		check.M4B = append(check.M4B, measured)
 	}
 
-	after, err := lib.soundNow(ctx, book.card.Folder)
-	if err != nil || !slices.EqualFunc(before, after, sameFile) {
-		return false, err
+	after, err := lib.soundNow(book.card.Folder, book.sound)
+	if err != nil {
+		return err
+	}
+	if !slices.EqualFunc(before, after, sameFile) {
+		return errMoved
 	}
 	if check.Verdict != model.CheckUnreadable {
 		check.Verdict = lengths(check.Sources, length)
 	}
-	return true, nil
+	return nil
 }
 
 // lengths compares the sum of the sources with the length of the m4b.
@@ -359,18 +452,26 @@ func lengths(sources []model.Measured, m4b time.Duration) model.CheckVerdict {
 	return model.CheckPassed
 }
 
-// soundNow are the audio files of a book as they are on the disk, by name; none
-// if its folder is gone. An error if the whole library is.
-func (l *shelf) soundNow(ctx context.Context, folder string) ([]model.File, error) {
-	list, _, err := scan.Tree(ctx, l.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
+// soundNow are the files the catalogue names as the audio files of a book, as
+// they are on the disk; none if one is gone. What else lies in its folder is of
+// no matter: the next scan tells of new ones. An error if the whole library is
+// gone.
+func (l *shelf) soundNow(folder string, named []model.File) ([]model.File, error) {
+	var out []model.File
+	for _, file := range named {
+		now, err := scan.Stat(l.Folders, model.Place{Root: model.RootLibrary, Rel: path.Join(folder, file.Name)})
+		switch {
+		case errors.Is(err, fs.ErrNotExist), errors.Is(err, files.ErrOutside):
+			return nil, mounted(l.Folders, model.RootLibrary)
+		case errors.Is(err, fs.ErrPermission):
+			return nil, fmt.Errorf("%w: %w", errRaw, err)
+		case err != nil:
+			return nil, err
+		}
+		now.Name = file.Name
+		out = append(out, now)
 	}
-	out := soundOf(list)
-	if len(out) > 0 {
-		return out, nil
-	}
-	return nil, mounted(l.Folders, model.RootLibrary)
+	return out, nil
 }
 
 // soundOf are the audio files among the files of a book, by name.

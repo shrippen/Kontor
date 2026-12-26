@@ -35,6 +35,10 @@ func (s *Service) Unfinished() (bool, error) {
 	return len(open) > 0, err
 }
 
+// Running says whether a change, of whatever library, is at work right now: it
+// ends by itself.
+func (s *Service) Running() (bool, error) { return s.changes.Uncut() }
+
 // PlannedEdit returns the newest preview of an edit of a library folder,
 // with its steps as Get gives them; the zero change when there is none, or
 // the folder was changed since.

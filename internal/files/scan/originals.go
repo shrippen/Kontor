@@ -68,9 +68,25 @@ func Original(ctx context.Context, folders files.Folders, root model.Root, name 
 	return original(ctx, base, fs.FileInfoToDirEntry(info), filepath.WalkDir)
 }
 
+// Stat describes one file as it is now; a link counts as itself.
+func Stat(folders files.Folders, place model.Place) (model.File, error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return model.File{}, err
+	}
+	info, err := os.Lstat(abs)
+	if err != nil {
+		return model.File{}, err
+	}
+	return describe(info.Name(), fs.FileInfoToDirEntry(info))
+}
+
+// readPiece is how much ReadThrough reads before it asks again whether to go on.
+const readPiece = 1 << 20
+
 // ReadThrough reads all bytes of a file and keeps none: an error is that of the
-// disk or the rights, whatever the file holds.
-func ReadThrough(folders files.Folders, place model.Place) error {
+// disk or the rights, whatever the file holds, or that of ctx.
+func ReadThrough(ctx context.Context, folders files.Folders, place model.Place) error {
 	abs, err := folders.Abs(place)
 	if err != nil {
 		return err
@@ -80,8 +96,19 @@ func ReadThrough(folders files.Folders, place model.Place) error {
 		return err
 	}
 	defer file.Close()
-	_, err = io.Copy(io.Discard, file)
-	return err
+
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		_, err := io.CopyN(io.Discard, file, readPiece)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
 }
 
 // notOriginal says whether an entry of the root is none: hidden ones, but for

@@ -23,11 +23,17 @@ type hooked struct {
 	Decoder
 	asked []string
 	after func(file string)
+	// says overrides what comes out for a file, by its name; once
+	says map[string]time.Duration
 }
 
 func (h *hooked) Decode(ctx context.Context, file string) (time.Duration, error) {
 	length, err := h.Decoder.Decode(ctx, file)
 	h.asked = append(h.asked, filepath.Base(file))
+	if said, ok := h.says[filepath.Base(file)]; ok {
+		delete(h.says, filepath.Base(file))
+		length = said
+	}
 	if h.after != nil {
 		h.after(file)
 	}
@@ -255,7 +261,10 @@ func TestCheckWhileWritten(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			wantState(t, run(t, s), "sure unchecked")
+			if err := s.checkOriginals(context.Background()); !errors.Is(err, errMoved) {
+				t.Errorf("run: %v", err)
+			}
+			wantState(t, state(t, s), "sure unchecked")
 		})
 	}
 }
@@ -338,11 +347,11 @@ func TestCheckBadSector(t *testing.T) {
 	damage(t, filepath.Join(backup, partOne))
 
 	sector := errors.New("input/output error")
-	s.backup.raw = func(folders files.Folders, place model.Place) error {
+	s.backup.raw = func(ctx context.Context, folders files.Folders, place model.Place) error {
 		if place.Rel == partOne {
 			return sector
 		}
-		return scan.ReadThrough(folders, place)
+		return scan.ReadThrough(ctx, folders, place)
 	}
 	err := s.checkOriginals(context.Background())
 	if !errors.Is(err, sector) || !strings.Contains(err.Error(), partOne) || !strings.Contains(err.Error(), "1 original") {
@@ -363,7 +372,7 @@ func TestCheckDeadDisk(t *testing.T) {
 	s, _, library, backup := checking(t)
 	fogParted(t, s, library, backup, "12")
 	damage(t, filepath.Join(backup, partOne))
-	s.backup.raw = func(files.Folders, model.Place) error {
+	s.backup.raw = func(context.Context, files.Folders, model.Place) error {
 		if err := os.RemoveAll(filepath.Join(backup, "Fog")); err != nil {
 			t.Fatal(err)
 		}
