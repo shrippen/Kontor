@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -23,6 +24,12 @@ var (
 	targets  = regexp.MustCompile(`<(?:form|button)\b[^<>]*?\s(?:form)?action="([^"]*)"`)
 	loaded   = regexp.MustCompile(`<(?:script|img|link)\b[^<>]*?\s(?:src|href)="([^"]*)"`)
 	links    = regexp.MustCompile(`<a\b[^<>]*?\shref="(/[^"#]*)`)
+	// foreign is an address with a scheme or a host of its own.
+	foreign = regexp.MustCompile(`^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)`)
+	// barred are elements the policy blocks or leaves empty.
+	barred = regexp.MustCompile(`(?i)<(?:style|iframe|object|embed)\b`)
+	// calls finds a script that asks another host, e.g. fetch("https://x").
+	calls = regexp.MustCompile("(?:\\bfetch\\s*\\(|\\bimport\\b\\s*\\(?|\\bfrom\\b)\\s*[\"'`](?:[a-z]+:)?//")
 )
 
 // fetched sends a request without following where it leads.
@@ -195,9 +202,13 @@ func TestPolicyCoversPages(t *testing.T) {
 	}
 }
 
-// The pages the crawl does not reach have no handlers or inline scripts
-// either, and MusicBrainz' form has its address allowed.
+// The pages the crawl does not reach have nothing the policy blocks either,
+// and MusicBrainz' form has its address allowed.
 func TestPolicyCoversTemplates(t *testing.T) {
+	server := site(t)
+	res, _ := fetched(t, server, "GET", "/healthz", "", nil)
+	forms := directive(res.Header.Get("Content-Security-Policy"), "form-action")
+
 	names, err := os.ReadDir("templates")
 	if err != nil {
 		t.Fatal(err)
@@ -210,6 +221,7 @@ func TestPolicyCoversTemplates(t *testing.T) {
 		if found := handlers.Find(text); found != nil {
 			t.Errorf("%s: %s", name.Name(), found)
 		}
+		local(t, forms, name.Name(), string(text))
 		for _, script := range scripts.FindAllSubmatch(text, -1) {
 			if name.Name() != "layout.html" && !strings.Contains(string(script[1]), "src=") {
 				t.Errorf("%s: inline script", name.Name())
@@ -220,13 +232,52 @@ func TestPolicyCoversTemplates(t *testing.T) {
 		}
 	}
 
-	server := site(t)
-	res, _ := fetched(t, server, "GET", "/healthz", "", nil)
 	to, err := url.Parse(waiting.FormURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(directive(res.Header.Get("Content-Security-Policy"), "form-action"), to.Scheme+"://"+to.Host) {
+	if !slices.Contains(forms, to.Scheme+"://"+to.Host) {
 		t.Errorf("no form may go to %s", waiting.FormURL)
+	}
+}
+
+// local checks the text of a template: nothing loaded from elsewhere, forms
+// only where the policy lets them go, no element it blocks. An address that
+// a template fills in is checked on the pages.
+func local(t *testing.T, forms []string, name, text string) {
+	t.Helper()
+	if found := barred.FindString(text); found != "" {
+		t.Errorf("%s: %s is blocked", name, found)
+	}
+	for _, found := range loaded.FindAllStringSubmatch(text, -1) {
+		if foreign.MatchString(found[1]) {
+			t.Errorf("%s: loads %s", name, found[1])
+		}
+	}
+	for _, found := range targets.FindAllStringSubmatch(text, -1) {
+		if !foreign.MatchString(found[1]) {
+			continue
+		}
+		to, err := url.Parse(found[1])
+		if err != nil || !slices.Contains(forms, to.Scheme+"://"+to.Host) {
+			t.Errorf("%s: form to %s is not allowed", name, found[1])
+		}
+	}
+}
+
+// The scripts ask only Kontor, as connect-src and script-src let them.
+func TestScriptsStayHome(t *testing.T) {
+	names, err := filepath.Glob("static/*.js")
+	if err != nil || len(names) == 0 {
+		t.Fatal(names, err)
+	}
+	for _, name := range names {
+		text, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found := calls.Find(text); found != nil {
+			t.Errorf("%s: %s", name, found)
+		}
 	}
 }

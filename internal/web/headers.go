@@ -43,7 +43,9 @@ func guarded(next http.Handler) http.Handler {
 
 // hashes names each inline script of the templates as a policy does, e.g.
 // 'sha256-47DEQpj8...'. The templates are part of the program, so a changed
-// script brings its own hash; html/template writes it out as it is.
+// script brings its own hash. The hash is of the template's text, so the
+// script must go out unchanged: html/template drops comments in it and fills
+// in {{...}}. The tests fail on a page whose script is not covered.
 func hashes(templates fs.FS) []string {
 	var out []string
 	names, _ := fs.Glob(templates, "templates/*.html")
