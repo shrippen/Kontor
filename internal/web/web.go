@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 
@@ -55,12 +56,14 @@ type server struct {
 	waiting *waiting.Service
 	auth    *auth.Service
 	counts  *menu.Service
+	trusted []netip.Prefix // proxies whose X-Forwarded-For counts
 	pages   map[string]*template.Template
 }
 
-// Handler returns all routes.
-func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, signIn *auth.Service, counts *menu.Service) http.Handler {
-	s := &server{library: lib, books: novels, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, auth: signIn, counts: counts, pages: parse()}
+// Handler returns all routes. trusted are the proxies that may name the sender
+// of a request.
+func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, signIn *auth.Service, counts *menu.Service, trusted []netip.Prefix) http.Handler {
+	s := &server{library: lib, books: novels, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, auth: signIn, counts: counts, trusted: trusted, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -127,7 +130,7 @@ func Handler(lib *library.Service, novels *books.Service, in *inbox.Service, pas
 	s.arrivalRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
-	return limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout)
+	return guarded(limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout))
 }
 
 // parse reads every page together with the frame around it, once: they are part

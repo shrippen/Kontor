@@ -25,6 +25,8 @@ Ein „ö“ kann auf der Platte als ein Zeichen oder als zwei gespeichert sein 
 Titel und Namen kommen von Audible, von Discogs und VGMdb und von den Download-Plugins. Jede dieser Quellen hat ihre eigene Funktion, die Zeilenumbrüche entfernt und zu lange Texte kürzt. Nur die für Audible entfernt auch unsichtbare Zeichen, etwa solche, die die Schreibrichtung umdrehen. Nachgestellt: Derselbe Titel mit zwei solchen Zeichen kommt bei Audible sauber heraus, bei den beiden anderen unverändert; bei den Plugins wird aus dem Titel auch ein Ordnername. Zwei Titel, die gleich aussehen, gelten dann als verschieden. Wer eine Lücke in der Säuberung schließt, schließt sie nur für eine Quelle. Vorschlag: eine gemeinsame Funktion neben der, die Texte schon auf eine Zeile bringt; die erlaubte Länge gibt der Aufrufer vor. Erst zusammenlegen, dann in einem eigenen PR mit Test die unsichtbaren Zeichen überall entfernen. Aufwand klein, Risiko gering (Tests für alle drei Quellen vorhanden). Beleg: `internal/services/books/data.go:285-319`, `internal/services/waiting/choose.go:223-235`, `internal/services/fetch/fetch.go:300-313`, `internal/services/fetch/deliver.go:149-158`, `internal/model/bookclean.go:73-76`.
 
 ### 3. ARCHITECTURE.md beschreibt den Stand an mehreren Stellen nicht richtig.
+Behoben: #233
+
 Dieser Fund stand schon im letzten Audit (Nr. 7) und ist offen.
 - Vier Bausteine stehen in der Übersicht, als gäbe es sie: Ordnerstruktur, Liedtexte, Zustand der Bibliothek und das Rechnen mit Liedtextzeilen. Erst weit unten steht, dass sie fehlen.
 - Umgekehrt gelten die Befunde der Prüfungen dort als fehlend, obwohl es sie längst gibt.

@@ -26,7 +26,7 @@ docker run -d --name kontor -p 127.0.0.1:8080:8080 -e PUID=1000 -e PGID=1000 -e 
 
 Ins Konfigurationsverzeichnis gehört `kontor.yaml` (Vorlage `kontor.example.yaml`). Eingang, Bibliothek und Papierkorb liegen am besten in einem Volume; wer `backup` (Originale der Hörbücher) einträgt, braucht auch dafür eines. Während einer Änderung dort liegt darin die leere Datei `.kontor-open-<Nr>`; ging nur sie verloren, nennt die Fehlermeldung den Pfad, unter dem sie neu anzulegen ist. Das nur, wenn die übrigen Dateien im Ordner zu sehen sind: Sonst ist er nicht eingehängt. Ohne Container gilt der Ordner aus `KONTOR_CONFIG`, sonst `/config`; `make run` nimmt `./config`.
 
-**HTTPS:** Vor Kontor gehört ein Proxy mit eigenem Hostnamen (z. B. `kontor.example.org`). Er leitet an `127.0.0.1:8080` weiter, lässt `Host` unverändert, setzt `X-Forwarded-Proto: https` und überschreibt dabei einen Wert vom Client. Er muss große, lange Uploads zulassen (nginx `client_max_body_size`, Traefik `readTimeout`), sonst bricht das Hochladen ab. Ohne HTTPS sind Passwort und Anmeldung im Netz mitlesbar. Ein eigener Hostname, weil Cookies je Hostname gelten, nicht je Port. Läuft der Proxy selbst im Container, teilt er statt `-p` ein Docker-Netz mit Kontor (Ziel `kontor:8080`).
+**HTTPS:** Vor Kontor gehört ein Proxy mit eigenem Hostnamen (z. B. `kontor.example.org`). Er leitet an `127.0.0.1:8080` weiter, lässt `Host` unverändert, setzt `X-Forwarded-Proto: https` und überschreibt dabei einen Wert vom Client. Er muss große, lange Uploads zulassen (nginx `client_max_body_size`, Traefik `readTimeout`), sonst bricht das Hochladen ab. Kontor setzt selbst `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options` und `Referrer-Policy`; setzt der Proxy sie auch, soll er sie weglassen oder durchreichen (eine zweite Richtlinie gilt zusätzlich und kann Seiten sperren). Läuft die Sitzung eines Anmeldedienstes vor Kontor (z. B. Pangolin) ab, tun Formulare samt Suche nichts, bis man die Seite neu lädt: Der Browser blockiert die Weiterleitung auf den anderen Host. Ohne HTTPS sind Passwort und Anmeldung im Netz mitlesbar. Ein eigener Hostname, weil Cookies je Hostname gelten, nicht je Port. Läuft der Proxy selbst im Container, teilt er statt `-p` ein Docker-Netz mit Kontor (Ziel `kontor:8080`).
 
 ## Benutzung
 
@@ -70,7 +70,25 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 
 **Eintragen bei MusicBrainz:** Discogs als Quelle braucht deinen Zugangsschlüssel (Discogs, Einstellungen, Entwickler) in `KONTOR_DISCOGS_TOKEN`. VGMdb liest dein Browser mit einem Lesezeichen; Kontor zeigt unter „Eintragen …“, wie du es einrichtest.
 
-Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern in einer Viertelstunde lehnt Kontor jede Anmeldung ab, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.
+Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern eines Absenders (IPv4-Adresse oder IPv6-/64) in einer Viertelstunde lehnt Kontor seine Anmeldungen ab, nach 20 aus einem IPv6-/48 jede aus diesem /48, nach 100 von allen zusammen jede, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.
+
+**Absender hinter einem Proxy:** Ohne Einstellung sieht Kontor nur den Proxy: Alle teilen sich eine Grenze, und ein Fremder kann dich aussperren. Darum in `kontor.yaml` eintragen, von welcher Adresse der Proxy bei Kontor ankommt (Adresse oder Netz):
+
+```yaml
+trusted_proxies: [172.18.0.2]
+```
+
+Nur von dort glaubt Kontor `X-Forwarded-For`. Wer hier steht, kann sich als beliebiger Absender ausgeben: am besten die feste Adresse des Proxys (Compose: `ipv4_address`), nicht das ganze Netz. Mit einem Eintrag hier den Port nie offen veröffentlichen (`-p 8080:8080`): Docker kann fremde Verbindungen mit dem Gateway als Absender weiterreichen.
+
+| Aufbau | Eintragen |
+|---|---|
+| Caddy im Container, gemeinsames Docker-Netz | Adresse von Caddy |
+| Pangolin: Newt oder Traefik im Docker-Netz mit Kontor | Adresse des Containers, der Kontor anspricht |
+| Proxy auf dem Rechner, Kontor nur an `127.0.0.1` veröffentlicht | Gateway des Docker-Netzes |
+
+Ohne feste Adresse die Netze (bei zwei beide eintragen, mit Komma getrennt): `docker network inspect <Netz> -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}'`, für das Gateway `.Gateway` statt `.Subnet`.
+
+Der Proxy muss `X-Forwarded-For` überschreiben oder die Adresse des Clients anhängen. Caddy und Traefik tun das selbst, nginx braucht `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Steht davor noch ein Proxy (CDN), muss er ebenfalls eingetragen sein, und der innere muss ihm vertrauen.
 
 Im Zeitfenster `check_hours` (Voreinstellung 02:00 bis 06:00) liest `kontor serve` die Dateien der Bibliothek, um beschädigte zu finden; jede einmal, danach nur neue und geänderte.
 

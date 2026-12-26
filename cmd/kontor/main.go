@@ -109,7 +109,7 @@ func (a *app) serve(ctx context.Context) error {
 		Books:  a.books.Found,
 		Unsure: func() string { return a.inbox.Unsure() + a.books.Unsure() },
 	})
-	server := newServer(a.set.Listen, web.Handler(a.library, a.books, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth, counts))
+	server := newServer(a.set.Listen, web.Handler(a.library, a.books, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth, counts, a.set.Proxies()))
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
 	slog.Info("kontor runs", "version", version, "listen", a.set.Listen, "read_only", a.set.ReadOnly)
