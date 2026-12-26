@@ -6,20 +6,12 @@ import (
 	"kontor/internal/model"
 )
 
-// fits refuses an edit or a book whose tags the writing would refuse.
+// fits refuses a change whose tags the writing would refuse.
 func (s *Service) fits(change model.Change) error {
-	book := change.Kind == model.ChangeImport && s.changes.Library() != model.MusicLibrary
-	if change.Kind != model.ChangeEdit && !book {
-		return nil
-	}
 	for _, step := range change.Steps {
-		if step.Kind != model.StepCopy || (book && len(step.After) == 0) {
+		place, ok := s.tried(change.Kind, step)
+		if !ok {
 			continue
-		}
-		// The files of an edit still lie where it puts its copies.
-		place := step.To
-		if book {
-			place = step.From
 		}
 		fits := s.writer.Fits
 		if step.Images == model.ImagesDrop {
@@ -30,6 +22,24 @@ func (s *Service) fits(change model.Change) error {
 		}
 	}
 	return nil
+}
+
+// tried is the file a step of a preview is tried on, if it needs a try:
+// every copy of an edit, those of a book that write tags, and those of an
+// import of music that take the pictures out (E-18).
+func (s *Service) tried(kind model.ChangeKind, step model.Step) (model.Place, bool) {
+	switch {
+	case step.Kind != model.StepCopy:
+		return model.Place{}, false
+	case kind == model.ChangeEdit:
+		// The files of an edit still lie where it puts its copies.
+		return step.To, true
+	case kind != model.ChangeImport:
+		return model.Place{}, false
+	case s.changes.Library() != model.MusicLibrary:
+		return step.From, len(step.After) > 0
+	}
+	return step.From, step.Images == model.ImagesDrop
 }
 
 // Joined returns the files of RootWork that changes which are not over still
