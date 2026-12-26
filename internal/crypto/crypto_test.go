@@ -23,30 +23,30 @@ func box(t *testing.T, secret string) *Box {
 
 func TestSealOpen(t *testing.T) {
 	b := box(t, strong)
-	sealed := b.Seal("plugin/plugin", "session")
+	sealed := b.Seal("plugin/example", "session")
 	if bytes.Contains(sealed, []byte("session")) {
 		t.Error("the text is readable")
 	}
-	if bytes.Equal(sealed, b.Seal("plugin/plugin", "session")) {
+	if bytes.Equal(sealed, b.Seal("plugin/example", "session")) {
 		t.Error("the same text looks the same twice")
 	}
-	if got, err := box(t, strong).Open("plugin/plugin", sealed); err != nil || got != "session" {
+	if got, err := box(t, strong).Open("plugin/example", sealed); err != nil || got != "session" {
 		t.Errorf("%q %v", got, err)
 	}
 }
 
 func TestOpenRefused(t *testing.T) {
 	b := box(t, strong)
-	sealed := b.Seal("plugin/plugin", "session")
+	sealed := b.Seal("plugin/example", "session")
 	altered := bytes.Clone(sealed)
 	altered[len(altered)-1] ^= 1
 
 	for name, open := range map[string]func() (string, error){
 		"other name": func() (string, error) { return b.Open("plugin/other", sealed) },
-		"other key":  func() (string, error) { return box(t, other).Open("plugin/plugin", sealed) },
-		"altered":    func() (string, error) { return b.Open("plugin/plugin", altered) },
-		"cut":        func() (string, error) { return b.Open("plugin/plugin", sealed[:5]) },
-		"empty":      func() (string, error) { return b.Open("plugin/plugin", nil) },
+		"other key":  func() (string, error) { return box(t, other).Open("plugin/example", sealed) },
+		"altered":    func() (string, error) { return b.Open("plugin/example", altered) },
+		"cut":        func() (string, error) { return b.Open("plugin/example", sealed[:5]) },
+		"empty":      func() (string, error) { return b.Open("plugin/example", nil) },
 	} {
 		if got, err := open(); !errors.Is(err, ErrOpen) || got != "" {
 			t.Errorf("%s: %q %v", name, got, err)

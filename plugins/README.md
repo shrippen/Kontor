@@ -97,7 +97,7 @@ Einstellungen. Eine andere Protokollversion lehnt Kontor ab.
 
 ```json
 {"cmd":"describe","id":"1"}
-{"id":"1","done":{"name":"plugin","version":"1.0","protocol":1,"capabilities":["auth","search","fetch"],"fields":[{"key":"client_id","label":"Client-ID","secret":false}]}}
+{"id":"1","done":{"name":"example","version":"1.0","protocol":1,"capabilities":["auth","search","fetch"],"fields":[{"key":"client_id","label":"Client-ID","secret":false}]}}
 ```
 
 ### auth

@@ -105,7 +105,7 @@
 | B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #87) | S | 5 |
 | B-05 | Labels und Reihen beobachten, etwa für Spielemusik (gebaut: Labels über die Suche von MusicBrainz ab dem Jahr des Profils, neu ab seinem Tag, Reihen von Release-Gruppen ganz, #96; Reihen einzelner Releases, je Veröffentlichungsgruppe einmal, datiert nach dem Release, geprüft gegen nachgestellte Antworten) | S | 5 |
 | P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (gebaut: Treiber und Beschreibung, #84; Seite „Holen“ unter „Neues“ mit Reihenfolge, an/aus, Einstellungen und Anmeldung, #88) | M | 5 |
-| P-02 | plugin-Plugin: Anmeldung, Suche, Laden, Qualität (gebaut: `plugins/plugin`, gegen ein nachgebautes plugin geprüft, nicht gegen Tidal, #92) | M | 5 |
+| P-02 | Kein Download-Plugin in Kontor, nur die Schnittstelle (P-01); Plugins liegen außerhalb (Eigentümer 26.12.2026, vorher war hier eines) | M | 5 |
 | P-03 | Reihenfolge der Quellen; schlägt eine fehl, folgt die nächste (gebaut: Adresse und „Ersten Treffer holen“ fragen der Reihe nach, #88) | M | 5 |
 | P-04 | Warteschlange mit Fortschritt, Anhalten, Wiederholen; Grenze je Plugin (gebaut: ein Abruf je Plugin, übersteht Neustarts, #88) | M | 5 |
 | P-05 | Vor der Übergabe Titelzahl, Längen und Lesbarkeit prüfen; Durchgefallenes mit Begründung zurückhalten (gebaut: „Trotzdem übergeben“ oder „Löschen“, #88) | M | 5 |
@@ -124,7 +124,7 @@
 | A-06 | Keine Ansicht wartet auf Netz oder Platte; Fortschritt erscheint von selbst (gebaut: `serve` liest beim Start und alle `scan_every` neu ein, der Fortschritt steht unter der Navigation und läuft von selbst weiter) | M | 1 |
 | A-07 | Navidrome nur die betroffenen Ordner scannen lassen (gebaut: `#66`, `startScan` mit `target` je geändertem Ordner, über 100 Ordner alles; ältere Navidrome-Versionen ohne `target` lesen vermutlich alles ein, nicht geprüft) | M | 2 |
 | A-08 | Anmeldung mit Passwort (M), über OIDC (S) (gebaut: `kontor password`, 30 Tage angemeldet; dazu OIDC mit PKCE, `oidc:` in `kontor.yaml`, nur erlaubte `sub` oder bestätigte E-Mail, gegen einen nachgestellten Anbieter geprüft, nicht gegen einen echten) | M/S | 1/5 |
-| A-09 | Ein Docker-Image für amd64 und arm64; PUID und PGID (`Dockerfile` für beide vorbereitet, PUID und PGID gebaut; die CI übersetzt das Programm für beide, baut das Image nur für die Plattform des Runners und veröffentlicht es noch nicht) | M | 0 |
+| A-09 | Ein Docker-Image für amd64 und arm64; PUID und PGID (`Dockerfile` für beide vorbereitet, PUID und PGID gebaut; die CI baut es bei `main` (`edge`) und zu jedem Tag für beide und legt es nach `ghcr.io`, öffentlich (Eigentümer 26.12.2026)) | M | 0 |
 | A-10 | Zugangsdaten nie unverschlüsselt in Log, Sicherung oder Export (gebaut: Anmeldungen der Plugins liegen verschlüsselt in der Datenbank und so auch in deren Sicherung, Schlüssel von Diensten kommen aus der Umgebung und bleiben im Speicher; im Log werden sie ersetzt oder weggelassen; das eigene Passwort liegt nur als bcrypt-Hash vor; einen Export gibt es nicht) | M | 1 |
 | A-11 | Oberfläche aus Kante, bedienbar mit Tastatur und am Handy (gebaut; am 23.12.2026 die Seiten bei 390 px ohne Querlauf und jedes Feld beschriftet, geprüft an Testdaten; Tastatur über die üblichen Elemente, dazu die Kürzel aus `DESIGN.md`, #105) | M | 1 |
 | A-12 | Andere Dienste: Anfragegrenzen einhalten, bei Ausfall mit wachsendem Abstand wiederholen (gebaut für MusicBrainz: eine Anfrage je Sekunde; bei 429, 5xx und Netzfehlern (keine Verbindung, DNS, Zeitüberschreitung, abgebrochene Antwort) bis zu fünf Versuche mit wachsendem Abstand, mindestens so lang wie `Retry-After`, höchstens eine Minute; eine falsche Adresse oder ein ungültiges Zertifikat nur einmal) | M | 1 |
@@ -161,7 +161,7 @@ Schreiben in die Datenbank von Navidrome, Umgehen von Cloudflare oder Kopierschu
 |---|---|
 | Name | Kontor |
 | Unterbau | wrtag, Go |
-| Sichtbarkeit | vorerst privat; GPL-3.0 |
+| Sichtbarkeit | öffentlich seit 26.12.2026; GPL-3.0 |
 | `auto` | importiert selbst, wenn die Übereinstimmung hoch genug ist |
 | `bootleg` | unverändert einlagern |
 | `prepare` | Warteplatz |
