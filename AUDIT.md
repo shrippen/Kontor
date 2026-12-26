@@ -72,6 +72,15 @@ Beide Umbauten haben dieselbe Form: einer nach dem anderen, nicht zugleich. Bele
 ## Sicherheit
 Geprüft am 25.12.2026, Stand 647883d: alle Eingänge (Seiten, Hochladen, Plugins, geholte Adressen, fremde Dateien, Kommandozeile), Anmeldung, Eingaben, Anfragen fremder Webseiten, Geheimnisse auch in der Git-Geschichte, Auslieferung und Abhängigkeiten, am Code und an einer eigenen Testinstanz. Das fertige Container-Image wurde nicht geprüft. Es war das erste Sicherheitsaudit.
 
+- Ein Plugin durfte alles, was Kontor darf. Es ist jetzt eingesperrt (Linux ab 6.2, Grenzen in `plugins/README.md`). Behoben: #220, #236
+- Die Anleitung führte zu einem Zugang ohne Verschlüsselung. Behoben: #220
+- Wer falsche Passwörter schickte, sperrte alle aus. Behoben: #232. Hinter einem Proxy gehört dafür `trusted_proxies` in `kontor.yaml`.
+- Adressen geholter Alben konnten Schlüssel enthalten. Behoben: #227
+- Dem Browser fehlten Schutzregeln. Behoben: #231
+- Unfertige Verbindungen blieben offen. Behoben: #223
+- Der Besitzerwechsel beim Start folgte Verknüpfungen. Behoben: #222
+- Ein Ordnername konnte Steuerzeichen an das Terminal schicken. Behoben: #224
+
 ## Seit dem letzten Audit
 - **Behoben geblieben:** Nr. 1 (Zielordner eines Albums, #111), Nr. 5 (nicht beendete Zustände, #113) und Nr. 8 (Prüfung von Internetadressen, #110).
 - **Teilweise zurück:** Nr. 2 (gemeinsame Namen, #112), Nr. 3 (Abläufe für viele Ordner, #117; die gemeinsame Schleife ist geblieben, das Auflisten mit Prüfsumme steht wieder doppelt da) und Nr. 4 (Kennung der Bibliothek, #115), jetzt Fund 4. Die größte Programmdatei ist durch #115 nur von 785 auf 773 Zeilen geschrumpft; die damals genannte Trennstelle, die Prüfungen vor dem Anwenden, gilt weiter (`internal/services/change/change.go:444-610`).
