@@ -21,17 +21,29 @@ import (
 // Each source of the original (the title in the tags, the name of the entry)
 // must stand in one source of the book, in its order: its title, the title with
 // its place in the series, its folder. Each number of the title must be named by
-// the original. A disc of a whole set is no number.
+// the original. The discs of a whole set are no numbers.
 
-// spelledNumbers are the numbers in words, up to twelve.
+// ordinalStems take these endings in German, "zweiter".
+var (
+	ordinalStems   = []string{"erst", "zweit", "dritt", "viert", "fünft", "sechst", "siebt", "acht", "neunt", "zehnt", "elft", "zwölft"}
+	ordinalEndings = []string{"e", "er", "es", "en"}
+)
+
+// spelledNumbers are the numbers in words, ordinals too, up to twelve.
 var spelledNumbers = func() map[string]string {
 	out := map[string]string{}
 	for _, words := range [][]string{
 		{"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"},
+		{"first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"},
 		{"eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"},
 	} {
 		for i, word := range words {
 			out[word] = strconv.Itoa(i + 1)
+		}
+	}
+	for i, stem := range ordinalStems {
+		for _, ending := range ordinalEndings {
+			out[stem+ending] = strconv.Itoa(i + 1)
 		}
 	}
 	for i, roman := range romans[1:] {
@@ -65,23 +77,34 @@ func (s *source) numbered(entry string) [][]string {
 	return out
 }
 
+// fewestDiscs is what makes a set: one disc alone may be of more.
+const fewestDiscs = 2
+
 // withoutDiscs are the titles of the files, without the mark of a disc if they
-// are a whole set: one file for each of the discs 1 to n, the titles else alike.
+// are a whole set: every file names one of the discs 1 to n, any number of
+// files a disc, the titles else alike.
 func withoutDiscs(said []model.BookSaid) []string {
 	var titles, cut []string
-	discs, names := map[int]bool{}, map[string]bool{}
+	discs, names, last := map[int]bool{}, map[string]bool{}, 0
 	for _, one := range said {
-		name, no, rest := discMark.cut(one.Title)
-		disc, err := strconv.Atoi(numberOf(no))
-		plain := name + " " + rest
 		titles = append(titles, one.Title)
-		if err == nil && disc >= 1 && disc <= len(said) && onlyLost(one.Title, plain, numberOf(no), strconv.Itoa(len(said))) {
-			discs[disc], names[plain] = true, true
-			cut = append(cut, plain)
+		name, no, rest := discMark.cut(one.Title)
+		if disc, err := strconv.Atoi(numberOf(no)); err == nil && disc >= 1 {
+			discs[disc], names[name+" "+rest], last = true, true, max(last, disc)
+			cut = append(cut, name+" "+rest)
 		}
 	}
-	if len(discs) != len(said) || len(names) != 1 {
+	if len(cut) != len(said) || len(discs) != last || last < fewestDiscs || len(names) != 1 {
 		return titles
+	}
+
+	// No other number may go with the mark, "CD 7 - Fog (CD 1)".
+	total := strconv.Itoa(last)
+	for i, title := range titles {
+		_, no, _ := discMark.cut(title)
+		if !onlyLost(title, cut[i], numberOf(no), total) {
+			return titles
+		}
 	}
 	return cut
 }

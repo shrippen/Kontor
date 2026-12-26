@@ -2,8 +2,10 @@ package books
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 )
@@ -21,7 +23,11 @@ type numbered struct {
 }
 
 func (c numbered) judge() Match {
-	original := sounding("q", model.BookSaid{}, fogParts[:len(c.titles)]...)
+	var lengths []time.Duration
+	for i := range c.titles {
+		lengths = append(lengths, fogParts[i%len(fogParts)])
+	}
+	original := sounding("q", model.BookSaid{}, lengths...)
 	if c.entry != "" {
 		original.Name = c.entry
 	}
@@ -38,7 +44,7 @@ func (c numbered) judge() Match {
 			said.ASIN, book.card.ASIN = asinFog, asinFog
 		}
 		original.Files[i].Said = said
-		book.card.Length += fogParts[i]
+		book.card.Length += lengths[i]
 	}
 	return match([]model.Original{original}, []shelved{book}, allRead)[0]
 }
@@ -46,6 +52,14 @@ func (c numbered) judge() Match {
 // set are the titles of the discs 1 to 3 of a book.
 func set(format string) []string {
 	return []string{fmt.Sprintf(format, 1), fmt.Sprintf(format, 2), fmt.Sprintf(format, 3)}
+}
+
+// ripped are the titles of the tracks of discs, so many on each.
+func ripped(format string, tracks ...int) (out []string) {
+	for disc, n := range tracks {
+		out = append(out, slices.Repeat([]string{fmt.Sprintf(format, disc+1)}, n)...)
+	}
+	return out
 }
 
 func both(title string) []string { return []string{title, title} }
@@ -68,6 +82,20 @@ var numberCases = map[string]numbered{
 	"the discs of more":        {titles: set("Fog (CD %d of 4)"), book: "Fog"},
 	"the discs of another":     {titles: set("Saga Band 2 (CD %d)"), book: "Saga Band 1", asin: true},
 	"a number before the disc": {titles: []string{"CD 7 - Fog (CD 1)", "CD 7 - Fog (CD 2)"}, book: "Fog", asin: true},
+
+	// A usual rip: many files to a disc.
+	"a rip":                  {titles: ripped("Fog (CD %d)", 12, 11, 9), book: "Fog", sure: true},
+	"a rip of a volume":      {titles: ripped("Saga Band 2 (CD %d of 2)", 3, 2), book: "Saga Band 2", sure: true},
+	"a rip, one file plain":  {titles: append(ripped("Fog (CD %d)", 3, 3), "Fog"), book: "Fog", asin: true},
+	"a rip with a gap":       {titles: []string{"Fog (CD 1)", "Fog (CD 1)", "Fog (CD 3)", "Fog (CD 3)"}, book: "Fog", asin: true},
+	"a rip without disc one": {titles: []string{"Fog (CD 2)", "Fog (CD 2)", "Fog (CD 3)"}, book: "Fog", asin: true},
+	"a rip of one disc":      {titles: ripped("Fog (CD %d)", 5), book: "Fog", asin: true},
+
+	// Ordinals are numbers too.
+	"an ordinal":           {titles: both("Fog, Zweiter Teil"), book: "Fog", asin: true},
+	"an ordinal, English":  {titles: both("Fog, the Second Part"), book: "Fog, the First Part", asin: true},
+	"the same ordinal":     {titles: both("Fog, Zweiter Teil"), book: "Fog, Teil 2", asin: true, sure: true},
+	"an ordinal in digits": {titles: both("Fog, 2nd Part"), book: "Fog", asin: true},
 
 	// A number within a name, wherever it stands.
 	"a folder within":          {titles: both("Saga Folge 1"), entry: "Saga - Folge 2 - Ice", book: "Saga Folge 1", asin: true},
@@ -101,17 +129,17 @@ func TestMatchNumberRule(t *testing.T) {
 	}
 }
 
-// Without a mark of a disc on every file, one number each, there is no set.
-func TestMatchNoSet(t *testing.T) {
-	for name, titles := range map[string][]string{
-		"one twice":   {"Fog (CD 1)", "Fog (CD 1)", "Fog (CD 2)"},
-		"one gap":     {"Fog (CD 1)", "Fog (CD 2)", "Fog (CD 4)"},
-		"one without": {"Fog (CD 1)", "Fog (CD 2)", "Fog"},
-	} {
-		got := numbered{titles: titles, book: "Fog", asin: true}.judge()
-		if got.Why != WhyConflict {
-			t.Errorf("%s: %s %s", name, got.Kind, got.Why)
-		}
+// The discs of a rip may lie in folders of their own.
+func TestMatchDiscFolders(t *testing.T) {
+	book := m4bBook("Ann Lee/Fog", fogLength).titled("Fog").asin(asinFog)
+	one := sounding("q", model.BookSaid{}, fogParts[0], fogParts[1]/2, fogParts[1]/2, fogParts[2])
+	for i, name := range []string{"CD1/01.mp3", "CD2/01.mp3", "CD2/02.mp3", "CD3/01.mp3"} {
+		disc := name[2:3]
+		one.Files[i].Name = "q/" + name
+		one.Files[i].Said = model.BookSaid{Title: "Fog (CD " + disc + ")", Authors: []string{"Ann Lee"}, ASIN: asinFog}
+	}
+	if got := match([]model.Original{one}, []shelved{book}, allRead)[0]; got.Kind != MatchSure {
+		t.Errorf("%s %s", got.Kind, got.Why)
 	}
 }
 
