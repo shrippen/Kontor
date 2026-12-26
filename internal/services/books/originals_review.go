@@ -164,6 +164,8 @@ func (s *Service) readForPage() error {
 		return nil
 	}
 
+	// What a button did before is no result of this read.
+	s.backup.refused.Store(nil)
 	return queue.Add(jobs.Job{Kind: askRead, Run: s.readJob})
 }
 

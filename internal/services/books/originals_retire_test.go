@@ -687,3 +687,46 @@ func TestRetireForgetsRefusal(t *testing.T) {
 		t.Errorf("%+v, %v", found.Refused, err)
 	}
 }
+
+// A later read of backup is not answered with what an earlier button did.
+func TestReadForgetsRefusal(t *testing.T) {
+	s, _, backup, log, serve := retiring(t)
+	serve()
+	queue := serveChecks(t, s)
+	press(t, s, "Fog")
+	touch(t, filepath.Join(backup, "Sea/1.mp3"))
+	press(t, s, "Sea")
+	if found, err := s.Review(); err != nil || found.Refused == nil {
+		t.Fatalf("not refused: %v", err)
+	}
+
+	done := changesOf(t, log)
+	if _, err := s.shelves[novels].Changes.Undo(done[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	review(t, s)
+	idle(t, queue, askRead)
+	if found, err := s.Review(); err != nil || found.Refused != nil {
+		t.Errorf("%+v, %v", found.Refused, err)
+	}
+}
+
+// A scan that ends well takes the reason of a failed one away; a stopped one
+// gives none.
+func TestScanNotesFailure(t *testing.T) {
+	s, _, _, _, _ := retiring(t)
+	s.backup.failed.Store(&scanFailure{why: "gone"})
+	readOriginals(t, s, 0)
+	if got := s.backup.failed.Load(); got != nil {
+		t.Errorf("after a good scan: %+v", got)
+	}
+
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+	if _, err := s.ScanOriginals(stopped); err == nil {
+		t.Fatal("not stopped")
+	}
+	if got := s.backup.failed.Load(); got != nil {
+		t.Errorf("after a stopped scan: %+v", got)
+	}
+}

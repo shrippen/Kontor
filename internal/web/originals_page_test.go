@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -357,4 +358,36 @@ func TestOriginalsStateFailed(t *testing.T) {
 		_, body := get(t, s.server, originalsPage+"/stand", "de")
 		return strings.Contains(body, "is it mounted?")
 	})
+}
+
+// A check that cannot read backup says why once.
+func TestOriginalsReasonOnce(t *testing.T) {
+	s := fogSite(t, waitingDecoder{})
+	if err := os.RemoveAll(filepath.Join(s.folders[model.RootBackup], "Fog")); err != nil {
+		t.Fatal(err)
+	}
+	post(t, s.server, originalsPage+"/pruefen", nil, "")
+	until(t, func() bool {
+		_, body := get(t, s.server, originalsPage, "de")
+		return !strings.Contains(body, "data-scan") && strings.Contains(body, "is it mounted?")
+	})
+	if _, body := get(t, s.server, originalsPage, "de"); strings.Count(body, "is it mounted?") != 1 {
+		t.Errorf("said %d times", strings.Count(body, "is it mounted?"))
+	}
+}
+
+// What the script puts into a text is taken as it is: given as a string,
+// replace would read "$$" in the name of an original as "$".
+func TestScriptFillsTextsLiterally(t *testing.T) {
+	s := originalsPages(t, waitingDecoder{}, readWrite, nil)
+	_, script := get(t, s.server, "/static/kontor.js", "de")
+	all := regexp.MustCompile(`\.replace\("%[a-z]", [^)]*`).FindAllString(script, -1)
+	if len(all) == 0 {
+		t.Fatal("no text is filled")
+	}
+	for _, one := range all {
+		if !strings.Contains(one, "function") {
+			t.Errorf("read as a pattern: %s", one)
+		}
+	}
 }

@@ -4,7 +4,7 @@
 {{with .Why}}<p class="callout callout-warn" role="status">{{t $l (print "originals.refused." .)}}</p>{{end}}
 {{with .Refused}}<p class="callout callout-warn" role="status">{{t $l "originals.kept" .Name}} {{refusedText $l .}}</p>{{end}}
 {{if not .CanCheck}}<p class="callout callout-warn">{{t $l "originals.noprogram"}}</p>{{end}}
-{{with .ReadErr}}<p class="callout callout-warn" role="status">{{t $l "history.refused" .}}</p>{{end}}
+{{with .ReadErr}}{{if ne . $.Data.Checking.Err}}<p class="callout callout-warn" role="status">{{t $l "history.refused" .}}</p>{{end}}{{end}}
 
 {{if .Checking.Running}}<section class="callout" data-scan="/wartung/originale/stand?pruefen" aria-live="polite" data-of="{{t $l "originals.of" "%r" "%t"}}" data-done="{{t $l "originals.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar{{if not .Checking.Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Checking.Read .Checking.Total}}%"></i></div>
