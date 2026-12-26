@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"kontor/internal/files/apply"
@@ -368,6 +369,24 @@ func TestBackupGoneAtMark(t *testing.T) {
 	if w.came(t) != 0 || w.state(t, planned.ID) != model.StatePlanned {
 		t.Errorf("%d in the empty folder, %s", w.came(t), w.state(t, planned.ID))
 	}
+}
+
+// The mark is there, but laying it failed all the same: it goes again.
+func TestBackupMarkUnsure(t *testing.T) {
+	w := newBackup(t)
+	planned := w.retirement(t, "Sea")
+	writer := &unsureMark{Writer: w.writer()}
+	if err := w.service(writer).Apply(planned.ID); !errors.Is(err, syscall.EIO) || w.marked(t) {
+		t.Errorf("%v, marked %v", err, w.marked(t))
+	}
+}
+
+// unsureMark lays the mark, but the disk does not confirm it.
+type unsureMark struct{ change.Writer }
+
+func (u *unsureMark) MarkBackup() (bool, error) {
+	laid, err := u.Writer.MarkBackup()
+	return laid, errors.Join(err, syscall.EIO)
 }
 
 // A mark that was there stays, whatever becomes of the change.

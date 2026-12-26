@@ -51,13 +51,16 @@ func (s *Service) ready(change model.Change) error {
 		return s.knownBackup()
 	}
 	laid, err := s.writer.MarkBackup()
-	if err != nil || !laid {
+	if !laid {
 		return err
 	}
 
 	// The disk may have gone since the files were looked at: a mark left in its
 	// empty mount point would vouch for that for good.
-	if err := s.vacantRetire(change); err != nil {
+	if err == nil {
+		err = s.vacantRetire(change)
+	}
+	if err != nil {
 		return errors.Join(err, s.writer.UnmarkBackup())
 	}
 	return nil
