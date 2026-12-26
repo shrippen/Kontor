@@ -27,7 +27,7 @@ var (
 	// ErrNothingLacks means the album has every track of the folder.
 	ErrNothingLacks = errors.New("nothing to add: the album in the library has these tracks")
 	// ErrElsewhere means the folder rules put the new tracks into another
-	// folder than the album'p.
+	// folder than the album's.
 	ErrElsewhere = errors.New("the new tracks would not go into the album's folder")
 )
 
