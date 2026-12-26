@@ -45,7 +45,7 @@ var leadingZeros = regexp.MustCompile(`(^|\D)0+(\d)`)
 
 // numbersIn are the words of a text that are a number or have digits, in order.
 func numbersIn(text string) (out []string) {
-	words := strings.FieldsFunc(oneName(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
+	words := strings.FieldsFunc(model.AnyCaseForm(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
 	for _, word := range words {
 		if number, ok := spelledNumbers[word]; ok {
 			out = append(out, number)
