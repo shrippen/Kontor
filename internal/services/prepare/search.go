@@ -66,6 +66,11 @@ func (p *Planner) Look(ctx context.Context, folder string, source string, unread
 		return nil, info, err
 	}
 	unnamed := err
+	if !nameless && len(candidates) == 0 {
+		if candidates, err = p.wider(ctx, query, found.Tracks, fresh); err != nil {
+			return nil, info, err
+		}
+	}
 
 	match.Order(found.Tracks)
 	releases := map[string]model.Release{}
@@ -85,19 +90,27 @@ func (p *Planner) Look(ctx context.Context, folder string, source string, unread
 		return nil, info, unnamed
 	}
 
-	Rank(candidates, len(found.Tracks))
+	Rank(candidates, len(found.Tracks), p.rules.Sure)
 	return candidates, info, nil
 }
 
 // Rank sorts the candidates for a folder of so many tracks: best match first,
 // the unscored last. The score counts no missing or extra track, so among
 // equals the closer number of tracks wins: for 12 files the album of 12 before
-// the deluxe edition of 27. Then the one its source names.
-func Rank(candidates []model.Candidate, have int) {
+// the deluxe edition of 27. Then the one its source names. With a guess of the
+// wider search among them a sure one goes first: only the first is imported.
+func Rank(candidates []model.Candidate, have, sure int) {
+	guessed := slices.ContainsFunc(candidates, func(c model.Candidate) bool { return c.Wide })
+	behind := func(c model.Candidate) int {
+		if guessed && !SureOne(c, sure) {
+			return 1
+		}
+		return 0
+	}
 	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
 		unscored := func(c model.Candidate) int { return min(len(c.Unscored), 1) }
 		off := func(c model.Candidate) int { return max(c.Tracks-have, have-c.Tracks) }
-		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
+		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(behind(a), behind(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
 	})
 }
 
@@ -175,5 +188,5 @@ func lasting(err error) bool {
 
 // SureOne says whether one release is sure.
 func SureOne(c model.Candidate, sure int) bool {
-	return c.Unscored == "" && c.Missing == 0 && !c.Untold && match.Sure(c.Match, sure)
+	return c.Unscored == "" && c.Missing == 0 && !c.Untold && !c.Wide && match.Sure(c.Match, sure)
 }

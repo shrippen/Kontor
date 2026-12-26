@@ -15,20 +15,26 @@ import (
 // searchLimit is how many releases a search returns (E-07).
 const searchLimit = 5
 
-// errQuery means a search without album or artist.
-var errQuery = errors.New("a search needs album and artist")
+// errQuery means a search that tells too little.
+var errQuery = errors.New("a search needs the album, and its artist or number of tracks")
 
 // Search finds releases by album, artist and, if known, number of tracks,
-// in MusicBrainz' order, best first.
+// in MusicBrainz' order, best first. Without an artist only those with that
+// number of tracks count.
 func (c *Client) Search(ctx context.Context, q model.Query) ([]model.Candidate, error) {
-	if strings.TrimSpace(q.Album) == "" || strings.TrimSpace(q.Artist) == "" {
+	if strings.TrimSpace(q.Album) == "" || strings.TrimSpace(q.Artist) == "" && q.Tracks <= 0 {
 		return nil, errQuery
 	}
 
 	// Lucene: each name as a phrase, e.g. release:"Fog & Sea". The number
 	// of tracks only ranks: a folder with a track missing or a bonus
 	// track still finds its release.
-	query := "release:" + phrase(q.Album) + " AND artist:" + phrase(q.Artist)
+	query := "release:" + phrase(q.Album)
+	if strings.TrimSpace(q.Artist) != "" {
+		query += " AND artist:" + phrase(q.Artist)
+	} else {
+		query += " AND"
+	}
 	if q.Tracks > 0 {
 		query += " tracks:" + strconv.Itoa(q.Tracks)
 	}
