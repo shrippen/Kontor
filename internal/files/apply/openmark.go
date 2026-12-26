@@ -1,6 +1,8 @@
 package apply
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -11,7 +13,8 @@ import (
 )
 
 // backup has two marks, both empty files. A folder without them is another one,
-// such as the empty mount point of the disk:
+// such as the empty mount point of the disk. What has the name of a mark counts
+// as one, also a link or a file of another user: it is never opened.
 //
 //	backup/.kontor-backup   stays, from the first change that retires on
 //	backup/.kontor-open-7   only while change 7 is open
@@ -24,8 +27,21 @@ const (
 	openPrefix = model.OwnPrefix + "open-"
 )
 
-// MarkBackup lays the lasting mark, if need be, and returns once it is on the disk.
-func (w *Writer) MarkBackup() error {
+// MarkBackup lays the lasting mark if it is missing, and returns once it is on
+// the disk. laid says that it was.
+func (w *Writer) MarkBackup() (laid bool, err error) {
+	if w.mode == ReadOnly {
+		return false, ErrReadOnly
+	}
+	path, err := w.backupMark()
+	if err != nil {
+		return false, err
+	}
+	return lay(path)
+}
+
+// UnmarkBackup removes the lasting mark, only for who has just laid it.
+func (w *Writer) UnmarkBackup() error {
 	if w.mode == ReadOnly {
 		return ErrReadOnly
 	}
@@ -33,7 +49,7 @@ func (w *Writer) MarkBackup() error {
 	if err != nil {
 		return err
 	}
-	return lay(path)
+	return removeAny(path)
 }
 
 // MarkedBackup says whether backup has its lasting mark, and names the file. An
@@ -55,7 +71,8 @@ func (w *Writer) MarkOpen(id int64) error {
 	if err != nil {
 		return err
 	}
-	return lay(path)
+	_, err = lay(path)
+	return err
 }
 
 // MarkedOpen says whether backup has the mark of a change, and names the file.
@@ -103,21 +120,29 @@ func (w *Writer) OpenMarks() ([]int64, error) {
 	return out, nil
 }
 
-// lay writes an empty file so that it survives a power cut.
-func lay(path string) error {
-	if err := os.WriteFile(path, nil, fileMode); err != nil {
-		return err
+// lay creates an empty file where nothing is, so that it survives a power cut.
+func lay(path string) (laid bool, err error) {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, fileMode)
+	if errors.Is(err, fs.ErrExist) {
+		return false, nil
 	}
-	if err := syncFile(path); err != nil {
-		return err
+	if err != nil {
+		return false, err
 	}
-	return syncDir(filepath.Dir(path))
+	if err := errors.Join(file.Sync(), file.Close()); err != nil {
+		return true, err
+	}
+	return true, syncDir(filepath.Dir(path))
 }
 
-func (w *Writer) backupMark() (string, error) {
-	return w.folders.Abs(model.Place{Root: model.RootBackup, Rel: backupName})
-}
+func (w *Writer) backupMark() (string, error) { return w.inBackup(backupName) }
 
 func (w *Writer) openMark(id int64) (string, error) {
-	return w.folders.Abs(model.Place{Root: model.RootBackup, Rel: openPrefix + strconv.FormatInt(id, 10)})
+	return w.inBackup(openPrefix + strconv.FormatInt(id, 10))
+}
+
+// inBackup names a mark without following it, should it be a link.
+func (w *Writer) inBackup(name string) (string, error) {
+	dir, err := w.folders.Abs(model.Place{Root: model.RootBackup, Rel: "."})
+	return filepath.Join(dir, name), err
 }

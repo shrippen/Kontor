@@ -23,7 +23,8 @@ var (
 // backupMarks are the marks of the writer for changes that retire, see
 // apply.Writer.MarkOpen.
 type backupMarks interface {
-	MarkBackup() error
+	MarkBackup() (laid bool, err error)
+	UnmarkBackup() error
 	MarkedBackup() (mark string, marked bool, err error)
 	MarkOpen(id int64) error
 	MarkedOpen(id int64) (mark string, marked bool, err error)
@@ -42,13 +43,24 @@ func (s *Service) knownBackup() error {
 }
 
 // ready lays or asks for the lasting mark before a change that retires writes in
-// backup. What goes was just found there as previewed, so that is the folder: the
-// mark is laid. What comes back has nothing there to tell it by.
+// backup. What goes was just found there as previewed, which is taken to mean
+// that the disk is there; it does not if another program put those files into an
+// empty mount point. What comes back has nothing there to tell it by.
 func (s *Service) ready(change model.Change) error {
 	if change.Kind == model.ChangeUndo {
 		return s.knownBackup()
 	}
-	return s.writer.MarkBackup()
+	laid, err := s.writer.MarkBackup()
+	if err != nil || !laid {
+		return err
+	}
+
+	// The disk may have gone since the files were looked at: a mark left in its
+	// empty mount point would vouch for that for good.
+	if err := s.vacantRetire(change); err != nil {
+		return errors.Join(err, s.writer.UnmarkBackup())
+	}
+	return nil
 }
 
 // markBackup lays the marks of a change that retires, before it counts as begun:

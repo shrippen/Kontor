@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -79,7 +80,7 @@ func TestBackupLaidByRetiring(t *testing.T) {
 	if err := w.service(apply.New(w.folders, apply.ReadOnly)).Apply(planned.ID); !errors.Is(err, apply.ErrReadOnly) || w.marked(t) {
 		t.Errorf("read-only: %v, marked %v", err, w.marked(t))
 	}
-	if err := apply.New(w.folders, apply.ReadOnly).MarkBackup(); !errors.Is(err, apply.ErrReadOnly) || w.marked(t) {
+	if _, err := apply.New(w.folders, apply.ReadOnly).MarkBackup(); !errors.Is(err, apply.ErrReadOnly) || w.marked(t) {
 		t.Errorf("read-only writer: %v, marked %v", err, w.marked(t))
 	}
 
@@ -265,5 +266,152 @@ func TestApplyUndoBackupUnmounted(t *testing.T) {
 	}
 	if w.came(t) != 0 || w.state(t, undo.ID) != model.StatePlanned {
 		t.Errorf("%d in the empty folder, %s", w.came(t), w.state(t, undo.ID))
+	}
+}
+
+// noWriting takes the right to write a file; the test is skipped where rights do
+// not hold, as for root.
+func noWriting(t *testing.T, path string) {
+	t.Helper()
+	if err := os.Chmod(path, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err == nil {
+		file.Close()
+		t.Skip("rights do not hold here, as for root")
+	}
+}
+
+// Marks made by hand may belong to another user: what is there is not written.
+func TestBackupMarkByHand(t *testing.T) {
+	w := newBackup(t)
+	planned := w.retirement(t, "Fog")
+	for _, mark := range []string{w.lasting(), w.openMarkOf(planned.ID)} {
+		if err := os.WriteFile(mark, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		noWriting(t, mark)
+	}
+	if err := w.good().Apply(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A mark that is a link counts as there: what it leads to is not emptied, and
+// nothing is made where it leads.
+func TestBackupMarkLinked(t *testing.T) {
+	outside := filepath.Join(t.TempDir(), "other")
+	if err := os.WriteFile(outside, []byte("not Kontor's"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"Fog/cover.jpg", "none", "../none", outside} {
+		w := newBackup(t)
+		planned := w.retirement(t, "Sea")
+		for _, mark := range []string{w.lasting(), w.openMarkOf(planned.ID)} {
+			if err := os.Symlink(target, mark); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cover := model.Place{Root: model.RootBackup, Rel: "Fog/cover.jpg"}
+		before := w.sum(t, cover)
+		if err := w.good().Apply(planned.ID); err != nil {
+			t.Fatalf("%s: %v", target, err)
+		}
+		if w.sum(t, cover) != before {
+			t.Errorf("%s: the cover was written", target)
+		}
+		if data, err := os.ReadFile(outside); err != nil || string(data) != "not Kontor's" {
+			t.Errorf("%s: written outside: %q %v", target, data, err)
+		}
+		for _, made := range []string{"none", "../none"} {
+			if _, err := os.Lstat(filepath.Join(w.folders[model.RootBackup], made)); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("%s: made %s: %v", target, made, err)
+			}
+		}
+		if _, err := w.good().Undo(planned.ID); err != nil {
+			t.Errorf("%s: undo: %v", target, err)
+		}
+	}
+}
+
+func (w world) openMarkOf(id int64) string {
+	return filepath.Join(w.folders[model.RootBackup], fmt.Sprintf("%sopen-%d", model.OwnPrefix, id))
+}
+
+// onMark has something happen right before or after the lasting mark is laid.
+type onMark struct {
+	change.Writer
+	before, after func()
+}
+
+func (m *onMark) MarkBackup() (bool, error) {
+	if m.before != nil {
+		m.before()
+	}
+	laid, err := m.Writer.MarkBackup()
+	if m.after != nil {
+		m.after()
+	}
+	return laid, err
+}
+
+// Backup goes between the look at the files and the mark: the mark does not stay
+// in the empty mount point.
+func TestBackupGoneAtMark(t *testing.T) {
+	w := newBackup(t)
+	planned := w.retirement(t, "Sea")
+	writer := &onMark{Writer: w.writer(), before: func() { w.unplug(t) }}
+	if err := w.service(writer).Apply(planned.ID); !errors.Is(err, change.ErrChanged) {
+		t.Errorf("%v", err)
+	}
+	if w.came(t) != 0 || w.state(t, planned.ID) != model.StatePlanned {
+		t.Errorf("%d in the empty folder, %s", w.came(t), w.state(t, planned.ID))
+	}
+}
+
+// A mark that was there stays, whatever becomes of the change.
+func TestBackupMarkStays(t *testing.T) {
+	w := newBackup(t)
+	if err := os.WriteFile(w.lasting(), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	planned := w.retirement(t, "Fog")
+	writer := &onMark{Writer: w.writer(), after: func() { w.keep(t, "Fog/new.mp3", "came meanwhile") }}
+	if err := w.service(writer).Apply(planned.ID); !errors.Is(err, change.ErrChanged) || !w.marked(t) {
+		t.Errorf("%v, marked %v", err, w.marked(t))
+	}
+}
+
+// A copy of the disk has the lasting mark, but not that of the open change.
+func TestBackupCopiedDisk(t *testing.T) {
+	w := newBackup(t)
+	if err := w.good().Apply(w.retirement(t, "Sea").ID); err != nil {
+		t.Fatal(err)
+	}
+	dir := w.folders[model.RootBackup]
+	spare := filepath.Join(t.TempDir(), "spare")
+	// cp, as os.CopyFS refuses a name that is no UTF-8.
+	if err := exec.Command("cp", "-a", dir, spare).Run(); err != nil {
+		t.Fatal(err)
+	}
+
+	planned := w.retirement(t, "Fog")
+	crash(t, func() { _ = w.service(w.failing(1, testkit.FailCrashBefore, nil)).Apply(planned.ID) })
+	if err := errors.Join(os.Rename(dir, dir+".away"), os.Rename(spare, dir)); err != nil {
+		t.Fatal(err)
+	}
+	before := w.originals(t)
+	err := w.good().Repair()
+	if err == nil || !strings.HasSuffix(err.Error(), "the empty file "+w.openMarkOf(planned.ID)) {
+		t.Errorf("%v", err)
+	}
+	if got := w.originals(t); !maps.Equal(got, before) || w.state(t, planned.ID) != model.StateRunning {
+		t.Errorf("%s, %v", w.state(t, planned.ID), got)
+	}
+
+	w.plug(t)
+	if err := w.good().Repair(); err != nil || w.retiredFiles(t, planned) != len(planned.Steps) {
+		t.Errorf("%v, %d in the trash", err, w.retiredFiles(t, planned))
 	}
 }
