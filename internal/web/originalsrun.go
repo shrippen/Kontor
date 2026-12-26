@@ -159,7 +159,7 @@ func (s *server) retireBack(w http.ResponseWriter, r *http.Request) {
 // askRetireBack is the question about all of a run that is still in the trash.
 func askRetireBack(run int64, stand []model.Change) question {
 	ask := question{Title: say{Key: "care.back.title"}, Text: joined{say{Key: "care.back.count", Args: []any{len(stand)}}},
-		Warn:   []said{say{Key: "originals.back.warn"}, say{Key: "originals.many.copy"}},
+		Warn:   []said{say{Key: "originals.back.warn"}, say{Key: "originals.back.copy"}},
 		Action: originalsPath + "/zuruecknehmen", Leave: originalsPath,
 		Fields: []formValue{{runField, strconv.FormatInt(run, 10)}}, Yes: "care.back.yes", Safe: "history.safe"}
 	for _, c := range stand {
