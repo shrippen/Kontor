@@ -191,17 +191,8 @@ func (b *build) hash(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range names {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		sum, err := scan.SumAt(b.lib.Folders, b.at(name))
-		if err != nil {
-			return err
-		}
-		b.held = append(b.held, plan.Held{Name: name, Sum: sum})
-	}
-	return nil
+	b.held, err = change.Sums(ctx, b.lib.Folders, b.at(""), names)
+	return err
 }
 
 func (b build) sumOf(name string) string {

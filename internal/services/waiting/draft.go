@@ -187,7 +187,8 @@ func numbered(tracks []placed, form *regexp.Regexp) map[int]at {
 // digitRun is a number within a name.
 var digitRun = regexp.MustCompile(`\d+`)
 
-// natural compares names with their numbers as numbers: CD2 before CD10.
+// natural compares names with their numbers as numbers: CD2 before CD10. It
+// is not natcmp, which puts "CD1" before "CD 2" and sorts digits before "-".
 func natural(a, b string) int {
 	const width = 12
 	pad := func(name string) string {

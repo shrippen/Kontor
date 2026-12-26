@@ -177,7 +177,7 @@ func (s *Service) preview(ctx context.Context, folder, releaseID string, origin 
 	if err != nil {
 		return Preview{}, err
 	}
-	if planned, err = s.placed(planned, mode, old, album); err != nil {
+	if planned, err = s.placed(ctx, planned, mode, old, album); err != nil {
 		return Preview{}, err
 	}
 	planned = plan.Clear(planned, filepath.ToSlash(folder), time.Now())

@@ -3,7 +3,6 @@ package books
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"path"
 	"slices"
@@ -260,19 +259,8 @@ func (l *shelf) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []plan.Held
-	for _, name := range names {
-		if !utf8.ValidString(name) {
-			return nil, FixSkip{Why: fixName}
-		}
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		sum, err := scan.SumAt(l.Folders, model.Place{Root: model.RootLibrary, Rel: path.Join(fix.Folder, name)})
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
-		}
-		out = append(out, plan.Held{Name: name, Sum: sum})
+	if slices.ContainsFunc(names, func(name string) bool { return !utf8.ValidString(name) }) {
+		return nil, FixSkip{Why: fixName}
 	}
-	return out, nil
+	return change.Sums(ctx, l.Folders, folder, names)
 }

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -290,6 +291,35 @@ func TestScanAdoptsNothing(t *testing.T) {
 	scanned(t, s, Result{})
 	if mark, err := repos.NewMark(d).Of(novels).Get(); err != nil || mark != "" {
 		t.Errorf("mark %q, %v", mark, err)
+	}
+}
+
+// A mark that cannot be read is no proof, adopted or not: the books stay.
+func TestScanMarkUnreadable(t *testing.T) {
+	for name, mark := range map[string]string{"adopted": "MARK", "never adopted": ""} {
+		d, folders := testkit.Database(t), testkit.Folders(t)
+		lib := folders[model.RootLibrary]
+		testkit.Audio(t, filepath.Join(lib, "Ann/One/b.m4b"), nil)
+		if mark != "" {
+			write(t, filepath.Join(lib, scan.MarkName), mark)
+			if err := repos.NewMark(d).Of(novels).Set(mark); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s := New([]Library{libraryOn(d, novels, folders)})
+		scanned(t, s, Result{Books: 1, Read: 1})
+
+		// A folder in its place, as root may read anything.
+		if err := os.RemoveAll(filepath.Join(lib, scan.MarkName)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(filepath.Join(lib, scan.MarkName), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Scan(context.Background(), novels, atOnce); !errors.Is(err, syscall.EISDIR) {
+			t.Errorf("%s: %v", name, err)
+		}
+		book(t, s, "Ann/One")
 	}
 }
 

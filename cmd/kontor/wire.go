@@ -424,6 +424,9 @@ func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*pa
 			Inbox: library.Inbox(), Paths: rules[library.Name], Changes: changes[library.Name], Shop: library.Shop()})
 	}
 	out := books.New(libraries)
+	if set.Backup != "" && len(libraries) > 0 {
+		out.UseOriginals(repos.NewOriginals(d), libraries[0].Folders) // all have the same
+	}
 	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queues.joins, Fixes: queues.fixes, Looks: queues.looks, Quiet: set.QuietFor,
 		Asks: queues.asks, Audible: audible.New(nil), Covers: coverart.New(nil, version), Audnexus: audnexus.New(nil), MusicBrainz: mb}
 	if len(libraries) > 0 {

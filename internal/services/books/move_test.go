@@ -132,6 +132,28 @@ func TestMoveBooksLeft(t *testing.T) {
 	}
 }
 
+// A file the catalogue does not list counts too: with a name that is not
+// UTF-8, its book stays.
+func TestMoveBooksName(t *testing.T) {
+	w, begin := wrong(t, map[string]string{"[Fog]": "Fog"})
+	begin()
+	write(t, w.annPath("[Fog]/Extras/.old/m\xffp.pdf"), "a map")
+	picks, moves, stays := w.moves(t)
+	if len(picks) != 1 || stays != "" {
+		t.Fatalf("%s|%s", moves, stays)
+	}
+	before := testkit.Tree(t, w.library())
+	if err := w.AskFolders(novels, picks); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.ended(t); got != "0 of 1, [Fog] name" {
+		t.Error(got)
+	}
+	if got := testkit.Tree(t, w.library()); !maps.Equal(got, before) {
+		t.Errorf("moved: %v", got)
+	}
+}
+
 // A book that wants the place of one that moves away goes in the next run: in
 // this one its place was not free when the owner looked.
 func TestMoveBooksChain(t *testing.T) {

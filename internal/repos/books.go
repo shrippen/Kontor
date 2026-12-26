@@ -117,6 +117,27 @@ func (r *Books) filesOf(id int64) ([]model.BookFile, error) {
 	return out, rows.Err()
 }
 
+// ChapterStarts returns where the chapters of each book begin, by folder.
+func (r *Books) ChapterStarts() (map[string][]time.Duration, error) {
+	rows, err := r.db.Query(`SELECT b.folder, c.start_ms FROM books b JOIN book_chapters c ON c.book_id = b.id
+		WHERE b.library = ? ORDER BY b.id, c.number`, r.library)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string][]time.Duration{}
+	for rows.Next() {
+		var folder string
+		var start int64
+		if err := rows.Scan(&folder, &start); err != nil {
+			return nil, err
+		}
+		out[folder] = append(out[folder], time.Duration(start)*time.Millisecond)
+	}
+	return out, rows.Err()
+}
+
 // Thumb returns the small cover of a book; empty if there is none.
 func (r *Books) Thumb(folder string) ([]byte, error) {
 	var thumb []byte
