@@ -54,6 +54,12 @@ func (s *Service) SetSource(folder, address string) error {
 	return nil
 }
 
+// pageOf is the page a folder comes from, for its search.
+func (s *Service) pageOf(folder string) sourcePage {
+	sources, err := s.matches.Sources()
+	return sourcePage{address: sources[path.Base(folder)], err: err}
+}
+
 // comeFrom is the source of a folder among all, for the page.
 func comeFrom(sources map[string]string, folder string) Come {
 	address := sources[path.Base(folder)]

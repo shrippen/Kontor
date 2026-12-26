@@ -44,15 +44,15 @@ const (
 // trash: every file of its folder, also those Kontor does not know. The new
 // album may not lie inside it or around it, or its undo would not find the
 // old place empty.
-func (s *Service) replacing(ctx context.Context, planned model.Change, old string) (model.Change, error) {
+func (p *planner) replacing(ctx context.Context, planned model.Change, old string) (model.Change, error) {
 	if inside(planned.Folder, old) || inside(old, planned.Folder) {
 		return model.Change{}, fmt.Errorf("%w: %s and %s", ErrInside, old, planned.Folder)
 	}
-	if err := s.alone(old); err != nil {
+	if err := p.alone(old); err != nil {
 		return model.Change{}, err
 	}
 
-	held, err := s.held(ctx, model.Place{Root: model.RootLibrary, Rel: old})
+	held, err := p.held(ctx, model.Place{Root: model.RootLibrary, Rel: old})
 	if err != nil {
 		return model.Change{}, err
 	}
@@ -64,8 +64,8 @@ func inside(folder, parent string) bool { return strings.HasPrefix(folder, paren
 
 // alone refuses a folder with an album of its own below it: a change
 // covers the replaced folder and the new one, no more.
-func (s *Service) alone(folder string) error {
-	nested, err := s.albums.Below(folder)
+func (p *planner) alone(folder string) error {
+	nested, err := p.albums.Below(folder)
 	if err != nil {
 		return err
 	}
@@ -76,10 +76,10 @@ func (s *Service) alone(folder string) error {
 }
 
 // held lists every file below a folder with its hash.
-func (s *Service) held(ctx context.Context, folder model.Place) ([]plan.Held, error) {
-	names, err := scan.Names(s.folders, folder)
+func (p *planner) held(ctx context.Context, folder model.Place) ([]plan.Held, error) {
+	names, err := scan.Names(p.folders, folder)
 	if err != nil {
 		return nil, err
 	}
-	return change.Sums(ctx, s.folders, folder, names)
+	return change.Sums(ctx, p.folders, folder, names)
 }

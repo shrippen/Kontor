@@ -98,7 +98,7 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 	// owner, who may still store it by choice (E-12). A search made
 	// before the albums were kept has none: they come from the files.
 	if f.Albums == nil {
-		if f.Albums, err = s.albumsOf(f.Folder); err != nil {
+		if f.Albums, err = s.prep.albumsOf(f.Folder); err != nil {
 			return s.outcome(ctx, f, workImport, err, retryLater)
 		}
 		if err := s.matches.Set(f); err != nil {

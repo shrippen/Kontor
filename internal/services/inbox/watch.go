@@ -159,7 +159,7 @@ func (s *Service) keepAlbums(f model.Found) error {
 	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: f.Folder})
 	var albums []model.Group
 	if err == nil {
-		albums, err = s.partsOf(f.Folder, found.Tracks)
+		albums, err = s.prep.partsOf(f.Folder, found.Tracks)
 	}
 	if err != nil {
 		slog.Warn("tell the albums of an inbox folder", "folder", f.Folder, "err", err)

@@ -15,15 +15,8 @@ import (
 
 // Service previews imports.
 type Service struct {
+	prep      *planner // plans what an import would do
 	folders   files.Folders
-	mb        *musicbrainz.Client
-	lyrics    Lyrics  // nil: no lyrics are asked for
-	meter     Meter   // nil: no loudness tags
-	tempo     Tempo   // nil: no BPM
-	keys      Keys    // nil: no key
-	genres    Genres  // nil: no genres are asked for
-	prints    *prints // nil: no fingerprints are taken
-	memory    memory  // what mb, lyrics, genres and fingerprints answered (Remember)
 	changes   *change.Service
 	matches   *repos.Matches
 	albums    *repos.Albums // the catalogue: what the library holds already (E-10)
@@ -45,5 +38,6 @@ type Service struct {
 
 // New returns the service.
 func New(folders files.Folders, mb *musicbrainz.Client, lyrics Lyrics, changes *change.Service, matches *repos.Matches, albums *repos.Albums, rules Rules, queue *jobs.Queue) *Service {
-	return &Service{folders: folders, mb: mb, lyrics: lyrics, changes: changes, matches: matches, albums: albums, rules: rules, queue: queue}
+	prep := &planner{folders: folders, mb: mb, lyrics: lyrics, changes: changes, albums: albums, rules: rules}
+	return &Service{prep: prep, folders: folders, changes: changes, matches: matches, albums: albums, rules: rules, queue: queue}
 }

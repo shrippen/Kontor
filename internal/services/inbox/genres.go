@@ -35,13 +35,13 @@ var oneGenre = []string{".wma"}
 // owner's rules allow: one question for the album, the same answer for all.
 // A failure other than a cancel is only logged: genres are not worth holding
 // an album up.
-func (s *Service) classify(ctx context.Context, wishes []plan.Wish, fresh freshness) error {
-	if s.genres == nil {
+func (p *planner) classify(ctx context.Context, wishes []plan.Wish, fresh freshness) error {
+	if p.genres == nil {
 		return nil
 	}
 	var lacking []int
 	for i, wish := range wishes {
-		if wrkit.Get(plan.Merge(wish.Track.Tags, wish.Tags), model.TagGenre) == "" && s.mayFill(wish) {
+		if wrkit.Get(plan.Merge(wish.Track.Tags, wish.Tags), model.TagGenre) == "" && p.mayFill(wish) {
 			lacking = append(lacking, i)
 		}
 	}
@@ -59,7 +59,7 @@ func (s *Service) classify(ctx context.Context, wishes []plan.Wish, fresh freshn
 	if !collective(first) {
 		ask.Else = artist
 	}
-	genres, err := s.genresOf(ctx, ask, fresh)
+	genres, err := p.genresOf(ctx, ask, fresh)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -75,14 +75,14 @@ func (s *Service) classify(ctx context.Context, wishes []plan.Wish, fresh freshn
 		if slices.Contains(oneGenre, strings.ToLower(path.Ext(wishes[i].Track.Place.Rel))) {
 			found = genres[:1]
 		}
-		maps.Copy(wishes[i].Tags, s.rules.Tags.Only(wishes[i].Track.Tags, model.Tags{model.TagGenre: found}))
+		maps.Copy(wishes[i].Tags, p.rules.Tags.Only(wishes[i].Track.Tags, model.Tags{model.TagGenre: found}))
 	}
 	return nil
 }
 
 // mayFill says whether the owner's rules let a genre into the file.
-func (s *Service) mayFill(wish plan.Wish) bool {
-	return len(s.rules.Tags.Only(wish.Track.Tags, model.Tags{model.TagGenre: {"any"}})[model.TagGenre]) > 0
+func (p *planner) mayFill(wish plan.Wish) bool {
+	return len(p.rules.Tags.Only(wish.Track.Tags, model.Tags{model.TagGenre: {"any"}})[model.TagGenre]) > 0
 }
 
 // collective says whether the album artist's own genres say nothing of the
@@ -96,9 +96,9 @@ func collective(tags model.Tags) bool {
 // artist Else, "" for none.
 type genreQuestion struct{ Artist, Album, Else string }
 
-func (s *Service) askGenres(ctx context.Context, ask genreQuestion) ([]string, error) {
+func (p *planner) askGenres(ctx context.Context, ask genreQuestion) ([]string, error) {
 	if ask.Album != "" {
-		genres, err := s.genres.Album(ctx, ask.Artist, ask.Album)
+		genres, err := p.genres.Album(ctx, ask.Artist, ask.Album)
 		if err != nil || len(genres) > 0 {
 			return genres, err
 		}
@@ -106,5 +106,5 @@ func (s *Service) askGenres(ctx context.Context, ask genreQuestion) ([]string, e
 	if ask.Else == "" {
 		return nil, nil
 	}
-	return s.genres.Artist(ctx, ask.Else)
+	return p.genres.Artist(ctx, ask.Else)
 }

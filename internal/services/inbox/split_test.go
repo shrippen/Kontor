@@ -407,7 +407,7 @@ func TestSumsStop(t *testing.T) {
 	if _, err := w.split(ctx, found[mix]); !errors.Is(err, context.Canceled) {
 		t.Errorf("split: %v", err)
 	}
-	if _, err := w.replacing(ctx, model.Change{Folder: "Ann/New"}, "Ann/Old"); !errors.Is(err, context.Canceled) {
+	if _, err := w.prep.replacing(ctx, model.Change{Folder: "Ann/New"}, "Ann/Old"); !errors.Is(err, context.Canceled) {
 		t.Errorf("replace: %v", err)
 	}
 	if got := w.inbox(t); !maps.Equal(got, before) {

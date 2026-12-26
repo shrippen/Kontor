@@ -15,23 +15,23 @@ import (
 const measuredAtOnce = 4
 
 // listen adds to the wishes all that the sound of the files tells.
-func (s *Service) listen(ctx context.Context, wishes []plan.Wish, gains plan.Gains) error {
-	if err := s.louden(ctx, wishes, gains); err != nil {
+func (p *planner) listen(ctx context.Context, wishes []plan.Wish, gains plan.Gains) error {
+	if err := p.louden(ctx, wishes, gains); err != nil {
 		return err
 	}
-	return s.describe(ctx, wishes)
+	return p.describe(ctx, wishes)
 }
 
 // each calls fn for the file of every wish, a few at once. The first failure
 // stops the others.
-func (s *Service) each(ctx context.Context, wishes []plan.Wish, fn func(ctx context.Context, i int, file string) error) error {
+func (p *planner) each(ctx context.Context, wishes []plan.Wish, fn func(ctx context.Context, i int, file string) error) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
 	free := make(chan struct{}, measuredAtOnce)
 	var running sync.WaitGroup
 	for i, wish := range wishes {
-		file, err := s.folders.Abs(wish.Track.Place)
+		file, err := p.folders.Abs(wish.Track.Place)
 		if err != nil {
 			cancel(err)
 			break

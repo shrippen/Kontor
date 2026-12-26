@@ -23,17 +23,17 @@ type seen struct {
 }
 
 // albumsOf tells which albums the files of an inbox folder belong to.
-func (s *Service) albumsOf(folder string) ([]model.Group, error) {
-	found, err := scan.Folder(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
+func (p *planner) albumsOf(folder string) ([]model.Group, error) {
+	found, err := scan.Folder(p.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return nil, err
 	}
-	return s.partsOf(folder, found.Tracks)
+	return p.partsOf(folder, found.Tracks)
 }
 
 // partsOf is albumsOf for the tracks already read.
-func (s *Service) partsOf(folder string, tracks []model.Track) ([]model.Group, error) {
-	names, err := scan.Names(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
+func (p *planner) partsOf(folder string, tracks []model.Track) ([]model.Group, error) {
+	names, err := scan.Names(p.folders, model.Place{Root: model.RootInbox, Rel: folder})
 	if err != nil {
 		return nil, err
 	}
@@ -41,13 +41,13 @@ func (s *Service) partsOf(folder string, tracks []model.Track) ([]model.Group, e
 }
 
 // look is Search that also tells what the folder holds.
-func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]model.Candidate, seen, error) {
-	found, err := s.album(folder)
+func (p *planner) look(ctx context.Context, folder string, page sourcePage, fresh freshness) ([]model.Candidate, seen, error) {
+	found, err := p.album(folder)
 	if err != nil {
 		return nil, seen{}, &folderError{err}
 	}
 	info := seen{sound: model.SoundOf(found.Tracks, 0)}
-	if info.albums, err = s.partsOf(folder, found.Tracks); err != nil {
+	if info.albums, err = p.partsOf(folder, found.Tracks); err != nil {
 		return nil, seen{}, &folderError{err}
 	}
 
@@ -58,7 +58,7 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 	}
 	query := model.Query{Artist: artist, Album: wrkit.Get(tags, model.TagAlbum), Tracks: len(found.Tracks)}
 	// Tags without names are no search, but the sound may still be known.
-	candidates, err := s.candidates(ctx, folder, query, fresh)
+	candidates, err := p.candidates(ctx, folder, page, query, fresh)
 	nameless := errors.Is(err, errNoNames)
 	if err != nil && !nameless {
 		return nil, info, err
@@ -66,10 +66,10 @@ func (s *Service) look(ctx context.Context, folder string, fresh freshness) ([]m
 	unnamed := err
 
 	match.Order(found.Tracks)
-	if err := s.score(ctx, found.Tracks, candidates, fresh); err != nil {
+	if err := p.score(ctx, found.Tracks, candidates, fresh); err != nil {
 		return nil, info, err
 	}
-	heard, unheard, err := s.heardCandidates(ctx, folder, found.Tracks, query, candidates, fresh)
+	heard, unheard, err := p.heardCandidates(ctx, folder, found.Tracks, query, candidates, fresh)
 	if err != nil {
 		return nil, info, err
 	}
@@ -98,9 +98,9 @@ func rank(candidates []model.Candidate, have int) {
 // score scores each release against the folder's tags, each file as the
 // track match assigns it, else in playing order. One that does not load (no
 // audio tracks, merged away) stays, unscored.
-func (s *Service) score(ctx context.Context, tracks []model.Track, candidates []model.Candidate, fresh freshness) error {
+func (p *planner) score(ctx context.Context, tracks []model.Track, candidates []model.Candidate, fresh freshness) error {
 	for i, c := range candidates {
-		release, err := s.release(ctx, c.ReleaseID, fresh)
+		release, err := p.release(ctx, c.ReleaseID, fresh)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

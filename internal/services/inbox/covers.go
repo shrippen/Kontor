@@ -59,7 +59,7 @@ func (s *Service) keepCovers(ctx context.Context, now time.Time, current map[str
 		if !s.coverDue(unit, now, ok && before.Kind == repos.CoverRead && same(before.Unit, unit)) {
 			continue
 		}
-		cover, err := s.coverAmong(folder)
+		cover, err := s.prep.coverAmong(folder)
 		s.tried(unit, now, err)
 		// Nothing is kept of what was not read: that is not "no picture".
 		if err != nil && cover.Thumb == nil {

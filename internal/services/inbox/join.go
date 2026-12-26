@@ -27,7 +27,7 @@ var (
 	// ErrNothingLacks means the album has every track of the folder.
 	ErrNothingLacks = errors.New("nothing to add: the album in the library has these tracks")
 	// ErrElsewhere means the folder rules put the new tracks into another
-	// folder than the album's.
+	// folder than the album'p.
 	ErrElsewhere = errors.New("the new tracks would not go into the album's folder")
 )
 
@@ -54,11 +54,11 @@ func discsOf(release []model.ReleaseTrack) int {
 
 // joining is join for an import with PreviewJoin; any other keeps all
 // wishes and has no album. It passes a failure to make the wishes on.
-func (s *Service) joining(mode PreviewMode, old, releaseID string, release []model.ReleaseTrack, wishes []plan.Wish, err error) (*joined, []plan.Wish, error) {
+func (p *planner) joining(mode PreviewMode, old, releaseID string, release []model.ReleaseTrack, wishes []plan.Wish, err error) (*joined, []plan.Wish, error) {
 	if err != nil || mode != PreviewJoin {
 		return nil, wishes, err
 	}
-	return s.join(old, releaseID, release, wishes)
+	return p.join(old, releaseID, release, wishes)
 }
 
 // namesAsThere gives a release to join the original names of its artists if
@@ -66,11 +66,11 @@ func (s *Service) joining(mode PreviewMode, old, releaseID string, release []mod
 // like the others, e.g. "久石譲" though imports write "Joe Hisaishi". An
 // album artist that reads the same either way, e.g. "Various Artists", says
 // nothing. A folder that cannot be read is for join to report.
-func (s *Service) namesAsThere(mode PreviewMode, old string, release model.Release) model.Release {
+func (p *planner) namesAsThere(mode PreviewMode, old string, release model.Release) model.Release {
 	if mode != PreviewJoin {
 		return release
 	}
-	found, err := scan.Here(s.folders, model.Place{Root: model.RootLibrary, Rel: old})
+	found, err := scan.Here(p.folders, model.Place{Root: model.RootLibrary, Rel: old})
 	if err != nil || len(found.Tracks) == 0 {
 		return release
 	}
@@ -85,33 +85,33 @@ func (s *Service) namesAsThere(mode PreviewMode, old string, release model.Relea
 }
 
 // placed adds to an import what it does with the album in old.
-func (s *Service) placed(ctx context.Context, planned model.Change, mode PreviewMode, old string, album *joined) (model.Change, error) {
+func (p *planner) placed(ctx context.Context, planned model.Change, mode PreviewMode, old string, album *joined) (model.Change, error) {
 	if album != nil {
 		planned.Joins = album.audio
 	}
 	if mode != PreviewReplace {
 		return planned, nil
 	}
-	return s.replacing(ctx, planned, old)
+	return p.replacing(ctx, planned, old)
 }
 
 // join reads the album in folder from its files and keeps the wishes for
 // the tracks it lacks:
 //
 //	album 1 2 _ 4, inbox 1 2 3 4 -> wish 3; 1, 2 and 4 stay in the inbox
-func (s *Service) join(folder, releaseID string, release []model.ReleaseTrack, wishes []plan.Wish) (*joined, []plan.Wish, error) {
+func (p *planner) join(folder, releaseID string, release []model.ReleaseTrack, wishes []plan.Wish) (*joined, []plan.Wish, error) {
 	place := model.Place{Root: model.RootLibrary, Rel: folder}
-	found, err := scan.Here(s.folders, place)
+	found, err := scan.Here(p.folders, place)
 	if err != nil {
 		return nil, nil, err
 	}
-	names, err := scan.Names(s.folders, place)
+	names, err := scan.Names(p.folders, place)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	album := &joined{names: names}
-	if album.covered, err = s.coverIn(folder, names); err != nil {
+	if album.covered, err = p.coverIn(folder, names); err != nil {
 		return nil, nil, err
 	}
 	have, err := album.positions(found.Tracks, releaseID, discsOf(release))
@@ -145,12 +145,12 @@ func (s *Service) join(folder, releaseID string, release []model.ReleaseTrack, w
 
 // coverIn says whether an album has a cover: a readable picture in its own
 // folder with a name Navidrome takes for one (A-15), not only cover.*.
-func (s *Service) coverIn(folder string, names []string) (bool, error) {
+func (p *planner) coverIn(folder string, names []string) (bool, error) {
 	for _, name := range names {
 		if strings.Contains(name, "/") || coverRank(name) < 0 {
 			continue
 		}
-		ok, err := scan.Readable(s.folders, model.Place{Root: model.RootLibrary, Rel: path.Join(folder, name)})
+		ok, err := scan.Readable(p.folders, model.Place{Root: model.RootLibrary, Rel: path.Join(folder, name)})
 		if err != nil || ok {
 			return ok, err
 		}

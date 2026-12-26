@@ -120,7 +120,7 @@ func TestSourceTwin(t *testing.T) {
 	if err := w.matches.SetSource("Fog", fogPage); err != nil {
 		t.Fatal(err)
 	}
-	got, err := w.candidates(context.Background(), "prepare/Fog", model.Query{Artist: "Ann", Album: "Fog"}, askAnew)
+	got, err := w.prep.candidates(context.Background(), "prepare/Fog", w.pageOf("prepare/Fog"), model.Query{Artist: "Ann", Album: "Fog"}, askAnew)
 	if err != nil || len(got) != 3 || got[0].Tracks != 7 || got[1].ReleaseID != "other" {
 		t.Errorf("%+v %v", got, err)
 	}

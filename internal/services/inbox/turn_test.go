@@ -291,7 +291,7 @@ func TestPassStopsImporting(t *testing.T) {
 		row.Candidates = []model.Candidate{{ReleaseID: album.id, Match: 99}}
 		must(t, w.matches.Set(row))
 		// The answer is kept: the import asks nobody who could hear the stop.
-		_, err := w.release(context.Background(), album.id, askKept)
+		_, err := w.prep.release(context.Background(), album.id, askKept)
 		must(t, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

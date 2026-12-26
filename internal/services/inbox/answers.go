@@ -55,6 +55,14 @@ func (m memory) since(now time.Time) repos.Since {
 	return repos.Since{Found: now.Add(-m.found), Missed: now.Add(-m.missed)}
 }
 
+// forget deletes the answers that expired.
+func (p *planner) forget() error {
+	if p.memory.store == nil {
+		return nil
+	}
+	return p.memory.store.Expire(p.memory.since(time.Now()))
+}
+
 // question is one request to a service.
 type question struct {
 	service, request string
@@ -114,15 +122,15 @@ func keep(m memory, q question, answer any, found bool) error {
 }
 
 // release is the client's Release, from memory if fresh allows.
-func (s *Service) release(ctx context.Context, id string, fresh freshness) (model.Release, error) {
+func (p *planner) release(ctx context.Context, id string, fresh freshness) (model.Release, error) {
 	id, ok := musicbrainz.ReleaseID(id)
 	if !ok {
-		return s.mb.Release(ctx, id) // the client says what is wrong
+		return p.mb.Release(ctx, id) // the client says what is wrong
 	}
 
 	q := question{service: serviceRelease, request: id, fresh: fresh}
-	release, found, err := recall(ctx, s.memory, q, func() (model.Release, bool, error) {
-		release, err := s.mb.Release(ctx, id)
+	release, found, err := recall(ctx, p.memory, q, func() (model.Release, bool, error) {
+		release, err := p.mb.Release(ctx, id)
 		if errors.Is(err, musicbrainz.ErrNotFound) {
 			return model.Release{}, false, nil
 		}
@@ -131,27 +139,27 @@ func (s *Service) release(ctx context.Context, id string, fresh freshness) (mode
 	if err == nil && !found {
 		return release, fmt.Errorf("release %s: %w", id, musicbrainz.ErrNotFound)
 	}
-	if err == nil && s.rules.Names == model.NamesEnglish { // after the memory: the setting may change
+	if err == nil && p.rules.Names == model.NamesEnglish { // after the memory: the setting may change
 		release = wrkit.EnglishArtists(release)
 	}
 	return release, err
 }
 
 // releases is the client's Search, from memory if fresh allows.
-func (s *Service) releases(ctx context.Context, query model.Query, fresh freshness) ([]model.Candidate, error) {
+func (p *planner) releases(ctx context.Context, query model.Query, fresh freshness) ([]model.Candidate, error) {
 	q := question{service: serviceSearch, request: fmt.Sprintf("%q %q %d", query.Artist, query.Album, query.Tracks), fresh: fresh}
-	out, _, err := recall(ctx, s.memory, q, func() ([]model.Candidate, bool, error) {
-		out, err := s.mb.Search(ctx, query)
+	out, _, err := recall(ctx, p.memory, q, func() ([]model.Candidate, bool, error) {
+		out, err := p.mb.Search(ctx, query)
 		return out, len(out) > 0, err
 	})
 	return out, err
 }
 
 // linked is the client's ByAddress, from memory if fresh allows.
-func (s *Service) linked(ctx context.Context, address string, fresh freshness) ([]model.Candidate, error) {
+func (p *planner) linked(ctx context.Context, address string, fresh freshness) ([]model.Candidate, error) {
 	q := question{service: serviceAddress, request: address, fresh: fresh}
-	out, _, err := recall(ctx, s.memory, q, func() ([]model.Candidate, bool, error) {
-		out, err := s.mb.ByAddress(ctx, address)
+	out, _, err := recall(ctx, p.memory, q, func() ([]model.Candidate, bool, error) {
+		out, err := p.mb.ByAddress(ctx, address)
 		return out, len(out) > 0, err
 	})
 	return out, err
@@ -159,20 +167,20 @@ func (s *Service) linked(ctx context.Context, address string, fresh freshness) (
 
 // words is Lyrics.Find, from memory if fresh allows. The request names
 // whole seconds, as LRCLIB's does.
-func (s *Service) words(ctx context.Context, artist, title string, length time.Duration, fresh freshness) (string, error) {
+func (p *planner) words(ctx context.Context, artist, title string, length time.Duration, fresh freshness) (string, error) {
 	q := question{service: serviceLyrics, request: fmt.Sprintf("%q %q %.0f", artist, title, length.Seconds()), fresh: fresh}
-	text, _, err := recall(ctx, s.memory, q, func() (string, bool, error) {
-		text, err := s.lyrics.Find(ctx, artist, title, length)
+	text, _, err := recall(ctx, p.memory, q, func() (string, bool, error) {
+		text, err := p.lyrics.Find(ctx, artist, title, length)
 		return text, text != "", err
 	})
 	return text, err
 }
 
 // genresOf is askGenres, from memory if fresh allows.
-func (s *Service) genresOf(ctx context.Context, ask genreQuestion, fresh freshness) ([]string, error) {
+func (p *planner) genresOf(ctx context.Context, ask genreQuestion, fresh freshness) ([]string, error) {
 	q := question{service: serviceGenres, request: fmt.Sprintf("%q %q %q", ask.Artist, ask.Album, ask.Else), fresh: fresh}
-	out, _, err := recall(ctx, s.memory, q, func() ([]string, bool, error) {
-		out, err := s.askGenres(ctx, ask)
+	out, _, err := recall(ctx, p.memory, q, func() ([]string, bool, error) {
+		out, err := p.askGenres(ctx, ask)
 		return out, len(out) > 0, err
 	})
 	return out, err
