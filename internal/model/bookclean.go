@@ -72,7 +72,40 @@ const bad = "\ufffd"
 
 // OneLine is a text as an input shows it: single blanks, no control signs.
 func OneLine(text string) string {
-	return strings.Join(strings.FieldsFunc(strings.ToValidUTF8(text, bad), func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
+	return strings.Join(strings.FieldsFunc(strings.ToValidUTF8(text, bad), blank), " ")
+}
+
+// blank is what words are parted by: spaces, and control signs with them.
+func blank(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }
+
+// The joiners show nothing themselves, but Persian and Hindi words and many an
+// emoji are written with them.
+const nonJoiner, wordJoiner = '\u200c', '\u200d'
+
+// Visible is a foreign text in valid UTF-8 without the format signs (Cf):
+// zero-width spaces, soft hyphens, marks of direction. They make two titles
+// that look alike differ. The Arabic number signs are of the same kind but are
+// seen. A text with nothing to see is "".
+func Visible(text string) string {
+	seen := false
+	out := strings.Map(func(r rune) rune {
+		joins := r == nonJoiner || r == wordJoiner
+		if unicode.Is(unicode.Cf, r) && !joins && !unicode.Is(unicode.Prepended_Concatenation_Mark, r) {
+			return -1
+		}
+		seen = seen || !joins && !blank(r)
+		return r
+	}, strings.ToValidUTF8(text, ""))
+	if !seen {
+		return ""
+	}
+	return out
+}
+
+// Shorten is the first "most" characters of a text.
+func Shorten(text string, most int) string {
+	runes := []rune(text)
+	return string(runes[:min(len(runes), most)])
 }
 
 // cleanPeople parts names at the semicolon, as in a field, and names nobody twice.
