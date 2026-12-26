@@ -991,6 +991,7 @@ fetch.key.missing: "No key for secrets: signing in and settings are locked. Make
 fetch.key.weak: "KONTOR_SECRET_KEY is too weak: signing in and settings are locked. Make a key with “openssl rand -base64 32” and restart."
 fetch.key.wrong: "A stored sign-in cannot be read: is KONTOR_SECRET_KEY another than before? Set the old one, or sign in and save the settings again."
 fetch.broken: "Not every plugin could be read: %s"
+fetch.exposed: "Kontor cannot fully wall in plugins here: only install plugins whose author you trust."
 fetch.queue: "Queue"
 fetch.empty: "Albums that Kontor has yet to get wait here."
 fetch.source: "Source"

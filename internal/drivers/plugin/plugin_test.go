@@ -226,7 +226,7 @@ func gone(pid int) bool {
 func childOf(t *testing.T, plugin Plugin) int {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		text, err := os.ReadFile(filepath.Join(plugin.dir, "child"))
+		text, err := os.ReadFile(filepath.Join(plugin.dir, dataFolder, "child"))
 		if pid, bad := strconv.Atoi(strings.TrimSpace(string(text))); err == nil && bad == nil {
 			return pid
 		}
@@ -248,10 +248,10 @@ func ended(t *testing.T, pid int) {
 // Cancelling ends the whole group, also what ignores SIGTERM.
 func TestCancel(t *testing.T) {
 	for name, body := range map[string]string{
-		"obedient":        `sleep 30 & echo $! > child; wait`,
-		"stubborn":        `trap '' TERM; sleep 30 & echo $! > child; wait`,
-		"stubborn child":  `(trap '' TERM; exec sleep 30) & echo $! > child; wait`,
-		"detached output": `(trap '' TERM; exec sleep 30 >/dev/null 2>&1) & echo $! > child; wait`,
+		"obedient":        `sleep 30 & echo $! > "$HOME/child"; wait`,
+		"stubborn":        `trap '' TERM; sleep 30 & echo $! > "$HOME/child"; wait`,
+		"stubborn child":  `(trap '' TERM; exec sleep 30) & echo $! > "$HOME/child"; wait`,
+		"detached output": `(trap '' TERM; exec sleep 30 >/dev/null 2>&1) & echo $! > "$HOME/child"; wait`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			plugin := fake(t, body)
@@ -279,9 +279,9 @@ func TestCancel(t *testing.T) {
 // done holds Kontor up, and nothing of it is left.
 func TestLingering(t *testing.T) {
 	for name, body := range map[string]string{
-		"child keeps output": `sleep 30 & echo $! > child; say '"done":{}'`,
-		"stays after done":   `say '"done":{}'; echo $$ > child; exec sleep 30`,
-		"silent child":       `sleep 30 >/dev/null 2>&1 & echo $! > child; say '"done":{}'`,
+		"child keeps output": `sleep 30 & echo $! > "$HOME/child"; say '"done":{}'`,
+		"stays after done":   `say '"done":{}'; echo $$ > "$HOME/child"; exec sleep 30`,
+		"silent child":       `sleep 30 >/dev/null 2>&1 & echo $! > "$HOME/child"; say '"done":{}'`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			plugin := fake(t, body)
@@ -296,7 +296,7 @@ func TestLingering(t *testing.T) {
 		})
 	}
 
-	plugin := fake(t, `sleep 30 & echo $! > child`)
+	plugin := fake(t, `sleep 30 & echo $! > "$HOME/child"`)
 	if err := search(context.Background(), plugin); !errors.Is(err, errNoDone) {
 		t.Error(err)
 	}
@@ -422,12 +422,12 @@ func TestSurroundings(t *testing.T) {
 	t.Setenv("KONTOR_NAVIDROME_PASSWORD", "secret")
 	t.Setenv("LANG", "de_DE.UTF-8")
 
-	plugin := fake(t, `env > seen; echo "$*" >> seen; pwd > folder; say '"done":{}'`)
+	plugin := fake(t, `env > "$HOME/seen"; echo "$*" >> "$HOME/seen"; pwd > "$HOME/folder"; say '"done":{}'`)
 	if _, err := plugin.Search(context.Background(), Access{Session: "s3ss10n"}, Query{}); err != nil {
 		t.Fatal(err)
 	}
 
-	seen, err := os.ReadFile(filepath.Join(plugin.dir, "seen"))
+	seen, err := os.ReadFile(filepath.Join(plugin.dir, dataFolder, "seen"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +441,7 @@ func TestSurroundings(t *testing.T) {
 		t.Errorf("%s", seen)
 	}
 
-	folder, err := os.ReadFile(filepath.Join(plugin.dir, "folder"))
+	folder, err := os.ReadFile(filepath.Join(plugin.dir, dataFolder, "folder"))
 	if err != nil || strings.TrimSpace(string(folder)) != plugin.dir {
 		t.Errorf("%s %v", folder, err)
 	}
