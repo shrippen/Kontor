@@ -35,7 +35,6 @@ func (p *Planner) protectedIn(mode PreviewMode, releaseID, old string) (protecte
 // tracks share, else that of the track with the same number. Without one the
 // file keeps what it has.
 func (k protected) apply(now, want model.Tags) {
-	free := plan.Merge(now, want) // the track without protection
 	for _, kept := range k.tags {
 		names := plan.KeptNames(kept)
 		track := plan.Merge(now, want)
@@ -46,9 +45,9 @@ func (k protected) apply(now, want model.Tags) {
 				break
 			}
 		}
-		// The list of the file stays where it fits the album anyway.
-		if k.fits(names, now, free) {
-			drop(want, names[1])
+		// An album with the one value and no list: the list goes with it.
+		if len(names) > 1 && len(k.valuesFor(names[1], track)) == 0 && len(k.valuesFor(names[0], track)) > 0 {
+			listWith(names, either, now, want)
 			names = names[:1]
 		}
 		for _, tag := range names {
@@ -71,17 +70,24 @@ func (k protected) keep(tag string, either []string, now, want model.Tags) {
 	}
 }
 
-// fits says whether the file's list may stay: the album has the one value and
-// no list, and the track would get that very value without protection, as
-// "A feat. B" beside the list "A", "B". names are those of plan.KeptNames.
-func (k protected) fits(names []string, now, track model.Tags) bool {
-	if len(names) < 2 {
-		return false
-	}
+// listWith settles the list of an album that has only the one value: a list
+// counts only with the value it came with. names are those of plan.KeptNames.
+//
+//	the wish names kept and a list -> that list
+//	the file has kept and a list   -> the file's stays
+//	either has a list              -> kept
+func listWith(names, kept []string, now, want model.Tags) {
 	one, list := names[0], names[1]
-	kept := k.valuesFor(one, track)
-	return len(kept) > 0 && len(k.valuesFor(list, track)) == 0 && len(wrkit.Values(now, list)) > 0 &&
-		slices.Equal(kept, wrkit.Values(track, one))
+	if slices.Equal(kept, wrkit.Values(want, one)) && len(wrkit.Values(want, list)) > 0 {
+		return
+	}
+
+	stays := slices.Equal(kept, wrkit.Values(now, one)) && len(wrkit.Values(now, list)) > 0
+	listed := len(wrkit.Values(now, list)) > 0 || len(wrkit.Values(want, list)) > 0
+	drop(want, list)
+	if !stays && listed {
+		want[list] = kept
+	}
 }
 
 func drop(tags model.Tags, tag string) {

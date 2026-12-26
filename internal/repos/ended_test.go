@@ -1,8 +1,12 @@
 package repos_test
 
 import (
+	"context"
+	"database/sql"
 	"testing"
-	"time"
+
+	"github.com/ncruces/go-sqlite3"
+	"github.com/ncruces/go-sqlite3/driver"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -46,10 +50,11 @@ func TestEndedCounts(t *testing.T) {
 }
 
 // The count of ended changes is asked by every page of the upkeep list: it
-// stays quick with a long history, whose steps hold tags. Every tenth change
-// stays in the inbox and does not count.
+// stays quick with a long history, whose steps hold tags, for it does not read
+// through them: it costs the same with one step a change as with many. Every
+// tenth change stays in the inbox and does not count.
 func TestSpeedEnded(t *testing.T) {
-	const changes, steps, within = 10_000, 13, 10 * time.Millisecond
+	const changes, steps = 100, 13
 
 	d := testkit.Database(t)
 	_, err := d.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
@@ -61,26 +66,50 @@ func TestSpeedEnded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = d.Exec(`WITH RECURSIVE s(seq) AS (SELECT 0 UNION ALL SELECT seq + 1 FROM s WHERE seq < ?1 - 1)
-		INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after)
-		SELECT id, seq, ?2, ?3, id || '/' || seq, iif(id % 10 = 0, ?3, ?4), id || '/' || seq, '', hex(zeroblob(200)), hex(zeroblob(200)) FROM changes, s`,
-		steps, model.StepCopy, model.RootInbox, model.RootLibrary)
+	store := repos.NewChanges(d)
+	work := vmSteps(t, d)
+
+	// cost is what one count takes, after adding the steps from seq to end.
+	cost := func(seq, end int) int {
+		t.Helper()
+		_, err := d.Exec(`WITH RECURSIVE s(seq) AS (SELECT ?1 UNION ALL SELECT seq + 1 FROM s WHERE seq < ?2 - 1)
+			INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after)
+			SELECT id, seq, ?3, ?4, id || '/' || seq, iif(id % 10 = 0, ?4, ?5), id || '/' || seq, '', '', '' FROM changes, s`,
+			seq, end, model.StepCopy, model.RootInbox, model.RootLibrary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n, err := store.Ended(); err != nil || n != changes*9/10 {
+			t.Fatalf("%d ended, %v", n, err)
+		}
+		return *work
+	}
+
+	if one, many := cost(0, 1), cost(1, steps); one == 0 || many != one {
+		t.Errorf("counting took %d VM steps with one step a change, %d with %d", one, many, steps)
+	}
+}
+
+// vmSteps tells what the last statement of d cost, in steps of SQLite's
+// machine: the same on every computer. All goes through one connection.
+func vmSteps(t *testing.T, d *sql.DB) *int {
+	t.Helper()
+	d.SetMaxOpenConns(1)
+	conn, err := d.Conn(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer conn.Close()
 
-	store := repos.NewChanges(d)
-	best := time.Hour
-	for range 5 {
-		start := time.Now()
-		n, err := store.Ended()
-		best = min(best, time.Since(start))
-		if err != nil || n != changes*9/10 {
-			t.Fatalf("%d ended, %v", n, err)
-		}
+	n := new(int)
+	err = conn.Raw(func(c any) error {
+		return c.(driver.Conn).Raw().Trace(sqlite3.TRACE_PROFILE, func(_ sqlite3.TraceEvent, stmt, _ any) error {
+			*n = stmt.(*sqlite3.Stmt).Status(sqlite3.STMTSTATUS_VM_STEP, true)
+			return nil
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Logf("best of 5: %v", best)
-	if !raced && best > within {
-		t.Errorf("counting took %v, more than %v", best, within)
-	}
+	return n
 }

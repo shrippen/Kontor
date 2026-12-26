@@ -1,10 +1,12 @@
 package prepare
 
 import (
+	"cmp"
 	"fmt"
 	"testing"
 
 	"kontor/internal/model"
+	"kontor/internal/plan"
 )
 
 // A value all tracks share is kept for every new one, another for the track
@@ -35,7 +37,7 @@ func TestProtectedPlural(t *testing.T) {
 		kept := protected{tags: tags, tracks: []model.Track{old}}
 		wish := model.Tags{"TRACKNUMBER": {"1"}, "ALBUMARTIST": {"X"}, "ALBUMARTISTS": {"X"}, "ARTIST": {"X"}, "ARTISTS": {"X"}, "ARTIST_CREDIT": {"X"}}
 		kept.apply(model.Tags{}, wish)
-		want := "map[ALBUMARTIST:[A] ALBUMARTISTS:[A] ARTIST:[B] ARTIST_CREDIT:[X] TRACKNUMBER:[1]]"
+		want := "map[ALBUMARTIST:[A] ALBUMARTISTS:[A] ARTIST:[B] ARTISTS:[B] ARTIST_CREDIT:[X] TRACKNUMBER:[1]]"
 		if got := fmt.Sprint(wish); got != want {
 			t.Errorf("%q: %s, want %s", tags, got, want)
 		}
@@ -58,28 +60,56 @@ func TestProtectedPluralLacking(t *testing.T) {
 	}
 }
 
-// The album has no list: that of the file stays where its one value is the
-// protected one anyway, else the protected value takes its place.
+// The album has the one value and no list: a list goes only with the value it
+// came with. Ann is protected; the file has Ann or Joe, MusicBrainz says Ann,
+// Bob or nothing, each with a list or without.
 func TestProtectedList(t *testing.T) {
+	const (
+		file  = "[Ann Fee]" // the list of the file stays
+		brain = "[Ann Mia]" // the list of MusicBrainz
+		kept  = "[Ann]"
+		none  = "[]"
+	)
+	// file: Ann with list, Joe with list, Ann without, Joe without
+	files := []struct {
+		one  string
+		list bool
+	}{{"Ann", true}, {"Joe", true}, {"Ann", false}, {"Joe", false}}
+	rows := []struct {
+		one  string // what MusicBrainz names, "" for nothing
+		list bool
+		want [4]string
+	}{
+		{"Ann", true, [4]string{brain, brain, brain, brain}},
+		{"Ann", false, [4]string{file, kept, none, none}},
+		{"Bob", true, [4]string{file, kept, kept, kept}},
+		{"Bob", false, [4]string{file, kept, none, none}},
+		{"", true, [4]string{file, kept, kept, kept}},
+		{"", false, [4]string{file, kept, none, none}},
+	}
 	for single, list := range map[string]string{"ARTIST": "ARTISTS", "ALBUMARTIST": "ALBUMARTISTS"} {
-		for kept, c := range map[string]struct {
-			now  model.Tags
-			want string // the list the file is to get, "" to keep its own
-		}{
-			"A feat. B": {now: model.Tags{single: {"A feat. B"}, list: {"A", "B"}}},
-			"久石譲":       {now: model.Tags{single: {"Joe Hisaishi"}, list: {"Joe Hisaishi"}}, want: "[久石譲]"},
-		} {
-			old := model.Track{Tags: model.Tags{"TRACKNUMBER": {"1"}, single: {kept}}}
-			keeps := protected{tags: []string{single, list}, tracks: []model.Track{old}}
-			wish := model.Tags{"TRACKNUMBER": {"1"}, list: {"X"}}
-			keeps.apply(c.now, wish)
+		old := model.Track{Tags: model.Tags{"TRACKNUMBER": {"1"}, single: {"Ann"}}}
+		keeps := protected{tags: []string{single, list}, tracks: []model.Track{old}}
+		for _, row := range rows {
+			for i, f := range files {
+				now := model.Tags{"TRACKNUMBER": {"1"}, single: {f.one}}
+				if f.list {
+					now[list] = []string{f.one, "Fee"}
+				}
+				wish := model.Tags{"TRACKNUMBER": {"1"}}
+				if row.one != "" {
+					wish[single] = []string{row.one}
+				}
+				if row.list {
+					wish[list] = []string{cmp.Or(row.one, "Bob"), "Mia"}
+				}
+				keeps.apply(now, wish)
 
-			got := ""
-			if values := wish[list]; values != nil {
-				got = fmt.Sprint(values)
-			}
-			if got != c.want || fmt.Sprint(wish[single]) != "["+kept+"]" {
-				t.Errorf("%s %q: %v", single, kept, wish)
+				got := plan.Merge(now, wish)
+				if fmt.Sprint(got[list]) != row.want[i] || fmt.Sprint(got[single]) != kept {
+					t.Errorf("%s: file %v, MusicBrainz %q list %v: %v, want %s",
+						single, now, row.one, row.list, got, row.want[i])
+				}
 			}
 		}
 	}
