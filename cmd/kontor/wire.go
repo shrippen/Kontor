@@ -43,44 +43,44 @@ import (
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/menu"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 	"kontor/internal/settings"
+	"kontor/internal/web"
 )
 
+// Every environment variable of the program. Those with a key, a token, a login
+// or an address are secrets: only ever in the environment and in memory.
 const (
-	configEnv     = "KONTOR_CONFIG"
-	secretEnv     = "KONTOR_SECRET_KEY"
-	pluginDir     = "plugins" // in the config folder
-	stagingDir    = "staging" // in the config folder
-	workDir       = "work"    // in the config folder; see model.RootWork
-	defaultConfig = "/config"
-
-	dbName    = "kontor.db"
-	backupDir = "backups"
+	configEnv = "KONTOR_CONFIG"
+	secretEnv = "KONTOR_SECRET_KEY"
 
 	lastfmKeyEnv    = "KONTOR_LASTFM_KEY"
 	acoustidKeyEnv  = "KONTOR_ACOUSTID_KEY"
 	acoustidUserEnv = "KONTOR_ACOUSTID_USER_KEY"
 	discogsEnv      = "KONTOR_DISCOGS_TOKEN"
+
+	// notifyEnv is where messages go (B-04), an Apprise or webhook address.
+	notifyEnv = "KONTOR_NOTIFY_URL"
+
+	navidromeUserEnv     = "KONTOR_NAVIDROME_USER"
+	navidromePasswordEnv = "KONTOR_NAVIDROME_PASSWORD"
 )
 
 const (
+	defaultConfig = "/config"
+	dbName        = "kontor.db"
+	backupDir     = "backups" // in the config folder, as those below
+	pluginDir     = "plugins"
+	stagingDir    = "staging"
+	workDir       = "work" // see model.RootWork
+
 	headerTimeout = 10 * time.Second
 	// idleTimeout closes an unused connection. Longer than Caddy (2 min) and
 	// Traefik (90 s) keep one, so the proxy closes first: a request it sends
 	// on a connection just closed here would end in a 502.
 	idleTimeout = 3 * time.Minute
-)
-
-// notifyEnv is where messages go (B-04), an Apprise or webhook address. It
-// is a secret: only ever in the environment and in memory.
-const notifyEnv = "KONTOR_NOTIFY_URL"
-
-// The Navidrome login is only ever in the environment and in memory.
-const (
-	navidromeUserEnv     = "KONTOR_NAVIDROME_USER"
-	navidromePasswordEnv = "KONTOR_NAVIDROME_PASSWORD"
 )
 
 // app is everything wired together.
@@ -146,64 +146,89 @@ func open() (*app, error) {
 		return nil, err
 	}
 
+	// What needs no other service.
+	a := &app{
+		set:      set,
+		db:       d,
+		backups:  filepath.Join(dir, backupDir),
+		queue:    jobs.New(),
+		examples: jobs.New(),
+		auth:     auth.New(repos.NewAuth(d)),
+		source:   musicbrainz.New(musicbrainz.DefaultURL, version),
+	}
+
+	// The others, by topic. The order counts: each may use those above it.
+	folders := set.Folders()
+	a.wireChanges(dir, folders)
+	a.wireInbox(folders, rules)
+	a.wireArtists(dir, rules.Paths.Name)
+	a.wireEntries(folders)
+	a.wireLibrary(dir, folders, rules.Paths)
+	a.wireBooks(dir, bookRules)
+	return a, nil
+}
+
+// wireChanges wires what alters the files of all libraries, and its history.
+func (a *app) wireChanges(dir string, folders files.Folders) {
 	mode := apply.Writable
-	if set.ReadOnly {
+	if a.set.ReadOnly {
 		mode = apply.ReadOnly
 	}
-	folders := set.Folders()
-	log, queue := repos.NewChanges(d), jobs.New()
 	writer := newWriter(folders, mode)
-	writer.KeepLanes(booksOf(set))
-	changes := change.New(log, repos.NewMark(d), writer, folders)
-	refresh := newRefresh(set)
-	if refresh != nil {
-		changes.OnApplied(refresh.Changed)
+	writer.KeepLanes(booksOf(a.set))
+	log := repos.NewChanges(a.db)
+	a.changes = change.New(log, repos.NewMark(a.db), writer, folders)
+
+	a.refresh = newRefresh(a.set)
+	if a.refresh != nil {
+		a.changes.OnApplied(a.refresh.Changed)
 	}
-	libraries, queues := newLibraries(d, dir, set, mode, changes), newBookQueues()
-	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
+	a.libraries = newLibraries(a.db, dir, a.set, mode, a.changes)
+	a.history = history.New(a.libraries, log, a.queue)
+}
+
+// wireInbox wires what takes in albums, with what the settings ask of it.
+func (a *app) wireInbox(folders files.Folders, rules inbox.Rules) {
 	var words inbox.Lyrics
-	if set.Lyrics {
+	if a.set.Lyrics {
 		words = lyrics.New(nil)
 	}
-	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
-	useGenres(in, set)
-	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
-	useSound(in, set)
-	useFingerprint(in, set)
-	supply := newFetch(d, dir, set, changes, rules.Paths.Name)
-	artists := newWatch(d, mb, in, supply)
-	if client := newNavidrome(set); client != nil {
-		artists.UseFavourites(client)
-	}
-	entries := waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), mb, queue)
-	if token := os.Getenv(discogsEnv); token != "" {
-		entries.UseDiscogs(discogs.New(nil, token))
-	}
-	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths)
-	lib.UseConfig(dir)
-	lib.UseChanges(changes, queue)
-	return &app{
-		libraries: libraries,
+	a.inbox = inbox.New(folders, a.source, words, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
+	useGenres(a.inbox, a.set)
+	a.inbox.Remember(repos.NewAnswers(a.db), a.set.AnswersFor, a.set.MissesFor)
+	useSound(a.inbox, a.set)
+	useFingerprint(a.inbox, a.set)
+}
 
-		set:        set,
-		db:         d,
-		backups:    filepath.Join(dir, backupDir),
-		changes:    changes,
-		inbox:      in,
-		library:    lib,
-		books:      newBooks(d, dir, set, bookRules, libraries, queues, mb),
-		history:    history.New(libraries, log, queue),
-		fetch:      supply,
-		queue:      queue,
-		examples:   jobs.New(),
-		bookQueues: queues,
-		due:        followBooks(libraries),
-		artists:    artists,
-		entries:    entries,
-		auth:       auth.New(repos.NewAuth(d)),
-		refresh:    refresh,
-		source:     mb,
-	}, nil
+// wireArtists wires the watched artists and the plugins that get their albums.
+func (a *app) wireArtists(dir string, name fetch.Namer) {
+	a.fetch = newFetch(a.db, dir, a.set, a.changes, name)
+	a.artists = newWatch(a.db, a.source, a.inbox, a.fetch)
+	if client := newNavidrome(a.set); client != nil {
+		a.artists.UseFavourites(client)
+	}
+}
+
+// wireEntries wires the entries the owner makes for what no release fits.
+func (a *app) wireEntries(folders files.Folders) {
+	a.entries = waiting.New(folders, repos.NewDrafts(a.db), repos.NewMatches(a.db), a.source, a.queue)
+	if token := os.Getenv(discogsEnv); token != "" {
+		a.entries.UseDiscogs(discogs.New(nil, token))
+	}
+}
+
+// wireLibrary wires the catalogue of the music.
+func (a *app) wireLibrary(dir string, folders files.Folders, rules *paths.Rules) {
+	a.library = library.New(repos.NewAlbums(a.db), repos.NewMark(a.db), folders, rules)
+	a.library.UseConfig(dir)
+	a.library.UseChanges(a.changes, a.queue)
+}
+
+// wireBooks wires the audiobooks: their service, queues and rescans.
+func (a *app) wireBooks(dir string, rules map[string]*paths.Rules) {
+	a.bookQueues = newBookQueues()
+	a.books = newBooks(a.db, dir, a.set, rules, a.libraries, a.bookQueues, a.source)
+	a.due = followBooks(a.libraries)
 }
 
 // newLibraries wires a service for each library besides the music; all lock in
@@ -452,6 +477,20 @@ func readRules(set settings.Settings) (inbox.Rules, error) {
 	}
 	byTag, err := plan.NewTagRules(set.Tags)
 	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Quiet: set.QuietFor, Again: set.SearchAgain, Tidy: set.Tidy, Target: set.LoudnessTarget, Names: set.ArtistLanguage, Books: booksOf(set)}, err
+}
+
+// pages wires what the server answers with: the services and the menu, which
+// counts anew after each beat of pulse.
+func (a *app) pages(pulse *repos.Pulse) http.Handler {
+	a.library.UseJobs(a.examples, pulse.Beat)
+	counts := menu.New(pulse, menu.Sources{
+		Inbox:  []menu.Counter{a.inbox.Waiting, a.books.Waiting},
+		News:   []menu.Counter{a.artists.Fresh},
+		Upkeep: []menu.Counter{a.library.Found},
+		Books:  a.books.Found,
+		Unsure: func() string { return a.inbox.Unsure() + a.books.Unsure() },
+	})
+	return web.Handler(a.library, a.books, a.inbox, a.history, a.artists, a.fetch, a.entries, a.auth, counts, a.set.Proxies())
 }
 
 // newServer is the web server of the program.
