@@ -126,8 +126,8 @@ edit, cover, lyrics, moving folders, undo):
 - An album is described by its tags. A MusicBrainz release is only a proposal for tags;
   an album from `bootleg` proposes its own tags. No block asks "is this a bootleg";
   a check that needs a MusicBrainz ID says so and is skipped without one.
-- wrtag is used only by `wrkit`, `files`, `drivers` and `testkit`. Its finished import
-  (`ProcessDir`), its file operations, its path format and its addons are never used.
+- wrtag and TagLib are used only by `wrkit`, `files`, `drivers` and `testkit`. The finished import
+  of wrtag (`ProcessDir`), its file operations, its path format and its addons are never used.
 - A table is either catalogue (rebuilt at any time, from the files or by asking the
   services again) or record (the only copy: history, waiting place, rules, watch list,
   runs). Each migration says which.
@@ -174,8 +174,8 @@ edit, cover, lyrics, moving folders, undo):
   whether it is there, asking Discogs). Missing: resuming, locking folders (`services/change` runs
   one change at a time under a lock of its own), and the other runs: scan of the music and of each
   library of audiobooks, damage check, comparing albums with MusicBrainz, backup, the inbox watch of
-  music and audiobooks, the look for new albums of the watched artists, telling Navidrome and the look for interrupted changes are goroutines of
-  `cmd/kontor`. Queues of their own have: `watch`, so its requests run while read-only and delay no
+  music and audiobooks, the look for new albums of the watched artists, telling Navidrome, the look for interrupted changes and
+  the repair of the libraries of audiobooks at the start are goroutines of `cmd/kontor`. Queues of their own have: `watch`, so its requests run while read-only and delay no
   import; the example of the path rules; and `books`, as joining takes long, with a further one for
   what it asks of Audible and MusicBrainz, one for what is put right on the shelf, one for the
   looks around the books and one for the check of the originals. The limit of one request per
