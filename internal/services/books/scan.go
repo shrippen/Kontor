@@ -3,6 +3,7 @@ package books
 import (
 	"cmp"
 	"context"
+	"iter"
 	"log/slog"
 	"maps"
 	"path"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
@@ -26,6 +28,16 @@ var disc = regexp.MustCompile(`(?i)^(cd|dis[ck])[ _-]*\d{1,3}$`)
 
 // IsDisc says whether a folder has the name of a disc of a book.
 func IsDisc(folder string) bool { return disc.MatchString(folder) }
+
+// scanHook is told of each scan of a library as it begins, and by what it returns
+// of how it ended. So Care learns of scans, which know nothing of it.
+type scanHook func(library string) (over func(error))
+
+// unheeded is the hook while nobody asks to be told.
+func unheeded(string) func(error) { return func(error) {} }
+
+// systemFiles are of no book, nor is what macOS leaves beside each file, "._x".
+var systemFiles = []string{".ds_store", "thumbs.db", "desktop.ini", ".directory", ".nomedia"}
 
 // Result counts what a scan did.
 type Result struct {
@@ -48,7 +60,7 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 
 	found.scans.Add(1)
 	found.progress.set(Progress{Running: true})
-	known := found.fixing.changed()
+	over := s.scanned(library)
 	var result Result
 	var todo map[string][]model.File
 	var ended int64
@@ -77,13 +89,20 @@ func (s *Service) Scan(ctx context.Context, library string, still func(look func
 		end.Err = err.Error()
 	}
 	found.progress.set(end)
-	found.fixing.read(known)
+	over(err)
 	if err == nil {
-		s.lookAfter(found)
 		s.recheck()   // the look at the inbox may have come while this one wrote
 		s.autoStart() // it is known now which books are there
 	}
 	return result, err
+}
+
+// Partial says whether folders lie in the library that are not in the
+// catalogue yet, or nobody knows, as after a scan that failed: then no hint tells to move a book, as
+// another one may lie in it.
+func (s *Service) Partial(library string) bool {
+	lib := s.shelves[library]
+	return lib != nil && lib.partial.Load()
 }
 
 // changesEnded counts the changes of the library; none where nothing is changed.
@@ -279,4 +298,19 @@ func (s *Service) store(ctx context.Context, lib *shelf, folder string, list []m
 		return nil
 	}
 	return lib.Books.Put(book)
+}
+
+// above yields the folders a folder lies in: "A/B" and "A" for "A/B/C".
+// The library itself is none of them.
+func above(folder string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for up := path.Dir(folder); up != "." && yield(up); {
+			up = path.Dir(up)
+		}
+	}
+}
+
+// badName says whether the folder or a file of a book has a name that is not UTF-8.
+func badName(book model.BookEntry) bool {
+	return !utf8.ValidString(book.Folder) || slices.ContainsFunc(book.Files, func(f model.BookFile) bool { return !utf8.ValidString(f.Name) })
 }

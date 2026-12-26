@@ -83,7 +83,7 @@ func (a *app) rescanBooks(ctx context.Context, library string, wake <-chan struc
 			return
 		case <-wake:
 		}
-		a.books.AwaitFix(ctx, library) // each book it does rings again
+		a.care.AwaitFix(ctx, library) // each book it does rings again
 		if ctx.Err() != nil {
 			return
 		}

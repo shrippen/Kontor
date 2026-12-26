@@ -239,7 +239,7 @@ func TestBackRunCrash(t *testing.T) {
 			folders := w.folders[novels]
 			w.use(novels, &testkit.Failing{Writer: apply.New(folders, apply.Writable), Folders: folders, At: at, How: how})
 			w.restart(t)
-			lib := w.shelves[novels]
+			lib := w.tended[novels]
 			dies(t, func() { lib.fixAll(t.Context(), lib.backTasks(stand)) })
 
 			w.use(novels, apply.New(folders, apply.Writable))

@@ -16,7 +16,7 @@ import (
 // offers looks at the library as it is and tells what a page then shows.
 func (w intake) offers(t *testing.T) (fixes []FolderFix, left []FixSkip) {
 	t.Helper()
-	if err := w.shelves[novels].lookAround(t.Context()); err != nil {
+	if err := w.tended[novels].lookAround(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	now, err := w.Folders(novels)
@@ -83,7 +83,7 @@ func TestLook(t *testing.T) {
 	must(t, os.Remove(w.annPath("Nebel/cover.jpg")))
 	look("Ann/Nebel/Audio")
 	write(t, w.annPath("Fog/.DS_Store"), "in the way")
-	w.shelves[novels].seen.at = time.Now().Add(-2 * lookFresh)
+	w.tended[novels].seen.at = time.Now().Add(-2 * lookFresh)
 	if got := w.told(t); got != "Ann/Nebel/Audio full" {
 		t.Errorf("an old look: %s", got)
 	}
@@ -199,7 +199,7 @@ func unprivileged() bool {
 func TestLookNoLibrary(t *testing.T) {
 	w := sound(t, map[string]audio{"x/a.m4b": {"Fog", "Ann"}})
 	must(t, os.Rename(w.library(), w.library()+"-away"))
-	if err := w.shelves[novels].lookAround(t.Context()); err == nil {
+	if err := w.tended[novels].lookAround(t.Context()); err == nil {
 		t.Error("no library, and no error")
 	}
 }

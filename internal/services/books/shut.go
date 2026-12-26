@@ -44,19 +44,3 @@ func unseen(before, now map[string][]model.File, shut model.Shut) (kept int, gon
 func lacksDisc(folder string, shut model.Shut) bool {
 	return slices.ContainsFunc(shut, func(at string) bool { return path.Dir(at) == folder && folder != "." && IsDisc(path.Base(at)) })
 }
-
-// known is what the catalogue has of all books: their files by folder, and where each
-// belongs.
-func (l *shelf) known() (cards []model.BookEntry, files map[string][]model.File, rooms []room, err error) {
-	if cards, err = l.Books.Cards(); err != nil {
-		return nil, nil, nil, err
-	}
-	if files, err = l.Books.Files(); err != nil {
-		return nil, nil, nil, err
-	}
-	shut, err := l.Books.Shut()
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	return cards, files, l.rooms(cards, shut), nil
-}

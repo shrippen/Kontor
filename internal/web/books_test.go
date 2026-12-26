@@ -27,6 +27,16 @@ var bookFolders = map[*sql.DB]map[string]files.Folders{}
 
 // shelves reads the libraries of audiobooks of a test. One without files is
 // not read and keeps the books the test stored.
+// cares hold the one Care of each service a test has pages or runs for.
+var cares = map[*books.Service]*books.Care{}
+
+func careOf(t testing.TB, service *books.Service) *books.Care {
+	if cares[service] == nil {
+		keep(t, cares, service, books.NewCare(service))
+	}
+	return cares[service]
+}
+
 func shelves(d *sql.DB) *books.Service {
 	if ready := bookServices[d]; ready != nil {
 		return ready

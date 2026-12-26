@@ -192,7 +192,7 @@ func (s *server) rows(lines []history.Line) ([]historyRow, error) {
 		if face := faces[l.Library][at]; at != "" && isOf(face, l.Entry) {
 			row.Face, row.Cover = face, coverAt(l.Library, at)
 		}
-		if l.Run != nil && !l.Run.Back && s.books.CanBack(l.Library) {
+		if l.Run != nil && !l.Run.Back && s.care.CanBack(l.Library) {
 			row.Back = l.Run.Done
 		}
 		out = append(out, row)

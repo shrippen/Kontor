@@ -249,7 +249,7 @@ func (c advice) follow(o tidy, service *books.Service, list func(want ...string)
 	if got := folders(list()); !slices.Equal(got, c.moves) {
 		o.Errorf("%q can be moved, want %q", got, c.moves)
 	}
-	if now, err := service.Folders("Novels & Plays"); err != nil || (c.stays != "") != slices.ContainsFunc(now.Left, func(one books.FixSkip) bool { return string(one.Why) == c.stays }) {
+	if now, err := careOf(o, service).Folders("Novels & Plays"); err != nil || (c.stays != "") != slices.ContainsFunc(now.Left, func(one books.FixSkip) bool { return string(one.Why) == c.stays }) {
 		o.Errorf("%+v %v, want %q", now.Left, err, c.stays)
 	}
 }
@@ -291,7 +291,7 @@ func TestAdviceLate(t *testing.T) {
 			if _, to := postLocation(t, server, fixPage+"/verschieben", picked(folderList(t, server))); strings.Contains(to, "grund") {
 				t.Fatal(to)
 			}
-			service.AwaitFix(t.Context(), "Novels & Plays")
+			careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 			box, list, _ := strings.Cut(folderList(t, server, c.short, "0 von 1"), `id="liste"`)
 			if strings.Contains(box, c.says[0]) || !strings.Contains(box, c.short) || !strings.Contains(list, c.says[0]) {
 				t.Error("the advice belongs in the list, the reason in the box")
@@ -334,7 +334,7 @@ func TestLookPage(t *testing.T) {
 func idle(t *testing.T, service *books.Service) {
 	t.Helper()
 	for {
-		if running, err := service.Looking("Novels & Plays"); err != nil {
+		if running, err := careOf(t, service).Looking("Novels & Plays"); err != nil {
 			t.Fatal(err)
 		} else if !running {
 			return
@@ -429,7 +429,7 @@ func TestAdviceNames(t *testing.T) {
 		o.move("other", "Ann")
 		_, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() })
 		o.must(err)
-		if now, err := service.Folders("Novels & Plays"); err != nil || len(now.Fixes)+len(now.Left) != 0 {
+		if now, err := careOf(t, service).Folders("Novels & Plays"); err != nil || len(now.Fixes)+len(now.Left) != 0 {
 			t.Errorf("%+v %v", now, err)
 		}
 	})

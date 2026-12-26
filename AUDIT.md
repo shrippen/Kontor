@@ -74,7 +74,7 @@ Beide Bausteine fragen, ob in die Bibliothek geschrieben werden darf, merken sic
 
 Beide Umbauten haben dieselbe Form: einer nach dem anderen, nicht zugleich. Beleg: `internal/services/books/books.go:54-76`, `internal/services/books/fix.go`, `internal/services/books/move.go`, `internal/services/books/back.go`, `internal/services/books/look.go`, `internal/services/books/apart.go`, `internal/services/books/care.go`, gemeinsam genutzt: `internal/services/books/inbox.go:450-493`, `internal/services/books/care.go:19-22`, `ARCHITECTURE.md:23`; `internal/services/inbox/inbox.go:57-84`, `internal/services/inbox/inbox.go:128-185`, `internal/services/inbox/covers.go:47-83`, `internal/services/inbox/replace.go:107-173`, `internal/services/inbox/join.go`.
 
-Behoben: Eingang #243, #244; Hörbücher offen
+Behoben: Eingang #243, #244; Hörbücher begonnen: #NNN
 
 ## Sicherheit
 Geprüft am 25.12.2026, Stand 647883d: alle Eingänge (Seiten, Hochladen, Plugins, geholte Adressen, fremde Dateien, Kommandozeile), Anmeldung, Eingaben, Anfragen fremder Webseiten, Geheimnisse auch in der Git-Geschichte, Auslieferung und Abhängigkeiten, am Code und an einer eigenen Testinstanz. Das fertige Container-Image wurde nicht geprüft. Es war das erste Sicherheitsaudit.

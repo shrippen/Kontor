@@ -5,15 +5,21 @@ package books
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/paths"
+	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
 )
 
 var (
@@ -30,6 +36,9 @@ var (
 	// errEmpty means a library that had books has none now.
 	errEmpty = errors.New("no books in the library; is it mounted?")
 )
+
+// fixPause is how often AwaitFix and a run of checks look.
+const fixPause = 500 * time.Millisecond
 
 // ChapterReader reads the chapters of an audio file (drivers/ffmpeg).
 type ChapterReader interface {
@@ -55,11 +64,9 @@ type Library struct {
 type shelf struct {
 	Library
 	progress progress
-	scans    atomic.Int64 // the scans begun, see settled
-	partial  atomic.Bool  // see Partial
-	ended    atomic.Int64 // the changes the last scan saw, see unread
-	fixing   fixing
-	seen     looked
+	scans    atomic.Int64            // the scans begun, see settled
+	partial  atomic.Bool             // see Partial
+	ended    atomic.Int64            // the changes the last scan saw, see unread
 	blocks   atomic.Pointer[[]Block] // see Blocks
 	silent   atomic.Pointer[unheard] // by the last look at the folders, see silent
 	checked  atomic.Pointer[checked] // whether it can be written
@@ -75,11 +82,12 @@ type Service struct {
 	in       *inbox        // nil: books are only read
 	turn     sync.Mutex    // one request of the owner about a waiting book at a time
 	backup   *backup       // nil: kontor.yaml names no folder of originals
+	scanned  scanHook
 }
 
 // New returns the service for these libraries; it touches none of their folders.
 func New(libraries []Library) *Service {
-	s := &Service{shelves: map[string]*shelf{}}
+	s := &Service{shelves: map[string]*shelf{}, scanned: unheeded}
 	for _, library := range libraries {
 		s.names = append(s.names, library.Name)
 		s.shelves[library.Name] = &shelf{Library: library}
@@ -99,4 +107,42 @@ func (s *Service) shelf(library string) (*shelf, error) {
 		return found, nil
 	}
 	return nil, ErrNoLibrary
+}
+
+// place is where the m4b of a book belongs in the library, by its path rules.
+func (l Library) place(book model.Book) (string, error) {
+	return l.Paths.Track(plan.BookTags(book), m4b)
+}
+
+// shown stands for what a page showed of a book: files, and what is to become
+// of them.
+func shown(files []model.File, will ...string) string {
+	sum := sha256.New()
+	for _, file := range files {
+		fmt.Fprintf(sum, "%q %d %d\n", file.Name, file.Size, file.Changed.UnixNano())
+	}
+	fmt.Fprintf(sum, "%q", will)
+	return hex.EncodeToString(sum.Sum(nil)[:8])
+}
+
+// library is the Library of a name that Names has, as the service uses it.
+func (s *Service) library(name string) *Library { return &s.shelves[name].Library }
+
+// onScan has hook told of the scans, see scanHook.
+func (s *Service) onScan(hook scanHook) { s.scanned = hook }
+
+// queues are those of Inbox for what is put right and for the looks; nil while
+// books are only read.
+func (s *Service) queues() (fixes, looks *jobs.Queue) {
+	if s.in == nil {
+		return nil, nil
+	}
+	return s.in.Fixes, s.in.Looks
+}
+
+// holdTurn lets one request of the owner through at a time, see turn; call what
+// it returns once done.
+func (s *Service) holdTurn() (release func()) {
+	s.turn.Lock()
+	return s.turn.Unlock
 }

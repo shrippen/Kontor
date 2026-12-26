@@ -56,6 +56,7 @@ func fixingBy(t *testing.T, texts map[string]string, where *paths.Rules) (server
 	queue, looks := jobs.New(), jobs.New()
 	service = books.New([]books.Library{{Name: name, Folders: folders, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name), Paths: where, Changes: changes}})
 	service.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: jobs.New(), Fixes: queue, Looks: looks})
+	careOf(t, service) // before the first scan, as in the program
 	if _, err := service.Scan(t.Context(), name, func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +171,7 @@ func TestFixTexts(t *testing.T) {
 		t.Fatal(err)
 	}
 	begin()
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	if body := says(t, server, list, "2 von 3 Büchern geändert", "liest die geänderten Bücher", "Nicht geändert: 1", "nicht mehr so, wie diese Seite es zeigte"); len(picked(body)) != 0 {
 		t.Error("an old list can be picked from")
 	}
@@ -190,7 +191,7 @@ func TestFixTextsStopped(t *testing.T) {
 		t.Error(status, to)
 	}
 	begin()
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	says(t, server, fixPage, "0 von 1 Büchern geändert", "vorher beendet")
 	if text, _ := os.ReadFile(filepath.Join(root, "Ann/A/desc.txt")); string(text) != "\xfc" {
 		t.Errorf("%q", text)
@@ -247,7 +248,7 @@ func TestFixFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	begin()
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	if body := says(t, server, list, "1 von 2 Büchern geändert", "Nicht geändert: 1", "nicht mehr so, wie diese Seite es zeigte"); len(picked(body)) != 0 {
 		t.Error("an old list can be picked from")
 	}
@@ -332,7 +333,7 @@ func TestUndoRun(t *testing.T) {
 	begin()
 	const back, all = fixPage + "/zuruecknehmen", "Alle dieses Durchgangs zurücknehmen (2)"
 	postLocation(t, server, fixPage+"/texte", picked(says(t, server, fixPage+"?art=book.desc")))
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	says(t, server, fixPage, all, `name="durchgang" value="1"`)
 	says(t, server, "/verlauf/1", all, `action="/hoerbuecher/Novels%20&amp;%20Plays/wartung/zuruecknehmen"`)
 
@@ -350,7 +351,7 @@ func TestUndoRun(t *testing.T) {
 	if status, to := postLocation(t, server, back, form); status != http.StatusSeeOther || to != fixPage {
 		t.Fatal(status, to)
 	}
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	if body := says(t, server, fixPage, "zurückgenommen: 2 von 2"); strings.Contains(body, "dieses Durchgangs") {
 		t.Error("still a button")
 	}
@@ -370,12 +371,12 @@ func TestUndoRunLeft(t *testing.T) {
 	server, service, begin, root := fixing(t, map[string]string{"Ann/A": "\xfc", "Ann/B": "\xe4"})
 	begin()
 	postLocation(t, server, fixPage+"/texte", picked(says(t, server, fixPage+"?art=book.desc")))
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	if err := os.WriteFile(filepath.Join(root, "Ann/A/desc.txt"), []byte("by hand"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	postLocation(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	says(t, server, fixPage, "zurückgenommen: 1 von 2", "Nicht zurückgenommen: 1", `<a href="/verlauf/1">Ann/A</a>`, "Kontor überschreibt sie nicht", "<code>Ann/A/desc.txt</code>", "zurücknehmen (1)")
 
 	if status, _ := postBody(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"x"}}); status != http.StatusBadRequest {
@@ -403,15 +404,15 @@ func TestUndoRunWhy(t *testing.T) {
 	o.file("Ann/y/desc.txt", "M\xfcller")
 	scan()
 	postLocation(t, server, fixPage+"/verschieben", picked(folderList(t, server)))
-	service.AwaitFix(t.Context(), library)
+	careOf(t, service).AwaitFix(t.Context(), library)
 
 	scan()
 	postLocation(t, server, fixPage+"/texte", picked(says(t, server, fixPage+"?art=book.desc")))
-	service.AwaitFix(t.Context(), library)
+	careOf(t, service).AwaitFix(t.Context(), library)
 	o.file("Ann/Fog/new.pdf", "x")
 	o.file("Ann/Fog/z/Zed.m4b", "Zed|") // of no author: it stays
 	postLocation(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
-	service.AwaitFix(t.Context(), library)
+	careOf(t, service).AwaitFix(t.Context(), library)
 	says(t, server, fixPage, "zurückgenommen: 0 von 2", "Eine spätere Änderung gilt noch.", `<a href="/verlauf/2">Ann/Sea</a>: <a href="/verlauf/3">`,
 		"Seitdem kamen Dateien dazu.", `<a href="/verlauf/1">Ann/Fog</a>: <code>Ann/Fog/new.pdf</code>. Im Weg: <a href="/hoerbuecher/Novels%20&amp;%20Plays/buch/Ann/Fog/z">`)
 }
@@ -430,7 +431,7 @@ func TestUndoNewer(t *testing.T) {
 		_, err := service.Scan(t.Context(), library, func(look func() error) error { return look() })
 		o.must(err)
 		postLocation(t, server, fixPage+"/verschieben", picked(folderList(t, server)))
-		service.AwaitFix(t.Context(), library)
+		careOf(t, service).AwaitFix(t.Context(), library)
 	}
 	o.file("Ann/Box/x/1.m4b", "Fog|Ann")
 	move()
@@ -484,7 +485,7 @@ func TestFixReturnKey(t *testing.T) {
 			t.Errorf("%s: %d %s", list, status, asked)
 		}
 	}
-	if now, err := service.Fixing("Novels & Plays"); err != nil || now.Total != 0 {
+	if now, err := careOf(t, service).Fixing("Novels & Plays"); err != nil || now.Total != 0 {
 		t.Errorf("a run began: %+v %v", now, err)
 	}
 }
@@ -500,7 +501,7 @@ func TestBackNamesAll(t *testing.T) {
 	form := picked(folderList(t, server, "Ann/[Fog]"))
 	begin()
 	postLocation(t, server, fixPage+"/verschieben", form)
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 
 	var want []string
 	for i := range 8 {
@@ -514,6 +515,6 @@ func TestBackNamesAll(t *testing.T) {
 		testkit.Audio(t, filepath.Join(root, "Ann/Fog", name, "a.m4b"), nil)
 	}
 	postLocation(t, server, fixPage+"/zuruecknehmen", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
-	service.AwaitFix(t.Context(), "Novels & Plays")
+	careOf(t, service).AwaitFix(t.Context(), "Novels & Plays")
 	says(t, server, fixPage, append(want, "<details class=\"fold\"><summary>und 3 weitere</summary>")...)
 }
