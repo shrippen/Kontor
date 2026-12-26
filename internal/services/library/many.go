@@ -114,6 +114,8 @@ type many struct {
 	now   Many
 	plans int64
 	form  once[ManyForm]
+	// broken is the run whose taking back was broken off last, or 0.
+	broken int64
 
 	spellings once[Groups]
 }

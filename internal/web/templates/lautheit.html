@@ -14,12 +14,17 @@
 {{else if and .Ready .Can}}<form class="btn-row" method="post" action="/wartung/lautheit/schreiben"><button class="btn btn-accent">{{t $l "loud.write" (num $l .Ready)}}</button></form>
 {{end}}
 
+{{if and .Unmeasured (not .Run.Writing)}}<section class="callout callout-warn" role="status">
+  <p>{{t $l "loud.broken" (num $l .Unmeasured)}}</p>
+  {{if .Can}}<form class="btn-row" method="post" action="/wartung/lautheit"><button class="btn btn-outline btn-sm" name="rest" value="1">{{t $l "loud.rest"}}</button></form>{{end}}
+</section>{{end}}
+
 {{if .Run.Albums}}
 <p class="sub">{{t $l "loud.sum" (num $l .Ready) (num $l .Written) (num $l .Same)}}{{if .Written}} <a href="/durchgang">{{t $l "many.title"}}</a>{{end}}</p>
 <div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "loud.state"}}</th></tr></thead>
   <tbody>{{range .Rows}}<tr><td data-card="title" data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{.Title}}</a></td>
-    <td data-label="{{t $l "loud.state"}}"><span class="pill" data-state="{{if eq .State "failed"}}failed{{else if eq .State "waiting"}}off{{else if eq .State "ready"}}warn{{else}}ok{{end}}">{{t $l (print "loud.state." .State)}}</span>
+    <td data-label="{{t $l "loud.state"}}"><span class="pill" data-state="{{if eq .State "failed"}}failed{{else if eq .State "waiting"}}off{{else if eq .State "unmeasured"}}off{{else if eq .State "ready"}}warn{{else}}ok{{end}}">{{t $l (print "loud.state." .State)}}</span>
     {{if eq .State "ready"}} <a href="{{editURL .Folder}}">{{t $l "loud.preview"}}</a>{{end}}
     {{with .Failed}}<br>{{editError $l .}}{{end}}
     {{with .Other}}<br>{{t $l (print "loud.other." .)}}{{end}}

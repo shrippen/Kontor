@@ -41,3 +41,19 @@ func TestProtectedPlural(t *testing.T) {
 		}
 	}
 }
+
+// An album with one of the two fields only: the file does not keep another name
+// in the other one.
+func TestProtectedPluralLacking(t *testing.T) {
+	for has, tags := range map[string]string{"ALBUMARTIST": "ALBUMARTISTS", "ALBUMARTISTS": "ALBUMARTIST"} {
+		old := model.Track{Tags: model.Tags{"TRACKNUMBER": {"1"}, has: {"A"}}}
+		kept := protected{tags: []string{has}, tracks: []model.Track{old}}
+		now := model.Tags{"ALBUMARTIST": {"X"}, "ALBUMARTISTS": {"X"}}
+		wish := model.Tags{"TRACKNUMBER": {"1"}, has: {"Y"}, tags: {"Y"}}
+		kept.apply(now, wish)
+		want := "map[ALBUMARTIST:[A] ALBUMARTISTS:[A] TRACKNUMBER:[1]]"
+		if got := fmt.Sprint(wish); got != want {
+			t.Errorf("only %s: %s, want %s", has, got, want)
+		}
+	}
+}

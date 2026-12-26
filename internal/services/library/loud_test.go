@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -306,8 +307,64 @@ func TestLoudnessStop(t *testing.T) {
 		t.Error("a second run:", err)
 	}
 	w.library.StopLoudness()
-	if run := w.loudSettled(t); run.Err != nil || run.Albums[0].State != library.LoudWaiting {
+	if run := w.loudSettled(t); run.Err != nil || run.Albums[0].State != library.LoudUnmeasured {
 		t.Errorf("%+v", run)
+	}
+}
+
+// later measures until a file of the second folder, there once stops the run.
+type later struct {
+	library.Meter
+	began chan struct{}
+	once  *sync.Once
+}
+
+func (l later) Measure(ctx context.Context, file string) (out model.Loudness, err error) {
+	if strings.Contains(file, "Rain") {
+		first := false
+		l.once.Do(func() { first = true })
+		if first {
+			close(l.began)
+			<-ctx.Done()
+			return out, ctx.Err()
+		}
+	}
+	return l.Meter.Measure(ctx, file)
+}
+
+// The rest of a stopped run is measured; what was measured keeps its preview.
+func TestLoudnessRest(t *testing.T) {
+	w := loudEditing(t, deaf{}, map[string][]string{"Ann/Fog": {"1.flac"}, "Ann/Rain": {"1.flac"}})
+	meter, err := ffmpeg.New(ffmpeg.Program)
+	if err != nil {
+		t.Skip(err)
+	}
+	began, queue := make(chan struct{}), jobs.New()
+	w.library.UseMeter(later{meter, began, &sync.Once{}}, -18, plan.TagRules{}, queue)
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	go queue.Serve(ctx)
+
+	if err := w.library.AskLoudness([]string{"Ann/Fog", "Ann/Rain"}); err != nil {
+		t.Fatal(err)
+	}
+	<-began
+	w.library.StopLoudness()
+	run := w.loudSettled(t)
+	if run.Count(library.LoudReady) != 1 || run.Count(library.LoudUnmeasured) != 1 {
+		t.Fatalf("%+v", run.Albums)
+	}
+	kept := run.Albums[0].Change
+
+	if err := w.library.AskLoudRest(); err != nil {
+		t.Fatal(err)
+	}
+	run = w.loudSettled(t)
+	if run.Count(library.LoudReady) != 2 || run.Albums[0].Change != kept || run.Done != 1 || run.Total != 1 {
+		t.Errorf("%d/%d %+v", run.Done, run.Total, run.Albums)
+	}
+	if err := w.library.AskLoudRest(); !errors.Is(err, library.ErrNoLoud) {
+		t.Error("nothing left:", err)
 	}
 }
 

@@ -36,15 +36,29 @@ func (p *Planner) protectedIn(mode PreviewMode, releaseID, old string) (protecte
 // file keeps what it has.
 func (k protected) apply(now, want model.Tags) {
 	for _, kept := range k.tags {
-		for _, tag := range plan.KeptNames(kept) {
-			k.keep(tag, now, want)
+		names := plan.KeptNames(kept)
+		track := plan.Merge(now, want)
+		var either []string // of the field of one value or the list
+		for _, tag := range names {
+			if values := k.valuesFor(tag, track); len(values) > 0 {
+				either = values
+				break
+			}
+		}
+		for _, tag := range names {
+			k.keep(tag, either, now, want)
 		}
 	}
 }
 
-// keep puts the album's own values of one tag into the wish.
-func (k protected) keep(tag string, now, want model.Tags) {
+// keep puts the album's own values of one tag into the wish. Where the album
+// lacks the tag and the file has it, it gets either, that of the other of the
+// two, so that no other name stays.
+func (k protected) keep(tag string, either []string, now, want model.Tags) {
 	values := k.valuesFor(tag, plan.Merge(now, want))
+	if len(values) == 0 && len(wrkit.Values(now, tag)) > 0 {
+		values = either
+	}
 	for name := range want {
 		if plan.SameTag(name, tag) {
 			delete(want, name)

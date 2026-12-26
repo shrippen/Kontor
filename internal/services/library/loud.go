@@ -40,10 +40,12 @@ type LoudState string
 
 const (
 	LoudWaiting LoudState = "waiting" // not measured yet
-	LoudReady   LoudState = "ready"   // the preview waits for the owner
-	LoudSame    LoudState = "same"    // its tags are right already
-	LoudWritten LoudState = "written"
-	LoudFailed  LoudState = "failed"
+	// LoudUnmeasured is a waiting one once nothing measures any more.
+	LoudUnmeasured LoudState = "unmeasured"
+	LoudReady      LoudState = "ready" // the preview waits for the owner
+	LoudSame       LoudState = "same"  // its tags are right already
+	LoudWritten    LoudState = "written"
+	LoudFailed     LoudState = "failed"
 )
 
 // LoudAlbum is one album of a run.
@@ -66,6 +68,9 @@ type LoudRun struct {
 	Done, Total        int // tracks measured, or albums written
 	Albums             []LoudAlbum
 	Err                error // why the run ended early
+
+	left    []checks.Parts // not measured yet, the tail of Albums
+	unheard int            // their tracks
 }
 
 // Count is how many albums are in a state.
@@ -114,6 +119,11 @@ func (s *Service) LoudStatus() LoudRun {
 	out := s.loud.now
 	out.Albums = slices.Clone(out.Albums)
 	out.Measuring, out.Writing = measuring, writing
+	for i := range out.Albums {
+		if !measuring && out.Albums[i].State == LoudWaiting {
+			out.Albums[i].State = LoudUnmeasured
+		}
+	}
 	return out
 }
 
@@ -163,10 +173,32 @@ func (s *Service) AskLoudness(folders []string) error {
 			run.Albums = append(run.Albums, LoudAlbum{Folder: folder, Title: titleOf(albums[folder]), State: LoudWaiting})
 		}
 	}
+	run.left, run.unheard = groups, run.Total
 	s.setLoud(run)
+	return s.queueMeasure(groups)
+}
+
+func (s *Service) queueMeasure(groups []checks.Parts) error {
 	return s.loud.queue.Add(jobs.Job{Kind: runMeasure, Run: func(ctx context.Context) error {
 		return s.measureAll(ctx, groups)
 	}})
+}
+
+// AskLoudRest queues what a run that ended early has not measured; what it
+// measured stays in it.
+func (s *Service) AskLoudRest() error {
+	if !s.CanLoud() {
+		return ErrReadOnly
+	}
+	if s.loudBusy() {
+		return ErrLoudBusy
+	}
+	left := s.LoudStatus().left
+	if len(left) == 0 {
+		return ErrNoLoud
+	}
+	s.noteLoud(func(run *LoudRun) { run.Done, run.Total, run.Err = 0, run.unheard, nil })
+	return s.queueMeasure(left)
 }
 
 // AskAllLoudness measures every album that lacks loudness tags.

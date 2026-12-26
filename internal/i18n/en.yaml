@@ -1585,6 +1585,7 @@ pictures.refused.bild: "This is no JPEG, PNG or WebP of at most 20 MB and 64 meg
 pictures.refused.wahl: "Choose a picture first."
 pictures.missed.caa: "The Cover Art Archive did not answer properly. Search again, or ask Deezer."
 pictures.missed.caa.only: "The Cover Art Archive did not answer properly. Search again."
+pictures.missed.deezer.noisrc: "Deezer cannot be asked: no track of this album has an ISRC."
 pictures.missed.deezer.empty: "Deezer has no cover for this album."
 pictures.missed.deezer: "Deezer did not answer properly. Search again later."
 pictures.source.caa: "Cover Art Archive"
@@ -1627,6 +1628,7 @@ inbox.left.join: These files stayed, as you left them out or the library has the
 pair.bad.folder: Kontor cannot read the files of the folder.
 pair.bad.release: MusicBrainz has no album with tracks under this ID.
 pair.bad.later: MusicBrainz does not answer right now. Try again later.
+lyrics.many.sum: "Albums searched: %s. Texts found: %s."
 lyrics.many.hint: "Searches for tracks without lyrics. Write sure finds together, unsure ones on the album's page."
 lyrics.many.write: Write %s sure texts
 lyrics.many.write.one: Write 1 sure text
@@ -1645,6 +1647,9 @@ loud.writing: "%s of %s albums written"
 loud.sum: "Preview ready: %s · written: %s · right already: %s"
 loud.state: State
 loud.state.waiting: waiting
+loud.state.unmeasured: not measured
+loud.broken: "Measuring was broken off. Albums not measured: %s."
+loud.rest: Measure the rest
 loud.state.ready: preview ready
 loud.state.same: right already
 loud.state.written: written

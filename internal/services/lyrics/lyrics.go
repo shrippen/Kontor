@@ -12,6 +12,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"kontor/internal/checks"
@@ -65,7 +66,10 @@ type Parts struct {
 }
 
 // Service is the lyrics of the music library.
-type Service struct{ parts Parts }
+type Service struct {
+	parts Parts
+	swept atomic.Pointer[sums] // of the last search of many
+}
 
 // New returns the service.
 func New(parts Parts) *Service { return &Service{parts: parts} }

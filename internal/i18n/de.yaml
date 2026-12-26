@@ -1585,6 +1585,7 @@ pictures.refused.bild: "Das ist kein JPEG, PNG oder WebP bis 20 MB und 64 Megapi
 pictures.refused.wahl: "Wähle zuerst ein Bild."
 pictures.missed.caa: "Das Cover Art Archive hat nicht richtig geantwortet. Such noch einmal, oder frag Deezer."
 pictures.missed.caa.only: "Das Cover Art Archive hat nicht richtig geantwortet. Such noch einmal."
+pictures.missed.deezer.noisrc: "Deezer kann nicht gefragt werden: Kein Titel dieses Albums hat eine ISRC."
 pictures.missed.deezer.empty: "Bei Deezer gibt es kein Cover zu diesem Album."
 pictures.missed.deezer: "Deezer hat nicht richtig geantwortet. Such später noch einmal."
 pictures.source.caa: "Cover Art Archive"
@@ -1627,6 +1628,7 @@ inbox.left.join: Diese Dateien blieben hier, weil du sie weggelassen hast oder d
 pair.bad.folder: Kontor kann die Dateien im Ordner nicht lesen.
 pair.bad.release: MusicBrainz hat unter dieser ID kein Album mit Titeln.
 pair.bad.later: MusicBrainz antwortet gerade nicht. Versuch es später noch einmal.
+lyrics.many.sum: "Durchsuchte Alben: %s. Gefundene Texte: %s."
 lyrics.many.hint: "Sucht für Titel ohne Liedtext. Sichere Funde schreibst du zusammen, unsichere auf der Seite des Albums."
 lyrics.many.write: "%s sichere Texte schreiben"
 lyrics.many.write.one: 1 sicheren Text schreiben
@@ -1645,6 +1647,9 @@ loud.writing: "%s von %s Alben geschrieben"
 loud.sum: "Vorschau bereit: %s · geschrieben: %s · stimmt schon: %s"
 loud.state: Stand
 loud.state.waiting: wartet
+loud.state.unmeasured: nicht gemessen
+loud.broken: "Das Messen wurde abgebrochen. Nicht gemessene Alben: %s."
+loud.rest: Rest messen
 loud.state.ready: Vorschau bereit
 loud.state.same: stimmt schon
 loud.state.written: geschrieben

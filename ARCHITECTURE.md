@@ -181,7 +181,7 @@ edit, cover, lyrics, moving folders, undo):
   music and audiobooks, the look for new albums of the watched artists, telling Navidrome, the look for interrupted changes and
   the repair of the libraries of audiobooks at the start are goroutines of `cmd/kontor`. Queues of their own have: `watch`, so its requests run while read-only and delay no
   import; the example of the path rules, whose queue also asks MusicBrainz for the release an album is
-  compared with; the searches for pictures; the measuring of loudness (`library`); the lyrics, with
+  compared with and works out anew, after changes, where the albums belong; the searches for pictures; the measuring of loudness (`library`); the lyrics, with
   a further one for the search over many albums; and `books`, as joining takes long, with a further
   one for what it asks of Audible and MusicBrainz, one for what is put right on the shelf, one for the
   looks around the books and one for the check of the originals. The runs over many albums of the

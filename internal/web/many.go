@@ -151,23 +151,13 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 	return data, err
 }
 
-// halfBack offers the rest of a run that was not taken back to the end, unless
-// the page says it already.
+// halfBack offers the rest of a run whose taking back was broken off.
 func (s *server) halfBack(data *manyData) error {
 	run, stand, err := s.library.HalfBack()
-	if err != nil {
-		return err
-	}
-	over := data.Stage == library.StageDone
-	// A run that is just over has its own button; a way back that went through
-	// to the end left out what cannot be taken back.
-	if over && data.Purpose != library.ForBack && data.Run == run || over && data.Purpose == library.ForBack && data.Seen == data.Total {
-		return nil
-	}
 	if len(stand) > 0 {
 		data.HalfBack, data.Rest = run, len(stand)
 	}
-	return nil
+	return err
 }
 
 // partOf is the part of a list a page shows, from page 0 on.

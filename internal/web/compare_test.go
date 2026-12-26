@@ -71,10 +71,7 @@ func TestComparePage(t *testing.T) {
 	if !strings.Contains(body, `name="nimm" value="`) || !strings.Contains(body, "Song &lt;2&gt;") || !strings.Contains(body, "Ändern ist gerade nicht möglich") {
 		t.Errorf("while read-only:\n%s", body)
 	}
-	// Enter on a box must not press a switch: the default button does nothing.
-	if !strings.Contains(body, `<button class="sr-only" form="wahl" tabindex="-1" aria-hidden="true" disabled>`) {
-		t.Errorf("Enter protects a field while read-only:\n%s", body)
-	}
+	locked(t, body)
 
 	watching(t, in)
 	until(t, queues[in].Serving)
@@ -101,6 +98,20 @@ func TestComparePage(t *testing.T) {
 		_, body = get(t, server, "/tags/Ann%20B/Fog%20%231", "de")
 		return strings.Contains(body, "In die Dateien schreiben") && strings.Contains(body, "Mist")
 	})
+}
+
+// locked: Enter on a box must not press a switch while read-only, so none can
+// have the focus, and a switch must not clear them.
+func locked(t *testing.T, body string) {
+	t.Helper()
+	for _, tag := range inputTag.FindAllString(body, -1) {
+		if strings.Contains(tag, `name="nimm"`) && !strings.Contains(tag, "disabled") {
+			t.Errorf("Enter protects a field while read-only: %s", tag)
+		}
+	}
+	if strings.Contains(body, `name="stand"`) {
+		t.Errorf("a switch would clear the locked boxes:\n%s", body)
+	}
 }
 
 // picksNothing sends the form without a box and is told so.

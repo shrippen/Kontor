@@ -95,17 +95,21 @@ func (s *Service) AskSearch(folder, name string) error {
 	if _, ok := trackOf(entry, name); name != "" && !ok {
 		return ErrNoTrack
 	}
-	return s.add(runSearch, folder, func(ctx context.Context) error { return s.search(ctx, folder, name) })
+	return s.add(runSearch, folder, func(ctx context.Context) error {
+		_, err := s.search(ctx, folder, name)
+		return err
+	})
 }
 
-func (s *Service) search(ctx context.Context, folder, name string) error {
+// search returns the sources that did not answer, too.
+func (s *Service) search(ctx context.Context, folder, name string) (down []model.LyricSource, err error) {
 	entry, err := s.parts.Albums.Entry(folder)
 	if err != nil {
-		return err
+		return down, err
 	}
 	marks, err := s.parts.Store.Marks(folder)
 	if err != nil {
-		return err
+		return down, err
 	}
 
 	songs := s.parts.Songs()
@@ -119,14 +123,15 @@ func (s *Service) search(ctx context.Context, folder, name string) error {
 		}
 		find, err := best(ctx, songs, q)
 		if err != nil {
-			return err
+			return down, err
 		}
-		find.Name, find.Asked, find.Failed = track.Name, q, sources(songs.Down())
+		down = songs.Down()
+		find.Name, find.Asked, find.Failed = track.Name, q, sources(down)
 		if err := s.parts.Store.PutFind(folder, find); err != nil {
-			return err
+			return down, err
 		}
 	}
-	return nil
+	return down, nil
 }
 
 // wanted says whether a search is to ask about a track; name picks one, ""

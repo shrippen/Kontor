@@ -23,7 +23,6 @@ type part struct {
 // measureAll measures one album after the other. Only a failure of ffmpeg
 // itself ends the run; what is wrong with an album stays with that album.
 func (s *Service) measureAll(ctx context.Context, groups []checks.Parts) error {
-	done := 0
 	for _, group := range groups {
 		albums, err := s.measureGroup(ctx, group)
 		if ctx.Err() != nil {
@@ -33,12 +32,13 @@ func (s *Service) measureAll(ctx context.Context, groups []checks.Parts) error {
 			return s.endLoud(err)
 		}
 		s.noteLoud(func(run *LoudRun) {
+			at := slices.IndexFunc(run.Albums, func(a LoudAlbum) bool { return a.State == LoudWaiting })
 			for i, album := range albums {
-				album.Folder, album.Title = run.Albums[done+i].Folder, run.Albums[done+i].Title
-				run.Albums[done+i] = album
+				album.Folder, album.Title = run.Albums[at+i].Folder, run.Albums[at+i].Title
+				run.Albums[at+i] = album
 			}
+			run.left, run.unheard = run.left[1:], run.Total-run.Done
 		})
-		done += len(albums)
 	}
 	return nil
 }

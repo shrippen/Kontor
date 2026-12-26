@@ -118,8 +118,12 @@ func (s *Service) lookAlbum(ctx context.Context, entry model.Entry, deezer Deeze
 		if err != nil {
 			return err
 		}
-		if deezer == DeezerAsked && !found && !l.missed[model.SourceDeezer] {
+		switch {
+		case deezer != DeezerAsked || found || l.missed[model.SourceDeezer]:
+		case slices.ContainsFunc(entry.Tracks, hasISRC):
 			l.missed[model.DeezerEmpty] = true
+		default:
+			l.missed[model.DeezerBlind] = true
 		}
 	}
 	return l.save()
@@ -263,6 +267,8 @@ func (l *look) listed(ctx context.Context, kind, id string) ([]coverart.Image, e
 	l.missed[model.SourceArchive] = true
 	return nil, nil
 }
+
+func hasISRC(track model.TrackRow) bool { return len(track.Tags[tagISRC]) > 0 }
 
 // deezer offers the cover Deezer has of the album of one of the tracks (C-03);
 // found says whether it has one.

@@ -13,6 +13,8 @@ const (
 	// DeezerEmpty is noted with the services that failed: Deezer was asked by
 	// the owner and has no cover.
 	DeezerEmpty PictureSource = "deezer.empty"
+	// DeezerBlind likewise: no track has an ISRC to ask it by.
+	DeezerBlind PictureSource = "deezer.noisrc"
 )
 
 // Offer is a picture found for an album or an artist, to choose from.

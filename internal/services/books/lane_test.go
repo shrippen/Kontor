@@ -221,3 +221,46 @@ func TestLaneDraftStays(t *testing.T) {
 	must(t, lib.Changes.Apply(planned.ID))
 	entered(w, fogPreview)
 }
+
+// A move within the inbox, and its undo, is no change of the library: the books
+// there, moved or added since, are taken in by themselves without a scan.
+func TestLaneMoveKeepsRead(t *testing.T) {
+	for _, moved := range []string{fogPreview, "preview/Audiobooks/Sea"} {
+		w, _ := newAuto(t)
+		w.inAuto(t)
+		tags := sureTags()
+		if moved != fogPreview {
+			tags = model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob"}}
+		}
+		testkit.Audio(t, w.path(moved+"/a.m4b"), tags)
+		w.watched(t)
+		must(t, w.AskLane(moved, model.LaneAuto))
+		w.idle(t)
+		if moved != fogPreview {
+			testkit.Audio(t, w.path(fogFolder+"/a.m4b"), sureTags())
+		}
+
+		w.watched(t)
+		w.watched(t)
+		if got := w.onShelf(t); !strings.Contains(got, "Ann Lee/Fog/Fog.m4b") {
+			t.Errorf("%s moved, not taken in: %q", moved, got)
+		}
+	}
+
+	w := newIntake(t)
+	w.fog(t)
+	w.scanned(t)
+	w.pass(t)
+	must(t, w.AskLane(fogFolder, model.LanePreview))
+	w.idle(t)
+	all, err := w.changes[novels].List(5)
+	if err != nil || len(all) != 1 {
+		t.Fatal(all, err)
+	}
+	if _, err := w.changes[novels].Undo(all[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if is, err := w.shelves[novels].unread(); err != nil || is {
+		t.Errorf("unread after the move and its undo: %v %v", is, err)
+	}
+}

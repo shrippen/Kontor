@@ -131,14 +131,15 @@ func (s *Service) Stands(run int64) ([]model.Change, error) {
 }
 
 // HalfBack returns the run whose taking back was broken off and what still
-// stands of it, none while one runs.
+// stands of it, none while one runs. It is forgotten with a restart, as the
+// history shows what stands then.
 func (s *Service) HalfBack() (run int64, stand []model.Change, err error) {
 	if !s.CanBack() {
 		return 0, nil, nil
 	}
-	if run, err = s.many.log.HalfBack(); err != nil {
-		return 0, nil, err
-	}
+	s.many.mu.Lock()
+	run = s.many.broken
+	s.many.mu.Unlock()
 	stand, err = s.Stands(run)
 	return run, stand, err
 }
@@ -248,6 +249,17 @@ func (m *many) end() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.now.Stage = StageDone
+	if m.now.Purpose != ForBack {
+		return
+	}
+
+	// Broken off: stopped or nothing could be written, so not all were tried.
+	switch {
+	case m.now.Done+len(m.now.Skipped) < m.now.Total:
+		m.broken = m.now.Run
+	case m.broken == m.now.Run:
+		m.broken = 0
+	}
 }
 
 func (m *many) fail(err error) {

@@ -3,7 +3,9 @@ package lyrics_test
 import (
 	"errors"
 	"testing"
+	"time"
 
+	"kontor/internal/model"
 	"kontor/internal/services/lyrics"
 )
 
@@ -51,5 +53,25 @@ func TestWriteSure(t *testing.T) {
 	}
 	if err := w.words.WriteSure(album, stamp, 0); !errors.Is(err, lyrics.ErrStale) {
 		t.Errorf("a second time: %v", err)
+	}
+}
+
+// The search of many says at its end how many albums it asked about and which
+// sources did not answer.
+func TestSearchManySums(t *testing.T) {
+	w := newWorld(t, nil)
+	w.songs.down = []model.LyricSource{model.SourceLRCLIB}
+	if err := w.words.AskSearchMany([]string{album}); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(time.Minute); w.sweeps.Busy("lyrics.search.many", ""); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("it does not end")
+		}
+	}
+
+	many, err := w.words.Many()
+	if err != nil || many.Searched != 1 || many.Missed != "lrclib" {
+		t.Errorf("%d searched, missed %q, %v", many.Searched, many.Missed, err)
 	}
 }

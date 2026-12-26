@@ -2,6 +2,8 @@ package library_test
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -74,35 +76,69 @@ func TestMisplacedAfterEdit(t *testing.T) {
 	}
 }
 
-// Taking a run back that was broken off offers the rest, also after a start.
+// The rest of a run is offered after taking it back was broken off, albums left
+// out included, until the program ends; not for undos from the history.
 func TestHalfBack(t *testing.T) {
 	w := collection(t)
 	done := w.move(t)
-	none := func() {
+	offered := func(want int) {
 		t.Helper()
-		if run, stand, err := w.library.HalfBack(); err != nil || run != 0 || len(stand) != 0 {
-			t.Errorf("run %d with %d left, %v", run, len(stand), err)
+		run, stand, err := w.library.HalfBack()
+		if err != nil || len(stand) != want || (want > 0) != (run == done.Run) {
+			t.Errorf("run %d with %d left, want %d, %v", run, len(stand), want, err)
 		}
 	}
-	none()
+	stands := func() []model.Change {
+		t.Helper()
+		all, err := w.library.Stands(done.Run)
+		if err != nil || len(all) < 3 {
+			t.Fatal(all, err)
+		}
+		return all
+	}
 
+	// A file of the newest album changed: it is left out, then the run is stopped.
+	newest, err := w.changes.Get(stands()[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range newest.Steps {
+		if step.To.Root == model.RootLibrary {
+			if err := os.WriteFile(filepath.Join(w.folders[model.RootLibrary], step.To.Rel), []byte("other"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	w.step = func(int) { w.library.StopRun() }
 	if err := w.library.AskBack(done.Run); err != nil {
 		t.Fatal(err)
 	}
-	w.stage(t, library.StageDone)
+	if now := w.stage(t, library.StageDone); len(now.Skipped) != 1 {
+		t.Fatalf("left out: %+v", now)
+	}
 	w.step = nil
-	all, err := w.library.Stands(done.Run)
-	if err != nil || len(all) == 0 {
-		t.Fatal(all, err)
-	}
-	w.start(t)
-	if run, stand, err := w.library.HalfBack(); err != nil || run != done.Run || len(stand) != len(all) {
-		t.Fatalf("run %d with %d left, want %d with %d, %v", run, len(stand), done.Run, len(all), err)
-	}
+	offered(len(stands()))
 
-	w.back(t, done.Run)
-	none()
+	// To the end, one left out: nothing was broken off.
+	if err := w.library.AskBack(done.Run); err != nil {
+		t.Fatal(err)
+	}
+	w.stage(t, library.StageDone)
+	if left, err := w.library.Stands(done.Run); err != nil || len(left) != 1 {
+		t.Fatal("stand:", left, err)
+	}
+	offered(0)
+
+	w.start(t)
+	offered(0)
+
+	// Undone by the history alone.
+	w = collection(t)
+	done = w.move(t)
+	if _, err := w.changes.Undo(stands()[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	offered(0)
 }
 
 // An undo outside of a run is followed in the background, before a page asks.

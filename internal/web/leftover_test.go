@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -14,25 +15,22 @@ import (
 	"kontor/internal/drivers/coverart"
 	"kontor/internal/files"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
 
-// A run that was not taken back to the end offers the rest, on its own page.
+// An undo from the history breaks off no run: no rest is offered, also not
+// once the page is about something else.
 func TestRunHalfBack(t *testing.T) {
 	w := manyAlbums(t)
 	w.write(t, w.move(t, url.Values{"wahl": {"1"}}))
-	_, page := get(t, w.server, "/durchgang", "de")
-	if strings.Contains(page, "nicht zu Ende zurückgenommen") {
-		t.Fatalf("nothing was taken back:\n%s", page)
-	}
-
 	stands, err := w.moves.OfRun(1)
 	if err != nil || len(stands) != 3 {
 		t.Fatal(stands, err)
 	}
-	// As a run does that is stopped after its first album: the newest goes first.
 	if code, at := postLocation(t, w.server, fmt.Sprintf("/verlauf/%d/zuruecknehmen", stands[0].ID), url.Values{"confirm": {"1"}}); code != http.StatusSeeOther {
 		t.Fatal(code, at)
 	}
@@ -40,15 +38,12 @@ func TestRunHalfBack(t *testing.T) {
 		stands, err = w.moves.OfRun(1)
 		return err == nil && len(stands) == 2
 	})
-	// The page of the run that is just over has its own button.
-	if _, page = get(t, w.server, "/durchgang", "de"); strings.Contains(page, "nicht zu Ende zurückgenommen") {
-		t.Errorf("said twice:\n%s", page)
-	}
-	// Once the page is about something else, as after a restart, it says so.
+
 	w.send(t, url.Values{"neu.name": {"album"}, "neu.wert": {"Same"}})
 	w.stage(t, library.StagePlanned)
-	_, page = get(t, w.server, "/durchgang", "de")
-	inOrder(t, page, "2 Alben dieses Durchgangs", `action="/durchgang/zurueck"`, `name="durchgang" value="1"`)
+	if _, page := get(t, w.server, "/durchgang", "de"); strings.Contains(page, "nicht zu Ende zurückgenommen") {
+		t.Errorf("nothing was broken off:\n%s", page)
+	}
 }
 
 // A way back from the provider with an error asks for no token, and the log
@@ -162,5 +157,63 @@ func TestSpellingsPagerForgets(t *testing.T) {
 	_, body := get(t, server, "/wartung/schreibweisen?art=artist&gleich=", "de")
 	if !strings.Contains(body, "seite=1") || strings.Contains(body, "gleich=&") {
 		t.Errorf("the pager keeps what was said once:\n%s", body)
+	}
+}
+
+// Without an ISRC Deezer cannot be asked: the page says that, not that it has no
+// cover, and offers it no more.
+func TestCoverDeezerNoISRC(t *testing.T) {
+	sources := &services{down: true}
+	server, _, write := pictureSite(t, sources, func(folders files.Folders) {
+		fogTrack(t, filepath.Join(folders[model.RootLibrary], "Ann", "Fog", "1.flac"), model.Tags{}, nil)
+	})
+	write()
+
+	sent(t, server, "/albumcover-suchen/Ann/Fog", nil)
+	settled(t, server, coverAt)
+	sent(t, server, "/albumcover-deezer/Ann/Fog", nil)
+	body := settled(t, server, coverAt)
+	if !strings.Contains(body, "Deezer kann nicht gefragt werden") || strings.Contains(body, "kein Cover zu diesem Album") || strings.Contains(body, "albumcover-deezer") {
+		t.Errorf("no ISRC:\n%s", body)
+	}
+}
+
+// A search of many that found nothing still says what it did.
+func TestLyricsSearchSaysSum(t *testing.T) {
+	server, _ := lyricsSite(t, "Ann/Rain")
+	const at = "/auswahl/liedtexte"
+	post(t, server, "/auswahl", url.Values{"album": {"Ann/Rain"}, "wie": {"dazu"}}, "same-origin")
+	post(t, server, at, url.Values{}, "same-origin")
+	until(t, searched(t, server, "Durchsuchte Alben: 1. Gefundene Texte: 0."))
+}
+
+// After measuring was broken off the page says so, calls the albums not
+// measured and offers the rest.
+func TestLoudnessBrokenOff(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	entry := model.Entry{Album: model.Album{Folder: "Ann/Fog", Artist: "Ann", Title: "Fog", Tracks: 1}, Loudless: true,
+		Tracks: []model.TrackRow{{Name: "01.flac", Track: model.Track{Tags: model.Tags{}}}}}
+	if err := albums.Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	folders := testkit.Folders(t)
+	lib := library.New(albums, repos.NewMark(d), folders, rules(t))
+	lib.UseMeter(even{}, -18, plan.TagRules{}, jobs.New()) // never served: the album waits
+	server, in := serveInbox(t, d, lib, folders, nil)
+	ctx, stop := context.WithCancel(context.Background())
+	t.Cleanup(stop)
+	go queues[in].Serve(ctx)
+	until(t, queues[in].Serving)
+
+	post(t, server, "/wartung/lautheit", url.Values{"alle": {"1"}}, "same-origin")
+	post(t, server, "/wartung/lautheit/anhalten", nil, "same-origin")
+	_, body := get(t, server, "/wartung/lautheit", "de")
+	inOrder(t, body, "Das Messen wurde abgebrochen.", `name="rest"`, "nicht gemessen")
+	if code := post(t, server, "/wartung/lautheit", url.Values{"rest": {"1"}}, "same-origin"); code != http.StatusSeeOther {
+		t.Fatal(code)
+	}
+	if _, body = get(t, server, "/wartung/lautheit", "de"); !strings.Contains(body, "0 von 1 Titeln gemessen") {
+		t.Errorf("the rest is not queued:\n%s", body)
 	}
 }

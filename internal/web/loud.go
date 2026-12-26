@@ -18,6 +18,9 @@ const allAlbums = "alle"
 // pickedAlbums in a form asks for the albums picked in the library (L-07).
 const pickedAlbums = "auswahl"
 
+// restAlbums in a form asks for those a run that ended early has not measured.
+const restAlbums = "rest"
+
 // loudLimit is the most the form that names albums may hold.
 const loudLimit = 1 << 20
 
@@ -26,6 +29,7 @@ type loudData struct {
 	Can bool // false while read-only or without ffmpeg
 
 	Ready, Same, Written int
+	Unmeasured           int
 
 	Rows       []library.LoudAlbum // of this page
 	Back, More string
@@ -48,7 +52,8 @@ func (s *server) soundRoutes(mux *http.ServeMux) {
 func (s *server) loudPage(w http.ResponseWriter, r *http.Request) {
 	run := s.library.LoudStatus()
 	data := loudData{Run: run, Can: s.library.CanLoud(),
-		Ready: run.Count(library.LoudReady), Same: run.Count(library.LoudSame), Written: run.Count(library.LoudWritten)}
+		Ready: run.Count(library.LoudReady), Same: run.Count(library.LoudSame), Written: run.Count(library.LoudWritten),
+		Unmeasured: run.Count(library.LoudUnmeasured)}
 
 	start, _ := strconv.Atoi(r.URL.Query().Get("ab"))
 	start = min(max(start, 0), len(run.Albums))
@@ -70,6 +75,10 @@ func (s *server) askLoudness(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.PostForm.Has(allAlbums) {
 		s.toLoud(w, r, s.library.AskAllLoudness())
+		return
+	}
+	if r.PostForm.Has(restAlbums) {
+		s.toLoud(w, r, s.library.AskLoudRest())
 		return
 	}
 	folders := r.PostForm[folderField]
