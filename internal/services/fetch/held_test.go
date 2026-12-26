@@ -168,7 +168,7 @@ func TestOrderQuality(t *testing.T) {
 		r.start("", fetch.Fetching)
 		r.wish(c.wished)
 		r.ended(model.DownloadDone)
-		asked, err := os.ReadFile(filepath.Join(r.plugin("one"), "requests"))
+		asked, err := os.ReadFile(filepath.Join(r.plugin("one"), "data", "requests"))
 		check(t, err)
 		if !strings.Contains(string(asked), `"quality":"`+c.want+`","dir"`) {
 			t.Errorf("%+v: %s", c, asked)
@@ -213,7 +213,7 @@ func TestOrderPerPlugin(t *testing.T) {
 	r.start("", fetch.Fetching)
 	r.queue()
 	r.ended(model.DownloadDone)
-	asked, err := os.ReadFile(filepath.Join(r.plugin("b"), "requests"))
+	asked, err := os.ReadFile(filepath.Join(r.plugin("b"), "data", "requests"))
 	check(t, err)
 	if !strings.Contains(string(asked), `"quality":"lossless","dir"`) {
 		t.Errorf("%s", asked)
@@ -243,7 +243,7 @@ func (r *rig) stillHeld() {
 	if !got.CanHand || got.Note.Held != "a" || got.Note.Source == "" || !slices.Equal(kinds(got), want) || !slices.Equal(r.staged(), []string{"1/01.flac", "1/cover.jpg"}) {
 		r.t.Errorf("%+v, %v", got, r.staged())
 	}
-	asked, err := os.ReadFile(filepath.Join(r.plugin("a"), "requests"))
+	asked, err := os.ReadFile(filepath.Join(r.plugin("a"), "data", "requests"))
 	check(r.t, err)
 	if n := strings.Count(string(asked), `"cmd":"fetch"`); n != 1 {
 		r.t.Errorf("a was asked %d times", n)

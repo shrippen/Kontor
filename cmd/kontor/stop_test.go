@@ -294,7 +294,7 @@ func TestServeStopEndsPlugins(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	script := "#!/bin/sh\ntrap '' TERM\nsleep 60 &\necho $! > child\necho $$ > own\nwait\n"
+	script := "#!/bin/sh\ntrap '' TERM\nsleep 60 &\necho $! > \"$HOME/child\"\necho $$ > \"$HOME/own\"\nwait\n"
 	for name, text := range map[string]string{"plugin.yaml": "command: [./run]\n", "run": script} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o700); err != nil {
 			t.Fatal(err)
@@ -306,7 +306,7 @@ func TestServeStopEndsPlugins(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := served(ctx, a)
-	pids := []int{pidOf(t, filepath.Join(dir, "own")), pidOf(t, filepath.Join(dir, "child"))}
+	pids := []int{pidOf(t, filepath.Join(dir, "data", "own")), pidOf(t, filepath.Join(dir, "data", "child"))}
 	openRequest(t, address)
 	cancel()
 	if err := <-done; err != nil {

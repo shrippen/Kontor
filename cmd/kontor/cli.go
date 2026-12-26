@@ -3,62 +3,28 @@ package main
 import (
 	"bufio"
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
-	"kontor/internal/db"
-	"kontor/internal/drivers/acoustid"
-	"kontor/internal/drivers/discogs"
-	"kontor/internal/drivers/ffmpeg"
-	"kontor/internal/drivers/fpcalc"
-	"kontor/internal/drivers/keyfinder"
-	"kontor/internal/drivers/lastfm"
-	"kontor/internal/drivers/lyrics"
-	"kontor/internal/drivers/musicbrainz"
-	"kontor/internal/drivers/rsync"
-	"kontor/internal/files"
-	"kontor/internal/files/apply"
 	"kontor/internal/match"
 	"kontor/internal/model"
-	"kontor/internal/paths"
-	"kontor/internal/plan"
-	"kontor/internal/repos"
-	"kontor/internal/services/auth"
-	"kontor/internal/services/books"
 	"kontor/internal/services/change"
-	"kontor/internal/services/fetch"
-	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
-	"kontor/internal/services/jobs"
-	"kontor/internal/services/library"
-	"kontor/internal/services/waiting"
-	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 
 	"golang.org/x/term"
 )
 
 const (
-	dbName    = "kontor.db"
-	backupDir = "backups"
 	listLimit = 50
 
 	replaceFlag = "--replace"
 	joinFlag    = "--join"
-
-	lastfmKeyEnv    = "KONTOR_LASTFM_KEY"
-	acoustidKeyEnv  = "KONTOR_ACOUSTID_KEY"
-	acoustidUserEnv = "KONTOR_ACOUSTID_USER_KEY"
-	discogsEnv      = "KONTOR_DISCOGS_TOKEN"
 )
 
 // previewFlags are what preview may do with the album that is there.
@@ -99,253 +65,6 @@ const usage = `usage:
                                      everyone out`
 
 var errUsage = errors.New(usage)
-
-// app is everything wired together.
-type app struct {
-	// libraries has the services of all libraries; changes is that of the music.
-	libraries change.Libraries
-
-	set     settings.Settings
-	db      *sql.DB
-	backups string
-	changes *change.Service
-	inbox   *inbox.Service
-	library *library.Service
-	books   *books.Service
-	history *history.Service
-	fetch   *fetch.Service
-	queue   *jobs.Queue
-	// examples works out what the path rules show, also while read-only.
-	examples *jobs.Queue
-	bookQueues
-	due     map[string]chan struct{} // has a library of them read again
-	artists *watch.Service
-	entries *waiting.Service
-	auth    *auth.Service
-	refresh *library.Refresh // nil: Navidrome is not told
-	source  *musicbrainz.Client
-	running sync.WaitGroup // what serve has started and waits for
-}
-
-func configDir() string {
-	if dir := os.Getenv(configEnv); dir != "" {
-		return dir
-	}
-	return defaultConfig
-}
-
-func open() (*app, error) {
-	dir := configDir()
-	set, err := settings.Load(dir)
-	if err != nil {
-		return nil, err
-	}
-	rules, err := readRules(set)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", settings.FileName, err)
-	}
-	bookRules, err := readBookRules(set)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", settings.FileName, err)
-	}
-	d, err := db.Open(filepath.Join(dir, dbName))
-	if err != nil {
-		return nil, err
-	}
-
-	mode := apply.Writable
-	if set.ReadOnly {
-		mode = apply.ReadOnly
-	}
-	folders := set.Folders()
-	log, queue := repos.NewChanges(d), jobs.New()
-	writer := newWriter(folders, mode)
-	writer.KeepLanes(booksOf(set))
-	changes := change.New(log, repos.NewMark(d), writer, folders)
-	refresh := newRefresh(set)
-	if refresh != nil {
-		changes.OnApplied(refresh.Changed)
-	}
-	libraries, queues := newLibraries(d, dir, set, mode, changes), newBookQueues()
-	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
-	var words inbox.Lyrics
-	if set.Lyrics {
-		words = lyrics.New(nil)
-	}
-	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
-	useGenres(in, set)
-	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
-	useSound(in, set)
-	useFingerprint(in, set)
-	supply := newFetch(d, dir, set, changes, rules.Paths.Name)
-	artists := newWatch(d, mb, in, supply)
-	if client := newNavidrome(set); client != nil {
-		artists.UseFavourites(client)
-	}
-	entries := waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), mb, queue)
-	if token := os.Getenv(discogsEnv); token != "" {
-		entries.UseDiscogs(discogs.New(nil, token))
-	}
-	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules.Paths)
-	lib.UseConfig(dir)
-	lib.UseChanges(changes, queue)
-	return &app{
-		libraries: libraries,
-
-		set:        set,
-		db:         d,
-		backups:    filepath.Join(dir, backupDir),
-		changes:    changes,
-		inbox:      in,
-		library:    lib,
-		books:      newBooks(d, dir, set, bookRules, libraries, queues, mb),
-		history:    history.New(libraries, log, queue),
-		fetch:      supply,
-		queue:      queue,
-		examples:   jobs.New(),
-		bookQueues: queues,
-		due:        followBooks(libraries),
-		artists:    artists,
-		entries:    entries,
-		auth:       auth.New(repos.NewAuth(d)),
-		refresh:    refresh,
-		source:     mb,
-	}, nil
-}
-
-// newLibraries wires a service for each library besides the music; all lock in
-// the trash of the music, as they share its inbox. It touches no folder: one
-// that is not there fails only what is asked of it.
-func newLibraries(d *sql.DB, dir string, set settings.Settings, mode apply.Mode, music *change.Service) change.Libraries {
-	out := change.Libraries{model.MusicLibrary: music}
-	for _, library := range set.Libraries {
-		folders := bookFolders(dir, set, library)
-		writer := newWriter(folders, mode)
-		writer.LockIn(set.Folders()[model.RootTrash])
-		writer.DropTwins()
-		writer.KeepLanes(booksOf(set))
-		changes := change.New(repos.NewChanges(d).Of(library.Name), repos.NewMark(d).Of(library.Name), writer, folders)
-		changes.Require(music)
-		out[library.Name] = changes
-	}
-	return out
-}
-
-// newWriter wires what writes in the music folders; without rsync it refuses
-// to move files between file systems.
-func newWriter(folders files.Folders, mode apply.Mode) *apply.Writer {
-	writer := apply.New(folders, mode)
-	copier, err := rsync.New(rsync.Program)
-	if err != nil {
-		slog.Debug("files stay on their file system", "err", err)
-		return writer
-	}
-	// A stop of the program must not turn a change around: as after any
-	// crash, the next start finishes it.
-	writer.UseCopy(func(from, to string) error { return copier.Copy(context.Background(), from, to) })
-	return writer
-}
-
-// newFetch wires the service that gets albums through plugins.
-func newFetch(d *sql.DB, dir string, set settings.Settings, changes *change.Service, name fetch.Namer) *fetch.Service {
-	mode := fetch.Fetching
-	if set.ReadOnly {
-		mode = fetch.ReadOnly
-	}
-	// The plugins get absolute folders: they work in their own.
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		abs = dir
-	}
-	return fetch.New(fetch.Parts{
-		Downloads: repos.NewDownloads(d), Plugins: repos.NewPlugins(d), Albums: repos.NewAlbums(d), Matches: repos.NewMatches(d),
-		Changes: changes, Inbox: set.Folders(), Name: name, Dir: filepath.Join(abs, pluginDir), Staging: filepath.Join(abs, stagingDir),
-		Secret: os.Getenv(secretEnv), Mode: mode,
-	})
-}
-
-// useSound has the inbox find loudness, tempo and key, as far as the settings
-// ask for them and the programs are there.
-func useSound(in *inbox.Service, set settings.Settings) {
-	if !set.Loudness && !set.Tempo && !set.Key {
-		return
-	}
-	meter, err := ffmpeg.New(ffmpeg.Program)
-	if err != nil {
-		slog.Warn("importing without loudness, tempo and key", "err", err)
-		return
-	}
-	if set.Loudness {
-		in.UseMeter(meter)
-	}
-	if set.Tempo {
-		in.UseTempo(meter)
-	}
-	if !set.Key {
-		return
-	}
-	finder, err := keyfinder.New(keyfinder.Program, meter)
-	if err != nil {
-		slog.Warn("importing without the key", "err", err)
-		return
-	}
-	in.UseKeys(finder)
-}
-
-// useGenres has the inbox ask Last.fm for genres, as far as the settings ask
-// for them and there is a key.
-func useGenres(in *inbox.Service, set settings.Settings) {
-	if !set.Genres {
-		return
-	}
-	key := os.Getenv(lastfmKeyEnv)
-	if key == "" {
-		slog.Info("importing without genres: " + lastfmKeyEnv + " is not set")
-		return
-	}
-	in.UseGenres(lastfm.New(nil, key))
-}
-
-// useFingerprint has the inbox ask AcoustID by the sound of the files, as far
-// as the settings ask for it and there are both keys and fpcalc.
-func useFingerprint(in *inbox.Service, set settings.Settings) {
-	if !set.Fingerprint {
-		return
-	}
-	key, user := os.Getenv(acoustidKeyEnv), os.Getenv(acoustidUserEnv)
-	if key == "" || user == "" {
-		slog.Info("searching without fingerprints: " + acoustidKeyEnv + " and " + acoustidUserEnv + " are not both set")
-		return
-	}
-	printer, err := fpcalc.New(fpcalc.Program)
-	if err != nil {
-		slog.Warn("searching without fingerprints", "err", err)
-		return
-	}
-	in.UseFingerprint(printer, acoustid.New(nil, key, user))
-}
-
-// readBookRules reads the rules of each library of audiobooks, by its name.
-func readBookRules(set settings.Settings) (map[string]*paths.Rules, error) {
-	out := map[string]*paths.Rules{}
-	for _, library := range set.Libraries {
-		rules, err := paths.NewBooks(library.Paths)
-		if err != nil {
-			return nil, fmt.Errorf("library %q: %w", library.Name, err)
-		}
-		out[library.Name] = rules
-	}
-	return out, nil
-}
-
-func readRules(set settings.Settings) (inbox.Rules, error) {
-	byPath, err := paths.New(set.Paths)
-	if err != nil {
-		return inbox.Rules{}, err
-	}
-	byTag, err := plan.NewTagRules(set.Tags)
-	return inbox.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Quiet: set.QuietFor, Again: set.SearchAgain, Tidy: set.Tidy, Target: set.LoudnessTarget, Names: set.ArtistLanguage, Books: booksOf(set)}, err
-}
 
 func run(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) == 0 {
