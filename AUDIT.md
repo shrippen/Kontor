@@ -72,9 +72,9 @@ Beide Umbauten haben dieselbe Form: einer nach dem anderen, nicht zugleich. Bele
 ## Sicherheit
 Geprüft am 25.12.2026, Stand 647883d: alle Eingänge (Seiten, Hochladen, Plugins, geholte Adressen, fremde Dateien, Kommandozeile), Anmeldung, Eingaben, Anfragen fremder Webseiten, Geheimnisse auch in der Git-Geschichte, Auslieferung und Abhängigkeiten, am Code und an einer eigenen Testinstanz. Das fertige Container-Image wurde nicht geprüft. Es war das erste Sicherheitsaudit.
 
-- Ein Plugin durfte alles, was Kontor darf. Es ist jetzt eingesperrt. Behoben: #220, #236
+- Ein Plugin durfte alles, was Kontor darf. Es ist jetzt eingesperrt (Linux ab 6.2, Grenzen in `plugins/README.md`). Behoben: #220, #236
 - Die Anleitung führte zu einem Zugang ohne Verschlüsselung. Behoben: #220
-- Wer falsche Passwörter schickte, sperrte alle aus. Behoben: #232
+- Wer falsche Passwörter schickte, sperrte alle aus. Behoben: #232. Hinter einem Proxy gehört dafür `trusted_proxies` in `kontor.yaml`.
 - Adressen geholter Alben konnten Schlüssel enthalten. Behoben: #227
 - Dem Browser fehlten Schutzregeln. Behoben: #231
 - Unfertige Verbindungen blieben offen. Behoben: #223
