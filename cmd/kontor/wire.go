@@ -146,89 +146,106 @@ func open() (*app, error) {
 		return nil, err
 	}
 
-	// What needs no other service.
-	a := &app{
-		set:      set,
-		db:       d,
-		backups:  filepath.Join(dir, backupDir),
-		queue:    jobs.New(),
-		examples: jobs.New(),
-		auth:     auth.New(repos.NewAuth(d)),
-		source:   musicbrainz.New(musicbrainz.DefaultURL, version),
-	}
+	// By topic. Each gets what it uses, so none can be wired too early.
+	folders, queue := set.Folders(), jobs.New()
+	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
+	changes, libraries, refresh, changeLog := wireChanges(d, dir, set, folders, queue)
+	in := wireInbox(d, set, folders, rules, mb, changes, queue)
+	supply, artists := wireArtists(d, dir, set, rules.Paths.Name, mb, changes, in)
+	entries := wireEntries(d, folders, mb, queue)
+	lib := wireLibrary(d, dir, folders, rules.Paths, changes, queue)
+	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
 
-	// The others, by topic. The order counts: each may use those above it.
-	folders := set.Folders()
-	a.wireChanges(dir, folders)
-	a.wireInbox(folders, rules)
-	a.wireArtists(dir, rules.Paths.Name)
-	a.wireEntries(folders)
-	a.wireLibrary(dir, folders, rules.Paths)
-	a.wireBooks(dir, bookRules)
-	return a, nil
+	return &app{
+		libraries: libraries,
+
+		set:        set,
+		db:         d,
+		backups:    filepath.Join(dir, backupDir),
+		changes:    changes,
+		inbox:      in,
+		library:    lib,
+		books:      shelf,
+		history:    changeLog,
+		fetch:      supply,
+		queue:      queue,
+		examples:   jobs.New(),
+		bookQueues: queues,
+		due:        due,
+		artists:    artists,
+		entries:    entries,
+		auth:       auth.New(repos.NewAuth(d)),
+		refresh:    refresh,
+		source:     mb,
+	}, nil
 }
 
 // wireChanges wires what alters the files of all libraries, and its history.
-func (a *app) wireChanges(dir string, folders files.Folders) {
+// The first service is that of the music.
+func wireChanges(d *sql.DB, dir string, set settings.Settings, folders files.Folders, queue *jobs.Queue) (*change.Service, change.Libraries, *library.Refresh, *history.Service) {
 	mode := apply.Writable
-	if a.set.ReadOnly {
+	if set.ReadOnly {
 		mode = apply.ReadOnly
 	}
 	writer := newWriter(folders, mode)
-	writer.KeepLanes(booksOf(a.set))
-	log := repos.NewChanges(a.db)
-	a.changes = change.New(log, repos.NewMark(a.db), writer, folders)
+	writer.KeepLanes(booksOf(set))
+	log := repos.NewChanges(d)
+	changes := change.New(log, repos.NewMark(d), writer, folders)
 
-	a.refresh = newRefresh(a.set)
-	if a.refresh != nil {
-		a.changes.OnApplied(a.refresh.Changed)
+	refresh := newRefresh(set)
+	if refresh != nil {
+		changes.OnApplied(refresh.Changed)
 	}
-	a.libraries = newLibraries(a.db, dir, a.set, mode, a.changes)
-	a.history = history.New(a.libraries, log, a.queue)
+	libraries := newLibraries(d, dir, set, mode, changes)
+	return changes, libraries, refresh, history.New(libraries, log, queue)
 }
 
 // wireInbox wires what takes in albums, with what the settings ask of it.
-func (a *app) wireInbox(folders files.Folders, rules inbox.Rules) {
+func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules inbox.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue) *inbox.Service {
 	var words inbox.Lyrics
-	if a.set.Lyrics {
+	if set.Lyrics {
 		words = lyrics.New(nil)
 	}
-	a.inbox = inbox.New(folders, a.source, words, a.changes, repos.NewMatches(a.db), repos.NewAlbums(a.db), rules, a.queue)
-	useGenres(a.inbox, a.set)
-	a.inbox.Remember(repos.NewAnswers(a.db), a.set.AnswersFor, a.set.MissesFor)
-	useSound(a.inbox, a.set)
-	useFingerprint(a.inbox, a.set)
+	in := inbox.New(folders, mb, words, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, queue)
+	useGenres(in, set)
+	in.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
+	useSound(in, set)
+	useFingerprint(in, set)
+	return in
 }
 
 // wireArtists wires the watched artists and the plugins that get their albums.
-func (a *app) wireArtists(dir string, name fetch.Namer) {
-	a.fetch = newFetch(a.db, dir, a.set, a.changes, name)
-	a.artists = newWatch(a.db, a.source, a.inbox, a.fetch)
-	if client := newNavidrome(a.set); client != nil {
-		a.artists.UseFavourites(client)
+func wireArtists(d *sql.DB, dir string, set settings.Settings, name fetch.Namer, mb *musicbrainz.Client, changes *change.Service, in *inbox.Service) (*fetch.Service, *watch.Service) {
+	supply := newFetch(d, dir, set, changes, name)
+	artists := newWatch(d, mb, in, supply)
+	if client := newNavidrome(set); client != nil {
+		artists.UseFavourites(client)
 	}
+	return supply, artists
 }
 
 // wireEntries wires the entries the owner makes for what no release fits.
-func (a *app) wireEntries(folders files.Folders) {
-	a.entries = waiting.New(folders, repos.NewDrafts(a.db), repos.NewMatches(a.db), a.source, a.queue)
+func wireEntries(d *sql.DB, folders files.Folders, mb *musicbrainz.Client, queue *jobs.Queue) *waiting.Service {
+	entries := waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), mb, queue)
 	if token := os.Getenv(discogsEnv); token != "" {
-		a.entries.UseDiscogs(discogs.New(nil, token))
+		entries.UseDiscogs(discogs.New(nil, token))
 	}
+	return entries
 }
 
 // wireLibrary wires the catalogue of the music.
-func (a *app) wireLibrary(dir string, folders files.Folders, rules *paths.Rules) {
-	a.library = library.New(repos.NewAlbums(a.db), repos.NewMark(a.db), folders, rules)
-	a.library.UseConfig(dir)
-	a.library.UseChanges(a.changes, a.queue)
+func wireLibrary(d *sql.DB, dir string, folders files.Folders, rules *paths.Rules, changes *change.Service, queue *jobs.Queue) *library.Service {
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules)
+	lib.UseConfig(dir)
+	lib.UseChanges(changes, queue)
+	return lib
 }
 
 // wireBooks wires the audiobooks: their service, queues and rescans.
-func (a *app) wireBooks(dir string, rules map[string]*paths.Rules) {
-	a.bookQueues = newBookQueues()
-	a.books = newBooks(a.db, dir, a.set, rules, a.libraries, a.bookQueues, a.source)
-	a.due = followBooks(a.libraries)
+func wireBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, libraries change.Libraries, mb *musicbrainz.Client) (*books.Service, bookQueues, map[string]chan struct{}) {
+	queues := newBookQueues()
+	shelf := newBooks(d, dir, set, rules, libraries, queues, mb)
+	return shelf, queues, followBooks(libraries)
 }
 
 // newLibraries wires a service for each library besides the music; all lock in
