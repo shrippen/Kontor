@@ -253,7 +253,7 @@ func (s *Care) askFixes(library string, picks []Pick, how repair) error {
 		return err
 	}
 	lib := s.tended[library]
-	run, err := lib.Changes.NextRun()
+	run, err := s.fixNumber(lib)
 	if err != nil {
 		return err
 	}
@@ -284,6 +284,8 @@ func (s *Care) fixable(library string) error {
 // start queues a run, whose count begins with now.
 func (s *Care) start(lib *tended, now Fixing, tasks []task) error {
 	job := jobs.Job{Kind: askFix, Key: lib.Name, Run: func(ctx context.Context) error {
+		lib.begun.Store(true)
+		defer lib.begun.Store(false)
 		lib.fixAll(ctx, tasks)
 		s.lookAfter(lib)
 		return nil
@@ -541,8 +543,16 @@ func (s *Care) Fixing(library string) (Fixing, error) {
 // AwaitFix returns once no run of the library goes on, or ctx ends: a scan
 // after each of its books would look at every folder again and again, and keep
 // the run waiting meanwhile.
+//
+// Who may wait for whom, never the other way round:
+//
+//	run over originals ─► scan of a library ─► run of books that has begun
+//
+// One of books that has not begun may wait behind that run in their queue, so
+// no scan waits for it then.
 func (s *Care) AwaitFix(ctx context.Context, library string) {
-	for s.busy(library) {
+	lib := s.tended[library]
+	for s.busy(library) && (lib.begun.Load() || !s.retiringAll()) {
 		select {
 		case <-ctx.Done():
 			return

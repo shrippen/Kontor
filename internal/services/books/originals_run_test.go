@@ -7,7 +7,9 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -15,9 +17,11 @@ import (
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
 
@@ -54,6 +58,11 @@ func many(t *testing.T) manySite {
 		}
 		lib := libraryOn(d, name, folders)
 		lib.Changes = change.New(repos.NewChanges(d).Of(name), lib.Marks, apply.New(folders, apply.Writable), folders)
+		rules, err := paths.NewBooks(settings.Paths{Rules: []settings.PathRule{{Path: "$author/$title/$title"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		lib.Paths = rules
 		libs = append(libs, lib)
 		w.libraries[name], w.changes[name], w.logs[name], all[name] = folders[model.RootLibrary], lib.Changes, repos.NewChanges(d).Of(name), lib.Changes
 		if err := all.Adopt(name); err != nil {
@@ -470,9 +479,12 @@ func TestRetireAllAndButton(t *testing.T) {
 			if err := w.care.AskRetireAll(picks); !errors.Is(err, ErrNotNow) {
 				t.Error("pressed twice:", err)
 			}
-			// Nothing of a library goes back while the run is not over.
+			// Nothing of a library goes back while the run is not over, and it is told why.
 			if w.care.CanBack(novels) {
 				t.Error("a run can be taken back meanwhile")
+			}
+			if err := w.care.NoBack(novels); !errors.Is(err, ErrNotNow) {
+				t.Error("why not:", err)
 			}
 			close(release)
 
@@ -529,5 +541,206 @@ func TestRetireAllBesideReading(t *testing.T) {
 	<-done
 	if got != "2 of 2" {
 		t.Error(got, w.care.Retiring().Err)
+	}
+}
+
+// follow reads a library the run asks for, as the server does: once no run of
+// putting right goes on there (cmd/kontor, rescanBooks).
+func (w manySite) follow(t *testing.T) {
+	var scans sync.WaitGroup
+	ctx, stop := context.WithCancel(context.Background())
+	t.Cleanup(func() { stop(); scans.Wait() })
+	w.s.UseRescan(func(name string) {
+		scans.Go(func() {
+			w.care.AwaitFix(ctx, name)
+			if ctx.Err() != nil {
+				return
+			}
+			if _, err := w.s.Scan(ctx, name, atOnce); err != nil && ctx.Err() == nil {
+				t.Log(err)
+			}
+		})
+	})
+}
+
+// held keeps the queue at a job until release is called.
+func (w manySite) held(t *testing.T) (release func()) {
+	t.Helper()
+	wait := make(chan struct{})
+	if err := w.s.in.Fixes.Add(jobs.Job{Kind: "wait", Run: func(context.Context) error { <-wait; return nil }}); err != nil {
+		t.Fatal(err)
+	}
+	return func() { close(wait) }
+}
+
+// A book is put right while the run waits for its library to be read: the scan
+// must not wait for that job, which waits for the run.
+func TestRetireAllAndFix(t *testing.T) {
+	w := many(t)
+	w.follow(t)
+	w.serve()
+	release := w.held(t)
+	if err := w.care.AskRetireAll(w.picks(t, "Fog", "Sea")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.care.AskTexts(novels, []Pick{{Folder: "gone"}}); err != nil {
+		t.Fatal(err)
+	}
+	// As after an undo in the history.
+	w.s.shelves[novels].ended.Store(-1)
+	release()
+
+	for deadline := time.Now().Add(10 * time.Second); w.care.Retiring().Running || w.care.busy(novels); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			w.care.StopRetiring()
+			t.Fatalf("they wait for each other: run %+v, fix waits %v", w.care.Retiring(), w.care.busy(novels))
+		}
+	}
+	if got := w.ended(t); got != "2 of 2" {
+		t.Error(got)
+	}
+}
+
+// A run of putting right that has begun holds the scan as before, also with a
+// run over originals behind it.
+func TestAwaitFixBegun(t *testing.T) {
+	w := many(t)
+	w.serve()
+	picks := w.picks(t, "Fog")
+	begun, finish := make(chan struct{}), make(chan struct{})
+	lib := w.care.tended[novels]
+	block := task{pick: Pick{Folder: "x"}, do: func(context.Context) error { close(begun); <-finish; return nil }}
+	if err := w.care.start(lib, Fixing{Total: 1}, []task{block}); err != nil {
+		t.Fatal(err)
+	}
+	<-begun
+	if err := w.care.AskRetireAll(picks); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, stop := context.WithTimeout(context.Background(), 2*fixPause)
+	defer stop()
+	w.care.AwaitFix(ctx, novels)
+	if ctx.Err() == nil {
+		t.Error("read while books are put right")
+	}
+	close(finish)
+	if got := w.ended(t); got != "1 of 1" {
+		t.Error(got)
+	}
+}
+
+// A run over originals and one of books that waits never share a number,
+// whichever was asked for first.
+func TestRetireAllNumbers(t *testing.T) {
+	for _, first := range []string{"books", "originals"} {
+		t.Run(first, func(t *testing.T) {
+			w := many(t)
+			w.serve()
+			// Stored in Novels, which counts on from the time of it.
+			if got := w.run(t, w.picks(t, "Fog")); got != "1 of 1" {
+				t.Fatal(got)
+			}
+			release := w.held(t)
+			defer release()
+			asks := []func() error{
+				func() error { return w.care.AskTexts(novels, []Pick{{Folder: "gone"}}) },
+				func() error { return w.care.AskRetireAll(w.picks(t, "Sea")) },
+			}
+			if first == "originals" {
+				slices.Reverse(asks)
+			}
+			for _, ask := range asks {
+				if err := ask(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			fix, err := w.care.Fixing(novels)
+			if err != nil || fix.Run == w.care.Retiring().Run {
+				t.Error(fix.Run, w.care.Retiring().Run, err)
+			}
+		})
+	}
+}
+
+// The number is above all a library has stored, also after the clock went back.
+func TestRetireAllNumberAbove(t *testing.T) {
+	w := many(t)
+	w.serve()
+	ahead := time.Now().Unix() + 1000
+	if _, err := w.logs[dramas].Add(model.Change{Kind: model.ChangeShelve, Folder: "backup:x", State: model.StateApplied, Run: ahead}); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.run(t, w.picks(t, "Fog")); got != "1 of 1" || w.care.Retiring().Run <= ahead {
+		t.Error(got, w.care.Retiring().Run, ahead)
+	}
+}
+
+// A scan that begins between the wait and the move has the original wait again.
+func TestRetireAllBusy(t *testing.T) {
+	w := many(t)
+	w.serve()
+	w.during(func(n int) error {
+		if n == 1 {
+			return errBusy
+		}
+		return nil
+	})
+	if got := w.run(t, w.picks(t, "Fog")); got != "1 of 1" {
+		t.Error(got)
+	}
+}
+
+// cramped is a writer on a disk without room for one step.
+type cramped struct {
+	change.Writer
+	failed *bool
+}
+
+func (f cramped) Do(step model.Step) error {
+	if *f.failed {
+		return f.Writer.Do(step)
+	}
+	*f.failed = true
+	return fmt.Errorf("copy: %w", syscall.ENOSPC)
+}
+
+// A full disk ends taking back too.
+func TestRetireBackFull(t *testing.T) {
+	w := many(t)
+	w.serve()
+	if got := w.run(t, w.picks(t, "Fog", "Sea")); got != "2 of 2" {
+		t.Fatal(got)
+	}
+	failed := false
+	for name, lib := range w.s.shelves {
+		lib.Changes = change.New(w.logs[name], lib.Marks, cramped{apply.New(lib.Folders, apply.Writable), &failed}, lib.Folders)
+	}
+	if got := w.back(t); got != "0 of 2, ended" || w.there("Fog") || w.there("Sea") {
+		t.Error(got, w.care.Retiring().Err)
+	}
+}
+
+// What the owner took back alone while the run back waited is done.
+func TestRetireBackAlone(t *testing.T) {
+	w := many(t)
+	w.serve()
+	if got := w.run(t, w.picks(t, "Fog", "Sea")); got != "2 of 2" {
+		t.Fatal(got)
+	}
+	release := w.held(t)
+	if err := w.care.AskRetireBack(w.care.Retiring().Run); err != nil {
+		t.Fatal(err)
+	}
+	stand, err := w.care.RetiredIn(w.care.Retiring().Run)
+	if err != nil || len(stand) != 2 {
+		t.Fatal(stand, err)
+	}
+	if _, err := w.changes[stand[0].Library].Undo(stand[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	release()
+	if got := w.ended(t); got != "2 of 2" {
+		t.Error(got)
 	}
 }

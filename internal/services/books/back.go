@@ -66,6 +66,9 @@ func (s *Care) NoBack(library string) error {
 	if _, err := s.shelf(library); err != nil {
 		return err
 	}
+	if s.retiringAll() {
+		return ErrNotNow // see CanBack
+	}
 	return cmp.Or(s.fixable(library), ErrNoneBack)
 }
 

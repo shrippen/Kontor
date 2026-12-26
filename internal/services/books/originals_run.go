@@ -94,7 +94,7 @@ func (s *Care) AskRetireAll(picks []OriginalPick) error {
 	if len(picks) == 0 {
 		return ErrNonePicked
 	}
-	run, err := s.nextRun()
+	run, err := s.originalsNumber()
 	if err != nil {
 		return err
 	}
@@ -127,11 +127,23 @@ func (s *Care) mayRun() error {
 	return nil
 }
 
-// nextRun numbers a run over originals. It is in several libraries, where each
-// counts its own runs: the time is above all of those, so that no run of one
-// library has the number too.
-func (s *Care) nextRun() (int64, error) {
-	run := time.Now().Unix()
+// fixNumber numbers a run of books of one library: the next there, and above
+// every run over originals, one that waits included.
+func (s *Care) fixNumber(lib *tended) (int64, error) {
+	run, err := lib.Changes.NextRun()
+	if err != nil {
+		return 0, err
+	}
+	run = max(run, s.givenOriginals+1)
+	s.given = max(s.given, run)
+	return run, nil
+}
+
+// originalsNumber numbers a run over originals. It is in several libraries,
+// where each counts its own runs: the time is above all of those, so that no
+// run of one library has the number too.
+func (s *Care) originalsNumber() (int64, error) {
+	run := max(time.Now().Unix(), s.given+1)
 	for _, name := range s.books.Names() {
 		next, err := s.tended[name].Changes.NextRun()
 		if err != nil {
@@ -139,6 +151,7 @@ func (s *Care) nextRun() (int64, error) {
 		}
 		run = max(run, next)
 	}
+	s.given, s.givenOriginals = run, run
 	return run, nil
 }
 
