@@ -128,7 +128,11 @@ func (r *Originals) Checks() (map[string]model.OriginalCheck, error) {
 			return nil, err
 		}
 		one.At = time.Unix(0, at)
-		if err := errors.Join(json.Unmarshal([]byte(sources), &one.Sources), json.Unmarshal([]byte(m4b), &one.M4B)); err != nil {
+		var bad error
+		if one.Sources, err = unpack(sources); err == nil {
+			one.M4B, bad = unpack(m4b)
+		}
+		if err := errors.Join(err, bad); err != nil {
 			return nil, err
 		}
 		out[one.Name] = one
@@ -138,9 +142,37 @@ func (r *Originals) Checks() (map[string]model.OriginalCheck, error) {
 
 // PutCheck replaces the check of an original.
 func (r *Originals) PutCheck(one model.OriginalCheck) error {
-	sources, _ := json.Marshal(one.Sources) // names, numbers and times
-	m4b, _ := json.Marshal(one.M4B)
 	_, err := r.db.Exec("REPLACE INTO original_checks (name, library, folder, verdict, file, checked, sources, m4b) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		one.Name, one.Library, one.Folder, one.Verdict, one.File, one.At.UnixNano(), string(sources), string(m4b))
+		one.Name, one.Library, one.Folder, one.Verdict, one.File, one.At.UnixNano(), pack(one.Sources), pack(one.M4B))
 	return err
+}
+
+// measured is a model.Measured as a row keeps it: JSON would replace what is no
+// UTF-8 in a name, and the file would never be found again.
+type measured struct {
+	Name             []byte
+	Size             int64
+	Changed, Touched time.Time
+	Length           time.Duration
+}
+
+func pack(files []model.Measured) string {
+	var out []measured
+	for _, f := range files {
+		out = append(out, measured{Name: []byte(f.Name), Size: f.Size, Changed: f.Changed, Touched: f.Touched, Length: f.Length})
+	}
+	text, _ := json.Marshal(out) // bytes, numbers and times
+	return string(text)
+}
+
+func unpack(text string) (out []model.Measured, err error) {
+	var rows []measured
+	if err := json.Unmarshal([]byte(text), &rows); err != nil {
+		return nil, err
+	}
+	for _, f := range rows {
+		file := model.File{Name: string(f.Name), Size: f.Size, Changed: f.Changed, Touched: f.Touched}
+		out = append(out, model.Measured{File: file, Length: f.Length})
+	}
+	return out, nil
 }
