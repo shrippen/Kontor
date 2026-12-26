@@ -28,13 +28,35 @@ func (s *Service) read(ctx context.Context, lib *shelf, place model.Place, list 
 		return model.BookEntry{}, err
 	}
 	inOrder(found.Tracks)
+	silent := withoutSilence(lib, found.Tracks)
 
 	book := described(found)
+	book.Again = book.Again || silent != nil
 	r := reader{lib: lib, found: found, book: &book}
 	r.texts()
 	r.cover()
 	err = r.chapters(ctx, s.chapters)
 	return book, err
+}
+
+// withoutSilence takes from the length of each mp3 the silence its encoder
+// added, as the joined m4b has none: in a book of 100 files it comes to
+// seconds, and the chapters would begin too late. It returns the last error;
+// that file keeps its length.
+func withoutSilence(lib *shelf, tracks []model.Track) (failed error) {
+	for i, track := range tracks {
+		if !readable(track) {
+			continue
+		}
+		silence, err := scan.Silence(lib.Folders, track)
+		if err != nil {
+			slog.Warn("read the silence of an mp3", "library", lib.Name, "file", track.Place.Rel, "err", err)
+			failed = err
+			continue
+		}
+		tracks[i].Length = max(track.Length-silence, 0)
+	}
+	return failed
 }
 
 // described is what the files and the folder say of a book. Its tags are
