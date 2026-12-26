@@ -1,6 +1,7 @@
 package books
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -20,6 +21,8 @@ type numbered struct {
 	volume string   // its place in the series
 	asin   bool     // both have the same one, else authors and title prove it
 	sure   bool
+	// author is that of the book and its files, "Ann Lee" if none; narrator of the book.
+	author, narrator string
 }
 
 func (c numbered) judge() Match {
@@ -38,8 +41,13 @@ func (c numbered) judge() Match {
 	if c.volume != "" {
 		book.card.Series = []model.BookSeries{{Name: "Water", Part: c.volume}}
 	}
+	author := cmp.Or(c.author, "Ann Lee")
+	book.card.Authors = []string{author}
+	if c.narrator != "" {
+		book.card.Narrators = []string{c.narrator}
+	}
 	for i, title := range c.titles {
-		said := model.BookSaid{Title: title, Authors: []string{"Ann Lee"}}
+		said := model.BookSaid{Title: title, Authors: []string{author}}
 		if c.asin {
 			said.ASIN, book.card.ASIN = asinFog, asinFog
 		}
@@ -187,6 +195,18 @@ var numberCases = map[string]numbered{
 
 	"a letter, known alone": {titles: both("Saga Teil 7b"), book: "Saga 7, Teil B", asin: true},
 
+	// A single letter of a name counts only with all of the name.
+	"a side by a letter":     {titles: both("Fog"), entry: "Fog (A)", book: "Fog", author: "A. B. Lee", asin: true},
+	"the other side":         {titles: both("Fog"), entry: "Fog (B)", book: "Fog", author: "A. B. Lee", asin: true},
+	"a letter of a narrator": {titles: both("Fog"), entry: "Fog (B)", book: "Fog", narrator: "Bo B. Ray"},
+	"a letter before a disc": {titles: both("Fog"), entry: "Fog D1", book: "Fog", author: "D. Lee", folder: "Band 1 - 2021 - Fog"},
+	"initials as numbers":    {titles: both("Fog"), entry: "V. E. Schwab - Fog", book: "Fog", author: "V. E. Schwab", sure: true},
+	"initials behind":        {titles: both("Fog"), entry: "Schwab, V. E. - Fog", book: "Fog", author: "V. E. Schwab", sure: true},
+	"initials, no number":    {titles: both("Fog"), entry: "J. E. Schwab - Fog", book: "Fog", author: "J. E. Schwab", sure: true},
+	"a longer word of one":   {titles: both("Fog"), entry: "Lee - Fog", book: "Fog", sure: true},
+	// Not to be told from the volume, see the limits of the matching.
+	"a bare 1, volume one": {titles: both("Fog"), entry: "Fog (1)", book: "Fog", folder: "Band 1 - 2021 - Fog", sure: true},
+
 	// Discs.
 	"a total without of":  {titles: set("CD %d - 3 Freunde"), book: "Freunde", asin: true},
 	"a number after disc": {titles: set("CD %d - Drei Freunde"), book: "Drei Freunde", sure: true},
@@ -235,12 +255,11 @@ func TestMatchNumberRule(t *testing.T) {
 	}
 }
 
-// Subtitle, publisher and narrators are words of the book too, each as often as
-// it has them: a series named as the title lets one "Side" more pass.
+// Narrators are words of the book too, each as often as it has them.
 func TestMatchKnownWords(t *testing.T) {
 	book := m4bBook("Ann Lee/Fog", fogLength-9*time.Minute).titled("Fog").asin(asinFog)
-	book.card.Subtitle, book.card.Publisher, book.card.Narrators = "A Tale", "Water House", []string{"Bo Ray"}
-	for entry, sure := range map[string]bool{"Fog - A Tale - Bo Ray, Water House": true, "Fog - A Tale A Tale": false} {
+	book.card.Narrators = []string{"Bo Ray"}
+	for entry, sure := range map[string]bool{"Fog - Bo Ray": true, "Fog - Ray Ray": false} {
 		one := discs("Fog", "Fog")
 		one.Name = entry
 		if got := match([]model.Original{one}, []shelved{book}, allRead)[0]; (got.Kind == MatchSure) != sure {
