@@ -85,7 +85,7 @@ func partsOf(cards []model.BookEntry) (parts, again []bool) {
 type parents struct {
 	holds map[string]int    // how many books, one that is the folder included
 	books map[string]bool   // the folders of the books
-	forms map[string]string // sameName → as the library has it
+	forms map[string]string // model.FolderForm → as the library has it
 }
 
 func parentsOf(cards []model.BookEntry) parents {
@@ -94,7 +94,7 @@ func parentsOf(cards []model.BookEntry) parents {
 		out.books[book.Folder] = true
 		for _, up := range append(slices.Collect(above(book.Folder)), book.Folder) {
 			out.holds[up]++
-			if form := sameName(up); out.forms[form] == "" {
+			if form := model.FolderForm(up); out.forms[form] == "" {
 				out.forms[form] = up
 			}
 		}
@@ -110,14 +110,16 @@ func (p parents) spelled(want string) string {
 	for _, name := range strings.Split(path.Dir(want), "/") {
 		next := path.Join(out, name)
 		if p.holds[next] == 0 {
-			next = cmp.Or(p.forms[sameName(next)], next)
+			next = cmp.Or(p.forms[model.FolderForm(next)], next)
 		}
 		out = next
 	}
 	return path.Join(out, path.Base(want))
 }
 
-func isName(folder, name string) bool { return oneName(path.Base(folder)) == oneName(name) }
+func isName(folder, name string) bool {
+	return model.AnyCaseForm(path.Base(folder)) == model.AnyCaseForm(name)
+}
 
 // ofMany says whether a folder above a book is that of its author or series, by
 // the tags or the path rules. One that is called like the book may be the book's.
@@ -128,7 +130,7 @@ func (f FolderFix) ofMany(up string) bool {
 	if name, _, _ := discMark.cut(f.book.Title); isName(up, name) || isName(up, f.book.Title) {
 		return false
 	}
-	return slices.Contains(slices.Collect(above(oneName(f.Want))), oneName(up)) ||
+	return slices.Contains(slices.Collect(above(model.AnyCaseForm(f.Want))), model.AnyCaseForm(up)) ||
 		slices.ContainsFunc(f.book.Series, func(one model.BookSeries) bool { return isName(up, one.Name) })
 }
 

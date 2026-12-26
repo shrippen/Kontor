@@ -155,7 +155,7 @@ func (l *shelf) spelled(folder string) (string, error) {
 				return "", err
 			}
 			dirs = append(dirs, odd...) // a link may lead to a folder
-			if i := slices.IndexFunc(dirs, func(dir string) bool { return sameName(dir) == sameName(name) }); i >= 0 {
+			if i := slices.IndexFunc(dirs, func(dir string) bool { return model.SameFolder(dir, name) }); i >= 0 {
 				name = dirs[i]
 			}
 		}

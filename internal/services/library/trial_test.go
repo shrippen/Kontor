@@ -162,3 +162,27 @@ func TestHintsTakenDecomposed(t *testing.T) {
 		}
 	}
 }
+
+// The same where only the small letter has a sign of its own.
+func TestEscapedOneSign(t *testing.T) {
+	s, entry := decomposedAlbum(t)
+	entry.Album.Folder = "\u1e97/Sea"
+	entry.Tracks[0].Tags[model.TagAlbumArtist] = []string{"T\u0308"}
+	entry.Tracks[0].Tags[model.TagReleaseType] = []string{"soundtrack"}
+	if err := s.albums.Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := paths.New(settings.Paths{Rules: []settings.PathRule{
+		{When: map[string]string{"albumtypes": "soundtrack"}, Path: "Soundtracks/$album/$title"}, {Path: "$albumartist/$album/$title"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.rules = rules
+
+	if err := s.want(); err != nil {
+		t.Fatal(err)
+	}
+	if wanted, err := s.albums.Wanted(); err != nil || wanted[entry.Album.Folder].Rule != "albumtypes: soundtrack" {
+		t.Errorf("%+v, %v", wanted, err)
+	}
+}

@@ -227,7 +227,7 @@ func waysOf(cards []model.BookEntry, rooms []room) ways {
 
 // of names a book that has the place of the i-th one, see taken.
 func (w ways) of(i int) []string {
-	want := oneName(w.spots[i].want)
+	want := model.AnyCaseForm(w.spots[i].want)
 	lists := [][]int{w.at[want], w.below[want]}
 	for up := range above(want) {
 		lists = append(lists, w.at[up])
