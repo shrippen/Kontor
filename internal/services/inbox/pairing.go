@@ -18,7 +18,8 @@ import (
 //	AskPairing ─► job reads files and release ─► page ─► Pair ─► preview
 //
 // His choice goes into every preview of his of that folder as that release,
-// never into one of auto, and holds until the folder is written to.
+// never into one of auto, and holds until the folder is written to or he
+// saves another one: reading for another release keeps it.
 
 const (
 	askPair jobs.Kind = "inbox.pair" // read what the page of a pairing shows
@@ -52,7 +53,8 @@ type PairView struct {
 }
 
 // AskPairing queues the reading of a folder and a release for the owner to
-// assign. What is read already stays, with his choice.
+// assign. What is read already stays, with his choice, and the release of a
+// saved choice is not read again.
 func (s *Service) AskPairing(folder, release string) error {
 	if !s.Writes() {
 		return ErrReadOnly
@@ -70,8 +72,12 @@ func (s *Service) AskPairing(folder, release string) error {
 	if err != nil {
 		return err
 	}
-	if p, there := stored[folder]; there && p.Release == id && p.Bad == "" && p.Of(f) {
+	p, there := stored[folder]
+	if there && p.Release == id && p.Bad == "" && p.Of(f) {
 		return nil
+	}
+	if saved := p.Assigned(); saved != nil && saved.Release == id && saved.Of(f) {
+		return s.matches.SetPairing(*saved)
 	}
 	return s.enqueue(ask{kind: askPair, folder: folder, release: id})
 }
@@ -92,7 +98,11 @@ func (s *Service) pairLocked(ctx context.Context, f model.Found, release string)
 	if err != nil {
 		return err
 	}
-	p.Void = stored[f.Folder].Void
+	old := stored[f.Folder]
+	p.Void = old.Void
+	if saved := old.Assigned(); saved != nil && saved.Of(f) {
+		p.Saved = saved
+	}
 	return s.matches.SetPairing(p)
 }
 
@@ -155,7 +165,7 @@ func (s *Service) Pair(folder, release string, chosen []int) error {
 		return err
 	}
 
-	view.Chosen = chosen
+	view.Chosen, view.Saved = chosen, nil
 	if err := s.matches.SetPairing(view.Pairing); err != nil {
 		return err
 	}
@@ -197,7 +207,7 @@ func (s *Service) Unpair(folder string) error {
 	if err != nil || !there {
 		return err
 	}
-	p.Chosen = nil
+	p.Chosen, p.Saved = nil, nil
 	if err := s.matches.SetPairing(p); err != nil {
 		return err
 	}
@@ -237,20 +247,21 @@ func (s *Service) voided(folder string, id int64) (bool, error) {
 // choices are the folders the owner assigned by hand, by folder.
 func (s *Service) choices() (map[string]model.Pairing, error) {
 	all, err := s.matches.Pairings()
+	out := map[string]model.Pairing{}
 	for folder, p := range all {
-		if p.Chosen == nil {
-			delete(all, folder)
+		if saved := p.Assigned(); saved != nil {
+			out[folder] = *saved
 		}
 	}
-	return all, err
+	return out, err
 }
 
 // held marks a row the owner assigned by hand: it waits for him. One written
 // to since says so. pairs are all stored pairings.
 func held(r *Result, pairs map[string]model.Pairing) {
-	p, ok := pairs[r.Folder]
-	r.void = p.Void
-	if !ok || p.Chosen == nil {
+	r.void = pairs[r.Folder].Void
+	p := pairs[r.Folder].Assigned()
+	if p == nil {
 		return
 	}
 	r.Paired, r.Unpaired = p.Of(r.Found), !p.Of(r.Found)
@@ -258,7 +269,7 @@ func held(r *Result, pairs map[string]model.Pairing) {
 		return
 	}
 	r.Auto, r.Blocked = false, ""
-	r.assigned = assignedTo(*r, p)
+	r.assigned = assignedTo(*r, *p)
 }
 
 // assignedTo is the release of a choice as the search found it, else as it

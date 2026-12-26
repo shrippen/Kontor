@@ -589,6 +589,14 @@ type Hint struct {
 	Damaged []Damaged // the files, for HintDamaged
 }
 
+// NoValue is why a file that was measured gets no loudness of its own.
+type NoValue string
+
+const (
+	ValueSilent NoValue = "silent"
+	ValueUnread NoValue = "unread" // nor does its album get one
+)
+
 // Loudness is what decoding an audio file once told (E-17).
 type Loudness struct {
 	LUFS    float64 // integrated loudness

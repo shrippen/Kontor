@@ -23,9 +23,48 @@ type Many struct {
 
 // Many returns what was found for the picked albums, from the database alone.
 func (s *Service) Many() (Many, error) {
-	found, err := s.parts.Store.FoundPicked()
 	queue := s.parts.Sweeps
-	return Many{Found: found, Waiting: queue.Busy(runSearchMany, ""), Failed: queue.Err(runSearchMany, "")}, err
+	out := Many{Waiting: queue.Busy(runSearchMany, ""), Failed: queue.Err(runSearchMany, "")}
+	var err error
+	out.Found, err = s.foundPicked()
+	return out, err
+}
+
+// foundPicked counts by album the texts the pages of the albums offer.
+func (s *Service) foundPicked() ([]model.FoundAlbum, error) {
+	finds, err := s.parts.Store.FoundPicked()
+	if err != nil {
+		return nil, err
+	}
+	sides, err := s.parts.Store.PickedSides()
+	if err != nil {
+		return nil, err
+	}
+
+	var out []model.FoundAlbum
+	sure := map[string]map[string]string{} // folder → track → stamp
+	for _, one := range finds {
+		folder := one.Album.Folder
+		if !offered(queryOf(one.Album, one.Track), one.Track, one.Find, one.Marked, sides[folder]) {
+			continue
+		}
+		// The finds come sorted by album.
+		if len(out) == 0 || out[len(out)-1].Folder != folder {
+			out = append(out, model.FoundAlbum{Folder: folder, Artist: one.Album.Artist, Title: one.Album.Title})
+			sure[folder] = map[string]string{}
+		}
+		album := &out[len(out)-1]
+		if !one.Find.Sure {
+			album.Unsure++
+			continue
+		}
+		album.Sure++
+		sure[folder][one.Track.Name] = shownFind(one.Find).Stamp
+	}
+	for i := range out {
+		out[i].Stamp = stampOf(sure[out[i].Folder])
+	}
+	return out, nil
 }
 
 // AskSearchMany queues the search for every track without lyrics of these

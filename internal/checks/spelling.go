@@ -300,7 +300,9 @@ func within(list []string, name string) bool {
 	})
 }
 
-// replaceWord replaces name where no letter or digit touches it.
+// replaceWord replaces name where no letter or digit touches it. Where to
+// stands around it already, that is written as to: "Beatles" → "The Beatles"
+// leaves "The Beatles" as it is.
 func replaceWord(text, name, to string) string {
 	var out strings.Builder
 	joined := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) }
@@ -310,6 +312,11 @@ func replaceWord(text, name, to string) string {
 			return out.String() + text
 		}
 		end := i + len(name)
+		if start, ok := standing(text, i, name, to); ok {
+			out.WriteString(text[:start] + to)
+			text = text[start+len(to):]
+			continue
+		}
 		before, after := []rune(text[:i]), []rune(text[end:])
 		if len(before) > 0 && joined(before[len(before)-1]) || len(after) > 0 && joined(after[0]) {
 			out.WriteString(text[:end])
@@ -318,4 +325,16 @@ func replaceWord(text, name, to string) string {
 		}
 		text = text[end:]
 	}
+}
+
+// standing says where to begins in text, if it is there around the name found
+// at i, however its letters are written.
+func standing(text string, i int, name, to string) (int, bool) {
+	for at := 0; at+len(name) <= len(to); at++ {
+		start := i - at
+		if start >= 0 && start+len(to) <= len(text) && to[at:at+len(name)] == name && strings.EqualFold(text[start:start+len(to)], to) {
+			return start, true
+		}
+	}
+	return 0, false
 }

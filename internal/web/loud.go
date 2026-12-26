@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"kontor/internal/services/library"
 )
@@ -25,7 +26,13 @@ type loudData struct {
 	Can bool // false while read-only or without ffmpeg
 
 	Ready, Same, Written int
+
+	Rows       []library.LoudAlbum // of this page
+	Back, More string
 }
+
+// loudShown is how many albums a page lists.
+const loudShown = 50
 
 func (s *server) soundRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+loudPath, s.loudPage)
@@ -40,8 +47,20 @@ func (s *server) soundRoutes(mux *http.ServeMux) {
 
 func (s *server) loudPage(w http.ResponseWriter, r *http.Request) {
 	run := s.library.LoudStatus()
-	s.render(w, r, "lautheit", "loud.title", loudData{Run: run, Can: s.library.CanLoud(),
-		Ready: run.Count(library.LoudReady), Same: run.Count(library.LoudSame), Written: run.Count(library.LoudWritten)})
+	data := loudData{Run: run, Can: s.library.CanLoud(),
+		Ready: run.Count(library.LoudReady), Same: run.Count(library.LoudSame), Written: run.Count(library.LoudWritten)}
+
+	start, _ := strconv.Atoi(r.URL.Query().Get("ab"))
+	start = min(max(start, 0), len(run.Albums))
+	end := min(start+loudShown, len(run.Albums))
+	data.Rows = run.Albums[start:end]
+	if start > 0 {
+		data.Back = loudPath + "?ab=" + strconv.Itoa(max(start-loudShown, 0))
+	}
+	if end < len(run.Albums) {
+		data.More = loudPath + "?ab=" + strconv.Itoa(end)
+	}
+	s.render(w, r, "lautheit", "loud.title", data)
 }
 
 // askLoudness queues measuring the albums named, or all that lack values.

@@ -184,7 +184,7 @@ func (s *Service) save(folder, name, stamp, text string) error {
 			return err
 		}
 	}
-	err = s.write(entry, []plan.TextFile{file}, nil, 0)
+	err = s.write(entry, []plan.TextFile{file}, nil, 0, nil)
 	if errors.Is(err, plan.ErrSame) {
 		return nil // a second press
 	}

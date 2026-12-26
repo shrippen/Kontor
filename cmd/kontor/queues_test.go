@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -56,23 +58,40 @@ func TestAPIListsAllQueues(t *testing.T) {
 	}
 }
 
-// queuesOf finds every queue the program has by its field, so that a new one
-// cannot be forgotten.
+// queuesOf finds every queue the program can reach, also one a service made
+// for itself, so that a new one cannot be forgotten.
 func queuesOf(a *app) map[string]*jobs.Queue {
 	out := map[string]*jobs.Queue{}
-	var walk func(reflect.Value)
-	walk = func(fields reflect.Value) {
-		for i := range fields.NumField() {
-			field, about := fields.Field(i), fields.Type().Field(i)
-			if about.Anonymous {
-				walk(field)
-				continue
+	seen := map[uintptr]bool{}
+	var walk func(string, reflect.Value)
+	walk = func(path string, v reflect.Value) {
+		switch v.Kind() {
+		case reflect.Pointer:
+			if v.IsNil() || seen[v.Pointer()] {
+				return
 			}
-			if field.Type() == reflect.TypeFor[*jobs.Queue]() {
-				out[about.Name] = (*jobs.Queue)(field.UnsafePointer())
+			seen[v.Pointer()] = true
+			if v.Type() == reflect.TypeFor[*jobs.Queue]() {
+				out[path] = (*jobs.Queue)(v.UnsafePointer())
+				return
+			}
+			walk(path, v.Elem())
+		case reflect.Interface:
+			walk(path, v.Elem())
+		case reflect.Struct:
+			for i := range v.NumField() {
+				walk(path+"."+v.Type().Field(i).Name, v.Field(i))
+			}
+		case reflect.Slice, reflect.Array:
+			for i := range v.Len() {
+				walk(path+"."+strconv.Itoa(i), v.Index(i))
+			}
+		case reflect.Map:
+			for entry := v.MapRange(); entry.Next(); {
+				walk(path+"."+fmt.Sprint(entry.Key()), entry.Value())
 			}
 		}
 	}
-	walk(reflect.ValueOf(a).Elem())
+	walk("app", reflect.ValueOf(a))
 	return out
 }

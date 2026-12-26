@@ -36,8 +36,8 @@ All under `internal/` unless the path starts elsewhere.
 | `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, the sources of lyrics (wrtag), Last.fm, AcoustID, Discogs, Audnexus, Audible (its search, not documented); `coverart` (covers of books from Amazon's picture hosts and the Cover Art Archive; covers and disc pictures of albums from the latter and from Deezer by ISRC), Navidrome, Apprise, `oidc` (the sign-in at an OpenID Connect provider, through go-oidc and x/oauth2); `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |
 | `match/` | Pure: assign files to the tracks of a release, score, decide "sure", give the reasons. |
 | `paths/` | Pure: the rules of `kontor.yaml` + tags + the names already taken = path. No rule is built in. The music and audiobooks have fields of their own (`fields.go`, `books.go`). |
-| `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove), and an audiobook as audiobookshelf reads it (`ReadBook`: tags = book; `Book`: one m4b comes in, its whole inbox folder goes to the trash; `Move`: a book goes to another folder of its library, with all that is in its own; `Retire`: an original in `backup` goes to the trash; `Swap`: new covers or an artist picture take the place of the old, which go to the trash). |
-| `checks/` | Pure: an album's files = its entry in the catalogue and its findings (incomplete, no cover, foreign files ...); and which fingerprints are of the same recording (`doubles.go`). Names written in several ways, and the tags a merge of them changes (`spelling.go`). |
+| `plan/` | Pure: state now + state wanted = the steps of a change; the reverse of a change; conflicts. Also the owner's tag rules (keep, ignore, remove), and an audiobook as audiobookshelf reads it (`ReadBook`: tags = book; `Book`: one m4b comes in, its whole inbox folder goes to the trash; `Move`: a book goes to another folder of its library, with all that is in its own; `Retire`: an original in `backup` goes to the trash; `Swap`: new covers or an artist picture take the place of the old, which go to the trash; `Relocate`: the files of an album of the music move by the path rules; `Texts`: the lyric files beside tracks). |
+| `checks/` | Pure: an album's files = its entry in the catalogue and its findings (incomplete, no cover, foreign files ...); and which fingerprints are of the same recording (`doubles.go`); which folders are parts of one album (`parts.go`). Names written in several ways, and the tags a merge of them changes (`spelling.go`). |
 | `lrc/` | Pure: read, check, shift and write lyric lines with times; what it does not know stays as it is. |
 | `wrkit/` | Pure: what Kontor borrows from wrtag's calculations, in Kontor's own types (tags a release would write, similarity), and reading values from tags (a year, a track number), and comparing file names (without extension, case and Unicode form) and names of artists and albums (without case and signs). |
 | `model/`, `settings/`, `i18n/`, `crypto/` | Types and names every block may use; `kontor.yaml`; texts; encryption of secrets. |
@@ -85,7 +85,7 @@ edit, cover, lyrics, moving folders, undo):
   deletes anything in inbox, library, trash, `backup` (there only to the trash and back,
   beside its marks) or the folder of artist pictures (`artist_images`, pictures only). A plugin writes only into its own `data/` and, while
   it fetches, the staging folder of that download.
-- `files/apply` is to know five steps: copy, move, tags, picture, side file. It never
+- `files/apply` is to know four steps: copy, move, tags, side file. It never
   overwrites and never deletes a file; what must go is moved to the trash. Only folders
   it left empty are removed, except the lanes of the inbox. It never alters a file in
   place: it changes a copy and swaps it in. It refuses any path outside the configured
@@ -103,7 +103,7 @@ edit, cover, lyrics, moving folders, undo):
   needs (cover image, lyrics, loudness) is fetched before the preview; applying needs no
   network.
 - A topic says what it wants as a "state wanted"; only `plan` turns that into steps.
-- An edit that `files/apply` would refuse because of its format or an M4A tag is refused at the preview
+- An edit or an import that `files/apply` would refuse because of its format or an M4A tag is refused at the preview
   (`Fits`, which lets TagLib try on a copy without sound in the temporary folder of the system). What
   that does not look for is refused while writing, and the files stay as they were.
 - A scan leaves out a folder it has no right to look into and goes on (`files/scan/list.go`,
@@ -147,7 +147,7 @@ edit, cover, lyrics, moving folders, undo):
 | A new address of the API | A route in `web/api.go`, its answer type in `web/apidata.go`, both in `web/openapi.yaml` (a test compares them); a write beyond scan and search needs the owner's yes |
 | A new error of a service that a page answers | Declared with its kind: `model.NotFound`, `BadInput` or `Unavailable`; the page needs no change. Without a kind it is a 500 |
 | A new command | A case in `cmd/kontor/cli.go` and a line in its usage, the logic in the service of its topic; a way to show a result that pages need too goes into the service (a change: `change.View`) |
-| A new kind of change to music files | A "state wanted" builder in `plan/` with a test, started through `services/change`. A sixth step needs the owner's yes |
+| A new kind of change to music files | A "state wanted" builder in `plan/` with a test, started through `services/change`. A further step needs the owner's yes |
 | A new step while taking in an album (genres, key, loudness) | A driver that delivers the values, a field in the "state wanted", the call in `services/prepare` |
 | Pictures to choose from (cover, disc, artist) | `services/library` (`pictures.go`, `covers.go`, `portraits.go`); what was found waits in `repos.Offers`, pages show that copy only |
 | A new way that writes tags from MusicBrainz | It leaves out the fields `repos.Albums.Kept` names (protected by the owner), as the comparison in `services/library` and the replacing and completing in `services/prepare` do |
@@ -169,7 +169,7 @@ edit, cover, lyrics, moving folders, undo):
 ## Known deviations
 
 - Phase 0 built only the first blocks. Missing: the topics `structure` and `health` under
-  `services/`, and the steps tags and picture. The repeated search of the lane `prepare`
+  `services/`, and the step tags. The repeated search of the lane `prepare`
   is in `inbox`: it is the same search on a slower beat. The damage check of the library is in
   `library` until `health` exists.
 - `jobs` is only a queue, one job after the other, in memory: lost on restart. The main one takes
@@ -199,3 +199,5 @@ edit, cover, lyrics, moving folders, undo):
   writes only below its staging folder until `services/change` takes the files into the inbox.
 - The Navidrome login, the key of Last.fm, the keys of AcoustID, the token of Discogs and the address of the messages
   do not go through `crypto`: they come from the environment and are only in memory (owner, 22. and 23.12.2026).
+  The client secret of OIDC (`KONTOR_OIDC_SECRET`) does not go through it either: it too comes from the
+  environment and is only in memory.

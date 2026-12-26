@@ -28,7 +28,7 @@ import (
 //	  ─► Ann/[2001] Fog/{CD1/01 - One.flac, CD2/01 - Two.flac, Scans/x.jpg}
 //
 // Tracks get the names of the rules, lyrics that of their track, all else
-// keeps its own. Nothing stays behind.
+// keeps its own. No file stays behind; empty folders do, and are named.
 
 const (
 	// longestName and longestPath are what Linux takes, in bytes.
@@ -53,6 +53,8 @@ const (
 	skipInside   SkipWhy = "inside"   // the new folder lies in the old one
 	skipSplit    SkipWhy = "split"    // the rules put its tracks into several folders
 	skipFiles    SkipWhy = "files"    // a file cannot be moved, see Err
+	skipDivided  SkipWhy = "divided"  // a file has no one disc folder to go to
+	skipMerged   SkipWhy = "merged"   // two folders of the album would become one
 	// skipOneFolder means the disk takes the old and new name for one folder.
 	skipOneFolder SkipWhy = "onefolder"
 )
@@ -95,6 +97,7 @@ type AlbumMove struct {
 	Others        int      // of Files
 	Picture       []string // pictures of the artist that come along, by name
 	Stays         []string // those that stay where they are
+	Empty         []string // folders without a file, which stay
 	stamp         string
 	folders       []string   // of the catalogue, below Folder
 	tags          model.Tags // of the first track
@@ -296,10 +299,10 @@ func (m *mover) list(ctx context.Context, out *AlbumMove, entries []model.Entry,
 		return err
 	}
 
-	// "01 x.lrc" goes with "01 x.flac" and gets its new name.
-	stems := map[string]string{}
-	for rel, to := range names {
-		stems[stemOf(rel)] = strings.TrimSuffix(to, path.Ext(to))
+	stems := stemsOf(names)
+	shifts, err := discDirs(*out, names, stems, found)
+	if err != nil {
+		return err
 	}
 	for _, file := range found {
 		one := Moved{From: file.Name, To: file.Name, Kind: MovedOther, size: file.Size, changed: file.Changed}
@@ -310,14 +313,47 @@ func (m *mover) list(ctx context.Context, out *AlbumMove, entries []model.Entry,
 			one.To, one.Kind = to, MovedTrack
 		case checks.IsLyric(file.Name) && ofTrack:
 			one.To, one.Kind = stem+path.Ext(file.Name), MovedLyrics
-		case checks.IsLyric(file.Name):
-			one.Kind = MovedLyrics
+		default:
+			one.To = shifts.of(out.folderOf(file.Name), file.Name)
+			if checks.IsLyric(file.Name) {
+				one.Kind = MovedLyrics
+			}
 		}
 		if out.To != out.Folder || one.From != one.To {
 			out.add(one)
 		}
 	}
-	return nil
+	if err := namesApart(*out, found); err != nil {
+		return err
+	}
+	out.Empty, err = m.empty(*out)
+	return err
+}
+
+// stemsOf maps the stem of each track to its new one: "01 x.lrc" goes with
+// "01 x.flac". Of two tracks with one stem the first by name counts.
+func stemsOf(names map[string]string) map[string]string {
+	out := map[string]string{}
+	for _, rel := range slices.Sorted(maps.Keys(names)) {
+		if _, taken := out[stemOf(rel)]; !taken {
+			out[stemOf(rel)] = strings.TrimSuffix(names[rel], path.Ext(names[rel]))
+		}
+	}
+	return out
+}
+
+// empty are the folders without a file that stay: all of a folder that is
+// left, else those in a folder that files leave.
+func (m *mover) empty(move AlbumMove) ([]string, error) {
+	found, err := scan.Bare(m.s.folders, model.Place{Root: model.RootLibrary, Rel: move.Folder})
+	if err != nil {
+		return nil, &leftOut{why: skipFiles, err: err}
+	}
+	return slices.DeleteFunc(found, func(folder string) bool {
+		return move.To == move.Folder && !slices.ContainsFunc(move.Files, func(f Moved) bool {
+			return path.Dir(f.From) != path.Dir(f.To) && strings.HasPrefix(folder, path.Dir(f.From)+"/")
+		})
+	}), nil
 }
 
 func stemOf(name string) string { return model.AnyCaseForm(strings.TrimSuffix(name, path.Ext(name))) }
@@ -396,12 +432,9 @@ func unchangedSince(move AlbumMove, entries []model.Entry, found []model.File) e
 	return nil
 }
 
-// fits makes sure the new names can lie there: no two alike, none too long,
-// and nobody else's files in the folder.
+// fits makes sure the new names can lie there: none too long, and nobody
+// else's files in the folder.
 func (m *mover) fits(move AlbumMove) error {
-	if err := namesApart(move); err != nil {
-		return err
-	}
 	for _, file := range move.Files {
 		rel := path.Join(move.To, file.To)
 		abs, err := m.s.folders.Abs(model.Place{Root: model.RootLibrary, Rel: rel})
@@ -419,20 +452,19 @@ func (m *mover) fits(move AlbumMove) error {
 	return m.vacant(move)
 }
 
-// namesApart refuses two files whose new names differ only in case or Unicode
-// form. Where only names change, those of files that are there count too.
-func namesApart(move AlbumMove) error {
-	taken := map[string]string{} // form → the file that wants it
-	if move.To == move.Folder {
-		for _, file := range move.Files {
-			taken[model.AnyCaseForm(file.From)] = file.From
-		}
+// namesApart refuses a new name that another file of the move wants too, or
+// that a file there has, but for case or Unicode form.
+func namesApart(move AlbumMove, found []model.File) error {
+	held := map[string]string{} // form → the file that is there
+	for _, file := range found {
+		rel := path.Join(move.Folder, file.Name)
+		held[model.AnyCaseForm(rel)] = rel
 	}
 	wanted := map[string]bool{}
 	for _, file := range move.Files {
-		key := model.AnyCaseForm(file.To)
-		by, there := taken[key]
-		if wanted[key] || there && by != file.From {
+		key := model.AnyCaseForm(path.Join(move.To, file.To))
+		by, there := held[key]
+		if wanted[key] || there && by != path.Join(move.Folder, file.From) {
 			return &leftOut{why: skipNames, other: file.To}
 		}
 		wanted[key] = true

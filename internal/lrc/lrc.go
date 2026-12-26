@@ -20,8 +20,9 @@ var (
 	lineTime = regexp.MustCompile(`^\s*\[(\d+):(\d{2})(?:([.:])(\d+))?\]`)
 	// wordTime matches the time of a word, "<01:23.45>".
 	wordTime = regexp.MustCompile(`<(\d+):(\d{2})(?:([.:])(\d+))?>`)
-	// likeTime is what was meant to be a time: a bracket and a digit.
-	likeTime = regexp.MustCompile(`^\s*\[\s*-?\d`)
+	// likeTime is what was meant to be a time: a bracket, digits and what
+	// parts them from seconds, "[1:2]", "[00.12]"; not "[2x]" or "[1. Strophe]".
+	likeTime = regexp.MustCompile(`^\s*\[\s*-?\d+\s*(:\s*[\d\]]|[.,;]\d)`)
 	likeWord = regexp.MustCompile(`<\d+:[^>]*>`)
 	typed    = regexp.MustCompile(`^(?:(\d+):)?(\d+)(?:[.,](\d+))?$`)
 )
@@ -42,27 +43,50 @@ type Text struct {
 
 // ending is how the file ends its lines, to write it as it was.
 type ending struct {
-	crlf, final bool
+	crlf  []bool // of each line that has an end: "\r\n", else "\n"
+	most  bool   // the end of a line that had none: "\r\n" if any line has it
+	final bool
 }
 
 // Parse reads a text; String gives it back byte for byte.
 func Parse(text string) Text {
-	out := Text{ending: ending{crlf: strings.Contains(text, "\r\n")}}
-	text = strings.ReplaceAll(text, "\r\n", "\n")
+	var out Text
 	text, out.final = strings.CutSuffix(text, "\n")
 	out.lines = strings.Split(text, "\n")
+
+	ended := len(out.lines)
+	if !out.final {
+		ended--
+	}
+	out.crlf = make([]bool, ended)
+	for i := range out.crlf {
+		out.lines[i], out.crlf[i] = strings.CutSuffix(out.lines[i], "\r")
+		out.most = out.most || out.crlf[i]
+	}
 	return out
 }
 
 func (t Text) String() string {
-	out := strings.Join(t.lines, "\n")
-	if t.final {
-		out += "\n"
+	var out strings.Builder
+	for i, line := range t.lines {
+		out.WriteString(line)
+		if i == len(t.lines)-1 && !t.final {
+			break
+		}
+		if t.returns(i) {
+			out.WriteByte('\r')
+		}
+		out.WriteByte('\n')
 	}
-	if t.crlf {
-		out = strings.ReplaceAll(out, "\n", "\r\n")
+	return out.String()
+}
+
+// returns says whether line i ends in "\r\n".
+func (t Text) returns(i int) bool {
+	if i < len(t.crlf) {
+		return t.crlf[i]
 	}
-	return out
+	return t.most
 }
 
 // Like writes new content with the line endings of t, as a form sends it.
@@ -215,16 +239,14 @@ type Span struct {
 func (s Span) has(at time.Duration) bool { return at >= s.From && (s.To == 0 || at <= s.To) }
 
 // Shift moves by d every time of the lines whose first time lies in the span,
-// those of their words too; none goes below 0.
+// those of their words too, also of lines that have times of words alone; none
+// goes below 0.
 func (t Text) Shift(d time.Duration, span Span) Text {
 	out := Text{lines: make([]string, len(t.lines)), ending: t.ending}
 	for i, line := range t.lines {
 		out.lines[i] = line
 		times, rest := leading(line)
-		if len(times) == 0 {
-			continue
-		}
-		if at, ok := value(times[0]); !ok || !span.has(at) {
+		if at, ok := value(firstTime(times, rest)); !ok || !span.has(at) {
 			continue
 		}
 
@@ -236,6 +258,15 @@ func (t Text) Shift(d time.Duration, span Span) Text {
 		out.lines[i] = moved.String()
 	}
 	return out
+}
+
+// firstTime is the time a line starts at: its own, else that of its first
+// word, else "".
+func firstTime(times []string, rest string) string {
+	if len(times) > 0 {
+		return times[0]
+	}
+	return wordTime.FindString(rest)
 }
 
 // shifted writes one tag d later, with as many places as it had, or two where

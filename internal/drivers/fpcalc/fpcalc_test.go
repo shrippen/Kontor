@@ -81,7 +81,7 @@ func TestPrintReal(t *testing.T) {
 	}
 }
 
-// Raw asks for numbers of the first minute, signed or not.
+// Raw asks for numbers of the first 30 s, signed or not.
 func TestRaw(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "x.flac")
 	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {

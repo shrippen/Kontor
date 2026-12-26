@@ -48,7 +48,7 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 | `kontor changes` | Verlauf |
 | `kontor adopt [Name]` | Diese Bibliothek gilt (mit Name eine aus `libraries` in `kontor.yaml`, sonst die Musik): einmal bei einer leeren, bei einer mit Name immer einmal, auch nach dem Umbenennen, oder wenn ihre Datei `.kontor-library` fehlt; ein leerer Ordner bekommt keinen Namen, der noch zu einem anderen Ordner gehört (er könnte ein leerer Einhängepunkt sein); schreibt diese Datei in die Bibliothek, darum nur mit `read_only: false` |
 | `kontor scan` | Neues und Geändertes in der Bibliothek einlesen, danach in jeder aus `libraries`; `kontor serve` tut das selbst beim Start und alle `scan_every` (Voreinstellung 6h). Solange der Scan der Musik läuft, warten `apply`, `undo`, `retry` und `adopt` und sagen das; bei den Hörbüchern nur, solange Kontor deren Ordner auflistet |
-| `kontor rebuild` | Das Verzeichnis neu aufbauen: jedes Album und Buch neu aus den Dateien lesen, vorher eine Kopie `backups/kontor-before-rebuild.db`. Verlauf, Warteplatz, Regeln, Beobachtung, Anmeldungen und die Prüfung auf Schäden bleiben. Nur bei gestopptem Server (im Container: `docker compose run --rm <Dienst> rebuild`); eine nicht eingehängte Bibliothek bleibt, wie sie war. Abgebrochen: noch einmal aufrufen |
+| `kontor rebuild` | Das Verzeichnis neu aufbauen: jedes Album und Buch neu aus den Dateien lesen, vorher eine Kopie `backups/kontor-before-rebuild.db`; nach einem Abbruch bleibt sie, bis ein Lauf ganz durchläuft. Verlauf, Warteplatz, Regeln, Beobachtung, Anmeldungen und die Prüfung auf Schäden bleiben. Nur bei gestopptem Server (im Container: `docker compose run --rm <Dienst> rebuild`); eine nicht eingehängte Bibliothek bleibt, wie sie war. Abgebrochen: noch einmal aufrufen |
 | `kontor beets <library.db>` | Aufnahmedatum, Quelle und Instrumental-Kennzeichen aus beets übernehmen, Abweichungen zeigen |
 | `kontor token` | Tokens der HTTP-API zeigen; `kontor token new <Name>` erzeugt eines (nur jetzt angezeigt), `kontor token revoke <Nr>` widerruft |
 | `kontor password` | Passwort für die Seiten setzen (zweimal, nicht angezeigt; meldet alle ab); im Container `docker exec -it <Name> kontor password` |
@@ -85,7 +85,7 @@ Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern e
 **HTTP-API:** Unter `/api/v1/` lesen Skripte Alben (`albums`, `albums/<Ordner>`), Eingang (`inbox`), Verlauf (`history`), laufende Aufträge (`jobs`) und Neuigkeiten (`news`) als JSON und starten das Einlesen (`POST scan`) und die Suche (`POST inbox/search`). Sie kennt nur ein Token (`Authorization: Bearer …`, keine Cookies), erzeugt unter „Wartung“, „API-Zugänge“, oder mit `kontor token new`. Ein neues Passwort widerruft die Tokens nicht. Beschreibung: [openapi.yaml](internal/web/openapi.yaml), auch unter `/api/v1/openapi.yaml`.
 
 ```
-curl -H "Authorization: Bearer $TOKEN" https://kontor.example.org/api/v1/albums?per_page=10
+curl -H "Authorization: Bearer $TOKEN" "https://kontor.example.org/api/v1/albums?per_page=10"
 ```
 
 **Absender hinter einem Proxy:** Ohne Einstellung sieht Kontor nur den Proxy: Alle teilen sich eine Grenze, und ein Fremder kann dich aussperren. Darum in `kontor.yaml` eintragen, von welcher Adresse der Proxy bei Kontor ankommt (Adresse oder Netz):

@@ -8,7 +8,8 @@ import (
 )
 
 // renewAlbum is putAlbum that, if keep says so, carries the row of "revised"
-// over: it goes with the album it belongs to.
+// over: it goes with the album it belongs to, as long as that is of the same
+// release.
 func renewAlbum(tx *sql.Tx, run execer, entry model.Entry, keep bool) error {
 	if !keep {
 		return putAlbum(run, entry)
@@ -16,7 +17,8 @@ func renewAlbum(tx *sql.Tx, run execer, entry model.Entry, keep bool) error {
 	folder := entry.Album.Folder
 	var asked, due int64
 	var changes string
-	err := tx.QueryRow("SELECT asked, due, changes FROM revised WHERE folder = ?", folder).Scan(&asked, &due, &changes)
+	err := tx.QueryRow(`SELECT v.asked, v.due, v.changes FROM revised v JOIN albums a ON a.folder = v.folder
+		WHERE v.folder = ? AND a.release_id = ?`, folder, entry.Album.ReleaseID).Scan(&asked, &due, &changes)
 	if errors.Is(err, sql.ErrNoRows) {
 		return putAlbum(run, entry)
 	}

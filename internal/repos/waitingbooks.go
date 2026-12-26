@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -273,29 +274,62 @@ func (r *WaitingBooks) Drop(folder string) error {
 	return err
 }
 
-// Rename keeps all of a book under the folder it was moved to, but for its
-// preview. What a look put there meanwhile gives way.
-func (r *WaitingBooks) Rename(from, to string) error {
-	return db.Tx(r.db, func(tx *sql.Tx) error {
-		if _, err := getWaiting(tx, from); err != nil {
+// lanes are those of the inbox between which a book is moved.
+var lanes = []string{model.LaneAuto, model.LanePreview}
+
+// followLane keeps all of a book, but for its preview, with its folder when a
+// change moves it to the other lane or takes that back:
+//
+//	auto/Audiobooks/Fog  <->  preview/Audiobooks/Fog
+//
+// What a look put there meanwhile gives way.
+func followLane(tx *sql.Tx, change model.Change) error {
+	from, to, ok := laneMove(change)
+	if !ok {
+		return nil
+	}
+	if _, err := getWaiting(tx, from); errors.Is(err, ErrNoBook) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	for _, step := range []struct {
+		query string
+		args  []any
+	}{
+		{"DELETE FROM waiting_books WHERE folder = ?1", []any{to}},
+		{"INSERT INTO waiting_books (" + waitingCols + `) SELECT ?2, library, entry, problem, draft, '', 0, search, offer, taken, chapters, auto, 0
+			FROM waiting_books WHERE folder = ?1`, []any{from, to}},
+		{"UPDATE waiting_covers SET folder = ?2 WHERE folder = ?1", []any{from, to}},
+		{"DELETE FROM waiting_books WHERE folder = ?1", []any{from}},
+	} {
+		if _, err := tx.Exec(step.query, step.args...); err != nil {
 			return err
 		}
-		for _, step := range []struct {
-			query string
-			args  []any
-		}{
-			{"DELETE FROM waiting_books WHERE folder = ?1", []any{to}},
-			{"INSERT INTO waiting_books (" + waitingCols + `) SELECT ?2, library, entry, problem, draft, '', 0, search, offer, taken, chapters, auto, 0
-				FROM waiting_books WHERE folder = ?1`, []any{from, to}},
-			{"UPDATE waiting_covers SET folder = ?2 WHERE folder = ?1", []any{from, to}},
-			{"DELETE FROM waiting_books WHERE folder = ?1", []any{from}},
-		} {
-			if _, err := tx.Exec(step.query, step.args...); err != nil {
-				return err
-			}
+	}
+	return nil
+}
+
+// laneMove are the folder of a book a change empties and the one it fills, if
+// it does nothing but move files from one lane to the other.
+func laneMove(change model.Change) (from, to string, ok bool) {
+	for _, step := range change.Steps {
+		if step.Kind != model.StepMove || step.From.Root != model.RootInbox || step.To.Root != model.RootInbox {
+			return "", "", false
 		}
-		return nil
-	})
+		// "auto/Audiobooks/Fog/CD1/1.mp3": lane, library, book, file.
+		was, will := strings.SplitN(step.From.Rel, "/", 4), strings.SplitN(step.To.Rel, "/", 4)
+		if len(was) != 4 || len(will) != 4 || !slices.Equal(was[1:], will[1:]) || was[0] == will[0] ||
+			!slices.Contains(lanes, was[0]) || !slices.Contains(lanes, will[0]) {
+			return "", "", false
+		}
+		left, filled := strings.Join(was[:3], "/"), strings.Join(will[:3], "/")
+		if from != "" && (from != left || to != filled) {
+			return "", "", false
+		}
+		from, to = left, filled
+	}
+	return from, to, from != ""
 }
 
 func scanWaiting(row scanner) (model.WaitingBook, error) {

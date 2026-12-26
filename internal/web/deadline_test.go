@@ -99,6 +99,17 @@ func TestAnswerSlow(t *testing.T) {
 // An upload takes longer than the deadline, as long as it goes on; neither
 // the work between two reads nor a read after the end counts against it.
 func TestUploadSlow(t *testing.T) {
+	for name, path := range map[string]string{
+		"music":    uploadPath,
+		"cover":    actionURL(coverPageURL("Ann/Fog & Sea"), "hochladen"),
+		"portrait": actionURL(portraitURL("artist"), "hochladen"),
+	} {
+		t.Run(name, func(t *testing.T) { uploadSlowly(t, path) })
+	}
+}
+
+func uploadSlowly(t *testing.T, path string) {
+	t.Helper()
 	const chunks, chunk = 10, "music"
 	server := limited(t, func(w http.ResponseWriter, r *http.Request) {
 		first := make([]byte, len(chunk))
@@ -127,7 +138,7 @@ func TestUploadSlow(t *testing.T) {
 			}
 			send.Close()
 		}()
-		req, err := http.NewRequest(http.MethodPost, server.URL+uploadPath, body)
+		req, err := http.NewRequest(http.MethodPost, server.URL+path, body)
 		if err != nil {
 			t.Fatal(err)
 		}

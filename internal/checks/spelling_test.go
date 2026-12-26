@@ -2,6 +2,7 @@ package checks
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"kontor/internal/model"
@@ -98,5 +99,20 @@ func TestRespell(t *testing.T) {
 	got := Respell(model.Tags{"GENRE": {"Hip Hop", "Hip-Hop", "Pop"}, "ARTIST": {"Hip Hop"}}, genre)
 	if fmt.Sprint(got) != "map[GENRE:[Hip-Hop Pop]]" {
 		t.Error("genre:", got)
+	}
+}
+
+// A text that has the new name already is not given it twice.
+func TestRespellWithin(t *testing.T) {
+	rename := Rename{Kind: model.NameArtist, From: []string{"Beatles"}, To: "The Beatles"}
+	for text, want := range map[string]string{
+		"The Beatles":           "",
+		"the Beatles":           "The Beatles",
+		"Beatles & The Beatles": "The Beatles & The Beatles",
+	} {
+		got := Respell(model.Tags{"ALBUMARTIST": {text}, "ALBUMARTISTS": {"Beatles"}}, rename)
+		if out := strings.Join(got["ALBUMARTIST"], ","); out != want {
+			t.Errorf("%q: %q, want %q", text, out, want)
+		}
 	}
 }

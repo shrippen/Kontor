@@ -43,8 +43,11 @@ func runQueue(t *testing.T) *jobs.Queue {
 
 type oneSong struct{}
 
-func (oneSong) Each(_ context.Context, q model.LyricQuery, see func(model.Lyric) bool) error {
+func (oneSong) Each(ctx context.Context, q model.LyricQuery, see func(model.Lyric) bool) error {
 	switch {
+	case q.Album == bare+"Slow": // a source that does not answer until the search is stopped
+		<-ctx.Done()
+		return ctx.Err()
 	case q.Title == "Harbour" && strings.HasPrefix(q.Album, bare):
 		see(model.Lyric{Source: model.SourceLRCLIB, Text: "[00:01.00]sure words", Album: q.Album, Length: q.Length})
 	case q.Title == "Harbour":

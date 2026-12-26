@@ -12,7 +12,7 @@ const song = "[ar:Ann]\r\n[offset:+100]\r\n\r\n[00:12.00]Fog on the water\r\n[00
 
 // What is not a time stays byte for byte.
 func TestRoundTrip(t *testing.T) {
-	for _, text := range []string{song, "", "a", "a\n", "a\n\n", "[00:01.00]x\n[bad]\n"} {
+	for _, text := range []string{song, "", "a", "a\n", "a\n\n", "[00:01.00]x\n[bad]\n", "a\r\nb\nc", "a\nb\r\n"} {
 		if got := lrc.Parse(text).String(); got != text {
 			t.Errorf("%q became %q", text, got)
 		}
@@ -33,6 +33,8 @@ func TestShift(t *testing.T) {
 		{"one line", "[00:01.00]a\n[00:02.00]b\n[00:03.00]c", time.Second, lrc.Span{From: 2 * time.Second, To: 2 * time.Second}, "[00:01.00]a\n[00:03.00]b\n[00:03.00]c"},
 		{"from on", "[00:01.00]a\n[00:02.00]b", time.Second, lrc.Span{From: 2 * time.Second}, "[00:01.00]a\n[00:03.00]b"},
 		{"several times", "[00:01.00][01:00.00]c", time.Second, lrc.Span{}, "[00:02.00][01:01.00]c"},
+		{"words alone", "[00:01.00]a\n<00:02.00>b\nc", 500 * time.Millisecond, lrc.Span{}, "[00:01.50]a\n<00:02.50>b\nc"},
+		{"words alone, outside", "<00:02.00>b\n<00:05.00>c", time.Second, lrc.Span{From: 4 * time.Second}, "<00:02.00>b\n<00:06.00>c"},
 		{"places grow", "[00:01]a\n[00:02:5]b", 250 * time.Millisecond, lrc.Span{}, "[00:01.25]a\n[00:02:75]b"},
 	}
 	for _, tt := range tests {
@@ -55,6 +57,14 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+// A bracket and a digit is not yet a time: "[2x]", "[1. Strophe]".
+func TestCheckNotTimes(t *testing.T) {
+	text := "[2x] La la\n[1. Strophe]\n[00:01.00][3x] La\n[1, 2, 3]\n[2]"
+	if got := lrc.Parse(text).Check(); got != nil {
+		t.Errorf("%+v", got)
+	}
+}
+
 func TestKinds(t *testing.T) {
 	plain, lines, words := lrc.Parse("a\n[ar:x]"), lrc.Parse("[00:01.00]a"), lrc.Parse("[00:01.00]<00:01.10>a")
 	if plain.Timed() || !lines.Timed() || lines.Words() || !words.Words() {
@@ -67,6 +77,13 @@ func TestLike(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 	if got := lrc.Parse("a").Like("c\r\nd\r\n"); got != "c\nd" {
+		t.Errorf("%q", got)
+	}
+}
+
+// Each line of a file with mixed endings keeps its own.
+func TestLikeMixed(t *testing.T) {
+	if got := lrc.Parse("a\r\nb\nc").Like("d\ne\nf"); got != "d\r\ne\nf" {
 		t.Errorf("%q", got)
 	}
 }

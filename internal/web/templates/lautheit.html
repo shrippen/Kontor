@@ -18,12 +18,15 @@
 <p class="sub">{{t $l "loud.sum" (num $l .Ready) (num $l .Written) (num $l .Same)}}{{if .Written}} <a href="/durchgang">{{t $l "many.title"}}</a>{{end}}</p>
 <div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "loud.state"}}</th></tr></thead>
-  <tbody>{{range .Run.Albums}}<tr><td data-card="title" data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{.Title}}</a></td>
+  <tbody>{{range .Rows}}<tr><td data-card="title" data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{.Title}}</a></td>
     <td data-label="{{t $l "loud.state"}}"><span class="pill" data-state="{{if eq .State "failed"}}failed{{else if eq .State "waiting"}}off{{else if eq .State "ready"}}warn{{else}}ok{{end}}">{{t $l (print "loud.state." .State)}}</span>
     {{if eq .State "ready"}} <a href="{{editURL .Folder}}">{{t $l "loud.preview"}}</a>{{end}}
     {{with .Failed}}<br>{{editError $l .}}{{end}}
+    {{with .Other}}<br>{{t $l (print "loud.other." .)}}{{end}}
+    {{with .Only}}<br>{{t $l (print "loud.own." .)}}{{end}}
     {{with .Unread}}<br>{{t $l "loud.unread"}} {{range $i, $f := .}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}{{end}}</td></tr>{{end}}</tbody>
 </table></div>
+{{if or .Back .More}}<nav class="btn-row">{{if .Back}}<a class="btn btn-outline btn-sm" href="{{.Back}}">{{t $l "wall.back"}}</a>{{end}}{{if .More}}<a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "wall.more"}}</a>{{end}}</nav>{{end}}
 {{else}}{{template "empty" (list (t $l "loud.none") "/wartung?art=loudness" (t $l "hint.loudness"))}}{{end}}
 {{if not .Can}}<p class="callout callout-warn" role="status">{{t $l "loud.off"}}</p>{{end}}
 {{template "know" (list $l (t $l "loud.about") (t $l "loud.sub") (t $l "loud.undo"))}}

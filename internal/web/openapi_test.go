@@ -2,8 +2,10 @@ package web
 
 import (
 	"maps"
+	"net/http"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -48,6 +50,21 @@ func TestDescriptionHasRoutes(t *testing.T) {
 	slices.Sort(told)
 	if !slices.Equal(served, told) {
 		t.Errorf("served:\n%v\ndescribed:\n%v", served, told)
+	}
+}
+
+// Every address may refuse: a wrong token, and after several the sender.
+func TestDescriptionHasRefusals(t *testing.T) {
+	for path, methods := range description(t).Paths {
+		for method, told := range methods {
+			operation, _ := told.(map[string]any)
+			answers, _ := operation["responses"].(map[string]any)
+			for _, status := range []int{http.StatusUnauthorized, http.StatusTooManyRequests} {
+				if answers[strconv.Itoa(status)] == nil {
+					t.Errorf("%s %s: no answer %d", method, path, status)
+				}
+			}
+		}
 	}
 }
 

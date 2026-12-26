@@ -121,6 +121,7 @@ func TestOIDCBadToken(t *testing.T) {
 		"stranger":              {claims: map[string]any{"sub": "eve-1", "email": "eve@example.org"}, want: ErrNotAllowed},
 		"unverified email":      {claims: map[string]any{"sub": "eve-1", "email_verified": false}, want: ErrNotAllowed},
 		"verified as text":      {claims: map[string]any{"sub": "eve-1", "email_verified": "true"}, want: ErrNotAllowed},
+		"address as sub":        {claims: map[string]any{"sub": "ann@example.org", "email_verified": false}, want: ErrNotAllowed},
 		"nothing said of email": {claims: map[string]any{"sub": "eve-1", "email_verified": nil}, want: ErrNotAllowed},
 	} {
 		t.Run(name, func(t *testing.T) {

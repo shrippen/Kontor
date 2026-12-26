@@ -27,7 +27,7 @@ import (
 const (
 	// sameLength is how far the lengths of one recording may be apart.
 	sameLength = 7 * time.Second
-	// keyMix and keyBits pick a quarter of the values as keys.
+	// keyMix and keyBits pick half of the values as keys.
 	keyMix  = 2654435761
 	keyBits = 31
 	// sharedKeys makes two prints candidates.

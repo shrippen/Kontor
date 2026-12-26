@@ -413,3 +413,31 @@ func TestPairJoin(t *testing.T) {
 	}
 	w.stayed(t, leftJoinProblem, "a.flac", "c.flac")
 }
+
+// Reading for another release keeps the saved assignment, also when that
+// fails: it holds until a new one is saved.
+func TestPairKeptWhileReading(t *testing.T) {
+	const folder, unknown = "preview/Bare", "33333333-2222-3333-4444-555555555555"
+	w := pairWorld(t, folder, "a.flac", "b.flac", "c.flac")
+	w.previewed(t, folder, 0, 1, model.NotPart)
+
+	must(t, w.AskPairing(folder, unknown))
+	w.idle(t, folder)
+	if view, err := w.Pairing(folder); err != nil || view.State != PairFailed {
+		t.Fatalf("%+v %v", view.State, err)
+	}
+	if row := w.rowOf(t, folder); !row.Paired {
+		t.Errorf("the assignment is gone: %+v", row)
+	}
+
+	// Asked for its release again, the page shows the choice.
+	view := w.read(t, folder)
+	if !slices.Equal(view.Chosen, []int{0, 1, model.NotPart}) {
+		t.Errorf("chosen %v", view.Chosen)
+	}
+	must(t, w.AskPairing(folder, unknown))
+	w.idle(t, folder)
+
+	// The preview made of it still leaves its file out.
+	w.storedLeaving(t, folder, "c.flac")
+}

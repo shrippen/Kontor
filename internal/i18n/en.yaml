@@ -1487,6 +1487,7 @@ lyrics.plain.write: Convert ticked
 lyrics.plain.none: No .txt beside a track.
 lyrics.plain.part: "%s of %s albums. The next follow after converting."
 lyrics.plain.unclear: encoding unclear, stays
+lyrics.plain.kept: "stays: no readable text in %s"
 hint.nolyrics: No lyrics
 hint.nolyrics.text: "At least one sung track has no lyrics. Proposal: search, or mark as instrumental."
 pick.start: Select
@@ -1556,7 +1557,7 @@ pictures.write: "Write picture"
 pictures.done: "The last change of the pictures can be undone."
 pictures.looking: "Kontor is searching."
 pictures.look: "Search covers"
-pictures.look.artist: "Search pictures there"
+pictures.look.artist: "Find existing pictures"
 pictures.ask: "Show preview"
 pictures.none: "No picture found. You can upload your own."
 pictures.own: "Your own picture"
@@ -1601,6 +1602,7 @@ pair.none: Nothing read yet.
 pair.again: Read the files
 pair.expired: Your assignment no longer holds, the folder changed.
 pair.drop: Discard the assignment
+pair.kept: Your saved assignment holds until you save a new one.
 pair.unchosen: Say for each file which track it is, or that it does not belong.
 pair.twice: A track is chosen twice.
 pair.nothing: No file belongs to it.
@@ -1634,7 +1636,12 @@ loud.state.same: right already
 loud.state.written: written
 loud.state.failed: failed
 loud.preview: Preview
-loud.unread: "Cannot be read, so no album value:"
+loud.unread: "Cannot be read:"
+loud.own.missing: "Track values only: a disc of the album is missing. Album values stay as they are."
+loud.own.unread: "Track values only: a file or disc of the album cannot be read or written. Album values stay as they are."
+loud.own.unclear: "Track values only: not sure these folders are one album. Album values stay as they are."
+loud.other.held: "Not written, as another disc of the album failed."
+loud.other.left: "Written, though another disc of the album failed. Take the run back."
 loud.none: "What computing loudness finds appears here."
 loud.off: "Not possible now: read-only, or ffmpeg is missing."
 loud.about: Measuring and writing
@@ -1669,6 +1676,7 @@ move.others: "%s other files"
 move.others.one: "1 other file"
 move.picture: "Artist picture comes along: %s"
 move.picture.stays: "Artist picture stays: %s"
+move.empty: "Empty folder stays: %s"
 move.left: "%s albums stay where they are."
 move.left.one: "1 album stays where it is."
 move.left.why: Why
@@ -1697,3 +1705,5 @@ many.why.inside: "the new folder would lie in the old one"
 many.why.split: "the rules spread the tracks over several folders"
 many.why.files: "a file cannot be moved"
 many.why.onefolder: "on this disk both names are the same folder"
+many.why.divided: "the rules part the folder into several disc folders, with no place for"
+many.why.merged: "the rules would put several of its folders into one, among them"

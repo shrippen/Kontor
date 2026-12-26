@@ -22,12 +22,16 @@ type PlainFile struct {
 	Clear      bool // else its letters are not known, and it stays
 }
 
+// KeptFile is a .txt that stays, as the files beside it have no words.
+type KeptFile struct{ Name, Beside string }
+
 // PlainAlbum is the plain lyrics of one album (Y-06).
 type PlainAlbum struct {
 	Album   model.Album
 	Convert []PlainFile
 	Spare   []string // hidden by other lyrics: to the trash
-	Stamp   string   // of what is listed, sent back with the yes
+	Kept    []KeptFile
+	Stamp   string // of what is listed, sent back with the yes
 }
 
 // Plains is what the page of the plain lyrics shows.
@@ -75,9 +79,10 @@ func plainOf(entry model.Entry) PlainAlbum {
 	for _, track := range entry.Tracks {
 		files = append(files, model.File{Name: track.Name})
 	}
-	convert, spare := checks.PlainFiles(files)
+	convert, hidden := checks.PlainFiles(files)
+	spare, kept := hiding(hidden, entry.Lyrics)
 
-	out := PlainAlbum{Album: entry.Album, Spare: spare}
+	out := PlainAlbum{Album: entry.Album, Spare: spare, Kept: kept}
 	said := []string{strings.Join(spare, "/")}
 	for _, name := range convert {
 		i := slices.IndexFunc(entry.Lyrics, func(f model.LyricFile) bool { return f.Name == name })
@@ -88,14 +93,17 @@ func plainOf(entry model.Entry) PlainAlbum {
 		out.Convert = append(out.Convert, PlainFile{Name: name, Text: file.Text, Clear: file.Clear})
 		said = append(said, name, file.Text)
 	}
-	if len(out.Convert)+len(out.Spare) > 0 {
+	for _, one := range out.Kept {
+		said = append(said, one.Name)
+	}
+	if len(out.Convert)+len(out.Spare)+len(out.Kept) > 0 {
 		out.Stamp = model.ContentSum(strings.Join(said, "\n"))
 	}
 	return out
 }
 
 // Convert turns the .txt of an album into .lrc without times, and moves those
-// hidden by other lyrics to the trash, as one change of the run (see
+// hidden by the words of other lyrics to the trash, as one change of the run (see
 // library.Task). stamp is that of what the page showed. A .txt whose letters
 // are not known stays: ErrUnclear.
 func (s *Service) Convert(folder, stamp string, run int64) error {
@@ -144,7 +152,7 @@ func (s *Service) Convert(folder, stamp string, run int64) error {
 	}
 
 	if len(write)+len(away) > 0 {
-		if err := s.write(entry, write, away, run); err != nil {
+		if err := s.write(entry, write, away, run, nil); err != nil {
 			return err
 		}
 	}

@@ -67,4 +67,5 @@ const (
 type FoundAlbum struct {
 	Folder, Artist, Title string
 	Sure, Unsure          int
+	Stamp                 string // of the sure texts, sent back with the yes
 }

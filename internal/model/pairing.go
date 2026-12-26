@@ -38,6 +38,23 @@ type Pairing struct {
 	// Void: previews of the folder up to this change were made with another
 	// choice and are not to be stored.
 	Void int64
+	// Saved is the assignment the owner saved, while the folder is read for
+	// another one: it holds until a new one is saved. Its Saved is nil.
+	Saved *Pairing
+}
+
+// Assigned is the assignment the owner saved, or nil.
+func (p Pairing) Assigned() *Pairing {
+	switch {
+	case p.Chosen != nil:
+		p.Saved = nil
+		return &p
+	case p.Saved == nil:
+		return nil
+	}
+	out := *p.Saved
+	out.Void = p.Void
+	return &out
 }
 
 // Of says whether the folder still holds what was read.

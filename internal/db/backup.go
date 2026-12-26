@@ -48,17 +48,38 @@ func Backup(d *sql.DB, dir string, now time.Time) error {
 }
 
 // beforeName is the copy made before the catalogue is built anew. It has no
-// date, so it is never taken for one of the days.
-const beforeName = copyPrefix + "before-rebuild" + copyExt
+// date, so it is never taken for one of the days. unfinishedName lies beside
+// it from the copy until a rebuild ends well.
+const (
+	beforeName     = copyPrefix + "before-rebuild" + copyExt
+	unfinishedName = copyPrefix + "before-rebuild.unfinished"
+)
 
 // Snapshot writes a copy of the database into dir now, over the one before,
-// and returns where it is.
+// and returns where it is. After a rebuild broken off the one before stays:
+// the database is half built since.
 func Snapshot(d *sql.DB, dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, beforeName)
-	return path, errors.Join(closeDir(dir), write(d, path))
+	path, mark := filepath.Join(dir, beforeName), filepath.Join(dir, unfinishedName)
+	closed := closeDir(dir)
+	if exists(path) && exists(mark) {
+		return path, closed
+	}
+
+	if err := write(d, path); err != nil {
+		return path, errors.Join(closed, err)
+	}
+	return path, errors.Join(closed, os.WriteFile(mark, nil, 0o600))
+}
+
+// Rebuilt lets the next Snapshot replace the copy: the rebuild ended well.
+func Rebuilt(dir string) error { return os.Remove(filepath.Join(dir, unfinishedName)) }
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // closeDir makes a folder that was there before owner-only, so a copy is

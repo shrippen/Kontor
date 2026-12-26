@@ -3,7 +3,9 @@ package repos
 import (
 	"database/sql"
 	"errors"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 
 	"kontor/internal/model"
@@ -15,15 +17,18 @@ import (
 //	by folder:       date and source, protected fields, comparison, pick,
 //	                 hidden and known differences, plain lyrics
 //	by folder, name: instrumental, damage check, lyrics found, fingerprints,
-//	                 doubles
+//	                 doubles, no loudness
 //	by owner:        pictures found for the cover, "album:<folder>", and the
 //	                 places of those that lie on the disk
+//
+// A folder whose tracks part into several, as two discs that lie flat, gives
+// each of them all it has; taken back they are one again.
 //
 // The rows of the catalogue are read anew from the files.
 
 var byFolder = []string{"album_notes", "kept_fields", "compared", "picked", "revised_hidden", "plain"}
 
-var byFile = []string{"track_notes", "checked", "lyric_finds", "prints", "doubles"}
+var byFile = []string{"track_notes", "checked", "lyric_finds", "prints", "doubles", "no_loudness"}
 
 var byOwner = []string{"picture_offers", "picture_looks"}
 
@@ -56,22 +61,17 @@ func follow(tx *sql.Tx, change model.Change) (restore func() error, err error) {
 		return restore, err
 	}
 	var revised []func() error
-	for from, to := range folders {
-		for _, table := range byFolder {
-			if _, err := tx.Exec("UPDATE OR REPLACE "+table+" SET folder = ? WHERE folder = ?", to, from); err != nil {
+	for _, from := range slices.Sorted(maps.Keys(folders)) {
+		for _, to := range folders[from] {
+			put, err := keepRevised(tx, from, to)
+			if err != nil {
 				return restore, err
 			}
+			revised = append(revised, put)
 		}
-		for _, table := range byOwner {
-			if _, err := tx.Exec("UPDATE OR REPLACE "+table+" SET owner = ? WHERE owner = ?", ownedBy+to, ownedBy+from); err != nil {
-				return restore, err
-			}
-		}
-		put, err := keepRevised(tx, from, to)
-		if err != nil {
+		if err := give(tx, from, folders[from]); err != nil {
 			return restore, err
 		}
-		revised = append(revised, put)
 	}
 	return func() error {
 		for _, put := range revised {
@@ -94,12 +94,61 @@ func followPlaces(tx *sql.Tx, steps []model.Step) error {
 	return nil
 }
 
+// give hands what a folder has to the folders its files go to.
+func give(tx *sql.Tx, from string, to []string) error {
+	for _, table := range byFolder {
+		if err := hand(tx, table, "folder", from, to); err != nil {
+			return err
+		}
+	}
+	for _, table := range byOwner {
+		owners := make([]string, len(to))
+		for i, folder := range to {
+			owners[i] = ownedBy + folder
+		}
+		if err := hand(tx, table, "owner", ownedBy+from, owners); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// hand renames the rows of a table whose key is from to the first of to, and
+// copies them for the others.
+func hand(tx *sql.Tx, table, key, from string, to []string) error {
+	if len(to) > 1 {
+		columns, err := columnsOf(tx, table)
+		if err != nil {
+			return err
+		}
+		values := slices.Clone(columns)
+		values[slices.Index(values, key)] = "?"
+		for _, other := range to[1:] {
+			if _, err := tx.Exec("INSERT OR REPLACE INTO "+table+" ("+strings.Join(columns, ", ")+") SELECT "+
+				strings.Join(values, ", ")+" FROM "+table+" WHERE "+key+" = ?", other, from); err != nil {
+				return err
+			}
+		}
+	}
+	_, err := tx.Exec("UPDATE OR REPLACE "+table+" SET "+key+" = ? WHERE "+key+" = ?", to[0], from)
+	return err
+}
+
+func columnsOf(tx *sql.Tx, table string) ([]string, error) {
+	rows, err := tx.Query("SELECT * FROM " + table + " LIMIT 0")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return rows.Columns()
+}
+
 // shiftedBy are the files a move takes from the folder it leaves, and the
-// folders they go from and to. A file from beside it, such as the picture of
+// folders they go from and to, in order. A file from beside it, such as the picture of
 // the artist, names no album.
-func shiftedBy(change model.Change) (files []shifted, folders map[string]string) {
+func shiftedBy(change model.Change) (files []shifted, folders map[string][]string) {
 	left, _ := change.Route()
-	folders = map[string]string{}
+	folders = map[string][]string{}
 	for _, step := range change.Steps {
 		if !strings.HasPrefix(step.From.Rel, left+"/") {
 			continue
@@ -107,9 +156,12 @@ func shiftedBy(change model.Change) (files []shifted, folders map[string]string)
 		f := shifted{folder: path.Dir(step.From.Rel), name: path.Base(step.From.Rel),
 			toFolder: path.Dir(step.To.Rel), toName: path.Base(step.To.Rel)}
 		files = append(files, f)
-		if f.folder != f.toFolder {
-			folders[f.folder] = f.toFolder
+		if f.folder != f.toFolder && !slices.Contains(folders[f.folder], f.toFolder) {
+			folders[f.folder] = append(folders[f.folder], f.toFolder)
 		}
+	}
+	for _, to := range folders {
+		slices.Sort(to)
 	}
 	return files, folders
 }

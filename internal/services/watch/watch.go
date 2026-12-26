@@ -122,6 +122,9 @@ func New(store *repos.Watched, albums *repos.Albums, source Catalogue, sender Se
 	return &Service{store: store, albums: albums, source: source, sender: sender, getter: getter, failed: map[string]failure{}, queue: jobs.New(), wake: make(chan struct{}, 1)}
 }
 
+// UseJobs has the owner's requests wait in queue, which Run serves.
+func (s *Service) UseJobs(queue *jobs.Queue) { s.queue = queue }
+
 // UseFavourites has the suggestions name the artists the owner likes.
 func (s *Service) UseFavourites(likes Favourites) { s.likes = likes }
 

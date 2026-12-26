@@ -52,5 +52,8 @@ func (a *app) rebuild(ctx context.Context, out io.Writer) error {
 		return fmt.Errorf("copy kontor.db first: %w", err)
 	}
 	fmt.Fprintf(out, "kontor.db as it was: %s\n", oneLine(kept))
-	return a.scanAs(ctx, out, model.ReadAll)
+	if err := a.scanAs(ctx, out, model.ReadAll); err != nil {
+		return err
+	}
+	return db.Rebuilt(a.backups)
 }

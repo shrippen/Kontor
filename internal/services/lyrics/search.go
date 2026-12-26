@@ -9,7 +9,6 @@ import (
 	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/repos"
-	"kontor/internal/wrkit"
 )
 
 // ErrSkipped means some chosen texts were not written, as their tracks
@@ -67,8 +66,8 @@ func (s *Service) Album(folder string) (Page, error) {
 		side, _ := checks.Sidecar(track.Name, entry.Lyrics)
 		row := Row{Track: track, Marked: marks[track.Name], Side: side.Name}
 		row.Silent = row.Marked || track.Lyrics == model.LyricsInstrumental
-		// A find for a track that has its file now is of the past.
-		if find, ok := finds[track.Name]; ok && row.Side == "" && !row.Marked {
+		// A find for a track that has its file now, or other tags, is of the past.
+		if find, ok := finds[track.Name]; ok && offered(queryOf(entry.Album, track), track, find, row.Marked, entry.Lyrics) {
 			row.Found = shownFind(find)
 		}
 		out.Rows = append(out.Rows, row)
@@ -114,7 +113,7 @@ func (s *Service) search(ctx context.Context, folder, name string) error {
 		if !wanted(entry, track, marks, name) {
 			continue
 		}
-		q := model.LyricQuery{Artist: wrkit.Get(track.Tags, model.TagArtist), Title: track.Title, Album: entry.Album.Title, Length: track.Length}
+		q := queryOf(entry.Album, track)
 		if q.Artist == "" || q.Title == "" {
 			continue
 		}
@@ -122,7 +121,7 @@ func (s *Service) search(ctx context.Context, folder, name string) error {
 		if err != nil {
 			return err
 		}
-		find.Name, find.Failed = track.Name, sources(songs.Down())
+		find.Name, find.Asked, find.Failed = track.Name, q, sources(songs.Down())
 		if err := s.parts.Store.PutFind(folder, find); err != nil {
 			return err
 		}
@@ -144,15 +143,15 @@ func wanted(entry model.Entry, track model.TrackRow, marks map[string]bool, name
 	return track.Name == name
 }
 
-// best takes the best text of all sources; a sure one with times ends the
-// round.
+// best takes the best text of all sources; a sure one ends the round, as
+// nothing beats it.
 func best(ctx context.Context, songs Songs, q model.LyricQuery) (repos.Find, error) {
 	var out repos.Find
 	err := songs.Each(ctx, q, func(found model.Lyric) bool {
 		if out.Lyric.Text == "" || match.BetterLyric(q, found, out.Lyric) {
 			out.Lyric, out.Sure = found, match.SureLyric(q, found)
 		}
-		return out.Sure && match.SyncedLyric(out.Lyric.Text)
+		return out.Sure
 	})
 	return out, err
 }

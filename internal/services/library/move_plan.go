@@ -1,8 +1,10 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -204,7 +206,8 @@ func (m *mover) spelled(plan *Many) {
 }
 
 // pictured notes on the albums what becomes of the pictures of their artist:
-// they go with the last one that leaves his folder.
+// they go with the last one that leaves his folder. A folder gets those of one
+// only, the first to come.
 func (m *mover) pictured(plan *Many) error {
 	moving := map[string]bool{}
 	for _, move := range plan.Moves {
@@ -219,7 +222,10 @@ func (m *mover) pictured(plan *Many) error {
 			last[up] = i
 		}
 	}
-	for up, i := range last {
+	given := map[string]bool{} // artist folders that get pictures
+	for _, up := range slices.SortedFunc(maps.Keys(last), func(a, b string) int { return cmp.Compare(last[a], last[b]) }) {
+		i := last[up]
+		into := model.AnyCaseForm(path.Dir(plan.Moves[i].To))
 		names, err := m.pictures(up)
 		if err != nil || len(names) == 0 {
 			continue // what cannot be looked at stays, and the run tells
@@ -231,8 +237,8 @@ func (m *mover) pictured(plan *Many) error {
 		stays := slices.ContainsFunc(m.below(up), func(f string) bool {
 			return !moving[f] || strings.HasPrefix(f, up+"/") && m.staysUnder(plan, f, up)
 		})
-		if take && !stays {
-			plan.Moves[i].Picture = names
+		if take && !stays && !given[into] {
+			plan.Moves[i].Picture, given[into] = names, true
 			continue
 		}
 		plan.Moves[i].Stays = names

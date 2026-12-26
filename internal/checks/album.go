@@ -28,7 +28,7 @@ func Entry(folder model.Folder) model.Entry {
 			Artist: wrkit.Get(track.Tags, model.TagArtist),
 			Lyrics: wordsOf(track, out.Lyrics),
 		})
-		out.Loudless = out.Loudless || lacksLoudness(track)
+		out.Loudless = out.Loudless || lacksLoudness(track, WithAlbum)
 	}
 	return out
 }

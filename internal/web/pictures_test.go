@@ -519,3 +519,24 @@ func TestPortraitPlaces(t *testing.T) {
 		t.Errorf("an ID that is none: %d", code)
 	}
 }
+
+// Where there is no place for the picture of an artist, the pictures found are
+// shown, with nothing to pick.
+func TestPortraitNoPlace(t *testing.T) {
+	server, _, write := pictureSite(t, &services{}, func(folders files.Folders) {
+		delete(folders, model.RootArtists)
+		dir := filepath.Join(folders[model.RootLibrary], "Soundtracks", "Fog")
+		fogTrack(t, filepath.Join(dir, "1.flac"), model.Tags{"TITLE": {"One"}}, nil)
+		if err := os.WriteFile(filepath.Join(dir, "artist.png"), square(t, 1), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	})
+	write()
+	page := "/kuenstlerbild/" + pictureArtist
+
+	sent(t, server, page+"/suchen", nil)
+	body := settled(t, server, page)
+	if strings.Contains(body, "Vorschau zeigen") || !strings.Contains(body, "Soundtracks/Fog/artist.png") {
+		t.Errorf("nothing to pick, or nothing shown:\n%s", body)
+	}
+}

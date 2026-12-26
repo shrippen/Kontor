@@ -26,7 +26,7 @@ func TestLacksLoudness(t *testing.T) {
 		"cannot hold any":   {track("1.WMA", "wma", ""), false},
 		"cannot be read":    {track("1.flac", "flac", "broken"), false},
 	} {
-		if got := lacksLoudness(c.track); got != c.want {
+		if got := lacksLoudness(c.track, WithAlbum); got != c.want {
 			t.Errorf("%s: %v", name, got)
 		}
 	}

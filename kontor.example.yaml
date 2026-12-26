@@ -115,7 +115,8 @@ listen: ":8080"
 # issuer must be https (but on the same machine). The client secret comes from
 # KONTOR_OIDC_SECRET, never from this file.
 # allowed: who may sign in, each by its "sub" or its e-mail address; an address
-# counts only if the provider sends it in the ID token as verified. Empty:
+# counts only if the provider sends it in the ID token as verified, also
+# where the provider's "sub" is that address. Empty:
 # nobody. A refused sign-in is logged with its sub. Who is taken off the list
 # is signed out at the next start; tokens of the API they made stay valid.
 # oidc:

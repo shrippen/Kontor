@@ -98,6 +98,21 @@ func TestPairingPage(t *testing.T) {
 	if body := pageHas(t, server, "Deine Zuordnung ansehen"); !strings.Contains(body, `formaction="/eingang/zuordnen"`) {
 		t.Error("no button to assign")
 	}
+
+	keptPairing(t, server, page)
+}
+
+// keptPairing reads for another release: the saved assignment stays, and the
+// page says so.
+func keptPairing(t *testing.T, server *httptest.Server, page string) {
+	t.Helper()
+	unreadRelease(t, server, page)
+	_, body := get(t, server, page, "de")
+	for _, want := range []string{"Deine gespeicherte Zuordnung gilt", "Zuordnung verwerfen"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%q missing:\n%s", want, body)
+		}
+	}
 }
 
 // answer sends a form of the signed-in owner and returns the page it ends at.

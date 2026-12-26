@@ -254,7 +254,7 @@ func TestLyricsWriteSure(t *testing.T) {
 	if code := post(t, server, write, url.Values{}, "cross-site"); code != http.StatusForbidden {
 		t.Errorf("another site: %d", code)
 	}
-	if code := post(t, server, write, url.Values{}, "same-origin"); code != http.StatusSeeOther {
+	if code := post(t, server, write, sentBy(page(t, server, at), write), "same-origin"); code != http.StatusSeeOther {
 		t.Fatalf("write: %d", code)
 	}
 	until(t, func() bool {

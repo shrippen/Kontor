@@ -113,9 +113,14 @@ func newWorld(t *testing.T, sides map[string]string) *world {
 	return w
 }
 
-func (w *world) service(mode lyrics.Mode) *lyrics.Service {
+func (w *world) service(mode lyrics.Mode) *lyrics.Service { return w.with(mode, w.songs) }
+
+// asking is the service with another source.
+func (w *world) asking(songs lyrics.Songs) *lyrics.Service { return w.with(lyrics.Writable, songs) }
+
+func (w *world) with(mode lyrics.Mode, songs lyrics.Songs) *lyrics.Service {
 	return lyrics.New(lyrics.Parts{Albums: w.albums, Store: repos.NewLyrics(w.db), Changes: w.changes, Folders: w.folders,
-		Queue: w.queue, Sweeps: w.sweeps, Songs: func() lyrics.Songs { return w.songs }, Mode: mode})
+		Queue: w.queue, Sweeps: w.sweeps, Songs: func() lyrics.Songs { return songs }, Mode: mode})
 }
 
 func (w *world) path(rel string) string { return filepath.Join(w.folders[model.RootLibrary], rel) }

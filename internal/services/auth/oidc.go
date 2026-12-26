@@ -156,10 +156,16 @@ func (s *Service) FinishOIDC(ctx context.Context, cookie, state, code string) (s
 func (s *Service) mayEnter(p oidc.Person) bool { return s.entryFor(p) != "" }
 
 // entryFor is the entry of oidc.allowed that names this person, or "". An
-// e-mail counts only if the provider has verified it.
+// e-mail counts only if the provider has verified it. An entry with an @ is
+// never compared with the "sub": some providers send there an address that
+// people set themselves.
 func (s *Service) entryFor(p oidc.Person) string {
 	i := slices.IndexFunc(s.oidc.allowed, func(one string) bool {
-		return one == p.Subject || p.Verified && strings.EqualFold(one, p.Email)
+		if strings.Contains(one, "@") {
+			return p.Verified && strings.EqualFold(one, p.Email)
+		}
+
+		return one == p.Subject
 	})
 	if i < 0 {
 		return ""

@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"path"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 )
 
@@ -190,12 +192,29 @@ func (s *Service) previewCover(ctx context.Context, entry model.Entry, wish Wish
 		}
 	}
 
-	planned, err := plan.Swap(pictures, time.Now())
-	if err != nil {
-		return err
+	return s.previewSwap(pictures)
+}
+
+// previewSwap stores the preview. A track that cannot be written keeps its
+// picture: a cover file needs no change to it.
+func (s *Service) previewSwap(pictures plan.Pictures) error {
+	for {
+		planned, err := plan.Swap(pictures, time.Now())
+		if err != nil {
+			return err
+		}
+		_, err = s.edits.changes.Preview(planned, model.OriginOwner)
+		unfit, ok := errors.AsType[*change.UnfitError](err)
+		if !ok {
+			return err
+		}
+
+		before := len(pictures.Strip)
+		pictures.Strip = slices.DeleteFunc(pictures.Strip, func(k plan.Kept) bool { return path.Base(k.Place.Rel) == unfit.File })
+		if len(pictures.Strip) == before {
+			return err
+		}
 	}
-	_, err = s.edits.changes.Preview(planned, model.OriginOwner)
-	return err
 }
 
 // setAside notes a picture that goes to the trash.

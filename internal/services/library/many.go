@@ -153,11 +153,15 @@ func (s *Service) readForm() (ManyForm, error) {
 
 	fields := make([]Field, len(albumTags))
 	first := true
+	others := map[string]bool{} // the names of all tags
 	err = s.albums.Tagged(folders, func(_ string, track model.TrackRow) {
 		if track.Problem != "" {
 			return
 		}
 		row := shown(track.Tags)
+		for name := range row {
+			others[name] = true
+		}
 		for i, name := range albumTags {
 			switch {
 			case first:
@@ -168,6 +172,10 @@ func (s *Service) readForm() (ManyForm, error) {
 		}
 		first = false
 	})
+	names := otherTags(others)
+	for i := range fields {
+		fields[i] = hinted(fields[i], names)
+	}
 	return ManyForm{Fields: fields, Albums: len(folders)}, err
 }
 

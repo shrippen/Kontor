@@ -48,8 +48,9 @@ func ownRules(t *testing.T) *paths.Rules {
 // step of a change before it is done.
 type trip struct {
 	world
-	step func(n int)
-	done int
+	rules *paths.Rules
+	step  func(n int)
+	done  int
 }
 
 // counting tells of each step.
@@ -72,9 +73,15 @@ func (c counting) Do(step model.Step) error {
 
 func travel(t *testing.T) *trip {
 	t.Helper()
+	return travelBy(t, ownRules(t))
+}
+
+// travelBy is travel with other rules than those of the example.
+func travelBy(t *testing.T, rules *paths.Rules) *trip {
+	t.Helper()
 	w := newWorld(t)
-	out := &trip{world: w}
-	out.world.library = library.New(w.albums, repos.NewMark(w.db), w.folders, ownRules(t))
+	out := &trip{world: w, rules: rules}
+	out.world.library = library.New(w.albums, repos.NewMark(w.db), w.folders, rules)
 	changes := change.New(repos.NewChanges(w.db), repos.NewMark(w.db), apply.New(w.folders, apply.Writable), w.folders)
 	if err := (change.Libraries{model.MusicLibrary: changes}).Adopt(model.MusicLibrary); err != nil {
 		t.Fatal(err)
@@ -88,7 +95,7 @@ func travel(t *testing.T) *trip {
 func (w *trip) start(t *testing.T) {
 	t.Helper()
 	log := repos.NewChanges(w.db)
-	w.library = library.New(w.albums, repos.NewMark(w.db), w.folders, ownRules(t))
+	w.library = library.New(w.albums, repos.NewMark(w.db), w.folders, w.rules)
 	w.changes = change.New(log, repos.NewMark(w.db), counting{apply.New(w.folders, apply.Writable), w}, w.folders)
 	// An album that cannot be finished is told, as the program logs it.
 	if err := w.changes.Repair(); err != nil {
@@ -186,7 +193,7 @@ func (w *trip) remember(t *testing.T) {
 		exec("INSERT INTO compared (folder, release, asked) VALUES (?, '{}', 3)", folder)
 	}
 	exec("INSERT INTO track_notes (folder, name, instrumental) VALUES ('ann/fog', 'b.flac', 1)")
-	exec("INSERT INTO lyric_finds (folder, name, source, text, sure, album, length, failed) VALUES ('ann/fog', 'a.flac', 'lrclib', 'la', 1, '', 0, '')")
+	exec("INSERT INTO lyric_finds (folder, name, source, text, sure, album, length, failed, asked_artist, asked_title, asked_album, asked_length) VALUES ('ann/fog', 'a.flac', 'lrclib', 'la', 1, '', 0, '', '', '', '', 0)")
 	exec("INSERT INTO prints (folder, name, size, changed, length_ms, items) VALUES ('ann/fog', 'a.flac', 1, 2, 3, x'00')")
 	exec("INSERT INTO doubles (grp, key, folder, name) VALUES (1, 'k', 'ann/fog', 'a.flac')")
 	for _, owner := range []string{"album:ann/fog", "artist:1"} {

@@ -261,3 +261,54 @@ func TestRebuildBrokenOff(t *testing.T) {
 		}
 	})
 }
+
+// A rebuild broken off is run again: the copy stays the one made before the
+// first try, until a run ends well.
+func TestRebuildKeepsFirstCopy(t *testing.T) {
+	_, books := catalogued(t)
+	title := func() (got string) {
+		t.Helper()
+		d, err := sql.Open("sqlite3", filepath.Join(os.Getenv(configEnv), "backups", "kontor-before-rebuild.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer d.Close()
+		if err := d.QueryRow("SELECT title FROM albums WHERE folder = 'Bo/Quiet'").Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	mark := func(name string) {
+		onDatabase(t, func(d *sql.DB) { run1(t, d, "UPDATE albums SET title = '"+name+"' WHERE folder = 'Bo/Quiet'") })
+	}
+	rebuild := func() error { return run(context.Background(), []string{"rebuild"}, io.Discard) }
+
+	// The books are away, so the run fails after the music was read anew.
+	mark("First")
+	away := books[model.RootLibrary] + ".away"
+	if err := os.Rename(books[model.RootLibrary], away); err != nil {
+		t.Fatal(err)
+	}
+	if err := rebuild(); err == nil {
+		t.Fatal("the run did not fail")
+	}
+	if err := os.Rename(away, books[model.RootLibrary]); err != nil {
+		t.Fatal(err)
+	}
+
+	mark("Second")
+	if err := rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	if got := title(); got != "First" {
+		t.Errorf("after the run again the copy holds %q, want %q", got, "First")
+	}
+
+	mark("Third")
+	if err := rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	if got := title(); got != "Third" {
+		t.Errorf("after a run that ended well the copy holds %q, want %q", got, "Third")
+	}
+}

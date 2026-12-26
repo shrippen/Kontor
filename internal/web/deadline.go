@@ -3,12 +3,13 @@ package web
 import (
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
 // bodyTimeout is how long the body of a request may take to arrive; 8 MB of
-// tags, the largest form, need 1.1 Mbit/s. Of an upload, which takes hours,
-// it is how long one read may take.
+// tags, the largest form, need 1.1 Mbit/s. Of an upload of music, which takes
+// hours, or of a picture it is how long one read may take.
 const bodyTimeout = time.Minute
 
 // limitBody cuts off a request whose body does not arrive, so that it does
@@ -32,11 +33,17 @@ func limitBody(next http.Handler, wait time.Duration) http.Handler {
 			_ = conn.SetReadDeadline(time.Now().Add(wait))
 		}
 		renew()
-		if r.URL.Path == uploadPath {
+		if isUpload(r.URL.Path) {
 			r.Body = &renewed{ReadCloser: r.Body, renew: renew}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// isUpload says whether the address takes files.
+func isUpload(path string) bool {
+	portrait := strings.HasPrefix(path, portraitPath+"/") && strings.HasSuffix(path, "/"+uploadAction)
+	return path == uploadPath || strings.HasPrefix(path, coverPagePath+"-"+uploadAction+"/") || portrait
 }
 
 // renewed is a body whose deadline starts anew before every read, so the

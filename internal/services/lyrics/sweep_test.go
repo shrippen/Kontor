@@ -35,13 +35,21 @@ func TestWriteSure(t *testing.T) {
 	w.put("three.txt", "mine")
 	w.scan()
 
-	if err := w.words.WriteSure(album, 0); err != nil {
+	if err := w.albums.Pick([]string{album}); err != nil {
+		t.Fatal(err)
+	}
+	many, err := w.words.Many()
+	if err != nil || len(many.Found) != 1 || many.Found[0].Sure != 1 {
+		t.Fatalf("%+v %v", many, err)
+	}
+	stamp := many.Found[0].Stamp
+	if err := w.words.WriteSure(album, stamp, 0); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.files(); len(got) != 2 || got["one.lrc"] != "a" || got["three.txt"] != "mine" {
 		t.Errorf("written: %v", got)
 	}
-	if err := w.words.WriteSure(album, 0); !errors.Is(err, lyrics.ErrStale) {
+	if err := w.words.WriteSure(album, stamp, 0); !errors.Is(err, lyrics.ErrStale) {
 		t.Errorf("a second time: %v", err)
 	}
 }

@@ -167,6 +167,8 @@ func editError(lang i18n.Lang, err error) string {
 		return i18n.T(lang, "edit.stale")
 	case errors.Is(err, lyrics.ErrUnclear):
 		return lyricsError(lang, err)
+	case errors.Is(err, library.ErrOtherDisc):
+		return i18n.T(lang, "loud.other.held")
 	case errors.Is(err, library.ErrSame):
 		return i18n.T(lang, "edit.same")
 	}

@@ -722,7 +722,12 @@ func keep(tx *sql.Tx, folder string, entry *model.Entry) error {
 // End marks a change applied that left the library alone: no entry of the
 // catalogue changes.
 func (r *Changes) End(change model.Change) error {
-	return db.Tx(r.db, func(tx *sql.Tx) error { return end(tx, change) })
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		if err := end(tx, change); err != nil {
+			return err
+		}
+		return followLane(tx, change)
+	})
 }
 
 func end(tx *sql.Tx, change model.Change) error {

@@ -106,8 +106,9 @@ func (s *Service) sum(file string) (string, error) {
 }
 
 // write plans, previews and applies the texts of one album; run is the number
-// of a run of many, or 0.
-func (s *Service) write(entry model.Entry, write []plan.TextFile, away []plan.Gone, run int64) error {
+// of a run of many, or 0. still looks under the lock whether the plan holds,
+// nil: the hashes of the plan say enough.
+func (s *Service) write(entry model.Entry, write []plan.TextFile, away []plan.Gone, run int64, still func() error) error {
 	title := entry.Album.Title
 	if entry.Album.Artist != "" {
 		title += " – " + entry.Album.Artist
@@ -121,7 +122,7 @@ func (s *Service) write(entry model.Entry, write []plan.TextFile, away []plan.Go
 	if err != nil {
 		return err
 	}
-	return s.parts.Changes.Apply(stored.ID)
+	return s.parts.Changes.ApplyIf(stored.ID, still)
 }
 
 // beside is the name of a file of lyrics for a track: "A/01 Fog.lrc".

@@ -119,6 +119,8 @@ type app struct {
 	pictureLooks *jobs.Queue
 	// measures recomputes the loudness of albums (Z-04); it only reads.
 	measures *jobs.Queue
+	// follows takes the owner's requests about those watched.
+	follows *jobs.Queue
 	bookQueues
 	due     map[string]chan struct{} // has a library of them read again
 	artists *watch.Service
@@ -187,7 +189,8 @@ func open() (*app, error) {
 	lib.UseAnswers(repos.NewAnswers(d))
 	looks := jobs.New()
 	wirePictures(d, lib, set, looks)
-	measures := jobs.New()
+	measures, follows := jobs.New(), jobs.New()
+	artists.UseJobs(follows)
 	useLoudness(lib, set, rules.Tags, measures)
 	usePrinter(lib)
 	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
@@ -216,6 +219,7 @@ func open() (*app, error) {
 		rescans:    make(chan struct{}, 1),
 		runs:       runs,
 		measures:   measures,
+		follows:    follows,
 		bookQueues: queues,
 		due:        due,
 		artists:    artists,
@@ -637,7 +641,7 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	})
 	runs := web.Runs{Rescan: func() { ring(a.rescans) },
 		Queues: []*jobs.Queue{a.queue, a.examples, a.words, a.sweeps, a.runs, a.pictureLooks,
-			a.joins, a.asks, a.fixes, a.looks, a.checks, a.measures}}
+			a.joins, a.asks, a.fixes, a.looks, a.checks, a.measures, a.follows}}
 	return web.Handler(a.library, a.books, a.care, a.inbox, a.history, a.artists, a.fetch, a.entries, a.lyrics, a.auth, counts, a.set.Proxies(), runs)
 }
 

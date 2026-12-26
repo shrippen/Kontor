@@ -13,6 +13,7 @@ import (
 
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
+	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
@@ -179,4 +180,28 @@ func speedLibrary(t *testing.T, folders files.Folders) []model.Entry {
 			Tracks: []model.TrackRow{{Name: "1.flac", Track: model.Track{Size: info.Size(), Changed: info.ModTime(), Tags: tags}}}})
 	}
 	return out
+}
+
+// The preview names the empty folders that stay, and why an album is left out
+// for its disc folders.
+func TestMoveTells(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.German, "en"} {
+		for _, why := range []string{"divided", "merged"} {
+			if key := "many.why." + why; i18n.T(lang, key) == key {
+				t.Error(lang, "lacks", key)
+			}
+		}
+	}
+
+	w := manyAlbums(t)
+	if err := os.Rename(filepath.Join(w.dir, "Ann/[2001] Fog"), filepath.Join(w.dir, "Ann/Old")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(w.dir, "Ann/Old/Scans"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	inOrder(t, w.move(t, url.Values{"album": {"Ann/Old"}}), "1 Titel", "Leerer Ordner bleibt: ", "Scans")
 }

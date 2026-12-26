@@ -56,8 +56,8 @@ func (c *Client) Print(ctx context.Context, file string) (string, time.Duration,
 	return run(ctx, c, file, read, "-json")
 }
 
-// Raw is the fingerprint of the first minute as numbers, one per 0.12 s or
-// so, to compare two files on this machine; none for a file that cannot be
+// Raw is the fingerprint of the first 30 seconds as numbers, one per 0.12 s
+// or so, to compare two files on this machine; none for a file that cannot be
 // decoded. One that cannot be opened is an error.
 func (c *Client) Raw(ctx context.Context, file string) ([]uint32, time.Duration, error) {
 	opened, err := os.Open(file)

@@ -1,6 +1,7 @@
 package books
 
 import (
+	"context"
 	"errors"
 	"maps"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
 )
@@ -177,4 +179,45 @@ func TestLaneMoveReadOnly(t *testing.T) {
 	if err := w.AskLane(fogFolder, model.LanePreview); !errors.Is(err, ErrReadOnly) {
 		t.Error(err)
 	}
+}
+
+// What the owner entered comes back with a move that is taken back, and goes
+// along if the program ends right after the files were moved.
+func TestLaneDraftStays(t *testing.T) {
+	entered := func(w intake, folder string) {
+		t.Helper()
+		w.pass(t)
+		if got := w.arrival(t, folder).Wanted(); got.Title != fogBook.Title || got.ASIN != fogBook.ASIN {
+			t.Errorf("%s: %q %q", folder, got.Title, got.ASIN)
+		}
+	}
+
+	w := newIntake(t)
+	w.fog(t)
+	w.pass(t)
+	must(t, w.Save(fogFolder, typed(fogBook)))
+	must(t, w.AskLane(fogFolder, model.LanePreview))
+	w.idle(t)
+	all, err := w.changes[novels].List(5)
+	if err != nil || len(all) != 1 {
+		t.Fatal(all, err)
+	}
+	if _, err := w.changes[novels].Undo(all[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	entered(w, fogFolder)
+
+	// The change alone, as after an end between moving and noting it.
+	book, err := w.in.Waiting.Get(fogFolder)
+	must(t, err)
+	lib, err := w.Service.shelf(book.Library)
+	must(t, err)
+	b := build{s: w.Service, lib: lib, book: book}
+	must(t, b.hash(context.Background()))
+	planned, err := plan.Shelve(fogFolder, b.held, model.Place{Root: model.RootInbox, Rel: fogPreview})
+	must(t, err)
+	planned, err = lib.Changes.Preview(planned, model.OriginOwner)
+	must(t, err)
+	must(t, lib.Changes.Apply(planned.ID))
+	entered(w, fogPreview)
 }

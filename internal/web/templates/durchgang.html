@@ -73,7 +73,7 @@
   {{range .Moving}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{.Title}}</a></td>
     <td data-label="{{t $l "rules.move"}}">{{if .Renames}}<code class="path-move">{{.Folder}}</code> <span class="pill" data-state="ok">{{t $l "move.names"}}</span>{{else}}{{template "move" (list $l (inLibrary .Folder) (inLibrary .To))}}{{end}}
     <br><span class="sub">{{many $l "move.tracks" .Tracks}}{{with .Words}} · {{many $l "move.words" .}}{{end}}{{with .Others}} · {{many $l "move.others" .}}{{end}}</span>
-    {{range .Picture}}<br><span class="sub">{{t $l "move.picture" .}}</span>{{end}}{{range .Stays}}<br><span class="sub">{{t $l "move.picture.stays" .}}</span>{{end}}
+    {{range .Picture}}<br><span class="sub">{{t $l "move.picture" .}}</span>{{end}}{{range .Stays}}<br><span class="sub">{{t $l "move.picture.stays" .}}</span>{{end}}{{range .Empty}}<br><span class="sub">{{t $l "move.empty" .}}</span>{{end}}
     <details class="fold"><summary>{{t $l "history.files"}}</summary><ul class="reasons">{{range .Lines}}<li><code class="path-move">{{.From}}</code>{{if ne .From .To}} → <code class="path-move">{{.To}}</code>{{end}}</li>{{end}}</ul></details></td></tr>{{end}}
 </tbody></table></div>
 {{template "beside-pages" (list $l (dict "Parts" .Parts "Back" .Before "More" .After))}}

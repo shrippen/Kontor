@@ -155,18 +155,10 @@ func formOf(entry model.Entry) Form {
 			names[name] = true
 		}
 	}
-	for _, name := range slices.Concat(albumTags, trackTags, []string{model.TagLyrics}) {
-		delete(names, name)
-	}
 
-	others := slices.Sorted(maps.Keys(names))
+	others := otherTags(names)
 	for _, name := range albumTags {
-		field := fieldOf(entry, rows, name)
-		i := slices.IndexFunc(others, func(other string) bool { return plan.SameTag(name, other) })
-		if field.Value == "" && !field.Mixed && i >= 0 {
-			field.Also = others[i]
-		}
-		form.Fields = append(form.Fields, field)
+		form.Fields = append(form.Fields, hinted(fieldOf(entry, rows, name), others))
 	}
 	var differ []string
 	for _, name := range others {
@@ -189,6 +181,24 @@ func formOf(entry model.Entry) Form {
 		form.Tracks = append(form.Tracks, row)
 	}
 	return form
+}
+
+// otherTags are the names among these that no field of its own has.
+func otherTags(names map[string]bool) []string {
+	for _, name := range slices.Concat(albumTags, trackTags, []string{model.TagLyrics}) {
+		delete(names, name)
+	}
+	return slices.Sorted(maps.Keys(names))
+}
+
+// hinted names, on an empty field, the other tag that means the same: "YEAR"
+// on an empty date.
+func hinted(field Field, others []string) Field {
+	i := slices.IndexFunc(others, func(other string) bool { return plan.SameTag(field.Name, other) })
+	if field.Value == "" && !field.Mixed && i >= 0 {
+		field.Also = others[i]
+	}
+	return field
 }
 
 func fieldsOf(row map[string]string, names []string) []Field {

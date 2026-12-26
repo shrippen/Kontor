@@ -153,12 +153,13 @@ func (s *Service) scan(ctx context.Context, mode model.Reading) (Result, error) 
 }
 
 // toRead names the folders to read: all for ReadAll, else the changed ones and
-// those of again. same are the ones read though their files are as before.
+// those of again. same are the ones whose files are as before, but for a mark
+// to read them again.
 func toRead(now, before map[string][]model.File, again map[string]bool, mode model.Reading) (folders []string, same map[string]bool) {
 	same = map[string]bool{}
 	for folder, list := range now {
 		unchanged := scan.Same(before[folder], list)
-		if mode == model.ReadAll && unchanged {
+		if unchanged || scan.SameButMarked(before[folder], list) {
 			same[folder] = true
 		}
 		if mode == model.ReadAll || again[folder] || !unchanged {
@@ -347,7 +348,7 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	out = append(out, checks.PlainHints(plains, cards)...)
 
 	if s.loud.meter != nil {
-		loudless, err := s.albums.Loudless()
+		loudless, err := s.loudless()
 		if err != nil {
 			return nil, err
 		}

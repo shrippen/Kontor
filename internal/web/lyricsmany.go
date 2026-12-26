@@ -20,6 +20,9 @@ const (
 	manyWordsSure = "/auswahl/liedtexte/schreiben"
 	// pickedPlain lists the plain lyrics of the picked albums alone.
 	pickedPlain = "auswahl"
+	// sureLimit holds the form of the sure texts, a folder and a stamp for
+	// each picked album.
+	sureLimit = 4 * manyLimit
 )
 
 type manyWordsData struct {
@@ -72,32 +75,28 @@ func (s *server) stopSearchMany(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, manyWordsPath, http.StatusSeeOther)
 }
 
-// writeSure writes the sure texts of all picked albums through the run over
-// many albums: one change for each, all taken back at once.
+// writeSure writes the sure texts the page counted through the run over many
+// albums: one change for each, all taken back at once.
 func (s *server) writeSure(w http.ResponseWriter, r *http.Request) {
-	many, err := s.lyrics.Many()
-	if err != nil {
-		s.fail(w, err)
+	if !readForm(w, r, sureLimit) {
+		return
+	}
+	chosen := ticked(r.PostForm)
+	if len(chosen) == 0 {
+		http.Redirect(w, r, manyWordsPath, http.StatusSeeOther)
 		return
 	}
 
-	var tasks []library.Task
-	for _, found := range many.Found {
-		if found.Sure == 0 {
-			continue
-		}
-		folder := found.Folder
+	tasks := make([]library.Task, 0, len(chosen))
+	for _, folder := range slices.Sorted(maps.Keys(chosen)) {
+		stamp := chosen[folder]
 		tasks = append(tasks, library.Task{Folder: folder, Do: func(run int64) error {
-			err := s.lyrics.WriteSure(folder, run)
+			err := s.lyrics.WriteSure(folder, stamp, run)
 			if errors.Is(err, lyrics.ErrStale) {
 				return library.ErrStale
 			}
 			return err
 		}})
-	}
-	if len(tasks) == 0 {
-		http.Redirect(w, r, manyWordsPath, http.StatusSeeOther)
-		return
 	}
 	s.toMany(w, r, s.library.AskTasks(library.ForWords, tasks))
 }

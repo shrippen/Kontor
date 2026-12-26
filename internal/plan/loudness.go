@@ -29,7 +29,13 @@ const (
 	// TrackGains: each track's own only, for a part of an album: values
 	// of the album would hold for these tracks alone.
 	TrackGains
+	// KeepAlbum: each track's own only, and those of the album stay as
+	// they are: the album is not known whole.
+	KeepAlbum
 )
+
+// albumGains are the tags that hold values of the album.
+var albumGains = []string{model.TagAlbumGain, model.TagAlbumPeak, model.TagAlbumGainR128}
 
 // The tags follow the specifications:
 //
@@ -57,7 +63,8 @@ func Loudness(tracks []model.Track, measured []model.Loudness, target float64, g
 		tags := model.Tags{}
 		for name := range track.Tags {
 			norm := wrkit.NormKey(name)
-			if slices.ContainsFunc(loudnessPrefixes, func(p string) bool { return strings.HasPrefix(norm, p) }) {
+			kept := gains == KeepAlbum && slices.Contains(albumGains, norm) && takes(track.Audio.Codec, norm)
+			if !kept && slices.ContainsFunc(loudnessPrefixes, func(p string) bool { return strings.HasPrefix(norm, p) }) {
 				tags[norm] = nil
 			}
 		}
@@ -76,6 +83,12 @@ func Loudness(tracks []model.Track, measured []model.Loudness, target float64, g
 		out[i] = tags
 	}
 	return out
+}
+
+// takes says whether a codec has this loudness tag at all: Opus those of R128
+// alone.
+func takes(codec, tag string) bool {
+	return (codec == model.CodecOpus) == (tag == model.TagAlbumGainR128)
 }
 
 // albumLoudness is the mean energy of the blocks of all tracks above their

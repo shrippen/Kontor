@@ -21,7 +21,8 @@
     {{if .Can}}<button class="btn btn-accent btn-sm">{{t $l "pictures.write"}}</button>{{else}}<span>{{t $l "edit.off"}}</span>{{end}}
     <a class="btn btn-outline btn-sm" href="{{.Base}}?neu">{{t $l "pictures.again"}}</a></form></section>
 {{else}}
-  {{if and .Offers .Can}}<form class="stack" method="post" action="{{actionURL .Base "waehlen"}}">
+  {{$choice := or .Discs (and .Fronts (or .Album .Place))}}
+  {{if and .Offers .Can $choice}}<form class="stack" method="post" action="{{actionURL .Base "waehlen"}}">
     {{if and .Fronts (or .Album .Place)}}<fieldset class="plain"><legend class="h-label">{{if .Artist}}{{t $l "pictures.artist"}}{{else}}{{t $l "pictures.cover"}}{{end}}</legend><div class="entry-options">
       {{if .Discs}}<label class="entry-option"><span class="entry-from"><input type="radio" name="cover" value="" checked> {{t $l "pictures.keep"}}</span></label>{{end}}
       {{range .Fronts}}<label class="entry-option"><span class="entry-from"><input type="radio" name="cover" value="{{.Sum}}"> {{t $l (print "pictures.source." .Source)}}</span>{{template "offer" (list $l $d.Owner .)}}</label>{{end}}</div></fieldset>{{end}}
@@ -31,7 +32,7 @@
       {{range $d.Media}}<label class="entry-option"><span class="entry-from"><input type="radio" name="disc.{{$disc.Disc}}" value="{{.Sum}}"{{if eq .Sum $disc.Suggest}} checked{{end}}> {{t $l (print "pictures.source." .Source)}}</span>{{template "offer" (list $l $d.Owner .)}}</label>{{end}}</div></fieldset>{{end}}
     <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "pictures.ask"}}</button></div>
   </form>
-  {{else if .Offers}}<p class="callout">{{t $l "edit.off"}}</p><div class="entry-options">{{range .Offers}}<figure class="entry-option"><figcaption class="entry-from">{{t $l (print "pictures.source." .Source)}}</figcaption>{{template "offer" (list $l $d.Owner .)}}</figure>{{end}}</div>
+  {{else if .Offers}}{{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>{{end}}<div class="entry-options">{{range .Offers}}<figure class="entry-option"><figcaption class="entry-from">{{t $l (print "pictures.source." .Source)}}</figcaption>{{template "offer" (list $l $d.Owner .)}}</figure>{{end}}</div>
   {{else if .Looked}}<p>{{t $l "pictures.none"}}</p>{{end}}
   <form class="btn-row" method="post" action="{{actionURL .Base "suchen"}}"><button class="btn btn-sm {{if or .Looked .Offers}}btn-outline{{else}}btn-accent{{end}}">{{if .Artist}}{{t $l "pictures.look.artist"}}{{else}}{{t $l "pictures.look"}}{{end}}</button></form>
   {{if .Deezer}}<form class="btn-row" method="post" action="{{actionURL .Base "deezer"}}"><button class="btn btn-outline btn-sm">{{t $l "pictures.deezer"}}</button></form>{{end}}

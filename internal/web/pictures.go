@@ -25,9 +25,11 @@ const (
 	ownerField = "von"
 	pictureSum = "bild"
 	wholeField = "gross" // the whole picture, not the small copy
-	coverPick  = "cover"
-	discPick   = "disc." // disc.2 is the picture of the second disc
-	sentField  = "fehler"
+
+	uploadAction = "hochladen"
+	coverPick    = "cover"
+	discPick     = "disc." // disc.2 is the picture of the second disc
+	sentField    = "fehler"
 
 	// Values of sentField; the texts are pictures.refused.<value>.
 	refusedPicture = "bild"
@@ -62,12 +64,12 @@ func (s *server) pictureRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+coverPagePath+"/{folder...}", s.coverPage)
 	mux.HandleFunc("POST "+coverPagePath+"-suchen/{folder...}", s.lookCover)
 	mux.HandleFunc("POST "+coverPagePath+"-deezer/{folder...}", s.askDeezer)
-	mux.HandleFunc("POST "+coverPagePath+"-hochladen/{folder...}", s.uploadCover)
+	mux.HandleFunc("POST "+coverPagePath+"-"+uploadAction+"/{folder...}", s.uploadCover)
 	mux.HandleFunc("POST "+coverPagePath+"-waehlen/{folder...}", s.pickCover)
 	mux.HandleFunc("POST "+coverPagePath+"-schreiben/{folder...}", s.writeCover)
 	mux.HandleFunc("GET "+portraitPath+"/{id}", s.portraitPage)
 	mux.HandleFunc("POST "+portraitPath+"/{id}/suchen", s.lookPortrait)
-	mux.HandleFunc("POST "+portraitPath+"/{id}/hochladen", s.uploadPortrait)
+	mux.HandleFunc("POST "+portraitPath+"/{id}/"+uploadAction, s.uploadPortrait)
 	mux.HandleFunc("POST "+portraitPath+"/{id}/waehlen", s.pickPortrait)
 	mux.HandleFunc("POST "+portraitPath+"/{id}/schreiben", s.writePortrait)
 }

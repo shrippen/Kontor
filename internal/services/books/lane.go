@@ -89,7 +89,7 @@ func (s *Service) AskLane(folder, lane string) error {
 }
 
 // toLane moves every file of a book, if they are those listed. What the owner
-// entered stays with the book.
+// entered stays with the book, also when the move is taken back.
 func (s *Service) toLane(ctx context.Context, folder, to string) error {
 	book, err := s.in.Waiting.Get(folder)
 	if errors.Is(err, ErrNoBook) {
@@ -116,8 +116,5 @@ func (s *Service) toLane(ctx context.Context, folder, to string) error {
 	if planned, err = lib.Changes.Preview(planned, model.OriginOwner); err != nil {
 		return err
 	}
-	if err := lib.Changes.Apply(planned.ID); err != nil {
-		return err
-	}
-	return s.in.Waiting.Rename(folder, to)
+	return lib.Changes.Apply(planned.ID) // the book goes along (repos.Changes.End)
 }
