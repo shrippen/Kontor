@@ -165,6 +165,8 @@ jobs:
           # the module download on both platforms.
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # Packages always anew: a cached layer would keep their old holes.
+          no-cache-filters: run
       # Keyless signature via GitHub OIDC; verify with
       # cosign verify ghcr.io/shrippen/kontor@<digest> \
       #   --certificate-identity-regexp 'github.com/shrippen/Kontor' \

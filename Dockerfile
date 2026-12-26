@@ -12,7 +12,7 @@ ARG TARGETOS TARGETARCH VERSION=dev
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/kontor ./cmd/kontor
 
-FROM alpine:3.24
+FROM alpine:3.24 AS run
 # The base image lags behind the security fixes of its packages.
 RUN apk upgrade --no-cache && apk add --no-cache su-exec ca-certificates tzdata ffmpeg keyfinder-cli chromaprint rsync
 COPY --from=build /out/kontor /usr/local/bin/kontor-bin
