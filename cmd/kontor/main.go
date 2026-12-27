@@ -178,10 +178,7 @@ func (a *app) backup(ctx context.Context) {
 		if err := a.prep.Forget(); err != nil {
 			slog.Error("delete expired answers", "err", err)
 		}
-		select {
-		case a.backedUp <- struct{}{}:
-		default: // measure has yet to take the last one
-		}
+		a.tellBackup()
 		select {
 		case <-ctx.Done():
 			return

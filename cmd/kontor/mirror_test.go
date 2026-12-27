@@ -10,7 +10,8 @@ import (
 func TestMirrorHangs(t *testing.T) {
 	stuck := make(chan struct{})
 	begun := make(chan struct{}, 9)
-	m := mirror{wait: time.Millisecond, copy: func() { begun <- struct{}{}; <-stuck }}
+	late := make(chan struct{}, 9)
+	m := mirror{wait: time.Millisecond, late: func() { late <- struct{}{} }, copy: func() { begun <- struct{}{}; <-stuck }}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -28,6 +29,11 @@ func TestMirrorHangs(t *testing.T) {
 	}
 
 	close(stuck)
+	select {
+	case <-late:
+	case <-time.After(5 * time.Second):
+		t.Fatal("its end is not told")
+	}
 	for deadline := time.Now().Add(5 * time.Second); len(begun) == 0; time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("never begun again")

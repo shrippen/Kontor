@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"time"
@@ -72,7 +73,7 @@ func inTime(wait time.Duration, check func() error) error {
 	case err := <-done:
 		return err
 	case <-time.After(wait):
-		slog.Warn("the disk of database_copy does not answer; where it lies is not checked")
+		slog.Warn("the disk of database_copy, or of a folder it must not lie in, does not answer; where it lies is checked before the next copy")
 		return nil
 	}
 }
@@ -89,25 +90,35 @@ func (s Settings) checkDatabaseCopy(configDir string) error {
 	if filepath.Clean(s.DatabaseCopy) == filepath.Join(configDir, "backups") {
 		return errors.New("database_copy is the folder of the first copy")
 	}
-	others := map[string]string{"inbox": s.Inbox, "library": s.Library, "trash": s.Trash, backupKey: s.Backup, "artist_images": s.ArtistImages}
-	for _, library := range s.Libraries {
-		others["libraries: "+library.Name+": library"] = library.Library
-		others["libraries: "+library.Name+": trash"] = library.Trash
+	for name, path := range s.notForCopies() {
+		if within(filepath.Clean(path), filepath.Clean(s.DatabaseCopy)) {
+			return fmt.Errorf("database_copy lies in %s", name)
+		}
 	}
-
-	return inTime(diskWait, func() error { return liesInNone(s.DatabaseCopy, others) })
+	return inTime(diskWait, s.CheckCopy)
 }
 
-// liesInNone refuses a folder for the second copy that lies in one of others.
-func liesInNone(copies string, others map[string]string) error {
-	inner, err := resolved(copies)
+// notForCopies are the folders the second copy must not lie in, by what the
+// messages call them.
+func (s Settings) notForCopies() map[string]string {
+	out := map[string]string{"inbox": s.Inbox, "library": s.Library, "trash": s.Trash, backupKey: s.Backup, "artist_images": s.ArtistImages}
+	for _, library := range s.Libraries {
+		out["libraries: "+library.Name+": library"] = library.Library
+		out["libraries: "+library.Name+": trash"] = library.Trash
+	}
+	maps.DeleteFunc(out, func(_, path string) bool { return path == "" })
+	return out
+}
+
+// CheckCopy refuses a folder for the second copy that lies in one of music or
+// books, links and mounts followed. It waits for the disks however long they
+// take.
+func (s Settings) CheckCopy() error {
+	inner, err := resolved(s.DatabaseCopy)
 	if err != nil {
 		return err
 	}
-	for name, path := range others {
-		if path == "" {
-			continue
-		}
+	for name, path := range s.notForCopies() {
 		outer, err := resolved(path)
 		if err != nil {
 			return err

@@ -56,3 +56,18 @@ func TestInTime(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// The health check needs the address alone, whatever the folders are.
+func TestListenOf(t *testing.T) {
+	config := t.TempDir()
+	text := "inbox: /m/in\nlibrary: /m/lib\ntrash: /m/trash\nlisten: :9\ndatabase_copy: /m/lib/copies\npaths: {rules: [{path: $albumartist/$title}]}\n"
+	if err := os.WriteFile(filepath.Join(config, FileName), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ListenOf(config); err != nil || got != ":9" {
+		t.Errorf("%q, %v", got, err)
+	}
+	if _, err := Load(config); err == nil || !strings.Contains(err.Error(), "lies in library") {
+		t.Errorf("loaded: %v", err)
+	}
+}

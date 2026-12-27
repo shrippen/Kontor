@@ -17,6 +17,7 @@ const mirrorWait = 5 * time.Minute
 type mirror struct {
 	wait time.Duration
 	copy func()
+	late func() // called when a copy ends that was not waited for
 	busy atomic.Bool
 }
 
@@ -26,7 +27,12 @@ func (a *app) newMirror() *mirror {
 	if dir == "" {
 		return nil
 	}
-	return &mirror{wait: mirrorWait, copy: func() {
+	return &mirror{wait: mirrorWait, late: a.tellBackup, copy: func() {
+		// Its disk may not have answered at the start.
+		if err := a.set.CheckCopy(); err != nil {
+			slog.Error("no second copy of kontor.db", "err", err)
+			return
+		}
 		if err := db.Mirror(a.backups, dir, time.Now()); err != nil {
 			slog.Error("copy the backup of kontor.db", "dir", dir, "err", err)
 		}
@@ -51,5 +57,14 @@ func (m *mirror) run() {
 	select {
 	case <-done:
 	case <-time.After(m.wait):
+		go func() { <-done; m.late() }()
+	}
+}
+
+// tellBackup has measure look at the age of the copies.
+func (a *app) tellBackup() {
+	select {
+	case a.backedUp <- struct{}{}:
+	default: // measure has yet to take the last one
 	}
 }
