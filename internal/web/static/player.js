@@ -44,6 +44,7 @@ let offset = 0; // where a converted stream starts in its track
 let resume = 0; // where to start a track that is not loaded yet
 let loaded = false;
 let sliding = false;
+let wanted = false; // it is to play; play() on a file that failed leaves audio.paused
 
 const track = () => queue.tracks[at];
 const length = () => track().length;
@@ -73,6 +74,7 @@ function load(from, play) {
   audio.currentTime = track().converted ? 0 : from;
   loaded = true;
   resume = from;
+  wanted = play;
   if (play) audio.play().catch(() => {}); // "error" or a newer load tell
   paint();
 }
@@ -92,14 +94,20 @@ function beside(step) {
 }
 
 function play() {
+  wanted = true;
   if (!loaded) return load(resume, true);
   if (audio.ended) return load(0, true);
   audio.play().catch(() => {});
 }
 
 function toggle() {
-  if (loaded && !audio.paused) return audio.pause();
+  if (loaded && !audio.paused) return pause();
   play();
+}
+
+function pause() {
+  wanted = false;
+  audio.pause();
 }
 
 function go(to, run, from = 0) {
@@ -288,7 +296,6 @@ function close() {
 // say. A format the browser cannot play is asked for once more, converted.
 async function explain() {
   const t = track();
-  const where = position();
   let res;
   try {
     res = await fetch(source(0), { method: "HEAD", redirect: "manual", cache: "no-store" });
@@ -300,8 +307,10 @@ async function explain() {
   if (res.status === 404) return say(bar.dataset.gone);
   if (res.status === 503) return say(bar.dataset.busy);
   if (!res.ok || t.converted) return say(bar.dataset.failed);
+  // Meanwhile another place may have been chosen, or pause.
+  const where = position();
   t.converted = t.forced = true;
-  load(where, true);
+  load(where, wanted);
 }
 
 function say(why) {
@@ -412,7 +421,7 @@ addEventListener("submit", (event) => {
 
 if ("mediaSession" in navigator) {
   const act = {
-    play, pause: () => audio.pause(), previoustrack: back, nexttrack: next, stop: close,
+    play, pause, previoustrack: back, nexttrack: next, stop: close,
     seekto: (details) => seek(details.seekTime),
   };
   for (const [name, run] of Object.entries(act)) {

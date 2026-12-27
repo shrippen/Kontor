@@ -19,10 +19,25 @@ import (
 func signedIn(t *testing.T, server *httptest.Server, path string) *chromeTab {
 	t.Helper()
 	b := openChrome(t)
-	b.call("Network.setCookie", map[string]any{"name": "kontor_session", "value": tokens[server], "url": server.URL})
-	b.call("Page.navigate", map[string]any{"url": server.URL + path})
+	b.german()
+	b.visit(server, path)
 	return b
 }
+
+// visit opens a page as the owner.
+func (b *chromeTab) visit(server *httptest.Server, path string) {
+	b.t.Helper()
+	b.call("Network.setCookie", map[string]any{"name": "kontor_session", "value": tokens[server], "url": server.URL})
+	b.call("Page.navigate", map[string]any{"url": server.URL + path})
+}
+
+// noCodec has the browser fail on files until it asks for them converted, as
+// one without AAC does.
+const noCodec = `{
+	const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+	const set = function (url) { src.set.call(this, url.includes("um=1") ? url : "/static/kontor.css") };
+	Object.defineProperty(HTMLMediaElement.prototype, "src", { get: src.get, set });
+}`
 
 func (b *chromeTab) noErrors() {
 	b.t.Helper()
@@ -189,11 +204,25 @@ func TestLyricsInBrowser(t *testing.T) {
 	b.noErrors()
 }
 
-// A chapter of a book, on the second file too, is heard from its place.
+// A chapter of a book, on the second file too, is heard from its place; also
+// where the browser cannot play the file and a click comes before it is asked
+// for once more, converted.
 func TestChaptersInBrowser(t *testing.T) {
 	demand(t)
-	server, _, _ := chapterSite(t)
-	b := signedIn(t, server, "/hoerbuecher/Novels/buch/Ann/Fog")
+	for name, script := range map[string]string{"as it is": "", "converted": noCodec} {
+		t.Run(name, func(t *testing.T) {
+			server, _, _ := chapterSite(t)
+			b := openChrome(t)
+			b.call("Page.enable", nil)
+			b.call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": script})
+			b.visit(server, "/hoerbuecher/Novels/buch/Ann/Fog")
+			b.hearChapters()
+		})
+	}
+}
+
+func (b *chromeTab) hearChapters() {
+	b.t.Helper()
 	b.window(1280, 800)
 	b.press("[data-load]")
 	b.wait(`document.querySelector("[data-cue]")?.closest("td").getBoundingClientRect().width < 100`)
