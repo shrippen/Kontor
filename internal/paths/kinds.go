@@ -43,13 +43,14 @@ func Invented(kind model.ExampleKind) model.Tags {
 		model.TagAlbum: {"Salzwiesen"}, model.TagAlbumArtist: {"Nordlicht"}, model.TagArtist: {"Nordlicht"},
 		model.TagTitle: {"Ebbe"}, model.TagDate: {"2001"}, model.TagTrack: {"1"}, model.TagReleaseType: {"album"},
 		model.TagOriginalDate: {"2001"}, model.TagTrackTotal: {"10"}, model.TagLabel: {"Deich"}, model.TagGenre: {"Folk"},
+		model.TagDisc: {"1"}, model.TagDiscTotal: {"1"}, model.TagMedia: {"CD"}, model.TagReleaseCountry: {"DE"},
 	}
 	switch kind {
 	case model.ExampleSingle:
 		tags[model.TagAlbum] = []string{"Ebbe"}
 		tags[model.TagReleaseType] = []string{typeSingle}
 	case model.ExampleDiscs:
-		tags[model.TagDisc], tags[model.TagDiscTotal] = []string{"1"}, []string{"2"}
+		tags[model.TagDiscTotal] = []string{"2"}
 	case model.ExampleSampler:
 		tags[model.TagAlbum] = []string{"Küstenfunk"}
 		tags[model.TagAlbumArtist] = []string{variousArtists}
