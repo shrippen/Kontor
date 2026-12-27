@@ -1768,7 +1768,15 @@ trash.sub: "Was Kontor weggelegt hat, das Neueste zuerst."
 trash.hand: "Kontor leert nichts. Geleert wird nur von Hand:"
 trash.bin: "%s:"
 trash.music: Musik
-trash.loose: "Nicht mehr zuzuordnen: %s, %s"
+trash.loose: "Ohne eigene Zeile: %s, %s (etwa Kopien einer gescheiterten Änderung, die Kontor selbst zurückgenommen hat, oder von Hand Abgelegtes)"
+trash.at: "Gezählt: %s, %s"
+trash.empty: "Der Papierkorb von %s ist leer. Hast du ihn nicht geleert, ist vielleicht sein Laufwerk nicht eingehängt."
+trash.missing: "Der Ordner fehlt, obwohl dort Dateien liegen müssten. Ist sein Laufwerk eingehängt?"
+trash.shut: "Nicht gelesen, keine Rechte:"
+trash.partial: "%s von %s Dateien, Zurücklegen geht nicht mehr"
+trash.later: Zahl folgt, wenn die Änderung fertig ist
+trash.open: "Offen (%s): Diese Dateien nicht löschen, solange die Änderung offen ist."
+trash.look: Änderung ansehen
 trash.wrong: "Konnte nicht gezählt werden: %s"
 trash.readonly: "Zurücklegen geht nicht, solange nur gelesen wird."
 trash.counting: "Wird gezählt …"
@@ -1790,7 +1798,7 @@ trash.why.deleted: Im Eingang gelöscht
 trash.why.picture: Bild ersetzt
 trash.why.retired: Original weggeräumt
 trash.why.undone: Zurückgenommen
-trash.why.moved: Verschoben
+trash.why.other: Weggelegt
 trash.back.replaced: "Zurücklegen nimmt das Einlagern zurück: Das alte Album kommt wieder, das neue geht."
 trash.back.imported: "Zurücklegen nimmt das Einlagern zurück: Die Originale kommen in den Eingang, die Kopien in den Papierkorb."
 trash.back.edited: "Zurücklegen nimmt die Tag-Änderung zurück: Die Dateien von vorher ersetzen die bearbeiteten."
@@ -1798,7 +1806,7 @@ trash.back.text: "Zurücklegen nimmt die Änderung am Text zurück."
 trash.back.deleted: "Zurücklegen bringt den Ordner in den Eingang zurück."
 trash.back.picture: "Zurücklegen nimmt den Bildwechsel zurück: Die alten Bilder kommen wieder."
 trash.back.retired: "Zurücklegen bringt das Original nach backup zurück."
-trash.back.moved: "Zurücklegen nimmt das Verschieben zurück."
+trash.back.other: "Zurücklegen nimmt die Änderung zurück."
 health.title: Gesundheit
 health.fine: Keine Warnungen.
 health.unmeasured: Kontor misst gerade zum ersten Mal.

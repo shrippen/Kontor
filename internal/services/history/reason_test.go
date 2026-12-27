@@ -16,7 +16,7 @@ func TestTrashReason(t *testing.T) {
 		TrashPicture:  {Kind: model.ChangePicture},
 		TrashRetired:  {Kind: model.ChangeShelve, Retired: true},
 		TrashUndone:   {Kind: model.ChangeUndo, Retired: true},
-		TrashMoved:    {Kind: model.ChangeMove},
+		TrashOther:    {Kind: model.ChangeMove},
 	} {
 		if got := reasonOf(change); got != want {
 			t.Errorf("%+v: %s, want %s", change, got, want)

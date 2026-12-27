@@ -78,6 +78,7 @@ func (s *server) trashPage(w http.ResponseWriter, r *http.Request) {
 	data.Libraries = libraryChoices(query, list.Libraries)
 	data.Reasons = reasonChoices(query, list)
 
+	page = list.Page
 	at := func(page int) string {
 		query.Set(pageField, strconv.Itoa(page))
 		return trashLink(query)

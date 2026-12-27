@@ -1,6 +1,7 @@
 package model
 
-// Trashed is a change that put files in the trash of its library.
+// Trashed is a change that put, or is putting, files in the trash of its
+// library.
 type Trashed struct {
 	ID       int64
 	Library  string

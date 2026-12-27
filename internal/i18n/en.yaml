@@ -1768,7 +1768,15 @@ trash.sub: "What Kontor has put away, newest first."
 trash.hand: "Kontor empties nothing. Only you can, by hand:"
 trash.bin: "%s:"
 trash.music: Music
-trash.loose: "No longer assignable: %s, %s"
+trash.loose: "Without a row of their own: %s, %s (such as copies of a failed change that Kontor took back itself, or files put there by hand)"
+trash.at: "Counted: %s, %s"
+trash.empty: "The trash of %s is empty. If you did not empty it, its drive may not be mounted."
+trash.missing: "The folder is missing, though files should be there. Is its drive mounted?"
+trash.shut: "Not read, no permission:"
+trash.partial: "%s of %s files, can no longer be put back"
+trash.later: The number follows once the change is over
+trash.open: "Not over (%s): do not delete these files while the change is open."
+trash.look: See the change
 trash.wrong: "Could not be counted: %s"
 trash.readonly: "Nothing can be put back while Kontor only reads."
 trash.counting: "Counting …"
@@ -1790,7 +1798,7 @@ trash.why.deleted: Deleted from the inbox
 trash.why.picture: Picture replaced
 trash.why.retired: Original cleared away
 trash.why.undone: Undone
-trash.why.moved: Moved
+trash.why.other: Put away
 trash.back.replaced: "Putting back undoes the import: the old album returns, the new one leaves."
 trash.back.imported: "Putting back undoes the import: the originals return to the inbox, the copies go to the trash."
 trash.back.edited: "Putting back undoes the tag change: the earlier files replace the edited ones."
@@ -1798,7 +1806,7 @@ trash.back.text: "Putting back undoes the change of the text."
 trash.back.deleted: "Putting back returns the folder to the inbox."
 trash.back.picture: "Putting back undoes the picture swap: the old pictures return."
 trash.back.retired: "Putting back returns the original to backup."
-trash.back.moved: "Putting back undoes the move."
+trash.back.other: "Putting back takes the change back."
 health.title: Health
 health.fine: No warnings.
 health.unmeasured: Kontor is measuring for the first time.

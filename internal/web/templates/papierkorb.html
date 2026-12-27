@@ -4,7 +4,11 @@
 
 <section class="callout"><p>{{t $l "trash.hand"}}</p>
 <ul class="reasons">{{range .Bins}}<li>{{if gt (len $.Data.TrashList.Libraries) 1}}{{t $l "trash.bin" (or .Library (t $l "trash.music"))}} {{end}}<code>{{.Dir}}</code>
+  {{if not .At.IsZero}}<br><small>{{t $l "trash.at" (dayName $l .At) (hour .At)}}</small>{{end}}
   {{if and .Loose.Files (not $.Data.Filtered)}}<br>{{t $l "trash.loose" (many $l "history.files.count" .Loose.Files) (size $l .Loose.Bytes)}}{{end}}
+  {{if .Empty}}<br><strong>{{t $l "trash.empty" (or .Library (t $l "trash.music"))}}</strong>{{end}}
+  {{if .Missing}}<br><strong>{{t $l "trash.missing"}}</strong>{{end}}
+  {{with .Shut}}<br>{{t $l "trash.shut"}}{{range .}} <code>{{.}}</code>{{end}}{{end}}
   {{with .Wrong}}<br>{{t $l "trash.wrong" .}}{{end}}</li>{{end}}</ul></section>
 {{with .Failed}}<p class="callout callout-warn" role="status">{{t $l "trash.wrong" .}}</p>{{end}}
 {{if .ReadOnly}}<p class="callout" role="status">{{t $l "trash.readonly"}}</p>{{end}}
@@ -21,21 +25,22 @@
     <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "trash.filter"}}</button></div>
     {{if .Items}}<ul class="history-list">{{range .Items}}<li>{{template "trash-item" (list $l .)}}</li>{{end}}</ul>
     {{else if .Filtered}}<p class="sub">{{t $l "trash.nomatch"}}</p>
-    {{else}}<p class="sub">{{t $l "trash.none"}}</p>{{end}}
+    {{else if not .Emptied}}<p class="sub">{{t $l "trash.none"}}</p>{{end}}
     {{if or .Newer .Older}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">
       {{with .Newer}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.back"}}</a>{{end}}
       {{with .Older}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.more"}}</a>{{end}}
     </nav>{{end}}
   </div>
 </div>
-{{else}}{{template "empty" (list (t $l "trash.none") "/verlauf" (t $l "nav.history"))}}{{end}}
+{{else if not .Emptied}}{{template "empty" (list (t $l "trash.none") "/verlauf" (t $l "nav.history"))}}{{end}}
 {{end}}{{end}}
 
 {{/* trash-item is a change whose files lie in the trash: (language, item). */}}
 {{define "trash-item"}}{{$l := index . 0}}{{with index . 1}}{{$item := .}}{{with .Row}}<span class="cover-art is-row"{{with .Face.Color}} style="--c:{{css .}}"{{end}}>{{if .Face.Color}}<img src="{{.Cover}}" alt="" loading="lazy" decoding="async">{{else}}<span class="cover-title" aria-hidden="true">{{.Called}}</span>{{end}}</span>
   <div><a href="/verlauf/{{.ID}}">{{line $l .}}</a>
     <small>{{t $l (print "trash.why." $item.Reason)}} · {{dayName $l .Created}}, {{hour .Created}}{{with .By}} · {{.}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}}</small>
-    <small>{{if eq $item.Counted "done"}}{{many $l "history.files.count" $item.Held.Files}} · {{size $l $item.Held.Bytes}}{{else if eq $item.Counted "waiting"}}{{t $l "trash.waiting"}}{{else}}{{t $l "trash.uncounted"}}{{end}}</small>
+    <small>{{if $item.Partial}}{{t $l "trash.partial" (num $l $item.Held.Files) (num $l $item.Put)}} · {{size $l $item.Held.Bytes}}{{else if eq $item.Counted "done"}}{{many $l "history.files.count" $item.Held.Files}} · {{size $l $item.Held.Bytes}}{{else if eq $item.Counted "waiting"}}{{t $l "trash.waiting"}}{{else if eq $item.Counted "open"}}{{t $l "trash.later"}}{{else}}{{t $l "trash.uncounted"}}{{end}}</small>
+    {{if $item.Open}}<small><strong>{{t $l "trash.open" (t $l (print "history.state." .State))}}</strong> <a href="/verlauf/{{.ID}}">{{t $l "trash.look"}}<span class="sr-only">: {{line $l .}}</span></a></small>{{end}}
     {{if eq .Action "undo"}}<small>{{t $l (print "trash.back." $item.Reason)}}</small>{{end}}
     {{if and .Why (not .Waiting)}}<small>{{if .Other}}{{t $l (print "history.why." .Why)}} <a href="/verlauf/{{.Other}}">{{line $l $item.Cause}}</a>{{else}}{{t $l (print "history.why." .Why)}}{{end}}</small>{{end}}
     {{with .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .}}</p>{{end}}</div>

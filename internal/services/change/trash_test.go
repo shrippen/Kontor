@@ -127,3 +127,26 @@ func TestNoTrashAlbumThere(t *testing.T) {
 		t.Errorf("preview: %v, want the album there", err)
 	}
 }
+
+// A trash that is a link to another disk is read there, not taken for empty.
+func TestTrashLinked(t *testing.T) {
+	w := newWorld(t)
+	trash := w.folders[model.RootTrash]
+	if err := os.MkdirAll(trash, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(trash, "a.flac"), []byte("abc"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(trash, trash+"-disk"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(trash+"-disk", trash); err != nil {
+		t.Fatal(err)
+	}
+
+	files, _, err := w.good().Trash(t.Context())
+	if err != nil || files["a.flac"] != 3 || len(files) != 1 {
+		t.Errorf("%v %v, want a.flac", files, err)
+	}
+}
