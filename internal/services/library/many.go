@@ -50,6 +50,8 @@ const (
 	ForBack  Purpose = "back"  // taking a run back
 	ForLoud  Purpose = "loud"  // the loudness measured for albums (Z-04)
 	ForMove  Purpose = "move"  // albums to where the path rules want them
+	// ForGenres writes what the genre rules change.
+	ForGenres Purpose = "genres"
 )
 
 // Stage is how far the run is.
@@ -361,7 +363,11 @@ func (m *Many) countAlbums(folders []string) {
 		}
 	}
 	m.Changed, m.Moved = len(checks.Together(changed)), len(checks.Together(moved))
-	m.Unchanged = len(checks.Together(folders)) - m.Changed
+	// A wish for all albums (nil) tells nothing of those it leaves.
+	m.Unchanged = 0
+	if folders != nil {
+		m.Unchanged = len(checks.Together(folders)) - m.Changed
+	}
 }
 
 // eachAlbum calls visit with every album of folders, its tracks in order.

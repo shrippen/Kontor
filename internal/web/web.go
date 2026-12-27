@@ -161,6 +161,7 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+tagRulesPath, s.tagRulesPage)
 	mux.HandleFunc("POST "+tagRulesPath, s.tryTagRules)
 	mux.HandleFunc("POST "+tagRulesSave, s.saveTagRules)
+	mux.HandleFunc("POST "+genresRun, s.askGenres)
 	mux.HandleFunc("GET "+artistRulesPath, s.artistRulesPage)
 	mux.HandleFunc("POST "+artistRulesPath, s.tryArtistRules)
 	mux.HandleFunc("POST "+artistRulesSave, s.saveArtistRules)
