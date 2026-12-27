@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"kontor/internal/checks"
 	"kontor/internal/model"
@@ -110,6 +111,11 @@ type Many struct {
 	Pairs   []Pair      // of ForTwice, instead of Albums
 	Unsure  []Unsure    // albums there twice of which none is proposed
 	Movable []string    // of a run of tags: the albums the rules now want elsewhere
+
+	CanSample bool      // the preview has more albums than a sample
+	Tried     []Tried   // of a run on a sample: its albums
+	Remaining Remainder // what waits after a sample, see AskRest
+	splits    bool      // of a preview of moves: its sample may not go alone
 }
 
 // wishes is what an album gets, by file.
@@ -128,6 +134,7 @@ type many struct {
 	broken int64
 	// left are, by folder of the run, its tasks that are not done yet.
 	left map[string]int
+	rest *remainder // of the last sample, or nil
 	// apart says the run goes folder by folder, as a move and taking it back
 	// do: its discs are not counted as one.
 	apart bool
@@ -138,7 +145,8 @@ type many struct {
 // UseRuns lets the owner change many albums at once. queue must be one of its
 // own: a run takes long. Call it after UseChanges, before the pages are served.
 func (s *Service) UseRuns(log *repos.Changes, queue *jobs.Queue) {
-	s.many = &many{log: log, queue: queue}
+	// Numbers of previews start anew with each program: an old page fits none.
+	s.many = &many{log: log, queue: queue, plans: time.Now().UnixNano()}
 	jobs.ResumeData(queue, askRun, s.comeBack)
 }
 
@@ -254,6 +262,7 @@ func (s *Service) ask(why Purpose, work func(context.Context) (Many, error)) err
 		return err
 	}
 	m.now = Many{Stage: StagePlanning, Purpose: why, ID: id}
+	m.rest = nil
 	return nil
 }
 
@@ -269,6 +278,9 @@ func (m *many) planned(id int64, plan Many, err error) {
 	m.now.Moves, m.now.Skipped = plan.Moves, plan.Skipped
 	m.now.Pairs, m.now.Unsure = plan.Pairs, plan.Unsure
 	m.now.Total = len(plan.Albums) + len(plan.Moves)
+	whole, _ := m.previewed()
+	in, _ := sampleOf(whole.folders())
+	m.now.CanSample = in != nil && !plan.splits
 	if err != nil {
 		m.now.Err = err.Error()
 	}
@@ -286,6 +298,10 @@ func (s *Service) Many() Many {
 		return Many{Stage: StageDone, GaveUp: true}
 	}
 	out.Skipped = slices.Clone(out.Skipped)
+	out.Tried = s.many.tried()
+	if s.many.rest != nil {
+		out.Remaining = s.many.rest.Remainder
+	}
 	// Its last act is to say so: until the queue lets go of it, nothing can be
 	// taken back, and a page would show the end without that button.
 	if out.Stage == StageDone && s.many.queue.Busy(askRun, "") {
@@ -294,6 +310,18 @@ func (s *Service) Many() Many {
 	}
 	if out.Stage == StageDone && !s.many.apart {
 		s.many.inAlbums(&out)
+	}
+	return out
+}
+
+// tried are the albums of a sample, those that moved under their new folder;
+// the caller holds m.mu.
+func (m *many) tried() []Tried {
+	out := slices.Clone(m.now.Tried)
+	for i, one := range out {
+		if len(one.To) > 0 && m.left[string(one.Folder)] == 0 {
+			out[i].Folder = one.To
+		}
 	}
 	return out
 }

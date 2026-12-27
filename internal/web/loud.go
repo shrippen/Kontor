@@ -30,6 +30,7 @@ type loudData struct {
 
 	Ready, Same, Written int
 	Unmeasured           int
+	Sample               int // albums to try the writing on, or 0
 
 	Rows       []library.LoudAlbum // of this page
 	Back, More string
@@ -54,6 +55,10 @@ func (s *server) loudPage(w http.ResponseWriter, r *http.Request) {
 	data := loudData{Run: run, Can: s.library.CanLoud(),
 		Ready: run.Count(library.LoudReady), Same: run.Count(library.LoudSame), Written: run.Count(library.LoudWritten),
 		Unmeasured: run.Count(library.LoudUnmeasured)}
+
+	if s.library.CanLoudSample() {
+		data.Sample = library.SampleSize
+	}
 
 	start, _ := strconv.Atoi(r.URL.Query().Get("ab"))
 	start = min(max(start, 0), len(run.Albums))
@@ -94,7 +99,20 @@ func (s *server) askLoudness(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) writeLoudness(w http.ResponseWriter, r *http.Request) {
-	s.toLoud(w, r, s.library.AskLoudWrite())
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	if !r.PostForm.Has(sampleField) {
+		s.toLoud(w, r, s.library.AskLoudWrite())
+		return
+	}
+
+	// A sample is looked at on the page of the run, as is what it left.
+	err := s.library.AskLoudSample()
+	if errors.Is(err, library.ErrNoEdit) || errors.Is(err, library.ErrNoLoud) || errors.Is(err, library.ErrLoudBusy) {
+		err = nil // sent by a first click, or outdated
+	}
+	s.toMany(w, r, err)
 }
 
 func (s *server) stopLoudness(w http.ResponseWriter, r *http.Request) {
