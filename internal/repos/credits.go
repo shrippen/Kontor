@@ -2,6 +2,7 @@ package repos
 
 import (
 	"cmp"
+	"encoding/json"
 	"slices"
 
 	"kontor/internal/model"
@@ -47,6 +48,35 @@ func (r *Albums) Credited() (map[string][]string, error) {
 		out[folder] = append(out[folder], name)
 	}
 	return out, rows.Err()
+}
+
+// AlbumArtists returns every MusicBrainz ID and name the files give as an
+// artist of an album: of a shared album the pair ("Ann & Bo") and each of both.
+func (r *Albums) AlbumArtists() (ids, names []string, err error) {
+	keys, err := json.Marshal([]string{model.TagAlbumArtist, model.TagAlbumArtists, model.TagAlbumArtistCredit, model.TagAlbumArtistID})
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err := r.db.Query(`SELECT DISTINCT k.value = ?, v.value
+		FROM track_tags g, json_each(?) k, json_each(g.tags, '$.' || k.value) v`, model.TagAlbumArtistID, string(keys))
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var isID bool
+		var value string
+		if err := rows.Scan(&isID, &value); err != nil {
+			return nil, nil, err
+		}
+		if isID {
+			ids = append(ids, value)
+			continue
+		}
+		names = append(names, value)
+	}
+	return ids, names, rows.Err()
 }
 
 // putCredit stores beside an album what Credits lists. Several artists count

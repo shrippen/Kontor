@@ -255,7 +255,7 @@ func (s *Service) askAlbums(ctx context.Context, seeds []model.Seed, now time.Ti
 	if err != nil {
 		return err
 	}
-	inRow := 0
+	answered, inRow, trouble := false, 0, model.TroubleNone
 	for _, seed := range pending {
 		groups, err := s.parts.Catalogue.Discography(ctx, seed.ID)
 		if ctx.Err() != nil {
@@ -270,18 +270,26 @@ func (s *Service) askAlbums(ctx context.Context, seeds []model.Seed, now time.Ti
 			if err := s.parts.Store.SetTried(model.ServiceMusicBrainz, seed.ID, repos.Tried{At: now}); err != nil {
 				return err
 			}
+			trouble = model.TroubleAnswer
 			if inRow++; inRow == giveUp {
-				return nil
+				break
 			}
 			continue
 		}
-		inRow = 0
+		answered, inRow = true, 0
 		if err := errors.Join(s.parts.Watched.SetGroups(seed.ID, groups, list, now),
 			s.parts.Store.SetTried(model.ServiceMusicBrainz, seed.ID, repos.Tried{At: now, OK: true})); err != nil {
 			return err
 		}
 	}
-	return nil
+
+	if len(pending) == 0 {
+		return nil // what was last heard of it still counts
+	}
+	if answered {
+		trouble = model.TroubleNone
+	}
+	return s.parts.Store.SetTrouble(model.ServiceMusicBrainz, trouble)
 }
 
 // unlisted are the seeds whose releases are due.
@@ -317,26 +325,22 @@ func (s *Service) workOut(seeds []model.Seed, credits []model.Credit) error {
 	if err != nil {
 		return err
 	}
-	// With artist_language an album may name its artist in the original too.
-	credited, err := s.parts.Albums.Credited()
+	hidden, err := s.parts.Store.Hidden()
 	if err != nil {
 		return err
-	}
-	for _, names := range credited {
-		for _, name := range names {
-			there.Add("", name)
-		}
 	}
 	answers, err := s.parts.Store.Similar()
 	if err != nil {
 		return err
 	}
 	found := checks.Similar(seeds, answers, there)
-	return s.parts.Store.SetFound(found[:min(len(found), keptFound)])
+	// The hidden are left out when read, so they are back at once when shown
+	// again; one more is kept for each, that they leave the others room.
+	return s.parts.Store.SetFound(found[:min(len(found), keptFound+len(hidden))])
 }
 
-// there are the artists no suggestion may name: those of the library, the
-// watched and the hidden ones.
+// there are the artists no suggestion may name: the watched ones and those of
+// the library, each artist of a shared album too ("Ann & Bo": Ann, Bo).
 func (s *Service) there(credits []model.Credit) (checks.Artists, error) {
 	out := checks.NewArtists()
 	for _, c := range credits {
@@ -347,16 +351,21 @@ func (s *Service) there(credits []model.Credit) (checks.Artists, error) {
 		return out, err
 	}
 	for _, w := range watched {
-		out.Add(w.ID, w.Name)
+		// A label or series of an artist's name is not the artist.
+		if w.Kind == model.WatchArtist {
+			out.Add(w.ID, w.Name)
+		}
 	}
-	hidden, err := s.parts.Store.Hidden()
+
+	ids, names, err := s.parts.Albums.AlbumArtists()
 	if err != nil {
 		return out, err
 	}
-	for _, h := range hidden {
-		if h.Kind == model.HiddenArtist {
-			out.Add(h.ID, h.Name)
-		}
+	for _, id := range ids {
+		out.Add(id, "")
+	}
+	for _, name := range names {
+		out.Add("", name)
 	}
 	return out, nil
 }

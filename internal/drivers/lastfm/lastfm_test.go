@@ -166,3 +166,23 @@ func TestNewLimits(t *testing.T) {
 		t.Errorf("timeout %v, want 10s", got)
 	}
 }
+
+// recording answers with a redirect once and notes whom it was asked.
+type recording struct{ hosts []string }
+
+func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.hosts = append(r.hosts, req.URL.Host)
+	if len(r.hosts) > 1 {
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Header: http.Header{}}, nil
+	}
+	return &http.Response{StatusCode: http.StatusFound, Body: http.NoBody, Header: http.Header{"Location": {"https://elsewhere.example/"}}}, nil
+}
+
+// A redirect would take the key along in the Referer.
+func TestNoForeignRedirect(t *testing.T) {
+	asked := &recording{}
+	_, err := New(&http.Client{Transport: asked}, secret).Artist(context.Background(), "a")
+	if err == nil || len(asked.hosts) != 1 || strings.Contains(err.Error(), secret) {
+		t.Errorf("asked %q: %v", asked.hosts, err)
+	}
+}

@@ -60,6 +60,7 @@ const (
 	TagAlbum             = "ALBUM"
 	TagAlbumArtist       = "ALBUMARTIST"
 	TagAlbumArtistCredit = "ALBUMARTIST_CREDIT"
+	TagAlbumArtists      = "ALBUMARTISTS"
 	TagAlbumArtistID     = "MUSICBRAINZ_ALBUMARTISTID"
 	TagAlbumComment      = "MUSICBRAINZ_ALBUMCOMMENT"
 	TagArtist            = "ARTIST"

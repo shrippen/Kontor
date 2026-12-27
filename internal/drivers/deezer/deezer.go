@@ -25,9 +25,8 @@ import (
 
 const (
 	address = "https://api.deezer.com/"
-	// perSecond stays under Deezer's 50 requests in 5 seconds, with room for
-	// the covers asked beside.
-	perSecond = 4
+	// perSecond is what a service gets at most (REVIEW.md).
+	perSecond = 1
 	timeout   = 15 * time.Second
 	// maxAnswer is the longest answer read, in bytes.
 	maxAnswer = 1 << 20
@@ -60,6 +59,9 @@ func New(client *http.Client, version string) *Client {
 	}
 	return &Client{client: client, agent: "kontor/" + version, limiter: rate.NewLimiter(perSecond, 1)}
 }
+
+// Pace has the requests wait at a limit shared with whoever else asks Deezer.
+func (c *Client) Pace(shared *rate.Limiter) { c.limiter = shared }
 
 type found struct {
 	ID   int64  `json:"id"`

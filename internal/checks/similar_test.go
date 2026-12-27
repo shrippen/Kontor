@@ -106,4 +106,11 @@ func TestMissing(t *testing.T) {
 	if want := []string{"Bo Bo's", "Ann New", "Ann Old"}; !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}
+
+	// An album of two artists of the collection is listed once, with the
+	// better liked.
+	lists["b"] = append(lists["b"], lists["a"][0])
+	if found := Missing(lists, artists, owned, "2026-12-27"); len(found) != 3 || found[1].Artist != "Bo" || found[1].Group.ID != "1" {
+		t.Errorf("%+v", found)
+	}
 }

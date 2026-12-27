@@ -174,20 +174,23 @@ type Collection struct {
 func TitleOf(artistID, title string) string { return artistID + "/" + wrkit.TitleKey(title) }
 
 // Missing lists the studio albums that are out and not owned, of the artists
-// with a weight: the best liked artist first, then the newest.
+// with a weight: the best liked artist first, then the newest. An album of
+// two of them is listed once, with the better liked.
 func Missing(lists map[string][]model.ReleaseGroup, artists []model.Seed, owned Collection, today string) []model.Missing {
 	var out []model.Missing
 	liked := slices.SortedStableFunc(slices.Values(artists), func(a, b model.Seed) int {
 		return cmp.Or(cmp.Compare(b.Weight, a.Weight), strings.Compare(a.Name, b.Name))
 	})
 
+	listed := map[string]bool{}
 	for _, artist := range liked {
 		var lacking []model.ReleaseGroup
 		for _, g := range lists[artist.ID] {
 			studio := g.Type == model.KindAlbum && len(g.Secondary) == 0
 			released := g.FirstDate != "" && !pending(g.FirstDate, today)
-			if studio && released && !owned.Groups[g.ID] && !owned.Titles[TitleOf(artist.ID, g.Title)] {
+			if studio && released && !listed[g.ID] && !owned.Groups[g.ID] && !owned.Titles[TitleOf(artist.ID, g.Title)] {
 				lacking = append(lacking, g)
+				listed[g.ID] = true
 			}
 		}
 		slices.SortFunc(lacking, func(a, b model.ReleaseGroup) int {

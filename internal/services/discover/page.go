@@ -70,7 +70,7 @@ func (s *Service) Overview() (Overview, error) {
 	if out.Ran, out.Troubles, err = s.troubles(); err != nil {
 		return out, err
 	}
-	if out.Artists, err = s.similar(credits); err != nil {
+	if out.Artists, err = s.similar(credits, out.Hidden); err != nil {
 		return out, err
 	}
 	out.Albums, out.Fewer, err = s.missing(seeds, credits, out.Hidden, time.Now())
@@ -82,11 +82,15 @@ func (s *Service) troubles() (ran bool, out []Trouble, err error) {
 	if err != nil {
 		return false, nil, err
 	}
-	// In the order they are asked, Navidrome first.
-	sources := []model.OutsideService{model.ServiceNavidrome}
+	// In the order they are asked. Navidrome only while it is set up.
+	var sources []model.OutsideService
+	if s.parts.Player != nil {
+		sources = append(sources, model.ServiceNavidrome)
+	}
 	for _, source := range s.parts.Sources {
 		sources = append(sources, source.Name)
 	}
+	sources = append(sources, model.ServiceMusicBrainz)
 	for _, source := range sources {
 		if why := found[source]; why != model.TroubleNone {
 			out = append(out, Trouble{Source: source, Why: why})
@@ -97,7 +101,7 @@ func (s *Service) troubles() (ran bool, out []Trouble, err error) {
 
 // similar is what was worked out, less what came in, is watched or was put
 // aside since.
-func (s *Service) similar(credits []model.Credit) ([]model.Similar, error) {
+func (s *Service) similar(credits []model.Credit, hidden []model.Hidden) ([]model.Similar, error) {
 	found, err := s.parts.Store.Found()
 	if err != nil {
 		return nil, err
@@ -105,6 +109,11 @@ func (s *Service) similar(credits []model.Credit) ([]model.Similar, error) {
 	there, err := s.there(credits)
 	if err != nil {
 		return nil, err
+	}
+	for _, h := range hidden {
+		if h.Kind == model.HiddenArtist {
+			there.Add(h.ID, h.Name)
+		}
 	}
 	out := slices.DeleteFunc(found, func(f model.Similar) bool { return there.Has(f.Artist) })
 	return out[:min(len(out), shown)], nil
@@ -138,40 +147,50 @@ func (s *Service) missing(seeds []model.Seed, credits []model.Credit, hidden []m
 
 	all := checks.Missing(lists, seeds, owned, now.Format(model.DateFormat))
 	of := map[string]int{}
+	listed := map[string]int{}
 	last := map[string]int{} // place in out of the artist's last album
 	for _, m := range all {
 		of[m.ArtistID]++
-		if of[m.ArtistID] > perArtist || len(out) == shown {
+		if listed[m.ArtistID] == perArtist || len(out) == shown {
 			fewer++
 			continue
 		}
+		listed[m.ArtistID]++
 		last[m.ArtistID] = len(out)
 		out = append(out, Album{Missing: m, Got: fetched[m.Group.ID].State})
 	}
 	for artist, i := range last {
-		out[i].Rest = max(of[artist]-perArtist, 0)
+		out[i].Rest = of[artist] - listed[artist]
 	}
 	return out, fewer, nil
 }
 
 // owned is what the library has, by release group and, for albums without
-// one, by title.
+// one, by title, also without what stands in brackets.
 func (s *Service) owned(credits []model.Credit) (checks.Collection, error) {
 	out := checks.Collection{Groups: map[string]bool{}, Titles: map[string]bool{}}
 	byFolder, byName := map[string]string{}, map[string]string{}
+	grouped := map[string]bool{} // folders whose album has a release group
 	for _, c := range credits {
 		out.Groups[c.GroupID] = true
+		grouped[c.Folder] = c.GroupID != ""
 		byFolder[c.Folder] = c.ArtistID
 		if c.ArtistID != "" {
 			byName[wrkit.TitleKey(c.Artist)] = c.ArtistID
 		}
 	}
 	err := s.parts.Albums.Names(func(folder, artist, title string) {
+		// With a group only that counts: others may share the title.
+		if grouped[folder] {
+			return
+		}
 		id := byFolder[folder]
 		if id == "" {
 			id = byName[wrkit.TitleKey(artist)]
 		}
 		out.Titles[checks.TitleOf(id, title)] = true
+		// "Abbey Road (Remastered)" is "Abbey Road" too.
+		out.Titles[checks.TitleOf(id, wrkit.BareAlbum(title))] = true
 	})
 	return out, err
 }

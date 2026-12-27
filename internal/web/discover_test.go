@@ -144,3 +144,12 @@ func speedDiscover(t *testing.T, d *sql.DB) {
 		}
 	}
 }
+
+// Folders nobody may look into are told here as elsewhere.
+func TestDiscoverShut(t *testing.T) {
+	w, d := discoverWorld(t, annID, deezerOnly)
+	if err := repos.NewAlbums(d).SetShut(model.Shut{"Ann/Two"}); err != nil {
+		t.Fatal(err)
+	}
+	holds(t, w, "/entdecken", `class="scan-strip"`)
+}

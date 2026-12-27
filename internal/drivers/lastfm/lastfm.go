@@ -24,6 +24,8 @@ const (
 	perSecond = 1
 	// timeout ends a request: a preview waits for it.
 	timeout = 10 * time.Second
+	// maxRedirects is where a chain of redirects ends.
+	maxRedirects = 3
 	// maxAnswer is the longest answer read, in bytes.
 	maxAnswer = 1 << 20
 
@@ -41,7 +43,10 @@ const (
 	codeNoAccess     = 33 // the account may no longer use the key
 )
 
-var errBusy = errors.New("too many requests")
+var (
+	errBusy     = errors.New("too many requests")
+	errRedirect = errors.New("redirect refused")
+)
 
 // Client asks Last.fm.
 type Client struct {
@@ -56,7 +61,20 @@ func New(client *http.Client, key string) *Client {
 	if client == nil {
 		client = &http.Client{Timeout: timeout}
 	}
-	return &Client{client: client, key: key, limiter: rate.NewLimiter(rate.Limit(perSecond), 1)}
+	own := *client
+	own.CheckRedirect = checkRedirect
+	return &Client{client: &own, key: key, limiter: rate.NewLimiter(rate.Limit(perSecond), 1)}
+}
+
+// checkRedirect follows only on the same host and never down to http: the
+// Referer of a redirect holds the address, and that the key.
+func checkRedirect(next *http.Request, via []*http.Request) error {
+	first := via[0]
+	downgrade := first.URL.Scheme == "https" && next.URL.Scheme != "https"
+	if next.URL.Host != first.URL.Host || downgrade || len(via) >= maxRedirects {
+		return errRedirect
+	}
+	return nil
 }
 
 // Album returns the genres of an album, the heaviest first. An album Last.fm

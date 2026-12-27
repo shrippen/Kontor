@@ -57,6 +57,8 @@ import (
 	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 	"kontor/internal/web"
+
+	"golang.org/x/time/rate"
 )
 
 // Every environment variable of the program. Those with a key, a token, a login
@@ -188,12 +190,12 @@ func open() (*app, error) {
 	}
 
 	// By topic. Each gets what it uses, so none can be wired too early.
-	folders, queue := set.Folders(), jobs.New()
+	folders, queue, covers := set.Folders(), jobs.New(), coverart.New(nil, version)
 	mb := musicbrainz.New(set.MusicBrainz.URL, version)
 	mb.PerSecond(int(set.MusicBrainz.PerSecond))
 	changes, libraries, refresh, changeLog := wireChanges(d, dir, set, folders, queue)
-	client := newLyrics(d, set, nil)
-	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue, client)
+	client, fm := newLyrics(d, set, nil), newLastfm()
+	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue, client, fm)
 	words, sweeps := jobs.New(), jobs.New()
 	supply, artists := wireArtists(d, dir, set, rules.Paths.Name, mb, changes, in)
 	entries := wireEntries(d, folders, mb, queue)
@@ -211,7 +213,7 @@ func open() (*app, error) {
 
 	out := &app{
 		libraries:    libraries,
-		pictureLooks: wirePictures(d, lib, set),
+		pictureLooks: wirePictures(d, lib, set, covers),
 		trashLooks:   countTrash(changeLog),
 
 		set:        set,
@@ -244,7 +246,7 @@ func open() (*app, error) {
 		refresh:    refresh,
 		source:     mb,
 	}
-	out.wireDiscover(d, mb)
+	out.wireDiscover(d, mb, covers.DeezerPace(), fm)
 	out.wireReports(d, dir, changeLog)
 	return out, nil
 }
@@ -289,14 +291,14 @@ func wireChanges(d *sql.DB, dir string, set settings.Settings, folders files.Fol
 }
 
 // wireInbox wires what takes in albums, with what the settings ask of it.
-func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules prepare.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue, client *lyrics.Client) (*prepare.Planner, *inbox.Service) {
+func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules prepare.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue, client *lyrics.Client, fm *lastfm.Client) (*prepare.Planner, *inbox.Service) {
 	var words prepare.Lyrics
 	if set.Lyrics {
 		words = songsOf(client, set)
 	}
 	albums := repos.NewAlbums(d)
 	prep := prepare.New(folders, mb, words, changes, albums, rules)
-	useGenres(prep, set)
+	useGenres(prep, set, fm)
 	prep.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(prep, set)
 	useFingerprint(prep, set)
@@ -366,10 +368,10 @@ func countTrash(changeLog *history.Service) *jobs.Queue {
 
 // wirePictures lets the owner choose covers and artist pictures, and returns
 // the queue of the searches.
-func wirePictures(d *sql.DB, lib *library.Service, set settings.Settings) *jobs.Queue {
+func wirePictures(d *sql.DB, lib *library.Service, set settings.Settings, covers *coverart.Client) *jobs.Queue {
 	looks := jobs.New()
 	lib.UsePictures(library.Pictures{
-		Offers: repos.NewOffers(d), Answers: repos.NewAnswers(d), Sources: coverart.New(nil, version), Looks: looks,
+		Offers: repos.NewOffers(d), Answers: repos.NewAnswers(d), Sources: covers, Looks: looks,
 		AnswersFor: set.AnswersFor, MissesFor: set.MissesFor, Tidy: set.Tidy,
 	})
 	return looks
@@ -529,16 +531,18 @@ func (a *app) noteKeys() {
 
 // wireDiscover wires what suggests music the library lacks, with a queue of
 // its own, as asking takes long. Switched off, it has nobody to ask.
-func (a *app) wireDiscover(d *sql.DB, mb *musicbrainz.Client) {
+func (a *app) wireDiscover(d *sql.DB, mb *musicbrainz.Client, deezerPace *rate.Limiter, fm *lastfm.Client) {
 	a.searches = jobs.New()
 	parts := discover.Parts{Store: repos.NewDiscover(d), Watched: repos.NewWatched(d), Albums: repos.NewAlbums(d), Catalogue: mb, Queue: a.searches}
 	if a.set.Discover {
+		related := deezer.New(nil, version)
+		related.Pace(deezerPace) // the covers ask Deezer too
 		parts.Sources = []discover.Named{
 			{Name: model.ServiceListenBrainz, Source: listenbrainz.New(nil, version)},
-			{Name: model.ServiceDeezer, Source: deezer.New(nil, version)},
+			{Name: model.ServiceDeezer, Source: related},
 		}
-		if key := os.Getenv(lastfmKeyEnv); key != "" {
-			parts.Sources = append(parts.Sources, discover.Named{Name: model.ServiceLastfm, Source: lastfm.New(nil, key)})
+		if fm != nil {
+			parts.Sources = append(parts.Sources, discover.Named{Name: model.ServiceLastfm, Source: fm})
 		}
 		if client := newNavidrome(a.set); client != nil {
 			parts.Player = client
@@ -547,17 +551,23 @@ func (a *app) wireDiscover(d *sql.DB, mb *musicbrainz.Client) {
 	a.finds = discover.New(parts)
 }
 
-// useGenres has the planner ask Last.fm for genres, as far as the settings ask
-// for them and there is a key.
-func useGenres(prep *prepare.Planner, set settings.Settings) {
-	if !set.Genres {
-		return
-	}
+// newLastfm is the one client of Last.fm, so all share its limit; nil without
+// a key.
+func newLastfm() *lastfm.Client {
 	key := os.Getenv(lastfmKeyEnv)
 	if key == "" {
-		return // see noteKeys
+		return nil // see noteKeys
 	}
-	prep.UseGenres(lastfm.New(nil, key))
+	return lastfm.New(nil, key)
+}
+
+// useGenres has the planner ask Last.fm for genres, as far as the settings ask
+// for them and there is a key.
+func useGenres(prep *prepare.Planner, set settings.Settings, fm *lastfm.Client) {
+	if !set.Genres || fm == nil {
+		return
+	}
+	prep.UseGenres(fm)
 }
 
 // useFingerprint has the planner ask AcoustID by the sound of the files, as far

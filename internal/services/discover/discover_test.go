@@ -105,8 +105,9 @@ func TestRun(t *testing.T) {
 	if !got.Ran || !slices.Equal(names(got.Artists), []string{"Fog", "Sea"}) || got.Artists[1].Artist.ID != "" || len(got.Troubles) != 0 {
 		t.Errorf("%+v", got)
 	}
-	// Both artists got the same list: the owned album is in neither.
-	if len(got.Albums) != 2 || got.Albums[0].Group.Title != "Lost" {
+	// Both artists got the same list: the owned album is not on it, the other
+	// only once.
+	if len(got.Albums) != 1 || got.Albums[0].Group.Title != "Lost" {
 		t.Errorf("%+v", got.Albums)
 	}
 }
@@ -141,7 +142,7 @@ func TestRunFails(t *testing.T) {
 	if len(f.asked) != giveUp || len(f.listed) != giveUp || !slices.Equal(names(got.Artists), []string{"Fog"}) {
 		t.Errorf("%q %q %v", f.asked, f.listed, names(got.Artists))
 	}
-	if want := []Trouble{{model.ServiceDeezer, model.TroubleAnswer}}; !slices.Equal(got.Troubles, want) {
+	if want := []Trouble{{model.ServiceDeezer, model.TroubleAnswer}, {model.ServiceMusicBrainz, model.TroubleAnswer}}; !slices.Equal(got.Troubles, want) {
 		t.Error(got.Troubles)
 	}
 
@@ -263,5 +264,141 @@ func TestOff(t *testing.T) {
 	got, err := w.Overview()
 	if err != nil || got.On || w.Ask() != nil || len(w.parts.Queue.List()) != 0 {
 		t.Error(got, err)
+	}
+}
+
+// own adds an album with these tags and no release group.
+func (w world) own(t *testing.T, folder, artist, title string, tags model.Tags) {
+	t.Helper()
+	err := w.albums.Put([]model.Entry{{Album: model.Album{Folder: folder, Artist: artist, Title: title, Tracks: 1},
+		Tracks: []model.TrackRow{{Name: "01.flac", Tags: tags}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func albums(found []Album) (out []string) {
+	for _, a := range found {
+		out = append(out, a.Group.Title)
+	}
+	return out
+}
+
+func studio(n int, title string) model.ReleaseGroup {
+	return model.ReleaseGroup{ID: group(n), Title: title, Type: "Album", FirstDate: "2001"}
+}
+
+// Without a release group an album is owned by its title, also with what
+// stands in brackets; with one only the group counts.
+func TestAlbumsOwned(t *testing.T) {
+	f := &fake{groups: []model.ReleaseGroup{studio(50, "Abbey Road"), studio(51, "One")}}
+	w := collection(t, 1, nil, f, Named{model.ServiceDeezer, f})
+	w.own(t, "Artist 001/Road", "Artist 001", "Abbey Road (Remastered)", model.Tags{model.TagAlbumArtistID: {id(1)}})
+	// "One" of the collection has group(1), so group(51) of the same name is another.
+	if got := albums(w.run(t, day).Albums); !slices.Equal(got, []string{"One"}) {
+		t.Errorf("%q", got)
+	}
+}
+
+// Who shares an album is in the collection, each by name and ID.
+func TestSharedAlbumArtists(t *testing.T) {
+	f := &fake{similar: []model.Artist{{ID: id(100), Name: "Ann"}, {Name: "Bo"}, {Name: "Ann & Bo"}, {Name: "Cy"}, {ID: id(101), Name: "Else"}}}
+	w := collection(t, 1, nil, f, Named{model.ServiceDeezer, f})
+	w.run(t, day)
+	// Read after the run: the page must know without another.
+	w.own(t, "Ann & Bo/Two", "Ann & Bo", "Two", model.Tags{model.TagAlbumArtist: {"Ann & Bo"},
+		"ALBUMARTISTS": {"Ann", "Bo"}, model.TagAlbumArtistID: {id(100), id(101)}})
+	got, err := w.Overview()
+	if err != nil || !slices.Equal(names(got.Artists), []string{"Cy"}) {
+		t.Errorf("%q %v", names(got.Artists), err)
+	}
+}
+
+// What is shown again is there at once, also if a run passed meanwhile.
+func TestShowAtOnce(t *testing.T) {
+	f := &fake{similar: []model.Artist{{Name: "Fog"}}}
+	w := collection(t, 1, nil, f, Named{model.ServiceDeezer, f})
+	sea := model.Hidden{Kind: model.HiddenArtist, Name: "Fog"}
+	if err := w.Hide(sea); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.run(t, day); len(got.Artists) != 0 {
+		t.Fatal(names(got.Artists))
+	}
+	if err := w.Show(sea); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := w.Overview(); err != nil || !slices.Equal(names(got.Artists), []string{"Fog"}) {
+		t.Errorf("%q %v", names(got.Artists), err)
+	}
+}
+
+// Without Navidrome nothing is said of it.
+func TestNavidromeGone(t *testing.T) {
+	f := &fake{deaf: errors.New("down")}
+	w := collection(t, 1, f, f, Named{model.ServiceDeezer, f})
+	w.run(t, day)
+	w.parts.Player = nil
+	if got, err := w.Overview(); err != nil || len(got.Troubles) != 0 {
+		t.Error(got.Troubles, err)
+	}
+}
+
+func TestCatalogueFails(t *testing.T) {
+	f := &fake{listErr: errors.New("gone")}
+	w := collection(t, 1, nil, f, Named{model.ServiceDeezer, f})
+	if got := w.run(t, day); !slices.Equal(got.Troubles, []Trouble{{model.ServiceMusicBrainz, model.TroubleAnswer}}) {
+		t.Error(got.Troubles)
+	}
+	f.listErr = nil
+	if got := w.run(t, day.Add(2*retryAfter)); len(got.Troubles) != 0 {
+		t.Error(got.Troubles)
+	}
+}
+
+// "n more" counts what the page left out, also where it filled up.
+func TestAlbumsPageFull(t *testing.T) {
+	const artists = shown/perArtist + 1
+	f := &fake{}
+	w := collection(t, artists, nil, f, Named{model.ServiceDeezer, f})
+	n := 0
+	for i := 1; i <= artists; i++ {
+		lacks := perArtist + 2
+		if i == 1 {
+			lacks = perArtist - 1
+		}
+		var groups []model.ReleaseGroup
+		for range lacks {
+			n++
+			groups = append(groups, studio(1000+n, fmt.Sprintf("T%03d", n)))
+		}
+		if err := w.watched.SetGroups(id(i), groups, model.ListWhole, day); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := w.Overview()
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, rest := map[string]int{}, map[string]int{}
+	for _, a := range got.Albums {
+		listed[a.ArtistID]++
+		rest[a.ArtistID] += a.Rest
+	}
+	cut := id(shown/perArtist + 1)
+	if len(got.Albums) != shown || listed[cut] == 0 || listed[cut] == perArtist || listed[cut]+rest[cut] != perArtist+2 {
+		t.Errorf("%d listed, of the last %d and %d more", len(got.Albums), listed[cut], rest[cut])
+	}
+}
+
+// A label of the same name hides no artist.
+func TestWatchedLabel(t *testing.T) {
+	f := &fake{similar: []model.Artist{{ID: id(100), Name: "Fog"}}}
+	w := collection(t, 1, nil, f, Named{model.ServiceDeezer, f})
+	if err := w.watched.Add(model.Watched{ID: id(200), Name: "Fog", Kind: model.WatchLabel}); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.run(t, day); !slices.Equal(names(got.Artists), []string{"Fog"}) {
+		t.Errorf("%q", names(got.Artists))
 	}
 }
