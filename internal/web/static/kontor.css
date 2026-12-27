@@ -105,6 +105,7 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .health-figure{margin:.8rem 0 0;min-width:0}
 .health-chart{height:9rem;grid-template-rows:minmax(0,1fr) auto}
 .health-disk{min-width:0}
+.health-report{white-space:pre-line}
 .rules-example{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:1.4rem;align-items:center}
 .rules-example h2{margin:0 0 .6rem;overflow-wrap:anywhere}.rules-example .kv>dd{font-size:1rem}.rules-example .h-label{margin:0 0 .3rem}
 @media(max-width:640px){.rules-example{grid-template-columns:minmax(0,1fr)}.rules-example>.cover-art{width:7rem}.rules-example .kv{grid-template-columns:minmax(0,1fr)}}

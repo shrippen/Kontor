@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"kontor/internal/db"
+	"kontor/internal/drivers/notify"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
@@ -23,6 +24,9 @@ import (
 // are measured without it: else a copy not made yet would be warned about.
 const firstMeasure = 10 * time.Minute
 
+// reportLook is how often it is looked whether the report is due.
+const reportLook = time.Minute
+
 // wireHealth wires what tells whether all is well. What other services know
 // comes in as their functions.
 func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.Service {
@@ -31,7 +35,13 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 	if set.DatabaseCopy != "" {
 		second = func() (time.Time, error) { return db.Newest(set.DatabaseCopy) }
 	}
+	var send func(context.Context, string, string) error
+	// newWatch has told of an address that is none.
+	if client, err := notify.New(os.Getenv(notifyEnv), nil); err == nil {
+		send = sendReport(client)
+	}
 	out := health.New(health.Parts{
+		Every: set.Report, Send: send,
 		Store: repos.NewHealth(d), Places: placesOf(dir, set, a.libraries), Libraries: a.books.Names(), Outside: outsideOf(set),
 		From: health.Sources{
 			Shut: func(library string) (model.Shut, error) {
@@ -40,17 +50,48 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 				}
 				return a.books.Shut(library)
 			},
-			Damaged: repos.NewAlbums(d).Damaged,
-			NotOver: past.NotOver,
-			Failed:  past.Failed,
-			Backup:  func() (time.Time, error) { return db.Newest(a.backups) },
-			Copy:    second,
+			Damaged:  repos.NewAlbums(d).Damaged,
+			NotOver:  past.NotOver,
+			Failed:   past.Failed,
+			Backup:   func() (time.Time, error) { return db.Newest(a.backups) },
+			Copy:     second,
+			Happened: past.Happened,
+			Waiting:  []func() (model.Count, error){a.inbox.Waiting, a.books.Waiting},
 		},
 	})
 	for _, queue := range a.queues() {
 		queue.OnFail(out.JobFailed)
 	}
 	return out
+}
+
+// sendReport is notify.Send, taking a message that may have come as sent, as
+// that of new releases is: sending it again would not end.
+func sendReport(client *notify.Client) func(context.Context, string, string) error {
+	return func(ctx context.Context, title, text string) error {
+		err := client.Send(ctx, title, text)
+		if errors.Is(err, notify.ErrUnsure) {
+			slog.Warn("send the report", "err", err)
+			return nil
+		}
+		return err
+	}
+}
+
+// report sends the report when it is due, also while read-only.
+func (a *app) report(ctx context.Context) {
+	tick := time.NewTicker(reportLook)
+	defer tick.Stop()
+	for ctx.Err() == nil {
+		if err := a.health.Tell(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("send the report", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 // placesOf are the folders Kontor works in, those of the music first. A library

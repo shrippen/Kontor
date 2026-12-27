@@ -60,6 +60,17 @@
 {{if .InMemory}}<tr><td data-label="{{t $l "health.what"}}">{{t $l "health.database"}}</td><td data-label="{{t $l "health.state"}}"><span class="pill" data-state="failed">{{t $l "health.memory"}}</span></td></tr>{{end}}
 </tbody></table></div>
 <p><a class="btn btn-outline btn-sm" href="/gesundheit/diagnose">{{t $l "diagnosis.title"}}</a></p></section>
+
+<section id="bericht" class="health-section"><h2 class="h-label">{{t $l "report.head"}}</h2>
+{{with .Digest}}{{if not .Every}}<p class="sub">{{t $l "report.off"}}</p>{{else}}
+{{if not .Sending}}<p class="callout callout-warn">{{t $l "report.unsent"}}</p>{{end}}
+<div class="table-wrap"><table class="table cards-sm"><tbody>
+<tr><td data-label="{{t $l "health.what"}}">{{t $l "report.every"}}</td><td data-label="{{t $l "health.state"}}">{{t $l (print "report.every." .Every)}}</td></tr>
+<tr><td data-label="{{t $l "health.what"}}">{{t $l "report.next"}}</td><td data-label="{{t $l "health.state"}}">{{when $l .Next}}</td></tr>
+<tr><td data-label="{{t $l "health.what"}}">{{t $l "report.last"}}</td><td data-label="{{t $l "health.state"}}">{{if .Last.IsZero}}{{t $l "health.never"}}{{else}}{{when $l .Last}}{{end}}</td></tr>
+</tbody></table></div>
+<h3 class="h-label">{{t $l "report.preview"}}</h3>
+{{if .Body}}<div class="callout" lang="de"><p><b>{{.Title}}</b></p><p class="reasons health-report">{{.Body}}</p></div>{{else}}<p class="sub">{{t $l "report.nothing"}}</p>{{end}}{{end}}{{end}}</section>
 {{end}}{{end}}
 
 {{/* health-place names a folder: (language, place). */}}
