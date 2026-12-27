@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,8 +44,8 @@ func shelves(d *sql.DB) *books.Service {
 		return ready
 	}
 	var libraries []books.Library
-	for name, folders := range bookFolders[d] {
-		libraries = append(libraries, books.Library{Name: name, Folders: folders, Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name), Paths: bookRules()})
+	for _, name := range slices.Sorted(maps.Keys(bookFolders[d])) {
+		libraries = append(libraries, books.Library{Name: name, Folders: bookFolders[d][name], Books: repos.NewBooks(d, name), Marks: repos.NewMark(d).Of(name), Paths: bookRules()})
 	}
 	service := books.New(libraries)
 	service.UseChapters(twoChapters{})
