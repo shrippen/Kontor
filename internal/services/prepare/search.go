@@ -20,6 +20,9 @@ type Seen struct {
 	Sound   model.Sound   // its sound (E-10)
 	Albums  []model.Group // the albums its files belong to (E-12)
 	Unheard bool          // see model.Found
+	// Ungrouped means the group of the best release was to ask for further
+	// editions and did not answer, or not for all of them.
+	Ungrouped bool
 }
 
 // AlbumsOf tells which albums the files of an inbox folder belong to.
@@ -77,7 +80,7 @@ func (p *Planner) Look(ctx context.Context, folder string, source string, unread
 	if err := p.score(ctx, found.Tracks, candidates, fresh, releases); err != nil {
 		return nil, info, err
 	}
-	heard, unheard, err := p.heardCandidates(ctx, folder, found.Tracks, query, candidates, fresh)
+	heard, unheard, err := p.heardCandidates(ctx, folder, found.Tracks, query, candidates, fresh, releases)
 	if err != nil {
 		return nil, info, err
 	}
@@ -90,7 +93,9 @@ func (p *Planner) Look(ctx context.Context, folder string, source string, unread
 		return nil, info, unnamed
 	}
 
-	Rank(candidates, len(found.Tracks), p.rules.Sure)
+	if candidates, info.Ungrouped, err = p.choose(ctx, candidates, found.Tracks, releases, fresh); err != nil {
+		return nil, info, err
+	}
 	return candidates, info, nil
 }
 
@@ -100,18 +105,25 @@ func (p *Planner) Look(ctx context.Context, folder string, source string, unread
 // the deluxe edition of 27. Then the one its source names. With a guess of the
 // wider search among them a sure one goes first: only the first is imported.
 func Rank(candidates []model.Candidate, have, sure int) {
+	slices.SortStableFunc(candidates, ranked(candidates, have, sure))
+}
+
+// ranked is the order of Rank among these candidates. Equal editions lacking
+// a track come after a whole one, as do those only the sound told.
+func ranked(candidates []model.Candidate, have, sure int) func(a, b model.Candidate) int {
 	guessed := slices.ContainsFunc(candidates, func(c model.Candidate) bool { return c.Wide })
 	behind := func(c model.Candidate) int {
-		if guessed && !SureOne(c, sure) {
+		if guessed && !fits(c, sure) {
 			return 1
 		}
 		return 0
 	}
-	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
+	return func(a, b model.Candidate) int {
 		unscored := func(c model.Candidate) int { return min(len(c.Unscored), 1) }
 		off := func(c model.Candidate) int { return max(c.Tracks-have, have-c.Tracks) }
-		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(behind(a), behind(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)))
-	})
+		return cmp.Or(cmp.Compare(unscored(a), unscored(b)), cmp.Compare(behind(a), behind(b)), cmp.Compare(b.Match, a.Match), cmp.Compare(off(a), off(b)),
+			cmp.Compare(a.Missing, b.Missing), falseFirst(a.Untold, b.Untold))
+	}
 }
 
 // score scores each release against the folder's tags, each file as the
@@ -187,6 +199,10 @@ func lasting(err error) bool {
 }
 
 // SureOne says whether one release is sure.
-func SureOne(c model.Candidate, sure int) bool {
+func SureOne(c model.Candidate, sure int) bool { return !c.Tied && fits(c, sure) }
+
+// fits says whether a release matches well enough to be sure, a tie aside:
+// the order of candidates must not hang on a tie.
+func fits(c model.Candidate, sure int) bool {
 	return c.Unscored == "" && c.Missing == 0 && !c.Untold && !c.Wide && match.Sure(c.Match, sure)
 }

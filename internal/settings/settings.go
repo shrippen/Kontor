@@ -99,6 +99,8 @@ type Settings struct {
 	SearchAgain []time.Duration `yaml:"search_again"`
 	// ArtistLanguage says which name artists get on import, by country.
 	ArtistLanguage ArtistLanguage `yaml:"artist_language"`
+	// PreferRelease picks among editions that match equally well.
+	PreferRelease PreferRelease `yaml:"prefer_release"`
 	// Lyrics asks for the lyrics of each track on import; only sure ones are
 	// written (Y-01).
 	Lyrics bool `yaml:"lyrics"`
@@ -277,7 +279,7 @@ func defaultAgain() []time.Duration {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), PreferRelease: defaultPreferRelease(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
 	path := filepath.Join(configDir, FileName)
 
@@ -334,6 +336,9 @@ func (s Settings) check() error {
 		return err
 	}
 	if err := s.ArtistLanguage.check(); err != nil {
+		return err
+	}
+	if err := s.PreferRelease.check(); err != nil {
 		return err
 	}
 	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {

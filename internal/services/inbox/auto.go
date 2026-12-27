@@ -209,6 +209,17 @@ func isSure(f model.Found, sure int) bool {
 	return len(f.Candidates) > 0 && prepare.SureOne(f.Candidates[0], sure)
 }
 
+// isHit says whether a search ended in a release the owner only has to take or
+// choose: sure, or kept from it by a tie alone.
+func isHit(f model.Found, sure int) bool {
+	if len(f.Candidates) == 0 {
+		return false
+	}
+	best := f.Candidates[0]
+	best.Tied = false
+	return prepare.SureOne(best, sure)
+}
+
 // importOne imports one album as a release, or with its own tags when
 // release is empty. What fails on the album is stored as its problem;
 // ctx ending and a library that cannot be written stop the pass.
