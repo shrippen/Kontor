@@ -1764,3 +1764,76 @@ many.why.files: "eine Datei lässt sich nicht verschieben"
 many.why.onefolder: "auf dieser Platte sind alter und neuer Name derselbe Ordner"
 many.why.divided: "die Regeln teilen den Ordner auf mehrere Disc-Ordner, ohne Platz für"
 many.why.merged: "die Regeln legen mehrere seiner Ordner in einen, darunter"
+health.title: Gesundheit
+health.fine: Keine Warnungen.
+health.unmeasured: Kontor misst gerade zum ersten Mal.
+health.warnings: "%s Warnungen"
+health.warnings.one: "Eine Warnung"
+health.alert.low: "%s Laufwerke haben wenig Platz"
+health.alert.low.one: "Ein Laufwerk hat wenig Platz"
+health.alert.unchecked: "%s Ordner sind nicht prüfbar"
+health.alert.unchecked.one: "Ein Ordner ist nicht prüfbar"
+health.alert.scan: "%s Bibliotheken wurden nicht gelesen"
+health.alert.scan.one: "Eine Bibliothek wurde nicht gelesen"
+health.alert.backup: Die Sicherung der Datenbank ist zu alt
+health.alert.copy: Die Kopie der Datenbank im zweiten Ordner ist zu alt
+health.collection: Sammlung
+health.library: Bibliothek
+health.damaged: Beschädigt
+health.nocheck: nicht geprüft
+health.shut: Gesperrt
+health.scan: Gelesen
+health.scan.ok: gelungen
+health.scan.failed: gescheitert
+health.scan.counts: "%s Einträge, %s neu oder geändert, %s weg"
+health.never: noch nie
+health.storage: Speicher
+health.free: frei
+health.low: Unter 50 GB frei
+health.free.history: Freier Platz je Tag
+health.trash: Papierkorb
+health.trash.size: im Papierkorb
+health.trash.history: Größe des Papierkorbs je Tag
+health.nohistory: Der Verlauf erscheint ab dem zweiten Tag.
+health.place.library: Bibliothek
+health.place.inbox: Eingang
+health.place.trash: Papierkorb
+health.place.backup: Originale
+health.place.config: Datenbank
+health.place.copy: Zweite Sicherung
+health.state.missing: nicht vorhanden
+health.state.silent: nicht prüfbar, das Laufwerk antwortet nicht
+health.state.failed: nicht prüfbar
+health.outside: Andere Dienste
+health.service: Dienst
+health.answered: Antwort
+health.failed: Fehler
+health.outside.about: woher das stammt
+health.outside.text: Aus den Anfragen, die Kontor ohnehin stellt. Kontor fragt dafür nichts eigens an.
+health.service.musicbrainz: MusicBrainz
+health.service.coverart: Cover Art Archive
+health.service.lyrics: Liedtextquellen
+health.service.lastfm: Last.fm
+health.service.acoustid: AcoustID
+health.service.discogs: Discogs
+health.service.deezer: Deezer
+health.service.audible: Audible und Audnexus
+health.service.navidrome: Navidrome
+health.service.notify: Apprise
+health.problem.status: "Antwort %d"
+health.problem.timeout: keine Antwort in der Zeit
+health.problem.refused: Verbindung abgelehnt
+health.problem.host: Adresse nicht gefunden
+health.problem.certificate: Zertifikat nicht vertrauenswürdig
+health.problem.silent: keine brauchbare Antwort
+health.what: Was
+health.state: Stand
+health.notover: Änderungen, die nicht zu Ende sind
+health.unmade: Alben und Bücher, deren letzte Änderung scheiterte
+health.jobs: Heute gescheiterte Aufträge
+health.jobs.log: Näheres steht im Protokoll.
+health.backup: Letzte Sicherung der Datenbank
+health.copy: Letzte Kopie im zweiten Ordner
+health.backup.old: zu alt
+health.database: Datenbank
+health.memory: Die Datenbank liegt im Arbeitsspeicher und geht beim Neustart verloren

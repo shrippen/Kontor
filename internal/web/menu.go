@@ -63,6 +63,7 @@ var menuOf = map[string]menuEntry{
 	"doppelte":      menuUpkeep,
 	"schreibweisen": menuUpkeep,
 	"zugang":        menuUpkeep,
+	"gesundheit":    menuUpkeep,
 	"verlauf":       menuHistory,
 	"aenderung":     menuHistory,
 }
@@ -81,7 +82,7 @@ const barItems = 4
 // Folds says whether the page needs Kante's script: it folds what stands at the
 // side, or names its charts.
 func (v view) Folds() bool {
-	return slices.Contains([]string{"auswertung", "bibliothek", "wartung", "buchwartung"}, v.Page)
+	return slices.Contains([]string{"auswertung", "bibliothek", "wartung", "buchwartung", "gesundheit"}, v.Page)
 }
 
 // MusicUpkeep is what of the maintenance's number is the music's.
@@ -107,7 +108,7 @@ func (v view) Items() []menuItem {
 	}
 	add(menuInbox, "/eingang", v.Menu.Inbox.All)
 	add(menuNews, newsPath, v.Menu.News.All)
-	add(menuUpkeep, "/wartung", v.Menu.Upkeep.All)
+	add(menuUpkeep, "/wartung", v.Menu.Upkeep.All+v.Menu.Health.All)
 	add(menuHistory, historyPath, 0)
 	return out
 }

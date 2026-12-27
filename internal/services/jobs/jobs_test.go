@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -219,4 +220,19 @@ func TestStop(t *testing.T) {
 		t.Errorf("stopped, but %v", err)
 	}
 	q.Stop(kind, "nobody")
+}
+
+// A failed job is told, one that ends well is not.
+func TestOnFail(t *testing.T) {
+	q := jobs.New()
+	var told atomic.Int32
+	q.OnFail(func() { told.Add(1) })
+	serving(t, q)
+
+	add(t, q, "good", func(context.Context) error { return nil })
+	add(t, q, "bad", func(context.Context) error { return errors.New("no") })
+	until(t, func() bool { return !q.Busy(kind, "bad") })
+	if n := told.Load(); n != 1 {
+		t.Errorf("told %d times", n)
+	}
 }

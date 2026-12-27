@@ -23,6 +23,7 @@ type Counts struct {
 	News   model.Count            // releases that are out and not hidden
 	Upkeep model.Count            // albums, books and folders with a finding
 	Books  map[string]model.Count // of Upkeep the books, by library
+	Health model.Count            // warnings about the disks and Kontor itself
 }
 
 // Counter counts for one part of the program.
@@ -31,6 +32,7 @@ type Counter = func() (model.Count, error)
 // Sources are the services that count. Several for one number add up.
 type Sources struct {
 	Inbox, News, Upkeep []Counter
+	Health              []Counter
 	Books               func() (map[string]model.Count, error)
 
 	// Unsure names what the counts hang on that is not in the database.
@@ -52,13 +54,14 @@ type Service struct {
 	now    func() time.Time
 
 	inbox, news, upkeep number[model.Count]
+	health              number[model.Count]
 	books               number[map[string]model.Count]
 }
 
 // New returns the service; it counts when first asked.
 func New(pulse *repos.Pulse, from Sources) *Service {
 	return &Service{pulse: pulse, unsure: from.Unsure, now: time.Now, inbox: number[model.Count]{count: sum(from.Inbox)},
-		news: number[model.Count]{count: sum(from.News)}, upkeep: number[model.Count]{count: sum(from.Upkeep)}, books: number[map[string]model.Count]{count: from.Books}}
+		news: number[model.Count]{count: sum(from.News)}, upkeep: number[model.Count]{count: sum(from.Upkeep)}, health: number[model.Count]{count: sum(from.Health)}, books: number[map[string]model.Count]{count: from.Books}}
 }
 
 // sum makes one count of several.
@@ -98,6 +101,9 @@ func (s *Service) Counts(need Need) (out Counts, err error) {
 		return Counts{}, err
 	}
 	if out.Upkeep, err = s.upkeep.get(at, need, s.now); err != nil {
+		return Counts{}, err
+	}
+	if out.Health, err = s.health.get(at, need, s.now); err != nil {
 		return Counts{}, err
 	}
 	if out.Books, err = s.books.get(at, need, s.now); err != nil {

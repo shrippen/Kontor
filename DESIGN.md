@@ -37,6 +37,7 @@ Welche Seite zu welchem Punkt gehört, sagt `menuOf` in `internal/web/menu.go`.
 - Zahlen, für Musik und Hörbücher zusammen, bei 0 keine: Eingang = was dort wartet, Neues =
   erschienen und nicht ausgeblendet, Wartung = Alben, Bücher und Ordner mit Befund, jeder einmal.
   Die Seite dahinter nennt dieselbe Zahl, in ihre Teile zerlegt. Scheitert das Zählen, fehlen nur die Zahlen.
+  Bei „Wartung“ kommen die Warnungen von „Gesundheit“ dazu; die Wartung nennt sie beim Link dorthin.
 - „Nichts zu tun“ oder „nichts gefunden“ sagt eine Seite nur, wenn `Gaps` des Dienstes alles bekannt nennt.
 - Unter 640 px stehen vier Punkte unten, der Rest unter „Mehr“.
 
@@ -78,6 +79,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Diskografie** | Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
 | **Eintragen** | Drei Schritte: Quellen, Abweichungen (nur was nicht einig ist), Absenden; der fertige Eintrag steht daneben, alle Angaben zum Aufklappen |
 | **Wartung** | Musik und Hörbücher gleich, oben umschaltbar. Links die Befunde mit Zahl, darunter die Werkzeuge; rechts die Alben oder Bücher des Befunds. Was Kontor aufhält, steht im Kopf beider Seiten |
+| **Gesundheit** | Unter „Wartung“: Warnungen zuerst; Sammlung je Bibliothek, Speicher je Laufwerk und je Papierkorb mit Verlauf (eine Linie, Achse und Tooltip), andere Dienste, Kontor selbst |
 | **Ordner der Bibliothek** | Auffällige Ordner und Dateien zuerst, mit Etikett; darunter der Rest ohne |
 | **Pfadregeln** | Oben ein echtes Album: Ordner heute und mit diesen Regeln. Der Text der Regeln ist eingeklappt; Ausprobieren zeigt alt → neu |
 | **Geänderte Einträge** | Eine Zeile je Album: „Label: alt → neu“, ab der vierten Änderung eingeklappt; „MusicBrainz“ und „Ausblenden“ am Ende |

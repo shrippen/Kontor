@@ -112,6 +112,8 @@ Im Zeitfenster `check_hours` (Voreinstellung 02:00 bis 06:00) liest `kontor serv
 
 **Lautheit:** Auf der Albumseite („Lautheit berechnen“) oder unter „Wartung“ (Befund „Lautheit fehlt“, für alle) misst Kontor die Titel mit `ffmpeg`, zeigt je Album die Vorschau und schreibt erst auf Knopfdruck: ReplayGain zum Pegel `loudness_target`, für Opus R128 zu -23 LUFS; „Rückgängig“ im Verlauf.
 
+**Gesundheit:** „Wartung“, „Gesundheit“ zeigt beschädigte Dateien, gesperrte Ordner, den letzten Scan, den freien Platz je Laufwerk (Warnung unter 50 GB) und die Größe des Papierkorbs mit Verlauf, wann andere Dienste zuletzt geantwortet haben, hängende Änderungen und die letzte Sicherung der Datenbank. Gemessen wird stündlich; Warnungen zählen im Menü bei „Wartung“.
+
 **Doppelte Titel:** Im selben Zeitfenster nimmt `fpcalc` den Klang der ersten halben Minute jeder Datei auf, nur auf diesem Rechner, und vergleicht. Eine reine Tag-Änderung durch Kontor braucht keine neue Aufnahme. „Wartung“, „Doppelte Titel“ zeigt, was gleich klingt, auch in anderem Format oder mit anderen Tags; Gruppen lassen sich aus- und wieder einblenden, gelöscht wird nichts.
 
 Solange `kontor serve` läuft, legt Kontor einmal am Tag eine Kopie von `kontor.db` in `backups/` neben die Datei und behält die letzten sieben. Jede Kopie wird ganz gelesen und geprüft, bevor sie gilt; ein Fehler steht im Log. Die Klang-Fingerabdrücke fehlen darin; sie werden nach einer Wiederherstellung neu aufgenommen. Mit `database_copy` in `kontor.yaml` kommt die Kopie zusätzlich in einen zweiten Ordner, am besten auf einer anderen Platte; den Ordner muss es schon geben.
