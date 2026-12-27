@@ -116,7 +116,7 @@ func runKind(library string, deed change.Deed) string {
 	switch {
 	case library == model.MusicLibrary && deed == change.DeedMove:
 		return "albums" // books "move", albums are "albums"
-	case library == model.MusicLibrary && deed == change.DeedLyrics:
+	case library == model.MusicLibrary && (deed == change.DeedLyrics || deed == change.DeedRemove):
 		return string(deed)
 	case deed == change.DeedMove, deed == change.DeedText:
 		return string(deed)
@@ -230,6 +230,10 @@ func homeOf(e history.Entry) string {
 		stands, gone = gone, stands
 	}
 	switch e.Deed {
+	case change.DeedRemove:
+		if gone {
+			return e.Folder
+		}
 	case change.DeedTags, change.DeedLyrics, change.DeedText, change.DeedJoin:
 		return e.Folder
 	case change.DeedStore:

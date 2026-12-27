@@ -23,6 +23,7 @@ const hiddenQuery = "ausgeblendet"
 type doublesData struct {
 	library.Doubles
 	OfHidden   bool // the page lists the hidden groups
+	CanRemove  bool // albums that are there twice can be looked for
 	Back, More string
 }
 
@@ -38,7 +39,7 @@ func (s *server) doublesPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles}
+	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.library.CanBack()}
 	if start > 0 {
 		data.Back = base + "ab=" + strconv.Itoa(max(start-doublesShown, 0))
 	}

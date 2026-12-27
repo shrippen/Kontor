@@ -20,7 +20,9 @@ const (
 	ChangeMove   ChangeKind = "move"   // a book moved to another folder of its library
 	// ChangePicture puts pictures of an album or an artist in place (C-01, C-02, C-04).
 	ChangePicture ChangeKind = "picture"
-	ChangeUndo    ChangeKind = "undo"
+	// ChangeRemove puts an album that is there twice in the trash (Z-06).
+	ChangeRemove ChangeKind = "remove"
+	ChangeUndo   ChangeKind = "undo"
 )
 
 // ChangeOrigin says who asked for a change.
@@ -116,9 +118,50 @@ func (c Change) Retires() bool {
 	})
 }
 
+// DoubledMark is in the name of the folder of the trash a removed album goes to.
+const DoubledMark = "-doubled"
+
+// Removes says whether a change, or the one it undoes, only moves an album that
+// is there twice between the library and the trash.
+func (c Change) Removes() bool {
+	return len(c.Steps) > 0 && !slices.ContainsFunc(c.Steps, func(step Step) bool {
+		in, out := step.From, step.To
+		if in.Root == RootTrash {
+			in, out = out, in
+		}
+		folder, _, _ := strings.Cut(out.Rel, "/")
+		return step.Kind != StepMove || in.Root != RootLibrary || out.Root != RootTrash || !strings.Contains(folder, DoubledMark)
+	})
+}
+
+// Removed are the folders of the library a change that Removes takes its files
+// from, or brings them back to; none lies in another.
+//
+//	Ann/Fog/CD1/1.flac, Ann/Fog/CD1/Scans/a.jpg, Ann/Fog/CD2/1.flac
+//	─► Ann/Fog/CD1, Ann/Fog/CD2
+func (c Change) Removed() []string {
+	var folders []string
+	for _, step := range c.Steps {
+		place := step.From
+		if place.Root != RootLibrary {
+			place = step.To
+		}
+		folders = append(folders, path.Dir(place.Rel))
+	}
+	slices.Sort(folders)
+
+	var out []string
+	for _, folder := range slices.Compact(folders) {
+		if !slices.ContainsFunc(out, func(up string) bool { return strings.HasPrefix(folder, up+"/") }) {
+			out = append(out, folder)
+		}
+	}
+	return out
+}
+
 // ByFiles says whether the files alone decide if a change of this kind can be taken back:
-// it is of one book, and refused unless they lie as it left them.
-func (k ChangeKind) ByFiles() bool { return k == ChangeMove || k == ChangeText }
+// it is of one book or album, and refused unless they lie as it left them.
+func (k ChangeKind) ByFiles() bool { return k == ChangeMove || k == ChangeText || k == ChangeRemove }
 
 // Route is the folder a book leaves and the one it goes to, for a change that
 // Moves: an undo goes the other way.

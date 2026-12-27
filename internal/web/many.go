@@ -99,6 +99,7 @@ type manyData struct {
 	Ask         *question
 	StandsCount int // changes of the run that can be taken back
 	Moving      []movedAlbum
+	Twins       []pairRow      // of a search for albums that are there twice
 	Left        []library.Skip // of the albums left out of a preview
 	MoreLeft    int
 	Unfinished  library.Unfinished
@@ -120,11 +121,12 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 	data := manyData{Many: now, Can: s.library.CanBack(), Seen: now.Done + len(now.Skipped)}
 	data.Top = now.Alike[:min(len(now.Alike), manyRows)]
 	data.MoreAlike = len(now.Alike) - len(data.Top)
-	data.Parts = (max(len(now.Albums), len(now.Moves)) + manyRows - 1) / manyRows
+	data.Parts = (max(len(now.Albums), len(now.Moves), len(now.Pairs)) + manyRows - 1) / manyRows
 	page, back, more := turn(params, pageField, data.Parts)
 	data.Before, data.After = back, more
 	data.Page = partOf(now.Albums, page)
 	data.Moving = movedAlbums(partOf(now.Moves, page))
+	data.Twins = pairRows(now.Pairs, page)
 	data.Left = now.Skipped[:min(len(now.Skipped), manyRows)]
 	data.MoreLeft = len(now.Skipped) - len(data.Left)
 	var err error
@@ -221,6 +223,10 @@ func (s *server) manyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+manyStop, s.stopMany)
 	mux.HandleFunc("POST "+manyBack, s.takeMany)
 	mux.HandleFunc("GET "+manyState, s.manyProgress)
+
+	// Removing albums that are there twice (twice.go) goes through the same run.
+	mux.HandleFunc("POST "+twiceAskPath, s.askTwice)
+	mux.HandleFunc("POST "+twiceRunPath, s.removeTwice)
 
 	// Moving albums (move.go) goes through the same run.
 	s.moveRoutes(mux)

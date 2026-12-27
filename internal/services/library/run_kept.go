@@ -18,8 +18,8 @@ import (
 // errNoTasker means tasks came with Data that nobody makes them from.
 var errNoTasker = errors.New("nothing makes these tasks")
 
-// keptRun is a run as the journal keeps it; one of Albums, Discs, Tasks and
-// Back says what it does. Folder and file names are bytes: they need not be
+// keptRun is a run as the journal keeps it; one of Albums, Discs, Tasks, Twice
+// and Back says what it does. Folder and file names are bytes: they need not be
 // UTF-8.
 type keptRun struct {
 	Purpose   Purpose     `json:"purpose"`
@@ -32,6 +32,16 @@ type keptRun struct {
 	Discs     []keptDisc  `json:"discs,omitempty"`
 	Tasks     []keptTask  `json:"tasks,omitempty"`
 	Back      []keptBack  `json:"back,omitempty"`
+	Twice     []keptTwice `json:"twice,omitempty"`
+}
+
+// keptTwice is an album to remove, and the one that stays.
+type keptTwice struct {
+	Title      string   `json:"title"`
+	Gone       [][]byte `json:"gone"`
+	GoneStamp  string   `json:"gone_stamp"`
+	Stays      [][]byte `json:"stays"`
+	StaysStamp string   `json:"stays_stamp"`
 }
 
 // keptAlbum is an album of a preview of tags.
@@ -102,6 +112,9 @@ func (s *Service) tasksOf(kept keptRun) ([]task, error) {
 	before := s.madeBy(kept.Run)
 	if kept.Discs != nil {
 		return s.loudTasks(kept, before), nil
+	}
+	if kept.Twice != nil {
+		return s.removeTasks(kept, before), nil
 	}
 
 	of := s.taskers[kept.Purpose]

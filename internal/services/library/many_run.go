@@ -172,6 +172,12 @@ func (s *Service) HalfBack() (run int64, stand []model.Change, err error) {
 	return run, ofEachAlbum(stand), err
 }
 
+// goesAlone says whether a change of a run is of an album as a whole: a move
+// goes folder by folder, a removal takes all discs.
+func goesAlone(kind model.ChangeKind) bool {
+	return kind == model.ChangeMove || kind == model.ChangeRemove
+}
+
 // ofEachAlbum keeps the newest change of each album, whatever its discs, under
 // the folder of the album. Moves stay apart: they go folder by folder.
 //
@@ -179,7 +185,7 @@ func (s *Service) HalfBack() (run int64, stand []model.Change, err error) {
 func ofEachAlbum(changes []model.Change) []model.Change {
 	var folders []string
 	for _, made := range changes {
-		if made.Kind != model.ChangeMove {
+		if !goesAlone(made.Kind) {
 			folders = append(folders, made.Folder)
 		}
 	}
@@ -193,7 +199,7 @@ func ofEachAlbum(changes []model.Change) []model.Change {
 	var out []model.Change
 	told := map[string]bool{}
 	for _, made := range changes {
-		if made.Kind == model.ChangeMove {
+		if goesAlone(made.Kind) {
 			out = append(out, made)
 			continue
 		}
@@ -236,7 +242,7 @@ func (s *Service) AskBack(run int64) error {
 
 	s.many.mu.Lock()
 	defer s.many.mu.Unlock()
-	kept := keptRun{Purpose: ForBack, Run: run, Apart: !slices.ContainsFunc(stand, func(c model.Change) bool { return c.Kind != model.ChangeMove })}
+	kept := keptRun{Purpose: ForBack, Run: run, Apart: !slices.ContainsFunc(stand, func(c model.Change) bool { return !goesAlone(c.Kind) })}
 	for _, made := range stand {
 		kept.Back = append(kept.Back, keptBack{ID: made.ID, Folder: []byte(made.Folder)})
 	}
@@ -280,7 +286,7 @@ func (s *Service) startRun(now Many, tasks []task, data []byte) error {
 // started begins the count of a run; the caller holds m.mu.
 func (m *many) started(now Many, tasks []task) {
 	m.now = now
-	m.apart = now.Purpose == ForMove
+	m.apart = now.Purpose == ForMove || now.Purpose == ForTwice
 	m.left = map[string]int{}
 	for _, one := range tasks {
 		m.left[one.folder]++

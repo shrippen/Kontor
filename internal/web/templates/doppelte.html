@@ -4,6 +4,7 @@
 <div class="stack">
 {{if not .CanCompare}}<p class="callout callout-warn" role="status">{{t $l "doubles.noprogram"}}</p>{{end}}
 {{if lt .Printed .Files}}<div><p>{{t $l "doubles.printed" (num $l .Printed) (num $l .Files)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Printed .Files}}%"></i></div></div>{{end}}
+{{if and .CanRemove (not .OfHidden) .Total}}<form class="btn-row" method="post" action="/wartung/doppelte/alben"><button class="btn btn-outline btn-sm">{{t $l "twice.look"}}</button></form>{{end}}
 {{range .Groups}}<section>
   {{if .Sampler}}<p><span class="pill" data-state="off">{{t $l "doubles.sampler"}}</span></p>{{end}}
   <div class="table-wrap"><table class="table cards-sm">

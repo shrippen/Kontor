@@ -105,6 +105,8 @@ type Many struct {
 	Moved     int     // albums the path rules would want elsewhere
 
 	Moves   []AlbumMove // of ForMove, instead of Albums
+	Pairs   []Pair      // of ForTwice, instead of Albums
+	Unsure  []Unsure    // albums there twice of which none is proposed
 	Movable []string    // of a run of tags: the albums the rules now want elsewhere
 }
 
@@ -263,6 +265,7 @@ func (m *many) planned(id int64, plan Many, err error) {
 	m.now.Stage, m.now.Albums, m.now.Alike, m.now.Unchanged = StagePlanned, plan.Albums, plan.Alike, plan.Unchanged
 	m.now.Changed, m.now.Moved = plan.Changed, plan.Moved
 	m.now.Moves, m.now.Skipped = plan.Moves, plan.Skipped
+	m.now.Pairs, m.now.Unsure = plan.Pairs, plan.Unsure
 	m.now.Total = len(plan.Albums) + len(plan.Moves)
 	if err != nil {
 		m.now.Err = err.Error()

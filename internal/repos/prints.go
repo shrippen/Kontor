@@ -176,3 +176,28 @@ func (r *Albums) ShowDouble(key string) error {
 	_, err := r.db.Exec("DELETE FROM doubles_hidden WHERE key = ?", key)
 	return err
 }
+
+// Songs returns every audio file of the library, by folder and name, with
+// whether there is a print of it as it is now.
+func (r *Albums) Songs() ([]model.SongFile, error) {
+	rows, err := r.db.Query(`SELECT t.folder, t.name, t.codec, t.bitrate, t.sample_rate, t.bit_depth, t.length_ms, t.lyrics, t.problem,
+		f.size, f.changed, EXISTS (SELECT 1 FROM prints p WHERE ` + samePrint + ` AND length(p.items) > 0)
+		FROM tracks t JOIN files f ON f.folder = t.folder AND f.name = t.name ORDER BY t.folder, t.name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []model.SongFile
+	for rows.Next() {
+		var s model.SongFile
+		var ms, changed int64
+		if err := rows.Scan(&s.Folder, &s.Name, &s.Codec, &s.Bitrate, &s.SampleRate, &s.BitDepth, &ms, &s.Lyrics, &s.Problem,
+			&s.Size, &changed, &s.Printed); err != nil {
+			return nil, err
+		}
+		s.Length, s.Changed = time.Duration(ms)*time.Millisecond, time.Unix(0, changed)
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

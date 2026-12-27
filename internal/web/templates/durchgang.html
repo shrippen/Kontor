@@ -18,6 +18,8 @@
   {{if eq .Stage "running"}}<form method="post" action="/durchgang/stopp"><button class="btn btn-outline btn-sm">{{t $l "many.stop"}}</button></form>{{end}}
 </section>
 <script src="/static/kontor.js" defer></script>
+{{else if and (eq .Stage "planned") (eq .Purpose "twice")}}
+{{template "twice-preview" (list $l .)}}
 {{else if and (eq .Stage "planned") (eq .Purpose "move")}}
 {{template "move-preview" (list $l .)}}
 {{else if eq .Stage "planned"}}
@@ -38,7 +40,7 @@
 {{else}}{{if not .Err}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}{{end}}
 {{else}}
 <section class="callout{{if or .Err .Skipped .Stopped}} callout-warn{{end}}">
-  <p>{{if eq .Purpose "back"}}{{t $l "many.back.sum" (num $l .Done) (num $l .Total)}}{{else if eq .Purpose "move"}}{{t $l "move.sum" (num $l .Done) (num $l .Total)}}{{else}}{{t $l "many.sum" (num $l .Done) (num $l .Total)}}{{end}}</p>
+  <p>{{if eq .Purpose "back"}}{{t $l "many.back.sum" (num $l .Done) (num $l .Total)}}{{else if eq .Purpose "move"}}{{t $l "move.sum" (num $l .Done) (num $l .Total)}}{{else if eq .Purpose "twice"}}{{t $l "twice.sum" (num $l .Done) (num $l .Total)}}{{else}}{{t $l "many.sum" (num $l .Done) (num $l .Total)}}{{end}}</p>
   {{if .Err}}<p>{{t $l "history.refused" .Err}}</p>{{else if .Stopped}}<p>{{t $l "many.stopped"}}</p>{{end}}
   {{if .Skipped}}<details class="fold" open><summary>{{t $l "care.fix.skipped" (num $l (len .Skipped))}}</summary>
     <ul class="reasons">{{range .Skipped}}{{template "left-out" (list $l .)}}{{end}}</ul></details>{{end}}
@@ -83,4 +85,53 @@
 </tbody></table></div>
 {{template "beside-pages" (list $l (dict "Parts" .Parts "Back" .Before "More" .After))}}
 {{else}}{{if not .Err}}<p class="callout">{{t $l "move.none"}}</p>{{end}}{{end}}
+{{end}}{{end}}
+
+{{/* twice-preview compares each album that is there twice with the one that holds it: (language, data). */}}
+{{define "twice-preview"}}{{$l := index . 0}}{{with index . 1}}
+{{if .Err}}<p class="callout callout-warn">{{t $l "history.refused" .Err}}</p>{{end}}
+{{if .Twins}}<p class="sub">{{many $l "twice.found" (len .Pairs)}} {{t $l "twice.hint"}}</p>
+<form class="stack" method="post" action="/durchgang/doppelte"><input type="hidden" name="change" value="{{.ID}}">
+{{range $pair := .Twins}}<section>
+  <h2 class="h-label">{{.Gone.Title}}</h2>
+  <p class="sub">{{if .Ahead}}<span class="pill" data-state="ok">{{t $l "twice.proposal"}}</span> {{end}}{{t $l (print "twice.why." .Why)}}</p>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><td></td><th>{{t $l (print "twice.side." (or (and .Ahead "goes") "one"))}}</th><th>{{t $l (print "twice.side." (or (and .Ahead "stays") "two"))}}</th></tr></thead>
+    <tbody>
+    {{template "twice-row" (list $l "twice.folder" .Gone .Stays "folder")}}
+    {{template "twice-row" (list $l "upkeep.format" .Gone .Stays "format")}}
+    {{template "twice-row" (list $l "doubles.bitrate" .Gone .Stays "bitrate")}}
+    {{template "twice-row" (list $l "col.length" .Gone .Stays "length")}}
+    {{template "twice-row" (list $l "twice.tracks" .Gone .Stays "tracks")}}
+    {{template "twice-row" (list $l "twice.year" .Gone .Stays "year")}}
+    {{template "twice-row" (list $l "twice.alone" .Gone .Stays "alone")}}
+    </tbody></table></div>
+  <fieldset class="plain"><legend class="field-label">{{t $l "twice.choose" .Gone.Title}}</legend><div class="entry-options">
+    <label class="entry-option"><span class="entry-from"><input type="radio" name="paar{{.Index}}" value="gehen"> {{t $l "twice.remove" (index .Gone.Folders 0)}}</span></label>
+    {{if .Either}}<label class="entry-option"><span class="entry-from"><input type="radio" name="paar{{.Index}}" value="tauschen"> {{t $l "twice.remove" (index .Stays.Folders 0)}}</span></label>{{end}}
+    <label class="entry-option"><span class="entry-from"><input type="radio" name="paar{{.Index}}" value=""> {{t $l "twice.both"}}</span></label>
+  </div></fieldset>
+</section>{{end}}
+  <p class="sub">{{t $l "twice.page"}}</p>
+  <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "twice.go"}}</button></div>
+</form>
+{{template "beside-pages" (list $l (dict "Parts" .Parts "Back" .Before "More" .After))}}
+{{else}}{{if not .Err}}<p class="callout">{{t $l "twice.none"}}</p>{{end}}{{end}}
+{{with .Unsure}}<details class="fold"><summary>{{t $l "twice.unsure" (num $l (len .))}}</summary><ul class="reasons">{{range .}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a> · <a href="{{albumURL .Other}}">{{.Other}}</a>: {{t $l (print "twice.bar." .Why)}}</li>{{end}}</ul></details>{{end}}
+{{end}}{{end}}
+
+{{/* twice-row is one property of both albums: (language, label, gone, stays, what, proposed). */}}
+{{define "twice-row"}}{{$l := index . 0}}{{$what := index . 4}}<tr><th scope="row">{{t $l (index . 1)}}</th>
+  <td>{{template "twice-cell" (list $l (index . 2) $what)}}</td>
+  <td>{{template "twice-cell" (list $l (index . 3) $what)}}</td></tr>{{end}}
+
+{{/* twice-cell is a property of an album: (language, side, what). */}}
+{{define "twice-cell"}}{{$l := index . 0}}{{$what := index . 2}}{{with index . 1}}
+{{if eq $what "folder"}}{{range .Folders}}<a class="path-move" href="{{albumURL .}}">{{.}}</a><br>{{end}}<small>{{.Artist}}{{if .Compilation}} · {{t $l "twice.sampler"}}{{end}}</small>
+{{else if eq $what "format"}}{{range $i, $c := .Codecs}}{{if $i}}, {{end}}{{format $l $c}}{{end}}{{if .BitDepth}} · {{.BitDepth}} bit{{end}}{{if .SampleRate}} · {{.SampleRate}} Hz{{end}}
+{{else if eq $what "bitrate"}}{{.Bitrate}} kbit/s
+{{else if eq $what "length"}}{{clock .Length}}
+{{else if eq $what "tracks"}}{{num $l .Tracks}}
+{{else if eq $what "year"}}{{if .Year}}{{.Year}}{{else}}–{{end}}
+{{else}}{{if .Cover}}{{t $l "twice.only.cover"}}<br>{{end}}{{with .Lyrics}}{{many $l "twice.only.lyrics" .}}<br>{{end}}{{with .Kept}}{{t $l "twice.only.kept"}} {{range $i, $tag := .}}{{if $i}}, {{end}}{{tagLabel $l $tag}}{{end}}<br>{{end}}{{with .Rated}}{{many $l "twice.only.rated" .}}<br>{{end}}{{with .Others}}{{many $l "twice.only.others" .}}<br>{{end}}{{if not (or .Cover .Lyrics .Kept .Rated .Others)}}–{{end}}{{end}}
 {{end}}{{end}}

@@ -121,6 +121,21 @@ type Print struct {
 	Items        []uint32      // Chromaprint, one per 0.12 s or so
 }
 
+// SongFile is an audio file of the library as the search for albums that are
+// there twice sees it (Z-06).
+type SongFile struct {
+	Folder, Name         string
+	Codec                string
+	Bitrate              int // kbit/s
+	SampleRate, BitDepth int
+	Length               time.Duration
+	Lyrics               LyricsKind
+	Problem              string // why it cannot be read, or ""
+	Size                 int64
+	Changed              time.Time
+	Printed              bool // there is a fingerprint of it as it is
+}
+
 // DoubleList says which groups of doubles are meant.
 type DoubleList int
 
