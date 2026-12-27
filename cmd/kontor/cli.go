@@ -87,11 +87,11 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return nil
 	case "healthcheck":
 		// Docker asks every few seconds: leave the database alone.
-		set, err := settings.Load(configDir())
+		listen, err := settings.ListenOf(configDir())
 		if err != nil {
 			return err
 		}
-		return healthy(ctx, set.Listen)
+		return healthy(ctx, listen)
 	case "restore":
 		// Before the database is opened: it may be damaged or gone.
 		return restore(out, args[1:], time.Now())
