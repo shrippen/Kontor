@@ -8,17 +8,17 @@ import (
 	"sync"
 )
 
-// While something plays, player.js fetches the pages itself and swaps their
+// While something plays, swap.js fetches the pages itself and swaps their
 // content, so that the sound goes on.
 const (
-	// swapHeader marks a request of player.js.
+	// swapHeader marks a request of swap.js.
 	swapHeader = "X-Kontor-Swap"
 	// movedHeader names where a redirect of such a request leads. fetch would
 	// follow it by itself and drop the "#..." of the address.
 	movedHeader = "X-Kontor-Moved"
 )
 
-// swappable turns a redirect of player.js into an empty answer that names the
+// swappable turns a redirect of swap.js into an empty answer that names the
 // address, which the script then fetches.
 func swappable(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -57,7 +57,7 @@ func (m *redirected) Write(p []byte) (int, error) {
 // Unwrap lets http.ResponseController reach the connection.
 func (m *redirected) Unwrap() http.ResponseWriter { return m.ResponseWriter }
 
-// build names this version of the pages: player.js swaps in only pages of the
+// build names this version of the pages: swap.js swaps in only pages of the
 // same one, as their scripts and markup belong together.
 var build = sync.OnceValue(func() string {
 	sum := sha256.New()

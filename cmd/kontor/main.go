@@ -100,7 +100,7 @@ func (a *app) serve(ctx context.Context) error {
 
 	tell := a.tellNavidrome(ctx)
 	for _, work := range []func(context.Context){
-		a.fetch.Serve, a.noteCut, a.backup, a.measure, a.rescan, a.checkSound, a.findDoubles, a.checkRevised,
+		a.fetch.Serve, a.noteCut, a.backup, a.measure, a.rescan, a.checkSound, a.findDoubles, a.findFakes, a.checkRevised,
 		a.watchInbox, a.books.Watch, a.work, a.workBooks, a.words.Serve, a.sweeps.Serve, a.artists.Run,
 		a.pictureLooks.Serve, a.trashLooks.Serve, a.askMachine, a.report,
 	} {

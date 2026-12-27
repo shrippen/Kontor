@@ -140,7 +140,7 @@ const pause = 2 * stopWait
 
 // Whoever pauses loses none of the sound, though ffmpeg has ended meanwhile.
 func TestPlayPausedReader(t *testing.T) {
-	const size = 80_000 // more than one read, the rest fits the pipe
+	const size = 60_000 // more than one read, the rest fits the pipe
 	p := NewPlayer(fake(t, "head -c "+strconv.Itoa(size)+" /dev/zero"))
 	out := &pausing{}
 	if err := p.Play(context.Background(), "/x.wma", 0, out); err != nil {
@@ -153,7 +153,7 @@ func TestPlayPausedReader(t *testing.T) {
 
 // A child that keeps the output open does not keep a broken off play alive.
 func TestPlayChildHoldsOn(t *testing.T) {
-	p := NewPlayer(fake(t, "printf x; sleep 30 & wait"))
+	p := NewPlayer(fake(t, "sleep 30 & printf x; wait"))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := start(t, p, ctx)
 	cancel()
