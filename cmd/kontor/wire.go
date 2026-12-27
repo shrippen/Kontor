@@ -194,8 +194,6 @@ func open() (*app, error) {
 	runs := jobs.New()
 	lib.UseRuns(repos.NewChanges(d), runs)
 	lib.UseAnswers(repos.NewAnswers(d))
-	trashLooks := jobs.New()
-	changeLog.UseCounts(trashLooks)
 	measures, follows := jobs.New(), jobs.New()
 	artists.UseJobs(follows)
 	useLoudness(lib, set, rules.Tags, measures)
@@ -205,7 +203,7 @@ func open() (*app, error) {
 	out := &app{
 		libraries:    libraries,
 		pictureLooks: wirePictures(d, lib, set),
-		trashLooks:   trashLooks,
+		trashLooks:   countTrash(changeLog),
 
 		set:        set,
 		config:     dir,
@@ -347,6 +345,13 @@ func wireLibrary(d *sql.DB, dir string, folders files.Folders, rules *paths.Rule
 	lib.UseChanges(changes, queue)
 	changes.OnApplied(lib.Changed)
 	return lib
+}
+
+// countTrash returns the queue that looks what lies in the trashes.
+func countTrash(changeLog *history.Service) *jobs.Queue {
+	looks := jobs.New()
+	changeLog.UseCounts(looks)
+	return looks
 }
 
 // wirePictures lets the owner choose covers and artist pictures, and returns
