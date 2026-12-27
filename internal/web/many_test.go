@@ -365,3 +365,39 @@ func TestLoudSample(t *testing.T) {
 		t.Error("a sample beside one that waits:", page)
 	}
 }
+
+// While a sample of a move waits to go on, its rest is neither offered nor
+// written: it would take the place of what waits.
+func TestMoveSampleRest(t *testing.T) {
+	w := manyAlbums(t)
+	for _, title := range []string{"A", "B", "C", "D"} {
+		testkit.Audio(t, filepath.Join(w.dir, "Ann/[2001] "+title, "1.flac"),
+			model.Tags{"ALBUM": {title}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}, "DATE": {"2001"}})
+	}
+	if _, err := w.lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	postLocation(t, w.server, "/auswahl", url.Values{"alle": {"dazu"}})
+	preview := w.move(t, url.Values{"wahl": {"1"}})
+	id := previewID.FindStringSubmatch(preview)[1]
+	postLocation(t, w.server, "/durchgang/schreiben", url.Values{"change": {id}, "probe": {"1"}})
+	inOrder(t, w.stage(t, library.StageDone), "Umgezogen: 5 von 5 Alben", "Die übrigen 2 ändern")
+
+	// As a stopped sample leaves it.
+	if err := w.moves.SetMoves([]model.Relocating{{Run: 1, Folder: "Ann/[2001] Gone", State: model.MoveWaiting}}); err != nil {
+		t.Fatal(err)
+	}
+	_, page := get(t, w.server, "/durchgang", "de")
+	inOrder(t, page, "Ein Umzug ist unterbrochen")
+	if strings.Contains(page, "/durchgang/rest") {
+		t.Error("the rest is offered:", page)
+	}
+	postLocation(t, w.server, "/durchgang/rest", url.Values{"change": {id}})
+	if got := w.lib.Many(); got.Run != 1 || got.Remaining.Albums != 2 {
+		t.Errorf("the rest was written: %+v", got)
+	}
+
+	postLocation(t, w.server, "/umzug/verwerfen", nil)
+	_, page = get(t, w.server, "/durchgang", "de")
+	inOrder(t, page, "Die übrigen 2 ändern")
+}

@@ -44,7 +44,7 @@ func (s *Service) AskLoudSample() error { return s.askLoudWrite(sampleOnly) }
 func (s *Service) CanLoudSample() bool {
 	whole, _ := s.readyDiscs()
 	in, _ := sampleOf(whole.folders())
-	return in != nil && s.many != nil && s.Many().Remaining.Purpose != ForLoud
+	return in != nil && s.many != nil && s.Many().Remaining.Albums == 0
 }
 
 // readyDiscs are the previews that wait, and how the page lists their albums.
@@ -89,8 +89,9 @@ func (s *Service) askLoudWrite(how share) error {
 	}
 	var rest *remainder
 	if how == sampleOnly {
-		// A second click would else try the next albums.
-		ok := m.rest == nil || m.rest.Purpose != ForLoud
+		// One rest is kept: a second click would else try the next albums, and
+		// that of another sample would be lost.
+		ok := m.rest == nil
 		if ok {
 			whole, rest, ok = whole.trial(named)
 		}
@@ -98,13 +99,17 @@ func (s *Service) askLoudWrite(how share) error {
 			return ErrNoEdit
 		}
 	}
+	// Writing all leaves what another sample left.
+	if how == everyAlbum && m.rest != nil && m.rest.Purpose != ForLoud {
+		rest = m.rest
+	}
 	run, err := m.log.NextRun()
 	if err != nil {
 		return err
 	}
 	m.queue.Stop(askPlan, "")
 	m.plans++
-	if rest != nil {
+	if how == sampleOnly {
 		rest.ID = m.plans
 	}
 	return s.startWrite(whole, run, rest)

@@ -1,8 +1,10 @@
 package library
 
 import (
+	"maps"
+	"slices"
+
 	"kontor/internal/checks"
-	"kontor/internal/model"
 )
 
 // A preview over many albums may be tried on its first few, as they are listed;
@@ -11,8 +13,9 @@ import (
 //	preview ─► AskSample ─► an ordinary run over the first SampleSize albums
 //	        └► the others wait ─► AskRest ─► a run of its own, as previewed
 //
-// The others are in memory, as the preview is: a restart or a new preview
-// forgets them.
+// Albums of the sample that a run of tags did not get to wait with the others;
+// those of a move wait to go on, previews of loudness on their page. The others
+// are in memory, as the preview is: a restart or a new preview forgets them.
 
 // SampleSize is how many albums a run is tried on.
 const SampleSize = 5
@@ -30,7 +33,8 @@ type toWrite struct {
 	purpose   Purpose
 	unchanged int
 	albums    []Planned
-	moves     []model.Relocating
+	moves     []AlbumMove
+	held      map[string]string // of moves: folder → the other spelling it would meet
 	discs     []keptDisc
 	tried     []Tried // the albums of a sample
 }
@@ -56,6 +60,9 @@ type Remainder struct {
 type remainder struct {
 	Remainder
 	write toWrite
+
+	run    int64     // of the sample
+	sample []Planned // of tags: what it was to write
 }
 
 // sampleOf are the folders of the first albums of a list, and how many albums
@@ -120,14 +127,15 @@ func (p toWrite) trial(named func(folder string) Tried) (first toWrite, rest *re
 	}
 	first, other := p, p
 	first.albums, other.albums = cut(p.albums, in, func(one Planned) string { return one.Folder })
-	first.moves, other.moves = cut(p.moves, in, func(one model.Relocating) string { return one.Folder })
+	first.moves, other.moves = cut(p.moves, in, func(one AlbumMove) string { return one.Folder })
 	first.discs, other.discs = cut(p.discs, in, func(one keptDisc) string { return string(one.Folder) })
 
 	for _, album := range checks.Together(first.folders()) {
 		first.tried = append(first.tried, named(album.Folders[0]))
 	}
 	other.tried = nil
-	return first, &remainder{Remainder: Remainder{Albums: left, Purpose: p.purpose}, write: other}, true
+	rest = &remainder{Remainder: Remainder{Albums: left, Purpose: p.purpose}, write: other, sample: first.albums}
+	return first, rest, true
 }
 
 // previewed is the whole preview that waits, and how the page lists its albums;
@@ -138,11 +146,90 @@ func (m *many) previewed() (toWrite, func(string) Tried) {
 	for _, one := range m.now.Albums {
 		named[one.Folder] = Tried{Folder: []byte(one.Folder), Title: one.Title}
 	}
-	for i, move := range m.now.Moves {
-		out.moves = append(out.moves, model.Relocating{Seq: i, Folder: move.Folder, Title: move.Title, Stamp: move.stamp, State: model.MoveWaiting})
+	out.moves = m.now.Moves
+	for _, move := range m.now.Moves {
 		named[move.Folder] = Tried{Folder: []byte(move.Folder), To: []byte(move.To), Title: move.Title}
 	}
 	return out, func(folder string) Tried { return named[folder] }
+}
+
+// settle names of a sample that ended only what it tried: a folder of which
+// nothing was done or left out was not. Its albums of tags join the rest.
+//
+//	Ann/A done, Ann/B not got to ─► A is tried, B waits
+func (m *many) settle() {
+	if len(m.now.Tried) == 0 {
+		return
+	}
+	untried := map[string]bool{}
+	for folder, left := range m.left {
+		skipped := slices.ContainsFunc(m.now.Skipped, func(one Skip) bool { return one.Folder == folder })
+		untried[folder] = left > 0 && !skipped
+	}
+
+	// An album begun on one disc is named.
+	begun := map[string]bool{}
+	for _, album := range checks.Together(slices.Collect(maps.Keys(m.left))) {
+		if !slices.ContainsFunc(album.Folders, func(f string) bool { return !untried[f] }) {
+			continue
+		}
+		for _, folder := range album.Folders {
+			begun[folder] = true
+		}
+	}
+	m.now.Tried = slices.DeleteFunc(slices.Clone(m.now.Tried), func(one Tried) bool { return !begun[string(one.Folder)] })
+	m.giveBack(untried)
+}
+
+// giveBack puts the albums of tags the sample did not try before the rest.
+func (m *many) giveBack(untried map[string]bool) {
+	rest := m.rest
+	if rest == nil || rest.run != m.now.Run || rest.Purpose != m.now.Purpose {
+		return
+	}
+	back, _ := cut(rest.sample, untried, func(one Planned) string { return one.Folder })
+	rest.sample = nil
+	rest.write.albums = append(back, rest.write.albums...)
+	rest.Albums = len(checks.Together(rest.write.folders()))
+}
+
+// held are the moves of a part of a preview that would leave one folder in two
+// spellings without the others, each with the other one.
+func (m *mover) held(moves []AlbumMove) map[string]string {
+	check := Many{Moves: slices.Clone(moves)}
+	m.spelled(&check)
+	out := map[string]string{}
+	for _, one := range check.Skipped {
+		out[one.Folder] = one.Other
+	}
+	return out
+}
+
+// sampleStands says whether the moves of the sample may be made alone.
+func (m *mover) sampleStands(moves []AlbumMove) bool {
+	in, _ := sampleOf(toWrite{moves: moves}.folders())
+	first, _ := cut(moves, in, func(one AlbumMove) string { return one.Folder })
+	return len(m.held(first)) == 0
+}
+
+// restHeld is held for the rest that waits under this number, as the folders
+// are now: its sample may have been taken back.
+func (s *Service) restHeld(id int64) (map[string]string, error) {
+	var moves []AlbumMove
+	s.many.mu.Lock()
+	if rest := s.many.rest; rest != nil && rest.ID == id {
+		moves = rest.write.moves
+	}
+	s.many.mu.Unlock()
+	if len(moves) == 0 {
+		return nil, nil
+	}
+
+	m, err := s.newMover()
+	if err != nil {
+		return nil, err
+	}
+	return m.held(moves), nil
 }
 
 // startWrite queues the run over these and keeps what is left, if any; the caller
@@ -173,6 +260,10 @@ func (s *Service) AskRest(id int64) error {
 	if err != nil {
 		return err
 	}
+	held, err := s.restHeld(id)
+	if err != nil {
+		return err
+	}
 	m := s.many
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -191,15 +282,20 @@ func (s *Service) AskRest(id int64) error {
 	if err != nil {
 		return err
 	}
-	return s.startWrite(rest.write, run, nil)
+	write := rest.write
+	write.held = held
+	return s.startWrite(write, run, nil)
 }
 
-// dropRest forgets what a sample left: another preview takes its place.
-func (s *Service) dropRest() {
+// dropLoudRest forgets what a sample of loudness left: a new measuring takes its
+// place. What another sample left stays.
+func (s *Service) dropLoudRest() {
 	if s.many == nil {
 		return
 	}
 	s.many.mu.Lock()
 	defer s.many.mu.Unlock()
-	s.many.rest = nil
+	if s.many.rest != nil && s.many.rest.Purpose == ForLoud {
+		s.many.rest = nil
+	}
 }

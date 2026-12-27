@@ -105,18 +105,21 @@ func (s *Service) askShown(id int64, how share) error {
 	if m.now.Stage != StagePlanned || m.now.ID != id || len(m.now.Albums)+len(m.now.Moves) == 0 {
 		return ErrNoEdit
 	}
+	if how == sampleOnly && !m.now.CanSample {
+		return ErrNoEdit
+	}
 	whole, named := m.previewed()
 	var rest *remainder
 	if how == sampleOnly {
-		ok := false
-		if whole, rest, ok = whole.trial(named); !ok {
-			return ErrNoEdit
-		}
+		whole, rest, _ = whole.trial(named) // it can: CanSample
 		rest.ID = id
 	}
 	run, err := m.log.NextRun()
 	if err != nil {
 		return err
+	}
+	if rest != nil {
+		rest.run = run
 	}
 	return s.startWrite(whole, run, rest)
 }
@@ -354,6 +357,7 @@ func (m *many) end() {
 	m.now.Stage = StageDone
 	// Stopped, or nothing could be written.
 	m.now.Stopped = m.now.Done+len(m.now.Skipped) < m.now.Total
+	m.settle()
 	if m.now.Purpose != ForBack {
 		return
 	}

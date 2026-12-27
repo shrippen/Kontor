@@ -3,6 +3,7 @@ package library_test
 import (
 	"context"
 	"errors"
+	"os"
 	"runtime"
 	"slices"
 	"testing"
@@ -288,10 +289,24 @@ func (w world) loudRest(t *testing.T, queue *jobs.Queue, trial library.Many) {
 	}
 }
 
+// tryable is the collection whose sample may go alone: its sixth album shares
+// the artist's folder with the fifth, which the rules spell anew.
+func tryable(t *testing.T) *trip {
+	t.Helper()
+	w := collection(t)
+	if err := os.RemoveAll(w.path("ann/rain")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.library.Scan(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
 // A move is tried on five albums; while the sample is stopped, what is left of
 // it goes first.
 func TestSampleMove(t *testing.T) {
-	w := collection(t)
+	w := tryable(t)
 	preview := w.preview(t)
 	if !preview.CanSample {
 		t.Fatal("moves:", len(preview.Moves))
@@ -322,7 +337,7 @@ func TestSampleMove(t *testing.T) {
 // A crash in the middle of a sample of a move leaves what is left of the five
 // to go on with, no more.
 func TestSampleMoveCrash(t *testing.T) {
-	w := collection(t)
+	w := tryable(t)
 	died := make(chan struct{})
 	w.step = func(n int) {
 		if n == 2 {

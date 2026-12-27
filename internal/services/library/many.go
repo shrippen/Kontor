@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"kontor/internal/checks"
 	"kontor/internal/model"
@@ -114,6 +115,7 @@ type Many struct {
 	CanSample bool      // the preview has more albums than a sample
 	Tried     []Tried   // of a run on a sample: its albums
 	Remaining Remainder // what waits after a sample, see AskRest
+	splits    bool      // of a preview of moves: its sample may not go alone
 }
 
 // wishes is what an album gets, by file.
@@ -143,7 +145,8 @@ type many struct {
 // UseRuns lets the owner change many albums at once. queue must be one of its
 // own: a run takes long. Call it after UseChanges, before the pages are served.
 func (s *Service) UseRuns(log *repos.Changes, queue *jobs.Queue) {
-	s.many = &many{log: log, queue: queue}
+	// Numbers of previews start anew with each program: an old page fits none.
+	s.many = &many{log: log, queue: queue, plans: time.Now().UnixNano()}
 	jobs.ResumeData(queue, askRun, s.comeBack)
 }
 
@@ -277,7 +280,7 @@ func (m *many) planned(id int64, plan Many, err error) {
 	m.now.Total = len(plan.Albums) + len(plan.Moves)
 	whole, _ := m.previewed()
 	in, _ := sampleOf(whole.folders())
-	m.now.CanSample = in != nil
+	m.now.CanSample = in != nil && !plan.splits
 	if err != nil {
 		m.now.Err = err.Error()
 	}
