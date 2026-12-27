@@ -37,5 +37,5 @@
     for (const list of lists) {
       list.selectedIndex = Math.max(0, [...list.options].findIndex((option) => option.defaultSelected));
     }
-  });
+  }, { signal: window.pageSignal });
 })();

@@ -1,6 +1,7 @@
 // The keys of DESIGN.md: "/" goes to the search, J and K to the next and the
 // previous album. In the inbox 1 to 9 choose a release for the album that has
-// the focus, X ticks it, Enter asks for its preview. Nothing here stores or
+// the focus, X ticks it, Enter asks for its preview. P pauses what plays and
+// plays it again. Nothing here stores or
 // deletes. Only Enter loads the page anew, as its button does; the others stay
 // on it: a draft or an upload would be lost. An album is an element with
 // data-item, in the inbox with its folder in it.
@@ -56,6 +57,7 @@
     if (key === "/") return search();
     if (key === "j") return go(1);
     if (key === "k") return go(-1);
+    if (key === "p") return press(document.querySelector("#player:not([hidden]) [data-do=toggle]"));
 
     const row = document.activeElement.closest("[data-item]");
     if (!row) return false;
@@ -79,7 +81,7 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-    if (event.target.matches("input:not([type=checkbox]), textarea, select, [contenteditable]")) return;
+    if (event.target.matches("input:not([type=checkbox]):not([type=range]), textarea, select, [contenteditable]")) return;
     if (act(event)) event.preventDefault();
-  });
+  }, { signal: window.pageSignal });
 })();

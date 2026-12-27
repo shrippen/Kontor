@@ -19,10 +19,11 @@ import (
 //   - script-src: the files of static/ and the inline scripts of the
 //     templates, by their hash
 //   - style-src-attr: the pages set colours and widths in style="..."
+//   - media-src: the tracks listened to
 //   - img-src data: the drawings in Kante's style sheet
 //   - form-action: Kontor and MusicBrainz' release editor
 const policy = "default-src 'none'; script-src 'self' %s; style-src 'self'; style-src-attr 'unsafe-inline'; " +
-	"img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self' %s; base-uri 'none'; frame-ancestors 'none'"
+	"img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self' %s; base-uri 'none'; frame-ancestors 'none'"
 
 // inline finds a script written into a template, not one loaded from a file.
 var inline = regexp.MustCompile(`(?s)<script>(.*?)</script>`)
