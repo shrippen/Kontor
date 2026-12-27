@@ -38,6 +38,7 @@ type inboxView struct {
 	QueueLimit int      // how many requests wait at most
 	Pick       bool     // folders can be picked: Watch writes
 	Gone       string   // why the book of the last request is not there, or ""
+	Resting    bool     // nothing is taken in by itself until the owner says so
 	Upload     string   // what became of the upload before; "" none
 	Limit      int64    // the most bytes one upload may hold
 }
@@ -87,10 +88,13 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	view.Pick = s.inbox.Writes()
 	view.Refused, view.Empty = s.inbox.Refused()
 	view.Stalled = s.inbox.Stalled()
-	if view.Unlisted, err = s.inbox.Unlisted(results); err != nil {
+	view.Unlisted, err = s.inbox.Unlisted(results)
+	resting, unknown := s.inbox.Resting()
+	if err := errors.Join(err, unknown); err != nil {
 		s.fail(w, err)
 		return
 	}
+	view.Resting = resting
 	s.inbox.AskRecheck() // for the next look: the cause may be gone
 	s.books.AskRecheck()
 	if why := r.URL.Query().Get(goneKey); why == goneAway || why == goneTyped || why == goneStored {
@@ -212,6 +216,15 @@ func (s *server) previewAll(w http.ResponseWriter, r *http.Request) {
 // searchAll queues a new search of the chosen folders (W-01).
 func (s *server) searchAll(w http.ResponseWriter, r *http.Request) {
 	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.inbox.AskSearches(foldersOf(plans)) })
+}
+
+// endRest lets sure albums and books be taken in by themselves again.
+func (s *server) endRest(w http.ResponseWriter, r *http.Request) {
+	if err := s.inbox.EndRest(); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
 }
 
 // source keeps the page a folder's album comes from, which queues a search

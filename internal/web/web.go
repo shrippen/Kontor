@@ -113,6 +113,7 @@ func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *
 	mux.HandleFunc("POST /eingang/teilen", s.split)
 	mux.HandleFunc("POST /eingang/suchen-alle", s.searchAll)
 	mux.HandleFunc("POST /eingang/quelle", s.source)
+	mux.HandleFunc("POST /eingang/freigeben", s.endRest)
 	mux.HandleFunc("POST "+uploadPath, s.upload)
 	mux.HandleFunc("GET "+historyPath, s.historyPage)
 	mux.HandleFunc("GET "+historyPath+"/{id}", s.changePage)

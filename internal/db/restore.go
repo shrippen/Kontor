@@ -145,20 +145,21 @@ func syncDir(dir string) error {
 	return errors.Join(d.Sync(), d.Close())
 }
 
-// heldNote is what the history says of a change holdOpen stopped.
-const heldNote = "was at work when the copy of kontor.db was made that is in use again; the files may have changed since"
+// MetaResting in meta: nothing is taken in without the owner, see holdOpen.
+const MetaResting = "resting"
 
-// holdOpen leaves the changes that were at work when the copy was made to the
-// owner. The program would finish them at its start, but they ended since, and
-// what came after them is not in the copy: an album the owner took back would
-// be imported again.
+// holdOpen keeps the program from acting on what the copy does not know. A change
+// at work when it was made ended since, so it is not gone on with: the files tell
+// how it ended (services/change). And what the owner took back since would be
+// taken in again by itself, so nothing is until he says so.
 func holdOpen(path string) error {
 	d, err := sql.Open("sqlite3", (&url.URL{Scheme: "file", OmitHost: true, Path: path}).String())
 	if err != nil {
 		return err
 	}
-	_, err = d.Exec("UPDATE changes SET state = ?, note = ? WHERE state IN (?, ?)", model.StateStuck, heldNote, model.StateRunning, model.StateReverting)
-	return errors.Join(err, d.Close())
+	_, held := d.Exec("INSERT OR REPLACE INTO meta (name, value) VALUES (?, '1')", MetaResting)
+	_, err = d.Exec("UPDATE changes SET state = ?, note = ? WHERE state IN (?, ?)", model.StateStuck, model.NoteRestored, model.StateRunning, model.StateReverting)
+	return errors.Join(held, err, d.Close())
 }
 
 // verify reads a whole copy and says whether it is a sound database of this

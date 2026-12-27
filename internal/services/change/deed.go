@@ -145,8 +145,10 @@ func Reversal(c model.Change) []StepView {
 // knows.
 //
 //	done, done, ?, –, – ─► the first three
+//
+// The log of a restored copy ended earlier than the change: any may have run.
 func Reached(c model.Change) []model.Step {
-	if c.State != model.StateStuck {
+	if c.State != model.StateStuck || c.Note == model.NoteRestored {
 		return c.Steps
 	}
 	for i, step := range c.Steps {

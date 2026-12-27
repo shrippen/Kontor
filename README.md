@@ -116,7 +116,10 @@ Solange `kontor serve` läuft, legt Kontor einmal am Tag eine Kopie von `kontor.
 
 1. Server beenden (`docker compose stop <Dienst>`).
 2. `docker compose run --rm <Dienst> restore` zeigt die Kopien, `docker compose run --rm <Dienst> restore kontor-2026-12-26.db` nimmt eine davon.
-3. Server starten. Der nächste Scan gleicht das Verzeichnis mit den Dateien ab; deine Musik ändert das Zurückspielen nicht. Lief beim Anlegen der Kopie gerade eine Änderung, steht sie danach als „hängt“ im Verlauf, und du entscheidest dort. Was Kontor nach der Kopie getan hat, fehlt im Verlauf und lässt sich dort nicht mehr zurücknehmen; die alten Dateien liegen weiter im Papierkorb.
+3. Server starten. Das Zurückspielen selbst bewegt keine Musik; der nächste Scan gleicht das Verzeichnis mit den Dateien ab.
+4. Kontor lagert vorerst nichts von selbst ein, denn es weiß nicht mehr, was du seit der Kopie zurückgenommen hast. Sieh auf der Seite „Eingang“ nach, was in `auto` liegt, und gib es dort mit „Wieder von selbst einlagern“ frei.
+
+Was Kontor nach der Kopie getan hat, fehlt im Verlauf und lässt sich dort nicht mehr zurücknehmen; die alten Dateien liegen weiter im Papierkorb. Lief beim Anlegen der Kopie gerade eine Änderung, stellt Kontor an den Dateien fest, wie sie ausging. Nur wenn sie halb getan ist, steht sie als „hängt“ im Verlauf.
 
 War es die falsche Kopie: `kontor restore` mit dem Pfad von `kontor.db.before-<Zeit>` holt den Stand davor zurück.
 

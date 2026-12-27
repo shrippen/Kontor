@@ -166,6 +166,9 @@ func TestRestoreHoldsOpenChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.Close()
+	if n := rowsOf(t, d, "meta WHERE name = '"+MetaResting+"'"); n != 1 {
+		t.Error("the program may take in albums by itself")
+	}
 	for title, want := range map[string]string{"running": "stuck", "reverting": "stuck", "applied": "applied", "planned": "planned"} {
 		var state, note string
 		if err := d.QueryRow("SELECT state, note FROM changes WHERE title = ?", title).Scan(&state, &note); err != nil || state != want || (note != "") != (want == "stuck") {

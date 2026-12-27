@@ -829,6 +829,8 @@ history.why.later: "This later change has to go back first:"
 history.newer: "There is a newer change at this place, better take it back first:"
 history.why.open: "This change must come to an end first:"
 history.why.library: "Its library “%s” is no longer in kontor.yaml."
+inbox.resting: "The database is a copy that was put back. Kontor no longer knows what you have taken back since, so it takes in nothing by itself. Look at what lies in “auto”, move what should not go into the library, then allow it again."
+inbox.resting.end: Take in by itself again
 inbox.upload: Upload
 inbox.upload.hint: "Choose a folder, also one with CD folders in it, or single files. It shows in the inbox only once everything has come, and in the list after the waiting time (quiet_for). If it breaks off, nothing stays behind. Hidden files are left out; if there is music among them that Kontor would not find, the upload is refused. At most 50 GiB at once."
 inbox.upload.lane: Lane

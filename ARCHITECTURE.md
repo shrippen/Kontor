@@ -27,7 +27,7 @@ All under `internal/` unless the path starts elsewhere.
 | `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. A job with data is kept in the table `jobs` and comes back after a restart (`journal.go`); each service says per kind how. A job that brought the program down three times is given up. |
 | `services/change/` | The only way to alter music files: preview, apply, undo, repair after a crash. One service per library; `Libraries` finds that of a change. |
 | `repos/` | The SQL, per topic, and the transaction. |
-| `db/` | Opening the database, migrations, backup (the copy has the fingerprints empty, taken anew from the files, and the jobs, which must not be done again). Each copy is checked and may go to a second folder too (`database_copy`); `restore.go` puts one back. |
+| `db/` | Opening the database, migrations, backup (the copy has the fingerprints empty, taken anew from the files, and the jobs, which must not be done again). Each copy is checked and may go to a second folder too (`database_copy`); `restore.go` puts one back; then nothing is taken in by itself until the owner says so (`resting`), and a change that was at work in the copy is judged by the files (`services/change/restored.go`). |
 | `files/` | The folders Kontor works in, and which paths leave them. Makes and removes the folders in `work/`, and nothing elsewhere (`work.go`). |
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
 | `files/watch/` | Telling that something was written below a folder (inotify), not what; pacing the looks at an inbox by it (`Follow`). |

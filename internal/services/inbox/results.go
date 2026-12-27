@@ -68,6 +68,12 @@ type Choice struct {
 	Percent int // its match, cut to whole percent
 }
 
+// Resting says whether nothing is taken in by itself, as a copy of the database
+// was put back; EndRest ends that, for the audiobooks too.
+func (s *Service) Resting() (bool, error) { return s.changes.Resting() }
+
+func (s *Service) EndRest() error { return s.changes.EndRest() }
+
 // Results lists what the background search found for the folders in auto
 // and preview, and the folders in bootleg, by folder. Nothing is searched
 // here; a folder not yet quiet is missing, unless it was just moved.
