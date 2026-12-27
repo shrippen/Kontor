@@ -20,6 +20,8 @@ const (
 	skipTrash   SkipWhy = "trash"   // the old file is no longer in the trash
 	skipFailed  SkipWhy = "failed"  // see Err
 	skipDisc    SkipWhy = "disc"    // another disc of the album cannot be taken back
+	// a field was protected since the preview
+	skipProtected SkipWhy = "protected"
 )
 
 // Skip is an album a run or a preview left out.
@@ -331,7 +333,8 @@ func (s *Service) StopRun() {
 func (s *Service) runAll(ctx context.Context, tasks []task) {
 	m := s.many
 	defer m.end()
-	defer s.catchUp() // before the run is told as done
+	s.wanting.atEnd.Store(false)
+	defer s.endRun() // before the run is told as done
 	for _, one := range tasks {
 		if ctx.Err() != nil {
 			return
@@ -400,6 +403,8 @@ func skipOf(folder string, err error) Skip {
 
 	skip := Skip{Folder: folder, Why: skipFailed, Err: err}
 	switch {
+	case errors.Is(err, ErrKept):
+		skip.Why, skip.Err = skipProtected, nil
 	case errors.Is(err, change.ErrNoOriginal):
 		skip.Why, skip.Err = skipTrash, nil
 	case errors.Is(err, change.ErrTaken), errors.Is(err, change.ErrOccupied):

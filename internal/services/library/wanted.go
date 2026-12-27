@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"kontor/internal/services/jobs"
 )
@@ -21,6 +22,9 @@ const runWanted jobs.Kind = "library.wanted"
 // wanting remembers what the proposals hold for.
 type wanting struct {
 	mu sync.Mutex
+	// atEnd is set once a run works the proposals out at its end: its job still
+	// counts as running, but a change from then on is followed like any other.
+	atEnd atomic.Bool
 	// ended is what change.Service.Ended said when they were worked out; 0
 	// also before the first change, when the last scan's still hold.
 	ended int64
@@ -46,7 +50,15 @@ func (s *Service) Changed([]string) {
 	}
 }
 
-func (s *Service) running() bool { return s.many != nil && s.many.queue.Busy(askRun, "") }
+func (s *Service) running() bool {
+	return s.many != nil && !s.wanting.atEnd.Load() && s.many.queue.Busy(askRun, "")
+}
+
+// endRun catches up once for all changes of a run.
+func (s *Service) endRun() {
+	s.wanting.atEnd.Store(true)
+	s.catchUp()
+}
 
 // settle catches up, but not while a run goes on: that does it once, at its end.
 func (s *Service) settle() {

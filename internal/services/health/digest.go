@@ -29,6 +29,14 @@ const (
 	// reportWait is how long after a start the report waits for the disks to be
 	// measured; longer than cmd/kontor waits for the first copy of the database.
 	reportWait = 15 * time.Minute
+	// wakeWait is the same after a standby: longer than cmd/kontor leaves between
+	// two copies of the database, each of which it measures after.
+	wakeWait = 75 * time.Minute
+	// staleAfter is how much standby since a measuring makes it too old to tell of.
+	staleAfter = 2 * time.Hour
+	// clockWait is how long a mark must lie ahead before it counts as wrong: a
+	// clock that lags at the start is set right sooner.
+	clockWait = time.Hour
 	// reportNames is how many a list names; the rest are only counted.
 	reportNames = 10
 	// reportLang is that of all messages: no browser asks for them.
@@ -66,12 +74,15 @@ func (s *Service) Tell(ctx context.Context) error {
 		return err
 	}
 	end := now.Add(-reportLag)
+	if mark, err = s.rightMark(mark, now); err != nil {
+		return err
+	}
 	switch {
 	case s.Every == "" && !mark.IsZero():
 		return s.Store.SetNote(reportMark, 0) // switched on again, it begins then
 	case s.Every == "":
 		return nil
-	case mark.IsZero(), mark.After(now): // the latter: the clock was wrong
+	case mark.IsZero():
 		return s.Store.SetNote(reportMark, end.Unix())
 	case now.Before(s.due(mark, now)):
 		return nil
@@ -94,6 +105,26 @@ func (s *Service) Tell(ctx context.Context) error {
 	return s.note()
 }
 
+// rightMark moves a mark that stays ahead of the clock back to when that was
+// first seen: it was set while the clock was wrong. Until then it is left, and
+// no report is due.
+func (s *Service) rightMark(mark, now time.Time) (time.Time, error) {
+	if !mark.After(now) {
+		s.ahead = time.Time{}
+		return mark, nil
+	}
+	if s.ahead.IsZero() {
+		s.ahead = now
+	}
+	// The time passed, not that the clock shows: it may have been set since.
+	passed := now.Round(0).Sub(s.ahead.Round(0)) - s.slept(s.ahead, now)
+	if passed < clockWait {
+		return mark, nil
+	}
+	mark = now.Add(-passed - reportLag)
+	return mark, s.Store.SetNote(reportMark, mark.Unix())
+}
+
 // note keeps that the report of the time in unnoted went. Until that is
 // written, none is sent: it would be the same again.
 func (s *Service) note() error {
@@ -107,11 +138,28 @@ func (s *Service) note() error {
 	return nil
 }
 
-// early says whether the report waits for the first measuring since the start,
-// which follows the copy of the database: an old one would be warned of that is
-// about to be renewed. If either hangs, it waits no longer than reportWait.
+// early says whether the report waits for the disks to be measured, after a
+// start or a standby: the measuring follows the copy of the database, and an
+// old one would be warned of that is about to be renewed. If either hangs, it
+// waits no longer than reportWait or wakeWait.
 func (s *Service) early(now time.Time) bool {
-	return !s.measured.Load() && now.Sub(s.began) < reportWait
+	at := s.measured.Load()
+	switch {
+	case at == nil:
+		return now.Sub(s.began) < reportWait
+	case s.slept(*at, now) < staleAfter:
+		s.waiting = time.Time{}
+		return false
+	case s.waiting.IsZero():
+		s.waiting = now
+	}
+	return now.Sub(s.waiting) < wakeWait
+}
+
+// sleptBetween is how long the machine stood by between two times of time.Now:
+// only the clock on the wall goes on meanwhile.
+func sleptBetween(from, to time.Time) time.Duration {
+	return to.Round(0).Sub(from.Round(0)) - to.Sub(from)
 }
 
 // due is when the report after the mark goes: that was set reportLag before

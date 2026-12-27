@@ -349,6 +349,16 @@ func TestTwiceLeftoverAbove(t *testing.T) {
 	w.removes(t, []string{"Ann/Sea/CD1", "Ann/Sea/CD2"}, []library.Beside{{Folder: "Ann/Sea", Names: []string{path.Base(left)}}}, left)
 }
 
+// The same further down, in a folder that would go with it.
+func TestTwiceLeftoverBelow(t *testing.T) {
+	w := travel(t)
+	w.discs(t, "Ann/Sea/CD1", "Ann/Sea/CD2")
+	w.tracks(t, "Bo/Sea", ".flac", 1, 2)
+	left := "Ann/Sea/Scans/" + model.OwnPrefix + "x.jpg"
+	w.beside(t, left, "half")
+	w.removes(t, []string{"Ann/Sea/CD1", "Ann/Sea/CD2"}, []library.Beside{{Folder: "Ann/Sea", Names: []string{"Scans/"}}}, left)
+}
+
 // Where the folder above the discs cannot be listed, nobody can say what stays.
 func TestTwiceShutAbove(t *testing.T) {
 	if os.Geteuid() == 0 {
@@ -394,5 +404,26 @@ func TestTwiceTakesBetter(t *testing.T) {
 		if len(now.Pairs) != 1 || now.Pairs[0].Why != checks.ByDamage || now.Pairs[0].TakesBetter != c.want {
 			t.Errorf("%s: %+v", name, now.Pairs)
 		}
+	}
+}
+
+// What Kontor left half written in an album keeps it from going: no step takes
+// the file. It may stay, and the other go.
+func TestTwiceLeftoverInAlbum(t *testing.T) {
+	for _, below := range []string{"/", "/Scans/"} {
+		left := below + model.OwnPrefix + "x.jpg"
+		w := travel(t)
+		w.pairOfFog(t)
+		w.beside(t, "Bo/Fog"+left, "half")
+		w.heard(t)
+		now := w.twice(t)
+		if len(now.Pairs) != 0 || len(now.Unsure) != 1 || now.Unsure[0].Why != checks.BarLeft {
+			t.Errorf("in the one to go %s: %+v %+v", below, now.Pairs, now.Unsure)
+		}
+
+		w = travel(t)
+		w.pairOfFog(t)
+		w.beside(t, "Ann/Fog"+left, "half")
+		w.removes(t, []string{"Bo/Fog"}, nil, "Ann/Fog"+left)
 	}
 }

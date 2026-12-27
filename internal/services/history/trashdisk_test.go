@@ -121,6 +121,22 @@ func TestTrashDriveComesLater(t *testing.T) {
 	quiet(t, "mounted", d.bin(t))
 }
 
+// The same, where the drive holds nothing but loose files.
+func TestTrashLooseDriveLater(t *testing.T) {
+	d := newDrives(t)
+	d.takeOut(t)
+	d.history.FakeDisk(mountPoint)
+	put(t, d.folders[model.RootTrash], "stray", "x")
+	d.bin(t)
+
+	if err := os.Remove(filepath.Join(d.folders[model.RootTrash], "stray")); err != nil {
+		t.Fatal(err)
+	}
+	put(t, d.folders[model.RootTrash], "old", "x")
+	d.history.FakeDisk(ownDrive)
+	quiet(t, "mounted", d.bin(t))
+}
+
 // What Kontor puts into the mount point of a missing drive does not pass for it.
 func TestTrashChangeWithoutDrive(t *testing.T) {
 	d := newDrives(t)

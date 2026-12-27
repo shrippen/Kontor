@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -115,7 +116,8 @@ func placesOf(dir string, set settings.Settings, libraries change.Libraries) []h
 		out = append(out, health.Place{Kind: health.KindBackup, Path: set.Backup})
 	}
 	if set.DatabaseCopy != "" {
-		out = append(out, health.Place{Kind: health.KindCopy, Path: set.DatabaseCopy})
+		unmarked := func() bool { return db.Unmarked(filepath.Join(dir, backupDir), set.DatabaseCopy) }
+		out = append(out, health.Place{Kind: health.KindCopy, Path: set.DatabaseCopy, Away: unmarked})
 	}
 	return append(out, health.Place{Kind: health.KindConfig, Path: dir})
 }

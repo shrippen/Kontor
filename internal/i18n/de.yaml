@@ -1609,6 +1609,7 @@ many.back.count: "Alben, die noch zurückzunehmen sind: %s"
 many.back.warn: "Jedes Album kommt in den Zustand vor dem Durchgang. Was du seitdem geändert hast, bleibt, mit Grund."
 many.why.changed: "seit der Vorschau geändert"
 many.why.trash: "die alte Datei liegt nicht mehr im Papierkorb"
+many.why.protected: "ein Feld wurde seit der Vorschau geschützt"
 many.why.disc: "bleibt: eine andere CD des Albums lässt sich nicht zurücknehmen:"
 many.why.failed: "nicht möglich:"
 history.run.wish.tags: Tags vieler Alben ändern
@@ -1724,6 +1725,7 @@ loud.rest: Rest messen
 loud.state.ready: Vorschau bereit
 loud.state.same: stimmt schon
 loud.state.written: geschrieben
+loud.state.undone: zurückgenommen
 loud.state.failed: Fehler
 loud.preview: Vorschau
 loud.unread: "Nicht lesbar:"
@@ -1960,6 +1962,7 @@ twice.bar.unread: "Ein Titel ist nicht lesbar."
 twice.bar.bootleg: "Eines ist ein Bootleg."
 twice.bar.parts: "Unklar, ob die Ordner ein Album sind."
 twice.bar.nested: "In einem Ordner liegt ein weiteres Album."
+twice.bar.leftover: "Darin liegt eine halb geschriebene Datei von Kontor."
 twice.bar.shut: "Ein Ordner kann nicht gelesen werden."
 twice.bar.changed: "Die Dateien haben sich geändert. Erst neu einlesen."
 twice.bar.better: "Das kleinere hat einen Titel in besserer Fassung."

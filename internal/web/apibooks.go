@@ -78,7 +78,7 @@ func (s *server) apiBooks(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) apiBook(w http.ResponseWriter, r *http.Request) {
 	library := r.PathValue("library")
-	book, err := s.books.Book(library, r.PathValue("folder"))
+	book, err := s.books.Book(library, folderOf(r))
 	if err != nil {
 		apiFail(w, err)
 		return

@@ -39,7 +39,7 @@ paths:
     get:
       summary: One album with its tracks and tags
       parameters:
-        - { name: folder, in: path, required: true, schema: { type: string }, description: 'The folder, its slashes as they are' }
+        - { name: folder, in: path, required: true, schema: { type: string }, description: 'The folder, its slashes as they are; empty for what lies right in the top folder (listed as ".")' }
       responses:
         "200":
           description: OK
@@ -200,7 +200,7 @@ paths:
       summary: One audiobook with its chapters
       parameters:
         - { name: library, in: path, required: true, schema: { type: string } }
-        - { name: folder, in: path, required: true, schema: { type: string }, description: 'The folder, its slashes as they are' }
+        - { name: folder, in: path, required: true, schema: { type: string }, description: 'The folder, its slashes as they are; empty for what lies right in the top folder (listed as ".")' }
       responses:
         "200":
           description: OK

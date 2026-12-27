@@ -24,7 +24,7 @@
 <div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "loud.state"}}</th></tr></thead>
   <tbody>{{range .Rows}}<tr><td data-card="title" data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{.Title}}</a></td>
-    <td data-label="{{t $l "loud.state"}}"><span class="pill" data-state="{{if eq .State "failed"}}failed{{else if eq .State "waiting"}}off{{else if eq .State "unmeasured"}}off{{else if eq .State "ready"}}warn{{else}}ok{{end}}">{{t $l (print "loud.state." .State)}}</span>
+    <td data-label="{{t $l "loud.state"}}"><span class="pill" data-state="{{if eq .State "failed"}}failed{{else if eq .State "waiting"}}off{{else if eq .State "unmeasured"}}off{{else if eq .State "undone"}}off{{else if eq .State "ready"}}warn{{else}}ok{{end}}">{{t $l (print "loud.state." .State)}}</span>
     {{if eq .State "ready"}} <a href="{{editURL .Folder}}">{{t $l "loud.preview"}}</a>{{end}}
     {{with .Failed}}<br>{{editError $l .}}{{end}}
     {{with .Other}}<br>{{t $l (print "loud.other." .)}}{{end}}
