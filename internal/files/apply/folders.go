@@ -82,6 +82,11 @@ func (w *Writer) takeOver(like, dir string) error {
 	if foreign != nil {
 		mode = closed(mode) &^ fs.ModeSetgid
 	}
+	// Kontor is not in that group: nothing anybody can mend, so no warning.
+	if errors.Is(foreign, unix.EPERM) {
+		slog.Debug("a new folder keeps the group of Kontor", "folder", dir, "like", like, "err", foreign)
+		foreign = nil
+	}
 	var cut error
 	if full := mode; hasACL(like) || hasACL(dir) {
 		mode = closed(full)

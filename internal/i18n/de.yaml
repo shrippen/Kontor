@@ -683,6 +683,8 @@ revised.sub: "Kontor fragt MusicBrainz nach jedem Album der Bibliothek, je Album
 revised.asked: "%s von %s Alben mit Eintrag verglichen"
 revised.count: "Abweichende Alben: %s"
 revised.none: "Hier erscheint, wo MusicBrainz inzwischen etwas anderes sagt als deine Dateien. Bisher ist das nirgends so."
+revised.allhidden: "Alle Abweichungen sind ausgeblendet."
+revised.unhide: Zurückholen
 revised.now: Neu
 revised.gone: gibt es dort nicht mehr
 revised.tracks: "Nr."
@@ -1537,6 +1539,7 @@ many.back.sum: "Zurückgenommen: %s von %s Alben."
 many.back.rest: "%s Alben dieses Durchgangs sind nicht zurückgenommen: Es wurde nicht zu Ende zurückgenommen."
 many.back.rest.one: "1 Album dieses Durchgangs ist nicht zurückgenommen: Es wurde nicht zu Ende zurückgenommen."
 many.back.go: "Rest zurücknehmen"
+many.back.count: "Alben, die noch zurückzunehmen sind: %s"
 many.back.warn: "Jedes Album kommt in den Zustand vor dem Durchgang. Was du seitdem geändert hast, bleibt, mit Grund."
 many.why.changed: "seit der Vorschau geändert"
 many.why.trash: "die alte Datei liegt nicht mehr im Papierkorb"

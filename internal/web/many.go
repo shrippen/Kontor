@@ -95,7 +95,6 @@ type manyData struct {
 	Before      string // the page of albums before this one, or ""
 	After       string
 	Seen        int
-	Moved       int // albums the path rules would want elsewhere
 	Can         bool
 	Ask         *question
 	StandsCount int // changes of the run that can be taken back
@@ -121,12 +120,6 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 	data := manyData{Many: now, Can: s.library.CanBack(), Seen: now.Done + len(now.Skipped)}
 	data.Top = now.Alike[:min(len(now.Alike), manyRows)]
 	data.MoreAlike = len(now.Alike) - len(data.Top)
-	for _, one := range now.Albums {
-		if one.Dir != "" {
-			data.Moved++
-		}
-	}
-
 	data.Parts = (max(len(now.Albums), len(now.Moves)) + manyRows - 1) / manyRows
 	page, back, more := turn(params, pageField, data.Parts)
 	data.Before, data.After = back, more
@@ -146,8 +139,7 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 	if now.Stage != library.StageDone {
 		return data, nil
 	}
-	stand, err := s.library.Stands(now.Run)
-	data.StandsCount = len(stand)
+	data.StandsCount, err = s.library.StandingAlbums(now.Run)
 	return data, err
 }
 
@@ -207,7 +199,12 @@ func (s *server) takeMany(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ask := question{Title: say{Key: "care.back.title"}, Text: joined{say{Key: "care.back.count", Args: []any{len(stand)}}},
+	albums, err := s.library.StandingAlbums(run)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	ask := question{Title: say{Key: "care.back.title"}, Text: joined{say{Key: "many.back.count", Args: []any{albums}}},
 		Warn: []said{say{Key: "many.back.warn"}}, Action: manyBack, Leave: historyPath,
 		Fields: []formValue{{runField, strconv.FormatInt(run, 10)}}, Yes: "care.back.yes", Safe: "history.safe"}
 	for _, c := range stand {

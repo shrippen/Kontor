@@ -94,3 +94,26 @@ func TestRevisedTracks(t *testing.T) {
 		t.Error("the label of the card is long:", body)
 	}
 }
+
+// With all differences hidden the page says so, not that there are none, and
+// brings them back.
+func TestRevisedAllHidden(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "Ann/Fog", Artist: "Ann", Title: "Fog", ReleaseID: groupID(1)}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := albums.SetRevised("Ann/Fog", groupID(1), []model.Revision{{Tag: "LABEL", Is: "a", Now: "b"}}, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+	shows, form := visit(t, server)
+
+	form("/wartung/eintraege/ausblenden", url.Values{"folder": {"Ann/Fog"}}, http.StatusSeeOther)
+	body := shows("/wartung/eintraege", "Alle Abweichungen sind ausgeblendet.", `action="/wartung/eintraege/einblenden"`)
+	if strings.Contains(body, "nirgends so") {
+		t.Error("says there never was one:", body)
+	}
+	form("/wartung/eintraege/einblenden", url.Values{}, http.StatusSeeOther)
+	shows("/wartung/eintraege", "Label: a → <ins>b</ins>")
+}

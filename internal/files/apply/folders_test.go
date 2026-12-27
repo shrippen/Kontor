@@ -139,3 +139,19 @@ func TestFolderSetgidLostWarns(t *testing.T) {
 		t.Errorf("log: %q", log)
 	}
 }
+
+// Without root a group Kontor is not in cannot be given: nobody can mend that,
+// so it is no warning. Any other failure of the disk is one.
+func TestFolderForeignGroup(t *testing.T) {
+	for _, c := range []struct {
+		err   error
+		warns bool
+	}{{unix.EPERM, false}, {unix.EIO, true}} {
+		log := moveLogged(t, 0o775, func(_ string, w *apply.Writer) {
+			w.HookChown(func(string, int, int) error { return c.err })
+		})
+		if strings.Contains(log, "level=WARN") != c.warns {
+			t.Errorf("%v: log %q", c.err, log)
+		}
+	}
+}

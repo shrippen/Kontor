@@ -4,7 +4,9 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/history"
@@ -174,6 +176,9 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 	if action == history.ActionRetry {
 		ask.Warn = append(ask.Warn, say{Key: "history.stuck.most"})
 	}
+	if leftAuto(row.Change) {
+		ask.Warn = append(ask.Warn, say{Key: "confirm.lane.auto"})
+	}
 	if action == history.ActionUndo {
 		newer, err := s.history.Newer(row.Entry)
 		if err == nil {
@@ -186,6 +191,15 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 	}
 	data := changeData{historyRow: *row, Digest: askedDigest(row.Change, row.View), Ask: &ask}
 	s.render(w, r, "aenderung", "nav.history", data)
+}
+
+// leftAuto says whether a change moved a book from auto to preview: taken back,
+// it lies in auto again, where a sure one goes in by itself.
+func leftAuto(c model.Change) bool {
+	return c.Library != model.MusicLibrary && slices.ContainsFunc(c.Steps, func(step model.Step) bool {
+		return model.WithinInbox(step.From.Root, step.To.Root) &&
+			strings.HasPrefix(step.From.Rel, model.LaneAuto+"/") && strings.HasPrefix(step.To.Rel, model.LanePreview+"/")
+	})
 }
 
 // noted is why a change failed or got stuck, as a warning.

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,5 +55,40 @@ func TestOpenNoDatabase(t *testing.T) {
 
 	if err := run(context.Background(), []string{"changes"}, io.Discard); err == nil {
 		t.Error("a broken database was opened")
+	}
+}
+
+// What imports go without for lack of a key is told by the server alone, not
+// ahead of the answer of every command.
+func TestKeyNotesAtServe(t *testing.T) {
+	config(t, testkit.Folders(t), true)
+	settingsText(t, func(old string) string {
+		return strings.Replace(old, "genres: false", "genres: true\nfingerprint: true\nlisten: 127.0.0.1:0", 1)
+	})
+	for _, name := range []string{lastfmKeyEnv, acoustidKeyEnv, acoustidUserEnv} {
+		t.Setenv(name, "")
+	}
+	var log bytes.Buffer
+	was := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	defer slog.SetDefault(was)
+	notes := []string{"importing without genres", "searching without fingerprints"}
+
+	kontor(t, "changes")
+	for _, note := range notes {
+		if strings.Contains(log.String(), note) {
+			t.Errorf("changes: %s", log.String())
+		}
+	}
+
+	ctx, stop := context.WithCancel(context.Background())
+	stop()
+	if err := run(ctx, []string{"serve"}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	for _, note := range notes {
+		if strings.Count(log.String(), note) != 1 {
+			t.Errorf("serve lacks %q: %s", note, log.String())
+		}
 	}
 }

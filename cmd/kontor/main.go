@@ -74,6 +74,7 @@ func (a *app) serve(ctx context.Context) error {
 		return err
 	}
 	defer release()
+	a.noteKeys()
 	if err := a.changes.Repair(); err != nil {
 		slog.Error("repair unfinished changes", "err", err)
 	}

@@ -75,6 +75,7 @@ type Planned struct {
 
 	stamp string
 	tags  map[string]model.Tags // by file
+	root  string                // the folder of the whole album, above its discs
 }
 
 // Alike is one change of a tag and the albums it happens to.
@@ -92,11 +93,14 @@ type Many struct {
 	Skipped []Skip
 	Err     string // why it ended early, or ""
 	Run     int64  // the number its changes have
+	Stopped bool   // it ended before all were tried
 
 	ID        int64 // of the preview, for AskRun
 	Albums    []Planned
 	Alike     []Alike // most albums first
 	Unchanged int     // picked albums that have it all already
+	Changed   int     // albums of Albums, whatever their discs
+	Moved     int     // albums the path rules would want elsewhere
 
 	Moves   []AlbumMove // of ForMove, instead of Albums
 	Movable []string    // of a run of tags: the albums the rules now want elsewhere
@@ -116,6 +120,8 @@ type many struct {
 	form  once[ManyForm]
 	// broken is the run whose taking back was broken off last, or 0.
 	broken int64
+	// left are, by folder of the run, its tasks that are not done yet.
+	left map[string]int
 
 	spellings once[Groups]
 }
@@ -249,6 +255,7 @@ func (m *many) planned(id int64, plan Many, err error) {
 		return
 	}
 	m.now.Stage, m.now.Albums, m.now.Alike, m.now.Unchanged = StagePlanned, plan.Albums, plan.Alike, plan.Unchanged
+	m.now.Changed, m.now.Moved = plan.Changed, plan.Moved
 	m.now.Moves, m.now.Skipped = plan.Moves, plan.Skipped
 	m.now.Total = len(plan.Albums) + len(plan.Moves)
 	if err != nil {
@@ -265,7 +272,26 @@ func (s *Service) Many() Many {
 	defer s.many.mu.Unlock()
 	out := s.many.now
 	out.Skipped = slices.Clone(out.Skipped)
+	// A move has one task for each album already.
+	if out.Stage == StageDone && out.Purpose != ForMove {
+		s.many.inAlbums(&out)
+	}
 	return out
+}
+
+// inAlbums counts the albums of a run that ended, not its folders: one on
+// several discs is one, and done once all of them are.
+//
+//	Ann/Fog/CD1 done, Ann/Fog/CD2 skipped ─► 0 of 1 album
+func (m *many) inAlbums(now *Many) {
+	albums := checks.Together(slices.Collect(maps.Keys(m.left)))
+	done := 0
+	for _, album := range albums {
+		if !slices.ContainsFunc(album.Folders, func(folder string) bool { return m.left[folder] > 0 }) {
+			done++
+		}
+	}
+	now.Done, now.Total = done, len(albums)
 }
 
 // plan reads the catalogue, not the files: what each album would get.
@@ -304,7 +330,22 @@ func (s *Service) plan(ctx context.Context, folders []string, wish wishes) (Many
 		return nil
 	})
 	out.Alike = mostFirst(alike)
+	out.countAlbums(folders)
 	return out, err
+}
+
+// countAlbums counts a preview of folders in albums, as the run will.
+func (m *Many) countAlbums(folders []string) {
+	var changed []string
+	moved := map[string]bool{}
+	for _, one := range m.Albums {
+		changed = append(changed, one.Folder)
+		if one.Dir != "" {
+			moved[one.root] = true
+		}
+	}
+	m.Changed, m.Moved = len(checks.Together(changed)), len(moved)
+	m.Unchanged = len(checks.Together(folders)) - m.Changed
 }
 
 // eachAlbum calls visit with every album of folders, its tracks in order.
@@ -364,8 +405,8 @@ func (s *Service) planOne(entry model.Entry, tags map[string]model.Tags, among *
 	}
 
 	var err error
-	before.folder = among.rootOf(out.Folder)
-	after.folder = before.folder
+	out.root = among.rootOf(out.Folder)
+	before.folder, after.folder = out.root, out.root
 	out.Dir, err = s.movedBy(before, after, among.among)
 	return out, err
 }

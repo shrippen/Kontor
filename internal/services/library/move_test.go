@@ -747,3 +747,22 @@ func TestMovePicture(t *testing.T) {
 		}
 	}
 }
+
+// A run that stops early counts albums too: here one of two discs is left out
+// and the other not tried.
+func TestManyStoppedDiscs(t *testing.T) {
+	w := travel(t)
+	stop := func(int64) error {
+		w.library.StopRun()
+		time.Sleep(100 * time.Millisecond) // the stop reaches the run by itself
+		return library.ErrStale
+	}
+	never := func(int64) error { return errors.New("tried after the stop") }
+	if err := w.library.AskTasks(library.ForTags, []library.Task{{Folder: "Ann/Fog/CD1", Do: stop}, {Folder: "Ann/Fog/CD2", Do: never}}); err != nil {
+		t.Fatal(err)
+	}
+	done := w.stage(t, library.StageDone)
+	if !done.Stopped || done.Done != 0 || done.Total != 1 || len(done.Skipped) != 1 {
+		t.Errorf("%d of %d, skipped %+v", done.Done, done.Total, done.Skipped)
+	}
+}

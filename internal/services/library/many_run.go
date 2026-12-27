@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
+	"slices"
 
+	"kontor/internal/checks"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
@@ -91,10 +94,12 @@ func (s *Service) AskRun(id int64) error {
 		return s.startMove(run)
 	}
 
-	var movable []string
+	var movable []string // one folder for each album: a move takes all its discs
+	moves := map[string]bool{}
 	tasks := make([]task, 0, len(m.now.Albums))
 	for _, one := range m.now.Albums {
-		if one.Dir != "" {
+		if one.Dir != "" && !moves[one.root] {
+			moves[one.root] = true
 			movable = append(movable, one.Folder)
 		}
 		tasks = append(tasks, task{folder: one.Folder, do: func() error { return s.writeOne(one, run) }})
@@ -130,8 +135,15 @@ func (s *Service) Stands(run int64) ([]model.Change, error) {
 	return s.many.log.OfRun(run)
 }
 
-// HalfBack returns the run whose taking back was broken off and what still
-// stands of it, none while one runs. It is forgotten with a restart, as the
+// StandingAlbums counts the albums of a run of which something can be taken
+// back.
+func (s *Service) StandingAlbums(run int64) (int, error) {
+	stand, err := s.Stands(run)
+	return len(ofEachAlbum(stand)), err
+}
+
+// HalfBack returns the run whose taking back was broken off and a change for
+// each album of which something still stands, none while one runs. It is forgotten with a restart, as the
 // history shows what stands then.
 func (s *Service) HalfBack() (run int64, stand []model.Change, err error) {
 	if !s.CanBack() {
@@ -141,7 +153,21 @@ func (s *Service) HalfBack() (run int64, stand []model.Change, err error) {
 	run = s.many.broken
 	s.many.mu.Unlock()
 	stand, err = s.Stands(run)
-	return run, stand, err
+	return run, ofEachAlbum(stand), err
+}
+
+// ofEachAlbum keeps one change of each album, whatever its discs.
+func ofEachAlbum(changes []model.Change) []model.Change {
+	byFolder := map[string]model.Change{}
+	for _, made := range changes {
+		byFolder[made.Folder] = made
+	}
+
+	var out []model.Change
+	for _, album := range checks.Together(slices.Collect(maps.Keys(byFolder))) {
+		out = append(out, byFolder[album.Folders[0]])
+	}
+	return out
 }
 
 // AskBack queues taking back what still stands of a run.
@@ -211,6 +237,11 @@ func (s *Service) startRun(now Many, tasks []task) error {
 		m.now = before
 		return err
 	}
+
+	m.left = map[string]int{}
+	for _, one := range tasks {
+		m.left[one.folder]++
+	}
 	return nil
 }
 
@@ -249,13 +280,15 @@ func (m *many) end() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.now.Stage = StageDone
+	// Stopped, or nothing could be written.
+	m.now.Stopped = m.now.Done+len(m.now.Skipped) < m.now.Total
 	if m.now.Purpose != ForBack {
 		return
 	}
 
-	// Broken off: stopped or nothing could be written, so not all were tried.
+	// Broken off: not all were tried.
 	switch {
-	case m.now.Done+len(m.now.Skipped) < m.now.Total:
+	case m.now.Stopped:
 		m.broken = m.now.Run
 	case m.broken == m.now.Run:
 		m.broken = 0
@@ -273,6 +306,7 @@ func (m *many) count(folder string, err error) {
 	defer m.mu.Unlock()
 	if err == nil || errors.Is(err, ErrUnread) {
 		m.now.Done++
+		m.left[folder]--
 		return
 	}
 
