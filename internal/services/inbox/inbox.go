@@ -38,5 +38,7 @@ type Service struct {
 
 // New returns the service.
 func New(prep *prepare.Planner, folders files.Folders, changes *change.Service, matches *repos.Matches, albums *repos.Albums, rules prepare.Rules, queue *jobs.Queue) *Service {
-	return &Service{prep: prep, folders: folders, changes: changes, matches: matches, albums: albums, rules: rules, queue: queue}
+	s := &Service{prep: prep, folders: folders, changes: changes, matches: matches, albums: albums, rules: rules, queue: queue}
+	s.resumes()
+	return s
 }

@@ -166,8 +166,11 @@ func previewOf(planned model.Change) model.Preview {
 
 // enqueue hands the ask to the queue; a failure is handled as in a pass.
 func (s *Service) enqueue(a ask) error {
-	run := func(ctx context.Context) error { return s.takeAsked(ctx, a) }
-	err := s.queue.Add(jobs.Job{Kind: a.kind, Key: a.folder, Run: run})
+	data, err := a.data()
+	if err != nil {
+		return err
+	}
+	err = s.queue.Add(jobs.Job{Kind: a.kind, Key: a.folder, Data: data, Run: s.runOf(a)})
 	if errors.Is(err, jobs.ErrFull) {
 		return ErrFull
 	}

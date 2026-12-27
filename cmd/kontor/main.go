@@ -84,6 +84,7 @@ func (a *app) serve(ctx context.Context) error {
 	if ctx.Err() == nil {
 		a.repairOthers()
 	}
+	a.restoreJobs()
 
 	tell := a.tellNavidrome(ctx)
 	for _, work := range []func(context.Context){

@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"kontor/internal/model"
+	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 )
 
@@ -18,8 +19,8 @@ import (
 //	 checks them all            checks each once more, against the library as
 //	 as the page shows them     it is then, also with the albums just stored
 //
-// What it leaves out is kept for the page, see LeftOut. A restart forgets the
-// job with the queue; a library that cannot be written ends it, as a pass.
+// What it leaves out is kept for the page, see LeftOut; a restart forgets that,
+// not the job. A library that cannot be written ends it, as a pass.
 const askStoreAll jobs.Kind = "inbox.storeall"
 
 // orders is what jobs for all still have to store, and what they left out.
@@ -127,7 +128,10 @@ func (s *Service) AskCleanStores(plans []Plan) (taken, skipped int, err error) {
 	if len(kept) == 0 {
 		return 0, len(left), nil
 	}
-	err = s.queue.Add(jobs.Job{Kind: askStoreAll, Key: name, Run: func(ctx context.Context) error { return s.storeAll(ctx, kept) }})
+	data, err := plansData(kept)
+	if err == nil {
+		err = s.queue.Add(jobs.Job{Kind: askStoreAll, Key: name, Data: data, Run: s.storeAllRun(kept)})
+	}
 	if err != nil {
 		for _, p := range kept {
 			s.orders.done(p.Folder)
@@ -164,6 +168,15 @@ func (s *Service) storeAll(ctx context.Context, plans []Plan) (err error) {
 func (s *Service) storeClean(ctx context.Context, p Plan) error {
 	s.storing.Lock()
 	defer s.storing.Unlock()
+
+	// A job repeated after a restart: what it stored is done.
+	done, err := s.changes.Get(p.ID)
+	if err != nil && !errors.Is(err, repos.ErrNoChange) {
+		return err
+	}
+	if done.State == model.StateApplied {
+		return nil
+	}
 
 	f, err := s.known(p.Folder)
 	if errors.Is(err, ErrNoFolder) {

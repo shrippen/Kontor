@@ -74,6 +74,7 @@ type edits struct {
 // UseChanges lets the owner edit tags. Call it before the pages are served.
 func (s *Service) UseChanges(changes *change.Service, queue *jobs.Queue) {
 	s.edits = edits{changes: changes, queue: queue}
+	s.resumes()
 }
 
 // wisher says whose values an edit writes.
@@ -387,8 +388,14 @@ func (s *Service) AskWrite(folder string, id int64) error {
 	if err := s.edits.changes.Spares(planned); err != nil {
 		return err
 	}
-	return s.edits.queue.Add(jobs.Job{Kind: runEdit, Key: folder, Run: func(context.Context) error {
-		// A second click asks for what the first has done.
+	return s.addWrite(runEdit, folder, writing{Change: id}, s.editRun(folder, id))
+}
+
+// editRun writes a preview of an edit.
+func (s *Service) editRun(folder string, id int64) func(context.Context) error {
+	return func(context.Context) error {
+		// A second click, or a job repeated after a restart, asks for what
+		// is done.
 		if done, err := s.edits.changes.Get(id); err != nil || done.State == model.StateApplied {
 			return err
 		}
@@ -396,7 +403,7 @@ func (s *Service) AskWrite(folder string, id int64) error {
 			return err
 		}
 		return s.took(folder, id)
-	}})
+	}
 }
 
 // written tells an error after which the change is done from one that stopped it.

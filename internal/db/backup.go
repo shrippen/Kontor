@@ -24,9 +24,9 @@ const (
 	journalExt = "-journal"
 )
 
-// leftOut are the tables of the catalogue the copy has empty: large, and made
-// anew from the files.
-var leftOut = []string{"prints"}
+// leftOut are the tables the copy has empty: prints are large, and made anew
+// from the files; jobs would be done again when a copy is put back.
+var leftOut = []string{"prints", "jobs"}
 
 // Backup writes the day's copy of the database into dir, once a day, and
 // removes all but the last keepDays (A-04). VACUUM INTO writes a consistent

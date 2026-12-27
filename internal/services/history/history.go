@@ -22,6 +22,7 @@ const pageSize = 50
 const (
 	runUndo  jobs.Kind = "history.undo"
 	runRetry jobs.Kind = "history.retry"
+	noData             = "{}" // kept over a restart, with nothing beside the key
 )
 
 var (
@@ -83,7 +84,9 @@ type Service struct {
 
 // New returns the service; log is that of the music.
 func New(libraries change.Libraries, log *repos.Changes, queue *jobs.Queue) *Service {
-	return &Service{libraries: libraries, log: log, queue: queue}
+	s := &Service{libraries: libraries, log: log, queue: queue}
+	s.resumes()
+	return s
 }
 
 // Of lists the changes of a folder of the music, newest first.
@@ -218,23 +221,14 @@ func (s *Service) Newer(e Entry) (int64, error) {
 }
 
 // AskUndo queues taking an applied change back.
-func (s *Service) AskUndo(id int64) error {
-	return s.ask(id, ActionUndo, runUndo, func(service *change.Service) error {
-		_, err := service.Undo(id)
-		return err
-	})
-}
+func (s *Service) AskUndo(id int64) error { return s.ask(id, ActionUndo, runUndo) }
 
 // AskRetry queues another try to take a stuck change back.
-func (s *Service) AskRetry(id int64) error {
-	return s.ask(id, ActionRetry, runRetry, func(service *change.Service) error {
-		return service.Retry(id)
-	})
-}
+func (s *Service) AskRetry(id int64) error { return s.ask(id, ActionRetry, runRetry) }
 
-// ask queues the job for the service of the change's library if the change
-// allows the action now. Asked twice, the one that waits does it.
-func (s *Service) ask(id int64, action Action, kind jobs.Kind, run func(*change.Service) error) error {
+// ask queues the job if the change allows the action now. Asked twice, the one
+// that waits does it.
+func (s *Service) ask(id int64, action Action, kind jobs.Kind) error {
 	if !s.queue.Serving() {
 		return ErrReadOnly
 	}
@@ -248,11 +242,46 @@ func (s *Service) ask(id int64, action Action, kind jobs.Kind, run func(*change.
 	if e.Action != action {
 		return ErrNotNow
 	}
-	service, err := s.libraries.Of(e.Change)
-	if err != nil {
+	return s.queue.Add(jobs.Job{Kind: kind, Key: keyOf(id), Data: []byte(noData), Run: s.runOf(kind, id)})
+}
+
+// resumes tells the queue how an undo or retry comes back after a restart.
+func (s *Service) resumes() {
+	for _, kind := range []jobs.Kind{runUndo, runRetry} {
+		s.queue.Resume(kind, func(key string, _ []byte) (func(context.Context) error, error) {
+			id, err := strconv.ParseInt(key, 10, 64)
+			if err != nil {
+				return nil, err
+			}
+			return s.runOf(kind, id), nil
+		})
+	}
+}
+
+// runOf has the service of the change's library take it back or try again,
+// unless that is done: a job may be repeated after a restart.
+func (s *Service) runOf(kind jobs.Kind, id int64) func(context.Context) error {
+	return func(context.Context) error {
+		c, err := s.log.Get(id)
+		if err != nil {
+			return err
+		}
+		service, err := s.libraries.Of(c)
+		if err != nil {
+			return err
+		}
+		if kind == runRetry {
+			if c.State == model.StateFailed {
+				return nil // back to before, as a retry leaves it
+			}
+			return service.Retry(id)
+		}
+		if c.State == model.StateUndone {
+			return nil
+		}
+		_, err = service.Undo(id)
 		return err
 	}
-	return s.queue.Add(jobs.Job{Kind: kind, Key: keyOf(id), Run: func(context.Context) error { return run(service) }})
 }
 
 func keyOf(id int64) string { return strconv.FormatInt(id, 10) }

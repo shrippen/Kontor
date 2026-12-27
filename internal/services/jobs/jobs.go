@@ -4,7 +4,7 @@
 //	 │                                                    │ fails
 //	 └── Busy(kind, key), Stop(kind, key)                 └─► Err(kind, key)
 //
-// The queue lives in memory: a restart empties it.
+// The queue lives in memory; see journal.go for what a restart keeps.
 package jobs
 
 import (
@@ -30,6 +30,7 @@ type Kind string
 type Job struct {
 	Kind Kind
 	Key  string
+	Data []byte // what a Maker needs beside Key; nil: not kept over a restart
 	Run  func(context.Context) error
 }
 
@@ -44,6 +45,7 @@ type asked struct {
 	Job
 	ctx  context.Context
 	stop context.CancelFunc
+	seq  int64 // of its row in the journal, 0: none
 }
 
 // Queue holds the jobs.
@@ -52,28 +54,69 @@ type Queue struct {
 	serving atomic.Bool
 	changes atomic.Int64 // see Changes
 
+	journal Journal // nil: nothing is kept; see Keep
+	name    string  // of the queue in the journal
+	makers  map[Kind]Maker
+	// writing guards the journal. It is taken before mu, never under it, so
+	// that Busy, Err and List do not wait for the disk.
+	writing sync.Mutex
+
 	mu      sync.Mutex        // guards what follows
 	waiting []*asked          // in the order they were added
 	running *asked            // the last one that began
 	open    map[name][]*asked // the jobs that wait or run, oldest first
 	failed  map[name]error    // the last failure, until a new job comes
+	coming  int               // the places of jobs being written to the journal
 }
 
 // New returns an empty queue.
 func New() *Queue {
-	return &Queue{wake: make(chan struct{}, 1), open: map[name][]*asked{}, failed: map[name]error{}}
+	return &Queue{wake: make(chan struct{}, 1), makers: map[Kind]Maker{}, open: map[name][]*asked{}, failed: map[name]error{}}
 }
 
 // Add queues a job and forgets the last failure of its kind and key. It
-// never waits.
+// waits for no job, only for the journal if it keeps this one.
 func (q *Queue) Add(job Job) error {
+	keep := q.keeps(job)
+	if keep {
+		q.writing.Lock()
+		defer q.writing.Unlock()
+	}
+	if err := q.reserve(); err != nil {
+		return err
+	}
+
+	// Kept before it counts: what was taken is not lost.
+	var seq int64
+	var err error
+	if keep {
+		seq, err = q.journal.Add(q.name, string(job.Kind), job.Key, job.Data)
+	}
+
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	q.coming--
+	if err != nil {
+		return err
+	}
+	q.queue(job, seq)
+	return nil
+}
 
-	if len(q.waiting) == Limit {
+// reserve holds a place in the queue.
+func (q *Queue) reserve() error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if len(q.waiting)+q.coming >= Limit {
 		return ErrFull
 	}
-	one := &asked{Job: job}
+	q.coming++
+	return nil
+}
+
+// queue appends a job; mu is held.
+func (q *Queue) queue(job Job, seq int64) {
+	one := &asked{Job: job, seq: seq}
 	one.ctx, one.stop = context.WithCancel(context.Background())
 	q.waiting = append(q.waiting, one)
 	q.changes.Add(1)
@@ -85,7 +128,6 @@ func (q *Queue) Add(job Job) error {
 	n := name{job.Kind, job.Key}
 	q.open[n] = append(q.open[n], one)
 	delete(q.failed, n)
-	return nil
 }
 
 // Busy says whether a job of this kind and key waits or runs.
@@ -98,19 +140,33 @@ func (q *Queue) Busy(kind Kind, key string) bool {
 // Stop ends the ctx of the job of this kind and key that runs, and those that
 // wait never run: they are over at once. That is no failure.
 func (q *Queue) Stop(kind Kind, key string) {
+	q.writing.Lock()
+	defer q.writing.Unlock()
+
+	for _, seq := range q.cut(name{kind, key}) {
+		q.drop(seq)
+	}
+}
+
+// cut is Stop in memory; it returns the rows to drop.
+func (q *Queue) cut(n name) (rows []int64) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
 	q.changes.Add(1)
-	n := name{kind, key}
 	q.open[n] = slices.DeleteFunc(q.open[n], func(one *asked) bool {
 		one.stop()
+		if one.seq != 0 {
+			rows = append(rows, one.seq)
+			one.seq = 0
+		}
 		return one != q.running
 	})
 	q.waiting = slices.DeleteFunc(q.waiting, func(one *asked) bool { return one.ctx.Err() != nil })
 	if len(q.open[n]) == 0 {
 		delete(q.open, n)
 	}
+	return rows
 }
 
 // Err is why the last job of this kind and key failed, or nil.
@@ -179,13 +235,21 @@ func (q *Queue) next() *asked {
 	return q.running
 }
 
-func (q *Queue) run(ctx context.Context, job *asked) {
+func (q *Queue) run(serving context.Context, job *asked) {
 	defer job.stop()
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(serving)
 	defer cancel()
 	defer context.AfterFunc(job.ctx, cancel)()
 
+	q.try(job)
 	err := job.Run(ctx)
+	// Cut short by the end of the program, it comes back with the next start.
+	// Its row goes before it counts as over.
+	if err == nil || serving.Err() == nil {
+		q.forget(job)
+	} else {
+		q.untry(job)
+	}
 	if ctx.Err() != nil || job.ctx.Err() != nil {
 		err = nil // cut short by Stop or the end of the program: no failure of the job
 	}
