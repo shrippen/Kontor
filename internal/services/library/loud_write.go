@@ -34,53 +34,86 @@ type together struct {
 
 // AskLoudWrite queues writing every preview of the last run, as one run over
 // many albums, so that all are taken back at once.
-func (s *Service) AskLoudWrite() error {
-	if !s.CanLoud() {
-		return ErrReadOnly
-	}
-	if s.loudBusy() {
-		return ErrLoudBusy
-	}
-	kept := keptRun{Purpose: ForLoud}
+func (s *Service) AskLoudWrite() error { return s.askLoudWrite(everyAlbum) }
+
+// AskLoudSample queues writing the previews of the first albums.
+func (s *Service) AskLoudSample() error { return s.askLoudWrite(sampleOnly) }
+
+// CanLoudSample says whether a sample of the previews can be written: there are
+// more albums than it, and none waits already.
+func (s *Service) CanLoudSample() bool {
+	whole, _ := s.readyDiscs()
+	in, _ := sampleOf(whole.folders())
+	return in != nil && s.many != nil && s.Many().Remaining.Purpose != ForLoud
+}
+
+// readyDiscs are the previews that wait, and how the page lists their albums.
+func (s *Service) readyDiscs() (toWrite, func(string) Tried) {
+	out := toWrite{purpose: ForLoud}
 	wholes := map[string]int{}
+	named := map[string]Tried{}
 	for _, album := range s.LoudStatus().Albums {
 		if album.State != LoudReady {
 			continue
 		}
 		whole, there := wholes[album.whole]
 		if album.whole == "" || !there {
-			whole = len(kept.Discs)
+			whole = len(out.discs)
 		}
 		if album.whole != "" {
 			wholes[album.whole] = whole
 		}
-		kept.Discs = append(kept.Discs, keptDisc{Folder: []byte(album.Folder), Planned: album.Change, Whole: whole})
+		out.discs = append(out.discs, keptDisc{Folder: []byte(album.Folder), Planned: album.Change, Whole: whole})
+		named[album.Folder] = Tried{Folder: []byte(album.Folder), Title: album.Title}
 	}
-	if len(kept.Discs) == 0 {
-		return ErrNoLoud
-	}
-	s.noteLoud(func(run *LoudRun) { run.Done, run.Total, run.Err = 0, len(kept.Discs), nil })
-	return s.askLoudRun(kept)
+	return out, func(folder string) Tried { return named[folder] }
 }
 
-// askLoudRun queues the writing as a run of its own number.
-func (s *Service) askLoudRun(kept keptRun) error {
-	if !s.canRun() {
+func (s *Service) askLoudWrite(how share) error {
+	if !s.CanLoud() || !s.canRun() {
 		return ErrReadOnly
 	}
+	if s.loudBusy() {
+		return ErrLoudBusy
+	}
+	whole, named := s.readyDiscs()
+	if len(whole.discs) == 0 {
+		return ErrNoLoud
+	}
+
 	m := s.many
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.queue.Busy(askRun, "") {
 		return ErrBusy
 	}
-	var err error
-	if kept.Run, err = m.log.NextRun(); err != nil {
+	var rest *remainder
+	if how == sampleOnly {
+		// A second click would else try the next albums.
+		ok := m.rest == nil || m.rest.Purpose != ForLoud
+		if ok {
+			whole, rest, ok = whole.trial(named)
+		}
+		if !ok {
+			return ErrNoEdit
+		}
+	}
+	run, err := m.log.NextRun()
+	if err != nil {
 		return err
 	}
 	m.queue.Stop(askPlan, "")
 	m.plans++
-	return s.startKept(kept)
+	if rest != nil {
+		rest.ID = m.plans
+	}
+	return s.startWrite(whole, run, rest)
+}
+
+// startLoud queues writing previews of loudness; the caller holds m.mu.
+func (s *Service) startLoud(p toWrite, run int64) error {
+	s.noteLoud(func(now *LoudRun) { now.Done, now.Total, now.Err = 0, len(p.discs), nil })
+	return s.startKept(keptRun{Purpose: ForLoud, Run: run, Discs: p.discs, Tried: p.tried})
 }
 
 // loudTasks write the previews of loudness, the discs of a whole together.

@@ -156,6 +156,7 @@ func (s *Service) AskLoudness(folders []string) error {
 		return err
 	}
 	s.setLoud(run)
+	s.dropRest()
 	return jobs.AddData(s.loud.queue, runMeasure, "", keptFolders(groups), s.measureWork)
 }
 

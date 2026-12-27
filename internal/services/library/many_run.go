@@ -69,6 +69,7 @@ func (s *Service) AskTasks(why Purpose, tasks []Task) error {
 
 	m.queue.Stop(askPlan, "")
 	m.plans++
+	m.rest = nil
 	if slices.ContainsFunc(tasks, func(one Task) bool { return one.Data == nil }) {
 		return s.startRun(Many{Purpose: why, Run: run}, tasksFor(tasks, run), nil)
 	}
@@ -89,7 +90,12 @@ func tasksFor(tasks []Task, run int64) []task {
 }
 
 // AskRun queues writing the preview the page showed.
-func (s *Service) AskRun(id int64) error {
+func (s *Service) AskRun(id int64) error { return s.askShown(id, everyAlbum) }
+
+// AskSample queues writing the first albums of that preview.
+func (s *Service) AskSample(id int64) error { return s.askShown(id, sampleOnly) }
+
+func (s *Service) askShown(id int64, how share) error {
 	if !s.canRun() {
 		return ErrReadOnly
 	}
@@ -99,19 +105,28 @@ func (s *Service) AskRun(id int64) error {
 	if m.now.Stage != StagePlanned || m.now.ID != id || len(m.now.Albums)+len(m.now.Moves) == 0 {
 		return ErrNoEdit
 	}
+	whole, named := m.previewed()
+	var rest *remainder
+	if how == sampleOnly {
+		ok := false
+		if whole, rest, ok = whole.trial(named); !ok {
+			return ErrNoEdit
+		}
+		rest.ID = id
+	}
 	run, err := m.log.NextRun()
 	if err != nil {
 		return err
 	}
+	return s.startWrite(whole, run, rest)
+}
 
-	if m.now.Purpose == ForMove {
-		return s.startMove(run)
-	}
-
+// startAlbums queues writing albums of a preview of tags; the caller holds m.mu.
+func (s *Service) startAlbums(p toWrite, run int64) error {
 	var movable []string // one folder for each album: a move takes all its discs
 	moves := map[string]bool{}
-	kept := keptRun{Purpose: m.now.Purpose, Run: run, Unchanged: m.now.Unchanged}
-	for _, one := range m.now.Albums {
+	kept := keptRun{Purpose: p.purpose, Run: run, Unchanged: p.unchanged, Tried: p.tried}
+	for _, one := range p.albums {
 		if one.Dir != "" && !moves[one.root] {
 			moves[one.root] = true
 			movable = append(movable, one.Folder)

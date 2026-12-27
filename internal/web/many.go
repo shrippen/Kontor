@@ -18,6 +18,8 @@ const (
 	manyFormPath = "/auswahl/tags"
 	manyPath     = "/durchgang"
 	manyWrite    = "/durchgang/schreiben"
+	manyRest     = "/durchgang/rest"
+	sampleField  = "probe" // only the first albums of the preview
 	manyStop     = "/durchgang/stopp"
 	manyBack     = "/durchgang/zurueck"
 	manyState    = "/durchgang/stand"
@@ -110,6 +112,7 @@ type manyData struct {
 	Unfinished  library.Unfinished
 	HalfBack    int64 // the run whose taking back was broken off, or 0
 	Rest        int   // of its changes, those that stand
+	SampleSize  int
 }
 
 func (s *server) manyPage(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +126,7 @@ func (s *server) manyPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) manyOf(params url.Values) (manyData, error) {
 	now := s.library.Many()
-	data := manyData{Many: now, Can: s.library.CanBack(), Seen: now.Done + len(now.Skipped)}
+	data := manyData{Many: now, Can: s.library.CanBack(), Seen: now.Done + len(now.Skipped), SampleSize: library.SampleSize}
 	data.Top = now.Alike[:min(len(now.Alike), manyRows)]
 	data.MoreAlike = len(now.Alike) - len(data.Top)
 	data.Parts = (max(len(now.Albums), len(now.Moves), len(now.Pairs)) + manyRows - 1) / manyRows
@@ -141,6 +144,11 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 	var err error
 	if data.Unfinished, err = s.library.Unfinished(); err != nil {
 		return data, err
+	}
+
+	// A stopped move goes first: two rests of moves would not be told apart.
+	if now.Remaining.Purpose == library.ForMove && data.Unfinished.Waiting > 0 {
+		data.Remaining = library.Remainder{}
 	}
 
 	if err := s.halfBack(&data); err != nil {
@@ -174,9 +182,26 @@ func (s *server) writeMany(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	err := s.library.AskRun(id)
+	write := s.library.AskRun
+	if r.PostForm.Has(sampleField) {
+		write = s.library.AskSample
+	}
+	err := write(id)
 	if errors.Is(err, library.ErrNoEdit) {
 		err = nil // written by a first click, or outdated: the page shows where it stands
+	}
+	s.toMany(w, r, err)
+}
+
+// writeRest writes what a sample left.
+func (s *server) writeRest(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	err := s.library.AskRest(id)
+	if errors.Is(err, library.ErrNoEdit) || errors.Is(err, library.ErrLoudBusy) {
+		err = nil // as above
 	}
 	s.toMany(w, r, err)
 }
@@ -229,6 +254,7 @@ func (s *server) manyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+manyFormPath, s.askMany)
 	mux.HandleFunc("GET "+manyPath, s.manyPage)
 	mux.HandleFunc("POST "+manyWrite, s.writeMany)
+	mux.HandleFunc("POST "+manyRest, s.writeRest)
 	mux.HandleFunc("POST "+manyStop, s.stopMany)
 	mux.HandleFunc("POST "+manyBack, s.takeMany)
 	mux.HandleFunc("GET "+manyState, s.manyProgress)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 
@@ -16,6 +17,7 @@ import (
 // stop between two albums loses nothing:
 //
 //	AskRun ─► moves stored ─► job: per album: still as shown? ─► change
+//	(AskSample stores those of the sample alone, see sample.go)
 //	restart ─► Unfinished ─► AskContinue or DropUnfinished
 //
 // Each album is a change of its own with the number of the run; a change that a
@@ -29,12 +31,11 @@ type Unfinished struct {
 	Skipped       []Skip
 }
 
-// startMove stores the move the preview showed and queues it; the caller
-// holds m.mu.
-func (s *Service) startMove(run int64) error {
-	items := make([]model.Relocating, 0, len(s.many.now.Moves))
-	for i, move := range s.many.now.Moves {
-		items = append(items, model.Relocating{Run: run, Seq: i, Folder: move.Folder, Title: move.Title, Stamp: move.stamp, State: model.MoveWaiting})
+// startMove stores a move of the preview and queues it; the caller holds m.mu.
+func (s *Service) startMove(p toWrite, run int64) error {
+	items := slices.Clone(p.moves)
+	for i := range items {
+		items[i].Run = run
 	}
 	if s.many.queue.Busy(askRun, "") {
 		return ErrBusy
@@ -42,7 +43,7 @@ func (s *Service) startMove(run int64) error {
 	if err := s.many.log.SetMoves(items); err != nil {
 		return err
 	}
-	return s.startRun(Many{Purpose: ForMove, Run: run, Unchanged: s.many.now.Unchanged}, s.moveTasks(items), nil)
+	return s.startRun(Many{Purpose: ForMove, Run: run, Unchanged: p.unchanged, Tried: p.tried}, s.moveTasks(items), nil)
 }
 
 // moveTasks are what is left of a move. The catalogue is read once for all,
