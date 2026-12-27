@@ -1722,6 +1722,7 @@ loud.rest: Rest messen
 loud.state.ready: Vorschau bereit
 loud.state.same: stimmt schon
 loud.state.written: geschrieben
+loud.state.undone: zurückgenommen
 loud.state.failed: Fehler
 loud.preview: Vorschau
 loud.unread: "Nicht lesbar:"

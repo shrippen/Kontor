@@ -204,3 +204,38 @@ func TestTagRunOutlivesRestart(t *testing.T) {
 		t.Errorf("%d changes stand", n)
 	}
 }
+
+// A disc taken back before the restart is not told as written (the run that
+// goes on leaves the album as it is).
+func TestLoudUndoneDisc(t *testing.T) {
+	w := twoDiscs(t)
+	w.measured(t, "Ann/Fog/CD1")
+
+	runs := jobs.New()
+	runs.Keep("runs", repos.NewJobs(w.db))
+	w.library.UseRuns(repos.NewChanges(w.db), runs)
+	cut, over := cuttable(t, runs)
+	w.cutAt(1, cut)
+	if err := w.library.AskLoudWrite(); err != nil {
+		t.Fatal(err)
+	}
+	number := w.library.Many().Run
+	over()
+	w.changes.Guard(func(model.Change) error { return nil })
+	made, err := w.changes.OfRun(number)
+	if err != nil || len(made) != 2 {
+		t.Fatal(made, err)
+	}
+	if _, err := w.changes.Undo(made[0].ID); err != nil {
+		t.Fatal(err)
+	}
+
+	again := w.started(t)
+	restored(t, again.runs, again.measures)
+	drain(t, again.runs)
+	for _, album := range again.library.LoudStatus().Albums {
+		if undone := album.Folder == made[0].Folder; (album.State == library.LoudWritten) == undone {
+			t.Errorf("%s, taken back %v: %s", album.Folder, undone, album.State)
+		}
+	}
+}

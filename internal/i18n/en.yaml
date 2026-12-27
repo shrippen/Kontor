@@ -1722,6 +1722,7 @@ loud.rest: Measure the rest
 loud.state.ready: preview ready
 loud.state.same: right already
 loud.state.written: written
+loud.state.undone: taken back
 loud.state.failed: failed
 loud.preview: Preview
 loud.unread: "Cannot be read:"
