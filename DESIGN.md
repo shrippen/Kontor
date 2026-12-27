@@ -54,6 +54,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | `unknown` | Statt „nichts da“, solange die Musik nicht ganz bekannt ist | `.empty` |
 | `menu-item` | Menüpunkt mit Zahl | `.count` |
 | `looks` | Umschalter, wie eine Liste gezeigt wird: Cover oder Liste, einzeln oder nach Reihe | `.seg` |
+| `player` | Leiste unten, die beim Blättern weiterspielt; über dem Menü des Handys; unsichtbar, bis etwas spielt | `.player-bar`, `.btn`, `.range`, `.media-icon` |
 | `titled` | Cover, ohne Bild der Titel auf der Fläche | `.cover-title` |
 | `send` | Knopf eines Formulars, das eine Auswahl sofort abschickt; ohne JavaScript sichtbar | `.btn` |
 | `news-wall` | Neue Alben als Cover mit „Holen“ und „Ausblenden“ | `.cover-wall`, `.cover-cell` |
@@ -68,7 +69,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 |---|---|
 | **Regal** | Start: drei Kacheln mit den Zahlen des Menüs und je einem Satz, zuletzt eingelagert (Musik und Hörbücher nach Zeit), Sammlung als Regal |
 | **Musik** | Coverwand oder Liste mit kleinem Cover, Filter mit Anzahl, Suche, Sortieren sofort, Auswahl mit Sammelaktionen |
-| **Album** | Titel (Künstler nur bei Samplern) · Lyrics (Zeilen mit Zeiten) · Tags (gemeinsame einmal, abweichende je Titel) · Dateien · Verlauf; „Tags ändern“ im Kopf |
+| **Album** | „Album abspielen“ im Kopf, je Titel ein Abspielknopf; Titel (Künstler nur bei Samplern) · Lyrics (Zeilen mit Zeiten) · Tags (gemeinsame einmal, abweichende je Titel) · Dateien · Verlauf; „Tags ändern“ im Kopf |
 | **Tags ändern** | Ganzes Album, darunter eine Zeile je Titel. Vorschau: was bei allen gleich ist, einmal; der Rest je Titel |
 | **Cover** | Bilder nebeneinander mit Quelle, Maßen und Größe; wählen, Vorschau, schreiben, „Rückgängig“. Bei mehreren CDs je CD eine Wahl |
 | **Künstlerbild** | Wie „Cover“, für ein Bild; erreichbar von der Seite des Künstlers |
@@ -91,6 +92,13 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 Unter 640 px wandert die Navigation nach unten, Filter klappen hinter einen Knopf mit der Zahl der
 gesetzten (ohne Skripte bleiben sie offen), und die Albumdetails stehen unter der Liste. Bis 940 px
 stehen die Filter über der Sammlung, erst darüber daneben.
+
+## Spielen und Blättern
+
+Solange die Leiste offen ist, holt `swap.js` Seiten selbst und tauscht ihren Inhalt, damit der Ton
+weiterläuft; sonst lädt der Browser wie immer. Ein Seitenskript läuft je gezeigter Seite einmal,
+meldet, was es an `window` oder `document` hängt, mit `window.pageSignal` an und endet seine
+Abfragen, wenn sein Element weg ist.
 
 ## Was Kante noch braucht
 
@@ -123,7 +131,7 @@ Farbe steht nie allein; der Zustand ist immer auch ausgeschrieben.
 
 `/` suchen (wo die Seite ein Suchfeld hat), `J` / `K` nächstes / voriges Album (Bibliothek,
 Eingang). Im Eingang am Album mit dem Fokus: `1` bis `9` Treffer wählen, `Enter` Vorschau, `X`
-auswählen. Einlagern, Rückgängig und Löschen haben kein Kürzel. Nur `Enter` lädt die Seite neu, wie
+auswählen. `P` hält an, was spielt, und spielt es wieder. Einlagern, Rückgängig und Löschen haben kein Kürzel. Nur `Enter` lädt die Seite neu, wie
 der Knopf „Vorschau“. In Eingabefeldern und mit Strg, Alt oder Meta gilt keines.
 
 ## Sprache

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"kontor/internal/model"
@@ -73,6 +74,20 @@ func (r *Albums) Entry(folder string) (model.Entry, error) {
 	}
 	entry.Lyrics, err = r.sideLyrics(folder)
 	return entry, err
+}
+
+// Track returns the track in a folder whose file has this name; ErrNoAlbum
+// when the catalogue has none.
+func (r *Albums) Track(folder, name string) (model.TrackRow, error) {
+	tracks, err := r.tracks(folder)
+	if err != nil {
+		return model.TrackRow{}, err
+	}
+	at := slices.IndexFunc(tracks, func(t model.TrackRow) bool { return t.Name == name })
+	if at < 0 {
+		return model.TrackRow{}, ErrNoAlbum
+	}
+	return tracks[at], nil
 }
 
 // Sound sums up the sound of an album from its tracks' audio alone, without

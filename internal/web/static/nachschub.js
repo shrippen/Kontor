@@ -19,6 +19,7 @@
   }
 
   async function look() {
+    if (!view.isConnected) return; // another page was swapped in
     let state;
     try {
       const res = await fetch("/nachschub/stand", { cache: "no-store", redirect: "error" });
@@ -28,9 +29,10 @@
       view.querySelector("[data-live-reload]").hidden = false;
       return;
     }
+    if (!view.isConnected) return;
     state.running.forEach(move);
     if (state.stamp !== view.dataset.live) {
-      if (!typed) { location.reload(); return; }
+      if (!typed) { (window.kontorReload ?? (() => location.reload()))(); return; }
       view.querySelector("[data-live-reload]").hidden = false;
       return;
     }

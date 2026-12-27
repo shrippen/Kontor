@@ -163,3 +163,8 @@ main:has(input[name=pick]:checked) .inbox-many{display:flex}
 .entry-result.detail-card{overflow:auto}
 /* The copy button of a long report stays at its head. */
 .report-text>.copy-btn{align-self:flex-start}
+/* The button that plays a track stands beside its number (player.js); on a
+   phone it takes the number's place (.sr-only-sm). */
+.btn[data-play]{vertical-align:middle;margin-left:.4rem}
+td.num:has(>[data-play]){white-space:nowrap}
+@media(max-width:640px){.btn[data-play]{margin:-.35rem -.25rem}}
