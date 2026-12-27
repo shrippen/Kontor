@@ -202,7 +202,8 @@ edit, cover, lyrics, moving folders, undo):
   looks around the books and one for the check of the originals. The count of the trashes (`history`) has one, served while read-only. The runs over many albums of the
   music (`services/library/many*.go` and `move*.go`: changed tags, merged spellings, loudness, lyrics,
   moves by the path rules, taking them back) have one too: a preview in memory, then per album a
-  change of its own that keeps the number of its run. A move that was started is stored
+  change of its own that keeps the number of its run. A preview may be tried on its first albums
+  (`sample.go`); what is left of it waits in memory, as the preview does. A move that was started is stored
   (`repos/moves.go`), so what is left of it survives a restart. The limit of requests to
   MusicBrainz (`musicbrainz.per_second`) holds per process.
 - Of the books on the shelf `books` only saves `desc.txt` anew and moves folders.

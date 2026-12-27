@@ -33,6 +33,7 @@ type keptRun struct {
 	Tasks     []keptTask  `json:"tasks,omitempty"`
 	Back      []keptBack  `json:"back,omitempty"`
 	Twice     []keptTwice `json:"twice,omitempty"`
+	Tried     []Tried     `json:"tried,omitempty"` // of a sample
 }
 
 // keptTwice is an album to remove, and the one that stays.
@@ -155,7 +156,7 @@ func albumKept(one Planned) keptAlbum {
 
 // now is what the page shows while the run goes on.
 func (k keptRun) now() Many {
-	out := Many{Purpose: k.Purpose, Run: k.Run, Unchanged: k.Unchanged, Moved: k.Moved}
+	out := Many{Purpose: k.Purpose, Run: k.Run, Unchanged: k.Unchanged, Moved: k.Moved, Tried: k.Tried}
 	for _, folder := range k.Movable {
 		out.Movable = append(out.Movable, string(folder))
 	}
