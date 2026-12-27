@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -12,6 +13,33 @@ import (
 
 const mebibyte = 1 << 20
 
+// copiesWait is how long the disk of the second copy may take to list them.
+const copiesWait = 5 * time.Second
+
+// copiesIn lists the copies of both folders, or those of the first if the disk
+// of the second hangs; second may be "".
+func copiesIn(first, second string, wait time.Duration) ([]db.Stored, error) {
+	if second == "" {
+		return db.Copies(first)
+	}
+	type listed struct {
+		copies []db.Stored
+		err    error
+	}
+	both := make(chan listed, 1)
+	go func() {
+		copies, err := db.Copies(first, second)
+		both <- listed{copies, err}
+	}()
+	select {
+	case got := <-both:
+		return got.copies, got.err
+	case <-time.After(wait):
+		copies, err := db.Copies(first)
+		return copies, errors.Join(err, fmt.Errorf("%s: the disk does not answer", second))
+	}
+}
+
 // restore puts a copy in the place of kontor.db (A-04), or lists those there
 // are. It opens no database but the copy.
 func restore(out io.Writer, args []string, now time.Time) error {
@@ -20,11 +48,7 @@ func restore(out io.Writer, args []string, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	dirs := []string{filepath.Join(dir, backupDir)}
-	if set.DatabaseCopy != "" {
-		dirs = append(dirs, set.DatabaseCopy)
-	}
-	copies, unread := db.Copies(dirs...)
+	copies, unread := copiesIn(filepath.Join(dir, backupDir), set.DatabaseCopy, copiesWait)
 	if unread != nil {
 		fmt.Fprintln(out, "not every folder could be read: "+oneLine(unread.Error()))
 	}

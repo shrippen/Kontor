@@ -225,9 +225,7 @@ type terms struct {
 func (p *Planner) wishesOf(ctx context.Context, tracks []model.Track, release []model.ReleaseTrack, by terms) ([]plan.Wish, error) {
 	wishes := make([]plan.Wish, 0, len(tracks))
 	for i, track := range tracks {
-		want := p.wanted(track.Tags, release[i].Tags, by.folder, by.releaseID, by.tidy)
-		by.kept.apply(track.Tags, want)
-		wishes = append(wishes, plan.Wish{Track: track, Tags: want})
+		wishes = append(wishes, plan.Wish{Track: track, Tags: p.wanted(track, release[i].Tags, by)})
 	}
 	if err := p.classify(ctx, wishes, by.fresh); err != nil {
 		return nil, err
@@ -281,15 +279,20 @@ func (p *Planner) existing(wishes []plan.Wish) (string, error) {
 }
 
 // wanted is what a track should become: the proposal after the owner's
-// rules and, if tidy, with the comment emptied. A bootleg takes only the
-// mark: no rule changes it (E-03).
-func (p *Planner) wanted(now, proposal model.Tags, folder, releaseID string, tidy bool) model.Tags {
-	if releaseID == "" && IsBootleg(folder) {
+// rules and, if tidy, with the comment emptied; protected fields come from
+// the album. A bootleg takes only the mark: no rule changes it (E-03).
+func (p *Planner) wanted(track model.Track, proposal model.Tags, by terms) model.Tags {
+	if by.releaseID == "" && IsBootleg(by.folder) {
+		by.kept.apply(track.Tags, proposal)
 		return proposal
 	}
-	want := p.rules.Tags.Wish(now, proposal)
-	if tidy {
+	want := p.rules.Tags.Wish(track.Tags, p.rules.Tags.OfferGenres(proposal, track.Place.Rel))
+	if by.tidy {
 		want = p.rules.Tags.Tidy(want)
+	}
+	by.kept.apply(track.Tags, want)
+	if !plan.KeepsGenre(by.kept.tags) {
+		p.rules.Tags.OwnGenres(track.Tags, want, track.Place.Rel)
 	}
 	return want
 }

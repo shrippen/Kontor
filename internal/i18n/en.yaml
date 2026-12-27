@@ -729,10 +729,20 @@ folders.album: To the album
 rules.title: Path rules
 rules.sub: "Trying rules moves nothing."
 rules.text: "Rules, as below paths in kontor.yaml"
-rules.example: "An example: %s"
 rules.example.is: Today
 rules.example.new: With these rules
-rules.example.none: "An example shows up here once an album fits."
+rules.kind.album: Album
+rules.kind.single: Single or EP
+rules.kind.discs: Several discs
+rules.kind.sampler: Sampler
+rules.kind.soundtrack: Soundtrack
+rules.invented: invented
+rules.by: Rule
+rules.number: "No. %d"
+rules.always: without a condition
+rules.shadowed: "Rule %d (%s) never applies: rule %d comes first and takes all that fits here."
+rules.idle: "Rule %d (%s) applies to none of your %s albums (told by the first track)."
+rules.idle.last: "Rule %d (without a condition) applies to none of your %s albums (told by the first track)."
 rules.edit: See and change the rules
 rules.move: Old → new
 rules.try: Try
@@ -745,7 +755,6 @@ rules.moves: "Albums wanted in another folder than today: %s."
 rules.renamed: "Albums of which only files get other names (told by the first track): %s."
 rules.clashes: "Albums whose new folder is taken: %s. An album is there already, or several want it. They would stay where they are."
 rules.nopath: "Albums whose tags give no path, also those where it is so today: %s."
-rules.file: First file
 rules.same: stays
 rules.none: no path
 rules.clash: taken
@@ -1450,16 +1459,24 @@ tagrules.now: "Today"
 tagrules.then: "With these rules"
 tagrules.albums: Albums
 tagrules.example: "For example"
-tagrules.none: "The tags that have a rule show here. There is none yet."
+tagrules.none: "The tags with keep, ignore or remove show here. There is none yet."
 tagrules.rule.: "no rule"
 tagrules.rule.keep: "fill only"
 tagrules.rule.ignore: "never touch"
 tagrules.rule.remove: "always clear"
 tagrules.about: "What the rules do"
-tagrules.when: "They apply whenever Kontor writes tags from MusicBrainz: on import and on comparing. Files that are there stay."
+tagrules.when: "They apply whenever Kontor writes tags from MusicBrainz: on import and on comparing. keep, ignore and remove change no files that are there."
 tagrules.kinds: "keep only fills empty tags, ignore never touches them, remove always clears them."
 tagrules.saving: "Only the section tags is replaced. The version before stays beside it. Counted by the first track of each album."
 tagrules.unread: "This page cannot read the rules in kontor.yaml: a setting there is wrong, or the section tags is written in an unusual way. These are the rules Kontor is using; saving is off."
+tagrules.genres: Genres
+tagrules.genre: Genre
+tagrules.genre.drop: "left out"
+tagrules.genre.stays: "stays"
+tagrules.genres.found: "%s genres in the library"
+tagrules.genres.found.one: "1 genre in the library"
+tagrules.genres.run: "Preview for the library"
+tagrules.genres.how: "Below genres, map merges genres and drop leaves them out, whatever their case and signs. This applies on import; for albums that are there, “Preview for the library” first shows what would change. keep does not count there; ignore and protected fields do. After saving, restart first."
 artists.title: "Artist names"
 artists.sub: "Trying changes nothing."
 artists.text: "Rules, as below artist_language in kontor.yaml"

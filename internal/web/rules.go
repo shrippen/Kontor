@@ -29,7 +29,7 @@ type rulesData struct {
 	Stale    bool   // kontor.yaml was changed since; nothing was saved
 	Wrong    string // why the rules do not work, or ""
 	Done     bool
-	Counting bool // the example is not there yet
+	Counting bool // the examples are not there yet
 	library.Trial
 	Rest int // of Moves, not listed
 }
@@ -49,8 +49,8 @@ func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits, Unread: text.Unread}
-	// Rules that do not work have no example; trying them says why.
-	data.Example, err = s.library.Example(text.Text)
+	// Rules that do not work have no examples; trying them says why.
+	data.Shown, err = s.library.Shown(text.Text)
 	data.Counting = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Counting && !errors.Is(err, library.ErrRules) {
 		s.fail(w, err)
