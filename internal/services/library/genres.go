@@ -90,7 +90,7 @@ func (s *Service) unlessKept(folder string, do func() error) func() error {
 			return err
 		}
 		if plan.KeepsGenre(kept) {
-			return ErrStale
+			return ErrKept
 		}
 		return do()
 	}

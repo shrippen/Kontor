@@ -1609,6 +1609,7 @@ many.back.count: "Albums still to be taken back: %s"
 many.back.warn: "Each album returns to how it was before the run. What you changed since stays, with the reason."
 many.why.changed: "changed since the preview"
 many.why.trash: "the old file is no longer in the trash"
+many.why.protected: "a field was protected since the preview"
 many.why.disc: "stays: another disc of the album cannot be taken back:"
 many.why.failed: "not possible:"
 history.run.wish.tags: Change tags of many albums

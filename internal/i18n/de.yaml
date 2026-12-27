@@ -1609,6 +1609,7 @@ many.back.count: "Alben, die noch zurückzunehmen sind: %s"
 many.back.warn: "Jedes Album kommt in den Zustand vor dem Durchgang. Was du seitdem geändert hast, bleibt, mit Grund."
 many.why.changed: "seit der Vorschau geändert"
 many.why.trash: "die alte Datei liegt nicht mehr im Papierkorb"
+many.why.protected: "ein Feld wurde seit der Vorschau geschützt"
 many.why.disc: "bleibt: eine andere CD des Albums lässt sich nicht zurücknehmen:"
 many.why.failed: "nicht möglich:"
 history.run.wish.tags: Tags vieler Alben ändern

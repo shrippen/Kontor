@@ -110,7 +110,7 @@ func TestGenresKeptLater(t *testing.T) {
 	}
 	done := w.stage(t, library.StageDone)
 
-	if done.Done != 1 || len(done.Skipped) != 1 || done.Skipped[0].Folder != "Ann/Fog" {
+	if done.Done != 1 || len(done.Skipped) != 1 || done.Skipped[0].Folder != "Ann/Fog" || done.Skipped[0].Why != "protected" {
 		t.Errorf("run: %d done, skipped %+v", done.Done, done.Skipped)
 	}
 	if testkit.Tree(t, w.folders[model.RootLibrary])[w.path("Ann/Fog/1.flac")] != before {
