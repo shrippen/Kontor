@@ -183,3 +183,17 @@ func TestShortfallsMostQuiet(t *testing.T) {
 		}
 	}
 }
+
+// A file without a title is the one of two with the guest its name tells.
+func TestShortfallsNamedGuest(t *testing.T) {
+	var next model.AlbumCopy
+	for _, title := range []string{"Fog (feat. Cy)", "Fog (feat. Bo)"} {
+		next.Tracks = append(next.Tracks, model.Track{Tags: model.Tags{model.TagTitle: {title}}})
+	}
+	for _, name := range []string{"02 - Fog (feat. Bo)", "02 - Fog feat. Bo"} {
+		old := model.Track{Problem: "read tags", Place: model.Place{Rel: "Ann/Sea/" + name + ".mp3"}}
+		if got := pairUp([]model.Track{old}, next.Tracks); got[0] != 1 {
+			t.Errorf("%s: %v, want 1", name, got)
+		}
+	}
+}

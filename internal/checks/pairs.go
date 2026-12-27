@@ -64,8 +64,12 @@ func pairNamed(old, next []model.Track, group, out []int, taken []bool) {
 		if out[i] >= 0 || wrkit.Get(old[i].Tags, model.TagTitle) != "" {
 			continue
 		}
-		if at := byFileName(old[i], next, taken); at >= 0 {
-			out[i], taken[at] = at, true
+		// With the guest it names first, then without.
+		for _, key := range []func(string) string{guestFileKey, fileKey} {
+			if at := byFileName(old[i], next, taken, key); at >= 0 {
+				out[i], taken[at] = at, true
+				break
+			}
 		}
 	}
 }
@@ -98,7 +102,7 @@ var numberedName = regexp.MustCompile(`(?i)^(?:track)?[ _]*(?:(\d{1,2})[.-])?(\d
 // byFileName gives the new track a file without a title stands for, or -1: the
 // one its name tells; a name of numbers only, the single one of that disc and
 // number.
-func byFileName(t model.Track, next []model.Track, taken []bool) int {
+func byFileName(t model.Track, next []model.Track, taken []bool, key func(string) string) int {
 	name := strings.TrimSuffix(path.Base(t.Place.Rel), path.Ext(t.Place.Rel))
 	disc, number := "", ""
 	if parts := numberedName.FindStringSubmatch(name); parts != nil {
@@ -107,7 +111,7 @@ func byFileName(t model.Track, next []model.Track, taken []bool) int {
 
 	var found []int
 	for n, other := range next {
-		same := isNamed(name, other)
+		same := isNamed(name, other, key)
 		if name == "" {
 			same = sameNumber(number, wrkit.Get(other.Tags, model.TagTrack)) &&
 				(disc == "" || sameNumber(disc, cmp.Or(wrkit.Get(other.Tags, model.TagDisc), "1")))
@@ -125,14 +129,16 @@ func byFileName(t model.Track, next []model.Track, taken []bool) int {
 // isNamed says whether a file name, without its numbers, is the title of a
 // track, alone or behind its artist: "Fog", "AC_DC - Fog". Accents are left
 // out, as path rules may replace them.
-func isNamed(name string, t model.Track) bool {
+func isNamed(name string, t model.Track, key func(string) string) bool {
 	title := wrkit.Get(t.Tags, model.TagTitle)
 	if title == "" {
 		return false
 	}
-	key := fileKey(name)
-	return key == fileKey(title) || key == fileKey(wrkit.Get(t.Tags, model.TagArtist)+" - "+title)
+	is := key(name)
+	return is == key(title) || is == key(wrkit.Get(t.Tags, model.TagArtist)+" - "+title)
 }
+
+func guestFileKey(name string) string { return wrkit.FoldedKey(wrkit.GuestKey(name)) }
 
 func fileKey(name string) string { return wrkit.FoldedKey(wrkit.BareTitle(name)) }
 
