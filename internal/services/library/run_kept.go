@@ -12,8 +12,8 @@ import (
 
 // A run over many albums outlives a restart: the journal keeps what each album
 // is to get, the history which albums have it. Back after a restart the run
-// takes its number and goes through all of them again; one whose change stands
-// is done. A move keeps its own (move_run.go).
+// takes its number and goes through all of them again; one that has a change of
+// the run is done, taken back or not. A move keeps its own (move_run.go).
 
 // errNoTasker means tasks came with Data that nobody makes them from.
 var errNoTasker = errors.New("nothing makes these tasks")
@@ -65,22 +65,22 @@ type keptBack struct {
 	Folder []byte `json:"folder"`
 }
 
-// made are the changes of a run that stand, by folder, as they were when first
-// asked for: those made before a restart.
-type made func() (map[string]int64, error)
+// made are the changes of a run, those taken back too, the newest by folder, as
+// they were when first asked for: those made before a restart.
+type made func() (map[string]model.Change, error)
 
 func (s *Service) madeBy(run int64) made {
-	return sync.OnceValues(func() (map[string]int64, error) {
-		stand, err := s.many.log.OfRun(run)
-		out := make(map[string]int64, len(stand))
-		for _, one := range stand {
-			out[one.Folder] = one.ID
+	return sync.OnceValues(func() (map[string]model.Change, error) {
+		done, err := s.many.log.DoneOfRun(run)
+		out := make(map[string]model.Change, len(done))
+		for _, one := range slices.Backward(done) {
+			out[one.Folder] = one
 		}
 		return out, err
 	})
 }
 
-// unless does nothing where the change of the folder stands.
+// unless does nothing for a folder that has a change of the run.
 func unless(before made, folder string, do func() error) func() error {
 	return func() error {
 		changes, err := before()

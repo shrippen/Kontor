@@ -263,6 +263,9 @@ func (s *Care) Retiring() Fixing {
 	defer s.originals.mu.Unlock()
 	out := s.originals.now
 	out.Running, out.Skipped = running, slices.Clone(out.Skipped)
+	if fixes, _ := s.books.queues(); fixes != nil {
+		out.GaveUp = givenUp(fixes, askRetireAll, "") != nil
+	}
 	return out
 }
 

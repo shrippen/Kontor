@@ -149,11 +149,14 @@ func (s *Service) writeLoud(whole *together, planned, run int64) error {
 // writeTogether writes all of the previews or takes back what it wrote, and
 // notes how each album ended. A disc written before a restart, in before by its
 // folder, is not written again.
-func (s *Service) writeTogether(whole *together, run int64, before map[string]int64) map[int64]error {
+func (s *Service) writeTogether(whole *together, run int64, before map[string]model.Change) map[int64]error {
+	if slices.ContainsFunc(whole.folders, func(f string) bool { return before[f].State == model.StateUndone }) {
+		return s.leaveRest(whole, before)
+	}
 	planned, out := whole.planned, map[int64]error{}
 	var made []int64 // the changes applied, in the order of planned
 	for i, one := range planned {
-		id, err := before[whole.folders[i]], error(nil)
+		id, err := before[whole.folders[i]].ID, error(nil)
 		if id == 0 {
 			id, err = s.applyIn(one, run)
 		}
@@ -182,6 +185,23 @@ func (s *Service) writeTogether(whole *together, run int64, before map[string]in
 			out[one] = ErrOtherDisc
 			s.noteWritten(one, 0, otherHeld, ErrOtherDisc)
 		}
+	}
+	return out
+}
+
+// leaveRest writes no disc of a whole of which one was taken back before a
+// restart: it would be written anew, or the shared value by half. Those that
+// have a change are done.
+func (s *Service) leaveRest(whole *together, before map[string]model.Change) map[int64]error {
+	out := map[int64]error{}
+	for i, one := range whole.planned {
+		if had, done := before[whole.folders[i]]; done {
+			out[one] = nil
+			s.noteWritten(one, had.ID, "", nil)
+			continue
+		}
+		out[one] = ErrOtherDisc
+		s.noteWritten(one, 0, otherHeld, ErrOtherDisc)
 	}
 	return out
 }

@@ -472,6 +472,7 @@ type Fixing struct {
 	Stale   bool   // the catalogue does not know yet what was done
 	Run     int64  // the number its changes have, or those it takes back
 	Back    bool   // it takes changes back
+	GaveUp  bool   // the run was given up after restarts
 }
 
 func (f *Fixing) skip(pick Pick, err error) {
@@ -573,6 +574,7 @@ func (s *Care) Fixing(library string) (Fixing, error) {
 	defer lib.fixing.mu.Unlock()
 	out := lib.fixing.now
 	out.Running, out.Skipped = running, slices.Clone(out.Skipped)
+	out.GaveUp = givenUp(fixes, askFix, library) != nil
 	return out, nil
 }
 

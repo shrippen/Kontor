@@ -26,7 +26,7 @@ func (s *Service) measureAll(ctx context.Context, groups []checks.Parts) error {
 	for _, group := range groups {
 		albums, err := s.measureGroup(ctx, group)
 		if ctx.Err() != nil {
-			return nil // stopped
+			return ctx.Err() // stopped; kept if the program ends
 		}
 		if err != nil {
 			return s.endLoud(err)

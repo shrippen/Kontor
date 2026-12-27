@@ -260,13 +260,14 @@ func (s *Care) fixTasks(lib *tended, kept keptRun) (tasks []task) {
 	return tasks
 }
 
-// unlessPut does nothing for a book that has a change of the run: it is done.
+// unlessPut does nothing for a book that has a change of the run: it is done,
+// taken back or not.
 func (l *tended) unlessPut(run int64, put task) task {
 	out, folder := put, put.pick.Folder
 	// A move came from the folder it replaces.
 	ofBook := func(c model.Change) bool { return c.Folder == folder || c.Replaces == folder }
 	out.do = func(ctx context.Context) error {
-		made, err := l.Changes.OfRun(run)
+		made, err := l.Changes.DoneOfRun(run)
 		if err != nil || slices.ContainsFunc(made, ofBook) {
 			return err
 		}

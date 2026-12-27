@@ -3,6 +3,7 @@
 <p class="sub">{{with .Care}}<a href="{{.}}">{{t $l "nav.upkeep"}}</a> · {{end}}{{t $l "originals.sub"}}</p></div></div>
 {{with .Why}}<p class="callout callout-warn" role="status">{{t $l (print "originals.refused." .)}}</p>{{end}}
 {{template "originals-run" (list $l .)}}
+{{if or .GaveUp .Run.GaveUp}}<p class="callout callout-warn">{{t $l "job.givenup"}}</p>{{end}}
 {{with .Refused}}<p class="callout callout-warn" role="status">{{t $l "originals.kept" .Name}} {{refusedText $l .}}</p>{{end}}
 {{if not .CanCheck}}<p class="callout callout-warn">{{t $l "originals.noprogram"}}</p>{{end}}
 {{with .ReadErr}}{{if ne . $.Data.Checking.Err}}<p class="callout callout-warn" role="status">{{t $l "history.refused" .}}</p>{{end}}{{end}}

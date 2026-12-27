@@ -124,5 +124,9 @@ func (s *Service) searchMany(ctx context.Context, folders []string) error {
 
 	slices.Sort(missed)
 	s.swept.Store(&sums{albums: searched, texts: texts, missed: sources(slices.Compact(missed))})
+	// Cut short, it says so: else the job counts as done and is not kept.
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	return errors.Join(errs...)
 }
