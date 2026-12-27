@@ -15,6 +15,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"kontor/internal/model"
+	"kontor/internal/settings"
 	"kontor/internal/wrkit"
 )
 
@@ -260,6 +261,23 @@ func TestReleaseIDOf(t *testing.T) {
 	} {
 		if got, is := ReleaseID(text); is != ok || ok && got != id {
 			t.Errorf("%q: %q, %v", text, got, is)
+		}
+	}
+}
+
+// The country of an artist comes with the answer for the release: no further
+// request. An answer without the field counts as of no country.
+func TestReleaseCountry(t *testing.T) {
+	for country, want := range map[string]string{`,"country":"CZ"`: "Czech Philharmonic", `,"country":"DE"`: "Česká filharmonie", `,"country":null`: "Česká filharmonie", "": "Česká filharmonie"} {
+		body := `{"id":"` + id + `","artist-credit":[{"name":"Česká filharmonie","artist":{"id":"c","name":"Česká filharmonie"` + country + `,
+			"aliases":[{"locale":"en","type":"Artist name","primary":true,"name":"Czech Philharmonic"}]}}],"media":[{"tracks":[{"position":1,"title":"One"}]}]}`
+		release, err := server(t, body).Release(context.Background(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := wrkit.NamedArtists(release, settings.DefaultArtistLanguage())
+		if is := wrkit.Get(got.Tracks[0].Tags, model.TagAlbumArtist); is != want {
+			t.Errorf("%s: %q, want %q", country, is, want)
 		}
 	}
 }

@@ -64,13 +64,21 @@ func (p *Planner) candidates(ctx context.Context, folder string, source string, 
 // album artist and as credited. The library may have the album under either.
 func WithNames(c model.Candidate, written model.Tags) model.Candidate {
 	for _, tag := range []string{model.TagAlbumArtist, model.TagAlbumArtistCredit} {
-		name := wrkit.Get(written, tag)
-		if c.Artist == "" {
-			c.Artist = name
-		}
-		if c.OtherArtist == "" && name != c.Artist {
-			c.OtherArtist = name
-		}
+		c = withName(c, wrkit.Get(written, tag))
+	}
+	return c
+}
+
+// withName adds a name of the artist a release does not have yet.
+func withName(c model.Candidate, name string) model.Candidate {
+	switch {
+	case name == "" || name == c.Artist || name == c.OtherArtist || slices.Contains(strings.Split(c.MoreArtists, "\n"), name):
+	case c.Artist == "":
+		c.Artist = name
+	case c.OtherArtist == "":
+		c.OtherArtist = name
+	default:
+		c.MoreArtists = strings.TrimPrefix(c.MoreArtists+"\n"+name, "\n")
 	}
 	return c
 }
@@ -79,8 +87,10 @@ func WithNames(c model.Candidate, written model.Tags) model.Candidate {
 func completed(c model.Candidate, release model.Release) model.Candidate {
 	if len(release.Tracks) > 0 {
 		c = WithNames(c, release.Tracks[0].Tags)
-		// English tags no longer name the original if the release is credited in English.
-		c = WithNames(c, wrkit.OriginalArtists(release).Tracks[0].Tags)
+		// The library may have it as another rule writes it.
+		for _, name := range wrkit.AlbumArtistNames(release) {
+			c = withName(c, name)
+		}
 	}
 	if c.Tracks == 0 {
 		c.Tracks = len(release.Tracks)

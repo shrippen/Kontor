@@ -470,6 +470,17 @@ func usePrinter(lib *library.Service) {
 	lib.UsePrinter(printer)
 }
 
+// noteKeys tells what imports go without for lack of a key. Only the server
+// says it: ahead of the answer of a command it is noise.
+func (a *app) noteKeys() {
+	if a.set.Genres && os.Getenv(lastfmKeyEnv) == "" {
+		slog.Info("importing without genres: " + lastfmKeyEnv + " is not set")
+	}
+	if a.set.Fingerprint && (os.Getenv(acoustidKeyEnv) == "" || os.Getenv(acoustidUserEnv) == "") {
+		slog.Info("searching without fingerprints: " + acoustidKeyEnv + " and " + acoustidUserEnv + " are not both set")
+	}
+}
+
 // useGenres has the planner ask Last.fm for genres, as far as the settings ask
 // for them and there is a key.
 func useGenres(prep *prepare.Planner, set settings.Settings) {
@@ -478,8 +489,7 @@ func useGenres(prep *prepare.Planner, set settings.Settings) {
 	}
 	key := os.Getenv(lastfmKeyEnv)
 	if key == "" {
-		slog.Info("importing without genres: " + lastfmKeyEnv + " is not set")
-		return
+		return // see noteKeys
 	}
 	prep.UseGenres(lastfm.New(nil, key))
 }
@@ -492,8 +502,7 @@ func useFingerprint(prep *prepare.Planner, set settings.Settings) {
 	}
 	key, user := os.Getenv(acoustidKeyEnv), os.Getenv(acoustidUserEnv)
 	if key == "" || user == "" {
-		slog.Info("searching without fingerprints: " + acoustidKeyEnv + " and " + acoustidUserEnv + " are not both set")
-		return
+		return // see noteKeys
 	}
 	printer, err := fpcalc.New(fpcalc.Program)
 	if err != nil {

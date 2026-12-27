@@ -24,6 +24,7 @@ const (
 	pickedField = "nimm"      // a row to take, "3" or "3.1"
 	otherField  = "release"   // address or ID of another release
 	clearedName = "ohne"      // a row whose box the owner cleared
+	heldName    = "mit"       // a held row whose box the owner ticked
 )
 
 type compareData struct {
@@ -42,6 +43,8 @@ type fieldRow struct {
 	Kept                bool
 	First               bool // of its field: it has the switch
 	Cleared             bool // the owner had cleared its box
+	Held                bool // not picked beforehand
+	Ticked              bool
 }
 
 // pickName names a row as library.ReadPicked reads it.
@@ -63,9 +66,10 @@ func (s *server) comparePage(w http.ResponseWriter, r *http.Request) {
 	}
 	data := compareData{Album: entry.Album, Comparison: found, Empty: r.URL.Query().Has(sameKey)}
 	data.Differ, data.Same = rowsOf(found.Fields)
-	cleared := r.URL.Query()[clearedName]
+	cleared, ticked := r.URL.Query()[clearedName], r.URL.Query()[heldName]
 	for i, row := range data.Differ {
 		data.Differ[i].Cleared = slices.Contains(cleared, row.Pick)
+		data.Differ[i].Ticked = !data.Differ[i].Cleared && (!row.Held || slices.Contains(ticked, row.Pick))
 		data.Pickable = data.Pickable || !row.Kept
 	}
 	s.render(w, r, "abgleich", "compare.title", data)
@@ -80,7 +84,7 @@ func rowsOf(fields []model.FieldDiff) (differ []fieldRow, same []model.FieldDiff
 			continue
 		}
 		for j, row := range field.Rows {
-			differ = append(differ, fieldRow{Tag: field.Tag, File: row.File, Is: join(row.Is), Will: join(row.Now), Pick: pickName(i, j), Kept: field.Kept, First: j == 0})
+			differ = append(differ, fieldRow{Tag: field.Tag, File: row.File, Is: join(row.Is), Will: join(row.Now), Pick: pickName(i, j), Kept: field.Kept, First: j == 0, Held: row.Held})
 		}
 	}
 	return differ, same
@@ -106,7 +110,7 @@ func (s *server) keepField(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PathValue("folder")
-	cleared, err := s.cleared(folder, r.PostForm)
+	cleared, ticked, err := s.boxes(folder, r.PostForm)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -121,31 +125,37 @@ func (s *server) keepField(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page := compareURL(folder)
-	if len(cleared) > 0 {
-		page += "?" + url.Values{clearedName: cleared}.Encode()
+	if len(cleared)+len(ticked) > 0 {
+		page += "?" + url.Values{clearedName: cleared, heldName: ticked}.Encode()
 	}
 	http.Redirect(w, r, page, http.StatusSeeOther)
 }
 
-// cleared are the rows the owner took the tick from: those with a box that the
-// form did not send, and those of protected fields it carried along.
-func (s *server) cleared(folder string, form url.Values) ([]string, error) {
+// boxes are what the owner did to the ticks: cleared are the rows with a box
+// that the form did not send, and those of protected fields it carried along;
+// ticked are held rows he picked.
+func (s *server) boxes(folder string, form url.Values) (cleared, ticked []string, err error) {
 	if !form.Has(stampField) {
-		return nil, nil // the form had no table
+		return nil, nil, nil // the form had no table
 	}
 	found, err := s.library.Comparison(folder)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	out := form[clearedName]
+	cleared, ticked = form[clearedName], form[heldName]
 	differ, _ := rowsOf(found.Fields)
 	for _, row := range differ {
-		if !row.Kept && !slices.Contains(form[pickedField], row.Pick) {
-			out = append(out, row.Pick)
+		picked := slices.Contains(form[pickedField], row.Pick)
+		switch {
+		case row.Kept:
+		case !picked && !row.Held:
+			cleared = append(cleared, row.Pick)
+		case picked && row.Held:
+			ticked = append(ticked, row.Pick)
 		}
 	}
-	return out, nil
+	return cleared, ticked, nil
 }
 
 // take queues the preview of the picked rows and shows it on the tags.

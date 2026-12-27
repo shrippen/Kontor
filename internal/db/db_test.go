@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -576,5 +577,73 @@ func TestOpenOldLibrary(t *testing.T) {
 	var music int
 	if err := d.QueryRow("SELECT count(*) FROM changes WHERE library = ''").Scan(&music); err != nil || music != 2 {
 		t.Errorf("%d changes of the music %v, want 2", music, err)
+	}
+}
+
+// A database at 0066 loses the stored searches a pass could import from: their
+// hits lack names of the artist. What the owner began, or what waits for him,
+// stays.
+func TestOpenOldNames(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	const before = 66
+	for _, name := range names[:before] {
+		script, err := migrations.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(string(script)); err != nil {
+			t.Fatal(name, err)
+		}
+	}
+
+	const hit = `[{"ReleaseID":"r","Artist":"Chopin","OtherArtist":"Fryderyk Chopin"}]`
+	row := func(folder, candidates, problem string) string {
+		return fmt.Sprintf("INSERT INTO matches (folder, changed, files, bytes, searched, candidates, problem) VALUES ('%s', 1, 2, 3, 4, '%s', '%s')", folder, candidates, problem)
+	}
+	planned := func(folder, origin string) string {
+		return fmt.Sprintf("INSERT INTO changes (kind, title, folder, state, created, origin) VALUES ('import', 't', 'A', 'planned', 1, '%s');", origin) +
+			fmt.Sprintf("INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after) VALUES (last_insert_rowid(), 0, 'copy', 'inbox', '%s/1.flac', 'library', 'A/1.flac', 's', '{}', '{}')", folder)
+	}
+	applied := func(folder string) string {
+		return strings.Replace(planned(folder, "owner"), "'planned'", "'applied'", 1)
+	}
+	for _, s := range []string{fmt.Sprintf("PRAGMA user_version = %d", before),
+		// An old preview, then another album of that name taken in: it counts no more.
+		row("auto/again", hit, ""), planned("auto/again", "owner"), applied("auto/again"),
+		row("auto/found", hit, ""), row("prepare/found", hit, ""), row("auto/left", hit, "import: left out"), row("auto/previewed", hit, ""),
+		row("auto/tried", hit, ""), row("bootleg/b", "null", ""),
+		planned("auto/previewed", "owner"), planned("auto/tried", "auto"),
+		"INSERT INTO pairings (folder, data) VALUES ('auto/found', '{}')"} {
+		if _, err := old.Exec(s); err != nil {
+			t.Fatal(s, err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	var kept string
+	if err := d.QueryRow("SELECT group_concat(folder, ' ') FROM (SELECT folder FROM matches ORDER BY folder)").Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	if want := "auto/left auto/previewed bootleg/b"; kept != want {
+		t.Errorf("kept %q, want %q", kept, want)
+	}
+	var pairings int
+	if err := d.QueryRow("SELECT count(*) FROM pairings").Scan(&pairings); err != nil || pairings != 1 {
+		t.Errorf("%d pairings %v", pairings, err)
 	}
 }

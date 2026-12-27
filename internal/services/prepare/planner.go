@@ -20,6 +20,7 @@ import (
 	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
+	"kontor/internal/settings"
 	"kontor/internal/wrkit"
 )
 
@@ -92,9 +93,8 @@ type Rules struct {
 	Quiet time.Duration
 	// Target is the loudness ReplayGain leads to, in LUFS (E-17).
 	Target float64
-	// Names is the name artists get whose name is in another script; none:
-	// the original.
-	Names model.ArtistNames
+	// Names says which name artists get, by country; zero: the original.
+	Names settings.ArtistLanguage
 	// Books are the inbox folders of the libraries of audiobooks, such as
 	// "auto/Audiobooks": what lies there is no music.
 	Books []string

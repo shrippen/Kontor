@@ -14,12 +14,25 @@ import (
 // of one page.
 func Between(t testing.TB, d *sql.DB, query string, then func()) *sql.DB {
 	t.Helper()
+	return BetweenWhen(t, d, query, func() bool { return true }, then)
+}
+
+// BetweenWhen is Between, where then runs after the first such query for which
+// when says so: not one of the setup, or only the second of a page.
+func BetweenWhen(t testing.TB, d *sql.DB, query string, when func() bool, then func()) *sql.DB {
+	t.Helper()
 	var seq int
 	var name, path string
 	if err := d.QueryRow("PRAGMA database_list").Scan(&seq, &name, &path); err != nil {
 		t.Fatal(err)
 	}
-	out := sql.OpenDB(&between{driver: d.Driver(), path: path, query: query, then: sync.OnceFunc(then)})
+	once := sync.OnceFunc(then)
+	due := func() {
+		if when() {
+			once()
+		}
+	}
+	out := sql.OpenDB(&between{driver: d.Driver(), path: path, query: query, then: due})
 	t.Cleanup(func() { out.Close() })
 	return out
 }

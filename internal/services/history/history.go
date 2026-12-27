@@ -6,6 +6,7 @@
 package history
 
 import (
+	"cmp"
 	"context"
 	"strconv"
 
@@ -106,6 +107,12 @@ func (s *Service) Entry(id int64) (Entry, error) { return s.entry(id, nil) }
 
 // entry is Entry; writers, of a list, is as repos.Writers gives it, else nil.
 func (s *Service) entry(id int64, writers map[string]int64) (Entry, error) {
+	// The queue first: a job that ends meanwhile must not leave the page
+	// without its result. A failed retry counts before a failed undo.
+	key := keyOf(id)
+	waiting := s.queue.Busy(runUndo, key) || s.queue.Busy(runRetry, key)
+	failed := cmp.Or(s.queue.Err(runRetry, key), s.queue.Err(runUndo, key))
+
 	c, err := s.log.Get(id)
 	if err != nil {
 		return Entry{}, err
@@ -125,16 +132,14 @@ func (s *Service) entry(id int64, writers map[string]int64) (Entry, error) {
 		}
 	}
 
-	key := keyOf(id)
-	e.Waiting = s.queue.Busy(runUndo, key) || s.queue.Busy(runRetry, key)
+	// Read as undone, the undo is over, whatever the queue said before.
+	e.Waiting = waiting && c.State != model.StateUndone
 	if e.Why != "" {
 		return e, nil // over by now: an old failure is of no interest
 	}
 
-	for _, kind := range []jobs.Kind{runUndo, runRetry} {
-		if failure := s.queue.Err(kind, key); failure != nil {
-			e.Failed = failure.Error()
-		}
+	if failed != nil {
+		e.Failed = failed.Error()
 	}
 	if !e.Waiting && s.queue.Serving() {
 		e.Action = action

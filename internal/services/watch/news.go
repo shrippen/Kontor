@@ -59,7 +59,19 @@ type Overview struct {
 
 // Overview reads the news, the watched artists and the suggestions.
 func (s *Service) Overview() (Overview, error) {
-	// First: an answer that comes meanwhile must not vouch for older rows.
+	// The queue first: a job that ends meanwhile must not leave the page
+	// without its result.
+	asking := map[string]bool{}
+	for _, job := range s.queue.List() {
+		if job.Kind == runReleases {
+			asking[job.Key] = true
+		}
+	}
+	s.mu.Lock()
+	liked, unread, failed := s.liked, s.unread, maps.Clone(s.failed)
+	s.mu.Unlock()
+
+	// Then: an answer that comes meanwhile must not vouch for older rows.
 	lacks, err := s.lacks(time.Now())
 	if err != nil {
 		return Overview{}, err
@@ -78,12 +90,9 @@ func (s *Service) Overview() (Overview, error) {
 		return Overview{}, err
 	}
 
-	s.mu.Lock()
-	liked, unread := s.liked, s.unread
-	s.mu.Unlock()
 	out := Overview{Maybe: checks.Begun(announced, now.Format(model.DateFormat)), Fresh: fresh, Announced: announced, Undated: undated, Suggestions: suggest(credits, watched, liked), Favourites: s.likes != nil, Unread: unread, Unsure: len(lacks), CanFetch: s.getter.Ready()}
 	for _, w := range watched {
-		out.Watched = append(out.Watched, Profile{Watched: w, Asking: s.queue.Busy(runReleases, w.ID), Failed: s.failure(w.ID).err, Lack: lacks[w.ID]})
+		out.Watched = append(out.Watched, Profile{Watched: w, Asking: asking[w.ID], Failed: failed[w.ID].err, Lack: lacks[w.ID]})
 	}
 	return out, nil
 }
@@ -349,11 +358,13 @@ func (s *Service) Discography(id string) (Discography, error) {
 	if !musicbrainz.ValidID(id) {
 		return Discography{}, ErrID
 	}
+	// The queue first, as in Overview.
+	asking, failed := s.queue.Busy(runReleases, id), s.failure(id).err
 	kept, err := s.store.Kept(id)
 	if err != nil {
 		return Discography{}, err
 	}
-	out := Discography{ID: id, Name: cmp.Or(kept.Name, id), Kind: kept.Kind, Asked: kept.Asked, Asking: s.queue.Busy(runReleases, id), Failed: s.failure(id).err}
+	out := Discography{ID: id, Name: cmp.Or(kept.Name, id), Kind: kept.Kind, Asked: kept.Asked, Asking: asking, Failed: failed}
 	groups, err := s.store.GroupsOf(id)
 	if err != nil {
 		return out, err

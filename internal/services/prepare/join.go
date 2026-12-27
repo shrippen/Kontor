@@ -61,11 +61,10 @@ func (p *Planner) joining(mode PreviewMode, old, releaseID string, release []mod
 	return p.join(old, releaseID, release, wishes)
 }
 
-// namesAsThere gives a release to join the original names of its artists if
-// the album in old is tagged with them: its new tracks then lie and read
-// like the others, e.g. "久石譲" though imports write "Joe Hisaishi". An
-// album artist that reads the same either way, e.g. "Various Artists", says
-// nothing. A folder that cannot be read is for join to report.
+// namesAsThere gives a release to join the names the album in old has for its
+// artists, as some rule writes them: its new tracks then lie and read like the
+// others, e.g. "久石譲" though imports write "Joe Hisaishi". A folder that
+// cannot be read is for join to report.
 func (p *Planner) namesAsThere(mode PreviewMode, old string, release model.Release) model.Release {
 	if mode != PreviewJoin {
 		return release
@@ -74,14 +73,7 @@ func (p *Planner) namesAsThere(mode PreviewMode, old string, release model.Relea
 	if err != nil || len(found.Tracks) == 0 {
 		return release
 	}
-
-	original := wrkit.OriginalArtists(release)
-	key := func(tags model.Tags) string { return wrkit.TitleKey(wrkit.Get(tags, model.TagAlbumArtist)) }
-	name := key(original.Tracks[0].Tags)
-	if name != key(release.Tracks[0].Tags) && name == key(found.Tracks[0].Tags) {
-		return original
-	}
-	return release
+	return wrkit.NamedAsThere(release, wrkit.Get(found.Tracks[0].Tags, model.TagAlbumArtist), p.rules.Names)
 }
 
 // placed adds to an import what it does with the album in old.

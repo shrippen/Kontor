@@ -62,13 +62,13 @@ func (s *Service) readSpellings() (Groups, error) {
 	if err != nil {
 		return Groups{}, err
 	}
-	english, err := s.englishNames()
+	chosen, err := s.keptChoices()
 	if err != nil {
 		return Groups{}, err
 	}
 
 	var out Groups
-	if out.Artists, err = s.offered(seen.Groups(model.NameArtist), english); err != nil {
+	if out.Artists, err = s.offered(seen.Groups(model.NameArtist), chosen); err != nil {
 		return Groups{}, err
 	}
 	out.Genres, err = s.offered(seen.Groups(model.NameGenre), nil)
@@ -76,7 +76,7 @@ func (s *Service) readSpellings() (Groups, error) {
 }
 
 // offered drops the groups kept apart and adds the proposal of each.
-func (s *Service) offered(found []model.SpellingGroup, english map[string]string) ([]Group, error) {
+func (s *Service) offered(found []model.SpellingGroup, chosen map[string]model.ArtistChoice) ([]Group, error) {
 	if len(found) == 0 {
 		return nil, nil
 	}
@@ -89,7 +89,7 @@ func (s *Service) offered(found []model.SpellingGroup, english map[string]string
 		if slices.ContainsFunc(apart, func(names []string) bool { return covers(names, group.Names()) }) {
 			continue
 		}
-		out = append(out, Group{SpellingGroup: group, Proposal: checks.Proposed(group, english, s.source.names)})
+		out = append(out, Group{SpellingGroup: group, Proposal: checks.Proposed(group, chosen, s.source.names)})
 	}
 	return out, nil
 }
@@ -98,24 +98,37 @@ func covers(all, some []string) bool {
 	return !slices.ContainsFunc(some, func(name string) bool { return !slices.Contains(all, name) })
 }
 
-// englishNames are the English names the kept releases give, by artist ID;
-// none unless imports write English names.
-func (s *Service) englishNames() (map[string]string, error) {
-	out := map[string]string{}
-	if s.answers == nil || s.source.names != model.NamesEnglish {
+// keptChoices are what the rules say of the artists of the kept releases, by
+// ID (checks.ArtistChoices); none if they never rename.
+func (s *Service) keptChoices() (map[string]model.ArtistChoice, error) {
+	out := map[string]model.ArtistChoice{}
+	if !s.source.names.Renames() {
 		return out, nil
 	}
-	err := s.answers.Each(model.AnswersRelease, func(answer string) {
+	err := s.keptReleases(func(release model.Release) {
+		for id, one := range checks.ArtistChoices(release, s.source.names) {
+			// An older answer may lack the country.
+			if had, ok := out[id]; !ok || had.Country == "" || one.Country != "" {
+				out[id] = one
+			}
+		}
+	})
+	return out, err
+}
+
+// keptReleases visits the releases of the kept answers of MusicBrainz.
+func (s *Service) keptReleases(visit func(model.Release)) error {
+	if s.answers == nil {
+		return nil
+	}
+	return s.answers.Each(model.AnswersRelease, func(answer string) {
 		var release model.Release
 		if err := json.Unmarshal([]byte(answer), &release); err != nil {
 			slog.Warn("read a kept answer", "err", err)
 			return
 		}
-		for id, name := range checks.EnglishNames(release) {
-			out[id] = name
-		}
+		visit(release)
 	})
-	return out, err
 }
 
 // group finds the group of exactly these names.
