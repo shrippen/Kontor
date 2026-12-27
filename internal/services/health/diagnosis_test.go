@@ -40,6 +40,10 @@ func fill(v reflect.Value) {
 		fill(value)
 		v.Set(reflect.MakeMap(v.Type()))
 		v.SetMapIndex(key, value)
+	case reflect.Interface:
+		if v.Type() == reflect.TypeFor[error]() {
+			v.Set(reflect.ValueOf(errors.New(secret)))
+		}
 	case reflect.Struct:
 		for i := range v.NumField() {
 			if v.Type().Field(i).IsExported() {
@@ -130,16 +134,24 @@ func secretWorld(t *testing.T) *Service {
 
 	set := settings.Settings{}
 	fill(reflect.ValueOf(&set).Elem())
+	// As cmd/kontor could hand them in, with a field added later, too.
+	var machine Machine
+	var job Job
+	fill(reflect.ValueOf(&machine).Elem())
+	fill(reflect.ValueOf(&job).Elem())
+	broke := job
+	broke.State = JobFailed
+
 	service.UseDiagnosis(Diagnosis{Version: "1.2.3", Settings: set, Env: map[string]bool{"KONTOR_LASTFM_KEY": true},
 		Machine: func() (Machine, bool) {
-			return Machine{Container: true, Programs: []Program{
-				{Name: "ffmpeg", Found: true, Says: "ffmpeg version 6.1.1 built by " + secret},
-				{Name: "fpcalc", Found: true, Says: secret},
-				{Name: "rsync"},
-			}}, true
+			return Machine{Container: machine.Container, Programs: append(machine.Programs, []Program{
+				{Name: "ffmpeg", State: ProgramPresent, Says: "ffmpeg version 6.1.1 built by " + secret},
+				{Name: "fpcalc", State: ProgramPresent, Says: secret},
+				{Name: "rsync", State: ProgramMissing},
+			}...)}, true
 		},
 		Jobs: func() []Job {
-			return []Job{{Kind: "inbox.store", State: JobRunning},
+			return []Job{job, broke, {Kind: "inbox.store", State: JobRunning},
 				{Kind: "inbox.store", State: JobFailed, Err: fmt.Errorf("open %s: %w", secret, syscall.ENOSPC)},
 				{Kind: "fix", State: JobFailed, Err: errors.New(secret)}}
 		}})
@@ -161,7 +173,7 @@ func TestDiagnoseTellsNoSecrets(t *testing.T) {
 	// It is not empty for all that.
 	for _, want := range []string{"version: 1.2.3", "container: true", "ffmpeg: 6.1.1", "fpcalc: present", "rsync: missing",
 		"inbox: set", "read_only: true", "KONTOR_LASTFM_KEY: true", "library: audiobooks 1", "error: no space left on device",
-		"error: unknown", "syscall.Errno: no space left on device", "scan_error: permission denied", "status: 503",
+		"error: unknown", "kind: other", "kind: inbox.store", "other: other", "syscall.Errno: no space left on device", "scan_error: permission denied", "status: 503",
 		`"2026-12-27T12:00:00Z"`, "albums: 1", "warnings:"} {
 		if !strings.Contains(string(text), want) {
 			t.Errorf("no %q", want)

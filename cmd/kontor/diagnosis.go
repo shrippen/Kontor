@@ -5,8 +5,9 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
-	"time"
+	"os/exec"
 
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/drivers/fpcalc"
@@ -16,14 +17,12 @@ import (
 	"kontor/internal/files/apply"
 	"kontor/internal/files/audio"
 	"kontor/internal/files/unzip"
+	"kontor/internal/model"
 	"kontor/internal/services/change"
 	"kontor/internal/services/health"
 	"kontor/internal/services/history"
 	"kontor/internal/services/jobs"
 )
-
-// programWait is how long the programs may take to tell their version.
-const programWait = 30 * time.Second
 
 // envNames are all environment variables; the report says which are set.
 var envNames = []string{configEnv, secretEnv, lastfmKeyEnv, acoustidKeyEnv, acoustidUserEnv, discogsEnv,
@@ -53,9 +52,6 @@ func (a *app) wireReports(d *sql.DB, dir string, past *history.Service) {
 
 // askMachine looks once, beside the server: no page waits for a program or the disk.
 func (a *app) askMachine(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, programWait)
-	defer cancel()
-
 	found := health.Machine{}
 	for _, mark := range containerMarks {
 		_, err := os.Stat(mark)
@@ -63,13 +59,29 @@ func (a *app) askMachine(ctx context.Context) {
 	}
 	ask := func(name string, version func(context.Context) (string, error)) {
 		says, err := version(ctx)
-		found.Programs = append(found.Programs, health.Program{Name: name, Found: err == nil, Says: says})
+		found.Programs = append(found.Programs, health.Program{Name: name, State: stateOf(err), Says: says})
 	}
 	ask(ffmpeg.Program, ffmpeg.Version)
 	ask(fpcalc.Program, fpcalc.Version)
 	ask(rsync.Program, rsync.Version)
-	found.Programs = append(found.Programs, health.Program{Name: keyfinder.Program, Found: keyfinder.Found()})
+	key := health.Program{Name: keyfinder.Program, State: health.ProgramMissing}
+	if keyfinder.Found() {
+		key.State = health.ProgramPresent
+	}
+	found.Programs = append(found.Programs, key)
 	a.machine.Store(&found)
+}
+
+// stateOf reads how asking a program for its version ended.
+func stateOf(err error) health.ProgramState {
+	switch {
+	// ErrWaitDelay: it ended well, a child of it still holds the output.
+	case err == nil, errors.Is(err, exec.ErrWaitDelay):
+		return health.ProgramPresent
+	case errors.Is(err, exec.ErrNotFound):
+		return health.ProgramMissing
+	}
+	return health.ProgramSilent
 }
 
 // jobStates are the jobs of all queues: those that wait, run or failed.
@@ -97,6 +109,7 @@ func statesOf(queue *jobs.Queue) (out []health.Job) {
 // knownErrors are those of Kontor whose words the report may tell.
 func knownErrors() []error {
 	return []error{
+		errors.New(model.NoteRestored),
 		apply.ErrReadOnly, apply.ErrExists, apply.ErrLink, apply.ErrVerify, apply.ErrPeople, apply.ErrOdd, apply.ErrFolder, apply.ErrBusy,
 		change.ErrChanged, change.ErrTaken, change.ErrOccupied, change.ErrState, change.ErrImported, change.ErrLibrary,
 		change.ErrUnfinished, change.ErrOutdated, change.ErrNoOriginal, change.ErrBlocked, change.ErrCopy, change.ErrNewLibrary,

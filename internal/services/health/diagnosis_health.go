@@ -35,7 +35,7 @@ type diagLibrary struct {
 
 type diagFolder struct {
 	Kind    string `yaml:"kind"`
-	Library string `yaml:"library"`
+	Library string `yaml:"library,omitempty"`
 	State   string `yaml:"state,omitempty"`
 }
 
@@ -64,9 +64,18 @@ var (
 		model.OutsideUnknownHost, model.OutsideCertificate, model.OutsideSilent}
 )
 
+// diagFolder names a library only for a folder that belongs to one.
+func (s *Service) diagFolder(p Place) diagFolder {
+	out := diagFolder{Kind: string(p.Kind)}
+	if p.Kind == KindLibrary || p.Kind == KindTrash {
+		out.Library = s.libraryName(p.Library)
+	}
+	return out
+}
+
 func (s *Service) diagFolders(places []Place) (out []diagFolder) {
 	for _, p := range places {
-		out = append(out, diagFolder{Kind: string(p.Kind), Library: s.libraryName(p.Library)})
+		out = append(out, s.diagFolder(p))
 	}
 	return out
 }
@@ -92,8 +101,9 @@ func (s *Service) diagHealth(out *diagnosis) error {
 		h.Disks = append(h.Disks, diagDisk{FreeGB: rounded(d.Free), Low: d.Low, Folders: s.diagFolders(d.Places)})
 	}
 	for _, u := range r.Unchecked {
-		h.Unchecked = append(h.Unchecked, diagFolder{Kind: string(u.Place.Kind),
-			Library: s.libraryName(u.Place.Library), State: oneOf(u.State, placeStates)})
+		folder := s.diagFolder(u.Place)
+		folder.State = oneOf(u.State, placeStates)
+		h.Unchecked = append(h.Unchecked, folder)
 	}
 	for _, t := range r.Trashes {
 		one := diagTrash{Folders: s.diagFolders(t.Places), SizeGB: "not counted"}

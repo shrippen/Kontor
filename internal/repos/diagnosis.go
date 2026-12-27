@@ -48,7 +48,7 @@ func (r *Health) Books() (map[string]int, error) {
 
 // Waiting returns the folders of the inbox that wait, albums and books.
 func (r *Health) Waiting() ([]string, error) {
-	rows, err := r.db.Query("SELECT folder FROM matches UNION SELECT folder FROM waiting_books")
+	rows, err := r.db.Query("SELECT folder FROM matches UNION SELECT folder FROM waiting_books WHERE gone = 0")
 	if err != nil {
 		return nil, err
 	}
@@ -100,11 +100,11 @@ type BrokenChange struct {
 }
 
 // BrokenChanges are those that failed since then, and all that are not over
-// because something went wrong.
+// because something went wrong: one cut short has StateCut.
 func (r *Health) BrokenChanges(since time.Time) ([]BrokenChange, error) {
 	rows, err := r.db.Query(`SELECT kind, state, note, created FROM changes
-		WHERE state IN (?, ?) OR state = ? AND created >= ? ORDER BY created`,
-		model.StateStuck, model.StateReverting, model.StateFailed, since.Unix())
+		WHERE state IN (?, ?) OR state = ? AND created >= ? OR state = ? AND note = ? ORDER BY created`,
+		model.StateStuck, model.StateReverting, model.StateFailed, since.Unix(), model.StateRunning, cutNote)
 	if err != nil {
 		return nil, err
 	}
@@ -118,6 +118,9 @@ func (r *Health) BrokenChanges(since time.Time) ([]BrokenChange, error) {
 			return nil, err
 		}
 		c.Created = time.Unix(created, 0)
+		if c.State == model.StateRunning {
+			c.State = model.StateCut
+		}
 		out = append(out, c)
 	}
 	return out, rows.Err()

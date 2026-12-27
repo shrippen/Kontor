@@ -48,10 +48,19 @@ type Machine struct {
 	Programs  []Program
 }
 
+// ProgramState is whether a program answered.
+type ProgramState string
+
+const (
+	ProgramPresent ProgramState = "present"
+	ProgramMissing ProgramState = "missing"
+	ProgramSilent  ProgramState = "no answer" // there, but it told nothing
+)
+
 // Program is a program Kontor calls.
 type Program struct {
 	Name  string
-	Found bool
+	State ProgramState
 	Says  string // its own words on its version; only the number is told
 }
 
@@ -123,20 +132,25 @@ func (s *Service) Diagnose() ([]byte, error) {
 	return append([]byte(diagnosisHead), text...), err
 }
 
-// versionNumber finds "6.1.1" in "ffmpeg version n6.1.1-3 Copyright ...".
-var versionNumber = regexp.MustCompile(`\d+(\.\d+)+`)
+// versionNumber finds "6.1.1" right after "version" in the first line, as in
+// "ffmpeg version n6.1.1-3 Copyright ...". A build from git has none there:
+// "version N-117842-g1a2b3c"; numbers further on are those of a compiler.
+var versionNumber = regexp.MustCompile(`^[^\n]*?\bversion +[nv]?(\d+(?:\.\d+)+)`)
+
+// The names the report may tell; cmd/kontor has a test for a forgotten one.
+var (
+	programNames  = []string{"ffmpeg", "fpcalc", "rsync", "keyfinder-cli"}
+	programStates = []ProgramState{ProgramPresent, ProgramMissing, ProgramSilent}
+)
 
 func toldPrograms(programs []Program) map[string]string {
 	out := map[string]string{}
 	for _, p := range programs {
-		switch number := versionNumber.FindString(p.Says); {
-		case !p.Found:
-			out[p.Name] = "missing"
-		case number == "":
-			out[p.Name] = "present"
-		default:
-			out[p.Name] = number
+		told := oneOf(p.State, programStates)
+		if number := versionNumber.FindStringSubmatch(p.Says); p.State == ProgramPresent && number != nil {
+			told = number[1]
 		}
+		out[oneOf(p.Name, programNames)] = told
 	}
 	return out
 }

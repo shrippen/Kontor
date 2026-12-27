@@ -35,7 +35,20 @@ var (
 	changeKinds = []model.ChangeKind{model.ChangeImport, model.ChangeShelve, model.ChangeEdit, model.ChangeText,
 		model.ChangeMove, model.ChangePicture, model.ChangeUndo}
 	changeStates = []model.ChangeState{model.StatePlanned, model.StateRunning, model.StateReverting,
-		model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck}
+		model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck, model.StateCut}
+	jobStates = []JobState{JobWaiting, JobRunning, JobFailed}
+	// jobKinds are the kinds of all queues; a test reads them from the code.
+	jobKinds = []string{
+		"audible", "example", "fix", "history.retry", "history.undo",
+		"inbox.move", "inbox.pair", "inbox.preview", "inbox.recheck", "inbox.search", "inbox.split", "inbox.store",
+		"inbox.storeall", "inbox.trash", "inbox.void", "lane", "length",
+		"library.compare", "library.edit", "library.look", "library.loudness", "library.many.form",
+		"library.many.plan", "library.many.run", "library.pictures", "library.spellings", "library.wanted",
+		"look", "lyrics.search", "lyrics.search.many", "lyrics.write", "musicbrainz",
+		"originals", "originals.read", "originals.retire", "originals.retire-all",
+		"preview", "recheck", "store", "tidy",
+		"waiting.check", "waiting.discogs", "waiting.read", "watch.releases", "watch.search",
+	}
 )
 
 // add counts one more like it, or the first; Last is the newest.
@@ -85,13 +98,16 @@ func (s *Service) diagTrouble(out *diagnosis) error {
 		return err
 	}
 	for _, one := range broken {
-		out.Trouble.Changes = add(out.Trouble.Changes, diagCount{Kind: oneOf(one.Kind, changeKinds),
-			State: oneOf(one.State, changeStates), Error: namedIn(one.Note, s.diag.Known), Last: hour(one.Created), Count: 1})
+		found := diagCount{Kind: oneOf(one.Kind, changeKinds), State: oneOf(one.State, changeStates), Last: hour(one.Created), Count: 1}
+		if one.State != model.StateCut { // its note says no more than that
+			found.Error = namedIn(one.Note, s.diag.Known)
+		}
+		out.Trouble.Changes = add(out.Trouble.Changes, found)
 	}
 
 	if s.diag.Jobs != nil {
 		for _, job := range s.diag.Jobs() {
-			found := diagCount{Kind: job.Kind, State: string(job.State), Count: 1}
+			found := diagCount{Kind: oneOf(job.Kind, jobKinds), State: oneOf(job.State, jobStates), Count: 1}
 			if job.State != JobFailed {
 				out.Counts.Jobs = add(out.Counts.Jobs, found)
 				continue
