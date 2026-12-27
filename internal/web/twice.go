@@ -67,24 +67,36 @@ func (s *server) removeTwice(w http.ResponseWriter, r *http.Request) {
 		Warn: []said{say{Key: "twice.confirm.warn"}}, Action: twiceRunPath, Leave: manyPath, Risk: riskTrash,
 		Fields: append(fields, formValue{changeIDField, strconv.FormatInt(id, 10)}), Yes: "twice.yes", Safe: "twice.safe"}
 	for _, one := range removals {
-		for _, folder := range one.Gone.Goes {
-			more := say{Key: "twice.confirm.stays", Args: []any{one.Stays.Folders[0]}}
-			if one.Gone.Whole && len(one.Gone.Loose) > 0 {
-				more = say{Key: "twice.confirm.whole", Args: []any{one.Stays.Folders[0], strings.Join(one.Gone.Loose, ", ")}}
-			}
-			ask.Names = append(ask.Names, named{Name: one.Gone.Title, From: libraryPlace(folder), More: more})
-		}
-		if !one.Gone.Whole && len(one.Gone.Loose) > 0 {
-			above := path.Dir(one.Gone.Goes[0])
-			for _, name := range one.Gone.Loose {
-				ask.Stay = append(ask.Stay, named{From: libraryPlace(path.Join(above, name)), More: say{Key: "twice.confirm.left"}})
-			}
-		}
+		names, stay := goneRows(one)
+		ask.Names, ask.Stay = append(ask.Names, names...), append(ask.Stay, stay...)
 	}
 	for _, skip := range left {
 		ask.Stay = append(ask.Stay, named{From: libraryPlace(skip.Folder), More: say{Key: "many.why." + string(skip.Why)}})
 	}
 	s.render(w, r, "durchgang", "many.title", manyData{Ask: &ask})
+}
+
+// goneRows are the folders a removal takes, each with what goes along, and what
+// stays beside them.
+func goneRows(one library.Removal) (goes, stays []named) {
+	along := map[string]string{}
+	for _, beside := range one.Gone.Beside {
+		if beside.Whole {
+			along[beside.Folder] = strings.Join(beside.Names, ", ")
+			continue
+		}
+		for _, name := range beside.Names {
+			stays = append(stays, named{From: libraryPlace(path.Join(beside.Folder, name)), More: say{Key: "twice.confirm.left"}})
+		}
+	}
+	for _, folder := range one.Gone.Goes {
+		more := say{Key: "twice.confirm.stays", Args: []any{one.Stays.Folders[0]}}
+		if names := along[folder]; names != "" {
+			more = say{Key: "twice.confirm.whole", Args: []any{one.Stays.Folders[0], names}}
+		}
+		goes = append(goes, named{Name: one.Gone.Title, From: libraryPlace(folder), More: more})
+	}
+	return goes, stays
 }
 
 // pickedPairs reads the picked pairs of a form, and keeps its fields for the next.

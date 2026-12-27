@@ -95,6 +95,7 @@
 {{range $pair := .Twins}}<section>
   <h2 class="h-label">{{.Gone.Title}}</h2>
   <p class="sub">{{if .Ahead}}<span class="pill" data-state="ok">{{t $l "twice.proposal"}}</span> {{end}}{{t $l (print "twice.why." .Why)}}</p>
+  {{if .TakesBetter}}<p class="callout callout-warn">{{t $l "twice.takes"}}</p>{{end}}
   <div class="table-wrap"><table class="table">
     <thead><tr><td></td><th>{{t $l (print "twice.side." (or (and .Ahead "goes") "one"))}}</th><th>{{t $l (print "twice.side." (or (and .Ahead "stays") "two"))}}</th></tr></thead>
     <tbody>
@@ -129,7 +130,7 @@
 {{/* twice-cell is a property of an album: (language, side, what). */}}
 {{define "twice-cell"}}{{$l := index . 0}}{{$what := index . 2}}{{with index . 1}}
 {{if eq $what "folder"}}{{range .Folders}}<a class="path-move" href="{{albumURL .}}">{{.}}</a><br>{{end}}<small>{{.Artist}}{{if .Compilation}} · {{t $l "twice.sampler"}}{{end}}</small>
-{{if .Loose}}<br><small>{{if .Whole}}{{t $l "twice.whole"}} <code class="path-move">{{index .Goes 0}}</code>: {{else}}{{t $l "twice.left"}} {{end}}{{range $i, $name := .Loose}}{{if $i}}, {{end}}{{$name}}{{end}}</small>{{end}}
+{{range .Beside}}<br><small>{{t $l (or (and .Whole "twice.whole") "twice.left")}} <code class="path-move">{{.Folder}}</code>: {{range $i, $name := .Names}}{{if $i}}, {{end}}{{$name}}{{end}}</small>{{end}}
 {{else if eq $what "format"}}{{range $i, $c := .Codecs}}{{if $i}}, {{end}}{{format $l $c}}{{end}}{{if .BitDepth}} · {{.BitDepth}} bit{{end}}{{if .SampleRate}} · {{.SampleRate}} Hz{{end}}
 {{else if eq $what "bitrate"}}{{.Bitrate}} kbit/s
 {{else if eq $what "length"}}{{clock .Length}}

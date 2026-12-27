@@ -3,6 +3,8 @@ package library_test
 import (
 	"maps"
 	"os"
+	"path"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -161,7 +163,8 @@ func TestTwiceAboveDiscs(t *testing.T) {
 		t.Fatalf("%+v", now.Unsure)
 	}
 	gone := now.Pairs[0].Gone
-	if !gone.Whole || !slices.Equal(gone.Goes, []string{"Ann/Sea"}) || !slices.Equal(gone.Loose, []string{"Scans/", "info.txt"}) || gone.Others != 2 {
+	want := []library.Beside{{Folder: "Ann/Sea", Whole: true, Names: []string{"Scans/", "info.txt"}}}
+	if !slices.Equal(gone.Goes, []string{"Ann/Sea"}) || !reflect.DeepEqual(gone.Beside, want) || gone.Others != 2 {
 		t.Fatalf("%+v", gone)
 	}
 	done := w.remove(t, now.ID, library.Pick{Pair: 0})
@@ -188,7 +191,7 @@ func TestTwiceBesideDiscs(t *testing.T) {
 		t.Fatalf("%+v", now.Unsure)
 	}
 	gone := now.Pairs[0].Gone
-	if gone.Whole || len(gone.Goes) != 2 || !slices.Equal(gone.Loose, []string{"Fog/", "artist.txt"}) {
+	if len(gone.Goes) != 2 || !reflect.DeepEqual(gone.Beside, []library.Beside{{Folder: "Ann", Names: []string{"Fog/", "artist.txt"}}}) {
 		t.Fatalf("%+v", gone)
 	}
 	done := w.remove(t, now.ID, library.Pick{Pair: 0})
@@ -211,7 +214,7 @@ func TestTwiceDiscsAtArtist(t *testing.T) {
 		t.Fatalf("%+v", now.Unsure)
 	}
 	gone := now.Pairs[0].Gone
-	if gone.Whole || len(gone.Goes) != 2 || !slices.Equal(gone.Loose, []string{"artist.txt"}) {
+	if len(gone.Goes) != 2 || !reflect.DeepEqual(gone.Beside, []library.Beside{{Folder: "Ann", Names: []string{"artist.txt"}}}) {
 		t.Fatalf("%+v", gone)
 	}
 	if done := w.remove(t, now.ID, library.Pick{Pair: 0}); done.Done != 1 || !w.has("Ann/artist.txt") {
@@ -262,5 +265,103 @@ func TestTwiceRatingInMP3(t *testing.T) {
 	now := w.twice(t)
 	if len(now.Pairs) != 1 || now.Pairs[0].Gone.Rated != 1 || now.Pairs[0].Stays.Rated != 0 {
 		t.Errorf("%+v", now.Pairs)
+	}
+}
+
+// removes checks what a removal of the only pair takes and names, does it and
+// takes it back.
+func (w *trip) removes(t *testing.T, goes []string, beside []library.Beside, stays ...string) {
+	t.Helper()
+	w.heard(t)
+	before := w.tree(t)
+	now := w.twice(t)
+	if len(now.Pairs) != 1 {
+		t.Fatalf("%+v %+v", now.Pairs, now.Unsure)
+	}
+	gone := now.Pairs[0].Gone
+	if !slices.Equal(gone.Goes, goes) || !reflect.DeepEqual(gone.Beside, beside) {
+		t.Errorf("goes %q beside %+v", gone.Goes, gone.Beside)
+	}
+
+	done := w.remove(t, now.ID, library.Pick{Pair: 0})
+	if done.Done != 1 {
+		t.Fatalf("%+v", done.Skipped)
+	}
+	for _, name := range stays {
+		if !w.has(name) {
+			t.Errorf("%s went", name)
+		}
+	}
+	w.back(t, done.Run)
+	if got := w.tree(t); !maps.Equal(got, before) {
+		t.Errorf("after undo: %v", got)
+	}
+}
+
+// What lies beside a single disc folder goes with it.
+func TestTwiceOneDisc(t *testing.T) {
+	w := travel(t)
+	w.discs(t, "Ann/Sea/CD1")
+	w.tracks(t, "Bo/Sea", ".flac", 1, 2)
+	w.beside(t, "Ann/Sea/info.txt", "mine")
+	w.beside(t, "Ann/Sea/Scans/a.txt", "scan")
+	w.removes(t, []string{"Ann/Sea"}, []library.Beside{{Folder: "Ann/Sea", Whole: true, Names: []string{"Scans/", "info.txt"}}})
+}
+
+// A disc in the folder of the album and one named after it.
+func TestTwiceDiscsMixed(t *testing.T) {
+	w := travel(t)
+	w.discs(t, "Ann/Sea/CD1", "Ann/Sea (Disc 2)")
+	w.tracks(t, "Bo/Sea", ".flac", 1, 2)
+	w.beside(t, "Ann/Sea/info.txt", "mine")
+	w.removes(t, []string{"Ann/Sea", "Ann/Sea (Disc 2)"}, []library.Beside{{Folder: "Ann/Sea", Whole: true, Names: []string{"info.txt"}}})
+}
+
+// Two folders of an album above its discs go, the folder of the artist never.
+func TestTwiceDiscsInTwo(t *testing.T) {
+	for _, discs := range [][]string{{"Ann/Sea (Disc 1)/CD1", "Ann/Sea (Disc 2)/CD2"}, {"Ann/Sea/CD1", "Ann/sea/CD2"}} {
+		w := travel(t)
+		w.discs(t, discs...)
+		w.tracks(t, "Bo/Sea", ".flac", 1, 2)
+		w.beside(t, "Ann/artist.txt", "mine")
+		w.removes(t, []string{path.Dir(discs[0]), path.Dir(discs[1])}, nil, "Ann/artist.txt")
+	}
+}
+
+// Discs right in a folder that may be the artist's: only they go.
+func TestTwiceDiscsNotOwn(t *testing.T) {
+	for _, above := range []string{"Ann", "Rock/Ann", "Sea"} {
+		w := travel(t)
+		w.discs(t, above+"/CD1", above+"/CD2")
+		w.tracks(t, "Bo/Sea", ".flac", 1, 2)
+		w.beside(t, above+"/artist.txt", "mine")
+		w.removes(t, []string{above + "/CD1", above + "/CD2"}, []library.Beside{{Folder: above, Names: []string{"artist.txt"}}}, above+"/artist.txt")
+	}
+}
+
+// A damaged album that goes may hold sound titles better than those that stay.
+func TestTwiceTakesBetter(t *testing.T) {
+	for name, c := range map[string]struct {
+		damaged []string
+		want    bool
+	}{"one sound title left": {[]string{"1.flac"}, true}, "all damaged": {[]string{"1.flac", "2.flac"}, false}} {
+		w := travel(t)
+		w.pairOfFog(t)
+		w.heard(t)
+		files, err := w.albums.Unchecked()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range files {
+			if file.Folder == "Ann/Fog" && slices.Contains(c.damaged, file.Name) {
+				if err := w.albums.SetChecked(file, model.Cut); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		now := w.twice(t)
+		if len(now.Pairs) != 1 || now.Pairs[0].Why != checks.ByDamage || now.Pairs[0].TakesBetter != c.want {
+			t.Errorf("%s: %+v", name, now.Pairs)
+		}
 	}
 }

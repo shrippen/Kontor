@@ -143,8 +143,8 @@ func TestTwiceLoosePages(t *testing.T) {
 	w.printed(t)
 	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
 	preview := w.stage(t, library.StagePlanned)
-	inOrder(t, preview, "Ganz mit:", "Eve/Reef", "info.txt")
-	inOrder(t, preview, "Bleibt liegen:", "artist.txt")
+	inOrder(t, preview, "Geht ganz mit", "Eve/Reef", "info.txt")
+	inOrder(t, preview, "Bleibt liegen in", "Gil", "artist.txt")
 
 	id := previewID.FindStringSubmatch(preview)
 	_, ask := postBody(t, w.server, "/durchgang/doppelte", url.Values{"change": {id[1]}, "paar0": {"gehen"}, "paar1": {"gehen"}})
@@ -167,5 +167,30 @@ func TestTwiceUnsurePages(t *testing.T) {
 	inOrder(t, first, "Ohne Vorschlag: 51", "Boot/song00")
 	if strings.Contains(first, "Boot/song50") || !strings.Contains(first, "offen=1") || !strings.Contains(second, "Boot/song50") {
 		t.Error("not paged")
+	}
+}
+
+// A damaged album that goes with a better title than the one that stays is
+// told at its pair.
+func TestTwiceBetterPage(t *testing.T) {
+	w := doubleAlbums(t)
+	w.cut(t, "Bo/Sea", "Tide.flac")
+	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
+	inOrder(t, w.stage(t, library.StagePlanned), "Das andere ist beschädigt.", "Heile Titel in besserer Fassung gehen mit.")
+}
+
+// cut marks a file as damaged, as the nightly check would.
+func (w manyWorld) cut(t *testing.T, folder, name string) {
+	t.Helper()
+	files, err := w.albums.Unchecked()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if file.Folder == folder && file.Name == name {
+			if err := w.albums.SetChecked(file, model.Cut); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }

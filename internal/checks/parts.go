@@ -89,6 +89,30 @@ func ownName(part model.Entry) bool {
 	})
 }
 
+// OwnFolder says whether the folder above the discs of an album is its own, and
+// not that of the artist or of a genre: it lies not at the top, its name holds
+// the title of the album and is not the artist's.
+//
+//	Ann/Sea (1999) yes   Ann no   Rock/Ann no
+func OwnFolder(folder string, entries []model.Entry) bool {
+	if path.Dir(folder) == "." {
+		return false
+	}
+	name, titled := wrkit.TitleKey(path.Base(folder)), false
+	for _, entry := range entries {
+		for _, track := range entry.Tracks {
+			for _, tag := range []string{model.TagArtist, model.TagAlbumArtist} {
+				if wrkit.TitleKey(wrkit.Get(track.Tags, tag)) == name {
+					return false
+				}
+			}
+			title := wrkit.TitleKey(wrkit.CutDisc(wrkit.Get(track.Tags, model.TagAlbum)))
+			titled = titled || title != "" && strings.Contains(name, title)
+		}
+	}
+	return titled
+}
+
 // Doubt is why an album gets no values of its own; the texts are
 // loud.own.<doubt>.
 type Doubt string

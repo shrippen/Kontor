@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"kontor/internal/model"
@@ -123,6 +124,26 @@ func TestRemoveRefusesNewFile(t *testing.T) {
 	}
 	if _, err := w.good().Undo(planned.ID); !errors.Is(err, change.ErrOccupied) {
 		t.Errorf("undo: %v", err)
+	}
+}
+
+// A half written file of Kontor's stops a removal before its first step, and is
+// named.
+func TestRemoveNamesLeftover(t *testing.T) {
+	w := newWorld(t)
+	planned := w.removable(t)
+	name := model.OwnPrefix + "left.flac"
+	if err := os.WriteFile(w.path(model.Place{Root: model.RootLibrary, Rel: removedDiscs[1] + "/" + name}), []byte("half"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before := w.library(t)
+
+	err := w.service(w.failing(0, testkit.FailError, nil)).Apply(planned.ID)
+	if !errors.Is(err, change.ErrChanged) || errors.Is(err, testkit.ErrFail) || !strings.Contains(err.Error(), name) {
+		t.Errorf("apply: %v", err)
+	}
+	if got := w.library(t); !maps.Equal(got, before) {
+		t.Errorf("library differs: %v", got)
 	}
 }
 

@@ -35,6 +35,7 @@ type Song struct {
 	Bitrate int // kbit/s, 0: unknown
 	Rate    int // sample rate, 0: unknown
 	Depth   int // bit depth, 0: unknown or lossy
+	Damaged bool
 }
 
 // Bar is why two albums that look alike get no proposal; the texts are
@@ -199,6 +200,16 @@ func lesser(x, y Release) Bar {
 		return BarStudio
 	}
 	return NoBar
+}
+
+// TakesBetter says whether a damaged release that goes holds a sound title in a
+// better version than the one that stays.
+func TakesBetter(gone, stays Release) bool {
+	if !gone.Damaged {
+		return false
+	}
+	gone.Songs = slices.DeleteFunc(slices.Clone(gone.Songs), func(s Song) bool { return s.Damaged })
+	return hasBetter(gone, stays)
 }
 
 // bitrateLeeway is by how many percent a lossy file must have more bitrate to

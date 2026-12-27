@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"strings"
 
 	"kontor/internal/files/scan"
@@ -29,9 +30,25 @@ func (s *Service) vacantRemove(change model.Change) error {
 				names = append(names, name)
 			}
 		}
-		if err := s.holds(place, names); err != nil {
+		if err := s.holdsAll(place, names); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// holdsAll is holds that also sees what Kontor left half written, as that would
+// stay behind, and names the file that is in the way.
+func (s *Service) holdsAll(folder model.Place, planned []string) error {
+	names, err := scan.Every(s.folders, folder)
+	if err != nil {
+		return fmt.Errorf("%w: %s: %w", ErrChanged, folder.Rel, err)
+	}
+	if name := lacking(names, planned); name != "" {
+		return fmt.Errorf("%w: %s is new", ErrChanged, path.Join(folder.Rel, name))
+	}
+	if name := lacking(planned, names); name != "" {
+		return fmt.Errorf("%w: %s is gone", ErrChanged, path.Join(folder.Rel, name))
 	}
 	return nil
 }
