@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"kontor/internal/model"
 )
 
 const (
@@ -39,11 +41,7 @@ const (
 	codeNoAccess     = 33 // the account may no longer use the key
 )
 
-var (
-	// ErrKey means Last.fm does not take the API key.
-	ErrKey  = errors.New("API key refused")
-	errBusy = errors.New("too many requests")
-)
+var errBusy = errors.New("too many requests")
 
 // Client asks Last.fm.
 type Client struct {
@@ -190,7 +188,7 @@ func parse(data []byte, status int, into any) (known bool, err error) {
 	case failed.Error == codeUnknown:
 		return false, nil
 	case refusesKey(failed.Error, status):
-		return false, ErrKey
+		return false, model.ErrKeyRefused
 	case failed.Error == codeTooMany:
 		return false, errBusy
 	case failed.Error != 0:

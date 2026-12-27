@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/drivers/lastfm"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/discover"
@@ -113,7 +112,7 @@ func TestDiscoverPage(t *testing.T) {
 
 // "Jetzt suchen" runs, and a refused key is said without stopping the rest.
 func TestDiscoverNow(t *testing.T) {
-	w, d := discoverWorld(t, annID, discover.Named{Name: model.ServiceLastfm, Source: nobody{err: lastfm.ErrKey}}, deezerOnly)
+	w, d := discoverWorld(t, annID, discover.Named{Name: model.ServiceLastfm, Source: nobody{err: model.ErrKeyRefused}}, deezerOnly)
 	if status, at := postLocation(t, w, "/entdecken/suchen", nil); status != http.StatusSeeOther || at != "/entdecken" {
 		t.Fatal(status, at)
 	}

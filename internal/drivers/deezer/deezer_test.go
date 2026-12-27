@@ -62,6 +62,22 @@ func TestSimilarUnclear(t *testing.T) {
 	}
 }
 
+// Deezer lists known artists again and again, empty or with a handful of fans:
+// the one with by far the most is meant.
+func TestSimilarNamesakes(t *testing.T) {
+	for body, asked := range map[string]int{
+		`{"data":[{"id":1,"name":"Ann & Bo","nb_fan":54},{"id":7,"name":"Ann & Bo","nb_fan":346026},{"id":2,"name":"Ann & Bo","nb_fan":0}]}`: 2,
+		`{"data":[{"id":7,"name":"Ann & Bo","nb_fan":9000},{"id":2,"name":"Ann & Bo","nb_fan":400}]}`:                                        1,
+		`{"data":[{"id":7,"name":"Ann & Bo","nb_fan":90},{"id":2,"name":"Ann & Bo","nb_fan":0}]}`:                                            1,
+	} {
+		s := &server{at: map[string]string{"/search/artist": body, "/artist/7/related": `{"data":[{"id":1,"name":"Cy"}]}`}}
+		got, err := client(s).Similar(context.Background(), ann)
+		if err != nil || len(s.asked) != asked || len(got) != asked-1 {
+			t.Errorf("%s: %v %v %d", body, got, err, len(s.asked))
+		}
+	}
+}
+
 func TestSimilarFails(t *testing.T) {
 	for name, body := range map[string]string{
 		"quota":    `{"error":{"type":"Exception","code":4}}`,

@@ -5,6 +5,7 @@
 package deezer
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -32,6 +34,8 @@ const (
 
 	searched = 25 // namesakes looked at
 	kept     = 50 // related artists that count
+	// clearLead is how many times the fans of any namesake the one meant has.
+	clearLead = 100
 
 	codeQuota = 4 // too many requests
 )
@@ -60,10 +64,11 @@ func New(client *http.Client, version string) *Client {
 type found struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
+	Fans int    `json:"nb_fan"`
 }
 
 // Similar returns the artists related to the one of this name, the closest
-// first. A name no or several artists of Deezer have gives none.
+// first. A name no artist of Deezer has, or several alike, gives none.
 func (c *Client) Similar(ctx context.Context, artist model.Artist) ([]model.Artist, error) {
 	id, err := c.find(ctx, artist.Name)
 	if err != nil || id == 0 {
@@ -83,25 +88,25 @@ func (c *Client) Similar(ctx context.Context, artist model.Artist) ([]model.Arti
 	return out, nil
 }
 
-// find is the one artist of exactly this name, 0 for none or several.
+// find is the artist of exactly this name, 0 for none. Of namesakes it is the
+// one with by far the most fans: Deezer lists known artists several times,
+// empty or with a handful. Without such a lead nobody can tell, and it is 0.
 func (c *Client) find(ctx context.Context, name string) (int64, error) {
 	hits, err := c.list(ctx, "search/artist", url.Values{"q": {name}, "limit": {strconv.Itoa(searched)}})
 	if err != nil {
 		return 0, fmt.Errorf("deezer search: %w", err)
 	}
 
-	var id int64
 	want := wrkit.TitleKey(name)
-	for _, hit := range hits {
-		if wrkit.TitleKey(hit.Name) != want {
-			continue
-		}
-		if id != 0 {
-			return 0, nil
-		}
-		id = hit.ID
+	namesakes := slices.DeleteFunc(hits, func(hit found) bool { return wrkit.TitleKey(hit.Name) != want })
+	slices.SortStableFunc(namesakes, func(a, b found) int { return cmp.Compare(b.Fans, a.Fans) })
+	switch {
+	case len(namesakes) == 0:
+		return 0, nil
+	case len(namesakes) > 1 && namesakes[0].Fans < clearLead*max(namesakes[1].Fans, 1):
+		return 0, nil
 	}
-	return id, nil
+	return namesakes[0].ID, nil
 }
 
 // list reads {"data": [...]}. Errors come with status 200, as

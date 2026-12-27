@@ -46,7 +46,7 @@ func TestSimilarFails(t *testing.T) {
 		{200, strings.Repeat(" ", maxAnswer+1), false},
 	} {
 		got, err := answering(t, c.status, c.body).Similar(context.Background(), ann)
-		if err == nil || got != nil || errors.Is(err, ErrKey) != c.refused || strings.Contains(err.Error(), secret) {
+		if err == nil || got != nil || errors.Is(err, model.ErrKeyRefused) != c.refused || strings.Contains(err.Error(), secret) {
 			t.Errorf("%d %.40s: %v %v", c.status, c.body, got, err)
 		}
 	}

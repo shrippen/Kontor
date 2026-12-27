@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"kontor/internal/model"
 )
 
 const secret = "s3cretkey"
@@ -82,8 +84,8 @@ func TestGenresFail(t *testing.T) {
 		body   string
 		want   error // nil: any
 	}{
-		{"wrong key", 403, `{"error":10,"message":"Invalid API key"}`, ErrKey},
-		{"suspended key", 200, `{"error":26,"message":"Suspended API key"}`, ErrKey},
+		{"wrong key", 403, `{"error":10,"message":"Invalid API key"}`, model.ErrKeyRefused},
+		{"suspended key", 200, `{"error":26,"message":"Suspended API key"}`, model.ErrKeyRefused},
 		{"too many", 429, `{"error":29,"message":"Rate limit exceeded"}`, errBusy},
 		{"other", 200, `{"error":8,"message":"Operation failed ` + secret + `x"}`, nil},
 		{"broken", 500, ``, nil},

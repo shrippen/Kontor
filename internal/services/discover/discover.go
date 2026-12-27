@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"kontor/internal/checks"
-	"kontor/internal/drivers/lastfm"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -209,7 +208,7 @@ func (s *Service) askSource(ctx context.Context, source Named, seeds []model.See
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if errors.Is(err, lastfm.ErrKey) {
+		if errors.Is(err, model.ErrKeyRefused) {
 			slog.Warn("the key of a source is refused", "source", source.Name)
 			return s.parts.Store.SetTrouble(source.Name, model.TroubleKey)
 		}

@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/drivers/lastfm"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -161,7 +160,7 @@ func TestRunFails(t *testing.T) {
 
 // A refused key ends one source at once; the others go on.
 func TestRunKey(t *testing.T) {
-	refused := &fake{err: fmt.Errorf("x: %w", lastfm.ErrKey)}
+	refused := &fake{err: fmt.Errorf("x: %w", model.ErrKeyRefused)}
 	f := &fake{similar: []model.Artist{{Name: "Fog"}}, listErr: musicbrainz.ErrCut}
 	w := collection(t, 5, nil, f, Named{model.ServiceLastfm, refused}, Named{model.ServiceDeezer, f})
 	got := w.run(t, day)
