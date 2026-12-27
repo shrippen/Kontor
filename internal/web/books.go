@@ -15,7 +15,6 @@ import (
 // booksPath leads to the libraries of audiobooks, each below its name.
 const booksPath = "/hoerbuecher"
 
-// top is the library itself as the folder of a book: files that lie in none.
 func (s *server) bookRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+booksPath+"/{library}", s.booksPage)
 	mux.HandleFunc("GET "+booksPath+"/{library}/buch/{folder...}", s.bookPage)
