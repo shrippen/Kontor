@@ -361,6 +361,51 @@ func TestFixTextsDuringScan(t *testing.T) {
 	}
 }
 
+// A run that begins while a scan reads a folder still unknown waits for it.
+func TestFixTextsMidScan(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc"})
+	if err := w.AskTexts(novels, w.picks(t)); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Audio(t, w.annPath("B/a.m4b"), model.Tags{"ALBUM": {"B"}, "ARTIST": {"Ann"}})
+	during := func(look func() error) error {
+		err := look()
+		begin()
+		time.Sleep(100 * time.Millisecond) // the run begins before B is read
+		return err
+	}
+	if _, err := w.Scan(t.Context(), novels, during); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.ended(t); got != "1 of 1" {
+		t.Error(got)
+	}
+}
+
+// After a restart a run of books gets no number of one over originals.
+func TestFixNumberRestart(t *testing.T) {
+	w := many(t)
+	w.serve()
+	const before, originals = 6, 7
+	for name, made := range map[string]model.Change{
+		novels: {Kind: model.ChangeShelve, Folder: "library:x", State: model.StateApplied, Run: before},
+		dramas: {Kind: model.ChangeShelve, Folder: "backup:x", State: model.StateApplied, Run: originals},
+	} {
+		if _, err := w.logs[name].Add(made); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	w.care = NewCare(w.s) // nothing but the history knows of the runs
+	if err := w.care.AskTexts(novels, []Pick{{Folder: "gone"}}); err != nil {
+		t.Fatal(err)
+	}
+	fix, err := w.care.Fixing(novels)
+	if err != nil || fix.Run <= originals {
+		t.Error(fix.Run, err)
+	}
+}
+
 // Ordered again from an old page, a run that changes nothing does not make the
 // catalogue know what the one before it did.
 func TestFixTextsStale(t *testing.T) {
