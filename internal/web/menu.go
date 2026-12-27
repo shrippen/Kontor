@@ -66,6 +66,7 @@ var menuOf = map[string]menuEntry{
 	"eintraege":     menuUpkeep,
 	"lautheit":      menuUpkeep,
 	"doppelte":      menuUpkeep,
+	"qualitaet":     menuUpkeep,
 	"endungen":      menuUpkeep,
 	"schreibweisen": menuUpkeep,
 	"zugang":        menuUpkeep,

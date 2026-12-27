@@ -1,0 +1,23 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$v := .}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "lossy.title"}}</h1>
+<p class="sub">{{if .All}}{{many $l "lossy.sum" .All}}{{else}}{{t $l "lossy.none"}}{{end}}</p></div></div>
+<div class="stack" id="liste">
+{{if not .Ready}}<p class="callout callout-warn" role="status">{{t $l "lossy.noplugin"}} <a href="/neues/holen">{{t $l "fetch.plugins"}}</a></p>
+{{else if .ReadOnly}}<p class="callout callout-warn" role="status">{{t $l "fetch.readonly"}}</p>{{end}}
+{{if .Rows}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.format"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
+  <tbody>{{range .Rows}}{{$name := or .Card.Title .Card.Folder}}<tr>
+    <td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Card.Folder}}">{{$name}}</a></td>
+    <td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
+    <td data-label="{{t $l "upkeep.format"}}">{{if .Tracks}}{{format $l .Codec}}{{if .Bitrate}}, {{num $l .Bitrate}} kbit/s{{end}} · {{t $l "lossy.tracks" (num $l .Tracks) (num $l .Card.Tracks)}}{{end}}
+      {{if .Fake.Suspect}}<span class="pill" data-state="warn">{{t $l "lossy.guess" (khz $l .Fake.Hz)}}</span>{{end}}</td>
+    <td data-label="{{t $l "inbox.action"}}"><div class="btn-row">
+      {{if and $v.Ready .Card.Artist .Card.Title}}<form method="post" action="/nachschub/suchen"><input type="hidden" name="artist" value="{{.Card.Artist}}"><input type="hidden" name="title" value="{{.Card.Title}}"><input type="hidden" name="besser" value="1"><button class="btn btn-outline btn-sm">{{t $l "lossy.search"}}<span class="sr-only"> {{$name}}</span></button></form>{{end}}
+      <form method="post" action="/wartung/qualitaet/ausblenden"><input type="hidden" name="folder" value="{{.Card.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "lossy.keep"}}<span class="sr-only"> {{$name}}</span></button></form></div></td>
+  </tr>{{end}}</tbody>
+</table></div>{{end}}
+{{if .More}}<nav class="btn-row"><a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "upkeep.more"}}</a></nav>{{end}}
+{{with .Hidden}}<form class="btn-row" method="post" action="/wartung/qualitaet/einblenden"><p>{{many $l "lossy.hidden" .}}</p><button class="btn btn-quiet btn-sm">{{t $l "doubles.unhide"}}</button></form>{{end}}
+{{template "know" (list $l (t $l "lossy.how") (t $l "lossy.about"))}}
+</div>
+{{end}}{{end}}

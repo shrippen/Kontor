@@ -636,6 +636,23 @@ const (
 // HintKinds are all kinds, in the order the maintenance page shows them.
 var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintEnding, HintFake, HintCover, HintYear, HintMixed, HintNoID, HintLoudness, HintTwin, HintClash, HintBare, HintLyrics, HintPlain, HintNoLyrics}
 
+// CodecSum is the tracks of an album in one codec.
+type CodecSum struct {
+	Codec    string
+	Tracks   int
+	Bitrates int // their sum in kbit/s
+	Rated    int // of them with a known bitrate
+}
+
+// Lossy is an album a better copy could be fetched of (Z-12).
+type Lossy struct {
+	Card    Card
+	Codec   string // of its lossy tracks, CodecMixed if they differ; "" if only Fake says so
+	Bitrate int    // their mean in kbit/s, 0: unknown
+	Tracks  int    // how many are lossy
+	Fake    Fake   // set if its lossless files look made from lossy ones
+}
+
 // Cutoff is where the sound of a file stops in the highs, measured once. All 0:
 // there was not enough sound to tell. What it means, checks says.
 type Cutoff struct {

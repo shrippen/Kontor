@@ -22,6 +22,8 @@ const (
 	WarnJoins     Warning = "joins"     // the preview adds tracks to an album that is there
 	WarnLacking   Warning = "lacking"   // it lacks tracks of its release (E-09)
 	WarnReplaces  Warning = "replaces"  // the preview puts an album in the trash
+	WarnLoses     Warning = "loses"     // titles or quality would be lost by that (Z-12)
+	WarnUnproven  Warning = "unproven"  // the new album is not shown to be better
 	WarnTaken     Warning = "taken"     // the folder it would take is there
 	WarnThere     Warning = "there"     // it is in the library already (E-10)
 	WarnShut      Warning = "shut"      // it may lie in a library folder Kontor cannot read
@@ -47,7 +49,7 @@ var excused = map[Warning]string{
 }
 
 // severity orders the warnings, the most serious first.
-var severity = []Warning{WarnDamaged, WarnUnchecked, WarnEnding, WarnMixed, WarnJoins, WarnLacking, WarnReplaces, WarnTaken, WarnThere, WarnShut, WarnFailed, WarnUndone}
+var severity = []Warning{WarnDamaged, WarnUnchecked, WarnEnding, WarnMixed, WarnJoins, WarnLacking, WarnLoses, WarnUnproven, WarnReplaces, WarnTaken, WarnThere, WarnShut, WarnFailed, WarnUndone}
 
 // doubts are why a search is not imported by itself as the release c. ready,
 // importSure and importLocked have the reasons that are not in the search.
@@ -105,6 +107,9 @@ func (r Result) Warnings() (out []Warning) {
 	case r.There != nil:
 		out = append(out, WarnThere)
 	}
+	for _, d := range r.Doubts {
+		out = append(out, warningOf(d.Kind))
+	}
 	if r.short {
 		out = append(out, WarnLacking)
 	}
@@ -119,6 +124,20 @@ func (r Result) Warnings() (out []Warning) {
 	out = slices.DeleteFunc(out, func(w Warning) bool { return excused[w] != "" })
 	slices.SortFunc(out, func(a, b Warning) int { return slices.Index(severity, a) - slices.Index(severity, b) })
 	return slices.Compact(out)
+}
+
+// Loses says whether storing the preview would lose a title or quality, as the
+// warning of the row does.
+func (r Result) Loses() bool {
+	return slices.ContainsFunc(r.Doubts, func(d model.Doubt) bool { return warningOf(d.Kind) == WarnLoses })
+}
+
+func warningOf(kind model.DoubtKind) Warning {
+	switch kind {
+	case model.DoubtLost, model.DoubtWorse, model.DoubtDamaged:
+		return WarnLoses
+	}
+	return WarnUnproven
 }
 
 // discCheck says whether short also looks for a disc that lacks as a whole.
