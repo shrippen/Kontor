@@ -341,6 +341,7 @@ func withIDs(liked []model.Artist, credits []model.Credit) []model.Artist {
 type Discography struct {
 	ID       string
 	Name     string // the ID when nothing names the artist
+	Lent     bool   // only a suggestion names it, and that goes
 	Watched  bool
 	Kind     model.WatchKind // artist unless it is or was watched as another
 	Since    string          // of a watched label: the year the list begins
@@ -364,7 +365,7 @@ func (s *Service) Discography(id string) (Discography, error) {
 	if err != nil {
 		return Discography{}, err
 	}
-	out := Discography{ID: id, Name: cmp.Or(kept.Name, id), Kind: kept.Kind, Asked: kept.Asked, Asking: asking, Failed: failed}
+	out := Discography{ID: id, Name: cmp.Or(kept.Name, id), Lent: kept.Lent, Kind: kept.Kind, Asked: kept.Asked, Asking: asking, Failed: failed}
 	groups, err := s.store.GroupsOf(id)
 	if err != nil {
 		return out, err
@@ -384,10 +385,10 @@ func (s *Service) Discography(id string) (Discography, error) {
 	}
 
 	if i := slices.IndexFunc(credits, func(c model.Credit) bool { return c.ArtistID == id }); i >= 0 {
-		out.Name = credits[i].Artist
+		out.Name, out.Lent = credits[i].Artist, false
 	}
 	if i := slices.IndexFunc(watched, func(w model.Watched) bool { return w.ID == id }); i >= 0 {
-		out.Name, out.Watched, out.Kind = watched[i].Name, true, watched[i].Kind
+		out.Name, out.Lent, out.Watched, out.Kind = watched[i].Name, false, true, watched[i].Kind
 		if out.Kind == model.WatchLabel {
 			out.Since = watched[i].Since[:len("2006")] // MusicBrainz is asked for the whole year
 		}

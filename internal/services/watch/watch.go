@@ -286,12 +286,7 @@ func (s *Service) releases(ctx context.Context, id string, now time.Time) error 
 // and the downloads need the name.
 func (s *Service) learnName(ctx context.Context, id string) error {
 	page, err := s.Discography(id)
-	if err != nil {
-		return err
-	}
-	kept, err := s.store.Kept(id)
-	// The name of a suggestion goes with it.
-	if err != nil || page.Name != id && !kept.Lent {
+	if err != nil || page.Name != id && !page.Lent {
 		return err
 	}
 	name, err := s.source.Name(ctx, id)

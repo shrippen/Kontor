@@ -728,3 +728,24 @@ func TestSuggestedNameLearned(t *testing.T) {
 		t.Errorf("%q %v", page.Name, err)
 	}
 }
+
+// One the owner watches has its name, also when a source names it as similar:
+// nobody asks for it again.
+func TestWatchedNameNotAsked(t *testing.T) {
+	w := newWorld(t)
+	w.source.groups[ann] = []model.ReleaseGroup{album("1", today())}
+	if err := w.Watch(model.WatchArtist, []model.Artist{{ID: ann, Name: "Ann"}}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := db.Open(w.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if _, err := d.Exec("INSERT INTO discover_similar (source, seed, rank, artist_id, name) VALUES ('deezer', ?, 0, ?, 'Ann')", bo, ann); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.releases(t.Context(), ann, time.Now()); err != nil {
+		t.Error(err) // the source does not know the name
+	}
+}
