@@ -41,7 +41,7 @@
   {{if .Err}}<p>{{t $l "history.refused" .Err}}</p>{{else if .Stopped}}<p>{{t $l "many.stopped"}}</p>{{end}}
   {{if .Skipped}}<details class="fold" open><summary>{{t $l "care.fix.skipped" (num $l (len .Skipped))}}</summary>
     <ul class="reasons">{{range .Skipped}}{{template "left-out" (list $l .)}}{{end}}</ul></details>{{end}}
-  {{if and .Movable (ne .Purpose "back")}}<p>{{many $l "many.movable" (len .Movable)}}</p><form method="post" action="/umzug">{{range .Movable}}<input type="hidden" name="album" value="{{.}}">{{end}}<button class="btn btn-outline btn-sm">{{t $l "move.show"}}</button></form>{{end}}
+  {{if and .Movable (ne .Purpose "back")}}<p>{{many $l "many.movable" .Moved}}</p><form method="post" action="/umzug">{{range .Movable}}<input type="hidden" name="album" value="{{.}}">{{end}}<button class="btn btn-outline btn-sm">{{t $l "move.show"}}</button></form>{{end}}
   {{if and .StandsCount (ne .Purpose "back")}}<form method="post" action="/durchgang/zurueck"><input type="hidden" name="durchgang" value="{{.Run}}"><button class="btn btn-outline btn-sm">{{t $l "care.back.all" (num $l .StandsCount)}}</button></form>{{end}}
 </section>
 {{end}}

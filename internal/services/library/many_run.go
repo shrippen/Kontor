@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"maps"
 	"slices"
 
 	"kontor/internal/checks"
@@ -104,7 +103,8 @@ func (s *Service) AskRun(id int64) error {
 		}
 		tasks = append(tasks, task{folder: one.Folder, do: func() error { return s.writeOne(one, run) }})
 	}
-	return s.startRun(Many{Purpose: m.now.Purpose, Run: run, Unchanged: m.now.Unchanged, Movable: movable}, tasks)
+	return s.startRun(Many{Purpose: m.now.Purpose, Run: run, Unchanged: m.now.Unchanged,
+		Movable: movable, Moved: len(checks.Together(movable))}, tasks)
 }
 
 // writeOne writes one album of the preview, if catalogue and files are still
@@ -135,11 +135,11 @@ func (s *Service) Stands(run int64) ([]model.Change, error) {
 	return s.many.log.OfRun(run)
 }
 
-// StandingAlbums counts the albums of a run of which something can be taken
-// back.
-func (s *Service) StandingAlbums(run int64) (int, error) {
+// Standing returns a change for each album of a run of which something can be
+// taken back.
+func (s *Service) Standing(run int64) ([]model.Change, error) {
 	stand, err := s.Stands(run)
-	return len(ofEachAlbum(stand)), err
+	return ofEachAlbum(stand), err
 }
 
 // HalfBack returns the run whose taking back was broken off and a change for
@@ -156,18 +156,50 @@ func (s *Service) HalfBack() (run int64, stand []model.Change, err error) {
 	return run, ofEachAlbum(stand), err
 }
 
-// ofEachAlbum keeps one change of each album, whatever its discs.
+// ofEachAlbum keeps the newest change of each album, whatever its discs, under
+// the folder of the album. Moves stay apart: they go folder by folder.
+//
+//	Ann/Fog/CD2, Ann/Fog/CD1 ─► Ann/Fog
 func ofEachAlbum(changes []model.Change) []model.Change {
-	byFolder := map[string]model.Change{}
+	var folders []string
 	for _, made := range changes {
-		byFolder[made.Folder] = made
+		if made.Kind != model.ChangeMove {
+			folders = append(folders, made.Folder)
+		}
+	}
+	albums := map[string]string{} // folder → that of its album
+	for _, album := range checks.Together(folders) {
+		for _, folder := range album.Folders {
+			albums[folder] = folderOfAll(album.Folders)
+		}
 	}
 
 	var out []model.Change
-	for _, album := range checks.Together(slices.Collect(maps.Keys(byFolder))) {
-		out = append(out, byFolder[album.Folders[0]])
+	told := map[string]bool{}
+	for _, made := range changes {
+		if made.Kind == model.ChangeMove {
+			out = append(out, made)
+			continue
+		}
+		made.Folder = albums[made.Folder]
+		if !told[made.Folder] {
+			told[made.Folder] = true
+			out = append(out, made)
+		}
 	}
 	return out
+}
+
+// folderOfAll is the folder above discs that share one, else the first of them.
+func folderOfAll(folders []string) string {
+	up := albumDir(folders[0])
+	if slices.ContainsFunc(folders, func(folder string) bool { return folder == up || albumDir(folder) != up }) {
+		return folders[0]
+	}
+	if len(folders) == 1 {
+		return folders[0] // the one disc that stands
+	}
+	return up
 }
 
 // AskBack queues taking back what still stands of a run.
@@ -205,6 +237,7 @@ func (s *Service) AskBack(run int64) error {
 	if err := s.startRun(Many{Purpose: ForBack, Run: run}, tasks); err != nil {
 		return err
 	}
+	s.many.apart = !slices.ContainsFunc(stand, func(c model.Change) bool { return c.Kind != model.ChangeMove })
 	// A move that is taken back is not gone on with.
 	return s.many.log.DropMoves(run)
 }
@@ -238,6 +271,7 @@ func (s *Service) startRun(now Many, tasks []task) error {
 		return err
 	}
 
+	m.apart = now.Purpose == ForMove
 	m.left = map[string]int{}
 	for _, one := range tasks {
 		m.left[one.folder]++

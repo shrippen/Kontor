@@ -139,7 +139,8 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 	if now.Stage != library.StageDone {
 		return data, nil
 	}
-	data.StandsCount, err = s.library.StandingAlbums(now.Run)
+	stand, err := s.library.Standing(now.Run)
+	data.StandsCount = len(stand)
 	return data, err
 }
 
@@ -190,7 +191,7 @@ func (s *server) takeMany(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	stand, err := s.library.Stands(run)
+	stand, err := s.library.Standing(run)
 	if err == nil && len(stand) == 0 {
 		err = library.ErrNoneBack
 	}
@@ -199,12 +200,7 @@ func (s *server) takeMany(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	albums, err := s.library.StandingAlbums(run)
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	ask := question{Title: say{Key: "care.back.title"}, Text: joined{say{Key: "many.back.count", Args: []any{albums}}},
+	ask := question{Title: say{Key: "care.back.title"}, Text: joined{say{Key: "many.back.count", Args: []any{len(stand)}}},
 		Warn: []said{say{Key: "many.back.warn"}}, Action: manyBack, Leave: historyPath,
 		Fields: []formValue{{runField, strconv.FormatInt(run, 10)}}, Yes: "care.back.yes", Safe: "history.safe"}
 	for _, c := range stand {

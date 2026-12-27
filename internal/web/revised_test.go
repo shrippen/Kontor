@@ -1,9 +1,11 @@
 package web_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -99,20 +101,31 @@ func TestRevisedTracks(t *testing.T) {
 // brings them back.
 func TestRevisedAllHidden(t *testing.T) {
 	d := testkit.Database(t)
-	albums := repos.NewAlbums(d)
-	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "Ann/Fog", Artist: "Ann", Title: "Fog", ReleaseID: groupID(1)}}}); err != nil {
+	albums, folders := repos.NewAlbums(d), testkit.Folders(t)
+	testkit.Audio(t, filepath.Join(folders[model.RootLibrary], "Ann/Fog/1.flac"),
+		model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}, model.TagReleaseID: {groupID(1)}})
+	lib := library.New(albums, repos.NewMark(d), folders, rules(t))
+	server, _ := serveInbox(t, d, lib, folders, nil)
+	if _, err := lib.Scan(context.Background()); err != nil { // all of the music is known
 		t.Fatal(err)
 	}
 	if err := albums.SetRevised("Ann/Fog", groupID(1), []model.Revision{{Tag: "LABEL", Is: "a", Now: "b"}}, time.Now(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
 	shows, form := visit(t, server)
 
 	form("/wartung/eintraege/ausblenden", url.Values{"folder": {"Ann/Fog"}}, http.StatusSeeOther)
 	body := shows("/wartung/eintraege", "Alle Abweichungen sind ausgeblendet.", `action="/wartung/eintraege/einblenden"`)
 	if strings.Contains(body, "nirgends so") {
 		t.Error("says there never was one:", body)
+	}
+	// While not all of the music is known, nothing is said of all of it.
+	if err := albums.SetShut(model.Shut{"Bo"}); err != nil {
+		t.Fatal(err)
+	}
+	body = shows("/wartung/eintraege", "/wartung#grund", `action="/wartung/eintraege/einblenden"`)
+	if strings.Contains(body, "Alle Abweichungen") {
+		t.Error("speaks of all:", body)
 	}
 	form("/wartung/eintraege/einblenden", url.Values{}, http.StatusSeeOther)
 	shows("/wartung/eintraege", "Label: a → <ins>b</ins>")

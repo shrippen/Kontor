@@ -72,6 +72,7 @@ func (w *Writer) takeOver(like, dir string) error {
 		return err
 	}
 	mode := info.Mode()&folderBits | ownMode
+	wanted := mode
 	var foreign error // the group stays Kontor's
 	if at, ok := info.Sys().(*syscall.Stat_t); ok {
 		// Only root gives a folder away; the group may work without.
@@ -82,10 +83,10 @@ func (w *Writer) takeOver(like, dir string) error {
 	if foreign != nil {
 		mode = closed(mode) &^ fs.ModeSetgid
 	}
-	// Kontor is not in that group: nothing anybody can mend, so no warning.
+	// Kontor's user is not in that group: worth a warning only if the folder
+	// gets fewer rights for it.
 	if errors.Is(foreign, unix.EPERM) {
-		slog.Debug("a new folder keeps the group of Kontor", "folder", dir, "like", like, "err", foreign)
-		foreign = nil
+		foreign = notInGroup(dir, foreign, wanted, mode)
 	}
 	var cut error
 	if full := mode; hasACL(like) || hasACL(dir) {
@@ -95,6 +96,16 @@ func (w *Writer) takeOver(like, dir string) error {
 		}
 	}
 	return errors.Join(foreign, cut, w.setMode(dir, mode)) // last: a new owner may clear the bits
+}
+
+// notInGroup is what to tell of a group that could not be given: nothing where
+// the folder has the rights it should.
+func notInGroup(dir string, err error, wanted, got fs.FileMode) error {
+	if wanted == got {
+		slog.Debug("a new folder keeps the group of Kontor", "folder", dir, "err", err)
+		return nil
+	}
+	return fmt.Errorf("the user of Kontor is not in its group, so %v instead of %v: %w", got|fs.ModeDir, wanted|fs.ModeDir, err)
 }
 
 // setMode sets the rights of a folder and looks whether it has them: without

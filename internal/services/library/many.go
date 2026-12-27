@@ -122,6 +122,9 @@ type many struct {
 	broken int64
 	// left are, by folder of the run, its tasks that are not done yet.
 	left map[string]int
+	// apart says the run goes folder by folder, as a move and taking it back
+	// do: its discs are not counted as one.
+	apart bool
 
 	spellings once[Groups]
 }
@@ -272,8 +275,7 @@ func (s *Service) Many() Many {
 	defer s.many.mu.Unlock()
 	out := s.many.now
 	out.Skipped = slices.Clone(out.Skipped)
-	// A move has one task for each album already.
-	if out.Stage == StageDone && out.Purpose != ForMove {
+	if out.Stage == StageDone && !s.many.apart {
 		s.many.inAlbums(&out)
 	}
 	return out
@@ -310,7 +312,7 @@ func (s *Service) plan(ctx context.Context, folders []string, wish wishes) (Many
 	}
 
 	var out Many
-	alike := map[Edited]int{}
+	alike := map[Edited][]string{} // the folders it happens to
 	err = s.eachAlbum(folders, byFolder, func(entry model.Entry) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -324,7 +326,7 @@ func (s *Service) plan(ctx context.Context, folders []string, wish wishes) (Many
 			return nil
 		}
 		for _, row := range one.Rows {
-			alike[row]++
+			alike[row] = append(alike[row], one.Folder)
 		}
 		out.Albums = append(out.Albums, one)
 		return nil
@@ -336,15 +338,14 @@ func (s *Service) plan(ctx context.Context, folders []string, wish wishes) (Many
 
 // countAlbums counts a preview of folders in albums, as the run will.
 func (m *Many) countAlbums(folders []string) {
-	var changed []string
-	moved := map[string]bool{}
+	var changed, moved []string
 	for _, one := range m.Albums {
 		changed = append(changed, one.Folder)
 		if one.Dir != "" {
-			moved[one.root] = true
+			moved = append(moved, one.Folder)
 		}
 	}
-	m.Changed, m.Moved = len(checks.Together(changed)), len(moved)
+	m.Changed, m.Moved = len(checks.Together(changed)), len(checks.Together(moved))
 	m.Unchanged = len(checks.Together(folders)) - m.Changed
 }
 
@@ -453,10 +454,10 @@ func byTag(a, b Edited) int {
 	return cmp.Or(cmp.Compare(a.Tag, b.Tag), cmp.Compare(a.Will, b.Will), cmp.Compare(a.Was, b.Was))
 }
 
-func mostFirst(alike map[Edited]int) []Alike {
+func mostFirst(alike map[Edited][]string) []Alike {
 	out := make([]Alike, 0, len(alike))
-	for row, albums := range alike {
-		out = append(out, Alike{Edited: row, Albums: albums})
+	for row, folders := range alike {
+		out = append(out, Alike{Edited: row, Albums: len(checks.Together(folders))})
 	}
 	slices.SortFunc(out, func(a, b Alike) int { return cmp.Or(cmp.Compare(b.Albums, a.Albums), byTag(a.Edited, b.Edited)) })
 	return out
