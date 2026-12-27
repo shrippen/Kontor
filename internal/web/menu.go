@@ -21,9 +21,11 @@ const (
 	menuHistory menuEntry = "nav.history"
 )
 
-// menuOf says under which entry a page lies. "" is the page before the menu.
+// menuOf says under which entry a page lies. "" is under none: the page before
+// the menu, and that of the search.
 var menuOf = map[string]menuEntry{
 	signInView:      "",
+	"suche":         "", // found from anywhere, under no point
 	"regal":         menuShelf,
 	"bibliothek":    menuMusic,
 	"album":         menuMusic,

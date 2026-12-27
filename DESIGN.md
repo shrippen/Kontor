@@ -129,10 +129,11 @@ Farbe steht nie allein; der Zustand ist immer auch ausgeschrieben.
 
 ## Tastatur
 
-`/` suchen (wo die Seite ein Suchfeld hat), `J` / `K` nächstes / voriges Album (Bibliothek,
+`Strg`+`K` (Mac: `Cmd`+`K`) oder „Suchen“ im Kopf öffnet die Suche über alles: Pfeile wählen,
+`Enter` öffnet, `Esc` schließt. `/` suchen (wo die Seite ein Suchfeld hat), `J` / `K` nächstes / voriges Album (Bibliothek,
 Eingang). Im Eingang am Album mit dem Fokus: `1` bis `9` Treffer wählen, `Enter` Vorschau, `X`
 auswählen. `P` hält an, was spielt, und spielt es wieder. Beim Bearbeiten von Liedtexten setzt `Strg+Enter` im Textfeld die laufende Zeit vor die Zeile (auch als Knopf). Einlagern, Rückgängig und Löschen haben kein Kürzel. Nur `Enter` lädt die Seite neu, wie
-der Knopf „Vorschau“. In Eingabefeldern und mit Strg, Alt oder Meta gilt sonst keines.
+der Knopf „Vorschau“. In Eingabefeldern und mit Strg, Alt oder Meta gilt von den übrigen keines.
 
 ## Sprache
 

@@ -14,6 +14,7 @@ Treffer in `auto` lagert Kontor von selbst ein.
 - Bibliothek: Tags einzeln und für viele Alben ändern, Cover, Künstlerbilder, Liedtexte, Lautheit, Umzug nach eigenen Pfadregeln.
 - Hörbücher: mehrere Dateien zu einer m4b mit Kapiteln zusammenfügen, Daten von Audible oder MusicBrainz.
 - Neues: Künstler, Labels und Reihen beobachten, über Plugins holen.
+- Suche auf jeder Seite (`Strg`+`K`) nach Seiten, Alben, Künstlern, Büchern und Aktionen.
 - Verlauf mit „Rückgängig“ für jede Änderung; nach einem Absturz bringt Kontor angefangene Änderungen selbst in Ordnung.
 - Anmeldung mit Passwort oder OpenID Connect, HTTP-API zum Lesen, die auch Suche und Einlesen startet und mit einem
   Token, das schreiben darf, Vorschauen einlagert und Änderungen zurücknimmt.
