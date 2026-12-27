@@ -390,6 +390,7 @@ func (s *Service) twinOf(parts checks.Parts, songs map[string][]model.SongFile, 
 	if out.span, err = s.spanOf(out, shut, discs); err != nil {
 		return out, err
 	}
+	out.release.Left = slices.ContainsFunc(out.span.goes, s.halfWritten)
 	out.release.Barred, err = s.barred(parts, out, discs)
 	return out, err
 }

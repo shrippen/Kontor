@@ -27,6 +27,7 @@ type Release struct {
 	Compilation bool
 	Barred      Bar  // why it takes no part, or ""
 	Damaged     bool // a file of it is known to be damaged
+	Left        bool // a half written file of Kontor lies in it: its folder cannot go
 	Doubted     bool // its lossless files look made from lossy ones (Z-10)
 }
 
@@ -50,15 +51,16 @@ const (
 	BarNoPrint Bar = "noprint" // a title of one has no fingerprint
 	BarUnread  Bar = "unread"  // a title of one cannot be read
 	BarBootleg Bar = "bootleg"
-	BarParts   Bar = "parts"   // not sure that the folders are one album
-	BarNested  Bar = "nested"  // another album lies inside
-	BarShut    Bar = "shut"    // a folder of it may not be readable
-	BarChanged Bar = "changed" // the files are not as the catalogue has them
-	BarBetter  Bar = "better"  // the larger one is of lesser quality
-	BarStudio  Bar = "studio"  // a studio album inside a larger compilation
-	BarDamaged Bar = "damaged" // the one that would stay is damaged
-	BarLink    Bar = "link"    // a folder of one is, or holds, a link
-	BarDoubted Bar = "doubted" // the larger one looks made from lossy files (Z-10)
+	BarParts   Bar = "parts"    // not sure that the folders are one album
+	BarNested  Bar = "nested"   // another album lies inside
+	BarShut    Bar = "shut"     // a folder of it may not be readable
+	BarLeft    Bar = "leftover" // a half written file of Kontor lies in it
+	BarChanged Bar = "changed"  // the files are not as the catalogue has them
+	BarBetter  Bar = "better"   // the larger one is of lesser quality
+	BarStudio  Bar = "studio"   // a studio album inside a larger compilation
+	BarDamaged Bar = "damaged"  // the one that would stay is damaged
+	BarLink    Bar = "link"     // a folder of one is, or holds, a link
+	BarDoubted Bar = "doubted"  // the larger one looks made from lossy files (Z-10)
 )
 
 // Why is the step of the rule that decided; the texts are twice.why.<why>.
@@ -112,6 +114,8 @@ func Spares(releases []Release) (spares []Spare, blocked []Blocked) {
 			switch {
 			case own != NoBar:
 				return own
+			case releases[x].Left:
+				return BarLeft
 			case releases[y].Damaged:
 				return BarDamaged
 			// The sound one is doubted: neither goes.
@@ -309,7 +313,7 @@ func best(x int, others []int, releases []Release, covers func(a, b int) bool) (
 		if order <= 0 {
 			continue
 		}
-		either := covers(x, y) && why != ByDamage
+		either := covers(x, y) && why != ByDamage && !releases[y].Left
 		if out.Stays >= 0 {
 			// Of two as good, one that holds more: that offers to remove no other.
 			_, better := judge(releases[y], releases[out.Stays], covers(y, out.Stays), covers(out.Stays, y))
@@ -328,7 +332,7 @@ func best(x int, others []int, releases []Release, covers func(a, b int) bool) (
 		if _, order := judge(releases[y], releases[x], covers(y, x), covers(x, y)); order != 0 {
 			continue
 		}
-		spare := Spare{Gone: x, Stays: y, Why: ByOwner, Either: covers(x, y)}
+		spare := Spare{Gone: x, Stays: y, Why: ByOwner, Either: covers(x, y) && !releases[y].Left}
 		if y > x {
 			return spare, spareLater
 		}

@@ -406,3 +406,24 @@ func TestTwiceTakesBetter(t *testing.T) {
 		}
 	}
 }
+
+// What Kontor left half written in an album keeps it from going: no step takes
+// the file. It may stay, and the other go.
+func TestTwiceLeftoverInAlbum(t *testing.T) {
+	for _, below := range []string{"/", "/Scans/"} {
+		left := below + model.OwnPrefix + "x.jpg"
+		w := travel(t)
+		w.pairOfFog(t)
+		w.beside(t, "Bo/Fog"+left, "half")
+		w.heard(t)
+		now := w.twice(t)
+		if len(now.Pairs) != 0 || len(now.Unsure) != 1 || now.Unsure[0].Why != checks.BarLeft {
+			t.Errorf("in the one to go %s: %+v %+v", below, now.Pairs, now.Unsure)
+		}
+
+		w = travel(t)
+		w.pairOfFog(t)
+		w.beside(t, "Ann/Fog"+left, "half")
+		w.removes(t, []string{"Bo/Fog"}, nil, "Ann/Fog"+left)
+	}
+}
