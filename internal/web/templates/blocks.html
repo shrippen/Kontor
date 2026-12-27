@@ -72,3 +72,8 @@
 
 {{/* beside-pages leads to the pages beside this one: (language, part of a list). */}}
 {{define "beside-pages"}}{{$l := index . 0}}{{with index . 1}}{{if gt .Parts 1}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{with .Back}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.back"}}</a>{{end}}{{with .More}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.more"}}</a>{{end}}</nav>{{end}}{{end}}{{end}}
+
+{{define "fix-ending"}}<a href="{{endingURL (index . 1)}}">{{t (index . 0) "ending.title"}}</a>{{end}}
+
+{{/* player is the frame of the bar at the lower edge, with its texts: the language. player.js builds what is in it, so that a page has no buttons of the bar without scripts. Hidden until something plays. */}}
+{{define "player"}}<div class="player-bar" id="player" role="region" aria-label="{{t . "player.label"}}" hidden data-signout="/abmelden" data-of="{{t . "player.of" "%1" "%2"}}" data-say-play="{{t . "player.play"}}" data-say-pause="{{t . "player.pause"}}" data-say-back="{{t . "player.back"}}" data-say-next="{{t . "player.next"}}" data-say-place="{{t . "player.place"}}" data-say-close="{{t . "player.close"}}" data-play-of="{{t . "player.play.of" "%s"}}" data-pause-of="{{t . "player.pause.of" "%s"}}" data-gone="{{t . "player.gone"}}" data-busy="{{t . "player.busy"}}" data-failed="{{t . "player.failed"}}" data-signedout="{{t . "player.signedout"}}" data-unsure="{{t . "player.unsure"}}" data-reload="{{t . "scan.reload"}}"></div>{{end}}

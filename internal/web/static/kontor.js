@@ -25,6 +25,7 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
   }
 
   async function look() {
+    if (!strip.isConnected) return; // another page was swapped in
     let state;
     try {
       state = await ask();
@@ -65,6 +66,6 @@ document.querySelectorAll("button[data-count]").forEach(function (button) {
   addEventListener("pageshow", function () {
     count();
     setTimeout(count); // should the ticks come back later still
-  });
+  }, { signal: window.pageSignal });
   if (performance.getEntriesByType("navigation")[0]?.type !== "back_forward") count();
 });

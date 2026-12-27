@@ -21,6 +21,7 @@
 | L-07 | Auswahl über viele Alben, gemeinsame Aktionen (gebaut: einzeln oder alle des Filters, Zahl sichtbar, ohne JavaScript; die Auswahl liegt auf dem Server und bleibt bei Filter und Seitenwechsel; Aktionen: Tags ändern, Liedtexte suchen, sichere Funde in einem Durchgang schreiben, `.txt` umwandeln, Lautheit berechnen, Umziehen, S-03; Cover bleiben je Album) | M | 4 |
 | L-08 | Auswertung: Formate, Jahre, Genres, Zuwachs (gebaut: eigene Seite, von der Bibliothek verlinkt; Zustand der Sammlung, Balken für Alben je Format, Jahrzehnt und die zehn häufigsten Genres, die übrigen aufklappbar, Zuwachs der letzten 24 Monate, Alben, Titel, Gesamtdauer, #85) | K | 4 |
 | L-09 | Wartung: eigene Ansicht mit Vorschlägen, was die Alben brauchen, je Art gezählt; ändern erst mit Vorschau (Eigentümer 21.12.2026: „ein Muss“) (gebaut: Ansicht mit Ordner gegen Pfadregeln, Sonderregel nicht befolgt (z. B. Soundtrack beim Künstler; Eigentümer 21.12.2026: Regel bleibt, eigene Art), nur Schreibweise anders, Tags reichen nicht für den Pfad, fehlende Titel, nicht lesbar, kein Cover, Jahr, gemischte Formate, ohne MusicBrainz-ID, dasselbe Release doppelt, gleiche ID mit anderen Titeln, Ordner ohne Musik (auch leere; Eigentümer 21.12.2026: Kontor soll auf jeden solchen Ordner hinweisen), Liedtexte am alten Ort (nach CD und Titelnummer dem Album gleichen Ordnernamens zugeordnet), Liedtexte als `.txt` (Y-06); nur lesend; ein Ziel, das schon belegt ist oder mehrere Alben wollen, ist kein Vorschlag; gleichnamige Alben trennt `%aunique`, S-06) | M | 1 |
+| L-10 | Kurz anhören im Browser (Eigentümer 27.12.2026, #284; gebaut: auf der Albumseite je Titel und „Album abspielen“, Leiste unten, die beim Blättern weiterspielt; was der Browser nicht kann, wandelt ffmpeg beim Abspielen um, höchstens zwei zugleich; nur Titel aus dem Verzeichnis, nur mit Anmeldung, auch bei `read_only`; Navidrome zählt es nicht; offen: Eingang, Doppelte, Liedtexte, Hörbücher) | S | 4 |
 
 ## Eingang
 
@@ -99,6 +100,7 @@
 | Z-10 | Verlustfreie Dateien melden, die aus MP3 oder AAC gemacht wurden (#286, Eigentümer 27.12.2026, Idee aus Octo) (gebaut: `ffmpeg` in den `check_hours`, fünf Ausschnitte je Datei, nur lokal, ab 44,1 kHz; gespeichert werden Kante, Abfall und Rest darüber; verdächtig: Abfall ab 30 dB zwischen 15,5 und 20,5 kHz, darüber mindestens 30 dB leiser; Hinweis in der Wartung je Album, wenn die Mehrheit der messbaren Titel verdächtig ist, ausblendbar; kein Schritt von selbst; für ein verdächtiges wird nie vorgeschlagen, ein unverdächtiges verlustfreies zu entfernen, und ein verlustbehaftetes nicht allein wegen des Formats) | S | 4 |
 | Z-11 | Verlustbehaftete Alben auflisten und eine bessere Fassung holen, die das alte ersetzt (#287, Eigentümer 27.12.2026, Idee aus Octo) (gebaut: Wartung → Bessere Qualität, je Album „so lassen“; Suche über Plugins nach verlustfrei, nur auf Klick; ersetzt wird wie in E-10 nur durch den Eigentümer; die Vorschau warnt, wenn das Neue nicht nachweislich vollständig und besser ist) | S | 4 |
 | Z-09 | Fehler melden, ohne Namen, Pfade oder Schlüssel preiszugeben (#283) (gebaut: Gesundheit → Diagnosebericht: nur ausdrücklich aufgenommene Angaben zu Fassung, Rechner, Programmen, Einstellungen, Zahlen, Gesundheit und gescheiterten Änderungen und Aufträgen; Fehler nur nach Art; anzeigen, herunterladen, kopieren; nichts wird verschickt) | S | 4 |
+| Z-11 | Dateien melden, deren Inhalt nicht zur Endung passt, und die Endung berichtigen (#288) (gebaut: am Dateianfang erkannt, beim Einlesen und im Eingang; Wartung → Falsche Dateiendung: je Album Vorschau, nur Umbenennen, Rückgängig; belegter Name wird abgelehnt; der Import gibt die richtige Endung, `auto` wartet; DSF und Dateien, die unter der richtigen Endung schlechter gelesen würden, werden gemeldet, nicht umbenannt; in keine falsch benannte Datei werden Tags geschrieben, Bearbeiten und Import lehnt schon die Vorschau ab; ohne Hörbücher) | S | 4 |
 
 ## Nachschub
 
@@ -158,7 +160,8 @@ mp3-Originale, `To Sort` 11.152 mp3).
 
 ## Nicht dabei
 
-Player, Playlists, Videos, Podcasts, mehrere Nutzer mit eigenen Bibliotheken,
+Ein Ersatz für Navidrome (kein Subsonic, keine App, keine Playlists; kurz anhören in Kontors
+Seiten geht, L-10), Videos, Podcasts, mehrere Nutzer mit eigenen Bibliotheken,
 Schreiben in die Datenbank von Navidrome, Umgehen von Cloudflare oder Kopierschutz.
 
 ## Entschieden

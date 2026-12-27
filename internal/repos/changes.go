@@ -447,6 +447,11 @@ func (r *Changes) PlannedPictures(folder string) (int64, error) {
 	return r.planned(model.ChangePicture, folder)
 }
 
+// PlannedRename is PlannedEdit for a move, which the names of files can be.
+func (r *Changes) PlannedRename(folder string) (int64, error) {
+	return r.planned(model.ChangeMove, folder)
+}
+
 func (r *Changes) planned(kind model.ChangeKind, folder string) (int64, error) {
 	var id int64
 	err := r.db.QueryRow(`SELECT coalesce(max(id), 0) FROM changes WHERE library = ? AND folder = ? AND kind = ? AND state = ?

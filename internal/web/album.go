@@ -77,6 +77,8 @@ type albumData struct {
 	Files  []string    // its files, tracks first
 
 	History []historyDay // its changes, on historyTab
+
+	Queue sounds // what player.js plays of the album
 }
 
 func (s *server) album(w http.ResponseWriter, r *http.Request) {
@@ -98,6 +100,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 		track = 0
 	}
 	data.Track, data.Artist = track, albumArtist(entry)
+	data.Queue = soundsOf(entry)
 
 	if len(entry.Tracks) > 0 && data.Tab == lyricsTab {
 		draft, err := s.lyrics.Draft(entry.Album.Folder, entry.Tracks[track].Name)

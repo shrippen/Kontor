@@ -532,6 +532,7 @@ inbox.label.shut: "maybe there already"
 inbox.why.shut: "Kontor may not read a folder of the library; the album may lie in it already"
 inbox.libshut: "Not read in full"
 inbox.single: "store one by one"
+inbox.label.ending: wrong ending
 inbox.label.damaged: damaged
 inbox.label.mixed: mixed folder
 inbox.label.there: twice
@@ -617,6 +618,9 @@ inbox.stale: The preview is out of date; a new preview is needed.
 inbox.for: "Preview for: %s"
 inbox.computing: Preview is being worked out
 inbox.queued: Kontor is on it.
+inbox.oldpreview: "%s: The preview is out of date and would write into a misnamed file. Make a new preview."
+inbox.ending: "Wrong file ending: %s"
+inbox.ending.hint: "auto does not import this folder. On import the files get the right ending; in the inbox they keep their names. If one cannot, the folder cannot be imported."
 inbox.damaged: "Damaged files: %s"
 inbox.damaged.hint: "auto does not store this folder. Best get the files again; you can still store it by hand."
 inbox.damaged.cut: "the end is missing (of an MP3 perhaps only the last fraction of a second)"
@@ -776,6 +780,8 @@ hint.tracks: Tracks missing
 hint.tracks.text: "The album has fewer tracks than its tags count. Proposal: look for the missing ones or keep it as incomplete."
 hint.unreadable: Files cannot be read
 hint.unreadable.text: "At least one track cannot be read. Proposal: check the file or get it again."
+hint.ending: Wrong file ending
+hint.ending.text: "The content of a file is another format than its name says, such as FLAC named .mp3. Proposal: correct the ending only; tags and sound stay. Kontor writes no tags into a misnamed file."
 hint.damaged: Damaged files
 hint.damaged.text: "In at least one track sound is missing or altered, or the file cannot be read. Proposal: get the file again. Of M4A, M4B and WAV only a missing end shows; formats other than FLAC, MP3, Ogg, Opus, M4A, M4B and WAV are not checked."
 hint.fake: Probably from MP3 or AAC
@@ -2041,3 +2047,35 @@ lossy.onlylossless: Lossy hits are left out.
 lossy.about: "A search starts only on a click, one album each. What is fetched waits in the inbox; only there do you replace the old album, which goes to the trash."
 lossy.search: Look for a better copy
 lossy.how: How a better copy comes in
+ending.title: Correct file endings
+ending.content: Content
+ending.becomes: New name
+ending.ask: Preview
+ending.write: Rename
+ending.none: Every ending of this album fits its content.
+ending.unread: "stays: Kontor does not read this ending"
+ending.hidden: "stays: Kontor would not read all tags under the right ending"
+ending.long: "Nothing renamed: the new name of %s would be too long."
+edit.kept.hidden: "%s is named %s but holds %s, and tags would be lost under the right ending. Kontor does not write into it; convert the file with another program or remove the foreign tag."
+edit.kept.unread: "%s is named %s but holds %s, and Kontor does not read that ending. Kontor does not write into it; convert the file with another program."
+edit.ending: "A file's ending does not fit its content. Correct it first."
+ending.taken: "Nothing renamed: %s is in this folder already."
+ending.navidrome: "Navidrome may lose play counts, ratings and playlist entries of these tracks. Back up its database first."
+ending.cue: "There is a .cue file in the folder. It is not changed and may still name the old files."
+album.play: "Play album"
+keys.play: "play, pause"
+player.label: "Playback"
+player.of: "%s of %s"
+player.play: "Play"
+player.pause: "Pause"
+player.play.of: "Play: %s"
+player.pause.of: "Pause: %s"
+player.back: "Back"
+player.next: "Next"
+player.place: "Place in the track"
+player.close: "Close playback"
+player.gone: "The file is missing. Scan the music again."
+player.busy: "Not possible now: two tracks are being converted already, or the drive does not answer."
+player.failed: "This track cannot be played."
+player.signedout: "You are signed out. Reload the page."
+player.unsure: "The answer cannot be shown here. Reload to see whether it was done."

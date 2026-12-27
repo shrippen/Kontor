@@ -39,7 +39,7 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 	var data []byte
 	if isAudio(abs) {
 		if err = files.Ordinary(abs); err == nil {
-			data, err = taglib.ReadImage(abs)
+			data, err = readImage(abs)
 		}
 		// The track was chosen for its picture; nothing back means TagLib
 		// could not open it (gone, locked, network away).
@@ -53,6 +53,16 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 		return model.Cover{}, fmt.Errorf("read cover: %w", err)
 	}
 	return thumb(data), nil
+}
+
+// readImage is the first picture of a track.
+func readImage(abs string) ([]byte, error) {
+	named, done, err := Named(abs)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	return taglib.ReadImage(named)
 }
 
 // AlbumCover reads the cover of an album for the catalogue. An album without
@@ -137,14 +147,19 @@ func Pictures(folders files.Folders, place model.Place) ([]Picture, error) {
 	if err := files.Ordinary(abs); err != nil {
 		return nil, fmt.Errorf("read pictures of %s: %w", place, err)
 	}
-	props, err := taglib.ReadProperties(abs)
+	named, done, err := Named(abs)
+	if err != nil {
+		return nil, fmt.Errorf("read pictures of %s: %w", place, err)
+	}
+	defer done()
+	props, err := taglib.ReadProperties(named)
 	if err != nil {
 		return nil, fmt.Errorf("read pictures of %s: %w", place, err)
 	}
 
 	out := make([]Picture, len(props.Images))
 	for i, desc := range props.Images {
-		data, err := taglib.ReadImageOptions(abs, i)
+		data, err := taglib.ReadImageOptions(named, i)
 		if err != nil {
 			return nil, fmt.Errorf("read picture of %s: %w", place, err)
 		}
