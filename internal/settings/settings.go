@@ -275,6 +275,27 @@ type Tags struct {
 	Keep   []string `yaml:"keep"`
 	Ignore []string `yaml:"ignore"`
 	Remove []string `yaml:"remove"`
+	Genres Genres   `yaml:"genres,omitempty"`
+}
+
+// Genres says which genres become others or are left out (package plan).
+type Genres struct {
+	Map  map[string]GenreList `yaml:"map,omitempty"`
+	Drop []string             `yaml:"drop,omitempty"`
+}
+
+// GenreList is what a genre becomes: written as one name or a list.
+type GenreList []string
+
+// UnmarshalYAML takes "Rock" as [Rock].
+func (l *GenreList) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.ScalarNode {
+		return node.Decode((*[]string)(l))
+	}
+	var one string
+	err := node.Decode(&one)
+	*l = GenreList{one}
+	return err
 }
 
 // defaultAgain is 1, 3 and 7 days, then every week: a new release is mostly

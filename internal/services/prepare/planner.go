@@ -232,6 +232,7 @@ func (p *Planner) wishesOf(ctx context.Context, tracks []model.Track, release []
 	if err := p.classify(ctx, wishes, by.fresh); err != nil {
 		return nil, err
 	}
+	p.mapGenres(wishes, by)
 
 	var among *paths.Catalogue
 	for i := range wishes {

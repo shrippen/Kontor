@@ -54,8 +54,11 @@ func (s *Service) TagRulesText() (RuleText, error) {
 	return RuleText{Text: cmp.Or(section.Text, text), Stamp: section.Stamp, Waits: !sameTagRules(section.Tags, s.tags)}, nil
 }
 
-// sameTagRules says whether two settings name the same tags per rule.
-func sameTagRules(a, b settings.Tags) bool { return reflect.DeepEqual(rulesByTag(a), rulesByTag(b)) }
+// sameTagRules says whether two settings name the same tags per rule and the
+// same genre rules.
+func sameTagRules(a, b settings.Tags) bool {
+	return reflect.DeepEqual(rulesByTag(a), rulesByTag(b)) && reflect.DeepEqual(a.Genres, b.Genres)
+}
 
 // SaveTagRules writes rules that work into kontor.yaml, for the next start. No
 // file changes.

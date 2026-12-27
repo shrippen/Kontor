@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -222,5 +223,27 @@ func TestSaveTagSection(t *testing.T) {
 		if err := SaveTagSection(dir, "paths: {}", got.Stamp, time.Now().Add(time.Second)); err == nil {
 			t.Errorf("%s: saved another section", name)
 		}
+	}
+}
+
+// A genre becomes one name or a list; the rules are written back as read.
+func TestReadGenreRules(t *testing.T) {
+	set, err := ReadTags("genres:\n  map:\n    Pop Rock: Rock\n    Synthpop: [Pop, Electronic]\n  drop: [live]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Genres{Map: map[string]GenreList{"Pop Rock": {"Rock"}, "Synthpop": {"Pop", "Electronic"}}, Drop: []string{"live"}}
+	if !reflect.DeepEqual(set.Genres, want) {
+		t.Errorf("got %v", set.Genres)
+	}
+	text, err := set.Text()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := ReadTags(text); err != nil || !reflect.DeepEqual(again.Genres, want) {
+		t.Errorf("again %v: %v\n%s", again, err, text)
+	}
+	if _, err := ReadTags("genres: {mpa: {}}"); err == nil {
+		t.Error("an unknown key")
 	}
 }

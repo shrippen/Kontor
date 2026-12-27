@@ -81,3 +81,34 @@ func refuses(t *testing.T, server *httptest.Server, next, stamp string) {
 		t.Errorf("outdated: %d %s", code, body)
 	}
 }
+
+// The page lists the genres with what the rules make of them, and offers the
+// run over the library only for rules in use that write.
+func TestGenreRulesPage(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	entry := model.Entry{Album: model.Album{Folder: "Ann/Fog", Artist: "Ann", Title: "Fog", Genre: "Pop Rock; Live; Jazz", Tracks: 1}}
+	if err := albums.Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	lib := library.New(albums, repos.NewMark(d), nil, rules(t))
+	lib.UseTags(settings.Tags{Genres: settings.Genres{Drop: []string{"live"}}})
+	server := serve(t, d, lib)
+	shows, _ := visit(t, server)
+
+	body := shows("/wartung/tagregeln", "3 Genres in der Bibliothek", "Pop Rock", "weglassen", "bleibt")
+	if strings.Contains(body, `action="/wartung/genres"`) {
+		t.Errorf("a run while read-only:\n%s", body)
+	}
+
+	values := url.Values{"regeln": {"genres:\n  map:\n    pop-rock: Rock\n"}}
+	code, body := send(t, server.URL, tokens[server], "/wartung/tagregeln", "", values)
+	if code != http.StatusOK || !strings.Contains(body, `data-state="warn">Rock<`) {
+		t.Errorf("tried %d:\n%s", code, body)
+	}
+	values = url.Values{"regeln": {"genres:\n  map:\n    a: b\n    b: c\n"}}
+	code, body = send(t, server.URL, tokens[server], "/wartung/tagregeln", "", values)
+	if code != http.StatusOK || !strings.Contains(body, "chain") {
+		t.Errorf("chain %d:\n%s", code, body)
+	}
+}

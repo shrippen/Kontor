@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 
@@ -26,10 +25,6 @@ const soundtrack = "soundtrack"
 
 // manyArtists are album artists that are no artist, in lower case.
 var manyArtists = []string{"various artists", "various", soundtrack}
-
-// oneGenre are the formats that get a single genre: TagLib reads several
-// back in another order, and the import would be refused.
-var oneGenre = []string{".wma"}
 
 // classify adds genres to the wishes of the tracks without one, as the
 // owner's rules allow: one question for the album, the same answer for all.
@@ -67,17 +62,30 @@ func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshn
 		slog.Warn("importing without genres", "artist", artist, "album", album, "err", err)
 		return nil
 	}
+	// Before one is picked for a format that takes only one.
+	genres = p.rules.Tags.Genres(genres)
 	if len(genres) == 0 {
 		return nil
 	}
 	for _, i := range lacking {
 		found := genres
-		if slices.Contains(oneGenre, strings.ToLower(path.Ext(wishes[i].Track.Place.Rel))) {
+		if plan.OneGenre(wishes[i].Track.Place.Rel) {
 			found = genres[:1]
 		}
 		maps.Copy(wishes[i].Tags, p.rules.Tags.Only(wishes[i].Track.Tags, model.Tags{model.TagGenre: found}))
 	}
 	return nil
+}
+
+// mapGenres applies the owner's genre rules, but not to a protected genre
+// nor to the tags of a bootleg (E-03).
+func (p *Planner) mapGenres(wishes []plan.Wish, by terms) {
+	if by.releaseID == "" && IsBootleg(by.folder) || by.kept.covers(model.TagGenre) {
+		return
+	}
+	for _, wish := range wishes {
+		p.rules.Tags.MapGenres(wish.Track.Tags, wish.Tags, wish.Track.Place.Rel)
+	}
 }
 
 // mayFill says whether the owner's rules let a genre into the file.

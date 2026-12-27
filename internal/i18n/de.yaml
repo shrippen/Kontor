@@ -1450,7 +1450,7 @@ tagrules.now: "Heute"
 tagrules.then: "Mit diesen Regeln"
 tagrules.albums: Alben
 tagrules.example: "Zum Beispiel"
-tagrules.none: "Hier stehen die Tags, für die es eine Regel gibt. Noch gibt es keine."
+tagrules.none: "Hier stehen die Tags mit keep, ignore oder remove. Noch gibt es keine."
 tagrules.rule.: "ohne Regel"
 tagrules.rule.keep: "nur füllen"
 tagrules.rule.ignore: "nie anfassen"
@@ -1460,6 +1460,14 @@ tagrules.when: "Sie gelten, wenn Kontor Tags aus MusicBrainz schreibt: beim Einl
 tagrules.kinds: "keep füllt nur leere Tags, ignore fasst sie nie an, remove leert sie immer."
 tagrules.saving: "Ersetzt wird nur der Abschnitt tags. Die Fassung davor bleibt daneben liegen. Gezählt wird am ersten Titel je Album."
 tagrules.unread: "Diese Seite kann die Regeln in kontor.yaml nicht lesen: Eine Einstellung dort ist falsch, oder der Abschnitt tags ist ungewöhnlich geschrieben. Hier stehen die Regeln, die Kontor gerade benutzt; speichern geht nicht."
+tagrules.genres: Genres
+tagrules.genre: Genre
+tagrules.genre.drop: "weglassen"
+tagrules.genre.stays: "bleibt"
+tagrules.genres.found: "%s Genres in der Bibliothek"
+tagrules.genres.found.one: "1 Genre in der Bibliothek"
+tagrules.genres.run: "Vorschau für die Bibliothek"
+tagrules.genres.how: "Unter genres führt map Genres zusammen und drop lässt sie weg, ohne auf Groß, Klein und Zeichen zu achten. Das gilt beim Einlagern; für vorhandene Alben zeigt „Vorschau für die Bibliothek“ erst, was sich ändert. Nach dem Speichern erst neu starten."
 artists.title: "Künstlernamen"
 artists.sub: "Beim Ausprobieren wird nichts geändert."
 artists.text: "Regeln, wie unter artist_language in kontor.yaml"
