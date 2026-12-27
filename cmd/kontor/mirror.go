@@ -27,11 +27,17 @@ func (a *app) newMirror() *mirror {
 	if dir == "" {
 		return nil
 	}
+	checked := false // by one copy at a time: see busy
 	return &mirror{wait: mirrorWait, late: a.tellBackup, copy: func() {
-		// Its disk may not have answered at the start.
-		if err := a.set.CheckCopy(); err != nil {
-			slog.Error("no second copy of kontor.db", "err", err)
-			return
+		// Its disk may not have answered at the start. Only until it did: the
+		// check asks every folder of music and books, and one that hangs would
+		// hold back every copy.
+		if !checked {
+			if err := a.set.CheckCopy(); err != nil {
+				slog.Error("no second copy of kontor.db", "err", err)
+				return
+			}
+			checked = true
 		}
 		if err := db.Mirror(a.backups, dir, time.Now()); err != nil {
 			slog.Error("copy the backup of kontor.db", "dir", dir, "err", err)
@@ -45,7 +51,7 @@ func (m *mirror) run() {
 		return
 	}
 	if !m.busy.CompareAndSwap(false, true) {
-		slog.Error("the second copy of kontor.db does not end; does its disk hang?")
+		slog.Error("the second copy of kontor.db does not end; does a disk hang, its own or one of music or books?")
 		return
 	}
 	done := make(chan struct{})
