@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"context"
 	"fmt"
 	"html"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/model"
+	"kontor/internal/services/jobs"
 )
 
 const pickAction = originalsPage + "/auswahl"
@@ -178,6 +180,19 @@ func TestOriginalsRunAndBack(t *testing.T) {
 	}
 	ask.yes(t, s.server, there)
 	shows("Durchgang zurückgenommen: 1 von 1.")
+}
+
+// While a run goes on nothing can be moved: the check is the yellow button.
+func TestOriginalsYellowRunning(t *testing.T) {
+	s := originalsPages(t, waitingDecoder{}, readWrite, nil)
+	s.stored(t, "Fog", time.Hour, 0, model.CheckPassed)
+	hold := func(ctx context.Context) error { <-ctx.Done(); return nil }
+	if err := s.fixes.Add(jobs.Job{Kind: "test", Run: hold}); err != nil {
+		t.Fatal(err)
+	}
+	_, values := ticked(t, s, originalsPage)
+	post(t, s.server, pickAction, url.Values{"buch": values, "confirm": {"1"}}, "")
+	says(t, s.server, originalsPage, "Bereit (1)", `data-scan="/wartung/originale/stand?lauf"`, `class="btn btn-accent">Prüfen<`)
 }
 
 // One button of the page is yellow: that for the trash if something is ready,

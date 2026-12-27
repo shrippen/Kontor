@@ -127,10 +127,11 @@ func (s *Care) mayRun() error {
 	return nil
 }
 
-// fixNumber numbers a run of books of one library: the next there, and above
-// every run over originals, one that waits included.
-func (s *Care) fixNumber(lib *tended) (int64, error) {
-	run, err := lib.Changes.NextRun()
+// fixNumber numbers a run of books of one library: above all that is stored in
+// any, as a run over originals may be in others only, and above every one of
+// those that waits.
+func (s *Care) fixNumber() (int64, error) {
+	run, err := s.nextRun()
 	if err != nil {
 		return 0, err
 	}
@@ -143,7 +144,17 @@ func (s *Care) fixNumber(lib *tended) (int64, error) {
 // where each counts its own runs: the time is above all of those, so that no
 // run of one library has the number too.
 func (s *Care) originalsNumber() (int64, error) {
-	run := max(time.Now().Unix(), s.given+1)
+	next, err := s.nextRun()
+	if err != nil {
+		return 0, err
+	}
+	run := max(time.Now().Unix(), s.given+1, next)
+	s.given, s.givenOriginals = run, run
+	return run, nil
+}
+
+// nextRun is a number no library has stored as a run.
+func (s *Care) nextRun() (run int64, err error) {
 	for _, name := range s.books.Names() {
 		next, err := s.tended[name].Changes.NextRun()
 		if err != nil {
@@ -151,7 +162,6 @@ func (s *Care) originalsNumber() (int64, error) {
 		}
 		run = max(run, next)
 	}
-	s.given, s.givenOriginals = run, run
 	return run, nil
 }
 
