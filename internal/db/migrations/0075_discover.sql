@@ -46,3 +46,26 @@ CREATE TABLE discover_hidden (
     name TEXT NOT NULL,
     PRIMARY KEY (kind, id, name)
 ) WITHOUT ROWID;
+
+-- Catalogue: who the files name as an artist of each album, read with it: of a
+-- shared album the pair ("Ann & Bo") and each of both. A row has an ID or a
+-- name, the other is "". Filled here from the tags, as a scan reads only
+-- albums that changed.
+CREATE TABLE album_artists (
+    folder    TEXT NOT NULL REFERENCES albums(folder) ON DELETE CASCADE,
+    artist_id TEXT NOT NULL,
+    name      TEXT NOT NULL,
+    PRIMARY KEY (folder, artist_id, name)
+) WITHOUT ROWID;
+
+INSERT OR IGNORE INTO album_artists (folder, artist_id, name)
+SELECT t.folder, v.value, '' FROM tracks t JOIN track_tags g ON g.track_id = t.id,
+    json_each(g.tags, '$.MUSICBRAINZ_ALBUMARTISTID') v
+UNION ALL
+SELECT t.folder, '', v.value FROM tracks t JOIN track_tags g ON g.track_id = t.id,
+    json_each('["ALBUMARTIST","ALBUMARTISTS","ALBUMARTIST_CREDIT"]') k, json_each(g.tags, '$.' || k.value) v
+UNION ALL
+-- A track artist who is an album artist too: ARTISTS and their IDs are in the same order.
+SELECT t.folder, '', n.value FROM tracks t JOIN track_tags g ON g.track_id = t.id,
+    json_each(g.tags, '$.ARTISTS') n, json_each(g.tags, '$.MUSICBRAINZ_ARTISTID') i
+WHERE i.key = n.key AND i.value IN (SELECT a.value FROM json_each(g.tags, '$.MUSICBRAINZ_ALBUMARTISTID') a);

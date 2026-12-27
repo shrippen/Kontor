@@ -2,6 +2,14 @@ package model
 
 // Discover (#285): music that fits the collection and is not in it.
 
+// AlbumArtist is an artist of an album as the files name them, by ID or name;
+// the other is "".
+type AlbumArtist struct {
+	Folder string
+	ID     string // of MusicBrainz
+	Name   string
+}
+
 // Seed is an artist of the collection to look for more like.
 type Seed struct {
 	ID     string // of MusicBrainz

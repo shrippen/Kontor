@@ -30,6 +30,7 @@ type fake struct {
 	played  []model.Played
 	deaf    error
 	cancel  context.CancelFunc
+	answers int // asks answered before err and listErr
 }
 
 func (f *fake) Similar(_ context.Context, a model.Artist) ([]model.Artist, error) {
@@ -37,7 +38,7 @@ func (f *fake) Similar(_ context.Context, a model.Artist) ([]model.Artist, error
 	if f.cancel != nil {
 		f.cancel()
 	}
-	if f.err != nil {
+	if f.err != nil && len(f.asked) > f.answers {
 		return nil, f.err
 	}
 	return slices.Clone(f.similar), nil
@@ -45,7 +46,10 @@ func (f *fake) Similar(_ context.Context, a model.Artist) ([]model.Artist, error
 
 func (f *fake) Discography(_ context.Context, artist string) ([]model.ReleaseGroup, error) {
 	f.listed = append(f.listed, artist)
-	return f.groups, f.listErr
+	if len(f.listed) > f.answers {
+		return f.groups, f.listErr
+	}
+	return f.groups, nil
 }
 
 func (f *fake) Plays(context.Context) ([]model.Played, error) { return f.played, f.deaf }
@@ -400,5 +404,37 @@ func TestWatchedLabel(t *testing.T) {
 	}
 	if got := w.run(t, day); !slices.Equal(names(got.Artists), []string{"Fog"}) {
 		t.Errorf("%q", names(got.Artists))
+	}
+}
+
+// A shared album without a release group is owned under each of its artists.
+func TestSharedAlbumOwned(t *testing.T) {
+	f := &fake{groups: []model.ReleaseGroup{studio(60, "Two")}}
+	w := collection(t, 2, nil, f, Named{model.ServiceDeezer, f})
+	w.own(t, "Shared/Two", "Artist 001 & Artist 002", "Two", model.Tags{model.TagAlbumArtistID: {id(1), id(2)}})
+	if got := albums(w.run(t, day).Albums); len(got) != 0 {
+		t.Errorf("%q", got)
+	}
+}
+
+// An album may name its artists by ID alone; the tracks tell the names.
+func TestSharedAlbumByTracks(t *testing.T) {
+	f := &fake{similar: []model.Artist{{Name: "Ann"}, {Name: "Bo"}, {Name: "Guest"}}}
+	w := collection(t, 1, nil, f, Named{model.ServiceDeezer, f})
+	w.own(t, "Ann & Bo/Two", "Ann & Bo", "Two", model.Tags{model.TagAlbumArtist: {"Ann & Bo"},
+		model.TagAlbumArtistID: {id(100), id(101)},
+		model.TagArtists:       {"Ann", "Guest", "Bo"}, model.TagArtistID: {id(100), id(102), id(101)}})
+	if got := names(w.run(t, day).Artists); !slices.Equal(got, []string{"Guest"}) {
+		t.Errorf("%q", got)
+	}
+}
+
+// A run given up on a source keeps the warning, also after an answer.
+func TestRunGivenUp(t *testing.T) {
+	f := &fake{err: errors.New("gone"), listErr: errors.New("gone"), answers: 1}
+	w := collection(t, 1+giveUp, nil, f, Named{model.ServiceDeezer, f})
+	want := []Trouble{{model.ServiceDeezer, model.TroubleAnswer}, {model.ServiceMusicBrainz, model.TroubleAnswer}}
+	if got := w.run(t, day).Troubles; !slices.Equal(got, want) {
+		t.Error(got)
 	}
 }

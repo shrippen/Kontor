@@ -169,28 +169,39 @@ func (s *Service) missing(seeds []model.Seed, credits []model.Credit, hidden []m
 // one, by title, also without what stands in brackets.
 func (s *Service) owned(credits []model.Credit) (checks.Collection, error) {
 	out := checks.Collection{Groups: map[string]bool{}, Titles: map[string]bool{}}
-	byFolder, byName := map[string]string{}, map[string]string{}
+	byName := map[string]string{}
+	ids := map[string][]string{} // by folder; several of a shared album
 	grouped := map[string]bool{} // folders whose album has a release group
 	for _, c := range credits {
 		out.Groups[c.GroupID] = true
 		grouped[c.Folder] = c.GroupID != ""
-		byFolder[c.Folder] = c.ArtistID
 		if c.ArtistID != "" {
 			byName[wrkit.TitleKey(c.Artist)] = c.ArtistID
 		}
 	}
-	err := s.parts.Albums.Names(func(folder, artist, title string) {
+	artists, err := s.parts.Albums.AlbumArtists()
+	if err != nil {
+		return out, err
+	}
+	for _, a := range artists {
+		if a.ID != "" {
+			ids[a.Folder] = append(ids[a.Folder], a.ID)
+		}
+	}
+	err = s.parts.Albums.Names(func(folder, artist, title string) {
 		// With a group only that counts: others may share the title.
 		if grouped[folder] {
 			return
 		}
-		id := byFolder[folder]
-		if id == "" {
-			id = byName[wrkit.TitleKey(artist)]
+		of := ids[folder]
+		if len(of) == 0 {
+			of = []string{byName[wrkit.TitleKey(artist)]}
 		}
-		out.Titles[checks.TitleOf(id, title)] = true
-		// "Abbey Road (Remastered)" is "Abbey Road" too.
-		out.Titles[checks.TitleOf(id, wrkit.BareAlbum(title))] = true
+		for _, id := range of {
+			out.Titles[checks.TitleOf(id, title)] = true
+			// "Abbey Road (Remastered)" is "Abbey Road" too.
+			out.Titles[checks.TitleOf(id, wrkit.BareAlbum(title))] = true
+		}
 	})
 	return out, err
 }

@@ -3,6 +3,7 @@ package web_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -125,16 +126,13 @@ func TestDiscoverNow(t *testing.T) {
 	holds(t, w, "/entdecken", "Bo", "ähnlich wie Ann", "Last.fm lehnt den Schlüssel ab")
 }
 
-// speedDiscover gives each of 900 artists an ID, 20 albums at MusicBrainz and
-// some plays, and keeps the most suggestions there are.
+// speedDiscover gives each artist an ID, 20 albums at MusicBrainz and some
+// plays, and keeps the most suggestions there are.
 func speedDiscover(t *testing.T, d *sql.DB) {
 	t.Helper()
 	const artist = `'aaaaaaaa-0000-0000-0000-' || printf('%012d', substr(artist, 8))`
 	for _, query := range []string{
 		`UPDATE albums SET artist_id = ` + artist,
-		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20)
-			INSERT INTO discography (artist_id, group_id, title, type, secondary, date)
-			SELECT artist_id, artist_id || '-' || i, 'Lost ' || i, 'Album', '[]', '2001' FROM (SELECT DISTINCT artist_id FROM albums), n`,
 		`INSERT INTO discover_plays (name, plays) SELECT DISTINCT lower(artist), 3 FROM albums`,
 		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300)
 			INSERT INTO discover_found (pos, artist_id, name, because) SELECT i, '', 'Found ' || i, '["Artist 1"]' FROM n`,
@@ -145,6 +143,55 @@ func speedDiscover(t *testing.T, d *sql.DB) {
 	}
 }
 
+// speedTracks gives each album 18 tracks with tags and lyrics, 126,000 as the
+// owner has, and its album artists as a scan would.
+func speedTracks(t *testing.T, d *sql.DB) {
+	t.Helper()
+	for _, query := range []string{
+		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 18)
+			INSERT INTO tracks (folder, name, disc, track, title, artist, length_ms, codec, bitrate, sample_rate, bit_depth, pictures, lyrics, problem)
+			SELECT folder, printf('%02d.flac', i), 1, i, 'Title ' || i, artist, 200000, 'flac', 900, 44100, 16, 1, 1, 0 FROM albums, n`,
+		`INSERT OR REPLACE INTO track_tags (track_id, tags)
+			SELECT id, json_object('ALBUMARTIST', json_array(artist), 'ARTIST', json_array(artist), 'LYRICS', json_array(printf('%.3000c', 'x')),
+				'MUSICBRAINZ_ALBUMARTISTID', json_array('aaaaaaaa-0000-0000-0000-' || printf('%012d', substr(artist, 8)))) FROM tracks`,
+		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20)
+			INSERT INTO discography (artist_id, group_id, title, type, secondary, date)
+			SELECT artist_id, artist_id || '-' || i, 'Lost ' || i, 'Album', '[]', '2001' FROM (SELECT DISTINCT artist_id FROM albums), n`,
+		`INSERT OR IGNORE INTO album_artists (folder, artist_id, name) SELECT folder, artist_id, '' FROM albums`,
+		`INSERT OR IGNORE INTO album_artists (folder, artist_id, name) SELECT folder, '', artist FROM albums`,
+	} {
+		if _, err := d.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// The page stays fast in a large collection with many artists: it must not
+// read the tags of the tracks.
+func TestSpeedDiscover(t *testing.T) {
+	skipRaced(t)
+	const artists = 1800
+
+	d := testkit.Database(t)
+	entries := make([]model.Entry, 0, speedAlbums)
+	for i := range speedAlbums {
+		name := fmt.Sprintf("Artist %d", i%artists)
+		entries = append(entries, model.Entry{Album: model.Album{Folder: fmt.Sprintf("%s/Album %d", name, i), Artist: name,
+			Title: fmt.Sprintf("Album %d", i), Tracks: 18}})
+	}
+	albums := repos.NewAlbums(d)
+	if err := albums.Put(entries); err != nil {
+		t.Fatal(err)
+	}
+	speedDiscover(t, d)
+	speedTracks(t, d)
+
+	finding[d] = finder(t, d, deezerOnly)
+	t.Cleanup(func() { delete(finding, d) })
+	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
+	timed(t, server, "/entdecken")
+}
+
 // Folders nobody may look into are told here as elsewhere.
 func TestDiscoverShut(t *testing.T) {
 	w, d := discoverWorld(t, annID, deezerOnly)
@@ -152,4 +199,21 @@ func TestDiscoverShut(t *testing.T) {
 		t.Fatal(err)
 	}
 	holds(t, w, "/entdecken", `class="scan-strip"`)
+}
+
+// The page of a suggested artist names them, also once only a stored answer
+// does, and sends that name to be watched.
+func TestDiscoverArtistName(t *testing.T) {
+	w, d := discoverWorld(t, annID, deezerOnly)
+	store := repos.NewDiscover(d)
+	if err := store.SetFound([]model.Similar{{Artist: model.Artist{ID: boID, Name: "Bo Found"}, Because: []string{"Ann"}}}); err != nil {
+		t.Fatal(err)
+	}
+	cy := groupID(70)
+	if err := store.SetSimilar(model.ServiceListenBrainz, annID, []model.Artist{{ID: cy, Name: "Cy Answered"}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for id, name := range map[string]string{boID: "Bo Found", cy: "Cy Answered"} {
+		holds(t, w, "/kuenstler/"+id, name+"</h1>", `name="name.`+id+`" value="`+name+`"`)
+	}
 }

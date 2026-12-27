@@ -324,6 +324,9 @@ func putAlbum(tx execer, entry model.Entry) error {
 	if err := putLyrics(tx, a.Folder, entry); err != nil {
 		return err
 	}
+	if err := putArtists(tx, a.Folder, entry.Tracks); err != nil {
+		return err
+	}
 	return putCredit(tx, a.Folder, entry.Tracks)
 }
 

@@ -232,7 +232,7 @@ func (s *Service) askSource(ctx context.Context, source Named, seeds []model.See
 	if len(picked) == 0 {
 		return nil // what was last heard of it still counts
 	}
-	if answered {
+	if answered && inRow < giveUp {
 		trouble = model.TroubleNone
 	}
 	return s.parts.Store.SetTrouble(source.Name, trouble)
@@ -286,7 +286,7 @@ func (s *Service) askAlbums(ctx context.Context, seeds []model.Seed, now time.Ti
 	if len(pending) == 0 {
 		return nil // what was last heard of it still counts
 	}
-	if answered {
+	if answered && inRow < giveUp {
 		trouble = model.TroubleNone
 	}
 	return s.parts.Store.SetTrouble(model.ServiceMusicBrainz, trouble)
@@ -357,15 +357,12 @@ func (s *Service) there(credits []model.Credit) (checks.Artists, error) {
 		}
 	}
 
-	ids, names, err := s.parts.Albums.AlbumArtists()
+	artists, err := s.parts.Albums.AlbumArtists()
 	if err != nil {
 		return out, err
 	}
-	for _, id := range ids {
-		out.Add(id, "")
-	}
-	for _, name := range names {
-		out.Add("", name)
+	for _, a := range artists {
+		out.Add(a.ID, a.Name)
 	}
 	return out, nil
 }

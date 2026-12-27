@@ -64,6 +64,8 @@ const (
 	TagAlbumArtistID     = "MUSICBRAINZ_ALBUMARTISTID"
 	TagAlbumComment      = "MUSICBRAINZ_ALBUMCOMMENT"
 	TagArtist            = "ARTIST"
+	TagArtists           = "ARTISTS"
+	TagArtistID          = "MUSICBRAINZ_ARTISTID"
 	TagASIN              = "ASIN"
 	TagBarcode           = "BARCODE"
 	TagCatalogNumber     = "CATALOGNUMBER"
