@@ -116,10 +116,12 @@ func (s *Service) rightMark(mark, now time.Time) (time.Time, error) {
 	if s.ahead.IsZero() {
 		s.ahead = now
 	}
-	if now.Sub(s.ahead) < clockWait {
+	// The time passed, not that the clock shows: it may have been set since.
+	passed := now.Round(0).Sub(s.ahead.Round(0)) - s.slept(s.ahead, now)
+	if passed < clockWait {
 		return mark, nil
 	}
-	mark = s.ahead.Add(-reportLag)
+	mark = now.Add(-passed - reportLag)
 	return mark, s.Store.SetNote(reportMark, mark.Unix())
 }
 

@@ -364,3 +364,17 @@ func TestClockAhead(t *testing.T) {
 	p.at(day(29, 8, 0), 0)
 	p.at(day(30, 8, 0), 1)
 }
+
+// The clock that was wrong may be set while the mark still lies ahead: the mark
+// is then an hour before the new time, not the time first seen.
+func TestClockSetMeanwhile(t *testing.T) {
+	p := newPost(t, model.ReportDaily)
+	if err := p.Store.SetNote(reportMark, day(90, 0, 0).Unix()); err != nil {
+		t.Fatal(err)
+	}
+	// Only an hour passes, whatever the clock says.
+	p.slept = func(from, to time.Time) time.Duration { return max(to.Sub(from)-time.Hour, 0) }
+	p.at(day(1, 10, 0), 0)
+	p.at(day(29, 9, 0), 0)
+	p.at(day(30, 8, 0), 1)
+}
