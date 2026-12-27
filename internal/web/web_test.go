@@ -315,17 +315,51 @@ func TestSpeed(t *testing.T) {
 	}
 	speedInbox(t, d)
 	speedHistory(t, d) // the inbox looks up what became of each folder
+	speedCutoffs(t, d)
 
 	folders := testkit.Folders(t)
 	server, _ := serveInbox(t, d, library.New(albums, repos.NewMark(d), folders, rules(t)), folders, nil)
 	for _, path := range []string{"/eingang", "/", "/?farbe=words", "/bibliothek", "/bibliothek?ansicht=liste&sortierung=artist", "/bibliothek?q=album%2012", "/wartung", "/wartung?art=noid", "/gesundheit/diagnose"} {
 		timed(t, server, path)
 	}
+	// A write has the menu count anew.
+	written := func() { speedWrite(t, d) }
+	for _, path := range []string{"/wartung", "/wartung?art=fake"} {
+		get(t, server, path, "de")
+		within(t, path+" after a write", pageBudget, func() {
+			written()
+			get(t, server, path, "de")
+		})
+	}
 	if err := albums.SetShut(speedShut("Artist")); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{"/", "/wartung"} {
 		timed(t, server, path)
+	}
+}
+
+// speedCutoffs gives each album 18 measured files; one album in 20 is suspect.
+func speedCutoffs(t *testing.T, d *sql.DB) {
+	t.Helper()
+	const measured = `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 18)`
+	for _, query := range []string{
+		measured + ` INSERT OR IGNORE INTO files (folder, name, size, changed) SELECT folder, printf('%02d.flac', i), 1000, 1 FROM albums, n`,
+		`INSERT INTO cutoffs (folder, name, size, changed, hz, drop_db, rest_db)
+			SELECT folder, name, size, changed, IIF(rowed % 20 = 0, 16000, 21500), 80, -80 FROM files
+			JOIN (SELECT folder, row_number() OVER (ORDER BY folder) AS rowed FROM albums) USING (folder)`,
+	} {
+		if _, err := d.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// speedWrite writes something, as any work does.
+func speedWrite(t *testing.T, d *sql.DB) {
+	t.Helper()
+	if _, err := d.Exec("INSERT OR REPLACE INTO fake_hidden (folder, measured) VALUES ('none', '')"); err != nil {
+		t.Fatal(err)
 	}
 }
 
