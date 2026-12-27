@@ -160,3 +160,5 @@ main:has(input[name=pick]:checked) .inbox-many{display:flex}
 /* The bar stands above the menu of a phone. */
 @media(max-width:640px){.bulk-bar.inbox-many{bottom:calc(var(--h-l) + 1rem + env(safe-area-inset-bottom,0px))}}
 .entry-result.detail-card{overflow:auto}
+/* The copy button of a long report stays at its head. */
+.report-text>.copy-btn{align-self:flex-start}

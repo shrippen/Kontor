@@ -1845,3 +1845,9 @@ health.copy: Letzte Kopie im zweiten Ordner
 health.backup.old: zu alt
 health.database: Datenbank
 health.memory: Die Datenbank liegt im Arbeitsspeicher und geht beim Neustart verloren
+diagnosis.title: "Diagnosebericht"
+diagnosis.sub: "Für eine Fehlermeldung. Lies ihn, bevor du ihn weitergibst – Kontor verschickt nichts."
+diagnosis.about: "was bewusst fehlt"
+diagnosis.left: "Namen von Künstlern, Alben, Büchern, Bibliotheken und Ordnern, Pfade, Adressen, Benutzernamen, Schlüssel, deine Regeln und die Texte von Fehlern und Logs. Fehler stehen nur mit ihrer Art darin."
+diagnosis.download: "Herunterladen"
+diagnosis.copy: "Kopieren"
