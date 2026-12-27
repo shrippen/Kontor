@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"kontor/internal/model"
@@ -58,5 +59,34 @@ func TestHearOrder(t *testing.T) {
 	}
 	if fmt.Sprint(files) != fmt.Sprint(names) || fmt.Sprint(chapters) != fmt.Sprint(names) {
 		t.Errorf("files %v, chapters in %v, want %v", files, chapters, names)
+	}
+}
+
+// The chapter of a broken file is left out: it would play the next one.
+func TestHearBrokenPart(t *testing.T) {
+	s, dir := fresh(t)
+	sample, err := os.ReadFile("../../testkit/testdata/silence.mp3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 6 {
+		content := string(sample)
+		if i%3 == 2 {
+			content = "no sound"
+		}
+		write(t, filepath.Join(dir, "Ann/Fog", fmt.Sprintf("%03d.mp3", i+1)), content)
+	}
+	scanned(t, s, Result{Books: 1, Read: 1})
+
+	sound, err := s.Sound(novels, "Ann/Fog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, cue := range sound.Cues {
+		got = append(got, cue.Title+" "+sound.Files[cue.File].Name)
+	}
+	if want := []string{"001 001.mp3", "002 002.mp3", "004 004.mp3", "005 005.mp3"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
 	}
 }

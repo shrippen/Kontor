@@ -225,14 +225,15 @@ func (h onDisk) sound(chapters []model.Chapter) (Sound, error) {
 		return out, files.ErrNoTrack
 	}
 
-	for _, chapter := range chapters {
-		if chapter.Start >= end {
+	for i, chapter := range chapters {
+		// The chapter of a broken file has no length: the next would play.
+		empty := i+1 < len(chapters) && chapters[i+1].Start == chapter.Start
+		if chapter.Start >= end || empty {
 			continue
 		}
-		file, found := slices.BinarySearch(starts, chapter.Start)
-		if !found {
-			file--
-		}
+		// The last file that starts by then; one without a length starts with the next.
+		file, _ := slices.BinarySearch(starts, chapter.Start+1)
+		file--
 		out.Cues = append(out.Cues, Cue{File: file, At: chapter.Start - starts[file], Start: chapter.Start, Title: chapter.Title})
 	}
 	if len(out.Cues) > 0 {

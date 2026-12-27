@@ -44,6 +44,7 @@ let offset = 0; // where a converted stream starts in its track
 let resume = 0; // where to start a track that is not loaded yet
 let loaded = false;
 let sliding = false;
+let loads = 0; // how often a track was loaded: an answer for an earlier one is late
 let wanted = false; // it is to play; play() on a file that failed leaves audio.paused
 
 const track = () => queue.tracks[at];
@@ -68,6 +69,7 @@ function source(from) {
 // load starts the track at a place in it, playing or not.
 function load(from, play) {
   status.textContent = "";
+  loads++;
   offset = track().converted ? from : 0;
   audio.src = source(from);
   // Set for 0 too: a browser may carry the start set for the file before over.
@@ -303,13 +305,13 @@ function close() {
 // say. A format the browser cannot play is asked for once more, converted.
 async function explain() {
   const t = track();
+  const asked = loads;
   let res;
   try {
     res = await fetch(source(0), { method: "HEAD", redirect: "manual", cache: "no-store" });
-  } catch (e) {
-    return say(bar.dataset.failed);
-  }
-  if (!queue || t !== track()) return;
+  } catch (e) { /* said below */ }
+  if (!queue || t !== track() || loads !== asked) return;
+  if (!res) return say(bar.dataset.failed);
   if (res.type === "opaqueredirect") return say(bar.dataset.signedout);
   if (res.status === 404) return say(bar.dataset.gone);
   if (res.status === 503) return say(bar.dataset.busy);

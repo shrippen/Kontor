@@ -33,9 +33,10 @@ function drafting(form, text) {
     for (const b of form.querySelectorAll("[data-settime], button:not([type=button])")) b.disabled = on;
   };
 
-  // After a preview the text of the server counts: it has the times shifted.
+  // After a preview the text of the server counts: it has the times shifted,
+  // maybe back to what the file has.
   const kept = JSON.parse(sessionStorage.getItem(key) ?? "null");
-  if (!kept || kept.text === given || form.hasAttribute("data-unsaved")) keep();
+  if (!kept || kept.text === given || form.hasAttribute("data-previewed")) keep();
   else if (kept.stamp !== form.dataset.stamp) hold(true);
   else {
     text.value = kept.text;
@@ -46,15 +47,18 @@ function drafting(form, text) {
     text.value = given;
     note.hidden = true;
     sessionStorage.removeItem(key);
+    text.focus(); // the button is gone
   });
   form.querySelector("[data-take]").addEventListener("click", () => {
     hold(false);
     text.value = kept.text;
     keep();
+    text.focus();
   });
   form.querySelector("[data-drop]").addEventListener("click", () => {
     hold(false);
     sessionStorage.removeItem(key);
+    text.focus();
   });
   text.addEventListener("input", keep);
 
@@ -64,7 +68,7 @@ function drafting(form, text) {
 // stamping has "set time" put where the track is heard before the line of the
 // cursor.
 function stamping(tools, text, draft) {
-  const TIMES = /^(\[\d+:\d{2}(?:[.:]\d+)?\])+\s*/;
+  const TIMES = /^(\s*\[\d+:\d{2}(?:[.:]\d+)?\])+\s*/;
   const ONE_TIME = /\[\d+:\d{2}(?:[.:]\d+)?\]/g;
   tools.hidden = false;
   const hint = tools.querySelector("[data-hint]");

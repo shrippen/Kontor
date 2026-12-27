@@ -61,6 +61,21 @@ func TestShiftedDraftInBrowser(t *testing.T) {
 	b.noErrors()
 }
 
+// Shifted back to what the file has, the draft shifted before is over, too.
+func TestShiftedBackInBrowser(t *testing.T) {
+	server := lyricSite(t, "[00:05.00]one\n")
+	b := signedIn(t, server, lyricEditor)
+	b.wait(ready)
+	for _, step := range []struct{ by, want string }{{"1", "[00:06.00]one"}, {"-1", "[00:05.00]one"}} {
+		b.eval(`document.querySelector("main").dataset.old = "1"; document.querySelector("input[name=um]").value = "` + step.by + `"`)
+		b.eval(`document.querySelector("form[data-draft] .btn-row:last-child button").click()`)
+		b.wait(`!document.querySelector("[data-old]") && ` + ready)
+		b.wait(words + `.startsWith("` + step.want + `") && document.querySelector("[data-restored]").hidden`)
+	}
+	b.wait(`sessionStorage.getItem("` + draftKey + `") === null`)
+	b.noErrors()
+}
+
 // A draft of a file that has changed since is kept until the owner takes or
 // drops it.
 func TestStaleDraftInBrowser(t *testing.T) {
@@ -79,6 +94,7 @@ func TestStaleDraftInBrowser(t *testing.T) {
 		b.wait(stored + `.includes("mine")`)
 		b.press("[" + choice + "]")
 		b.wait(`document.querySelector("[data-stale]").hidden && !document.querySelector("textarea[name=text]").readOnly`)
+		b.wait(`document.activeElement === document.querySelector("textarea[name=text]")`)
 		if choice == "data-take" {
 			b.wait(words + ` === "mine" && ` + stored + `.includes("mine") && !` + stored + `.includes("old")`)
 		} else {
@@ -109,6 +125,9 @@ func TestSetTimeInBrowser(t *testing.T) {
 	b.write("[00:05.00][00:25.00]chorus")
 	b.press("[data-settime]")
 	b.wait(`/^\[00:05\.00\]\[00:30\.\d\d\]chorus$/.test(` + words + `)`)
+	b.write(" [00:05.00] [00:25.00]chorus") // as the server reads them
+	b.press("[data-settime]")
+	b.wait(`/^ \[00:05\.00\] \[00:3\d\.\d\d\]chorus$/.test(` + words + `)`)
 	b.noErrors()
 }
 
@@ -233,4 +252,23 @@ func TestSpeedTwice(t *testing.T) {
 		t.Errorf("%d pairs, %d buttons on the page", got, buttons)
 	}
 	t.Logf("%d pairs, %d buttons, %d bytes, %v", pairs, buttons, len(body), took)
+}
+
+// Started anew while the player still asks why the file failed, the late answer
+// does not stop it.
+func TestStartedTwiceInBrowser(t *testing.T) {
+	demand(t)
+	server, _, _ := chapterSite(t)
+	b := openChrome(t)
+	b.call("Page.enable", nil)
+	const slow = `{ const f = window.fetch; window.fetch = async (url, how) => { if (how?.method === "HEAD") await new Promise((r) => setTimeout(r, 700)); return f(url, how) } }`
+	b.call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": noCodec + slow})
+	b.visit(server, "/hoerbuecher/Novels/buch/Ann/Fog")
+	b.press("[data-load]")
+	b.press("[data-sounds] [data-queue]")
+	b.eval(`new Promise((r) => setTimeout(r, 300))`)
+	b.press("[data-sounds] [data-queue]")
+	b.plays()
+	b.wait(`document.querySelector("#player [data-status]").textContent === ""`)
+	b.noErrors()
 }
