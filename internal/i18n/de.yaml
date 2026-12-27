@@ -684,6 +684,7 @@ revised.asked: "%s von %s Alben mit Eintrag verglichen"
 revised.count: "Abweichende Alben: %s"
 revised.none: "Hier erscheint, wo MusicBrainz inzwischen etwas anderes sagt als deine Dateien. Bisher ist das nirgends so."
 revised.allhidden: "Alle Abweichungen sind ausgeblendet."
+revised.hidden: "Alben mit ausgeblendeten Abweichungen: %s"
 revised.unhide: Zurückholen
 revised.now: Neu
 revised.gone: gibt es dort nicht mehr

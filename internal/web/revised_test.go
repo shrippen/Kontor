@@ -123,7 +123,7 @@ func TestRevisedAllHidden(t *testing.T) {
 	if err := albums.SetShut(model.Shut{"Bo"}); err != nil {
 		t.Fatal(err)
 	}
-	body = shows("/wartung/eintraege", "/wartung#grund", `action="/wartung/eintraege/einblenden"`)
+	body = shows("/wartung/eintraege", "/wartung#grund", "Alben mit ausgeblendeten Abweichungen: 1", `action="/wartung/eintraege/einblenden"`)
 	if strings.Contains(body, "Alle Abweichungen") {
 		t.Error("speaks of all:", body)
 	}

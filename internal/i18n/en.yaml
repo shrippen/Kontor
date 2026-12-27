@@ -683,6 +683,7 @@ revised.asked: "%s of %s albums with an entry compared"
 revised.count: "Albums that differ: %s"
 revised.none: "Where MusicBrainz says something else by now than your files shows up here. So far that is nowhere."
 revised.allhidden: "All differences are hidden."
+revised.hidden: "Albums with hidden differences: %s"
 revised.unhide: Bring back
 revised.now: New
 revised.gone: no longer there
