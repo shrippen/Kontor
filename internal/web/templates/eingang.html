@@ -135,12 +135,14 @@
       {{template "steps" (list $l .Plan)}}
       {{if .Originals}}<p class="sub">{{many $l "inbox.originals" .Originals}}</p>{{end}}</details>{{end}}
     {{if .Plan}}{{with .Replaces}}<p class="callout callout-warn">{{t $l "inbox.replaces" .}}</p>{{end}}
+      {{if .Doubts}}<div class="callout callout-warn" role="alert">{{if .Loses}}<p><span class="pill" data-state="bad">{{t $l "inbox.doubt.loses"}}</span></p>{{end}}<p>{{t $l "inbox.doubt.title"}}</p>
+        <ul class="reasons">{{range .Doubts}}<li>{{if .Name}}{{t $l (print "inbox.doubt." .Kind) .Name}}{{else}}{{t $l (print "inbox.doubt." .Kind)}}{{end}}</li>{{end}}</ul></div>{{end}}
       {{if .There}}{{if and .There.Twice (not .Replaces)}}<p class="callout callout-warn">{{t $l "inbox.there.twice"}}</p>{{end}}{{end}}{{end}}
     {{if or .Plan .Computing .Queued}}{{if .Computing}}<p class="callout">{{t $l "inbox.computing"}}</p>
       {{else if .Queued}}<p class="callout">{{t $l "inbox.queued"}}</p>
       {{else if .Stale}}<p class="callout callout-warn">{{t $l "inbox.stale"}}</p>
       {{else if eq .Stage "ready"}}<form class="btn-row" method="post" action="/eingang/einlagern"><input type="hidden" name="folder" value="{{.Found.Folder}}"><input type="hidden" name="change" value="{{.PlanID}}">
-        <button class="btn btn-accent btn-sm">{{t $l "inbox.store"}}</button></form>{{end}}{{end}}
+        <button class="btn {{if .Loses}}btn-danger{{else}}btn-accent{{end}} btn-sm">{{t $l (or (and .Doubts "inbox.store.anyway") "inbox.store")}}</button></form>{{end}}{{end}}
     {{if and .Askable (not .Bootleg)}}<form method="post" action="/eingang/eintragen"><input type="hidden" name="folder" value="{{.Found.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.start"}}</button></form>
       <details class="fold"><summary>{{t $l "inbox.source"}}{{with .Source.Host}}: {{.}}{{end}}</summary>
       {{with .Source.URL}}<p class="sub"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a></p>{{end}}

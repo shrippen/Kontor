@@ -28,7 +28,16 @@ type search struct {
 	hits          []Hit
 	refs          []plugin.Release // as the plugins named them, by hit
 	failed        []model.Flaw
+	aim           aim
 }
+
+// aim says what a search is for.
+type aim int
+
+const (
+	anyCopy    aim = iota
+	betterCopy     // lossless, of an album the library has (Z-11)
+)
 
 // Hit is one release a search found.
 type Hit struct {
@@ -41,7 +50,13 @@ type Hit struct {
 }
 
 // Search asks every plugin for an album, beside the caller (P-06).
-func (s *Service) Search(artist, title string) error {
+func (s *Service) Search(artist, title string) error { return s.seek(artist, title, anyCopy) }
+
+// Better is Search for a lossless copy of an album the library has: lossy hits
+// are left out, and the one taken is fetched although the album is there.
+func (s *Service) Better(artist, title string) error { return s.seek(artist, title, betterCopy) }
+
+func (s *Service) seek(artist, title string, sought aim) error {
 	artist, title = strings.TrimSpace(short(artist)), strings.TrimSpace(short(title))
 	if artist == "" && title == "" {
 		return ErrEmpty
@@ -53,7 +68,7 @@ func (s *Service) Search(artist, title string) error {
 	if err != nil {
 		return err
 	}
-	s.found = search{id: s.found.id + 1, artist: artist, title: title, running: true}
+	s.found = search{id: s.found.id + 1, artist: artist, title: title, running: true, aim: sought}
 	id := s.found.id
 	var asked []*source
 	for _, row := range rows {
@@ -97,7 +112,7 @@ func (s *Service) ask(ctx context.Context, id int, src *source, query plugin.Que
 		return
 	}
 	for _, r := range releases {
-		if r.Ref == "" {
+		if r.Ref == "" || s.found.aim == betterCopy && qualityOf(r.Quality) == model.QualityLossy {
 			continue
 		}
 		s.found.refs = append(s.found.refs, r)
@@ -114,8 +129,12 @@ func (s *Service) Take(id, index int) error {
 		return ErrNoHit
 	}
 	hit, release := s.found.hits[index], s.found.refs[index]
-	_, err := s.add(model.Download{Plugin: hit.Plugin, Ref: release.Ref, Artist: hit.Artist, Title: hit.Title,
-		Barcode: short(release.Barcode), Tracks: hit.Tracks, Release: hit.Quality})
+	d := model.Download{Plugin: hit.Plugin, Ref: release.Ref, Artist: hit.Artist, Title: hit.Title,
+		Barcode: short(release.Barcode), Tracks: hit.Tracks, Release: hit.Quality}
+	if s.found.aim == betterCopy {
+		d.Quality, d.Note.Anyway = model.QualityLossless, true
+	}
+	_, err := s.add(d)
 	return err
 }
 
@@ -129,6 +148,9 @@ func (s *Service) Queue(artist, title string, quality model.Quality) (int64, err
 	}
 	return s.add(model.Download{Artist: artist, Title: title, Quality: quality})
 }
+
+// ReadOnly says whether downloads wait because nothing may be written.
+func (s *Service) ReadOnly() bool { return s.mode == ReadOnly }
 
 // Ready says whether a plugin could fetch an album queued by its names.
 func (s *Service) Ready() bool { return len(s.inOrder()) > 0 }
@@ -180,5 +202,5 @@ func (s *Service) add(d model.Download) (int64, error) {
 // results copies the search for a page; s.mu is held.
 func (s *Service) results() Results {
 	return Results{ID: s.found.id, Artist: s.found.artist, Title: s.found.title, Running: s.found.running,
-		Hits: slices.Clone(s.found.hits), Failed: slices.Clone(s.found.failed)}
+		Hits: slices.Clone(s.found.hits), Failed: slices.Clone(s.found.failed), Better: s.found.aim == betterCopy}
 }

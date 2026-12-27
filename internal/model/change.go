@@ -91,8 +91,36 @@ type Change struct {
 	// completion. Spared are the protected fields (T-03) it was planned around.
 	Proposed bool
 	Spared   []string
-	Steps    []Step
+	// Doubts are why a replacement is not proven to be better and whole
+	// (Z-11); the owner decides.
+	Doubts []Doubt
+	Steps  []Step
 }
+
+// AlbumCopy is one copy of an album, as a replacement compares it.
+type AlbumCopy struct {
+	Tracks     []Track
+	Cuts       []Cutoff // where the highs of its lossless files stop
+	Unmeasured bool     // one of them could not be measured
+}
+
+// Doubt is one such reason.
+type Doubt struct {
+	Kind DoubtKind `json:"kind"`
+	Name string    `json:"name,omitempty"` // of the title or file it is about
+}
+
+// DoubtKind names a Doubt; the texts are inbox.doubt.<kind>.
+type DoubtKind string
+
+const (
+	DoubtLost       DoubtKind = "lost"       // a title of the old album the new one lacks
+	DoubtWorse      DoubtKind = "worse"      // a title comes in lesser quality
+	DoubtSame       DoubtKind = "same"       // no title is better
+	DoubtDamaged    DoubtKind = "damaged"    // a new file is not whole
+	DoubtFake       DoubtKind = "fake"       // the new files look made from lossy ones
+	DoubtUnmeasured DoubtKind = "unmeasured" // nobody could measure whether they do
+)
 
 // Preview is what says whether the planned import of a folder still holds.
 type Preview struct {
