@@ -9,10 +9,12 @@ import (
 	"strings"
 	"testing"
 
+	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
+	"kontor/internal/web"
 )
 
 // quickSite has albums and artists whose names need care in a search.
@@ -38,6 +40,7 @@ func quickSite(t *testing.T) *httptest.Server {
 	return serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)))
 }
 
+// The row that leads to the rest of a group is no hit.
 var quickName = regexp.MustCompile(`<a class="r"[^>]*><span>([^<]*)</span>`)
 
 // found are the names of the hits for text, in their order.
@@ -114,6 +117,125 @@ func TestQuickSignedOut(t *testing.T) {
 		res.Body.Close()
 		if res.StatusCode != http.StatusSeeOther {
 			t.Errorf("%s without sign-in: %d", path, res.StatusCode)
+		}
+	}
+}
+
+// crowded has more of a kind than a group shows, two libraries of audiobooks,
+// and artists whose ID leads nowhere or is one of two.
+func crowded(t *testing.T) *httptest.Server {
+	t.Helper()
+	d := testkit.Database(t)
+	entry := func(artist, id, title string) model.Entry {
+		return model.Entry{Album: model.Album{Folder: artist + "/" + title, Artist: artist, Title: title, Tracks: 1},
+			Tracks: []model.TrackRow{{Name: "1.flac", Tags: model.Tags{"MUSICBRAINZ_ALBUMARTISTID": {id}}}}}
+	}
+	var entries []model.Entry
+	for _, title := range []string{"Live at A", "Live at B", "Live at C", "Live at D", "Live at E", "Live at F", "Live"} {
+		entries = append(entries, entry("Ann", "", title))
+	}
+	entries = append(entries, entry("Odd Id", "not-an-id", "One"),
+		entry("Namesake", "11111111-1111-1111-1111-111111111111", "Two"), entry("Namesake", "22222222-2222-2222-2222-222222222222", "Three"))
+	if err := repos.NewAlbums(d).Put(entries); err != nil {
+		t.Fatal(err)
+	}
+
+	bookFolders[d] = map[string]files.Folders{"Novels": testkit.Folders(t), "Plays": testkit.Folders(t)}
+	for library, count := range map[string]int{"Novels": 7, "Plays": 1} {
+		for i := range count {
+			title := "Tide " + string(rune('A'+i))
+			book := model.BookEntry{Folder: "Jo/" + title, Audio: 1, Format: "m4b", Book: model.Book{Title: title, Authors: []string{"Jo"}}}
+			if err := repos.NewBooks(d, library).Put(book); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+}
+
+// A group that shows not all says how many there are and leads to them.
+func TestQuickCut(t *testing.T) {
+	server := crowded(t)
+
+	for text, wants := range map[string][]string{
+		"live": {"5 von 7", `href="/bibliothek?q=live"`},
+		"tide": {"5 von 8", `href="/hoerbuecher/Novels?q=tide"`, `href="/hoerbuecher/Plays?q=tide"`},
+	} {
+		for _, path := range []string{"/suche?teil=1&q=", "/suche?q="} {
+			_, page := get(t, server, path+text, "de")
+			for _, want := range wants {
+				if !strings.Contains(page, want) {
+					t.Errorf("%s%s lacks %q", path, text, want)
+				}
+			}
+		}
+	}
+}
+
+// An artist whose ID names no page, or one of several, leads to the wall.
+func TestQuickArtistLink(t *testing.T) {
+	server := crowded(t)
+
+	for text, want := range map[string]string{"odd": `href="/bibliothek?q=Odd&#43;Id"`, "namesake": `href="/bibliothek?q=Namesake"`} {
+		_, hits := get(t, server, "/suche?teil=1&q="+text, "de")
+		if !strings.Contains(hits, want) || strings.Contains(hits, `href="/kuenstler/`) {
+			t.Errorf("%s: %s", text, hits)
+		}
+	}
+}
+
+func TestQuickShelves(t *testing.T) {
+	server := crowded(t)
+
+	for text, want := range map[string][]string{
+		"hörbücher ·": {"Hörbücher · Novels", "Hörbücher · Plays"},
+		"wartung ·":   {"Wartung · Novels", "Wartung · Plays"},
+	} {
+		if got := found(t, server, text, "de"); !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", text, got, want)
+		}
+	}
+}
+
+// The page of the search lies under no point of the menu, and its menu has the
+// numbers of any other page.
+func TestQuickMenu(t *testing.T) {
+	server := crowded(t)
+	nav := func(path string) string {
+		_, page := get(t, server, path, "de")
+		_, rest, _ := strings.Cut(page, `<nav class="nav`)
+		menu, _, _ := strings.Cut(rest, "</nav>")
+		return menu
+	}
+
+	search := nav("/suche")
+	if strings.Contains(search, "aria-current") {
+		t.Error("an entry is marked")
+	}
+	if other := strings.ReplaceAll(nav("/verlauf"), ` aria-current="page"`, ""); other != search {
+		t.Errorf("the menu differs:\n%s\n%s", search, other)
+	}
+}
+
+// Every page and action of the search is there, and no answer is kept.
+func TestQuickLinks(t *testing.T) {
+	server := crowded(t)
+
+	for _, link := range web.QuickLinks() {
+		if code, _ := get(t, server, link, "de"); code != http.StatusOK {
+			t.Errorf("%s: %d", link, code)
+		}
+	}
+	for _, path := range []string{"/suche?q=a", "/suche?teil=1&q=a"} {
+		req, _ := http.NewRequest(http.MethodGet, server.URL+path, nil)
+		req.AddCookie(&http.Cookie{Name: "kontor_session", Value: tokens[server]})
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if got := res.Header.Get("Cache-Control"); got != "no-store" {
+			t.Errorf("%s: Cache-Control %q", path, got)
 		}
 	}
 }

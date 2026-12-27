@@ -473,6 +473,7 @@ func TestFixReturnKey(t *testing.T) {
 	for list, to := range map[string]string{"?art=book.desc": "/texte", "?art=book.folder": "/verschieben"} {
 		body := says(t, server, fixPage+list)
 		_, form, _ := strings.Cut(body, `class="stack"`)
+		form, _, _ = strings.Cut(form, "</form>")
 		buttons := regexp.MustCompile(`<button[^>]*>`).FindAllString(form, -1)
 		if len(buttons) != 2 || strings.Contains(buttons[0], "confirm") || !strings.Contains(buttons[1], `name="confirm" value="1"`) {
 			t.Errorf("%s: %q", list, buttons)

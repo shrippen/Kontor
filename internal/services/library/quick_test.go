@@ -38,3 +38,24 @@ func TestQuickAlbumOrder(t *testing.T) {
 		}
 	}
 }
+
+// An album named just as typed is not lost behind those that begin with it.
+func TestQuickExactFirst(t *testing.T) {
+	d := testkit.Database(t)
+	var entries []model.Entry
+	for _, a := range [][2]string{{"Ann", "Live at A"}, {"Ann", "Live at B"}, {"Ann", "Live at C"}, {"Ann", "Live at D"}, {"Ann", "Live at E"}, {"Ann", "Live at F"}, {"Zoe", "Live"}} {
+		entries = append(entries, model.Entry{Album: model.Album{Folder: a[0] + "/" + a[1], Artist: a[0], Title: a[1], Tracks: 1}})
+	}
+	albums := repos.NewAlbums(d)
+	if err := albums.Put(entries); err != nil {
+		t.Fatal(err)
+	}
+
+	hits, err := library.New(albums, repos.NewMark(d), nil, nil).Quick("live", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits.Albums) != 5 || hits.Albums[0].Title != "Live" {
+		t.Errorf("%d albums, the first %q", len(hits.Albums), hits.Albums[0].Title)
+	}
+}

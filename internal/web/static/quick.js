@@ -19,6 +19,7 @@ function open() {
   const dialog = box();
   if (!dialog) return false;
   if (!dialog.open) {
+    forget();
     input().value = "";
     show("", "");
     dialog.showModal();
@@ -26,6 +27,12 @@ function open() {
   input().focus();
   input().select();
   return true;
+}
+
+// forget drops the request under way: its answer is for a box that is gone.
+function forget() {
+  asking?.abort();
+  asked = Promise.resolve();
 }
 
 // show puts hits in the list, marks the first and says how many there are.
@@ -83,21 +90,29 @@ document.addEventListener("keydown", async (event) => {
   else if (event.key !== "Enter") return;
   event.preventDefault();
   if (event.key !== "Enter") return;
+  const request = asking;
   await asked; // Enter right after typing means the hit for all of it
-  marked()?.click();
+  if (!request?.signal.aborted) marked()?.click(); // not after Esc or more typing
 });
 
 document.addEventListener("input", (event) => {
   if (event.target === input()) asked = ask(input().value);
 });
 
+// "close" does not bubble: caught on its way down.
+document.addEventListener("close", (event) => {
+  if (event.target === box()) forget();
+}, true);
+
 document.addEventListener("click", (event) => {
+  // With a key held, or not the main button, a link is the browser's: a new tab
+  // or window, and the box stays.
+  const plain = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
   if (event.target.closest("[data-quick]")) {
-    if (open()) event.preventDefault(); // else the link leads to the page
+    if (plain && open()) event.preventDefault(); // else the link leads to the page
     return;
   }
   if (event.target.closest("[data-quick-close]")) return box().close();
-  // A hit: the box goes, the link is followed. A new tab leaves it open.
-  const plain = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+  // A hit: the box goes, the link is followed.
   if (plain && event.target.closest("#quick a[href]")) box().close();
 });

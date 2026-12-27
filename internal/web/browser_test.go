@@ -328,6 +328,7 @@ func TestQuickInBrowser(t *testing.T) {
 	demand(t)
 	server, _, _ := soundSite(t)
 	b := openChrome(t)
+	b.german()
 	b.call("Network.setCookie", map[string]any{"name": "kontor_session", "value": tokens[server], "url": server.URL})
 
 	b.call("Page.navigate", map[string]any{"url": server.URL + "/album/Cy/Tones%20&%20more"})

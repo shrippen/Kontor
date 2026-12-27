@@ -267,10 +267,11 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 // count fills in the numbers of the menu. A page opens without them when one
 // cannot be counted: the owner may need just this page to put things right.
 func (s *server) count(v *view) {
+	if v.Page == signInView {
+		return // nobody is signed in
+	}
 	need := menu.Roughly
 	switch menuOf[v.Page] {
-	case "":
-		return // nobody is signed in
 	case menuInbox, menuNews, menuUpkeep:
 		need = menu.Exactly
 	}

@@ -8,6 +8,9 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/services/books"
+	"kontor/internal/services/library"
+	"kontor/internal/services/watch"
 )
 
 // The search from anywhere (#289): a page of its own without script, and the
@@ -19,40 +22,48 @@ const (
 	quickCount = 5      // hits of each group
 )
 
-// quickLink is a page or an action of the search, by the key of its name. An
-// action only leads to the page that shows what it would do.
-type quickLink struct{ key, link string }
+// quickLink is a page or an action of the search, by the key of its name and,
+// for a page of one library of audiobooks, of that. An action only leads to the
+// page that shows what it would do.
+type quickLink struct{ key, link, library string }
 
 // quickPages are the points of the menu besides the books and the pages of
 // maintenance and news.
 var quickPages = []quickLink{
-	{string(menuShelf), "/"}, {string(menuMusic), "/bibliothek"}, {string(menuInbox), "/eingang"},
-	{string(menuNews), newsPath}, {string(menuUpkeep), "/wartung"}, {string(menuHistory), historyPath},
-	{"stats.title", "/auswertung"}, {"watch.watched", watchedPath}, {"watch.announced", soonPath}, {"fetch.title", fetchPath},
-	{"folders.title", foldersPath}, {"rules.title", rulesPath}, {"tagrules.title", tagRulesPath}, {"artists.title", artistRulesPath},
-	{"spell.title", spellingsPath}, {"trash.title", trashPath}, {"health.title", healthPage}, {"diagnosis.title", diagnosisPage},
-	{"revised.title", revisedPath}, {"doubles.title", doublesPath}, {"loud.title", loudPath}, {"lyrics.plain.title", plainPath},
-	{"api.title", tokensPath},
+	{key: string(menuShelf), link: "/"}, {key: string(menuMusic), link: "/bibliothek"}, {key: string(menuInbox), link: "/eingang"},
+	{key: string(menuNews), link: newsPath}, {key: string(menuUpkeep), link: "/wartung"}, {key: string(menuHistory), link: historyPath},
+	{key: "stats.title", link: "/auswertung"}, {key: "watch.watched", link: watchedPath}, {key: "watch.announced", link: soonPath}, {key: "fetch.title", link: fetchPath},
+	{key: "folders.title", link: foldersPath}, {key: "rules.title", link: rulesPath}, {key: "tagrules.title", link: tagRulesPath}, {key: "artists.title", link: artistRulesPath},
+	{key: "spell.title", link: spellingsPath}, {key: "trash.title", link: trashPath}, {key: "health.title", link: healthPage}, {key: "diagnosis.title", link: diagnosisPage},
+	{key: "revised.title", link: revisedPath}, {key: "doubles.title", link: doublesPath}, {key: "loud.title", link: loudPath}, {key: "lyrics.plain.title", link: plainPath},
+	{key: "api.title", link: tokensPath},
 }
 
 var quickActions = []quickLink{
-	{"quick.do.store", "/eingang"}, {"quick.do.undo", historyPath}, {"quick.do.restore", trashPath},
-	{"quick.do.move", rulesPath}, {"quick.do.tags", wallPath + "?" + pickParam + "=1"},
-	{"quick.do.genres", tagRulesPath}, {"quick.do.spellings", spellingsPath}, {"quick.do.doubles", doublesPath},
-	{"quick.do.loud", loudPath}, {"quick.do.lyrics", plainPath}, {"quick.do.watch", watchedPath},
+	{key: "quick.do.store", link: "/eingang"}, {key: "quick.do.undo", link: historyPath}, {key: "quick.do.restore", link: trashPath},
+	{key: "quick.do.move", link: rulesPath}, {key: "quick.do.tags", link: wallPath + "?" + pickParam + "=1"},
+	{key: "quick.do.genres", link: tagRulesPath}, {key: "quick.do.spellings", link: spellingsPath}, {key: "quick.do.doubles", link: doublesPath},
+	{key: "quick.do.loud", link: loudPath}, {key: "quick.do.lyrics", link: plainPath}, {key: "quick.do.watch", link: watchedPath},
 }
 
 type quickHit struct{ Name, Sub, Link string }
 
 type quickGroup struct {
-	Key  string // of its name
-	Hits []quickHit
+	Key   string // of its name
+	Hits  []quickHit
+	Count int         // of all, shown or not
+	Rest  []quickRest // where all of them are, if not all are shown
 }
+
+// quickRest is a row that leads to all of a group: the wall of the music, or
+// the shelf of a library of audiobooks, searched for the same text.
+type quickRest struct{ Library, Link string }
 
 type quickData struct {
 	Query  string
-	Box    bool // the hits are options of the box, not links of the page
-	Count  int
+	Box    bool         // the hits are options of the box, not links of the page
+	Count  int          // hits shown
+	Total  int          // of all
 	Groups []quickGroup // those with hits
 }
 
@@ -93,55 +104,106 @@ func (s *server) quickFind(lang i18n.Lang, data *quickData) error {
 		return err
 	}
 
-	var albums, artists, novels []quickHit
-	for _, c := range music.Albums {
-		albums = append(albums, quickHit{Name: folderOr(c.Title, c.Folder), Sub: c.Artist, Link: albumPath(c.Folder)})
+	groups := []quickGroup{
+		matching(lang, "quick.pages", data.Query, s.quickPagesNow()),
+		albumGroup(music, data.Query),
+		artistGroup(music, data.Query),
+		bookGroup(shelved, data.Query),
+		matching(lang, "quick.actions", data.Query, quickActions),
 	}
-	for _, a := range music.Artists {
-		link := wallPath + "?" + url.Values{quickText: {a.Name}}.Encode()
-		if a.ID != "" {
-			link = artistsPath + "/" + url.PathEscape(a.ID)
-		}
-		artists = append(artists, quickHit{Name: a.Name, Link: link})
-	}
-	for _, b := range shelved {
-		novels = append(novels, quickHit{Name: folderOr(b.Title, b.Folder), Sub: strings.Join(b.Authors, ", "), Link: bookPath(b.Library, b.Folder)})
-	}
-
-	for _, group := range []quickGroup{
-		{"quick.pages", matching(lang, data.Query, s.quickPagesNow())},
-		{"quick.albums", albums}, {"quick.artists", artists}, {"quick.books", novels},
-		{"quick.actions", matching(lang, data.Query, quickActions)},
-	} {
+	for _, group := range groups {
 		if len(group.Hits) > 0 {
 			data.Groups = append(data.Groups, group)
 			data.Count += len(group.Hits)
+			data.Total += group.Count
 		}
 	}
 	return nil
 }
 
-// quickPagesNow adds the pages of the audiobooks, if there are any.
-func (s *server) quickPagesNow() []quickLink {
-	shelves := s.books.Names()
-	if len(shelves) == 0 {
-		return quickPages
-	}
-	out := append([]quickLink{{string(menuBooks), shelfPath(shelves[0])}}, quickPages...)
-	return append(out, quickLink{"originals.title", originalsPath})
+// searched is a page with its search filled in.
+func searched(path, text string) string {
+	return path + "?" + url.Values{quickText: {text}}.Encode()
 }
 
-// matching are the links whose name in this language holds the text, those that
-// begin with it first.
-func matching(lang i18n.Lang, text string, links []quickLink) []quickHit {
+func albumGroup(music library.Hits, text string) quickGroup {
+	group := quickGroup{Key: "quick.albums", Count: music.AlbumCount}
+	for _, c := range music.Albums {
+		group.Hits = append(group.Hits, quickHit{Name: folderOr(c.Title, c.Folder), Sub: c.Artist, Link: albumPath(c.Folder)})
+	}
+	if group.Count > len(group.Hits) {
+		group.Rest = []quickRest{{Link: searched(wallPath, text)}}
+	}
+	return group
+}
+
+// artistGroup leads to an artist's page, or to the wall where no ID names one.
+func artistGroup(music library.Hits, text string) quickGroup {
+	group := quickGroup{Key: "quick.artists", Count: music.ArtistCount}
+	for _, a := range music.Artists {
+		link := searched(wallPath, a.Name)
+		if a.ID != model.VariousArtistsID && watch.ValidID(a.ID) {
+			link = artistsPath + "/" + url.PathEscape(a.ID)
+		}
+		group.Hits = append(group.Hits, quickHit{Name: a.Name, Link: link})
+	}
+	if group.Count > len(group.Hits) {
+		group.Rest = []quickRest{{Link: searched(wallPath, text)}}
+	}
+	return group
+}
+
+func bookGroup(shelved books.Found, text string) quickGroup {
+	group := quickGroup{Key: "quick.books", Count: shelved.Count}
+	for _, b := range shelved.Books {
+		sub := strings.Join(b.Authors, ", ")
+		if len(shelved.Libraries) > 1 {
+			sub += " · " + b.Library // the same book may be in both
+		}
+		group.Hits = append(group.Hits, quickHit{Name: folderOr(b.Title, b.Folder), Sub: sub, Link: bookPath(b.Library, b.Folder)})
+	}
+	if group.Count <= len(group.Hits) {
+		return group
+	}
+	for _, name := range shelved.Libraries {
+		group.Rest = append(group.Rest, quickRest{Library: name, Link: searched(shelfPath(name), text)})
+	}
+	return group
+}
+
+// quickPagesNow adds the shelf and the maintenance of each library of
+// audiobooks, if there are any.
+func (s *server) quickPagesNow() []quickLink {
+	names := s.books.Names()
+	if len(names) == 0 {
+		return quickPages
+	}
+	var out []quickLink
+	for _, name := range names {
+		out = append(out,
+			quickLink{key: string(menuBooks), link: shelfPath(name), library: name},
+			quickLink{key: string(menuUpkeep), link: carePath(name), library: name})
+	}
+	out = append(out, quickPages...)
+	return append(out, quickLink{key: "originals.title", link: originalsPath})
+}
+
+// matching is the group of the links whose name in this language holds the text,
+// those that begin with it first.
+func matching(lang i18n.Lang, key, text string, links []quickLink) quickGroup {
 	lower := strings.ToLower(text)
 	var found []quickHit
 	for _, l := range links {
-		if name := i18n.T(lang, l.key); strings.Contains(strings.ToLower(name), lower) {
+		name := i18n.T(lang, l.key)
+		if l.library != "" {
+			name += " · " + l.library
+		}
+		if strings.Contains(strings.ToLower(name), lower) {
 			found = append(found, quickHit{Name: name, Link: l.link})
 		}
 	}
-	return model.Ranked(found, quickCount, func(h quickHit) bool { return strings.HasPrefix(strings.ToLower(h.Name), lower) })
+	begins := func(h quickHit) bool { return strings.HasPrefix(strings.ToLower(h.Name), lower) }
+	return quickGroup{Key: key, Count: len(found), Hits: model.Ranked(found, quickCount, begins)}
 }
 
 // folderOr is the title of an album or book, or its folder if the tags give none.
