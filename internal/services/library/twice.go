@@ -286,12 +286,13 @@ func (s *Service) alone(folder string, albums []string) (bool, error) {
 	return !slices.ContainsFunc(below, func(inner string) bool { return !slices.Contains(albums, inner) }), err
 }
 
-// halfWritten says whether Kontor left a file right in this folder that was never
-// finished. No step takes such a file, so the folder would stay.
+// halfWritten says whether Kontor left a file in this folder or below that was
+// never finished. No step takes such a file, so the folder would stay.
 func (s *Service) halfWritten(folder string) bool {
-	names, _, err := scan.Listed(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	names, dirs, err := scan.Listed(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	left := func(name string) bool { return strings.HasPrefix(path.Base(name), model.OwnPrefix) }
-	return err == nil && slices.ContainsFunc(names, left) // an error is told by besideOf
+	// An error is told by besideOf.
+	return err == nil && (slices.ContainsFunc(names, left) || slices.ContainsFunc(dirs, s.halfWritten))
 }
 
 // besideOf names what lies in a folder above discs, but for them; of a folder

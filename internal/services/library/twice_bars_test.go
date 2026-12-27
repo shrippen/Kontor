@@ -349,6 +349,16 @@ func TestTwiceLeftoverAbove(t *testing.T) {
 	w.removes(t, []string{"Ann/Sea/CD1", "Ann/Sea/CD2"}, []library.Beside{{Folder: "Ann/Sea", Names: []string{path.Base(left)}}}, left)
 }
 
+// The same further down, in a folder that would go with it.
+func TestTwiceLeftoverBelow(t *testing.T) {
+	w := travel(t)
+	w.discs(t, "Ann/Sea/CD1", "Ann/Sea/CD2")
+	w.tracks(t, "Bo/Sea", ".flac", 1, 2)
+	left := "Ann/Sea/Scans/" + model.OwnPrefix + "x.jpg"
+	w.beside(t, left, "half")
+	w.removes(t, []string{"Ann/Sea/CD1", "Ann/Sea/CD2"}, []library.Beside{{Folder: "Ann/Sea", Names: []string{"Scans/"}}}, left)
+}
+
 // Where the folder above the discs cannot be listed, nobody can say what stays.
 func TestTwiceShutAbove(t *testing.T) {
 	if os.Geteuid() == 0 {
