@@ -1,7 +1,6 @@
 package lyrics
 
 import (
-	"context"
 	"errors"
 	"path"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/jobs"
 	"kontor/internal/wrkit"
 )
 
@@ -160,7 +160,16 @@ func (s *Service) AskSave(folder, name, stamp, text string) error {
 	case checked.Empty:
 		return ErrEmpty
 	}
-	return s.add(runWrite, folder, func(context.Context) error { return s.save(folder, name, stamp, checked.Result) })
+	entry, err := s.parts.Albums.Entry(folder)
+	if err != nil {
+		return err
+	}
+	track, ok := trackOf(entry, name)
+	if !ok {
+		return ErrNoTrack
+	}
+	saved := &savedText{Name: []byte(name), Song: queryOf(entry.Album, track), Stamp: stamp, Text: checked.Result}
+	return jobs.AddData(s.parts.Queue, runWrite, folder, written{Saved: saved}, s.writeWork)
 }
 
 // save writes the text, if the files are still what the editor was made from.

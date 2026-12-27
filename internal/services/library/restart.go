@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"encoding/json"
 
 	"kontor/internal/services/jobs"
 )
@@ -16,26 +15,17 @@ type writing struct {
 	Owner  []byte `json:"owner,omitempty"` // of pictures; bytes: it need not be UTF-8
 }
 
-// addWrite queues a write that a restart keeps.
-func (s *Service) addWrite(kind jobs.Kind, folder string, w writing, run func(context.Context) error) error {
-	data, err := json.Marshal(w)
-	if err != nil {
-		return err
-	}
-	return s.edits.queue.Add(jobs.Job{Kind: kind, Key: folder, Data: data, Run: run})
+// editWork writes a preview of an edit, pictureWork one of pictures.
+func (s *Service) editWork(folder string, w writing) func(context.Context) error {
+	return s.editRun(folder, w.Change)
+}
+
+func (s *Service) pictureWork(_ string, w writing) func(context.Context) error {
+	return s.pictureRun(string(w.Owner), w.Change)
 }
 
 // resumes tells the queue how the writes come back after a restart.
 func (s *Service) resumes() {
-	resume := func(kind jobs.Kind, run func(folder string, w writing) func(context.Context) error) {
-		s.edits.queue.Resume(kind, func(folder string, data []byte) (func(context.Context) error, error) {
-			var w writing
-			if err := json.Unmarshal(data, &w); err != nil {
-				return nil, err
-			}
-			return run(folder, w), nil
-		})
-	}
-	resume(runEdit, func(folder string, w writing) func(context.Context) error { return s.editRun(folder, w.Change) })
-	resume(runPictures, func(_ string, w writing) func(context.Context) error { return s.pictureRun(string(w.Owner), w.Change) })
+	jobs.ResumeData(s.edits.queue, runEdit, s.editWork)
+	jobs.ResumeData(s.edits.queue, runPictures, s.pictureWork)
 }

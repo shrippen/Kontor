@@ -37,7 +37,7 @@ func (s *Service) Measure(ctx context.Context) error {
 			errs = append(errs, s.sizeTrash(ctx, p))
 		}
 	}
-	errs = append(errs, s.Store.SetPlaces(places), s.noteBackup(),
+	errs = append(errs, s.Store.SetPlaces(places), s.noteBackup(backupNote, s.From.Backup), s.noteBackup(copyNote, s.From.Copy),
 		s.Store.DropDays(s.now().AddDate(0, 0, -keptDays).Format(model.DateFormat)))
 	return errors.Join(errs...)
 }
@@ -147,16 +147,24 @@ func (s *Service) sizeTrash(ctx context.Context, p Place) error {
 	return nil
 }
 
-func (s *Service) noteBackup() error {
-	at, err := s.From.Backup()
+// noteBackup keeps the age of the newest copy in a folder. One that is gone, as
+// its disk is not mounted, leaves the last age: that grows old by itself.
+func (s *Service) noteBackup(name string, newest func() (time.Time, error)) error {
+	if newest == nil {
+		return nil
+	}
+	at, err := newest()
 	if err != nil {
+		return err
+	}
+	if known, _, err := s.Store.Note(name); err != nil || at.IsZero() && known != 0 {
 		return err
 	}
 	var unix int64
 	if !at.IsZero() {
 		unix = at.Unix()
 	}
-	return s.Store.SetNote(backupNote, unix)
+	return s.Store.SetNote(name, unix)
 }
 
 // warn logs what nobody is waiting for.

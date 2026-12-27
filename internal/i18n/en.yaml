@@ -819,6 +819,8 @@ history.confirm.undo: "Undo “%s”?"
 history.yes.undo: Yes, take it back
 history.confirm.retry: "Restore the state before “%s”?"
 history.yes.retry: Yes, restore
+job.givenup: "Given up: Kontor broke down three times during it. You can ask again."
+job.givenup.short: "given up"
 history.refused: "Did not work: %s"
 history.why.planned: Only planned, nothing changed.
 history.why.running: Running, or interrupted. Then Kontor cleans up before the next change or at the next start.
@@ -830,6 +832,8 @@ history.why.later: "This later change has to go back first:"
 history.newer: "There is a newer change at this place, better take it back first:"
 history.why.open: "This change must come to an end first:"
 history.why.library: "Its library “%s” is no longer in kontor.yaml."
+inbox.resting: "The database is a copy that was put back. Kontor no longer knows what you have taken back since, so it takes in nothing and fetches nothing new by itself; downloads that had begun are paused. Look at what lies in “auto”, move what should not go into the library, then allow it again."
+inbox.resting.end: Take in by itself again
 inbox.upload: Upload
 inbox.upload.hint: "Choose a folder, also one with CD folders in it, single files, or a ZIP, which Kontor unpacks. It shows in the inbox only once everything has come, and in the list after the waiting time (quiet_for). If it breaks off, nothing stays behind. Hidden files are left out; if there is music among them that Kontor would not find, the upload is refused. At most 50 GiB at once."
 inbox.upload.lane: Lane
@@ -1763,6 +1767,7 @@ health.alert.unchecked.one: "One folder cannot be checked"
 health.alert.scan: "%s libraries were not read"
 health.alert.scan.one: "One library was not read"
 health.alert.backup: The backup of the database is too old
+health.alert.copy: The copy of the database in the second folder is too old
 health.collection: Collection
 health.library: Library
 health.damaged: Damaged
@@ -1818,6 +1823,7 @@ health.unmade: Albums and books whose last change failed
 health.jobs: Jobs that failed today
 health.jobs.log: The log says more.
 health.backup: Last backup of the database
+health.copy: Last copy in the second folder
 health.backup.old: too old
 health.database: Database
 health.memory: The database lies in memory and is lost with a restart

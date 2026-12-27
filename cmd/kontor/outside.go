@@ -108,7 +108,6 @@ func (e *ear) name(host string) (model.OutsideService, bool) {
 // settings only if set up.
 func hostsOf(set settings.Settings) map[string]model.OutsideService {
 	out := map[string]model.OutsideService{
-		"musicbrainz.org":     model.ServiceMusicBrainz,
 		"coverartarchive.org": model.ServiceCoverArt, "archive.org": model.ServiceCoverArt, ".archive.org": model.ServiceCoverArt,
 		"api.deezer.com": model.ServiceDeezer, ".dzcdn.net": model.ServiceDeezer,
 		"lrclib.net": model.ServiceLyrics, "lrc.red": model.ServiceLyrics, "api.lrcmux.dev": model.ServiceLyrics,
@@ -119,6 +118,7 @@ func hostsOf(set settings.Settings) map[string]model.OutsideService {
 		"api.audible.":          model.ServiceAudible, "api.audnex.us": model.ServiceAudible,
 		"m.media-amazon.com": model.ServiceAudible, ".ssl-images-amazon.com": model.ServiceAudible,
 	}
+	out[hostOf(set.MusicBrainz.URL)] = model.ServiceMusicBrainz
 	if newNavidrome(set) != nil {
 		out[hostOf(set.Navidrome)] = model.ServiceNavidrome
 	}

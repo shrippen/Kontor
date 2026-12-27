@@ -21,6 +21,9 @@ type Report struct {
 	Measured  bool
 	Backup    time.Time // zero: none
 	BackupOld bool
+	Mirrored  bool      // there is a second folder, for the next two
+	Copy      time.Time // the newest there; zero: none
+	CopyOld   bool
 	InMemory  bool // the database is gone with a restart
 }
 
@@ -89,6 +92,9 @@ func (r Report) Warnings() int {
 	if r.BackupOld {
 		n++
 	}
+	if r.CopyOld {
+		n++
+	}
 	if r.InMemory {
 		n++
 	}
@@ -114,12 +120,23 @@ func (s *Service) urgent(out *Report) (err error) {
 	if out.NotOver, err = s.From.NotOver(); err != nil {
 		return err
 	}
-	unix, noted, err := s.Store.Note(backupNote)
-	if unix != 0 {
-		out.Backup = time.Unix(unix, 0)
+	if out.Backup, out.BackupOld, err = s.age(backupNote); err != nil {
+		return err
 	}
-	out.BackupOld = noted && s.now().Sub(out.Backup) >= stale
+	if out.Mirrored = s.From.Copy != nil; out.Mirrored {
+		out.Copy, out.CopyOld, err = s.age(copyNote)
+	}
 	return err
+}
+
+// age is when the newest copy of the database was written, and whether that is
+// too long ago; never looked: it is not.
+func (s *Service) age(note string) (at time.Time, old bool, err error) {
+	unix, noted, err := s.Store.Note(note)
+	if unix != 0 {
+		at = time.Unix(unix, 0)
+	}
+	return at, noted && s.now().Sub(at) >= stale, err
 }
 
 // Report gathers what is known.

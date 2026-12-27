@@ -240,3 +240,24 @@ func TestKept(t *testing.T) {
 		t.Errorf("yesterday's jobs: %d", got.FailedJobs)
 	}
 }
+
+// The copy in a second folder has an age of its own. It stays known while its
+// disk is away, and grows old.
+func TestSecondCopy(t *testing.T) {
+	w := newWorld(t)
+	if r := w.measure(); r.Mirrored || r.CopyOld {
+		t.Errorf("without a second folder: %+v", r)
+	}
+
+	made := w.now
+	w.From.Copy = func() (time.Time, error) { return made, nil }
+	if r := w.measure(); !r.Mirrored || r.CopyOld || r.Copy.Unix() != made.Unix() {
+		t.Errorf("fresh: %+v", r)
+	}
+
+	w.From.Copy = func() (time.Time, error) { return time.Time{}, nil }
+	w.now = w.now.Add(stale)
+	if r := w.measure(); !r.CopyOld || r.Copy.Unix() != made.Unix() {
+		t.Errorf("away: %+v", r)
+	}
+}

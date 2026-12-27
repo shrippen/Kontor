@@ -38,6 +38,7 @@ type Result struct {
 	Searching bool              // the owner asked for a new search that waits or runs
 	Next      time.Time         // when it is searched again by itself (W-01); zero: never
 	Failed    bool              // the last search failed; it is tried again
+	GivenUp   bool              // what the owner asked for was given up after restarts
 	Importing bool              // a pass imports it just now
 	Blocked   Block             // why it is not imported by itself, though it is in auto and sure
 	onward    bool              // without a job, Kontor gets on with it by itself
@@ -62,6 +63,12 @@ func (r Result) Hit() bool {
 	previewed := r.Computing || (r.PlanID != 0 && !r.Stale)
 	return waits(r.Folder) && (r.Sure || r.Tied) && r.Askable && r.Import == "" && r.Problem == "" && !previewed
 }
+
+// Resting says whether nothing is taken in by itself, as a copy of the database
+// was put back; EndRest ends that, for the audiobooks too.
+func (s *Service) Resting() (bool, error) { return s.changes.Resting() }
+
+func (s *Service) EndRest() error { return s.changes.EndRest() }
 
 // Results lists what the background search found for the folders in auto
 // and preview, and the folders in bootleg, by folder. Nothing is searched
@@ -109,6 +116,7 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 		r := s.resultOf(f, tried[f.Folder], block, before[f.Folder])
 		held(&r, pairs)
 		s.recall(&r)
+		r.GivenUp = s.gaveUp(f.Folder)
 		_, r.Dropped = s.dropped.Load(f.Folder)
 		covered(&r, covers[f.Folder])
 		var planned model.Change

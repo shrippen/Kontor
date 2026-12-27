@@ -2,7 +2,6 @@ package books
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -149,7 +148,7 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	if wanted := out.Wanted(); wanted.Title != "" && len(wanted.Authors) > 0 {
 		out.Goal, _ = lib.place(wanted) // "" also if a rule lacks a tag
 	}
-	out.Failed = cmp.Or(queue.Err(askLane, book.Folder), queue.Err(askPreview, book.Folder))
+	out.Failed = cmp.Or(queue.Err(askLane, book.Folder), queue.Err(askPreview, book.Folder), givenUp(queue, askStore, book.Folder))
 	if book.Plan == 0 {
 		// An undo may have stuck halfway: that is no book yet.
 		id, state, err := s.shelves[book.Library].Changes.Tried(book.Folder)
@@ -175,6 +174,14 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 		out.Open = planned.ID
 	}
 	return out, nil
+}
+
+// givenUp is jobs.ErrGivenUp if the job was given up after restarts, else nil.
+func givenUp(queue *jobs.Queue, kind jobs.Kind, key string) error {
+	if err := queue.Err(kind, key); errors.Is(err, jobs.ErrGivenUp) {
+		return err
+	}
+	return nil
 }
 
 // Held says why the book is not taken in by itself, or "" if the page shows that
@@ -267,7 +274,7 @@ func (s *Service) AskPreview(folder string, edits Edits) error {
 	if err != nil {
 		return err
 	}
-	return s.in.Queue.Add(jobs.Job{Kind: askPreview, Key: folder, Run: func(ctx context.Context) error { return s.preview(ctx, folder, model.OriginOwner) }})
+	return jobs.AddData(s.in.Queue, askPreview, folder, struct{}{}, s.previewWork)
 }
 
 // complete checks what the owner entered. Nothing is corrected or guessed.
@@ -326,7 +333,7 @@ func (s *Service) StoreMixed(folder string, id int64, shown string) error {
 	if err := s.begun(found.WaitingBook); err != nil {
 		return err
 	}
-	return s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(context.Context) error { return s.takeSaid(found, id, shown) }})
+	return jobs.AddData(s.in.Queue, askStore, folder, keptStore{ID: id, Shown: shown}, s.storeWork)
 }
 
 // takeIn is the job behind AskStore. A crash before the book leaves the list

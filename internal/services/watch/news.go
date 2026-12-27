@@ -92,7 +92,7 @@ func (s *Service) Overview() (Overview, error) {
 
 	out := Overview{Maybe: checks.Begun(announced, now.Format(model.DateFormat)), Fresh: fresh, Announced: announced, Undated: undated, Suggestions: suggest(credits, watched, liked), Favourites: s.likes != nil, Unread: unread, Unsure: len(lacks), CanFetch: s.getter.Ready()}
 	for _, w := range watched {
-		out.Watched = append(out.Watched, Profile{Watched: w, Asking: asking[w.ID], Failed: failed[w.ID].err, Lack: lacks[w.ID]})
+		out.Watched = append(out.Watched, Profile{Watched: w, Asking: asking[w.ID], Failed: cmp.Or(failed[w.ID].err, s.gaveUp(w.ID)), Lack: lacks[w.ID]})
 	}
 	return out, nil
 }
@@ -141,7 +141,7 @@ func (s *Service) lacks(now time.Time) (map[string]Lack, error) {
 
 	out := map[string]Lack{}
 	for _, w := range watched {
-		failed := s.failure(w.ID).err
+		failed := cmp.Or(s.failure(w.ID).err, s.gaveUp(w.ID))
 		switch {
 		case failed != nil && !errors.Is(failed, musicbrainz.ErrCut):
 			out[w.ID] = LackFailed
@@ -359,7 +359,7 @@ func (s *Service) Discography(id string) (Discography, error) {
 		return Discography{}, ErrID
 	}
 	// The queue first, as in Overview.
-	asking, failed := s.queue.Busy(runReleases, id), s.failure(id).err
+	asking, failed := s.queue.Busy(runReleases, id), cmp.Or(s.failure(id).err, s.gaveUp(id))
 	kept, err := s.store.Kept(id)
 	if err != nil {
 		return Discography{}, err

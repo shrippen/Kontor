@@ -24,7 +24,8 @@ var ErrNoRelease = model.NotFound("this artist has no such release")
 // downloads once their day is sure (B-02). One that failed is tried again
 // each day for a while: a source often has an album later than its day. One
 // the owner deleted stays away. Without a source all wait for a later pass:
-// a download nobody can fetch would only lie there.
+// a download nobody can fetch would only lie there. So they do while Kontor
+// rests: a copy of the database that was put back lacks what came since.
 func (s *Service) fetchNew(now time.Time) error {
 	if ready, err := s.ready(); !ready || err != nil {
 		return err
@@ -71,9 +72,12 @@ func (s *Service) fetchNew(now time.Time) error {
 	return nil
 }
 
-// ready says whether what seems to lack may be fetched now: there is a source, and it
-// does not lie in a folder nobody may look into.
+// ready says whether what seems to lack may be fetched now: the owner has let
+// Kontor, there is a source, and it does not lie in a folder nobody may look into.
 func (s *Service) ready() (bool, error) {
+	if resting, err := s.getter.Resting(); resting || err != nil {
+		return false, err
+	}
 	if !s.getter.Ready() {
 		return false, nil
 	}

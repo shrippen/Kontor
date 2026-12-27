@@ -24,7 +24,8 @@
 {{end}}{{end}}
 
 {{/* care-run says how far the run is, or how it ended: (language, data). */}}
-{{define "care-run"}}{{$l := index . 0}}{{with index . 1}}{{$lib := .Library}}{{$back := .Back}}{{with .Fix}}{{if .Running}}<section class="callout" data-scan="{{careURL $lib}}/stand" aria-live="polite" data-of="{{t $l "care.fix.of" "%r" "%t"}}" data-done="{{t $l "care.fix.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+{{define "care-run"}}{{$l := index . 0}}{{with index . 1}}{{$lib := .Library}}{{$back := .Back}}{{with .Fix}}{{if .GaveUp}}<p class="callout callout-warn">{{t $l "job.givenup"}}</p>
+{{end}}{{if .Running}}<section class="callout" data-scan="{{careURL $lib}}/stand" aria-live="polite" data-of="{{t $l "care.fix.of" "%r" "%t"}}" data-done="{{t $l "care.fix.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar"><i style="--p:{{percent .Seen .Total}}%"></i></div>
   <span><span data-scan-text>{{t $l "care.fix.of" (num $l .Seen) (num $l .Total)}}</span> <a href="{{careURL $lib}}" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
   <p class="sub">{{t $l "care.fix.leave"}}</p>

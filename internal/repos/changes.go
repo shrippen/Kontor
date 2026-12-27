@@ -177,6 +177,11 @@ func (r *Changes) OfRun(run int64) ([]model.Change, error) {
 	return r.list("WHERE library = ? AND run = ? AND state = ? ORDER BY id DESC", r.library, run, model.StateApplied)
 }
 
+// DoneOfRun is OfRun with those taken back since: all a run has done.
+func (r *Changes) DoneOfRun(run int64) ([]model.Change, error) {
+	return r.list("WHERE library = ? AND run = ? AND state IN (?, ?) ORDER BY id DESC", r.library, run, model.StateApplied, model.StateUndone)
+}
+
 // list returns the changes a query picks, without their steps.
 func (r *Changes) list(which string, args ...any) ([]model.Change, error) {
 	rows, err := r.db.Query("SELECT "+changeCols+" FROM changes "+which, args...)

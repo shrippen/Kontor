@@ -87,6 +87,12 @@ func plainOf(entry model.Entry) PlainAlbum {
 
 	out := PlainAlbum{Album: entry.Album, Spare: spare, Kept: kept}
 	said := []string{strings.Join(spare, "/")}
+	for _, name := range spare {
+		// Its words go to the trash with it: they are part of what was shown.
+		if i := slices.IndexFunc(entry.Lyrics, func(f model.LyricFile) bool { return f.Name == name }); i >= 0 {
+			said = append(said, entry.Lyrics[i].Text)
+		}
+	}
 	for _, name := range convert {
 		i := slices.IndexFunc(entry.Lyrics, func(f model.LyricFile) bool { return f.Name == name })
 		if i < 0 || entry.Lyrics[i].Text == "" {

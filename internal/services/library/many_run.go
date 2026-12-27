@@ -45,6 +45,9 @@ type task struct {
 type Task struct {
 	Folder string
 	Do     func(run int64) error
+	// Data, instead of Do, is what UseTasks makes it from, also after a
+	// restart.
+	Data []byte
 }
 
 // AskTasks queues a run of tasks whose preview another page showed. It takes
@@ -66,11 +69,23 @@ func (s *Service) AskTasks(why Purpose, tasks []Task) error {
 
 	m.queue.Stop(askPlan, "")
 	m.plans++
+	if slices.ContainsFunc(tasks, func(one Task) bool { return one.Data == nil }) {
+		return s.startRun(Many{Purpose: why, Run: run}, tasksFor(tasks, run), nil)
+	}
+	kept := keptRun{Purpose: why, Run: run}
+	for _, one := range tasks {
+		kept.Tasks = append(kept.Tasks, keptTask{Folder: []byte(one.Folder), Data: one.Data})
+	}
+	return s.startKept(kept)
+}
+
+// tasksFor are tasks as the run does them.
+func tasksFor(tasks []Task, run int64) []task {
 	out := make([]task, 0, len(tasks))
 	for _, one := range tasks {
 		out = append(out, task{folder: one.Folder, do: func() error { return one.Do(run) }})
 	}
-	return s.startRun(Many{Purpose: why, Run: run}, out)
+	return out
 }
 
 // AskRun queues writing the preview the page showed.
@@ -95,16 +110,17 @@ func (s *Service) AskRun(id int64) error {
 
 	var movable []string // one folder for each album: a move takes all its discs
 	moves := map[string]bool{}
-	tasks := make([]task, 0, len(m.now.Albums))
+	kept := keptRun{Purpose: m.now.Purpose, Run: run, Unchanged: m.now.Unchanged}
 	for _, one := range m.now.Albums {
 		if one.Dir != "" && !moves[one.root] {
 			moves[one.root] = true
 			movable = append(movable, one.Folder)
+			kept.Movable = append(kept.Movable, []byte(one.Folder))
 		}
-		tasks = append(tasks, task{folder: one.Folder, do: func() error { return s.writeOne(one, run) }})
+		kept.Albums = append(kept.Albums, albumKept(one))
 	}
-	return s.startRun(Many{Purpose: m.now.Purpose, Run: run, Unchanged: m.now.Unchanged,
-		Movable: movable, Moved: len(checks.Together(movable))}, tasks)
+	kept.Moved = len(checks.Together(movable))
+	return s.startKept(kept)
 }
 
 // writeOne writes one album of the preview, if catalogue and files are still
@@ -218,26 +234,16 @@ func (s *Service) AskBack(run int64) error {
 		return ErrNoneBack
 	}
 
-	ties, err := s.discTies(stand)
-	if err != nil {
-		return err
-	}
-	tasks := make([]task, 0, len(stand))
-	for _, made := range stand {
-		tie := ties[made.ID]
-		tasks = append(tasks, task{folder: made.Folder, do: func() error {
-			if err := s.mayBack(tie, made.ID); err != nil {
-				return err
-			}
-			return s.backOne(made.ID)
-		}})
-	}
 	s.many.mu.Lock()
 	defer s.many.mu.Unlock()
-	if err := s.startRun(Many{Purpose: ForBack, Run: run}, tasks); err != nil {
+	kept := keptRun{Purpose: ForBack, Run: run, Apart: !slices.ContainsFunc(stand, func(c model.Change) bool { return c.Kind != model.ChangeMove })}
+	for _, made := range stand {
+		kept.Back = append(kept.Back, keptBack{ID: made.ID, Folder: []byte(made.Folder)})
+	}
+	if err := s.startKept(kept); err != nil {
 		return err
 	}
-	s.many.apart = !slices.ContainsFunc(stand, func(c model.Change) bool { return c.Kind != model.ChangeMove })
+	s.many.apart = kept.Apart
 	// A move that is taken back is not gone on with.
 	return s.many.log.DropMoves(run)
 }
@@ -254,29 +260,40 @@ func (s *Service) backOne(id int64) error {
 	return err
 }
 
-// startRun queues a run; the caller holds m.mu.
-func (s *Service) startRun(now Many, tasks []task) error {
+// startRun queues a run, kept over a restart as data unless that is nil; the
+// caller holds m.mu.
+func (s *Service) startRun(now Many, tasks []task, data []byte) error {
 	m := s.many
 	if m.queue.Busy(askRun, "") {
 		return ErrBusy
 	}
 	now.Stage, now.Total = StageRunning, len(tasks)
-	before := m.now
-	m.now = now // before the job may count
-	if err := m.queue.Add(jobs.Job{Kind: askRun, Run: func(ctx context.Context) error {
-		s.runAll(ctx, tasks)
-		return nil
-	}}); err != nil {
-		m.now = before
+	before, left, apart := m.now, m.left, m.apart
+	m.started(now, tasks) // before the job may count
+	if err := m.queue.Add(jobs.Job{Kind: askRun, Data: data, Run: s.runRun(tasks)}); err != nil {
+		m.now, m.left, m.apart = before, left, apart
 		return err
 	}
+	return nil
+}
 
+// started begins the count of a run; the caller holds m.mu.
+func (m *many) started(now Many, tasks []task) {
+	m.now = now
 	m.apart = now.Purpose == ForMove
 	m.left = map[string]int{}
 	for _, one := range tasks {
 		m.left[one.folder]++
 	}
-	return nil
+}
+
+// runRun is the job of a run. Cut short by the end of the program it says so,
+// and is kept.
+func (s *Service) runRun(tasks []task) func(context.Context) error {
+	return func(ctx context.Context) error {
+		s.runAll(ctx, tasks)
+		return ctx.Err()
+	}
 }
 
 // StopRun ends the run after the album it is at.

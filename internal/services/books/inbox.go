@@ -91,6 +91,7 @@ func (s *Service) UseInbox(in Inbox) {
 		in.Looks = jobs.New()
 	}
 	s.in = &inbox{Inbox: in, joined: map[string]Progress{}, asked: map[string]model.BookService{}, agreed: map[int64]string{}, auto: auto{rest: map[string]rest{}}, room: files.Folders.Room, now: time.Now}
+	s.resumeInbox()
 	for _, lib := range s.shelves {
 		if lib.Changes != nil {
 			lib.Changes.Guard(s.mayStore)

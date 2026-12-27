@@ -9,6 +9,7 @@
   {{with .FailedScans}}<p class="callout callout-warn"><a href="#sammlung">{{many $l "health.alert.scan" .}}</a></p>{{end}}
   {{with .NotOver.Count}}<p class="callout callout-warn"><a href="#kontor">{{many $l "care.notover" .}}</a></p>{{end}}
   {{if .BackupOld}}<p class="callout callout-warn"><a href="#kontor">{{t $l "health.alert.backup"}}</a></p>{{end}}
+  {{if .CopyOld}}<p class="callout callout-warn"><a href="#kontor">{{t $l "health.alert.copy"}}</a></p>{{end}}
   {{if .InMemory}}<p class="callout callout-warn"><a href="#kontor">{{t $l "health.memory"}}</a></p>{{end}}
 </div>{{end}}
 
@@ -55,6 +56,7 @@
 <tr><td data-label="{{t $l "health.what"}}">{{t $l "health.unmade"}}</td><td data-label="{{t $l "health.state"}}">{{if .Failed.Count}}<a href="/verlauf/{{.Failed.Oldest}}">{{num $l .Failed.Count}}</a>{{else}}0{{end}}</td></tr>
 <tr><td data-label="{{t $l "health.what"}}">{{t $l "health.jobs"}}</td><td data-label="{{t $l "health.state"}}">{{num64 $l .FailedJobs}}{{if .FailedJobs}} <span class="sub">{{t $l "health.jobs.log"}}</span>{{end}}</td></tr>
 <tr><td data-label="{{t $l "health.what"}}">{{t $l "health.backup"}}</td><td data-label="{{t $l "health.state"}}">{{if .Backup.IsZero}}{{t $l "health.never"}}{{else}}{{when $l .Backup}}{{end}}{{if .BackupOld}} <span class="pill" data-state="failed">{{t $l "health.backup.old"}}</span>{{end}}</td></tr>
+{{if .Mirrored}}<tr><td data-label="{{t $l "health.what"}}">{{t $l "health.copy"}}</td><td data-label="{{t $l "health.state"}}">{{if .Copy.IsZero}}{{t $l "health.never"}}{{else}}{{when $l .Copy}}{{end}}{{if .CopyOld}} <span class="pill" data-state="failed">{{t $l "health.backup.old"}}</span>{{end}}</td></tr>{{end}}
 {{if .InMemory}}<tr><td data-label="{{t $l "health.what"}}">{{t $l "health.database"}}</td><td data-label="{{t $l "health.state"}}"><span class="pill" data-state="failed">{{t $l "health.memory"}}</span></td></tr>{{end}}
 </tbody></table></div></section>
 {{end}}{{end}}

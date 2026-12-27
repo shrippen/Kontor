@@ -20,6 +20,10 @@ import (
 // comes in as their functions.
 func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.Service {
 	set := a.set
+	var second func() (time.Time, error)
+	if set.DatabaseCopy != "" {
+		second = func() (time.Time, error) { return db.Newest(set.DatabaseCopy) }
+	}
 	out := health.New(health.Parts{
 		Store: repos.NewHealth(d), Places: placesOf(dir, set), Libraries: a.books.Names(), Outside: outsideOf(set),
 		From: health.Sources{
@@ -33,6 +37,7 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 			NotOver: past.NotOver,
 			Failed:  past.Failed,
 			Backup:  func() (time.Time, error) { return db.Newest(a.backups) },
+			Copy:    second,
 		},
 	})
 	for _, queue := range a.queues() {

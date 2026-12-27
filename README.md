@@ -43,6 +43,8 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 | `kontor adopt [Name]` | Diese Bibliothek gilt (mit Name eine aus `libraries` in `kontor.yaml`, sonst die Musik): einmal bei einer leeren, bei einer mit Name immer einmal, auch nach dem Umbenennen, oder wenn ihre Datei `.kontor-library` fehlt; ein leerer Ordner bekommt keinen Namen, der noch zu einem anderen Ordner gehört (er könnte ein leerer Einhängepunkt sein); schreibt diese Datei in die Bibliothek, darum nur mit `read_only: false` |
 | `kontor scan` | Neues und Geändertes in der Bibliothek einlesen, danach in jeder aus `libraries`; `kontor serve` tut das selbst beim Start und alle `scan_every` (Voreinstellung 6h). Solange der Scan der Musik läuft, warten `apply`, `undo`, `retry` und `adopt` und sagen das; bei den Hörbüchern nur, solange Kontor deren Ordner auflistet |
 | `kontor rebuild` | Das Verzeichnis neu aufbauen: jedes Album und Buch neu aus den Dateien lesen, vorher eine Kopie `backups/kontor-before-rebuild.db`; nach einem Abbruch bleibt sie (mit Datum gemeldet), bis ein Lauf ganz durchläuft. Verlauf, Warteplatz, Regeln, Beobachtung, Anmeldungen und die Prüfung auf Schäden bleiben. Nur bei gestopptem Server (im Container: `docker compose run --rm <Dienst> rebuild`); eine nicht eingehängte Bibliothek bleibt, wie sie war. Abgebrochen: noch einmal aufrufen |
+| `kontor restore` | Die Kopien von `kontor.db` auflisten |
+| `kontor restore <Kopie>` | Eine Kopie zurückspielen, genannt mit Name oder Pfad; nur bei gestopptem Server. Die Kopie wird vorher geprüft, die bisherige Datenbank bleibt als `kontor.db.before-<Zeit>` daneben |
 | `kontor beets <library.db>` | Aufnahmedatum, Quelle und Instrumental-Kennzeichen aus beets übernehmen, Abweichungen zeigen |
 | `kontor token` | Tokens der HTTP-API zeigen; `kontor token new <Name>` erzeugt eines (nur jetzt angezeigt), `kontor token revoke <Nr>` widerruft |
 | `kontor password` | Passwort für die Seiten setzen (zweimal, nicht angezeigt; meldet alle ab); im Container `docker exec -it <Name> kontor password` |
@@ -114,7 +116,19 @@ Im Zeitfenster `check_hours` (Voreinstellung 02:00 bis 06:00) liest `kontor serv
 
 **Doppelte Titel:** Im selben Zeitfenster nimmt `fpcalc` den Klang der ersten halben Minute jeder Datei auf, nur auf diesem Rechner, und vergleicht. Eine reine Tag-Änderung durch Kontor braucht keine neue Aufnahme. „Wartung“, „Doppelte Titel“ zeigt, was gleich klingt, auch in anderem Format oder mit anderen Tags; Gruppen lassen sich aus- und wieder einblenden, gelöscht wird nichts.
 
-Solange `kontor serve` läuft, legt Kontor einmal am Tag eine Kopie von `kontor.db` in `backups/` neben die Datei und behält die letzten sieben. Die Klang-Fingerabdrücke fehlen darin; sie werden nach einer Wiederherstellung neu aufgenommen. Die Kopien liegen auf derselben Platte; außer Haus sichert sie die eigene Sicherung des Servers.
+Solange `kontor serve` läuft, legt Kontor einmal am Tag eine Kopie von `kontor.db` in `backups/` neben die Datei und behält die letzten sieben. Jede Kopie wird ganz gelesen und geprüft, bevor sie gilt; ein Fehler steht im Log. Die Klang-Fingerabdrücke fehlen darin; sie werden nach einer Wiederherstellung neu aufgenommen. Mit `database_copy` in `kontor.yaml` kommt die Kopie zusätzlich in einen zweiten Ordner, am besten auf einer anderen Platte; den Ordner muss es schon geben.
+
+**Zurückspielen:**
+
+1. Server beenden (`docker compose stop <Dienst>`).
+2. `docker compose run --rm <Dienst> restore` zeigt die Kopien, `docker compose run --rm <Dienst> restore kontor-2026-12-26.db` nimmt eine davon.
+3. Server starten. Das Zurückspielen selbst bewegt keine Musik; der nächste Scan gleicht das Verzeichnis mit den Dateien ab.
+4. Kontor lagert vorerst nichts von selbst ein, denn es weiß nicht mehr, was du seit der Kopie zurückgenommen hast. Sieh auf der Seite „Eingang“ nach, was in `auto` liegt, und gib es dort mit „Wieder von selbst einlagern“ frei. Bis dahin holt es auch keine neuen Alben beobachteter Künstler.
+5. Downloads, die beim Anlegen der Kopie noch liefen oder warteten, stehen als „angehalten“ im Reiter „Holen“ unter „Neues“. Setze nur fort, was nicht schon gekommen ist. Was seit der Kopie geladen und zurückgehalten wurde, kennt Kontor nicht mehr; die Dateien bleiben in `staging/` neben `kontor.yaml`.
+
+Was Kontor nach der Kopie getan hat, fehlt im Verlauf und lässt sich dort nicht mehr zurücknehmen; die alten Dateien liegen weiter im Papierkorb. Lief beim Anlegen der Kopie gerade eine Änderung, stellt Kontor an den Dateien fest, wie sie ausging. Nur wenn sie halb getan ist, steht sie als „hängt“ im Verlauf.
+
+War es die falsche Kopie: `kontor restore` mit dem Pfad von `kontor.db.before-<Zeit>` holt den Stand davor zurück.
 
 ## Entwickeln
 

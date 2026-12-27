@@ -33,8 +33,11 @@ const (
 // the next pass. The imported files leave the inbox (LASTENHEFT O-7).
 //
 // It imports nothing while folders of the library cannot be read: the album may lie
-// in one of them.
+// in one of them. Nor after a copy of the database was put back, until the owner says so.
 func (s *Service) importSure(ctx context.Context, now time.Time, current map[string]model.Found) error {
+	if resting, err := s.changes.Resting(); err != nil || resting {
+		return err
+	}
 	shut, err := s.albums.Shut()
 	if err != nil {
 		return err

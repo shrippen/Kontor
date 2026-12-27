@@ -11,7 +11,6 @@ package watch
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"slices"
@@ -80,6 +79,8 @@ type Sender interface {
 type Getter interface {
 	// Ready says whether any source could fetch.
 	Ready() bool
+	// Resting says whether nothing may be fetched without the owner.
+	Resting() (bool, error)
 	// Queue returns the number of the download.
 	Queue(artist, title string, quality model.Quality) (int64, error)
 	Retry(download int64) error
@@ -302,6 +303,15 @@ func (s *Service) failure(id string) failure {
 	return s.failed[id]
 }
 
+// gaveUp is jobs.ErrGivenUp if the owner's request for the releases of this
+// artist was given up after a restart. The pass by itself does not ask for it.
+func (s *Service) gaveUp(id string) error {
+	if err := s.queue.Err(runReleases, id); errors.Is(err, jobs.ErrGivenUp) {
+		return err
+	}
+	return nil
+}
+
 func (s *Service) poke() {
 	select {
 	case s.wake <- struct{}{}:
@@ -317,7 +327,7 @@ func (s *Service) AskReleases(id string) error {
 	if s.queue.Busy(runReleases, id) {
 		return nil
 	}
-	return s.queue.Add(jobs.Job{Kind: runReleases, Key: id, Data: []byte(noData), Run: s.releasesRun(id)})
+	return jobs.AddData(s.queue, runReleases, id, struct{}{}, s.releasesWork)
 }
 
 // releasesRun asks for the releases of one artist.
@@ -360,11 +370,7 @@ func (s *Service) AskSearch(kind model.WatchKind, query string) error {
 	if s.queue.Busy(runSearch, key.job()) {
 		return nil
 	}
-	data, err := json.Marshal(wanted{Kind: key.kind, Name: key.name})
-	if err != nil {
-		return err
-	}
-	return s.queue.Add(jobs.Job{Kind: runSearch, Key: key.job(), Data: data, Run: s.searchRun(key)})
+	return jobs.AddData(s.queue, runSearch, key.job(), wanted{Kind: key.kind, Name: key.name}, s.searchWork)
 }
 
 // searchRun does a search and keeps the answer.

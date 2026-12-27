@@ -3,12 +3,15 @@ package lyrics
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 
 	"kontor/internal/checks"
 	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
 )
 
 // ErrSkipped means some chosen texts were not written, as their tracks
@@ -98,10 +101,7 @@ func (s *Service) AskSearch(folder, name string) error {
 	if _, ok := trackOf(entry, name); name != "" && !ok {
 		return ErrNoTrack
 	}
-	return s.add(runSearch, folder, func(ctx context.Context) error {
-		_, _, err := s.search(ctx, folder, name)
-		return err
-	})
+	return jobs.AddData(s.parts.Queue, runSearch, folder, wantedText{Name: []byte(name)}, s.searchWork)
 }
 
 // search returns how many texts it found and the sources that did not answer,
@@ -188,5 +188,9 @@ func (s *Service) AskWrite(folder string, chosen map[string]string) error {
 	if len(chosen) == 0 {
 		return nil
 	}
-	return s.add(runWrite, folder, func(context.Context) error { return s.writeFinds(folder, chosen, 0) })
+	var texts []chosenText
+	for _, name := range slices.Sorted(maps.Keys(chosen)) {
+		texts = append(texts, chosenText{Name: []byte(name), Stamp: chosen[name]})
+	}
+	return jobs.AddData(s.parts.Queue, runWrite, folder, written{Chosen: texts}, s.writeWork)
 }

@@ -29,7 +29,7 @@ func (a answering) RoundTrip(r *http.Request) (*http.Response, error) { return a
 // what was asked; other hosts and called off requests are not.
 func TestOverheard(t *testing.T) {
 	var heard notes
-	ears.Store(&ear{to: &heard, hosts: hostsOf(settings.Settings{})})
+	ears.Store(&ear{to: &heard, hosts: hostsOf(settings.Settings{MusicBrainz: settings.MusicBrainz{URL: "http://mirror.lan:5000/ws/2/"}})})
 	defer ears.Store(nil)
 
 	status, failure := http.StatusOK, error(nil)
@@ -49,7 +49,7 @@ func TestOverheard(t *testing.T) {
 		}
 	}
 
-	ask("https://musicbrainz.org/ws/2/release?query=secret")
+	ask("http://mirror.lan:5000/ws/2/release?query=secret")
 	status = http.StatusNotFound
 	ask("https://ia800.us.archive.org/x.jpg")
 	status = http.StatusServiceUnavailable
@@ -62,7 +62,7 @@ func TestOverheard(t *testing.T) {
 	failure = context.DeadlineExceeded
 	ask("https://api.deezer.com/track/isrc:x")
 	failure = context.Canceled
-	ask("https://musicbrainz.org/ws/2/")
+	ask("http://mirror.lan:5000/ws/2/")
 	failure = errors.New("broken off")
 	ask("https://api.acoustid.org/v2/lookup")
 

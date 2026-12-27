@@ -133,6 +133,10 @@ func (s *Service) Queue(artist, title string, quality model.Quality) (int64, err
 // Ready says whether a plugin could fetch an album queued by its names.
 func (s *Service) Ready() bool { return len(s.inOrder()) > 0 }
 
+// Resting says whether nothing may be fetched without the owner, see
+// change.Service.
+func (s *Service) Resting() (bool, error) { return s.changes.Resting() }
+
 // CanImprove says whether a better copy of an album can be looked for: a
 // track is not lossless, and a plugin can search by its names (Z-05).
 func (s *Service) CanImprove(e model.Entry) bool {
@@ -157,6 +161,16 @@ func (s *Service) Address(text string) error {
 
 // add puts a download in line.
 func (s *Service) add(d model.Download) (int64, error) {
+	// Files of a download the database does not know, as an older copy was put
+	// back, wait for the owner: no other gets its number.
+	last, err := s.staging.Last()
+	if err != nil {
+		return 0, err
+	}
+	if err := s.downloads.Skip(last); err != nil {
+		return 0, err
+	}
+
 	d.State, d.Created = model.DownloadWaiting, time.Now()
 	id, err := s.downloads.Add(d)
 	s.poke()

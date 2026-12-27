@@ -67,6 +67,7 @@ type server struct {
 // of a request.
 func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, words *lyrics.Service, signIn *auth.Service, counts *menu.Service, state *healthsrv.Service, trusted []netip.Prefix, runs Runs) http.Handler {
 	s := &server{library: lib, books: novels, care: care, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, lyrics: words, auth: signIn, counts: counts, health: state, trusted: trusted, runs: runs, pages: parse()}
+	lib.UseTasks(library.ForWords, s.wordsOf) // for runs a restart brings back
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -116,16 +117,13 @@ func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *
 	mux.HandleFunc("POST /eingang/teilen", s.split)
 	mux.HandleFunc("POST /eingang/suchen-alle", s.searchAll)
 	mux.HandleFunc("POST /eingang/quelle", s.source)
+	mux.HandleFunc("POST /eingang/freigeben", s.endRest)
 	mux.HandleFunc("POST "+uploadPath, s.upload)
 	mux.HandleFunc("GET "+historyPath, s.historyPage)
 	mux.HandleFunc("GET "+historyPath+"/{id}", s.changePage)
 	mux.HandleFunc("POST "+historyPath+"/{id}/zuruecknehmen", s.undo)
 	mux.HandleFunc("POST "+historyPath+"/{id}/erneut", s.retry)
-	mux.HandleFunc("GET /album/{folder...}", s.album)
-	mux.HandleFunc("GET /cover/{folder...}", s.cover)
-	mux.HandleFunc("GET /tags/{folder...}", s.editPage)
-	mux.HandleFunc("POST /tags/{folder...}", s.edit)
-	mux.HandleFunc("POST /tags-schreiben/{folder...}", s.write)
+	s.albumRoutes(mux)
 	mux.HandleFunc("GET "+signInPath, s.signInPage)
 	mux.HandleFunc("POST "+signInPath, s.signIn)
 	mux.HandleFunc("GET "+oidcPath, s.oidcStart)
@@ -144,6 +142,15 @@ func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *
 
 	// A form from another site must not store albums with the owner's cookie.
 	return guarded(limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout))
+}
+
+// albumRoutes are the page of an album and the editing of its tags.
+func (s *server) albumRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /album/{folder...}", s.album)
+	mux.HandleFunc("GET /cover/{folder...}", s.cover)
+	mux.HandleFunc("GET /tags/{folder...}", s.editPage)
+	mux.HandleFunc("POST /tags/{folder...}", s.edit)
+	mux.HandleFunc("POST /tags-schreiben/{folder...}", s.write)
 }
 
 // tagRoutes are the pages of the rules and of what MusicBrainz says about tags.

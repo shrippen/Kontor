@@ -33,6 +33,7 @@ const (
 	trashPrefix = "trash:"
 	failedJobs  = "failed"
 	backupNote  = "backup"
+	copyNote    = "copy"
 )
 
 // PlaceKind is what a folder is to Kontor.
@@ -70,6 +71,8 @@ type Sources struct {
 	Failed  func() (map[string]model.NotOver, error)
 	// Backup is when the newest backup of the database was written; zero: never.
 	Backup func() (time.Time, error)
+	// Copy is Backup for the second folder; nil: there is none.
+	Copy func() (time.Time, error)
 }
 
 // Parts are what the service is made of.

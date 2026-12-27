@@ -76,7 +76,8 @@ type shelf struct {
 
 // Service reads the libraries of audiobooks and takes books in.
 type Service struct {
-	names    []string // in the order of kontor.yaml
+	awaiting atomic.Bool // a job that came back waits for reading, see AwaitFix
+	names    []string    // in the order of kontor.yaml
 	shelves  map[string]*shelf
 	chapters ChapterReader // nil: the program is missing
 	in       *inbox        // nil: books are only read

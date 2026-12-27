@@ -819,6 +819,8 @@ history.confirm.undo: "„%s“ rückgängig machen?"
 history.yes.undo: Ja, zurücknehmen
 history.confirm.retry: "Zustand vor „%s“ herstellen?"
 history.yes.retry: Ja, herstellen
+job.givenup: "Aufgegeben: Kontor ist dreimal dabei abgebrochen. Du kannst es erneut anfordern."
+job.givenup.short: "Aufgegeben"
 history.refused: "Hat nicht geklappt: %s"
 history.why.planned: Nur geplant, nichts geändert.
 history.why.running: Läuft, oder wurde unterbrochen. Dann räumt Kontor vor der nächsten Änderung oder beim Neustart auf.
@@ -830,6 +832,8 @@ history.why.later: "Erst muss diese spätere Änderung zurück:"
 history.newer: "Für diesen Ort gibt es eine neuere Änderung, nimm sie besser zuerst zurück:"
 history.why.open: "Erst muss diese Änderung zu Ende gehen:"
 history.why.library: "Ihre Bibliothek „%s“ steht nicht mehr in kontor.yaml."
+inbox.resting: "Die Datenbank ist eine zurückgespielte Kopie. Was du seither zurückgenommen hast, weiß Kontor nicht mehr; deshalb lagert es nichts von selbst ein und holt nichts Neues; angefangene Downloads sind angehalten. Sieh nach, was in „auto“ liegt, verschiebe, was nicht in die Bibliothek soll, und gib es dann frei."
+inbox.resting.end: Wieder von selbst einlagern
 inbox.upload: Hochladen
 inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, einzelne Dateien oder ein ZIP; das packt Kontor aus. Er erscheint im Eingang erst, wenn alles übertragen ist, und in der Liste nach der Wartezeit (quiet_for). Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit; ist Musik darunter, die Kontor dort nicht fände, wird abgelehnt. Höchstens 50 GiB auf einmal."
 inbox.upload.lane: Fach
@@ -1763,6 +1767,7 @@ health.alert.unchecked.one: "Ein Ordner ist nicht prüfbar"
 health.alert.scan: "%s Bibliotheken wurden nicht gelesen"
 health.alert.scan.one: "Eine Bibliothek wurde nicht gelesen"
 health.alert.backup: Die Sicherung der Datenbank ist zu alt
+health.alert.copy: Die Kopie der Datenbank im zweiten Ordner ist zu alt
 health.collection: Sammlung
 health.library: Bibliothek
 health.damaged: Beschädigt
@@ -1818,6 +1823,7 @@ health.unmade: Alben und Bücher, deren letzte Änderung scheiterte
 health.jobs: Heute gescheiterte Aufträge
 health.jobs.log: Näheres steht im Protokoll.
 health.backup: Letzte Sicherung der Datenbank
+health.copy: Letzte Kopie im zweiten Ordner
 health.backup.old: zu alt
 health.database: Datenbank
 health.memory: Die Datenbank liegt im Arbeitsspeicher und geht beim Neustart verloren

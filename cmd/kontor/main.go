@@ -87,6 +87,11 @@ func (a *app) serve(ctx context.Context) error {
 	if ctx.Err() == nil {
 		a.repairOthers()
 	}
+	// The pages come first: a run that is restored makes some of its tasks
+	// by them.
+	pulse := repos.NewPulse(a.db)
+	defer pulse.Close()
+	server := newServer(a.set.Listen, a.pages(pulse))
 	a.restoreJobs()
 	ears.Store(&ear{to: a.health, hosts: hostsOf(a.set)})
 	defer ears.Store(nil)
@@ -100,9 +105,6 @@ func (a *app) serve(ctx context.Context) error {
 		a.start(ctx, work)
 	}
 
-	pulse := repos.NewPulse(a.db)
-	defer pulse.Close()
-	server := newServer(a.set.Listen, a.pages(pulse))
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
 	slog.Info("kontor runs", "version", version, "listen", a.set.Listen, "read_only", a.set.ReadOnly)
@@ -169,6 +171,12 @@ func (a *app) backup(ctx context.Context) {
 		}
 		if err := db.Backup(a.db, a.backups, time.Now()); err != nil {
 			slog.Error("backup kontor.db", "dir", a.backups, "err", err)
+		}
+		// Also after an error: the copy may be there all the same.
+		if a.set.DatabaseCopy != "" {
+			if err := db.Mirror(a.backups, a.set.DatabaseCopy, time.Now()); err != nil {
+				slog.Error("copy the backup of kontor.db", "dir", a.set.DatabaseCopy, "err", err)
+			}
 		}
 		if err := a.prep.Forget(); err != nil {
 			slog.Error("delete expired answers", "err", err)
