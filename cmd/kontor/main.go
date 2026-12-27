@@ -100,7 +100,7 @@ func (a *app) serve(ctx context.Context) error {
 	for _, work := range []func(context.Context){
 		a.fetch.Serve, a.noteCut, a.backup, a.measure, a.rescan, a.checkSound, a.findDoubles, a.checkRevised,
 		a.watchInbox, a.books.Watch, a.work, a.workBooks, a.words.Serve, a.sweeps.Serve, a.artists.Run,
-		a.pictureLooks.Serve,
+		a.pictureLooks.Serve, a.askMachine, a.report,
 	} {
 		a.start(ctx, work)
 	}
@@ -164,6 +164,7 @@ func healthy(ctx context.Context, listen string) error {
 func (a *app) backup(ctx context.Context) {
 	tick := time.NewTicker(backupLook)
 	defer tick.Stop()
+	second := a.newMirror()
 	for ctx.Err() == nil {
 		// Before the copy, so that it holds no pictures whose time is over.
 		if err := a.library.ExpirePictures(); err != nil {
@@ -173,18 +174,11 @@ func (a *app) backup(ctx context.Context) {
 			slog.Error("backup kontor.db", "dir", a.backups, "err", err)
 		}
 		// Also after an error: the copy may be there all the same.
-		if a.set.DatabaseCopy != "" {
-			if err := db.Mirror(a.backups, a.set.DatabaseCopy, time.Now()); err != nil {
-				slog.Error("copy the backup of kontor.db", "dir", a.set.DatabaseCopy, "err", err)
-			}
-		}
+		second.run()
 		if err := a.prep.Forget(); err != nil {
 			slog.Error("delete expired answers", "err", err)
 		}
-		select {
-		case a.backedUp <- struct{}{}:
-		default: // measure has yet to take the last one
-		}
+		a.tellBackup()
 		select {
 		case <-ctx.Done():
 			return

@@ -4,11 +4,14 @@
 //	Scanned, Heard, JobFailed ────────────────┼─► kontor.db ─► Report ─► page
 //	functions of other services ──────────────┘                Warnings ─► menu
 //
-// Report and Warnings read the database alone: a page waits for no disk.
+// Report, Warnings and Preview read the database alone: a page waits for no
+// disk. See digest.go for the report that is sent.
 package health
 
 import (
+	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"kontor/internal/files"
@@ -77,6 +80,9 @@ type Sources struct {
 	Backup func() (time.Time, error)
 	// Copy is Backup for the second folder; nil: there is none.
 	Copy func() (time.Time, error)
+	// Happened and Waiting are for the report that is sent.
+	Happened func(from, to time.Time) (model.Happened, error)
+	Waiting  []func() (model.Count, error) // the inboxes; they add up
 }
 
 // Parts are what the service is made of.
@@ -86,19 +92,29 @@ type Parts struct {
 	Libraries []string // of audiobooks
 	Outside   []model.OutsideService
 	From      Sources
+	Every     model.ReportEvery // how often the report is sent
+	// Send sends a message; nil: there is no address.
+	Send func(ctx context.Context, title, text string) error
 }
 
 // Service measures and reports.
 type Service struct {
 	Parts
+	diag Diagnosis // see UseDiagnosis
 	now  func() time.Time
 	room func(dir string) (files.Room, error)
 	wait time.Duration
 
-	mu     sync.Mutex
-	busy   map[string]bool // folders with a probe or a walk that has not ended
-	heard  map[model.OutsideService]heard
-	sizing sync.WaitGroup
+	mu       sync.Mutex
+	busy     map[string]bool // folders with a probe or a walk that has not ended
+	heard    map[model.OutsideService]heard
+	sizing   sync.WaitGroup
+	measured atomic.Bool // since the start
+
+	// Of the report; only Tell uses them.
+	began   time.Time // first call
+	tried   time.Time // of the last try to send
+	unnoted time.Time // of a report that went and is yet to be noted
 }
 
 // New returns the service; nothing is measured yet.

@@ -5,10 +5,12 @@
 {{if .Waits}}<p class="callout">{{t $l "rules.waits"}}</p>{{end}}
 {{if .Unread}}<p class="callout callout-warn">{{t $l "rules.unread"}}</p>{{end}}
 {{if .Stale}}<p class="callout callout-warn" id="ergebnis">{{t $l "rules.stale"}} <a href="/wartung/regeln">{{t $l "rules.reset"}}</a></p>{{end}}
-{{if .Counting}}<p class="sub">{{t $l "watch.waiting"}} <a href="/wartung/regeln">{{t $l "watch.reload"}}</a></p>{{else}}{{with .Example}}{{if .Folder}}<section class="rules-example">{{template "titled" (list .Color (coverURL .Folder) (or .Title .Folder))}}
-  <div><h2><a href="{{albumURL .Folder}}">{{t $l "rules.example" (or .Title .Folder)}}</a></h2><dl class="kv"><dt>{{t $l "rules.example.is"}}</dt><dd><code class="path-move">{{.Folder}}</code></dd>
-  <dt>{{t $l "rules.example.new"}}</dt><dd>{{if eq .New .Folder}}<span class="pill" data-state="ok">{{t $l "rules.same"}}</span>{{else}}{{with moved $l (inLibrary .Folder) (inLibrary .New)}}<code class="diff path-move">{{.Same}}<ins>{{.New}}</ins></code>{{end}}{{end}}{{if .Clash}} <span class="pill" data-state="failed">{{t $l "rules.clash"}}</span>{{end}}</dd>
-  <dt>{{t $l "rules.file"}}</dt><dd><code class="path-move">{{.File}}</code></dd></dl></div></section>{{else if not $.Data.Open}}<p class="sub">{{t $l "rules.example.none"}}</p>{{end}}{{end}}{{end}}
+{{if .Counting}}<p class="sub">{{t $l "watch.waiting"}} <a href="/wartung/regeln">{{t $l "watch.reload"}}</a></p>{{else}}{{range .Examples}}<section class="rules-example">{{template "titled" (list .Color (coverURL .Folder) (or .Title .Folder))}}
+  <div><p class="h-label">{{t $l (print "rules.kind." .Kind)}}{{if not .Folder}} <span class="pill">{{t $l "rules.invented"}}</span>{{end}}</p>
+  <h2>{{if .Folder}}<a href="{{albumURL .Folder}}">{{or .Title .Folder}}</a>{{else}}{{.Title}}{{end}}</h2><dl class="kv">{{if .Folder}}<dt>{{t $l "rules.example.is"}}</dt><dd><code class="path-move">{{.Folder}}</code></dd>{{end}}
+  <dt>{{t $l "rules.example.new"}}</dt><dd>{{if not .New}}<span class="pill" data-state="warn">{{t $l "rules.none"}}</span>{{else if not .Folder}}<code class="path-move">{{.New}}/{{.File}}</code>{{else if eq .New .Folder}}<code class="path-move">{{.New}}/{{.File}}</code> <span class="pill" data-state="ok">{{t $l "rules.same"}}</span>{{else}}{{$file := .File}}{{with moved $l (inLibrary .Folder) (inLibrary .New)}}<code class="diff path-move">{{.Same}}<ins>{{.New}}</ins>/{{$file}}</code>{{end}}{{end}}{{if .Clash}} <span class="pill" data-state="failed">{{t $l "rules.clash"}}</span>{{end}}</dd>
+  {{if .Rule}}<dt>{{t $l "rules.by"}}</dt><dd>{{t $l "rules.number" .Rule}} · {{if .When}}<code>{{.When}}</code>{{else}}{{t $l "rules.always"}}{{end}}</dd>{{end}}</dl></div></section>{{end}}
+{{range .Idle}}{{if .By}}<p class="callout callout-warn">{{t $l "rules.shadowed" .Rule .When .By}}</p>{{else}}<p class="sub">{{if .When}}{{t $l "rules.idle" .Rule .When (num $l $.Data.Counted)}}{{else}}{{t $l "rules.idle.last" .Rule (num $l $.Data.Counted)}}{{end}}</p>{{end}}{{end}}{{end}}
 
 {{if .Wrong}}<div class="callout callout-warn" id="ergebnis">{{if .Edited}}<p>{{t $l "rules.edited"}}</p>{{end}}<p>{{t $l "rules.wrong"}}</p><p><code>{{.Wrong}}</code></p></div>{{end}}
 

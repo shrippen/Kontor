@@ -42,10 +42,10 @@ func TestTry(t *testing.T) {
 	if want := "paths:\n  rules:\n    - path: $albumartist/$album/$title\n"; text.Text != want || text.Stamp != "" {
 		t.Errorf("text %+v, want %q", text, want)
 	}
-	if got, err := s.Try(text.Text); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2, Example: Example{Folder: "Ann/Fog", New: "Ann/Fog", File: "A.flac"}}) {
+	if got, err := s.Try(text.Text); err != nil || !reflect.DeepEqual(counts(got), Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2}) {
 		t.Errorf("%+v, %v", got, err)
 	}
-	if got, err := s.Try("rules: [{path: $albumartist/$album/$track $title}]"); err != nil || !reflect.DeepEqual(got, Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2, Renamed: 3, Example: Example{Folder: "Ann/Fog", New: "Ann/Fog", File: "01 A.flac"}}) {
+	if got, err := s.Try("rules: [{path: $albumartist/$album/$track $title}]"); err != nil || !reflect.DeepEqual(counts(got), Trial{Albums: 4, NoPath: 1, OffNow: 2, Off: 2, Renamed: 3}) {
 		t.Errorf("other names: %+v, %v", got, err)
 	}
 
@@ -54,10 +54,16 @@ func TestTry(t *testing.T) {
 		{Folder: "Ann/Fog", Now: "Ann/Fog", New: "Ann/2001 Fog", File: "A.flac", Clash: true},
 		{Folder: "Ann/Fog live", Now: "Ann/Fog", New: "Ann/2001 Fog", File: "A.flac", Clash: true},
 		{Folder: "Bo/Sea", Now: "Bo/Sea", New: "Bo/2002 Sea", File: "B.flac"},
-	}, Example: Example{Folder: "Bo/Sea", New: "Bo/2002 Sea", File: "B.flac"}}
-	if err != nil || !reflect.DeepEqual(got, want) {
+	}}
+	if err != nil || !reflect.DeepEqual(counts(got), want) {
 		t.Errorf("%+v, %v", got, err)
 	}
+}
+
+// counts is a trial without what it shows, see example_test.go.
+func counts(t Trial) Trial {
+	t.Shown = Shown{}
+	return t
 }
 
 // Rules that do not work are told from other errors.
@@ -91,7 +97,7 @@ func TestTryDecomposed(t *testing.T) {
 	s, _ := decomposedAlbum(t)
 	for _, text := range []string{sameRules, "rules: [{path: '$albumartist/$album%aunique{}/$title'}]"} {
 		got, err := s.Try(text)
-		if err != nil || got.Off != 0 || got.OffNow != 0 || len(got.Moves) != 0 || got.Example.Folder != decomposed || got.Example.New != decomposed {
+		if err != nil || got.Off != 0 || got.OffNow != 0 || len(got.Moves) != 0 || got.Examples[0].Folder != decomposed || got.Examples[0].New != decomposed {
 			t.Errorf("%s: %+v, %v", text, got, err)
 		}
 	}

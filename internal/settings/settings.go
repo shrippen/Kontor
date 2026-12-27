@@ -135,6 +135,9 @@ type Settings struct {
 	Navidrome string `yaml:"navidrome"`
 	// NavidromeLibrary is Navidrome's number of the music library.
 	NavidromeLibrary int `yaml:"navidrome_library"`
+	// Report is how often a short message tells what came in, waits and
+	// failed; "": never.
+	Report model.ReportEvery `yaml:"report"`
 	// MusicBrainz is the server asked for releases, the public one or a
 	// mirror of one's own.
 	MusicBrainz MusicBrainz `yaml:"musicbrainz"`
@@ -304,8 +307,26 @@ func defaultAgain() []time.Duration {
 	return []time.Duration{day, 3 * day, 7 * day}
 }
 
-// Load reads the file in the config folder.
+// Load reads the file in the config folder and checks where the folders lie.
 func Load(configDir string) (Settings, error) {
+	set, err := decoded(configDir)
+	if err != nil {
+		return set, err
+	}
+	if err := errors.Join(set.checkBackup(configDir), set.checkDatabaseCopy(configDir)); err != nil {
+		return set, fmt.Errorf("%s: %w", filepath.Join(configDir, FileName), err)
+	}
+	return set, nil
+}
+
+// ListenOf is only the address of the server. It asks no disk but that of the
+// config folder: the health check has no time for one that hangs.
+func ListenOf(configDir string) (string, error) {
+	set, err := decoded(configDir)
+	return set.Listen, err
+}
+
+func decoded(configDir string) (Settings, error) {
 	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), PreferRelease: defaultPreferRelease(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1, MusicBrainz: defaultMusicBrainz()}
 	path := filepath.Join(configDir, FileName)
@@ -321,7 +342,7 @@ func Load(configDir string) (Settings, error) {
 	if err := dec.Decode(&set); err != nil && !errors.Is(err, io.EOF) {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
-	if err := errors.Join(set.check(), set.checkBackup(configDir), set.checkDatabaseCopy(configDir)); err != nil {
+	if err := set.check(); err != nil {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
 	set.MusicBrainz = set.MusicBrainz.slashed()
@@ -371,6 +392,9 @@ func (s Settings) check() error {
 	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {
 		return fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget)
 	}
+	if err := checkReport(s.Report); err != nil {
+		return err
+	}
 	if err := checkSources(s.LyricsSources); err != nil {
 		return err
 	}
@@ -381,6 +405,14 @@ func (s Settings) check() error {
 		return fmt.Errorf("answers_for, misses_for: not below 0, got %v and %v", s.AnswersFor, s.MissesFor)
 	}
 	return s.checkLibraries()
+}
+
+// checkReport takes daily, weekly or none.
+func checkReport(every model.ReportEvery) error {
+	if every != "" && every != model.ReportDaily && every != model.ReportWeekly {
+		return fmt.Errorf("report: %s or %s, got %q", model.ReportDaily, model.ReportWeekly, every)
+	}
+	return nil
 }
 
 // checkNavidrome refuses a library number or an address Navidrome cannot have.
