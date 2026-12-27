@@ -235,9 +235,9 @@ navidrome_library: 1
 
 # A MusicBrainz mirror of your own, and how many requests it takes each second
 # (1 to 50). musicbrainz.org allows one. Links on pages still lead there.
-# The address needs its path, mostly /ws/2/: without it the server knows no
-# release, and Kontor remembers that for a day (misses_for), for an album in
-# the library for 30 days.
+# The address needs its path, mostly /ws/2/: without it requests fail, or
+# the server knows no release, which Kontor remembers for a day (misses_for),
+# for an album in the library for 30 days.
 # musicbrainz:
 #   url: http://mirror.lan:5000/ws/2/
 #   per_second: 10
