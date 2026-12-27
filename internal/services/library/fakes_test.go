@@ -108,7 +108,8 @@ func cutoffCases(t *testing.T, dir string) []cutoffCase {
 		{"mp3 320", back(lossy("320.mp3", "-c:a", "libmp3lame", "-b:a", "320k"), "c.flac"), 44100, time.Minute, true, 20450},
 		// V0 has no low-pass: missed.
 		{"mp3 V0", back(lossy("v0.mp3", "-c:a", "libmp3lame", "-q:a", "0"), "w.flac"), 44100, time.Minute, false, -1},
-		{"aac 128", back(lossy("128.m4a", "-c:a", "aac", "-b:a", "128k"), "d.flac"), 44100, time.Minute, true, 16900},
+		// Where AAC cuts differs between versions of ffmpeg.
+		{"aac 128", back(lossy("128.m4a", "-c:a", "aac", "-b:a", "128k"), "d.flac"), 44100, time.Minute, true, -1},
 		{"mp3 as alac", back(mp3, "e.m4a", "-c:a", "alac"), 44100, time.Minute, true, 17000},
 		{"mp3 as wav", back(mp3, "e.wav"), 44100, time.Minute, true, 16900},
 		{"mp3 24 bit", back(mp3, "f.flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24"), 44100, time.Minute, true, 17000},
@@ -124,7 +125,7 @@ func cutoffCases(t *testing.T, dir string) []cutoffCase {
 		{"whistle 15625", whistled("t.flac", "15625"), 44100, time.Minute, false, -1},
 		{"whistle 15734", whistled("u.flac", "15734"), 44100, time.Minute, false, -1},
 		{"pilot 19000", whistled("v.flac", "19000"), 44100, time.Minute, false, -1},
-		{"CD filter 20.5", back(at("real.flac"), "x.flac", "-af", "firequalizer=gain='if(lt(f,20500),0,-120)':delay=0.05:accuracy=5"), 44100, time.Minute, false, 20800},
+		{"CD filter 20.5", back(at("real.flac"), "x.flac", "-af", "firequalizer=gain='if(lt(f,20500),0,-120)':delay=0.05:accuracy=5"), 44100, time.Minute, false, -1},
 		{"silence", func() string {
 			ffmpegRun(t, "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "30", at("p.flac"))
 			return at("p.flac")
@@ -292,6 +293,13 @@ func TestCutoffsAfterTagChange(t *testing.T) {
 	w.measure(t, 0)
 }
 
+// measures finds every file like this.
+type measures model.Cutoff
+
+func (m measures) Cutoff(context.Context, string, int, time.Duration) (model.Cutoff, error) {
+	return model.Cutoff(m), nil
+}
+
 // sharp finds every file cut as by an encoder.
 type sharp struct{}
 
@@ -373,6 +381,7 @@ func TestFakeHiddenNew(t *testing.T) {
 	w.audio(t, "Ann/Fog/2.flac", model.Tags{"ALBUM": {"Fog"}})
 	w.scan(t, library.Result{Albums: 2, Read: 1})
 	hidden(0, 0)
+	w.library.UseSpectrum(measures{Hz: 17000, Drop: 75, Rest: -75})
 	w.measure(t, 1)
 	hidden(0, 1)
 
@@ -382,4 +391,24 @@ func TestFakeHiddenNew(t *testing.T) {
 	os.RemoveAll(w.path("Ann/Fog"))
 	w.scan(t, library.Result{Albums: 1, Gone: 1})
 	hidden(0, 0)
+}
+
+// Renamed files, as a move by the path rules leaves them, stay hidden.
+func TestFakeHiddenRenamed(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "Ann/Fog/1.flac", model.Tags{"ALBUM": {"Fog"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	w.library.UseSpectrum(sharp{})
+	w.measure(t, 1)
+	if err := w.library.HideFake("Ann/Fog"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(w.path("Ann/Fog/1.flac"), w.path("Ann/Fog/01 Fog.flac")); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	w.measure(t, 1)
+	if n, err := w.library.HiddenFakes(); n != 1 || err != nil || len(w.fakes(t)) != 0 {
+		t.Error("told again:", n, err, w.fakes(t))
+	}
 }

@@ -3,6 +3,7 @@ package repos
 import (
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -71,7 +72,7 @@ func (r *Albums) Cutoffs(rule model.CutRule, among model.CutFolders) (map[string
 // measured reads the measures the clause picks, and whether each folder is
 // hidden as it measures now.
 func (r *Albums) measured(where string, args []any) (map[string]model.FolderCuts, error) {
-	rows, err := r.db.Query("SELECT c.folder, c.name, c.hz, c.drop_db, c.rest_db, ifnull(h.measured, '') FROM cutoffs c"+
+	rows, err := r.db.Query("SELECT c.folder, c.hz, c.drop_db, c.rest_db, ifnull(h.measured, '') FROM cutoffs c"+
 		" JOIN files f ON "+sameCut+" LEFT JOIN fake_hidden h ON h.folder = c.folder"+where+" ORDER BY c.folder, c.name", args...)
 	if err != nil {
 		return nil, err
@@ -79,61 +80,60 @@ func (r *Albums) measured(where string, args []any) (map[string]model.FolderCuts
 	defer rows.Close()
 
 	out := map[string]model.FolderCuts{}
-	stamps, hidden := map[string]*strings.Builder{}, map[string]string{}
+	lines, hidden := map[string][]string{}, map[string]string{}
 	for rows.Next() {
-		var folder, name, stamp string
+		var folder, stamp string
 		var c model.Cutoff
-		if err := rows.Scan(&folder, &name, &c.Hz, &c.Drop, &c.Rest, &stamp); err != nil {
+		if err := rows.Scan(&folder, &c.Hz, &c.Drop, &c.Rest, &stamp); err != nil {
 			return nil, err
 		}
 		m := out[folder]
 		m.Cuts = append(m.Cuts, c)
 		out[folder] = m
-		if stamp == "" {
-			continue
+		if stamp != "" {
+			lines[folder], hidden[folder] = append(lines[folder], stampCut(c)), stamp
 		}
-		if stamps[folder] == nil {
-			stamps[folder], hidden[folder] = &strings.Builder{}, stamp
-		}
-		stampCut(stamps[folder], name, c)
 	}
-	for folder, now := range stamps {
+	for folder, now := range lines {
 		m := out[folder]
-		m.Hidden = now.String() == hidden[folder]
+		m.Hidden = stampOf(now) == hidden[folder]
 		out[folder] = m
 	}
 	return out, rows.Err()
 }
 
-// stampCut adds a file to what stands for the measures of a folder. A change of
-// tags keeps it, other files do not.
-func stampCut(to *strings.Builder, name string, c model.Cutoff) {
-	fmt.Fprintf(to, "%q %d %g %g\n", name, c.Hz, c.Drop, c.Rest)
+// stampCut is the line of a file in what stands for the measures of a folder.
+func stampCut(c model.Cutoff) string { return fmt.Sprintf("%d %g %g", c.Hz, c.Drop, c.Rest) }
+
+// stampOf stands for the measures of a folder, whatever its files are named: a
+// change of tags and a move keep it, other files do not.
+func stampOf(lines []string) string {
+	slices.Sort(lines)
+	return strings.Join(lines, "\n")
 }
 
 // HideFake keeps an album off the list of those made from lossy files, while
 // its files measure as they do now.
 func (r *Albums) HideFake(folder string) error {
-	rows, err := r.db.Query("SELECT c.name, c.hz, c.drop_db, c.rest_db FROM cutoffs c JOIN files f ON "+sameCut+
-		" WHERE c.folder = ? ORDER BY c.name", folder)
+	rows, err := r.db.Query("SELECT c.hz, c.drop_db, c.rest_db FROM cutoffs c JOIN files f ON "+sameCut+
+		" WHERE c.folder = ?", folder)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 
-	var stamp strings.Builder
+	var lines []string
 	for rows.Next() {
-		var name string
 		var c model.Cutoff
-		if err := rows.Scan(&name, &c.Hz, &c.Drop, &c.Rest); err != nil {
+		if err := rows.Scan(&c.Hz, &c.Drop, &c.Rest); err != nil {
 			return err
 		}
-		stampCut(&stamp, name, c)
+		lines = append(lines, stampCut(c))
 	}
-	if err := rows.Err(); err != nil || stamp.Len() == 0 {
+	if err := rows.Err(); err != nil || len(lines) == 0 {
 		return err
 	}
-	_, err = r.db.Exec("INSERT OR REPLACE INTO fake_hidden (folder, measured) VALUES (?, ?)", folder, stamp.String())
+	_, err = r.db.Exec("INSERT OR REPLACE INTO fake_hidden (folder, measured) VALUES (?, ?)", folder, stampOf(lines))
 	return err
 }
 

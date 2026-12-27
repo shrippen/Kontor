@@ -107,3 +107,14 @@ func TestCutoffBroken(t *testing.T) {
 		t.Errorf("%+v %v", got, err)
 	}
 }
+
+// At absurd rates no band is as wide as one frequency, and at tiny ones none
+// reaches high enough: nothing to tell, and no panic.
+func TestEdgeOfAbsurdRates(t *testing.T) {
+	for _, rate := range []int{0, 1, 8000, 2048001, 2822400, 11289600} {
+		power, perBin := spectrumOf(rate, func(float64) float64 { return -40 })
+		if got := edgeOf(power, perBin); got.Hz != 0 {
+			t.Errorf("%d Hz: %+v", rate, got)
+		}
+	}
+}

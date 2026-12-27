@@ -93,6 +93,8 @@ type Blocked struct {
 func Spares(releases []Release) (spares []Spare, blocked []Blocked) {
 	sounds, holders := soundsOf(releases)
 	covers := func(a, b int) bool { return covers(releases[a], sounds[a], releases[b], sounds[b]) }
+	var mutual []Blocked // of two that hold each other, told at the end
+	var later []Spare    // equals of a later one only, told at the end too
 
 	for x := range releases {
 		var others []int
@@ -110,7 +112,10 @@ func Spares(releases []Release) (spares []Spare, blocked []Blocked) {
 			switch {
 			case own != NoBar:
 				return own
-			case releases[y].Damaged && !outshines(releases[x], releases[y]):
+			case releases[y].Damaged:
+				return BarDamaged
+			// The sound one is doubted: neither goes.
+			case releases[x].Damaged && covers(x, y) && outshines(releases[y], releases[x]):
 				return BarDamaged
 			case covers(x, y):
 				return NoBar
@@ -123,24 +128,50 @@ func Spares(releases []Release) (spares []Spare, blocked []Blocked) {
 		}
 		barred := func(y int) bool { return bar(y) != NoBar }
 		if !slices.ContainsFunc(others, func(y int) bool { return !barred(y) }) {
-			// Two that hold each other are told once, and not at all if the
-			// damaged one goes for the other.
-			other := others[0]
-			why := bar(other)
-			told := other > x || !covers(x, other)
-			if why == BarDamaged && covers(x, other) && !releases[x].Damaged {
-				told = false
+			// One that holds more is a case of x alone, whatever comes first.
+			at := slices.IndexFunc(others, func(y int) bool { return !covers(x, y) })
+			if at < 0 {
+				// Among copies the sound one says why none goes.
+				at = slices.IndexFunc(others, func(y int) bool { return !releases[y].Damaged })
 			}
-			if told {
-				blocked = append(blocked, Blocked{Album: x, Other: other, Bar: why})
+			other := others[max(at, 0)]
+			found := Blocked{Album: x, Other: other, Bar: bar(other)}
+			if covers(x, other) {
+				mutual = append(mutual, found)
+			} else {
+				blocked = append(blocked, found)
 			}
 			continue
 		}
-		if spare, ok := best(x, slices.DeleteFunc(others, barred), releases, covers); ok {
+		switch spare, when := best(x, slices.DeleteFunc(others, barred), releases, covers); when {
+		case spareNow:
 			spares = append(spares, spare)
+		case spareLater:
+			later = append(later, spare)
 		}
 	}
-	return spares, blocked
+	spares = offerEquals(later, spares)
+	return spares, tellMutual(mutual, spares, blocked)
+}
+
+// tellMutual adds the barred pairs of copies, but none of an album that is
+// told already, as where the damaged one goes for the sound one.
+func tellMutual(mutual []Blocked, spares []Spare, blocked []Blocked) []Blocked {
+	told := map[int]bool{}
+	for _, s := range spares {
+		told[s.Gone], told[s.Stays] = true, true
+	}
+	for _, b := range blocked {
+		told[b.Album], told[b.Other] = true, true
+	}
+	for _, b := range mutual {
+		if !told[b.Album] {
+			blocked = append(blocked, b)
+			told[b.Album], told[b.Other] = true, true
+		}
+	}
+	slices.SortStableFunc(blocked, func(a, b Blocked) int { return cmp.Compare(a.Album, b.Album) })
+	return blocked
 }
 
 // soundsOf counts the recordings of each release, and lists the releases that
@@ -246,33 +277,64 @@ func better(s, t Song) bool {
 	return t.Bitrate > 0 && s.Bitrate*100 > t.Bitrate*(100+bitrateLeeway)
 }
 
+// offerEquals adds, for each album that may go for a later equal only and is
+// not offered to go by now, that pair: the later one may have gone elsewhere.
+func offerEquals(later, spares []Spare) []Spare {
+	for _, spare := range later {
+		offered := slices.ContainsFunc(spares, func(s Spare) bool { return s.Gone == spare.Gone || s.Either && s.Stays == spare.Gone })
+		if !offered {
+			spares = append(spares, spare)
+		}
+	}
+	slices.SortStableFunc(spares, func(a, b Spare) int { return cmp.Compare(a.Gone, b.Gone) })
+	return spares
+}
+
+// offer says when best's spare is told.
+type offer int
+
+const (
+	noSpare offer = iota
+	spareNow
+	spareLater // an equal that stands later: its own turn tells the pair
+)
+
 // best is the spare x gets among the releases that hold it: the best one that beats
-// it, else the first that nothing tells apart from it. Of such equals only the
-// later ones are spare, so that each pair is told once.
-func best(x int, others []int, releases []Release, covers func(a, b int) bool) (Spare, bool) {
+// it, else the first that nothing tells apart from it. Of such equals the later
+// ones are spare, so that each pair is told once; see offerEquals for the rest.
+func best(x int, others []int, releases []Release, covers func(a, b int) bool) (Spare, offer) {
 	out := Spare{Gone: x, Stays: -1}
 	for _, y := range others {
 		why, order := judge(releases[y], releases[x], covers(y, x), covers(x, y))
 		if order <= 0 {
 			continue
 		}
+		either := covers(x, y) && why != ByDamage
 		if out.Stays >= 0 {
-			if _, better := judge(releases[y], releases[out.Stays], covers(y, out.Stays), covers(out.Stays, y)); better <= 0 {
+			// Of two as good, one that holds more: that offers to remove no other.
+			_, better := judge(releases[y], releases[out.Stays], covers(y, out.Stays), covers(out.Stays, y))
+			if better < 0 || better == 0 && (either || !out.Either) {
 				continue
 			}
 		}
-		out.Stays, out.Why, out.Either = y, why, covers(x, y) && why != ByDamage
+		out.Stays, out.Why, out.Either = y, why, either
 	}
 	if out.Stays >= 0 {
-		return out, true
+		return out, spareNow
 	}
 
+	// others is sorted: the first equal is the earliest.
 	for _, y := range others {
-		if _, order := judge(releases[y], releases[x], covers(y, x), covers(x, y)); order == 0 && y < x {
-			return Spare{Gone: x, Stays: y, Why: ByOwner, Either: true}, true
+		if _, order := judge(releases[y], releases[x], covers(y, x), covers(x, y)); order != 0 {
+			continue
 		}
+		spare := Spare{Gone: x, Stays: y, Why: ByOwner, Either: covers(x, y)}
+		if y > x {
+			return spare, spareLater
+		}
+		return spare, spareNow
 	}
-	return Spare{}, false
+	return Spare{}, noSpare
 }
 
 // judge says which of two stays: above 0 a, below 0 b, 0 either. aHolds says

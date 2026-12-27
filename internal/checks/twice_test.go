@@ -137,16 +137,20 @@ func TestSparesDoubted(t *testing.T) {
 		want    []Spare
 		blocked []Blocked
 	}{
-		"mp3, fake":          {[]Release{mp3, fake}, []Spare{{1, 0, ByOwner, true}}, nil},
-		"fake, mp3":          {[]Release{fake, mp3}, []Spare{{1, 0, ByOwner, true}}, nil},
-		"studio over real":   {[]Release{sampler, fake}, []Spare{{1, 0, ByOwner, true}}, nil},
-		"whole over real":    {[]Release{part, fake}, []Spare{{1, 0, ByOwner, true}}, nil},
-		"damaged real":       {[]Release{broken(real), fake}, []Spare{{1, 0, ByOwner, true}}, nil},
-		"more over real":     {[]Release{real, more}, nil, []Blocked{{0, 1, BarDoubted}}},
-		"more over damaged":  {[]Release{broken(real), more}, nil, []Blocked{{0, 1, BarDoubted}}},
-		"more over mp3":      {[]Release{mp3, more}, []Spare{{0, 1, ByMore, false}}, nil},
-		"the fake goes":      {[]Release{fake, release("flac", 900, 1, 2, 3)}, []Spare{{0, 1, ByMore, false}}, nil},
-		"real beside a fake": {[]Release{real, more, release("flac", 900, 1, 2, 4)}, []Spare{{0, 2, ByMore, false}}, nil},
+		"mp3, fake":               {[]Release{mp3, fake}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"fake, mp3":               {[]Release{fake, mp3}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"studio over real":        {[]Release{sampler, fake}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"whole over real":         {[]Release{part, fake}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"more over real":          {[]Release{real, more}, nil, []Blocked{{0, 1, BarDoubted}}},
+		"more over damaged":       {[]Release{broken(real), more}, nil, []Blocked{{0, 1, BarDoubted}}},
+		"more over mp3":           {[]Release{mp3, more}, []Spare{{0, 1, ByMore, false}}, nil},
+		"the fake goes":           {[]Release{fake, release("flac", 900, 1, 2, 3)}, []Spare{{0, 1, ByMore, false}}, nil},
+		"real beside a fake":      {[]Release{real, more, release("flac", 900, 1, 2, 4)}, []Spare{{0, 2, ByMore, false}}, nil},
+		"damaged real holds more": {[]Release{broken(release("flac", 900, 1, 2, 3)), fake}, nil, []Blocked{{1, 0, BarDamaged}}},
+		"fake, damaged real":      {[]Release{fake, broken(real)}, nil, []Blocked{{0, 1, BarDamaged}}},
+		"damaged real, fake":      {[]Release{broken(real), fake}, nil, []Blocked{{0, 1, BarDamaged}}},
+		"both damaged, more":      {[]Release{broken(fake), broken(release("flac", 900, 1, 2, 3))}, nil, []Blocked{{0, 1, BarDamaged}}},
+		"both damaged, studio":    {[]Release{broken(fake), broken(sampler)}, nil, []Blocked{{0, 1, BarDamaged}}},
 	} {
 		got, blocked := Spares(c.in)
 		if !reflect.DeepEqual(got, c.want) || !reflect.DeepEqual(blocked, c.blocked) {

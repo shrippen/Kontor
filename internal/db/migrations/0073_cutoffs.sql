@@ -16,5 +16,5 @@ CREATE TABLE cutoffs (
 -- until their files measure differently.
 CREATE TABLE fake_hidden (
     folder   TEXT PRIMARY KEY,
-    measured TEXT NOT NULL -- name and measure of each file
+    measured TEXT NOT NULL -- the measures of its files, sorted
 ) WITHOUT ROWID;

@@ -142,6 +142,12 @@ func addSpectra(power []float64, data []byte) (blocks int) {
 
 // edgeOf finds the steepest fall of the spectrum; perBin is Hz.
 func edgeOf(power []float64, perBin float64) model.Cutoff {
+	// At absurd rates a band is less than one frequency wide, and at tiny ones
+	// none reaches lowestEdge: nothing to tell.
+	if perBin > edgeBand || perBin*float64(len(power)) <= lowestEdge {
+		return model.Cutoff{}
+	}
+
 	sums := make([]float64, len(power)+1)
 	for i, v := range power {
 		sums[i+1] = sums[i] + v
