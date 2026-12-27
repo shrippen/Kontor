@@ -84,6 +84,12 @@ func TestRegenre(t *testing.T) {
 	if got := rules.Regenre(model.Tags{"GENRE": {"a", "e"}}, "1.wma"); len(got) != 0 {
 		t.Errorf("a wma loses e: %v", got)
 	}
+	if got := rules.Regenre(model.Tags{"GENRE": {"a; e"}}, "1.wma"); len(got) != 0 {
+		t.Errorf("a wma loses e of one value: %v", got)
+	}
+	if got := rules.OfferGenres(model.Tags{"GENRE": {"a"}, "GENRES": {"x", "a", "e"}}, "1.wma"); !reflect.DeepEqual(got, model.Tags{"GENRE": {"b"}, "GENRES": {"b", "c", "e"}}) {
+		t.Errorf("offered to a wma: %v", got)
+	}
 	if got := rules.Regenre(model.Tags{"GENRE": {"d", "e"}}, "1.wma"); len(got) != 0 {
 		t.Errorf("an untouched wma %v", got)
 	}

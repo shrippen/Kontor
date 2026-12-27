@@ -161,7 +161,7 @@ func (r TagRules) Regenre(tags model.Tags, file string) model.Tags {
 			continue
 		}
 		if OneGenre(file) && len(will) > 1 {
-			if len(now) > 1 {
+			if len(r.genres.split(now)) > 1 {
 				continue // one would be lost that no rule is about
 			}
 			will = will[:1]
@@ -178,10 +178,13 @@ func (r TagRules) Regenre(tags model.Tags, file string) model.Tags {
 // may take the list away.
 func (r TagRules) OfferGenres(proposed model.Tags, file string) model.Tags {
 	out := maps.Clone(proposed)
-	for name, values := range r.Regenre(proposed, file) {
+	for name, values := range r.Regenre(proposed, "") {
 		if len(values) == 0 {
 			delete(out, name)
 			continue
+		}
+		if name == model.TagGenre && OneGenre(file) {
+			values = values[:1]
 		}
 		out[name] = values
 	}
