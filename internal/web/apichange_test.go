@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
+	"strings"
 	"testing"
 
 	"kontor/internal/files"
@@ -44,7 +46,7 @@ func TestAPIConfirm(t *testing.T) {
 	path := fmt.Sprintf("/api/v1/inbox/previews/%v", id)
 	res, got := call(t, server, http.MethodGet, path, reader, "")
 	steps, _ := got["steps"].([]any)
-	if res.StatusCode != http.StatusOK || got["folder"] != "bootleg/Live" || got["album"] != "Live" || got["stale"] != false || len(steps) == 0 {
+	if res.StatusCode != http.StatusOK || got["folder"] != "bootleg/Live" || got["album"] != "Live" || got["stale"] != false || got["originals"] != 3.0 || got["warnings"] == nil || len(steps) == 0 {
 		t.Fatalf("preview: %d %v", res.StatusCode, got)
 	}
 
@@ -75,8 +77,10 @@ func TestAPIWritesReadOnly(t *testing.T) {
 	changed(t, d)
 	folders := testkit.Folders(t)
 	server, _ := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
-	if res, got := call(t, server, http.MethodPost, "/api/v1/history/1/undo", writerOf(t, server), ""); res.StatusCode != http.StatusConflict {
-		t.Errorf("%d %v, want 409", res.StatusCode, got)
+	for _, path := range []string{"/api/v1/history/1/undo", "/api/v1/inbox/previews/1/confirm"} {
+		if res, got := call(t, server, http.MethodPost, path, writerOf(t, server), ""); res.StatusCode != http.StatusConflict {
+			t.Errorf("%s: %d %v, want 409", path, res.StatusCode, got)
+		}
 	}
 }
 
@@ -108,6 +112,42 @@ func TestAPIUndo(t *testing.T) {
 	}
 	if got := undo(1, writer); got != http.StatusAccepted {
 		t.Errorf("undo: %d, want 202", got)
+	}
+}
+
+// Taken back, a book that left auto lies there again and may go in by itself:
+// the page warns of that, so a script is refused.
+func TestAPIUndoLeftAuto(t *testing.T) {
+	d := testkit.Database(t)
+	const name = "Novels"
+	keep(t, bookFolders, d, map[string]files.Folders{name: testkit.Folders(t)})
+	step := model.Step{Kind: model.StepMove, From: model.Place{Root: model.RootInbox, Rel: "auto/Novels/Fog/1.mp3"}, To: model.Place{Root: model.RootInbox, Rel: "preview/Novels/Fog/1.mp3"}}
+	moved := model.Change{Library: name, Kind: model.ChangeMove, State: model.StateApplied, Folder: "preview/Novels/Fog", Steps: []model.Step{step}}
+	if _, err := repos.NewChanges(d).Of(name).Add(moved); err != nil {
+		t.Fatal(err)
+	}
+	folders := testkit.Folders(t)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	watching(t, in)
+	until(t, queues[in].Serving)
+
+	if res, got := call(t, server, http.MethodPost, "/api/v1/history/1/undo", writerOf(t, server), ""); res.StatusCode != http.StatusConflict || !strings.Contains(fmt.Sprint(got["error"]), "go back to auto") {
+		t.Errorf("%d %v, want 409 because of auto", res.StatusCode, got)
+	}
+}
+
+// Inbox and preview tell a script what the page warns of.
+func TestAPIWarnings(t *testing.T) {
+	d := testkit.Database(t)
+	folders := testkit.Folders(t)
+	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/Sea", Damaged: []model.Damaged{{File: "1.flac", What: model.Cut}}}); err != nil {
+		t.Fatal(err)
+	}
+	server, _ := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	_, list := call(t, server, http.MethodGet, "/api/v1/inbox", tokenOf(t, server), "")
+	warnings, _ := list["items"].([]any)[0].(map[string]any)["warnings"].([]any)
+	if !slices.Contains(warnings, any("damaged")) {
+		t.Errorf("warnings %v", warnings)
 	}
 }
 

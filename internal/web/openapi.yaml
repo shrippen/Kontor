@@ -142,7 +142,10 @@ paths:
       summary: Import exactly this preview; needs a token that may write
       description: >
         The number is "preview" of the inbox. A preview made anew since is
-        answered with 404, one whose folder has changed with 409.
+        answered with 404, one whose folder is known to have changed with
+        409. 202 only says that it is queued: a folder that changes until its
+        turn is not imported. It worked once "import" of the folder in the
+        inbox is "applied", or the history has the change as such.
       parameters:
         - { $ref: "#/components/parameters/id" }
       responses:
@@ -160,7 +163,9 @@ paths:
       summary: Take one change back; needs a token that may write
       description: >
         Refused with 409 for a change of a run over many, which the pages take
-        back as a whole, and where a newer change should go back first.
+        back as a whole, where a newer change should go back first, and for a
+        book that would lie in auto again. 202 only says that it is queued;
+        the history tells how it ended.
       parameters:
         - { $ref: "#/components/parameters/id" }
       responses:
@@ -248,7 +253,9 @@ components:
         album: { type: string }
         replaces: { type: string, description: 'Library folder that goes to the trash, "" for none' }
         joins: { type: string, description: 'Library folder that gets the lacking tracks, "" for none' }
-        stale: { type: boolean, description: 'The folder has changed since: it cannot be confirmed' }
+        stale: { type: boolean, description: 'The last search saw that the folder has changed: it cannot be confirmed' }
+        warnings: { type: array, items: { type: string }, description: 'What the page warns of, such as damaged, lacking or there; the most serious first' }
+        originals: { type: integer, description: 'Files that go from the inbox to the trash' }
         queued: { type: boolean }
         steps: { type: array, items: { $ref: "#/components/schemas/Step" } }
     Step:
@@ -258,6 +265,7 @@ components:
         from: { type: string, description: '"inbox:auto/Fog/1.flac"; "" for a new file' }
         to: { type: string }
         tags: { type: array, items: { $ref: "#/components/schemas/Tag" } }
+        drops_images: { type: boolean, description: 'The copy loses the pictures embedded in it' }
     Tag:
       type: object
       properties:
@@ -463,6 +471,7 @@ components:
         computing: { type: boolean }
         searching: { type: boolean }
         problem: { type: string }
+        warnings: { type: array, items: { type: string }, description: 'What the page warns of, such as damaged, lacking or there; the most serious first' }
         searched: { type: string, format: date-time }
         next_search: { type: string, format: date-time }
         releases: { type: array, items: { $ref: "#/components/schemas/Release" } }

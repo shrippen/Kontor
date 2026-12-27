@@ -28,17 +28,22 @@ type apiStep struct {
 	From string   `json:"from"`
 	To   string   `json:"to"`
 	Tags []apiTag `json:"tags"`
+	// DropsImages says the copy loses the pictures embedded in it.
+	DropsImages bool `json:"drops_images"`
 }
 
 type apiPreview struct {
-	ID       int64     `json:"id"`
-	Folder   string    `json:"folder"`
-	Album    string    `json:"album"`
-	Replaces string    `json:"replaces"`
-	Joins    string    `json:"joins"`
-	Stale    bool      `json:"stale"`
-	Queued   bool      `json:"queued"`
-	Steps    []apiStep `json:"steps"`
+	ID       int64    `json:"id"`
+	Folder   string   `json:"folder"`
+	Album    string   `json:"album"`
+	Replaces string   `json:"replaces"`
+	Joins    string   `json:"joins"`
+	Stale    bool     `json:"stale"`
+	Warnings []string `json:"warnings"`
+	// Originals are the files that go from the inbox to the trash.
+	Originals int       `json:"originals"`
+	Queued    bool      `json:"queued"`
+	Steps     []apiStep `json:"steps"`
 }
 
 // errNoPreview means the number is not that of the newest preview of a folder
@@ -58,6 +63,9 @@ func apiID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	}
 	return id, true
 }
+
+// errToAuto means the book would lie in auto again (leftAuto).
+var errToAuto = model.Unavailable("the book would go back to auto, where Kontor may store it by itself; take it back on the page of the history")
 
 // waitingFor finds the folder of the inbox whose newest preview this is.
 func (s *server) waitingFor(id int64) (inbox.Result, error) {
@@ -83,13 +91,22 @@ func (s *server) apiPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	apiAnswer(w, http.StatusOK, apiPreview{ID: id, Folder: found.Folder, Album: found.Album, Replaces: found.Replaces, Joins: found.Joins,
-		Stale: found.Stale, Queued: found.Queued, Steps: stepsOf(found.Plan)})
+		Stale: found.Stale, Warnings: warningsOf(found), Originals: found.Originals, Queued: found.Queued, Steps: stepsOf(found.Plan)})
+}
+
+// warningsOf are what the page warns of beside the folder.
+func warningsOf(r inbox.Result) []string {
+	out := []string{}
+	for _, one := range r.Warnings() {
+		out = append(out, string(one))
+	}
+	return out
 }
 
 func stepsOf(views []change.StepView) []apiStep {
 	out := make([]apiStep, len(views))
 	for i, view := range views {
-		out[i] = apiStep{Kind: string(view.Kind), From: view.From, To: view.To, Tags: []apiTag{}}
+		out[i] = apiStep{Kind: string(view.Kind), From: view.From, To: view.To, Tags: []apiTag{}, DropsImages: view.DropsImages}
 		for _, tag := range view.Tags {
 			out[i].Tags = append(out[i].Tags, apiTag{Name: tag.Name, Was: tag.Was, Will: tag.Will})
 		}
@@ -103,15 +120,23 @@ func (s *server) apiConfirm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	found, err := s.waitingFor(id)
-	if err == nil {
-		err = s.inbox.AskStore(found.Folder, id)
-	}
-	apiQueued(w, err)
+	apiQueued(w, s.confirm(id))
 }
 
-// apiUndo takes one change back. Where the page would warn of a newer change
-// first it is refused: nobody reads a warning here.
+func (s *server) confirm(id int64) error {
+	// The inbox names no preview then, which would read as a wrong number.
+	if !s.inbox.Writes() {
+		return inbox.ErrReadOnly
+	}
+	found, err := s.waitingFor(id)
+	if err != nil {
+		return err
+	}
+	return s.inbox.AskStore(found.Folder, id)
+}
+
+// apiUndo takes one change back. Where the page would warn first it is
+// refused: nobody reads a warning here.
 func (s *server) apiUndo(w http.ResponseWriter, r *http.Request) {
 	id, ok := apiID(w, r)
 	if !ok {
@@ -127,6 +152,9 @@ func (s *server) undoAlone(id int64) error {
 	}
 	if entry.Run != 0 {
 		return errOfRun
+	}
+	if leftAuto(entry.Change) {
+		return errToAuto
 	}
 	newer, err := s.history.Newer(entry)
 	if err != nil {
