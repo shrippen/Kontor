@@ -729,10 +729,20 @@ folders.album: To the album
 rules.title: Path rules
 rules.sub: "Trying rules moves nothing."
 rules.text: "Rules, as below paths in kontor.yaml"
-rules.example: "An example: %s"
 rules.example.is: Today
 rules.example.new: With these rules
-rules.example.none: "An example shows up here once an album fits."
+rules.kind.album: Album
+rules.kind.single: Single or EP
+rules.kind.discs: Several discs
+rules.kind.sampler: Sampler
+rules.kind.soundtrack: Soundtrack
+rules.invented: invented
+rules.by: Rule
+rules.number: "No. %d"
+rules.always: without a condition
+rules.shadowed: "Rule %d (%s) never applies: rule %d comes first and takes all that fits here."
+rules.idle: "Rule %d (%s) applies to none of your %s albums (told by the first track)."
+rules.idle.last: "Rule %d (without a condition) applies to none of your %s albums (told by the first track)."
 rules.edit: See and change the rules
 rules.move: Old → new
 rules.try: Try
@@ -745,7 +755,6 @@ rules.moves: "Albums wanted in another folder than today: %s."
 rules.renamed: "Albums of which only files get other names (told by the first track): %s."
 rules.clashes: "Albums whose new folder is taken: %s. An album is there already, or several want it. They would stay where they are."
 rules.nopath: "Albums whose tags give no path, also those where it is so today: %s."
-rules.file: First file
 rules.same: stays
 rules.none: no path
 rules.clash: taken
