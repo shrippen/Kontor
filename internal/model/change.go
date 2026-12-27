@@ -100,8 +100,10 @@ type Change struct {
 // AlbumCopy is one copy of an album, as a replacement compares it.
 type AlbumCopy struct {
 	Tracks []Track
-	Cuts   []Cutoff // where the highs of its lossless files stop; of the
-	// new copy one for each of Tracks, empty if not measured
+	// Cuts say where the highs of its lossless files stop; of the new copy one
+	// for each of Tracks, empty if not measured.
+	Cuts  []Cutoff
+	Quiet []bool // of the new copy: too little sound to tell, nothing failed
 }
 
 // Doubt is one such reason.

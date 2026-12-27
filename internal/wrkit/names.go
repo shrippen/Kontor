@@ -41,15 +41,73 @@ func BareAlbum(album string) string {
 	}
 }
 
-// guest is who joins a title: "(feat. Bo)", "[ft. Bo]", or "feat. Bo" up to the
-// next bracket or " - "; "next" is that, and stays.
-var guest = regexp.MustCompile(`(?i)\s*(\((feat\.?|ft\.|featuring) [^()]*\)|\[(feat\.?|ft\.|featuring) [^\[\]]*\]| (feat\.|ft\.|featuring) [^(\[]*?(?P<next>\s*[(\[]| - |$))`)
+// Who joins a title: "(feat. Bo)", "[ft. Bo]" or, without brackets, "feat. Bo"
+// up to where a GuestEnd says.
+const (
+	guestInBrackets = `\((feat\.?|ft\.|featuring) [^()]*\)|\[(feat\.?|ft\.|featuring) [^\[\]]*\]`
+	guestUnbraced   = ` (feat\.|ft\.|featuring) [^(\[]*?`
+)
 
-// BareTitle is a title without its guests; one that is nothing else stays.
+// GuestEnd says where a guest without brackets ends; what follows stays.
+type GuestEnd int
+
+const (
+	GuestToDash    GuestEnd = iota // the next bracket or dash
+	GuestToBracket                 // the next bracket
+)
+
+var (
+	guest  = regexp.MustCompile(`(?i)\s*(` + guestInBrackets + `)`)
+	dash   = regexp.MustCompile(` [-–—] `)
+	guests = map[GuestEnd]*regexp.Regexp{
+		GuestToDash:    regexp.MustCompile(`(?i)\s*(` + guestInBrackets + `|` + guestUnbraced + `(?P<next>\s*[(\[]| [-–—] |$))`),
+		GuestToBracket: regexp.MustCompile(`(?i)\s*(` + guestInBrackets + `|` + guestUnbraced + `(?P<next>\s*[(\[]|$))`),
+	}
+)
+
+// BareTitle is a title without the guests that surely hide nothing: those in
+// brackets with no dash in them. One that is nothing else stays.
 func BareTitle(title string) string {
-	bare := guest.ReplaceAllString(title, "${next}")
+	bare := guest.ReplaceAllStringFunc(title, func(found string) string {
+		if dash.MatchString(found) {
+			return found
+		}
+		return ""
+	})
 	if strings.TrimSpace(bare) == "" {
 		return title
 	}
 	return bare
 }
+
+// LooseTitle is a title without any guest. It may lose a version ("Fog feat.
+// Bo Remix" is "Fog"), so what is the same only by it is not surely the same.
+func LooseTitle(title string, end GuestEnd) string {
+	bare := guests[end].ReplaceAllString(title, "${next}")
+	if strings.TrimSpace(bare) == "" {
+		return title
+	}
+	return bare
+}
+
+// letters are those without accents that Unicode does not take apart, as path
+// rules replace them.
+var letters = strings.NewReplacer("ø", "o", "Ø", "o", "æ", "a", "Æ", "a", "ß", "ss")
+
+// FoldedKey is TitleKey without accents: "Größe" and "Grosse" share it.
+func FoldedKey(name string) string {
+	bare := strings.Map(func(r rune) rune {
+		// The accents of Latin, Greek and Cyrillic; kana keep their marks.
+		if r >= firstAccent && r <= lastAccent {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(name))
+	return TitleKey(letters.Replace(bare))
+}
+
+// The block "Combining Diacritical Marks" of Unicode.
+const (
+	firstAccent = 0x300
+	lastAccent  = 0x36F
+)

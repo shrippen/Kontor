@@ -55,7 +55,7 @@ func (p *Planner) doubtsOf(ctx context.Context, folder, old string, wishes []pla
 	if err != nil {
 		return nil, err
 	}
-	if next.Cuts, err = p.measuredOf(ctx, wishes, next.Tracks); err != nil {
+	if next.Cuts, next.Quiet, err = p.measuredOf(ctx, wishes, next.Tracks); err != nil {
 		return nil, err
 	}
 	out := p.judge.Shortfalls(there, next)
@@ -111,10 +111,10 @@ func (p *Planner) damagedOf(ctx context.Context, folder string, come []model.Tra
 
 // measuredOf measures the highs of the files to come in that claim to keep all
 // of the sound, a few at once; cuts stand as come does, empty where nothing
-// was measured.
-func (p *Planner) measuredOf(ctx context.Context, wishes []plan.Wish, come []model.Track) ([]model.Cutoff, error) {
-	cuts := make([]model.Cutoff, len(come))
-	err := p.each(ctx, wishes, func(ctx context.Context, i int, file string) error {
+// was measured. quiet are those with too little sound to tell.
+func (p *Planner) measuredOf(ctx context.Context, wishes []plan.Wish, come []model.Track) (cuts []model.Cutoff, quiet []bool, err error) {
+	cuts, quiet = make([]model.Cutoff, len(come)), make([]bool, len(come))
+	err = p.each(ctx, wishes, func(ctx context.Context, i int, file string) error {
 		track := come[i]
 		if p.spectrum == nil || !p.judge.Measurable(track.Audio.Codec, track.Audio.SampleRate) {
 			return nil
@@ -127,8 +127,8 @@ func (p *Planner) measuredOf(ctx context.Context, wishes []plan.Wish, come []mod
 			slog.Warn("measure the highs", "file", track.Place, "err", err)
 			return nil
 		}
-		cuts[i] = found
+		cuts[i], quiet[i] = found, err == nil && found.Hz == 0
 		return nil
 	})
-	return cuts, err
+	return cuts, quiet, err
 }

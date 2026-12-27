@@ -84,7 +84,7 @@ func TestShortfallsCloser(t *testing.T) {
 		"unread, two of the number": {one(unread("02.mp3")), one(numbered("2", track("A", "", flac, 200)), numbered("2", track("B", "", flac, 200))), []model.Doubt{{Kind: model.DoubtUnread, Name: "02.mp3"}, same}},
 		"unread, not found":         {one(unread("02 Other.mp3")), one(numbered("2", track("A", "", flac, 200))), []model.Doubt{{Kind: model.DoubtUnread, Name: "02 Other.mp3"}, same}},
 		"other recording":           {one(track("A", "r", mp3, 200)), one(track("A", "s", flac, 200)), []model.Doubt{{Kind: model.DoubtOther, Name: "A"}}},
-		"a guest in the title":      {one(track("A (feat. Bo)", "", mp3, 200), track("B", "", mp3, 200)), one(track("A", "", flac, 200), track("B ft. Cy", "", flac, 200)), nil},
+		"a guest in the title":      {one(track("A (feat. Bo)", "", mp3, 200), track("B", "", mp3, 200)), one(track("A", "", flac, 200), track("B ft. Cy", "", flac, 200)), []model.Doubt{{Kind: model.DoubtOther, Name: "B"}}},
 		"one file looks lossy": {one(track("A", "", mp3, 200), track("B", "", mp3, 200), track("C", "", mp3, 200)),
 			model.AlbumCopy{Tracks: []model.Track{track("A", "", flac, 200), track("B", "", flac, 200), track("C", "", flac, 200)}, Cuts: []model.Cutoff{whole, cut, whole}},
 			[]model.Doubt{{Kind: model.DoubtFake, Name: "B"}}},

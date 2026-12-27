@@ -319,3 +319,24 @@ func empty(t *testing.T, path string) {
 		t.Fatal(err)
 	}
 }
+
+// A file with too little sound to tell casts no doubt beside measured ones.
+func TestReplaceQuietPiece(t *testing.T) {
+	a, folders, titles := betterWorld(t)
+	albumOf(t, a, folders, ".mp3", titles)
+	a.prep.UseSpectrum(&hush{})
+
+	if got := kindsOf(t, a); len(got) != 0 {
+		t.Errorf("doubts %v", got)
+	}
+}
+
+// hush hears nothing in the first file it is asked about.
+type hush struct{ asked atomic.Int32 }
+
+func (h *hush) Cutoff(context.Context, string, int, time.Duration) (model.Cutoff, error) {
+	if h.asked.Add(1) == 1 {
+		return model.Cutoff{}, nil
+	}
+	return wholeSound.found, nil
+}
