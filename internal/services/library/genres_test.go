@@ -87,3 +87,33 @@ func TestCompareGenreRules(t *testing.T) {
 		}
 	}
 }
+
+// A protection set after the preview holds in the run.
+func TestGenresKeptLater(t *testing.T) {
+	w := &trip{world: editable(t)}
+	w.library.UseRuns(repos.NewChanges(w.db), served(t))
+	w.audio(t, "Ann/Fog/1.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "GENRE": {"live"}})
+	w.audio(t, "Cy/Ice/1.flac", model.Tags{"ALBUM": {"Ice"}, "ALBUMARTIST": {"Cy"}, "GENRE": {"live"}})
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+	w.library.UseTags(settings.Tags{Genres: settings.Genres{Drop: []string{"live"}}})
+	before := testkit.Tree(t, w.folders[model.RootLibrary])[w.path("Ann/Fog/1.flac")]
+
+	if err := w.library.AskGenres(); err != nil {
+		t.Fatal(err)
+	}
+	preview := w.stage(t, library.StagePlanned)
+	if err := repos.NewAlbums(w.db).Keep("Ann/Fog", "GENRE"); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.library.AskRun(preview.ID); err != nil {
+		t.Fatal(err)
+	}
+	done := w.stage(t, library.StageDone)
+
+	if done.Done != 1 || len(done.Skipped) != 1 || done.Skipped[0].Folder != "Ann/Fog" {
+		t.Errorf("run: %d done, skipped %+v", done.Done, done.Skipped)
+	}
+	if testkit.Tree(t, w.folders[model.RootLibrary])[w.path("Ann/Fog/1.flac")] != before {
+		t.Error("the protected genre was written")
+	}
+}

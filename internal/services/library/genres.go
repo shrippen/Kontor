@@ -82,6 +82,20 @@ func (s *Service) AskGenres() error {
 	})
 }
 
+// unlessKept leaves out an album whose genre was protected since the preview.
+func (s *Service) unlessKept(folder string, do func() error) func() error {
+	return func() error {
+		kept, err := s.albums.Kept(folder)
+		if err != nil {
+			return err
+		}
+		if plan.KeepsGenre(kept) {
+			return ErrStale
+		}
+		return do()
+	}
+}
+
 // regenred is what the genre rules change of an album, by file.
 func regenred(entry model.Entry, rules plan.TagRules) map[string]model.Tags {
 	out := map[string]model.Tags{}
