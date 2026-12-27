@@ -22,7 +22,7 @@ const (
 	WarnJoins     Warning = "joins"     // the preview adds tracks to an album that is there
 	WarnLacking   Warning = "lacking"   // it lacks tracks of its release (E-09)
 	WarnReplaces  Warning = "replaces"  // the preview puts an album in the trash
-	WarnLoses     Warning = "loses"     // titles or quality would be lost by that (Z-11)
+	WarnLoses     Warning = "loses"     // titles or quality would be lost by that (Z-12)
 	WarnUnproven  Warning = "unproven"  // the new album is not shown to be better
 	WarnTaken     Warning = "taken"     // the folder it would take is there
 	WarnThere     Warning = "there"     // it is in the library already (E-10)
@@ -126,9 +126,10 @@ func (r Result) Warnings() (out []Warning) {
 	return slices.Compact(out)
 }
 
-// Loses says whether storing the preview would lose a title.
+// Loses says whether storing the preview would lose a title or quality, as the
+// warning of the row does.
 func (r Result) Loses() bool {
-	return slices.ContainsFunc(r.Doubts, func(d model.Doubt) bool { return d.Kind == model.DoubtLost })
+	return slices.ContainsFunc(r.Doubts, func(d model.Doubt) bool { return warningOf(d.Kind) == WarnLoses })
 }
 
 func warningOf(kind model.DoubtKind) Warning {

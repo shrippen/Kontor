@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"kontor/internal/drivers/ffmpeg"
@@ -35,16 +36,12 @@ func (p *Planner) UseJudge(judge Judge) { p.judge = judge }
 func (p *Planner) UseSpectrum(spectrum Spectrum) { p.spectrum = spectrum }
 
 // doubtsOf is why the wishes of an inbox folder are not proven to be a better
-// and whole copy of the album in old (Z-11).
+// and whole copy of the album in old (Z-12).
 func (p *Planner) doubtsOf(ctx context.Context, folder, old string, wishes []plan.Wish) ([]model.Doubt, error) {
 	if p.judge.Shortfalls == nil {
 		return []model.Doubt{{Kind: model.DoubtUnmeasured}}, nil
 	}
-	there, err := scan.Folder(p.folders, model.Place{Root: model.RootLibrary, Rel: old})
-	if err != nil {
-		return nil, err
-	}
-	cuts, err := p.albums.Cutoffs(model.CutRule{}, model.CutAll)
+	there, err := p.oldOf(ctx, old)
 	if err != nil {
 		return nil, err
 	}
@@ -59,11 +56,43 @@ func (p *Planner) doubtsOf(ctx context.Context, folder, old string, wishes []pla
 	if err != nil {
 		return nil, err
 	}
-	if next.Cuts, next.Unmeasured, err = p.measuredOf(ctx, next.Tracks); err != nil {
+	if next.Cuts, next.Unmeasured, err = p.measuredOf(ctx, wishes, next.Tracks); err != nil {
 		return nil, err
 	}
-	out := p.judge.Shortfalls(model.AlbumCopy{Tracks: there.Tracks, Cuts: cuts[old].Cuts}, next)
+	out := p.judge.Shortfalls(there, next)
 	return slices.Concat(out, broken), nil
+}
+
+// oldOf is the album that would go: what cannot be read or is not whole has a
+// Problem, and a suspicion the owner hid is left out.
+func (p *Planner) oldOf(ctx context.Context, folder string) (model.AlbumCopy, error) {
+	found, err := scan.AsFound(p.folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	if err != nil {
+		return model.AlbumCopy{}, err
+	}
+	for i, track := range found.Tracks {
+		if ctx.Err() != nil {
+			return model.AlbumCopy{}, ctx.Err()
+		}
+		if track.Problem != "" {
+			continue
+		}
+		// A file nobody can open is Unread beside its error.
+		what, _, err := scan.Check(p.folders, track.Place)
+		if what == model.Whole && err != nil {
+			return model.AlbumCopy{}, err
+		}
+		if what != model.Whole {
+			found.Tracks[i].Problem = string(what)
+		}
+	}
+
+	out := model.AlbumCopy{Tracks: found.Tracks}
+	cuts, err := p.albums.CutoffsOf(folder)
+	if !cuts.Hidden {
+		out.Cuts = cuts.Cuts
+	}
+	return out, err
 }
 
 // damagedOf are the files to come in that are not whole.
@@ -82,26 +111,27 @@ func (p *Planner) damagedOf(ctx context.Context, folder string, come []model.Tra
 }
 
 // measuredOf measures the highs of the files to come in that claim to keep all
-// of the sound; failed says that one could not be.
-func (p *Planner) measuredOf(ctx context.Context, come []model.Track) (cuts []model.Cutoff, failed bool, err error) {
-	for _, track := range come {
+// of the sound, a few at once; cuts stand as come does, empty where nothing
+// was measured. failed says that one could not be.
+func (p *Planner) measuredOf(ctx context.Context, wishes []plan.Wish, come []model.Track) (cuts []model.Cutoff, failed bool, err error) {
+	cuts = make([]model.Cutoff, len(come))
+	var broke atomic.Bool
+	err = p.each(ctx, wishes, func(ctx context.Context, i int, file string) error {
+		track := come[i]
 		if p.spectrum == nil || !p.judge.Measurable(track.Audio.Codec, track.Audio.SampleRate) {
-			continue
+			return nil
 		}
-		path, err := p.folders.Abs(track.Place)
-		if err != nil {
-			return nil, false, err
-		}
-		found, err := p.spectrum.Cutoff(ctx, path, track.Audio.SampleRate, track.Length)
+		found, err := p.spectrum.Cutoff(ctx, file, track.Audio.SampleRate, track.Length)
 		if ctx.Err() != nil {
-			return nil, false, ctx.Err()
+			return ctx.Err()
 		}
 		if err != nil && !errors.Is(err, ffmpeg.ErrPartial) {
 			slog.Warn("measure the highs", "file", track.Place, "err", err)
-			failed = true
-			continue
+			broke.Store(true)
+			return nil
 		}
-		cuts = append(cuts, found)
-	}
-	return cuts, failed, nil
+		cuts[i] = found
+		return nil
+	})
+	return cuts, broke.Load(), err
 }

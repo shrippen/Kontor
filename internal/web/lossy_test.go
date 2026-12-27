@@ -22,7 +22,7 @@ import (
 const lossySearch = `name="besser" value="1"`
 
 // Without a plugin the page lists the lossy albums and says what lacks; an
-// album is kept and brought back, from this site only (Z-11).
+// album is kept and brought back, from this site only (Z-12).
 func TestLossyPage(t *testing.T) {
 	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)
@@ -81,7 +81,7 @@ func TestLossyPagePlugin(t *testing.T) {
 }
 
 // The preview of a replacement that is not proven better says why, in both
-// languages, and the button says so too (Z-11).
+// languages, and the button says so too (Z-12).
 func TestInboxReplaceDoubts(t *testing.T) {
 	server, in, d, folders := replaceWorld(t)
 	watching(t, in)
@@ -90,8 +90,8 @@ func TestInboxReplaceDoubts(t *testing.T) {
 	pageHas(t, server, "Trotzdem einlagern") // once the watcher saw the library
 
 	for lang, want := range map[string][]string{
-		"de": {"Dabei geht etwas verloren", "Titel fehlt im neuen Album: &lt;One&gt;", "aus MP3 oder AAC gemacht", "Trotzdem einlagern", "verliert etwas"},
-		"en": {"Something would be lost", "Title missing from the new album: &lt;One&gt;", "made from MP3 or AAC", "Store anyway", "loses something"},
+		"de": {"Dabei geht etwas verloren", "Titel fehlt im neuen Album: &lt;One&gt;", "Two sieht aus MP3 oder AAC gemacht", "Trotzdem einlagern", "verliert etwas"},
+		"en": {"Something would be lost", "Title missing from the new album: &lt;One&gt;", "Two looks made from MP3 or AAC", "Store anyway", "loses something"},
 	} {
 		_, body := get(t, server, "/eingang", lang)
 		for _, w := range want {
@@ -147,7 +147,7 @@ func doubted(t *testing.T, d *sql.DB, folders files.Folders) {
 		t.Fatal(err)
 	}
 	planned = plan.Clear(planned, "preview/Sea", time.Now())
-	planned.Doubts = []model.Doubt{{Kind: model.DoubtLost, Name: "<One>"}, {Kind: model.DoubtFake}}
+	planned.Doubts = []model.Doubt{{Kind: model.DoubtLost, Name: "<One>"}, {Kind: model.DoubtFake, Name: "Two"}}
 	if _, err := changes.Preview(planned, model.OriginOwner); err != nil {
 		t.Fatal(err)
 	}

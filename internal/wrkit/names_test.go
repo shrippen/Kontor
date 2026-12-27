@@ -12,3 +12,15 @@ func TestTitleKey(t *testing.T) {
 		}
 	}
 }
+
+// Guests of a title are left out, other brackets stay.
+func TestBareTitle(t *testing.T) {
+	for title, want := range map[string]string{
+		"Fog (feat. Bo)": "Fog", "Fog [ft. Bo] (Live)": "Fog (Live)", "Fog featuring Bo": "Fog",
+		"A feat of arms": "A feat of arms", "Fog (Live)": "Fog (Live)", "(feat. Bo)": "(feat. Bo)",
+	} {
+		if got := BareTitle(title); got != want {
+			t.Errorf("%q: %q, want %q", title, got, want)
+		}
+	}
+}

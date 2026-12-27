@@ -6,7 +6,7 @@ import (
 	"kontor/internal/model"
 )
 
-// The albums a better copy could be fetched of (Z-11).
+// The albums a better copy could be fetched of (Z-12).
 const (
 	lossyPath = "/wartung/qualitaet"
 	lossyList = lossyPath + "#liste"

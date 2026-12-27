@@ -23,7 +23,7 @@ func (r *rig) better() fetch.Results {
 }
 
 // A search for a better copy leaves lossy hits out; the one taken is ordered
-// lossless and fetched although the library has the album (Z-11).
+// lossless and fetched although the library has the album (Z-12).
 func TestBetter(t *testing.T) {
 	r := newRig(t, "one")
 	r.write("one", "releases", lossyFog+","+fog)

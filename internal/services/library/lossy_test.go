@@ -11,7 +11,7 @@ import (
 )
 
 // The albums with lossy tracks are listed, the worst first, until the owner
-// keeps one (Z-11).
+// keeps one (Z-12).
 func TestLossy(t *testing.T) {
 	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)

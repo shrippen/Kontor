@@ -69,6 +69,12 @@ func (r *Albums) Cutoffs(rule model.CutRule, among model.CutFolders) (map[string
 	return r.measured(where, args)
 }
 
+// CutoffsOf are the measures of one folder.
+func (r *Albums) CutoffsOf(folder string) (model.FolderCuts, error) {
+	found, err := r.measured(" WHERE c.folder = ?", []any{folder})
+	return found[folder], err
+}
+
 // measured reads the measures the clause picks, and whether each folder is
 // hidden as it measures now.
 func (r *Albums) measured(where string, args []any) (map[string]model.FolderCuts, error) {

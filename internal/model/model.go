@@ -641,7 +641,7 @@ type CodecSum struct {
 	Rated    int // of them with a known bitrate
 }
 
-// Lossy is an album a better copy could be fetched of (Z-11).
+// Lossy is an album a better copy could be fetched of (Z-12).
 type Lossy struct {
 	Card    Card
 	Codec   string // of its lossy tracks, CodecMixed if they differ; "" if only Fake says so

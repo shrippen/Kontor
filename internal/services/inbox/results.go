@@ -28,7 +28,7 @@ type Result struct {
 	Album     string            // which album the preview is for
 	Replaces  string            // the library folder the preview puts in the trash (E-10), or ""
 	Joins     string            // the library folder the preview adds lacking tracks to (E-10), or ""
-	Doubts    []model.Doubt     // why that replacement is not proven better and whole (Z-11)
+	Doubts    []model.Doubt     // why that replacement is not proven better and whole (Z-12)
 	Computing bool              // a preview of it waits or runs
 	Queued    bool              // its import, move, trash or split waits or runs
 	Auto      bool              // it is in auto and sure: Kontor imports it by itself

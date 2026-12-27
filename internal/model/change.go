@@ -92,16 +92,17 @@ type Change struct {
 	Proposed bool
 	Spared   []string
 	// Doubts are why a replacement is not proven to be better and whole
-	// (Z-11); the owner decides.
+	// (Z-12); the owner decides.
 	Doubts []Doubt
 	Steps  []Step
 }
 
 // AlbumCopy is one copy of an album, as a replacement compares it.
 type AlbumCopy struct {
-	Tracks     []Track
-	Cuts       []Cutoff // where the highs of its lossless files stop
-	Unmeasured bool     // one of them could not be measured
+	Tracks []Track
+	Cuts   []Cutoff // where the highs of its lossless files stop; of the
+	// new copy one for each of Tracks, empty if not measured
+	Unmeasured bool // one of them could not be measured
 }
 
 // Doubt is one such reason.
@@ -118,8 +119,10 @@ const (
 	DoubtWorse      DoubtKind = "worse"      // a title comes in lesser quality
 	DoubtSame       DoubtKind = "same"       // no title is better
 	DoubtDamaged    DoubtKind = "damaged"    // a new file is not whole
-	DoubtFake       DoubtKind = "fake"       // the new files look made from lossy ones
+	DoubtFake       DoubtKind = "fake"       // a new file looks made from a lossy one
 	DoubtUnmeasured DoubtKind = "unmeasured" // nobody could measure whether they do
+	DoubtUnread     DoubtKind = "unread"     // an old file that cannot be read may be lacking
+	DoubtOther      DoubtKind = "other"      // a title may be another recording
 )
 
 // Preview is what says whether the planned import of a folder still holds.

@@ -36,7 +36,7 @@ type aim int
 
 const (
 	anyCopy    aim = iota
-	betterCopy     // lossless, of an album the library has (Z-11)
+	betterCopy     // lossless, of an album the library has (Z-12)
 )
 
 // Hit is one release a search found.

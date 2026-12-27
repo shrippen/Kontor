@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -82,7 +83,7 @@ func betterWorld(t *testing.T) (*app, files.Folders, []string) {
 	return a, folders, incoming(t, a)
 }
 
-// A replacement says why it is not proven better and whole (Z-11).
+// A replacement says why it is not proven better and whole (Z-12).
 func TestReplaceDoubts(t *testing.T) {
 	lost := model.Doubt{Kind: model.DoubtLost, Name: "Only here"}
 	for name, c := range map[string]struct {
@@ -97,7 +98,7 @@ func TestReplaceDoubts(t *testing.T) {
 		"another album": {old: ".mp3", sound: &wholeSound, titles: func([]string) []string { return []string{"Else", "Other"} },
 			want: []model.DoubtKind{model.DoubtLost, model.DoubtLost, model.DoubtSame}},
 		"just as good": {old: ".flac", sound: &wholeSound, want: []model.DoubtKind{model.DoubtSame}},
-		"fake FLAC":    {old: ".mp3", sound: &cutSound, want: []model.DoubtKind{model.DoubtFake}},
+		"fake FLAC":    {old: ".mp3", sound: &cutSound, want: []model.DoubtKind{model.DoubtFake, model.DoubtFake}},
 		"not measured": {old: ".mp3", want: []model.DoubtKind{model.DoubtUnmeasured}},
 		"damaged":      {old: ".mp3", sound: &wholeSound, broken: true, want: []model.DoubtKind{model.DoubtDamaged}},
 	} {
@@ -130,7 +131,7 @@ func TestReplaceDoubts(t *testing.T) {
 				t.Errorf("doubts %+v, want %v", stored.Doubts, c.want)
 			}
 			watching(t, a)
-			if r := resultOf(t, a, newFolder); !slices.Equal(r.Doubts, stored.Doubts) || r.Loses() != slices.Contains(c.want, model.DoubtLost) {
+			if r := resultOf(t, a, newFolder); !slices.Equal(r.Doubts, stored.Doubts) || r.Loses() != (slices.Contains(c.want, model.DoubtLost) || slices.Contains(c.want, model.DoubtDamaged)) {
 				t.Errorf("the page has %+v", r.Doubts)
 			}
 		})
@@ -201,6 +202,120 @@ func cutShort(t *testing.T, path string) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, data[:len(data)-200], 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An old album with a file that cannot be read, or is cut short, still gets
+// its preview; what it lacks by that counts for the new one (Z-12).
+func TestReplaceSpoiled(t *testing.T) {
+	for name, c := range map[string]struct {
+		old   string
+		spoil func(t *testing.T, dir string, titles []string)
+		want  []model.DoubtKind
+	}{
+		"empty, named as a new title": {".mp3", func(t *testing.T, dir string, titles []string) {
+			drop(t, filepath.Join(dir, "b.mp3"))
+			empty(t, filepath.Join(dir, "02 "+titles[1]+".mp3"))
+		}, nil},
+		"empty, of no new title": {".mp3", func(t *testing.T, dir string, _ []string) {
+			empty(t, filepath.Join(dir, "09 Only here.mp3"))
+		}, []model.DoubtKind{model.DoubtUnread}},
+		"cut short": {".flac", func(t *testing.T, dir string, _ []string) {
+			cutShort(t, filepath.Join(dir, "a.flac"))
+		}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, folders, titles := betterWorld(t)
+			albumOf(t, a, folders, c.old, titles)
+			c.spoil(t, filepath.Join(folders[model.RootLibrary], oldHome), titles)
+			a.prep.UseSpectrum(wholeSound)
+
+			if got := kindsOf(t, a); !slices.Equal(got, c.want) {
+				t.Errorf("doubts %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// A suspicion the owner hid does not make the new album better.
+func TestReplaceHiddenSuspicion(t *testing.T) {
+	a, folders, titles := betterWorld(t)
+	albumOf(t, a, folders, ".flac", titles)
+	a.prep.UseSpectrum(wholeSound)
+	for _, query := range []string{
+		`INSERT INTO cutoffs (folder, name, size, changed, hz, drop_db, rest_db)
+			SELECT folder, name, size, changed, 16000, 80, -80 FROM files WHERE folder = ?`,
+	} {
+		if _, err := a.db.Exec(query, oldHome); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := repos.NewAlbums(a.db).HideFake(oldHome); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := kindsOf(t, a), []model.DoubtKind{model.DoubtSame}; !slices.Equal(got, want) {
+		t.Errorf("doubts %v, want %v", got, want)
+	}
+}
+
+// The new files are measured a few at once, as they are for loudness.
+func TestReplaceMeasuresAtOnce(t *testing.T) {
+	a, folders, titles := betterWorld(t)
+	albumOf(t, a, folders, ".mp3", titles)
+	a.prep.UseSpectrum(&meeting{both: make(chan struct{})})
+
+	if got := kindsOf(t, a); len(got) != 0 {
+		t.Errorf("doubts %v: the files were measured one after the other", got)
+	}
+}
+
+// meeting measures only once a second measure runs beside the first.
+type meeting struct {
+	running atomic.Int32
+	both    chan struct{}
+}
+
+func (m *meeting) Cutoff(context.Context, string, int, time.Duration) (model.Cutoff, error) {
+	if m.running.Add(1) == 2 {
+		close(m.both)
+	}
+	select {
+	case <-m.both:
+		return wholeSound.found, nil
+	case <-time.After(5 * time.Second):
+		return model.Cutoff{}, errors.New("alone")
+	}
+}
+
+// kindsOf previews the replacement and names its doubts.
+func kindsOf(t *testing.T, a *app) (kinds []model.DoubtKind) {
+	t.Helper()
+	got, err := a.inbox.PreviewReplace(context.Background(), newFolder, testRelease)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := a.changes.Get(got.Change.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range stored.Doubts {
+		kinds = append(kinds, d.Kind)
+	}
+	return kinds
+}
+
+func drop(t *testing.T, path string) {
+	t.Helper()
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func empty(t *testing.T, path string) {
+	t.Helper()
+	if err := os.WriteFile(path, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
