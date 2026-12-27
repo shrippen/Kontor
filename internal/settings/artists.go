@@ -33,7 +33,7 @@ type ArtistLanguage struct {
 // Without a country a Latin name stays, it may be of a German artist.
 func DefaultArtistLanguage() ArtistLanguage {
 	out := ArtistLanguage{Default: model.NamesEnglish, Unknown: model.NamesScript, Countries: map[string]model.ArtistNames{}}
-	for _, country := range []string{"DE", "AT", "CH"} {
+	for _, country := range []string{"DE", "AT", "CH", "XG"} {
 		out.Countries[country] = model.NamesOriginal
 	}
 	for _, country := range []string{"US", "GB", "IE", "CA", "AU", "NZ"} {
@@ -105,8 +105,15 @@ func oldArtistLanguage(old string) error {
 		"or write artist_language: {default: %s, unknown: %s, countries: {}} for what %q did", old, now, now, old)
 }
 
+// formerStates are those MusicBrainz has that are no more: the GDR,
+// Czechoslovakia (XC, CS), the Soviet Union and Yugoslavia.
+var formerStates = []string{"XG", "XC", "CS", "SU", "YU"}
+
 // isCountry says whether code names a country, in capitals: "DE", not "UK".
 func isCountry(code string) bool {
+	if slices.Contains(formerStates, code) {
+		return true
+	}
 	region, err := language.ParseRegion(code)
 	return err == nil && len(code) == 2 && region.String() == code && region.IsCountry() && region.Canonicalize() == region
 }

@@ -73,3 +73,16 @@ func TestSaveArtistSection(t *testing.T) {
 		t.Errorf("without the line: %+v %v", section, err)
 	}
 }
+
+// MusicBrainz has states that are no more too; the GDR is German speaking.
+func TestLoadFormerStates(t *testing.T) {
+	set, err := load(t, artistFolders)
+	if err != nil || set.ArtistLanguage.For("XG") != model.NamesOriginal {
+		t.Errorf("XG: %v %v", set.ArtistLanguage.For("XG"), err)
+	}
+	for _, code := range []string{"XG", "XC", "SU", "YU", "CS"} {
+		if _, err := load(t, artistFolders+"artist_language: {countries: {"+code+": original}}\n"); err != nil {
+			t.Errorf("%s: %v", code, err)
+		}
+	}
+}

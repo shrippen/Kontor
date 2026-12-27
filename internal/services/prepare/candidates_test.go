@@ -2,8 +2,10 @@ package prepare
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"kontor/internal/drivers/musicbrainz"
@@ -62,5 +64,22 @@ func TestSourceTwin(t *testing.T) {
 	got, err := p.candidates(context.Background(), "prepare/Fog", "https://ann.bandcamp.com/album/fog", nil, model.Query{Artist: "Ann", Album: "Fog"}, AskAnew)
 	if err != nil || len(got) != 3 || got[0].Tracks != 7 || got[1].ReleaseID != "other" {
 		t.Errorf("%+v %v", got, err)
+	}
+}
+
+// A release may name its artist three ways: as credited, as MusicBrainz leads
+// and in English. A hit keeps all: the library may have the album under any.
+func TestCompletedAllNames(t *testing.T) {
+	release, err := wrkit.ParseRelease([]byte(`{"id":"new","title":"Nocturnes","artist-credit":[{"name":"Chopin","artist":{"id":"c","name":"Fryderyk Chopin","country":"PL",
+		"aliases":[{"locale":"en","type":"Artist name","primary":true,"name":"Frédéric Chopin"}]}}],"media":[{"tracks":[{"position":1,"title":"One"}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := fmt.Sprintf("%v", completed(model.Candidate{}, wrkit.NamedArtists(release, settings.DefaultArtistLanguage())))
+	for _, name := range []string{"Chopin", "Fryderyk Chopin", "Frédéric Chopin"} {
+		if !strings.Contains(got, name) {
+			t.Errorf("no %q: %s", name, got)
+		}
 	}
 }

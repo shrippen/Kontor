@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"slices"
+	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/change"
@@ -62,7 +63,11 @@ func nameOf(artist, title string) string {
 
 // namesOf are the names the library may have a release under.
 func namesOf(c model.Candidate) []string {
-	return []string{nameOf(c.Artist, c.Title), nameOf(c.OtherArtist, c.Title)}
+	out := []string{nameOf(c.Artist, c.Title), nameOf(c.OtherArtist, c.Title)}
+	for _, artist := range strings.Split(c.MoreArtists, "\n") {
+		out = append(out, nameOf(artist, c.Title))
+	}
+	return out
 }
 
 // named finds the folders of the albums with these names (nameOf).

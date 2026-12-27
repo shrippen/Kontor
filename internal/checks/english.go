@@ -3,6 +3,7 @@ package checks
 import (
 	"slices"
 	"strings"
+	"unicode"
 
 	"kontor/internal/model"
 	"kontor/internal/settings"
@@ -40,16 +41,25 @@ func HoldOriginals(fields []model.FieldDiff, release model.Release, rules settin
 	}
 }
 
-// takesBack says whether a row puts one of these names where Latin ones are.
-// The shown artist joins several, e.g. "久石譲 & 麻衣".
+// takesBack says whether a row puts one of these names in the place of a Latin
+// one. Each counts for itself: of "Joe Hisaishi & 麻衣" → "久石譲 & 麻衣" the
+// first is new and something Latin is gone.
 func takesBack(tag string, row model.DiffRow, foreign []string) bool {
-	if len(row.Is) == 0 || slices.ContainsFunc(row.Is, func(value string) bool { return !latin(value) }) {
-		return false
-	}
-	joined := tag == model.TagArtist || tag == model.TagAlbumArtist
-	return slices.ContainsFunc(row.Now, func(value string) bool {
-		return slices.ContainsFunc(foreign, func(name string) bool {
+	joined := tag == model.TagArtist || tag == model.TagAlbumArtist // several in one value
+	has := func(values []string, name string) bool {
+		return slices.ContainsFunc(values, func(value string) bool {
 			return value == name || joined && strings.Contains(value, name)
 		})
+	}
+	latinGone := slices.ContainsFunc(row.Is, func(value string) bool {
+		return hasLatin(value) && !has(row.Now, value)
 	})
+	return latinGone && slices.ContainsFunc(foreign, func(name string) bool {
+		return has(row.Now, name) && !has(row.Is, name)
+	})
+}
+
+// hasLatin says whether a name has a Latin letter.
+func hasLatin(name string) bool {
+	return strings.ContainsFunc(name, func(r rune) bool { return unicode.Is(unicode.Latin, r) })
 }

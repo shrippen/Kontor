@@ -170,12 +170,13 @@ lyrics_sources: [lrclib, lrcred, lrcmux, unison, genius, musixmatch]
 # A legal name never counts. unknown is for artists without a country;
 # countries replaces the preset below as a whole. ARTIST_CREDIT and
 # ALBUMARTIST_CREDIT always say what the release itself says. Albums already in
-# the library stay as they are; tracks that complete one follow its name. The
+# the library stay as they are; tracks that complete one follow its name. XG is
+# the former GDR. The
 # page "Maintenance → Artist names" tries and saves these rules.
 artist_language:
   default: en
   unknown: script
-  countries: {DE: original, AT: original, CH: original, US: script, GB: script, IE: script, CA: script, AU: script, NZ: script}
+  countries: {DE: original, AT: original, CH: original, XG: original, US: script, GB: script, IE: script, CA: script, AU: script, NZ: script}
 
 # On import, have ffmpeg decode each track once. Writes the loudness tags
 # (REPLAYGAIN_*, R128_* for Opus; other loudness tags of the file go).

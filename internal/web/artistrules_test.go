@@ -3,6 +3,7 @@ package web_test
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -75,13 +76,20 @@ func TestArtistRulesPage(t *testing.T) {
 	}
 	shows("/wartung/kuenstlernamen", "Sie gelten ab dem nächsten Start")
 
+	refusesNames(t, server, next, stamp[1])
+}
+
+// refusesNames keeps rules that do not work, and rules of a file changed since,
+// out.
+func refusesNames(t *testing.T, server *httptest.Server, next, stamp string) {
+	t.Helper()
 	for text, why := range map[string]string{"default: de": "default", "countries: {UK: en}": "UK", "en": "section now", "defualt: en": "defualt"} {
 		code, body := send(t, server.URL, tokens[server], "/wartung/kuenstlernamen", "", url.Values{"regeln": {text}})
 		if code != http.StatusOK || !strings.Contains(body, "So gehen die Regeln nicht") || !strings.Contains(body, why) {
 			t.Errorf("%q: %d %s", text, code, body)
 		}
 	}
-	code, body = send(t, server.URL, tokens[server], "/wartung/kuenstlernamen-speichern", "", url.Values{"regeln": {next}, "probiert": {next}, "stand": {stamp[1]}})
+	code, body := send(t, server.URL, tokens[server], "/wartung/kuenstlernamen-speichern", "", url.Values{"regeln": {next}, "probiert": {next}, "stand": {stamp}})
 	if code != http.StatusOK || !strings.Contains(body, "Nicht gespeichert") {
 		t.Errorf("outdated: %d %s", code, body)
 	}

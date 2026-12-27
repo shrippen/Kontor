@@ -265,6 +265,9 @@ type Candidate struct {
 	ReleaseID     string
 	Title, Artist string
 	OtherArtist   string // the name an import writes, if another: the library may have the album under either
+	// MoreArtists are further names the library may have it under, one a
+	// line; searches stored before lack them.
+	MoreArtists   string
 	Year          int
 	Country       string
 	Label         string
