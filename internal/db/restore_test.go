@@ -155,6 +155,11 @@ func TestRestoreHoldsOpenChanges(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	for _, state := range []string{"waiting", "running", "held"} {
+		if _, err := d.Exec("INSERT INTO downloads (plugin, ref, artist, title, barcode, tracks, url, quality, state, note, done, total, release_quality, folder, created, ended) VALUES ('', '', '', ?1, '', 0, '', '', ?1, '', 0, 0, '', '', 0, 0)", state); err != nil {
+			t.Fatal(err)
+		}
+	}
 	d.Close()
 
 	path := filepath.Join(dir, "kontor.db")
@@ -168,6 +173,9 @@ func TestRestoreHoldsOpenChanges(t *testing.T) {
 	defer d.Close()
 	if n := rowsOf(t, d, "meta WHERE name = '"+MetaResting+"'"); n != 1 {
 		t.Error("the program may take in albums by itself")
+	}
+	if n := rowsOf(t, d, "downloads WHERE state = 'paused' AND title IN ('waiting', 'running') OR state = 'held'"); n != 3 {
+		t.Error("downloads go on by themselves")
 	}
 	for title, want := range map[string]string{"running": "stuck", "reverting": "stuck", "applied": "applied", "planned": "planned"} {
 		var state, note string

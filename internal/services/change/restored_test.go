@@ -129,3 +129,81 @@ func (w world) undo(t *testing.T, id int64) {
 		t.Fatal(err)
 	}
 }
+
+// What a change made may have gone elsewhere since, with its folder: it ended all
+// the same, and nothing is taken back for that.
+func TestRestoredMovedSince(t *testing.T) {
+	music := func(plan func(world, *testing.T) model.Change) func(*testing.T) (world, model.Change) {
+		return func(t *testing.T) (world, model.Change) {
+			w := newWorld(t)
+			return w, plan(w, t)
+		}
+	}
+	for name, c := range map[string]struct {
+		folder string
+		made   func(t *testing.T) (world, model.Change)
+	}{
+		"an edit":             {editFolder, music(func(w world, t *testing.T) model.Change { return w.edited(t, ".flac") })},
+		"an import with text": {writtenFolder, music(world.plannedWrite)},
+		"a book": {bookFolder, func(t *testing.T) (world, model.Change) {
+			w := newShelf(t)
+			return w, w.plannedBook(t, readyBook)
+		}},
+		"a text": {bookFolder, func(t *testing.T) (world, model.Change) {
+			w := newShelf(t)
+			return w, w.rewriting(t)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, planned := c.made(t)
+			w.apply(t, planned.ID)
+			w.moved(t, c.folder, "Elsewhere")
+			w.forget(t, planned.ID)
+			before := w.snapshot(t)
+
+			if err := w.good().Repair(); err != nil {
+				t.Fatal(err)
+			}
+			if got := w.state(t, planned.ID); got != model.StateApplied {
+				t.Errorf("%s, want applied", got)
+			}
+			if _, err := w.good().Undo(planned.ID); err == nil {
+				t.Error("taken back")
+			}
+			if !w.snapshot(t).equal(before) {
+				t.Error("files moved")
+			}
+		})
+	}
+}
+
+// An edit that broke off stays for the owner, wherever it did.
+func TestRestoredEditHalf(t *testing.T) {
+	for at := 1; at < editSteps; at++ {
+		w := newWorld(t)
+		planned := w.edited(t, ".flac")
+		crash(t, func() { _ = w.service(w.failing(at, testkit.FailCrashBefore, nil)).Apply(planned.ID) })
+		w.forget(t, planned.ID)
+		if err := w.good().Repair(); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.state(t, planned.ID); got != model.StateStuck {
+			t.Errorf("at %d: %s, want stuck", at, got)
+		}
+	}
+}
+
+// What a step left half written goes, as after any crash.
+func TestRestoredLeavesNoHalf(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	before := w.snapshot(t)
+	crash(t, func() { _ = w.service(w.failing(0, testkit.FailCrashHalf, nil)).Apply(planned.ID) })
+	w.forget(t, planned.ID)
+	if err := w.good().Repair(); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.state(t, planned.ID); got != model.StateFailed || !w.snapshot(t).equal(before) {
+		t.Errorf("%s, %v", got, w.library(t))
+	}
+}

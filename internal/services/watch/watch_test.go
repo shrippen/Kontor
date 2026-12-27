@@ -105,13 +105,16 @@ func (o *outbox) Send(_ context.Context, title, text string) error {
 
 // getter keeps what it was asked to fetch, once it is ready.
 type getter struct {
-	ready  bool
-	down   bool
-	queued []string
-	store  *repos.Downloads
+	ready   bool
+	resting bool
+	down    bool
+	queued  []string
+	store   *repos.Downloads
 }
 
 func (g *getter) Ready() bool { return g.ready }
+
+func (g *getter) Resting() (bool, error) { return g.resting, nil }
 
 func (g *getter) Queue(artist, title string, quality model.Quality) (int64, error) {
 	if g.down {

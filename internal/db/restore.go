@@ -151,7 +151,8 @@ const MetaResting = "resting"
 // holdOpen keeps the program from acting on what the copy does not know. A change
 // at work when it was made ended since, so it is not gone on with: the files tell
 // how it ended (services/change). And what the owner took back since would be
-// taken in again by itself, so nothing is until he says so.
+// taken in again by itself, so nothing is until he says so. Downloads it had in
+// line may have come since: they wait for him.
 func holdOpen(path string) error {
 	d, err := sql.Open("sqlite3", (&url.URL{Scheme: "file", OmitHost: true, Path: path}).String())
 	if err != nil {
@@ -159,7 +160,17 @@ func holdOpen(path string) error {
 	}
 	_, held := d.Exec("INSERT OR REPLACE INTO meta (name, value) VALUES (?, '1')", MetaResting)
 	_, err = d.Exec("UPDATE changes SET state = ?, note = ? WHERE state IN (?, ?)", model.StateStuck, model.NoteRestored, model.StateRunning, model.StateReverting)
-	return errors.Join(held, err, d.Close())
+	return errors.Join(held, err, pauseDownloads(d), d.Close())
+}
+
+// pauseDownloads has those in line wait; an old copy may know none.
+func pauseDownloads(d *sql.DB) error {
+	var known bool
+	if err := d.QueryRow("SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = 'downloads')").Scan(&known); err != nil || !known {
+		return err
+	}
+	_, err := d.Exec("UPDATE downloads SET state = ? WHERE state IN (?, ?)", model.DownloadPaused, model.DownloadWaiting, model.DownloadRunning)
+	return err
 }
 
 // verify reads a whole copy and says whether it is a sound database of this
