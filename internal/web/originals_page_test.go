@@ -41,6 +41,8 @@ type originalsSite struct {
 	db      *sql.DB
 	folders files.Folders
 	history *jobs.Queue // takes changes back; not served yet
+	fixes   *jobs.Queue // of the originals
+	music   files.Folders
 }
 
 // waitingDecoder measures nothing until the test ends or the check is stopped.
@@ -90,10 +92,11 @@ func originalsPages(t *testing.T, decoder books.Decoder, mode writing, fill func
 	if mode == readWrite {
 		work(t, fixes)
 	}
-	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)), testkit.Folders(t), nil)
+	music := testkit.Folders(t)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), music, rules(t)), music, nil)
 	libraries[in][shelfName] = changes
 	keep(t, databases, server, d)
-	return originalsSite{server, service, d, folders, queues[in]}
+	return originalsSite{server, service, d, folders, queues[in], fixes, music}
 }
 
 // stored puts an original and its book into the catalogues, as long as each

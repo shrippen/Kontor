@@ -110,18 +110,22 @@ func (s *Service) Review() (Review, error) {
 	if err := s.readForPage(); err != nil {
 		return out, err
 	}
+
+	// The queues first: a job that ends meanwhile must not leave the page
+	// without its result.
+	moving := s.movingAll()
+	out.Checking, out.Refused = s.Checking(), s.backup.refused.Load()
+	out.Reading, out.ReadErr = s.reading()
 	matches, err := s.matched()
 	if err != nil {
 		return out, err
 	}
 
-	out.Checking, out.Refused = s.Checking(), s.backup.refused.Load()
 	out.CanCheck = s.backup.decoder != nil
 	out.CanMove = s.in != nil && s.in.Fixes.Serving()
-	out.Reading, out.ReadErr = s.reading()
 	out.Moving = map[string]bool{}
 	for _, one := range matches {
-		if s.moving(one.Name) {
+		if moving[one.Name] {
 			out.Moving[one.Name] = true
 		}
 		group := out.group(one)
