@@ -603,6 +603,7 @@ const (
 	HintTracks     HintKind = "tracks"     // tracks are missing
 	HintUnreadable HintKind = "unreadable" // a track cannot be read
 	HintDamaged    HintKind = "damaged"    // the sound of a file is not whole (Z-02)
+	HintFake       HintKind = "fake"       // lossless files that look made from a lossy one (Z-10)
 	HintCover      HintKind = "cover"      // no cover
 	HintYear       HintKind = "year"       // no year, or one before 1900
 	HintMixed      HintKind = "mixed"      // tracks in different formats
@@ -617,7 +618,22 @@ const (
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintCover, HintYear, HintMixed, HintNoID, HintLoudness, HintTwin, HintClash, HintBare, HintLyrics, HintPlain, HintNoLyrics}
+var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintFake, HintCover, HintYear, HintMixed, HintNoID, HintLoudness, HintTwin, HintClash, HintBare, HintLyrics, HintPlain, HintNoLyrics}
+
+// Cutoff is where the sound of a file stops in the highs, measured once. All 0:
+// there was not enough sound to tell. What it means, checks says.
+type Cutoff struct {
+	Hz   int     // the steepest fall from 10 kHz on
+	Drop float64 // how far the level falls there, dB
+	Rest float64 // the loudest band above, dB against the one below
+}
+
+// Fake is how many lossless titles of an album look as if made from a lossy
+// file.
+type Fake struct {
+	Suspect, Measured int
+	Hz                int // where the suspects end, in the middle
+}
 
 // Wanted is where the path rules want an album, as the scan found it.
 type Wanted struct {
@@ -654,6 +670,7 @@ type Hint struct {
 	Plain   Plain     // the plain lyrics, for HintPlain
 	Rule    string    // the special rule's condition, for HintRule
 	Damaged []Damaged // the files, for HintDamaged
+	Fake    Fake      // for HintFake
 }
 
 // NoValue is why a file that was measured gets no loudness of its own.

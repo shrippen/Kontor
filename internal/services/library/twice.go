@@ -196,7 +196,7 @@ func (s *Service) alikeAlbums() ([]twin, error) {
 	if err != nil {
 		return nil, err
 	}
-	damaged, err := s.albums.Damaged()
+	mark, err := s.marker()
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +204,7 @@ func (s *Service) alikeAlbums() ([]twin, error) {
 	for _, album := range parts {
 		one, err := s.twinOf(album, byFolder, tracks, sounds, shut)
 		if err == nil {
-			markDamaged(&one, damaged)
+			mark(&one)
 		}
 		if err != nil {
 			return nil, err
@@ -212,6 +212,22 @@ func (s *Service) alikeAlbums() ([]twin, error) {
 		out = append(out, one)
 	}
 	return out, nil
+}
+
+// marker notes on an album what the nightly runs found of its files.
+func (s *Service) marker() (func(*twin), error) {
+	damaged, err := s.albums.Damaged()
+	if err != nil {
+		return nil, err
+	}
+	cuts, err := s.albums.Cutoffs()
+	if err != nil {
+		return nil, err
+	}
+	return func(one *twin) {
+		markDamaged(one, damaged)
+		markDoubted(one, cuts)
+	}, nil
 }
 
 // spanOf finds what a removal of these folders takes. The folder above a disc
@@ -392,6 +408,15 @@ func markDamaged(one *twin, damaged map[string][]model.Damaged) {
 			}
 		}
 	}
+}
+
+// markDoubted notes an album that looks made from lossy files.
+func markDoubted(one *twin, cuts map[string][]model.Cutoff) {
+	var all []model.Cutoff
+	for _, folder := range one.folders {
+		all = append(all, cuts[folder]...)
+	}
+	_, one.release.Doubted = checks.Faked(all)
 }
 
 func songOf(song model.SongFile, sound int) checks.Song {

@@ -34,6 +34,7 @@ type upkeepData struct {
 	Halts    []books.Halt
 	Lanes    model.Shut // of the inbox, that nobody may look into
 	CanLoud  bool       // loudness can be recomputed now
+	Hidden   int        // albums taken off the list of the fakes
 	// Unfinished is the move that stopped before its last album.
 	Unfinished library.Unfinished
 	verdict
@@ -104,6 +105,10 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Findings = findings(model.HintKinds, byKind)
+	if data.Hidden, err = s.library.HiddenFakes(); err != nil {
+		s.fail(w, err)
+		return
+	}
 	if data.verdict, err = s.verdict(data.Music); err != nil {
 		s.fail(w, err)
 		return

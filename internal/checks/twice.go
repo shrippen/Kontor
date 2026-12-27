@@ -12,7 +12,8 @@ import (
 //	A {1 2 3}         B {1 2 3 4}       ─► A goes, B holds more
 //	A {1 2 3}         B {1 2 4}         ─► nothing: neither holds the other
 //
-// Which of two stays: the undamaged one, then the one that holds more, the complete one, lossless before
+// A lossless one that looks made from a lossy file leaves the choice to the
+// owner. Which of two stays: the undamaged one, then the one that holds more, the complete one, lossless before
 // lossy, more bits, then a studio album before a compilation; else the owner says,
 // also where the one to go has a title in a better version.
 // One that lies in a larger one of lesser quality, or a studio album in a larger
@@ -25,6 +26,7 @@ type Release struct {
 	Compilation bool
 	Barred      Bar  // why it takes no part, or ""
 	Damaged     bool // a file of it is known to be damaged
+	Doubted     bool // its lossless files look made from lossy ones (Z-10)
 }
 
 // Song is one audio file of a release.
@@ -297,6 +299,10 @@ func judge(a, b Release, aHolds, bHolds bool) (Why, int) {
 		if step.order == 0 {
 			continue
 		}
+		// Lossless only by its format: that does not beat a lossy one.
+		if ofSound(step.why) && doubted(a, b, step.order) {
+			return ByOwner, 0
+		}
 		// Both hold the same: one with a better version of a title does not go
 		// by itself.
 		if step.order > 0 && hasBetter(b, a) || step.order < 0 && hasBetter(a, b) {
@@ -305,6 +311,17 @@ func judge(a, b Release, aHolds, bHolds bool) (Why, int) {
 		return step.why, step.order
 	}
 	return ByOwner, 0
+}
+
+// ofSound says whether a step trusts what the format claims.
+func ofSound(why Why) bool { return why == ByLossless || why == ByDepth || why == ByRate }
+
+// doubted says whether the one order prefers is doubted and the other is not.
+func doubted(a, b Release, order int) bool {
+	if order < 0 {
+		a, b = b, a
+	}
+	return a.Doubted && !b.Doubted
 }
 
 // whole is 0 for an album its tags call incomplete.

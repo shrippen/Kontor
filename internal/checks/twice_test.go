@@ -117,3 +117,25 @@ func TestSparesBarred(t *testing.T) {
 		}
 	}
 }
+
+// A lossless release made from a lossy one does not beat a real lossy one by
+// its format.
+func TestSparesDoubted(t *testing.T) {
+	fake, mp3 := release("flac", 900, 1, 2), release("mp3", 320, 1, 2)
+	fake.Doubted = true
+	for name, in := range map[string][]Release{"first": {fake, mp3}, "second": {mp3, fake}} {
+		got, blocked := Spares(in)
+		if want := []Spare{{1, 0, ByOwner, true}}; !reflect.DeepEqual(got, want) || blocked != nil {
+			t.Error(name, got, blocked)
+		}
+	}
+	// Against a real lossless one nothing changes, and more still wins.
+	if got, _ := Spares([]Release{mp3, release("flac", 900, 1, 2)}); got[0].Why != ByLossless {
+		t.Error(got)
+	}
+	more := release("flac", 900, 1, 2, 3)
+	more.Doubted = true
+	if got, _ := Spares([]Release{release("flac", 900, 1, 2), more}); len(got) != 1 || got[0].Why != ByMore {
+		t.Error(got)
+	}
+}
