@@ -54,7 +54,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | `unknown` | Statt „nichts da“, solange die Musik nicht ganz bekannt ist | `.empty` |
 | `menu-item` | Menüpunkt mit Zahl | `.count` |
 | `looks` | Umschalter, wie eine Liste gezeigt wird: Cover oder Liste, einzeln oder nach Reihe | `.seg` |
-| `player` | Leiste unten, die beim Blättern weiterspielt; über dem Menü des Handys; unsichtbar, bis etwas spielt | `.bulk-bar.is-fixed`, `.btn`, `.range` |
+| `player` | Leiste unten, die beim Blättern weiterspielt; über dem Menü des Handys; unsichtbar, bis etwas spielt | `.player-bar`, `.btn`, `.range`, `.media-icon` |
 | `titled` | Cover, ohne Bild der Titel auf der Fläche | `.cover-title` |
 | `send` | Knopf eines Formulars, das eine Auswahl sofort abschickt; ohne JavaScript sichtbar | `.btn` |
 | `news-wall` | Neue Alben als Cover mit „Holen“ und „Ausblenden“ | `.cover-wall`, `.cover-cell` |

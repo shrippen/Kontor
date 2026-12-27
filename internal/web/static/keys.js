@@ -81,7 +81,7 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-    if (event.target.matches("input:not([type=checkbox]), textarea, select, [contenteditable]")) return;
+    if (event.target.matches("input:not([type=checkbox]):not([type=range]), textarea, select, [contenteditable]")) return;
     if (act(event)) event.preventDefault();
   }, { signal: window.pageSignal });
 })();

@@ -163,22 +163,8 @@ main:has(input[name=pick]:checked) .inbox-many{display:flex}
 .entry-result.detail-card{overflow:auto}
 /* The copy button of a long report stays at its head. */
 .report-text>.copy-btn{align-self:flex-start}
-/* What plays (player.js): the bar lies over the lower edge, above the menu of
-   a phone; --player-h, its height, keeps the page and its bars clear of it. */
+/* The button that plays a track stands beside its number (player.js); on a
+   phone it takes the number's place (.sr-only-sm). */
 .btn[data-play]{vertical-align:middle;margin-left:.4rem}
 td.num:has(>[data-play]){white-space:nowrap}
-.player{flex-wrap:wrap}
-.player-title{flex:1 1 10rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.player>.range{flex:3 1 14rem;min-width:0}.player .range-out{white-space:nowrap}
-:root:has(#player:not([hidden])) main{margin-bottom:var(--player-h,0px)}
-:root:has(#player:not([hidden])){scroll-padding-bottom:calc(var(--player-h,0px) + 1rem)}
-.bulk-bar.is-sticky{bottom:calc(var(--player-h,0px) + 1rem)}
-@media(max-width:640px){
-  /* A phone has room for one of them: the button takes the number's place,
-     which screen readers still read. */
-  td.num>[data-number]:has(+[data-play]:not([hidden])){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .btn[data-play]{margin:-.35rem 0}
-  .bulk-bar.player{bottom:calc(var(--h-l) + 2px + env(safe-area-inset-bottom,0px))}
-  .player>.player-title{flex:1 1 calc(100% - 4rem);order:-2}.player>[data-do=close]{order:-1}
-  :root:has(#player:not([hidden])){scroll-padding-bottom:calc(var(--h-l) + var(--player-h,0px) + 1rem + env(safe-area-inset-bottom,0px))}
-}
+@media(max-width:640px){.btn[data-play]{margin:-.35rem -.25rem}}

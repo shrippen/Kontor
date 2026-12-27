@@ -1,11 +1,13 @@
 package ffmpeg
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"os/exec"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -62,12 +64,35 @@ func (p *Player) Play(ctx context.Context, file string, from time.Duration, out 
 		"-ss", strconv.FormatFloat(from.Seconds(), 'f', 3, 64), "-i", "file:"+file,
 		"-map", "0:a:0", "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", playRate, "-ac", strconv.Itoa(mostChannels),
 		"-f", "mp3", "pipe:1")
-	cmd.Stdout = out
-	log, err := run(ctx, cmd)
+	log, err := stream(ctx, cmd, out)
 	if err != nil && ctx.Err() == nil {
 		return errors.Join(err, errors.New(log))
 	}
 	return ctx.Err()
+}
+
+// stream copies what cmd writes to out, to its last byte however slowly that
+// is taken, and then waits for cmd: stopWait must not run while a reader
+// pauses. Once ctx ends or out fails, cmd is killed, and what still holds its
+// output open gets stopWait. It returns what cmd wrote to stderr.
+func stream(ctx context.Context, cmd *exec.Cmd, out io.Writer) (string, error) {
+	var log bytes.Buffer
+	cmd.Stderr = &log
+	cmd.WaitDelay = stopWait
+
+	pipe, err := cmd.StdoutPipe()
+	if err == nil {
+		err = cmd.Start()
+	}
+	if err != nil {
+		return "", failure(ctx, err)
+	}
+	_, sent := io.Copy(out, pipe)
+	if sent != nil {
+		_ = cmd.Process.Kill() // nobody takes the rest
+	}
+	err = failure(ctx, cmd.Wait())
+	return strings.TrimSpace(log.String()), errors.Join(sent, err)
 }
 
 // take waits a moment for a slot.

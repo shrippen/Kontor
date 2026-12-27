@@ -119,3 +119,47 @@ func TestPlayStop(t *testing.T) {
 		t.Errorf("after stop: %v", err)
 	}
 }
+
+// pausing is a browser that stops reading for a while, then goes on.
+type pausing struct {
+	got    int
+	paused bool
+}
+
+func (p *pausing) Write(data []byte) (int, error) {
+	if !p.paused {
+		p.paused = true
+		time.Sleep(pause)
+	}
+	p.got += len(data)
+	return len(data), nil
+}
+
+// pause is longer than a killed ffmpeg may hold its output open.
+const pause = 2 * stopWait
+
+// Whoever pauses loses none of the sound, though ffmpeg has ended meanwhile.
+func TestPlayPausedReader(t *testing.T) {
+	const size = 80_000 // more than one read, the rest fits the pipe
+	p := NewPlayer(fake(t, "head -c "+strconv.Itoa(size)+" /dev/zero"))
+	out := &pausing{}
+	if err := p.Play(context.Background(), "/x.wma", 0, out); err != nil {
+		t.Errorf("err: %v", err)
+	}
+	if out.got != size {
+		t.Errorf("got %d of %d bytes", out.got, size)
+	}
+}
+
+// A child that keeps the output open does not keep a broken off play alive.
+func TestPlayChildHoldsOn(t *testing.T) {
+	p := NewPlayer(fake(t, "printf x; sleep 30 & wait"))
+	ctx, cancel := context.WithCancel(context.Background())
+	done := start(t, p, ctx)
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * stopWait):
+		t.Fatal("still playing")
+	}
+}

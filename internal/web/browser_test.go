@@ -3,7 +3,7 @@ package web_test
 import (
 	"bufio"
 	"encoding/json"
-	"io"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"kontor/internal/drivers/ffmpeg"
 )
 
 const (
@@ -21,34 +23,55 @@ const (
 	browserWait = 30 * time.Second
 	// phoneRow is the height a row of one line has at most, in px.
 	phoneRow = 60
-	// buttonAdds is how much wider than "Nr." a button may make its column.
-	buttonAdds = 8
 )
 
 // chromeTab drives a headless, muted Chromium over its debugging pipe: JSON
 // messages ended by a zero byte, so no further library is needed.
 type chromeTab struct {
 	t       *testing.T
-	in      io.Writer
+	in      *os.File
+	pipe    *os.File // what out reads
 	out     *bufio.Reader
 	session string
+	dead    bool // it no longer answers
 	sent    int
 	// errors are the script errors and policy violations of the pages.
 	errors []string
 }
 
-func openChrome(t *testing.T) *chromeTab {
+// demand skips the test if a program of the browser tests is missing. CI must
+// not: there it fails.
+func demand(t *testing.T) {
 	t.Helper()
-	program := ""
+	missing := ""
+	if _, err := exec.LookPath(ffmpeg.Program); err != nil {
+		missing = "no ffmpeg"
+	}
+	if chromium() == "" {
+		missing = "no Chromium"
+	}
+	if missing == "" {
+		return
+	}
+	if os.Getenv("CI") == "true" {
+		t.Fatal(missing)
+	}
+	t.Skip(missing)
+}
+
+// chromium is where the browser is, empty if there is none.
+func chromium() string {
 	for _, name := range []string{"chromium", "chromium-browser", "google-chrome"} {
 		if found, err := exec.LookPath(name); err == nil {
-			program = found
-			break
+			return found
 		}
 	}
-	if program == "" {
-		t.Skip("no Chromium")
-	}
+	return ""
+}
+
+func openChrome(t *testing.T) *chromeTab {
+	t.Helper()
+	program := chromium()
 	read, in, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -69,9 +92,13 @@ func openChrome(t *testing.T) *chromeTab {
 	}
 	read.Close()
 	write.Close()
-	b := &chromeTab{t: t, in: in, out: bufio.NewReader(out)}
+	b := &chromeTab{t: t, in: in, pipe: out, out: bufio.NewReader(out)}
 	t.Cleanup(func() {
-		b.call("Browser.close", nil)
+		if b.dead {
+			_ = cmd.Process.Kill()
+		} else {
+			b.call("Browser.close", nil)
+		}
 		done := make(chan error, 1)
 		go func() { done <- cmd.Wait() }()
 		select {
@@ -102,12 +129,19 @@ func (b *chromeTab) call(method string, params map[string]any) map[string]any {
 	if err != nil {
 		b.t.Fatal(err)
 	}
+	// A browser that neither reads nor answers must not hang the test.
+	end := time.Now().Add(browserWait)
+	if err := errors.Join(b.in.SetWriteDeadline(end), b.pipe.SetReadDeadline(end)); err != nil {
+		b.t.Fatal(err)
+	}
 	if _, err := b.in.Write(append(data, 0)); err != nil {
+		b.dead = true
 		b.t.Fatal(err)
 	}
 	for {
 		line, err := b.out.ReadBytes(0)
 		if err != nil {
+			b.dead = true
 			b.t.Fatalf("%s: %v", method, err)
 		}
 		var answer struct {
@@ -200,6 +234,7 @@ func (b *chromeTab) plays() {
 // TestPlayerInBrowser plays, moves around and back, and sends a form, all
 // without the page being loaded anew.
 func TestPlayerInBrowser(t *testing.T) {
+	demand(t)
 	server, _, dir := soundSite(t)
 	requests := counted(server)
 	b := openChrome(t)
@@ -320,7 +355,7 @@ func (b *chromeTab) oneLineRows(album string) {
 	wider := `(() => { const t = document.querySelector("main table"), w = () => t.querySelector("th").offsetWidth;
 		const shown = w(); t.querySelectorAll("[data-play]").forEach((b) => b.hidden = true);
 		const without = w(); t.querySelectorAll("[data-play]").forEach((b) => b.hidden = false); return shown - without })()`
-	if got, _ := b.eval(wider).(float64); got > buttonAdds {
+	if got, _ := b.eval(wider).(float64); got > 0 {
 		b.t.Errorf("the buttons widen the numbers by %v px", got)
 	}
 

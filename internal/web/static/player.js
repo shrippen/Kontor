@@ -8,17 +8,16 @@ const STORED = "kontor-player"; // what a reload shows again, paused
 const RESTART_S = 3; // "back" later than this starts the track anew
 const CUT_S = 5; // a converted track that ends this much early broke off
 // The inside of the bar; the labels come from the frame in the page.
-const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-bar.classList.add("bulk-bar", "is-fixed");
+const icon = (name) => `<span class="media-icon" data-icon="${name}"></span>`;
 bar.innerHTML = `
   <a class="player-title" data-title href="/"></a>
   <div class="btn-row">
-    <button type="button" class="btn btn-sm btn-icon" data-do="back">${icon("M7 5v14M19 5l-9 7 9 7z")}</button>
-    <button type="button" class="btn btn-accent btn-sm btn-icon" data-do="toggle" aria-keyshortcuts="p" title="P"><span data-icon="play">${icon("M8 5l11 7-11 7z")}</span><span data-icon="pause" hidden>${icon("M8 5v14M16 5v14")}</span></button>
-    <button type="button" class="btn btn-sm btn-icon" data-do="next">${icon("M17 5v14M5 5l9 7-9 7z")}</button>
+    <button type="button" class="btn btn-sm btn-icon" data-do="back">${icon("back")}</button>
+    <button type="button" class="btn btn-accent btn-sm btn-icon" data-do="toggle" aria-keyshortcuts="p" title="P">${icon("play")}<span class="media-icon" data-icon="pause" hidden></span></button>
+    <button type="button" class="btn btn-sm btn-icon" data-do="next">${icon("next")}</button>
   </div>
   <div class="range"><div class="range-row"><input type="range" min="0" step="1" value="0"><output class="range-out" aria-live="off"></output></div></div>
-  <button type="button" class="btn btn-quiet btn-sm btn-icon" data-do="close">${icon("M6 6l12 12M18 6L6 18")}</button>
+  <button type="button" class="btn btn-quiet btn-sm btn-icon player-close" data-do="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <span class="sub" role="status" data-status></span>
   <span class="sr-only" role="status" data-said></span>`;
 
@@ -171,12 +170,7 @@ function close() {
   sessionStorage.removeItem(STORED);
   if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
   document.getElementById("view").focus({ preventScroll: true });
-  for (const b of document.querySelectorAll("[data-play]")) {
-    b.classList.remove("btn-accent");
-    b.classList.add("btn-quiet");
-    sign(b, false);
-    b.closest("tr").removeAttribute("aria-current");
-  }
+  mark(false);
 }
 
 // explain finds out why a track does not play: the audio element does not
@@ -218,6 +212,8 @@ function save() {
 // offer shows the buttons of a page; without this script they are no use.
 function offer() {
   for (const b of document.querySelectorAll("[data-queue], [data-play]")) b.hidden = false;
+  // On a phone the button of a track takes the place of its number.
+  for (const n of document.querySelectorAll("[data-number]:has(+[data-play])")) n.classList.add("sr-only-sm");
   if (queue) paint();
 }
 
@@ -252,7 +248,8 @@ document.addEventListener("click", (event) => {
 
 // Signing out forgets what was played.
 addEventListener("submit", (event) => {
-  if (event.target.getAttribute("action") === bar.dataset.signout) close();
+  // The action may be written in full (absolute in swap.js).
+  if (new URL(event.target.getAttribute("action") ?? "", location.href).pathname === bar.dataset.signout) close();
 });
 
 if ("mediaSession" in navigator) {

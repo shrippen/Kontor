@@ -29,11 +29,19 @@ let shown = here();
 let swapped = false;
 let turn = 0; // of the latest visit; an older one is dropped
 let asking = null; // aborts the GET under way
-let posting = false;
+const sent = new WeakSet(); // forms under way; a swap brings new ones
 history.replaceState({ kontor: entry }, "", location.href);
 
 // As a reload, keeping the place on the page, for scripts that want one.
 window.kontorReload = () => (player.hidden ? location.reload() : visit(new URL(location.href), { keep: true }));
+
+// load has the browser load url. To an address that differs only in "#…" it
+// would jump instead, so that one is set and the page loaded anew.
+function load(url) {
+  if (path(url) !== here()) return location.assign(url);
+  history.replaceState(history.state, "", url.href);
+  location.reload();
+}
 
 // answer asks for url and follows where a redirect leads.
 async function answer(url, body, signal) {
@@ -67,7 +75,6 @@ async function visit(url, how) {
   const post = how.body !== undefined;
   asking?.abort(); // never a POST: the server may be at work
   asking = post ? null : new AbortController();
-  posting = posting || post;
   document.getElementById("view").setAttribute("aria-busy", "true");
 
   let got, next;
@@ -76,15 +83,13 @@ async function visit(url, how) {
     next = parse(got);
   } catch (e) {
     if (mine !== turn) return;
-    return post ? sorry("") : location.assign(url);
-  } finally {
-    if (post) posting = false;
+    return post ? sorry("") : load(url);
   }
   if (mine !== turn) return;
   if (next) return show(next, got, how, mine);
 
   // Not to be swapped in: loaded the normal way, if that sends no POST.
-  if (!post || got.moved) return location.assign(got.url);
+  if (!post || got.moved) return load(got.url);
   sorry(got.res.headers.get("Content-Type")?.startsWith("text/plain") ? got.text : "");
 }
 
@@ -242,8 +247,10 @@ addEventListener("submit", (event) => {
     url.search = fields;
     return visit(url, {});
   }
-  // A second click while the first is under way does nothing.
-  if (!posting) visit(url, { body: fields });
+  // A second click while the form is under way does nothing.
+  if (sent.has(form)) return;
+  sent.add(form);
+  visit(url, { body: fields }).finally(() => sent.delete(form));
 });
 
 addEventListener("popstate", (event) => {
