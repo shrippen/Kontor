@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -248,5 +249,87 @@ func TestKeepEarlier(t *testing.T) {
 		if got[0].ReleaseID != c.best || got[0].Tied {
 			t.Errorf("%s: %+v", name, got)
 		}
+	}
+}
+
+// searchAndPass is the owner's new search and the pass after it.
+func (w *waitWorld) searchAndPass(t *testing.T, folder string, now time.Time) {
+	t.Helper()
+	w.forget(t)
+	must(t, w.searchLocked(context.Background(), w.row(t, folder)))
+	w.pass(t, now)
+}
+
+// A search that was complete stands for itself: the tie of before ends once
+// the preference tells the editions apart, also when one of them is not loaded
+// any more.
+func TestTieEndsByWish(t *testing.T) {
+	w := twinWorld(t)
+	w.prefer = settings.PreferRelease{Date: settings.DateEarliest}
+	listed := []string{listedFerry}
+	for n := 1; n <= 7; n++ {
+		id := fmt.Sprintf("%d0000000-2222-3333-4444-555555555555", n)
+		date, country := "2018-05-04", "JP"
+		if n > 5 {
+			date = "2019"
+		}
+		if n <= 5 {
+			country = "FR"
+		}
+		if n == 7 {
+			country = "DE"
+		}
+		release := strings.Replace(w.answers["/release/"+ferry], ferry, id, 1)
+		w.answers["/release/"+id] = strings.NewReplacer(`"JP"`, `"`+country+`"`, `"2018-05-04"`, `"`+date+`"`).Replace(release)
+		listed = append(listed, fmt.Sprintf(`{"id":%q,"date":%q,"country":%q,"media":[{"track-count":2}]}`, id, date, country))
+	}
+	w.answers["/release"], w.group = `{"releases":[`+wideFerry+`]}`, strings.Join(listed, ",")
+	w.deafen() // no keys
+	w.files(t, "auto/Fer", 2, ferryTags("Night Ferry", "Test Duo"))
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+	if w.imported("auto/Fer") {
+		t.Fatal("imported at once")
+	}
+
+	w.prefer.Country = []string{"DE"}
+	w.deafen()
+	w.searchAndPass(t, "auto/Fer", now.Add(time.Hour))
+	if !w.imported("auto/Fer") {
+		t.Errorf("waits: %+v", w.row(t, "auto/Fer").Candidates)
+	}
+}
+
+// An edition MusicBrainz names no more ties with none.
+func TestTieEndsWithEdition(t *testing.T) {
+	w := twinWorld(t)
+	w.answers["/release"], w.group = `{"releases":[`+wideFerry+","+wideEdition+`]}`, listedBoth
+	w.files(t, "auto/Fer", 2, ferryTags("Night Ferry", "Test Duo"))
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+
+	w.answers["/release"], w.group = `{"releases":[`+wideFerry+`]}`, listedFerry
+	w.searchAndPass(t, "auto/Fer", now.Add(time.Hour))
+	if !w.imported("auto/Fer") {
+		t.Errorf("waits: %+v", w.row(t, "auto/Fer").Candidates)
+	}
+}
+
+// Guesses that tied, without keys for the sound, do not hold back the release
+// the names find later.
+func TestTieOfGuessesEnds(t *testing.T) {
+	w := twinWorld(t)
+	w.deafen()
+	w.wide = wideFerry + "," + wideEdition
+	release := strings.Replace(w.answers["/release/"+ferry], ferry, earlier, 1)
+	w.answers["/release/"+earlier] = release
+	w.files(t, "auto/Fer", 2, ferryTags("Night Ferry", "Test Duo"))
+	now := time.Now().Add(time.Minute)
+	w.pass(t, now)
+
+	w.answers["/release"] = `{"releases":[{"id":"` + earlier + `","title":"Night Ferry","track-count":2}]}`
+	w.searchAndPass(t, "auto/Fer", now.Add(time.Hour))
+	if !w.imported("auto/Fer") {
+		t.Errorf("waits: %+v", w.row(t, "auto/Fer").Candidates)
 	}
 }

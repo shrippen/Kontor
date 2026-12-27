@@ -19,43 +19,51 @@ import (
 // beside its hits: each costs a request.
 const mostEditions = 5
 
+// grouped is what the group of the best release adds to a search.
+type grouped struct {
+	more   []model.Candidate
+	beyond []model.Edition // left unloaded, the preferred first
+	failed bool            // it was to ask and did not answer for all
+}
+
 // choose puts the candidates for a folder in order, best first: by Rank, and
 // among those it holds equal by the owner's preference (E-07). The best one's
-// group is asked for editions the search did not return.
-func (p *Planner) choose(ctx context.Context, candidates []model.Candidate, tracks []model.Track, loaded map[string]model.Release, fresh Freshness) ([]model.Candidate, error) {
+// group is asked for editions the search did not return; ungrouped says that
+// this failed.
+func (p *Planner) choose(ctx context.Context, candidates []model.Candidate, tracks []model.Track, loaded map[string]model.Release, fresh Freshness) (out []model.Candidate, ungrouped bool, err error) {
 	Rank(candidates, len(tracks), p.rules.Sure)
 	if len(candidates) == 0 {
-		return candidates, nil
+		return candidates, false, nil
 	}
 	order := match.Prefer(tracks[0].Tags, p.rules.Prefer)
 
-	more, err := p.group(ctx, candidates, tracks, order, loaded, fresh)
+	group, err := p.group(ctx, candidates, tracks, order, loaded, fresh)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	candidates = append(candidates, more...)
-	p.settle(candidates, tracks, order, loaded)
-	return candidates, nil
+	candidates = append(candidates, group.more...)
+	p.settle(candidates, tracks, order, loaded, group.beyond)
+	return candidates, group.failed, nil
 }
 
 // group scores editions of the best candidate's release group that are not
 // among the candidates and have as many tracks as the folder, the preferred
 // ones first. Only for a best one that matches enough to be taken. A failure
 // costs these editions, not the search.
-func (p *Planner) group(ctx context.Context, candidates []model.Candidate, tracks []model.Track, order func(a, b model.Edition) int, loaded map[string]model.Release, fresh Freshness) ([]model.Candidate, error) {
+func (p *Planner) group(ctx context.Context, candidates []model.Candidate, tracks []model.Track, order func(a, b model.Edition) int, loaded map[string]model.Release, fresh Freshness) (grouped, error) {
 	best := candidates[0]
 	release, ok := loaded[best.ReleaseID]
 	if !ok || best.Wide || best.Untold || !match.Sure(best.Match, p.rules.Sure) {
-		return nil, nil
+		return grouped{}, nil
 	}
 	id := wrkit.Get(release.Tracks[0].Tags, model.TagReleaseGroupID)
 	if id == "" {
-		return nil, nil
+		return grouped{}, nil
 	}
 	editions, err := p.editions(ctx, id, fresh)
 	if err != nil {
 		slog.Warn("ask for the editions of a release group", "group", id, "err", err)
-		return nil, ctx.Err()
+		return grouped{failed: true}, ctx.Err()
 	}
 	confirmed(candidates, editions, len(tracks))
 
@@ -64,13 +72,14 @@ func (p *Planner) group(ctx context.Context, candidates []model.Candidate, track
 		return e.Tracks != len(tracks) || slices.ContainsFunc(candidates, known)
 	})
 	slices.SortStableFunc(editions, order)
-	more := make([]model.Candidate, 0, mostEditions)
-	for _, e := range editions[:min(mostEditions, len(editions))] {
+	asked := min(mostEditions, len(editions))
+	more := make([]model.Candidate, 0, asked)
+	for _, e := range editions[:asked] {
 		more = append(more, model.Candidate{ReleaseID: e.ID})
 	}
 	if err := p.score(ctx, tracks, more, fresh, loaded); err != nil {
 		slog.Warn("score the editions of a release group", "group", id, "err", err)
-		return nil, ctx.Err()
+		return grouped{failed: true}, ctx.Err()
 	}
 
 	// One that does not load has no name to show.
@@ -78,7 +87,7 @@ func (p *Planner) group(ctx context.Context, candidates []model.Candidate, track
 	for i, c := range more {
 		more[i] = described(c, loaded[c.ReleaseID].Tracks[0].Tags)
 	}
-	return more, nil
+	return grouped{more: more, beyond: editions[asked:]}, nil
 }
 
 // confirmed counts a guess of the wider search that the group names, with as
@@ -94,8 +103,9 @@ func confirmed(candidates []model.Candidate, editions []model.Edition, tracks in
 
 // settle orders the candidates, and marks the best ones Tied, sure or not, when
 // they are as good and as much preferred but written otherwise. Among those
-// written alike the smallest ID goes first.
-func (p *Planner) settle(candidates []model.Candidate, tracks []model.Track, order func(a, b model.Edition) int, loaded map[string]model.Release) {
+// written alike the smallest ID goes first. beyond are editions of the group
+// not loaded, the preferred first.
+func (p *Planner) settle(candidates []model.Candidate, tracks []model.Track, order func(a, b model.Edition) int, loaded map[string]model.Release, beyond []model.Edition) {
 	editions := map[string]model.Edition{}
 	for id, release := range loaded {
 		edition, err := musicbrainz.EditionOf(release)
@@ -116,7 +126,9 @@ func (p *Planner) settle(candidates []model.Candidate, tracks []model.Track, ord
 	}
 	top := candidates[:equal]
 	differs := func(c model.Candidate) bool { return !p.alike(tracks, loaded[top[0].ReleaseID], loaded[c.ReleaseID]) }
-	if !slices.ContainsFunc(top, differs) {
+	// One left unloaded that is preferred as much may be written otherwise.
+	unseen := len(beyond) > 0 && !top[0].BySource && order(beyond[0], editions[top[0].ReleaseID]) <= 0
+	if !unseen && !slices.ContainsFunc(top, differs) {
 		slices.SortStableFunc(top, func(a, b model.Candidate) int { return strings.Compare(a.ReleaseID, b.ReleaseID) })
 		return
 	}

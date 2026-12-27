@@ -20,6 +20,9 @@ type Seen struct {
 	Sound   model.Sound   // its sound (E-10)
 	Albums  []model.Group // the albums its files belong to (E-12)
 	Unheard bool          // see model.Found
+	// Ungrouped means the group of the best release was to ask for further
+	// editions and did not answer, or not for all of them.
+	Ungrouped bool
 }
 
 // AlbumsOf tells which albums the files of an inbox folder belong to.
@@ -90,7 +93,7 @@ func (p *Planner) Look(ctx context.Context, folder string, source string, unread
 		return nil, info, unnamed
 	}
 
-	if candidates, err = p.choose(ctx, candidates, found.Tracks, releases, fresh); err != nil {
+	if candidates, info.Ungrouped, err = p.choose(ctx, candidates, found.Tracks, releases, fresh); err != nil {
 		return nil, info, err
 	}
 	return candidates, info, nil

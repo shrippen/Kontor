@@ -5,58 +5,53 @@ import (
 	"slices"
 	"time"
 
-	"kontor/internal/match"
 	"kontor/internal/model"
 	"kontor/internal/services/prepare"
 )
 
-// keepEarlier holds on to what an earlier search of the same files found and
-// this one could not compare anew:
+// keepEarlier holds on to what an earlier search of the same files found, for
+// a search that is not complete; a complete one stands for itself. It is not
+// complete when
 //
-//	it could not hear ─► what was heard stays, among equals in the order of
-//	                     before, which holds the preference
-//	a tie             ─► its releases stay, Tied, until a search that hears
-//	                     compares all of them
+//	the group of the best release did not answer, or
+//	it could not hear although what was found before rests on the sound
 //
-// While a tie stays open the best one is Tied too: nothing is imported by
-// itself, the owner can always choose.
+// Then what was heard stays, and so do the releases of a tie that would be sure
+// without it, Tied, as is the best one: the owner chooses. Among equals the
+// order of before stays, which holds the preference.
 func keepEarlier(f *model.Found, before model.Found, candidates []model.Candidate, seen prepare.Seen, sure int) []model.Candidate {
-	if seen.Unheard {
+	byEar := func(c model.Candidate) bool { return c.ByFingerprint }
+	deaf := seen.Unheard && slices.ContainsFunc(before.Candidates, byEar)
+	if !deaf && !seen.Ungrouped {
+		return candidates
+	}
+	if deaf {
 		confirm(candidates, before.Candidates)
 	}
 
-	// A tie of releases that match poorly says nothing of the right one.
-	tied := func(old model.Candidate) bool { return old.Tied && match.Sure(old.Match, sure) }
-	lost, open := lostOf(before.Candidates, candidates, seen.Unheard, tied)
-	if seen.Unheard && slices.ContainsFunc(lost, func(c model.Candidate) bool { return c.ByFingerprint }) {
-		f.Problem = "" // only the names were missing
+	tied := func(c model.Candidate) bool {
+		return c.Tied && isHit(model.Found{Candidates: []model.Candidate{c}}, sure)
 	}
-	candidates = append(candidates, lost...)
+	open := slices.ContainsFunc(before.Candidates, tied)
+	for _, old := range before.Candidates {
+		heard := deaf && old.ByFingerprint
+		if placeOf(candidates, old.ReleaseID) < len(candidates) || !heard && !tied(old) {
+			continue
+		}
+		candidates = append(candidates, old)
+		if heard {
+			f.Problem = "" // only the names were missing
+		}
+	}
 
-	if seen.Unheard {
-		slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
-			return cmp.Compare(placeOf(before.Candidates, a.ReleaseID), placeOf(before.Candidates, b.ReleaseID))
-		})
-	}
+	slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
+		return cmp.Compare(placeOf(before.Candidates, a.ReleaseID), placeOf(before.Candidates, b.ReleaseID))
+	})
 	prepare.Rank(candidates, seen.Sound.Tracks, sure)
 	if open {
 		stayTied(candidates, before.Candidates, tied)
 	}
 	return candidates
-}
-
-// lostOf are the candidates of before that stay although the search now lacks
-// them: heard ones while it cannot hear, and tied ones. open says that a tie
-// of before was not compared anew.
-func lostOf(before, now []model.Candidate, deaf bool, tied func(model.Candidate) bool) (lost []model.Candidate, open bool) {
-	for _, old := range before {
-		missing := placeOf(now, old.ReleaseID) == len(now)
-		open = open || tied(old) && (missing || deaf)
-		if missing && (deaf && old.ByFingerprint || tied(old)) {
-			lost = append(lost, old)
-		}
-	}
-	return lost, open
 }
 
 // stayTied marks the best candidate and those tied before.

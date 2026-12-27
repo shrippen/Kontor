@@ -154,6 +154,29 @@ func TestTiedByTagRules(t *testing.T) {
 	}
 }
 
+// Editions left unloaded that are preferred as much as the best one leave it
+// open; those preferred less do not.
+func TestEditionsBeyond(t *testing.T) {
+	for name, later := range map[string]bool{"as much preferred": false, "preferred less": true} {
+		t.Run(name, func(t *testing.T) {
+			all := map[string]pressing{}
+			for n := 1; n <= 8; n++ {
+				e := pressing{"Fog", "2000", "DE"}
+				if later && n > 6 {
+					e.date = "2010"
+				}
+				all[fmt.Sprintf("%d0000000-0000-0000-0000-000000000000", n)] = e
+			}
+			hit := "10000000-0000-0000-0000-000000000000"
+			p, _ := editionsOf(t, all, []string{hit}, true, nil)
+			found, _, err := p.Look(context.Background(), "auto/Fog", "", nil, AskAnew)
+			if err != nil || len(found) != 1+mostEditions || found[0].Tied == later {
+				t.Errorf("%+v %v", found, err)
+			}
+		})
+	}
+}
+
 // The group of a best release that is not sure is not asked for.
 func TestEditionsUnasked(t *testing.T) {
 	p, asked := editionsOf(t, map[string]pressing{firstID: {"Another Name Entirely", "2000", "DE"}}, []string{firstID}, true, nil)
