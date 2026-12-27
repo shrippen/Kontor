@@ -27,6 +27,8 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
 @media(max-width:640px){.nav-links,.keys{display:none}}
 @media(min-width:641px) and (max-width:1000px){.nav-inner.is-wrap>.nav-links{order:1;flex:1 0 100%}}
 [data-item]{scroll-margin-top:5rem}
+/* What a key scrolls to stays above the menu of a phone. */
+@media(max-width:640px){html{scroll-padding-bottom:calc(var(--h-l) + 1rem + env(safe-area-inset-bottom,0px))}}
 tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .signin{max-width:22rem;margin:4rem auto}
 .scan-strip{max-width:var(--max-w-wide);margin:0 auto;padding:.8rem var(--gutter) 0;overflow-wrap:anywhere}

@@ -99,5 +99,11 @@ func (s *Service) Revised() ([]model.Revised, error) {
 // HideRevised hides the differences of an album until they change.
 func (s *Service) HideRevised(folder string) error { return s.albums.HideRevised(folder) }
 
+// HiddenRevised counts the albums whose differences are hidden.
+func (s *Service) HiddenRevised() (int, error) { return s.albums.HiddenRevised() }
+
+// ShowRevised brings all hidden differences back.
+func (s *Service) ShowRevised() error { return s.albums.ShowRevised() }
+
 // AskedRevised counts the albums that were compared, and all that can be.
 func (s *Service) AskedRevised() (done, all int, err error) { return s.albums.AskedRevised() }

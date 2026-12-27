@@ -21,7 +21,7 @@
 {{template "move-preview" (list $l .)}}
 {{else if eq .Stage "planned"}}
 {{if .Err}}<p class="callout callout-warn">{{t $l "history.refused" .Err}}</p>{{end}}
-{{if .Albums}}<p class="sub">{{t $l "edit.preview"}} {{many $l "many.albums" (len .Albums)}}{{with .Unchanged}} {{many $l "many.unchanged" .}}{{end}}</p>
+{{if .Albums}}<p class="sub">{{t $l "edit.preview"}} {{many $l "many.albums" .Changed}}{{with .Unchanged}} {{many $l "many.unchanged" .}}{{end}}</p>
 {{with .Moved}}<p class="callout callout-warn">{{many $l "many.moved" .}}</p>{{end}}
 <div class="table-wrap"><table class="table diff cards-sm"><thead><tr>{{template "diff-head" $l}}<th>{{t $l "tagrules.albums"}}</th></tr></thead><tbody>
   {{range .Top}}<tr>{{template "many-row" (list $l .Edited)}}<td data-label="{{t $l "tagrules.albums"}}">{{num $l .Albums}}</td></tr>{{end}}</tbody></table></div>
@@ -36,12 +36,12 @@
 {{template "beside-pages" (list $l (dict "Parts" .Parts "Back" .Before "More" .After))}}
 {{else}}{{if not .Err}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}{{end}}
 {{else}}
-<section class="callout{{if or .Err .Skipped (lt .Seen .Total)}} callout-warn{{end}}">
+<section class="callout{{if or .Err .Skipped .Stopped}} callout-warn{{end}}">
   <p>{{if eq .Purpose "back"}}{{t $l "many.back.sum" (num $l .Done) (num $l .Total)}}{{else if eq .Purpose "move"}}{{t $l "move.sum" (num $l .Done) (num $l .Total)}}{{else}}{{t $l "many.sum" (num $l .Done) (num $l .Total)}}{{end}}</p>
-  {{if .Err}}<p>{{t $l "history.refused" .Err}}</p>{{else if lt .Seen .Total}}<p>{{t $l "many.stopped"}}</p>{{end}}
+  {{if .Err}}<p>{{t $l "history.refused" .Err}}</p>{{else if .Stopped}}<p>{{t $l "many.stopped"}}</p>{{end}}
   {{if .Skipped}}<details class="fold" open><summary>{{t $l "care.fix.skipped" (num $l (len .Skipped))}}</summary>
     <ul class="reasons">{{range .Skipped}}{{template "left-out" (list $l .)}}{{end}}</ul></details>{{end}}
-  {{if and .Movable (ne .Purpose "back")}}<p>{{many $l "many.movable" (len .Movable)}}</p><form method="post" action="/umzug">{{range .Movable}}<input type="hidden" name="album" value="{{.}}">{{end}}<button class="btn btn-outline btn-sm">{{t $l "move.show"}}</button></form>{{end}}
+  {{if and .Movable (ne .Purpose "back")}}<p>{{many $l "many.movable" .Moved}}</p><form method="post" action="/umzug">{{range .Movable}}<input type="hidden" name="album" value="{{.}}">{{end}}<button class="btn btn-outline btn-sm">{{t $l "move.show"}}</button></form>{{end}}
   {{if and .StandsCount (ne .Purpose "back")}}<form method="post" action="/durchgang/zurueck"><input type="hidden" name="durchgang" value="{{.Run}}"><button class="btn btn-outline btn-sm">{{t $l "care.back.all" (num $l .StandsCount)}}</button></form>{{end}}
 </section>
 {{end}}

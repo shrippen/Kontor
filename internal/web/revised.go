@@ -9,6 +9,8 @@ import (
 // The page of the albums whose entry at MusicBrainz changed (Z-03).
 const revisedPath = "/wartung/eintraege"
 
+const revisedShow = revisedPath + "/einblenden"
+
 // changesShown is how many changes of an album show before the others fold.
 const changesShown = 3
 
@@ -18,7 +20,8 @@ type revisedData struct {
 	Asked int // of Known
 	Known int // albums with an entry
 
-	Sure bool // all of the music is known: the page may say nothing differs
+	Hidden int  // albums whose differences are hidden
+	Sure   bool // all of the music is known: the page may say nothing differs
 }
 
 // Rest is how many albums are not listed.
@@ -51,6 +54,10 @@ func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if data.Hidden, err = s.library.HiddenRevised(); err != nil {
+		s.fail(w, err)
+		return
+	}
 	data.Sure = gaps.Known()
 	s.render(w, r, "eintraege", "revised.title", data)
 }
@@ -60,6 +67,14 @@ func (s *server) hideRevised(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.library.HideRevised(r.PostFormValue(folderField)); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, revisedPath, http.StatusSeeOther)
+}
+
+func (s *server) showRevised(w http.ResponseWriter, r *http.Request) {
+	if err := s.library.ShowRevised(); err != nil {
 		s.fail(w, err)
 		return
 	}

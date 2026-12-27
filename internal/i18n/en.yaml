@@ -682,6 +682,9 @@ revised.sub: "Kontor asks MusicBrainz for each album of the library, at most eve
 revised.asked: "%s of %s albums with an entry compared"
 revised.count: "Albums that differ: %s"
 revised.none: "Where MusicBrainz says something else by now than your files shows up here. So far that is nowhere."
+revised.allhidden: "All differences are hidden."
+revised.hidden: "Albums with hidden differences: %s"
+revised.unhide: Bring back
 revised.now: New
 revised.gone: no longer there
 revised.tracks: "no."
@@ -1537,6 +1540,7 @@ many.back.sum: "Taken back: %s of %s albums."
 many.back.rest: "%s albums of this run are not taken back: it was not taken back to the end."
 many.back.rest.one: "1 album of this run is not taken back: it was not taken back to the end."
 many.back.go: "Take back the rest"
+many.back.count: "Albums still to be taken back: %s"
 many.back.warn: "Each album returns to how it was before the run. What you changed since stays, with the reason."
 many.why.changed: "changed since the preview"
 many.why.trash: "the old file is no longer in the trash"

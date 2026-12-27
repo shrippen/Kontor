@@ -139,3 +139,29 @@ func TestFolderSetgidLostWarns(t *testing.T) {
 		t.Errorf("log: %q", log)
 	}
 }
+
+// Without root a group Kontor is not in cannot be given. That is worth no
+// warning while the folder gets the same rights all the same; cut rights are
+// told. Any other failure of the disk is a warning.
+func TestFolderForeignGroup(t *testing.T) {
+	const notIn = "not in its group"
+	for _, c := range []struct {
+		mode  os.FileMode
+		err   error
+		warns bool
+		says  string
+	}{
+		{0o755, unix.EPERM, false, ""},
+		{0o770, unix.EPERM, true, notIn},
+		{0o775, unix.EPERM, true, notIn},
+		{0o755 | os.ModeSetgid, unix.EPERM, true, notIn},
+		{0o755, unix.EIO, true, "input/output error"},
+	} {
+		log := moveLogged(t, c.mode, func(_ string, w *apply.Writer) {
+			w.HookChown(func(string, int, int) error { return c.err })
+		})
+		if strings.Contains(log, "level=WARN") != c.warns || !strings.Contains(log, c.says) {
+			t.Errorf("%v, %v: log %q", c.mode, c.err, log)
+		}
+	}
+}

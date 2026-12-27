@@ -85,6 +85,19 @@ func (r *Albums) HideRevised(folder string) error {
 	return err
 }
 
+// HiddenRevised counts the albums that differ and are hidden.
+func (r *Albums) HiddenRevised() (n int, err error) {
+	err = r.db.QueryRow(`SELECT COUNT(*) FROM revised v JOIN albums a ON a.folder = v.folder
+		JOIN revised_hidden h ON h.folder = v.folder WHERE v.changes <> '[]' AND v.changes = h.changes`).Scan(&n)
+	return n, err
+}
+
+// ShowRevised puts all hidden differences back into Revised.
+func (r *Albums) ShowRevised() error {
+	_, err := r.db.Exec("DELETE FROM revised_hidden")
+	return err
+}
+
 // AskedRevised counts the albums that were compared, and all that can be.
 func (r *Albums) AskedRevised() (done, all int, err error) {
 	err = r.db.QueryRow("SELECT (SELECT COUNT(*) FROM revised WHERE asked > 0), (SELECT COUNT(*) FROM albums WHERE release_id <> '')").Scan(&done, &all)

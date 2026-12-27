@@ -5,9 +5,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +32,7 @@ type manyWorld struct {
 	moves  *repos.Changes
 }
 
-func manyAlbums(t *testing.T) manyWorld {
+func manyAlbums(t *testing.T, discs ...string) manyWorld {
 	t.Helper()
 	d := testkit.Database(t)
 	folders := testkit.Folders(t)
@@ -42,6 +44,13 @@ func manyAlbums(t *testing.T) manyWorld {
 	album("Ann/[2001] Fog", "Fog", "Pop", "L")
 	album("Ann/[2001] Rain", "Rain", "Rock", "L")
 	album("Ann/[2001] Snow", "Snow", "Jazz", "L")
+	for _, folder := range discs {
+		title := "Big" // of a disc beside another: "Big (Disc 1)"
+		if _, disc, ok := strings.Cut(folder, " (Disc "); ok {
+			title += " (Disc " + disc
+		}
+		album(folder, title, "Pop", "L")
+	}
 
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
 	server, in := serveInbox(t, d, lib, folders, nil)
@@ -207,4 +216,67 @@ func TestManyReadOnly(t *testing.T) {
 	if now := lib.Many(); now.Stage != library.StageNone {
 		t.Errorf("something was queued: %+v", now)
 	}
+}
+
+// An album on two discs counts as one, in what a run says after it (T-01).
+func TestManyAlbumsDiscs(t *testing.T) {
+	w := manyAlbums(t, "Ann/[2001] Big/CD1", "Ann/[2001] Big/CD2")
+	// Fog and both discs have the genre already.
+	inOrder(t, w.stageAfter(t, url.Values{"a.GENRE": {"Pop"}}), "2 Alben werden geändert.", "2 bleiben, wie sie sind.")
+
+	preview := w.stageAfter(t, url.Values{"a.ALBUMARTIST": {"Bo"}})
+	inOrder(t, preview, "4 Alben werden geändert.", "4 Alben gehörten dann in einen anderen Ordner")
+	if !strings.Contains(preview, `data-label="Alben">4</td>`) || strings.Contains(preview, `data-label="Alben">5</td>`) {
+		t.Error("the column counts folders:", preview)
+	}
+	done := w.write(t, preview)
+	inOrder(t, done, "Geschrieben: 4 von 4 Alben", "4 Alben gehören jetzt in einen anderen Ordner", "Alle dieses Durchgangs zurücknehmen (4)")
+
+	run := strconv.FormatInt(w.lib.Many().Run, 10)
+	_, ask := postBody(t, w.server, "/durchgang/zurueck", url.Values{"durchgang": {run}})
+	inOrder(t, ask, "Alben, die noch zurückzunehmen sind: 4")
+	if names := strings.Count(ask, `href="/verlauf/`); names != 4 {
+		t.Error("names in the question:", names)
+	}
+
+	// A library that is away breaks the taking back off: all albums stand.
+	mark, away := filepath.Join(w.dir, ".kontor-library"), filepath.Join(w.dir, "away")
+	if err := os.Rename(mark, away); err != nil {
+		t.Fatal(err)
+	}
+	postLocation(t, w.server, "/durchgang/zurueck", url.Values{"durchgang": {run}, "confirm": {"1"}})
+	broken := w.stage(t, library.StageDone)
+	inOrder(t, broken, "4 Alben dieses Durchgangs sind nicht zurückgenommen")
+	if err := os.Rename(away, mark); err != nil {
+		t.Fatal(err)
+	}
+	postLocation(t, w.server, "/durchgang/zurueck", url.Values{"durchgang": {run}, "confirm": {"1"}})
+	inOrder(t, w.stage(t, library.StageDone), "Zurückgenommen: 4 von 4 Alben")
+}
+
+// stageAfter sends the form and returns the page of the preview.
+func (w manyWorld) stageAfter(t *testing.T, change url.Values) string {
+	t.Helper()
+	w.send(t, change)
+	return w.stage(t, library.StagePlanned)
+}
+
+// Discs that lie beside each other are one album in every number of a page,
+// while a move still gets each of their folders. A move goes folder by folder,
+// and its page counts them so.
+func TestManyDiscsBeside(t *testing.T) {
+	w := manyAlbums(t, "Ann/[2001] Big (Disc 1)", "Ann/[2001] Big (Disc 2)")
+	preview := w.stageAfter(t, url.Values{"a.ALBUMARTIST": {"Bo"}})
+	inOrder(t, preview, "4 Alben werden geändert.", "4 Alben gehörten dann in einen anderen Ordner")
+	inOrder(t, w.write(t, preview), "Geschrieben: 4 von 4 Alben", "4 Alben gehören jetzt in einen anderen Ordner",
+		`value="Ann/[2001] Big (Disc 1)"`, `value="Ann/[2001] Big (Disc 2)"`, "zurücknehmen (4)")
+
+	postLocation(t, w.server, "/umzug", url.Values{"album": w.lib.Many().Movable})
+	moved := w.write(t, w.stage(t, library.StagePlanned))
+	inOrder(t, moved, "Umgezogen: 5 von 5 Alben", "zurücknehmen (5)")
+	run := strconv.FormatInt(w.lib.Many().Run, 10)
+	_, ask := postBody(t, w.server, "/durchgang/zurueck", url.Values{"durchgang": {run}})
+	inOrder(t, ask, "Alben, die noch zurückzunehmen sind: 5")
+	postLocation(t, w.server, "/durchgang/zurueck", url.Values{"durchgang": {run}, "confirm": {"1"}})
+	inOrder(t, w.stage(t, library.StageDone), "Zurückgenommen: 5 von 5 Alben")
 }
