@@ -168,7 +168,5 @@ main:has(input[name=pick]:checked) .inbox-many{display:flex}
 .btn[data-play]{vertical-align:middle;margin-left:.4rem}
 td.num:has(>[data-play]){white-space:nowrap}
 @media(max-width:640px){.btn[data-play]{margin:-.35rem -.25rem}}
-/* The search stays near the top, so that it does not jump as hits come; the
-   hits scroll, the field stays in sight. */
+/* The search stays near the top, so that it does not jump as hits come. */
 dialog.quick{margin-block:4vh auto}
-#quick-list{min-height:0;overflow:auto}

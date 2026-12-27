@@ -141,7 +141,7 @@ func matching(lang i18n.Lang, text string, links []quickLink) []quickHit {
 			found = append(found, quickHit{Name: name, Link: l.link})
 		}
 	}
-	return model.StartsFirst(found, quickCount, func(h quickHit) bool { return strings.HasPrefix(strings.ToLower(h.Name), lower) })
+	return model.Ranked(found, quickCount, func(h quickHit) bool { return strings.HasPrefix(strings.ToLower(h.Name), lower) })
 }
 
 // folderOr is the title of an album or book, or its folder if the tags give none.

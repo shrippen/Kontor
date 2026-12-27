@@ -40,7 +40,7 @@ func (s *Service) Quick(text string, count int) ([]Hit, error) {
 	})
 
 	typed := fold(text)
-	return model.StartsFirst(found, count, func(h Hit) bool {
+	return model.Ranked(found, count, func(h Hit) bool {
 		return strings.HasPrefix(fold(h.Title), typed) || slices.ContainsFunc(h.Authors, func(author string) bool { return strings.HasPrefix(fold(author), typed) })
 	}), nil
 }

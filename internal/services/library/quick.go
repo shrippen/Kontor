@@ -19,8 +19,9 @@ type Hits struct {
 }
 
 // Quick returns at most count albums and artists for what was typed, those
-// that begin with it first. Blank text finds nothing. It matches as the search
-// of the library's wall does.
+// that begin with it first; of the albums, those whose title does before those
+// whose artist does. Blank text finds nothing. It matches as the search of the
+// library's wall does.
 func (s *Service) Quick(text string, count int) (Hits, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -37,9 +38,10 @@ func (s *Service) Quick(text string, count int) (Hits, error) {
 
 	lower := strings.ToLower(text)
 	begins := func(name string) bool { return strings.HasPrefix(strings.ToLower(name), lower) }
-	albums := model.StartsFirst(Find(cards, Query{Text: text, Order: byArtist}), count,
-		func(c model.Card) bool { return begins(c.Title) || begins(c.Artist) })
-	artists := model.StartsFirst(artistsWith(credits, lower), count,
+	albums := model.Ranked(Find(cards, Query{Text: text, Order: byArtist}), count,
+		func(c model.Card) bool { return begins(c.Title) },
+		func(c model.Card) bool { return begins(c.Artist) })
+	artists := model.Ranked(artistsWith(credits, lower), count,
 		func(a ArtistHit) bool { return begins(a.Name) })
 	return Hits{Albums: albums, Artists: artists}, nil
 }

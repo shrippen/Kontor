@@ -23,9 +23,11 @@
 {{if ne .Page "anmelden"}}{{template "scan" .}}{{end}}
 <main id="view">{{template "page" .}}</main>
 {{if ne .Page "anmelden"}}<dialog class="dialog quick" id="quick" aria-label="{{t .Lang "quick.label"}}" data-lost="{{t .Lang "quick.lost"}}">
-  <label class="field"><span class="field-label">{{t .Lang "quick.label"}}</span><input class="input" id="quick-q" type="text" role="combobox" aria-expanded="false" aria-controls="quick-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" maxlength="200"></label>
+  <div class="palette">
+    <div class="q"><input class="input" id="quick-q" type="text" role="combobox" aria-label="{{t .Lang "quick.label"}}" placeholder="{{t .Lang "quick.label"}}" aria-expanded="false" aria-controls="quick-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" maxlength="200"></div>
+    <div class="l" id="quick-list" role="listbox" aria-label="{{t .Lang "quick.hits"}}" tabindex="-1"></div>
+  </div>
   <p class="field-hint" id="quick-said" role="status"></p>
-  <div class="stack" id="quick-list" role="listbox" tabindex="-1" aria-label="{{t .Lang "quick.hits"}}"></div>
   <div class="dialog-actions"><button type="button" class="btn btn-quiet btn-sm" data-quick-close>{{t .Lang "quick.close"}}</button></div>
 </dialog>{{end}}
 {{if ne .Page "anmelden"}}<script src="/static/keys.js" defer></script>{{end}}
