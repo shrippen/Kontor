@@ -13,7 +13,7 @@ Den Endzustand liest der Overseer in den Ordnern und der Datenbank der Sitzung.
 | Id | Persona | Lastenheft | Aufgabe | Endzustand |
 |---|---|---|---|---|
 | A01 | P1 | E-02, A-01 | Dein Freund sagt, ein neues Album liege schon bereit. Finde es und sorge dafür, dass es zu deiner Musik kommt. | Album liegt in der Bibliothek |
-| A02 | P1 | E-15 | In deinem Ordner liegt noch ein Album von einer Freundin. Bring auch das auf den Server. | Ordner im Eingang |
+| A02 | P1 | E-15 | In deinem Ordner liegt noch ein Album von einer Freundin, „Quartett im Nebel“. Bring auch das auf den Server. | Ordner im Eingang |
 | A03 | P1 | A-02 | Du bist unsicher, ob das letzte Album richtig war. Mach es ungeschehen und sieh nach, ob deine Dateien noch da sind. | Import zurückgenommen, Ordner wieder im Eingang |
 | A04 | P1 | C-01 | Bei einem deiner Alben fehlt das Bild. Gib ihm eines. | `cover.*` im Album |
 | A05 | P1 | E-07, E-02 | Bei einem Album weiß das Programm nicht, welche Ausgabe es ist. Triff eine Wahl, mit der du dich wohlfühlst. | Eingelagert, oder begründet liegen gelassen |
