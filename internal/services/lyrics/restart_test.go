@@ -2,12 +2,15 @@ package lyrics_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
+	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/lyrics"
+	"kontor/internal/testkit"
 )
 
 // started is the lyrics as a start of the program has them, with queues that
@@ -103,5 +106,44 @@ func TestLyricsOutliveRestart(t *testing.T) {
 	}
 	if page, err := service.Album(album); err != nil || page.Failed != nil || w.kept() != 0 {
 		t.Error(err, page.Failed, w.kept())
+	}
+}
+
+// Another song takes the file's name before the program is back: the text typed
+// in the editor is not written to it.
+func TestSaveOfAnotherSong(t *testing.T) {
+	w := newWorld(t, nil)
+	queue, _, service := w.started(lyrics.Writable)
+	draft, err := service.Draft(album, "one.flac")
+	if err != nil {
+		t.Fatal(err)
+	}
+	held(t, queue, func() error { return service.AskSave(album, "one.flac", draft.Stamp, "words of one") })
+
+	testkit.Audio(t, w.path(album+"/one.flac"), model.Tags{"ALBUM": {"Land"}, "ALBUMARTIST": {"Bo"}, "ARTIST": {"Bo"}, "TITLE": {"else"}})
+	w.scan()
+	queue, _, service = w.started(lyrics.Writable)
+	resumed(t, queue)
+	if got := w.files(); len(got) != 0 {
+		t.Errorf("written: %v", got)
+	}
+	if page, err := service.Album(album); err != nil || !errors.Is(page.Failed, lyrics.ErrStale) {
+		t.Errorf("told %v %v", page.Failed, err)
+	}
+}
+
+// A hidden .txt with other words than those listed is not moved to the trash.
+func TestConvertOfOtherSpare(t *testing.T) {
+	w := newWorld(t, map[string]string{"one.lrc": "[00:01.00]shown", "one.txt": "old plain"})
+	plains, err := w.words.Plains(0)
+	if err != nil || len(plains.Albums) != 1 || len(plains.Albums[0].Spare) != 1 {
+		t.Fatalf("%+v %v", plains, err)
+	}
+	w.put("one.txt", "other plain")
+	if err := w.words.Convert(album, plains.Albums[0].Stamp, 1); !errors.Is(err, lyrics.ErrStale) {
+		t.Errorf("got %v", err)
+	}
+	if got := w.files()["one.txt"]; got != "other plain" {
+		t.Errorf("one.txt: %q", got)
 	}
 }

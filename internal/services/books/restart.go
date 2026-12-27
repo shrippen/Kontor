@@ -23,6 +23,20 @@ type keptStore struct {
 	Shown string `json:"shown,omitempty"`
 }
 
+// keptLane is what is kept of a move to the other lane: where to, and the files
+// the book had at the click.
+type keptLane struct {
+	To   []byte `json:"to"`
+	Seen string `json:"seen"`
+}
+
+// keptRetire is what is kept of the move of one original: the book it became
+// and what stood for it at the click (Match.Seen).
+type keptRetire struct {
+	Book BookAt `json:"book"`
+	Seen string `json:"seen"`
+}
+
 // keptRun is what is kept of a run: the books to put right, or the changes to
 // take back. Folder names are bytes: they need not be UTF-8.
 type keptRun struct {
@@ -69,8 +83,21 @@ func (s *Service) previewWork(folder string, _ struct{}) func(context.Context) e
 	return func(ctx context.Context) error { return s.preview(ctx, folder, model.OriginOwner) }
 }
 
-func (s *Service) laneWork(folder string, to []byte) func(context.Context) error {
-	return func(ctx context.Context) error { return s.toLane(ctx, folder, string(to)) }
+// laneWork moves the book, if the folder still holds the one that was clicked.
+func (s *Service) laneWork(folder string, kept keptLane) func(context.Context) error {
+	return func(ctx context.Context) error {
+		book, err := s.in.Waiting.Get(folder)
+		if errors.Is(err, ErrNoBook) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if shown(filesOf(book)) != kept.Seen {
+			return errChanged
+		}
+		return s.toLane(ctx, folder, string(kept.To))
+	}
 }
 
 // storeWork takes in the book by its preview, if that is still the one the
@@ -100,8 +127,14 @@ func (s *Service) storeWork(folder string, kept keptStore) func(context.Context)
 	}
 }
 
-// retireAgain is the move of one original that came back.
-func (s *Service) retireAgain(name string, shown BookAt) func(context.Context) error {
+// retireKept moves one original, asked now.
+func (s *Service) retireKept(name string, kept keptRetire) func(context.Context) error {
+	return s.retireWork(name, kept.Book)
+}
+
+// retireAgain is the move of one original that came back: another original of
+// the name is left, as nobody clicked it.
+func (s *Service) retireAgain(name string, kept keptRetire) func(context.Context) error {
 	return func(ctx context.Context) error {
 		if s.backup == nil {
 			return ErrNoBackup
@@ -109,7 +142,15 @@ func (s *Service) retireAgain(name string, shown BookAt) func(context.Context) e
 		if err := s.readAgain(ctx); err != nil {
 			return err
 		}
-		return s.retireWork(name, shown)(ctx)
+		matches, err := s.matched()
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(matches, func(m Match) bool { return m.Name == name && m.Seen != kept.Seen }) {
+			s.backup.refused.Store(refusalOf(name, errDiffers))
+			return errDiffers
+		}
+		return s.retireKept(name, kept)(ctx)
 	}
 }
 

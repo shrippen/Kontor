@@ -107,10 +107,10 @@ func (s *Service) AskRetire(name string, shown BookAt) error {
 		return ErrNotReady
 	}
 	s.backup.refused.Store(nil)
-	return jobs.AddData(s.in.Fixes, askRetire, name, shown, s.retireWork)
+	return jobs.AddData(s.in.Fixes, askRetire, name, keptRetire{Book: shown, Seen: match.Seen}, s.retireKept)
 }
 
-// retireWork moves one original, asked now or before a restart.
+// retireWork moves one original.
 func (s *Service) retireWork(name string, shown BookAt) func(context.Context) error {
 	return func(ctx context.Context) error {
 		err := s.retire(ctx, name, shown, noRun)

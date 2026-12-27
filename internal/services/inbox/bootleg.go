@@ -77,13 +77,21 @@ func (s *Service) asRead(unit model.Found) (bootleg, bool) {
 	return read, ok && same(read.unit, unit)
 }
 
-// forget drops what was read, or could not be, of folders that are gone from
-// the inbox; one that cannot be seen now stays.
+// forget drops what was read, or could not be, and what was told of folders
+// that are gone from the inbox; one that cannot be seen now stays.
 func (s *Service) forget(current map[string]model.Found, shut model.ShutSet) {
 	gone := func(folder string) bool {
 		_, ok := current[folder]
 		return !ok && !shut.Touches(folder)
 	}
+
+	// Another album under the name later is not told of a kept ask.
+	s.dropped.Range(func(folder, _ any) bool {
+		if gone(folder.(string)) {
+			s.dropped.Delete(folder)
+		}
+		return true
+	})
 
 	s.bootlegs.mu.Lock()
 	defer s.bootlegs.mu.Unlock()

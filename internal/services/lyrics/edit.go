@@ -160,7 +160,15 @@ func (s *Service) AskSave(folder, name, stamp, text string) error {
 	case checked.Empty:
 		return ErrEmpty
 	}
-	saved := &savedText{Name: []byte(name), Stamp: stamp, Text: checked.Result}
+	entry, err := s.parts.Albums.Entry(folder)
+	if err != nil {
+		return err
+	}
+	track, ok := trackOf(entry, name)
+	if !ok {
+		return ErrNoTrack
+	}
+	saved := &savedText{Name: []byte(name), Song: queryOf(entry.Album, track), Stamp: stamp, Text: checked.Result}
 	return jobs.AddData(s.parts.Queue, runWrite, folder, written{Saved: saved}, s.writeWork)
 }
 

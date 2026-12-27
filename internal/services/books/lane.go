@@ -85,7 +85,12 @@ func (s *Service) AskLane(folder, lane string) error {
 	if err != nil {
 		return err
 	}
-	return jobs.AddData(s.in.Queue, askLane, folder, []byte(to), s.laneWork)
+	found, err := s.Arrival(folder)
+	if err != nil {
+		return err
+	}
+	kept := keptLane{To: []byte(to), Seen: shown(filesOf(found.WaitingBook))}
+	return jobs.AddData(s.in.Queue, askLane, folder, kept, s.laneWork)
 }
 
 // toLane moves every file of a book, if they are those listed. What the owner
