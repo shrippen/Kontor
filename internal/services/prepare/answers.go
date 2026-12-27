@@ -20,6 +20,7 @@ import (
 const (
 	serviceRelease = model.AnswersRelease
 	serviceSearch  = "musicbrainz search 1"
+	serviceGroup   = "musicbrainz editions 1"
 	serviceAddress = "musicbrainz address 1"
 	serviceGenres  = "lastfm genres 1"
 	serviceHeard   = "acoustid 2"
@@ -179,6 +180,16 @@ func (p *Planner) linked(ctx context.Context, address string, fresh Freshness) (
 	q := question{service: serviceAddress, request: address, fresh: fresh}
 	out, _, err := recall(ctx, p.memory, q, func() ([]model.Candidate, bool, error) {
 		out, err := p.mb.ByAddress(ctx, address)
+		return out, len(out) > 0, err
+	})
+	return out, err
+}
+
+// editions is the client's Editions, from memory if fresh allows.
+func (p *Planner) editions(ctx context.Context, group string, fresh Freshness) ([]model.Edition, error) {
+	q := question{service: serviceGroup, request: group, fresh: fresh}
+	out, _, err := recall(ctx, p.memory, q, func() ([]model.Edition, bool, error) {
+		out, err := p.mb.Editions(ctx, group)
 		return out, len(out) > 0, err
 	})
 	return out, err

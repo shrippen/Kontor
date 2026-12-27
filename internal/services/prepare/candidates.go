@@ -35,6 +35,9 @@ func (p *Planner) candidates(ctx context.Context, folder string, source string, 
 		if err != nil {
 			return nil, err
 		}
+		for i := range out {
+			out[i].BySource = true
+		}
 	}
 	if strings.TrimSpace(query.Artist) == "" || strings.TrimSpace(query.Album) == "" {
 		if len(out) == 0 {
@@ -55,6 +58,7 @@ func (p *Planner) candidates(ctx context.Context, folder string, source string, 
 			out = append(out, c)
 			continue
 		}
+		c.BySource = out[at].BySource
 		out[at] = c
 	}
 	return out, nil

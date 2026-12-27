@@ -51,7 +51,7 @@ type prints struct {
 // the scored candidates lack, scored like those. None when one of them is
 // sure already or the folder is a bootleg or too large. unheard says the sound
 // could not be asked about: the search goes on without, and comes again.
-func (p *Planner) heardCandidates(ctx context.Context, folder string, tracks []model.Track, query model.Query, scored []model.Candidate, fresh Freshness) (found []model.Candidate, unheard bool, err error) {
+func (p *Planner) heardCandidates(ctx context.Context, folder string, tracks []model.Track, query model.Query, scored []model.Candidate, fresh Freshness, loaded map[string]model.Release) (found []model.Candidate, unheard bool, err error) {
 	sure := func(c model.Candidate) bool { return SureOne(c, p.rules.Sure) }
 	if IsBootleg(folder) || len(tracks) > mostPrinted || slices.ContainsFunc(scored, sure) {
 		return nil, false, nil
@@ -78,7 +78,7 @@ func (p *Planner) heardCandidates(ctx context.Context, folder string, tracks []m
 		}
 		out = append(out, model.Candidate{ReleaseID: id, ByFingerprint: true, Untold: untold})
 	}
-	if err := p.score(ctx, tracks, out, fresh, map[string]model.Release{}); err != nil {
+	if err := p.score(ctx, tracks, out, fresh, loaded); err != nil {
 		return nil, false, err
 	}
 	// One that does not load has no name to show.
