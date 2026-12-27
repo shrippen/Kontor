@@ -1,6 +1,7 @@
 package library_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 )
 
@@ -165,5 +167,44 @@ func TestMisplacedAfterUndo(t *testing.T) {
 			t.Fatalf("wanted %q, want %q", w.rows(t, "SELECT folder, path, rule FROM wanted ORDER BY folder"), before)
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+// A change that ends while the proposals are worked out, maybe too late to be
+// seen, has them worked out once more.
+func TestMisplacedWhileWorkedOut(t *testing.T) {
+	w := collection(t)
+	queue := served(t)
+	w.library.UseJobs(queue, func() (int64, error) { return 0, nil })
+	w.changes.OnApplied(w.library.Changed)
+	const all = "SELECT folder, path, rule FROM wanted ORDER BY folder"
+	before := w.rows(t, all)
+	done := w.move(t)
+	stand, err := w.library.Stands(done.Run)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Stands for one that has read what there is.
+	begun, end := make(chan struct{}), make(chan struct{})
+	job := jobs.Job{Kind: "library.wanted", Run: func(context.Context) error { close(begun); <-end; return nil }}
+	if err := queue.Add(job); err != nil {
+		t.Fatal(err)
+	}
+	<-begun
+	for _, made := range stand {
+		if _, err := w.changes.Undo(made.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(queue.List()); n != 2 {
+		t.Errorf("%d jobs, want the one that runs and one more", n)
+	}
+	close(end)
+
+	for deadline := time.Now().Add(5 * time.Second); !slices.Equal(w.rows(t, all), before); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("wanted %q, want %q", w.rows(t, all), before)
+		}
 	}
 }

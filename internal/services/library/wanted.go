@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 
 	"kontor/internal/services/jobs"
@@ -29,7 +30,11 @@ type wanting struct {
 // (change.OnApplied). It does not block.
 func (s *Service) Changed([]string) {
 	queue := s.shown.queue
-	if queue == nil || s.running() || queue.Busy(runWanted, "") {
+	if queue == nil || s.running() {
+		return
+	}
+	// One that waits will see this change; one that runs may have read before it.
+	if slices.ContainsFunc(queue.List(), func(one jobs.Listed) bool { return one.Kind == runWanted && !one.Running }) {
 		return
 	}
 	job := jobs.Job{Kind: runWanted, Run: func(context.Context) error {
