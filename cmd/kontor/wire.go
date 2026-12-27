@@ -201,7 +201,7 @@ func open() (*app, error) {
 	artists.UseJobs(follows)
 	useLoudness(lib, set, rules.Tags, measures)
 	usePrinter(lib)
-	useSound(lib)
+	useEars(lib)
 	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
 
 	out := &app{
@@ -500,8 +500,9 @@ func usePrinter(lib *library.Service) {
 	lib.UseRatings(audio.Rated)
 }
 
-// useSound hands over what needs ffmpeg for the sound itself.
-func useSound(lib *library.Service) {
+// useEars hands over what listens to the files: the player and the measure of
+// the highs.
+func useEars(lib *library.Service) {
 	usePlayer(lib)
 	useSpectrum(lib)
 }
