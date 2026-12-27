@@ -1,12 +1,15 @@
 package change_test
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"kontor/internal/model"
+	"kontor/internal/plan"
+	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
@@ -205,5 +208,108 @@ func TestRestoredLeavesNoHalf(t *testing.T) {
 	}
 	if got := w.state(t, planned.ID); got != model.StateFailed || !w.snapshot(t).equal(before) {
 		t.Errorf("%s, %v", got, w.library(t))
+	}
+}
+
+// An album replaced by the same recording looks as the new one: only what is in
+// the trash tells them apart, and the button must not clear the library.
+func TestRestoredSameRecording(t *testing.T) {
+	for name, c := range map[string]struct {
+		since func(t *testing.T, w world, id int64)
+		want  model.ChangeState
+	}{
+		"never begun": {func(*testing.T, world, int64) {}, model.StateFailed},
+		"ended":       {func(t *testing.T, w world, id int64) { w.apply(t, id) }, model.StateApplied},
+		"taken back": {func(t *testing.T, w world, id int64) {
+			w.apply(t, id)
+			w.undo(t, id)
+		}, model.StateFailed},
+		"taken back, trash emptied": {func(t *testing.T, w world, id int64) {
+			w.apply(t, id)
+			w.undo(t, id)
+			trash := w.folders[model.RootTrash]
+			if err := errors.Join(os.RemoveAll(trash), os.Mkdir(trash, 0o755)); err != nil {
+				t.Fatal(err)
+			}
+		}, model.StateFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			first, err := w.good().Preview(w.imported(t, ".flac", "new", newFolder, true, model.ImagesKeep), model.OriginOwner)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.apply(t, first.ID)
+			w.catalogue(t, newFolder)
+			planned, err := plan.Replace(w.imported(t, ".flac", "new", newFolder, true, model.ImagesKeep), newFolder, w.held(t, newFolder), replaceTime)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if planned, err = w.good().Preview(planned, model.OriginOwner); err != nil {
+				t.Fatal(err)
+			}
+
+			c.since(t, w, planned.ID)
+			w.forget(t, planned.ID)
+			if err := w.good().Repair(); err != nil {
+				t.Fatal(err)
+			}
+			if got := w.state(t, planned.ID); got != c.want {
+				t.Errorf("%s, want %s", got, c.want)
+			}
+		})
+	}
+}
+
+// While the disk of the originals is away nothing is said of a change there.
+func TestRestoredBackupAway(t *testing.T) {
+	w := newShelf(t)
+	w.folders[model.RootBackup] = filepath.Join(t.TempDir(), "backup")
+	for _, name := range []string{"1", "2", "3"} {
+		w.keep(t, "Fog/"+name+".mp3", name)
+	}
+	planned := w.retirement(t, "Fog")
+	crash(t, func() { _ = w.service(w.failing(1, testkit.FailCrashBefore, nil)).Apply(planned.ID) })
+	w.forget(t, planned.ID)
+
+	backup := w.folders[model.RootBackup]
+	if err := errors.Join(os.Rename(backup, backup+".away"), os.Mkdir(backup, 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.good().Repair(); err == nil {
+		t.Error("the missing disk is not told")
+	}
+	if got := w.state(t, planned.ID); got != model.StateStuck {
+		t.Errorf("%s, want stuck", got)
+	}
+}
+
+// One file of a folder moved within it, then gone: the other still waits.
+func TestRestoredMoveWithin(t *testing.T) {
+	w := newWorld(t)
+	at := func(name string) model.Place { return model.Place{Root: model.RootLibrary, Rel: "A/" + name} }
+	planned := model.Change{Kind: model.ChangeMove, Title: "A", Folder: "A", State: model.StatePlanned}
+	for _, name := range []string{"1", "2", "3"} {
+		w.write(t, "../library/A/"+name, name)
+		planned.Steps = append(planned.Steps, model.Step{Kind: model.StepMove, From: at(name), To: at("new " + name), FromSum: model.ContentSum(name)})
+	}
+	id, err := repos.NewChanges(w.db).Add(planned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"1", "2"} {
+		if err := os.Rename(w.path(at(name)), w.path(at("new "+name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Remove(w.path(at("new 1"))); err != nil {
+		t.Fatal(err)
+	}
+	w.forget(t, id)
+	if err := w.good().Repair(); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.state(t, id); got != model.StateStuck {
+		t.Errorf("%s, want stuck", got)
 	}
 }

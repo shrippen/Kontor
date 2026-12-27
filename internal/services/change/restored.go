@@ -2,6 +2,7 @@ package change
 
 import (
 	"errors"
+	"fmt"
 	"path"
 
 	"kontor/internal/files"
@@ -35,16 +36,23 @@ func (s *Service) settleRestored() error {
 		if err != nil {
 			return err
 		}
-		if err := s.clean(change); err != nil {
-			errs = append(errs, err)
-			continue
-		}
 		errs = append(errs, s.settle(change))
 	}
 	return errors.Join(errs...)
 }
 
 func (s *Service) settle(change model.Change) error {
+	if change.Retires() {
+		// On an empty mount point all seems to be gone. The mark of the open
+		// change says nothing here: it goes when that ends.
+		if err := s.knownBackup(); err != nil {
+			return fmt.Errorf("change %d: %w", change.ID, err)
+		}
+	}
+	if err := s.clean(change); err != nil {
+		return err
+	}
+
 	var done, waiting []int // waiting ones after the last done
 	for seq := range change.Steps {
 		status, err := s.standing(change, seq)
@@ -97,7 +105,7 @@ func (s *Service) leftSince(change model.Change, seq, last int) (bool, error) {
 
 	// What the steps before put into that folder.
 	put := 0
-	for _, before := range change.Steps[:last] {
+	for _, before := range change.Steps[:last+1] {
 		if before.To.Root != step.To.Root || path.Dir(before.To.Rel) != path.Dir(step.To.Rel) {
 			continue
 		}
@@ -122,8 +130,12 @@ func (s *Service) exists(place model.Place) (bool, error) {
 //
 //	move old ─► trash, new file in old's place: done, if trash has that very file
 //	copy inbox ─► library, then inbox ─► trash: compared with what is in the trash
+//	old still in the place of new: not done, though the same recording looks alike
 func (s *Service) standing(change model.Change, seq int) (apply.Status, error) {
 	step := change.Steps[seq]
+	if held, err := s.oldThere(change, seq); err != nil || held {
+		return apply.Before, err
+	}
 	step.Depth = change.DepthOf(step)
 	status, err := s.writer.Status(step)
 	if errors.Is(err, apply.ErrLink) {
@@ -150,4 +162,21 @@ func (s *Service) standing(change model.Change, seq int) (apply.Status, error) {
 		return apply.After, nil
 	}
 	return status, err
+}
+
+// oldThere says whether the file that has to go before this step still lies in
+// its place.
+func (s *Service) oldThere(change model.Change, seq int) (bool, error) {
+	for _, before := range change.Steps[:seq] {
+		if before.Kind != model.StepMove || before.From != change.Steps[seq].To {
+			continue
+		}
+		before.Depth = change.DepthOf(before)
+		status, err := s.writer.Status(before)
+		if errors.Is(err, apply.ErrLink) {
+			return true, nil
+		}
+		return status == apply.Before, err
+	}
+	return false, nil
 }
