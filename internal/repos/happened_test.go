@@ -115,6 +115,24 @@ func TestHappenedNewThenFailed(t *testing.T) {
 	}
 }
 
+// An import that failed after one that went well is named beside it.
+func TestHappenedThenImportFailed(t *testing.T) {
+	log := repos.NewChanges(testkit.Database(t))
+	start := time.Now().Truncate(time.Second)
+	applied(t, log, model.Change{Folder: "Ann/Fog"}, model.StateApplied)
+	applied(t, log, model.Change{Folder: "Ann/Fog", Replaces: "Ann/Fog"}, model.StateFailed)
+	applied(t, log, model.Change{Folder: "Ann/Part", Joins: []string{"1.flac"}}, model.StateApplied)
+	applied(t, log, model.Change{Folder: "Ann/Part", Joins: []string{"2.flac"}}, model.StateFailed)
+
+	got, err := log.Happened(start, time.Now().Add(2*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (model.Happened{Albums: []string{"Fog"}, Completed: []string{"Part"}, Failed: []string{"Fog", "Part"}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v", got)
+	}
+}
+
 // applied is an import of a folder, titled like it, that reached a state; an
 // undone one was applied first.
 func applied(t *testing.T, log *repos.Changes, change model.Change, state model.ChangeState) {

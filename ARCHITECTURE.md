@@ -192,7 +192,7 @@ edit, cover, lyrics, moving folders, undo):
   `health` (after each look of the backup, or without it if that hangs), the count of a trash, the inbox watch of
   music and audiobooks, the look for new albums of the watched artists, telling Navidrome, the look for interrupted changes and
   the repair of the libraries of audiobooks at the start and asking the programs for their version for
-  the diagnosis report (`askMachine`) are goroutines of `cmd/kontor`. Queues of their own have: `watch`, so its requests run while read-only and delay no
+  the diagnosis report (`askMachine`) and the regular report (`report`) are goroutines of `cmd/kontor`. Queues of their own have: `watch`, so its requests run while read-only and delay no
   import; the example of the path rules, whose queue also asks MusicBrainz for the release an album is
   compared with and works out anew, after changes, where the albums belong; the searches for pictures; the measuring of loudness (`library`); the lyrics, with
   a further one for the search over many albums; and `books`, as joining takes long, with a further

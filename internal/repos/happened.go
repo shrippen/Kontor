@@ -12,8 +12,7 @@ import (
 type cameAs int
 
 const (
-	cameNothing cameAs = iota // taken back
-	cameFailed
+	cameNothing cameAs = iota // taken back, or failed
 	cameNew
 	cameCompleted // got its lacking tracks
 	cameReplaced  // took the place of one that was there
@@ -22,8 +21,9 @@ const (
 // outcome is the last one of a folder; folders of different libraries are
 // different ones.
 type outcome struct {
-	name string
-	as   cameAs
+	name   string
+	as     cameAs
+	failed bool // the last try did, whatever came of one before
 }
 
 // shelf is a folder and what was done there: a change that failed after an
@@ -60,12 +60,12 @@ func (r *Changes) Happened(from, to time.Time) (out model.Happened, err error) {
 			return out, err
 		}
 
-		before, seen := last[at]
-		now := outcome{as: cameOf(state, replaces, joins)}
-		// Taking back one import leaves what another brought; what is new stays
-		// new though completed or replaced since.
-		if now.as == cameNothing && before.as != cameFailed || now.as > cameNew && before.as == cameNew {
-			continue
+		now, seen := last[at]
+		now.failed = state == model.StateFailed
+		// One that failed or was taken back leaves what another brought; what
+		// is new stays new though completed or replaced since.
+		if as := cameOf(state, replaces, joins); as != cameNothing && now.as != cameNew {
+			now.as = as
 		}
 		if !seen {
 			order = append(order, at)
@@ -88,12 +88,10 @@ func (r *Changes) Happened(from, to time.Time) (out model.Happened, err error) {
 	return out, rows.Err()
 }
 
-// cameOf is what an import or a failed change came to.
+// cameOf is what an import, or a change that failed, brought.
 func cameOf(state model.ChangeState, replaces, joins string) cameAs {
 	switch {
-	case state == model.StateFailed:
-		return cameFailed
-	case state == model.StateUndone:
+	case state != model.StateApplied:
 		return cameNothing
 	case joins != "":
 		return cameCompleted
@@ -105,12 +103,13 @@ func cameOf(state model.ChangeState, replaces, joins string) cameAs {
 
 // list adds an outcome to the names of its kind.
 func list(out *model.Happened, library string, one outcome) {
+	if one.failed {
+		out.Failed = append(out.Failed, one.name)
+	}
 	to := &out.Albums
 	switch {
 	case one.as == cameNothing:
 		return
-	case one.as == cameFailed:
-		to = &out.Failed
 	case library != model.MusicLibrary:
 		to = &out.Books
 	case one.as == cameCompleted:
