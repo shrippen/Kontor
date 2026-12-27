@@ -23,9 +23,11 @@ const copyTime = "2006-01-02 15:04"
 
 var errRuns = errors.New("the server or a rebuild is at work on this config folder; stop it first")
 
+func (a *app) lockConfig() (release func(), err error) { return lockConfig(a.config) }
+
 // lockConfig takes the lock without waiting; release gives it back.
-func (a *app) lockConfig() (release func(), err error) {
-	file, err := os.OpenFile(filepath.Join(a.config, lockName), os.O_CREATE|os.O_RDWR, 0o600)
+func lockConfig(dir string) (release func(), err error) {
+	file, err := os.OpenFile(filepath.Join(dir, lockName), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
 	}

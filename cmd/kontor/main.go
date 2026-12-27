@@ -163,6 +163,10 @@ func (a *app) backup(ctx context.Context) {
 		}
 		if err := db.Backup(a.db, a.backups, time.Now()); err != nil {
 			slog.Error("backup kontor.db", "dir", a.backups, "err", err)
+		} else if a.set.DatabaseCopy != "" {
+			if err := db.Mirror(a.backups, a.set.DatabaseCopy, time.Now()); err != nil {
+				slog.Error("copy the backup of kontor.db", "dir", a.set.DatabaseCopy, "err", err)
+			}
 		}
 		if err := a.prep.Forget(); err != nil {
 			slog.Error("delete expired answers", "err", err)

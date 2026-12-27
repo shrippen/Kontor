@@ -23,6 +23,12 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # after a preview. In Docker it needs a volume.
 # backup: /mnt/blackmesa/Audio/AudiobooksImport/backup
 
+# A second folder for the daily copies of kontor.db, best on another disk. The
+# first lies beside kontor.db, in backups/. The folder has to be there; Kontor
+# does not make it, as the disk may not be mounted. None of the folders above.
+# In Docker it needs a volume.
+# database_copy: /mnt/other/kontor-backups
+
 # More libraries beside this music, each with a folder and a trash of its own;
 # the inbox above is for all. kind: audiobook. Each needs
 # "kontor adopt audiobooks" once before anything changes in it, and again

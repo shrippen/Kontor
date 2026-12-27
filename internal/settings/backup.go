@@ -58,6 +58,43 @@ func (s Settings) checkBackup(configDir string) error {
 	return nil
 }
 
+// checkDatabaseCopy refuses a folder in one of music or books: there a scan and
+// other programs would find the copies.
+func (s Settings) checkDatabaseCopy(configDir string) error {
+	if s.DatabaseCopy == "" {
+		return nil
+	}
+	if !filepath.IsAbs(s.DatabaseCopy) {
+		return fmt.Errorf("database_copy: need an absolute path, got %q", s.DatabaseCopy)
+	}
+	if filepath.Clean(s.DatabaseCopy) == filepath.Join(configDir, "backups") {
+		return errors.New("database_copy is the folder of the first copy")
+	}
+	others := map[string]string{"inbox": s.Inbox, "library": s.Library, "trash": s.Trash, backupKey: s.Backup, "artist_images": s.ArtistImages}
+	for _, library := range s.Libraries {
+		others["libraries: "+library.Name+": library"] = library.Library
+		others["libraries: "+library.Name+": trash"] = library.Trash
+	}
+
+	inner, err := resolved(s.DatabaseCopy)
+	if err != nil {
+		return err
+	}
+	for name, path := range others {
+		if path == "" {
+			continue
+		}
+		outer, err := resolved(path)
+		if err != nil {
+			return err
+		}
+		if within(outer, inner) || sameAbove(outer, inner) {
+			return fmt.Errorf("database_copy lies in %s", name)
+		}
+	}
+	return nil
+}
+
 // within says whether inner is outer or lies in it.
 func within(outer, inner string) bool {
 	rel, err := filepath.Rel(outer, inner)

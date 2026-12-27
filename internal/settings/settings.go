@@ -70,6 +70,9 @@ type Settings struct {
 	Trash string `yaml:"trash"`
 	// Backup holds the originals of audiobooks, "" for none; see checkBackup.
 	Backup string `yaml:"backup"`
+	// DatabaseCopy is a second folder for the daily copies of kontor.db, "" for
+	// none; see checkDatabaseCopy.
+	DatabaseCopy string `yaml:"database_copy"`
 	// ArtistImages is Navidrome's ArtistImageFolder (C-02), "" for none: the
 	// pictures of artists without a folder of their own go there.
 	ArtistImages string `yaml:"artist_images"`
@@ -292,7 +295,7 @@ func Load(configDir string) (Settings, error) {
 	if err := dec.Decode(&set); err != nil && !errors.Is(err, io.EOF) {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
-	if err := errors.Join(set.check(), set.checkBackup(configDir)); err != nil {
+	if err := errors.Join(set.check(), set.checkBackup(configDir), set.checkDatabaseCopy(configDir)); err != nil {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
 	return set, nil
