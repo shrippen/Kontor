@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -612,7 +613,12 @@ func TestOpenOldNames(t *testing.T) {
 		return fmt.Sprintf("INSERT INTO changes (kind, title, folder, state, created, origin) VALUES ('import', 't', 'A', 'planned', 1, '%s');", origin) +
 			fmt.Sprintf("INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after) VALUES (last_insert_rowid(), 0, 'copy', 'inbox', '%s/1.flac', 'library', 'A/1.flac', 's', '{}', '{}')", folder)
 	}
+	applied := func(folder string) string {
+		return strings.Replace(planned(folder, "owner"), "'planned'", "'applied'", 1)
+	}
 	for _, s := range []string{fmt.Sprintf("PRAGMA user_version = %d", before),
+		// An old preview, then another album of that name taken in: it counts no more.
+		row("auto/again", hit, ""), planned("auto/again", "owner"), applied("auto/again"),
 		row("auto/found", hit, ""), row("prepare/found", hit, ""), row("auto/left", hit, "import: left out"), row("auto/previewed", hit, ""),
 		row("auto/tried", hit, ""), row("bootleg/b", "null", ""),
 		planned("auto/previewed", "owner"), planned("auto/tried", "auto"),
