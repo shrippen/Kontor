@@ -243,9 +243,10 @@ func TestKeepEarlier(t *testing.T) {
 		seen        prepare.Seen
 		best        string
 	}{
-		"the preferred stays first":                              {[]model.Candidate{heard("preferred", 100), heard("other", 100)}, []model.Candidate{{ReleaseID: "other", Match: 100, Tracks: 2, Wide: true}}, prepare.Seen{Unheard: true}, "preferred"},
-		"a poor tie is not kept":                                 {[]model.Candidate{poor}, []model.Candidate{{ReleaseID: "right", Match: 100, Tracks: 2}}, prepare.Seen{Unheard: true}, "right"},
-		"a new wish orders the hits, though the group is silent": {[]model.Candidate{heard("JP", 100), heard("DE", 100)}, []model.Candidate{heard("DE", 100), heard("JP", 100)}, prepare.Seen{Ungrouped: true}, "DE"},
+		"the preferred stays first":                                {[]model.Candidate{heard("preferred", 100), heard("other", 100)}, []model.Candidate{{ReleaseID: "other", Match: 100, Tracks: 2, Wide: true}}, prepare.Seen{Unheard: true}, "preferred"},
+		"a poor tie is not kept":                                   {[]model.Candidate{poor}, []model.Candidate{{ReleaseID: "right", Match: 100, Tracks: 2}}, prepare.Seen{Unheard: true}, "right"},
+		"a new wish orders what it found itself without the sound": {[]model.Candidate{heard("JP", 100), heard("DE", 100)}, []model.Candidate{heard("DE", 100), heard("JP", 100)}, prepare.Seen{Unheard: true}, "DE"},
+		"a new wish orders the hits, though the group is silent":   {[]model.Candidate{heard("JP", 100), heard("DE", 100)}, []model.Candidate{heard("DE", 100), heard("JP", 100)}, prepare.Seen{Ungrouped: true}, "DE"},
 	} {
 		c.seen.Sound.Tracks = 2
 		got := keepEarlier(&model.Found{}, model.Found{Candidates: c.before}, c.now, c.seen, 95)

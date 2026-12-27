@@ -17,8 +17,8 @@ import (
 //	it could not hear although what was found before rests on the sound
 //
 // Then what was heard stays, and so do the releases of a tie that would be sure
-// without it, Tied, as is the best one: the owner chooses. Without the sound the
-// order of before stays among equals, which holds the preference.
+// without it, Tied, as is the best one: the owner chooses. Among equals the order
+// of before, which holds the preference, stays only where a heard one is added.
 func keepEarlier(f *model.Found, before model.Found, candidates []model.Candidate, seen prepare.Seen, sure int) []model.Candidate {
 	byEar := func(c model.Candidate) bool { return c.ByFingerprint }
 	deaf := seen.Unheard && slices.ContainsFunc(before.Candidates, byEar)
@@ -32,7 +32,7 @@ func keepEarlier(f *model.Found, before model.Found, candidates []model.Candidat
 	tied := func(c model.Candidate) bool {
 		return c.Tied && isHit(model.Found{Candidates: []model.Candidate{c}}, sure)
 	}
-	open := slices.ContainsFunc(before.Candidates, tied)
+	open, added := slices.ContainsFunc(before.Candidates, tied), false
 	for _, old := range before.Candidates {
 		heard := deaf && old.ByFingerprint
 		if placeOf(candidates, old.ReleaseID) < len(candidates) || !heard && !tied(old) {
@@ -40,11 +40,11 @@ func keepEarlier(f *model.Found, before model.Found, candidates []model.Candidat
 		}
 		candidates = append(candidates, old)
 		if heard {
-			f.Problem = "" // only the names were missing
+			f.Problem, added = "", true // only the names were missing
 		}
 	}
 
-	if deaf {
+	if added {
 		slices.SortStableFunc(candidates, func(a, b model.Candidate) int {
 			return cmp.Compare(placeOf(before.Candidates, a.ReleaseID), placeOf(before.Candidates, b.ReleaseID))
 		})

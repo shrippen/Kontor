@@ -212,3 +212,20 @@ func TestEditionsBeyondTitle(t *testing.T) {
 		t.Errorf("not loaded: %+v", found)
 	}
 }
+
+// A title written with other signs or letters is the same: the preferred
+// edition is loaded among many.
+func TestEditionsTitleWritten(t *testing.T) {
+	const hit, first = "10000000-0000-0000-0000-000000000000", "90000000-0000-0000-0000-000000000000"
+	for _, title := range []string{"Rock \u2019n\u2019 Fog", "Rock 'N' Fog"} {
+		all := map[string]pressing{hit: {"Rock 'n' Fog", "2018", "DE"}, first: {title, "2000", "DE"}}
+		for n := 2; n <= 6; n++ {
+			all[fmt.Sprintf("%d0000000-0000-0000-0000-000000000000", n)] = pressing{"Rock 'n' Fog", "2019", "DE"}
+		}
+		p, _ := editionsOf(t, all, []string{hit}, true, model.Tags{model.TagAlbum: {"Rock 'n' Fog"}})
+		found, _, err := p.Look(context.Background(), "auto/Fog", "", nil, AskAnew)
+		if err != nil || found[0].ReleaseID != first {
+			t.Errorf("%s: %+v %v", title, found, err)
+		}
+	}
+}

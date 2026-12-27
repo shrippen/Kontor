@@ -75,7 +75,8 @@ func (p *Planner) group(ctx context.Context, candidates []model.Candidate, track
 	if err != nil {
 		return grouped{}, err
 	}
-	other := func(e model.Edition) bool { return e.Title != facts.Title }
+	title := wrkit.TitleKey(facts.Title) // as the score, which looks past signs and case
+	other := func(e model.Edition) bool { return wrkit.TitleKey(e.Title) != title }
 	slices.SortStableFunc(editions, func(a, b model.Edition) int {
 		return cmp.Or(falseFirst(other(a), other(b)), order(a, b))
 	})
