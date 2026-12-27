@@ -109,6 +109,7 @@ func (s *Service) planMoves(ctx context.Context, folders []string) (Many, error)
 
 	out.shared()
 	m.spelled(&out)
+	out.splits = !m.sampleStands(out.Moves)
 	return out, m.pictured(&out)
 }
 

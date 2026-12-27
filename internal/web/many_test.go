@@ -17,6 +17,7 @@ import (
 	"go.senan.xyz/taglib"
 
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
@@ -207,6 +208,7 @@ func TestManyReadOnly(t *testing.T) {
 	for path, form := range map[string]url.Values{
 		"/auswahl/tags":        {"a.LABEL": {"x"}, "war.LABEL": {""}},
 		"/durchgang/schreiben": {"change": {"1"}},
+		"/durchgang/rest":      {"change": {"1"}},
 		"/durchgang/zurueck":   {"durchgang": {"1"}, "confirm": {"1"}},
 	} {
 		if code, _ := postLocation(t, server, path, form); code != http.StatusConflict {
@@ -279,4 +281,123 @@ func TestManyDiscsBeside(t *testing.T) {
 	inOrder(t, ask, "Alben, die noch zurückzunehmen sind: 5")
 	postLocation(t, w.server, "/durchgang/zurueck", url.Values{"durchgang": {run}, "confirm": {"1"}})
 	inOrder(t, w.stage(t, library.StageDone), "Zurückgenommen: 5 von 5 Alben")
+}
+
+// A preview over more albums than a sample offers to try five; after it the
+// page tells which, takes them back and writes the others. A second click and
+// an old page write nothing.
+func TestManySample(t *testing.T) {
+	w := manyAlbums(t, "Ann/[2001] A", "Ann/[2001] B", "Ann/[2001] C", "Ann/[2001] D")
+	w.send(t, url.Values{"neu.name": {"MOOD"}, "neu.wert": {"calm"}})
+	preview := w.stage(t, library.StagePlanned)
+	inOrder(t, preview, "7 Alben werden geändert", "In die Dateien schreiben", "Erst an 5 Alben")
+	id := previewID.FindStringSubmatch(preview)[1]
+	sample := url.Values{"change": {id}, "probe": {"1"}}
+
+	postLocation(t, w.server, "/durchgang/schreiben", sample)
+	done := w.stage(t, library.StageDone)
+	inOrder(t, done, "Geschrieben: 5 von 5 Alben", "Probe. Sieh dir diese Alben an", `href="/album/Ann/`, "Probe zurücknehmen",
+		"2 weitere Alben der Vorschau sind noch nicht geändert. Eine neue Vorschau verwirft sie.", "Die übrigen 2 ändern")
+	if _, at := postLocation(t, w.server, "/durchgang/schreiben", sample); at != "/durchgang" || w.lib.Many().Run != 1 {
+		t.Error("a second click:", at, w.lib.Many().Run)
+	}
+
+	postLocation(t, w.server, "/durchgang/zurueck", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
+	back := w.stage(t, library.StageDone)
+	inOrder(t, back, "Zurückgenommen: 5 von 5 Alben", "Die übrigen 2 ändern")
+	if strings.Contains(back, "Probe. Sieh") || w.tag(t, "Ann/[2001] A", "MOOD") != "" {
+		t.Error("the sample still shows:", back)
+	}
+
+	postLocation(t, w.server, "/durchgang/rest", url.Values{"change": {id}})
+	rest := w.stage(t, library.StageDone)
+	inOrder(t, rest, "Geschrieben: 2 von 2 Alben", "Alle dieses Durchgangs zurücknehmen (2)")
+	if strings.Contains(rest, "/durchgang/rest") || w.tag(t, "Ann/[2001] A", "MOOD") != "" || w.tag(t, "Ann/[2001] Snow", "MOOD") != "calm" {
+		t.Error("the rest:", rest)
+	}
+	if _, at := postLocation(t, w.server, "/durchgang/rest", url.Values{"change": {id}}); at != "/durchgang" || w.lib.Many().Run != 2 {
+		t.Error("a second click:", at)
+	}
+}
+
+// Five albums are written at once or not at all: no sample is offered, and one
+// asked for all the same writes nothing.
+func TestManyTooFewToTry(t *testing.T) {
+	w := manyAlbums(t, "Ann/[2001] A", "Ann/[2001] B")
+	w.send(t, url.Values{"neu.name": {"MOOD"}, "neu.wert": {"calm"}})
+	preview := w.stage(t, library.StagePlanned)
+	if strings.Contains(preview, "Erst an") {
+		t.Error(preview)
+	}
+	postLocation(t, w.server, "/durchgang/schreiben", url.Values{"change": {previewID.FindStringSubmatch(preview)[1]}, "probe": {"1"}})
+	if got := w.lib.Many().Stage; got != library.StagePlanned {
+		t.Error(got)
+	}
+}
+
+// The loudness page offers a sample as well; it and what it left show on the
+// page of the run.
+func TestLoudSample(t *testing.T) {
+	w := manyAlbums(t, "Ann/[2001] A", "Ann/[2001] B", "Ann/[2001] C", "Ann/[2001] D")
+	queue := jobs.New()
+	w.lib.UseMeter(even{}, -18, plan.TagRules{}, queue)
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { queue.Serve(ctx); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+	until(t, queue.Serving)
+
+	post(t, w.server, "/wartung/lautheit", url.Values{"alle": {"1"}}, "same-origin")
+	until(t, func() bool { run := w.lib.LoudStatus(); return !run.Measuring && run.Count(library.LoudReady) == 7 })
+	_, page := get(t, w.server, "/wartung/lautheit", "de")
+	inOrder(t, page, `action="/wartung/lautheit/schreiben"`, "Erst an 5 Alben")
+
+	sample := url.Values{"probe": {"1"}}
+	if _, at := postLocation(t, w.server, "/wartung/lautheit/schreiben", sample); at != "/durchgang" {
+		t.Fatal(at)
+	}
+	trial := w.stage(t, library.StageDone)
+	inOrder(t, trial, "Geschrieben: 5 von 5 Alben", "Probe zurücknehmen", "Die übrigen 2 ändern")
+	if _, at := postLocation(t, w.server, "/wartung/lautheit/schreiben", sample); at != "/durchgang" || w.lib.Many().Run != 1 {
+		t.Error("a second click:", at, w.lib.Many().Run)
+	}
+	if _, page = get(t, w.server, "/wartung/lautheit", "de"); strings.Contains(page, "Erst an") {
+		t.Error("a sample beside one that waits:", page)
+	}
+}
+
+// While a sample of a move waits to go on, its rest is neither offered nor
+// written: it would take the place of what waits.
+func TestMoveSampleRest(t *testing.T) {
+	w := manyAlbums(t)
+	for _, title := range []string{"A", "B", "C", "D"} {
+		testkit.Audio(t, filepath.Join(w.dir, "Ann/[2001] "+title, "1.flac"),
+			model.Tags{"ALBUM": {title}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}, "DATE": {"2001"}})
+	}
+	if _, err := w.lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	postLocation(t, w.server, "/auswahl", url.Values{"alle": {"dazu"}})
+	preview := w.move(t, url.Values{"wahl": {"1"}})
+	id := previewID.FindStringSubmatch(preview)[1]
+	postLocation(t, w.server, "/durchgang/schreiben", url.Values{"change": {id}, "probe": {"1"}})
+	inOrder(t, w.stage(t, library.StageDone), "Umgezogen: 5 von 5 Alben", "Die übrigen 2 ändern")
+
+	// As a stopped sample leaves it.
+	if err := w.moves.SetMoves([]model.Relocating{{Run: 1, Folder: "Ann/[2001] Gone", State: model.MoveWaiting}}); err != nil {
+		t.Fatal(err)
+	}
+	_, page := get(t, w.server, "/durchgang", "de")
+	inOrder(t, page, "Ein Umzug ist unterbrochen")
+	if strings.Contains(page, "/durchgang/rest") {
+		t.Error("the rest is offered:", page)
+	}
+	postLocation(t, w.server, "/durchgang/rest", url.Values{"change": {id}})
+	if got := w.lib.Many(); got.Run != 1 || got.Remaining.Albums != 2 {
+		t.Errorf("the rest was written: %+v", got)
+	}
+
+	postLocation(t, w.server, "/umzug/verwerfen", nil)
+	_, page = get(t, w.server, "/durchgang", "de")
+	inOrder(t, page, "Die übrigen 2 ändern")
 }

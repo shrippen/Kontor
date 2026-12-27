@@ -1586,6 +1586,13 @@ many.stop: Stop after this album
 many.stopped: The run ended early. The other albums are unchanged.
 many.done: Done.
 many.sum: "Written: %s of %s albums."
+many.sample: "First on %s albums"
+many.sample.look: "Trial run. Look at these albums:"
+many.sample.back: Take back the trial
+many.rest: "%s more albums of the preview are not changed yet. A new preview drops them."
+many.rest.one: "1 more album of the preview is not changed yet. A new preview drops it."
+many.rest.go: "Change the other %s"
+many.rest.go.one: Change the other album
 many.back.sum: "Taken back: %s of %s albums."
 many.back.rest: "%s albums of this run are not taken back: it was not taken back to the end."
 many.back.rest.one: "1 album of this run is not taken back: it was not taken back to the end."
