@@ -84,7 +84,7 @@ func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *
 	mux.HandleFunc("GET "+tokensPath, s.tokensPage)
 	mux.HandleFunc("POST "+tokensPath, s.newToken)
 	mux.HandleFunc("POST "+tokensPath+"/widerrufen", s.revokeToken)
-	mux.HandleFunc("GET /{$}", s.shelf)
+	s.findRoutes(mux)
 	mux.HandleFunc("GET /bibliothek", s.wall)
 	mux.HandleFunc("POST "+pickPath, s.pickAlbums)
 	s.manyRoutes(mux)
@@ -146,6 +146,12 @@ func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *
 	return guarded(swappable(limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout)))
 }
 
+// findRoutes are the start and the search from anywhere.
+func (s *server) findRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /{$}", s.shelf)
+	mux.HandleFunc("GET "+quickPath, s.quickPage)
+}
+
 // albumRoutes are the page of an album and the editing of its tags.
 func (s *server) albumRoutes(mux *http.ServeMux) {
 	s.toneRoutes(mux)
@@ -183,7 +189,7 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 // of the program, and each server of a test would read them again.
 var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "endungen"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
 	}
@@ -261,10 +267,11 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 // count fills in the numbers of the menu. A page opens without them when one
 // cannot be counted: the owner may need just this page to put things right.
 func (s *server) count(v *view) {
+	if v.Page == signInView {
+		return // nobody is signed in
+	}
 	need := menu.Roughly
 	switch menuOf[v.Page] {
-	case "":
-		return // nobody is signed in
 	case menuInbox, menuNews, menuUpkeep:
 		need = menu.Exactly
 	}

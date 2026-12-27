@@ -80,7 +80,7 @@
   if (last) show(items().find((item) => item.dataset.item === last));
 
   document.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.target.closest("dialog[open]")) return;
     if (event.target.matches("input:not([type=checkbox]):not([type=range]), textarea, select, [contenteditable]")) return;
     if (act(event)) event.preventDefault();
   }, { signal: window.pageSignal });
