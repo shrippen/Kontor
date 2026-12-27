@@ -360,11 +360,18 @@ func (s *Service) Hints() ([]model.Hint, error) {
 		out = append(out, checks.LoudHints(loudless, cards)...)
 	}
 
+	files, err := s.fileHints(cards)
+	return append(out, files...), err
+}
+
+// fileHints are those about what the files themselves are: misnamed, damaged,
+// made from a lossy one.
+func (s *Service) fileHints(cards []model.Card) ([]model.Hint, error) {
 	misnamed, err := s.albums.Misnamed()
 	if err != nil {
 		return nil, err
 	}
-	out = append(out, checks.EndingHints(misnamed, cards)...)
+	out := checks.EndingHints(misnamed, cards)
 
 	damaged, err := s.albums.Damaged()
 	if err != nil {
