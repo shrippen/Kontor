@@ -1,5 +1,5 @@
 """The demo's internet: an HTTP(S) proxy that answers for MusicBrainz, the Cover Art
-Archive, LRCLIB, Audible and Audnexus itself and refuses everything else. It never
+Archive, LRCLIB, Audible, Audnexus, ListenBrainz and Deezer itself and refuses everything else. It never
 connects anywhere.
 
     Kontor ──CONNECT host──► Proxy ──TLS with its own CA──► answer from services.yaml
@@ -27,7 +27,12 @@ LRCLIB = "lrclib.net"
 AUDIBLE = "api.audible.de"
 AUDNEXUS = "api.audnex.us"
 PICTURES = "m.media-amazon.com"
-HOSTS = (MB, ARCHIVE, LRCLIB, AUDIBLE, AUDNEXUS, PICTURES)
+LISTENBRAINZ = "labs.api.listenbrainz.org"
+DEEZER = "api.deezer.com"
+HOSTS = (MB, ARCHIVE, LRCLIB, AUDIBLE, AUDNEXUS, PICTURES, LISTENBRAINZ, DEEZER)
+# Invented artists the demo lacks, named as similar to those it has.
+SIMILAR = ("Kupferwald", "Marit Sollberg", "Die Hafenboten", "Nachtkiosk", "Oleander Park", "Feldpost Neun")
+SIMILAR_EACH = 3
 CERT_DAYS = "3650"
 # A search result: how much of the asked words a name must have.
 ENOUGH = 0.6
@@ -205,6 +210,28 @@ class World:
             out["seriesPrimary"] = {"name": book["series"], "position": str(book["part"])}
         return out
 
+    # ---- Similar artists ----
+
+    def similar(self, of):
+        """A few of SIMILAR, which ones depending on the artist."""
+        first = sum(of.encode()) % len(SIMILAR)
+        return [SIMILAR[(first + i) % len(SIMILAR)] for i in range(SIMILAR_EACH)]
+
+    def listenbrainz(self, query):
+        names = self.similar(query.get("artist_mbids", ""))
+        return [{"artist_mbid": catalog.mbid("artist", n), "name": n, "score": len(names) - i}
+                for i, n in enumerate(names)]
+
+    def deezer(self, path, query):
+        """A search finds exactly the name asked for; its ID stands for the name."""
+        if path == "/search/artist":
+            name = query.get("q", "")
+            return {"data": [{"id": int(catalog.mbid("deezer", name)[:8], 16), "name": name, "nb_fan": 1000}]}
+        parts = path.strip("/").split("/")
+        if len(parts) == 3 and parts[0] == "artist" and parts[2] == "related":
+            return {"data": [{"id": i + 1, "name": n} for i, n in enumerate(self.similar(parts[1]))]}
+        return None
+
     def answer(self, host, path, query):
         """A dict (JSON), bytes (a picture) or None (not found)."""
         if host == MB:
@@ -217,6 +244,10 @@ class World:
             return self.audible(query)
         if host == AUDNEXUS:
             return self.audnexus(path)
+        if host == LISTENBRAINZ and path == "/similar-artists/json":
+            return self.listenbrainz(query)
+        if host == DEEZER:
+            return self.deezer(path, query)
         if host == PICTURES:
             return self.picture(Path(path).stem)
         return None

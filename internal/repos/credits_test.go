@@ -39,3 +39,21 @@ func TestCredits(t *testing.T) {
 		t.Errorf("no track: %+v", got)
 	}
 }
+
+// The album artists go with their album.
+func TestAlbumArtistsDropped(t *testing.T) {
+	albums := repos.NewAlbums(testkit.Database(t))
+	tracks := []model.TrackRow{{Name: "01.flac", Tags: model.Tags{model.TagAlbumArtist: {"Ann"}, model.TagAlbumArtistID: {"a"}}}}
+	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "One"}, Tracks: tracks}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := albums.AlbumArtists(); err != nil || len(got) != 2 {
+		t.Fatal(got, err)
+	}
+	if err := albums.Drop([]string{"One"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := albums.AlbumArtists(); err != nil || len(got) != 0 {
+		t.Error(got, err)
+	}
+}

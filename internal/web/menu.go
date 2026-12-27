@@ -8,7 +8,7 @@ import (
 	"kontor/internal/model"
 )
 
-// menuEntry is one of the seven points of the menu, by the key of its text.
+// menuEntry is one of the eight points of the menu, by the key of its text.
 type menuEntry string
 
 const (
@@ -17,6 +17,7 @@ const (
 	menuBooks   menuEntry = "nav.books"
 	menuInbox   menuEntry = "nav.inbox"
 	menuNews    menuEntry = "nav.news"
+	menuFinds   menuEntry = "nav.discover"
 	menuUpkeep  menuEntry = "nav.upkeep"
 	menuHistory menuEntry = "nav.history"
 )
@@ -52,6 +53,7 @@ var menuOf = map[string]menuEntry{
 	"beobachtet":    menuNews,
 	"diskografie":   menuNews,
 	"nachschub":     menuNews,
+	"entdecken":     menuFinds,
 	"wartung":       menuUpkeep,
 	"buchwartung":   menuUpkeep,
 	"buchfrage":     menuUpkeep,
@@ -113,6 +115,7 @@ func (v view) Items() []menuItem {
 	}
 	add(menuInbox, "/eingang", v.Menu.Inbox.All)
 	add(menuNews, newsPath, v.Menu.News.All)
+	add(menuFinds, discoverPath, 0)
 	add(menuUpkeep, "/wartung", v.Menu.Upkeep.All+v.Menu.Health.All)
 	add(menuHistory, historyPath, 0)
 	return out
