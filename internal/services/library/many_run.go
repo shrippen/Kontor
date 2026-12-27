@@ -331,7 +331,8 @@ func (s *Service) StopRun() {
 func (s *Service) runAll(ctx context.Context, tasks []task) {
 	m := s.many
 	defer m.end()
-	defer s.catchUp() // before the run is told as done
+	s.wanting.atEnd.Store(false)
+	defer s.endRun() // before the run is told as done
 	for _, one := range tasks {
 		if ctx.Err() != nil {
 			return
