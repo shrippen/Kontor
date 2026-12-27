@@ -18,6 +18,12 @@ import (
 // deletion moves a folder of the inbox with two files to the trash.
 func (w world) deletion(t *testing.T) model.Change {
 	t.Helper()
+	return w.deletionTo(t, "now-inbox/fog")
+}
+
+// deletionTo is one whose files get this folder of the trash.
+func (w world) deletionTo(t *testing.T, folder string) model.Change {
+	t.Helper()
 	var held []plan.Held
 	for _, name := range []string{"1.flac", "2.flac"} {
 		testkit.Audio(t, filepath.Join(w.folders[model.RootInbox], "fog", name), nil)
@@ -27,7 +33,7 @@ func (w world) deletion(t *testing.T) model.Change {
 		}
 		held = append(held, plan.Held{Name: name, Sum: sum})
 	}
-	out, err := plan.Shelve("fog", held, model.Place{Root: model.RootTrash, Rel: "now-inbox/fog"})
+	out, err := plan.Shelve("fog", held, model.Place{Root: model.RootTrash, Rel: folder})
 	if err != nil {
 		t.Fatal(err)
 	}

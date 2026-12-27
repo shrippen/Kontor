@@ -432,10 +432,16 @@ func (s *Service) lookAt(ctx context.Context, library string, now stored) (seenB
 		return seenBin{}, err
 	}
 
-	had := hadFiles(library, now, rest, before)
-	lost := len(shut) == 0 && missed(had, files, bare, before.disk, disk)
+	// Changes that began during the walk may own what it found.
+	later, err := s.log.Trashed()
+	if err != nil {
+		return seenBin{}, err
+	}
 
-	found, owners, loose := tally(library, now.changes, files, shut)
+	had := hadFiles(library, now, rest, before)
+	gone := missed(had, files, bare, before.disk, disk) // before tally empties files
+	found, owners, loose := tally(library, withLater(now.changes, later), files, shut)
+	lost := gone && !returned(before.of, found, shut)
 	out := seenBin{TrashBin: TrashBin{At: time.Now(), Loose: loose, Shut: shut}, of: map[int64]seenChange{}, had: owners, disk: before.disk}
 	// A look that saw nothing says nothing of where the files are.
 	if len(owners) > 0 || before.disk == 0 {
@@ -498,6 +504,32 @@ func missed(had, there map[string]int64, bare bool, was, is uint64) bool {
 		return bare
 	}
 	return was != is
+}
+
+// returned says whether files of a change are there that the last look found
+// gone: then this is the drive they are on, whatever lay in its place before. A
+// folder that cannot be read is on some drive too.
+func returned(before map[int64]seenChange, found tallied, shut []string) bool {
+	if len(shut) > 0 {
+		return true
+	}
+	for id, was := range before {
+		if was.put > 0 && was.emptied() && found[id].held.Files > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// withLater puts the changes that are new in later before the others, as the
+// newest come first.
+func withLater(changes, later []model.Trashed) []model.Trashed {
+	known := map[int64]bool{}
+	for _, one := range changes {
+		known[one.ID] = true
+	}
+	fresh := slices.DeleteFunc(later, func(one model.Trashed) bool { return known[one.ID] })
+	return append(fresh, changes...)
 }
 
 // anyOf says whether one of the files had is among those there.

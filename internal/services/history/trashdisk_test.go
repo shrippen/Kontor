@@ -103,3 +103,54 @@ func TestTrashFirstCount(t *testing.T) {
 	put(t, d.folders[model.RootTrash], "new", "x")
 	quiet(t, "something new", d.bin(t))
 }
+
+// Started without the drive, Kontor takes what lies in the mount point for the
+// trash; once the drive is there its own files tell.
+func TestTrashDriveComesLater(t *testing.T) {
+	d := newDrives(t)
+	back := d.takeOut(t)
+	d.history.FakeDisk(mountPoint)
+	put(t, d.folders[model.RootTrash], "stray", "x")
+	d.bin(t)
+
+	if err := os.Remove(filepath.Join(d.folders[model.RootTrash], "stray")); err != nil {
+		t.Fatal(err)
+	}
+	back()
+	d.history.FakeDisk(ownDrive)
+	quiet(t, "mounted", d.bin(t))
+}
+
+// What Kontor puts into the mount point of a missing drive does not pass for it.
+func TestTrashChangeWithoutDrive(t *testing.T) {
+	d := newDrives(t)
+	d.bin(t)
+	d.takeOut(t)
+	d.history.FakeDisk(mountPoint)
+	d.deletionTo(t, "later-inbox/fog")
+	for range 3 {
+		if bin := d.bin(t); !bin.Gone {
+			t.Errorf("%+v", bin)
+		}
+	}
+}
+
+// The files of a change that began during the walk are its own, not loose.
+func TestTrashChangeDuringCount(t *testing.T) {
+	d := newDrives(t)
+	put(t, d.folders[model.RootTrash], "mine", "x")
+	came := false
+	during := cutAfter{t.Context(), func() bool {
+		if !came {
+			came = true
+			d.deletionTo(t, "later-inbox/fog")
+		}
+		return false
+	}}
+	if err := d.history.Count(during); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.trash(t, history.TrashFilter{}).Bins[0].Loose.Files; got != 1 {
+		t.Errorf("%d loose", got)
+	}
+}
