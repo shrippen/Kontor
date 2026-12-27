@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -580,10 +581,17 @@ func TestOpenOldLibrary(t *testing.T) {
 	}
 }
 
-// A database at 0066 loses the stored searches a pass could import from: their
-// hits lack names of the artist. What the owner began, or what waits for him,
-// stays.
+// A database at 0066 or 0068 loses the stored searches a pass could import from:
+// their hits lack names of the artist, or do not say which editions tie. What
+// the owner began, or what waits for him, stays.
 func TestOpenOldNames(t *testing.T) {
+	for _, before := range []int{66, 68} {
+		t.Run(strconv.Itoa(before), func(t *testing.T) { openOldNames(t, before) })
+	}
+}
+
+func openOldNames(t *testing.T, before int) {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "kontor.db")
 	old, err := sql.Open("sqlite3", path)
 	if err != nil {
@@ -594,7 +602,6 @@ func TestOpenOldNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	slices.Sort(names)
-	const before = 66
 	for _, name := range names[:before] {
 		script, err := migrations.ReadFile(name)
 		if err != nil {
