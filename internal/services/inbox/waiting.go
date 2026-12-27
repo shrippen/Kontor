@@ -80,7 +80,7 @@ func (s *Service) due(f model.Found, now time.Time) (bool, error) {
 // without names comes again for its sound only.
 func (s *Service) next(f model.Found) time.Time {
 	unnamed := f.Problem == prepare.ErrNoNames.Error() && s.prep.Hears()
-	if (f.Problem != "" && !unnamed) || isSure(f, s.rules.Sure) {
+	if (f.Problem != "" && !unnamed) || isHit(f, s.rules.Sure) {
 		return time.Time{}
 	}
 	if s.unheard(f) {
@@ -119,6 +119,9 @@ func keepHeard(f *model.Found, before model.Found, candidates []model.Candidate,
 	}
 	candidates = append(candidates, kept...)
 	prepare.Rank(candidates, tracks, sure)
+	prepare.Doubt(candidates, tracks, sure, func(c model.Candidate) bool {
+		return slices.ContainsFunc(kept, func(k model.Candidate) bool { return k.ReleaseID == c.ReleaseID })
+	})
 	return candidates
 }
 
@@ -173,12 +176,12 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	return out, s.matches.SetSearch(before, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing, Unheard: seen.Unheard})
 }
 
-// OnHit has report told of each search that finds a sure release for an
-// album that waits in prepare (W-03); the same one may come again.
+// OnHit has report told of each search that finds a release for an album that
+// waits in prepare (W-03), see isHit; the same one may come again.
 func (s *Service) OnHit(report func(model.Hit) error) { s.onHit = report }
 
 func (s *Service) report(f model.Found) error {
-	if s.onHit == nil || !waits(f.Folder) || f.Problem != "" || !isSure(f, s.rules.Sure) {
+	if s.onHit == nil || !waits(f.Folder) || f.Problem != "" || !isHit(f, s.rules.Sure) {
 		return nil
 	}
 	best := f.Candidates[0]

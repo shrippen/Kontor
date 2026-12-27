@@ -110,7 +110,7 @@ func Rank(candidates []model.Candidate, have, sure int) {
 func ranked(candidates []model.Candidate, have, sure int) func(a, b model.Candidate) int {
 	guessed := slices.ContainsFunc(candidates, func(c model.Candidate) bool { return c.Wide })
 	behind := func(c model.Candidate) int {
-		if guessed && !SureOne(c, sure) {
+		if guessed && !fits(c, sure) {
 			return 1
 		}
 		return 0
@@ -196,6 +196,10 @@ func lasting(err error) bool {
 }
 
 // SureOne says whether one release is sure.
-func SureOne(c model.Candidate, sure int) bool {
-	return c.Unscored == "" && c.Missing == 0 && !c.Untold && !c.Wide && !c.Tied && match.Sure(c.Match, sure)
+func SureOne(c model.Candidate, sure int) bool { return !c.Tied && fits(c, sure) }
+
+// fits says whether a release matches well enough to be sure, a tie aside:
+// the order of candidates must not hang on a tie.
+func fits(c model.Candidate, sure int) bool {
+	return c.Unscored == "" && c.Missing == 0 && !c.Untold && !c.Wide && match.Sure(c.Match, sure)
 }

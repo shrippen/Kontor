@@ -11,6 +11,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/match"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/wrkit"
 )
 
@@ -33,7 +34,7 @@ func (p *Planner) choose(ctx context.Context, candidates []model.Candidate, trac
 		return nil, err
 	}
 	candidates = append(candidates, more...)
-	p.settle(candidates, len(tracks), order, loaded)
+	p.settle(candidates, tracks, order, loaded)
 	return candidates, nil
 }
 
@@ -79,10 +80,10 @@ func (p *Planner) group(ctx context.Context, candidates []model.Candidate, track
 	return more, nil
 }
 
-// settle orders the candidates, and marks the best one Tied when another is as
-// good and as much preferred but written otherwise. Among those written alike
-// the smallest ID goes first.
-func (p *Planner) settle(candidates []model.Candidate, have int, order func(a, b model.Edition) int, loaded map[string]model.Release) {
+// settle orders the candidates, and marks the best ones Tied, sure or not, when
+// they are as good and as much preferred but written otherwise. Among those
+// written alike the smallest ID goes first.
+func (p *Planner) settle(candidates []model.Candidate, tracks []model.Track, order func(a, b model.Edition) int, loaded map[string]model.Release) {
 	editions := map[string]model.Edition{}
 	for id, release := range loaded {
 		edition, err := musicbrainz.EditionOf(release)
@@ -91,7 +92,7 @@ func (p *Planner) settle(candidates []model.Candidate, have int, order func(a, b
 		}
 		editions[id] = edition
 	}
-	rank := ranked(candidates, have, p.rules.Sure)
+	rank := ranked(candidates, len(tracks), p.rules.Sure)
 	compare := func(a, b model.Candidate) int {
 		return cmp.Or(rank(a, b), falseFirst(!a.BySource, !b.BySource), order(editions[a.ReleaseID], editions[b.ReleaseID]))
 	}
@@ -102,30 +103,50 @@ func (p *Planner) settle(candidates []model.Candidate, have int, order func(a, b
 		equal++
 	}
 	top := candidates[:equal]
-	if equal == 1 || !SureOne(top[0], p.rules.Sure) {
+	differs := func(c model.Candidate) bool { return !p.alike(tracks, loaded[top[0].ReleaseID], loaded[c.ReleaseID]) }
+	if !slices.ContainsFunc(top, differs) {
+		slices.SortStableFunc(top, func(a, b model.Candidate) int { return strings.Compare(a.ReleaseID, b.ReleaseID) })
 		return
 	}
-	differs := func(c model.Candidate) bool { return !alike(loaded[top[0].ReleaseID], loaded[c.ReleaseID]) }
-	if slices.ContainsFunc(top[1:], differs) {
-		top[0].Tied = true
-		return
+	// All of them: whoever goes first later stays tied.
+	for i := range top {
+		top[i].Tied = true
 	}
-	slices.SortStableFunc(top, func(a, b model.Candidate) int { return strings.Compare(a.ReleaseID, b.ReleaseID) })
 }
 
-// alike says whether two releases would be written the same, the IDs of
-// MusicBrainz aside.
-func alike(a, b model.Release) bool {
-	written := func(tags model.Tags) model.Tags {
-		out := maps.Clone(tags)
-		maps.DeleteFunc(out, func(name string, _ []string) bool {
+// Doubt marks the best of ranked candidates Tied when another matches as well
+// and no search compared the two: only one of them was added after it, as
+// added says.
+func Doubt(candidates []model.Candidate, have, sure int, added func(model.Candidate) bool) {
+	if len(candidates) == 0 {
+		return
+	}
+	rank, best := ranked(candidates, have, sure), candidates[0]
+	rival := func(c model.Candidate) bool { return added(c) != added(best) && rank(best, c) == 0 }
+	if slices.ContainsFunc(candidates, rival) {
+		candidates[0].Tied = true
+	}
+}
+
+// alike says whether the files would be written the same as either release.
+func (p *Planner) alike(tracks []model.Track, a, b model.Release) bool {
+	return slices.EqualFunc(p.written(tracks, a), p.written(tracks, b), func(x, y model.Tags) bool {
+		return maps.EqualFunc(x, y, slices.Equal)
+	})
+}
+
+// written are the tags the files would have as this release, after the owner's
+// tag rules and without the IDs of MusicBrainz. Paths are made from these.
+func (p *Planner) written(tracks []model.Track, release model.Release) []model.Tags {
+	files := assigned(tracks, release)
+	out := make([]model.Tags, min(len(files), len(release.Tracks)))
+	for i := range out {
+		out[i] = plan.Merge(files[i], p.rules.Tags.Wish(files[i], release.Tracks[i].Tags))
+		maps.DeleteFunc(out[i], func(name string, _ []string) bool {
 			return strings.HasPrefix(name, "MUSICBRAINZ_") && strings.HasSuffix(name, "ID")
 		})
-		return out
 	}
-	return slices.EqualFunc(a.Tracks, b.Tracks, func(x, y model.ReleaseTrack) bool {
-		return maps.EqualFunc(written(x.Tags), written(y.Tags), slices.Equal)
-	})
+	return out
 }
 
 // falseFirst orders two yes or no: no before yes.

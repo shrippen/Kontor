@@ -12,6 +12,7 @@ import (
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
@@ -112,6 +113,42 @@ func TestPreferredEdition(t *testing.T) {
 			}
 			if *asked != 1 || best.Title == "" || best.Artist != "Ann" {
 				t.Errorf("asked %d times, %q by %q", *asked, best.Title, best.Artist)
+			}
+		})
+	}
+}
+
+// What the owner's tag rules keep out of the files makes no tie.
+func TestTiedByTagRules(t *testing.T) {
+	all := map[string]pressing{firstID: {"Fog", "2000", "DE"}, secondID: {"Fog", "2000", "JP"}}
+	for name, c := range map[string]struct {
+		rules settings.Tags
+		file  model.Tags
+		tied  bool
+	}{
+		"written":            {settings.Tags{}, nil, true},
+		"ignored":            {settings.Tags{Ignore: []string{model.TagReleaseCountry}}, nil, false},
+		"removed":            {settings.Tags{Remove: []string{model.TagReleaseCountry}}, nil, false},
+		"kept, there":        {settings.Tags{Keep: []string{model.TagReleaseCountry}}, model.Tags{model.TagReleaseCountry: {"XW"}}, false},
+		"kept, to be filled": {settings.Tags{Keep: []string{model.TagReleaseCountry}}, nil, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, _ := editionsOf(t, all, []string{secondID, firstID}, true, c.file)
+			rules, err := plan.NewTagRules(c.rules)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.rules.Tags = rules
+			found, _, err := p.Look(context.Background(), "auto/Fog", "", nil, AskAnew)
+			if err != nil || len(found) != 2 {
+				t.Fatalf("%+v %v", found, err)
+			}
+			want := firstID
+			if c.tied {
+				want = secondID
+			}
+			if found[0].ReleaseID != want || found[0].Tied != c.tied {
+				t.Errorf("best %s tied %v", found[0].ReleaseID, found[0].Tied)
 			}
 		})
 	}

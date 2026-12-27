@@ -132,6 +132,35 @@ func TestInboxLackingChoice(t *testing.T) {
 	}
 }
 
+// Two releases that would read the same in the list tell what sets them apart.
+func TestInboxTwinChoices(t *testing.T) {
+	d := testkit.Database(t)
+	same := model.Candidate{Title: "Sea", Artist: "Bo", Match: 100, Label: "Ahoy"}
+	german, japanese, live := same, same, same
+	german.ReleaseID, german.Country, german.CatalogNumber = "rel-1", "DE", "A 1"
+	japanese.ReleaseID, japanese.Country = "rel-2", "JP"
+	live.ReleaseID, live.Title, live.Country = "rel-3", "Sea (Live)", "DE"
+	found := model.Found{Folder: "preview/Sea", Candidates: []model.Candidate{german, japanese, live}}
+	if err := repos.NewMatches(d).Set(found); err != nil {
+		t.Fatal(err)
+	}
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "preview/Sea", ".flac", 2)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	watching(t, in)
+
+	_, body := get(t, server, "/eingang", "de")
+	for _, want := range []string{
+		`<option value="rel-1">Sea – Bo · 100 % · DE · A 1</option>`,
+		`<option value="rel-2">Sea – Bo · 100 % · JP</option>`,
+		`<option value="rel-3">Sea (Live) – Bo · 100 %</option>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%q missing:\n%s", want, body)
+		}
+	}
+}
+
 // An album in prepare shows when it is searched again, or that it was found;
 // the owner can have it searched now (W-01, W-03).
 func TestInboxWaiting(t *testing.T) {
