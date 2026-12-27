@@ -41,6 +41,9 @@ func seal() error {
 }
 
 func main() {
+	// Before anything asks: see outside.go.
+	http.DefaultTransport = overheard{http.DefaultTransport}
+
 	// Started as the sandbox of a plugin it goes no further.
 	plugin.Confine()
 	if err := seal(); err != nil {
@@ -90,10 +93,12 @@ func (a *app) serve(ctx context.Context) error {
 	defer pulse.Close()
 	server := newServer(a.set.Listen, a.pages(pulse))
 	a.restoreJobs()
+	ears.Store(&ear{to: a.health, hosts: hostsOf(a.set)})
+	defer ears.Store(nil)
 
 	tell := a.tellNavidrome(ctx)
 	for _, work := range []func(context.Context){
-		a.fetch.Serve, a.noteCut, a.backup, a.rescan, a.checkSound, a.findDoubles, a.checkRevised,
+		a.fetch.Serve, a.noteCut, a.backup, a.measure, a.rescan, a.checkSound, a.findDoubles, a.checkRevised,
 		a.watchInbox, a.books.Watch, a.work, a.workBooks, a.words.Serve, a.sweeps.Serve, a.artists.Run,
 		a.pictureLooks.Serve, a.trashLooks.Serve,
 	} {
@@ -154,7 +159,8 @@ func healthy(ctx context.Context, listen string) error {
 
 // backup copies kontor.db once a day while the server runs (A-04). It looks
 // each hour, so a server started at night still makes the day's copy. Each
-// look also drops the answers of other services that expired (A-14).
+// look also drops the answers of other services that expired (A-14) and has
+// measure look at the disks.
 func (a *app) backup(ctx context.Context) {
 	tick := time.NewTicker(backupLook)
 	defer tick.Stop()
@@ -174,6 +180,10 @@ func (a *app) backup(ctx context.Context) {
 		}
 		if err := a.prep.Forget(); err != nil {
 			slog.Error("delete expired answers", "err", err)
+		}
+		select {
+		case a.backedUp <- struct{}{}:
+		default: // measure has yet to take the last one
 		}
 		select {
 		case <-ctx.Done():

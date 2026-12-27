@@ -141,3 +141,23 @@ func TestTrashWaits(t *testing.T) {
 		t.Errorf("of another: %+v", of)
 	}
 }
+
+// A trash that went with its disk is not one emptied by hand.
+func TestTrashAway(t *testing.T) {
+	w := counting(t)
+	w.imported(t)
+	w.counted(t, func(list history.TrashList) bool { return len(list.Rows) == 1 })
+
+	for _, root := range []model.Root{model.RootLibrary, model.RootTrash} {
+		if err := os.Rename(w.folders[root], w.folders[root]+"-disk"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(w.folders[model.RootLibrary], 0o755); err != nil {
+		t.Fatal(err)
+	}
+	list := w.counted(t, func(list history.TrashList) bool { return list.Bins[0].Wrong != "" })
+	if len(list.Rows) != 1 || list.Rows[0].Counted != history.CountFailed {
+		t.Errorf("%+v", list)
+	}
+}

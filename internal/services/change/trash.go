@@ -14,8 +14,9 @@ import (
 func (s *Service) TrashDir() string { return s.folders[model.RootTrash] }
 
 // Trash returns the files in the trash of this library with their sizes, by
-// their names below it. A trash that is not there holds none. Left out are
-// Kontor's own files and what is hidden at the top, as the lock. It only reads.
+// their names below it. One that is not there holds none, but it is an error if
+// the library is away too: then its disk is. Left out are Kontor's own files
+// and what is hidden at the top, as the lock. It only reads.
 func (s *Service) Trash(ctx context.Context) (map[string]int64, error) {
 	top := s.TrashDir()
 	out := map[string]int64{}
@@ -53,5 +54,8 @@ func (s *Service) Trash(ctx context.Context) (map[string]int64, error) {
 		out[filepath.ToSlash(rel)] = info.Size()
 		return nil
 	})
+	if err == nil && len(out) == 0 {
+		err = s.Present()
+	}
 	return out, err
 }

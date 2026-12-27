@@ -40,6 +40,7 @@ import (
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/fetch"
+	"kontor/internal/services/health"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
@@ -104,8 +105,11 @@ type app struct {
 	books   *books.Service
 	care    *books.Care // of the shelves of books
 	history *history.Service
-	fetch   *fetch.Service
-	queue   *jobs.Queue
+	health  *health.Service
+	// backedUp tells measure that backup has looked.
+	backedUp chan struct{}
+	fetch    *fetch.Service
+	queue    *jobs.Queue
 	// examples works out what the path rules show, also while read-only.
 	examples *jobs.Queue
 	lyrics   *lyricsrv.Service
@@ -190,19 +194,17 @@ func open() (*app, error) {
 	runs := jobs.New()
 	lib.UseRuns(repos.NewChanges(d), runs)
 	lib.UseAnswers(repos.NewAnswers(d))
-	looks := jobs.New()
 	trashLooks := jobs.New()
 	changeLog.UseCounts(trashLooks)
-	wirePictures(d, lib, set, looks)
 	measures, follows := jobs.New(), jobs.New()
 	artists.UseJobs(follows)
 	useLoudness(lib, set, rules.Tags, measures)
 	usePrinter(lib)
 	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
 
-	return &app{
+	out := &app{
 		libraries:    libraries,
-		pictureLooks: looks,
+		pictureLooks: wirePictures(d, lib, set),
 		trashLooks:   trashLooks,
 
 		set:        set,
@@ -223,6 +225,7 @@ func open() (*app, error) {
 		sweeps:     sweeps,
 		examples:   jobs.New(),
 		rescans:    make(chan struct{}, 1),
+		backedUp:   make(chan struct{}, 1),
 		runs:       runs,
 		measures:   measures,
 		follows:    follows,
@@ -233,7 +236,15 @@ func open() (*app, error) {
 		auth:       newAuth(d, set.OIDC),
 		refresh:    refresh,
 		source:     mb,
-	}, nil
+	}
+	out.health = out.wireHealth(d, dir, changeLog)
+	return out, nil
+}
+
+// queues are all that run what was asked for.
+func (a *app) queues() []*jobs.Queue {
+	return []*jobs.Queue{a.queue, a.examples, a.words, a.sweeps, a.runs, a.pictureLooks,
+		a.joins, a.asks, a.fixes, a.looks, a.checks, a.measures, a.follows, a.trashLooks}
 }
 
 // newAuth wires the sign-in; it asks the provider nothing yet.
@@ -338,12 +349,15 @@ func wireLibrary(d *sql.DB, dir string, folders files.Folders, rules *paths.Rule
 	return lib
 }
 
-// wirePictures lets the owner choose covers and artist pictures.
-func wirePictures(d *sql.DB, lib *library.Service, set settings.Settings, looks *jobs.Queue) {
+// wirePictures lets the owner choose covers and artist pictures, and returns
+// the queue of the searches.
+func wirePictures(d *sql.DB, lib *library.Service, set settings.Settings) *jobs.Queue {
+	looks := jobs.New()
 	lib.UsePictures(library.Pictures{
 		Offers: repos.NewOffers(d), Answers: repos.NewAnswers(d), Sources: coverart.New(nil, version), Looks: looks,
 		AnswersFor: set.AnswersFor, MissesFor: set.MissesFor, Tidy: set.Tidy,
 	})
+	return looks
 }
 
 // wireBooks wires the audiobooks: their service, queues and rescans.
@@ -653,12 +667,12 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 		News:   []menu.Counter{a.artists.Fresh},
 		Upkeep: []menu.Counter{a.library.Found},
 		Books:  a.care.Found,
+		Health: []menu.Counter{a.health.Warnings},
 		Unsure: func() string { return a.inbox.Unsure() + a.books.Unsure() },
 	})
 	runs := web.Runs{Rescan: func() { ring(a.rescans) },
-		Queues: []*jobs.Queue{a.queue, a.examples, a.words, a.sweeps, a.runs, a.pictureLooks,
-			a.joins, a.asks, a.fixes, a.looks, a.checks, a.measures, a.follows, a.trashLooks}}
-	return web.Handler(a.library, a.books, a.care, a.inbox, a.history, a.artists, a.fetch, a.entries, a.lyrics, a.auth, counts, a.set.Proxies(), runs)
+		Queues: a.queues()}
+	return web.Handler(a.library, a.books, a.care, a.inbox, a.history, a.artists, a.fetch, a.entries, a.lyrics, a.auth, counts, a.health, a.set.Proxies(), runs)
 }
 
 // newServer is the web server of the program.

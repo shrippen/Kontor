@@ -6,6 +6,7 @@ import (
 	"os"
 	"time"
 
+	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
@@ -216,7 +217,13 @@ func (a *app) checkRevised(ctx context.Context) {
 // scan reads the library while no change runs (ARCHITECTURE: two runs never
 // hold the same folder).
 func (a *app) scan(ctx context.Context) (library.Result, error) {
-	return a.library.ScanWithin(ctx, a.changes.Alone)
+	result, err := a.library.ScanWithin(ctx, a.changes.Alone)
+	a.noteScan(ctx, musicScan(result), err)
+	return result, err
+}
+
+func musicScan(r library.Result) model.HealthScan {
+	return model.HealthScan{Library: model.MusicLibrary, Items: r.Albums, Read: r.Read, Gone: r.Gone}
 }
 
 // watchInbox searches new albums in auto and preview (E-06) while the

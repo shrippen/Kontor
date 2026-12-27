@@ -1791,3 +1791,76 @@ trash.back.deleted: "Putting back returns the folder to the inbox."
 trash.back.picture: "Putting back undoes the picture swap: the old pictures return."
 trash.back.retired: "Putting back returns the original to backup."
 trash.back.moved: "Putting back undoes the move."
+health.title: Health
+health.fine: No warnings.
+health.unmeasured: Kontor is measuring for the first time.
+health.warnings: "%s warnings"
+health.warnings.one: "One warning"
+health.alert.low: "%s disks are short of space"
+health.alert.low.one: "One disk is short of space"
+health.alert.unchecked: "%s folders cannot be checked"
+health.alert.unchecked.one: "One folder cannot be checked"
+health.alert.scan: "%s libraries were not read"
+health.alert.scan.one: "One library was not read"
+health.alert.backup: The backup of the database is too old
+health.alert.copy: The copy of the database in the second folder is too old
+health.collection: Collection
+health.library: Library
+health.damaged: Damaged
+health.nocheck: not checked
+health.shut: No access
+health.scan: Last read
+health.scan.ok: done
+health.scan.failed: failed
+health.scan.counts: "%s entries, %s new or changed, %s gone"
+health.never: never yet
+health.storage: Storage
+health.free: free
+health.low: Less than 50 GB free
+health.free.history: Free space per day
+health.trash: Trash
+health.trash.size: in the trash
+health.trash.history: Size of the trash per day
+health.nohistory: The history shows from the second day.
+health.place.library: Library
+health.place.inbox: Inbox
+health.place.trash: Trash
+health.place.backup: Originals
+health.place.config: Database
+health.place.copy: Second backup
+health.state.missing: not there
+health.state.silent: cannot be checked, the disk does not answer
+health.state.failed: cannot be checked
+health.outside: Other services
+health.service: Service
+health.answered: Answered
+health.failed: Failure
+health.outside.about: where this comes from
+health.outside.text: From the requests Kontor makes anyway. Kontor asks nothing for this.
+health.service.musicbrainz: MusicBrainz
+health.service.coverart: Cover Art Archive
+health.service.lyrics: Lyrics sources
+health.service.lastfm: Last.fm
+health.service.acoustid: AcoustID
+health.service.discogs: Discogs
+health.service.deezer: Deezer
+health.service.audible: Audible and Audnexus
+health.service.navidrome: Navidrome
+health.service.notify: Apprise
+health.problem.status: "answered %d"
+health.problem.timeout: no answer in time
+health.problem.refused: connection refused
+health.problem.host: address not found
+health.problem.certificate: certificate not trusted
+health.problem.silent: no usable answer
+health.what: What
+health.state: State
+health.notover: Changes that are not over
+health.unmade: Albums and books whose last change failed
+health.jobs: Jobs that failed today
+health.jobs.log: The log says more.
+health.backup: Last backup of the database
+health.copy: Last copy in the second folder
+health.backup.old: too old
+health.database: Database
+health.memory: The database lies in memory and is lost with a restart
