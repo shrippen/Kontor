@@ -71,7 +71,7 @@ func (s *Service) Take(lane, name string, next func() (Upload, error)) (string, 
 		name = strings.TrimSpace(file.Path[:len(file.Path)-len(zipExt)])
 	}
 	if name == "" {
-		return "", ErrNoName
+		return "", unnamed(next)
 	}
 	if strings.Contains(name, "/") || !usable(name) || hidden(name) || s.rules.ForBooks(lane+"/"+name) {
 		return "", fmt.Errorf("%w: %q", ErrBadName, name)
@@ -82,7 +82,14 @@ func (s *Service) Take(lane, name string, next func() (Upload, error)) (string, 
 		err = s.changes.ReceivePacked(to, file.Data, func(put change.Put, in change.Packed) error { return unpack(put, in, next) })
 		return to.Rel, ofDisk(err)
 	}
-	err = s.changes.Receive(to, func(put change.Put) error { return putAll(put, chosen, file, next) })
+	alone := func() (Upload, error) {
+		more, err := next()
+		if _, packed := sentAs(more.Path); err == nil && packed && chosen == "" {
+			return more, ErrOneZIP
+		}
+		return more, err
+	}
+	err = s.changes.Receive(to, func(put change.Put) error { return putAll(put, chosen, file, alone) })
 	return to.Rel, ofDisk(err)
 }
 
@@ -93,6 +100,23 @@ func sentAs(first string) (chosen string, packed bool) {
 		return chosen, false
 	}
 	return "", strings.EqualFold(path.Ext(first), zipExt)
+}
+
+// unnamed says why single files without a name are refused: a ZIP among them
+// has one, but comes alone.
+func unnamed(next func() (Upload, error)) error {
+	for {
+		file, err := next()
+		if errors.Is(err, io.EOF) {
+			return ErrNoName
+		}
+		if err != nil {
+			return err
+		}
+		if _, packed := sentAs(file.Path); packed {
+			return ErrOneZIP
+		}
+	}
 }
 
 // unpack puts the files of a ZIP, without the folders all of them lie in.
@@ -116,12 +140,12 @@ func unpack(put change.Put, in change.Packed, next func() (Upload, error)) error
 		return ErrNoMusic
 	}
 
-	var shown []string // what is hidden says nothing of the folders
+	var shown []string // what stays out says nothing of the folders
 	for _, name := range names {
 		if !usable(name) {
 			return fmt.Errorf("%w: %q", ErrBadName, name)
 		}
-		if !hidden(name) {
+		if comes, err := wanted(name); err == nil && comes {
 			shown = append(shown, name)
 		}
 	}

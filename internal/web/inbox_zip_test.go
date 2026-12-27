@@ -46,6 +46,8 @@ func TestUploadZIP(t *testing.T) {
 	}{
 		{formOf("preview", "", "Ann - Fög.ZIP="+zipOf(t, "Fog/CD1/01.flac=one", "Fog/CD2/01.flac=two", ".DS_Store=x", "__MACOSX/Fog/._01.flac=x")),
 			"preview/Ann - Fög", []string{"CD1/01.flac", "CD2/01.flac"}},
+		{formOf("auto", "Dots", "Dots.zip="+zipOf(t, "Fog/CD1/01.flac=one", "Fog/CD2/...Two.flac=two")), "auto/Dots", []string{"CD1/01.flac", "CD2/...Two.flac"}},
+		{formOf("auto", "Box", "Box/01.flac=one", "Box/scans.zip=pic"), "auto/Box", []string{"01.flac", "scans.zip"}},
 		{formOf("auto", "Tide", "download.zip="+zipOf(t, "01.flac=one", "cover.jpg=pic")), "auto/Tide", []string{"01.flac", "cover.jpg"}},
 	} {
 		if code, why := sendForm(t, server, c.body, nil); code != http.StatusSeeOther || why != "done" {
@@ -76,16 +78,18 @@ func TestUploadZIPRefuses(t *testing.T) {
 	good := zipOf(t, "01.flac=one")
 	whole := formOf("auto", "", "Fog.zip="+good)
 	for name, c := range map[string]struct{ body, want string }{
-		"damaged":    {formOf("auto", "", "Fog.zip=no zip"), "badzip"},
-		"two":        {formOf("auto", "", "Fog.zip="+good, "Sea.zip="+good), "onezip"},
-		"up":         {formOf("auto", "", "Fog.zip="+zipOf(t, "01.flac=one", "../02.flac=two")), "badname"},
-		"all up":     {formOf("auto", "", "Fog.zip="+zipOf(t, "../../02.flac=two")), "badname"},
-		"absolute":   {formOf("auto", "", "Fog.zip="+zipOf(t, "/etc/02.flac=two")), "badname"},
-		"no music":   {formOf("auto", "", "Fog.zip="+zipOf(t, "a.txt=one")), "nomusic"},
-		"empty":      {formOf("auto", "", "Fog.zip="+zipOf(t)), "nomusic"},
-		"no name":    {formOf("auto", "", ".zip="+good), "noname"},
-		"broken off": {whole[:len(whole)-30], "broken"},
-		"no end":     {strings.TrimSuffix(whole, "--"+boundary+"--\r\n"), "broken"},
+		"damaged":     {formOf("auto", "", "Fog.zip=no zip"), "badzip"},
+		"two":         {formOf("auto", "", "Fog.zip="+good, "Sea.zip="+good), "onezip"},
+		"after music": {formOf("auto", "A", "01.flac=one", "Bonus.zip="+good), "onezip"},
+		"after all":   {formOf("auto", "", "Cover.jpg=one", "Fog.zip="+good), "onezip"},
+		"up":          {formOf("auto", "", "Fog.zip="+zipOf(t, "01.flac=one", "../02.flac=two")), "badname"},
+		"all up":      {formOf("auto", "", "Fog.zip="+zipOf(t, "../../02.flac=two")), "badname"},
+		"absolute":    {formOf("auto", "", "Fog.zip="+zipOf(t, "/etc/02.flac=two")), "badname"},
+		"no music":    {formOf("auto", "", "Fog.zip="+zipOf(t, "a.txt=one")), "nomusic"},
+		"empty":       {formOf("auto", "", "Fog.zip="+zipOf(t)), "nomusic"},
+		"no name":     {formOf("auto", "", ".zip="+good), "noname"},
+		"broken off":  {whole[:len(whole)-30], "broken"},
+		"no end":      {strings.TrimSuffix(whole, "--"+boundary+"--\r\n"), "broken"},
 	} {
 		if code, why := sendForm(t, server, c.body, nil); code != http.StatusSeeOther || why != c.want {
 			t.Errorf("%s: %d %q, want %q", name, code, why, c.want)

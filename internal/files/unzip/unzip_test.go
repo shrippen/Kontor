@@ -3,6 +3,7 @@ package unzip
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -94,18 +95,48 @@ func TestOpenRefuses(t *testing.T) {
 		data []byte
 		want error
 	}{
-		"no ZIP": {[]byte("Fog & Sea"), ErrDamaged},
-		"torn":   {whole[:len(whole)-10], ErrDamaged},
-		"link":   {packed(t, link), ErrDamaged},
-		"twice":  {packed(t, named("01.flac"), named("01.flac")), ErrDamaged},
-		"locked": {locked, ErrLocked},
-		"many":   {packed(t, many...), ErrTooBig},
-		"grows":  {packed(t, entry{zip.FileHeader{Name: "a"}, make([]byte, freeGrowth+1)}), ErrTooBig},
+		"no ZIP":                 {[]byte("Fog & Sea"), ErrDamaged},
+		"torn":                   {whole[:len(whole)-10], ErrDamaged},
+		"link":                   {packed(t, link), ErrDamaged},
+		"twice":                  {packed(t, named("01.flac"), named("01.flac")), ErrDamaged},
+		"locked":                 {locked, ErrLocked},
+		"many":                   {packed(t, many...), ErrTooBig},
+		"grows":                  {told(packed(t, named("a")), 24, freeGrowth+1), ErrTooBig},
+		"claims":                 {claimed(whole, 40_000), ErrTooBig},
+		"claims in the long end": {longClaim(whole, 40_000), ErrTooBig},
 	} {
 		if _, err := open(c.data); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
 	}
+}
+
+// told sets a number of 4 bytes in the entry of the list.
+func told(data []byte, at int, value uint32) []byte {
+	binary.LittleEndian.PutUint32(data[bytes.Index(data, []byte("PK\x01\x02"))+at:], value)
+	return data
+}
+
+// claimed has the end of the ZIP name more files than there are: room for them
+// would be made before one is read.
+func claimed(data []byte, files uint16) []byte {
+	data = append(make([]byte, 40_000*30), data...) // so many could be in it
+	binary.LittleEndian.PutUint16(data[bytes.LastIndex(data, []byte("PK\x05\x06"))+10:], files)
+	return data
+}
+
+// longClaim is claimed with the longer end that big ZIPs have.
+func longClaim(data []byte, files uint64) []byte {
+	data = append(make([]byte, 40_000*30), data...)
+	at := bytes.LastIndex(data, []byte("PK\x05\x06"))
+	end := slices.Clone(data[at:])
+	binary.LittleEndian.PutUint16(end[10:], 0xffff)
+
+	long := append([]byte("PK\x06\x06"), make([]byte, 52)...)
+	binary.LittleEndian.PutUint64(long[32:], files)
+	place := append([]byte("PK\x06\x07"), make([]byte, 16)...)
+	binary.LittleEndian.PutUint64(place[8:], uint64(at))
+	return slices.Concat(data[:at], long, place, end)
 }
 
 // A long list is not read into the memory.

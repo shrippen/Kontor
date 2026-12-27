@@ -57,6 +57,11 @@ type Archive struct {
 // Open reads the list of files. Names are as the owner should see them, with
 // "/" between folders; whether they may be used is for the caller to say.
 func Open(from io.ReaderAt, size int64) (*Archive, error) {
+	if many, err := claimsTooMany(from, size); err != nil {
+		return nil, err
+	} else if many {
+		return nil, ErrTooBig
+	}
 	list := &budget{from: from, left: maxList}
 	in, err := zip.NewReader(list, size)
 	switch {
