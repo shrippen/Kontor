@@ -12,7 +12,9 @@ CREATE TABLE cutoffs (
     PRIMARY KEY (folder, name)
 ) WITHOUT ROWID;
 
--- Record: albums the owner does not want to be told of as made from lossy files.
+-- Record: albums the owner does not want to be told of as made from lossy files,
+-- until their files measure differently.
 CREATE TABLE fake_hidden (
-    folder TEXT PRIMARY KEY
+    folder   TEXT PRIMARY KEY,
+    measured TEXT NOT NULL -- name and measure of each file
 ) WITHOUT ROWID;

@@ -780,8 +780,8 @@ hint.fake: Probably from MP3 or AAC
 hint.fake.text: "Lossless files whose highs end sharply where MP3 and AAC encoders cut. A guess from the measure, no proof: a filter used in mastering or a source at 32 kHz looks the same. Proposal: listen or check where it came from; if all is well, hide it."
 fake.found: "Probably made from an MP3 or AAC: %s of %s titles end sharply at %s"
 fake.found.one: "Probably made from an MP3 or AAC: the title measured ends sharply at %s"
-fake.hidden: "%s albums hidden"
-fake.hidden.one: One album hidden
+fake.hidden: "%s albums hidden under “Probably from MP3 or AAC”"
+fake.hidden.one: "One album hidden under “Probably from MP3 or AAC”"
 upkeep.found: Measure
 hint.cover: No cover
 hint.cover.text: "Neither a picture file nor a picture in the tracks. A click on the album leads to the cover search."
@@ -1976,6 +1976,8 @@ twice.sampler: "Compilation"
 twice.why.damage: "The other one is damaged."
 twice.bar.damaged: "The one that would have to stay is damaged."
 twice.bar.link: "It holds a link, or one leads to it."
+twice.bar.doubted: "The larger one is probably made from MP3 or AAC."
+twice.doubted: Probably from MP3 or AAC
 twice.whole: "Goes as a whole with"
 twice.left: "Stays in"
 twice.confirm.whole: "stays: %s · with: %s"

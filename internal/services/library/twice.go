@@ -54,7 +54,8 @@ type Side struct {
 	SampleRate, BitDepth int // the lowest of its tracks
 	Length               time.Duration
 	Compilation          bool
-	Others               int // files that are no audio, which go with it
+	Doubted              bool // lossless files that look made from lossy ones (Z-10)
+	Others               int  // files that are no audio, which go with it
 	Cover                bool
 	Lyrics, Rated        int      // of what only it has: tracks
 	Kept                 []string // and protected fields
@@ -220,7 +221,7 @@ func (s *Service) marker() (func(*twin), error) {
 	if err != nil {
 		return nil, err
 	}
-	cuts, err := s.albums.Cutoffs()
+	cuts, err := s.cutoffs(model.CutAll)
 	if err != nil {
 		return nil, err
 	}
@@ -470,7 +471,7 @@ func (s *Service) barred(parts checks.Parts, one twin, discs checks.Discs) (chec
 func (s *Service) sideOf(ctx context.Context, one twin) (Side, error) {
 	first := one.albums[0]
 	out := Side{Folders: one.folders, Title: titleOf(first), Artist: first.Artist, Year: first.Year, Tracks: len(one.songs),
-		Compilation: one.release.Compilation, Goes: one.span.goes, Beside: one.span.beside}
+		Compilation: one.release.Compilation, Doubted: one.release.Doubted, Goes: one.span.goes, Beside: one.span.beside}
 	for _, album := range one.albums {
 		out.Cover = out.Cover || album.Cover != model.CoverNone
 	}

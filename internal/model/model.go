@@ -628,6 +628,28 @@ type Cutoff struct {
 	Rest float64 // the loudest band above, dB against the one below
 }
 
+// CutRule is what a measure must show to be suspect.
+type CutRule struct {
+	LowHz, HighHz int     // where the edge lies
+	Drop          float64 // at least
+	Rest          float64 // at most
+}
+
+// FolderCuts are the measures of the files of a folder.
+type FolderCuts struct {
+	Cuts   []Cutoff
+	Hidden bool // the owner hid the folder while it measured like this
+}
+
+// CutFolders says of which folders the measures are meant.
+type CutFolders int
+
+const (
+	CutAll      CutFolders = iota // every measured one
+	CutSuspects                   // those with a suspect file
+	CutHidden                     // of these the ones ever hidden
+)
+
 // Fake is how many lossless titles of an album look as if made from a lossy
 // file.
 type Fake struct {

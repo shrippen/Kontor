@@ -2,6 +2,8 @@ package repos
 
 import (
 	"database/sql"
+	"fmt"
+	"strings"
 	"time"
 
 	"kontor/internal/db"
@@ -49,49 +51,90 @@ func (r *Albums) SetCutoff(file model.AlbumFile, found model.Cutoff) error {
 	return err
 }
 
-// Cutoffs returns the measures of the files that are still the same, by folder.
-func (r *Albums) Cutoffs() (map[string][]model.Cutoff, error) {
-	rows, err := r.db.Query("SELECT c.folder, c.hz, c.drop_db, c.rest_db FROM cutoffs c JOIN files f ON " + sameCut)
+// suspectFolders are the folders with a file the rule suspects.
+const suspectFolders = "c.folder IN (SELECT folder FROM cutoffs WHERE hz BETWEEN ? AND ? AND drop_db >= ? AND rest_db <= ?)"
+
+// Cutoffs returns the measures of the files that are still the same, by folder,
+// of the folders that are meant.
+func (r *Albums) Cutoffs(rule model.CutRule, among model.CutFolders) (map[string]model.FolderCuts, error) {
+	var args []any
+	where := ""
+	if among != model.CutAll {
+		where, args = " WHERE "+suspectFolders, []any{rule.LowHz, rule.HighHz, rule.Drop, rule.Rest}
+	}
+	if among == model.CutHidden {
+		where += " AND c.folder IN (SELECT folder FROM fake_hidden)"
+	}
+	return r.measured(where, args)
+}
+
+// measured reads the measures the clause picks, and whether each folder is
+// hidden as it measures now.
+func (r *Albums) measured(where string, args []any) (map[string]model.FolderCuts, error) {
+	rows, err := r.db.Query("SELECT c.folder, c.name, c.hz, c.drop_db, c.rest_db, ifnull(h.measured, '') FROM cutoffs c"+
+		" JOIN files f ON "+sameCut+" LEFT JOIN fake_hidden h ON h.folder = c.folder"+where+" ORDER BY c.folder, c.name", args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	out := map[string][]model.Cutoff{}
+	out := map[string]model.FolderCuts{}
+	stamps, hidden := map[string]*strings.Builder{}, map[string]string{}
 	for rows.Next() {
-		var folder string
+		var folder, name, stamp string
 		var c model.Cutoff
-		if err := rows.Scan(&folder, &c.Hz, &c.Drop, &c.Rest); err != nil {
+		if err := rows.Scan(&folder, &name, &c.Hz, &c.Drop, &c.Rest, &stamp); err != nil {
 			return nil, err
 		}
-		out[folder] = append(out[folder], c)
+		m := out[folder]
+		m.Cuts = append(m.Cuts, c)
+		out[folder] = m
+		if stamp == "" {
+			continue
+		}
+		if stamps[folder] == nil {
+			stamps[folder], hidden[folder] = &strings.Builder{}, stamp
+		}
+		stampCut(stamps[folder], name, c)
+	}
+	for folder, now := range stamps {
+		m := out[folder]
+		m.Hidden = now.String() == hidden[folder]
+		out[folder] = m
 	}
 	return out, rows.Err()
 }
 
-// HideFake keeps an album off the list of those made from lossy files.
-func (r *Albums) HideFake(folder string) error {
-	_, err := r.db.Exec("INSERT OR IGNORE INTO fake_hidden (folder) VALUES (?)", folder)
-	return err
+// stampCut adds a file to what stands for the measures of a folder. A change of
+// tags keeps it, other files do not.
+func stampCut(to *strings.Builder, name string, c model.Cutoff) {
+	fmt.Fprintf(to, "%q %d %g %g\n", name, c.Hz, c.Drop, c.Rest)
 }
 
-// HiddenFakes are the albums the owner hid there.
-func (r *Albums) HiddenFakes() (map[string]bool, error) {
-	rows, err := r.db.Query("SELECT folder FROM fake_hidden")
+// HideFake keeps an album off the list of those made from lossy files, while
+// its files measure as they do now.
+func (r *Albums) HideFake(folder string) error {
+	rows, err := r.db.Query("SELECT c.name, c.hz, c.drop_db, c.rest_db FROM cutoffs c JOIN files f ON "+sameCut+
+		" WHERE c.folder = ? ORDER BY c.name", folder)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
 
-	out := map[string]bool{}
+	var stamp strings.Builder
 	for rows.Next() {
-		var folder string
-		if err := rows.Scan(&folder); err != nil {
-			return nil, err
+		var name string
+		var c model.Cutoff
+		if err := rows.Scan(&name, &c.Hz, &c.Drop, &c.Rest); err != nil {
+			return err
 		}
-		out[folder] = true
+		stampCut(&stamp, name, c)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil || stamp.Len() == 0 {
+		return err
+	}
+	_, err = r.db.Exec("INSERT OR REPLACE INTO fake_hidden (folder, measured) VALUES (?, ?)", folder, stamp.String())
+	return err
 }
 
 // ShowFakes brings all hidden albums back.

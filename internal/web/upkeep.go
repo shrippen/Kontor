@@ -105,10 +105,6 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Findings = findings(model.HintKinds, byKind)
-	if data.Hidden, err = s.library.HiddenFakes(); err != nil {
-		s.fail(w, err)
-		return
-	}
 	if data.verdict, err = s.verdict(data.Music); err != nil {
 		s.fail(w, err)
 		return
@@ -124,6 +120,14 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	}
 
 	kind := picked(r, data.Findings)
+	// Told at their finding; with all of them hidden there is none, and the
+	// way back must stay.
+	if kind == model.HintFake || len(byKind[model.HintFake]) == 0 {
+		if data.Hidden, err = s.library.HiddenFakes(); err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
 	rows := byKind[kind]
 	if len(rows) == 0 {
 		s.render(w, r, "wartung", "nav.upkeep", data)

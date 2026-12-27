@@ -24,13 +24,16 @@ const (
 	hertzStep  = 500   // the edge is told to half a kHz
 )
 
+// Sharp is what SharpCut asks, also of who looks for such files in the store.
+var Sharp = model.CutRule{LowHz: lowestCut, HighHz: highestCut, Drop: steepDrop, Rest: mostRest}
+
 // MayBeFaked says whether a file of this codec and rate is measured: only what
 // claims to keep all of the sound.
 func MayBeFaked(codec string, rate int) bool { return isLossless(codec) && rate >= leastRate }
 
 // SharpCut says whether a file ends as the output of a lossy encoder does.
 func SharpCut(c model.Cutoff) bool {
-	return c.Hz >= lowestCut && c.Hz <= highestCut && c.Drop >= steepDrop && c.Rest <= mostRest
+	return c.Hz >= Sharp.LowHz && c.Hz <= Sharp.HighHz && c.Drop >= Sharp.Drop && c.Rest <= Sharp.Rest
 }
 
 // Faked judges an album by the measures of its lossless files: it is suspect

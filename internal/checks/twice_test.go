@@ -119,23 +119,38 @@ func TestSparesBarred(t *testing.T) {
 }
 
 // A lossless release made from a lossy one does not beat a real lossy one by
-// its format.
+// its format, and no real lossless one is proposed to go for it, at any step.
 func TestSparesDoubted(t *testing.T) {
-	fake, mp3 := release("flac", 900, 1, 2), release("mp3", 320, 1, 2)
-	fake.Doubted = true
-	for name, in := range map[string][]Release{"first": {fake, mp3}, "second": {mp3, fake}} {
-		got, blocked := Spares(in)
-		if want := []Spare{{1, 0, ByOwner, true}}; !reflect.DeepEqual(got, want) || blocked != nil {
-			t.Error(name, got, blocked)
+	doubted := func(r Release) Release {
+		r.Doubted = true
+		return r
+	}
+	fake, mp3 := doubted(release("flac", 900, 1, 2)), release("mp3", 320, 1, 2)
+	real, sampler := release("flac", 900, 1, 2), release("flac", 900, 1, 2)
+	sampler.Compilation = true
+	part := release("flac", 900, 1, 2)
+	part.Expected = 3
+	more := doubted(release("flac", 900, 1, 2, 3))
+
+	for name, c := range map[string]struct {
+		in      []Release
+		want    []Spare
+		blocked []Blocked
+	}{
+		"mp3, fake":          {[]Release{mp3, fake}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"fake, mp3":          {[]Release{fake, mp3}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"studio over real":   {[]Release{sampler, fake}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"whole over real":    {[]Release{part, fake}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"damaged real":       {[]Release{broken(real), fake}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"more over real":     {[]Release{real, more}, nil, []Blocked{{0, 1, BarDoubted}}},
+		"more over damaged":  {[]Release{broken(real), more}, nil, []Blocked{{0, 1, BarDoubted}}},
+		"more over mp3":      {[]Release{mp3, more}, []Spare{{0, 1, ByMore, false}}, nil},
+		"the fake goes":      {[]Release{fake, release("flac", 900, 1, 2, 3)}, []Spare{{0, 1, ByMore, false}}, nil},
+		"real beside a fake": {[]Release{real, more, release("flac", 900, 1, 2, 4)}, []Spare{{0, 2, ByMore, false}}, nil},
+	} {
+		got, blocked := Spares(c.in)
+		if !reflect.DeepEqual(got, c.want) || !reflect.DeepEqual(blocked, c.blocked) {
+			t.Errorf("%s: %v %v, want %v %v", name, got, blocked, c.want, c.blocked)
 		}
-	}
-	// Against a real lossless one nothing changes, and more still wins.
-	if got, _ := Spares([]Release{mp3, release("flac", 900, 1, 2)}); got[0].Why != ByLossless {
-		t.Error(got)
-	}
-	more := release("flac", 900, 1, 2, 3)
-	more.Doubted = true
-	if got, _ := Spares([]Release{release("flac", 900, 1, 2), more}); len(got) != 1 || got[0].Why != ByMore {
-		t.Error(got)
 	}
 }

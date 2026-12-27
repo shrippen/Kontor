@@ -46,11 +46,15 @@ func (c *Client) Decode(ctx context.Context, file string) (time.Duration, error)
 // small decodes a part of a file to mono at smallRate; nil when ffmpeg
 // cannot.
 func (c *Client) small(ctx context.Context, file, format string, start, length time.Duration) ([]byte, error) {
-	return c.mono(ctx, file, start, length, smallRate, "-c:a", "pcm_s16le", "-f", format)
+	out, err := c.mono(ctx, file, start, length, smallRate, "-c:a", "pcm_s16le", "-f", format)
+	if errors.Is(err, errDecode) {
+		return nil, nil
+	}
+	return out, err
 }
 
 // mono decodes a part of a file to one channel at this rate, written as the
-// output switches say; nil when ffmpeg cannot.
+// output switches say.
 func (c *Client) mono(ctx context.Context, file string, start, length time.Duration, rate int, output ...string) ([]byte, error) {
 	args := []string{"-nostdin", "-loglevel", "error", "-protocol_whitelist", "file",
 		"-ss", seconds(start), "-t", seconds(length), "-i", "file:" + file,
@@ -60,11 +64,7 @@ func (c *Client) mono(ctx context.Context, file string, start, length time.Durat
 	var out bytes.Buffer
 	cmd.Stdout = &out
 
-	err := failure(ctx, cmd.Run())
-	if errors.Is(err, errDecode) {
-		return nil, nil
-	}
-	if err != nil {
+	if err := failure(ctx, cmd.Run()); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil

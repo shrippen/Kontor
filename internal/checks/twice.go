@@ -12,8 +12,9 @@ import (
 //	A {1 2 3}         B {1 2 3 4}       ─► A goes, B holds more
 //	A {1 2 3}         B {1 2 4}         ─► nothing: neither holds the other
 //
-// A lossless one that looks made from a lossy file leaves the choice to the
-// owner. Which of two stays: the undamaged one, then the one that holds more, the complete one, lossless before
+// A lossless one that looks made from a lossy file never pushes out another
+// lossless one by itself, nor a lossy one by its format: the owner chooses.
+// Which of two stays: the undamaged one, then the one that holds more, the complete one, lossless before
 // lossy, more bits, then a studio album before a compilation; else the owner says,
 // also where the one to go has a title in a better version.
 // One that lies in a larger one of lesser quality, or a studio album in a larger
@@ -57,6 +58,7 @@ const (
 	BarStudio  Bar = "studio"  // a studio album inside a larger compilation
 	BarDamaged Bar = "damaged" // the one that would stay is damaged
 	BarLink    Bar = "link"    // a folder of one is, or holds, a link
+	BarDoubted Bar = "doubted" // the larger one looks made from lossy files (Z-10)
 )
 
 // Why is the step of the rule that decided; the texts are twice.why.<why>.
@@ -108,9 +110,13 @@ func Spares(releases []Release) (spares []Spare, blocked []Blocked) {
 			switch {
 			case own != NoBar:
 				return own
-			case releases[y].Damaged:
+			case releases[y].Damaged && !outshines(releases[x], releases[y]):
 				return BarDamaged
-			case releases[x].Damaged || covers(x, y):
+			case covers(x, y):
+				return NoBar
+			case outshines(releases[y], releases[x]):
+				return BarDoubted
+			case releases[x].Damaged:
 				return NoBar
 			}
 			return lesser(releases[x], releases[y])
@@ -272,6 +278,21 @@ func best(x int, others []int, releases []Release, covers func(a, b int) bool) (
 // judge says which of two stays: above 0 a, below 0 b, 0 either. aHolds says
 // that a holds all of b.
 func judge(a, b Release, aHolds, bHolds bool) (Why, int) {
+	why, order := rank(a, b, aHolds, bHolds)
+	if order > 0 && outshines(a, b) || order < 0 && outshines(b, a) {
+		return ByOwner, 0
+	}
+	return why, order
+}
+
+// outshines says whether fake looks made from lossy files and lossless does not
+// while it has lossless ones: that never goes by itself.
+func outshines(fake, lossless Release) bool {
+	return fake.Doubted && !lossless.Doubted && keeps(lossless) > 0
+}
+
+// rank is judge by the properties alone.
+func rank(a, b Release, aHolds, bHolds bool) (Why, int) {
 	// A sound one never goes for a damaged one.
 	if a.Damaged != b.Damaged {
 		if b.Damaged {

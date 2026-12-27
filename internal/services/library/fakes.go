@@ -8,6 +8,7 @@ import (
 
 	"kontor/internal/checks"
 	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
 )
 
@@ -52,9 +53,12 @@ func (s *Service) MeasureCutoffs(ctx context.Context) (measured int, err error) 
 			return measured, ctx.Err()
 		case errors.Is(err, ffmpeg.ErrMissing), errors.Is(err, ffmpeg.ErrStopped):
 			return measured, err
-		case err != nil:
+		case err != nil && !errors.Is(err, ffmpeg.ErrPartial):
 			slog.Warn("measure the highs", "folder", file.Folder, "file", file.Name, "err", err)
 			continue
+		}
+		if !s.stands(ctx, file, err != nil || found.Hz == 0) {
+			continue // gone, changed or a disk that does not answer: another time
 		}
 		if err := s.albums.SetCutoff(model.AlbumFile{Folder: file.Folder, File: model.File{Name: file.Name, Size: file.Size, Changed: file.Changed}}, found); err != nil {
 			return measured, err
@@ -64,30 +68,61 @@ func (s *Service) MeasureCutoffs(ctx context.Context) (measured int, err error) 
 	return measured, nil
 }
 
-// fakeHints are the albums that look made from lossy files, without those the
-// owner hid.
+// stands says whether a file is still the one that was to be measured. Where
+// the measure failed or told nothing, all of the file must be readable too.
+func (s *Service) stands(ctx context.Context, file model.SongFile, doubtful bool) bool {
+	place := model.Place{Root: model.RootLibrary, Rel: file.Folder + "/" + file.Name}
+	if doubtful {
+		if err := scan.ReadThrough(ctx, s.folders, place); err != nil {
+			slog.Warn("measure the highs", "folder", file.Folder, "file", file.Name, "err", err)
+			return false
+		}
+	}
+	now, err := scan.Stat(s.folders, place)
+	return err == nil && now.Size == file.Size && now.Changed.Equal(file.Changed)
+}
+
+// cutoffs are the measures by folder, without those of the folders the owner
+// hid.
+func (s *Service) cutoffs(among model.CutFolders) (map[string][]model.Cutoff, error) {
+	found, err := s.albums.Cutoffs(checks.Sharp, among)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]model.Cutoff{}
+	for folder, m := range found {
+		if !m.Hidden {
+			out[folder] = m.Cuts
+		}
+	}
+	return out, nil
+}
+
+// fakeHints are the albums that look made from lossy files.
 func (s *Service) fakeHints(cards []model.Card) ([]model.Hint, error) {
-	cuts, err := s.albums.Cutoffs()
+	cuts, err := s.cutoffs(model.CutSuspects)
 	if err != nil {
 		return nil, err
-	}
-	hidden, err := s.albums.HiddenFakes()
-	if err != nil {
-		return nil, err
-	}
-	for folder := range hidden {
-		delete(cuts, folder)
 	}
 	return checks.FakeHints(cuts, cards), nil
 }
 
-// HideFake takes an album off that list for good.
+// HideFake takes an album off that list, for as long as its files measure as
+// they do now.
 func (s *Service) HideFake(folder string) error { return s.albums.HideFake(folder) }
 
-// HiddenFakes counts the albums taken off it.
-func (s *Service) HiddenFakes() (int, error) {
-	hidden, err := s.albums.HiddenFakes()
-	return len(hidden), err
+// HiddenFakes counts the albums that would be on it but for that.
+func (s *Service) HiddenFakes() (n int, err error) {
+	found, err := s.albums.Cutoffs(checks.Sharp, model.CutHidden)
+	if err != nil {
+		return 0, err
+	}
+	for _, m := range found {
+		if _, fake := checks.Faked(m.Cuts); fake && m.Hidden {
+			n++
+		}
+	}
+	return n, nil
 }
 
 // ShowFakes brings them back.

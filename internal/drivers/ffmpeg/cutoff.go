@@ -3,9 +3,12 @@ package ffmpeg
 import (
 	"context"
 	"encoding/binary"
-	"io"
+	"errors"
+	"fmt"
 	"math"
-	"os"
+	"os/exec"
+	"slices"
+	"strconv"
 	"time"
 
 	"kontor/internal/model"
@@ -15,6 +18,10 @@ import (
 // and a lossless copy of its output keeps that edge.
 //
 //	5 parts ─► FFT of each block that is not silent ─► mean power per frequency
+//
+// Below the edge counts the middle frequency of the band, not the mean: one
+// narrow tone, as the whistle of a television, then lifts nothing.
+//
 //	power
 //	  ────────┐  below (500 Hz)
 //	          │ Drop
@@ -37,29 +44,57 @@ const (
 	noPower    = 1e-20 // stands for no sound at all, -200 dB
 )
 
+// ErrPartial means a part of a file could not be decoded though ffmpeg runs:
+// the measure counts if the file is still there as it was.
+var ErrPartial = errors.New("ffmpeg could not decode a part of the file")
+
 // Cutoff measures where the sound of a file of this rate and length stops in
-// the highs. All 0: too little sound, or ffmpeg cannot decode it.
+// the highs. All 0: too little sound.
 func (c *Client) Cutoff(ctx context.Context, file string, rate int, length time.Duration) (model.Cutoff, error) {
 	power := make([]float64, cutoffBlock/2)
-	blocks, decoded := 0, 0
+	blocks, partial := 0, false
 	starts, part := partsOf(length)
 	for _, start := range starts {
 		data, err := c.mono(ctx, file, start, part, rate, "-c:a", "pcm_f32le", "-f", "f32le")
+		if errors.Is(err, errDecode) {
+			partial = true
+			continue
+		}
 		if err != nil {
 			return model.Cutoff{}, err
 		}
-		decoded += len(data)
 		blocks += addSpectra(power, data)
 	}
 
-	if decoded == 0 {
-		// Damaged, or a disk that does not answer: only the first stays so.
-		return model.Cutoff{}, readable(file)
+	var found model.Cutoff
+	if blocks >= leastBlocks {
+		found = edgeOf(power, float64(rate)/cutoffBlock)
 	}
-	if blocks < leastBlocks {
-		return model.Cutoff{}, nil
+	if !partial && found.Hz != 0 {
+		return found, nil
 	}
-	return edgeOf(power, float64(rate)/cutoffBlock), nil
+	// Nothing to tell may as well be an ffmpeg that does not work.
+	if err := c.decodes(ctx, rate); err != nil {
+		return model.Cutoff{}, err
+	}
+	if partial {
+		return found, ErrPartial
+	}
+	return found, nil
+}
+
+// decodes has ffmpeg decode a moment of silence of its own, the way it is
+// asked to decode a file.
+func (c *Client) decodes(ctx context.Context, rate int) error {
+	cmd := exec.CommandContext(ctx, c.program, "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r="+strconv.Itoa(rate),
+		"-t", "0.1", "-ac", "1", "-c:a", "pcm_f32le", "-f", "f32le", "-")
+	cmd.WaitDelay = stopWait
+	out, err := cmd.Output()
+	err = failure(ctx, err)
+	if errors.Is(err, errDecode) || err == nil && len(out) == 0 {
+		return fmt.Errorf("%w: it decodes nothing", ErrMissing)
+	}
+	return err
 }
 
 // partsOf spreads the parts over a file; a short one is read as a whole.
@@ -72,19 +107,6 @@ func partsOf(length time.Duration) ([]time.Duration, time.Duration) {
 		out[i] = max(0, length*time.Duration(i+1)/(cutoffParts+1)-cutoffPart/2)
 	}
 	return out, cutoffPart
-}
-
-// readable reads the first byte of a file.
-func readable(file string) error {
-	f, err := os.Open(file)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	if _, err := f.Read(make([]byte, 1)); err != nil && err != io.EOF {
-		return err
-	}
-	return nil
 }
 
 // addSpectra adds the power of each block that is not silent, and counts them.
@@ -126,11 +148,17 @@ func edgeOf(power []float64, perBin float64) model.Cutoff {
 	}
 	band, gap := int(edgeBand/perBin), int(edgeGap/perBin)
 	level := func(from int) float64 { return (sums[from+band]-sums[from])/float64(band) + noPower }
+	sorted := make([]float64, band)
+	middle := func(from int) float64 {
+		copy(sorted, power[from:from+band])
+		slices.Sort(sorted)
+		return sorted[band/2] + noPower
+	}
 	decibel := func(a, b float64) float64 { return 10 * math.Log10(a/b) }
 
 	edge, drop := 0, 0.0
 	for at := int(lowestEdge / perBin); at+gap+band <= len(power); at++ {
-		if fall := decibel(level(at-gap-band), level(at+gap)); fall > drop {
+		if fall := decibel(middle(at-gap-band), level(at+gap)); fall > drop {
 			edge, drop = at, fall
 		}
 	}
@@ -142,5 +170,5 @@ func edgeOf(power []float64, perBin float64) model.Cutoff {
 	for from := edge + gap; from+band <= len(power); from++ {
 		loudest = max(loudest, level(from))
 	}
-	return model.Cutoff{Hz: int(math.Round(float64(edge) * perBin)), Drop: drop, Rest: decibel(loudest, level(edge-gap-band))}
+	return model.Cutoff{Hz: int(math.Round(float64(edge) * perBin)), Drop: drop, Rest: decibel(loudest, middle(edge-gap-band))}
 }
