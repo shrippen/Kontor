@@ -28,7 +28,7 @@ func TestTokenCommand(t *testing.T) {
 	if list := kontor(t, "token"); list != "" {
 		t.Errorf("after revoking:\n%s", list)
 	}
-	for _, args := range [][]string{{"token", "new"}, {"token", "drop", "1"}, {"token", "revoke", "x"}, {"token", "revoke", "1"}} {
+	for _, args := range [][]string{{"token", "new"}, {"token", "new", "--write"}, {"token", "drop", "1"}, {"token", "revoke", "x"}, {"token", "revoke", "1"}} {
 		if err := run(context.Background(), args, io.Discard); err == nil {
 			t.Errorf("%v: no error", args)
 		}

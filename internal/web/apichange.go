@@ -1,0 +1,150 @@
+package web
+
+import (
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+
+	"kontor/internal/model"
+	"kontor/internal/services/change"
+	"kontor/internal/services/inbox"
+)
+
+// What the API may change, with a token that may write: import exactly the
+// preview it was shown, and take a change back.
+//
+//	inbox ─► preview 7 ─► POST …/previews/7/confirm ─► queued, if 7 is still the
+//	                                                   newest and the folder as it was
+
+type apiTag struct {
+	Name string `json:"name"`
+	Was  string `json:"was"`
+	Will string `json:"will"`
+}
+
+type apiStep struct {
+	Kind string   `json:"kind"`
+	From string   `json:"from"`
+	To   string   `json:"to"`
+	Tags []apiTag `json:"tags"`
+}
+
+type apiPreview struct {
+	ID       int64     `json:"id"`
+	Folder   string    `json:"folder"`
+	Album    string    `json:"album"`
+	Replaces string    `json:"replaces"`
+	Joins    string    `json:"joins"`
+	Stale    bool      `json:"stale"`
+	Queued   bool      `json:"queued"`
+	Steps    []apiStep `json:"steps"`
+}
+
+// errNoPreview means the number is not that of the newest preview of a folder
+// in the inbox: it was made anew, stored or never there.
+var errNoPreview = model.NotFound("not the newest preview of a waiting album")
+
+// errOfRun means the change was made with others, which the history of the API
+// shows as one.
+var errOfRun = model.Unavailable("part of a run over many; take it back on the page of the history")
+
+// apiID reads the number in the path; it answers a wrong one itself.
+func apiID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		apiError(w, http.StatusBadRequest, "need a number in the address")
+		return 0, false
+	}
+	return id, true
+}
+
+// waitingFor finds the folder of the inbox whose newest preview this is.
+func (s *server) waitingFor(id int64) (inbox.Result, error) {
+	results, err := s.inbox.Results()
+	if err != nil {
+		return inbox.Result{}, err
+	}
+	i := slices.IndexFunc(results, func(r inbox.Result) bool { return r.PlanID == id })
+	if i < 0 {
+		return inbox.Result{}, errNoPreview
+	}
+	return results[i], nil
+}
+
+func (s *server) apiPreview(w http.ResponseWriter, r *http.Request) {
+	id, ok := apiID(w, r)
+	if !ok {
+		return
+	}
+	found, err := s.waitingFor(id)
+	if err != nil {
+		apiFail(w, err)
+		return
+	}
+	apiAnswer(w, http.StatusOK, apiPreview{ID: id, Folder: found.Folder, Album: found.Album, Replaces: found.Replaces, Joins: found.Joins,
+		Stale: found.Stale, Queued: found.Queued, Steps: stepsOf(found.Plan)})
+}
+
+func stepsOf(views []change.StepView) []apiStep {
+	out := make([]apiStep, len(views))
+	for i, view := range views {
+		out[i] = apiStep{Kind: string(view.Kind), From: view.From, To: view.To, Tags: []apiTag{}}
+		for _, tag := range view.Tags {
+			out[i].Tags = append(out[i].Tags, apiTag{Name: tag.Name, Was: tag.Was, Will: tag.Will})
+		}
+	}
+	return out
+}
+
+// apiConfirm is the button "store" of the inbox for the preview of this number.
+func (s *server) apiConfirm(w http.ResponseWriter, r *http.Request) {
+	id, ok := apiID(w, r)
+	if !ok {
+		return
+	}
+	found, err := s.waitingFor(id)
+	if err == nil {
+		err = s.inbox.AskStore(found.Folder, id)
+	}
+	apiQueued(w, err)
+}
+
+// apiUndo takes one change back. Where the page would warn of a newer change
+// first it is refused: nobody reads a warning here.
+func (s *server) apiUndo(w http.ResponseWriter, r *http.Request) {
+	id, ok := apiID(w, r)
+	if !ok {
+		return
+	}
+	apiQueued(w, s.undoAlone(id))
+}
+
+func (s *server) undoAlone(id int64) error {
+	entry, err := s.history.Entry(id)
+	if err != nil {
+		return err
+	}
+	if entry.Run != 0 {
+		return errOfRun
+	}
+	newer, err := s.history.Newer(entry)
+	if err != nil {
+		return err
+	}
+	if newer != 0 {
+		return model.Unavailable(fmt.Sprintf("change %d is newer and should go back first", newer))
+	}
+	return s.history.AskUndo(id)
+}
+
+// apiQueued answers a request that a queue took, or why it did not.
+func apiQueued(w http.ResponseWriter, err error) {
+	if err != nil {
+		apiFail(w, err)
+		return
+	}
+	apiAnswer(w, http.StatusAccepted, struct {
+		Queued bool `json:"queued"`
+	}{true})
+}

@@ -3,7 +3,9 @@ info:
   title: Kontor
   version: "1"
   description: >
-    Reads what the pages show, and starts a scan or a search. A token is made
+    Reads what the pages show, and starts a scan or a search. A token that may
+    write also imports a preview and takes a change back; any other is
+    answered with 403 there. A token is made
     on the page "Maintenance" under "API access" or with "kontor token new".
     Times are RFC 3339; a time that is not known is left out. A wrong token
     is answered with 401, after several from one sender with 429.
@@ -122,10 +124,98 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/Started" } } }
         "401": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /inbox/previews/{id}:
+    get:
+      summary: What the newest preview of a waiting album would do
+      parameters:
+        - { $ref: "#/components/parameters/id" }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/Preview" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /inbox/previews/{id}/confirm:
+    post:
+      summary: Import exactly this preview; needs a token that may write
+      description: >
+        The number is "preview" of the inbox. A preview made anew since is
+        answered with 404, one whose folder has changed with 409.
+      parameters:
+        - { $ref: "#/components/parameters/id" }
+      responses:
+        "202":
+          description: Queued
+          content: { application/json: { schema: { $ref: "#/components/schemas/Queued" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /history/{id}/undo:
+    post:
+      summary: Take one change back; needs a token that may write
+      description: >
+        Refused with 409 for a change of a run over many, which the pages take
+        back as a whole, and where a newer change should go back first.
+      parameters:
+        - { $ref: "#/components/parameters/id" }
+      responses:
+        "202":
+          description: Queued
+          content: { application/json: { schema: { $ref: "#/components/schemas/Queued" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /books:
+    get:
+      summary: The audiobooks
+      parameters:
+        - { name: library, in: query, schema: { type: string }, description: 'Only of this library, by its name in kontor.yaml' }
+        - { name: q, in: query, schema: { type: string }, description: Text to search for }
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/per_page" }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/BookList" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /books/{library}/{folder}:
+    get:
+      summary: One audiobook with its chapters
+      parameters:
+        - { name: library, in: path, required: true, schema: { type: string } }
+        - { name: folder, in: path, required: true, schema: { type: string }, description: 'The folder, its slashes as they are' }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/BookFull" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /health:
+    get:
+      summary: Whether the collection and Kontor are well
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     token: { type: http, scheme: bearer }
   parameters:
+    id: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
     page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     per_page: { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
   responses:
@@ -146,6 +236,149 @@ components:
       type: object
       properties:
         started: { type: boolean }
+    Queued:
+      type: object
+      properties:
+        queued: { type: boolean }
+    Preview:
+      type: object
+      properties:
+        id: { type: integer }
+        folder: { type: string }
+        album: { type: string }
+        replaces: { type: string, description: 'Library folder that goes to the trash, "" for none' }
+        joins: { type: string, description: 'Library folder that gets the lacking tracks, "" for none' }
+        stale: { type: boolean, description: 'The folder has changed since: it cannot be confirmed' }
+        queued: { type: boolean }
+        steps: { type: array, items: { $ref: "#/components/schemas/Step" } }
+    Step:
+      type: object
+      properties:
+        kind: { type: string, enum: [copy, move, write] }
+        from: { type: string, description: '"inbox:auto/Fog/1.flac"; "" for a new file' }
+        to: { type: string }
+        tags: { type: array, items: { $ref: "#/components/schemas/Tag" } }
+    Tag:
+      type: object
+      properties:
+        name: { type: string }
+        was: { type: string }
+        will: { type: string }
+    BookList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Book" } }
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        more: { type: boolean }
+    Book:
+      type: object
+      properties:
+        library: { type: string }
+        folder: { type: string }
+        title: { type: string }
+        subtitle: { type: string }
+        authors: { type: array, items: { type: string } }
+        narrators: { type: array, items: { type: string } }
+        series: { type: array, items: { $ref: "#/components/schemas/Series" } }
+        date: { type: string }
+        asin: { type: string }
+        format: { type: string }
+        seconds: { type: integer }
+    BookFull:
+      type: object
+      properties:
+        library: { type: string }
+        folder: { type: string }
+        title: { type: string }
+        subtitle: { type: string }
+        authors: { type: array, items: { type: string } }
+        narrators: { type: array, items: { type: string } }
+        series: { type: array, items: { $ref: "#/components/schemas/Series" } }
+        date: { type: string }
+        asin: { type: string }
+        format: { type: string }
+        seconds: { type: integer }
+        publisher: { type: string }
+        language: { type: string }
+        genres: { type: array, items: { type: string } }
+        isbn: { type: string }
+        description: { type: string }
+        files: { type: integer }
+        broken_files: { type: integer }
+        chapters: { type: array, items: { $ref: "#/components/schemas/Chapter" } }
+    Series:
+      type: object
+      properties:
+        name: { type: string }
+        part: { type: string }
+    Chapter:
+      type: object
+      properties:
+        title: { type: string }
+        start_seconds: { type: integer }
+    Health:
+      type: object
+      properties:
+        warnings: { type: integer, description: 'As the menu counts them' }
+        measured: { type: boolean, description: 'false: the disks were not looked at yet' }
+        libraries: { type: array, items: { $ref: "#/components/schemas/HealthLibrary" } }
+        disks: { type: array, items: { $ref: "#/components/schemas/Disk" } }
+        unchecked: { type: array, items: { $ref: "#/components/schemas/Unchecked" } }
+        trashes: { type: array, items: { $ref: "#/components/schemas/Trash" } }
+        services: { type: array, items: { $ref: "#/components/schemas/Service" } }
+        unfinished_changes: { type: integer }
+        failed_changes: { type: integer }
+        failed_jobs_today: { type: integer }
+        database: { $ref: "#/components/schemas/Copies" }
+    HealthLibrary:
+      type: object
+      properties:
+        library: { type: string, description: '"" for the music' }
+        damaged_files: { type: integer, description: 'Of the music alone; audiobooks are not checked' }
+        shut_folders: { type: integer }
+        scanned: { type: string, format: date-time }
+        scan_failed: { type: boolean }
+    Place:
+      type: object
+      properties:
+        kind: { type: string }
+        library: { type: string }
+    Disk:
+      type: object
+      properties:
+        places: { type: array, items: { $ref: "#/components/schemas/Place" } }
+        free_bytes: { type: integer }
+        low: { type: boolean }
+    Unchecked:
+      type: object
+      properties:
+        kind: { type: string }
+        library: { type: string }
+        state: { type: string, enum: [missing, silent, failed] }
+    Trash:
+      type: object
+      properties:
+        places: { type: array, items: { $ref: "#/components/schemas/Place" } }
+        bytes: { type: integer, description: 'Left out until it was counted' }
+    Service:
+      type: object
+      properties:
+        name: { type: string }
+        answered: { type: string, format: date-time }
+        failed: { type: string, format: date-time }
+        problem: { type: string, description: 'Of the last failure' }
+        status: { type: integer }
+    Copies:
+      type: object
+      properties:
+        backup: { type: string, format: date-time }
+        backup_old: { type: boolean }
+        second: { type: boolean, description: 'There is a second folder for copies' }
+        copy: { type: string, format: date-time }
+        copy_old: { type: boolean }
+        in_memory: { type: boolean, description: 'The database is gone with a restart' }
     AlbumList:
       type: object
       properties:

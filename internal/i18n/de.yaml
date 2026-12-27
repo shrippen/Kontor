@@ -475,6 +475,10 @@ api.title: API-Zugänge
 api.sub: Damit lesen Skripte, was die Seiten zeigen, und starten Einlesen und Suchen.
 api.name: Name
 api.made: Erzeugt
+api.may: Darf
+api.may.read: lesen
+api.may.write: lesen und schreiben
+api.write: Darf auch Vorschauen einlagern und Änderungen zurücknehmen
 api.new: Token erzeugen
 api.revoke: Widerrufen
 api.none: Noch kein Token.

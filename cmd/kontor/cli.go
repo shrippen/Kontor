@@ -70,7 +70,9 @@ const usage = `usage:
   kontor beets <library.db>          take over what only beets knows, and
                                      list where it differs from the files
   kontor token                       list the tokens of the HTTP API
-  kontor token new <name>            make one; it is shown this once
+  kontor token new [--write] <name>  make one; it is shown this once. With
+                                     --write it may also import a preview and
+                                     take a change back
   kontor token revoke <number>       end one
   kontor password                    set the password for the pages; signs
                                      everyone out`
