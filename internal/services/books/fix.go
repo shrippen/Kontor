@@ -318,18 +318,29 @@ func (s *Care) StopFix(library string) {
 }
 
 // awaitWhole returns once no scan goes on that has yet to read a folder: until
-// then every book would be left out as coming.
+// then every book would be left out as coming. The runs of the other libraries
+// wait too, as all share a queue; "stop" ends it.
 func (s *Care) awaitWhole(ctx context.Context, lib *tended) error {
+	if !lib.partial() {
+		return nil
+	}
 	for lib.partial() {
 		now, err := s.books.Progress(lib.Name)
-		if err != nil || !now.Running {
+		if err != nil {
 			return err
+		}
+		if !now.Running {
+			break
 		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(fixPause):
 		}
+	}
+	// It may have changed while the run waited.
+	if err := lib.Changes.Writable(); err != nil {
+		return halt{err}
 	}
 	return nil
 }

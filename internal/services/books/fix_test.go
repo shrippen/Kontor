@@ -382,6 +382,37 @@ func TestFixTextsMidScan(t *testing.T) {
 	}
 }
 
+// A library that takes no writes any more after the wait gets no change that
+// stays planned.
+func TestFixTextsWaitNoRights(t *testing.T) {
+	w, begin := fixable(t, map[string]string{"A": "\xfc"})
+	if err := w.AskTexts(novels, w.picks(t)); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Audio(t, w.annPath("B/a.m4b"), model.Tags{"ALBUM": {"B"}, "ARTIST": {"Ann"}})
+	during := func(look func() error) error {
+		err := look()
+		begin()
+		time.Sleep(100 * time.Millisecond) // the run waits
+		if err := os.Mkdir(filepath.Join(w.folders[novels][model.RootLibrary], model.OwnPrefix+"probe"), 0o755); err != nil {
+			t.Error(err)
+		}
+		return err
+	}
+	if _, err := w.Scan(t.Context(), novels, during); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.ended(t); got != "0 of 1" {
+		t.Error(got)
+	}
+	if now, _ := w.Fixing(novels); now.Err == "" {
+		t.Error("no reason")
+	}
+	if left, err := w.changes[novels].Get(1); err == nil {
+		t.Errorf("a change is left: %+v", left)
+	}
+}
+
 // After a restart a run of books gets no number of one over originals.
 func TestFixNumberRestart(t *testing.T) {
 	w := many(t)
