@@ -1828,3 +1828,9 @@ health.copy: Last copy in the second folder
 health.backup.old: too old
 health.database: Database
 health.memory: The database lies in memory and is lost with a restart
+diagnosis.title: "Diagnosis report"
+diagnosis.sub: "For a bug report. Read it before you pass it on – Kontor sends nothing."
+diagnosis.about: "what is left out on purpose"
+diagnosis.left: "Names of artists, albums, books, libraries and folders, paths, addresses, user names, keys, your rules and the texts of errors and logs. Errors are only told by their kind."
+diagnosis.download: "Download"
+diagnosis.copy: "Copy"
