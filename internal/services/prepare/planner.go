@@ -55,18 +55,20 @@ func (e *outsideError) Unwrap() error { return e.err }
 // paths and files. It changes nothing and knows nothing of the queue, the
 // stored searches or the page; who asks hands in what it needs of those.
 type Planner struct {
-	folders files.Folders
-	mb      *musicbrainz.Client
-	lyrics  Lyrics          // nil: no lyrics are asked for
-	meter   Meter           // nil: no loudness tags
-	tempo   Tempo           // nil: no BPM
-	keys    Keys            // nil: no key
-	genres  Genres          // nil: no genres are asked for
-	prints  *prints         // nil: no fingerprints are taken
-	memory  memory          // what mb, lyrics, genres and fingerprints answered (Remember)
-	changes *change.Service // only to keep the preview
-	albums  *repos.Albums   // the catalogue: what the library holds already (E-10)
-	rules   Rules
+	folders  files.Folders
+	mb       *musicbrainz.Client
+	lyrics   Lyrics          // nil: no lyrics are asked for
+	meter    Meter           // nil: no loudness tags
+	tempo    Tempo           // nil: no BPM
+	keys     Keys            // nil: no key
+	spectrum Spectrum        // nil: replacements are not measured
+	judge    Judge           // of replacements
+	genres   Genres          // nil: no genres are asked for
+	prints   *prints         // nil: no fingerprints are taken
+	memory   memory          // what mb, lyrics, genres and fingerprints answered (Remember)
+	changes  *change.Service // only to keep the preview
+	albums   *repos.Albums   // the catalogue: what the library holds already (E-10)
+	rules    Rules
 }
 
 // New returns a planner; without lyrics no texts are asked for.
@@ -172,6 +174,12 @@ func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, o
 		return Preview{}, err
 	}
 	if planned, err = p.placed(ctx, planned, mode, old, album); err != nil {
+		return Preview{}, err
+	}
+	if mode == PreviewReplace {
+		planned.Doubts, err = p.doubtsOf(ctx, folder, old, wishes)
+	}
+	if err != nil {
 		return Preview{}, err
 	}
 	planned = plan.Clear(planned, filepath.ToSlash(folder), time.Now())

@@ -145,6 +145,20 @@ func taken(dir string, walk walker) (bool, error) {
 // file that cannot be read is an error: half an album must not pass as whole.
 // With a pipe, socket or device in it nothing is read: an OddError names it.
 func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
+	out, err := AsFound(folders, place)
+	if err != nil {
+		return out, err
+	}
+	for _, track := range out.Tracks {
+		if track.Problem != "" {
+			return out, fmt.Errorf("%s: %s", track.Place, track.Problem)
+		}
+	}
+	return out, nil
+}
+
+// AsFound is Folder, but a file that cannot be read stays with its Problem.
+func AsFound(folders files.Folders, place model.Place) (model.Folder, error) {
 	out := model.Folder{Place: place}
 	dir, err := folders.Abs(place)
 	if err != nil {
@@ -171,13 +185,7 @@ func Folder(folders files.Folders, place model.Place) (model.Folder, error) {
 		return out, err
 	}
 
-	out = read(dir, place, names)
-	for _, track := range out.Tracks {
-		if track.Problem != "" {
-			return out, fmt.Errorf("%s: %s", track.Place, track.Problem)
-		}
-	}
-	return out, nil
+	return read(dir, place, names), nil
 }
 
 // OddError names a pipe, a socket or a device in a folder, or a link to one, by

@@ -66,6 +66,7 @@ type Results struct {
 	Running       bool
 	Hits          []Hit
 	Failed        []model.Flaw
+	Better        bool // lossy hits are left out
 }
 
 // Progress is how far a running download is.

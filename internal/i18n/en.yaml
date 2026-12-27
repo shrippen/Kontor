@@ -515,6 +515,8 @@ inbox.view: Look
 inbox.assign: Assign
 inbox.compare: Compare
 inbox.label.replaces: "replaces an album"
+inbox.label.loses: "loses something"
+inbox.label.unproven: "not proven better"
 inbox.label.hung: "stuck: you have to act"
 inbox.chosen: "%s chosen"
 inbox.empty.music: "No music is waiting. Put a folder into auto, preview, prepare or bootleg, or upload it."
@@ -2031,6 +2033,31 @@ diagnosis.left: "Names of artists, albums, books, libraries and folders, paths, 
 diagnosis.download: "Download"
 diagnosis.copy: "Copy"
 twice.takes: "Sound titles in a better version go with it."
+inbox.store.anyway: Store anyway
+inbox.doubt.loses: Something would be lost
+inbox.doubt.title: "Not proven to be better and complete. You decide:"
+inbox.doubt.lost: "Title missing from the new album: %s"
+inbox.doubt.worse: "Comes in lower quality: %s"
+inbox.doubt.same: No title is better than before.
+inbox.doubt.damaged: "New file is damaged: %s"
+inbox.doubt.fake: "%s looks made from MP3 or AAC."
+inbox.doubt.unread: "%s of the old album cannot be read; whether the new one has it cannot be told."
+inbox.doubt.other: "%s may be another recording in the new album."
+inbox.doubt.unmeasured: "Could not be measured whether made from MP3 or AAC: %s"
+lossy.title: Better quality
+lossy.sum: "%s albums with lossy or probably converted tracks, the worst first"
+lossy.sum.one: One album with lossy or probably converted tracks
+lossy.none: No album with lossy tracks.
+lossy.noplugin: "Looking needs a plugin that can search and fetch."
+lossy.tracks: "%s of %s tracks"
+lossy.guess: "Guess: from MP3 or AAC (%s)"
+lossy.keep: Keep as is
+lossy.hidden: "%s albums kept as they are"
+lossy.hidden.one: One album kept as it is
+lossy.onlylossless: Lossy hits are left out.
+lossy.about: "A search starts only on a click, one album each. What is fetched waits in the inbox; only there do you replace the old album, which goes to the trash."
+lossy.search: Look for a better copy
+lossy.how: How a better copy comes in
 nav.discover: Discover
 discover.hint: "New music that fits your collection."
 discover.search: "Search now"

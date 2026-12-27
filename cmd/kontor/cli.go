@@ -331,6 +331,9 @@ func printChange(out io.Writer, c model.Change) {
 	} else if c.Replaces != "" {
 		fmt.Fprintf(out, "  replaces %s: its files go to the trash\n", oneLine(c.Replaces))
 	}
+	for _, d := range c.Doubts {
+		fmt.Fprintf(out, "  not proven better: %s %s\n", d.Kind, oneLine(d.Name))
+	}
 	if len(c.Joins) > 0 {
 		fmt.Fprintf(out, "  joins %s: only the lacking tracks, what is there stays\n", oneLine(c.Folder))
 	}

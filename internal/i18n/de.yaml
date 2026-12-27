@@ -515,6 +515,8 @@ inbox.view: Ansehen
 inbox.assign: Zuordnen
 inbox.compare: Vergleichen
 inbox.label.replaces: "ersetzt ein Album"
+inbox.label.loses: "verliert etwas"
+inbox.label.unproven: "nicht nachweislich besser"
 inbox.label.hung: "hängt: du musst eingreifen"
 inbox.chosen: "%s gewählt"
 inbox.empty.music: "Keine Musik wartet. Lege einen Ordner nach auto, preview, prepare oder bootleg, oder lade ihn hoch."
@@ -2031,6 +2033,31 @@ diagnosis.left: "Namen von Künstlern, Alben, Büchern, Bibliotheken und Ordnern
 diagnosis.download: "Herunterladen"
 diagnosis.copy: "Kopieren"
 twice.takes: "Heile Titel in besserer Fassung gehen mit."
+inbox.store.anyway: Trotzdem einlagern
+inbox.doubt.loses: Dabei geht etwas verloren
+inbox.doubt.title: "Nicht nachweislich besser und vollständig. Du entscheidest:"
+inbox.doubt.lost: "Titel fehlt im neuen Album: %s"
+inbox.doubt.worse: "Kommt in schlechterer Qualität: %s"
+inbox.doubt.same: Kein Titel ist besser als vorher.
+inbox.doubt.damaged: "Neue Datei ist beschädigt: %s"
+inbox.doubt.fake: "%s sieht aus MP3 oder AAC gemacht aus."
+inbox.doubt.unread: "%s im alten Album ist unlesbar; ob der Titel im neuen ist, lässt sich nicht sagen."
+inbox.doubt.other: "%s ist im neuen Album vielleicht eine andere Aufnahme."
+inbox.doubt.unmeasured: "Nicht messbar, ob aus MP3 oder AAC gemacht: %s"
+lossy.title: Bessere Qualität
+lossy.sum: "%s Alben mit verlustbehafteten oder vermutlich umgewandelten Titeln, die schlechtesten zuerst"
+lossy.sum.one: "Ein Album mit verlustbehafteten oder vermutlich umgewandelten Titeln"
+lossy.none: Kein Album mit verlustbehafteten Titeln.
+lossy.noplugin: "Zum Suchen fehlt ein Plugin, das suchen und holen kann."
+lossy.tracks: "%s von %s Titeln"
+lossy.guess: "Vermutung: aus MP3 oder AAC (%s)"
+lossy.keep: So lassen
+lossy.hidden: "%s Alben so gelassen"
+lossy.hidden.one: Ein Album so gelassen
+lossy.onlylossless: "Verlustbehaftete Treffer sind ausgelassen."
+lossy.about: "Gesucht wird nur auf Klick, ein Album je Suche. Das Geholte wartet im Eingang; erst dort ersetzt du das alte Album, das in den Papierkorb geht."
+lossy.search: Bessere Fassung suchen
+lossy.how: So kommt die bessere Fassung
 nav.discover: Entdecken
 discover.hint: "Neue Musik, die zu deiner Sammlung passt."
 discover.search: "Jetzt suchen"

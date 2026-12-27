@@ -46,6 +46,7 @@
   <div class="btn-row wide"><button class="btn btn-outline btn-sm">{{t $l "fetch.take"}}</button></div>
 </form>
 {{with .Search}}{{if .ID}}
+{{if .Better}}<p class="sub">{{t $l "lossy.onlylossless"}}</p>{{end}}
 {{if .Running}}<p class="callout" aria-live="polite">{{t $l "inbox.searching"}}</p>{{end}}
 {{range .Failed}}<p class="callout callout-warn">{{fetchReason $l .}}</p>{{end}}
 {{if .Hits}}{{$id := .ID}}<div class="table-wrap"><table class="table cards-sm">
