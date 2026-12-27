@@ -41,12 +41,13 @@ func BareAlbum(album string) string {
 	}
 }
 
-// guest is who joins a title: "(feat. Bo)", "[ft. Bo]" or "feat. Bo" at its end.
-var guest = regexp.MustCompile(`(?i)\s*(\((feat\.?|ft\.|featuring) [^()]*\)|\[(feat\.?|ft\.|featuring) [^\[\]]*\]| (feat\.|ft\.|featuring) .*$)`)
+// guest is who joins a title: "(feat. Bo)", "[ft. Bo]", or "feat. Bo" up to the
+// next bracket or " - "; "next" is that, and stays.
+var guest = regexp.MustCompile(`(?i)\s*(\((feat\.?|ft\.|featuring) [^()]*\)|\[(feat\.?|ft\.|featuring) [^\[\]]*\]| (feat\.|ft\.|featuring) [^(\[]*?(?P<next>\s*[(\[]| - |$))`)
 
 // BareTitle is a title without its guests; one that is nothing else stays.
 func BareTitle(title string) string {
-	bare := guest.ReplaceAllString(title, "")
+	bare := guest.ReplaceAllString(title, "${next}")
 	if strings.TrimSpace(bare) == "" {
 		return title
 	}

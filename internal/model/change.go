@@ -102,7 +102,6 @@ type AlbumCopy struct {
 	Tracks []Track
 	Cuts   []Cutoff // where the highs of its lossless files stop; of the
 	// new copy one for each of Tracks, empty if not measured
-	Unmeasured bool // one of them could not be measured
 }
 
 // Doubt is one such reason.
@@ -120,7 +119,7 @@ const (
 	DoubtSame       DoubtKind = "same"       // no title is better
 	DoubtDamaged    DoubtKind = "damaged"    // a new file is not whole
 	DoubtFake       DoubtKind = "fake"       // a new file looks made from a lossy one
-	DoubtUnmeasured DoubtKind = "unmeasured" // nobody could measure whether they do
+	DoubtUnmeasured DoubtKind = "unmeasured" // nobody could measure whether these do
 	DoubtUnread     DoubtKind = "unread"     // an old file that cannot be read may be lacking
 	DoubtOther      DoubtKind = "other"      // a title may be another recording
 )

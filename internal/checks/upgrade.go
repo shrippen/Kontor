@@ -25,10 +25,11 @@ const copyLeeway = 7 * time.Second
 //
 // A title is the same recording, or has the same name, and about the same
 // length. A track of old with a Problem is not whole: its length tells nothing,
-// and any whole one is better.
+// and a whole one counts as better; lesser quality is warned of all the same
+// (a damaged FLAC for a whole MP3).
 func Shortfalls(old, next model.AlbumCopy) (out []model.Doubt) {
 	_, wasFake := Faked(old.Cuts)
-	fake, isFake := Faked(next.Cuts)
+	_, isFake := Faked(next.Cuts)
 
 	gained, worse := 0, 0
 	for i, at := range pairUp(old.Tracks, next.Tracks) {
@@ -56,21 +57,27 @@ func Shortfalls(old, next model.AlbumCopy) (out []model.Doubt) {
 	if gained == 0 && worse == 0 {
 		out = append(out, model.Doubt{Kind: model.DoubtSame})
 	}
-	return append(out, unsound(next, fake)...)
+	return append(out, unsound(next)...)
 }
 
 // unsound is why the lossless files of next may be none: each suspect one is
-// named, as one is enough to lose by it.
-func unsound(next model.AlbumCopy, fake model.Fake) (out []model.Doubt) {
-	lossless := false
+// named, as one is enough to lose by it, and in one line those not measured.
+func unsound(next model.AlbumCopy) (out []model.Doubt) {
+	var blind []string
 	for i, track := range next.Tracks {
-		lossless = lossless || isLossless(track.Audio.Codec)
-		if i < len(next.Cuts) && SharpCut(next.Cuts[i]) {
+		cut := model.Cutoff{}
+		if i < len(next.Cuts) {
+			cut = next.Cuts[i]
+		}
+		switch {
+		case SharpCut(cut):
 			out = append(out, model.Doubt{Kind: model.DoubtFake, Name: calledAs(track)})
+		case cut.Hz == 0 && isLossless(track.Audio.Codec):
+			blind = append(blind, calledAs(track))
 		}
 	}
-	if lossless && (next.Unmeasured || fake.Measured == 0) {
-		out = append(out, model.Doubt{Kind: model.DoubtUnmeasured})
+	if len(blind) > 0 {
+		out = append(out, model.Doubt{Kind: model.DoubtUnmeasured, Name: strings.Join(blind, ", ")})
 	}
 	return out
 }
@@ -89,36 +96,50 @@ func otherRecording(a, b model.Track) bool {
 	return recordingOf(a) != "" && recordingOf(b) != "" && recordingOf(a) != recordingOf(b)
 }
 
-// pairUp gives each old track the index of its new one, or -1: first by the
-// recording, then by the title, each the closest in length that is free; last,
-// for a file without tags, by its name or number.
+// pairUp gives each old track the index of its new one, or -1: the whole tracks
+// first, then the spoiled ones, so that these take no place from them; last, for
+// a file without tags, by its name or number.
 func pairUp(old, next []model.Track) []int {
 	out := make([]int, len(old))
-	for i := range out {
+	var whole, spoiled []int
+	for i, track := range old {
 		out[i] = -1
+		if track.Problem == "" {
+			whole = append(whole, i)
+		} else {
+			spoiled = append(spoiled, i)
+		}
 	}
 
 	taken := make([]bool, len(next))
-	for _, key := range []func(model.Track) string{recordingOf, titleKeyOf} {
-		for i, track := range old {
-			if out[i] >= 0 || key(track) == "" {
-				continue
-			}
-			if at := closestCopy(track, next, taken, key); at >= 0 {
-				out[i], taken[at] = at, true
-			}
-		}
+	for _, group := range [][]int{whole, spoiled} {
+		pairKeyed(old, next, group, out, taken)
 	}
 
-	for i, track := range old {
-		if out[i] >= 0 || missed(track) != model.DoubtUnread {
+	for _, i := range spoiled {
+		if out[i] >= 0 || missed(old[i]) != model.DoubtUnread {
 			continue
 		}
-		if at := byFileName(track, next, taken); at >= 0 {
+		if at := byFileName(old[i], next, taken); at >= 0 {
 			out[i], taken[at] = at, true
 		}
 	}
 	return out
+}
+
+// pairKeyed pairs these old tracks: first by the recording, then by the title,
+// each with the closest in length that is free.
+func pairKeyed(old, next []model.Track, group, out []int, taken []bool) {
+	for _, key := range []func(model.Track) string{recordingOf, titleKeyOf} {
+		for _, i := range group {
+			if out[i] >= 0 || key(old[i]) == "" {
+				continue
+			}
+			if at := closestCopy(old[i], next, taken, key); at >= 0 {
+				out[i], taken[at] = at, true
+			}
+		}
+	}
 }
 
 // closestCopy gives the free new track of the same key that is closest in length,
@@ -142,24 +163,25 @@ func closestCopy(t model.Track, next []model.Track, taken []bool, key func(model
 	return at
 }
 
-// numberedName splits "02 - Fog" into the number and the title; "Track 02" has
-// no title.
-var numberedName = regexp.MustCompile(`(?i)^(?:track)?[ _]*(\d{1,3})(?:[ ._-]+|$)(.*)$`)
+// numberedName splits a name as the path rules write it, "1.02 - Fog" or
+// "1-02 Fog", into disc, number and the rest; "Track 02" has no rest.
+var numberedName = regexp.MustCompile(`(?i)^(?:track)?[ _]*(?:(\d{1,2})[.-])?(\d{1,3})(?:[ ._-]+|$)(.*)$`)
 
 // byFileName gives the new track a file without tags stands for, or -1: the one
-// its name tells; a name of a number only, the single one of that number.
+// its name tells; a name of numbers only, the single one of that disc and number.
 func byFileName(t model.Track, next []model.Track, taken []bool) int {
 	name := strings.TrimSuffix(path.Base(t.Place.Rel), path.Ext(t.Place.Rel))
-	number := ""
+	disc, number := "", ""
 	if parts := numberedName.FindStringSubmatch(name); parts != nil {
-		number, name = parts[1], parts[2]
+		disc, number, name = parts[1], parts[2], parts[3]
 	}
 
-	key, found := titleKey(name), []int(nil)
+	var found []int
 	for n, other := range next {
-		same := key != "" && titleKeyOf(other) == key
-		if key == "" && number != "" {
-			same = sameNumber(number, wrkit.Get(other.Tags, model.TagTrack))
+		same := isNamed(name, other)
+		if name == "" {
+			same = sameNumber(number, wrkit.Get(other.Tags, model.TagTrack)) &&
+				(disc == "" || sameNumber(disc, cmp.Or(wrkit.Get(other.Tags, model.TagDisc), "1")))
 		}
 		if same && !taken[n] {
 			found = append(found, n)
@@ -169,6 +191,21 @@ func byFileName(t model.Track, next []model.Track, taken []bool) int {
 		return -1
 	}
 	return found[0]
+}
+
+// isNamed says whether a file name, without its numbers, is the title of a
+// track, alone or behind its artist: "Fog", "AC_DC - Fog".
+func isNamed(name string, t model.Track) bool {
+	want := titleKeyOf(t)
+	if want == "" {
+		return false
+	}
+	if titleKey(name) == want {
+		return true
+	}
+
+	artist, title, ok := strings.Cut(name, " - ")
+	return ok && wrkit.TitleKey(artist) == wrkit.TitleKey(wrkit.Get(t.Tags, model.TagArtist)) && titleKey(title) == want
 }
 
 // sameNumber compares "02" of a file name with the tag "2" or "2/12".

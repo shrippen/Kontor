@@ -17,7 +17,9 @@ func TestTitleKey(t *testing.T) {
 func TestBareTitle(t *testing.T) {
 	for title, want := range map[string]string{
 		"Fog (feat. Bo)": "Fog", "Fog [ft. Bo] (Live)": "Fog (Live)", "Fog featuring Bo": "Fog",
-		"A feat of arms": "A feat of arms", "Fog (Live)": "Fog (Live)", "(feat. Bo)": "(feat. Bo)",
+		"A feat of arms":              "A feat of arms",
+		"Fog feat. Bo (Instrumental)": "Fog (Instrumental)", "Fog ft. Bo [Remix]": "Fog [Remix]",
+		"Fog featuring Bo - Live": "Fog - Live", "Fog (Live)": "Fog (Live)", "(feat. Bo)": "(feat. Bo)",
 	} {
 		if got := BareTitle(title); got != want {
 			t.Errorf("%q: %q, want %q", title, got, want)

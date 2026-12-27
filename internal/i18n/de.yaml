@@ -2034,7 +2034,7 @@ inbox.doubt.damaged: "Neue Datei ist beschädigt: %s"
 inbox.doubt.fake: "%s sieht aus MP3 oder AAC gemacht aus."
 inbox.doubt.unread: "%s im alten Album ist unlesbar; ob der Titel im neuen ist, lässt sich nicht sagen."
 inbox.doubt.other: "%s ist im neuen Album vielleicht eine andere Aufnahme."
-inbox.doubt.unmeasured: Ob die neuen Dateien aus MP3 oder AAC gemacht sind, ließ sich nicht messen.
+inbox.doubt.unmeasured: "Nicht messbar, ob aus MP3 oder AAC gemacht: %s"
 lossy.title: Bessere Qualität
 lossy.sum: "%s Alben mit verlustbehafteten oder vermutlich umgewandelten Titeln, die schlechtesten zuerst"
 lossy.sum.one: "Ein Album mit verlustbehafteten oder vermutlich umgewandelten Titeln"

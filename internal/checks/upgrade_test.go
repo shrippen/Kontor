@@ -19,7 +19,9 @@ func TestShortfalls(t *testing.T) {
 	// Lossless files were measured and are whole, unless said.
 	whole := []model.Cutoff{{Hz: 21800, Drop: 80, Rest: -80}}
 	cut := []model.Cutoff{{Hz: 16000, Drop: 80, Rest: -80}}
-	one := func(tracks ...model.Track) model.AlbumCopy { return model.AlbumCopy{Tracks: tracks, Cuts: whole} }
+	one := func(tracks ...model.Track) model.AlbumCopy {
+		return model.AlbumCopy{Tracks: tracks, Cuts: slices.Repeat(whole, len(tracks))}
+	}
 	with := func(cuts []model.Cutoff, tracks ...model.Track) model.AlbumCopy {
 		return model.AlbumCopy{Tracks: tracks, Cuts: cuts}
 	}
@@ -42,7 +44,7 @@ func TestShortfalls(t *testing.T) {
 		"more bits":         {one(track("A", "", flac, 200)), one(track("A", "", model.Audio{Codec: "flac", SampleRate: 96000, BitDepth: 24}, 200)), nil},
 		"for a fake":        {with(cut, track("A", "", flac, 200)), one(track("A", "", flac, 200)), nil},
 		"a fake for a fake": {with(cut, track("A", "", flac, 200)), with(cut, track("A", "", flac, 200)), []model.Doubt{same, fake}},
-		"not measured":      {one(track("A", "", mp3, 200)), with(nil, track("A", "", flac, 200)), []model.Doubt{{Kind: model.DoubtUnmeasured}}},
+		"not measured":      {one(track("A", "", mp3, 200)), with(nil, track("A", "", flac, 200)), []model.Doubt{{Kind: model.DoubtUnmeasured, Name: "A"}}},
 	} {
 		if got := Shortfalls(c.old, c.next); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %+v, want %+v", name, got, c.want)
@@ -90,5 +92,49 @@ func TestShortfallsCloser(t *testing.T) {
 		if got := Shortfalls(c.old, c.next); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %+v, want %+v", name, got, c.want)
 		}
+	}
+}
+
+// A file without tags is found by a name the example rules write; a healthy
+// track is paired before a spoiled one; unmeasured files are named (Z-12).
+func TestShortfallsNames(t *testing.T) {
+	flac := model.Audio{Codec: "flac", SampleRate: 44100, BitDepth: 16}
+	mp3 := model.Audio{Codec: "mpeg", Bitrate: 192, SampleRate: 44100}
+	track := func(title, disc, number string, audio model.Audio, seconds int) model.Track {
+		return model.Track{Audio: audio, Length: time.Duration(seconds) * time.Second,
+			Tags: model.Tags{model.TagTitle: {title}, model.TagArtist: {"AC/DC"}, model.TagDisc: {disc}, model.TagTrack: {number}}}
+	}
+	unread := func(name string) model.AlbumCopy {
+		return model.AlbumCopy{Tracks: []model.Track{{Problem: "read tags", Place: model.Place{Rel: "Ann/Fog/" + name}}}}
+	}
+	whole := model.Cutoff{Hz: 21800, Drop: 80, Rest: -80}
+	discs := model.AlbumCopy{Cuts: []model.Cutoff{whole, whole},
+		Tracks: []model.Track{track("Fog", "1", "2", flac, 200), track("Sea", "2", "2", flac, 200)}}
+
+	for _, name := range []string{
+		"1.02 - Fog.mp3", "1-02 Fog.mp3", "1.02 AC_DC - Fog.mp3", "1.02 Fog.mp3", "1.02.mp3", "2.02.mp3",
+	} {
+		if got := Shortfalls(unread(name), discs); len(got) != 0 {
+			t.Errorf("%s: %+v, want none", name, got)
+		}
+	}
+	lacks := []model.Doubt{{Kind: model.DoubtUnread, Name: "3.02.mp3"}, {Kind: model.DoubtSame}}
+	if got := Shortfalls(unread("3.02.mp3"), discs); !slices.Equal(got, lacks) {
+		t.Errorf("another disc: %+v, want %+v", got, lacks)
+	}
+
+	spoiled := track("Fog", "1", "1", mp3, 50)
+	spoiled.Problem = "cut"
+	twice := model.AlbumCopy{Tracks: []model.Track{spoiled, track("FOG", "1", "2", mp3, 200)}}
+	once := model.AlbumCopy{Tracks: []model.Track{track("Fog", "1", "2", flac, 200)}, Cuts: []model.Cutoff{whole}}
+	if got, want := Shortfalls(twice, once), []model.Doubt{{Kind: model.DoubtLost, Name: "Fog"}}; !slices.Equal(got, want) {
+		t.Errorf("healthy first: %+v, want %+v", got, want)
+	}
+
+	some := model.AlbumCopy{Cuts: []model.Cutoff{whole, {}, {}},
+		Tracks: []model.Track{track("A", "1", "1", flac, 200), track("B", "1", "2", flac, 200), track("C", "1", "3", flac, 200)}}
+	old := model.AlbumCopy{Tracks: []model.Track{track("A", "1", "1", mp3, 200)}}
+	if got, want := Shortfalls(old, some), []model.Doubt{{Kind: model.DoubtUnmeasured, Name: "B, C"}}; !slices.Equal(got, want) {
+		t.Errorf("unmeasured: %+v, want %+v", got, want)
 	}
 }
