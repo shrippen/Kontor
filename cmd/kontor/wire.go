@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"kontor/internal/db"
@@ -109,6 +110,7 @@ type app struct {
 	health  *health.Service
 	// backedUp tells measure that backup has looked.
 	backedUp chan struct{}
+	machine  atomic.Pointer[health.Machine] // nil: askMachine has not ended
 	fetch    *fetch.Service
 	queue    *jobs.Queue
 	// examples works out what the path rules show, also while read-only.
@@ -235,7 +237,7 @@ func open() (*app, error) {
 		refresh:    refresh,
 		source:     mb,
 	}
-	out.health = out.wireHealth(d, dir, changeLog)
+	out.wireReports(d, dir, changeLog)
 	return out, nil
 }
 
