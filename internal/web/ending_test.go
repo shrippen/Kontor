@@ -116,7 +116,7 @@ func TestEndingPageKeeps(t *testing.T) {
 
 	watching(t, in)
 	until(t, queues[in].Serving)
-	for lang, want := range map[string]string{"de": "ID3-Tag davor", "en": "ID3 tag in front"} {
+	for lang, want := range map[string]string{"de": "nicht alle Tags", "en": "not read all tags"} {
 		_, body := get(t, server, "/wartung/endungen?album=Ann%2FFog", lang)
 		if !strings.Contains(body, want) || strings.Contains(body, `action="/wartung/endungen"`) {
 			t.Errorf("%s:\n%s", lang, body)

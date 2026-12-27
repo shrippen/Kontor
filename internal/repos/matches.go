@@ -160,7 +160,7 @@ func (r *Matches) All() (map[string]model.Found, error) {
 				return nil, err
 			}
 		}
-		if misnamed != "" { // old rows: none known
+		if misnamed != "" { // old rows: not looked at
 			if err := json.Unmarshal([]byte(misnamed), &f.Misnamed); err != nil {
 				return nil, err
 			}

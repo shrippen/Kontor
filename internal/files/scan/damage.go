@@ -53,7 +53,11 @@ func check(abs string) (model.Damage, error) {
 		return model.Whole, err
 	}
 	// A FLAC called ".mp3" is no broken MP3.
-	if format != model.FormatUnknown && !format.Hidden() {
+	// The check of MP4 cannot look past a tag in front.
+	if format.Hidden() && format.Ext() == mp4Ext && start > 0 {
+		return model.Whole, nil
+	}
+	if format != model.FormatUnknown {
 		ext = format.Ext()
 	}
 	switch ext {
@@ -63,13 +67,16 @@ func check(abs string) (model.Damage, error) {
 		return checkMP3(f, start, info.Size())
 	case ".ogg", ".opus":
 		return checkOgg(f, start)
-	case ".m4a", ".m4b":
+	case mp4Ext, ".m4b":
 		return checkMP4(f, info.Size())
 	case ".wav":
 		return checkWAV(f, start, info.Size())
 	}
 	return model.Whole, nil
 }
+
+// mp4Ext is the ending a misnamed MP4 gets.
+const mp4Ext = ".m4a"
 
 // Check tells whether the sound of one file is whole, and which file that
 // was. A file written to meanwhile is an error: nothing is known of it. One

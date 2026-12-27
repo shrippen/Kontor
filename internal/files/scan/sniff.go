@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"go.senan.xyz/taglib"
+
 	"kontor/internal/files"
 	"kontor/internal/model"
 )
@@ -30,14 +32,10 @@ func Format(abs string) (model.FileFormat, error) {
 			return model.FormatUnknown, err
 		}
 		skip := model.ID3Size(head[:n])
-		if skip > 0 {
-			from += skip
-			continue
+		if skip == 0 {
+			return model.Sniff(head[:n]), nil
 		}
-		if tags > 0 {
-			return model.Sniff(head[:n]).BehindID3(), nil
-		}
-		return model.Sniff(head[:n]), nil
+		from += skip
 	}
 	return model.FormatUnknown, nil
 }
@@ -57,7 +55,74 @@ func misnamed(abs string) (model.FileFormat, error) {
 	if err != nil || format.Fits(abs) {
 		return model.FormatUnknown, err
 	}
+	if !format.Renamable() {
+		return format, nil
+	}
+	worse, err := readsWorse(abs, format)
+	if err != nil {
+		return model.FormatUnknown, err
+	}
+	if worse {
+		return format.Hide(), nil
+	}
 	return format, nil
+}
+
+// readsWorse says whether TagLib finds less under the ending of the format than
+// under the name the file has: a field is gone, or it cannot read the sound.
+// Tags in front of the sound or behind it, which only the reader of the old
+// name knows, do that.
+func readsWorse(abs string, format model.FileFormat) (bool, error) {
+	link, done, err := linked(abs, format)
+	if err != nil {
+		return false, err
+	}
+	defer done()
+
+	now, err := taglib.ReadProperties(link)
+	if err != nil || now.SampleRate == 0 {
+		return true, nil
+	}
+	tags, err := taglib.ReadTags(link)
+	if err != nil {
+		return true, nil
+	}
+	// What cannot be read by the old name cannot be lost.
+	if old, err := taglib.ReadProperties(abs); err == nil && old.Length > 0 && now.Length == 0 {
+		return true, nil
+	}
+	before, err := taglib.ReadTags(abs)
+	if err != nil {
+		return false, nil
+	}
+	for field := range before {
+		if _, ok := tags[field]; !ok {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// linked is a link to abs with the ending of the format, among the temporary
+// files. done removes it.
+func linked(abs string, format model.FileFormat) (path string, done func(), err error) {
+	target, err := filepath.Abs(abs)
+	if err != nil {
+		return "", nil, err
+	}
+	dir, err := os.MkdirTemp("", "kontor-named-")
+	if err != nil {
+		return "", nil, err
+	}
+	done = func() { _ = os.RemoveAll(dir) }
+
+	// A short name: that of the file may have no room for a longer ending.
+	path = filepath.Join(dir, "x"+format.Ext())
+	if err := os.Symlink(target, path); err != nil {
+		done()
+		return "", nil, err
+	}
+	return path, done, nil
 }
 
 // MisnamedIn lists the misnamed audio files below a folder, by name. A file
@@ -87,30 +152,18 @@ func MisnamedIn(folders files.Folders, place model.Place) ([]model.Misnamed, err
 
 // Named gives the path under which TagLib and the like, which go by the name,
 // take a file for what it is: abs itself, or for a misnamed one a link with the
-// right ending among the temporary files. done removes the link. A format an
-// ID3 tag hides is taken by its name, as that is all TagLib can.
+// right ending. done removes the link. A hidden format is taken by its name,
+// under which more is found.
 //
-//	inbox/a/01.mp3 (FLAC) ◄─ /tmp/kontor-named-x/01.flac
+//	inbox/a/01.mp3 (FLAC) ◄─ /tmp/kontor-named-x/x.flac
 func Named(abs string) (path string, done func(), err error) {
 	none := func() {}
 	format, err := misnamed(abs)
 	if err != nil || format == model.FormatUnknown || format.Hidden() {
 		return abs, none, err
 	}
-
-	dir, err := os.MkdirTemp("", "kontor-named-")
+	path, done, err = linked(abs, format)
 	if err != nil {
-		return abs, none, err
-	}
-	done = func() { _ = os.RemoveAll(dir) }
-	target, err := filepath.Abs(abs)
-	if err == nil {
-		// A short name: that of the file may have no room for a longer ending.
-		path = filepath.Join(dir, "x"+format.Ext())
-		err = os.Symlink(target, path)
-	}
-	if err != nil {
-		done()
 		return abs, none, err
 	}
 	return path, done, nil

@@ -2028,7 +2028,7 @@ ending.ask: Vorschau
 ending.write: Umbenennen
 ending.none: In diesem Album passt jede Endung zum Inhalt.
 ending.unread: "bleibt: Kontor liest diese Endung nicht"
-ending.hidden: "bleibt: ID3-Tag davor, mit der richtigen Endung läse Kontor die Datei nicht"
+ending.hidden: "bleibt: mit der richtigen Endung läse Kontor nicht alle Tags"
 ending.long: "Nichts umbenannt: Der neue Name von %s wäre zu lang."
 edit.ending: "Die Endung einer Datei passt nicht zum Inhalt. Berichtige sie zuerst."
 ending.taken: "Nichts umbenannt: %s gibt es in diesem Ordner schon."

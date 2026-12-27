@@ -29,25 +29,17 @@ const (
 	FormatAAC     FileFormat = "aac" // ADTS
 )
 
-// behindID3 marks a format that TagLib cannot read under its own ending while
-// an ID3 tag is in front of it: such a file is told, and keeps its name.
-const behindID3 = "+id3"
+// hidden marks a format whose ending a file cannot have without losing what
+// TagLib reads by its name, e.g. behind an ID3 tag: it is told, and keeps it.
+const hidden = "+hidden"
 
-// hidden are the formats this is so for.
-var hidden = []FileFormat{FormatMP4, FormatWMA, FormatWAV, FormatAIFF, FormatWavPack}
+// Hide is the format of such a file.
+func (f FileFormat) Hide() FileFormat { return f + hidden }
 
-// BehindID3 is the format of a file that has an ID3 tag in front.
-func (f FileFormat) BehindID3() FileFormat {
-	if !slices.Contains(hidden, f) {
-		return f
-	}
-	return f + behindID3
-}
+// Hidden says whether the file keeps its ending for that.
+func (f FileFormat) Hidden() bool { return strings.HasSuffix(string(f), hidden) }
 
-// Hidden says whether an ID3 tag hides the format from TagLib.
-func (f FileFormat) Hidden() bool { return strings.HasSuffix(string(f), behindID3) }
-
-func (f FileFormat) plain() FileFormat { return FileFormat(strings.TrimSuffix(string(f), behindID3)) }
+func (f FileFormat) plain() FileFormat { return FileFormat(strings.TrimSuffix(string(f), hidden)) }
 
 // endings are the extensions a format may have; the first is the one a
 // wrongly named file gets.
@@ -93,8 +85,8 @@ func (f FileFormat) Ext() string {
 }
 
 // Renamable says whether Kontor still reads the file once it has the ending
-// of its content: it does not take ".dsf" for music, nor finds its way behind
-// an ID3 tag.
+// of its content: it does not take ".dsf" for music, and a hidden one would be
+// read worse.
 func (f FileFormat) Renamable() bool { return f != FormatUnknown && f != FormatDSF && !f.Hidden() }
 
 // Rename is the name with the ending of the format: "01.mp3" gives "01.flac".

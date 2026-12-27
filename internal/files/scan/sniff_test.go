@@ -12,6 +12,7 @@ import (
 
 	"go.senan.xyz/taglib"
 
+	"kontor/internal/files"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/testkit"
@@ -215,22 +216,66 @@ func TestReadRIFFMP3(t *testing.T) {
 	}
 }
 
-// Behind an ID3 tag, TagLib cannot read these under their right ending: they
-// are read under the old name, told, and keep it.
+// id3v1 is an ID3v1 tag as it ends a file.
+func id3v1() []byte {
+	tag := make([]byte, 128)
+	copy(tag, "TAGOld")
+	copy(tag[33:], "Ann")
+	copy(tag[63:], "Fog")
+	return tag
+}
+
+// plainSample is a sample whose own tags hold nothing but the program that
+// wrote it, as ffmpeg leaves them.
+func plainSample(t *testing.T, ext string) []byte {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "x"+ext)
+	testkit.Audio(t, file, model.Tags{"ENCODER": {"Lavf"}})
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// A wrongly named file is never read worse than by its name: what TagLib finds
+// there stays, be it from an ID3 tag in front or at the end.
 func TestReadBehindID3(t *testing.T) {
-	for _, ext := range []string{".m4a", ".wma", ".wav", ".aiff"} {
-		track, _ := readAs(t, "1.mp3", append(titled(), sample(t, ext)...))
-		if track.Problem != "" || !slices.Equal(track.Tags["TITLE"], []string{"Old"}) ||
-			track.Actual == model.FormatUnknown || track.Ending() != ".mp3" {
-			t.Errorf("%s: %q %q %v %q", ext, track.Problem, track.Actual, track.Tags, track.Ending())
+	samples := map[string][]byte{".aac": adts(200)}
+	for _, ext := range []string{".flac", ".m4a", ".ogg", ".opus", ".wav", ".aiff", ".wma"} {
+		samples[ext] = plainSample(t, ext)
+	}
+	for ext, data := range samples {
+		for how, tagged := range map[string][]byte{
+			"ID3v2 in front": append(titled(), data...),
+			"ID3v1 at end":   append(append([]byte{}, data...), id3v1()...),
+		} {
+			track, file := readAs(t, "1.mp3", tagged)
+			old, err := taglib.ReadTags(file)
+			if err != nil {
+				old = nil
+			}
+			for field := range old {
+				if _, ok := track.Tags[field]; !ok {
+					t.Errorf("%s, %s: %s is lost (%q %q)", ext, how, field, track.Actual, track.Problem)
+				}
+			}
+			if track.Problem != "" || track.Actual == model.FormatUnknown {
+				t.Errorf("%s, %s: %q %q", ext, how, track.Actual, track.Problem)
+			}
+			folders := files.Folders{model.RootLibrary: filepath.Dir(file)}
+			damaged, err := scan.Damaged(t.Context(), folders, model.Place{Root: model.RootLibrary, Rel: "."})
+			if err != nil || len(damaged) > 0 {
+				t.Errorf("%s, %s: damaged %v %v", ext, how, damaged, err)
+			}
 		}
 	}
 	// WavPack too: TagLib finds no length behind the tag.
 	if track, _ := readAs(t, "1.mp3", append(titled(), "wvpk\x0c\x02\x00\x00"...)); track.Ending() != ".mp3" {
 		t.Errorf("wavpack: %q", track.Ending())
 	}
-	// These it can.
-	for ext, data := range map[string][]byte{".flac": sample(t, ".flac"), ".ogg": sample(t, ".ogg"), ".opus": sample(t, ".opus"), ".aac": adts(200)} {
+	// Where nothing is lost, the ending is corrected.
+	for ext, data := range map[string][]byte{".flac": sample(t, ".flac"), ".ogg": sample(t, ".ogg"), ".opus": sample(t, ".opus")} {
 		if track, _ := readAs(t, "1.mp3", append(titled(), data...)); track.Ending() != ext {
 			t.Errorf("%s: %q %q", ext, track.Actual, track.Ending())
 		}

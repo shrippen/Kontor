@@ -355,7 +355,8 @@ type Found struct {
 	Existing   string    // the library folder its import ran into (E-10), or ""
 	Albums     []Group   // the albums its files belong to (E-12); nil: not known (searched before they were kept)
 	Damaged    []Damaged // its files that are not whole (E-13); nil: not known
-	// Misnamed are its files whose extension does not fit their content.
+	// Misnamed are its files whose extension does not fit their content;
+	// nil: not looked at.
 	Misnamed  []Misnamed
 	Unheard   bool // its sound could have helped but was not asked about: no keys, or no answer (E-16)
 	BeforeM4B bool // searched when an m4b did not count as music

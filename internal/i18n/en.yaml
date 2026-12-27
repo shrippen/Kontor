@@ -2028,7 +2028,7 @@ ending.ask: Preview
 ending.write: Rename
 ending.none: Every ending of this album fits its content.
 ending.unread: "stays: Kontor does not read this ending"
-ending.hidden: "stays: ID3 tag in front, Kontor could not read the file under the right ending"
+ending.hidden: "stays: Kontor would not read all tags under the right ending"
 ending.long: "Nothing renamed: the new name of %s would be too long."
 edit.ending: "A file's ending does not fit its content. Correct it first."
 ending.taken: "Nothing renamed: %s is in this folder already."

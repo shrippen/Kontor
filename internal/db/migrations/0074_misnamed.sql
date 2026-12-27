@@ -8,7 +8,7 @@ CREATE TABLE misnamed (
 ) WITHOUT ROWID;
 
 -- A stored search keeps those of its folder. Searches made before keep their
--- rows; '' means none known.
+-- rows; '' means not looked at.
 ALTER TABLE matches ADD COLUMN misnamed TEXT NOT NULL DEFAULT '';
 
 -- Catalogue: albums to read again although their files are as they were; what
@@ -19,3 +19,10 @@ CREATE TABLE reread (
 ) WITHOUT ROWID;
 
 INSERT INTO reread SELECT folder FROM albums;
+
+-- A healthy file with a wrong ending was kept as damaged ("alien"), and as its
+-- size and time stay, nobody would check it again. Checks and searches that
+-- say so are made anew.
+DELETE FROM checked WHERE damage = 'alien';
+
+UPDATE matches SET damaged = '' WHERE instr(CAST(damaged AS TEXT), '"What":"alien"') > 0;
