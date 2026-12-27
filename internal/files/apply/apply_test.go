@@ -734,3 +734,31 @@ func TestDropManyImages(t *testing.T) {
 		}
 	}
 }
+
+// A preview from before is not carried out either.
+func TestNoTagsIntoKeptName(t *testing.T) {
+	folders := testkit.Folders(t)
+	real := filepath.Join(folders[model.RootInbox], "a/1.m4a")
+	testkit.Audio(t, real, model.Tags{"TITLE": {"old"}})
+	data, err := os.ReadFile(real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v1 := append([]byte("TAGOld"), make([]byte, 122)...)
+	if err := errors.Join(os.Remove(real), os.WriteFile(strings.TrimSuffix(real, ".m4a")+".mp3", append(data, v1...), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	before := testkit.Tree(t, folders[model.RootInbox])
+
+	step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "a/1.mp3"), To: place(model.RootLibrary, "X/1.mp3"),
+		After: model.Tags{"TITLE": {"new"}}}
+	if err := apply.New(folders, apply.Writable).Do(step); !errors.Is(err, apply.ErrEnding) {
+		t.Errorf("%v", err)
+	}
+	if got := testkit.Tree(t, folders[model.RootInbox]); !maps.Equal(got, before) {
+		t.Error("the inbox changed")
+	}
+	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], "X/1.mp3")); err == nil {
+		t.Error("a file came into the library")
+	}
+}

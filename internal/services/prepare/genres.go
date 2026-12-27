@@ -69,7 +69,7 @@ func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshn
 	}
 	for _, i := range lacking {
 		found := genres
-		if plan.OneGenre(wishes[i].Track.Place.Rel) {
+		if plan.OneGenre(wishes[i].Track.Named()) {
 			found = genres[:1]
 		}
 		maps.Copy(wishes[i].Tags, p.rules.Tags.Only(wishes[i].Track.Tags, model.Tags{model.TagGenre: found}))

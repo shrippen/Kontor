@@ -134,7 +134,7 @@ func (s *Service) complete(ctx context.Context, f model.Found) error {
 	if prepare.IsBootleg(f.Folder) {
 		// Read again after a restart, a pipe may show that no list of files does.
 		if err := s.readBootleg(f); errors.As(err, new(*scan.OddError)) && (Result{Found: f}).Odd() == "" {
-			f.Problem, f.Damaged = problemOf(err), nil
+			f.Problem, f.Damaged, f.Misnamed = problemOf(err), nil, nil
 			return s.matches.Set(f)
 		}
 	}
@@ -142,6 +142,9 @@ func (s *Service) complete(ctx context.Context, f model.Found) error {
 		return nil // not read, so not checked
 	}
 	if err := s.keepAlbums(f); err != nil {
+		return err
+	}
+	if err := s.keepMisnamed(f); err != nil {
 		return err
 	}
 	return s.keepDamaged(ctx, f)
@@ -183,6 +186,19 @@ func (s *Service) keepAlbums(f model.Found) error {
 	return s.matches.SetAlbums(f, read)
 }
 
+// keepMisnamed looks at the endings of a stored search that was made before
+// they were looked at (#288).
+func (s *Service) keepMisnamed(f model.Found) error {
+	if f.Misnamed != nil {
+		return nil
+	}
+	misnamed := s.misnamed(f.Folder)
+	if misnamed == nil {
+		return nil // the next pass tries again
+	}
+	return s.matches.SetMisnamed(f.Folder, misnamed)
+}
+
 // keepDamaged checks the files of a stored search that was made before
 // they were checked, or whose check failed (E-13).
 func (s *Service) keepDamaged(ctx context.Context, f model.Found) error {
@@ -203,6 +219,16 @@ func (s *Service) damaged(ctx context.Context, folder string) []model.Damaged {
 	if err != nil {
 		slog.Warn("check the files of an inbox folder", "folder", folder, "err", err)
 		return nil
+	}
+	return out
+}
+
+// misnamed lists the files of an inbox folder whose extension does not fit
+// their content (#288); they stay as they are until the import.
+func (s *Service) misnamed(folder string) []model.Misnamed {
+	out, err := scan.MisnamedIn(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	if err != nil {
+		slog.Warn("look at the endings of an inbox folder", "folder", folder, "err", err)
 	}
 	return out
 }
@@ -305,6 +331,7 @@ func (s *Service) keepFound(ctx context.Context, found model.Found) error {
 	// What was not read does not count as checked, and so is not imported.
 	if (Result{Found: found}).Odd() == "" {
 		found.Damaged = s.damaged(ctx, found.Folder)
+		found.Misnamed = s.misnamed(found.Folder)
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()

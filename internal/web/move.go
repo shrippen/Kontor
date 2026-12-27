@@ -61,6 +61,7 @@ func (s *server) moveRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+movePath, s.askMove)
 	mux.HandleFunc("POST "+moveContinue, s.continueMove)
 	mux.HandleFunc("POST "+moveDrop, s.dropMove)
+	s.endingRoutes(mux) // renaming too
 }
 
 // movedFile is a file of the preview: its names below the old and new folder.
