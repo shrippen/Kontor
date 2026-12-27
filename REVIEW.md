@@ -24,7 +24,8 @@ Kontor alters a music collection of 125,000 files that took years to build. In t
 - Layers (`ARCHITECTURE.md`): a longer list in `internal/arch` is a change of the structure and
   needs the owner's word.
 - Every new step or state: what happens when the program dies right before, during and after it?
-- Requests to MusicBrainz and others: at most one per second, with an end.
+- Requests to MusicBrainz and others: at most one per second, with an end;
+  only a MusicBrainz mirror of the owner may take more (`musicbrainz.per_second`).
 
 ## Labels
 

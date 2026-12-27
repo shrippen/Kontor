@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"golang.org/x/time/rate"
 )
@@ -55,5 +56,34 @@ func TestRedirect(t *testing.T) {
 	}
 	if asked != 0 {
 		t.Errorf("the other host was asked %d times", asked)
+	}
+}
+
+// Each step of a redirect is a request too, e.g. from http to https.
+func TestRedirectKeepsPace(t *testing.T) {
+	const perSecond = 5
+	body := sample(t)
+	var times []time.Time
+	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		times = append(times, time.Now())
+		if len(times) < 3 {
+			http.Redirect(w, r, r.URL.Path, http.StatusFound)
+			return
+		}
+		w.Write([]byte(body))
+	}))
+	t.Cleanup(mirror.Close)
+
+	c := New(mirror.URL, "test")
+	c.PerSecond(perSecond)
+	if _, err := c.Release(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if len(times) != 3 {
+		t.Fatalf("%d requests, want 3", len(times))
+	}
+	// Two waits lie between three requests; the first may be late to arrive.
+	if took, want := times[2].Sub(times[0]), 2*time.Second/perSecond*3/4; took < want {
+		t.Errorf("three requests in %v, want at least %v", took, want)
 	}
 }

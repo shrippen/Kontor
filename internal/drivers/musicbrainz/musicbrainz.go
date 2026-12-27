@@ -60,13 +60,14 @@ type Client struct {
 
 // New returns a client; version goes into the User-Agent.
 func New(base, version string) *Client {
-	return &Client{
+	c := &Client{
 		base:    strings.TrimSuffix(base, "/"),
 		agent:   "kontor/" + version,
-		http:    &http.Client{Timeout: timeout, CheckRedirect: stayOnHost},
 		limiter: rate.NewLimiter(rate.Every(interval), 1),
 		pause:   2 * interval,
 	}
+	c.http = &http.Client{Timeout: timeout, CheckRedirect: c.follow}
+	return c
 }
 
 // PerSecond sets how many requests may go out each second, for a mirror;
@@ -75,14 +76,14 @@ func (c *Client) PerSecond(requests int) {
 	c.limiter = rate.NewLimiter(rate.Limit(requests), 1)
 }
 
-// stayOnHost follows no redirect to another host: the pace is that of the
+// follow keeps the pace, as each step is a request too. It follows no redirect to another host: the pace is that of the
 // configured one, and a mirror must not send it on to musicbrainz.org. The
 // redirect is then the answer, and refused.
-func stayOnHost(req *http.Request, via []*http.Request) error {
+func (c *Client) follow(req *http.Request, via []*http.Request) error {
 	if len(via) >= maxRedirects || !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
 		return http.ErrUseLastResponse
 	}
-	return nil
+	return c.limiter.Wait(req.Context())
 }
 
 // ValidID says whether text has the form of a MusicBrainz ID.
