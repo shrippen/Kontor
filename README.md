@@ -70,7 +70,7 @@ Die Seite „Papierkorb“ (von der Wartung aus, `/papierkorb`) zeigt je Änderu
 
 **Ausgaben:** Passen mehrere Ausgaben eines Albums gleich gut, gilt zuerst, was die Tags nennen (Release-ID, Barcode, Katalognummer), dann `prefer_release` in `kontor.yaml` (Status, Land, Format, früheste oder neueste; Vorgabe: offiziell, früheste). Kontor sieht dafür auch die anderen Ausgaben derselben Gruppe bei MusicBrainz an. Bleiben zwei gleich und würden sie verschieden geschrieben, wartet das Album auf deine Wahl.
 
-**Genres:** Mit einem API-Schlüssel von Last.fm in der Umgebungsvariable `KONTOR_LASTFM_KEY` bekommen Titel ohne Genre beim Import welche (`genres:`); ohne Schlüssel keine.
+**Genres:** Mit einem API-Schlüssel von Last.fm in der Umgebungsvariable `KONTOR_LASTFM_KEY` bekommen Titel ohne Genre beim Import welche (`genres:`); ohne Schlüssel keine. Unter `tags:`, `genres:` in `kontor.yaml` führt `map` Genres zusammen („Pop Rock“ zu „Rock“) und `drop` lässt sie weg, beim Import und nach einer Vorschau auch über die Bibliothek („Wartung“, „Tag-Regeln“; im Verlauf als Ganzes zurückzunehmen).
 
 **Fingerabdruck:** Mit zwei Schlüsseln von [AcoustID](https://acoustid.org), dem einer Anwendung in `KONTOR_ACOUSTID_KEY` und dem deines Kontos in `KONTOR_ACOUSTID_USER_KEY` (ab 1. Januar 2027 verlangt), sucht Kontor Alben, deren Tags zu keinem sicheren Treffer führen, über den Klang der Dateien (`fingerprint:`, Programm `fpcalc`; nicht in `bootleg`, höchstens 40 Dateien). Dabei gehen Fingerabdruck und Länge jeder Datei an AcoustID. Die Seite „Eingang“ nennt solche Funde; ohne Albumname und Künstler in den Tags lagert Kontor sie nie von selbst ein. Lassen Tags, Namen und Längen offen, welche Datei welcher Titel ist, hilft der Klang beim Zuordnen.
 
