@@ -1,6 +1,7 @@
 package db
 
 import (
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -9,9 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
+
+	"gopkg.in/yaml.v3"
 
 	"kontor/internal/model"
 )
@@ -32,14 +34,14 @@ const (
 // is a folder too:
 //
 //	other disk/.kontor-copies    laid by the first copy, needed from then on
-//	backups/copy-folder.yaml     the folder that got it; another one is new
+//	backups/copy-folder.yaml     each folder with its mark; another one is new
 const (
 	mirrorMark = model.OwnPrefix + "copies"
 	mirrorNote = "copy-folder.yaml"
 )
 
 // ErrUnmarked means the second folder lost its mark.
-var ErrUnmarked = errors.New("the mark " + mirrorMark + " is missing: is the disk mounted? If this folder is right, create the empty file")
+var ErrUnmarked = errors.New("the mark " + mirrorMark + " is missing: is the disk mounted? If this folder is right, put it there as an empty file")
 
 // leftOut are the tables the copy has empty: prints are large, and made anew
 // from the files; jobs would be done again when a copy is put back.
@@ -127,21 +129,58 @@ func Mirror(dir, to string, now time.Time) error {
 	return errors.Join(layMark(dir, to), prune(to, now))
 }
 
-// Unmarked says whether the second folder got the mark once and lacks it now.
+// Unmarked says whether the second folder got a mark once and has it no more:
+// none, or that of another place. An empty one is laid by the owner.
 func Unmarked(dir, to string) bool {
-	noted, err := os.ReadFile(filepath.Join(dir, mirrorNote))
-	return err == nil && string(noted) == noteOf(to) && !exists(filepath.Join(to, mirrorMark))
+	noted, known := notedMarks(dir)[filepath.Clean(to)]
+	if !known {
+		return false
+	}
+	has, err := os.ReadFile(filepath.Join(to, mirrorMark))
+	return err != nil || len(has) > 0 && string(has) != noted
 }
 
-// layMark marks the second folder and notes that it did.
+// layMark marks the second folder, unless it is, and notes its mark. An empty
+// one gets a value, so that one left in the mount point counts no longer; if
+// it cannot be written, it stays as the owner laid it.
 func layMark(dir, to string) error {
-	if err := os.WriteFile(filepath.Join(to, mirrorMark), nil, 0o600); err != nil {
+	path := filepath.Join(to, mirrorMark)
+	has, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, mirrorNote), []byte(noteOf(to)), 0o600)
+	laid := err == nil
+	mark := string(has)
+	if mark == "" {
+		mark = rand.Text()
+		if err := os.WriteFile(path, []byte(mark), 0o600); err != nil && !laid {
+			return err
+		} else if err != nil {
+			mark = ""
+		}
+	}
+
+	marks := notedMarks(dir)
+	if noted, known := marks[filepath.Clean(to)]; known && noted == mark {
+		return nil
+	}
+	marks[filepath.Clean(to)] = mark
+	out, err := yaml.Marshal(marks)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, mirrorNote), out, 0o600)
 }
 
-func noteOf(to string) string { return "folder: " + strconv.Quote(filepath.Clean(to)) + "\n" }
+// notedMarks are the marks laid so far, by folder; none if they cannot be read.
+func notedMarks(dir string) map[string]string {
+	marks := map[string]string{}
+	noted, err := os.ReadFile(filepath.Join(dir, mirrorNote))
+	if err != nil || yaml.Unmarshal(noted, &marks) != nil || marks == nil {
+		return map[string]string{}
+	}
+	return marks
+}
 
 // beforeName is the copy made before the catalogue is built anew. It has no
 // date, so it is never taken for one of the days. unfinishedName lies beside

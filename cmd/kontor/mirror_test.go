@@ -161,3 +161,16 @@ func TestMirrorUnmarkedPlace(t *testing.T) {
 		t.Error("not told as missing without its mark")
 	}
 }
+
+// An inbox that arrives later, and is what the second folder lies in, is found:
+// a check without it does not count.
+func TestMirrorLateInbox(t *testing.T) {
+	c := newSecondCopy(t)
+	c.app.set.Inbox = filepath.Join(filepath.Dir(c.library), "inbox")
+	m := c.app.newMirror()
+	m.run()
+	if err := errors.Join(os.Symlink(c.copies, c.app.set.Inbox), os.Remove(filepath.Join(c.copies, "kontor-"+time.Now().Format("2006-01-02")+".db"))); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, m, c.copies)
+}

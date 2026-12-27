@@ -303,3 +303,61 @@ func TestMirrorUnmounted(t *testing.T) {
 		t.Errorf("another folder: %v", err)
 	}
 }
+
+// A mark laid in the empty mount point does not count once the disk has its
+// own; one laid by hand that cannot be written is taken as it is.
+func TestMirrorMarkOfPlace(t *testing.T) {
+	root := t.TempDir()
+	dir, to, disk := filepath.Join(root, "backups"), filepath.Join(root, "to"), filepath.Join(root, "disk")
+	if err := errors.Join(os.Mkdir(to, 0o755), os.Mkdir(disk, 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	d := marked(t, filepath.Join(root, "kontor.db"), "x")
+	day := 0
+	copied := func() error {
+		day++
+		now := restoreDay.AddDate(0, 0, day)
+		if err := Backup(d, dir, now); err != nil {
+			t.Fatal(err)
+		}
+		return Mirror(dir, to, now)
+	}
+	swap := func(in, out string) {
+		t.Helper()
+		if err := errors.Join(os.Rename(to, filepath.Join(root, out)), os.Rename(filepath.Join(root, in), to)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := copied(); err != nil { // into the mount point
+		t.Fatal(err)
+	}
+	swap("disk", "point")
+	if err := copied(); !errors.Is(err, ErrUnmarked) {
+		t.Errorf("disk without a mark: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(to, mirrorMark), nil, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	if err := copied(); err != nil {
+		t.Errorf("marked by hand: %v", err)
+	}
+	swap("point", "disk")
+	if err := copied(); !errors.Is(err, ErrUnmarked) {
+		t.Errorf("mount point, marked before: %v", err)
+	}
+}
+
+// The mark of a folder is known still after another was the second one.
+func TestMirrorBackToFirst(t *testing.T) {
+	root := t.TempDir()
+	dir, a, b := filepath.Join(root, "backups"), filepath.Join(root, "a"), filepath.Join(root, "b")
+	d := marked(t, filepath.Join(root, "kontor.db"), "x")
+	if err := errors.Join(os.Mkdir(a, 0o755), os.Mkdir(b, 0o755), Backup(d, dir, restoreDay),
+		Mirror(dir, a, restoreDay), Mirror(dir, b, restoreDay), os.Remove(filepath.Join(a, mirrorMark))); err != nil {
+		t.Fatal(err)
+	}
+	if err := Mirror(dir, a, restoreDay); !errors.Is(err, ErrUnmarked) {
+		t.Errorf("back to the first, not mounted: %v", err)
+	}
+}

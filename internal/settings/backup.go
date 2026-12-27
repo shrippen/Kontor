@@ -133,11 +133,16 @@ func (s Settings) CheckCopy() error {
 
 // LibrariesThere says whether every folder of music and books holds something:
 // one that is not there, or an empty mount point, may be where the second copy
-// lies once its disk is mounted.
+// lies once its disk is mounted. The other folders CheckCopy asks may be empty.
 func (s Settings) LibrariesThere() bool {
 	libraries := []string{s.Library}
 	for _, library := range s.Libraries {
 		libraries = append(libraries, library.Library)
+	}
+	for _, dir := range s.notForCopies() {
+		if _, err := os.Stat(dir); err != nil {
+			return false
+		}
 	}
 	return !slices.ContainsFunc(libraries, func(dir string) bool {
 		entries, err := os.ReadDir(dir)
