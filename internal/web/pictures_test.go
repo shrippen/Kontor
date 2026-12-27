@@ -202,7 +202,14 @@ func undone(t *testing.T, server *httptest.Server, dir, body string, before map[
 		t.Fatalf("no way back:\n%s", body)
 	}
 	sent(t, server, found[1], url.Values{"confirm": {"1"}})
-	until(t, func() bool { return maps.Equal(before, testkit.Tree(t, dir)) })
+	// Not while files move: one that goes while the tree is read fails the test.
+	until(t, func() bool {
+		_, page := get(t, server, strings.TrimSuffix(found[1], "/zuruecknehmen"), "de")
+		return strings.Contains(page, ">Zurückgenommen: ")
+	})
+	if got := testkit.Tree(t, dir); !maps.Equal(before, got) {
+		t.Errorf("after the undo: %v, want %v", got, before)
+	}
 }
 
 func fogTrack(t *testing.T, path string, tags model.Tags, picture []byte) {
