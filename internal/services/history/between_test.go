@@ -43,7 +43,31 @@ func TestUndoEndsWhileRead(t *testing.T) {
 	if !got.Waiting && got.State != model.StateUndone {
 		t.Errorf("neither waiting nor undone: %s, action %q", got.State, got.Action)
 	}
-	if got.Waiting && got.State == model.StateUndone {
-		t.Error("waiting and undone")
+}
+
+// An undo that is read as done waits no more, though its job is not over yet.
+func TestUndoneWaitsNoMore(t *testing.T) {
+	w := newWorld(t)
+	c := w.imported(t)
+	w = w.serving(t)
+	if err := w.history.AskUndo(c.ID); err != nil {
+		t.Fatal(err)
+	}
+	key := strconv.FormatInt(c.ID, 10)
+	w.until(t, func() bool { return !w.queue.Busy("history.undo", key) })
+
+	// As between the end of the change and that of its job.
+	free := make(chan struct{})
+	defer close(free)
+	if err := w.queue.Add(jobs.Job{Kind: "history.undo", Key: key, Run: func(context.Context) error { <-free; return nil }}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := w.history.Entry(c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != model.StateUndone || got.Waiting {
+		t.Errorf("state %s, waiting %v", got.State, got.Waiting)
 	}
 }
