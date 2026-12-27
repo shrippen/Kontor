@@ -205,8 +205,10 @@ func (s *Service) storage(out *Report) error {
 		at, known := disks[m.Disk]
 		if !known {
 			at, disks[m.Disk] = len(out.Disks), len(out.Disks)
-			out.Disks = append(out.Disks, Disk{Free: m.Free, Low: m.Free < low})
+			out.Disks = append(out.Disks, Disk{Free: m.Free})
 		}
+		// The copies of the database are small, and so may their disk be.
+		out.Disks[at].Low = out.Disks[at].Low || p.Kind != KindCopy && m.Free < low
 		out.Disks[at].Places = append(out.Disks[at].Places, p)
 	}
 	return nil

@@ -20,8 +20,8 @@ import (
 )
 
 // firstMeasure is how long the first copy of the day may take before the disks
-// are measured without it.
-const firstMeasure = time.Minute
+// are measured without it: else a copy not made yet would be warned about.
+const firstMeasure = 10 * time.Minute
 
 // wireHealth wires what tells whether all is well. What other services know
 // comes in as their functions.

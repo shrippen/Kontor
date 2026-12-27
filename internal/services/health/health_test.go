@@ -303,3 +303,19 @@ func TestAway(t *testing.T) {
 		t.Error("the trash counts as empty")
 	}
 }
+
+// A small disk that holds but the copies of the database is no worry.
+func TestSmallCopyDisk(t *testing.T) {
+	w := newWorld(t)
+	dir := t.TempDir()
+	w.Places = append(w.Places, Place{Kind: KindCopy, Path: dir})
+	w.disks[dir] = files.Room{Disk: 9, Free: 30 * gb}
+	if got := w.measure(); got.LowDisks() != 0 {
+		t.Errorf("%+v", got.Disks)
+	}
+	w.disks[dir] = files.Room{Disk: 1, Free: 30 * gb} // that of the library too
+	w.disks[w.dirs[KindLibrary]] = w.disks[dir]
+	if got := w.measure(); got.LowDisks() != 1 {
+		t.Errorf("%+v", got.Disks)
+	}
+}
