@@ -30,7 +30,7 @@ func newWorld(t *testing.T) *world {
 	pulse := repos.NewPulse(d)
 	t.Cleanup(func() { pulse.Close() })
 	fixed := func(n int) Counter { return func() (model.Count, error) { return model.Count{All: n}, nil } }
-	w.Service = New(pulse, Sources{Inbox: []Counter{fixed(2), fixed(5)}, News: []Counter{fixed(4)},
+	w.Service = New(pulse, Sources{Inbox: []Counter{fixed(2), fixed(5)}, News: []Counter{fixed(4)}, Health: []Counter{fixed(1)},
 		Upkeep: []Counter{func() (model.Count, error) {
 			w.asked++
 			w.time = w.time.Add(w.takes)
@@ -46,7 +46,7 @@ func newWorld(t *testing.T) *world {
 func (w *world) wants(what string, upkeep, asked int) {
 	w.t.Helper()
 	got, err := w.Counts(w.need)
-	if err != nil || got.Inbox.All != 7 || got.News.All != 4 || got.Upkeep.All != upkeep+30 || got.Books["Plays"].All != 20 || w.asked != asked {
+	if err != nil || got.Inbox.All != 7 || got.News.All != 4 || got.Health.All != 1 || got.Upkeep.All != upkeep+30 || got.Books["Plays"].All != 20 || w.asked != asked {
 		w.t.Errorf("%s: %+v after %d counts, %v; want %d after %d", what, got, w.asked, err, upkeep, asked)
 	}
 }

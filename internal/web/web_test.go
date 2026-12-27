@@ -123,15 +123,17 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 	care := careOf(t, novels)
 	pulse := repos.NewPulse(d)
 	t.Cleanup(func() { pulse.Close() })
+	state := healthOf(t, d, folders)
 	type counts = []menu.Counter
 	numbers := menu.New(pulse, menu.Sources{Inbox: counts{in.Waiting, novels.Waiting}, News: counts{artists.Fresh},
-		Upkeep: counts{lib.Found}, Books: care.Found,
+		Upkeep: counts{lib.Found}, Books: care.Found, Health: counts{state.Warnings},
 		Unsure: func() string { return in.Unsure() + novels.Unsure() }})
-	server := httptest.NewServer(web.Handler(lib, novels, care, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), lyricsOf(t, d, folders, changes), signIn, numbers, proxies[t], web.Runs{Rescan: func() {}, Queues: []*jobs.Queue{queue}}))
+	server := httptest.NewServer(web.Handler(lib, novels, care, in, past, artists, supply, waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue), lyricsOf(t, d, folders, changes), signIn, numbers, state, proxies[t], web.Runs{Rescan: func() {}, Queues: []*jobs.Queue{queue}}))
 	t.Cleanup(server.Close)
 	keep(t, tokens, server, token)
 	keep(t, signIns, server, signIn)
 	keep(t, databases, server, d)
+	keep(t, healths, server, state)
 	return server, in
 }
 

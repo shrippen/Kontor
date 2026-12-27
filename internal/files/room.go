@@ -12,8 +12,9 @@ import (
 
 // Room is what a disk has left. Two roots with one Disk share it.
 type Room struct {
-	Disk uint64
-	Free int64 // bytes
+	Disk   uint64
+	Free   int64 // bytes
+	Memory bool  // the disk lies in memory: gone with a restart
 }
 
 // Room is that of the disk a root lies on. One not there yet, as RootWork may be, will
@@ -35,6 +36,7 @@ func (f Folders) Room(root model.Root) (Room, error) {
 		}
 		var at unix.Stat_t
 		err = unix.Stat(dir, &at)
-		return Room{Disk: at.Dev, Free: int64(disk.Bavail) * int64(disk.Bsize)}, err
+		memory := int64(disk.Type) == unix.TMPFS_MAGIC || int64(disk.Type) == unix.RAMFS_MAGIC
+		return Room{Disk: at.Dev, Free: int64(disk.Bavail) * int64(disk.Bsize), Memory: memory}, err
 	}
 }
