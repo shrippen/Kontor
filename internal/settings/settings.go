@@ -130,6 +130,9 @@ type Settings struct {
 	Navidrome string `yaml:"navidrome"`
 	// NavidromeLibrary is Navidrome's number of the music library.
 	NavidromeLibrary int `yaml:"navidrome_library"`
+	// MusicBrainz is the server asked for releases, the public one or a
+	// mirror of one's own.
+	MusicBrainz MusicBrainz `yaml:"musicbrainz"`
 	// AnswersFor and MissesFor say how long an answer of MusicBrainz,
 	// LRCLIB, Last.fm or AcoustID is kept, the second one "nothing there"; 0 keeps none.
 	AnswersFor time.Duration `yaml:"answers_for"`
@@ -278,7 +281,7 @@ func defaultAgain() []time.Duration {
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
 	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
-		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
+		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1, MusicBrainz: defaultMusicBrainz()}
 	path := filepath.Join(configDir, FileName)
 
 	file, err := os.Open(path)
@@ -295,6 +298,7 @@ func Load(configDir string) (Settings, error) {
 	if err := errors.Join(set.check(), set.checkBackup(configDir)); err != nil {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
+	set.MusicBrainz = set.MusicBrainz.slashed()
 	return set, nil
 }
 
@@ -343,6 +347,9 @@ func (s Settings) check() error {
 		return err
 	}
 	if err := s.checkNavidrome(); err != nil {
+		return err
+	}
+	if err := s.MusicBrainz.check(); err != nil {
 		return err
 	}
 	if err := s.OIDC.check(); err != nil {

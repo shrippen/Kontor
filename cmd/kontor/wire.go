@@ -174,7 +174,8 @@ func open() (*app, error) {
 
 	// By topic. Each gets what it uses, so none can be wired too early.
 	folders, queue := set.Folders(), jobs.New()
-	mb := musicbrainz.New(musicbrainz.DefaultURL, version)
+	mb := musicbrainz.New(set.MusicBrainz.URL, version)
+	mb.PerSecond(int(set.MusicBrainz.PerSecond))
 	changes, libraries, refresh, changeLog := wireChanges(d, dir, set, folders, queue)
 	client := newLyrics(d, set, nil)
 	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue, client)

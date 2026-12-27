@@ -70,6 +70,8 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 
 **Abgleich:** Jedes Album lässt sich mit seinem Eintrag bei MusicBrainz oder einem anderen Release abgleichen (auf der Albumseite oder unter „Wartung“, „Geänderte Einträge“): Du wählst Feld für Feld, siehst die Vorschau und schreibst dann. „Schützen“ hält ein Feld je Album von jedem Abgleich und vom Ersetzen aus dem Eingang fern. Die Tag-Regeln änderst du unter „Wartung“, „Tag-Regeln“.
 
+**Eigener MusicBrainz-Spiegel:** `musicbrainz:` in `kontor.yaml` (Vorlage in `kontor.example.yaml`): `url` und `per_second` (1 bis 50; bei musicbrainz.org nur 1). Ein Spiegel ohne Suchindex kann keine Suche beantworten. Links auf den Seiten, das Formular zum Eintragen und das Cover Art Archive bleiben bei musicbrainz.org.
+
 **Künstlernamen:** Welchen Namen Kontor beim Einlagern schreibt und beim Abgleich vorschlägt, richtet sich nach dem Land des Künstlers bei MusicBrainz (`artist_language` in `kontor.yaml` oder „Wartung“, „Künstlernamen“): `original` lässt ihn, `script` übersetzt nur andere Schriften (久石譲 → Joe Hisaishi), `en` auch lateinische Namen (Česká filharmonie → Czech Philharmonic). Vorgabe ist `en`; DE, AT, CH und XG (DDR) behalten den Namen, englischsprachige Länder und Künstler ohne Land nur `script`. Vorhandene Alben ändern sich nicht. Die frühere Zeile `artist_language: en` startet nicht mehr: Zeile löschen (Vorgabe) oder den Abschnitt schreiben, den die Meldung nennt.
 
 **Eintragen bei MusicBrainz:** Discogs als Quelle braucht deinen Zugangsschlüssel (Discogs, Einstellungen, Entwickler) in `KONTOR_DISCOGS_TOKEN`. VGMdb liest dein Browser mit einem Lesezeichen; Kontor zeigt unter „Eintragen …“, wie du es einrichtest.
