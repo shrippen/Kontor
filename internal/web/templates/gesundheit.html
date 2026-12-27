@@ -1,0 +1,74 @@
+{{define "page"}}{{$l := .Lang}}{{$books := .Books}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "health.title"}}</h1>
+<p class="sub">{{if not .Measured}}{{t $l "health.unmeasured"}}{{else if .Warnings}}{{many $l "health.warnings" .Warnings}}{{else}}{{t $l "health.fine"}}{{end}}</p></div>
+<a class="btn btn-outline btn-sm" href="/wartung">{{t $l "nav.upkeep"}}</a></div>
+
+{{if .Warnings}}<div class="health-alerts">
+  {{with .LowDisks}}<p class="callout callout-warn"><a href="#speicher">{{many $l "health.alert.low" .}}</a></p>{{end}}
+  {{with .Unchecked}}<p class="callout callout-warn"><a href="#speicher">{{many $l "health.alert.unchecked" (len .)}}</a></p>{{end}}
+  {{with .FailedScans}}<p class="callout callout-warn"><a href="#sammlung">{{many $l "health.alert.scan" .}}</a></p>{{end}}
+  {{with .NotOver.Count}}<p class="callout callout-warn"><a href="#kontor">{{many $l "care.notover" .}}</a></p>{{end}}
+  {{if .BackupOld}}<p class="callout callout-warn"><a href="#kontor">{{t $l "health.alert.backup"}}</a></p>{{end}}
+  {{if .InMemory}}<p class="callout callout-warn"><a href="#kontor">{{t $l "health.memory"}}</a></p>{{end}}
+</div>{{end}}
+
+<section id="sammlung"><h2 class="h-label">{{t $l "health.collection"}}</h2>
+<div class="table-wrap"><table class="table cards-sm">
+<thead><tr><th>{{t $l "health.library"}}</th><th>{{t $l "health.damaged"}}</th><th>{{t $l "health.shut"}}</th><th>{{t $l "health.scan"}}</th></tr></thead>
+<tbody>{{range .Libraries}}<tr>
+  <td data-label="{{t $l "health.library"}}"><a href="{{if .Name}}{{shelfURL .Name}}{{else}}/bibliothek{{end}}">{{if .Name}}{{.Name}}{{else}}{{t $l "nav.library"}}{{end}}</a></td>
+  <td data-label="{{t $l "health.damaged"}}">{{if .Name}}<span class="sub">{{t $l "health.nocheck"}}</span>{{else if .Damaged}}<a class="pill" data-state="failed" href="/wartung?art=damaged#liste">{{num $l .Damaged}}</a>{{else}}0{{end}}</td>
+  <td data-label="{{t $l "health.shut"}}">{{if .Shut}}<a class="pill" data-state="failed" href="{{if .Name}}{{careURL .Name}}{{else}}/wartung#grund{{end}}">{{num $l .Shut}}</a>{{else}}0{{end}}</td>
+  <td data-label="{{t $l "health.scan"}}">{{with .Scan}}{{if .Ended.IsZero}}{{t $l "health.never"}}{{else}}{{when $l .Ended}}
+    {{if .Problem}}<span class="pill" data-state="failed">{{t $l "health.scan.failed"}}</span> <code class="reasons">{{.Problem}}</code>{{else}}<span class="pill" data-state="ok">{{t $l "health.scan.ok"}}</span> <span class="sub">{{t $l "health.scan.counts" (num $l .Items) (num $l .Read) (num $l .Gone)}}</span>{{end}}{{end}}{{end}}</td>
+</tr>{{end}}</tbody></table></div></section>
+
+<section id="speicher" class="health-section"><h2 class="h-label">{{t $l "health.storage"}}</h2>
+{{range .Unchecked}}<p class="callout callout-warn">{{template "health-place" (list $l .Place)}}: {{t $l (print "health.state." .State)}} <code class="reasons">{{.Place.Path}}</code></p>{{end}}
+<div class="cols">{{range .Disks}}<div class="health-disk">
+  <div class="kpi"><b>{{size $l .Free}}</b><span>{{t $l "health.free"}}</span></div>
+  {{if .Low}}<p><span class="pill" data-state="failed">{{t $l "health.low"}}</span></p>{{end}}
+  <p class="sub reasons">{{range $i, $p := .Places}}{{if $i}}, {{end}}<span title="{{$p.Path}}">{{template "health-place" (list $l $p)}}</span>{{end}}</p>
+  {{template "health-trend" (list $l "health.free.history" .Trend)}}
+</div>{{end}}</div>
+
+{{if .Trashes}}<h3 class="h-label">{{t $l "health.trash"}}</h3>
+<div class="cols">{{range .Trashes}}<div class="health-disk">
+  <div class="kpi"><b>{{if .Counted}}{{size $l .Bytes}}{{else}}–{{end}}</b><span>{{t $l "health.trash.size"}}</span></div>
+  <p class="sub reasons">{{range $i, $p := .Places}}{{if $i}}, {{end}}<span title="{{$p.Path}}">{{template "health-place" (list $l $p)}}</span>{{end}}</p>
+  {{template "health-trend" (list $l "health.trash.history" .Trend)}}
+</div>{{end}}</div>{{end}}</section>
+
+<section id="dienste" class="health-section"><h2 class="h-label">{{t $l "health.outside"}}</h2>
+<div class="table-wrap"><table class="table cards-sm">
+<thead><tr><th>{{t $l "health.service"}}</th><th>{{t $l "health.answered"}}</th><th>{{t $l "health.failed"}}</th></tr></thead>
+<tbody>{{range .Outside}}<tr>
+  <td data-label="{{t $l "health.service"}}">{{t $l (print "health.service." .Name)}}</td>
+  <td data-label="{{t $l "health.answered"}}">{{if .OK.IsZero}}{{t $l "health.never"}}{{else}}{{when $l .OK}}{{end}}</td>
+  <td data-label="{{t $l "health.failed"}}">{{if .Failed.IsZero}}–{{else}}<span{{if .Failed.After .OK}} class="pill" data-state="failed"{{end}}>{{when $l .Failed}}</span> {{if eq .Problem "status"}}{{t $l "health.problem.status" .Status}}{{else}}{{t $l (print "health.problem." .Problem)}}{{end}}{{end}}</td>
+</tr>{{end}}</tbody></table></div>
+{{template "know" (list $l (t $l "health.outside.about") (t $l "health.outside.text"))}}</section>
+
+<section id="kontor" class="health-section"><h2 class="h-label">Kontor</h2>
+<div class="table-wrap"><table class="table cards-sm"><tbody>
+<tr><td data-label="{{t $l "health.what"}}">{{t $l "health.notover"}}</td><td data-label="{{t $l "health.state"}}">{{if .NotOver.Count}}<a class="pill" data-state="failed" href="/verlauf/{{.NotOver.Oldest}}">{{num $l .NotOver.Count}}</a>{{else}}0{{end}}</td></tr>
+<tr><td data-label="{{t $l "health.what"}}">{{t $l "health.unmade"}}</td><td data-label="{{t $l "health.state"}}">{{if .Failed.Count}}<a href="/verlauf/{{.Failed.Oldest}}">{{num $l .Failed.Count}}</a>{{else}}0{{end}}</td></tr>
+<tr><td data-label="{{t $l "health.what"}}">{{t $l "health.jobs"}}</td><td data-label="{{t $l "health.state"}}">{{num64 $l .FailedJobs}}{{if .FailedJobs}} <span class="sub">{{t $l "health.jobs.log"}}</span>{{end}}</td></tr>
+<tr><td data-label="{{t $l "health.what"}}">{{t $l "health.backup"}}</td><td data-label="{{t $l "health.state"}}">{{if .Backup.IsZero}}{{t $l "health.never"}}{{else}}{{when $l .Backup}}{{end}}{{if .BackupOld}} <span class="pill" data-state="failed">{{t $l "health.backup.old"}}</span>{{end}}</td></tr>
+{{if .InMemory}}<tr><td data-label="{{t $l "health.what"}}">{{t $l "health.database"}}</td><td data-label="{{t $l "health.state"}}"><span class="pill" data-state="failed">{{t $l "health.memory"}}</span></td></tr>{{end}}
+</tbody></table></div></section>
+{{end}}{{end}}
+
+{{/* health-place names a folder: (language, place). */}}
+{{define "health-place"}}{{$l := index . 0}}{{with index . 1}}{{t $l (print "health.place." .Kind)}}{{with .Library}} {{.}}{{end}}{{end}}{{end}}
+
+{{/* health-trend is a line of bytes over days: (language, key of its name, trend). */}}
+{{define "health-trend"}}{{$l := index . 0}}{{$name := t $l (index . 1)}}{{with index . 2}}{{if .Points}}
+<figure class="health-figure"><figcaption class="sub">{{$name}}</figcaption><div class="chart-frame health-chart">
+  <div class="chart-axis"><span>{{.Top}}</span><span>{{.Half}}</span><span>0</span></div>
+  <div class="chart-wrap" data-readout><svg class="chart" viewBox="0 0 {{.Width}} {{.Height}}" preserveAspectRatio="none" role="img" aria-label="{{$name}}" data-labels="{{.Labels}}">
+    <line class="grid" x1="0" x2="{{.Width}}" y1="0" y2="0"></line><line class="grid" x1="0" x2="{{.Width}}" y1="{{.Height}}" y2="{{.Height}}"></line>
+    <polyline class="line s1" points="{{.Points}}" data-values="{{.Values}}"></polyline>
+  </svg><div class="readout"></div></div>
+  <div class="detail-ticks"><span>{{.First}}</span><span>{{.Last}}</span></div>
+</div></figure>{{else}}<p class="sub">{{t $l "health.nohistory"}}</p>{{end}}{{end}}{{end}}

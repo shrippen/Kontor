@@ -40,6 +40,7 @@ import (
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/fetch"
+	"kontor/internal/services/health"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
@@ -104,6 +105,7 @@ type app struct {
 	books   *books.Service
 	care    *books.Care // of the shelves of books
 	history *history.Service
+	health  *health.Service
 	fetch   *fetch.Service
 	queue   *jobs.Queue
 	// examples works out what the path rules show, also while read-only.
@@ -195,7 +197,7 @@ func open() (*app, error) {
 	usePrinter(lib)
 	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
 
-	return &app{
+	out := &app{
 		libraries:    libraries,
 		pictureLooks: looks,
 
@@ -227,7 +229,15 @@ func open() (*app, error) {
 		auth:       newAuth(d, set.OIDC),
 		refresh:    refresh,
 		source:     mb,
-	}, nil
+	}
+	out.health = out.wireHealth(d, dir, changeLog)
+	return out, nil
+}
+
+// queues are all that run what was asked for.
+func (a *app) queues() []*jobs.Queue {
+	return []*jobs.Queue{a.queue, a.examples, a.words, a.sweeps, a.runs, a.pictureLooks,
+		a.joins, a.asks, a.fixes, a.looks, a.checks, a.measures, a.follows}
 }
 
 // newAuth wires the sign-in; it asks the provider nothing yet.
@@ -647,12 +657,12 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 		News:   []menu.Counter{a.artists.Fresh},
 		Upkeep: []menu.Counter{a.library.Found},
 		Books:  a.care.Found,
+		Health: []menu.Counter{a.health.Warnings},
 		Unsure: func() string { return a.inbox.Unsure() + a.books.Unsure() },
 	})
 	runs := web.Runs{Rescan: func() { ring(a.rescans) },
-		Queues: []*jobs.Queue{a.queue, a.examples, a.words, a.sweeps, a.runs, a.pictureLooks,
-			a.joins, a.asks, a.fixes, a.looks, a.checks, a.measures, a.follows}}
-	return web.Handler(a.library, a.books, a.care, a.inbox, a.history, a.artists, a.fetch, a.entries, a.lyrics, a.auth, counts, a.set.Proxies(), runs)
+		Queues: a.queues()}
+	return web.Handler(a.library, a.books, a.care, a.inbox, a.history, a.artists, a.fetch, a.entries, a.lyrics, a.auth, counts, a.health, a.set.Proxies(), runs)
 }
 
 // newServer is the web server of the program.

@@ -19,6 +19,7 @@ import (
 	"kontor/internal/services/auth"
 	"kontor/internal/services/books"
 	"kontor/internal/services/fetch"
+	healthsrv "kontor/internal/services/health"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
@@ -56,6 +57,7 @@ type server struct {
 	lyrics  *lyrics.Service
 	auth    *auth.Service
 	counts  *menu.Service
+	health  *healthsrv.Service
 	runs    Runs
 	trusted []netip.Prefix // proxies whose X-Forwarded-For counts
 	pages   map[string]*template.Template
@@ -63,8 +65,8 @@ type server struct {
 
 // Handler returns all routes. trusted are the proxies that may name the sender
 // of a request.
-func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, words *lyrics.Service, signIn *auth.Service, counts *menu.Service, trusted []netip.Prefix, runs Runs) http.Handler {
-	s := &server{library: lib, books: novels, care: care, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, lyrics: words, auth: signIn, counts: counts, trusted: trusted, runs: runs, pages: parse()}
+func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, words *lyrics.Service, signIn *auth.Service, counts *menu.Service, state *healthsrv.Service, trusted []netip.Prefix, runs Runs) http.Handler {
+	s := &server{library: lib, books: novels, care: care, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, lyrics: words, auth: signIn, counts: counts, health: state, trusted: trusted, runs: runs, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -99,6 +101,7 @@ func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *
 	mux.HandleFunc("POST "+artistsPath+"/{id}/holen", s.fetchRelease)
 	mux.HandleFunc("GET /auswertung", s.stats)
 	mux.HandleFunc("GET /wartung", s.upkeep)
+	mux.HandleFunc("GET "+healthPage, s.healthPage)
 	mux.HandleFunc("GET "+foldersPath, s.foldersPage)
 	mux.HandleFunc("GET "+foldersPath+"/{folder...}", s.foldersPage)
 	s.tagRoutes(mux)
@@ -167,7 +170,7 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 // of the program, and each server of a test would read them again.
 var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
 	}

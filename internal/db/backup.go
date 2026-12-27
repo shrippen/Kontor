@@ -47,6 +47,32 @@ func Backup(d *sql.DB, dir string, now time.Time) error {
 	return errors.Join(closed, prune(dir, now))
 }
 
+// Newest is when the last daily copy in dir was written; zero: there is none.
+func Newest(dir string) (time.Time, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	var newest time.Time
+	for _, e := range entries {
+		if _, isCopy := dated(e.Name(), time.Local); !isCopy {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			return time.Time{}, err
+		}
+		if info.ModTime().After(newest) {
+			newest = info.ModTime()
+		}
+	}
+	return newest, nil
+}
+
 // beforeName is the copy made before the catalogue is built anew. It has no
 // date, so it is never taken for one of the days. unfinishedName lies beside
 // it from the copy until a rebuild ends well.

@@ -1,0 +1,122 @@
+// Package health tells whether the collection and Kontor itself are well.
+//
+//	Measure (hourly) ─► disks, trash, backup ─┐
+//	Scanned, Heard, JobFailed ────────────────┼─► kontor.db ─► Report ─► page
+//	functions of other services ──────────────┘                Warnings ─► menu
+//
+// Report and Warnings read the database alone: a page waits for no disk.
+package health
+
+import (
+	"sync"
+	"time"
+
+	"kontor/internal/files"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+)
+
+const (
+	// low is the free space below which a disk is warned about.
+	low = 50 * 1000 * 1000 * 1000
+	// patience is how long a disk may take to answer.
+	patience = 2 * time.Second
+	// stale is the age from which the newest backup is warned about.
+	stale = 48 * time.Hour
+	// keptDays is how long the history goes back.
+	keptDays = 365
+)
+
+// Names in health_days and health_notes.
+const (
+	freePrefix  = "free:"
+	trashPrefix = "trash:"
+	failedJobs  = "failed"
+	backupNote  = "backup"
+)
+
+// PlaceKind is what a folder is to Kontor.
+type PlaceKind string
+
+const (
+	KindLibrary PlaceKind = "library"
+	KindInbox   PlaceKind = "inbox"
+	KindTrash   PlaceKind = "trash"
+	KindBackup  PlaceKind = "backup"
+	KindConfig  PlaceKind = "config"
+)
+
+// Place is a folder Kontor works in.
+type Place struct {
+	Kind    PlaceKind
+	Library string // of audiobooks; "" for the music and what all share
+	Path    string
+}
+
+// name is that of the place in the database.
+func (p Place) name() string {
+	if p.Library == "" {
+		return string(p.Kind)
+	}
+	return string(p.Kind) + "/" + p.Library
+}
+
+// Sources are what other blocks know.
+type Sources struct {
+	// Shut are the folders of a library nobody may look into; "" is the music.
+	Shut    func(library string) (model.Shut, error)
+	Damaged func() (map[string][]model.Damaged, error)
+	NotOver func() (model.NotOver, error)
+	Failed  func() (map[string]model.NotOver, error)
+	// Backup is when the newest backup of the database was written; zero: never.
+	Backup func() (time.Time, error)
+}
+
+// Parts are what the service is made of.
+type Parts struct {
+	Store     *repos.Health
+	Places    []Place
+	Libraries []string // of audiobooks
+	Outside   []model.OutsideService
+	From      Sources
+}
+
+// Service measures and reports.
+type Service struct {
+	Parts
+	now  func() time.Time
+	room func(dir string) (files.Room, error)
+	wait time.Duration
+
+	mu     sync.Mutex
+	busy   map[string]bool // folders with a probe or a walk that has not ended
+	heard  map[model.OutsideService]heard
+	sizing sync.WaitGroup
+}
+
+// New returns the service; nothing is measured yet.
+func New(parts Parts) *Service {
+	return &Service{Parts: parts, now: time.Now, room: roomAt, wait: patience,
+		busy: map[string]bool{}, heard: map[model.OutsideService]heard{}}
+}
+
+func roomAt(dir string) (files.Room, error) {
+	const root = model.Root("health")
+	return files.Folders{root: dir}.Room(root)
+}
+
+// JobFailed counts a failed job of today.
+func (s *Service) JobFailed() {
+	warn("count a failed job", s.Store.CountDay(failedJobs, s.today()))
+}
+
+// Scanned keeps how a scan of a library ended; err may be nil.
+func (s *Service) Scanned(scan model.HealthScan, err error) {
+	scan.Ended = s.now()
+	if err != nil {
+		scan.Problem = err.Error()
+	}
+	warn("keep the end of a scan", s.Store.SetScan(scan))
+}
+
+func (s *Service) today() string { return s.now().Format(model.DateFormat) }
