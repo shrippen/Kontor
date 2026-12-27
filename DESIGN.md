@@ -81,7 +81,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Wartung** | Musik und Hörbücher gleich, oben umschaltbar. Links die Befunde mit Zahl, darunter die Werkzeuge; rechts die Alben oder Bücher des Befunds. Was Kontor aufhält, steht im Kopf beider Seiten |
 | **Gesundheit** | Unter „Wartung“: Warnungen zuerst; Sammlung je Bibliothek, Speicher je Laufwerk und je Papierkorb mit Verlauf (eine Linie, Achse und Tooltip), andere Dienste, Kontor selbst |
 | **Ordner der Bibliothek** | Auffällige Ordner und Dateien zuerst, mit Etikett; darunter der Rest ohne |
-| **Pfadregeln** | Oben ein echtes Album: Ordner heute und mit diesen Regeln. Der Text der Regeln ist eingeklappt; Ausprobieren zeigt alt → neu |
+| **Pfadregeln** | Oben je Art ein Album, echt oder als erfunden gekennzeichnet: Ordner heute, mit diesen Regeln, und welche greift; dann Regeln, die nie greifen. Der Text der Regeln ist eingeklappt; Ausprobieren zeigt alt → neu |
 | **Geänderte Einträge** | Eine Zeile je Album: „Label: alt → neu“, ab der vierten Änderung eingeklappt; „MusicBrainz“ und „Ausblenden“ am Ende |
 | **Verlauf** | Je Zeile, was geschehen ist („Orchard Road eingelagert“); Vergangenheit nur, wenn es fertig ist, sonst „einlagern“ mit Etikett |
 | **Änderung** | Woher, wohin und Zahlen; je Angabe eine Zeile; verschiedene alte Werte immer offen; Technisches und einzelne Dateien eingeklappt |
