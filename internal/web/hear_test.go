@@ -63,9 +63,22 @@ func inboxTone(folder, file string) string {
 	return "/ton/eingang?" + url.Values{"ordner": {folder}, "datei": {file}}.Encode()
 }
 
+// hideTracks puts music where nobody may hear it from: below hidden names, and
+// behind a link to another folder of the inbox.
+func hideTracks(t *testing.T, dir string) {
+	t.Helper()
+	for _, name := range []string{"._01.flac", ".hid/01.flac", ".kontor-x/01.flac", "../Other/01.flac"} {
+		toneFile(t, filepath.Join(dir, name), "flac", "Hidden", "1")
+	}
+	if err := os.Symlink("../Other/01.flac", filepath.Join(dir, "other.flac")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // What lies in a folder of the inbox is heard, and nothing else.
 func TestInboxTone(t *testing.T) {
 	server, dir := hearInbox(t)
+	hideTracks(t, dir)
 	file, err := os.ReadFile(filepath.Join(dir, plainTrack))
 	if err != nil {
 		t.Fatal(err)
@@ -88,6 +101,10 @@ func TestInboxTone(t *testing.T) {
 		"no music":         inboxTone(hearFolder, "notes.txt"),
 		"link out":         inboxTone(hearFolder, "out.flac"),
 		"nothing":          "/ton/eingang",
+		"hidden file":      inboxTone(hearFolder, "._01.flac"),
+		"hidden folder":    inboxTone(hearFolder, ".hid/01.flac"),
+		"our own folder":   inboxTone(hearFolder, ".kontor-x/01.flac"),
+		"link to another":  inboxTone(hearFolder, "other.flac"),
 	} {
 		if res, body := hear(t, server, http.MethodGet, path, ""); res.StatusCode != 404 {
 			t.Errorf("%s: %d %.80s", name, res.StatusCode, body)
@@ -153,13 +170,19 @@ const hearShelf = "Novels"
 // chapterSite is a library with a book of two files of 40 seconds.
 func chapterSite(t *testing.T) (*httptest.Server, *sql.DB, string) {
 	t.Helper()
+	return chapterSiteWith(t, threeChapters{})
+}
+
+// chapterSiteWith is chapterSite with the chapters another reader tells.
+func chapterSiteWith(t *testing.T, chapters books.ChapterReader) (*httptest.Server, *sql.DB, string) {
+	t.Helper()
 	d, folders := testkit.Database(t), testkit.Folders(t)
 	dir := filepath.Join(folders[model.RootLibrary], "Ann/Fog")
 	toneFile(t, filepath.Join(dir, "a.m4b"), "aac", "Fog", "1")
 	toneFile(t, filepath.Join(dir, "b.m4b"), "aac", "Fog", "2")
 	service := books.New([]books.Library{{Name: hearShelf, Folders: folders, Books: repos.NewBooks(d, hearShelf),
 		Marks: repos.NewMark(d).Of(hearShelf), Paths: bookRules()}})
-	service.UseChapters(threeChapters{})
+	service.UseChapters(chapters)
 	service.UsePlayer(player(t))
 	if _, err := service.Scan(context.Background(), hearShelf, func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
@@ -292,5 +315,30 @@ func TestMisnamedTone(t *testing.T) {
 	res, body := hear(t, server, http.MethodGet, "/ton/musik?"+url.Values{"ordner": {"Ann/Sea"}, "datei": {"Harbour.mp3"}}.Encode(), "")
 	if kind := res.Header.Get("Content-Type"); kind != "audio/flac" || !strings.HasPrefix(string(body), "fLaC") {
 		t.Errorf("type %q, starts %q", kind, body[:min(4, len(body))])
+	}
+}
+
+// Hidden files and what a link brings from elsewhere are not listed either.
+func TestInboxListHidden(t *testing.T) {
+	server, dir := hearInbox(t)
+	hideTracks(t, dir)
+	res, body := hear(t, server, http.MethodGet, "/ton/eingang/titel?"+url.Values{"ordner": {hearFolder}}.Encode(), "")
+	for _, name := range []string{"._01", ".hid", ".kontor-x", "other.flac"} {
+		if res.StatusCode != 200 || strings.Contains(string(body), name) {
+			t.Errorf("listed: %s (%d)", name, res.StatusCode)
+		}
+	}
+}
+
+// Without any of its files a book has no chapters to hear.
+func TestBookToneGone(t *testing.T) {
+	server, _, dir := chapterSite(t)
+	for _, name := range []string{"a.m4b", "b.m4b"} {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if res, body := hear(t, server, http.MethodGet, "/ton/hoerbuch/kapitel?bib=Novels&ordner=Ann%2FFog", ""); res.StatusCode != 404 {
+		t.Errorf("%d %.120s", res.StatusCode, body)
 	}
 }

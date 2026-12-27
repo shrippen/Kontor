@@ -4,8 +4,6 @@ import (
 	"errors"
 	"io/fs"
 	"path"
-	"path/filepath"
-	"strings"
 
 	"kontor/internal/files"
 	"kontor/internal/files/scan"
@@ -60,9 +58,15 @@ func (s *Service) Heard(folder string) ([]Heard, error) {
 // Listen returns a file of a folder of the inbox to listen to. Only music
 // below a folder Kontor knows is opened. The caller closes Tone.File.
 func (s *Service) Listen(folder, name string, how files.Listening) (files.Tone, error) {
-	_, err := s.known(folder)
-	// A name that leads out of the folder, or to what Kontor is writing.
-	if err != nil || !filepath.IsLocal(name) || !scan.Music(name) || strings.HasPrefix(path.Base(name), model.OwnPrefix) {
+	if _, err := s.known(folder); err != nil {
+		return files.Tone{}, files.ErrNoTrack
+	}
+	// Not what the list leaves out: hidden files, and what leads elsewhere.
+	heard, err := scan.Audible(s.folders, model.Place{Root: model.RootInbox, Rel: folder}, name)
+	if err != nil {
+		return files.Tone{}, err
+	}
+	if !heard {
 		return files.Tone{}, files.ErrNoTrack
 	}
 	place := model.Place{Root: model.RootInbox, Rel: path.Join(folder, name)}

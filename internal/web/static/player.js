@@ -169,10 +169,14 @@ function queueOf(el) {
   return parsed.get(all);
 }
 
-const mine = (el) => {
-  const list = queue && queueOf(el);
-  return Boolean(list) && keyOf(list) === keyOf(queue);
-};
+// placeOf is where the queue has the track a list of the page has at n, told by
+// its file: a list of the same key may have another order, or other files (a
+// pair searched anew). -1 if it is not in the queue.
+function placeOf(list, n) {
+  if (!queue || !list || keyOf(list) !== keyOf(queue)) return -1;
+  const src = list.tracks[n]?.src;
+  return queue.tracks.findIndex((t) => t.src === src);
+}
 
 function current(el, on) {
   if (!el) return;
@@ -196,7 +200,7 @@ function show(b, on, running) {
 function mark(running) {
   const rows = new Map(); // row ─► one of its buttons is on
   for (const b of document.querySelectorAll("[data-play]")) {
-    const on = mine(b) && Number(b.dataset.play) === at;
+    const on = placeOf(queueOf(b), Number(b.dataset.play)) === at;
     show(b, on, on && running);
     const row = b.closest("tr, li");
     rows.set(row, rows.get(row) || on);
@@ -214,11 +218,13 @@ function cue(running) {
   const cues = [...document.querySelectorAll("[data-cue]")];
   const now = queue ? position() + CUE_SLACK_S : 0;
   let on = null;
+  let file = -1;
   for (const c of cues) {
-    const n = Number(c.dataset.track);
-    if (mine(c) && (n < at || (n === at && Number(c.dataset.cue) <= now))) on = c;
+    const n = placeOf(queueOf(c), Number(c.dataset.track));
+    if (n >= 0 && (n < at || (n === at && Number(c.dataset.cue) <= now))) [on, file] = [c, n];
   }
-  if (on && Number(on.dataset.track) !== at) on = null;
+  // A chapter runs on into the next file, a line of lyrics does not.
+  if (on && !isChapter(on) && file !== at) on = null;
   for (const c of cues) {
     current(c.closest("tr") ?? c, c === on);
     if (isChapter(c)) show(c, c === on, c === on && running);
@@ -239,7 +245,8 @@ function follow(next) {
 
 function inView(el) {
   const box = el.getBoundingClientRect();
-  return box.top >= 0 && box.bottom <= innerHeight - bar.offsetHeight;
+  // The bar stands above the menu of a phone: its edge, not its height.
+  return box.top >= 0 && box.bottom <= bar.getBoundingClientRect().top;
 }
 
 // heading is what the bar calls what is heard: of a book the chapter and the
@@ -359,21 +366,25 @@ new ResizeObserver(() => { if (!bar.hidden) size(); else document.documentElemen
 // playOne plays the track of a button, or pauses it; another version of the
 // title heard goes on at the same place.
 function playOne(list, n) {
-  const same = queue && keyOf(queue) === keyOf(list);
-  if (same && at === n) return toggle();
+  if (placeOf(list, n) === at) return toggle();
   const group = list.tracks[n].group;
-  open(list, n, true, same && group && track().group === group ? position() : 0);
+  // The place is kept only if what is heard is another version in this list.
+  const beside = queue && keyOf(queue) === keyOf(list) && list.tracks.some((t) => t.src === track().src);
+  open(list, n, true, beside && group && track().group === group ? position() : 0);
 }
 
 function playFrom(list, n, seconds) {
-  if (!queue || keyOf(queue) !== keyOf(list) || at !== n) return open(list, n, true, seconds);
+  if (placeOf(list, n) !== at) return open(list, n, true, seconds);
   seek(seconds);
   play();
 }
 
-// fetchList puts the list a button names below it.
+// fetchList puts the list a button names below it, and the focus into it. Only
+// a short word is said, not the whole list.
 async function fetchList(from) {
-  const into = from.closest("[data-loader]").querySelector("[data-loaded]");
+  const loader = from.closest("[data-loader]");
+  const into = loader.querySelector("[data-loaded]");
+  const note = loader.querySelector("[data-note]");
   from.disabled = true;
   let res, text;
   try {
@@ -381,17 +392,26 @@ async function fetchList(from) {
     text = await res.text();
   } catch (e) { /* said below */ }
   from.disabled = false;
-  if (res?.ok) {
-    into.innerHTML = text; // our own template, escaped there
-    from.parentElement.hidden = true;
-    // What it replaces: the same list without buttons.
-    const plain = from.closest("section")?.querySelector("[data-plain]");
-    if (plain) plain.hidden = true;
-    return offer();
+  if (!res?.ok) {
+    into.textContent = note.textContent = refusal(res);
+    return;
   }
-  into.textContent = res?.type === "opaqueredirect" ? bar.dataset.signedout
-    : res?.status === 404 ? bar.dataset.gone
-    : res?.status === 503 ? bar.dataset.busy : bar.dataset.failed;
+  into.innerHTML = text; // our own template, escaped there
+  from.parentElement.hidden = true;
+  // What it replaces: the same list without buttons.
+  const plain = from.closest("section")?.querySelector("[data-plain]");
+  if (plain) plain.hidden = true;
+  offer();
+  const first = into.querySelector("table button") ?? into.querySelector("button");
+  note.textContent = first ? bar.dataset.listed : into.textContent.trim();
+  first?.focus();
+}
+
+// refusal says why a list did not come.
+function refusal(res) {
+  if (res?.type === "opaqueredirect") return bar.dataset.signedout;
+  if (res?.status === 404) return bar.dataset.gone;
+  return res?.status === 503 ? bar.dataset.busy : bar.dataset.failed;
 }
 
 document.addEventListener("click", (event) => {

@@ -96,6 +96,16 @@ func TestVersionsInBrowser(t *testing.T) {
 	b.wait(`document.querySelector("[data-play='1']").classList.contains("btn-accent")`)
 	b.plays()
 
+	// The pair searched anew has other files: none of them is heard yet, and a
+	// click does not go on at the place of the old.
+	b.eval(anew("details[data-sounds]", `for (const t of list.tracks) t.src += "&neu=1"`))
+	b.wait(`!document.querySelector("[data-play='1']").classList.contains("btn-accent")`)
+	b.wait(`!document.querySelector("details[data-sounds] tr[aria-current]")`)
+	b.press("[data-play='0']")
+	b.wait(barTitle + `.startsWith("Gull · Geht")`)
+	b.wait(seconds + " < 10")
+	b.press("[data-play='1']")
+
 	// On a phone the buttons name the side themselves and keep apart.
 	b.window(390, 844)
 	b.wait(`[...document.querySelectorAll("details[data-sounds] td")].every((td) => getComputedStyle(td, "::before").content === "none")`)
@@ -271,9 +281,25 @@ func TestInboxInBrowser(t *testing.T) {
 	b.plays()
 	b.wait(`document.querySelector("tr[aria-current=true] [data-play='0']")`)
 
+	// A list of the same folder in another order, as the page to assign the
+	// files has: the file heard is marked, not its old place.
+	b.eval(anew("[data-sounds]", `list.tracks.reverse()`))
+	b.wait(`document.querySelector("[data-play='1']").classList.contains("btn-accent")`)
+	b.wait(`!document.querySelector("[data-play='0']").classList.contains("btn-accent")`)
+	b.press("[data-play='0']")
+	b.wait(`window.kontorHeard().src.includes("CD2")`)
+	b.eval(anew("[data-sounds]", `list.tracks.reverse()`))
+
 	if err := os.Remove(filepath.Join(dir, "CD2", oddTrack)); err != nil {
 		t.Fatal(err)
 	}
 	b.press("[data-play='1']")
 	b.wait(`/fehlt|missing/.test(document.querySelector("#player [data-status]").textContent)`)
+}
+
+// anew replaces the queue of a list by a changed one, as a page loaded again
+// would bring it.
+func anew(box, change string) string {
+	return `(() => { const q = document.querySelector("` + box + ` [data-queue]"); const list = JSON.parse(q.dataset.queue); ` + change + `;
+		const n = q.cloneNode(true); n.dataset.queue = JSON.stringify(list); q.replaceWith(n); dispatchEvent(new Event("pageshow")) })()`
 }

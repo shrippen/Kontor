@@ -47,7 +47,17 @@ type onDisk struct {
 	folders files.Folders
 	place   model.Place // of its folder
 	book    model.Book
-	files   []string // its audio files, in the order they are heard
+	files   []string // its audio files; reading them tells their order
+	broken  map[string]bool
+}
+
+// add takes a file of the book; a broken one has its place in the order, but
+// is not heard.
+func (h *onDisk) add(name string, problem string) {
+	h.files = append(h.files, name)
+	if problem != "" {
+		h.broken[name] = true
+	}
 }
 
 // lying is a book of a library, only files the catalogue names.
@@ -56,10 +66,10 @@ func (s *Service) lying(library, folder string) (onDisk, error) {
 	if err != nil {
 		return onDisk{}, err
 	}
-	out := onDisk{folders: s.shelves[library].Folders, place: model.Place{Root: model.RootLibrary, Rel: book.Folder}, book: book.Book}
+	out := onDisk{folders: s.shelves[library].Folders, place: model.Place{Root: model.RootLibrary, Rel: book.Folder}, book: book.Book, broken: map[string]bool{}}
 	for _, file := range book.Files {
-		if file.Problem == "" && scan.Music(file.Name) {
-			out.files = append(out.files, file.Name)
+		if scan.Music(file.Name) {
+			out.add(file.Name, file.Problem)
 		}
 	}
 	return out, nil
@@ -79,11 +89,9 @@ func (s *Service) arriving(folder string) (onDisk, []model.Chapter, error) {
 	if lib == nil {
 		return onDisk{}, nil, ErrNoBook
 	}
-	out := onDisk{folders: lib.Folders, place: model.Place{Root: model.RootInbox, Rel: waiting.Folder}, book: waiting.Wanted()}
+	out := onDisk{folders: lib.Folders, place: model.Place{Root: model.RootInbox, Rel: waiting.Folder}, book: waiting.Wanted(), broken: map[string]bool{}}
 	for _, file := range waiting.Files[:min(waiting.Audio, len(waiting.Files))] {
-		if file.Problem == "" {
-			out.files = append(out.files, file.Name)
-		}
+		out.add(file.Name, file.Problem)
 	}
 	chapters := waiting.Chapters
 	if waiting.Chosen != nil && joins(waiting) {
@@ -130,7 +138,7 @@ func (s *Service) ListenArrival(folder, name string, how files.Listening) (files
 
 // tone opens a file of a book, if the book names it.
 func (s *Service) tone(what onDisk, err error, name string, how files.Listening) (files.Tone, error) {
-	if errors.Is(err, ErrNoBook) || errors.Is(err, ErrNoLibrary) || err == nil && !slices.Contains(what.files, name) {
+	if errors.Is(err, ErrNoBook) || errors.Is(err, ErrNoLibrary) || err == nil && (!slices.Contains(what.files, name) || what.broken[name]) {
 		return files.Tone{}, files.ErrNoTrack
 	}
 	if err != nil {
@@ -151,24 +159,70 @@ func (h onDisk) fileAt(name string) model.Place {
 	return model.Place{Root: h.place.Root, Rel: path.Join(h.place.Rel, name)}
 }
 
-// sound reads the files and finds each chapter in one of them. If one cannot
-// be read the chapters no longer fit: then each file is a cue.
-func (h onDisk) sound(chapters []model.Chapter) (Sound, error) {
-	out := Sound{Title: h.book.Title, Author: strings.Join(h.book.Authors, ", ")}
-	var starts []time.Duration
-	var end time.Duration
+// heard reads the files of a book, in the order the catalogue has them in: that
+// of the reading (inOrder). Whole is false if one that should be whole cannot
+// be read; a file that is not to be heard has its Problem set.
+func (h onDisk) heard() (tracks []model.Track, whole bool, err error) {
+	whole = true
 	for _, name := range h.files {
 		track, err := scan.Heard(h.folders, h.fileAt(name))
 		if errors.Is(err, files.ErrSlow) {
-			return out, err
+			return nil, false, err
 		}
-		if err != nil {
-			chapters = nil
+		track.Place = h.fileAt(name)
+		if err != nil || h.broken[name] {
+			track.Problem = "unheard"
+			whole = whole && h.broken[name]
+		}
+		tracks = append(tracks, track)
+	}
+	inOrder(tracks)
+	return tracks, whole, nil
+}
+
+// span is how long a file counts towards the starts of the chapters: as the
+// reading summed it up, without the silence of its encoder (withoutSilence).
+func (h onDisk) span(track model.Track) (time.Duration, error) {
+	silence, err := files.Timely(func() (time.Duration, error) { return scan.Silence(h.folders, track) }, nil)
+	if errors.Is(err, files.ErrSlow) {
+		return 0, err
+	}
+	if err != nil {
+		return track.Length, nil // the reading keeps it, too
+	}
+	return max(track.Length-silence, 0), nil
+}
+
+// sound reads the files and finds each chapter in one of them. If one cannot
+// be read the chapters no longer fit: then each file is a cue. Without any
+// file there is nothing to hear.
+func (h onDisk) sound(chapters []model.Chapter) (Sound, error) {
+	out := Sound{Title: h.book.Title, Author: strings.Join(h.book.Authors, ", ")}
+	tracks, whole, err := h.heard()
+	if err != nil {
+		return out, err
+	}
+	if !whole {
+		chapters = nil
+	}
+
+	var starts []time.Duration
+	var end time.Duration
+	for _, track := range tracks {
+		if track.Problem != "" {
 			continue
 		}
+		span, err := h.span(track)
+		if err != nil {
+			return out, err
+		}
+		name := strings.TrimPrefix(track.Place.Rel, h.place.Rel+"/")
 		out.Files = append(out.Files, SoundFile{Name: name, Track: track})
 		starts = append(starts, end)
-		end += track.Length
+		end += span
+	}
+	if len(out.Files) == 0 {
+		return out, files.ErrNoTrack
 	}
 
 	for _, chapter := range chapters {
