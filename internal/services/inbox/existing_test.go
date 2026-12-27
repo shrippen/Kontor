@@ -1,13 +1,17 @@
 package inbox
 
 import (
+	"encoding/json"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/prepare"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
+	"kontor/internal/wrkit"
 )
 
 // The hint that storing adds the album twice belongs to a release found
@@ -150,5 +154,48 @@ func TestThereNamedPlan(t *testing.T) {
 	got := thereIn(r, planned, cat)
 	if err != nil || got == nil || got.Folder != "B/Two" || got.Release != "own" {
 		t.Errorf("there %+v %v, want B/Two for own", got, err)
+	}
+}
+
+// A release the owner chose that is no hit of the search is compared by all its
+// names too: in the preview and when he assigns the files by hand (E-08).
+func TestThereNamesNoHit(t *testing.T) {
+	const release = "11111111-2222-3333-4444-555555555555"
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	if err := albums.Put([]model.Entry{{Album: model.Album{Folder: "F/Nocturnes", ReleaseID: "old", Artist: "Fryderyk Chopin", Title: "Nocturnes"}}}); err != nil {
+		t.Fatal(err)
+	}
+	// The answer MusicBrainz gave for the preview or the assignment.
+	kept, err := wrkit.ParseRelease([]byte(`{"id":"` + release + `","title":"Nocturnes","artist-credit":[{"name":"Chopin","artist":{"id":"c","name":"Fryderyk Chopin","country":"PL",
+		"aliases":[{"locale":"en","type":"Artist name","primary":true,"name":"Frédéric Chopin"}]}}],"media":[{"tracks":[{"position":1,"title":"One"}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answers := repos.NewAnswers(d)
+	if err := answers.Set(model.AnswersRelease, release, string(data), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	rules := prepare.Rules{Names: settings.DefaultArtistLanguage()}
+	s := newService(nil, nil, nil, nil, nil, albums, rules, jobs.New())
+	s.prep.Remember(answers, time.Hour, time.Hour)
+
+	written := model.Tags{model.TagReleaseID: {release}, model.TagAlbum: {"Nocturnes"}, model.TagAlbumArtist: {"Frédéric Chopin"}, model.TagAlbumArtistCredit: {"Chopin"}}
+	planned := model.Change{ID: 1, Folder: "new", Steps: []model.Step{{Kind: model.StepCopy, After: written}}}
+	paired := Result{Found: model.Found{Folder: "preview/x"}}
+	paired.assigned = assignedTo(paired, model.Pairing{Release: release, Title: "Nocturnes", Artist: "Frédéric Chopin"})
+	for name, row := range map[string]asked{
+		"previewed": {Result{Found: model.Found{Folder: "preview/x"}}, planned},
+		"by hand":   {paired, model.Change{}},
+	} {
+		cat, err := s.read([]asked{row})
+		got := thereIn(row.r, row.planned, cat)
+		if err != nil || got == nil || got.Folder != "F/Nocturnes" || got.Kind != ThereNames {
+			t.Errorf("%s: %+v %v", name, got, err)
+		}
 	}
 }

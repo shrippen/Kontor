@@ -124,3 +124,25 @@ func TestNamedArtistsAlias(t *testing.T) {
 		}
 	}
 }
+
+// An album tagged with the original names is completed with them, its guests
+// too.
+func TestNamedAsThereGuests(t *testing.T) {
+	credit := func(id, name, english string) string {
+		return `[{"name":"` + name + `","artist":{"id":"` + id + `","name":"` + name + `","country":"JP","aliases":[{"locale":"en","primary":true,"name":"` + english + `"}]}}]`
+	}
+	release, err := ParseRelease([]byte(`{"id":"r","artist-credit":` + credit("joe", "久石譲", "Joe Hisaishi") + `,
+		"media":[{"tracks":[{"position":1,"title":"One","artist-credit":` + credit("mai", "麻衣", "Mai") + `}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := settings.DefaultArtistLanguage()
+
+	got := NamedAsThere(NamedArtists(release, rules), "久石譲", rules)
+
+	for tag, want := range map[string]string{model.TagAlbumArtist: "久石譲", model.TagArtist: "麻衣"} {
+		if is := Get(got.Tracks[0].Tags, tag); is != want {
+			t.Errorf("%s: %q, want %q", tag, is, want)
+		}
+	}
+}

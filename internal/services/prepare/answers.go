@@ -144,6 +144,26 @@ func (p *Planner) release(ctx context.Context, id string, fresh Freshness) (mode
 	return release, err
 }
 
+// KeptNames are the names the artist of a release may have, from the answer
+// kept for it, however old; none without one. Nothing is asked: pages use it.
+func (p *Planner) KeptNames(id string) (model.Candidate, error) {
+	named := model.Candidate{ReleaseID: id}
+	if p.memory.store == nil {
+		return named, nil
+	}
+	ever := time.Unix(0, 0)
+	text, ok, err := p.memory.store.Get(serviceRelease, id, repos.Since{Found: ever, Missed: ever})
+	if err != nil || !ok || text == "" {
+		return named, err
+	}
+	var release model.Release
+	if err := json.Unmarshal([]byte(text), &release); err != nil {
+		slog.Warn("read a kept answer", "service", serviceRelease, "err", err)
+		return named, nil
+	}
+	return completed(named, wrkit.NamedArtists(release, p.rules.Names)), nil
+}
+
 // releases is the client's Search, from memory if fresh allows.
 func (p *Planner) releases(ctx context.Context, query model.Query, fresh Freshness) ([]model.Candidate, error) {
 	q := question{service: serviceSearch, request: fmt.Sprintf("%q %q %d", query.Artist, query.Album, query.Tracks), fresh: fresh}

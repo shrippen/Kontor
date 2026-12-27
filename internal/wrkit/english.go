@@ -73,23 +73,26 @@ func AlbumArtistNames(release model.Release) []string {
 
 // NamedAsThere is release with its album artist written as in written, if some
 // rule writes it so, e.g. an album taken in under earlier rules. Other artists
-// keep the names the release has.
+// keep the names the release has, but where written is the original throughout:
+// then theirs are too.
 func NamedAsThere(release model.Release, written string, rules settings.ArtistLanguage) model.Release {
 	if len(release.Tracks) == 0 || TitleKey(Get(release.Tracks[0].Tags, model.TagAlbumArtist)) == TitleKey(written) {
 		return release
 	}
-	for _, one := range albumSpellings(release) {
+	for i, one := range albumSpellings(release) {
 		if TitleKey(one.name) != TitleKey(written) {
 			continue
 		}
 		var rel musicbrainz.Release
-		chosen := choose(release, &rel, rules)
-		for id, named := range one.byID {
-			choice := chosen[id]
-			choice.Named = named
-			chosen[id] = choice
+		chosen := choose(release, &rel, rules) // rel has the original names
+		if i > 0 {                             // the first is the original throughout
+			for id, named := range one.byID {
+				choice := chosen[id]
+				choice.Named = named
+				chosen[id] = choice
+			}
+			renameArtists(&rel, chosen)
 		}
-		renameArtists(&rel, chosen) // without a change, rel has the original names
 		return retagged(release, &rel)
 	}
 	return release
