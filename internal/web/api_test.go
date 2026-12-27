@@ -47,7 +47,7 @@ func call(t *testing.T, server *httptest.Server, method, path, secret, body stri
 
 func tokenOf(t *testing.T, server *httptest.Server) string {
 	t.Helper()
-	secret, err := signIns[server].NewToken("test")
+	secret, err := signIns[server].NewToken("test", model.TokenReads)
 	if err != nil {
 		t.Fatal(err)
 	}

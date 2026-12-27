@@ -474,6 +474,10 @@ watch.notify.more: "and %d more"
 api.title: API access
 api.sub: With these, scripts read what the pages show, and start scans and searches.
 api.name: Name
+api.may: May
+api.may.read: read
+api.may.write: read and write
+api.write: May also store previews and take changes back
 api.made: Created
 api.new: Create token
 api.revoke: Revoke
