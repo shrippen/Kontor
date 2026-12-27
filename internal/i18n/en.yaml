@@ -830,11 +830,11 @@ history.newer: "There is a newer change at this place, better take it back first
 history.why.open: "This change must come to an end first:"
 history.why.library: "Its library “%s” is no longer in kontor.yaml."
 inbox.upload: Upload
-inbox.upload.hint: "Choose a folder, also one with CD folders in it, or single files. It shows in the inbox only once everything has come, and in the list after the waiting time (quiet_for). If it breaks off, nothing stays behind. Hidden files are left out; if there is music among them that Kontor would not find, the upload is refused. At most 50 GiB at once."
+inbox.upload.hint: "Choose a folder, also one with CD folders in it, single files, or a ZIP, which Kontor unpacks. It shows in the inbox only once everything has come, and in the list after the waiting time (quiet_for). If it breaks off, nothing stays behind. Hidden files are left out; if there is music among them that Kontor would not find, the upload is refused. At most 50 GiB at once."
 inbox.upload.lane: Lane
-inbox.upload.name: "Folder name (empty: that of the chosen folder)"
+inbox.upload.name: "Folder name (empty: that of the chosen folder or the ZIP)"
 inbox.upload.folder: Folder
-inbox.upload.files: Or files
+inbox.upload.files: Or files, also a ZIP
 inbox.upload.send: Upload
 inbox.upload.landing: "Sent, being put in place …"
 inbox.upload.done: "Uploaded. The folder shows in the list once it was searched; in bootleg that can take 10 minutes, in prepare longer if many wait there."
@@ -849,6 +849,10 @@ inbox.upload.taken: "Not uploaded: this lane has a folder of that name already."
 inbox.upload.used: "Not uploaded: another album lay here under this name, and Kontor still ties it to that. Enter another folder name."
 inbox.upload.full: "Not uploaded: the inbox has not enough space left."
 inbox.upload.toobig: "Not uploaded: more than 50 GiB at once is not possible."
+inbox.upload.onezip: "Not uploaded: a ZIP has to come alone, without other files."
+inbox.upload.badzip: "Not uploaded: Kontor cannot read this ZIP. It is damaged or packed in an unusual way; unpack it yourself and upload the folder."
+inbox.upload.lockedzip: "Not uploaded: the ZIP has a password. Unpack it yourself and upload the folder."
+inbox.upload.bigzip: "Not uploaded: the ZIP holds more than an album can (over 50 GiB, over 10,000 files, or packed unusually small)."
 edit.title: "Edit tags"
 edit.hint: "Kontor shows a preview before it writes."
 edit.album: "Whole album"

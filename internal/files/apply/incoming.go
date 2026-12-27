@@ -120,6 +120,22 @@ func (in *Incoming) File(rel string, data io.Reader) error {
 	return errors.Join(err, out.Sync(), out.Close())
 }
 
+// Hold keeps data, until it ends, in a file without a name on the disk of the
+// inbox: a ZIP can only be read as a whole. It is gone once it is closed.
+func (in *Incoming) Hold(data io.Reader) (*os.File, error) {
+	out, err := os.CreateTemp(in.dir, uploadPrefix+"*")
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Remove(out.Name()); err != nil {
+		return nil, errors.Join(err, out.Close())
+	}
+	if _, err := io.Copy(out, data); err != nil {
+		return nil, errors.Join(err, out.Close())
+	}
+	return out, nil
+}
+
 // Land gives the complete folder its place in the inbox, which must be free.
 func (in *Incoming) Land(to model.Place) error {
 	if to.Root != model.RootInbox {
