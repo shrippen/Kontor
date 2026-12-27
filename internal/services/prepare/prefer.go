@@ -1,0 +1,140 @@
+package prepare
+
+import (
+	"cmp"
+	"context"
+	"log/slog"
+	"maps"
+	"slices"
+	"strings"
+
+	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/match"
+	"kontor/internal/model"
+	"kontor/internal/wrkit"
+)
+
+// mostEditions is how many releases of the best one's group a search loads
+// beside its hits: each costs a request.
+const mostEditions = 5
+
+// choose puts the candidates for a folder in order, best first: by Rank, and
+// among those it holds equal by the owner's preference (E-07). The best one's
+// group is asked for editions the search did not return.
+func (p *Planner) choose(ctx context.Context, candidates []model.Candidate, tracks []model.Track, loaded map[string]model.Release, fresh Freshness) ([]model.Candidate, error) {
+	Rank(candidates, len(tracks), p.rules.Sure)
+	if len(candidates) == 0 {
+		return candidates, nil
+	}
+	order := match.Prefer(tracks[0].Tags, p.rules.Prefer)
+
+	more, err := p.group(ctx, candidates, tracks, order, loaded, fresh)
+	if err != nil {
+		return nil, err
+	}
+	candidates = append(candidates, more...)
+	p.settle(candidates, len(tracks), order, loaded)
+	return candidates, nil
+}
+
+// group scores editions of the best candidate's release group that are not
+// among the candidates and have as many tracks as the folder, the preferred
+// ones first. Only for a best one that matches enough to be taken. A failure
+// costs these editions, not the search.
+func (p *Planner) group(ctx context.Context, candidates []model.Candidate, tracks []model.Track, order func(a, b model.Edition) int, loaded map[string]model.Release, fresh Freshness) ([]model.Candidate, error) {
+	best := candidates[0]
+	release, ok := loaded[best.ReleaseID]
+	if !ok || best.Wide || best.Untold || !match.Sure(best.Match, p.rules.Sure) {
+		return nil, nil
+	}
+	id := wrkit.Get(release.Tracks[0].Tags, model.TagReleaseGroupID)
+	if id == "" {
+		return nil, nil
+	}
+	editions, err := p.editions(ctx, id, fresh)
+	if err != nil {
+		slog.Warn("ask for the editions of a release group", "group", id, "err", err)
+		return nil, ctx.Err()
+	}
+
+	editions = slices.DeleteFunc(editions, func(e model.Edition) bool {
+		known := func(c model.Candidate) bool { return c.ReleaseID == e.ID }
+		return e.Tracks != len(tracks) || slices.ContainsFunc(candidates, known)
+	})
+	slices.SortStableFunc(editions, order)
+	more := make([]model.Candidate, 0, mostEditions)
+	for _, e := range editions[:min(mostEditions, len(editions))] {
+		more = append(more, model.Candidate{ReleaseID: e.ID})
+	}
+	if err := p.score(ctx, tracks, more, fresh, loaded); err != nil {
+		slog.Warn("score the editions of a release group", "group", id, "err", err)
+		return nil, ctx.Err()
+	}
+
+	// One that does not load has no name to show.
+	more = slices.DeleteFunc(more, func(c model.Candidate) bool { return c.Unscored != "" })
+	for i, c := range more {
+		more[i] = described(c, loaded[c.ReleaseID].Tracks[0].Tags)
+	}
+	return more, nil
+}
+
+// settle orders the candidates, and marks the best one Tied when another is as
+// good and as much preferred but written otherwise. Among those written alike
+// the smallest ID goes first.
+func (p *Planner) settle(candidates []model.Candidate, have int, order func(a, b model.Edition) int, loaded map[string]model.Release) {
+	editions := map[string]model.Edition{}
+	for id, release := range loaded {
+		edition, err := musicbrainz.EditionOf(release)
+		if err != nil {
+			slog.Warn("tell an edition apart", "err", err)
+		}
+		editions[id] = edition
+	}
+	rank := ranked(candidates, have, p.rules.Sure)
+	compare := func(a, b model.Candidate) int {
+		return cmp.Or(rank(a, b), falseFirst(!a.BySource, !b.BySource), order(editions[a.ReleaseID], editions[b.ReleaseID]))
+	}
+	slices.SortStableFunc(candidates, compare)
+
+	equal := 1
+	for equal < len(candidates) && compare(candidates[0], candidates[equal]) == 0 {
+		equal++
+	}
+	top := candidates[:equal]
+	if equal == 1 || !SureOne(top[0], p.rules.Sure) {
+		return
+	}
+	differs := func(c model.Candidate) bool { return !alike(loaded[top[0].ReleaseID], loaded[c.ReleaseID]) }
+	if slices.ContainsFunc(top[1:], differs) {
+		top[0].Tied = true
+		return
+	}
+	slices.SortStableFunc(top, func(a, b model.Candidate) int { return strings.Compare(a.ReleaseID, b.ReleaseID) })
+}
+
+// alike says whether two releases would be written the same, the IDs of
+// MusicBrainz aside.
+func alike(a, b model.Release) bool {
+	written := func(tags model.Tags) model.Tags {
+		out := maps.Clone(tags)
+		maps.DeleteFunc(out, func(name string, _ []string) bool {
+			return strings.HasPrefix(name, "MUSICBRAINZ_") && strings.HasSuffix(name, "ID")
+		})
+		return out
+	}
+	return slices.EqualFunc(a.Tracks, b.Tracks, func(x, y model.ReleaseTrack) bool {
+		return maps.EqualFunc(written(x.Tags), written(y.Tags), slices.Equal)
+	})
+}
+
+// falseFirst orders two yes or no: no before yes.
+func falseFirst(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
+}

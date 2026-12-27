@@ -554,6 +554,7 @@ inbox.source.keep: Keep and search
 inbox.source.hint: "The album's page at Bandcamp, Tidal, Deezer, VGMdb …; Kontor asks MusicBrainz which release names it. Behind a ? only numbers stay (id=12), as the rest may be a key. Empty: forget it."
 inbox.byfingerprint: found by its fingerprint
 inbox.bywide: found by the wider search only
+inbox.tied: "Several editions fit equally well: choose one."
 inbox.sure: sure
 inbox.choose: choose
 inbox.problem: Problem

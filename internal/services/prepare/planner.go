@@ -95,6 +95,8 @@ type Rules struct {
 	Target float64
 	// Names says which name artists get, by country; zero: the original.
 	Names settings.ArtistLanguage
+	// Prefer picks among editions that match equally well.
+	Prefer settings.PreferRelease
 	// Books are the inbox folders of the libraries of audiobooks, such as
 	// "auto/Audiobooks": what lies there is no music.
 	Books []string

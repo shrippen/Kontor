@@ -1,0 +1,126 @@
+package prepare
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"path"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/model"
+	"kontor/internal/settings"
+	"kontor/internal/testkit"
+)
+
+const (
+	firstID  = "11111111-0000-0000-0000-000000000000"
+	secondID = "22222222-0000-0000-0000-000000000000"
+	thirdID  = "33333333-0000-0000-0000-000000000000" // only the group names it
+	groupID  = "99999999-0000-0000-0000-000000000000"
+)
+
+// pressing is an edition the fake MusicBrainz has.
+type pressing struct{ title, date, country string }
+
+func (e pressing) json(id string) string {
+	return fmt.Sprintf(`{"id":%q,"title":%q,"date":%q,"country":%q,"status":"Official",
+		"release-group":{"id":%q},"artist-credit":[{"name":"Ann","artist":{"id":"ann","name":"Ann"}}],
+		"media":[{"position":1,"format":"CD","track-count":2,"tracks":[{"position":1,"title":"One"},{"position":2,"title":"Two"}]}]}`,
+		id, e.title, e.date, e.country, groupID)
+}
+
+// editionsOf is a planner whose search finds the releases hits, in this order;
+// their group holds all of them. Without a group it cannot be asked for.
+func editionsOf(t *testing.T, all map[string]pressing, hits []string, group bool, tags model.Tags) (*Planner, *int) {
+	t.Helper()
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, in *http.Request) {
+		if id := path.Base(in.URL.Path); id != "release" {
+			_, _ = out.Write([]byte(all[id].json(id)))
+			return
+		}
+		var listed []string
+		if in.URL.Query().Get("release-group") == "" {
+			for _, id := range hits {
+				listed = append(listed, `{"id":"`+id+`","title":"Fog","track-count":2}`)
+			}
+		} else {
+			asked++
+			if !group {
+				http.Error(out, "no", http.StatusForbidden)
+				return
+			}
+			for id, e := range all {
+				listed = append(listed, e.json(id))
+			}
+		}
+		_, _ = out.Write([]byte(`{"releases":[` + strings.Join(listed, ",") + `]}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	folders := testkit.Folders(t)
+	for n, title := range []string{"One", "Two"} {
+		file := model.Tags{model.TagAlbum: {"Fog"}, model.TagAlbumArtist: {"Ann"}, model.TagTitle: {title}, model.TagTrack: {fmt.Sprint(n + 1)}}
+		for name, values := range tags {
+			file[name] = values
+		}
+		testkit.Audio(t, filepath.Join(folders[model.RootInbox], "auto/Fog", title+".flac"), file)
+	}
+	rules := Rules{Sure: 95, Prefer: settings.PreferRelease{Status: []string{"Official"}, Date: settings.DateEarliest}}
+	return &Planner{folders: folders, mb: testkit.Unpaced(musicbrainz.New(srv.URL, "test")), rules: rules}, &asked
+}
+
+// Among editions that match alike the preference decides, not the order of
+// MusicBrainz (#275); those that stay equal but differ are not sure.
+func TestPreferredEdition(t *testing.T) {
+	old := pressing{"Fog", "2000", "DE"}
+	new := pressing{"Fog", "2010", "DE"}
+	abroad := pressing{"Fog", "2000", "JP"}
+	worse := pressing{"Fog at Night", "1990", "DE"}
+	both := []string{firstID, secondID}
+
+	for name, c := range map[string]struct {
+		all   map[string]pressing
+		hits  []string
+		group bool
+		tags  model.Tags
+		best  string
+		tied  bool
+	}{
+		"earlier":            {map[string]pressing{firstID: new, secondID: old}, both, true, nil, secondID, false},
+		"from the group":     {map[string]pressing{firstID: new, secondID: new, thirdID: old}, both, true, nil, thirdID, false},
+		"group not to ask":   {map[string]pressing{firstID: new, secondID: old, thirdID: old}, both, false, nil, secondID, false},
+		"named by the files": {map[string]pressing{firstID: new, secondID: old}, both, true, model.Tags{model.TagReleaseID: {firstID}}, firstID, false},
+		"worse stays behind": {map[string]pressing{firstID: worse, secondID: new}, both, true, nil, secondID, false},
+		"tied":               {map[string]pressing{firstID: old, secondID: abroad}, both, true, nil, firstID, true},
+		"tied, reversed":     {map[string]pressing{firstID: old, secondID: abroad}, []string{secondID, firstID}, true, nil, secondID, true},
+		"written alike":      {map[string]pressing{firstID: old, secondID: old}, []string{secondID, firstID}, true, nil, firstID, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, asked := editionsOf(t, c.all, c.hits, c.group, c.tags)
+			found, _, err := p.Look(context.Background(), "auto/Fog", "", nil, AskAnew)
+			if err != nil || len(found) == 0 {
+				t.Fatalf("%+v %v", found, err)
+			}
+			best := found[0]
+			if best.ReleaseID != c.best || best.Tied != c.tied || SureOne(best, 95) == c.tied {
+				t.Errorf("best %s tied %v: %+v", best.ReleaseID, best.Tied, found)
+			}
+			if *asked != 1 || best.Title == "" || best.Artist != "Ann" {
+				t.Errorf("asked %d times, %q by %q", *asked, best.Title, best.Artist)
+			}
+		})
+	}
+}
+
+// The group of a best release that is not sure is not asked for.
+func TestEditionsUnasked(t *testing.T) {
+	p, asked := editionsOf(t, map[string]pressing{firstID: {"Another Name Entirely", "2000", "DE"}}, []string{firstID}, true, nil)
+	if _, _, err := p.Look(context.Background(), "auto/Fog", "", nil, AskAnew); err != nil || *asked != 0 {
+		t.Errorf("asked %d times, %v", *asked, err)
+	}
+}

@@ -285,6 +285,23 @@ type Candidate struct {
 	// Wide means only a search wider than the names in the tags found it: like
 	// Untold too little to import without asking.
 	Wide bool
+	// BySource means the page the folder comes from names this release.
+	BySource bool
+	// Tied means another edition matches as well and is preferred as much,
+	// but would be written otherwise: the owner chooses.
+	Tied bool
+}
+
+// Edition is what tells a release apart from the others of its group.
+type Edition struct {
+	ID             string
+	Status         string // e.g. "Official"
+	Country        string // e.g. "DE" or "XW"
+	Date           string // "2001", "2001-05" or "2001-05-14"; "" unknown
+	Barcode        string
+	CatalogNumbers []string
+	Formats        []string // of the discs that hold sound
+	Tracks         int      // on those discs
 }
 
 // ErrKeyRefused means a service takes none of the keys it was given: asking
@@ -304,8 +321,8 @@ type HeardRelease struct {
 }
 
 // Found is what a search found for an inbox folder: up to five releases by
-// name, five by its source and five by its sound, best first, or the Problem
-// that stopped it.
+// name, five by its source, five by its sound and five more editions of the
+// best one, best first, or the Problem that stopped it.
 type Found struct {
 	Folder     string
 	Changed    time.Time // the last write to any of its files when it was searched
