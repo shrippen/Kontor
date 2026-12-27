@@ -84,7 +84,7 @@ func (s *Service) Take(lane, name string, next func() (Upload, error)) (string, 
 	}
 	alone := func() (Upload, error) {
 		more, err := next()
-		if _, packed := sentAs(more.Path); err == nil && packed && chosen == "" {
+		if _, packed := sentAs(more.Path); err == nil && packed {
 			return more, ErrOneZIP
 		}
 		return more, err

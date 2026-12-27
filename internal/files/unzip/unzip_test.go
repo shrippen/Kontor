@@ -103,6 +103,7 @@ func TestOpenRefuses(t *testing.T) {
 		"many":                   {packed(t, many...), ErrTooBig},
 		"grows":                  {told(packed(t, named("a")), 24, freeGrowth+1), ErrTooBig},
 		"claims":                 {claimed(whole, 40_000), ErrTooBig},
+		"claims before more":     {append(claimed(whole, 40_000), make([]byte, 66_000)...), ErrTooBig},
 		"claims in the long end": {longClaim(whole, 40_000), ErrTooBig},
 	} {
 		if _, err := open(c.data); !errors.Is(err, c.want) {
