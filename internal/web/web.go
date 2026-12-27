@@ -170,6 +170,8 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+artistRulesSave, s.saveArtistRules)
 	mux.HandleFunc("GET "+revisedPath, s.revisedPage)
 	mux.HandleFunc("POST "+revisedPath+"/ausblenden", s.hideRevised)
+	mux.HandleFunc("POST "+hideFakePath, s.hideFake)
+	mux.HandleFunc("POST "+showFakesPath, s.showFakes)
 	mux.HandleFunc("POST "+revisedShow, s.showRevised)
 	mux.HandleFunc("GET "+comparePath+"{folder...}", s.comparePage)
 	mux.HandleFunc("POST "+comparePath+"{folder...}", s.take)

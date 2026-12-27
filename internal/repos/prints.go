@@ -54,14 +54,19 @@ func (r *Albums) SetPrint(file model.AlbumFile, length time.Duration, items []ui
 	return err
 }
 
-// CarryPrint lets the print of a file hold on after a change that left its
-// sound as it was: was is the file the change took out of this place. A print
-// of another file than that one stays as it is, and is taken anew.
+// CarryPrint lets what was taken of the sound of a file, its print and the
+// measure of its highs, hold on after a change that left the sound as it was:
+// was is the file the change took out of this place. What was taken of another
+// file than that one stays as it is, and is taken anew.
 func (r *Changes) CarryPrint(rel string, was model.File) error {
-	_, err := r.db.Exec("UPDATE prints SET size = f.size, changed = f.changed FROM files f WHERE f.folder = prints.folder AND f.name = prints.name"+
-		" AND prints.folder = ? AND prints.name = ? AND prints.size = ? AND prints.changed = ?",
-		path.Dir(rel), path.Base(rel), was.Size, was.Changed.UnixNano())
-	return err
+	for _, table := range []string{"prints", "cutoffs"} {
+		if _, err := r.db.Exec("UPDATE "+table+" AS s SET size = f.size, changed = f.changed FROM files f WHERE f.folder = s.folder AND f.name = s.name"+
+			" AND s.folder = ? AND s.name = ? AND s.size = ? AND s.changed = ?",
+			path.Dir(rel), path.Base(rel), was.Size, was.Changed.UnixNano()); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // EachPrint hands over the prints of the files that are still the same, one by

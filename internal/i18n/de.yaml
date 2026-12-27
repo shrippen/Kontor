@@ -776,6 +776,13 @@ hint.unreadable: Dateien nicht lesbar
 hint.unreadable.text: "Mindestens ein Titel lässt sich nicht lesen. Vorschlag: die Datei prüfen oder neu holen."
 hint.damaged: Beschädigte Dateien
 hint.damaged.text: "Bei mindestens einem Titel fehlt Ton oder ist verändert, oder die Datei lässt sich nicht lesen. Vorschlag: die Datei neu holen. Bei M4A, M4B und WAV fällt nur ein fehlendes Ende auf; andere Formate als FLAC, MP3, Ogg, Opus, M4A, M4B und WAV prüft Kontor nicht."
+hint.fake: Vermutlich aus MP3 oder AAC
+hint.fake.text: "Verlustfreie Dateien, deren Höhen scharf an einer Stelle enden, an der MP3- und AAC-Encoder abschneiden. Eine Vermutung aus der Messung, kein Beweis: Auch ein Filter beim Mastern oder eine Quelle mit 32 kHz sieht so aus. Vorschlag: anhören oder die Quelle prüfen; passt alles, ausblenden."
+fake.found: "Vermutlich aus einer MP3 oder AAC gemacht: %s von %s Titeln enden scharf bei %s"
+fake.found.one: "Vermutlich aus einer MP3 oder AAC gemacht: Der gemessene Titel endet scharf bei %s"
+fake.hidden: "%s Alben bei „Vermutlich aus MP3 oder AAC“ ausgeblendet"
+fake.hidden.one: "Ein Album bei „Vermutlich aus MP3 oder AAC“ ausgeblendet"
+upkeep.found: Messung
 hint.cover: Kein Cover
 hint.cover.text: "Weder Bilddatei noch Bild in den Titeln. Ein Klick aufs Album führt zur Cover-Suche."
 hint.year: Jahr fehlt oder unplausibel
@@ -1969,6 +1976,8 @@ twice.sampler: "Sampler"
 twice.why.damage: "Das andere ist beschädigt."
 twice.bar.damaged: "Was bleiben müsste, ist beschädigt."
 twice.bar.link: "Ein Link liegt darin oder führt dorthin."
+twice.bar.doubted: "Das größere ist vermutlich aus MP3 oder AAC gemacht."
+twice.doubted: Vermutlich aus MP3 oder AAC
 twice.whole: "Geht ganz mit"
 twice.left: "Bleibt liegen in"
 twice.confirm.whole: "bleibt: %s · mit: %s"

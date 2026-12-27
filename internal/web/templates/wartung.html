@@ -22,6 +22,7 @@
   <div class="filter-main">
     <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "care.findings"}}{{if .Findings}} ({{num $l (len .Findings)}}){{end}}</button></div>
     {{if .Kind}}{{template "music-rows" (list $l .)}}{{end}}
+    {{with .Hidden}}<form class="btn-row" method="post" action="/wartung/umgewandelt/einblenden"><p>{{many $l "fake.hidden" .}}</p><button class="btn btn-quiet btn-sm">{{t $l "doubles.unhide"}}</button></form>{{end}}
     {{if .Files}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly") (t $l "upkeep.checked" (num $l .Checked) (num $l .Files)))}}{{else}}{{template "know" (list $l (t $l "upkeep.about") (t $l "upkeep.readonly"))}}{{end}}
   </div>
 </div>
@@ -46,6 +47,11 @@
     <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.files"}}</th></tr></thead>
     <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
       <td data-label="{{t $l "upkeep.files"}}">{{range $i, $d := .Damaged}}{{if $i}}<br>{{end}}<code>{{$d.File}}</code>: {{t $l (print "inbox.damaged." $d.What)}}{{end}}</td></tr>{{end}}</tbody>
+  {{else if eq .Kind "fake"}}
+    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.found"}}</th><th><span class="sr-only">{{t $l "watch.hide"}}</span></th></tr></thead>
+    <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
+      <td data-label="{{t $l "upkeep.found"}}">{{if eq .Fake.Measured 1}}{{t $l "fake.found.one" (khz $l .Fake.Hz)}}{{else}}{{t $l "fake.found" (num $l .Fake.Suspect) (num $l .Fake.Measured) (khz $l .Fake.Hz)}}{{end}}</td>
+      <td><form method="post" action="/wartung/umgewandelt/ausblenden"><input type="hidden" name="folder" value="{{.Card.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "watch.hide"}}<span class="sr-only"> {{or .Card.Title .Card.Folder}}</span></button></form></td></tr>{{end}}</tbody>
   {{else if eq .Kind "plain"}}
     <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.convert"}}</th><th>{{t $l "upkeep.spare"}}</th></tr></thead>
     <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}"><a href="/wartung/liedtexte?album={{.Card.Folder}}">{{or .Card.Title .Card.Folder}}</a></td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>

@@ -201,7 +201,7 @@ func open() (*app, error) {
 	artists.UseJobs(follows)
 	useLoudness(lib, set, rules.Tags, measures)
 	usePrinter(lib)
-	usePlayer(lib)
+	useSound(lib)
 	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
 
 	out := &app{
@@ -500,6 +500,12 @@ func usePrinter(lib *library.Service) {
 	lib.UseRatings(audio.Rated)
 }
 
+// useSound hands over what needs ffmpeg for the sound itself.
+func useSound(lib *library.Service) {
+	usePlayer(lib)
+	useSpectrum(lib)
+}
+
 // usePlayer lets what browsers cannot play be converted while listened to.
 func usePlayer(lib *library.Service) {
 	program, err := ffmpeg.New(ffmpeg.Program)
@@ -508,6 +514,16 @@ func usePlayer(lib *library.Service) {
 		return
 	}
 	lib.UsePlayer(ffmpeg.NewPlayer(program))
+}
+
+// useSpectrum lets the server find lossless files made from lossy ones (Z-10).
+func useSpectrum(lib *library.Service) {
+	spectrum, err := ffmpeg.New(ffmpeg.Program)
+	if err != nil {
+		slog.Warn("no files made from lossy ones are looked for", "err", err)
+		return
+	}
+	lib.UseSpectrum(spectrum)
 }
 
 // noteKeys tells what imports go without for lack of a key. Only the server
