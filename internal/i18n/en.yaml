@@ -1614,6 +1614,7 @@ many.back.count: "Albums still to be taken back: %s"
 many.back.warn: "Each album returns to how it was before the run. What you changed since stays, with the reason."
 many.why.changed: "changed since the preview"
 many.why.trash: "the old file is no longer in the trash"
+many.why.protected: "a field was protected since the preview"
 many.why.disc: "stays: another disc of the album cannot be taken back:"
 many.why.failed: "not possible:"
 history.run.wish.tags: Change tags of many albums
@@ -1729,6 +1730,7 @@ loud.rest: Measure the rest
 loud.state.ready: preview ready
 loud.state.same: right already
 loud.state.written: written
+loud.state.undone: taken back
 loud.state.failed: failed
 loud.preview: Preview
 loud.unread: "Cannot be read:"
@@ -1965,6 +1967,7 @@ twice.bar.unread: "A title cannot be read."
 twice.bar.bootleg: "One is a bootleg."
 twice.bar.parts: "Not sure that the folders are one album."
 twice.bar.nested: "Another album lies inside a folder."
+twice.bar.leftover: "A file Kontor left half written lies in it."
 twice.bar.shut: "A folder cannot be read."
 twice.bar.changed: "The files have changed. Read them again first."
 twice.bar.better: "The smaller one has a title in a better version."

@@ -62,7 +62,7 @@ type lyricsData struct {
 }
 
 func (s *server) lyricsPage(w http.ResponseWriter, r *http.Request) {
-	page, err := s.lyrics.Album(r.PathValue("folder"))
+	page, err := s.lyrics.Album(folderOf(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -86,7 +86,7 @@ func (s *server) searchLyrics(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	s.toLyrics(w, r, folder, s.lyrics.AskSearch(folder, r.PostForm.Get(fileField)))
 }
 
@@ -95,7 +95,7 @@ func (s *server) writeLyrics(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, manyLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	chosen := ticked(r.PostForm)
 	if len(chosen) == 0 {
 		http.Redirect(w, r, lyricsURL(folder)+"?"+noneKey+"=", http.StatusSeeOther)
@@ -117,7 +117,7 @@ func (s *server) markLyrics(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	singing := model.Sung
 	if r.PostForm.Get(markField) == markOn {
 		singing = model.Instrumental
@@ -174,7 +174,7 @@ func (s *server) showText(w http.ResponseWriter, r *http.Request, data textData)
 }
 
 func (s *server) textPage(w http.ResponseWriter, r *http.Request) {
-	draft, err := s.lyrics.Draft(r.PathValue("folder"), r.URL.Query().Get(fileField))
+	draft, err := s.lyrics.Draft(folderOf(r), r.URL.Query().Get(fileField))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -188,7 +188,7 @@ func (s *server) checkText(w http.ResponseWriter, r *http.Request) {
 	}
 	in := lyrics.Input{Stamp: r.PostForm.Get(stampField), Text: r.PostForm.Get("text"),
 		Shift: r.PostForm.Get("um"), From: r.PostForm.Get("von"), To: r.PostForm.Get("bis")}
-	checked, err := s.lyrics.Check(r.PathValue("folder"), r.PostForm.Get(fileField), in)
+	checked, err := s.lyrics.Check(folderOf(r), r.PostForm.Get(fileField), in)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -204,7 +204,7 @@ func (s *server) saveText(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, textLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	err := s.lyrics.AskSave(folder, r.PostForm.Get(fileField), r.PostForm.Get(stampField), r.PostForm.Get("text"))
 	s.toLyrics(w, r, folder, err)
 }

@@ -159,7 +159,7 @@ func (s *server) apiAlbums(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) apiAlbum(w http.ResponseWriter, r *http.Request) {
-	entry, err := s.library.Album(r.PathValue("folder"))
+	entry, err := s.library.Album(folderOf(r))
 	if err != nil {
 		apiFail(w, err)
 		return

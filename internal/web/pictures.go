@@ -106,7 +106,7 @@ func (s *server) picturePicture(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) coverPage(w http.ResponseWriter, r *http.Request) {
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	found, err := s.library.Covers(folder)
 	if err != nil {
 		s.fail(w, err)
@@ -216,7 +216,7 @@ func (s *server) searchCover(w http.ResponseWriter, r *http.Request, deezer libr
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	s.back(w, r, coverPageURL(folder), s.library.AskLook(folder, deezer))
 }
 
@@ -270,7 +270,7 @@ func (s *server) sentPicture(w http.ResponseWriter, r *http.Request, page string
 }
 
 func (s *server) uploadCover(w http.ResponseWriter, r *http.Request) {
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	data, ok := s.sentPicture(w, r, coverPageURL(folder))
 	if !ok {
 		return
@@ -300,7 +300,7 @@ func (s *server) pickCover(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	wish := library.Wish{Cover: r.PostForm.Get(coverPick), Discs: map[int]string{}}
 	for name, values := range r.PostForm {
 		number, ok := strings.CutPrefix(name, discPick)
@@ -329,7 +329,7 @@ func (s *server) writeCover(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
 	s.back(w, r, coverPageURL(folder), s.library.AskPictureWrite(library.AlbumOwner(folder), folder, id))
 }

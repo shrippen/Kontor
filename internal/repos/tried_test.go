@@ -97,3 +97,26 @@ func TestTriedBookMovedBack(t *testing.T) {
 		t.Errorf("tried %d %q %v, want 0", id, state, err)
 	}
 }
+
+// Names need not be UTF-8: the changes of such a folder are found all the same.
+func TestTriedOddName(t *testing.T) {
+	const folder = "auto/Caf\xe9"
+	changes := repos.NewChanges(testkit.Database(t))
+	step := model.Step{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: folder + "/1.flac"},
+		To: model.Place{Root: model.RootLibrary, Rel: "A/1.flac"}}
+	id, err := changes.Add(model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, Title: "A", Folder: "A", State: model.StatePlanned, Steps: []model.Step{step}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	states, previews, err := changes.Previews([]string{folder})
+	if err != nil || previews[folder].ID != id || len(states) != 0 {
+		t.Errorf("preview: %v %v %v", states, previews, err)
+	}
+	if err := changes.SetState(id, model.StateFailed, ""); err != nil {
+		t.Fatal(err)
+	}
+	if held, state, err := changes.Tried(folder); err != nil || held != id || state != model.StateFailed {
+		t.Errorf("tried: %d %q %v", held, state, err)
+	}
+}

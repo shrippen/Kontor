@@ -1,6 +1,5 @@
-// Package musicbrainz speaks the MusicBrainz web service. wrkit reads the
-// answers; the requests are Kontor's own, because wrtag's client neither
-// retries nor gives more than one search result.
+// Package musicbrainz speaks the MusicBrainz web service. The requests are
+// Kontor's own; wrkit reads the answers.
 package musicbrainz
 
 import (

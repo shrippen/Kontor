@@ -140,9 +140,22 @@ func (s *Service) albumTasks(kept keptRun, before made) (out []task) {
 		for _, file := range one.Tags {
 			album.tags[string(file.File)] = file.Tags
 		}
-		out = append(out, task{folder: album.Folder, do: unless(before, album.Folder, func() error { return s.writeOne(album, kept.Run) })})
+		out = append(out, task{folder: album.Folder, do: unless(before, album.Folder, s.writing(album, kept))})
 	}
 	return out
+}
+
+// writing writes one album of a run; the genre rules heed a protection set
+// since the preview.
+func (s *Service) writing(album Planned, kept keptRun) func() error {
+	if kept.Purpose == ForGenres {
+		return s.unlessKept(album.Folder, s.writingAsShown(album, kept.Run))
+	}
+	return s.writingAsShown(album, kept.Run)
+}
+
+func (s *Service) writingAsShown(album Planned, run int64) func() error {
+	return func() error { return s.writeOne(album, run) }
 }
 
 // albumKept is a previewed album as the journal keeps it.

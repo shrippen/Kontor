@@ -47,6 +47,7 @@ const (
 	LoudSame       LoudState = "same"  // its tags are right already
 	LoudWritten    LoudState = "written"
 	LoudFailed     LoudState = "failed"
+	LoudUndone     LoudState = "undone" // written, and taken back before a restart
 )
 
 // LoudAlbum is one album of a run.

@@ -498,15 +498,26 @@ func hadFiles(library string, now stored, rest map[int64]bool, before seenBin) m
 
 // missed says whether what was had is gone with its drive rather than emptied by
 // hand: none of it is there, and the trash is on another device than it was.
-// Where no look saw the device yet, only a trash with nothing at all counts.
+// Where no look saw the device yet, or only loose files were had, only a trash
+// with nothing at all counts: what lay in a mount point is no loss.
 func missed(had, there map[string]int64, bare bool, was, is uint64) bool {
 	if len(had) == 0 || anyOf(had, there) {
 		return false
 	}
-	if was == 0 {
-		return bare
+	if was == 0 || onlyLoose(had) {
+		return bare && (was == 0 || was != is)
 	}
 	return was != is
+}
+
+// onlyLoose says whether no file had is that of a change.
+func onlyLoose(had map[string]int64) bool {
+	for _, id := range had {
+		if id != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // returned says whether files of a change are there that the last look found
