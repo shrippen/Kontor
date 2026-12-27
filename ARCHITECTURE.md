@@ -24,6 +24,7 @@ All under `internal/` unless the path starts elsewhere.
 | `services/prepare/` | What taking a folder of the inbox into the library would do: asks MusicBrainz, the sources of lyrics, Last.fm and AcoustID and keeps their answers, has loudness, tempo and key found, gives tags, paths, cover and lyrics, plans the replacing or completing of an album that is there, and stores the preview. It changes no file and knows nothing of the queue, the stored searches or the page. `cmd/kontor` builds it and hands it to `services/inbox`. |
 | `services/lyrics/` | The texts of songs on request: searches the sources, keeps what was found for the page, edits and shifts, turns `.txt` into `.lrc`, marks a track as instrumental. It writes beside the tracks through `services/change` only, never into a tag, in a queue of its own. `.txt` of many albums are written one by one in the run over many albums of `services/library`, which `web/` hands the tasks (`library.Task`), so that they are taken back as one; a search over many albums is one job of a second queue, so that a single search does not wait; its sure finds are written in that run too. |
 | `services/menu/` | The numbers beside the points of the menu. It adds up what functions of the other services count, handed in by `cmd/kontor`, and remembers it until something is written to the database (`repos.Pulse`), by this program or another. |
+| `services/history/` | The changes of all libraries: the pages of the history, undo and retry, and the trash (`trash.go`): a job has each `services/change` list what lies in its trash, with sizes, and keeps per change what is still there, in memory; the page shows that and the rest as one sum. Putting back is undo. |
 | `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. A job with data is kept in the table `jobs` and comes back after a restart (`journal.go`, `data.go`); each service says per kind how. A run over many albums or books keeps what each is to get and its number; which have it the history tells. A job that brought the program down three times is given up. |
 | `services/change/` | The only way to alter music files: preview, apply, undo, repair after a crash. One service per library; `Libraries` finds that of a change. |
 | `repos/` | The SQL, per topic, and the transaction. |
@@ -192,7 +193,7 @@ edit, cover, lyrics, moving folders, undo):
   compared with and works out anew, after changes, where the albums belong; the searches for pictures; the measuring of loudness (`library`); the lyrics, with
   a further one for the search over many albums; and `books`, as joining takes long, with a further
   one for what it asks of Audible and MusicBrainz, one for what is put right on the shelf, one for the
-  looks around the books and one for the check of the originals. The runs over many albums of the
+  looks around the books and one for the check of the originals. The count of the trashes (`history`) has one, served while read-only. The runs over many albums of the
   music (`services/library/many*.go` and `move*.go`: changed tags, merged spellings, loudness, lyrics,
   moves by the path rules, taking them back) have one too: a preview in memory, then per album a
   change of its own that keeps the number of its run. A move that was started is stored

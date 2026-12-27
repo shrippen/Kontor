@@ -1755,3 +1755,39 @@ many.why.files: "a file cannot be moved"
 many.why.onefolder: "on this disk both names are the same folder"
 many.why.divided: "the rules part the folder into several disc folders, with no place for"
 many.why.merged: "the rules would put several of its folders into one, among them"
+trash.title: Trash
+trash.sub: "What Kontor has put away, newest first."
+trash.hand: "Kontor empties nothing. Only you can, by hand:"
+trash.bin: "%s:"
+trash.music: Music
+trash.loose: "No longer assignable: %s, %s"
+trash.wrong: "Could not be counted: %s"
+trash.readonly: "Nothing can be put back while Kontor only reads."
+trash.counting: "Counting …"
+trash.reload: Reload
+trash.waiting: counting
+trash.uncounted: not counted
+trash.none: "What Kontor puts in the trash and is still there shows here."
+trash.nomatch: "Nothing in the trash for this reason."
+trash.filter: Filter
+trash.library: Library
+trash.reason: Reason
+trash.all: All
+trash.back: Put back
+trash.why.replaced: Album replaced
+trash.why.imported: Originals after import
+trash.why.edited: Edited
+trash.why.text: Text saved anew
+trash.why.deleted: Deleted from the inbox
+trash.why.picture: Picture replaced
+trash.why.retired: Original cleared away
+trash.why.undone: Undone
+trash.why.moved: Moved
+trash.back.replaced: "Putting back undoes the import: the old album returns, the new one leaves."
+trash.back.imported: "Putting back undoes the import: the originals return to the inbox, the copies go to the trash."
+trash.back.edited: "Putting back undoes the tag change: the earlier files replace the edited ones."
+trash.back.text: "Putting back undoes the change of the text."
+trash.back.deleted: "Putting back returns the folder to the inbox."
+trash.back.picture: "Putting back undoes the picture swap: the old pictures return."
+trash.back.retired: "Putting back returns the original to backup."
+trash.back.moved: "Putting back undoes the move."

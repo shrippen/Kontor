@@ -30,6 +30,8 @@ In der Bibliothek lassen sich viele Alben wählen, ihre Tags zusammen ändern, L
 
 Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgängig“ und bei festgefahrenen Änderungen „Zustand davor herstellen“ tun nach einer Bestätigung, was `kontor undo` und `kontor retry` tun.
 
+Die Seite „Papierkorb“ (von der Wartung aus, `/papierkorb`) zeigt je Änderung, was dort noch liegt, warum, seit wann und wie groß; „Zurücklegen“ ist dasselbe „Rückgängig“. Was keine Änderung im Verlauf hat, steht als Summe darüber. Kontor leert nichts.
+
 | Befehl | Aufgabe |
 |---|---|
 | `kontor serve` | Server starten |

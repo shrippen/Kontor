@@ -3,6 +3,8 @@
 //
 //	Page ─► entry: state, kind, later change ─► button or reason
 //	AskUndo / AskRetry ─► jobs ─► change.Undo / change.Retry
+//
+// What lies in the trash is in trash.go.
 package history
 
 import (
@@ -79,6 +81,9 @@ type Service struct {
 	libraries change.Libraries
 	log       *repos.Changes
 	queue     *jobs.Queue
+
+	counts *jobs.Queue // see UseCounts; nil: nothing is counted
+	seen   counted
 }
 
 // New returns the service; log is that of the music.

@@ -1,0 +1,43 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "trash.title"}}</h1>
+<p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a> · {{t $l "trash.sub"}}</p></div></div>
+
+<section class="callout"><p>{{t $l "trash.hand"}}</p>
+<ul class="reasons">{{range .Bins}}<li>{{if gt (len $.Data.TrashList.Libraries) 1}}{{t $l "trash.bin" (or .Library (t $l "trash.music"))}} {{end}}<code>{{.Dir}}</code>
+  {{if and .Loose.Files (not $.Data.Filtered)}}<br>{{t $l "trash.loose" (many $l "history.files.count" .Loose.Files) (size $l .Loose.Bytes)}}{{end}}
+  {{with .Wrong}}<br>{{t $l "trash.wrong" .}}{{end}}</li>{{end}}</ul></section>
+{{with .Failed}}<p class="callout callout-warn" role="status">{{t $l "trash.wrong" .}}</p>{{end}}
+{{if .ReadOnly}}<p class="callout" role="status">{{t $l "trash.readonly"}}</p>{{end}}
+{{if .Counting}}<p class="callout" role="status">{{t $l "trash.counting"}} <a href="{{.Self}}">{{t $l "trash.reload"}}</a></p>{{end}}
+
+{{if or .Total .Filtered .Libraries}}<div class="filter-layout">
+  <aside class="filter-side" id="filter">
+    {{with .Libraries}}<h2 class="h-label">{{t $l "trash.library"}}</h2>
+    <ul class="filter-list">{{range .}}<li><a href="{{.Link}}"{{if .On}} aria-current="true"{{end}}>{{if eq .Library "*"}}{{t $l "trash.all"}}{{else if .Music}}{{t $l "trash.music"}}{{else}}{{.Library}}{{end}}</a></li>{{end}}</ul>{{end}}
+    <h2 class="h-label">{{t $l "trash.reason"}}</h2>
+    <ul class="filter-list">{{range .Reasons}}<li><a href="{{.Link}}"{{if .On}} aria-current="true"{{end}}>{{if .Reason}}{{t $l (print "trash.why." .Reason)}}{{else}}{{t $l "trash.all"}}{{end}}<small>{{num $l .Count}}</small></a></li>{{end}}</ul>
+  </aside>
+  <div class="filter-main">
+    <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "trash.filter"}}</button></div>
+    {{if .Items}}<ul class="history-list">{{range .Items}}<li>{{template "trash-item" (list $l .)}}</li>{{end}}</ul>
+    {{else if .Filtered}}<p class="sub">{{t $l "trash.nomatch"}}</p>
+    {{else}}<p class="sub">{{t $l "trash.none"}}</p>{{end}}
+    {{if or .Newer .Older}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">
+      {{with .Newer}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.back"}}</a>{{end}}
+      {{with .Older}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.more"}}</a>{{end}}
+    </nav>{{end}}
+  </div>
+</div>
+{{else}}{{template "empty" (list (t $l "trash.none") "/verlauf" (t $l "nav.history"))}}{{end}}
+{{end}}{{end}}
+
+{{/* trash-item is a change whose files lie in the trash: (language, item). */}}
+{{define "trash-item"}}{{$l := index . 0}}{{with index . 1}}{{$item := .}}{{with .Row}}<span class="cover-art is-row"{{with .Face.Color}} style="--c:{{css .}}"{{end}}>{{if .Face.Color}}<img src="{{.Cover}}" alt="" loading="lazy" decoding="async">{{else}}<span class="cover-title" aria-hidden="true">{{.Called}}</span>{{end}}</span>
+  <div><a href="/verlauf/{{.ID}}">{{line $l .}}</a>
+    <small>{{t $l (print "trash.why." $item.Reason)}} · {{dayName $l .Created}}, {{hour .Created}}{{with .By}} · {{.}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}}</small>
+    <small>{{if eq $item.Counted "done"}}{{many $l "history.files.count" $item.Held.Files}} · {{size $l $item.Held.Bytes}}{{else if eq $item.Counted "waiting"}}{{t $l "trash.waiting"}}{{else}}{{t $l "trash.uncounted"}}{{end}}</small>
+    {{if eq .Action "undo"}}<small>{{t $l (print "trash.back." $item.Reason)}}</small>{{end}}
+    {{if and .Why (not .Waiting)}}<small>{{if .Other}}{{t $l (print "history.why." .Why)}} <a href="/verlauf/{{.Other}}">{{line $l $item.Cause}}</a>{{else}}{{t $l (print "history.why." .Why)}}{{end}}</small>{{end}}
+    {{with .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .}}</p>{{end}}</div>
+  <div class="history-end">{{if .Waiting}}<span class="pill" data-state="run">{{t $l "history.waiting"}}</span>
+  {{else if eq .Action "undo"}}<form method="post" action="/verlauf/{{.ID}}/zuruecknehmen"><button class="btn btn-outline btn-sm">{{t $l "trash.back"}}<span class="sr-only">: {{line $l .}}</span></button></form>{{end}}</div>{{end}}{{end}}{{end}}

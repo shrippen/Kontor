@@ -1755,3 +1755,39 @@ many.why.files: "eine Datei lässt sich nicht verschieben"
 many.why.onefolder: "auf dieser Platte sind alter und neuer Name derselbe Ordner"
 many.why.divided: "die Regeln teilen den Ordner auf mehrere Disc-Ordner, ohne Platz für"
 many.why.merged: "die Regeln legen mehrere seiner Ordner in einen, darunter"
+trash.title: Papierkorb
+trash.sub: "Was Kontor weggelegt hat, das Neueste zuerst."
+trash.hand: "Kontor leert nichts. Geleert wird nur von Hand:"
+trash.bin: "%s:"
+trash.music: Musik
+trash.loose: "Nicht mehr zuzuordnen: %s, %s"
+trash.wrong: "Konnte nicht gezählt werden: %s"
+trash.readonly: "Zurücklegen geht nicht, solange nur gelesen wird."
+trash.counting: "Wird gezählt …"
+trash.reload: Neu laden
+trash.waiting: wird gezählt
+trash.uncounted: nicht gezählt
+trash.none: "Hier erscheint, was Kontor in den Papierkorb legt und dort noch liegt."
+trash.nomatch: "Mit diesem Grund liegt nichts im Papierkorb."
+trash.filter: Filter
+trash.library: Bibliothek
+trash.reason: Grund
+trash.all: Alle
+trash.back: Zurücklegen
+trash.why.replaced: Album ersetzt
+trash.why.imported: Originale nach dem Einlagern
+trash.why.edited: Bearbeitet
+trash.why.text: Text neu gespeichert
+trash.why.deleted: Im Eingang gelöscht
+trash.why.picture: Bild ersetzt
+trash.why.retired: Original weggeräumt
+trash.why.undone: Zurückgenommen
+trash.why.moved: Verschoben
+trash.back.replaced: "Zurücklegen nimmt das Einlagern zurück: Das alte Album kommt wieder, das neue geht."
+trash.back.imported: "Zurücklegen nimmt das Einlagern zurück: Die Originale kommen in den Eingang, die Kopien in den Papierkorb."
+trash.back.edited: "Zurücklegen nimmt die Tag-Änderung zurück: Die Dateien von vorher ersetzen die bearbeiteten."
+trash.back.text: "Zurücklegen nimmt die Änderung am Text zurück."
+trash.back.deleted: "Zurücklegen bringt den Ordner in den Eingang zurück."
+trash.back.picture: "Zurücklegen nimmt den Bildwechsel zurück: Die alten Bilder kommen wieder."
+trash.back.retired: "Zurücklegen bringt das Original nach backup zurück."
+trash.back.moved: "Zurücklegen nimmt das Verschieben zurück."

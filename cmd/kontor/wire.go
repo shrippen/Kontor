@@ -117,6 +117,8 @@ type app struct {
 	runs *jobs.Queue
 	// pictureLooks searches for pictures, also while read-only.
 	pictureLooks *jobs.Queue
+	// trashLooks looks what lies in the trashes, also while read-only.
+	trashLooks *jobs.Queue
 	// measures recomputes the loudness of albums (Z-04); it only reads.
 	measures *jobs.Queue
 	// follows takes the owner's requests about those watched.
@@ -189,6 +191,8 @@ func open() (*app, error) {
 	lib.UseRuns(repos.NewChanges(d), runs)
 	lib.UseAnswers(repos.NewAnswers(d))
 	looks := jobs.New()
+	trashLooks := jobs.New()
+	changeLog.UseCounts(trashLooks)
 	wirePictures(d, lib, set, looks)
 	measures, follows := jobs.New(), jobs.New()
 	artists.UseJobs(follows)
@@ -199,6 +203,7 @@ func open() (*app, error) {
 	return &app{
 		libraries:    libraries,
 		pictureLooks: looks,
+		trashLooks:   trashLooks,
 
 		set:        set,
 		config:     dir,
@@ -652,7 +657,7 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	})
 	runs := web.Runs{Rescan: func() { ring(a.rescans) },
 		Queues: []*jobs.Queue{a.queue, a.examples, a.words, a.sweeps, a.runs, a.pictureLooks,
-			a.joins, a.asks, a.fixes, a.looks, a.checks, a.measures, a.follows}}
+			a.joins, a.asks, a.fixes, a.looks, a.checks, a.measures, a.follows, a.trashLooks}}
 	return web.Handler(a.library, a.books, a.care, a.inbox, a.history, a.artists, a.fetch, a.entries, a.lyrics, a.auth, counts, a.set.Proxies(), runs)
 }
 
