@@ -6,10 +6,13 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/settings"
@@ -69,5 +72,53 @@ func TestOverheard(t *testing.T) {
 	want := notes{"musicbrainz", "coverart", "audible status!", "lyrics refused", "discogs host", "deezer timeout", "acoustid silent"}
 	if !slices.Equal(heard, want) {
 		t.Errorf("heard %q, want %q", heard, want)
+	}
+}
+
+// The time limit of a client says so, whichever of its two ways cuts it short.
+func TestOverheardTimeout(t *testing.T) {
+	var heard notes
+	stuck := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-stuck }))
+	defer server.Close()
+	defer close(stuck)
+	ears.Store(&ear{to: &heard, hosts: hostsOf(settings.Settings{MusicBrainz: settings.MusicBrainz{URL: server.URL}})})
+	defer ears.Store(nil)
+
+	client := http.Client{Transport: overheard{http.DefaultTransport}, Timeout: 5 * time.Millisecond}
+	const tries = 50
+	for range tries {
+		if resp, err := client.Get(server.URL); err == nil {
+			resp.Body.Close()
+		}
+	}
+	for _, one := range heard {
+		if one != "musicbrainz timeout" {
+			t.Fatalf("heard %q", heard)
+		}
+	}
+	if len(heard) != tries {
+		t.Errorf("heard %d of %d", len(heard), tries)
+	}
+}
+
+// Services of the owner may share a host.
+func TestOutsideSharedHost(t *testing.T) {
+	t.Setenv(navidromeUserEnv, "ann")
+	t.Setenv(navidromePasswordEnv, "x")
+	t.Setenv(notifyEnv, "https://home.lan/apprise/notify/key")
+	e := ear{hosts: hostsOf(settings.Settings{Navidrome: "https://home.lan/navidrome"})}
+	for address, want := range map[string]model.OutsideService{
+		"https://home.lan/navidrome/rest/ping": model.ServiceNavidrome,
+		"https://home.lan/apprise/notify/key":  model.ServiceNotify,
+		"https://home.lan/navidromes":          "",
+	} {
+		at, err := url.Parse(address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := e.name(at); got != want {
+			t.Errorf("%s: %q, want %q", address, got, want)
+		}
 	}
 }

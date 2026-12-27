@@ -37,7 +37,7 @@ func (s *Service) Measure(ctx context.Context) error {
 			errs = append(errs, s.sizeTrash(ctx, p))
 		}
 	}
-	errs = append(errs, s.Store.SetPlaces(places), s.noteBackup(backupNote, s.From.Backup), s.noteBackup(copyNote, s.From.Copy),
+	errs = append(errs, s.Store.SetPlaces(places), s.noteBackup(backupNote, s.From.Backup), s.noteCopy(ctx),
 		s.Store.DropDays(s.now().AddDate(0, 0, -keptDays).Format(model.DateFormat)))
 	return errors.Join(errs...)
 }
@@ -77,16 +77,16 @@ func (s *Service) probeAll(ctx context.Context) map[string]measured {
 	return out
 }
 
-// probe measures one folder. A trash not made yet lies on the disk above it;
-// any other folder that is not there is missing.
+// probe measures one folder. A trash not made yet lies on the disk above it, if
+// that is there; any other folder that is not there is missing.
 func (s *Service) probe(p Place) measured {
 	out := measured{path: p.Path, state: model.PlaceFailed}
-	if p.Kind != KindTrash {
-		is, err := files.Exists(p.Path)
-		if err == nil && !is {
-			out.state = model.PlaceMissing
-			return out
-		}
+	is, err := files.Exists(p.Path)
+	gone := err == nil && !is
+	away := (gone || p.Kind != KindTrash) && p.Away != nil && p.Away()
+	if gone && p.Kind != KindTrash || away {
+		out.state = model.PlaceMissing
+		return out
 	}
 	room, err := s.room(p.Path)
 	if err != nil {
@@ -147,12 +147,29 @@ func (s *Service) sizeTrash(ctx context.Context, p Place) error {
 	return nil
 }
 
+// noteCopy is noteBackup for the second folder. Its disk may not answer: it has
+// the time of a probe, and is not asked again until it did.
+func (s *Service) noteCopy(ctx context.Context) error {
+	if s.From.Copy == nil || !s.claim(copyNote) {
+		return nil
+	}
+	done := make(chan error, 1)
+	go func() {
+		defer s.release(copyNote)
+		done <- s.noteBackup(copyNote, s.From.Copy)
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(s.wait):
+	case <-ctx.Done():
+	}
+	return nil
+}
+
 // noteBackup keeps the age of the newest copy in a folder. One that is gone, as
 // its disk is not mounted, leaves the last age: that grows old by itself.
 func (s *Service) noteBackup(name string, newest func() (time.Time, error)) error {
-	if newest == nil {
-		return nil
-	}
 	at, err := newest()
 	if err != nil {
 		return err

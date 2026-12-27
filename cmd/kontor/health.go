@@ -4,17 +4,24 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"kontor/internal/db"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 	"kontor/internal/services/health"
 	"kontor/internal/services/history"
 	"kontor/internal/settings"
 )
+
+// firstMeasure is how long the first copy of the day may take before the disks
+// are measured without it.
+const firstMeasure = time.Minute
 
 // wireHealth wires what tells whether all is well. What other services know
 // comes in as their functions.
@@ -25,7 +32,7 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 		second = func() (time.Time, error) { return db.Newest(set.DatabaseCopy) }
 	}
 	out := health.New(health.Parts{
-		Store: repos.NewHealth(d), Places: placesOf(dir, set), Libraries: a.books.Names(), Outside: outsideOf(set),
+		Store: repos.NewHealth(d), Places: placesOf(dir, set, a.libraries), Libraries: a.books.Names(), Outside: outsideOf(set),
 		From: health.Sources{
 			Shut: func(library string) (model.Shut, error) {
 				if library == model.MusicLibrary {
@@ -46,21 +53,28 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 	return out
 }
 
-// placesOf are the folders Kontor works in, those of the music first.
-func placesOf(dir string, set settings.Settings) []health.Place {
-	music := set.Folders()
+// placesOf are the folders Kontor works in, those of the music first. A library
+// has a mark, which its empty mount point lacks.
+func placesOf(dir string, set settings.Settings, libraries change.Libraries) []health.Place {
+	away := func(library string) func() bool {
+		return func() bool { return errors.Is(libraries[library].Present(), change.ErrLibrary) }
+	}
+	music, gone := set.Folders(), away(model.MusicLibrary)
 	out := []health.Place{
-		{Kind: health.KindLibrary, Path: music[model.RootLibrary]},
+		{Kind: health.KindLibrary, Path: music[model.RootLibrary], Away: gone},
 		{Kind: health.KindInbox, Path: music[model.RootInbox]},
-		{Kind: health.KindTrash, Path: music[model.RootTrash]},
+		{Kind: health.KindTrash, Path: music[model.RootTrash], Away: gone},
 	}
 	for _, library := range set.Libraries {
-		folders := set.FoldersOf(library)
-		out = append(out, health.Place{Kind: health.KindLibrary, Library: library.Name, Path: folders[model.RootLibrary]},
-			health.Place{Kind: health.KindTrash, Library: library.Name, Path: folders[model.RootTrash]})
+		folders, gone := set.FoldersOf(library), away(library.Name)
+		out = append(out, health.Place{Kind: health.KindLibrary, Library: library.Name, Path: folders[model.RootLibrary], Away: gone},
+			health.Place{Kind: health.KindTrash, Library: library.Name, Path: folders[model.RootTrash], Away: gone})
 	}
 	if set.Backup != "" {
 		out = append(out, health.Place{Kind: health.KindBackup, Path: set.Backup})
+	}
+	if set.DatabaseCopy != "" {
+		out = append(out, health.Place{Kind: health.KindCopy, Path: set.DatabaseCopy})
 	}
 	return append(out, health.Place{Kind: health.KindConfig, Path: dir})
 }
@@ -83,22 +97,31 @@ func outsideOf(set settings.Settings) []model.OutsideService {
 	return out
 }
 
-// hostOf is the host and port of an address of the settings, "" for none.
-func hostOf(address string) string {
+// beginOf is how requests to an address of the settings begin, "home.lan/music/";
+// "" for none.
+func beginOf(address string) string {
 	link, err := url.Parse(address)
-	if err != nil {
+	if err != nil || link.Host == "" {
 		return ""
 	}
-	return link.Host
+	return link.Host + strings.TrimSuffix(link.Path, "/") + "/"
 }
 
-// measure looks at the disks for the page on health.
-func (a *app) measure(ctx context.Context) error {
-	err := a.health.Measure(ctx)
-	if errors.Is(err, context.Canceled) {
-		return nil
+// measure looks at the disks for the page on health, after each look of the
+// backup, so that its age is that of now. It waits for that no longer than
+// firstMeasure, then backupLook: the disk of the second copy may hang.
+func (a *app) measure(ctx context.Context) {
+	for wait := firstMeasure; ; wait = backupLook + firstMeasure {
+		select {
+		case <-ctx.Done():
+			return
+		case <-a.backedUp:
+		case <-time.After(wait):
+		}
+		if err := a.health.Measure(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("measure for the page on health", "err", err)
+		}
 	}
-	return err
 }
 
 // noteScan keeps how a scan ended; one cut short says nothing.

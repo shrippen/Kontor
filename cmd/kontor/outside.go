@@ -12,10 +12,12 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/settings"
@@ -30,8 +32,9 @@ type hearer interface {
 var ears atomic.Pointer[ear]
 
 type ear struct {
-	to    hearer
-	hosts map[string]model.OutsideService // exact, or ".suffix", or "prefix."
+	to hearer
+	// hosts are exact, ".suffix" or "prefix.", or begin an address: "host/path/".
+	hosts map[string]model.OutsideService
 }
 
 // overheard is the transport all drivers end in.
@@ -44,13 +47,13 @@ func (o overheard) RoundTrip(req *http.Request) (*http.Response, error) {
 	if heard == nil || errors.Is(err, context.Canceled) {
 		return resp, err
 	}
-	name, ok := heard.name(req.URL.Host)
+	name, ok := heard.name(req.URL)
 	if !ok {
 		return resp, err
 	}
 
 	if err != nil {
-		heard.to.Heard(name, problemOf(err), 0)
+		heard.to.Heard(name, problemOf(req.Context(), err), 0)
 		return resp, err
 	}
 	if failedStatus(resp.StatusCode) {
@@ -72,7 +75,11 @@ func failedStatus(status int) bool {
 
 // problemOf says why a request failed. The error itself is not kept: it names
 // the address, with keys and what was asked for.
-func problemOf(err error) model.OutsideProblem {
+func problemOf(ctx context.Context, err error) model.OutsideProblem {
+	// A client whose time is up may only say "canceled".
+	if limit, ok := ctx.Deadline(); ok && !time.Now().Before(limit) {
+		return model.OutsideTimeout
+	}
 	var refused syscall.Errno
 	var unknown *net.DNSError
 	var certificate *tls.CertificateVerificationError
@@ -90,8 +97,20 @@ func problemOf(err error) model.OutsideProblem {
 	return model.OutsideSilent
 }
 
-// name finds the service a host belongs to.
-func (e *ear) name(host string) (model.OutsideService, bool) {
+// name finds the service an address belongs to. Two of the owner may share a
+// host: the longest beginning counts.
+func (e *ear) name(at *url.URL) (model.OutsideService, bool) {
+	host := at.Host
+	longest := ""
+	for begin := range e.hosts {
+		if strings.HasPrefix(host+at.Path+"/", begin) && strings.Contains(begin, "/") && len(begin) > len(longest) {
+			longest = begin
+		}
+	}
+	if longest != "" {
+		return e.hosts[longest], true
+	}
+
 	if name, ok := e.hosts[host]; ok {
 		return name, true
 	}
@@ -118,12 +137,12 @@ func hostsOf(set settings.Settings) map[string]model.OutsideService {
 		"api.audible.":          model.ServiceAudible, "api.audnex.us": model.ServiceAudible,
 		"m.media-amazon.com": model.ServiceAudible, ".ssl-images-amazon.com": model.ServiceAudible,
 	}
-	out[hostOf(set.MusicBrainz.URL)] = model.ServiceMusicBrainz
+	out[beginOf(set.MusicBrainz.URL)] = model.ServiceMusicBrainz
 	if newNavidrome(set) != nil {
-		out[hostOf(set.Navidrome)] = model.ServiceNavidrome
+		out[beginOf(set.Navidrome)] = model.ServiceNavidrome
 	}
 	if address := os.Getenv(notifyEnv); address != "" {
-		out[hostOf(address)] = model.ServiceNotify
+		out[beginOf(address)] = model.ServiceNotify
 	}
 	delete(out, "")
 	return out

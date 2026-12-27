@@ -261,3 +261,45 @@ func TestSecondCopy(t *testing.T) {
 		t.Errorf("away: %+v", r)
 	}
 }
+
+// The disk of the second copy may hang: the others are measured, and it is told.
+func TestHungCopy(t *testing.T) {
+	w := newWorld(t)
+	dir := t.TempDir()
+	stuck := make(chan struct{})
+	defer close(stuck)
+	w.Places = append(w.Places, Place{Kind: KindCopy, Path: dir})
+	w.hung[dir] = stuck
+	w.From.Copy = func() (time.Time, error) { <-stuck; return time.Time{}, nil }
+
+	for range 2 {
+		start := time.Now()
+		got := w.measure()
+		if time.Since(start) > 5*time.Second || len(got.Disks) != 3 {
+			t.Fatalf("waited %v: %+v", time.Since(start), got.Disks)
+		}
+		if len(got.Unchecked) != 1 || got.Unchecked[0].Place.Kind != KindCopy || got.Unchecked[0].State != model.PlaceSilent {
+			t.Errorf("unchecked %+v", got.Unchecked)
+		}
+	}
+}
+
+// An empty mount point is no library, and its missing trash is not empty.
+func TestAway(t *testing.T) {
+	w := newWorld(t)
+	for i := range w.Places {
+		if kind := w.Places[i].Kind; kind == KindLibrary || kind == KindTrash {
+			w.Places[i].Away = func() bool { return true }
+		}
+	}
+	if err := os.Remove(w.dirs[KindTrash]); err != nil {
+		t.Fatal(err)
+	}
+	got := w.measure()
+	if len(got.Unchecked) != 2 || got.Unchecked[0].State != model.PlaceMissing || got.Warnings() != 2 {
+		t.Errorf("%+v", got.Unchecked)
+	}
+	if _, counted := got.Trashes[0].Size(); counted {
+		t.Error("the trash counts as empty")
+	}
+}

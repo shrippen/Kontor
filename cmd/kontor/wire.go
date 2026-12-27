@@ -106,8 +106,10 @@ type app struct {
 	care    *books.Care // of the shelves of books
 	history *history.Service
 	health  *health.Service
-	fetch   *fetch.Service
-	queue   *jobs.Queue
+	// backedUp tells measure that backup has looked.
+	backedUp chan struct{}
+	fetch    *fetch.Service
+	queue    *jobs.Queue
 	// examples works out what the path rules show, also while read-only.
 	examples *jobs.Queue
 	lyrics   *lyricsrv.Service
@@ -220,6 +222,7 @@ func open() (*app, error) {
 		sweeps:     sweeps,
 		examples:   jobs.New(),
 		rescans:    make(chan struct{}, 1),
+		backedUp:   make(chan struct{}, 1),
 		runs:       runs,
 		measures:   measures,
 		follows:    follows,

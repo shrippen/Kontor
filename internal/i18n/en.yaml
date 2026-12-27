@@ -1791,6 +1791,7 @@ health.place.inbox: Inbox
 health.place.trash: Trash
 health.place.backup: Originals
 health.place.config: Database
+health.place.copy: Second backup
 health.state.missing: not there
 health.state.silent: cannot be checked, the disk does not answer
 health.state.failed: cannot be checked

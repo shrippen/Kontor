@@ -45,6 +45,7 @@ const (
 	KindTrash   PlaceKind = "trash"
 	KindBackup  PlaceKind = "backup"
 	KindConfig  PlaceKind = "config"
+	KindCopy    PlaceKind = "copy" // second folder for copies of the database
 )
 
 // Place is a folder Kontor works in.
@@ -52,6 +53,9 @@ type Place struct {
 	Kind    PlaceKind
 	Library string // of audiobooks; "" for the music and what all share
 	Path    string
+	// Away says whether the folder is but the empty mount point of its disk; nil:
+	// that cannot be told.
+	Away func() bool
 }
 
 // name is that of the place in the database.

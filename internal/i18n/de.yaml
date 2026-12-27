@@ -1791,6 +1791,7 @@ health.place.inbox: Eingang
 health.place.trash: Papierkorb
 health.place.backup: Originale
 health.place.config: Datenbank
+health.place.copy: Zweite Sicherung
 health.state.missing: nicht vorhanden
 health.state.silent: nicht prüfbar, das Laufwerk antwortet nicht
 health.state.failed: nicht prüfbar

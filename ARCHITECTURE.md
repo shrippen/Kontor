@@ -187,8 +187,8 @@ edit, cover, lyrics, moving folders, undo):
   tag edit, undo, retry, reading a folder to assign it by hand, and of the page "Bei MusicBrainz eintragen" reading the files, asking
   whether it is there, asking Discogs). Missing: locking folders (`services/change` runs
   one change at a time under a lock of its own), and the other runs: scan of the music and of each
-  library of audiobooks, damage check, taking and comparing fingerprints, comparing albums with MusicBrainz, backup (with the measuring of
-  `health` after it), the count of a trash, the inbox watch of
+  library of audiobooks, damage check, taking and comparing fingerprints, comparing albums with MusicBrainz, backup, the measuring of
+  `health` (after each look of the backup, or without it if that hangs), the count of a trash, the inbox watch of
   music and audiobooks, the look for new albums of the watched artists, telling Navidrome, the look for interrupted changes and
   the repair of the libraries of audiobooks at the start are goroutines of `cmd/kontor`. Queues of their own have: `watch`, so its requests run while read-only and delay no
   import; the example of the path rules, whose queue also asks MusicBrainz for the release an album is
