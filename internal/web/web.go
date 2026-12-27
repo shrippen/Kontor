@@ -143,11 +143,12 @@ func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *
 	s.soundRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
-	return guarded(limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout))
+	return guarded(swappable(limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout)))
 }
 
 // albumRoutes are the page of an album and the editing of its tags.
 func (s *server) albumRoutes(mux *http.ServeMux) {
+	s.toneRoutes(mux)
 	mux.HandleFunc("GET /album/{folder...}", s.album)
 	mux.HandleFunc("GET /cover/{folder...}", s.cover)
 	mux.HandleFunc("GET /tags/{folder...}", s.editPage)

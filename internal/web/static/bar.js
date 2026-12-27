@@ -18,13 +18,14 @@
       if (fold) fold.open = true;
     }
     say();
-  });
-  document.addEventListener("change", say);
+  }, { signal: window.pageSignal });
+  document.addEventListener("change", say, { signal: window.pageSignal });
 
   // low is how much of the window's lower edge is covered.
   function low() {
     if (bar.offsetHeight) return Math.ceil(bar.getBoundingClientRect().height + parseFloat(getComputedStyle(bar).bottom)) + 1;
-    return document.querySelector(".bottom-nav")?.offsetHeight ?? 0; // 0 where the menu is hidden
+    // The menu and what plays; 0 where the menu is hidden.
+    return (document.querySelector(".bottom-nav")?.offsetHeight ?? 0) + (document.getElementById("player")?.offsetHeight ?? 0);
   }
 
   document.addEventListener("focusin", (event) => {
@@ -36,5 +37,5 @@
       document.documentElement.style.scrollPaddingBottom = low() + "px";
       focused.scrollIntoView({ block: "nearest", behavior: "instant" });
     });
-  });
+  }, { signal: window.pageSignal });
 })();

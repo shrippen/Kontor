@@ -83,6 +83,7 @@ var funcs = template.FuncMap{
 	"list":         func(items ...any) []any { return items },
 	"dict":         dict,
 	"facetName":    facetName,
+	"build":        func() string { return build() },
 	"format":       formatName,
 	"rest":         func(items []string) []string { return items[1:] },
 	"decade":       decade,

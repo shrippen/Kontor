@@ -201,6 +201,7 @@ func open() (*app, error) {
 	artists.UseJobs(follows)
 	useLoudness(lib, set, rules.Tags, measures)
 	usePrinter(lib)
+	usePlayer(lib)
 	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
 
 	out := &app{
@@ -497,6 +498,16 @@ func usePrinter(lib *library.Service) {
 	}
 	lib.UsePrinter(printer)
 	lib.UseRatings(audio.Rated)
+}
+
+// usePlayer lets what browsers cannot play be converted while listened to.
+func usePlayer(lib *library.Service) {
+	program, err := ffmpeg.New(ffmpeg.Program)
+	if err != nil {
+		slog.Warn("only what browsers play can be listened to", "err", err)
+		return
+	}
+	lib.UsePlayer(ffmpeg.NewPlayer(program))
 }
 
 // noteKeys tells what imports go without for lack of a key. Only the server

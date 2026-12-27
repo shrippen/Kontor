@@ -92,6 +92,8 @@ func (a *app) serve(ctx context.Context) error {
 	pulse := repos.NewPulse(a.db)
 	defer pulse.Close()
 	server := newServer(a.set.Listen, a.pages(pulse))
+	// Converted tracks end at once, and with them their ffmpeg.
+	server.RegisterOnShutdown(a.library.Hush)
 	a.restoreJobs()
 	ears.Store(&ear{to: a.health, hosts: hostsOf(a.set)})
 	defer ears.Store(nil)

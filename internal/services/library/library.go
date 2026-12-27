@@ -60,6 +60,7 @@ type Service struct {
 	many     *many          // nil: no runs over many albums
 	answers  *repos.Answers // nil: no English names for spellings
 	pictures Pictures       // see UsePictures
+	player   Converting     // nil: nothing is converted to be listened to
 }
 
 // New returns the service; rules say where an album belongs.
