@@ -18,10 +18,11 @@ const (
 // KindOf sorts an album by the tags of one of its tracks. It has one kind: a
 // soundtrack by many artists is a soundtrack.
 func KindOf(tags model.Tags) model.ExampleKind {
-	types := wrkit.Values(tags, model.TagReleaseType)
-	typed := func(want string) bool {
-		return slices.ContainsFunc(types, func(t string) bool { return strings.EqualFold(t, want) })
-	}
+	// Some programs write all types as one value: "album; soundtrack".
+	types := strings.FieldsFunc(strings.ToLower(strings.Join(wrkit.Values(tags, model.TagReleaseType), ";")), func(c rune) bool {
+		return c == ';' || c == '/' || c == ',' || c == ' '
+	})
+	typed := func(want string) bool { return slices.Contains(types, want) }
 	switch {
 	case typed(typeSoundtrack):
 		return model.ExampleSoundtrack
@@ -41,6 +42,7 @@ func Invented(kind model.ExampleKind) model.Tags {
 	tags := model.Tags{
 		model.TagAlbum: {"Salzwiesen"}, model.TagAlbumArtist: {"Nordlicht"}, model.TagArtist: {"Nordlicht"},
 		model.TagTitle: {"Ebbe"}, model.TagDate: {"2001"}, model.TagTrack: {"1"}, model.TagReleaseType: {"album"},
+		model.TagOriginalDate: {"2001"}, model.TagTrackTotal: {"10"}, model.TagLabel: {"Deich"}, model.TagGenre: {"Folk"},
 	}
 	switch kind {
 	case model.ExampleSingle:

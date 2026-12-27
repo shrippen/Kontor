@@ -741,8 +741,8 @@ rules.by: Rule
 rules.number: "No. %d"
 rules.always: without a condition
 rules.shadowed: "Rule %d (%s) never applies: rule %d comes first and takes all that fits here."
-rules.idle: "Rule %d (%s) applies to none of your %s albums."
-rules.idle.last: "Rule %d (without a condition) applies to none of your %s albums."
+rules.idle: "Rule %d (%s) applies to none of your %s albums (told by the first track)."
+rules.idle.last: "Rule %d (without a condition) applies to none of your %s albums (told by the first track)."
 rules.edit: See and change the rules
 rules.move: Old → new
 rules.try: Try

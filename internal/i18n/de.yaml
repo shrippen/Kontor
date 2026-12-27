@@ -742,8 +742,8 @@ rules.by: Regel
 rules.number: "Nr. %d"
 rules.always: ohne Bedingung
 rules.shadowed: "Regel %d (%s) greift nie: Regel %d kommt zuerst und nimmt alles, was hier passt."
-rules.idle: "Regel %d (%s) greift bei keinem deiner %s Alben."
-rules.idle.last: "Regel %d (ohne Bedingung) greift bei keinem deiner %s Alben."
+rules.idle: "Regel %d (%s) greift bei keinem deiner %s Alben (am ersten Titel gemessen)."
+rules.idle.last: "Regel %d (ohne Bedingung) greift bei keinem deiner %s Alben (am ersten Titel gemessen)."
 rules.edit: Regeln ansehen und ändern
 rules.move: Alt → neu
 rules.try: Ausprobieren
