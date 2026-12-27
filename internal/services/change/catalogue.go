@@ -13,16 +13,23 @@ import (
 	"kontor/internal/model"
 )
 
+// manyFolders says whether a change may alter more folders than it names.
+func manyFolders(change model.Change) bool { return change.Moves() || change.Removes() }
+
 // albumFolders are the folders whose catalogue entry a change may alter: that
-// it writes, that it replaces, and for a move every one a file leaves or gets
-// to, as the discs of an album are entries of their own.
+// it writes, that it replaces, and for a move or a removal every one a file
+// leaves or gets to, as the discs of an album are entries of their own.
 func albumFolders(change model.Change) []string {
 	out := []string{change.Folder, change.Replaces}
-	if !change.Moves() {
+	if !manyFolders(change) {
 		return out
 	}
 	for _, step := range change.Steps {
-		out = append(out, path.Dir(step.From.Rel), path.Dir(step.To.Rel))
+		for _, place := range []model.Place{step.From, step.To} {
+			if place.Root == model.RootLibrary {
+				out = append(out, path.Dir(place.Rel))
+			}
+		}
 	}
 	slices.Sort(out)
 	return slices.Compact(out)

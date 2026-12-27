@@ -1722,7 +1722,7 @@ doubles.none: "Titles that sound the same appear here."
 doubles.hidden: "Hidden: %s"
 doubles.unhide: Show again
 doubles.about: Compared by sound
-doubles.sub: "The first half minute is compared, at a similar length, across formats and tags. Kontor deletes nothing here."
+doubles.sub: "The first half minute is compared, at a similar length, across formats and tags. Single titles are never removed here, only whole double albums on request."
 doubles.local: "Nothing leaves this machine."
 move.title: Move
 move.show: See the move
@@ -1808,6 +1808,7 @@ trash.why.edited: Edited
 trash.why.text: Text saved anew
 trash.why.deleted: Deleted from the inbox
 trash.why.picture: Picture replaced
+trash.why.removed: Duplicate album removed
 trash.why.retired: Original cleared away
 trash.why.undone: Undone
 trash.why.other: Put away
@@ -1817,6 +1818,7 @@ trash.back.edited: "Putting back undoes the tag change: the earlier files replac
 trash.back.text: "Putting back undoes the change of the text."
 trash.back.deleted: "Putting back returns the folder to the inbox."
 trash.back.picture: "Putting back undoes the picture swap: the old pictures return."
+trash.back.removed: "Putting back returns the album to the library; it is there twice again."
 trash.back.retired: "Putting back returns the original to backup."
 trash.back.other: "Putting back takes the change back."
 health.title: Health
@@ -1892,9 +1894,105 @@ health.copy: Last copy in the second folder
 health.backup.old: too old
 health.database: Database
 health.memory: The database lies in memory and is lost with a restart
+deed.done.remove: "“%s” removed as a double"
+deed.wish.remove: "Remove the double “%s”"
+history.run.wish.remove: "Remove double albums"
+history.run.one.remove: "1 double album removed"
+history.run.done.remove: "%s double albums removed"
+many.why.stays: "The album that was to stay is no longer as shown:"
+many.why.kept: "One of the two is to stay, or goes already."
+twice.look: "Find double albums"
+twice.found: "%s albums lie wholly in another."
+twice.found.one: "1 album lies wholly in another."
+twice.hint: "Nothing is selected. The first half minute of each title is compared."
+twice.proposal: "Proposal"
+twice.why.owner: "Neither is clearly better: you choose."
+twice.why.more: "The one kept has more titles."
+twice.why.whole: "The one kept is complete."
+twice.why.lossless: "Lossless before lossy."
+twice.why.depth: "Higher bit depth."
+twice.why.rate: "Higher sample rate."
+twice.why.bitrate: "Higher bitrate."
+twice.why.studio: "Studio album before compilation."
+twice.side.goes: "Goes"
+twice.side.stays: "Stays"
+twice.side.one: "Album 1"
+twice.side.two: "Album 2"
+twice.tracks: "Titles"
+twice.year: "Year"
+twice.alone: "Only here"
+twice.choose: "What about “%s”?"
+twice.remove: "Remove %s"
+twice.both: "Keep both"
+twice.page: "Only what is selected on this page is removed."
+twice.go: "Remove selection …"
+twice.none: "No album lies wholly in another."
+twice.sum: "Removed: %s of %s"
+twice.unsure: "Without proposal: %s"
+twice.bar.noprint: "A title has no fingerprint yet."
+twice.bar.unread: "A title cannot be read."
+twice.bar.bootleg: "One is a bootleg."
+twice.bar.parts: "Not sure that the folders are one album."
+twice.bar.nested: "Another album lies inside a folder."
+twice.bar.shut: "A folder cannot be read."
+twice.bar.changed: "The files have changed. Read them again first."
+twice.bar.better: "The smaller one has a title in a better version."
+twice.bar.studio: "A studio album in a larger compilation."
+twice.confirm.title: "Remove double albums?"
+twice.confirm.count: "%s albums go to the trash."
+twice.confirm.count.one: "1 album goes to the trash."
+twice.confirm.warn: "All files of the folders go along. Nothing is carried over to the album that stays."
+twice.confirm.stays: "stays: %s"
+twice.yes: "Move to the trash"
+twice.safe: "Can be undone in the history until the trash is emptied."
+twice.only.cover: "Cover"
+twice.only.lyrics: "%s lyrics"
+twice.only.lyrics.one: "1 lyrics text"
+twice.only.kept: "Protected fields:"
+twice.only.rated: "%s rated titles"
+twice.only.rated.one: "1 rated title"
+twice.only.others: "%s other files"
+twice.only.others.one: "1 other file"
+twice.folder: "Folder"
+twice.sampler: "Compilation"
+twice.why.damage: "The other one is damaged."
+twice.bar.damaged: "The one that would have to stay is damaged."
+twice.bar.link: "It holds a link, or one leads to it."
+twice.whole: "Goes as a whole with"
+twice.left: "Stays in"
+twice.confirm.whole: "stays: %s · with: %s"
+twice.confirm.left: "stays there"
+many.why.linked: "A link has come into it"
+many.why.damaged: "The album that stays is damaged now"
+report.title.daily: "Kontor: daily report"
+report.title.weekly: "Kontor: weekly report"
+report.albums: "%s new albums"
+report.albums.one: One new album
+report.completed: "%s albums completed"
+report.completed.one: One album completed
+report.replaced: "%s albums replaced"
+report.replaced.one: One album replaced
+report.books: "%s new audiobooks"
+report.books.one: One new audiobook
+report.waiting: "%s wait in the inbox"
+report.waiting.one: One waits in the inbox
+report.failed: "%s changes failed"
+report.failed.one: One change failed
+report.warnings: "Warnings:"
+report.head: Report
+report.off: "Off. Switch it on with report: daily or weekly in kontor.yaml."
+report.unsent: Nothing is sent, as KONTOR_NOTIFY_URL holds no address.
+report.every: How often
+report.every.daily: daily at 8:00
+report.every.weekly: Mondays at 8:00
+report.next: Next time
+report.last: Last sent
+report.preview: Preview as of now
+report.nothing: Nothing to tell, nothing would be sent.
 diagnosis.title: "Diagnosis report"
 diagnosis.sub: "For a bug report. Read it before you pass it on – Kontor sends nothing."
 diagnosis.about: "what is left out on purpose"
 diagnosis.left: "Names of artists, albums, books, libraries and folders, paths, addresses, user names, keys, your rules and the texts of errors and logs. Errors are only told by their kind."
 diagnosis.download: "Download"
 diagnosis.copy: "Copy"
+twice.takes: "Sound titles in a better version go with it."

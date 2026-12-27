@@ -1722,7 +1722,7 @@ doubles.none: "Hier erscheinen Titel, die gleich klingen."
 doubles.hidden: "Ausgeblendet: %s"
 doubles.unhide: Wieder einblenden
 doubles.about: Vergleich nach Klang
-doubles.sub: "Verglichen wird die erste halbe Minute, bei ähnlicher Länge, auch über Formate und Tags hinweg. Kontor löscht hier nichts."
+doubles.sub: "Verglichen wird die erste halbe Minute, bei ähnlicher Länge, auch über Formate und Tags hinweg. Titel werden hier nie einzeln entfernt, nur ganze doppelte Alben auf Wunsch."
 doubles.local: "Alles bleibt auf diesem Rechner."
 move.title: Umziehen
 move.show: Umzug ansehen
@@ -1808,6 +1808,7 @@ trash.why.edited: Bearbeitet
 trash.why.text: Text neu gespeichert
 trash.why.deleted: Im Eingang gelöscht
 trash.why.picture: Bild ersetzt
+trash.why.removed: Doppeltes Album entfernt
 trash.why.retired: Original weggeräumt
 trash.why.undone: Zurückgenommen
 trash.why.other: Weggelegt
@@ -1817,6 +1818,7 @@ trash.back.edited: "Zurücklegen nimmt die Tag-Änderung zurück: Die Dateien vo
 trash.back.text: "Zurücklegen nimmt die Änderung am Text zurück."
 trash.back.deleted: "Zurücklegen bringt den Ordner in den Eingang zurück."
 trash.back.picture: "Zurücklegen nimmt den Bildwechsel zurück: Die alten Bilder kommen wieder."
+trash.back.removed: "Zurücklegen bringt das Album in die Bibliothek zurück; es ist dann wieder doppelt."
 trash.back.retired: "Zurücklegen bringt das Original nach backup zurück."
 trash.back.other: "Zurücklegen nimmt die Änderung zurück."
 health.title: Gesundheit
@@ -1892,9 +1894,105 @@ health.copy: Letzte Kopie im zweiten Ordner
 health.backup.old: zu alt
 health.database: Datenbank
 health.memory: Die Datenbank liegt im Arbeitsspeicher und geht beim Neustart verloren
+deed.done.remove: "„%s“ als doppelt entfernt"
+deed.wish.remove: "Doppeltes „%s“ entfernen"
+history.run.wish.remove: "Doppelte Alben entfernen"
+history.run.one.remove: "1 doppeltes Album entfernt"
+history.run.done.remove: "%s doppelte Alben entfernt"
+many.why.stays: "Das Album, das bleiben sollte, ist nicht mehr wie gezeigt:"
+many.why.kept: "Eines der beiden soll bleiben oder geht schon."
+twice.look: "Doppelte Alben suchen"
+twice.found: "%s Alben liegen ganz in einem anderen."
+twice.found.one: "1 Album liegt ganz in einem anderen."
+twice.hint: "Nichts ist ausgewählt. Verglichen wird die erste halbe Minute jedes Titels."
+twice.proposal: "Vorschlag"
+twice.why.owner: "Keines ist klar besser: Du wählst."
+twice.why.more: "Das bleibende hat mehr Titel."
+twice.why.whole: "Das bleibende ist vollständig."
+twice.why.lossless: "Verlustfrei vor verlustbehaftet."
+twice.why.depth: "Höhere Bittiefe."
+twice.why.rate: "Höhere Abtastrate."
+twice.why.bitrate: "Höhere Bitrate."
+twice.why.studio: "Studioalbum vor Sampler."
+twice.side.goes: "Geht"
+twice.side.stays: "Bleibt"
+twice.side.one: "Album 1"
+twice.side.two: "Album 2"
+twice.tracks: "Titel"
+twice.year: "Jahr"
+twice.alone: "Nur hier"
+twice.choose: "Was soll mit „%s“ geschehen?"
+twice.remove: "%s entfernen"
+twice.both: "Beide behalten"
+twice.page: "Entfernt wird nur, was auf dieser Seite ausgewählt ist."
+twice.go: "Auswahl entfernen …"
+twice.none: "Kein Album liegt ganz in einem anderen."
+twice.sum: "Entfernt: %s von %s"
+twice.unsure: "Ohne Vorschlag: %s"
+twice.bar.noprint: "Ein Titel hat noch keinen Fingerabdruck."
+twice.bar.unread: "Ein Titel ist nicht lesbar."
+twice.bar.bootleg: "Eines ist ein Bootleg."
+twice.bar.parts: "Unklar, ob die Ordner ein Album sind."
+twice.bar.nested: "In einem Ordner liegt ein weiteres Album."
+twice.bar.shut: "Ein Ordner kann nicht gelesen werden."
+twice.bar.changed: "Die Dateien haben sich geändert. Erst neu einlesen."
+twice.bar.better: "Das kleinere hat einen Titel in besserer Fassung."
+twice.bar.studio: "Studioalbum in einem größeren Sampler."
+twice.confirm.title: "Doppelte Alben entfernen?"
+twice.confirm.count: "%s Alben gehen in den Papierkorb."
+twice.confirm.count.one: "1 Album geht in den Papierkorb."
+twice.confirm.warn: "Alle Dateien der Ordner gehen mit. Nichts wird in das bleibende Album übertragen."
+twice.confirm.stays: "bleibt: %s"
+twice.yes: "In den Papierkorb legen"
+twice.safe: "Im Verlauf rückgängig zu machen, solange der Papierkorb nicht geleert ist."
+twice.only.cover: "Cover"
+twice.only.lyrics: "%s Liedtexte"
+twice.only.lyrics.one: "1 Liedtext"
+twice.only.kept: "Geschützte Felder:"
+twice.only.rated: "%s bewertete Titel"
+twice.only.rated.one: "1 bewerteter Titel"
+twice.only.others: "%s weitere Dateien"
+twice.only.others.one: "1 weitere Datei"
+twice.folder: "Ordner"
+twice.sampler: "Sampler"
+twice.why.damage: "Das andere ist beschädigt."
+twice.bar.damaged: "Was bleiben müsste, ist beschädigt."
+twice.bar.link: "Ein Link liegt darin oder führt dorthin."
+twice.whole: "Geht ganz mit"
+twice.left: "Bleibt liegen in"
+twice.confirm.whole: "bleibt: %s · mit: %s"
+twice.confirm.left: "bleibt liegen"
+many.why.linked: "Inzwischen ist ein Link darin"
+many.why.damaged: "Das bleibende Album ist jetzt beschädigt"
+report.title.daily: "Kontor: Tagesbericht"
+report.title.weekly: "Kontor: Wochenbericht"
+report.albums: "%s neue Alben"
+report.albums.one: Ein neues Album
+report.completed: "%s Alben ergänzt"
+report.completed.one: Ein Album ergänzt
+report.replaced: "%s Alben ersetzt"
+report.replaced.one: Ein Album ersetzt
+report.books: "%s neue Hörbücher"
+report.books.one: Ein neues Hörbuch
+report.waiting: "%s warten im Eingang"
+report.waiting.one: Eines wartet im Eingang
+report.failed: "%s Änderungen gescheitert"
+report.failed.one: Eine Änderung gescheitert
+report.warnings: "Warnungen:"
+report.head: Bericht
+report.off: "Aus. Einschalten mit report: daily oder weekly in kontor.yaml."
+report.unsent: Es wird nichts verschickt, da KONTOR_NOTIFY_URL keine Adresse nennt.
+report.every: Wie oft
+report.every.daily: täglich um 8 Uhr
+report.every.weekly: montags um 8 Uhr
+report.next: Nächster Termin
+report.last: Zuletzt verschickt
+report.preview: Vorschau nach jetzigem Stand
+report.nothing: Nichts zu melden, es ginge nichts hinaus.
 diagnosis.title: "Diagnosebericht"
 diagnosis.sub: "Für eine Fehlermeldung. Lies ihn, bevor du ihn weitergibst – Kontor verschickt nichts."
 diagnosis.about: "was bewusst fehlt"
 diagnosis.left: "Namen von Künstlern, Alben, Büchern, Bibliotheken und Ordnern, Pfade, Adressen, Benutzernamen, Schlüssel, deine Regeln und die Texte von Fehlern und Logs. Fehler stehen nur mit ihrer Art darin."
 diagnosis.download: "Herunterladen"
 diagnosis.copy: "Kopieren"
+twice.takes: "Heile Titel in besserer Fassung gehen mit."

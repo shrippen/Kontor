@@ -33,7 +33,7 @@ type diagTrouble struct {
 
 var (
 	changeKinds = []model.ChangeKind{model.ChangeImport, model.ChangeShelve, model.ChangeEdit, model.ChangeText,
-		model.ChangeMove, model.ChangePicture, model.ChangeUndo}
+		model.ChangeMove, model.ChangePicture, model.ChangeRemove, model.ChangeUndo}
 	changeStates = []model.ChangeState{model.StatePlanned, model.StateRunning, model.StateReverting,
 		model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck, model.StateCut}
 	jobStates = []JobState{JobWaiting, JobRunning, JobFailed}

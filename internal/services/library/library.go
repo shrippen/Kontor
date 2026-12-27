@@ -51,10 +51,11 @@ type Service struct {
 	progress progress
 	edits    edits
 	wanting  wanting
-	loud     loud       // recomputing loudness (Z-04)
-	printer  Printer    // nil: no fingerprints for doubles (Z-06)
-	shown    remembered // the example of the path rules
-	source   source     // what albums are compared with
+	loud     loud                            // recomputing loudness (Z-04)
+	printer  Printer                         // nil: no fingerprints for doubles (Z-06)
+	rated    func(path string) (bool, error) // nil: ratings in MP3 are not seen
+	shown    remembered                      // the example of the path rules
+	source   source                          // what albums are compared with
 	tags     settings.Tags
 	many     *many          // nil: no runs over many albums
 	answers  *repos.Answers // nil: no English names for spellings

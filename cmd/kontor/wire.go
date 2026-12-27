@@ -33,6 +33,7 @@ import (
 	"kontor/internal/drivers/rsync"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
+	"kontor/internal/files/audio"
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/plan"
@@ -495,6 +496,7 @@ func usePrinter(lib *library.Service) {
 		return
 	}
 	lib.UsePrinter(printer)
+	lib.UseRatings(audio.Rated)
 }
 
 // noteKeys tells what imports go without for lack of a key. Only the server

@@ -14,6 +14,7 @@ func TestTrashReason(t *testing.T) {
 		TrashText:     {Kind: model.ChangeText},
 		TrashDeleted:  {Kind: model.ChangeShelve},
 		TrashPicture:  {Kind: model.ChangePicture},
+		TrashRemoved:  {Kind: model.ChangeRemove},
 		TrashRetired:  {Kind: model.ChangeShelve, Retired: true},
 		TrashUndone:   {Kind: model.ChangeUndo, Retired: true},
 		TrashOther:    {Kind: model.ChangeMove},

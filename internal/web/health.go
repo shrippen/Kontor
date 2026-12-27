@@ -22,6 +22,7 @@ const (
 
 type healthData struct {
 	healthsrv.Report
+	Digest  healthsrv.Preview
 	Disks   []diskView
 	Trashes []trashView
 }
@@ -55,8 +56,14 @@ func (s *server) healthPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	preview, err := s.health.Preview()
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
 	lang := i18n.Pick(r.Header.Get("Accept-Language"))
-	data := healthData{Report: report}
+	data := healthData{Report: report, Digest: preview}
 	for _, disk := range report.Disks {
 		data.Disks = append(data.Disks, diskView{disk, trendOf(lang, disk.History)})
 	}

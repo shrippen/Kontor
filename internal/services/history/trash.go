@@ -38,13 +38,14 @@ const (
 	TrashText     TrashReason = "text"
 	TrashDeleted  TrashReason = "deleted" // from the inbox
 	TrashPicture  TrashReason = "picture"
+	TrashRemoved  TrashReason = "removed" // an album that is there twice
 	TrashRetired  TrashReason = "retired" // an original of an audiobook
 	TrashUndone   TrashReason = "undone"
 	TrashOther    TrashReason = "other" // none of the above
 )
 
 // TrashReasons are all of them, as the filter lists them.
-var TrashReasons = []TrashReason{TrashReplaced, TrashImported, TrashEdited, TrashText, TrashDeleted, TrashPicture, TrashRetired, TrashUndone, TrashOther}
+var TrashReasons = []TrashReason{TrashReplaced, TrashImported, TrashEdited, TrashText, TrashDeleted, TrashPicture, TrashRemoved, TrashRetired, TrashUndone, TrashOther}
 
 func reasonOf(t model.Trashed) TrashReason {
 	switch {
@@ -64,6 +65,8 @@ func reasonOf(t model.Trashed) TrashReason {
 		return TrashDeleted
 	case t.Kind == model.ChangePicture:
 		return TrashPicture
+	case t.Kind == model.ChangeRemove:
+		return TrashRemoved
 	}
 	return TrashOther
 }

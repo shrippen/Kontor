@@ -11,6 +11,7 @@ import (
 	"cmp"
 	"context"
 	"strconv"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -108,6 +109,11 @@ func (s *Service) NotOver() (model.NotOver, error) { return s.log.NotOver() }
 
 // Failed tells, by library, of the albums and books whose newest change failed.
 func (s *Service) Failed() (map[string]model.NotOver, error) { return s.log.Failed() }
+
+// Happened names what came in and what failed in a time, in all libraries.
+func (s *Service) Happened(from, to time.Time) (model.Happened, error) {
+	return s.log.Happened(from, to)
+}
 
 // Entry returns one change with its steps and what may be done with it.
 func (s *Service) Entry(id int64) (Entry, error) { return s.entry(id, nil) }

@@ -63,6 +63,15 @@ func (s *Service) freeAll(change model.Change) error {
 		}
 	}
 
+	// The other discs of a removed album.
+	if change.Removes() {
+		for _, folder := range change.Removed() {
+			if err := s.free(folder); err != nil {
+				return err
+			}
+		}
+	}
+
 	busy, state, err := s.changes.InboxBusy(change)
 	if err != nil {
 		return err

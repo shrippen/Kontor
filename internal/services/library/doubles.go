@@ -21,6 +21,10 @@ type Printer interface {
 // (Z-06). Call it before the pages are served.
 func (s *Service) UsePrinter(printer Printer) { s.printer = printer }
 
+// UseRatings lets the search for double albums see the ratings players keep
+// in MP3 files, which are no tags. Call it before the pages are served.
+func (s *Service) UseRatings(rated func(path string) (bool, error)) { s.rated = rated }
+
 // PrintSound takes the print of each audio file that is new or changed since
 // it was taken, one after the other. It only reads, and nothing leaves the
 // machine. Stopped by ctx, the next run goes on from there.
