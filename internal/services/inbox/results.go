@@ -32,6 +32,7 @@ type Result struct {
 	Auto      bool              // it is in auto and sure: Kontor imports it by itself
 	Divisible bool              // the owner may ask to split it now (AskSplit)
 	Stale     bool              // the folder changed after the preview: a new one is needed
+	Dropped   bool              // a request from before a restart was not done: the folder changed
 	Source    Come              // the page it comes from (W-02); empty: not known
 	Searching bool              // the owner asked for a new search that waits or runs
 	Next      time.Time         // when it is searched again by itself (W-01); zero: never
@@ -113,6 +114,7 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 		r := s.resultOf(f, tried[f.Folder], block, before[f.Folder])
 		held(&r, pairs)
 		s.recall(&r)
+		_, r.Dropped = s.dropped.Load(f.Folder)
 		covered(&r, covers[f.Folder])
 		var planned model.Change
 		if r.Askable {

@@ -34,9 +34,12 @@ type Service struct {
 	misread   misread                    // the folders whose cover could not be read
 	orders    orders                     // what one order for all still has to store
 	fulls     atomic.Int64               // see Fulls
+	dropped   sync.Map                   // folders whose kept ask was not done, see replaced
 }
 
 // New returns the service.
 func New(prep *prepare.Planner, folders files.Folders, changes *change.Service, matches *repos.Matches, albums *repos.Albums, rules prepare.Rules, queue *jobs.Queue) *Service {
-	return &Service{prep: prep, folders: folders, changes: changes, matches: matches, albums: albums, rules: rules, queue: queue}
+	s := &Service{prep: prep, folders: folders, changes: changes, matches: matches, albums: albums, rules: rules, queue: queue}
+	s.resumes()
+	return s
 }

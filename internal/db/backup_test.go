@@ -1,6 +1,7 @@
 package db
 
 import (
+	"database/sql"
 	"os"
 	"path/filepath"
 	"slices"
@@ -50,7 +51,8 @@ func TestBackup(t *testing.T) {
 	}
 }
 
-// The prints are not in the copy: the table is there, empty, and takes no room.
+// The prints and jobs are not in the copy: their tables are there, empty, and
+// take no room.
 func TestBackupLeavesOutPrints(t *testing.T) {
 	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
 	if err != nil {
@@ -59,6 +61,9 @@ func TestBackupLeavesOutPrints(t *testing.T) {
 	defer d.Close()
 	if _, err := d.Exec(`INSERT INTO prints (folder, name, size, changed, length_ms, items)
 		VALUES ('a', 'b', 1, 1, 1, randomblob(4000000))`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec("INSERT INTO jobs (queue, seq, kind, key, data) VALUES ('q', 1, 'k', 'a', '{}')"); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
@@ -80,13 +85,23 @@ func TestBackupLeavesOutPrints(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer again.Close()
-	var prints, kept int
-	if err := again.QueryRow("SELECT COUNT(*) FROM prints").Scan(&prints); err != nil || prints != 0 {
-		t.Error("in the copy:", prints, err)
+	// A copy put back must not do again what waited then.
+	for _, table := range leftOut {
+		if n := rowsOf(t, again, table); n != 0 {
+			t.Error("in the copy:", table, n)
+		}
+		if n := rowsOf(t, d, table); n != 1 {
+			t.Error("in the database:", table, n)
+		}
 	}
-	if err := d.QueryRow("SELECT COUNT(*) FROM prints").Scan(&kept); err != nil || kept != 1 {
-		t.Error("in the database:", kept, err)
+}
+
+func rowsOf(t *testing.T, d *sql.DB, table string) (n int) {
+	t.Helper()
+	if err := d.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&n); err != nil {
+		t.Fatal(err)
 	}
+	return n
 }
 
 // A copy that fails leaves nothing behind, and stray parts of copies

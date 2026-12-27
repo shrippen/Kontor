@@ -1,0 +1,30 @@
+# The demo's settings. build.py puts in the folders and the port; the music's
+# paths come from kontor.example.yaml.
+inbox: "{dir}/inbox"
+library: "{dir}/library"
+trash: "{dir}/trash"
+libraries:
+  - name: audiobooks
+    kind: audiobook
+    library: "{dir}/audiobooks/Audiobooks"
+    trash: "{dir}/trash-books"
+    audible: de
+    paths:
+      rules:
+        - when: { inseries: "1" }
+          path: '$author/$series/%if{$haspart,Band $part - }%if{$year,$year - }$title%if{$narrator, {$narrator$}}/$title'
+        - path: '$author/%if{$year,$year - }$title%if{$narrator, {$narrator$}}/$title'
+      replace:
+        - { find: '^\.', put: _ }
+        - { find: '[\x00-\x1f]', put: _ }
+        - { find: '[<>:"\?\*\|\\]', put: _ }
+        - { find: '\.$', put: _ }
+        - { find: '\s+$', put: '' }
+read_only: false
+listen: "127.0.0.1:{port}"
+# Always, so that the same recording is found twice without waiting.
+check_hours: "00:00-23:59"
+quiet_for: 10s
+lyrics_sources: [lrclib]
+genres: false
+fingerprint: false

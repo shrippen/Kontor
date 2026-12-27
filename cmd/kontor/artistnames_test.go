@@ -2,14 +2,14 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -117,7 +117,7 @@ func TestImportSureOldSearch(t *testing.T) {
 	if err := repos.NewAlbums(a.db).Put([]model.Entry{{Album: album}}); err != nil {
 		t.Fatal(err)
 	}
-	reopenAt(t, a, 66)
+	update(t, a, "0067_artist_names.sql")
 
 	// MusicBrainz is away: nothing to import by.
 	gone := httptest.NewServer(http.NotFoundHandler())
@@ -150,20 +150,15 @@ func TestImportSureOldSearch(t *testing.T) {
 	}
 }
 
-// reopenAt runs the migrations after version once more, as an update would.
-func reopenAt(t *testing.T, a *app, version int) {
+// update runs one migration on the database, as the update to it did. Only
+// that one: those after it are in the database already.
+func update(t *testing.T, a *app, migration string) {
 	t.Helper()
-	var seq int
-	var name, path string
-	if err := a.db.QueryRow("PRAGMA database_list").Scan(&seq, &name, &path); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := a.db.Exec(fmt.Sprintf("PRAGMA user_version = %d", version)); err != nil {
-		t.Fatal(err)
-	}
-	d, err := db.Open(path)
+	script, err := os.ReadFile(filepath.Join("../../internal/db/migrations", migration))
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.Close()
+	if _, err := a.db.Exec(string(script)); err != nil {
+		t.Fatal(err)
+	}
 }
