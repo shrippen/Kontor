@@ -530,6 +530,7 @@ inbox.label.shut: "vielleicht schon da"
 inbox.why.shut: "Kontor darf einen Ordner der Bibliothek nicht lesen; das Album könnte dort schon liegen"
 inbox.libshut: "Nicht ganz eingelesen"
 inbox.single: "einzeln einlagern"
+inbox.label.ending: falsche Endung
 inbox.label.damaged: beschädigt
 inbox.label.mixed: mehrere Alben
 inbox.label.there: doppelt
@@ -615,6 +616,9 @@ inbox.stale: Die Vorschau ist veraltet; neue Vorschau nötig.
 inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet
 inbox.queued: Kontor ist dran.
+inbox.oldpreview: "%s: Die Vorschau ist veraltet und würde in eine falsch benannte Datei schreiben. Mach eine neue Vorschau."
+inbox.ending: "Falsche Dateiendung: %s"
+inbox.ending.hint: "auto lagert diesen Ordner nicht ein. Beim Einlagern bekommen die Dateien die richtige Endung; im Eingang behalten sie ihren Namen. Geht das bei einer Datei nicht, lässt sich der Ordner nicht einlagern."
 inbox.damaged: "Beschädigte Dateien: %s"
 inbox.damaged.hint: "auto lagert diesen Ordner nicht ein. Lade die Dateien am besten neu; von Hand kannst du ihn trotzdem einlagern."
 inbox.damaged.cut: "das Ende fehlt (bei MP3 kann es auch nur der letzte Bruchteil einer Sekunde sein)"
@@ -774,6 +778,8 @@ hint.tracks: Titel fehlen
 hint.tracks.text: "Das Album hat weniger Titel, als die Tags zählen. Vorschlag: die fehlenden suchen oder das Album als unvollständig führen."
 hint.unreadable: Dateien nicht lesbar
 hint.unreadable.text: "Mindestens ein Titel lässt sich nicht lesen. Vorschlag: die Datei prüfen oder neu holen."
+hint.ending: Falsche Dateiendung
+hint.ending.text: "Der Inhalt einer Datei ist ein anderes Format, als ihr Name sagt, etwa FLAC mit der Endung .mp3. Vorschlag: nur die Endung berichtigen; Tags und Ton bleiben. Tags schreibt Kontor in keine falsch benannte Datei."
 hint.damaged: Beschädigte Dateien
 hint.damaged.text: "Bei mindestens einem Titel fehlt Ton oder ist verändert, oder die Datei lässt sich nicht lesen. Vorschlag: die Datei neu holen. Bei M4A, M4B und WAV fällt nur ein fehlendes Ende auf; andere Formate als FLAC, MP3, Ogg, Opus, M4A, M4B und WAV prüft Kontor nicht."
 hint.fake: Vermutlich aus MP3 oder AAC
@@ -2025,6 +2031,21 @@ diagnosis.left: "Namen von Künstlern, Alben, Büchern, Bibliotheken und Ordnern
 diagnosis.download: "Herunterladen"
 diagnosis.copy: "Kopieren"
 twice.takes: "Heile Titel in besserer Fassung gehen mit."
+ending.title: Dateiendungen berichtigen
+ending.content: Inhalt
+ending.becomes: Neuer Name
+ending.ask: Vorschau
+ending.write: Umbenennen
+ending.none: In diesem Album passt jede Endung zum Inhalt.
+ending.unread: "bleibt: Kontor liest diese Endung nicht"
+ending.hidden: "bleibt: mit der richtigen Endung läse Kontor nicht alle Tags"
+ending.long: "Nichts umbenannt: Der neue Name von %s wäre zu lang."
+edit.kept.hidden: "%s heißt %s, enthält aber %s, und mit der richtigen Endung gingen Tags verloren. Kontor schreibt nicht hinein; wandle die Datei mit einem anderen Programm um oder entferne das fremde Tag."
+edit.kept.unread: "%s heißt %s, enthält aber %s, und Kontor liest diese Endung nicht. Kontor schreibt nicht hinein; wandle die Datei mit einem anderen Programm um."
+edit.ending: "Die Endung einer Datei passt nicht zum Inhalt. Berichtige sie zuerst."
+ending.taken: "Nichts umbenannt: %s gibt es in diesem Ordner schon."
+ending.navidrome: "Navidrome kann dabei Wiedergabezahlen, Wertungen und Einträge in Playlists dieser Titel verlieren. Sichere vorher seine Datenbank."
+ending.cue: "Im Ordner liegt eine .cue-Datei. Sie wird nicht geändert und kann noch die alten Namen nennen."
 album.play: "Album abspielen"
 keys.play: "abspielen, anhalten"
 player.label: "Wiedergabe"

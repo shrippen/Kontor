@@ -47,7 +47,16 @@ func check(abs string) (model.Damage, error) {
 	if err != nil {
 		return model.Whole, err
 	}
-	switch strings.ToLower(filepath.Ext(abs)) {
+	ext := strings.ToLower(filepath.Ext(abs))
+	format, err := misnamed(abs)
+	if err != nil {
+		return model.Whole, err
+	}
+	// A FLAC called ".mp3" is no broken MP3.
+	if format != model.FormatUnknown {
+		ext = format.Ext()
+	}
+	switch ext {
 	case ".flac":
 		return checkFLAC(f, start, info.Size())
 	case ".mp3":
@@ -55,7 +64,7 @@ func check(abs string) (model.Damage, error) {
 	case ".ogg", ".opus":
 		return checkOgg(f, start)
 	case ".m4a", ".m4b":
-		return checkMP4(f, info.Size())
+		return checkMP4(f, start, info.Size())
 	case ".wav":
 		return checkWAV(f, start, info.Size())
 	}
@@ -112,7 +121,7 @@ func afterID3(f *os.File) (int64, error) {
 
 // checkMP4 walks the boxes: length, name, content. The last must end where
 // the file does, and the index (moov) and the sound (mdat) must be there.
-func checkMP4(f *os.File, size int64) (model.Damage, error) {
+func checkMP4(f *os.File, start, size int64) (model.Damage, error) {
 	// ID3v1 tags behind the last box are none.
 	tail := make([]byte, 3)
 	if n := size - id3v1Size; n > 0 {
@@ -125,12 +134,12 @@ func checkMP4(f *os.File, size int64) (model.Damage, error) {
 	}
 
 	seen := map[string]bool{}
-	for at := int64(0); at < size; {
+	for at := start; at < size; {
 		name, long, err := mp4Box(f, at, size)
 		if err != nil {
 			return cutOr(err)
 		}
-		if at == 0 && name != "ftyp" {
+		if at == start && !model.MP4Top(name) {
 			return model.Alien, nil
 		}
 		if long < 8 {

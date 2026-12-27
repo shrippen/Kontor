@@ -194,12 +194,15 @@ function mark(running) {
     rows.set(row, rows.get(row) || on);
   }
   for (const [row, on] of rows) current(row, on);
-  cue();
+  cue(running);
 }
+
+// Of the places data-cue names, a chapter has a button that says what it does.
+const isChapter = (el) => el.dataset.title !== undefined;
 
 let line = null; // the lyric line that is on
 
-function cue() {
+function cue(running) {
   const cues = [...document.querySelectorAll("[data-cue]")];
   const now = queue ? position() + CUE_SLACK_S : 0;
   let on = null;
@@ -210,7 +213,7 @@ function cue() {
   if (on && Number(on.dataset.track) !== at) on = null;
   for (const c of cues) {
     current(c.closest("tr") ?? c, c === on);
-    if (c.dataset.title !== undefined) show(c, c === on, c === on && loaded && !audio.paused && !audio.ended);
+    if (isChapter(c)) show(c, c === on, c === on && running);
   }
   follow(on?.closest(".lyrics") ? on : null);
 }
@@ -390,7 +393,7 @@ document.addEventListener("click", (event) => {
   if (!list) return;
   if (b.dataset.queue) return open(list, 0, true);
   if (b.dataset.play) return playOne(list, Number(b.dataset.play));
-  if (b.dataset.title !== undefined && b.classList.contains("btn-accent")) return toggle();
+  if (isChapter(b) && b.classList.contains("btn-accent")) return toggle();
   playFrom(list, Number(b.dataset.track), Number(b.dataset.cue));
 });
 

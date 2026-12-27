@@ -17,6 +17,7 @@ type Warning string
 const (
 	WarnDamaged   Warning = "damaged"   // files of it are not whole (E-13)
 	WarnUnchecked Warning = "unchecked" // nobody has checked whether they are
+	WarnEnding    Warning = "ending"    // an extension does not fit the content (#288)
 	WarnMixed     Warning = "mixed"     // its files belong to several albums (E-12)
 	WarnJoins     Warning = "joins"     // the preview adds tracks to an album that is there
 	WarnLacking   Warning = "lacking"   // it lacks tracks of its release (E-09)
@@ -46,7 +47,7 @@ var excused = map[Warning]string{
 }
 
 // severity orders the warnings, the most serious first.
-var severity = []Warning{WarnDamaged, WarnUnchecked, WarnMixed, WarnJoins, WarnLacking, WarnReplaces, WarnTaken, WarnThere, WarnShut, WarnFailed, WarnUndone}
+var severity = []Warning{WarnDamaged, WarnUnchecked, WarnEnding, WarnMixed, WarnJoins, WarnLacking, WarnReplaces, WarnTaken, WarnThere, WarnShut, WarnFailed, WarnUndone}
 
 // doubts are why a search is not imported by itself as the release c. ready,
 // importSure and importLocked have the reasons that are not in the search.
@@ -61,7 +62,8 @@ func doubts(f model.Found, c model.Candidate, sure int) (out []Warning) {
 	add(f.Existing != "", WarnTaken)
 	add(mixed(f), WarnMixed)
 	add(len(f.Damaged) > 0, WarnDamaged)
-	add(f.Damaged == nil, WarnUnchecked)
+	add(f.Damaged == nil || f.Misnamed == nil, WarnUnchecked)
+	add(len(f.Misnamed) > 0, WarnEnding)
 	add(c.Missing > 0, WarnLacking)
 	add(len(f.Candidates) == 0 || c.Unscored != "" || c.Untold || c.Wide || c.Tied || !match.Sure(c.Match, sure), doubtUnsure)
 	add(f.Tries == unsearched, doubtUnsearched)

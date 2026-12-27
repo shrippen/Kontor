@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -20,7 +19,7 @@ var padders = []string{"LAME", "Lavf", "Lavc"}
 // length of the track counts it, though ffmpeg leaves it out. It is 0 where
 // the file does not name it: ffmpeg then takes it for sound.
 func Silence(folders files.Folders, track model.Track) (time.Duration, error) {
-	if strings.ToLower(filepath.Ext(track.Place.Rel)) != ".mp3" || track.Audio.SampleRate <= 0 {
+	if strings.ToLower(track.Ending()) != ".mp3" || track.Audio.SampleRate <= 0 {
 		return 0, nil
 	}
 	abs, err := folders.Abs(track.Place)

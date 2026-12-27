@@ -3,10 +3,12 @@ package apply
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
 	"kontor/internal/files/audio"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
 )
 
@@ -39,6 +41,13 @@ func (w *Writer) fits(place model.Place, tags model.Tags, images model.ImageActi
 	if err != nil {
 		return err
 	}
+	// An import gives a misnamed file the ending of its content.
+	// A missing file is judged by its name alone.
+	path, done, err := scan.Named(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	defer done()
 	if !audio.Known(path) {
 		return &UnfitError{File: filepath.Base(path), why: audio.ErrFormat}
 	}

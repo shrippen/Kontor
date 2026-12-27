@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -82,6 +83,10 @@ var browserTypes = map[string]string{
 	"pcm.wav":   "audio/wav",
 }
 
+// neverFLAC are extensions of formats that cannot hold FLAC: such a file is
+// a misnamed FLAC file (#288), e.g. "01.mp3".
+var neverFLAC = []string{".mp3", ".wav", ".aac", ".aif", ".aiff", ".wma"}
+
 // BrowserType is the content type of a file browsers play, else "": it has to
 // be converted. E.g. ("flac", "01.flac") is "audio/flac", ("alac", "01.m4a")
 // is "".
@@ -89,7 +94,11 @@ func BrowserType(codec, name string) string {
 	if t := browserTypes[codec]; t != "" {
 		return t
 	}
-	return browserTypes[codec+strings.ToLower(filepath.Ext(name))]
+	ext := strings.ToLower(filepath.Ext(name))
+	if codec == "flac" && slices.Contains(neverFLAC, ext) {
+		ext = ".flac"
+	}
+	return browserTypes[codec+ext]
 }
 
 // ConvertedType is the content type of a converted track.

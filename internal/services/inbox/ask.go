@@ -357,6 +357,6 @@ func (s *Service) leftovers(ctx context.Context, f model.Found, done model.Chang
 	}
 	// Searched: a row that was moved would be searched over the mark.
 	f.Tries = max(f.Tries, 1)
-	f.Damaged = nil // may name files that are gone; the next pass checks anew
+	f.Damaged, f.Misnamed = nil, nil // may name files that are gone; the next pass checks anew
 	return s.matches.Set(f)
 }

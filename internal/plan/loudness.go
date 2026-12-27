@@ -58,7 +58,7 @@ func Loudness(tracks []model.Track, measured []model.Loudness, target float64, g
 	out := make([]model.Tags, len(tracks))
 	for i, track := range tracks {
 		own := measured[i]
-		if own.Unknown || own.Blocks == 0 || !model.TakesLoudness(track.Place.Rel) {
+		if own.Unknown || own.Blocks == 0 || !model.TakesLoudness(track.Named()) {
 			continue
 		}
 

@@ -121,7 +121,7 @@ func beforeTags(f *os.File, size int64) (int64, error) {
 // fill it, one "ftyp" and one "moov" with one track of sound, and no
 // fragments ("moof", "mvex"), whose length "moov" does not name.
 func oneMP4(f *os.File, _, size int64) (bool, error) {
-	damage, err := checkMP4(f, size)
+	damage, err := checkMP4(f, 0, size) // a tag in front leaves a guess
 	if err != nil || damage != model.Whole {
 		return false, err
 	}

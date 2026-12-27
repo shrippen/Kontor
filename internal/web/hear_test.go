@@ -271,3 +271,26 @@ func TestLyricsCues(t *testing.T) {
 	_, preview := postBody(t, server, "/liedtext/Ann/Sea", form)
 	inOrder(t, preview, `data-cue="5.500" data-track="0"`, `data-cue="62.000" data-track="0"`, "<p>", "plain")
 }
+
+// A FLAC named .mp3 is played as it is, with the type of its content (#288).
+func TestMisnamedTone(t *testing.T) {
+	d, folders := testkit.Database(t), testkit.Folders(t)
+	dir := filepath.Join(folders[model.RootLibrary], "Ann/Sea")
+	toneFile(t, filepath.Join(dir, "Harbour.flac"), "flac", "Harbour", "1")
+	if err := os.Rename(filepath.Join(dir, "Harbour.flac"), filepath.Join(dir, "Harbour.mp3")); err != nil {
+		t.Fatal(err)
+	}
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	if _, err := lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	server, _ := serveInbox(t, d, lib, folders, nil)
+
+	if queue := html.UnescapeString(page(t, server, "/album/Ann/Sea")); !strings.Contains(queue, `"converted":false`) {
+		t.Error("the queue converts it")
+	}
+	res, body := hear(t, server, http.MethodGet, "/ton/musik?"+url.Values{"ordner": {"Ann/Sea"}, "datei": {"Harbour.mp3"}}.Encode(), "")
+	if kind := res.Header.Get("Content-Type"); kind != "audio/flac" || !strings.HasPrefix(string(body), "fLaC") {
+		t.Errorf("type %q, starts %q", kind, body[:min(4, len(body))])
+	}
+}

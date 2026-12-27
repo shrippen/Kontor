@@ -94,7 +94,7 @@ func TestVersionsInBrowser(t *testing.T) {
 	b.wait(`document.querySelector("#player [data-do=next]").disabled`)
 
 	// The page of the same recording in several files switches the same way.
-	b.eval(`location.href = "/wartung/doppelte"`)
+	b.call("Page.navigate", map[string]any{"url": w.server.URL + "/wartung/doppelte"})
 	b.press("section[data-sounds] [data-play='0']")
 	b.plays()
 	b.seekTo(20)
@@ -177,7 +177,7 @@ func TestLyricsInBrowser(t *testing.T) {
 	// The writing is a job: the editor shows the new file only once it is done.
 	saved := regexp.MustCompile(`\[00:3\d\.\d\d\]three`)
 	until(t, func() bool { return saved.MatchString(page(t, server, editor)) })
-	b.eval(`location.href = "` + editor + `"`)
+	b.call("Page.navigate", map[string]any{"url": server.URL + editor})
 	b.wait(`document.querySelector("textarea[name=text]") && /\[00:3\d\.\d\d\]three/.test(document.querySelector("textarea[name=text]").value)`)
 	b.wait(`document.querySelector("[data-restored]").hidden`)
 

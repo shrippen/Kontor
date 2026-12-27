@@ -176,5 +176,6 @@ td.num:has(>[data-play]){white-space:nowrap}
 .table.versions.cards-sm tr{grid-template-columns:auto auto;justify-content:start;gap:.6rem}
 .table.versions.cards-sm td:not([data-card]){grid-column:auto}
 .table.versions.cards-sm td[data-card="title"]{grid-column:1/-1}
-.table.versions.cards-sm tr[aria-current="true"] td[data-card="title"]{padding-left:.6rem}
+.table.cards-sm td[data-card="title"] .btn[data-play]{margin:-.35rem 0 -.35rem .4rem}
+.table.cards-sm tr[aria-current="true"] td[data-card="title"]{padding-left:.6rem}
 }

@@ -39,7 +39,7 @@ func storeWorld(t *testing.T, all []previewed) (*httptest.Server, *sql.DB, files
 	var picks []string
 	for _, p := range all {
 		testkit.Album(t, folders, p.folder, ".flac", 1)
-		f := model.Found{Folder: p.folder, Searched: time.Now().Add(-time.Minute), Tries: 1, Damaged: []model.Damaged{}, Albums: []model.Group{},
+		f := model.Found{Folder: p.folder, Searched: time.Now().Add(-time.Minute), Tries: 1, Damaged: []model.Damaged{}, Misnamed: []model.Misnamed{}, Albums: []model.Group{},
 			Candidates: []model.Candidate{{ReleaseID: p.release, Title: p.title, Artist: "Bo", Tracks: 1, Match: 99}}}
 		// What the folder holds, as a search would have it.
 		lists, _, err := scan.List(t.Context(), folders, model.RootInbox)
