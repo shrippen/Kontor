@@ -18,10 +18,32 @@ var ErrUsed = errors.New("an earlier album had this folder name")
 // Put writes one file of a folder that comes in, e.g. "CD1/01.flac".
 type Put func(rel string, data io.Reader) error
 
+// Packed is a file that holds a folder, and is read as a whole.
+type Packed interface {
+	io.ReaderAt
+	io.Seeker
+}
+
+// ReceivePacked is Receive for a folder that comes in one packed file, data:
+// fill unpacks that, after it has come to its end.
+func (s *Service) ReceivePacked(to model.Place, data io.Reader, fill func(Put, Packed) error) error {
+	return s.receive(to, func(in *apply.Incoming) error {
+		packed, err := in.Hold(data)
+		if err != nil {
+			return err
+		}
+		return errors.Join(fill(in.File, packed), packed.Close())
+	})
+}
+
 // Receive takes a new folder into the inbox: fill puts its files, and only
 // when it returns without an error does the folder show there, all at once.
 // It is not a change with steps: nothing was there before to go back to.
 func (s *Service) Receive(to model.Place, fill func(Put) error) error {
+	return s.receive(to, func(in *apply.Incoming) error { return fill(in.File) })
+}
+
+func (s *Service) receive(to model.Place, fill func(*apply.Incoming) error) error {
 	// Before the files come, so none is written for nothing.
 	if err := s.unused(to); err != nil {
 		return err
@@ -35,7 +57,7 @@ func (s *Service) Receive(to model.Place, fill func(Put) error) error {
 			slog.Error("remove an unfinished upload", "err", err)
 		}
 	}()
-	if err := fill(in.File); err != nil {
+	if err := fill(in); err != nil {
 		return err
 	}
 
