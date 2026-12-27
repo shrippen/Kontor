@@ -264,3 +264,26 @@ func (s *slowJournal) Add(string, string, string, []byte) (int64, error) {
 	<-s.release
 	return 1, nil
 }
+
+// An orderly end takes the try back as it begins: the program may not wait for
+// a job that does not mind. One that still succeeds leaves no row.
+func TestEndTakesTryBack(t *testing.T) {
+	p := start(t, testkit.Database(t))
+	release := make(chan struct{})
+	deaf := func(context.Context) error { <-release; return nil }
+	if err := p.Add(jobs.Job{Kind: kind, Key: "deaf", Data: []byte("deaf"), Run: deaf}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { p.Serve(ctx); close(done) }()
+	until(t, func() bool { return slices.Equal(p.rows(t), []string{"deaf 1"}) })
+
+	cancel()
+	until(t, func() bool { return slices.Equal(p.rows(t), []string{"deaf 0"}) })
+	close(release)
+	<-done
+	if got := p.rows(t); len(got) != 0 {
+		t.Errorf("left: %q", got)
+	}
+}

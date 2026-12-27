@@ -281,6 +281,12 @@ func (s *Service) Many() Many {
 		return Many{Stage: StageDone, GaveUp: true}
 	}
 	out.Skipped = slices.Clone(out.Skipped)
+	// Its last act is to say so: until the queue lets go of it, nothing can be
+	// taken back, and a page would show the end without that button.
+	if out.Stage == StageDone && s.many.queue.Busy(askRun, "") {
+		out.Stage = StageRunning
+		return out
+	}
 	if out.Stage == StageDone && !s.many.apart {
 		s.many.inAlbums(&out)
 	}

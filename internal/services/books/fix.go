@@ -259,7 +259,7 @@ func (s *Care) askFixes(library string, picks []Pick, how repair) error {
 		return err
 	}
 	lib := s.tended[library]
-	run, err := s.fixNumber(lib)
+	run, err := s.fixNumber()
 	if err != nil {
 		return err
 	}
@@ -320,6 +320,34 @@ func (s *Care) StopFix(library string) {
 	if fixes, _ := s.books.queues(); fixes != nil {
 		fixes.Stop(askFix, library)
 	}
+}
+
+// awaitWhole returns once no scan goes on that has yet to read a folder: until
+// then every book would be left out as coming. The runs of the other libraries
+// wait too, as all share a queue; "stop" ends it.
+func (s *Care) awaitWhole(ctx context.Context, lib *tended) error {
+	if !lib.partial() {
+		return nil
+	}
+	for lib.partial() {
+		now, err := s.books.Progress(lib.Name)
+		if err != nil {
+			return err
+		}
+		if !now.Running {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(fixPause):
+		}
+	}
+	// It may have changed while the run waited.
+	if err := lib.Changes.Writable(); err != nil {
+		return halt{err}
+	}
+	return nil
 }
 
 // halt is a failure that is not of the one thing: it ends the run.
@@ -555,6 +583,9 @@ func (s *Care) Fixing(library string) (Fixing, error) {
 // Who may wait for whom, never the other way round:
 //
 //	run over originals ─► scan of a library ─► run of books that has begun
+//
+// A run that has begun waits for a scan that goes on (awaitWhole), which is past
+// this and waits for no run.
 //
 // One of books that has not begun may wait behind that run in their queue, so
 // no scan waits for it then.

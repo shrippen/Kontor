@@ -171,9 +171,14 @@ func (s *Care) repairOf(kind model.HintKind) repair {
 	return s.texts()
 }
 
-// fixTask puts one picked book right.
+// fixTask puts one picked book right, once the library is read.
 func (s *Care) fixTask(lib *tended, how repair, run int64, pick Pick) task {
-	return task{pick: pick, do: func(ctx context.Context) error { return how.do(ctx, lib, run, pick) }}
+	return task{pick: pick, do: func(ctx context.Context) error {
+		if err := s.awaitWhole(ctx, lib); err != nil {
+			return err
+		}
+		return how.do(ctx, lib, run, pick)
+	}}
 }
 
 // fixWork is a run that came back, of the library the key names.

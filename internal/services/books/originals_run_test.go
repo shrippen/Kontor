@@ -663,6 +663,37 @@ func TestRetireAllNumbers(t *testing.T) {
 	}
 }
 
+// A run of putting right that is over holds no scan: the next, behind a run
+// over originals, has not begun.
+func TestAwaitFixOver(t *testing.T) {
+	w := many(t)
+	w.serve()
+	picks := w.picks(t, "Fog")
+	ask := func() {
+		t.Helper()
+		if err := w.care.AskTexts(novels, []Pick{{Folder: "gone"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ask()
+	for w.care.busy(novels) {
+		time.Sleep(time.Millisecond)
+	}
+	release := w.held(t)
+	defer release()
+	if err := w.care.AskRetireAll(picks); err != nil {
+		t.Fatal(err)
+	}
+	ask()
+
+	ctx, stop := context.WithTimeout(context.Background(), 2*fixPause)
+	defer stop()
+	w.care.AwaitFix(ctx, novels)
+	if ctx.Err() != nil {
+		t.Error("the scan waits for a run that has not begun")
+	}
+}
+
 // The number is above all a library has stored, also after the clock went back.
 func TestRetireAllNumberAbove(t *testing.T) {
 	w := many(t)

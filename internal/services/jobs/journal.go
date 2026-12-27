@@ -11,7 +11,7 @@ import (
 // A job with Data outlives a restart, in a queue that has a journal:
 //
 //	Add ─► row ─► begins: a try is counted ─► done, failed, stopped: row gone
-//	                                       ├► the program ends:      row stays, no try counted
+//	                                       ├► the program ends:      try taken back at once, row stays
 //	                                       └► the program breaks down: row stays
 //	Restore ─► per row: Resume of its kind makes the job anew ─► Serve
 
@@ -107,11 +107,31 @@ func (q *Queue) restore(stored model.StoredJob) {
 // keeps says whether the job has a row in the journal.
 func (q *Queue) keeps(job Job) bool { return q.journal != nil && job.Data != nil }
 
-// try counts that a job begins.
-func (q *Queue) try(job *asked) { q.count(job, q.journalTry) }
+// try counts that a job begins, and counts it no more as soon as the program
+// ends: an orderly end is not the job's fault, and may not wait for it. Call
+// ended once the job is over; it says whether the program was ending.
+func (q *Queue) try(serving context.Context, job *asked) (ended func() bool) {
+	q.count(job, q.journalTry)
 
-// untry counts it no more: an orderly end of the program is not the job's fault.
-func (q *Queue) untry(job *asked) { q.count(job, q.journalUntry) }
+	untried := make(chan struct{})
+	stop := context.AfterFunc(serving, func() {
+		defer close(untried)
+		q.count(job, q.journalUntry)
+	})
+	return func() bool {
+		if !stop() {
+			<-untried
+			return true
+		}
+		// The job may be back before the call above began: ctx ends its
+		// children in no order.
+		if serving.Err() == nil {
+			return false
+		}
+		q.count(job, q.journalUntry)
+		return true
+	}
+}
 
 func (q *Queue) journalTry(seq int64) error   { return q.journal.Try(q.name, seq) }
 func (q *Queue) journalUntry(seq int64) error { return q.journal.Untry(q.name, seq) }
