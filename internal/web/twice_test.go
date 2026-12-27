@@ -1,0 +1,196 @@
+package web_test
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"math/rand/v2"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"kontor/internal/model"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+// byTitle takes the same print of the files of one title, in whatever format
+// and folder; "1.flac" of the other albums are all different.
+type byTitle struct{}
+
+func (byTitle) Raw(_ context.Context, file string) ([]uint32, time.Duration, error) {
+	name := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
+	if name == "1" {
+		name = filepath.Dir(file)
+	}
+	r := rand.New(rand.NewChaCha8(sha256.Sum256([]byte(name))))
+	items := make([]uint32, 200)
+	for i := range items {
+		items[i] = r.Uint32()
+	}
+	return items, 30 * time.Second, nil
+}
+
+// doubleAlbums are two albums of which one holds all of the other, lossless.
+func doubleAlbums(t *testing.T) manyWorld {
+	t.Helper()
+	w := manyAlbums(t)
+	for folder, ext := range map[string]string{"Bo/Sea": ".flac", "Cy/Sea": ".mp3"} {
+		for _, name := range []string{"Tide", "Gull"} {
+			testkit.Audio(t, filepath.Join(w.dir, folder, name+ext), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {strings.Split(folder, "/")[0]}, "TITLE": {name}})
+		}
+	}
+	if err := os.WriteFile(filepath.Join(w.dir, "Cy/Sea/notes.txt"), []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	w.lib.UsePrinter(byTitle{})
+	if _, err := w.lib.PrintSound(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.lib.FindDoubles(); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+// The page of doubles leads to the albums that are there twice: nothing is
+// picked, the pick is asked about once more, and the run is taken back (Z-08).
+func TestTwicePages(t *testing.T) {
+	w := doubleAlbums(t)
+	_, doubles := get(t, w.server, "/wartung/doppelte", "de")
+	inOrder(t, doubles, `action="/wartung/doppelte/alben"`, "Doppelte Alben suchen")
+
+	if _, at := postLocation(t, w.server, "/wartung/doppelte/alben", nil); at != "/durchgang" {
+		t.Fatal(at)
+	}
+	preview := w.stage(t, library.StagePlanned)
+	inOrder(t, preview, "1 Album liegt ganz in einem anderen.", "Verlustfrei vor verlustbehaftet.", "Geht", "Bleibt", "Cy/Sea", "Bo/Sea",
+		"1 weitere Datei", `name="paar0" value="gehen"`, "Cy/Sea entfernen", `value="tauschen"`, "Beide behalten")
+	if strings.Contains(preview, "checked") {
+		t.Error("something is picked")
+	}
+
+	id := previewID.FindStringSubmatch(preview)
+	if id == nil {
+		t.Fatal(preview)
+	}
+	form := url.Values{"change": {id[1]}, "paar0": {"gehen"}}
+	_, ask := postBody(t, w.server, "/durchgang/doppelte", form)
+	inOrder(t, ask, "Doppelte Alben entfernen?", "1 Album geht in den Papierkorb.", "Cy/Sea", "bleibt: Bo/Sea", `name="paar0" value="gehen"`, "In den Papierkorb legen")
+	if _, err := os.Stat(filepath.Join(w.dir, "Cy/Sea/Tide.mp3")); err != nil {
+		t.Fatal("the question removed", err)
+	}
+
+	form.Set("confirm", "1")
+	postLocation(t, w.server, "/durchgang/doppelte", form)
+	inOrder(t, w.stage(t, library.StageDone), "Entfernt: 1 von 1", "Alle dieses Durchgangs zurücknehmen (1)")
+	if _, err := os.Stat(filepath.Join(w.dir, "Cy/Sea")); !os.IsNotExist(err) {
+		t.Fatal("still there", err)
+	}
+	_, history := get(t, w.server, "/verlauf", "de")
+	inOrder(t, history, "als doppelt entfernt")
+
+	postLocation(t, w.server, "/durchgang/zurueck", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
+	inOrder(t, w.stage(t, library.StageDone), "Zurückgenommen: 1 von 1")
+	if _, err := os.Stat(filepath.Join(w.dir, "Cy/Sea/notes.txt")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// printed reads the library of a page test and takes the prints.
+func (w manyWorld) printed(t *testing.T) {
+	t.Helper()
+	if _, err := w.lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	w.lib.UsePrinter(byTitle{})
+	if _, err := w.lib.PrintSound(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The preview and the question name what goes along with the discs, and what
+// stays beside them.
+func TestTwiceLoosePages(t *testing.T) {
+	w := manyAlbums(t)
+	for folder, ext := range map[string]string{"Dee/Reef": ".flac", "Eve/Reef/CD": ".mp3", "Fay/Surf": ".flac", "Gil/Surf (Disc ": ".mp3"} {
+		for i, name := range []string{"one", "two"} {
+			title := path.Base(path.Dir(folder+"/x")) + name
+			switch {
+			case strings.HasPrefix(folder, "Eve"):
+				testkit.Audio(t, filepath.Join(w.dir, folder+strconv.Itoa(i+1), "Reef"+name+ext), model.Tags{"ALBUM": {"Reef"}, "DISCNUMBER": {strconv.Itoa(i + 1)}, "DISCTOTAL": {"2"}})
+			case strings.HasPrefix(folder, "Gil"):
+				testkit.Audio(t, filepath.Join(w.dir, folder+strconv.Itoa(i+1)+")", "Surf"+name+ext), model.Tags{"ALBUM": {"Surf"}, "DISCNUMBER": {strconv.Itoa(i + 1)}, "DISCTOTAL": {"2"}})
+			default:
+				testkit.Audio(t, filepath.Join(w.dir, folder, title+ext), model.Tags{"ALBUM": {title}})
+			}
+		}
+	}
+	testkit.Audio(t, filepath.Join(w.dir, "Gil/Other/other.mp3"), model.Tags{"ALBUM": {"Other"}})
+	for _, name := range []string{"Eve/Reef/info.txt", "Gil/artist.txt"} {
+		if err := os.WriteFile(filepath.Join(w.dir, name), []byte("mine"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.printed(t)
+	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
+	preview := w.stage(t, library.StagePlanned)
+	inOrder(t, preview, "Geht ganz mit", "Eve/Reef", "info.txt")
+	inOrder(t, preview, "Bleibt liegen in", "Gil", "artist.txt")
+
+	id := previewID.FindStringSubmatch(preview)
+	_, ask := postBody(t, w.server, "/durchgang/doppelte", url.Values{"change": {id[1]}, "paar0": {"gehen"}, "paar1": {"gehen"}})
+	inOrder(t, ask, "mit: info.txt")
+	inOrder(t, ask, "artist.txt", "bleibt liegen")
+}
+
+// Albums without a proposal are listed 50 a page.
+func TestTwiceUnsurePages(t *testing.T) {
+	w := manyAlbums(t)
+	for i := range 51 {
+		title := fmt.Sprintf("song%02d", i)
+		testkit.Audio(t, filepath.Join(w.dir, "Boot", title, title+".mp3"), model.Tags{"ALBUM": {title}, "RELEASESTATUS": {"bootleg"}})
+		testkit.Audio(t, filepath.Join(w.dir, "Copy", title, title+".flac"), model.Tags{"ALBUM": {title}})
+	}
+	w.printed(t)
+	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
+	first := w.stage(t, library.StagePlanned)
+	_, second := get(t, w.server, "/durchgang?offen=1", "de")
+	inOrder(t, first, "Ohne Vorschlag: 51", "Boot/song00")
+	if strings.Contains(first, "Boot/song50") || !strings.Contains(first, "offen=1") || !strings.Contains(second, "Boot/song50") {
+		t.Error("not paged")
+	}
+}
+
+// A damaged album that goes with a better title than the one that stays is
+// told at its pair.
+func TestTwiceBetterPage(t *testing.T) {
+	w := doubleAlbums(t)
+	w.cut(t, "Bo/Sea", "Tide.flac")
+	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
+	inOrder(t, w.stage(t, library.StagePlanned), "Das andere ist beschädigt.", "Heile Titel in besserer Fassung gehen mit.")
+}
+
+// cut marks a file as damaged, as the nightly check would.
+func (w manyWorld) cut(t *testing.T, folder, name string) {
+	t.Helper()
+	files, err := w.albums.Unchecked()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if file.Folder == folder && file.Name == name {
+			if err := w.albums.SetChecked(file, model.Cut); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}

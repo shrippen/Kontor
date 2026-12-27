@@ -237,7 +237,12 @@ func OnSampler(tracks []model.DoubleTrack) bool {
 	sampler := false
 	for _, t := range tracks {
 		folders[t.Folder] = true
-		sampler = sampler || strings.Contains(strings.ToLower(t.Type), "compilation") || strings.EqualFold(t.AlbumArtist, "Various Artists")
+		sampler = sampler || IsCompilation(t.Type, t.AlbumArtist)
 	}
 	return sampler && len(folders) > 1
+}
+
+// IsCompilation says whether an album is a sampler, by its types and artist.
+func IsCompilation(types, albumArtist string) bool {
+	return strings.Contains(strings.ToLower(types), "compilation") || strings.EqualFold(albumArtist, "Various Artists")
 }

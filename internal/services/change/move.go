@@ -70,6 +70,9 @@ func (s *Service) leftNone(change model.Change) error {
 	if change.Retires() {
 		return s.leftOfEntry(change)
 	}
+	if change.Removes() {
+		return s.leftOfRemoved(change)
+	}
 	if !change.Moves() {
 		return nil
 	}

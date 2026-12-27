@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -251,4 +252,29 @@ func check(t *testing.T, err error) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// Popularimeter rates an MP3 file that Audio made as players do, in an ID3 frame
+// POPM, which TagLib does not show as a tag.
+func Popularimeter(t *testing.T, path string, rating byte) {
+	t.Helper()
+	const head = 10
+	data, err := os.ReadFile(path)
+	check(t, err)
+	if len(data) < head || string(data[:3]) != "ID3" || data[3] != 4 {
+		t.Fatalf("%s has no ID3v2.4 tag", path)
+	}
+	body := append([]byte("player@example.org\x00"), rating)
+	frame := append([]byte{'P', 'O', 'P', 'M', 0, 0, 0, byte(len(body)), 0, 0}, body...)
+
+	// The size of a tag is written with 7 bits a byte.
+	size := 0
+	for _, b := range data[6:head] {
+		size = size<<7 | int(b)
+	}
+	size += len(frame)
+	for i := range 4 {
+		data[6+i] = byte(size>>(7*(3-i))) & 0x7f
+	}
+	check(t, os.WriteFile(path, slices.Concat(data[:head], frame, data[head:]), 0o644))
 }

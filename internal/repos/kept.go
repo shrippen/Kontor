@@ -43,6 +43,16 @@ func (r *Albums) Unkeep(folder, tag string) error {
 	return err
 }
 
+// notRemoved leaves out a folder that a removal of a double album emptied, as
+// long as it can be taken back and nothing was put there since: its protected
+// tags wait for it and do not go to the copy that stayed.
+const notRemoved = `NOT EXISTS (SELECT 1 FROM changes c JOIN steps s ON s.change_id = c.id
+	WHERE c.library = '' AND c.kind = 'remove' AND c.state = 'applied'
+	AND substr(s.from_rel, 1, length(kept_fields.folder) + 1) = kept_fields.folder || '/'
+	AND NOT EXISTS (SELECT 1 FROM changes n JOIN steps t ON t.change_id = n.id
+		WHERE n.library = '' AND n.id > c.id AND n.kind <> 'undo' AND n.state = 'applied' AND t.to_root = 'library'
+		AND substr(t.to_rel, 1, length(kept_fields.folder) + 1) = kept_fields.folder || '/'))`
+
 // FollowKept moves the protected tags of a folder that holds no album any
 // more to the one album of the same release, and notes the release each
 // album has now. Call it once the catalogue is read.
@@ -50,7 +60,7 @@ func (r *Albums) FollowKept() error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`UPDATE OR IGNORE kept_fields SET folder =
 				(SELECT folder FROM albums a WHERE a.release_id = kept_fields.release_id)
-			WHERE release_id <> '' AND folder NOT IN (SELECT folder FROM albums)
+			WHERE release_id <> '' AND folder NOT IN (SELECT folder FROM albums) AND ` + notRemoved + `
 				AND (SELECT COUNT(*) FROM albums a WHERE a.release_id = kept_fields.release_id) = 1`); err != nil {
 			return err
 		}

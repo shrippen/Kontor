@@ -17,16 +17,32 @@ var peopleFrames = []string{"TIPL", "TMCL", "IPLS", "IPL"}
 // roles returns the roles a file names in its ID3v2 lists of people, in
 // lower case. TagLib hides such a list, and drops it on writing, if it does
 // not know one of the roles. Formats without ID3v2 have none.
-func roles(path string) ([]string, error) {
+func roles(path string) (out []string, err error) {
+	err = eachFrame(path, func(name string, data []byte) {
+		if !slices.Contains(peopleFrames, name) {
+			return
+		}
+		// Role, person, role, person ...
+		for i, text := range texts(data) {
+			if i%2 == 0 && text != "" {
+				out = append(out, strings.ToLower(text))
+			}
+		}
+	})
+	return out, err
+}
+
+// eachFrame calls fn with every frame of the ID3v2 tag of a file, if it has one.
+func eachFrame(path string, fn func(name string, data []byte)) error {
 	file, err := open(path)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer file.Close()
 
 	info, err := file.Stat()
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	src := source{file: file, size: info.Size()}
@@ -38,15 +54,15 @@ func roles(path string) ([]string, error) {
 	case ".aif", ".aiff":
 		pos, _, err = src.chunk(binary.BigEndian, "ID3 ", "id3 ")
 	default:
-		return nil, nil
+		return nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+		return fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 	if pos < 0 {
-		return nil, nil
+		return nil
 	}
-	return src.roles(pos)
+	return src.frames(pos, fn)
 }
 
 // frameLayout is how a version of ID3v2 writes the head of a frame.
@@ -66,19 +82,19 @@ func layout(version byte) frameLayout {
 	}
 }
 
-// roles reads the ID3v2 tag at pos, if there is one.
-func (s source) roles(pos int64) ([]string, error) {
+// frames reads the ID3v2 tag at pos, if there is one.
+func (s source) frames(pos int64, fn func(name string, data []byte)) error {
 	const headSize, unsyncFlag, extendedFlag = 10, 0x80, 0x40
 	if pos+headSize > s.size {
-		return nil, nil
+		return nil
 	}
 	head, err := s.at(pos, headSize)
 	if err != nil || string(head[:3]) != "ID3" {
-		return nil, err
+		return err
 	}
 	body, err := s.at(pos+headSize, number(head[6:], 7))
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	version, flags := head[3], head[5]
@@ -92,23 +108,21 @@ func (s source) roles(pos int64) ([]string, error) {
 		}
 		body = body[min(skip, len(body)):]
 	}
-	return readFrames(body, version), nil
+	readFrames(body, version, fn)
+	return nil
 }
 
-func readFrames(body []byte, version byte) (out []string) {
+func readFrames(body []byte, version byte, fn func(name string, data []byte)) {
 	const unsyncFlag, lengthFlag = 2, 1
 	l := layout(version)
 
 	for len(body) > l.head && body[0] != 0 {
 		name, length := string(body[:l.name]), number(body[l.name:l.name+l.size], l.bits)
 		if length > len(body)-l.head {
-			return out
+			return
 		}
 		data, flags := body[l.head:l.head+length], body[l.head-1]
 		body = body[l.head+length:]
-		if !slices.Contains(peopleFrames, name) {
-			continue
-		}
 
 		if version == 4 && flags&lengthFlag != 0 && len(data) >= 4 {
 			data = data[4:]
@@ -116,14 +130,8 @@ func readFrames(body []byte, version byte) (out []string) {
 		if version == 4 && flags&unsyncFlag != 0 {
 			data = resync(data)
 		}
-		// Role, person, role, person ...
-		for i, text := range texts(data) {
-			if i%2 == 0 && text != "" {
-				out = append(out, strings.ToLower(text))
-			}
-		}
+		fn(name, data)
 	}
-	return out
 }
 
 // number reads a size of which each byte holds that many bits.

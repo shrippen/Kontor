@@ -122,8 +122,9 @@ func (s *Service) announce(change model.Change) {
 	if change.Replaces != "" && change.Replaces != change.Folder {
 		folders = append(folders, change.Replaces)
 	}
-	// A move of the music may take a file from beside the album too.
-	if change.Library == model.MusicLibrary && change.Moves() {
+	// A move of the music may take a file from beside the album too, and a
+	// removed album may lie in several folders.
+	if change.Library == model.MusicLibrary && manyFolders(change) {
 		folders = albumFolders(change)
 	}
 	for _, tell := range s.applied {
@@ -565,6 +566,9 @@ func (s *Service) unrestorable(step model.Step) error {
 func (s *Service) vacant(change model.Change) error {
 	if change.Retires() {
 		return s.vacantRetire(change)
+	}
+	if change.Removes() {
+		return s.vacantRemove(change)
 	}
 	switch change.Kind {
 	case model.ChangeImport:

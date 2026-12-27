@@ -26,6 +26,7 @@ const (
 	DeedUndo   Deed = "undo"   // it takes back one that is no longer known
 	DeedCover  Deed = "cover"  // pictures of an album are replaced
 	DeedArtist Deed = "artist" // or the picture of an artist
+	DeedRemove Deed = "remove" // an album that is there twice goes to the trash
 )
 
 // DeedOf says what a change does. For an undo ask about the change it undoes.
@@ -49,6 +50,8 @@ func DeedOf(c model.Change) Deed {
 		return DeedMove
 	case model.ChangePicture:
 		return pictured(c)
+	case model.ChangeRemove:
+		return DeedRemove
 	}
 	return DeedUndo
 }
