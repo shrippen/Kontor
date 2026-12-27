@@ -85,7 +85,7 @@ func (s *Service) AskLane(folder, lane string) error {
 	if err != nil {
 		return err
 	}
-	return s.in.Queue.Add(jobs.Job{Kind: askLane, Key: folder, Run: func(ctx context.Context) error { return s.toLane(ctx, folder, to) }})
+	return jobs.AddData(s.in.Queue, askLane, folder, []byte(to), s.laneWork)
 }
 
 // toLane moves every file of a book, if they are those listed. What the owner

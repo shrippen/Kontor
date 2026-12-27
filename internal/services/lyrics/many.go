@@ -89,10 +89,11 @@ func (s *Service) AskSearchMany(folders []string) error {
 	if len(folders) == 0 || s.parts.Sweeps.Busy(runSearchMany, "") {
 		return nil
 	}
-	folders = slices.Clone(folders)
-	return s.parts.Sweeps.Add(jobs.Job{Kind: runSearchMany, Run: func(ctx context.Context) error {
-		return s.searchMany(ctx, folders)
-	}})
+	kept := make([][]byte, len(folders))
+	for i, folder := range folders {
+		kept[i] = []byte(folder)
+	}
+	return jobs.AddData(s.parts.Sweeps, runSearchMany, "", kept, s.manyWork)
 }
 
 // StopSearchMany ends the search for many albums; what it found stays.

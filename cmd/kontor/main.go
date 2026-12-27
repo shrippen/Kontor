@@ -84,6 +84,11 @@ func (a *app) serve(ctx context.Context) error {
 	if ctx.Err() == nil {
 		a.repairOthers()
 	}
+	// The pages come first: a run that is restored makes some of its tasks
+	// by them.
+	pulse := repos.NewPulse(a.db)
+	defer pulse.Close()
+	server := newServer(a.set.Listen, a.pages(pulse))
 	a.restoreJobs()
 
 	tell := a.tellNavidrome(ctx)
@@ -95,9 +100,6 @@ func (a *app) serve(ctx context.Context) error {
 		a.start(ctx, work)
 	}
 
-	pulse := repos.NewPulse(a.db)
-	defer pulse.Close()
-	server := newServer(a.set.Listen, a.pages(pulse))
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
 	slog.Info("kontor runs", "version", version, "listen", a.set.Listen, "read_only", a.set.ReadOnly)

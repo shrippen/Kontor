@@ -22,6 +22,9 @@ const maxTries = 3
 var (
 	// ErrGivenUp means a job began maxTries times and never ended.
 	ErrGivenUp = model.Unavailable("given up: the program broke down three times during it")
+	// ErrLater from a Maker means the job cannot come back now: its row stays
+	// for a later start.
+	ErrLater   = errors.New("not now")
 	errUnknown = errors.New("no job of this kind is known")
 )
 
@@ -40,6 +43,9 @@ type Maker = func(key string, data []byte) (func(context.Context) error, error)
 // Keep has the jobs with Data kept in journal under name. Call it before
 // anything is added.
 func (q *Queue) Keep(name string, journal Journal) { q.name, q.journal = name, journal }
+
+// Later is the Maker of a kind that cannot come back now.
+func Later(string, []byte) (func(context.Context) error, error) { return nil, ErrLater }
 
 // Resume tells how a job of this kind comes back after a restart. Call it
 // before Restore. A service without a queue (nil) has nothing to come back.
@@ -83,6 +89,9 @@ func (q *Queue) restore(stored model.StoredJob) {
 	err := errUnknown
 	if again, ok := q.makers[kind]; ok {
 		run, err = again(stored.Key, stored.Data)
+	}
+	if errors.Is(err, ErrLater) {
+		return
 	}
 	if err != nil {
 		slog.Warn("a kept job is dropped", "kind", kind, "key", stored.Key, "err", err)

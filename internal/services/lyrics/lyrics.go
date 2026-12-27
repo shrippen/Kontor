@@ -72,11 +72,10 @@ type Service struct {
 }
 
 // New returns the service.
-func New(parts Parts) *Service { return &Service{parts: parts} }
-
-// add queues a job of one album.
-func (s *Service) add(kind jobs.Kind, key string, run func(context.Context) error) error {
-	return s.parts.Queue.Add(jobs.Job{Kind: kind, Key: key, Run: run})
+func New(parts Parts) *Service {
+	s := &Service{parts: parts}
+	s.resumes()
+	return s
 }
 
 // writable refuses while the read-only switch is on.

@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"sync"
@@ -99,6 +100,7 @@ type loud struct {
 // served, after UseChanges; queue serves the measuring.
 func (s *Service) UseMeter(meter Meter, target float64, rules plan.TagRules, queue *jobs.Queue) {
 	s.loud.meter, s.loud.target, s.loud.rules, s.loud.queue = meter, target, rules, queue
+	jobs.ResumeData(queue, runMeasure, s.measureWork)
 }
 
 // CanLoud says whether loudness can be recomputed now.
@@ -119,6 +121,9 @@ func (s *Service) LoudStatus() LoudRun {
 	out := s.loud.now
 	out.Albums = slices.Clone(out.Albums)
 	out.Measuring, out.Writing = measuring, writing
+	if err := s.loud.queue.Err(runMeasure, ""); errors.Is(err, jobs.ErrGivenUp) {
+		out.Err = err
+	}
 	for i := range out.Albums {
 		if !measuring && out.Albums[i].State == LoudWaiting {
 			out.Albums[i].State = LoudUnmeasured
@@ -146,9 +151,19 @@ func (s *Service) AskLoudness(folders []string) error {
 		return ErrNoLoud
 	}
 
-	all, err := s.albums.All()
+	run, groups, err := s.planLoud(folders)
 	if err != nil {
 		return err
+	}
+	s.setLoud(run)
+	return jobs.AddData(s.loud.queue, runMeasure, "", keptFolders(groups), s.measureWork)
+}
+
+// planLoud is the run over the albums in these folders, before any is heard.
+func (s *Service) planLoud(folders []string) (LoudRun, []checks.Parts, error) {
+	all, err := s.albums.All()
+	if err != nil {
+		return LoudRun{}, nil, err
 	}
 	albums := make(map[string]model.Album, len(all))
 	for _, a := range all {
@@ -157,7 +172,7 @@ func (s *Service) AskLoudness(folders []string) error {
 	wanted := make(map[string]bool, len(folders))
 	for _, folder := range folders {
 		if _, ok := albums[folder]; !ok {
-			return ErrNoAlbum
+			return LoudRun{}, nil, ErrNoAlbum
 		}
 		wanted[folder] = true
 	}
@@ -174,14 +189,60 @@ func (s *Service) AskLoudness(folders []string) error {
 		}
 	}
 	run.left, run.unheard = groups, run.Total
-	s.setLoud(run)
-	return s.queueMeasure(groups)
+	return run, groups, nil
 }
 
-func (s *Service) queueMeasure(groups []checks.Parts) error {
-	return s.loud.queue.Add(jobs.Job{Kind: runMeasure, Run: func(ctx context.Context) error {
+// keptFolders is what the journal keeps of a measuring. Folder names are
+// bytes: they need not be UTF-8.
+func keptFolders(groups []checks.Parts) [][]byte {
+	var out [][]byte
+	for _, group := range groups {
+		for _, folder := range group.Folders {
+			out = append(out, []byte(folder))
+		}
+	}
+	return out
+}
+
+// measureWork measures the albums of the run, asked now or before a restart.
+// Back after one, all of them are heard again, as their values are kept in
+// previews only; folders that went since are left out.
+func (s *Service) measureWork(_ string, kept [][]byte) func(context.Context) error {
+	return func(ctx context.Context) error {
+		groups, err := s.shownLoud(kept)
+		if err != nil {
+			return s.endLoud(err)
+		}
 		return s.measureAll(ctx, groups)
-	}})
+	}
+}
+
+// shownLoud are the albums to measure: of the run that is shown, or of a new one
+// after a restart.
+func (s *Service) shownLoud(kept [][]byte) ([]checks.Parts, error) {
+	s.loud.mu.Lock()
+	left := s.loud.now.left
+	s.loud.mu.Unlock()
+	if left != nil {
+		return left, nil
+	}
+
+	there, err := s.albums.Folders()
+	if err != nil {
+		return nil, err
+	}
+	var folders []string
+	for _, one := range kept {
+		if slices.Contains(there, string(one)) {
+			folders = append(folders, string(one))
+		}
+	}
+	run, groups, err := s.planLoud(folders)
+	if err != nil {
+		return nil, err
+	}
+	s.setLoud(run)
+	return groups, nil
 }
 
 // AskLoudRest queues what a run that ended early has not measured; what it
@@ -198,7 +259,7 @@ func (s *Service) AskLoudRest() error {
 		return ErrNoLoud
 	}
 	s.noteLoud(func(run *LoudRun) { run.Done, run.Total, run.Err = 0, run.unheard, nil })
-	return s.queueMeasure(left)
+	return jobs.AddData(s.loud.queue, runMeasure, "", keptFolders(left), s.measureWork)
 }
 
 // AskAllLoudness measures every album that lacks loudness tags.

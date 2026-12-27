@@ -3,6 +3,7 @@ package inbox
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 
 	"kontor/internal/services/jobs"
@@ -25,15 +26,27 @@ type wish struct {
 	Mode    prepare.PreviewMode `json:"mode,omitempty"`
 }
 
-// data is what the journal keeps of the ask; nil: nothing.
-func (a ask) data() ([]byte, error) {
-	if !slices.Contains(keptAsks, a.kind) {
-		return nil, nil
-	}
-	return json.Marshal(wish{Release: a.release, Lane: a.lane, Seen: a.seen, Old: []byte(a.old), Change: a.change, Mode: a.mode})
+// gaveUp says whether something asked for this folder was given up after
+// restarts (jobs.ErrGivenUp); asking again clears it.
+func (s *Service) gaveUp(folder string) bool {
+	return slices.ContainsFunc(keptAsks, func(kind jobs.Kind) bool {
+		return errors.Is(s.queue.Err(kind, folder), jobs.ErrGivenUp)
+	})
 }
 
-// runOf does the ask, asked now or before a restart.
+// wished is what is kept of the ask.
+func (a ask) wished() wish {
+	return wish{Release: a.release, Lane: a.lane, Seen: a.seen, Old: []byte(a.old), Change: a.change, Mode: a.mode}
+}
+
+// work does the ask of a kind, asked now or before a restart.
+func (s *Service) askWork(kind jobs.Kind) jobs.Work[wish] {
+	return func(folder string, w wish) func(context.Context) error {
+		return s.runOf(ask{kind: kind, folder: folder, release: w.Release, lane: w.Lane, seen: w.Seen, old: string(w.Old), change: w.Change, mode: w.Mode})
+	}
+}
+
+// runOf does the ask.
 func (s *Service) runOf(a ask) func(context.Context) error {
 	return func(ctx context.Context) error { return s.takeAsked(ctx, a) }
 }
@@ -41,13 +54,7 @@ func (s *Service) runOf(a ask) func(context.Context) error {
 // resumes tells the queue how the asks come back after a restart.
 func (s *Service) resumes() {
 	for _, kind := range keptAsks {
-		s.queue.Resume(kind, func(folder string, data []byte) (func(context.Context) error, error) {
-			var w wish
-			if err := json.Unmarshal(data, &w); err != nil {
-				return nil, err
-			}
-			return s.runOf(ask{kind: kind, folder: folder, release: w.Release, lane: w.Lane, seen: w.Seen, old: string(w.Old), change: w.Change, mode: w.Mode}), nil
-		})
+		jobs.ResumeData(s.queue, kind, s.askWork(kind))
 	}
 	s.queue.Resume(askStoreAll, s.resumeStores)
 }

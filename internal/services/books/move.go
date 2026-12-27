@@ -142,7 +142,11 @@ func noMove(book model.BookEntry, at room, partial bool) FixWhy {
 
 // AskFolders queues moving the picked books to where the path rules want them.
 func (s *Care) AskFolders(library string, picks []Pick) error {
-	return s.askFixes(library, picks, repair{
+	return s.askFixes(library, picks, s.folders())
+}
+
+func (s *Care) folders() repair {
+	return repair{
 		kind: model.BookHintFolder,
 		// What the last look saw holds here, however old: the run looks again.
 		offers: func(library string) (picks []Pick, left []FixSkip, can bool, err error) {
@@ -160,7 +164,7 @@ func (s *Care) AskFolders(library string, picks []Pick) error {
 			return picks, left, s.serving(), err
 		},
 		do: s.fixFolder,
-	})
+	}
 }
 
 // fixFolder moves one book, if the catalogue and the files are still as shown.

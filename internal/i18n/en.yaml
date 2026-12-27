@@ -818,6 +818,8 @@ history.confirm.undo: "Undo “%s”?"
 history.yes.undo: Yes, take it back
 history.confirm.retry: "Restore the state before “%s”?"
 history.yes.retry: Yes, restore
+job.givenup: "Given up: Kontor broke down three times during it. You can ask again."
+job.givenup.short: "given up"
 history.refused: "Did not work: %s"
 history.why.planned: Only planned, nothing changed.
 history.why.running: Running, or interrupted. Then Kontor cleans up before the next change or at the next start.

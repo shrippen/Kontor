@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"kontor/internal/drivers/musicbrainz"
@@ -166,11 +167,12 @@ func previewOf(planned model.Change) model.Preview {
 
 // enqueue hands the ask to the queue; a failure is handled as in a pass.
 func (s *Service) enqueue(a ask) error {
-	data, err := a.data()
-	if err != nil {
-		return err
+	var err error
+	if slices.Contains(keptAsks, a.kind) {
+		err = jobs.AddData(s.queue, a.kind, a.folder, a.wished(), s.askWork(a.kind))
+	} else {
+		err = s.queue.Add(jobs.Job{Kind: a.kind, Key: a.folder, Run: s.runOf(a)})
 	}
-	err = s.queue.Add(jobs.Job{Kind: a.kind, Key: a.folder, Data: data, Run: s.runOf(a)})
 	if errors.Is(err, jobs.ErrFull) {
 		return ErrFull
 	}

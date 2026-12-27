@@ -388,7 +388,7 @@ func (s *Service) AskWrite(folder string, id int64) error {
 	if err := s.edits.changes.Spares(planned); err != nil {
 		return err
 	}
-	return s.addWrite(runEdit, folder, writing{Change: id}, s.editRun(folder, id))
+	return jobs.AddData(s.edits.queue, runEdit, folder, writing{Change: id}, s.editWork)
 }
 
 // editRun writes a preview of an edit.

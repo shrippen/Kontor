@@ -2,7 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "loud.title"}}</h1>
 <p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a></p></div></div>
 <div class="stack">
-{{with .Run.Err}}<p class="callout callout-warn" role="status">{{t $l "history.refused" .Error}}</p>{{end}}
+{{with .Run.Err}}<p class="callout callout-warn" role="status">{{t $l "history.refused" (editError $l .)}}</p>{{end}}
 
 {{if or .Run.Measuring .Run.Writing}}<section class="callout" data-scan="/wartung/lautheit/stand" aria-live="polite" data-of="{{t $l (print "loud." (or (and .Run.Writing "writing") "measuring")) "%r" "%t"}}" data-done="{{t $l "originals.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar{{if not .Run.Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Run.Done .Run.Total}}%"></i></div>

@@ -3,6 +3,7 @@ package books
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -100,8 +101,9 @@ func (s *Care) AskRetireAll(picks []OriginalPick) error {
 	}
 
 	picks = once(picks)
-	now, tasks := Fixing{Total: len(picks), Run: run}, []task{}
+	now, tasks, kept := Fixing{Total: len(picks), Run: run}, []task{}, keptOriginals{Run: run}
 	for _, pick := range picks {
+		kept.Picks = append(kept.Picks, keptOriginal{Name: []byte(pick.Name), Library: pick.Book.Library, Folder: []byte(pick.Book.Folder), Seen: pick.Seen})
 		lib := s.tended[pick.Book.Library]
 		if lib == nil {
 			now.skip(Pick{Folder: pick.Name}, FixSkip{Why: FixWhy(refusedGone)})
@@ -111,7 +113,7 @@ func (s *Care) AskRetireAll(picks []OriginalPick) error {
 		tasks = append(tasks, task{lib: lib, pick: Pick{Folder: pick.Name}, do: do})
 	}
 	s.books.backup.refused.Store(nil)
-	return s.startRetiring(now, tasks)
+	return s.startRetiring(now, tasks, kept)
 }
 
 // mayRun says why no run over originals may be asked for now, or nil.
@@ -155,12 +157,12 @@ func (s *Care) originalsNumber() (int64, error) {
 	return run, nil
 }
 
-func (s *Care) startRetiring(now Fixing, tasks []task) error {
-	job := jobs.Job{Kind: askRetireAll, Run: func(ctx context.Context) error {
-		s.originals.all(ctx, func(one task) *tended { return one.lib }, tasks)
-		s.books.warm()
-		return nil
-	}}
+func (s *Care) startRetiring(now Fixing, tasks []task, kept keptOriginals) error {
+	data, err := json.Marshal(kept)
+	if err != nil {
+		return err
+	}
+	job := jobs.Job{Kind: askRetireAll, Data: data, Run: s.retiringRun(tasks)}
 	before := s.originals.next(now) // before the job may count
 	fixes, _ := s.books.queues()
 	if err := fixes.Add(job); err != nil {
@@ -168,6 +170,16 @@ func (s *Care) startRetiring(now Fixing, tasks []task) error {
 		return err
 	}
 	return nil
+}
+
+// retiringRun is the job of a run over originals. Cut short by the end of the
+// program it says so, and is kept.
+func (s *Care) retiringRun(tasks []task) func(context.Context) error {
+	return func(ctx context.Context) error {
+		s.originals.all(ctx, func(one task) *tended { return one.lib }, tasks)
+		s.books.warm()
+		return ctx.Err()
+	}
 }
 
 // retireShown moves one original of a run, if it is still as the preview showed
@@ -286,12 +298,14 @@ func (s *Care) AskRetireBack(run int64) error {
 	}
 
 	var tasks []task
+	kept := keptOriginals{Run: run}
 	for _, made := range stand {
+		kept.Back = append(kept.Back, keptBack{ID: made.ID, Folder: []byte(made.Title), Library: made.Library})
 		lib := s.tended[made.Library]
 		do := func(context.Context) error { return lib.bringBack(made.ID) }
 		tasks = append(tasks, task{lib: lib, pick: Pick{Folder: made.Title}, change: made.ID, do: do})
 	}
-	return s.startRetiring(Fixing{Total: len(stand), Run: run, Back: true}, tasks)
+	return s.startRetiring(Fixing{Total: len(stand), Run: run, Back: true}, tasks, kept)
 }
 
 // bringBack undoes one change that retired. If the owner did it meanwhile, it

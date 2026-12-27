@@ -107,7 +107,12 @@ func (s *Service) AskRetire(name string, shown BookAt) error {
 		return ErrNotReady
 	}
 	s.backup.refused.Store(nil)
-	return s.in.Fixes.Add(jobs.Job{Kind: askRetire, Key: name, Run: func(ctx context.Context) error {
+	return jobs.AddData(s.in.Fixes, askRetire, name, shown, s.retireWork)
+}
+
+// retireWork moves one original, asked now or before a restart.
+func (s *Service) retireWork(name string, shown BookAt) func(context.Context) error {
+	return func(ctx context.Context) error {
 		err := s.retire(ctx, name, shown, noRun)
 		// A run that came first may have taken it: then it is done.
 		if errors.Is(err, ErrNoOriginal) {
@@ -118,7 +123,7 @@ func (s *Service) AskRetire(name string, shown BookAt) error {
 		}
 		s.warm()
 		return err
-	}})
+	}
 }
 
 // retiredAlready is nil for a second press on an original that is gone by now.

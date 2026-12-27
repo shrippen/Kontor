@@ -27,6 +27,8 @@ var ErrOtherDisc = model.Unavailable("another disc of the album could not be wri
 // together are the previews that are written all or none.
 type together struct {
 	planned []int64
+	folders []string        // of planned
+	before  made            // the changes made before a restart
 	done    map[int64]error // by preview, once written
 }
 
@@ -39,27 +41,83 @@ func (s *Service) AskLoudWrite() error {
 	if s.loudBusy() {
 		return ErrLoudBusy
 	}
-	var tasks []Task
-	wholes := map[string]*together{}
+	kept := keptRun{Purpose: ForLoud}
+	wholes := map[string]int{}
 	for _, album := range s.LoudStatus().Albums {
 		if album.State != LoudReady {
 			continue
 		}
-		planned, whole := album.Change, &together{}
-		if album.whole != "" {
-			if wholes[album.whole] == nil {
-				wholes[album.whole] = whole
-			}
-			whole = wholes[album.whole]
+		whole, there := wholes[album.whole]
+		if album.whole == "" || !there {
+			whole = len(kept.Discs)
 		}
-		whole.planned = append(whole.planned, planned)
-		tasks = append(tasks, Task{Folder: album.Folder, Do: func(run int64) error { return s.writeLoud(whole, planned, run) }})
+		if album.whole != "" {
+			wholes[album.whole] = whole
+		}
+		kept.Discs = append(kept.Discs, keptDisc{Folder: []byte(album.Folder), Planned: album.Change, Whole: whole})
 	}
-	if len(tasks) == 0 {
+	if len(kept.Discs) == 0 {
 		return ErrNoLoud
 	}
-	s.noteLoud(func(run *LoudRun) { run.Done, run.Total, run.Err = 0, len(tasks), nil })
-	return s.AskTasks(ForLoud, tasks)
+	s.noteLoud(func(run *LoudRun) { run.Done, run.Total, run.Err = 0, len(kept.Discs), nil })
+	return s.askLoudRun(kept)
+}
+
+// askLoudRun queues the writing as a run of its own number.
+func (s *Service) askLoudRun(kept keptRun) error {
+	if !s.canRun() {
+		return ErrReadOnly
+	}
+	m := s.many
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.queue.Busy(askRun, "") {
+		return ErrBusy
+	}
+	var err error
+	if kept.Run, err = m.log.NextRun(); err != nil {
+		return err
+	}
+	m.queue.Stop(askPlan, "")
+	m.plans++
+	return s.startKept(kept)
+}
+
+// loudTasks write the previews of loudness, the discs of a whole together.
+func (s *Service) loudTasks(kept keptRun, before made) []task {
+	wholes := map[int]*together{}
+	for _, disc := range kept.Discs {
+		if wholes[disc.Whole] == nil {
+			wholes[disc.Whole] = &together{before: before}
+		}
+		whole := wholes[disc.Whole]
+		whole.planned, whole.folders = append(whole.planned, disc.Planned), append(whole.folders, string(disc.Folder))
+	}
+
+	var out []task
+	for _, disc := range kept.Discs {
+		whole := wholes[disc.Whole]
+		out = append(out, task{folder: string(disc.Folder), do: func() error { return s.writeLoud(whole, disc.Planned, kept.Run) }})
+	}
+	return out
+}
+
+// showLoud puts the previews a run goes on writing on the loudness page again.
+func (s *Service) showLoud(discs []keptDisc) {
+	run := LoudRun{Total: len(discs)}
+	wholes := map[int]string{}
+	for _, disc := range discs {
+		folder := string(disc.Folder)
+		if _, ok := wholes[disc.Whole]; !ok {
+			wholes[disc.Whole] = folder
+		}
+		title := folder
+		if entry, err := s.albums.Entry(folder); err == nil {
+			title = titleOf(entry.Album)
+		}
+		run.Albums = append(run.Albums, LoudAlbum{Folder: folder, Title: title, State: LoudReady, Change: disc.Planned, whole: wholes[disc.Whole]})
+	}
+	s.setLoud(run)
 }
 
 // sharesValue says whether a preview waits to be written with others of the
@@ -79,18 +137,26 @@ func (s *Service) sharesValue(planned int64) bool {
 // comes, and tells how its own ended. A disk that is gone or full ends the run.
 func (s *Service) writeLoud(whole *together, planned, run int64) error {
 	if whole.done == nil {
-		whole.done = s.writeTogether(whole.planned, run)
+		before, err := whole.before()
+		if err != nil {
+			return err
+		}
+		whole.done = s.writeTogether(whole, run, before)
 	}
 	return whole.done[planned]
 }
 
 // writeTogether writes all of the previews or takes back what it wrote, and
-// notes how each album ended.
-func (s *Service) writeTogether(planned []int64, run int64) map[int64]error {
-	out := map[int64]error{}
+// notes how each album ended. A disc written before a restart, in before by its
+// folder, is not written again.
+func (s *Service) writeTogether(whole *together, run int64, before map[string]int64) map[int64]error {
+	planned, out := whole.planned, map[int64]error{}
 	var made []int64 // the changes applied, in the order of planned
-	for _, one := range planned {
-		id, err := s.applyIn(one, run)
+	for i, one := range planned {
+		id, err := before[whole.folders[i]], error(nil)
+		if id == 0 {
+			id, err = s.applyIn(one, run)
+		}
 		// Written but not read since is written all the same.
 		if err != nil && !errors.Is(err, ErrUnread) {
 			out[one] = err

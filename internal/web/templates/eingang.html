@@ -93,7 +93,7 @@
   {{if $v.Data.Pick}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Found.Folder}}" form="many" aria-label="{{t $l "inbox.pick" .Found.Folder}}"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7-8"/></svg></span></label>{{end}}
   {{template "row-cover" (list .Cover (musicCover .Found.Folder .CoverSum))}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
-    <span class="meta">{{if $row.Path}}<code>{{dir .Found.Folder}}</code> {{end}}{{if .Shut}}{{t $l "inbox.shut" .Shut}}{{else if and .Found.Candidates (not .Bootleg)}}{{$best := index .Found.Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{end}}{{range $row.Also}} · <b>{{t $l .}}</b>{{end}}</span>{{if and .Failed (not .Searching)}}<p class="sub">{{if .Next.IsZero}}{{t $l "inbox.failed"}}{{else}}{{t $l "inbox.failed.next" (when $l .Next)}}{{end}}</p>{{end}}</div>
+    <span class="meta">{{if $row.Path}}<code>{{dir .Found.Folder}}</code> {{end}}{{if .Shut}}{{t $l "inbox.shut" .Shut}}{{else if and .Found.Candidates (not .Bootleg)}}{{$best := index .Found.Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{end}}{{range $row.Also}} · <b>{{t $l .}}</b>{{end}}{{if .GivenUp}} · <b>{{t $l "job.givenup.short"}}</b>{{end}}</span>{{if and .Failed (not .Searching)}}<p class="sub">{{if .Next.IsZero}}{{t $l "inbox.failed"}}{{else}}{{t $l "inbox.failed.next" (when $l .Next)}}{{end}}</p>{{end}}</div>
   <span class="pill"{{with $label.State}} data-state="{{.}}"{{end}}>{{t $l $label.Key}}</span>
   <details class="actions"><summary class="btn btn-outline btn-sm">{{t $l $row.Button}}</summary></details>
   <div class="inbox-do stack"><p class="sub"><code>{{.Found.Folder}}</code></p>
@@ -103,6 +103,7 @@
 
 {{/* inbox-do is all there is to do with a folder of the music: (view, row, result). */}}
 {{define "inbox-do"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}
+    {{if .GivenUp}}<p class="callout callout-warn">{{t $l "job.givenup"}}</p>{{end}}
     {{if .Bootleg}}<p>{{t $l "inbox.bootleg"}}</p>{{end}}
     {{if and .Found.Problem (not .Shut) (not .Odd) (not .Unfit)}}<p class="callout callout-warn">{{with .ProblemKey}}{{t $l .}}{{else}}{{.Found.Problem}}{{end}}</p>{{end}}
     {{with .Odd}}<p class="callout callout-warn">{{t $l "inbox.odd" .}}</p>{{end}}

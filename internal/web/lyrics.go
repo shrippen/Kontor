@@ -9,6 +9,7 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/lyrics"
 )
 
@@ -201,6 +202,8 @@ func (s *server) plainPage(w http.ResponseWriter, r *http.Request) {
 // lyricsError says in the owner's language why lyrics were not written.
 func lyricsError(lang i18n.Lang, err error) string {
 	switch {
+	case errors.Is(err, jobs.ErrGivenUp):
+		return i18n.T(lang, "job.givenup")
 	case errors.Is(err, lyrics.ErrStale):
 		return i18n.T(lang, "lyrics.stale")
 	case errors.Is(err, lyrics.ErrSkipped):

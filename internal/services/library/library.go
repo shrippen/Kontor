@@ -42,6 +42,7 @@ const batch = 100
 // Service reads the library. It changes a music file only through
 // services/change, once the owner has seen the preview (edit.go).
 type Service struct {
+	taskers  taskers // see UseTasks
 	albums   *repos.Albums
 	marks    *repos.Mark
 	folders  files.Folders

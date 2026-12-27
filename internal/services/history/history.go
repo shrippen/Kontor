@@ -22,7 +22,6 @@ const pageSize = 50
 const (
 	runUndo  jobs.Kind = "history.undo"
 	runRetry jobs.Kind = "history.retry"
-	noData             = "{}" // kept over a restart, with nothing beside the key
 )
 
 var (
@@ -242,19 +241,24 @@ func (s *Service) ask(id int64, action Action, kind jobs.Kind) error {
 	if e.Action != action {
 		return ErrNotNow
 	}
-	return s.queue.Add(jobs.Job{Kind: kind, Key: keyOf(id), Data: []byte(noData), Run: s.runOf(kind, id)})
+	return jobs.AddData(s.queue, kind, keyOf(id), struct{}{}, s.work(kind))
 }
 
 // resumes tells the queue how an undo or retry comes back after a restart.
 func (s *Service) resumes() {
 	for _, kind := range []jobs.Kind{runUndo, runRetry} {
-		s.queue.Resume(kind, func(key string, _ []byte) (func(context.Context) error, error) {
-			id, err := strconv.ParseInt(key, 10, 64)
-			if err != nil {
-				return nil, err
-			}
-			return s.runOf(kind, id), nil
-		})
+		jobs.ResumeData(s.queue, kind, s.work(kind))
+	}
+}
+
+// work takes back or retries the change the key names.
+func (s *Service) work(kind jobs.Kind) jobs.Work[struct{}] {
+	return func(key string, _ struct{}) func(context.Context) error {
+		id, err := strconv.ParseInt(key, 10, 64)
+		if err != nil {
+			return func(context.Context) error { return err }
+		}
+		return s.runOf(kind, id)
 	}
 }
 

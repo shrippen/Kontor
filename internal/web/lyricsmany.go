@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
@@ -96,18 +97,55 @@ func (s *server) writeSure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.askWords(w, r, wordsSure, chosen)
+}
+
+// words is what the run over many albums does to the lyrics of an album.
+type words string
+
+const (
+	wordsSure    words = "sure"    // write the sure texts found
+	wordsConvert words = "convert" // turn its .txt into .lrc
+)
+
+// wordsTask is what is kept of the task of an album.
+type wordsTask struct {
+	Do    words  `json:"do"`
+	Stamp string `json:"stamp"` // of what the page showed
+}
+
+// askWords queues the run over the albums chosen, by folder with what the page
+// showed of them.
+func (s *server) askWords(w http.ResponseWriter, r *http.Request, do words, chosen map[string]string) {
 	tasks := make([]library.Task, 0, len(chosen))
 	for _, folder := range slices.Sorted(maps.Keys(chosen)) {
-		stamp := chosen[folder]
-		tasks = append(tasks, library.Task{Folder: folder, Do: func(run int64) error {
-			err := s.lyrics.WriteSure(folder, stamp, run)
-			if errors.Is(err, lyrics.ErrStale) {
-				return library.ErrStale
-			}
-			return err
-		}})
+		data, err := json.Marshal(wordsTask{Do: do, Stamp: chosen[folder]})
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		tasks = append(tasks, library.Task{Folder: folder, Data: data})
 	}
 	s.toMany(w, r, s.library.AskTasks(library.ForWords, tasks))
+}
+
+// wordsOf makes the task of an album, asked for now or back after a restart.
+func (s *server) wordsOf(folder string, data []byte) func(run int64) error {
+	return func(run int64) error {
+		var task wordsTask
+		if err := json.Unmarshal(data, &task); err != nil {
+			return err
+		}
+		write := s.lyrics.WriteSure
+		if task.Do == wordsConvert {
+			write = s.lyrics.Convert
+		}
+		err := write(folder, task.Stamp, run)
+		if errors.Is(err, lyrics.ErrStale) {
+			return library.ErrStale // the run says "changed since"
+		}
+		return err
+	}
 }
 
 // plains lists a page of the plain lyrics of one album, of the picked ones or
@@ -142,16 +180,5 @@ func (s *server) convertPlain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tasks := make([]library.Task, 0, len(chosen))
-	for _, folder := range slices.Sorted(maps.Keys(chosen)) {
-		stamp := chosen[folder]
-		tasks = append(tasks, library.Task{Folder: folder, Do: func(run int64) error {
-			err := s.lyrics.Convert(folder, stamp, run)
-			if errors.Is(err, lyrics.ErrStale) {
-				return library.ErrStale // the run says "changed since"
-			}
-			return err
-		}})
-	}
-	s.toMany(w, r, s.library.AskTasks(library.ForWords, tasks))
+	s.askWords(w, r, wordsConvert, chosen)
 }

@@ -76,7 +76,14 @@ func (s *Service) UseDecoder(program Decoder, queue *jobs.Queue) {
 	if s.backup != nil {
 		s.backup.decoder, s.backup.queue = program, queue
 	}
+	if s.backup != nil && program != nil {
+		jobs.ResumeData(queue, askCheck, s.checkWork)
+	}
 }
+
+// checkWork is the check of the originals, asked now or before a restart: what
+// has a check that holds is not checked again.
+func (s *Service) checkWork(string, struct{}) func(context.Context) error { return s.checkOriginals }
 
 // UseRescan has the check order the scan of a library a change ended in from
 // who reads them; order waits for nothing.
@@ -100,7 +107,7 @@ func (s *Service) AskOriginals() error {
 	s.backup.checked.set(Progress{})
 	s.backup.refused.Store(nil)
 	s.backup.failed.Store(nil) // the run reads backup anew
-	return s.backup.queue.Add(jobs.Job{Kind: askCheck, Run: s.checkOriginals})
+	return jobs.AddData(s.backup.queue, askCheck, "", struct{}{}, s.checkWork)
 }
 
 // StopOriginals ends the check; the original it is at stays unchecked.

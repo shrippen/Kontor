@@ -2,7 +2,6 @@ package books
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -267,7 +266,7 @@ func (s *Service) AskPreview(folder string, edits Edits) error {
 	if err != nil {
 		return err
 	}
-	return s.in.Queue.Add(jobs.Job{Kind: askPreview, Key: folder, Run: func(ctx context.Context) error { return s.preview(ctx, folder, model.OriginOwner) }})
+	return jobs.AddData(s.in.Queue, askPreview, folder, struct{}{}, s.previewWork)
 }
 
 // complete checks what the owner entered. Nothing is corrected or guessed.
@@ -326,7 +325,7 @@ func (s *Service) StoreMixed(folder string, id int64, shown string) error {
 	if err := s.begun(found.WaitingBook); err != nil {
 		return err
 	}
-	return s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(context.Context) error { return s.takeSaid(found, id, shown) }})
+	return jobs.AddData(s.in.Queue, askStore, folder, keptStore{ID: id, Shown: shown}, s.storeWork)
 }
 
 // takeIn is the job behind AskStore. A crash before the book leaves the list

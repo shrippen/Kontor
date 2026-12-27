@@ -2,13 +2,10 @@ package watch
 
 import (
 	"context"
-	"encoding/json"
 
 	"kontor/internal/model"
+	"kontor/internal/services/jobs"
 )
-
-// noData marks a job as kept over a restart, with nothing beside its key.
-const noData = "{}"
 
 // wanted is what is kept of a search.
 type wanted struct {
@@ -18,14 +15,14 @@ type wanted struct {
 
 // resumes tells the queue how the owner's requests come back after a restart.
 func (s *Service) resumes() {
-	s.queue.Resume(runReleases, func(id string, _ []byte) (func(context.Context) error, error) {
-		return s.releasesRun(id), nil
-	})
-	s.queue.Resume(runSearch, func(_ string, data []byte) (func(context.Context) error, error) {
-		var w wanted
-		if err := json.Unmarshal(data, &w); err != nil {
-			return nil, err
-		}
-		return s.searchRun(searchKey{kind: w.Kind, name: w.Name}), nil
-	})
+	jobs.ResumeData(s.queue, runReleases, s.releasesWork)
+	jobs.ResumeData(s.queue, runSearch, s.searchWork)
+}
+
+func (s *Service) releasesWork(id string, _ struct{}) func(context.Context) error {
+	return s.releasesRun(id)
+}
+
+func (s *Service) searchWork(_ string, w wanted) func(context.Context) error {
+	return s.searchRun(searchKey{kind: w.Kind, name: w.Name})
 }

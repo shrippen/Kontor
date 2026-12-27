@@ -1,0 +1,232 @@
+package library
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"sync"
+
+	"kontor/internal/model"
+)
+
+// A run over many albums outlives a restart: the journal keeps what each album
+// is to get, the history which albums have it. Back after a restart the run
+// takes its number and goes through all of them again; one whose change stands
+// is done. A move keeps its own (move_run.go).
+
+// errNoTasker means tasks came with Data that nobody makes them from.
+var errNoTasker = errors.New("nothing makes these tasks")
+
+// keptRun is a run as the journal keeps it; one of Albums, Discs, Tasks and
+// Back says what it does. Folder and file names are bytes: they need not be
+// UTF-8.
+type keptRun struct {
+	Purpose   Purpose     `json:"purpose"`
+	Run       int64       `json:"run"`
+	Unchanged int         `json:"unchanged,omitempty"`
+	Moved     int         `json:"moved,omitempty"`
+	Movable   [][]byte    `json:"movable,omitempty"`
+	Apart     bool        `json:"apart,omitempty"` // see many.apart
+	Albums    []keptAlbum `json:"albums,omitempty"`
+	Discs     []keptDisc  `json:"discs,omitempty"`
+	Tasks     []keptTask  `json:"tasks,omitempty"`
+	Back      []keptBack  `json:"back,omitempty"`
+}
+
+// keptAlbum is an album of a preview of tags.
+type keptAlbum struct {
+	Folder []byte     `json:"folder"`
+	Stamp  string     `json:"stamp"`
+	Tags   []keptTags `json:"tags"`
+}
+
+type keptTags struct {
+	File []byte     `json:"file"`
+	Tags model.Tags `json:"tags"`
+}
+
+// keptDisc is a preview of loudness; those of one Whole are written together.
+type keptDisc struct {
+	Folder  []byte `json:"folder"`
+	Planned int64  `json:"planned"`
+	Whole   int    `json:"whole"`
+}
+
+// keptTask is a Task of another service.
+type keptTask struct {
+	Folder []byte `json:"folder"`
+	Data   []byte `json:"data"`
+}
+
+// keptBack is a change to take back.
+type keptBack struct {
+	ID     int64  `json:"id"`
+	Folder []byte `json:"folder"`
+}
+
+// made are the changes of a run that stand, by folder, as they were when first
+// asked for: those made before a restart.
+type made func() (map[string]int64, error)
+
+func (s *Service) madeBy(run int64) made {
+	return sync.OnceValues(func() (map[string]int64, error) {
+		stand, err := s.many.log.OfRun(run)
+		out := make(map[string]int64, len(stand))
+		for _, one := range stand {
+			out[one.Folder] = one.ID
+		}
+		return out, err
+	})
+}
+
+// unless does nothing where the change of the folder stands.
+func unless(before made, folder string, do func() error) func() error {
+	return func() error {
+		changes, err := before()
+		if err != nil {
+			return err
+		}
+		if _, done := changes[folder]; done {
+			return nil
+		}
+		return do()
+	}
+}
+
+// tasksOf are the tasks of a run, asked for now or back after a restart.
+func (s *Service) tasksOf(kept keptRun) ([]task, error) {
+	if kept.Back != nil {
+		return s.backTasks(kept)
+	}
+	before := s.madeBy(kept.Run)
+	if kept.Discs != nil {
+		return s.loudTasks(kept, before), nil
+	}
+
+	of := s.taskers[kept.Purpose]
+	if of == nil && len(kept.Tasks) > 0 {
+		return nil, errNoTasker
+	}
+	out := s.albumTasks(kept, before)
+	for _, one := range kept.Tasks {
+		folder := string(one.Folder)
+		do := of(folder, one.Data)
+		out = append(out, task{folder: folder, do: unless(before, folder, func() error { return do(kept.Run) })})
+	}
+	return out, nil
+}
+
+// albumTasks write the albums of a preview of tags.
+func (s *Service) albumTasks(kept keptRun, before made) (out []task) {
+	for _, one := range kept.Albums {
+		album := Planned{Folder: string(one.Folder), stamp: one.Stamp, tags: map[string]model.Tags{}}
+		for _, file := range one.Tags {
+			album.tags[string(file.File)] = file.Tags
+		}
+		out = append(out, task{folder: album.Folder, do: unless(before, album.Folder, func() error { return s.writeOne(album, kept.Run) })})
+	}
+	return out
+}
+
+// albumKept is a previewed album as the journal keeps it.
+func albumKept(one Planned) keptAlbum {
+	out := keptAlbum{Folder: []byte(one.Folder), Stamp: one.stamp}
+	for file, tags := range one.tags {
+		out.Tags = append(out.Tags, keptTags{File: []byte(file), Tags: tags})
+	}
+	return out
+}
+
+// now is what the page shows while the run goes on.
+func (k keptRun) now() Many {
+	out := Many{Purpose: k.Purpose, Run: k.Run, Unchanged: k.Unchanged, Moved: k.Moved}
+	for _, folder := range k.Movable {
+		out.Movable = append(out.Movable, string(folder))
+	}
+	return out
+}
+
+// startKept queues a run that outlives a restart; the caller holds m.mu.
+func (s *Service) startKept(kept keptRun) error {
+	tasks, err := s.tasksOf(kept)
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(kept)
+	if err != nil {
+		return err
+	}
+	return s.startRun(kept.now(), tasks, data)
+}
+
+// comeBack is a run the journal held: it is shown as running again.
+func (s *Service) comeBack(_ string, kept keptRun) func(context.Context) error {
+	tasks, err := s.tasksOf(kept)
+	if err != nil {
+		return func(context.Context) error { return err }
+	}
+
+	s.many.mu.Lock()
+	defer s.many.mu.Unlock()
+	now := kept.now()
+	now.Stage, now.Total = StageRunning, len(tasks)
+	s.many.started(now, tasks)
+	s.many.apart = kept.Apart
+	if kept.Discs != nil {
+		s.showLoud(kept.Discs)
+	}
+	return s.runRun(tasks)
+}
+
+// taskers make the tasks of other services, by why the run is made.
+type taskers map[Purpose]func(folder string, data []byte) func(run int64) error
+
+// UseTasks tells how a Task of another service with Data is made: by it the
+// tasks of a run come back after a restart. Call it before the runs are
+// restored. Without a library (nil) there are no runs.
+func (s *Service) UseTasks(why Purpose, of func(folder string, data []byte) func(run int64) error) {
+	if s == nil {
+		return
+	}
+	if s.taskers == nil {
+		s.taskers = taskers{}
+	}
+	s.taskers[why] = of
+}
+
+// backTasks take back what of the kept changes still stands.
+func (s *Service) backTasks(kept keptRun) ([]task, error) {
+	all, err := s.many.log.OfRun(kept.Run)
+	if err != nil {
+		return nil, err
+	}
+	wanted := map[int64]bool{}
+	for _, one := range kept.Back {
+		wanted[one.ID] = true
+	}
+	stand := slices.DeleteFunc(all, func(c model.Change) bool { return !wanted[c.ID] })
+	ties, err := s.discTies(stand)
+	if err != nil {
+		return nil, err
+	}
+	standing := map[int64]bool{}
+	for _, one := range stand {
+		standing[one.ID] = true
+	}
+
+	tasks := make([]task, 0, len(kept.Back))
+	for _, one := range kept.Back {
+		tie, there := ties[one.ID], standing[one.ID]
+		tasks = append(tasks, task{folder: string(one.Folder), do: func() error {
+			if !there {
+				return nil // taken back before a restart
+			}
+			if err := s.mayBack(tie, one.ID); err != nil {
+				return err
+			}
+			return s.backOne(one.ID)
+		}})
+	}
+	return tasks, nil
+}

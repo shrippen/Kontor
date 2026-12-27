@@ -2,6 +2,7 @@ package books
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"path"
@@ -270,7 +271,7 @@ func (s *Care) askFixes(library string, picks []Pick, how repair) error {
 			now.skip(pick, err)
 			continue
 		}
-		tasks = append(tasks, task{pick: pick, do: func(ctx context.Context) error { return how.do(ctx, lib, run, pick) }})
+		tasks = append(tasks, s.fixTask(lib, how, run, pick))
 	}
 	return s.start(lib, now, tasks)
 }
@@ -288,13 +289,11 @@ func (s *Care) fixable(library string) error {
 
 // start queues a run, whose count begins with now.
 func (s *Care) start(lib *tended, now Fixing, tasks []task) error {
-	job := jobs.Job{Kind: askFix, Key: lib.Name, Run: func(ctx context.Context) error {
-		lib.begun.Store(true)
-		defer lib.begun.Store(false)
-		lib.fixAll(ctx, tasks)
-		s.lookAfter(lib)
-		return nil
-	}}
+	data, err := json.Marshal(keptOf(now, tasks))
+	if err != nil {
+		return err
+	}
+	job := jobs.Job{Kind: askFix, Key: lib.Name, Data: data, Run: s.fixRun(lib, tasks)}
 	before := lib.fixing.next(now) // before the job may count
 	fixes, _ := s.books.queues()
 	if err := fixes.Add(job); err != nil {
@@ -302,6 +301,18 @@ func (s *Care) start(lib *tended, now Fixing, tasks []task) error {
 		return err
 	}
 	return nil
+}
+
+// fixRun is the job of a run in one library. Cut short by the end of the program
+// it says so, and is kept.
+func (s *Care) fixRun(lib *tended, tasks []task) func(context.Context) error {
+	return func(ctx context.Context) error {
+		lib.begun.Store(true)
+		defer lib.begun.Store(false)
+		lib.fixAll(ctx, tasks)
+		s.lookAfter(lib)
+		return ctx.Err()
+	}
 }
 
 // StopFix ends the run of a library after the book it is at.
@@ -549,7 +560,7 @@ func (s *Care) Fixing(library string) (Fixing, error) {
 // no scan waits for it then.
 func (s *Care) AwaitFix(ctx context.Context, library string) {
 	lib := s.tended[library]
-	for s.busy(library) && (lib.begun.Load() || !s.retiringAll()) {
+	for s.busy(library) && !s.books.awaiting.Load() && (lib.begun.Load() || !s.retiringAll()) {
 		select {
 		case <-ctx.Done():
 			return

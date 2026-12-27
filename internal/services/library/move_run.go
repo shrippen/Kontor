@@ -42,7 +42,7 @@ func (s *Service) startMove(run int64) error {
 	if err := s.many.log.SetMoves(items); err != nil {
 		return err
 	}
-	return s.startRun(Many{Purpose: ForMove, Run: run, Unchanged: s.many.now.Unchanged}, s.moveTasks(items))
+	return s.startRun(Many{Purpose: ForMove, Run: run, Unchanged: s.many.now.Unchanged}, s.moveTasks(items), nil)
 }
 
 // moveTasks are what is left of a move. The catalogue is read once for all,
@@ -223,7 +223,7 @@ func (s *Service) AskContinue() error {
 
 	s.many.mu.Lock()
 	defer s.many.mu.Unlock()
-	return s.startRun(Many{Purpose: ForMove, Run: left.Run}, s.moveTasks(items))
+	return s.startRun(Many{Purpose: ForMove, Run: left.Run}, s.moveTasks(items), nil)
 }
 
 // DropUnfinished forgets what is left of the move; what moved stays in the

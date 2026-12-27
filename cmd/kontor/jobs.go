@@ -14,13 +14,21 @@ import (
 
 // The names of the queues that outlive a restart, in the journal.
 const (
-	changesQueue = "changes"
-	followsQueue = "follows"
+	changesQueue  = "changes"
+	followsQueue  = "follows"
+	runsQueue     = "runs"
+	measuresQueue = "measures"
+	wordsQueue    = "words"
+	sweepsQueue   = "sweeps"
+	joinsQueue    = "joins"
+	fixesQueue    = "fixes"
+	checksQueue   = "checks"
 )
 
 // restoreJobs has the owner's requests kept from now on and queues those a
-// restart cut off. Call it after the repair and before anything is served.
-// Read-only, the queue that writes is not served: its jobs stay as they are.
+// restart cut off. Call it after the repair, after the pages are wired and before
+// anything is served. Read-only, the queues that write are not served: their jobs
+// stay as they are.
 func (a *app) restoreJobs() {
 	journal := repos.NewJobs(a.db)
 	restore := func(queue *jobs.Queue, name string) {
@@ -29,10 +37,19 @@ func (a *app) restoreJobs() {
 			slog.Error("restore the jobs", "queue", name, "err", err)
 		}
 	}
+	// Served while read-only too, see work and workBooks.
 	restore(a.follows, followsQueue)
-	if !a.set.ReadOnly {
-		restore(a.queue, changesQueue)
+	restore(a.words, wordsQueue)
+	restore(a.sweeps, sweepsQueue)
+	restore(a.checks, checksQueue)
+	if a.set.ReadOnly {
+		return
 	}
+	restore(a.queue, changesQueue)
+	restore(a.runs, runsQueue)
+	restore(a.measures, measuresQueue)
+	restore(a.joins, joinsQueue)
+	restore(a.fixes, fixesQueue)
 }
 
 // revisedBeat is how often some albums are compared with MusicBrainz.
