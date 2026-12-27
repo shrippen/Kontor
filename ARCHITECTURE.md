@@ -173,8 +173,10 @@ edit, cover, lyrics, moving folders, undo):
   is in `inbox`: it is the same search on a slower beat. The damage check of the library is in
   `library` until `health` exists.
 - `jobs` is only a queue, one job after the other, in memory. A restart keeps of the main queue
-  the owner's preview, store, store all, move, trash, split and search of the inbox, undo, retry
-  and the writing of tags and pictures, and of `watch` its requests; all else is lost. The main one takes
+  the owner's preview, store, store all, move, trash, split and search of the inbox and the voiding
+  of its previews, undo, retry and the writing of tags and pictures, and of `watch` its requests;
+  all else is lost. A kept preview, move, trash or split is dropped if its folder changed since the
+  click. The main one takes
   the owner's requests (preview, store, store all clean ones, move, trash, split, search, recheck,
   tag edit, undo, retry, reading a folder to assign it by hand, and of the page "Bei MusicBrainz eintragen" reading the files, asking
   whether it is there, asking Discogs). Missing: resuming the runs over many albums, lyrics, loudness and audiobooks, locking folders (`services/change` runs

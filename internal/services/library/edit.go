@@ -394,10 +394,15 @@ func (s *Service) AskWrite(folder string, id int64) error {
 // editRun writes a preview of an edit.
 func (s *Service) editRun(folder string, id int64) func(context.Context) error {
 	return func(context.Context) error {
-		// A second click, or a job repeated after a restart, asks for what
-		// is done.
-		if done, err := s.edits.changes.Get(id); err != nil || done.State == model.StateApplied {
+		// A second click, a job repeated after a restart, or one whose change
+		// the repair applied: nothing to write, but what hangs on it may be
+		// left to do.
+		done, err := s.edits.changes.Get(id)
+		if err != nil {
 			return err
+		}
+		if done.State == model.StateApplied {
+			return s.took(folder, id)
 		}
 		if err := s.written(id, s.edits.changes.Apply(id)); err != nil {
 			return err

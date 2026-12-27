@@ -11,6 +11,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/settings"
 )
 
 const keptQueue = "changes"
@@ -109,6 +110,64 @@ func TestWriteOutlivesRestart(t *testing.T) {
 func TestPictureWriteOutlivesRestart(t *testing.T) {
 	w := editing(t)
 	w.library.UsePictures(library.Pictures{Offers: repos.NewOffers(w.db)})
+	planned := w.plannedCover(t)
+
+	queue := w.rewired()
+	held(t, queue, func() error {
+		return w.library.AskPictureWrite(library.AlbumOwner(editFolder), editFolder, planned)
+	})
+	w.outlives(t, planned)
+	if got, err := os.ReadFile(w.path(editFolder + "/cover.png")); err != nil || string(got) != "png" {
+		t.Errorf("%q %v", got, err)
+	}
+}
+
+// A change that the repair at the start applied: the write that comes back has
+// nothing to write, but settles what hangs on it, however often it runs.
+func TestRepairedWriteSettles(t *testing.T) {
+	w, _ := comparing(t, fogEntry(), settings.Tags{})
+	found := w.compared(t, fogID)
+	if err := w.library.AskTake(editFolder, found.Stamp, pickAll(found, "TITLE")); err != nil {
+		t.Fatal(err)
+	}
+	planned := w.settled(t).Planned
+	queue := w.rewired()
+	held(t, queue, func() error { return w.library.AskWrite(editFolder, planned) })
+	if err := w.changes.Apply(planned); err != nil {
+		t.Fatal(err)
+	}
+
+	w.outlives(t, planned)
+	if n, err := w.albums.HiddenRevised(); err != nil || n != 1 {
+		t.Errorf("%d entries settled, %v", n, err)
+	}
+}
+
+// The same for pictures: those offered are forgotten.
+func TestRepairedPictureWrite(t *testing.T) {
+	w := editing(t)
+	offers := repos.NewOffers(w.db)
+	w.library.UsePictures(library.Pictures{Offers: offers})
+	owner := library.AlbumOwner(editFolder)
+	if _, err := offers.Add(owner, model.Offer{Sum: "one", Picture: []byte("png"), Thumb: []byte("png")}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	planned := w.plannedCover(t)
+	queue := w.rewired()
+	held(t, queue, func() error { return w.library.AskPictureWrite(owner, editFolder, planned) })
+	if err := w.changes.Apply(planned); err != nil {
+		t.Fatal(err)
+	}
+
+	w.outlives(t, planned)
+	if left, err := offers.List(owner); err != nil || len(left) != 0 {
+		t.Errorf("offered still: %d, %v", len(left), err)
+	}
+}
+
+// plannedCover previews writing a cover beside the tracks.
+func (w world) plannedCover(t *testing.T) int64 {
+	t.Helper()
 	cover := model.Place{Root: model.RootLibrary, Rel: editFolder + "/cover.png"}
 	swap, err := plan.Swap(plan.Pictures{Title: "Fog", Folder: editFolder, New: []plan.Picture{{Place: cover, Content: "png"}}}, time.Now())
 	if err != nil {
@@ -118,13 +177,5 @@ func TestPictureWriteOutlivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	queue := w.rewired()
-	held(t, queue, func() error {
-		return w.library.AskPictureWrite(library.AlbumOwner(editFolder), editFolder, planned.ID)
-	})
-	w.outlives(t, planned.ID)
-	if got, err := os.ReadFile(w.path(editFolder + "/cover.png")); err != nil || string(got) != "png" {
-		t.Errorf("%q %v", got, err)
-	}
+	return planned.ID
 }

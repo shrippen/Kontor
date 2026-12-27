@@ -3,6 +3,7 @@ package inbox
 import (
 	"context"
 	"maps"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -234,4 +235,92 @@ func TestSplitOutlivesRestart(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The owner clicks, the program ends, and another album takes the name: what
+// was clicked is not done to it, whether the search saw it first or not.
+func TestAsksOfAnotherAlbum(t *testing.T) {
+	cases := map[string]func(t *testing.T, s *Service){
+		"trash": func(t *testing.T, s *Service) {
+			_, _, err := s.AskTrash([]string{"preview/Fog"})
+			must(t, err)
+		},
+		"move": func(t *testing.T, s *Service) {
+			_, _, err := s.AskMoves([]string{"preview/Fog"}, "prepare")
+			must(t, err)
+		},
+		"preview": askedPreview,
+	}
+	for name, give := range cases {
+		for _, first := range []string{"search", "job"} {
+			t.Run(name+"/"+first+" first", func(t *testing.T) {
+				w := fogWorld(t, "preview/Fog", true)
+				s := w.rewired()
+				served(t, s)
+				give(t, s)
+
+				w.replaced(t, "preview/Fog")
+				if first == "search" {
+					must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
+				}
+				before := w.everything(t)
+				s = w.restarted(t)
+				if !maps.Equal(before, w.everything(t)) || w.changed(t) != 0 {
+					t.Errorf("done to the new album: %v", w.everything(t))
+				}
+				// Without a search the row is the old one; the reason shows
+				// all the same.
+				if row, _ := (&waitWorld{Service: s}).shown(t, "preview/Fog"); !row.Dropped {
+					t.Error("no reason shown")
+				}
+			})
+		}
+	}
+}
+
+// replaced puts another album under the name of the folder.
+func (w *waitWorld) replaced(t *testing.T, folder string) {
+	t.Helper()
+	dir := filepath.Join(w.folders[model.RootInbox], folder)
+	must(t, os.RemoveAll(dir))
+	testkit.Audio(t, filepath.Join(dir, "01.flac"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bo"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"Wave"}, "TRACKNUMBER": {"1"}})
+}
+
+// A voiding of previews comes back too: else a preview of the old choice that
+// a kept job plans after the restart could be stored.
+func TestVoidOutlivesRestart(t *testing.T) {
+	w := fogWorld(t, "preview/Fog", true)
+	s := w.rewired()
+	served(t, s)
+	askedPreview(t, s)
+	must(t, s.reassigned("preview/Fog"))
+
+	s = w.restarted(t)
+	planned, err := w.changes.Planned("preview/Fog")
+	must(t, err)
+	if void, err := s.voided("preview/Fog", planned.ID); err != nil || !void || planned.ID == 0 {
+		t.Errorf("preview %d not void: %v", planned.ID, err)
+	}
+}
+
+// A split of a folder whose files were replaced since, with the same names and
+// albums, is not carried out.
+func TestSplitOfOtherFiles(t *testing.T) {
+	w := newMix(t)
+	queue := jobs.New()
+	queue.Keep(keptQueue, repos.NewJobs(w.db))
+	s := newService(w.folders, nil, nil, w.Service.changes, w.matches, w.albums, w.rules, queue)
+	served(t, s)
+	found, err := w.matches.All()
+	must(t, err)
+	must(t, s.AskSplit(mix, w.seen(found[mix])))
+
+	w.audio(t, "01.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "ARTIST": {"Ann"}, "TITLE": {"Another, longer title"}})
+	w.search(t)
+	before := testkit.Tree(t, w.folders[model.RootInbox])
+	world := &waitWorld{Service: w.Service, folders: w.folders, matches: w.matches, db: w.db}
+	world.restarted(t)
+	if !maps.Equal(before, testkit.Tree(t, w.folders[model.RootInbox])) {
+		t.Errorf("the other files were split: %v", testkit.Tree(t, w.folders[model.RootInbox]))
+	}
 }

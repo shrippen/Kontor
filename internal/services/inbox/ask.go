@@ -49,6 +49,7 @@ type ask struct {
 	mode            prepare.PreviewMode // of askPreview
 	seen            string              // of askSplit: Splitting.Seen
 	old             string              // of PreviewReplace and PreviewJoin: the album the owner saw
+	since           *stamp              // of a kept guardedAsks: the folder at the click; else nil
 }
 
 // Writes says whether albums can be stored now: the queue is served, which
@@ -166,7 +167,12 @@ func previewOf(planned model.Change) model.Preview {
 
 // enqueue hands the ask to the queue; a failure is handled as in a pass.
 func (s *Service) enqueue(a ask) error {
-	data, err := a.data()
+	since, err := s.clicked(a)
+	if err != nil {
+		return err
+	}
+	s.dropped.Delete(a.folder)
+	data, err := a.data(since)
 	if err != nil {
 		return err
 	}
@@ -190,7 +196,7 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 		return err
 	}
 	current, err := s.holding(ctx)
-	if err != nil {
+	if err != nil || s.replaced(a, current) {
 		return err
 	}
 	// A search is stored only once its folder was quiet (refresh), and a

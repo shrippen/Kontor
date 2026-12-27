@@ -3,6 +3,7 @@ package i18n
 import (
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -19,6 +20,15 @@ func TestPick(t *testing.T) {
 	for header, want := range map[string]Lang{"en-GB,en;q=0.9": english, "fr, de;q=0.5": German, "": German, "fr": German} {
 		if got := Pick(header); got != want {
 			t.Errorf("%q: %s, want %s", header, got, want)
+		}
+	}
+}
+
+// Requests are kept over a restart; the inbox must not say they are gone.
+func TestRequestsOutliveRestart(t *testing.T) {
+	for lang, gone := range map[Lang]string{German: "sind sie weg", english: "they are gone"} {
+		if text := T(lang, "inbox.readonly"); strings.Contains(text, gone) {
+			t.Errorf("%s: says %q", lang, gone)
 		}
 	}
 }

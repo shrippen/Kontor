@@ -241,14 +241,12 @@ func (q *Queue) run(serving context.Context, job *asked) {
 	defer cancel()
 	defer context.AfterFunc(job.ctx, cancel)()
 
-	q.try(job)
+	ending := q.try(serving, job)
 	err := job.Run(ctx)
 	// Cut short by the end of the program, it comes back with the next start.
 	// Its row goes before it counts as over.
-	if err == nil || serving.Err() == nil {
+	if ended := ending(); err == nil || !ended {
 		q.forget(job)
-	} else {
-		q.untry(job)
 	}
 	if ctx.Err() != nil || job.ctx.Err() != nil {
 		err = nil // cut short by Stop or the end of the program: no failure of the job

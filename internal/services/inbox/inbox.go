@@ -34,6 +34,7 @@ type Service struct {
 	misread   misread                    // the folders whose cover could not be read
 	orders    orders                     // what one order for all still has to store
 	fulls     atomic.Int64               // see Fulls
+	dropped   sync.Map                   // folders whose kept ask was not done, see replaced
 }
 
 // New returns the service.
