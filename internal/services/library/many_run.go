@@ -69,7 +69,6 @@ func (s *Service) AskTasks(why Purpose, tasks []Task) error {
 
 	m.queue.Stop(askPlan, "")
 	m.plans++
-	m.rest = nil
 	if slices.ContainsFunc(tasks, func(one Task) bool { return one.Data == nil }) {
 		return s.startRun(Many{Purpose: why, Run: run}, tasksFor(tasks, run), nil)
 	}

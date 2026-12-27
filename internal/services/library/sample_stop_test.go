@@ -166,6 +166,24 @@ func TestLoudKeepsOtherRest(t *testing.T) {
 	}
 }
 
+// So does a run of tasks, such as lyrics beside the tracks.
+func TestTasksKeepRest(t *testing.T) {
+	w, _ := seven(t)
+	cuttable(t, w.runs(t))
+	if err := w.library.AskSample(w.wishMood(t).ID); err != nil {
+		t.Fatal(err)
+	}
+	left := w.runDone(t, library.StageDone).Remaining
+
+	task := library.Task{Folder: "Ann/A", Do: func(int64) error { return nil }}
+	if err := w.library.AskTasks(library.ForWords, []library.Task{task}); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.runDone(t, library.StageDone).Remaining; got != left || got.Albums == 0 {
+		t.Errorf("%+v, were %+v", got, left)
+	}
+}
+
 // The number of a preview is not that of one before a restart: an old page
 // writes nothing.
 func TestPreviewAfterRestart(t *testing.T) {
