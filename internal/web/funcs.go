@@ -69,6 +69,7 @@ var funcs = template.FuncMap{
 	"compareError": compareError,
 	"editError":    editError,
 	"wrongEnding":  wrongEnding,
+	"keptText":     keptText,
 	"tagLabel":     tagLabel,
 	"shelfURL":     shelfPath,
 	"careURL":      carePath,

@@ -58,7 +58,7 @@ func (r *Matches) SetMisnamed(folder string, misnamed []model.Misnamed) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec("UPDATE matches SET misnamed = ? WHERE folder = ? AND misnamed IN ('', 'null')", string(data), folder)
+	_, err = r.db.Exec("UPDATE matches SET misnamed = ? WHERE folder = ? AND CAST(misnamed AS TEXT) IN ('', 'null')", string(data), folder)
 	return err
 }
 

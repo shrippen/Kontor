@@ -617,7 +617,7 @@ inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet
 inbox.queued: Kontor ist dran.
 inbox.ending: "Falsche Dateiendung: %s"
-inbox.ending.hint: "auto lagert diesen Ordner nicht ein. Beim Einlagern bekommen die Dateien die richtige Endung, wo Kontor sie dann noch liest; im Eingang behalten sie ihren Namen."
+inbox.ending.hint: "auto lagert diesen Ordner nicht ein. Beim Einlagern bekommen die Dateien die richtige Endung; im Eingang behalten sie ihren Namen. Geht das bei einer Datei nicht, lässt sich der Ordner nicht einlagern."
 inbox.damaged: "Beschädigte Dateien: %s"
 inbox.damaged.hint: "auto lagert diesen Ordner nicht ein. Lade die Dateien am besten neu; von Hand kannst du ihn trotzdem einlagern."
 inbox.damaged.cut: "das Ende fehlt (bei MP3 kann es auch nur der letzte Bruchteil einer Sekunde sein)"
@@ -778,7 +778,7 @@ hint.tracks.text: "Das Album hat weniger Titel, als die Tags zählen. Vorschlag:
 hint.unreadable: Dateien nicht lesbar
 hint.unreadable.text: "Mindestens ein Titel lässt sich nicht lesen. Vorschlag: die Datei prüfen oder neu holen."
 hint.ending: Falsche Dateiendung
-hint.ending.text: "Der Inhalt einer Datei ist ein anderes Format, als ihr Name sagt, etwa FLAC mit der Endung .mp3. Vorschlag: nur die Endung berichtigen; Tags und Ton bleiben. Tags schreibt Kontor vorher nicht."
+hint.ending.text: "Der Inhalt einer Datei ist ein anderes Format, als ihr Name sagt, etwa FLAC mit der Endung .mp3. Vorschlag: nur die Endung berichtigen; Tags und Ton bleiben. Tags schreibt Kontor in keine falsch benannte Datei."
 hint.damaged: Beschädigte Dateien
 hint.damaged.text: "Bei mindestens einem Titel fehlt Ton oder ist verändert, oder die Datei lässt sich nicht lesen. Vorschlag: die Datei neu holen. Bei M4A, M4B und WAV fällt nur ein fehlendes Ende auf; andere Formate als FLAC, MP3, Ogg, Opus, M4A, M4B und WAV prüft Kontor nicht."
 hint.fake: Vermutlich aus MP3 oder AAC
@@ -2030,6 +2030,8 @@ ending.none: In diesem Album passt jede Endung zum Inhalt.
 ending.unread: "bleibt: Kontor liest diese Endung nicht"
 ending.hidden: "bleibt: mit der richtigen Endung läse Kontor nicht alle Tags"
 ending.long: "Nichts umbenannt: Der neue Name von %s wäre zu lang."
+edit.kept.hidden: "%s heißt %s, enthält aber %s, und mit der richtigen Endung gingen Tags verloren. Kontor schreibt nicht hinein; wandle die Datei mit einem anderen Programm um oder entferne das fremde Tag."
+edit.kept.unread: "%s heißt %s, enthält aber %s, und Kontor liest diese Endung nicht. Kontor schreibt nicht hinein; wandle die Datei mit einem anderen Programm um."
 edit.ending: "Die Endung einer Datei passt nicht zum Inhalt. Berichtige sie zuerst."
 ending.taken: "Nichts umbenannt: %s gibt es in diesem Ordner schon."
 ending.navidrome: "Navidrome kann dabei Wiedergabezahlen, Wertungen und Einträge in Playlists dieser Titel verlieren. Sichere vorher seine Datenbank."

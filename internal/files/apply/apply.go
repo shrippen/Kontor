@@ -474,12 +474,11 @@ func prepare(from, half string, tags model.Tags, images model.ImageAction, other
 	}
 
 	// TagLib writes the format of the name: into another it must not.
-	written, linked, err := scan.Named(half)
+	format, err := scan.Format(half)
 	if err != nil {
 		return err
 	}
-	linked()
-	if written != half {
+	if !format.Fits(half) {
 		return fmt.Errorf("%w: %s", ErrEnding, strings.TrimPrefix(filepath.Base(half), model.OwnPrefix))
 	}
 	// Reading goes by the name too, and from may have a wrong one.

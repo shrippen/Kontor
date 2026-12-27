@@ -69,7 +69,7 @@ func misnamed(abs string) (model.FileFormat, error) {
 }
 
 // readsWorse says whether TagLib finds less under the ending of the format than
-// under the name the file has: a field is gone, or it cannot read the sound.
+// under the name the file has: a field or picture is gone, or it cannot read the sound.
 // Tags in front of the sound or behind it, which only the reader of the old
 // name knows, do that.
 func readsWorse(abs string, format model.FileFormat) (bool, error) {
@@ -88,7 +88,8 @@ func readsWorse(abs string, format model.FileFormat) (bool, error) {
 		return true, nil
 	}
 	// What cannot be read by the old name cannot be lost.
-	if old, err := taglib.ReadProperties(abs); err == nil && old.Length > 0 && now.Length == 0 {
+	old, err := taglib.ReadProperties(abs)
+	if err == nil && (old.Length > 0 && now.Length == 0 || len(old.Images) > len(now.Images)) {
 		return true, nil
 	}
 	before, err := taglib.ReadTags(abs)

@@ -1,6 +1,26 @@
 package inbox
 
-import "strings"
+import (
+	"strings"
+
+	"kontor/internal/model"
+	"kontor/internal/services/change"
+)
+
+// keptProblem begins the problem of a folder with a misnamed file that keeps
+// its name and takes no tags; format and file follow: "mp4+hidden/01.mp3".
+const keptProblem = "keeps its ending: "
+
+// Kept names the file whose ending keeps the folder from being imported, or nil.
+func (r Result) Kept() *change.KeptError {
+	rest, ok := strings.CutPrefix(r.Problem, keptProblem)
+	if !ok {
+		return nil
+	}
+	// A format holds no slash.
+	format, file, _ := strings.Cut(rest, "/")
+	return &change.KeptError{File: file, Format: model.FileFormat(format)}
+}
 
 // unfitProblem begins the problem of a folder with a file that writing would
 // lose a tag of; file and tag follow: "01.m4a/MOOD:2".

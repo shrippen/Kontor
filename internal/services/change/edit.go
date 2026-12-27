@@ -3,6 +3,7 @@ package change
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -32,23 +33,29 @@ func (s *Service) fits(change model.Change) error {
 	return nil
 }
 
-// endingsFit refuses to write tags or pictures into a file of the library
-// whose extension names another format: the copy would be written as that one.
+// endingsFit refuses to write tags or pictures into a misnamed file: TagLib
+// would write them as the format of its name. An import that gives it the
+// ending of its content writes it as that.
 func (s *Service) endingsFit(change model.Change) error {
-	if change.Kind != model.ChangeEdit && change.Kind != model.ChangePicture {
-		return nil
-	}
 	for _, step := range change.Steps {
-		if step.Kind != model.StepCopy {
+		place, writes := s.tried(change.Kind, step)
+		if !writes {
 			continue
 		}
-		format, err := scan.Misnamed(s.folders, step.To)
+		format, err := scan.Misnamed(s.folders, place)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue // the check of the files tells
+		}
 		if err != nil {
 			return err
 		}
-		if format != model.FormatUnknown && !format.Hidden() {
-			return fmt.Errorf("%w: %s", ErrEnding, path.Base(step.To.Rel))
+		if format.Fits(step.To.Rel) {
+			continue
 		}
+		if format.Renamable() {
+			return fmt.Errorf("%w: %s", ErrEnding, path.Base(place.Rel))
+		}
+		return &KeptError{File: path.Base(place.Rel), Format: format}
 	}
 	return nil
 }
@@ -130,3 +137,18 @@ func (s *Service) PlannedPictures(folder string) (model.Change, error) {
 	}
 	return s.changes.Get(id)
 }
+
+// KeptError means tags would have to go into a misnamed file that keeps its
+// name: TagLib would write them as the format of that name and spoil it.
+type KeptError struct {
+	File   string
+	Format model.FileFormat
+}
+
+func (e *KeptError) Error() string {
+	return fmt.Sprintf("%s holds %s but has to keep its name: Kontor does not write into it", e.File, e.Format.Label())
+}
+
+func (e *KeptError) Unwrap() error { return errKept }
+
+var errKept = model.Unavailable("a misnamed file that keeps its name takes no tags")

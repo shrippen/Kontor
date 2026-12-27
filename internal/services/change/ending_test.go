@@ -126,3 +126,41 @@ func TestEditMisnamed(t *testing.T) {
 		t.Errorf("preview of an edit: %v", err)
 	}
 }
+
+// hiding lays an M4A with an ID3v1 tag at its end, called ".mp3", into an
+// album. A tag written into it would be put in front and spoil it.
+func (w world) hiding(t *testing.T) (model.Track, string) {
+	t.Helper()
+	real := w.path(model.Place{Root: model.RootLibrary, Rel: "Ann/Fog/1.m4a"})
+	testkit.Audio(t, real, model.Tags{"TITLE": {"old"}})
+	data, err := os.ReadFile(real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v1 := make([]byte, 128)
+	copy(v1, "TAGOld")
+	place := model.Place{Root: model.RootLibrary, Rel: "Ann/Fog/1.mp3"}
+	if err := errors.Join(os.Remove(real), os.WriteFile(w.path(place), append(data, v1...), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	return model.Track{Place: place, Tags: model.Tags{"TITLE": {"old"}}}, w.sum(t, place)
+}
+
+// No tags and no pictures are written into it, and the preview says so.
+func TestWriteKeptName(t *testing.T) {
+	w := newWorld(t)
+	track, sum := w.hiding(t)
+	before := w.exact(t)
+
+	edit, err := plan.Edit("Fog", "Ann/Fog", []plan.Wish{{Track: track, Sum: sum, Tags: model.Tags{"TITLE": {"new"}}}}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := new(change.KeptError)
+	if _, err := w.good().Preview(edit, model.OriginOwner); !errors.As(err, &kept) || errors.Is(err, change.ErrEnding) {
+		t.Errorf("preview of an edit: %v", err)
+	}
+	if got := w.exact(t); !maps.Equal(got, before) {
+		t.Errorf("files changed: %v", got)
+	}
+}

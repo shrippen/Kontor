@@ -53,10 +53,6 @@ func check(abs string) (model.Damage, error) {
 		return model.Whole, err
 	}
 	// A FLAC called ".mp3" is no broken MP3.
-	// The check of MP4 cannot look past a tag in front.
-	if format.Hidden() && format.Ext() == mp4Ext && start > 0 {
-		return model.Whole, nil
-	}
 	if format != model.FormatUnknown {
 		ext = format.Ext()
 	}
@@ -67,16 +63,13 @@ func check(abs string) (model.Damage, error) {
 		return checkMP3(f, start, info.Size())
 	case ".ogg", ".opus":
 		return checkOgg(f, start)
-	case mp4Ext, ".m4b":
-		return checkMP4(f, info.Size())
+	case ".m4a", ".m4b":
+		return checkMP4(f, start, info.Size())
 	case ".wav":
 		return checkWAV(f, start, info.Size())
 	}
 	return model.Whole, nil
 }
-
-// mp4Ext is the ending a misnamed MP4 gets.
-const mp4Ext = ".m4a"
 
 // Check tells whether the sound of one file is whole, and which file that
 // was. A file written to meanwhile is an error: nothing is known of it. One
@@ -128,7 +121,7 @@ func afterID3(f *os.File) (int64, error) {
 
 // checkMP4 walks the boxes: length, name, content. The last must end where
 // the file does, and the index (moov) and the sound (mdat) must be there.
-func checkMP4(f *os.File, size int64) (model.Damage, error) {
+func checkMP4(f *os.File, start, size int64) (model.Damage, error) {
 	// ID3v1 tags behind the last box are none.
 	tail := make([]byte, 3)
 	if n := size - id3v1Size; n > 0 {
@@ -141,12 +134,12 @@ func checkMP4(f *os.File, size int64) (model.Damage, error) {
 	}
 
 	seen := map[string]bool{}
-	for at := int64(0); at < size; {
+	for at := start; at < size; {
 		name, long, err := mp4Box(f, at, size)
 		if err != nil {
 			return cutOr(err)
 		}
-		if at == 0 && name != "ftyp" {
+		if at == start && name != "ftyp" {
 			return model.Alien, nil
 		}
 		if long < 8 {

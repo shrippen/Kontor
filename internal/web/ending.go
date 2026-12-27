@@ -4,9 +4,11 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strconv"
 
+	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
 	"kontor/internal/services/library"
@@ -25,6 +27,15 @@ type endingData struct {
 
 // wrongEnding says whether writing was refused for a wrong ending.
 func wrongEnding(err error) bool { return errors.Is(err, change.ErrEnding) }
+
+// keptText says why nothing is written into a file that keeps its name.
+func keptText(lang i18n.Lang, m model.Misnamed) string {
+	key := "edit.kept.unread"
+	if m.Format.Hidden() {
+		key = "edit.kept.hidden"
+	}
+	return i18n.T(lang, key, m.File, path.Ext(m.File), m.Format.Label())
+}
 
 // endingURL is the page of an album.
 func endingURL(folder string) string {

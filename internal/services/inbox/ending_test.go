@@ -2,16 +2,17 @@ package inbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"slices"
-	"strings"
 	"testing"
 
 	"go.senan.xyz/taglib"
 
 	"kontor/internal/model"
+	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
 
@@ -79,8 +80,8 @@ func TestEndingsOfOldSearch(t *testing.T) {
 	}
 }
 
-// An M4A behind an ID3 tag is read and taken in under the name it has: under
-// ".m4a" its tags could be neither read nor written (#288).
+// An M4A behind an ID3 tag keeps its name, so it cannot be taken in: its tags
+// would spoil it (#288). auto waits, the preview says why, nothing is changed.
 func TestImportBehindID3(t *testing.T) {
 	w := mixedWorld(t)
 	last := w.inInbox("auto/Mix/12.flac")
@@ -97,20 +98,37 @@ func TestImportBehindID3(t *testing.T) {
 	must(t, os.WriteFile(mp3, append(front[:model.ID3Size(front)], sound...), 0o644))
 	w.passes(t, 2)
 
-	p, err := w.Preview(context.Background(), "auto/Mix", foggy, model.OriginOwner)
-	must(t, err)
-	at := slices.IndexFunc(p.Change.Steps, func(s model.Step) bool { return s.Kind == model.StepCopy && s.From.Rel == "auto/Mix/12.mp3" })
-	if at < 0 {
-		t.Fatalf("no copy of the file: %+v", p.Change.Steps)
+	before := testkit.Tree(t, w.folders[model.RootInbox])
+	row := w.rowOf(t, "auto/Mix")
+	if w.audioIn(t) != 0 || !slices.Contains(row.Warnings(), WarnEnding) {
+		t.Fatalf("%d imported, warnings %v", w.audioIn(t), row.Warnings())
 	}
-	to := p.Change.Steps[at].To
-	if !strings.HasSuffix(to.Rel, ".mp3") {
-		t.Errorf("renamed: %s", to.Rel)
+
+	_, err = w.Preview(context.Background(), "auto/Mix", foggy, model.OriginOwner)
+	kept := new(change.KeptError)
+	if !errors.As(err, &kept) || kept.File != "12.mp3" {
+		t.Fatalf("preview: %v", err)
 	}
-	must(t, w.changes.Apply(p.Change.ID))
-	got, err := taglib.ReadTags(w.folders[model.RootLibrary] + "/" + to.Rel)
-	must(t, err)
-	if fmt.Sprint(got["MUSICBRAINZ_ALBUMID"]) != "["+foggy+"]" {
-		t.Errorf("%v", got)
+	must(t, w.outcome(context.Background(), row.Found, workPreview, err, retryNever))
+	if got := w.rowOf(t, "auto/Mix").Kept(); got == nil || got.File != "12.mp3" || got.Format != kept.Format {
+		t.Errorf("kept %v of %q", got, w.rowOf(t, "auto/Mix").Problem)
+	}
+	if got := testkit.Tree(t, w.folders[model.RootInbox]); !maps.Equal(got, before) || w.audioIn(t) != 0 {
+		t.Error("files changed")
+	}
+}
+
+// A row stored without a look at the endings gets one by the next passes.
+func TestEndingsStoredAsNil(t *testing.T) {
+	w := mixedWorld(t)
+	must(t, os.Rename(w.inInbox("auto/Mix/12.flac"), w.inInbox("auto/Mix/12.mp3")))
+	w.passes(t, 2)
+	row := w.rowOf(t, "auto/Mix").Found
+	row.Misnamed = nil
+	must(t, w.matches.Set(row))
+
+	w.passes(t, 2)
+	if got := w.rowOf(t, "auto/Mix").Misnamed; len(got) != 1 {
+		t.Errorf("misnamed %v", got)
 	}
 }

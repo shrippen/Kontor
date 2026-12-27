@@ -295,3 +295,37 @@ func TestFormatManyID3(t *testing.T) {
 		}
 	}
 }
+
+// covered is an ID3v2.4 tag that holds nothing but a front cover.
+func covered(t *testing.T) []byte {
+	body := append([]byte("\x00image/jpeg\x00\x03\x00"), testkit.Cover(t)...)
+	frame := append([]byte{'A', 'P', 'I', 'C', 0, 0, byte(len(body) >> 7), byte(len(body) & 0x7f), 0, 0}, body...)
+	head := []byte{'I', 'D', '3', 4, 0, 0, 0, 0, byte(len(frame) >> 7), byte(len(frame) & 0x7f)}
+	return append(head, frame...)
+}
+
+// A cover only the reader of the old name finds keeps the file its name.
+func TestReadBehindCover(t *testing.T) {
+	for _, ext := range []string{".flac", ".ogg", ".opus"} {
+		track, _ := readAs(t, "1.mp3", append(covered(t), sample(t, ext)...))
+		if track.Pictures != 1 || track.Ending() != ".mp3" {
+			t.Errorf("%s: %d pictures, %q %q", ext, track.Pictures, track.Actual, track.Ending())
+		}
+	}
+}
+
+// A cut MP4 behind an ID3 tag is told, a whole one is not.
+func TestDamageBehindID3(t *testing.T) {
+	m4a := sample(t, ".m4a")
+	for want, data := range map[model.Damage][]byte{
+		model.Whole: append(titled(), m4a...),
+		model.Cut:   append(titled(), m4a[:len(m4a)*2/3]...),
+	} {
+		_, file := readAs(t, "1.mp3", data)
+		folders := files.Folders{model.RootLibrary: filepath.Dir(file)}
+		got, _, err := scan.Check(folders, model.Place{Root: model.RootLibrary, Rel: "1.mp3"})
+		if got != want || err != nil {
+			t.Errorf("%q %v, want %q", got, err, want)
+		}
+	}
+}

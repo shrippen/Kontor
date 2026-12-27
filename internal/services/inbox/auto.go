@@ -299,6 +299,9 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 	if unfit, ok := errors.AsType[*change.UnfitError](err); ok && unfit.Tag != "" {
 		f.Problem = unfitProblem + unfit.File + "/" + unfit.Tag
 	}
+	if kept, ok := errors.AsType[*change.KeptError](err); ok {
+		f.Problem = keptProblem + string(kept.Format) + "/" + kept.File
+	}
 	if taken := new(change.TakenError); errors.As(err, &taken) {
 		f.Existing = taken.Folder
 	}
