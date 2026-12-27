@@ -322,6 +322,20 @@ func TestOnceADay(t *testing.T) {
 	p.at(day(32, 8, 0), 2)
 }
 
+// A clock that lags at the start, and is set right soon, moves no mark: the
+// same day would have a second report.
+func TestClockBehind(t *testing.T) {
+	p := newPost(t, model.ReportDaily)
+	p.at(day(29, 8, 0), 1)
+	p.restart(model.ReportDaily)
+	p.at(day(1, 0, 0), 1)
+	p.at(day(1, 0, 5), 1)
+	if err := p.Measure(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p.at(day(29, 9, 0), 1)
+}
+
 // A mark ahead of the clock, which was wrong, does not silence the report.
 func TestClockAhead(t *testing.T) {
 	p := newPost(t, model.ReportDaily)

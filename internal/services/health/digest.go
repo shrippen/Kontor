@@ -29,6 +29,9 @@ const (
 	// reportWait is how long after a start the report waits for the disks to be
 	// measured; longer than cmd/kontor waits for the first copy of the database.
 	reportWait = 15 * time.Minute
+	// clockWait is how long a mark must lie ahead before it counts as wrong: a
+	// clock that lags at the start is set right sooner.
+	clockWait = time.Hour
 	// reportNames is how many a list names; the rest are only counted.
 	reportNames = 10
 	// reportLang is that of all messages: no browser asks for them.
@@ -66,12 +69,15 @@ func (s *Service) Tell(ctx context.Context) error {
 		return err
 	}
 	end := now.Add(-reportLag)
+	if mark, err = s.rightMark(mark, now); err != nil {
+		return err
+	}
 	switch {
 	case s.Every == "" && !mark.IsZero():
 		return s.Store.SetNote(reportMark, 0) // switched on again, it begins then
 	case s.Every == "":
 		return nil
-	case mark.IsZero(), mark.After(now): // the latter: the clock was wrong
+	case mark.IsZero():
 		return s.Store.SetNote(reportMark, end.Unix())
 	case now.Before(s.due(mark, now)):
 		return nil
@@ -92,6 +98,24 @@ func (s *Service) Tell(ctx context.Context) error {
 	}
 	s.unnoted = now
 	return s.note()
+}
+
+// rightMark moves a mark that stays ahead of the clock back to when that was
+// first seen: it was set while the clock was wrong. Until then it is left, and
+// no report is due.
+func (s *Service) rightMark(mark, now time.Time) (time.Time, error) {
+	if !mark.After(now) {
+		s.ahead = time.Time{}
+		return mark, nil
+	}
+	if s.ahead.IsZero() {
+		s.ahead = now
+	}
+	if now.Sub(s.ahead) < clockWait {
+		return mark, nil
+	}
+	mark = s.ahead.Add(-reportLag)
+	return mark, s.Store.SetNote(reportMark, mark.Unix())
 }
 
 // note keeps that the report of the time in unnoted went. Until that is

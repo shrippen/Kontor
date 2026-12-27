@@ -113,6 +113,7 @@ type Service struct {
 
 	// Of the report; only Tell uses them.
 	began   time.Time // first call
+	ahead   time.Time // since when the mark lies ahead of the clock
 	tried   time.Time // of the last try to send
 	unnoted time.Time // of a report that went and is yet to be noted
 }
