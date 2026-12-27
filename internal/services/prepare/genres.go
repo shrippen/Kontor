@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 
@@ -26,10 +25,6 @@ const soundtrack = "soundtrack"
 
 // manyArtists are album artists that are no artist, in lower case.
 var manyArtists = []string{"various artists", "various", soundtrack}
-
-// oneGenre are the formats that get a single genre: TagLib reads several
-// back in another order, and the import would be refused.
-var oneGenre = []string{".wma"}
 
 // classify adds genres to the wishes of the tracks without one, as the
 // owner's rules allow: one question for the album, the same answer for all.
@@ -67,12 +62,14 @@ func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshn
 		slog.Warn("importing without genres", "artist", artist, "album", album, "err", err)
 		return nil
 	}
+	// Before one is picked for a format that takes only one.
+	genres = p.rules.Tags.Genres(genres)
 	if len(genres) == 0 {
 		return nil
 	}
 	for _, i := range lacking {
 		found := genres
-		if slices.Contains(oneGenre, strings.ToLower(path.Ext(wishes[i].Track.Place.Rel))) {
+		if plan.OneGenre(wishes[i].Track.Place.Rel) {
 			found = genres[:1]
 		}
 		maps.Copy(wishes[i].Tags, p.rules.Tags.Only(wishes[i].Track.Tags, model.Tags{model.TagGenre: found}))
