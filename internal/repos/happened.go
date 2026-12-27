@@ -8,57 +8,115 @@ import (
 	"kontor/internal/model"
 )
 
+// What a folder came to in a time, for the report.
+type cameAs int
+
+const (
+	cameNothing cameAs = iota // taken back
+	cameFailed
+	cameNew
+	cameCompleted // got its lacking tracks
+	cameReplaced  // took the place of one that was there
+)
+
+// outcome is the last one of a folder; folders of different libraries are
+// different ones.
+type outcome struct {
+	name string
+	as   cameAs
+}
+
+// shelf is a folder and what was done there: a change that failed after an
+// import leaves that as it is.
+type shelf struct {
+	library, folder string
+	imported        bool
+}
+
 // Happened names what came in and what failed from one time until before
-// another, in all libraries, each folder once. An import taken back since is
-// not named.
+// another, in all libraries, the imports of a folder once by what came of them last. One
+// taken back since is not named.
 func (r *Changes) Happened(from, to time.Time) (out model.Happened, err error) {
-	rows, err := r.db.Query(`SELECT c.library, c.state, c.folder, c.title,
+	rows, err := r.db.Query(`SELECT c.library, c.kind = ?7, c.state, c.folder, c.title, c.replaces, c.joins,
 			coalesce(a.artist, b.authors, ''), coalesce(a.title, b.title, '')
 		FROM changes c
 		LEFT JOIN albums a ON c.library = ?1 AND a.folder = c.folder
 		LEFT JOIN books b ON c.library <> ?1 AND b.library = c.library AND b.folder = c.folder
-		WHERE c.ended > 0 AND c.ended >= ?2 AND c.ended < ?3 AND (c.state = ?4 OR c.state = ?5 AND c.kind = ?6)
+		WHERE c.ended > 0 AND c.ended >= ?2 AND c.ended < ?3 AND (c.state = ?4 OR c.state IN (?5, ?6) AND c.kind = ?7)
 		ORDER BY c.ended, c.id`,
-		model.MusicLibrary, from.Unix(), to.Unix(), model.StateFailed, model.StateApplied, model.ChangeImport)
+		model.MusicLibrary, from.Unix(), to.Unix(), model.StateFailed, model.StateApplied, model.StateUndone, model.ChangeImport)
 	if err != nil {
 		return out, err
 	}
 	defer rows.Close()
 
-	type one struct {
-		library, folder string
-		state           model.ChangeState
-	}
-	seen := map[one]bool{}
+	var order []shelf
+	last := map[shelf]outcome{}
 	for rows.Next() {
-		var key one
-		var title, by, name string
-		if err := rows.Scan(&key.library, &key.state, &key.folder, &title, &by, &name); err != nil {
+		var at shelf
+		var state model.ChangeState
+		var title, replaces, joins, by, name string
+		if err := rows.Scan(&at.library, &at.imported, &state, &at.folder, &title, &replaces, &joins, &by, &name); err != nil {
 			return out, err
 		}
-		if seen[key] {
+
+		before, seen := last[at]
+		now := outcome{as: cameOf(state, replaces, joins)}
+		// Taking back one import leaves what another brought; what is new stays
+		// new though completed or replaced since.
+		if now.as == cameNothing && before.as != cameFailed || now.as > cameNew && before.as == cameNew {
 			continue
 		}
-		seen[key] = true
+		if !seen {
+			order = append(order, at)
+		}
 
 		// Not in the catalogue: the title of the change, which of an inbox
 		// folder is its path.
-		if title == key.folder {
+		if title == at.folder {
 			title = path.Base(title)
 		}
 		if name != "" && by != "" {
 			name = by + " – " + name
 		}
-		name = model.OneLine(cmp.Or(name, title))
-
-		switch {
-		case key.state == model.StateFailed:
-			out.Failed = append(out.Failed, name)
-		case key.library == model.MusicLibrary:
-			out.Albums = append(out.Albums, name)
-		default:
-			out.Books = append(out.Books, name)
-		}
+		now.name = model.OneLine(cmp.Or(name, title))
+		last[at] = now
+	}
+	for _, at := range order {
+		list(&out, at.library, last[at])
 	}
 	return out, rows.Err()
+}
+
+// cameOf is what an import or a failed change came to.
+func cameOf(state model.ChangeState, replaces, joins string) cameAs {
+	switch {
+	case state == model.StateFailed:
+		return cameFailed
+	case state == model.StateUndone:
+		return cameNothing
+	case joins != "":
+		return cameCompleted
+	case replaces != "":
+		return cameReplaced
+	}
+	return cameNew
+}
+
+// list adds an outcome to the names of its kind.
+func list(out *model.Happened, library string, one outcome) {
+	to := &out.Albums
+	switch {
+	case one.as == cameNothing:
+		return
+	case one.as == cameFailed:
+		to = &out.Failed
+	case library != model.MusicLibrary:
+		to = &out.Books
+	case one.as == cameCompleted:
+		to = &out.Completed
+	case one.as == cameReplaced:
+		to = &out.Replaced
+	}
+	*to = append(*to, one.name)
 }

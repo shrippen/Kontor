@@ -25,6 +25,8 @@ func (s *Service) Measure(ctx context.Context) error {
 		return ctx.Err()
 	}
 
+	defer s.measured.Store(true)
+
 	var places []model.HealthPlace
 	var errs []error
 	for _, p := range s.Places {

@@ -1,6 +1,7 @@
 package repos_test
 
 import (
+	"path"
 	"reflect"
 	"testing"
 	"time"
@@ -51,5 +52,85 @@ func TestHappened(t *testing.T) {
 		if got, err := log.Happened(span[0], span[1]); err != nil || !reflect.DeepEqual(got, model.Happened{}) {
 			t.Errorf("%s: %+v, %v", name, got, err)
 		}
+	}
+}
+
+// An import that completes or replaces an album brings no new one.
+func TestHappenedNotNew(t *testing.T) {
+	log := repos.NewChanges(testkit.Database(t))
+	start := time.Now().Truncate(time.Second)
+	applied(t, log, model.Change{Folder: "Ann/Fog"}, model.StateApplied)
+	applied(t, log, model.Change{Folder: "Ann/Part", Joins: []string{"1.flac"}}, model.StateApplied)
+	applied(t, log, model.Change{Folder: "Ann/Better", Replaces: "Ann/Better"}, model.StateApplied)
+
+	got, err := log.Happened(start, time.Now().Add(2*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Fog"}; !reflect.DeepEqual(got.Albums, want) {
+		t.Errorf("new: %q", got.Albums)
+	}
+	if !reflect.DeepEqual(got.Completed, []string{"Part"}) || !reflect.DeepEqual(got.Replaced, []string{"Better"}) {
+		t.Errorf("%+v", got)
+	}
+}
+
+// An import that failed and then went well is named once, as what came of it.
+func TestHappenedLastOutcome(t *testing.T) {
+	log := repos.NewChanges(testkit.Database(t))
+	start := time.Now().Truncate(time.Second)
+	applied(t, log, model.Change{Folder: "Ann/Fog"}, model.StateFailed)
+	applied(t, log, model.Change{Folder: "Ann/Fog"}, model.StateApplied)
+	applied(t, log, model.Change{Folder: "Ann/Gone"}, model.StateFailed)
+	applied(t, log, model.Change{Folder: "Ann/Gone"}, model.StateUndone)
+
+	got, err := log.Happened(start, time.Now().Add(2*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (model.Happened{Albums: []string{"Fog"}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v", got)
+	}
+}
+
+// A later change of a new album that failed does not hide that it is new.
+func TestHappenedNewThenFailed(t *testing.T) {
+	log := repos.NewChanges(testkit.Database(t))
+	start := time.Now().Truncate(time.Second)
+	applied(t, log, model.Change{Folder: "Ann/Fog"}, model.StateApplied)
+	id, err := log.Add(model.Change{Kind: model.ChangeEdit, Folder: "Ann/Fog", Title: "Fog", State: model.StatePlanned, Created: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := log.SetState(id, model.StateFailed, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := log.Happened(start, time.Now().Add(2*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (model.Happened{Albums: []string{"Fog"}, Failed: []string{"Fog"}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v", got)
+	}
+}
+
+// applied is an import of a folder, titled like it, that reached a state; an
+// undone one was applied first.
+func applied(t *testing.T, log *repos.Changes, change model.Change, state model.ChangeState) {
+	t.Helper()
+	change.Kind, change.Title, change.State = model.ChangeImport, path.Base(change.Folder), model.StatePlanned
+	change.Created = time.Now()
+	id, err := log.Add(change)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state == model.StateUndone {
+		if err := log.SetState(id, model.StateApplied, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := log.SetState(id, state, ""); err != nil {
+		t.Fatal(err)
 	}
 }

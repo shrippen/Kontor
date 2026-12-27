@@ -1840,6 +1840,10 @@ report.title.daily: "Kontor: Tagesbericht"
 report.title.weekly: "Kontor: Wochenbericht"
 report.albums: "%s neue Alben"
 report.albums.one: Ein neues Album
+report.completed: "%s Alben ergänzt"
+report.completed.one: Ein Album ergänzt
+report.replaced: "%s Alben ersetzt"
+report.replaced.one: Ein Album ersetzt
 report.books: "%s neue Hörbücher"
 report.books.one: Ein neues Hörbuch
 report.waiting: "%s warten im Eingang"

@@ -11,6 +11,7 @@ package health
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"kontor/internal/files"
@@ -103,11 +104,16 @@ type Service struct {
 	room func(dir string) (files.Room, error)
 	wait time.Duration
 
-	mu     sync.Mutex
-	busy   map[string]bool // folders with a probe or a walk that has not ended
-	heard  map[model.OutsideService]heard
-	sizing sync.WaitGroup
-	tried  time.Time // of the last report; only Tell uses it
+	mu       sync.Mutex
+	busy     map[string]bool // folders with a probe or a walk that has not ended
+	heard    map[model.OutsideService]heard
+	sizing   sync.WaitGroup
+	measured atomic.Bool // since the start
+
+	// Of the report; only Tell uses them.
+	began   time.Time // first call
+	tried   time.Time // of the last try to send
+	unnoted time.Time // of a report that went and is yet to be noted
 }
 
 // New returns the service; nothing is measured yet.

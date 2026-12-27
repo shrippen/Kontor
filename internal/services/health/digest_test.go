@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/testkit"
 )
 
 // post is what a test of the report sends and finds.
@@ -83,7 +85,7 @@ func TestDaily(t *testing.T) {
 	p.at(day(29, 23, 0), 1)
 	p.at(day(30, 8, 0), 2)
 
-	want := [][2]time.Time{{day(28, 12, 0), day(29, 8, 0)}, {day(29, 8, 0), day(30, 8, 0)}}
+	want := [][2]time.Time{{day(28, 11, 59), day(29, 7, 59)}, {day(29, 7, 59), day(30, 7, 59)}}
 	for i, span := range p.spans {
 		if !span[0].Equal(want[i][0]) || !span[1].Equal(want[i][1]) {
 			t.Errorf("span %d: %v", i, span)
@@ -109,7 +111,7 @@ func TestEmptyPeriod(t *testing.T) {
 	p.waiting = 1
 	p.at(day(29, 9, 0), 0)
 	p.at(day(30, 8, 0), 1)
-	if from := p.spans[len(p.spans)-1][0]; !from.Equal(day(29, 8, 0)) {
+	if from := p.spans[len(p.spans)-1][0]; !from.Equal(day(29, 7, 59)) {
 		t.Errorf("from %v", from)
 	}
 }
@@ -131,10 +133,13 @@ func TestRestart(t *testing.T) {
 func TestMissed(t *testing.T) {
 	p := newPost(t, model.ReportDaily)
 	p.restart(model.ReportDaily)
+	if err := p.Measure(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	p.at(day(31, 7, 59), 1)
 	p.at(day(31, 8, 0), 1)
 	p.at(day(32, 8, 0), 2)
-	if from := p.spans[0][0]; !from.Equal(day(28, 12, 0)) {
+	if from := p.spans[0][0]; !from.Equal(day(28, 11, 59)) {
 		t.Errorf("from %v", from)
 	}
 }
@@ -148,7 +153,7 @@ func TestSendFails(t *testing.T) {
 	p.broken = nil
 	p.at(day(29, 8, 59), 0)
 	p.at(day(29, 9, 0), 1)
-	if from := p.spans[len(p.spans)-1][0]; !from.Equal(day(28, 12, 0)) {
+	if from := p.spans[len(p.spans)-1][0]; !from.Equal(day(28, 11, 59)) {
 		t.Errorf("from %v", from)
 	}
 }
@@ -174,7 +179,7 @@ func TestSwitchedOn(t *testing.T) {
 	p.restart(model.ReportDaily)
 	p.at(day(33, 12, 0), 0)
 	p.at(day(34, 8, 0), 1)
-	if from := p.spans[0][0]; !from.Equal(day(33, 12, 0)) {
+	if from := p.spans[0][0]; !from.Equal(day(33, 11, 59)) {
 		t.Errorf("from %v", from)
 	}
 }
@@ -187,7 +192,7 @@ func TestDailyToWeekly(t *testing.T) {
 	p.restart(model.ReportWeekly)
 	p.at(day(30, 8, 0), 1)
 	p.at(day(35, 8, 0), 2)
-	if from := p.spans[len(p.spans)-1][0]; !from.Equal(day(29, 8, 0)) {
+	if from := p.spans[len(p.spans)-1][0]; !from.Equal(day(29, 7, 59)) {
 		t.Errorf("from %v", from)
 	}
 }
@@ -211,6 +216,8 @@ func TestDigest(t *testing.T) {
 	for i := range 12 {
 		p.happened.Albums = append(p.happened.Albums, "Ann – "+strconv.Itoa(i))
 	}
+	p.happened.Completed = []string{"Ann – Part"}
+	p.happened.Replaced = []string{"Ann – Old", "Ann – Older"}
 	p.happened.Books = []string{"Bob – Sea"}
 	p.happened.Failed = []string{"Mist", "Rain"}
 	p.waiting = 3
@@ -218,7 +225,8 @@ func TestDigest(t *testing.T) {
 	p.at(day(29, 8, 0), 1)
 
 	lines := strings.Split(p.sent[0], "\n")
-	for _, want := range []string{"12 neue Alben", "- Ann – 9", "und 2 weitere", "Ein neues Hörbuch", "- Bob – Sea",
+	for _, want := range []string{"12 neue Alben", "- Ann – 9", "und 2 weitere", "Ein Album ergänzt", "- Ann – Part",
+		"2 Alben ersetzt", "Ein neues Hörbuch", "- Bob – Sea",
 		"3 warten im Eingang", "2 Änderungen gescheitert", "- Rain", "Warnungen:", "- Eine Bibliothek wurde nicht gelesen"} {
 		if !slices.Contains(lines, want) {
 			t.Errorf("no %q in\n%s", want, p.sent[0])
@@ -232,4 +240,94 @@ func TestDigest(t *testing.T) {
 	if err != nil || got.Body != p.sent[0] || !got.Last.Equal(day(29, 8, 0)) || !got.Next.Equal(day(30, 8, 0)) || got.Title != "Kontor: Tagesbericht" {
 		t.Errorf("%+v, %v", got, err)
 	}
+}
+
+// After a start the report waits for the disks to be measured, which follows the
+// backup: else it warns of an old one that is about to be renewed. If that
+// hangs, it goes all the same.
+func TestFirstWaits(t *testing.T) {
+	p := newPost(t, model.ReportDaily)
+	p.restart(model.ReportDaily)
+	p.at(day(31, 12, 0), 0)
+	if err := p.Measure(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p.at(day(31, 12, 1), 1)
+
+	p.restart(model.ReportDaily) // and nothing is measured
+	p.at(day(32, 8, 0), 1)
+	p.at(day(32, 8, 30), 2)
+}
+
+// A mark that cannot be kept after sending does not send the report again; it is
+// noted once it can be.
+func TestMarkLost(t *testing.T) {
+	d := testkit.Database(t)
+	p := newPost(t, model.ReportDaily)
+	p.Parts.Store = repos.NewHealth(d)
+	p.restart(model.ReportDaily)
+	p.Measure(t.Context())
+	p.tell()
+	exec := func(query string) {
+		t.Helper()
+		if _, err := d.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`CREATE TRIGGER full BEFORE INSERT ON health_notes WHEN new.name = 'report:until'
+		BEGIN SELECT RAISE(ABORT, 'full'); END`)
+
+	for hour := 8; hour < 11; hour++ {
+		p.now = day(29, hour, 0)
+		if err := p.Tell(t.Context()); err == nil {
+			t.Error("no error at", p.now)
+		}
+	}
+	if len(p.sent) != 1 {
+		t.Fatalf("%d sent", len(p.sent))
+	}
+	exec("DROP TRIGGER full")
+	p.at(day(29, 11, 0), 1)
+	p.restart(model.ReportDaily)
+	p.Measure(t.Context())
+	p.at(day(29, 12, 0), 1)
+}
+
+// A change that ends as the report is made, not yet to be seen, is in the next.
+func TestLateChange(t *testing.T) {
+	p := newPost(t, model.ReportDaily)
+	ended := day(29, 7, 59).Add(59 * time.Second)
+	visible := day(29, 8, 0).Add(time.Second)
+	named := 0
+	p.From.Happened = func(from, to time.Time) (model.Happened, error) {
+		if !p.now.Before(visible) && !ended.Before(from) && ended.Before(to) {
+			named++
+			return model.Happened{Albums: []string{"Late"}}, nil
+		}
+		return model.Happened{}, nil
+	}
+	p.at(day(29, 8, 0), 1)
+	p.at(day(30, 8, 0), 2)
+	p.at(day(31, 8, 0), 3)
+	if named != 1 {
+		t.Errorf("named %d times", named)
+	}
+}
+
+// A report sent just after midnight for what was missed is the one of that day.
+func TestOnceADay(t *testing.T) {
+	p := newPost(t, model.ReportDaily)
+	p.at(day(31, 0, 0).Add(time.Second), 1)
+	p.at(day(31, 8, 0), 1)
+	p.at(day(32, 8, 0), 2)
+}
+
+// A mark ahead of the clock, which was wrong, does not silence the report.
+func TestClockAhead(t *testing.T) {
+	p := newPost(t, model.ReportDaily)
+	if err := p.Store.SetNote(reportMark, day(90, 0, 0).Unix()); err != nil {
+		t.Fatal(err)
+	}
+	p.at(day(29, 8, 0), 0)
+	p.at(day(30, 8, 0), 1)
 }

@@ -3,6 +3,9 @@
 //
 //	mark ─────── events ───────┬─ first 8:00 on a later day ─► send ─► mark = now
 //	(end of the last period)   └─ Kontor was off then: at its next start
+//
+// A period ends reportLag before the report: a change gets its time before it
+// is committed, so one ending just then is not yet seen.
 package health
 
 import (
@@ -21,6 +24,11 @@ const (
 	reportDay  = time.Monday
 	// reportRetry is when a report that could not be sent is tried again.
 	reportRetry = time.Hour
+	// reportLag is by how much a period ends before now, more than a commit takes.
+	reportLag = time.Minute
+	// reportWait is how long after a start the report waits for the disks to be
+	// measured; longer than cmd/kontor waits for the first copy of the database.
+	reportWait = 15 * time.Minute
 	// reportNames is how many a list names; the rest are only counted.
 	reportNames = 10
 	// reportLang is that of all messages: no browser asks for them.
@@ -46,40 +54,70 @@ type Preview struct {
 // Tell sends the report once it is due. Call it often. Its mark moves only when
 // the report went, or there was nothing to tell.
 func (s *Service) Tell(ctx context.Context) error {
+	now := s.now()
+	if s.began.IsZero() {
+		s.began = now
+	}
+	if !s.unnoted.IsZero() {
+		return s.note()
+	}
 	mark, err := s.when(reportMark)
 	if err != nil {
 		return err
 	}
-	now := s.now()
+	end := now.Add(-reportLag)
 	switch {
 	case s.Every == "" && !mark.IsZero():
 		return s.Store.SetNote(reportMark, 0) // switched on again, it begins then
 	case s.Every == "":
 		return nil
-	case mark.IsZero():
-		return s.Store.SetNote(reportMark, now.Unix())
-	case now.Before(nextReport(s.Every, mark.In(now.Location()))):
+	case mark.IsZero(), mark.After(now): // the latter: the clock was wrong
+		return s.Store.SetNote(reportMark, end.Unix())
+	case now.Before(s.due(mark, now)):
 		return nil
-	case s.Send == nil, now.Sub(s.tried) < reportRetry:
+	case s.Send == nil, now.Sub(s.tried) < reportRetry, s.early(now):
 		return nil
 	}
 	s.tried = now
 
-	body, err := s.digest(mark, now)
+	body, err := s.digest(mark, end)
 	if err != nil {
 		return err
 	}
 	if body == "" {
-		return s.Store.SetNote(reportMark, now.Unix())
+		return s.Store.SetNote(reportMark, end.Unix())
 	}
 	if err := s.Send(ctx, s.title(), body); err != nil {
 		return err
 	}
-	// The mark first: what is lost between the two is but the time on the page.
-	if err := s.Store.SetNote(reportMark, now.Unix()); err != nil {
+	s.unnoted = now
+	return s.note()
+}
+
+// note keeps that the report of the time in unnoted went. Until that is
+// written, none is sent: it would be the same again.
+func (s *Service) note() error {
+	if err := s.Store.SetNote(reportMark, s.unnoted.Add(-reportLag).Unix()); err != nil {
 		return err
 	}
-	return s.Store.SetNote(reportSent, now.Unix())
+	if err := s.Store.SetNote(reportSent, s.unnoted.Unix()); err != nil {
+		return err
+	}
+	s.unnoted = time.Time{}
+	return nil
+}
+
+// early says whether the report waits for the first measuring since the start,
+// which follows the copy of the database: an old one would be warned of that is
+// about to be renewed. If either hangs, it waits no longer than reportWait.
+func (s *Service) early(now time.Time) bool {
+	return !s.measured.Load() && now.Sub(s.began) < reportWait
+}
+
+// due is when the report after the mark goes: that was set reportLag before
+// its report, whose day counts.
+func (s *Service) due(mark, now time.Time) time.Time {
+	return nextReport(s.Every, mark.Add(reportLag).In(now.Location()))
 }
 
 // Preview reads the database alone.
@@ -97,9 +135,9 @@ func (s *Service) Preview() (out Preview, err error) {
 	}
 	now := s.now()
 	if mark.IsZero() {
-		mark = now // the run has yet to set it
+		mark = now.Add(-reportLag) // the run has yet to set it
 	}
-	out.Title, out.Next = s.title(), nextReport(s.Every, mark.In(now.Location()))
+	out.Title, out.Next = s.title(), s.due(mark, now)
 	out.Body, err = s.digest(mark, now.Add(time.Second)) // with this second
 	return out, err
 }
@@ -150,6 +188,8 @@ func (s *Service) digest(from, to time.Time) (string, error) {
 	}
 
 	lines := named(nil, "report.albums", happened.Albums)
+	lines = named(lines, "report.completed", happened.Completed)
+	lines = named(lines, "report.replaced", happened.Replaced)
 	lines = named(lines, "report.books", happened.Books)
 	if waiting.All > 0 {
 		lines = append(lines, counted("report.waiting", waiting.All))
