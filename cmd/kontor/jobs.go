@@ -172,6 +172,18 @@ func (a *app) findDoubles(ctx context.Context) {
 	})
 }
 
+// findFakes measures where the highs of the new lossless files stop, in the
+// same hours (Z-10).
+func (a *app) findFakes(ctx context.Context) {
+	a.quietly(ctx, func(hours context.Context) {
+		measured, err := a.library.MeasureCutoffs(hours)
+		if err != nil && hours.Err() == nil {
+			slog.Error("measure the highs", "err", err)
+		}
+		slog.Info("highs measured", "files", measured)
+	})
+}
+
 // quietly runs work once in each span of quiet hours; its ctx ends with them.
 func (a *app) quietly(ctx context.Context, work func(hours context.Context)) {
 	if a.set.CheckHours.Off() {

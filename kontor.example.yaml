@@ -146,7 +146,8 @@ scan_every: 6h
 # first round reads the whole library and may take several nights; "": never.
 # In the same hours fpcalc takes the sound of each file, to find the same
 # recording twice (nothing leaves the machine, about 1 KB per file in
-# kontor.db, not in its daily copies).
+# kontor.db, not in its daily copies), and ffmpeg looks for lossless files made
+# from an MP3 or AAC.
 check_hours: "02:00-06:00"
 
 # From which match in percent an album in the inbox folder auto imports

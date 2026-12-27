@@ -53,6 +53,7 @@ type Service struct {
 	wanting  wanting
 	loud     loud                            // recomputing loudness (Z-04)
 	printer  Printer                         // nil: no fingerprints for doubles (Z-06)
+	spectrum Spectrum                        // nil: no highs are measured (Z-10)
 	rated    func(path string) (bool, error) // nil: ratings in MP3 are not seen
 	shown    remembered                      // the example of the path rules
 	source   source                          // what albums are compared with
@@ -369,7 +370,10 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(out, checks.DamagedHints(damaged, cards)...), nil
+	out = append(out, checks.DamagedHints(damaged, cards)...)
+
+	fakes, err := s.fakeHints(cards)
+	return append(out, fakes...), err
 }
 
 // readAll opens the files of many albums at once and stores them in

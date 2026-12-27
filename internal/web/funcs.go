@@ -42,6 +42,7 @@ var funcs = template.FuncMap{
 	"arrivalURL":   arrivalAt,
 	"t":            func(lang i18n.Lang, key string, args ...any) string { return i18n.T(lang, key, args...) },
 	"num":          number,
+	"khz":          khz,
 	"num64":        func(lang i18n.Lang, n int64) string { return number(lang, int(n)) },
 	"clock":        clock,
 	"offeredURL":   offeredCover,
@@ -277,16 +278,21 @@ const (
 	lossyDepth = 0
 )
 
+// khz writes 19500 as "19,5 kHz" in German and "19.5 kHz" in English.
+func khz(lang i18n.Lang, hz int) string {
+	out := strconv.FormatFloat(float64(hz)/hzPerKHz, 'f', -1, 64)
+	if lang == i18n.German {
+		out = strings.Replace(out, ".", ",", 1)
+	}
+	return out + " kHz"
+}
+
 // rate writes what a sound holds of its quality: "96 kHz, 24 bit" for
 // lossless, "44,1 kHz, 192 kbit/s" for lossy.
 func rate(lang i18n.Lang, s model.Sound) string {
 	var parts []string
 	if s.SampleRate > 0 {
-		khz := strconv.FormatFloat(float64(s.SampleRate)/hzPerKHz, 'f', -1, 64)
-		if lang == i18n.German {
-			khz = strings.Replace(khz, ".", ",", 1)
-		}
-		parts = append(parts, khz+" kHz")
+		parts = append(parts, khz(lang, s.SampleRate))
 	}
 	if s.BitDepth > lossyDepth {
 		parts = append(parts, strconv.Itoa(s.BitDepth)+" bit")

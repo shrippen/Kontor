@@ -615,6 +615,7 @@ const (
 	HintUnreadable HintKind = "unreadable" // a track cannot be read
 	HintDamaged    HintKind = "damaged"    // the sound of a file is not whole (Z-02)
 	HintEnding     HintKind = "ending"     // an extension does not fit the content (#288)
+	HintFake       HintKind = "fake"       // lossless files that look made from a lossy one (Z-10)
 	HintCover      HintKind = "cover"      // no cover
 	HintYear       HintKind = "year"       // no year, or one before 1900
 	HintMixed      HintKind = "mixed"      // tracks in different formats
@@ -629,7 +630,44 @@ const (
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintEnding, HintCover, HintYear, HintMixed, HintNoID, HintLoudness, HintTwin, HintClash, HintBare, HintLyrics, HintPlain, HintNoLyrics}
+var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintEnding, HintFake, HintCover, HintYear, HintMixed, HintNoID, HintLoudness, HintTwin, HintClash, HintBare, HintLyrics, HintPlain, HintNoLyrics}
+
+// Cutoff is where the sound of a file stops in the highs, measured once. All 0:
+// there was not enough sound to tell. What it means, checks says.
+type Cutoff struct {
+	Hz   int     // the steepest fall from 10 kHz on
+	Drop float64 // how far the level falls there, dB
+	Rest float64 // the loudest band above, dB against the one below
+}
+
+// CutRule is what a measure must show to be suspect.
+type CutRule struct {
+	LowHz, HighHz int     // where the edge lies
+	Drop          float64 // at least
+	Rest          float64 // at most
+}
+
+// FolderCuts are the measures of the files of a folder.
+type FolderCuts struct {
+	Cuts   []Cutoff
+	Hidden bool // the owner hid the folder while it measured like this
+}
+
+// CutFolders says of which folders the measures are meant.
+type CutFolders int
+
+const (
+	CutAll      CutFolders = iota // every measured one
+	CutSuspects                   // those with a suspect file
+	CutHidden                     // of these the ones ever hidden
+)
+
+// Fake is how many lossless titles of an album look as if made from a lossy
+// file.
+type Fake struct {
+	Suspect, Measured int
+	Hz                int // where the suspects end, in the middle
+}
 
 // Wanted is where the path rules want an album, as the scan found it.
 type Wanted struct {
@@ -668,6 +706,7 @@ type Hint struct {
 	Damaged []Damaged // the files, for HintDamaged
 	// Misnamed are the files, for HintEnding.
 	Misnamed []Misnamed
+	Fake     Fake // for HintFake
 }
 
 // NoValue is why a file that was measured gets no loudness of its own.
