@@ -184,6 +184,21 @@ artist_language:
   unknown: script
   countries: {DE: original, AT: original, CH: original, XG: original, US: script, GB: script, IE: script, CA: script, AU: script, NZ: script}
 
+# Which edition counts when several match an inbox folder equally well. It
+# never puts a worse match before a better one, and what the tags name
+# (release ID, barcode, catalogue number) goes first. If editions still tie
+# and would be written differently, the album waits for your choice. Each
+# list: the first one first, all others after. What is left out stays as below.
+#   status   Official, Promotion, Bootleg, Pseudo-Release, Withdrawn, Cancelled
+#   country  two letters (DE, GB), XW (worldwide), XE (Europe), XU (unknown)
+#   format   CD, SACD, Digital Media, Vinyl, Cassette, DVD, Blu-ray
+#   date     earliest or latest
+prefer_release:
+  status: [Official]
+  country: []
+  format: []
+  date: earliest
+
 # On import, have ffmpeg decode each track once. Writes the loudness tags
 # (REPLAYGAIN_*, R128_* for Opus; other loudness tags of the file go).
 # A file ffmpeg cannot decode gets none, nor does any the album's values.

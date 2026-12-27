@@ -18,6 +18,7 @@ type Result struct {
 	model.Found
 	Percent   int               // the best release's match, cut to whole percent: 94.6 is 94
 	Sure      bool              // match.Sure with the setting: high enough to import without asking
+	Tied      bool              // only a tie between editions keeps the best one from being Sure
 	Import    model.ChangeState // its import, once one was carried out or began; "" before
 	Askable   bool              // the owner may ask for a preview now (AskPreview): Watch writes, no import, no problem
 	Choices   []Choice          // the releases to choose from, best first, when Askable
@@ -54,18 +55,12 @@ type Result struct {
 	shut      bool              // folders of the library cannot be read, see importSure
 }
 
-// Hit says whether an album that waited in prepare has a sure release now
-// and the owner's preview is what comes next (W-03); none can while
+// Hit says whether an album that waited in prepare has a release now, sure or
+// one of equal editions, and the owner's preview is what comes next (W-03); none can while
 // nothing may be written.
 func (r Result) Hit() bool {
 	previewed := r.Computing || (r.PlanID != 0 && !r.Stale)
-	return waits(r.Folder) && r.Sure && r.Askable && r.Import == "" && r.Problem == "" && !previewed
-}
-
-// Choice is a release the owner may store a folder as.
-type Choice struct {
-	model.Candidate
-	Percent int // its match, cut to whole percent
+	return waits(r.Folder) && (r.Sure || r.Tied) && r.Askable && r.Import == "" && r.Problem == "" && !previewed
 }
 
 // Resting says whether nothing is taken in by itself, as a copy of the database
@@ -166,6 +161,7 @@ func (s *Service) resultOf(f model.Found, state model.ChangeState, block Block, 
 	if len(f.Candidates) > 0 && f.Candidates[0].Unscored == "" {
 		r.Percent = match.Percent(f.Candidates[0].Match)
 		r.Sure = isSure(f, s.rules.Sure)
+		r.Tied = f.Candidates[0].Tied && isHit(f, s.rules.Sure)
 	}
 	open := r.Shut() == "" && !s.barred(f.Folder)
 	r.Askable = s.Writes() && open && askable(r.Import)
@@ -219,13 +215,6 @@ func (s *Service) offerListed(r *Result, listed model.Preview) (model.Change, er
 		return model.Change{}, nil
 	}
 	return s.planOf(r)
-}
-
-// choose fills the releases to choose from.
-func choose(r *Result) {
-	for _, c := range r.Candidates {
-		r.Choices = append(r.Choices, Choice{Candidate: c, Percent: match.Percent(c.Match)})
-	}
 }
 
 // planOf fills what the newest preview of the folder's import shows and

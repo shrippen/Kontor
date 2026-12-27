@@ -22,6 +22,7 @@ import (
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/prepare"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
 
@@ -29,6 +30,11 @@ import (
 // searches; with down it is busy.
 type waitWorld struct {
 	tidy bool // the next planner tidies (E-18)
+	// prefer is the wish of the next planner; group the editions MusicBrainz
+	// lists of a release group, groupDown that it lists none but fails.
+	prefer    settings.PreferRelease
+	group     string
+	groupDown bool
 	*Service
 	folders  files.Folders
 	log      *repos.Changes
@@ -53,6 +59,14 @@ func newWait(t *testing.T, folders ...string) *waitWorld {
 		// The wider search by any artist is part of the search before it.
 		if strings.Contains(in.URL.Query().Get("query"), "AND tracks:") {
 			_, _ = out.Write([]byte(`{"releases":[` + w.wide + `]}`))
+			return
+		}
+		if w.group != "" && in.URL.Query().Get("release-group") != "" {
+			if w.groupDown {
+				http.Error(out, "gone", http.StatusForbidden)
+				return
+			}
+			_, _ = out.Write([]byte(`{"releases":[` + w.group + `]}`))
 			return
 		}
 		w.searches++
@@ -89,7 +103,7 @@ func newWait(t *testing.T, folders ...string) *waitWorld {
 	rules := prepare.Rules{Paths: splitRules(t), Sure: 95, Quiet: 30 * time.Second, Again: []time.Duration{24 * time.Hour, 72 * time.Hour, 168 * time.Hour}}
 	changes := change.New(log, repos.NewMark(d), apply.New(w.folders, apply.Writable), w.folders)
 	planner := func() *prepare.Planner {
-		rules.Tidy = w.tidy
+		rules.Tidy, rules.Prefer = w.tidy, w.prefer
 		p := prepare.New(w.folders, testkit.Unpaced(musicbrainz.New(mb.URL, "test")), nil, changes, repos.NewAlbums(d), rules)
 		p.Remember(repos.NewAnswers(d), 24*time.Hour*365, 24*time.Hour*365)
 		return p

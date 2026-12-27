@@ -208,12 +208,13 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 const unsearched = 0
 
 // carry stores the row of a moved folder under its new name if it holds
-// hits of the sound: AcoustID may not be asked again (E-16). A move sets the
+// hits of the sound, as AcoustID may not be asked again (E-16), or a tie (see
+// keepEarlier). A move sets the
 // ctime the time of the last write is read from, so the row takes what the
 // folder has now: any write after it shows.
 func (s *Service) carry(ctx context.Context, f model.Found, to string) error {
-	heard := func(c model.Candidate) bool { return c.ByFingerprint }
-	if !slices.ContainsFunc(f.Candidates, heard) {
+	kept := func(c model.Candidate) bool { return c.ByFingerprint || c.Tied }
+	if !slices.ContainsFunc(f.Candidates, kept) {
 		return nil
 	}
 	current, err := s.holding(ctx)

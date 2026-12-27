@@ -634,7 +634,7 @@ func readRules(set settings.Settings) (prepare.Rules, error) {
 		return prepare.Rules{}, err
 	}
 	byTag, err := plan.NewTagRules(set.Tags)
-	return prepare.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Quiet: set.QuietFor, Again: set.SearchAgain, Tidy: set.Tidy, Target: set.LoudnessTarget, Names: set.ArtistLanguage, Books: booksOf(set)}, err
+	return prepare.Rules{Paths: byPath, Tags: byTag, Sure: set.Sure, Quiet: set.QuietFor, Again: set.SearchAgain, Tidy: set.Tidy, Target: set.LoudnessTarget, Names: set.ArtistLanguage, Prefer: set.PreferRelease, Books: booksOf(set)}, err
 }
 
 // pages wires what the server answers with: the services and the menu, which

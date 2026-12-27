@@ -554,6 +554,7 @@ inbox.source.keep: Merken und suchen
 inbox.source.hint: "Seite des Albums bei Bandcamp, Tidal, Deezer, VGMdb …; Kontor fragt MusicBrainz, welche Veröffentlichung sie nennt. Hinter einem ? bleiben nur Zahlen (id=12), denn der Rest kann ein Zugangsschlüssel sein. Leer: vergessen."
 inbox.byfingerprint: über den Fingerabdruck gefunden
 inbox.bywide: nur über die erweiterte Suche gefunden
+inbox.tied: "Mehrere Ausgaben passen gleich gut: Wähle eine."
 inbox.sure: sicher
 inbox.choose: wählen
 inbox.problem: Problem
