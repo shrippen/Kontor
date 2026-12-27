@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"kontor/internal/i18n"
@@ -52,12 +53,13 @@ type quickGroup struct {
 	Key   string // of its name
 	Hits  []quickHit
 	Count int         // of all, shown or not
-	Rest  []quickRest // where all of them are, if not all are shown
+	Rest  []quickRest // where all of them are, if a page has them
 }
 
 // quickRest is a row that leads to all of a group: the wall of the music, or
-// the shelf of a library of audiobooks, searched for the same text.
-type quickRest struct{ Library, Link string }
+// the shelf of a library of audiobooks, searched for the same text. Key is that
+// of its words, which name the library.
+type quickRest struct{ Key, Library, Link string }
 
 type quickData struct {
 	Query  string
@@ -132,7 +134,7 @@ func albumGroup(music library.Hits, text string) quickGroup {
 		group.Hits = append(group.Hits, quickHit{Name: folderOr(c.Title, c.Folder), Sub: c.Artist, Link: albumPath(c.Folder)})
 	}
 	if group.Count > len(group.Hits) {
-		group.Rest = []quickRest{{Link: searched(wallPath, text)}}
+		group.Rest = []quickRest{{Key: "quick.rest.albums", Link: searched(wallPath, text)}}
 	}
 	return group
 }
@@ -148,7 +150,7 @@ func artistGroup(music library.Hits, text string) quickGroup {
 		group.Hits = append(group.Hits, quickHit{Name: a.Name, Link: link})
 	}
 	if group.Count > len(group.Hits) {
-		group.Rest = []quickRest{{Link: searched(wallPath, text)}}
+		group.Rest = []quickRest{{Key: "quick.rest.artists", Link: searched(wallPath, text)}}
 	}
 	return group
 }
@@ -158,7 +160,7 @@ func bookGroup(shelved books.Found, text string) quickGroup {
 	for _, b := range shelved.Books {
 		sub := strings.Join(b.Authors, ", ")
 		if len(shelved.Libraries) > 1 {
-			sub += " · " + b.Library // the same book may be in both
+			sub = strings.TrimPrefix(sub+" · "+b.Library, " · ") // the same book may be in both
 		}
 		group.Hits = append(group.Hits, quickHit{Name: folderOr(b.Title, b.Folder), Sub: sub, Link: bookPath(b.Library, b.Folder)})
 	}
@@ -166,30 +168,29 @@ func bookGroup(shelved books.Found, text string) quickGroup {
 		return group
 	}
 	for _, name := range shelved.Libraries {
-		group.Rest = append(group.Rest, quickRest{Library: name, Link: searched(shelfPath(name), text)})
+		group.Rest = append(group.Rest, quickRest{Key: "quick.rest.shelf", Library: name, Link: searched(shelfPath(name), text)})
 	}
 	return group
 }
 
 // quickPagesNow adds the shelf and the maintenance of each library of
-// audiobooks, if there are any.
+// audiobooks, if there are any, behind the general pages.
 func (s *server) quickPagesNow() []quickLink {
 	names := s.books.Names()
 	if len(names) == 0 {
 		return quickPages
 	}
-	var out []quickLink
+	out := append(slices.Clone(quickPages), quickLink{key: "originals.title", link: originalsPath})
 	for _, name := range names {
 		out = append(out,
 			quickLink{key: string(menuBooks), link: shelfPath(name), library: name},
 			quickLink{key: string(menuUpkeep), link: carePath(name), library: name})
 	}
-	out = append(out, quickPages...)
-	return append(out, quickLink{key: "originals.title", link: originalsPath})
+	return out
 }
 
-// matching is the group of the links whose name in this language holds the text,
-// those that begin with it first.
+// matching is the group of the links whose name in this language holds the text:
+// one named just so first, then those that begin with it.
 func matching(lang i18n.Lang, key, text string, links []quickLink) quickGroup {
 	lower := strings.ToLower(text)
 	var found []quickHit
@@ -202,8 +203,9 @@ func matching(lang i18n.Lang, key, text string, links []quickLink) quickGroup {
 			found = append(found, quickHit{Name: name, Link: l.link})
 		}
 	}
-	begins := func(h quickHit) bool { return strings.HasPrefix(strings.ToLower(h.Name), lower) }
-	return quickGroup{Key: key, Count: len(found), Hits: model.Ranked(found, quickCount, begins)}
+	return quickGroup{Key: key, Count: len(found), Hits: model.Ranked(found, quickCount,
+		func(h quickHit) bool { return strings.ToLower(h.Name) == lower },
+		func(h quickHit) bool { return strings.HasPrefix(strings.ToLower(h.Name), lower) })}
 }
 
 // folderOr is the title of an album or book, or its folder if the tags give none.

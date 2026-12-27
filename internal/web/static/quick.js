@@ -101,7 +101,8 @@ document.addEventListener("input", (event) => {
 
 // "close" does not bubble: caught on its way down.
 document.addEventListener("close", (event) => {
-  if (event.target === box()) forget();
+  // It comes late: not for a box opened again meanwhile.
+  if (event.target === box() && !box().open) forget();
 }, true);
 
 document.addEventListener("click", (event) => {

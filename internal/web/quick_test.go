@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -153,13 +154,14 @@ func crowded(t *testing.T) *httptest.Server {
 	return serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 }
 
-// A group that shows not all says how many there are and leads to them.
+// A group that shows not all says so in its heading, and a row leads to them.
 func TestQuickCut(t *testing.T) {
 	server := crowded(t)
 
 	for text, wants := range map[string][]string{
-		"live": {"5 von 7", `href="/bibliothek?q=live"`},
-		"tide": {"5 von 8", `href="/hoerbuecher/Novels?q=tide"`, `href="/hoerbuecher/Plays?q=tide"`},
+		"live": {"Alben · 5 von 7</h2>", ">Alle in der Bibliothek zeigen<", `href="/bibliothek?q=live"`},
+		"tide": {"Bücher · 5 von 8</h2>", ">Alle im Regal Novels zeigen<", `href="/hoerbuecher/Novels?q=tide"`, `href="/hoerbuecher/Plays?q=tide"`},
+		"e":    {"Seiten · 5 von "},
 	} {
 		for _, path := range []string{"/suche?teil=1&q=", "/suche?q="} {
 			_, page := get(t, server, path+text, "de")
@@ -168,6 +170,76 @@ func TestQuickCut(t *testing.T) {
 					t.Errorf("%s%s lacks %q", path, text, want)
 				}
 			}
+		}
+	}
+	if _, hits := get(t, server, "/suche?teil=1&q=live", "de"); !strings.Contains(hits, `aria-label="Alben · 5 von 7"`) {
+		t.Error("the group is not named as cut")
+	}
+}
+
+// albumSite has these albums and two libraries of audiobooks, each with these
+// books.
+func albumSite(t *testing.T, albums []model.Entry, novels []model.Book) *httptest.Server {
+	t.Helper()
+	d := testkit.Database(t)
+	if err := repos.NewAlbums(d).Put(albums); err != nil {
+		t.Fatal(err)
+	}
+	bookFolders[d] = map[string]files.Folders{"Novels": testkit.Folders(t), "Plays": testkit.Folders(t)}
+	for library := range bookFolders[d] {
+		for _, book := range novels {
+			if err := repos.NewBooks(d, library).Put(model.BookEntry{Folder: book.Title, Audio: 1, Format: "m4b", Book: book}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+}
+
+// byArtists is one album of each artist.
+func byArtists(artists ...string) (out []model.Entry) {
+	for _, artist := range artists {
+		out = append(out, model.Entry{Album: model.Album{Folder: artist, Artist: artist, Title: "One", Tracks: 1}})
+	}
+	return out
+}
+
+// Of more artists than are shown, the one named just so is there, first.
+func TestQuickExactArtist(t *testing.T) {
+	server := albumSite(t, byArtists("Alive A", "Alive B", "Alive C", "Alive D", "Alive E", "Live"), nil)
+
+	_, hits := get(t, server, "/suche?teil=1&q=live", "de")
+	_, artists, _ := strings.Cut(hits, `aria-label="Künstler`)
+	names := quickName.FindAllStringSubmatch(artists, -1)
+	if len(names) != 5 || names[0][1] != "Live" {
+		t.Errorf("%q", names)
+	}
+	if !strings.Contains(artists, ">Ihre Alben in der Bibliothek zeigen<") {
+		t.Error("no row to their albums")
+	}
+}
+
+func TestQuickNoAuthor(t *testing.T) {
+	server := albumSite(t, nil, []model.Book{{Title: "Tide"}})
+
+	_, hits := get(t, server, "/suche?teil=1&q=tide", "de")
+	if !strings.Contains(hits, "<small>Novels</small>") {
+		t.Errorf("%s", hits)
+	}
+}
+
+// Numbers are written as the language does.
+func TestQuickThousands(t *testing.T) {
+	var many []string
+	for i := range 1001 {
+		many = append(many, fmt.Sprintf("Fog %04d", i))
+	}
+	server := albumSite(t, byArtists(many...), nil)
+
+	_, hits := get(t, server, "/suche?teil=1&q=fog", "de")
+	for _, want := range []string{"Alben · 5 von 1.001</h2>", `data-said="10 von 2.002 Treffern"`} {
+		if !strings.Contains(hits, want) {
+			t.Errorf("lacks %q", want)
 		}
 	}
 }

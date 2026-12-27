@@ -49,9 +49,8 @@ func (s *Service) Quick(text string, count int) (Hits, error) {
 			func(c model.Card) bool { return strings.EqualFold(c.Title, text) },
 			func(c model.Card) bool { return begins(c.Title) },
 			func(c model.Card) bool { return begins(c.Artist) }),
-		Artists: model.Ranked(artists, count,
-			func(a ArtistHit) bool { return strings.EqualFold(a.Name, text) },
-			func(a ArtistHit) bool { return begins(a.Name) }),
+		// By name, so one named just so is the first that begins with it.
+		Artists: model.Ranked(artists, count, func(a ArtistHit) bool { return begins(a.Name) }),
 	}, nil
 }
 

@@ -2,17 +2,17 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "quick.title"}}</h1></div></div>
 <form class="btn-row" method="get" action="/suche"><label><span class="sr-only">{{t $l "quick.label"}}</span><input class="input" type="search" name="q" value="{{.Data.Query}}" maxlength="200" autofocus></label><button class="btn btn-accent btn-sm">{{t $l "quick.title"}}</button></form>
 <div class="stack">
-{{with .Data}}{{if .Query}}<p class="field-hint" role="status">{{if gt .Total .Count}}{{t $l "quick.some" .Count .Total}}{{else if .Count}}{{many $l "quick.count" .Count}}{{else}}{{t $l "quick.none"}}{{end}}</p>{{end}}{{end}}
+{{with .Data}}{{if .Query}}<p class="field-hint" role="status">{{if gt .Total .Count}}{{t $l "quick.some" (num $l .Count) (num $l .Total)}}{{else if .Count}}{{many $l "quick.count" .Count}}{{else}}{{t $l "quick.none"}}{{end}}</p>{{end}}{{end}}
 {{if .Data.Groups}}<div class="palette">{{template "hits" .}}</div>{{end}}</div>
 {{end}}
 
 {{/* hits are the groups found; in the box they are options of its list, and
 the template before them carries what is said aloud. */}}
 {{define "hits"}}{{$l := .Lang}}{{$box := .Data.Box}}
-{{if $box}}<template data-said="{{if gt .Data.Total .Data.Count}}{{t $l "quick.some" .Data.Count .Data.Total}}{{else if .Data.Count}}{{many $l "quick.count" .Data.Count}}{{else if .Data.Query}}{{t $l "quick.none"}}{{end}}"></template>{{end}}
-{{range $group := .Data.Groups}}<div class="g"{{if $box}} role="group" aria-label="{{t $l .Key}}"{{end}}>
-  <h2 class="h"{{if $box}} aria-hidden="true"{{end}}>{{t $l .Key}}</h2>
+{{if $box}}<template data-said="{{if gt .Data.Total .Data.Count}}{{t $l "quick.some" (num $l .Data.Count) (num $l .Data.Total)}}{{else if .Data.Count}}{{many $l "quick.count" .Data.Count}}{{else if .Data.Query}}{{t $l "quick.none"}}{{end}}"></template>{{end}}
+{{range $group := .Data.Groups}}{{$name := t $l .Key}}{{if gt .Count (len .Hits)}}{{$name = t $l "quick.cut" $name (num $l (len .Hits)) (num $l .Count)}}{{end}}<div class="g"{{if $box}} role="group" aria-label="{{$name}}"{{end}}>
+  <h2 class="h"{{if $box}} aria-hidden="true"{{end}}>{{$name}}</h2>
   {{range .Hits}}<a class="r"{{if $box}} role="option" tabindex="-1" aria-selected="false"{{end}} href="{{.Link}}"><span>{{.Name}}</span>{{with .Sub}}<small>{{.}}</small>{{end}}</a>{{end}}
-  {{range .Rest}}<a class="r"{{if $box}} role="option" tabindex="-1" aria-selected="false"{{end}} href="{{.Link}}"><small>{{if .Library}}{{t $l "quick.rest.shelf" .Library}}{{else}}{{t $l "quick.rest.music" (len $group.Hits) $group.Count}}{{end}}</small></a>{{end}}
+  {{range .Rest}}<a class="r"{{if $box}} role="option" tabindex="-1" aria-selected="false"{{end}} href="{{.Link}}"><small>{{if .Library}}{{t $l .Key .Library}}{{else}}{{t $l .Key}}{{end}}</small></a>{{end}}
 </div>{{end}}
 {{end}}
