@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"golang.org/x/time/rate"
 )
 
 // maxAnswer is the most a listing may be.
@@ -112,6 +114,9 @@ type Album struct {
 
 // ErrISRC means a text is no ISRC.
 var ErrISRC = errors.New("no ISRC")
+
+// DeezerPace is the limit of the requests to Deezer's API, to be shared.
+func (c *Client) DeezerPace() *rate.Limiter { return c.deezerAPI.limiter }
 
 // Deezer finds the album of the track with this ISRC (C-03). The zero Album
 // without an error means Deezer knows none.

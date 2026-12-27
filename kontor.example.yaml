@@ -251,6 +251,15 @@ fingerprint: true
 # tag listed under tags: keep or ignore below stays as those rules say.
 tidy: true
 
+# Suggest music the library lacks on the page "Entdecken": artists similar
+# to yours, and studio albums you lack of your own artists. A few artists are
+# asked about each night in check_hours, answers kept four weeks. What leaves
+# the house: the MusicBrainz ID of artists of your library to ListenBrainz and
+# MusicBrainz, their names to Deezer and, with KONTOR_LASTFM_KEY, to Last.fm.
+# With Navidrome below, how often its user heard an artist weighs them; that
+# is sent nowhere. false: nobody is asked.
+discover: true
+
 # Navidrome's address, e.g. http://navidrome:4533. After a change Kontor has
 # it read the changed folders; empty: off. The login of an admin comes from
 # KONTOR_NAVIDROME_USER and KONTOR_NAVIDROME_PASSWORD, never from this file.

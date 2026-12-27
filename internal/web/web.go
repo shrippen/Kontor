@@ -18,6 +18,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/books"
+	"kontor/internal/services/discover"
 	"kontor/internal/services/fetch"
 	healthsrv "kontor/internal/services/health"
 	"kontor/internal/services/history"
@@ -58,6 +59,7 @@ type server struct {
 	auth    *auth.Service
 	counts  *menu.Service
 	health  *healthsrv.Service
+	finds   *discover.Service // nothing the library lacks is looked for by others
 	runs    Runs
 	trusted []netip.Prefix // proxies whose X-Forwarded-For counts
 	pages   map[string]*template.Template
@@ -65,8 +67,8 @@ type server struct {
 
 // Handler returns all routes. trusted are the proxies that may name the sender
 // of a request.
-func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, words *lyrics.Service, signIn *auth.Service, counts *menu.Service, state *healthsrv.Service, trusted []netip.Prefix, runs Runs) http.Handler {
-	s := &server{library: lib, books: novels, care: care, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, lyrics: words, auth: signIn, counts: counts, health: state, trusted: trusted, runs: runs, pages: parse()}
+func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, words *lyrics.Service, signIn *auth.Service, counts *menu.Service, state *healthsrv.Service, finds *discover.Service, trusted []netip.Prefix, runs Runs) http.Handler {
+	s := &server{library: lib, books: novels, care: care, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, lyrics: words, auth: signIn, counts: counts, health: state, finds: finds, trusted: trusted, runs: runs, pages: parse()}
 	lib.UseTasks(library.ForWords, s.wordsOf) // for runs a restart brings back
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
@@ -88,18 +90,7 @@ func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *
 	mux.HandleFunc("GET /bibliothek", s.wall)
 	mux.HandleFunc("POST "+pickPath, s.pickAlbums)
 	s.manyRoutes(mux)
-	mux.HandleFunc("GET "+newsPath, s.newsPage)
-	mux.HandleFunc("GET "+soonPath, s.soonPage)
-	mux.HandleFunc("GET "+watchedPath, s.watchedPage)
-	mux.HandleFunc("GET "+artistsPath, oldArtists)
-	mux.HandleFunc("GET "+artistsPath+"/{id}", s.artistPage)
-	mux.HandleFunc("POST "+artistsPath+"/beobachten", s.watchArtists)
-	mux.HandleFunc("POST "+artistsPath+"/suchen", s.searchArtist)
-	mux.HandleFunc("POST "+artistsPath+"/ausblenden", s.hideRelease)
-	mux.HandleFunc("POST "+artistsPath+"/{id}/profil", s.setProfile)
-	mux.HandleFunc("POST "+artistsPath+"/{id}/fragen", s.askReleases)
-	mux.HandleFunc("POST "+artistsPath+"/{id}/nicht-mehr", s.unwatch)
-	mux.HandleFunc("POST "+artistsPath+"/{id}/holen", s.fetchRelease)
+	s.newsRoutes(mux)
 	mux.HandleFunc("GET /auswertung", s.stats)
 	mux.HandleFunc("GET /wartung", s.upkeep)
 	mux.HandleFunc("GET "+healthPage, s.healthPage)
@@ -140,10 +131,27 @@ func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *
 	s.entryRoutes(mux)
 	s.pairRoutes(mux)
 	s.arrivalRoutes(mux)
+	s.discoverRoutes(mux)
 	s.soundRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
 	return guarded(swappable(limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout)))
+}
+
+// newsRoutes are the pages of new releases and of artists.
+func (s *server) newsRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET "+newsPath, s.newsPage)
+	mux.HandleFunc("GET "+soonPath, s.soonPage)
+	mux.HandleFunc("GET "+watchedPath, s.watchedPage)
+	mux.HandleFunc("GET "+artistsPath, oldArtists)
+	mux.HandleFunc("GET "+artistsPath+"/{id}", s.artistPage)
+	mux.HandleFunc("POST "+artistsPath+"/beobachten", s.watchArtists)
+	mux.HandleFunc("POST "+artistsPath+"/suchen", s.searchArtist)
+	mux.HandleFunc("POST "+artistsPath+"/ausblenden", s.hideRelease)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/profil", s.setProfile)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/fragen", s.askReleases)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/nicht-mehr", s.unwatch)
+	mux.HandleFunc("POST "+artistsPath+"/{id}/holen", s.fetchRelease)
 }
 
 // findRoutes are the start and the search from anywhere.
@@ -192,7 +200,7 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 // of the program, and each server of a test would read them again.
 var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
 	}

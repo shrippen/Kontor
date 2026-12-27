@@ -126,18 +126,35 @@ func (r *Watched) SetName(id, name string) error {
 }
 
 // Kept returns what is known of an artist, label or series beside its
-// releases, watched or not; of an unknown ID that it is an artist.
+// releases, watched or not; of an unknown ID that it is an artist. One that
+// is only suggested (#285) has the name of the suggestion.
 func (r *Watched) Kept(id string) (model.Kept, error) {
 	out := model.Kept{Kind: model.WatchArtist}
 	var asked int64
 	err := r.db.QueryRow("SELECT name, kind, list, asked FROM discography_asked WHERE artist_id = ?", id).Scan(&out.Name, &out.Kind, &out.List, &asked)
-	if errors.Is(err, sql.ErrNoRows) {
-		return out, nil
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return out, err
 	}
 	if asked != 0 {
 		out.Asked = time.Unix(asked, 0)
 	}
+	if out.Name != "" {
+		return out, nil
+	}
+	out.Name, err = r.suggested(id)
+	out.Lent = out.Name != ""
 	return out, err
+}
+
+// suggested is the name a suggestion or a stored answer gives an ID, or "".
+func (r *Watched) suggested(id string) (string, error) {
+	var name string
+	err := r.db.QueryRow(`SELECT name FROM discover_found WHERE artist_id = ?
+		UNION ALL SELECT name FROM discover_similar WHERE artist_id = ? LIMIT 1`, id, id).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
 }
 
 // Asked says when each artist was last asked for.
@@ -227,6 +244,15 @@ func (r *Watched) Dates(groups []string) (map[string][]string, error) {
 		out[id] = append(out[id], date)
 	}
 	return out, rows.Err()
+}
+
+// StudioAlbums returns by artist of the library the release groups that are
+// albums without a further kind, have a date and are in no album of it.
+func (r *Watched) StudioAlbums() (map[string][]model.ReleaseGroup, error) {
+	return r.groups(`SELECT artist_id, group_id, title, type, secondary, date, artist FROM discography
+		WHERE type = ? AND secondary IN ('[]', 'null') AND date <> ''
+		AND artist_id IN (SELECT artist_id FROM albums)
+		AND group_id NOT IN (SELECT group_id FROM albums)`, model.KindAlbum)
 }
 
 // GroupsOf returns the release groups of one artist.

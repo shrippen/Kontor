@@ -117,13 +117,13 @@ func TestSpeedLossy(t *testing.T) {
 		t.Fatal(err)
 	}
 	speedCutoffs(t, d)
-	speedTracks(t, d)
+	speedCodecs(t, d)
 
 	timed(t, serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t))), "/wartung/qualitaet")
 }
 
-// speedTracks makes the tracks of every third album lossy.
-func speedTracks(t *testing.T, d *sql.DB) {
+// speedCodecs makes the tracks of every third album lossy.
+func speedCodecs(t *testing.T, d *sql.DB) {
 	t.Helper()
 	const query = `INSERT INTO tracks (folder, name, disc, track, title, artist, length_ms, codec, bitrate, sample_rate, bit_depth, pictures, lyrics, problem)
 		SELECT f.folder, f.name, 1, 1, 'T', 'A', 1000, IIF(a.rowed % 3 = 0, 'mpeg', 'flac'), 128 + a.rowed % 3, 44100, 0, 0, 0, ''

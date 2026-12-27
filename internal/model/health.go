@@ -40,16 +40,17 @@ type HealthScan struct {
 type OutsideService string
 
 const (
-	ServiceMusicBrainz OutsideService = "musicbrainz"
-	ServiceCoverArt    OutsideService = "coverart"
-	ServiceLyrics      OutsideService = "lyrics"
-	ServiceLastfm      OutsideService = "lastfm"
-	ServiceAcoustID    OutsideService = "acoustid"
-	ServiceDiscogs     OutsideService = "discogs"
-	ServiceDeezer      OutsideService = "deezer"
-	ServiceAudible     OutsideService = "audible" // with Audnexus
-	ServiceNavidrome   OutsideService = "navidrome"
-	ServiceNotify      OutsideService = "notify"
+	ServiceMusicBrainz  OutsideService = "musicbrainz"
+	ServiceCoverArt     OutsideService = "coverart"
+	ServiceLyrics       OutsideService = "lyrics"
+	ServiceLastfm       OutsideService = "lastfm"
+	ServiceAcoustID     OutsideService = "acoustid"
+	ServiceDiscogs      OutsideService = "discogs"
+	ServiceDeezer       OutsideService = "deezer"
+	ServiceListenBrainz OutsideService = "listenbrainz"
+	ServiceAudible      OutsideService = "audible" // with Audnexus
+	ServiceNavidrome    OutsideService = "navidrome"
+	ServiceNotify       OutsideService = "notify"
 )
 
 // OutsideProblem says why a request failed, without its address or words.
