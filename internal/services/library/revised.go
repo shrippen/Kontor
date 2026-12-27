@@ -11,6 +11,7 @@ import (
 	"kontor/internal/checks"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
+	"kontor/internal/settings"
 )
 
 const (
@@ -32,7 +33,7 @@ type Releases interface {
 
 // CheckRevised asks for the releases of some albums and keeps what differs
 // from their files (Z-03); names is what imports write. It changes no file.
-func (s *Service) CheckRevised(ctx context.Context, from Releases, names model.ArtistNames, now time.Time) error {
+func (s *Service) CheckRevised(ctx context.Context, from Releases, names settings.ArtistLanguage, now time.Time) error {
 	due, err := s.albums.DueRevised(now, revisedAtOnce)
 	if err != nil {
 		return err
@@ -64,7 +65,7 @@ func (s *Service) CheckRevised(ctx context.Context, from Releases, names model.A
 	return nil
 }
 
-func (s *Service) revise(ctx context.Context, from Releases, names model.ArtistNames, folder, id string, now time.Time) error {
+func (s *Service) revise(ctx context.Context, from Releases, names settings.ArtistLanguage, folder, id string, now time.Time) error {
 	release, err := from.Release(ctx, id)
 	if errors.Is(err, musicbrainz.ErrNotFound) {
 		return s.albums.SetRevised(folder, id, []model.Revision{{Tag: model.TagReleaseID, Is: id}}, now, now.Add(revisedFor))

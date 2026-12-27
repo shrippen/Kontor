@@ -23,6 +23,7 @@ type FieldDiff struct {
 type DiffRow struct {
 	File    string // "": all tracks
 	Is, Now []string
+	Held    bool // differs, but is not picked beforehand
 }
 
 // Carried is a tag as the albums of the catalogue have it, told by their

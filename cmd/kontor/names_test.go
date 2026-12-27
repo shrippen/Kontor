@@ -17,9 +17,16 @@ func doctorsServer(t *testing.T) *httptest.Server {
 		`"name": "Test Duo"}`, `"name": "Die Ärzte", "aliases": [{"locale": "en", "primary": true, "name": "The Doctors"}]}`))
 }
 
-// With artist_language: en an import, a replacement and a completion write the
-// English name of an artist in another script, and leave a Latin one, whatever
-// the album in the library is tagged with.
+// czechServer is doctorsServer with an artist of CZ.
+func czechServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	return renaming(t, strings.NewReplacer(`"secondary-types": ["Soundtrack"]`, `"secondary-types": []`,
+		`"name": "Test Duo"}`, `"name": "Česká filharmonie", "country": "CZ", "aliases": [{"locale": "en", "type": "Artist name", "primary": true, "name": "Czech Philharmonic"}]}`))
+}
+
+// With the preset of artist_language an import, a replacement and a completion write the
+// English name of an artist in another script or of another country, and leave a
+// Latin one without a country, whatever the album in the library is tagged with.
 func TestEnglishNamesWritten(t *testing.T) {
 	const joe, doctors = "Joe Hisaishi", "Die Ärzte"
 	for name, c := range map[string]struct {
@@ -29,6 +36,7 @@ func TestEnglishNamesWritten(t *testing.T) {
 	}{
 		"import, other script":  {kanjiServer, "import", "", joe},
 		"import, Latin":         {doctorsServer, "import", "", doctors},
+		"import, Latin of CZ":   {czechServer, "import", "", "Czech Philharmonic"},
 		"replace, other script": {kanjiServer, "replace", "久石譲", joe},
 		"replace, Latin":        {doctorsServer, "replace", doctors, doctors},
 		"join, other script":    {kanjiServer, "join", joe, joe},

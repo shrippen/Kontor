@@ -97,9 +97,8 @@ type Settings struct {
 	// SearchAgain is how long an album in prepare waits after each search
 	// for the next; the last one repeats.
 	SearchAgain []time.Duration `yaml:"search_again"`
-	// ArtistLanguage is the name artists get on import whose name is in
-	// another script.
-	ArtistLanguage model.ArtistNames `yaml:"artist_language"`
+	// ArtistLanguage says which name artists get on import, by country.
+	ArtistLanguage ArtistLanguage `yaml:"artist_language"`
 	// Lyrics asks for the lyrics of each track on import; only sure ones are
 	// written (Y-01).
 	Lyrics bool `yaml:"lyrics"`
@@ -216,11 +215,14 @@ func ReadTags(text string) (Tags, error) {
 }
 
 // Text writes the rules as they stand in kontor.yaml.
-func (t Tags) Text() (string, error) {
+func (t Tags) Text() (string, error) { return sectionText(tagsKey, t) }
+
+// sectionText writes value below the key of its section.
+func sectionText(key string, value any) (string, error) {
 	var out strings.Builder
 	enc := yaml.NewEncoder(&out)
 	enc.SetIndent(2)
-	err := enc.Encode(map[string]Tags{tagsKey: t})
+	err := enc.Encode(map[string]any{key: value})
 	return out.String(), err
 }
 
@@ -246,13 +248,7 @@ func strict(text string, into any) error {
 }
 
 // Text writes the rules as they stand in kontor.yaml.
-func (p Paths) Text() (string, error) {
-	var out strings.Builder
-	enc := yaml.NewEncoder(&out)
-	enc.SetIndent(2)
-	err := enc.Encode(map[string]Paths{"paths": p})
-	return out.String(), err
-}
+func (p Paths) Text() (string, error) { return sectionText(pathsKey, p) }
 
 // PathRule is a path format for the albums that fit When.
 type PathRule struct {
@@ -281,7 +277,7 @@ func defaultAgain() []time.Duration {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: model.NamesEnglish, Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
 	path := filepath.Join(configDir, FileName)
 
@@ -337,8 +333,8 @@ func (s Settings) check() error {
 	if err := checkAgain(s.SearchAgain); err != nil {
 		return err
 	}
-	if s.ArtistLanguage != model.NamesEnglish && s.ArtistLanguage != model.NamesOriginal {
-		return fmt.Errorf("artist_language: %s or %s, got %q", model.NamesEnglish, model.NamesOriginal, s.ArtistLanguage)
+	if err := s.ArtistLanguage.check(); err != nil {
+		return err
 	}
 	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {
 		return fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget)

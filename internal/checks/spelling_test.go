@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"kontor/internal/model"
+	"kontor/internal/settings"
 )
 
 func spellings(tracks ...model.Tags) *Spellings {
@@ -53,17 +54,21 @@ func TestSpellingGroups(t *testing.T) {
 func TestProposed(t *testing.T) {
 	group := model.SpellingGroup{Kind: model.NameArtist, IDs: []string{"j"},
 		Spellings: []model.Spelling{{Name: "久石譲", Albums: 9}, {Name: "Joe Hisaishi", Albums: 1}}}
-	for _, one := range []struct {
-		english  map[string]string
-		language model.ArtistNames
-		want     string
+	rules, off := settings.DefaultArtistLanguage(), settings.ArtistLanguage{}
+	other := map[string]model.ArtistChoice{"j": {Name: "久石譲", Named: "Hisaishi Joe", Rule: model.NamesScript}}
+	kept := map[string]model.ArtistChoice{"j": {Name: "久石譲", Named: "久石譲", Country: "JP", Rule: model.NamesOriginal}}
+	for name, one := range map[string]struct {
+		chosen map[string]model.ArtistChoice
+		rules  settings.ArtistLanguage
+		want   string
 	}{
-		{nil, model.NamesEnglish, "Joe Hisaishi"},
-		{map[string]string{"j": "Hisaishi Joe"}, model.NamesEnglish, "Hisaishi Joe"},
-		{map[string]string{"j": "Hisaishi Joe"}, model.NamesOriginal, "久石譲"},
+		"from the files":     {nil, rules, "Joe Hisaishi"},
+		"from MusicBrainz":   {other, rules, "Hisaishi Joe"},
+		"country keeps it":   {kept, rules, "久石譲"},
+		"rules never rename": {other, off, "久石譲"},
 	} {
-		if got := Proposed(group, one.english, one.language); got != one.want {
-			t.Errorf("%v %v: %s, want %s", one.english, one.language, got, one.want)
+		if got := Proposed(group, one.chosen, one.rules); got != one.want {
+			t.Errorf("%s: %s, want %s", name, got, one.want)
 		}
 	}
 }

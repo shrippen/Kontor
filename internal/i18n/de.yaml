@@ -1451,6 +1451,19 @@ tagrules.when: "Sie gelten, wenn Kontor Tags aus MusicBrainz schreibt: beim Einl
 tagrules.kinds: "keep füllt nur leere Tags, ignore fasst sie nie an, remove leert sie immer."
 tagrules.saving: "Ersetzt wird nur der Abschnitt tags. Die Fassung davor bleibt daneben liegen. Gezählt wird am ersten Titel je Album."
 tagrules.unread: "Diese Seite kann die Regeln in kontor.yaml nicht lesen: Eine Einstellung dort ist falsch, oder der Abschnitt tags ist ungewöhnlich geschrieben. Hier stehen die Regeln, die Kontor gerade benutzt; speichern geht nicht."
+artists.title: "Künstlernamen"
+artists.sub: "Beim Ausprobieren wird nichts geändert."
+artists.text: "Regeln, wie unter artist_language in kontor.yaml"
+artists.artist: "Künstler"
+artists.country: "Land"
+artists.none: "Hier stehen Künstler, die unter einem anderen Namen eingelagert werden. Noch ist keiner bekannt."
+artists.more: "Weitere: %s."
+artists.about: "Was die Regeln bewirken"
+artists.values: "original lässt den Namen von MusicBrainz, script übersetzt nur andere Schriften ins Englische, en nimmt auch für lateinische Namen den englischen Hauptnamen. countries ersetzt die Vorgabe als Ganzes; unknown gilt ohne Land."
+artists.when: "Sie gelten, wenn Kontor Namen aus MusicBrainz schreibt oder vorschlägt. Kein Album ändert sich von selbst. Die Liste zeigt nur Künstler aus noch gemerkten Antworten."
+artists.saving: "Ersetzt wird nur der Abschnitt artist_language. Die Fassung davor bleibt daneben liegen."
+artists.unread: "Diese Seite kann die Regeln in kontor.yaml nicht lesen: Eine Einstellung dort ist falsch, oder der Abschnitt artist_language ist ungewöhnlich geschrieben. Hier stehen die Regeln, die Kontor gerade benutzt; speichern geht nicht."
+compare.held: "Kein englischer Name bei MusicBrainz."
 
 lyrics.title: Liedtexte
 lyrics.edit: Liedtext ändern

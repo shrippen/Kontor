@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"slices"
+	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/change"
@@ -50,6 +51,8 @@ type catalogue struct {
 	ofRelease map[string][]string
 	sound     map[string]model.Sound
 	named     map[string][]string // folders by nameOf
+	// more are further names, by the ID of a release that is no hit of its row.
+	more map[string][]string
 }
 
 // nameOf is what albums of the same artist and title share; "" if one lacks.
@@ -62,7 +65,11 @@ func nameOf(artist, title string) string {
 
 // namesOf are the names the library may have a release under.
 func namesOf(c model.Candidate) []string {
-	return []string{nameOf(c.Artist, c.Title), nameOf(c.OtherArtist, c.Title)}
+	out := []string{nameOf(c.Artist, c.Title), nameOf(c.OtherArtist, c.Title)}
+	for _, artist := range strings.Split(c.MoreArtists, "\n") {
+		out = append(out, nameOf(artist, c.Title))
+	}
+	return out
 }
 
 // named finds the folders of the albums with these names (nameOf).
@@ -96,8 +103,16 @@ func (s *Service) read(rows []asked) (catalogue, error) {
 			names[name] = true
 		}
 	}
-	var cat catalogue
-	var err error
+	more, err := s.keptNames(rows)
+	if err != nil {
+		return catalogue{}, err
+	}
+	for _, list := range more {
+		for _, name := range list {
+			names[name] = true
+		}
+	}
+	cat := catalogue{more: more}
 	if cat.ofRelease, err = s.albums.OfReleases(releases); err != nil {
 		return cat, err
 	}
@@ -116,13 +131,34 @@ func (s *Service) read(rows []asked) (catalogue, error) {
 	return cat, err
 }
 
+// keptNames are the names (nameOf) of releases the owner chose that are no hit
+// of their row, e.g. by an ID he typed: the row has only those its tags or its
+// assignment tell. The answer kept for the release has all.
+func (s *Service) keptNames(rows []asked) (map[string][]string, error) {
+	out := map[string][]string{}
+	for _, row := range rows {
+		release := chosen(row.r, row.planned)
+		hit := func(c model.Candidate) bool { return c.ReleaseID == release.ReleaseID }
+		if !askable(row.r.Import) || release.ReleaseID == "" || slices.ContainsFunc(row.r.Candidates, hit) {
+			continue
+		}
+		kept, err := s.prep.KeptNames(release.ReleaseID)
+		if err != nil {
+			return nil, err
+		}
+		kept.Title = release.Title
+		out[release.ReleaseID] = namesOf(kept)
+	}
+	return out, nil
+}
+
 // tryFolders lists the folders a row's album may be in, best first: the
 // folder its import ran into, the folder the preview names, the albums
 // with the release's ID, those with its names.
 func tryFolders(r Result, planned model.Change, cat catalogue) []string {
 	release := chosen(r, planned)
 	out := slices.Concat([]string{r.Existing, target(r, planned)}, cat.ofRelease[release.ReleaseID])
-	for _, name := range namesOf(release) {
+	for _, name := range append(namesOf(release), cat.more[release.ReleaseID]...) {
 		out = append(out, cat.named[name]...)
 	}
 	return out

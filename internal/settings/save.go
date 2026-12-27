@@ -19,8 +19,9 @@ import (
 
 // The sections of kontor.yaml the pages write.
 const (
-	pathsKey = "paths"
-	tagsKey  = "tags"
+	pathsKey   = "paths"
+	tagsKey    = "tags"
+	artistsKey = "artist_language"
 	// backupTime names the version a save replaced:
 	// kontor.yaml.2026-12-23T10-15-30.
 	backupTime = "2006-01-02T15-04-05"
@@ -36,12 +37,15 @@ var (
 	ErrSection = errors.New("the rules do not fit into kontor.yaml")
 )
 
-// Section is one part of kontor.yaml, "paths:" or "tags:", as it stands there.
+// Section is one part of kontor.yaml, "paths:", "tags:" or "artist_language:",
+// as it stands there.
 type Section struct {
 	Text  string
-	Paths Paths  // of "paths:"
-	Tags  Tags   // of "tags:"
-	Stamp string // tells whether it is still the same
+	Paths Paths // of "paths:"
+	Tags  Tags  // of "tags:"
+	// Artists is of "artist_language:".
+	Artists ArtistLanguage
+	Stamp   string // tells whether it is still the same
 }
 
 // ReadSection reads the path rules in the file of the config folder, which may
@@ -50,6 +54,9 @@ func ReadSection(configDir string) (Section, error) { return read(configDir, pat
 
 // ReadTagSection is ReadSection for the tag rules.
 func ReadTagSection(configDir string) (Section, error) { return read(configDir, tagsKey) }
+
+// ReadArtistSection is ReadSection for the names of artists.
+func ReadArtistSection(configDir string) (Section, error) { return read(configDir, artistsKey) }
 
 func read(configDir, key string) (Section, error) {
 	data, err := os.ReadFile(filepath.Join(configDir, FileName))
@@ -61,16 +68,23 @@ func read(configDir, key string) (Section, error) {
 
 // only keeps the section of key, to compare it alone.
 func only(set Settings, key string) Settings {
-	if key == tagsKey {
+	switch key {
+	case tagsKey:
 		return Settings{Tags: set.Tags}
+	case artistsKey:
+		return Settings{ArtistLanguage: set.ArtistLanguage}
 	}
 	return Settings{Paths: set.Paths}
 }
 
 // parsed reads the text of the section of key into settings that hold it alone.
 func parsed(text, key string) (out Settings, err error) {
-	if key == tagsKey {
+	switch key {
+	case tagsKey:
 		out.Tags, err = ReadTags(text)
+		return out, err
+	case artistsKey:
+		out.ArtistLanguage, err = ReadArtistLanguage(text)
 		return out, err
 	}
 	out.Paths, err = ReadPaths(text)
@@ -94,7 +108,7 @@ func sectionOf(data []byte, key string) (Section, error) {
 		return Section{}, ErrSection
 	}
 	sum := sha256.Sum256([]byte(text))
-	return Section{Text: text, Paths: set.Paths, Tags: set.Tags, Stamp: hex.EncodeToString(sum[:])}, nil
+	return Section{Text: text, Paths: set.Paths, Tags: set.Tags, Artists: set.ArtistLanguage, Stamp: hex.EncodeToString(sum[:])}, nil
 }
 
 // saving lets one save finish before the next reads the file.
@@ -111,6 +125,11 @@ func SaveSection(configDir, text, stamp string, now time.Time) error {
 // SaveTagSection is SaveSection for "tags:".
 func SaveTagSection(configDir, text, stamp string, now time.Time) error {
 	return save(configDir, tagsKey, text, stamp, now)
+}
+
+// SaveArtistSection is SaveSection for "artist_language:".
+func SaveArtistSection(configDir, text, stamp string, now time.Time) error {
+	return save(configDir, artistsKey, text, stamp, now)
 }
 
 func save(configDir, key, text, stamp string, now time.Time) error {
@@ -189,9 +208,12 @@ func fits(old, fresh []byte, text, key string) error {
 	if err != nil {
 		return errors.Join(ErrSection, err)
 	}
-	if key == tagsKey {
+	switch key {
+	case tagsKey:
 		was.Tags = want.Tags
-	} else {
+	case artistsKey:
+		was.ArtistLanguage = want.ArtistLanguage
+	default:
 		was.Paths = want.Paths
 	}
 	if !reflect.DeepEqual(was, is) {

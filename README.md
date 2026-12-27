@@ -70,6 +70,8 @@ Die Seite „Verlauf“ listet alle Änderungen, die neueste zuerst. „Rückgä
 
 **Abgleich:** Jedes Album lässt sich mit seinem Eintrag bei MusicBrainz oder einem anderen Release abgleichen (auf der Albumseite oder unter „Wartung“, „Geänderte Einträge“): Du wählst Feld für Feld, siehst die Vorschau und schreibst dann. „Schützen“ hält ein Feld je Album von jedem Abgleich und vom Ersetzen aus dem Eingang fern. Die Tag-Regeln änderst du unter „Wartung“, „Tag-Regeln“.
 
+**Künstlernamen:** Welchen Namen Kontor beim Einlagern schreibt und beim Abgleich vorschlägt, richtet sich nach dem Land des Künstlers bei MusicBrainz (`artist_language` in `kontor.yaml` oder „Wartung“, „Künstlernamen“): `original` lässt ihn, `script` übersetzt nur andere Schriften (久石譲 → Joe Hisaishi), `en` auch lateinische Namen (Česká filharmonie → Czech Philharmonic). Vorgabe ist `en`; DE, AT, CH und XG (DDR) behalten den Namen, englischsprachige Länder und Künstler ohne Land nur `script`. Vorhandene Alben ändern sich nicht. Die frühere Zeile `artist_language: en` startet nicht mehr: Zeile löschen (Vorgabe) oder den Abschnitt schreiben, den die Meldung nennt.
+
 **Eintragen bei MusicBrainz:** Discogs als Quelle braucht deinen Zugangsschlüssel (Discogs, Einstellungen, Entwickler) in `KONTOR_DISCOGS_TOKEN`. VGMdb liest dein Browser mit einem Lesezeichen; Kontor zeigt unter „Eintragen …“, wie du es einrichtest.
 
 Die Seiten antworten erst nach der Anmeldung. Nach fünf falschen Passwörtern eines Absenders (IPv4-Adresse oder IPv6-/64) in einer Viertelstunde lehnt Kontor seine Anmeldungen ab, nach 20 aus einem IPv6-/48 jede aus diesem /48, nach 100 von allen zusammen jede, solange weiter falsch geraten wird; wer angemeldet ist, bleibt es. Ein Neustart von `kontor serve` hebt die Sperre auf.

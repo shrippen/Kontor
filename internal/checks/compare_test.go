@@ -26,8 +26,8 @@ func TestCompare(t *testing.T) {
 	for _, field := range Compare(tracks, wanted) {
 		got += fmt.Sprintf("%s %v %v %v;", field.Tag, field.Album, field.Differ, field.Rows)
 	}
-	want := "ALBUM true false [{ [Fog] [Fog]}];ARTIST true true [{ [久石譲] [Joe]}];COMMENT false true [{1 [x] []}];" +
-		"GENRE false true [{1 [] [Pop]}];TITLE false true [{1 [One] [One!]}];"
+	want := "ALBUM true false [{ [Fog] [Fog] false}];ARTIST true true [{ [久石譲] [Joe] false}];COMMENT false true [{1 [x] [] false}];" +
+		"GENRE false true [{1 [] [Pop] false}];TITLE false true [{1 [One] [One!] false}];"
 	if got != want {
 		t.Errorf("%s\nwant %s", got, want)
 	}

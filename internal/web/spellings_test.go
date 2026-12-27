@@ -15,6 +15,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
 	"kontor/internal/wrkit"
 )
@@ -111,7 +112,7 @@ func TestSpellingsOffered(t *testing.T) {
 
 	albums := repos.NewAlbums(d)
 	lib := library.New(albums, repos.NewMark(d), folders, rules(t))
-	lib.UseReleases(oneRelease(release), model.NamesEnglish, plan.TagRules{})
+	lib.UseReleases(oneRelease(release), settings.DefaultArtistLanguage(), plan.TagRules{})
 	lib.UseAnswers(answers)
 	server, in := serveInbox(t, d, lib, folders, nil)
 	runs := jobs.New()

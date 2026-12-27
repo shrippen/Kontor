@@ -18,6 +18,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/services/jobs"
+	"kontor/internal/settings"
 )
 
 // Comparing an album with its entry at MusicBrainz (T-02). The owner picks
@@ -42,13 +43,13 @@ var (
 // source is what comparing needs; without releases it is off.
 type source struct {
 	releases Releases
-	names    model.ArtistNames
+	names    settings.ArtistLanguage
 	rules    plan.TagRules
 }
 
 // UseReleases lets the owner compare albums. names and rules are those of the
 // imports. Call it before use, after UseJobs.
-func (s *Service) UseReleases(releases Releases, names model.ArtistNames, rules plan.TagRules) {
+func (s *Service) UseReleases(releases Releases, names settings.ArtistLanguage, rules plan.TagRules) {
 	s.source = source{releases: releases, names: names, rules: rules}
 }
 
@@ -108,7 +109,7 @@ func (s *Service) fetchCompared(ctx context.Context, folder, id string) error {
 // service's answer cannot be named in English: it counts as not asked.
 func (s *Service) compared(folder string) (model.Compared, bool, error) {
 	compared, ok, err := s.albums.Compared(folder)
-	unnamed := s.source.names == model.NamesEnglish && compared.Release.Source == nil
+	unnamed := s.source.names.Renames() && compared.Release.Source == nil
 	return compared, ok && !unnamed, err
 }
 
@@ -171,10 +172,7 @@ func (s *Service) fieldsAgainst(entry model.Entry, release model.Release) ([]mod
 	if len(files) == 0 {
 		return nil, 0, errUnfit
 	}
-	proposal := release
-	if s.source.names == model.NamesEnglish {
-		proposal = checks.English(release)
-	}
+	proposal := checks.Named(release, s.source.names)
 	order, err := matching.Assign(files, proposal.Tracks)
 	if err != nil {
 		return nil, 0, errUnfit
@@ -188,7 +186,9 @@ func (s *Service) fieldsAgainst(entry model.Entry, release model.Release) ([]mod
 		}
 		wanted[f] = s.source.rules.Only(rows[f].Tags, proposal.Tracks[t].Tags)
 	}
-	return checks.Compare(rows, wanted), lacking, nil
+	fields := checks.Compare(rows, wanted)
+	checks.HoldOriginals(fields, release, s.source.names)
+	return fields, lacking, nil
 }
 
 // Picked names one row to take: the field and its row in Comparison.

@@ -10,6 +10,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/settings"
 	"kontor/internal/wrkit"
 )
 
@@ -55,7 +56,7 @@ func TestCheckRevised(t *testing.T) {
 	from := &catalogue{releases: map[string]model.Release{"fog": fogRelease("The Fog")}, err: musicbrainz.ErrNotFound}
 	check := func(at time.Time, asked int, want string) {
 		t.Helper()
-		if err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, at); err != nil {
+		if err := w.library.CheckRevised(context.Background(), from, settings.ArtistLanguage{}, at); err != nil {
 			t.Fatal(err)
 		}
 		all, err := w.library.Revised()
@@ -103,7 +104,7 @@ func TestCheckRevisedOutage(t *testing.T) {
 	}
 	from := &catalogue{err: errors.New("down")}
 	for i, asked := range []int{3, 5, 5} {
-		err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, now.Add(time.Duration(i)*time.Hour))
+		err := w.library.CheckRevised(context.Background(), from, settings.ArtistLanguage{}, now.Add(time.Duration(i)*time.Hour))
 		if (err != nil) != (i == 0) || from.asked != asked {
 			t.Errorf("round %d: asked %d, want %d, %v", i, from.asked, asked, err)
 		}
@@ -114,7 +115,7 @@ func TestCheckRevisedOutage(t *testing.T) {
 	if done, all, err := w.library.AskedRevised(); err != nil || done != 1 || all != 5 {
 		t.Errorf("compared %d of %d, %v", done, all, err)
 	}
-	if err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, now.Add(26*time.Hour)); err == nil || from.asked != 8 {
+	if err := w.library.CheckRevised(context.Background(), from, settings.ArtistLanguage{}, now.Add(26*time.Hour)); err == nil || from.asked != 8 {
 		t.Errorf("a day later: asked %d, %v", from.asked, err)
 	}
 }
@@ -127,7 +128,7 @@ func TestCheckRevisedBadID(t *testing.T) {
 	}
 	from := &catalogue{err: fmt.Errorf("%w: 1", musicbrainz.ErrID)}
 	for range 2 {
-		if err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, now); err != nil || from.asked != 4 {
+		if err := w.library.CheckRevised(context.Background(), from, settings.ArtistLanguage{}, now); err != nil || from.asked != 4 {
 			t.Errorf("asked %d, %v", from.asked, err)
 		}
 	}
@@ -141,7 +142,7 @@ func TestCheckRevisedChanged(t *testing.T) {
 	from := &catalogue{releases: map[string]model.Release{"fog": fogRelease("The Fog"), "other": fogRelease("Fog")}}
 	from.during = func() { w.putFog(t, "Ann/Fog", "other") }
 	for range 2 {
-		if err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, now); err != nil {
+		if err := w.library.CheckRevised(context.Background(), from, settings.ArtistLanguage{}, now); err != nil {
 			t.Fatal(err)
 		}
 		from.during = nil
@@ -153,6 +154,9 @@ func TestCheckRevisedChanged(t *testing.T) {
 		t.Errorf("asked %d", from.asked)
 	}
 }
+
+// rulesOf are the rules behind the two cases below.
+var rulesOf = map[model.ArtistNames]settings.ArtistLanguage{model.NamesEnglish: settings.DefaultArtistLanguage(), model.NamesOriginal: settings.ArtistLanguage{}}
 
 // With English names on import an album is right with its artists in either
 // script; another name is a difference.
@@ -176,7 +180,7 @@ func TestCheckRevisedNames(t *testing.T) {
 				t.Fatal(err)
 			}
 			from := &catalogue{releases: map[string]model.Release{"fog": release}}
-			if err := w.library.CheckRevised(context.Background(), from, names, time.Now()); err != nil {
+			if err := w.library.CheckRevised(context.Background(), from, rulesOf[names], time.Now()); err != nil {
 				t.Fatal(err)
 			}
 			all, err := w.library.Revised()
@@ -208,7 +212,7 @@ func TestCheckRevisedMixed(t *testing.T) {
 		t.Fatal(err)
 	}
 	from := &catalogue{releases: map[string]model.Release{"fog": release}}
-	if err := w.library.CheckRevised(context.Background(), from, model.NamesEnglish, time.Now()); err != nil {
+	if err := w.library.CheckRevised(context.Background(), from, settings.DefaultArtistLanguage(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if all, err := w.library.Revised(); err != nil || len(all) != 0 {

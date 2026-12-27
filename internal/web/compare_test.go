@@ -15,7 +15,9 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
+	"kontor/internal/wrkit"
 )
 
 const (
@@ -48,7 +50,7 @@ func TestComparePage(t *testing.T) {
 	queue := jobs.New()
 	work(t, queue)
 	lib.UseJobs(queue, func() (int64, error) { return 0, nil })
-	lib.UseReleases(release, model.NamesOriginal, plan.TagRules{})
+	lib.UseReleases(release, settings.ArtistLanguage{}, plan.TagRules{})
 	server, in := serveInbox(t, d, lib, folders, nil)
 	if _, err := lib.Scan(context.Background()); err != nil {
 		t.Fatal(err)
@@ -211,7 +213,7 @@ func TestComparePageUnfit(t *testing.T) {
 		queue := jobs.New()
 		work(t, queue)
 		lib.UseJobs(queue, func() (int64, error) { return 0, nil })
-		lib.UseReleases(tracks(n), model.NamesOriginal, plan.TagRules{})
+		lib.UseReleases(tracks(n), settings.ArtistLanguage{}, plan.TagRules{})
 		server, _ := serveInbox(t, d, lib, folders, nil)
 		if _, err := lib.Scan(context.Background()); err != nil {
 			t.Fatal(err)
@@ -227,5 +229,60 @@ func TestComparePageUnfit(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("%d tracks, no %q:\n%s", n, want, body)
 		}
+	}
+}
+
+// A row that would take a Latin name back to another script has its box clear;
+// a tick the owner sets stays when he protects a field (T-02).
+func TestComparePageHeld(t *testing.T) {
+	d := testkit.Database(t)
+	folders := testkit.Folders(t)
+	testkit.Audio(t, folders[model.RootLibrary]+"/Ann B/Fog #1/1.flac",
+		model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Joe Hisaishi"}, "TITLE": {"Song"}, "TRACKNUMBER": {"1"}})
+	release, err := wrkit.ParseRelease([]byte(`{"id":"` + compareID + `","title":"Fog","media":[{"position":1,"tracks":[{"position":1,"title":"Song",
+		"artist-credit":[{"name":"久石譲","artist":{"id":"joe","name":"久石譲","country":"JP"}}]}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	queue := jobs.New()
+	work(t, queue)
+	lib.UseJobs(queue, func() (int64, error) { return 0, nil })
+	lib.UseReleases(oneRelease(release), settings.DefaultArtistLanguage(), plan.TagRules{})
+	server, in := serveInbox(t, d, lib, folders, nil)
+	if _, err := lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	watching(t, in)
+	until(t, queues[in].Serving)
+	if code := post(t, server, compareAsk, url.Values{"release": {compareID}}, ""); code != http.StatusSeeOther {
+		t.Fatalf("ask: %d", code)
+	}
+	var body string
+	until(t, func() bool {
+		_, body = get(t, server, compareAlbum, "de")
+		return strings.Contains(body, "久石譲")
+	})
+
+	held := func(body string) (tag string) {
+		for _, box := range inputTag.FindAllString(body, -1) {
+			if strings.Contains(box, `name="nimm"`) && !strings.Contains(box, "checked") {
+				tag = box
+			}
+		}
+		return tag
+	}
+	box := held(body)
+	if box == "" || !strings.Contains(body, "Kein englischer Name") {
+		t.Fatalf("not held:\n%s", body)
+	}
+	form := editForm(body)
+	form.Add("nimm", inputText.FindStringSubmatch(box)[1])
+	form.Set("schuetzen", "TITLE")
+	_, at := postLocation(t, server, "/abgleich-schutz/Ann%20B/Fog%20%231", form)
+	_, body = get(t, server, at, "de")
+	value := `name="nimm" value="` + inputText.FindStringSubmatch(box)[1] + `" checked`
+	if !strings.Contains(body, value) {
+		t.Errorf("the tick is gone, %s:\n%s", at, body)
 	}
 }
