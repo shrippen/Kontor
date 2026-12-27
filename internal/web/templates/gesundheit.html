@@ -58,7 +58,8 @@
 <tr><td data-label="{{t $l "health.what"}}">{{t $l "health.backup"}}</td><td data-label="{{t $l "health.state"}}">{{if .Backup.IsZero}}{{t $l "health.never"}}{{else}}{{when $l .Backup}}{{end}}{{if .BackupOld}} <span class="pill" data-state="failed">{{t $l "health.backup.old"}}</span>{{end}}</td></tr>
 {{if .Mirrored}}<tr><td data-label="{{t $l "health.what"}}">{{t $l "health.copy"}}</td><td data-label="{{t $l "health.state"}}">{{if .Copy.IsZero}}{{t $l "health.never"}}{{else}}{{when $l .Copy}}{{end}}{{if .CopyOld}} <span class="pill" data-state="failed">{{t $l "health.backup.old"}}</span>{{end}}</td></tr>{{end}}
 {{if .InMemory}}<tr><td data-label="{{t $l "health.what"}}">{{t $l "health.database"}}</td><td data-label="{{t $l "health.state"}}"><span class="pill" data-state="failed">{{t $l "health.memory"}}</span></td></tr>{{end}}
-</tbody></table></div></section>
+</tbody></table></div>
+<p><a class="btn btn-outline btn-sm" href="/gesundheit/diagnose">{{t $l "diagnosis.title"}}</a></p></section>
 {{end}}{{end}}
 
 {{/* health-place names a folder: (language, place). */}}
