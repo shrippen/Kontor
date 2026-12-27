@@ -3,6 +3,7 @@ package library
 import (
 	"cmp"
 	"context"
+	"errors"
 	"maps"
 	"path"
 	"slices"
@@ -92,6 +93,7 @@ type Many struct {
 	Done    int
 	Skipped []Skip
 	Err     string // why it ended early, or ""
+	GaveUp  bool   // the run broke down the program each time and is dropped
 	Run     int64  // the number its changes have
 	Stopped bool   // it ended before all were tried
 
@@ -133,6 +135,7 @@ type many struct {
 // own: a run takes long. Call it after UseChanges, before the pages are served.
 func (s *Service) UseRuns(log *repos.Changes, queue *jobs.Queue) {
 	s.many = &many{log: log, queue: queue}
+	jobs.ResumeData(queue, askRun, s.comeBack)
 }
 
 // canRun says whether files may be written now.
@@ -274,6 +277,9 @@ func (s *Service) Many() Many {
 	s.many.mu.Lock()
 	defer s.many.mu.Unlock()
 	out := s.many.now
+	if err := s.many.queue.Err(askRun, ""); out.Stage == "" && errors.Is(err, jobs.ErrGivenUp) {
+		return Many{Stage: StageDone, GaveUp: true}
+	}
 	out.Skipped = slices.Clone(out.Skipped)
 	// Its last act is to say so: until the queue lets go of it, nothing can be
 	// taken back, and a page would show the end without that button.

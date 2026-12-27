@@ -41,6 +41,7 @@ type Review struct {
 	CanMove  bool   // not while read-only
 	Moving   map[string]bool
 	Refused  *Refusal // why the last one was not moved, or nil
+	GaveUp   bool     // a move by its button was given up after restarts
 }
 
 // UseBeat has the matches remembered while beat stays the same.
@@ -128,6 +129,7 @@ func (s *Service) Review() (Review, error) {
 		if moving[one.Name] {
 			out.Moving[one.Name] = true
 		}
+		out.GaveUp = out.GaveUp || s.in != nil && givenUp(s.in.Fixes, askRetire, one.Name) != nil
 		group := out.group(one)
 		*group = append(*group, one)
 	}

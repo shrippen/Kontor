@@ -89,10 +89,11 @@ func (s *Service) AskSearchMany(folders []string) error {
 	if len(folders) == 0 || s.parts.Sweeps.Busy(runSearchMany, "") {
 		return nil
 	}
-	folders = slices.Clone(folders)
-	return s.parts.Sweeps.Add(jobs.Job{Kind: runSearchMany, Run: func(ctx context.Context) error {
-		return s.searchMany(ctx, folders)
-	}})
+	kept := make([][]byte, len(folders))
+	for i, folder := range folders {
+		kept[i] = []byte(folder)
+	}
+	return jobs.AddData(s.parts.Sweeps, runSearchMany, "", kept, s.manyWork)
 }
 
 // StopSearchMany ends the search for many albums; what it found stays.
@@ -123,5 +124,9 @@ func (s *Service) searchMany(ctx context.Context, folders []string) error {
 
 	slices.Sort(missed)
 	s.swept.Store(&sums{albums: searched, texts: texts, missed: sources(slices.Compact(missed))})
+	// Cut short, it says so: else the job counts as done and is not kept.
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	return errors.Join(errs...)
 }

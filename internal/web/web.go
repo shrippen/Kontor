@@ -65,6 +65,7 @@ type server struct {
 // of a request.
 func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, words *lyrics.Service, signIn *auth.Service, counts *menu.Service, trusted []netip.Prefix, runs Runs) http.Handler {
 	s := &server{library: lib, books: novels, care: care, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, lyrics: words, auth: signIn, counts: counts, trusted: trusted, runs: runs, pages: parse()}
+	lib.UseTasks(library.ForWords, s.wordsOf) // for runs a restart brings back
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")

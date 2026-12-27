@@ -819,6 +819,8 @@ history.confirm.undo: "„%s“ rückgängig machen?"
 history.yes.undo: Ja, zurücknehmen
 history.confirm.retry: "Zustand vor „%s“ herstellen?"
 history.yes.retry: Ja, herstellen
+job.givenup: "Aufgegeben: Kontor ist dreimal dabei abgebrochen. Du kannst es erneut anfordern."
+job.givenup.short: "Aufgegeben"
 history.refused: "Hat nicht geklappt: %s"
 history.why.planned: Nur geplant, nichts geändert.
 history.why.running: Läuft, oder wurde unterbrochen. Dann räumt Kontor vor der nächsten Änderung oder beim Neustart auf.

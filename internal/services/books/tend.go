@@ -24,6 +24,7 @@ type tended struct {
 	partial func() bool // see Service.Partial
 	fixing  fixing
 	begun   atomic.Bool // a run of putting right is at work, see AwaitFix
+	scanned atomic.Bool // a scan has ended since the start
 	seen    looked
 }
 
@@ -35,6 +36,7 @@ func NewCare(books *Service) *Care {
 		s.tended[name] = &tended{Library: books.library(name), partial: func() bool { return books.Partial(name) }}
 	}
 	books.onScan(s.scanning)
+	s.resume()
 	return s
 }
 
@@ -52,6 +54,7 @@ func (s *Care) scanning(library string) func(error) {
 	known := lib.fixing.changed()
 	return func(err error) {
 		lib.fixing.read(known)
+		lib.scanned.Store(true)
 		if err == nil {
 			s.lookAfter(lib)
 		}

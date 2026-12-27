@@ -3,6 +3,7 @@ package inbox
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"slices"
 	"time"
@@ -38,6 +39,14 @@ type wish struct {
 	Change  int64               `json:"change,omitempty"`
 	Mode    prepare.PreviewMode `json:"mode,omitempty"`
 	Since   *stamp              `json:"since,omitempty"` // of guardedAsks
+}
+
+// gaveUp says whether something asked for this folder was given up after
+// restarts (jobs.ErrGivenUp); asking again clears it.
+func (s *Service) gaveUp(folder string) bool {
+	return slices.ContainsFunc(keptAsks, func(kind jobs.Kind) bool {
+		return errors.Is(s.queue.Err(kind, folder), jobs.ErrGivenUp)
+	})
 }
 
 // data is what the journal keeps of the ask; nil: nothing. since is what its

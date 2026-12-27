@@ -276,7 +276,7 @@ func (s *Service) AskPictureWrite(owner, folder string, id int64) error {
 	if id == 0 || planned.ID != id {
 		return ErrNoEdit
 	}
-	return s.addWrite(runPictures, folder, writing{Change: id, Owner: []byte(owner)}, s.pictureRun(owner, id))
+	return jobs.AddData(s.edits.queue, runPictures, folder, writing{Change: id, Owner: []byte(owner)}, s.pictureWork)
 }
 
 // pictureRun writes a preview of pictures and forgets those offered.

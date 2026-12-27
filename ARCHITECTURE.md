@@ -24,7 +24,7 @@ All under `internal/` unless the path starts elsewhere.
 | `services/prepare/` | What taking a folder of the inbox into the library would do: asks MusicBrainz, the sources of lyrics, Last.fm and AcoustID and keeps their answers, has loudness, tempo and key found, gives tags, paths, cover and lyrics, plans the replacing or completing of an album that is there, and stores the preview. It changes no file and knows nothing of the queue, the stored searches or the page. `cmd/kontor` builds it and hands it to `services/inbox`. |
 | `services/lyrics/` | The texts of songs on request: searches the sources, keeps what was found for the page, edits and shifts, turns `.txt` into `.lrc`, marks a track as instrumental. It writes beside the tracks through `services/change` only, never into a tag, in a queue of its own. `.txt` of many albums are written one by one in the run over many albums of `services/library`, which `web/` hands the tasks (`library.Task`), so that they are taken back as one; a search over many albums is one job of a second queue, so that a single search does not wait; its sure finds are written in that run too. |
 | `services/menu/` | The numbers beside the points of the menu. It adds up what functions of the other services count, handed in by `cmd/kontor`, and remembers it until something is written to the database (`repos.Pulse`), by this program or another. |
-| `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. A job with data is kept in the table `jobs` and comes back after a restart (`journal.go`); each service says per kind how. A job that brought the program down three times is given up. |
+| `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. A job with data is kept in the table `jobs` and comes back after a restart (`journal.go`, `data.go`); each service says per kind how. A run over many albums or books keeps what each is to get and its number; which have it the history tells. A job that brought the program down three times is given up. |
 | `services/change/` | The only way to alter music files: preview, apply, undo, repair after a crash. One service per library; `Libraries` finds that of a change. |
 | `repos/` | The SQL, per topic, and the transaction. |
 | `db/` | Opening the database, migrations, backup (the copy has the fingerprints empty, taken anew from the files, and the jobs, which must not be done again). |
@@ -174,14 +174,16 @@ edit, cover, lyrics, moving folders, undo):
   `services/`, and the step tags. The repeated search of the lane `prepare`
   is in `inbox`: it is the same search on a slower beat. The damage check of the library is in
   `library` until `health` exists.
-- `jobs` is only a queue, one job after the other, in memory. A restart keeps of the main queue
-  the owner's preview, store, store all, move, trash, split and search of the inbox and the voiding
-  of its previews, undo, retry and the writing of tags and pictures, and of `watch` its requests;
-  all else is lost. A kept preview, move, trash or split is dropped if its folder changed since the
-  click. The main one takes
+- `jobs` is only a queue, one job after the other, in memory. A restart keeps what the owner
+  asked for: of the inbox preview, store, store all, move, trash, split and search and the voiding
+  of its previews; undo, retry, the writing of tags and pictures; the runs over many albums (a move
+  by `repos/moves.go`), measuring loudness, searching and writing lyrics; of the audiobooks preview,
+  import, lane move, putting books right, taking it back and the runs over originals; of `watch`
+  its requests. All else is lost. A kept job acts only on what was shown at the click: else it is
+  dropped. The main one takes
   the owner's requests (preview, store, store all clean ones, move, trash, split, search, recheck,
   tag edit, undo, retry, reading a folder to assign it by hand, and of the page "Bei MusicBrainz eintragen" reading the files, asking
-  whether it is there, asking Discogs). Missing: resuming the runs over many albums, lyrics, loudness and audiobooks, locking folders (`services/change` runs
+  whether it is there, asking Discogs). Missing: locking folders (`services/change` runs
   one change at a time under a lock of its own), and the other runs: scan of the music and of each
   library of audiobooks, damage check, taking and comparing fingerprints, comparing albums with MusicBrainz, backup, the inbox watch of
   music and audiobooks, the look for new albums of the watched artists, telling Navidrome, the look for interrupted changes and
