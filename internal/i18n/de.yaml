@@ -730,10 +730,20 @@ folders.album: Zum Album
 rules.title: Pfadregeln
 rules.sub: "Beim Ausprobieren wird nichts verschoben."
 rules.text: "Regeln, wie unter paths in kontor.yaml"
-rules.example: "Ein Beispiel: %s"
 rules.example.is: Heute
 rules.example.new: Mit diesen Regeln
-rules.example.none: "Hier steht ein Beispiel, sobald ein Album dazu passt."
+rules.kind.album: Album
+rules.kind.single: Single oder EP
+rules.kind.discs: Mehrere Discs
+rules.kind.sampler: Sampler
+rules.kind.soundtrack: Soundtrack
+rules.invented: erfunden
+rules.by: Regel
+rules.number: "Nr. %d"
+rules.always: ohne Bedingung
+rules.shadowed: "Regel %d (%s) greift nie: Regel %d kommt zuerst und nimmt alles, was hier passt."
+rules.idle: "Regel %d (%s) greift bei keinem deiner %s Alben."
+rules.idle.last: "Regel %d (ohne Bedingung) greift bei keinem deiner %s Alben."
 rules.edit: Regeln ansehen und ändern
 rules.move: Alt → neu
 rules.try: Ausprobieren
@@ -746,7 +756,6 @@ rules.moves: "Alben, die in einen anderen Ordner sollen als heute: %s."
 rules.renamed: "Alben, bei denen nur Dateien anders heißen (am ersten Titel gemessen): %s."
 rules.clashes: "Alben, deren neuer Ordner belegt ist: %s. Dort liegt schon ein Album, oder mehrere sollen hinein. Sie blieben, wo sie sind."
 rules.nopath: "Alben, deren Tags keinen Pfad ergeben, auch solche, bei denen das heute schon so ist: %s."
-rules.file: Erste Datei
 rules.same: bleibt
 rules.none: kein Pfad
 rules.clash: belegt

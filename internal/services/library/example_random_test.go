@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"path"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -160,25 +161,31 @@ func disagreement(t *testing.T, s *Service, inUse, text string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	example, err := s.Example(text)
+	shown, err := s.Shown(text)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if example != trial.Example {
-		return fmt.Sprintf("opened %+v, tried %+v", example, trial.Example)
+	if !reflect.DeepEqual(shown, trial.Shown) {
+		return fmt.Sprintf("opened %+v, tried %+v", shown, trial.Shown)
 	}
-	moves := example.Folder != "" && example.New != example.Folder && !example.Clash
-	if why := againstList(t, s, trial.Moves, example, moves); why != "" {
-		return why
+	for _, example := range shown.Examples {
+		if example.Folder == "" {
+			continue
+		}
+		moves := example.New != example.Folder && !example.Clash
+		why := againstList(t, s, trial.Moves, example)
+		if why == "" && inUse == text {
+			why = against(t, s, example, moves)
+		}
+		if why != "" {
+			return why
+		}
 	}
-	if inUse != text {
-		return ""
-	}
-	return against(t, s, example, moves)
+	return ""
 }
 
 // againstList compares the example with the moves listed below it.
-func againstList(t *testing.T, s *Service, listed []Move, example Example, moves bool) string {
+func againstList(t *testing.T, s *Service, listed []Move, example Example) string {
 	t.Helper()
 	for _, m := range listed {
 		if m.New != m.Folder && norm.NFC.String(m.Folder) == norm.NFC.String(m.New) {
@@ -187,20 +194,8 @@ func againstList(t *testing.T, s *Service, listed []Move, example Example, moves
 		if m.Folder == example.Folder && (m.New != example.New || m.Clash != example.Clash) {
 			return fmt.Sprintf("example %+v, listed %+v", example, m)
 		}
-		if m.New != "" && m.New != m.Folder && !m.Clash && !moves && !shutAway(t, s, m.Folder) {
-			return fmt.Sprintf("%+v moves, the example is %+v", m, example)
-		}
 	}
 	return ""
-}
-
-func shutAway(t *testing.T, s *Service, folder string) bool {
-	t.Helper()
-	shut, err := s.albums.Shut()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return shut.Set().Touches(folder)
 }
 
 // against compares the example of the rules in use with the maintenance.
@@ -225,8 +220,6 @@ func against(t *testing.T, s *Service, example Example, moves bool) string {
 		return fmt.Sprintf("example %+v, the maintenance proposes %q", example, to)
 	case !moves && proposed && norm.NFC.String(path.Clean(to)) != example.Folder:
 		return fmt.Sprintf("example %+v, the maintenance moves it to %q", example, to)
-	case !moves && len(wanted) > 0:
-		return fmt.Sprintf("the maintenance proposes %v, the example is %+v", wanted, example)
 	}
 	return ""
 }
