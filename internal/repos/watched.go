@@ -142,6 +142,7 @@ func (r *Watched) Kept(id string) (model.Kept, error) {
 		return out, nil
 	}
 	out.Name, err = r.suggested(id)
+	out.Lent = out.Name != ""
 	return out, err
 }
 

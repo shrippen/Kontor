@@ -704,3 +704,27 @@ func TestLabelBesideArtist(t *testing.T) {
 		}
 	}
 }
+
+// The name a suggestion lends (#285) goes with it: asked for its releases, an
+// artist gets a name of its own.
+func TestSuggestedNameLearned(t *testing.T) {
+	w := newWorld(t)
+	w.source.groups[bo] = []model.ReleaseGroup{album("1", today())}
+	d, err := db.Open(w.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if _, err := d.Exec("INSERT INTO discover_found (pos, artist_id, name, because) VALUES (0, ?, 'Bo', '[]')", bo); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.releases(t.Context(), bo, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec("DELETE FROM discover_found"); err != nil {
+		t.Fatal(err)
+	}
+	if page, err := w.Discography(bo); err != nil || page.Name != "Bo" {
+		t.Errorf("%q %v", page.Name, err)
+	}
+}

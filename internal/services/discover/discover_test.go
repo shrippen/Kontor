@@ -438,3 +438,13 @@ func TestRunGivenUp(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// Without any ID the single names of a shared album tell whose it is.
+func TestSharedAlbumNamesOnly(t *testing.T) {
+	f := &fake{groups: []model.ReleaseGroup{studio(60, "Two")}}
+	w := collection(t, 2, nil, f, Named{model.ServiceDeezer, f})
+	w.own(t, "Shared/Two", "Artist 001 & Artist 002", "Two", model.Tags{model.TagAlbumArtists: {"Artist 001", "Artist 002"}})
+	if got := albums(w.run(t, day).Albums); len(got) != 0 {
+		t.Errorf("%q", got)
+	}
+}
