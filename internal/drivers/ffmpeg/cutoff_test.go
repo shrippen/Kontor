@@ -7,6 +7,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -116,5 +118,18 @@ func TestEdgeOfAbsurdRates(t *testing.T) {
 		if got := edgeOf(power, perBin); got.Hz != 0 {
 			t.Errorf("%d Hz: %+v", rate, got)
 		}
+	}
+}
+
+// Silence at the rate a damaged head names would fill the memory.
+func TestCutoffSilenceRate(t *testing.T) {
+	log := t.TempDir() + "/asked"
+	c := fake(t, `case "$*" in *anullsrc*) echo "$*" > '`+log+`'; printf x;; *) exit 1;; esac`)
+	if _, err := c.Cutoff(context.Background(), "x.wav", math.MaxInt32, time.Minute); !errors.Is(err, ErrPartial) {
+		t.Fatal(err)
+	}
+	asked, err := os.ReadFile(log)
+	if err != nil || strings.Contains(string(asked), strconv.Itoa(math.MaxInt32)) {
+		t.Errorf("%s %v", asked, err)
 	}
 }

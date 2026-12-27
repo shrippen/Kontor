@@ -8,7 +8,6 @@ import (
 	"math"
 	"os/exec"
 	"slices"
-	"strconv"
 	"time"
 
 	"kontor/internal/model"
@@ -74,7 +73,7 @@ func (c *Client) Cutoff(ctx context.Context, file string, rate int, length time.
 		return found, nil
 	}
 	// Nothing to tell may as well be an ffmpeg that does not work.
-	if err := c.decodes(ctx, rate); err != nil {
+	if err := c.decodes(ctx); err != nil {
 		return model.Cutoff{}, err
 	}
 	if partial {
@@ -84,9 +83,10 @@ func (c *Client) Cutoff(ctx context.Context, file string, rate int, length time.
 }
 
 // decodes has ffmpeg decode a moment of silence of its own, the way it is
-// asked to decode a file.
-func (c *Client) decodes(ctx context.Context, rate int) error {
-	cmd := exec.CommandContext(ctx, c.program, "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r="+strconv.Itoa(rate),
+// asked to decode a file. Not at the rate of the file: a damaged head may name
+// one that fills the memory.
+func (c *Client) decodes(ctx context.Context) error {
+	cmd := exec.CommandContext(ctx, c.program, "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc",
 		"-t", "0.1", "-ac", "1", "-c:a", "pcm_f32le", "-f", "f32le", "-")
 	cmd.WaitDelay = stopWait
 	out, err := cmd.Output()
