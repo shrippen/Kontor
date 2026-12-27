@@ -214,7 +214,7 @@ func TestQuickExactArtist(t *testing.T) {
 	if len(names) != 5 || names[0][1] != "Live" {
 		t.Errorf("%q", names)
 	}
-	if !strings.Contains(artists, ">Ihre Alben in der Bibliothek zeigen<") {
+	if !strings.Contains(artists, ">In der Bibliothek danach suchen<") {
 		t.Error("no row to their albums")
 	}
 }
