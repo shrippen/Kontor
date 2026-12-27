@@ -90,7 +90,7 @@ class World:
         self.releases = {self.albums[r["album"]].release_id(r["edition"]): (self.albums[r["album"]], r["edition"])
                          for r in data["releases"]}
         self.lyrics = data["lyrics"]
-        self.books = data["books"]
+        self.books = [{**book, "publisher": extra["publisher"]} for book in data["books"]]
 
     def known(self):
         return {album.id: album for album, _ in self.releases.values()}.values()
@@ -199,7 +199,7 @@ class World:
             return {"isAccurate": False, "chapters": [], "runtimeLengthMs": book["minutes"] * 60000}
         out = {"asin": book["asin"], "title": book["title"], "authors": [{"name": book["author"]}],
                "narrators": [{"name": book["narrator"]}], "releaseDate": f"{book['year']}{catalog.DATE_TAIL}",
-               "language": "german", "publisherName": "Sendehaus Hörwerk", "summary": f"<p>{book['description']}</p>",
+               "language": "german", "publisherName": book["publisher"], "summary": f"<p>{book['description']}</p>",
                "image": f"https://{PICTURES}/{book['asin']}.jpg", "runtimeLengthMin": book["minutes"]}
         if book["series"]:
             out["seriesPrimary"] = {"name": book["series"], "position": str(book["part"])}
@@ -226,7 +226,7 @@ def product(book):
     series = [{"title": book["series"], "sequence": str(book["part"])}] if book["series"] else []
     return {"asin": book["asin"], "content_type": "Product", "title": book["title"],
             "authors": [{"name": book["author"]}], "narrators": [{"name": book["narrator"]}], "series": series,
-            "release_date": f"{book['year']}{catalog.DATE_TAIL}", "publisher_name": "Sendehaus Hörwerk",
+            "release_date": f"{book['year']}{catalog.DATE_TAIL}", "publisher_name": book["publisher"],
             "language": "german", "product_images": {"500": f"https://{PICTURES}/{book['asin']}.jpg"},
             "runtime_length_min": book["minutes"]}
 

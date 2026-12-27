@@ -62,7 +62,7 @@ def tone(seed, seconds, suffix):
     return cached(f"tone {RATE} {seed} {seconds} {suffix}", suffix, make)
 
 
-def long_tone(seed, seconds, suffix, chapters):
+def long_tone(seed, seconds, suffix, chapters, chapter):
     """Hours of a low hum, copied together from one short piece: made at once."""
     def make(path):
         piece = tone(seed, CHUNK_SECONDS, suffix)
@@ -73,12 +73,12 @@ def long_tone(seed, seconds, suffix, chapters):
         if chapters:
             marks.write_text(";FFMETADATA1\n" + "".join(
                 f"[CHAPTER]\nTIMEBASE=1/1\nSTART={seconds * i // chapters}\nEND={seconds * (i + 1) // chapters}\n"
-                f"title=Kapitel {i + 1}\n" for i in range(chapters)))
+                f"title={chapter} {i + 1}\n" for i in range(chapters)))
             inputs += ["-i", str(marks), "-map_metadata", "1", "-map_chapters", "1"]
         ffmpeg([*inputs, "-map", "0:a", "-c", "copy", "-f", "mp4" if suffix == ".m4b" else "mp3", str(path)])
         listing.unlink()
         marks.unlink(missing_ok=True)
-    return cached(f"long {RATE} {seed} {seconds} {suffix} {chapters}", suffix, make)
+    return cached(f"long {RATE} {seed} {seconds} {suffix} {chapters} {chapter}", suffix, make)
 
 
 def write_tags(path, tags):

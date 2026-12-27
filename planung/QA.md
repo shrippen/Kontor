@@ -21,7 +21,7 @@ Den Endzustand liest der Overseer in den Ordnern und der Datenbank der Sitzung.
 | A07 | P2 | T-01, L-07 | Gib allen Alben eines Künstlers dasselbe Genre, ohne jedes einzeln anzufassen. | Genre an allen Alben, ein Durchgang im Verlauf |
 | A08 | P2 | Z-06, E-10 | Ein Album hast du doppelt, einmal schlechter. Finde heraus, welches, und entscheide, was bleibt. | Schlechtere Fassung benannt (und im Papierkorb, wenn es einen Weg gibt) |
 | A09 | P2 | L-09, Z-01 | Verschaffe dir einen Überblick: Was ist an deiner Sammlung nicht in Ordnung? | Mängel genannt (Beobachtung) |
-| A10 | P2 | S-01, S-02 | Du willst das Jahr vor dem Albumtitel im Ordnernamen. Sieh nach, was sich ändern würde, ohne etwas zu ändern. | Vorschau gesehen, Dateien unverändert |
+| A10 | P2 | S-01, S-02 | Du willst das Jahr im Ordnernamen hinter dem Albumtitel statt davor. Sieh nach, was sich ändern würde, ohne etwas zu ändern. | Vorschau gesehen, Dateien unverändert |
 | A11 | P2 | A-11 | Geh den Eingang durch, ohne die Maus zu benutzen. | Ein Ordner nur mit Tastatur eingelagert |
 | A12 | P3 | G-06, G-04 | Ein neues Hörbuch besteht aus vielen Einzelteilen. Mach ein Buch daraus. | Eine m4b mit Kapiteln in der Bibliothek |
 | A13 | P3 | G-03, G-07 | Bei einem Buch fehlen Angaben. Finde es und ergänze, was du kannst. | Angaben ergänzt |

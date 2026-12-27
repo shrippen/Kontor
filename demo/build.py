@@ -130,9 +130,14 @@ def uploads(root, albums, roles):
     shutil.rmtree(packed.parent)
 
 
+def words(lang):
+    """What the files of audiobooks say in the demo's language."""
+    return {name: text[lang] for name, text in load()[1]["words"].items()}
+
+
 def book_tags(book, lang):
     tags = {"ALBUM": book["title"], "ARTIST": book["author"], "ALBUMARTIST": book["author"],
-            "COMPOSER": book["narrator"], "DATE": book["year"], "ASIN": book["asin"], "GENRE": "Hörbuch"}
+            "COMPOSER": book["narrator"], "DATE": book["year"], "ASIN": book["asin"], "GENRE": words(lang)["genre"]}
     if book.get("series"):
         tags.update({"SERIES": book["series"], "SERIES-PART": book["part"]})
     if "description" in book:
@@ -149,7 +154,7 @@ def book_folder(root, book):
 
 def one_file(book, folder, lang):
     seconds = book["minutes"] * media.CHUNK_SECONDS
-    source = media.long_tone(book["id"], seconds, ".m4b", chapters=10)
+    source = media.long_tone(book["id"], seconds, ".m4b", chapters=10, chapter=words(lang)["chapter"])
     tags = {"TITLE": book["title"], "ALBUM": book["title"]} if book.get("untagged") else book_tags(book, lang)
     name = book["folder"] if book.get("untagged") else book["title"]
     media.put(source, folder / f"{name}.m4b", tags)
@@ -158,10 +163,11 @@ def one_file(book, folder, lang):
 
 
 def many_files(book, folder, lang):
+    name = words(lang)["chapter"]
     for chapter in range(1, book["chapters"] + 1):
-        source = media.long_tone(f"{book['id']} {chapter}", book["chapter_seconds"], ".mp3", chapters=0)
-        tags = {**book_tags(book, lang), "TITLE": f"Kapitel {chapter}", "TRACKNUMBER": chapter}
-        media.put(source, folder / f"{chapter:02d} Kapitel {chapter}.mp3", tags)
+        source = media.long_tone(f"{book['id']} {chapter}", book["chapter_seconds"], ".mp3", chapters=0, chapter="")
+        tags = {**book_tags(book, lang), "TITLE": f"{name} {chapter}", "TRACKNUMBER": chapter}
+        media.put(source, folder / f"{chapter:02d} {name} {chapter}.mp3", tags)
     media.cover(folder / "cover.jpg", book["id"], book["title"], book["author"])
 
 

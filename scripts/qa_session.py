@@ -18,6 +18,7 @@ import qactl
 
 REPO = Path(__file__).resolve().parents[1]
 PID_FILE = "qa.pid"
+PROFILE_MARK = ".kontor-qa"  # only a browser profile with it is cleared
 READY = "session.ready"
 PORT = 8080
 START_WAIT_S = 300
@@ -80,13 +81,19 @@ def start(work, args):
     if not shutil.which("bwrap") or not shutil.which("chromium"):
         sys.exit("qa-session: bwrap and chromium are needed")
     work.mkdir(parents=True, exist_ok=True)
-    for name in (READY, "qa.sock", "demo/net.log"):
-        (work / name).unlink(missing_ok=True)
-    shutil.rmtree(work / "profile", ignore_errors=True)
+    profile = work / "profile"
+    if profile.exists() and not (profile / PROFILE_MARK).exists():
+        sys.exit(f"qa-session: {profile} is not of a session; it would be replaced")
 
     prepare = [sys.executable, "-B", str(REPO / "demo/run.py"), args.language, "--dir", str(work / "demo"),
                "--port", str(PORT), "--prepare"]
-    subprocess.run(prepare, check=True)
+    if subprocess.run(prepare).returncode:
+        sys.exit(1)  # demo/run.py has said why
+    for name in (READY, "qa.sock", "demo/net.log"):
+        (work / name).unlink(missing_ok=True)
+    shutil.rmtree(profile, ignore_errors=True)
+    profile.mkdir()
+    (profile / PROFILE_MARK).touch()
     write_wrapper(work)
 
     options = ["--language", args.language, *(["--mobile"] if args.mobile else []),

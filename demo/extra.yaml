@@ -1,5 +1,10 @@
 # What the demo of Kontor needs beyond the shared world (world.json).
-# Candidates for the world itself.
+# Candidates for the world itself: they move there once its music is published.
+
+publisher: Sendehaus Hörwerk
+words:
+  genre: {de: Hörbuch, en: Audiobook}
+  chapter: {de: Kapitel, en: Chapter}
 
 # Two albums the library needs: a second spelling of an artist, and two discs.
 albums:
