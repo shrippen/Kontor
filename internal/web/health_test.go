@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -44,10 +45,37 @@ func healthOf(t *testing.T, d *sql.DB, folders files.Folders) *health.Service {
 				count, _, err := store.Note(stuckNote)
 				return model.NotOver{Count: int(count), Oldest: 7}, err
 			},
-			Failed: func() (map[string]model.NotOver, error) { return nil, nil },
-			Backup: func() (time.Time, error) { return time.Time{}, nil },
+			Failed:   func() (map[string]model.NotOver, error) { return nil, nil },
+			Backup:   func() (time.Time, error) { return time.Time{}, nil },
+			Happened: func(time.Time, time.Time) (model.Happened, error) { return model.Happened{}, nil },
 		},
 	})
+}
+
+// The page says whether a report is sent and shows the next one.
+func TestHealthReport(t *testing.T) {
+	server := site(t)
+	service := healths[server]
+	if _, body := get(t, server, "/gesundheit", "de"); !strings.Contains(body, "report: daily oder weekly") {
+		t.Error("off is not told")
+	}
+
+	service.Every = model.ReportWeekly
+	_, body := get(t, server, "/gesundheit", "de")
+	for _, want := range []string{"KONTOR_NOTIFY_URL", "montags um 8 Uhr", "Nichts zu melden", "noch nie"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q", want)
+		}
+	}
+
+	service.Send = func(context.Context, string, string) error { return nil }
+	service.From.Happened = func(time.Time, time.Time) (model.Happened, error) {
+		return model.Happened{Albums: []string{"Ann – <Fog>"}}, nil
+	}
+	_, body = get(t, server, "/gesundheit", "en")
+	if !strings.Contains(body, "Kontor: Wochenbericht") || !strings.Contains(body, "- Ann – &lt;Fog&gt;") || strings.Contains(body, "KONTOR_NOTIFY_URL") {
+		t.Error("no preview")
+	}
 }
 
 // A measured collection is shown with its warnings, chart and services; the

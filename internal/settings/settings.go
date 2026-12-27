@@ -135,6 +135,9 @@ type Settings struct {
 	Navidrome string `yaml:"navidrome"`
 	// NavidromeLibrary is Navidrome's number of the music library.
 	NavidromeLibrary int `yaml:"navidrome_library"`
+	// Report is how often a short message tells what came in, waits and
+	// failed; "": never.
+	Report model.ReportEvery `yaml:"report"`
 	// MusicBrainz is the server asked for releases, the public one or a
 	// mirror of one's own.
 	MusicBrainz MusicBrainz `yaml:"musicbrainz"`
@@ -350,6 +353,9 @@ func (s Settings) check() error {
 	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {
 		return fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget)
 	}
+	if err := checkReport(s.Report); err != nil {
+		return err
+	}
 	if err := checkSources(s.LyricsSources); err != nil {
 		return err
 	}
@@ -360,6 +366,14 @@ func (s Settings) check() error {
 		return fmt.Errorf("answers_for, misses_for: not below 0, got %v and %v", s.AnswersFor, s.MissesFor)
 	}
 	return s.checkLibraries()
+}
+
+// checkReport takes daily, weekly or none.
+func checkReport(every model.ReportEvery) error {
+	if every != "" && every != model.ReportDaily && every != model.ReportWeekly {
+		return fmt.Errorf("report: %s or %s, got %q", model.ReportDaily, model.ReportWeekly, every)
+	}
+	return nil
 }
 
 // checkNavidrome refuses a library number or an address Navidrome cannot have.

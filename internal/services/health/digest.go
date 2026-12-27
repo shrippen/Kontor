@@ -1,0 +1,213 @@
+// The report tells once a day or a week what came in, what waits, what failed
+// and what the page on health warns of.
+//
+//	mark ─────── events ───────┬─ first 8:00 on a later day ─► send ─► mark = now
+//	(end of the last period)   └─ Kontor was off then: at its next start
+package health
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"time"
+
+	"kontor/internal/i18n"
+	"kontor/internal/model"
+)
+
+const (
+	// reportHour is when the report goes, local time; a weekly one on reportDay.
+	reportHour = 8
+	reportDay  = time.Monday
+	// reportRetry is when a report that could not be sent is tried again.
+	reportRetry = time.Hour
+	// reportNames is how many a list names; the rest are only counted.
+	reportNames = 10
+	// reportLang is that of all messages: no browser asks for them.
+	reportLang = i18n.German
+)
+
+// Names in health_notes, in seconds; 0: none.
+const (
+	reportMark = "report:until" // end of the last period, sent or empty
+	reportSent = "report:sent"
+)
+
+// Preview is what the page shows of the report.
+type Preview struct {
+	Every   model.ReportEvery // "": off
+	Sending bool              // there is an address to send to
+	Title   string
+	Body    string    // of the next report as of now; "": nothing to tell
+	Next    time.Time // may be past: it goes at the next try
+	Last    time.Time // zero: none was sent
+}
+
+// Tell sends the report once it is due. Call it often. Its mark moves only when
+// the report went, or there was nothing to tell.
+func (s *Service) Tell(ctx context.Context) error {
+	mark, err := s.when(reportMark)
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	switch {
+	case s.Every == "" && !mark.IsZero():
+		return s.Store.SetNote(reportMark, 0) // switched on again, it begins then
+	case s.Every == "":
+		return nil
+	case mark.IsZero():
+		return s.Store.SetNote(reportMark, now.Unix())
+	case now.Before(nextReport(s.Every, mark.In(now.Location()))):
+		return nil
+	case s.Send == nil, now.Sub(s.tried) < reportRetry:
+		return nil
+	}
+	s.tried = now
+
+	body, err := s.digest(mark, now)
+	if err != nil {
+		return err
+	}
+	if body == "" {
+		return s.Store.SetNote(reportMark, now.Unix())
+	}
+	if err := s.Send(ctx, s.title(), body); err != nil {
+		return err
+	}
+	// The mark first: what is lost between the two is but the time on the page.
+	if err := s.Store.SetNote(reportMark, now.Unix()); err != nil {
+		return err
+	}
+	return s.Store.SetNote(reportSent, now.Unix())
+}
+
+// Preview reads the database alone.
+func (s *Service) Preview() (out Preview, err error) {
+	out = Preview{Every: s.Every, Sending: s.Send != nil}
+	if out.Every == "" {
+		return out, nil
+	}
+	if out.Last, err = s.when(reportSent); err != nil {
+		return out, err
+	}
+	mark, err := s.when(reportMark)
+	if err != nil {
+		return out, err
+	}
+	now := s.now()
+	if mark.IsZero() {
+		mark = now // the run has yet to set it
+	}
+	out.Title, out.Next = s.title(), nextReport(s.Every, mark.In(now.Location()))
+	out.Body, err = s.digest(mark, now.Add(time.Second)) // with this second
+	return out, err
+}
+
+// nextReport is the first time to report on a day after that of the mark: one a
+// day at most. Built from the date, so that 8:00 stays 8:00 over a change of
+// the clocks.
+func nextReport(every model.ReportEvery, mark time.Time) time.Time {
+	year, month, day := mark.Date()
+	for later := 1; ; later++ {
+		at := time.Date(year, month, day+later, reportHour, 0, 0, 0, mark.Location())
+		if every == model.ReportDaily || at.Weekday() == reportDay {
+			return at
+		}
+	}
+}
+
+// when is the time of a note; zero: none.
+func (s *Service) when(note string) (time.Time, error) {
+	unix, _, err := s.Store.Note(note)
+	if err != nil || unix == 0 {
+		return time.Time{}, err
+	}
+	return time.Unix(unix, 0), nil
+}
+
+func (s *Service) title() string {
+	return i18n.T(reportLang, "report.title."+string(s.Every))
+}
+
+// digest is the text of the report on a time; "" if there is nothing to tell.
+func (s *Service) digest(from, to time.Time) (string, error) {
+	happened, err := s.From.Happened(from, to)
+	if err != nil {
+		return "", err
+	}
+	var waiting model.Count
+	for _, count := range s.From.Waiting {
+		one, err := count()
+		if err != nil {
+			return "", err
+		}
+		waiting = waiting.Plus(one)
+	}
+	warnings, err := s.warned()
+	if err != nil {
+		return "", err
+	}
+
+	lines := named(nil, "report.albums", happened.Albums)
+	lines = named(lines, "report.books", happened.Books)
+	if waiting.All > 0 {
+		lines = append(lines, counted("report.waiting", waiting.All))
+	}
+	lines = named(lines, "report.failed", happened.Failed)
+	if len(warnings) > 0 {
+		lines = append(lines, i18n.T(reportLang, "report.warnings"))
+		lines = append(lines, warnings...)
+	}
+	return strings.Join(lines, "\n"), nil
+}
+
+// named adds how many there are and the first of them.
+func named(lines []string, key string, names []string) []string {
+	if len(names) == 0 {
+		return lines
+	}
+	lines = append(lines, counted(key, len(names)))
+	for _, name := range names[:min(len(names), reportNames)] {
+		lines = append(lines, "- "+name)
+	}
+	if more := len(names) - reportNames; more > 0 {
+		lines = append(lines, i18n.T(reportLang, "watch.notify.more", more))
+	}
+	return lines
+}
+
+// warned are the warnings of the page on health in its words.
+func (s *Service) warned() (out []string, err error) {
+	var r Report
+	if err := s.urgent(&r); err != nil {
+		return nil, err
+	}
+	add := func(key string, n int) {
+		if n > 0 {
+			out = append(out, "- "+counted(key, n))
+		}
+	}
+	add("health.alert.low", r.LowDisks())
+	add("health.alert.unchecked", len(r.Unchecked))
+	add("health.alert.scan", r.FailedScans())
+	add("care.notover", r.NotOver.Count)
+
+	for _, one := range []struct {
+		is  bool
+		key string
+	}{{r.BackupOld, "health.alert.backup"}, {r.CopyOld, "health.alert.copy"}, {r.InMemory, "health.memory"}} {
+		if one.is {
+			out = append(out, "- "+i18n.T(reportLang, one.key))
+		}
+	}
+	return out, nil
+}
+
+// counted is the text of a number, which has one of its own for one.
+func counted(key string, n int) string {
+	if n == 1 {
+		return i18n.T(reportLang, key+".one")
+	}
+	return i18n.T(reportLang, key, strconv.Itoa(n))
+}
