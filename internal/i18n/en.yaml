@@ -2020,4 +2020,5 @@ ending.write: Rename
 ending.none: Every ending of this album fits its content.
 ending.unread: "stays: Kontor does not read this ending"
 ending.taken: "Nothing renamed: %s is in this folder already."
+ending.navidrome: "Navidrome may lose play counts, ratings and playlist entries of these tracks. Back up its database first."
 ending.cue: "There is a .cue file in the folder. It is not changed and may still name the old files."

@@ -2020,4 +2020,5 @@ ending.write: Umbenennen
 ending.none: In diesem Album passt jede Endung zum Inhalt.
 ending.unread: "bleibt: Kontor liest diese Endung nicht"
 ending.taken: "Nichts umbenannt: %s gibt es in diesem Ordner schon."
+ending.navidrome: "Navidrome kann dabei Wiedergabezahlen, Wertungen und Einträge in Playlists dieser Titel verlieren. Sichere vorher seine Datenbank."
 ending.cue: "Im Ordner liegt eine .cue-Datei. Sie wird nicht geändert und kann noch die alten Namen nennen."
