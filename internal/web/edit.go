@@ -53,7 +53,7 @@ type editData struct {
 
 // editPage shows the tags of an album to change, or the preview (T-01).
 func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	// The job first: one that ends meanwhile must not leave the old tags here.
 	edit, err := s.library.Editing(folder)
 	if err != nil {
@@ -90,7 +90,7 @@ func (s *server) edit(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, editLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	err := s.library.AskEdit(folder, wantedFrom(r.PostForm))
 	if errors.Is(err, library.ErrSame) {
 		http.Redirect(w, r, editURL(folder)+"?"+sameKey, http.StatusSeeOther)
@@ -104,7 +104,7 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
 	err := s.library.AskWrite(folder, id)
 	if errors.Is(err, library.ErrNoEdit) {

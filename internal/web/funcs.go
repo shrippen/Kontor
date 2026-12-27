@@ -1,8 +1,10 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"html/template"
+	"net/http"
 	"net/url"
 	"path"
 	"slices"
@@ -188,14 +190,24 @@ func folderPath(folder string) string {
 	return foldersPath + "/" + escapePath(folder)
 }
 
+// top is the folder of what lies right in a music or book folder. An address
+// cannot hold it, as a browser drops "/.": there it is "" (/album/), which no
+// real folder is called. escapePath writes addresses, folderOf reads them.
+const top = "."
+
 // escapePath escapes each folder of a path, keeping the slashes.
 func escapePath(folder string) string {
+	if folder == top {
+		return ""
+	}
 	parts := strings.Split(folder, "/")
 	for i, p := range parts {
 		parts[i] = url.PathEscape(p)
 	}
 	return strings.Join(parts, "/")
 }
+
+func folderOf(r *http.Request) string { return cmp.Or(r.PathValue("folder"), top) }
 
 // number writes 126368 as "126.368" in German and "126,368" in English.
 func number(lang i18n.Lang, n int) string {

@@ -300,7 +300,7 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 }
 
 func (s *server) cover(w http.ResponseWriter, r *http.Request) {
-	thumb, err := s.library.Thumb(r.PathValue("folder"))
+	thumb, err := s.library.Thumb(folderOf(r))
 	s.picture(w, r, thumb, err)
 }
 

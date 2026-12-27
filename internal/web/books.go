@@ -1,7 +1,6 @@
 package web
 
 import (
-	"cmp"
 	"net/http"
 	"net/url"
 	"slices"
@@ -17,8 +16,6 @@ import (
 const booksPath = "/hoerbuecher"
 
 // top is the library itself as the folder of a book: files that lie in none.
-const top = "."
-
 func (s *server) bookRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+booksPath+"/{library}", s.booksPage)
 	mux.HandleFunc("GET "+booksPath+"/{library}/buch/{folder...}", s.bookPage)
@@ -35,19 +32,13 @@ func (s *server) bookRoutes(mux *http.ServeMux) {
 
 func shelfPath(library string) string { return booksPath + "/" + url.PathEscape(library) }
 
-func bookPath(library, folder string) string { return shelfPath(library) + "/buch/" + below(folder) }
-
-func thumbPath(library, folder string) string { return shelfPath(library) + "/cover/" + below(folder) }
-
-// below writes a folder as the end of an address, which cannot be ".".
-func below(folder string) string {
-	if folder == top {
-		return ""
-	}
-	return escapePath(folder)
+func bookPath(library, folder string) string {
+	return shelfPath(library) + "/buch/" + escapePath(folder)
 }
 
-func folderOf(r *http.Request) string { return cmp.Or(r.PathValue("folder"), top) }
+func thumbPath(library, folder string) string {
+	return shelfPath(library) + "/cover/" + escapePath(folder)
+}
 
 // stateURL is where a page asks how far the scan of what it shows is.
 func stateURL(library string) string {
