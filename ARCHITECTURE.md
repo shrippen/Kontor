@@ -32,6 +32,7 @@ All under `internal/` unless the path starts elsewhere.
 | `files/` | The folders Kontor works in, and which paths leave them. Makes and removes the folders in `work/`, and nothing elsewhere (`work.go`). |
 | `files/scan/` | Reading the music folders: what lies there, tags, lengths, pictures, damage. |
 | `files/watch/` | Telling that something was written below a folder (inotify), not what; pacing the looks at an inbox by it (`Follow`). |
+| `files/unzip/` | Reading an album packed as a ZIP (E-15): the names, what the files hold, and what is refused (password, damage, links, more than an album could hold). Writes nothing. |
 | `files/audio/` | What writing tags must leave whole: the sound (hashed without the tags), the lists of people that ID3 keeps apart, and the tags of M4A that TagLib would damage. |
 | `files/apply/` | The only code that writes in inbox, library and trash: carries out one step, or tells which state a step is in. From `work/` beside `kontor.yaml` (`RootWork`: the m4b joined from the files of a book, before its change) it only copies. In `backup` (`RootBackup`: originals of audiobooks) it only moves to the trash and back. Two marks tell it from an empty mount point: `.kontor-backup`, laid before the first step of a change that retires and kept for good, and `.kontor-open-<change>` while such a change is open. Without them nothing is taken back or gone on with. For books it also removes tags other programs keep under a name that is written (`DropTwins`). In the folder of artist pictures (`RootArtists`, only if `artist_images` is set) it only writes pictures and moves them to the trash and back, directly in the folder, and never makes it (`artists.go`). |
 | `drivers/` | The raw protocol of everything outside, one package each: MusicBrainz, the sources of lyrics (wrtag), Last.fm, AcoustID, Discogs, Audnexus, Audible (its search, not documented); `coverart` (covers of books from Amazon's picture hosts and the Cover Art Archive; covers and disc pictures of albums from the latter and from Deezer by ISRC), Navidrome, Apprise, `oidc` (the sign-in at an OpenID Connect provider, through go-oidc and x/oauth2); `beets` (its library.db, read only, for the move); local programs (ffmpeg, keyfinder, fpcalc, rsync); `plugin` (start a plugin, speak JSON lines, stop it). |
@@ -157,7 +158,7 @@ edit, cover, lyrics, moving folders, undo):
 | A new outside service to show on `/gesundheit` | A constant in `model`, its hosts in `cmd/kontor/outside.go`, whether it is set up in `health.go` there, its name in both catalogs |
 | A new maintenance proposal | A kind in `model` (`HintKinds`), a case in `checks/hints.go` with a test, its texts in both catalogs; data it needs from the files is stored by the scan in `services/library` |
 | A new maintenance proposal for audiobooks | A kind in `model` (`BookHintKinds`), a case in `services/books/care.go` with a test, its texts in both catalogs; data it needs from the files is stored by the scan in `services/books`. It is there and not in `checks/`, which `services/books` may not use |
-| Another way for files to come in | `files/apply` (`Incoming`), reached through `change.Receive`, the names checked in the service that takes them in (`services/inbox`: browser, `services/fetch`: downloads); needs the owner's yes |
+| Another way for files to come in | `files/apply` (`Incoming`), reached through `change.Receive` (`ReceivePacked` for one packed file), the names checked in the service that takes them in (`services/inbox`: browser, `services/fetch`: downloads); needs the owner's yes |
 | A new service in `services/` | Its package, a line in `internal/arch`; a field in `app` and its wiring in `cmd/kontor/wire.go` |
 | A new outside service or local program | A package in `drivers/` that returns Kontor's types, wired in `cmd/kontor/wire.go`, which also names its environment variable; a secret through `crypto` |
 | A new folder rule | `kontor.yaml`, no code |
@@ -196,8 +197,8 @@ edit, cover, lyrics, moving folders, undo):
   music (`services/library/many*.go` and `move*.go`: changed tags, merged spellings, loudness, lyrics,
   moves by the path rules, taking them back) have one too: a preview in memory, then per album a
   change of its own that keeps the number of its run. A move that was started is stored
-  (`repos/moves.go`), so what is left of it survives a restart. The limit of one request per
-  second to MusicBrainz holds per process.
+  (`repos/moves.go`), so what is left of it survives a restart. The limit of requests to
+  MusicBrainz (`musicbrainz.per_second`) holds per process.
 - Of the books on the shelf `books` only saves `desc.txt` anew and moves folders.
 - Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
   new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the

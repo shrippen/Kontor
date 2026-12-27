@@ -178,6 +178,21 @@ artist_language:
   unknown: script
   countries: {DE: original, AT: original, CH: original, XG: original, US: script, GB: script, IE: script, CA: script, AU: script, NZ: script}
 
+# Which edition counts when several match an inbox folder equally well. It
+# never puts a worse match before a better one, and what the tags name
+# (release ID, barcode, catalogue number) goes first. If editions still tie
+# and would be written differently, the album waits for your choice. Each
+# list: the first one first, all others after. What is left out stays as below.
+#   status   Official, Promotion, Bootleg, Pseudo-Release, Withdrawn, Cancelled
+#   country  two letters (DE, GB), XW (worldwide), XE (Europe), XU (unknown)
+#   format   CD, SACD, Digital Media, Vinyl, Cassette, DVD, Blu-ray
+#   date     earliest or latest
+prefer_release:
+  status: [Official]
+  country: []
+  format: []
+  date: earliest
+
 # On import, have ffmpeg decode each track once. Writes the loudness tags
 # (REPLAYGAIN_*, R128_* for Opus; other loudness tags of the file go).
 # A file ffmpeg cannot decode gets none, nor does any the album's values.
@@ -232,6 +247,15 @@ navidrome: ""
 # the one under library above, not one above or below: Navidrome skips a
 # folder it does not find without telling Kontor.
 navidrome_library: 1
+
+# A MusicBrainz mirror of your own, and how many requests it takes each second
+# (1 to 50). musicbrainz.org allows one. Links on pages still lead there.
+# The address needs its path, mostly /ws/2/: without it requests fail, or
+# the server knows no release, which Kontor remembers for a day (misses_for),
+# for an album in the library for 30 days.
+# musicbrainz:
+#   url: http://mirror.lan:5000/ws/2/
+#   per_second: 10
 
 # Messages about new releases of watched artists and about albums of prepare
 # that are found: an Apprise API or webhook address in the environment

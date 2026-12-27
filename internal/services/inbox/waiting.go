@@ -3,7 +3,6 @@ package inbox
 import (
 	"context"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 
@@ -80,7 +79,7 @@ func (s *Service) due(f model.Found, now time.Time) (bool, error) {
 // without names comes again for its sound only.
 func (s *Service) next(f model.Found) time.Time {
 	unnamed := f.Problem == prepare.ErrNoNames.Error() && s.prep.Hears()
-	if (f.Problem != "" && !unnamed) || isSure(f, s.rules.Sure) {
+	if (f.Problem != "" && !unnamed) || isHit(f, s.rules.Sure) {
 		return time.Time{}
 	}
 	if s.unheard(f) {
@@ -91,35 +90,6 @@ func (s *Service) next(f model.Found) time.Time {
 	}
 	wait := min(max(f.Tries, 1), len(s.rules.Again)) - 1
 	return f.Searched.Add(s.rules.Again[wait])
-}
-
-// heardBefore are the releases an earlier search found by the sound of a
-// folder and this one lacks.
-func heardBefore(before model.Found, candidates []model.Candidate) []model.Candidate {
-	return slices.DeleteFunc(slices.Clone(before.Candidates), func(old model.Candidate) bool {
-		return !old.ByFingerprint || slices.ContainsFunc(candidates, func(c model.Candidate) bool { return c.ReleaseID == old.ReleaseID })
-	})
-}
-
-// keepHeard adds to the candidates of a folder of so many tracks what an
-// earlier search heard, for one that could not ask about the sound.
-func keepHeard(f *model.Found, before model.Found, candidates []model.Candidate, tracks, sure int) []model.Candidate {
-	// The wider search may now find what was heard: that stays confirmed.
-	for i, c := range candidates {
-		known := func(old model.Candidate) bool {
-			return old.ReleaseID == c.ReleaseID && old.ByFingerprint && !old.Untold
-		}
-		if c.Wide && slices.ContainsFunc(before.Candidates, known) {
-			candidates[i].Wide, candidates[i].ByFingerprint = false, true
-		}
-	}
-	kept := heardBefore(before, candidates)
-	if len(kept) > 0 {
-		f.Problem = "" // only the names were missing
-	}
-	candidates = append(candidates, kept...)
-	prepare.Rank(candidates, tracks, sure)
-	return candidates
 }
 
 // unheard says whether the sound of a folder is still to be asked about, and
@@ -161,9 +131,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 		f.Problem, f.Existing = "", ""
 	}
 	s.unmiss(f.Folder)
-	if seen.Unheard {
-		candidates = keepHeard(&f, before, candidates, seen.Sound.Tracks, s.rules.Sure)
-	}
+	candidates = keepEarlier(&f, before, candidates, seen, s.rules.Sure)
 	// Reported first: a sure folder is not searched again, so a crash after
 	// the search is stored would lose the hit.
 	f.Candidates = candidates
@@ -173,12 +141,12 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	return out, s.matches.SetSearch(before, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing, Unheard: seen.Unheard})
 }
 
-// OnHit has report told of each search that finds a sure release for an
-// album that waits in prepare (W-03); the same one may come again.
+// OnHit has report told of each search that finds a release for an album that
+// waits in prepare (W-03), see isHit; the same one may come again.
 func (s *Service) OnHit(report func(model.Hit) error) { s.onHit = report }
 
 func (s *Service) report(f model.Found) error {
-	if s.onHit == nil || !waits(f.Folder) || f.Problem != "" || !isSure(f, s.rules.Sure) {
+	if s.onHit == nil || !waits(f.Folder) || f.Problem != "" || !isHit(f, s.rules.Sure) {
 		return nil
 	}
 	best := f.Candidates[0]

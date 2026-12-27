@@ -43,6 +43,10 @@ var uploadWhy = []struct {
 	{change.ErrOccupied, "taken"},
 	{change.ErrUsed, "used"},
 	{inbox.ErrNoRoom, "full"},
+	{inbox.ErrOneZIP, "onezip"},
+	{inbox.ErrBadZIP, "badzip"},
+	{inbox.ErrLockedZIP, "lockedzip"},
+	{inbox.ErrBigZIP, "bigzip"},
 }
 
 // upload streams the files of the form into a new folder of the inbox

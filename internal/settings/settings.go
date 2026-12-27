@@ -99,6 +99,8 @@ type Settings struct {
 	SearchAgain []time.Duration `yaml:"search_again"`
 	// ArtistLanguage says which name artists get on import, by country.
 	ArtistLanguage ArtistLanguage `yaml:"artist_language"`
+	// PreferRelease picks among editions that match equally well.
+	PreferRelease PreferRelease `yaml:"prefer_release"`
 	// Lyrics asks for the lyrics of each track on import; only sure ones are
 	// written (Y-01).
 	Lyrics bool `yaml:"lyrics"`
@@ -130,6 +132,9 @@ type Settings struct {
 	Navidrome string `yaml:"navidrome"`
 	// NavidromeLibrary is Navidrome's number of the music library.
 	NavidromeLibrary int `yaml:"navidrome_library"`
+	// MusicBrainz is the server asked for releases, the public one or a
+	// mirror of one's own.
+	MusicBrainz MusicBrainz `yaml:"musicbrainz"`
 	// AnswersFor and MissesFor say how long an answer of MusicBrainz,
 	// LRCLIB, Last.fm or AcoustID is kept, the second one "nothing there"; 0 keeps none.
 	AnswersFor time.Duration `yaml:"answers_for"`
@@ -277,8 +282,8 @@ func defaultAgain() []time.Duration {
 
 // Load reads the file in the config folder.
 func Load(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
-		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1}
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), PreferRelease: defaultPreferRelease(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
+		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1, MusicBrainz: defaultMusicBrainz()}
 	path := filepath.Join(configDir, FileName)
 
 	file, err := os.Open(path)
@@ -295,6 +300,7 @@ func Load(configDir string) (Settings, error) {
 	if err := errors.Join(set.check(), set.checkBackup(configDir)); err != nil {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
+	set.MusicBrainz = set.MusicBrainz.slashed()
 	return set, nil
 }
 
@@ -333,8 +339,10 @@ func (s Settings) check() error {
 	if err := checkAgain(s.SearchAgain); err != nil {
 		return err
 	}
-	if err := s.ArtistLanguage.check(); err != nil {
-		return err
+	for _, part := range []interface{ check() error }{s.ArtistLanguage, s.PreferRelease, s.MusicBrainz, s.OIDC} {
+		if err := part.check(); err != nil {
+			return err
+		}
 	}
 	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {
 		return fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget)
@@ -343,9 +351,6 @@ func (s Settings) check() error {
 		return err
 	}
 	if err := s.checkNavidrome(); err != nil {
-		return err
-	}
-	if err := s.OIDC.check(); err != nil {
 		return err
 	}
 	if s.AnswersFor < 0 || s.MissesFor < 0 {

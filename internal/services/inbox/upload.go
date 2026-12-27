@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"kontor/internal/files/scan"
+	"kontor/internal/files/unzip"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
 )
@@ -23,9 +24,18 @@ var (
 	ErrBadName = errors.New("this name cannot be used in the inbox")
 	// ErrNoMusic means no audio file came.
 	ErrNoMusic = errors.New("there is no music among the files")
+	// ErrOneZIP means something else came beside a ZIP.
+	ErrOneZIP = errors.New("a ZIP has to come alone")
+	// What a ZIP is refused for.
+	ErrBadZIP    = unzip.ErrDamaged
+	ErrLockedZIP = unzip.ErrLocked
+	ErrBigZIP    = unzip.ErrTooBig
 	// ErrNoRoom means the disk of the inbox is full.
 	ErrNoRoom = errors.New("there is no room left in the inbox")
 )
+
+// zipExt ends the name of an album packed in one file.
+const zipExt = ".zip"
 
 // Upload is one file from the browser. Path is its name, with the folder
 // chosen there in front if one was: "Fog/CD1/01.flac".
@@ -36,7 +46,8 @@ type Upload struct {
 
 // Take puts the files next gives, until io.EOF, into a new folder of a
 // lane (E-15) and returns the folder. name is the folder's; empty, it is
-// that of the folder chosen in the browser. Hidden files stay out (wanted).
+// that of the folder chosen in the browser, or of the ZIP. A single ZIP is
+// unpacked. Hidden files stay out (wanted).
 func (s *Service) Take(lane, name string, next func() (Upload, error)) (string, error) {
 	if !s.Writes() {
 		return "", ErrReadOnly
@@ -52,23 +63,117 @@ func (s *Service) Take(lane, name string, next func() (Upload, error)) (string, 
 		return "", err
 	}
 
-	chosen, _, _ := strings.Cut(file.Path, "/")
-	if chosen == file.Path {
-		chosen = ""
-	}
+	chosen, packed := sentAs(file.Path)
 	if name = strings.TrimSpace(name); name == "" {
 		name = chosen
 	}
+	if name == "" && packed {
+		name = strings.TrimSpace(file.Path[:len(file.Path)-len(zipExt)])
+	}
 	if name == "" {
-		return "", ErrNoName
+		return "", unnamed(next)
 	}
 	if strings.Contains(name, "/") || !usable(name) || hidden(name) || s.rules.ForBooks(lane+"/"+name) {
 		return "", fmt.Errorf("%w: %q", ErrBadName, name)
 	}
 
 	to := model.Place{Root: model.RootInbox, Rel: lane + "/" + name}
-	err = s.changes.Receive(to, func(put change.Put) error { return putAll(put, chosen, file, next) })
+	if packed {
+		err = s.changes.ReceivePacked(to, file.Data, func(put change.Put, in change.Packed) error { return unpack(put, in, next) })
+		return to.Rel, ofDisk(err)
+	}
+	alone := func() (Upload, error) {
+		more, err := next()
+		if _, packed := sentAs(more.Path); err == nil && packed {
+			return more, ErrOneZIP
+		}
+		return more, err
+	}
+	err = s.changes.Receive(to, func(put change.Put) error { return putAll(put, chosen, file, alone) })
 	return to.Rel, ofDisk(err)
+}
+
+// sentAs tells from the first file how an album comes: chosen is the folder
+// chosen in the browser, "" for single files; packed means a ZIP by itself.
+func sentAs(first string) (chosen string, packed bool) {
+	if chosen, _, below := strings.Cut(first, "/"); below {
+		return chosen, false
+	}
+	return "", strings.EqualFold(path.Ext(first), zipExt)
+}
+
+// unnamed says why single files without a name are refused: a ZIP among them
+// has one, but comes alone.
+func unnamed(next func() (Upload, error)) error {
+	for {
+		file, err := next()
+		if errors.Is(err, io.EOF) {
+			return ErrNoName
+		}
+		if err != nil {
+			return err
+		}
+		if _, packed := sentAs(file.Path); packed {
+			return ErrOneZIP
+		}
+	}
+}
+
+// unpack puts the files of a ZIP, without the folders all of them lie in.
+// next must have nothing more: which album would that belong to?
+func unpack(put change.Put, in change.Packed, next func() (Upload, error)) error {
+	if _, err := next(); err == nil {
+		return ErrOneZIP
+	} else if !errors.Is(err, io.EOF) {
+		return err
+	}
+	size, err := in.Seek(0, io.SeekEnd)
+	if err != nil {
+		return err
+	}
+	packed, err := unzip.Open(in, size)
+	if err != nil {
+		return err
+	}
+	names := packed.Names()
+	if len(names) == 0 {
+		return ErrNoMusic
+	}
+
+	var shown []string // what stays out says nothing of the folders
+	for _, name := range names {
+		if !usable(name) {
+			return fmt.Errorf("%w: %q", ErrBadName, name)
+		}
+		if comes, err := wanted(name); err == nil && comes {
+			shown = append(shown, name)
+		}
+	}
+	above := unzip.Above(shown)
+	var open io.Closer
+	i := -1
+	each := func() (Upload, error) {
+		if open != nil {
+			if err := open.Close(); err != nil {
+				return Upload{}, err
+			}
+			open = nil
+		}
+		if i++; i == len(names) {
+			return Upload{}, io.EOF
+		}
+		file, err := packed.File(i)
+		if err != nil {
+			return Upload{}, err
+		}
+		open = file
+		return Upload{Path: names[i], Data: file}, nil
+	}
+	first, err := each()
+	if err != nil {
+		return err
+	}
+	return putAll(put, strings.TrimSuffix(above, "/"), first, each)
 }
 
 // ofDisk names what the file system refused an upload for, so that a page
