@@ -35,7 +35,7 @@ func TestTryRules(t *testing.T) {
 	if _, body := get(t, server, "/wartung/regeln", "de"); !strings.Contains(body, "path: $albumartist/[$year] $album/$title") {
 		t.Error("the rules in use are missing:", body)
 	} else {
-		inOrder(t, body, "Ein Beispiel: Fog", "Heute", "Ann/[2001] Fog", "Mit diesen Regeln", "bleibt", `<details class="fold"><summary>Regeln ansehen und ändern`, "<textarea")
+		inOrder(t, body, ">Fog</a></h2>", "Heute", "Ann/[2001] Fog", "Mit diesen Regeln", "bleibt", `<details class="fold"><summary>Regeln ansehen und ändern`, "<textarea")
 	}
 	try := func(text string) string {
 		t.Helper()
@@ -52,13 +52,27 @@ func TestTryRules(t *testing.T) {
 		}
 	}
 	const move = "Ann/[2001] Fog → Ann/<ins>Fog</ins>"
-	inOrder(t, body, "Ein Beispiel: Fog", "Ann/<ins>Fog</ins>", ">Fog</a>", move)
+	inOrder(t, body, ">Fog</a></h2>", "Ann/<ins>Fog</ins>", ">Fog</a>", move)
 	if folders, err := albums.Folders(); err != nil || !slices.Equal(folders, []string{"Ann/[2001] Fog"}) {
 		t.Errorf("trying moved an album: %v, %v", folders, err)
 	}
 	if body := try("rules: [{path: a/$nonsense}]"); !strings.Contains(body, "So gehen die Regeln nicht") || !strings.Contains(body, "nonsense") || !strings.Contains(body, `<details class="fold" open>`) {
 		t.Error(body)
 	}
+}
+
+// The page shows an album of each kind, an invented one where there is none,
+// with the rule that placed it, and which rules never do.
+func TestRuleExamples(t *testing.T) {
+	d := testkit.Database(t)
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t)))
+	const text = "paths:\n  rules:\n    - when: {comp: '1'}\n      path: Sampler/$album/$title\n" +
+		"    - when: {comp: '1'}\n      path: b/$title\n    - path: $albumartist/$album/$title\n"
+	_, body := send(t, server.URL, tokens[server], "/wartung/regeln", "", url.Values{"regeln": {text}})
+	inOrder(t, body,
+		"Album", "erfunden", "Nordlicht/Salzwiesen/Ebbe.flac", "Nr. 3 · ohne Bedingung",
+		"Single oder EP", "Mehrere Discs", "Sampler", "Sampler/Küstenfunk/Ebbe.flac", "Nr. 1 · <code>comp: 1</code>", "Soundtrack",
+		"Regel 2 (comp: 1) greift nie: Regel 1 kommt zuerst")
 }
 
 // Rules that were tried are saved in kontor.yaml and count from the next start;
@@ -188,7 +202,7 @@ func TestSpeedRules(t *testing.T) {
 	within(t, "the rules, first opened", pageBudget, func() { get(t, server, "/wartung/regeln", "de") })
 	until(t, func() bool {
 		_, body := get(t, server, "/wartung/regeln", "de")
-		return strings.Contains(body, "Ein Beispiel: Album")
+		return strings.Contains(body, `<h2><a href="/album/`)
 	})
 	timed(t, server, "/wartung/regeln")
 	form := url.Values{"regeln": {"rules: [{path: '$albumartist/$year $album%aunique{}/$title'}]"}}
