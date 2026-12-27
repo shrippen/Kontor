@@ -9,6 +9,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
@@ -162,5 +163,41 @@ func TestWriteKeptName(t *testing.T) {
 	}
 	if got := w.exact(t); !maps.Equal(got, before) {
 		t.Errorf("files changed: %v", got)
+	}
+}
+
+// A preview from before is refused before anything begins: the folder stays
+// free for a new one.
+func TestApplyKeptName(t *testing.T) {
+	w := newWorld(t)
+	for name, step := range map[string]func() model.Step{
+		"hidden": func() model.Step {
+			track, sum := w.hiding(t)
+			return model.Step{Kind: model.StepCopy, From: track.Place, FromSum: sum,
+				To: model.Place{Root: model.RootLibrary, Rel: "Bo/1.mp3"}}
+		},
+		"renamable": func() model.Step {
+			planned := w.misnamed(t)
+			return model.Step{Kind: model.StepCopy, From: planned.Steps[0].From, FromSum: planned.Steps[0].FromSum,
+				To: model.Place{Root: model.RootLibrary, Rel: "Bo/2.mp3"}}
+		},
+	} {
+		old := step()
+		old.After = model.Tags{"TITLE": {"new"}}
+		id, err := repos.NewChanges(w.db).Add(model.Change{Kind: model.ChangeImport, Title: "Fog", Folder: "Bo",
+			Library: model.MusicLibrary, State: model.StatePlanned, Steps: []model.Step{old}, Created: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := w.exact(t)
+
+		err = w.good().Apply(id)
+		kept, ending := new(change.KeptError), new(change.EndingError)
+		if name == "hidden" && !errors.As(err, &kept) || name == "renamable" && (!errors.As(err, &ending) || ending.File != "1.mp3") {
+			t.Errorf("%s: %v", name, err)
+		}
+		if got := w.exact(t); w.state(t, id) != model.StatePlanned || !maps.Equal(got, before) {
+			t.Errorf("%s: %s", name, w.state(t, id))
+		}
 	}
 }

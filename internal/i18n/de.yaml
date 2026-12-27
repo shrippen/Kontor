@@ -616,6 +616,7 @@ inbox.stale: Die Vorschau ist veraltet; neue Vorschau nötig.
 inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet
 inbox.queued: Kontor ist dran.
+inbox.oldpreview: "%s: Die Vorschau ist veraltet und würde in eine falsch benannte Datei schreiben. Mach eine neue Vorschau."
 inbox.ending: "Falsche Dateiendung: %s"
 inbox.ending.hint: "auto lagert diesen Ordner nicht ein. Beim Einlagern bekommen die Dateien die richtige Endung; im Eingang behalten sie ihren Namen. Geht das bei einer Datei nicht, lässt sich der Ordner nicht einlagern."
 inbox.damaged: "Beschädigte Dateien: %s"

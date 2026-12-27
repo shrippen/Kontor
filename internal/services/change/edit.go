@@ -53,7 +53,7 @@ func (s *Service) endingsFit(change model.Change) error {
 			continue
 		}
 		if format.Renamable() {
-			return fmt.Errorf("%w: %s", ErrEnding, path.Base(place.Rel))
+			return &EndingError{File: path.Base(place.Rel)}
 		}
 		return &KeptError{File: path.Base(place.Rel), Format: format}
 	}
@@ -152,3 +152,10 @@ func (e *KeptError) Error() string {
 func (e *KeptError) Unwrap() error { return errKept }
 
 var errKept = model.Unavailable("a misnamed file that keeps its name takes no tags")
+
+// EndingError is ErrEnding with the file it is about.
+type EndingError struct{ File string }
+
+func (e *EndingError) Error() string { return fmt.Sprintf("%v: %s", ErrEnding, e.File) }
+
+func (e *EndingError) Unwrap() error { return ErrEnding }

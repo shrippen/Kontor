@@ -143,7 +143,7 @@ func Sniff(head []byte) FileFormat {
 	switch {
 	case bytes.HasPrefix(head, []byte("OggS")):
 		return sniffOgg(head)
-	case at(head, 4, "ftyp"):
+	case at(head, 4, "ftyp") || bareMP4(head):
 		return FormatMP4
 	case (at(head, 0, "RIFF") || at(head, 0, "RF64")) && at(head, 8, "WAVE"):
 		return sniffWave(head)
@@ -159,6 +159,41 @@ func Sniff(head []byte) FileFormat {
 
 func at(head []byte, pos int, magic string) bool {
 	return len(head) >= pos+len(magic) && string(head[pos:pos+len(magic)]) == magic
+}
+
+// mp4Tops are the boxes an MP4 file may begin with.
+var mp4Tops = []string{"ftyp", "moov", "mdat", "free", "wide", "skip"}
+
+// MP4Top says whether an MP4 file may begin with a box of this name.
+func MP4Top(name string) bool { return slices.Contains(mp4Tops, name) }
+
+// bareMP4 says whether the bytes begin an MP4 without "ftyp", as old QuickTime
+// wrote it. The names of its boxes are words, so each asks for more.
+//
+//	size "moov" size "mvhd" | 8 "wide" size "mdat" | n "free" … size "mdat"
+func bareMP4(head []byte) bool {
+	const boxHead, longSize = 8, 1
+	const textSize = 1 << 29 // letters in front of a name read as this or more
+	if len(head) < boxHead {
+		return false
+	}
+	size := binary.BigEndian.Uint32(head)
+	if size >= textSize {
+		return false
+	}
+
+	switch string(head[4:boxHead]) {
+	case "mdat":
+		return size == longSize || size > boxHead
+	case "moov":
+		return size > boxHead && at(head, boxHead+4, "mvhd")
+	case "wide":
+		return size == boxHead && at(head, boxHead+4, "mdat")
+	case "free", "skip":
+		next := int(size)
+		return next >= boxHead && len(head) >= next+boxHead && MP4Top(string(head[next+4:next+boxHead]))
+	}
+	return false
 }
 
 // sniffWave looks for the kind of sound in the "fmt " chunk. MPEG in a RIFF

@@ -616,6 +616,7 @@ inbox.stale: The preview is out of date; a new preview is needed.
 inbox.for: "Preview for: %s"
 inbox.computing: Preview is being worked out
 inbox.queued: Kontor is on it.
+inbox.oldpreview: "%s: The preview is out of date and would write into a misnamed file. Make a new preview."
 inbox.ending: "Wrong file ending: %s"
 inbox.ending.hint: "auto does not import this folder. On import the files get the right ending; in the inbox they keep their names. If one cannot, the folder cannot be imported."
 inbox.damaged: "Damaged files: %s"

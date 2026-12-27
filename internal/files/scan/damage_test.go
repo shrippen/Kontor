@@ -3,6 +3,7 @@ package scan
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"slices"
@@ -241,5 +242,18 @@ func TestDamaged(t *testing.T) {
 		if err != nil || got == nil || !slices.Equal(got, want) {
 			t.Errorf("%s: %v %v, want %v", folder, got, err, want)
 		}
+	}
+}
+
+// An MP4 need not begin with "ftyp", as old QuickTime did not: whole it is
+// none the less, and cut it is told.
+func TestCheckNoFtyp(t *testing.T) {
+	data := sample(t, "noise.m4a")
+	bare := data[binary.BigEndian.Uint32(data):]
+	if got := checked(t, "a.m4a", bare); got != model.Whole {
+		t.Errorf("whole: %q", got)
+	}
+	if got := checked(t, "a.m4a", bare[:len(bare)*2/3]); got != model.Cut {
+		t.Errorf("cut: %q", got)
 	}
 }

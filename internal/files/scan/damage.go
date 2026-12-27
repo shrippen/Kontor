@@ -139,7 +139,7 @@ func checkMP4(f *os.File, start, size int64) (model.Damage, error) {
 		if err != nil {
 			return cutOr(err)
 		}
-		if at == start && name != "ftyp" {
+		if at == start && !model.MP4Top(name) {
 			return model.Alien, nil
 		}
 		if long < 8 {

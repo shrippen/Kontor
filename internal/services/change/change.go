@@ -452,6 +452,10 @@ func (s *Service) applyLocked(id int64) error {
 	if err := s.once(change); err != nil {
 		return err
 	}
+	// A preview from before may write into a misnamed file.
+	if err := s.endingsFit(change); err != nil {
+		return fmt.Errorf("apply change %d: %w", id, err)
+	}
 	// Else all is copied first, and then taken back.
 	if slices.ContainsFunc(change.Steps, crossing) {
 		if err := s.writer.Trashable(model.RootInbox); err != nil {

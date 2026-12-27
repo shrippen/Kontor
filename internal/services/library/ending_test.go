@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
@@ -185,4 +187,59 @@ func TestScanReread(t *testing.T) {
 	}
 	w.scan(t, library.Result{Albums: 1, Read: 1})
 	w.scan(t, library.Result{Albums: 1})
+}
+
+// A new cover takes the embedded pictures out; a misnamed track, hidden or
+// not, keeps its own and does not hold the cover up.
+func TestCoverBesideMisnamed(t *testing.T) {
+	for name, tail := range map[string][]byte{"renamable": nil, "hidden": append([]byte("TAGOld"), make([]byte, 122)...)} {
+		w := editable(t)
+		w.library.UsePictures(library.Pictures{Offers: repos.NewOffers(w.db), Looks: jobs.New(), Tidy: true})
+		tags := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}}
+		ext := ".flac"
+		if tail != nil {
+			ext = ".m4a"
+		}
+		w.audio(t, editFolder+"/1.flac", tags)
+		w.audio(t, editFolder+"/2"+ext, tags)
+		testkit.Pictures(t, w.path(editFolder+"/1.flac"), 1)
+		testkit.Pictures(t, w.path(editFolder+"/2"+ext), 1)
+		data, err := os.ReadFile(w.path(editFolder + "/2" + ext))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(os.Remove(w.path(editFolder+"/2"+ext)),
+			os.WriteFile(w.path(editFolder+"/2.mp3"), append(data, tail...), 0o644)); err != nil {
+			t.Fatal(err)
+		}
+		w.scan(t, library.Result{Albums: 1, Read: 1})
+
+		owner := library.AlbumOwner(editFolder)
+		if err := w.library.Upload(owner, testkit.Cover(t)); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.library.AskCover(editFolder, library.Wish{Cover: model.ContentSum(string(testkit.Cover(t)))}); err != nil {
+			t.Fatal(err)
+		}
+		covers := covered(t, w)
+		if covers.Failed != nil || covers.Planned == nil || covers.Planned.Tracks != 1 || len(covers.Planned.New) != 1 {
+			t.Errorf("%s: %+v %v", name, covers.Planned, covers.Failed)
+		}
+	}
+}
+
+// covered waits until the preview of the cover is made or refused.
+func covered(t *testing.T, w world) library.Covers {
+	t.Helper()
+	for deadline := time.Now().Add(editWait); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		covers, err := w.library.Covers(editFolder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !covers.Writing {
+			return covers
+		}
+	}
+	t.Fatal("timed out")
+	return library.Covers{}
 }

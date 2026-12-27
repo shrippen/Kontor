@@ -132,3 +132,17 @@ func TestEndingsStoredAsNil(t *testing.T) {
 		t.Errorf("misnamed %v", got)
 	}
 }
+
+// An import planned before is refused and leaves the folder free; the inbox
+// says it in its own words.
+func TestOldPreviewMisnamed(t *testing.T) {
+	w := mixedWorld(t)
+	must(t, os.Rename(w.inInbox("auto/Mix/12.flac"), w.inInbox("auto/Mix/12.mp3")))
+	w.passes(t, 2)
+	row := w.rowOf(t, "auto/Mix")
+	err := &change.EndingError{File: "12.mp3"}
+	must(t, w.outcome(context.Background(), row.Found, workImport, err, retryNever))
+	if got := w.rowOf(t, "auto/Mix").OldPreview(); got != "12.mp3" {
+		t.Errorf("old preview %q of %q", got, w.rowOf(t, "auto/Mix").Problem)
+	}
+}

@@ -37,3 +37,16 @@ func TestInboxNamesKept(t *testing.T) {
 		t.Errorf("en: %s", en)
 	}
 }
+
+// An import planned before the endings were told is said to be out of date.
+func TestInboxNamesStale(t *testing.T) {
+	r := inbox.Result{Found: model.Found{Folder: "auto/Fog", Problem: "the preview is out of date: 01.mp3"}}
+	var page bytes.Buffer
+	if err := parse()["eingang"].Execute(&page, view{Page: "eingang", Lang: i18n.Lang("de"), Data: inboxView{Results: []inbox.Result{r}}}); err != nil {
+		t.Fatal(err)
+	}
+	got := html.UnescapeString(page.String())
+	if !strings.Contains(got, "01.mp3: Die Vorschau ist veraltet") || strings.Contains(got, "out of date") {
+		t.Errorf("not said:\n%s", got)
+	}
+}

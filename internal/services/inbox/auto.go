@@ -302,6 +302,9 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 	if kept, ok := errors.AsType[*change.KeptError](err); ok {
 		f.Problem = keptProblem + string(kept.Format) + "/" + kept.File
 	}
+	if ending, ok := errors.AsType[*change.EndingError](err); ok {
+		f.Problem = oldProblem + ending.File
+	}
 	if taken := new(change.TakenError); errors.As(err, &taken) {
 		f.Existing = taken.Folder
 	}

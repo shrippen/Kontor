@@ -22,6 +22,19 @@ func (r Result) Kept() *change.KeptError {
 	return &change.KeptError{File: file, Format: model.FileFormat(format)}
 }
 
+// oldProblem begins the problem of a folder whose preview, made before, would
+// write into a misnamed file; the file follows.
+const oldProblem = "the preview is out of date: "
+
+// OldPreview names the file that made an old preview be refused, or "".
+func (r Result) OldPreview() string {
+	file, ok := strings.CutPrefix(r.Problem, oldProblem)
+	if !ok {
+		return ""
+	}
+	return file
+}
+
 // unfitProblem begins the problem of a folder with a file that writing would
 // lose a tag of; file and tag follow: "01.m4a/MOOD:2".
 const unfitProblem = "a tag would be lost: "
