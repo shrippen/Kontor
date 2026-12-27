@@ -204,17 +204,31 @@ func (s *Service) previewSwap(pictures plan.Pictures) error {
 			return err
 		}
 		_, err = s.edits.changes.Preview(planned, model.OriginOwner)
-		unfit, ok := errors.AsType[*change.UnfitError](err)
+		file, ok := unwritten(err)
 		if !ok {
 			return err
 		}
 
 		before := len(pictures.Strip)
-		pictures.Strip = slices.DeleteFunc(pictures.Strip, func(k plan.Kept) bool { return path.Base(k.Place.Rel) == unfit.File })
+		pictures.Strip = slices.DeleteFunc(pictures.Strip, func(k plan.Kept) bool { return path.Base(k.Place.Rel) == file })
 		if len(pictures.Strip) == before {
 			return err
 		}
 	}
+}
+
+// unwritten names the file the preview would not write into.
+func unwritten(err error) (string, bool) {
+	if unfit, ok := errors.AsType[*change.UnfitError](err); ok {
+		return unfit.File, true
+	}
+	if kept, ok := errors.AsType[*change.KeptError](err); ok {
+		return kept.File, true
+	}
+	if ending, ok := errors.AsType[*change.EndingError](err); ok {
+		return ending.File, true
+	}
+	return "", false
 }
 
 // setAside notes a picture that goes to the trash.

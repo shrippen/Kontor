@@ -169,7 +169,10 @@ func tagLabel(lang i18n.Lang, name string) string {
 // it is about the edit and not the disk.
 func editError(lang i18n.Lang, err error) string {
 	var unfit *change.UnfitError
+	var kept *change.KeptError
 	switch {
+	case errors.As(err, &kept):
+		return keptText(lang, model.Misnamed{File: kept.File, Format: kept.Format})
 	case errors.As(err, &unfit) && unfit.Tag == "":
 		return i18n.T(lang, "edit.format", unfit.File)
 	case errors.As(err, &unfit):
@@ -182,6 +185,8 @@ func editError(lang i18n.Lang, err error) string {
 		return i18n.T(lang, "loud.other.held")
 	case errors.Is(err, jobs.ErrGivenUp):
 		return i18n.T(lang, "job.givenup")
+	case errors.Is(err, change.ErrEnding):
+		return i18n.T(lang, "edit.ending")
 	case errors.Is(err, library.ErrSame):
 		return i18n.T(lang, "edit.same")
 	}

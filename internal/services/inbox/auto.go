@@ -292,12 +292,18 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 	// A pipe that came after the search is said like one the search found.
 	if errors.Is(err, files.ErrOdd) {
 		if name, _ := s.oddIn(f.Folder); name != "" {
-			f.Problem, f.Damaged = oddProblem+name, nil
+			f.Problem, f.Damaged, f.Misnamed = oddProblem+name, nil, nil
 		}
 	}
 	// Nothing was tried: the folder waits for the owner to mend the file.
 	if unfit, ok := errors.AsType[*change.UnfitError](err); ok && unfit.Tag != "" {
 		f.Problem = unfitProblem + unfit.File + "/" + unfit.Tag
+	}
+	if kept, ok := errors.AsType[*change.KeptError](err); ok {
+		f.Problem = keptProblem + string(kept.Format) + "/" + kept.File
+	}
+	if ending, ok := errors.AsType[*change.EndingError](err); ok {
+		f.Problem = oldProblem + ending.File
 	}
 	if taken := new(change.TakenError); errors.As(err, &taken) {
 		f.Existing = taken.Folder

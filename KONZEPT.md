@@ -11,7 +11,8 @@ Programm macht das mit Musik:
 3. **Sammlung:** Die ganze Bibliothek verwalten: Tags, Cover, Lyrics, Ordnerstruktur, Lücken,
    Dubletten, Qualität.
 
-Navidrome spielt ab. Kontor sorgt dafür, dass die Dateien stimmen.
+Navidrome spielt ab. Kontor sorgt dafür, dass die Dateien stimmen. Kurz hineinhören geht auch in
+Kontors Seiten.
 
 Dasselbe für Hörbücher und Hörspiele (Eigentümer 21.12.2026): jedes Buch eine m4b mit Tags von
 Audible und MusicBrainz, in Ordnern, die audiobookshelf liest (LASTENHEFT G-01 bis G-08).
@@ -242,4 +243,4 @@ Ende von Phase 2 weiter, aber **nie auf denselben Ordnern**.
 | Andere Tags als bei beets | Vergleich je Feld in Phase 1; nichts wird umgeschrieben, nur weil es anders heißt |
 | Ein Plugin bricht, wenn sein Dienst etwas ändert | Eigener Prozess, eigene Version, weitere Quellen möglich |
 | Nutzungsbedingungen und Urheberrecht: Laden aus einem Streaming-Abo kann gegen den Vertrag verstoßen, das Umgehen von Kopierschutz gegen § 95a UrhG | Kontor enthält keine Download-Plugins, weder im Repo noch im Image, nur die Schnittstelle (Eigentümer 26.12.2026) |
-| Umfang wächst wie bei SoulSync | Kein Player, keine Videos, keine Playlists. Hörbücher (Phase 6) nutzen denselben Weg wie Musik: Scan, Plan, Änderung, Wartung; neu sind nur die Art der Bibliothek, Audnexus und der Schritt „umwandeln“ |
+| Umfang wächst wie bei SoulSync | Kein Ersatz für Navidrome: kein Subsonic, keine App, keine Playlists (kurz anhören in Kontors Seiten geht), keine Videos. Hörbücher (Phase 6) nutzen denselben Weg wie Musik: Scan, Plan, Änderung, Wartung; neu sind nur die Art der Bibliothek, Audnexus und der Schritt „umwandeln“ |

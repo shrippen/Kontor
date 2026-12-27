@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"go.senan.xyz/taglib"
 	"golang.org/x/sys/unix"
@@ -48,6 +49,10 @@ const (
 	// maxImages bounds the pictures taken out of one file.
 	maxImages = 64
 )
+
+// ErrEnding means tags cannot be written into a file whose extension names
+// another format.
+var ErrEnding = model.Unavailable("the extension does not fit the content: correct it first (Wartung)")
 
 var (
 	ErrReadOnly = errors.New("read-only mode: no music file is changed")
@@ -467,6 +472,22 @@ func prepare(from, half string, tags model.Tags, images model.ImageAction, other
 	if len(tags) == 0 && images != model.ImagesDrop {
 		return nil
 	}
+
+	// TagLib writes the format of the name: into another it must not.
+	format, err := scan.Format(half)
+	if err != nil {
+		return err
+	}
+	if !format.Fits(half) {
+		return fmt.Errorf("%w: %s", ErrEnding, strings.TrimPrefix(filepath.Base(half), model.OwnPrefix))
+	}
+	// Reading goes by the name too, and from may have a wrong one.
+	named, done, err := scan.Named(from)
+	if err != nil {
+		return err
+	}
+	defer done()
+	from = named
 
 	dropped, err := retag(from, half, tags, others)
 	if err != nil {

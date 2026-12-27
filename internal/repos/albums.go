@@ -359,6 +359,9 @@ func putTrack(tx execer, folder string, t model.TrackRow) error {
 	if err := putFile(tx, folder, model.File{Name: t.Name, Size: t.Size, Changed: t.Changed}); err != nil {
 		return err
 	}
+	if err := putMisnamed(tx, folder, t); err != nil {
+		return err
+	}
 
 	res, err := tx.Exec(`INSERT INTO tracks (folder, name, disc, track, title, artist, length_ms, codec, bitrate,
 		sample_rate, bit_depth, pictures, lyrics, problem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

@@ -70,6 +70,18 @@ func DamagedHints(damaged map[string][]model.Damaged, cards []model.Card) []mode
 	return out
 }
 
+// EndingHints names each album still in the catalogue that has files whose
+// extension does not fit their content (#288).
+func EndingHints(misnamed map[string][]model.Misnamed, cards []model.Card) []model.Hint {
+	var out []model.Hint
+	for _, c := range cards {
+		if files := misnamed[c.Folder]; len(files) > 0 {
+			out = append(out, model.Hint{Kind: model.HintEnding, Card: c, Misnamed: files})
+		}
+	}
+	return out
+}
+
 // Twins names every album whose MusicBrainz release lies in another
 // folder too with the same tracks: the halves of a release on CD1 and
 // CD2 are no copies. contents holds each folder's tracks as one text.

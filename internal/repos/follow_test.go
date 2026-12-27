@@ -9,7 +9,7 @@ import (
 
 // Tables with a folder that a move leaves alone, and why.
 var staying = map[string][]string{
-	"read anew from the files": {"album_artists", "albums", "bare_files", "covers", "files", "foreign_files", "leftovers", "loudless", "side_lyrics", "strays", "tracks", "wanted"},
+	"read anew from the files": {"album_artists", "albums", "bare_files", "covers", "files", "foreign_files", "leftovers", "loudless", "misnamed", "reread", "side_lyrics", "strays", "tracks", "wanted"},
 	"of the inbox":             {"downloads", "hits", "inbox_covers", "matches", "pairings"},
 	"of the audiobooks":        {"books", "original_checks", "waiting_books", "waiting_covers"},
 	// The history follows where it is stored; a move plan names where it was.

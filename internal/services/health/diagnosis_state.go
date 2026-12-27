@@ -42,7 +42,7 @@ var (
 		"audible", "discover.search", "example", "fix", "history.retry", "history.trash", "history.undo",
 		"inbox.move", "inbox.pair", "inbox.preview", "inbox.recheck", "inbox.search", "inbox.split", "inbox.store",
 		"inbox.storeall", "inbox.trash", "inbox.void", "lane", "length",
-		"library.compare", "library.edit", "library.look", "library.loudness", "library.many.form",
+		"library.compare", "library.edit", "library.ending", "library.look", "library.loudness", "library.many.form",
 		"library.many.plan", "library.many.run", "library.pictures", "library.spellings", "library.wanted",
 		"look", "lyrics.search", "lyrics.search.many", "lyrics.write", "musicbrainz",
 		"originals", "originals.read", "originals.retire", "originals.retire-all",

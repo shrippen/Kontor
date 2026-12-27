@@ -36,7 +36,7 @@ func Lacks(tracks []model.TrackRow, none map[string]model.NoValue, want Values) 
 // lacksLoudness says whether a track can take loudness tags and misses one of
 // those wanted. One that cannot be read is not judged.
 func lacksLoudness(track model.Track, want Values) bool {
-	if track.Problem != "" || !model.TakesLoudness(track.Place.Rel) {
+	if track.Problem != "" || !model.TakesLoudness(track.Named()) {
 		return false
 	}
 	need := gainTags

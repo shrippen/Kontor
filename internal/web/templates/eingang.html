@@ -46,7 +46,7 @@
   {{with $list.Music}}<p>{{t $l "inbox.sum" (num $l .)}}</p>{{end}}
   {{if $list.Books}}<p>{{t $l "arrival.hint"}}</p>{{end}}
   {{if and .Data.Results .Data.Pick}}<p class="sub">{{t $l "inbox.previewmany.hint"}}</p><p>{{t $l "inbox.shelvehint"}}</p>{{end}}
-  {{if .Data.Results}}<p class="sub keys"><kbd>J</kbd> <kbd>K</kbd> {{t $l "keys.album"}} · <kbd>1</kbd>–<kbd>9</kbd> {{t $l "keys.choose"}} · <kbd>↵</kbd> {{t $l "keys.preview"}}{{if .Data.Pick}} · <kbd>X</kbd> {{t $l "keys.pick"}}{{end}}</p>{{end}}
+  {{if .Data.Results}}<p class="sub keys"><kbd>J</kbd> <kbd>K</kbd> {{t $l "keys.album"}} · <kbd>1</kbd>–<kbd>9</kbd> {{t $l "keys.choose"}} · <kbd>↵</kbd> {{t $l "keys.preview"}}{{if .Data.Pick}} · <kbd>X</kbd> {{t $l "keys.pick"}}{{end}} · <kbd>P</kbd> {{t $l "keys.play"}}</p>{{end}}
 </div></details>
 {{end}}
 
@@ -106,10 +106,12 @@
 {{define "inbox-do"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}
     {{if .GivenUp}}<p class="callout callout-warn">{{t $l "job.givenup"}}</p>{{end}}
     {{if .Bootleg}}<p>{{t $l "inbox.bootleg"}}</p>{{end}}
-    {{if and .Found.Problem (not .Shut) (not .Odd) (not .Unfit)}}<p class="callout callout-warn">{{with .ProblemKey}}{{t $l .}}{{else}}{{.Found.Problem}}{{end}}</p>{{end}}
+    {{if and .Found.Problem (not .Shut) (not .Odd) (not .Unfit) (not .Kept) (not .OldPreview)}}<p class="callout callout-warn">{{with .ProblemKey}}{{t $l .}}{{else}}{{.Found.Problem}}{{end}}</p>{{end}}
     {{if .Dropped}}<p class="callout callout-warn">{{t $l "inbox.dropped"}}</p>{{end}}
     {{with .Odd}}<p class="callout callout-warn">{{t $l "inbox.odd" .}}</p>{{end}}
     {{with .Unfit}}<p class="callout callout-warn">{{t $l "edit.odd" .File .Tag}}</p>{{end}}
+    {{with .Kept}}<p class="callout callout-warn">{{editError $l .}}</p>{{end}}
+    {{with .OldPreview}}<p class="callout callout-warn">{{t $l "inbox.oldpreview" .}}</p>{{end}}
     {{if $row.Shut}}<p class="callout callout-warn">{{t $l "inbox.why.shut"}}</p>{{end}}
     {{with .Import}}<p><span class="pill" data-state="{{pill .}}">{{t $l (print "inbox.import." .)}}</span></p>{{end}}
     {{if and .Found.Candidates (not .Found.Problem) (not .Bootleg)}}{{$best := index .Found.Candidates 0}}{{$match := $row.Matched}}{{$more := add (len .Found.Candidates) -1}}{{if or $match.Key $best.ByFingerprint $best.Wide .Tied $more}}<p class="sub">{{if $match.Key}}<span class="pill" data-state="{{$match.State}}">{{t $l $match.Key}}</span> {{end}}{{if $best.ByFingerprint}}{{t $l "inbox.byfingerprint"}} {{end}}{{if $best.Wide}}{{t $l "inbox.bywide"}} {{end}}{{if .Tied}}{{t $l "inbox.tied"}} {{end}}{{if $more}}{{t $l "inbox.others"}}: {{num $l $more}}{{end}}</p>{{end}}{{end}}
@@ -126,6 +128,9 @@
     {{if .Found.Damaged}}<details class="fold" open><summary>{{t $l "inbox.damaged" (num $l (len .Found.Damaged))}}</summary>
       <p class="callout callout-warn">{{t $l "inbox.damaged.hint"}}</p>
       <ul>{{range .Found.Damaged}}<li><code>{{.File}}</code>: {{t $l (print "inbox.damaged." .What)}}</li>{{end}}</ul></details>{{end}}
+    {{if .Found.Misnamed}}<details class="fold" open><summary>{{t $l "inbox.ending" (num $l (len .Found.Misnamed))}}</summary>
+      <p class="callout callout-warn">{{t $l "inbox.ending.hint"}}</p>
+      <ul>{{range .Found.Misnamed}}<li>{{if .Format.Renamable}}<code>{{.File}}</code>: {{.Format.Label}}{{else}}{{keptText $l .}}{{end}}</li>{{end}}</ul></details>{{end}}
     {{if gt (len .Found.Albums) 1}}<p class="callout callout-warn">{{t $l "inbox.mixed"}} {{range $i, $g := .Found.Albums}}{{if $i}}, {{end}}{{t $l "inbox.mixed.group" $g.Name (num $l $g.Tracks)}}{{end}}</p>
       {{if .Divisible}}<form class="btn-row" method="post" action="/eingang/teilen"><input type="hidden" name="folder" value="{{.Found.Folder}}"><button class="btn btn-sm">{{t $l "inbox.split"}}</button></form>{{end}}{{end}}
     {{if .There}}{{template "inbox-there" (list $l .)}}{{end}}
