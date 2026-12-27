@@ -164,6 +164,7 @@ func healthy(ctx context.Context, listen string) error {
 func (a *app) backup(ctx context.Context) {
 	tick := time.NewTicker(backupLook)
 	defer tick.Stop()
+	second := a.newMirror()
 	for ctx.Err() == nil {
 		// Before the copy, so that it holds no pictures whose time is over.
 		if err := a.library.ExpirePictures(); err != nil {
@@ -173,11 +174,7 @@ func (a *app) backup(ctx context.Context) {
 			slog.Error("backup kontor.db", "dir", a.backups, "err", err)
 		}
 		// Also after an error: the copy may be there all the same.
-		if a.set.DatabaseCopy != "" {
-			if err := db.Mirror(a.backups, a.set.DatabaseCopy, time.Now()); err != nil {
-				slog.Error("copy the backup of kontor.db", "dir", a.set.DatabaseCopy, "err", err)
-			}
-		}
+		second.run()
 		if err := a.prep.Forget(); err != nil {
 			slog.Error("delete expired answers", "err", err)
 		}

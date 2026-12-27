@@ -3,8 +3,10 @@ package settings
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	"kontor/internal/model"
 )
@@ -58,6 +60,23 @@ func (s Settings) checkBackup(configDir string) error {
 	return nil
 }
 
+// diskWait is how long the disk of the second copy may take to answer.
+const diskWait = 5 * time.Second
+
+// inTime gives a check of the disk so long. One that hangs is no reason not to
+// start: the page on health tells of it.
+func inTime(wait time.Duration, check func() error) error {
+	done := make(chan error, 1)
+	go func() { done <- check() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(wait):
+		slog.Warn("the disk of database_copy does not answer; where it lies is not checked")
+		return nil
+	}
+}
+
 // checkDatabaseCopy refuses a folder in one of music or books: there a scan and
 // other programs would find the copies.
 func (s Settings) checkDatabaseCopy(configDir string) error {
@@ -76,7 +95,12 @@ func (s Settings) checkDatabaseCopy(configDir string) error {
 		others["libraries: "+library.Name+": trash"] = library.Trash
 	}
 
-	inner, err := resolved(s.DatabaseCopy)
+	return inTime(diskWait, func() error { return liesInNone(s.DatabaseCopy, others) })
+}
+
+// liesInNone refuses a folder for the second copy that lies in one of others.
+func liesInNone(copies string, others map[string]string) error {
+	inner, err := resolved(copies)
 	if err != nil {
 		return err
 	}
