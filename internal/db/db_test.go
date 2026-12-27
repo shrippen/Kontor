@@ -654,3 +654,18 @@ func openOldNames(t *testing.T, before int) {
 		t.Errorf("%d pairings %v", pairings, err)
 	}
 }
+
+// user_version counts the files, so a number left out would have a file that
+// fills it later skipped, and the one after it run twice.
+func TestMigrationsHaveNoGap(t *testing.T) {
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	for i, name := range names {
+		if want := fmt.Sprintf("migrations/%04d_", i+1); !strings.HasPrefix(name, want) {
+			t.Fatalf("file %d is %s, want %s...", i+1, name, want)
+		}
+	}
+}

@@ -474,6 +474,10 @@ watch.notify.more: "and %d more"
 api.title: API access
 api.sub: With these, scripts read what the pages show, and start scans and searches.
 api.name: Name
+api.may: May
+api.may.read: read
+api.may.write: read and write
+api.write: May also store previews and take changes back
 api.made: Created
 api.new: Create token
 api.revoke: Revoke
@@ -1818,7 +1822,7 @@ trash.back.edited: "Putting back undoes the tag change: the earlier files replac
 trash.back.text: "Putting back undoes the change of the text."
 trash.back.deleted: "Putting back returns the folder to the inbox."
 trash.back.picture: "Putting back undoes the picture swap: the old pictures return."
-trash.back.removed: "Putting back returns the album to the library; it is there twice again."
+trash.back.removed: "Putting back returns the album to the library. If the other is still there, it is there twice again."
 trash.back.retired: "Putting back returns the original to backup."
 trash.back.other: "Putting back takes the change back."
 health.title: Health

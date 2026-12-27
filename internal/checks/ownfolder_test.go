@@ -1,6 +1,7 @@
 package checks_test
 
 import (
+	"strings"
 	"testing"
 
 	"kontor/internal/checks"
@@ -23,12 +24,13 @@ func TestOwnFolder(t *testing.T) {
 		{"Rock/The Beatles", "The Beatles", "Beatles, The", false},
 		{"Rock/Beatles", "Beatles", "The Beatles", false},
 		{"Rock/Ann", "Ann", "Ann feat. Bo", false},
+		{"Rock/Ann & Bo", "Ann & Bo", "Ann; Bo", false},
 		{"Rock/The Ann", "Ann", "Ann", false},
 		{"Pop/Max & Ed", "X", "Ed", false},
 		{"Rock/Beatles 1960-1970", "1", "Beatles", false},
 		{"Rock/Ann", "+", "Bo", false},
 	} {
-		entry := model.Entry{Tracks: []model.TrackRow{{Tags: model.Tags{model.TagAlbum: {c.album}, model.TagArtist: {c.artist}}}}}
+		entry := model.Entry{Tracks: []model.TrackRow{{Tags: model.Tags{model.TagAlbum: {c.album}, model.TagArtist: strings.Split(c.artist, "; ")}}}}
 		if got := checks.OwnFolder(c.folder, []model.Entry{entry}); got != c.want {
 			t.Errorf("%s of %q by %q: %v", c.folder, c.album, c.artist, got)
 		}

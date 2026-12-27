@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
@@ -24,7 +25,7 @@ func TestAPIListsAllQueues(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.db.Close()
-	secret, err := a.auth.NewToken("test")
+	secret, err := a.auth.NewToken("test", model.TokenReads)
 	if err != nil {
 		t.Fatal(err)
 	}

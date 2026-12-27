@@ -10,6 +10,16 @@ import (
 // tokensPath makes and revokes the tokens of the HTTP API (A-13).
 const tokensPath = "/wartung/zugang"
 
+// writesField is the box that lets a new token write.
+const writesField = "schreiben"
+
+func rightOf(ticked string) model.TokenRight {
+	if ticked == "" {
+		return model.TokenReads
+	}
+	return model.TokenWrites
+}
+
 type tokensData struct {
 	Tokens []model.Token
 	Secret string // of the token just made, told this once
@@ -35,7 +45,7 @@ func (s *server) newToken(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	secret, err := s.auth.NewToken(r.PostFormValue("name"))
+	secret, err := s.auth.NewToken(r.PostFormValue("name"), rightOf(r.PostFormValue(writesField)))
 	if err != nil {
 		s.fail(w, err)
 		return
