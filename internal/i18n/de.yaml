@@ -1818,7 +1818,7 @@ trash.back.edited: "Zurücklegen nimmt die Tag-Änderung zurück: Die Dateien vo
 trash.back.text: "Zurücklegen nimmt die Änderung am Text zurück."
 trash.back.deleted: "Zurücklegen bringt den Ordner in den Eingang zurück."
 trash.back.picture: "Zurücklegen nimmt den Bildwechsel zurück: Die alten Bilder kommen wieder."
-trash.back.removed: "Zurücklegen bringt das Album in die Bibliothek zurück; es ist dann wieder doppelt."
+trash.back.removed: "Zurücklegen bringt das Album in die Bibliothek zurück. Liegt das andere noch dort, ist es wieder doppelt."
 trash.back.retired: "Zurücklegen bringt das Original nach backup zurück."
 trash.back.other: "Zurücklegen nimmt die Änderung zurück."
 health.title: Gesundheit

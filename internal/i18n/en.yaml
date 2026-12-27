@@ -1818,7 +1818,7 @@ trash.back.edited: "Putting back undoes the tag change: the earlier files replac
 trash.back.text: "Putting back undoes the change of the text."
 trash.back.deleted: "Putting back returns the folder to the inbox."
 trash.back.picture: "Putting back undoes the picture swap: the old pictures return."
-trash.back.removed: "Putting back returns the album to the library; it is there twice again."
+trash.back.removed: "Putting back returns the album to the library. If the other is still there, it is there twice again."
 trash.back.retired: "Putting back returns the original to backup."
 trash.back.other: "Putting back takes the change back."
 health.title: Health
