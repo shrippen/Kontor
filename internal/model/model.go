@@ -295,6 +295,7 @@ type Candidate struct {
 // Edition is what tells a release apart from the others of its group.
 type Edition struct {
 	ID             string
+	Title          string
 	Status         string // e.g. "Official"
 	Country        string // e.g. "DE" or "XW"
 	Date           string // "2001", "2001-05" or "2001-05-14"; "" unknown

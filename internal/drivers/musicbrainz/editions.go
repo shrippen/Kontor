@@ -18,6 +18,7 @@ const editionsAsked = 100
 // editions apart.
 type releaseFacts struct {
 	ID        string `json:"id"`
+	Title     string `json:"title"`
 	Status    string `json:"status"`
 	Country   string `json:"country"`
 	Date      string `json:"date"`
@@ -32,7 +33,7 @@ type releaseFacts struct {
 }
 
 func (r releaseFacts) edition() model.Edition {
-	out := model.Edition{ID: r.ID, Status: r.Status, Country: r.Country, Date: r.Date, Barcode: r.Barcode}
+	out := model.Edition{ID: r.ID, Title: r.Title, Status: r.Status, Country: r.Country, Date: r.Date, Barcode: r.Barcode}
 	for _, label := range r.LabelInfo {
 		if label.CatalogNumber != "" {
 			out.CatalogNumbers = append(out.CatalogNumbers, label.CatalogNumber)

@@ -184,3 +184,31 @@ func TestEditionsUnasked(t *testing.T) {
 		t.Errorf("asked %d times, %v", *asked, err)
 	}
 }
+
+// Editions with another title match worse: many of them, though preferred, do
+// not hold back the one the files name, nor keep one of its title from being
+// loaded.
+func TestEditionsBeyondTitle(t *testing.T) {
+	const hit, twin = "10000000-0000-0000-0000-000000000000", "90000000-0000-0000-0000-000000000000"
+	const title = "Fog (2018 Remaster)"
+	all := map[string]pressing{hit: {title, "2018", "DE"}}
+	for n := 2; n <= 7; n++ {
+		all[fmt.Sprintf("%d0000000-0000-0000-0000-000000000000", n)] = pressing{"Fog", "2000", "DE"}
+	}
+	look := func() []model.Candidate {
+		p, _ := editionsOf(t, all, []string{hit}, true, model.Tags{model.TagAlbum: {title}})
+		found, _, err := p.Look(context.Background(), "auto/Fog", "", nil, AskAnew)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+
+	if found := look(); found[0].ReleaseID != hit || found[0].Tied {
+		t.Errorf("held back: %+v", found)
+	}
+	all[twin] = pressing{title, "2017", "DE"}
+	if found := look(); found[0].ReleaseID != twin {
+		t.Errorf("not loaded: %+v", found)
+	}
+}

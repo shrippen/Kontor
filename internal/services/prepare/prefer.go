@@ -22,7 +22,7 @@ const mostEditions = 5
 // grouped is what the group of the best release adds to a search.
 type grouped struct {
 	more   []model.Candidate
-	beyond []model.Edition // left unloaded, the preferred first
+	beyond []model.Edition // left unloaded, titled as the best one; the preferred first
 	failed bool            // it was to ask and did not answer for all
 }
 
@@ -47,8 +47,8 @@ func (p *Planner) choose(ctx context.Context, candidates []model.Candidate, trac
 }
 
 // group scores editions of the best candidate's release group that are not
-// among the candidates and have as many tracks as the folder, the preferred
-// ones first. Only for a best one that matches enough to be taken. A failure
+// among the candidates and have as many tracks as the folder: those titled as
+// the best one first, as others match worse, and of these the preferred ones. Only for a best one that matches enough to be taken. A failure
 // costs these editions, not the search.
 func (p *Planner) group(ctx context.Context, candidates []model.Candidate, tracks []model.Track, order func(a, b model.Edition) int, loaded map[string]model.Release, fresh Freshness) (grouped, error) {
 	best := candidates[0]
@@ -71,7 +71,14 @@ func (p *Planner) group(ctx context.Context, candidates []model.Candidate, track
 		known := func(c model.Candidate) bool { return c.ReleaseID == e.ID }
 		return e.Tracks != len(tracks) || slices.ContainsFunc(candidates, known)
 	})
-	slices.SortStableFunc(editions, order)
+	facts, err := musicbrainz.EditionOf(release)
+	if err != nil {
+		return grouped{}, err
+	}
+	other := func(e model.Edition) bool { return e.Title != facts.Title }
+	slices.SortStableFunc(editions, func(a, b model.Edition) int {
+		return cmp.Or(falseFirst(other(a), other(b)), order(a, b))
+	})
 	asked := min(mostEditions, len(editions))
 	more := make([]model.Candidate, 0, asked)
 	for _, e := range editions[:asked] {
@@ -87,7 +94,7 @@ func (p *Planner) group(ctx context.Context, candidates []model.Candidate, track
 	for i, c := range more {
 		more[i] = described(c, loaded[c.ReleaseID].Tracks[0].Tags)
 	}
-	return grouped{more: more, beyond: editions[asked:]}, nil
+	return grouped{more: more, beyond: slices.DeleteFunc(editions[asked:], other)}, nil
 }
 
 // confirmed counts a guess of the wider search that the group names, with as
