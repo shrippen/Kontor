@@ -12,6 +12,7 @@ import (
 // TagRules say how a proposal meets the tags a file has already.
 type TagRules struct {
 	byName map[string]tagRule
+	genres genreRules
 }
 
 type tagRule int
@@ -37,7 +38,9 @@ func NewTagRules(set settings.Tags) (TagRules, error) {
 			out.byName[name] = list.rule
 		}
 	}
-	return out, nil
+	genres, err := newGenreRules(set.Genres)
+	out.genres = genres
+	return out, err
 }
 
 // Wish turns a proposal into what the file should become.

@@ -278,6 +278,27 @@ type Tags struct {
 	Keep   []string `yaml:"keep"`
 	Ignore []string `yaml:"ignore"`
 	Remove []string `yaml:"remove"`
+	Genres Genres   `yaml:"genres,omitempty"`
+}
+
+// Genres says which genres become others or are left out (package plan).
+type Genres struct {
+	Map  map[string]GenreList `yaml:"map,omitempty"`
+	Drop []string             `yaml:"drop,omitempty"`
+}
+
+// GenreList is what a genre becomes: written as one name or a list.
+type GenreList []string
+
+// UnmarshalYAML takes "Rock" as [Rock].
+func (l *GenreList) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.ScalarNode {
+		return node.Decode((*[]string)(l))
+	}
+	var one string
+	err := node.Decode(&one)
+	*l = GenreList{one}
+	return err
 }
 
 // defaultAgain is 1, 3 and 7 days, then every week: a new release is mostly
@@ -286,8 +307,26 @@ func defaultAgain() []time.Duration {
 	return []time.Duration{day, 3 * day, 7 * day}
 }
 
-// Load reads the file in the config folder.
+// Load reads the file in the config folder and checks where the folders lie.
 func Load(configDir string) (Settings, error) {
+	set, err := decoded(configDir)
+	if err != nil {
+		return set, err
+	}
+	if err := errors.Join(set.checkBackup(configDir), set.checkDatabaseCopy(configDir)); err != nil {
+		return set, fmt.Errorf("%s: %w", filepath.Join(configDir, FileName), err)
+	}
+	return set, nil
+}
+
+// ListenOf is only the address of the server. It asks no disk but that of the
+// config folder: the health check has no time for one that hangs.
+func ListenOf(configDir string) (string, error) {
+	set, err := decoded(configDir)
+	return set.Listen, err
+}
+
+func decoded(configDir string) (Settings, error) {
 	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), PreferRelease: defaultPreferRelease(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1, MusicBrainz: defaultMusicBrainz()}
 	path := filepath.Join(configDir, FileName)
@@ -303,7 +342,7 @@ func Load(configDir string) (Settings, error) {
 	if err := dec.Decode(&set); err != nil && !errors.Is(err, io.EOF) {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
-	if err := errors.Join(set.check(), set.checkBackup(configDir), set.checkDatabaseCopy(configDir)); err != nil {
+	if err := set.check(); err != nil {
 		return set, fmt.Errorf("%s: %w", path, err)
 	}
 	set.MusicBrainz = set.MusicBrainz.slashed()
