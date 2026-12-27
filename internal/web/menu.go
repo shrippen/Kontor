@@ -24,6 +24,7 @@ const (
 // menuOf says under which entry a page lies. "" is the page before the menu.
 var menuOf = map[string]menuEntry{
 	signInView:      "",
+	"suche":         menuShelf,
 	"regal":         menuShelf,
 	"bibliothek":    menuMusic,
 	"album":         menuMusic,

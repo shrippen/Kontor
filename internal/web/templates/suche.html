@@ -1,0 +1,17 @@
+{{define "page"}}{{$l := .Lang}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "quick.title"}}</h1></div></div>
+<form class="btn-row" method="get" action="/suche"><label><span class="sr-only">{{t $l "quick.label"}}</span><input class="input" type="search" name="q" value="{{.Data.Query}}" maxlength="200" autofocus></label><button class="btn btn-accent btn-sm">{{t $l "quick.title"}}</button></form>
+<div class="stack">
+{{with .Data}}{{if .Query}}<p class="field-hint" role="status">{{if .Count}}{{many $l "quick.count" .Count}}{{else}}{{t $l "quick.none"}}{{end}}</p>{{end}}{{end}}
+{{template "hits" .}}</div>
+{{end}}
+
+{{/* hits are the groups found; in the box they are options of its list, and
+the template before them carries what is said aloud. */}}
+{{define "hits"}}{{$l := .Lang}}{{$box := .Data.Box}}
+{{if $box}}<template data-said="{{if .Data.Count}}{{many $l "quick.count" .Data.Count}}{{else if .Data.Query}}{{t $l "quick.none"}}{{end}}"></template>{{end}}
+{{range .Data.Groups}}<section{{if $box}} role="group" aria-label="{{t $l .Key}}"{{end}}>
+  <h2 class="h-label"{{if $box}} aria-hidden="true"{{end}}>{{t $l .Key}}</h2>
+  <div class="palette">{{range .Hits}}<a class="r"{{if $box}} role="option" tabindex="-1" aria-selected="false"{{end}} href="{{.Link}}"><span>{{.Name}}</span>{{with .Sub}}<small>{{.}}</small>{{end}}</a>{{end}}</div>
+</section>{{end}}
+{{end}}

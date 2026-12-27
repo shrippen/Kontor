@@ -1,0 +1,103 @@
+// The search from anywhere: Ctrl+K (Cmd+K on a Mac) or the button in the head
+// open a box over the page. Its hits are links, so that opening one goes the
+// way every link goes, and what plays goes on (swap.js).
+//
+//	typing ─► GET /suche?teil=…&q=… ─► list; arrows mark one, Enter clicks it
+//
+// The box belongs to the page and is swapped with it; what listens here stays.
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+const PART = "/suche?teil=1&q=";
+
+const box = () => document.getElementById("quick");
+const input = () => document.getElementById("quick-q");
+const options = () => [...document.querySelectorAll("#quick-list [role=option]")];
+
+let asking = null; // aborts the request under way
+let asked = Promise.resolve(); // settles once the latest text is answered
+
+function open() {
+  const dialog = box();
+  if (!dialog) return false;
+  if (!dialog.open) {
+    input().value = "";
+    show("", "");
+    dialog.showModal();
+  }
+  input().focus();
+  input().select();
+  return true;
+}
+
+// show puts hits in the list, marks the first and says how many there are.
+function show(hits, said) {
+  const list = document.getElementById("quick-list");
+  list.innerHTML = hits; // the server's own page, every name in it escaped
+  options().forEach((option, i) => { option.id = "quick-" + i; });
+  input().setAttribute("aria-expanded", String(options().length > 0));
+  document.getElementById("quick-said").textContent = list.querySelector("template")?.dataset.said ?? said;
+  mark(options()[0]);
+}
+
+function mark(chosen) {
+  for (const option of options()) option.setAttribute("aria-selected", String(option === chosen));
+  if (!chosen) return input().removeAttribute("aria-activedescendant");
+  input().setAttribute("aria-activedescendant", chosen.id);
+  chosen.scrollIntoView({ block: "nearest" });
+}
+
+const marked = () => options().find((option) => option.getAttribute("aria-selected") === "true");
+
+// ask fetches the hits for text. An older request is aborted, so that its
+// answer never replaces a newer one.
+async function ask(text) {
+  asking?.abort();
+  asking = new AbortController();
+  const signal = asking.signal;
+  try {
+    const res = await fetch(PART + encodeURIComponent(text), { signal, redirect: "error", cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    const hits = await res.text();
+    if (!signal.aborted) show(hits, "");
+  } catch (e) {
+    if (!signal.aborted) show("", box().dataset.lost);
+  }
+}
+
+function step(by) {
+  const all = options();
+  if (!all.length) return;
+  const at = all.indexOf(marked());
+  mark(all[(at + by + all.length) % all.length]);
+}
+
+addEventListener("keydown", (event) => {
+  const command = MAC ? event.metaKey : event.ctrlKey;
+  if (!command || event.altKey || event.shiftKey || event.key.toLowerCase() !== "k") return;
+  if (open()) event.preventDefault();
+});
+
+document.addEventListener("keydown", async (event) => {
+  if (event.target !== input() || event.isComposing) return;
+  if (event.key === "ArrowDown") step(1);
+  else if (event.key === "ArrowUp") step(-1);
+  else if (event.key !== "Enter") return;
+  event.preventDefault();
+  if (event.key !== "Enter") return;
+  await asked; // Enter right after typing means the hit for all of it
+  marked()?.click();
+});
+
+document.addEventListener("input", (event) => {
+  if (event.target === input()) asked = ask(input().value);
+});
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-quick]")) {
+    if (open()) event.preventDefault(); // else the link leads to the page
+    return;
+  }
+  if (event.target.closest("[data-quick-close]")) return box().close();
+  // A hit: the box goes, the link is followed. A new tab leaves it open.
+  const plain = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+  if (plain && event.target.closest("#quick a[href]")) box().close();
+});

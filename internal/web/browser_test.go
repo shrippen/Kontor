@@ -306,6 +306,82 @@ func TestPlayerInBrowser(t *testing.T) {
 	}
 }
 
+// key sends a key to what has the focus, as a keyboard does; ctrl with it.
+func (b *chromeTab) key(name string, code int, ctrl bool) {
+	b.t.Helper()
+	params := map[string]any{"type": "keyDown", "key": name, "windowsVirtualKeyCode": code}
+	if name == "Enter" {
+		params["text"] = "\r"
+	}
+	if ctrl {
+		params["modifiers"] = 2
+	}
+	b.call("Input.dispatchKeyEvent", params)
+	params["type"] = "keyUp"
+	delete(params, "text")
+	b.call("Input.dispatchKeyEvent", params)
+}
+
+// TestQuickInBrowser opens the search from anywhere, types, moves, opens a hit
+// and closes it, while a track plays on.
+func TestQuickInBrowser(t *testing.T) {
+	demand(t)
+	server, _, _ := soundSite(t)
+	b := openChrome(t)
+	b.call("Network.setCookie", map[string]any{"name": "kontor_session", "value": tokens[server], "url": server.URL})
+
+	b.call("Page.navigate", map[string]any{"url": server.URL + "/album/Cy/Tones%20&%20more"})
+	b.wait(`document.querySelector("[data-queue]") && !document.querySelector("[data-queue]").hidden`)
+	b.eval(`window.loadedOnce = true; document.querySelector("[data-queue]").click()`)
+	b.plays()
+
+	// Ctrl+K opens it; Esc closes it and the focus is back.
+	const isOpen = `document.getElementById("quick").open`
+	b.eval(`document.querySelector(".nav-brand").focus()`)
+	b.key("k", 'K', true)
+	b.wait(isOpen + ` && document.activeElement.id === "quick-q"`)
+	b.key("Escape", 27, false)
+	b.wait(`!` + isOpen + ` && document.activeElement.className === "nav-brand"`)
+
+	// Typing brings hits, the first marked and their number said.
+	b.key("k", 'K', true)
+	b.call("Input.insertText", map[string]any{"text": "e"})
+	const marked = `document.getElementById(document.getElementById("quick-q").getAttribute("aria-activedescendant"))`
+	b.wait(marked + `?.getAttribute("aria-selected") === "true"`)
+	b.wait(`/\d/.test(document.getElementById("quick-said").textContent)`)
+	b.wait(marked + `.id === "quick-0"`)
+	b.key("ArrowDown", 40, false)
+	b.wait(marked + `.id === "quick-1"`)
+	b.key("ArrowUp", 38, false)
+	b.key("ArrowUp", 38, false) // round to the last
+	b.wait(marked + ` === [...document.querySelectorAll("#quick-list [role=option]")].pop()`)
+
+	// Many hits on a low screen scroll below the field, which stays.
+	b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": 390, "height": 320, "deviceScaleFactor": 1, "mobile": true})
+	b.key("ArrowUp", 38, false)
+	b.key("ArrowUp", 38, false)
+	b.wait(`document.getElementById("quick-list").scrollTop > 0 && document.getElementById("quick-q").getBoundingClientRect().top >= 0`)
+	b.call("Emulation.clearDeviceMetricsOverride", nil)
+
+	// Enter right after typing opens the hit of the whole text, in place.
+	b.eval(`const q = document.getElementById("quick-q"); q.value = ""; q.dispatchEvent(new Event("input", {bubbles: true}))`)
+	b.call("Input.insertText", map[string]any{"text": "verlauf"})
+	b.key("Enter", 13, false)
+	b.wait(`location.pathname === "/verlauf" && window.loadedOnce`)
+	b.wait(`!` + isOpen + ` && document.activeElement.id === "view"`)
+	b.plays()
+
+	// The button in the head opens it too, on a phone as well.
+	b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": true})
+	b.eval(`document.querySelector("[data-quick]").click()`)
+	b.wait(isOpen)
+	b.eval(`document.querySelector("[data-quick-close]").click()`)
+	b.wait(`!` + isOpen + ` && location.pathname === "/verlauf"`)
+	for _, told := range b.errors {
+		t.Error(told)
+	}
+}
+
 // playsConverted plays what has to be converted, seeks in it, says when a
 // file has gone, and leaves the browser to itself once the bar is closed.
 func playsConverted(b *chromeTab, album, dir, gone string) {
