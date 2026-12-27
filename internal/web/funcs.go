@@ -77,6 +77,7 @@ var funcs = template.FuncMap{
 	"thumbURL":     thumbPath,
 	"stateURL":     stateURL,
 	"scanText":     scanText,
+	"series":       series,
 	"people":       func(names []string) string { return strings.Join(names, ", ") },
 	"path":         escapePath,
 	"base":         path.Base,

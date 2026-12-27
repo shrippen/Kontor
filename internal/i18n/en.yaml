@@ -2022,6 +2022,28 @@ diagnosis.left: "Names of artists, albums, books, libraries and folders, paths, 
 diagnosis.download: "Download"
 diagnosis.copy: "Copy"
 twice.takes: "Sound titles in a better version go with it."
+nav.discover: Discover
+discover.hint: "New music that fits your collection."
+discover.search: "Search now"
+discover.searching: "Kontor is searching."
+discover.off: "Suggestions are off. Turn them on with discover: true in kontor.yaml."
+discover.noids: "Suggestions start from artists with a MusicBrainz ID. Your albums name none yet."
+discover.artists: "Similar artists with no album of their own here"
+discover.artists.never: "Not searched yet. Kontor searches at night, or press “Search now”."
+discover.artists.none: "No suggestion right now. Kontor asks about more artists each night."
+discover.albums: "Albums you lack"
+discover.albums.never: "Not searched yet. Studio albums you lack of your artists will show here."
+discover.albums.none: "No missing album known right now. Kontor asks about more artists each night."
+discover.why: "Why"
+discover.like: "similar to %s"
+discover.and: "and"
+discover.artist: "To the artist"
+discover.more: "%s more"
+discover.hidden: "Hidden (%s)"
+discover.show: "Show again"
+discover.trouble.key: "%s refuses the key. The other sources go on."
+discover.trouble.answer: "%s did not answer. What came last still counts."
+health.service.listenbrainz: ListenBrainz
 ending.title: Correct file endings
 ending.content: Content
 ending.becomes: New name

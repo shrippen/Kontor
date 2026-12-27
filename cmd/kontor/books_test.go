@@ -91,6 +91,7 @@ func TestServeScansBooks(t *testing.T) {
 	})
 	cancel()
 	<-stopped
+	a.running.Wait() // the read of the books, which still writes
 }
 
 // lockTaker takes the lock of the changes while a book is read.

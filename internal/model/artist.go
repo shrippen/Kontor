@@ -107,6 +107,7 @@ const (
 // Kept is what is known of an artist, label or series beside its releases.
 type Kept struct {
 	Name  string // "" if nothing named it
+	Lent  bool   // only a suggestion names it (#285)
 	Kind  WatchKind
 	List  ListState
 	Asked time.Time // zero: never

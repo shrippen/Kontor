@@ -2022,6 +2022,28 @@ diagnosis.left: "Namen von Künstlern, Alben, Büchern, Bibliotheken und Ordnern
 diagnosis.download: "Herunterladen"
 diagnosis.copy: "Kopieren"
 twice.takes: "Heile Titel in besserer Fassung gehen mit."
+nav.discover: Entdecken
+discover.hint: "Neue Musik, die zu deiner Sammlung passt."
+discover.search: "Jetzt suchen"
+discover.searching: "Kontor sucht gerade."
+discover.off: "Die Vorschläge sind aus. Einschalten: discover: true in kontor.yaml."
+discover.noids: "Vorschläge gehen von Künstlern mit MusicBrainz-ID aus. Deine Alben nennen noch keine."
+discover.artists: "Ähnliche Künstler ohne eigenes Album in deiner Sammlung"
+discover.artists.never: "Noch nicht gesucht. Kontor sucht nachts, oder du drückst „Jetzt suchen“."
+discover.artists.none: "Gerade kein Vorschlag. Kontor fragt jede Nacht weitere Künstler."
+discover.albums: "Alben, die dir fehlen"
+discover.albums.never: "Noch nicht gesucht. Hier stehen Studioalben, die dir von deinen Künstlern fehlen."
+discover.albums.none: "Gerade kein fehlendes Album bekannt. Kontor fragt jede Nacht weitere Künstler."
+discover.why: "Warum"
+discover.like: "ähnlich wie %s"
+discover.and: "und"
+discover.artist: "Zum Künstler"
+discover.more: "%s weitere"
+discover.hidden: "Ausgeblendet (%s)"
+discover.show: "Wieder zeigen"
+discover.trouble.key: "%s lehnt den Schlüssel ab. Die anderen Quellen tragen weiter."
+discover.trouble.answer: "%s hat nicht geantwortet. Es gilt, was zuletzt kam."
+health.service.listenbrainz: ListenBrainz
 ending.title: Dateiendungen berichtigen
 ending.content: Inhalt
 ending.becomes: Neuer Name
