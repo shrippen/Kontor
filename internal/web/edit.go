@@ -53,17 +53,18 @@ type editData struct {
 // editPage shows the tags of an album to change, or the preview (T-01).
 func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
 	folder := r.PathValue("folder")
+	// The job first: one that ends meanwhile must not leave the old tags here.
+	edit, err := s.library.Editing(folder)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	entry, err := s.library.Album(folder)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
 	form, err := s.library.Form(folder)
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	edit, err := s.library.Editing(folder)
 	if err != nil {
 		s.fail(w, err)
 		return

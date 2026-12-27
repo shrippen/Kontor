@@ -132,7 +132,8 @@ func (s *Service) entry(id int64, writers map[string]int64) (Entry, error) {
 		}
 	}
 
-	e.Waiting = waiting
+	// Read as undone, the undo is over, whatever the queue said before.
+	e.Waiting = waiting && c.State != model.StateUndone
 	if e.Why != "" {
 		return e, nil // over by now: an old failure is of no interest
 	}

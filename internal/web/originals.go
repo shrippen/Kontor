@@ -84,6 +84,9 @@ var originalGroups = []struct {
 }
 
 func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
+	// The run first: one that ends meanwhile must not leave its originals here
+	// as if they were still to go.
+	run := s.care.Retiring()
 	review, err := s.books.Review()
 	if err != nil {
 		s.fail(w, err)
@@ -91,7 +94,7 @@ func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	params := r.URL.Query()
-	data := originalsData{Review: review, Why: params.Get(refusedField), Run: s.care.Retiring(), None: params.Get(tickField) == tickNone}
+	data := originalsData{Review: review, Why: params.Get(refusedField), Run: run, None: params.Get(tickField) == tickNone}
 	if !data.Run.Running && data.CanMove {
 		if data.Stand, err = s.care.RetiredIn(data.Run.Run); err != nil {
 			s.fail(w, err)

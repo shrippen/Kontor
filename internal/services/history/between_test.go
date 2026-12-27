@@ -43,4 +43,7 @@ func TestUndoEndsWhileRead(t *testing.T) {
 	if !got.Waiting && got.State != model.StateUndone {
 		t.Errorf("neither waiting nor undone: %s, action %q", got.State, got.Action)
 	}
+	if got.Waiting && got.State == model.StateUndone {
+		t.Error("waiting and undone")
+	}
 }
