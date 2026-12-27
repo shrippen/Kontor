@@ -426,7 +426,7 @@ func (s *Service) lookAt(ctx context.Context, library string, now stored) (seenB
 	before := s.looked()[library]
 	files, shut, walked := s.libraries[library].Trash(ctx)
 	disk := s.seen.disk(s.libraries[library])
-	bare := len(files) == 0 && len(shut) == 0
+	bare := len(files)+len(shut) == 0
 	rest, err := s.atRest(library, now)
 	if err != nil {
 		return seenBin{}, err
