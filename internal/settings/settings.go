@@ -339,11 +339,10 @@ func (s Settings) check() error {
 	if err := checkAgain(s.SearchAgain); err != nil {
 		return err
 	}
-	if err := s.ArtistLanguage.check(); err != nil {
-		return err
-	}
-	if err := s.PreferRelease.check(); err != nil {
-		return err
+	for _, part := range []interface{ check() error }{s.ArtistLanguage, s.PreferRelease, s.MusicBrainz, s.OIDC} {
+		if err := part.check(); err != nil {
+			return err
+		}
 	}
 	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {
 		return fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget)
@@ -352,12 +351,6 @@ func (s Settings) check() error {
 		return err
 	}
 	if err := s.checkNavidrome(); err != nil {
-		return err
-	}
-	if err := s.MusicBrainz.check(); err != nil {
-		return err
-	}
-	if err := s.OIDC.check(); err != nil {
 		return err
 	}
 	if s.AnswersFor < 0 || s.MissesFor < 0 {
