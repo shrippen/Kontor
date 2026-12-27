@@ -20,7 +20,7 @@ const (
 	ChangeMove   ChangeKind = "move"   // a book moved to another folder of its library
 	// ChangePicture puts pictures of an album or an artist in place (C-01, C-02, C-04).
 	ChangePicture ChangeKind = "picture"
-	// ChangeRemove puts an album that is there twice in the trash (Z-06).
+	// ChangeRemove puts an album that is there twice in the trash (Z-08).
 	ChangeRemove ChangeKind = "remove"
 	ChangeUndo   ChangeKind = "undo"
 )

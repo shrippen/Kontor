@@ -38,9 +38,11 @@ type keptRun struct {
 // keptTwice is an album to remove, and the one that stays.
 type keptTwice struct {
 	Title      string   `json:"title"`
-	Gone       [][]byte `json:"gone"`
+	Album      []byte   `json:"album"` // the folder of the album that goes
+	Gone       [][]byte `json:"gone"`  // what is taken, see Side.Goes
 	GoneStamp  string   `json:"gone_stamp"`
 	Stays      [][]byte `json:"stays"`
+	StaysDiscs [][]byte `json:"stays_discs"` // the folders of its album
 	StaysStamp string   `json:"stays_stamp"`
 }
 

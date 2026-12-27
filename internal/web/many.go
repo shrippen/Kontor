@@ -99,7 +99,12 @@ type manyData struct {
 	Ask         *question
 	StandsCount int // changes of the run that can be taken back
 	Moving      []movedAlbum
-	Twins       []pairRow      // of a search for albums that are there twice
+	Twins       []pairRow        // of a search for albums that are there twice
+	Barred      []library.Unsure // a page of those without a proposal
+	BarredParts int
+	Earlier     string // the page of them before this one, or ""
+	Later       string
+	BarredOpen  bool           // the list was open: its pages are turned
 	Left        []library.Skip // of the albums left out of a preview
 	MoreLeft    int
 	Unfinished  library.Unfinished
@@ -127,6 +132,10 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 	data.Page = partOf(now.Albums, page)
 	data.Moving = movedAlbums(partOf(now.Moves, page))
 	data.Twins = pairRows(now.Pairs, page)
+	data.BarredParts = (len(now.Unsure) + manyRows - 1) / manyRows
+	open, earlier, later := turn(params, unsureField, data.BarredParts)
+	data.Barred, data.Earlier, data.Later = partOf(now.Unsure, open), earlier, later
+	data.BarredOpen = params.Has(unsureField)
 	data.Left = now.Skipped[:min(len(now.Skipped), manyRows)]
 	data.MoreLeft = len(now.Skipped) - len(data.Left)
 	var err error

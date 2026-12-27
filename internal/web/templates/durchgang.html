@@ -107,8 +107,8 @@
     {{template "twice-row" (list $l "twice.alone" .Gone .Stays "alone")}}
     </tbody></table></div>
   <fieldset class="plain"><legend class="field-label">{{t $l "twice.choose" .Gone.Title}}</legend><div class="entry-options">
-    <label class="entry-option"><span class="entry-from"><input type="radio" name="paar{{.Index}}" value="gehen"> {{t $l "twice.remove" (index .Gone.Folders 0)}}</span></label>
-    {{if .Either}}<label class="entry-option"><span class="entry-from"><input type="radio" name="paar{{.Index}}" value="tauschen"> {{t $l "twice.remove" (index .Stays.Folders 0)}}</span></label>{{end}}
+    <label class="entry-option"><span class="entry-from"><input type="radio" name="paar{{.Index}}" value="gehen"> {{t $l "twice.remove" (index .Gone.Goes 0)}}</span></label>
+    {{if .Either}}<label class="entry-option"><span class="entry-from"><input type="radio" name="paar{{.Index}}" value="tauschen"> {{t $l "twice.remove" (index .Stays.Goes 0)}}</span></label>{{end}}
     <label class="entry-option"><span class="entry-from"><input type="radio" name="paar{{.Index}}" value=""> {{t $l "twice.both"}}</span></label>
   </div></fieldset>
 </section>{{end}}
@@ -117,7 +117,8 @@
 </form>
 {{template "beside-pages" (list $l (dict "Parts" .Parts "Back" .Before "More" .After))}}
 {{else}}{{if not .Err}}<p class="callout">{{t $l "twice.none"}}</p>{{end}}{{end}}
-{{with .Unsure}}<details class="fold"><summary>{{t $l "twice.unsure" (num $l (len .))}}</summary><ul class="reasons">{{range .}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a> · <a href="{{albumURL .Other}}">{{.Other}}</a>: {{t $l (print "twice.bar." .Why)}}</li>{{end}}</ul></details>{{end}}
+{{if .Unsure}}<details class="fold"{{if .BarredOpen}} open{{end}}><summary>{{t $l "twice.unsure" (num $l (len .Unsure))}}</summary><ul class="reasons">{{range .Barred}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a> · <a href="{{albumURL .Other}}">{{.Other}}</a>: {{t $l (print "twice.bar." .Why)}}</li>{{end}}</ul>
+  {{template "beside-pages" (list $l (dict "Parts" .BarredParts "Back" .Earlier "More" .Later))}}</details>{{end}}
 {{end}}{{end}}
 
 {{/* twice-row is one property of both albums: (language, label, gone, stays, what, proposed). */}}
@@ -128,6 +129,7 @@
 {{/* twice-cell is a property of an album: (language, side, what). */}}
 {{define "twice-cell"}}{{$l := index . 0}}{{$what := index . 2}}{{with index . 1}}
 {{if eq $what "folder"}}{{range .Folders}}<a class="path-move" href="{{albumURL .}}">{{.}}</a><br>{{end}}<small>{{.Artist}}{{if .Compilation}} · {{t $l "twice.sampler"}}{{end}}</small>
+{{if .Loose}}<br><small>{{if .Whole}}{{t $l "twice.whole"}} <code class="path-move">{{index .Goes 0}}</code>: {{else}}{{t $l "twice.left"}} {{end}}{{range $i, $name := .Loose}}{{if $i}}, {{end}}{{$name}}{{end}}</small>{{end}}
 {{else if eq $what "format"}}{{range $i, $c := .Codecs}}{{if $i}}, {{end}}{{format $l $c}}{{end}}{{if .BitDepth}} · {{.BitDepth}} bit{{end}}{{if .SampleRate}} · {{.SampleRate}} Hz{{end}}
 {{else if eq $what "bitrate"}}{{.Bitrate}} kbit/s
 {{else if eq $what "length"}}{{clock .Length}}

@@ -5,15 +5,16 @@ import (
 	"slices"
 )
 
-// Albums that are there twice (Z-06): one whose every recording another album
+// Albums that are there twice (Z-08): one whose every recording another album
 // holds as well may go; of the two the better one stays.
 //
 //	A {1 2 3} flac    B {1 2 3} mp3     ─► B goes, A is lossless
 //	A {1 2 3}         B {1 2 3 4}       ─► A goes, B holds more
 //	A {1 2 3}         B {1 2 4}         ─► nothing: neither holds the other
 //
-// Which of two stays: the one that holds more, the complete one, lossless before
-// lossy, more bits, then a studio album before a compilation; else the owner says.
+// Which of two stays: the undamaged one, then the one that holds more, the complete one, lossless before
+// lossy, more bits, then a studio album before a compilation; else the owner says,
+// also where the one to go has a title in a better version.
 // One that lies in a larger one of lesser quality, or a studio album in a larger
 // compilation, gets no proposal: it is likely there on purpose.
 
@@ -22,7 +23,8 @@ type Release struct {
 	Songs       []Song
 	Expected    int // tracks it should have; 0: the tags do not say
 	Compilation bool
-	Barred      Bar // why it takes no part, or ""
+	Barred      Bar  // why it takes no part, or ""
+	Damaged     bool // a file of it is known to be damaged
 }
 
 // Song is one audio file of a release.
@@ -50,6 +52,8 @@ const (
 	BarChanged Bar = "changed" // the files are not as the catalogue has them
 	BarBetter  Bar = "better"  // the larger one is of lesser quality
 	BarStudio  Bar = "studio"  // a studio album inside a larger compilation
+	BarDamaged Bar = "damaged" // the one that would stay is damaged
+	BarLink    Bar = "link"    // a folder of one is, or holds, a link
 )
 
 // Why is the step of the rule that decided; the texts are twice.why.<why>.
@@ -64,6 +68,7 @@ const (
 	ByRate     Why = "rate"
 	ByBitrate  Why = "bitrate"
 	ByStudio   Why = "studio"
+	ByDamage   Why = "damage"
 )
 
 // Spare is a release that may go because another holds all of it.
@@ -96,16 +101,29 @@ func Spares(releases []Release) (spares []Spare, blocked []Blocked) {
 		}
 
 		bar := func(y int) Bar {
-			if own := barOf(releases[x], releases[y]); own != NoBar || covers(x, y) {
+			own := barOf(releases[x], releases[y])
+			switch {
+			case own != NoBar:
 				return own
+			case releases[y].Damaged:
+				return BarDamaged
+			case releases[x].Damaged || covers(x, y):
+				return NoBar
 			}
 			return lesser(releases[x], releases[y])
 		}
 		barred := func(y int) bool { return bar(y) != NoBar }
 		if !slices.ContainsFunc(others, func(y int) bool { return !barred(y) }) {
-			// Two that hold each other are told once.
-			if other := others[0]; other > x || !covers(x, other) {
-				blocked = append(blocked, Blocked{Album: x, Other: other, Bar: bar(other)})
+			// Two that hold each other are told once, and not at all if the
+			// damaged one goes for the other.
+			other := others[0]
+			why := bar(other)
+			told := other > x || !covers(x, other)
+			if why == BarDamaged && covers(x, other) && !releases[x].Damaged {
+				told = false
+			}
+			if told {
+				blocked = append(blocked, Blocked{Album: x, Other: other, Bar: why})
 			}
 			continue
 		}
@@ -174,15 +192,39 @@ func barOf(x, y Release) Bar {
 
 // lesser is why x stays though y holds more.
 func lesser(x, y Release) Bar {
-	sound := cmp.Or(cmp.Compare(keeps(x), keeps(y)),
-		ofLossless(x, y, func(s Song) int { return s.Depth }), ofLossless(x, y, func(s Song) int { return s.Rate }))
 	switch {
-	case sound > 0:
+	case hasBetter(x, y):
 		return BarBetter
 	case studio(x) > studio(y):
 		return BarStudio
 	}
 	return NoBar
+}
+
+// bitrateLeeway is by how many percent a lossy file must have more bitrate to
+// count as the better one: 192 against 185 kbit/s is the same.
+const bitrateLeeway = 10
+
+// hasBetter says whether a has a recording in a better version than b has it.
+//
+//	a {1 flac, 2 mp3}   b {1 mp3, 2 flac} ─► a has 1 better, b has 2 better
+func hasBetter(a, b Release) bool {
+	return slices.ContainsFunc(a.Songs, func(s Song) bool {
+		return s.Sound != 0 && slices.ContainsFunc(b.Songs, func(t Song) bool { return t.Sound == s.Sound && better(s, t) })
+	})
+}
+
+// better compares two files of one recording: lossless beats lossy, then bits
+// and sample rate, or the bitrate of two lossy ones.
+func better(s, t Song) bool {
+	lossless := isLossless(s.Codec)
+	if lossless != isLossless(t.Codec) {
+		return lossless
+	}
+	if lossless {
+		return t.Depth > 0 && s.Depth > t.Depth || t.Rate > 0 && s.Rate > t.Rate
+	}
+	return t.Bitrate > 0 && s.Bitrate*100 > t.Bitrate*(100+bitrateLeeway)
 }
 
 // best is the spare x gets among the releases that hold it: the best one that beats
@@ -200,7 +242,7 @@ func best(x int, others []int, releases []Release, covers func(a, b int) bool) (
 				continue
 			}
 		}
-		out.Stays, out.Why, out.Either = y, why, covers(x, y)
+		out.Stays, out.Why, out.Either = y, why, covers(x, y) && why != ByDamage
 	}
 	if out.Stays >= 0 {
 		return out, true
@@ -217,6 +259,13 @@ func best(x int, others []int, releases []Release, covers func(a, b int) bool) (
 // judge says which of two stays: above 0 a, below 0 b, 0 either. aHolds says
 // that a holds all of b.
 func judge(a, b Release, aHolds, bHolds bool) (Why, int) {
+	// A sound one never goes for a damaged one.
+	if a.Damaged != b.Damaged {
+		if b.Damaged {
+			return ByDamage, 1
+		}
+		return ByDamage, -1
+	}
 	if aHolds != bHolds {
 		if aHolds {
 			return ByMore, 1
@@ -234,9 +283,15 @@ func judge(a, b Release, aHolds, bHolds bool) (Why, int) {
 		{ByBitrate, bitrates(a, b)},
 		{ByStudio, cmp.Compare(studio(a), studio(b))},
 	} {
-		if step.order != 0 {
-			return step.why, step.order
+		if step.order == 0 {
+			continue
 		}
+		// Both hold the same: one with a better version of a title does not go
+		// by itself.
+		if step.order > 0 && hasBetter(b, a) || step.order < 0 && hasBetter(a, b) {
+			return ByOwner, 0
+		}
+		return step.why, step.order
 	}
 	return ByOwner, 0
 }

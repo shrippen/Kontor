@@ -1,10 +1,14 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"maps"
 	"path"
 	"slices"
@@ -16,7 +20,7 @@ import (
 	"kontor/internal/model"
 )
 
-// Albums that are there twice (Z-06), found over the fingerprints as they are
+// Albums that are there twice (Z-08), found over the fingerprints as they are
 // now; checks.Spares says which of two stays:
 //
 //	AskTwice ─► job: Many with Pairs ─► the owner picks, sees them once more
@@ -37,7 +41,12 @@ func (p Pair) Ahead() bool { return p.Why != checks.ByOwner }
 
 // Side is an album of a pair; its folders may be several discs.
 type Side struct {
-	Folders              []string
+	Folders []string
+	// Goes are the folders a removal takes, none inside another: the discs, or
+	// with Whole the folder above them. Loose is what else lies in that folder,
+	// folders with a "/": it goes along with Whole, else it stays.
+	Goes, Loose          []string
+	Whole                bool
 	Title, Artist        string
 	Year, Tracks         int
 	Codecs               []string
@@ -65,6 +74,13 @@ type twin struct {
 	songs   []model.SongFile
 	albums  []model.Album
 	folders []string
+	span    span
+}
+
+// span is what a removal of an album takes, see Side.
+type span struct {
+	goes, loose []string
+	whole       bool
 }
 
 const statusBootleg = "bootleg"
@@ -172,15 +188,103 @@ func (s *Service) alikeAlbums() ([]twin, error) {
 		return nil, err
 	}
 	discs := checks.DiscsOf(shut)
+	damaged, err := s.albums.Damaged()
+	if err != nil {
+		return nil, err
+	}
 	out := make([]twin, 0, len(parts))
 	for _, album := range parts {
 		one, err := s.twinOf(album, byFolder, tracks, sounds, discs)
+		if err == nil {
+			markDamaged(&one, damaged)
+		}
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, one)
 	}
 	return out, nil
+}
+
+// spanOf finds what a removal of these folders takes. The folder above discs
+// goes as a whole if it is the album's own and no other lies in it:
+//
+//	Ann/Sea/CD1, Ann/Sea/CD2, Ann/Sea/info.txt ─► Ann/Sea
+//	Ann/Sea, Ann/Sea/CD2                       ─► Ann/Sea
+//	Ann/Sea (Disc 1), Ann/Sea (Disc 2)         ─► the two discs, Ann stays
+func (s *Service) spanOf(folders []string, discs checks.Discs) (span, error) {
+	out := span{goes: outermost(folders)}
+	if len(out.goes) < 2 {
+		return out, nil
+	}
+	above := commonDir(out.goes)
+	if above == "." {
+		return out, nil
+	}
+	below, err := s.albums.Below(above)
+	if err != nil {
+		return out, err
+	}
+	_, err = s.albums.Get(above)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return out, err
+	}
+	// "Sea (Disc 1)" lies in the folder of the artist, only "CD1" in one of its own.
+	named := slices.ContainsFunc(out.goes, func(folder string) bool { return !checks.IsDisc(path.Base(folder)) })
+	out.whole = err != nil && !named && !discs.May(above) &&
+		!slices.ContainsFunc(below, func(inner string) bool { return !slices.Contains(folders, inner) })
+
+	names, dirs, err := scan.Listed(s.folders, model.Place{Root: model.RootLibrary, Rel: above})
+	if err != nil {
+		return span{goes: out.goes}, nil // gone or shut: the files are told as changed
+	}
+	for _, dir := range dirs {
+		if !slices.Contains(out.goes, dir) {
+			out.loose = append(out.loose, path.Base(dir)+"/")
+		}
+	}
+	for _, name := range names {
+		out.loose = append(out.loose, path.Base(name))
+	}
+	slices.Sort(out.loose)
+	if out.whole {
+		out.goes = []string{above}
+	}
+	return out, nil
+}
+
+// outermost are the folders that lie in none of the others.
+func outermost(folders []string) (out []string) {
+	for _, folder := range folders {
+		if !slices.ContainsFunc(folders, func(up string) bool { return strings.HasPrefix(folder, up+"/") }) {
+			out = append(out, folder)
+		}
+	}
+	return out
+}
+
+// commonDir is the folder all of these lie in, "." for the library.
+func commonDir(folders []string) string {
+	out := path.Dir(folders[0])
+	for _, folder := range folders[1:] {
+		for out != "." && !strings.HasPrefix(folder, out+"/") {
+			out = path.Dir(out)
+		}
+	}
+	return out
+}
+
+// linked says whether one of these folders is, lies behind or holds a link, or
+// another file that is none: what a removal takes may then be needed elsewhere.
+func (s *Service) linked(folders []string) bool {
+	return slices.ContainsFunc(folders, func(folder string) bool {
+		place := model.Place{Root: model.RootLibrary, Rel: folder}
+		if at, err := scan.Obstacle(s.folders, place); err == nil && at != "" {
+			return true
+		}
+		_, err := scan.Every(s.folders, place)
+		return errors.Is(err, scan.ErrOdd)
+	})
 }
 
 // sounds numbers the recordings that are there twice, by folder and name, from
@@ -222,8 +326,25 @@ func (s *Service) twinOf(parts checks.Parts, songs map[string][]model.SongFile, 
 	}
 
 	var err error
-	out.release.Barred, err = s.barred(parts, out.entries, discs)
+	if out.span, err = s.spanOf(parts.Folders, discs); err != nil {
+		return out, err
+	}
+	out.release.Barred, err = s.barred(parts, out, discs)
 	return out, err
+}
+
+// markDamaged notes what the nightly check found: a file it could not read
+// says nothing about the sound, but the album is not proposed.
+func markDamaged(one *twin, damaged map[string][]model.Damaged) {
+	for _, folder := range one.folders {
+		for _, file := range damaged[folder] {
+			if file.What == model.Unread {
+				one.release.Barred = cmp.Or(one.release.Barred, checks.BarUnread)
+				continue
+			}
+			one.release.Damaged = true
+		}
+	}
 }
 
 func songOf(song model.SongFile, sound int) checks.Song {
@@ -238,7 +359,11 @@ func songOf(song model.SongFile, sound int) checks.Song {
 }
 
 // barred is why an album takes no part, whatever the other is like.
-func (s *Service) barred(parts checks.Parts, entries []model.Entry, discs checks.Discs) (checks.Bar, error) {
+func (s *Service) barred(parts checks.Parts, one twin, discs checks.Discs) (checks.Bar, error) {
+	if s.linked(one.span.goes) {
+		return checks.BarLink, nil
+	}
+	entries := one.entries
 	for _, entry := range entries {
 		bootleg := func(t model.TrackRow) bool {
 			return slices.ContainsFunc(t.Tags[model.TagReleaseStatus], func(v string) bool { return strings.EqualFold(v, statusBootleg) })
@@ -270,7 +395,7 @@ func (s *Service) barred(parts checks.Parts, entries []model.Entry, discs checks
 func (s *Service) sideOf(ctx context.Context, one twin) (Side, error) {
 	first := one.albums[0]
 	out := Side{Folders: one.folders, Title: titleOf(first), Artist: first.Artist, Year: first.Year, Tracks: len(one.songs),
-		Compilation: one.release.Compilation}
+		Compilation: one.release.Compilation, Goes: one.span.goes, Loose: one.span.loose, Whole: one.span.whole}
 	for _, album := range one.albums {
 		out.Cover = out.Cover || album.Cover != model.CoverNone
 	}
@@ -285,7 +410,7 @@ func (s *Service) sideOf(ctx context.Context, one twin) (Side, error) {
 	}
 	out.Bitrate = bitrates / len(one.songs)
 
-	files, asRead, err := s.filesOf(ctx, one.folders, one.songs)
+	files, asRead, err := s.filesOf(ctx, one.span.goes, one.songs)
 	if err != nil || !asRead {
 		return out, err
 	}
@@ -397,6 +522,11 @@ func (s *Service) setAlone(a, b *Side, one, two twin) error {
 		return slices.DeleteFunc(slices.Clone(tags), func(tag string) bool { return slices.Contains(in, tag) })
 	}
 	a.Kept, b.Kept = lacks(of, other), lacks(other, of)
+	rated, err := s.ratedSongs(one, two)
+	if err != nil {
+		return err
+	}
+	hasRating := func(song model.SongFile) bool { return rated[path.Join(song.Folder, song.Name)] }
 	a.Lyrics, b.Lyrics = only(one, two, hasWords), only(two, one, hasWords)
 	a.Rated, b.Rated = only(one, two, hasRating), only(two, one, hasRating)
 	a.Cover, b.Cover = a.Cover && !b.Cover, b.Cover && !a.Cover
@@ -405,31 +535,50 @@ func (s *Service) setAlone(a, b *Side, one, two twin) error {
 
 // only counts the songs of one that have something no song of the same recording
 // in two has.
-func only(one, two twin, has func(model.SongFile, twin) bool) (n int) {
+func only(one, two twin, has func(model.SongFile) bool) (n int) {
 	there := map[int]bool{} // the recordings two has it for
 	for i, song := range two.songs {
-		if has(song, two) {
+		if has(song) {
 			there[two.release.Songs[i].Sound] = true
 		}
 	}
 	for i, song := range one.songs {
 		sound := one.release.Songs[i].Sound
-		if has(song, one) && (sound == 0 || !there[sound]) {
+		if has(song) && (sound == 0 || !there[sound]) {
 			n++
 		}
 	}
 	return n
 }
 
-func hasWords(song model.SongFile, _ twin) bool { return song.Lyrics != model.LyricsNone }
+func hasWords(song model.SongFile) bool { return song.Lyrics != model.LyricsNone }
 
-func hasRating(song model.SongFile, of twin) bool {
-	for _, entry := range of.entries {
-		for _, track := range entry.Tracks {
-			if entry.Album.Folder == song.Folder && track.Name == song.Name {
-				return slices.ContainsFunc(slices.Collect(maps.Keys(track.Tags)), func(name string) bool { return strings.Contains(name, ratingTag) })
+// ratedSongs are the files of the albums with a rating, by folder and name: as
+// a tag, or as players keep it in an MP3 file.
+func (s *Service) ratedSongs(albums ...twin) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, of := range albums {
+		for _, entry := range of.entries {
+			for _, track := range entry.Tracks {
+				if slices.ContainsFunc(slices.Collect(maps.Keys(track.Tags)), func(name string) bool { return strings.Contains(name, ratingTag) }) {
+					out[path.Join(entry.Album.Folder, track.Name)] = true
+				}
+			}
+		}
+		for _, song := range of.songs {
+			name := path.Join(song.Folder, song.Name)
+			if s.rated == nil || out[name] {
+				continue
+			}
+			abs, err := s.folders.Abs(model.Place{Root: model.RootLibrary, Rel: name})
+			if err != nil {
+				return nil, err
+			}
+			// One broken tag must not end the search for all albums.
+			if out[name], err = s.rated(abs); err != nil {
+				slog.Warn("look for a rating", "file", name, "err", err)
 			}
 		}
 	}
-	return false
+	return out, nil
 }

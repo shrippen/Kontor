@@ -3,10 +3,13 @@ package web_test
 import (
 	"context"
 	"crypto/sha256"
+	"fmt"
 	"math/rand/v2"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -59,7 +62,7 @@ func doubleAlbums(t *testing.T) manyWorld {
 }
 
 // The page of doubles leads to the albums that are there twice: nothing is
-// picked, the pick is asked about once more, and the run is taken back (Z-06).
+// picked, the pick is asked about once more, and the run is taken back (Z-08).
 func TestTwicePages(t *testing.T) {
 	w := doubleAlbums(t)
 	_, doubles := get(t, w.server, "/wartung/doppelte", "de")
@@ -99,5 +102,70 @@ func TestTwicePages(t *testing.T) {
 	inOrder(t, w.stage(t, library.StageDone), "Zurückgenommen: 1 von 1")
 	if _, err := os.Stat(filepath.Join(w.dir, "Cy/Sea/notes.txt")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// printed reads the library of a page test and takes the prints.
+func (w manyWorld) printed(t *testing.T) {
+	t.Helper()
+	if _, err := w.lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	w.lib.UsePrinter(byTitle{})
+	if _, err := w.lib.PrintSound(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The preview and the question name what goes along with the discs, and what
+// stays beside them.
+func TestTwiceLoosePages(t *testing.T) {
+	w := manyAlbums(t)
+	for folder, ext := range map[string]string{"Dee/Reef": ".flac", "Eve/Reef/CD": ".mp3", "Fay/Surf": ".flac", "Gil/Surf (Disc ": ".mp3"} {
+		for i, name := range []string{"one", "two"} {
+			title := path.Base(path.Dir(folder+"/x")) + name
+			switch {
+			case strings.HasPrefix(folder, "Eve"):
+				testkit.Audio(t, filepath.Join(w.dir, folder+strconv.Itoa(i+1), "Reef"+name+ext), model.Tags{"ALBUM": {"Reef"}, "DISCNUMBER": {strconv.Itoa(i + 1)}, "DISCTOTAL": {"2"}})
+			case strings.HasPrefix(folder, "Gil"):
+				testkit.Audio(t, filepath.Join(w.dir, folder+strconv.Itoa(i+1)+")", "Surf"+name+ext), model.Tags{"ALBUM": {"Surf"}, "DISCNUMBER": {strconv.Itoa(i + 1)}, "DISCTOTAL": {"2"}})
+			default:
+				testkit.Audio(t, filepath.Join(w.dir, folder, title+ext), model.Tags{"ALBUM": {title}})
+			}
+		}
+	}
+	testkit.Audio(t, filepath.Join(w.dir, "Gil/Other/other.mp3"), model.Tags{"ALBUM": {"Other"}})
+	for _, name := range []string{"Eve/Reef/info.txt", "Gil/artist.txt"} {
+		if err := os.WriteFile(filepath.Join(w.dir, name), []byte("mine"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.printed(t)
+	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
+	preview := w.stage(t, library.StagePlanned)
+	inOrder(t, preview, "Ganz mit:", "Eve/Reef", "info.txt")
+	inOrder(t, preview, "Bleibt liegen:", "artist.txt")
+
+	id := previewID.FindStringSubmatch(preview)
+	_, ask := postBody(t, w.server, "/durchgang/doppelte", url.Values{"change": {id[1]}, "paar0": {"gehen"}, "paar1": {"gehen"}})
+	inOrder(t, ask, "mit: info.txt")
+	inOrder(t, ask, "artist.txt", "bleibt liegen")
+}
+
+// Albums without a proposal are listed 50 a page.
+func TestTwiceUnsurePages(t *testing.T) {
+	w := manyAlbums(t)
+	for i := range 51 {
+		title := fmt.Sprintf("song%02d", i)
+		testkit.Audio(t, filepath.Join(w.dir, "Boot", title, title+".mp3"), model.Tags{"ALBUM": {title}, "RELEASESTATUS": {"bootleg"}})
+		testkit.Audio(t, filepath.Join(w.dir, "Copy", title, title+".flac"), model.Tags{"ALBUM": {title}})
+	}
+	w.printed(t)
+	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
+	first := w.stage(t, library.StagePlanned)
+	_, second := get(t, w.server, "/durchgang?offen=1", "de")
+	inOrder(t, first, "Ohne Vorschlag: 51", "Boot/song00")
+	if strings.Contains(first, "Boot/song50") || !strings.Contains(first, "offen=1") || !strings.Contains(second, "Boot/song50") {
+		t.Error("not paged")
 	}
 }

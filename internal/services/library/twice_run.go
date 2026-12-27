@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"kontor/internal/files/scan"
@@ -15,8 +14,10 @@ import (
 var ErrNoPick = model.BadInput("this pick is not of the preview")
 
 const (
-	skipStays SkipWhy = "stays" // the album that was to stay is not as shown
-	skipKept  SkipWhy = "kept"  // another pick keeps it, or it goes already
+	skipStays   SkipWhy = "stays"   // the album that was to stay is not as shown
+	skipKept    SkipWhy = "kept"    // another pick keeps it, or it goes already
+	skipLinked  SkipWhy = "linked"  // a link came into one of the two
+	skipDamaged SkipWhy = "damaged" // the one to stay is damaged now
 )
 
 // Pick is a pair of the preview the owner wants done.
@@ -92,8 +93,9 @@ func (s *Service) AskRemove(id int64, picks []Pick) error {
 
 	kept := keptRun{Purpose: ForTwice, Run: run, Apart: true}
 	for _, one := range removals {
-		kept.Twice = append(kept.Twice, keptTwice{Title: one.Gone.Title, Gone: bytesOf(one.Gone.Folders), GoneStamp: one.Gone.stamp,
-			Stays: bytesOf(one.Stays.Folders), StaysStamp: one.Stays.stamp})
+		kept.Twice = append(kept.Twice, keptTwice{Title: one.Gone.Title, Album: []byte(one.Gone.Folders[0]),
+			Gone: bytesOf(one.Gone.Goes), GoneStamp: one.Gone.stamp,
+			Stays: bytesOf(one.Stays.Goes), StaysDiscs: bytesOf(one.Stays.Folders), StaysStamp: one.Stays.stamp})
 	}
 	return s.startKept(kept)
 }
@@ -115,7 +117,7 @@ func stringsOf(folders [][]byte) (out []string) {
 // removeTasks remove the albums of a run of picks.
 func (s *Service) removeTasks(kept keptRun, before made) (out []task) {
 	for _, one := range kept.Twice {
-		folder := string(one.Gone[0])
+		folder := string(one.Album)
 		out = append(out, task{folder: folder, do: unless(before, folder, func() error { return s.removeOne(one, kept.Run) })})
 	}
 	return out
@@ -125,8 +127,8 @@ func (s *Service) removeTasks(kept keptRun, before made) (out []task) {
 // as shown.
 func (s *Service) removeOne(one keptTwice, run int64) error {
 	ctx := context.Background()
-	gone, stays := stringsOf(one.Gone), stringsOf(one.Stays)
-	if err := s.asShown(ctx, gone, one.GoneStamp); err != nil {
+	gone := stringsOf(one.Gone)
+	if err := s.asBefore(ctx, one); err != nil {
 		return err
 	}
 
@@ -143,27 +145,47 @@ func (s *Service) removeOne(one keptTwice, run int64) error {
 	if err != nil {
 		return err
 	}
-	planned.Run = run
+	// The album, not a folder above it: history and restart go by it.
+	planned.Run, planned.Folder = run, string(one.Album)
 	planned, err = s.edits.changes.Preview(planned, model.OriginOwner)
 	if err != nil {
 		return err
 	}
 
-	// Asked under the lock: no other change may take it away in between.
-	still := func() error {
-		if s.asShown(ctx, stays, one.StaysStamp) != nil {
-			return &leftOut{why: skipStays, other: stays[0]}
-		}
-		busy := slices.ContainsFunc(stays, func(folder string) bool {
-			id, _, err := s.many.log.FolderBusy(folder)
-			return err != nil || id != 0
-		})
-		if busy {
-			return &leftOut{why: skipStays, other: stays[0]}
-		}
-		return nil
-	}
+	// Asked under the lock: no other change may alter either in between.
+	still := func() error { return s.asBefore(ctx, one) }
 	return s.written(planned.ID, s.edits.changes.ApplyIf(planned.ID, still))
+}
+
+// asBefore says why a pick is not to be done: both albums must be as the page
+// showed them, without links, and the one that stays undamaged and at rest.
+func (s *Service) asBefore(ctx context.Context, one keptTwice) error {
+	gone, stays := stringsOf(one.Gone), stringsOf(one.Stays)
+	other := stays[0]
+	if s.linked(gone) || s.linked(stays) {
+		return &leftOut{why: skipLinked, other: other}
+	}
+	if err := s.asShown(ctx, gone, one.GoneStamp); err != nil {
+		return err
+	}
+	if s.asShown(ctx, stays, one.StaysStamp) != nil {
+		return &leftOut{why: skipStays, other: other}
+	}
+
+	damaged, err := s.albums.Damaged()
+	if err != nil {
+		return err
+	}
+	for _, folder := range stringsOf(one.StaysDiscs) {
+		if len(damaged[folder]) > 0 {
+			return &leftOut{why: skipDamaged, other: other}
+		}
+		id, _, err := s.many.log.FolderBusy(folder)
+		if err != nil || id != 0 {
+			return &leftOut{why: skipStays, other: other}
+		}
+	}
+	return nil
 }
 
 // asShown is ErrStale unless the files of the folders are those of the preview.

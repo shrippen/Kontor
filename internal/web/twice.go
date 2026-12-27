@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,7 +12,7 @@ import (
 	"kontor/internal/services/library"
 )
 
-// Albums that are there twice (Z-06): looked for from the page of the doubles,
+// Albums that are there twice (Z-08): looked for from the page of the doubles,
 // picked on the page of a run, seen once more, then removed by it.
 const (
 	twiceAskPath  = doublesPath + "/alben"
@@ -20,6 +21,7 @@ const (
 	pickGone      = "gehen" // the proposed one goes
 	pickSwap      = "tauschen"
 	changeIDField = "change"
+	unsureField   = "offen" // the page of the albums without a proposal
 )
 
 // pairRow is a pair of the preview with its number.
@@ -65,9 +67,18 @@ func (s *server) removeTwice(w http.ResponseWriter, r *http.Request) {
 		Warn: []said{say{Key: "twice.confirm.warn"}}, Action: twiceRunPath, Leave: manyPath, Risk: riskTrash,
 		Fields: append(fields, formValue{changeIDField, strconv.FormatInt(id, 10)}), Yes: "twice.yes", Safe: "twice.safe"}
 	for _, one := range removals {
-		for _, folder := range one.Gone.Folders {
-			ask.Names = append(ask.Names, named{Name: one.Gone.Title, From: libraryPlace(folder),
-				More: say{Key: "twice.confirm.stays", Args: []any{one.Stays.Folders[0]}}})
+		for _, folder := range one.Gone.Goes {
+			more := say{Key: "twice.confirm.stays", Args: []any{one.Stays.Folders[0]}}
+			if one.Gone.Whole && len(one.Gone.Loose) > 0 {
+				more = say{Key: "twice.confirm.whole", Args: []any{one.Stays.Folders[0], strings.Join(one.Gone.Loose, ", ")}}
+			}
+			ask.Names = append(ask.Names, named{Name: one.Gone.Title, From: libraryPlace(folder), More: more})
+		}
+		if !one.Gone.Whole && len(one.Gone.Loose) > 0 {
+			above := path.Dir(one.Gone.Goes[0])
+			for _, name := range one.Gone.Loose {
+				ask.Stay = append(ask.Stay, named{From: libraryPlace(path.Join(above, name)), More: say{Key: "twice.confirm.left"}})
+			}
 		}
 	}
 	for _, skip := range left {

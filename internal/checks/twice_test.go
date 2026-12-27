@@ -14,6 +14,11 @@ func release(codec string, bitrate int, sounds ...int) Release {
 	return out
 }
 
+func broken(r Release) Release {
+	r.Damaged = true
+	return r
+}
+
 func TestSpares(t *testing.T) {
 	flac := release("flac", 900, 1, 2)
 	mp3 := release("mp3", 320, 1, 2)
@@ -34,6 +39,12 @@ func TestSpares(t *testing.T) {
 	}
 	sampler := release("flac", 900, 1, 2)
 	sampler.Compilation = true
+	partLossy := release("mp3", 320, 1, 2)
+	partLossy.Expected = 3
+	mixed := release("flac", 900, 1, 2)
+	mixed.Songs[1].Codec, mixed.Songs[1].Bitrate = "mp3", 128
+	other := release("flac", 900, 1, 2)
+	other.Songs[0].Codec, other.Songs[0].Bitrate = "mp3", 128
 
 	for name, c := range map[string]struct {
 		in   []Release
@@ -44,7 +55,14 @@ func TestSpares(t *testing.T) {
 		"depth":                {[]Release{flac, hires}, []Spare{{0, 1, ByDepth, true}}},
 		"rate":                 {[]Release{fast, flac}, []Spare{{1, 0, ByRate, true}}},
 		"studio":               {[]Release{sampler, flac}, []Spare{{0, 1, ByStudio, true}}},
-		"complete":             {[]Release{part, mp3}, []Spare{{0, 1, ByWhole, true}}},
+		"complete":             {[]Release{partLossy, mp3}, []Spare{{0, 1, ByWhole, true}}},
+		"complete but lossy":   {[]Release{part, mp3}, []Spare{{1, 0, ByOwner, true}}},
+		"a better title each":  {[]Release{mixed, other}, []Spare{{1, 0, ByOwner, true}}},
+		"a few kbit more":      {[]Release{release("mp3", 140, 1, 2), low, release("mp3", 130, 1, 2, 3)}, []Spare{{0, 2, ByMore, false}, {1, 2, ByMore, false}}},
+		"one title better":     {[]Release{mixed, release("mp3", 128, 1, 2)}, []Spare{{1, 0, ByLossless, true}}},
+		"sound beats damage":   {[]Release{broken(flac), low}, []Spare{{0, 1, ByDamage, false}}},
+		"sound beats studio":   {[]Release{broken(flac), sampler}, []Spare{{0, 1, ByDamage, false}}},
+		"sound but larger":     {[]Release{broken(flac), release("mp3", 128, 1, 2, 3)}, []Spare{{0, 1, ByDamage, false}}},
 		"more":                 {[]Release{flac, release("flac", 900, 1, 2, 3)}, []Spare{{0, 1, ByMore, false}}},
 		"the better larger":    {[]Release{hires, release("mp3", 128, 1, 2, 3), hiresMore}, []Spare{{0, 2, ByMore, false}, {1, 2, ByLossless, true}}},
 		"quality beats studio": {[]Release{mp3, sampler}, []Spare{{0, 1, ByLossless, true}}},
@@ -73,6 +91,10 @@ func TestSparesBarred(t *testing.T) {
 	more.Songs[2] = Song{Codec: "flac", Unheard: BarNoPrint}
 	box := release("flac", 900, 1, 2, 3)
 	box.Compilation = true
+	mixedGood := release("flac", 900, 1, 2)
+	mixedGood.Songs[0].Codec, mixedGood.Songs[0].Bitrate = "mp3", 128
+	mixedMore := release("flac", 900, 1, 2, 3)
+	mixedMore.Songs[1].Codec, mixedMore.Songs[1].Bitrate = "mp3", 128
 	bootleg := good
 	bootleg.Barred = BarBootleg
 
@@ -84,6 +106,10 @@ func TestSparesBarred(t *testing.T) {
 		"no print in larger": {[]Release{good, more}, []Blocked{{0, 1, BarNoPrint}}},
 		"larger but lossy":   {[]Release{good, release("mp3", 320, 1, 2, 3)}, []Blocked{{0, 1, BarBetter}}},
 		"album in a sampler": {[]Release{good, box}, []Blocked{{0, 1, BarStudio}}},
+		"a better title":     {[]Release{mixedGood, mixedMore}, []Blocked{{0, 1, BarBetter}}},
+		"much more bitrate":  {[]Release{release("mp3", 320, 1, 2), release("mp3", 128, 1, 2, 3)}, []Blocked{{0, 1, BarBetter}}},
+		"larger is damaged":  {[]Release{good, broken(release("flac", 900, 1, 2, 3))}, []Blocked{{0, 1, BarDamaged}}},
+		"both damaged":       {[]Release{broken(good), broken(good)}, []Blocked{{0, 1, BarDamaged}}},
 		"bootleg":            {[]Release{release("mp3", 128, 1, 2), bootleg}, []Blocked{{0, 1, BarBootleg}}},
 	} {
 		if spares, got := Spares(c.in); spares != nil || !reflect.DeepEqual(got, c.want) {
